@@ -121,6 +121,7 @@ import { MtnConfig } from '@mention/shared-types';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import {
   forYouDefinition,
+  publicForYouDefinition,
   mediaDefinition,
   savedDefinition,
   videosDefinition,
@@ -1067,20 +1068,44 @@ describe('FeedEngine — ranked fallbacks', () => {
   );
 
   it.each([false, true])(
-    'keeps anonymous For You and Videos on popular-first (session %s)',
+    'anonymous home ranks fresh and trending together, deduplicating overlaps (session %s)',
     async (session) => {
       sessionMemory.enabled = session;
+      const shared = scored(1, 4);
+      registry.register(sourceReturning('trending', [shared, scored(2, 1)]));
+      registry.register(sourceReturning('globalDiscovery', [shared, scored(3, 5)]));
+      const fallback = vi.fn(async () => [scored(9, 100)]);
+      registry.register({ id: 'popular', kind: 'source', userComposable: false, gather: fallback });
+      const result = await engine.run(
+        { ...publicForYouDefinition, filters: [], discoveryFilters: [] },
+        {},
+        { limit: 3 },
+      );
+      expect(result.items.map((post) => post.id)).toEqual([id(3), id(1), id(2)]);
+      expect(fallback).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([false, true])(
+    'anonymous home widens an empty pool and Videos still starts on popular (session %s)',
+    async (session) => {
+      sessionMemory.enabled = session;
+      registry.register(sourceReturning('trending', []));
+      registry.register(sourceReturning('globalDiscovery', []));
       registry.register(sourceReturning('popular', [makePost(9)]));
       registry.register(sourceReturning('popularVideos', [makePost(8)]));
-      for (const preset of [forYouDefinition, videosDefinition]) {
+      for (const [preset, expected] of [
+        [publicForYouDefinition, 9],
+        [videosDefinition, 8],
+      ] as const) {
         const result = await engine.run(
           { ...preset, filters: [], discoveryFilters: [] },
           {},
           { limit: 20 },
         );
-        expect(result.items).toHaveLength(1);
+        expect(result.items.map((post) => post.id)).toEqual([id(expected)]);
       }
-      expect(rankPosts).not.toHaveBeenCalled();
+      expect(rankPosts.mock.calls.flatMap(([posts]) => posts)).toEqual([]);
     },
   );
 
@@ -1230,6 +1255,48 @@ describe('FeedEngine — persistent ranked windows', () => {
       execution: { sessionPagination: true, maxDiscoveryShare: cap },
     };
   }
+
+  it.each([false, true])(
+    'spaces reactions across page boundaries without losing them (full variety %s)',
+    async (variedForEveryone) => {
+      sessionMemory.enabled = true;
+      registerPool('pool', [
+        scored(1, 90),
+        scored(2, 80, { quoteOf: id(1) }),
+        scored(3, 70, { boostOf: id(1) }),
+        scored(4, 60),
+        scored(5, 50),
+        scored(6, 40),
+      ]);
+      const def = definition(['pool']);
+      def.execution = { ...def.execution, recommendation: { variedForEveryone } };
+      const viewer = { currentUserId: 'viewer' };
+      const first = await engine.run(def, viewer, { limit: 2 });
+      expect(first.items.map((post) => post.id)).toEqual([id(1), id(4)]);
+      const second = await engine.run(def, viewer, { limit: 2, cursor: first.nextCursor });
+      expect(second.items.map((post) => post.id)).toEqual([id(5), id(6)]);
+      const last = await engine.run(def, viewer, { limit: 2, cursor: second.nextCursor });
+      expect(last.items.map((post) => post.id)).toEqual([id(2), id(3)]);
+      expect(last.hasMore).toBe(false);
+    },
+  );
+
+  it('leaves chosen reactions and explicit feeds in rank order', async () => {
+    sessionMemory.enabled = true;
+    registerPool('pool', [scored(1, 90), scored(2, 80, { quoteOf: id(1) }), scored(3, 70)]);
+    const def = definition(['pool']);
+    const viewer = { currentUserId: 'viewer' };
+    const explicit = await engine.run(def, viewer, { limit: 2 });
+    expect(explicit.items.map((post) => post.id)).toEqual([id(1), id(2)]);
+    def.execution = { ...def.execution, recommendation: {} };
+    for (const context of [
+      { ...viewer, followingIds: ['author-2'] },
+      { ...viewer, socialGraphUnavailable: true },
+    ]) {
+      const result = await engine.run(def, context, { limit: 2 });
+      expect(result.items.map((post) => post.id)).toEqual([id(1), id(2)]);
+    }
+  });
 
   it('removes revoked social-only pending posts on continuation and replay, retaining independent supply', async () => {
     sessionMemory.enabled = true;

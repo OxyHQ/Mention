@@ -18,8 +18,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
  *   1. `loadViewerLanguages` returned `[]` for every signed-out reader, so
  *      `ctx.viewerLanguages` was empty and every language-conditional path
  *      downstream went neutral by its own fail-soft contract;
- *   2. `popularSource` — which IS the whole For You feed when there is no
- *      `currentUserId` — carried no language predicate, and bypasses
+ *   2. `popularSource` — then the whole For You feed when there was no
+ *      `currentUserId` — carried no language predicate, and bypassed
  *      `FeedEngine.gatherPool` entirely, so it inherited neither the discovery
  *      gate nor the `_discovery` mark `languageMismatchPenalty` keys off; and
  *   3. the one filter that did exist, the `filterByLanguage` tuner, was never
@@ -57,6 +57,9 @@ vi.mock('../../services/posts/PostHydrationService', () => ({
 }));
 
 import { closePostgres, connectPostgres } from '../../db/postgres';
+import { gatherGlobalLane } from '../../mtn/feed/feeds/forYouCandidateSources';
+import { feedEngine } from '../../mtn/feed/engine/FeedEngine';
+import { buildCustomFeedDefinition } from '../../mtn/feed/definitions/customFeedDefinition';
 import { registerAllModules } from '../../mtn/feed/engine';
 import { mtnFeedController } from '../../mtn/controllers/feed.controller';
 import { clearServiceScope, seedPost, serviceScope } from '../helpers/serviceFixtures';
@@ -144,13 +147,30 @@ afterAll(async () => {
 });
 
 describe('anonymous For You — the reader language reaches the query', () => {
+  it('ranks the fresh Spanish pool before widening to older popular posts', async () => {
+    const fresh = await seedInLanguage(['es'], 1);
+    const old = await seedInLanguage(['es'], 50_000);
+    await getDb()
+      .update(posts)
+      .set({ createdAt: new Date(Date.now() - 5 * 86_400_000) })
+      .where(eq(posts.id, old));
+    const recent = await gatherGlobalLane({ viewerLanguages: ['es'], seenPostIds: [] });
+    expect(recent.map((post) => post.id)).toEqual([fresh]);
+    expect(await feedIds(anonRequest(['es']), [fresh, old])).toEqual([fresh]);
+    const trending = {
+      query: { descriptor: 'trending', limit: '50' },
+      acceptsLanguages: () => ['es'],
+    };
+    expect(await feedIds(trending, [fresh, old])).toContain(old);
+  });
+
   it('excludes an off-language post for a reader whose browser declared es', async () => {
     const spanish = await seedInLanguage(['es'], 10);
     const german = await seedInLanguage(['de'], 5_000);
     const mine = [spanish, german];
 
     expect(await feedIds(anonRequest(['es-ES', 'es', 'en']), mine)).toEqual([spanish]);
-    expect(postHydrationService.hydratePosts).toHaveBeenCalledWith(
+    expect(postHydrationService.hydrateSlices).toHaveBeenCalledWith(
       expect.any(Array),
       expect.objectContaining({
         requestLanguages: { accepted: ['es-ES', 'es', 'en'] },
@@ -256,4 +276,35 @@ describe('anonymous For You — the reader language reaches the query', () => {
     // The Japanese post has 500x the engagement and is still gone.
     expect([...returned]).toEqual([spanish]);
   });
+});
+
+describe('public modules in chronological custom feeds', () => {
+  it.each(['trending', 'globalDiscovery'])(
+    'continues %s from the last visible post',
+    async (module) => {
+      const ids: string[] = [];
+      for (let i = 0; i < 5; i++) ids.unshift(await seedInLanguage(['es'], i + 1));
+      const definition = buildCustomFeedDefinition({
+        _id: 'public-discovery',
+        title: 'Recent',
+        isPublic: true,
+        definition: {
+          mode: 'chronological',
+          sources: [{ module, enabled: true }],
+          signals: [],
+          filters: [],
+        },
+      });
+      const ctx = { viewerBaseLanguages: ['es'] };
+      const first = await feedEngine.run(definition, ctx, { limit: 2 });
+      expect(first.items.map((post) => post.id)).toEqual(ids.slice(0, 2));
+      expect(first.nextCursor).toBeTruthy();
+      const second = await feedEngine.run(definition, ctx, { limit: 2, cursor: first.nextCursor });
+      expect(second.items.map((post) => post.id)).toEqual(ids.slice(2, 4));
+      expect(second.nextCursor).toBeTruthy();
+      const last = await feedEngine.run(definition, ctx, { limit: 2, cursor: second.nextCursor });
+      expect(last.items.map((post) => post.id)).toEqual(ids.slice(4));
+      expect(last.hasMore).toBe(false);
+    },
+  );
 });

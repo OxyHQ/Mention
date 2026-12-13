@@ -97,6 +97,8 @@ export type DiscoveryGateBucket = 'gate-on' | 'gate-off';
  * (viewer mutuals, resolved seen-post ids, the raw cursor, and the page limit).
  */
 export interface FeedEngineContext extends FeedContext {
+  /** Chronological merges advance all participating sources on the same boundary. */
+  chronological?: boolean;
   /** Bounded server-side pagination supplies per-source progress. */
   paginationSession?: boolean;
   /**

@@ -28,6 +28,8 @@ export interface RankedFeedSession {
   retiredSocialCount?: number;
   initialSeenIds: string[];
   deliveredIds: string[];
+  /** Direct quote/repost targets or post IDs from the last page, one per slice. */
+  previousOriginalIds?: string[];
   sourceCursors: Record<string, string | undefined>;
   exhaustedSources: string[];
   phase: 'ranked' | 'popular';
@@ -74,6 +76,7 @@ export function rankedSessionBinding(
         ...(definition.execution?.recommendation
           ? { recommendationPolicy: MtnConfig.feed.recommendationQuality }
           : {}),
+        // Invalidate cursors from the two presets predating social revalidation.
         ...(definition.id === 'for_you' || definition.id === 'friends_popular'
           ? { socialEvidenceRevision: 1 }
           : {}),

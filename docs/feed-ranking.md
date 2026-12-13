@@ -5,6 +5,40 @@ Deep detail behind the feed rules in `AGENTS.md`. Feeds live in
 Custom, Videos feeds + tuners; see `docs/architecture.mdx` § Feed engine for
 the descriptor system.
 
+## Composing feeds
+
+A preset chooses sources, filters, ranking signals and an execution profile in
+`definitions/presets.ts`. Sources return candidates. The engine merges them by
+post ID before ranking, pagination and hydration. A feed that needs material
+from several surfaces can reuse their sources without running another feed or
+mixing scores and cursors from separate requests.
+
+| Preset               | Candidate selection                                                                                          | Ordering                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| For You, signed out  | Recent public roots and recent high-engagement roots in readable languages                                   | Engagement and recency, then a wider popular fallback |
+| For You, signed in   | The same two public sources plus follows, subscriptions, lists, affinity, social activity, topics and region | Personalized ranking with room for trusted sources    |
+| Following            | Followed authors, subscribed lists and followed communities                                                  | Chronological by default, with optional relevance     |
+| Trending             | Popular public roots from the wider engagement scan                                                          | Engagement and recency                                |
+| Discover             | Public originals outside the follow graph                                                                    | SQL score including recency decay and relevance       |
+| Mutuals              | Authors who follow the reader back                                                                           | Chronological                                         |
+| Popular with Friends | Posts with engagement by followed accounts                                                                   | Distinct social engagement and recency                |
+| Friends of Friends   | Second-degree accounts outside direct follows                                                                | Chronological                                         |
+
+The stored definition of a custom feed can reference modules exposed by the
+registry. The server validates that choice and supplies the execution profile.
+`trending` and `globalDiscovery` can run with only public inputs. The former
+is the recent candidate source. The preset named Trending uses `popular`,
+which can widen its time window. A chronological custom feed passes its time
+and ID boundary to both public modules. Ranked sessions instead track source
+progress and pending candidates independently.
+
+`definitions/socialInputs.ts` determines the graph reads from the active
+sources and signals after applying the viewer's age profile. A missing required
+graph returns a retryable error during an outage. A delegated connection
+without a two-hop read receives a 403 for Friends of Friends. The person's
+own session uses the viewer-scoped Oxy endpoint. A missing optional mutuals
+signal leaves the other sources available.
+
 ## Unified Content Classification (two-stage hybrid)
 
 All posts — native AND federated — go through the same classification
@@ -114,8 +148,8 @@ discovery gate (`minLength`, `lowEffortGate`, `nativeEngagement`, `minQuality`,
 (`noContentWarning`) — an engagement floor on the feed that IS the
 high-engagement tail, or a length floor on a feed of videos, would not make them
 cleaner, it would make them a different feed. Followed, affinity and list lanes
-remain trusted on both profiles. The popular fallback — the anonymous page and
-the never-blank page — runs its definition's gate too, SCANNING to fill rather
+remain trusted on both profiles. The popular fallback also runs its
+definition's gate, scanning to fill rather
 than filtering a window already cut to the page, so a rejection backfills instead
 of shortening it; `hasMore` and the cursor describe how far the scan consumed the
 SOURCE, which is what keeps a run of rejected posts from reading as the end of
@@ -229,6 +263,15 @@ with a cursor that offers the failed window again.
 **An unreadable follow list.** If Oxy cannot answer who a signed-in reader
 follows, the screen and the variety abstain for that request, so followed authors
 are never judged as strangers.
+
+**Originals across pages.** Ranked recommendation sessions use the direct
+quote or repost target of each ranked thread anchor, falling back to its own
+ID. The previous page counts as one appearance. A second reaction waits behind
+unseen originals, with rank order preserved within each round. Chosen authors
+keep their priority. The policy runs before the existing author and discovery
+limits. It stores one page of IDs, preserves whole threads and leaves unserved
+reactions available for later pages. Chronological feeds, explicit custom feeds
+and stateless continuations keep their own ordering.
 
 **Page variety** applies to signed-out pages, popular-fallback pages, and every
 page of Explore and Trending
@@ -703,7 +746,7 @@ Anonymous Media starts with the same fresh primary source and ranking as the
 signed-in surface. After that source and its pending candidates are exhausted,
 it continues into the existing popular-media inventory without scoring that
 fallback twice. Both persisted sessions and the stateless outage path retain
-this ordering. Signed-in Media and anonymous For You/Videos keep their existing
+this ordering. Signed-in Media and anonymous Videos keep their existing
 fallback policies; older media remains eligible in the fallback.
 
 Explore remains pre-scored in SQL rather than running the full ranking service.

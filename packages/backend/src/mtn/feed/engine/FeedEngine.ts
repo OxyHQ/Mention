@@ -60,7 +60,14 @@ import {
   recordRecommendationRejected,
 } from '../feedMetrics';
 import { recommendationExclusion } from '../recommendation/exclusions';
-import { isVariedPage, screensRecommendations, varietyUnitOf } from '../recommendation/policy';
+import { usesFriendEngagement } from '../definitions/socialInputs';
+import { orderByOriginal, originalId } from '../recommendation/originalVariety';
+import {
+  canVaryRecommendations,
+  isVariedPage,
+  screensRecommendations,
+  varietyUnitOf,
+} from '../recommendation/policy';
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
 import { viewerChoicePredicate } from '../recommendation/viewerChoice';
@@ -386,7 +393,7 @@ export class FeedEngine {
     }
 
     // Anonymous popular-first presets serve the engagement-sorted source
-    // directly. Media opts into primary ranking before this fallback. Note this
+    // directly. Home and Media rank their primary sources first. The fallback
     // returns the page in `items` with an EMPTY `slices` — see
     // `runPopularFallback`, because it makes a working feed look empty.
     if (
@@ -1036,13 +1043,19 @@ export class FeedEngine {
       excludeFetched: excluded,
     });
     const maxConsecutive = ctx.feedSettings?.diversity?.maxConsecutiveSameAuthor ?? 1;
+    // Rank whole slices so that a fetched reply parent never defines the original.
+    const vary = canVaryRecommendations(definition, ctx);
+    const chosen = vary ? viewerChoicePredicate(ctx) : undefined;
+    const byId = new Map(vary ? candidates.map((post) => [post.id, post] as const) : []);
+    const anchorOf = (slice: FeedPostSlice) => byId.get(sliceCursorAnchor(slice)?.id ?? '');
+    const ordered = chosen
+      ? orderByOriginal(slices, anchorOf, chosen, state.previousOriginalIds)
+      : slices;
     let selected: FeedPostSlice[];
     let collapsed: FeedPostSlice[] = [];
-    if (isVariedPage(definition, ctx, state.phase === 'popular')) {
-      const chosen = viewerChoicePredicate(ctx);
-      const byId = new Map(candidates.map((post) => [post.id, post]));
+    if (chosen && isVariedPage(definition, ctx, state.phase === 'popular')) {
       const varied = selectVaried(
-        slices,
+        ordered,
         (slice) => this.sliceVarietyUnit(slice, byId, chosen),
         limit,
       );
@@ -1051,13 +1064,19 @@ export class FeedEngine {
       collapsed = varied.duplicates;
     } else {
       selected = selectRankedPage(
-        slices,
+        ordered,
         sliceAuthorKey,
         sliceIsDiscovery,
         limit,
         exec.maxDiscoveryShare,
         maxConsecutive,
       );
+    }
+    if (vary) {
+      state.previousOriginalIds = selected.flatMap((slice) => {
+        const post = anchorOf(slice);
+        return post ? [originalId(post)] : [];
+      });
     }
     const selectedIds = new Set(
       selected.flatMap((slice) => slice.items.map((item) => item.post.id)),
@@ -1097,8 +1116,7 @@ export class FeedEngine {
         requestLanguages: ctx.requestLanguages,
       }),
     ]);
-    if (definition.id === 'for_you' || definition.id === 'friends_popular')
-      await attachSocialFeedContext(hydrated, ctx);
+    if (usesFriendEngagement(definition)) await attachSocialFeedContext(hydrated, ctx);
     if (promotions.size)
       markRankedPromotions(
         FeedResponseBuilder.flattenSlicesToItems(hydrated),
@@ -1536,8 +1554,7 @@ export class FeedEngine {
       requestLanguages: ctx.requestLanguages,
     });
 
-    if (definition.id === 'for_you' || definition.id === 'friends_popular')
-      await attachSocialFeedContext(hydratedSlices, ctx);
+    if (usesFriendEngagement(definition)) await attachSocialFeedContext(hydratedSlices, ctx);
     if (promotions.size)
       markRankedPromotions(
         FeedResponseBuilder.flattenSlicesToItems(hydratedSlices),
@@ -1616,7 +1633,7 @@ export class FeedEngine {
     for (let batch = 0; batch < 5; batch += 1) {
       const result = await this.gatherPool(
         definition,
-        { ...ctx, cursor: scanCursor },
+        { ...ctx, chronological: true, cursor: scanCursor },
         exec,
         limit,
         measureOnly,
@@ -1768,7 +1785,7 @@ export class FeedEngine {
    * ON THIS PATH THE POSTS ARE IN `items`, AND `slices` IS DELIBERATELY EMPTY.
    * Thread slicing is a personalized presentation concern, so a flat popular
    * page skips it. The consequence is worth stating because it has cost real
-   * debugging time: a healthy anonymous `videos`/`for_you` page looks like
+   * debugging time: a healthy fallback page looks like
    * `{ slices: [], items: [5 posts], hasMore: true }`, so anything measuring
    * `slices.length` reads a working feed as an empty one — and every OTHER
    * descriptor (`explore`, `trending`) does populate `slices`, which makes the

@@ -168,6 +168,15 @@ function resolveGateProfile(profile: readonly string[]): ModuleRef[] {
   return profile.map(discoveryGateModule);
 }
 
+/** Public candidates can be mixed with a reader's private sources before ranking. */
+function publicDiscoverySources(): ModuleRef[] {
+  return [enabled('trending'), enabled('globalDiscovery')];
+}
+
+function engagementAndRecency(): ModuleRef[] {
+  return [enabled('engagement'), enabled('recency')];
+}
+
 /**
  * For You — ranked, multi-source. Sources are listed in the exact merge order of
  * `gatherForYouCandidates` (following, subscribed lists, affinity, topics,
@@ -193,8 +202,7 @@ export const forYouDefinition: FeedDefinition = {
     enabled('friendsEngaged', { discovery: true }),
     enabled('topic'),
     enabled('region'),
-    enabled('trending'),
-    enabled('globalDiscovery'),
+    ...publicDiscoverySources(),
   ],
   signals: [...buildPresetRankingSignals(), enabled('activitySubscriptionBoost')],
   filters: [enabled('safety')],
@@ -222,32 +230,59 @@ export const forYouDefinition: FeedDefinition = {
 };
 
 /**
- * Whether the resolved For You signal set enables the `socialProof` opt-in signal.
- * The controller uses this to decide whether to populate `ctx.mutualIds` for a For
- * You request: `socialProof` widens its network-engager set to `following ∪
- * mutuals`, so mutuals are only worth resolving when the signal is active. Reads
- * the module-load-resolved {@link forYouDefinition} signals (so a rollback that drops `socialProof`
- * also stops the extra mutuals query.
+ * Start anonymous home with a fresh and a high-engagement lane. Both have
+ * indexed, bounded reads. Popular can widen the time window when these run out.
+ * Never ask for personalized candidates or reserve slots for a missing graph.
  */
-export function forYouUsesSocialProof(): boolean {
-  return forYouDefinition.signals.some((ref) => ref.enabled && ref.module === 'socialProof');
-}
-
-/** Following — chronological timeline of followed authors + subscribed lists. */
-export const followingDefinition: FeedDefinition = {
-  id: 'following',
-  title: 'Following',
-  mode: 'chronological',
-  sources: [enabled('following', { timeline: true })],
-  signals: [],
-  filters: [enabled('safety', { allowViewerPreference: true })],
+export const publicForYouDefinition: FeedDefinition = {
+  ...forYouDefinition,
+  sources: publicDiscoverySources(),
+  signals: engagementAndRecency(),
   execution: {
-    overfetchMultiplier: MtnConfig.feed.sliceOverfetchMultiplier,
-    replyContext: true,
-    threadGrouping: true,
-    hydrateMaxDepth: 0,
+    ...forYouDefinition.execution,
+    anonymousRankedFirst: true,
+    seenPosts: false,
+    maxDiscoveryShare: undefined,
   },
 };
+
+/** Social timelines differ in membership, sensitive-content policy and hydration. */
+function socialTimeline(
+  id: string,
+  title: string,
+  source: ModuleRef,
+  options: { allowViewerPreference?: true; hydrateMaxDepth: 0 | 1; overfetchMultiplier?: number },
+): FeedDefinition {
+  return {
+    id,
+    title,
+    mode: 'chronological',
+    sources: [source],
+    signals: [],
+    filters: [
+      options.allowViewerPreference
+        ? enabled('safety', { allowViewerPreference: true })
+        : enabled('safety'),
+    ],
+    execution: {
+      threadGrouping: true,
+      replyContext: true,
+      hydrateMaxDepth: options.hydrateMaxDepth,
+      overfetchMultiplier: options.overfetchMultiplier,
+    },
+  };
+}
+
+export const followingDefinition = socialTimeline(
+  'following',
+  'Following',
+  enabled('following', { timeline: true }),
+  {
+    allowViewerPreference: true,
+    overfetchMultiplier: MtnConfig.feed.sliceOverfetchMultiplier,
+    hydrateMaxDepth: 0,
+  },
+);
 
 /** Same subscription boundary as Following, with explicit relevance ordering. */
 export const rankedFollowingDefinition: FeedDefinition = {
@@ -307,7 +342,7 @@ export const exploreDefinition: FeedDefinition = {
   title: 'Discover',
   mode: 'ranked',
   sources: [enabled('explore')],
-  signals: [enabled('engagement'), enabled('recency')],
+  signals: engagementAndRecency(),
   filters: [enabled('safety')],
   discoveryFilters: resolveDiscoveryGate(),
   execution: {
@@ -395,7 +430,7 @@ export const trendingDefinition: FeedDefinition = {
   title: 'Trending',
   mode: 'ranked',
   sources: [enabled('popular')],
-  signals: [enabled('engagement'), enabled('recency')],
+  signals: engagementAndRecency(),
   filters: [enabled('safety')],
   discoveryFilters: resolveRecommendationGate(),
   execution: {
@@ -412,19 +447,10 @@ export const trendingDefinition: FeedDefinition = {
  * Requires `ctx.mutualIds` (populated by the controller). Reply context + boost
  * hydration (`maxDepth:1`) so mutual replies/reposts render in full.
  */
-export const mutualsDefinition: FeedDefinition = {
-  id: 'mutuals',
-  title: 'Mutuals',
-  mode: 'chronological',
-  sources: [enabled('mutuals')],
-  signals: [],
-  filters: [enabled('safety', { allowViewerPreference: true })],
-  execution: {
-    threadGrouping: true,
-    replyContext: true,
-    hydrateMaxDepth: 1,
-  },
-};
+export const mutualsDefinition = socialTimeline('mutuals', 'Mutuals', enabled('mutuals'), {
+  allowViewerPreference: true,
+  hydrateMaxDepth: 1,
+});
 
 /**
  * Popular with Friends — ranked feed of posts the viewer's follows engaged with
@@ -455,19 +481,12 @@ export const friendsPopularDefinition: FeedDefinition = {
  * the controller via the Oxy follows-of-follows endpoint). Reply context + boost
  * hydration (`maxDepth:1`) so FoF replies/reposts render in full.
  */
-export const friendsOfFriendsDefinition: FeedDefinition = {
-  id: 'friends_of_friends',
-  title: 'Friends of Friends',
-  mode: 'chronological',
-  sources: [enabled('friendsOfFriends')],
-  signals: [],
-  filters: [enabled('safety')],
-  execution: {
-    threadGrouping: true,
-    replyContext: true,
-    hydrateMaxDepth: 1,
-  },
-};
+export const friendsOfFriendsDefinition = socialTimeline(
+  'friends_of_friends',
+  'Friends of Friends',
+  enabled('friendsOfFriends'),
+  { hydrateMaxDepth: 1 },
+);
 
 /** Saved — the viewer's bookmarks, in bookmark order (ordered, items-only). */
 export const savedDefinition: FeedDefinition = {
@@ -595,7 +614,7 @@ export function trendDefinition(term: string, sort: TrendSort = 'latest'): FeedD
       title: normalized,
       mode: 'ranked',
       sources: [enabled('trendTerms', { term: normalized })],
-      signals: [enabled('engagement'), enabled('recency')],
+      signals: engagementAndRecency(),
       filters: [enabled('safety'), contentWarningFilterRef()],
       execution: {
         sessionPagination: true,

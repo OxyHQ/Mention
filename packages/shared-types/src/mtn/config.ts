@@ -734,7 +734,7 @@ export const MtnConfig = {
        * anonymous cache namespace so pages built under the old rules are not
        * served under the new ones. (Ranked sessions bind to this whole block.)
        */
-      revision: 1,
+      revision: 2,
       /** A body holding one of these is a scrape that failed, not a post. */
       brokenBodyMarkers: ['javascript:void(0)'],
       /**

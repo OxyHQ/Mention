@@ -11,7 +11,7 @@ import { rejectionOf } from './helpers/rejection';
  * against production on 2026-08-01, the 7-day public published pool held 19,798
  * posts of which 9,330 were replies — 47.1% of the universe every For You lane
  * draws from. The constraint was applied by exactly ONE of the eight lanes
- * (trending), and the `popular` source — which IS the entire For You feed for a
+ * (trending), and the `popular` source — which was the entire For You feed for a
  * signed-out reader, and the never-blank tail for a signed-in one — never applied
  * it at all.
  *
