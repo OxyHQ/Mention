@@ -90,9 +90,9 @@ or ✗ gap. Update it in the same commit as the change.
 
 | Instagram for TV | Mention | Status |
 | --- | --- | --- |
-| Bar on top; a 7-column on-screen keyboard (Delete, Clear, 123?, Space, Search) | Bloom `TVKeyboard` (in progress) | ½ |
-| Recent searches as chips beside it, live suggestions while typing | In progress | ½ |
-| Down to a results grid; the bar stays, the keyboard scrolls away | In progress | ½ |
+| Bar on top; a 7-column on-screen keyboard (Delete, Clear, 123?, Space, Search) | Bloom's `Search` field on top (the TV's own keyboard and voice type into it too); BloomUI's `TVKeyboard` under it: seven characters a row and an action column (delete, Clear, `123?`, `àé` for accented letters), then Space and Search (`components/Watch/TVSearch.tv.bloom`) | ✓ |
+| Recent searches as chips beside it, live suggestions while typing | Pills at the keyboard's right: the recent searches (the phone's history) with nothing typed; typing, what is typed, a matching recent search and the accounts that match (picture and handle, opening `/@<handle>/watch`) | ✓ |
+| Down to a results grid; the bar stays, the keyboard scrolls away | `TVVideoGrid`'s six portrait tiles with their views, skeletons while read; the page scrolls as one (the bar scrolls away with it) | ½ |
 | Back: grid → first key → rail | — | ✗ |
 | Signed out | Search is the TV's sign-in (Mention's search needs an account) | ✓ |
 

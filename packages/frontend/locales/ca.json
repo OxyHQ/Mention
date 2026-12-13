@@ -5036,5 +5036,12 @@
       "playback": "Reproducció",
       "signOutBody": "El teu compte continua igual; pots tornar a iniciar la sessió quan vulguis."
     }
+  },
+  "tvKeyboard": {
+    "clear": "Esborra",
+    "letters": "Lletres",
+    "digits": "Números i símbols",
+    "accents": "Lletres amb accent",
+    "space": "Espai"
   }
 }

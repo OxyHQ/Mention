@@ -4980,5 +4980,12 @@
       "playback": "Wiedergabe",
       "signOutBody": "Dein Konto bleibt, wie es ist; du kannst dich jederzeit wieder anmelden."
     }
+  },
+  "tvKeyboard": {
+    "clear": "Leeren",
+    "letters": "Buchstaben",
+    "digits": "Zahlen und Symbole",
+    "accents": "Buchstaben mit Akzent",
+    "space": "Leerzeichen"
   }
 }

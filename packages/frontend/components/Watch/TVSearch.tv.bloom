@@ -1,0 +1,195 @@
+// Search on a TV (Bloom's docs/tv.mdx §6), the TV bundle's alone (`.tv.bloom`), laid out as a TV app's search: the field across the top
+// (Bloom's Search: it shows what the keyboard types, and the TV's own keyboard and voice search type into it too), BloomUI's `TVKeyboard`
+// under it at the left, the suggestions at its right as pills (what is typed, the recent searches that match it, the phone's history,
+// and the accounts that match it with their picture and handle), and the videos that match (the Videos tab's read, `searchVideosPage`)
+// under them as `TVVideoGrid`'s six portrait tiles with their views. A video opens its watch page, an account its channel
+// (`/@<handle>/watch`); what was typed joins the recent searches then, and on Search.
+
+import Core
+import Profile
+import Search
+import Session
+import TVShell
+
+/// The field's width, in points: across the page as a TV app's is, never the whole of it.
+let TV_SEARCH_FIELD = 500.0
+/// How long the typing rests before the videos and the accounts are read (ms).
+let TV_SEARCH_DELAY = 400
+/// How many videos the results read.
+let TV_SEARCH_PAGE = 30
+/// The pills beside the keyboard: as many as its five rows are tall. Nothing typed, the recent searches; typing, what is typed, one
+/// recent search that matches and the accounts.
+let TV_SEARCH_IDLE_RECENTS = 5
+let TV_SEARCH_TYPING_RECENTS = 1
+let TV_SEARCH_PEOPLE = 3
+
+/// Each post's first video, whatever its shape: the results are portrait tiles, a wide video's poster cut to them.
+private func tvSearchVideos(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
+  var out: [ProfileVideoEntry] = []
+  var seen: [String] = []
+  for entry in profileVideoEntries(posts) {
+    if seen.contains(entry.postId) { continue }
+    seen.append(entry.postId)
+    out.append(entry)
+  }
+  return out
+}
+
+/// Search on a TV, signed in: the field, the keyboard and the suggestions, and the videos that match. A video or an account pressed
+/// is an address the screen opens (`onPlace`).
+public struct TVSearch: View {
+  /// What the address carries, typed in as the page opens.
+  public var initialQuery: String = ""
+  public let onPlace: (String) -> Void
+
+  private let session = MentionSession.shared
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxyClient
+  @State private var text: String = ""
+  @State private var videos: [ProfileVideoEntry] = []
+  @State private var people: [SearchUser] = []
+  @State private var history: [String] = []
+  /// The words the videos on screen were read for: until they are what is typed, the grid is still being read.
+  @State private var settled: String = ""
+  @State private var failed = false
+
+  /// The accounts that match: none when their search fails, which leaves their pills out, never the videos.
+  func accounts(_ words: String) async -> [SearchUser] {
+    do {
+      return try await searchPeople(oxyClient, words, limit: TV_SEARCH_PEOPLE).results.users
+    } catch { return [] }
+  }
+
+  func read(_ typed: String) async {
+    let words = typed.trimmed()
+    if words.isEmpty {
+      videos = []
+      people = []
+      settled = ""
+      failed = false
+      return
+    }
+    // Typing again cancels the wait: only the words the typing rested on are read.
+    do { try await sleep(for: .milliseconds(TV_SEARCH_DELAY)) } catch { return }
+    // The accounts beside the videos, read together.
+    async let matching = accounts(words)
+    do {
+      let page = try await searchVideosPage(client, words)
+      videos = Array(
+        tvSearchVideos(page.posts.map { post in ProfilePost(id: post.id, post: post.post) }).prefix(
+          TV_SEARCH_PAGE,
+        ),
+      )
+      failed = false
+    } catch {
+      if isCancelled(error) { return }
+      failed = true
+    }
+    people = await matching
+    settled = words
+  }
+
+  /// What is typed joins the recent searches (the phone's, the same history): Search, or a result opened from it.
+  func remember() {
+    let next = searchHistoryAdding(history, text)
+    if next == history { return }
+    history = next
+    writeSearchHistory(session.accountId, next)
+  }
+
+  func open(_ path: String) {
+    remember()
+    onPlace(path)
+  }
+
+  /// The recent searches offered: nothing typed, the latest; typing, the one that matches.
+  func recents() -> [String] {
+    let typed = text.trimmed()
+    return filterRecents(
+      history,
+      typed,
+      limit: typed.isEmpty ? TV_SEARCH_IDLE_RECENTS : TV_SEARCH_TYPING_RECENTS,
+    )
+  }
+
+  /// A search as a pill: the magnifier and its words.
+  func searchPill(_ words: String, onPress: () -> Void) -> View {
+    Button(Icon(.search), Text(words).lines(1))
+    .style(.subtle)
+    .size(.md)
+    .label(words)
+    .onPress { onPress() }
+  }
+
+  /// An account as a pill: its picture and handle; it opens the account's channel.
+  func personPill(_ person: SearchUser, _ handle: String) -> View {
+    let name = displayNameOrHandle(person.name?.displayName, handle)
+    return Button(
+      Avatar(avatarImageURL(person.avatar) ?? "", { name: name }).size(.xs),
+      Text("@\(handle)").lines(1),
+    )
+      .style(.subtle)
+      .size(.md)
+      .label(name)
+      .onPress { open(profileTabAddress(handle, "watch")) }
+  }
+
+  /// The pills at the keyboard's right, one above the other, a focus section of their own.
+  func suggestions() -> View {
+    let typed = text.trimmed()
+    VStack(alignment: .leading, spacing: .xs) {
+      if !typed.isEmpty { searchPill(typed, onPress: { remember() }).id("typed") }
+      for recent in recents() {
+        searchPill(recent, onPress: { text = recent }).id("recent:\(recent)")
+      }
+      if !typed.isEmpty {
+        for person in people {
+          if let handle = searchUserHandle(person) { personPill(person, handle).id(person.id) }
+        }
+      }
+    }
+    .focusSection()
+  }
+
+  public var body: some View {
+    let typed = text.trimmed()
+    ScrollView {
+      VStack(alignment: .leading, spacing: .xl) {
+        Search($text)
+        .label(String(localized: "search.videos.placeholder", defaultValue: "Search videos"))
+        .onSubmit { remember() }
+        .onClearText { text = "" }
+        .frame(width: TV_SEARCH_FIELD)
+        HStack(alignment: .top, spacing: .xl) {
+          // The page's first stop: the keyboard's first key.
+          TVKeyboard(text: $text, onSearch: { remember() }).defaultFocus()
+          suggestions()
+        }
+        if !typed.isEmpty {
+          if failed && settled == typed {
+            EmptyState(
+              String(localized: "videos.load_failed", defaultValue: "Couldn’t load videos"),
+            )
+          } else if videos.isEmpty && settled == typed {
+            EmptyState(String(localized: "search.noResults", defaultValue: "No results found"))
+          } else {
+            // Skeletons while the first videos are read; the videos already shown stay while the next words are.
+            TVVideoGrid(
+              videos: videos,
+              loading: settled != typed,
+              tall: true,
+              onPlace: { path in open(path) },
+            )
+          }
+        }
+      }
+      .padding(.horizontal, .sm)
+      .safeAreaPadding(.vertical)
+      .safeAreaPadding(.right)
+    }
+    .frame(width: .full, height: .full)
+    .task { text = initialQuery }
+    .task(id: session.accountId ?? "") { history = readSearchHistory(session.accountId) }
+    .task(id: text) { await read(text) }
+  }
+}

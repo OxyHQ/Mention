@@ -115,18 +115,25 @@ private func searchHistoryKey(_ viewerId: String?) -> String {
   "mention_search_history:\(percentEncoded(viewerId ?? "anon"))"
 }
 
-/// The history as stored: one search per line (a search is one trimmed line).
-private func readSearchHistory(_ viewerId: String?) -> [String] {
+/// The history as stored: one search per line (a search is one trimmed line). The phone's search and the TV's keep the same one.
+public func readSearchHistory(_ viewerId: String?) -> [String] {
   guard let text = searchHistoryStore.string(searchHistoryKey(viewerId)) else { return [] }
   return text.components(separatedBy: "\n").filter { !$0.isEmpty }
 }
 
-private func writeSearchHistory(_ viewerId: String?, _ history: [String]) {
+public func writeSearchHistory(_ viewerId: String?, _ history: [String]) {
   if history.isEmpty {
     searchHistoryStore.remove(searchHistoryKey(viewerId))
   } else {
     searchHistoryStore.set(history.joined(separator: "\n"), for: searchHistoryKey(viewerId))
   }
+}
+
+/// The history with `term` at its head (once, trimmed), as long as it keeps (`maxSearchHistory`); an empty term changes nothing.
+public func searchHistoryAdding(_ history: [String], _ term: String) -> [String] {
+  let trimmed = term.trimmed()
+  if trimmed.isEmpty { return history }
+  return Array(([trimmed] + history.filter { $0 != trimmed }).prefix(maxSearchHistory))
 }
 
 /// Value chips offered when completing an operator token.
@@ -223,9 +230,8 @@ public struct SearchScreen: View {
   func run(_ term: String) { committed = term.trimmed() }
 
   func remember(_ term: String) {
-    let trimmed = term.trimmed()
-    if trimmed.isEmpty { return }
-    let next = Array(([trimmed] + history.filter { $0 != trimmed }).prefix(maxSearchHistory))
+    if term.trimmed().isEmpty { return }
+    let next = searchHistoryAdding(history, term)
     history = next
     writeSearchHistory(session.accountId, next)
   }
