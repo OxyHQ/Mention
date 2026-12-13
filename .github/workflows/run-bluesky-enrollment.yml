@@ -117,12 +117,15 @@ jobs:
 
           args=("--usernames=$USERNAMES" "--dry-run=$DRY_RUN")
           [[ "$DRY_RUN" == true ]] || args+=("--confirm=enrollBlueskyAccounts")
-          overrides="$(jq -nc --arg name "$container" --args '
+          # The script's arguments start with `--`, which jq would read as its own options,
+          # so they travel as one JSON array.
+          script_args="$(printf '%s\n' "${args[@]}" | jq -R . | jq -sc .)"
+          overrides="$(jq -nc --arg name "$container" --argjson extra "$script_args" '
             {containerOverrides:[{
               name: $name,
               command: (["busybox","timeout","-s","TERM","-k","30","1500",
-                         "bun","packages/backend/dist/src/scripts/enrollBlueskyAccounts.js"] + $ARGS.positional)
-            }]}' "${args[@]}")"
+                         "bun","packages/backend/dist/src/scripts/enrollBlueskyAccounts.js"] + $extra)
+            }]}')"
           strategy="$(jq -c '.capacityProviderStrategy // []' <<<"$service_json")"
           if [[ "$strategy" != "[]" ]]; then
             placement=(--capacity-provider-strategy "$strategy")
