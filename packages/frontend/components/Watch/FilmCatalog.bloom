@@ -171,10 +171,6 @@ public struct FilmCard: View, Equatable {
       } else if let picture = art() {
         Image(picture.thumbUrl ?? picture.url).contentFit(.cover).frame(width: .full, height: .full)
         FilmTitleOverlay(film: film, surface: surface)
-      } else {
-        ZStack { Text(film.title).font("16").weight(.bold).foregroundStyle(.foreground).textAlign(.center) }
-        .padding(.all, .sm)
-        .frame(width: .full, height: .full)
       }
       if filmGraphicContent(film) {
         ZStack {
@@ -260,9 +256,26 @@ public func filmLogoAspect(_ film: CatalogFilm) -> Double {
   return w / h
 }
 
-/// A film's title over its art, the second of the two layers (nothing is baked into an image): its title logo, whole (never cropped, at
-/// most its own size), else its title set in type, on a soft shade that keeps it legible over any frame, placed and sized for `surface`
-/// and the film's own `logoPosition` and `logoScale`.
+/// A film's official title logo, whole (never cropped, at most its own size), placed and sized for `surface` and the film's own
+/// `logoPosition` and `logoScale`; nothing for a film with no logo. The one place a cover names its film: no cover ever sets the title
+/// in type (the title is said under a card, and to a screen reader by the logo's label and the card's).
+public struct FilmLogo: View {
+  public let film: CatalogFilm
+  public var surface: FilmSurface = .landscape
+
+  public var body: some View {
+    if let logo = film.titleLogo {
+      Image(logo.url)
+      .contentFit(.contain)
+      .frame(width: filmLogoWidth(film, surface))
+      .aspectRatio(filmLogoAspect(film))
+      .label(film.title)
+    }
+  }
+}
+
+/// A cover's second layer over its art (nothing is baked into an image): the film's logo (`FilmLogo`) on a soft shade that keeps it
+/// legible over any frame. A film with no logo has neither: its cover is its art alone.
 public struct FilmTitleOverlay: View {
   public let film: CatalogFilm
   public var surface: FilmSurface = .landscape
@@ -271,44 +284,30 @@ public struct FilmTitleOverlay: View {
 
   public var body: some View {
     ZStack {
-      LinearGradient(
-        stops: [
-          Gradient.Stop(color: .clear, location: 0),
-          Gradient.Stop(color: .clear, location: surface == .portrait ? 0.5 : 0.4),
-          Gradient.Stop(color: .black.opacity(0.75), location: 1),
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-      )
-      .frame(width: .full, height: .full)
-      ZStack {
-        if let logo = film.titleLogo {
-          Image(logo.url)
-          .contentFit(.contain)
-          .frame(width: filmLogoWidth(film, surface))
-          .aspectRatio(filmLogoAspect(film))
-          .label(film.title)
-        } else {
-          Text(film.title)
-          .font(surface == .hero ? .title1 : .md)
-          .weight(.bold)
-          .foregroundStyle(.white)
-          .lineLimit(2)
-          .textAlign(centred() ? .center : .start)
-          .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
-        }
+      if film.titleLogo != none {
+        LinearGradient(
+          stops: [
+            Gradient.Stop(color: .clear, location: 0),
+            Gradient.Stop(color: .clear, location: surface == .portrait ? 0.5 : 0.4),
+            Gradient.Stop(color: .black.opacity(0.75), location: 1),
+          ],
+          startPoint: .top,
+          endPoint: .bottom
+        )
+        .frame(width: .full, height: .full)
+        ZStack { FilmLogo(film: film, surface: surface) }
+        .alignment(centred() ? .bottom : .bottomLeading)
+        .padding(.all, surface == .hero ? .lg : .md)
+        .frame(width: .full, height: .full)
       }
-      .alignment(centred() ? .bottom : .bottomLeading)
-      .padding(.all, surface == .hero ? .lg : .md)
-      .frame(width: .full, height: .full)
     }
     .frame(width: .full, height: .full)
     .allowsHitTesting(false)
   }
 }
 
-/// The browse page's hero: the film's backdrop across the page, its title (Mention's title logo, else the title set large) over the
-/// backdrop's foot with its year and length, its synopsis and Play.
+/// The browse page's hero: the film's backdrop across the page, its official logo (none: no title on the art) over the backdrop's foot
+/// with its year and length, its synopsis, Play and Share. Its label names the film for a screen reader.
 public struct FilmHero: View {
   public let film: CatalogFilm
   public let onOpen: (String) -> Void
@@ -342,17 +341,8 @@ public struct FilmHero: View {
       .frame(width: .full, height: .full)
       ZStack {
         VStack(alignment: .leading, spacing: .md) {
-          if let logo = film.titleLogo {
-            Image(logo.url)
-            .contentFit(.contain)
-            .frame(width: filmLogoWidth(film, .hero))
-            .aspectRatio(filmLogoAspect(film))
-            .label(film.title)
-            .headingLevel(1)
-          } else {
-            Text(film.title).font(.title1).weight(.bold).foregroundStyle(.white).lineLimit(2).headingLevel(1)
-            .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
-          }
+          // Its official logo, else nothing: the billboard never sets the title in type (`FilmLogo`).
+          FilmLogo(film: film, surface: .hero)
           Text(filmMeta(film)).font(.sm).weight(.semibold).foregroundStyle(.white)
           Text(film.synopsis).font(.sm).leading("20px").foregroundStyle(.white).lineLimit(3)
           HStack(alignment: .center, spacing: .sm) {
@@ -372,6 +362,7 @@ public struct FilmHero: View {
     .aspectRatio(16.0 / 9.0)
     .background(.black)
     .clipped()
+    .label(film.title)
   }
 }
 
