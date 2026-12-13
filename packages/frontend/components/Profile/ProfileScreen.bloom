@@ -837,6 +837,8 @@ public struct ProfileScreen: View {
         actions: actions,
         header: head,
         strip: strip,
+        // A profile offers no "N new posts" pill (the original's), its own or another's.
+        offersNewPosts: false,
       )
       .frame(width: .full)
       .id("list:\(key)")
