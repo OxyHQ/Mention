@@ -30,6 +30,7 @@ import type {
   FilmIntro,
   FilmLocalizedText,
   FilmTitleLogo,
+  FilmSearchResponse,
   FilmVideo,
   MediaItem,
 } from '@mention/shared-types';
@@ -588,4 +589,63 @@ export async function recordFilmArtworkEvent(
       set: { count: sql`${filmArtworkStats.count} + 1` },
     });
   return true;
+}
+
+/** The most films one search answers with. */
+export const FILM_SEARCH_LIMIT = 30;
+
+/** Words as a search compares them: lowercase, without accents, letters and digits only. */
+export function filmSearchWords(text: string): string[] {
+  return text
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((word) => word.length > 0);
+}
+
+/** Whether every word typed begins one of `words` (`dom` finds "Dominion", `sci fi` "science-fiction"). */
+function matchesAll(typed: readonly string[], words: readonly string[]): boolean {
+  return typed.every((part) => words.some((word) => word.startsWith(part)));
+}
+
+/**
+ * The titles `reader` may watch ({@link filmShownTo}: their country and age) that match `query`,
+ * in their language: every word typed begins a word of the title, director, kind, genres or its
+ * synopsis in any language it is written in. A series' episodes are left out (the series stands in
+ * the catalog's sections). The titles whose title matches come first, then the rest; each group
+ * in the catalog's order. Nothing typed is no title.
+ */
+export function searchCatalog(
+  entries: readonly CatalogEntry[],
+  query: string,
+  reader: CatalogReader,
+  language?: string,
+  limit = FILM_SEARCH_LIMIT,
+): FilmSearchResponse {
+  const typed = filmSearchWords(query);
+  if (!typed.length) return { films: [] };
+  const shown = entries
+    .filter((entry) => entry.film.kind !== 'episode' && filmShownTo(entry.film, reader))
+    .sort((a, b) => catalogOrder(a.film, b.film));
+  const byTitle: CatalogEntry[] = [];
+  const byRest: CatalogEntry[] = [];
+  for (const entry of shown) {
+    const { film } = entry;
+    if (matchesAll(typed, filmSearchWords(film.title))) {
+      byTitle.push(entry);
+      continue;
+    }
+    const about = [
+      film.title,
+      film.director,
+      film.kind,
+      ...film.genres,
+      ...film.synopsis.map((text) => text.text),
+    ];
+    if (matchesAll(typed, filmSearchWords(about.join(' ')))) byRest.push(entry);
+  }
+  return {
+    films: [...byTitle, ...byRest].slice(0, limit).map((entry) => toCatalogFilm(entry, language)),
+  };
 }

@@ -96,6 +96,12 @@ public struct FilmBlockedResponse: Codable {
     public var title: String
 }
 
+/// `GET /search/films?q=`: the films of the catalog that match what was typed, for the reader's
+/// country, in their language; the ones whose title matches first, then in the catalog's order.
+public struct FilmSearchResponse: Codable {
+    public var films: [CatalogFilm]
+}
+
 /// A subtitle track of a film: WebVTT served by Mention at `url` (`/watch/<slug>/subtitles/<lang>.vtt`),
 /// with the credit and license its source asks for, shown beside the player.
 public struct FilmSubtitle: Codable {

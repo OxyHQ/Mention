@@ -8,7 +8,7 @@ import { signedOutFirstPage } from './middleware/signedOutFirstPage';
 import { createServicePublishingRouter } from './routes/servicePublishing';
 import { createPost } from './controllers/posts/createPost';
 import deckRoutes from './routes/deck.routes';
-import filmCatalogRoutes from './routes/filmCatalog.routes';
+import filmCatalogRoutes, { filmSearchRoutes } from './routes/filmCatalog.routes';
 import { getMentionPlusFeatures } from './controllers/mentionPlusFeatures.controller';
 import { getPlusBillingCountry } from './controllers/plusBillingCountry.controller';
 import { config } from './config';
@@ -186,6 +186,9 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.get('/plus/billing-country', getPlusBillingCountry);
   publicApi.use('/hashtags', hashtagsRoutes);
   publicApi.use('/apple-podcasts', applePodcastRateLimiter, applePodcastRoutes);
+  // The film catalog's search (`GET /search/films`), public as the catalog is (a signed-out reader,
+  // a TV before its sign-in, finds the films too); a signed-in reader's age band filters it.
+  publicApi.use('/search/films', optionalAuth, filmSearchRoutes);
   // `/search/overview` on the PUBLIC api, one mount before the authenticated
   // `/search` below. This router declares only `/overview`, so `GET /search`
   // falls straight through to the authenticated one — the same

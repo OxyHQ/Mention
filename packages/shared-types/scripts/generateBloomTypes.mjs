@@ -139,6 +139,7 @@ const ROOTS = [
   'WATCH_CATALOG_CATEGORIES',
   'CatalogFilmDetail',
   'FilmBlockedResponse',
+  'FilmSearchResponse',
   'FilmSubtitle',
   'FilmArtworkEventRequest',
   'WatchHistorySettings',

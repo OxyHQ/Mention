@@ -8,8 +8,10 @@ import {
   type CatalogEntry,
   filmAllowedIn,
   filmIntro,
+  filmSearchWords,
   type PostFilmRow,
   artworkEventOf,
+  searchCatalog,
   synopsisIn,
   toCatalogFilm,
   toCatalogFilmDetail,
@@ -523,5 +525,76 @@ describe('a film page in the server-rendered HTML', () => {
     expect(page).toContain('A family.');
     expect(about).toContain('TimedText:x.en.srt');
     expect(about).not.toContain('Directed by');
+  });
+});
+
+describe('the film search', () => {
+  const films = [
+    entry('pendatang', {
+      title: 'Pendatang',
+      director: 'Ken Kin',
+      genres: ['drama', 'science-fiction'],
+      featuredRank: 1,
+    }),
+    entry('dominion', {
+      title: 'Dominion',
+      genres: ['documentary'],
+      allowedCountries: ['AU'],
+      synopsis: [{ language: 'en', text: 'Animal agriculture, filmed in Australia.' }],
+    }),
+    entry('calafou', {
+      title: 'Calafou',
+      kind: 'short',
+      genres: ['documentary'],
+      synopsis: [
+        { language: 'en', text: 'A cooperative in an old textile colony.' },
+        { language: 'es', text: 'Una cooperativa en una antigua colonia textil.' },
+      ],
+    }),
+    entry('wing-it', { title: 'Wing It!', kind: 'short', genres: ['animation', 'comedy'] }),
+  ];
+
+  it('compares words without case, accents or punctuation', () => {
+    expect(filmSearchWords('  Wing It! — Ciència-ficció ')).toEqual([
+      'wing',
+      'it',
+      'ciencia',
+      'ficcio',
+    ]);
+  });
+
+  it('finds a film by the start of its title’s words, its director, its genre or its synopsis in any language', () => {
+    const slugs = (query: string) =>
+      searchCatalog(films, query, { country: null }).films.map((film) => film.slug);
+    expect(slugs('pend')).toEqual(['pendatang']);
+    expect(slugs('WING')).toEqual(['wing-it']);
+    expect(slugs('ken kin')).toEqual(['pendatang']);
+    expect(slugs('science fic')).toEqual(['pendatang']);
+    expect(slugs('documentary')).toEqual(['calafou']);
+    expect(slugs('colonia textil')).toEqual(['calafou']);
+    expect(slugs('ing')).toEqual([]);
+    expect(slugs('   ')).toEqual([]);
+  });
+
+  it('shows only what the reader’s country may watch, in their language', () => {
+    expect(searchCatalog(films, 'dominion', { country: null }).films).toEqual([]);
+    expect(searchCatalog(films, 'dominion', { country: 'US' }).films).toEqual([]);
+    const found = searchCatalog(films, 'dominion', { country: 'AU' }, 'es').films;
+    expect(found.map((film) => film.slug)).toEqual(['dominion']);
+    expect(searchCatalog(films, 'calafou', { country: null }, 'es').films[0]?.synopsis).toBe(
+      'Una cooperativa en una antigua colonia textil.',
+    );
+  });
+
+  it('puts the films whose title matches first, each group in the catalog’s order, up to the limit', () => {
+    const more = [
+      ...films,
+      entry('drama-short', { title: 'A short drama', kind: 'short', year: 2024 }),
+    ];
+    expect(searchCatalog(more, 'drama', { country: null }).films.map((film) => film.slug)).toEqual([
+      'drama-short',
+      'pendatang',
+    ]);
+    expect(searchCatalog(more, 'drama', { country: null }, undefined, 1).films).toHaveLength(1);
   });
 });
