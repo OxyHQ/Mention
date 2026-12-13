@@ -5,7 +5,8 @@
 // whole: the phone's tabs are not the TV's.
 //
 // The D-pad: the focus starts on the video the person came from when it is in the grid (the player's, `WatchState.startFor`), else on the
-// first tile; up from a tile is its tab, then Follow, the counts and the bio. The bio's press opens it in place; the counts' opens the
+// first tile; up from a tile is its tab, then Follow, the counts and the bio. The page scrolls only to show the focused row whole at its
+// foot (`.focusScrollAnchor(.bottom)`), the head going away with the grid as the focus goes down. The bio's press opens it in place; the counts' opens the
 // followers and following in a panel at the side, whose tabs choose as the focus moves and whose rows open a channel or follow it. More
 // is a menu with Report and Block, Mention's own flows (the report sheet, Block after asking). Back closes the deepest layer first (the
 // sign-in, the panel), then goes to the first tile, then leaves. Signed out, Follow and the actions show Oxy's device sign-in in the page.
@@ -333,6 +334,8 @@ struct ProfileTabs: View {
       .safeAreaPadding(.horizontal)
       .safeAreaPadding(.vertical)
     }
+    // The focused row of the grid sits at the screen's foot, and the head scrolls away with the grid (Instagram TV's profile).
+    .focusScrollAnchor(.bottom)
   }
 
   var body: some View {
