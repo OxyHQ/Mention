@@ -2,7 +2,8 @@
 -- Mention Watch's series and age ratings (docs/film-catalog.md): the `film_series` table, an
 -- episode's series, season and number on its film block, the form of a title's age rating (a minimum age in years), and the
 -- slugs Watch's own pages keep (`/watch/films`…), which no title may take. post_films holds a
--- handful of rows, so its CHECKs are added validated; no running image writes an episode.
+-- handful of rows, so its CHECKs are added validated; its new foreign key is added NOT VALID and
+-- validated by 0207 on its own. No running image writes an episode.
 CREATE TABLE "film_series" (
 	"id" text PRIMARY KEY NOT NULL,
 	"title" text NOT NULL,
@@ -16,7 +17,7 @@ ALTER TABLE "post_films" DROP CONSTRAINT "post_films_slug_check";--> statement-b
 ALTER TABLE "post_films" ADD COLUMN "series_id" text;--> statement-breakpoint
 ALTER TABLE "post_films" ADD COLUMN "season_number" integer;--> statement-breakpoint
 ALTER TABLE "post_films" ADD COLUMN "episode_number" integer;--> statement-breakpoint
-ALTER TABLE "post_films" ADD CONSTRAINT "post_films_series_id_film_series_id_fk" FOREIGN KEY ("series_id") REFERENCES "public"."film_series"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "post_films" ADD CONSTRAINT "post_films_series_id_film_series_id_fk" FOREIGN KEY ("series_id") REFERENCES "public"."film_series"("id") ON DELETE restrict ON UPDATE no action NOT VALID;--> statement-breakpoint
 DO $$
 BEGIN
   IF to_regclass('post_films_series_idx') IS NULL
