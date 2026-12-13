@@ -8,7 +8,7 @@ import Core
 import MentionTypes
 
 /// The route a handle's profile is served at.
-public func profileBasePath(_ handle: String) -> String { "/@\(handle)" }
+public func profileBasePath(_ handle: String) -> String { profileAddress(handle) }
 
 /// One of an account's sub-surfaces (`about`, `followers`, …).
 public func profileSubPath(_ handle: String, _ subpath: String) -> String { "\(profileBasePath(handle))/\(subpath)" }

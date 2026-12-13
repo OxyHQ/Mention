@@ -13,6 +13,6 @@ public func storySharedOpeners() -> StorySharedActions {
       post in
       push(href: post.video != none ? clipAddress(post.id) : "/p/\(percentEncoded(post.id))")
     },
-    author: { post in if !post.author.isEmpty { push(href: "/@\(percentEncoded(post.author))") } },
+    author: { post in if !post.author.isEmpty { push(href: profileAddress(post.author)) } },
   )
 }

@@ -154,9 +154,7 @@ public func profilePageData(username: String, name: String, bio: String, url: St
 
 /// A profile's address as every canonical spells it: `@` literal, also in a federated `user@host` (docs/seo.md, URLs).
 public func profileCanonical(_ handle: String) -> String {
-  var name = handle
-  while name.hasPrefix("@") { name = String(name.dropFirst()) }
-  return "\(mentionWebBase)/@\(name.components(separatedBy: "@").map { percentEncoded($0) }.joined(separator: "@"))"
+  "\(mentionWebBase)\(profileAddress(handle))"
 }
 
 /// What the original's `profileSEOPolicy` says without the backend: a profile kept to followers or private is

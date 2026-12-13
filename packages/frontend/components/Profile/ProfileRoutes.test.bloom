@@ -76,3 +76,11 @@ test("the original's Videos tab is two tabs, Watch and Clips, each at its own ad
   #expect(profileTabAddress("nate") == "/@nate")
   #expect(profileTabAddress("", "watch") == "")
 }
+
+test("a federated profile's address keeps its @ literal, never %40") {
+  #expect(profileBasePath("ana@mastodon.social") == "/@ana@mastodon.social")
+  #expect(profileTabAddress("ana@mastodon.social", "watch") == "/@ana@mastodon.social/watch")
+  #expect(profileTabAddress("@truthout.org@bsky.social") == "/@truthout.org@bsky.social")
+  // Anything else unsafe in a path is still encoded.
+  #expect(profileAddress("a b/c") == "/@a%20b%2Fc")
+}
