@@ -36,6 +36,8 @@ import {
   FOLLOW_SYNC_THROTTLED_WAIT_MS,
   FOLLOW_SYNC_RATE_MAX,
   FOLLOW_SYNC_RATE_DURATION_MS,
+  ATPROTO_REPO_WRITES_QUEUE,
+  ATPROTO_REPO_WRITES_WORKER_CONCURRENCY,
 } from './constants';
 import type {
   InboxJobData,
@@ -49,6 +51,7 @@ import type {
   SubscriberNotificationJobData,
   PostPageEdgePurgeJobData,
   FollowSyncJobData,
+  AtprotoRepoWriteJobData,
 } from './types';
 import { runSubscriberNotificationJob } from '../services/notifications/subscriberNotifications';
 import { logger } from '../utils/logger';
@@ -58,6 +61,7 @@ import { deferFailedRemoval, isRemovalActivity } from './inboxRemoval';
 import { federationJobScheduler } from '../services/federation/FederationJobScheduler';
 import { runSharingCleanup } from '../connectors/activitypub/sharingCleanup.service';
 import { instagramGraphConnector } from '../connectors/instagram/InstagramGraphConnector';
+import { atprotoConnector } from '../connectors/atproto/AtprotoConnector';
 import {
   MediaMetadataPendingError,
   processMediaMetadataEnrichJob,
@@ -103,6 +107,7 @@ let accountErasureWorker: Worker<AccountErasureJobData> | null = null;
 let subscriberNotificationWorker: Worker<SubscriberNotificationJobData> | null = null;
 let postPageEdgePurgeWorker: Worker<PostPageEdgePurgeJobData> | null = null;
 let followSyncWorker: Worker<FollowSyncJobData> | null = null;
+let atprotoRepoWritesWorker: Worker<AtprotoRepoWriteJobData> | null = null;
 let workersStarted = false;
 
 /**
@@ -337,6 +342,36 @@ export function reportExhaustedFollowSyncJob(
 }
 
 /**
+ * The most times one drain job waits (for the repository's lock, its rate-limit
+ * pause, or an account still being created) before it ends: about a day. Its
+ * writes stay in the repository's list for the next drain.
+ */
+const ATPROTO_REPO_DRAIN_MAX_WAITS = 2_000;
+
+/**
+ * Apply one Bluesky repository's queued writes (`connectors/atproto/outbound/`).
+ * A drain that has to wait goes back to the delayed jobs without spending an
+ * attempt; one that fails on something that may pass throws, and BullMQ retries
+ * it with its backoff.
+ */
+export async function processAtprotoRepoWriteJob(
+  job: Job<AtprotoRepoWriteJobData>,
+  token?: string,
+): Promise<void> {
+  const { did, oxyUserId } = job.data;
+  const outcome = await atprotoConnector.drainRepository({ did, oxyUserId });
+  if (outcome.kind === 'drained') return;
+  const waits = (job.data.waits ?? 0) + 1;
+  if (waits > ATPROTO_REPO_DRAIN_MAX_WAITS) {
+    logger.warn('[BlueskyOutbound] a drain waited too long; its writes wait for the next one');
+    return;
+  }
+  await job.updateData({ ...job.data, waits });
+  await job.moveToDelayed(Date.now() + outcome.ms, token);
+  throw new DelayedError();
+}
+
+/**
  * Dispatch a periodic job to the matching FederationJobScheduler task method.
  * The task implementations are unchanged — only the scheduling transport moved
  * to BullMQ.
@@ -529,6 +564,20 @@ export function startWorkers(): void {
       : null;
   followSyncWorker?.on('failed', reportExhaustedFollowSyncJob);
 
+  // Only with the connector on: an inert connector queues nothing.
+  atprotoRepoWritesWorker = atprotoConnector.enabled
+    ? new Worker<AtprotoRepoWriteJobData>(
+        ATPROTO_REPO_WRITES_QUEUE,
+        withShortFailures(processAtprotoRepoWriteJob),
+        {
+          connection,
+          concurrency: ATPROTO_REPO_WRITES_WORKER_CONCURRENCY,
+          // A history drain applies up to fifty posts, each with its images.
+          lockDuration: 2 * 60 * 1000,
+        },
+      )
+    : null;
+
   releasePayloadWhenFinished(inboxWorker, getInboxQueue, ({ activity, verifiedActorUri }) => ({
     verifiedActorUri: short(verifiedActorUri),
     activity: { id: short(activity?.id), type: short(activity?.type) },
@@ -550,6 +599,7 @@ export function startWorkers(): void {
     ...(instagramGraphSyncWorker ? [instagramGraphSyncWorker] : []),
     ...(postPageEdgePurgeWorker ? [postPageEdgePurgeWorker] : []),
     ...(followSyncWorker ? [followSyncWorker] : []),
+    ...(atprotoRepoWritesWorker ? [atprotoRepoWritesWorker] : []),
   ]) {
     worker.on('failed', (job, err) => {
       // "Oxy has not finished the metadata yet" is the enrich job's deliberate
@@ -576,7 +626,7 @@ export function startWorkers(): void {
   startQueueMetrics();
 
   logger.info(
-    'Queue workers started (inbox, delivery, periodic, sharing-cleanup, media-metadata-enrich, account-erasure, subscriber-notifications, instagram-graph-sync, post-page-edge-purge, federation-follow-sync)',
+    'Queue workers started (inbox, delivery, periodic, sharing-cleanup, media-metadata-enrich, account-erasure, subscriber-notifications, instagram-graph-sync, post-page-edge-purge, federation-follow-sync, atproto-repo-writes)',
   );
 }
 
@@ -602,6 +652,7 @@ export async function shutdownQueues(): Promise<void> {
     | Worker<InstagramGraphSyncJobData>
     | Worker<PostPageEdgePurgeJobData>
     | Worker<FollowSyncJobData>
+    | Worker<AtprotoRepoWriteJobData>
   > = [];
   if (inboxWorker) workers.push(inboxWorker);
   if (deliveryWorker) workers.push(deliveryWorker);
@@ -613,6 +664,7 @@ export async function shutdownQueues(): Promise<void> {
   if (instagramGraphSyncWorker) workers.push(instagramGraphSyncWorker);
   if (postPageEdgePurgeWorker) workers.push(postPageEdgePurgeWorker);
   if (followSyncWorker) workers.push(followSyncWorker);
+  if (atprotoRepoWritesWorker) workers.push(atprotoRepoWritesWorker);
 
   await Promise.allSettled(workers.map((w) => w.close()));
 
@@ -626,6 +678,7 @@ export async function shutdownQueues(): Promise<void> {
   instagramGraphSyncWorker = null;
   postPageEdgePurgeWorker = null;
   followSyncWorker = null;
+  atprotoRepoWritesWorker = null;
   workersStarted = false;
 
   await closeQueues();

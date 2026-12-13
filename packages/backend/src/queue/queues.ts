@@ -11,6 +11,7 @@ import {
   ACCOUNT_ERASURE_QUEUE,
   POST_PAGE_EDGE_PURGE_QUEUE,
   FEDERATION_FOLLOW_SYNC_QUEUE,
+  ATPROTO_REPO_WRITES_QUEUE,
   JOB_STACK_TRACE_LIMIT,
   QUEUE_EVENTS_MAX_LENGTH,
   QUEUE_RETENTION,
@@ -26,6 +27,7 @@ import type {
   SubscriberNotificationJobData,
   PostPageEdgePurgeJobData,
   FollowSyncJobData,
+  AtprotoRepoWriteJobData,
 } from './types';
 
 /**
@@ -60,6 +62,7 @@ let subscriberNotificationQueue: Queue<SubscriberNotificationJobData> | null = n
 let instagramGraphSyncQueue: Queue<InstagramGraphSyncJobData> | null = null;
 let postPageEdgePurgeQueue: Queue<PostPageEdgePurgeJobData> | null = null;
 let followSyncQueue: Queue<FollowSyncJobData> | null = null;
+let atprotoRepoWritesQueue: Queue<AtprotoRepoWriteJobData> | null = null;
 
 /**
  * Get the inbound-activity queue, or null when Redis is not configured (callers
@@ -182,6 +185,18 @@ export function getFollowSyncQueue(): Queue<FollowSyncJobData> | null {
   return followSyncQueue;
 }
 
+/** The Bluesky repository-writes queue, or null when Redis is not configured. */
+export function getAtprotoRepoWritesQueue(): Queue<AtprotoRepoWriteJobData> | null {
+  if (!isQueueEnabled()) return null;
+  if (!atprotoRepoWritesQueue) {
+    atprotoRepoWritesQueue = new Queue<AtprotoRepoWriteJobData>(
+      ATPROTO_REPO_WRITES_QUEUE,
+      baseQueueOptions(ATPROTO_REPO_WRITES_QUEUE),
+    );
+  }
+  return atprotoRepoWritesQueue;
+}
+
 export function getPostPageEdgePurgeQueue(): Queue<PostPageEdgePurgeJobData> | null {
   if (!isQueueEnabled()) return null;
   if (!postPageEdgePurgeQueue) {
@@ -205,6 +220,7 @@ export async function closeQueues(): Promise<void> {
     | Queue<InstagramGraphSyncJobData>
     | Queue<PostPageEdgePurgeJobData>
     | Queue<FollowSyncJobData>
+    | Queue<AtprotoRepoWriteJobData>
   > = [];
   if (inboxQueue) open.push(inboxQueue);
   if (deliveryQueue) open.push(deliveryQueue);
@@ -216,6 +232,7 @@ export async function closeQueues(): Promise<void> {
   if (instagramGraphSyncQueue) open.push(instagramGraphSyncQueue);
   if (postPageEdgePurgeQueue) open.push(postPageEdgePurgeQueue);
   if (followSyncQueue) open.push(followSyncQueue);
+  if (atprotoRepoWritesQueue) open.push(atprotoRepoWritesQueue);
 
   await Promise.allSettled(open.map((q) => q.close()));
 
@@ -229,4 +246,5 @@ export async function closeQueues(): Promise<void> {
   instagramGraphSyncQueue = null;
   postPageEdgePurgeQueue = null;
   followSyncQueue = null;
+  atprotoRepoWritesQueue = null;
 }

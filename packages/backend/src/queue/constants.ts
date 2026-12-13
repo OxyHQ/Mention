@@ -75,6 +75,13 @@ export const POST_PAGE_EDGE_PURGE_QUEUE = 'post-page-edge-purge';
  */
 export const FEDERATION_FOLLOW_SYNC_QUEUE = 'federation-follow-sync';
 
+/**
+ * Writes into Mention's own Bluesky repositories (`connectors/atproto/outbound/`).
+ * A job drains one account's ordered list of writes, one repository at a time;
+ * the writes themselves wait in that list, not in the job.
+ */
+export const ATPROTO_REPO_WRITES_QUEUE = 'atproto-repo-writes';
+
 // --- Inbox worker tunables --------------------------------------------------
 
 /**
@@ -347,6 +354,19 @@ export const FOLLOW_SYNC_WORKER_CONCURRENCY = 2;
 export const FOLLOW_SYNC_RATE_MAX = 20;
 export const FOLLOW_SYNC_RATE_DURATION_MS = 60 * MS_PER_SECOND;
 
+// --- Bluesky repository writes ----------------------------------------------
+
+/**
+ * Tries for a drain that fails on something that may pass (the PDS down, a 5xx,
+ * a network error): exponential from 30 s, about two days in all. The writes
+ * stay in the account's list when the job gives up, and the next write queued
+ * for the account drains them.
+ */
+export const ATPROTO_REPO_WRITES_JOB_ATTEMPTS = 12;
+export const ATPROTO_REPO_WRITES_BACKOFF_BASE_MS = 30 * MS_PER_SECOND;
+/** Drains run at once across repositories; one repository never runs two. */
+export const ATPROTO_REPO_WRITES_WORKER_CONCURRENCY = 4;
+
 // --- Media-metadata enrich worker tunables -----------------------------------
 
 /** Total attempts when Oxy ffprobe was not ready at post create. */
@@ -499,6 +519,7 @@ export const QUEUE_RETENTION: Readonly<Record<string, { completed: KeptJobs; fai
     [ACCOUNT_ERASURE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 30) },
     [POST_PAGE_EDGE_PURGE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 14) },
     [FEDERATION_FOLLOW_SYNC_QUEUE]: { completed: keep(500, 30), failed: keep(5_000, 30) },
+    [ATPROTO_REPO_WRITES_QUEUE]: { completed: keep(500, 7), failed: keep(2_000, 14) },
   };
 
 /** Stack traces a job keeps, and the longest failure text it stores. */
@@ -542,6 +563,7 @@ export const QUEUE_CAPACITY: Readonly<Record<string, QueueCapacity>> = {
   [POST_PAGE_EDGE_PURGE_QUEUE]: { maxPending: 20_000 },
   // Held to in every admission mode (`queue/producers`).
   [FEDERATION_FOLLOW_SYNC_QUEUE]: { maxPending: 10_000 },
+  [ATPROTO_REPO_WRITES_QUEUE]: { maxPending: 20_000 },
 };
 
 /**

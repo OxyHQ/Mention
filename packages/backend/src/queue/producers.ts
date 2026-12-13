@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   getInboxQueue,
   getDeliveryQueue,
@@ -9,6 +9,7 @@ import {
   getSubscriberNotificationQueue,
   getPostPageEdgePurgeQueue,
   getFollowSyncQueue,
+  getAtprotoRepoWritesQueue,
 } from './queues';
 import { queueAdmissionMode } from './admissionMode';
 import { addWithinCapacity, countPending } from './capacity';
@@ -41,6 +42,8 @@ import {
   FOLLOW_SYNC_JOB_ATTEMPTS,
   FOLLOW_SYNC_BACKOFF_STRATEGY,
   FOLLOW_SYNC_FIRST_DELAY_MS,
+  ATPROTO_REPO_WRITES_JOB_ATTEMPTS,
+  ATPROTO_REPO_WRITES_BACKOFF_BASE_MS,
 } from './constants';
 import { compactRemovalJob, isRemovalActivity } from './inboxRemoval';
 import type {
@@ -53,6 +56,7 @@ import type {
   SubscriberNotificationJobData,
   PostPageEdgePurgeJobData,
   FollowSyncJobData,
+  AtprotoRepoWriteJobData,
 } from './types';
 
 /**
@@ -442,6 +446,29 @@ export async function enqueueFollowSyncRetry(data: FollowSyncJobData): Promise<b
       delay: FOLLOW_SYNC_FIRST_DELAY_MS,
       attempts: FOLLOW_SYNC_JOB_ATTEMPTS,
       backoff: { type: FOLLOW_SYNC_BACKOFF_STRATEGY },
+      removeOnComplete: true,
+    }),
+  );
+  return !refused;
+}
+
+/**
+ * Enqueue a drain of one Bluesky repository, after its writes were pushed onto
+ * its list. Every push adds its own job (the id carries the DID): a drain that
+ * finds the repository taken waits for it, and one that finds the list empty
+ * ends, so no write is left without a job after it. Returns false when no queue
+ * is available or it is full; the writes then wait in the list for the next one.
+ */
+export async function enqueueAtprotoRepoDrain(data: AtprotoRepoWriteJobData): Promise<boolean> {
+  const queue = getAtprotoRepoWritesQueue();
+  if (!queue) return false;
+  const did = data.did.replace(/[^A-Za-z0-9._-]/g, '_');
+  const jobId = `atproto-repo-${did}-${randomUUID()}`;
+  const refused = await addWithinCapacity(queue, { jobId, data }, () =>
+    queue.add('drain', data, {
+      jobId,
+      attempts: ATPROTO_REPO_WRITES_JOB_ATTEMPTS,
+      backoff: { type: 'exponential', delay: ATPROTO_REPO_WRITES_BACKOFF_BASE_MS },
       removeOnComplete: true,
     }),
   );

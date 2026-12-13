@@ -54,6 +54,15 @@ vi.mock('../../../connectors/atproto/pds/oxyIdentity', () => ({
 
 vi.mock('../../../connectors/atproto/pds/sessions', () => ({ forgetAccessToken: vi.fn() }));
 
+// The opening writes are queued while the account is still provisioning.
+const opening = vi.fn(async (account: { oxyUserId: string }) => {
+  expect(rows.get(account.oxyUserId)?.status).toBe('provisioning');
+  return 3;
+});
+vi.mock('../../../connectors/atproto/outbound/outbound', () => ({
+  queueInitialRepository: (account: { oxyUserId: string; did: string }) => opening(account),
+}));
+
 const DID = 'did:plc:abcdefghijklmnopqrstuvwx';
 const pds = {
   resolveHandle: vi.fn(async (): Promise<string | null> => null),
@@ -119,7 +128,21 @@ describe('provisionAccount', () => {
     });
     expect(pds.updateAccountHandle).toHaveBeenCalledWith(DID, 'some-one.mention.earth');
     expect(oxy.registerWithOxy).toHaveBeenCalledWith('u1', DID, 'some-one.mention.earth');
+    expect(opening).toHaveBeenCalledWith({ oxyUserId: 'u1', did: DID });
     expect(account).toMatchObject({ did: DID, status: 'active' });
+  });
+
+  it('stays provisioning when the profile and history cannot be queued, so a rerun queues them', async () => {
+    await enrollAccount('u1');
+    opening.mockRejectedValueOnce(new Error('No queue for Bluesky repository writes'));
+    await expect(provisionAccount('u1')).rejects.toThrow('No queue');
+    expect(rows.get('u1')).toMatchObject({
+      status: 'provisioning',
+      lastError: 'No queue for Bluesky repository writes',
+    });
+    await provisionAccount('u1');
+    expect(opening).toHaveBeenCalledTimes(2);
+    expect(rows.get('u1')?.status).toBe('active');
   });
 
   it('finds an account a dead run already created instead of creating a second', async () => {
