@@ -57,11 +57,28 @@ mention.org. The plan and its order are in [mention-org-vacate-earth](./mention-
 
 The native apps ship outside AWS:
 
-| Surface                         | How it ships                                                                                                                                                                                 | Workflow                                              |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play beta track, automatically after a push that touches the app or when Bloom/oxy/Allo/Gemies moved (daily cron), with a computed version | `.github/workflows/android-release.yml` (calls oxy's) |
+| Surface                         | How it ships                                                                                                                                                                                                              | Workflow                                              |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play production track for every user at once, automatically after a push that touches the app or when Bloom/oxy/Allo/Gemies moved (daily cron), with a computed version | `.github/workflows/android-release.yml` (calls oxy's) |
 
 Its version is `bloom.json`'s `app.version` and `app.build`.
+
+### Android releases (runbook)
+
+- **A release** goes to Play's production track, every user at once, with no staged rollout (owner decision, 2026-12-13). The
+  `plan` job releases only when the app's paths, or a repository the app reads beside Mention, changed since the last
+  `android-native-v*` tag, at that tag's patch plus one (or `bloom.json`'s version when someone set it higher). The GitHub
+  release `android-native-v<version>` records it; a failed run opens or updates the issue "Android release is failing".
+- **An emergency**: Actions → Android release → Run workflow with `halt` checked. It builds nothing and halts the newest
+  production release: Play stops offering it to anyone who has not installed it; what is installed stays. If Play refuses the
+  halt, the run says so: halt it in Play Console (Release → Production → Halt rollout). The fix is a new version (merge it;
+  the next run releases it).
+- **By hand**: Run workflow with `native-track` `production` (the default) or `none` (build and archive on seldon, no upload).
+  Nothing publishes to a testing track (internal, closed or open testing), by hand or on its own.
+- **The TV bundle** follows each phone release on the production track's TV form factor (`tv:production`), every user at
+  once, while `ANDROID_TV_RELEASE` is `true`. If Play refuses it because the Android TV terms are not accepted, the TV job fails
+  and says so (Play Console → Setup → Advanced settings → Form factors → Android TV: accept the terms); the phone's release
+  still goes out, and nothing falls back to a testing track.
 
 GitHub Actions assumes the OIDC role `oxy-github-deploy` to push images and
 deploy. Runtime secrets live only in SSM `/oxy/mention/*` and

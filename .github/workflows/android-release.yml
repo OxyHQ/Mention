@@ -2,9 +2,10 @@ name: Android release
 
 # Releases Mention for Android on its own: Bloom's Kotlin/Compose host from `.bloom`, built and signed on Oxy's build machine by
 # oxy's android-release.yml (`bloom build android --store`, Allo's engine for arm64-v8a, armeabi-v7a and x86_64), as
-# `org.mention.app`, on Play's open testing track `beta` (anyone joins from the store listing or the opt-in link; Play reviews
-# each release), with no APK on the GitHub release. Its tags are `android-native-v<version>`.
-# oxy docs/engineering/build-and-deploy.md#native-android-releases ("Automatic betas").
+# `org.mention.app`, on Play's production track, for every user at once (owner decision, 2026-12-13: no staged rollout), with no
+# APK on the GitHub release. Its tags are `android-native-v<version>`. A dispatch with `halt` builds nothing and halts the newest
+# production release (Play stops offering it; what is installed stays), for an emergency: a fix is a new version.
+# oxy docs/engineering/build-and-deploy.md#native-android-releases ("Automatic releases").
 #
 # When: a push to main that touches the app, a daily cron (GitHub's crons run hours late here, so the push is the main trigger
 # and the cron only catches Bloom, oxy, Allo or Gemies moving while Mention does not), or a dispatch. The `plan` job (oxy's
@@ -17,12 +18,14 @@ name: Android release
 # + minor * 1,000 + patch) into the checkout's bloom.json; the repository's bloom.json is the floor, the tags are the record.
 # "What's new" (en-US, es-ES) lists the newest merged PR titles since the last tag; a dispatch can write its own.
 #
-# Never production (oxy's workflow refuses it: a release reaches production only by promotion in Play Console), one release at
-# a time (the concurrency group queues, never cancels a running release), and a failed run opens or updates the issue
-# "Android beta release is failing", which the next release closes.
+# Nothing goes to a testing track (internal, closed or open testing): every release is production. One release at a time (the concurrency group
+# queues, never cancels a running release), and a failed run opens or updates the issue "Android release is failing", which
+# the next release closes.
 # The TV bundle (Watch on Android TV and Google TV, `bloom build android --store --tv`; Bloom's docs/tv.mdx §6) follows each
-# phone release: the same package and version, its versionCode the phone's plus 1,000,000,000, on the open testing track's TV
-# form factor (`tv:beta`), tagged `android-tv-v<version>`. It runs once the repository variable ANDROID_TV_RELEASE is `true`,
+# phone release: the same package and version, its versionCode the phone's plus 1,000,000,000, on the production track's TV
+# form factor (`tv:production`, every user at once), tagged `android-tv-v<version>`. If Play refuses it because the Android TV
+# terms are not accepted yet, the TV job fails saying so; the phone's release is not held back, and nothing falls back to beta.
+# It runs once the repository variable ANDROID_TV_RELEASE is `true`,
 # which is set when Play Console has the Android TV form factor and its track (Play refuses an upload to a track it lacks).
 # .github/scripts/test-android-release-triggers.mjs checks these.
 
@@ -38,10 +41,14 @@ on:
   workflow_dispatch:
     inputs:
       native-track:
-        description: The Play track (`none` builds and archives on seldon only).
+        description: Production, or `none` to build and archive on seldon only (nothing is published to a testing track).
         type: choice
-        options: [beta, none]
-        default: beta
+        options: [production, none]
+        default: production
+      halt:
+        description: Build nothing and halt the newest production release (an emergency; a fix is a new version).
+        type: boolean
+        default: false
       notes-en:
         description: What's new on Play, in English (500 characters at most; empty writes it from the merged PRs).
         type: string
@@ -61,6 +68,7 @@ concurrency:
 jobs:
   plan:
     name: Plan
+    if: ${{ !inputs.halt }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -114,7 +122,7 @@ jobs:
       checkout-path: Mention/.worktrees/app
       builder: bloom-native
       tag-prefix: android-native
-      play-track: ${{ inputs.native-track || 'beta' }}
+      play-track: ${{ inputs.native-track || 'production' }}
       public-apks: false
       expect-package: org.mention.app
       # The AAB and APKs as the run's artifact for three days, to install the signed build on a test phone.
@@ -133,13 +141,28 @@ jobs:
       checkout-path: Mention/.worktrees/app
       builder: bloom-native
       tag-prefix: android-tv
-      play-track: ${{ inputs.native-track || 'beta' }}
+      # The production track's TV form factor (`tv:production`), as the phone's.
+      play-track: ${{ inputs.native-track || 'production' }}
       public-apks: false
       expect-package: org.mention.app
       upload-artifacts: true
       version: ${{ needs.plan.outputs.version }}
       release-notes: ${{ needs.plan.outputs.notes }}
       tv: true
+
+  # An emergency: the newest production release halted, nothing built.
+  halt:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.halt }}
+    permissions:
+      contents: write
+    uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
+    with:
+      app-dir: packages/frontend
+      builder: bloom-native
+      tag-prefix: android-native
+      play-track: production
+      expect-package: org.mention.app
+      halt: true
 
   report:
     name: Report
@@ -155,16 +178,16 @@ jobs:
       FAILED: ${{ needs.plan.result == 'failure' || needs.release-native.result == 'failure' || needs.release-tv.result == 'failure' }}
       VERSION: ${{ needs.plan.outputs.version }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      TITLE: Android beta release is failing
+      TITLE: Android release is failing
     steps:
       - name: Open, update or close the failure issue
         run: |
           set -euo pipefail
           open="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title --jq "map(select(.title == \"$TITLE\"))[0].number // empty")"
           if [ "$FAILED" = true ]; then
-            body="The Android beta ${VERSION:-plan} failed ($GITHUB_EVENT_NAME of $GITHUB_SHA): $RUN_URL"
+            body="The Android release ${VERSION:-plan} failed ($GITHUB_EVENT_NAME of $GITHUB_SHA): $RUN_URL"
             if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$TITLE" --body "$body"; fi
             echo "::error::$body"
           elif [ -n "$open" ]; then
-            gh issue close "$open" --comment "Android beta $VERSION released: $RUN_URL"
+            gh issue close "$open" --comment "Android $VERSION released: $RUN_URL"
           fi

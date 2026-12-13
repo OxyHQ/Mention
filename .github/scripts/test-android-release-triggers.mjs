@@ -1,6 +1,8 @@
-// Mention for Android (`release-native`) releases itself to Play's beta track: on a push to main that touches the app, a daily
-// cron and a dispatch, only when the plan says so, one at a time, never to production, and a failure opens an issue. Its TV
-// bundle (`release-tv`) follows each phone release at the same version, on the beta track's TV form factor, once enabled.
+// Mention for Android (`release-native`) releases itself to Play's production track, every user at once: on a push to main that
+// touches the app, a daily cron and a dispatch, only when the plan says so, one at a time, and a failure opens an issue. A
+// dispatch with `halt` builds nothing and halts the newest production release. Its TV bundle (`release-tv`) follows each phone
+// release at the same version, on the production track's TV form factor (`tv:production`), once enabled. Nothing is published
+// to a testing track.
 // Run: bun .github/scripts/test-android-release-triggers.mjs
 
 const path = new URL('../workflows/android-release.yml', import.meta.url);
@@ -31,8 +33,14 @@ check(
 check(on.schedule?.length === 1, 'one daily cron, the fallback for repositories beside the app');
 check(
   JSON.stringify(on.workflow_dispatch?.inputs?.['native-track']?.options) ===
-    JSON.stringify(['beta', 'none']),
-  'a dispatch chooses beta or none, never production',
+    JSON.stringify(['production', 'none']) &&
+    on.workflow_dispatch?.inputs?.['native-track']?.default === 'production',
+  'a dispatch releases to production by default, or builds only (none): never a testing track',
+);
+check(
+  on.workflow_dispatch?.inputs?.halt?.type === 'boolean' &&
+    on.workflow_dispatch?.inputs?.halt?.default === false,
+  'a dispatch can halt, off by default',
 );
 
 check(
@@ -46,9 +54,10 @@ const expression = (inner) => `$${'{{'} ${inner} }}`;
 const jobs = workflow.jobs ?? {};
 check(
   JSON.stringify(Object.keys(jobs)) ===
-    JSON.stringify(['plan', 'release-native', 'release-tv', 'report']),
-  `plan, release-native, release-tv and report, found: ${Object.keys(jobs).join(', ')}`,
+    JSON.stringify(['plan', 'release-native', 'release-tv', 'halt', 'report']),
+  `plan, release-native, release-tv, halt and report, found: ${Object.keys(jobs).join(', ')}`,
 );
+check(jobs.plan?.if === expression('!inputs.halt'), 'a halt plans and builds nothing');
 const release = jobs['release-native'] ?? {};
 check(
   release.if === "needs.plan.outputs.release == 'true'",
@@ -63,12 +72,12 @@ check(
   'release-native tags android-native-v<version>',
 );
 check(
-  release.with?.['play-track'] === expression("inputs.native-track || 'beta'"),
-  'release-native goes to beta',
+  release.with?.['play-track'] === expression("inputs.native-track || 'production'"),
+  'release-native goes to production',
 );
 check(
-  !JSON.stringify(release.with ?? {}).includes('production'),
-  'release-native never names production',
+  release.with?.rollout === undefined,
+  'a production release is for every user at once, not staged',
 );
 check(
   release.with?.version === expression('needs.plan.outputs.version'),
@@ -92,7 +101,16 @@ check(
   tv.with?.version === release.with?.version &&
     tv.with?.['play-track'] === release.with?.['play-track'] &&
     tv.with?.['expect-package'] === release.with?.['expect-package'],
-  "release-tv is the phone's version and track, of the same package",
+  "release-tv is the phone's version and track (production's TV form factor), of the same package",
+);
+const halt = jobs.halt ?? {};
+check(
+  halt.if === expression("github.event_name == 'workflow_dispatch' && inputs.halt") &&
+    halt.uses === release.uses &&
+    halt.with?.halt === true &&
+    halt.with?.['play-track'] === 'production' &&
+    halt.with?.['expect-package'] === 'org.mention.app',
+  "halt is oxy's workflow halting the newest production release of org.mention.app, only when dispatched",
 );
 check(
   jobs.plan?.steps?.some((step) => step.run?.includes('plan-android-beta.mjs')),
@@ -103,6 +121,17 @@ check(
     String(jobs.report?.if).includes("needs.plan.result == 'failure'") &&
     String(jobs.report?.if).includes("needs.release-tv.result == 'failure'"),
   'a failed plan or release is reported',
+);
+
+const tracks = Object.values(jobs)
+  .map((job) => job.with?.['play-track'])
+  .filter((track) => track !== undefined);
+check(
+  tracks.every((track) => !/beta|alpha|internal/.test(track)) &&
+    !on.workflow_dispatch?.inputs?.['native-track']?.options?.some((track) =>
+      /beta|alpha|internal/.test(track),
+    ),
+  `no job or dispatch publishes to a testing track (beta, alpha, internal), found: ${tracks.join(', ')}`,
 );
 
 if (failures > 0) process.exit(1);
