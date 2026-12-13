@@ -137,7 +137,7 @@ export function mentionForOxyService(
     receiverApplicationId?: string;
   },
 ): MentionServiceClient {
-  const baseURL = options.baseURL ?? 'https://api.mention.earth';
+  const baseURL = options.baseURL ?? 'https://api.mention.org';
   const receiver = options.receiverApplicationId ?? MENTION_SERVICE_APPLICATION_ID;
   if (!receiver || receiver.trim() !== receiver || /\s/.test(receiver))
     throw new Error('Invalid Mention receiver application');

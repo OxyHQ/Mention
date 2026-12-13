@@ -448,7 +448,7 @@ Request-body and session limits and the CORS allowlist are constants in
 
 | Variable                 | Default                     | Purpose                                           |
 | ------------------------ | --------------------------- | ------------------------------------------------- |
-| `MENTION_API_URL`        | `https://api.mention.earth` | Mention REST API                                  |
+| `MENTION_API_URL`        | `https://api.mention.org`   | Mention REST API                                  |
 | `MENTION_API_TIMEOUT_MS` | `10000`                     | Per-attempt Mention API timeout; GET retries once |
 | `MENTION_MCP_PUBLIC_URL` | `https://mcp.mention.earth` | Exact protected resource                          |
 | `OXY_API_URL`            | `https://api.oxy.so`        | Central OAuth issuer and introspection API        |
