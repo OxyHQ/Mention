@@ -51,8 +51,10 @@ Both are public, `Cache-Control: private, max-age=60`, `Vary: CF-IPCountry`.
 **Geo-blocking.** The reader's country is Cloudflare's `CF-IPCountry` (`utils/readerCountry.ts`; `XX`
 and `T1` are no country), and it counts only when the request proves it crossed Mention's own zone
 (`middleware/bloomEdgeIdentity.ts`): the origin admits only Cloudflare's addresses, but those are every
-Cloudflare customer's, so a request-header Transform Rule of the zone sets `X-Cloudflare-Origin-Key`
-(the `BLOOM_EDGE_KEY` value) on the API hosts, and without it `CF-IPCountry` is removed. A film with
+Cloudflare customer's, so a request-header Transform Rule of each zone sets `X-Cloudflare-Origin-Key`
+on the API hosts to `ORIGIN_COUNTRY_KEY` (its own key, never the Worker's; made once with the rules
+by `.github/scripts/sync-origin-country-key.sh`, docs/AWS_DEPLOYMENT.md), and without it
+`CF-IPCountry` is removed. A film with
 `allowed_countries` null is shown everywhere; otherwise only to a reader whose country is listed.
 **A reader whose country is unknown sees the worldwide films only.** A page the Bloom web's edge
 Worker asks for carries the reader's country as `X-Bloom-Client-Country`,

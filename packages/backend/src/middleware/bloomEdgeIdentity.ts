@@ -32,9 +32,11 @@
  * origin admits only Cloudflare's addresses (oxy-infra's `oxy-edge`), but those
  * are every Cloudflare customer's too: a Worker of anyone's can reach it with a
  * country of its choosing. So the country counts only with a proof that the
- * request crossed our zone: `X-Cloudflare-Origin-Key`, the same key, which a
- * request-header Transform Rule of the zone sets on the API hosts (and so
- * replaces whatever a client sent). Without it, `CF-IPCountry` is removed and
+ * request crossed our zone: `X-Cloudflare-Origin-Key`, carrying its own key
+ * (`ORIGIN_COUNTRY_KEY`, never the Worker's), which a request-header Transform
+ * Rule of each zone sets on the API hosts (and so replaces whatever a client
+ * sent; `.github/scripts/sync-origin-country-key.sh` writes the key and the rules
+ * together). Without it, `CF-IPCountry` is removed and
  * the reader's country is unknown (`utils/readerCountry.ts`): the film catalog
  * then shows its worldwide films only, and the Plus checkout suggests no
  * country.
@@ -81,12 +83,14 @@ function strip(req: Request): void {
 }
 
 /**
- * The middleware for `key` (`config.web.bloomEdgeKey`) and the crawler header
- * name (`config.federation.crawlerSignalHeader`).
+ * The middleware for `key` (`config.web.bloomEdgeKey`), the crawler header name
+ * (`config.federation.crawlerSignalHeader`) and the zones' country proof
+ * (`config.web.originCountryKey`).
  */
 export function bloomEdgeIdentity(
   key: string | undefined,
   crawlerSignalHeader: string,
+  originCountryKey?: string,
 ): RequestHandler {
   const crawlerHeader = crawlerSignalHeader.toLowerCase();
   return (req: Request, _res: Response, next: NextFunction) => {
@@ -96,7 +100,9 @@ export function bloomEdgeIdentity(
     delete req.headers[CLOUDFLARE_ORIGIN_KEY_HEADER];
     if (!key || !presented || !sameKey(presented, key)) {
       // Cloudflare's country counts only on a request that proves it crossed our zone.
-      if (!key || !zoneProof || !sameKey(zoneProof, key)) delete req.headers[COUNTRY_HEADER];
+      if (!originCountryKey || !zoneProof || !sameKey(zoneProof, originCountryKey)) {
+        delete req.headers[COUNTRY_HEADER];
+      }
       if (carries) {
         strip(req);
         if (presented) {

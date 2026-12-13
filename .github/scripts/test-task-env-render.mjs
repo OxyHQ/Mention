@@ -100,7 +100,7 @@ const words = (value) =>
     .filter(Boolean);
 
 /** Run the step; what it printed and registered. */
-function render(workflow) {
+function render(workflow, overrides = {}) {
   const { workflowEnv, step } = stepOf(workflow);
   const directory = mkdtempSync(path.join(tmpdir(), 'task-env-render-'));
   try {
@@ -128,6 +128,7 @@ function render(workflow) {
       RUN_MIGRATIONS: 'false',
       POST_DEPLOY_SMOKE_SCRIPT: '',
       DEPLOY_SHA: '',
+      ...overrides,
     });
 
     const result = spawnSync('bash', ['-c', step.run], {
@@ -193,6 +194,20 @@ for (const workflow of ['deploy-aws.yml', 'deploy-backend-config.yml']) {
     secrets.sort(),
     Object.keys(JSON.parse(run.env.TASK_SECRET_OVERRIDES_JSON)).sort(),
     `${workflow}: secrets`,
+  );
+  // ORIGIN_COUNTRY_KEY joins the secrets only once sync-origin-country-key.sh says its parameter
+  // exists: a task naming a parameter that does not exist cannot start.
+  assert.equal(
+    secrets.includes('ORIGIN_COUNTRY_KEY'),
+    false,
+    `${workflow}: an unbound ORIGIN_COUNTRY_KEY`,
+  );
+  const bound = render(workflow, { ORIGIN_COUNTRY_KEY_BOUND: 'true' });
+  assert.equal(bound.status, 0, `${workflow}: the bound deploy step failed\n${bound.output}`);
+  assert.deepEqual(
+    environmentOf(bound.definition).secrets.sort(),
+    [...Object.keys(JSON.parse(run.env.TASK_SECRET_OVERRIDES_JSON)), 'ORIGIN_COUNTRY_KEY'].sort(),
+    `${workflow}: a bound ORIGIN_COUNTRY_KEY is one more secret`,
   );
   const bytes = Buffer.byteLength(run.definition);
   // Half of ECS's limit, since the live definition carries more than this one.
