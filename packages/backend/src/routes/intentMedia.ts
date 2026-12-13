@@ -9,7 +9,11 @@ import { hashedIpKey } from '../utils/ipKey';
 import { getServiceOxyClient, uploadServiceUserMedia, requesterFiles } from '../utils/oxyHelpers';
 import type { OxyAuthRequestWithMcp } from '../mcp/middleware/mcpAuth';
 import type { RequestSafetyContext } from '../utils/safetyRequester';
-import { describeOxyError, oxyErrorStatus } from '../services/media/oxyFiles/oxyErrors';
+import {
+  describeOxyError,
+  oxyErrorCode,
+  oxyErrorStatus,
+} from '../services/media/oxyFiles/oxyErrors';
 import {
   MEDIA_REJECTED_TYPES,
   contentTypeFamilyFromString,
@@ -50,13 +54,18 @@ const HTTP_STATUS = {
   BAD_REQUEST: 400,
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,
+  CONFLICT: 409,
   UNSUPPORTED_MEDIA_TYPE: 415,
   PAYLOAD_TOO_LARGE: 413,
   UNPROCESSABLE: 422,
+  TOO_MANY_REQUESTS: 429,
   UNAVAILABLE_FOR_LEGAL_REASONS: 451,
   BAD_GATEWAY: 502,
   GATEWAY_TIMEOUT: 504,
 } as const;
+
+/** Oxy's code for a write that would take the account past its storage quota; it shares 413 with a size refusal. */
+const STORAGE_QUOTA_EXCEEDED = 'STORAGE_QUOTA_EXCEEDED';
 
 class PayloadTooLargeError extends Error {
   constructor() {
@@ -115,27 +124,75 @@ function decodeBase64Payload(raw: string): Buffer {
   return Buffer.from(payload, 'base64');
 }
 
-/** Oxy's refusal of a source, as this route answers it. */
-function importRefusal(error: unknown): { status: number; message: string } {
+interface Refusal {
+  status: number;
+  message: string;
+  code?: string;
+}
+
+/**
+ * Oxy's refusal of a file, as this route answers it: the same for a URL it was
+ * asked to import and for inline bytes. An Oxy 401 is Mention's own credential
+ * failing, not the caller's, so it stays a 502 like Oxy's 5xx.
+ */
+function oxyRefusal(error: unknown, source: 'url' | 'bytes'): Refusal {
+  if (oxyErrorCode(error) === STORAGE_QUOTA_EXCEEDED) {
+    return {
+      status: HTTP_STATUS.PAYLOAD_TOO_LARGE,
+      code: STORAGE_QUOTA_EXCEEDED,
+      message: "This account's storage is full (Oxy storage quota exceeded)",
+    };
+  }
+  const fromUrl = source === 'url';
   const status = oxyErrorStatus(error);
   switch (status) {
     case HTTP_STATUS.BAD_REQUEST:
-      return { status: HTTP_STATUS.BAD_REQUEST, message: 'Invalid media URL' };
-    case HTTP_STATUS.UNPROCESSABLE:
-      // `SOURCE_URL_REFUSED`: not https, a private address, credentials in it.
-      return { status: HTTP_STATUS.FORBIDDEN, message: 'URL not permitted' };
-    case HTTP_STATUS.UNSUPPORTED_MEDIA_TYPE:
-      return { status, message: 'URL is not a supported image or video' };
+      return { status, message: fromUrl ? 'Invalid media URL' : 'Invalid media' };
+    case HTTP_STATUS.FORBIDDEN:
+      return { status, message: 'This account is not allowed to store this media' };
+    case HTTP_STATUS.CONFLICT:
+      return { status, message: 'The media changed while it was being saved, please retry' };
     case HTTP_STATUS.PAYLOAD_TOO_LARGE:
       return { status, message: 'Media is too large' };
+    case HTTP_STATUS.UNSUPPORTED_MEDIA_TYPE:
+      return {
+        status,
+        message: fromUrl
+          ? 'URL is not a supported image or video'
+          : 'Not a supported image or video',
+      };
+    case HTTP_STATUS.UNPROCESSABLE:
+      // `SOURCE_URL_REFUSED`: not https, a private address, credentials in it.
+      if (fromUrl) return { status: HTTP_STATUS.FORBIDDEN, message: 'URL not permitted' };
+      break;
+    case HTTP_STATUS.TOO_MANY_REQUESTS:
+      return { status, message: 'Too many media uploads. Please try again shortly.' };
     case HTTP_STATUS.UNAVAILABLE_FOR_LEGAL_REASONS:
       return { status, message: 'This media was removed after a legal claim' };
     case HTTP_STATUS.BAD_GATEWAY:
     case HTTP_STATUS.GATEWAY_TIMEOUT:
-      return { status: HTTP_STATUS.BAD_GATEWAY, message: 'Could not fetch the media URL' };
-    default:
-      return { status: HTTP_STATUS.BAD_GATEWAY, message: 'Could not save the media' };
+      if (fromUrl) {
+        return { status: HTTP_STATUS.BAD_GATEWAY, message: 'Could not fetch the media URL' };
+      }
+      break;
   }
+  const isCallerRefusal =
+    status !== undefined && status >= 400 && status < 500 && status !== HTTP_STATUS.UNAUTHORIZED;
+  return isCallerRefusal
+    ? { status, message: 'The media was refused' }
+    : { status: HTTP_STATUS.BAD_GATEWAY, message: 'Could not save the media' };
+}
+
+function answerRefusal(
+  res: Response,
+  error: unknown,
+  context: { source: 'url' | 'bytes'; accountId: string; mcp: boolean },
+): void {
+  const refusal = oxyRefusal(error, context.source);
+  logger.warn('[IntentMedia] Upload failed', { reason: describeOxyError(error), ...context });
+  res
+    .status(refusal.status)
+    .json({ error: refusal.message, ...(refusal.code ? { code: refusal.code } : {}) });
 }
 
 /**
@@ -244,6 +301,8 @@ router.post(
       return;
     }
 
+    const mcp = Boolean((req as OxyAuthRequestWithMcp).mcp);
+
     // Oxy's fetch is bounded at 60 s; give it that, plus the store.
     const importAbort = new AbortController();
     const deadline = setTimeout(() => importAbort.abort(), IMPORT_DEADLINE_MS);
@@ -258,13 +317,7 @@ router.post(
         try {
           imported = await importRemoteMedia(req, userId, rawUrl, importAbort.signal);
         } catch (error) {
-          const refusal = importRefusal(error);
-          if (refusal.status === HTTP_STATUS.FORBIDDEN) {
-            logger.warn('[IntentMedia] Rejected target', { reason: describeOxyError(error) });
-          } else if (refusal.status === HTTP_STATUS.BAD_GATEWAY) {
-            logger.warn('[IntentMedia] Import failed', { reason: describeOxyError(error) });
-          }
-          res.status(refusal.status).json({ error: refusal.message });
+          answerRefusal(res, error, { source: 'url', accountId: userId, mcp });
           return;
         }
         res
@@ -308,12 +361,11 @@ router.post(
             : `upload.${extensionForMime(mimeType)}`;
       }
 
-      const mcpContext = (req as OxyAuthRequestWithMcp).mcp;
       const oxySessionToken = req.accessToken;
       let fileId: string;
 
       try {
-        if (mcpContext || (req as RequestSafetyContext).capability || req.serviceApp) {
+        if (mcp || (req as RequestSafetyContext).capability || req.serviceApp) {
           const uploaded = await uploadServiceUserMedia({
             requester: req,
             ownerUserId: userId,
@@ -331,11 +383,7 @@ router.post(
           fileId = await uploadWithOxySession(token, buffer, contentType, fileName);
         }
       } catch (error) {
-        logger.error('[IntentMedia] Upload failed', {
-          reason: error instanceof Error ? error.message : 'unknown',
-          mcp: Boolean(mcpContext),
-        });
-        res.status(HTTP_STATUS.BAD_GATEWAY).json({ error: 'Could not save the media' });
+        answerRefusal(res, error, { source: 'bytes', accountId: userId, mcp });
         return;
       }
 

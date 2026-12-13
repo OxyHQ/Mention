@@ -241,7 +241,8 @@ describe('Move shared SDK → Mention receiver → Oxy Files (ADR 0066)', () => 
   });
   it('honours revocation between receiver verification and downstream execution without a fallback', async () => {
     downstreamRevoked = true;
-    expect((await upload()).status).toBe(502);
+    // Oxy's own refusal reaches the caller as the 403 it is.
+    expect((await upload()).status).toBe(403);
     expect(writes).toHaveLength(0);
   });
 });

@@ -48,6 +48,20 @@ describe('Mention API client resilience', () => {
     expect(calls).toBe(2);
   });
 
+  test("tells the caller why a write was refused, with the API's code", async () => {
+    globalThis.fetch = (async () =>
+      Response.json(
+        { error: "This account's storage is full", code: 'STORAGE_QUOTA_EXCEEDED' },
+        { status: 413 },
+      )) as typeof fetch;
+
+    const error = await api.post('/posts/intent-media', {}).catch((caught: unknown) => caught);
+
+    expect(formatApiError(error)).toBe(
+      "API error (413) [STORAGE_QUOTA_EXCEEDED]: This account's storage is full",
+    );
+  });
+
   test('never retries a mutating request', async () => {
     let calls = 0;
     globalThis.fetch = (async () => {
