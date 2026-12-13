@@ -4751,7 +4751,8 @@
       "auto": "অটো",
       "loop": "লুপ",
       "sleepTimer": "স্লিপ টাইমার",
-      "endOfVideo": "ভিডিওর শেষে"
+      "endOfVideo": "ভিডিওর শেষে",
+      "skipIntro": "ইন্ট্রো এড়িয়ে যান"
     },
     "transcript": {
       "title": "ট্রান্সক্রিপ্ট",

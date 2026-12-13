@@ -4751,7 +4751,8 @@
       "auto": "自動",
       "loop": "ループ再生",
       "sleepTimer": "スリープタイマー",
-      "endOfVideo": "動画の終了時"
+      "endOfVideo": "動画の終了時",
+      "skipIntro": "イントロをスキップ"
     },
     "transcript": {
       "title": "文字起こし",

@@ -4807,7 +4807,8 @@
       "auto": "Automàtica",
       "loop": "Repeteix",
       "sleepTimer": "Temporitzador",
-      "endOfVideo": "Al final del vídeo"
+      "endOfVideo": "Al final del vídeo",
+      "skipIntro": "Salta la intro"
     },
     "transcript": {
       "title": "Transcripció",

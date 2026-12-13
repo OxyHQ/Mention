@@ -4751,7 +4751,8 @@
       "auto": "Otomatis",
       "loop": "Ulangi",
       "sleepTimer": "Timer tidur",
-      "endOfVideo": "Akhir video"
+      "endOfVideo": "Akhir video",
+      "skipIntro": "Lewati intro"
     },
     "transcript": {
       "title": "Transkrip",

@@ -16,7 +16,7 @@
 //
 // The video's caption tracks (`WatchVideoSource.captions`, Oxy's WebVTT) are the player's: its CC button turns them on and off and the
 // settings' Captions menu picks the language, which stays on for the next video the page plays. The controls speak the reader's language
-// (`.labels`).
+// (`.labels`). A catalog film's opening titles (`WatchVideoSource.skipRanges`) are offered to skip while they play.
 //
 // What the reader watches is reported (`WatchPlaybackVideo`'s `useVideoPlaybackMetrics`, surface `watch`, feed `videos`): from the
 // moment the video is shown to the moment it goes, its first-pass progress from the player's positions; and the view of the post.
@@ -91,6 +91,8 @@ public struct WatchPlayer: View {
         .onEndScreen { index in onEndScreen(index) }
         .chapters(video.chapters)
         .captions(video.captions)
+        // A catalog film's opening titles: Skip intro while the playhead is in them, on the web, the phone and the TV.
+        .skipRanges(video.skipRanges)
         .labels({
           play: String(localized: "videos.play", defaultValue: "Play"),
           pause: String(localized: "videos.pause", defaultValue: "Pause"),

@@ -4751,7 +4751,8 @@
       "auto": "Automatisch",
       "loop": "Wiederholen",
       "sleepTimer": "Sleep-Timer",
-      "endOfVideo": "Ende des Videos"
+      "endOfVideo": "Ende des Videos",
+      "skipIntro": "Intro überspringen"
     },
     "transcript": {
       "title": "Transkript",

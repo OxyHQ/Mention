@@ -4751,7 +4751,8 @@
       "auto": "自动",
       "loop": "循环播放",
       "sleepTimer": "睡眠定时器",
-      "endOfVideo": "视频结束时"
+      "endOfVideo": "视频结束时",
+      "skipIntro": "跳过片头"
     },
     "transcript": {
       "title": "转写文稿",

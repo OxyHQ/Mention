@@ -87,3 +87,13 @@ test("the suggestions of a video are its end screen's, the first also its next; 
   #expect(state.suggestionsAfter("p1").map { $0.id } == ["s1", "s2"])
   #expect(state.suggestionsAfter("p9").isEmpty)
 }
+
+test("a film's known intro is the player's one skip range, Skip intro to its end; an unknown or empty one is none") {
+  let ranges = filmSkipRanges(FilmIntro(startSec: 12.5, endSec: 95))
+  #expect(ranges.count == 1)
+  #expect(ranges.first?.start == 12.5)
+  #expect(ranges.first?.end == 95)
+  #expect(ranges.first?.label == "Skip intro")
+  #expect(filmSkipRanges(none).isEmpty)
+  #expect(filmSkipRanges(FilmIntro(startSec: 40, endSec: 40)).isEmpty)
+}

@@ -4751,7 +4751,8 @@
       "auto": "Otomatik",
       "loop": "Döngü",
       "sleepTimer": "Uyku zamanlayıcısı",
-      "endOfVideo": "Videonun sonu"
+      "endOfVideo": "Videonun sonu",
+      "skipIntro": "Girişi atla"
     },
     "transcript": {
       "title": "Transkript",

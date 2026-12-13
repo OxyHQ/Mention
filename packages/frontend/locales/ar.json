@@ -4974,7 +4974,8 @@
       "auto": "تلقائي",
       "loop": "تكرار",
       "sleepTimer": "مؤقت النوم",
-      "endOfVideo": "نهاية الفيديو"
+      "endOfVideo": "نهاية الفيديو",
+      "skipIntro": "تخطي المقدمة"
     },
     "transcript": {
       "title": "النص",
