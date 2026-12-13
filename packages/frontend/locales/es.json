@@ -4840,6 +4840,26 @@
       "pauseConfirm": "Pausar",
       "signedOut": "Sigue lo que ves",
       "pauseTitle": "¿Pausar el historial?"
+    },
+    "films": {
+      "title": "Películas",
+      "movies": "Películas",
+      "shorts": "Cortometrajes",
+      "play": "Reproducir",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "license": "Licencia: {{name}}",
+      "source": "Archivo original",
+      "directedBy": "Dirigida por {{name}}",
+      "blocked": "Esta película no está disponible en tu país",
+      "missing": "Película no disponible",
+      "genres": {
+        "drama": "Drama",
+        "animation": "Animación",
+        "scienceFiction": "Ciencia ficción",
+        "documentary": "Documental",
+        "comedy": "Comedia"
+      }
     }
   },
   "colorPreset": {

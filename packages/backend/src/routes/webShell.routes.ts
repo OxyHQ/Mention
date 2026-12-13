@@ -86,6 +86,17 @@ import {
   videoOembed,
   videoPagePath,
 } from '../services/webshell/videoPage';
+import { isFilmSlug } from '@mention/shared-types/film';
+import { mapFilmPageOg } from '../services/webshell/filmPage';
+import { isCatalogPost } from '../services/watch/catalogPost';
+import {
+  filmAllowedIn,
+  filmPageUrl,
+  filmSlugOfPost,
+  publishedFilm,
+  toCatalogFilmDetail,
+} from '../services/watch/filmCatalog';
+import { readerCountry } from '../utils/readerCountry';
 import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
 import { loadOriginReplies } from '../services/webshell/postSearchText';
 import { loadJobPageOg } from '../services/webshell/jobPage';
@@ -1637,6 +1648,17 @@ router.get(
         return;
       }
 
+      // A catalog film's one page is its film page (`/watch/<slug>`): its post's address sends
+      // there, permanently.
+      if (isCatalogPost(post)) {
+        const slug = await filmSlugOfPost(post.id);
+        if (slug) {
+          res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+          res.redirect(301, filmPageUrl(slug));
+          return;
+        }
+      }
+
       if (post.visibility !== 'public' || post.status !== 'published') {
         await serveShell(res, unavailablePostPage(req.path, SIGN_IN_FOR_POST));
         return;
@@ -1808,6 +1830,58 @@ async function resolveVideoPost(id: string, req: Request): Promise<VideoResoluti
 
 const GATED_VIDEO = 'This video is marked sensitive. Open it on Mention to view it.';
 
+/**
+ * A catalog film's page (`/watch/<slug>`, `services/webshell/filmPage.ts`): indexed with its
+ * `Movie` and `VideoObject` where the reader's country may show it, `noindex` where it may not.
+ * A film shown worldwide is the same page everywhere and caches as any entity page; a film with
+ * a country list is the reader's own page (`private`), never kept by the edge for another country.
+ */
+async function serveFilmPage(req: Request, res: Response, slug: string): Promise<void> {
+  try {
+    const entry = await publishedFilm(slug);
+    const detail = entry ? toCatalogFilmDetail(entry) : null;
+    if (!entry || !detail) {
+      await serveShell(
+        res,
+        noindexPage(
+          `${config.web.origin}${req.path}`,
+          'Film not found',
+          'This film is unavailable on Mention.',
+        ),
+        404,
+      );
+      return;
+    }
+    const allowed = filmAllowedIn(
+      entry.film.allowedCountries,
+      readerCountry(req.headers['cf-ipcountry']),
+    );
+    const worldwide = entry.film.allowedCountries === null;
+    await serveShell(
+      res,
+      mapFilmPageOg(detail, { allowed, uploadDate: entry.post.createdAt?.toISOString() }),
+      200,
+      undefined,
+      worldwide ? ENTITY_PREVIEW_CACHE : 'private, no-store',
+    );
+  } catch (error) {
+    logger.warn('[webShell] Film page resolution failed', {
+      path: req.path,
+      ...describeShellFailure(error),
+    });
+    res.setHeader('Retry-After', '60');
+    await serveShell(
+      res,
+      noindexPage(
+        `${config.web.origin}${req.path}`,
+        'Mention is temporarily unavailable',
+        'Please try again shortly.',
+      ),
+      503,
+    );
+  }
+}
+
 /** A video page with nothing of a video to show: `noindex`, no canonical, the brand card. */
 function plainVideoPage(path: string, description: string, robots: OgData['robots']): OgData {
   return {
@@ -1837,6 +1911,11 @@ for (const kind of ['watch', 'clips'] as const) {
       warmShell(req);
       const id = req.params[0];
       const path = videoPagePath(kind, id);
+      // A catalog film's page: its address is its slug, never shaped like a post id.
+      if (kind === 'watch' && isFilmSlug(id)) {
+        await serveFilmPage(req, res, id);
+        return;
+      }
       try {
         const video = await resolveVideoPost(id, req);
         const page =

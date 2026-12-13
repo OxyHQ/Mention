@@ -28,7 +28,14 @@ function ownershipDecidesReadability(
   if ((post.status ?? 'published') !== 'published') return true;
 
   const visibility = (post.visibility ?? PostVisibility.PUBLIC) as PostVisibility;
-  if (visibility === PostVisibility.PRIVATE || visibility === PostVisibility.DIRECT) return true;
+  // A catalog film is read through Mention Watch's catalog (`services/watch/filmCatalog.ts`),
+  // never through the post API: there only its owner reads it.
+  if (
+    visibility === PostVisibility.PRIVATE ||
+    visibility === PostVisibility.DIRECT ||
+    visibility === PostVisibility.CATALOG
+  )
+    return true;
 
   const viewerFollowsAuthor =
     Boolean(viewerContext.viewerId) && viewerContext.follows.has(authorId);

@@ -1,0 +1,230 @@
+// Mention Watch's film catalog (docs/film-catalog.md): platform films with Oxy as their editor, each a post of the official account
+// that no feed lists, shown here alone, at its one official page `/watch/<slug>`, where its rights allow. What the browse page and a
+// film's page read (`GET /watch/films`, `GET /watch/films/:slug`, both by the reader's country and in their language), the words a
+// card and a page say of a film, and the pieces both draw: a poster card that plays the film's muted preview while it is hovered or
+// focused (its backdrop until then), and the hero. One source for the web, Android and the TV.
+
+import Core
+import MediaParts
+import MentionTypes
+
+/// Whether `/watch/<id>` names a film rather than a post (shared-types' `isFilmSlug`): a post id is a uuid or a 24-character hex id,
+/// a film's slug is lowercase words joined by hyphens that is neither.
+public func isFilmSlug(_ value: String) -> Bool {
+  if value.isEmpty || value.count > 80 { return false }
+  let slug = (try? Regex.compile("^[a-z0-9]+(-[a-z0-9]+)*$"))?.isMatch(value) ?? false
+  let objectId = (try? Regex.compile("^[0-9a-f]{24}$"))?.isMatch(value) ?? false
+  let uuid = (try? Regex.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))?.isMatch(value) ?? false
+  return slug && !objectId && !uuid
+}
+
+/// A whole number of the wire's (a year, minutes).
+public func filmWhole(_ value: Double) -> Int { Int(value) }
+
+/// A film's page read: the film, a film the reader's country may not show (`451`), none at that address, or a failed read.
+public enum FilmRead: Equatable {
+  case film(CatalogFilmDetail)
+  case blocked(String)
+  case missing
+  case failed
+}
+
+/// `GET /watch/films/:slug` in the reader's language.
+public func readFilm(_ client: HTTPClient, _ slug: String, language: String) async -> FilmRead {
+  do {
+    let response = try await client.send(.get, "/watch/films/\(percentEncoded(slug))", query: ["lang": language])
+    return .film(try CatalogFilmDetail.decode(try response.json(), "CatalogFilmDetail"))
+  } catch {
+    guard let failure = HTTPError.cast(error) else { return .failed }
+    if failure.status == 451 {
+      let body = try? failure.response.json()
+      let blocked = body.flatMap { try? FilmBlockedResponse.decode($0, "FilmBlockedResponse") }
+      return .blocked(blocked?.title ?? "")
+    }
+    return failure.status == 404 ? .missing : .failed
+  }
+}
+
+/// `GET /watch/films` in the reader's language: the hero and the rows; none when it cannot be read.
+public func readFilmCatalog(_ client: HTTPClient, language: String) async -> FilmCatalogResponse? {
+  do {
+    let response = try await client.send(.get, "/watch/films", query: ["lang": language])
+    return try FilmCatalogResponse.decode(try response.json(), "FilmCatalogResponse")
+  } catch { return none }
+}
+
+/// Every film of the catalog once, the hero first, in the rows' order.
+public func filmCatalogFilms(_ catalog: FilmCatalogResponse?) -> [CatalogFilm] {
+  guard let read = catalog else { return [] }
+  var out: [CatalogFilm] = []
+  if let hero = read.featured { out.append(hero) }
+  for row in read.rows {
+    for film in row.films where !out.contains(where: { $0.slug == film.slug }) { out.append(film) }
+  }
+  return out
+}
+
+/// A film's page in the app (`/watch/<slug>`).
+public func filmAddress(_ slug: String) -> String { "/watch/\(percentEncoded(slug))" }
+
+/// "2023 · 1 h 38 min · Drama": the year, the length and the first genre.
+public func filmMeta(_ film: CatalogFilm) -> String {
+  var parts = ["\(filmWhole(film.year))", filmLength(filmWhole(film.runtimeMinutes))]
+  if let genre = film.genres.first { parts.append(filmGenreName(genre)) }
+  return parts.joined(separator: " · ")
+}
+
+/// A length in minutes as "1 h 38 min" or "7 min".
+public func filmLength(_ minutes: Int) -> String {
+  if minutes < 60 { return String(localized: "watch.films.minutes", args: ["count": "\(minutes)"], defaultValue: "{count} min") }
+  let rest = minutes % 60
+  let hours = String(localized: "watch.films.hours", args: ["count": "\(minutes / 60)"], defaultValue: "{count} h")
+  if rest == 0 { return hours }
+  return "\(hours) \(String(localized: "watch.films.minutes", args: ["count": "\(rest)"], defaultValue: "{count} min"))"
+}
+
+/// A genre's name in the reader's language, from its slug.
+public func filmGenreName(_ slug: String) -> String {
+  switch slug {
+  case "drama": return String(localized: "watch.films.genres.drama", defaultValue: "Drama")
+  case "animation": return String(localized: "watch.films.genres.animation", defaultValue: "Animation")
+  case "science-fiction": return String(localized: "watch.films.genres.scienceFiction", defaultValue: "Science fiction")
+  case "documentary": return String(localized: "watch.films.genres.documentary", defaultValue: "Documentary")
+  case "comedy": return String(localized: "watch.films.genres.comedy", defaultValue: "Comedy")
+  default: return slug.replacingOccurrences(of: "-", with: " ").capitalized
+  }
+}
+
+/// A row's heading: the kind's plural ("Films", "Shorts") or the genre's name.
+public func filmRowTitle(_ row: FilmCatalogRow) -> String {
+  if row.rowKind == .kind {
+    return row.key == "short"
+      ? String(localized: "watch.films.shorts", defaultValue: "Shorts")
+      : String(localized: "watch.films.movies", defaultValue: "Films")
+  }
+  return filmGenreName(row.key)
+}
+
+/// A poster card's width on a shelf: a phone's, then a wider window's.
+public let FILM_CARD = 132.0
+public let FILM_CARD_WIDE = 168.0
+
+/// A film's poster card (a shelf's): its 2:3 poster, its title under it. Hovered (a mouse) or focused (a keyboard, a TV's D-pad), it
+/// turns into the film's 16:9 preview playing muted over its backdrop, and back when it is left. A press opens the film's page.
+public struct FilmCard: View, Equatable {
+  public let film: CatalogFilm
+  public let onOpen: (String) -> Void
+  @State private var previewing: Bool = false
+
+  func picture() -> View {
+    ZStack {
+      if previewing, let trailer = film.trailer, let url = URL.parse(trailer.hlsUrl ?? trailer.url) {
+        Video(url: url, poster: (film.backdrop?.thumbUrl ?? film.backdrop?.url).flatMap { URL.parse($0) })
+        .muted()
+        .loops()
+        .autoplay()
+        .contentFit(.cover)
+        .frame(width: .full, height: .full)
+      } else if previewing, let backdrop = film.backdrop {
+        Image(backdrop.thumbUrl ?? backdrop.url).contentFit(.cover).frame(width: .full, height: .full)
+      } else if let poster = film.poster {
+        Image(poster.thumbUrl ?? poster.url).contentFit(.cover).frame(width: .full, height: .full)
+      } else {
+        ZStack { Text(film.title).font("16").weight(.bold).foregroundStyle(.foreground).textAlign(.center) }
+        .padding(.all, .sm)
+        .frame(width: .full, height: .full)
+      }
+    }
+    .frame(width: .full)
+    .aspectRatio(2.0 / 3.0)
+    .background(.mutedFill)
+    .corner(.lg)
+    .clipped()
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      picture()
+      VStack(alignment: .leading, spacing: "2xs") {
+        Text(film.title).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(1)
+        Text(filmMeta(film)).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+      }
+      .padding(.horizontal, "2xs")
+    }
+    .onHover({ previewing = true }, { previewing = false })
+    .onFocusChange { focused in previewing = focused }
+    .focusable()
+    .onPress { onOpen(filmAddress(film.slug)) }
+    .role(.link)
+    .label("\(film.title), \(filmMeta(film))")
+  }
+
+  public static func == (a: Self, b: Self) -> Bool { a.film.slug == b.film.slug && a.film.poster?.url == b.film.poster?.url }
+}
+
+/// The browse page's hero: the film's backdrop across the page, its title (Mention's title logo, else the title set large) over the
+/// backdrop's foot with its year and length, its synopsis and Play.
+public struct FilmHero: View {
+  public let film: CatalogFilm
+  public let onOpen: (String) -> Void
+
+  public var body: some View {
+    ZStack {
+      if let backdrop = film.backdrop {
+        Image(backdrop.url).contentFit(.cover).frame(width: .full, height: .full)
+      }
+      // The words' shade, so they read over any frame.
+      LinearGradient(
+        stops: [
+          Gradient.Stop(color: .clear, location: 0),
+          Gradient.Stop(color: .black.opacity(0.3), location: 0.45),
+          Gradient.Stop(color: .black.opacity(0.8), location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      .frame(width: .full, height: .full)
+      ZStack {
+        VStack(alignment: .leading, spacing: .md) {
+          if let logo = film.titleLogo {
+            Image(logo.url).contentFit(.contain).frame(width: "1/2", height: "96").label(film.title)
+          } else {
+            Text(film.title).font(.title1).weight(.bold).foregroundStyle(.white).lineLimit(2).headingLevel(1)
+          }
+          Text(filmMeta(film)).font(.sm).weight(.semibold).foregroundStyle(.white)
+          Text(film.synopsis).font(.sm).leading("20px").foregroundStyle(.white).lineLimit(3)
+          Button(Icon(.play), Text(String(localized: "watch.films.play", defaultValue: "Play")))
+          .defaultFocus(true)
+          .onPress { onOpen(filmAddress(film.slug)) }
+        }
+        .padding(.all, .lg)
+      }
+      .alignment(.bottomLeading)
+      .frame(width: .full, height: .full)
+    }
+    .frame(width: .full)
+    .aspectRatio(16.0 / 9.0)
+    .background(.black)
+    .clipped()
+  }
+}
+
+/// A shelf of films (a row of the browse page, Watch's Films shelf): its heading and its poster cards scrolling sideways.
+public struct FilmShelf: View {
+  public let title: String
+  public let films: [CatalogFilm]
+  public let onOpen: (String) -> Void
+  public var action: MediaShelfAction? = none
+  private let viewport = Viewport.shared
+
+  public var body: some View {
+    MediaShelf(title: title, icon: .film, action: action, cardInset: 13.0) {
+      for film in films {
+        FilmCard(film: film, onOpen: onOpen)
+        .frame(width: viewport.regular || viewport.wide ? FILM_CARD_WIDE : FILM_CARD)
+        .id(film.slug)
+      }
+    }
+    .focusSection()
+  }
+}

@@ -61,7 +61,17 @@ import { createdAt, generatedId, geography, inList, timestamptz, updatedAt } fro
  */
 // 'boost' is the old name of 'repost' and goes when the rename's last release ships
 // (docs/repost-rename.md); until then both are valid stored values.
-export const POST_TYPES = ['text', 'image', 'video', 'poll', 'boost', 'repost', 'quote'] as const;
+// 'film' is a title of Mention Watch's film catalog, always `visibility: catalog` (`schema/films.ts`).
+export const POST_TYPES = [
+  'text',
+  'image',
+  'video',
+  'poll',
+  'boost',
+  'repost',
+  'quote',
+  'film',
+] as const;
 
 /**
  * `PostVisibility` (`@mention/shared-types`).
@@ -73,7 +83,15 @@ export const POST_TYPES = ['text', 'image', 'video', 'poll', 'boost', 'repost', 
  * own; the thread and conversation reads admit it through
  * `directPostParticipantSql`.
  */
-export const POST_VISIBILITIES = ['public', 'followers_only', 'private', 'direct'] as const;
+export const POST_VISIBILITIES = [
+  'public',
+  'followers_only',
+  'private',
+  'direct',
+  // A film of Mention Watch's catalog (`schema/films.ts`): shown by the catalog alone, never
+  // listed, never federated, read through the post API by its owner alone.
+  'catalog',
+] as const;
 
 /**
  * `PostPublicationStatus` — and the reason it is FOUR values, not the three the

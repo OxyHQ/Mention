@@ -46,6 +46,7 @@ import {
 import { normalizeHashtag, normalizeMentionIds } from '../../utils/textProcessing';
 import { getNormalizedUserHandle, type User as OxyUser } from '@oxy.so/core';
 import { isAbsoluteHttpUrl } from '../shared/url';
+import { isCatalogPost } from '../../services/watch/catalogPost';
 
 /** The ActivityStreams public collection — the `to` addressee of a public activity. */
 const AP_PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
@@ -1282,6 +1283,8 @@ export class FollowService {
 
   /** {@link resolveFederationTarget} for a post already loaded. */
   private async federationTargetOf(original: PostRecord): Promise<FederationTarget | null> {
+    // A catalog film has no ActivityPub object: nothing federated may name it.
+    if (isCatalogPost(original)) return null;
     const originalPostId = original.id;
     const activityId = original.federation?.activityId;
     if (activityId && isInstagramSourceActivityId(activityId)) {

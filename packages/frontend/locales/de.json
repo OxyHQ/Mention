@@ -4784,6 +4784,26 @@
       "pauseConfirm": "Pausieren",
       "signedOut": "Behalte im Blick, was du schaust",
       "pauseTitle": "Wiedergabeverlauf pausieren?"
+    },
+    "films": {
+      "title": "Filme",
+      "movies": "Filme",
+      "shorts": "Kurzfilme",
+      "play": "Abspielen",
+      "minutes": "{{count}} Min.",
+      "hours": "{{count}} Std.",
+      "license": "Lizenz: {{name}}",
+      "source": "Originaldatei",
+      "directedBy": "Regie: {{name}}",
+      "blocked": "Dieser Film ist in deinem Land nicht verfügbar",
+      "missing": "Film nicht verfügbar",
+      "genres": {
+        "drama": "Drama",
+        "animation": "Animation",
+        "scienceFiction": "Science-Fiction",
+        "documentary": "Dokumentarfilm",
+        "comedy": "Komödie"
+      }
     }
   },
   "colorPreset": {

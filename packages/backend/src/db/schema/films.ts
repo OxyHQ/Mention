@@ -1,0 +1,90 @@
+/**
+ * Mention Watch's film catalog (`services/watch/filmCatalog.ts`, docs/film-catalog.md).
+ *
+ * A catalog film IS a post: the official account's (`OFFICIAL_CATALOG_ACCOUNT`), of type
+ * `film` and visibility `catalog`, whose media are the film's files in that account's Oxy
+ * Files (the video, its poster, its backdrop, its preview clip, its title logo), so the
+ * files are referenced, transcoded and withheld exactly as any video post's are. The
+ * `catalog` visibility keeps it out of every feed, profile, search and collection (they
+ * list visibilities with an allowlist), and out of ActivityPub (`isCatalogPost`).
+ *
+ * `post_films` is the post's film block: one row per film post, keyed by the post, with
+ * what a title page states and what its rights allow — the slug of its one official URL
+ * (`/watch/<slug>`), its words, its credits, its license and attribution, the record of
+ * where the file came from and who licensed it, and the countries it may be shown in.
+ * A film a person or a studio posts from their own account is an ordinary `video` post,
+ * with no row here.
+ */
+
+import { sql } from 'drizzle-orm';
+import { boolean, check, integer, jsonb, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { createdAt, inList, updatedAt } from '@oxy.so/db';
+import {
+  FILM_CATALOG_STATUSES,
+  FILM_KINDS,
+  type FilmLocalizedText,
+} from '@mention/shared-types/film';
+import { posts } from './posts';
+
+export const postFilms = pgTable(
+  'post_films',
+  {
+    /** The film's post (type `film`, visibility `catalog`); the row goes with it. */
+    postId: text()
+      .primaryKey()
+      .references(() => posts.id, { onDelete: 'cascade' }),
+    /** Its one official page, `/watch/<slug>`. Never shaped like a post id (`isFilmSlug`). */
+    slug: text().notNull(),
+    kind: text({ enum: FILM_KINDS }).notNull(),
+    title: text().notNull(),
+    /** The synopsis per language (ISO 639-1), English and Spanish at least. */
+    synopsis: jsonb().$type<FilmLocalizedText[]>().notNull(),
+    year: integer().notNull(),
+    runtimeMinutes: integer().notNull(),
+    director: text().notNull(),
+    /** Genre slugs (`drama`, `animation`), the catalog's rows. */
+    genres: text().array().notNull().default(sql`'{}'::text[]`),
+    /**
+     * The Oxy file ids of the film's files, each also one of its post's media (so Oxy
+     * knows Mention uses them): the feature, its 2:3 poster and 16:9 backdrop (frames of the
+     * film), its short preview clip and its title logo (made by Mention, transparent).
+     */
+    videoFileId: text().notNull(),
+    posterFileId: text(),
+    backdropFileId: text(),
+    trailerFileId: text(),
+    titleLogoFileId: text(),
+    licenseName: text().notNull(),
+    licenseUrl: text().notNull(),
+    /** The credit shown beside the player, as the licensor asks for it. */
+    attribution: text().notNull(),
+    /** The rights record: the original file's address, who licensed it and on what terms. */
+    rightsSourceUrl: text().notNull(),
+    rightsLicensor: text().notNull(),
+    rightsLicense: text().notNull(),
+    rightsNotes: text(),
+    /** ISO 3166-1 alpha-2 codes the film may be shown in; null: worldwide. */
+    allowedCountries: text().array(),
+    /** A catalog film never federates; the column states it, the CHECK holds it. */
+    federate: boolean().notNull().default(false),
+    /** `published` films are the catalog; a `draft` is the editor's alone. */
+    catalogStatus: text({ enum: FILM_CATALOG_STATUSES }).notNull().default('draft'),
+    /** The hero's order: the lowest featured rank is the browse page's hero; null is never featured. */
+    featuredRank: integer(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('post_films_federate_check', sql`${t.federate} = false`),
+    check('post_films_kind_check', sql`${t.kind} in (${sql.raw(inList(FILM_KINDS))})`),
+    check(
+      'post_films_catalog_status_check',
+      sql`${t.catalogStatus} in (${sql.raw(inList(FILM_CATALOG_STATUSES))})`,
+    ),
+    check('post_films_slug_check', sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
+    check('post_films_year_check', sql`${t.year} between 1870 and 2200`),
+    check('post_films_runtime_check', sql`${t.runtimeMinutes} > 0`),
+    // One film per page: the slug is the page's address.
+    uniqueIndex('post_films_slug_key').on(t.slug),
+  ],
+);

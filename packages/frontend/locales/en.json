@@ -4784,6 +4784,26 @@
       "pauseConfirm": "Pause",
       "signedOut": "Keep track of what you watch",
       "pauseTitle": "Pause watch history?"
+    },
+    "films": {
+      "title": "Films",
+      "movies": "Films",
+      "shorts": "Shorts",
+      "play": "Play",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "license": "License: {{name}}",
+      "source": "Original file",
+      "directedBy": "Directed by {{name}}",
+      "blocked": "This film isn’t available in your country",
+      "missing": "Film unavailable",
+      "genres": {
+        "drama": "Drama",
+        "animation": "Animation",
+        "scienceFiction": "Science fiction",
+        "documentary": "Documentary",
+        "comedy": "Comedy"
+      }
     }
   },
   "colorPreset": {

@@ -203,6 +203,11 @@
       "types": "./dist/watch.d.ts",
       "import": "./dist/watch.js",
       "require": "./dist/watch.js"
+    },
+    "./film": {
+      "types": "./dist/film.d.ts",
+      "import": "./dist/film.js",
+      "require": "./dist/film.js"
     }
   },
   "scripts": {

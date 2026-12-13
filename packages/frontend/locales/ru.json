@@ -4896,6 +4896,26 @@
       "pauseConfirm": "Приостановить",
       "signedOut": "Следите за тем, что смотрите",
       "pauseTitle": "Приостановить историю?"
+    },
+    "films": {
+      "title": "Фильмы",
+      "movies": "Фильмы",
+      "shorts": "Короткометражки",
+      "play": "Смотреть",
+      "minutes": "{{count}} мин",
+      "hours": "{{count}} ч",
+      "license": "Лицензия: {{name}}",
+      "source": "Исходный файл",
+      "directedBy": "Режиссёр: {{name}}",
+      "blocked": "Этот фильм недоступен в вашей стране",
+      "missing": "Фильм недоступен",
+      "genres": {
+        "drama": "Драма",
+        "animation": "Анимация",
+        "scienceFiction": "Научная фантастика",
+        "documentary": "Документальный",
+        "comedy": "Комедия"
+      }
     }
   },
   "colorPreset": {

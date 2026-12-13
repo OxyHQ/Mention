@@ -25,6 +25,11 @@ export enum PostType {
   POLL = 'poll',
   REPOST = 'repost',
   QUOTE = 'quote',
+  /**
+   * A film of Mention Watch's catalog (`src/film.ts`): a platform title the official account
+   * holds, always `visibility: catalog`. A film a person or a studio posts is a `video` post.
+   */
+  FILM = 'film',
 }
 
 /**
@@ -52,6 +57,13 @@ export enum PostVisibility {
    * Federates as an ActivityPub note addressed to its recipients only.
    */
   DIRECT = 'direct',
+  /**
+   * A title of Mention Watch's film catalog (`src/film.ts`): shown only by the catalog, at
+   * its own page (`/watch/<slug>`), where its rights allow. Never listed in any feed,
+   * profile, search or collection, never federated, and read through the post API by its
+   * owner alone.
+   */
+  CATALOG = 'catalog',
 }
 
 /**

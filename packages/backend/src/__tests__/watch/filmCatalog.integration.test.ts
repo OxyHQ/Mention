@@ -1,0 +1,72 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PostType, PostVisibility } from '@mention/shared-types';
+import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
+import { deletePostRecord, insertPostRecord } from '../../db/posts/postRepository';
+import { postFilms } from '../../db/schema/films';
+import { eq } from 'drizzle-orm';
+import { publishedFilm, toCatalogFilmDetail } from '../../services/watch/filmCatalog';
+
+const OWNER = 'official-account';
+const VIDEO = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5b';
+let postId = '';
+
+beforeAll(async () => {
+  await connectPostgres();
+  const post = await insertPostRecord({
+    oxyUserId: OWNER,
+    authorship: [{ oxyUserId: OWNER, role: 'owner', status: 'accepted' }],
+    type: PostType.FILM,
+    visibility: PostVisibility.CATALOG,
+    status: 'published',
+    content: {
+      variants: [{ tag: 'en', source: 'author', text: 'Test film' }],
+      media: [{ id: VIDEO, type: 'video', width: 1920, height: 1080, durationSec: 600 }],
+    },
+  });
+  postId = post.id;
+  await getDb()
+    .insert(postFilms)
+    .values({
+      postId,
+      slug: 'test-film',
+      kind: 'short',
+      title: 'Test film',
+      synopsis: [
+        { language: 'en', text: 'A test.' },
+        { language: 'es', text: 'Una prueba.' },
+      ],
+      year: 2026,
+      runtimeMinutes: 10,
+      director: 'Someone',
+      videoFileId: VIDEO,
+      licenseName: 'CC BY 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      attribution: 'Credit',
+      rightsSourceUrl: 'https://example.org/film',
+      rightsLicensor: 'Licensor',
+      rightsLicense: 'CC BY 4.0',
+      catalogStatus: 'published',
+    });
+});
+
+afterAll(async () => {
+  if (postId) await deletePostRecord(postId);
+  await closePostgres();
+});
+
+describe('a catalog film, stored', () => {
+  it('is read by the catalog with its feature, in the reader’s language', async () => {
+    const entry = await publishedFilm('test-film');
+    expect(entry?.film.postId).toBe(postId);
+    const detail = entry ? toCatalogFilmDetail(entry, 'es') : null;
+    expect(detail?.synopsis).toBe('Una prueba.');
+    expect(detail?.video.durationSec).toBe(600);
+    expect(detail?.url).toMatch(/\/watch\/test-film$/);
+  });
+
+  it('cannot be marked to federate', async () => {
+    await expect(
+      getDb().update(postFilms).set({ federate: true }).where(eq(postFilms.postId, postId)),
+    ).rejects.toThrow();
+  });
+});

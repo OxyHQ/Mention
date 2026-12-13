@@ -370,6 +370,7 @@ public struct PostUserFederation: Codable {
   case FOLLOWERS_ONLY = "followers_only"
   case PRIVATE = "private"
   case DIRECT = "direct"
+  case CATALOG = "catalog"
   case other
 }
 

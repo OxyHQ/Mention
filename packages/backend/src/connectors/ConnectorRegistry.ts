@@ -7,6 +7,7 @@ import { logger } from '../utils/logger';
 import { isFediverseSharingEnabled } from '../services/federation/fediverseSharing';
 import { toFederationPostPayload } from '../services/serviceRegistry';
 import type { FederatablePost, PostFederator } from '../services/serviceRegistry';
+import { isCatalogPost } from '../services/watch/catalogPost';
 
 /**
  * Optional capability implemented by connectors whose normal `deliver` path is
@@ -132,6 +133,7 @@ export class ConnectorRegistry implements PostFederator {
         const post = await loadPostRecord(String(event.post._id));
         if (
           !post ||
+          isCatalogPost(post) ||
           (post.visibility !== 'public' && post.visibility !== 'direct') ||
           post.status !== 'published'
         )

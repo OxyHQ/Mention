@@ -4784,6 +4784,26 @@
       "pauseConfirm": "रोकें",
       "signedOut": "जो देखते हैं उसका हिसाब रखें",
       "pauseTitle": "देखने का इतिहास रोकें?"
+    },
+    "films": {
+      "title": "फ़िल्में",
+      "movies": "फ़िल्में",
+      "shorts": "लघु फ़िल्में",
+      "play": "चलाएँ",
+      "minutes": "{{count}} मिनट",
+      "hours": "{{count}} घंटे",
+      "license": "लाइसेंस: {{name}}",
+      "source": "मूल फ़ाइल",
+      "directedBy": "निर्देशक: {{name}}",
+      "blocked": "यह फ़िल्म आपके देश में उपलब्ध नहीं है",
+      "missing": "फ़िल्म उपलब्ध नहीं है",
+      "genres": {
+        "drama": "ड्रामा",
+        "animation": "एनिमेशन",
+        "scienceFiction": "विज्ञान कथा",
+        "documentary": "वृत्तचित्र",
+        "comedy": "कॉमेडी"
+      }
     }
   },
   "colorPreset": {

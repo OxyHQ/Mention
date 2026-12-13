@@ -8,6 +8,7 @@ import { signedOutFirstPage } from './middleware/signedOutFirstPage';
 import { createServicePublishingRouter } from './routes/servicePublishing';
 import { createPost } from './controllers/posts/createPost';
 import deckRoutes from './routes/deck.routes';
+import filmCatalogRoutes from './routes/filmCatalog.routes';
 import { getMentionPlusFeatures } from './controllers/mentionPlusFeatures.controller';
 import { getPlusBillingCountry } from './controllers/plusBillingCountry.controller';
 import { config } from './config';
@@ -236,6 +237,9 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // A playlist and someone's public playlists open signed out; the rest of `/playlists` falls
   // through to the authenticated mount below.
   publicApi.use('/playlists', optionalAuth, publicPlaylistsRouter);
+  // Mention Watch's film catalog, the same for every reader in a country (`/watch` itself is the
+  // reader's history, below).
+  publicApi.use('/watch/films', filmCatalogRoutes);
 
   const authenticatedApi = express.Router();
   if (config.deployment) authenticatedApi.use(createDeploymentAdmission(config.deployment, false));

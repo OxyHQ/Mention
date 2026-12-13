@@ -5007,6 +5007,26 @@
       "pauseConfirm": "إيقاف مؤقت",
       "signedOut": "تابع ما تشاهده",
       "pauseTitle": "إيقاف سجل المشاهدة مؤقتًا؟"
+    },
+    "films": {
+      "title": "أفلام",
+      "movies": "أفلام",
+      "shorts": "أفلام قصيرة",
+      "play": "تشغيل",
+      "minutes": "{{count}} د",
+      "hours": "{{count}} س",
+      "license": "الترخيص: {{name}}",
+      "source": "الملف الأصلي",
+      "directedBy": "إخراج {{name}}",
+      "blocked": "هذا الفيلم غير متاح في بلدك",
+      "missing": "الفيلم غير متاح",
+      "genres": {
+        "drama": "دراما",
+        "animation": "رسوم متحركة",
+        "scienceFiction": "خيال علمي",
+        "documentary": "وثائقي",
+        "comedy": "كوميديا"
+      }
     }
   },
   "colorPreset": {
