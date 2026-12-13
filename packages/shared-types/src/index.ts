@@ -110,3 +110,6 @@ export * from './story';
 export * from './watch';
 // Mention Watch's film catalog (`/watch/films`)
 export * from './film';
+
+// The site's own structured data: its official profiles and schema.org types
+export * from './seo';

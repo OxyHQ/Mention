@@ -929,6 +929,7 @@ describe('homepage social preview', () => {
     // The Organization logo is the 512 icon the Bloom build publishes (`/icons/icon-512.png`), and the
     // description promises no app that is not out.
     expect(html).toContain(`"url":"${config.web.origin}/icons/icon-512.png"`);
+    expect(html).toContain('"sameAs":["https://github.com/OxyHQ/Mention",');
     expect(home.description).not.toContain('coming soon');
     expect(html.slice(html.indexOf('<body'))).toBe(SHELL.slice(SHELL.indexOf('<body')));
     expect(renderShellWithOg(SHELL, null)).toBe(SHELL);

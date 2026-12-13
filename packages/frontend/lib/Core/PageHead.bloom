@@ -19,6 +19,8 @@
 // a page the app says is indexed: the site's graph on the homepage, a `CollectionPage` on Explore and a hashtag, a
 // `ProfilePage` on a public profile's root.
 
+import MentionTypes
+
 /// The brand every title names.
 public let pageBrand = "Mention"
 
@@ -82,6 +84,7 @@ public func siteStructuredData() -> String {
           "width": Int.encode(512),
           "height": Int.encode(512),
         ]),
+        "sameAs": Array.encode(MENTION_OFFICIAL_PROFILE_URLS, { String.encode($0) }),
       ]),
       jsonObject([
         "@type": String.encode("WebSite"),

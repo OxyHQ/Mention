@@ -85,6 +85,7 @@ test("an indexed page carries the backend's structured data; a page that is not 
   #expect(home.contains("search?q={search_term_string}"))
   // The logo is the 512 icon Bloom publishes from bloom.json's icon (`/icons/icon-512.png`, served 200).
   #expect(home.contains("\"url\":\"https://mention.org/icons/icon-512.png\""))
+  #expect(home.contains("\"sameAs\":[\"https://github.com/OxyHQ/Mention\",\"https://x.com/MentionbyOxy\",\"https://mention.org/@mention\",\"https://play.google.com/store/apps/details?id=org.mention.app\"]"))
   #expect(!(homePageHead().description ?? "").contains("coming soon"))
   let explore = explorePageHead().structuredData ?? ""
   #expect(explore.contains("\"@type\":\"CollectionPage\""))
