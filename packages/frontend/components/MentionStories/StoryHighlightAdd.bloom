@@ -1,5 +1,5 @@
 // "Add to highlight" on the reader's own story in the viewer, as Instagram's Highlight: a sheet over the story with "New highlight"
-// and the reader's highlights. A highlight pressed takes the story after its own (`addToHighlightRequest`) and the sheet closes
+// and the reader's highlights. A highlight pressed takes the story among its own, oldest first (`addToHighlightRequest`), and the sheet closes
 // saying so; "New highlight" turns the sheet into the highlight editor (`HighlightEditor`) with the story already chosen. The sheet
 // is the sticker sheets' host's (`StoryStickerSheetsHost`), so the Home tray and a profile's ring both have it.
 
@@ -25,7 +25,13 @@ struct StoryHighlightAddSheet: View {
       toast(String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."), type: "error")
       return
     }
-    guard let request = addToHighlightRequest(highlight.id, storyIds: read.items.map { $0.id }, adding: adding.itemId) else {
+    let order = read.items.map { storyItem($0) } + (adding.item().map { [$0] } ?? [])
+    guard let request = addToHighlightRequest(
+      highlight.id,
+      storyIds: read.items.map { $0.id },
+      adding: adding.itemId,
+      order: order,
+    ) else {
       toast(
         String(localized: "stories.highlight.alreadyIn", args: ["title": highlight.title], defaultValue: "Already in {title}"),
         type: "info",

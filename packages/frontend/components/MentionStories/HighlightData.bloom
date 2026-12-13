@@ -89,18 +89,21 @@ public func removeFromHighlightRequest(
   )
 }
 
-/// "Add to highlight" from the viewer: `PATCH` with its stories and `storyId` after them, nothing else touched; none when the
-/// highlight already holds it.
+/// "Add to highlight" from the viewer: `PATCH` with its stories and `storyId` among them, nothing else touched; none when the
+/// highlight already holds it. With the stories as items (`order`, the highlight's and the one added), they go oldest first, as the
+/// editor writes them (`storyChosenInOrder`), so a highlight's order never depends on how a story came into it; without, after them.
 public func addToHighlightRequest(
   _ id: String,
   storyIds: [String],
   adding storyId: String,
+  order: [StoryItem] = [],
 ) -> HighlightRequest? {
   if storyIds.contains(storyId) { return none }
+  let ids = order.isEmpty ? storyIds + [storyId] : storyChosenInOrder(order, chosen: storyIds + [storyId])
   return HighlightRequest(
     method: HTTPMethod.patch,
     path: "/stories/highlights/\(percentEncoded(id))",
-    body: jsonObject(["storyIds": Array.encode(storyIds + [storyId], { String.encode($0) })]),
+    body: jsonObject(["storyIds": Array.encode(ids, { String.encode($0) })]),
   )
 }
 

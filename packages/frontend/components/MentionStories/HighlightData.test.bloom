@@ -57,6 +57,14 @@ test("highlights: adding a story sends it after the rest alone, and none when it
   #expect(strings(add?.body?.object?["storyIds"]) == ["a", "b", "c"])
   #expect(add?.body?.object?["title"] == none)
   #expect(addToHighlightRequest("h1", storyIds: ["a", "b"], adding: "a") == none)
+  // An older story added from the archive goes among them by its time, as the editor orders them.
+  let timed = [
+    StoryItem(id: "a", createdAt: 100.0),
+    StoryItem(id: "b", createdAt: 300.0),
+    StoryItem(id: "c", createdAt: 200.0),
+  ]
+  let ordered = addToHighlightRequest("h1", storyIds: ["a", "b"], adding: "c", order: timed)
+  #expect(strings(ordered?.body?.object?["storyIds"]) == ["a", "c", "b"])
   let remove = removeFromHighlightRequest("h1", storyIds: ["a", "b", "c"], removing: "b")
   #expect(remove?.method == HTTPMethod.patch)
   #expect(strings(remove?.body?.object?["storyIds"]) == ["a", "c"])

@@ -913,7 +913,14 @@
       "poke": "نكزك",
       "default": "تفاعل مع محتواك",
       "privateMention": "أرسل لك إشارة خاصة",
-      "chatRequest": "أرسل لك رسالة"
+      "chatRequest": "أرسل لك رسالة",
+      "storyLike": "أعجبته قصتك",
+      "storyReaction": "تفاعل مع قصتك",
+      "storyReply": "ردّ على قصتك",
+      "storyAnswer": "أجاب على قصتك",
+      "storyMention": "أشار إليك في قصته",
+      "storyAddYours": "أضاف إلى «أضف قصتك»",
+      "storyCountdown": "انتهى عدّه التنازلي للتو"
     },
     "forChannel": "لقناة {{channel}}",
     "someone": "شخص ما",

@@ -95,7 +95,7 @@ public func storyStickerActionsFor(_ client: HTTPClient) -> StoryStickerActions 
 /// the story holds still under it (`storyViewerHold`).
 @MainActor
 public func storySheetsHold() -> Bool {
-  StoryStickerSheets.shared.open || StoryShare.shared.open || StoryHighlightAdding.shared.open
+  StoryStickerSheets.shared.open || StoryShare.shared.open || StoryHighlightAdding.shared.open || StoryAsking.shared.open
 }
 
 /// `content` with the sticker sheets over it (`StoryStickerSheets`), and the reader's "Add to highlight" (`StoryHighlightAdding`); a

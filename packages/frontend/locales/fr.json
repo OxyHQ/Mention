@@ -868,7 +868,14 @@
       "poke": "t'a fait un signe",
       "default": "a interagi avec ton contenu",
       "privateMention": "vous a envoyé une mention privée",
-      "chatRequest": "vous a envoyé un message"
+      "chatRequest": "vous a envoyé un message",
+      "storyLike": "a aimé votre story",
+      "storyReaction": "a réagi à votre story",
+      "storyReply": "a répondu à votre story",
+      "storyAnswer": "a répondu à votre story",
+      "storyMention": "vous a mentionné dans sa story",
+      "storyAddYours": "a participé à votre « À vous »",
+      "storyCountdown": "a un compte à rebours qui vient de se terminer"
     },
     "forChannel": "Pour {{channel}}",
     "someone": "Quelqu'un",

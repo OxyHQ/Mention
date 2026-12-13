@@ -853,7 +853,14 @@
       "poke": "hat dich angestupst",
       "default": "hat mit deinen Inhalten interagiert",
       "privateMention": "hat dir eine private Erwähnung geschickt",
-      "chatRequest": "hat dir eine Nachricht geschickt"
+      "chatRequest": "hat dir eine Nachricht geschickt",
+      "storyLike": "gefällt deine Story",
+      "storyReaction": "hat auf deine Story reagiert",
+      "storyReply": "hat auf deine Story geantwortet",
+      "storyAnswer": "hat deine Story beantwortet",
+      "storyMention": "hat dich in der eigenen Story erwähnt",
+      "storyAddYours": "hat bei deinem „Du bist dran“ mitgemacht",
+      "storyCountdown": "hat einen Countdown, der gerade abgelaufen ist"
     },
     "forChannel": "Für {{channel}}",
     "someone": "Jemand",
