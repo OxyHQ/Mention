@@ -107,10 +107,29 @@ const expression = (inner) => `$${'{{'} ${inner} }}`;
 const jobs = workflow.jobs ?? {};
 check(
   JSON.stringify(Object.keys(jobs)) ===
-    JSON.stringify(['plan', 'release-native', 'release-tv', 'halt', 'report']),
-  `plan, release-native, release-tv, halt and report, found: ${Object.keys(jobs).join(', ')}`,
+    JSON.stringify([
+      'plan',
+      'release-native',
+      'release-tv',
+      'halt',
+      'promote-native',
+      'promote-tv',
+      'report',
+    ]),
+  `plan, release-native, release-tv, halt, promote-native, promote-tv and report, found: ${Object.keys(jobs).join(', ')}`,
 );
-check(jobs.plan?.if === expression('!inputs.halt'), 'a halt plans and builds nothing');
+check(
+  jobs.plan?.if === expression('!inputs.halt && !inputs.promote-version-code'),
+  'a halt or a promotion plans and builds nothing',
+);
+const promote = jobs['promote-native'] ?? {};
+check(
+  promote.with?.['promote-version-code'] === expression('inputs.promote-version-code') &&
+    promote.with?.['play-track'] === 'production' &&
+    jobs['promote-tv']?.with?.tv === true &&
+    jobs['promote-tv']?.with?.['play-track'] === 'production',
+  "a promotion releases the phone's versionCode, and the TV's, on production",
+);
 const release = jobs['release-native'] ?? {};
 check(
   release.if === "needs.plan.outputs.release == 'true'",
