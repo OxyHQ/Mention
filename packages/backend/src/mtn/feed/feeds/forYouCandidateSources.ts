@@ -691,15 +691,19 @@ export async function gatherTopicsLane(
       ),
     )
     .orderBy(...chronoOrderBy())
-    .limit(Math.max(64, cap));
+    .limit(Math.max(256, cap));
   const seeds = await topicCandidateIds(names, ids, params.seenPostIds, cap);
   const window = sql`${posts.id} = any(array(${recent}) || ${sql.param(seeds)}::text[])`;
   const matches = await blendedSource('topics', [window, ...conditions], cap, failOnError);
-  if (matches.length >= cap) return matches;
+  // This is one of several inputs to Home. A useful partial batch already
+  // supplies the topic share of the page. A full history scan to fill every
+  // slot would hold the whole feed open for the slowest optional input.
+  if (matches.length >= cap || (params.candidateLimit !== undefined && matches.length >= 5))
+    return matches;
   // A niche language or topic can be absent from both windows. Keep an
   // independent chronological path for it, under a fixed statement budget.
   try {
-    const extra = await withStatementTimeout(1000, (tx) =>
+    const extra = await withStatementTimeout(350, (tx) =>
       tx
         .select()
         .from(posts)

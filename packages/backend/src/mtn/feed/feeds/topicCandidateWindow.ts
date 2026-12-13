@@ -27,19 +27,28 @@ function loadWindow(order: 'recent' | 'ranked'): Promise<Entry[]> {
     async () => {
       const since = new Date(Date.now() - MtnConfig.feed.candidateSources.recencyWindowMs);
       const rows = await withStatementTimeout(750, (tx) => {
+        // The rank index leads with engagement. Filtering by date before
+        // LIMIT can walk the entire index when recent reactions are sparse.
+        // Bound index work first, then retain recent roots in that prefix.
+        const leaders = tx
+          .select({
+            id: ranks.postId,
+            createdAt: ranks.createdAt,
+            isReply: ranks.isReply,
+            rank: ranks.engagementRank,
+          })
+          .from(ranks)
+          .where(gt(ranks.engagementRank, 0))
+          .orderBy(desc(ranks.engagementRank), desc(ranks.createdAt), desc(ranks.postId))
+          .limit(WINDOW * 8)
+          .as('leaders');
         const ids =
           order === 'ranked'
             ? tx
-                .select({ id: ranks.postId })
-                .from(ranks)
-                .where(
-                  and(
-                    eq(ranks.isReply, false),
-                    gt(ranks.engagementRank, 0),
-                    gte(ranks.createdAt, since),
-                  ),
-                )
-                .orderBy(desc(ranks.engagementRank), desc(ranks.createdAt), desc(ranks.postId))
+                .select({ id: leaders.id })
+                .from(leaders)
+                .where(and(eq(leaders.isReply, false), gte(leaders.createdAt, since)))
+                .orderBy(desc(leaders.rank), desc(leaders.createdAt), desc(leaders.id))
                 .limit(WINDOW)
             : tx
                 .select({ id: posts.id })
