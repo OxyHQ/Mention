@@ -1282,11 +1282,9 @@
       "buildVersion": "Informação de compilação indisponível",
       "platform": "Plataforma",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "URL da API",
       "systemInfo": "Informação do sistema",
-      "title": "Acerca",
-      "unknown": "Desconhecido"
+      "title": "Acerca"
     },
     "sections": {
       "supportFeedback": "Apoio e comentários"
@@ -1850,7 +1848,9 @@
       "emptyDescription": "Crie uma sala para iniciar uma conversa de áudio ao vivo ou agende uma para depois",
       "liveSubtitle": "Participe da conversa",
       "scheduledSubtitle": "Salas agendadas"
-    }
+    },
+    "scheduled": "Agendada",
+    "ended": "Encerrada"
   },
   "common": {
     "copied": "Copiado",
@@ -3335,6 +3335,8 @@
     "load_failed": "Não foi possível carregar os vídeos",
     "load_failed_description": "Verifique sua conexão e tente novamente.",
     "empty_description": "Os vídeos aparecerão aqui quando houver conteúdo para assistir. Volte em breve.",
+    "following_empty": "Nenhum vídeo de pessoas que você segue",
+    "following_empty_description": "Quando as pessoas que você segue publicarem vídeos, eles aparecerão aqui.",
     "no_video_posts_yet": "Ainda não há publicações com vídeo",
     "on_mention": "no Mention",
     "play": "Reproduzir",

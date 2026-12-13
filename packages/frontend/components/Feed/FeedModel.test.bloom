@@ -49,9 +49,25 @@ test("the next page is appended, and a cursor is never read twice") {
   await model.reload(read)
   await model.more(read)
   #expect(rowIds(model) == ["a", "b"])
-  // The page named the cursor it was read with again: it is not asked for twice.
+  // The page named the cursor it was read with again: it is not asked for twice, and the feed is at its end (no skeleton for good).
+  #expect(!model.hasMore)
   await model.more(read)
   #expect(asked == ["first", "c1"])
+}
+
+test("a page that names an earlier page's cursor ends the feed") {
+  let model = FeedModel(feedType: FeedType.forYou, pagesPastFirst: { true })
+  let read: FeedPageRead = { cursor in
+    if cursor == none { return testPage(["a"], next: "c1") }
+    if cursor == "c1" { return testPage(["b"], next: "c2") }
+    return testPage(["c"], next: "c1")
+  }
+  await model.reload(read)
+  await model.more(read)
+  await model.more(read)
+  #expect(rowIds(model) == ["a", "b", "c"])
+  #expect(!model.hasMore)
+  #expect(!model.loading)
 }
 
 test("a failed first page is retried, then classified; Try again reads it again") {

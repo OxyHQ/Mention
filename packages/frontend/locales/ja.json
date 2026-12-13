@@ -1261,11 +1261,9 @@
       "buildVersion": "ビルド情報は利用できません",
       "platform": "プラットフォーム",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "システム情報",
-      "title": "概要",
-      "unknown": "不明"
+      "title": "概要"
     },
     "sections": {
       "supportFeedback": "サポートとフィードバック"
@@ -1825,7 +1823,9 @@
       "emptyDescription": "ルームを作成してライブ音声の会話を始めるか、後で予定しましょう",
       "liveSubtitle": "会話に参加しよう",
       "scheduledSubtitle": "予定されたルーム"
-    }
+    },
+    "scheduled": "予定",
+    "ended": "終了"
   },
   "common": {
     "copied": "コピーしました",
@@ -3295,6 +3295,8 @@
     "load_failed": "動画を読み込めませんでした",
     "load_failed_description": "接続を確認して、もう一度お試しください。",
     "empty_description": "視聴できる動画があると、ここに表示されます。またチェックしてみてください。",
+    "following_empty": "フォロー中の人の動画はまだありません",
+    "following_empty_description": "フォロー中の人が動画を投稿すると、ここに表示されます。",
     "no_video_posts_yet": "動画の投稿はまだありません",
     "on_mention": "Mentionで",
     "play": "再生",

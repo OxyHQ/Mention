@@ -18,12 +18,22 @@ import PendingPosts
 
 /// How a composer was reached (`ComposePresentation`, `useComposeExit`), the only thing its two routes disagree about. `pushed` is
 /// `/compose`, the composer as a destination (a reply, a quote, an edit, a share), left with Back to wherever the reader came from.
-/// `tab` is `/write`, the composer as a place: it reads no intent, it has nothing to go back to, so it closes to Home, and its work
-/// is kept as the reader's draft; after publishing it leaves for Home with no entry of its own to come back to.
+/// `tab` is `/write`, the composer as a place: it reads no intent, it closes (✕) rather than going Back, and its work is kept as the
+/// reader's draft; closed or after publishing it leaves with no entry of its own to come back to (`composeTabExit`).
 public enum ComposePresentation: Equatable {
   case pushed
   case tab
 }
+
+/// How the composer as a place (`/write`) is left, closed (✕) or once its post is out: off the stack it was opened onto (Android pushes it
+/// over the screen the compose action was pressed on, the web's history holds the page it came from), so it never leaves a second Home
+/// stacked over Home (with a Back, no tab bar); only an address opened on its own, with nothing under it, gives its place to Home.
+public enum ComposeTabExit: Equatable {
+  case pop
+  case home
+}
+
+public func composeTabExit(canGoBack: Bool) -> ComposeTabExit { canGoBack ? .pop : .home }
 
 /// The composer for whoever is reading: the session decides (`SessionGate`), and a change of it (a sign-in in Oxy's dialog) redraws.
 public struct ComposeScreen: View {
@@ -158,13 +168,21 @@ struct ComposeEditor: View {
 
   func viewerId() -> String { session.accountId ?? "" }
 
+  /// `/write` left (`composeTabExit`): popped off the stack, or Home in its place when nothing is under it.
+  func closeTab() {
+    switch composeTabExit(canGoBack: canDismiss()) {
+    case .pop: dismiss()
+    case .home: replace(href: "/")
+    }
+  }
+
   /// Back (`discardControl`): work in the composer is not lost without asking. "Save draft?": Save draft keeps it and leaves,
   /// Discard deletes its stored copy and leaves, Keep editing stays.
   func leave() {
-    // The tab closes to Home and loses nothing: its work is kept as the reader's draft now, not two seconds later.
+    // The tab closes and loses nothing: its work is kept as the reader's draft now, not two seconds later.
     if presentation == .tab {
       store.autosave(viewerId())
-      replace(href: "/")
+      closeTab()
       return
     }
     // An edit is not a draft: Back leaves it (`!isEditMode`).
@@ -270,8 +288,8 @@ struct ComposeEditor: View {
   func publish(now: Bool = false) {
     Task {
       if await store.publish(client, viewer: viewerId(), publishNow: now, author: author()) {
-        // Finished work is nowhere the reader can land on again (`leaveAfterPublish`): the tab gives its place to Home.
-        if presentation == .tab { replace(href: "/") } else { dismiss() }
+        // Finished work is nowhere the reader can land on again (`leaveAfterPublish`): the tab leaves the stack.
+        if presentation == .tab { closeTab() } else { dismiss() }
       }
     }
   }
@@ -318,7 +336,7 @@ struct ComposeEditor: View {
   func toolbar() -> View {
     // The original's `headerTitle`: 18, bold (`ComposeScreen.styles`), the bar's title view (its own is 16).
     if presentation == .tab {
-      // The tab has nothing to pop to, so it closes (✕) to Home, the way "done" leaves every tabbed composer: a Back arrow would be a lie
+      // The tab is a place, so it closes (✕), the way "done" leaves every tabbed composer: a Back arrow would be a lie
       // on a root place. Nothing is discarded (`leave`).
       TopToolbar(composeToolbarTitle(composeTitle(context)))
         .presentation(.floating)

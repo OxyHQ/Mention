@@ -37,8 +37,10 @@ public let EXPLORE_NEWEST = "people-new"
 public struct ExploreScreen: View {
   /// The tab in front: its route's page (`app/explore/(tabs)`), drawn with the strip built here.
   let page: View
-  /// Opens a tab's address, Search, or what a tab shows: the host maps the link to its own route.
+  /// Opens Search or what a tab shows: the host maps the link to its own route.
   let onOpen: (MentionLink) -> Unit
+  /// Shows another tab: its address in place of the one in front (a tab switch is no step of the history, so Back leaves Explore).
+  let onTab: (MentionLink) -> Unit
   /// Who to follow's invite banner: the host's share sheet with Mention's invite message.
   var onInvite: () -> Unit = {}
 
@@ -52,7 +54,7 @@ public struct ExploreScreen: View {
 
   func go(_ id: String) {
     guard let target = exploreTabs.first(where: { $0.id == id }) else { return }
-    onOpen(.explore(tab: target.segment))
+    onTab(.explore(tab: target.segment))
   }
 
   /// The strip, built once and handed to each tab, at the head of its list.

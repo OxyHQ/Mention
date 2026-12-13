@@ -1282,11 +1282,9 @@
       "buildVersion": "Infos de build indisponibles",
       "platform": "Plateforme",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "URL de l'API",
       "systemInfo": "Informations système",
-      "title": "À propos",
-      "unknown": "Inconnu"
+      "title": "À propos"
     },
     "sections": {
       "supportFeedback": "Assistance et retours"
@@ -1850,7 +1848,9 @@
       "emptyDescription": "Crée un salon pour lancer une conversation audio en direct ou programme-la pour plus tard",
       "liveSubtitle": "Rejoins la conversation",
       "scheduledSubtitle": "Salons programmés"
-    }
+    },
+    "scheduled": "Programmée",
+    "ended": "Terminée"
   },
   "common": {
     "copied": "Copié",
@@ -3335,6 +3335,8 @@
     "load_failed": "Impossible de charger les vidéos",
     "load_failed_description": "Vérifie ta connexion et réessaie.",
     "empty_description": "Les vidéos apparaîtront ici dès qu’il y aura du contenu à regarder. Reviens bientôt.",
+    "following_empty": "Aucune vidéo des personnes que vous suivez",
+    "following_empty_description": "Quand les personnes que vous suivez publieront des vidéos, elles apparaîtront ici.",
     "no_video_posts_yet": "Aucun post vidéo pour l'instant",
     "on_mention": "sur Mention",
     "play": "Lecture",

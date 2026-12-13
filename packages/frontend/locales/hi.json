@@ -1261,11 +1261,9 @@
       "buildVersion": "बिल्ड जानकारी उपलब्ध नहीं",
       "platform": "प्लेटफ़ॉर्म",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "सिस्टम जानकारी",
-      "title": "परिचय",
-      "unknown": "अज्ञात"
+      "title": "परिचय"
     },
     "sections": {
       "supportFeedback": "समर्थन और फ़ीडबैक"
@@ -1825,7 +1823,9 @@
       "emptyDescription": "लाइव ऑडियो बातचीत शुरू करने के लिए रूम बनाएँ या बाद के लिए शेड्यूल करें",
       "liveSubtitle": "बातचीत में शामिल हों",
       "scheduledSubtitle": "शेड्यूल किए गए रूम"
-    }
+    },
+    "scheduled": "निर्धारित",
+    "ended": "समाप्त"
   },
   "common": {
     "copied": "कॉपी किया गया",
@@ -3295,6 +3295,8 @@
     "load_failed": "वीडियो लोड नहीं हो सके",
     "load_failed_description": "अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
     "empty_description": "देखने के लिए सामग्री उपलब्ध होने पर वीडियो यहाँ दिखाई देंगे। जल्द ही फिर देखें।",
+    "following_empty": "आप जिन्हें फ़ॉलो करते हैं उनके कोई वीडियो नहीं",
+    "following_empty_description": "जब आपके फ़ॉलो किए गए लोग वीडियो पोस्ट करेंगे, तो वे यहाँ दिखेंगे।",
     "no_video_posts_yet": "अभी कोई वीडियो पोस्ट नहीं",
     "on_mention": "Mention पर",
     "play": "चलाएँ",

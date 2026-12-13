@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { createCache } from '../../../utils/cache';
 
 /**
- * Negative cache for the `/media/proxy` endpoint.
+ * Negative cache for the `/media/proxy` endpoint (and, under its own keys, `/media/poster`).
  *
  * Remote fediverse media is frequently deleted, access-restricted, or
  * hotlink-protected — the upstream answers 403/404/410. Without a memo, the SAME
@@ -25,6 +25,16 @@ import { createCache } from '../../../utils/cache';
 
 /** Redis key prefix for negative-cache markers (mirrors the `rl:` convention). */
 const NEGATIVE_CACHE_PREFIX = 'mediaproxy:neg:';
+
+/**
+ * The same memo for `/media/poster`, under keys of its own: a video whose frame
+ * cannot be taken (not a video, no decodable frame in its prefix, a dead or slow
+ * source) may still stream through the proxy, so the two never share a marker.
+ * Without it every viewer of such a video paid the whole attempt again (a prefix
+ * download and an ffmpeg pass, up to the poster's 20 s deadline) and waited for
+ * it: the app's poster requests timed out.
+ */
+const POSTER_NEGATIVE_CACHE_PREFIX = 'mediaposter:neg:';
 
 /**
  * TTL for a client-class (4xx) negative result. A deleted/forbidden asset is
@@ -53,14 +63,23 @@ const cache = createCache({
   ttlSeconds: CLIENT_ERROR_TTL_SECONDS,
 });
 
+const posterCache = createCache({
+  name: 'MediaPosterNegativeCache',
+  ttlSeconds: CLIENT_ERROR_TTL_SECONDS,
+});
+
 /**
  * Derive the Redis key for a remote media URL. We hash the URL (SHA-256) rather
  * than embedding it raw so the key length is bounded and the (potentially long,
  * signed) upstream URL is not stored verbatim in Redis.
  */
-function keyFor(remoteUrl: string): string {
+function keyFor(remoteUrl: string, prefix = NEGATIVE_CACHE_PREFIX): string {
   const hash = createHash('sha256').update(remoteUrl).digest('hex');
-  return `${NEGATIVE_CACHE_PREFIX}${hash}`;
+  return `${prefix}${hash}`;
+}
+
+function ttlFor(kind: NegativeCacheKind): number {
+  return kind === 'connection-error' ? CONNECTION_ERROR_TTL_SECONDS : CLIENT_ERROR_TTL_SECONDS;
 }
 
 /**
@@ -83,8 +102,24 @@ export async function markNegativelyCached(
 ): Promise<void> {
   // setEx applies the TTL atomically so a crash can't leave a permanent
   // negative entry behind.
-  await cache.set(keyFor(remoteUrl), kind, {
-    ttlSeconds:
-      kind === 'connection-error' ? CONNECTION_ERROR_TTL_SECONDS : CLIENT_ERROR_TTL_SECONDS,
+  await cache.set(keyFor(remoteUrl), kind, { ttlSeconds: ttlFor(kind) });
+}
+
+/** Whether `/media/poster` already failed for `remoteUrl` within its TTL: answer 404 at once. */
+export async function isPosterNegativelyCached(remoteUrl: string): Promise<boolean> {
+  return posterCache.has(keyFor(remoteUrl, POSTER_NEGATIVE_CACHE_PREFIX));
+}
+
+/**
+ * Record that no poster could be taken from `remoteUrl`: `client-error` for a
+ * lasting answer (not a video, refused, gone, no frame in the prefix),
+ * `connection-error` for one that may pass (unreachable, too slow).
+ */
+export async function markPosterNegativelyCached(
+  remoteUrl: string,
+  kind: NegativeCacheKind,
+): Promise<void> {
+  await posterCache.set(keyFor(remoteUrl, POSTER_NEGATIVE_CACHE_PREFIX), kind, {
+    ttlSeconds: ttlFor(kind),
   });
 }

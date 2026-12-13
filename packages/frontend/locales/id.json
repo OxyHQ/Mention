@@ -1261,11 +1261,9 @@
       "buildVersion": "Info build tidak tersedia",
       "platform": "Platform",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "URL API",
       "systemInfo": "Informasi sistem",
-      "title": "Tentang",
-      "unknown": "Tidak diketahui"
+      "title": "Tentang"
     },
     "sections": {
       "supportFeedback": "Dukungan & Masukan"
@@ -1825,7 +1823,9 @@
       "emptyDescription": "Buat ruang untuk memulai percakapan audio langsung atau jadwalkan untuk nanti",
       "liveSubtitle": "Ikuti percakapan",
       "scheduledSubtitle": "Ruang terjadwal"
-    }
+    },
+    "scheduled": "Terjadwal",
+    "ended": "Berakhir"
   },
   "common": {
     "copied": "Disalin",
@@ -3295,6 +3295,8 @@
     "load_failed": "Video tidak dapat dimuat",
     "load_failed_description": "Periksa koneksi Anda dan coba lagi.",
     "empty_description": "Video akan muncul di sini saat ada konten untuk ditonton. Kembali lagi nanti.",
+    "following_empty": "Belum ada video dari orang yang kamu ikuti",
+    "following_empty_description": "Saat orang yang kamu ikuti memposting video, videonya akan muncul di sini.",
     "no_video_posts_yet": "Belum ada postingan video",
     "on_mention": "di Mention",
     "play": "Putar",

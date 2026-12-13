@@ -213,7 +213,9 @@ public struct SavedScreen: View {
   }
 
   var body: some View {
-    VStack(spacing: .none) {
+    // The list is the screen's canvas and scrolls itself, the page's action and dialogs layered with it (they draw nothing in place). In a
+    // root stack it was drawn inside the screen's own vertical scroll on Android, where a list that grows has no height: the page was blank.
+    ZStack {
       FeedList(
         rows: session.signedIn ? model.rows : [],
         actions: FeedActions(
@@ -230,7 +232,6 @@ public struct SavedScreen: View {
         onRefresh: { Task { await model.reload(read(), keepRows: true) } },
       )
       .frame(width: .full)
-      .grow()
       // The page's own action while a reader is signed in (`primaryAction`): the shell shows it where its compose action was.
       if session.signedIn {
         ScreenPrimaryAction(
@@ -242,7 +243,6 @@ public struct SavedScreen: View {
       newFolderDialog()
       moveDialog()
     }
-    .frame(width: .full)
     .topToolbar(
       TopToolbar(String(localized: "screens.saved.title", defaultValue: "Saved Posts"))
         .presentation(.floating)

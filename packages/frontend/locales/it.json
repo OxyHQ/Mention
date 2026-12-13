@@ -1282,11 +1282,9 @@
       "buildVersion": "Informazioni di build non disponibili",
       "platform": "Piattaforma",
       "oxySDK": "SDK Oxy",
-      "expoSDK": "SDK Expo",
       "apiUrl": "URL API",
       "systemInfo": "Informazioni di sistema",
-      "title": "Informazioni",
-      "unknown": "Sconosciuto"
+      "title": "Informazioni"
     },
     "sections": {
       "supportFeedback": "Supporto e feedback"
@@ -1850,7 +1848,9 @@
       "emptyDescription": "Crea una stanza per avviare una conversazione audio dal vivo o programmala per dopo",
       "liveSubtitle": "Unisciti alla conversazione",
       "scheduledSubtitle": "Stanze programmate"
-    }
+    },
+    "scheduled": "Programmata",
+    "ended": "Terminata"
   },
   "common": {
     "copied": "Copiato",
@@ -3335,6 +3335,8 @@
     "load_failed": "Impossibile caricare i video",
     "load_failed_description": "Controlla la connessione e riprova.",
     "empty_description": "I video appariranno qui quando ci saranno contenuti da guardare. Torna presto.",
+    "following_empty": "Nessun video dalle persone che segui",
+    "following_empty_description": "Quando le persone che segui pubblicheranno video, li vedrai qui.",
     "no_video_posts_yet": "Ancora nessun video",
     "on_mention": "su Mention",
     "play": "Riproduci",

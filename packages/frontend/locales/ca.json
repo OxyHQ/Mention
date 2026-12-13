@@ -1282,11 +1282,9 @@
       "buildVersion": "Informació de compilació no disponible",
       "platform": "Plataforma",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "URL de l'API",
       "systemInfo": "Informació del sistema",
-      "title": "Quant a",
-      "unknown": "Desconegut"
+      "title": "Quant a"
     },
     "sections": {
       "supportFeedback": "Assistència i comentaris"
@@ -1850,7 +1848,9 @@
       "emptyDescription": "Crea una sala per començar una conversa d'àudio en directe o programa-la per a més tard",
       "liveSubtitle": "Uneix-te a la conversa",
       "scheduledSubtitle": "Sales programades"
-    }
+    },
+    "scheduled": "Programada",
+    "ended": "Finalitzada"
   },
   "common": {
     "copied": "Copiat",
@@ -3335,6 +3335,8 @@
     "load_failed": "No s’han pogut carregar els vídeos",
     "load_failed_description": "Comprova la connexió i torna-ho a provar.",
     "empty_description": "Els vídeos apareixeran aquí quan hi hagi contingut per veure. Torna aviat.",
+    "following_empty": "No hi ha vídeos de les persones que segueixes",
+    "following_empty_description": "Quan les persones que segueixes publiquin vídeos, apareixeran aquí.",
     "no_video_posts_yet": "Encara no hi ha publicacions amb vídeo",
     "on_mention": "a Mention",
     "play": "Reprodueix",

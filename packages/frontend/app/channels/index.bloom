@@ -18,8 +18,14 @@ struct Channels: View {
       channels: MentionAlloChannels.shared.channels(),
       onOpen: { channel in push(Route.channelPage(handle: channel.handle)) },
       onSignIn: { MentionSession.shared.signIn() },
+      // Mention's channel accounts, the toolbar's own glyph beside Allo's New channel (Mention's channel mark): a worded button took the
+      // title's room, which ended at "Chann…" on a phone.
       actions: MentionSession.shared.signedIn
-        ? Button(String(localized: "channels.mentionChannels", defaultValue: "Mention channels")).style(.subtle).size(.sm).onPress { managing = true }
+        ? Button(Icon(.megaphone))
+          .style(.plain)
+          .iconOnly()
+          .label(String(localized: "channels.mentionChannels", defaultValue: "Mention channels"))
+          .onPress { managing = true }
         : none,
       root: true,
       leading: Button(shell.drawerOpen ? Icon(.close) : Icon(.menu))

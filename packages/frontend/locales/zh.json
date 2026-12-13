@@ -1261,11 +1261,9 @@
       "buildVersion": "构建信息不可用",
       "platform": "平台",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "API 地址",
       "systemInfo": "系统信息",
-      "title": "关于",
-      "unknown": "未知"
+      "title": "关于"
     },
     "sections": {
       "supportFeedback": "支持与反馈"
@@ -1825,7 +1823,9 @@
       "emptyDescription": "创建房间开始实时语音对话，或安排在稍后进行",
       "liveSubtitle": "加入对话",
       "scheduledSubtitle": "已安排的房间"
-    }
+    },
+    "scheduled": "已安排",
+    "ended": "已结束"
   },
   "common": {
     "copied": "已复制",
@@ -3295,6 +3295,8 @@
     "load_failed": "无法加载视频",
     "load_failed_description": "请检查网络连接，然后重试。",
     "empty_description": "有可观看的内容时，视频会显示在这里。请稍后再来看看。",
+    "following_empty": "你关注的人还没有视频",
+    "following_empty_description": "你关注的人发布视频后，会显示在这里。",
     "no_video_posts_yet": "暂无视频帖子",
     "on_mention": "在 Mention 上",
     "play": "播放",

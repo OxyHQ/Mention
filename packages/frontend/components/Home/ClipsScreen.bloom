@@ -69,10 +69,46 @@ public final class ClipsCaptions {
 }
 
 
-/// The two feeds of the reel (`VideoFeedTab`): everyone's videos, or the videos of the people the reader follows.
-enum ClipsFeed: String {
+/// The two feeds of the reel (`VideoFeedTab`), each its feed's descriptor (`GET /feed/mtn`, and what its impressions, playback and
+/// menu are attributed to): everyone's videos, or the videos of the people the reader follows (Subscriptions, `following_videos`;
+/// never their whole timeline, whose pages are mostly posts with no video).
+public enum ClipsFeed: String {
   case videos
-  case following
+  case following = "following_videos"
+}
+
+/// What Clips says when it has no reel to show and nothing left to read.
+public struct ClipsEmptyCopy: Equatable {
+  public let title: String
+  public let description: String
+}
+
+/// The failed state, else the selected feed's empty state: "Following" says it is the people the reader follows who posted no video.
+public func clipsEmptyCopy(_ feed: ClipsFeed, failed: Bool) -> ClipsEmptyCopy {
+  if failed {
+    return ClipsEmptyCopy(
+      title: String(localized: "videos.load_failed", defaultValue: "Couldn’t load videos"),
+      description: String(localized: "videos.load_failed_description", defaultValue: "Check your connection and try again."),
+    )
+  }
+  switch feed {
+  case .videos:
+    return ClipsEmptyCopy(
+      title: String(localized: "videos.no_video_posts_yet", defaultValue: "No video posts yet"),
+      description: String(
+        localized: "videos.empty_description",
+        defaultValue: "Videos will appear here when there is something to watch. Check back soon.",
+      ),
+    )
+  case .following:
+    return ClipsEmptyCopy(
+      title: String(localized: "videos.following_empty", defaultValue: "No videos from people you follow"),
+      description: String(
+        localized: "videos.following_empty_description",
+        defaultValue: "When people you follow post videos, they’ll show up here.",
+      ),
+    )
+  }
 }
 
 /// One reel: a post's video (its first tall one, else its first), its author, caption and engagement (`VideoPost`).
@@ -366,21 +402,9 @@ public struct ClipsScreen: View {
     ) {
       ClipsSkeleton()
     } else {
-      EmptyState(
-        model.failure != none ? String(localized: "videos.load_failed", defaultValue: "Couldn’t load videos") : String(
-          localized: "videos.no_video_posts_yet",
-          defaultValue: "No video posts yet",
-        ),
-      )
-      .description(
-        model.failure != none ? String(
-          localized: "videos.load_failed_description",
-          defaultValue: "Check your connection and try again.",
-        ) : String(
-          localized: "videos.empty_description",
-          defaultValue: "Videos will appear here when there is something to watch. Check back soon.",
-        ),
-      )
+      let copy = clipsEmptyCopy(feed, failed: model.failure != none)
+      EmptyState(copy.title)
+      .description(copy.description)
       .action(
         Button(String.common(.retry))
         .tint(.neutral)
@@ -612,6 +636,9 @@ struct ClipsFeedTab: View {
       .leading("28px")
       .weight(.semibold)
       .foregroundStyle(selected ? .white : .white.opacity(0.6))
+      // One line at its own width, whatever the font scale: the faces give way first, never the label ("Followin" / "g").
+      .lines(1)
+      .shrink(.never)
       if !ids.isEmpty && read.key == key && !read.faces.isEmpty {
         AvatarGroup(read.faces)
         .size(CLIPS_FOLLOWING_FACE)
@@ -619,6 +646,7 @@ struct ClipsFeedTab: View {
         .ringColor(.transparent)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+        .shrink(.first)
       }
     }
     .frame(height: "44")
