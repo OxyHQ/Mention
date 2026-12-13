@@ -82,11 +82,13 @@ public struct WhoToFollowWidget: View {
     .task(id: "\(locale.identifier)|\(session.accountId ?? "anon")|\(session.resolving)|\(RecommendationFilterStore.shared.generation)") {
       if session.resolving { return }
       do {
-        let page = try await fetchRecommendations(
-          client: session.client(language: locale.identifier),
-          limit: widgetPage,
-          excludeTypes: recommendationExclusions(),
-        )
+        let client = session.client(language: locale.identifier)
+        let excluded = recommendationExclusions()
+        let key: QueryKey = ["who-to-follow-widget", session.accountId ?? "anon", locale.identifier, "\(RecommendationFilterStore.shared.generation)"]
+        // One read for every rail that asks at once (`QueryCache`): signed out, the server takes 10 list reads a second from an address.
+        let page = try await QueryCache.shared.fetch(QuerySpec(key: key, staleTime: .minutes(1), retry: .count(0)) { _ in
+          try await fetchRecommendations(client: client, limit: widgetPage, excludeTypes: excluded)
+        })
         people = Array(page.recommendations.prefix(widgetPeople))
       } catch {
         if isCancelled(error) { return }
