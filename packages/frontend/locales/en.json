@@ -1254,7 +1254,6 @@
       "buildVersion": "Build info not available",
       "platform": "Platform",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "System information",
       "title": "About",
@@ -1818,7 +1817,9 @@
       "emptyDescription": "Create a room to start a live audio conversation or schedule one for later",
       "liveSubtitle": "Join the conversation",
       "scheduledSubtitle": "Scheduled rooms"
-    }
+    },
+    "scheduled": "Scheduled",
+    "ended": "Ended"
   },
   "common": {
     "copied": "Copied",

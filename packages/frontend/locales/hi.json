@@ -1254,7 +1254,6 @@
       "buildVersion": "बिल्ड जानकारी उपलब्ध नहीं",
       "platform": "प्लेटफ़ॉर्म",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "सिस्टम जानकारी",
       "title": "परिचय",
@@ -1818,7 +1817,9 @@
       "emptyDescription": "लाइव ऑडियो बातचीत शुरू करने के लिए रूम बनाएँ या बाद के लिए शेड्यूल करें",
       "liveSubtitle": "बातचीत में शामिल हों",
       "scheduledSubtitle": "शेड्यूल किए गए रूम"
-    }
+    },
+    "scheduled": "निर्धारित",
+    "ended": "समाप्त"
   },
   "common": {
     "copied": "कॉपी किया गया",

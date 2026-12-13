@@ -1254,7 +1254,6 @@
       "buildVersion": "Derleme bilgisi yok",
       "platform": "Platform",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "API adresi",
       "systemInfo": "Sistem bilgileri",
       "title": "Hakkında",
@@ -1818,7 +1817,9 @@
       "emptyDescription": "Canlı bir sesli sohbet başlatmak için oda oluştur ya da sonrası için planla",
       "liveSubtitle": "Sohbete katıl",
       "scheduledSubtitle": "Planlanmış odalar"
-    }
+    },
+    "scheduled": "Planlandı",
+    "ended": "Sona erdi"
   },
   "common": {
     "copied": "Kopyalandı",

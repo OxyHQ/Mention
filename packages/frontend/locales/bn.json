@@ -1254,7 +1254,6 @@
       "buildVersion": "বিল্ড তথ্য পাওয়া যায়নি",
       "platform": "প্ল্যাটফর্ম",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "সিস্টেমের তথ্য",
       "title": "সম্পর্কে",
@@ -1818,7 +1817,9 @@
       "emptyDescription": "লাইভ অডিও কথোপকথন শুরু করতে একটি রুম তৈরি করুন বা পরে করার জন্য সময় নির্ধারণ করুন",
       "liveSubtitle": "কথোপকথনে যোগ দিন",
       "scheduledSubtitle": "নির্ধারিত রুম"
-    }
+    },
+    "scheduled": "নির্ধারিত",
+    "ended": "শেষ"
   },
   "common": {
     "copied": "কপি হয়েছে",

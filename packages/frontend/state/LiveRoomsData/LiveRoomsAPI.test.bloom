@@ -62,7 +62,7 @@ test("live rooms: a room's page reads the room under room or data, its stats too
     try JSON.parse("{\"room\":{\"_id\":\"r1\",\"title\":\"T\",\"host\":\"h\",\"status\":\"ended\",\"stats\":{\"peakListeners\":12,\"totalJoined\":40}}}"),
   )
   #expect(room?.stats == LiveRoomStats(peakListeners: 12, totalJoined: 40))
-  #expect(liveRoomCardDetail(room!) == "ended")
+  #expect(liveRoomCardDetail(room!) == "Ended")
   #expect(parseLiveRoomBody(try JSON.parse("{\"data\":{\"_id\":\"r2\",\"title\":\"T\",\"host\":\"h\",\"status\":\"live\"}}"))?.id == "r2")
   #expect(parseLiveRoomBody(try JSON.parse("{\"error\":\"gone\"}")) == none)
 }
@@ -105,7 +105,7 @@ test("live rooms: a room Syra names by `id` (its answer today) parses as one nam
   #expect(rooms.count == 1)
   #expect(rooms[0].id == "01a1")
   #expect(rooms[0].speakers == ["h"])
-  #expect(liveRoomCardDetail(rooms[0]) == "scheduled · Technology")
+  #expect(liveRoomCardDetail(rooms[0]) == "Scheduled · Technology")
 }
 
 test("live rooms API: the host's requests are the original roomsService's verbs and paths") {

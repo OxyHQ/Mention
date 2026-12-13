@@ -1254,7 +1254,6 @@
       "buildVersion": "Info build tidak tersedia",
       "platform": "Platform",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "URL API",
       "systemInfo": "Informasi sistem",
       "title": "Tentang",
@@ -1818,7 +1817,9 @@
       "emptyDescription": "Buat ruang untuk memulai percakapan audio langsung atau jadwalkan untuk nanti",
       "liveSubtitle": "Ikuti percakapan",
       "scheduledSubtitle": "Ruang terjadwal"
-    }
+    },
+    "scheduled": "Terjadwal",
+    "ended": "Berakhir"
   },
   "common": {
     "copied": "Disalin",

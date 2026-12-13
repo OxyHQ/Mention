@@ -1254,7 +1254,6 @@
       "buildVersion": "构建信息不可用",
       "platform": "平台",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "API 地址",
       "systemInfo": "系统信息",
       "title": "关于",
@@ -1818,7 +1817,9 @@
       "emptyDescription": "创建房间开始实时语音对话，或安排在稍后进行",
       "liveSubtitle": "加入对话",
       "scheduledSubtitle": "已安排的房间"
-    }
+    },
+    "scheduled": "已安排",
+    "ended": "已结束"
   },
   "common": {
     "copied": "已复制",

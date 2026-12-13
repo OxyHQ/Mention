@@ -1275,7 +1275,6 @@
       "buildVersion": "Información de compilación no disponible",
       "platform": "Plataforma",
       "oxySDK": "SDK de Oxy",
-      "expoSDK": "SDK de Expo",
       "apiUrl": "URL de la API",
       "systemInfo": "Información del sistema",
       "title": "Acerca de",
@@ -1843,7 +1842,9 @@
       "emptyDescription": "Crea una sala para empezar una conversación de audio en directo o prográmala para más tarde",
       "liveSubtitle": "Únete a la conversación",
       "scheduledSubtitle": "Salas programadas"
-    }
+    },
+    "scheduled": "Programada",
+    "ended": "Finalizada"
   },
   "common": {
     "copied": "Copiado",

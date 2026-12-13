@@ -1254,7 +1254,6 @@
       "buildVersion": "ビルド情報は利用できません",
       "platform": "プラットフォーム",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "システム情報",
       "title": "概要",
@@ -1818,7 +1817,9 @@
       "emptyDescription": "ルームを作成してライブ音声の会話を始めるか、後で予定しましょう",
       "liveSubtitle": "会話に参加しよう",
       "scheduledSubtitle": "予定されたルーム"
-    }
+    },
+    "scheduled": "予定",
+    "ended": "終了"
   },
   "common": {
     "copied": "コピーしました",

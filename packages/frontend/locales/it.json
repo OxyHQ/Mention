@@ -1275,7 +1275,6 @@
       "buildVersion": "Informazioni di build non disponibili",
       "platform": "Piattaforma",
       "oxySDK": "SDK Oxy",
-      "expoSDK": "SDK Expo",
       "apiUrl": "URL API",
       "systemInfo": "Informazioni di sistema",
       "title": "Informazioni",
@@ -1843,7 +1842,9 @@
       "emptyDescription": "Crea una stanza per avviare una conversazione audio dal vivo o programmala per dopo",
       "liveSubtitle": "Unisciti alla conversazione",
       "scheduledSubtitle": "Stanze programmate"
-    }
+    },
+    "scheduled": "Programmata",
+    "ended": "Terminata"
   },
   "common": {
     "copied": "Copiato",

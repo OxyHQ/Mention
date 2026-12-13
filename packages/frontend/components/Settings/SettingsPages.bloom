@@ -635,9 +635,6 @@ public struct AboutSettingsPage: View {
           .value("\(Bundle.main.build)")
           GroupedSectionItem(String(localized: "settings.aboutMention.platform", defaultValue: "Platform"))
           .value(aboutPlatformName)
-          // The original's Expo SDK row: this app runs on no Expo SDK and has no runtime version, the original's fallback.
-          GroupedSectionItem(String(localized: "settings.aboutMention.expoSDK", defaultValue: "Expo SDK"))
-          .value(String(localized: "settings.aboutMention.unknown", defaultValue: "Unknown"))
           // The Oxy SDK's App information (`afterClose { showBottomSheet("AppInfo") }`): the settings close first. Its version is
           // the build's `oxyVersion`, which this app does not carry: the original's fallback.
           GroupedSectionItem(String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"))

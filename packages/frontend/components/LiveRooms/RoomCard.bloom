@@ -50,7 +50,7 @@ public struct RoomCard: View {
     .radius(.lg)
     .padding(.all, .lg)
     .frame(width: .full)
-    .label("\(room.title), \(room.status)")
+    .label("\(room.title), \(liveRoomStatusText(room))")
     if let onPress {
       card.role(.button).cursor(.pointer).pressFade("70").onPress { onPress() }
     } else {

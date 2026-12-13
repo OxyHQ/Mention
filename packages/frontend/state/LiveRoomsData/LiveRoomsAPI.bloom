@@ -288,9 +288,22 @@ public func liveRoomUserName(_ user: LiveRoomUser?, _ id: String) -> String {
   return String(id.prefix(10))
 }
 
-/// What a room's card says under its title (`RoomCard`): "N listening" live, else its status, then " · topic" when it has one.
+/// A room's status as the reader's language says it: "N listening" live, else "Scheduled" or "Ended" (never Syra's raw word).
+public func liveRoomStatusText(_ room: LiveRoomInfo) -> String {
+  switch room.status {
+  case "live":
+    let n = room.participants.count
+    return String(localized: "liveRooms.listeningCount", count: n, args: ["count": "\(n)"], defaultValue: "{count} listening")
+  case "scheduled":
+    return String(localized: "liveRooms.scheduled", defaultValue: "Scheduled")
+  default:
+    return String(localized: "liveRooms.ended", defaultValue: "Ended")
+  }
+}
+
+/// What a room's card says under its title (`RoomCard`): its status (`liveRoomStatusText`), then " · topic" when it has one.
 public func liveRoomCardDetail(_ room: LiveRoomInfo) -> String {
-  let state = room.status == "live" ? "\(room.participants.count) listening" : room.status
+  let state = liveRoomStatusText(room)
   if let topic = room.topic, !topic.isEmpty { return "\(state) · \(topic)" }
   return state
 }

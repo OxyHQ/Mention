@@ -1338,7 +1338,6 @@
       "buildVersion": "معلومات البناء غير متاحة",
       "platform": "المنصة",
       "oxySDK": "Oxy SDK",
-      "expoSDK": "Expo SDK",
       "apiUrl": "عنوان واجهة البرمجة",
       "systemInfo": "معلومات النظام",
       "title": "حول",
@@ -1918,7 +1917,9 @@
       "emptyDescription": "أنشئ غرفة لبدء محادثة صوتية مباشرة أو جدولها لوقت لاحق",
       "liveSubtitle": "انضم إلى المحادثة",
       "scheduledSubtitle": "الغرف المجدولة"
-    }
+    },
+    "scheduled": "مجدولة",
+    "ended": "انتهت"
   },
   "common": {
     "copied": "تم النسخ",
