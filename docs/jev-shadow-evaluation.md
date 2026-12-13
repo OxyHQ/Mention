@@ -1,11 +1,19 @@
-# Jev shadow lane
+# Targeted Jev spam review
 
-Mention evaluates recent native public posts with Kaana's `decisions` format
-(Jev, served through Oxy's decisions profile) and keeps the answers in a
-separate ledger, `post_evaluations`. It is **shadow only**: nothing reads the
-ledger for ranking, admission or canonical topics. Wiring `feedValue`, spam and
-topics into ranking is a later step and needs a reviewed topic list (today
-`topics: []`).
+Mention uses the existing Jev evaluation ledger to get a second opinion on
+uncertain spam. Only a **new review** can affect ranking, under the same lock
+that checks the author, visibility and revision of the post. Historical rows
+are never replayed. The model's topic, repetition, language and feed value
+outputs remain observational.
+
+A pending current-version baseline spam score from 0.45 up to (excluding)
+the ranking penalty threshold (0.70) qualifies. The candidate query, claim
+and final update all check this range. A validated spam result of at least
+0.95 raises that one score to the ranking penalty threshold, only while the
+threshold remains below discovery rejection (0.80). This can lower the
+post's position. It cannot delete a post, issue an account sanction or set
+the canonical classification status. A weaker result, missing answer, stale
+post or failed evaluation leaves the baseline intact.
 
 ## What is asked
 
@@ -32,19 +40,17 @@ The SDK (`@kaana.ai/sdk` ≥ 3.2.0) validates the response against
 
 ## When it runs
 
-The lane is on whenever the process can authenticate to Oxy as Mention
-(`canAuthenticateAsService()`). It has no environment switch, and it runs
-whatever `POST_CLASSIFICATION_ENABLED` says. Oxy's grant decides whether a call
-may run and what it costs.
-
-Each five-minute `PostClassificationService` cycle, alongside canonical
-classification:
+The scheduler reconciles existing receipts independently of new work.
+When `POST_CLASSIFICATION_ENABLED` enables the full classifier it takes
+precedence, avoiding duplicate inference. Otherwise the five-minute cycle
+can send a targeted review with Mention service authentication and Oxy's
+workload grant.
 
 1. **Candidates** (`listShadowCandidates`): posts that are native, public,
    published and not boosts, created in the last 24 hours, newest first, by an
    author whose profile is public, with no row for the current evaluation
-   version. 25 at most.
-2. **Daily limit**: `JEV_SHADOW_DAILY_LIMIT` (1,500) claims per UTC day,
+   version. At most five candidates per cycle, limited to the remaining allowance.
+2. **Daily limit**: `JEV_SHADOW_DAILY_LIMIT` (50) claims per UTC day,
    counted from today's rows (abstentions excluded). This is below the
    2,000/day cap on Oxy's `mention-kaana-decisions` relationship. At the limit
    the lane sleeps until the next UTC midnight.

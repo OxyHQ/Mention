@@ -805,3 +805,24 @@ it('ranks relevant specialists before a generic popular account only among eligi
   expect(await first('tech', 2)).toEqual(['developer', 'executive']);
   expect(await first('sports')).toEqual(['athlete']);
 });
+
+it('requires profile corroboration for related topics and uses bounded reputation on ties', async () => {
+  const service = makeService();
+  mocks.getContentCandidates.mockResolvedValue(
+    ['casual', 'one', 'two'].map((userId) => ({ userId, weight: 1.6, reasons: ['related'] })),
+  );
+  mocks.rank.mockResolvedValue({
+    profiles: [
+      { id: 'casual', description: 'Coffee', verified: true },
+      { id: 'one', description: 'Journalist' },
+      { id: 'two', description: 'Journalist', trustTier: 'high_trust' },
+    ],
+    rawCount: 3,
+  });
+  const result = await service.getRecommendations({
+    viewerId: 'viewer',
+    topic: 'journalism',
+    limit: 3,
+  });
+  expect(result.recommendations.map((p) => p.id)).toEqual(['two', 'one']);
+});

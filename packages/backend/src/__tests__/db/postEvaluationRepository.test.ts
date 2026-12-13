@@ -1,3 +1,5 @@
+import { BASELINE_CLASSIFIER_VERSION } from '../../services/moderation/BaselineContentClassifier';
+import { MtnConfig } from '@mention/shared-types';
 import { createServer, type Socket } from 'node:net';
 import { config } from '../../config';
 import { withShadowReceiptDatabase } from '../../db/posts/shadowReceiptDatabase';
@@ -587,19 +589,82 @@ describe('durable shadow evaluation ledger', () => {
     expect(await ledger(post.id)).toHaveLength(2);
   });
 
+  async function borderline(spam = 0.55, version = BASELINE_CLASSIFIER_VERSION) {
+    const post = await fixture();
+    await getDb()
+      .update(posts)
+      .set({ classificationScoreSpam: spam, classificationVersion: version })
+      .where(eq(posts.id, post.id));
+    return post;
+  }
+
+  it.each([
+    [0.95, MtnConfig.ranking.aiQuality.safety.spamThreshold],
+    [0.94, 0.55],
+    [0.01, 0.55],
+  ])(
+    'uses only strong corroboration (%s) for a reversible ranking penalty',
+    async (spam, expected) => {
+      const post = await borderline();
+      const claim = await claimWithDeadline(
+        post.id,
+        release,
+        new Date(Date.now() + 60000),
+        'spam-review',
+      );
+      if (!claim) throw new Error('Review missing');
+      expect(await completePostEvaluation(claim, { ...signals, spam })).toBe(true);
+      const [row] = await getDb().select().from(posts).where(eq(posts.id, post.id));
+      expect(row.classificationScoreSpam).toBe(expected);
+      expect(row.classificationStatus).toBe('pending');
+      expect(row.classificationScoreSpam).toBeLessThan(
+        MtnConfig.feed.discoveryGate.spamRejectThreshold,
+      );
+    },
+  );
+
+  it('rechecks suspicion before spending and never overwrites a concurrent classification', async () => {
+    const post = await borderline();
+    const review = () =>
+      claimWithDeadline(post.id, release, new Date(Date.now() + 60000), 'spam-review');
+    const claim = await review();
+    if (!claim) throw new Error('Review missing');
+    await getDb()
+      .update(posts)
+      .set({ classificationStatus: 'classified', classificationScoreSpam: 0.46 })
+      .where(eq(posts.id, post.id));
+    await completePostEvaluation(claim, { ...signals, spam: 1 });
+    const [row] = await getDb().select().from(posts).where(eq(posts.id, post.id));
+    expect(row.classificationScoreSpam).toBe(0.46);
+    expect(
+      await claimWithDeadline(
+        (await fixture()).id,
+        release,
+        new Date(Date.now() + 60000),
+        'spam-review',
+      ),
+    ).toBeNull();
+  });
+
   it('lists recent native public posts newest first, once per evaluation version', async () => {
-    const older = await fixture();
-    const newer = await fixture();
+    const older = await borderline();
+    const newer = await borderline();
     await getDb()
       .update(posts)
       .set({ createdAt: new Date(Date.now() - 60_000) })
       .where(eq(posts.id, older.id));
-    const stale = await fixture();
+    const stale = await borderline();
     await getDb()
       .update(posts)
       .set({ createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) })
       .where(eq(posts.id, stale.id));
-    const ours = (ids: string[]) => ids.filter((id) => [older.id, newer.id, stale.id].includes(id));
+    const clean = await borderline(0.4);
+    const clear = await borderline(0.7);
+    const outdated = await borderline(0.5, BASELINE_CLASSIFIER_VERSION - 1);
+    const ours = (ids: string[]) =>
+      ids.filter((id) =>
+        [older.id, newer.id, stale.id, clean.id, clear.id, outdated.id].includes(id),
+      );
     expect(ours(await listShadowCandidates(release.evaluationVersion, 1_000))).toEqual([
       newer.id,
       older.id,

@@ -86,6 +86,8 @@ vi.mock('../../services/feed/FeedRankingService', () => ({
   feedRankingService: { calculateAuthorityScore: vi.fn().mockReturnValue(1.0) },
 }));
 
+import { config } from '../../config';
+import * as qualityEvidence from '../../services/quality/consume/evidence';
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import { entityFollows, likes } from '../../db/schema/engagement';
@@ -782,5 +784,80 @@ it('uses recurring specialist biographies before truncation, with independent ex
     expect(ourIds(hidden)).toEqual([general]);
   } finally {
     await clearFederationScope(scope);
+  }
+});
+
+it('counts child aliases once per day and obeys hidden parents', async () => {
+  for (const days of [1, 2]) {
+    const createdAt = new Date(Date.now() - days * 86400000);
+    await createPost(id('specialist'), {
+      postClassification: { topics: ['machine_learning', 'ai', 'tech'] },
+      createdAt,
+    });
+    await createPost(id('legacy'), {
+      postClassification: { topics: ['machine_learning'] },
+      createdAt,
+    });
+  }
+  const candidates = ours(await service.getContentCandidates(VIEWER, { topic: 'tech' }));
+  expect(candidates).toHaveLength(2);
+  expect(candidates[0].weight).toBeCloseTo(candidates[1].weight, 4);
+  await seedBehavior(behavior({ hiddenTopics: ['tech'] }));
+  expect(await service.getContentCandidates(VIEWER, { topic: 'ai' })).toEqual([]);
+});
+
+it('can find reporters covering news without promoting general news sharers', async () => {
+  const scope = federationScope('affsvc-journalism');
+  try {
+    await seedActor(scope, { oxyUserId: id('journalist'), summary: 'Periodista y corresponsal' });
+    await seedActor(scope, {
+      username: 'sharer',
+      oxyUserId: id('sharer'),
+      summary: 'I like coffee',
+    });
+    for (const days of [1, 2])
+      await createPosts([id('journalist'), id('sharer')], {
+        postClassification: { topics: ['news'] },
+        createdAt: new Date(Date.now() - days * 86400000),
+      });
+    expect(ourIds(await service.getContentCandidates(VIEWER, { topic: 'journalism' }))).toEqual([
+      id('journalist'),
+    ]);
+    await seedBehavior(behavior({ hiddenTopics: ['news'] }));
+    expect(ourIds(await service.getContentCandidates(VIEWER, { topic: 'journalism' }))).toEqual([]);
+  } finally {
+    await clearFederationScope(scope);
+  }
+});
+
+it('uses one batch of quality notes only during enforcement and leaves unseen accounts neutral', async () => {
+  const topic = id('note-check');
+  const normal = id('ordinary');
+  const junk = id('historical-junk');
+  for (const days of [1, 2])
+    await createPosts([normal, junk], {
+      postClassification: { topics: [topic] },
+      createdAt: new Date(Date.now() - days * 86400000),
+    });
+  const original = config.quality.signals;
+  const read = vi.spyOn(qualityEvidence, 'loadQualityEvidence').mockResolvedValue({
+    notes: new Map([[junk, { sample: 30, shortCaptionImages: 0, junk: 30 }]]),
+    verdicts: new Map(),
+    jury: { posts: new Set(), accounts: new Map() },
+  });
+  try {
+    config.quality.signals = 'shadow';
+    const shadow = ours(await service.getContentCandidates(VIEWER, { topic }));
+    expect(read).not.toHaveBeenCalled();
+    expect(shadow[0].weight).toBeCloseTo(shadow[1].weight, 4);
+    config.quality.signals = 'enforce';
+    const ranked = ours(await service.getContentCandidates(VIEWER, { topic }));
+    expect(read).toHaveBeenCalledOnce();
+    expect(ranked.map((a) => a.userId)).toEqual([normal, junk]);
+    expect(ranked[0].qualityWeight).toBeUndefined();
+    expect(ranked[1].qualityWeight).toBe(MtnConfig.feed.qualitySignals.accountNote.weightAtAllJunk);
+  } finally {
+    config.quality.signals = original;
+    read.mockRestore();
   }
 });

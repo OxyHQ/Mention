@@ -1050,3 +1050,56 @@ overlap). The three-language cap applies only to request-header/query fallbacks,
 not the Oxy account list. If the owner read is unavailable, the request languages
 remain the fallback. Following sources intentionally preserve posts from accounts
 the reader follows, regardless of language.
+
+## Subject-specific account recommendations
+
+Welcome and topic suggestions use the public, classified post projection from
+the last 30 days. The query checks up to 2,000 matching posts, groups them by
+author and requires two distinct UTC dates. A child topic and its aliases
+count once on a given day. Activity saturates at seven distinct days, with
+a separate freshness component that falls to zero after two weeks. Only the
+in-flight public aggregate is shared across concurrent requests. Each reader
+gets separate visibility, negative feedback and relationship checks.
+
+The account module in `packages/backend/src/services/accounts/accountExpertise.ts` scores the
+shortlist locally. It uses up to 1,000 characters of public description and
+the federation actor type when available. It distinguishes account type,
+multiple self-described professions and specific subjects. These are hints
+for ordering results, never public credentials. An author covering news can
+also qualify for journalism with supporting profile evidence. A narrow
+interest like astronomy favors direct evidence over a generic science title.
+
+Reputation contributes at most 0.15 from the existing Oxy response. When
+`QUALITY_SIGNALS` is set to `enforce`, recommendations also use the existing
+account notes and standing jury rulings in a batch. Missing evidence is
+neutral. The same reputation and quality adjustments apply to general
+content-affinity boosts. No profile text, per-account labels or embeddings
+are persisted by this calculation. No external classifier is involved.
+
+The optional daily topic description job considers topics with at least 25
+posts and missing descriptions. Its default batch is five, with an output
+budget of 100 tokens plus 240 per name. The [spam review](./jev-shadow-evaluation.md)
+has its own budget and eligibility rules.
+
+## Repeated noise in recommended text
+
+Ranked recommendations apply a soft multiplier to text dominated by
+pictographs or blocks, repeated stacks of combining marks, a single word
+repeated throughout, link dumps with almost no context and URLs that put a
+domain in the username field. A regular URL, an accent or a language is
+insufficient. Code blocks, titled or structured posts and media captions
+are exempt from the text check. The same disguised-link check feeds the
+local spam score during ingestion.
+
+When a batch contains suspicious text, up to five authors join the existing
+cached history read after image checks. The history covers up to 30 public
+originals from the latest 60 public posts. At least six originals and a
+strict majority showing those patterns are required to lower an author's
+weight. The maximum account reduction is 30%. A single additional count
+travels with the expiring history, with no new database table or post copy.
+Account recommendations can reuse a warm local reading without fetching it.
+
+These signals apply to discovery, leave the reader's chosen accounts alone
+and never remove posts. The popular fallback moves affected items to the end of their
+current page after computing the cursor, preserving pagination. The rules measure presentation and repeated behavior. They
+make no judgement about the truth of a claim.
