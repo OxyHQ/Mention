@@ -61,10 +61,31 @@ export interface CatalogFilm {
   backdrop?: FilmImage;
   /** The title set in type by Mention, transparent; none: the title is drawn as text. */
   titleLogo?: FilmImage;
+  /** Its 16:9 card art, a text-free frame (rows, the hero); the title logo is drawn over it. None: the backdrop. */
+  cardLandscape?: FilmImage;
+  /** Its 2:3 card art, a text-free frame; the title logo is drawn over it. None: the poster. */
+  cardPortrait?: FilmImage;
   /** A short muted preview, played while a card is hovered or focused. */
   trailer?: FilmVideo;
   /** `https://mention.org/watch/<slug>`. */
   url: string;
+}
+
+/**
+ * A subtitle track of a film: WebVTT served by Mention at `url` (`/watch/<slug>/subtitles/<lang>.vtt`),
+ * with the credit and license its source asks for, shown beside the player.
+ */
+export interface FilmSubtitle {
+  /** BCP 47 (`en`, `zh-Hans`). */
+  language: string;
+  /** Its name in its own language (`Español`). */
+  label: string;
+  url: string;
+  /** Who made it and on what terms (`Wikimedia Commons contributors, CC BY-SA`). */
+  credit: string;
+  /** Where the track is published (its Commons TimedText page, the producer's upload). */
+  creditUrl: string;
+  license: { name: string; url: string };
 }
 
 /** A film's page (`GET /watch/films/:slug`). */
@@ -77,6 +98,8 @@ export interface CatalogFilmDetail extends CatalogFilm {
   attribution: string;
   /** Where the original file is published. */
   sourceUrl: string;
+  /** Its subtitle tracks, one per language. */
+  subtitles: FilmSubtitle[];
 }
 
 /** What a row of the browse page groups: a kind of film or a genre. */

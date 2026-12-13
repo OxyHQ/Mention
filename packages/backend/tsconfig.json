@@ -60,6 +60,7 @@
     "scripts/**/*.ts",
     "src/**/*.ts",
     "src/scripts/fixtures/*.json",
+    "src/services/watch/subtitles/*.json",
     "src/services/topicContext/topics/*.json",
     "package.json"
   ],

@@ -4858,7 +4858,8 @@
         "scienceFiction": "Fantascienza",
         "documentary": "Documentario",
         "comedy": "Commedia"
-      }
+      },
+      "subtitlesCredit": "Sottotitoli ({{languages}}): {{credit}}"
     }
   },
   "colorPreset": {

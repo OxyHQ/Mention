@@ -169,6 +169,8 @@ export function toCatalogFilm({ film, post }: CatalogEntry, language?: string): 
   const backdrop = filmImage(post, film.backdropFileId);
   const titleLogo = filmImage(post, film.titleLogoFileId);
   const trailer = filmVideo(post, film.trailerFileId);
+  const cardLandscape = filmImage(post, film.cardLandscapeFileId);
+  const cardPortrait = filmImage(post, film.cardPortraitFileId);
   return {
     id: film.postId,
     slug: film.slug,
@@ -183,6 +185,8 @@ export function toCatalogFilm({ film, post }: CatalogEntry, language?: string): 
     ...(backdrop ? { backdrop } : {}),
     ...(titleLogo ? { titleLogo } : {}),
     ...(trailer ? { trailer } : {}),
+    ...(cardLandscape ? { cardLandscape } : {}),
+    ...(cardPortrait ? { cardPortrait } : {}),
     url: filmPageUrl(film.slug),
   };
 }
@@ -202,7 +206,29 @@ export function toCatalogFilmDetail(
     license: { name: film.licenseName, url: film.licenseUrl },
     attribution: film.attribution,
     sourceUrl: film.rightsSourceUrl,
+    subtitles: (film.subtitles ?? []).map((track) => ({
+      language: track.language,
+      label: track.label,
+      url: filmSubtitleUrl(film.slug, track.language),
+      credit: track.credit,
+      creditUrl: track.creditUrl,
+      license: { name: track.licenseName, url: track.licenseUrl },
+    })),
   };
+}
+
+/** Where Mention serves a film's subtitle track: on the web origin, so the player reads it as its own. */
+export function filmSubtitleUrl(slug: string, language: string): string {
+  return `${config.web.origin}/watch/${encodeURIComponent(slug)}/subtitles/${encodeURIComponent(language)}.vtt`;
+}
+
+/** A published film's subtitle track in `language` (its BCP 47 tag, any case), or null. */
+export async function filmSubtitle(slug: string, language: string): Promise<string | null> {
+  const entry = await publishedFilm(slug);
+  const wanted = language.toLowerCase();
+  return (
+    entry?.film.subtitles?.find((track) => track.language.toLowerCase() === wanted)?.vtt ?? null
+  );
 }
 
 /** The hero first, then by year (newest first), then by title. */

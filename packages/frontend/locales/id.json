@@ -4802,7 +4802,8 @@
         "scienceFiction": "Fiksi ilmiah",
         "documentary": "Dokumenter",
         "comedy": "Komedi"
-      }
+      },
+      "subtitlesCredit": "Subtitle ({{languages}}): {{credit}}"
     }
   },
   "colorPreset": {

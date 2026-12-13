@@ -1415,6 +1415,13 @@
       "when": 1797150042715,
       "tag": "0201_validate_film_catalog_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 202,
+      "version": "7",
+      "when": 1797155913397,
+      "tag": "0202_film_subtitles_and_cards",
+      "breakpoints": true
     }
   ]
 }

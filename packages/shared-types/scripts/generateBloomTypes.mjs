@@ -137,6 +137,7 @@ const ROOTS = [
   'FilmCatalogResponse',
   'CatalogFilmDetail',
   'FilmBlockedResponse',
+  'FilmSubtitle',
   'WatchHistorySettings',
   'WatchPositionsResponse',
 ];

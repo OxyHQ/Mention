@@ -4914,7 +4914,8 @@
         "scienceFiction": "Научная фантастика",
         "documentary": "Документальный",
         "comedy": "Комедия"
-      }
+      },
+      "subtitlesCredit": "Субтитры ({{languages}}): {{credit}}"
     }
   },
   "colorPreset": {

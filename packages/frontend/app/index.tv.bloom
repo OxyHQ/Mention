@@ -1,8 +1,7 @@
-// Home on a TV (Bloom's docs/tv.mdx §6): Watch's shelves, each a titled row that scrolls sideways under a page that scrolls down, each shelf
-// a focus section the D-pad enters as one: the app starts on the first shelf's first video, up and down go to the nearest video of the
-// next shelf and back to the one left there, and Back walks back to a shelf's start, then to the rail (Bloom's TV focus, §2). Continue
-// watching (each card with where the reader stopped) and Following for a signed-in reader, For you (the wide videos), Clips (the tall
-// ones) and one shelf per topic; each on its skeleton while it is read and gone when it has nothing. The data is Watch's (`WatchScreen`'s reads); a card opens its watch page, a clip too (the TV's one player).
+// Home on a TV (Bloom's docs/tv.mdx §6): Watch's shelves, each a titled row that scrolls sideways under a page that scrolls down, each row
+// a focus section the D-pad enters as one. Continue watching (each card with where the reader stopped) and Following for a signed-in
+// reader, For you (the wide videos), Clips (the tall ones) and one shelf per topic; each on its skeleton while it is read and gone when it
+// has nothing. The data is Watch's (`WatchScreen`'s reads); a card opens its watch page, a clip too (the TV's one player).
 
 import Core
 import Media
@@ -89,8 +88,7 @@ struct Home: View {
           title: String(localized: "watch.home.forYou", defaultValue: "For you"),
           videos: forYou,
           loading: forYouLoading,
-          // The app starts on the page's first shelf: For you when Continue watching has nothing (signed out, or nothing watched yet).
-          first: !session.signedIn || (!watchedLoading && watched.isEmpty),
+          first: !session.signedIn,
           onPlace: { path in open(path) },
         )
         if session.signedIn {
