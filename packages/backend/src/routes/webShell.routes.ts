@@ -137,6 +137,7 @@ import { pinnedPostFor } from '../controllers/feed.controller';
 import {
   accountContent,
   exploreContent,
+  filmContent,
   hashtagContent,
   homeContent,
 } from '../services/webshell/prerenderPages';
@@ -1883,6 +1884,12 @@ router.get(
  * A film shown worldwide is the same page everywhere and caches as any entity page; a film with
  * a country list is the reader's own page (`private`), never kept by the edge for another country.
  */
+/** A film page's first frame (the landing, never drawn over the app) and its `<noscript>`. */
+function filmFrame(detail: Parameters<typeof filmContent>[0]): FirstFrame {
+  const content = filmContent(detail);
+  return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
+}
+
 async function serveFilmPage(req: Request, res: Response, slug: string): Promise<boolean> {
   try {
     const entry = await publishedFilm(slug);
@@ -1900,6 +1907,9 @@ async function serveFilmPage(req: Request, res: Response, slug: string): Promise
       200,
       undefined,
       worldwide ? ENTITY_PREVIEW_CACHE : 'private, no-store',
+      // Where it may be shown, its words for crawlers and readers without JavaScript: the credit line
+      // its license asks for, and the rest in a collapsed "About" (`filmContent`).
+      allowed ? filmFrame(detail) : null,
     );
     return true;
   } catch (error) {

@@ -4804,7 +4804,11 @@
         "documentary": "Dokumenter",
         "comedy": "Komedi"
       },
-      "subtitlesCredit": "Subtitle ({{languages}}): {{credit}}"
+      "subtitlesCredit": "Subtitle ({{languages}}): {{credit}}",
+      "about": "Tentang",
+      "credit": "Kredit",
+      "subtitles": "Subtitle",
+      "ageRating": "Rating usia: {{rating}}+"
     }
   },
   "colorPreset": {

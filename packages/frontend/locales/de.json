@@ -4804,7 +4804,11 @@
         "documentary": "Dokumentarfilm",
         "comedy": "Komödie"
       },
-      "subtitlesCredit": "Untertitel ({{languages}}): {{credit}}"
+      "subtitlesCredit": "Untertitel ({{languages}}): {{credit}}",
+      "about": "Info",
+      "credit": "Credits",
+      "subtitles": "Untertitel",
+      "ageRating": "Altersfreigabe: {{rating}}+"
     }
   },
   "colorPreset": {

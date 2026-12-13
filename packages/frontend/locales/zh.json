@@ -4804,7 +4804,11 @@
         "documentary": "纪录片",
         "comedy": "喜剧"
       },
-      "subtitlesCredit": "字幕（{{languages}}）：{{credit}}"
+      "subtitlesCredit": "字幕（{{languages}}）：{{credit}}",
+      "about": "简介",
+      "credit": "署名",
+      "subtitles": "字幕",
+      "ageRating": "年龄分级：{{rating}}+"
     }
   },
   "colorPreset": {

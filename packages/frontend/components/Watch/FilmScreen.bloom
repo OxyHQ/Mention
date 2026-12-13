@@ -22,6 +22,8 @@ public struct FilmScreen: View {
   @State private var read: FilmRead? = none
   /// The adults-only film this visit revealed. The screen's own, so another visit, or another account, is asked again.
   @State private var revealed: String? = none
+  /// The About sheet is open.
+  @State private var about: Bool = false
 
   func load() async {
     read = none
@@ -58,62 +60,32 @@ public struct FilmScreen: View {
   /// Whether an adults-only film is still behind its warning: nothing of it is requested until the reader reveals it.
   func concealed(_ film: CatalogFilmDetail) -> Bool { film.ageRating != none && revealed != film.id }
 
-  /// The credit beside the player: the attribution as the licensor asks for it, the license and the original file.
-  func credit(_ film: CatalogFilmDetail) -> View {
-    VStack(alignment: .leading, spacing: .sm) {
-      Text(film.attribution).font(.sm).leading("20px").foregroundStyle(.foreground).testID("film-attribution")
-      HStack(alignment: .center, spacing: .md) {
-        Button(String(localized: "watch.films.license", args: ["name": film.license.name], defaultValue: "License: {name}"))
-        .size(.compact)
-        .style(.outline)
-        .onPress { if let url = URL(string: film.license.url) { openURL(url) } }
-        .testID("film-license")
-        Button(String(localized: "watch.films.source", defaultValue: "Original file"))
-        .size(.compact)
-        .style(.outline)
-        .onPress { if let url = URL(string: film.sourceUrl) { openURL(url) } }
-      }
+  /// The one line its license asks for under its title: who holds its rights, and the license, linked.
+  func creditLine(_ film: CatalogFilmDetail) -> View {
+    HStack(alignment: .center, spacing: .xs) {
+      Text(film.rightsHolder).font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.normal)
+      Text("·").font(.sm).foregroundStyle(.muted)
+      Button(film.license.name)
+      .size(.compact)
+      .style(.plain)
+      .onPress { if let url = URL(string: film.license.url) { openURL(url) } }
+      .testID("film-license")
     }
-    .padding(.all, .md)
-    .frame(width: .full)
-    .background(.mutedFill)
-    .corner(.lg)
+    .testID("film-credit-line")
   }
 
-  /// The subtitles' sources, each once with the languages it gives and a link to where it is published (a Commons TimedText page per
-  /// track, the producer's upload for theirs), as each license asks.
-  func subtitleCredits(_ film: CatalogFilmDetail) -> View {
-    VStack(alignment: .leading, spacing: "2xs") {
-      for (index, credit) in filmSubtitleCredits(film.subtitles).enumerated() {
-        Button(
-          String(
-            localized: "watch.films.subtitlesCredit",
-            args: ["languages": credit.languages, "credit": credit.credit],
-            defaultValue: "Subtitles ({languages}): {credit}",
-          ),
-        )
-        .size(.compact)
-        .style(.plain)
-        .onPress { if let url = URL(string: credit.url) { openURL(url) } }
-        .id(index)
-      }
-    }
-    .testID("film-subtitle-credits")
-  }
-
+  /// Under the player: the title, the credit line and About; everything else is the About sheet's.
   func details(_ film: CatalogFilmDetail) -> View {
-    VStack(alignment: .leading, spacing: .md) {
+    VStack(alignment: .leading, spacing: .sm) {
       // The title as words: the title logo is made to be drawn over the film's art (white type, a transparent ground), not the page.
       Text(film.title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
-      Text((["\(filmWhole(film.year))", filmLength(filmWhole(film.runtimeMinutes))] + film.genres.map { filmGenreName($0) }).joined(separator: " · "))
-      .font(.sm)
-      .foregroundStyle(.muted)
-      Text(String(localized: "watch.films.directedBy", args: ["name": film.director], defaultValue: "Directed by {name}"))
-      .font(.sm)
-      .foregroundStyle(.muted)
-      Text(film.synopsis).font("16").leading("24px").foregroundStyle(.foreground)
-      credit(film)
-      if !film.subtitles.isEmpty { subtitleCredits(film) }
+      creditLine(film)
+      Button(Icon(.information), Text(String(localized: "watch.films.about", defaultValue: "About")))
+      .size(.compact)
+      .style(.subtle)
+      .tint(.neutral)
+      .onPress { about = true }
+      .testID("film-about")
     }
     .padding(.horizontal, .lg)
   }
@@ -136,6 +108,14 @@ public struct FilmScreen: View {
             details(film)
           }
           .padding(.bottom, "3xl")
+          .sheet(
+            about,
+            {
+              BottomSheet { FilmAbout(film: film) }
+              .label(String(localized: "watch.films.about", defaultValue: "About"))
+            },
+            { onDismiss: { about = false } },
+          )
         case .blocked(let title):
           EmptyState(
             String(localized: "watch.films.blocked", defaultValue: "This film isn’t available in your country"),
@@ -194,4 +174,52 @@ public func filmSubtitleCredits(_ tracks: [FilmSubtitle]) -> [FilmSubtitleCredit
     names[key] = (names[key] ?? []) + [track.label]
   }
   return keys.map { key in FilmSubtitleCredit(languages: (names[key] ?? []).joined(separator: ", "), credit: credits[key] ?? "", url: key) }
+}
+
+/// A film's About sheet: its synopsis, its year and length, its age rating, the full credit and the license (linked), the languages of its
+/// subtitles with each source's credit (linked, as each license asks), and the original file. Subtitles are chosen in the player's CC menu.
+public struct FilmAbout: View {
+  let film: CatalogFilmDetail
+  @Environment(\.openURL) private var openURL
+
+  func link(_ label: String, _ href: String) -> View {
+    Button(label).size(.compact).style(.plain).onPress { if let url = URL(string: href) { openURL(url) } }
+  }
+
+  func heading(_ words: String) -> View { Text(words).font(.xs).weight(.semibold).foregroundStyle(.muted) }
+
+  public var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .lg) {
+        Text(film.synopsis).font(.md).foregroundStyle(.foreground)
+        Text((["\(filmWhole(film.year))", filmLength(filmWhole(film.runtimeMinutes))] + film.genres.map { filmGenreName($0) }).joined(separator: " · "))
+        .font(.sm)
+        .foregroundStyle(.muted)
+        Text(String(localized: "watch.films.directedBy", args: ["name": film.director], defaultValue: "Directed by {name}")).font(.sm).foregroundStyle(.muted)
+        if let rating = film.ageRating {
+          Text(String(localized: "watch.films.ageRating", args: ["rating": rating], defaultValue: "Age rating: {rating}+")).font(.sm).foregroundStyle(.muted)
+        }
+        VStack(alignment: .leading, spacing: .xs) {
+          heading(String(localized: "watch.films.credit", defaultValue: "Credit"))
+          Text(film.attribution).font(.sm).foregroundStyle(.foreground)
+          link(String(localized: "watch.films.license", args: ["name": film.license.name], defaultValue: "License: {name}"), film.license.url)
+        }
+        if !film.subtitles.isEmpty {
+          VStack(alignment: .leading, spacing: .xs) {
+            heading(String(localized: "watch.films.subtitles", defaultValue: "Subtitles"))
+            for (index, credit) in filmSubtitleCredits(film.subtitles).enumerated() {
+              link("\(credit.languages): \(credit.credit)", credit.url).id(index)
+            }
+          }
+        }
+        VStack(alignment: .leading, spacing: .xs) {
+          heading(String(localized: "watch.films.source", defaultValue: "Original file"))
+          link(film.sourceUrl, film.sourceUrl)
+        }
+      }
+      .padding(.all, .lg)
+    }
+    // The sheet's title row: the grabber above it, its close beside it.
+    .topToolbar(TopToolbar(film.title))
+  }
 }

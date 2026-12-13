@@ -74,3 +74,48 @@ export function accountContent(page: {
     renderPostList(page.posts, 'Latest posts')
   );
 }
+
+/**
+ * A catalog film's page as its first frame and `<noscript>` say it: its title, the one credit line its
+ * license asks for (who holds its rights, and the license linked), its synopsis, and the rest in a
+ * collapsed "About": year, length, age rating, the full credit, the subtitle languages with each
+ * source's credit, and the original file.
+ */
+export function filmContent(film: {
+  title: string;
+  year: number;
+  runtimeMinutes: number;
+  synopsis: string;
+  rightsHolder: string;
+  attribution: string;
+  license: { name: string; url: string };
+  sourceUrl: string;
+  ageRating?: string;
+  subtitles: readonly { label: string; credit: string; creditUrl: string }[];
+}): string {
+  const link = (href: string, label: string, rel?: string) =>
+    `<a href="${escapeHtml(href)}"${rel ? ` rel="${rel}"` : ''}>${escapeHtml(label)}</a>`;
+  const hours = Math.floor(film.runtimeMinutes / 60);
+  const minutes = film.runtimeMinutes % 60;
+  const length = hours ? `${hours} h ${minutes} min` : `${minutes} min`;
+  const subtitles = film.subtitles.length
+    ? `<dt>Subtitles</dt><dd><ul>${film.subtitles
+        .map(
+          (track) => `<li>${escapeHtml(track.label)}: ${link(track.creditUrl, track.credit)}</li>`,
+        )
+        .join('')}</ul></dd>`
+    : '';
+  return (
+    `<h1 class="mp-title">${escapeHtml(film.title)}</h1>` +
+    `<p class="mp-lead">${escapeHtml(film.rightsHolder)} · ${link(film.license.url, film.license.name, 'license')}</p>` +
+    `<p>${escapeHtml(film.synopsis)}</p>` +
+    '<details><summary>About</summary><dl>' +
+    `<dt>Year</dt><dd>${film.year}</dd><dt>Length</dt><dd>${length}</dd>` +
+    (film.ageRating ? `<dt>Age rating</dt><dd>${escapeHtml(film.ageRating)}+</dd>` : '') +
+    `<dt>Credit</dt><dd>${escapeHtml(film.attribution)}</dd>` +
+    `<dt>License</dt><dd>${link(film.license.url, film.license.name, 'license')}</dd>` +
+    subtitles +
+    `<dt>Original file</dt><dd>${link(film.sourceUrl, film.sourceUrl)}</dd>` +
+    '</dl></details>'
+  );
+}

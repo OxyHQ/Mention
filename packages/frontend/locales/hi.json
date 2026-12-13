@@ -4804,7 +4804,11 @@
         "documentary": "वृत्तचित्र",
         "comedy": "कॉमेडी"
       },
-      "subtitlesCredit": "उपशीर्षक ({{languages}}): {{credit}}"
+      "subtitlesCredit": "उपशीर्षक ({{languages}}): {{credit}}",
+      "about": "जानकारी",
+      "credit": "श्रेय",
+      "subtitles": "उपशीर्षक",
+      "ageRating": "आयु रेटिंग: {{rating}}+"
     }
   },
   "colorPreset": {

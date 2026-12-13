@@ -5027,7 +5027,11 @@
         "documentary": "وثائقي",
         "comedy": "كوميديا"
       },
-      "subtitlesCredit": "الترجمة ({{languages}}): {{credit}}"
+      "subtitlesCredit": "الترجمة ({{languages}}): {{credit}}",
+      "about": "حول",
+      "credit": "الحقوق",
+      "subtitles": "الترجمة",
+      "ageRating": "التصنيف العمري: {{rating}}+"
     }
   },
   "colorPreset": {

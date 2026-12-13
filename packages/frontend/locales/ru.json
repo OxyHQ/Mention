@@ -4916,7 +4916,11 @@
         "documentary": "Документальный",
         "comedy": "Комедия"
       },
-      "subtitlesCredit": "Субтитры ({{languages}}): {{credit}}"
+      "subtitlesCredit": "Субтитры ({{languages}}): {{credit}}",
+      "about": "О фильме",
+      "credit": "Авторы",
+      "subtitles": "Субтитры",
+      "ageRating": "Возрастное ограничение: {{rating}}+"
     }
   },
   "colorPreset": {

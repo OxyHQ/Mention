@@ -4804,7 +4804,11 @@
         "documentary": "Documentary",
         "comedy": "Comedy"
       },
-      "subtitlesCredit": "Subtitles ({{languages}}): {{credit}}"
+      "subtitlesCredit": "Subtitles ({{languages}}): {{credit}}",
+      "about": "About",
+      "credit": "Credit",
+      "subtitles": "Subtitles",
+      "ageRating": "Age rating: {{rating}}+"
     }
   },
   "colorPreset": {

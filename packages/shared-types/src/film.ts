@@ -111,6 +111,8 @@ export interface CatalogFilmDetail extends CatalogFilm {
   attribution: string;
   /** Where the original file is published. */
   sourceUrl: string;
+  /** Who holds its rights (the credit line under its title: `Kuman Pictures · CC BY 3.0`). */
+  rightsHolder: string;
   /** Its subtitle tracks, one per language. */
   subtitles: FilmSubtitle[];
 }
