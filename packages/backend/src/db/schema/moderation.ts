@@ -25,6 +25,7 @@
 
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   doublePrecision,
@@ -285,7 +286,7 @@ export const moderationReportEvidenceFiles = pgTable(
     mediaType: text({ enum: REPORT_EVIDENCE_MEDIA_TYPES }).notNull(),
     mimeType: text(),
     sha256: text(),
-    sizeBytes: integer(),
+    sizeBytes: bigint({ mode: 'number' }),
     width: integer(),
     height: integer(),
     durationSeconds: doublePrecision(),

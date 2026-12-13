@@ -20,6 +20,7 @@
 
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   doublePrecision,
@@ -361,7 +362,14 @@ export const postMedia = pgTable(
     width: integer(),
     height: integer(),
     durationSec: doublePrecision(),
-    sizeBytes: integer(),
+    /** 64-bit: a film's original passes 2 GiB. */
+    sizeBytes: bigint('byte_size', { mode: 'number' }),
+    /**
+     * The 32-bit column `byte_size` replaces: widening it in place would rewrite
+     * the table under an exclusive lock. Read only as `byte_size`'s fallback for
+     * rows `backfillMediaByteSize` has not copied yet; never written.
+     */
+    legacySizeBytes: integer('size_bytes'),
     orientation: text({ enum: MEDIA_ORIENTATIONS }),
     aspectRatio: doublePrecision(),
     mime: text(),
@@ -456,9 +464,10 @@ export const postMedia = pgTable(
       sql`(${t.width} is null or ${t.width} > 0)
         and (${t.height} is null or ${t.height} > 0)
         and (${t.durationSec} is null or ${t.durationSec} > 0)
-        and (${t.sizeBytes} is null or ${t.sizeBytes} > 0)
+        and (${t.legacySizeBytes} is null or ${t.legacySizeBytes} > 0)
         and (${t.aspectRatio} is null or ${t.aspectRatio} > 0)`,
     ),
+    check('post_media_byte_size_check', sql`${t.sizeBytes} is null or ${t.sizeBytes} > 0`),
     check('post_media_position_check', sql`${t.position} >= 0`),
     check(
       'post_media_withheld_check',
@@ -524,7 +533,14 @@ export const postVariantMedia = pgTable(
     width: integer(),
     height: integer(),
     durationSec: doublePrecision(),
-    sizeBytes: integer(),
+    /** 64-bit: a film's original passes 2 GiB. */
+    sizeBytes: bigint('byte_size', { mode: 'number' }),
+    /**
+     * The 32-bit column `byte_size` replaces: widening it in place would rewrite
+     * the table under an exclusive lock. Read only as `byte_size`'s fallback for
+     * rows `backfillMediaByteSize` has not copied yet; never written.
+     */
+    legacySizeBytes: integer('size_bytes'),
     orientation: text({ enum: MEDIA_ORIENTATIONS }),
     aspectRatio: doublePrecision(),
     mime: text(),
@@ -550,9 +566,10 @@ export const postVariantMedia = pgTable(
       sql`(${t.width} is null or ${t.width} > 0)
         and (${t.height} is null or ${t.height} > 0)
         and (${t.durationSec} is null or ${t.durationSec} > 0)
-        and (${t.sizeBytes} is null or ${t.sizeBytes} > 0)
+        and (${t.legacySizeBytes} is null or ${t.legacySizeBytes} > 0)
         and (${t.aspectRatio} is null or ${t.aspectRatio} > 0)`,
     ),
+    check('post_variant_media_byte_size_check', sql`${t.sizeBytes} is null or ${t.sizeBytes} > 0`),
     check('post_variant_media_position_check', sql`${t.position} >= 0`),
     check(
       'post_variant_media_withheld_check',

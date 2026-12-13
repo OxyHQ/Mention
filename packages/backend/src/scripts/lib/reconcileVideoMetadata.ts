@@ -1,25 +1,19 @@
-import type { MediaItem } from '@mention/shared-types';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { getDb, getPostgresClient } from '../../db/postgres';
-import { postContentVariants, postMedia, postVariantMedia } from '../../db/schema/postContent';
+import { postMedia, postVariantMedia } from '../../db/schema/postContent';
+import { isOxyFileId } from '../../services/media/MediaMetadataService';
+import { refreshVideoFiles } from '../../services/media/videoMetadataRefresh';
 import {
-  isOxyFileId,
-  isRejectedHlsGeneration,
-  mediaMetadataChanged,
-  mediaMetadataService,
-  mergeMediaItem,
-  readPersistedMediaFields,
-} from '../../services/media/MediaMetadataService';
-import { invalidate as invalidatePostDetailCache } from '../../services/posts/postDetailCache';
+  clearFeedCursor,
+  readFeedCursor,
+  writeFeedCursor,
+} from '../../db/oxyFiles/feedCursorRepository';
 import { logger } from '../../utils/logger';
-import {
-  applyFileMediaMetadata,
-  type FileMediaMetadataWrite,
-} from '../../services/media/mediaMetadataPersistence';
 import { sleep } from '../../utils/sleep';
 
 const FILE_BATCH_SIZE = 100;
-const WRITE_BATCH_SIZE = 500;
+/** Where the last scheduled pass got to, so the next one goes on from there. */
+export const VIDEO_RECONCILIATION_CURSOR = 'video-reconciliation';
 /**
  * Pause between two batches of a pass. The hourly run (`--limit-files 100000`,
  * ~960 batches) used to send its batches back to back: 961 batches of 100
@@ -35,6 +29,11 @@ export interface VideoReconciliationOptions {
   dryRun?: boolean;
   limitFiles?: number;
   afterFileId?: string;
+  /**
+   * Start where the last resumed run stopped, and wrap at the end: a bounded run
+   * repeated covers every file, however many there are.
+   */
+  resume?: boolean;
   passes?: number;
   passDelaySeconds?: number;
   /** Milliseconds between two batches of a pass ({@link BATCH_PAUSE_MS}). */
@@ -100,129 +99,6 @@ async function nextFiles(afterFileId: string | undefined, limit: number): Promis
   return rows.map((row) => row.media_id);
 }
 
-async function refreshBatch(fileIds: string[], dryRun: boolean) {
-  const db = getDb();
-  // Capture row AND file identities before asking Oxy: an edit during that
-  // request must not let a repair overwrite a replacement row or another file.
-  const [shared, variants] = await Promise.all([
-    db
-      .select({ media: postMedia, postId: postMedia.postId })
-      .from(postMedia)
-      .where(and(inArray(postMedia.mediaId, fileIds), eq(postMedia.type, 'video'))),
-    db
-      .select({ media: postVariantMedia, postId: postContentVariants.postId })
-      .from(postVariantMedia)
-      .innerJoin(postContentVariants, eq(postContentVariants.id, postVariantMedia.variantId))
-      .where(and(inArray(postVariantMedia.mediaId, fileIds), eq(postVariantMedia.type, 'video'))),
-  ]);
-  let resolved: Awaited<ReturnType<typeof mediaMetadataService.resolveOxyAssets>>;
-  try {
-    resolved = await mediaMetadataService.resolveOxyAssets(fileIds);
-  } catch (error) {
-    logger.warn('[reconcileVideoMetadata] source lookup failed', {
-      count: fileIds.length,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return {
-      updatedFiles: new Set<string>(),
-      postIds: new Set<string>(),
-      rowsUpdated: 0,
-      unresolved: new Set(fileIds),
-      excludedAudio: new Set<string>(),
-    };
-  }
-  const metadata = new Map<string, Partial<MediaItem> & { hlsReadyAt: string }>();
-  const rejectedHls = new Map<string, string>();
-  const unresolved = new Set<string>();
-  const excludedAudio = new Set<string>();
-  for (const fileId of fileIds) {
-    const asset = resolved.get(fileId);
-    // Federated Audio attachments intentionally use Mention's video fallback.
-    // Only the authoritative asset MIME can exclude them from video repair.
-    const mime = asset?.mime?.split(';', 1)[0]?.trim();
-    if (mime && /^audio\/[^\s/;]+$/i.test(mime)) {
-      excludedAudio.add(fileId);
-      continue;
-    }
-    if (asset?.hlsRejectedReadyAt) {
-      rejectedHls.set(fileId, asset.hlsRejectedReadyAt);
-      continue;
-    }
-    const fields = asset ? readPersistedMediaFields({ ...asset, sizeBytes: asset.size }) : {};
-    if (
-      !fields.width ||
-      !fields.height ||
-      !fields.durationSec ||
-      !fields.orientation ||
-      !fields.aspectRatio ||
-      !fields.hlsReadyAt
-    ) {
-      unresolved.add(fileId);
-    } else {
-      metadata.set(fileId, { ...fields, hlsReadyAt: fields.hlsReadyAt });
-    }
-  }
-  const writesFor = (
-    rows: readonly ((typeof shared)[number] | (typeof variants)[number])[],
-  ): FileMediaMetadataWrite[] =>
-    rows.flatMap(({ media, postId }) => {
-      const fields = metadata.get(media.mediaId);
-      const rejectedHlsReadyAt = rejectedHls.get(media.mediaId);
-      if (!fields && !rejectedHlsReadyAt) return [];
-      const previous: MediaItem = {
-        id: media.mediaId,
-        type: 'video',
-        ...readPersistedMediaFields({ ...media, hlsReadyAt: media.hlsReadyAt?.toISOString() }),
-      };
-      const previousHlsReadyAt = previous.hlsReadyAt ?? null;
-      if (rejectedHlsReadyAt) {
-        return isRejectedHlsGeneration(previous.hlsReadyAt, rejectedHlsReadyAt)
-          ? [{ rowId: media.id, postId, item: previous, previousHlsReadyAt, rejectedHlsReadyAt }]
-          : [];
-      }
-      if (!fields) return [];
-      // A stale source response must not roll a later readiness stamp backwards.
-      if (previous.hlsReadyAt && Date.parse(fields.hlsReadyAt) < Date.parse(previous.hlsReadyAt)) {
-        unresolved.add(media.mediaId);
-        return [];
-      }
-      const item = mergeMediaItem(previous, fields);
-      return mediaMetadataChanged([previous], [item])
-        ? [{ rowId: media.id, postId, item, previousHlsReadyAt }]
-        : [];
-    });
-  const sharedCandidates = writesFor(shared);
-  const variantCandidates = writesFor(variants);
-  const sharedWrites = sharedCandidates.filter((write) => !unresolved.has(write.item.id));
-  const variantWrites = variantCandidates.filter((write) => !unresolved.has(write.item.id));
-  const changed = dryRun
-    ? [...sharedWrites, ...variantWrites]
-    : await db.transaction(async (tx) => {
-        const applied: FileMediaMetadataWrite[] = [];
-        for (const [table, writes] of [
-          [postMedia, sharedWrites],
-          [postVariantMedia, variantWrites],
-        ] as const) {
-          for (let offset = 0; offset < writes.length; offset += WRITE_BATCH_SIZE) {
-            const batch = writes.slice(offset, offset + WRITE_BATCH_SIZE);
-            const ids = await applyFileMediaMetadata(table, batch, tx);
-            applied.push(...batch.filter((write) => ids.has(write.rowId)));
-          }
-        }
-        return applied;
-      });
-  const postIds = new Set(changed.map((write) => write.postId));
-  // Publish cache invalidations only after the database transaction committed.
-  if (!dryRun) for (const postId of postIds) await invalidatePostDetailCache(postId);
-  return {
-    updatedFiles: new Set(changed.map((write) => write.item.id)),
-    postIds,
-    rowsUpdated: changed.length,
-    unresolved,
-    excludedAudio,
-  };
-}
-
 /**
  * Reconcile complete video metadata as well as missing fields. A bounded pass
  * may finish before Oxy's asynchronous repair does: requested passes always run,
@@ -254,7 +130,11 @@ async function runVideoMetadataReconciliation(
   }
   const reports: VideoReconciliationPass[] = [];
   for (let pass = 1; pass <= passes; pass += 1) {
+    const resumes = options.resume === true && !options.dryRun;
     let cursor = pass === 1 ? options.afterFileId : undefined;
+    if (pass === 1 && resumes && cursor === undefined) {
+      cursor = await readFeedCursor(VIDEO_RECONCILIATION_CURSOR);
+    }
     let retryCursor: string | undefined;
     let retryRequired = false;
     const changedPosts = new Set<string>();
@@ -277,9 +157,10 @@ async function runVideoMetadataReconciliation(
       const fileIds = page.slice(0, take);
       if (!fileIds.length) {
         report.reachedEnd = true;
+        if (resumes) await clearFeedCursor(VIDEO_RECONCILIATION_CURSOR);
         break;
       }
-      const result = await refreshBatch(fileIds, options.dryRun ?? false);
+      const result = await refreshVideoFiles(fileIds, options.dryRun ?? false);
       const firstUnresolved = fileIds.findIndex((id) => result.unresolved.has(id));
       if (!retryRequired && firstUnresolved >= 0) {
         retryRequired = true;
@@ -306,6 +187,10 @@ async function runVideoMetadataReconciliation(
         : report.reachedEnd
           ? null
           : cursor;
+      if (resumes) {
+        if (report.reachedEnd) await clearFeedCursor(VIDEO_RECONCILIATION_CURSOR);
+        else await writeFeedCursor(VIDEO_RECONCILIATION_CURSOR, cursor);
+      }
       logger.info('[reconcileVideoMetadata] checkpoint', {
         dryRun: options.dryRun ?? false,
         ...report,

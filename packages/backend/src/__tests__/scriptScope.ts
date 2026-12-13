@@ -136,6 +136,10 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     reason:
       'Scans deduplicated video files across shared and language-variant media, including complete rows, and refreshes every changed reference.',
   },
+  backfillMediaByteSize: {
+    scope: 'whole-table',
+    reason: 'Every media row, in primary-key pages, whose size is still only in the 32-bit column.',
+  },
   backfillMediaMetadata: {
     scope: 'whole-table',
     reason:

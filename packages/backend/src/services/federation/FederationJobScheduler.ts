@@ -44,6 +44,7 @@ import { copyPostsShowing } from '../../connectors/shared/remotePostMedia';
 import { runEvictionOnce } from '../media/mediaCache/evictionJob';
 import { drainFederatedMediaDeletions } from '../media/mediaCache/federatedMediaDeletion';
 import { drainFileReferenceSync } from '../media/oxyFiles/fileReferenceSync';
+import { syncMediaChanges } from '../media/mediaChangeSync';
 import { runFederatedBannerMirrors } from './federatedBannerMirror';
 import { syncRemoteGraphMirror } from '../../connectors/remoteGraphMirror';
 import { isMediaCacheEnabled } from '../media/mediaCache/oxyMediaStore';
@@ -72,6 +73,8 @@ import {
   FEDERATED_BANNER_MIRRORS_INTERVAL_MS,
   PERIODIC_OXY_FILE_REFERENCE_SYNC,
   OXY_FILE_REFERENCE_SYNC_INTERVAL_MS,
+  PERIODIC_OXY_MEDIA_CHANGE_SYNC,
+  OXY_MEDIA_CHANGE_SYNC_INTERVAL_MS,
   PERIODIC_REMOTE_GRAPH_MIRROR,
   REMOTE_GRAPH_MIRROR_INTERVAL_MS,
   REFRESH_STALE_ACTORS_INTERVAL_MS,
@@ -138,6 +141,7 @@ class FederationJobScheduler {
   private instagramGraphSyncInterval: ReturnType<typeof setInterval> | null = null;
   private federatedMediaDeletionsInterval: ReturnType<typeof setInterval> | null = null;
   private oxyFileReferenceSyncInterval: ReturnType<typeof setInterval> | null = null;
+  private oxyMediaChangeSyncInterval: ReturnType<typeof setInterval> | null = null;
   private federatedBannerMirrorsInterval: ReturnType<typeof setInterval> | null = null;
   private remoteGraphMirrorInterval: ReturnType<typeof setInterval> | null = null;
 
@@ -156,6 +160,7 @@ class FederationJobScheduler {
   private isInstagramGraphSyncRunning = false;
   private isFederatedMediaDeletionsRunning = false;
   private isOxyFileReferenceSyncRunning = false;
+  private isOxyMediaChangeSyncRunning = false;
   private isFederatedBannerMirrorsRunning = false;
   private isRemoteGraphMirrorRunning = false;
 
@@ -307,6 +312,12 @@ class FederationJobScheduler {
     }, OXY_FILE_REFERENCE_SYNC_INTERVAL_MS);
     this.oxyFileReferenceSyncInterval.unref?.();
 
+    // Oxy media changes — ALWAYS armed: a video's posts get its HLS URL from it.
+    this.oxyMediaChangeSyncInterval = setInterval(() => {
+      this.syncOxyMediaChanges().catch((err) => logger.error('Oxy media change sync failed:', err));
+    }, OXY_MEDIA_CHANGE_SYNC_INTERVAL_MS);
+    this.oxyMediaChangeSyncInterval.unref?.();
+
     this.remoteGraphMirrorInterval = setInterval(() => {
       this.syncRemoteGraphMirror().catch((err) =>
         logger.error('Remote graph mirror sweep failed:', err),
@@ -413,6 +424,12 @@ class FederationJobScheduler {
       PERIODIC_FEDERATED_MEDIA_DELETIONS,
       FEDERATED_MEDIA_DELETIONS_INTERVAL_MS,
       'drainFederatedMediaDeletions',
+    );
+
+    await upsert(
+      PERIODIC_OXY_MEDIA_CHANGE_SYNC,
+      OXY_MEDIA_CHANGE_SYNC_INTERVAL_MS,
+      'syncOxyMediaChanges',
     );
 
     await upsert(
@@ -603,6 +620,10 @@ class FederationJobScheduler {
       clearInterval(this.federatedMediaDeletionsInterval);
       this.federatedMediaDeletionsInterval = null;
     }
+    if (this.oxyMediaChangeSyncInterval) {
+      clearInterval(this.oxyMediaChangeSyncInterval);
+      this.oxyMediaChangeSyncInterval = null;
+    }
     if (this.oxyFileReferenceSyncInterval) {
       clearInterval(this.oxyFileReferenceSyncInterval);
       this.oxyFileReferenceSyncInterval = null;
@@ -643,6 +664,7 @@ class FederationJobScheduler {
       PERIODIC_FEDERATED_MEDIA_DELETIONS,
       PERIODIC_FEDERATED_BANNER_MIRRORS,
       PERIODIC_OXY_FILE_REFERENCE_SYNC,
+      PERIODIC_OXY_MEDIA_CHANGE_SYNC,
     ];
 
     await Promise.allSettled(ids.map((id) => queue.removeJobScheduler(id)));
@@ -1352,6 +1374,16 @@ class FederationJobScheduler {
   }
 
   /** Drain the Oxy file-reference outbox (`services/media/oxyFiles/fileReferenceSync.ts`). */
+  async syncOxyMediaChanges(): Promise<void> {
+    if (this.isOxyMediaChangeSyncRunning) return;
+    this.isOxyMediaChangeSyncRunning = true;
+    try {
+      await syncMediaChanges();
+    } finally {
+      this.isOxyMediaChangeSyncRunning = false;
+    }
+  }
+
   async syncOxyFileReferences(): Promise<void> {
     if (this.isOxyFileReferenceSyncRunning) return;
     this.isOxyFileReferenceSyncRunning = true;

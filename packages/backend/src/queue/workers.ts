@@ -378,6 +378,9 @@ async function processPeriodicJob(job: Job<PeriodicJobData>): Promise<void> {
     case 'runFederatedBannerMirrors':
       await federationJobScheduler.runFederatedBannerMirrors();
       break;
+    case 'syncOxyMediaChanges':
+      await federationJobScheduler.syncOxyMediaChanges();
+      break;
     case 'syncOxyFileReferences':
       await federationJobScheduler.syncOxyFileReferences();
       break;

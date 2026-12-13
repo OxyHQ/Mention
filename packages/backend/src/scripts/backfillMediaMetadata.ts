@@ -358,7 +358,8 @@ export async function backfillMediaMetadata(
         or ${postMedia.height} is null
         or (${postMedia.type} = 'video'
           and (${postMedia.durationSec} is null or ${postMedia.hlsReadyAt} is null
-            or ${postMedia.sizeBytes} is null or ${postMedia.hasAudio} is null)))
+            or coalesce(${postMedia.sizeBytes}, ${postMedia.legacySizeBytes}) is null
+            or ${postMedia.hasAudio} is null)))
   )`;
   const now = opts.now ?? Date.now;
   const startedAt = now();
@@ -595,7 +596,8 @@ export async function backfillRemoteFromCache(
     // a page is the next cached copies that a video row still lacking a fact
     // names, then every such row of theirs.
     const missing = sql`(${postMedia.width} is null or ${postMedia.height} is null
-      or ${postMedia.durationSec} is null or ${postMedia.sizeBytes} is null
+      or ${postMedia.durationSec} is null
+      or coalesce(${postMedia.sizeBytes}, ${postMedia.legacySizeBytes}) is null
       or ${postMedia.hasAudio} is null)`;
     const entries = await db
       .select({
@@ -743,9 +745,12 @@ async function main(): Promise<void> {
     });
     await connectPostgres();
     if (refreshVideos) {
+      const options = readVideoReconciliationOptions(values);
+      // Without an explicit start, a run goes on where the last one stopped.
       const result = await reconcileVideoMetadata({
         dryRun,
-        ...readVideoReconciliationOptions(values),
+        resume: options.afterFileId === undefined,
+        ...options,
       });
       logger.info('[backfillMediaMetadata] video reconciliation finished', { dryRun, ...result });
       if (result.alreadyRunning) return;

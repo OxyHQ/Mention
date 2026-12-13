@@ -44,6 +44,7 @@ export type PeriodicTaskName =
   | 'drainFederatedMediaDeletions'
   | 'runFederatedBannerMirrors'
   | 'syncOxyFileReferences'
+  | 'syncOxyMediaChanges'
   | 'syncRemoteGraphMirror';
 
 /** Payload for a periodic (repeatable) federation maintenance job. */
