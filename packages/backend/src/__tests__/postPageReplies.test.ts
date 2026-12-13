@@ -7,6 +7,7 @@ import {
   selectIndexableReplies,
   withPageReplies,
 } from '../services/webshell/postPageReplies';
+import { renderPostList } from '../services/webshell/prerender';
 import { mapPostOg, type OgData, type PostOgSafety } from '../services/webshell/webShellRenderer';
 
 const SAFE: PostOgSafety = { requiresWarning: false };
@@ -209,6 +210,31 @@ describe('pageReplies', () => {
     expect(shown.comment.map((comment) => comment.url)).toEqual(
       shown.list.map((item) => `https://mention.earth${item.path}`),
     );
+  });
+
+  it('states the likes and reposts the page prints, never a zero, a hidden or a reply count', () => {
+    const shown = pageReplies([
+      hydratedReply('1', 'liked', {
+        engagement: { likes: 3, reposts: 1, replies: 4, downvotes: 0 },
+      }),
+      hydratedReply('2', 'quiet', { engagement: { likes: 0, reposts: null, replies: 0 } }),
+    ]);
+
+    expect(shown.comment[0]?.interactionStatistic).toEqual([
+      expect.objectContaining({
+        interactionType: 'https://schema.org/LikeAction',
+        userInteractionCount: 3,
+      }),
+      expect.objectContaining({
+        interactionType: 'https://schema.org/ShareAction',
+        userInteractionCount: 1,
+      }),
+    ]);
+    expect(shown.comment[1]).not.toHaveProperty('interactionStatistic');
+    const html = renderPostList(shown.list, 'Replies');
+    expect(html).toContain('<b>3</b> likes');
+    expect(html).toContain('<b>1</b> repost<');
+    expect(html.match(/class="mp-item-counts"/g)).toHaveLength(1);
   });
 
   it('says what the page shows, down to a long reply being cut', () => {

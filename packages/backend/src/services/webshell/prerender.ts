@@ -108,6 +108,8 @@ export interface PrerenderListPost {
   timelineRow?: false;
   /** The post its author pinned: the profile's posts tab draws it first, under "Pinned". */
   pinned?: boolean;
+  /** The likes and reposts its row prints: a post page's replies, whose `comment`s state the same. */
+  counts?: { likes?: number; reposts?: number };
 }
 
 /** A list's language needs at least this many posts that say theirs. */
@@ -359,10 +361,14 @@ export function renderPostList(posts: readonly PrerenderListPost[], heading: str
       const time = post.createdAt
         ? `<time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(postTime(post.createdAt))}</time>`
         : 'Post';
+      const counts =
+        countLabel(post.counts?.likes, 'like', 'likes') +
+        countLabel(post.counts?.reposts, 'repost', 'reposts');
       return (
         `<article class="mp-item"${post.lang ? ` lang="${escapeHtml(post.lang)}"` : ''}>` +
         `<p class="mp-item-by"><b>${name}</b>${author.handle ? ` @${escapeHtml(author.handle)}` : ''} · <a href="${escapeHtml(post.path)}"${post.indexed === false ? ' rel="nofollow"' : ''}>${time}</a></p>` +
         (post.text ? `<p class="mp-item-text">${richText(post.text)}</p>` : '') +
+        (counts ? `<p class="mp-item-counts">${counts}</p>` : '') +
         `</article>`
       );
     })
@@ -600,6 +606,7 @@ export function prerenderStyle(fontUrl?: string, extra = ''): string {
     `${L} .mp-item-by{margin:0;color:var(--muted-foreground,#666);font-size:14px;line-height:18px}` +
     `${L} .mp-item-by b{color:var(--foreground,#111)}` +
     `${L} .mp-item-text{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}` +
+    `${L} .mp-item-counts{display:flex;gap:16px;margin:8px 0 0;color:var(--muted-foreground,#666);font-size:14px;line-height:16px}` +
     // Wide screens: the app's centre column sits ~49 px left of the page's
     // centre (its navigation rail is wider than its trends rail), measured at
     // 1440 px. The rails themselves appear with the app.

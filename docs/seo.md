@@ -218,7 +218,10 @@ boosts and replies as `interactionStatistic` (`LikeAction`, `ShareAction`,
 see, read on every request and never from the cached card. An indexed post also
 lists its first 10 of them, in thread order (oldest first), as `comment`s — each
 a `Comment` with its permalink, author (`Person`, linked to their profile),
-`datePublished` (ISO 8601) and `text`. A reply is eligible by the post page's own
+`datePublished` (ISO 8601), `text` and, above zero and unless its author hid
+them, its likes and boosts as `interactionStatistic`, printed on its row too.
+The list is the post's direct replies, so `comment`s do not nest: an answer to a
+reply is a `comment` on that reply's own page. A reply is eligible by the post page's own
 indexing rule: the sitemaps' row rule (`indexablePost`: public and published, no
 content warning, an author who has not opted out of search engines, and for a
 federated author an origin that allows indexing, which many Mastodon accounts do

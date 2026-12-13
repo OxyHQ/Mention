@@ -10,6 +10,9 @@
  * prints. Nothing is invented: a post nobody answered has no `comment` and a
  * reply count of 0.
  *
+ * The list is the post's direct replies, so the `comment`s are flat: an answer
+ * to a reply is on that reply's own page, as its `comment`.
+ *
  * Which replies are eligible is the post page's own indexing rule: the rows rule
  * the sitemaps list by (`indexablePost`, in `postPageReplyRows.ts`: public and
  * published, no content warning, an author who has not opted out, a federated
@@ -115,15 +118,29 @@ export interface PageReplies {
 }
 
 /**
+ * The likes and reposts a listed reply states: those above zero whose author
+ * shows them (a hidden count is `null`). A reply count is not one of them: it
+ * would count answers a search engine may not see.
+ */
+function replyCounts(reply: HydratedPost): PrerenderListPost['counts'] {
+  const shown = (value: number | null | undefined) => (value ? value : undefined);
+  return {
+    likes: shown(reply.engagement?.likes),
+    reposts: shown(reply.engagement?.reposts),
+  };
+}
+
+/**
  * Hydrated replies as the page's list and its `comment`s. A reply with no author
  * to name, nothing to say or no date (`mapReplyComment`) is in neither, so the
- * two always agree, down to each reply's words.
+ * two always agree, down to each reply's words and counts.
  */
 export function pageReplies(replies: readonly HydratedPost[]): PageReplies {
   const shown: PageReplies = { list: [], comment: [], skipped: 0 };
   for (const reply of replies) {
-    const item = prerenderListPost(reply);
-    const comment = item ? mapReplyComment(reply, String(reply.id), item.text) : null;
+    const listed = prerenderListPost(reply);
+    const item = listed ? { ...listed, counts: replyCounts(reply) } : null;
+    const comment = item ? mapReplyComment(reply, String(reply.id), item.text, item.counts) : null;
     if (!item || !comment) {
       shown.skipped += 1;
       continue;

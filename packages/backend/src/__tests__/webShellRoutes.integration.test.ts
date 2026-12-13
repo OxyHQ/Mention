@@ -2390,6 +2390,23 @@ describe('webShell post OG sensitivity gate', () => {
       expect(res.text).toContain('<b>12</b> replies');
     });
 
+    it('quotes the direct replies of a nested thread, and an answer on the reply’s own page', async () => {
+      const postId = await seedOgPost();
+      const reply = await seedOgPost({ parentPostId: postId });
+      const answer = await seedOgPost({ parentPostId: reply });
+      hydrateRepliesAsWords();
+
+      const root = profileJsonLd((await crawl(postId)).text);
+      const nested = profileJsonLd((await crawl(reply)).text);
+
+      const urls = (jsonLd: Record<string, unknown>) =>
+        ((jsonLd.comment ?? []) as Record<string, unknown>[]).map((c) => c.url);
+      expect(urls(root)).toEqual([`https://mention.earth/p/${reply}`]);
+      expect(root.commentCount).toBe(1);
+      expect(urls(nested)).toEqual([`https://mention.earth/p/${answer}`]);
+      expect(nested.commentCount).toBe(1);
+    });
+
     it('counts only the replies search engines may see: all hidden is 0 with no comment', async () => {
       const postId = await seedOgPost();
       // The one reply is public, but its author kept it out of search engines.
