@@ -214,6 +214,7 @@ struct TVSavedGrid: View {
         tall: true,
         width: TV_SAVED_CARD,
         ratio: TV_SAVED_CARD / TV_SAVED_CARD_HEIGHT,
+        source: title,
         onPlace: onPlace,
       )
     }

@@ -5047,7 +5047,11 @@
     "openChannel": "चैनल खोलें",
     "share": {
       "scan": "यह वीडियो खोलने के लिए अपने फ़ोन से स्कैन करें"
-    }
+    },
+    "watchClips": "क्लिप देखें",
+    "goToChannel": "चैनल पर जाएं",
+    "followers_one": "{{count}} फ़ॉलोअर",
+    "followers_other": "{{count}} फ़ॉलोअर"
   },
   "tvKeyboard": {
     "clear": "साफ़ करें",

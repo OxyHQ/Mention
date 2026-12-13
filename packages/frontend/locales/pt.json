@@ -5103,7 +5103,12 @@
     "openChannel": "Abrir canal",
     "share": {
       "scan": "Escaneie com seu celular para abrir este vídeo"
-    }
+    },
+    "watchClips": "Ver clipes",
+    "goToChannel": "Ir para o canal",
+    "followers_one": "{{count}} seguidor",
+    "followers_many": "{{count}} de seguidores",
+    "followers_other": "{{count}} seguidores"
   },
   "tvKeyboard": {
     "clear": "Limpar",

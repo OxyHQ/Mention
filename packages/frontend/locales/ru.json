@@ -5159,7 +5159,13 @@
     "openChannel": "Открыть канал",
     "share": {
       "scan": "Отсканируйте телефоном, чтобы открыть это видео"
-    }
+    },
+    "watchClips": "Смотреть клипы",
+    "goToChannel": "Перейти на канал",
+    "followers_one": "{{count}} подписчик",
+    "followers_few": "{{count}} подписчика",
+    "followers_many": "{{count}} подписчиков",
+    "followers_other": "{{count}} подписчика"
   },
   "tvKeyboard": {
     "clear": "Очистить",

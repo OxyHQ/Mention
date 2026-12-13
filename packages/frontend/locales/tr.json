@@ -5047,7 +5047,11 @@
     "openChannel": "Kanalı aç",
     "share": {
       "scan": "Bu videoyu açmak için telefonunla tara"
-    }
+    },
+    "watchClips": "Klipleri izle",
+    "goToChannel": "Kanala git",
+    "followers_one": "{{count}} takipçi",
+    "followers_other": "{{count}} takipçi"
   },
   "tvKeyboard": {
     "clear": "Temizle",

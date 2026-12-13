@@ -5047,7 +5047,11 @@
     "openChannel": "チャンネルを開く",
     "share": {
       "scan": "スマートフォンでスキャンしてこの動画を開く"
-    }
+    },
+    "watchClips": "クリップを見る",
+    "goToChannel": "チャンネルへ移動",
+    "followers_one": "フォロワー{{count}}人",
+    "followers_other": "フォロワー{{count}}人"
   },
   "tvKeyboard": {
     "clear": "クリア",
