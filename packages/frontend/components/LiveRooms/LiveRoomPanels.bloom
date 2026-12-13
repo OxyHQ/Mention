@@ -509,13 +509,14 @@ public struct LiveSettingsPanel: View {
     }
   }
 
-  /// `handleDeleteRoom`: the room goes, and the reader with it.
+  /// `handleDeleteRoom`: the room goes, live or not (Syra ends a live one first and tells everyone in it), from every list at once,
+  /// and the reader leaves it; a refusal puts it back.
   func delete() {
     guard let client = session.client() else { return }
     let id = session.roomId
     Task {
-      if await runLiveRoomRequest(client, liveRoomDeleteRequest(id)) {
-        session.leave()
+      if await LiveRoomsDeleted.shared.delete(id, send: { room in try await sendLiveRoomDelete(client, room) }) {
+        if session.roomId == id { session.leave() }
         toast.success(String(localized: "liveRooms.settings.deleted", defaultValue: "Room deleted"))
       } else {
         toast.error(String(localized: "liveRooms.settings.deleteFailed", defaultValue: "Failed to delete room"))

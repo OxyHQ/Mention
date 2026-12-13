@@ -135,8 +135,12 @@ struct LiveRoomPage: View {
   @Environment(\.profileClient) private var client
   @Environment(\.profileOxyClient) private var oxy
   private let session = MentionSession.shared
+  private let deleted = LiveRoomsDeleted.shared
 
   func syra() -> HTTPClient { session.syraClient(language: locale.identifier) }
+
+  /// The room as the page draws it: none once it is deleted here.
+  func shownRoom() -> LiveRoomInfo? { deleted.shows(id) ? room : none }
 
   /// The page's head: the room's title ("Room" until it is read) and its description, else "Join this room".
   func roomHead() -> DocumentHead {
@@ -425,7 +429,7 @@ struct LiveRoomPage: View {
   func content() -> View {
     QueryContent(
       loading: loading && room == none,
-      failed: room == none,
+      failed: shownRoom() == none,
       retry: { await load() },
       skeleton: LiveRoomSkeleton(),
       failure: EmptyState(String(localized: "agora.roomUnavailableTitle", defaultValue: "Couldn't load this room"))
@@ -439,7 +443,7 @@ struct LiveRoomPage: View {
         .onPress { Task { await load() } },
       ),
     ) {
-      if let shown = room { details(shown) }
+      if let shown = shownRoom() { details(shown) }
     }
   }
 
@@ -455,7 +459,7 @@ struct LiveRoomPage: View {
 
   var body: some View {
     Group {
-      if !loading, let shown = room {
+      if !loading, let shown = shownRoom() {
         page().bottomToolbar(footer(shown))
       } else {
         page()

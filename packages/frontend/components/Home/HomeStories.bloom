@@ -39,6 +39,10 @@ public struct HomeStories: View {
   /// The live rooms of the people the reader follows, as the tray draws them.
   @State private var rooms: [StoryRoom] = []
   private let liveRooms = LiveRoomsSignal.shared
+  private let deleted = LiveRoomsDeleted.shared
+
+  /// The rooms the tray draws: a room deleted here leaves it at once.
+  func shownRooms() -> [StoryRoom] { rooms.filter { deleted.shows($0.id) } }
 
   /// The reader is not known yet (the session read, or the profile) and the tray was shown last time: its skeleton holds the place.
   func holding() -> Bool {
@@ -47,7 +51,7 @@ public struct HomeStories: View {
 
   func shown() -> Bool {
     guard reader != none else { return holding() }
-    return !store.trayLoaded || !store.tray.isEmpty || STORY_CREATION || !rooms.isEmpty
+    return !store.trayLoaded || !store.tray.isEmpty || STORY_CREATION || !shownRooms().isEmpty
   }
 
   /// The live rooms of the people the reader follows (none signed out); a failed read keeps the rooms shown.
@@ -119,7 +123,7 @@ public struct HomeStories: View {
         content: StoriesTray(
           users: store.following(),
           own: ownStories(),
-          rooms: rooms,
+          rooms: shownRooms(),
           roomColors: StoryRoomColors(
             fill: liveRoomTokens.color.live,
             ink: liveRoomTokens.color.onLive,
