@@ -73,6 +73,17 @@ export class PageVariety {
   private readonly stories = new Map<string, number>();
   private readonly topics = new Map<string, number>();
   private readonly prints: TextPrint[] = [];
+  private readonly fingerprints = new WeakMap<VarietyUnit, TextPrint | null>();
+
+  // Judging, accepting and reconsidering one unit all compare the same text.
+  private fingerprint(unit: VarietyUnit): TextPrint | null {
+    const cached = this.fingerprints.get(unit);
+    if (cached !== undefined) return cached;
+    const value = printOf(unit) ?? null;
+    this.fingerprints.set(unit, value);
+    return value;
+  }
+
   private readonly sources = new Map<string, number>();
   private readonly maxPerSource: number;
   private readonly maxPerTopic: number;
@@ -85,7 +96,7 @@ export class PageVariety {
 
   judge(unit: VarietyUnit): VarietyVerdict {
     if (unit.exempt) return 'accept';
-    const print = printOf(unit);
+    const print = this.fingerprint(unit);
     if (
       print &&
       this.prints.some(
@@ -114,7 +125,7 @@ export class PageVariety {
     if (unit.source) this.sources.set(unit.source, (this.sources.get(unit.source) ?? 0) + 1);
     if (unit.story) this.stories.set(unit.story, (this.stories.get(unit.story) ?? 0) + 1);
     if (unit.topic) this.topics.set(unit.topic, (this.topics.get(unit.topic) ?? 0) + 1);
-    const print = printOf(unit);
+    const print = this.fingerprint(unit);
     if (print) this.prints.push(print);
   }
 }
@@ -130,7 +141,7 @@ export interface VariedSelection<T> {
   held: Array<Exclude<VarietyVerdict, 'accept'>>;
 }
 
-/** Choose a varied page from rank-ordered items, in one pass. */
+/** Choose a varied page, reconsidering held items only when short. */
 export function selectVaried<T>(
   items: readonly T[],
   unitOf: (item: T) => VarietyUnit,
@@ -139,7 +150,7 @@ export function selectVaried<T>(
   const variety = new PageVariety(limit);
   const page: T[] = [];
   const duplicates: T[] = [];
-  const overflow: T[] = [];
+  let overflow: { item: T; unit: VarietyUnit }[] = [];
   const held: VariedSelection<T>['held'] = [];
   for (const item of items) {
     if (page.length >= limit) break;
@@ -151,9 +162,31 @@ export function selectVaried<T>(
       continue;
     }
     held.push(verdict);
-    (verdict === 'duplicate' ? duplicates : overflow).push(item);
+    if (verdict === 'duplicate') duplicates.push(item);
+    else overflow.push({ item, unit });
   }
-  const filler = overflow.splice(0, limit - page.length);
-  page.push(...filler);
-  return { page, duplicates, deferred: overflow, held };
+
+  // A network cap may hold dozens of distinct authors. Let those back
+  // before repeating a topic, story or author. Recheck against the updated
+  // page so two held copies cannot both become filler.
+  const relax = { accept: 0, source: 1, topic: 2, story: 3, author: 4 };
+  for (let level = 1; level <= relax.author && page.length < limit && overflow.length; level++) {
+    const deferred: typeof overflow = [];
+    for (const candidate of overflow) {
+      if (page.length >= limit) {
+        deferred.push(candidate);
+        continue;
+      }
+      const { item, unit } = candidate;
+      const verdict = variety.judge(unit);
+      if (verdict === 'duplicate') duplicates.push(item);
+      else if (relax[verdict] > level) deferred.push(candidate);
+      else {
+        variety.add(unit);
+        page.push(item);
+      }
+    }
+    overflow = deferred;
+  }
+  return { page, duplicates, deferred: overflow.map((entry) => entry.item), held };
 }

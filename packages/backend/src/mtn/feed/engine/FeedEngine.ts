@@ -1136,7 +1136,12 @@ export class FeedEngine {
       // Signed-in Home still reserves its followed share. Keep alternatives
       // beyond the inspected prefix available for the trusted floor.
       if (variedPage) {
-        selected = diversifyByAuthor(varied.page, sliceAuthorKey, { maxConsecutive });
+        // Selection has already applied the author cap. If the pool forced
+        // repeats, space them here instead of appending them all at the end.
+        selected = diversifyByAuthor(varied.page, sliceAuthorKey, {
+          maxConsecutive,
+          maxPerAuthor: 0,
+        });
       } else {
         const inspected = varied.page.length + varied.deferred.length + varied.duplicates.length;
         selected = selectRankedPage(

@@ -94,6 +94,29 @@ describe('page caps', () => {
     expect(ids(result.page)).toEqual(['thread', 'other']);
   });
 
+  it('relaxes a network cap before overflowing one author on a localized page', () => {
+    const local = many(8, () => ({ author: 'one', source: 'native' }), 'local');
+    const remote = many(20, () => ({ source: 'federated' }), 'remote');
+    const result = choose([...local, ...remote], 20);
+    expect(result.page).toHaveLength(20);
+    expect(result.page.filter((item) => item.author === 'one')).toHaveLength(maxPerAuthor);
+    expect(result.deferred).toHaveLength(8);
+  });
+
+  it('checks held copies against earlier refills and counts their authors', () => {
+    const remote = many(6, () => ({ source: 'federated' }), 'remote');
+    const result = choose([
+      ...remote,
+      { id: 'first', source: 'federated', text: LONG },
+      { id: 'copy', source: 'federated', text: LONG },
+      ...many(4, () => ({ source: 'federated', author: 'same' }), 'more'),
+      { id: 'other', source: 'federated' },
+    ]);
+    expect(ids(result.duplicates)).toEqual(['copy']);
+    expect(result.page).toHaveLength(10);
+    expect(ids(result.page)).toContain('first');
+  });
+
   it('lets deferred posts fill an otherwise short page', () => {
     const result = choose(
       many(5, () => ({ author: 'a' })),
