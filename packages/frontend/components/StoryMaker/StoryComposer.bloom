@@ -643,16 +643,14 @@ public struct StoryComposer: View {
 
   // MARK: Drawing
 
-  /// A tool of the column at the canvas's top trailing corner, and back: its white glyph on a dark see-through disc (44, Instagram's),
-  /// over any picture.
+  /// A tool of the column at the canvas's top trailing corner, and back: its glyph on Bloom's one Button base, the neutral glass (dark in
+  /// the composer's dark scope), 44 across, over any picture.
   func toolButton(_ glyph: View, _ label: String, _ action: () -> Void) -> View {
-    Card {
-      ZStack { glyph }
-      .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
-      .background(.black.opacity(0.4))
-      .corner(.full)
-    }
-    .style(.plain)
+    Button(glyph)
+    .iconOnly()
+    .tint(.neutral)
+    .shape(.circle)
+    .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
     .label(label)
     .onPress { action() }
   }
@@ -662,22 +660,19 @@ public struct StoryComposer: View {
     tool = .stickers
   }
 
-  /// One tool of the column at `height` (the chevron's is a short pill): its glyph on a dark disc, its name to its leading side while the
+  /// One tool of the column at `height` (the chevron's is a short pill): its glyph a neutral Button, its name to its leading side while the
   /// column shows every tool; the whole row takes the press (Instagram's).
   func toolPill(_ glyph: View, _ label: String, _ height: Double, _ action: () -> Void) -> View {
-    Card {
-      HStack(alignment: .center, spacing: .sm) {
-        if allTools {
-          Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
-        }
-        ZStack { glyph }
-        .frame(width: STORY_EDITOR_TOOL, height: height)
-        .background(.black.opacity(0.4))
-        .corner(.full)
+    HStack(alignment: .center, spacing: .sm) {
+      if allTools {
+        Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
       }
+      Button(glyph)
+      .tint(.neutral)
+      .frame(width: STORY_EDITOR_TOOL, height: height)
+      .label(label)
+      .onPress { action() }
     }
-    .style(.plain)
-    .label(label)
     .onPress { action() }
   }
 
@@ -738,23 +733,17 @@ public struct StoryComposer: View {
     .layerAlignment(x: 1.0, y: 0.0)
   }
 
-  /// One of the bar's two pills, Instagram's: a dark grey pill 44 high, its picture and its name.
+  /// One of the bar's two pills, Instagram's: a neutral Button 44 high, its picture and its name.
   func audiencePill(_ picture: View, _ title: String, _ action: () -> Void) -> View {
-    Card {
-      HStack(alignment: .center, spacing: .sm) {
-        picture
-        Text(title).font("14").weight(.semibold).foregroundStyle(.white).lineLimit(1).shrink(.normal)
-      }
-      .justify(.center)
-      .padding(.horizontal, .md)
-      .frame(width: .full, height: STORY_EDITOR_TOOL)
-      .background(.white.opacity(0.2))
-      .corner(.full)
-      .opacity(storyDraftReady(draft) && !sharing ? "opaque" : "half")
+    Button {
+      picture
+      Text(title).lineLimit(1).shrink(.normal)
     }
-    .style(.plain)
+    .tint(.neutral)
+    .frame(width: .full, height: STORY_EDITOR_TOOL)
+    .disabled(!storyDraftReady(draft) || sharing)
     .label(title)
-    .onPress { if storyDraftReady(draft) && !sharing { action() } }
+    .onPress { action() }
   }
 
   /// Under the card, as Instagram's: "Your story" and "Close friends" share at once, each with its picture, and the arrow asks who first.
@@ -779,16 +768,15 @@ public struct StoryComposer: View {
           String(localized: "stories.create.closeFriendsShort", defaultValue: "Close friends"),
         ) { publish(closeFriends: true) }
         .flex(1)
-        Card {
-          ZStack { Icon(.arrowRightLine).size(.lg).foregroundStyle(.white) }
-          .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
-          .background(.accent)
-          .corner(.full)
-          .opacity(storyDraftReady(draft) && !sharing ? "opaque" : "half")
-        }
-        .style(.plain)
+        Button(Icon(.arrowRightLine).size(.lg))
+        .iconOnly()
+        .style(.solid)
+        .tint(.accent)
+        .shape(.circle)
+        .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
+        .disabled(!storyDraftReady(draft) || sharing)
         .label(String(localized: "stories.create.share", defaultValue: "Share"))
-        .onPress { if storyDraftReady(draft) && !sharing { sharingSheet = true } }
+        .onPress { sharingSheet = true }
       }
       .frame(width: .full)
     }

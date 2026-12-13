@@ -41,19 +41,13 @@ struct StoryLiveSetup: View {
     return String(localized: "stories.liveSetup.invited", defaultValue: "Invited")
   }
 
+  /// Who can speak: a compact Button, the chosen one in the inverse tint (a light pill in the dark scope).
   func pill(_ value: String) -> View {
     let on = speakers == value
-    Card {
-      Text(speakerName(value))
-      .font(.sm)
-      .weight(.semibold)
-      .foregroundStyle(on ? .black : .white)
-      .padding(.horizontal, .md)
-      .padding(.vertical, .xs)
-      .background(on ? .white : .white.opacity(0.2))
-      .corner(.full)
-    }
-    .style(.plain)
+    Button(speakerName(value))
+    .tint(on ? .inverse : .neutral)
+    .size(.compact)
+    .selected(on)
     .label(speakerName(value))
     .onPress {
       Haptics.selection()
@@ -124,20 +118,20 @@ struct StoryLiveSetup: View {
       .frame(width: .full)
       .layerAlignment(x: 0.5, y: 0.4)
       VStack(alignment: .center, spacing: .xs) {
-        Card {
-          ZStack {
-            ZStack {}.frame(width: LIVE_SETUP_BUTTON, height: LIVE_SETUP_BUTTON).border(.white, .thick).corner(.full).layerAlignment(x: 0.5, y: 0.5)
-            ZStack { Icon(.broadcast).size(.xl).foregroundStyle(.white) }
-            .frame(width: "64", height: "64")
-            .background(.error)
-            .corner(.full)
-            .layerAlignment(x: 0.5, y: 0.5)
-          }
-          .frame(width: LIVE_SETUP_BUTTON, height: LIVE_SETUP_BUTTON)
+        // The ring is the shutter's, drawn around the Button (a decoration, not its base); the Button is the danger tint.
+        ZStack {
+          ZStack {}.frame(width: LIVE_SETUP_BUTTON, height: LIVE_SETUP_BUTTON).border(.white, .thick).corner(.full).layerAlignment(x: 0.5, y: 0.5)
+          Button(Icon(.broadcast).size(.xl))
+          .iconOnly()
+          .style(.solid)
+          .tint(.danger)
+          .shape(.circle)
+          .frame(width: "64", height: "64")
+          .label(String(localized: "stories.liveSetup.goLive", defaultValue: "Go live"))
+          .onPress { goLive() }
+          .layerAlignment(x: 0.5, y: 0.5)
         }
-        .style(.plain)
-        .label(String(localized: "stories.liveSetup.goLive", defaultValue: "Go live"))
-        .onPress { goLive() }
+        .frame(width: LIVE_SETUP_BUTTON, height: LIVE_SETUP_BUTTON)
         Text(String(localized: "stories.liveSetup.audioRoom", defaultValue: "Your live is an audio room"))
         .font(.xs)
         .foregroundStyle(.white.opacity(0.7))

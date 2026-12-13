@@ -119,19 +119,16 @@ struct StoryDrawTool: View {
     return .penNib
   }
 
-  /// A plain white glyph over the story (Instagram's draw toolbar); the chosen brush on a white disc.
+  /// A plain glyph over the story (Instagram's draw toolbar); the chosen brush on the inverse tint (a light disc in the dark scope).
   func glyphButton(_ glyph: Glyph, _ label: String, on: Bool, dim: Bool, _ action: () -> Void) -> View {
-    Card {
-      ZStack {
-        ZStack { Icon(glyph).size(.lg).foregroundStyle(on ? .black : .white) }
-        .frame(width: STORY_DRAW_DISC, height: STORY_DRAW_DISC)
-        .background(on ? .white : .transparent)
-        .corner(.full)
-      }
-      .frame(width: STORY_DRAW_HIT, height: STORY_DRAW_HIT)
-      .opacity(dim ? "half" : "opaque")
-    }
-    .style(.plain)
+    Button(Icon(glyph).size(.lg))
+    .iconOnly()
+    .style(on ? .solid : .plain)
+    .tint(on ? .inverse : .neutral)
+    .shape(.circle)
+    .frame(width: STORY_DRAW_DISC, height: STORY_DRAW_DISC)
+    .selected(on)
+    .opacity(dim ? "half" : "opaque")
     .label(label)
     .onPress { action() }
   }

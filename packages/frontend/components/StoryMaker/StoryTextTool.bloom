@@ -115,16 +115,14 @@ struct StoryTextTool: View {
     return String(localized: "stories.create.alignCenter", defaultValue: "Centred")
   }
 
-  /// A tool of the row above the keyboard: its glyph on a dark disc (white while it is the one open), Instagram's.
+  /// A tool of the row above the keyboard: its glyph on the neutral Button base, chosen while it is the one open (Instagram's).
   func topButton(_ content: View, _ label: String, pressed: Bool, _ action: () -> Void) -> View {
-    Card {
-      ZStack { content }
-      .frame(width: STORY_TEXT_TOOL, height: STORY_TEXT_TOOL)
-      .background(.white.opacity(0.1))
-      .border(pressed ? .white : .transparent, .thin)
-      .corner(.full)
-    }
-    .style(.plain)
+    Button(content)
+    .iconOnly()
+    .tint(.neutral)
+    .shape(.circle)
+    .frame(width: STORY_TEXT_TOOL, height: STORY_TEXT_TOOL)
+    .selected(pressed)
     .label(label)
     .onPress { action() }
   }

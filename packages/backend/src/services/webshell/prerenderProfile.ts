@@ -173,7 +173,7 @@ export function renderPrerenderProfile(
   const links = page.links
     .map(
       (link) =>
-        `<a class="mp-chip" href="${escapeHtml(link.url)}" rel="nofollow ugc noopener me" target="_blank">` +
+        `<a class="mp-button mp-chip" href="${escapeHtml(link.url)}" rel="nofollow ugc noopener me" target="_blank">` +
         (link.favicon
           ? `<img src="${escapeHtml(link.favicon)}" width="16" height="16" alt="">`
           : '') +
@@ -186,7 +186,7 @@ export function renderPrerenderProfile(
     : '—';
   return (
     `<div id="${PRERENDER_ELEMENT_ID}" data-mention-prerender${page.preset ? ` data-palette="${escapeHtml(page.preset)}"` : ''}>` +
-    `<header class="mp-pf-bar"><a class="mp-pf-back" href="/" aria-label="Mention">&#8592;</a></header>` +
+    `<header class="mp-pf-bar"><a class="mp-button mp-pf-back" href="/" aria-label="Mention">&#8592;</a></header>` +
     `<main class="mp-pf"><section class="mp-pf-hero">${cover}${avatar}</section>` +
     `<div class="mp-pf-body">` +
     `<h1 class="mp-pf-name"><a href="${escapeHtml(profilePath)}">${escapeHtml(page.name)}</a></h1>` +
@@ -227,7 +227,10 @@ export function profileFrameCss(palette: ProfilePalette | undefined): string {
   return (
     tokens +
     `${L} .mp-pf-bar{position:absolute;top:0;left:0;right:0;height:60px;padding:10px;box-sizing:border-box;z-index:1}` +
-    `${L} .mp-pf-back{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--card,#fff);opacity:.85;font-size:20px}` +
+    // Bloom's one Button base (the owner's rule, 2026-12-13), once for every control of the frame: the neutral glass, a capsule veiled in
+    // the page's background over what is behind, its light hairline; a control sets only its size.
+    `${L} .mp-button{display:inline-flex;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;border-radius:9999px;border:1px solid color-mix(in srgb,var(--foreground,#111) 12%,transparent);background:color-mix(in srgb,var(--background,#fff) 72%,transparent);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);color:var(--foreground,#111)}` +
+    `${L} .mp-pf-back{width:40px;height:40px;font-size:20px}` +
     `${L} .mp-pf{max-width:600px;margin:0 auto}` +
     `${L} .mp-pf .mp-list{padding:0 16px 48px}` +
     `${L} .mp-pf-hero{position:relative;height:211px}` +
@@ -243,7 +246,7 @@ export function profileFrameCss(palette: ProfilePalette | undefined): string {
     `${L} .mp-stat{display:flex;flex-direction:column;font-size:14px;line-height:18px}` +
     `${L} .mp-stats b{color:var(--foreground,#111);font-size:17px;line-height:21.25px;font-weight:700}` +
     `${L} .mp-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}` +
-    `${L} .mp-chip{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px 0 6px;border-radius:12px;background:var(--muted,#eee);color:var(--muted-foreground,#666);font-size:14px;line-height:20px;font-weight:500}` +
+    `${L} .mp-chip{height:24px;padding:0 10px 0 6px;font-size:14px;line-height:20px;font-weight:500}` +
     `${L} .mp-chip img{border-radius:50%}` +
     `${L} .mp-tabs{display:flex;gap:24px;margin-top:25px;padding:10px 10px 0;height:39px;box-sizing:border-box;border-bottom:1px solid var(--border,#ccc);overflow:hidden;white-space:nowrap;font-size:14px;line-height:20px}` +
     `${L} .mp-tabs>span{padding-bottom:8px}` +

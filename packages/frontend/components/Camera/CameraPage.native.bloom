@@ -7,14 +7,11 @@
 
 import Composer
 import Core
+import MediaParts
 import OxyAccountCenter
 import Session
 import Uploads
 
-/// The shutter: a 76 ring, 4 white, around the core (62 white for a photo, 58 red for a video).
-let CAMERA_SHUTTER = 76.0
-let CAMERA_SHUTTER_CORE_PHOTO = 62.0
-let CAMERA_SHUTTER_CORE_VIDEO = 58.0
 /// A control's translucent disc (`RoundButton`): 40.
 
 /// The capture's upload as it goes (`AssetUploadStageProgress`, read as one share): "Uploading… 42%".
@@ -145,25 +142,9 @@ public struct CameraPage: View {
   /// The shutter and, under it, the modes (`Photo`, `Video`).
   func shutterBar() -> View {
     VStack(alignment: .center, spacing: .lg) {
-      Card {
-        VStack(alignment: .center, spacing: .none) {
-          VStack {}
-          .frame(
-            width: mode == "video" ? CAMERA_SHUTTER_CORE_VIDEO : CAMERA_SHUTTER_CORE_PHOTO,
-            height: mode == "video" ? CAMERA_SHUTTER_CORE_VIDEO : CAMERA_SHUTTER_CORE_PHOTO,
-          )
-          .background(mode == "video" ? .destructive : .white)
-          .corner(.full)
-        }
-        .align(.center)
-        .justify(.center)
-        .frame(width: CAMERA_SHUTTER, height: CAMERA_SHUTTER)
-        .border(.white, "4", .all)
-        .corner(.full)
-      }
-      .style(.plain)
+      // BloomUI's shutter: a tap opens the system camera in the chosen mode (photo or video), which records on its own.
+      CameraShutter(recording: false, busy: working, onPhoto: { shoot() })
       .label(mode == "video" ? String(localized: "camera.record", defaultValue: "Start recording") : String(localized: "camera.shutter", defaultValue: "Take a photo"))
-      .onPress { shoot() }
       HStack(alignment: .center, spacing: .xs) {
         for option in ["photo", "video"] {
           Card {

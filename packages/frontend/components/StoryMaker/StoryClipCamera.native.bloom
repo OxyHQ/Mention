@@ -241,20 +241,21 @@ struct StoryClipCamera: View {
     .layerAlignment(x: 0.5, y: 0.0)
   }
 
-  /// A rail row: its glyph (or its value in a ring) and its name beside it, Instagram's.
+  /// A rail row: its glyph (or its value in a ring) a Button, in the inverse tint while switched on, and its name beside it, Instagram's.
   func railItem(_ glyph: View, _ label: String, on: Bool, _ action: () -> Void) -> View {
-    Card {
-      HStack(alignment: .center, spacing: .md) {
-        ZStack { glyph }
-        .frame(width: STORY_CAMERA_RAIL, height: STORY_CAMERA_RAIL)
-        .background(on ? .white : .transparent)
-        .corner(.full)
-        Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
-      }
-      .frame(height: STORY_CAMERA_RAIL_ROW)
+    HStack(alignment: .center, spacing: .md) {
+      Button(glyph)
+      .iconOnly()
+      .style(on ? .solid : .plain)
+      .tint(on ? .inverse : .neutral)
+      .shape(.circle)
+      .frame(width: STORY_CAMERA_RAIL, height: STORY_CAMERA_RAIL)
+      .selected(on)
+      .label(label)
+      .onPress { action() }
+      Text(label).font(.md).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
     }
-    .style(.plain)
-    .label(label)
+    .frame(height: STORY_CAMERA_RAIL_ROW)
     .onPress { action() }
   }
 
@@ -299,21 +300,12 @@ struct StoryClipCamera: View {
     .layerAlignment(x: 0.0, y: 0.35)
   }
 
-  /// The speeds above the shutter, in a dark pill, the chosen one white (Instagram's).
+  /// The speeds above the shutter: one island of the Buttons' glass, the chosen one selected (a segmented control, Bloom's ButtonGroup).
   func speeds() -> View {
-    HStack(alignment: .center, spacing: .xxs) {
+    ButtonGroup {
       for one in CLIP_SPEEDS {
-        Card {
-          Text(clipSpeedLabel(one))
-          .font(.sm)
-          .weight(.semibold)
-          .foregroundStyle(speed == one ? .black : .white)
-          .padding(.horizontal, .sm)
-          .padding(.vertical, .xs)
-          .background(speed == one ? .white : .transparent)
-          .corner(.full)
-        }
-        .style(.plain)
+        Button(clipSpeedLabel(one))
+        .selected(speed == one)
         .label(clipSpeedLabel(one))
         .onPress {
           Haptics.selection()
@@ -322,19 +314,16 @@ struct StoryClipCamera: View {
         .id("\(one)")
       }
     }
-    .padding(.all, .xxs)
-    .background(.black.opacity(0.6))
-    .corner(.full)
   }
 
+  /// Undo and Next beside the shutter: Buttons, Next (`light`) in the inverse tint (a light disc in the dark scope).
   func sideButton(_ glyph: Glyph, _ label: String, light: Bool, _ action: () -> Void) -> View {
-    Card {
-      ZStack { Icon(glyph).size(.lg).foregroundStyle(light ? .black : .white) }
-      .frame(width: CLIP_SIDE_BUTTON, height: CLIP_SIDE_BUTTON)
-      .background(light ? .white : .black.opacity(0.4))
-      .corner(.full)
-    }
-    .style(.plain)
+    Button(Icon(glyph).size(.lg))
+    .iconOnly()
+    .style(light ? .solid : .glass)
+    .tint(light ? .inverse : .neutral)
+    .shape(.circle)
+    .frame(width: CLIP_SIDE_BUTTON, height: CLIP_SIDE_BUTTON)
     .label(label)
     .onPress { action() }
   }
@@ -376,15 +365,11 @@ struct StoryClipCamera: View {
   }
 
   func galleryTile() -> View {
-    Card {
-      ZStack { Icon(.galleryLine).foregroundStyle(.white) }
-      .frame(width: STORY_CAMERA_TILE, height: STORY_CAMERA_TILE)
-      .background(.white.opacity(0.1))
-      .border(.white, .thick)
-      .corner(.sm)
-      .clipped()
-    }
-    .style(.plain)
+    Button(Icon(.galleryLine))
+    .iconOnly()
+    .tint(.neutral)
+    .shape(.squircle)
+    .frame(width: STORY_CAMERA_TILE, height: STORY_CAMERA_TILE)
     .label(String(localized: "clips.camera.gallery", defaultValue: "Add a video from your gallery"))
     .onPress { addFromGallery() }
   }
