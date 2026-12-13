@@ -4975,7 +4975,8 @@
       "loop": "تكرار",
       "sleepTimer": "مؤقت النوم",
       "endOfVideo": "نهاية الفيديو",
-      "skipIntro": "تخطي المقدمة"
+      "skipIntro": "تخطي المقدمة",
+      "audio": "الصوت"
     },
     "transcript": {
       "title": "النص",
@@ -5036,7 +5037,13 @@
       "about": "حول",
       "credit": "الحقوق",
       "subtitles": "الترجمة",
-      "ageRating": "التصنيف العمري: {{rating}}+"
+      "ageRating": "التصنيف العمري: {{rating}}+",
+      "resume": "استئناف",
+      "documentaries": "أفلام وثائقية",
+      "graphicContentAsk": "يعرض هذا الفيلم محتوى صادمًا. هل تريد مشاهدته؟",
+      "moreInfo": "مزيد من المعلومات",
+      "moreLikeThis": "عناوين مشابهة",
+      "left": "متبقٍ {{time}}"
     },
     "title": "Watch",
     "tabs": {

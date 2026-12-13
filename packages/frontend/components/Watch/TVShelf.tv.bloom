@@ -7,6 +7,7 @@
 
 import Core
 import MediaParts
+import MentionTypes
 import Profile
 
 /// A wide video's tile and a clip's on a TV, in points, a TV app's (a 1080p TV is 960 wide): 268 wide at 16:9, and a clip 173 wide at
@@ -129,6 +130,108 @@ public struct TVShelf: View {
       // while the page's edge cuts it.
       .focusSection()
       .defaultFocus(first)
+    }
+  }
+}
+
+/// A shelf's frame: its small title over its tiles (what the caller gives) in a row that scrolls sideways to the screen's edge, the
+/// whole a focus section, so coming back to it returns to the tile it left, and a TV dims it while the page's edge cuts it.
+public struct TVShelfRow: View {
+  public let title: String
+  /// The page's first shelf takes the focus as the page is drawn.
+  public var first: Bool = false
+  public let content: View
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(title).font(.headline).weight(.medium).foreground(.foreground).lines(1).padding(.horizontal, .sm)
+      ScrollArea {
+        HStack(alignment: .top, spacing: .sm) { content }
+        // Room for the focused tile's growth (1.05) and its ring, on every side.
+        .padding(.all, .sm)
+      }
+      .axis(.horizontal)
+      .scrollbar(.never)
+      .alignSelf(.stretch)
+      .label(title)
+    }
+    .frame(width: .full)
+    .focusSection()
+    .defaultFocus(first)
+  }
+}
+
+/// A shelf being read: its title over six skeletons of its tiles' size.
+public struct TVShelfSkeleton: View {
+  public let title: String
+  public let width: Double
+  public let height: Double
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(title).font(.headline).weight(.medium).foreground(.foreground).lines(1).padding(.horizontal, .sm)
+      HStack(alignment: .top, spacing: .sm) {
+        for key in 0..<6 {
+          // The card's own size, both sides given: a ratio around a width would take the row's whole width.
+          Skeleton("box").frame(width: width, height: height).corner(.sm).id(key)
+        }
+      }
+      .padding(.all, .sm)
+    }
+  }
+}
+
+/// A catalog film's tile (docs/film-catalog.md): a wide video's size, its landscape art with its title logo over it (`FilmArt`, the
+/// phone's card picture), and its title under it. Focused, the card grows (Bloom's focus look) and its details fade in under the title:
+/// the year, length, age rating and genres (`filmDetailsLine`), in a line the tile keeps its room for, so the row never moves; the focus
+/// resting on it plays the film's muted preview in the art's place. A press opens its page; `onFocus` tells the page which film the
+/// focus is on (a hero that follows it).
+public struct TVFilmTile: View {
+  public let film: CatalogFilm
+  public var onFocus: ((String) -> Void)? = none
+  public let onPress: () -> Void
+  @State private var focused = false
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      MediaCard(label: "\(film.title), \(filmMeta(film))", onPress: onPress, preview: filmPreview(film)) {
+        FilmArt(film: film)
+      }
+        .frame(width: TV_VIDEO_CARD)
+      VStack(alignment: .leading, spacing: "2xs") {
+        Text(film.title).font(.body2).weight(.medium).foreground(.foreground).lines(1)
+        Text(filmDetailsLine(film)).font(.caption1).foreground(.muted).lines(1)
+          .opacity(focused ? .opaque : .transparent)
+          .animation(.fade, focused)
+      }
+      .frame(width: TV_VIDEO_CARD)
+    }
+    .onFocusChange { now in
+      focused = now
+      if now { onFocus?(film.slug) }
+    }
+  }
+}
+
+/// A shelf of the catalog's films (Home's Films and Documentaries, Search's Films): `TVFilmTile`s in a `TVShelfRow`; its skeleton while
+/// the catalog is read, nothing when it has no films.
+public struct TVFilmShelf: View {
+  public let title: String
+  public let films: [CatalogFilm]
+  public let loading: Bool
+  /// Which film the focus is on, for a hero that follows it; none: nothing listens.
+  public var onFocus: ((String) -> Void)? = none
+  public let onPlace: (String) -> Void
+
+  public var body: some View {
+    if loading && films.isEmpty {
+      TVShelfSkeleton(title: title, width: TV_VIDEO_CARD, height: TV_VIDEO_CARD * 9.0 / 16.0)
+    } else if !films.isEmpty {
+      TVShelfRow(title: title) {
+        for film in films {
+          TVFilmTile(film: film, onFocus: onFocus, onPress: { onPlace(filmAddress(film.slug)) }).id(film.slug)
+        }
+      }
     }
   }
 }

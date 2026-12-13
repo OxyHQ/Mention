@@ -10,6 +10,8 @@
 // As a TV app's player (Bloom's docs/tv.mdx §4 has the key map): the row it plays from (`TVQueue.source`) sits at the chrome's top; the
 // caption, focused, opens into the whole text and its age; up from it, the author opens their card (`TVAuthorCard`: Watch clips plays
 // their clips here, Go to channel, Follow, which signed out shows the device sign-in). The blurred poster fades in behind the picture.
+// A catalog film's address (its slug, `isFilmSlug`) is its TV page (`TVFilmScreen`), and with a time (`?t=`, its Play and Resume) its
+// player (`TVFilmPlayer`), which Back leaves for the page.
 
 import Core
 import LiveUpdates
@@ -61,9 +63,13 @@ struct WatchVideo: View {
   let shuffle: Int?
 
   var body: some View {
-    // A catalog film's page (its address is its slug, `isFilmSlug`): the same page as the phone's, its player across the screen.
+    // A catalog film (its address is its slug, `isFilmSlug`): its page, and with a time its player.
     if isFilmSlug(id) {
-      FilmScreen(slug: id, onPlace: { path in push(href: path) })
+      if let start = t {
+        TVFilmPlayer(slug: id, from: start, onBack: { dismiss() })
+      } else {
+        TVFilmScreen(slug: id, onPlace: { path in push(href: path) })
+      }
     } else {
       TVPostVideo(id: id, mediaIndex: mediaIndex, t: t)
     }

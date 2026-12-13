@@ -4752,7 +4752,8 @@
       "loop": "লুপ",
       "sleepTimer": "স্লিপ টাইমার",
       "endOfVideo": "ভিডিওর শেষে",
-      "skipIntro": "ইন্ট্রো এড়িয়ে যান"
+      "skipIntro": "ইন্ট্রো এড়িয়ে যান",
+      "audio": "অডিও"
     },
     "transcript": {
       "title": "ট্রান্সক্রিপ্ট",
@@ -4813,7 +4814,13 @@
       "about": "সম্পর্কে",
       "credit": "কৃতিত্ব",
       "subtitles": "সাবটাইটেল",
-      "ageRating": "বয়সসীমা: {{rating}}+"
+      "ageRating": "বয়সসীমা: {{rating}}+",
+      "resume": "আবার চালান",
+      "documentaries": "তথ্যচিত্র",
+      "graphicContentAsk": "এই ছবিতে হিংস্র বা বিচলিত করার মতো দৃশ্য আছে। আপনি কি এটি দেখতে চান?",
+      "moreInfo": "আরও তথ্য",
+      "moreLikeThis": "এর মতো আরও",
+      "left": "{{time}} বাকি"
     },
     "title": "Watch",
     "tabs": {

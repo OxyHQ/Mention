@@ -105,6 +105,14 @@ license link and the link to the original file beside it, and no account or prof
 the catalog as a Films shelf (`FilmCatalog.bloom`); a card plays its muted preview while hovered or
 focused, its backdrop until it starts.
 
+On a TV (`components/Watch/TVFilm.tv.bloom`, docs/tv.mdx) Home has a Films shelf and a Documentaries
+shelf of landscape tiles (`TVFilmTile`: the phone's `FilmArt` in BloomUI's `MediaCard`, the focus
+ring, the muted preview after a rest), Search a Films shelf over its videos (`GET /search/films`), and
+`/watch/<slug>` is a page of its own: the art across the screen with the title logo, the credit line,
+the synopsis, Resume (where the reader stopped), Play and About (the phone's sheet). Play opens
+`/watch/<slug>?t=<seconds>`, the film in Bloom's TV player, whose Captions menu offers its subtitles;
+a film with graphic content asks first, and Back returns to the page.
+
 ## Subtitles
 
 A film's tracks are `post_films.subtitles` (one per language, by its BCP 47 tag: its WebVTT, its

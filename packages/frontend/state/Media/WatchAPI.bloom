@@ -58,6 +58,24 @@ public func watchHistoryRemoveRequest(_ postId: String? = none) -> WatchRequest 
   return WatchRequest(method: .delete, path: "/watch/history/\(percentEncoded(id))")
 }
 
+/// `GET /watch/history/positions?postIds=a,b`: where the reader stopped in each of the posts.
+public func watchPositionsRequest(_ postIds: [String]) -> WatchRequest {
+  WatchRequest(method: .get, path: "/watch/history/positions", query: ["postIds": postIds.joined(separator: ",")])
+}
+
+/// Where the reader stopped in `postId`, from `GET /watch/history/positions`'s answer; none when it keeps nothing for it.
+public func watchSpot(from body: JSONValue, _ postId: String) -> WatchSpot? {
+  guard let entry = body.object?["positions"]?.object?[postId]?.object, let seconds = entry["position"]?.number else { return none }
+  return WatchSpot(mediaIndex: Int(entry["mediaIndex"]?.number ?? 0), position: seconds)
+}
+
+/// Where the reader stopped in the post, as the server keeps it (a page with no post to carry it: a catalog film's); none when nothing
+/// is kept or it could not be read (signed out among them).
+public func readWatchSpot(_ client: HTTPClient, _ postId: String) async -> WatchSpot? {
+  guard let body = try? await sendWatch(client, watchPositionsRequest([postId])).json() else { return none }
+  return watchSpot(from: body, postId)
+}
+
 /// `GET /watch/history/settings`: whether the history is paused.
 public func watchHistorySettingsRequest() -> WatchRequest { WatchRequest(method: .get, path: "/watch/history/settings") }
 

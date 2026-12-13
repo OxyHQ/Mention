@@ -4752,7 +4752,8 @@
       "loop": "Döngü",
       "sleepTimer": "Uyku zamanlayıcısı",
       "endOfVideo": "Videonun sonu",
-      "skipIntro": "Girişi atla"
+      "skipIntro": "Girişi atla",
+      "audio": "Ses"
     },
     "transcript": {
       "title": "Transkript",
@@ -4813,7 +4814,13 @@
       "about": "Hakkında",
       "credit": "Künye",
       "subtitles": "Altyazılar",
-      "ageRating": "Yaş sınırı: {{rating}}+"
+      "ageRating": "Yaş sınırı: {{rating}}+",
+      "resume": "Devam et",
+      "documentaries": "Belgeseller",
+      "graphicContentAsk": "Bu film rahatsız edici içerik gösteriyor. İzlemek istiyor musun?",
+      "moreInfo": "Daha fazla bilgi",
+      "moreLikeThis": "Benzerleri",
+      "left": "{{time}} kaldı"
     },
     "title": "Watch",
     "tabs": {

@@ -4752,7 +4752,8 @@
       "loop": "循环播放",
       "sleepTimer": "睡眠定时器",
       "endOfVideo": "视频结束时",
-      "skipIntro": "跳过片头"
+      "skipIntro": "跳过片头",
+      "audio": "音频"
     },
     "transcript": {
       "title": "转写文稿",
@@ -4813,7 +4814,13 @@
       "about": "简介",
       "credit": "署名",
       "subtitles": "字幕",
-      "ageRating": "年龄分级：{{rating}}+"
+      "ageRating": "年龄分级：{{rating}}+",
+      "resume": "继续播放",
+      "documentaries": "纪录片",
+      "graphicContentAsk": "本片含有令人不适的画面。是否继续观看？",
+      "moreInfo": "更多信息",
+      "moreLikeThis": "更多类似内容",
+      "left": "剩余 {{time}}"
     },
     "title": "Watch",
     "tabs": {

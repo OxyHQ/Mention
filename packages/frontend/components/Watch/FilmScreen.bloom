@@ -40,22 +40,6 @@ public struct FilmScreen: View {
     if case .film(let film) = result { post = (await postByID(client, film.id))?.post }
   }
 
-  /// The player's source: the HLS ladder once Oxy has made it, the stored file behind it.
-  func source(_ film: CatalogFilmDetail) -> WatchVideoSource {
-    let stream = film.video.hlsUrl ?? film.video.url
-    return WatchVideoSource(
-      postId: film.id,
-      mediaIndex: 0,
-      url: stream,
-      fallback: stream != film.video.url ? film.video.url : none,
-      poster: film.backdrop?.url ?? film.video.posterUrl,
-      durationSec: film.video.durationSec,
-      // Its subtitle tracks: Bloom's player offers them (the CC button, the Captions menu), served by Mention as WebVTT.
-      captions: film.subtitles.map { track in VideoCaption(url: track.url, lang: track.language, label: track.label) },
-      // Its opening titles, when both ends are known: Bloom's player offers Skip intro while they play and seeks to their end.
-      skipRanges: filmSkipRanges(film.intro),
-    )
-  }
 
   func head() -> DocumentHead {
     guard let current = read else { return DocumentHead() }
@@ -127,9 +111,9 @@ public struct FilmScreen: View {
         case .film(let film):
           VStack(alignment: .leading, spacing: .lg) {
             WatchPlayer(
-              video: source(film),
+              video: filmVideoSource(film),
               concealed: concealed(film),
-              warning: String(localized: "watch.films.graphicContent", args: ["age": film.ageRating ?? "18"], defaultValue: "{age}+ · Graphic content"),
+              warning: filmWarning(film),
               onReveal: { revealed = film.id },
               rounded: false,
               // A film behind a warning does not play on away from its page, as no video behind one does.
@@ -271,4 +255,27 @@ public struct FilmAbout: View {
     // The sheet's title row: the grabber above it, its close beside it.
     .topToolbar(TopToolbar(film.title))
   }
+}
+
+/// A film's feature as the player plays it: the HLS ladder once Oxy has made it, the stored file behind it, its subtitle tracks and its
+/// intro to skip. The phone's and the web's page and a TV's player (`TVFilm.tv.bloom`) play it.
+public func filmVideoSource(_ film: CatalogFilmDetail) -> WatchVideoSource {
+  let stream = film.video.hlsUrl ?? film.video.url
+  return WatchVideoSource(
+    postId: film.id,
+    mediaIndex: 0,
+    url: stream,
+    fallback: stream != film.video.url ? film.video.url : none,
+    poster: film.backdrop?.url ?? film.video.posterUrl,
+    durationSec: film.video.durationSec,
+    // Its subtitle tracks: Bloom's player offers them (the CC button, the Captions menu), served by Mention as WebVTT.
+    captions: film.subtitles.map { track in VideoCaption(url: track.url, lang: track.language, label: track.label) },
+    // Its opening titles, when both ends are known: Bloom's player offers Skip intro while they play and seeks to their end.
+    skipRanges: filmSkipRanges(film.intro),
+  )
+}
+
+/// The warning over a film with graphic content, its age first ("18+ · Graphic content").
+public func filmWarning(_ film: CatalogFilmDetail) -> String {
+  String(localized: "watch.films.graphicContent", args: ["age": film.ageRating ?? "18"], defaultValue: "{age}+ · Graphic content")
 }

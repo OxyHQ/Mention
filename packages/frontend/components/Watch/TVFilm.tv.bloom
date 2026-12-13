@@ -1,0 +1,286 @@
+// A catalog film on a TV (docs/film-catalog.md, Bloom's docs/tv.mdx §6), the TV bundle's alone (`.tv.bloom`): its page at
+// `/watch/<slug>` and its player at `/watch/<slug>?t=<seconds>`, from the catalog's read (`readFilm`) and the pieces the phone's page
+// and cards draw (`FilmBillboard`, `filmVideoSource`, `filmWarning`, `FilmAbout`, `WatchPlayer`).
+//
+// The page: the film's art across the screen under its shades, and at its foot, inside the TV's safe area, the title logo (else the
+// title set large), its details (year, length, age rating, genres), the credit line (who holds its rights, and the license), the
+// synopsis, how far the reader got (a resume bar and the time left) when they stopped part way (where this session left it, else where
+// the server keeps it), Resume, Play and About (the phone's About sheet), and More like this (the catalog's films sharing its genres).
+// The buttons are a TV's: subtle until the focus fills one. The focus starts on Resume, else Play; Back leaves.
+//
+// The player: the film across the screen in Bloom's TV player, whose chrome's Captions menu offers its subtitles, starting where the
+// address says; WatchPlayer keeps where the reader is (`WatchProgress`). A film with graphic content asks first, its warning and Play or
+// Cancel, and nothing of it is requested until Play; Back from the player comes back to the page.
+
+import Core
+import Media
+import MediaParts
+import MentionTypes
+import Profile
+import Session
+
+/// The synopsis's measure on a TV, in points: under half of a 960-point screen.
+let TV_FILM_TEXT = 440.0
+/// The resume bar's length on a film page, in points.
+let TV_FILM_PROGRESS = 200.0
+
+/// Where the reader picks the film up again: where this session left it, else where the server keeps it (`kept`); none from the start
+/// (too early to count, or finished).
+@MainActor
+func tvFilmResume(_ film: CatalogFilmDetail, kept: WatchSpot?) -> Double? {
+  let length = film.video.durationSec ?? film.runtimeMinutes * 60.0
+  let stopped = WatchProgress.shared.resumeSeconds(
+    film.id,
+    mediaIndex: 0,
+    hydrated: kept?.position,
+    hydratedIndex: kept?.mediaIndex,
+  )
+  return stopped.flatMap { mediaResumePoint($0, duration: length) }
+}
+
+/// What the page says where it has no film: not in the reader's country, not there, or not read (with a retry).
+func tvFilmUnavailable(_ read: FilmRead, retry: () -> Void) -> View {
+  ZStack {
+    switch read {
+    case let .blocked(title):
+      EmptyState(
+        String(
+          localized: "watch.films.blocked",
+          defaultValue: "This film isn’t available in your country",
+        ),
+      )
+      .description(title)
+    case .failed:
+      EmptyState(String(localized: "videos.load_failed", defaultValue: "Couldn’t load videos"))
+      .action(Button(String.common(.retry)).tint(.neutral).defaultFocus().onPress { retry() })
+    default:
+      EmptyState(String(localized: "watch.films.missing", defaultValue: "Film unavailable"))
+    }
+  }
+  .alignment(.center)
+  .frame(width: .full, height: .full)
+}
+
+/// A film's page on a TV. `onPlace` opens an address (Play, Resume).
+public struct TVFilmScreen: View {
+  public let slug: String
+  public let onPlace: (String) -> Void
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  @State private var read: FilmRead? = none
+  /// Where the server keeps the reader's place in the film (signed in).
+  @State private var kept: WatchSpot? = none
+  @State private var about = false
+  /// The catalog, for More like this.
+  @State private var catalog: FilmCatalogResponse? = none
+  /// The buttons take the focus once the film is read: the route swaps this page and the player in one screen (`@reuse`), so neither
+  /// opening it from the player's Back nor its first draw is a new screen the TV host would focus.
+  @State private var focusButtons = false
+
+  func load() async {
+    read = none
+    kept = none
+    let result = await readFilm(client, slug, language: locale.identifier)
+    if case let .film(film) = result {
+      if session.signedIn { kept = await readWatchSpot(client, film.id) }
+    }
+    read = result
+    focusButtons = true
+    catalog = await readFilmCatalog(client, language: locale.identifier)
+  }
+
+  /// How far the reader got: the resume bar and the time left.
+  func progress(_ film: CatalogFilmDetail, _ from: Double) -> View {
+    let length = film.video.durationSec ?? film.runtimeMinutes * 60.0
+    let left = max(1, Int((length - from) / 60.0))
+    HStack(alignment: .center, spacing: .sm) {
+      ResumeBar(position: from, duration: length).frame(width: TV_FILM_PROGRESS)
+      Text(String(localized: "watch.films.left", args: ["time": filmLength(left)], defaultValue: "{time} left")).font(.caption1).foreground(.muted)
+    }
+  }
+
+  /// The one line its license asks for under its title: who holds its rights, and the license.
+  func creditLine(_ film: CatalogFilmDetail) -> View {
+    Text("\(film.rightsHolder) · \(film.license.name)").font(.sm).foreground(.muted).lines(1)
+  }
+
+  func page(_ film: CatalogFilmDetail) -> View {
+    let resume = tvFilmResume(film, kept: kept)
+    let card = catalogFilm(film)
+    let like = filmsLike(catalog, card)
+    FilmBillboard(film: card, safeArea: true) {
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(filmDetailsLine(card)).font(.sm).weight(.semibold).foreground(.foreground).lines(1)
+        creditLine(film)
+      }
+      Text(film.synopsis)
+      .font(.body2)
+      .foreground(.foreground)
+      .lines(like.isEmpty ? 3 : 2)
+      .frame(maxWidth: TV_FILM_TEXT)
+      if let from = resume { progress(film, from) }
+      HStack(alignment: .center, spacing: .sm) {
+        if let from = resume {
+          Button(Icon(.play), Text(String(localized: "watch.films.resume", defaultValue: "Resume")))
+          .style(.subtle)
+          .tint(.neutral)
+          .defaultFocus()
+          .onPress { onPlace(filmPlayAddress(film.slug, from: from)) }
+        }
+        Button(Icon(.play), Text(String(localized: "watch.films.play", defaultValue: "Play")))
+        .style(.subtle)
+        .tint(.neutral)
+        .defaultFocus(resume == none)
+        .onPress { onPlace(filmPlayAddress(film.slug, from: 0)) }
+        Button(
+          Icon(.information),
+          Text(String(localized: "watch.films.about", defaultValue: "About")),
+        )
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { about = true }
+      }
+      .focusSection()
+      .focused($focusButtons)
+      TVFilmShelf(
+        title: String(localized: "watch.films.moreLikeThis", defaultValue: "More like this"),
+        films: like,
+        loading: false,
+        onPlace: { path in onPlace(path) },
+      )
+    }
+    .frame(width: .full, height: .full)
+    .sheet(
+      about,
+      {
+        BottomSheet { FilmAbout(film: film) }
+        .label(String(localized: "watch.films.about", defaultValue: "About"))
+      },
+      { onDismiss: { about = false } },
+    )
+  }
+
+  public var body: some View {
+    ZStack {
+      if let current = read {
+        switch current {
+        case let .film(film):
+          page(film)
+        default:
+          tvFilmUnavailable(current, retry: { Task { await load() } })
+        }
+      } else {
+        Skeleton("box").frame(width: .full, height: .full)
+      }
+    }
+    .frame(width: .full, height: .full)
+    .colorScope(.dark)
+    .task(id: "\(slug)|\(locale.identifier)") { await load() }
+  }
+}
+
+/// A film playing on a TV, from `from` seconds. `onBack` leaves (Cancel at its warning).
+public struct TVFilmPlayer: View {
+  public let slug: String
+  public let from: Int
+  public let onBack: () -> Void
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  private let state = WatchState.shared
+  @State private var read: FilmRead? = none
+  /// The reader said Play at the warning of a film with graphic content: this page's alone, so another visit asks again.
+  @State private var revealed = false
+  /// The warning's Play takes the focus as it is drawn (the page and the player share one screen: no new screen the host would focus).
+  @State private var focusPlay = false
+
+  func load() async {
+    read = none
+    let result = await readFilm(client, slug, language: locale.identifier)
+    if case let .film(film) = result { state.begin(film.id, at: Double(from)) }
+    read = result
+    focusPlay = true
+  }
+
+  /// What the TV's chrome says of it: its title, then its year, length and genre, with its poster.
+  func playing(_ film: CatalogFilmDetail) -> VideoNowPlaying {
+    let art = film.poster ?? film.backdrop
+    return VideoNowPlaying(
+      title: filmMeta(catalogFilm(film)),
+      artist: film.title,
+      artwork: art.map { $0.thumbUrl ?? $0.url },
+    )
+  }
+
+  /// A film with graphic content, before it plays: its warning, and Play (the focus) or Cancel.
+  func warning(_ film: CatalogFilmDetail) -> View {
+    ZStack {
+      VStack(alignment: .center, spacing: .md) {
+        Icon(.eyeOff).size(.lg).foreground(.foreground)
+        Text(filmWarning(film))
+        .font(.title3)
+        .weight(.semibold)
+        .foreground(.foreground)
+        .textAlign(.center)
+        Text(
+          String(
+            localized: "watch.films.graphicContentAsk",
+            defaultValue: "This film shows graphic content. Do you want to watch it?",
+          ),
+        )
+        .font(.body2)
+        .foreground(.muted)
+        .textAlign(.center)
+        .frame(maxWidth: TV_FILM_TEXT)
+        HStack(alignment: .center, spacing: .sm) {
+          Button(Icon(.play), Text(String(localized: "watch.films.play", defaultValue: "Play")))
+          .style(.subtle)
+          .tint(.neutral)
+          .defaultFocus()
+          .focused($focusPlay)
+          .onPress { revealed = true }
+          Button(String.common(.cancel)).style(.subtle).tint(.neutral).onPress { onBack() }
+        }
+        .focusSection()
+      }
+    }
+    .alignment(.center)
+    .frame(width: .full, height: .full)
+  }
+
+  func player(_ film: CatalogFilmDetail) -> View {
+    HStack(alignment: .center, spacing: .none) {
+      WatchPlayer(
+        video: filmVideoSource(film),
+        rounded: false,
+        nowPlaying: playing(film),
+        letterbox: false,
+      )
+      .grow()
+      .shrink(.normal)
+      .defaultFocus()
+    }
+    .frame(width: .full, height: .full)
+  }
+
+  public var body: some View {
+    ZStack {
+      if let current = read {
+        switch current {
+        case let .film(film):
+          if film.sensitiveContent == true && !revealed { warning(film) } else { player(film) }
+        default:
+          tvFilmUnavailable(current, retry: { Task { await load() } })
+        }
+      } else {
+        Skeleton("box").frame(width: .full, height: .full)
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+    .colorScope(.dark)
+    .task(id: "\(slug)|\(from)|\(locale.identifier)") { await load() }
+  }
+}

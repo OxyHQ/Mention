@@ -4752,7 +4752,8 @@
       "loop": "Ulangi",
       "sleepTimer": "Timer tidur",
       "endOfVideo": "Akhir video",
-      "skipIntro": "Lewati intro"
+      "skipIntro": "Lewati intro",
+      "audio": "Audio"
     },
     "transcript": {
       "title": "Transkrip",
@@ -4813,7 +4814,13 @@
       "about": "Tentang",
       "credit": "Kredit",
       "subtitles": "Subtitle",
-      "ageRating": "Rating usia: {{rating}}+"
+      "ageRating": "Rating usia: {{rating}}+",
+      "resume": "Lanjutkan",
+      "documentaries": "Dokumenter",
+      "graphicContentAsk": "Film ini menampilkan konten grafis. Apakah Anda ingin menontonnya?",
+      "moreInfo": "Info selengkapnya",
+      "moreLikeThis": "Serupa dengan ini",
+      "left": "Sisa {{time}}"
     },
     "title": "Watch",
     "tabs": {

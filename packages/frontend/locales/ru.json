@@ -4864,7 +4864,8 @@
       "loop": "Повтор",
       "sleepTimer": "Таймер сна",
       "endOfVideo": "В конце видео",
-      "skipIntro": "Пропустить заставку"
+      "skipIntro": "Пропустить заставку",
+      "audio": "Звук"
     },
     "transcript": {
       "title": "Расшифровка",
@@ -4925,7 +4926,13 @@
       "about": "О фильме",
       "credit": "Авторы",
       "subtitles": "Субтитры",
-      "ageRating": "Возрастное ограничение: {{rating}}+"
+      "ageRating": "Возрастное ограничение: {{rating}}+",
+      "resume": "Продолжить",
+      "documentaries": "Документальные фильмы",
+      "graphicContentAsk": "В этом фильме есть шокирующие сцены. Хотите посмотреть?",
+      "moreInfo": "Подробнее",
+      "moreLikeThis": "Похожие",
+      "left": "Осталось {{time}}"
     },
     "title": "Watch",
     "tabs": {

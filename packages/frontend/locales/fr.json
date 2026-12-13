@@ -4808,7 +4808,8 @@
       "loop": "Lire en boucle",
       "sleepTimer": "Minuteur de mise en veille",
       "endOfVideo": "Fin de la vidéo",
-      "skipIntro": "Passer l'intro"
+      "skipIntro": "Passer l'intro",
+      "audio": "Audio"
     },
     "transcript": {
       "title": "Transcription",
@@ -4869,7 +4870,13 @@
       "about": "À propos",
       "credit": "Crédits",
       "subtitles": "Sous-titres",
-      "ageRating": "Classification : {{rating}}+"
+      "ageRating": "Classification : {{rating}}+",
+      "resume": "Reprendre",
+      "documentaries": "Documentaires",
+      "graphicContentAsk": "Ce film montre des images choquantes. Voulez-vous le regarder ?",
+      "moreInfo": "Plus d’infos",
+      "moreLikeThis": "Titres similaires",
+      "left": "{{time}} restantes"
     },
     "title": "Watch",
     "tabs": {
