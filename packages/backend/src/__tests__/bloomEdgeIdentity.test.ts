@@ -6,13 +6,15 @@ import { bloomEdgeIdentity, sameKey } from '../middleware/bloomEdgeIdentity';
 import { hashedIpKey } from '../utils/ipKey';
 
 const KEY = 'k'.repeat(40);
+/** The zones' own proof for `CF-IPCountry`, never the Worker's key. */
+const ORIGIN = 'o'.repeat(40);
 const CRAWLER = 'x-verified-bot';
 
 /** An app shaped like `createApp`'s head: trust proxy, then the edge identity, then a reader of what it set. */
-function appWith(key: string | undefined) {
+function appWith(key: string | undefined, originKey: string | undefined) {
   const app = express();
   app.set('trust proxy', oxyTrustProxy);
-  app.use(bloomEdgeIdentity(key, CRAWLER));
+  app.use(bloomEdgeIdentity(key, CRAWLER, originKey));
   app.get('/probe', (req: Request, res) => {
     res.json({
       ip: req.ip,
@@ -30,8 +32,12 @@ function appWith(key: string | undefined) {
   return app;
 }
 
-async function probe(key: string | undefined, headers: Record<string, string>) {
-  let call = request(appWith(key)).get('/probe');
+async function probe(
+  key: string | undefined,
+  headers: Record<string, string>,
+  originKey: string | null = ORIGIN,
+) {
+  let call = request(appWith(key, originKey ?? undefined)).get('/probe');
   for (const [name, value] of Object.entries(headers)) call = call.set(name, value);
   const response = await call.expect(200);
   return response.body as Record<string, unknown>;
@@ -54,14 +60,14 @@ describe('the Bloom edge identity', () => {
     const untrusted = await probe(KEY, {
       'X-Bloom-Client-Country': 'ES',
       'CF-IPCountry': 'US',
-      'X-Cloudflare-Origin-Key': KEY,
+      'X-Cloudflare-Origin-Key': ORIGIN,
     });
     expect(untrusted.country).toBe('US');
     expect(untrusted.clientCountry).toBeNull();
   });
 
   it("keeps Cloudflare's country only on a request that proves it crossed the zone", async () => {
-    const proven = await probe(KEY, { 'CF-IPCountry': 'US', 'X-Cloudflare-Origin-Key': KEY });
+    const proven = await probe(KEY, { 'CF-IPCountry': 'US', 'X-Cloudflare-Origin-Key': ORIGIN });
     expect(proven.country).toBe('US');
     // The proof never travels further than this middleware.
     expect(proven.zoneProof).toBeNull();
@@ -74,9 +80,13 @@ describe('the Bloom edge identity', () => {
     });
     expect(forged.country).toBeNull();
     expect(forged.zoneProof).toBeNull();
-    // With no key configured nothing can prove it.
+    // The Worker's key is no proof of the zone: each key proves one thing.
     expect(
-      (await probe(undefined, { 'CF-IPCountry': 'US', 'X-Cloudflare-Origin-Key': KEY })).country,
+      (await probe(KEY, { 'CF-IPCountry': 'US', 'X-Cloudflare-Origin-Key': KEY })).country,
+    ).toBeNull();
+    // With no zone key configured nothing can prove it.
+    expect(
+      (await probe(KEY, { 'CF-IPCountry': 'US', 'X-Cloudflare-Origin-Key': ORIGIN }, null)).country,
     ).toBeNull();
   });
 

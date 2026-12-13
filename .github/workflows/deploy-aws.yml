@@ -255,6 +255,18 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bash .github/scripts/sync-bloom-edge-key.sh
 
+      # ORIGIN_COUNTRY_KEY (below): the proof Cloudflare's Transform Rules add on the API hosts, so the backend believes
+      # CF-IPCountry only from a request that crossed our zones (middleware/bloomEdgeIdentity.ts). Made once with the
+      # rules on mention.org and mention.earth (sync-origin-country-key.sh; masked, never printed). It never fails a
+      # release: without the token's Zone -> Transform Rules: Edit it changes nothing and warns, and the parameter is
+      # named in the task definition only once it exists (`bound`).
+      - name: Give the backend and the zones their country proof
+        id: origin_country
+        if: steps.current_release.outputs.current == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: bash .github/scripts/sync-origin-country-key.sh
+
       - name: Register immutable task definition and deploy
         if: steps.current_release.outputs.current == 'true'
         env:
@@ -346,6 +358,7 @@ jobs:
           # definition can change it: a change is a reviewed code change. The names
           # that used to be here are in TASK_ENV_REMOVALS below, because the render
           # derives from the LIVE definition and would otherwise carry them forward.
+          ORIGIN_COUNTRY_KEY_BOUND: ${{ steps.origin_country.outputs.bound }}
           TASK_ENV_OVERRIDES_JSON: '{"NODE_ENV":"production"}'
           # A standing absence assertion: every revision is derived from the
           # live one, so merely stopping the GitHub-to-SSM sync would otherwise
@@ -527,6 +540,12 @@ jobs:
         # in oxy-infra because the deploy role intentionally lacks ELB access.
         run: |
           set -euo pipefail
+          # ORIGIN_COUNTRY_KEY joins the secrets once its parameter exists (the step above says so); a task that
+          # names a parameter that does not exist cannot start. The render carries it forward after that.
+          if [[ "$ORIGIN_COUNTRY_KEY_BOUND" == true ]]; then
+            TASK_SECRET_OVERRIDES_JSON="$(jq -c '. + {"ORIGIN_COUNTRY_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/ORIGIN_COUNTRY_KEY"}' <<<"$TASK_SECRET_OVERRIDES_JSON")"
+            export TASK_SECRET_OVERRIDES_JSON
+          fi
           bash .github/scripts/deploy-ecs-image.sh
 
       # The read-only mention.org ActivityPub identity runs the SAME image

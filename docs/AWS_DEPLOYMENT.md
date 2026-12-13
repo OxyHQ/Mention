@@ -272,6 +272,27 @@ One value has more than one home, and a rotation writes all of them first:
 
 - `MENTION_SHELL_ACCESS_KEY` is also the shell Worker's key (above).
 
+Two keys are made by the releases themselves, once, because the deploy role may
+write SSM but not read it: each exists only at the moment it is made, so its
+other homes are written then, from the same value, and a rotation is the
+parameter's owner deleting it (the next release writes a new one everywhere).
+
+- `BLOOM_EDGE_KEY`, with the production Bloom Worker's copy
+  (`.github/scripts/sync-bloom-edge-key.sh`, docs/seo.md).
+- `ORIGIN_COUNTRY_KEY`, the proof that a request crossed Mention's zones, with a
+  request-header Transform Rule on each zone's API host (`api.mention.org`,
+  `api.mention.earth`; phase `http_request_late_transform`, ref
+  `mention_origin_country_key`) that sets `X-Cloudflare-Origin-Key` to it,
+  replacing anything a client sent (`.github/scripts/sync-origin-country-key.sh`).
+  The backend believes `CF-IPCountry` only with it
+  (`middleware/bloomEdgeIdentity.ts`), because the origin admits every Cloudflare
+  customer's addresses. The script needs the CI token's Zone → Transform Rules:
+  Edit (oxy-infra, "Cloudflare: the CI token"); without it the step changes
+  nothing and warns, and the reader's country stays unknown. The rule is added to
+  each zone's existing ruleset (POST, or a PATCH of its own rule), never a PUT
+  over the zone's other rules. The parameter joins the task definition only once
+  it exists (the step's `bound` output).
+
 `MENTION_MCP_JWT_SECRET` is read by the backend only, from `/oxy/mention/`; the
 MCP service binds no secret.
 

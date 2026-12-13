@@ -244,11 +244,20 @@ const environmentSchema = z
      * request that presents it (`X-Bloom-Edge-Key`) is the Worker's, so its
      * `X-Bloom-Client-IP` and `X-Bloom-Verified-Bot` are the reader's address and
      * the edge's verdict for the reader (`middleware/bloomEdgeIdentity.ts`).
-     * The zone's Transform Rule presents the same key as `X-Cloudflare-Origin-Key`
-     * on the API hosts, the proof that makes `CF-IPCountry` count. Unset, those
-     * headers are always dropped and the reader's country is unknown.
+     * Unset, those headers are always dropped.
      */
     BLOOM_EDGE_KEY: optionalString(32),
+    /**
+     * The proof that a request crossed Mention's own Cloudflare zones: a
+     * request-header Transform Rule on the API hosts sets it as
+     * `X-Cloudflare-Origin-Key` (replacing anything a client sent), and only then
+     * does `CF-IPCountry` count (`middleware/bloomEdgeIdentity.ts`). Its own key,
+     * never the Worker's: a value in zone rules is readable from the dashboard, and
+     * it proves nothing but the zone. Made once by CI with the rules
+     * (`.github/scripts/sync-origin-country-key.sh`). Unset, the reader's country
+     * is unknown.
+     */
+    ORIGIN_COUNTRY_KEY: optionalString(32),
     /** Root secret for the HMAC subkeys that sign HLS segments and GIF proxy URLs. */
     MENTION_PRIVATE_KEY: optionalString(),
     /**
@@ -937,6 +946,8 @@ export const config = {
     shellAccessKey: environment.MENTION_SHELL_ACCESS_KEY,
     /** The Bloom edge Worker's key (`BLOOM_EDGE_KEY`); see `middleware/bloomEdgeIdentity.ts`. */
     bloomEdgeKey: environment.BLOOM_EDGE_KEY,
+    /** The zones' proof for `CF-IPCountry` (`ORIGIN_COUNTRY_KEY`); see `middleware/bloomEdgeIdentity.ts`. */
+    originCountryKey: environment.ORIGIN_COUNTRY_KEY,
     apiOrigin: environment.MENTION_API_ORIGIN,
     /** More origins of this same API (`MENTION_API_ALIAS_ORIGINS`), for the CSP. */
     apiAliasOrigins: aliasOriginsOf(

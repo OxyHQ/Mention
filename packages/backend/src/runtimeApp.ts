@@ -61,6 +61,7 @@ export function createRuntimeApp(activity?: RequestHandler) {
       edgeIdentity: bloomEdgeIdentity(
         config.web.bloomEdgeKey,
         config.federation.crawlerSignalHeader,
+        config.web.originCountryKey,
       ),
       activity,
       requestObservability,

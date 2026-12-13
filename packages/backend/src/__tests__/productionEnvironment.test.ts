@@ -41,6 +41,7 @@ describe('the environment the backend reads', () => {
         'META_GRAPH_ACCESS_TOKEN',
         'META_IG_BUSINESS_ACCOUNT_ID',
         'NODE_ENV',
+        'ORIGIN_COUNTRY_KEY',
         'OXY_SERVICE_API_KEY',
         'OXY_SERVICE_API_SECRET',
         'PORT',
