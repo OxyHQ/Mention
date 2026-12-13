@@ -904,6 +904,27 @@ describe('FeedEngine — filtered chronological pagination', () => {
     };
   }
 
+  it('resumes across a gap in one chronological source without skipping posts of another', async () => {
+    const def = timeline([makePost(8), makePost(3)]);
+    registry.register({
+      id: 'sparse',
+      kind: 'source',
+      userComposable: false,
+      gather: async (ctx) => {
+        if (ctx.cursor) return [makePost(4)];
+        ctx.onScanLimit?.(makePost(5));
+        return [];
+      },
+    });
+    def.sources.push({ module: 'sparse', enabled: true });
+    const first = await engine.run(def, {}, { limit: 3 });
+    expect(first.items.map((post) => post.id)).toEqual([id(8)]);
+    expect(parseChronoCursor(first.nextCursor)?.id).toBe(id(5));
+    const second = await engine.run(def, {}, { limit: 3, cursor: first.nextCursor });
+    expect(second.items.map((post) => post.id)).toEqual([id(4), id(3)]);
+    expect(second.hasMore).toBe(false);
+  });
+
   it('fills past rejected windows and continues from the raw scan without skips', async () => {
     const posts = Array.from({ length: 9 }, (_, n) =>
       makePost(9 - n, {

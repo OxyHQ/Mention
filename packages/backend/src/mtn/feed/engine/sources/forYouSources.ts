@@ -16,14 +16,14 @@ import { getDb } from '../../../../db/postgres';
 import { accountListMembers, posts } from '../../../../db/schema';
 import { assemblePostRecords } from '../../../../db/posts/postRepository';
 import { followedAuthorsSql } from '../../../../utils/postAuthorship';
-import { topicInWindowSql, topicSlugSql } from '../../../../utils/postTopicMatch';
+import { topicInWindowSql, topicPostIds } from '../../../../utils/postTopicMatch';
 import {
   followedCommunitiesSql,
   notCollapsedCrosspostSql,
   videoPostSql,
 } from '../../../../utils/feedQueryBuilder';
 import { chronoCursorSql, chronoOrderBy } from '../../CursorBuilder';
-import { parseChronoCursor } from '../../../../utils/chronoCursor';
+import { chronoKeyset, parseChronoCursor } from '../../../../utils/chronoCursor';
 import { fetchWithRecencyFallback } from '../../../../utils/feedUtils';
 import { logger } from '../../../../utils/logger';
 import { canViewList, loadListVisibility } from '../../../../services/accounts/listAccess';
@@ -243,11 +243,8 @@ async function gatherTopicTimeline(
   cap: number,
 ): Promise<CandidatePost[]> {
   const db = getDb();
-  const scope = and(
-    eq(posts.visibility, 'public'),
-    eq(posts.status, 'published'),
-    await chronoCursorSql(ctx.cursor),
-  );
+  const publicPost = and(eq(posts.visibility, 'public'), eq(posts.status, 'published'));
+  const scope = and(publicPost, await chronoCursorSql(ctx.cursor));
   // Read the exact next prefix of post_public_chrono_v1. Apply the keyset
   // inside the limit so a deep page costs the same as the first one.
   const recent = db
@@ -271,18 +268,68 @@ async function gatherTopicTimeline(
     .limit(cap);
   if (rows.length === cap) return assemblePostRecords(rows, db);
 
-  // Sparse or absent topic. Seek by name/GIN instead of scanning successively
-  // older windows. Rebuild the whole page so both paths keep identical order.
-  return fetchChrono(
-    [
-      topicSlugSql(slug),
-      eq(posts.visibility, 'public'),
-      eq(posts.status, 'published'),
-      notCollapsedCrosspostSql(),
-    ],
-    ctx.cursor,
-    cap,
-  );
+  // Check cardinality without sorting or joining the history. An exhausted
+  // index probe gives the complete set of ids even for very old topics.
+  // Never run the unbounded historical semi-join on a sparse *recent* page:
+  // a popular historical topic can have no recent posts at all.
+  const probeLimit = 256 + 1;
+  const probe = await topicPostIds(slug).limit(probeLimit);
+  const match = topicInWindowSql(slug, posts.id, posts.classificationTopics);
+  if (probe.length < probeLimit) {
+    if (!probe.length) return [];
+    const sparse = await db
+      .select()
+      .from(posts)
+      .where(
+        and(
+          scope,
+          notCollapsedCrosspostSql(),
+          inArray(
+            posts.id,
+            probe.map((row) => row.id),
+          ),
+          match,
+        ),
+      )
+      .orderBy(...chronoOrderBy())
+      .limit(cap);
+    return assemblePostRecords(sparse, db);
+  }
+
+  // Seek successive bounded ranges on the public chronology. Look up the
+  // far edge using just the index. The engine can resume even across a gap
+  // with no hits. Never use a topic match as a proxy for the scan boundary.
+  let range = scope;
+  const collected: (typeof posts.$inferSelect)[] = [];
+  const deadline = performance.now() + 1800;
+  const maxRanges = 12;
+  const rangeSize = 16384;
+  for (let step = 0; step < maxRanges; step++) {
+    const [edge] = await db
+      .select({ id: posts.id, createdAt: posts.createdAt })
+      .from(posts)
+      .where(range)
+      .orderBy(...chronoOrderBy())
+      .offset(rangeSize - 1)
+      .limit(1);
+    const lower = edge
+      ? sql`(${posts.createdAt}, ${posts.id}) >= (${edge.createdAt.toISOString()}::timestamptz, ${edge.id}::text)`
+      : undefined;
+    const batch = await db
+      .select()
+      .from(posts)
+      .where(and(range, lower, notCollapsedCrosspostSql(), match))
+      .orderBy(...chronoOrderBy())
+      .limit(cap - collected.length);
+    collected.push(...batch);
+    if (!edge || collected.length >= cap) break;
+    if (step + 1 === maxRanges || performance.now() >= deadline) {
+      ctx.onScanLimit?.(edge);
+      break;
+    }
+    range = and(publicPost, chronoKeyset(posts, edge));
+  }
+  return assemblePostRecords(collected, db);
 }
 
 /**

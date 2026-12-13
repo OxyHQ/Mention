@@ -33,7 +33,7 @@ export async function rememberPublicPage(
 
 /**
  * Keep the leading fifth even when a story warrants a place on both tabs.
- * Promote alternatives from at most one more page of screened candidates.
+ * Promote alternatives from at most two more pages of screened candidates.
  * Stable within each group. Deferred posts keep their score and stay pending.
  */
 export function deferOverlap(
@@ -44,11 +44,11 @@ export function deferOverlap(
   if (!ids.length || posts.length <= limit) return posts;
   const seen = new Set(ids);
   const keep = Math.ceil(limit / 5);
-  const window = posts.slice(keep, limit * 2);
+  const window = posts.slice(keep, limit * 3);
   return [
     ...posts.slice(0, keep),
     ...window.filter((post) => !seen.has(post.id)),
     ...window.filter((post) => seen.has(post.id)),
-    ...posts.slice(limit * 2),
+    ...posts.slice(limit * 3),
   ];
 }

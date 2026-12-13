@@ -3,7 +3,7 @@ import {
   eligibleSocialActors,
   eligibleSocialPostIds,
 } from '../../../services/feed/socialFeedEvidence';
-import { encodeChronoCursor } from '../../../utils/chronoCursor';
+import { encodeChronoCursor, type ChronoAnchor } from '../../../utils/chronoCursor';
 import { eligibleActivitySubscriptionAuthors } from '../../../services/notifications/activitySubscriptionInterest';
 import { activitySubscriptionMatches } from '../activitySubscriptionMatches';
 /**
@@ -137,7 +137,7 @@ export async function sliceTopWindow(
   }
 }
 
-function compareChronological(a: CandidatePost, b: CandidatePost): number {
+function compareChronological(a: ChronoAnchor, b: ChronoAnchor): number {
   const delta = new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
   return delta || b.id.localeCompare(a.id);
 }
@@ -568,9 +568,16 @@ export class FeedEngine {
     limit: number,
     measureOnly: boolean,
     session?: RankedFeedSession,
-  ): Promise<{ pool: CandidatePost[]; scanned: CandidatePost[]; hasMore: boolean }> {
+  ): Promise<{
+    pool: CandidatePost[];
+    scanned: CandidatePost[];
+    hasMore: boolean;
+    scanLimit?: ChronoAnchor;
+  }> {
     const cap = session ? Math.max(10, limit) : this.sourceCap(definition.mode, exec, limit);
 
+    const boundaries: ChronoAnchor[] = [];
+    if (ctx.chronological) ctx = { ...ctx, onScanLimit: (edge) => boundaries.push(edge) };
     const enabledSources = definition.sources.filter((ref) => ref.enabled);
     const results = await Promise.allSettled(
       enabledSources.map((ref, index) => {
@@ -694,7 +701,12 @@ export class FeedEngine {
       viewerPreferenceFor(definition, ctx),
     ]);
     const chronological = definition.mode === 'chronological' && !exec.ordered;
-    const scanned = chronological ? raw.sort(compareChronological).slice(0, cap - 1) : raw;
+    // A merge can only consume the range every source has finished.
+    // The usual overfetch takes precedence if it ends that range earlier.
+    const edge = boundaries.sort(compareChronological)[0];
+    const covered = edge ? raw.filter((post) => compareChronological(post, edge) <= 0) : raw;
+    const scanned = chronological ? covered.sort(compareChronological).slice(0, cap - 1) : raw;
+    const scanLimit = covered.length < cap ? edge : undefined;
     const scannedIds = chronological ? new Set(scanned.map((post) => post.id)) : undefined;
     const cursorExcluded = new Set(ScoreCursor.parse(ctx.cursor)?.excludeIds ?? []);
 
@@ -833,7 +845,8 @@ export class FeedEngine {
     return {
       pool: Array.from(merged.values()),
       scanned,
-      hasMore: chronological && raw.length >= cap,
+      hasMore: chronological && (covered.length >= cap || !!edge),
+      scanLimit,
     };
   }
 
@@ -964,6 +977,9 @@ export class FeedEngine {
     // two pages at once and only refill if screening left less than one
     // page (or the minimum selection window for a small request).
     const target = exec.preScored ? Math.max(10, limit) : limit * 3;
+    // A localized first page may be competing with two other tabs for
+    // the same authors. Give it another page of alternatives in this read.
+    const pages = !cursor && ctx.viewerBaseLanguages?.length && ctx.seenPostIdsPrefetch ? 3 : 2;
     for (let scan = 0; scan < 2 && candidates.length < target; scan += 1) {
       if (exhausted()) {
         if (
@@ -993,7 +1009,7 @@ export class FeedEngine {
           activeDefinition(),
           ctx,
           exec,
-          exec.preScored ? 2 * limit : limit,
+          exec.preScored ? pages * limit : limit,
           measureOnly,
           state,
         );
@@ -1734,14 +1750,14 @@ export class FeedEngine {
       // visible row fits, consume the full raw watermark (including rejects).
       const last = deferred
         ? accepted[accepted.length - 1]
-        : result.scanned[result.scanned.length - 1];
+        : (result.scanLimit ?? result.scanned[result.scanned.length - 1]);
       const next = last ? encodeChronoCursor(last.createdAt, last.id) : undefined;
       if (!next || !didCursorAdvance(next, scanCursor)) {
         hasMore = false;
         break;
       }
       scanCursor = next;
-      if (!hasMore || accepted.length >= limit) break;
+      if (result.scanLimit || !hasMore || accepted.length >= limit) break;
     }
     return this.finalizeChronological(ctx, exec, accepted, cursor, limit, {
       hasMore,

@@ -953,11 +953,14 @@ function exploreFinalScoreSql(now: Date, relevance: SQL, negativeTopic: SQL): SQ
  */
 function exploreWindow(db: DatabaseOrTransaction, asOf: number, extended: boolean): SQL {
   const day = MtnConfig.feed.trendingWindowMs;
-  const bounds = [0, 1, 2, 3, 4, 5, 6].map((step) => asOf - (step * day) / 6);
-  // Localized sessions can run out of new authors within a single day.
-  // Reserve two ranges for the rest of Home's discovery horizon. Existing
-  // decay and the reader's language and safety predicates still apply.
-  if (extended) bounds.push(asOf - 2 * day, asOf - MtnConfig.feed.candidateSources.recencyWindowMs);
+  // Take smaller samples across the older days too. One sample per
+  // day always lands at the same local hour and misses whole communities.
+  const horizon = extended ? MtnConfig.feed.candidateSources.recencyWindowMs : day;
+  const count = Math.ceil((6 * horizon) / day);
+  const bounds = Array.from(
+    { length: count + 1 },
+    (_, i) => asOf - Math.min(horizon, (i * day) / 6),
+  );
   const band = (i: number) =>
     db
       .select({ id: posts.id })
@@ -972,7 +975,7 @@ function exploreWindow(db: DatabaseOrTransaction, asOf: number, extended: boolea
         ),
       )
       .orderBy(...chronoOrderBy())
-      .limit(512);
+      .limit(i < 6 ? 512 : 192);
   const ids = unionAll(band(0), band(1), ...bounds.slice(3).map((_, i) => band(i + 2)));
   return sql`${posts.id} = any(array(${ids}))`;
 }

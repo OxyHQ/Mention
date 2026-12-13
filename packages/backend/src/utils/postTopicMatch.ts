@@ -35,23 +35,26 @@ export function normalizeTopicSlug(slug: string): string {
  *
  * Each branch can use its own index before the caller orders or paginates posts.
  * A correlated EXISTS OR array predicate can instead walk the whole chronological
- * index when a topic is rare or absent. UNION removes duplicate identities when a
- * post carries both forms; the caller still owns visibility and cursor filters.
+ * index when a topic is rare or absent. The IN predicate handles a post carrying
+ * both forms. UNION ALL lets a bounded probe stop without a global sort.
  */
 export function topicSlugSql(slug: string): SQL {
+  return inArray(posts.id, topicPostIds(slug));
+}
+
+export function topicPostIds(slug: string) {
   const normalized = normalizeTopicSlug(slug);
   const topicPosts = alias(posts, 'topic_match_posts');
-  const matchingIds = getDb()
+  return getDb()
     .select({ id: postClassificationTopicRefs.postId })
     .from(postClassificationTopicRefs)
     .where(eq(postClassificationTopicRefs.name, normalized))
-    .union(
+    .unionAll(
       getDb()
         .select({ id: topicPosts.id })
         .from(topicPosts)
         .where(arrayContains(topicPosts.classificationTopics, [normalized])),
     );
-  return inArray(posts.id, matchingIds);
 }
 
 /**
