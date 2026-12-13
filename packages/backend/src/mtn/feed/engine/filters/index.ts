@@ -22,6 +22,7 @@ import {
 import { authorVariants, resolveVariant } from '../../../../services/posts/postVariants';
 import { feedModuleRegistry, type FeedModuleRegistry } from '../FeedModuleRegistry';
 import { isAffinityRelationship } from '../../recommendation/viewerChoice';
+import { carriesPhoto } from '../../photos';
 import type { CandidatePost, FeedEngineContext, FilterModule } from '../types';
 import { escapeRegExp } from '@oxy.so/utils/text';
 
@@ -437,6 +438,19 @@ export const videoOnlyFilter: FilterModule = {
   kind: 'filter',
   userComposable: true,
   keep: (post) => hasVideo(post),
+};
+
+/**
+ * `photoOnly`: keeps only posts carrying a photo (`mtn/feed/photos.ts`): an image
+ * Oxy still serves, large enough for a television, never a video, its poster or a
+ * GIF. The photos feed's sources narrow to the same rule in SQL; this states it
+ * for every candidate, including a session's reloaded pending ones.
+ */
+export const photoOnlyFilter: FilterModule = {
+  id: 'photoOnly',
+  needsTextMedia: true,
+  kind: 'filter',
+  keep: (post) => carriesPhoto(post),
 };
 
 /**
@@ -1326,6 +1340,7 @@ export const filterModules: FilterModule[] = [
   noRepliesFilter,
   mediaOnlyFilter,
   videoOnlyFilter,
+  photoOnlyFilter,
   notGifLikeVideoFilter,
   dedupeFilter,
   recencyWindowFilter,

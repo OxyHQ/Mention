@@ -23,6 +23,7 @@ const ALL_LANES: EngagementRankLane[] = [
   'popularVideos',
   'trending',
   'topReplies',
+  'photos',
 ];
 
 afterEach(() => {

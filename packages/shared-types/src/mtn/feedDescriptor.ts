@@ -47,6 +47,12 @@ export type FeedDescriptor =
   | 'explore'
   | 'videos'
   | 'media'
+  /**
+   * Photos: trending photo posts plus, for a signed-in reader, their follows'
+   * photos. A photo is an image (never a video or its poster); the TV
+   * screensaver reads it.
+   */
+  | 'photos'
   | 'saved'
   /** Saved videos: the viewer's bookmarks that carry a video (a TV's Saved). */
   | 'saved_videos'
@@ -79,6 +85,7 @@ export type FeedDescriptorSource =
   | 'explore'
   | 'videos'
   | 'media'
+  | 'photos'
   | 'saved'
   | 'saved_videos'
   | 'trending'
@@ -104,6 +111,7 @@ export const RECOMMENDATION_FEED_SOURCES = [
   'explore',
   'videos',
   'media',
+  'photos',
   'trending',
   'friends_popular',
 ] as const satisfies readonly FeedDescriptorSource[];
@@ -155,6 +163,7 @@ export function isValidFeedDescriptor(value: string): value is FeedDescriptor {
     'explore',
     'videos',
     'media',
+    'photos',
     'saved',
     'saved_videos',
     'trending',

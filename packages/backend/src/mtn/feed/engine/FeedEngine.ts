@@ -40,6 +40,7 @@ import { diversifyByAuthor } from '../diversifyByAuthor';
 import { selectRankedPage } from '../selectRankedPage';
 import { standaloneNumberIds, isStandaloneNumber } from '../recommendationEligibility';
 import { capDiscoveryShare } from '../capDiscoveryShare';
+import { interleaveOrientations, photoOrientationOf, sliceOrientation } from '../photos';
 import {
   type RankedCandidate,
   readCandidateId,
@@ -1025,6 +1026,9 @@ export class FeedEngine {
         : new Map<string, RankedPromotion>();
     candidates = this.orderForReader(candidates, preference, promotions);
     candidates = [...new Map(candidates.map((post) => [post.id, post])).values()];
+    // The page is chosen from this order and the rest stays pending, so the mix
+    // decides which orientations reach the page, not only where they sit on it.
+    if (exec.orientationMix) candidates = interleaveOrientations(candidates, photoOrientationOf);
 
     // Slice the bounded pool, then select from the whole result. Deferred
     // candidates remain in `pending`, independent of the source watermark.
@@ -1495,7 +1499,11 @@ export class FeedEngine {
     const hasMore =
       rawSlices.length > limit ||
       (rawSlices.length > 0 && anonymousRankedFirst && Boolean(exec.popularFallback));
-    const windowedSlices = rawSlices.slice(0, limit);
+    // Mixed within the window only: the window is a prefix of the score order,
+    // and the cursor below relies on that.
+    const windowedSlices = exec.orientationMix
+      ? interleaveOrientations(rawSlices.slice(0, limit), sliceOrientation)
+      : rawSlices.slice(0, limit);
     // The reader's own knob from `/settings/feed`, which nothing read until now:
     // it is validated and clamped to 1..10 on write and stored in its own column,
     // and `diversifyByAuthor` had no parameter it could reach. `undefined` leaves

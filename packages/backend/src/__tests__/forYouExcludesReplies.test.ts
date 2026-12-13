@@ -586,6 +586,9 @@ describe('reply policy — every registered source has a declared intent', () =>
     media: 'includes-replies', // same; note legacy `buildMediaQuery` DOES exclude them
     popularVideos: 'includes-replies',
     popularMedia: 'includes-replies',
+    // The photos feed (TV screensaver): thread roots only, like trending.
+    trendingPhotos: 'roots-only',
+    followedPhotos: 'roots-only',
     newVoices: 'roots-only',
     risingCreators: 'roots-only',
     moreLikeThis: 'includes-replies',

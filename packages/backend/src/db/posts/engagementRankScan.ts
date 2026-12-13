@@ -3,9 +3,9 @@
  *
  * Every popular/discovery lane that ORDERS BY {@link engagementRankSql} comes
  * through here (`runPopular` for `popular`, `popularVideos` and `popularMedia`;
- * the For You trending lane; `topReplies`). The caller states WHICH posts (a
- * predicate over `posts`, a `created_at` window, a keyset to continue after) and
- * this decides HOW they are read. There are two ways, and they return the same
+ * the For You trending lane; `topReplies`; the photos feed's trending pool). The
+ * caller states WHICH posts (a predicate over `posts`, a `created_at` window, a
+ * keyset to continue after) and this decides HOW they are read. There are two ways, and they return the same
  * rows in the same order.
  *
  * ## The single query (`FEED_ENGAGEMENT_RANKS` off, the default)
@@ -23,8 +23,8 @@
  * other lane keeps the single query. Measured on production (2026-11-30, #2119):
  * `popular` and `popularMedia` returned identical pages and got much faster
  * (per page p50 108 -> 20 ms and 180 -> 20 ms); `popularVideos` was identical
- * but slower on some pages, and the trending lane and `topReplies` were not
- * measured there, so they stay on the single query until each is shown to be no
+ * but slower on some pages, and the trending lane, `topReplies` and `photos` were
+ * not measured there, so they stay on the single query until each is shown to be no
  * slower. Adding a lane is a reviewed code change, not a deploy variable.
  *
  * The order is `(rank desc, created_at desc, id desc)` (or `(rank desc, id
@@ -101,7 +101,9 @@ export type EngagementRankLane =
   | 'popularMedia'
   | 'popularVideos'
   | 'trending'
-  | 'topReplies';
+  | 'topReplies'
+  /** The photos feed's trending pool (`trendingPhotosSource`). */
+  | 'photos';
 
 /**
  * The lanes that read `post_engagement_ranks` (launched with #2119). Every other

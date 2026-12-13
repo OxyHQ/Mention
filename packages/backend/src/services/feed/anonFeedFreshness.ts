@@ -18,9 +18,17 @@ export const ANON_FRESH_MS = 45 * 1000;
  */
 const EXPLORE_FRESH_MS = 5 * 60 * 1000;
 
+/**
+ * How long a photos page counts as fresh: its trending pool is itself kept for
+ * five minutes (`TRENDING_PHOTO_POOL_TTL_MS`), so a page rebuilt sooner would be
+ * built from the same pool.
+ */
+const PHOTOS_FRESH_MS = 5 * 60 * 1000;
+
 /** The freshness window of the anonymous page of `descriptor`. */
 export function anonFreshMsFor(descriptor: string): number {
-  return descriptor === 'explore' ? EXPLORE_FRESH_MS : ANON_FRESH_MS;
+  if (descriptor === 'explore') return EXPLORE_FRESH_MS;
+  return descriptor === 'photos' ? PHOTOS_FRESH_MS : ANON_FRESH_MS;
 }
 
 /**

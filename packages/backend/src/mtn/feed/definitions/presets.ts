@@ -386,6 +386,50 @@ export const mediaDefinition: FeedDefinition = {
 };
 
 /**
+ * Photos — the TV screensaver's feed: trending photos for everyone, and for a
+ * signed-in reader the photos of the accounts they follow, portrait and landscape
+ * alternating. A photo is defined once, in `mtn/feed/photos.ts`.
+ *
+ * Both sources read public, sensitive-free posts only (`photoSources.ts`), and
+ * `safety` carries no viewer preference: a screensaver shows a photo to whoever
+ * is in the room. Blocked and muted authors are left out by the sources and again
+ * by the endpoint.
+ *
+ * Not `seenPosts`: that set is shared with For You, Videos and Media, and a photo
+ * that passed by on a screensaver has not been read. The session keeps a scroll
+ * from repeating itself. No popular fallback: the trending pool widens its own
+ * window until it has photos, so a first page is never blank, and a screensaver
+ * that reaches the end starts again.
+ */
+export const photosDefinition: FeedDefinition = {
+  id: 'photos',
+  title: 'Photos',
+  mode: 'ranked',
+  sources: [enabled('followedPhotos'), enabled('trendingPhotos')],
+  signals: [enabled('engagement'), enabled('recency'), enabled('authorRelationship')],
+  filters: [enabled('safety'), enabled('photoOnly')],
+  discoveryFilters: resolveRecommendationGate(),
+  execution: {
+    sessionPagination: true,
+    threadGrouping: false,
+    replyContext: false,
+    hydrateMaxDepth: 0,
+    recommendation: { variedForEveryone: true },
+    orientationMix: true,
+  },
+};
+
+/**
+ * Photos for a signed-out reader: the trending photos alone. There are no follows
+ * to read, and with one source a failed read answers 503 (and the anonymous cache
+ * serves its last page) instead of an empty page kept for every signed-out reader.
+ */
+export const signedOutPhotosDefinition: FeedDefinition = {
+  ...photosDefinition,
+  sources: [enabled('trendingPhotos')],
+};
+
+/**
  * Trending — ranked engagement×recency over the engagement-sorted popular
  * source. Reuses the Phase 1 `popular` source (excludes boosts); `safety`
  * guards the merged pool.
