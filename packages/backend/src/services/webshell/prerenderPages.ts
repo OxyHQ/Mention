@@ -78,11 +78,12 @@ export function accountContent(page: {
 }
 
 /**
- * A catalog film's page as its first frame and `<noscript>` say it: its title, the one credit line its
- * license asks for (who holds its rights, and the license linked), its synopsis, and the rest in a
- * collapsed "About": year, length, age rating, the full credit, the subtitle languages with each
- * source's credit, and the original file. Its post's counts follow the synopsis, in the post page's
- * words; a count its owner hides, or one that could not be read, is left out.
+ * A catalog film's page as its first frame and `<noscript>` say it, as the page draws it: its title,
+ * the one credit line its license asks for (who holds its rights, and the license linked), its facts
+ * (year, length and genres, its age rating), its synopsis and its director, its post's counts in the
+ * post page's words (a count its owner hides, or one that could not be read, is left out); and the
+ * rest in a collapsed "About": the full credit, the license, the subtitle languages with each
+ * source's credit, and the original file.
  */
 export function filmContent(film: {
   title: string;
@@ -94,6 +95,8 @@ export function filmContent(film: {
   license: { name: string; url: string };
   sourceUrl: string;
   ageRating?: string;
+  director: string;
+  genres: readonly string[];
   subtitles: readonly { label: string; credit: string; creditUrl: string }[];
   engagement?: PostEngagementSummary;
 }): string {
@@ -111,6 +114,12 @@ export function filmContent(film: {
   const hours = Math.floor(film.runtimeMinutes / 60);
   const minutes = film.runtimeMinutes % 60;
   const length = hours ? `${hours} h ${minutes} min` : `${minutes} min`;
+  // A genre slug in words, as the app names it in English (`science-fiction` is "Science fiction").
+  const genre = (slug: string) => {
+    const words = slug.replace(/-/g, ' ');
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
+  const facts = [String(film.year), length, ...film.genres.map(genre)].join(' · ');
   const subtitles = film.subtitles.length
     ? `<dt>Subtitles</dt><dd><ul>${film.subtitles
         .map(
@@ -121,11 +130,12 @@ export function filmContent(film: {
   return (
     `<h1 class="mp-title">${escapeHtml(film.title)}</h1>` +
     `<p class="mp-lead">${escapeHtml(film.rightsHolder)} · ${link(film.license.url, film.license.name, 'license')}</p>` +
+    `<p class="mp-meta">${escapeHtml(facts)}</p>` +
+    (film.ageRating ? `<p class="mp-meta">Age rating: ${escapeHtml(film.ageRating)}+</p>` : '') +
     `<p>${escapeHtml(film.synopsis)}</p>` +
+    `<p class="mp-meta">Directed by ${escapeHtml(film.director)}</p>` +
     (counts ? `<p class="mp-counts">${counts}</p>` : '') +
     '<details><summary>About</summary><dl>' +
-    `<dt>Year</dt><dd>${film.year}</dd><dt>Length</dt><dd>${length}</dd>` +
-    (film.ageRating ? `<dt>Age rating</dt><dd>${escapeHtml(film.ageRating)}+</dd>` : '') +
     `<dt>Credit</dt><dd>${escapeHtml(film.attribution)}</dd>` +
     `<dt>License</dt><dd>${link(film.license.url, film.license.name, 'license')}</dd>` +
     subtitles +

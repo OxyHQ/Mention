@@ -272,7 +272,7 @@ export async function loadResumePositions(
   return positions;
 }
 
-/** Shape a history page with its posts attached (those the reader may still read). */
+/** Shape a history page with its films' cards and its posts attached (those the reader may still watch or read). */
 export function attachHistoryPosts(
   page: { items: WatchHistoryEntry[]; hasMore: boolean; nextCursor?: string },
   postsById: ReadonlyMap<string, WatchHistoryEntry['post']>,
@@ -281,10 +281,12 @@ export function attachHistoryPosts(
   return {
     ...page,
     items: page.items.map((item) => {
-      const post = postsById.get(item.postId);
-      if (post) return { ...item, post };
+      // A catalog film is its film card, never its post: it is readable as a post (for its actions),
+      // but drawn and opened as the catalog's title (its page, `/watch/<slug>`), with no uploader.
       const film = filmsById.get(item.postId);
-      return film ? { ...item, film } : item;
+      if (film) return { ...item, film };
+      const post = postsById.get(item.postId);
+      return post ? { ...item, post } : item;
     }),
   };
 }

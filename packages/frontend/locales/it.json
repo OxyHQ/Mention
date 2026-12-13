@@ -4895,7 +4895,8 @@
       "series": "Serie su Mention, episodio per episodio, con licenza per il catalogo e trasmesse dai server di Mention.",
       "videos": "Gli ultimi video pubblicati su Mention: guardali, segui i canali che ti piacciono e unisciti alla conversazione.",
       "clips": "Brevi clip verticali pubblicate su Mention, una dopo l’altra: scorri alla successiva."
-    }
+    },
+    "emptySeries": "Ancora nessuna serie nel catalogo"
   },
   "colorPreset": {
     "teal": "Verde acqua",

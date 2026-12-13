@@ -4839,7 +4839,8 @@
       "series": "Serial di Mention, episode demi episode, berlisensi untuk katalog dan diputar dari server Mention sendiri.",
       "videos": "Video terbaru yang diposting di Mention: tonton, ikuti kanal favoritmu, dan ikut berdiskusi.",
       "clips": "Klip vertikal pendek di Mention, satu demi satu: geser ke berikutnya."
-    }
+    },
+    "emptySeries": "Belum ada serial di katalog"
   },
   "colorPreset": {
     "teal": "Hijau toska",

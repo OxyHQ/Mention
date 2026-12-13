@@ -25,6 +25,30 @@ import MentionTypes
 /// The comments sheet's detent on a phone, a share of the window: the player stays in sight above it.
 let WATCH_COMMENTS_HEIGHT = 0.7
 
+/// The row of a watch page's actions under its title, the same on a video's page and a film's: across the column on the page's inset,
+/// never wider than the column. Islands of their own width (a video's) scroll sideways when they do not fit; a bar that spans the row
+/// (a post's action bar, its save at the far end: `scrolls: false`) takes the row's width.
+public struct WatchActionsRow: View {
+  public var scrolls: Bool = true
+  public let content: View
+
+  public var body: some View {
+    if scrolls {
+      ScrollArea {
+        HStack(alignment: .center, spacing: .none) { content }
+        .padding(.horizontal, .md)
+      }
+      .axis(.horizontal)
+      .scrollbar(.never)
+      .alignSelf(.stretch)
+    } else {
+      HStack(alignment: .center, spacing: .none) { content }
+      .padding(.horizontal, .md)
+      .frame(width: .full)
+    }
+  }
+}
+
 public struct WatchVideoDetails: View {
   let post: HydratedPost
   /// Which of the post's videos the page plays (none: its first wide one), for the address Share hands out.
@@ -144,7 +168,7 @@ public struct WatchVideoDetails: View {
   /// Share, Ask Alia, Save and the post's menu, each its own island. Across the column, scrolling when they do not fit.
   func actions(_ heading: String) -> View {
     let saved = saving.saved()
-    ScrollArea {
+    WatchActionsRow {
       HStack(alignment: .center, spacing: .sm) {
         ButtonGroup {
           ActionBar {
@@ -200,11 +224,7 @@ public struct WatchVideoDetails: View {
           .padding(.horizontal, .xs)
         }
       }
-      .padding(.horizontal, .md)
     }
-    .axis(.horizontal)
-    .scrollbar(.never)
-    .alignSelf(.stretch)
   }
 
   /// The description card: the views, when and the boosts in bold, then the words closed at three lines with " more", which

@@ -1,8 +1,8 @@
-// A catalog film's page (`/watch/<slug>`, docs/film-catalog.md): the player across the column from its top, then the film's title, its
-// year, length and genres, its director and its synopsis in the reader's language, and beside the player the credit the license asks
-// for, with links to the license and to the original file. A catalog film is the platform's, not a person's: no account, avatar or
-// follow is shown, and no replies. Where the reader's country may not show it (`451`), the page says so and plays nothing. One source
-// for the web and Android; the TV draws the same page.
+// A catalog film's page (`/watch/<slug>`, docs/film-catalog.md), Netflix's: the player across the column from its top, then the film's
+// title (its official logo, else its words), the one credit line its license asks for (who holds its rights, the license linked), its
+// year, length and genres, its age rating, its synopsis in the reader's language and its director; About keeps the full credit, the
+// subtitles' sources and the original file. Then its post's action bar and replies, as any video post's. Where the reader's country
+// may not show it (`451`), the page says so and plays nothing. One source for the web and Android; the TV draws the same page.
 
 import Core
 import Media
@@ -92,12 +92,22 @@ public struct FilmScreen: View {
     .testID("film-credit-line")
   }
 
-  /// Under the player: the title, the credit line and About; everything else is the About sheet's.
+  /// Under the player, Netflix's: the title (its logo, else its words; `FilmTitleSpot`), the credit line its license asks for, then what
+  /// the film is: its synopsis, year, length and genres, its director and its age rating. About keeps the rest (credit, license,
+  /// subtitles, the original file).
   func details(_ film: CatalogFilmDetail) -> View {
     VStack(alignment: .leading, spacing: .sm) {
-      // The title as words: the title logo is made to be drawn over the film's art (white type, a transparent ground), not the page.
-      Text(film.title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
+      FilmTitleSpot(title: film.title, logo: film.titleLogo, logoLabel: film.titleLogoAlt, scale: film.logoScale)
       creditLine(film)
+      Text(filmFactsLine(film)).font(.sm).weight(.semibold).foregroundStyle(.foreground).testID("film-facts")
+      if let rating = film.ageRating {
+        Text(String(localized: "watch.films.ageRating", args: ["rating": rating], defaultValue: "Age rating: {rating}+"))
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .testID("film-age-rating")
+      }
+      Text(film.synopsis).font(.md).leading("24px").foregroundStyle(.foreground).testID("film-synopsis")
+      Text(String(localized: "watch.films.directedBy", args: ["name": film.director], defaultValue: "Directed by {name}")).font(.sm).foregroundStyle(.muted)
       Button(Icon(.information), Text(String(localized: "watch.films.about", defaultValue: "About")))
       .size(.compact)
       .style(.subtle)
@@ -126,7 +136,10 @@ public struct FilmScreen: View {
             )
             details(film)
             // The post's own action bar (like, reply, repost and quote, send, share, save, with their counts), the one every post has.
-            if let shown = post { PostActionsBar(post: shown, onReply: { if !postRequireSession() { return } }, feedDescriptor: "watch") }
+            // In the watch page's own row (`WatchActionsRow`), as a video's actions are, on the column's inset.
+            if let shown = post {
+              WatchActionsRow(scrolls: false) { PostActionsBar(post: shown, onReply: { if !postRequireSession() { return } }, feedDescriptor: "watch").grow() }
+            }
             // Its replies, as a video's on its watch page: the reply composer first for a signed-in reader.
             if let shown = post {
               VideoComments(
@@ -209,8 +222,9 @@ public func filmSubtitleCredits(_ tracks: [FilmSubtitle]) -> [FilmSubtitleCredit
   return keys.map { key in FilmSubtitleCredit(languages: (names[key] ?? []).joined(separator: ", "), credit: credits[key] ?? "", url: key) }
 }
 
-/// A film's About sheet: its synopsis, its year and length, its age rating, the full credit and the license (linked), the languages of its
-/// subtitles with each source's credit (linked, as each license asks), and the original file. Subtitles are chosen in the player's CC menu.
+/// A film's About sheet, the secondary facts its page leaves out: the full credit and the license (linked), the languages of its subtitles
+/// with each source's credit (linked, as each license asks), and the original file. Subtitles are chosen in the player's CC menu; the
+/// synopsis, year, length, genres, director and age rating are on the page itself.
 public struct FilmAbout: View {
   let film: CatalogFilmDetail
   @Environment(\.openURL) private var openURL
@@ -224,14 +238,6 @@ public struct FilmAbout: View {
   public var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: .lg) {
-        Text(film.synopsis).font(.md).foregroundStyle(.foreground)
-        Text((["\(filmWhole(film.year))", filmLength(filmWhole(film.runtimeMinutes))] + film.genres.map { filmGenreName($0) }).joined(separator: " · "))
-        .font(.sm)
-        .foregroundStyle(.muted)
-        Text(String(localized: "watch.films.directedBy", args: ["name": film.director], defaultValue: "Directed by {name}")).font(.sm).foregroundStyle(.muted)
-        if let rating = film.ageRating {
-          Text(String(localized: "watch.films.ageRating", args: ["rating": rating], defaultValue: "Age rating: {rating}+")).font(.sm).foregroundStyle(.muted)
-        }
         VStack(alignment: .leading, spacing: .xs) {
           heading(String(localized: "watch.films.credit", defaultValue: "Credit"))
           Text(film.attribution).font(.sm).foregroundStyle(.foreground)

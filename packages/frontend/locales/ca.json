@@ -4895,7 +4895,8 @@
       "series": "Sèries a Mention, episodi a episodi, amb llicència per al catàleg i emeses des dels servidors de Mention.",
       "videos": "Els últims vídeos que publica la gent a Mention: mira'ls, segueix els canals que t'agradin i uneix-te a la conversa.",
       "clips": "Clips verticals curts publicats a Mention, un rere l'altre: llisca al següent."
-    }
+    },
+    "emptySeries": "Encara no hi ha sèries al catàleg"
   },
   "colorPreset": {
     "teal": "Verd blavós",

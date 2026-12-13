@@ -242,6 +242,16 @@ public struct FilmCard: View, Equatable {
     return portrait() ? (film.cardPortrait ?? film.poster ?? film.cardLandscape ?? film.backdrop) : (film.cardLandscape ?? film.backdrop ?? film.poster)
   }
 
+  /// A title with graphic content says its age at the picture's corner (MediaParts' `PosterBadge`); any other, nothing.
+  func ageBadge() -> View {
+    ZStack { if filmGraphicContent(film) { PosterBadge(text: "\(film.ageRating ?? "18")+") } }.padding(.all, .sm)
+  }
+
+  /// How far the reader got, along the picture's foot (MediaParts' `ResumeBar`), on Continue watching's cards.
+  func watched() -> View {
+    ZStack { if let position = progress { ResumeBar(position: position, duration: duration ?? film.runtimeMinutes * 60) } }.frame(width: .full)
+  }
+
   /// The card's picture, 16:9, in two layers (nothing is baked into an image): the film's landscape cover (a text-free frame), else its
   /// backdrop, else its poster, with its title logo (or its title set in type) over a shade at the bottom left; the trailer while previewed.
   func picture() -> View {
@@ -258,28 +268,12 @@ public struct FilmCard: View, Equatable {
         Image(picture.thumbUrl ?? picture.url).contentFit(.cover).frame(width: .full, height: .full)
         FilmTitleOverlay(film: film, surface: surface)
       }
-      if filmGraphicContent(film) {
-        ZStack {
-          Text("\(film.ageRating ?? "18")+").font(.xs).weight(.bold).foregroundStyle(.white)
-          .padding(.horizontal, .xs)
-          .padding(.vertical, "2xs")
-          .background("black/80")
-          .corner(.sm)
-        }
-        .alignment(.topTrailing)
-        .padding(.all, .sm)
-        .frame(width: .full, height: .full)
-        .allowsHitTesting(false)
-      }
-      if let position = progress {
-        ZStack { ResumeBar(position: position, duration: duration ?? film.runtimeMinutes * 60) }
-        .alignment(.bottom)
-        .frame(width: .full, height: .full)
-        .allowsHitTesting(false)
-      }
     }
     .frame(width: .full)
     .aspectRatio(portrait() ? 2.0 / 3.0 : 16.0 / 9.0)
+    // Its age on a title with graphic content, and how far the reader got (Continue watching): MediaParts' own pieces, laid over it.
+    .overlay(ageBadge(), .topTrailing)
+    .overlay(watched(), .bottom)
     .background(.mutedFill)
     .corner(.lg)
     .clipped()
@@ -329,20 +323,20 @@ let FILM_LOGO_WIDTHS: [(Length, Double)] = [
 
 /// A title logo's width on `surface`: the surface's share (hero 35%, landscape card 55%, portrait card 75%) times the film's `logoScale`,
 /// never taller than the surface allows (hero 30%, landscape 38%, portrait 22% of its height, by the logo's own shape), as a width token.
-public func filmLogoWidth(_ film: CatalogFilm, _ surface: FilmSurface) -> Length {
+public func filmLogoWidth(_ logo: FilmImage?, scale: Double?, _ surface: FilmSurface) -> Length {
   let base = surface == .hero ? 0.35 : surface == .landscape ? 0.55 : 0.75
   let tallest = surface == .hero ? 0.30 : surface == .landscape ? 0.38 : 0.22
   let box = surface == .portrait ? 2.0 / 3.0 : 16.0 / 9.0
-  let shape = filmLogoAspect(film)
-  let share = min(base * (film.logoScale ?? 1.0), tallest * shape / box, 0.8)
+  let shape = filmLogoAspect(logo)
+  let share = min(base * (scale ?? 1.0), tallest * shape / box, 0.8)
   var token: Length = "1/4"
   for (name, value) in FILM_LOGO_WIDTHS where value <= share + 0.001 { token = name }
   return token
 }
 
 /// A title logo's width over its height (from its file, else a usual wide one).
-public func filmLogoAspect(_ film: CatalogFilm) -> Double {
-  guard let logo = film.titleLogo, let w = logo.width, let h = logo.height, h > 0 else { return 4.0 }
+public func filmLogoAspect(_ logo: FilmImage?) -> Double {
+  guard let file = logo, let w = file.width, let h = file.height, h > 0 else { return 4.0 }
   return w / h
 }
 
@@ -350,18 +344,54 @@ public func filmLogoAspect(_ film: CatalogFilm) -> Double {
 /// `logoPosition` and `logoScale`; nothing for a film with no logo. The one place a cover names its film: no cover ever sets the title
 /// in type (the title is said under a card, and to a screen reader by the logo's label and the card's).
 public struct FilmLogo: View {
-  public let film: CatalogFilm
+  /// The film's title logo (none: nothing is drawn), its title (the logo's label) and its own scale (`logoScale`).
+  public let logo: FilmImage?
+  public let title: String
+  public var scale: Double? = none
   public var surface: FilmSurface = .landscape
 
   public var body: some View {
-    if let logo = film.titleLogo {
-      Image(logo.url)
+    if let file = logo {
+      Image(file.url)
       .contentFit(.contain)
-      .frame(width: filmLogoWidth(film, surface))
-      .aspectRatio(filmLogoAspect(film))
-      .label(film.titleLogoAlt ?? film.title)
+      .frame(width: filmLogoWidth(file, scale: scale, surface))
+      .aspectRatio(filmLogoAspect(file))
+      .label(title)
     }
   }
+}
+
+/// A film page's title (`/watch/<slug>`, Netflix's title spot): its official logo (`FilmLogo`) on a dark plate, so a logo made to sit over
+/// the film's art (white type, a transparent ground) reads on any page; the title in type only when there is no logo. Either way it is
+/// the page's level-1 heading named by the title (the logo by its label); the server's page states the same heading in words.
+public struct FilmTitleSpot: View {
+  public let title: String
+  public var logo: FilmImage? = none
+  /// The logo's own words (`titleLogoAlt`), when they say more than the title; none: the title.
+  public var logoLabel: String? = none
+  public var scale: Double? = none
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if logo != none {
+        // The logo is the page's level-1 heading, named by the title (its label): read as the title, never drawn twice.
+        ZStack { FilmLogo(logo: logo, title: logoLabel ?? title, scale: scale, surface: .hero).headingLevel(1) }
+        .alignment(.leading)
+        .padding(.all, .md)
+        .frame(width: .full)
+        .background(.black)
+        .corner(.lg)
+      } else {
+        Text(title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// A film's facts as its page states them under its title: the year, the length and its genres, in that order.
+public func filmFactsLine(_ film: CatalogFilmDetail) -> String {
+  (["\(filmWhole(film.year))", filmLength(filmWhole(film.runtimeMinutes))] + film.genres.map { filmGenreName($0) }).joined(separator: " · ")
 }
 
 /// A cover's second layer over its art (nothing is baked into an image): the film's logo (`FilmLogo`) on a soft shade that keeps it
@@ -385,7 +415,7 @@ public struct FilmTitleOverlay: View {
           endPoint: .bottom
         )
         .frame(width: .full, height: .full)
-        ZStack { FilmLogo(film: film, surface: surface) }
+        ZStack { FilmLogo(logo: film.titleLogo, title: film.titleLogoAlt ?? film.title, scale: film.logoScale, surface: surface) }
         .alignment(centred() ? .bottom : .bottomLeading)
         .padding(.all, surface == .hero ? .lg : .md)
         .frame(width: .full, height: .full)
@@ -434,7 +464,7 @@ public struct FilmHero: View {
       ZStack {
         VStack(alignment: .leading, spacing: .md) {
           // Its official logo, else nothing: the billboard never sets the title in type (`FilmLogo`).
-          FilmLogo(film: film, surface: .hero)
+          FilmLogo(logo: film.titleLogo, title: film.titleLogoAlt ?? film.title, scale: film.logoScale, surface: .hero)
           Text(filmMeta(film)).font(.sm).weight(.semibold).foregroundStyle(.white)
           Text(film.synopsis).font(.sm).leading("20px").foregroundStyle(.white).lineLimit(3)
           HStack(alignment: .center, spacing: .sm) {
@@ -470,7 +500,8 @@ public struct FilmShelf: View {
   private let viewport = Viewport.shared
 
   public var body: some View {
-    MediaShelf(title: title, icon: .film, action: action, cardInset: 13.0) {
+    // On the page's inset, as every shelf's heading: a film card keeps no room round itself.
+    MediaShelf(title: title, icon: .film, action: action) {
       // A phone's row is portrait cards; a wider window's, landscape.
       for film in films {
         if viewport.regular || viewport.wide {

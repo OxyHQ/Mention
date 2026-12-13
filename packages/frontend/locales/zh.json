@@ -4839,7 +4839,8 @@
       "series": "Mention 上的剧集，逐集观看，为目录授权，由 Mention 自己的服务器播放。",
       "videos": "Mention 上最新发布的视频：观看、关注你喜欢的频道并加入讨论。",
       "clips": "Mention 上发布的竖屏短片，一个接一个：滑动看下一个。"
-    }
+    },
+    "emptySeries": "目录中还没有剧集"
   },
   "colorPreset": {
     "teal": "蓝绿色",
