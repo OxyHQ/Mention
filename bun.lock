@@ -107,7 +107,7 @@
     },
     "packages/sdk": {
       "name": "@oxy.so/mention-sdk",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "dependencies": {
         "@oxy.so/mention-contracts": "workspace:0.2.0",
       },

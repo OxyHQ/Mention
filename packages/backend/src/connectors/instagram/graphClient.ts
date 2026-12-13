@@ -34,7 +34,7 @@ const GRAPH_TIMEOUT_MS = 20_000;
 /** A page of 25 media with 20-child carousels and long signed CDN URLs fits well under this. */
 const MAX_GRAPH_RESPONSE_BYTES = 8 * 1024 * 1024;
 
-const USER_AGENT = 'Mention/instagram-connector (+https://mention.earth)';
+const USER_AGENT = 'Mention/instagram-connector (+https://mention.org)';
 
 /** A Graph `after` cursor: opaque base64url-ish. Bounded so it cannot smuggle syntax. */
 const CURSOR_RE = /^[A-Za-z0-9_=-]{1,1024}$/;

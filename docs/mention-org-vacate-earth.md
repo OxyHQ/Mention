@@ -1,98 +1,174 @@
-# Leaving mention.earth
+# mention.earth: Bluesky handles only
 
-Owner decision, 2026-11-30: **mention.earth is not renewed and stops working about eight months
-from now.** The Phase 0-3 record (branch `docs/mention-org-domain-move`, not yet on `main`)
-assumed the opposite: that mention.earth keeps answering forever as the federation identity, `api.`,
-`mcp.`, `cloud.` and `shell.`. That assumption is gone. This document replaces it: what depends on
-mention.earth, what was verified in code, the order that is safe, and what has already shipped.
+Owner decision, 2026-12-13: **mention.org is Mention's domain for everything.** mention.earth is
+renewed until **2028-01-01** and keeps exactly one use: **Bluesky handles**, one subdomain per
+person (`<user>.mention.earth`), because AT Protocol handles are DNS names. Everything else that
+names mention.earth moves to mention.org or is removed, and every other request to mention.earth
+answers a permanent 301 to mention.org. The owner prefers clean cuts.
 
-The exact expiry date is **not recorded yet** and every date below counts back from it. Fill it in
-first (see [Owner steps](#owner-steps)).
+This replaces the 2026-11-30 version of this document ("mention.earth is not renewed"). The
+federation mechanics below still hold; the deadline is now 2028-01-01 and the domain does not
+disappear, so the Move can be rehearsed and run without hurry.
 
-## Why this cannot be a find-and-replace
+Last measured: 2026-12-13.
 
-Verified in `origin/main` on 2026-11-30:
+## What mention.earth does on 2028-01-01
 
-- **The data model carries no identity.** `federated_follows` is keyed by local user and remote
-  actor URI, with no actor-domain column. Delivery jobs (BullMQ and `federation_delivery_queue`) carry
-  no domain either. A second deployment on the same Redis and Postgres with another
-  `FEDERATION_DOMAIN` would have its jobs processed by a worker configured for the first, and signed
-  with the first one's key. **Two full identities on one data set is not safe, so we do not do it.**
-- **Signing keys are per (username, domain).** `federation_key_pairs.key_id` embeds the domain, so a
-  mention.org actor gets its own key. This part is already right.
-- **The handle collision.** Phase 3 moved every account's _handle_ to `@user@mention.org` while the
-  actor id stayed on mention.earth. A new actor on mention.org would carry the same
-  `user@mention.org`. Remote servers key a remote account by `user@domain`, so the old and the new
-  actor would claim one handle. A real `Move` needs two distinct handles
-  (`user@mention.earth` then `user@mention.org`).
-- **The MCP resource is one string.** Oxy signs MCP tokens only for the exact
-  `externalMcp.resource` a catalogue registered (`mcpOAuth.service.ts: resolveMcpResource`), and
-  Mention's MCP rejects a token whose `resource` differs from `MENTION_MCP_PUBLIC_URL`.
-- **Outbound `Move` did not exist** (inbound only). `movedTo` was not published.
+| Host                        | Answer                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `<user>.mention.earth`      | `GET /.well-known/atproto-did`: the person's DID, `text/plain`, 200; unknown: 404       |
+|                             | every other path: 301 to `https://mention.org/@<user>`                                  |
+| `mention.earth`, `www.`     | 301 to the same path and query on `https://mention.org`                                 |
+| `api.`, `mcp.`, `cloud.`, … | retired (no record), or a 301 to the mention.org twin while old clients still call them |
 
-## What depends on mention.earth
+Nothing in Mention, Oxy or any other app names mention.earth except the handle mechanism and the
+records of what happened.
 
-| Area                                                                       | Today                                                    | Needed before it lapses                                                              |
-| -------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| ActivityPub actors, keys, object ids, inboxes                              | all `https://mention.earth/ap/...`                       | `Move` every account to mention.org (below)                                          |
-| Fediverse handles                                                          | `@user@mention.org` (Phase 3), actor on .earth           | handle on mention.earth first, then Move (below)                                     |
-| `api.mention.earth`                                                        | still the primary API default; old native builds call it | `api.mention.org` is already a second host; make it primary, force-update old builds |
-| `cloud.mention.earth`                                                      | media CDN; **URLs are stored in the database**           | rewrite stored URLs, or serve cloud.mention.org; inventory first                     |
-| `mcp.mention.earth`                                                        | the one registered MCP resource                          | register mcp.mention.org in Oxy (multi-resource), then reconnect connectors          |
-| `shell.mention.earth`                                                      | internal Worker, key-gated                               | move to a mention.org host (internal, no user impact)                                |
-| Oxy application row                                                        | `mention.earth` authorises federation signing keys       | add the new domain (done for web origins); remove only after the Move settles        |
-| Webhook `api.mention.earth/webhooks/oxy/account-events`                    | registered with a secret                                 | changing it rotates the secret: do it deliberately                                   |
-| Peable wallet domain, Search Console, Clarity site, Apple/Google app links | registered per domain                                    | per the "Third parties" table of the Phase 0-3 record                                |
-| Email                                                                      | mention.earth sends none                                 | nothing                                                                              |
+## Where things stand (measured 2026-12-13)
 
-## Federation: the order
+- **Web.** mention.org is canonical (canonical tags, OG, sitemaps, share links). The Bloom app is
+  on mention.org since 2026-12-11 (#2636), served by the Worker `mention-web-production`, which
+  relays every non-file request, ActivityPub and `/.well-known/*` included, to `api.mention.org`.
+  Human page views on mention.earth and `www.mention.earth` get a 301 (`mention_earth_to_org`, a
+  hand-set Cloudflare rule that exempts `/.well-known/*`, `/ap/*`, `/nodeinfo`, assets, non-GET and
+  ActivityPub `Accept`).
+- **API.** `api.mention.org` is primary. `api.mention.earth` is the same service and is still the
+  default of the MCP server (`packages/mcp/lib/config.ts`), of the publishing SDK's API client,
+  of Oxy Move (`oxy-infra app-move.tf`) and of Oxy's account-events webhook.
+- **ActivityPub identity: still mention.earth.** Actor ids `https://mention.earth/ap/users/<u>`,
+  WebFinger subject `acct:<u>@mention.earth` on both hosts (the Phase 3 handle on mention.org was
+  rolled back on 2026-11-30, #2245), host-meta's template on mention.earth.
+- **A half-done Move, worth fixing first.** Production fills `FEDERATION_MOVED_TO_DOMAIN=mention.org`
+  and `FEDERATION_MOVED_TO_ACCOUNTS=all` (`withProductionInstance`, `config/index.ts`; #2468, #2507),
+  so **every mention.earth actor publishes `movedTo: https://mention.org/ap/users/<u>`**. But that URL
+  now answers the **mention.earth** actor (id on mention.earth, no `alsoKnownAs`): since #2636 the
+  web Worker relays `/ap/*` to `api.mention.org`, the main service, so the read-only mention.org
+  identity (`oxy-infra app-mention-org-identity.tf`, reached by ALB host rules on `mention.org`) no
+  longer receives any request. A remote server that reads `movedTo` finds a target that does not
+  list the old actor, so no Move can verify, and some software may show the account as moved to
+  itself. Whether `moveFederationAccounts` was ever run is not recorded anywhere in this repository.
+- **Bluesky handles: nothing exists yet.** No wildcard record, no `_atproto` TXT record, no
+  `/.well-known/atproto-did` handler, no wildcard certificate, in Mention, Oxy or oxy-infra. The
+  mention.earth zone is not in Terraform (set by hand; runbooks 73-75 record it).
 
-Standard `Move`, the only portable mechanism. Cost, accepted by the owner: only **followers** move.
-Who our people follow, old posts, likes and boosts stay behind, and followers on Lemmy, PeerTube and
-Threads are lost. Mastodon limits a move to once per account per 30 days, so a wrong send cannot be
-repeated: every step is rehearsed first.
+## Inventory (2026-12-13)
 
-1. **Sandbox rehearsal first** (Mastodon and GoToSocial, one QA account). Nothing below touches real
-   users before this passes. Record the results here.
-2. **Put the old identity's handle back on `@user@mention.earth`** (the rehearsed rollback of
-   Phase 3, `TASK_ENV_REMOVALS`, then `announceFederationHandles`). This frees `user@mention.org`.
-3. **Serve the mention.org identity read-only**: `MENTION_PROCESS_ROLE=backend`,
-   `FEDERATION_DOMAIN=mention.org`, `FEDERATION_ALSO_KNOWN_AS_DOMAIN=mention.earth`, answering only
-   `GET`/`HEAD` of `/ap/users/*` and `/.well-known/webfinger` on the mention.org host (an ALB rule on
-   host, path and method). It has no workers and no inbox, so the shared-queue problem cannot occur.
-   Mastodon needs only this to verify a `Move`. `moveFederationAccounts` refuses to send until each
-   target actor is served and lists the old one.
-4. **Send the Moves** (`moveFederationAccounts`, dry run, then the QA account, then batches).
-5. **Cutover, one short window.** Remote servers send `Follow` to the new actor right after
-   processing a Move and retry for about two days, so the main service must become the mention.org
-   identity soon after: `FEDERATION_DOMAIN=mention.org`. This is the step that cannot be undone once
-   servers have processed the Moves.
-6. **mention.earth becomes read-only**: a small deployment with `FEDERATION_DOMAIN=mention.earth`
-   serving actors with `movedTo`, redirects and old object ids, for as long as the domain lives.
-   `FEDERATION_MOVED_TO_*` turns `movedTo` on **after** the Moves were delivered.
+`git grep "mention\.earth"` on `origin/main` of Mention (207 files, most of them tests and dated
+records), and the default branches of every other OxyHQ repository.
 
-## Already shipped (no production behaviour change)
+### (a) The Bluesky handle mechanism: keeps mention.earth
 
-- oxy#2397: the actor builder can publish `movedTo`.
-- Mention#2201: `alsoKnownAs` / `movedTo` on the actor by configuration
-  (`FEDERATION_ALSO_KNOWN_AS_DOMAIN`, `FEDERATION_MOVED_TO_DOMAIN`, `FEDERATION_MOVED_TO_ACCOUNTS`),
-  all unset.
-- Mention#2211: `moveFederationAccounts`, the outbound `Move`: dry run by default, idempotent,
-  paced, refuses to run on the new identity, and skips an account whose target actor is not ready.
+None exists today (above). Mention's own Bluesky project (its PDS, `did:plc` handles on
+`<username>.mention.earth`, the wildcard record and certificate, the ALB rule and the edge for
+`/.well-known/atproto-did`, the profile 301s and the apex/`www` 301) owns it: see
+[Bluesky handles](#3-bluesky-handles).
 
-## Not decided, and why
+### (b) Moves to mention.org or goes
 
-- **MCP.** Either Oxy accepts several resources per catalogue (a schema change in `oxy`, then
-  Mention accepts both, then Terraform), or the connectors are cut over once and re-authorised. The
-  second is far less code and is acceptable with eight months of notice. Decide when the date is known.
-- **Stored media URLs.** Needs a measured inventory of rows that embed `cloud.mention.earth` before
-  choosing between a rewrite and serving the old host name from the new domain.
+Shipped on 2026-12-13 (no contract or behaviour change):
+
+- the dead `?? 'https://mention.earth'` fallbacks of `config.frontendUrl` (always set) in CORS,
+  job canonical URLs, Clarity job organisations and moderation referrals;
+- the `+https://mention.org` contact in the AT Protocol, Instagram and media-proxy User-Agents;
+- the post URL the publishing SDK returns (`@oxy.so/mention-sdk` 0.3.1);
+- the MCP instructions' site name, the README badge, `INTENT_URL.md`, `AWS_DEPLOYMENT.md`.
+
+Waiting on a step below (each one changes a contract, data or infra):
+
+| What                                                                                                                                                                      | Where                                                                                                                                        | Step                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| ActivityPub ids, keys, inboxes, WebFinger, host-meta, nodeinfo; `FEDERATION_DOMAIN` default; `MENTION_MOVE_SOURCE`; `tag:mention.earth,2026:` ids; the handle in Settings | backend `config/index.ts`, `connectors/activitypub/*`, frontend `FediverseAPI.bloom`, MCP `tools/social.ts` example                          | 2 (the Move)                       |
+| Oxy's application row: `redirectUris`/`webOrigins` (they authorise the signing-key hosts), `webhookUrl` on `api.mention.earth`                                            | `OxyHQ/oxy:packages/api/src/scripts/seedOxyApplicationsSpecs.ts` (716-724) and its credential-domain cache                                   | 1 (webhook), 4 (origins)           |
+| `officialOrigins` lists mention.earth: every `*.mention.earth` would count as an official first-party origin once people own handle subdomains                            | oxy `packages/core/src/utils/officialOrigins.ts:15`                                                                                          | 3, before any handle is served     |
+| The MCP resource `https://mcp.mention.earth` (OAuth grants are bound to it)                                                                                               | `shared-types/src/mcpCapabilities.ts`, `packages/mcp/lib/config.ts`, `ConnectedAIAPI.bloom`, Oxy's catalogue, oxy-infra `app-mention-mcp.tf` | 1                                  |
+| Server-to-server API host `api.mention.earth`                                                                                                                             | MCP default, SDK `apiOrigin`/`baseURL` defaults, oxy-infra `app-move.tf:132`, `MENTION_API_ORIGIN` default                                   | 1                                  |
+| `shell.mention.earth` (the Expo shell Worker, kept for the web rollback)                                                                                                  | backend `WEB_SHELL_ORIGIN` default, `apexFrontendProxy.ts`                                                                                   | 4 (retire with the Expo shell)     |
+| `cloud.mention.earth` (DigitalOcean media CDN, URLs may be stored)                                                                                                        | data, DNS                                                                                                                                    | 4, after a measured inventory      |
+| Purge zones and Free-plan zone of mention.earth; `ORIGIN_COUNTRY_HOSTS`; `api.mention.earth` media zone                                                                   | backend `config/index.ts:374-379, 980-985`, `.github/scripts/sync-origin-country-key.sh`                                                     | 4                                  |
+| Own-link recognition of old `mention.earth` links in posts                                                                                                                | frontend `Linkify.bloom`, `PostLinks.bloom`; backend `ownDomain.ts`, `clarityDocuments.ts`, `prerender.ts`                                   | keep until 2028-01-01, then remove |
+| Smoke defaults (`smoke-mention.sh`, `smoke-mcp.sh`)                                                                                                                       | `.github/scripts`                                                                                                                            | with the step each one checks      |
+| Sibling CORS allowlists: Gemies, Peable, Clarity, Homiio, Syra, Vibbr                                                                                                     | one line each                                                                                                                                | any time: browsers only send .org  |
+| Oxy telemetry host map, acceptance scripts, website `careersSourceDomains`                                                                                                | oxy, website                                                                                                                                 | 4                                  |
+| oxy-infra: `mention_web` and API certificates, `mention_earth_edge_hosts`, MCP certificate and rule                                                                       | `acm.tf`, `variables.tf`, `app-services-realtime.tf`, `app-mention-org.tf`, `app-mention-mcp.tf`                                             | 4                                  |
+| **Website legal terms** (A1.5, en/es/ca) say Oxy stops operating mention.earth on 2027-01-01                                                                              | website `content/legal/*/terms.cms.json`                                                                                                     | owner: content change, not a swap  |
+| Docs, comments and test fixtures that name mention.earth as the federation domain                                                                                         | many                                                                                                                                         | with the code they describe        |
+
+Dated records (`docs/audits/*`, `mention-org-domain-move.md`'s record, past migrations) stay as
+they are: they say what happened.
+
+## The order
+
+### 0. Stop the false `movedTo` (first, owner OK)
+
+Either turn `movedTo` off until the target is real (drop the two `fill`s in
+`withProductionInstance`), or route mention.org's `/ap/*`, `/.well-known/webfinger`,
+host-meta and nodeinfo GETs to the mention.org identity again. The second must happen anyway
+before step 2, but the first is the safe default today: a `movedTo` must only be published once
+its target lists the old actor and the Moves were delivered.
+
+### 1. Server-to-server hosts to mention.org (low risk, owner OK for the contract parts)
+
+- MCP, the SDK API defaults, `MENTION_API_ORIGIN` and Oxy Move call `api.mention.org`. Both hosts
+  are the same service; the difference is the Cloudflare zone (mention.org is Pro, with the
+  Managed Ruleset and its Oxy-egress exemptions). Check with `smoke-mcp.sh` after the switch.
+- Oxy's `webhookUrl` to `https://api.mention.org/webhooks/oxy/account-events`. Changing it rotates
+  the webhook secret, so it goes with the secret's rotation.
+- MCP: `mcp.mention.org` (certificate, ALB rule, DNS), then either Oxy accepts two resources per
+  catalogue for a transition or the resource is cut over once and connectors are re-authorised.
+  The owner prefers the clean cut: one switch, announced, connectors reconnect once.
+
+### 2. The ActivityPub Move (rehearsed first, owner OK at each gate)
+
+The mechanics of the 2026-11-30 plan stand; standard `Move`, only followers move.
+
+1. Route mention.org's federation GETs to the mention.org identity (the Bloom Worker must not
+   relay `/ap/*` and `/.well-known/webfinger` to the main service on mention.org, or the identity's
+   ALB rules must be reached by a host the Worker forwards to).
+2. Sandbox rehearsal (Mastodon and GoToSocial, one QA account), recorded here.
+3. `moveFederationAccounts`: dry run, the QA account, then batches.
+4. Cutover in one short window: the main service becomes `FEDERATION_DOMAIN=mention.org`.
+5. mention.earth serves only the old actors with `movedTo`, read-only, for the transition
+   (at least 90 days). During it the mention.earth 301 keeps exempting `/ap/*`,
+   `/.well-known/webfinger|host-meta|nodeinfo`, `/nodeinfo/*`, non-GET and ActivityPub
+   `Accept`: **the redirect must never cover a federation path before the cutover**, because an
+   inbound POST loses its signature through a redirect and remote servers key everything by id.
+6. After the transition: the exemptions go, and mention.earth answers only handles and 301s.
+
+### 3. Bluesky handles
+
+Owned by the Bluesky project (Mention's PDS, `did:plc` handles on `<username>.mention.earth`, a
+wildcard record and certificate, an ALB rule above priority 140, and the edge that serves
+`/.well-known/atproto-did`, 301s every other handle path to the profile and 301s the apex and
+`www` to mention.org). What this plan asks of it:
+
+- **The apex 301 never covers a federation path before step 2.6:** `/ap/*`,
+  `/.well-known/webfinger|host-meta|nodeinfo`, `/nodeinfo/*`, non-GET and ActivityPub `Accept`
+  stay on the mention.earth origin until the Move's transition ends. Today the hand-set rule
+  `mention_earth_to_org` does exactly this.
+- **`api.`, `mcp.`, `cloud.`, `shell.` and `auth.` are never handles**, and the wildcard must not
+  shadow them while they still serve (steps 1 and 4).
+- **Before the first handle is served**, mention.earth leaves oxy's `officialOrigins`, or every
+  `<username>.mention.earth` counts as a first-party origin.
+- No `_atproto` TXT records exist today, so none has to stay.
+
+### 4. Clean-up after the transition
+
+Remove mention.earth from Oxy's application row, the certificates and ALB rules, the purge zones,
+the telemetry map, the smoke scripts, the own-link lists (at 2028-01-01) and the docs; retire
+`shell.mention.earth` with the Expo shell, and `cloud.mention.earth` after the inventory of stored
+URLs.
 
 ## Owner steps
 
-1. **Write the exact expiry date of mention.earth here.** Every date is counted back from it.
-2. Approve putting every account's handle back on `@user@mention.earth` (step 2). It is a visible
-   rename in the fediverse, with no loss, and it is what makes a standard `Move` possible.
-3. Choose the window for step 5. It should be short and announced.
-4. Someone with access runs the sandbox rehearsal (step 1) and the Terraform `apply` for step 3: that
-   workflow is `workflow_dispatch` with exact targets on purpose.
+1. Choose step 0: turn `movedTo` off now, or route mention.org's federation GETs to the identity.
+2. OK step 1 (server-to-server hosts, webhook secret rotation, the MCP clean cut).
+3. OK the Move rehearsal, then each gate of step 2.
+4. Fix the website terms (A1.5) that say mention.earth stops on 2027-01-01.
+
+## Already shipped for the Move (no behaviour change until configured)
+
+- oxy#2397: the actor builder can publish `movedTo`.
+- Mention#2201: `alsoKnownAs` / `movedTo` by configuration.
+- Mention#2211: `moveFederationAccounts`, the outbound `Move`.
+- Mention#2238, #2407: the mention.org identity's deploy step and its migration inbox (Follow and
+  Accept during the Move).
