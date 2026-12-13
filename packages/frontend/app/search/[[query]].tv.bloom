@@ -1,8 +1,11 @@
-// Search on a TV (Bloom's docs/tv.mdx §6): the field the TV's own keyboard and voice search type into, and the videos that match (the
-// Videos tab's read, `searchVideosPage`) as rows of cards under it, each row a focus section. A video opens its watch page.
+// Search on a TV (Bloom's docs/tv.mdx §6), signed in (signed out, Oxy's device sign-in): the field the TV's own keyboard and voice
+// search type into, and the videos that match (the Videos tab's read, `searchVideosPage`) as rows of cards under it, each row a focus
+// section. A video opens its watch page.
 
 import Core
+import OxyAccountSheet
 import Profile
+import Session
 import Routes
 import Search
 
@@ -12,6 +15,23 @@ let TV_SEARCH_COLUMNS = 4
 let TV_SEARCH_DELAY = 400
 
 struct Search: View {
+  let query: String?
+  let q: String?
+
+  private let session = MentionSession.shared
+
+  var body: some View {
+    // Mention's search needs an account: signed out, the page is Oxy's device sign-in, and signed in from the phone it is the search.
+    if !session.signedIn {
+      OxyDeviceSignIn(account: session.account, title: String(localized: "tv.signIn.title", defaultValue: "Sign in to Mention"))
+    } else {
+      TVSearchResults(query: query, q: q)
+    }
+  }
+}
+
+/// The search signed in: the field and the videos that match.
+private struct TVSearchResults: View {
   let query: String?
   let q: String?
 

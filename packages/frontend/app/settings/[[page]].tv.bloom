@@ -50,7 +50,8 @@ struct Settings: View {
         Text(String(localized: "settings.title", defaultValue: "Settings")).font(.title3).weight(.semibold).foreground(.foreground).lines(1)
           .padding(.bottom, .xl)
         for (index, item) in pages().enumerated() {
-          Button(title(item))
+          // The name at the row's leading side, the row across the list.
+          Button(HStack(alignment: .center, spacing: .none) { Text(title(item)).lines(1) }.frame(width: .full))
             .style(item == shown ? .subtle : .plain)
             .shape(.rounded)
             .fullWidth()
