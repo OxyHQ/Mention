@@ -587,19 +587,20 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
         'Siete astronautas de la NASA, en activo y retirados, entre ellos Victor Glover, Stephanie Wilson, Jeanette Epps, Leland Melvin, Bernard Harris, Robert Curbeam y Bobby Satcher, cuentan cómo fueron seleccionados, cómo se entrenaron para ir al espacio y qué los movió, en una conversación presentada por Vanessa Wyche, directora del Centro Espacial Johnson.',
       ),
     ],
-    year: 2024,
+    year: 2022,
     runtimeMinutes: 50,
     director: 'NASA',
     genres: ['documentary'],
     licenseId: 'PDM',
     ageRating: '0',
-    attribution: `The Color of Space (2024), a NASA documentary. Public domain (U.S. government work). ${RE_ENCODED}`,
+    nonMonetizedLock: true,
+    attribution: `The Color of Space (2022), a NASA documentary. Public domain (U.S. government work). ${RE_ENCODED}`,
     rights: {
       sourceUrl:
         'https://commons.wikimedia.org/wiki/File:The_Color_of_Space_-_A_NASA_Documentary_Showcasing_the_Stories_of_Black_Astronauts.webm',
       licensor: 'NASA',
       notes:
-        'Public domain: {{PD-USGov-NASA}} with a license review on the Wikimedia Commons file page; source https://plus.nasa.gov/video/the-color-of-space-a-nasa-documentary-showcasing-the-stories-of-black-astronauts/. File: the Commons original (1920x1080 VP9). English captions: the SRT NASA publishes on images.nasa.gov. All ages: content-based (interviews; Oxy editorial). The NASA insignia is not used in the artwork as a mark.',
+        'Public domain: {{PD-USGov-NASA}} with a license review on the Wikimedia Commons file page; source https://plus.nasa.gov/video/the-color-of-space-a-nasa-documentary-showcasing-the-stories-of-black-astronauts/. File: the Commons original (1920x1080 VP9). English captions: the SRT NASA publishes on images.nasa.gov. All ages: content-based (interviews; Oxy editorial). The NASA insignia is not used in the artwork as a mark. Released 2022 (https://www.nasa.gov/humans-in-space/nasas-the-color-of-space-documentary-celebrates-black-space-explorers/). Never monetized, as legal decided.',
     },
     allowedCountries: null,
     featuredRank: null,
