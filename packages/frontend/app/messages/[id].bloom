@@ -1,0 +1,8 @@
+/// `/messages/<id>`: another address of one conversation (`/chat/<id>`), as `/messages` is of Chat.
+struct MessagesConversation: View {
+  let id: String
+
+  var body: some View {
+    Redirect(to: "/chat/\(percentEncoded(id))")
+  }
+}
