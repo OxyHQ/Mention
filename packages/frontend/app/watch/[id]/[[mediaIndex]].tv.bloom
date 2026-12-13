@@ -82,6 +82,8 @@ private struct TVPostVideo: View {
   private let session = MentionSession.shared
   @State private var post: HydratedPost? = none
   @State private var loaded = false
+  /// The blurred poster behind the picture has faded in (after the post is read, the picture's cut first).
+  @State private var ambientShown = false
   @State private var related: [ProfileVideoEntry] = []
   @State private var relatedLoading = true
   @State private var panel: TVPlayerPanel? = none
@@ -92,6 +94,7 @@ private struct TVPostVideo: View {
 
   func readPost() async {
     loaded = false
+    ambientShown = false
     panel = none
     var read = ahead[id]
     if read == none { read = (await postByID(client, id))?.post }
@@ -107,6 +110,7 @@ private struct TVPostVideo: View {
     }
     post = read
     loaded = true
+    ambientShown = true
   }
 
   /// The videos like this one (`relatedTo`), this one left out: Explore more, and the pager's next past the queue's end.
@@ -259,8 +263,13 @@ private struct TVPostVideo: View {
   func ambient() -> View {
     ZStack {
       if let shown = post, let poster = watchVideoSource(shown, index: mediaIndex)?.poster {
-        // It fades in once read, after the picture has cut in.
-        Image(poster).contentFit(.cover).crossFade(.normal).frame(width: .full, height: .full).blur(TV_AMBIENT_BLUR).opacity("40")
+        // It fades in once the post is read, after the picture has cut in.
+        Image(poster)
+        .contentFit(.cover)
+        .frame(width: .full, height: .full)
+        .blur(TV_AMBIENT_BLUR)
+        .opacity(ambientShown ? "40" : "transparent")
+        .animation(.fade, ambientShown)
       }
     }
     .frame(width: .full, height: .full)
