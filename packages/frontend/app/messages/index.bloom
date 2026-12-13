@@ -1,0 +1,7 @@
+/// `/messages`: another address of Chat (`/chat`). On the web the edge answers it first with a 301 (`bloom.json`'s
+/// `web.redirects`); this is the same move inside the app.
+struct Messages: View {
+  var body: some View {
+    Redirect(to: "/chat")
+  }
+}
