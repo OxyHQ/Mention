@@ -4975,6 +4975,11 @@
     "feedEmpty": "这里还没有内容",
     "following": "关注",
     "saved": "已保存",
+    "fromFollowing": "来自你关注的人",
+    "storyChannel": "{name} 的频道",
+    "folders": "文件夹",
+    "private": "私密",
+    "savedVideos": "视频和短片",
     "settings": {
       "account": "账号",
       "playback": "播放",

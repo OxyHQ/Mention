@@ -4975,6 +4975,11 @@
     "feedEmpty": "Belum ada apa-apa di sini",
     "following": "Mengikuti",
     "saved": "Tersimpan",
+    "fromFollowing": "Dari orang yang Anda ikuti",
+    "storyChannel": "Kanal {name}",
+    "folders": "Folder",
+    "private": "Privat",
+    "savedVideos": "Video dan klip",
     "settings": {
       "account": "Akun",
       "playback": "Pemutaran",

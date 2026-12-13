@@ -4975,6 +4975,11 @@
     "feedEmpty": "এখানে এখনও কিছু নেই",
     "following": "অনুসরণ করছেন",
     "saved": "সংরক্ষিত",
+    "fromFollowing": "যাদের আপনি অনুসরণ করেন তাদের থেকে",
+    "storyChannel": "{name}-এর চ্যানেল",
+    "folders": "ফোল্ডার",
+    "private": "ব্যক্তিগত",
+    "savedVideos": "ভিডিও ও ছোট ভিডিও",
     "settings": {
       "account": "অ্যাকাউন্ট",
       "playback": "প্লেব্যাক",

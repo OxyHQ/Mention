@@ -5031,6 +5031,11 @@
     "feedEmpty": "Ancora niente qui",
     "following": "Seguiti",
     "saved": "Salvati",
+    "fromFollowing": "Da persone che segui",
+    "storyChannel": "Canale di {name}",
+    "folders": "Cartelle",
+    "private": "Privato",
+    "savedVideos": "Video e clip",
     "settings": {
       "account": "Account",
       "playback": "Riproduzione",

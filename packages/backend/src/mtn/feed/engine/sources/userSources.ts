@@ -43,9 +43,9 @@ import {
   encodeChronoCursor,
 } from '../../../../utils/chronoCursor';
 import {
-  carriesVideoSql,
   notARepostSql,
   notCollapsedCrosspostSql,
+  videoPostSql,
 } from '../../../../utils/feedQueryBuilder';
 import { trendTermMatchSql } from '../../../../services/trending/termSpace';
 import { resolveTrendStory } from '../../../../services/trending/trendStoryCache';
@@ -415,7 +415,7 @@ function buildAuthoredConditions(
       // knows nothing about the author, and turn a scan bounded by one person's
       // posts into a scan of every video on the instance filtered down to them.
       // The global lane had no such index to lose; this one does.
-      conditions.push(carriesVideoSql(), eq(posts.isReply, false), notARepostSql());
+      conditions.push(videoPostSql());
       break;
     case 'likes':
     case 'mentions':
@@ -892,11 +892,7 @@ export const savedSource: SourceModule = {
 
 /** A bookmark whose post is a top-level, non-repost post carrying a video. */
 function bookmarkedVideoSql(): SQL {
-  return sql`exists (select 1 from ${posts} where ${posts.id} = ${bookmarks.postId} and ${and(
-    carriesVideoSql(),
-    eq(posts.isReply, false),
-    notARepostSql(),
-  )})`;
+  return sql`exists (select 1 from ${posts} where ${posts.id} = ${bookmarks.postId} and ${videoPostSql()})`;
 }
 
 /**

@@ -287,7 +287,10 @@ Listings that hydrate candidate rows (`GET /search`, `GET /posts/saved`) page
 over the posts the viewer may read (`services/webshell/readablePage.ts`): the page,
 `hasMore` and `nextCursor` never describe a raw row. `GET /posts/saved` takes
 `cursor` (the previous page's `nextCursor`); the older `page` parameter still
-works and counts readable posts from the start.
+works and counts readable posts from the start. `folder` narrows it to one of the
+viewer's folders, `search` to a term, and `videos=true` to the saved posts that are
+videos (top level, no repost, carrying a video: what every list of videos holds),
+which a TV's Saved reads for a folder's videos and its cover.
 
 ## Stories
 

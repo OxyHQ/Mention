@@ -5031,6 +5031,11 @@
     "feedEmpty": "Ainda não há nada aqui",
     "following": "Seguindo",
     "saved": "Salvos",
+    "fromFollowing": "De pessoas que você segue",
+    "storyChannel": "Canal de {name}",
+    "folders": "Pastas",
+    "private": "Privado",
+    "savedVideos": "Vídeos e clipes",
     "settings": {
       "account": "Conta",
       "playback": "Reprodução",

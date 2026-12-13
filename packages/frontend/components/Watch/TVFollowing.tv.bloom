@@ -1,0 +1,191 @@
+// Following on a TV (the rail's Following, `/feeds/following_videos`; Bloom's docs/tv.mdx §6), as a TV app's page of the people one
+// follows: two rows. On top, the people the reader follows with stories up (the stories tray's, `StoryStore`), each their picture in its
+// story ring (BloomSocial's `StoryAvatar`, 86 across) over their name, white while the focus is on it. A press opens the person's channel:
+// the story viewer is drawn for touch and a keyboard (its reply field, its stickers, its sheets), and Stories on a TV are a later phase of
+// their own (docs/tv.mdx §6). Under them, "From people you follow": their videos (Subscriptions, `following_videos`) as 174 × 264
+// posters 12 apart, a press opening the player. While that row has the focus its title shows and the names under the pictures give way.
+
+import Core
+import MentionStories
+import Profile
+import Session
+import Stories
+
+/// A story's ring on a TV, across, in points: the ring, its gap and the picture (86).
+public let TV_STORY_RING = 86.0
+/// A video's poster in Following's row, in points: 174 × 264.
+public let TV_FOLLOWING_CARD = 174.0
+public let TV_FOLLOWING_CARD_HEIGHT = 264.0
+/// How many videos Following's row reads.
+let TV_FOLLOWING_PAGE = 24
+/// The rings the row's skeleton draws.
+let TV_STORY_SKELETONS = 7
+
+/// Each post's first video, of either shape, as a row or a grid of portrait posters lists them (Following's, Saved's).
+public func tvPostVideos(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
+  var out: [ProfileVideoEntry] = []
+  var seen: [String: Bool] = [:]
+  for entry in profileVideoEntries(posts) {
+    if seen[entry.postId] ?? false { continue }
+    seen = seen.setting(entry.postId, true)
+    out.append(entry)
+  }
+  return out
+}
+
+/// Where a portrait poster opens: the TV's player at that video (a clip by its index, the TV's one player; a wide one at its watch page).
+public func tvVideoPlace(_ video: ProfileVideoEntry) -> String {
+  video.landscape ? profileVideoPath(video) : watchAddress(video.postId, index: video.index)
+}
+
+/// The page: the people with stories, then their videos.
+public struct TVFollowing: View {
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  private let store = StoryStore.shared
+  @State private var videos: [ProfileVideoEntry] = []
+  @State private var loaded = false
+  /// The videos' row has the focus: its title shows, the names under the pictures give way.
+  @State private var inVideos = false
+  /// The person whose ring has the focus, by id.
+  @State private var focusedStory = ""
+
+  func read() async {
+    loaded = false
+    // The account's id, known before its profile is read: the tray is the reader's from the first read.
+    store.switchReader(session.accountId ?? "")
+    Task { await store.loadTray(client) }
+    if session.signedIn, let page = try? await descriptorFeedPage(client, "following_videos", limit: TV_FOLLOWING_PAGE) {
+      videos = tvPostVideos(page.posts)
+    } else {
+      videos = []
+    }
+    loaded = true
+  }
+
+  func open(_ path: String) { if !path.isEmpty { push(href: path) } }
+
+  /// A person's channel, by the handle the tray named them with.
+  func channel(_ id: String) -> String { profileTabAddress(store.author(id)?.username ?? "", "watch") }
+
+  public var body: some View {
+    let people = store.following()
+    let storiesShown = !store.trayLoaded || !people.isEmpty
+    ScrollView {
+      VStack(alignment: .leading, spacing: .md) {
+        if storiesShown { stories(people) }
+        if !loaded || !videos.isEmpty {
+          row(first: !storiesShown)
+        } else if !storiesShown {
+          EmptyState(String(localized: "tv.feedEmpty", defaultValue: "Nothing here yet"))
+        }
+      }
+      .safeAreaPadding(.vertical)
+    }
+    .frame(width: .full, height: .full)
+    .task(id: "\(session.signedIn)|\(session.accountId ?? "")") { await read() }
+  }
+
+  /// The people with stories up: a ring each over their name, a focus section; their skeleton while the tray is read.
+  func stories(_ people: [StoryUser]) -> View {
+    ScrollArea {
+      HStack(alignment: .top, spacing: .lg) {
+        if !store.trayLoaded {
+          for key in 0..<TV_STORY_SKELETONS {
+            VStack(alignment: .center, spacing: .sm) {
+              Skeleton("circle").frame(width: TV_STORY_RING, height: TV_STORY_RING)
+              Skeleton("text").font(.caption1).frame(width: TV_STORY_RING * 0.7)
+            }
+            .frame(width: TV_STORY_RING)
+            .accessibilityHidden(true)
+            .id(key)
+          }
+        } else {
+          for (index, person) in people.enumerated() {
+            VStack(alignment: .center, spacing: .sm) {
+              // The ring is the press (a round Card, as BloomUI's MediaCard is a poster's), so the focus's ring and growth are round.
+              Card {
+                StoryAvatar(
+                  name: person.name,
+                  image: person.avatar,
+                  ring: storyRing(person),
+                  live: person.live,
+                  size: TV_STORY_RING - (STORY_RING_GAP + STORY_RING_WIDTH) * 2.0,
+                )
+              }
+              .style(.plain)
+              .corner(.full)
+              .label(String(localized: "tv.storyChannel", args: ["name": person.name], defaultValue: "{name}'s channel"))
+              .onPress { open(channel(person.id)) }
+              .onFocusChange { focused in
+                // Another ring may have taken the focus first: only this one's leaving clears it.
+                let current = focusedStory
+                focusedStory = focused ? person.id : (current == person.id ? "" : current)
+              }
+              .defaultFocus(index == 0)
+              if !inVideos {
+                Text(person.name)
+                  .font(.caption1)
+                  .foreground(focusedStory == person.id ? .foreground : .muted)
+                  .lines(1)
+                  .textAlign(.center)
+                  .frame(width: TV_STORY_RING)
+              }
+            }
+            .frame(width: TV_STORY_RING)
+            .id(person.id)
+          }
+        }
+      }
+      // Room for the focused ring's growth (1.05) and its ring, on every side.
+      .padding(.all, .sm)
+    }
+    .axis(.horizontal)
+    .scrollbar(.never)
+    .alignSelf(.stretch)
+    .label(String(localized: "stories.tray", defaultValue: "Stories"))
+    .focusSection()
+    .defaultFocus(true)
+  }
+
+  /// "From people you follow": the videos as portrait posters, a focus section whose title shows while the focus is in it.
+  func row(first: Bool) -> View {
+    let title = String(localized: "tv.fromFollowing", defaultValue: "From people you follow")
+    VStack(alignment: .leading, spacing: .sm) {
+      if inVideos || first {
+        Text(title).font(.headline).weight(.medium).foreground(.foreground).lines(1).padding(.horizontal, .sm)
+      }
+      ScrollArea {
+        HStack(alignment: .top, spacing: .md) {
+          if !loaded && videos.isEmpty {
+            for key in 0..<6 {
+              Skeleton("box").frame(width: TV_FOLLOWING_CARD, height: TV_FOLLOWING_CARD_HEIGHT).corner(.sm).id(key)
+            }
+          } else {
+            for (index, video) in videos.enumerated() {
+              TVVideoTile(
+                video: video,
+                tall: true,
+                ratio: TV_FOLLOWING_CARD / TV_FOLLOWING_CARD_HEIGHT,
+                width: TV_FOLLOWING_CARD,
+                onPress: { open(tvVideoPlace(video)) },
+              )
+              .defaultFocus(index == 0)
+              .id(video.postId)
+            }
+          }
+        }
+        // Room for the focused poster's growth (1.05) and its ring, on every side.
+        .padding(.all, .sm)
+      }
+      .axis(.horizontal)
+      .scrollbar(.never)
+      .alignSelf(.stretch)
+      .label(title)
+      .focusSection()
+      .onFocusChange { focused in inVideos = focused }
+    }
+    .frame(width: .full)
+    .defaultFocus(first)
+  }
+}

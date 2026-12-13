@@ -5087,6 +5087,11 @@
     "feedEmpty": "Здесь пока ничего нет",
     "following": "Подписки",
     "saved": "Сохранённое",
+    "fromFollowing": "От людей, на которых вы подписаны",
+    "storyChannel": "Канал {name}",
+    "folders": "Папки",
+    "private": "Закрытое",
+    "savedVideos": "Видео и клипы",
     "settings": {
       "account": "Аккаунт",
       "playback": "Воспроизведение",

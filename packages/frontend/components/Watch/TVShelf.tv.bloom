@@ -20,6 +20,8 @@ public let TV_SHELF_PAGE = 16
 public struct TVVideoTile: View {
   public let video: ProfileVideoEntry
   public var tall: Bool = false
+  /// A tall poster's shape, width over height, where a page sets its own (Following's 174 × 264, Saved's 123 × 175); none: a clip's 2:3.
+  public var ratio: Double? = none
   /// Its width, where a grid sets its own; none: a shelf's.
   public var width: Double? = none
   public let onPress: () -> Void
@@ -29,7 +31,7 @@ public struct TVVideoTile: View {
     let title = video.title ?? video.author ?? String(localized: "videos.reel", defaultValue: "Video")
     VStack(alignment: .leading, spacing: .sm) {
       MediaCard(label: title, onPress: onPress) {
-        VideoThumbnail(video: video, tall: tall, foot: .stats, round: .small, ratio: tall ? TV_CLIP_RATIO : none)
+        VideoThumbnail(video: video, tall: tall, foot: .stats, round: .small, ratio: tall ? (ratio ?? TV_CLIP_RATIO) : none)
       }
         .frame(width: side)
       if !tall {
@@ -112,16 +114,19 @@ public struct TVVideoGrid: View {
   public let videos: [ProfileVideoEntry]
   public let loading: Bool
   public var tall: Bool = false
+  /// Its tiles' width and a tall tile's shape, where a page sets its own (Saved's 123 × 175); none: the grid's own.
+  public var width: Double? = none
+  public var ratio: Double? = none
   public let onPlace: (String) -> Void
 
   public var body: some View {
     let columns = tall ? 6 : 4
-    let width = tall ? TV_GRID_CLIP : TV_GRID_VIDEO
+    let side = width ?? (tall ? TV_GRID_CLIP : TV_GRID_VIDEO)
     VStack(alignment: .leading, spacing: .sm) {
       if loading && videos.isEmpty {
         HStack(alignment: .top, spacing: .sm) {
           for key in 0..<columns {
-            Skeleton("box").frame(width: width, height: tall ? width / TV_CLIP_RATIO : width * 9.0 / 16.0).corner(.sm).id(key)
+            Skeleton("box").frame(width: side, height: tall ? side / (ratio ?? TV_CLIP_RATIO) : side * 9.0 / 16.0).corner(.sm).id(key)
           }
         }
       } else {
@@ -131,7 +136,8 @@ public struct TVVideoGrid: View {
               TVVideoTile(
                 video: video,
                 tall: tall,
-                width: width,
+                ratio: ratio,
+                width: side,
                 onPress: { onPlace(tall ? watchAddress(video.postId, index: video.index) : profileVideoPath(video)) },
               )
               .defaultFocus(index == 0 && at == 0)

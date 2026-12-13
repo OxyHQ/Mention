@@ -5031,6 +5031,11 @@
     "feedEmpty": "Rien pour l’instant",
     "following": "Abonnements",
     "saved": "Enregistrés",
+    "fromFollowing": "De personnes que vous suivez",
+    "storyChannel": "Chaîne de {name}",
+    "folders": "Dossiers",
+    "private": "Privé",
+    "savedVideos": "Vidéos et clips",
     "settings": {
       "account": "Compte",
       "playback": "Lecture",

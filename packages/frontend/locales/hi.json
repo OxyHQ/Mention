@@ -4975,6 +4975,11 @@
     "feedEmpty": "यहाँ अभी कुछ नहीं है",
     "following": "फ़ॉलो कर रहे हैं",
     "saved": "सहेजे गए",
+    "fromFollowing": "जिन्हें आप फ़ॉलो करते हैं, उनसे",
+    "storyChannel": "{name} का चैनल",
+    "folders": "फ़ोल्डर",
+    "private": "निजी",
+    "savedVideos": "वीडियो और छोटे वीडियो",
     "settings": {
       "account": "खाता",
       "playback": "प्लेबैक",

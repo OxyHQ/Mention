@@ -4975,6 +4975,11 @@
     "feedEmpty": "Burada henüz bir şey yok",
     "following": "Takip edilenler",
     "saved": "Kaydedilenler",
+    "fromFollowing": "Takip ettiğin kişilerden",
+    "storyChannel": "{name} kanalı",
+    "folders": "Klasörler",
+    "private": "Gizli",
+    "savedVideos": "Videolar ve klipler",
     "settings": {
       "account": "Hesap",
       "playback": "Oynatma",

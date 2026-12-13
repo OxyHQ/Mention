@@ -4975,6 +4975,11 @@
     "feedEmpty": "Nothing here yet",
     "following": "Following",
     "saved": "Saved",
+    "fromFollowing": "From people you follow",
+    "storyChannel": "{name}'s channel",
+    "folders": "Folders",
+    "private": "Private",
+    "savedVideos": "Videos and clips",
     "settings": {
       "account": "Account",
       "playback": "Playback",

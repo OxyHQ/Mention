@@ -5198,6 +5198,11 @@
     "feedEmpty": "لا شيء هنا بعد",
     "following": "المتابَعون",
     "saved": "المحفوظات",
+    "fromFollowing": "من الأشخاص الذين تتابعهم",
+    "storyChannel": "قناة {name}",
+    "folders": "المجلدات",
+    "private": "خاص",
+    "savedVideos": "الفيديوهات والمقاطع القصيرة",
     "settings": {
       "account": "الحساب",
       "playback": "التشغيل",

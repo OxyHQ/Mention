@@ -1,0 +1,222 @@
+// Saved on a TV (the rail's Saved, `/feeds/saved_videos`; Bloom's docs/tv.mdx §6), as a TV app's page of what one saved: the reader's
+// folders that hold a saved video (`GET /posts/bookmarks/folders`, each read for its newest, `GET /posts/saved?folder=…&videos=true`;
+// one with none has nothing a TV plays) as 178 × 178 tiles 16 apart, each that video's poster over its name and "Private" (a saved post
+// is the reader's alone); under them every saved video (Saved videos, `saved_videos`) as a grid of 123 × 175 posters. A folder pressed
+// shows its videos in the page's place under its name, and Back comes out of it to the folder it opened; a poster opens the player.
+
+import Core
+import Feed
+import MediaParts
+import Profile
+import Session
+
+/// A folder's tile on a TV, in points: 178 square.
+public let TV_FOLDER_TILE = 178.0
+/// A saved video's poster in Saved's grid, in points: 123 × 175.
+public let TV_SAVED_CARD = 123.0
+public let TV_SAVED_CARD_HEIGHT = 175.0
+/// How many saved videos a grid reads.
+let TV_SAVED_PAGE = 48
+/// The tiles the folders' skeleton draws.
+let TV_FOLDER_SKELETONS = 4
+
+/// The saved videos a request reads, each post's first video.
+func tvSavedVideos(_ client: HTTPClient, _ request: SavedRequest) async -> [ProfileVideoEntry] {
+  guard let body = try? await client.send(request.method, request.path, query: request.query).json() else { return [] }
+  return tvPostVideos(savedPostsPage(body).items.map { post in ProfilePost(id: post.id, post: post) })
+}
+
+/// A folder's videos, newest saved first (`limit` of them).
+func tvFolderVideos(_ client: HTTPClient, _ folder: String, limit: Int) async -> [ProfileVideoEntry] {
+  await tvSavedVideos(client, savedPostsRequest(cursor: none, search: "", folder: folder, limit: limit, videos: true))
+}
+
+/// A folder as its tile draws it: its name and its newest saved video.
+struct TVFolder: Equatable {
+  let name: String
+  let cover: ProfileVideoEntry
+}
+
+/// The page: the folders, then every saved video; or a folder's videos while one is open.
+public struct TVSaved: View {
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var folders: [TVFolder] = []
+  @State private var foldersLoaded = false
+  @State private var videos: [ProfileVideoEntry] = []
+  @State private var loaded = false
+  /// The folder open in the page's place, none: the page.
+  @State private var open: String? = none
+  /// The folder last opened: the focus comes back to it.
+  @State private var opened = ""
+
+  /// The folders with a saved video, each with its newest.
+  func readFolders() async {
+    foldersLoaded = false
+    var found: [TVFolder] = []
+    let request = savedFoldersRequest()
+    if session.signedIn, let body = try? await client.send(request.method, request.path).json() {
+      for name in savedFolders(body) {
+        if let cover = (await tvFolderVideos(client, name, limit: 1)).first { found.append(TVFolder(name: name, cover: cover)) }
+      }
+    }
+    folders = found
+    foldersLoaded = true
+  }
+
+  func readVideos() async {
+    loaded = false
+    if session.signedIn, let page = try? await descriptorFeedPage(client, "saved_videos", limit: TV_SAVED_PAGE) {
+      videos = tvPostVideos(page.posts)
+    } else {
+      videos = []
+    }
+    loaded = true
+  }
+
+  func place(_ path: String) { push(href: path) }
+
+  public var body: some View {
+    ScrollView {
+      if let folder = open {
+        TVSavedFolder(name: folder, onPlace: { path in place(path) })
+          .onExitCommand { open = none }
+      } else {
+        page()
+      }
+    }
+    .frame(width: .full, height: .full)
+    .task(id: "\(session.signedIn)|\(session.accountId ?? "")") {
+      open = none
+      Task { await readFolders() }
+      await readVideos()
+    }
+  }
+
+  func page() -> View {
+    let foldersShown = !foldersLoaded || !folders.isEmpty
+    VStack(alignment: .leading, spacing: .xl) {
+      if foldersShown {
+        VStack(alignment: .leading, spacing: .sm) {
+          Text(String(localized: "tv.folders", defaultValue: "Folders")).font(.headline).weight(.medium).foreground(.foreground).lines(1)
+            .padding(.horizontal, .sm)
+          ScrollArea {
+            HStack(alignment: .top, spacing: .lg) {
+              if !foldersLoaded {
+                for key in 0..<TV_FOLDER_SKELETONS {
+                  Skeleton("box").frame(width: TV_FOLDER_TILE, height: TV_FOLDER_TILE).corner(.sm).id(key)
+                }
+              } else {
+                for (index, folder) in folders.enumerated() {
+                  TVFolderTile(folder: folder, onPress: {
+                    opened = folder.name
+                    open = folder.name
+                  })
+                  .defaultFocus(opened.isEmpty ? index == 0 : folder.name == opened)
+                  .id(folder.name)
+                }
+              }
+            }
+            // Room for the focused tile's growth (1.05) and its ring, on every side.
+            .padding(.all, .sm)
+          }
+          .axis(.horizontal)
+          .scrollbar(.never)
+          .alignSelf(.stretch)
+          .label(String(localized: "tv.folders", defaultValue: "Folders"))
+          .focusSection()
+        }
+        .frame(width: .full)
+        .defaultFocus(true)
+      }
+      if !loaded || !videos.isEmpty {
+        TVSavedGrid(
+          title: String(localized: "tv.savedVideos", defaultValue: "Videos and clips"),
+          videos: videos,
+          loading: !loaded,
+          onPlace: { path in place(path) },
+        )
+        .defaultFocus(!foldersShown)
+      } else if !foldersShown {
+        EmptyState(String(localized: "tv.feedEmpty", defaultValue: "Nothing here yet"))
+      }
+    }
+    .safeAreaPadding(.vertical)
+    .safeAreaPadding(.right)
+  }
+}
+
+/// A folder's tile: its newest saved video's poster, square, its name and "Private" under it; the poster is the press.
+struct TVFolderTile: View {
+  let folder: TVFolder
+  let onPress: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      MediaCard(label: folder.name, onPress: onPress) {
+        VideoThumbnail(video: folder.cover, tall: true, foot: .bare, round: .small, placeholder: .bookmark, ratio: 1.0)
+      }
+        .frame(width: TV_FOLDER_TILE)
+      VStack(alignment: .leading, spacing: "2xs") {
+        Text(folder.name).font(.body2).weight(.medium).foreground(.foreground).lines(1)
+        HStack(alignment: .center, spacing: .xs) {
+          Icon(.lock).size(.xs).foreground(.muted)
+          Text(String(localized: "tv.private", defaultValue: "Private")).font(.caption1).foreground(.muted).lines(1)
+        }
+      }
+      .frame(width: TV_FOLDER_TILE)
+    }
+  }
+}
+
+/// A folder open in the page's place: its name over its videos' grid, where the focus starts; Back closes it (the page's).
+struct TVSavedFolder: View {
+  let name: String
+  let onPlace: (String) -> Void
+
+  @Environment(\.profileClient) private var client
+  @State private var videos: [ProfileVideoEntry] = []
+  @State private var loaded = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xl) {
+      if loaded && videos.isEmpty {
+        Text(name).font(.headline).weight(.medium).foreground(.foreground).lines(1).padding(.horizontal, .sm)
+        EmptyState(String(localized: "tv.feedEmpty", defaultValue: "Nothing here yet"))
+      } else {
+        TVSavedGrid(title: name, videos: videos, loading: !loaded, onPlace: onPlace).defaultFocus()
+      }
+    }
+    .safeAreaPadding(.vertical)
+    .safeAreaPadding(.right)
+    .focusSection()
+    .task(id: name) {
+      loaded = false
+      videos = await tvFolderVideos(client, name, limit: TV_SAVED_PAGE)
+      loaded = true
+    }
+  }
+}
+
+/// Saved videos as a titled grid of 123 × 175 posters.
+struct TVSavedGrid: View {
+  let title: String
+  let videos: [ProfileVideoEntry]
+  let loading: Bool
+  let onPlace: (String) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(title).font(.headline).weight(.medium).foreground(.foreground).lines(1)
+      TVVideoGrid(
+        videos: videos,
+        loading: loading,
+        tall: true,
+        width: TV_SAVED_CARD,
+        ratio: TV_SAVED_CARD / TV_SAVED_CARD_HEIGHT,
+        onPlace: onPlace,
+      )
+    }
+    .padding(.horizontal, .sm)
+  }
+}
