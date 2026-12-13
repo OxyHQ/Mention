@@ -261,6 +261,13 @@ const environmentSchema = z
     /** Root secret for the HMAC subkeys that sign HLS segments and GIF proxy URLs. */
     MENTION_PRIVATE_KEY: optionalString(),
     /**
+     * The admin password of Mention's own PDS (`pds.mention.org`), the same SSM
+     * parameter the PDS reads as `PDS_ADMIN_PASSWORD`. Invites, handle moves,
+     * deactivation and deletion of Mention's Bluesky accounts are admin calls
+     * (docs/bluesky-native.md). Unset, no account is created.
+     */
+    ATPROTO_PDS_ADMIN_PASSWORD: optionalString(16),
+    /**
      * The former MCP token-signing secret. Nothing signs with it since the
      * Mention-issued MCP tokens were retired (2026-10-02); it stays only as the
      * last fallback salt in `getIpHashSalt`, which deployments without an
@@ -779,6 +786,15 @@ export function getFirebaseConfig():
   const serviceAccountBase64 = environment.FIREBASE_SERVICE_ACCOUNT_BASE64;
   const projectId = serviceAccountBase64 ? firebaseProjectId(serviceAccountBase64) : undefined;
   return serviceAccountBase64 && projectId ? { serviceAccountBase64, projectId } : undefined;
+}
+
+/**
+ * The admin password of Mention's PDS, or undefined. A function, not a `config`
+ * field, so the secret is never part of an object that may be logged.
+ */
+export function getPdsAdminPassword(source: EnvironmentSource = process.env): string | undefined {
+  return z.object({ ATPROTO_PDS_ADMIN_PASSWORD: optionalString(16) }).parse(source)
+    .ATPROTO_PDS_ADMIN_PASSWORD;
 }
 
 /**

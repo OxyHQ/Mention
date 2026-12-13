@@ -6,6 +6,7 @@ import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { AP_CONTEXT } from '@oxy.so/federation';
 import { actorUrl } from './constants';
 import { getFediverseSharingStateById } from '../../services/federation/fediverseSharing';
+import { atprotoConnector } from '../atproto/AtprotoConnector';
 
 /**
  * Only returned when every inbound follower was fully torn down (bridged, or
@@ -85,6 +86,10 @@ export async function runSharingCleanup(
   }
   // 'disabled' or 'unknown-user' — both proceed with cleanup (see the doc
   // comment above for why 'unknown-user' still tears down).
+
+  // The Bluesky account goes first and on its own: it does not depend on the
+  // fediverse followers below, and a throw retries the job, which is idempotent.
+  await atprotoConnector.tearDownLocalAccount(oxyUserId);
 
   const inboundFollows = await findFollows({
     localUserId: oxyUserId,

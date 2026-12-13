@@ -23,7 +23,7 @@ export interface BlueskyHandleHostOptions {
  * (docs/bluesky-native.md#the-edge-mentionearth), and nothing else:
  *
  * - `GET`/`HEAD /.well-known/atproto-did`: the account's DID as `text/plain`
- *   while it is active; 404 otherwise.
+ *   once it has one and is not deactivated; 404 otherwise.
  * - Any other path or method: 301 to the person's profile on mention.org, or to
  *   mention.org's home for a handle nobody holds.
  *
@@ -44,7 +44,9 @@ export function blueskyHandleHost(options: BlueskyHandleHostOptions): RequestHan
     options.findAccount(handle).then(
       (account) => {
         if (resolving) {
-          if (account?.status === 'active' && account.did) {
+          // A provisioning account answers too: the PDS verifies the handle
+          // through this route before the account becomes active.
+          if (account?.did && account.status !== 'deactivated') {
             res
               .status(200)
               .type('text/plain')
