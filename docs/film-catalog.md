@@ -184,9 +184,31 @@ An editing master (`download.master`) is read where it is and re-encoded whole f
 Two layers, nothing baked into an image: the card art (`card_landscape_file_id` 16:9 for rows and the
 hero, `card_portrait_file_id` 2:3), text-free frames of the film, with the transparent title logo drawn
 over it at the bottom left on a shade, at runtime. A film with no card art uses its backdrop (then its
-poster); one with no title logo has its title set in type. The seed sets them on a film already written
-with `--card-landscape-file-id`, `--card-portrait-file-id` and `--logo-file-id`, each checked to be
-@mention's own.
+poster). The seed sets them on a film already written with `--card-landscape-file-id`,
+`--card-portrait-file-id` and `--logo-file-id`, each checked to be @mention's own.
+
+Every film takes the same artwork set, filled as its official assets arrive:
+
+- **Title logos per language** (`title_logos`): the producer's own logo for each language it has one in
+  (Dreceres: Catalan DRECERES, the original; Spanish ATAJOS; English SHORTCUTS), each with the title it
+  reads and its alt text. The catalog API returns the reader's language's logo as `titleLogo` (`?lang=`),
+  else the original's (`title_logo_file_id`), and every logo in `titleLogos`; the film page's `Movie`
+  JSON-LD names the other titles as `alternateName`. A logo is `official` (as published, never redrawn)
+  or `adapted` (Mention's, only for a film whose license allows derivatives: the catalog drops it
+  otherwise, and the seed refuses it).
+- **A backdrop pool** (`backdrop_pool`): frames of the film or the producer's stills, by key. A
+  landscape card and the hero show one per reader, picked by a seed the device keeps and the film, and
+  only one wide enough for the surface (twice its width: 600 px for a card, 1280 for the hero), so a
+  small still is never enlarged. The backdrop (`backdrop_file_id`) stays what the page, its preview
+  image and the sitemap show.
+- **Its stats** (`film_artwork_stats`): per film, UTC day, variant, surface and event (a card opened, the
+  film played past 30 s), a count, `POST /watch/films/:slug/artwork-events`. Nothing names the reader.
+  Kept 400 days.
+
+The definition (`titleLogos`, `backdropPool`) names them, or, for one film, the seed's flags, which
+replace the definition's: `--title-logos=<lang>:<file id>:<title>,…` (official logos, the original's
+first) and `--backdrop-pool=<key>:<file id>,…`. Every file is checked to be @mention's own, active and
+an image, in a plan as in a run, and added to the film post's media.
 
 The logo is sized per surface from its own shape (`FilmTitleOverlay`, `filmLogoWidth`): the hero
 about 35% of its width at the bottom left over a shade from the left and the bottom, a landscape card
@@ -196,10 +218,11 @@ the centre (`logo_position`) and scale it (`logo_scale`, 0.5–1.5). Images are 
 (a card takes a 640-wide rendition only of a wider file), never enlarged. A drop shadow that follows a
 logo's alpha awaits Bloom (OxyHQ/Bloom#1989); a title set in type carries Bloom's text shadow.
 
-Only frames of the film itself, the film's own title treatment, or artwork Mention made. Never a third party's poster or logo. The
-Blender and Singularity logos are excluded from Singularity's license and are never used; its frames and
-preview avoid the film's title and credit cards. A film with no title logo of Mention's own is drawn as
-text.
+Only frames of the film itself, the producer's official artwork as published, or artwork Mention made
+where the license allows it; never a third party's poster or logo, and no AI imagery. The Blender and
+Singularity logos are excluded from Singularity's license and are never used; its frames and preview
+avoid the film's title and credit cards. A cover never sets the title in type: a film with no logo
+shows its art alone, its title under the card.
 
 ## Adding or changing a film
 

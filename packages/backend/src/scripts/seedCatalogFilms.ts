@@ -16,6 +16,9 @@
  *   bun packages/backend/dist/src/scripts/seedCatalogFilms.js --apply=true --confirm=seedCatalogFilms
  *   … --slug=pendatang                                                              # one film only
  *   … --operator-oxy-user-id=<id>        the person who operates @mention, on whose request the files are stored
+ *   … --title-logos=<lang>:<id>:<title>,…   (with --slug) its official title logos, the original's first: they replace the
+ *                                        definition's (the producer's own artwork, as published; never an adapted one)
+ *   … --backdrop-pool=<key>:<id>,…        (with --slug) its backdrop pool: replaces the definition's
  *   … --video-file-id=<id> [--poster-file-id=<id>] [--backdrop-file-id=<id>] [--trailer-file-id=<id>] [--logo-file-id=<id>]
  *                                        files already in @mention's Oxy Files (with --slug): nothing is downloaded or
  *                                        uploaded; each must be @mention's own, active and of its kind, or the run stops
@@ -43,6 +46,7 @@ import {
   CATALOG_FILMS,
   COMMONS_TEXT_LICENSE,
   type CatalogFilmDefinition,
+  type FilmTitleLogoDefinition,
 } from '../services/watch/catalogFilms';
 import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
 import { srtToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
@@ -611,21 +615,18 @@ const FILE_COLUMN = {
 } as const satisfies Record<FileRole, keyof typeof postFilms.$inferInsert>;
 
 /**
- * Files already in @mention's Oxy Files, named by id, as a film's files: each read through Oxy
- * (Mention's service read of a file's facts) and refused unless it exists, is active, is of the right kind and
- * is @mention's own. Nothing is uploaded and no one is acted for.
+ * Files already in @mention's Oxy Files, by id: each read through Oxy (Mention's service read of a
+ * file's facts) and refused unless it exists, is active, is of the right kind and is @mention's own.
+ * Nothing is uploaded and no one is acted for.
  */
-async function existingFilmFiles(
+async function checkedFiles(
   accountId: string,
-  ids: Partial<Record<FileRole, string>>,
-): Promise<FilmFiles> {
-  const named = FILE_ROLES.flatMap((role) =>
-    ids[role] ? [[role, ids[role] as string] as const] : [],
-  );
-  const facts = await getServiceOxyClient().assets.metadataByIds(named.map(([, id]) => id));
+  named: readonly { label: string; id: string; kind: 'video' | 'image' }[],
+): Promise<Map<string, FilmFile>> {
+  const facts = await getServiceOxyClient().assets.metadataByIds(named.map(({ id }) => id));
   const byId = new Map(facts.map((file) => [file.id, file]));
-  const files: Partial<FilmFiles> = {};
-  for (const [role, id] of named) {
+  const files = new Map<string, FilmFile>();
+  for (const { label, id, kind } of named) {
     const file = byId.get(id);
     const problem = !file
       ? 'not found'
@@ -633,15 +634,11 @@ async function existingFilmFiles(
         ? "not @mention's file"
         : file.status !== 'active'
           ? `status ${file.status}`
-          : role === 'video' || role === 'trailer'
-            ? file.mime.startsWith('video/')
-              ? null
-              : `not a video (${file.mime})`
-            : file.mime.startsWith('image/')
-              ? null
-              : `not an image (${file.mime})`;
+          : file.mime.startsWith(`${kind}/`)
+            ? null
+            : `not ${kind === 'video' ? 'a video' : 'an image'} (${file.mime})`;
     logger.info(`[${SCRIPT_NAME}] existing file`, {
-      role,
+      role: label,
       id,
       mime: file?.mime,
       size: file?.size,
@@ -652,16 +649,115 @@ async function existingFilmFiles(
       ok: problem === null,
       problem,
     });
-    if (problem || !file) throw new Error(`--${role}-file-id ${id}: ${problem}`);
-    files[role] = {
+    if (problem || !file) throw new Error(`${label} ${id}: ${problem}`);
+    files.set(id, {
       id,
       ...(file.width ? { width: file.width } : {}),
       ...(file.height ? { height: file.height } : {}),
       ...(file.durationSec ? { durationSec: file.durationSec } : {}),
       mime: file.mime,
-    };
+    });
+  }
+  return files;
+}
+
+/** Files already in @mention's Oxy Files, named by role on the command line, as a film's files ({@link checkedFiles}). */
+async function existingFilmFiles(
+  accountId: string,
+  ids: Partial<Record<FileRole, string>>,
+): Promise<FilmFiles> {
+  const named = FILE_ROLES.flatMap((role) =>
+    ids[role]
+      ? [
+          {
+            label: `--${fileFlag(role)}`,
+            id: ids[role] as string,
+            kind: role === 'video' || role === 'trailer' ? ('video' as const) : ('image' as const),
+          },
+        ]
+      : [],
+  );
+  const checked = await checkedFiles(accountId, named);
+  const files: Partial<FilmFiles> = {};
+  for (const role of FILE_ROLES) {
+    const id = ids[role];
+    if (id) files[role] = checked.get(id);
   }
   return files as FilmFiles;
+}
+
+/** The title logos and backdrop pool a definition names, checked ({@link checkedFiles}); none: it names none. */
+async function definedArtwork(
+  accountId: string,
+  film: CatalogFilmDefinition,
+): Promise<Map<string, FilmFile> | null> {
+  const logos = film.titleLogos ?? [];
+  const pool = film.backdropPool ?? [];
+  if (!logos.length && !pool.length) return null;
+  if (logos.filter((logo) => logo.original).length !== (logos.length ? 1 : 0)) {
+    throw new Error(`${film.slug}: name exactly one original title logo`);
+  }
+  if (
+    !FILM_LICENSES[film.licenseId]?.allowsDerivatives &&
+    logos.some((l) => l.source === 'adapted')
+  ) {
+    throw new Error(`${film.slug}: its license allows no adapted title logo`);
+  }
+  return checkedFiles(accountId, [
+    ...logos.map((logo) => ({
+      label: `title logo ${logo.language}`,
+      id: logo.fileId,
+      kind: 'image' as const,
+    })),
+    ...pool.map((variant) => ({
+      label: `backdrop ${variant.key}`,
+      id: variant.fileId,
+      kind: 'image' as const,
+    })),
+  ]);
+}
+
+/**
+ * Sets a definition's title logos and backdrop pool on its film: each file added to its post's media
+ * when it is not one of them yet, the original logo as its title logo.
+ */
+async function attachArtwork(
+  postId: string,
+  film: CatalogFilmDefinition,
+  files: Map<string, FilmFile>,
+): Promise<void> {
+  const record = await loadPostRecord(postId);
+  if (!record) throw new Error(`film post ${postId} is gone`);
+  const media = [...(record.content.media ?? [])];
+  for (const file of files.values()) {
+    if (media.some((item) => item.id === file.id)) continue;
+    media.push({
+      id: file.id,
+      type: 'image',
+      ...(file.width && file.height ? { width: file.width, height: file.height } : {}),
+    });
+  }
+  const logos = film.titleLogos ?? [];
+  const original = logos.find((logo) => logo.original);
+  await getDb().transaction(async (tx) => {
+    await replacePostContent(postId, { ...record.content, media }, [], tx);
+    await tx
+      .update(postFilms)
+      .set({
+        titleLogos: logos.length
+          ? logos.map(({ language, fileId, title, alt, source }) => ({
+              language,
+              fileId,
+              title,
+              alt,
+              source,
+            }))
+          : null,
+        backdropPool: film.backdropPool?.length ? film.backdropPool : null,
+        ...(original ? { titleLogoFileId: original.fileId } : {}),
+      })
+      .where(eq(postFilms.postId, postId));
+  });
 }
 
 /**
@@ -693,13 +789,51 @@ async function attachFiles(postId: string, files: Partial<FilmFiles>): Promise<v
   });
 }
 
+/**
+ * `--title-logos=ca:<id>:Dreceres,es:<id>:Atajos`: official title logos, the original's first (a title may not hold a comma or a
+ * colon; its alt is its title).
+ */
+function titleLogosArg(value: string): FilmTitleLogoDefinition[] {
+  return value.split(',').map((item, index) => {
+    const [language, fileId, title, ...rest] = item.split(':').map((part) => part.trim());
+    if (!language || !/^[a-z]{2,3}$/.test(language) || !fileId || !title || rest.length) {
+      throw new Error(`--title-logos: "${item}" is not <lang>:<file id>:<title>`);
+    }
+    return {
+      language,
+      fileId,
+      title,
+      alt: title,
+      source: 'official' as const,
+      ...(index === 0 ? { original: true as const } : {}),
+    };
+  });
+}
+
+/** `--backdrop-pool=tree:<id>,bridge:<id>`: a backdrop pool, by key. */
+function backdropPoolArg(value: string): { key: string; fileId: string }[] {
+  return value.split(',').map((item) => {
+    const [key, fileId, ...rest] = item.split(':').map((part) => part.trim());
+    if (!key || !/^[a-z0-9-]{1,32}$/.test(key) || !fileId || rest.length) {
+      throw new Error(`--backdrop-pool: "${item}" is not <key>:<file id>`);
+    }
+    return { key, fileId };
+  });
+}
+
 async function main(): Promise<void> {
   const args = parseScriptArgs([
     'apply',
     'slug',
     'operator-oxy-user-id',
+    'title-logos',
+    'backdrop-pool',
     ...FILE_ROLES.map(fileFlag),
   ]);
+  const flagLogos = args['title-logos']?.trim() ? titleLogosArg(args['title-logos']) : undefined;
+  const flagPool = args['backdrop-pool']?.trim()
+    ? backdropPoolArg(args['backdrop-pool'])
+    : undefined;
   const fileIds: Partial<Record<FileRole, string>> = {};
   for (const role of FILE_ROLES) {
     const id = args[fileFlag(role)]?.trim();
@@ -708,10 +842,17 @@ async function main(): Promise<void> {
   const withFiles = Object.keys(fileIds).length > 0;
   const operatorId = args['operator-oxy-user-id']?.trim() || undefined;
   const apply = booleanArg('apply', args.apply, false);
-  const films = CATALOG_FILMS.filter((film) => !args.slug || film.slug === args.slug);
+  // The artwork flags, over the definition's: one film's.
+  const films = CATALOG_FILMS.filter((film) => !args.slug || film.slug === args.slug).map(
+    (film) => ({
+      ...film,
+      ...(flagLogos ? { titleLogos: flagLogos } : {}),
+      ...(flagPool ? { backdropPool: flagPool } : {}),
+    }),
+  );
   if (!films.length) throw new Error(`no film with slug ${args.slug}`);
-  if (withFiles && (!args.slug || films.length !== 1)) {
-    throw new Error('existing file ids name one film: pass --slug as well');
+  if ((withFiles || flagLogos || flagPool) && (!args.slug || films.length !== 1)) {
+    throw new Error('existing file ids and artwork name one film: pass --slug as well');
   }
   try {
     assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun: !apply });
@@ -727,6 +868,8 @@ async function main(): Promise<void> {
     // Existing files are checked in a plan as in a run: the plan says whether they would be taken.
     const files = withFiles ? await existingFilmFiles(accountId, fileIds) : undefined;
     for (const film of films) {
+      // The artwork the definition names, checked in a plan as in a run.
+      const artwork = await definedArtwork(accountId, film);
       const [existing] = await getDb()
         .select({
           postId: postFilms.postId,
@@ -774,6 +917,7 @@ async function main(): Promise<void> {
       } else {
         postId = await createFilm(film, accountId, operatorId);
       }
+      if (artwork) await attachArtwork(postId, film, artwork);
       // Oxy's facts and the HLS stamp, now if it has them, else when its ladder is made.
       const pending = await patchPostMediaMetadata(postId).catch(() => true);
       if (pending) await enqueueMediaMetadataEnrich(postId).catch(() => false);

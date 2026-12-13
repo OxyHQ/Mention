@@ -251,6 +251,15 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       'nothing of the film is left. `ON DELETE CASCADE` on `posts.id`.',
   },
   {
+    table: 'film_artwork_stats',
+    column: 'filmPostId',
+    scope: 'channel-posts',
+    action: 'database',
+    why:
+      "A catalog film's artwork counts, which belong to the official account's film, never a channel's; they go " +
+      'with its block. `ON DELETE CASCADE` on `post_films.post_id`.',
+  },
+  {
     table: 'watch_history',
     column: 'postId',
     scope: 'channel-posts',

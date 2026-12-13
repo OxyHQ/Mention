@@ -59,6 +59,10 @@ export function mapFilmPageOg(
     ...interactionCounter('ShareAction', options.engagement?.reposts),
     ...interactionCounter('CommentAction', options.engagement?.replies),
   ];
+  // The titles it is released under in other languages, as its localized logos read them.
+  const alternateNames = [
+    ...new Set((film.titleLogos ?? []).map((logo) => logo.title).filter((t) => t !== film.title)),
+  ];
   const video = {
     '@type': 'VideoObject',
     '@id': `${film.url}#video`,
@@ -101,6 +105,7 @@ export function mapFilmPageOg(
           '@type': 'Movie',
           '@id': `${film.url}#movie`,
           name: film.title,
+          ...(alternateNames.length ? { alternateName: alternateNames } : {}),
           description: film.synopsis,
           url: film.url,
           dateCreated: String(film.year),

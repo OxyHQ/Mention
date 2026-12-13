@@ -60,8 +60,14 @@ public struct CatalogFilmDetail: Codable {
     public var poster: FilmImage? = none
   /// 16:9, a frame of the film.
     public var backdrop: FilmImage? = none
-  /// The title set in type by Mention, transparent; none: the title is drawn as text.
+  /// The title logo in the language asked for (`?lang=`), else the original's; transparent. None: the title is drawn as text.
     public var titleLogo: FilmImage? = none
+  /// What a screen reader says for that logo; none: the title.
+    public var titleLogoAlt: String? = none
+  /// Every title logo, the original's first.
+    public var titleLogos: [FilmTitleLogo]? = none
+  /// The backdrop pool a landscape card and the hero rotate through, one variant per reader; none: the card art or backdrop.
+    public var backdrops: [FilmBackdropVariant]? = none
   /// Its 16:9 card art, a text-free frame (rows, the hero); the title logo is drawn over it. None: the backdrop.
     public var cardLandscape: FilmImage? = none
   /// Its 2:3 card art, a text-free frame; the title logo is drawn over it. None: the poster.
@@ -110,6 +116,13 @@ public struct FilmSubtitleLicense: Codable {
     public var url: String
 }
 
+/// `POST /watch/films/:slug/artwork-events`: one event, with the variant the reader was shown.
+public struct FilmArtworkEventRequest: Codable {
+    public var event: FilmArtworkEvent
+    public var surface: FilmArtworkSurface
+    public var artwork: String
+}
+
 /// A film as a row of the catalog draws it.
 public struct CatalogFilm: Codable {
   /// The film's post.
@@ -135,8 +148,14 @@ public struct CatalogFilm: Codable {
     public var poster: FilmImage? = none
   /// 16:9, a frame of the film.
     public var backdrop: FilmImage? = none
-  /// The title set in type by Mention, transparent; none: the title is drawn as text.
+  /// The title logo in the language asked for (`?lang=`), else the original's; transparent. None: the title is drawn as text.
     public var titleLogo: FilmImage? = none
+  /// What a screen reader says for that logo; none: the title.
+    public var titleLogoAlt: String? = none
+  /// Every title logo, the original's first.
+    public var titleLogos: [FilmTitleLogo]? = none
+  /// The backdrop pool a landscape card and the hero rotate through, one variant per reader; none: the card art or backdrop.
+    public var backdrops: [FilmBackdropVariant]? = none
   /// Its 16:9 card art, a text-free frame (rows, the hero); the title logo is drawn over it. None: the backdrop.
     public var cardLandscape: FilmImage? = none
   /// Its 2:3 card art, a text-free frame; the title logo is drawn over it. None: the poster.
@@ -211,9 +230,40 @@ public struct FilmImage: Codable {
     public var height: Double? = none
 }
 
+/// A film's title logo in one language: the original's, or the title it is released under there (`Atajos`).
+public struct FilmTitleLogo: Codable {
+  /// ISO 639-1 (`ca`, `es`).
+    public var language: String
+  /// The title it reads.
+    public var title: String
+  /// What a screen reader says for it.
+    public var alt: String
+    public var source: FilmLogoSource
+    public var image: FilmImage
+}
+
+/// One image of a film's backdrop pool, by its key: what a card rotates through (`filmArtwork` in the app) and its stats count.
+public struct FilmBackdropVariant: Codable {
+    public var key: String
+    public var image: FilmImage
+}
+
 @unknownCase(other) public enum FilmLogoPosition: String, Codable, CaseIterable {
   case center
   case left
+  case other
+}
+
+@unknownCase(other) public enum FilmArtworkEvent: String, Codable, CaseIterable {
+  case click
+  case play
+  case other
+}
+
+@unknownCase(other) public enum FilmArtworkSurface: String, Codable, CaseIterable {
+  case landscape
+  case hero
+  case page
   case other
 }
 
@@ -228,6 +278,12 @@ public struct FilmImage: Codable {
   case documentaries
   case series
   case kids
+  case other
+}
+
+@unknownCase(other) public enum FilmLogoSource: String, Codable, CaseIterable {
+  case official
+  case adapted
   case other
 }
 

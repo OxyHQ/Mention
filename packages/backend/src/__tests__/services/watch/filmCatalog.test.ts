@@ -8,7 +8,9 @@ import {
   type CatalogEntry,
   filmAllowedIn,
   type PostFilmRow,
+  artworkEventOf,
   synopsisIn,
+  toCatalogFilm,
 } from '../../../services/watch/filmCatalog';
 import { mapFilmPageOg } from '../../../services/webshell/filmPage';
 import { filmContent } from '../../../services/webshell/prerenderPages';
@@ -205,6 +207,79 @@ describe('the film catalog', () => {
   });
 });
 
+describe('a film’s artwork', () => {
+  const image = (id: string, width: number) => ({ id, type: 'image' as const, width, height: 100 });
+  const dreceres = (allowsDerivatives: boolean) => ({
+    ...entry('dreceres', {
+      titleLogoFileId: 'logo-ca',
+      allowsDerivatives,
+      titleLogos: [
+        {
+          language: 'ca',
+          fileId: 'logo-ca',
+          title: 'Dreceres',
+          alt: 'Dreceres',
+          source: 'official',
+        },
+        { language: 'es', fileId: 'logo-es', title: 'Atajos', alt: 'Atajos', source: 'official' },
+        {
+          language: 'en',
+          fileId: 'logo-en',
+          title: 'Shortcuts',
+          alt: 'Shortcuts',
+          source: 'adapted',
+        },
+      ],
+      backdropPool: [
+        { key: 'frame', fileId: 'frame' },
+        { key: 'bridge', fileId: 'bridge' },
+        { key: 'gone', fileId: 'not-a-media' },
+      ],
+    }),
+    post: {
+      id: 'post-dreceres',
+      content: {
+        media: [
+          image('logo-ca', 1544),
+          image('logo-es', 537),
+          image('logo-en', 746),
+          image('frame', 1024),
+          image('bridge', 640),
+        ],
+      },
+    } as unknown as PostRecord,
+  });
+
+  it("shows the reader's language's title logo, else the original's; an adapted one only when derivatives are allowed", () => {
+    const es = toCatalogFilm(dreceres(true), 'es-ES');
+    expect(es.titleLogo?.url).toContain('logo-es');
+    expect(es.titleLogoAlt).toBe('Atajos');
+    expect(es.titleLogos?.map((logo) => logo.language)).toEqual(['ca', 'es', 'en']);
+    expect(toCatalogFilm(dreceres(true), 'fr').titleLogo?.url).toContain('logo-ca');
+    const noDerivatives = toCatalogFilm(dreceres(false), 'en');
+    expect(noDerivatives.titleLogo?.url).toContain('logo-ca');
+    expect(noDerivatives.titleLogos?.map((logo) => logo.language)).toEqual(['ca', 'es']);
+  });
+
+  it('offers the backdrop pool whose files are the post’s, with their sizes', () => {
+    const film = toCatalogFilm(dreceres(true));
+    expect(film.backdrops?.map((variant) => [variant.key, variant.image.width])).toEqual([
+      ['frame', 1024],
+      ['bridge', 640],
+    ]);
+  });
+
+  it('takes an artwork event only as one of its events, surfaces and keys', () => {
+    expect(artworkEventOf({ event: 'click', surface: 'landscape', artwork: 'bridge' })).toEqual({
+      event: 'click',
+      surface: 'landscape',
+      artwork: 'bridge',
+    });
+    expect(artworkEventOf({ event: 'view', surface: 'landscape', artwork: 'bridge' })).toBeNull();
+    expect(artworkEventOf({ event: 'play', surface: 'page', artwork: 'Bridge!' })).toBeNull();
+  });
+});
+
 describe('a film’s license', () => {
   const rights = {
     allowsCommercial: false,
@@ -286,6 +361,30 @@ describe('a film’s page', () => {
     expect(movie?.duration).toBe('PT1H38M22S');
     expect(video?.contentUrl).toBe('https://cdn.example/film.webm');
     expect(video?.license).toBe('https://creativecommons.org/licenses/by/3.0/');
+    const localized = mapFilmPageOg(
+      {
+        ...detail,
+        titleLogos: [
+          {
+            language: 'ms',
+            title: 'Pendatang',
+            alt: 'Pendatang',
+            source: 'official',
+            image: { url: 'a' },
+          },
+          {
+            language: 'en',
+            title: 'Outsiders',
+            alt: 'Outsiders',
+            source: 'official',
+            image: { url: 'b' },
+          },
+        ],
+      },
+      { allowed: true },
+    );
+    const named = ((localized.jsonLd?.['@graph'] ?? []) as Record<string, unknown>[])[0];
+    expect(named?.alternateName).toEqual(['Outsiders']);
   });
 
   it('states its post’s counts in the Movie and in its first frame, never a hidden one', () => {

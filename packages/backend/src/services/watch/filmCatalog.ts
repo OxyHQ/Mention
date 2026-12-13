@@ -21,24 +21,29 @@ import { and, eq, getTableColumns, inArray, type SQL, sql } from 'drizzle-orm';
 import type {
   CatalogFilm,
   CatalogFilmDetail,
+  FilmArtworkEventRequest,
+  FilmBackdropVariant,
   FilmCatalogResponse,
   FilmCatalogRow,
   FilmCatalogSection,
   FilmImage,
   FilmLocalizedText,
+  FilmTitleLogo,
   FilmVideo,
   MediaItem,
 } from '@mention/shared-types';
 import {
   filmCategories,
   filmRatingAllowed,
+  FILM_ARTWORK_EVENTS,
+  FILM_ARTWORK_SURFACES,
   WATCH_CATALOG_CATEGORIES,
 } from '@mention/shared-types/film';
 import { config } from '../../config';
 import { type DatabaseOrTransaction, getDb } from '../../db/postgres';
 import { loadPostRecords } from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
-import { filmSeries, postFilms } from '../../db/schema/films';
+import { filmArtworkStats, filmSeries, postFilms } from '../../db/schema/films';
 import { posts } from '../../db/schema/posts';
 import { ageBandOf } from '../../utils/ageBand';
 import { oxyCdnUrlClient } from '../../utils/oxyCdnUrlClient';
@@ -225,9 +230,14 @@ export function filmPageUrl(slug: string): string {
   return `${config.web.origin}/watch/${encodeURIComponent(slug)}`;
 }
 
+/** A language tag's base, lowercase: `es` of `es-ES`. */
+function languageBase(language?: string): string | undefined {
+  return language?.toLowerCase().split(/[-_]/)[0];
+}
+
 /** The synopsis in `language` (its base, `es` of `es-ES`), else English, else the first written. */
 export function synopsisIn(texts: readonly FilmLocalizedText[], language?: string): string {
-  const base = language?.toLowerCase().split(/[-_]/)[0];
+  const base = languageBase(language);
   return (
     texts.find((text) => text.language === base)?.text ??
     texts.find((text) => text.language === 'en')?.text ??
@@ -282,14 +292,43 @@ function filmVideo(post: PostRecord, fileId: string | null): FilmVideo | undefin
   };
 }
 
+/**
+ * A film's title logos whose file is one of its post's media, the original's (`titleLogoFileId`)
+ * first. An adapted logo is shown only when the film's license allows derivatives.
+ */
+function filmTitleLogos({ film, post }: CatalogEntry): (FilmTitleLogo & { fileId: string })[] {
+  const logos = (film.titleLogos ?? []).flatMap((logo) => {
+    if (logo.source === 'adapted' && !film.allowsDerivatives) return [];
+    const image = filmImage(post, logo.fileId);
+    if (!image) return [];
+    const { fileId, language, title, alt, source } = logo;
+    return [{ fileId, language, title, alt, source, image }];
+  });
+  return logos.sort(
+    (a, b) => Number(b.fileId === film.titleLogoFileId) - Number(a.fileId === film.titleLogoFileId),
+  );
+}
+
+/** A film's backdrop pool, each variant whose file is one of its post's media. */
+function filmBackdrops({ film, post }: CatalogEntry): FilmBackdropVariant[] {
+  return (film.backdropPool ?? []).flatMap((variant) => {
+    const image = filmImage(post, variant.fileId);
+    return image ? [{ key: variant.key, image }] : [];
+  });
+}
+
 /** A film as a card or the hero draws it. */
-export function toCatalogFilm(
-  { film, post, series }: CatalogEntry,
-  language?: string,
-): CatalogFilm {
+export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFilm {
+  const { film, post, series } = entry;
   const poster = filmImage(post, film.posterFileId);
   const backdrop = filmImage(post, film.backdropFileId);
-  const titleLogo = filmImage(post, film.titleLogoFileId);
+  const logos = filmTitleLogos(entry);
+  // The reader's language's logo, else the original's.
+  const logo =
+    logos.find((item) => item.language === languageBase(language)) ??
+    logos.find((item) => item.fileId === film.titleLogoFileId);
+  const titleLogo = logo?.image ?? filmImage(post, film.titleLogoFileId);
+  const backdrops = filmBackdrops(entry);
   const trailer = filmVideo(post, film.trailerFileId);
   const cardLandscape = filmImage(post, film.cardLandscapeFileId);
   const cardPortrait = filmImage(post, film.cardPortraitFileId);
@@ -318,6 +357,9 @@ export function toCatalogFilm(
     ...(poster ? { poster } : {}),
     ...(backdrop ? { backdrop } : {}),
     ...(titleLogo ? { titleLogo } : {}),
+    ...(titleLogo && logo ? { titleLogoAlt: logo.alt } : {}),
+    ...(logos.length ? { titleLogos: logos.map(({ fileId: _, ...item }) => item) } : {}),
+    ...(backdrops.length ? { backdrops } : {}),
     ...(film.logoPosition ? { logoPosition: film.logoPosition } : {}),
     ...(film.logoScale ? { logoScale: film.logoScale } : {}),
     ...(trailer ? { trailer } : {}),
@@ -466,4 +508,58 @@ export function buildCatalog(
     rows,
     sections: catalogSections(shown, language),
   };
+}
+
+/** The event a request names, or null when it is not one. */
+export function artworkEventOf(body: unknown): FilmArtworkEventRequest | null {
+  const { event, surface, artwork } = (body ?? {}) as Record<string, unknown>;
+  if (!FILM_ARTWORK_EVENTS.includes(event as never)) return null;
+  if (!FILM_ARTWORK_SURFACES.includes(surface as never)) return null;
+  if (typeof artwork !== 'string' || !/^[a-z0-9-]{1,32}$/.test(artwork)) return null;
+  return { event, surface, artwork } as FilmArtworkEventRequest;
+}
+
+/** Today's UTC day, as the artwork stats key it. */
+function utcDay(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/**
+ * Counts one artwork event of a published film: its backdrop variant, where it was shown, and
+ * whether the card was opened or the film played. False when no published film has that slug or
+ * its pool has no such variant (nothing is counted).
+ */
+export async function recordFilmArtworkEvent(
+  slug: string,
+  event: FilmArtworkEventRequest,
+  now = new Date(),
+): Promise<boolean> {
+  const [film] = await getDb()
+    .select({ postId: postFilms.postId, backdropPool: postFilms.backdropPool })
+    .from(postFilms)
+    .innerJoin(posts, eq(posts.id, postFilms.postId))
+    .where(and(eq(postFilms.slug, slug), publishedFilmSql()))
+    .limit(1);
+  if (!film?.backdropPool?.some((variant) => variant.key === event.artwork)) return false;
+  await getDb()
+    .insert(filmArtworkStats)
+    .values({
+      filmPostId: film.postId,
+      day: utcDay(now),
+      artworkKey: event.artwork,
+      surface: event.surface,
+      event: event.event,
+      count: 1,
+    })
+    .onConflictDoUpdate({
+      target: [
+        filmArtworkStats.filmPostId,
+        filmArtworkStats.day,
+        filmArtworkStats.artworkKey,
+        filmArtworkStats.surface,
+        filmArtworkStats.event,
+      ],
+      set: { count: sql`${filmArtworkStats.count} + 1` },
+    });
+  return true;
 }

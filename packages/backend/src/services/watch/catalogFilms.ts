@@ -56,6 +56,30 @@ export interface CatalogFilmDefinition {
   logoScale?: number;
   /** Its subtitle tracks, one source per language (`scripts/seedCatalogFilms.ts` reads them). */
   subtitles?: FilmSubtitleDefinition[];
+  /**
+   * Its title logos per language, files already in @mention's Oxy Files: the producer's own
+   * (`official`, as published) or Mention's adaptation (`adapted`, only when its license allows
+   * derivatives). The `original` one is its title logo; the others are shown in their language.
+   */
+  titleLogos?: FilmTitleLogoDefinition[];
+  /**
+   * Its backdrop pool, files already in @mention's Oxy Files: frames of the film or the producer's
+   * stills, as published. A landscape card and the hero show one per reader, each only where it is
+   * wide enough; the page, its preview and the sitemap keep the backdrop.
+   */
+  backdropPool?: { key: string; fileId: string }[];
+}
+
+export interface FilmTitleLogoDefinition {
+  /** ISO 639-1. */
+  language: string;
+  fileId: string;
+  /** The title it reads. */
+  title: string;
+  alt: string;
+  source: 'official' | 'adapted';
+  /** The film's own title logo (its original language's). */
+  original?: true;
 }
 
 /**
@@ -564,7 +588,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       sourceUrl: 'https://archive.org/details/Dreceres',
       licensor: 'Gloria Matamala & Irene C. Matamala',
       notes:
-        "CC BY-NC-ND 3.0, the Internet Archive item's licenseurl (http://creativecommons.org/licenses/by-nc-nd/3.0/); publication cleared by Oxy's legal team. NoDerivatives: the whole film, at its own resolution, with no cuts, preview clip, adapted logo or subtitles of Mention's; the item publishes no subtitle files. NonCommercial: never monetized. File: the item's original Dreceres.m4v (H.264, 720x576 stored at SAR 64:45, DAR 16:9, 4747 s), converted whole to square pixels (1024x576) for streaming. Poster and backdrop are frames of the film with nothing added.",
+        "CC BY-NC-ND 3.0, the Internet Archive item's licenseurl (http://creativecommons.org/licenses/by-nc-nd/3.0/); publication cleared by Oxy's legal team. NoDerivatives: the whole film, at its own resolution, with no cuts, preview clip, adapted logo or subtitles of Mention's; the item publishes no subtitle files. NonCommercial: never monetized. File: the item's original Dreceres.m4v (H.264, 720x576 stored at SAR 64:45, DAR 16:9, 4747 s), converted whole to square pixels (1024x576) for streaming. Poster and backdrop are frames of the film with nothing added. The title logos (Catalan original DRECERES, Spanish ATAJOS, English SHORTCUTS) and the bridge still are the producers' official artwork, used as published: not re-encoded, cropped or enlarged.",
     },
     allowedCountries: null,
     featuredRank: null,
@@ -574,6 +598,36 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     },
     backdrop: { at: 4082 },
     poster: { at: 4272, centerX: 0.45 },
+    titleLogos: [
+      {
+        language: 'ca',
+        fileId: '01a26f3b-537b-70b0-bd6f-8e2f27b442b2',
+        title: 'Dreceres',
+        alt: 'Dreceres',
+        source: 'official',
+        original: true,
+      },
+      {
+        language: 'es',
+        fileId: '01a26f3b-4ac7-724f-9709-49fa626b198d',
+        title: 'Atajos',
+        alt: 'Atajos',
+        source: 'official',
+      },
+      {
+        language: 'en',
+        fileId: '01a26f3b-4eaa-75c1-ad7b-6cfe9568c06d',
+        title: 'Shortcuts',
+        alt: 'Shortcuts',
+        source: 'official',
+      },
+    ],
+    backdropPool: [
+      // The backdrop: a frame of the film (1024x576).
+      { key: 'frame', fileId: '01a26f35-74c6-7052-b85d-36e36ece8475' },
+      // The producers' still of the bridge (640x360): small cards only.
+      { key: 'bridge', fileId: '01a26f3b-5f0f-72fc-8c22-46ab1aea0595' },
+    ],
   },
   {
     slug: 'the-color-of-space',
