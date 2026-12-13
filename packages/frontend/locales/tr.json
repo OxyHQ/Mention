@@ -4964,15 +4964,21 @@
   },
   "tv": {
     "signIn": {
-      "title": "Mention'da oturum aç",
-      "scan": "Kodu telefonunun kamerasıyla tara.",
-      "type": "Ya da bu adresi telefonunda aç ve kodu gir:"
+      "title": "Mention'da oturum aç"
     },
     "signOut": {
       "title": "Bu TV'de Mention oturumu kapatılsın mı?"
     },
     "author": "Kanal",
     "channelLatest": "En yeni",
-    "channelPopular": "Popüler"
+    "channelPopular": "Popüler",
+    "feedEmpty": "Burada henüz bir şey yok",
+    "following": "Takip edilenler",
+    "saved": "Kaydedilenler",
+    "settings": {
+      "account": "Hesap",
+      "playback": "Oynatma",
+      "signOutBody": "Hesabın olduğu gibi kalır; istediğin zaman yeniden oturum açabilirsin."
+    }
   }
 }

@@ -1,0 +1,129 @@
+// Settings on a TV (Bloom's docs/tv.mdx §6), as a TV app's: two panes, the settings that make sense on a TV listed at the leading side
+// under their title, and the one the D-pad's focus is on shown beside them as it lands there, no press needed; right moves into it. The
+// pages are Mention's own (the phone's Language, Accessibility, Watch history and About), the account and its sign-out the TV's.
+
+import Core
+import OxyAccountSheet
+import Session
+import Settings
+
+/// The list's width, in points: room for the longest name.
+let TV_SETTINGS_LIST = 220.0
+
+/// A TV's settings, in the order they are listed.
+enum TVSettingsPage {
+  case account
+  case language
+  case playback
+  case history
+  case about
+  case signOut
+}
+
+struct Settings: View {
+  let page: String?
+
+  private let session = MentionSession.shared
+  /// The page shown beside the list: the one the focus is on, else the first.
+  @State private var shown: TVSettingsPage = .account
+
+  func pages() -> [TVSettingsPage] {
+    session.signedIn
+      ? [.account, .language, .playback, .history, .about, .signOut]
+      : [.account, .language, .playback, .about]
+  }
+
+  func title(_ page: TVSettingsPage) -> String {
+    switch page {
+    case .account: String(localized: "tv.settings.account", defaultValue: "Account")
+    case .language: String(localized: "settings.language.title", defaultValue: "Language")
+    case .playback: String(localized: "tv.settings.playback", defaultValue: "Playback")
+    case .history: String(localized: "settings.privacy.watchHistory", defaultValue: "Watch history")
+    case .about: String(localized: "settings.aboutMention.title", defaultValue: "About")
+    case .signOut: String(localized: "settings.signOut", defaultValue: "Sign out")
+    }
+  }
+
+  var body: some View {
+    HStack(alignment: .top, spacing: .none) {
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(String(localized: "settings.title", defaultValue: "Settings")).font(.title3).weight(.semibold).foreground(.foreground).lines(1)
+          .padding(.bottom, .xl)
+        for (index, item) in pages().enumerated() {
+          // The name at the row's leading side, the row across the list.
+          Button(HStack(alignment: .center, spacing: .none) { Text(title(item)).lines(1) }.frame(width: .full))
+            .style(item == shown ? .subtle : .plain)
+            .shape(.rounded)
+            .fullWidth()
+            .onFocusChange { focused in if focused { shown = item } }
+            .onPress { shown = item }
+            .defaultFocus(index == 0)
+            .id(title(item))
+        }
+      }
+      .frame(width: TV_SETTINGS_LIST)
+      .padding(.horizontal, .lg)
+      .safeAreaPadding(.vertical)
+      .focusSection()
+      Divider().axis(.vertical)
+      ScrollView {
+        TVSettingsDetail(page: shown)
+          .padding(.horizontal, .xxl)
+          .safeAreaPadding(.vertical)
+          .safeAreaPadding(.right)
+      }
+      .grow()
+      .focusSection()
+    }
+    .frame(width: .full, height: .full)
+  }
+}
+
+/// The page beside the list.
+private struct TVSettingsDetail: View {
+  let page: TVSettingsPage
+
+  private let session = MentionSession.shared
+
+  /// Signs out after asking: a TV is shared by the household.
+  func signOut() async {
+    let sure = await confirm(
+      title: String(localized: "tv.signOut.title", defaultValue: "Sign out of Mention on this TV?"),
+      confirmLabel: String(localized: "settings.signOut", defaultValue: "Sign out"),
+      destructive: true,
+    )
+    if sure { await session.signOut() }
+  }
+
+  var body: some View {
+    switch page {
+    case .account:
+      VStack(alignment: .leading, spacing: .md) {
+        if session.signedIn, let profile = session.profile {
+          Text(profile.displayName ?? "").font(.title2).weight(.semibold).foreground(.foreground).lines(1)
+          Text("@\(profile.username ?? "")").font(.headline).foreground(.muted).lines(1)
+        } else {
+          // Signed out, the account's page is Oxy's device sign-in.
+          OxyDeviceSignIn(account: session.account, title: String(localized: "tv.signIn.title", defaultValue: "Sign in to Mention"))
+        }
+      }
+    case .language:
+      LanguageSettingsPage()
+    case .playback:
+      AccessibilitySettingsPage()
+    case .history:
+      WatchHistorySettingsPage()
+    case .about:
+      AboutSettingsPage()
+    case .signOut:
+      VStack(alignment: .leading, spacing: .md) {
+        Text(String(localized: "tv.signOut.title", defaultValue: "Sign out of Mention on this TV?")).font(.title2).weight(.semibold)
+          .foreground(.foreground)
+        Text(String(localized: "tv.settings.signOutBody", defaultValue: "Your account stays as it is; you can sign in again any time."))
+          .font(.headline)
+          .foreground(.muted)
+        Button(String(localized: "settings.signOut", defaultValue: "Sign out")).style(.subtle).shape(.pill).onPress { Task { await signOut() } }
+      }
+    }
+  }
+}

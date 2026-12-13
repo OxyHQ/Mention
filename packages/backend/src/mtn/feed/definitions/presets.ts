@@ -485,6 +485,18 @@ export const savedDefinition: FeedDefinition = {
 };
 
 /**
+ * Saved videos — the viewer's bookmarks that carry a video, in bookmark order (a
+ * TV's Saved). The source narrows in SQL; the filter stays as the declared intent.
+ */
+export const savedVideosDefinition: FeedDefinition = {
+  ...savedDefinition,
+  id: 'saved_videos',
+  title: 'Saved videos',
+  sources: [enabled('saved', { videoOnly: true })],
+  filters: [...savedDefinition.filters, enabled('videoOnly')],
+};
+
+/**
  * Author feed (the profile feed) — a single author's
  * posts/replies/media/videos/boosts (chronological) or likes (ordered).
  *

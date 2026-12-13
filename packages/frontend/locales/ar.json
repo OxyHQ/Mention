@@ -5187,15 +5187,21 @@
   },
   "tv": {
     "signIn": {
-      "title": "سجّل الدخول إلى Mention",
-      "scan": "امسح الرمز بكاميرا هاتفك.",
-      "type": "أو افتح هذا العنوان على هاتفك وأدخل الرمز:"
+      "title": "سجّل الدخول إلى Mention"
     },
     "signOut": {
       "title": "تسجيل الخروج من Mention على هذا التلفاز؟"
     },
     "author": "القناة",
     "channelLatest": "الأحدث",
-    "channelPopular": "الأكثر مشاهدة"
+    "channelPopular": "الأكثر مشاهدة",
+    "feedEmpty": "لا شيء هنا بعد",
+    "following": "المتابَعون",
+    "saved": "المحفوظات",
+    "settings": {
+      "account": "الحساب",
+      "playback": "التشغيل",
+      "signOutBody": "يبقى حسابك كما هو؛ يمكنك تسجيل الدخول مجددًا في أي وقت."
+    }
   }
 }

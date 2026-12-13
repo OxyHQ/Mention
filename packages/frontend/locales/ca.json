@@ -5020,15 +5020,21 @@
   },
   "tv": {
     "signIn": {
-      "title": "Inicia la sessió a Mention",
-      "scan": "Escaneja el codi amb la càmera del telèfon.",
-      "type": "O obre aquesta adreça al telèfon i introdueix el codi:"
+      "title": "Inicia la sessió a Mention"
     },
     "signOut": {
       "title": "Vols tancar la sessió de Mention en aquest televisor?"
     },
     "author": "Canal",
     "channelLatest": "El més recent",
-    "channelPopular": "Populars"
+    "channelPopular": "Populars",
+    "feedEmpty": "Encara no hi ha res",
+    "following": "Seguint",
+    "saved": "Desat",
+    "settings": {
+      "account": "Compte",
+      "playback": "Reproducció",
+      "signOutBody": "El teu compte continua igual; pots tornar a iniciar la sessió quan vulguis."
+    }
   }
 }

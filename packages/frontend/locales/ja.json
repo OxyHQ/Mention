@@ -4964,15 +4964,21 @@
   },
   "tv": {
     "signIn": {
-      "title": "Mention にログイン",
-      "scan": "スマートフォンのカメラでコードをスキャンしてください。",
-      "type": "または、スマートフォンでこのアドレスを開き、コードを入力してください:"
+      "title": "Mention にログイン"
     },
     "signOut": {
       "title": "このテレビで Mention からログアウトしますか?"
     },
     "author": "チャンネル",
     "channelLatest": "最新",
-    "channelPopular": "人気"
+    "channelPopular": "人気",
+    "feedEmpty": "まだ何もありません",
+    "following": "フォロー中",
+    "saved": "保存済み",
+    "settings": {
+      "account": "アカウント",
+      "playback": "再生",
+      "signOutBody": "アカウントはそのまま残ります。いつでもまたサインインできます。"
+    }
   }
 }

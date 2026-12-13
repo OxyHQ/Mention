@@ -5020,15 +5020,21 @@
   },
   "tv": {
     "signIn": {
-      "title": "Entrar no Mention",
-      "scan": "Escaneie o código com a câmera do seu celular.",
-      "type": "Ou abra este endereço no celular e digite o código:"
+      "title": "Entrar no Mention"
     },
     "signOut": {
       "title": "Sair do Mention nesta TV?"
     },
     "author": "Canal",
     "channelLatest": "Mais recentes",
-    "channelPopular": "Populares"
+    "channelPopular": "Populares",
+    "feedEmpty": "Ainda não há nada aqui",
+    "following": "Seguindo",
+    "saved": "Salvos",
+    "settings": {
+      "account": "Conta",
+      "playback": "Reprodução",
+      "signOutBody": "Sua conta continua como está; você pode entrar de novo quando quiser."
+    }
   }
 }

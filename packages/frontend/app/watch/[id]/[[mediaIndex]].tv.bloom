@@ -20,6 +20,9 @@ let TV_REPLIES_WIDTH = 320.0
 let TV_RELATED = 8
 
 @reuse
+/// How much the poster behind the picture is blurred, in points.
+let TV_AMBIENT_BLUR = 60.0
+
 struct WatchVideo: View {
   let id: String
   let mediaIndex: Int?
@@ -69,6 +72,13 @@ struct WatchVideo: View {
     ]
   }
 
+  /// What the player's chrome says: the caption, the author, their picture.
+  func playing(_ shown: HydratedPost) -> VideoNowPlaying {
+    let heading = linkPlainText(watchVideoText(title: shown.content.title, text: shown.content.text).heading)
+    let author = shown.user.name.displayName ?? shown.user.username ?? ""
+    return VideoNowPlaying(title: heading, artist: author.isEmpty ? none : author, artwork: avatarImageURL(shown.user.avatar))
+  }
+
   func act(_ shown: HydratedPost, _ index: Int) {
     if index == 0 {
       replies = !replies
@@ -87,7 +97,34 @@ struct WatchVideo: View {
     }
   }
 
+  /// What is behind the picture: the poster, blurred and dimmed; black while there is none.
+  func ambient() -> View {
+    ZStack {
+      if let shown = post, let poster = watchVideoSource(shown, index: mediaIndex)?.poster {
+        Image(poster).contentFit(.cover).frame(width: .full, height: .full).blur(TV_AMBIENT_BLUR).opacity("40")
+      }
+    }
+    .frame(width: .full, height: .full)
+    .background(.black)
+  }
+
   var body: some View {
+    ZStack {
+      // Around the picture, its own colours: the poster, blurred and dimmed, as a TV app's player is lit (a clip's sides, a video's bars).
+      ambient()
+      page()
+    }
+    .frame(width: .full, height: .full)
+    .colorScope(.dark)
+    .task(id: id) {
+      Task { await readRelated() }
+      await readPost()
+    }
+    // Consent lasts as long as this page.
+    .onDisappear { state.conceal(id) }
+  }
+
+  func page() -> View {
     HStack(alignment: .center, spacing: .none) {
       if let shown = post, let video = watchVideoSource(shown, index: mediaIndex) {
         WatchPlayer(
@@ -101,6 +138,8 @@ struct WatchVideo: View {
           onNext: next() == none ? none : { if let coming = next() { push(href: profileVideoPath(coming)) } },
           actions: actions(shown),
           onAction: { index in act(shown, index) },
+          nowPlaying: playing(shown),
+          letterbox: false,
         )
         .grow()
         .shrink(.normal)
@@ -130,13 +169,5 @@ struct WatchVideo: View {
       }
     }
     .frame(width: .full, height: .full)
-    .background(.black)
-    .colorScope(.dark)
-    .task(id: id) {
-      Task { await readRelated() }
-      await readPost()
-    }
-    // Consent lasts as long as this page.
-    .onDisappear { state.conceal(id) }
   }
 }

@@ -4964,15 +4964,21 @@
   },
   "tv": {
     "signIn": {
-      "title": "登录 Mention",
-      "scan": "用手机相机扫描二维码。",
-      "type": "或在手机上打开此地址并输入代码："
+      "title": "登录 Mention"
     },
     "signOut": {
       "title": "要在这台电视上退出 Mention 吗？"
     },
     "author": "频道",
     "channelLatest": "最新",
-    "channelPopular": "热门"
+    "channelPopular": "热门",
+    "feedEmpty": "这里还没有内容",
+    "following": "关注",
+    "saved": "已保存",
+    "settings": {
+      "account": "账号",
+      "playback": "播放",
+      "signOutBody": "你的账号保持不变；你可以随时重新登录。"
+    }
   }
 }
