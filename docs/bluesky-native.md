@@ -324,11 +324,10 @@ ActivityPub, then:
 - Over 300 graphemes the text is cut at a word boundary and ends with `…` and
   a link to the post on mention.org.
 
-**Link back to mention.org.** Pending the owner's answer. Proposed: the link is
-added whenever the record cannot carry the whole post (text cut, a poll, more
-than four images, a video, an unsupported attachment), and the profile
+**Link back to mention.org.** Owner decision: the link is added whenever the
+record cannot carry the whole post (text cut, a poll, more than four images, a video, an unsupported attachment), and the profile
 description ends with `mention.org/@<username>`. A post that fits is published
-as written. The alternative is a link on every post.
+as written.
 
 **Media.** Up to four images as `app.bsky.embed.images`, each uploaded with
 `uploadBlob` from the stored original, re-encoded under the 1,000,000-byte limit
@@ -544,19 +543,90 @@ beyond the bound above, and Bluesky follows between two Mention users
 sign in to their Bluesky account (they do not know its password); it is
 Mention's mirror of them.
 
+## Phase 2: moving an existing Bluesky account to Mention
+
+Owner decision, 2026-12-13: a person who already proved they own a Bluesky
+account (an Oxy linked account, network `atproto`) never gets a mention.earth
+duplicate. Enrollment skips them (Oxy refuses their rotation key with 409
+`linked_atproto_account`, oxy#2651; Mention records `linked_bluesky`). Instead
+they can move that account to `pds.mention.org`, opt-in, keeping its DID, so
+their followers, posts and likes stay theirs. Built after the done criteria for
+new accounts pass.
+
+### What the person sees
+
+Settings → Federation: **Move your Bluesky account to Mention** (approved by the
+owner). It is shown only to someone with a live `atproto` link and sharing on.
+The screen names the account being moved, what happens (the account keeps its
+followers and posts, and from then on Mention publishes for it), the one email
+code their current provider sends, and the handle choice: keep their own
+domain handle, or take `<label>.mention.earth`.
+
+### The migration (the standard atproto account move)
+
+The person authorizes Mention on their current PDS through atproto OAuth, with
+the permissions the move needs (repository export, preferences, a service-auth
+token and a PLC operation signature; `identity:*` in atproto's granular
+permissions). Mention's backend then runs the steps as one resumable job, each
+step idempotent and recorded in `atproto_accounts` (a `migrating` status):
+
+1. **Key.** Oxy creates the person's rotation key for this migration (the route
+   takes the linked DID and accepts only a DID that person has linked).
+2. **Account on our PDS, deactivated.** The old PDS issues a service-auth token
+   (`com.atproto.server.getServiceAuth`, audience `did:web:pds.mention.org`,
+   method `com.atproto.server.createAccount`); our PDS creates the account on
+   their DID with that token and a single-use invite.
+3. **Data.** The repository as a CAR (`com.atproto.sync.getRepo` from the old PDS,
+   `com.atproto.repo.importRepo` into ours), then every blob our PDS reports
+   missing (`com.atproto.repo.listMissingBlobs`, `com.atproto.sync.getBlob`,
+   `com.atproto.repo.uploadBlob`), then preferences
+   (`app.bsky.actor.getPreferences` / `putPreferences`).
+4. **Identity.** Our PDS recommends the new credentials
+   (`com.atproto.identity.getRecommendedDidCredentials`). The rotation keys are
+   **Oxy's key first**, then our PDS's, then the person's existing keys (so
+   they keep the freedom to move again). The old PDS emails the person a code
+   (`requestPlcOperationSignature`); they type it on the screen; the old PDS
+   signs the operation (`signPlcOperation`) and our PDS submits it.
+5. **Switch.** Our PDS activates the account (`activateAccount`); the old one
+   is deactivated (`deactivateAccount`). Mention registers the DID with Oxy,
+   whose check now also accepts a handle on the person's own domain for a
+   migrated account.
+6. **Handle.** Kept as is (their DNS or well-known record already names the
+   DID), or moved to `<label>.mention.earth` through the handle host.
+
+Until step 4 nothing visible changed: abandoning deletes the deactivated
+account on our PDS and the old one keeps working. After step 4 the identity
+points at Mention; going back is the same move in the other direction, which
+the person's own rotation keys still allow.
+
+### After the move
+
+The account is a Mention account like the others: outbound writes into its
+repository (no history backfill: the repository already holds its history),
+and its DID joins the inbound set. Posts Mention imported earlier from that
+Bluesky account belong to the federated shadow user Oxy holds for it; joining
+them to the person's own profile is Oxy's identity merge, tracked separately.
+
+### Not decided yet
+
+- Whether the email code can be skipped when the old PDS is one the person
+  controls (their own PDS with their own rotation key).
+- Video blobs above our PDS's upload limit (50 MB): moved as they are, or left
+  behind with a note.
+
 ## Decisions and open questions
 
 Decided by the owner, 2026-12-13: every user with the toggle on gets an account,
 including those who never changed it; creation is paced and the host's limits
 are raised with Bluesky before the bulk launch; recent history is published
-(the bound above); the dedicated key-encryption secret; no rollout variable.
+(the bound above); the dedicated key-encryption secret; no rollout variable;
+the link back only when the record cannot carry the whole post; people with a
+linked Bluesky account migrate it instead of getting a duplicate (phase 2). The
+test user is the Oxy account `test`, sharing on.
 
 Still open:
 
-1. **Link back.** Only when the record cannot carry the whole post (proposed),
-   or on every post?
-2. **Test accounts.** The Mention test user, its toggle, and the Bluesky
-   account that writes the test reply.
-3. **Accounts Bridgy Fed already bridges** (people who opted in from the
+1. **The Bluesky account** that writes the test reply.
+2. **Accounts Bridgy Fed already bridges** (people who opted in from the
    fediverse side) will have a twin on Bluesky. We do not contact brid.gy; those
    people can turn the bridge off themselves.
