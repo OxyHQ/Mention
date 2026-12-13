@@ -25,7 +25,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { config } from '../config';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { userBehaviors } from '../db/schema/userProfile';
-import { loadViewerFeedContext } from '../mtn/feed/feedContext';
+import { loadFeedPreferences, loadViewerFeedContext } from '../mtn/feed/feedContext';
 import { interestWeight, selectedTopics } from '../mtn/feed/recommendation/interests';
 import type { CandidatePost } from '../mtn/feed/engine/types';
 import { setInterestTag, updateUserSettings } from '../db/userProfile/userSettingsRepository';
@@ -160,4 +160,25 @@ it('concurrent interest presses reach For You independently and are reversible',
   expect(interestWeight({ ...graph, socialGraphUnavailable: true })(post('local'))).toBe(1);
   await setInterestTag(viewer, 'friends-and-family', false);
   expect((await loadViewerFeedContext(viewer, undefined)).interestTags).toEqual(['music']);
+});
+
+it('loads interests, privacy and ranking together with one settings query', async () => {
+  const reader = scope.user('single-read');
+  await updateUserSettings(reader, {
+    set: {
+      'interests.tags': ['science', 'music'],
+      'privacy.hideBoostedPosts': true,
+      'privacy.showSensitiveContent': true,
+      'feedSettings.diversity.sameTopicPenalty': 0.72,
+    },
+  });
+  metrics.reset();
+  const preferences = await loadFeedPreferences(reader);
+  expect(preferences).toMatchObject({
+    interestTags: ['science', 'music'],
+    hideBoostedPosts: true,
+    showSensitiveContent: true,
+    feedSettings: { diversity: { sameTopicPenalty: 0.72 } },
+  });
+  expect(metrics.getSeries('db_query_duration_ms').reduce((n, s) => n + s.count, 0)).toBe(1);
 });

@@ -778,6 +778,17 @@ it('rechecks registry-only, seen and sensitive posts for each topic reader', asy
     candidateLimit: 8,
     userBehavior: { preferredTopics: [{ topic: 'fyc-other', topicId: 'fyc-registry', weight: 1 }] },
   };
+  const learned = {
+    ...args,
+    selectedTopics: ['science'],
+    userBehavior: {
+      preferredTopics: [{ topic: 'parliament', topicId: 'fyc-registry', weight: 100 }],
+    },
+  };
+  expect(idsOf(await gatherTopicsLane(learned))).not.toContain(post.id);
+  expect(idsOf(await gatherTopicsLane({ ...learned, selectedTopics: ['politics'] }))).toContain(
+    post.id,
+  );
   expect(idsOf(await gatherTopicsLane(args))).toEqual([post.id]);
   expect(await gatherTopicsLane({ ...args, seenPostIds: [post.id] })).toEqual([]);
   const other = await create({ postClassification: { topics: ['fyc-other'], sensitive: true } });

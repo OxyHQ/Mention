@@ -73,7 +73,7 @@ export function varietyUnitOf(
     authors,
     text: anchor._recommendationText ?? getPrimaryVariant(anchor.content ?? {})?.text ?? '',
     story: storyOf(classification?.trendTerms, getStoryIndex()) ?? undefined,
-    topic: varietyTopic(classification?.topics),
+    topic: varietyTopic(anchor._recommendationTopics ?? classification?.topics),
     exempt: chosen(anchor),
   };
 }

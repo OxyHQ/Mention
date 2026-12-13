@@ -80,7 +80,7 @@ import {
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
 import { viewerChoicePredicate } from '../recommendation/viewerChoice';
-import { interestWeight, presetWeight } from '../recommendation/interests';
+import { interestWeight, presetWeight, readerInterests } from '../recommendation/interests';
 import { viewerPreferenceFor, type ViewerPreference } from '../recommendation/viewerPreference';
 import { applyQualityWeight } from '../recommendation/weigh';
 import { resolveAuthorQuality } from '../authorQuality';
@@ -305,6 +305,7 @@ export class FeedEngine {
       ...context,
       cursor,
       pageLimit: limit,
+      readerInterests: readerInterests(definition.id, context),
       // Pinned on page one and carried in every next cursor, for EVERY ranked
       // feed rather than only the pre-scored one.
       //
@@ -761,6 +762,7 @@ export class FeedEngine {
         }
         const body = screen.bodies.get(id);
         if (body !== undefined) post._recommendationText = body;
+        if (ctx.readerInterests?.excludes(post, gateView)) continue;
         const weight = screen.weights.get(id);
         if (weight !== undefined) post._qualityWeight = weight;
 
@@ -1078,6 +1080,8 @@ export class FeedEngine {
       presetWeight(definition.id, ctx),
     );
     candidates = [...new Map(candidates.map((post) => [post.id, post])).values()];
+    if (ctx.readerInterests)
+      candidates = ctx.readerInterests.arrange(candidates, limit, preference);
     if (
       !cursor &&
       (definition.id === 'explore' || definition.id === 'trending') &&
@@ -2022,6 +2026,11 @@ export class FeedEngine {
         if (rejectedBy) {
           recordDiscoveryGated(rejectedBy, popularSourceId, measureOnly);
           if (!measureOnly) continue;
+        }
+        if (ctx.readerInterests) {
+          const body = screen.bodies.get(post.id);
+          if (body !== undefined) post._recommendationText = body;
+          if (ctx.readerInterests.excludes(post, gateViews.get(post.id))) continue;
         }
         if (screen.weights.has(post.id)) lowerOnPage.add(post.id);
         if (variety) {

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { presetWeight } from '../mtn/feed/recommendation/interests';
+import { presetWeight, readerInterests } from '../mtn/feed/recommendation/interests';
 import { varietyTopic } from '../services/moderation/contentClassification/topicHierarchy';
 import type { CandidatePost, FeedEngineContext } from '../mtn/feed/engine/types';
 
@@ -40,4 +40,82 @@ it('groups subtopics under their subject even when news is listed first', () => 
   expect(varietyTopic(['Parliament'])).toBe('politics');
   expect(varietyTopic(['news'])).toBe('news');
   expect(varietyTopic([])).toBeUndefined();
+});
+
+const reader = {
+  ...ctx,
+  currentUserId: 'reader',
+  followingIds: ['friend'],
+  interestTags: ['news', 'science', 'sports', 'music'],
+};
+it('ignores learned political affinity but respects explicit relationships, topic children and feed scope', () => {
+  const politics = { ...post(0, 5), _recommendationText: 'El debate electoral de esta noche' };
+  const profile = {
+    ...reader,
+    userBehavior: { preferredAuthors: [{ authorId: 'new', weight: 100 }] },
+  } as FeedEngineContext;
+  const policy = readerInterests('for_you', profile);
+  expect(policy?.excludes(politics)).toBe(true);
+  expect(policy?.excludes({ ...politics, oxyUserId: 'friend' })).toBe(false);
+  for (const tag of ['#Política', 'politics', 'elecciones', 'foreign_policy', 'parliament']) {
+    expect(readerInterests('for_you', { ...reader, interestTags: [tag] })?.excludes(politics)).toBe(
+      false,
+    );
+  }
+  for (const tab of ['following', 'trending', 'custom'])
+    expect(readerInterests(tab, reader)).toBeUndefined();
+  expect(readerInterests('for_you', { ...reader, interestTags: [] })).toBeUndefined();
+  expect(readerInterests('for_you', { ...reader, socialGraphUnavailable: true })).toBeUndefined();
+  expect(
+    readerInterests('for_you', { ...reader, interestTags: ['friends-and-family'] }),
+  ).toBeUndefined();
+});
+it('checks every topic and registry reference, without confusing a match or a privacy policy with politics', () => {
+  const policy = readerInterests('explore', reader);
+  for (const meta of [
+    { topics: ['news', 'politics'] },
+    { topicRefs: [{ name: 'foreign_policy' }] },
+    { hashtagsNorm: ['politica'] },
+  ]) {
+    expect(policy?.excludes({ ...post(0, 5), postClassification: meta } as CandidatePost)).toBe(
+      true,
+    );
+  }
+  for (const text of [
+    'La política de privacidad del club',
+    'Un partido de fútbol',
+    'Nueva música para una fiesta',
+  ]) {
+    expect(policy?.excludes({ ...post(0, 1), _recommendationText: text })).toBe(false);
+  }
+});
+
+it('respects negative feedback and samples distinct subject families before repeats', () => {
+  const policy = readerInterests('for_you', {
+    ...reader,
+    interestTags: ['science', 'astronomy', 'music', 'sports'],
+  });
+  const candidates = [
+    'Una terraza al sol',
+    'El nuevo telescopio',
+    'Investigación científica',
+    'Mi canción de música',
+    'Un partido de fútbol',
+    'Un partido de tenis',
+  ].map((text) => ({ ...post(0, 0), _recommendationText: text }));
+  candidates[4]._qualityWeight = 0.5;
+  const order = policy?.arrange(candidates, 9, {
+    weight: (p) => (p === candidates[3] ? 0.5 : 1),
+    excludes: () => false,
+  });
+  expect(order?.map((p) => candidates.indexOf(p))).toEqual([1, 5, 0, 2, 3, 4]);
+  expect(
+    policy?.excludes({ ...post(0, 0), _recommendationText: 'Las últimas novedades #Política' }),
+  ).toBe(true);
+  expect(
+    policy?.excludes({
+      ...post(0, 0),
+      _recommendationText: 'Resumen https://example.org/#politica',
+    }),
+  ).toBe(false);
 });

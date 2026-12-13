@@ -50,7 +50,7 @@ export interface MixKey {
 }
 
 export function mixKey(post: CandidatePost): MixKey {
-  const tags = post.postClassification?.topics;
+  const tags = post._recommendationTopics ?? post.postClassification?.topics;
   return {
     author: post.oxyUserId ?? undefined,
     source: originOf(post),

@@ -37,6 +37,33 @@ it('shares only candidate hints across readers and rechecks visibility after an 
   const db = getDb();
   await db.update(posts).set({ statsLikesCount: 20 }).where(eq(posts.id, hot.id));
   await db.update(posts).set({ statsLikesCount: 999999 }).where(eq(posts.id, old.id));
+  const mixed = 'topic-window-mixed';
+  const [english, otherEnglish, spanish, translated] = await Promise.all(
+    ['en', 'en', 'es', 'en'].map((lang, index) =>
+      seedPost(scope, {
+        createdAt: new Date(Date.now() - 10000 * index),
+        postClassification: { status: 'baseline', topics: [mixed], languages: [lang] },
+      }),
+    ),
+  );
+  await db
+    .update(posts)
+    .set({ translatedLanguages: ['es'] })
+    .where(eq(posts.id, translated.id));
+  // Put the only matching Spanish post beyond the shared recent sample.
+  const rare = await seedPost(scope, {
+    createdAt: new Date(Date.now() - 3600000),
+    postClassification: { status: 'baseline', topics: ['topic-window-rare'], languages: ['es'] },
+  });
+  for (let page = 0; page < 4; page++) {
+    // clearServiceScope bulk deletes these by owner.
+    await db.insert(posts).values(
+      Array.from({ length: 512 }, () => ({
+        oxyUserId: scope.user('filler'),
+        createdAt: new Date(Date.now() - 60000),
+      })),
+    );
+  }
   const txn = vi.spyOn(db, 'transaction');
   try {
     const [one, two] = await Promise.all([
@@ -53,7 +80,18 @@ it('shares only candidate hints across readers and rechecks visibility after an 
     const short = await topicCandidateIds([topic], [], [], 1);
     expect(short).toEqual(expect.arrayContaining([post.id, otherRecent.id]));
     expect(short[2]).toBe(hot.id);
-    expect(txn).toHaveBeenCalledTimes(1);
+    expect(await topicCandidateIds([mixed], [], [], 1, ['es'])).toEqual([
+      spanish.id,
+      translated.id,
+    ]);
+    expect(await topicCandidateIds([mixed], [], [], 1, ['en'])).toEqual([
+      english.id,
+      otherEnglish.id,
+    ]);
+    expect(txn).toHaveBeenCalledTimes(2);
+    expect(await topicCandidateIds(['topic-window-rare'], [], [], 10, ['es'])).toEqual([rare.id]);
+    expect(await topicCandidateIds(['topic-window-rare'], [], [rare.id], 10, ['es'])).toEqual([]);
+    expect(txn).toHaveBeenCalledTimes(2);
     const fresh = await Promise.all(
       Array.from({ length: 5 }, (_, i) =>
         seedPost(scope, {
