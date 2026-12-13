@@ -49,6 +49,7 @@ import { srtToVtt } from '../services/watch/filmSubtitles';
 import dominionTeam from '../services/watch/subtitles/dominionTeam.json';
 import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
+import { createLargeUploadOxyClient } from '../runtime/oxyClient';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
@@ -237,6 +238,27 @@ async function cutArtwork(source: string, dir: string, film: CatalogFilmDefiniti
   return { backdrop, poster, trailer };
 }
 
+/** How many times an upload Oxy rate-limited is sent again, a full window apart. */
+const UPLOAD_ATTEMPTS = 10;
+const UPLOAD_RETRY_MS = 65_000;
+
+/**
+ * `upload`, sent again when Oxy answers 429: its upload routes allow Mention 30 calls a minute,
+ * shared with the service's own media, so a one-off has to wait its turn. A large upload resumes
+ * and deduplicates by content, so sending it again is safe.
+ */
+async function whenAllowed<T>(upload: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await upload();
+    } catch (error) {
+      if ((error as { status?: number }).status !== 429 || attempt >= UPLOAD_ATTEMPTS) throw error;
+      logger.warn(`[${SCRIPT_NAME}] upload rate limited; waiting`, { attempt });
+      await new Promise((resolve) => setTimeout(resolve, UPLOAD_RETRY_MS));
+    }
+  }
+}
+
 /** A file stored in @mention's Oxy Files, public. */
 async function store(
   accountId: string,
@@ -244,13 +266,17 @@ async function store(
   mime: string,
   operatorId?: string,
 ): Promise<string> {
-  const result = await getServiceOxyClient()
-    .assets.actingFor({ accountId, ...(operatorId ? { requesterAccountId: operatorId } : {}) })
-    .uploadUserMediaLarge(accountId, path, {
+  const assets = createLargeUploadOxyClient().assets.actingFor({
+    accountId,
+    ...(operatorId ? { requesterAccountId: operatorId } : {}),
+  });
+  const result = await whenAllowed(() =>
+    assets.uploadUserMediaLarge(accountId, path, {
       mime,
       filename: path.split('/').pop(),
       visibility: 'public',
-    });
+    }),
+  );
   logger.info(`[${SCRIPT_NAME}] stored`, {
     file: result.file.id,
     path: path.split('/').pop(),
