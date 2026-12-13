@@ -8,6 +8,7 @@ Current reference documentation:
 - [Compatibility retirement](./COMPATIBILITY_RETIREMENT.md)
 - [Fediverse](./fediverse.mdx)
 - [Federation behaviors and edge cases](./federation-behaviors.md)
+- [Native Bluesky output (design)](./bluesky-native.md)
 - [Lanes and channels](./channels-and-lanes.md)
 - [Feed ranking, classification and safety](./feed-ranking.md)
 - [Post lifecycle and identity](./post-lifecycle.md)
