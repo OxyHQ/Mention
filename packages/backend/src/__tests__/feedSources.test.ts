@@ -353,6 +353,25 @@ describe('the topic source', () => {
         'feedsrc-history-16402',
         'feedsrc-history-16403',
       ]);
+      await runWithQueryAccounting(async (queries) => {
+        const next = await topicSource.gather(
+          { currentUserId: VIEWER },
+          { slug: slug.toUpperCase() },
+          3,
+        );
+        expect(idsOf(next)).toEqual(idsOf(result));
+        expect(queries.count).toBe(2);
+      });
+      // An id is only a hint. Honor a privacy change, a reclassification
+      // and a new post, and continue below the old boundary to refill.
+      await db
+        .update(posts)
+        .set({ visibility: PostVisibility.FOLLOWERS_ONLY })
+        .where(eq(posts.id, result[0].id));
+      await db.update(posts).set({ classificationTopics: [] }).where(eq(posts.id, result[1].id));
+      const fresh = await create({ createdAt: at(1000), postClassification: { topics: [slug] } });
+      const refreshed = await topicSource.gather({}, { slug }, 3);
+      expect(idsOf(refreshed)).toEqual([fresh.id, result[2].id, 'feedsrc-history-16404']);
     } finally {
       await db.delete(posts).where(eq(posts.oxyUserId, owner));
     }
