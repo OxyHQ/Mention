@@ -69,4 +69,5 @@ test("the device's push token: registered with its type, platform and language, 
   #expect(notificationPushAddress(["type": "chat_request"]) == "/chat")
   #expect(notificationPushAddress(["type": "follow", "entityType": "profile", "actorId": "a1"]) == "/activity")
   #expect(notificationPushAddress(["type": "story_reaction", "entityType": "story", "entityId": "s1"]) == "/stories/archive")
+  #expect(notificationPushAddress(["type": "story_mention", "entityType": "story", "entityId": "s1"]) == "/stories/s1")
 }

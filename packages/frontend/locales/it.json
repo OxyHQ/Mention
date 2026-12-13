@@ -2705,7 +2705,8 @@
     "title": {
       "account": "Segnala account",
       "topic": "Segnala argomento",
-      "listing": "Segnala annuncio"
+      "listing": "Segnala annuncio",
+      "story": "Segnala storia"
     }
   },
   "widgets": {
@@ -4561,7 +4562,8 @@
     "menu": {
       "delete": "Elimina storia",
       "mute": "Silenzia storie",
-      "addToHighlight": "Aggiungi in evidenza"
+      "addToHighlight": "Aggiungi in evidenza",
+      "report": "Segnala storia"
     },
     "more": "Altro",
     "mute": "Disattiva audio",
@@ -4691,7 +4693,9 @@
       "label_one": "{name}, in diretta con {count} persona",
       "label_many": "{name}, in diretta con {count} persone",
       "label_other": "{name}, in diretta con {count} persone"
-    }
+    },
+    "notFound": "Storia non trovata",
+    "notFoundDetail": "Potrebbe essere scaduta o non essere condivisa con te."
   },
   "videoUpload": {
     "signIn": "Accedi per caricare video",

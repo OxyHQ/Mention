@@ -16,6 +16,7 @@ import Post
 import Profile
 import QueryContent
 import Session
+import Report
 
 /// The participant pile stays glanceable (`MAX_PARTICIPANT_AVATARS`): the rest collapse into "+N".
 let LIVE_ROOM_MAX_FACES = 10

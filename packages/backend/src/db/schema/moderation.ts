@@ -48,6 +48,7 @@ export const REPORTED_TYPES = [
   'room',
   'job',
   'trend',
+  'story',
 ] as const;
 
 /**

@@ -2669,7 +2669,8 @@
     "title": {
       "account": "举报账号",
       "topic": "举报话题",
-      "listing": "举报职位"
+      "listing": "举报职位",
+      "story": "举报快拍"
     }
   },
   "widgets": {
@@ -4507,7 +4508,8 @@
     "menu": {
       "delete": "删除快拍",
       "mute": "隐藏快拍",
-      "addToHighlight": "添加到精选"
+      "addToHighlight": "添加到精选",
+      "report": "举报快拍"
     },
     "more": "更多",
     "mute": "关闭声音",
@@ -4636,7 +4638,9 @@
       "more": "{first} 等 {count} 人",
       "label_one": "{name}，{count} 人正在直播中",
       "label_other": "{name}，{count} 人正在直播中"
-    }
+    },
+    "notFound": "找不到快拍",
+    "notFoundDetail": "它可能已过期，或未与你分享。"
   },
   "videoUpload": {
     "signIn": "登录后即可上传视频",

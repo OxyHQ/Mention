@@ -406,6 +406,8 @@ public final class StoryStore {
   @ObservationIgnored private var reader: String = ""
   @ObservationIgnored private var pendingSeen: [String] = []
   @ObservationIgnored private var flushing: Bool = false
+  /// The stories whose heart is on its way to the server.
+  @ObservationIgnored private var liking: [String] = []
 
   /// A new reader (or none): forget everything.
   public func switchReader(_ id: String) {
@@ -462,6 +464,16 @@ public final class StoryStore {
       people = next
       noteStoried()
     } catch { return }
+  }
+
+  /// A person's stories read by a link to one of them (`/stories/<id>`): held as a profile's read is, so their hearts and seen marks
+  /// move as anywhere (signed out the store holds nothing: the link's screen keeps what it read).
+  public func holdPerson(_ entry: StoryTrayUser) {
+    if reader.isEmpty { return }
+    var next = people.filter { $0.key != entry.user.id }
+    next[entry.user.id] = entry
+    people = next
+    noteStoried()
   }
 
   /// A person the store has stories of (the tray's, or read for a profile), as the API named them.
@@ -527,35 +539,39 @@ public final class StoryStore {
     flushing = false
   }
 
-  /// The heart: on, or off when it was on. Put back if the server refuses.
-  public func toggleLike(_ client: HTTPClient, _ itemId: String) async {
-    let wasLiked = (tray + Array(people.values))
-      .flatMap { $0.items }
-      .first(where: { $0.id == itemId })?.liked ??
-      false
+  /// The heart: on, or off when it was on, through Bloom's `Mutation`: the store marks it at once (every reader of it, the viewer's
+  /// heart and the ring, shows it), and a refusal puts back what it was (`rollback:`) and says so. One heart at a time per story: a
+  /// press while the last is on its way is not sent, so the server and the heart never cross. A story the store does not hold (an "Add
+  /// yours" answer, read by its sheet) says its heart (`liked`) and how to mark it where it is held (`mark`).
+  public func toggleLike(
+    _ client: HTTPClient,
+    _ itemId: String,
+    liked: Bool? = none,
+    mark: ((String, Bool) -> Void)? = none,
+  ) async {
+    if liking.contains(itemId) { return }
+    let wasLiked = liked ?? story(itemId)?.liked ?? false
+    let set: (String, Bool) -> Void = mark ?? { id, on in self.markLiked(id, on) }
+    let asked = reader
+    liking = liking + [itemId]
+    defer { liking = liking.filter { $0 != itemId } }
+    let call = Mutation(
+      key: ["story-like"],
+      failure: String(localized: "stories.actionFailed", defaultValue: "That didn't go through. Try again."),
+      optimistic: { _, id in set(id, !wasLiked) },
+      rollback: { _, _, id in if asked == self.reader { set(id, wasLiked) } },
+    ) { (id: String) in
+      let _ = try await client.send(wasLiked ? .delete : .post, "/stories/\(percentEncoded(id))/like")
+    }
+    _ = try? await call(itemId)
+  }
+
+  /// `itemId`'s heart, as the store holds it.
+  private func markLiked(_ itemId: String, _ on: Bool) {
     mark(itemId) { item in
       var next = item
-      next.liked = !wasLiked
+      next.liked = on
       return next
-    }
-    do {
-      let _ = try await client.send(
-        wasLiked ? .delete : .post,
-        "/stories/\(percentEncoded(itemId))/like",
-      )
-    } catch {
-      mark(itemId) { item in
-        var next = item
-        next.liked = wasLiked
-        return next
-      }
-      toast(
-        String(
-          localized: "stories.actionFailed",
-          defaultValue: "That didn't go through. Try again.",
-        ),
-        type: "error",
-      )
     }
   }
 
@@ -601,8 +617,9 @@ public final class StoryStore {
     }
   }
 
-  /// A reply: a private mention to the author.
-  public func reply(_ client: HTTPClient, _ itemId: String, _ text: String) async {
+  /// A reply: a private mention to the author; whether it went. One that did not stays in the viewer's field with a retry (the
+  /// viewer says "Not sent"), so it is never lost.
+  public func reply(_ client: HTTPClient, _ itemId: String, _ text: String) async -> Bool {
     do {
       let _ = try await client.send(
         .post,
@@ -614,15 +631,8 @@ public final class StoryStore {
         type: "success",
       )
       await unlockIfLocked(client, itemId)
-    } catch {
-      toast(
-        String(
-          localized: "stories.actionFailed",
-          defaultValue: "That didn't go through. Try again.",
-        ),
-        type: "error",
-      )
-    }
+      return true
+    } catch { return false }
   }
 
   /// The reader's own story, deleted.
@@ -684,13 +694,16 @@ public struct SessionReader: Equatable {
   public var avatar: String? = none
 }
 
-/// `GET /stories/:id/viewers`: who saw the reader's story, newest first.
+/// `GET /stories/:id/viewers`: a page of who saw the reader's story, newest first, after `cursor` (its `nextCursor` names the next).
 public func readStoryViewers(
   _ client: HTTPClient,
   _ itemId: String,
+  cursor: String? = none,
 ) async throws -> StoryViewersResponse {
-  try StoryViewersResponse.decode(
-    try (try await client.send(.get, "/stories/\(percentEncoded(itemId))/viewers")).json(),
+  var query: [String: String] = [:]
+  if let after = cursor { query["cursor"] = after }
+  return try StoryViewersResponse.decode(
+    try (try await client.send(.get, "/stories/\(percentEncoded(itemId))/viewers", query: query)).json(),
     "StoryViewersResponse",
   )
 }

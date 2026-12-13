@@ -187,6 +187,18 @@ struct StoryAddYoursSheet: View {
     loaded = true
   }
 
+  /// The answer `id`'s heart, as the sheet holds it (the viewer's heart reads it).
+  func markLiked(_ id: String, _ on: Bool) {
+    guard let current = chain else { return }
+    var held = current
+    held.responses = held.responses.map { entry in
+      var next = entry
+      if entry.story.id == id { next.story.liked = on }
+      return next
+    }
+    chain = held
+  }
+
   /// An answer's story as the viewer turns through it: its author, the one story.
   func reel(_ entry: StoryAddYoursEntry) -> StoryUser {
     StoryUser(
@@ -206,9 +218,11 @@ struct StoryAddYoursSheet: View {
         content: StoryPreview(item: storyItem(entry.story), playing: false),
         label: storyName(entry.user),
         onSeen: { _, item in store.seen(client, item) },
-        onReply: { _, item, words in Task { await store.reply(client, item, words) } },
+        onReply: { _, item, words in await store.reply(client, item, words) },
         onReact: { _, item, emoji in Task { await store.react(client, item, emoji) } },
-        onLike: { _, item in Task { await store.toggleLike(client, item) } },
+        onLike: { _, item in
+          Task { await store.toggleLike(client, item, liked: entry.story.liked, mark: { id, on in markLiked(id, on) }) }
+        },
         onClose: { Task { await store.flushSeen(client) } },
       )
       // The sheet holds the story under it still; the story opened from it runs.

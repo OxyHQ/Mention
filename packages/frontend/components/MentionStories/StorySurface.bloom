@@ -14,6 +14,12 @@ public func storyMenu() -> [StoryMenuAction] {
       id: "mute",
       label: String(localized: "stories.menu.mute", defaultValue: "Mute stories"),
     ),
+    // Play's user-generated content policy: what someone else posted can be reported where it is seen.
+    StoryMenuAction(
+      id: "report",
+      label: String(localized: "stories.menu.report", defaultValue: "Report story"),
+      destructive: true,
+    ),
   ]
 }
 
@@ -40,7 +46,8 @@ public final class StoryAsking {
   public var open: Bool = false
 }
 
-/// A menu action: the reader's own story deleted (asked first) or added to a highlight (its sheet), or the person's stories muted.
+/// A menu action: the reader's own story deleted (asked first) or added to a highlight (its sheet), or the person's stories muted or
+/// one of them reported (Mention's report sheet).
 @MainActor
 public func storyMenuAction(
   _ client: HTTPClient,
@@ -71,6 +78,8 @@ public func storyMenuAction(
     StoryHighlightAdding.shared.show(itemId: item, userId: user)
   } else if action == "mute" {
     await store.mute(client, user)
+  } else if action == "report" {
+    StoryReporting.shared.show(item)
   }
 }
 
@@ -107,27 +116,53 @@ public func storyLayerTarget(_ kind: StoryOverlayKind, text: String?, url: Strin
   }
 }
 
-/// "Seen by": the people who saw the reader's story, newest first, each with their heart and their emoji.
+/// A row of "Seen by": a viewer, by their id (VirtualList's rows are Identifiable).
+public struct StoryViewerRow: Identifiable, Equatable {
+  public let id: String
+  public let viewer: StoryViewerEntry
+}
+
+/// The rows of `entries` after `before`'s, each viewer once (a page read while a view moved them can name one again).
+public func storyViewerRows(_ before: [StoryViewerRow], _ entries: [StoryViewerEntry]) -> [StoryViewerRow] {
+  var rows = before
+  for entry in entries {
+    if !rows.contains(where: { $0.id == entry.user.id }) { rows.append(StoryViewerRow(id: entry.user.id, viewer: entry)) }
+  }
+  return rows
+}
+
+/// "Seen by": the people who saw the reader's story, newest first, each with their heart and their emoji, a page at a time as the
+/// list nears its end (the cursor the server hands back, as every list of Mention reads), and "Seen by N" the total of them all.
 public struct StoryViewersSheet: View {
   let client: HTTPClient
   let itemId: String
   let onProfile: (String) -> Void
 
-  @State private var viewers: [StoryViewerEntry] = []
+  @State private var rows: [StoryViewerRow] = []
   @State private var total: Int = 0
+  @State private var next: String? = none
   @State private var loaded: Bool = false
   @State private var failed: Bool = false
+  @State private var reading: Bool = false
 
-  func read() async {
+  /// The first page (`fresh`), or the next one after the cursor; a later page that fails leaves the people read and stops.
+  func read(fresh: Bool = true) async {
     // Closing empties the id while the sheet leaves: nothing to read then (it asked for `/stories//viewers`).
-    if itemId.isEmpty { return }
+    if itemId.isEmpty || reading { return }
+    if !fresh && next == none { return }
+    reading = true
     do {
-      let reply = try await readStoryViewers(client, itemId)
-      viewers = reply.viewers
+      let reply = try await readStoryViewers(client, itemId, cursor: fresh ? none : next)
+      rows = storyViewerRows(fresh ? [] : rows, reply.viewers)
       total = reply.total
+      next = reply.nextCursor
       failed = false
-    } catch { failed = true }
+    } catch {
+      if fresh { failed = true }
+      next = none
+    }
     loaded = true
+    reading = false
   }
 
   func card(_ viewer: StoryViewerEntry) -> View {
@@ -149,7 +184,7 @@ public struct StoryViewersSheet: View {
       QueryContent(
         loading: !loaded,
         failed: failed,
-        isEmpty: viewers.isEmpty,
+        isEmpty: rows.isEmpty,
         retry: { await read() },
         skeleton: ProfileCardSkeletonList(count: 4),
         failureTitle: String(localized: "common.error", defaultValue: "Something went wrong"),
@@ -157,9 +192,9 @@ public struct StoryViewersSheet: View {
           String(localized: "stories.noViewers", defaultValue: "No one has seen this story yet"),
         ),
       ) {
-        ScrollView {
-          VStack(spacing: .none) { for viewer in viewers { card(viewer).id(viewer.user.id) } }
-        }
+        VirtualList(rows, { row in card(row.item.viewer) })
+        .onEndReached({ Task { await read(fresh: false) } }, 2)
+        .frame(width: .full)
       }
     }
     .frame(width: .full)

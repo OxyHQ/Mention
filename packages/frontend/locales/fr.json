@@ -2705,7 +2705,8 @@
     "title": {
       "account": "Signaler le compte",
       "topic": "Signaler le sujet",
-      "listing": "Signaler l'offre"
+      "listing": "Signaler l'offre",
+      "story": "Signaler la story"
     }
   },
   "widgets": {
@@ -4561,7 +4562,8 @@
     "menu": {
       "delete": "Supprimer la story",
       "mute": "Masquer les stories",
-      "addToHighlight": "Ajouter à la une"
+      "addToHighlight": "Ajouter à la une",
+      "report": "Signaler la story"
     },
     "more": "Plus",
     "mute": "Couper le son",
@@ -4691,7 +4693,9 @@
       "label_one": "{name}, en direct avec {count} personne",
       "label_many": "{name}, en direct avec {count} personnes",
       "label_other": "{name}, en direct avec {count} personnes"
-    }
+    },
+    "notFound": "Story introuvable",
+    "notFoundDetail": "Elle a peut-être expiré ou n'est pas partagée avec vous."
   },
   "videoUpload": {
     "signIn": "Connecte-toi pour importer des vidéos",

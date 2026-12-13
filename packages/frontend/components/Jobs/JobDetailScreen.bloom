@@ -9,6 +9,7 @@ import Illustrations
 import MentionTypes
 import Post
 import Profile
+import Report
 
 /// The original's size the kit has no rung for: the employer's 28 avatar.
 let jobSizes = defineTokens({

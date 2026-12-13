@@ -49,10 +49,16 @@ public func storyResponseLine(_ entry: StoryStickerResponseEntry, options: [Stri
 
 /// `GET /stories/:id`: one story as the reader may see it now.
 public func readStory(_ client: HTTPClient, _ itemId: String) async throws -> HydratedStory {
+  try await readStoryLink(client, itemId).story
+}
+
+/// `GET /stories/:id` whole: the story and its author's reel (`reel`, what `/stories/<id>` opens). Signed out it answers only a
+/// story for everyone from a public profile, as a post's read does; any other is a 404.
+public func readStoryLink(_ client: HTTPClient, _ itemId: String) async throws -> StoryResponse {
   try StoryResponse.decode(
     try (try await client.send(.get, "/stories/\(percentEncoded(itemId))")).json(),
     "StoryResponse",
-  ).story
+  )
 }
 
 /// `GET …/responses`: the author's responses to a sticker, newest first.

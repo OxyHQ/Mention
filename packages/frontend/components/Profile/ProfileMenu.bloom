@@ -16,6 +16,7 @@
 import MentionTypes
 import Post
 import Session
+import Report
 
 /// Where a federated account lives on the web (`federationInfoOf(...).originalProfileUrl`), when it
 /// is an http(s) address: the actor's own page, the Instagram page, or bsky.app's profile.

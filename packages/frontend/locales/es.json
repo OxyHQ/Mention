@@ -2705,7 +2705,8 @@
     "title": {
       "account": "Reportar cuenta",
       "topic": "Reportar tema",
-      "listing": "Reportar oferta"
+      "listing": "Reportar oferta",
+      "story": "Denunciar historia"
     }
   },
   "widgets": {
@@ -4561,7 +4562,8 @@
     "menu": {
       "delete": "Eliminar historia",
       "mute": "Silenciar historias",
-      "addToHighlight": "Añadir a destacadas"
+      "addToHighlight": "Añadir a destacadas",
+      "report": "Denunciar historia"
     },
     "more": "Más",
     "mute": "Quitar sonido",
@@ -4691,7 +4693,9 @@
       "label_one": "{name}, en vivo con {count} persona",
       "label_many": "{name}, en vivo con {count} personas",
       "label_other": "{name}, en vivo con {count} personas"
-    }
+    },
+    "notFound": "Historia no encontrada",
+    "notFoundDetail": "Puede que haya caducado o que no se haya compartido contigo."
   },
   "videoUpload": {
     "signIn": "Inicia sesión para subir vídeos",

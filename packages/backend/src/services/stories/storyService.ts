@@ -44,6 +44,7 @@ import {
   type StoryMusicSummary,
   type StoryRespondsTo,
   type StoryTrayUser,
+  type StoryResponse,
   type StoryViewersResponse,
 } from '@mention/shared-types';
 import {
@@ -70,6 +71,7 @@ import {
   viewerStateOf,
   viewersOf,
   type NewStoryOverlay,
+  type ViewersCursor,
   type StoryOverlayRow,
   type StoryRow,
 } from '../../db/stories/storyRepository';
@@ -111,7 +113,7 @@ export interface StoryReader {
 /** People one tray may show besides the reader. */
 const TRAY_MAX_AUTHORS = 100;
 /** People one "Seen by" page lists. */
-const VIEWERS_PAGE = 200;
+const VIEWERS_PAGE = 50;
 /** Followed accounts the tray reads stories for. */
 const TRAY_MAX_FOLLOWING = 5000;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -812,6 +814,21 @@ export async function storyFor(reader: StoryReader, storyId: string): Promise<Hy
   return item;
 }
 
+/**
+ * `GET /stories/:id` with its author's reel: the story, and its author with the stories the reader may see up now, the story among
+ * them (what `/stories/<id>` opens). Signed out the reader's id is empty: only a story for everyone from a public profile is read,
+ * as a post is (`visibleStories`: no follow graph, no close friends, Oxy deciding the profile for an anonymous reader).
+ */
+export async function storyWithReel(reader: StoryReader, storyId: string): Promise<StoryResponse> {
+  const row = await visibleStory(reader, storyId);
+  const [[item], reel] = await Promise.all([
+    hydrateStories(reader, [row]),
+    storiesOfUser(reader, row.oxyUserId),
+  ]);
+  if (!item) throw new ApiError(404, 'Story not found', 'STORY_NOT_FOUND');
+  return { story: item, ...(reel ? { reel } : {}) };
+}
+
 /** A reply or a reaction to a story with a reveal sticker unlocks it for the reader. */
 async function unlockReveal(reader: StoryReader, story: StoryRow): Promise<void> {
   const layers = await overlaysOf([story.id]);
@@ -879,18 +896,45 @@ export async function markSeen(reader: StoryReader, storyIds: unknown): Promise<
 }
 
 /** `GET /stories/:id/viewers`: the author's own story only. */
+/** A "Seen by" cursor as the wire carries it: base64url of `<viewedAt ISO>|<viewerId>`. */
+export function encodeViewersCursor(cursor: ViewersCursor): string {
+  return Buffer.from(`${cursor.viewedAt.toISOString()}|${cursor.viewerId}`).toString('base64url');
+}
+
+/** A "Seen by" cursor from the wire, or a 400 for one this service never wrote. */
+export function decodeViewersCursor(value: unknown): ViewersCursor | undefined {
+  if (value == null || value === '') return undefined;
+  if (typeof value !== 'string' || value.length > 200) badRequest('Bad cursor', 'INVALID_CURSOR');
+  const [iso, viewerId] = Buffer.from(value, 'base64url').toString('utf8').split('|');
+  const viewedAt = new Date(iso ?? '');
+  if (!viewerId || Number.isNaN(viewedAt.getTime())) badRequest('Bad cursor', 'INVALID_CURSOR');
+  return { viewedAt, viewerId };
+}
+
+/** `GET /stories/:id/viewers`: one page of who saw the reader's own story, newest first, with the cursor of the next. */
 export async function storyViewers(
   reader: StoryReader,
   storyId: string,
+  cursor?: unknown,
 ): Promise<StoryViewersResponse> {
   const [story] = await findActiveStories([storyId]);
   if (!story || story.oxyUserId !== reader.viewerId) {
     throw new ApiError(404, 'Story not found', 'STORY_NOT_FOUND');
   }
-  const { viewers, total } = await viewersOf(storyId, VIEWERS_PAGE);
+  // One more than a page tells whether another follows.
+  const { viewers: rows, total } = await viewersOf(
+    storyId,
+    VIEWERS_PAGE + 1,
+    decodeViewersCursor(cursor),
+  );
+  const viewers = rows.slice(0, VIEWERS_PAGE);
+  const last = viewers[viewers.length - 1];
   const profiles = await resolveKnownUsers(viewers.map((viewer) => viewer.viewerId));
   return {
     total,
+    ...(rows.length > VIEWERS_PAGE && last
+      ? { nextCursor: encodeViewersCursor({ viewedAt: last.viewedAt, viewerId: last.viewerId }) }
+      : {}),
     viewers: viewers.flatMap((viewer) => {
       const user = profiles.get(viewer.viewerId);
       return user

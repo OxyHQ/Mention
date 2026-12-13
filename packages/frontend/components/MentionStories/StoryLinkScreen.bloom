@@ -1,0 +1,103 @@
+// A story by its address (`/stories/<id>`: a link shared, a notification): BloomSocial's `StoryLinkViewer`, the viewer every surface
+// opens, open at that story among its author's others, with the tray's same handlers (seen, heart, emoji, reply, the menus, "Seen by").
+// Signed out it reads only what a post's read would (a story for everyone from a public profile) and draws no reply field, heart or
+// menu; one it may not read is "Story not found", as a missing post is. Closing it goes to the author's profile.
+
+import Core
+import MentionTypes
+import Stories
+
+public struct StoryLinkScreen: View {
+  /// Mention's API as the reader (signed out: no account).
+  let client: HTTPClient
+  /// The story the address names.
+  let storyId: String
+  /// The signed-in reader ("" signed out).
+  let readerId: String
+  /// A link's address, or the app's path a mention opens.
+  var onLink: (String) -> Void = { _ in }
+  /// Where the reader goes once the viewer closes: the author's profile.
+  var onClose: (PostUser) -> Void = { _ in }
+
+  private let store = StoryStore.shared
+  /// The author and their stories, as the link read them.
+  @State private var reel: StoryTrayUser? = none
+  @State private var missing: Bool = false
+  @State private var viewersOf: String = ""
+
+  func signedIn() -> Bool { !readerId.isEmpty }
+
+  func read() async {
+    missing = false
+    do {
+      let reply = try await readStoryLink(client, storyId)
+      guard let found = reply.reel else {
+        missing = true
+        return
+      }
+      store.holdPerson(found)
+      reel = found
+    } catch { missing = true }
+  }
+
+  /// The author's stories: as the store has them now when signed in (a heart, a seen mark, a delete move), else as read.
+  func person() -> StoryUser {
+    guard let found = reel else { return StoryUser(id: "", name: "") }
+    return store.person(found.user.id) ?? storyUser(found)
+  }
+
+  func viewer() -> View {
+    StoryLinkViewer(
+      content: StoryViewerPlaceholder(responses: signedIn()),
+      user: person(),
+      itemId: storyId,
+      menu: signedIn() ? storyMenu() : [],
+      ownMenu: signedIn() ? storyOwnMenu() : [],
+      responses: signedIn(),
+      onClose: {
+        Task { await store.flushSeen(client) }
+        if let author = reel?.user { onClose(author) }
+      },
+      onSeen: { who, item in if signedIn() && who != readerId { store.seen(client, item) } },
+      onReply: { _, item, words in await store.reply(client, item, words) },
+      onReact: { _, item, emoji in Task { await store.react(client, item, emoji) } },
+      onLike: { _, item in Task { await store.toggleLike(client, item) } },
+      onMenu: {
+        who, item, action in
+        Task { await storyMenuAction(client, user: who, item: item, action: action) }
+      },
+      onViewers: { _, item in viewersOf = item },
+      onOverlay: {
+        who, item, overlay in
+        if let target = storyOverlayTarget([person()], user: who, item: item, overlay: overlay) { onLink(target) }
+      },
+    )
+  }
+
+  public var body: some View {
+    VStack(spacing: .none) {
+      if missing {
+        EmptyState(String(localized: "stories.notFound", defaultValue: "Story not found"))
+        .description(
+          String(localized: "stories.notFoundDetail", defaultValue: "It may have expired, or it isn't shared with you."),
+        )
+        .action(Button(String(localized: "common.goBack", defaultValue: "Go Back")).onPress { dismiss() })
+      } else if reel != none {
+        StoryStickerSheetsHost(
+          content: StoryViewersHost(content: viewer(), itemId: $viewersOf, client: client, onLink: onLink),
+          client: client,
+          onLink: onLink,
+        )
+      } else {
+        StoryViewerPlaceholder(responses: signedIn())
+      }
+    }
+    .frame(width: .full, height: .full)
+    // Mention's seal after the name in the viewer, and what its stickers do.
+    .environment(storyNameMarks, storyMarks())
+    .environment(storyStickerActions, storyStickerActionsFor(client))
+    // The story holds still under a sheet opened over it (an answer field, the responses, "Seen by", a report).
+    .environment(storyViewerHold, StoryViewerHold(held: { storySheetsHold() || !viewersOf.isEmpty }))
+    .task(id: "\(readerId):\(storyId)") { await read() }
+  }
+}
