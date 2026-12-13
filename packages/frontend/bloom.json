@@ -55,7 +55,9 @@
       "photos",
       "microphone",
       "android.permission.MODIFY_AUDIO_SETTINGS",
-      "location",
+      // "Add location" in the composer names the neighbourhood or city a post is from: the approximate location is enough, so the
+      // app never asks for a precise fix (Android's ACCESS_COARSE_LOCATION alone, iOS's reduced accuracy).
+      "approximateLocation",
       "so.oxy.permission.IDENTITY",
       "so.oxy.permission.DEVICE_SESSION",
     ],
