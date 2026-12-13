@@ -10,20 +10,25 @@ import { eligibleActivitySubscriptionAuthors } from '../../../../services/notifi
  * (`timeline` / `listId` / `slug`). No new query logic is introduced here.
  */
 
-import { PostVisibility } from '@mention/shared-types';
+import { MtnConfig, PostVisibility } from '@mention/shared-types';
 import { and, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../../../../db/postgres';
 import { accountListMembers, posts } from '../../../../db/schema';
 import { assemblePostRecords } from '../../../../db/posts/postRepository';
 import { followedAuthorsSql } from '../../../../utils/postAuthorship';
-import { topicInWindowSql, topicPostIds } from '../../../../utils/postTopicMatch';
+import { LocalTtlCache } from '../../../../utils/localTtlCache';
+import {
+  normalizeTopicSlug,
+  topicInWindowSql,
+  topicPostIds,
+} from '../../../../utils/postTopicMatch';
 import {
   followedCommunitiesSql,
   notCollapsedCrosspostSql,
   videoPostSql,
 } from '../../../../utils/feedQueryBuilder';
 import { chronoCursorSql, chronoOrderBy } from '../../CursorBuilder';
-import { chronoKeyset, parseChronoCursor } from '../../../../utils/chronoCursor';
+import { type ChronoAnchor, chronoKeyset, parseChronoCursor } from '../../../../utils/chronoCursor';
 import { fetchWithRecencyFallback } from '../../../../utils/feedUtils';
 import { logger } from '../../../../utils/logger';
 import { canViewList, loadListVisibility } from '../../../../services/accounts/listAccess';
@@ -228,6 +233,16 @@ async function gatherListTimeline(
   );
 }
 
+// History searches are identical across viewers and languages. Keep a
+// bounded prefix of public candidate ids and its raw progress per process.
+// Never retain a post, a viewer's choices or a permission decision.
+const HISTORY_TTL_MS = 5 * 60_000;
+const topicHistory = new LocalTtlCache<{
+  ids: string[];
+  through: ChronoAnchor;
+  expiresAt: number;
+}>({ maxEntries: 128, ttlMs: HISTORY_TTL_MS });
+
 /**
  * CHRONOLOGICAL Topic-feed query. Matches the SAME post set TrendingService
  * counts for the slug: a post is on the topic through EITHER the registry-linked
@@ -245,12 +260,21 @@ async function gatherTopicTimeline(
   const db = getDb();
   const publicPost = and(eq(posts.visibility, 'public'), eq(posts.status, 'published'));
   const scope = and(publicPost, await chronoCursorSql(ctx.cursor));
+  const key = normalizeTopicSlug(slug);
+  const history = ctx.cursor ? undefined : topicHistory.get(key);
+  const match = topicInWindowSql(slug, posts.id, posts.classificationTopics);
   // Read the exact next prefix of post_public_chrono_v1. Apply the keyset
   // inside the limit so a deep page costs the same as the first one.
   const recent = db
     .select({ id: posts.id, topics: posts.classificationTopics, createdAt: posts.createdAt })
     .from(posts)
-    .where(and(scope, notCollapsedCrosspostSql()))
+    .where(
+      and(
+        scope,
+        notCollapsedCrosspostSql(),
+        history ? chronoKeyset(posts, history.through, 'asc') : undefined,
+      ),
+    )
     .orderBy(...chronoOrderBy())
     .limit(4096)
     .as('recent');
@@ -260,10 +284,20 @@ async function gatherTopicTimeline(
     .where(topicInWindowSql(slug, recent.id, recent.topics))
     .orderBy(sql`${recent.createdAt} desc nulls last`, sql`${recent.id} desc nulls last`)
     .limit(cap);
+  // Always refresh the newest window. Re-read cached candidates beside
+  // those ids with the current publication, crosspost and membership rules.
+  const eligible = history
+    ? and(
+        scope,
+        notCollapsedCrosspostSql(),
+        match,
+        sql`${posts.id} = any(array(${matches}) || ${sql.param(history.ids)}::text[])`,
+      )
+    : sql`${posts.id} = any(array(${matches}))`;
   const rows = await db
     .select()
     .from(posts)
-    .where(sql`${posts.id} = any(array(${matches}))`)
+    .where(eligible)
     .orderBy(...chronoOrderBy())
     .limit(cap);
   if (rows.length === cap) return assemblePostRecords(rows, db);
@@ -273,9 +307,8 @@ async function gatherTopicTimeline(
   // Never run the unbounded historical semi-join on a sparse *recent* page:
   // a popular historical topic can have no recent posts at all.
   const probeLimit = 256 + 1;
-  const probe = await topicPostIds(slug).limit(probeLimit);
-  const match = topicInWindowSql(slug, posts.id, posts.classificationTopics);
-  if (probe.length < probeLimit) {
+  const probe = history ? undefined : await topicPostIds(slug).limit(probeLimit);
+  if (probe && probe.length < probeLimit) {
     if (!probe.length) return [];
     const sparse = await db
       .select()
@@ -299,9 +332,10 @@ async function gatherTopicTimeline(
   // Seek successive bounded ranges on the public chronology. Look up the
   // far edge using just the index. The engine can resume even across a gap
   // with no hits. Never use a topic match as a proxy for the scan boundary.
-  let range = scope;
-  const collected: (typeof posts.$inferSelect)[] = [];
-  const deadline = performance.now() + 1800;
+  let range = history ? and(publicPost, chronoKeyset(posts, history.through)) : scope;
+  const collected = history ? rows : [];
+  const started = performance.now();
+  let through: ChronoAnchor | undefined;
   const maxRanges = 12;
   const rangeSize = 16384;
   for (let step = 0; step < maxRanges; step++) {
@@ -322,12 +356,37 @@ async function gatherTopicTimeline(
       .orderBy(...chronoOrderBy())
       .limit(cap - collected.length);
     collected.push(...batch);
-    if (!edge || collected.length >= cap) break;
-    if (step + 1 === maxRanges || performance.now() >= deadline) {
+    if (collected.length >= cap) {
+      through = collected.at(-1);
+      break;
+    }
+    if (!edge) break;
+    // Allow a thin cold page one extra second. Later requests resume at
+    // this edge instead of spending their whole budget on the same gap.
+    const budget = collected.length < Math.min(5, cap) ? 2800 : 1800;
+    if (step + 1 === maxRanges || performance.now() - started >= budget) {
+      through = edge;
       ctx.onScanLimit?.(edge);
       break;
     }
     range = and(publicPost, chronoKeyset(posts, edge));
+  }
+  if (!ctx.cursor && through && collected.length <= MtnConfig.feed.maxLimit + 1) {
+    // A refill must not extend the lifetime of an older snapshot. Concurrent
+    // builds must not replace a deeper scan with a shallower one.
+    const previous = topicHistory.get(key);
+    if (!previous || previous === history || previous.through.createdAt > through.createdAt) {
+      const expiresAt = history?.expiresAt ?? Date.now() + HISTORY_TTL_MS;
+      topicHistory.set(
+        key,
+        {
+          ids: collected.map((row) => row.id),
+          through: { id: through.id, createdAt: through.createdAt },
+          expiresAt,
+        },
+        expiresAt - Date.now(),
+      );
+    }
   }
   return assemblePostRecords(collected, db);
 }
