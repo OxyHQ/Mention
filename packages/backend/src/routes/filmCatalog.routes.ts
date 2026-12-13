@@ -6,6 +6,8 @@
  *   GET /watch/films/:slug?lang=es  a film's page, with its post's counts (`engagement`); 451 when
  *                                   the reader's country may not show it, 404 when it is not rated
  *                                   for a signed-in minor's age
+ *   POST /watch/films/:slug/artwork-events  counts a card opened or the film played, by the backdrop
+ *                                   variant the reader was shown (no reader is named)
  *
  * The reader's country is Cloudflare's `CF-IPCountry` and their age band Oxy's (optional auth);
  * the answers differ by both, so they are the reader's own (`private`) and never kept by a shared
@@ -13,14 +15,19 @@
  */
 
 import { type Request, type Response, Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import type { FilmBlockedResponse } from '@mention/shared-types';
 import { isFilmSlug } from '@mention/shared-types/film';
+import { RedisStore } from '../middleware/rateLimitStore';
+import { hashedIpKey } from '../utils/ipKey';
 import {
+  artworkEventOf,
   buildCatalog,
   catalogReader,
   filmAllowedIn,
   publishedCatalog,
   publishedFilm,
+  recordFilmArtworkEvent,
   toCatalogFilmDetail,
 } from '../services/watch/filmCatalog';
 import { filmRatingAllowed } from '@mention/shared-types/film';
@@ -84,5 +91,44 @@ router.get('/:slug', async (req: AuthRequest, res: Response) => {
     res.set('Cache-Control', 'no-store').status(503).json({ error: 'Catalog unavailable' });
   }
 });
+
+/**
+ * A reader opens a few cards and plays a film now and then: 30 a minute per address is far above
+ * that and a short leash for a loop.
+ */
+const artworkEventsRateLimiter = rateLimit({
+  store: new RedisStore({ prefix: 'rate-limit:film-artwork-events:', windowMs: 60 * 1000 }),
+  windowMs: 60 * 1000,
+  max: 30,
+  keyGenerator: (req: Request) => hashedIpKey(req),
+  message: 'Too many events. Please slow down.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+router.post(
+  '/:slug/artwork-events',
+  artworkEventsRateLimiter,
+  async (req: Request, res: Response) => {
+    const slug = String(req.params.slug ?? '');
+    const event = artworkEventOf(req.body);
+    res.set('Cache-Control', 'no-store');
+    if (!isFilmSlug(slug) || !event) {
+      res.status(400).json({ error: 'Invalid event' });
+      return;
+    }
+    try {
+      const counted = await recordFilmArtworkEvent(slug, event);
+      if (!counted) {
+        res.status(404).json({ error: 'Not found' });
+        return;
+      }
+      res.status(204).end();
+    } catch (error) {
+      logger.error('[filmCatalog] artwork event failed', { slug, error });
+      res.status(503).json({ error: 'Unavailable' });
+    }
+  },
+);
 
 export default router;

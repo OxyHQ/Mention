@@ -95,6 +95,7 @@ import {
   trending,
 } from './schema/discovery';
 import { FEED_INTERACTION_RETENTION_SECONDS, feedInteractions } from './schema/feeds';
+import { FILM_ARTWORK_STATS_RETENTION_SECONDS, filmArtworkStats } from './schema/films';
 import {
   ACCOUNT_FOLLOWER_DAILY_RETENTION_SECONDS,
   accountFollowerDaily,
@@ -207,6 +208,15 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
       'One activity summary per tracked account per UTC day, so it only grows. ' +
       'The activity read bounds its window by the same 400 days (13 months, ' +
       'owner-approved for #2371), so an older day is unreachable by construction.',
+  },
+  {
+    table: filmArtworkStats,
+    column: filmArtworkStats.day,
+    retentionSeconds: FILM_ARTWORK_STATS_RETENTION_SECONDS,
+    reason:
+      'One count per catalog film, UTC day, backdrop variant, surface and event, so it only grows. ' +
+      'A comparison of variants reads a season at most; a day older than 400 days says nothing ' +
+      'about the artwork shown now.',
   },
   {
     table: accountActivityRollupAccounts,

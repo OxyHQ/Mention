@@ -20,21 +20,26 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   text,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { createdAt, inList, updatedAt } from '@oxy.so/db';
 import {
+  FILM_ARTWORK_EVENTS,
+  FILM_ARTWORK_SURFACES,
   FILM_CATALOG_STATUSES,
   FILM_KINDS,
   FILM_LOGO_POSITIONS,
   type FilmLocalizedText,
   RESERVED_WATCH_SLUGS,
+  type FilmLogoSource,
 } from '@mention/shared-types/film';
 
 /**
@@ -51,6 +56,23 @@ export interface StoredFilmSubtitle {
   licenseUrl: string;
   /** Translated by Mention from another track, never an official one. */
   translated?: boolean;
+}
+
+/** A title logo in one language as stored: an image file of the film's post and what it reads. */
+export interface StoredFilmTitleLogo {
+  /** ISO 639-1. */
+  language: string;
+  fileId: string;
+  title: string;
+  alt: string;
+  /** `adapted` only for a film whose license allows derivatives (the catalog drops it otherwise). */
+  source: FilmLogoSource;
+}
+
+/** One image of a film's backdrop pool as stored: an image file of the film's post, by its key. */
+export interface StoredFilmBackdrop {
+  key: string;
+  fileId: string;
 }
 import { posts } from './posts';
 
@@ -99,6 +121,17 @@ export const postFilms = pgTable(
     /** The film's card art, text-free frames of the film (16:9 for rows and the hero, 2:3 for a phone's); the title logo is drawn over them. */
     cardLandscapeFileId: text(),
     cardPortraitFileId: text(),
+    /**
+     * Its title logos per language, the original's (`titleLogoFileId`) included; the catalog shows the
+     * reader's, else the original. Null: the one title logo.
+     */
+    titleLogos: jsonb().$type<StoredFilmTitleLogo[]>(),
+    /**
+     * The backdrop pool a landscape card and the hero rotate through, one variant per reader, each
+     * shown only where it is wide enough. `backdropFileId` stays the one the page, its preview and
+     * the sitemap show. Null: no rotation.
+     */
+    backdropPool: jsonb().$type<StoredFilmBackdrop[]>(),
     /** Its title logo's place over the art (`left`, `center`; null: left) and size against each surface's (null: 1). */
     logoPosition: text({ enum: FILM_LOGO_POSITIONS }),
     logoScale: real(),
@@ -192,5 +225,47 @@ export const postFilms = pgTable(
     ),
     // One film per page: the slug is the page's address.
     uniqueIndex('post_films_slug_key').on(t.slug),
+  ],
+);
+
+/** How long the artwork stats keep a day: long enough to compare variants over a season. */
+export const FILM_ARTWORK_STATS_RETENTION_DAYS = 400;
+export const FILM_ARTWORK_STATS_RETENTION_SECONDS =
+  FILM_ARTWORK_STATS_RETENTION_DAYS * 24 * 60 * 60;
+
+/**
+ * The backdrop rotation's stats: per film, UTC day, variant, surface and event (a card opened, the
+ * film played), a count. Nothing names the reader: the variant is all an event records.
+ */
+export const filmArtworkStats = pgTable(
+  'film_artwork_stats',
+  {
+    filmPostId: text()
+      .notNull()
+      .references(() => postFilms.postId, { onDelete: 'cascade' }),
+    day: date({ mode: 'string' }).notNull(),
+    /** The backdrop variant's key (`StoredFilmBackdrop.key`). */
+    artworkKey: text().notNull(),
+    surface: text({ enum: FILM_ARTWORK_SURFACES }).notNull(),
+    event: text({ enum: FILM_ARTWORK_EVENTS }).notNull(),
+    count: integer().notNull().default(0),
+  },
+  (t) => [
+    primaryKey({
+      name: 'film_artwork_stats_pkey',
+      columns: [t.filmPostId, t.day, t.artworkKey, t.surface, t.event],
+    }),
+    check(
+      'film_artwork_stats_surface_check',
+      sql`${t.surface} in (${sql.raw(inList(FILM_ARTWORK_SURFACES))})`,
+    ),
+    check(
+      'film_artwork_stats_event_check',
+      sql`${t.event} in (${sql.raw(inList(FILM_ARTWORK_EVENTS))})`,
+    ),
+    check('film_artwork_stats_count_check', sql`${t.count} >= 0`),
+    check('film_artwork_stats_key_check', sql`${t.artworkKey} ~ '^[a-z0-9-]{1,32}$'`),
+    // The expiry sweep's range predicate; the primary key leads with the film.
+    index('film_artwork_stats_day_idx').on(t.day),
   ],
 );

@@ -151,6 +151,43 @@ export interface FilmImage {
 export const FILM_LOGO_POSITIONS = ['left', 'center'] as const;
 export type FilmLogoPosition = (typeof FILM_LOGO_POSITIONS)[number];
 
+/** Where a title logo comes from: the producer's own artwork as published, or Mention's adaptation (only of a film whose license allows derivatives). */
+export const FILM_LOGO_SOURCES = ['official', 'adapted'] as const;
+export type FilmLogoSource = (typeof FILM_LOGO_SOURCES)[number];
+
+/** A film's title logo in one language: the original's, or the title it is released under there (`Atajos`). */
+export interface FilmTitleLogo {
+  /** ISO 639-1 (`ca`, `es`). */
+  language: string;
+  /** The title it reads. */
+  title: string;
+  /** What a screen reader says for it. */
+  alt: string;
+  source: FilmLogoSource;
+  image: FilmImage;
+}
+
+/** One image of a film's backdrop pool, by its key: what a card rotates through (`filmArtwork` in the app) and its stats count. */
+export interface FilmBackdropVariant {
+  key: string;
+  image: FilmImage;
+}
+
+/** What the artwork stats count, per backdrop variant: a card opened, the film played. */
+export const FILM_ARTWORK_EVENTS = ['click', 'play'] as const;
+export type FilmArtworkEvent = (typeof FILM_ARTWORK_EVENTS)[number];
+
+/** Where the variant was shown: the hero, a landscape card, the film's page (a play). */
+export const FILM_ARTWORK_SURFACES = ['hero', 'landscape', 'page'] as const;
+export type FilmArtworkSurface = (typeof FILM_ARTWORK_SURFACES)[number];
+
+/** `POST /watch/films/:slug/artwork-events`: one event, with the variant the reader was shown. */
+export interface FilmArtworkEventRequest {
+  event: FilmArtworkEvent;
+  surface: FilmArtworkSurface;
+  artwork: string;
+}
+
 /** A playable file of the film: its adaptive stream when Oxy has one, and the file itself. */
 export interface FilmVideo {
   /** The progressive file (what plays when there is no stream yet). */
@@ -191,8 +228,14 @@ export interface CatalogFilm {
   poster?: FilmImage;
   /** 16:9, a frame of the film. */
   backdrop?: FilmImage;
-  /** The title set in type by Mention, transparent; none: the title is drawn as text. */
+  /** The title logo in the language asked for (`?lang=`), else the original's; transparent. None: the title is drawn as text. */
   titleLogo?: FilmImage;
+  /** What a screen reader says for that logo; none: the title. */
+  titleLogoAlt?: string;
+  /** Every title logo, the original's first. */
+  titleLogos?: FilmTitleLogo[];
+  /** The backdrop pool a landscape card and the hero rotate through, one variant per reader; none: the card art or backdrop. */
+  backdrops?: FilmBackdropVariant[];
   /** Its 16:9 card art, a text-free frame (rows, the hero); the title logo is drawn over it. None: the backdrop. */
   cardLandscape?: FilmImage;
   /** Its 2:3 card art, a text-free frame; the title logo is drawn over it. None: the poster. */

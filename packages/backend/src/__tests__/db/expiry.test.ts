@@ -92,6 +92,8 @@ describe('the sweep registry', () => {
       'engagement_outbox',
       // One row per impression.
       'feed_interactions',
+      // One count per catalog film, day, backdrop variant, surface and event, kept 13 months.
+      'film_artwork_stats',
       // The MCP OAuth surface; the legacy store reaped these for free, nothing else does.
       'mcp_auth_codes',
       // One bounded, hash-only deduplication receipt per external MCP effect.
