@@ -25,6 +25,46 @@ export interface WatchListEntry {
   image?: string;
 }
 
+/**
+ * Mention Watch's own share image (`frontend/public/watch-og.png`, 1200×630; its 1920 master beside it):
+ * the card every Watch page (`/watch` and its tabs) unfurls with, whatever it lists. A film's page
+ * keeps its own (`filmPage.ts`).
+ */
+export const WATCH_OG_IMAGE = {
+  path: '/watch-og.png',
+  width: 1200,
+  height: 630,
+  type: 'image/png',
+} as const;
+
+/** What the share image shows, for a reader who cannot see it, in the page's language (else English). */
+const WATCH_OG_IMAGE_ALT: Readonly<Record<string, string>> = {
+  en: 'Two people laughing on a sofa with popcorn, watching a glowing screen with the Mention logo',
+  es: 'Dos personas riendo en un sofá con palomitas, mirando una pantalla luminosa con el logo de Mention',
+  ca: 'Dues persones rient en un sofà amb crispetes, mirant una pantalla lluminosa amb el logotip de Mention',
+  fr: 'Deux personnes qui rient sur un canapé avec du pop-corn, devant un écran lumineux affichant le logo de Mention',
+  pt: 'Duas pessoas a rir num sofá com pipocas, a ver um ecrã luminoso com o logótipo do Mention',
+  de: 'Zwei Menschen lachen mit Popcorn auf einem Sofa und schauen auf einen leuchtenden Bildschirm mit dem Mention-Logo',
+  it: 'Due persone che ridono su un divano con i popcorn, davanti a uno schermo luminoso con il logo di Mention',
+  ru: 'Два человека смеются на диване с попкорном, глядя на светящийся экран с логотипом Mention',
+  tr: 'Patlamış mısırla kanepede gülen iki kişi, Mention logolu parlayan bir ekrana bakıyor',
+  ja: 'ポップコーンを手にソファで笑う二人が、Mention のロゴが光る画面を見ている',
+  zh: '两个人拿着爆米花坐在沙发上开怀大笑，看着显示 Mention 标志的发光屏幕',
+  ar: 'شخصان يضحكان على أريكة مع الفشار، يشاهدان شاشة مضيئة عليها شعار Mention',
+  hi: 'पॉपकॉर्न के साथ सोफ़े पर हँसते दो लोग, Mention लोगो वाली चमकती स्क्रीन देखते हुए',
+  bn: 'পপকর্ন হাতে সোফায় হাসছে দুজন, Mention লোগো সহ একটি উজ্জ্বল পর্দা দেখছে',
+  id: 'Dua orang tertawa di sofa sambil makan popcorn, menonton layar bercahaya berlogo Mention',
+};
+
+/** The language a Watch page is said in: the reader's first accepted one we have words for, else English. */
+export function watchPageLanguage(accepted: readonly string[]): string {
+  for (const tag of accepted) {
+    const base = tag.toLowerCase().split(/[-_]/)[0] ?? '';
+    if (WATCH_OG_IMAGE_ALT[base]) return base;
+  }
+  return 'en';
+}
+
 /** How many entries a page's `ItemList` and first frame name at most. */
 export const WATCH_PAGE_LIST_LIMIT = 30;
 
@@ -79,7 +119,11 @@ export function watchTabWords(tab: WatchTab): { name: string; title: string; int
 }
 
 /** The head of a Watch page: indexed, its own canonical, its list as JSON-LD. */
-export function mapWatchTabOg(tab: WatchTab, entries: readonly WatchListEntry[]): OgData {
+export function mapWatchTabOg(
+  tab: WatchTab,
+  entries: readonly WatchListEntry[],
+  language = 'en',
+): OgData {
   const url = watchTabUrl(tab);
   const words = watchTabWords(tab);
   const listed = entries.slice(0, WATCH_PAGE_LIST_LIMIT);
@@ -91,11 +135,16 @@ export function mapWatchTabOg(tab: WatchTab, entries: readonly WatchListEntry[])
           { name: `${brand()} Watch`, url: watchTabUrl('all') },
           { name: words.name, url },
         ];
-  const image = listed.find((entry) => entry.image)?.image;
   return {
     title: words.title,
     description: words.intro,
-    ...(image ? { image } : {}),
+    // Watch's own card on every Watch page, one source for all of them.
+    image: `${config.web.origin}${WATCH_OG_IMAGE.path}`,
+    imageWidth: WATCH_OG_IMAGE.width,
+    imageHeight: WATCH_OG_IMAGE.height,
+    imageType: WATCH_OG_IMAGE.type,
+    imageAlt: WATCH_OG_IMAGE_ALT[language] ?? WATCH_OG_IMAGE_ALT.en,
+    lang: language,
     url,
     type: 'website',
     robots: 'index,follow',

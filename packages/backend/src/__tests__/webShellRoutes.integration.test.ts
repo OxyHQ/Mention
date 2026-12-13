@@ -299,10 +299,11 @@ describe('webShell routes (integration)', () => {
     expect(home.text).toContain(`rel="canonical" href="${config.web.origin}/"`);
     expect(home.text).toContain('og-image.jpg');
     expect(home.text).toContain('"@type":"WebApplication"');
-    // What the page says, for a reader without JavaScript.
+    // What the page says, for a reader without JavaScript: its first frame, once (no `<noscript>` copy).
     expect(home.text).toContain(
-      '<noscript><h1 class="mp-title">Mention: a social network connected to the Fediverse</h1>',
+      '<h1 class="mp-title">Mention: a social network connected to the Fediverse</h1>',
     );
+    expect(home.text.match(/<h1\b/g)).toHaveLength(1);
     expect(home.text).toContain('<a href="/explore">');
     for (const path of ['/missing-seo-route']) {
       const response = await request(app).get(path).set('Host', host);
@@ -317,7 +318,7 @@ describe('webShell routes (integration)', () => {
     expect(explore.text).toContain(`rel="canonical" href="${config.web.origin}/explore"`);
     expect(explore.text).toContain('content="index,follow"');
     expect(explore.text).toContain('<h1 class="mp-title">Explore Mention</h1>');
-    expect(explore.text).toContain('<noscript><h1 class="mp-title">Explore Mention</h1>');
+    expect(explore.text.match(/<h1\b/g)).toHaveLength(1);
   });
 
   it('serves explicit crawler policy with the canonical sitemap', async () => {
@@ -627,11 +628,13 @@ describe('webShell routes (integration)', () => {
       expect(embed.text).toContain(`href="https://mention.earth/clips/${postId}"`);
     });
 
-    it('is noindex with no canonical for a missing post or one with no video', async () => {
-      const missing = await request(makeApp()).get('/watch/no-such-post').set('Host', host);
-      expect(missing.status).toBe(200);
-      expect(missing.text).toContain('name="robots" content="noindex,follow"');
-      expect(missing.text).not.toContain('rel="canonical"');
+    it('is a 404 for a missing post, and noindex with no canonical for one with no video', async () => {
+      for (const path of ['/watch/no-such-post', '/clips/no-such-post']) {
+        const missing = await request(makeApp()).get(path).set('Host', host);
+        expect(missing.status, path).toBe(404);
+        expect(missing.text).toContain('name="robots" content="noindex,nofollow"');
+        expect(missing.text).toContain('Video not found');
+      }
 
       const postId = await seedVideoPost([]);
       const text = await request(makeApp()).get(`/clips/${postId}`).set('Host', host);
@@ -1806,24 +1809,53 @@ describe('webShell routes (integration)', () => {
         catalogStatus: 'draft',
       });
 
+    // Every address naming the post by its id: its page, its video's pages, and its author's profile.
+    const host = new URL(config.web.origin).hostname;
+    const addresses = [
+      `/p/${postId}`,
+      `/watch/${postId}`,
+      `/clips/${postId}`,
+      `/@mention/posts/${postId}`,
+    ];
+    const get = (path: string) =>
+      request(makeApp())
+        .get(path)
+        .set('Host', host)
+        .set('User-Agent', 'Slackbot-LinkExpanding 1.0');
+
     // A draft: nothing there, and nothing names its slug.
-    const draft = await request(makeApp())
-      .get(`/p/${postId}`)
-      .set('User-Agent', 'Slackbot-LinkExpanding 1.0');
-    expect(draft.status).toBe(404);
-    expect(draft.headers.location).toBeUndefined();
-    expect(draft.text).toContain('<title data-mention-seo="true">Post not found</title>');
-    expect(draft.text).not.toContain(slug);
+    for (const path of addresses) {
+      const draft = await get(path);
+      expect(draft.status, path).toBe(404);
+      expect(draft.headers.location).toBeUndefined();
+      expect(draft.text).not.toContain(slug);
+    }
+    expect((await get(`/p/${postId}`)).text).toContain(
+      '<title data-mention-seo="true">Post not found</title>',
+    );
 
     await getDb()
       .update(postFilms)
       .set({ catalogStatus: 'published' })
       .where(eq(postFilms.postId, postId));
-    const published = await request(makeApp())
-      .get(`/p/${postId}`)
-      .set('User-Agent', 'Slackbot-LinkExpanding 1.0');
-    expect(published.status).toBe(301);
-    expect(published.headers.location).toMatch(new RegExp(`/watch/${slug}$`));
+    for (const path of addresses) {
+      const published = await get(path);
+      expect(published.status, path).toBe(301);
+      expect(published.headers.location).toBe(`${config.web.origin}/watch/${slug}`);
+    }
+  });
+
+  it("leaves a post that is no film to its author's profile, and answers a missing one there as a 404", async () => {
+    const host = new URL(config.web.origin).hostname;
+    stubPublicAuthor();
+    const postId = await seedOgPost({});
+    const kept = await request(makeApp()).get(`/@nate/posts/${postId}`).set('Host', host);
+    expect(kept.status).not.toBe(301);
+    expect(kept.status).not.toBe(404);
+    const missing = await request(makeApp())
+      .get(`/@nate/posts/${ABSENT_POST_ID}`)
+      .set('Host', host);
+    expect(missing.status).toBe(404);
   });
 });
 

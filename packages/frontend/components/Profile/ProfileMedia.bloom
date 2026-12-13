@@ -638,10 +638,8 @@ public struct ProfileVideoCard: View, Equatable {
         .padding(.horizontal, "2xs")
       }
     }
+    // A card keeps no room round itself: the row or the shelf that holds it spaces it, on the page's inset.
     .padding(.bottom, kind == .profile ? .sm : .none)
-    // `px-1 py-1` round Watch's card, `px-[3px] py-1` round a clip's.
-    .padding(.horizontal, kind == .profile ? 0.0 : kind == .clip ? 3.0 : 4.0)
-    .padding(.vertical, kind == .profile ? 0.0 : 4.0)
     .onPress { onPlace(profileVideoPath(video)) }
     .role(.link)
     .label(accessibleLabel(heading))
@@ -650,8 +648,8 @@ public struct ProfileVideoCard: View, Equatable {
   static func == (a: Self, b: Self) -> Bool { a.video == b.video && a.kind == b.kind }
 }
 
-/// A row of video cards. A profile's Videos tab: two, 12 apart, 12 in from the sides. Watch's grid: `columns` of them, close
-/// together. A short last row keeps its cards' width.
+/// A row of video cards: `columns` of them, `md` apart, on the page's inset (`md`), the rows `md` apart. A short last row keeps its cards'
+/// width.
 public struct ProfileVideoRow: View, Equatable {
   let videos: [ProfileVideoEntry]
   let onPlace: (String) -> Void
@@ -661,7 +659,7 @@ public struct ProfileVideoRow: View, Equatable {
   var alone: Bool = false
 
   var body: some View {
-    HStack(alignment: .top, spacing: kind == .profile ? .md : "2xs") {
+    HStack(alignment: .top, spacing: .md) {
       for video in videos {
         // `min-w-0 flex-1`: every card the same width, whatever its words.
         ProfileVideoCard(video: video, onPlace: onPlace, kind: kind).flex("1").id(video.postId)
@@ -671,7 +669,7 @@ public struct ProfileVideoRow: View, Equatable {
       }
     }
     .padding(.horizontal, .md)
-    .padding(.bottom, alone ? .none : kind == .profile ? .md : .xs)
+    .padding(.bottom, alone ? .none : .md)
   }
 
   static func == (a: Self, b: Self) -> Bool {
@@ -697,7 +695,7 @@ public struct VideoCardSkeleton: View {
       Skeleton("box").frame(width: "4/5", height: VIDEO_SKELETON_TITLE)
       Skeleton("box").frame(width: "1/2", height: VIDEO_SKELETON_META)
     }
-    .padding(.all, kind == .profile ? .none : .xs)
+
   }
 }
 

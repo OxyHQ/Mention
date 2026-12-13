@@ -492,6 +492,31 @@ describe("a film's subtitles", () => {
 });
 
 describe('a film page in the server-rendered HTML', () => {
+  it('names the film in one heading: its logo inside it, the localized title its alt', () => {
+    const html = filmContent({
+      title: 'Dreceres – La Revolució Integral',
+      titleLogo: { url: 'https://cdn.example/atajos.png' },
+      titleLogoAlt: 'Atajos',
+      year: 2014,
+      runtimeMinutes: 79,
+      synopsis: 'Un documental.',
+      director: 'Gloria Matamala & Irene C. Matamala',
+      genres: ['documentary'],
+      rightsHolder: 'Gloria Matamala & Irene C. Matamala',
+      attribution: 'Dreceres',
+      license: {
+        name: 'CC BY-NC-ND 3.0',
+        url: 'https://creativecommons.org/licenses/by-nc-nd/3.0/',
+      },
+      sourceUrl: 'https://archive.org/details/Dreceres',
+      subtitles: [],
+    });
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
+    expect(html).toContain(
+      '<h1 class="mp-title"><img class="mp-title-logo" src="https://cdn.example/atajos.png" alt="Atajos"></h1>',
+    );
+  });
+
   it('states its facts on the page, credits its rights with the license linked, and keeps the rest in About', () => {
     const html = filmContent({
       title: 'Pendatang',
@@ -516,6 +541,7 @@ describe('a film page in the server-rendered HTML', () => {
     expect(html).toContain(
       'Kuman Pictures · <a href="https://creativecommons.org/licenses/by/3.0/" rel="license">CC BY 3.0</a>',
     );
+    expect(html.match(/<h1\b/g)).toHaveLength(1);
     const [page, about] = html.split('<details><summary>About</summary>');
     expect(page).toContain('2023 · 1 h 38 min · Drama · Science fiction');
     expect(page).toContain('Age rating: 13+');

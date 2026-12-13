@@ -99,7 +99,7 @@ public struct FilmScreen: View {
   /// subtitles, the original file).
   func details(_ film: CatalogFilmDetail) -> View {
     VStack(alignment: .leading, spacing: .sm) {
-      FilmTitleSpot(title: film.title, logo: film.titleLogo, logoLabel: film.titleLogoAlt, scale: film.logoScale)
+      FilmTitleSpot(title: film.title, logo: film.titleLogo, logoLabel: film.titleLogoAlt, scale: film.logoScale, ink: film.logoInk)
       creditLine(film)
       Text(filmFactsLine(film)).font(.sm).weight(.semibold).foregroundStyle(.foreground).testID("film-facts")
       if let rating = film.ageRating {
@@ -110,10 +110,10 @@ public struct FilmScreen: View {
       }
       Text(film.synopsis).font(.md).leading("24px").foregroundStyle(.foreground).testID("film-synopsis")
       Text(String(localized: "watch.films.directedBy", args: ["name": film.director], defaultValue: "Directed by {name}")).font(.sm).foregroundStyle(.muted)
+      // An action inside the text column (Bloom's `plain` button, the in-copy action), its glyph on the column's edge as the words are.
       Button(Icon(.information), Text(String(localized: "watch.films.about", defaultValue: "About")))
       .size(.compact)
-      .style(.subtle)
-      .tint(.neutral)
+      .style(.plain)
       .onPress { about = true }
       .testID("film-about")
     }
@@ -187,10 +187,12 @@ public struct FilmScreen: View {
     .frame(width: .full)
     .topToolbarPlacement(.overlay)
     .topToolbar(
+      // The film's title is the page's one level-1 heading (`FilmTitleSpot`): the toolbar's own title is a level below it.
       TopToolbar(String(localized: "watch.films.title", defaultValue: "Films"))
         .presentation(.floating)
         .tone(.onImage)
-        .titleReveal(.onScroll),
+        .titleReveal(.onScroll)
+        .headingLevel(2),
     )
     .documentTitle(head().title)
     .documentMeta("description", head().description)

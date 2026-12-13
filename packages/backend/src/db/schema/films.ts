@@ -37,6 +37,7 @@ import {
   FILM_ARTWORK_SURFACES,
   FILM_CATALOG_STATUSES,
   FILM_KINDS,
+  FILM_LOGO_INKS,
   FILM_LOGO_POSITIONS,
   type FilmLocalizedText,
   RESERVED_WATCH_SLUGS,
@@ -136,6 +137,8 @@ export const postFilms = pgTable(
     /** Its title logo's place over the art (`left`, `center`; null: left) and size against each surface's (null: 1). */
     logoPosition: text({ enum: FILM_LOGO_POSITIONS }),
     logoScale: real(),
+    /** Its title logo's ink (`light`, `dark`; null: it reads on any page), measured from the file. */
+    logoInk: text({ enum: FILM_LOGO_INKS }),
     licenseName: text().notNull(),
     licenseUrl: text().notNull(),
     /** The credit shown beside the player, as the licensor asks for it. */
@@ -225,6 +228,10 @@ export const postFilms = pgTable(
     check(
       'post_films_logo_position_check',
       sql`${t.logoPosition} is null or ${t.logoPosition} in (${sql.raw(inList(FILM_LOGO_POSITIONS))})`,
+    ),
+    check(
+      'post_films_logo_ink_check',
+      sql`${t.logoInk} is null or ${t.logoInk} in (${sql.raw(inList(FILM_LOGO_INKS))})`,
     ),
     check(
       'post_films_logo_scale_check',

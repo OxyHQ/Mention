@@ -342,6 +342,7 @@ function filmFields(film: CatalogFilmDefinition) {
   return {
     logoPosition: film.logoPosition ?? null,
     logoScale: film.logoScale ?? null,
+    logoInk: film.logoInk ?? null,
     kind: film.kind,
     title: film.title,
     synopsis: film.synopsis,

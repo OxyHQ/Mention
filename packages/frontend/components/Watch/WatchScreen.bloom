@@ -149,17 +149,9 @@ struct WatchRow: Identifiable, Equatable {
 let WATCH_PAGE = 24
 let WATCH_CLIPS_PAGE = 32
 let WATCH_SHELF = 8
-/// A clip card's width on the shelf (`w-[138px] sm:w-[164px]`).
-let WATCH_CLIP_WIDTH = 138.0
-let WATCH_CLIP_WIDTH_WIDE = 164.0
-/// The shelf's room at its sides (`WATCH_INSET - 3`, the card's own 3 making the page's 16).
-let WATCH_CLIP_INSET = 13.0
 /// The skeleton's two lines (`height: 16`, `height: 12`), the watch page's suggestions' too.
 let WATCH_SKELETON_TITLE = VIDEO_SKELETON_TITLE
 let WATCH_SKELETON_META = VIDEO_SKELETON_META
-/// A video card's width on a shelf (Continue watching, Following): a phone's, then a wider window's.
-let WATCH_SHELF_CARD = 240.0
-let WATCH_SHELF_CARD_WIDE = 280.0
 /// How many videos a shelf reads.
 let WATCH_SHELF_PAGE = 16
 /// How many more pages a topic's grid reads at most while they bring too few wide videos.
@@ -297,17 +289,17 @@ public struct WatchScreen: View {
   }
 
   /// A shelf card's width: 280 from `sm`, 240 on a phone.
-  func shelfCard() -> Double { wide() ? WATCH_SHELF_CARD_WIDE : WATCH_SHELF_CARD }
+  func shelfCard() -> Double { mediaCardWidth(.video) }
 
   /// A shelf of video cards (Following): its skeleton while it is read, nothing when it is empty.
   func videoShelf(_ heading: String, _ glyph: Glyph, _ videos: [ProfileVideoEntry], loading: Bool) -> View {
     VStack(spacing: .none) {
       if loading && videos.isEmpty {
-        MediaShelf(title: heading, icon: glyph, cardInset: WATCH_CLIP_INSET) {
+        MediaShelf(title: heading, icon: glyph) {
           for key in 0..<4 { VideoCardSkeleton(kind: .watch).frame(width: shelfCard()).id(key) }
         }
       } else if !videos.isEmpty {
-        MediaShelf(title: heading, icon: glyph, cardInset: WATCH_CLIP_INSET) {
+        MediaShelf(title: heading, icon: glyph) {
           for video in videos { ProfileVideoCard(video: video, onPlace: onPlace, kind: .watch).frame(width: shelfCard()).id(video.postId) }
         }
       }
@@ -319,11 +311,11 @@ public struct WatchScreen: View {
   func resumeShelf() -> View {
     VStack(spacing: .none) {
       if watchedLoading && watched.isEmpty {
-        MediaShelf(title: String(localized: "watch.home.continue", defaultValue: "Continue watching"), icon: .history, cardInset: WATCH_CLIP_INSET) {
+        MediaShelf(title: String(localized: "watch.home.continue", defaultValue: "Continue watching"), icon: .history) {
           for key in 0..<4 { VideoCardSkeleton(kind: .watch).frame(width: shelfCard()).id(key) }
         }
       } else if !watched.isEmpty {
-        MediaShelf(title: String(localized: "watch.home.continue", defaultValue: "Continue watching"), icon: .history, cardInset: WATCH_CLIP_INSET) {
+        MediaShelf(title: String(localized: "watch.home.continue", defaultValue: "Continue watching"), icon: .history) {
           for card in watched {
             switch card {
             case .film(let film, let position, let duration):
@@ -354,7 +346,7 @@ public struct WatchScreen: View {
   }
 
   /// A clip card's width on the shelf: 164 from `sm`.
-  func clipWidth() -> Double { wide() ? WATCH_CLIP_WIDTH_WIDE : WATCH_CLIP_WIDTH }
+  func clipWidth() -> Double { mediaCardWidth(.clip) }
 
   /// A section's grid of title cards, a row at a time; skeletons while the catalog is read, its empty state when it has none.
   func titleGrid(_ category: WatchCatalogCategory) -> View {
@@ -362,7 +354,7 @@ public struct WatchScreen: View {
     let per = titleColumns()
     VStack(alignment: .leading, spacing: .md) {
       if catalogLoading && films.isEmpty {
-        HStack(alignment: .top, spacing: .xs) {
+        HStack(alignment: .top, spacing: .md) {
           for key in 0..<per { Skeleton("box").frame(width: .full).aspectRatio(wide() ? 16.0 / 9.0 : 2.0 / 3.0).corner(.lg).flex("1").id(key) }
         }
       } else if films.isEmpty {
@@ -373,7 +365,7 @@ public struct WatchScreen: View {
         )
       } else {
         for start in stride(from: 0, to: films.count, by: per) {
-          HStack(alignment: .top, spacing: .xs) {
+          HStack(alignment: .top, spacing: .md) {
             for film in Array(films[start..<min(start + per, films.count)]) {
               FilmCard(film: film, onOpen: onPlace, surface: wide() ? .landscape : .portrait).flex("1").id(film.slug)
             }
@@ -409,7 +401,6 @@ public struct WatchScreen: View {
               title: String(localized: "watch.tabs.clips", defaultValue: "Clips"),
               icon: .video,
               action: MediaShelfAction(label: String(localized: "videos.openClips", defaultValue: "Open clips"), onPress: { onClips() }),
-              cardInset: WATCH_CLIP_INSET,
             ) {
               for clip in clips { ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: clipWidth()).id(clip.postId) }
             }
@@ -442,9 +433,9 @@ public struct WatchScreen: View {
     VStack(alignment: .center, spacing: .lg) {
       if showsVideos() {
         if loadingVideos {
-          VStack(spacing: .xs) {
+          VStack(spacing: .md) {
             for row in 0..<(posts.isEmpty ? 2 : 1) {
-              HStack(alignment: .top, spacing: "2xs") {
+              HStack(alignment: .top, spacing: .md) {
                 for key in 0..<columns() { VideoCardSkeleton(kind: .watch).grow().id(key) }
               }
               .id(row)

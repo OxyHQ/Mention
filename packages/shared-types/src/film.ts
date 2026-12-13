@@ -151,6 +151,15 @@ export interface FilmImage {
 export const FILM_LOGO_POSITIONS = ['left', 'center'] as const;
 export type FilmLogoPosition = (typeof FILM_LOGO_POSITIONS)[number];
 
+/**
+ * A title logo's ink, measured from its file: `light` reads on a dark ground and not on a light page
+ * (its contrast there under 3:1), `dark` the other way round. A logo that reads on both has none.
+ * Where a logo is drawn on the page itself (a film page's title), it is given a ground only where its
+ * ink needs one; over art it needs none.
+ */
+export const FILM_LOGO_INKS = ['light', 'dark'] as const;
+export type FilmLogoInk = (typeof FILM_LOGO_INKS)[number];
+
 /** Where a title logo comes from: the producer's own artwork as published, or Mention's adaptation (only of a film whose license allows derivatives). */
 export const FILM_LOGO_SOURCES = ['official', 'adapted'] as const;
 export type FilmLogoSource = (typeof FILM_LOGO_SOURCES)[number];
@@ -244,6 +253,8 @@ export interface CatalogFilm {
   logoPosition?: FilmLogoPosition;
   /** Its title logo's size against each surface's own (1: as designed, 0.5–1.5). */
   logoScale?: number;
+  /** Its title logo's ink (`FILM_LOGO_INKS`); none: it reads on a light page and a dark one alike. */
+  logoInk?: FilmLogoInk;
   /** A short muted preview, played while a card is hovered or focused. */
   trailer?: FilmVideo;
   /** `https://mention.org/watch/<slug>`. */

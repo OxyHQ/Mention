@@ -591,6 +591,7 @@ export function prerenderStyle(fontUrl?: string, extra = ''): string {
     `${L} .mp-counts b{color:var(--foreground,#111);font-weight:600}` +
     `${L} .mp-page{padding-top:16px}` +
     `${L} .mp-title{margin:0;font-size:24px;line-height:30px;font-weight:700}` +
+    `${L} .mp-title-logo{display:block;max-width:60%;max-height:96px;height:auto}` +
     `${L} .mp-lead{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}` +
     `${L} .mp-heading{margin:24px 0 4px;font-size:16px;line-height:22px;font-weight:700}` +
     `${L} .mp-links{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px}` +
