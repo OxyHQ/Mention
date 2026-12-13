@@ -5096,6 +5096,11 @@
       "account": "Account",
       "playback": "Riproduzione",
       "signOutBody": "Il tuo account resta com’è; puoi accedere di nuovo quando vuoi."
+    },
+    "exploreMore": "Scopri altro",
+    "openChannel": "Apri canale",
+    "share": {
+      "scan": "Scansiona con il telefono per aprire questo video"
     }
   },
   "tvKeyboard": {

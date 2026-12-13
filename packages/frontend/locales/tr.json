@@ -5040,6 +5040,11 @@
       "account": "Hesap",
       "playback": "Oynatma",
       "signOutBody": "Hesabın olduğu gibi kalır; istediğin zaman yeniden oturum açabilirsin."
+    },
+    "exploreMore": "Daha fazlasını keşfet",
+    "openChannel": "Kanalı aç",
+    "share": {
+      "scan": "Bu videoyu açmak için telefonunla tara"
     }
   },
   "tvKeyboard": {

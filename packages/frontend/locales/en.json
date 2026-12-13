@@ -5040,6 +5040,11 @@
       "account": "Account",
       "playback": "Playback",
       "signOutBody": "Your account stays as it is; you can sign in again any time."
+    },
+    "exploreMore": "Explore more",
+    "openChannel": "Open channel",
+    "share": {
+      "scan": "Scan with your phone to open this video"
     }
   },
   "tvKeyboard": {

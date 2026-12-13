@@ -1,27 +1,48 @@
-// A video on a TV (Bloom's docs/tv.mdx §4, §6): the player across the screen, driven by the remote (Bloom's TV player: the centre plays
-// or pauses, left and right seek, down goes into its bar, Back hides the bar and then leaves), and Replies in a panel at its side while
-// it plays. Replies and the author's channel are the player's own actions, beside play in its bar (down from the picture, then right):
-// Replies opens the panel, whose close, or Back, folds it again; the channel opens the channel's page. With the bar hidden, down is the
-// next video (the first of the videos like this one, which autoplay also goes to); up shows the bar. The post, its warning, where the
+// A video on a TV (Bloom's docs/tv.mdx §4, §6), as a TV app's player for short and long videos: the player across the screen, driven by
+// the remote (Bloom's TV player). Playing, up and down page through the row or grid the video was opened from (`TVQueue`, a vertical
+// pager: the next video slides in from below), then the videos like it; left and right seek; the centre pauses. Paused, the chrome rises
+// over Explore more (the videos like this one) and up reaches the actions: Like, Replies, Repost and Share with their counts, Save and
+// More. Replies opens a panel at the player's side while it plays, Share a QR of the video's address to open it on a phone, More the
+// channel; the panel's close, or Back, folds it. Like, Repost and Save are the post's own toggles (`PostEngagement`, the reader's writes
+// over the post read, the room's counts live); signed out they show Oxy's device sign-in, as Search does. The post, its warning, where the
 // reader stopped and the history are Watch's (`WatchPlayer`). A link in a reply goes where the TV has a screen: a video, a channel.
 
 import Core
+import LiveUpdates
 import Media
 import MediaParts
 import MentionTypes
+import OxyAccountSheet
 import Post
 import Profile
 import Routes
+import Session
 import Watch
 
-/// The Replies panel's width beside the player, in points (a third of a 960-point TV).
+/// The side panel's width beside the player, in points (a third of a 960-point TV).
 let TV_REPLIES_WIDTH = 320.0
-/// How many videos like this one are read for the next one.
+/// How many videos like this one are read for Explore more and the pager past the queue's end.
 let TV_RELATED = 8
+/// Explore more's tiles under the paused player, in points: smaller than a page's shelf.
+let TV_EXPLORE_CARD = 180.0
+/// Share's QR side, in points: a phone across a room reads it.
+let TV_SHARE_QR = 180.0
 
 @reuse
 /// How much the poster behind the picture is blurred, in points.
 let TV_AMBIENT_BLUR = 60.0
+
+/// What sits at the player's side: Replies, Share's QR, or More's choices.
+enum TVPlayerPanel: Equatable {
+  case replies
+  case share
+  case more
+}
+
+/// A count as the player's action draws it ("1.2K"); none for none, the glyph alone.
+func tvActionCount(_ n: Int) -> String? {
+  n > 0 ? n.compact(rounding: .towardZero, locale: "en") : none
+}
 
 struct WatchVideo: View {
   let id: String
@@ -48,15 +69,23 @@ private struct TVPostVideo: View {
 
   @Environment(\.profileClient) private var client
   private let state = WatchState.shared
+  private let queue = TVQueue.shared
+  private let session = MentionSession.shared
   @State private var post: HydratedPost? = none
   @State private var loaded = false
   @State private var related: [ProfileVideoEntry] = []
-  @State private var replies = false
+  @State private var relatedLoading = true
+  @State private var panel: TVPlayerPanel? = none
+  /// Oxy's device sign-in in place of the page: an action that needs an account was pressed signed out.
+  @State private var signingIn = false
+  /// The posts of the pager's neighbours, read ahead so a turn draws the next video at once.
+  @State private var ahead: [String: HydratedPost] = [:]
 
   func readPost() async {
     loaded = false
-    replies = false
-    let read = (await postByID(client, id))?.post
+    panel = none
+    var read = ahead[id]
+    if read == none { read = (await postByID(client, id))?.post }
     if let shown = read, let source = watchVideoSource(shown, index: mediaIndex) {
       let stopped = WatchProgress.shared.resumeSeconds(
         shown.id,
@@ -71,21 +100,106 @@ private struct TVPostVideo: View {
     loaded = true
   }
 
-  /// The videos like this one (`relatedTo`), this one left out: the first is the next.
+  /// The videos like this one (`relatedTo`), this one left out: Explore more, and the pager's next past the queue's end.
   func readRelated() async {
+    relatedLoading = true
+    related = []
     let page = try? await descriptorFeedPage(client, "videos", limit: TV_RELATED, orientation: "landscape", relatedTo: id)
     related = firstVideoEntries(page?.posts ?? [], landscape: true).filter { $0.postId != id }
+    relatedLoading = false
   }
 
-  func next() -> ProfileVideoEntry? { related.first }
+  /// This video as the queue holds it: its place in it, else made from the post (opened from a link, a reply).
+  func currentItem() -> TVQueueItem? {
+    if let at = queue.place(id) { return queue.items[at] }
+    guard let shown = post else { return none }
+    let posts = [ProfilePost(id: shown.id, post: shown)]
+    guard let video = firstVideoEntries(posts, landscape: true).first ?? profileVideoEntries(posts).first else { return none }
+    return TVQueueItem(video: video, address: watchAddress(id, index: mediaIndex))
+  }
 
-  /// The player's actions: Replies, then the author's channel.
+  /// Where down goes while it plays: the queue's next, else the first video like this one the queue does not hold.
+  func nextItem() -> TVQueueItem? {
+    if let queued = queue.next(after: id) { return queued }
+    guard let coming = related.first(where: { queue.place($0.postId) == none }) else { return none }
+    return TVQueueItem(video: coming, address: tvVideoAddress(coming))
+  }
+
+  /// Where up goes while it plays: the queue's previous.
+  func previousItem() -> TVQueueItem? { queue.previous(before: id) }
+
+  /// The posts of the videos up and down go to, read ahead (each once).
+  func readAhead() async {
+    for item in [previousItem(), nextItem()] {
+      if let coming = item, ahead[coming.video.postId] == none {
+        if let read = (await postByID(client, coming.video.postId))?.post {
+          ahead = ahead.setting(coming.video.postId, read)
+        }
+      }
+    }
+  }
+
+  /// The pager's next, in place of this page (Back still leaves to where the video was opened); past the queue's end the queue goes on.
+  func goNext() {
+    guard let coming = nextItem() else { return }
+    if queue.next(after: id) == none, let current = currentItem() { queue.extend(current, with: coming) }
+    replace(href: coming.address)
+  }
+
+  func goPrevious() {
+    if let back = previousItem() { replace(href: back.address) }
+  }
+
+  /// The player's actions, a TV app's: Like, Replies, Repost, Share, Save and More, each with its count and the reader's state as drawn
+  /// now (their writes over the post read, the room's newest counts). A repost acts on its original.
   func actions(_ shown: HydratedPost) -> [VideoAction] {
-    let author = shown.user.name.displayName ?? shown.user.username.map { "@\($0)" } ?? String(localized: "tv.author", defaultValue: "Channel")
+    let acting = postViewPost(shown)
+    let now = PostEngagement.shared.current(postEngagementShown(acting))
     return [
-      VideoAction(label: String(localized: "videos.replies", defaultValue: "Replies"), icon: .chat3),
-      VideoAction(label: author, icon: .accountCircle),
+      VideoAction(
+        label: String(localized: "videos.like", defaultValue: "Like"),
+        icon: now.liked ? .likeFill : .like,
+        count: tvActionCount(now.likes),
+        on: now.liked,
+      ),
+      VideoAction(
+        label: String(localized: "videos.replies", defaultValue: "Replies"),
+        icon: .chat3,
+        count: tvActionCount(postReplyCount(acting)),
+      ),
+      VideoAction(
+        label: String(localized: "videos.repost", defaultValue: "Repost"),
+        icon: .repost,
+        count: tvActionCount(now.reposts),
+        on: now.reposted,
+      ),
+      VideoAction(label: String(localized: "videos.share", defaultValue: "Share"), icon: .share),
+      VideoAction(label: String(localized: "videos.save", defaultValue: "Save"), icon: now.saved ? .bookmarkFill : .bookmark, on: now.saved),
+      VideoAction(label: String.common(.more), icon: .more),
     ]
+  }
+
+  func toggle(_ which: TVPlayerPanel) {
+    panel = panel == which ? none : which
+  }
+
+  /// An action pressed, by its place in `actions`. Like, Repost and Save need an account: signed out, Oxy's device sign-in shows in place
+  /// of the page, as Search's does.
+  func act(_ shown: HydratedPost, _ index: Int) {
+    let acting = postViewPost(shown)
+    if index == 0 {
+      if session.signedIn { postToggleLike(acting) } else { signingIn = true }
+    } else if index == 1 {
+      toggle(.replies)
+    } else if index == 2 {
+      if session.signedIn { postToggleRepost(acting) } else { signingIn = true }
+    } else if index == 3 {
+      toggle(.share)
+    } else if index == 4 {
+      if session.signedIn { postToggleSave(acting) } else { signingIn = true }
+    } else {
+      toggle(.more)
+    }
   }
 
   /// What the player's chrome says: the caption, the author, their picture.
@@ -93,14 +207,6 @@ private struct TVPostVideo: View {
     let heading = linkPlainText(watchVideoText(title: shown.content.title, text: shown.content.text).heading)
     let author = shown.user.name.displayName ?? shown.user.username ?? ""
     return VideoNowPlaying(title: heading, artist: author.isEmpty ? none : author, artwork: avatarImageURL(shown.user.avatar))
-  }
-
-  func act(_ shown: HydratedPost, _ index: Int) {
-    if index == 0 {
-      replies = !replies
-    } else if let handle = shown.user.username {
-      push(href: profileTabAddress(handle, "watch"))
-    }
   }
 
   /// A link of a reply, where the TV has a screen for it: a video, a channel (a person's address is their channel); else nowhere.
@@ -124,20 +230,49 @@ private struct TVPostVideo: View {
     .background(.black)
   }
 
-  var body: some View {
-    ZStack {
-      // Around the picture, its own colours: the poster, blurred and dimmed, as a TV app's player is lit (a clip's sides, a video's bars).
-      ambient()
-      page()
+  /// Oxy's device sign-in (the QR, the address, the short code), and Cancel, which Back is too.
+  func signIn() -> View {
+    VStack(alignment: .center, spacing: .lg) {
+      OxyDeviceSignIn(account: session.account, title: String(localized: "tv.signIn.title", defaultValue: "Sign in to Mention")).grow()
+      Button(String.common(.cancel)).onPress { signingIn = false }.defaultFocus()
     }
     .frame(width: .full, height: .full)
-    .colorScope(.dark)
-    .task(id: id) {
-      Task { await readRelated() }
-      await readPost()
+    .safeAreaPadding(.vertical)
+    .onExitCommand { signingIn = false }
+  }
+
+  /// Explore more under the paused player: the videos like this one; one pressed plays here, its row the queue from then on.
+  func explore() -> View {
+    TVShelf(
+      title: String(localized: "tv.exploreMore", defaultValue: "Explore more"),
+      videos: related,
+      loading: relatedLoading,
+      width: TV_EXPLORE_CARD,
+      onPlace: { path in replace(href: path) },
+    )
+  }
+
+  /// The panel at the player's side: Replies, Share's QR, or More's choices.
+  func side(_ shown: HydratedPost, _ video: WatchVideoSource, _ open: TVPlayerPanel) -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      if open == .replies {
+        VideoComments(
+          post: shown,
+          title: String(localized: "videos.replies", defaultValue: "Replies"),
+          count: postReplyCount(shown),
+          onOpen: { _ in },
+          onLink: { path in follow(path) },
+          onClose: { panel = none },
+          onTime: { seconds in state.seek(shown.id, to: seconds) },
+          duration: video.durationSec ?? 0,
+        )
+        .grow()
+      } else if open == .share {
+        TVSharePanel(link: watchShareLink(shown.id, index: mediaIndex), onClose: { panel = none })
+      } else {
+        TVMorePanel(post: shown, onClose: { panel = none })
+      }
     }
-    // Consent lasts as long as this page.
-    .onDisappear { state.conceal(id) }
   }
 
   func page() -> View {
@@ -149,34 +284,29 @@ private struct TVPostVideo: View {
           warning: watchWarning(shown),
           onReveal: { state.reveal(shown.id) },
           rounded: false,
-          upNext: next().map { coming in VideoUpNext(title: coming.title ?? String(localized: "videos.reel", defaultValue: "Video"), poster: coming.posterUri) },
-          onAutoplayNext: { if let coming = next() { push(href: profileVideoPath(coming)) } },
-          onNext: next() == none ? none : { if let coming = next() { push(href: profileVideoPath(coming)) } },
+          upNext: nextItem().map { coming in
+            VideoUpNext(title: coming.video.title ?? String(localized: "videos.reel", defaultValue: "Video"), poster: coming.video.posterUri)
+          },
+          onAutoplayNext: { goNext() },
+          onPrevious: previousItem() == none ? none : { goPrevious() },
+          onNext: nextItem() == none ? none : { goNext() },
           actions: actions(shown),
           onAction: { index in act(shown, index) },
           nowPlaying: playing(shown),
           letterbox: false,
+          shelf: explore(),
         )
         .grow()
         .shrink(.normal)
         .defaultFocus()
-        if replies {
-          VideoComments(
-            post: shown,
-            title: String(localized: "videos.replies", defaultValue: "Replies"),
-            count: postReplyCount(shown),
-            onOpen: { _ in },
-            onLink: { path in follow(path) },
-            onClose: { replies = false },
-            onTime: { seconds in state.seek(shown.id, to: seconds) },
-            duration: video.durationSec ?? 0,
-          )
-          .frame(width: TV_REPLIES_WIDTH, height: .full)
-          .background(.surfaceFill)
-          .safeAreaPadding(.vertical)
-          .focusSection()
-          .defaultFocus()
-          .onExitCommand { replies = false }
+        if let open = panel {
+          side(shown, video, open)
+            .frame(width: TV_REPLIES_WIDTH, height: .full)
+            .background(.surfaceFill)
+            .safeAreaPadding(.vertical)
+            .focusSection()
+            .defaultFocus()
+            .onExitCommand { panel = none }
         }
       } else if !loaded {
         Skeleton("box").frame(width: .full, height: .full)
@@ -185,5 +315,81 @@ private struct TVPostVideo: View {
       }
     }
     .frame(width: .full, height: .full)
+  }
+
+  var body: some View {
+    ZStack {
+      // Around the picture, its own colours: the poster, blurred and dimmed, as a TV app's player is lit (a clip's sides, a video's bars).
+      ambient()
+      if signingIn && !session.signedIn {
+        signIn()
+      } else {
+        page()
+      }
+    }
+    .frame(width: .full, height: .full)
+    .colorScope(.dark)
+    .task(id: id) {
+      Task {
+        await readRelated()
+        await readAhead()
+      }
+      await readPost()
+      await readAhead()
+    }
+    // The post's room while it plays: its counts move as others like, reply and repost.
+    .task(id: "live|\(id)") {
+      let stop = MentionLive.shared.watchPost(id)
+      defer { stop() }
+      await Task.cancellation
+    }
+    // Signed in from the phone: the page comes back, paused where it was.
+    .onChange(of: session.signedIn) { _, now in if now { signingIn = false } }
+    // Consent lasts as long as this page.
+    .onDisappear { state.conceal(id) }
+  }
+}
+
+/// Share on a TV, which has no share sheet: the video's address as a QR a phone scans (Bloom's `QRCode`, as Oxy's sign-in draws one, on a
+/// white plate a scanner needs), the address itself, and Close.
+private struct TVSharePanel: View {
+  let link: String
+  let onClose: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .lg) {
+      Text(String(localized: "videos.share", defaultValue: "Share")).font(.title3).weight(.semibold).foreground(.foreground)
+      VStack(alignment: .center, spacing: .none) {
+        if let code = QRCode.encode(link, correction: .medium) {
+          QRCodeView(code: code, moduleSize: TV_SHARE_QR / Double(code.size + 8))
+        }
+      }
+      .padding(.md)
+      .background(.white)
+      .corner(.xl)
+      Text(String(localized: "tv.share.scan", defaultValue: "Scan with your phone to open this video")).font(.body2).foreground(.muted)
+      Text(link.replacingOccurrences(of: "https://", with: "")).font(.caption1).foreground(.muted).lines(2)
+      Button(String.common(.close)).onPress { onClose() }.defaultFocus()
+    }
+    .padding(.all, .lg)
+  }
+}
+
+/// More on a TV: the author's channel.
+private struct TVMorePanel: View {
+  let post: HydratedPost
+  let onClose: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(String.common(.more)).font(.title3).weight(.semibold).foreground(.foreground)
+      if let handle = post.user.username {
+        Button(Icon(.accountCircle), Text(String(localized: "tv.openChannel", defaultValue: "Open channel")))
+          .onPress { push(href: profileTabAddress(handle, "watch")) }
+          .defaultFocus()
+      }
+      Button(String.common(.close)).onPress { onClose() }
+    }
+    .padding(.all, .lg)
   }
 }

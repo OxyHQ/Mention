@@ -5040,6 +5040,11 @@
       "account": "账号",
       "playback": "播放",
       "signOutBody": "你的账号保持不变；你可以随时重新登录。"
+    },
+    "exploreMore": "探索更多",
+    "openChannel": "打开频道",
+    "share": {
+      "scan": "用手机扫描以打开此视频"
     }
   },
   "tvKeyboard": {

@@ -5096,6 +5096,11 @@
       "account": "Compte",
       "playback": "Reproducció",
       "signOutBody": "El teu compte continua igual; pots tornar a iniciar la sessió quan vulguis."
+    },
+    "exploreMore": "Explora'n més",
+    "openChannel": "Obre el canal",
+    "share": {
+      "scan": "Escaneja amb el telèfon per obrir aquest vídeo"
     }
   },
   "tvKeyboard": {

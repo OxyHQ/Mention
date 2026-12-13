@@ -5040,6 +5040,11 @@
       "account": "Akun",
       "playback": "Pemutaran",
       "signOutBody": "Akunmu tetap seperti semula; kamu bisa masuk lagi kapan saja."
+    },
+    "exploreMore": "Jelajahi lainnya",
+    "openChannel": "Buka saluran",
+    "share": {
+      "scan": "Pindai dengan ponsel untuk membuka video ini"
     }
   },
   "tvKeyboard": {
