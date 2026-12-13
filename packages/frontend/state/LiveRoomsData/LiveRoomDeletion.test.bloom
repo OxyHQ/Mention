@@ -1,0 +1,57 @@
+import Core
+import LiveRoomsData
+
+struct LiveRoomDeleteRefused: Error {}
+
+test("deleting a room: it leaves every list before Syra answers, and stays out once deleted") {
+  let deleted = LiveRoomsDeleted()
+  #expect(deleted.shows("r1"))
+  var sent: [String] = []
+  var hiddenWhileSending = false
+  let done = await deleted.delete(
+    "r1",
+    send: { room in
+      sent.append(room)
+      hiddenWhileSending = !deleted.shows(room)
+    },
+  )
+  #expect(done)
+  #expect(sent == ["r1"])
+  #expect(hiddenWhileSending)
+  #expect(!deleted.shows("r1") && deleted.shows("r2"))
+  // A room already deleted is not sent again.
+  #expect(!(await deleted.delete("r1", send: { room in sent.append(room) })))
+  #expect(sent == ["r1"])
+}
+
+test("deleting a room: a refusal puts it back in every list") {
+  let deleted = LiveRoomsDeleted()
+  var hiddenWhileSending = false
+  let done = await deleted.delete(
+    "r1",
+    send: { room in
+      hiddenWhileSending = !deleted.shows(room)
+      throw LiveRoomDeleteRefused()
+    },
+  )
+  #expect(!done)
+  #expect(hiddenWhileSending)
+  #expect(deleted.shows("r1"))
+  // Nothing was deleted, so it can be tried again.
+  #expect(await deleted.delete("r1", send: { _ in }))
+  #expect(!deleted.shows("r1"))
+}
+
+test("deleting a room: no id, nothing sent") {
+  let deleted = LiveRoomsDeleted()
+  var sent = false
+  #expect(!(await deleted.delete("", send: { _ in sent = true })))
+  #expect(!sent && deleted.ids.isEmpty)
+}
+
+test("deleting a room is DELETE /rooms/:id on Syra") {
+  #expect(
+    liveRoomDeleteRequest("r 1") ==
+      LiveRoomRequest(method: HTTPMethod.delete, path: "/rooms/r%201"),
+  )
+}

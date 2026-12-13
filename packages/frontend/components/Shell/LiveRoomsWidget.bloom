@@ -114,6 +114,7 @@ public struct LiveRoomsWidget: View {
   @Environment(\.locale) private var locale
   private let session = MentionSession.shared
   private let liveRooms = LiveRoomsSignal.shared
+  private let deleted = LiveRoomsDeleted.shared
   @State private var rooms: [StoryRoom] = []
   @State private var settled = false
   @State private var hidden: [String] = []
@@ -152,7 +153,7 @@ public struct LiveRoomsWidget: View {
   }
 
   var body: some View {
-    let visible = rooms.filter { !hidden.contains($0.id) }
+    let visible = rooms.filter { !hidden.contains($0.id) && deleted.shows($0.id) }
     let shown = Array(visible.prefix(maxRooms))
     // A `Group`, no box of its own: settled with no room, the rail keeps no room for it.
     Group {

@@ -1,0 +1,42 @@
+// Deleting a room the reader hosts (`DELETE /rooms/:id` on Syra, which closes a live room's session first: its LiveKit room goes and
+// everyone in it hears `room:ended`). Through Bloom's `Mutation`, the room leaves every list Mention draws at once (Live Rooms'
+// sections, the stories row, the rail's Live Rooms, the room's page), stays out of the reads that follow, and comes back when Syra
+// refuses.
+
+import Core
+
+/// `deleteRoom`: deleted, or gone already (a 404 has nothing left to delete); throws when Syra refuses.
+public func sendLiveRoomDelete(_ syra: HTTPClient, _ id: String) async throws {
+  do {
+    let _ = try await sendLiveRoom(syra, liveRoomDeleteRequest(id))
+  } catch let failure as HTTPError { if failure.status != 404 { throw failure } }
+}
+
+/// The rooms deleted from this app, which every list leaves out: a room is the same room for anyone, so this is one store.
+@Observable
+public final class LiveRoomsDeleted {
+  public static let shared = LiveRoomsDeleted()
+
+  /// The rooms deleted, or being deleted.
+  public private(set) var ids: [String] = []
+
+  public init() {}
+
+  /// Whether a list draws room `id`.
+  public func shows(_ id: String) -> Bool { !ids.contains(id) }
+
+  /// Deletes room `id` with `send` (`sendLiveRoomDelete` on Syra): gone from every list before `send` answers, back when it throws.
+  /// Whether it is deleted; a room already deleted or being deleted is not sent again.
+  public func delete(_ id: String, send: (String) async throws -> Void) async -> Bool {
+    if id.isEmpty || !shows(id) { return false }
+    let call = Mutation(
+      key: ["live-room-delete"],
+      optimistic: { _, room in self.ids = self.ids + [room] },
+      rollback: { _, _, room in self.ids = self.ids.filter { $0 != room } },
+    ) { room: String in try await send(room) }
+    do {
+      try await call(id)
+      return true
+    } catch { return false }
+  }
+}

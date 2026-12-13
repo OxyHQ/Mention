@@ -94,6 +94,7 @@ struct LiveRoomsList: View {
   @Environment(\.locale) private var locale
   @Environment(\.profileOxyClient) private var oxy
   private let session = MentionSession.shared
+  private let deleted = LiveRoomsDeleted.shared
 
   /// A live room joined (`joinLiveRoom`), its sheet open.
   func join(_ id: String) { _ = joinLiveRoomAsReader(id, oxy: oxy, language: locale.identifier) }
@@ -118,7 +119,10 @@ struct LiveRoomsList: View {
   }
 
   func content() -> View {
-    let hasRooms = !live.isEmpty || !scheduled.isEmpty
+    // A room deleted here leaves its section at once.
+    let liveShown = live.filter { deleted.shows($0.id) }
+    let scheduledShown = scheduled.filter { deleted.shows($0.id) }
+    let hasRooms = !liveShown.isEmpty || !scheduledShown.isEmpty
     QueryContent(
       loading: !fetched,
       failed: failed && !hasRooms,
@@ -145,21 +149,21 @@ struct LiveRoomsList: View {
       .padding(.horizontal, .xl),
     ) {
       VStack(spacing: .none) {
-        if !live.isEmpty {
+        if !liveShown.isEmpty {
           LiveRoomsSection(
             live: true,
             title: String(localized: "agora.liveNow", defaultValue: "Live Now"),
             subtitle: String(localized: "liveRooms.list.liveSubtitle", defaultValue: "Join the conversation"),
-            rooms: live,
+            rooms: liveShown,
             onOpen: { room in join(room.id) },
           )
         }
-        if !scheduled.isEmpty {
+        if !scheduledShown.isEmpty {
           LiveRoomsSection(
             live: false,
             title: String(localized: "agora.upcoming", defaultValue: "Upcoming"),
             subtitle: String(localized: "liveRooms.list.scheduledSubtitle", defaultValue: "Scheduled rooms"),
-            rooms: scheduled,
+            rooms: scheduledShown,
             onOpen: { room in onOpen(room.id) },
           )
         }
