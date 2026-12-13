@@ -39,7 +39,7 @@ public struct SubscribeBell: View {
   public var body: some View {
     if session.signedIn && !authorId.isEmpty && authorId != session.accountId {
       let on = subscribed ?? false
-      Button(Icon(on ? .notification3Fill : .notification3))
+      Button(Icon(on ? .bellFill : .bell))
       .iconOnly()
       .style(.subtle)
       .tint(.neutral)
