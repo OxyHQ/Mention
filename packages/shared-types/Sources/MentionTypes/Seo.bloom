@@ -1,0 +1,10 @@
+// Generated from `src/seo.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// Mention's official profiles, which the homepage's `Organization` names as
+/// itself elsewhere (`sameAs`). Only pages Mention runs: Oxy's profiles are its
+/// parent's, and the "Mention" pages on LinkedIn, X and the app stores' other
+/// listings can be the unrelated mention.com's.
+/// 
+/// The app reads the same list, written into `MentionTypes`
+/// (`scripts/generateBloomTypes.mjs`).
+public let MENTION_OFFICIAL_PROFILE_URLS: [String] = ["https://github.com/OxyHQ/Mention", "https://x.com/MentionbyOxy", "https://mention.org/@mention", "https://play.google.com/store/apps/details?id=org.mention.app"]

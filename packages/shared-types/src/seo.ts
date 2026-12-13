@@ -2,8 +2,33 @@ import type { AccountKind } from '@oxy.so/contracts';
 import type { ProfileLayout } from './profileUrls';
 
 /**
+ * Mention's official profiles, which the homepage's `Organization` names as
+ * itself elsewhere (`sameAs`). Only pages Mention runs: Oxy's profiles are its
+ * parent's, and the "Mention" pages on LinkedIn, X and the app stores' other
+ * listings can be the unrelated mention.com's.
+ *
+ * The app reads the same list, written into `MentionTypes`
+ * (`scripts/generateBloomTypes.mjs`).
+ */
+export const MENTION_OFFICIAL_PROFILE_URLS = [
+  'https://github.com/OxyHQ/Mention',
+  'https://x.com/MentionbyOxy',
+  'https://mention.org/@mention',
+  'https://play.google.com/store/apps/details?id=org.mention.app',
+];
+
+/**
+ * The origins Mention itself is served on. Those profiles are Mention's alone:
+ * another deployment of this software is somebody else's site.
+ */
+const MENTION_ORIGINS: ReadonlySet<string> = new Set([
+  'https://mention.org',
+  'https://mention.earth',
+]);
+
+/**
  * The site's own structured data: who publishes it, what it is called, and the
- * web app it is. The mobile apps are in no store yet, so none is declared.
+ * web app it is.
  *
  * Google reads `WebSite.name` (and `alternateName`) for the site name it shows
  * above every result, and `Organization.logo` for the logo beside it. It is the
@@ -47,6 +72,7 @@ export function siteStructuredData({
               width: 512,
               height: 512,
             },
+        ...(MENTION_ORIGINS.has(origin) ? { sameAs: MENTION_OFFICIAL_PROFILE_URLS } : {}),
       },
       {
         '@type': 'WebSite',

@@ -242,11 +242,17 @@ not in the sitemap; the original is the URL to index.
 
 ## Site identity and hashtags
 
-The homepage carries `Organization` (name, logo), `WebSite` (name,
+The homepage carries `Organization` (name, logo, `sameAs`), `WebSite` (name,
 `alternateName`) and a free `WebApplication` JSON-LD — what Google reads for the site name and logo beside
 every result. It is defined once, `siteStructuredData` in
 `@mention/shared-types/seo`, because the server's homepage and the app's head
 both emit it. A deployment's `branding.logoUrl` replaces the default logo.
+
+`sameAs` is `MENTION_OFFICIAL_PROFILE_URLS`: the pages Mention itself runs
+(GitHub, X, its own Fediverse account and Google Play). Oxy's profiles are not
+among them, nor is any LinkedIn or App Store page: the "Mention" ones there
+belong to others. It is emitted only on `mention.org` and `mention.earth`, never
+for another deployment.
 
 `/hashtag/<tag>` (apex only) is served with the tag normalized the way posts
 store it (`normalizeHashtag`), so every spelling has one canonical URL; it is
