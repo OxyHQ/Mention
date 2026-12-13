@@ -31,7 +31,9 @@ public struct TVVideoTile: View {
   /// for a video behind a warning or with no address.
   func preview(tall: Bool) -> View? {
     guard let url = URL.parse(video.videoUri ?? "") else { return none }
+    // The poster until the video's first frame, so the cut from the picture is to a moving one, never to black.
     return Video(url: url)
+      .poster(video.posterUri.flatMap { URL.parse($0) })
       .contentFit(.cover)
       .muted(true)
       .loops()
@@ -126,6 +128,8 @@ public struct TVShelf: View {
 /// A wide video's tile and a clip's in a grid, in points: four wide or six tall across a page with no rail.
 public let TV_GRID_VIDEO = 186.0
 public let TV_GRID_CLIP = 122.0
+/// The room between two tiles of a grid, in points (the spacing scale's `sm`).
+let TV_GRID_GAP = 8.0
 
 /// Videos as a grid (a channel's tab, Following, Saved), each row a focus section; skeletons at the tiles' size while they are read.
 public struct TVVideoGrid: View {
@@ -148,23 +152,23 @@ public struct TVVideoGrid: View {
           }
         }
       } else {
-        for (index, row) in profileVideoRows(videos, columns: columns).enumerated() {
-          HStack(alignment: .top, spacing: .sm) {
-            for (at, video) in row.enumerated() {
-              TVVideoTile(
-                video: video,
-                tall: tall,
-                ratio: ratio,
-                width: side,
-                onPress: { onPlace(tall ? watchAddress(video.postId, index: video.index) : profileVideoPath(video)) },
-              )
-              .defaultFocus(index == 0 && at == 0)
-              .id(video.postId)
-            }
+        // Bloom's grid: on a TV, Back from a tile past the first returns to the first (then the rail, then the exit dialog).
+        Grid {
+          for (index, video) in videos.enumerated() {
+            TVVideoTile(
+              video: video,
+              tall: tall,
+              ratio: ratio,
+              width: side,
+              onPress: { onPlace(tall ? watchAddress(video.postId, index: video.index) : profileVideoPath(video)) },
+            )
+            .defaultFocus(index == 0)
+            .id(video.postId)
           }
-          .focusSection()
-          .id(row.first?.postId ?? "")
         }
+        .fixedColumns(columns)
+        .spacing(.sm)
+        .frame(width: Double(columns) * side + Double(columns - 1) * TV_GRID_GAP)
       }
     }
   }
