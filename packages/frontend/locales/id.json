@@ -4971,6 +4971,14 @@
     },
     "author": "Kanal",
     "channelLatest": "Terbaru",
-    "channelPopular": "Populer"
+    "channelPopular": "Populer",
+    "feedEmpty": "Belum ada apa-apa di sini",
+    "following": "Mengikuti",
+    "saved": "Tersimpan",
+    "settings": {
+      "account": "Akun",
+      "playback": "Pemutaran",
+      "signOutBody": "Akunmu tetap seperti semula; kamu bisa masuk lagi kapan saja."
+    }
   }
 }

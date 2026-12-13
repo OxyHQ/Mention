@@ -5194,6 +5194,14 @@
     },
     "author": "القناة",
     "channelLatest": "الأحدث",
-    "channelPopular": "الأكثر مشاهدة"
+    "channelPopular": "الأكثر مشاهدة",
+    "feedEmpty": "لا شيء هنا بعد",
+    "following": "المتابَعون",
+    "saved": "المحفوظات",
+    "settings": {
+      "account": "الحساب",
+      "playback": "التشغيل",
+      "signOutBody": "يبقى حسابك كما هو؛ يمكنك تسجيل الدخول مجددًا في أي وقت."
+    }
   }
 }

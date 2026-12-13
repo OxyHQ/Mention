@@ -4971,6 +4971,14 @@
     },
     "author": "Kanal",
     "channelLatest": "En yeni",
-    "channelPopular": "Popüler"
+    "channelPopular": "Popüler",
+    "feedEmpty": "Burada henüz bir şey yok",
+    "following": "Takip edilenler",
+    "saved": "Kaydedilenler",
+    "settings": {
+      "account": "Hesap",
+      "playback": "Oynatma",
+      "signOutBody": "Hesabın olduğu gibi kalır; istediğin zaman yeniden oturum açabilirsin."
+    }
   }
 }

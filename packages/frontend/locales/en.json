@@ -4971,6 +4971,14 @@
     },
     "author": "Channel",
     "channelLatest": "Latest",
-    "channelPopular": "Popular"
+    "channelPopular": "Popular",
+    "feedEmpty": "Nothing here yet",
+    "following": "Following",
+    "saved": "Saved",
+    "settings": {
+      "account": "Account",
+      "playback": "Playback",
+      "signOutBody": "Your account stays as it is; you can sign in again any time."
+    }
   }
 }

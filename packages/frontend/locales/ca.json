@@ -5027,6 +5027,14 @@
     },
     "author": "Canal",
     "channelLatest": "El més recent",
-    "channelPopular": "Populars"
+    "channelPopular": "Populars",
+    "feedEmpty": "Encara no hi ha res",
+    "following": "Seguint",
+    "saved": "Desat",
+    "settings": {
+      "account": "Compte",
+      "playback": "Reproducció",
+      "signOutBody": "El teu compte continua igual; pots tornar a iniciar la sessió quan vulguis."
+    }
   }
 }

@@ -5027,6 +5027,14 @@
     },
     "author": "Canale",
     "channelLatest": "Più recenti",
-    "channelPopular": "Popolari"
+    "channelPopular": "Popolari",
+    "feedEmpty": "Ancora niente qui",
+    "following": "Seguiti",
+    "saved": "Salvati",
+    "settings": {
+      "account": "Account",
+      "playback": "Riproduzione",
+      "signOutBody": "Il tuo account resta com’è; puoi accedere di nuovo quando vuoi."
+    }
   }
 }

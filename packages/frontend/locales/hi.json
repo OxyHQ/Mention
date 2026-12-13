@@ -4971,6 +4971,14 @@
     },
     "author": "चैनल",
     "channelLatest": "नवीनतम",
-    "channelPopular": "लोकप्रिय"
+    "channelPopular": "लोकप्रिय",
+    "feedEmpty": "यहाँ अभी कुछ नहीं है",
+    "following": "फ़ॉलो कर रहे हैं",
+    "saved": "सहेजे गए",
+    "settings": {
+      "account": "खाता",
+      "playback": "प्लेबैक",
+      "signOutBody": "आपका खाता जैसा है वैसा ही रहेगा; आप कभी भी फिर से साइन इन कर सकते हैं।"
+    }
   }
 }

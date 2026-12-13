@@ -35,11 +35,11 @@ struct Settings: View {
 
   func title(_ page: TVSettingsPage) -> String {
     switch page {
-    case .account: String(localized: "settings.account.title", defaultValue: "Account")
+    case .account: String(localized: "tv.settings.account", defaultValue: "Account")
     case .language: String(localized: "settings.language.title", defaultValue: "Language")
     case .playback: String(localized: "tv.settings.playback", defaultValue: "Playback")
-    case .history: String(localized: "settings.watchHistory.title", defaultValue: "Watch history")
-    case .about: String(localized: "settings.about.title", defaultValue: "About")
+    case .history: String(localized: "settings.privacy.watchHistory", defaultValue: "Watch history")
+    case .about: String(localized: "settings.aboutMention.title", defaultValue: "About")
     case .signOut: String(localized: "settings.signOut", defaultValue: "Sign out")
     }
   }

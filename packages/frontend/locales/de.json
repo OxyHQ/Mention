@@ -4971,6 +4971,14 @@
     },
     "author": "Kanal",
     "channelLatest": "Neueste",
-    "channelPopular": "Beliebt"
+    "channelPopular": "Beliebt",
+    "feedEmpty": "Hier ist noch nichts",
+    "following": "Folge ich",
+    "saved": "Gespeichert",
+    "settings": {
+      "account": "Konto",
+      "playback": "Wiedergabe",
+      "signOutBody": "Dein Konto bleibt, wie es ist; du kannst dich jederzeit wieder anmelden."
+    }
   }
 }

@@ -5083,6 +5083,14 @@
     },
     "author": "Канал",
     "channelLatest": "Новые",
-    "channelPopular": "Популярные"
+    "channelPopular": "Популярные",
+    "feedEmpty": "Здесь пока ничего нет",
+    "following": "Подписки",
+    "saved": "Сохранённое",
+    "settings": {
+      "account": "Аккаунт",
+      "playback": "Воспроизведение",
+      "signOutBody": "Ваш аккаунт останется как есть; войти снова можно в любой момент."
+    }
   }
 }

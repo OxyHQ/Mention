@@ -4971,6 +4971,14 @@
     },
     "author": "チャンネル",
     "channelLatest": "最新",
-    "channelPopular": "人気"
+    "channelPopular": "人気",
+    "feedEmpty": "まだ何もありません",
+    "following": "フォロー中",
+    "saved": "保存済み",
+    "settings": {
+      "account": "アカウント",
+      "playback": "再生",
+      "signOutBody": "アカウントはそのまま残ります。いつでもまたサインインできます。"
+    }
   }
 }
