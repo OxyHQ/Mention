@@ -1,5 +1,5 @@
 // Explore as its routes draw it (`app/explore/(tabs)`: each tab its own address, the screen kept while the tab changes): each
-// place it names goes by its address (`push(href:)`).
+// place it names goes by its address (`push(href:)`), and a tab takes the address in front (`replace(href:)`): Back leaves Explore.
 
 import Core
 import Session
@@ -32,6 +32,7 @@ public struct ExploreRoute: View {
     ExploreScreen(
       page: page,
       onOpen: { link in push(href: mentionLinkPath(link)) },
+      onTab: { link in replace(href: mentionLinkPath(link)) },
       onInvite: {
         Task {
           await shareLink(
