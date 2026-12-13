@@ -225,6 +225,12 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
       'only ever asks whether the items it was handed are already held. The suite mints a fresh ' +
       'handle per test, so every key it looks up names statuses no other file has seeded.',
   },
+  seedCatalogFilms: {
+    scope: 'caller-scoped',
+    reason:
+      'The suite imports only the pure mediaToSize decision helper and never reaches the database; ' +
+      'the script itself reads the catalog films its definitions name (a handful of post_films rows).',
+  },
   pruneCatalogAccountFiles: {
     scope: 'caller-scoped',
     reason:
