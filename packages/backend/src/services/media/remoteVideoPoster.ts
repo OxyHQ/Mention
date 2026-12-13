@@ -10,11 +10,21 @@ export const POSTER_MAX_REQUEST_DURATION_MS = 20_000;
 /** Stop once there's enough video to look for an early keyframe. */
 const POSTER_MAX_FETCH_BYTES = 24 * 1024 * 1024;
 
+/**
+ * Why no frame came, for the negative memo: `lasting` when the same source would
+ * fail the same way next time (gone, refused, no decodable frame in its prefix),
+ * `passing` when it may not (unreachable, too slow, ffmpeg could not run).
+ */
+export type PosterFailure = 'lasting' | 'passing';
+
 type RemotePoster =
   | { status: 'ready'; finalUrl: string; jpeg: Buffer }
   | { status: 'unsupported'; finalUrl: string }
   | { status: 'forbidden'; finalUrl?: never }
-  | { status: 'unavailable'; finalUrl?: string };
+  | { status: 'unavailable'; finalUrl?: string; failure: PosterFailure };
+
+/** Upstream statuses that say the source itself is unavailable, as the proxy's memo reads them. */
+const LASTING_UPSTREAM_STATUSES = new Set([401, 403, 404, 410, 451]);
 
 interface PosterJob {
   controller: AbortController;
@@ -77,7 +87,7 @@ async function loadPoster(url: string, signal: AbortSignal): Promise<RemotePoste
     // Every redirect still passes through the media proxy's pinned-address fetch.
     upstream = await safeFetch(url, mediaFetchOptions(signal));
   } catch (error) {
-    if (signal.aborted) return { status: 'unavailable' };
+    if (signal.aborted) return { status: 'unavailable', failure: 'passing' };
     if (error instanceof SsrfRejection) {
       logger.warn('[MediaPoster] Rejected redirect target', { reason: error.message });
       return { status: 'forbidden' };
@@ -85,18 +95,19 @@ async function loadPoster(url: string, signal: AbortSignal): Promise<RemotePoste
     logger.warn('[MediaPoster] Upstream fetch failed', {
       reason: error instanceof Error ? error.message : 'unknown',
     });
-    return { status: 'unavailable' };
+    return { status: 'unavailable', failure: 'passing' };
   }
 
   const { response, finalUrl } = upstream;
   if (signal.aborted) {
     response.destroy();
-    return { status: 'unavailable', finalUrl };
+    return { status: 'unavailable', finalUrl, failure: 'passing' };
   }
   if (response.statusCode !== 200) {
     response.destroy();
     logger.warn('[MediaPoster] Upstream returned non-OK status', { status: response.statusCode });
-    return { status: 'unavailable', finalUrl };
+    const lasting = LASTING_UPSTREAM_STATUSES.has(response.statusCode ?? 0);
+    return { status: 'unavailable', finalUrl, failure: lasting ? 'lasting' : 'passing' };
   }
 
   const family = contentTypeFamily(response.headers);
@@ -111,14 +122,18 @@ async function loadPoster(url: string, signal: AbortSignal): Promise<RemotePoste
     // Start reading before opening the temp file so the stream has an error
     // listener and an idle timeout from the moment we take ownership of it.
     const first = await prefix.next();
-    if (first.done || signal.aborted) return { status: 'unavailable', finalUrl };
+    if (signal.aborted) return { status: 'unavailable', finalUrl, failure: 'passing' };
+    if (first.done) return { status: 'unavailable', finalUrl, failure: 'lasting' };
 
     // Keep only the stream's buffered chunks in memory. ffmpeg still sees the
     // same seekable local file and the same capped prefix.
     const poster = await extractPosterFrame(prependChunk(first.value, prefix), signal);
-    if (signal.aborted) return { status: 'unavailable', finalUrl };
+    if (signal.aborted) return { status: 'unavailable', finalUrl, failure: 'passing' };
     if (poster.ok) return { status: 'ready', finalUrl, jpeg: poster.jpeg };
     logger.warn('[MediaPoster] Frame extraction failed', { reason: poster.reason });
+    // The same bytes give the same answer; a decoder that timed out or could not start may not.
+    const lasting = poster.reason === 'no-frame' || poster.reason === 'output-too-large';
+    return { status: 'unavailable', finalUrl, failure: lasting ? 'lasting' : 'passing' };
   } catch (error) {
     if (!signal.aborted) {
       if (!(error instanceof VideoPrefixReadError)) throw error;
@@ -129,7 +144,7 @@ async function loadPoster(url: string, signal: AbortSignal): Promise<RemotePoste
   } finally {
     await prefix.return();
   }
-  return { status: 'unavailable', finalUrl };
+  return { status: 'unavailable', finalUrl, failure: 'passing' };
 }
 
 async function* prependChunk(first: Buffer, rest: AsyncIterable<Buffer>): AsyncGenerator<Buffer> {

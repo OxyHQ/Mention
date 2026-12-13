@@ -247,6 +247,16 @@ describe('resolveMediaItems', () => {
     expect(items[1].thumbUrl).not.toContain('/media/proxy');
   });
 
+  it('gives a federated picture its thumbnail as its poster, never the video frame extractor', () => {
+    // `/media/poster` reads a video's frame: asked for a picture it downloaded the picture to answer 415, uncached,
+    // spending the endpoint's budget on every render.
+    const [item] = resolveMediaItems([{ id: 'https://external.test/p.jpg', type: 'image' }]);
+    const encoded = encodeURIComponent('https://external.test/p.jpg');
+    expect(item.thumbUrl).toBe(`${PUBLIC_BASE}/media/proxy?url=${encoded}&variant=w320`);
+    expect(item.posterUrl).toBe(item.thumbUrl);
+    expect(item.posterUrl).not.toContain('/media/poster');
+  });
+
   it('leaves the Oxy-file branch on its own variants, untouched by the federated fix', () => {
     // Pins that giving FEDERATED media a thumbnail path did not disturb the
     // native one: native items resolve through the SDK's file-URL builder with

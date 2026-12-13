@@ -615,6 +615,9 @@ export function resolveMediaItems(
         };
       }
 
+      // A picture's poster is its thumbnail (`ResolvedMedia.posterUrl` mirrors `thumbUrl` for images). For a
+      // federated one the source's `posterUrl` is `/media/poster`, the video frame extractor: every such request
+      // downloaded the picture to answer 415 (uncacheable) and spent the endpoint's rate budget.
       return {
         id: item.id,
         type: item.type,
@@ -622,7 +625,7 @@ export function resolveMediaItems(
         ...geometry,
         url: resolved.url || undefined,
         thumbUrl: resolved.thumbUrl,
-        posterUrl: resolved.posterUrl,
+        posterUrl: item.type === 'video' ? resolved.posterUrl : resolved.thumbUrl,
         fullUrl: resolved.fullUrl,
         ...gifLikeField,
       };

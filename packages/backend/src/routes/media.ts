@@ -43,7 +43,9 @@ import {
 import { cachedMediaCdnUrl, isMediaCacheEnabled } from '../services/media/mediaCache/oxyMediaStore';
 import {
   isNegativelyCached,
+  isPosterNegativelyCached,
   markNegativelyCached,
+  markPosterNegativelyCached,
 } from '../services/media/mediaCache/negativeCache';
 import { classifyUpstreamStatus } from './mediaProxyStatus';
 import { MEDIA_PROXY_UNCACHED } from '../utils/mediaResolver';
@@ -1132,6 +1134,14 @@ router.get(
       return;
     }
 
+    // A source that gave no poster a moment ago answers 404 at once, never the whole attempt again for each viewer (a prefix download
+    // and an ffmpeg pass up to the deadline, which the app's requests timed out on). Checked after the cache front, so a marker never
+    // hides a poster already kept.
+    if (await isPosterNegativelyCached(rawUrl)) {
+      if (!res.destroyed) res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Poster unavailable' });
+      return;
+    }
+
     if (res.destroyed) return;
     const deadline = withRequestDeadline(res, POSTER_MAX_REQUEST_DURATION_MS, (canRespond) => {
       logger.warn('[MediaPoster] Aborting request past absolute deadline', {
@@ -1143,6 +1153,13 @@ router.get(
     });
 
     const poster = await loadRemoteVideoPoster(rawUrl, deadline.signal);
+    if (poster?.status === 'unsupported') void markPosterNegativelyCached(rawUrl, 'client-error');
+    if (poster?.status === 'unavailable') {
+      void markPosterNegativelyCached(
+        rawUrl,
+        poster.failure === 'lasting' ? 'client-error' : 'connection-error',
+      );
+    }
     if (!poster || res.destroyed || res.writableEnded) return;
 
     if (poster.finalUrl) tagMediaResponse(res, rawUrl, poster.finalUrl);
