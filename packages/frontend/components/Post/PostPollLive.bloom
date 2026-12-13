@@ -1,4 +1,4 @@
-// PostPollLive: a post's live poll (components/Post/PollCard.tsx), pure. The caller reads the poll
+// PostPollLive: a post's live poll (components/Post/PollCard.tsx) on BloomSocial's `Poll`, pure. The caller reads the poll
 // (`GET /polls/:id`, one cached answer per viewer and poll) and votes (`POST /polls/:id/vote`,
 // whose answer replaces the poll); this view only draws what it is handed and reports a press.
 // `PostPollCell` is what PostAttachmentsRow draws for a post with a poll id: it reads the poll itself
@@ -7,78 +7,58 @@
 import Core
 import MentionTypes
 import Session
+import PostParts
 
-/// Every option's votes together.
-func pollTotalVotes(_ poll: PollDetail) -> Int {
-  var total = 0
-  for option in poll.options { total = total + option.voteCount }
-  return total
+/// A poll's answers as BloomSocial's `Poll` takes them.
+public func pollChoices(_ poll: PollDetail) -> [PollChoice] {
+  poll.options.map { PollChoice(id: $0._id, label: $0.text, votes: $0.voteCount) }
 }
 
-/// An option's share of the votes, 0 to 100, rounded as the TSX writes it (`Math.round`).
-func pollPercent(_ votes: Int, of total: Int) -> Int {
-  total > 0 ? Int((Double(votes) * 100.0 / Double(total)).rounded()) : 0
+/// Whether a poll shows its shares: once the reader voted, once it ended, and always to its author.
+public func pollShowsResults(_ poll: PollDetail, ended: Bool, own: Bool) -> Bool {
+  own || ended || !poll.viewerSelectedOptionIds.isEmpty
 }
 
-/// A poll as PollCard draws it: an outline card (16 corners, 12 inside), the question (16
-/// semibold, three lines at most), each option as Bloom's StatBar with its share at the end,
-/// then "N votes · Active" (or "Ended").
+/// The line under a poll: "N votes · Active" (or "Ended").
+func pollFooter(_ poll: PollDetail, ended: Bool) -> String {
+  let total = pollTotal(pollChoices(poll))
+  let votes = String(localized: "post.poll.votes", count: total, args: ["count": "\(total)"], defaultValue: total == 1 ? "{count} vote" : "{count} votes")
+  let state = ended ? String(localized: "post.poll.ended", defaultValue: "Ended") : String(localized: "post.poll.active", defaultValue: "Active")
+  return "\(votes) \u{00B7} \(state)"
+}
+
+/// A poll as Threads draws it, on BloomSocial's `Poll`: the question (16 semibold, three lines at most), the answers as rows pressed
+/// to vote, their shares once the reader voted or the poll ended (the leader in the primary's subtle tone, the reader's choice
+/// checked), then "N votes · Active" (or "Ended"). A poll that takes more than one answer stays open after a vote.
 public struct PostPollLive: View {
   public let poll: PollDetail
   /// Its end time has passed (the caller reads the clock).
   public var ended: Bool = false
+  /// The reader wrote it: its shares are shown and it takes no vote (Threads' author's view).
+  public var own: Bool = false
   /// A vote is on its way: no option takes another press.
   public var voting: Bool = false
   /// The option's `_id` pressed.
   public var onVote: (String) -> Void = { _ in }
 
   public var body: some View {
-    let total = pollTotalVotes(poll)
-    // Voted once on a single-choice poll, or ended: the options are shown, not pressed.
-    let locked = ended || (!poll.viewerSelectedOptionIds.isEmpty && !poll.isMultipleChoice)
-    VStack(alignment: .leading, spacing: .none) {
-      Text(poll.question)
-      .font("16")
-      .leading("24px")
-      .weight(.semibold)
-      .lineLimit(3)
-      .padding(.bottom, .sm)
-      VStack(alignment: .leading, spacing: .xs) {
-        for option in poll.options {
-          let percent = pollPercent(option.voteCount, of: total)
-          // The bar's value is the share itself (`pct * 100`); only the label rounds it.
-          let share = total > 0 ? Double(option.voteCount) * 100.0 / Double(total) : 0.0
-          StatBar(option.text, share, 100.0)
-          .trailing(Text(percent.formatted(percent: true)).font("14").leading("20px").weight(.semibold))
-          // The option's tap target: 6 over and under its labelled bar; a locked poll dims it.
-          .padding(.vertical, .xsPlus)
-          .opacity(locked ? "90" : "opaque")
-          .label("\(option.text), \(percent.formatted(percent: true))")
-          .role(.button)
-          .onPress { if !locked && !voting { onVote(option._id) } }
-          .alignSelf(.stretch)
-        }
-      }
-      .alignSelf(.stretch)
-      HStack(spacing: .xsPlus) {
-        Text(String(localized: "post.poll.votes", count: total, args: ["count": "\(total)"], defaultValue: total == 1 ? "{count} vote" : "{count} votes")).font(.xs).leading("16px").foregroundStyle(.muted)
-        Text("\u{00B7}").foregroundStyle(.muted)
-        Text(ended ? String(localized: "post.poll.ended", defaultValue: "Ended") : String(localized: "post.poll.active", defaultValue: "Active")).font(.xs).leading("16px").foregroundStyle(.muted)
-      }
-      .padding(.top, .smPlus)
-    }
-    .padding(.all, .md)
-    .frame(width: .full)
-    // Bloom's outline Card (`radius-16`, 12 inside), one fill level over its surface (Bloom #1455).
-    .background(.raisedFill)
-    .border(.border, .thin)
-    .corner(.lg)
+    let voted = !poll.viewerSelectedOptionIds.isEmpty
+    Poll(
+      choices: pollChoices(poll),
+      question: poll.question,
+      results: pollShowsResults(poll, ended: ended, own: own),
+      chosen: poll.viewerSelectedOptionIds,
+      footer: pollFooter(poll, ended: ended),
+      votable: !ended && !own && (!voted || poll.isMultipleChoice),
+      busy: voting,
+      onVote: { id in onVote(id) },
+    )
   }
 }
 
 /// PollSkeleton's boxes: the question (80% of the card), an option (full) and the votes line (35%).
 let POLL_SKELETON_QUESTION = 18.0
-let POLL_SKELETON_OPTION = 40.0
+let POLL_SKELETON_OPTION = POLL_ROW_HEIGHT
 let POLL_SKELETON_VOTES = 12.0
 
 /// Every `/polls/*` response is `{ success, data }` (`pollService`'s `unwrapPollDetail`).
@@ -135,23 +115,20 @@ public struct PostPollCell: View {
         PostPollLive(
           poll: current,
           ended: ended(current),
+          own: !current.createdBy.isEmpty && current.createdBy == (MentionSession.shared.profile?.id ?? ""),
           voting: voting,
           onVote: { id in vote(id) },
         )
       } else if loading {
         // PollSkeleton in the card's frame: the question, three options and the line of votes.
-        VStack(alignment: .leading, spacing: .md) {
+        VStack(alignment: .leading, spacing: .sm) {
           Skeleton("box").frame(width: "4/5", height: POLL_SKELETON_QUESTION)
-          Skeleton("box").frame(width: .full, height: POLL_SKELETON_OPTION)
-          Skeleton("box").frame(width: .full, height: POLL_SKELETON_OPTION)
-          Skeleton("box").frame(width: .full, height: POLL_SKELETON_OPTION)
+          Skeleton("box").frame(width: .full, height: POLL_SKELETON_OPTION).corner(.md)
+          Skeleton("box").frame(width: .full, height: POLL_SKELETON_OPTION).corner(.md)
+          Skeleton("box").frame(width: .full, height: POLL_SKELETON_OPTION).corner(.md)
           Skeleton("box").frame(width: "1/3", height: POLL_SKELETON_VOTES)
         }
-        .padding(.all, .md)
         .frame(width: .full)
-        .background(.raisedFill)
-        .border(.border, .thin)
-        .corner(.lg)
       }
     }
     .task(id: pollId) {

@@ -1,11 +1,14 @@
 // PostItem's geometry, the original's tokens by their names: styles/shared.ts (`POST_ITEM_SPACING`, `POST_AVATAR_SIZE`,
 // `REPLY_BRANCH_INDENT`), components/Post/postContextRowLayout.ts and components/Compose/composeLayout.ts (`THREAD_LINE_WIDTH`).
-// The feed draws its thread lines and indents from the same values.
+// The feed draws its thread lines and indents from the same values, with BloomSocial's thread parts (`PostParts`).
+
+import PostParts
 
 /// The row's room on each side (`HPAD`) and above and below it (`VPAD`).
 public let POST_HPAD = 12.0
 public let POST_VPAD = 12.0
-/// A thread child's room above its avatar (`paddingTop: 4`), the thread line's room under the avatar too.
+/// A thread child's room above its avatar (`paddingTop: 4`), the thread line's room under the avatar too: the gap between a
+/// parent's line and its child's avatar.
 public let POST_THREAD_CHILD_TOP = 4.0
 /// The avatar (`POST_AVATAR_SIZE`).
 public let POST_AVATAR_SIZE = 36.0
@@ -18,6 +21,9 @@ public let HEADER_CONTENT_GAP = 4.0
 public let POST_CONTEXT_ROW_HEIGHT = 18.0
 /// How far a context row's glyph hangs into the avatar's column (`contextRowIcon`'s `marginLeft: -16`).
 let POST_CONTEXT_HANG = 16.0
-/// The thread line (`THREAD_LINE_WIDTH`), down the avatar's middle.
-public let THREAD_LINE_WIDTH = 2.0
-public let THREAD_LINE_AT = POST_HPAD + POST_AVATAR_SIZE / 2.0 - THREAD_LINE_WIDTH / 2.0
+
+/// A post row's thread geometry (BloomSocial's `ThreadMetrics`): the avatar `POST_HPAD` in, the column `POST_HPAD` after it, `top`
+/// above both, and the line `POST_THREAD_CHILD_TOP` under the avatar.
+public func postThreadMetrics(top: Double = POST_VPAD) -> ThreadMetrics {
+  ThreadMetrics(inset: POST_HPAD, avatar: POST_AVATAR_SIZE, gap: POST_HPAD, top: top, lineGap: POST_THREAD_CHILD_TOP)
+}

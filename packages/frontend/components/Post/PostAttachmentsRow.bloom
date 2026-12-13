@@ -1,24 +1,26 @@
 // What a post attached, under its header (components/Post/PostAttachmentsRow.tsx): one cell alone across the column, or two
 // and more in a horizontal strip that scrolls under the avatar's column, every cell one height and its kind's width; the
-// quoted post its own block under them.
+// quoted post its own block under them. The height model is BloomUI's post media row (`MediaStrip`, Threads' attachments row):
+// a strip's media share its height, each as wide as its shape at it (a wide one cropped to 4:3); one alone takes the column's
+// width up to 450 tall.
 
 import Core
+import MediaParts
 import MentionTypes
 import Telemetry
 
-/// A strip's cells: 200 tall, 264 when a poll is among them (`TALL_ROW_HEIGHT`); a link's, a poll's, a shop item's and a
-/// job's cell 280 wide.
-let ITEM_STRIP_HEIGHT = 200.0
+/// A strip's cells: `MEDIA_STRIP_HEIGHT` (240) tall, 264 when a poll is among them (`TALL_ROW_HEIGHT`); a link's, a poll's, a
+/// shop item's and a job's cell 280 wide.
 let ITEM_STRIP_TALL = 264.0
 let ITEM_LINK_CELL = 280.0
 
-/// A strip cell's width (`PostAttachmentsRow`'s `renderItem`): a picture at its own aspect (100 at the
-/// least, `min-w-[100px]`), a link, poll, shop item or job 280, an article 200, an event 240, a room
+/// A strip cell's width (`PostAttachmentsRow`'s `renderItem`): a picture or a video at its own shape at the strip's height
+/// (`mediaStripWidth`: cropped to 4:3, 100 at the least), a link, poll, shop item or job 280, an article 200, an event 240, a room
 /// 260, a Homiio case, a Vibbr event or a podcast 340.
 func itemCellWidth(_ cell: ItemCell, _ media: [ItemMedia], height: Double) -> Double {
   switch cell.kind {
   case "media":
-    return max(height * media[cell.media].aspect, ITEM_MEDIA_MIN)
+    return mediaStripWidth(media[cell.media].aspect, height: height)
   case "article":
     return 200.0
   case "event":
@@ -33,10 +35,10 @@ func itemCellWidth(_ cell: ItemCell, _ media: [ItemMedia], height: Double) -> Do
 }
 
 /// `PostAttachmentsRow` (components/Post/PostAttachmentsRow.tsx): what the post attached, under its
-/// header. One cell is drawn alone, `pr-3` and the gutter in from the row's edge; two or more are a
-/// horizontal `ScrollView` whose content container is the gutter (`leftOffset`), 12 of `paddingRight`
-/// and a 12 `gap` (`styles.scroller`), every cell one height (200, or 264 when a poll is among them,
-/// `TALL_ROW_HEIGHT`) and its kind's width (`itemCellWidth`); the quote is its own block under them.
+/// header. One cell is drawn alone, `pr-3` and the gutter in from the row's edge; two or more are BloomUI's `MediaStrip`, the
+/// gutter (`leftOffset`) before its first cell, 12 after its last and 8 between two, every cell one height (`MEDIA_STRIP_HEIGHT`,
+/// or 264 when a poll is among them, `TALL_ROW_HEIGHT`) and its kind's width (`itemCellWidth`); the quote is its own block under
+/// them.
 /// A kind whose card is not drawn yet is a link that opens the post.
 ///
 /// A picture pressed opens Bloom's media viewer on the row's pictures (`LazyZoomableGallery`, mounted on the first press:
@@ -288,7 +290,7 @@ struct PostAttachmentsRow: View {
     let isSingleItem = row.cells.count == 1
     let rowHeight = row.cells.contains(
       where: { $0.kind == "poll" },
-    ) ? ITEM_STRIP_TALL : ITEM_STRIP_HEIGHT
+    ) ? ITEM_STRIP_TALL : MEDIA_STRIP_HEIGHT
     VStack(alignment: .leading, spacing: .none) {
       if isSingleItem, let cell = row.cells.first {
         // `<View className="pr-3" style={gutterStyle}>`.
@@ -298,18 +300,9 @@ struct PostAttachmentsRow: View {
         .alignSelf(.stretch)
       }
       if row.cells.count > 1 {
-        // The horizontal `ScrollView`: its `contentContainerStyle` is `[styles.scroller, gutterStyle]`
-        // (`paddingRight: 12, gap: 12`, the gutter's `paddingLeft`); no scrollbar
-        // (`showsHorizontalScrollIndicator={false}`). On the web a mouse drags it (the original's
-        // `useEffect`: ScrollArea's `dragToScroll`).
-        ScrollArea {
-          HStack(spacing: .md) { for cell in row.cells { renderItem(cell, false, rowHeight) } }
-          .padding(.leading, leftOffset)
-          .padding(.trailing, .md)
-        }
-        .axis(.horizontal)
-        .scrollbar(.never)
-        .alignSelf(.stretch)
+        // BloomUI's post media row: the cells scroll sideways under the avatar's column, the first at the gutter, no scrollbar
+        // (`showsHorizontalScrollIndicator={false}`). On the web a mouse drags it (ScrollArea's `dragToScroll`).
+        MediaStrip(inset: leftOffset) { for cell in row.cells { renderItem(cell, false, rowHeight) } }
       }
       if let quote = row.quote, let renderPost = renderNestedPost {
         // `<View className="pr-3 mt-2" style={gutterStyle}>` (`pr-3` alone when nothing is above it).

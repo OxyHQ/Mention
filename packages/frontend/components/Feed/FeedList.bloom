@@ -14,6 +14,7 @@ import Post
 import MentionTypes
 import Telemetry
 import PendingPosts
+import PostParts
 
 /// How many viewports before the end the next page is asked for (`LOAD_MORE_THRESHOLD`): a feed page
 /// runs the whole gather-rank-hydrate pipeline server-side, and at one screen of lead a steady scroll
@@ -413,10 +414,8 @@ struct FeedPostCell: View {
         // The row's content fills the cell (the trunks are placed in it from its top leading corner).
         content.frame(maxWidth: .full)
         for depth in trunks {
-          VStack(alignment: .leading, spacing: .none) {
-            VStack(spacing: .none) {}.frame(width: THREAD_LINE_WIDTH).grow().background(.border)
-          }
-          .padding(.leading, THREAD_LINE_AT + Double(depth) * REPLY_BRANCH_INDENT)
+          VStack(alignment: .leading, spacing: .none) { ThreadLine().grow() }
+          .padding(.leading, threadLineStart(postThreadMetrics(), indent: Double(depth) * REPLY_BRANCH_INDENT))
           .frame(maxWidth: .full, maxHeight: .full)
           .id(depth)
         }
@@ -479,22 +478,22 @@ struct FeedThreadLink: View, Equatable {
   let onPress: () -> Void
 
   var body: some View {
-    // The text at the post's text column; under a thread that goes on, the thread's line (a drawn rule, not room) at the avatar's
-    // centre, down the link's height, and the text the rest of the column after it.
+    // The text at the post's text column; under a thread that goes on, the thread's line beside it (BloomSocial's `ThreadBlock`, the
+    // same line the post above draws), down the link's height.
     Card {
-      HStack(alignment: .top, spacing: .none) {
-        if trunk { VStack(spacing: .none) {}.frame(width: THREAD_LINE_WIDTH).alignSelf(.stretch).background(.border) }
+      ThreadBlock(
+        continues: trunk,
+        metrics: postThreadMetrics(),
+        inset: POST_AVATAR_OFFSET,
         // `text-primary text-sm font-medium`: 14 on a 20 line.
-        Text(text)
+        content: Text(text)
         .font("14")
         .leading("20px")
         .weight(.medium)
         .foregroundStyle(.primary)
         .padding(.vertical, .smPlus)
-        .padding(.leading, trunk ? POST_AVATAR_OFFSET - THREAD_LINE_AT - THREAD_LINE_WIDTH : 0.0)
-      }
-      .padding(.leading, trunk ? THREAD_LINE_AT : POST_AVATAR_OFFSET)
-      .padding(.trailing, POST_HPAD)
+        .padding(.trailing, POST_HPAD),
+      )
       .frame(width: .full)
       .border(separator ? .border : .transparent, .hairline, .bottom)
     }
