@@ -5005,5 +5005,12 @@
       "playback": "Playback",
       "signOutBody": "Your account stays as it is; you can sign in again any time."
     }
+  },
+  "tvKeyboard": {
+    "clear": "Clear",
+    "letters": "Letters",
+    "digits": "Numbers and symbols",
+    "accents": "Accented letters",
+    "space": "Space"
   }
 }

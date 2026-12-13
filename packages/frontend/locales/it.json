@@ -5061,5 +5061,12 @@
       "playback": "Riproduzione",
       "signOutBody": "Il tuo account resta com’è; puoi accedere di nuovo quando vuoi."
     }
+  },
+  "tvKeyboard": {
+    "clear": "Cancella",
+    "letters": "Lettere",
+    "digits": "Numeri e simboli",
+    "accents": "Lettere accentate",
+    "space": "Spazio"
   }
 }

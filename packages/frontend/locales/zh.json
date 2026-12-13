@@ -5005,5 +5005,12 @@
       "playback": "播放",
       "signOutBody": "你的账号保持不变；你可以随时重新登录。"
     }
+  },
+  "tvKeyboard": {
+    "clear": "清除",
+    "letters": "字母",
+    "digits": "数字和符号",
+    "accents": "带重音的字母",
+    "space": "空格"
   }
 }

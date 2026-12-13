@@ -5061,5 +5061,12 @@
       "playback": "Lecture",
       "signOutBody": "Votre compte reste tel quel ; vous pouvez vous reconnecter à tout moment."
     }
+  },
+  "tvKeyboard": {
+    "clear": "Effacer",
+    "letters": "Lettres",
+    "digits": "Chiffres et symboles",
+    "accents": "Lettres accentuées",
+    "space": "Espace"
   }
 }

@@ -5005,5 +5005,12 @@
       "playback": "Oynatma",
       "signOutBody": "Hesabın olduğu gibi kalır; istediğin zaman yeniden oturum açabilirsin."
     }
+  },
+  "tvKeyboard": {
+    "clear": "Temizle",
+    "letters": "Harfler",
+    "digits": "Rakamlar ve simgeler",
+    "accents": "Aksanlı harfler",
+    "space": "Boşluk"
   }
 }

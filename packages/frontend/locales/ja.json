@@ -5005,5 +5005,12 @@
       "playback": "再生",
       "signOutBody": "アカウントはそのまま残ります。いつでもまたサインインできます。"
     }
+  },
+  "tvKeyboard": {
+    "clear": "クリア",
+    "letters": "文字",
+    "digits": "数字と記号",
+    "accents": "アクセント付き文字",
+    "space": "スペース"
   }
 }
