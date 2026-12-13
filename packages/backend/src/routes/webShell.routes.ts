@@ -624,8 +624,10 @@ type CommentSelection = ReplySelection<PostRecord>;
 /** The chosen replies, hydrated, and the number of replies the page may state. */
 interface PageReplyRead {
   replies: HydratedPost[];
-  /** Undefined when the read failed: the page then states no count of its own. */
+  /** Undefined when the read failed: the page then states no reply count. */
   eligible: number | undefined;
+  /** Some reply could not be decided or hydrated: the list may fall short of the replies there are. */
+  incomplete?: boolean;
   /** The paths of listed replies whose own page is `noindex` (thin): their links are `nofollow`. */
   unindexed?: ReadonlySet<string>;
 }
@@ -634,17 +636,20 @@ interface PageReplyRead {
  * The first half of {@link postReplies}: the first replies, in thread order,
  * that may be indexed (`selectIndexableReplies`), and how many there are in all.
  * It reads rows and asks each reply author's policy; it builds nothing.
- * Fail-open: a failure is logged and yields no selection.
+ * Fail-open: a failure is logged, and costs the reply it concerns, or the whole
+ * selection when the rows cannot be read.
  */
 async function selectComments(
   postId: string,
   policyFor: AuthorPolicyReader,
 ): Promise<CommentSelection | undefined> {
   try {
-    return await selectIndexableReplies(
+    const selection = await selectIndexableReplies(
       await loadIndexableThreadReplies(postId, PAGE_REPLY_CANDIDATES),
       policyFor,
     );
+    if (selection.failure) reportCommentsFailure(postId, selection.failure.error);
+    return selection;
   } catch (error) {
     reportCommentsFailure(postId, error);
     return undefined;
@@ -657,8 +662,8 @@ async function hydrateReplies(
   selection: CommentSelection | undefined,
 ): Promise<PageReplyRead> {
   if (!selection) return { replies: [], eligible: undefined };
-  const { chosen, eligible } = selection;
-  if (!chosen.length) return { replies: [], eligible };
+  const { chosen, eligible, failure } = selection;
+  if (!chosen.length) return { replies: [], eligible, incomplete: Boolean(failure) };
   try {
     const hydrated = await postHydrationService.hydratePosts(chosen, { maxDepth: 0 });
     // What the origin counted is read only for the replies that look thin without it.
@@ -666,9 +671,11 @@ async function hydrateReplies(
     const originReplies = thinLooking.length
       ? await loadOriginReplies(thinLooking.map((reply) => String(reply.id)))
       : new Map<string, number>();
+    const replies = hydrated.filter((reply): reply is HydratedPost => Boolean(reply));
     return {
-      replies: hydrated.filter((reply): reply is HydratedPost => Boolean(reply)),
+      replies,
       eligible,
+      incomplete: Boolean(failure) || replies.length < chosen.length,
       unindexed: new Set(
         thinLooking
           .filter((reply) => !originReplies.get(String(reply.id)))
@@ -685,11 +692,14 @@ function reportCommentsFailure(postId: string, error: unknown): void {
   logger.warn('[webShell] Post replies for structured data failed', {
     postId,
     ...describeShellFailure(error),
+    // A `TypeError` is a defect in code, not a dependency's answer: say where.
+    ...(error instanceof TypeError ? { stack: error.stack } : {}),
   });
 }
 
 /**
- * The replies of a page a search engine indexes, and the number it may state.
+ * The replies of a page a search engine indexes, and the number it may state;
+ * undefined for a page whose card is not indexed, whose replies are not read.
  *
  * The post ROW says whether anyone replied, as it is now: the cached card's
  * count can be an hour old, and a card that said 0 must not hide a reply that
@@ -704,8 +714,8 @@ async function pageRepliesOf(
   post: PostRecord,
   policyFor: AuthorPolicyReader,
   started?: Promise<PageReplyRead>,
-): Promise<PageReplyRead> {
-  if (og.robots !== 'index,follow' || !og.jsonLd) return { replies: [], eligible: undefined };
+): Promise<PageReplyRead | undefined> {
+  if (og.robots !== 'index,follow' || !og.jsonLd) return undefined;
   const count = post.stats?.commentsCount;
   if (typeof count === 'number' && count <= 0) return { replies: [], eligible: 0 };
   return started ?? postReplies(String(post.id), policyFor);
@@ -796,6 +806,9 @@ function describeShellFailure(error: unknown): Record<string, unknown> {
  */
 const ENTITY_PREVIEW_CACHE =
   'public, max-age=60, s-maxage=300, stale-while-revalidate=3600, stale-if-error=86400';
+
+/** A post page missing replies it could not read: a minute, so the next render replaces it. */
+const INCOMPLETE_PAGE_CACHE = 'public, max-age=60, s-maxage=60';
 
 /**
  * The homepage is the app's front door (and explore a page of the app like it),
@@ -1811,13 +1824,22 @@ router.get(
       const indexed = verdict.indexable && !thin;
       const read = verdict.indexable
         ? await pageRepliesOf(og, post, policyFor, pageComments)
-        : { replies: [], eligible: undefined };
-      const replies = pageReplies(read.replies);
+        : undefined;
+      const replies = pageReplies(read?.replies ?? []);
       // A reply whose own page is `noindex` is listed, but not followably.
       for (const item of replies.list) {
-        if (read.unindexed?.has(item.path)) item.indexed = false;
+        if (read?.unindexed?.has(item.path)) item.indexed = false;
       }
-      const page = indexed ? withPageReplies(og, replies, read.eligible) : withoutIndexing(og);
+      const page = !indexed
+        ? withoutIndexing(og)
+        : read
+          ? withPageReplies(og, replies, read.eligible, read.incomplete)
+          : og;
+      // A page whose replies fell short is not kept for long, nor served stale.
+      const repliesFellShort =
+        indexed &&
+        read !== undefined &&
+        (read.eligible === undefined || read.incomplete || replies.skipped > 0);
       const frame = page.prerender
         ? {
             html: renderPrerenderPost(
@@ -1831,7 +1853,14 @@ router.get(
       // unless its author or their origin keeps it out of search engines
       // (inside `verdict.indexable`) or it is thin — the rules the post
       // sitemaps list by.
-      await serveShell(res, page, 200, undefined, ENTITY_PREVIEW_CACHE, frame);
+      await serveShell(
+        res,
+        page,
+        200,
+        undefined,
+        repliesFellShort ? INCOMPLETE_PAGE_CACHE : ENTITY_PREVIEW_CACHE,
+        frame,
+      );
     } catch (error) {
       logger.warn('[webShell] Post page resolution failed', {
         path: req.path,

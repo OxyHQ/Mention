@@ -232,7 +232,11 @@ frame's `Replies` section, inside the prerender container, and its counts row
 prints the same number, so the JSON-LD says what a crawler without JavaScript
 reads (`postPageReplies.ts`). A post with no eligible reply has no `comment` and a
 `commentCount` and `CommentAction` of 0; a comment is never made
-up. An author who fails to resolve for one request makes it a 503, not
+up. Reading the replies is fail-open, and the card's own count never stands in
+for them: a reply whose author Oxy cannot be asked about is left out alone, a
+page listing fewer than 10 then counts only what it lists, and one that can list
+none states no reply count at all (not 0). Such a page is cached for a minute.
+An author who fails to resolve for one request makes it a 503, not
 an hour-cached "Unknown user" card with no profile to link. `og:image` is always an image — a video's poster, never its
 file. Every card is `summary_large_image`; a page with no image of its own
 (a gated post included) shares the brand image.
