@@ -83,7 +83,7 @@ public struct FilmScreen: View {
   /// subtitles, the original file).
   func details(_ film: CatalogFilmDetail) -> View {
     VStack(alignment: .leading, spacing: .sm) {
-      FilmTitleSpot(title: film.title, logo: film.titleLogo, logoLabel: film.titleLogoAlt, scale: film.logoScale, ink: film.logoInk)
+      FilmTitleSpot(title: film.title, logo: film.titleLogo, logoLabel: film.titleLogoAlt, scale: film.logoScale, art: film.cardLandscape ?? film.backdrop)
       creditLine(film)
       Text(filmFactsLine(film)).font(.sm).weight(.semibold).foregroundStyle(.foreground).testID("film-facts")
       if let rating = film.ageRating {

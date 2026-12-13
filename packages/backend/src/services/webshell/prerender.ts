@@ -597,7 +597,10 @@ export function prerenderStyle(fontUrl?: string, extra = ''): string {
     `${L} .mp-counts b{color:var(--foreground,#111);font-weight:600}` +
     `${L} .mp-page{padding-top:16px}` +
     `${L} .mp-title{margin:0;font-size:24px;line-height:30px;font-weight:700}` +
-    `${L} .mp-title-logo{display:block;max-width:60%;max-height:96px;height:auto}` +
+    `${L} .mp-title-band{position:relative;display:flex;align-items:flex-end;aspect-ratio:2.4;padding:24px;border-radius:12px;overflow:hidden;background:#1f2937}` +
+    `${L} .mp-title-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}` +
+    `${L} .mp-title-band::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent 30%,rgba(0,0,0,.75))}` +
+    `${L} .mp-title-logo{position:relative;z-index:1;display:block;max-width:45%;max-height:45%;height:auto}` +
     `${L} .mp-lead{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}` +
     `${L} .mp-heading{margin:24px 0 4px;font-size:16px;line-height:22px;font-weight:700}` +
     `${L} .mp-links{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px}` +
