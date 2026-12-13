@@ -123,6 +123,33 @@ describe('a catalog film, stored', () => {
     }
   });
 
+  it('offers its intro as seconds once both ends are stored, and refuses half of one or one that ends first', async () => {
+    let entry = await publishedFilm('test-film');
+    expect(entry ? toCatalogFilmDetail(entry) : null).not.toHaveProperty('intro');
+    await getDb()
+      .update(postFilms)
+      .set({ introStart: 4.5, introEnd: 62 })
+      .where(eq(postFilms.postId, postId));
+    try {
+      entry = await publishedFilm('test-film');
+      expect(entry ? toCatalogFilmDetail(entry)?.intro : null).toEqual({
+        startSec: 4.5,
+        endSec: 62,
+      });
+      await expect(
+        getDb().update(postFilms).set({ introEnd: null }).where(eq(postFilms.postId, postId)),
+      ).rejects.toThrow();
+      await expect(
+        getDb().update(postFilms).set({ introEnd: 2 }).where(eq(postFilms.postId, postId)),
+      ).rejects.toThrow();
+    } finally {
+      await getDb()
+        .update(postFilms)
+        .set({ introStart: null, introEnd: null })
+        .where(eq(postFilms.postId, postId));
+    }
+  });
+
   it('cannot be marked to federate', async () => {
     await expect(
       getDb().update(postFilms).set({ federate: true }).where(eq(postFilms.postId, postId)),

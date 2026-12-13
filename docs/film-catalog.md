@@ -121,6 +121,20 @@ publisher's page, the producer's upload.
 Pendatang: en, ms, zh-Hans, zh-Hant, it, yue from Commons; es, ta, id, ja from Kuman Pictures'
 official YouTube upload (CC BY 3.0, recorded in the film's rights notes).
 
+## Skip intro
+
+A film's opening titles are `post_films.intro_start` and `intro_end`, in seconds into its feature as
+stored (numeric, both set or both null: `post_films_intro_check` holds it, and the end comes after the
+start). The definition's `intro` (`{ startSec, endSec }`) is what the seed writes; a film without one
+is written with both null. `GET /watch/films/:slug` returns them as `intro: { startSec, endSec }`
+(`CatalogFilmDetail`) only when both are known. The film player hands the window to Bloom's player
+(`Video.skipRanges([VideoSkipRange(start:end:label:)])`), which offers Skip intro while the playhead
+is inside it, on the web, the phone and the TV (where the button takes the focus, so the remote's
+centre skips), and seeks to its end.
+
+The times are measured on the stored file itself, never guessed. No film of the catalog has them yet,
+so none offers Skip intro until they are added to its definition.
+
 ## Licences
 
 A film states its `licenseId` (`services/watch/filmLicense.ts`: `CC-BY-4.0`, `CC-BY-3.0`,

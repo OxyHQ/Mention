@@ -24,6 +24,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   primaryKey,
   real,
@@ -175,6 +176,12 @@ export const postFilms = pgTable(
     nonMonetizedLock: boolean().notNull().default(false),
     /** Its subtitle tracks, one per language; null: none. */
     subtitles: jsonb().$type<StoredFilmSubtitle[]>(),
+    /**
+     * Its opening titles, in seconds into the feature: the player offers Skip intro while the
+     * playhead is between them and seeks to the end. Both set or both null (not known).
+     */
+    introStart: numeric({ mode: 'number' }),
+    introEnd: numeric({ mode: 'number' }),
     /** ISO 3166-1 alpha-2 codes the film may be shown in; null: worldwide. */
     allowedCountries: text().array(),
     /** A catalog film never federates; the column states it, the CHECK holds it. */
@@ -222,6 +229,11 @@ export const postFilms = pgTable(
     check(
       'post_films_logo_scale_check',
       sql`${t.logoScale} is null or ${t.logoScale} between 0.5 and 1.5`,
+    ),
+    // An intro is known whole or not at all, and ends after it starts (no null left in a comparison, which a CHECK would pass).
+    check(
+      'post_films_intro_check',
+      sql`(${t.introStart} is null) = (${t.introEnd} is null) and (${t.introStart} is null or (${t.introStart} >= 0 and ${t.introEnd} > ${t.introStart}))`,
     ),
     // One film per page: the slug is the page's address.
     uniqueIndex('post_films_slug_key').on(t.slug),

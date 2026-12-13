@@ -7,10 +7,12 @@ import {
   buildCatalog,
   type CatalogEntry,
   filmAllowedIn,
+  filmIntro,
   type PostFilmRow,
   artworkEventOf,
   synopsisIn,
   toCatalogFilm,
+  toCatalogFilmDetail,
 } from '../../../services/watch/filmCatalog';
 import { mapFilmPageOg } from '../../../services/webshell/filmPage';
 import { filmContent } from '../../../services/webshell/prerenderPages';
@@ -277,6 +279,41 @@ describe('a film’s artwork', () => {
     });
     expect(artworkEventOf({ event: 'view', surface: 'landscape', artwork: 'bridge' })).toBeNull();
     expect(artworkEventOf({ event: 'play', surface: 'page', artwork: 'Bridge!' })).toBeNull();
+  });
+});
+
+describe('a film’s intro', () => {
+  const playable = (film: Partial<PostFilmRow>) => ({
+    ...entry('pendatang', film),
+    post: {
+      id: 'post-pendatang',
+      content: { media: [{ id: 'video', type: 'video', url: 'https://cdn.example/film.webm' }] },
+    } as unknown as PostRecord,
+  });
+
+  it('is offered on the page only when both ends are known and it ends after it starts', () => {
+    expect(toCatalogFilmDetail(playable({ introStart: 12.5, introEnd: 95 }))?.intro).toEqual({
+      startSec: 12.5,
+      endSec: 95,
+    });
+    expect(toCatalogFilmDetail(playable({ introStart: 0, introEnd: 40 }))?.intro).toEqual({
+      startSec: 0,
+      endSec: 40,
+    });
+    expect(toCatalogFilmDetail(playable({}))).not.toHaveProperty('intro');
+    expect(filmIntro({ introStart: 30, introEnd: null })).toEqual({});
+    expect(filmIntro({ introStart: 60, introEnd: 30 })).toEqual({});
+    expect(filmIntro({ introStart: -1, introEnd: 30 })).toEqual({});
+    expect(toCatalogFilm(playable({ introStart: 0, introEnd: 40 }))).not.toHaveProperty('intro');
+  });
+
+  it('is defined only where known, inside the film', () => {
+    for (const film of CATALOG_FILMS) {
+      if (!film.intro) continue;
+      expect(film.intro.startSec).toBeGreaterThanOrEqual(0);
+      expect(film.intro.endSec).toBeGreaterThan(film.intro.startSec);
+      expect(film.intro.endSec).toBeLessThan(film.runtimeMinutes * 60);
+    }
   });
 });
 

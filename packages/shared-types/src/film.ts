@@ -277,6 +277,15 @@ export interface FilmSeriesRef {
   episode?: number;
 }
 
+/**
+ * A film's opening titles, in seconds into its feature: while the playhead is between them the
+ * player offers Skip intro, which seeks to `endSec`.
+ */
+export interface FilmIntro {
+  startSec: number;
+  endSec: number;
+}
+
 /** A film's page (`GET /watch/films/:slug`). */
 export interface CatalogFilmDetail extends CatalogFilm {
   video: FilmVideo;
@@ -291,6 +300,8 @@ export interface CatalogFilmDetail extends CatalogFilm {
   rightsHolder: string;
   /** Its subtitle tracks, one per language. */
   subtitles: FilmSubtitle[];
+  /** Its opening titles, which the player offers to skip; absent when they are not known. */
+  intro?: FilmIntro;
   /**
    * Its post's counts (likes, reposts, replies, saves, quotes), exactly as `GET /posts/:id` draws
    * them for any post: a count its owner hides is `null`. Absent when they could not be read.
