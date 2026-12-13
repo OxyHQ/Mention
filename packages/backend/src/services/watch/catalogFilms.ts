@@ -387,7 +387,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     director: 'Jason Schmitt',
     genres: ['documentary'],
     licenseId: 'CC-BY-4.0',
-    attribution: `Paywall: The Business of Scholarship (2018), produced and directed by Jason Schmitt. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    attribution: `Paywall: The Business of Scholarship (2018), produced and directed by Jason Schmitt. Licensed under CC BY 4.0. Title logo recolored from the original by Mention. ${RE_ENCODED}`,
     rights: {
       sourceUrl: 'https://archive.org/details/PaywallTheBusinessOfScholarshipFinalMovieMastered',
       licensor: 'Jason Schmitt',
@@ -599,7 +599,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       sourceUrl: 'https://archive.org/details/Dreceres',
       licensor: 'Gloria Matamala & Irene C. Matamala',
       notes:
-        "CC BY-NC-ND 3.0, the Internet Archive item's licenseurl (http://creativecommons.org/licenses/by-nc-nd/3.0/); publication cleared by Oxy's legal team. NoDerivatives: the whole film, at its own resolution, with no cuts, preview clip, adapted logo or subtitles of Mention's; the item publishes no subtitle files. NonCommercial: never monetized. File: the item's original Dreceres.m4v (H.264, 720x576 stored at SAR 64:45, DAR 16:9, 4747 s), converted whole to square pixels (1024x576) for streaming. Poster and backdrop are frames of the film with nothing added. The title logos (Catalan original DRECERES, Spanish ATAJOS, English SHORTCUTS) and the bridge still are the producers' official artwork, used as published: not re-encoded, cropped or enlarged.",
+        "CC BY-NC-ND 3.0, the Internet Archive item's licenseurl (http://creativecommons.org/licenses/by-nc-nd/3.0/); publication cleared by Oxy's legal team. NoDerivatives: the whole film, at its own resolution, with no cuts, preview clip, adapted logo or subtitles of Mention's; the item publishes no subtitle files. NonCommercial: never monetized. File: the item's original Dreceres.m4v (H.264, 720x576 stored at SAR 64:45, DAR 16:9, 4747 s), converted whole to square pixels (1024x576) for streaming. Poster and backdrop are frames of the film with nothing added. The title logos (Catalan original DRECERES, Spanish ATAJOS, English SHORTCUTS) and the tree and bridge stills are the producers' official artwork, used as published: not re-encoded, cropped or enlarged.",
     },
     allowedCountries: null,
     featuredRank: null,
@@ -634,7 +634,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       },
     ],
     backdropPool: [
-      // The backdrop: a frame of the film (1024x576).
+      // The producers' still of the tree (1672x941), as published: the backdrop (the page, its preview, the sitemap).
+      { key: 'tree', fileId: '01a26f7e-826e-7d45-a84f-03324f6fa3a4' },
+      // A frame of the film (1024x576).
       { key: 'frame', fileId: '01a26f35-74c6-7052-b85d-36e36ece8475' },
       // The producers' still of the bridge (640x360): small cards only.
       { key: 'bridge', fileId: '01a26f3b-5f0f-72fc-8c22-46ab1aea0595' },
