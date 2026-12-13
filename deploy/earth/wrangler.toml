@@ -1,0 +1,21 @@
+# mention.earth after mention.org became Mention's domain: Bluesky handles (<user>.mention.earth) and 301s to
+# mention.org (docs/mention-org-vacate-earth.md, "Bluesky handles"). `worker.mjs` holds every rule; `worker.test.mjs`
+# tests them (CI: `bun test deploy/earth`).
+#
+# NO ROUTES YET, on purpose: the routes (`mention.earth/*`, `www.mention.earth/*`, `*.mention.earth/*`), their
+# exclusions for api./mcp./cloud./shell./auth., the proxied wildcard record and the retirement of the hand-set
+# `mention_earth_to_org` redirect rule are the owner-approved infra step of that plan. Deploying this file as it is
+# serves nothing.
+name = "mention-earth-edge"
+main = "worker.mjs"
+compatibility_date = "2026-09-09"
+
+workers_dev = false
+preview_urls = false
+
+[vars]
+# Mention's API, asked for the DID a person opted to show for their handle.
+MENTION_API_ORIGIN = "https://api.mention.org"
+# "on" while mention.earth is still the ActivityPub identity: its federation paths are passed to the origin, never
+# redirected. "off" after the Move's transition, when mention.earth answers only handles and 301s.
+FEDERATION_PASSTHROUGH = "on"
