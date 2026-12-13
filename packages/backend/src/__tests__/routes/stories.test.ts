@@ -486,7 +486,7 @@ describe('a story by its address', () => {
     return app;
   }
 
-  it('reads a story with its author\'s reel, signed in', async () => {
+  it("reads a story with its author's reel, signed in", async () => {
     const author = userId('author');
     const reader = userId('reader');
     const first = await postStory(author);
@@ -563,7 +563,10 @@ describe('seen, viewers and likes', () => {
     const story = await postStory(author);
     const readers = Array.from({ length: 53 }, (_, index) => userId(`reader${index}`));
     for (const reader of readers) {
-      await request(makeApp(reader)).post('/seen').send({ ids: [story.id] }).expect(200);
+      await request(makeApp(reader))
+        .post('/seen')
+        .send({ ids: [story.id] })
+        .expect(200);
     }
     const first = await request(makeApp(author)).get(`/${story.id}/viewers`).expect(200);
     expect(first.body.total).toBe(53);

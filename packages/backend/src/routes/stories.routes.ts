@@ -434,15 +434,18 @@ publicStoriesRouter.get(
   },
   ...storyViewRateLimiters,
   async (req: AuthRequest, res: Response) => {
-  try {
-    const body: StoryResponse = await storyWithReel({ viewerId: '', req }, requiredParam(req, 'id'));
-    return res.json(body);
-  } catch (error) {
-    if (error instanceof ApiError) {
-      return res.status(error.statusCode).json({ message: error.message, code: error.code });
+    try {
+      const body: StoryResponse = await storyWithReel(
+        { viewerId: '', req },
+        requiredParam(req, 'id'),
+      );
+      return res.json(body);
+    } catch (error) {
+      if (error instanceof ApiError) {
+        return res.status(error.statusCode).json({ message: error.message, code: error.code });
+      }
+      logger.error('[Stories] reading a story signed out failed', { error });
+      return res.status(500).json({ message: 'Error: reading a story' });
     }
-    logger.error('[Stories] reading a story signed out failed', { error });
-    return res.status(500).json({ message: 'Error: reading a story' });
-  }
   },
 );

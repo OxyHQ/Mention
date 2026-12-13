@@ -819,10 +819,7 @@ export async function storyFor(reader: StoryReader, storyId: string): Promise<Hy
  * them (what `/stories/<id>` opens). Signed out the reader's id is empty: only a story for everyone from a public profile is read,
  * as a post is (`visibleStories`: no follow graph, no close friends, Oxy deciding the profile for an anonymous reader).
  */
-export async function storyWithReel(
-  reader: StoryReader,
-  storyId: string,
-): Promise<StoryResponse> {
+export async function storyWithReel(reader: StoryReader, storyId: string): Promise<StoryResponse> {
   const row = await visibleStory(reader, storyId);
   const [[item], reel] = await Promise.all([
     hydrateStories(reader, [row]),
