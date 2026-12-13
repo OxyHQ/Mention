@@ -368,7 +368,7 @@ const PRODUCTION_INSTANCE = {
   webAliasOrigins: 'https://mention.earth',
   /**
    * Where the URLs this API writes for its own `/media/*` routes point (the media proxy, posters, GIFs): mention.org's
-   * API host. api.mention.earth serves the same routes until that host is retired (2027-01-01); a media URL is
+   * API host. api.mention.earth serves the same routes until it is retired (docs/mention-org-vacate-earth.md); a media URL is
    * resolved on every read, never stored, so nothing written before needs rewriting.
    */
   publicApiUrl: 'https://api.mention.org',

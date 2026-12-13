@@ -11,7 +11,7 @@
 import { config } from '../config';
 
 const isProduction = config.runtime.isProduction;
-const FRONTEND_URL = config.frontendUrl ?? 'https://mention.earth';
+const FRONTEND_URL = config.frontendUrl;
 
 /**
  * The Bloom web app's local dev server (`bloom dev web --port 4350`), allowed

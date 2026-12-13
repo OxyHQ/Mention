@@ -118,7 +118,7 @@ describe('own Mention service SDK', () => {
     const key = `mcp:${'a'.repeat(64)}`;
     expect(await client.publish(input, key)).toEqual({
       id: 'published',
-      url: 'https://mention.earth/p/published',
+      url: 'https://mention.org/p/published',
     });
     await expect(client.publish(input, key)).rejects.toMatchObject({
       status: 409,

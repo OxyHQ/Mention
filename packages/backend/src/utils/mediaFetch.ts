@@ -17,7 +17,7 @@ export const MEDIA_FETCH_MAX_REDIRECTS = 3;
 export const MEDIA_UPSTREAM_SOCKET_TIMEOUT_MS = 30_000;
 
 /** The User-Agent remote media CDNs see. */
-export const PROXY_USER_AGENT = 'MentionMediaProxy/1.0 (+https://mention.earth)';
+export const PROXY_USER_AGENT = 'MentionMediaProxy/1.0 (+https://mention.org)';
 
 /** Optional per-request conditional/range headers forwarded to the upstream. */
 export interface UpstreamRequestExtras {

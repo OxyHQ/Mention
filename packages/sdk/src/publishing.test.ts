@@ -16,7 +16,7 @@ describe('Mention publishing SDK', () => {
         { content: { text: 'hello' }, visibility: 'public', status: 'published' },
         key,
       ),
-    ).toEqual({ id: 'post-1', url: 'https://mention.earth/p/post-1' });
+    ).toEqual({ id: 'post-1', url: 'https://mention.org/p/post-1' });
     expect(requests[0]?.init?.headers).toEqual({
       Authorization: 'Bearer resource-scoped-token',
       'Content-Type': 'application/json',

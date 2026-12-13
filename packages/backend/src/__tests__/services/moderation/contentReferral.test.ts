@@ -20,7 +20,7 @@ vi.mock('../../../db/moderation/reportRepository', () => ({
   findReportById: vi.fn(),
 }));
 vi.mock('../../../config', () => ({
-  config: { frontendUrl: 'https://mention.earth/' },
+  config: { frontendUrl: 'https://mention.org/' },
 }));
 
 import { findReportById } from '../../../db/moderation/reportRepository';
@@ -69,7 +69,7 @@ describe('referSubjectForChildSafety', () => {
     expect(referContent).toHaveBeenCalledWith({
       reason: 'child_safety',
       fileIds: ['file_a', 'file_b'],
-      pageUrls: ['https://mention.earth/p/post%201'],
+      pageUrls: ['https://mention.org/p/post%201'],
     });
     expect(JSON.stringify(referContent.mock.calls)).not.toContain('reporter_9');
     // The reporter is only who the snapshot is read FOR.
@@ -82,7 +82,7 @@ describe('referSubjectForChildSafety', () => {
     expect(referContent).toHaveBeenCalledWith({
       reason: 'child_safety',
       fileIds: [],
-      pageUrls: ['https://mention.earth/p/p2'],
+      pageUrls: ['https://mention.org/p/p2'],
     });
   });
 
@@ -97,7 +97,7 @@ describe('referSubjectForChildSafety', () => {
     expect(referContent.mock.calls[1][0]).toEqual({
       reason: 'child_safety',
       fileIds: ['file_a'],
-      pageUrls: ['https://mention.earth/p/p3'],
+      pageUrls: ['https://mention.org/p/p3'],
     });
   });
 
@@ -161,7 +161,7 @@ describe('referReportOutboxEvent', () => {
     expect(referContent).toHaveBeenCalledWith({
       reason: 'child_safety',
       fileIds: ['file_a'],
-      pageUrls: ['https://mention.earth/p/p9'],
+      pageUrls: ['https://mention.org/p/p9'],
     });
   });
 

@@ -49,7 +49,7 @@ const XRPC_TIMEOUT_MS = 8_000;
 const MAX_JSON_BYTES = 2 * 1024 * 1024;
 
 /** User-Agent presented to atproto hosts. */
-const USER_AGENT = 'Mention/atproto-connector (+https://mention.earth)';
+const USER_AGENT = 'Mention/atproto-connector (+https://mention.org)';
 
 /** Concurrent requests allowed against one host from this process. */
 export const MAX_IN_FLIGHT_PER_HOST = 6;

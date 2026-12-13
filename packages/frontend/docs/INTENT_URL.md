@@ -7,7 +7,7 @@ and Android.
 ## Canonical URL
 
 ```
-https://mention.earth/compose?text=...&url=...&hashtags=foo,bar
+https://mention.org/compose?text=...&url=...&hashtags=foo,bar
 ```
 
 ## "Share with Mention" button
@@ -16,7 +16,7 @@ Drop this anywhere on your site to give users a one-click composer link:
 
 ```html
 <a
-  href="https://mention.earth/compose?text=Check%20this%20out&url=https%3A%2F%2Fexample.com&via=mention"
+  href="https://mention.org/compose?text=Check%20this%20out&url=https%3A%2F%2Fexample.com&via=mention"
   target="_blank"
   rel="noopener noreferrer"
 >
@@ -81,7 +81,7 @@ Parsed by `components/Composer/ComposeIntent.bloom` (the route `app/compose/inde
 ### Tweet-style share
 
 ```
-https://mention.earth/compose?text=Check%20out%20this%20podcast&url=https%3A%2F%2Fpodcast.example.com%2Fep42&hashtags=podcasts,tech&via=podcasts
+https://mention.org/compose?text=Check%20out%20this%20podcast&url=https%3A%2F%2Fpodcast.example.com%2Fep42&hashtags=podcasts,tech&via=podcasts
 ```
 
 Composes:
@@ -93,7 +93,7 @@ Check out this podcast https://podcast.example.com/ep42 #podcasts #tech via @pod
 ### Pre-filled poll
 
 ```
-https://mention.earth/compose?text=What%27s%20your%20favorite%20editor%3F&pollOptions=Vim%7CEmacs%7CVSCode%7CHelix&pollDurationDays=3
+https://mention.org/compose?text=What%27s%20your%20favorite%20editor%3F&pollOptions=Vim%7CEmacs%7CVSCode%7CHelix&pollDurationDays=3
 ```
 
 Opens the poll creator with four options and a 3-day duration.
@@ -101,7 +101,7 @@ Opens the poll creator with four options and a 3-day duration.
 ### Quote prefill
 
 ```
-https://mention.earth/compose?quotePostId=abc123&text=My%20take
+https://mention.org/compose?quotePostId=abc123&text=My%20take
 ```
 
 Composer renders a quote card for `abc123` (or appends the share URL if the
@@ -112,7 +112,7 @@ top-level snake_case (not nested under `content`).
 ### Event prefill
 
 ```
-https://mention.earth/compose?eventName=Meetup&eventDate=2026-06-15T18%3A00%3A00Z&eventLocation=Barcelona
+https://mention.org/compose?eventName=Meetup&eventDate=2026-06-15T18%3A00%3A00Z&eventLocation=Barcelona
 ```
 
 ## Behavior notes
@@ -136,7 +136,7 @@ https://mention.earth/compose?eventName=Meetup&eventDate=2026-06-15T18%3A00%3A00
 ### Media share
 
 ```
-https://mention.earth/compose?text=Look%20at%20this&mediaUrl=https%3A%2F%2Fcdn.example.com%2Fphoto.jpg
+https://mention.org/compose?text=Look%20at%20this&mediaUrl=https%3A%2F%2Fcdn.example.com%2Fphoto.jpg
 ```
 
 Fetches the image server-side (SSRF-guarded, image/video only, size-capped),
@@ -145,7 +145,7 @@ uploads it to your library, and attaches it to the post.
 ### Thread prefill
 
 ```
-https://mention.earth/compose?text=First%20post&thread[0].text=Second&thread[1].text=Third
+https://mention.org/compose?text=First%20post&thread[0].text=Second&thread[1].text=Third
 ```
 
 Opened the original composer with the main post plus two queued follow-up posts. The Bloom app reads the main post only.
@@ -153,4 +153,4 @@ Opened the original composer with the main post plus two queued follow-up posts.
 ## Out of scope (future)
 
 - POST-based Web Share Target (multi-file uploads)
-- Server-side intent shortlinks (e.g. `mention.earth/intent/{shortcode}`)
+- Server-side intent shortlinks (e.g. `mention.org/intent/{shortcode}`)

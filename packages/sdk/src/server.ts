@@ -94,7 +94,7 @@ export class MentionServiceClient {
       );
       return {
         id: result.post.id,
-        url: new URL(`/p/${encodeURIComponent(result.post.id)}`, 'https://mention.earth').href,
+        url: new URL(`/p/${encodeURIComponent(result.post.id)}`, 'https://mention.org').href,
       };
     } catch (error) {
       if (error instanceof MentionServiceError) throw error;

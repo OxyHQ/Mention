@@ -30,7 +30,7 @@ const SLUG_UNIQUE_CONSTRAINT = 'mention_jobs_slug_key';
 const MAX_SLUG_ATTEMPTS = 5;
 
 function canonicalUrl(slug: string): string {
-  const base = config.frontendUrl ?? 'https://mention.earth';
+  const base = config.frontendUrl;
   return `${base.replace(/\/$/, '')}/jobs/${slug}`;
 }
 

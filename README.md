@@ -7,7 +7,7 @@ Mention's source code is publicly available under [Breathe 1.0](./LICENSE),
 Oxy's own source-available license. See [License](#license) for usage terms.
 
 <p align="center">
-  <a href="https://mention.earth"><img alt="mention.earth" src="https://img.shields.io/badge/mention.earth-440151?style=flat-square"></a>
+  <a href="https://mention.org"><img alt="mention.org" src="https://img.shields.io/badge/mention.org-440151?style=flat-square"></a>
   <a href="./LICENSE"><img alt="License Breathe 1.0" src="https://img.shields.io/badge/license-Breathe%201.0-informational?style=flat-square"></a>
   <img alt="TypeScript 6" src="https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Bun 1.4.4" src="https://img.shields.io/badge/Bun-1.4.4-000000?style=flat-square&logo=bun&logoColor=white">

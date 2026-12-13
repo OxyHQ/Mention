@@ -42,7 +42,7 @@ export type ReferralOutcome =
 /** Where a reader sees a post or a comment: the page a reviewer is pointed at. */
 function pageUrlOf(subject: ReferralSubject): string | undefined {
   if (subject.type !== 'post' && subject.type !== 'comment') return undefined;
-  const base = (config.frontendUrl ?? 'https://mention.earth').replace(/\/$/, '');
+  const base = config.frontendUrl.replace(/\/$/, '');
   if (!base.startsWith('https://')) return undefined;
   return `${base}/p/${encodeURIComponent(subject.id)}`;
 }

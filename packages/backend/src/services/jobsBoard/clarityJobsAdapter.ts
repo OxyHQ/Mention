@@ -139,7 +139,7 @@ export async function resolveHiringOrganization(
     name: user?.name?.displayName || user?.username || employerOxyUserId,
   };
   if (user?.username) {
-    const base = (config.frontendUrl ?? 'https://mention.earth').replace(/\/$/, '');
+    const base = config.frontendUrl.replace(/\/$/, '');
     organization.url = `${base}/@${user.username}`;
   }
   const logo = typeof user?.avatar === 'string' ? resolveMediaRef(user.avatar).url : '';

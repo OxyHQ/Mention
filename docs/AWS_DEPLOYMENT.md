@@ -37,10 +37,10 @@ CI's `merge_group` trigger is inert until the merge-queue ruleset is enabled on
 
 ## Surfaces
 
-| Surface                                          | Runtime                                    | ECR               | Workflow                               |
-| ------------------------------------------------ | ------------------------------------------ | ----------------- | -------------------------------------- |
-| `api.mention.earth` and the `mention.earth` apex | AWS ECS service `mention`, port `3000`     | `oxy/mention`     | `.github/workflows/deploy-aws.yml`     |
-| `mcp.mention.earth`                              | AWS ECS service `mention-mcp`, port `3100` | `oxy/mention-mcp` | `.github/workflows/deploy-mcp-aws.yml` |
+| Surface                                        | Runtime                                    | ECR               | Workflow                               |
+| ---------------------------------------------- | ------------------------------------------ | ----------------- | -------------------------------------- |
+| `api.mention.org`, `api.mention.earth` (alias) | AWS ECS service `mention`, port `3000`     | `oxy/mention`     | `.github/workflows/deploy-aws.yml`     |
+| `mcp.mention.earth`                            | AWS ECS service `mention-mcp`, port `3100` | `oxy/mention-mcp` | `.github/workflows/deploy-mcp-aws.yml` |
 
 `mention.org` (the Bloom web app in production, Worker `mention-web-production`) is released by
 `.github/workflows/deploy-web.yml` on a change of Mention's own, and by
@@ -48,17 +48,12 @@ CI's `merge_group` trigger is inert until the merge-queue ruleset is enabled on
 every 15 minutes against the tag `deployed/web-deps`, which each release writes): a fix that lands only in one of them
 reaches mention.org within the quarter hour, through the same gates.
 
-`mention.org` and `api.mention.org` are aliases of `mention.earth` and
-`api.mention.earth`: Cloudflare proxies them to the same ALB and the same
-`mention` service, which answers them exactly like their `mention.earth`
-counterparts (the apex web plane, CORS, the CSP, every well-known document, and
-WebFinger for `acct:<user>@mention.org`). The canonical is still `mention.earth`:
-canonical tags, OG URLs, sitemaps, share links, the native apps' associated
-domains and every ActivityPub id stay there. The backend reads the aliases from
-`MENTION_WEB_ALIAS_ORIGINS` (default `https://mention.org`) and
-`MENTION_API_ALIAS_ORIGINS` (default `https://api.mention.org`); `none` turns
-either off. The move itself is planned in
-[mention-org-domain-move](./mention-org-domain-move.md).
+`api.mention.org` is the primary API host: the web app and the native apps call it, and
+`api.mention.earth` is an alias of the same `mention` service until it is retired. mention.org is
+the canonical web domain (canonical tags, OG URLs, sitemaps, share links). mention.earth keeps two
+roles only: Mention's ActivityPub identity until it moves to mention.org, and Bluesky handles
+(`<user>.mention.earth`), the one use it keeps for good. Every other request to it is a 301 to
+mention.org. The plan and its order are in [mention-org-vacate-earth](./mention-org-vacate-earth.md).
 
 The native apps ship outside AWS:
 

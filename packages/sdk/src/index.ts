@@ -66,7 +66,7 @@ export class MentionPublishingClient {
       id: result.post.id,
       url: new URL(
         `/p/${encodeURIComponent(result.post.id)}`,
-        this.options.publicOrigin ?? 'https://mention.earth',
+        this.options.publicOrigin ?? 'https://mention.org',
       ).href,
     };
   }
