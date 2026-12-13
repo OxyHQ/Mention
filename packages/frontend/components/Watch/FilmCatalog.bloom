@@ -7,6 +7,7 @@
 import Core
 import MediaParts
 import MentionTypes
+import Profile
 
 /// Whether `/watch/<id>` names a film rather than a post (shared-types' `isFilmSlug`): a film's slug is lowercase words joined by
 /// hyphens with at least one letter past `f`, so it never reads as a post's id, and never one of Watch's own pages (`/watch/films`…).
@@ -50,6 +51,88 @@ public func readFilmCatalog(_ client: HTTPClient, language: String) async -> Fil
     let response = try await client.send(.get, "/watch/films", query: ["lang": language])
     return try FilmCatalogResponse.decode(try response.json(), "FilmCatalogResponse")
   } catch { return none }
+}
+
+/// The viewer's artwork seed: the signed-in account's id (`user:<id>`, the same on every device they use), else a random id this device
+/// keeps (`device:<id>`), so a film's backdrop variant is the same for a viewer each time and differs between viewers.
+public final class FilmArtworkSeed {
+  public static let shared = FilmArtworkSeed()
+  /// This device's random id, made once and kept.
+  public let device: String = filmArtworkDeviceId()
+
+  /// The seed now: the account in front, else the device.
+  public var value: String {
+    let account = AccountScope.shared.key
+    return account.isEmpty ? "device:\(device)" : "user:\(account)"
+  }
+}
+
+/// This device's artwork id: the one it keeps, else a new random one, kept from now on.
+func filmArtworkDeviceId() -> String {
+  let store = KeyValueStore(name: "mention.watch")
+  if let saved = store.string("artworkSeed"), !saved.isEmpty { return saved }
+  let made = SecureRandom.string(length: 16)
+  store.set(made, for: "artworkSeed")
+  return made
+}
+
+/// A string's 31-hash (TS's `h * 31 + s.charCodeAt(i)`), kept below 2^31 at every step.
+public func filmArtworkHash(_ text: String) -> Int {
+  var h = 0
+  for unit in text.utf16.codeUnits { h = (h * 31 + unit) % 2147483647 }
+  return h
+}
+
+/// The width a backdrop must have to be shown on `surface`: twice the width it is drawn at (the hero 1280, a landscape card 600), so a
+/// small still never fills a large surface (never enlarged).
+public func filmArtworkMinWidth(_ surface: FilmSurface) -> Double { surface == .hero ? 1280.0 : FILM_CARD_WIDE * 2.0 }
+
+/// The backdrop variant the reader is shown on `surface` of the film `filmId` with the pool `backdrops`: of them, those wide enough for
+/// it, one picked by the reader's seed and the film, the same each time for the same reader. None: no pool, none wide enough, or a
+/// portrait card (its own 2:3 art).
+public func filmArtworkOf(
+  _ backdrops: [FilmBackdropVariant]?,
+  filmId: String,
+  _ surface: FilmSurface,
+  seed: String = FilmArtworkSeed.shared.value
+) -> FilmBackdropVariant? {
+  if surface == .portrait { return none }
+  let eligible = (backdrops ?? []).filter { ($0.image.width ?? 0) >= filmArtworkMinWidth(surface) }
+  if eligible.isEmpty { return none }
+  return eligible[filmArtworkHash("\(seed):\(filmId)") % eligible.count]
+}
+
+/// The hero's art: the reader's pool variant, else the landscape cover, else the backdrop, the first at least
+/// `filmArtworkMinWidth(.hero)` wide (its stored width): a smaller image is never enlarged to fill the hero, which then draws its
+/// words on black. An image of unknown width does not qualify.
+public func filmHeroArt(_ film: CatalogFilm) -> FilmImage? {
+  if let variant = filmArtwork(film, .hero) { return variant.image }
+  let wide = filmArtworkMinWidth(.hero)
+  for image in [film.cardLandscape, film.backdrop] {
+    if let candidate = image, (candidate.width ?? 0) >= wide { return candidate }
+  }
+  return none
+}
+
+/// A card's or the hero's variant of `film`'s backdrop pool (`filmArtworkOf`).
+public func filmArtwork(_ film: CatalogFilm, _ surface: FilmSurface) -> FilmBackdropVariant? {
+  filmArtworkOf(film.backdrops, filmId: film.id, surface)
+}
+
+/// `POST /watch/films/:slug/artwork-events`: a card opened or the film played, counted by the backdrop variant the reader was shown on
+/// `surface` (a play is counted by the landscape card's). Nothing when the film has no variant there; a failure is nobody's concern.
+public func recordFilmArtwork(
+  _ client: HTTPClient,
+  slug: String,
+  filmId: String,
+  backdrops: [FilmBackdropVariant]?,
+  event: FilmArtworkEvent,
+  surface: FilmArtworkSurface
+) {
+  let shown: FilmSurface = surface == .hero ? .hero : .landscape
+  guard let variant = filmArtworkOf(backdrops, filmId: filmId, shown) else { return }
+  let body = FilmArtworkEventRequest(event: event, surface: surface, artwork: variant.key)
+  Task { _ = try? await client.send(.post, "/watch/films/\(percentEncoded(slug))/artwork-events", json: FilmArtworkEventRequest.encode(body)) }
 }
 
 /// Every film of the catalog once, the hero first, in the rows' order.
@@ -148,12 +231,15 @@ public struct FilmCard: View, Equatable {
   public var progress: Double? = none
   public var duration: Double? = none
   @State private var previewing: Bool = false
+  @Environment(\.profileClient) private var client
 
   func portrait() -> Bool { surface == .portrait }
 
-  /// The card's art: the film's text-free frame for this shape, else its backdrop (landscape) or poster (portrait), else the other one.
+  /// The card's art: the reader's variant of the film's backdrop pool (`filmArtwork`), else its text-free frame for this shape, else its
+  /// backdrop (landscape) or poster (portrait), else the other one.
   func art() -> FilmImage? {
-    portrait() ? (film.cardPortrait ?? film.poster ?? film.cardLandscape ?? film.backdrop) : (film.cardLandscape ?? film.backdrop ?? film.poster)
+    if let variant = filmArtwork(film, surface) { return variant.image }
+    return portrait() ? (film.cardPortrait ?? film.poster ?? film.cardLandscape ?? film.backdrop) : (film.cardLandscape ?? film.backdrop ?? film.poster)
   }
 
   /// The card's picture, 16:9, in two layers (nothing is baked into an image): the film's landscape cover (a text-free frame), else its
@@ -211,7 +297,10 @@ public struct FilmCard: View, Equatable {
     .onHover({ previewing = true }, { previewing = false })
     .onFocusChange { focused in previewing = focused }
     .focusable()
-    .onPress { onOpen(filmAddress(film.slug)) }
+    .onPress {
+      if !portrait() { recordFilmArtwork(client, slug: film.slug, filmId: film.id, backdrops: film.backdrops, event: .click, surface: .landscape) }
+      onOpen(filmAddress(film.slug))
+    }
     .role(.link)
     .label("\(filmCardTitle(film)), \(filmMeta(film))")
   }
@@ -219,6 +308,7 @@ public struct FilmCard: View, Equatable {
   public static func == (a: Self, b: Self) -> Bool {
     a.film.slug == b.film.slug && a.surface == b.surface && a.progress == b.progress && a.film.titleLogo?.url == b.film.titleLogo?.url
       && a.film.cardLandscape?.url == b.film.cardLandscape?.url && a.film.cardPortrait?.url == b.film.cardPortrait?.url
+      && (a.film.backdrops ?? []).map { $0.key } == (b.film.backdrops ?? []).map { $0.key }
   }
 }
 
@@ -269,7 +359,7 @@ public struct FilmLogo: View {
       .contentFit(.contain)
       .frame(width: filmLogoWidth(film, surface))
       .aspectRatio(filmLogoAspect(film))
-      .label(film.title)
+      .label(film.titleLogoAlt ?? film.title)
     }
   }
 }
@@ -311,11 +401,13 @@ public struct FilmTitleOverlay: View {
 public struct FilmHero: View {
   public let film: CatalogFilm
   public let onOpen: (String) -> Void
+  @Environment(\.profileClient) private var client
 
   public var body: some View {
     ZStack {
-      // The film's landscape cover (a text-free frame), else its backdrop; its title logo is drawn over it below.
-      if let art = film.cardLandscape ?? film.backdrop {
+      // The reader's variant of the film's backdrop pool wide enough for it, else its landscape cover (a text-free frame), else its
+      // backdrop, each only when wide enough for the hero (`filmHeroArt`, never enlarged); its title logo is drawn over it below.
+      if let art = filmHeroArt(film) {
         Image(art.url).contentFit(.cover).frame(width: .full, height: .full)
       }
       // The words' shade, from the left and from the bottom, so they read over any frame.
@@ -348,7 +440,10 @@ public struct FilmHero: View {
           HStack(alignment: .center, spacing: .sm) {
             Button(Icon(.play), Text(String(localized: "watch.films.play", defaultValue: "Play")))
             .defaultFocus(true)
-            .onPress { onOpen(filmAddress(film.slug)) }
+            .onPress {
+              recordFilmArtwork(client, slug: film.slug, filmId: film.id, backdrops: film.backdrops, event: .click, surface: .hero)
+              onOpen(filmAddress(film.slug))
+            }
             // Share: the title's link, Post to Mention, its share image (`WatchShare.bloom`).
             WatchShareButton(item: filmShareItem(film), onPlace: onOpen, compact: true)
           }
