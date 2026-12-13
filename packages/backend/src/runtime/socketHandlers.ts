@@ -1,5 +1,6 @@
 import type { Server as SocketIOServer } from 'socket.io';
 import { registerContentRoomHandlers } from '../services/events/ContentRoomLifecycle';
+import { registerPublicPostRoomHandlers } from '../services/events/PublicPostRooms';
 import {
   registerSocketPresence,
   type AuthenticatedPresenceSocket as AuthenticatedSocket,
@@ -189,14 +190,19 @@ function registerPostsHandlers(
   });
 }
 
-// Public namespace: broadcasts only. No auth, no rooms, and no inbound message
-// handlers at all — a connection here is a subscription to server-wide public
-// notices and nothing else. Nothing a client sends is ever read, which is why
-// there is no rate-limited handler to register or clean up.
-function registerPublicHandlers(namespace: SocketNamespaces['publicNamespace']): void {
+// Public namespace: no auth. Server-wide public notices, and the rooms of PUBLIC
+// posts (`joinPost`/`leavePost`, `services/events/PublicPostRooms.ts`), joined
+// only after the post's read gate answers yes for an anonymous reader. Nothing
+// else a client sends is read.
+function registerPublicHandlers(
+  namespace: SocketNamespaces['publicNamespace'],
+  socketRateLimiter: SocketRateLimiter,
+): void {
   namespace.on('connection', (socket) => {
     logger.debug('Client connected to public namespace');
+    registerPublicPostRoomHandlers(socket, socketRateLimiter);
     socket.on('disconnect', (reason: DisconnectReason) => {
+      socketRateLimiter.cleanup(socket.id);
       logger.debug('Client disconnected from public namespace', { reason });
     });
   });
@@ -367,6 +373,6 @@ export function registerSocketHandlers(
 
   registerNotificationsHandlers(namespaces.notificationsNamespace, socketRateLimiter);
   registerPostsHandlers(namespaces.postsNamespace, socketRateLimiter);
-  registerPublicHandlers(namespaces.publicNamespace);
+  registerPublicHandlers(namespaces.publicNamespace, socketRateLimiter);
   registerMainNamespaceHandlers(io, presence, socketRateLimiter);
 }

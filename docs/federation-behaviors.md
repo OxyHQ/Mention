@@ -1064,9 +1064,11 @@ under it, so the list matches the count. Bluesky posts (native, or through Bridg
   pages on, so refusals never stall them.
 - **Never blocking the page.** The first page answers with what is held and
   `origin: { status: 'importing' }`; the copy runs in the background and ends with a
-  `post:replied` to the post's room (the post's reply count), on which the app reads the
-  replies again. A reader without the room (signed out) reads again every 4 s, at most 8
-  times. A failure answers `failed`, and the app's empty state says the replies could not be
+  `post:replied` carrying `originReplies: true` to the post's room. A reader with no session
+  hears it in the public post's room on `/public` (below). The thread on screen then reads
+  every reply it holds again in one read from the top (`threadWindow`, up to 200), so the new
+  replies land in their place in Top as in Newest or Oldest, the reader's place kept: one
+  mechanism for every order, and for a later page's copy too. A failure answers `failed`, and the app's empty state says the replies could not be
   loaded from Bluesky, with Try again, instead of "No replies yet". A signed-in reader's later
   page waits at most 8 s for the next replies; one still being copied answers `importing` with
   the same cursor, and the next request finds it.
@@ -1079,6 +1081,14 @@ under it, so the list matches the count. Bluesky posts (native, or through Bridg
   copies run in one process. Without Redis nothing is read.
 - **The count stays the origin's.** `displayedEngagement.ts` shows the larger of Mention's and
   the origin's count, as before.
+
+**A public post's room for readers with no session** (`services/events/PublicPostRooms.ts`).
+`/public` takes `joinPost <id>`/`leavePost <id>` into `public-post:<id>`, joined only when the
+post is PUBLIC and published and its read gate (`canViewerReadPostId`) answers yes for an
+anonymous reader; it fails closed. The room hears `post:replied` alone, with the reply count
+anybody is shown and never who replied, and only while the post is still public. Bounds: 20
+joins per 10 s and 20 rooms per socket (the oldest left), and 60 joins a minute per client
+address in each process (its salted hash, `hashedAddressKey`).
 
 Metric: `federation_origin_replies_total` (`page`: `first` or `next`; `result`: `ok`, the
 failure, or the budget that refused it).

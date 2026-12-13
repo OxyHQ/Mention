@@ -165,6 +165,7 @@ async function announce(post: RepliesPost): Promise<void> {
     postId: post.id,
     ...(counters.oxyUserId ? { authorOxyUserId: counters.oxyUserId } : {}),
     imported: true,
+    originReplies: true,
     counts: { replies: counters.commentsCount ?? 0 },
   });
 }

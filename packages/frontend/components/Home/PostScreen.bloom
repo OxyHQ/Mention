@@ -43,6 +43,8 @@ public struct PostScreen: View {
   @State private var model = FeedModel(feedType: FeedType.replies)
   /// An imported post's replies at their origin, as the first page said (`OriginReplies`).
   @State private var originReplies = OriginReplies()
+  /// The copies of the post's origin replies already answered (`repliesCopied`), as `<post>#<count>`.
+  @State private var copiesSeen: String = ""
   @State private var preferencesOpen: Bool = false
   private let preferences = ThreadPreferences.shared
 
@@ -66,39 +68,43 @@ public struct PostScreen: View {
     return "\(target(shown.post))|\(preferences.sortOrder.rawValue)|\(preferences.treeView)"
   }
 
-  /// A page of the replies of `post`, after `cursor`: the posts of the thread, nested when the tree is shown.
-  func read(_ post: String) -> FeedPageRead {
+  /// A page of the replies of `post`, after `cursor`: the posts of the thread, nested when the tree is shown. The first page holds
+  /// `first` replies (a page; the whole window when the thread reads again, `threadWindow`).
+  func read(_ post: String, first: Int = PROFILE_FEED_PAGE) -> FeedPageRead {
     let sort = preferences.sortOrder.api
     let nested = preferences.treeView
     let origin = originReplies
     return { cursor in
-      let page = try await repliesFeedPage(client, post, after: cursor, sort: sort, nested: nested)
+      let page = try await repliesFeedPage(
+        client,
+        post,
+        after: cursor,
+        limit: cursor == none ? first : PROFILE_FEED_PAGE,
+        sort: sort,
+        nested: nested,
+      )
       if cursor == none { origin.read(page.origin) }
       return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
     }
   }
 
-  /// What the origin's replies are waited on by: the post's room's `post:replied` (signed in), and each first page that still says
-  /// they are being copied (`OriginReplies.reads`, the signed-out reader's only signal).
-  func originLiveKey() -> String {
+  /// The post whose replies are on screen, none before the post is read.
+  func repliesPost() -> String {
     guard let shown = focal else { return "" }
-    let post = target(shown.post)
-    return "\(post)#\(MentionLive.shared.replied[post] ?? 0)"
+    return target(shown.post)
   }
 
-  func originPollKey() -> String { originReplies.pending ? "importing#\(originReplies.reads)" : "" }
-
-  /// The room said the replies changed while they were being copied: read them again now, the rows kept.
-  func originChanged() async {
-    guard originReplies.importing, let shown = focal else { return }
-    await model.reload(read(target(shown.post)), keepRows: true)
-  }
-
-  /// Still being copied: read again after a pause, the rows kept.
-  func originPending() async {
-    guard originReplies.pending, let shown = focal else { return }
-    do { try await sleep(for: .milliseconds(OriginReplies.pollMilliseconds)) } catch { return }
-    if originReplies.importing { await model.reload(read(target(shown.post)), keepRows: true) }
+  /// The post's origin replies were copied here: the thread reads every reply it holds again, the new ones in their place.
+  func repliesCopied() async {
+    let post = repliesPost()
+    if post.isEmpty { return }
+    // The first answer for this post is what was copied before it opened: its replies are read anyway.
+    let seen = "\(post)#\(MentionLive.shared.repliesCopied[post] ?? 0)"
+    let opened = copiesSeen.hasPrefix("\(post)#")
+    copiesSeen = seen
+    if !opened { return }
+    let window = threadWindow(held: model.content.items.count, page: PROFILE_FEED_PAGE)
+    await model.reload(read(post, first: window), keepRows: true, quietly: true)
   }
 
   /// A self-thread's whole spine, read even when opening one of its continuations, so "2/3" does not become "1/2" when the focal post
@@ -371,9 +377,14 @@ public struct PostScreen: View {
     .documentMeta("robots", documentHead().robots)
     .task(id: id) { await readPost() }
     .task(id: repliesKey()) { await readReplies() }
-    // An imported post's replies copied from their origin while it is open: the list follows (`OriginReplies`).
-    .task(id: originLiveKey()) { await originChanged() }
-    .task(id: originPollKey()) { await originPending() }
+    // An imported post's replies copied from their origin while it is open, for anyone: its room while shown, and the thread
+    // read again each time the copy lands.
+    .task(id: repliesPost()) {
+      let stop = MentionLive.shared.watchReplies(repliesPost())
+      defer { stop() }
+      await Task.cancellation
+    }
+    .task(id: "\(repliesPost())#\(MentionLive.shared.repliesCopied[repliesPost()] ?? 0)") { await repliesCopied() }
     // The post deleted from its own page (its menu's Delete, `handleDelete`'s `if (isPostDetail) back()`): the page leaves with it
     // (back), instead of staying as an empty thread with a reply bar. A refused delete never got here: it puts the post back
     // before the page would go.

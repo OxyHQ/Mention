@@ -1,6 +1,10 @@
 import {
   POST_ENGAGEMENT_EVENTS,
+  PUBLIC_POST_ROOM_EVENTS,
+  PUBLIC_REALTIME_NAMESPACE,
+  type PublicPostRepliedPayload,
   postEngagementRoom,
+  publicPostRoom,
   type PostEngagementCountsPayload,
   type PostEngagementEvent,
 } from '@mention/shared-types';
@@ -13,6 +17,7 @@ import {
 } from './engagementCountPrivacy';
 import { logger } from '../../utils/logger';
 import { readPostCounters } from '../../db/posts/postRepository';
+import { isPublicPost } from '../../db/posts/publicPost';
 import { composeShownCounts, loadShownOrigins } from './shownEngagement';
 
 /**
@@ -40,6 +45,8 @@ export interface BroadcastPostEngagementInput {
    * private one (a save) — the room must not learn who saved a post.
    */
   actorId?: string;
+  /** A `post:replied` for replies copied from the post's origin (`connectors/remoteRepliesImport.ts`). */
+  originReplies?: boolean;
 }
 
 function buildPayload(
@@ -51,6 +58,7 @@ function buildPayload(
     timestamp: new Date().toISOString(),
   };
   if (input.actorId) payload.actorId = input.actorId;
+  if (input.originReplies) payload.originReplies = true;
 
   // Hidden counters are `null` here and are omitted from the wire.
   const visible = visibleEngagementCounts(input.counts, privacy);
@@ -73,7 +81,21 @@ function buildPayload(
   // Every counter this write moved is hidden, so the event has nothing a client
   // could apply. Sending it anyway would be a notification that the hidden
   // number changed, which is most of what hiding it was meant to prevent.
-  return carriesACount ? payload : undefined;
+  // Copied replies are news whether or not their count may be shown: the thread reads them again.
+  return carriesACount || payload.originReplies ? payload : undefined;
+}
+
+/**
+ * The notice a public post's room on the public namespace hears (`publicPostRoom`): the reply
+ * count anybody reading the post is shown, and never who replied.
+ */
+function publicRepliedPayload(payload: PostEngagementCountsPayload): PublicPostRepliedPayload {
+  return {
+    postId: payload.postId,
+    ...(payload.repliesCount !== undefined ? { repliesCount: payload.repliesCount } : {}),
+    ...(payload.originReplies ? { originReplies: true } : {}),
+    timestamp: payload.timestamp,
+  };
 }
 
 /**
@@ -128,6 +150,14 @@ export async function broadcastPostEngagement(input: BroadcastPostEngagementInpu
 
   const room = io.to(postEngagementRoom(input.postId));
   room.emit(input.event, payload);
+  // Readers with no session hear the replies of a public post too (only a public post's room
+  // exists there: `services/events/PublicPostRooms.ts`).
+  // Asked again now: a post made private after a reader joined says nothing more there.
+  if (input.event === POST_ENGAGEMENT_EVENTS.REPLIED && (await isPublicPost(input.postId))) {
+    io.of(PUBLIC_REALTIME_NAMESPACE)
+      .to(publicPostRoom(input.postId))
+      .emit(PUBLIC_POST_ROOM_EVENTS.REPLIED, publicRepliedPayload(payload));
+  }
   // Clients shipped before the rename listen for the old event names.
   const legacy = LEGACY_EVENT_ALIAS[input.event];
   if (legacy) room.emit(legacy, payload);

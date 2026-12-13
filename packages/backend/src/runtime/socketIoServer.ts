@@ -131,9 +131,9 @@ export function createSocketNamespaces(
    * — is documented with `PUBLIC_REALTIME_NAMESPACE` in `@mention/shared-types`.
    * Read it before adding an event.
    *
-   * There are no rooms here and no inbound message handlers, deliberately: with no
-   * `socket.user.id` to derive a room from, any room key would have to come from
-   * client input, which is exactly the shape this codebase forbids.
+   * Its only rooms are PUBLIC posts' (`services/events/PublicPostRooms.ts`): the
+   * key comes from client input, so a join waits for the post's read gate to answer
+   * yes for an anonymous reader, and is bounded per socket and per address.
    */
   const publicNamespace = io.of(PUBLIC_REALTIME_NAMESPACE);
 

@@ -17,9 +17,12 @@
  * definition**: the exact same bytes would be served to an anonymous HTTP
  * request. Concretely, an event qualifies only when ALL of these hold.
  *
- * 1. It is a **broadcast to everyone**. There are no rooms on this namespace,
- *    and there never will be — a room key would have to come from client input,
- *    and rooms must derive from `socket.user.id`, which does not exist here.
+ * 1. It is a **broadcast to everyone**, or to the room of ONE public post
+ *    ({@link publicPostRoom}). That room is the only one here: its key comes from
+ *    client input, so the server joins it only after the post's own read gate
+ *    answers yes for an anonymous reader (a PUBLIC, published post), and the
+ *    joins are bounded per socket and per address. Nothing scoped to a person —
+ *    a user id, a follow, a private or followers-only post — is ever a room here.
  * 2. It carries **no viewer-scoped data**. Not a user id, not a count that
  *    differs per viewer, not anything gated by follow/block/visibility.
  * 3. It is a **notice, not a payload**: enough to say "refetch", nothing more.
@@ -61,6 +64,32 @@ export const PUBLIC_REALTIME_EVENTS = {
    */
   FAIRCOIN_UPDATED: 'faircoin:updated',
 } as const;
+
+/**
+ * A PUBLIC post's room on {@link PUBLIC_REALTIME_NAMESPACE}, for readers with no session:
+ * joined with `joinPost <id>` and left with `leavePost <id>`, as the signed-in rooms are.
+ * It hears only {@link PUBLIC_POST_ROOM_EVENTS}.
+ */
+export const publicPostRoom = (postId: string): string => `public-post:${postId}`;
+
+/**
+ * Server → a public post's room. `post:replied` (a {@link PublicPostRepliedPayload}): the
+ * post's replies changed, with the reply count anybody reading the post is shown. A
+ * notice: the reader reads `GET /feed/replies/:id` again.
+ */
+export const PUBLIC_POST_ROOM_EVENTS = {
+  REPLIED: 'post:replied',
+} as const;
+
+/** Payload of {@link PUBLIC_POST_ROOM_EVENTS.REPLIED}: never who replied. */
+export interface PublicPostRepliedPayload {
+  postId: string;
+  /** Absent when the author hides the count. */
+  repliesCount?: number;
+  /** The replies its origin lists were just copied here (`PostEngagementCountsPayload.originReplies`). */
+  originReplies?: boolean;
+  timestamp: string;
+}
 
 /** Payload of {@link PUBLIC_REALTIME_EVENTS.FAIRCOIN_UPDATED}. */
 export interface FaircoinUpdatedPayload {
@@ -155,6 +184,12 @@ export interface PostEngagementCountsPayload {
   savesCount?: number;
   /** Oxy user id of whoever acted; omitted for actions that are not public. */
   actorId?: string;
+  /**
+   * On `post:replied`: the replies the post's origin lists were just copied here (an imported
+   * post, `connectors/remoteRepliesImport.ts`). A thread on screen reads its replies again, so
+   * the new ones land in their place in its order.
+   */
+  originReplies?: boolean;
   /** ISO timestamp of the write. */
   timestamp: string;
 }
