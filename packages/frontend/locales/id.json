@@ -5079,5 +5079,9 @@
     "digits": "Angka dan simbol",
     "accents": "Huruf beraksen",
     "space": "Spasi"
+  },
+  "getTheApp": {
+    "scan": "Pindai untuk mendapatkan aplikasinya",
+    "title": "Dapatkan aplikasinya"
   }
 }
