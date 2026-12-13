@@ -1,0 +1,133 @@
+---
+title: Mention Watch for TV
+description: How Mention's Android TV app is built, and its checklist against Instagram for TV, the reference it must match.
+order: 6
+---
+
+# Mention Watch for TV
+
+Mention's Android TV app is the same Bloom app as the phone's, compiled with
+`bloom build android --tv`. A screen gets its TV layout from a `.tv.bloom`
+alternative beside it, and only the routes in `bloom.json` → `app.tv.routes`
+ship on TV. Everything a TV app does on its own belongs to Bloom, so every
+Bloom app gets it:
+
+- Bloom: the rail (`TVShell`), focus, the D-pad, overscan, the player's chrome,
+  the on-screen keyboard and the screensaver.
+- Mention: what's on the screen.
+
+Mention keeps its own words and look: the brand, **Replies** (never
+Comments), Bloom's tokens and one Surface, and no shadows.
+
+## The reference: Instagram for TV
+
+The app matches Instagram for TV (`com.instagram.airwave`) in behaviour,
+measured on a 960×540 dp screen on 2026-12-13. Sizes are in dp, times in ms.
+The checklist below is the definition of done; each row is ✓ done, ½ partial
+or ✗ gap. Update it in the same commit as the change.
+
+### Home
+
+| Instagram for TV | Mention | Status |
+| --- | --- | --- |
+| Wordmark centred on top, scrolls away with the page | `MentionMark`, animated while the shelves load | ✓ |
+| Titled shelves: 174×264 portrait and 267×150 landscape cards, 7 apart | Clips 173 wide (2:3), videos 268 wide, `.sm` apart, BloomUI `MediaCard` | ✓ |
+| Continue watching, with progress | Continue watching from the watch history | ✓ |
+| "Browse saved" tile at the end of Continue watching | — | ✗ |
+| Focused card: ~1 dp ring with a ~1 dp gap, scale 1.05 over ~230 | Bloom `FocusLook` | ✓ |
+| After ~870 on a card, a muted preview replaces the thumbnail | — | ✗ |
+| A row scrolls only enough to keep the card ~9 inside the edge (~150) | `LocalRowBringIntoView` (least scroll) | ✓ |
+| Up/Down to the nearest card; a row you come back to keeps its card | It keeps its card, but a new row starts at its first card | ½ |
+| Partly visible shelves dimmed to ~60 % | — | ✗ |
+| Back: later card → the row's first card → the rail → "Exit?" dialog | Back leaves the app | ✗ |
+| Exit dialog 326×263: Keep watching / Gallery / Exit | Keep watching / Screensaver / Exit | ✗ |
+| Long-press on a card opens the player | — | ✗ |
+
+### Rail
+
+| Instagram for TV | Mention | Status |
+| --- | --- | --- |
+| Collapsed: 66 wide, icons 48 apart 51; the current one marked by a 2-wide bar | `TVShell`; ~96 wide | ½ |
+| Order: profiles, Search, Home, Friends, Saved, Profile; Settings at the foot | Search, Home, Following, Saved, Profile; Settings at the foot | ✓ |
+| Opens as a ~249 drawer over the page under a ~90 % scrim, focus on the current item | Drawer 216 over a 60 % scrim | ½ |
+| One ~200 morph: the focus pill grows from the icon, labels fade in | One morph on Bloom's `expand` (~300) | ½ |
+| Up/Down only moves; Centre switches; Right closes back to where you were | Same | ✓ |
+
+### Player
+
+| Instagram for TV | Mention | Status |
+| --- | --- | --- |
+| Video over a blurred ambient background from the video | Blurred poster behind the player | ✓ |
+| 9:16 video with ~8 corners | Full height, square corners | ✗ |
+| Shelf name top-left | — | ✗ |
+| Author, audio line and 2-line caption bottom-left | Author and caption | ✓ |
+| Actions bottom-right: Like, Replies, Repost, Share, Save, with counts | — | ✗ |
+| Focus starts on the scrubber; Left/Right seek ±5 s; Up to the actions | Focus on the picture; ±10 s | ✗ |
+| Down = next video, Up = previous, a ~70 slide carrying each info block | — | ✗ |
+| Caption focused: expands into a scrollable box with the age | — | ✗ |
+| Author focused, Centre: a card with Watch reels / Go to profile / Follow | — | ✗ |
+| Chrome fades in ~300 on a key, hides ~4.5 s after the last with a ~1 s fade | Bloom `TvPlayerChrome` | ✓ |
+| Opening: home darkens ~70, video cuts in ~125, then the ambient | — | ✗ |
+| Back: to the scrubber first, then out with the ambient fading ~150 | Back pops at once | ½ |
+| At the end a video loops once, then the next one plays | — | ✗ |
+
+### Channel (profile)
+
+| Instagram for TV | Mention | Status |
+| --- | --- | --- |
+| Full screen, no rail, on a gradient of the account's colour | Same | ✓ |
+| Handle large, name, bio, "N followers · N following · N posts", Follow, ~110 avatar | Same (counts missing for federated accounts) | ½ |
+| Pill tabs that switch on focus | Pill tabs that switch on Centre | ½ |
+| 6-column grid of 123×184 | `TVVideoGrid`: 6 clips or 4 videos wide | ✓ |
+| Focus starts on the video you came from | First tile | ✗ |
+| Up from the grid: tab → Follow → stats → bio; Centre on the bio expands it | — | ✗ |
+| Centre on the stats: a followers / following panel | — | ✗ |
+| More (…): Report, Block | — | ✗ |
+| Back: the first tile, then out | Out | ✗ |
+| A skeleton fades in ~150 until the channel loads | Skeleton tiles | ½ |
+
+### Search
+
+| Instagram for TV | Mention | Status |
+| --- | --- | --- |
+| Bar on top; a 7-column on-screen keyboard (Delete, Clear, 123?, Space, Search) | Bloom `TVKeyboard` (in progress) | ½ |
+| Recent searches as chips beside it, live suggestions while typing | In progress | ½ |
+| Down to a results grid; the bar stays, the keyboard scrolls away | In progress | ½ |
+| Back: grid → first key → rail | — | ✗ |
+| Signed out | Search is the TV's sign-in (Mention's search needs an account) | ✓ |
+
+### Following and Saved
+
+| Instagram for TV | Mention | Status |
+| --- | --- | --- |
+| Friends: a stories row (86 rings), then "From people you follow" cards | Following: a grid of videos | ½ |
+| Saved: Collections (178 squares), then a grid of saved videos | Saved: a grid of saved videos | ½ |
+
+### Settings
+
+| Instagram for TV | Mention | Status |
+| --- | --- | --- |
+| Two panes: the list, and the page of the row in focus | Same: Account, Language, Playback, Watch history, About, Sign out | ✓ |
+| Gallery: its source, Start / Reset | Screensaver: on or off | ✗ |
+| Log out asks first | Sign out asks first | ✓ |
+
+### Screensaver (Instagram's Gallery)
+
+| Instagram for TV | Mention | Status |
+| --- | --- | --- |
+| Starts after idle, in the app | Bloom's screensaver, `idle` 240 s | ½ |
+| A carousel of photos, ~600×400, dimmed neighbours peeking | Photos from the `photos` feed | ✗ |
+| The author on each photo | The author, dimmed | ✗ |
+| Logo and clock bottom-left; Left/Right browse; ~15 s per photo | Mark and clock; UP shows the clock and a progress line | ✗ |
+| Near black and burn-in safe | `.burnInDrift()` | ½ |
+
+### Not observed in Instagram for TV
+
+- An "Explore more" shelf in the player.
+- How the player settles on the next or previous video.
+- Loading and error states other than the profile's skeleton.
+
+## Building
+
+- **Build:** `bloom build android --tv`. A TV APK is debug-signed (`org.mention.app.dev`), built for arm64-v8a and armeabi-v7a, and points at the production API.
+- **Play:** the TV release goes to the Play track `tv:beta`, and never without the owner's go.
