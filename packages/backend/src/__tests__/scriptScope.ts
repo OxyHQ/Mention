@@ -225,6 +225,13 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
       'only ever asks whether the items it was handed are already held. The suite mints a fresh ' +
       'handle per test, so every key it looks up names statuses no other file has seeded.',
   },
+  pruneCatalogAccountFiles: {
+    scope: 'caller-scoped',
+    reason:
+      'The suite imports only the pure unusedFiles decision helper and never reaches the ' +
+      'database; the script itself reads every post_films row (a handful) and the post_media ' +
+      'rows of the file ids Oxy listed for @mention.',
+  },
   importTelegramChannelExport: {
     scope: 'caller-scoped',
     reason:
