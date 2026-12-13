@@ -13,7 +13,7 @@ import { getServiceOxyClient } from '../../../utils/oxyHelpers';
 import { logger } from '../../../utils/logger';
 import { pdsAccountPassword } from './accountPassword';
 import { handleForLabel, handleLabelCandidate } from './handles';
-import { oxyRotationKey, registerWithOxy } from './oxyIdentity';
+import { LinkedBlueskyAccount, oxyRotationKey, registerWithOxy } from './oxyIdentity';
 import { PdsError, pdsClient } from './pdsClient';
 import { forgetAccessToken } from './sessions';
 import { PROVISIONAL_HANDLE_DOMAIN } from './settings';
@@ -31,11 +31,17 @@ import { PROVISIONAL_HANDLE_DOMAIN } from './settings';
 const MAX_HANDLE_ATTEMPTS = 50;
 
 /** Why an account was not enrolled. */
-export type EnrollRefusal = 'sharing_off' | 'no_username' | 'no_handle' | 'unavailable';
+export type EnrollRefusal =
+  | 'sharing_off'
+  | 'no_username'
+  | 'no_handle'
+  | 'unavailable'
+  | 'linked_bluesky';
 
 /**
  * Enroll the user: claim their handle and leave the account `provisioning`.
- * Only a local account that shares (`fediverseSharing` not off) is enrolled.
+ * Only a local account that shares (`fediverseSharing` not off) and has not
+ * linked its own Bluesky account is enrolled.
  */
 export async function enrollAccount(
   oxyUserId: string,
@@ -50,6 +56,15 @@ export async function enrollAccount(
   const user = await getServiceOxyClient().users.get(oxyUserId, { cache: false });
   const username = user?.username?.trim();
   if (!username || username.includes('@')) return { enrolled: false, reason: 'no_username' };
+
+  // Oxy creates the rotation key now, and refuses someone who linked their own
+  // Bluesky account: they migrate it instead of getting a duplicate (phase 2).
+  try {
+    await oxyRotationKey(oxyUserId);
+  } catch (error) {
+    if (error instanceof LinkedBlueskyAccount) return { enrolled: false, reason: 'linked_bluesky' };
+    throw error;
+  }
 
   for (let attempt = 1; attempt <= MAX_HANDLE_ATTEMPTS; attempt++) {
     const label = handleLabelCandidate(username, attempt);

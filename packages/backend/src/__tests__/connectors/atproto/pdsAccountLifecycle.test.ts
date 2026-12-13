@@ -47,7 +47,10 @@ vi.mock('../../../connectors/atproto/pds/accountPassword', () => ({
 }));
 
 const oxy = { oxyRotationKey: vi.fn(async () => 'did:key:zQ3shOxy'), registerWithOxy: vi.fn() };
-vi.mock('../../../connectors/atproto/pds/oxyIdentity', () => ({
+vi.mock('../../../connectors/atproto/pds/oxyIdentity', async (importOriginal) => ({
+  LinkedBlueskyAccount: (
+    await importOriginal<typeof import('../../../connectors/atproto/pds/oxyIdentity')>()
+  ).LinkedBlueskyAccount,
   oxyRotationKey: (id: string) => oxy.oxyRotationKey(id),
   registerWithOxy: (...args: unknown[]) => oxy.registerWithOxy(...args),
 }));
@@ -94,6 +97,13 @@ describe('enrollAccount', () => {
       enrolled: true,
       handle: 'some-one-2.mention.earth',
     });
+  });
+
+  it('skips someone who linked their own Bluesky account: they migrate it instead', async () => {
+    const { LinkedBlueskyAccount } = await import('../../../connectors/atproto/pds/oxyIdentity');
+    oxy.oxyRotationKey.mockRejectedValueOnce(new LinkedBlueskyAccount());
+    expect(await enrollAccount('u1')).toEqual({ enrolled: false, reason: 'linked_bluesky' });
+    expect(rows.size).toBe(0);
   });
 
   it('enrolls nobody whose sharing is off, or while Oxy cannot say', async () => {
