@@ -1298,8 +1298,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "Адрес API",
       "systemInfo": "Системная информация",
-      "title": "О приложении",
-      "unknown": "Неизвестно"
+      "title": "О приложении"
     },
     "sections": {
       "supportFeedback": "Поддержка и отзывы"

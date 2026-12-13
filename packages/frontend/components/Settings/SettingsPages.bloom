@@ -635,12 +635,12 @@ public struct AboutSettingsPage: View {
           .value("\(Bundle.main.build)")
           GroupedSectionItem(String(localized: "settings.aboutMention.platform", defaultValue: "Platform"))
           .value(aboutPlatformName)
-          // The Oxy SDK's App information (`afterClose { showBottomSheet("AppInfo") }`): the settings close first. Its version is
-          // the build's `oxyVersion`, which this app does not carry: the original's fallback.
+          // The Oxy SDK's App information (`afterClose { showBottomSheet("AppInfo") }`): the settings close first. Its version is the
+          // one of OxyServices this build was made with (`OXY_SERVICES_VERSION`).
           GroupedSectionItem(String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"))
           .wrapControl()
           .trailing(
-            rowButton(String(localized: "settings.aboutMention.unknown", defaultValue: "Unknown"), label: String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"), action: {
+            rowButton(OXY_SERVICES_VERSION, label: String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"), action: {
               mentionSettings.close()
               MentionSession.shared.account.showScreen("AppInfo")
             }),

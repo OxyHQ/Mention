@@ -1256,8 +1256,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API 地址",
       "systemInfo": "系统信息",
-      "title": "关于",
-      "unknown": "未知"
+      "title": "关于"
     },
     "sections": {
       "supportFeedback": "支持与反馈"

@@ -1256,8 +1256,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API URL",
       "systemInfo": "システム情報",
-      "title": "概要",
-      "unknown": "不明"
+      "title": "概要"
     },
     "sections": {
       "supportFeedback": "サポートとフィードバック"

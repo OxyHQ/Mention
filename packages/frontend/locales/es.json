@@ -1277,8 +1277,7 @@
       "oxySDK": "SDK de Oxy",
       "apiUrl": "URL de la API",
       "systemInfo": "Información del sistema",
-      "title": "Acerca de",
-      "unknown": "Desconocido"
+      "title": "Acerca de"
     },
     "sections": {
       "supportFeedback": "Soporte y comentarios"

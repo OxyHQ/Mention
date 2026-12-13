@@ -1256,8 +1256,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API URL",
       "systemInfo": "সিস্টেমের তথ্য",
-      "title": "সম্পর্কে",
-      "unknown": "অজানা"
+      "title": "সম্পর্কে"
     },
     "sections": {
       "supportFeedback": "সহায়তা ও মতামত"

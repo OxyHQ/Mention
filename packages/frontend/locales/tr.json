@@ -1256,8 +1256,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API adresi",
       "systemInfo": "Sistem bilgileri",
-      "title": "Hakkında",
-      "unknown": "Bilinmiyor"
+      "title": "Hakkında"
     },
     "sections": {
       "supportFeedback": "Destek ve geri bildirim"

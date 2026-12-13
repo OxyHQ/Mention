@@ -1340,8 +1340,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "عنوان واجهة البرمجة",
       "systemInfo": "معلومات النظام",
-      "title": "حول",
-      "unknown": "غير معروف"
+      "title": "حول"
     },
     "sections": {
       "supportFeedback": "الدعم والملاحظات"

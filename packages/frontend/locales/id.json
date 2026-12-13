@@ -1256,8 +1256,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "URL API",
       "systemInfo": "Informasi sistem",
-      "title": "Tentang",
-      "unknown": "Tidak diketahui"
+      "title": "Tentang"
     },
     "sections": {
       "supportFeedback": "Dukungan & Masukan"
