@@ -43,7 +43,7 @@ public func settingsPageGroups() -> [SettingsDialogGroup] {
         settingsPage("edit-profile", .edit),
         settingsPage("commerce", .shoppingBag3),
         settingsPage("privacy", .eyeOff),
-        settingsPage("notifications", .notification3),
+        settingsPage("notifications", .bell),
         settingsPage("fediverse", .earth),
         settingsPage("connected-ai", .sparkling),
       ],
