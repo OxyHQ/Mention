@@ -1847,6 +1847,17 @@ export interface ReplyFeedItem extends HydratedPost {
 }
 
 /**
+ * Beside the `items` of `GET /feed/replies/:parentId` for a post imported from another network: Mention
+ * is copying the replies its origin lists under it (`importing`), or could not just now (`failed`; reading
+ * the replies again retries). Absent otherwise, and then an empty list means no replies.
+ */
+export interface ReplyFeedOrigin {
+  status: 'importing' | 'failed';
+  /** The network the replies are read from. */
+  network: 'bluesky';
+}
+
+/**
  * One private-mention conversation in `GET /posts/private-mentions`: the direct
  * posts the viewer wrote or was sent, grouped by thread root. Open it with the
  * ordinary thread reads (`GET /posts/:rootId`, `GET /feed/replies/:rootId`),

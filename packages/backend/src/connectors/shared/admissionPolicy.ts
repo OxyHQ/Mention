@@ -7,7 +7,7 @@
  *    signed-in person opened, and the context of a conversation (a reply's
  *    ancestors, a quoted post, a reposted original).
  *  - **What syncs on its own is on probation**, for an account no local user
- *    follows: at most {@link PROBATION_POST_LIMIT} of its posts per read (a
+ *    follows (and so are a post's replies read from its origin): at most {@link PROBATION_POST_LIMIT} of its posts per read (a
  *    history walk is one read), each judged by the quality judge
  *    (`services/quality/judge.ts`), and a mention inside it creates no account.
  *
@@ -47,13 +47,20 @@ export type ImportOrigin =
   /** A custom feed's output (a Bluesky feed generator), read for its viewer. */
   | 'custom_feed'
   /** A profile opened by somebody who is not signed in. */
-  | 'anonymous_profile';
+  | 'anonymous_profile'
+  /**
+   * The replies a post's own network lists under it, read when somebody opens
+   * the post (`connectors/remoteRepliesImport.ts`). Strangers' replies are where
+   * spam lives, so they are on probation whoever opened the post.
+   */
+  | 'thread_replies';
 
 /** What syncs on its own. Every other origin is a request, or the context of one. */
 const AUTOMATIC_ORIGINS: ReadonlySet<ImportOrigin> = new Set<ImportOrigin>([
   'discovery_backfill',
   'custom_feed',
   'anonymous_profile',
+  'thread_replies',
 ]);
 
 /**

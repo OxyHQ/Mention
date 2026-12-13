@@ -12,6 +12,7 @@
 
 import Core
 import Feed
+import LiveUpdates
 import Media
 import Post
 import Profile
@@ -68,6 +69,8 @@ public struct VideoComments: View {
   private let preferences = ThreadPreferences.shared
   @State private var model = FeedModel(feedType: FeedType.replies)
   @State private var marks = CommentMarks()
+  /// The post's replies at their origin, as the first page said (`OriginReplies`).
+  @State private var originReplies = OriginReplies()
   /// The reply the reader is answering, none for the post.
   @State private var replyingTo: HydratedPost? = none
 
@@ -79,11 +82,31 @@ public struct VideoComments: View {
     let sort = preferences.sortOrder.api
     let nested = preferences.treeView
     let known = marks
+    let origin = originReplies
     return { cursor in
       let page = try await repliesFeedPage(client, id, after: cursor, sort: sort, nested: nested)
       known.read(page, first: cursor == none)
+      if cursor == none { origin.read(page.origin) }
       return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
     }
+  }
+
+  /// What the origin's replies are waited on by: the post's room's `post:replied` (signed in), and each first page that still says
+  /// they are being copied (the signed-out reader's only signal).
+  func originLiveKey() -> String { "\(post.id)#\(MentionLive.shared.replied[post.id] ?? 0)" }
+
+  func originPollKey() -> String { originReplies.pending ? "importing#\(originReplies.reads)" : "" }
+
+  /// The room said the replies changed while they were being copied: read them again now, the rows kept.
+  func originChanged() async {
+    if originReplies.importing { await model.reload(read(), keepRows: true) }
+  }
+
+  /// Still being copied: read again after a pause, the rows kept.
+  func originPending() async {
+    guard originReplies.pending else { return }
+    do { try await sleep(for: .milliseconds(OriginReplies.pollMilliseconds)) } catch { return }
+    if originReplies.importing { await model.reload(read(), keepRows: true) }
   }
 
   func reload() async {
@@ -185,6 +208,7 @@ public struct VideoComments: View {
           failure: model.failure,
           type: FeedType.replies,
           isThread: true,
+          origin: originReplies.status,
           onRetry: { await model.reload(read()) },
         )
       } else {
@@ -265,5 +289,8 @@ public struct VideoComments: View {
     .frame(width: .full)
     .when(!inline) { v in v.frame(height: .full) }
     .task(id: key()) { await reload() }
+    // An imported post's replies copied from their origin while the comments are open: the list follows (`OriginReplies`).
+    .task(id: originLiveKey()) { await originChanged() }
+    .task(id: originPollKey()) { await originPending() }
   }
 }

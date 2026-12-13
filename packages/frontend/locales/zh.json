@@ -2531,6 +2531,16 @@
         "title": "还没有回复",
         "subtitle": "来第一个回复吧！"
       },
+      "origin": {
+        "importing": {
+          "title": "正在从 Bluesky 加载回复",
+          "subtitle": "稍后会显示在这里。"
+        },
+        "failed": {
+          "title": "无法从 Bluesky 加载回复",
+          "subtitle": "回复在 Bluesky 上。请稍后重试。"
+        }
+      },
       "likes": {
         "title": "还没有点赞",
         "subtitle": "你点赞的帖子会显示在这里。"

@@ -185,6 +185,17 @@ const DEFINITIONS = {
     maxSeries: 256,
   },
   /**
+   * One count per read of a post's replies at its origin
+   * (`connectors/remoteRepliesImport.ts`): `page` is `first` or `next`, `result`
+   * what answered (`ok`, a failure, or the budget that refused it).
+   */
+  federation_origin_replies_total: {
+    kind: 'counter',
+    help: 'Reads of an imported post replies at its origin, by page and what answered',
+    labelNames: ['page', 'result'],
+    maxSeries: 64,
+  },
+  /**
    * The post itself, looked at while its lists are read: `check` is what the
    * origin answered, `delete` and `edit` what was (or in shadow would be) done.
    */

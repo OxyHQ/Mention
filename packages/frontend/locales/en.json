@@ -2531,6 +2531,16 @@
         "title": "No replies yet",
         "subtitle": "Be the first to reply!"
       },
+      "origin": {
+        "importing": {
+          "title": "Loading replies from Bluesky",
+          "subtitle": "They’ll appear here in a moment."
+        },
+        "failed": {
+          "title": "Couldn’t load replies from Bluesky",
+          "subtitle": "Its replies are on Bluesky. Try again in a moment."
+        }
+      },
       "likes": {
         "title": "No likes yet",
         "subtitle": "Liked posts will show up here."

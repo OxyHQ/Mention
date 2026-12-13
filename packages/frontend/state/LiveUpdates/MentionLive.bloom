@@ -57,6 +57,9 @@ public final class MentionLive {
   public private(set) var followingGeneration: Int = 0
   /// One more for each `feed:updated` of For You: a Deck column of any other feed reads itself again when it updates live.
   public private(set) var forYouGeneration: Int = 0
+  /// One more for each `post:replied` of a post, by its id: a thread waiting on its origin's replies (`OriginReplies`) reads them
+  /// again the moment Mention has copied them.
+  public private(set) var replied: [String: Int] = [:]
   /// Whether each person watched is online, as their last `user:presence` said (`usePresence`); none until it has.
   public private(set) var presence: [String: Bool] = [:]
   /// The connection to Mention's server, the app's one.
@@ -89,6 +92,7 @@ public final class MentionLive {
     for event in MENTION_ENGAGEMENT_EVENTS {
       stops.append(socket.on(event) { data in self.engaged(data) })
     }
+    stops.append(socket.on("post:replied") { data in self.repliesChanged(data) })
     stops.append(socket.on("feed:updated") { data in
       let type = data["type"]?.string
       if type == "following" { self.followingGeneration += 1 }
@@ -107,6 +111,12 @@ public final class MentionLive {
     for (field, value) in mentionEngagementCounts(data) {
       _ = counters.set(id, field, value, version: version)
     }
+  }
+
+  /// A `post:replied`: the post's replies changed (a reply written, or its origin's replies copied).
+  public func repliesChanged(_ data: JSONValue) {
+    guard let id = data["postId"]?.string else { return }
+    replied[id] = (replied[id] ?? 0) + 1
   }
 
   /// The post's room while its actions are on screen and someone is signed in (the room is the signed-in namespace's), after a

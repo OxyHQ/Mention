@@ -180,6 +180,13 @@ whatever the sort, leaves it out of every later page, and marks items
 `pinned: true` and `creatorHeart: true`. Both go with either post
 (`post_reply_pins`, `post_creator_hearts`, `ON DELETE CASCADE`).
 
+For a post imported from Bluesky, `GET /feed/replies/:parentId` also copies the
+replies Bluesky lists under it ([federation behaviors](./federation-behaviors.md#a-remote-posts-replies-connectorsremoterepliesimportts)).
+While they are being copied, or could not be just now, the answer carries
+`origin: { status: 'importing' | 'failed', network: 'bluesky' }` beside `items`
+(`ReplyFeedOrigin`), and an empty list then means "not here yet", not "no
+replies". A signed-in reader's later page waits up to 8 s for the next ones.
+
 Post `content.sources` cite HTTP or HTTPS documents, with optional titles and
 at most five sources per post. Nonempty malformed URLs and other schemes return
 `400`; explicit HTTP(S) localhost and IP-literal URLs remain accepted. Thread

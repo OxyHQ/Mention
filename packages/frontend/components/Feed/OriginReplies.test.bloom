@@ -1,0 +1,25 @@
+import Feed
+
+test("an imported post's replies being copied: the screen waits, reads again, and stops after its last read") {
+  let origin = OriginReplies()
+  #expect(!origin.importing)
+  #expect(!origin.pending)
+  origin.read("importing")
+  #expect(origin.importing)
+  #expect(origin.pending)
+  #expect(origin.reads == 1)
+  for _ in 1..<OriginReplies.maxReads { origin.read("importing") }
+  #expect(origin.importing)
+  #expect(!origin.pending)
+}
+
+test("a first page with no word of the origin is the whole answer") {
+  let origin = OriginReplies()
+  origin.read("importing")
+  origin.read(none)
+  #expect(origin.status == none)
+  #expect(!origin.importing)
+  origin.read("failed")
+  #expect(origin.status == "failed")
+  #expect(!origin.pending)
+}

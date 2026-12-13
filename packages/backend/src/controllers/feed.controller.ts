@@ -45,6 +45,11 @@ import { hydrationOptionsFor } from '../utils/hydrationOptions';
 import { requestLanguageCandidates, type RequestLanguages } from '../utils/viewerLanguage';
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
 import { loadCreatorHearts, loadPinnedReplyId } from '../services/posts/replyHighlights';
+import {
+  importNextOriginReplies,
+  type OriginRepliesNotice,
+  originRepliesForFirstPage,
+} from '../connectors/remoteRepliesImport';
 import { loadUserSettings } from '../db/userProfile/userSettingsRepository';
 import {
   checkFollowAccess,
@@ -1115,10 +1120,24 @@ class FeedController {
         if (keyset) conditions.push(keyset);
       }
 
-      const page = await findPostRecords(and(...conditions), {
-        orderBy,
-        limit: limit + 1,
-      });
+      const readPage = () => findPostRecords(and(...conditions), { orderBy, limit: limit + 1 });
+      // An imported post's replies at its origin (`connectors/remoteRepliesImport.ts`): the first
+      // page starts copying them and never waits; a signed-in reader who reached the end of those
+      // held here waits for the next ones (a signed-out cursor never gets this far). A crawler's read
+      // asks the origin nothing.
+      const crawler = profileViewerOf(req).crawler;
+      let page: PostRecord[];
+      let origin: OriginRepliesNotice | undefined;
+      [page, origin] = await Promise.all([
+        readPage(),
+        cursor === undefined && !crawler
+          ? originRepliesForFirstPage(parent, currentUserId)
+          : undefined,
+      ]);
+      if (cursor !== undefined && currentUserId && !crawler && page.length <= limit) {
+        origin = await importNextOriginReplies(parent, currentUserId);
+        if (origin) page = await readPage();
+      }
 
       const hasMore = page.length > limit;
       const slicedPosts = hasMore ? page.slice(0, limit) : page;
@@ -1195,14 +1214,27 @@ class FeedController {
         if (item.id === pinnedReplyId) item.pinned = true;
         if (hearted.has(item.id)) item.creatorHeart = true;
       }
-      const anchor = hasMore ? slicedPosts[slicedPosts.length - 1] : undefined;
+      // A signed-in reader goes on past the replies held here while the origin lists more of them,
+      // or while the next of them are still being copied (the same cursor asks again).
+      const originMore =
+        currentUserId !== undefined &&
+        (origin?.more === true || (cursor !== undefined && origin?.origin?.status === 'importing'));
+      const more = hasMore || originMore;
+      const anchor = more ? slicedPosts[slicedPosts.length - 1] : undefined;
       const nextCursor = anchor
         ? sort === 'best'
           ? ScoreCursor.build(replyEngagementScore(anchor), anchor.id)
           : encodeChronoCursor(anchor.createdAt, anchor.id)
-        : undefined;
+        : more
+          ? cursor
+          : undefined;
 
-      return res.json({ items, hasMore, nextCursor });
+      return res.json({
+        items,
+        hasMore: nextCursor !== undefined,
+        nextCursor,
+        ...(origin?.origin ? { origin: origin.origin } : {}),
+      });
     } catch (error) {
       if (respondWithApiError(res, error)) return;
       logger.error('[getRepliesFeed] Error:', error);

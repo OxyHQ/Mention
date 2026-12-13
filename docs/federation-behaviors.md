@@ -803,8 +803,9 @@ goes away once `enforce` is the settled behaviour.
 
 `connectors/shared/admissionPolicy.ts` is one policy over every road a remote post is
 written through, for ActivityPub and Bluesky. It is keyed on why the import happens: the
-`FederationImportReason` the ledger records, or one of two values only the policy reads
-(`custom_feed`, `anonymous_profile`; the ledger's CHECK constraint has no value for them).
+`FederationImportReason` the ledger records, or one of three values only the policy reads
+(`custom_feed`, `anonymous_profile`, `thread_replies`; the ledger's CHECK constraint has no
+value for them, and only ActivityPub imports write the ledger).
 
 | Why                                                                 | Treated as               |
 | ------------------------------------------------------------------- | ------------------------ |
@@ -814,6 +815,7 @@ written through, for ActivityPub and Bluesky. It is keyed on why the import happ
 | `discovery_backfill` (ActivityPub walk, unfollowed Bluesky history) | automatic: probation     |
 | `custom_feed` (a Bluesky feed generator, read for its viewer)       | automatic: probation     |
 | `anonymous_profile` (a profile read by somebody signed out)         | automatic: probation     |
+| `thread_replies` (a post's replies at its origin, read on view)     | automatic: probation     |
 
 An automatic read of an account a local user follows (accepted outbound
 `federated_follows`, under either spelling of a bridged Bluesky account) passes like a
@@ -1036,6 +1038,55 @@ after composing. Ranking, floors, search filters, popular ordering, insights and
 `posts.stats_*` never see these totals. The likers list names the accounts
 Mention holds a like of, and then, under `FEDERATION_ORIGIN_PEOPLE`, the people
 the origin lists (below).
+
+## A remote post's replies (`connectors/remoteRepliesImport.ts`)
+
+Owner decision of 2026-12-12: opening an imported post copies the replies its origin lists
+under it, so the list matches the count. Bluesky posts (native, or through Bridgy Fed) only.
+
+- **When.** Any read of `GET /feed/replies/:id` (the post's page, Watch's and Clips'
+  replies), signed in or out; a known crawler's read starts nothing, and neither does a post
+  whose origin count (`post_origin_engagement.replies`) is no more than the replies held here.
+- **What.** One `app.bsky.feed.getPostThread` at depth 1 (`atproto/threadReplies.ts`), asked
+  once. It has no cursor: the AppView lists the direct replies it shows, in its order (195
+  of an 800-reply post, about 300 KB). The first page copies the first 25 of them not held
+  yet. A signed-in reader who reaches the end of what is held asks for the next 25 from where
+  the last read stopped (`origin:replies:v1:<postId>` in Redis, a day); a signed-out reader
+  sees the first page only, as on every list.
+- **Through the import.** Each reply goes through `importPostViews` like any Bluesky post: its
+  author's account is created as any import creates one, facets and labels are kept, media is
+  copied to Oxy, and it is indexed. Before that, a reply is left out when it is not a post view
+  (blocked, deleted), when Bluesky's moderation labelled it `!hide` or `!takedown`, when its
+  author is labelled `!hide`, `!takedown` or `!suspend`, and when its author is on a blocked
+  domain or is one of our own users bridged back (`isRefusedOriginPerson`). The rest is
+  admitted as `thread_replies`: probation for accounts nobody here follows (the quality judge,
+  20 posts per account per read, no account for a mention). A refused reply still moves the
+  pages on, so refusals never stall them.
+- **Never blocking the page.** The first page answers with what is held and
+  `origin: { status: 'importing' }`; the copy runs in the background and ends with a
+  `post:replied` to the post's room (the post's reply count), on which the app reads the
+  replies again. A reader without the room (signed out) reads again every 4 s, at most 8
+  times. A failure answers `failed`, and the app's empty state says the replies could not be
+  loaded from Bluesky, with Try again, instead of "No replies yet". A signed-in reader's later
+  page waits at most 8 s for the next replies; one still being copied answers `importing` with
+  the same cursor, and the next request finds it.
+- **Bounds**, the origin lists' `list` budget (`originEngagement/limits.ts`, table below): a
+  post's first page at most every 30 minutes (its claim), each later page once per 30 s, the
+  Bluesky list rate (14 requests a minute fleet-wide), 600 list reads an hour fleet-wide and 60
+  for one person (a signed-out read counts against nobody's), and the host backoffs. A 429 or
+  503 rests the AppView and gives the claim back; a network failure or an AppView 500 gives it
+  back so Try again reads again; a 4xx (the post is gone at its origin) keeps it. At most 4
+  copies run in one process. Without Redis nothing is read.
+- **The count stays the origin's.** `displayedEngagement.ts` shows the larger of Mention's and
+  the origin's count, as before.
+
+Metric: `federation_origin_replies_total` (`page`: `first` or `next`; `result`: `ok`, the
+failure, or the budget that refused it).
+
+**Not covered yet: ActivityPub.** A Mastodon `replies` collection lists only the replies from
+the post's own server (its first page, the author's self-replies), and an ActivityPub import
+records its reason in `federation_post_imports`, whose CHECK constraint would need a new value
+(a migration). Follow-up.
 
 ## Who liked or reposted an imported post (`connectors/originEngagement/people.ts`)
 

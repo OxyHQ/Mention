@@ -2531,6 +2531,16 @@
         "title": "Belum ada balasan",
         "subtitle": "Jadilah yang pertama membalas!"
       },
+      "origin": {
+        "importing": {
+          "title": "Memuat balasan dari Bluesky",
+          "subtitle": "Balasan akan muncul di sini sebentar lagi."
+        },
+        "failed": {
+          "title": "Tidak dapat memuat balasan dari Bluesky",
+          "subtitle": "Balasannya ada di Bluesky. Coba lagi sebentar lagi."
+        }
+      },
       "likes": {
         "title": "Belum ada suka",
         "subtitle": "Postingan yang kamu sukai akan muncul di sini."
