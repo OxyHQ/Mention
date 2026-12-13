@@ -23,14 +23,24 @@ import { enqueueMediaMetadataEnrich as enqueueJob } from '../../queue/producers'
  * BullMQ retry worker.
  */
 export async function patchPostMediaMetadata(postId: string): Promise<boolean> {
-  if (!postId) return false;
+  return (await refreshPostMediaMetadata(postId)).pending;
+}
+
+/**
+ * {@link patchPostMediaMetadata}, saying also whether anything was written: `pending` while Oxy has
+ * not finished a file, `written` when a facet or a caption set changed.
+ */
+export async function refreshPostMediaMetadata(
+  postId: string,
+): Promise<{ pending: boolean; written: boolean }> {
+  if (!postId) return { pending: false, written: false };
 
   const rows = await getDb()
     .select()
     .from(postMedia)
     .where(eq(postMedia.postId, postId))
     .orderBy(postMedia.position);
-  if (rows.length === 0) return false;
+  if (rows.length === 0) return { pending: false, written: false };
   // The tracks already stored for the videos, so an answer with none clears them.
   const storedCaptions = await findFileCaptions(
     getDb(),
@@ -66,6 +76,7 @@ export async function patchPostMediaMetadata(postId: string): Promise<boolean> {
     }
   }
 
+  let metadataChanged = false;
   if (mediaMetadataChanged(current, enriched)) {
     const writes = rows.flatMap((row, index) => {
       const previous = current[index];
@@ -82,11 +93,15 @@ export async function patchPostMediaMetadata(postId: string): Promise<boolean> {
       ];
     });
     const changed = await applyFileMediaMetadata(postMedia, writes);
-    if (changed.size && !captionsChanged) await invalidatePostDetailCache(postId);
+    metadataChanged = changed.size > 0;
+    if (metadataChanged && !captionsChanged) await invalidatePostDetailCache(postId);
   }
   if (captionsChanged) await invalidatePostDetailCache(postId);
 
-  return mediaMetadataService.needsOxyRetry(enriched);
+  return {
+    pending: mediaMetadataService.needsOxyRetry(enriched),
+    written: captionsChanged || metadataChanged,
+  };
 }
 
 /** Enqueue async metadata enrichment; returns false when Redis queue is unavailable. */

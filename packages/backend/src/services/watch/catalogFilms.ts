@@ -7,7 +7,7 @@
  * poster or logo. A title with no title logo of Mention's own is drawn as text.
  */
 
-import type { FilmKind, FilmLocalizedText } from '@mention/shared-types';
+import type { FilmCatalogStatus, FilmKind, FilmLocalizedText } from '@mention/shared-types';
 import type { FilmLicenseId } from './filmLicense';
 
 /** A frame of the film, by its time in seconds; `centerX` (0–1) is where a narrower crop centres. */
@@ -40,6 +40,11 @@ export interface CatalogFilmDefinition {
   allowedCountries: string[] | null;
   /** The hero's order (lowest first); null: never the hero. */
   featuredRank: number | null;
+  /**
+   * Its catalog status, only to change it: a new film is written `published` and an existing one
+   * keeps the status an operator gave it, unless this names one.
+   */
+  catalogStatus?: FilmCatalogStatus;
   /** The file Mention downloads and stores in the official account's Oxy Files. */
   /**
    * `master`: an editing master (ProRes), read where it is and re-encoded whole for streaming,

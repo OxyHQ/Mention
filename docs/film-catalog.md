@@ -259,7 +259,9 @@ and its credit on its page:
 
 A logo Mention ships is a PNG of `packages/backend/assets/film-logos/` (the build copies it into `dist/assets/`) named by the definition
 (`titleLogo('<file>', …)`, `asset`); the seed stores it in @mention's Oxy Files on the operator's request
-(deduplicated by content, so every run names the same file) and sets it as the film's title logo.
+(deduplicated by content, so every run names the same file) and sets it as the film's title logo. A
+plan uploads nothing: it takes the file stored for the logo's language as the asset's, and shows a
+change only for a language with none stored.
 
 ## Adding or changing a film
 
@@ -268,7 +270,7 @@ Films are defined in `packages/backend/src/services/watch/catalogFilms.ts` and w
 
 ```bash
 bun packages/backend/dist/src/scripts/seedCatalogFilms.js                                   # plan
-bun packages/backend/dist/src/scripts/seedCatalogFilms.js --apply=true --confirm=seedCatalogFilms [--slug=<slug>] --operator-oxy-user-id=<id>
+bun packages/backend/dist/src/scripts/seedCatalogFilms.js --apply=true --confirm=seedCatalogFilms [--slug=<slug>] [--only=<group>,…] --operator-oxy-user-id=<id>
 ```
 
 Oxy stores files in `@mention`'s Files only on the request of a person who operates it (ADR 0066:
@@ -285,10 +287,65 @@ plan run reports the check.
 For a new film it downloads the file (a source with non-square pixels is first re-encoded whole to
 square pixels at its own height), cuts the backdrop, the poster and the preview with ffmpeg (in the
 image), stores them in `@mention`'s Oxy Files (the large upload, acting for the account under Mention's
-declared `oxy:files`, ADR 0066), and writes the post and its film block in one transaction. For a film
-already there it rewrites the film block from the definition (words, credits, rights, countries, status,
-hero order) and refreshes the media's metadata; its files stay. Re-running it is safe.
+declared `oxy:files`, ADR 0066), and writes the post and its film block in one transaction, `published`
+unless the definition's `catalogStatus` says otherwise.
+
+For a film already there it compares the definition with the stored film block field by field
+(`packages/backend/src/scripts/lib/catalogFilmChanges.ts`) and writes only the fields that differ, then asks Oxy for its
+media's facts, which are written only where they changed; its files stay. A plan prints each change; an
+apply writes those changes and nothing else, so a second apply with nothing changed writes nothing and
+ends with `nothing to write: every film matches its definition`.
+
+```text
+[seedCatalogFilms] dry run: 1 film(s), only intro,subtitles
+pendatang: 3 change(s)
+  intro.introStart: null → 0
+  intro.introEnd: null → 25.8
+  subtitles.subtitles ~es.vtt: "…s sincero agradecimiento a todos los que contrib" (61277 chars) → "… los que contribuyeron a hacer este proyecto rea…" (61317 chars)
+[seedCatalogFilms] dry run, nothing written: 1 film(s) with 3 change(s), 0 to create, 0 unchanged, 0 skipped
+```
+
+A long text is shown around the first character where the two sides differ, with its length; a list
+by language or key (synopsis, subtitles, title logos, backdrop pool) item by item (`+` added, `-`
+removed, `~` changed).
+
+**Field groups.** `--only=<group>,…` limits a run to some groups of films already written: nothing
+outside them is read, fetched or written (no subtitle fetch without `subtitles`, no media refresh
+without `media`), and a film not written yet is skipped. Without `--only` a run takes every group.
+
+| Group       | Fields of the film block                                                                                                                                       |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `details`   | kind, title, synopsis, year, runtime, genres, age rating, sensitive content                                                                                    |
+| `credits`   | director, the attribution beside the player                                                                                                                    |
+| `rights`    | the license and what it allows, the rights record (source, licensor, notes), the non-monetized lock (only ever turned on), allowed countries                   |
+| `catalog`   | the hero's order (`featured_rank`); the catalog status only when the definition names one                                                                      |
+| `intro`     | `intro_start`, `intro_end`                                                                                                                                     |
+| `subtitles` | the tracks, fetched and converted                                                                                                                              |
+| `art`       | logo position, scale and ink, title logos, backdrop pool, the original title logo, files named by flag, and those files added to the post's media when missing |
+| `media`     | no column: Oxy's facts of the post's media (size, duration, the HLS stamp, captions)                                                                           |
+
+The flags that name files or artwork (`--title-logos`, `--backdrop-pool`, `--*-file-id`) are `art`, so
+`--only` must name it with them.
+
+**What an operator owns.** Mention has no editor for the catalog: outside the seed a film block changes
+only through the database, and the film's post through the post API as any post of `@mention` (its text,
+its media's alt text, its reply and quote settings, its deletion). The seed never overrides these:
+
+- `catalog_status`: written when a film is created, and on a film already there only when its
+  definition names a `catalogStatus`. A film an operator set to `draft` stays a draft.
+- the written permission (`permission_doc_url`, `permission_scope`) and the series fields (`series_id`,
+  `season_number`, `episode_number`): never written.
+- `non_monetized_lock`: only turned on, never off.
+- title logos and a backdrop pool a definition does not name, and the card art and other files set by
+  flag: left as they are.
+- the post: its text and settings are written only when the film is created; a run only adds a file
+  its media lacks.
+
+Every other field of the film block is the definition's: a change made to it by hand is shown by the
+next plan (old → new) and undone by the next apply that takes its group, so make it in
+`catalogFilms.ts` instead.
 
 For films already written, the GitHub workflow `run-catalog-films-seed.yml` runs it in production
-(`mode=dry_run` plans; `mode=apply` with `confirm_write=SEED CATALOG FILMS`; optional `slug`). It names
-no operator, so it is not the way to add a new film.
+(`mode=dry_run` plans; `mode=apply` with `confirm_write=SEED CATALOG FILMS`; optional `slug`; optional
+`only`, the field groups comma-separated, checked against the list above). It names no operator, so it
+is not the way to add a new film.

@@ -8,13 +8,18 @@
  * upload, which resumes and deduplicates by content), then writes the film's post (type `film`,
  * visibility `catalog`, the files as its media) and its film block (`post_films`) in one
  * transaction, and asks for the media's metadata (size, duration, the HLS ladder) as any video
- * post does. For a film already there it rewrites the film block's words, credits, rights and
- * countries from the definition and refreshes the media's metadata; its files stay.
+ * post does. For a film already there it compares the definition with the stored film block, field
+ * by field, and writes only what differs (`lib/catalogFilmChanges.ts`); a plan prints each change
+ * (old → new), and an apply with nothing changed writes nothing and says so. Its files stay, and its
+ * catalog status stays as an operator set it unless the definition names one.
  *
  * Runnable as a one-off task of the live service (it needs the database and Oxy):
- *   bun packages/backend/dist/src/scripts/seedCatalogFilms.js                       # plan: what it would do
+ *   bun packages/backend/dist/src/scripts/seedCatalogFilms.js                       # plan: what it would change
  *   bun packages/backend/dist/src/scripts/seedCatalogFilms.js --apply=true --confirm=seedCatalogFilms
  *   … --slug=pendatang                                                              # one film only
+ *   … --only=intro,subtitles             only these field groups (details, credits, rights, catalog, intro,
+ *                                        subtitles, art, media) of films already written; nothing else is
+ *                                        read, fetched or written, and a film not written yet is skipped
  *   … --operator-oxy-user-id=<id>        the person who operates @mention, on whose request the files are stored
  *   … --title-logos=<lang>:<id>:<title>,…   (with --slug) its official title logos, the original's first: they replace the
  *                                        definition's (the producer's own artwork, as published; never an adapted one)
@@ -41,7 +46,7 @@ import { insertPostRecord, loadPostRecord, replacePostContent } from '../db/post
 import { postFilms, type StoredFilmSubtitle } from '../db/schema/films';
 import {
   enqueueMediaMetadataEnrich,
-  patchPostMediaMetadata,
+  refreshPostMediaMetadata,
 } from '../services/media/mediaMetadataEnrichJob';
 import {
   CATALOG_FILMS,
@@ -60,6 +65,19 @@ import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
+import {
+  artFields,
+  definedFilmFields,
+  describeChange,
+  FILE_ROLES,
+  type FileRole,
+  type FilmFieldChange,
+  type FilmFieldScope,
+  filmChanges,
+  inScope,
+  parseOnlyArg,
+  plannedLogos,
+} from './lib/catalogFilmChanges';
 import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'seedCatalogFilms';
@@ -334,49 +352,6 @@ async function store(
   return result.file.id;
 }
 
-/**
- * The film block's words, credits, rights and countries, from its definition. A written permission
- * (`permissionDocUrl`, `permissionScope`) is never set here: it is private and stays as stored.
- */
-function filmFields(film: CatalogFilmDefinition) {
-  const license = FILM_LICENSES[film.licenseId];
-  return {
-    logoPosition: film.logoPosition ?? null,
-    logoScale: film.logoScale ?? null,
-    logoInk: film.logoInk ?? null,
-    kind: film.kind,
-    title: film.title,
-    synopsis: film.synopsis,
-    year: film.year,
-    runtimeMinutes: film.runtimeMinutes,
-    director: film.director,
-    genres: film.genres,
-    licenseId: film.licenseId,
-    licenseName: license.name,
-    licenseUrl: license.url,
-    sourceUrl: film.rights.sourceUrl,
-    attributionText: film.attribution,
-    rightsHolder: film.rights.licensor,
-    allowsCommercial: license.allowsCommercial,
-    allowsDerivatives: license.allowsDerivatives,
-    shareAlike: license.shareAlike,
-    ageRating: film.ageRating ?? null,
-    sensitiveContent: film.sensitiveContent ?? false,
-    introStart: film.intro?.startSec ?? null,
-    introEnd: film.intro?.endSec ?? null,
-    ...(film.nonMonetizedLock ? { nonMonetizedLock: true } : {}),
-    attribution: film.attribution,
-    rightsSourceUrl: film.rights.sourceUrl,
-    rightsLicensor: film.rights.licensor,
-    rightsLicense: license.name,
-    rightsNotes: film.rights.notes,
-    allowedCountries: film.allowedCountries,
-    federate: false,
-    catalogStatus: 'published' as const,
-    featuredRank: film.featuredRank,
-  };
-}
-
 /** One of a film's files in @mention's Oxy Files, as its post's media states it. */
 interface FilmFile {
   id: string;
@@ -541,7 +516,7 @@ async function writeFilmPost(
       cardLandscapeFileId: files.cardLandscape?.id ?? null,
       cardPortraitFileId: files.cardPortrait?.id ?? null,
       subtitles,
-      ...filmFields(film),
+      ...definedFilmFields(film, { creating: true }),
     });
     return post.id;
   });
@@ -590,33 +565,10 @@ async function createFilm(
   }
 }
 
-/** The roles a film's existing files are named for on the command line. */
-const FILE_ROLES = [
-  'video',
-  'poster',
-  'backdrop',
-  'trailer',
-  'logo',
-  'cardLandscape',
-  'cardPortrait',
-] as const;
-type FileRole = (typeof FILE_ROLES)[number];
-
 /** A role's flag: `--card-landscape-file-id`. */
 function fileFlag(role: FileRole) {
   return `${role.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}-file-id`;
 }
-
-/** The film block's column for a role. */
-const FILE_COLUMN = {
-  video: 'videoFileId',
-  poster: 'posterFileId',
-  backdrop: 'backdropFileId',
-  trailer: 'trailerFileId',
-  logo: 'titleLogoFileId',
-  cardLandscape: 'cardLandscapeFileId',
-  cardPortrait: 'cardPortraitFileId',
-} as const satisfies Record<FileRole, keyof typeof postFilms.$inferInsert>;
 
 /**
  * Files already in @mention's Oxy Files, by id: each read through Oxy (Mention's service read of a
@@ -761,79 +713,6 @@ async function definedArtwork(
 }
 
 /**
- * Sets a definition's title logos and backdrop pool on its film: each file added to its post's media
- * when it is not one of them yet, the original logo as its title logo.
- */
-async function attachArtwork(
-  postId: string,
-  film: CatalogFilmDefinition,
-  files: Map<string, FilmFile>,
-): Promise<void> {
-  const record = await loadPostRecord(postId);
-  if (!record) throw new Error(`film post ${postId} is gone`);
-  const media = [...(record.content.media ?? [])];
-  for (const file of files.values()) {
-    if (media.some((item) => item.id === file.id)) continue;
-    media.push({
-      id: file.id,
-      type: 'image',
-      ...(file.width && file.height ? { width: file.width, height: file.height } : {}),
-    });
-  }
-  // Every logo is named by its file by now ({@link withStoredLogos}).
-  const logos = (film.titleLogos ?? []).flatMap((logo) => ('fileId' in logo ? [logo] : []));
-  const original = logos.find((logo) => logo.original);
-  await getDb().transaction(async (tx) => {
-    await replacePostContent(postId, { ...record.content, media }, [], tx);
-    await tx
-      .update(postFilms)
-      .set({
-        titleLogos: logos.length
-          ? logos.map(({ language, fileId, title, alt, source }) => ({
-              language,
-              fileId,
-              title,
-              alt,
-              source,
-            }))
-          : null,
-        backdropPool: film.backdropPool?.length ? film.backdropPool : null,
-        ...(original ? { titleLogoFileId: original.fileId } : {}),
-      })
-      .where(eq(postFilms.postId, postId));
-  });
-}
-
-/**
- * Sets existing files on a film already written: each in its column, and added to its post's media
- * when it is not one of them yet (so Oxy knows Mention uses it). The feature's own stays as written.
- */
-async function attachFiles(postId: string, files: Partial<FilmFiles>): Promise<void> {
-  const roles = FILE_ROLES.filter((role) => role !== 'video' && files[role]);
-  if (!roles.length) return;
-  const record = await loadPostRecord(postId);
-  if (!record) throw new Error(`film post ${postId} is gone`);
-  const media = [...(record.content.media ?? [])];
-  for (const role of roles) {
-    const file = files[role] as FilmFile;
-    if (media.some((item) => item.id === file.id)) continue;
-    media.push({
-      id: file.id,
-      type: role === 'trailer' ? 'video' : 'image',
-      ...(file.width && file.height ? { width: file.width, height: file.height } : {}),
-      ...(file.durationSec ? { durationSec: file.durationSec } : {}),
-    });
-  }
-  await getDb().transaction(async (tx) => {
-    await replacePostContent(postId, { ...record.content, media }, [], tx);
-    await tx
-      .update(postFilms)
-      .set(Object.fromEntries(roles.map((role) => [FILE_COLUMN[role], files[role]?.id])))
-      .where(eq(postFilms.postId, postId));
-  });
-}
-
-/**
  * `--title-logos=ca:<id>:Dreceres,es:<id>:Atajos`: official title logos, the original's first (a title may not hold a comma or a
  * colon; its alt is its title).
  */
@@ -865,15 +744,143 @@ function backdropPoolArg(value: string): { key: string; fileId: string }[] {
   });
 }
 
+type StoredFilm = typeof postFilms.$inferSelect;
+type PostContent = NonNullable<Awaited<ReturnType<typeof loadPostRecord>>>['content'];
+
+/** What a run writes on a film already in the catalog ({@link planFilm}). */
+interface FilmPlan {
+  postId: string;
+  /** The film block's fields in scope that differ from the definition. */
+  changes: FilmFieldChange[];
+  /** Files named for the film that its post's media does not list yet (so Oxy knows Mention uses them). */
+  newMedia: MediaItem[];
+  /** The post's content, which the new media are added to. */
+  content: PostContent | null;
+}
+
+/** A plan's line, plain (one per change), for the workflow's output. */
+function say(line: string): void {
+  console.log(line);
+}
+
+/**
+ * Compares a film's definition (and the files and artwork named for it) with what is stored, in the
+ * field groups of `scope`: only a group in scope is read, so subtitles are fetched only for
+ * `subtitles`, and the post is read only for `art`.
+ */
+async function planFilm(
+  film: CatalogFilmDefinition,
+  stored: StoredFilm,
+  scope: FilmFieldScope,
+  artwork: Map<string, FilmFile> | null,
+  files: Partial<FilmFiles> | undefined,
+): Promise<FilmPlan> {
+  const subtitles =
+    inScope(scope, 'subtitles') && film.subtitles?.length ? await buildSubtitles(film) : null;
+  const wanted = {
+    ...definedFilmFields(film, { creating: false }),
+    ...artFields(film, files),
+    ...(subtitles ? { subtitles } : {}),
+  };
+  const changes = filmChanges(wanted, stored, scope);
+  if (!inScope(scope, 'art'))
+    return { postId: stored.postId, changes, newMedia: [], content: null };
+  const record = await loadPostRecord(stored.postId);
+  if (!record) throw new Error(`film post ${stored.postId} is gone`);
+  const item = (file: FilmFile, type: 'image' | 'video'): MediaItem => ({
+    id: file.id,
+    type,
+    ...(file.width && file.height ? { width: file.width, height: file.height } : {}),
+    ...(type === 'video' && file.durationSec ? { durationSec: file.durationSec } : {}),
+  });
+  const named = [
+    ...FILE_ROLES.flatMap((role) => {
+      const file = files?.[role];
+      return role !== 'video' && file ? [item(file, role === 'trailer' ? 'video' : 'image')] : [];
+    }),
+    ...[...(artwork?.values() ?? [])].map((file) => item(file, 'image')),
+  ];
+  const listed = new Set((record.content.media ?? []).map((media) => media.id));
+  const newMedia = named.filter(
+    (media, index) =>
+      !listed.has(media.id) && named.findIndex((other) => other.id === media.id) === index,
+  );
+  return { postId: stored.postId, changes, newMedia, content: record.content };
+}
+
+/**
+ * The definition with the title logos it names by asset resolved, and its artwork checked again: on
+ * apply each asset stored ({@link withStoredLogos}); in a plan, which uploads nothing, the file stored
+ * for its language ({@link plannedLogos}).
+ */
+async function resolveArt(
+  accountId: string,
+  film: CatalogFilmDefinition,
+  storedLogos: StoredFilm['titleLogos'],
+  {
+    apply,
+    operatorId,
+    artwork,
+  }: { apply: boolean; operatorId?: string; artwork: Map<string, FilmFile> | null },
+): Promise<{ film: CatalogFilmDefinition; artwork: Map<string, FilmFile> | null }> {
+  if (!film.titleLogos?.some((logo) => 'asset' in logo)) return { film, artwork };
+  const resolved = apply
+    ? await withStoredLogos(accountId, film, operatorId)
+    : plannedLogos(film, storedLogos);
+  return { film: resolved, artwork: (await definedArtwork(accountId, resolved)) ?? artwork };
+}
+
+/** A plan's lines: `group.field: old → new`, and each file added to the post's media. */
+function planLines(plan: FilmPlan): string[] {
+  return [
+    ...plan.changes.flatMap(describeChange),
+    ...plan.newMedia.map((media) => `art.postMedia +${media.id} (${media.type})`),
+  ];
+}
+
+/** Writes a plan: only the fields that differ and the files missing from the post, in one transaction. */
+async function applyPlan(plan: FilmPlan): Promise<void> {
+  if (!plan.changes.length && !plan.newMedia.length) return;
+  await getDb().transaction(async (tx) => {
+    if (plan.changes.length) {
+      await tx
+        .update(postFilms)
+        .set({
+          ...(Object.fromEntries(
+            plan.changes.map((change) => [change.field, change.to]),
+          ) as Partial<typeof postFilms.$inferInsert>),
+          updatedAt: new Date(),
+        })
+        .where(eq(postFilms.postId, plan.postId));
+    }
+    if (plan.newMedia.length && plan.content) {
+      const media = [...(plan.content.media ?? []), ...plan.newMedia];
+      await replacePostContent(plan.postId, { ...plan.content, media }, [], tx);
+    }
+  });
+}
+
+/** Oxy's facts and the HLS stamp, now if it has them, else when its ladder is made. */
+async function refreshMedia(postId: string): Promise<{ pending: boolean; written: boolean }> {
+  const result = await refreshPostMediaMetadata(postId).catch(() => ({
+    pending: true,
+    written: false,
+  }));
+  if (result.pending) await enqueueMediaMetadataEnrich(postId).catch(() => false);
+  return result;
+}
+
 async function main(): Promise<void> {
   const args = parseScriptArgs([
     'apply',
     'slug',
+    'only',
     'operator-oxy-user-id',
     'title-logos',
     'backdrop-pool',
     ...FILE_ROLES.map(fileFlag),
   ]);
+  const scope = parseOnlyArg(args.only);
   const flagLogos = args['title-logos']?.trim() ? titleLogosArg(args['title-logos']) : undefined;
   const flagPool = args['backdrop-pool']?.trim()
     ? backdropPoolArg(args['backdrop-pool'])
@@ -898,6 +905,9 @@ async function main(): Promise<void> {
   if ((withFiles || flagLogos || flagPool) && (!args.slug || films.length !== 1)) {
     throw new Error('existing file ids and artwork name one film: pass --slug as well');
   }
+  if ((withFiles || flagLogos || flagPool) && !inScope(scope, 'art')) {
+    throw new Error('existing file ids and artwork are the art group: name art in --only as well');
+  }
   try {
     assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun: !apply });
     await connectPostgres();
@@ -909,68 +919,104 @@ async function main(): Promise<void> {
     );
     const accountId = String(account.id ?? '');
     if (!accountId) throw new Error(`@${OFFICIAL_CATALOG_ACCOUNT.username} did not resolve`);
+    say(
+      `[${SCRIPT_NAME}] ${apply ? 'apply' : 'dry run'}: ${films.length} film(s), ${
+        scope ? `only ${[...scope].join(',')}` : 'every field group'
+      }`,
+    );
     // Existing files are checked in a plan as in a run: the plan says whether they would be taken.
     const files = withFiles ? await existingFilmFiles(accountId, fileIds) : undefined;
+    const tally = { created: 0, changed: 0, fields: 0, unchanged: 0, skipped: 0, media: 0 };
     for (const film of films) {
       // The artwork the definition names, checked in a plan as in a run.
-      const artwork = await definedArtwork(accountId, film);
-      const [existing] = await getDb()
-        .select({
-          postId: postFilms.postId,
-          permissionDocUrl: postFilms.permissionDocUrl,
-          permissionScope: postFilms.permissionScope,
-          nonMonetizedLock: postFilms.nonMonetizedLock,
-        })
+      const artwork = inScope(scope, 'art') ? await definedArtwork(accountId, film) : null;
+      const [stored] = await getDb()
+        .select()
         .from(postFilms)
         .where(eq(postFilms.slug, film.slug))
         .limit(1);
-      logger.info(`[${SCRIPT_NAME}] ${existing ? 'update' : 'create'}`, {
-        slug: film.slug,
-        apply,
-        accountId,
-        postId: existing?.postId,
-      });
       // Refused in a plan as in a run, before anything is downloaded or written.
       const rights = {
         allowsCommercial: FILM_LICENSES[film.licenseId]?.allowsCommercial ?? false,
-        permissionDocUrl: existing?.permissionDocUrl ?? null,
-        permissionScope: existing?.permissionScope ?? [],
-        nonMonetizedLock: film.nonMonetizedLock || existing?.nonMonetizedLock || false,
+        permissionDocUrl: stored?.permissionDocUrl ?? null,
+        permissionScope: stored?.permissionScope ?? [],
+        nonMonetizedLock: film.nonMonetizedLock || stored?.nonMonetizedLock || false,
       };
       if (!FILM_LICENSES[film.licenseId] || !mayPublishFilm(rights)) {
         throw new Error(
           `${film.slug}: license ${film.licenseId} may not be published without a written permission or the non-monetized lock`,
         );
       }
-      if (!apply) continue;
-      let postId: string;
-      if (existing) {
-        // The block's words, credits, rights, countries and subtitles, from the definition; files named, set.
-        const subtitles = await buildSubtitles(film);
-        await getDb()
-          .update(postFilms)
-          .set({ ...filmFields(film), ...(subtitles ? { subtitles } : {}), updatedAt: new Date() })
-          .where(eq(postFilms.postId, existing.postId));
-        if (files) await attachFiles(existing.postId, files);
-        postId = existing.postId;
-      } else if (files) {
-        if (!files.video) {
-          throw new Error('--video-file-id is required to write a new film from existing files');
+      if (!stored) {
+        if (scope) {
+          // A new film needs every field: --only changes films already written.
+          say(`${film.slug}: not in the catalog; skipped (--only writes films already there)`);
+          tally.skipped += 1;
+          continue;
         }
-        postId = await writeFilmPost(film, accountId, files);
+        say(`${film.slug}: create, ${film.catalogStatus ?? 'published'}`);
+        tally.created += 1;
+        if (!apply) continue;
+        let postId: string;
+        if (files) {
+          if (!files.video) {
+            throw new Error('--video-file-id is required to write a new film from existing files');
+          }
+          postId = await writeFilmPost(film, accountId, files);
+        } else {
+          postId = await createFilm(film, accountId, operatorId);
+        }
+        // The artwork the definition names, on the film just written.
+        const [written] = await getDb()
+          .select()
+          .from(postFilms)
+          .where(eq(postFilms.postId, postId))
+          .limit(1);
+        if (written && inScope(scope, 'art')) {
+          const art = await resolveArt(accountId, film, null, { apply, operatorId, artwork });
+          await applyPlan(await planFilm(art.film, written, new Set(['art']), art.artwork, files));
+        }
+        const media = await refreshMedia(postId);
+        logger.info(`[${SCRIPT_NAME}] done`, {
+          slug: film.slug,
+          postId,
+          metadataPending: media.pending,
+        });
+        continue;
+      }
+      const art = inScope(scope, 'art')
+        ? await resolveArt(accountId, film, stored.titleLogos, { apply, operatorId, artwork })
+        : { film, artwork };
+      const plan = await planFilm(art.film, stored, scope, art.artwork, files);
+      const lines = planLines(plan);
+      if (lines.length) {
+        say(`${film.slug}: ${lines.length} change(s)`);
+        for (const line of lines) say(`  ${line}`);
+        tally.changed += 1;
+        tally.fields += lines.length;
       } else {
-        postId = await createFilm(film, accountId, operatorId);
+        say(`${film.slug}: no changes`);
+        tally.unchanged += 1;
       }
-      if (artwork) {
-        // Its logos named by asset, stored now, and every file checked again as stored.
-        const stored = await withStoredLogos(accountId, film, operatorId);
-        await attachArtwork(postId, stored, (await definedArtwork(accountId, stored)) ?? artwork);
+      if (apply) await applyPlan(plan);
+      if (!inScope(scope, 'media')) continue;
+      if (!apply) {
+        say("  media: Oxy's facts of its files are read on apply, written only where they changed");
+        continue;
       }
-      // Oxy's facts and the HLS stamp, now if it has them, else when its ladder is made.
-      const pending = await patchPostMediaMetadata(postId).catch(() => true);
-      if (pending) await enqueueMediaMetadataEnrich(postId).catch(() => false);
-      logger.info(`[${SCRIPT_NAME}] done`, { slug: film.slug, postId, metadataPending: pending });
+      const media = await refreshMedia(plan.postId);
+      if (media.written) tally.media += 1;
+      say(
+        `  media: ${media.written ? "Oxy's facts written" : 'unchanged'}${
+          media.pending ? ' (Oxy still preparing a file: queued)' : ''
+        }`,
+      );
     }
+    const counts = `${tally.changed} film(s) with ${tally.fields} change(s), ${tally.created} to create, ${tally.unchanged} unchanged, ${tally.skipped} skipped`;
+    if (!apply) say(`[${SCRIPT_NAME}] dry run, nothing written: ${counts}`);
+    else if (!tally.changed && !tally.created && !tally.media) {
+      say(`[${SCRIPT_NAME}] nothing to write: every film matches its definition (${counts})`);
+    } else say(`[${SCRIPT_NAME}] written: ${counts}; media facts updated on ${tally.media}`);
   } finally {
     await closeAdminScriptResources().catch(() => undefined);
   }
