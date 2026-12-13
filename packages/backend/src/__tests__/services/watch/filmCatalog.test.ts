@@ -150,7 +150,12 @@ describe('a film’s license', () => {
         nonMonetizedLock: film.nonMonetizedLock ?? false,
       };
       expect(mayPublishFilm(rights)).toBe(true);
-      if (!license.allowsDerivatives) expect(film.trailer).toBeUndefined();
+      if (!license.allowsDerivatives) {
+        expect(film.trailer).toBeUndefined();
+        expect(film.subtitles?.some((track) => track.source === 'translation') ?? false).toBe(
+          false,
+        );
+      }
     }
   });
 });

@@ -81,8 +81,9 @@ focused (a TV's D-pad too), its backdrop until it starts.
 ## Subtitles
 
 A film's tracks are `post_films.subtitles` (one per language, by its BCP 47 tag: its WebVTT, its
-credit, the page it comes from and its license), written by the seed from the film's definition. Only
-official tracks, never machine or our own translations: Wikimedia Commons TimedText pages and a
+credit, the page it comes from and its license), written by the seed from the film's definition. Official tracks come first. Mention's own machine translations of one (`translated`, named so
+in the menu, under its source's license) follow only for a film whose license allows derivatives,
+never a NoDerivatives film; audio is never transcribed. Official tracks: Wikimedia Commons TimedText pages and a
 publisher's own SRT are fetched and converted (a cue giving a person's email address is left out), a
 producer's tracks may be kept with the code (`services/watch/subtitles/`). A NoDerivatives film takes
 only tracks its rights holders publish. Mention serves each at

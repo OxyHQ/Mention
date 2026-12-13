@@ -242,6 +242,7 @@ export function toCatalogFilmDetail(
       credit: track.credit,
       creditUrl: track.creditUrl,
       license: { name: track.licenseName, url: track.licenseUrl },
+      ...(track.translated ? { translated: true } : {}),
     })),
   };
 }

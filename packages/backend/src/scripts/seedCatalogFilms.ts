@@ -47,6 +47,8 @@ import {
 import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
 import { srtToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
 import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
+import pendatangMention from '../services/watch/subtitles/pendatangMention.json';
+import theColorOfSpaceMention from '../services/watch/subtitles/theColorOfSpaceMention.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
 import { createLargeUploadOxyClient } from '../runtime/oxyClient';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
@@ -392,6 +394,12 @@ const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>
   pendatang: pendatangKuman,
 };
 
+/** Mention's translated WebVTT tracks, by film slug and language. */
+const TRANSLATED_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  pendatang: pendatangMention,
+  'the-color-of-space': theColorOfSpaceMention,
+};
+
 /** A publisher's SRT, asked again while its server says to wait. */
 async function fetchSrt(url: string): Promise<string> {
   for (let attempt = 1; ; attempt += 1) {
@@ -432,19 +440,24 @@ async function buildSubtitles(film: CatalogFilmDefinition): Promise<StoredFilmSu
       });
       continue;
     }
+    if (track.source === 'translation' && !FILM_LICENSES[film.licenseId].allowsDerivatives) {
+      throw new Error(`${film.slug}: its license allows no translation`);
+    }
+    const stored = track.source === 'translation' ? TRANSLATED_TRACKS : PRODUCER_TRACKS;
     const vtt =
-      track.source === 'url'
-        ? srtToVtt(await fetchSrt(track.url))
-        : PRODUCER_TRACKS[film.slug]?.[language];
-    if (!vtt?.startsWith('WEBVTT')) throw new Error(`no producer track ${film.slug}/${language}`);
+      track.source === 'url' ? srtToVtt(await fetchSrt(track.url)) : stored[film.slug]?.[language];
+    if (!vtt?.startsWith('WEBVTT')) throw new Error(`no stored track ${film.slug}/${language}`);
     tracks.push({
       language,
       label,
       vtt,
       credit: track.credit,
-      creditUrl: track.creditUrl,
+      // A translation is Mention's own: the film's page is where it is published.
+      creditUrl:
+        track.source === 'translation' ? `https://mention.org/watch/${film.slug}` : track.creditUrl,
       licenseName: track.license.name,
       licenseUrl: track.license.url,
+      ...(track.source === 'translation' ? { translated: true } : {}),
     });
   }
   return tracks;

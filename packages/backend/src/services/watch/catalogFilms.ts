@@ -74,6 +74,15 @@ export type FilmSubtitleDefinition = { language: string; label: string } & (
       license: { name: string; url: string };
     }
   | {
+      /**
+       * Mention's machine translation of another track (`subtitles/<film>Mention.json`), with that
+       * track's timings. Only for a film whose license allows derivatives.
+       */
+      source: 'translation';
+      credit: string;
+      license: { name: string; url: string };
+    }
+  | {
       source: 'producer';
       credit: string;
       creditUrl: string;
@@ -110,6 +119,36 @@ const languageName = (tag: string): string => {
   const name = new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? tag;
   return name.charAt(0).toLocaleUpperCase(tag) + name.slice(1);
 };
+
+/** "Translated by Mention", in the track's own language, for its name in the player's menu. */
+const TRANSLATED_BY_MENTION: Record<string, string> = {
+  ar: 'ترجمة Mention',
+  ca: 'traducció de Mention',
+  de: 'Übersetzung von Mention',
+  es: 'traducción de Mention',
+  fr: 'traduction de Mention',
+  hi: 'Mention का अनुवाद',
+  it: 'traduzione di Mention',
+  ja: 'Mention による翻訳',
+  ko: 'Mention 번역',
+  pt: 'tradução da Mention',
+  ru: 'перевод Mention',
+  'zh-Hans': 'Mention 翻译',
+};
+
+/** Mention's machine translations, listed after a film's official tracks. */
+const translatedTracks = (
+  languages: string,
+  from: string,
+  license: { name: string; url: string },
+): FilmSubtitleDefinition[] =>
+  languages.split(' ').map((language) => ({
+    language,
+    label: `${languageName(language)} (${TRANSLATED_BY_MENTION[language]})`,
+    source: 'translation',
+    credit: `Translated by Mention (machine translation) from ${from}`,
+    license,
+  }));
 
 /** Commons' TimedText tracks of a file, by their page codes (their tag is the code's BCP 47 form). */
 const commonsTracks = (file: string, codes: string): FilmSubtitleDefinition[] =>
@@ -226,6 +265,12 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       kuman('ta', 'தமிழ்'),
       kuman('id', 'Bahasa Indonesia'),
       kuman('ja', '日本語'),
+      // Translated from Commons' English track, so under its license (CC BY-SA).
+      ...translatedTracks(
+        'ca fr de pt ar hi ko ru',
+        'the English subtitles of Wikimedia Commons contributors',
+        COMMONS_TEXT_LICENSE,
+      ),
     ],
   },
   {
@@ -575,6 +620,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
           url: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
         },
       },
+      ...translatedTracks('es ca fr de it pt ar hi zh-Hans ja ko ru', "NASA's English captions", {
+        name: 'Public domain (NASA)',
+        url: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
+      }),
     ],
     backdrop: { at: 1030 },
     poster: { at: 1263 },

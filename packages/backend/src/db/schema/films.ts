@@ -47,6 +47,8 @@ export interface StoredFilmSubtitle {
   creditUrl: string;
   licenseName: string;
   licenseUrl: string;
+  /** Translated by Mention from another track, never an official one. */
+  translated?: boolean;
 }
 import { posts } from './posts';
 
