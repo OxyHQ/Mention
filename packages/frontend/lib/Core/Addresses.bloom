@@ -17,6 +17,10 @@ public func watchAddress(_ postId: String, index: Int? = none) -> String {
   return "/watch/\(percentEncoded(postId))/\(at)"
 }
 
+/// A catalog film's one page (`/watch/<slug>`, its post's `film`): where a film opens from anywhere in the app, never as an uploaded
+/// video's watch page.
+public func filmPageAddress(_ slug: String) -> String { "/watch/\(percentEncoded(slug))" }
+
 /// A person's profile tab (`app/@[username]/(tabs)/`): `/@<handle>/<tab>` (`watch` for their wide videos, `clips` for their tall
 /// ones, `media`…), the posts tab the bare profile, `/@<handle>`; empty when there is no handle.
 public func profileTabAddress(_ handle: String, _ tab: String = "posts") -> String {

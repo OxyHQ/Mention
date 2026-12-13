@@ -356,8 +356,12 @@ export async function buildPostSummary(params: {
   // simply renders without its "in !community" row.
   const community = post.communityOxyUserId ? userMap.get(post.communityOxyUserId) : undefined;
 
+  // A catalog film's post says which film it is, so the app opens it at the film's one page.
+  const filmSlug = viewerContext.readableCatalogPostIds.get(postId);
+
   return {
     id: postId,
+    ...(filmSlug ? { film: { slug: filmSlug } } : {}),
     content: content ?? { text: finalText, plainText, facets },
     attachments,
     documents,

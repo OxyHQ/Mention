@@ -135,6 +135,11 @@ public struct PostScreen: View {
     continuations = []
     positions = [:]
     let found = await postByID(client, id)
+    // A catalog film's post is its film's page (`/watch/<slug>`), as its address answers on the web.
+    if let film = found?.post.film {
+      replace(href: filmPageAddress(film.slug))
+      return
+    }
     focal = found
     loaded = true
     if let post = found?.post {

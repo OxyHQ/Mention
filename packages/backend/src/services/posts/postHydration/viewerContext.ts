@@ -22,7 +22,7 @@ import { languageLadder, loadViewerLanguages } from '../../../utils/viewerLangua
 import type { ExtendedViewerContext, HydrationOptions, RawPost, ViewerContext } from './types';
 import { mayNeedCurrentChannelAuthority } from './readability';
 import { resolveId } from './postId';
-import { readableCatalogFilmIds } from '../../watch/filmCatalog';
+import { readableCatalogFilms } from '../../watch/filmCatalog';
 import { PostVisibility } from '@mention/shared-types';
 
 /**
@@ -60,7 +60,7 @@ export async function buildViewerContext(
     boostedPosts: new Set<string>(),
     privateProfileIds: new Set<string>(),
     operatedAccountIds: new Set<string>(options?.operatedAccountIds ?? []),
-    readableCatalogPostIds: new Set<string>(),
+    readableCatalogPostIds: new Map<string, string>(),
     includeFullArticleBody: options?.includeFullArticleBody ?? true,
     includeFullMetadata: options?.includeFullMetadata ?? true,
   };
@@ -312,12 +312,12 @@ export async function resolveReadableCatalogFilms(
   ];
   if (!ids.length) return;
   try {
-    const readable = await readableCatalogFilmIds(
+    const readable = await readableCatalogFilms(
       ids,
       options?.catalogReader ?? { country: null },
       accessDb,
     );
-    for (const id of readable) context.readableCatalogPostIds.add(id);
+    for (const [id, slug] of readable) context.readableCatalogPostIds.set(id, slug);
     for (const id of ids) resolved.add(id);
   } catch (error) {
     if (accessDb) throw error;

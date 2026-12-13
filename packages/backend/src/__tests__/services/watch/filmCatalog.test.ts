@@ -180,7 +180,7 @@ describe('the film catalog', () => {
       boostedPosts: new Set(),
       privateProfileIds: new Set(),
       operatedAccountIds: new Set(),
-      readableCatalogPostIds: new Set(readable),
+      readableCatalogPostIds: new Map(readable.map((id) => [id, `slug-${id}`])),
     });
     const film = { id: 'film', visibility: PostVisibility.CATALOG, status: 'published' };
     const read = (post: typeof film, viewer: ViewerContext) =>
