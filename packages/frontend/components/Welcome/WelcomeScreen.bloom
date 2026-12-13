@@ -73,13 +73,6 @@ struct WelcomeDone: View {
   }
 }
 
-/// A panel hands its exit back to the page that owns the browser address.
-public struct WelcomePanelHost {
-  public var close: ((String) -> Void)? = none
-}
-
-public let welcomePanelHost = EnvironmentKey("welcomePanelHost", default: WelcomePanelHost())
-
 public struct WelcomeScreen: View {
   /// `?next=`: the in-app path the welcome gate interrupted.
   var next: String? = none

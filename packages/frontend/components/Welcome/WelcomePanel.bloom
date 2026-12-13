@@ -1,0 +1,14 @@
+// The web shell imports only this file. Keep the picker and its settings API in the welcome route’s chunk.
+import ViewerSettings
+
+/// A panel hands its exit back to the page that owns the browser address.
+public struct WelcomePanelHost {
+  public var close: ((String) -> Void)? = none
+}
+
+public let welcomePanelHost = EnvironmentKey("welcomePanelHost", default: WelcomePanelHost())
+
+/// The stack in the context panel resolves the same address as the page, including its query.
+public func showsWelcomePanel(_ address: String, wide: Bool) -> Bool {
+  wide && routePath(address) == "/welcome"
+}

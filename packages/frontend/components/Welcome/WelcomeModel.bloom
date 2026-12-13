@@ -67,11 +67,6 @@ public func welcomeHasAll(_ list: [String], _ ids: [String]) -> Bool {
   !ids.isEmpty && ids.allSatisfy { list.contains($0) }
 }
 
-/// The stack in the context panel resolves the same address as the page, including its query.
-public func showsWelcomePanel(_ address: String, wide: Bool) -> Bool {
-  wide && routePath(address) == "/welcome"
-}
-
 /// Only the first run records completion. Revisiting from Settings can still save topics and follows.
 public func shouldCompleteWelcome(preview: Bool, customize: Bool) -> Bool {
   !preview && !customize
