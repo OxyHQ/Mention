@@ -149,12 +149,12 @@ start.
 
 ### Who holds which key
 
-| Key | Held by | Stored | Used for |
-| --- | --- | --- | --- |
-| Rotation key, per user (`rotationKeys[0]`) | Oxy | Oxy Postgres, sealed (AES-256-GCM, a key-encryption key, the row's identity as AAD) | Recovery: re-enabling on the same DID, moving PDS, replacing a lost PDS key, tombstoning on erasure |
-| PDS rotation key (`rotationKeys[1]`) | the PDS | SSM secret | Routine PLC updates the PDS makes itself (handle changes) |
-| Repository signing key, per user | the PDS | its data volume (encrypted EBS, encrypted snapshots) | Signing every commit |
-| Account password, per user | nobody | not stored: derived (HKDF over `MENTION_PRIVATE_KEY`, label `atproto-pds-account`, the DID) | `createSession` for repository writes |
+| Key                                        | Held by | Stored                                                                                      | Used for                                                                                            |
+| ------------------------------------------ | ------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Rotation key, per user (`rotationKeys[0]`) | Oxy     | Oxy Postgres, sealed (AES-256-GCM, a key-encryption key, the row's identity as AAD)         | Recovery: re-enabling on the same DID, moving PDS, replacing a lost PDS key, tombstoning on erasure |
+| PDS rotation key (`rotationKeys[1]`)       | the PDS | SSM secret                                                                                  | Routine PLC updates the PDS makes itself (handle changes)                                           |
+| Repository signing key, per user           | the PDS | its data volume (encrypted EBS, encrypted snapshots)                                        | Signing every commit                                                                                |
+| Account password, per user                 | nobody  | not stored: derived (HKDF over `MENTION_PRIVATE_KEY`, label `atproto-pds-account`, the DID) | `createSession` for repository writes                                                               |
 
 The signing key has to live in the PDS: the official PDS signs every commit
 itself and cannot use an external signer. It is encrypted at rest with the
@@ -301,18 +301,18 @@ retries and a backoff that respects the PDS's `429`. Access tokens are cached in
 Redis until they expire (the PDS limits `createSession` per account). Every
 write is idempotent on `atproto_records`.
 
-| Mention | Bluesky record | Notes |
-| --- | --- | --- |
-| Post created | `app.bsky.feed.post` | rkey a TID; `createdAt` the post's time; `langs` from the post's language |
-| Post edited | the same record, `putRecord` with `swapRecord` | Bluesky's app has no edits; whether the AppView shows the new text is checked on the test user |
-| Post deleted | `deleteRecord` | Also when the post stops being public |
-| Reply | `reply: { root, parent }` strong refs | Only when the parent has a record (ours, or a Bluesky post). Otherwise nothing is written, the ActivityPub rule: a chain stops at the first entry that does not go out |
-| Quote | `app.bsky.embed.record` (or `recordWithMedia`) | Same condition on the quoted post |
-| Boost | `app.bsky.feed.repost` | Subject must have a record; CID read with `getPosts` |
-| Unboost | delete the repost | |
-| Like / unlike | `app.bsky.feed.like` / delete | Same condition |
-| Follow / unfollow | `app.bsky.graph.follow` / delete | When the target has a DID: a Bluesky account, or later a Mention user with an account (phase 2) |
-| Profile update | `app.bsky.actor.profile` (`self`) | displayName (64 graphemes), description (256), avatar and banner as blobs; `pinnedPost` when the pin has a record |
+| Mention           | Bluesky record                                 | Notes                                                                                                                                                                  |
+| ----------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Post created      | `app.bsky.feed.post`                           | rkey a TID; `createdAt` the post's time; `langs` from the post's language                                                                                              |
+| Post edited       | the same record, `putRecord` with `swapRecord` | Bluesky's app has no edits; whether the AppView shows the new text is checked on the test user                                                                         |
+| Post deleted      | `deleteRecord`                                 | Also when the post stops being public                                                                                                                                  |
+| Reply             | `reply: { root, parent }` strong refs          | Only when the parent has a record (ours, or a Bluesky post). Otherwise nothing is written, the ActivityPub rule: a chain stops at the first entry that does not go out |
+| Quote             | `app.bsky.embed.record` (or `recordWithMedia`) | Same condition on the quoted post                                                                                                                                      |
+| Boost             | `app.bsky.feed.repost`                         | Subject must have a record; CID read with `getPosts`                                                                                                                   |
+| Unboost           | delete the repost                              |                                                                                                                                                                        |
+| Like / unlike     | `app.bsky.feed.like` / delete                  | Same condition                                                                                                                                                         |
+| Follow / unfollow | `app.bsky.graph.follow` / delete               | When the target has a DID: a Bluesky account, or later a Mention user with an account (phase 2)                                                                        |
+| Profile update    | `app.bsky.actor.profile` (`self`)              | displayName (64 graphemes), description (256), avatar and banner as blobs; `pinnedPost` when the pin has a record                                                      |
 
 **Text and facets.** Text is rendered from the post's content as it is for
 ActivityPub, then:
@@ -470,11 +470,11 @@ module, as the AppView and PLC hosts already are.
 
 Secrets (approved by the owner, 2026-12-13):
 
-| Secret | Where | Why it cannot be avoided |
-| --- | --- | --- |
-| `ATPROTO_KEY_ENCRYPTION_KEY` | oxy-api, SSM `/oxy/oxy-api/` | Seals the rotation keys. Dedicated, so rotating Oxy's general server key never touches identity keys |
-| `PDS_JWT_SECRET`, `PDS_ADMIN_PASSWORD`, `PDS_PLC_ROTATION_KEY_K256_PRIVATE_KEY_HEX` | the new `mention-pds` service | The official PDS will not start without them |
-| `ATPROTO_PDS_ADMIN_PASSWORD` | Mention, bound from the same SSM parameter as `PDS_ADMIN_PASSWORD` | Invites, handle updates, deactivation and deletion are admin calls |
+| Secret                                                                              | Where                                                              | Why it cannot be avoided                                                                             |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `ATPROTO_KEY_ENCRYPTION_KEY`                                                        | oxy-api, SSM `/oxy/oxy-api/`                                       | Seals the rotation keys. Dedicated, so rotating Oxy's general server key never touches identity keys |
+| `PDS_JWT_SECRET`, `PDS_ADMIN_PASSWORD`, `PDS_PLC_ROTATION_KEY_K256_PRIVATE_KEY_HEX` | the new `mention-pds` service                                      | The official PDS will not start without them                                                         |
+| `ATPROTO_PDS_ADMIN_PASSWORD`                                                        | Mention, bound from the same SSM parameter as `PDS_ADMIN_PASSWORD` | Invites, handle updates, deactivation and deletion are admin calls                                   |
 
 The PDS's non-secret settings are its task definition's environment, declared
 in Terraform: the official image is configured only that way.
