@@ -272,3 +272,7 @@ image), stores them in `@mention`'s Oxy Files (the large upload, acting for the 
 declared `oxy:files`, ADR 0066), and writes the post and its film block in one transaction. For a film
 already there it rewrites the film block from the definition (words, credits, rights, countries, status,
 hero order) and refreshes the media's metadata; its files stay. Re-running it is safe.
+
+For films already written, the GitHub workflow `run-catalog-films-seed.yml` runs it in production
+(`mode=dry_run` plans; `mode=apply` with `confirm_write=SEED CATALOG FILMS`; optional `slug`). It names
+no operator, so it is not the way to add a new film.
