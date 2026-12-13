@@ -74,6 +74,8 @@ import {
   mapPostViewToNormalizedPost,
 } from '../../../connectors/atproto/post.mapper';
 import { findPostLinkPreviews } from '../../../db/posts/postLinkPreviewRepository';
+import { ownBlueskyAccounts } from '../../../connectors/atproto/ownAccounts';
+import { atprotoAccounts, atprotoRecords } from '../../../db/schema/atproto';
 import type { NormalizedExternalActor } from '@oxy.so/federation';
 import type { CreatePostParams } from '../../../services/posts/PostCreationService';
 
@@ -935,7 +937,12 @@ describe('importPostsByUri', () => {
 
     const created = await importPostsByUri([atUri('reply'), atUri('stored')]);
 
-    expect(created).toEqual({ created: 1, missed: [] });
+    expect(created).toEqual({
+      created: 1,
+      createdUris: [atUri('reply')],
+      missed: [],
+      unhydrated: [],
+    });
     expect(mocks.xrpcGet.mock.calls.map(([, nsid, params]) => [nsid, params])).toEqual([
       ['app.bsky.feed.getPosts', { uris: [atUri('reply')] }],
       ['app.bsky.feed.getPosts', { uris: [atUri('parent')] }],
@@ -958,8 +965,129 @@ describe('importPostsByUri', () => {
 
     await expect(importPostsByUri([atUri('not-indexed-yet')])).resolves.toEqual({
       created: 0,
+      createdUris: [],
       missed: [atUri('not-indexed-yet')],
+      unhydrated: [atUri('not-indexed-yet')],
     });
+  });
+});
+
+/**
+ * A Bluesky post that replies to, quotes or mentions one of OUR accounts names
+ * our record's AT-URI or our DID. The record is the local post Mention published
+ * (`atproto_records`), and the DID is the local user: neither is read from the
+ * AppView nor minted as a remote copy.
+ */
+describe('our own accounts', () => {
+  const OWN_DID = 'did:plc:ownaccountmapperowner00000';
+  const ownUri = (rkey: string) => `at://${OWN_DID}/app.bsky.feed.post/${rkey}`;
+  const owner = scope.user('own-owner');
+
+  async function seedOwnAccount(): Promise<string> {
+    const local = await seedPost(scope, { oxyUserId: owner });
+    await getDb().insert(atprotoAccounts).values({
+      oxyUserId: owner,
+      did: OWN_DID,
+      handle: 'own-owner.mention.earth',
+      username: 'own_owner',
+      status: 'active',
+    });
+    await getDb()
+      .insert(atprotoRecords)
+      .values({
+        oxyUserId: owner,
+        collection: 'app.bsky.feed.post',
+        subject: local.id,
+        rkey: 'ours',
+        uri: ownUri('ours'),
+        cid: 'bafyours',
+      });
+    ownBlueskyAccounts.refresh();
+    return local.id;
+  }
+
+  afterEach(async () => {
+    await getDb().delete(atprotoAccounts).where(eq(atprotoAccounts.oxyUserId, owner));
+    ownBlueskyAccounts.refresh();
+  });
+
+  it('links a reply to our record to the local post and resolves a mention of our DID to its user', async () => {
+    const localId = await seedOwnAccount();
+    storeCreatedPosts();
+    await seedActor(scope, {
+      uri: DID,
+      protocol: 'atproto',
+      username: 'alice',
+      acct: 'alice.bsky.social',
+      domain: 'bsky.social',
+      networkAcct: 'alice@bsky.social',
+      oxyUserId: 'oxy-alice',
+    });
+    const text = 'hi @own-owner.mention.earth';
+    const reply = postView('reply-to-ours', text, {
+      record: {
+        reply: { parent: { uri: ownUri('ours') }, root: { uri: ownUri('ours') } },
+        facets: [
+          {
+            index: { byteStart: 3, byteEnd: Buffer.byteLength(text) },
+            features: [{ $type: 'app.bsky.richtext.facet#mention', did: OWN_DID }],
+          },
+        ],
+      },
+    });
+    mocks.xrpcGet.mockImplementation(async (_host: string, _nsid: string, params) => {
+      const uris = (params as { uris: string[] }).uris;
+      return { posts: uris.includes(atUri('reply-to-ours')) ? [reply] : [] };
+    });
+
+    const result = await importPostsByUri([atUri('reply-to-ours')], { origin: 'inbox_mention' });
+
+    expect(result.createdUris).toEqual([atUri('reply-to-ours')]);
+    // Our record is never read back from the AppView.
+    expect(mocks.xrpcGet.mock.calls.map(([, , params]) => params)).toEqual([
+      { uris: [atUri('reply-to-ours')] },
+    ]);
+    expect(mocks.fetchProfile).not.toHaveBeenCalled();
+    expect(mocks.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        parentPostId: localId,
+        threadId: localId,
+        mentions: [owner],
+      }),
+    );
+  });
+
+  it('links a quote of our record to the local post', async () => {
+    const localId = await seedOwnAccount();
+    storeCreatedPosts();
+    mocks.fetchProfile.mockResolvedValue(ACTOR);
+    const quote = postView('quotes-ours', 'look', {
+      record: { embed: { $type: 'app.bsky.embed.record', record: { uri: ownUri('ours') } } },
+      embed: {
+        $type: 'app.bsky.embed.record#view',
+        record: { $type: 'app.bsky.embed.record#viewNotFound', uri: ownUri('ours') },
+      },
+    });
+
+    await importPostViews([quote], 'requested_profile');
+
+    expect(mocks.create).toHaveBeenLastCalledWith(expect.objectContaining({ quoteOf: localId }));
+  });
+
+  it('never imports a post of our own accounts back as a remote copy', async () => {
+    await seedOwnAccount();
+    storeCreatedPosts();
+    mocks.fetchProfile.mockResolvedValue(ACTOR);
+    const echo = {
+      ...postView('ours-echo', 'our own post'),
+      uri: ownUri('ours-echo'),
+      author: { did: OWN_DID, handle: 'own-owner.mention.earth' },
+    };
+
+    await importPostViews([echo], 'requested_profile');
+
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.fetchProfile).not.toHaveBeenCalled();
   });
 });
 

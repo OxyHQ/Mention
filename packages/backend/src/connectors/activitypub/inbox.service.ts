@@ -41,12 +41,15 @@ import { extractLocalPostIdFromApUri, isBlockedDomain, resolveOxyUser } from './
 import { PostType, PostVisibility } from '@mention/shared-types';
 import { extractApLanguage, extractApLanguages } from './apLanguage';
 import { countImportAdmission } from '../shared/admissionPolicy';
+import {
+  fediverseSharingConsented,
+  notifyLocalMentionedUsers,
+  notifyLocalPostOwnerOfEngagement,
+  notifyLocalUserOfFollow,
+} from '../shared/inboundNotifications';
 import { storeRemoteLinkPreviews } from '../shared/linkPreviews';
 import { pollVoteService } from '../../services/posts/PollVoteService';
-import {
-  isFediverseSharingEnabled,
-  isFediverseSharingEnabledFromUser,
-} from '../../services/federation/fediverseSharing';
+import { isFediverseSharingEnabledFromUser } from '../../services/federation/fediverseSharing';
 import { actorService } from './actor.service';
 import { requireActorOxyUserId } from '../shared/ActorResolutionPendingError';
 import { outboxSyncService } from './outbox.service';
@@ -88,7 +91,6 @@ import {
 import { applyMentionPlaceholders, extractMentionTags, resolveInboundMentions } from './apMentions';
 import { OWN_DOMAINS } from './ownDomain';
 import { ownProfileUrlHandle } from '@mention/shared-types/profileUrls';
-import { isMentionBroadcast } from '@mention/shared-types/mentions';
 import { normalizeMentionIds } from '../../utils/textProcessing';
 import { getRemoteHost } from '../shared/url';
 import { applyDetectedPrimaryTag } from '../../services/posts/postVariants';
@@ -122,7 +124,6 @@ import {
 } from './communityRelay';
 import { isBannedFromCommunity } from '../../db/communities/communityBanRepository';
 import { communityOfPost } from '../../services/communities/communityPosting';
-import { getNotificationRecipients, normalizeAuthorship } from '../../utils/postAuthorship';
 import { typeIsRepost } from '../../utils/repostType';
 import { purgePostPages } from '../../services/webshell/postPageEdgePurge';
 import { isStorableUri } from '../../utils/federation/storableUri';
@@ -141,14 +142,6 @@ export function addressesLocalUsers(object: Record<string, unknown>): boolean {
     extractMentionTags(object).some((tag) => isLocalActor(tag.href)) ||
     apAddressees(object.to, object.cc).some(isLocalActor)
   );
-}
-
-/** The local users, of these, whose fediverse-sharing consent is on. Fails open per user. */
-async function fediverseSharingConsented(oxyUserIds: readonly string[]): Promise<string[]> {
-  const consented = await Promise.all(
-    oxyUserIds.map(async (id) => ((await isFediverseSharingEnabled(id)) ? id : null)),
-  );
-  return consented.filter((id): id is string => id !== null);
 }
 
 /**
@@ -366,125 +359,8 @@ export class InboxProcessingService {
   }
 
   /**
-   * Best-effort: notify the LOCAL owner (+ accepted collaborators) of `postId`
-   * about a NEW inbound federated engagement, mirroring the NATIVE
-   * like/boost/reply notification (`createPostAuthorNotifications` — the SAME
-   * util the local `posts.controller` like path and `PostCreationService`
-   * reply/boost path call) so a Mastodon like/boost/reply on a Mention post
-   * reaches the owner's notifications exactly like the local equivalent.
-   *
-   * No-op when the post is gone or REMOTE-owned/mirrored (`federation != null`):
-   * a mirrored post's "owner" is a federated actor with no Mention inbox, so the
-   * only meaningful recipient is a real local author. Consent and actor
-   * resolution are already enforced by every caller (this only ever runs after
-   * the engagement was recorded against a sharing-enabled local target by a
-   * resolved actor); self-notification is prevented by `createNotification`.
-   *
-   * NEVER throws — a notification failure must not fail (and thus retry) the
-   * inbox activity, mirroring {@link handleIncomingFollow}'s fail-soft notify.
-   * Uses the same lazy import as the follow path to avoid the load-time cycle
-   * (`notificationUtils` reaches the `server` singleton, and this connectors
-   * module is itself pulled in by `server`).
-   *
-   * `postId` is the post whose owner is notified (a like/boost target, or a
-   * reply's PARENT); `entityId` is what the notification points AT (the target
-   * post for like/boost, the new reply post for reply) — mirroring the native
-   * shapes exactly.
-   *
-   * Resolves to the users it addressed (empty when it skipped or failed), so a
-   * reply's mention pass can leave out the people who just heard about it.
-   */
-  private async notifyLocalPostOwnerOfEngagement(
-    postId: string,
-    actorOxyUserId: string,
-    type: 'like' | 'boost' | 'reply',
-    entityId: string,
-    entityType: 'post' | 'reply',
-  ): Promise<string[]> {
-    try {
-      const post = await loadPostRecord(postId);
-      if (!post || post.federation != null) return [];
-
-      const { createPostAuthorNotifications } = await import('../../utils/notificationUtils.js');
-      await createPostAuthorNotifications(post.authorship, {
-        actorId: actorOxyUserId,
-        type,
-        entityId,
-        entityType,
-      });
-      return getNotificationRecipients(normalizeAuthorship(post.authorship));
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      logger.warn('[Federation] engagement notification failed', { type, error: message });
-      return [];
-    }
-  }
-
-  /**
-   * Best-effort: notify LOCAL users @mentioned by an inbound federated post,
-   * mirroring the NATIVE compose/reply path (`createMentionNotifications` — the
-   * SAME util `posts.controller` and `PostCreationService` call) so a Mastodon
-   * mention of a Mention user reaches their notifications exactly like a native one.
-   *
-   * `localMentionIds` are already narrowed to LOCAL users (federated mentions are
-   * stored on the post for rendering but have no Mention inbox to notify). Each is
-   * gated on THAT user's own fediverse-sharing consent: a mention is inbound
-   * engagement directed at the mentioned user, so a user with sharing off does not
-   * receive fediverse-originated mention notifications — the same rule the inbound
-   * Follow/reply/Like/Announce paths apply to their target. Fails OPEN per user on
-   * an Oxy outage, like every other consent read on this inbound path.
-   *
-   * `actorOxyUserId` is the post AUTHOR (who did the mentioning); `entityId` is the
-   * mentioning post. NEVER throws — a notification failure must not fail (and thus
-   * retry) the inbox activity. Lazy import for the same load-time-cycle reason as
-   * the sibling notify helpers.
-   *
-   * `postMentionCount` is the note's TOTAL distinct resolved mentions, which is the
-   * denominator the broadcast rule is about — `localMentionIds` is only the local
-   * subset (and, on the Update path, only the newly-added part of it), so a note
-   * that addresses 30 people would otherwise slip past the cap in
-   * `createMentionNotifications` on the strength of its single local recipient. That
-   * one local user is precisely who the cap exists for: a reply-all pile-up rings
-   * them once per post, thousands of times, while every other participant is remote
-   * and silent. See `isMentionBroadcast` for the notify-nobody rationale.
-   */
-  private async notifyLocalMentionedUsers(
-    localMentionIds: string[],
-    postMentionCount: number,
-    actorOxyUserId: string,
-    entityId: string,
-    entityType: 'post' | 'reply',
-    repliedToIds: readonly string[] = [],
-  ): Promise<void> {
-    try {
-      if (isMentionBroadcast(postMentionCount)) {
-        logger.warn('[Federation] suppressed mention notifications for a broadcast note', {
-          mentioned: postMentionCount,
-          local: localMentionIds.length,
-        });
-        return;
-      }
-
-      const consented = await fediverseSharingConsented(localMentionIds);
-      if (consented.length === 0) return;
-
-      const { createMentionNotifications } = await import('../../utils/notificationUtils.js');
-      await createMentionNotifications(
-        consented,
-        entityId,
-        actorOxyUserId,
-        entityType,
-        repliedToIds,
-      );
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      logger.warn('[Federation] mention notification failed', { error: message });
-    }
-  }
-
-  /**
    * Notify the LOCAL recipients of a federated private mention — the same
-   * per-user fediverse-sharing consent rule {@link notifyLocalMentionedUsers}
+   * per-user fediverse-sharing consent rule `notifyLocalMentionedUsers`
    * applies, failing open per user on an Oxy outage. Never throws: a
    * notification failure must not fail (and retry) the inbox activity.
    */
@@ -846,7 +722,7 @@ export class InboxProcessingService {
     // consent was already enforced above; the helper skips a mirrored remote
     // parent (a federated author has no Mention inbox).
     const repliedToIds = threadLink?.parentPostId
-      ? await this.notifyLocalPostOwnerOfEngagement(
+      ? await notifyLocalPostOwnerOfEngagement(
           threadLink.parentPostId,
           authorOxyUserId,
           'reply',
@@ -866,7 +742,7 @@ export class InboxProcessingService {
       crawlRemoteGraphForInteraction(actorUri);
     }
     if (mentionResult.localIds.length > 0) {
-      await this.notifyLocalMentionedUsers(
+      await notifyLocalMentionedUsers(
         mentionResult.localIds,
         mentionResult.ids.length,
         authorOxyUserId,
@@ -1022,7 +898,7 @@ export class InboxProcessingService {
     // Notify the local owner exactly like a native like. Only reached after a
     // NEW Like doc was inserted — a redelivered Like returns on the duplicate-key
     // path above, so a redelivery never re-notifies.
-    await this.notifyLocalPostOwnerOfEngagement(postId, likerOxyUserId, 'like', postId, 'post');
+    await notifyLocalPostOwnerOfEngagement(postId, likerOxyUserId, 'like', postId, 'post');
   }
 
   /**
@@ -1115,7 +991,7 @@ export class InboxProcessingService {
       // (no local owner to notify), and the helper additionally skips mirrored
       // remote posts.
       if (announcedPostId) {
-        await this.notifyLocalPostOwnerOfEngagement(
+        await notifyLocalPostOwnerOfEngagement(
           announcedPostId,
           reposterOxyUserId,
           'boost',
@@ -1419,7 +1295,7 @@ export class InboxProcessingService {
       const priorMentionIds = new Set(normalizeMentionIds(existingPost.mentions));
       const newLocalIds = mentionResult.localIds.filter((id) => !priorMentionIds.has(id));
       if (newLocalIds.length > 0) {
-        await this.notifyLocalMentionedUsers(
+        await notifyLocalMentionedUsers(
           newLocalIds,
           // The EDIT'S full mention set, not the newly-added slice: an edit that
           // adds one name to a 30-name broadcast leaves it a broadcast.
@@ -1640,24 +1516,9 @@ const inboundDispatcherConfig: InboundDispatcherConfig = {
   refusesFollower: (localUserId, followerOxyUserId) =>
     isBannedFromCommunity(localUserId, followerOxyUserId),
   // Fail-soft: the Oxy edge is already committed, so a notification failure must
-  // never fail (and thus retry) the follow. Imported lazily — `notificationUtils`
-  // reaches the `server` singleton, and this module is itself pulled in by `server`.
-  onInboundFollowAccepted: async (localUserId, followerOxyUserId, _actorUri) => {
-    try {
-      const { createNotification } = await import('../../utils/notificationUtils.js');
-      await createNotification({
-        recipientId: localUserId,
-        actorId: followerOxyUserId,
-        type: 'follow',
-        entityId: followerOxyUserId,
-        entityType: 'profile',
-      });
-    } catch (err) {
-      logger.warn('[Federation] follow notification failed', {
-        error: err,
-      });
-    }
-  },
+  // never fail (and thus retry) the follow (`../shared/inboundNotifications`).
+  onInboundFollowAccepted: (localUserId, followerOxyUserId) =>
+    notifyLocalUserOfFollow(localUserId, followerOxyUserId),
   // Fire-and-forget: backfill the newly-followed actor's recent posts after Accept.
   onOutboundFollowAccepted: async (actorUri) => {
     const actor = await findActorByUri(actorUri);

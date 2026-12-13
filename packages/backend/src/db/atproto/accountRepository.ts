@@ -3,9 +3,10 @@
  * `schema/atproto.ts` and docs/bluesky-native.md.
  */
 
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { getDb } from '../postgres';
 import { type ATPROTO_ACCOUNT_STATUSES, atprotoAccounts, atprotoRecords } from '../schema/atproto';
+import { posts } from '../schema/posts';
 
 export type AtprotoAccountStatus = (typeof ATPROTO_ACCOUNT_STATUSES)[number];
 
@@ -221,4 +222,48 @@ export async function deleteRecordMapping(
         eq(atprotoRecords.subject, subject),
       ),
     );
+/** An active account's DID and the user it belongs to. */
+export interface ActiveAccountDid {
+  did: string;
+  oxyUserId: string;
+}
+
+/**
+ * Every `active` account's DID: the set Jetstream's inbound filter matches
+ * against. Empty until a user is enrolled, which keeps the inbound paths inert.
+ */
+export async function findActiveAccountDids(): Promise<ActiveAccountDid[]> {
+  const rows = await getDb()
+    .select({ did: atprotoAccounts.did, oxyUserId: atprotoAccounts.oxyUserId })
+    .from(atprotoAccounts)
+    .where(and(eq(atprotoAccounts.status, 'active'), isNotNull(atprotoAccounts.did)));
+  return rows.flatMap((row) => (row.did ? [{ did: row.did, oxyUserId: row.oxyUserId }] : []));
+}
+
+/** The local post one of our records stands for. */
+export interface OwnRecordPost {
+  id: string;
+  threadId: string | null;
+}
+
+/**
+ * `record AT-URI → local post` for the records among `uris` that Mention wrote
+ * into its own repositories under `collection` (the post records, for a reply,
+ * a quote, a like or a repost that names one). A URI that is not ours, or whose
+ * post is gone, is absent. One probe of `atproto_records_uri_key`.
+ */
+export async function findOwnRecordPosts(
+  uris: readonly string[],
+  collection: string,
+): Promise<Map<string, OwnRecordPost>> {
+  const found = new Map<string, OwnRecordPost>();
+  const unique = [...new Set(uris.filter((uri) => uri.length > 0))];
+  if (unique.length === 0) return found;
+  const rows = await getDb()
+    .select({ uri: atprotoRecords.uri, id: posts.id, threadId: posts.threadId })
+    .from(atprotoRecords)
+    .innerJoin(posts, eq(posts.id, atprotoRecords.subject))
+    .where(and(inArray(atprotoRecords.uri, unique), eq(atprotoRecords.collection, collection)));
+  for (const row of rows) found.set(row.uri, { id: row.id, threadId: row.threadId });
+  return found;
 }

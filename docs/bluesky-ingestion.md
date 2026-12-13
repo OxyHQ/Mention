@@ -274,6 +274,55 @@ between accounts Mention already holds.
 Subscribing to the three collections adds about 20 GB a day of ingress to the
 ~4–6 GB the post stream costs. It still uses one connection.
 
+### Our own accounts
+
+Mention publishes its users on Bluesky from its own PDS
+([bluesky-native](./bluesky-native.md)). What Bluesky does to those accounts
+arrives on the same stream, through the same handlers, with no new
+subscription. The set of our active DIDs (`atproto_accounts`, status `active`)
+is held in memory (`connectors/atproto/ownAccounts.ts`) and re-read every minute;
+`refresh()` makes the next read reload it. **While it is empty, none of the
+paths below runs**: the handlers behave exactly as above.
+
+- **Our own commits are skipped.** Every write Mention makes comes back on the
+  stream; a commit authored by one of our DIDs is never imported, in any
+  collection. The post mapper also never imports a post view authored by one of
+  our DIDs, whatever asked for it.
+- **Replies, quotes and mentions.** A post whose reply parent or root is our
+  record, whose embed quotes our record, or whose `#mention` facet names our DID
+  is imported by its AT-URI (`importPostsByUri`) whoever wrote it: with the
+  followed import when its author is followed here, otherwise as `inbox_mention`,
+  under Bluesky's moderation labels and the domain policy
+  (`connectors/atproto/postPolicy.ts`, the rule a thread's replies meet). The
+  mapper resolves an AT-URI of our record to the local post it was published
+  from (`findStoredAtprotoPosts`, through `atproto_records`), so the reply joins
+  the local thread and the quote links the local post; a mention of our DID
+  resolves to its local user without a profile read. Our records are never read
+  from the AppView as context. Then the notifications an ActivityPub reply,
+  quote or mention sends (`connectors/shared/inboundNotifications.ts`), only for
+  posts this call created. A post the AppView has not indexed yet throws, so the
+  consumer tries the commit again.
+- **Likes and reposts** of our record are stored as for a stored post (the like
+  under the like record's AT-URI, the repost as a boost under its own), plus the
+  like or boost notification when the row is new. Unlike and unrepost remove them
+  by record.
+- **Follows** of our DID: the Oxy edge is written as for an ActivityPub `Follow`
+  (`bridgeFollowEdge`), the inbound follow is stored in `federated_follows`
+  (network `atproto`, the follow record's AT-URI as `activity_id`), and the user
+  is notified once per follow record. An unfollow (the delete of that record)
+  removes the edge and the row. A follower who cannot be resolved yet throws, so
+  the commit is tried again; a self-follow and a follower a community here banned
+  write nothing.
+
+Interacting with our content is what lets a stranger's account be created here,
+the rule of an inbound ActivityPub activity: the author, liker, reposter or
+follower is resolved through Oxy (`fetchAndUpsertAtprotoProfile`) unless Mention
+suspended it or its handle is on a blocked domain, and is then remembered as a
+known account so its later unlike, unrepost or unfollow matches in memory. An
+account is `active` only while its user shares to the fediverse and Bluesky, so
+the set is also the consent check. Blocks between the accounts are refused by
+the notification writer, as for every notification.
+
 ### Adding a collection (the extension point)
 
 To follow likes, reposts or follow edges, write a `JetstreamCollectionHandler`
