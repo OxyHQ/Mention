@@ -24,6 +24,7 @@ import { postManagementRefusal } from '../services/posts/access/postManagementAc
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
 import { viewerOperatesAccount } from '../services/accounts/operatedAccountAccess';
 import { LocalTtlCache } from '../utils/localTtlCache';
+import { notCatalogPostSql } from '../services/watch/catalogPost';
 import {
   FOLLOWER_HISTORY_MAX_DAYS,
   type FollowerCountSample,
@@ -152,6 +153,8 @@ function ownedPostsCreatedBetween(userId: string, start: Date, end: Date): SQL |
     eq(postAuthorships.oxyUserId, userId),
     eq(postAuthorships.status, 'accepted'),
     eq(postAuthorships.role, 'owner'),
+    // A catalog film is the catalog's, never part of @mention's own posting (docs/film-catalog.md).
+    notCatalogPostSql(),
     or(
       and(gte(postAuthorships.postCreatedAt, start), lte(postAuthorships.postCreatedAt, end)),
       and(

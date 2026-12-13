@@ -571,6 +571,32 @@ describe('the onThisDay source', () => {
     expect(suiteIdsOf(gathered)).toEqual([mine.id, friends.id]);
   });
 
+  it('lists only what every listing lists: never a private, direct or catalog post', async () => {
+    const { anniversary } = anchor();
+    const shown = await create({ oxyUserId: VIEWER, createdAt: anniversary });
+    const followers = await create({
+      oxyUserId: VIEWER,
+      visibility: PostVisibility.FOLLOWERS_ONLY,
+      createdAt: new Date(anniversary.getTime() - 1_000),
+    });
+    await create({
+      oxyUserId: VIEWER,
+      visibility: PostVisibility.PRIVATE,
+      createdAt: anniversary,
+    });
+    await create({ oxyUserId: VIEWER, visibility: PostVisibility.DIRECT, createdAt: anniversary });
+    // A catalog film of an account the viewer operates or follows (docs/film-catalog.md).
+    await create({
+      oxyUserId: VIEWER,
+      type: PostType.FILM,
+      visibility: PostVisibility.CATALOG,
+      createdAt: anniversary,
+    });
+
+    const gathered = await onThisDaySource.gather({ currentUserId: VIEWER }, {}, 30);
+    expect(suiteIdsOf(gathered)).toEqual([shown.id, followers.id]);
+  });
+
   it('returns nothing for an anonymous viewer', async () => {
     await create({ oxyUserId: VIEWER, createdAt: anchor().anniversary });
     expect(await onThisDaySource.gather({}, {}, 30)).toEqual([]);

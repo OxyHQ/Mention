@@ -393,6 +393,8 @@ export const onThisDaySource: SourceModule = {
       [
         inArray(posts.oxyUserId, authorIds),
         eq(posts.status, 'published'),
+        // The same allowlist as every listing: never a direct, private or catalog post.
+        inArray(posts.visibility, [PostVisibility.PUBLIC, PostVisibility.FOLLOWERS_ONLY]),
         notCollapsedCrosspostSql(),
         sql`extract(month from ${utc}) = ${now.getUTCMonth() + 1}`,
         sql`extract(day from ${utc}) = ${now.getUTCDate()}`,

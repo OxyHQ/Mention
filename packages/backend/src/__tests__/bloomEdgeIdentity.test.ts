@@ -23,6 +23,7 @@ function appWith(key: string | undefined) {
       verifiedBot: req.get('x-bloom-verified-bot') ?? null,
       country: req.get('cf-ipcountry') ?? null,
       clientCountry: req.get('x-bloom-client-country') ?? null,
+      zoneProof: req.get('x-cloudflare-origin-key') ?? null,
       limiterKey: hashedIpKey(req),
     });
   });
@@ -49,10 +50,34 @@ describe('the Bloom edge identity', () => {
     expect(
       (await probe(KEY, { 'X-Bloom-Edge-Key': KEY, 'CF-IPCountry': 'US' })).country,
     ).toBeNull();
-    // Without the key the header counts for nothing, and Cloudflare's own country stays.
-    const untrusted = await probe(KEY, { 'X-Bloom-Client-Country': 'ES', 'CF-IPCountry': 'US' });
+    // Without the key the Worker's header counts for nothing.
+    const untrusted = await probe(KEY, {
+      'X-Bloom-Client-Country': 'ES',
+      'CF-IPCountry': 'US',
+      'X-Cloudflare-Origin-Key': KEY,
+    });
     expect(untrusted.country).toBe('US');
     expect(untrusted.clientCountry).toBeNull();
+  });
+
+  it("keeps Cloudflare's country only on a request that proves it crossed the zone", async () => {
+    const proven = await probe(KEY, { 'CF-IPCountry': 'US', 'X-Cloudflare-Origin-Key': KEY });
+    expect(proven.country).toBe('US');
+    // The proof never travels further than this middleware.
+    expect(proven.zoneProof).toBeNull();
+    // Another Cloudflare customer's Worker can reach the origin with any country: without
+    // the proof, or with a wrong one, the country is unknown.
+    expect((await probe(KEY, { 'CF-IPCountry': 'US' })).country).toBeNull();
+    const forged = await probe(KEY, {
+      'CF-IPCountry': 'US',
+      'X-Cloudflare-Origin-Key': 'x'.repeat(40),
+    });
+    expect(forged.country).toBeNull();
+    expect(forged.zoneProof).toBeNull();
+    // With no key configured nothing can prove it.
+    expect(
+      (await probe(undefined, { 'CF-IPCountry': 'US', 'X-Cloudflare-Origin-Key': KEY })).country,
+    ).toBeNull();
   });
 
   it('trusts the reader address and verdict when the Worker presents the key', async () => {

@@ -244,7 +244,9 @@ const environmentSchema = z
      * request that presents it (`X-Bloom-Edge-Key`) is the Worker's, so its
      * `X-Bloom-Client-IP` and `X-Bloom-Verified-Bot` are the reader's address and
      * the edge's verdict for the reader (`middleware/bloomEdgeIdentity.ts`).
-     * Unset, those headers are always dropped and nothing else changes.
+     * The zone's Transform Rule presents the same key as `X-Cloudflare-Origin-Key`
+     * on the API hosts, the proof that makes `CF-IPCountry` count. Unset, those
+     * headers are always dropped and the reader's country is unknown.
      */
     BLOOM_EDGE_KEY: optionalString(32),
     /** Root secret for the HMAC subkeys that sign HLS segments and GIF proxy URLs. */

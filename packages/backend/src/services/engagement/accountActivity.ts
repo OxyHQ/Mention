@@ -48,6 +48,7 @@ import { likes } from '../../db/schema/engagement';
 import { posts } from '../../db/schema/posts';
 import { postAuthorships } from '../../db/schema/postContent';
 import { logger } from '../../utils/logger';
+import { notCatalogPostSql } from '../watch/catalogPost';
 import { withStatementTimeout } from '../../utils/withStatementTimeout';
 
 /**
@@ -154,7 +155,8 @@ export function activityWindow(days: number, now: Date = new Date()) {
 /**
  * The account's posts: the ones it OWNS (accepted owner authorship, the same
  * subject `GET /statistics/user` uses), minus its reposts, whose impressions
- * are views of somebody else's content.
+ * are views of somebody else's content, and minus the catalog's films, which
+ * are Mention Watch's titles, not the account's posting (docs/film-catalog.md).
  */
 function ownedPosts(subjectId: string) {
   return sql`
@@ -167,7 +169,8 @@ function ownedPosts(subjectId: string) {
       and ${posts.type} not in (${sql.join(
         REPOST_TYPE_VALUES.map((type) => sql`${type}`),
         sql`, `,
-      )})`;
+      )})
+      and ${notCatalogPostSql()}`;
 }
 
 const dayOf = (column: SQLWrapper) => sql`to_char(${column} at time zone 'UTC', 'YYYY-MM-DD')`;

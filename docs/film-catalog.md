@@ -28,13 +28,16 @@ and the normal reporting; it has no film block.
 
 - **Never listed as a post.** Every feed, profile, search, sitemap of posts and collection filters
   visibility with an allowlist (`public`, or `public` + `followers_only`), so `catalog` is never listed;
-  `@mention`'s post counts count public posts only. Through the post API (`GET /posts/:id`, likes,
-  replies, history) only its owner can read it (`postHydration/readability.ts`).
+  `@mention`'s post counts count public posts only. The reads of an account's OWN posts, which admit
+  every visibility (its statistics, `ownedPostsCreatedBetween`, and its activity, `ownedPosts`), leave
+  the films out with `notCatalogPostSql`. Through the post API (`GET /posts/:id`, likes, replies,
+  history) only its owner can read it (`postHydration/readability.ts`).
 - **Never federated.** `isCatalogPost` refuses it in `filterFederatablePosts` (outbox, featured, note
   dereference, community relay), in `authorizeFederationDelivery` (every queued activity, at send time),
   in `ConnectorRegistry.deliverToEnabledConnectors` and in `FollowService.federationTargetOf` (nothing
   federated may name it as `inReplyTo` or a quote).
-- **Its post's address sends to its page.** `/p/<id>` answers `301` to `/watch/<slug>`.
+- **Its post's address sends to its page.** A published film's `/p/<id>` answers `301` to
+  `/watch/<slug>`; a draft's answers `404`, as no post at all, and names no slug.
 
 ## Reading it
 
@@ -46,9 +49,13 @@ and the normal reporting; it has no film block.
 Both are public, `Cache-Control: private, max-age=60`, `Vary: CF-IPCountry`.
 
 **Geo-blocking.** The reader's country is Cloudflare's `CF-IPCountry` (`utils/readerCountry.ts`; `XX`
-and `T1` are no country). A film with `allowed_countries` null is shown everywhere; otherwise only to a
-reader whose country is listed. **A reader whose country is unknown sees the worldwide films only.** A
-page the Bloom web's edge Worker asks for carries the reader's country as `X-Bloom-Client-Country`,
+and `T1` are no country), and it counts only when the request proves it crossed Mention's own zone
+(`middleware/bloomEdgeIdentity.ts`): the origin admits only Cloudflare's addresses, but those are every
+Cloudflare customer's, so a request-header Transform Rule of the zone sets `X-Cloudflare-Origin-Key`
+(the `BLOOM_EDGE_KEY` value) on the API hosts, and without it `CF-IPCountry` is removed. A film with
+`allowed_countries` null is shown everywhere; otherwise only to a reader whose country is listed.
+**A reader whose country is unknown sees the worldwide films only.** A page the Bloom web's edge
+Worker asks for carries the reader's country as `X-Bloom-Client-Country`,
 trusted only with the edge key (`middleware/bloomEdgeIdentity.ts`); until the Worker sends it, such a
 request's country is unknown, so a country-limited film's server-rendered page is `noindex` there.
 
