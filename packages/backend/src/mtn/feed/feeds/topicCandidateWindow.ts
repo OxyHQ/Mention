@@ -1,10 +1,6 @@
-import { and, desc, eq, gt, gte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte } from 'drizzle-orm';
 import { MtnConfig } from '@mention/shared-types';
-import {
-  postClassificationTopicRefs as refs,
-  postEngagementRanks as ranks,
-  posts,
-} from '../../../db/schema';
+import { postClassificationTopicRefs as refs, engagementRankSql, posts } from '../../../db/schema';
 import { LocalTtlCache } from '../../../utils/localTtlCache';
 import { withStatementTimeout } from '../../../utils/withStatementTimeout';
 import { logger } from '../../../utils/logger';
@@ -12,86 +8,73 @@ import { chronoOrderBy } from '../CursorBuilder';
 
 interface Entry {
   id: string;
+  score: number;
   tags: Set<string>;
   registryIds: Set<string>;
 }
 
 // Never cache a reader's choices or post bodies. These are only search hints:
 // every use has to read the current row and recheck all eligibility predicates.
-const cache = new LocalTtlCache<Entry[]>({ maxEntries: 2, ttlMs: 30_000, negativeTtlMs: 5_000 });
-const WINDOW = 1536;
+const cache = new LocalTtlCache<Entry[][]>({ maxEntries: 1, ttlMs: 30_000, negativeTtlMs: 5_000 });
+const WINDOW = 2048;
 
-function loadWindow(order: 'recent' | 'ranked'): Promise<Entry[]> {
+function loadWindows(): Promise<Entry[][]> {
   return cache.getOrLoad(
-    order,
+    'public-roots',
     async () => {
       const since = new Date(Date.now() - MtnConfig.feed.candidateSources.recencyWindowMs);
+      // The global rank index is ordered across all time. Even a small prefix
+      // can cost more to fetch than this whole chronological sample. Compute
+      // both orders over the same recent public inventory, once per refresh.
       const rows = await withStatementTimeout(750, (tx) => {
-        // The rank index leads with engagement. Filtering by date before
-        // LIMIT can walk the entire index when recent reactions are sparse.
-        // Bound index work first, then retain recent roots in that prefix.
-        const leaders = tx
-          .select({
-            id: ranks.postId,
-            createdAt: ranks.createdAt,
-            isReply: ranks.isReply,
-            rank: ranks.engagementRank,
-          })
-          .from(ranks)
-          .where(gt(ranks.engagementRank, 0))
-          .orderBy(desc(ranks.engagementRank), desc(ranks.createdAt), desc(ranks.postId))
-          .limit(WINDOW * 8)
-          .as('leaders');
-        const ids =
-          order === 'ranked'
-            ? tx
-                .select({ id: leaders.id })
-                .from(leaders)
-                .where(and(eq(leaders.isReply, false), gte(leaders.createdAt, since)))
-                .orderBy(desc(leaders.rank), desc(leaders.createdAt), desc(leaders.id))
-                .limit(WINDOW)
-            : tx
-                .select({ id: posts.id })
-                .from(posts)
-                .where(
-                  and(
-                    eq(posts.visibility, 'public'),
-                    eq(posts.status, 'published'),
-                    eq(posts.isReply, false),
-                    gte(posts.createdAt, since),
-                  ),
-                )
-                .orderBy(...chronoOrderBy())
-                .limit(WINDOW);
-        // WITH ORDINALITY keeps the index order through the topic joins.
-        const window = sql`unnest(array(${ids})::text[]) with ordinality as seed(post_id, position)`;
-        return tx
+        const recent = tx
           .select({
             id: posts.id,
+            createdAt: posts.createdAt,
             tags: posts.classificationTopics,
+            score: engagementRankSql(posts).as('score'),
+          })
+          .from(posts)
+          .where(
+            and(
+              eq(posts.visibility, 'public'),
+              eq(posts.status, 'published'),
+              eq(posts.isReply, false),
+              gte(posts.createdAt, since),
+            ),
+          )
+          .orderBy(...chronoOrderBy())
+          .limit(WINDOW)
+          .as('recent_roots');
+        return tx
+          .select({
+            id: recent.id,
+            tags: recent.tags,
+            score: recent.score,
             name: refs.name,
             topicId: refs.topicId,
           })
-          .from(window)
-          .innerJoin(posts, sql`${posts.id} = seed.post_id`)
-          .leftJoin(refs, eq(refs.postId, posts.id))
-          .where(and(eq(posts.status, 'published'), eq(posts.visibility, 'public')))
-          .orderBy(sql`seed.position`);
+          .from(recent)
+          .leftJoin(refs, eq(refs.postId, recent.id))
+          .orderBy(desc(recent.createdAt), desc(recent.id));
       });
       const entries = new Map<string, Entry>();
       for (const row of rows) {
         let entry = entries.get(row.id);
         if (!entry) {
-          entry = { id: row.id, tags: new Set(row.tags), registryIds: new Set() };
+          entry = { id: row.id, score: row.score, tags: new Set(row.tags), registryIds: new Set() };
           entries.set(row.id, entry);
         }
         if (row.name) entry.tags.add(row.name);
         if (row.topicId) entry.registryIds.add(row.topicId);
       }
-      return [...entries.values()];
+      const recent = [...entries.values()];
+      // The stable sort breaks equal scores by the existing chronology.
+      const ranked = recent.filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
+      return [recent, ranked];
     },
     (error) => {
-      logger.debug('[ForYouCandidates] Topic window unavailable', { order, error });
+      logger.debug('[ForYouCandidates] Topic window unavailable', { error });
       return [];
     },
   );
@@ -104,7 +87,7 @@ export async function topicCandidateIds(
   seenIds: string[],
   cap: number,
 ): Promise<string[]> {
-  const pools = await Promise.all([loadWindow('recent'), loadWindow('ranked')]);
+  const pools = await loadWindows();
   const seen = new Set(seenIds);
   const matches = new Set<string>();
   for (const pool of pools) {

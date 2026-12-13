@@ -26,7 +26,16 @@ it('shares only candidate hints across readers and rechecks visibility after an 
     createdAt: new Date(Date.now() - 10 * 86400000),
     postClassification: { status: 'baseline', topics: [topic] },
   });
+  const hot = await seedPost(scope, {
+    createdAt: new Date(Date.now() - 1000),
+    postClassification: { status: 'baseline', topics: [topic] },
+  });
+  const otherRecent = await seedPost(scope, {
+    createdAt: new Date(),
+    postClassification: { status: 'baseline', topics: [topic] },
+  });
   const db = getDb();
+  await db.update(posts).set({ statsLikesCount: 20 }).where(eq(posts.id, hot.id));
   await db.update(posts).set({ statsLikesCount: 999999 }).where(eq(posts.id, old.id));
   const txn = vi.spyOn(db, 'transaction');
   try {
@@ -38,7 +47,13 @@ it('shares only candidate hints across readers and rechecks visibility after an 
     expect(one).toContain(post.id);
     expect(one).not.toContain(old.id);
     expect(two).not.toContain(post.id);
-    expect(txn).toHaveBeenCalledTimes(2);
+    expect(two).toContain(hot.id);
+    // At a cap of one, the two newest IDs fill the chronological prefix.
+    // The older, high-engagement post must still arrive via the ranked list.
+    const short = await topicCandidateIds([topic], [], [], 1);
+    expect(short).toEqual(expect.arrayContaining([post.id, otherRecent.id]));
+    expect(short[2]).toBe(hot.id);
+    expect(txn).toHaveBeenCalledTimes(1);
     const fresh = await Promise.all(
       Array.from({ length: 5 }, (_, i) =>
         seedPost(scope, {
