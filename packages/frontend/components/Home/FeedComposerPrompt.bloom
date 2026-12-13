@@ -45,13 +45,12 @@ public struct FeedComposerPrompt: View {
           .label(String(localized: "camera.open", defaultValue: "Open camera"))
           .onPress { onCamera() }
         }
-        // The same button with `MediaAttachmentIcon` at 20 in the secondary text's colour.
+        // The same button with `MediaAttachmentIcon` at 20 in the secondary text's colour (a plain neutral Button's own ink).
         Button(Icon(.mediaAttachment).size(.md))
         .iconOnly()
         .style(.plain)
         .tint(.neutral)
         .size(.compact)
-        .foreground(.muted)
         .label(String(localized: "compose.toolbar.media", defaultValue: "Add photos or videos"))
         .onPress { onCompose() }
       }
