@@ -106,6 +106,12 @@ never in code, and is never served by the API, the page or its JSON-LD.
 - `canMonetize(film, 'ads' | 'paid')` is the gate for ads, paywalls and paid promotion: never for a
   locked film; else commercial use, or a written permission whose scope names that kind.
 
+## Sitemaps
+
+Each published film's page is in `/sitemaps/videos.xml` (Google's video extension: title, synopsis,
+backdrop as thumbnail, the stored feature as content, duration, and `<video:restriction>` naming its
+countries when it is limited) and, when it is shown everywhere, in `/sitemaps/static.xml`.
+
 ## Artwork
 
 Two layers, nothing baked into an image: the card art (`card_landscape_file_id` 16:9 for rows and the
