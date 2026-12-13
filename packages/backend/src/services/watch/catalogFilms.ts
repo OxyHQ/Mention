@@ -54,6 +54,11 @@ export interface CatalogFilmDefinition {
   /** Its title logo's place (`left`, `center`) and size over its art; none: left, as designed. */
   logoPosition?: 'left' | 'center';
   logoScale?: number;
+  /**
+   * Its title logo's ink, measured from the file (its opaque pixels' relative luminance against
+   * Mention's light and dark pages, 3:1): `light` for a logo that does not read on the light page.
+   */
+  logoInk?: 'light' | 'dark';
   /** Its subtitle tracks, one source per language (`scripts/seedCatalogFilms.ts` reads them). */
   subtitles?: FilmSubtitleDefinition[];
   /**
@@ -248,6 +253,8 @@ const es = (text: string): FilmLocalizedText => ({ language: 'es', text });
 export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   {
     slug: 'pendatang',
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
     kind: 'movie',
     title: 'Pendatang',
     synopsis: [
@@ -382,6 +389,8 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'paywall',
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
     kind: 'movie',
     title: 'Paywall: The Business of Scholarship',
     synopsis: [
@@ -590,6 +599,8 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'dreceres',
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
     kind: 'movie',
     title: 'Dreceres – La Revolució Integral',
     synopsis: [
@@ -715,6 +726,8 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'sol-levante',
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
     kind: 'short',
     title: 'Sol Levante',
     synopsis: [

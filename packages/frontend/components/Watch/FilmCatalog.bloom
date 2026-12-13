@@ -85,7 +85,7 @@ public func filmArtworkHash(_ text: String) -> Int {
 
 /// The width a backdrop must have to be shown on `surface`: twice the width it is drawn at (the hero 1280, a landscape card 600), so a
 /// small still never fills a large surface (never enlarged).
-public func filmArtworkMinWidth(_ surface: FilmSurface) -> Double { surface == .hero ? 1280.0 : FILM_CARD_WIDE * 2.0 }
+public func filmArtworkMinWidth(_ surface: FilmSurface) -> Double { surface == .hero ? 1280.0 : mediaCardWidth(.title) * 2.0 }
 
 /// The backdrop variant the reader is shown on `surface` of the film `filmId` with the pool `backdrops`: of them, those wide enough for
 /// it, one picked by the reader's seed and the film, the same each time for the same reader. None: no pool, none wide enough, or a
@@ -213,12 +213,6 @@ public func filmRowTitle(_ row: FilmCatalogRow) -> String {
   }
   return filmGenreName(row.key)
 }
-
-/// A poster card's width on a shelf: a phone's, then a wider window's.
-public let FILM_CARD = 240.0
-public let FILM_CARD_WIDE = 300.0
-/// A phone's portrait card width (2:3).
-public let FILM_CARD_PORTRAIT = 140.0
 
 /// A film's poster card (a shelf's): its 2:3 poster, its title under it. Hovered (a mouse) or focused (a keyboard, a TV's D-pad), it
 /// turns into the film's 16:9 preview playing muted over its backdrop, and back when it is left. A press opens the film's page.
@@ -361,31 +355,44 @@ public struct FilmLogo: View {
   }
 }
 
-/// A film page's title (`/watch/<slug>`, Netflix's title spot): its official logo (`FilmLogo`) on a dark plate, so a logo made to sit over
-/// the film's art (white type, a transparent ground) reads on any page; the title in type only when there is no logo. Either way it is
-/// the page's level-1 heading named by the title (the logo by its label); the server's page states the same heading in words.
+/// A film page's title (`/watch/<slug>`, Netflix's title spot), the page's one level-1 heading: its official logo (`FilmLogo`), its label the
+/// title in the reader's language (the server's page says the same: the logo inside its one `<h1>`, that title its alt), else the title in
+/// words. The logo sits on the page itself, given a ground only where its ink does not read (`logoInk`: a light ink on the light page, a
+/// dark one on the dark page), never a plate it does not need.
 public struct FilmTitleSpot: View {
   public let title: String
   public var logo: FilmImage? = none
-  /// The logo's own words (`titleLogoAlt`), when they say more than the title; none: the title.
+  /// The logo's own words (`titleLogoAlt`, the title in the reader's language); none: the title.
   public var logoLabel: String? = none
   public var scale: Double? = none
+  public var ink: FilmLogoInk? = none
+
+  /// The logo, the page's heading, its label the localized title.
+  func mark() -> View {
+    ZStack { FilmLogo(logo: logo, title: logoLabel ?? title, scale: scale, surface: .hero) }.alignment(.leading)
+  }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
-      if logo != none {
-        // The logo is the page's level-1 heading, named by the title (its label): read as the title, never drawn twice.
-        ZStack { FilmLogo(logo: logo, title: logoLabel ?? title, scale: scale, surface: .hero).headingLevel(1) }
-        .alignment(.leading)
-        .padding(.all, .md)
-        .frame(width: .full)
-        .background(.black)
-        .corner(.lg)
-      } else {
-        Text(title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
-      }
+    if logo != none && ink == .light {
+      // A light ink: a dark ground on the light page, none on the dark one.
+      mark()
+      .frame(width: .full)
+      .padding(.all, .md)
+      .background(.black)
+      .corner(.lg)
+      .when(.dark) { v in v.padding(.all, .none).background(.clear) }
+      .headingLevel(1)
+    } else if logo != none && ink == .dark {
+      // A dark ink: a light ground on the dark page only.
+      mark()
+      .frame(width: .full)
+      .when(.dark) { v in v.padding(.all, .md).background(.white).corner(.lg) }
+      .headingLevel(1)
+    } else if logo != none {
+      mark().frame(width: .full).headingLevel(1)
+    } else {
+      Text(title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
     }
-    .frame(width: .full)
   }
 }
 
@@ -505,9 +512,9 @@ public struct FilmShelf: View {
       // A phone's row is portrait cards; a wider window's, landscape.
       for film in films {
         if viewport.regular || viewport.wide {
-          FilmCard(film: film, onOpen: onOpen, surface: .landscape).frame(width: FILM_CARD_WIDE).id(film.slug)
+          FilmCard(film: film, onOpen: onOpen, surface: .landscape).frame(width: mediaCardWidth(.title)).id(film.slug)
         } else {
-          FilmCard(film: film, onOpen: onOpen, surface: .portrait).frame(width: FILM_CARD_PORTRAIT).id(film.slug)
+          FilmCard(film: film, onOpen: onOpen, surface: .portrait).frame(width: mediaCardWidth(.poster)).id(film.slug)
         }
       }
     }

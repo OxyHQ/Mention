@@ -101,6 +101,7 @@ import {
   filmAllowedIn,
   filmPageUrl,
   filmSubtitle,
+  languageBase,
   publishedCatalog,
   publishedFilmSlugOfPost,
   publishedFilm,
@@ -110,6 +111,7 @@ import {
 import {
   mapWatchTabOg,
   type WatchListEntry,
+  watchPageLanguage,
   watchTabContent,
 } from '../services/webshell/watchPages';
 import {
@@ -118,6 +120,7 @@ import {
   type ShareImageSource,
 } from '../services/webshell/shareImage';
 import { readerCountry } from '../utils/readerCountry';
+import { requestLanguageCandidates } from '../utils/viewerLanguage';
 import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
 import { loadOriginReplies } from '../services/webshell/postSearchText';
 import { loadJobPageOg } from '../services/webshell/jobPage';
@@ -872,7 +875,9 @@ async function serveShell(
   // The shell's own inline scripts (the theme prepaint); authorize exactly their bytes.
   authorizeInlineScripts(res, inlineScriptHashes(shell));
   const document = renderShellWithOg(injectHeadHtml(shell, head), og);
-  const noscript = status === 200 ? layer?.noscript : undefined;
+  // The frame itself is what a reader without JavaScript reads (`prerenderHideHtml` shows it to
+  // them): the `<noscript>` says the page only when no frame goes out, never a second copy of it.
+  const noscript = status === 200 && !frame ? layer?.noscript : undefined;
   const html = injectPrerender(
     noscript ? replaceNoscript(document, noscript) : document,
     frame?.html ?? '',
@@ -909,7 +914,9 @@ function serveDocumentParts(
     (frame ? prerenderHideHtml() + prerenderStyle(undefined, frame.css) : '') +
     (bootstrap ? buildShellBootstrapHtml(bootstrap) : '') +
     (og ? buildDocumentHeadHtml(og) : '');
-  const noscript = status === 200 ? layer?.noscript : undefined;
+  // The frame goes out with every success here, and it is the page for a reader without
+  // JavaScript: no `<noscript>` copy of it (one `<h1>`, one of everything).
+  const noscript = frame ? undefined : status === 200 ? layer?.noscript : undefined;
   res.send(
     JSON.stringify({
       document: 'page',
@@ -1361,6 +1368,37 @@ router.get(
       return;
     }
 
+    // A post named under its author's profile (`/@<handle>/posts/<id>`): a published catalog film's
+    // sends to its film page as every address of its post does, one that is not there is a 404; any
+    // other post is still the profile's page.
+    const segments = req.path.split('/').filter(Boolean);
+    if (segments.length === 3 && segments[1] === 'posts') {
+      try {
+        const address = await resolvePostAddress(res, segments[2]);
+        if (address.kind === 'film') return;
+        if (address.kind === 'missing') {
+          await servePostNotFound(req, res);
+          return;
+        }
+      } catch (error) {
+        logger.warn('[webShell] Profile post resolution failed', {
+          path: req.path,
+          ...describeShellFailure(error),
+        });
+        res.setHeader('Retry-After', '60');
+        await serveShell(
+          res,
+          noindexPage(
+            `${config.web.origin}${req.path}`,
+            'Mention is temporarily unavailable',
+            'Please try again shortly.',
+          ),
+          503,
+        );
+        return;
+      }
+    }
+
     // ONE profile resolution, read by both decisions below.
     //
     // Every HTML client gets the same public representation. Resolution is
@@ -1635,6 +1673,40 @@ async function postActivityPubObject(id: string): Promise<string | null> {
 // the actor; browsers and crawlers get the page. Neither answer may be served to
 // the other from a cache: both carry `Vary: Accept`, the redirect is `no-store`,
 // and the Cloudflare `/p/*` cache rule leaves ActivityPub requests out (runbook 72).
+/** What an address naming a post by its id answers ({@link resolvePostAddress}). */
+type PostAddress = { kind: 'missing' } | { kind: 'film' } | { kind: 'post'; post: PostRecord };
+
+/**
+ * A post named by its id in a page's address (`/p/<id>`, `/watch/<id>`, `/clips/<id>`,
+ * `/@<handle>/posts/<id>`), read through the record cache every post page shares. A PUBLISHED
+ * catalog film's one page is its film page (`/watch/<slug>`), so its post's address sends there
+ * permanently, answered here (`film`); a film not published (a draft), like no post at all, is not
+ * there and names nothing (`missing`). Any other post is the address's own (`post`).
+ */
+async function resolvePostAddress(res: Response, id: string): Promise<PostAddress> {
+  const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
+  if (!post) return { kind: 'missing' };
+  if (!isCatalogPost(post)) return { kind: 'post', post };
+  const slug = await publishedFilmSlugOfPost(post.id);
+  if (!slug) return { kind: 'missing' };
+  res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+  res.redirect(301, filmPageUrl(slug));
+  return { kind: 'film' };
+}
+
+/** The 404 of an address naming a post that is not there. */
+async function servePostNotFound(
+  req: Request,
+  res: Response,
+  title = 'Post not found',
+): Promise<void> {
+  await serveShell(
+    res,
+    noindexPage(`${config.web.origin}${req.path}`, title, 'This post is unavailable on Mention.'),
+    404,
+  );
+}
+
 router.get(
   namedRoutePattern(/^\/p\/([^/]+)\/?$/, '/p/:id'),
   webShellRateLimiter,
@@ -1665,30 +1737,13 @@ router.get(
       // Through the record cache `/feed/item/:id` shares, which every write that
       // changes a post's visibility, status, authorship or text invalidates — so
       // the decisions below still read the current row.
-      const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
-
-      // A catalog film's one page is its film page (`/watch/<slug>`): a PUBLISHED film's post
-      // address sends there, permanently.
-      const filmSlug = post && isCatalogPost(post) ? await publishedFilmSlugOfPost(post.id) : null;
-      if (filmSlug) {
-        res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
-        res.redirect(301, filmPageUrl(filmSlug));
+      const address = await resolvePostAddress(res, id);
+      if (address.kind === 'film') return;
+      if (address.kind === 'missing') {
+        await servePostNotFound(req, res);
         return;
       }
-
-      // No post, or a film not published (a draft): nothing is there, and nothing names it.
-      if (!post || isCatalogPost(post)) {
-        await serveShell(
-          res,
-          noindexPage(
-            `${config.web.origin}${req.path}`,
-            'Post not found',
-            'This post is unavailable on Mention.',
-          ),
-          404,
-        );
-        return;
-      }
+      const post = address.post;
 
       if (post.visibility !== 'public' || post.status !== 'published') {
         await serveShell(res, unavailablePostPage(req.path, SIGN_IN_FOR_POST));
@@ -1914,9 +1969,17 @@ function filmFrame(detail: Parameters<typeof filmContent>[0]): FirstFrame {
 async function serveFilmPage(req: Request, res: Response, slug: string): Promise<boolean> {
   try {
     const entry = await publishedFilm(slug);
-    const detail = entry ? toCatalogFilmDetail(entry) : null;
+    // A film whose title logo is drawn in several languages is the reader's language's page
+    // (`Accept-Language`): its logo, the logo's alt and its synopsis. Every other film is one page.
+    const localized = (entry?.film.titleLogos?.length ?? 0) > 1;
+    const language = localized ? requestLanguageCandidates(req).accepted[0] : undefined;
+    const detail = entry ? toCatalogFilmDetail(entry, language) : null;
     // No film there: the address is answered as any `/watch/<id>` naming no video.
     if (!entry || !detail) return false;
+    if (localized) {
+      res.vary('Accept-Language');
+      res.setHeader('Content-Language', languageBase(language) ?? 'en');
+    }
     const country = readerCountry(req.headers['cf-ipcountry']);
     const allowed = filmAllowedIn(entry.film.allowedCountries, country);
     const worldwide = entry.film.allowedCountries === null;
@@ -1936,7 +1999,8 @@ async function serveFilmPage(req: Request, res: Response, slug: string): Promise
       }),
       200,
       undefined,
-      worldwide ? ENTITY_PREVIEW_CACHE : 'private, no-store',
+      // The edge keeps one copy per address: a page in the reader's language is theirs alone.
+      worldwide && !localized ? ENTITY_PREVIEW_CACHE : 'private, no-store',
       // Where it may be shown, its words for crawlers and readers without JavaScript: the credit line
       // its license asks for, its post's counts, and the rest in a collapsed "About" (`filmContent`).
       allowed ? filmFrame({ ...detail, engagement }) : null,
@@ -2002,7 +2066,12 @@ async function serveWatchTab(req: Request, res: Response, tab: WatchTab): Promis
     }
     const entries = await watchTabEntries(tab);
     const content = watchTabContent(tab, entries);
-    await serveShell(res, mapWatchTabOg(tab, entries), 200, undefined, HOMEPAGE_CACHE, {
+    // The share image's words are the reader's language's: the page revalidates every time
+    // (`HOMEPAGE_CACHE`, never kept by the edge), so it may differ by `Accept-Language`.
+    const language = watchPageLanguage(requestLanguageCandidates(req).accepted);
+    res.vary('Accept-Language');
+    res.setHeader('Content-Language', language);
+    await serveShell(res, mapWatchTabOg(tab, entries, language), 200, undefined, HOMEPAGE_CACHE, {
       html: renderPrerenderPage(content, { landing: true }),
       noscript: content,
     });
@@ -2170,15 +2239,15 @@ for (const kind of ['watch', 'clips'] as const) {
       // A catalog film's page: its address is its slug, never shaped like a post id.
       if (kind === 'watch' && isFilmSlug(id) && (await serveFilmPage(req, res, id))) return;
       try {
-        const video = await resolveVideoPost(id, req);
         // A published catalog film's post plays at its film page only (`/watch/<slug>`), as its
         // post's page sends there: a link naming its post id (a share of a repost of it) follows.
-        const filmSlug = video.status === 'unavailable' ? await publishedFilmSlugOfPost(id) : null;
-        if (filmSlug) {
-          res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
-          res.redirect(301, filmPageUrl(filmSlug));
+        const address = await resolvePostAddress(res, id);
+        if (address.kind === 'film') return;
+        if (address.kind === 'missing') {
+          await servePostNotFound(req, res, 'Video not found');
           return;
         }
+        const video = await resolveVideoPost(id, req);
         const page =
           video.status === 'ok' && video.facts
             ? mapVideoPageOg(video.facts, kind, { indexed: video.indexed })

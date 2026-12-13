@@ -78,6 +78,8 @@ public struct CatalogFilmDetail: Codable {
     public var logoPosition: FilmLogoPosition? = none
   /// Its title logo's size against each surface's own (1: as designed, 0.5–1.5).
     public var logoScale: Double? = none
+  /// Its title logo's ink (`FILM_LOGO_INKS`); none: it reads on a light page and a dark one alike.
+    public var logoInk: FilmLogoInk? = none
   /// A short muted preview, played while a card is hovered or focused.
     public var trailer: FilmVideo? = none
   /// `https://mention.org/watch/<slug>`.
@@ -166,6 +168,8 @@ public struct CatalogFilm: Codable {
     public var logoPosition: FilmLogoPosition? = none
   /// Its title logo's size against each surface's own (1: as designed, 0.5–1.5).
     public var logoScale: Double? = none
+  /// Its title logo's ink (`FILM_LOGO_INKS`); none: it reads on a light page and a dark one alike.
+    public var logoInk: FilmLogoInk? = none
   /// A short muted preview, played while a card is hovered or focused.
     public var trailer: FilmVideo? = none
   /// `https://mention.org/watch/<slug>`.
@@ -260,6 +264,12 @@ public struct FilmBackdropVariant: Codable {
 @unknownCase(other) public enum FilmLogoPosition: String, Codable, CaseIterable {
   case center
   case left
+  case other
+}
+
+@unknownCase(other) public enum FilmLogoInk: String, Codable, CaseIterable {
+  case light
+  case dark
   case other
 }
 

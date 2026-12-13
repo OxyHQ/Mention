@@ -59,13 +59,20 @@ public final class WatchProgress {
     return seconds
   }
 
-  /// Reads once per reader whether their history is paused (`""`: nobody signed in, nothing to read).
+  /// Reads once per reader whether their history is paused (`""`: nobody signed in, nothing to read, and nothing is recorded: a reader
+  /// signed out has no history, and every report would be refused).
   public func prepare(_ client: HTTPClient, reader: String) async {
-    if reader.isEmpty || reader == settingsFor { return }
+    if !begin(reader) { return }
+    if let isPaused = await readWatchHistoryPaused(client) { paused = isPaused }
+  }
+
+  /// The store now records for `reader` (none when signed out): true when that is a new reader, whose settings are still to read.
+  public func begin(_ reader: String) -> Bool {
+    if reader == settingsFor { return false }
     settingsFor = reader
     spots = [:]
     cleared = false
-    if let isPaused = await readWatchHistoryPaused(client) { paused = isPaused }
+    return !reader.isEmpty
   }
 
   /// The history paused or recording again (once the server took it).
@@ -74,7 +81,7 @@ public final class WatchProgress {
   /// The player of the post's video `mediaIndex` is at `seconds` (`.onTimeUpdate`), `duration` long when known: sent when the last
   /// report is `WATCH_REPORT_SECONDS` old.
   public func played(_ client: HTTPClient, postId: String, mediaIndex: Int, seconds: Double, duration: Double = 0, now: Double = ContinuousClock.now.milliseconds / 1000) {
-    if paused || postId.isEmpty { return }
+    if paused || postId.isEmpty || settingsFor.isEmpty { return }
     if postId != playingPost || mediaIndex != playingIndex {
       playingPost = postId
       playingIndex = mediaIndex
@@ -88,7 +95,7 @@ public final class WatchProgress {
 
   /// The video went (the page left, another took its place, it ended): its last position sent, and kept for the cards.
   public func finish(_ client: HTTPClient, postId: String, now: Double = ContinuousClock.now.milliseconds / 1000) {
-    if paused || postId.isEmpty || postId != playingPost { return }
+    if paused || postId.isEmpty || settingsFor.isEmpty || postId != playingPost { return }
     send(client, now: now)
     playingPost = ""
   }

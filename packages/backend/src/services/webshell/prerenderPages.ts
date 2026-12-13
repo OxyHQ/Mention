@@ -87,6 +87,9 @@ export function accountContent(page: {
  */
 export function filmContent(film: {
   title: string;
+  /** Its title logo in the page's language, drawn inside the page's one heading (its alt the localized title). */
+  titleLogo?: { url: string };
+  titleLogoAlt?: string;
   year: number;
   runtimeMinutes: number;
   synopsis: string;
@@ -128,7 +131,10 @@ export function filmContent(film: {
         .join('')}</ul></dd>`
     : '';
   return (
-    `<h1 class="mp-title">${escapeHtml(film.title)}</h1>` +
+    // The page's one heading: the title logo, its alt the title in the page's language, else the title.
+    (film.titleLogo
+      ? `<h1 class="mp-title"><img class="mp-title-logo" src="${escapeHtml(film.titleLogo.url)}" alt="${escapeHtml(film.titleLogoAlt ?? film.title)}"></h1>`
+      : `<h1 class="mp-title">${escapeHtml(film.title)}</h1>`) +
     `<p class="mp-lead">${escapeHtml(film.rightsHolder)} · ${link(film.license.url, film.license.name, 'license')}</p>` +
     `<p class="mp-meta">${escapeHtml(facts)}</p>` +
     (film.ageRating ? `<p class="mp-meta">Age rating: ${escapeHtml(film.ageRating)}+</p>` : '') +

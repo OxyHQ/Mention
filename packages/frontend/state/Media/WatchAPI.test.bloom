@@ -89,6 +89,7 @@ func nowhere() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://127.0.0.1:9
 func reported() -> [Double?] {
   let progress = WatchProgress()
   let client = nowhere()
+  _ = progress.begin("u1")
   var out: [Double?] = []
   progress.played(client, postId: "a", mediaIndex: 0, seconds: 1.0, duration: 300.0, now: 100.0)
   progress.played(client, postId: "a", mediaIndex: 0, seconds: 6.0, duration: 300.0, now: 105.0)
@@ -108,8 +109,9 @@ test("a playing video is reported every ten seconds, and once more as it goes") 
 @MainActor
 func pausedReports() -> Double? {
   let progress = WatchProgress()
-  progress.setPaused(true)
   let client = nowhere()
+  _ = progress.begin("u1")
+  progress.setPaused(true)
   progress.played(client, postId: "a", mediaIndex: 0, seconds: 50.0, now: 100.0)
   progress.played(client, postId: "a", mediaIndex: 0, seconds: 70.0, now: 120.0)
   progress.finish(client, postId: "a", now: 121.0)
@@ -118,4 +120,19 @@ func pausedReports() -> Double? {
 
 test("a paused history reports nothing") {
   #expect(await pausedReports() == none)
+}
+
+@MainActor
+func signedOutReports() -> Double? {
+  let progress = WatchProgress()
+  let client = nowhere()
+  _ = progress.begin("")
+  progress.played(client, postId: "a", mediaIndex: 0, seconds: 50.0, now: 100.0)
+  progress.played(client, postId: "a", mediaIndex: 0, seconds: 70.0, now: 120.0)
+  progress.finish(client, postId: "a", now: 121.0)
+  return progress.spots["a"]?.position
+}
+
+test("a reader signed out reports nothing: they have no history") {
+  #expect(await signedOutReports() == none)
 }

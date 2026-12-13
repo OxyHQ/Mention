@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import { watchTabOfSegment } from '@mention/shared-types/film';
-import { mapWatchTabOg, watchTabContent } from '../../../services/webshell/watchPages';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  mapWatchTabOg,
+  WATCH_OG_IMAGE,
+  watchPageLanguage,
+  watchTabContent,
+} from '../../../services/webshell/watchPages';
 
 describe('Mention Watch pages', () => {
   const entries = [
@@ -31,5 +38,21 @@ describe('Mention Watch pages', () => {
     expect(watchTabOfSegment('peliculas')).toEqual({ tab: 'films', canonical: false });
     expect(watchTabOfSegment('documentales')).toEqual({ tab: 'documentaries', canonical: false });
     expect(watchTabOfSegment('pendatang')).toBeUndefined();
+  });
+
+  it('unfurls every page with Watch’s own 1200×630 image, its alt in the reader’s language', () => {
+    for (const tab of ['all', 'films', 'documentaries', 'series', 'videos', 'clips'] as const) {
+      const og = mapWatchTabOg(tab, entries, watchPageLanguage(['es-ES', 'en']));
+      expect(og.image).toMatch(/\/watch-og\.png$/);
+      expect([og.imageWidth, og.imageHeight, og.imageType]).toEqual([1200, 630, 'image/png']);
+      expect(og.imageAlt).toContain('palomitas');
+    }
+    expect(mapWatchTabOg('all', [], watchPageLanguage(['ca'])).imageAlt).toContain('crispetes');
+    expect(mapWatchTabOg('all', [], watchPageLanguage(['xx'])).imageAlt).toContain('popcorn');
+    // The file served at that path is the size the card says.
+    const png = readFileSync(
+      resolve(__dirname, `../../../../../frontend/public${WATCH_OG_IMAGE.path}`),
+    );
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
   });
 });

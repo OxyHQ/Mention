@@ -247,7 +247,7 @@ export function filmPageUrl(slug: string): string {
 }
 
 /** A language tag's base, lowercase: `es` of `es-ES`. */
-function languageBase(language?: string): string | undefined {
+export function languageBase(language?: string): string | undefined {
   return language?.toLowerCase().split(/[-_]/)[0];
 }
 
@@ -378,6 +378,7 @@ export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFi
     ...(backdrops.length ? { backdrops } : {}),
     ...(film.logoPosition ? { logoPosition: film.logoPosition } : {}),
     ...(film.logoScale ? { logoScale: film.logoScale } : {}),
+    ...(film.logoInk ? { logoInk: film.logoInk } : {}),
     ...(trailer ? { trailer } : {}),
     ...(cardLandscape ? { cardLandscape } : {}),
     ...(cardPortrait ? { cardPortrait } : {}),
