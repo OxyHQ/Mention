@@ -618,4 +618,150 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     poster: { at: 178 },
     trailer: { at: 74, seconds: 15 },
   },
+  {
+    slug: 'lucent',
+    kind: 'movie',
+    title: 'Lucent',
+    synopsis: [
+      en(
+        'Using hidden and handheld cameras, Lucent documents what happens inside Australia’s pig farms and slaughterhouses. Contains graphic footage of cruelty to animals.',
+      ),
+      es(
+        'Con cámaras ocultas y de mano, Lucent documenta lo que ocurre dentro de las granjas de cerdos y los mataderos de Australia. Contiene imágenes explícitas de crueldad contra animales.',
+      ),
+    ],
+    year: 2014,
+    runtimeMinutes: 107,
+    director: 'Chris Delforce',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-4.0',
+    ageRating: '15',
+    sensitiveContent: true,
+    attribution: `Lucent (2014) by Farm Transparency Project, directed by Chris Delforce. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://www.farmtransparency.org/videos?id=7Teq4Icbec',
+      licensor: 'Farm Transparency Project',
+      notes:
+        'CC BY 4.0, stated on the official page ("Please credit: Farm Transparency Project"). Its 1080p download needs a login, so the file is the 720p full copy https://archive.org/details/lucent-2014-full-documentary-720p (1280x720), which states no license of its own. No subtitles published. Age 15+ and graphic-content cover: Oxy editorial, content-based; the artwork and preview avoid graphic footage.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/lucent-2014-full-documentary-720p/lucent_%282014%29_-_full_documentary%20%28720p%29.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 128 },
+    poster: { at: 4224, centerX: 0.3 },
+    trailer: { at: 120, seconds: 12 },
+  },
+  {
+    slug: 'agent-327',
+    kind: 'short',
+    title: 'Agent 327: Operation Barbershop',
+    synopsis: [
+      en(
+        'Agent 327, the Dutch secret agent of Martin Lodewijk’s comics, walks into a barbershop on an undercover mission and finds far more trouble than a haircut.',
+      ),
+      es(
+        'El Agente 327, el agente secreto neerlandés de los cómics de Martin Lodewijk, entra en una barbería en misión encubierta y se encuentra con muchos más problemas que un corte de pelo.',
+      ),
+    ],
+    year: 2017,
+    runtimeMinutes: 4,
+    director: 'Hjalti Hjálmarsson & Colin Levy',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-ND-2.0',
+    attribution:
+      '(CC) Blender Foundation | studio.blender.org — Agent 327: Operation Barbershop (2017), directed by Hjalti Hjálmarsson and Colin Levy, based on the comics by Martin Lodewijk. Licensed under CC BY-ND 2.0.',
+    rights: {
+      sourceUrl: 'https://studio.blender.org/projects/agent-327/',
+      licensor: 'Blender Studio',
+      notes:
+        'CC BY-ND, https://studio.blender.org/projects/agent-327/pages/about/ (linking by-nd/2.0). NoDerivatives: the whole film with no preview clip, subtitles or logo of Mention’s; Blender publishes no subtitle files for it. File: Blender’s own 1920x804 on https://video.blender.org/w/264ff760-803e-430e-8d81-15648e904183. Poster and backdrop are frames with nothing added.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://video.blender.org/download/web-videos/264ff760-803e-430e-8d81-15648e904183-804.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 13 },
+    poster: { at: 78, centerX: 0.55 },
+  },
+  {
+    slug: 'cosmos-laundromat',
+    kind: 'short',
+    title: 'Cosmos Laundromat',
+    synopsis: [
+      en(
+        'On a desolate island, Franck, a depressed sheep, sees only one way out — until a salesman offers him all the lives he ever wanted. The film deals with suicide.',
+      ),
+      es(
+        'En una isla desolada, Franck, una oveja deprimida, solo ve una salida, hasta que un vendedor le ofrece todas las vidas que siempre quiso. La película trata el suicidio.',
+      ),
+    ],
+    year: 2015,
+    runtimeMinutes: 12,
+    director: 'Mathieu Auvray',
+    genres: ['animation', 'drama'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '13',
+    attribution: `(CC) Blender Foundation | gooseberry.blender.org — Cosmos Laundromat: First Cycle (2015), directed by Mathieu Auvray. Licensed under CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://gooseberry.blender.org/about/',
+      licensor: 'Blender Studio',
+      notes:
+        'CC BY 3.0 per the official project page (the Commons file page tags it CC BY-SA 3.0); logos excluded. Age 13+: the project’s stated audience ("aged 13 and older"). File: the Commons original (2048x858). Subtitles from Commons TimedText (CC BY-SA 4.0). ' +
+        BLENDER_EXCLUSIONS,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/3/36/Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm',
+      mime: 'video/webm',
+    },
+    backdrop: { at: 102 },
+    poster: { at: 394, centerX: 0.45 },
+    trailer: { at: 66, seconds: 15 },
+    subtitles: commonsTracks(
+      'Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm',
+      'apc cs da de en en-gb es fi fr he hu id it ja nb nl pl pt pt-br ru sk sr sv th tr zh-cn zh-hk zh-tw',
+    ),
+  },
+  {
+    slug: 'caminandes-llamigos',
+    kind: 'short',
+    title: 'Caminandes 3: Llamigos',
+    synopsis: [
+      en(
+        'It is winter in Patagonia and food is scarce. Koro the llama and a pesky penguin fight over the last tasty berry.',
+      ),
+      es(
+        'Es invierno en la Patagonia y escasea la comida. Koro la llama y un pingüino fastidioso se pelean por la última baya sabrosa.',
+      ),
+    ],
+    year: 2016,
+    runtimeMinutes: 3,
+    director: 'Pablo Vazquez',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution: `(CC) Blender Foundation | caminandes.com — Caminandes 3: Llamigos (2016), directed by Pablo Vazquez. Licensed under CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://video.blender.org/videos/watch/23f3ef79-15dc-44c5-aa45-cf92e78a4509',
+      licensor: 'Blender Studio',
+      notes:
+        'CC BY: the licence field of Blender’s own video server ("Attribution") and of its YouTube upload (CC BY 3.0, as the Commons copy records). No dialogue. All ages: content-based. File: Blender’s 1080p download. ' +
+        BLENDER_EXCLUSIONS,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://video.blender.org/download/web-videos/23f3ef79-15dc-44c5-aa45-cf92e78a4509-1080.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 81 },
+    poster: { at: 105, centerX: 0.42 },
+    trailer: { at: 33, seconds: 15 },
+  },
 ];

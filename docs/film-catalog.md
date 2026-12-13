@@ -98,7 +98,7 @@ official YouTube upload (CC BY 3.0, recorded in the film's rights notes).
 ## Licences
 
 A film states its `licenseId` (`services/watch/filmLicense.ts`: `CC-BY-4.0`, `CC-BY-3.0`,
-`CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `CC-BY-NC-ND-3.0`, `CC0-1.0`, `PDM`, `custom`); the block's `license_name`,
+`CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `CC-BY-NC-ND-3.0`, `CC-BY-ND-2.0`, `CC0-1.0`, `PDM`, `custom`); the block's `license_name`,
 `license_url`, `allows_commercial`, `allows_derivatives` and `share_alike` come from that one table,
 with `source_url`, `attribution_text`, `rights_holder` and `age_rating`. A written permission
 (`permission_doc_url`, `permission_scope`: `ads`, `paid`, `derivatives`) is set on the row itself,
