@@ -92,8 +92,19 @@ Films are defined in `packages/backend/src/services/watch/catalogFilms.ts` and w
 
 ```bash
 bun packages/backend/dist/src/scripts/seedCatalogFilms.js                                   # plan
-bun packages/backend/dist/src/scripts/seedCatalogFilms.js --apply=true --confirm=seedCatalogFilms [--slug=<slug>]
+bun packages/backend/dist/src/scripts/seedCatalogFilms.js --apply=true --confirm=seedCatalogFilms [--slug=<slug>] --operator-oxy-user-id=<id>
 ```
+
+Oxy stores files in `@mention`'s Files only on the request of a person who operates it (ADR 0066:
+the principal is a personal account holding `account:act_as` over `@mention`), so the run names that
+person with `--operator-oxy-user-id`; without it Oxy refuses the upload (`The account is not available.`).
+
+Files already in `@mention`'s Files (uploaded by a person through their own session, such as the
+Mention MCP connected as `@mention`) are used as they are with `--slug=<slug>
+--video-file-id=<id>` and optionally `--poster-file-id`, `--backdrop-file-id`, `--trailer-file-id` and
+`--logo-file-id`: nothing is downloaded or uploaded and no one is acted for; each id is read through
+Oxy and refused unless it is `@mention`'s own, active and a video or an image as its role needs. A
+plan run reports the check.
 
 For a new film it downloads the file, cuts the backdrop, the poster and the preview with ffmpeg (in the
 image), stores them in `@mention`'s Oxy Files (the large upload, acting for the account under Mention's

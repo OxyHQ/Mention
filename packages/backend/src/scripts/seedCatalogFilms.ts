@@ -15,6 +15,15 @@
  *   bun packages/backend/dist/src/scripts/seedCatalogFilms.js                       # plan: what it would do
  *   bun packages/backend/dist/src/scripts/seedCatalogFilms.js --apply=true --confirm=seedCatalogFilms
  *   … --slug=pendatang                                                              # one film only
+ *   … --operator-oxy-user-id=<id>        the person who operates @mention, on whose request the files are stored
+ *   … --video-file-id=<id> [--poster-file-id=<id>] [--backdrop-file-id=<id>] [--trailer-file-id=<id>] [--logo-file-id=<id>]
+ *                                        files already in @mention's Oxy Files (with --slug): nothing is downloaded or
+ *                                        uploaded; each must be @mention's own, active and of its kind, or the run stops
+ *
+ * Oxy acts for an account only on a person's request (ADR 0066: the principal is a personal account, and
+ * when the account acted on is another one, that person holds `account:act_as` over it). @mention is not
+ * a personal account, so storing in its files names the person who operates it, as the Telegram import
+ * names a channel's operator; Oxy checks that they operate @mention when the upload is made.
  */
 
 import { spawn } from 'node:child_process';
@@ -170,9 +179,14 @@ async function cutArtwork(source: string, dir: string, film: CatalogFilmDefiniti
 }
 
 /** A file stored in @mention's Oxy Files, public. */
-async function store(accountId: string, path: string, mime: string): Promise<string> {
+async function store(
+  accountId: string,
+  path: string,
+  mime: string,
+  operatorId?: string,
+): Promise<string> {
   const result = await getServiceOxyClient()
-    .assets.actingFor({ accountId })
+    .assets.actingFor({ accountId, ...(operatorId ? { requesterAccountId: operatorId } : {}) })
     .uploadUserMediaLarge(accountId, path, {
       mime,
       filename: path.split('/').pop(),
@@ -210,8 +224,100 @@ function filmFields(film: CatalogFilmDefinition) {
   };
 }
 
-/** Writes one new film: its files, its post and its film block. Returns the post id. */
-async function createFilm(film: CatalogFilmDefinition, accountId: string): Promise<string> {
+/** One of a film's files in @mention's Oxy Files, as its post's media states it. */
+interface FilmFile {
+  id: string;
+  width?: number;
+  height?: number;
+  durationSec?: number;
+  mime?: string;
+}
+
+/** The film's files: the feature, and the artwork it has. */
+interface FilmFiles {
+  video: FilmFile;
+  poster?: FilmFile;
+  backdrop?: FilmFile;
+  trailer?: FilmFile;
+  logo?: FilmFile;
+}
+
+/** Writes a film's post (its files as its media) and its film block, in one transaction. */
+async function writeFilmPost(
+  film: CatalogFilmDefinition,
+  accountId: string,
+  files: FilmFiles,
+): Promise<string> {
+  const image = (file: FilmFile | undefined, alt: string): MediaItem[] =>
+    file
+      ? [
+          {
+            id: file.id,
+            type: 'image',
+            ...(file.width && file.height ? { width: file.width, height: file.height } : {}),
+            alt,
+          },
+        ]
+      : [];
+  const video = (file: FilmFile | undefined, alt: string): MediaItem[] =>
+    file
+      ? [
+          {
+            id: file.id,
+            type: 'video',
+            ...(file.width && file.height ? { width: file.width, height: file.height } : {}),
+            ...(file.durationSec ? { durationSec: file.durationSec } : {}),
+            ...(file.mime ? { mime: file.mime } : {}),
+            alt,
+          },
+        ]
+      : [];
+  const media: MediaItem[] = [
+    ...video(files.video, film.title),
+    ...image(files.poster, `${film.title}: a frame of the film`),
+    ...image(files.backdrop, `${film.title}: a frame of the film`),
+    ...video(files.trailer, `${film.title}: a preview`),
+    ...image(files.logo, film.title),
+  ];
+  const english = film.synopsis.find((text) => text.language === 'en')?.text ?? '';
+  return getDb().transaction(async (tx) => {
+    const post = await insertPostRecord(
+      {
+        oxyUserId: accountId,
+        authorship: [{ oxyUserId: accountId, role: 'owner', status: 'accepted' }],
+        type: PostType.FILM,
+        visibility: PostVisibility.CATALOG,
+        status: 'published',
+        language: 'en',
+        replyPermission: ['nobody'],
+        quotesDisabled: true,
+        content: {
+          variants: [{ tag: 'en', source: 'author', text: `${film.title}\n\n${english}` }],
+          media,
+        },
+      },
+      tx,
+    );
+    await tx.insert(postFilms).values({
+      postId: post.id,
+      slug: film.slug,
+      videoFileId: files.video.id,
+      posterFileId: files.poster?.id ?? null,
+      backdropFileId: files.backdrop?.id ?? null,
+      trailerFileId: files.trailer?.id ?? null,
+      titleLogoFileId: files.logo?.id ?? null,
+      ...filmFields(film),
+    });
+    return post.id;
+  });
+}
+
+/** Downloads a film, cuts its artwork, stores the files in @mention's Oxy Files and writes its post. */
+async function createFilm(
+  film: CatalogFilmDefinition,
+  accountId: string,
+  operatorId?: string,
+): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), `catalog-${film.slug}-`));
   try {
     const source = join(dir, `${film.slug}.${film.download.mime === 'video/mp4' ? 'mp4' : 'webm'}`);
@@ -225,84 +331,108 @@ async function createFilm(film: CatalogFilmDefinition, accountId: string): Promi
       probe(art.trailer),
     ]);
     // One upload at a time: the feature is gigabytes.
-    const videoFileId = await store(accountId, source, film.download.mime);
-    const posterFileId = await store(accountId, art.poster, 'image/jpeg');
-    const backdropFileId = await store(accountId, art.backdrop, 'image/jpeg');
-    const trailerFileId = await store(accountId, art.trailer, 'video/mp4');
-
-    const media: MediaItem[] = [
-      {
-        id: videoFileId,
-        type: 'video',
-        width: facts.width,
-        height: facts.height,
-        durationSec: facts.durationSec,
+    const files: FilmFiles = {
+      video: {
+        id: await store(accountId, source, film.download.mime, operatorId),
+        ...facts,
         mime: film.download.mime,
-        alt: film.title,
       },
-      {
-        id: posterFileId,
-        type: 'image',
-        ...(posterFacts ? { width: posterFacts.width, height: posterFacts.height } : {}),
-        alt: `${film.title}: a frame of the film`,
+      poster: { id: await store(accountId, art.poster, 'image/jpeg', operatorId), ...posterFacts },
+      backdrop: {
+        id: await store(accountId, art.backdrop, 'image/jpeg', operatorId),
+        ...backdropFacts,
       },
-      {
-        id: backdropFileId,
-        type: 'image',
-        ...(backdropFacts ? { width: backdropFacts.width, height: backdropFacts.height } : {}),
-        alt: `${film.title}: a frame of the film`,
-      },
-      {
-        id: trailerFileId,
-        type: 'video',
-        width: trailerFacts.width,
-        height: trailerFacts.height,
-        durationSec: trailerFacts.durationSec,
+      trailer: {
+        id: await store(accountId, art.trailer, 'video/mp4', operatorId),
+        ...trailerFacts,
         mime: 'video/mp4',
-        alt: `${film.title}: a preview`,
       },
-    ];
-    const english = film.synopsis.find((text) => text.language === 'en')?.text ?? '';
-    const postId = await getDb().transaction(async (tx) => {
-      const post = await insertPostRecord(
-        {
-          oxyUserId: accountId,
-          authorship: [{ oxyUserId: accountId, role: 'owner', status: 'accepted' }],
-          type: PostType.FILM,
-          visibility: PostVisibility.CATALOG,
-          status: 'published',
-          language: 'en',
-          replyPermission: ['nobody'],
-          quotesDisabled: true,
-          content: {
-            variants: [{ tag: 'en', source: 'author', text: `${film.title}\n\n${english}` }],
-            media,
-          },
-        },
-        tx,
-      );
-      await tx.insert(postFilms).values({
-        postId: post.id,
-        slug: film.slug,
-        videoFileId,
-        posterFileId,
-        backdropFileId,
-        trailerFileId,
-        ...filmFields(film),
-      });
-      return post.id;
-    });
-    return postId;
+    };
+    return await writeFilmPost(film, accountId, files);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 }
 
+/** The roles a film's existing files are named for on the command line. */
+const FILE_ROLES = ['video', 'poster', 'backdrop', 'trailer', 'logo'] as const;
+type FileRole = (typeof FILE_ROLES)[number];
+
+/**
+ * Files already in @mention's Oxy Files, named by id, as a film's files: each read through Oxy
+ * (Mention's service read of a file's facts) and refused unless it exists, is active, is of the right kind and
+ * is @mention's own. Nothing is uploaded and no one is acted for.
+ */
+async function existingFilmFiles(
+  accountId: string,
+  ids: Partial<Record<FileRole, string>>,
+): Promise<FilmFiles> {
+  const named = FILE_ROLES.flatMap((role) =>
+    ids[role] ? [[role, ids[role] as string] as const] : [],
+  );
+  const facts = await getServiceOxyClient().assets.metadataByIds(named.map(([, id]) => id));
+  const byId = new Map(facts.map((file) => [file.id, file]));
+  const files: Partial<FilmFiles> = {};
+  for (const [role, id] of named) {
+    const file = byId.get(id);
+    const problem = !file
+      ? 'not found'
+      : file.ownerUserId !== accountId
+        ? "not @mention's file"
+        : file.status !== 'active'
+          ? `status ${file.status}`
+          : role === 'video' || role === 'trailer'
+            ? file.mime.startsWith('video/')
+              ? null
+              : `not a video (${file.mime})`
+            : file.mime.startsWith('image/')
+              ? null
+              : `not an image (${file.mime})`;
+    logger.info(`[${SCRIPT_NAME}] existing file`, {
+      role,
+      id,
+      mime: file?.mime,
+      size: file?.size,
+      width: file?.width,
+      height: file?.height,
+      durationSec: file?.durationSec,
+      hlsReadyAt: file?.hlsReadyAt,
+      ok: problem === null,
+      problem,
+    });
+    if (problem || !file) throw new Error(`--${role}-file-id ${id}: ${problem}`);
+    files[role] = {
+      id,
+      ...(file.width ? { width: file.width } : {}),
+      ...(file.height ? { height: file.height } : {}),
+      ...(file.durationSec ? { durationSec: file.durationSec } : {}),
+      mime: file.mime,
+    };
+  }
+  if (!files.video) throw new Error('--video-file-id is required to use existing files');
+  return files as FilmFiles;
+}
+
 async function main(): Promise<void> {
-  const args = parseScriptArgs(['apply', 'slug']);
+  const args = parseScriptArgs([
+    'apply',
+    'slug',
+    'operator-oxy-user-id',
+    ...FILE_ROLES.map((role) => `${role}-file-id` as const),
+  ]);
+  const fileIds: Partial<Record<FileRole, string>> = {};
+  for (const role of FILE_ROLES) {
+    const id = args[`${role}-file-id`]?.trim();
+    if (id) fileIds[role] = id;
+  }
+  const withFiles = Object.keys(fileIds).length > 0;
+  const operatorId = args['operator-oxy-user-id']?.trim() || undefined;
   const apply = booleanArg('apply', args.apply, false);
   const films = CATALOG_FILMS.filter((film) => !args.slug || film.slug === args.slug);
   if (!films.length) throw new Error(`no film with slug ${args.slug}`);
+  if (withFiles && (!args.slug || films.length !== 1)) {
+    throw new Error('existing file ids name one film: pass --slug as well');
+  }
   try {
     assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun: !apply });
     await connectPostgres();
@@ -314,6 +444,8 @@ async function main(): Promise<void> {
     );
     const accountId = String(account.id ?? '');
     if (!accountId) throw new Error(`@${OFFICIAL_CATALOG_ACCOUNT.username} did not resolve`);
+    // Existing files are checked in a plan as in a run: the plan says whether they would be taken.
+    const files = withFiles ? await existingFilmFiles(accountId, fileIds) : undefined;
     for (const film of films) {
       const [existing] = await getDb()
         .select({ postId: postFilms.postId })
@@ -333,7 +465,9 @@ async function main(): Promise<void> {
             .set({ ...filmFields(film), updatedAt: new Date() })
             .where(eq(postFilms.postId, existing.postId)),
           existing.postId)
-        : await createFilm(film, accountId);
+        : files
+          ? await writeFilmPost(film, accountId, files)
+          : await createFilm(film, accountId, operatorId);
       // Oxy's facts and the HLS stamp, now if it has them, else when its ladder is made.
       const pending = await patchPostMediaMetadata(postId).catch(() => true);
       if (pending) await enqueueMediaMetadataEnrich(postId).catch(() => false);
