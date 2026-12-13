@@ -228,7 +228,6 @@ public struct ProfileHeaderControls: View {
     if isOwnProfile && isSelf {
       HStack(alignment: .center, spacing: .sm) {
         Button(String(localized: "profile.editProfile", defaultValue: "Edit Profile"))
-        .style(.subtle)
         .tint(.neutral)
         .onPress { onEditProfile() }
         ButtonGroup {

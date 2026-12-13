@@ -1293,15 +1293,15 @@ public struct ProfileUnavailable: View {
   }
 }
 
-/// The profile's "…" button as `ProfileMenu` draws it (`Button appearance="subtle" iconOnly leadingIcon={RiMoreFill}`), drawn in its
-/// place while the menu's code loads.
+/// The profile's "…" button as `ProfileMenu` draws it (an icon-only circle in the neutral tint), drawn in its place while the menu's code
+/// loads.
 struct ProfileMenuButton: View {
   let handle: String
 
   var body: some View {
     Button(Icon(.moreFill))
     .shape(.circle)
-    .style(.subtle)
+    .tint(.neutral)
     .label(String(localized: "profile.actions.more", args: ["handle": handle], defaultValue: "More options for @{handle}"))
   }
 }
