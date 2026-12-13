@@ -1,0 +1,56 @@
+// A feed on a TV (Bloom's docs/tv.mdx §6): the rail's Following (`/feeds/following_videos`, the videos of the people the reader follows)
+// and Saved (`/feeds/saved_videos`, the reader's saved posts with a video), each under its title as a grid of videos, each row a focus
+// section. Any other feed has no TV page.
+
+import Core
+import Profile
+import Routes
+import Session
+import Watch
+
+/// How many videos a TV's feed page reads.
+let TV_FEED_PAGE = 48
+
+struct FeedPage: View {
+  let id: String
+
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  @State private var videos: [ProfileVideoEntry] = []
+  @State private var loaded = false
+
+  func title() -> String {
+    id == "saved_videos"
+      ? String(localized: "tv.saved", defaultValue: "Saved")
+      : String(localized: "tv.following", defaultValue: "Following")
+  }
+
+  func read() async {
+    loaded = false
+    if session.signedIn && (id == "following_videos" || id == "saved_videos"),
+       let page = try? await descriptorFeedPage(client, id, limit: TV_FEED_PAGE) {
+      videos = firstVideoEntries(page.posts, landscape: true)
+    } else {
+      videos = []
+    }
+    loaded = true
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .xl) {
+        Text(title()).font(.title1).weight(.semibold).foreground(.foreground).lines(1)
+        if loaded && videos.isEmpty {
+          EmptyState(String(localized: "tv.feedEmpty", defaultValue: "Nothing here yet"))
+        } else {
+          TVVideoGrid(videos: videos, loading: !loaded, onPlace: { path in push(href: path) })
+        }
+      }
+      .padding(.horizontal, .sm)
+      .safeAreaPadding(.vertical)
+      .safeAreaPadding(.right)
+    }
+    .frame(width: .full, height: .full)
+    .task(id: id) { await read() }
+  }
+}

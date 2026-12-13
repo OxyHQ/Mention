@@ -27,6 +27,7 @@ import {
   videosDefinition,
   mediaDefinition,
   savedDefinition,
+  savedVideosDefinition,
   trendingDefinition,
   mutualsDefinition,
   friendsPopularDefinition,
@@ -120,6 +121,8 @@ async function resolveStandardDefinition(
       return mediaDefinition;
     case 'saved':
       return savedDefinition;
+    case 'saved_videos':
+      return savedVideosDefinition;
     case 'trending':
       return trendingDefinition;
     case 'mutuals':

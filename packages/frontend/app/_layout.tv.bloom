@@ -1,8 +1,8 @@
 // Mention's root on a TV (the TV bundle, `bloom build android --tv`; Bloom's docs/tv.mdx §6): Watch alone, in BloomUI's `TVShell`, inside
-// what the root is on every platform (`MentionRoot`: the session, Mention's colour, the sheets). The rail is the account at its top and
-// then Home (the shelves) and Search; no other screen. A TV has no keyboard for a password: the account's press, signed out, shows the
-// device sign-in in the page (Oxy's `OxyDeviceSignIn`), which a phone approves; signed in, it signs out after asking. Search needs an
-// account, so signed out it is the same sign-in.
+// what the root is on every platform (`MentionRoot`: the session, Mention's colour, the sheets). The rail is the account at its top, then
+// Search, Home and, signed in, Following, Saved and the reader's channel, with Settings at its foot. A TV has no keyboard for a
+// password: the account's press, signed out, shows the device sign-in in the page (Oxy's `OxyDeviceSignIn`), which a phone approves;
+// signed in, it signs out after asking. Search needs an account, so signed out it is the same sign-in.
 
 import Core
 import OxyAccountSheet
@@ -23,20 +23,69 @@ struct RootLayout: View {
   /// from the phone, the page is the search).
   func showsSignIn() -> Bool { !session.signedIn && (signingIn || pathname.hasPrefix("/search")) }
 
-  /// The rail's destination for where the stack is: Search for `/search…`, else Home.
-  func selected() -> String { pathname.hasPrefix("/search") ? "search" : "home" }
+  /// The rail's destination for where the stack is.
+  func selected() -> String {
+    if pathname.hasPrefix("/search") { return "search" }
+    if pathname.hasPrefix("/feeds/following_videos") { return "following" }
+    if pathname.hasPrefix("/feeds/saved_videos") { return "saved" }
+    if pathname.hasPrefix("/settings") { return "settings" }
+    return "home"
+  }
 
+  /// Where a destination of the rail takes the stack.
+  func address(_ id: String) -> String {
+    switch id {
+    case "search": return "/search"
+    case "following": return "/feeds/following_videos"
+    case "saved": return "/feeds/saved_videos"
+    case "profile": return profileTabAddress(session.profile?.username ?? "", "watch")
+    case "settings": return "/settings"
+    default: return "/"
+    }
+  }
+
+  /// The rail's destinations, a TV app's: Search, Home, and for a signed-in reader Following, Saved and their own channel.
   func items() -> [SidebarNavItem] {
-    [
+    var all = [
+      SidebarNavItem(
+        id: "search",
+        label: String(localized: "search.title", defaultValue: "Search"),
+        icon: { active, size in active ? Icon(.searchFill).size(size) : Icon(.search).size(size) },
+      ),
       SidebarNavItem(
         id: "home",
         label: String(localized: "sidebar.home", defaultValue: "Home"),
         icon: { active, size in active ? Icon(.home5Fill).size(size) : Icon(.home5).size(size) },
       ),
+    ]
+    if session.signedIn {
+      all.append(SidebarNavItem(
+        id: "following",
+        label: String(localized: "tv.following", defaultValue: "Following"),
+        icon: { active, size in active ? Icon(.groupFill).size(size) : Icon(.group).size(size) },
+      ))
+      all.append(SidebarNavItem(
+        id: "saved",
+        label: String(localized: "tv.saved", defaultValue: "Saved"),
+        icon: { active, size in active ? Icon(.bookmarkFill).size(size) : Icon(.bookmark).size(size) },
+      ))
+      all.append(SidebarNavItem(
+        id: "profile",
+        label: String(localized: "navigation.profile", defaultValue: "Profile"),
+        icon: { _, size in Icon(.user).size(size) },
+        avatar: session.destinationAvatar,
+      ))
+    }
+    return all
+  }
+
+  /// The rail's foot: Settings.
+  func footer() -> [SidebarNavItem] {
+    [
       SidebarNavItem(
-        id: "search",
-        label: String(localized: "search.title", defaultValue: "Search"),
-        icon: { active, size in active ? Icon(.searchFill).size(size) : Icon(.search).size(size) },
+        id: "settings",
+        label: String(localized: "settings.title", defaultValue: "Settings"),
+        icon: { active, size in active ? Icon(.settings3Fill).size(size) : Icon(.settings3).size(size) },
       ),
     ]
   }
@@ -68,7 +117,7 @@ struct RootLayout: View {
       return
     }
     signingIn = false
-    replace(id == "search" ? Route.search(query: none, q: none) : Route.home)
+    replace(href: address(id))
   }
 
   var body: some View {
@@ -76,10 +125,11 @@ struct RootLayout: View {
       shell: TVShell(
         account: account(),
         items: items(),
+        footer: footer(),
         selected: signingIn && !session.signedIn ? none : selected(),
         onNavigate: { id in go(id) },
-        // The player is the whole screen.
-        rail: showsSignIn() || !pathname.hasPrefix("/watch/"),
+        // The player and a channel are the whole screen, as a TV app's player and profile are.
+        rail: showsSignIn() || !(pathname.hasPrefix("/watch/") || pathname.hasPrefix("/@")),
         main: Group {
           if showsSignIn() {
             // Oxy's device sign-in, the same on every platform: the QR, the address and the short code; it asks for a code as it

@@ -1,6 +1,7 @@
-// A channel on a TV (Bloom's docs/tv.mdx §6): the account's head (its picture, its name and handle, Follow) and its
-// videos as shelves the D-pad moves through: the latest, the most watched and its clips. The TV bundle carries only the channel's Watch
-// tab (`/@<handle>/watch`, `app.tv.routes`), and this view draws it whole: the phone's tabs are not the TV's.
+// A channel on a TV (Bloom's docs/tv.mdx §6), a whole page with no rail, as a TV app's profile: the channel's colour behind it, its head
+// (the handle large, the name, the bio, the counts and Follow, the picture at the trailing side), its tabs as pills (Latest, Popular,
+// Clips) and the tab's videos as a grid, each row a focus section. The TV bundle carries only the channel's Watch tab
+// (`/@<handle>/watch`, `app.tv.routes`), and this view draws it whole: the phone's tabs are not the TV's.
 
 import Core
 import OxyFollow
@@ -38,70 +39,100 @@ struct ProfileTabs: View {
     shelvesRead = true
   }
 
+  /// The tab in front: Latest, Popular, Clips.
+  @State private var tab = 0
+
+  func shown() -> [ProfileVideoEntry] { tab == 0 ? latest : tab == 1 ? popular : clips }
+
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: .md) {
-        if let account = user {
-          TVChannelHead(account: account)
-        } else if !read {
-          HStack(alignment: .center, spacing: .lg) {
-            Skeleton("circle").frame(width: TV_CHANNEL_AVATAR, height: TV_CHANNEL_AVATAR)
-            Skeleton("box").frame(width: "1/3", height: "28").corner(.sm)
-          }
-        } else {
-          EmptyState(String(localized: "notFound.title", defaultValue: "This page does not exist"))
-        }
-        if user != none {
-          TVShelf(
-            title: String(localized: "tv.channelLatest", defaultValue: "Latest"),
-            videos: latest,
-            loading: !shelvesRead,
-            first: true,
-            onPlace: { path in push(href: path) },
-          )
-          TVShelf(
-            title: String(localized: "tv.channelPopular", defaultValue: "Popular"),
-            videos: popular,
-            loading: !shelvesRead,
-            onPlace: { path in push(href: path) },
-          )
-          TVShelf(
-            title: String(localized: "videos.clips", defaultValue: "Clips"),
-            videos: clips,
-            loading: !shelvesRead,
-            kind: .clip,
-            onPlace: { path in push(href: path) },
-          )
-        }
+    ZStack {
+      // The channel's own colour behind the page, fading into the page (its profile's colour, a TV app's tinted profile).
+      if let tint = user?.color {
+        LinearGradient(
+          stops: [Gradient.Stop(color: Color(hex: tint), location: 0), Gradient.Stop(color: .clear, location: 0.7)],
+          startPoint: .top,
+          endPoint: .bottom
+        )
+        .opacity("45")
       }
-      .safeAreaPadding(.vertical)
+      ScrollView {
+        VStack(alignment: .leading, spacing: .xl) {
+          if let account = user {
+            TVChannelHead(account: account)
+          } else if !read {
+            HStack(alignment: .center, spacing: .lg) {
+              Skeleton("box").frame(width: "1/3", height: "28").corner(.sm).grow()
+              Skeleton("circle").frame(width: TV_CHANNEL_AVATAR, height: TV_CHANNEL_AVATAR)
+            }
+          } else {
+            EmptyState(String(localized: "notFound.title", defaultValue: "This page does not exist"))
+          }
+          if user != none {
+            // The channel's tabs, as pills: the one in front filled.
+            HStack(alignment: .center, spacing: .sm) {
+              for (index, title) in channelTabs().enumerated() {
+                Button(title).style(index == tab ? .solid : .plain).shape(.pill).onPress { tab = index }.id(title)
+              }
+            }
+            .focusSection()
+            TVVideoGrid(videos: shown(), loading: !shelvesRead, tall: tab == 2, onPlace: { path in push(href: path) })
+          }
+        }
+        .padding(.horizontal, TV_CHANNEL_INSET)
+        .safeAreaPadding(.horizontal)
+        .safeAreaPadding(.vertical)
+      }
     }
     .frame(width: .full, height: .full)
     .task(id: username) { await readChannel() }
   }
+
+  /// The channel's tabs' names: its latest videos, its most watched, its clips.
+  func channelTabs() -> [String] {
+    [
+      String(localized: "tv.channelLatest", defaultValue: "Latest"),
+      String(localized: "tv.channelPopular", defaultValue: "Popular"),
+      String(localized: "videos.clips", defaultValue: "Clips"),
+    ]
+  }
 }
 
+/// The room past the safe area at the channel page's sides, in points.
+let TV_CHANNEL_INSET = 46.0
 /// The channel's picture on a TV, in points.
-let TV_CHANNEL_AVATAR = 96.0
+let TV_CHANNEL_AVATAR = 116.0
 
-/// The channel's head: its picture, its name and handle, and Follow (a focus section of its own).
+/// The channel's head: its handle large, its name, its bio and counts and Follow at the leading side; its picture at the trailing side.
 private struct TVChannelHead: View {
   let account: ProfileUser
 
   private let session = MentionSession.shared
 
+  func counts() -> String {
+    profilePreviewCounts(profileAccountFacts(account, none), kind: account.kind).map { count in "\(count.value) \(count.label)" }.joined(separator: " · ")
+  }
+
   var body: some View {
     let name = profileDisplayName(account.name, account.username)
-    HStack(alignment: .center, spacing: .lg) {
-      Avatar(avatarImageURL(account.avatar) ?? "", { name: name }).frame(width: TV_CHANNEL_AVATAR, height: TV_CHANNEL_AVATAR).corner(.full)
-      VStack(alignment: .leading, spacing: .xs) {
-        Text(name).font(.title1).weight(.bold).foreground(.foreground).lines(1)
-        Text("@\(account.username)").font(.headline).foreground(.muted).lines(1)
+    HStack(alignment: .top, spacing: .xl) {
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(account.username).font(.title1).weight(.semibold).foreground(.foreground).lines(1)
+        Text(name).font(.title3).foreground(.foreground).lines(1)
+        if let bio = account.bio ?? account.description, !bio.isEmpty {
+          Text(bio).font(.body).foreground(.muted).lines(2)
+        }
+        let line = counts()
+        if !line.isEmpty {
+          Text(line).font(.body).foreground(.muted).lines(1)
+        }
+        OxyFollowButton(account: session.account, userId: account.id, username: account.username)
+          .defaultFocus()
+          .padding(.top, .sm)
       }
+      .grow()
       .shrink(.normal)
-      OxyFollowButton(account: session.account, userId: account.id, username: account.username)
-        .defaultFocus()
+      .focusSection()
+      Avatar(avatarImageURL(account.avatar) ?? "", { name: name }).frame(width: TV_CHANNEL_AVATAR, height: TV_CHANNEL_AVATAR).corner(.full)
     }
-    .focusSection()
   }
 }

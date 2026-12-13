@@ -37,6 +37,22 @@ describe('Subscriptions (following_videos)', () => {
   });
 });
 
+describe('Saved videos (saved_videos)', () => {
+  it("is the viewer's bookmarks narrowed to videos, in bookmark order", async () => {
+    const saved = await resolveDefinition('saved');
+    const videos = await resolveDefinition('saved_videos');
+    expect(videos?.id).toBe('saved_videos');
+    expect(videos?.execution.ordered).toBe(true);
+    expect(videos?.sources).toEqual([
+      { module: 'saved', enabled: true, params: { videoOnly: true } },
+    ]);
+    expect(videos?.filters.map((ref) => ref.module)).toEqual([
+      ...(saved?.filters.map((ref) => ref.module) ?? []),
+      'videoOnly',
+    ]);
+  });
+});
+
 describe("a channel's videos sorted", () => {
   it('keeps the newest-first tab for recent and for no sort', async () => {
     const plain = await resolveDefinition('author|a1|videos');

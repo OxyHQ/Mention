@@ -11,6 +11,9 @@ import Routes
 import Session
 import Watch
 
+/// Mention's mark at the top of Home, in points.
+let TV_HOME_MARK = 28.0
+
 /// How many topics have a shelf.
 let TV_TOPIC_SHELVES = 6
 
@@ -65,6 +68,13 @@ struct Home: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: .md) {
+        // Mention's mark at the top of the page, centred, as a TV app shows its logo: the phone's and the web's own `MentionMark`, its
+        // stroke running while the shelves are read as it runs while Home's feed refreshes (a TV has no pull); it scrolls with the shelves.
+        HStack(alignment: .center, spacing: .none) {
+          MentionMark(size: TV_HOME_MARK, refreshing: forYouLoading || clipsLoading || watchedLoading || followedLoading).label("Mention")
+        }
+          .justify(.center)
+          .frame(width: .full)
         if session.signedIn {
           TVShelf(
             title: String(localized: "watch.home.continue", defaultValue: "Continue watching"),
