@@ -131,10 +131,8 @@ struct DestinationIcon: View {
       if active { Icon(.home5Fill).size(size) } else { Icon(.home5).size(size) }
     } else if id == "explore" {
       if active { Icon(.searchFill).size(size) } else { Icon(.search).size(size) }
-    } else if id == "clips" {
-      if active { Icon(.clipsFill).size(size) } else { Icon(.clips).size(size) }
-    } else if id == "watch" {
-      if active { Icon(.watchFill).size(size) } else { Icon(.watch).size(size) }
+    } else if id == "clips" || id == "watch" {
+      Icon(videoSectionGlyph(id, filled: active)).size(size)
     } else if id == "activity" {
       if active { Icon(.notification3Fill).size(size) } else { Icon(.notification3).size(size) }
     } else if id == "chat" {

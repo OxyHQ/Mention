@@ -337,6 +337,7 @@ public struct WatchScreen: View {
     let tabAddress = watchTabs().first(where: { $0.id == category.rawValue })?.address
     FilmShelf(
       title: watchSectionTitle(category),
+      icon: videoSectionGlyph(category.rawValue),
       films: filmSection(catalog, category),
       onOpen: onPlace,
       action: tabAddress.map { address in
@@ -399,7 +400,7 @@ public struct WatchScreen: View {
           if !clips.isEmpty {
             MediaShelf(
               title: String(localized: "watch.tabs.clips", defaultValue: "Clips"),
-              icon: .video,
+              icon: videoSectionGlyph("clips"),
               action: MediaShelfAction(label: String(localized: "videos.openClips", defaultValue: "Open clips"), onPress: { onClips() }),
             ) {
               for clip in clips { ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: clipWidth()).id(clip.postId) }
@@ -409,7 +410,7 @@ public struct WatchScreen: View {
             videoShelf(String(localized: "videos.tabs.following", defaultValue: "Following"), .userFollow, followed, loading: followedLoading)
           }
           // The grid's heading, as every shelf's (MediaParts' `MediaShelfHeader`).
-          MediaShelfHeader(title: String(localized: "watch.tabs.videos", defaultValue: "Videos"), icon: .video)
+          MediaShelfHeader(title: String(localized: "watch.tabs.videos", defaultValue: "Videos"), icon: videoSectionGlyph("videos"))
         } else {
           Text(watchTabIntro(tab)).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
           if let category = watchTabSection(tab) { titleGrid(category) }

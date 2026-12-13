@@ -1,0 +1,15 @@
+// The glyph of each part of Mention's video: the sidebar's Clips and Watch, Watch's sections and shelves, the upload screen's shelf.
+// Every one reads it here, so a section and its destination can never draw two glyphs.
+
+/// The glyph of a part of Mention's video by its id, filled when it is the one in front: Clips (the tall clip), a series (the clip
+/// series) and everything else Watch shows, its films, documentaries, kids' titles and videos (Watch's own glyph).
+public func videoSectionGlyph(_ id: String, filled: Bool = false) -> Glyph {
+  switch id {
+  case "clips":
+    return filled ? .clipsFill : .clips
+  case "series":
+    return filled ? .clipsSeriesFill : .clipsSeries
+  default:
+    return filled ? .watchFill : .watch
+  }
+}
