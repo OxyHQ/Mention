@@ -519,6 +519,30 @@ export async function ensureUserSettings(
 }
 
 /**
+ * Chips can be pressed concurrently, including from two devices. Change just
+ * this membership in Postgres, preserving the other interests and their order.
+ */
+export async function setInterestTag(
+  oxyUserId: string,
+  slug: string,
+  enabled: boolean,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<void> {
+  const tags = userSettings.interestTags;
+  await db
+    .insert(userSettings)
+    .values({ oxyUserId, interestTags: enabled ? [slug] : [] })
+    .onConflictDoUpdate({
+      target: userSettings.oxyUserId,
+      set: {
+        interestTags: enabled
+          ? sql`case when ${slug} = any(${tags}) then ${tags} else array_prepend(${slug}::text,${tags}) end`
+          : sql`array_remove(${tags}, ${slug}::text)`,
+      },
+    });
+}
+
+/**
  * Record that the account finished (or skipped) `/welcome`. The FIRST stamp
  * wins, so a second device finishing it later does not move the date.
  */

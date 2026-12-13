@@ -666,6 +666,28 @@ describe('the behavior-derived signals', () => {
     expect(ours(result)[0].reasons).toEqual(['topic']);
   });
 
+  it('topic chips require multiple days of public evidence and respect hidden subjects', async () => {
+    const topic = id('astronomy');
+    const postClassification = { topics: [topic, id('science')] };
+    const today = new Date();
+    await createPosts([id('recurring'), id('burst'), id('burst')], {
+      postClassification,
+      createdAt: today,
+    });
+    await createPost(id('recurring'), {
+      postClassification,
+      createdAt: new Date(today.getTime() - 86400000),
+    });
+    expect(ourIds(await service.getContentCandidates(VIEWER, { topic }))).toEqual([
+      id('recurring'),
+    ]);
+    expect(ourIds(await service.getContentCandidates(VIEWER, { topic: id('science') }))).toEqual([
+      id('recurring'),
+    ]);
+    await seedBehavior(behavior({ hiddenTopics: [topic] }));
+    expect(await service.getContentCandidates(VIEWER, { topic })).toEqual([]);
+  });
+
   it('strips hidden topics from the topic-affinity input', async () => {
     // `crypto` is the STRONGEST preference and also hidden: "more of what you
     // told us to stop showing you" must never come back as a recommendation.

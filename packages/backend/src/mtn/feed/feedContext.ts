@@ -93,6 +93,7 @@ export function resolveViewerBaseLanguages(
 export async function loadFeedPreferences(userId: string | undefined): Promise<{
   feedTuning?: FeedTuning;
   feedSettings?: FeedContext['feedSettings'];
+  interestTags?: string[];
   showSensitiveContent: boolean;
   hideBoostedPosts?: boolean;
 }> {
@@ -102,6 +103,7 @@ export async function loadFeedPreferences(userId: string | undefined): Promise<{
     return {
       feedTuning: doc?.feedTuning ?? undefined,
       feedSettings: doc?.feedSettings ?? undefined,
+      interestTags: doc?.interests?.tags,
       // Only an explicit stored `true` opts in — the same rule
       // `loadShowSensitiveContent` states for the surfaces that read it on its
       // own (search, notifications). Folded in here rather than loaded beside
@@ -285,6 +287,7 @@ export async function loadViewerFeedContext(
     // `feedTuning` from the same row; `undefined` leaves every knob at its
     // `MtnConfig.ranking` default.
     feedSettings: feedPreferences.feedSettings,
+    interestTags: feedPreferences.interestTags,
     viewerRegion: userPreferenceService.getTopRegion(userBehavior),
     // The viewer's Oxy account locales (BCP-47, primary first) — `[]` for an
     // anonymous viewer, an account with no languages, or any lookup failure.

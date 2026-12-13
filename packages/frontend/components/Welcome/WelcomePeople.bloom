@@ -130,6 +130,7 @@ struct WelcomePackSkeleton: View {
 
 /// The people step's content: its heading, the packs, then the suggestions.
 struct WelcomePeopleStep: View {
+  let alreadyChosen: [String]
   /// The ids chosen, in the order they were chosen.
   let chosen: [String]
   /// One person's Follow.
@@ -169,7 +170,7 @@ struct WelcomePeopleStep: View {
         limit: WELCOME_SUGGESTIONS,
         excludeTypes: recommendationExclusions(),
       )
-      people = page.recommendations.filter { $0.id != session.accountId }
+      people = page.recommendations.filter { $0.id != session.accountId && !alreadyChosen.contains($0.id) }
       peoplePhase = "ready"
     } catch {
       if !isCancelled(error) { peoplePhase = "failed" }

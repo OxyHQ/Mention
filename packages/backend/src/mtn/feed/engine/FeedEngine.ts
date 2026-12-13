@@ -71,6 +71,7 @@ import {
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
 import { viewerChoicePredicate } from '../recommendation/viewerChoice';
+import { interestWeight } from '../recommendation/interests';
 import { viewerPreferenceFor, type ViewerPreference } from '../recommendation/viewerPreference';
 import { applyQualityWeight } from '../recommendation/weigh';
 import { resolveAuthorQuality } from '../authorQuality';
@@ -1030,7 +1031,12 @@ export class FeedEngine {
       definition.id === 'for_you' && state.phase === 'ranked'
         ? await gatherPromotionWeights(candidates, ctx)
         : new Map<string, RankedPromotion>();
-    candidates = this.orderForReader(candidates, preference, promotions);
+    candidates = this.orderForReader(
+      candidates,
+      preference,
+      promotions,
+      definition.id === 'for_you' ? interestWeight(ctx) : undefined,
+    );
     candidates = [...new Map(candidates.map((post) => [post.id, post])).values()];
 
     // Slice the bounded pool, then select from the whole result. Deferred
@@ -1142,12 +1148,14 @@ export class FeedEngine {
     candidates: CandidatePost[],
     preference: ViewerPreference,
     promotions: ReadonlyMap<string, RankedPromotion>,
+    interest: (post: CandidatePost) => number = () => 1,
   ): CandidatePost[] {
     const ranks = new Map(
       candidates.map((post) => [
         post,
         (post.finalScore ?? 0) *
           preference.weight(post) *
+          interest(post) *
           promotionMultiplierFor(promotions, post.id),
       ]),
     );
@@ -1404,6 +1412,7 @@ export class FeedEngine {
       // Read with the pool (`gatherPool`); this is the same answer.
       const preference = await viewerPreferenceFor(definition, ctx);
       if (definition.id === 'for_you') promotions = await gatherPromotionWeights(pool, ctx);
+      const interest = definition.id === 'for_you' ? interestWeight(ctx) : () => 1;
       const ranked: RankedCandidate[] = [];
       for (const post of rankedPosts) {
         const weighed = applyQualityWeight(post);
@@ -1411,6 +1420,7 @@ export class FeedEngine {
           const watchBoost = 1 + (weighed._watchRelatedness ?? 0) / 2;
           weighed.finalScore *=
             preference.weight(weighed) *
+            interest(weighed) *
             watchBoost *
             promotionMultiplierFor(promotions, weighed.id);
         }

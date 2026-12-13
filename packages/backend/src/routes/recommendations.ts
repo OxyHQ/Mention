@@ -71,6 +71,13 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     const limit = queryInt(req.query.limit);
     const offset = parseOffset(req.query);
     const excludeTypes = parseExcludeTypes(req.query.excludeTypes);
+    const topic = queryString(req.query.topic)?.trim().toLowerCase();
+    if (
+      req.query.topic !== undefined &&
+      (!viewerId || !topic || topic.length > 128 || topic === 'friends-and-family')
+    ) {
+      return res.status(400).json({ error: 'invalid_recommendation_topic' });
+    }
 
     const result = await recommendationService.getRecommendations({
       viewerId,
@@ -79,6 +86,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       limit,
       offset,
       excludeTypes,
+      ...(topic ? { topic } : {}),
     });
 
     return res.json(result);

@@ -1,9 +1,6 @@
-// The first run (`/welcome`), apart from what draws it: its steps, what each choice turns into, and the writes that carry the choices
-// to the server. Choices are kept here, on the device, while the person makes them (a chip lights up, a Follow turns to Following at
-// once) and are written when the person moves on from the step, so the flow never waits on the network and the preview
-// (`/welcome?preview=1`) can run the whole flow without writing anything.
-
+// Welcome steps, local preview and writes for the people and completion steps.
 import Core
+import Search
 import Session
 import SettingsAPI
 import StarterPacks
@@ -74,25 +71,6 @@ public func welcomeHasAll(_ list: [String], _ ids: [String]) -> Bool {
 
 // MARK: - Topics
 
-/// What leaving the topics step writes: the topics chosen that were not followed (by slug: their follow target is asked for first),
-/// and the follows of topics the person took out (by follow target).
-public struct WelcomeTopicPlan: Equatable {
-  public var follow: [String] = []
-  public var unfollow: [String] = []
-}
-
-/// The plan for `chosen` (slugs) against what the person already followed (`followed`: slug to follow target).
-public func welcomeTopicPlan(chosen: [String], followed: [String: String]) -> WelcomeTopicPlan {
-  var plan = WelcomeTopicPlan()
-  for slug in chosen {
-    if followed[slug] == none { plan.follow.append(slug) }
-  }
-  for slug in followed.keys.sorted() {
-    if !chosen.contains(slug), let target = followed[slug] { plan.unfollow.append(target) }
-  }
-  return plan
-}
-
 /// How many topics the feed preview shows posts from, and how many posts.
 public let WELCOME_PEEK_TOPICS = 3
 public let WELCOME_PEEK_POSTS = 3
@@ -103,7 +81,7 @@ public func welcomePeekDescriptors(_ chosen: [String]) -> [String] {
   var out: [String] = []
   for slug in chosen.reversed() {
     if out.count == WELCOME_PEEK_TOPICS { break }
-    out.append("topic|\(slug)")
+    out.append(slug == FRIENDS_AND_FAMILY ? "following_direct" : "topic|\(slug)")
   }
   return out
 }
@@ -155,27 +133,6 @@ public func welcomePacksUsed(_ packs: [StarterPack], chosen: [String]) -> [Strin
 // Each write is best effort: a refusal never keeps the person in the flow (what failed can be chosen again from Settings → Interests
 // or a profile).
 
-/// The topics: each new one's follow target asked for (Oxy registers it the first time), then followed; each taken out unfollowed.
-/// Nothing in the preview.
-@MainActor
-public func welcomeApplyTopics(preview: Bool, chosen: [String], followed: [String: String]) async {
-  if preview { return }
-  let session = MentionSession.shared
-  if !session.signedIn { return }
-  let targets = OxyFollowTargets.shared
-  let plan = welcomeTopicPlan(chosen: chosen, followed: followed)
-  for slug in plan.follow {
-    let request = topicFollowTargetRequest(slug)
-    guard let response = try? await session.oxyClient(language: "").send(request.method, request.path) else { continue }
-    guard let body = try? response.json(), let target = topicFollowTargetFrom(body) else { continue }
-    if targets.status(session.account, target) == none { targets.seed(session.account, [target: UNKNOWN_FOLLOW_STATUS]) }
-    let _ = await targets.follow(session.account, target)
-  }
-  for target in plan.unfollow {
-    let _ = await targets.unfollow(session.account, target)
-  }
-}
-
 /// The people, in one request, and the packs they came from recorded as used. Nothing in the preview.
 @MainActor
 public func welcomeApplyPeople(preview: Bool, chosen: [String], packs: [StarterPack]) async {
@@ -197,4 +154,24 @@ public func welcomeComplete(preview: Bool) async {
   if preview { return }
   if !MentionSession.shared.signedIn { return }
   await ViewerSettings.shared.completeWelcome()
+}
+
+/// New chips extend the grid. Keep selections even when older suggestions rotate out.
+public func welcomeProfileChoices(_ current: [RecommendedProfile], _ fresh: [RecommendedProfile], chosen: [String], me: String?) -> [RecommendedProfile] {
+  var shown = current
+  for profile in fresh {
+    if profile.id.isEmpty || profile.id == me || shown.contains(where: { $0.id == profile.id }) { continue }
+    shown.append(profile)
+  }
+  let overflow = max(0, shown.count - 12)
+  var removed = 0
+  var result: [RecommendedProfile] = []
+  for profile in shown {
+    if removed < overflow && !chosen.contains(profile.id) {
+      removed += 1
+    } else {
+      result.append(profile)
+    }
+  }
+  return result
 }

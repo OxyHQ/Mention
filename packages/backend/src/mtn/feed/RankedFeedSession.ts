@@ -83,6 +83,7 @@ export function rankedSessionBinding(
         limit,
         viewer: ctx.currentUserId ?? null,
         settings: ctx.feedSettings,
+        interests: definition.id === 'for_you' ? ctx.interestTags : undefined,
         tuning: ctx.feedTuning,
         video: ctx.videoFilters,
         languages: ctx.viewerBaseLanguages,

@@ -68,6 +68,8 @@ const NEWEST_CACHE_PREFIX = 'rec:newest:v1:';
 
 /** Inputs accepted by {@link RecommendationService.getRecommendations}. */
 export interface GetRecommendationsInput {
+  /** One short, non-paginated set of topic chips for the welcome. */
+  topic?: string;
   /** Viewer's Oxy user id, or undefined when logged out. */
   viewerId?: string;
   /**
@@ -350,7 +352,7 @@ export class RecommendationService {
         ? this.resolveExcludeIds(viewerId, oxyClient)
         : Promise.resolve<string[] | undefined>(undefined),
       // Present authority is rechecked by Oxy for every personalized read.
-      viewerId ? Promise.resolve(null) : this.readCache(cacheKey),
+      viewerId || input.topic ? Promise.resolve(null) : this.readCache(cacheKey),
     ]);
     if (cached) {
       return filterExcludedProfiles(cached, excludeIds);
@@ -358,15 +360,26 @@ export class RecommendationService {
 
     // Content-affinity boosts are additive and soft-failing, and only need to be
     // computed on a cache miss.
-    const boosts = await this.resolveBoosts(viewerId, oxyClient);
+    // A topic press asks for that subject alone. Never fill gaps with global
+    // suggestions. Keep the usual eligibility, privacy and account filters.
+    const authors = input.topic
+      ? await this.affinityService.getContentCandidates(viewerId ?? '', {
+          topic: input.topic,
+          oxyClient,
+        })
+      : undefined;
+    if (authors?.length === 0) return toOffsetPage([], 0, limit, 0);
+    const boosts = authors
+      ? buildBoostsFromCandidates(authors)
+      : await this.resolveBoosts(viewerId, oxyClient);
 
     try {
       const { profiles, rawCount } = await this.rankingClient.rank({
         clientId: getMentionOxyClientId(),
         viewerId,
         foregroundClient: input.foregroundRankingClient,
-        limit,
-        offset,
+        limit: authors ? MAX_RECOMMENDATION_LIMIT : limit,
+        offset: authors ? 0 : offset,
         excludeIds,
         excludeTypes,
         boosts: boosts.length > 0 ? boosts : undefined,
@@ -375,10 +388,17 @@ export class RecommendationService {
       // Defend against an upstream ranking regression/race that returns an id
       // it was explicitly asked to exclude.
       const result = filterExcludedProfiles(
-        toOffsetPage(profiles, rawCount, limit, offset),
+        authors
+          ? toOffsetPage(
+              profiles.filter((p) => authors.some((a) => a.userId === p.id)).slice(0, limit),
+              0,
+              limit,
+              0,
+            )
+          : toOffsetPage(profiles, rawCount, limit, offset),
         excludeIds,
       );
-      if (!viewerId) await this.writeCache(cacheKey, result);
+      if (!viewerId && !input.topic) await this.writeCache(cacheKey, result);
       return result;
     } catch (error) {
       this.logRankingFailure(error);

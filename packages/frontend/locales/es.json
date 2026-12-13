@@ -4213,7 +4213,9 @@
     "finish": "Listo",
     "interests": {
       "title": "¿Qué te interesa?",
-      "description": "Elige algunos temas. Dan forma a tu feed y te acompañan en todas las apps de Oxy."
+      "friends": "Amigos y familia",
+      "friendsHint": "En «Para ti» verás más publicaciones de la gente que sigues.",
+      "description": "Elige un tema para descubrir otros temas y personas. Toca un nombre para seguir a esa persona."
     },
     "people": {
       "title": "Encuentra gente a quien seguir",

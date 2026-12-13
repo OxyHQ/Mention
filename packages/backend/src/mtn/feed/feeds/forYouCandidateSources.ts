@@ -108,6 +108,7 @@ export interface GatherForYouCandidatesParams {
   followedCommunityIds?: string[];
   /** Viewer behavior document, or undefined when the viewer has none yet. */
   userBehavior?: CandidateUserBehavior;
+  selectedTopics?: readonly string[];
   /**
    * The viewer's DOMINANT learned coarse region, resolved by the controller.
    * Drives the REGION discovery source. Best-effort and usually `undefined`
@@ -398,8 +399,12 @@ function resolvePreferredTopicKeys(params: GatherForYouCandidatesParams): {
     .sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))
     .slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics);
   const names = [
-    ...new Set(entries.map((t) => normalizeTopicAffinityName(t.topic)).filter(Boolean)),
-  ];
+    ...new Set(
+      [...(params.selectedTopics ?? []), ...entries.map((t) => t.topic)]
+        .map(normalizeTopicAffinityName)
+        .filter(Boolean),
+    ),
+  ].slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics);
   const ids = [
     ...new Set(
       entries.map((t) => (t.topicId ? String(t.topicId) : '')).filter((id) => id.length > 0),

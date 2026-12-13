@@ -104,6 +104,8 @@ const MAX_PREFERRED_TOPICS = 20;
 
 /** Per-topic author scan cap for the topic-affinity aggregation (mirrors hashtag). */
 const MAX_AUTHORS_PER_TOPIC = 200;
+// A popular topic's first 200 posts often come from a single day.
+const RECURRING_TOPIC_SCAN_LIMIT = 2000;
 
 /** Per-viewer Redis cache TTL (seconds). Short so affinity stays fresh. */
 const CACHE_TTL_SECONDS = 120;
@@ -151,6 +153,8 @@ export interface ContentCandidate {
 
 /** Options for {@link ContentAffinityService.getContentCandidates}. */
 export interface GetContentCandidatesOptions {
+  /** Limit to authors repeatedly covering this explicit topic, independent of history. */
+  topic?: string;
   /** Max candidates to return (clamped to [1, MAX_CONTENT_CANDIDATE_LIMIT]). */
   limit?: number;
   /** Authenticated per-request client for Oxy-owned privacy and graph reads. */
@@ -180,27 +184,33 @@ export class ContentAffinityService {
       max: MAX_CONTENT_CANDIDATE_LIMIT,
     });
 
-    const cacheKey = `${CACHE_PREFIX}${viewerId}:l:${limit}`;
-    const cached = await this.readCache(cacheKey);
-    if (cached) return cached;
+    // Explicit topic chips use only recurring subject evidence. Share the
+    // privacy and ranking path, never a cached page for a different selection.
+    const cacheKey = opts.topic ? undefined : `${CACHE_PREFIX}${viewerId}:l:${limit}`;
+    if (cacheKey) {
+      const cached = await this.readCache(cacheKey);
+      if (cached) return cached;
+    }
 
     const since = new Date(Date.now() - WINDOW_MS);
-
-    // The maintained behavior aggregate drives THREE things: the preferred-author
-    // signal, the topic-affinity input (preferredTopics), and the negative-signal
-    // exclusion/suppression sets. Fetch it once up front so the signals below can
-    // consume it; it self-degrades to null on error (signals then run empty).
     const behavior = await this.loadBehavior(viewerId);
     const hiddenTopics = this.collectHiddenTopics(behavior);
-    const preferredTopics = this.collectPreferredTopics(behavior, hiddenTopics);
-
-    // Run the (independent) exclusion lookup and the affinity signals in parallel.
-    // Each signal already self-degrades to empty on error.
-    const [relationExcluded, hashtagScores, topicScores, engagementScores] = await Promise.all([
+    if (opts.topic && hiddenTopics.has(opts.topic)) return [];
+    const signals = opts.topic
+      ? [this.computeTopicAffinity(viewerId, since, [{ topic: opts.topic, weight: 1 }], true)]
+      : [
+          this.computeHashtagAffinity(viewerId, since),
+          this.computeTopicAffinity(
+            viewerId,
+            since,
+            this.collectPreferredTopics(behavior, hiddenTopics),
+          ),
+          this.computeEngagementAffinity(viewerId, since),
+          this.computePreferredAuthorAffinity(behavior),
+        ];
+    const [relationExcluded, sources] = await Promise.all([
       this.resolveExcludeIds(viewerId, opts.oxyClient),
-      this.computeHashtagAffinity(viewerId, since),
-      this.computeTopicAffinity(viewerId, since, preferredTopics),
-      this.computeEngagementAffinity(viewerId, since),
+      Promise.all(signals),
     ]);
 
     // The full exclusion set = relation models (block/mute/restrict + self) PLUS
@@ -209,13 +219,9 @@ export class ContentAffinityService {
     const excluded = new Set<string>(relationExcluded);
     for (const id of this.collectNegativeAuthors(behavior)) excluded.add(id);
 
-    // The preferred-author signal is computed from the (already-fetched) behavior
-    // doc — no extra query — and merged like the other signals.
-    const preferredAuthorScores = this.computePreferredAuthorAffinity(behavior);
-
     // Merge the per-author accumulators from all signals.
     const merged = new Map<string, AuthorAccumulator>();
-    for (const source of [hashtagScores, topicScores, engagementScores, preferredAuthorScores]) {
+    for (const source of sources) {
       for (const [authorId, acc] of source) {
         if (!authorId || authorId === viewerId || excluded.has(authorId)) continue;
         const existing = merged.get(authorId);
@@ -228,17 +234,7 @@ export class ContentAffinityService {
       }
     }
 
-    if (merged.size === 0) {
-      await this.writeCache(cacheKey, []);
-      return [];
-    }
-
     await this.filterCandidateProfileAccess(viewerId, merged, opts.oxyClient);
-
-    if (merged.size === 0) {
-      await this.writeCache(cacheKey, []);
-      return [];
-    }
 
     // Blend in a MODEST author-authority lift (follower count + reach), with a
     // popularity floor: content affinity stays the dominant signal, established
@@ -255,7 +251,7 @@ export class ContentAffinityService {
       .sort((a, b) => b.weight - a.weight || (a.userId < b.userId ? -1 : 1))
       .slice(0, limit);
 
-    await this.writeCache(cacheKey, candidates);
+    if (cacheKey) await this.writeCache(cacheKey, candidates);
     return candidates;
   }
 
@@ -369,6 +365,7 @@ export class ContentAffinityService {
     viewerId: string,
     since: Date,
     preferredTopics: Array<{ topic: string; weight: number }>,
+    requireRecurring = false,
   ): Promise<Map<string, AuthorAccumulator>> {
     const result = new Map<string, AuthorAccumulator>();
     if (preferredTopics.length === 0) return result;
@@ -402,6 +399,7 @@ export class ContentAffinityService {
       const scanned = getDb()
         .select({
           id: topicAffinityPosts.postId,
+          createdAt: topicAffinityPosts.createdAt,
           oxyUserId: topicAffinityPosts.oxyUserId,
           classificationTopics: topicAffinityPosts.topics,
         })
@@ -416,14 +414,21 @@ export class ContentAffinityService {
           sql`${topicAffinityPosts.createdAt} desc nulls last`,
           sql`${topicAffinityPosts.postId} desc nulls last`,
         )
-        .limit(MAX_AUTHORS_PER_TOPIC * topics.length)
+        .limit(
+          requireRecurring ? RECURRING_TOPIC_SCAN_LIMIT : MAX_AUTHORS_PER_TOPIC * topics.length,
+        )
         .as('scanned');
 
+      // Count distinct days for profile suggestions, so a burst never
+      // establishes a recurring subject. Other signals keep their post unit.
+      const evidence = requireRecurring
+        ? sql<number>`count(distinct (${scanned.createdAt} at time zone 'UTC')::date)::int`
+        : sql<number>`count(distinct ${scanned.id})::int`;
       const rows = await getDb()
         .select({
           _id: sql<string>`${scanned.oxyUserId}`,
           matchedTopics: sql<string[]>`array_agg(distinct topic)`,
-          postCount: sql<number>`count(distinct ${scanned.id})::int`,
+          postCount: evidence,
         })
         .from(scanned)
         .innerJoin(
@@ -440,14 +445,11 @@ export class ContentAffinityService {
         // planner, so beyond the cap the result would vary between identical
         // runs. Broadest coverage first, then volume, then the id purely so the
         // order is total.
-        .orderBy(
-          sql`count(distinct topic) desc`,
-          sql`count(distinct ${scanned.id}) desc`,
-          sql`${scanned.oxyUserId}`,
-        )
+        .orderBy(sql`count(distinct topic) desc`, sql`${evidence} desc`, sql`${scanned.oxyUserId}`)
         .limit(MAX_AUTHORS_PER_TOPIC);
 
       for (const row of rows) {
+        if (requireRecurring && row.postCount < 2) continue;
         const authorId = row._id;
         if (typeof authorId !== 'string' || authorId.length === 0 || authorId === viewerId) {
           continue;

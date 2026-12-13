@@ -6,12 +6,15 @@
 //   ✓  Done     what the feed now starts from, and the way into it.
 //
 // One decision per step, the progress always in sight, Back to change a choice, and Not now on every step: nothing blocks the way
-// into the app. A choice is drawn at once and written when the person moves on (`WelcomeModel`), so nothing waits on the network,
+// into the app. Chips save on press, packs save on leaving their step,
 // and `?preview=1` runs the whole flow with nothing written. The progress and the way a step arrives are BloomUI's `StepFlow` (the
 // shared x axis on Bloom's `enter` motion, nothing under reduced motion). The same file on the web and on Android.
 
 import Core
 import Session
+import SettingsAPI
+import Search
+import OxyFollow
 import StarterPacks
 import StepFlow
 import OxyCore
@@ -93,10 +96,11 @@ public struct WelcomeScreen: View {
   @State private var current: Int = 0
   /// Whether the last move was forward: the side the next step arrives from.
   @State private var forward: Bool = true
-  /// The topics chosen, and the ones the person already followed (slug to follow target) once the sweep landed.
-  @State private var topics: [String] = []
-  @State private var followedTopics: [String: String] = [:]
-  @State private var seeded: Bool = false
+  private let choices = TopicChoices.shared
+  @State private var previewTopics: [String] = []
+  @State private var previewPeople: [String] = []
+  @State private var profiles: [RecommendedProfile] = []
+  func topics() -> [String] { preview ? previewTopics : choices.chosen }
   /// The people chosen, and the packs offered (recorded as used when all their members are chosen).
   @State private var people: [String] = []
   @State private var packs: [StarterPack] = []
@@ -112,12 +116,9 @@ public struct WelcomeScreen: View {
 
   /// What leaving `from` writes, in the background: the flow never waits on it.
   func apply(_ from: WelcomeStep) {
-    let chosenTopics = topics
-    let followed = followedTopics
     let chosenPeople = people
     let offered = packs
     let dry = preview
-    if from == WelcomeStep.topics { Task { await welcomeApplyTopics(preview: dry, chosen: chosenTopics, followed: followed) } }
     if from == WelcomeStep.people { Task { await welcomeApplyPeople(preview: dry, chosen: chosenPeople, packs: offered) } }
   }
 
@@ -152,14 +153,29 @@ public struct WelcomeScreen: View {
     replace(href: welcomeDestination(next))
   }
 
-  func toggleTopic(_ slug: String) { topics = welcomeToggled(topics, slug) }
+  func toggleTopic(_ slug: String) {
+    if preview { previewTopics = welcomeToggled(previewTopics, slug) }
+    else { choices.toggle(slug) }
+  }
 
-  /// The sweep's answer, taken once: what the person already follows starts chosen.
-  func seedTopics(_ followed: [String: String]) {
-    if seeded { return }
-    seeded = true
-    followedTopics = followed
-    topics = welcomeWithAll(topics, followed.keys.sorted(), on: true)
+  func topicPeople() -> [String] {
+    if preview { return previewPeople }
+    return profiles.filter { OxyFollows.shared.isFollowing(session.account, $0.id) == true }.map { $0.id }
+  }
+
+  func toggleProfile(_ id: String) {
+    if preview {
+      previewPeople = welcomeToggled(previewPeople, id)
+      return
+    }
+    let follows = OxyFollows.shared
+    let account = session.account
+    if follows.pending[id] == true { return }
+    Task {
+      if !(await follows.toggle(account, id)) {
+        toast.error(String(localized: "search.external.followFailed", defaultValue: "Could not follow this account"))
+      }
+    }
   }
 
   func title() -> String {
@@ -179,16 +195,21 @@ public struct WelcomeScreen: View {
     switch step() {
     case WelcomeStep.topics:
       return WelcomeTopicsStep(
-        chosen: topics,
+        chosen: topics(),
         onToggle: { slug in toggleTopic(slug) },
-        onFollowed: { followed in seedTopics(followed) },
+        preview: preview,
+        profiles: profiles,
+        selectedPeople: topicPeople(),
+        onProfiles: { fresh in profiles = welcomeProfileChoices(profiles, fresh, chosen: topicPeople(), me: session.accountId) },
+        onPerson: { id in toggleProfile(id) },
         heading: welcomeHeading(
           title(),
-          String(localized: "welcome.interests.description", defaultValue: "Pick a few topics. They shape your feed and come with you to every Oxy app."),
+          String(localized: "welcome.interests.description", defaultValue: "Pick a topic to discover more topics and people. Tap a name to follow them."),
         ),
       )
     case WelcomeStep.people:
       return WelcomePeopleStep(
+        alreadyChosen: topicPeople(),
         chosen: people,
         onToggle: { id in people = welcomeToggled(people, id) },
         onSetAll: { ids, on in people = welcomeWithAll(people, ids, on: on) },
@@ -206,7 +227,7 @@ public struct WelcomeScreen: View {
         ),
       )
     default:
-      return WelcomeDone(topics: topics.count, people: people.count)
+      return WelcomeDone(topics: topics().count, people: Set(people + topicPeople()).count)
     }
   }
 
@@ -214,7 +235,7 @@ public struct WelcomeScreen: View {
   func primaryLabel() -> String {
     switch step() {
     case WelcomeStep.topics:
-      return topics.isEmpty ? String(localized: "welcome.skip", defaultValue: "Skip") : String(localized: "welcome.next", defaultValue: "Next")
+      return topics().isEmpty ? String(localized: "welcome.skip", defaultValue: "Skip") : String(localized: "welcome.next", defaultValue: "Next")
     case WelcomeStep.people:
       return people.isEmpty ? String(localized: "welcome.skip", defaultValue: "Skip") : String(localized: "welcome.next", defaultValue: "Next")
     case WelcomeStep.profile:
@@ -228,8 +249,8 @@ public struct WelcomeScreen: View {
   func summary() -> String? {
     switch step() {
     case WelcomeStep.topics:
-      if topics.isEmpty { return none }
-      return String(localized: "welcome.done.topics", count: topics.count, defaultValue: topics.count == 1 ? "{{count}} topic" : "{{count}} topics")
+      if topics().isEmpty { return none }
+      return String(localized: "welcome.done.topics", count: topics().count, defaultValue: topics().count == 1 ? "{{count}} topic" : "{{count}} topics")
     case WelcomeStep.people:
       if people.isEmpty { return none }
       return String(localized: "welcome.people.selected", count: people.count, defaultValue: "{{count}} to follow")
@@ -321,6 +342,9 @@ public struct WelcomeScreen: View {
       { placement: "overlay" },
     )
     .replacesBottomBar()
-    .task(id: session.accountId ?? "") { plan() }
+    .task(id: session.accountId ?? "") {
+      plan()
+      if !preview { await choices.load() }
+    }
   }
 }

@@ -4213,7 +4213,9 @@
     "finish": "Terminé",
     "interests": {
       "title": "Qu'est-ce qui vous intéresse ?",
-      "description": "Choisissez quelques sujets. Ils façonnent votre fil et vous suivent dans toutes les apps Oxy."
+      "friends": "Amis et famille",
+      "friendsHint": "Vous verrez plus de publications des personnes que vous suivez dans « Pour vous ».",
+      "description": "Choisissez un sujet pour découvrir d’autres sujets et des personnes. Touchez un nom pour suivre cette personne."
     },
     "people": {
       "title": "Trouvez des personnes à suivre",

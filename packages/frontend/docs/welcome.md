@@ -21,9 +21,13 @@ decisions and the writes), `app/welcome.bloom`, and the gate in the roots (`welc
   recording the flow as finished. The primary action reads _Skip_ while a step holds no choice and _Next_ once it does. Back is the
   toolbar's back.
 - **Progress always in sight.** One segment per step under the toolbar, read as one progress bar ("Step 2 of 3").
-- **Nothing waits on the network.** A choice is drawn at once and written when the person moves on from the step, in the
-  background: the topics through the follow graph every Oxy app shares (`oxy.topic`, the target asked for first), the people in one
-  request, the packs whose every member was chosen recorded as used. A refusal never keeps anyone in the flow.
+- **Chips save on press.** The topic grid offers related topics and profiles in the same row of wrapping chips. The most
+  recent choice drives suggestions after a short pause. Profile chips show an avatar and use the same Oxy follow state as
+  profiles elsewhere. A second press undoes the choice. The people step skips those already chosen and submits its own
+  choices in a batch when the reader moves on.
+- **Topic choices** are shared with Settings. Catalogue chips follow the Oxy target and update one Mention interest after
+  the follow succeeds. Friends and family belongs only to Mention. Its preview reads the reader’s direct Following feed.
+  Signed-out visits and explicit previews keep all changes local.
 - **Motion.** A step arrives along the shared x axis from the side the person is going (Bloom's `enter`, 300 ms outQuart); none under
   reduced motion (the keyframes are skipped by the runtime).
 - **First paint.** Each step draws its skeletons in its own geometry (pills, pack cards, person rows, peek posts).

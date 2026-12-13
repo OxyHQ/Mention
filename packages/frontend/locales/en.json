@@ -4163,7 +4163,9 @@
     "finish": "Done",
     "interests": {
       "title": "What are you into?",
-      "description": "Pick a few topics. They shape your feed and come with you to every Oxy app."
+      "friends": "Friends and family",
+      "friendsHint": "You’ll see more posts from people you follow in For You.",
+      "description": "Pick a topic to discover more topics and people. Tap a name to follow them."
     },
     "people": {
       "title": "Find people to follow",

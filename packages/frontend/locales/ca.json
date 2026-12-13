@@ -4213,7 +4213,9 @@
     "finish": "Fet",
     "interests": {
       "title": "Què t'interessa?",
-      "description": "Tria uns quants temes. Donen forma al teu feed i t'acompanyen a totes les apps d'Oxy."
+      "friends": "Amics i família",
+      "friendsHint": "A «Per a tu» veuràs més publicacions de la gent que segueixes.",
+      "description": "Tria un tema per descobrir altres temes i persones. Toca un nom per seguir aquella persona."
     },
     "people": {
       "title": "Troba gent a qui seguir",

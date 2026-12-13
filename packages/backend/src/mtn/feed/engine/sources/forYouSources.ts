@@ -1,3 +1,4 @@
+import { selectedTopics } from '../../recommendation/interests';
 import { eligibleActivitySubscriptionAuthors } from '../../../../services/notifications/activitySubscriptionInterest';
 /**
  * For You + timeline source modules.
@@ -113,6 +114,7 @@ function forYouParams(ctx: FeedEngineContext, cap?: number): GatherForYouCandida
     subscribedListMemberIds: ctx.subscribedListMemberIds,
     followedCommunityIds: ctx.followedCommunityIds,
     userBehavior: ctx.userBehavior as CandidateUserBehavior | undefined,
+    selectedTopics: selectedTopics(ctx),
     viewerRegion: ctx.viewerRegion,
     oxyClient: ctx.privacyOxyClient,
   };

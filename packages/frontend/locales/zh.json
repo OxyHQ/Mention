@@ -4163,7 +4163,9 @@
     "finish": "完成",
     "interests": {
       "title": "你对什么感兴趣？",
-      "description": "选几个话题。它们会塑造你的信息流，并在每个 Oxy 应用中跟随你。"
+      "friends": "朋友和家人",
+      "friendsHint": "你将在“为你推荐”中看到更多你关注的人的帖子。",
+      "description": "选择话题以发现更多相关话题和用户。点按名字即可关注。"
     },
     "people": {
       "title": "找到想关注的人",

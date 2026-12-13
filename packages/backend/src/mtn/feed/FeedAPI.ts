@@ -75,6 +75,8 @@ export interface FeedContext {
    */
   followedCommunityIds?: string[];
   userBehavior?: RankingUserBehavior;
+  /** Explicit selections, separate from learned behaviour. */
+  interestTags?: string[];
   feedSettings?: FeedRankingSettings & Partial<Pick<FeedSettings, 'following'>>;
   oxyClient?: OxyClient;
   /**

@@ -4163,7 +4163,9 @@
     "finish": "Fertig",
     "interests": {
       "title": "Was interessiert dich?",
-      "description": "Wähle ein paar Themen. Sie prägen deinen Feed und begleiten dich in jede Oxy-App."
+      "friends": "Freunde und Familie",
+      "friendsHint": "Unter „Für dich“ siehst du mehr Beiträge von Personen, denen du folgst.",
+      "description": "Wähle ein Thema, um weitere Themen und Personen zu entdecken. Tippe auf einen Namen, um der Person zu folgen."
     },
     "people": {
       "title": "Finde Leute zum Folgen",

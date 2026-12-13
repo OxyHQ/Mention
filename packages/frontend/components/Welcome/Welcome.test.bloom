@@ -1,4 +1,6 @@
 import Welcome
+import SettingsAPI
+import Search
 import StarterPacks
 
 test("the welcome only goes back to an in-app path") {
@@ -40,11 +42,15 @@ test("a choice toggles in order, and a Follow all takes a group in or out") {
   #expect(!welcomeHasAll(["a"], []))
 }
 
-test("leaving the topics follows the new ones by slug and unfollows the ones taken out by target") {
-  let plan = welcomeTopicPlan(chosen: ["art", "music", "tech"], followed: ["music": "t-music", "sports": "t-sports"])
-  #expect(plan.follow == ["art", "tech"])
-  #expect(plan.unfollow == ["t-sports"])
-  #expect(welcomeTopicPlan(chosen: [], followed: [:]) == WelcomeTopicPlan())
+test("social interest previews direct follows and stays out of topic lookup") {
+  #expect(welcomePeekDescriptors([FRIENDS_AND_FAMILY,"music"]) == ["topic|music","following_direct"])
+  #expect(pickerChoices([friendsTopic(),PickerTopic(slug:"music")]).map { $0.slug } == [FRIENDS_AND_FAMILY,"music"])
+}
+
+test("profile chips grow in order, never repeat or suggest the viewer") {
+  let profiles = [RecommendedProfile(id: "a"), RecommendedProfile(id: "b"), RecommendedProfile(id: "me")]
+  let fresh = welcomeProfileChoices([profiles[0]], profiles, chosen: ["a"], me: "me")
+  #expect(fresh.map { $0.id } == ["a","b"])
 }
 
 test("the peek reads the last three topics chosen, newest first, as topic feeds") {
@@ -71,4 +77,19 @@ test("a pack is recorded as used only when every member was chosen") {
   let packs = [StarterPack(id: "p1", memberIds: ["a", "b"]), StarterPack(id: "p2", memberIds: ["a", "c"])]
   #expect(welcomePacksUsed(packs, chosen: ["a", "b"]) == ["p1"])
   #expect(welcomePacksUsed(packs, chosen: ["a"]) == [])
+}
+
+test("a chosen subtopic stays removable after going back and never duplicates a suggestion") {
+  let chips = visibleTopicChoices([PickerTopic(slug: "sports")], chosen: ["sports", "basketball"])
+  #expect(chips.map { $0.slug } == ["sports", "basketball"])
+  #expect(interestChange("basketball", enabled: false).object?["enabled"]?.bool == false)
+}
+
+test("a selected profile survives rotation of the topic suggestions") {
+  var profiles: [RecommendedProfile] = []
+  for i in 0..<14 { profiles.append(RecommendedProfile(id: String(i))) }
+  let shown = welcomeProfileChoices([], profiles, chosen: ["0"], me: none)
+  #expect(shown.count == 12)
+  #expect(shown.first?.id == "0")
+  #expect(shown.last?.id == "13")
 }

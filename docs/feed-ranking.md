@@ -39,6 +39,28 @@ without a two-hop read receives a 403 for Friends of Friends. The person's
 own session uses the viewer-scoped Oxy endpoint. A missing optional mutuals
 signal leaves the other sources available.
 
+## Explicit interests and account suggestions
+
+Welcome and Settings change one membership at a time through `PUT /profile/settings/interests`. Concurrent changes to
+different chips preserve each other in the existing settings array. A catalogue choice feeds the topic candidate source and
+adds a 1.25 multiplier to matching posts in For You. The Mention interest `friends-and-family` gives a 1.5 multiplier to
+directly followed authors, including accepted federated follows. The larger multiplier wins. The choice never labels a
+post, requests contacts or infers kinship. Changes invalidate the ranked session and leave learned preferences untouched.
+
+The initial topic hierarchy supplies picker suggestions, English and Spanish classifier terms and the parent of each
+recognized subtopic. The scheduler resolves the initial vocabulary in one registry batch. Learned associations can add
+further topics. Older posts keep their classifications until they are processed again.
+
+For signed-in readers, `GET /recommendations?topic=<slug>` uses the existing 30-day projection of public, published,
+original posts. It considers at most 2,000 recent matching rows and requires evidence on at least two UTC dates. A burst
+within a single day contributes once. The result passes through the usual account visibility, exclusion and ranking
+checks. An empty result leaves the grid without extra profiles. No permanent author category, contact list or per-viewer
+copy of the evidence is stored.
+
+Automatic discovery also checks for repeated standalone prose within one import batch per author. This uses the
+existing import admission mode. Shadow counts only, and enforcement drops repeats. Requested imports, replies, followed
+authors and posts with media or additional content keep their existing treatment.
+
 ## Unified Content Classification (two-stage hybrid)
 
 All posts — native AND federated — go through the same classification
