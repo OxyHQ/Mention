@@ -3,7 +3,7 @@
  * `schema/atproto.ts` and docs/bluesky-native.md.
  */
 
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { getDb } from '../postgres';
 import { type ATPROTO_ACCOUNT_STATUSES, atprotoAccounts, atprotoRecords } from '../schema/atproto';
 
@@ -112,4 +112,113 @@ export async function recordAccountError(oxyUserId: string, lastError: string): 
 /** Forget every record written into the account's repository (it was deleted). */
 export async function deleteAccountRecords(oxyUserId: string): Promise<void> {
   await getDb().delete(atprotoRecords).where(eq(atprotoRecords.oxyUserId, oxyUserId));
+}
+
+/** The active accounts of these users, keyed by Oxy user id (one index probe each). */
+export async function findActiveAccountsByUsers(
+  oxyUserIds: readonly string[],
+): Promise<Map<string, { did: string; handle: string }>> {
+  const accounts = new Map<string, { did: string; handle: string }>();
+  if (oxyUserIds.length === 0) return accounts;
+  const rows = await getDb()
+    .select({
+      oxyUserId: atprotoAccounts.oxyUserId,
+      did: atprotoAccounts.did,
+      handle: atprotoAccounts.handle,
+    })
+    .from(atprotoAccounts)
+    .where(
+      and(
+        inArray(atprotoAccounts.oxyUserId, [...oxyUserIds]),
+        eq(atprotoAccounts.status, 'active'),
+      ),
+    );
+  for (const row of rows) {
+    if (row.did) accounts.set(row.oxyUserId, { did: row.did, handle: row.handle });
+  }
+  return accounts;
+}
+
+/** Whether `did` is one of Mention's own accounts (any status: the DID outlives a deletion). */
+export async function isOwnAccountDid(did: string): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ oxyUserId: atprotoAccounts.oxyUserId })
+    .from(atprotoAccounts)
+    .where(eq(atprotoAccounts.did, did))
+    .limit(1);
+  return row !== undefined;
+}
+
+/** A record Mention wrote, as `atproto_records` holds it. */
+export type AtprotoRecordRow = typeof atprotoRecords.$inferSelect;
+
+/** The record standing for `subject` in the account's `collection`, or null. */
+export async function findRecord(
+  oxyUserId: string,
+  collection: string,
+  subject: string,
+): Promise<AtprotoRecordRow | null> {
+  const [row] = await getDb()
+    .select()
+    .from(atprotoRecords)
+    .where(
+      and(
+        eq(atprotoRecords.oxyUserId, oxyUserId),
+        eq(atprotoRecords.collection, collection),
+        eq(atprotoRecords.subject, subject),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * The post record any of Mention's accounts wrote for local post `postId`, or
+ * null. A post has one author, so at most one account holds it.
+ */
+export async function findPostRecordRef(
+  postId: string,
+  collection: string,
+): Promise<{ uri: string; cid: string } | null> {
+  const [row] = await getDb()
+    .select({ uri: atprotoRecords.uri, cid: atprotoRecords.cid })
+    .from(atprotoRecords)
+    .where(and(eq(atprotoRecords.collection, collection), eq(atprotoRecords.subject, postId)))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Record (or move) the mapping of `subject` to the record just written. */
+export async function saveRecord(row: {
+  oxyUserId: string;
+  collection: string;
+  subject: string;
+  rkey: string;
+  uri: string;
+  cid: string;
+}): Promise<void> {
+  await getDb()
+    .insert(atprotoRecords)
+    .values(row)
+    .onConflictDoUpdate({
+      target: [atprotoRecords.oxyUserId, atprotoRecords.collection, atprotoRecords.subject],
+      set: { rkey: row.rkey, uri: row.uri, cid: row.cid, updatedAt: sql`now()` },
+    });
+}
+
+/** Forget the mapping of `subject` (its record was deleted). */
+export async function deleteRecordMapping(
+  oxyUserId: string,
+  collection: string,
+  subject: string,
+): Promise<void> {
+  await getDb()
+    .delete(atprotoRecords)
+    .where(
+      and(
+        eq(atprotoRecords.oxyUserId, oxyUserId),
+        eq(atprotoRecords.collection, collection),
+        eq(atprotoRecords.subject, subject),
+      ),
+    );
 }

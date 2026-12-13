@@ -105,7 +105,7 @@ describe('AtprotoConnector.deliver', () => {
     expect(await readFollows(scope)).toHaveLength(0);
   });
 
-  it('is a no-op on post.create (no outbound publish in C2)', async () => {
+  it('writes nothing on post.create for a user without a Bluesky account (inert)', async () => {
     await clearFederationScope(scope);
     await expect(
       atprotoConnector.deliver({

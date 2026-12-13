@@ -124,3 +124,14 @@ export type PostPageEdgePurgeJobData =
   | { kind: 'posts'; postIds: string[]; reason: PostPagePurgeReason }
   | { kind: 'author'; oxyUserId: string }
   | { kind: 'media'; zoneId: string; tags: string[]; reason: MediaEdgePurgeReason };
+
+/**
+ * Drain one Bluesky repository's queued writes (`connectors/atproto/outbound/repoQueue.ts`).
+ * The writes are in the account's list; the job only names the repository.
+ */
+export interface AtprotoRepoWriteJobData {
+  did: string;
+  oxyUserId: string;
+  /** Times this drain has waited for the repository (`queue/workers`). */
+  waits?: number;
+}

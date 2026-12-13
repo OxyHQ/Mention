@@ -11,6 +11,7 @@ import {
 import { getFediverseSharingStateById } from '../../../services/federation/fediverseSharing';
 import { getServiceOxyClient } from '../../../utils/oxyHelpers';
 import { logger } from '../../../utils/logger';
+import { queueInitialRepository } from '../outbound/outbound';
 import { pdsAccountPassword } from './accountPassword';
 import { handleForLabel, handleLabelCandidate } from './handles';
 import { oxyRotationKey, registerWithOxy } from './oxyIdentity';
@@ -98,7 +99,9 @@ async function createOnPds(account: AtprotoAccountRow): Promise<string> {
  * 1. the PDS creates the `did:plc`, with Oxy's rotation key first;
  * 2. the DID is stored, so the handle host answers for the handle;
  * 3. the PDS verifies the handle and updates the DID document;
- * 4. Oxy checks the PLC document and records the DID as this local account.
+ * 4. Oxy checks the PLC document and records the DID as this local account;
+ * 5. the profile and the history are queued (docs/bluesky-native.md#history),
+ *    and the account turns active.
  *
  * A deleted account coming back keeps its DID, which needs Oxy to sign a PLC
  * operation (not built yet): it is refused until then.
@@ -121,8 +124,18 @@ export async function provisionAccount(oxyUserId: string): Promise<AtprotoAccoun
     }
     await pdsClient.updateAccountHandle(did, account.handle);
     await registerWithOxy(oxyUserId, did, account.handle);
+    // The profile, then the history oldest first, queued before the account
+    // turns active: a live write made from then on lands behind them, and a run
+    // that dies before the status moves queues them again (every write is
+    // idempotent on `atproto_records`).
+    const historyPosts = await queueInitialRepository({ oxyUserId, did });
     await setAccountStatus(oxyUserId, 'active');
-    logger.info('[BlueskyAccounts] account active', { oxyUserId, did, handle: account.handle });
+    logger.info('[BlueskyAccounts] account active', {
+      oxyUserId,
+      did,
+      handle: account.handle,
+      historyPosts,
+    });
     return { ...account, did, status: 'active', lastError: null };
   } catch (error) {
     await recordAccountError(oxyUserId, describe(error));

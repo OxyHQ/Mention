@@ -22,6 +22,8 @@ export class PdsError extends Error {
     readonly status: number,
     readonly error: string | undefined,
     message: string,
+    /** How long the PDS asked us to wait (`Retry-After` / `RateLimit-Reset`), on a 429. */
+    readonly retryAfterMs?: number,
   ) {
     super(`${nsid}: ${status} ${error ?? ''} ${message}`.trim());
     this.name = 'PdsError';
@@ -74,9 +76,27 @@ async function call<T>(
       response.status,
       typeof json.error === 'string' ? json.error : undefined,
       typeof json.message === 'string' ? json.message : '',
+      retryAfter(response.headers),
     );
   }
   return json as T;
+}
+
+/**
+ * The wait a refusal asked for, in ms: `Retry-After` (seconds or an HTTP date),
+ * else atproto's `RateLimit-Reset` (the epoch second the window reopens).
+ */
+export function retryAfter(headers: Headers, now: number = Date.now()): number | undefined {
+  const value = headers.get('retry-after');
+  if (value) {
+    const seconds = Number(value);
+    if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1_000;
+    const at = Date.parse(value);
+    if (Number.isFinite(at)) return Math.max(0, at - now);
+  }
+  const reset = Number(headers.get('ratelimit-reset'));
+  if (Number.isFinite(reset) && reset > 0) return Math.max(0, reset * 1_000 - now);
+  return undefined;
 }
 
 /** An account's session tokens. */
@@ -244,6 +264,20 @@ export const pdsClient = {
         body: input,
       },
     );
+  },
+
+  /** A record of a repository on this PDS, or null when there is none. */
+  async getRecord(input: {
+    repo: string;
+    collection: string;
+    rkey: string;
+  }): Promise<{ uri: string; cid: string; value: Record<string, unknown> } | null> {
+    try {
+      return await call('GET', 'com.atproto.repo.getRecord', { kind: 'none' }, { params: input });
+    } catch (error) {
+      if (error instanceof PdsError && (error.status === 400 || error.status === 404)) return null;
+      throw error;
+    }
   },
 
   /** Delete a record. Deleting one that is gone is not an error. */

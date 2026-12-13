@@ -27,6 +27,8 @@ import {
   importAccountPosts,
   syncFollowedAtprotoAccounts,
 } from './accountSync';
+import { writeEventToRepository } from './outbound/outbound';
+import { type DrainOutcome, drainRepository } from './outbound/repoQueue';
 
 /**
  * The AT Protocol (Bluesky) network connector — it READS Bluesky.
@@ -38,12 +40,14 @@ import {
  * with the posts they reply to and quote), their pinned post, and their reposts
  * as boosts, the way an ActivityPub `Announce` is stored.
  *
- * Outbound is intentionally minimal: `deliver({kind:'follow.add'})` records a
- * LOCAL subscription (no Follow is written to the atproto network) and triggers a
- * post backfill; `post.create` is a no-op. The read-only bridge routes make a
- * local user discoverable/readable FROM atproto (via did:web); Mention does not
- * publish posts into a foreign PDS. The connector never uses `@atproto/api`;
- * every network read goes through the SSRF-safe XRPC client.
+ * It also WRITES, into Mention's own PDS only (docs/bluesky-native.md#outbound):
+ * for a user with an active account, every local event becomes a queued write of
+ * their own repository (`outbound/`) — posts, edits, deletes, reposts, likes,
+ * follows of Bluesky accounts and the profile. For anyone else `deliver` writes
+ * nothing, so the path is inert until an account exists. A follow also records
+ * a LOCAL subscription and backfills the followed account's posts, as before.
+ * The connector never uses `@atproto/api`; every network read goes through the
+ * SSRF-safe XRPC client.
  */
 class AtprotoConnector implements NetworkConnector<PostContent> {
   readonly id: NetworkId = 'atproto';
@@ -117,7 +121,11 @@ class AtprotoConnector implements NetworkConnector<PostContent> {
     return tearDownAccount(oxyUserId);
   }
 
-  /** Deliver a local domain event. */
+  /**
+   * Deliver a local domain event: a write of the actor's own repository when
+   * they have an active account, nothing otherwise. A follow also records the
+   * local subscription. Throws when a write could not be queued.
+   */
   async deliver(event: LocalNetworkEvent<PostContent>): Promise<void> {
     switch (event.kind) {
       case 'post.create':
@@ -128,16 +136,18 @@ class AtprotoConnector implements NetworkConnector<PostContent> {
       case 'post.like':
       case 'post.unlike':
       case 'actor.update':
-        // Mention does not publish posts, reposts, edits, deletes, likes, or
-        // actor changes into a foreign atproto PDS. Its local repository is
-        // exposed read-only through the bridge routes. No-op.
+        await writeEventToRepository(event);
         return;
-      case 'follow.add':
-        await this.followActor(event.localOxyUserId, event.targetActorUri);
+      case 'follow.add': {
+        const did = await this.followActor(event.localOxyUserId, event.targetActorUri);
+        await this.writeFollow(event, did);
         return;
-      case 'follow.remove':
-        await this.unfollowActor(event.localOxyUserId, event.targetActorUri);
+      }
+      case 'follow.remove': {
+        const did = await this.unfollowActor(event.localOxyUserId, event.targetActorUri);
+        await this.writeFollow(event, did);
         return;
+      }
       default: {
         const exhaustive: never = event;
         throw new Error(`AtprotoConnector: unhandled local event ${JSON.stringify(exhaustive)}`);
@@ -146,12 +156,36 @@ class AtprotoConnector implements NetworkConnector<PostContent> {
   }
 
   /**
-   * Record a LOCAL subscription to an atproto actor and backfill its posts. No
-   * Follow record is written to the atproto network (Mention publishes nothing
-   * into a foreign PDS); the subscription merges the actor's posts into the
-   * viewer's feed exactly like the ActivityPub `/federation/following` path.
+   * The follow record in the follower's own repository. The local subscription
+   * is already stored, so a write that cannot be queued is logged, not thrown.
    */
-  private async followActor(localOxyUserId: string, targetDid: string): Promise<void> {
+  private async writeFollow(
+    event: Extract<LocalNetworkEvent<PostContent>, { kind: 'follow.add' | 'follow.remove' }>,
+    did: string,
+  ): Promise<void> {
+    if (!isDid(did)) return;
+    try {
+      await writeEventToRepository(event, { followDid: did });
+    } catch (error) {
+      logger.warn('[atproto] follow record not queued', {
+        kind: event.kind,
+        reason: error instanceof Error ? error.message : 'unknown',
+      });
+    }
+  }
+
+  /** The queue's job body: apply one repository's queued writes, in order. */
+  drainRepository(account: { did: string; oxyUserId: string }): Promise<DrainOutcome> {
+    return drainRepository(account);
+  }
+
+  /**
+   * Record a LOCAL subscription to an atproto actor and backfill its posts; the
+   * subscription merges the actor's posts into the viewer's feed exactly like
+   * the ActivityPub `/federation/following` path. Returns the actor's DID (or
+   * the input, when it could not be resolved), for the follow record.
+   */
+  private async followActor(localOxyUserId: string, targetDid: string): Promise<string> {
     // Resolve the actor first so `targetDid` is canonical (a handle/AT-URI is
     // normalized to its DID) and its Oxy user is minted before the backfill.
     const actor = await this.fetchProfile(this.toIdentityInput(targetDid.trim()));
@@ -166,10 +200,11 @@ class AtprotoConnector implements NetworkConnector<PostContent> {
         logger.warn('[atproto] follow backfill failed', err);
       });
     }
+    return canonicalDid;
   }
 
   /** Remove the local subscription to an atproto actor. */
-  private async unfollowActor(localOxyUserId: string, targetDid: string): Promise<void> {
+  private async unfollowActor(localOxyUserId: string, targetDid: string): Promise<string> {
     // Resolve the input to its canonical DID EXACTLY as `followActor` does, so the
     // delete keys on the same id the follow was stored under. A handle/AT-URI is
     // normalized to its DID; if resolution fails both paths fall back to the raw
@@ -181,6 +216,7 @@ class AtprotoConnector implements NetworkConnector<PostContent> {
 
     await deleteFollow(localOxyUserId, canonicalDid, 'outbound');
     if (actor) await this.deleteUnresolvedFollows(localOxyUserId, targetDid, actor);
+    return canonicalDid;
   }
 
   /**
