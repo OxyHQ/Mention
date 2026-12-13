@@ -232,11 +232,13 @@ public final class FeedModel {
 
   private func land(_ page: FeedPageContent, replacing: Bool) {
     content = feedMergeContent(replacing ? FeedPageContent() : content, page)
-    hasMore = page.next != none
     if replacing {
       visited = Set()
       headReadAt = Date.now.millisecondsSince1970
     }
+    // A next cursor already read (or recovered from) is the feed's end: it is never asked for again, so a feed that still said it
+    // had more would stay on its skeleton for good.
+    hasMore = page.next.map { !visited.contains($0) && $0 != recovered } ?? false
     failure = none
     rebuild()
     revision += 1

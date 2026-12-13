@@ -48,3 +48,15 @@ test("the Following tab's faces are the first three people the reader follows, i
   #expect(clipsFollowingFaces(ids, []).isEmpty)
 }
 
+
+test("Following reads the videos of the people the reader follows, never their whole timeline") {
+  #expect(ClipsFeed.videos.rawValue == "videos")
+  #expect(ClipsFeed.following.rawValue == "following_videos")
+}
+
+test("with nothing left to read, each feed says its own empty state, and a failure says it failed") {
+  #expect(clipsEmptyCopy(.following, failed: false).title == "No videos from people you follow")
+  #expect(clipsEmptyCopy(.videos, failed: false).title == "No video posts yet")
+  #expect(clipsEmptyCopy(.following, failed: true) == clipsEmptyCopy(.videos, failed: true))
+  #expect(clipsEmptyCopy(.following, failed: true).title == "Couldn’t load videos")
+}

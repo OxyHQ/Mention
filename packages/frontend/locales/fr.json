@@ -3328,6 +3328,8 @@
     "load_failed": "Impossible de charger les vidéos",
     "load_failed_description": "Vérifie ta connexion et réessaie.",
     "empty_description": "Les vidéos apparaîtront ici dès qu’il y aura du contenu à regarder. Reviens bientôt.",
+    "following_empty": "Aucune vidéo des personnes que vous suivez",
+    "following_empty_description": "Quand les personnes que vous suivez publieront des vidéos, elles apparaîtront ici.",
     "no_video_posts_yet": "Aucun post vidéo pour l'instant",
     "on_mention": "sur Mention",
     "play": "Lecture",

@@ -3288,6 +3288,8 @@
     "load_failed": "Videolar yüklenemedi",
     "load_failed_description": "Bağlantınızı kontrol edip tekrar deneyin.",
     "empty_description": "İzlenecek içerik olduğunda videolar burada görünecek. Yakında tekrar bakın.",
+    "following_empty": "Takip ettiğin kişilerden video yok",
+    "following_empty_description": "Takip ettiğin kişiler video paylaştığında burada görünecek.",
     "no_video_posts_yet": "Henüz video gönderisi yok",
     "on_mention": "Mention'da",
     "play": "Oynat",

@@ -3288,6 +3288,8 @@
     "load_failed": "Video tidak dapat dimuat",
     "load_failed_description": "Periksa koneksi Anda dan coba lagi.",
     "empty_description": "Video akan muncul di sini saat ada konten untuk ditonton. Kembali lagi nanti.",
+    "following_empty": "Belum ada video dari orang yang kamu ikuti",
+    "following_empty_description": "Saat orang yang kamu ikuti memposting video, videonya akan muncul di sini.",
     "no_video_posts_yet": "Belum ada postingan video",
     "on_mention": "di Mention",
     "play": "Putar",

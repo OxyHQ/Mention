@@ -3288,6 +3288,8 @@
     "load_failed": "Videos konnten nicht geladen werden",
     "load_failed_description": "Prüfe deine Verbindung und versuche es erneut.",
     "empty_description": "Hier erscheinen Videos, sobald es etwas anzusehen gibt. Schau bald wieder vorbei.",
+    "following_empty": "Keine Videos von Personen, denen du folgst",
+    "following_empty_description": "Wenn Personen, denen du folgst, Videos posten, erscheinen sie hier.",
     "no_video_posts_yet": "Noch keine Videobeiträge",
     "on_mention": "auf Mention",
     "play": "Abspielen",

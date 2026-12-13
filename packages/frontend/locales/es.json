@@ -3309,6 +3309,8 @@
     "load_failed": "No se pudieron cargar los vídeos",
     "load_failed_description": "Comprueba tu conexión y vuelve a intentarlo.",
     "empty_description": "Los vídeos aparecerán aquí cuando haya contenido para ver. Vuelve pronto.",
+    "following_empty": "No hay vídeos de las personas que sigues",
+    "following_empty_description": "Cuando las personas que sigues publiquen vídeos, aparecerán aquí.",
     "no_video_posts_yet": "Aún no hay videos",
     "on_mention": "en Mention",
     "play": "Reproducir",

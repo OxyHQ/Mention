@@ -3288,6 +3288,8 @@
     "load_failed": "无法加载视频",
     "load_failed_description": "请检查网络连接，然后重试。",
     "empty_description": "有可观看的内容时，视频会显示在这里。请稍后再来看看。",
+    "following_empty": "你关注的人还没有视频",
+    "following_empty_description": "你关注的人发布视频后，会显示在这里。",
     "no_video_posts_yet": "暂无视频帖子",
     "on_mention": "在 Mention 上",
     "play": "播放",

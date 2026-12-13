@@ -3269,6 +3269,8 @@
     "load_failed": "Couldn’t load videos",
     "load_failed_description": "Check your connection and try again.",
     "empty_description": "Videos will appear here when there is something to watch. Check back soon.",
+    "following_empty": "No videos from people you follow",
+    "following_empty_description": "When people you follow post videos, they’ll show up here.",
     "no_video_posts_yet": "No video posts yet",
     "on_mention": "on Mention",
     "play": "Play",

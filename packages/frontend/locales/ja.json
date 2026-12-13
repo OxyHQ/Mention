@@ -3288,6 +3288,8 @@
     "load_failed": "動画を読み込めませんでした",
     "load_failed_description": "接続を確認して、もう一度お試しください。",
     "empty_description": "視聴できる動画があると、ここに表示されます。またチェックしてみてください。",
+    "following_empty": "フォロー中の人の動画はまだありません",
+    "following_empty_description": "フォロー中の人が動画を投稿すると、ここに表示されます。",
     "no_video_posts_yet": "動画の投稿はまだありません",
     "on_mention": "Mentionで",
     "play": "再生",
