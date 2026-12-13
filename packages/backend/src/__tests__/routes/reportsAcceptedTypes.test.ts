@@ -134,6 +134,24 @@ describe('POST /reports — accepted types vs delivered types', () => {
     expect(response.body.report.localStatus).toBe('received');
   });
 
+  it("accepts a story report from the viewer's menu and stores it for Mention's moderators", async () => {
+    localOnlyIntake('story');
+
+    const response = await request(buildApp())
+      .post('/reports')
+      .send({
+        reportedType: 'story',
+        reportedId: 'story_123',
+        categories: ['harassment'],
+      });
+
+    expect(response.status).toBe(201);
+    expect(createReport).toHaveBeenCalledWith(
+      expect.objectContaining({ reportedType: 'story', reportedId: 'story_123' }),
+    );
+    expect(response.body.report.localStatus).toBe('received');
+  });
+
   it('accepts a direct-message report, which nothing in the UI produces', async () => {
     localOnlyIntake('message');
 

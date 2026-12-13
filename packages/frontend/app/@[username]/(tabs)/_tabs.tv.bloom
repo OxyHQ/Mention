@@ -20,6 +20,7 @@ import Profile
 import Session
 import TVShell
 import Watch
+import Report
 
 struct ProfileTabs: View {
   let username: String

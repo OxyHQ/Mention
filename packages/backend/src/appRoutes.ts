@@ -45,7 +45,7 @@ import profileMediaRoutes from './routes/profileMedia';
 import subscriptionsRoutes from './routes/subscriptions';
 import pokesRoutes from './routes/pokes';
 import alloChatRequestsRoutes from './routes/alloChatRequests';
-import storiesRoutes from './routes/stories.routes';
+import storiesRoutes, { publicStoriesRouter } from './routes/stories.routes';
 import starterPacksRoutes from './routes/starterPacks';
 import gifsRoutes from './routes/gifs';
 import articlesRoutes from './routes/articles';
@@ -203,6 +203,8 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use('/posts', postBoostRoutes);
   publicApi.use('/transparency', transparencyBoostRoutes);
   publicApi.use('/posts', optionalAuth, publicPostsRouter);
+  // A story by its address read signed out (`/stories/<id>`), as a post's detail is; everything else under `/stories` is signed in.
+  publicApi.use('/stories', optionalAuth, publicStoriesRouter);
   publicApi.use('/profile/design', profileDesignRoutes);
   publicApi.use('/profile/badge', profileBadgeRoutes);
   // A profile by handle, federated ones included: the web app asks here, never

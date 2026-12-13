@@ -141,7 +141,7 @@ public struct HomeStories: View {
           ownMenu: storyOwnMenu(),
           onAdd: { composing = true },
           onSeen: { user, item in if user != reader?.id { store.seen(client, item) } },
-          onReply: { _, item, words in Task { await store.reply(client, item, words) } },
+          onReply: { _, item, words in await store.reply(client, item, words) },
           onReact: { _, item, emoji in Task { await store.react(client, item, emoji) } },
           onLike: { _, item in Task { await store.toggleLike(client, item) } },
           onMenu: {

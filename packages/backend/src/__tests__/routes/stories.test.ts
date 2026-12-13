@@ -128,7 +128,7 @@ vi.mock('../../services/posts/PostCreationService', () => ({
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
 import { notifications } from '../../db/schema/discovery';
 import { stories, storyCloseFriends, storyMutes, storyViews } from '../../db/schema/stories';
-import storiesRouter from '../../routes/stories.routes';
+import storiesRouter, { publicStoriesRouter } from '../../routes/stories.routes';
 import { originalPhotoGate } from '../../services/posts/access/postMediaLimits';
 
 let db: Database;
@@ -473,6 +473,54 @@ describe('when Oxy cannot decide who may see a profile', () => {
   });
 });
 
+describe('a story by its address', () => {
+  function publicApp(viewer: string | undefined) {
+    const app = express();
+    app.use((req, _res, next) => {
+      if (viewer) (req as typeof req & { user: { id: string } }).user = { id: viewer };
+      next();
+    });
+    app.use('/', publicStoriesRouter);
+    // What the public router hands on: the signed-in router in the app, a marker here.
+    app.use((_req, res) => res.status(299).json({ handedOn: true }));
+    return app;
+  }
+
+  it('reads a story with its author\'s reel, signed in', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const first = await postStory(author);
+    const second = await postStory(author, { text: 'again' });
+    const res = await request(makeApp(reader)).get(`/${second.id}`).expect(200);
+    expect(res.body.story.id).toBe(second.id);
+    expect(res.body.reel.user.id).toBe(author);
+    expect(res.body.reel.items.map((item: { id: string }) => item.id)).toEqual(
+      expect.arrayContaining([first.id, second.id]),
+    );
+  });
+
+  it('signed out reads a story for everyone from a public profile, as a post, and nothing else', async () => {
+    const author = userId('author');
+    const open = await postStory(author);
+    const friends = await postStory(author, { audience: 'close_friends' });
+    const followers = await postStory(author, { audience: 'followers' });
+    const res = await request(publicApp(undefined)).get(`/${open.id}`).expect(200);
+    expect(res.body.story.id).toBe(open.id);
+    expect(res.body.reel.items.map((item: { id: string }) => item.id)).toEqual([open.id]);
+    await request(publicApp(undefined)).get(`/${friends.id}`).expect(404);
+    await request(publicApp(undefined)).get(`/${followers.id}`).expect(404);
+    mocks.hiddenProfiles.add(author);
+    await request(publicApp(undefined)).get(`/${open.id}`).expect(404);
+  });
+
+  it('hands a signed-in reader, and every path that is not a story id, on to the signed-in routes', async () => {
+    const author = userId('author');
+    const story = await postStory(author);
+    await request(publicApp(author)).get(`/${story.id}`).expect(299);
+    await request(publicApp(undefined)).get('/tray').expect(299);
+  });
+});
+
 describe('seen, viewers and likes', () => {
   it('records a view once, lists it to the author only, and notifies a like once', async () => {
     const author = userId('author');
@@ -508,6 +556,33 @@ describe('seen, viewers and likes', () => {
 
     const own = await request(makeApp(author)).get(`/users/${author}`).expect(200);
     expect(own.body.stories.items[0].viewerCount).toBe(1);
+  });
+
+  it('pages "Seen by" with a cursor, newest first, every viewer once and the total of all', async () => {
+    const author = userId('author');
+    const story = await postStory(author);
+    const readers = Array.from({ length: 53 }, (_, index) => userId(`reader${index}`));
+    for (const reader of readers) {
+      await request(makeApp(reader)).post('/seen').send({ ids: [story.id] }).expect(200);
+    }
+    const first = await request(makeApp(author)).get(`/${story.id}/viewers`).expect(200);
+    expect(first.body.total).toBe(53);
+    expect(first.body.viewers).toHaveLength(50);
+    expect(typeof first.body.nextCursor).toBe('string');
+    const second = await request(makeApp(author))
+      .get(`/${story.id}/viewers`)
+      .query({ cursor: first.body.nextCursor })
+      .expect(200);
+    expect(second.body.viewers).toHaveLength(3);
+    expect(second.body.nextCursor).toBeUndefined();
+    const seen = [...first.body.viewers, ...second.body.viewers].map(
+      (viewer: { user: { id: string } }) => viewer.user.id,
+    );
+    expect(new Set(seen)).toEqual(new Set(readers));
+    await request(makeApp(author))
+      .get(`/${story.id}/viewers`)
+      .query({ cursor: 'not-a-cursor' })
+      .expect(400);
   });
 
   it('ignores a seen mark for a story the reader may not see', async () => {

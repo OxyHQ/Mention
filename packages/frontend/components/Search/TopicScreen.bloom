@@ -23,6 +23,7 @@ import Profile
 import Session
 import Trends
 import MentionTypes
+import Report
 
 /// The people posting most about the topic, how it is moving and the trends that co-occur with it: each widget draws
 /// nothing when it has nothing to say, and the stack nothing for a term that is not in the current batch.

@@ -2705,7 +2705,8 @@
     "title": {
       "account": "Denunciar conta",
       "topic": "Denunciar tópico",
-      "listing": "Denunciar anúncio"
+      "listing": "Denunciar anúncio",
+      "story": "Denunciar story"
     }
   },
   "widgets": {
@@ -4559,7 +4560,8 @@
     "menu": {
       "delete": "Excluir story",
       "mute": "Silenciar stories",
-      "addToHighlight": "Adicionar a um destaque"
+      "addToHighlight": "Adicionar a um destaque",
+      "report": "Denunciar story"
     },
     "more": "Mais",
     "mute": "Desativar som",
@@ -4689,7 +4691,9 @@
       "label_one": "{name}, ao vivo com {count} pessoa",
       "label_many": "{name}, ao vivo com {count} pessoas",
       "label_other": "{name}, ao vivo com {count} pessoas"
-    }
+    },
+    "notFound": "Story não encontrado",
+    "notFoundDetail": "Ele pode ter expirado ou não estar compartilhado com você."
   },
   "videoUpload": {
     "signIn": "Inicia sessão para carregar vídeos",

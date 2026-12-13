@@ -2669,7 +2669,8 @@
     "title": {
       "account": "Report account",
       "topic": "Report topic",
-      "listing": "Report listing"
+      "listing": "Report listing",
+      "story": "Report story"
     }
   },
   "widgets": {
@@ -4505,7 +4506,8 @@
     "menu": {
       "delete": "Delete story",
       "mute": "Mute stories",
-      "addToHighlight": "Add to highlight"
+      "addToHighlight": "Add to highlight",
+      "report": "Report story"
     },
     "more": "More",
     "mute": "Turn sound off",
@@ -4634,7 +4636,9 @@
       "more": "{first} +{count}",
       "label_one": "{name}, live with {count} person",
       "label_other": "{name}, live with {count} people"
-    }
+    },
+    "notFound": "Story not found",
+    "notFoundDetail": "It may have expired, or it isn't shared with you."
   },
   "videoUpload": {
     "signIn": "Sign in to upload videos",

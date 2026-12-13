@@ -6,7 +6,7 @@
  * reader, whether or not the sweep has reached its row yet.
  */
 
-import { and, asc, count, desc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, lt, or, sql } from 'drizzle-orm';
 import { getDb } from '../postgres';
 import { mutes } from '../schema/engagement';
 import {
@@ -185,10 +185,17 @@ export interface StoryViewerRow {
   reaction: string | null;
 }
 
-/** Who saw `storyId`, newest first, with their heart and their emoji. */
+/** Where a page of "Seen by" starts: after the view that ended the previous one. */
+export interface ViewersCursor {
+  viewedAt: Date;
+  viewerId: string;
+}
+
+/** Who saw `storyId`, newest first (then by viewer, so a page boundary is exact), after `cursor`, with their heart and their emoji. */
 export async function viewersOf(
   storyId: string,
   limit: number,
+  cursor?: ViewersCursor,
 ): Promise<{ viewers: StoryViewerRow[]; total: number }> {
   const db = getDb();
   const [rows, [totalRow]] = await Promise.all([
@@ -214,8 +221,21 @@ export async function viewersOf(
           eq(storyReactions.oxyUserId, storyViews.viewerOxyUserId),
         ),
       )
-      .where(eq(storyViews.storyId, storyId))
-      .orderBy(desc(storyViews.viewedAt))
+      .where(
+        and(
+          eq(storyViews.storyId, storyId),
+          cursor
+            ? or(
+                lt(storyViews.viewedAt, cursor.viewedAt),
+                and(
+                  eq(storyViews.viewedAt, cursor.viewedAt),
+                  lt(storyViews.viewerOxyUserId, cursor.viewerId),
+                ),
+              )
+            : undefined,
+        ),
+      )
+      .orderBy(desc(storyViews.viewedAt), desc(storyViews.viewerOxyUserId))
       .limit(limit),
     db.select({ value: count() }).from(storyViews).where(eq(storyViews.storyId, storyId)),
   ]);

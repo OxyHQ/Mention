@@ -2669,7 +2669,8 @@
     "title": {
       "account": "Konto melden",
       "topic": "Thema melden",
-      "listing": "Anzeige melden"
+      "listing": "Anzeige melden",
+      "story": "Story melden"
     }
   },
   "widgets": {
@@ -4505,7 +4506,8 @@
     "menu": {
       "delete": "Story löschen",
       "mute": "Storys stummschalten",
-      "addToHighlight": "Zu Highlight hinzufügen"
+      "addToHighlight": "Zu Highlight hinzufügen",
+      "report": "Story melden"
     },
     "more": "Mehr",
     "mute": "Ton aus",
@@ -4634,7 +4636,9 @@
       "more": "{first} +{count}",
       "label_one": "{name}, live mit {count} Person",
       "label_other": "{name}, live mit {count} Personen"
-    }
+    },
+    "notFound": "Story nicht gefunden",
+    "notFoundDetail": "Sie ist vielleicht abgelaufen oder nicht mit dir geteilt."
   },
   "videoUpload": {
     "signIn": "Melde dich an, um Videos hochzuladen",

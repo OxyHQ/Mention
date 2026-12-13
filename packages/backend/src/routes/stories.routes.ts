@@ -36,8 +36,8 @@ import {
   removeCloseFriend,
   replyToStory,
   storiesOfUser,
-  storyFor,
   storyTray,
+  storyWithReel,
   storyViewers,
   unlikeStory,
   unmuteStories,
@@ -60,6 +60,8 @@ import {
   stickerResponses,
   voteOnPoll,
 } from '../services/stories/stickerService';
+import { config } from '../config';
+import { postViewRateLimiter } from '../middleware/security';
 import { ApiError } from '../utils/error';
 import { logger } from '../utils/logger';
 
@@ -246,7 +248,11 @@ router.delete(
 router.get(
   '/:id/viewers',
   handle("reading a story's viewers", async (reader, req, res) => {
-    const body: StoryViewersResponse = await storyViewers(reader, requiredParam(req, 'id'));
+    const body: StoryViewersResponse = await storyViewers(
+      reader,
+      requiredParam(req, 'id'),
+      req.query.cursor,
+    );
     res.json(body);
   }),
 );
@@ -402,9 +408,41 @@ router.delete(
 router.get(
   '/:id',
   handle('reading a story', async (reader, req, res) => {
-    const body: StoryResponse = { story: await storyFor(reader, requiredParam(req, 'id')) };
+    const body: StoryResponse = await storyWithReel(reader, requiredParam(req, 'id'));
     res.json(body);
   }),
 );
 
 export default router;
+
+/** A story's id as the database writes it (a UUID): anything else under `/stories/` is one of the signed-in routes. */
+const STORY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const storyViewRateLimiters = config.runtime.isProduction ? [postViewRateLimiter] : [];
+
+/**
+ * `GET /stories/:id` for a reader who is signed out, mounted on the public API ahead of the signed-in routes, as a post's detail is:
+ * a story for everyone from a public profile, with its author's reel (`storyWithReel` with no reader: Oxy decides the profile for an
+ * anonymous reader, and neither a followers' nor a close friends' story is read). A signed-in reader, and every other path, goes on
+ * to the signed-in router (`next('router')`), so `/stories/tray` and the rest answer as they always did.
+ */
+export const publicStoriesRouter = Router();
+publicStoriesRouter.get(
+  '/:id',
+  (req: AuthRequest, _res: Response, next) => {
+    const id = param(req, 'id');
+    return req.user?.id || !id || !STORY_ID.test(id) ? next('router') : next();
+  },
+  ...storyViewRateLimiters,
+  async (req: AuthRequest, res: Response) => {
+  try {
+    const body: StoryResponse = await storyWithReel({ viewerId: '', req }, requiredParam(req, 'id'));
+    return res.json(body);
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return res.status(error.statusCode).json({ message: error.message, code: error.code });
+    }
+    logger.error('[Stories] reading a story signed out failed', { error });
+    return res.status(500).json({ message: 'Error: reading a story' });
+  }
+  },
+);

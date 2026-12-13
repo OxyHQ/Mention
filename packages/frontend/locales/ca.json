@@ -2705,7 +2705,8 @@
     "title": {
       "account": "Denuncia el compte",
       "topic": "Denuncia el tema",
-      "listing": "Denuncia l'oferta"
+      "listing": "Denuncia l'oferta",
+      "story": "Denuncia la història"
     }
   },
   "widgets": {
@@ -4559,7 +4560,8 @@
     "menu": {
       "delete": "Elimina la història",
       "mute": "Silencia les històries",
-      "addToHighlight": "Afegeix a destacades"
+      "addToHighlight": "Afegeix a destacades",
+      "report": "Denuncia la història"
     },
     "more": "Més",
     "mute": "Treu el so",
@@ -4689,7 +4691,9 @@
       "label_one": "{name}, en directe amb {count} persona",
       "label_many": "{name}, en directe amb {count} persones",
       "label_other": "{name}, en directe amb {count} persones"
-    }
+    },
+    "notFound": "No s'ha trobat la història",
+    "notFoundDetail": "Pot ser que hagi caducat o que no s'hagi compartit amb tu."
   },
   "videoUpload": {
     "signIn": "Inicia la sessió per pujar vídeos",

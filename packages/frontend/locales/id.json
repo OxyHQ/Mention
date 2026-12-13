@@ -2669,7 +2669,8 @@
     "title": {
       "account": "Laporkan akun",
       "topic": "Laporkan topik",
-      "listing": "Laporkan lowongan"
+      "listing": "Laporkan lowongan",
+      "story": "Laporkan cerita"
     }
   },
   "widgets": {
@@ -4505,7 +4506,8 @@
     "menu": {
       "delete": "Hapus story",
       "mute": "Bisukan story",
-      "addToHighlight": "Tambahkan ke sorotan"
+      "addToHighlight": "Tambahkan ke sorotan",
+      "report": "Laporkan cerita"
     },
     "more": "Lainnya",
     "mute": "Matikan suara",
@@ -4634,7 +4636,9 @@
       "more": "{first} +{count}",
       "label_one": "{name}, siaran langsung bersama {count} orang",
       "label_other": "{name}, siaran langsung bersama {count} orang"
-    }
+    },
+    "notFound": "Cerita tidak ditemukan",
+    "notFoundDetail": "Cerita ini mungkin sudah kedaluwarsa atau tidak dibagikan kepada Anda."
   },
   "videoUpload": {
     "signIn": "Masuk untuk mengunggah video",

@@ -468,9 +468,7 @@ public func notificationActorsLine(_ actors: [NotificationActor], total: Int) ->
 /// profile notice's actor; none otherwise.
 public func notificationAddress(_ group: NotificationGroup, actor: NotificationActor) -> String? {
   if group.type == "chat_request" { return "/chat" }
-  if let story = notificationStoryAddress(group.type) { return story }
-  // Someone's own story the reader is in (a mention, an "Add yours" answered, a countdown ended): their profile, whose ring opens it.
-  if group.entityType == "story" { return notificationProfileAddress(actor) }
+  if let story = notificationStoryAddress(group.type, entityType: group.entityType, entityId: group.entityId) { return story }
   if !group.entityId.isEmpty {
     if group.type == "event_updated" || group.type == "event_cancelled" { return "/events/\(group.entityId)" }
     if group.entityType == "post" || group.entityType == "reply" { return "/p/\(group.entityId)" }
@@ -479,10 +477,12 @@ public func notificationAddress(_ group: NotificationGroup, actor: NotificationA
   return none
 }
 
-/// Where a notification about the reader's own story leads (a heart, an emoji, a sticker's answer on it): their story archive, where
-/// the story is; none for any other type.
-public func notificationStoryAddress(_ type: String) -> String? {
+/// Where a notification about a story leads: one about the reader's own (a heart, an emoji, a sticker's answer on it) to their story
+/// archive, where it stays after it is down; someone else's the reader is in (a mention, an "Add yours" answered, a countdown ended)
+/// to that story by its address (`/stories/<id>`), the viewer open at it. None for any other.
+public func notificationStoryAddress(_ type: String, entityType: String, entityId: String) -> String? {
   if type == "story_like" || type == "story_reaction" || type == "story_answer" { return "/stories/archive" }
+  if entityType == "story" && !entityId.isEmpty { return "/stories/\(percentEncoded(entityId))" }
   return none
 }
 

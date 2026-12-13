@@ -2669,7 +2669,8 @@
     "title": {
       "account": "Hesabı bildir",
       "topic": "Konuyu bildir",
-      "listing": "İlanı bildir"
+      "listing": "İlanı bildir",
+      "story": "Hikayeyi şikayet et"
     }
   },
   "widgets": {
@@ -4505,7 +4506,8 @@
     "menu": {
       "delete": "Hikayeyi sil",
       "mute": "Hikayeleri sessize al",
-      "addToHighlight": "Öne çıkanlara ekle"
+      "addToHighlight": "Öne çıkanlara ekle",
+      "report": "Hikayeyi şikayet et"
     },
     "more": "Daha fazla",
     "mute": "Sesi kapat",
@@ -4634,7 +4636,9 @@
       "more": "{first} +{count}",
       "label_one": "{name}, {count} kişiyle canlı",
       "label_other": "{name}, {count} kişiyle canlı"
-    }
+    },
+    "notFound": "Hikaye bulunamadı",
+    "notFoundDetail": "Süresi dolmuş ya da seninle paylaşılmamış olabilir."
   },
   "videoUpload": {
     "signIn": "Video yüklemek için giriş yap",

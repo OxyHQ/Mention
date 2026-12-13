@@ -5,6 +5,7 @@ import Core
 import MentionTypes
 import Payments
 import Session
+import Report
 
 /// The Report sheet a menu row opened, at the app's root (`.sheet(PostMenuState.shared.reporting != none, { PostReportSheetHost() })`): its write is
 /// `PostEngagement.report`, said with the original's toast.

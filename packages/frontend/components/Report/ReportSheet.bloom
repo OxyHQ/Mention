@@ -1,9 +1,9 @@
 // Reporting something (`components/report/ReportModal.bloom`): its title says what is reported ("Report post", "Report account", "Report
-// room", "Report topic", "Report listing": the sheet's TopToolbar), the reasons (at least one), a few words more if the reader
+// room", "Report topic", "Report listing", "Report story": the sheet's TopToolbar), the reasons (at least one), a few words more if the reader
 // wants (500 at most), then Cancel or Submit, which stays off until a reason is chosen. The host presents it in a sheet and does the
-// write (`postReport`); the sheet closes as it is submitted.
+// write (`sendReport`, `POST /reports`); the sheet closes as it is submitted.
 
-/// The sheet's title for what is reported (`reportedType` of `POST /reports`): `post`, `user`, `room`, `trend` or `job`.
+/// The sheet's title for what is reported (`reportedType` of `POST /reports`): `post`, `user`, `room`, `trend`, `job` or `story`.
 public func reportSheetTitle(_ target: String) -> String {
   switch target {
   case "user":
@@ -14,8 +14,66 @@ public func reportSheetTitle(_ target: String) -> String {
     return String(localized: "report.title.topic", defaultValue: "Report topic")
   case "job":
     return String(localized: "report.title.listing", defaultValue: "Report listing")
+  case "story":
+    return String(localized: "report.title.story", defaultValue: "Report story")
   default:
     return String(localized: "postActions.reportPost", defaultValue: "Report post")
+  }
+}
+
+/// The reasons something is reported for (`REPORT_CATEGORIES`).
+public let REPORT_CATEGORIES: [String] = [
+  "spam", "hate_speech", "harassment", "misinformation", "explicit_content", "child_safety", "other",
+]
+
+/// A reason's words (`REPORT_CATEGORIES`' labels).
+public func reportCategoryLabel(_ id: String) -> String {
+  switch id {
+  case "spam":
+    return String(localized: "report.categories.spam", defaultValue: "Spam")
+  case "hate_speech":
+    return String(localized: "report.categories.hate_speech", defaultValue: "Hate Speech")
+  case "harassment":
+    return String(localized: "report.categories.harassment", defaultValue: "Harassment or Bullying")
+  case "misinformation":
+    return String(localized: "report.categories.misinformation", defaultValue: "Misinformation")
+  case "explicit_content":
+    return String(localized: "report.categories.explicit_content", defaultValue: "Explicit Content")
+  case "child_safety":
+    return String(localized: "report.categories.child_safety", defaultValue: "Child Safety")
+  default:
+    return String(localized: "report.categories.other", defaultValue: "Other")
+  }
+}
+
+/// What `POST /reports` takes (`reportService`): what is reported (`post`, `user`, `room`, `trend`, `job`, `story`), its id, the reasons
+/// and the words.
+struct ReportInput: Codable {
+  let reportedType: String
+  let reportedId: String
+  let categories: [String]
+  var details: String? = none
+}
+
+/// Reports something (`POST /reports`): whether it is reported. One the reader already reported (409) counts as reported.
+public func sendReport(
+  _ client: HTTPClient,
+  type: String,
+  id: String,
+  categories: [String],
+  details: String? = none,
+) async -> Bool {
+  do {
+    let _ = try await client.send(
+      .post,
+      "/reports",
+      json: ReportInput.encode(ReportInput(reportedType: type, reportedId: id, categories: categories, details: details)),
+    )
+    return true
+  } catch let failure as HTTPError {
+    return failure.status == 409
+  } catch {
+    return false
   }
 }
 

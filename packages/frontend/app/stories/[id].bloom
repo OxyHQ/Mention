@@ -1,0 +1,23 @@
+import Core
+import MentionStories
+import Profile
+import Routes
+import Session
+
+/// A story by its address (`/stories/<id>`, identity in the path): the stories viewer open at it (MentionStories' `StoryLinkScreen`).
+/// Signed out it shows what a post's address would (a story for everyone from a public profile). Closing goes to its author's profile.
+struct StoryLinkPage: View {
+  let id: String
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+
+  var body: some View {
+    StoryLinkScreen(
+      client: client,
+      storyId: id,
+      readerId: session.signedIn ? session.accountId ?? "" : "",
+      onLink: { href in push(href: href) },
+      onClose: { author in replace(href: personAddress(author)) },
+    )
+  }
+}

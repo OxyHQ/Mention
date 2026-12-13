@@ -482,11 +482,15 @@ export interface StoryViewerEntry {
 export interface StoryViewersResponse {
   viewers: StoryViewerEntry[];
   total: number;
+  /** Pass back as `?cursor=` for the next page; absent on the last. */
+  nextCursor?: string;
 }
 
-/** `GET /stories/:id`: one story the reader may see. */
+/** `GET /stories/:id`: one story the reader may see (signed out: a story for everyone from a public profile, as a post). */
 export interface StoryResponse {
   story: HydratedStory;
+  /** Its author with their stories the reader may see up now, the story among them: what an address (`/stories/<id>`) opens. */
+  reel?: StoryTrayUser;
 }
 
 /** `POST /stories/:id/stickers/:overlayId/vote`. */

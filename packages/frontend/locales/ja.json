@@ -2669,7 +2669,8 @@
     "title": {
       "account": "アカウントを報告",
       "topic": "トピックを報告",
-      "listing": "求人を報告"
+      "listing": "求人を報告",
+      "story": "ストーリーを報告"
     }
   },
   "widgets": {
@@ -4505,7 +4506,8 @@
     "menu": {
       "delete": "ストーリーを削除",
       "mute": "ストーリーをミュート",
-      "addToHighlight": "ハイライトに追加"
+      "addToHighlight": "ハイライトに追加",
+      "report": "ストーリーを報告"
     },
     "more": "その他",
     "mute": "ミュート",
@@ -4634,7 +4636,9 @@
       "more": "{first} ほか{count}人",
       "label_one": "{name}、{count}人とライブ中",
       "label_other": "{name}、{count}人とライブ中"
-    }
+    },
+    "notFound": "ストーリーが見つかりません",
+    "notFoundDetail": "期限が切れたか、あなたと共有されていない可能性があります。"
   },
   "videoUpload": {
     "signIn": "動画をアップロードするにはサインインしてください",

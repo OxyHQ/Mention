@@ -10,6 +10,7 @@ import Illustrations
 import Profile
 import Session
 import SettingsDialog
+import Report
 
 /// How long typing waits before it becomes a request (`DISCOVERY_DEBOUNCE_MS`).
 let JOBS_DISCOVERY_DEBOUNCE: Duration = .milliseconds(500)

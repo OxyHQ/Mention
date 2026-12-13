@@ -7,6 +7,7 @@ import Cards
 import Core
 import MentionTypes
 import QueryContent
+import Report
 import SettingsDialog
 import Stories
 // The "Add to highlight" sheet and its editor load when the sheet first opens (and once the first page has settled), never with the first page.
@@ -95,11 +96,25 @@ public func storyStickerActionsFor(_ client: HTTPClient) -> StoryStickerActions 
 /// the story holds still under it (`storyViewerHold`).
 @MainActor
 public func storySheetsHold() -> Bool {
-  StoryStickerSheets.shared.open || StoryShare.shared.open || StoryHighlightAdding.shared.open || StoryAsking.shared.open
+  StoryStickerSheets.shared.open || StoryShare.shared.open || StoryHighlightAdding.shared.open || StoryAsking.shared.open ||
+    StoryReporting.shared.open
 }
 
-/// `content` with the sticker sheets over it (`StoryStickerSheets`), and the reader's "Add to highlight" (`StoryHighlightAdding`); a
-/// person pressed in one closes it and opens their profile.
+/// "Report story" from the "…" menu on someone else's story: the story being reported, while its sheet is open.
+@Observable
+@MainActor
+public final class StoryReporting {
+  public static let shared = StoryReporting()
+  public private(set) var itemId: String = ""
+  public var open: Bool { !itemId.isEmpty }
+
+  public func show(_ itemId: String) { self.itemId = itemId }
+
+  public func close() { itemId = "" }
+}
+
+/// `content` with the sticker sheets over it (`StoryStickerSheets`), the reader's "Add to highlight" (`StoryHighlightAdding`) and
+/// "Report story" (Mention's report sheet, `POST /reports` as `story`); a person pressed in one closes it and opens their profile.
 public struct StoryStickerSheetsHost: View {
   let content: View
   let client: HTTPClient
@@ -108,6 +123,20 @@ public struct StoryStickerSheetsHost: View {
 
   private let sheets = StoryStickerSheets.shared
   private let adding = StoryHighlightAdding.shared
+  private let reporting = StoryReporting.shared
+
+  /// The story reported, as every report is (`sendReport`); the sheet has closed, and a toast says how it went.
+  func report(_ itemId: String, _ categories: [String], _ details: String?) {
+    Task {
+      let sent = await sendReport(client, type: "story", id: itemId, categories: categories, details: details)
+      toast(
+        sent
+          ? String(localized: "postActions.thankYouReport", defaultValue: "Thank you for helping keep our community safe.")
+          : String(localized: "postActions.failedToSubmitReport", defaultValue: "Failed to submit report. Please try again."),
+        type: sent ? "success" : "error",
+      )
+    }
+  }
 
   public var body: some View {
     content
@@ -151,6 +180,24 @@ public struct StoryStickerSheetsHost: View {
       // highlight editor needs the whole sheet; the list of highlights fitted its content before (`adding.creating ? .fill : .content`).
       { BottomSheet(Deferred { StoryHighlightAddHost(client: client) } placeholder: { ListSkeleton() }).sizing(.fill) },
       { onDismiss: { adding.close() } },
+    )
+    .sheet(
+      reporting.open,
+      {
+        BottomSheet {
+          ReportSheet(
+            target: "story",
+            onSubmit: { categories, details in
+              let reported = reporting.itemId
+              reporting.close()
+              report(reported, categories, details)
+            },
+            onClose: { reporting.close() },
+          )
+        }
+        .label(reportSheetTitle("story"))
+      },
+      { onDismiss: { reporting.close() } },
     )
   }
 }

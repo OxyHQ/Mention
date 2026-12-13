@@ -140,7 +140,7 @@ test("a row leads to its event, its post, or its actor's profile") {
   #expect(notificationAddress(follow, actor: NotificationActor(id: "x")) == none)
   // A heart on the reader's story opens their archive; a story of someone else's the reader is in opens that person's profile.
   #expect(notificationAddress(storyNotification("story_like"), actor: NotificationActor(id: "a", username: "ana")) == "/stories/archive")
-  #expect(notificationAddress(storyNotification("story_mention"), actor: NotificationActor(id: "a", username: "ana")) == "/@ana")
+  #expect(notificationAddress(storyNotification("story_mention"), actor: NotificationActor(id: "a", username: "ana")) == "/stories/s1")
   #expect(notificationActionPhrase("story_reaction") == "reacted to your story")
 }
 
