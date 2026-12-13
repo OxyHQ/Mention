@@ -144,7 +144,8 @@ Mention MCP connected as `@mention`) are used as they are with `--slug=<slug>
 Oxy and refused unless it is `@mention`'s own, active and a video or an image as its role needs. A
 plan run reports the check.
 
-For a new film it downloads the file, cuts the backdrop, the poster and the preview with ffmpeg (in the
+For a new film it downloads the file (a source with non-square pixels is first re-encoded whole to
+square pixels at its own height), cuts the backdrop, the poster and the preview with ffmpeg (in the
 image), stores them in `@mention`'s Oxy Files (the large upload, acting for the account under Mention's
 declared `oxy:files`, ADR 0066), and writes the post and its film block in one transaction. For a film
 already there it rewrites the film block from the definition (words, credits, rights, countries, status,

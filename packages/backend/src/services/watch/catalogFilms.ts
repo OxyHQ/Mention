@@ -473,12 +473,12 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       sourceUrl: 'https://archive.org/details/Dreceres',
       licensor: 'Gloria Matamala & Irene C. Matamala',
       notes:
-        "CC BY-NC-ND 3.0, the Internet Archive item's licenseurl (http://creativecommons.org/licenses/by-nc-nd/3.0/); publication cleared by Oxy's legal team. NoDerivatives: the whole film, at its own resolution, with no cuts, preview clip, adapted logo or subtitles of Mention's; the item publishes no subtitle files. NonCommercial: never monetized. File: the item's Dreceres.mp4 (640x360 H.264, 4747 s). Poster and backdrop are frames of the film with nothing added.",
+        "CC BY-NC-ND 3.0, the Internet Archive item's licenseurl (http://creativecommons.org/licenses/by-nc-nd/3.0/); publication cleared by Oxy's legal team. NoDerivatives: the whole film, at its own resolution, with no cuts, preview clip, adapted logo or subtitles of Mention's; the item publishes no subtitle files. NonCommercial: never monetized. File: the item's original Dreceres.m4v (H.264, 720x576 stored at SAR 64:45, DAR 16:9, 4747 s), converted whole to square pixels (1024x576) for streaming. Poster and backdrop are frames of the film with nothing added.",
     },
     allowedCountries: null,
     featuredRank: null,
     download: {
-      url: 'https://archive.org/download/Dreceres/Dreceres.mp4',
+      url: 'https://archive.org/download/Dreceres/Dreceres.m4v',
       mime: 'video/mp4',
     },
     backdrop: { at: 4082 },

@@ -92,6 +92,8 @@ interface Probe {
   width: number;
   height: number;
   durationSec: number;
+  /** The shape of a stored pixel (width / height); 1: square. */
+  pixelAspect: number;
 }
 
 async function probe(path: string): Promise<Probe> {
@@ -102,18 +104,63 @@ async function probe(path: string): Promise<Probe> {
       '-select_streams',
       'v:0',
       '-show_entries',
-      'stream=width,height:format=duration',
+      'stream=width,height,sample_aspect_ratio:format=duration',
       '-of',
       'json',
       path,
     ]),
-  ) as { streams?: { width?: number; height?: number }[]; format?: { duration?: string } };
+  ) as {
+    streams?: { width?: number; height?: number; sample_aspect_ratio?: string }[];
+    format?: { duration?: string };
+  };
   const stream = json.streams?.[0];
   const durationSec = Number(json.format?.duration);
   if (!stream?.width || !stream.height || !Number.isFinite(durationSec)) {
     throw new Error(`ffprobe could not read ${path}`);
   }
-  return { width: stream.width, height: stream.height, durationSec };
+  const [num, den] = (stream.sample_aspect_ratio ?? '').split(':').map(Number);
+  const pixelAspect = num && den ? num / den : 1;
+  return { width: stream.width, height: stream.height, durationSec, pixelAspect };
+}
+
+/**
+ * A source with non-square pixels (PAL DV's 720x576 at 64:45), re-encoded whole to square pixels at
+ * its own height (1024x576), so no transcoder or frame cut after it can squeeze the picture. Null
+ * when its pixels are square already (within the rounding a transcode leaves, under 1%).
+ */
+async function squarePixels(source: string, out: string, facts: Probe): Promise<string | null> {
+  if (Math.abs(facts.pixelAspect - 1) <= 0.01) return null;
+  const width = Math.round((facts.width * facts.pixelAspect) / 2) * 2;
+  await run('ffmpeg', [
+    '-nostdin',
+    '-loglevel',
+    'error',
+    '-i',
+    source,
+    '-map',
+    '0:v:0',
+    '-map',
+    '0:a:0?',
+    '-vf',
+    `scale=${width}:${facts.height},setsar=1`,
+    '-c:v',
+    'libx264',
+    '-preset',
+    'veryfast',
+    '-crf',
+    '22',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'copy',
+    '-map_chapters',
+    '-1',
+    '-movflags',
+    '+faststart',
+    '-y',
+    out,
+  ]);
+  return out;
 }
 
 /** The ffmpeg crop of a frame to `ratio` (width / height), centred on `centerX` (0–1). */
@@ -403,10 +450,21 @@ async function createFilm(
 ): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), `catalog-${film.slug}-`));
   try {
-    const source = join(dir, `${film.slug}.${film.download.mime === 'video/mp4' ? 'mp4' : 'webm'}`);
-    const bytes = await download(film.download.url, source);
+    const original = join(
+      dir,
+      `${film.slug}.${film.download.mime === 'video/mp4' ? 'mp4' : 'webm'}`,
+    );
+    const bytes = await download(film.download.url, original);
     logger.info(`[${SCRIPT_NAME}] downloaded`, { slug: film.slug, bytes });
-    const facts = await probe(source);
+    const originalFacts = await probe(original);
+    const squared = await squarePixels(
+      original,
+      join(dir, `${film.slug}-square.mp4`),
+      originalFacts,
+    );
+    const source = squared ?? original;
+    const mime = squared ? 'video/mp4' : film.download.mime;
+    const facts = squared ? await probe(squared) : originalFacts;
     const art = await cutArtwork(source, dir, film);
     const [posterFacts, backdropFacts, trailerFacts] = await Promise.all([
       probe(art.poster).catch(() => undefined),
@@ -416,9 +474,9 @@ async function createFilm(
     // One upload at a time: the feature is gigabytes.
     const files: FilmFiles = {
       video: {
-        id: await store(accountId, source, film.download.mime, operatorId),
+        id: await store(accountId, source, mime, operatorId),
         ...facts,
-        mime: film.download.mime,
+        mime,
       },
       poster: { id: await store(accountId, art.poster, 'image/jpeg', operatorId), ...posterFacts },
       backdrop: {
