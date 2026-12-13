@@ -466,6 +466,7 @@ export class BaselineContentClassifier {
 
     const topics = this.topicClassifier.classify({
       text: text.toLowerCase(),
+      hashtags: normalized,
       hashtagsNorm,
     });
 

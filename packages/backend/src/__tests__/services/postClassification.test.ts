@@ -783,7 +783,11 @@ describe('PostClassificationService — canonical topicRefs resolution', () => {
     // The registry resolver was called ONCE for the whole batch with the unique
     // slugs — the fillers contribute none.
     expect(resolveTopicRefs).toHaveBeenCalledTimes(1);
-    expect(resolveTopicRefs.mock.calls[0][0]).toEqual([{ name: 'basketball' }, { name: 'lakers' }]);
+    expect(resolveTopicRefs.mock.calls[0][0]).toEqual([
+      { name: 'sports' },
+      { name: 'basketball' },
+      { name: 'lakers' },
+    ]);
 
     // Both encodings are persisted: `topics` is a scalar array column,
     // `topicRefs` a CHILD TABLE that `updatePostRecord` has to replace by hand.
@@ -792,10 +796,12 @@ describe('PostClassificationService — canonical topicRefs resolution', () => {
     // that ignored the key would drop every registry-linked ref that Stage B
     // produces, silently, while `topics` kept looking right.
     const classification = await classificationOf(post.id);
-    expect(classification.topics).toEqual(['basketball', 'lakers']);
+    expect(classification.topics).toEqual(['sports', 'basketball', 'lakers']);
     expect(classification.topicRefs).toEqual([
+      // Stored refs of equal relevance are read by name.
       { name: 'basketball', topicId: 'topic:basketball' },
       { name: 'lakers', topicId: 'topic:lakers' },
+      { name: 'sports', topicId: 'topic:sports' },
     ]);
   });
 

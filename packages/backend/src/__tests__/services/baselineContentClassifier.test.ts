@@ -1,3 +1,9 @@
+import { topicSuggestions } from '../../services/topics/topicSuggestions';
+import {
+  TOPIC_CATEGORIES,
+  SUBTOPICS,
+  withParentTopics,
+} from '../../services/moderation/contentClassification/topicHierarchy';
 import { describe, it, expect } from 'bun:test';
 import {
   BaselineContentClassifier,
@@ -581,4 +587,67 @@ describe('deriveRegion (direct)', () => {
     expect(deriveRegion({ isFederated: true, instanceDomain: 'x.com' })).toBeUndefined();
     expect(deriveRegion({})).toBeUndefined();
   });
+});
+
+describe('welcome taxonomy', () => {
+  const classifier = new RuleBasedTopicClassifier();
+  const classify = (text: string) => classifier.classify({ text, hashtagsNorm: [] });
+  const examples = {
+    animals: ['wildlife', 'fauna'],
+    art: ['painting', 'acuarela'],
+    books: ['book club', 'novela'],
+    comedy: ['comedy', 'comedia'],
+    comics: ['graphic novel', 'cómic'],
+    culture: ['museum', 'teatro'],
+    dev: ['programming', 'programación'],
+    education: ['university', 'educación'],
+    finance: ['stock market', 'inflación'],
+    food: ['recipe', 'receta'],
+    gaming: ['gameplay', 'videojuegos'],
+    journalism: ['journalist', 'periodista'],
+    movies: ['film festival', 'película'],
+    music: ['concert', 'música'],
+    nature: ['waterfall', 'naturaleza'],
+    news: ['breaking news', 'última hora'],
+    pets: ['kitten', 'mi gato'],
+    photography: ['photography', 'fotografía'],
+    politics: ['election', 'elecciones'],
+    science: ['astronomy', 'astronomía'],
+    sports: ['soccer', 'fútbol'],
+    tech: ['software', 'tecnología'],
+    tv: ['tv series', 'televisión'],
+    writers: ['creative writing', 'escritura creativa'],
+  };
+  for (const [topic, pair] of Object.entries(examples))
+    it('matches ' + topic + ' in English and Spanish', () => {
+      for (const word of pair)
+        expect(classify(word.toUpperCase().normalize('NFD'))).toContain(topic);
+    });
+  it('ignores handles, URLs, privacy policy and partial words', () => {
+    expect(
+      classify(
+        'https://example.com/election @senate privacy policy preelecciones cooking with simulators',
+      ),
+    ).toEqual([]);
+  });
+});
+
+it('every initial suggestion classifies under itself and its parent, even with no learned neighbours', () => {
+  const classifier = new RuleBasedTopicClassifier();
+  for (const slug of TOPIC_CATEGORIES) {
+    const chips = topicSuggestions(slug, [], 5, 'es-ES');
+    expect(chips.length).toBeGreaterThan(0);
+    for (const { topic } of chips) {
+      const result = classifier.classify({ text: topic.displayName ?? '', hashtagsNorm: [] });
+      expect(result).toContain(topic.slug);
+      expect(result).toContain(slug);
+    }
+  }
+  expect(new Set(SUBTOPICS.map((t) => t.slug)).size).toBe(SUBTOPICS.length);
+  expect(withParentTopics(['foreign_policy', 'politics'])).toEqual(['politics', 'foreign-policy']);
+  expect(
+    topicSuggestions('sports', [{ topic: { slug: 'basketball' }, score: 1 }], 2).map(
+      (i) => i.topic.slug,
+    ),
+  ).toEqual(['basketball', 'football']);
 });

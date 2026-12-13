@@ -7,7 +7,9 @@
  * baseline classifier depends on the interface, not the implementation.
  */
 
-import { HASHTAG_TOPIC_MAP, KEYWORD_TOPIC_RULES, isTopicSlug, type TopicSlug } from './taxonomy';
+import { KEYWORD_TOPIC_RULES, isTopicSlug, type TopicSlug } from './taxonomy';
+import { SUBTOPICS, withParentTopics } from './topicHierarchy';
+import { ownText } from '../../quality/postShape';
 import { escapeRegExp } from '@oxy.so/utils/text';
 
 /** Minimal, already-normalized input a topic classifier needs. */
@@ -16,6 +18,8 @@ export interface TopicClassifierInput {
   text: string;
   /** Canonical hashtags (lowercase, no `#`, alias-mapped, deduped). */
   hashtagsNorm: readonly string[];
+  /** Original normalized tags before e.g. basketball becomes sports. */
+  hashtags?: readonly string[];
 }
 
 /**
@@ -27,16 +31,19 @@ export interface TopicClassifier {
   classify(input: TopicClassifierInput): string[];
 }
 
-/**
- * Builds a single whole-word/phrase, case-insensitive matcher per keyword.
- * Word boundaries (`\b`) prevent substring false positives (e.g. "art" inside
- * "start"). Compiled once at module load from static rules.
- */
-const COMPILED_KEYWORD_RULES: ReadonlyArray<{ topic: TopicSlug; patterns: readonly RegExp[] }> =
-  KEYWORD_TOPIC_RULES.map((rule) => ({
-    topic: rule.topic,
-    patterns: rule.keywords.map((kw) => new RegExp(`\\b${escapeRegExp(kw)}\\b`, 'i')),
-  }));
+// JS \b treats accented letters as separators. Compile one Unicode matcher per topic.
+const WORD = String.raw`[\p{L}\p{M}\p{N}_]`;
+const children = SUBTOPICS.map((t) => ({ topic: t.slug, keywords: [t.en, t.es, ...t.terms] }));
+const childrenByTag = new Map<string, TopicSlug>();
+for (const child of children) {
+  for (const term of child.keywords)
+    childrenByTag.set(term.toLowerCase().replace(/[- ]/g, ''), child.topic);
+}
+
+const COMPILED_KEYWORD_RULES = [...KEYWORD_TOPIC_RULES, ...children].map(({ topic, keywords }) => ({
+  topic,
+  pattern: new RegExp(`(?<!${WORD})(?:${keywords.map(escapeRegExp).join('|')})(?!${WORD})`, 'iu'),
+}));
 
 /**
  * Deterministic, rule-based topic classifier. Combines two signal sources:
@@ -51,23 +58,24 @@ export class RuleBasedTopicClassifier implements TopicClassifier {
     const topics: TopicSlug[] = [];
 
     for (const tag of input.hashtagsNorm) {
-      const mapped = HASHTAG_TOPIC_MAP[tag];
-      if (mapped) {
-        topics.push(mapped);
-      }
+      if (isTopicSlug(tag)) topics.push(tag);
     }
 
-    if (input.text.length > 0) {
+    for (const tag of input.hashtags ?? input.hashtagsNorm) {
+      const child = childrenByTag.get(tag);
+      if (child) topics.push(child);
+    }
+
+    const prose = ownText(input.text).normalize('NFC');
+    if (prose) {
       for (const rule of COMPILED_KEYWORD_RULES) {
-        if (rule.patterns.some((pattern) => pattern.test(input.text))) {
+        if (rule.pattern.test(prose)) {
           topics.push(rule.topic);
         }
       }
     }
 
-    // Dedupe, preserve first-seen order, and defensively drop any non-canonical
-    // slug (cannot happen with the static maps, but keeps the contract explicit).
-    return [...new Set(topics)].filter(isTopicSlug);
+    return withParentTopics(topics);
   }
 }
 

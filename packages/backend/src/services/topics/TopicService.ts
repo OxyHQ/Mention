@@ -9,33 +9,9 @@ import { inferenceJSON } from '../../utils/inference';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { z } from 'zod';
 
-const KNOWN_CATEGORIES = [
-  'animals',
-  'art',
-  'books',
-  'comedy',
-  'comics',
-  'culture',
-  'dev',
-  'education',
-  'finance',
-  'food',
-  'gaming',
-  'journalism',
-  'movies',
-  'music',
-  'nature',
-  'news',
-  'pets',
-  'photography',
-  'politics',
-  'science',
-  'sports',
-  'tech',
-  'tv',
-  'writers',
-  'none',
-] as const;
+import { SUBTOPICS, TOPIC_CATEGORIES } from '../moderation/contentClassification/topicHierarchy';
+
+const KNOWN_CATEGORIES = [...TOPIC_CATEGORIES, 'none'] as const;
 
 /** Local post count a topic needs before AI enrichment considers it worth the tokens. */
 const ENRICHMENT_MIN_POST_COUNT = 5;
@@ -48,6 +24,9 @@ class TopicService {
   start(): void {
     // Initial enrichment run on startup. Tracked so stop() can cancel it
     // (e.g. when leadership is lost before the initial run fires).
+    // Register the finite vocabulary once on scheduler startup. No registry
+    // writes on catalogue reads or per-account copies of the hierarchy.
+    void this.resolveNames(SUBTOPICS.map(({ slug }) => ({ name: slug, type: TopicType.TOPIC })));
     this.initialRunTimeout = setTimeout(() => {
       this.initialRunTimeout = null;
       this.enrichTopics().catch((err) => {

@@ -1,5 +1,6 @@
 import { resolvePageLimit, resolvePageOffset } from '@oxy.so/utils/paging';
 import { Router, type Request, type Response } from 'express';
+import { topicSuggestions } from '../services/topics/topicSuggestions';
 import { topicService } from '../services/topics/TopicService';
 import { TopicType } from '@oxy.so/core';
 import { queryString } from '../utils/queryParams';
@@ -94,8 +95,9 @@ router.get('/:slug/related', async (req: Request, res: Response) => {
   try {
     const limit = resolvePageLimit(req.query.limit, { fallback: 20, max: 50 });
     const locale = queryString(req.query.locale);
-    const related = await topicService.getRelated(String(req.params.slug), limit, locale);
-    res.json({ related });
+    const slug = String(req.params.slug);
+    const learned = await topicService.getRelated(slug, limit, locale);
+    res.json({ related: topicSuggestions(slug, learned, limit, locale) });
   } catch (error) {
     if ((error as { status?: unknown } | null)?.status === 404) {
       return res.status(404).json({ error: 'Topic not found' });
