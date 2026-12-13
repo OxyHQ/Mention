@@ -103,11 +103,8 @@ public struct FilmScreen: View {
 
   func details(_ film: CatalogFilmDetail) -> View {
     VStack(alignment: .leading, spacing: .md) {
-      if let logo = film.titleLogo {
-        Image(logo.url).contentFit(.contain).frame(width: "1/2", height: "72").label(film.title)
-      } else {
-        Text(film.title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
-      }
+      // The title as words: the title logo is made to be drawn over the film's art (white type, a transparent ground), not the page.
+      Text(film.title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
       Text((["\(filmWhole(film.year))", filmLength(filmWhole(film.runtimeMinutes))] + film.genres.map { filmGenreName($0) }).joined(separator: " · "))
       .font(.sm)
       .foregroundStyle(.muted)

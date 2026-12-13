@@ -43,6 +43,10 @@ public struct CatalogFilmDetail: Codable {
     public var cardLandscape: FilmImage? = none
   /// Its 2:3 card art, a text-free frame; the title logo is drawn over it. None: the poster.
     public var cardPortrait: FilmImage? = none
+  /// Where its title logo sits on the hero and a landscape card (a portrait card centres it); none: left.
+    public var logoPosition: FilmLogoPosition? = none
+  /// Its title logo's size against each surface's own (1: as designed, 0.5–1.5).
+    public var logoScale: Double? = none
   /// A short muted preview, played while a card is hovered or focused.
     public var trailer: FilmVideo? = none
   /// `https://mention.org/watch/<slug>`.
@@ -107,6 +111,10 @@ public struct CatalogFilm: Codable {
     public var cardLandscape: FilmImage? = none
   /// Its 2:3 card art, a text-free frame; the title logo is drawn over it. None: the poster.
     public var cardPortrait: FilmImage? = none
+  /// Where its title logo sits on the hero and a landscape card (a portrait card centres it); none: left.
+    public var logoPosition: FilmLogoPosition? = none
+  /// Its title logo's size against each surface's own (1: as designed, 0.5–1.5).
+    public var logoScale: Double? = none
   /// A short muted preview, played while a card is hovered or focused.
     public var trailer: FilmVideo? = none
   /// `https://mention.org/watch/<slug>`.
@@ -149,10 +157,19 @@ public struct FilmLocalizedText: Codable {
 
 /// An image of the film, at the sizes the catalog draws it.
 public struct FilmImage: Codable {
-  /// The largest rendition (a hero, a detail page).
+  /// The file at its own size (never enlarged).
     public var url: String
-  /// A card's rendition.
+  /// A card's rendition: at most 640 wide, the file itself when it is no wider.
     public var thumbUrl: String? = none
+  /// Its size in pixels, when known (a logo is sized by its shape).
+    public var width: Double? = none
+    public var height: Double? = none
+}
+
+@unknownCase(other) public enum FilmLogoPosition: String, Codable, CaseIterable {
+  case center
+  case left
+  case other
 }
 
 @unknownCase(other) public enum FilmRowKind: String, Codable, CaseIterable {

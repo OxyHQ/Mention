@@ -29,6 +29,7 @@ import { loadPostRecords } from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
 import { postFilms } from '../../db/schema/films';
 import { posts } from '../../db/schema/posts';
+import { oxyCdnUrlClient } from '../../utils/oxyCdnUrlClient';
 import { resolveMediaItems, resolveMediaRef } from '../../utils/mediaResolver';
 
 export type PostFilmRow = typeof postFilms.$inferSelect;
@@ -139,14 +140,24 @@ function resolvedMedia(post: PostRecord, fileId: string | null): MediaItem | und
   return resolveMediaItems([item], { createdAt: post.createdAt })[0];
 }
 
+/** A card's rendition width: twice a 300-point card. */
+const CARD_RENDITION_WIDTH = 640;
+
 function filmImage(post: PostRecord, fileId: string | null): FilmImage | undefined {
   const item = resolvedMedia(post, fileId);
   if (!item) return undefined;
-  const resolved = resolveMediaRef(item.id);
-  const url = item.fullUrl ?? resolved.fullUrl ?? item.url ?? resolved.url;
+  // The file itself (never a variant wider than it); a card's 640-wide rendition only when it is wider.
+  const url = resolveMediaRef(item.id).url || item.url;
   if (!url) return undefined;
-  const thumbUrl = item.thumbUrl ?? resolved.thumbUrl;
-  return { url, ...(thumbUrl ? { thumbUrl } : {}) };
+  const thumbUrl =
+    item.width && item.width > CARD_RENDITION_WIDTH
+      ? oxyCdnUrlClient.assets.publicUrl(item.id, `w${CARD_RENDITION_WIDTH}`)
+      : url;
+  return {
+    url,
+    thumbUrl,
+    ...(item.width && item.height ? { width: item.width, height: item.height } : {}),
+  };
 }
 
 function filmVideo(post: PostRecord, fileId: string | null): FilmVideo | undefined {
@@ -185,6 +196,8 @@ export function toCatalogFilm({ film, post }: CatalogEntry, language?: string): 
     ...(poster ? { poster } : {}),
     ...(backdrop ? { backdrop } : {}),
     ...(titleLogo ? { titleLogo } : {}),
+    ...(film.logoPosition ? { logoPosition: film.logoPosition } : {}),
+    ...(film.logoScale ? { logoScale: film.logoScale } : {}),
     ...(trailer ? { trailer } : {}),
     ...(cardLandscape ? { cardLandscape } : {}),
     ...(cardPortrait ? { cardPortrait } : {}),

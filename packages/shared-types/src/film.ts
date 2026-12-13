@@ -22,11 +22,18 @@ export interface FilmLocalizedText {
 
 /** An image of the film, at the sizes the catalog draws it. */
 export interface FilmImage {
-  /** The largest rendition (a hero, a detail page). */
+  /** The file at its own size (never enlarged). */
   url: string;
-  /** A card's rendition. */
+  /** A card's rendition: at most 640 wide, the file itself when it is no wider. */
   thumbUrl?: string;
+  /** Its size in pixels, when known (a logo is sized by its shape). */
+  width?: number;
+  height?: number;
 }
+
+/** Where a film's title logo sits over its art: at the bottom left, or centred at the bottom. */
+export const FILM_LOGO_POSITIONS = ['left', 'center'] as const;
+export type FilmLogoPosition = (typeof FILM_LOGO_POSITIONS)[number];
 
 /** A playable file of the film: its adaptive stream when Oxy has one, and the file itself. */
 export interface FilmVideo {
@@ -67,6 +74,10 @@ export interface CatalogFilm {
   cardLandscape?: FilmImage;
   /** Its 2:3 card art, a text-free frame; the title logo is drawn over it. None: the poster. */
   cardPortrait?: FilmImage;
+  /** Where its title logo sits on the hero and a landscape card (a portrait card centres it); none: left. */
+  logoPosition?: FilmLogoPosition;
+  /** Its title logo's size against each surface's own (1: as designed, 0.5–1.5). */
+  logoScale?: number;
   /** A short muted preview, played while a card is hovered or focused. */
   trailer?: FilmVideo;
   /** `https://mention.org/watch/<slug>`. */

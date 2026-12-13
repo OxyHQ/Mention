@@ -107,13 +107,24 @@ public func filmRowTitle(_ row: FilmCatalogRow) -> String {
 /// A poster card's width on a shelf: a phone's, then a wider window's.
 public let FILM_CARD = 240.0
 public let FILM_CARD_WIDE = 300.0
+/// A phone's portrait card width (2:3).
+public let FILM_CARD_PORTRAIT = 140.0
 
 /// A film's poster card (a shelf's): its 2:3 poster, its title under it. Hovered (a mouse) or focused (a keyboard, a TV's D-pad), it
 /// turns into the film's 16:9 preview playing muted over its backdrop, and back when it is left. A press opens the film's page.
 public struct FilmCard: View, Equatable {
   public let film: CatalogFilm
   public let onOpen: (String) -> Void
+  /// A row's card (16:9) or a phone's (2:3).
+  public var surface: FilmSurface = .landscape
   @State private var previewing: Bool = false
+
+  func portrait() -> Bool { surface == .portrait }
+
+  /// The card's art: the film's text-free frame for this shape, else its backdrop (landscape) or poster (portrait), else the other one.
+  func art() -> FilmImage? {
+    portrait() ? (film.cardPortrait ?? film.poster ?? film.cardLandscape ?? film.backdrop) : (film.cardLandscape ?? film.backdrop ?? film.poster)
+  }
 
   /// The card's picture, 16:9, in two layers (nothing is baked into an image): the film's landscape cover (a text-free frame), else its
   /// backdrop, else its poster, with its title logo (or its title set in type) over a shade at the bottom left; the trailer while previewed.
@@ -126,9 +137,9 @@ public struct FilmCard: View, Equatable {
         .autoplay()
         .contentFit(.cover)
         .frame(width: .full, height: .full)
-      } else if let art = film.cardLandscape ?? film.backdrop ?? film.poster {
-        Image(art.url).contentFit(.cover).frame(width: .full, height: .full)
-        FilmTitleOverlay(film: film, compact: true)
+      } else if let picture = art() {
+        Image(picture.thumbUrl ?? picture.url).contentFit(.cover).frame(width: .full, height: .full)
+        FilmTitleOverlay(film: film, surface: surface)
       } else {
         ZStack { Text(film.title).font("16").weight(.bold).foregroundStyle(.foreground).textAlign(.center) }
         .padding(.all, .sm)
@@ -136,7 +147,7 @@ public struct FilmCard: View, Equatable {
       }
     }
     .frame(width: .full)
-    .aspectRatio(16.0 / 9.0)
+    .aspectRatio(portrait() ? 2.0 / 3.0 : 16.0 / 9.0)
     .background(.mutedFill)
     .corner(.lg)
     .clipped()
@@ -159,22 +170,62 @@ public struct FilmCard: View, Equatable {
     .label("\(film.title), \(filmMeta(film))")
   }
 
-  public static func == (a: Self, b: Self) -> Bool { a.film.slug == b.film.slug && a.film.poster?.url == b.film.poster?.url }
+  public static func == (a: Self, b: Self) -> Bool {
+    a.film.slug == b.film.slug && a.surface == b.surface && a.film.titleLogo?.url == b.film.titleLogo?.url
+      && a.film.cardLandscape?.url == b.film.cardLandscape?.url && a.film.cardPortrait?.url == b.film.cardPortrait?.url
+  }
 }
 
-/// A film's title over the bottom of its backdrop: its title logo (Mention's own, transparent), else its title set in type, on a shade
-/// that keeps it legible over any frame.
+/// The surfaces a film's art is drawn on, each with its own room for the title logo.
+public enum FilmSurface: Equatable {
+  /// The browse page's billboard: 16:9, the logo at the bottom left, about a third of its width.
+  case hero
+  /// A row's card: 16:9, the logo at the bottom left, a little over half its width.
+  case landscape
+  /// A phone's card: 2:3, the logo centred at the bottom, three quarters of its width.
+  case portrait
+}
+
+/// The width tokens a logo can take, narrowest first, with the share of the art each one is.
+let FILM_LOGO_WIDTHS: [(Length, Double)] = [
+  ("1/4", 0.25), ("1/3", 0.333), ("2/5", 0.4), ("1/2", 0.5), ("3/5", 0.6), ("2/3", 0.667), ("3/4", 0.75), ("4/5", 0.8),
+]
+
+/// A title logo's width on `surface`: the surface's share (hero 35%, landscape card 55%, portrait card 75%) times the film's `logoScale`,
+/// never taller than the surface allows (hero 30%, landscape 38%, portrait 22% of its height, by the logo's own shape), as a width token.
+public func filmLogoWidth(_ film: CatalogFilm, _ surface: FilmSurface) -> Length {
+  let base = surface == .hero ? 0.35 : surface == .landscape ? 0.55 : 0.75
+  let tallest = surface == .hero ? 0.30 : surface == .landscape ? 0.38 : 0.22
+  let box = surface == .portrait ? 2.0 / 3.0 : 16.0 / 9.0
+  let shape = filmLogoAspect(film)
+  let share = min(base * (film.logoScale ?? 1.0), tallest * shape / box, 0.8)
+  var token: Length = "1/4"
+  for (name, value) in FILM_LOGO_WIDTHS where value <= share + 0.001 { token = name }
+  return token
+}
+
+/// A title logo's width over its height (from its file, else a usual wide one).
+public func filmLogoAspect(_ film: CatalogFilm) -> Double {
+  guard let logo = film.titleLogo, let w = logo.width, let h = logo.height, h > 0 else { return 4.0 }
+  return w / h
+}
+
+/// A film's title over its art, the second of the two layers (nothing is baked into an image): its title logo, whole (never cropped, at
+/// most its own size), else its title set in type, on a soft shade that keeps it legible over any frame, placed and sized for `surface`
+/// and the film's own `logoPosition` and `logoScale`.
 public struct FilmTitleOverlay: View {
   public let film: CatalogFilm
-  public var compact: Bool = false
+  public var surface: FilmSurface = .landscape
+
+  func centred() -> Bool { surface == .portrait || film.logoPosition == .center }
 
   public var body: some View {
     ZStack {
       LinearGradient(
         stops: [
           Gradient.Stop(color: .clear, location: 0),
-          Gradient.Stop(color: .clear, location: 0.45),
-          Gradient.Stop(color: .black.opacity(0.8), location: 1),
+          Gradient.Stop(color: .clear, location: surface == .portrait ? 0.5 : 0.4),
+          Gradient.Stop(color: .black.opacity(0.75), location: 1),
         ],
         startPoint: .top,
         endPoint: .bottom
@@ -182,13 +233,23 @@ public struct FilmTitleOverlay: View {
       .frame(width: .full, height: .full)
       ZStack {
         if let logo = film.titleLogo {
-          Image(logo.thumbUrl ?? logo.url).contentFit(.contain).frame(width: "1/2", height: compact ? "28" : "64").label(film.title)
+          Image(logo.url)
+          .contentFit(.contain)
+          .frame(width: filmLogoWidth(film, surface))
+          .aspectRatio(filmLogoAspect(film))
+          .label(film.title)
         } else {
-          Text(film.title).font(compact ? .md : .title2).weight(.bold).foregroundStyle(.white).lineLimit(2)
+          Text(film.title)
+          .font(surface == .hero ? .title1 : .md)
+          .weight(.bold)
+          .foregroundStyle(.white)
+          .lineLimit(2)
+          .textAlign(centred() ? .center : .start)
+          .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
         }
       }
-      .alignment(.bottomLeading)
-      .padding(.all, compact ? .sm : .lg)
+      .alignment(centred() ? .bottom : .bottomLeading)
+      .padding(.all, surface == .hero ? .lg : .md)
       .frame(width: .full, height: .full)
     }
     .frame(width: .full, height: .full)
@@ -208,11 +269,21 @@ public struct FilmHero: View {
       if let art = film.cardLandscape ?? film.backdrop {
         Image(art.url).contentFit(.cover).frame(width: .full, height: .full)
       }
-      // The words' shade, so they read over any frame.
+      // The words' shade, from the left and from the bottom, so they read over any frame.
+      LinearGradient(
+        stops: [
+          Gradient.Stop(color: .black.opacity(0.75), location: 0),
+          Gradient.Stop(color: .black.opacity(0.3), location: 0.45),
+          Gradient.Stop(color: .clear, location: 0.75),
+        ],
+        startPoint: .leading,
+        endPoint: .trailing
+      )
+      .frame(width: .full, height: .full)
       LinearGradient(
         stops: [
           Gradient.Stop(color: .clear, location: 0),
-          Gradient.Stop(color: .black.opacity(0.3), location: 0.45),
+          Gradient.Stop(color: .clear, location: 0.5),
           Gradient.Stop(color: .black.opacity(0.8), location: 1),
         ],
         startPoint: .top,
@@ -222,9 +293,15 @@ public struct FilmHero: View {
       ZStack {
         VStack(alignment: .leading, spacing: .md) {
           if let logo = film.titleLogo {
-            Image(logo.url).contentFit(.contain).frame(width: "1/2", height: "96").label(film.title)
+            Image(logo.url)
+            .contentFit(.contain)
+            .frame(width: filmLogoWidth(film, .hero))
+            .aspectRatio(filmLogoAspect(film))
+            .label(film.title)
+            .headingLevel(1)
           } else {
             Text(film.title).font(.title1).weight(.bold).foregroundStyle(.white).lineLimit(2).headingLevel(1)
+            .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
           }
           Text(filmMeta(film)).font(.sm).weight(.semibold).foregroundStyle(.white)
           Text(film.synopsis).font(.sm).leading("20px").foregroundStyle(.white).lineLimit(3)
@@ -254,10 +331,13 @@ public struct FilmShelf: View {
 
   public var body: some View {
     MediaShelf(title: title, icon: .film, action: action, cardInset: 13.0) {
+      // A phone's row is portrait cards; a wider window's, landscape.
       for film in films {
-        FilmCard(film: film, onOpen: onOpen)
-        .frame(width: viewport.regular || viewport.wide ? FILM_CARD_WIDE : FILM_CARD)
-        .id(film.slug)
+        if viewport.regular || viewport.wide {
+          FilmCard(film: film, onOpen: onOpen, surface: .landscape).frame(width: FILM_CARD_WIDE).id(film.slug)
+        } else {
+          FilmCard(film: film, onOpen: onOpen, surface: .portrait).frame(width: FILM_CARD_PORTRAIT).id(film.slug)
+        }
       }
     }
     .focusSection()

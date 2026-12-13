@@ -124,6 +124,14 @@ poster); one with no title logo has its title set in type. The seed sets them on
 with `--card-landscape-file-id`, `--card-portrait-file-id` and `--logo-file-id`, each checked to be
 @mention's own.
 
+The logo is sized per surface from its own shape (`FilmTitleOverlay`, `filmLogoWidth`): the hero
+about 35% of its width at the bottom left over a shade from the left and the bottom, a landscape card
+about 55% at the bottom left, a portrait card (a phone's rows) about 75% centred at the bottom; never
+taller than the surface allows, drawn whole (`contain`) at most at its own size. A film may move it to
+the centre (`logo_position`) and scale it (`logo_scale`, 0.5–1.5). Images are served at their own size
+(a card takes a 640-wide rendition only of a wider file), never enlarged. A drop shadow that follows a
+logo's alpha awaits Bloom (OxyHQ/Bloom#1989); a title set in type carries Bloom's text shadow.
+
 Only frames of the film itself, the film's own title treatment, or artwork Mention made. Never a third party's poster or logo. The
 Blender and Singularity logos are excluded from Singularity's license and are never used; its frames and
 preview avoid the film's title and credit cards. A film with no title logo of Mention's own is drawn as
