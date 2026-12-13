@@ -1,5 +1,4 @@
 // Welcome steps, local preview and writes for the people and completion steps.
-import Core
 import Search
 import Session
 import StarterPacks
@@ -15,8 +14,8 @@ public enum WelcomeStep: String {
 }
 
 /// The steps for a profile that lacks something (`profileMissing`) or not: topics, people, the profile, then the finish.
-public func welcomeSteps(profileMissing: Bool) -> [WelcomeStep] {
-  profileMissing ? [WelcomeStep.topics, WelcomeStep.people, WelcomeStep.profile, WelcomeStep.done] : [WelcomeStep.topics, WelcomeStep.people, WelcomeStep.done]
+public func welcomeSteps(profileMissing: Bool, customize: Bool = false) -> [WelcomeStep] {
+  profileMissing && !customize ? [WelcomeStep.topics, WelcomeStep.people, WelcomeStep.profile, WelcomeStep.done] : [WelcomeStep.topics, WelcomeStep.people, WelcomeStep.done]
 }
 
 /// Where the flow ends: the in-app path the welcome gate interrupted, else Home. Only an app-relative path is honoured, so `next` can
@@ -68,11 +67,14 @@ public func welcomeHasAll(_ list: [String], _ ids: [String]) -> Bool {
   !ids.isEmpty && ids.allSatisfy { list.contains($0) }
 }
 
-/// Only the wide web shell has a context panel. Resolve its inputs from the
-/// current address, including preview and the destination interrupted by Welcome.
-public func welcomePanelURL(_ address: String, wide: Bool) -> URL? {
-  guard wide, routePath(address) == "/welcome" else { return none }
-  return URL(string: mentionWebBase + address)
+/// The stack in the context panel resolves the same address as the page, including its query.
+public func showsWelcomePanel(_ address: String, wide: Bool) -> Bool {
+  wide && routePath(address) == "/welcome"
+}
+
+/// Only the first run records completion. Revisiting from Settings can still save topics and follows.
+public func shouldCompleteWelcome(preview: Bool, customize: Bool) -> Bool {
+  !preview && !customize
 }
 
 // MARK: - People
@@ -122,8 +124,8 @@ public func welcomeApplyPeople(preview: Bool, chosen: [String], packs: [StarterP
 /// The flow is finished (or left with Not now): recorded once on the server, so it never comes back on any device. Nothing in the
 /// preview.
 @MainActor
-public func welcomeComplete(preview: Bool) async {
-  if preview { return }
+public func welcomeComplete(preview: Bool, customize: Bool) async {
+  if !shouldCompleteWelcome(preview: preview, customize: customize) { return }
   if !MentionSession.shared.signedIn { return }
   await ViewerSettings.shared.completeWelcome()
 }

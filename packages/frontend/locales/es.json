@@ -1551,6 +1551,8 @@
       "signInRequiredDesc": "Elige qué reproductores de terceros pueden cargarse de forma integrada."
     },
     "feed": {
+      "customize": "Personalizar mi feed",
+      "customizeDescription": "Elige temas y descubre a quién seguir.",
       "following": {
         "title": "Siguiendo",
         "order": "Orden",

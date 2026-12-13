@@ -1551,6 +1551,8 @@
       "signInRequiredDesc": "Tria quins reproductors de tercers es poden carregar de manera integrada."
     },
     "feed": {
+      "customize": "Personalitza el meu feed",
+      "customizeDescription": "Tria temes i descobreix a qui seguir.",
       "following": {
         "title": "Seguint",
         "order": "Ordre",

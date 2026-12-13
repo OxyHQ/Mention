@@ -15,9 +15,8 @@ let WELCOME_PEOPLE_SKELETONS = 6
 /// The most member faces a pack shows before its count.
 let WELCOME_PACK_FACES = 5
 /// The pack skeleton's faces and Follow all.
-let WELCOME_FACE = 40.0
-let WELCOME_PACK_FACES_WIDTH = 120.0
-let WELCOME_PACK_BUTTON_WIDTH = 96.0
+let WELCOME_FACE = 36.0
+let WELCOME_PACK_BUTTON_WIDTH = 80.0
 let WELCOME_PACK_BUTTON_HEIGHT = 32.0
 
 /// A section's title and the line under it, with an action at its end (a Follow all): Bloom's section toolbar.
@@ -113,14 +112,17 @@ struct WelcomePackSkeleton: View {
   var body: some View {
     VStack(alignment: .stretch, spacing: .md) {
       HStack(alignment: .center, spacing: .none) {
-        Skeleton("box").frame(width: WELCOME_PACK_FACES_WIDTH, height: WELCOME_FACE).corner(.full)
-        Skeleton("box").frame(width: WELCOME_PACK_BUTTON_WIDTH, height: WELCOME_PACK_BUTTON_HEIGHT).corner(.full)
+        HStack(spacing: "2xs") {
+          for index in 0..<3 { Skeleton("circle").frame(width: WELCOME_FACE, height: WELCOME_FACE).id(index) }
+        }
+        Skeleton("pill").frame(width: WELCOME_PACK_BUTTON_WIDTH, height: WELCOME_PACK_BUTTON_HEIGHT)
       }
       .justify(.between)
-      VStack(alignment: .stretch, spacing: .xsPlus) {
-        Skeleton("text").frame(width: "70%").leading("22px")
-        Skeleton("text").frame(width: "45%").leading("20px")
+      VStack(alignment: .leading, spacing: .sm) {
+        Skeleton("text").frame(width: "66%", height: "14")
+        Skeleton("text").frame(width: "45%", height: .md)
       }
+      .padding(.vertical, .xs)
     }
     .padding(.all, .lg)
     .frame(width: .full)
@@ -241,7 +243,7 @@ struct WelcomePeopleStep: View {
         .onPress { onSetAll(ids, !all) } : none,
       )
       if peoplePhase == "loading" {
-        ProfileCardSkeletonList(count: WELCOME_PEOPLE_SKELETONS, showFollowButton: true)
+        ProfileCardSkeletonList(count: WELCOME_PEOPLE_SKELETONS, showFollowButton: true, showDivider: false)
       } else if peoplePhase == "failed" {
         retryRow(String(localized: "welcome.people.peopleError", defaultValue: "Suggestions couldn't load."))
       } else {

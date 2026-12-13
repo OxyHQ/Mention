@@ -9,8 +9,8 @@ import OxyFollow
 let WELCOME_CHIP_SKELETON_WIDTHS: [Double] = [92.0, 120.0, 76.0, 104.0, 136.0, 84.0, 112.0, 96.0, 128.0, 72.0, 108.0, 88.0]
 /// A run of taps requests suggestions only for the last topic.
 let WELCOME_SUGGESTION_DELAY_MS = 350
-/// Match the skeleton to a large chip.
-let WELCOME_CHIP_HEIGHT = 40.0
+/// Bloom draws the picker’s chips at its compact button height.
+let WELCOME_CHIP_HEIGHT = 28.0
 
 /// The topics step's content: its heading and a single grid of topics and profiles.
 struct WelcomeTopicsStep: View {
@@ -108,7 +108,7 @@ struct WelcomeTopicsStep: View {
       if phase == "loading" {
         HStack(spacing: .sm) {
           for (index, width) in WELCOME_CHIP_SKELETON_WIDTHS.enumerated() {
-            Skeleton("box").frame(width: width, height: WELCOME_CHIP_HEIGHT).corner(.full).id(index)
+            Skeleton("pill").frame(width: width, height: WELCOME_CHIP_HEIGHT).id(index)
           }
         }
         .wrap()

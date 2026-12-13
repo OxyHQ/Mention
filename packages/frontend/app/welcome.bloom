@@ -9,5 +9,10 @@ struct WelcomeRoute: View {
   /// `?preview=`: the flow with nothing written.
   let preview: String?
 
-  var body: some View { WelcomeScreen(next: next, preview: !MentionSession.shared.signedIn || welcomeIsPreview(preview)) }
+  /// Settings reuses the topic and people steps without completing onboarding.
+  let mode: String?
+
+  var body: some View {
+    WelcomeScreen(next: next, preview: !MentionSession.shared.signedIn || welcomeIsPreview(preview), customize: mode == "feed")
+  }
 }

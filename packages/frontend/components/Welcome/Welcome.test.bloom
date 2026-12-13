@@ -52,14 +52,20 @@ test("profile chips grow in order, never repeat or suggest the viewer") {
   #expect(fresh.map { $0.id } == ["a","b"])
 }
 
-test("the web shell moves only the wide welcome to its context panel and preserves route options") {
-  #expect(welcomePanelURL("/welcome", wide: false) == none)
-  #expect(welcomePanelURL("/", wide: true) == none)
-  #expect(welcomePanelURL("/welcome-back", wide: true) == none)
-  #expect(welcomePanelURL("/welcome", wide: true) != none)
-  let panel = welcomePanelURL("/welcome?preview=1&next=%2Fexplore%3Fq%3Djazz", wide: true)
-  #expect(welcomeIsPreview(panel?.queryValue("preview")))
-  #expect(welcomeDestination(panel?.queryValue("next")) == "/explore?q=jazz")
+test("the wide welcome and its settings entry use the secondary stack") {
+  #expect(!showsWelcomePanel("/welcome", wide: false))
+  #expect(!showsWelcomePanel("/", wide: true))
+  #expect(!showsWelcomePanel("/welcome-back", wide: true))
+  #expect(showsWelcomePanel("/welcome", wide: true))
+  #expect(showsWelcomePanel("/welcome?mode=feed", wide: true))
+  #expect(showsWelcomePanel("/welcome?preview=1&next=%2Fexplore%3Fq%3Djazz", wide: true))
+}
+
+test("feed customization skips profile setup and never rewrites welcome completion") {
+  #expect(welcomeSteps(profileMissing: true, customize: true) == [WelcomeStep.topics, WelcomeStep.people, WelcomeStep.done])
+  #expect(!shouldCompleteWelcome(preview: false, customize: true))
+  #expect(!shouldCompleteWelcome(preview: true, customize: false))
+  #expect(shouldCompleteWelcome(preview: false, customize: false))
 }
 
 test("the packs' read asks for the ones the reader has not used, and offers three with members") {

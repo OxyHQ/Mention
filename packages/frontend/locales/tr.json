@@ -1530,6 +1530,8 @@
       "signInRequiredDesc": "Hangi üçüncü taraf oynatıcıların gömülü yüklenebileceğini seç."
     },
     "feed": {
+      "customize": "Akışımı kişiselleştir",
+      "customizeDescription": "Konu seç ve takip edecek kişileri keşfet.",
       "following": {
         "title": "Takip edilenler",
         "order": "Sıralama",

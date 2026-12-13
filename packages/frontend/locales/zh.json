@@ -1530,6 +1530,8 @@
       "signInRequiredDesc": "选择哪些第三方媒体播放器可以内嵌加载。"
     },
     "feed": {
+      "customize": "个性化我的动态",
+      "customizeDescription": "选择感兴趣的话题，发现值得关注的人。",
       "following": {
         "title": "正在关注",
         "order": "排序",

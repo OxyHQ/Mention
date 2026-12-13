@@ -36,6 +36,13 @@ decisions and the writes), `app/welcome.bloom`, and the gate in the roots (`welc
   independently. Successful saves refresh Home after a short pause. The usual widgets or the reader's saved Deck return when
   the flow ends. Smaller windows and native screens show the steps in one column.
 
+## Returning from Settings
+
+Settings → Feed settings → Customize my feed opens `/welcome?mode=feed`. It reuses the topic and people steps with the
+account’s saved choices. The profile step and the completion write belong to the initial welcome. On wide windows the
+right column uses Bloom’s `NavigationPanel` with its own `NavigationStack`, as Deck does. The page retains the address
+and handles the destination once the welcome panel closes.
+
 ## Preview
 
 `/welcome?preview=1` runs the whole flow on any account with nothing written: no follow, no pack use, no completion. A _Preview_

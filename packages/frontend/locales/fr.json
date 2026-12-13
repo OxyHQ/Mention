@@ -1551,6 +1551,8 @@
       "signInRequiredDesc": "Choisis quels lecteurs tiers peuvent se charger dans l'app."
     },
     "feed": {
+      "customize": "Personnaliser mon fil",
+      "customizeDescription": "Choisissez des sujets et trouvez des personnes à suivre.",
       "following": {
         "title": "Abonnements",
         "order": "Ordre",

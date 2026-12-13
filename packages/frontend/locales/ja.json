@@ -1530,6 +1530,8 @@
       "signInRequiredDesc": "インラインで読み込める第三者のメディアプレーヤーを選べます。"
     },
     "feed": {
+      "customize": "フィードをカスタマイズ",
+      "customizeDescription": "トピックを選んで、フォローする人を見つけましょう。",
       "following": {
         "title": "フォロー中",
         "order": "表示順",

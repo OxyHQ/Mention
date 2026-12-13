@@ -1530,6 +1530,8 @@
       "signInRequiredDesc": "Choose which third-party media players can load inline."
     },
     "feed": {
+      "customize": "Customize my feed",
+      "customizeDescription": "Choose topics and find people to follow.",
       "following": {
         "title": "Following",
         "order": "Order",

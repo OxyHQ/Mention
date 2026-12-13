@@ -100,6 +100,27 @@ private struct RouteContext: View {
   }
 }
 
+/// As in Deck, the secondary stack owns its screens and scroll positions, while the page owns the URL.
+/// Retire this stack before replacing the page so navigation cannot land back inside the panel.
+private struct WelcomePanel: View {
+  let source: String
+  @State private var destination: String? = none
+
+  var body: some View {
+    Group {
+      if destination == none {
+        NavigationPanel(id: "welcome", active: { false }, source: source) {
+          NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
+        }
+        .environment(welcomePanelHost, WelcomePanelHost(close: { path in destination = path }))
+      }
+    }
+    .task(id: destination ?? "") {
+      if let path = destination { replace(href: path) }
+    }
+  }
+}
+
 /// The context panel of the page in front, for the account in front.
 private struct RouteContextPanel: View {
   let onOpen: (MentionLink) -> Void
@@ -109,12 +130,8 @@ private struct RouteContextPanel: View {
   private let viewport = Viewport.shared
 
   var body: some View {
-    if let url = welcomePanelURL(pathname, wide: viewport.wide) {
-      WelcomeScreen(
-        next: url.queryValue("next"),
-        preview: !MentionSession.shared.signedIn || welcomeIsPreview(url.queryValue("preview")),
-        inPanel: true,
-      )
+    if showsWelcomePanel(pathname, wide: viewport.wide) {
+      WelcomePanel(source: pathname).id(pathname)
     } else if pathname == "/clips" || pathname.hasPrefix("/clips/") {
       // Clips (`/clips`, a post's clip `/clips/<postId>`) is immersive and has its own context panel, the videos like the reel in front
       // (`app/(app)/_layout.tsx`'s `onVideosRoute`), or its replies once the reader opened them (`ClipsContextPanel`).
@@ -207,7 +224,7 @@ struct RootLayout: View {
   func embedded() -> Bool { pathname.hasPrefix("/embed/") }
 
   var body: some View {
-    let welcomeInPanel = welcomePanelURL(pathname, wide: viewport.wide) != none
+    let welcomeInPanel = showsWelcomePanel(pathname, wide: viewport.wide)
     Group {
       if embedded() {
         // Mention's API as a reader nobody signed in as: a framed page reads only what anyone may.

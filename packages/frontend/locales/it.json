@@ -1551,6 +1551,8 @@
       "signInRequiredDesc": "Scegli quali player di terze parti possono caricarsi in linea."
     },
     "feed": {
+      "customize": "Personalizza il mio feed",
+      "customizeDescription": "Scegli argomenti e scopri chi seguire.",
       "following": {
         "title": "Seguiti",
         "order": "Ordine",

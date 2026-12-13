@@ -1530,6 +1530,8 @@
       "signInRequiredDesc": "Lege fest, welche Player von Drittanbietern eingebettet laden dürfen."
     },
     "feed": {
+      "customize": "Meinen Feed anpassen",
+      "customizeDescription": "Wähle Themen aus und finde Personen, denen du folgen kannst.",
       "following": {
         "title": "Gefolgt",
         "order": "Reihenfolge",

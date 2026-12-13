@@ -1551,6 +1551,8 @@
       "signInRequiredDesc": "Escolhe que leitores de multimédia de terceiros podem carregar na app."
     },
     "feed": {
+      "customize": "Personalizar meu feed",
+      "customizeDescription": "Escolha assuntos e descubra quem seguir.",
       "following": {
         "title": "Seguindo",
         "order": "Ordem",

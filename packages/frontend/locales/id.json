@@ -1530,6 +1530,8 @@
       "signInRequiredDesc": "Pilih pemutar media pihak ketiga mana yang boleh dimuat inline."
     },
     "feed": {
+      "customize": "Sesuaikan feed saya",
+      "customizeDescription": "Pilih topik dan temukan orang untuk diikuti.",
       "following": {
         "title": "Mengikuti",
         "order": "Urutan",

@@ -208,12 +208,12 @@ public struct ProfileCardSkeleton: View {
     HStack(spacing: .md) {
       Skeleton("circle")
       .frame(width: size == "sm" ? "36" : "44", height: size == "sm" ? "36" : "44")
-      VStack(spacing: .xsPlus) {
-        Skeleton("text").frame(width: "140").leading("20px")
-        Skeleton("text").frame(width: profileCardSizes.space.handleLine).leading("18px")
+      VStack(alignment: .leading, spacing: .sm) {
+        Skeleton("text").frame(width: "85%", maxWidth: "140", height: "14")
+        Skeleton("text").frame(width: "65%", maxWidth: profileCardSizes.space.handleLine, height: .md)
       }
       .flex("1")
-      if showFollowButton { Skeleton("pill").frame(width: "80", height: .xxxl) }
+      if showFollowButton { Skeleton("pill").frame(width: "72", height: .xxxl) }
     }
     .align(.center)
     .padding(.horizontal, .md)

@@ -73,26 +73,33 @@ struct WelcomeDone: View {
   }
 }
 
-/// `/welcome`.
+/// A panel hands its exit back to the page that owns the browser address.
+public struct WelcomePanelHost {
+  public var close: ((String) -> Void)? = none
+}
+
+public let welcomePanelHost = EnvironmentKey("welcomePanelHost", default: WelcomePanelHost())
+
 public struct WelcomeScreen: View {
   /// `?next=`: the in-app path the welcome gate interrupted.
   var next: String? = none
   /// `?preview=1`: the whole flow, nothing written.
   var preview: Bool = false
-  /// In the desktop panel, Home keeps the page title and the app’s navigation.
-  var inPanel: Bool = false
+  var customize: Bool = false
+  @Environment(\.welcomePanelHost) private var panel
+  func inPanel() -> Bool { panel.close != none }
   @State private var feedChange = 0
 
   func welcomeHeading(_ title: String, _ detail: String) -> View {
     VStack(alignment: .leading, spacing: .sm) {
-      Text(title).font(inPanel ? .title2 : .display3).weight(.bold).leading(.tight).headingLevel(1)
-      Text(detail).font(inPanel ? .body : .lg).foregroundStyle(.muted)
+      Text(title).font(inPanel() ? .title2 : .display3).weight(.bold).leading(.tight).headingLevel(1)
+      Text(detail).font(inPanel() ? .body : .lg).foregroundStyle(.muted)
     }
     .frame(width: .full)
   }
 
   func refreshHome() {
-    if inPanel && !preview { feedChange += 1 }
+    if inPanel() && !preview { feedChange += 1 }
   }
 
   private let session = MentionSession.shared
@@ -117,7 +124,7 @@ public struct WelcomeScreen: View {
   /// The steps for this profile, once the account is read.
   func plan() {
     let missing = welcomeMissingProfile(avatar: session.profile?.avatar, displayName: session.profile?.displayName, bio: session.account.user?.bio)
-    steps = welcomeSteps(profileMissing: session.signedIn && !missing.isEmpty)
+    steps = welcomeSteps(profileMissing: session.signedIn && !missing.isEmpty, customize: customize)
   }
 
   /// What leaving `from` writes, in the background: the flow never waits on it.
@@ -128,14 +135,19 @@ public struct WelcomeScreen: View {
     if from == WelcomeStep.people { Task { await welcomeApplyPeople(preview: dry, chosen: chosenPeople, packs: offered, onSaved: { refreshHome() }) } }
   }
 
+  func finish() {
+    let dry = preview
+    let editing = customize
+    Task { await welcomeComplete(preview: dry, customize: editing) }
+  }
+
   func goForward() {
     let from = step()
     apply(from)
     forward = true
     current = min(current + 1, steps.count - 1)
     if step() == WelcomeStep.done {
-      let dry = preview
-      Task { await welcomeComplete(preview: dry) }
+      finish()
     }
   }
 
@@ -153,10 +165,11 @@ public struct WelcomeScreen: View {
     let from = step()
     if from != WelcomeStep.done {
       apply(from)
-      let dry = preview
-      Task { await welcomeComplete(preview: dry) }
+      finish()
     }
-    replace(href: welcomeDestination(next))
+    let destination = welcomeDestination(next)
+    if let close = panel.close { close(destination) }
+    else { replace(href: destination) }
   }
 
   func toggleTopic(_ slug: String) {
@@ -353,7 +366,7 @@ public struct WelcomeScreen: View {
 
   public var body: some View {
     Group {
-      if inPanel {
+      if inPanel() {
         flow()
       } else {
         flow()
@@ -363,7 +376,7 @@ public struct WelcomeScreen: View {
     }
     // A burst of successful selections triggers one read, after the last save.
     .task(id: String(feedChange)) {
-      if !inPanel || feedChange == 0 { return }
+      if !inPanel() || feedChange == 0 { return }
       do { try await sleep(for: .milliseconds(400)) } catch { return }
       ScreenReselect.shared.fire("index")
     }
