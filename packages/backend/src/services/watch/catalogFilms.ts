@@ -715,7 +715,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     genres: ['animation'],
     licenseId: 'CC-BY-4.0',
     ageRating: '13',
-    attribution: `Sol Levante (2020), directed by Akira Saitoh, animated by Production I.G, © Netflix. Licensed under CC BY 4.0. $RE_ENCODED`,
+    attribution: `Sol Levante (2020), directed by Akira Saitoh, animated by Production I.G, © Netflix. Licensed under CC BY 4.0. ${RE_ENCODED}`,
     rights: {
       sourceUrl: 'https://sites.google.com/netflix.com/opencontent',
       licensor: 'Netflix',
