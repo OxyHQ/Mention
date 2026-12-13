@@ -44,7 +44,7 @@ bsky.app, and a reply written on Bluesky reaches Mention.
 - **The toggle** is Oxy's `fediverseSharing` on the user. Absent means on. The
   app calls `POST /federation/sharing-changed`, which on a change to off queues
   `runSharingCleanup` (ActivityPub `Delete(actor)` and follower teardown).
-- **Oxy's did:web seam**: `did.service.ts` adds an `#atproto_pds` service and a
+- **Oxy's did:web seam**: Oxy's DID service adds an `#atproto_pds` service and a
   `Multikey` method to `did:web:oxy.so:u:<id>` when `ATPROTO_BRIDGE_ENABLED` and
   `ATPROTO_PDS_ENDPOINT` are set. Neither is set in production (no trace in
   oxy-infra), so the seam has never run. Bluesky only accepts `did:web` on a bare
@@ -234,8 +234,8 @@ ADR 0066), no scopes:
   operation from the DID's last one, refuses a PDS other than ours or a handle
   outside mention.earth, signs it with the rotation key and submits it to
   plc.directory.
-- Removed: the did:web seam (`utils/atproto.constants.ts`, the `#atproto_pds`
-  service and `#atproto` method in `did.service.ts`, their tests). The civic
+- Removed: the did:web seam (its constants, the `#atproto_pds` service and
+  `#atproto` method of Oxy's DID documents, their tests; OxyHQ/oxy#2644). The civic
   `did:web:oxy.so:u:<id>` document stays as it is.
 
 New table in Oxy: `atproto_identities` (user id, DID, handle, rotation public
@@ -456,7 +456,7 @@ rollout is configuration.
   `enrollBlueskyAccounts` script (dry run by default, explicit usernames),
   dispatched like the other `run-*` one-shots. That is how the test user starts.
 - **The bulk launch is one constant in code**,
-  `ENROLL_EVERY_SHARING_ACCOUNT` (`connectors/atproto/pds/enrollment.ts`),
+  `ENROLL_EVERY_SHARING_ACCOUNT` (in the atproto connector's PDS settings),
   `false` until the launch pull request. With it `true`, the scheduler leader
   enrolls sharing users at a paced rate (a code constant, sized to the limits
   Bluesky grants the host) and a sharing user's first outbound event enrolls
