@@ -20,7 +20,7 @@ import type { HydratedPost } from '@mention/shared-types';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
 import { schemaOrgProfileType, siteStructuredData } from '@mention/shared-types/seo';
 import { toReaderText } from '@mention/shared-types/textEntities';
-import { resolveMediaRef } from '../../utils/mediaResolver';
+import { isAbsoluteHttpUrl, resolveMediaRef } from '../../utils/mediaResolver';
 import { config } from '../../config';
 import type { PrerenderPost } from './prerender';
 
@@ -137,13 +137,34 @@ export function mapExploreOg(): OgData {
  * that third party. `resolveMediaRef` is the codebase's single answer to that
  * question: a remote reference comes back proxied, a bare Oxy file id comes back
  * on the Oxy CDN, both at card size.
+ *
+ * It is also the profile's structured-data `image`, which a search engine
+ * rejects unless it is a real URL: a reference that is neither an `http(s)` URL
+ * nor a file id (a `data:` URI, a relative path, blank), or one that resolves to
+ * no URL a crawler can fetch, names no image and is left out.
  */
-function ogImageForAvatar(avatar: unknown): string | undefined {
-  if (typeof avatar !== 'string' || avatar.length === 0) return undefined;
-  const resolved = resolveMediaRef(avatar);
+export function ogImageForAvatar(avatar: unknown): string | undefined {
+  if (typeof avatar !== 'string') return undefined;
+  const ref = avatar.trim();
+  if (!isAbsoluteHttpUrl(ref) && !OXY_FILE_ID_RE.test(ref)) return undefined;
+  const resolved = resolveMediaRef(ref);
   // `thumbUrl` is absent only for a URL already on one of our origins, which is
   // servable as it stands.
-  return resolved.thumbUrl ?? resolved.url;
+  return publicUrl(resolved.thumbUrl ?? resolved.url);
+}
+
+/** A file id as Oxy mints them (a UUID or an ObjectId): the one reference that is not a URL. */
+const OXY_FILE_ID_RE = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * `value` as an absolute, encoded URL, or nothing. It must be `https`, unless it
+ * is on this instance's own API origin (plain `http` only in local development).
+ */
+function publicUrl(value: string): string | undefined {
+  if (!URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  const own = url.origin === new URL(config.publicApiUrl).origin;
+  return url.protocol === 'https:' || own ? url.href : undefined;
 }
 
 /** Shape of the Oxy `/profiles/username/<handle>` payload we read for OG. */

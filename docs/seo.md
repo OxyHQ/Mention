@@ -290,8 +290,11 @@ A handle's `@` stays literal in every URL Mention writes —
 and it is the URL the app routes and people share; a percent-encoded canonical
 is a second URL for the same page. `canonicalProfilePath` is the one place a
 profile URL is spelled, for the canonical, the sitemap and the channel redirect.
-`handlePathSegment` (`@mention/shared-types/handle`) writes the segment, for the
-app's links and share permalinks as well as the server's.
+`handlePathSegment` (`@mention/shared-types/handle`) writes the segment for every
+server surface (the first frame, JSON-LD, sitemaps), and the app's links and share
+permalinks are built by `profileAddress` (`packages/frontend/lib/Core/Addresses.bloom`).
+Never encode a handle with `encodeURIComponent` or `percentEncoded` alone: both turn
+the `@` into `%40` (starter pack pages did until 2026-12-13).
 
 Every other spelling of a page is answered by ONE permanent redirect to the
 canonical one (`canonicalRequestUrl`, before any page route; apex hosts, GET and
@@ -340,9 +343,10 @@ and that a profile renders one `<h1>` and anchors to its posts
 
 A public page of a remote account (the fediverse, Bluesky or a bridged
 network) is treated like a local one: `index,follow`, a self-canonical on the
-web origin (never the origin server's page), and listed in the sitemaps. The
-server HTML links the original visibly. It is `noindex` and not listed only
-when:
+web origin (never the origin server's page). The server HTML links the original
+visibly. It is never listed in a sitemap, which holds Mention's own pages only
+([below](#discovery-and-operations)); its hashtags do count towards Mention's hashtag pages. It is
+`noindex`, and counts towards nothing, only when:
 
 - the post is sensitive or adult ([below](#sensitive-and-adult-content)), is
   [thin](#thin-remote-pages), is a boost, or is not public and published;
@@ -383,7 +387,7 @@ told apart here.
   author's post is `noindex` too: its words are theirs.
 - A federated account has no Mention settings; its choices at its origin feed
   the same policy (`mentionProfileSeoPolicy` and `originAllowsIndexing` for the
-  page, `indexablePost` and `readRemoteProfilePage` for the sitemaps), read from
+  page, `indexablePost` and `readRemoteAuthorPage` for the hashtag count), read from
   its `federated_actors` rows. Any one row opting out is enough.
 - Posts must be published, public, safe for discovery, and authored by a public
   profile.
@@ -421,7 +425,7 @@ post that is adult is left off every other page.
 
 An adult account's posts are adult posts: served like one, and not in a post
 sitemap. The sitemap build decides each account once and filters by that set
-(remote posts are held until the walk has sampled their author). A post page
+(a remote post's hashtags are held until the walk has sampled its author). A post page
 reads `storedAccount` (`recentPostSample.ts`, held ten minutes) and the Oxy
 profile it already asks for, so a newly adult account leaves within that time. A
 hashtag's own share counts what each post says, not who wrote it, while its page
@@ -434,11 +438,11 @@ name too; a sitemap cannot, so an account that is adult by its name alone is
 `noindex` on its pages and may still be listed.
 
 A change to these rules bumps `SITEMAP_POLICY` (`seoSitemap.ts`), which makes the
-next scheduled run rebuild every sitemap, remote ones included.
+next scheduled run rebuild every sitemap, hashtags included.
 
 ## Thin remote pages
 
-Another server's page is `noindex,follow` and not listed when it says too little
+Another server's page is `noindex,follow` when it says too little
 (`indexability.ts`); Mention's own pages never are.
 
 - **Post:** no media (any attachment, with or without alt text), nobody replied,
@@ -446,11 +450,10 @@ Another server's page is `noindex,follow` and not listed when it says too little
   not count; two characters of a script written without spaces count as a word.
   Replies are counted by every record of them (`replyCount`): Mention's own
   counter and the total the origin reported (`post_origin_engagement.replies`),
-  the larger. The page, the lists and the sitemap all count them the same way, so
-  a thread answered on its own server is never thin here.
+  the larger. The page and the lists count them the same way, so a thread
+  answered on its own server is never thin here.
 - **Profile:** no bio and fewer than three stored posts. A bio is Oxy's or the
-  actor's own summary, the one the profile sitemap reads: a page the sitemap lists
-  is never `noindex` for having none.
+  actor's own summary.
 
 A list on a page (a hashtag's, an account's, a post's replies) links a thin post
 `rel="nofollow"`, so a crawler is never sent to a page that is `noindex`.
@@ -519,13 +522,12 @@ names no file is a plain `404`.
 `/robots.txt` advertises `/sitemap.xml`, an index of:
 
 - `sitemaps/static.xml`: `/` and `/explore`;
-- `profiles-*`: accounts with at least one eligible post, Mention's own
-  (`profiles-00-*`) and remote ones (`profiles-01-*`);
+- `profiles-00-*`: Mention's own accounts with at least one eligible post;
 - `communities-*`: empty since the `/c/<handle>` family was retired (channels are
   listed with the profiles at `/@<handle>`), so its old shards answer gone;
-- `posts-*`: indexable posts, Mention's own (`posts-00-<month>-*`, with their
-  images, `image:image`) and remote ones (`posts-01-<day>-*`), named by the
-  UTC month or day each post was published (`created_at`, `postPeriod`);
+- `posts-00-<month>-*`: Mention's own indexable posts, with their images
+  (`image:image`), named by the UTC month each was published (`created_at`,
+  `postPeriod`);
 - `starter-packs-*`: Mention's own starter packs that name at least three
   accounts and whose owner is a listable local author (`starterPackPage.ts`);
 - `hashtags-*`: `/hashtag/<tag>` carried by at least five posts of listable
@@ -534,22 +536,25 @@ names no file is a plain `404`.
   with Google's video extension (title, description, poster, file, player,
   duration, publication date); only when the build listed one.
 
-A page holds at most 40,000 URLs, below the protocol's 50,000, and one period's
-posts: a period's pages are numbered from 0, and change only when one of its
-own posts does, so a new day's posts are a new child, never a shift of every
-later page (until 2026-12-11 the 147 remote shards were numbered by position
-and renumbered on every build; their old names answer gone). A post's
-`lastmod` is when its page changed — its creation, or its last edit — never
-`updated_at`, which every like moves; remote pages and hashtags state a date
-only. Local profile entries are derived from authors of eligible local posts,
-then resolved in bounded batches through Oxy's public bulk-profile gate, which
-excludes archived and restricted accounts. Remote profiles are read from
-`federated_actors` without an Oxy call.
+Only Mention's own pages are listed. A remote account is one with a
+`federated_actors` row, whatever its handle looks like: the sitemap queries
+exclude its posts (and a post with a federation origin) before Oxy is asked who
+the authors are. Its pages stay indexable and are reached by links. Until
+2026-12-13 the index also listed them (`profiles-01-*`, `posts-01-<day>-*`,
+millions of URLs); those names are `410 Gone`.
 
-Mention's own pages are rebuilt every six hours. Remote pages and hashtags need
-a walk of every post (millions of URLs, measured 2026-12-04: ~15M rows) and are
-rebuilt once a day, in short keyset statements with no transaction held between
-them.
+A page holds at most 40,000 URLs, below the protocol's 50,000, and one month's
+posts: a month's pages are numbered from 0, and change only when one of its own
+posts does, never by a shift of every later page. A post's `lastmod` is when its
+page changed — its creation, or its last edit — never `updated_at`, which every
+like moves; hashtags state a date only. Profile entries are derived from authors
+of eligible local posts, then resolved in bounded batches through Oxy's public
+bulk-profile gate, which excludes archived and restricted accounts, so an account
+that has never posted publicly is not listed.
+
+Mention's own pages are rebuilt every six hours. The hashtags need a walk of
+every post (measured 2026-12-04: ~15M rows) and are counted once a day, in short
+keyset statements with no transaction held between them.
 
 Sitemaps are built off the request path and off every serving task,
 by a scheduled one-shot ECS task (`packages/backend/src/scripts/buildSitemaps.ts`, launched hourly
@@ -572,8 +577,7 @@ The local post read writes to Redis only after its transaction ends, so its
 connection and snapshot are never held across Redis I/O.
 
 IndexNow (`services/webshell/indexNow.ts`) tells Bing, Yandex, Naver, Seznam
-and the other IndexNow engines what changed among Mention's own pages (not the
-millions of remote ones), through
+and the other IndexNow engines what changed among Mention's own pages, through
 `https://api.indexnow.org/indexnow`. Each sitemap build reads the sitemaps it is
 about to replace, then submits the URLs that are new or whose `<lastmod>` moved,
 in POSTs of at most 10,000 for the web origin's host. The first build with a key

@@ -21,13 +21,20 @@ public func watchAddress(_ postId: String, index: Int? = none) -> String {
 /// video's watch page.
 public func filmPageAddress(_ slug: String) -> String { "/watch/\(percentEncoded(slug))" }
 
+/// A profile's path, `/@<handle>`, without the handle's leading `@`s. A federated handle's own `@` stays literal
+/// (`/@user@host`): it is a legal path character, and `%40` is a second URL for the same page (the backend's
+/// `handlePathSegment`). Every other unsafe character is encoded, so the builder of a profile address is this one.
+public func profileAddress(_ handle: String) -> String {
+  var name = handle
+  while name.hasPrefix("@") { name = String(name.dropFirst()) }
+  return "/@\(name.components(separatedBy: "@").map { percentEncoded($0) }.joined(separator: "@"))"
+}
+
 /// A person's profile tab (`app/@[username]/(tabs)/`): `/@<handle>/<tab>` (`watch` for their wide videos, `clips` for their tall
 /// ones, `media`…), the posts tab the bare profile, `/@<handle>`; empty when there is no handle.
 public func profileTabAddress(_ handle: String, _ tab: String = "posts") -> String {
-  var name = handle
-  while name.hasPrefix("@") { name = String(name.dropFirst()) }
-  if name.isEmpty { return "" }
-  let profile = "/@\(percentEncoded(name))"
+  let profile = profileAddress(handle)
+  if profile == "/@" { return "" }
   return tab == "posts" ? profile : "\(profile)/\(tab)"
 }
 

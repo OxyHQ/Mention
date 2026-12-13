@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
   NATIVE_SITEMAP_BUCKET,
-  REMOTE_SITEMAP_BUCKET,
   SITEMAP_URL_LIMIT,
   renderSitemapIndex,
   renderUrlSet,
@@ -70,9 +69,6 @@ describe('SEO sitemap XML', () => {
   });
 
   it('names a post sitemap by the period its posts were stored in, and a starter pack sitemap by its kind', () => {
-    expect(
-      shardPath('posts', { bucket: REMOTE_SITEMAP_BUCKET, page: 1, period: '2026-12-06' }),
-    ).toBe('/sitemaps/posts-01-2026-12-06-1.xml');
     expect(shardPath('posts', { bucket: NATIVE_SITEMAP_BUCKET, page: 0, period: '2026-12' })).toBe(
       '/sitemaps/posts-00-2026-12-0.xml',
     );
@@ -81,27 +77,27 @@ describe('SEO sitemap XML', () => {
     );
     const xml = renderSitemapIndex({
       profiles: [],
-      posts: [{ bucket: 1, page: 0, period: '2026-12-06', lastmod: '2026-12-06' }],
+      posts: [{ bucket: 0, page: 0, period: '2026-12', lastmod: '2026-12-06' }],
       'starter-packs': [{ bucket: 0, page: 0 }],
     });
-    expect(xml).toContain('https://mention.earth/sitemaps/posts-01-2026-12-06-0.xml');
+    expect(xml).toContain('https://mention.earth/sitemaps/posts-00-2026-12-0.xml');
     expect(xml).toContain('https://mention.earth/sitemaps/starter-packs-00-0.xml');
   });
 
-  it('names a post by the UTC month or day it was published, and nothing without a date', () => {
-    expect(postPeriod('2026-11-25T16:51:08.669Z', 'day')).toBe('2026-11-25');
-    expect(postPeriod(new Date('2026-11-25T23:59:59Z'), 'month')).toBe('2026-11');
-    expect(postPeriod(Date.UTC(2026, 7, 4, 15), 'day')).toBe('2026-08-04');
-    expect(postPeriod(null, 'day')).toBeUndefined();
-    expect(postPeriod('not a date', 'month')).toBeUndefined();
+  it('names a post by the UTC month it was published, and nothing without a date', () => {
+    expect(postPeriod('2026-11-25T16:51:08.669Z')).toBe('2026-11');
+    expect(postPeriod(new Date('2026-11-30T23:59:59Z'))).toBe('2026-11');
+    expect(postPeriod(Date.UTC(2026, 7, 4, 15))).toBe('2026-08');
+    expect(postPeriod(null)).toBeUndefined();
+    expect(postPeriod('not a date')).toBeUndefined();
   });
 
-  it('names Mention’s own pages and remote ones with fixed-width stable paths', () => {
+  it('names Mention’s own pages with fixed-width stable paths', () => {
     expect(shardPath('posts', { bucket: NATIVE_SITEMAP_BUCKET, page: 0 })).toBe(
       '/sitemaps/posts-00-0.xml',
     );
-    expect(shardPath('profiles', { bucket: REMOTE_SITEMAP_BUCKET, page: 2 })).toBe(
-      '/sitemaps/profiles-01-2.xml',
+    expect(shardPath('profiles', { bucket: NATIVE_SITEMAP_BUCKET, page: 2 })).toBe(
+      '/sitemaps/profiles-00-2.xml',
     );
   });
 

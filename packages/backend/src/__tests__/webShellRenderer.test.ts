@@ -229,6 +229,28 @@ describe('mapProfileOg', () => {
     expect(mapProfileOg({ username: 'a' })?.image).toBeUndefined();
   });
 
+  it('encodes an avatar URL it serves as it stands', () => {
+    expect(mapProfileOg({ username: 'a', avatar: 'https://api.oxy.so/a b.png' })?.image).toBe(
+      'https://api.oxy.so/a%20b.png',
+    );
+  });
+
+  // Search Console rejects `mainEntity.image` that is not a real URL.
+  it.each([
+    ['blank', '   '],
+    ['a data URI', 'data:image/png;base64,AAAA'],
+    ['a relative path', '/avatars/a.png'],
+    ['protocol-relative', '//remote.example/a.png'],
+    ['another scheme', 'at://did:plc:x/avatar'],
+    ['a malformed URL', 'https://remote example/a.png'],
+    // The Oxy API's own URLs are served as they stand, so their scheme is checked.
+    ['plain http on the Oxy API', 'http://api.oxy.so/a.png'],
+  ])('names no image for an avatar that is %s', (_label, avatar) => {
+    const og = mapProfileOg({ username: 'a', avatar });
+    expect(og?.image).toBeUndefined();
+    expect(JSON.stringify(og?.jsonLd)).not.toContain('"image"');
+  });
+
   it('returns null for an unknown handle (no username)', () => {
     expect(mapProfileOg(null)).toBeNull();
     expect(mapProfileOg({})).toBeNull();

@@ -5,8 +5,13 @@ import { getDb } from '../../db/postgres';
 import { starterPackMembers, starterPacks } from '../../db/schema/lists';
 import { resolveKnownUsers } from '../../utils/knownUsers';
 import { authorSeoPolicy } from './postPageAuthorPolicy';
-import { avatarUrl, renderLinkList, renderPrerenderPage, richText } from './prerender';
-import { escapeHtml, type OgData } from './webShellRenderer';
+import { renderLinkList, renderPrerenderPage, richText } from './prerender';
+import {
+  canonicalProfilePath,
+  escapeHtml,
+  ogImageForAvatar,
+  type OgData,
+} from './webShellRenderer';
 
 /** How many members the page names (its first frame, its JSON-LD); the app shows the rest. */
 const MEMBERS_SHOWN = 50;
@@ -26,7 +31,7 @@ function nameOf(user: PostUser): string {
 }
 
 function profilePath(user: PostUser): string | undefined {
-  return user.username ? `/@${encodeURIComponent(user.username)}` : undefined;
+  return user.username ? canonicalProfilePath(user) : undefined;
 }
 
 function clip(text: string): string {
@@ -128,7 +133,7 @@ export async function loadStarterPackPage(id: string): Promise<StarterPackPage |
       `${count} ${count === 1 ? 'account' : 'accounts'}`,
     );
 
-  const image = creator ? avatarUrl(creator.avatar) : undefined;
+  const image = creator ? ogImageForAvatar(creator.avatar) : undefined;
   return {
     og: {
       title: `${pack.name}${by} · Starter pack on ${brand}`,

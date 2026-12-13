@@ -17,8 +17,10 @@
  *    retired 64-bucket and numeric shard names;
  *  - a fresh catalog is not rebuilt by the job;
  *  - Mention's own posts are listed with their images and an honest lastmod;
- *  - remote profiles and posts are listed apart, unless their origin or their
- *    author opted out, and are read again once a day;
+ *  - no remote account's profile, post or video is listed, whatever its handle
+ *    looks like, and the children an earlier build listed them in are gone;
+ *  - hashtags count remote posts too, unless their origin or their author opted
+ *    out, and are counted again once a day;
  *  - channels are listed with the profiles at `/@<handle>` (the `/c/` family is
  *    retired), hashtags once enough posts carry them.
  *
@@ -369,29 +371,75 @@ describe('SEO sitemaps', () => {
         .where(sql`${federatedActors.uri} like ${`${origin}/%`}`);
     });
 
-    it('lists indexable remote profiles and posts apart from Mention’s own', async () => {
+    /** A tag no other test file seeds. */
+    const tagOf = (name: string) => `${scope.name.replace(/[^a-z0-9]/g, '')}${name}`;
+
+    /** Seed `count` posts of a remote account carrying `tag`. */
+    async function seedTagged(local: string, tag: string, count = 5) {
+      for (let index = 0; index < count; index += 1) {
+        await seedRemotePost(local, { hashtags: [tag] });
+      }
+    }
+
+    it('lists no remote profile or post, however indexable', async () => {
       await seedActor('listed', { summary: 'Writes about bicycles' });
-      // Read, discoverable, and silent about `indexable`: indexable.
-      await seedActor('silent', { indexable: null, summary: 'Writes about trains' });
-      const listed = await seedRemotePost('listed', {
-        createdAt: new Date('2026-09-01T10:00:00.000Z'),
+      const post = await seedRemotePost('listed', { hashtags: [tagOf('bikes')] });
+      await seedTagged('listed', tagOf('bikes'), 4);
+      const own = await seedPost(scope, {
+        oxyUserId: AUTHOR,
+        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
       });
-      const silent = await seedRemotePost('silent');
-      const sensitive = await seedRemotePost('listed', { metadata: { isSensitive: true } });
 
-      const report = await buildAllSitemaps();
+      await buildAllSitemaps();
 
-      expect(report.remote?.posts).toBeGreaterThanOrEqual(2);
-      const profiles = await sitemapsOf('profiles-01');
-      expect(profiles).toContain(`<loc>https://mention.earth/@${handleOf('listed')}</loc>`);
-      expect(profiles).toContain(`/@${handleOf('silent')}<`);
-      const remotePosts = await sitemapsOf('posts-01');
-      expect(remotePosts).toContain(
-        `<loc>https://mention.earth/p/${listed.id}</loc><lastmod>2026-09-01</lastmod>`,
-      );
-      expect(remotePosts).toContain(silent.id);
-      expect(remotePosts).not.toContain(sensitive.id);
-      expect(await sitemapsOf('posts-00')).not.toContain(listed.id);
+      expect(await sitemapsOf('profiles')).not.toContain(handleOf('listed'));
+      expect(await sitemapsOf('profiles')).toContain('/@sitemapauthor<');
+      expect(await sitemapsOf('posts')).not.toContain(post.id);
+      expect(await sitemapsOf('posts')).toContain(own.id);
+      expect((await request(makeApp()).get('/sitemap.xml')).text).not.toMatch(/-01-/);
+      // Its posts still count towards Mention's own hashtag page.
+      expect(await sitemapsOf('hashtags')).toContain(`/hashtag/${tagOf('bikes')}<`);
+    });
+
+    it('knows a remote account by its actor row, not by its handle or its post', async () => {
+      // A handle with no `@host`, and a post that carries no federation origin:
+      // only the actor row says the account lives elsewhere.
+      await seedActor('bare', {});
+      const post = await seedPost(scope, {
+        oxyUserId: scope.user('bare'),
+        authorship: [{ oxyUserId: scope.user('bare'), role: 'owner', status: 'accepted' }],
+        content: {
+          variants: [{ source: 'author', text: SUBSTANTIAL_TEXT, tag: 'en' }],
+          media: [{ id: 'bare-video-file', type: 'video', width: 1920, height: 1080 }],
+        },
+      });
+
+      await buildAllSitemaps();
+
+      expect(await sitemapsOf('profiles')).not.toContain(`/@u-${scope.user('bare')}<`);
+      expect(await sitemapsOf('posts')).not.toContain(post.id);
+      expect(await sitemapsOf('videos')).not.toContain(post.id);
+    });
+
+    it('drops the remote children an earlier build listed, which then answer 410', async () => {
+      const retired = ['/sitemaps/profiles-01-0.xml', '/sitemaps/posts-01-2026-12-06-0.xml'];
+      // A catalog as the previous policy published it.
+      store.set('seo:sitemap:v5:catalog', {
+        profiles: [{ bucket: 1, page: 0 }],
+        posts: [{ bucket: 1, page: 0, period: '2026-12-06' }],
+        builtAt: new Date().toISOString(),
+        remoteBuiltAt: new Date().toISOString(),
+        policy: 11,
+      });
+      const app = makeApp();
+
+      await buildSitemapsIfDue();
+
+      const index = await request(app).get('/sitemap.xml');
+      for (const path of retired) {
+        expect(index.text).not.toContain(path);
+        expect((await request(app).get(path)).status).toBe(410);
+      }
     });
 
     it.each([
@@ -402,34 +450,32 @@ describe('SEO sitemaps', () => {
         'was never read since `indexable` is recorded',
         { indexable: null, lastFetchedAt: new Date('2026-10-01T00:00:00.000Z') },
       ],
-    ])('lists neither the profile nor the posts of an actor that %s', async (_label, values) => {
+    ])('does not count the hashtags of an actor that %s', async (_label, values) => {
       await seedActor('out', values);
-      const post = await seedRemotePost('out');
+      await seedTagged('out', tagOf('out'));
 
       await buildAllSitemaps();
 
-      expect(await sitemapsOf('profiles')).not.toContain(handleOf('out'));
-      expect(await sitemapsOf('posts')).not.toContain(post.id);
+      expect(await sitemapsOf('hashtags')).not.toContain(tagOf('out'));
     });
 
-    it('reads them again only once a day, keeping their pages listed meanwhile', async () => {
-      await seedActor('daily', { summary: 'Writes every day' });
-      const first = await seedRemotePost('daily');
+    it('counts hashtags again only once a day, keeping them listed meanwhile', async () => {
+      await seedActor('daily', {});
+      await seedTagged('daily', tagOf('daily'));
       const start = Date.now();
-      expect((await buildAllSitemaps(start)).remote).toBeDefined();
+      expect((await buildAllSitemaps(start)).hashtags).toBeDefined();
 
       const later = await buildAllSitemaps(start + 7 * 60 * 60 * 1000);
-      expect(later.remote).toBeUndefined();
-      expect(await sitemapsOf('posts-01')).toContain(first.id);
-      expect(await sitemapsOf('profiles-01')).toContain(handleOf('daily'));
+      expect(later.hashtags).toBeUndefined();
+      expect(await sitemapsOf('hashtags')).toContain(tagOf('daily'));
 
-      expect((await buildAllSitemaps(start + 25 * 60 * 60 * 1000)).remote).toBeDefined();
+      expect((await buildAllSitemaps(start + 25 * 60 * 60 * 1000)).hashtags).toBeDefined();
     });
 
     it('lists a hashtag once five indexable posts carry it', async () => {
       await seedActor('tagger', {});
-      const enough = `${scope.name.replace(/[^a-z0-9]/g, '')}enough`;
-      const short = `${scope.name.replace(/[^a-z0-9]/g, '')}short`;
+      const enough = tagOf('enough');
+      const short = tagOf('short');
       for (let index = 0; index < 5; index += 1) {
         await seedRemotePost('tagger', { hashtags: index < 4 ? [enough, short] : [enough] });
       }
@@ -441,68 +487,25 @@ describe('SEO sitemaps', () => {
       expect(hashtags).not.toContain(short);
     });
 
-    it('leaves out a thin remote post and an empty remote profile', async () => {
-      await seedActor('terse', {});
-      await seedActor('described', { summary: 'Photos of the harbour' });
-      const short = { variants: [{ source: 'author' as const, text: 'good morning' }] };
-      const thin = await seedRemotePost('terse', { content: short });
-      const answered = await seedRemotePost('described', { content: short });
-      await getDb().update(posts).set({ statsCommentsCount: 1 }).where(eq(posts.id, answered.id));
-      const pictured = await seedRemotePost('described', {
-        content: { media: [{ id: 'harbour', type: 'image', alt: SUBSTANTIAL_TEXT }] },
-      });
-
-      await buildAllSitemaps();
-
-      const remotePosts = await sitemapsOf('posts-01');
-      expect(remotePosts).toContain(answered.id);
-      expect(remotePosts).toContain(pictured.id);
-      expect(remotePosts).not.toContain(thin.id);
-      // One post and no bio; two posts, but a bio.
-      const profiles = await sitemapsOf('profiles-01');
-      expect(profiles).toContain(`/@${handleOf('described')}<`);
-      expect(profiles).not.toContain(handleOf('terse'));
-    });
-
-    it('leaves out what is adult by its words, its tags or its newest posts', async () => {
-      await seedActor('clean', { summary: 'Draws birds' });
+    it('does not count what is adult by its account or its newest posts', async () => {
       await seedActor('promo', { summary: 'My OnlyFans is open' });
       await seedActor('mostly', { summary: 'Draws at night' });
       // Nothing but the handle says it.
       await seedActor('nsfwdrawings', { summary: 'Draws' });
-      const mixed = `${scope.name.replace(/[^a-z0-9]/g, '')}mixed`;
-      const clean: string[] = [];
-      for (let index = 0; index < 5; index += 1) {
-        clean.push((await seedRemotePost('clean', { hashtags: [mixed] })).id);
-      }
-      const said = await seedRemotePost('clean', {
-        content: { variants: [{ source: 'author', text: 'an NSFW drawing' }] },
-      });
-      const promo = await seedRemotePost('promo');
-      const handled = await seedRemotePost('nsfwdrawings');
-      // A clean post of an account that is mostly adult.
-      const inherited = await seedRemotePost('mostly');
-      // Three of the tag's eight newest posts, and all of this account's, are adult.
-      for (let index = 0; index < 3; index += 1) {
-        await seedRemotePost('mostly', { hashtags: [mixed], metadata: { isSensitive: true } });
+      await seedTagged('promo', tagOf('promo'));
+      await seedTagged('nsfwdrawings', tagOf('handled'));
+      // Clean posts of an account that is mostly adult.
+      await seedTagged('mostly', tagOf('inherited'));
+      for (let index = 0; index < 8; index += 1) {
+        await seedRemotePost('mostly', { metadata: { isSensitive: true } });
       }
 
       await buildAllSitemaps();
 
-      const remotePosts = await sitemapsOf('posts-01');
-      expect(remotePosts).toContain(clean[0]);
-      // An adult account's post is out too, whatever it says itself.
-      expect(remotePosts).not.toContain(promo.id);
-      expect(remotePosts).not.toContain(said.id);
-      const profiles = await sitemapsOf('profiles-01');
-      expect(profiles).toContain(`/@${handleOf('clean')}<`);
-      expect(profiles).not.toContain(handleOf('promo'));
-      expect(profiles).not.toContain(handleOf('mostly'));
-      expect(profiles).not.toContain(handleOf('nsfwdrawings'));
-      expect(remotePosts).not.toContain(handled.id);
-      expect(remotePosts).not.toContain(inherited.id);
       const hashtags = await sitemapsOf('hashtags');
-      expect(hashtags).not.toContain(mixed);
+      expect(hashtags).not.toContain(tagOf('promo'));
+      expect(hashtags).not.toContain(tagOf('handled'));
+      expect(hashtags).not.toContain(tagOf('inherited'));
     });
   });
 
@@ -672,7 +675,7 @@ describe('SEO sitemaps', () => {
     const { policy, ...earlier } = store.get(key) as { policy: number };
     store.set(key, earlier);
     expect(await sitemapsAreDue()).toBe(true);
-    expect((await buildAllSitemaps()).remote).toBeDefined();
+    expect((await buildAllSitemaps()).hashtags).toBeDefined();
   });
 
   it('still lists the profile of an author whose every post is behind a content warning', async () => {

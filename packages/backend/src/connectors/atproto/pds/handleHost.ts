@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import { handlePathSegment } from '@mention/shared-types/handle';
 import { handleOfHost } from './handles';
 import type { HandleHostAccount } from '../../../db/atproto/accountRepository';
 import { logger } from '../../../utils/logger';
@@ -62,7 +63,7 @@ export function blueskyHandleHost(options: BlueskyHandleHostOptions): RequestHan
           return;
         }
         const target = account
-          ? `${webOrigin}/@${encodeURIComponent(account.username)}`
+          ? `${webOrigin}/@${handlePathSegment(account.username)}`
           : `${webOrigin}/`;
         res.set('Cache-Control', `public, max-age=${ANSWER_MAX_AGE_SECONDS}`).redirect(301, target);
       },

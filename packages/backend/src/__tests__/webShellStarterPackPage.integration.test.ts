@@ -129,6 +129,27 @@ describe('webShell starter pack page (integration)', () => {
     });
   });
 
+  it("writes a federated account's address with its `@` literal, never `%40`", async () => {
+    summaries.mockResolvedValue(
+      new Map([
+        user(OWNER, 'nate@remote.example', 'Nate'),
+        user(MEMBERS[0], 'truthout.org@bsky.social', 'Truthout'),
+      ] as [string, unknown][]),
+    );
+
+    const res = await request(makeApp()).get(`/starter-packs/${packId}`).set('Host', host);
+
+    expect(res.text).not.toContain('%40');
+    expect(res.text).toContain('href="/@truthout.org@bsky.social"');
+    expect(res.text).toContain('href="/@nate@remote.example"');
+    expect(jsonLd(res.text)).toMatchObject({
+      author: { url: `${config.web.origin}/@nate@remote.example` },
+      mainEntity: {
+        itemListElement: [{ url: `${config.web.origin}/@truthout.org@bsky.social` }],
+      },
+    });
+  });
+
   it('answers the Bloom Worker with the same page as document parts', async () => {
     const res = await request(makeApp())
       .get(`/starter-packs/${packId}`)
