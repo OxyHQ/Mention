@@ -287,7 +287,7 @@ parameter's owner deleting it (the next release writes a new one everywhere).
   The backend believes `CF-IPCountry` only with it
   (`middleware/bloomEdgeIdentity.ts`), because the origin admits every Cloudflare
   customer's addresses. The script needs the CI token's Zone → Transform Rules:
-  Edit (oxy-infra `docs/infra-and-deploys.md`); without it the step changes
+  Edit (oxy-infra, "Cloudflare: the CI token"); without it the step changes
   nothing and warns, and the reader's country stays unknown. The rule is added to
   each zone's existing ruleset (POST, or a PATCH of its own rule), never a PUT
   over the zone's other rules. The parameter joins the task definition only once
