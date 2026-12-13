@@ -11,6 +11,7 @@ import type { RequestHandler } from 'express';
 import { logger } from '../../utils/logger';
 import { findAccountByHandle } from '../../db/atproto/accountRepository';
 import { blueskyHandleHost } from './pds/handleHost';
+import { tearDownAccount } from './pds/accountLifecycle';
 import {
   deleteFollow,
   upsertOutboundAcceptedSubscription,
@@ -105,6 +106,15 @@ class AtprotoConnector implements NetworkConnector<PostContent> {
    */
   handleHost(webOrigin: string): RequestHandler {
     return blueskyHandleHost({ findAccount: findAccountByHandle, webOrigin });
+  }
+
+  /**
+   * Sharing was turned off: deactivate the user's own Bluesky account and delete
+   * its repository (docs/bluesky-native.md#the-toggle). Idempotent; nothing for
+   * a user who was never enrolled.
+   */
+  tearDownLocalAccount(oxyUserId: string): Promise<void> {
+    return tearDownAccount(oxyUserId);
   }
 
   /** Deliver a local domain event. */

@@ -31,7 +31,18 @@ describe('blueskyHandleHost', () => {
     expect(res.headers['cache-control']).toBe('public, max-age=300');
   });
 
-  it('answers 404 while the account is not active or has no DID', async () => {
+  it('answers a provisioning account that has its DID, so the PDS can verify the handle', async () => {
+    const { app } = appWith({
+      'new.mention.earth': { did: DID, username: 'new', status: 'provisioning' },
+    });
+    const res = await request(app)
+      .get('/.well-known/atproto-did')
+      .set('Host', 'new.mention.earth')
+      .expect(200);
+    expect(res.text).toBe(DID);
+  });
+
+  it('answers 404 without a DID or while deactivated', async () => {
     const { app } = appWith({
       'p.mention.earth': { did: null, username: 'p', status: 'provisioning' },
       'd.mention.earth': { did: DID, username: 'd', status: 'deactivated' },

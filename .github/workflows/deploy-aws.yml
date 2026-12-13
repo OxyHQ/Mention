@@ -336,6 +336,10 @@ jobs:
           # BLOOM_EDGE_KEY: shared with the Bloom web app's edge Worker (the step above puts the same
           # value on it), so the backend trusts the reader's address and the edge's bot verdict only
           # from that Worker (middleware/bloomEdgeIdentity.ts).
+          #
+          # ATPROTO_PDS_ADMIN_PASSWORD: the admin password of Mention's own Bluesky PDS, the SAME
+          # parameter the PDS reads (oxy-infra mention-pds.tf, runbook 77). Written by oxy-infra's
+          # `Mention Bluesky edge setup` workflow (2026-12-13) before this line was.
           TASK_SECRET_OVERRIDES_JSON: >-
             {"MENTION_MCP_JWT_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/MENTION_MCP_JWT_SECRET",
              "DATABASE_URL":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/DATABASE_URL",
@@ -345,7 +349,8 @@ jobs:
              "META_IG_BUSINESS_ACCOUNT_ID":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_IG_BUSINESS_ACCOUNT_ID",
              "CLOUDFLARE_PURGE_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CLOUDFLARE_PURGE_TOKEN",
              "INDEXNOW_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/INDEXNOW_KEY",
-             "BLOOM_EDGE_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BLOOM_EDGE_KEY"}
+             "BLOOM_EDGE_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BLOOM_EDGE_KEY",
+             "ATPROTO_PDS_ADMIN_PASSWORD":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention-pds/PDS_ADMIN_PASSWORD"}
           # Provider credentials never enter this task, and neither does a
           # routing input: Mention asks Kaana for the `instant` power level, a
           # code constant (utils/inference.ts), and Oxy's grant decides the rest.

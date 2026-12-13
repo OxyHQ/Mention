@@ -158,7 +158,8 @@ jobs:
              "META_IG_BUSINESS_ACCOUNT_ID":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/META_IG_BUSINESS_ACCOUNT_ID",
              "CLOUDFLARE_PURGE_TOKEN":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/CLOUDFLARE_PURGE_TOKEN",
              "INDEXNOW_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/INDEXNOW_KEY",
-             "BLOOM_EDGE_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BLOOM_EDGE_KEY"}
+             "BLOOM_EDGE_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BLOOM_EDGE_KEY",
+             "ATPROTO_PDS_ADMIN_PASSWORD":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention-pds/PDS_ADMIN_PASSWORD"}
           # Same as deploy-aws.yml: the environment is NODE_ENV and the secrets above;
           # the removals carry every name that left.
           ORIGIN_COUNTRY_KEY_BOUND: ${{ steps.origin_country.outputs.bound }}

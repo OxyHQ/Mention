@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   deliverToFollowers: vi.fn(),
   serviceRequest: vi.fn(),
   getFediverseSharingStateById: vi.fn(),
+  tearDownLocalAccount: vi.fn(),
 }));
 
 vi.mock('../../../connectors/activitypub/delivery.service', () => ({
@@ -39,6 +40,10 @@ vi.mock('../../../connectors/activitypub/delivery.service', () => ({
 
 vi.mock('../../../services/federation/fediverseSharing', () => ({
   getFediverseSharingStateById: (...args: unknown[]) => mocks.getFediverseSharingStateById(...args),
+}));
+
+vi.mock('../../../connectors/atproto/AtprotoConnector', () => ({
+  atprotoConnector: { tearDownLocalAccount: mocks.tearDownLocalAccount },
 }));
 
 vi.mock('../../../utils/oxyHelpers', () => ({
@@ -99,6 +104,7 @@ beforeEach(async () => {
   await clearFederationScope(scope);
   mocks.deliverToFollowers.mockResolvedValue(undefined);
   mocks.serviceRequest.mockResolvedValue(undefined);
+  mocks.tearDownLocalAccount.mockResolvedValue(undefined);
   // Every test in this file simulates the job running because sharing is
   // (still) OFF — the "spurious-queue guard" describe block below exercises
   // the other tri-state outcomes explicitly.
@@ -167,6 +173,26 @@ describe('runSharingCleanup — spurious-queue guard (tri-state)', () => {
 
     expect(mocks.deliverToFollowers).not.toHaveBeenCalled();
     expect(await survivingActorUris()).toEqual([ACTOR_URI_1]);
+  });
+});
+
+describe('runSharingCleanup — the Bluesky account', () => {
+  it('deletes the Bluesky account once sharing is confirmed off, even with no fediverse followers', async () => {
+    await runSharingCleanup(OXY_USER_ID, USERNAME);
+    expect(mocks.tearDownLocalAccount).toHaveBeenCalledWith(OXY_USER_ID);
+  });
+
+  it('leaves it alone when the job was spurious or Oxy cannot say', async () => {
+    mocks.getFediverseSharingStateById.mockResolvedValue('enabled');
+    await runSharingCleanup(OXY_USER_ID, USERNAME);
+    mocks.getFediverseSharingStateById.mockResolvedValue('unavailable');
+    await expect(runSharingCleanup(OXY_USER_ID, USERNAME)).rejects.toThrow(/unavailable/i);
+    expect(mocks.tearDownLocalAccount).not.toHaveBeenCalled();
+  });
+
+  it('fails the job, for a retry, when the PDS refuses', async () => {
+    mocks.tearDownLocalAccount.mockRejectedValue(new Error('pds down'));
+    await expect(runSharingCleanup(OXY_USER_ID, USERNAME)).rejects.toThrow('pds down');
   });
 });
 

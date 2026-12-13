@@ -11,6 +11,7 @@ describe('the environment the backend reads', () => {
     expect([...RUNTIME_ENVIRONMENT_KEYS].sort()).toEqual(
       [
         'ACTOR_DOMAIN',
+        'ATPROTO_PDS_ADMIN_PASSWORD',
         'BLOOM_EDGE_KEY',
         'BOOST_PEABLE_WEBHOOK_SECRET',
         'CLOUDFLARE_PURGE_TOKEN',
