@@ -26,6 +26,13 @@ export const FILM_LICENSES = {
     allowsDerivatives: true,
     shareAlike: true,
   },
+  'CC-BY-NC-ND-3.0': {
+    name: 'CC BY-NC-ND 3.0',
+    url: 'https://creativecommons.org/licenses/by-nc-nd/3.0/',
+    allowsCommercial: false,
+    allowsDerivatives: false,
+    shareAlike: false,
+  },
   'CC-BY-NC-SA-4.0': {
     name: 'CC BY-NC-SA 4.0',
     url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',

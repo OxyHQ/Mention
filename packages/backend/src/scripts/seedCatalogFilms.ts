@@ -125,11 +125,14 @@ export function cropFilter(ratio: number, centerX = 0.5): string {
   return `crop=${w}:${h}:${x}:(ih-${h})/2`;
 }
 
-/** The film's artwork and preview, cut from its file into `dir`. */
+/** Frames scaled to the catalog's width, never above the film's own. */
+const scaleTo = (width: number) => `scale=min(${width}\\,iw):-2`;
+
+/** The film's artwork and preview, cut from its file into `dir`. A film with no `trailer` gets no preview. */
 async function cutArtwork(source: string, dir: string, film: CatalogFilmDefinition) {
   const backdrop = join(dir, `${film.slug}-backdrop.jpg`);
   const poster = join(dir, `${film.slug}-poster.jpg`);
-  const trailer = join(dir, `${film.slug}-preview.mp4`);
+  const trailer = film.trailer ? join(dir, `${film.slug}-preview.mp4`) : undefined;
   const frame = (at: number, filter: string, out: string) =>
     run('ffmpeg', [
       '-nostdin',
@@ -152,10 +155,11 @@ async function cutArtwork(source: string, dir: string, film: CatalogFilmDefiniti
     ]);
   await frame(
     film.backdrop.at,
-    `${cropFilter(16 / 9, film.backdrop.centerX)},scale=1920:-2`,
+    `${cropFilter(16 / 9, film.backdrop.centerX)},${scaleTo(1920)}`,
     backdrop,
   );
-  await frame(film.poster.at, `${cropFilter(2 / 3, film.poster.centerX)},scale=1000:-2`, poster);
+  await frame(film.poster.at, `${cropFilter(2 / 3, film.poster.centerX)},${scaleTo(1000)}`, poster);
+  if (!film.trailer || !trailer) return { backdrop, poster };
   // Muted (it plays on hover), H.264 so every browser and TV plays it, its start fast.
   await run('ffmpeg', [
     '-nostdin',
@@ -169,7 +173,7 @@ async function cutArtwork(source: string, dir: string, film: CatalogFilmDefiniti
     source,
     '-an',
     '-vf',
-    `${cropFilter(16 / 9)},scale=1280:-2`,
+    `${cropFilter(16 / 9)},${scaleTo(1280)}`,
     '-c:v',
     'libx264',
     '-preset',
@@ -407,7 +411,7 @@ async function createFilm(
     const [posterFacts, backdropFacts, trailerFacts] = await Promise.all([
       probe(art.poster).catch(() => undefined),
       probe(art.backdrop).catch(() => undefined),
-      probe(art.trailer),
+      art.trailer ? probe(art.trailer) : undefined,
     ]);
     // One upload at a time: the feature is gigabytes.
     const files: FilmFiles = {
@@ -421,11 +425,15 @@ async function createFilm(
         id: await store(accountId, art.backdrop, 'image/jpeg', operatorId),
         ...backdropFacts,
       },
-      trailer: {
-        id: await store(accountId, art.trailer, 'video/mp4', operatorId),
-        ...trailerFacts,
-        mime: 'video/mp4',
-      },
+      ...(art.trailer
+        ? {
+            trailer: {
+              id: await store(accountId, art.trailer, 'video/mp4', operatorId),
+              ...trailerFacts,
+              mime: 'video/mp4',
+            },
+          }
+        : {}),
     };
     return await writeFilmPost(film, accountId, files);
   } finally {

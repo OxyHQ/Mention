@@ -95,7 +95,7 @@ official YouTube upload (CC BY 3.0, recorded in the film's rights notes).
 ## Licences
 
 A film states its `licenseId` (`services/watch/filmLicense.ts`: `CC-BY-4.0`, `CC-BY-3.0`,
-`CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `CC0-1.0`, `PDM`, `custom`); the block's `license_name`,
+`CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `CC-BY-NC-ND-3.0`, `CC0-1.0`, `PDM`, `custom`); the block's `license_name`,
 `license_url`, `allows_commercial`, `allows_derivatives` and `share_alike` come from that one table,
 with `source_url`, `attribution_text`, `rights_holder` and `age_rating`. A written permission
 (`permission_doc_url`, `permission_scope`: `ads`, `paid`, `derivatives`) is set on the row itself,
@@ -107,6 +107,9 @@ never in code, and is never served by the API, the page or its JSON-LD.
   locked film; else commercial use, or a written permission whose scope names that kind.
 
 ## Artwork
+
+A NoDerivatives film has no preview clip, no subtitles or logo of Mention's, and is hosted whole at its own
+resolution. An adults-only film (`ageRating`) plays nothing on its page until the reader reveals it.
 
 Two layers, nothing baked into an image: the card art (`card_landscape_file_id` 16:9 for rows and the
 hero, `card_portrait_file_id` 2:3), text-free frames of the film, with the transparent title logo drawn
