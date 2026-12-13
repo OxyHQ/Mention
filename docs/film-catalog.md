@@ -80,14 +80,17 @@ focused (a TV's D-pad too), its backdrop until it starts.
 
 ## Subtitles
 
-A film's tracks are `post_films.subtitles` (one per language: its WebVTT, its credit, the page it comes
-from and its license), written by the seed from the film's definition: Wikimedia Commons TimedText
-pages are fetched and converted from SRT, a producer's own tracks are kept with the code
-(`services/watch/subtitles/`). One source per language. Mention serves each at
+A film's tracks are `post_films.subtitles` (one per language, by its BCP 47 tag: its WebVTT, its
+credit, the page it comes from and its license), written by the seed from the film's definition. Only
+official tracks, never machine or our own translations: Wikimedia Commons TimedText pages and a
+publisher's own SRT are fetched and converted (a cue giving a person's email address is left out), a
+producer's tracks may be kept with the code (`services/watch/subtitles/`). A NoDerivatives film takes
+only tracks its rights holders publish. Mention serves each at
 `https://mention.org/watch/<slug>/subtitles/<lang>.vtt` (`text/vtt`, same origin as the player), and
-the app hands them to Bloom's player (`Video.captions`: the CC button and the Captions menu). Beside
-the player each source is credited once with its languages and a link: a Commons track to its own
-TimedText page ("Wikimedia Commons contributors, CC BY-SA"), the producer's tracks to their upload.
+the app hands them to Bloom's player (`Video.captions`: the CC button and the Captions menu). The
+catalog's reads leave the tracks' text out. Beside the player each source is credited once with its
+languages and a link: a Commons file's page ("Wikimedia Commons contributors, CC BY-SA"), the
+publisher's page, the producer's upload.
 
 Pendatang: en, ms, zh-Hans, zh-Hant, it, yue from Commons; es, ta, id, ja from Kuman Pictures'
 official YouTube upload (CC BY 3.0, recorded in the film's rights notes).

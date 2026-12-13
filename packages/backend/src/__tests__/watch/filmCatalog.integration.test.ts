@@ -5,6 +5,7 @@ import { deletePostRecord, insertPostRecord } from '../../db/posts/postRepositor
 import { postFilms } from '../../db/schema/films';
 import { eq } from 'drizzle-orm';
 import {
+  filmSubtitle,
   publishedFilm,
   publishedFilmSlugOfPost,
   toCatalogFilmDetail,
@@ -50,6 +51,15 @@ beforeAll(async () => {
       rightsLicensor: 'Licensor',
       rightsLicense: 'CC BY 4.0',
       catalogStatus: 'published',
+      subtitles: ['en', 'zh-Hans'].map((language) => ({
+        language,
+        label: language,
+        vtt: `WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n${language}\n`,
+        credit: 'Someone',
+        creditUrl: 'https://example.org/subtitles',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      })),
     });
 });
 
@@ -83,6 +93,14 @@ describe('a catalog film, stored', () => {
         .set({ catalogStatus: 'published' })
         .where(eq(postFilms.postId, postId));
     }
+  });
+
+  it('lists its subtitle tracks in order without their text, which each track’s address serves', async () => {
+    const entry = await publishedFilm('test-film');
+    expect(entry?.film.subtitles?.map((track) => track.language)).toEqual(['en', 'zh-Hans']);
+    expect(entry?.film.subtitles?.[0]).not.toHaveProperty('vtt');
+    expect(await filmSubtitle('test-film', 'ZH-HANS')).toContain('zh-Hans');
+    expect(await filmSubtitle('test-film', 'fr')).toBeNull();
   });
 
   it('cannot be marked to federate', async () => {

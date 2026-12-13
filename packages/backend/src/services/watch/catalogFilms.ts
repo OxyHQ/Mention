@@ -66,6 +66,14 @@ export interface CatalogFilmDefinition {
 export type FilmSubtitleDefinition = { language: string; label: string } & (
   | { source: 'commons'; file: string; code: string }
   | {
+      /** An SRT the publisher serves at its own address. */
+      source: 'url';
+      url: string;
+      credit: string;
+      creditUrl: string;
+      license: { name: string; url: string };
+    }
+  | {
       source: 'producer';
       credit: string;
       creditUrl: string;
@@ -97,16 +105,41 @@ const commons = (
   file = PENDATANG_COMMONS_FILE,
 ): FilmSubtitleDefinition => ({ language, label, source: 'commons', file, code });
 
-/** The subtitles the Dominion team publishes (`subtitles/dominionTeam.json`); no license of their own is stated. */
+/** A language's own name, as the player's menu lists it. */
+const languageName = (tag: string): string => {
+  const name = new Intl.DisplayNames([tag], { type: 'language' }).of(tag) ?? tag;
+  return name.charAt(0).toLocaleUpperCase(tag) + name.slice(1);
+};
+
+/** Commons' TimedText tracks of a file, by their page codes (their tag is the code's BCP 47 form). */
+const commonsTracks = (file: string, codes: string): FilmSubtitleDefinition[] =>
+  codes.split(' ').map((code) => {
+    const [language = code] = Intl.getCanonicalLocales(code);
+    return commons(language, languageName(language), code, file);
+  });
+
+/** The files the Dominion team publishes (one per language); no license of their own is stated. */
 const DOMINION_SUBTITLES = 'https://www.dominionmovement.com/subtitles';
-const dominion = (language: string, label: string, credit: string): FilmSubtitleDefinition => ({
-  language,
-  label,
-  source: 'producer',
-  credit,
-  creditUrl: DOMINION_SUBTITLES,
-  license: { name: 'Dominion team download', url: DOMINION_SUBTITLES },
-});
+const DOMINION_TRACKS: FilmSubtitleDefinition[] = (
+  'ar:Arabic bs:Bosnian bg:Bulgarian ca:Catalan zh-Hans:Chinese zh-Hant:Chinese_traditional hr:Croatian ' +
+  'cs:Czech da:Danish nl:Dutch en:English fi:Finnish_w_quotes fr:French de:German el:Greek he:Hebrew ' +
+  'hu:Hungarian is:Icelandic it:Italian ja:Japanese ko:Korean lt:Lithuanian no:Norwegian fa:Persian ' +
+  'pl:Polish pt:Portuguese pt-PT:Portuguese_Portugal ro:Romanian ru:Russian sk:Slovak sl:Slovenian ' +
+  'es:Spanish_LatinAmerica es-ES:Spanish_Spain sv:Swedish th:Thai tr:Turkish vi:Vietnamese'
+)
+  .split(' ')
+  .map((entry) => {
+    const [language = '', file = ''] = entry.split(':');
+    return {
+      language,
+      label: languageName(language),
+      source: 'url',
+      url: `https://www.dominionmovement.com/downloads/subtitles/Dominion.${file}.srt`,
+      credit: 'Dominion volunteer translators',
+      creditUrl: DOMINION_SUBTITLES,
+      license: { name: 'Dominion team download', url: DOMINION_SUBTITLES },
+    };
+  });
 
 /** A Commons video and Wikimedia's 1080p transcode of it. */
 const commons1080p = (path: string, file: string) => ({
@@ -266,10 +299,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 4280 },
     poster: { at: 100, centerX: 0.62 },
     trailer: { at: 128, seconds: 15 },
-    subtitles: [
-      dominion('en', 'English', 'The Dominion team'),
-      dominion('es', 'Español', 'Spanish subtitles: Dominion volunteer translators'),
-    ],
+    subtitles: DOMINION_TRACKS,
   },
   {
     slug: 'paywall',
@@ -320,8 +350,12 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     genres: ['animation'],
     credit: '© Blender Foundation | cloud.blender.org/spring',
     notes:
-      'CC BY 4.0, https://studio.blender.org/projects/spring/pages/about/ (attribution "© Blender Foundation | cloud.blender.org/spring"). No dialogue, so no subtitles. File: Wikimedia\'s 1080p transcode of https://commons.wikimedia.org/wiki/File:Spring_-_Blender_Open_Movie.webm (license reviewed).',
+      'CC BY 4.0, https://studio.blender.org/projects/spring/pages/about/ (attribution "© Blender Foundation | cloud.blender.org/spring"). No dialogue; subtitles (titles and credits) from Commons TimedText (CC BY-SA 4.0). File: Wikimedia\'s 1080p transcode of https://commons.wikimedia.org/wiki/File:Spring_-_Blender_Open_Movie.webm (license reviewed).',
     download: commons1080p('a/a5', 'Spring_-_Blender_Open_Movie.webm'),
+    subtitles: commonsTracks(
+      'Spring_-_Blender_Open_Movie.webm',
+      'ar cs en es es-419 fa fr hi hr hu id it ja ka ko lt nl pl pt pt-br ro sr tr vi zh-cn zh-tw',
+    ),
     backdrop: { at: 232, centerX: 0.55 },
     poster: { at: 324, centerX: 0.62 },
     trailer: { at: 228, seconds: 15 },
@@ -373,10 +407,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 188 },
     poster: { at: 214, centerX: 0.52 },
     trailer: { at: 205, seconds: 15 },
-    subtitles: [
-      commons('en', 'English', 'en', 'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm'),
-      commons('es', 'Español', 'es', 'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm'),
-    ],
+    subtitles: commonsTracks(
+      'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm',
+      'bn de en es fa hu id it pt ru su',
+    ),
   }),
   blender({
     slug: 'charge',
@@ -399,10 +433,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 26 },
     poster: { at: 120, centerX: 0.47 },
     trailer: { at: 85, seconds: 15 },
-    subtitles: [
-      commons('en', 'English', 'en', 'Charge_-_Blender_Open_Movie-full_movie.webm'),
-      commons('es', 'Español', 'es', 'Charge_-_Blender_Open_Movie-full_movie.webm'),
-    ],
+    subtitles: commonsTracks(
+      'Charge_-_Blender_Open_Movie-full_movie.webm',
+      'az bg de el en es fi fr hi hu id is it ja nl pl ro ru sk sr ta te tr uk ur',
+    ),
   }),
   blender({
     slug: 'wing-it',
@@ -520,7 +554,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
         'https://commons.wikimedia.org/wiki/File:The_Color_of_Space_-_A_NASA_Documentary_Showcasing_the_Stories_of_Black_Astronauts.webm',
       licensor: 'NASA',
       notes:
-        'Public domain: {{PD-USGov-NASA}} with a license review on the Wikimedia Commons file page; source https://plus.nasa.gov/video/the-color-of-space-a-nasa-documentary-showcasing-the-stories-of-black-astronauts/. File: the Commons original (1920x1080 VP9). No subtitles published with it. All ages: content-based (interviews; Oxy editorial). The NASA insignia is not used in the artwork as a mark.',
+        'Public domain: {{PD-USGov-NASA}} with a license review on the Wikimedia Commons file page; source https://plus.nasa.gov/video/the-color-of-space-a-nasa-documentary-showcasing-the-stories-of-black-astronauts/. File: the Commons original (1920x1080 VP9). English captions: the SRT NASA publishes on images.nasa.gov. All ages: content-based (interviews; Oxy editorial). The NASA insignia is not used in the artwork as a mark.',
     },
     allowedCountries: null,
     featuredRank: null,
@@ -528,6 +562,20 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       url: 'https://upload.wikimedia.org/wikipedia/commons/e/e8/The_Color_of_Space_-_A_NASA_Documentary_Showcasing_the_Stories_of_Black_Astronauts.webm',
       mime: 'video/webm',
     },
+    subtitles: [
+      {
+        language: 'en',
+        label: 'English',
+        source: 'url',
+        url: 'https://images-assets.nasa.gov/video/NHQ_2022_0619_The%20Color%20of%20Space%20%20Stories%20of%20Inspiration%20from%20Black%20NASA%20Astronauts/NHQ_2022_0619_The%20Color%20of%20Space%20%20Stories%20of%20Inspiration%20from%20Black%20NASA%20Astronauts.srt',
+        credit: 'NASA, public domain',
+        creditUrl: 'https://images.nasa.gov/',
+        license: {
+          name: 'Public domain (NASA)',
+          url: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
+        },
+      },
+    ],
     backdrop: { at: 1030 },
     poster: { at: 1263 },
     trailer: { at: 1018, seconds: 15 },
@@ -550,7 +598,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     genres: ['animation'],
     licenseId: 'CC-BY-4.0',
     ageRating: '13',
-    attribution: `Sol Levante (2020), directed by Akira Saitoh, animated by Production I.G, © Netflix. Licensed under CC BY 4.0. ${RE_ENCODED}`,
+    attribution: `Sol Levante (2020), directed by Akira Saitoh, animated by Production I.G, © Netflix. Licensed under CC BY 4.0. $RE_ENCODED`,
     rights: {
       sourceUrl: 'https://sites.google.com/netflix.com/opencontent',
       licensor: 'Netflix',

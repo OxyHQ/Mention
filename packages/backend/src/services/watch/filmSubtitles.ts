@@ -11,3 +11,12 @@ export function srtToVtt(srt: string): string {
     .trim();
   return `WEBVTT\n\n${body.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')}\n`;
 }
+
+/** An SRT without the cues that give a person's email address (a translator's contact line). */
+export function withoutContactCues(srt: string): string {
+  return srt
+    .replace(/\r/g, '')
+    .split(/\n{2,}/)
+    .filter((cue) => !/\S+@\S+\.\S+/.test(cue))
+    .join('\n\n');
+}
