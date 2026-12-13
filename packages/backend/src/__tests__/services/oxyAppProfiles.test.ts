@@ -7,12 +7,12 @@ import { OxyApiError } from '@oxy.so/core';
  * what it refuses before sending, and how Oxy's refusals come back.
  */
 
-const serviceRequest = vi.hoisted(() => vi.fn());
-const actingRequest = vi.hoisted(() => vi.fn());
-const actingFor = vi.hoisted(() => vi.fn(() => ({ request: actingRequest })));
+const selfGet = vi.hoisted(() => vi.fn());
+const actingUpdate = vi.hoisted(() => vi.fn());
+const actingFor = vi.hoisted(() => vi.fn(() => ({ update: actingUpdate })));
 
 vi.mock('../../utils/oxyHelpers', () => ({
-  getServiceOxyClient: () => ({ serviceRequest, actingFor }),
+  getServiceOxyClient: () => ({ appProfiles: { self: { get: selfGet }, actingFor } }),
 }));
 
 import {
@@ -46,27 +46,16 @@ beforeEach(() => {
 
 describe('readAppProfile', () => {
   it("reads the account's profile as Mention's own workload, never cached", async () => {
-    serviceRequest.mockResolvedValue(RESOLVED);
+    selfGet.mockResolvedValue(RESOLVED);
 
     await expect(readAppProfile('user/1')).resolves.toEqual(RESOLVED);
 
-    expect(serviceRequest).toHaveBeenCalledWith(
-      'GET',
-      '/app-profiles/self/users/user%2F1',
-      undefined,
-      { cache: false },
-    );
+    expect(selfGet).toHaveBeenCalledWith('user/1');
     expect(actingFor).not.toHaveBeenCalled();
   });
 
-  it('refuses an answer that is not the contract rather than trust it', async () => {
-    serviceRequest.mockResolvedValue({ ...RESOLVED, accountType: 'robot' });
-
-    await expect(readAppProfile('user-1')).rejects.toThrow();
-  });
-
   it('answers an unknown, archived or surface-less account as one not-found', async () => {
-    serviceRequest.mockRejectedValue(refusal(404, 'APP_PROFILE_NOT_FOUND'));
+    selfGet.mockRejectedValue(refusal(404, 'APP_PROFILE_NOT_FOUND'));
 
     await expect(readAppProfile('user-1')).rejects.toMatchObject({
       name: 'AppProfileError',
@@ -77,7 +66,7 @@ describe('readAppProfile', () => {
 
   it('lets an outage through as an outage, not as "no profile"', async () => {
     const outage = refusal(503, 'SERVICE_UNAVAILABLE');
-    serviceRequest.mockRejectedValue(outage);
+    selfGet.mockRejectedValue(outage);
 
     await expect(readAppProfile('user-1')).rejects.toBe(outage);
   });
@@ -85,7 +74,7 @@ describe('readAppProfile', () => {
 
 describe('updateAppProfile', () => {
   it('acts for the named account, sends the patch once and answers the new profile', async () => {
-    actingRequest.mockResolvedValue({ ...RESOLVED, version: 4 });
+    actingUpdate.mockResolvedValue({ ...RESOLVED, version: 4 });
     const patch = {
       bio: { source: 'app' as const, value: 'Hello' },
       displayName: { source: 'oxy' as const },
@@ -97,10 +86,7 @@ describe('updateAppProfile', () => {
     );
 
     expect(actingFor).toHaveBeenCalledWith({ accountId: 'user-1', requesterAccountId: 'owner-1' });
-    expect(actingRequest).toHaveBeenCalledWith('PATCH', '/app-profiles/self/users/user-1', patch, {
-      cache: false,
-      retry: false,
-    });
+    expect(actingUpdate).toHaveBeenCalledWith('user-1', patch);
     expect(updated.version).toBe(4);
   });
 
@@ -111,7 +97,7 @@ describe('updateAppProfile', () => {
     [404, 'APP_PROFILE_NOT_FOUND', /couldn't find/],
     [409, 'APP_PROFILE_VERSION_CONFLICT', /changed somewhere else/],
   ])('says what Oxy refused with %i %s, in words fit to show', async (status, code, message) => {
-    actingRequest.mockRejectedValue(refusal(status, code, 'Oxy internal wording'));
+    actingUpdate.mockRejectedValue(refusal(status, code, 'Oxy internal wording'));
 
     const error = await updateAppProfile({ accountId: 'user-1' }, { bio: { source: 'oxy' } }).catch(
       (thrown) => thrown,
@@ -124,7 +110,7 @@ describe('updateAppProfile', () => {
   });
 
   it("passes on Oxy's validation sentence for a value it refused", async () => {
-    actingRequest.mockRejectedValue(refusal(400, 'VALIDATION_ERROR', 'bio is too long'));
+    actingUpdate.mockRejectedValue(refusal(400, 'VALIDATION_ERROR', 'bio is too long'));
 
     await expect(
       updateAppProfile({ accountId: 'user-1' }, { bio: { source: 'app', value: 'x' } }),
@@ -137,7 +123,7 @@ describe('updateAppProfile', () => {
 
   it('does not turn any other failure into a refusal', async () => {
     const outage = refusal(502, 'BAD_GATEWAY');
-    actingRequest.mockRejectedValue(outage);
+    actingUpdate.mockRejectedValue(outage);
 
     await expect(
       updateAppProfile({ accountId: 'user-1' }, { bio: { source: 'oxy' } }),

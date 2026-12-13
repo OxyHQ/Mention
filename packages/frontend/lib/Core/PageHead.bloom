@@ -120,11 +120,13 @@ let organizationKinds: Set<String> = ["organization", "bot", "channel", "communi
 
 /// The schema.org type of a profile's main entity (the backend's `schemaOrgProfileType`): an account from another server is a
 /// `Person` whatever its kind; a local one is an `Organization` when its page is a publication (`publication`), when it is a
-/// brand (Oxy's handles, a verified project) or an organization, bot, channel or community; anyone else a `Person`.
-public func profileSchemaType(username: String, kind: String? = none, verified: Bool = false, publication: Bool = false) -> String {
+/// brand (Oxy's handles, a verified project), what Oxy says the account is (`accountType`: `organization` or `person`) when the page has
+/// it, else its kind (an organization, bot, channel or community); anyone else a `Person`.
+public func profileSchemaType(username: String, kind: String? = none, verified: Bool = false, publication: Bool = false, accountType: String? = none) -> String {
   if kind == "project" && verified { return "Organization" }
   if username.contains("@") { return "Person" }
   if publication || brandHandles.contains(username.lowercased()) { return "Organization" }
+  if let known = accountType { return known == "organization" ? "Organization" : "Person" }
   if let known = kind { return organizationKinds.contains(known) ? "Organization" : "Person" }
   return "Person"
 }
@@ -182,6 +184,7 @@ public func profilePageHead(
   kind: String? = none,
   verified: Bool = false,
   publication: Bool = false,
+  accountType: String? = none,
 ) -> DocumentHead {
   var username = handle
   while username.hasPrefix("@") { username = String(username.dropFirst()) }
@@ -197,7 +200,7 @@ public func profilePageHead(
   let description = visibility == "public" && !words.isEmpty ? words : generated
   let indexed = root && robots == "index,follow"
   let canonical = profileCanonical(username)
-  let type = profileSchemaType(username: username, kind: kind, verified: verified, publication: publication)
+  let type = profileSchemaType(username: username, kind: kind, verified: verified, publication: publication, accountType: accountType)
   return DocumentHead(
     title: title,
     description: description,

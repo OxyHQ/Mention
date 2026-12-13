@@ -296,6 +296,7 @@ public struct ProfileScreen: View {
       kind: account.kind,
       verified: account.verified ?? false,
       publication: publication(),
+      accountType: account.accountType,
     )
   }
 

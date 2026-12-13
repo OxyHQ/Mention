@@ -104,6 +104,11 @@ test("an indexed page carries the backend's structured data; a page that is not 
   #expect(profileSchemaType(username: "nate", kind: "personal") == "Person")
   #expect(profileSchemaType(username: "ana@remote.example", kind: "organization", publication: true) == "Person")
   #expect(profileSchemaType(username: "maker", kind: "project", verified: true) == "Organization")
+  // What Oxy says the account is decides over its kind; a remote account stays a Person.
+  #expect(profileSchemaType(username: "acme", accountType: "organization") == "Organization")
+  #expect(profileSchemaType(username: "nate", kind: "organization", accountType: "person") == "Person")
+  #expect(profileSchemaType(username: "ana@remote.example", accountType: "organization") == "Person")
+  #expect(profilePageHead(handle: "acme", name: "Acme", bio: none, visibility: "public", searchEngineIndexing: true, accountType: "organization").structuredData?.contains("\"@type\":\"Organization\"") == true)
   // Not indexed: a tab, a profile kept to followers, a post, an app page.
   #expect(profilePageHead(handle: "nate", name: "Nate", bio: none, visibility: "public", searchEngineIndexing: true, tab: "media").structuredData == none)
   #expect(profilePageHead(handle: "b", name: "B", bio: "x", visibility: "followers_only", searchEngineIndexing: true).structuredData == none)

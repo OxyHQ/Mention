@@ -28,14 +28,12 @@ const {
 }));
 
 // `serviceRequest` is the profile resolution (`/profiles/resolve`); the read of
-// Mention's own override of a local account (`/app-profiles/self/...`) is its own
+// Mention's own override of a local account (`oxy.appProfiles.self.get`) is its own
 // mock, so these tests count the resolutions they were written about.
 vi.mock('../../utils/oxyHelpers', () => ({
   getServiceOxyClient: () => ({
-    serviceRequest: (method: string, path: string, ...rest: unknown[]) =>
-      path.startsWith('/app-profiles/')
-        ? appProfileRequest(method, path, ...rest)
-        : serviceRequest(method, path, ...rest),
+    serviceRequest,
+    appProfiles: { self: { get: appProfileRequest } },
   }),
   callerOxyUser,
 }));
@@ -469,12 +467,7 @@ describe("GET /profile/by-handle shows Mention's own profile of a local account"
 
     const res = await get('alice').expect(200);
 
-    expect(appProfileRequest).toHaveBeenCalledWith(
-      'GET',
-      '/app-profiles/self/users/local-alice',
-      undefined,
-      { cache: false },
-    );
+    expect(appProfileRequest).toHaveBeenCalledWith('local-alice');
     expect(res.body.profile).toMatchObject({
       accountType: 'organization',
       name: { displayName: 'Alice at Mention' },

@@ -22,7 +22,13 @@ vi.mock('../../utils/oxyHelpers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../utils/oxyHelpers')>()),
   getServiceOxyClient: () =>
     clientShape.supportsEvents
-      ? { accountEvents: { verify: verifyAccountEvent, list: listAccountEvents } }
+      ? {
+          accountEvents: {
+            verify: verifyAccountEvent,
+            verifyEvent: verifyAccountEvent,
+            list: listAccountEvents,
+          },
+        }
       : { users: { get: vi.fn() } },
 }));
 vi.mock('../../queue/producers', async (importOriginal) => ({

@@ -17,27 +17,16 @@ import type {
   OxyAccountEvent,
   OxyAccountEventFeedItem,
   OxyAccountEventFeedPage,
+  OxyProfileUpdatedEvent,
 } from '@oxy.so/core/server';
 import { getServiceOxyClient } from '../../../utils/oxyHelpers';
 
-export type { OxyAccountEvent, OxyAccountEventFeedItem, OxyAccountEventFeedPage };
-
-/**
- * A verified `profile.updated` event (OxyHQ/oxy docs/identity/account-events.md): the
- * profile Mention shows for `userId` changed in `fields`. A notice, not a
- * payload: it carries no values, no username and nothing about any other
- * application. Written here until `@oxy.so/core` releases `OxyProfileUpdatedEvent`
- * (merged in OxyHQ/oxy#2607, unpublished in 7.81.1).
- */
-export interface OxyProfileUpdatedEvent {
-  eventId: string;
-  type: 'profile.updated';
-  userId: string;
-  fields: ReadonlyArray<'displayName' | 'avatar' | 'bio' | 'links'>;
-  occurredAt: string;
-  applicationId: string;
-  issuedAt: number;
-}
+export type {
+  OxyAccountEvent,
+  OxyAccountEventFeedItem,
+  OxyAccountEventFeedPage,
+  OxyProfileUpdatedEvent,
+};
 
 /**
  * What a signed token from Oxy turned out to carry, once its signature, issuer
@@ -47,12 +36,6 @@ export interface OxyProfileUpdatedEvent {
  * on Oxy's side must not turn into a retry storm here).
  */
 export type VerifiedAccountEvent = OxyAccountEvent | OxyProfileUpdatedEvent | { type: 'unknown' };
-
-/** The SDK's server lane, with the `verifyEvent` an `@oxy.so/core` that knows `profile.updated` adds. */
-interface AccountEventsLane {
-  verify(token: string): Promise<OxyAccountEvent>;
-  verifyEvent?(token: string): Promise<OxyAccountEvent | OxyProfileUpdatedEvent>;
-}
 
 /** The SDK's wording for a token that verified and carries an event it does not return. */
 const UNKNOWN_EVENT_MESSAGE = 'Account event token carries an unknown event';
@@ -92,16 +75,10 @@ export function isUnknownAccountEvent(error: unknown): boolean {
  * signature, `typ`, issuer and audience checks as {@link verifyAccountEvent}.
  * A genuine token carrying an event this build does not know resolves to
  * `{ type: 'unknown' }`; a forged or misaddressed one still throws.
- *
- * An `@oxy.so/core` older than the one that knows `profile.updated` has no
- * `verifyEvent`: its `verify` reads deletions only and refuses a profile notice
- * as an unknown event, which lands here as `unknown` too, so the delivery is
- * acknowledged either way. Remove the fallback once the pinned core has it.
  */
 export async function verifyAnyAccountEvent(token: string): Promise<VerifiedAccountEvent> {
-  const lane = getServiceOxyClient().accountEvents as AccountEventsLane;
   try {
-    const event = await (lane.verifyEvent ?? lane.verify).call(lane, token);
+    const event = await getServiceOxyClient().accountEvents.verifyEvent(token);
     return event.type === 'account.deleted'
       ? { ...event, username: normalizeUsername(event.username) }
       : event;
