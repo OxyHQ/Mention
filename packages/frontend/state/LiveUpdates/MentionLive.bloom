@@ -7,7 +7,8 @@
 //   (`followingGeneration`, the Following timeline's "new posts" check; `forYouGeneration`, a Deck column's live updates); and a person's presence room (`subscribePresence` /
 //   `unsubscribePresence` while their profile is on screen), whose `user:presence` says whether they are online (`online`).
 // - `/notifications` is ActivityStore's (the inbox and its badge).
-// - `/public`, anyone, while a trends widget is shown: `trends:updated` (`trendsGeneration`, the widget reads again).
+// - `/public`, anyone, while a trends widget is shown: `trends:updated` (`trendsGeneration`, the widget reads again); and a
+//   reader with no session in a PUBLIC post's room while its thread is on screen (`watchReplies`): `post:replied`.
 //
 // The connection pauses in the background and comes back at once, reading again what it missed (each namespace's resumed
 // connection), and waits while the device is offline: Bloom's `SocketIOClient` does it all.
@@ -39,6 +40,12 @@ public func mentionPresenceRoom(_ userId: String) -> SocketIORoom {
   SocketIORoom(key: "presence:\(userId)", join: "subscribePresence", leave: "unsubscribePresence", payload: String.encode(userId))
 }
 
+/// A PUBLIC post's room for a reader with no session (`publicPostRoom`, on `/public`): the same `joinPost`/`leavePost`, which the
+/// server answers only for a public post; it hears `post:replied`.
+public func mentionPublicPostRoom(_ id: String) -> SocketIORoom {
+  SocketIORoom(key: "public-post:\(id)", namespace: "/public", join: "joinPost", leave: "leavePost", payload: String.encode(id))
+}
+
 /// A post's room (`post:<id>`): joined with `joinPost <id>`, left with `leavePost <id>`.
 public func mentionPostRoom(_ id: String) -> SocketIORoom {
   SocketIORoom(key: "post:\(id)", join: "joinPost", leave: "leavePost", payload: String.encode(id))
@@ -57,9 +64,9 @@ public final class MentionLive {
   public private(set) var followingGeneration: Int = 0
   /// One more for each `feed:updated` of For You: a Deck column of any other feed reads itself again when it updates live.
   public private(set) var forYouGeneration: Int = 0
-  /// One more for each `post:replied` of a post, by its id: a thread waiting on its origin's replies (`OriginReplies`) reads them
-  /// again the moment Mention has copied them.
-  public private(set) var replied: [String: Int] = [:]
+  /// One more each time a post's origin replies were copied here (a `post:replied` with `originReplies`), by its id: a thread on
+  /// screen reads its replies again (`watchReplies`), signed in or not.
+  public private(set) var repliesCopied: [String: Int] = [:]
   /// Whether each person watched is online, as their last `user:presence` said (`usePresence`); none until it has.
   public private(set) var presence: [String: Bool] = [:]
   /// The connection to Mention's server, the app's one.
@@ -113,10 +120,25 @@ public final class MentionLive {
     }
   }
 
-  /// A `post:replied`: the post's replies changed (a reply written, or its origin's replies copied).
+  /// A `post:replied`: when it says the post's origin replies were copied here, the thread on screen reads them again.
   public func repliesChanged(_ data: JSONValue) {
-    guard let id = data["postId"]?.string else { return }
-    replied[id] = (replied[id] ?? 0) + 1
+    guard let id = data["postId"]?.string, data["originReplies"]?.bool == true else { return }
+    repliesCopied[id] = (repliesCopied[id] ?? 0) + 1
+  }
+
+  /// A thread's replies while it is on screen, for anyone: a signed-in reader in the post's room, a reader with no session in the
+  /// public post's room (`/public`, `public-post:<id>`, which the server lets them join for a PUBLIC post only). Each copy of the
+  /// post's origin replies moves `repliesCopied`; the call it returns leaves.
+  public func watchReplies(_ id: String) -> () -> Void {
+    if id.isEmpty { return {} }
+    configure()
+    if viewer != none { return socket.subscribe(mentionPostRoom(id)) }
+    let stopSignal = socket.on("post:replied", namespace: "/public") { data in self.repliesChanged(data) }
+    let leave = socket.subscribe(mentionPublicPostRoom(id))
+    return {
+      leave()
+      stopSignal()
+    }
   }
 
   /// The post's room while its actions are on screen and someone is signed in (the room is the signed-in namespace's), after a

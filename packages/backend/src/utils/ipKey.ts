@@ -20,7 +20,14 @@ import { getIpHashSalt } from '../config';
  * tests and rotations don't require a module reload.
  */
 export function hashedIpKey(req: Request): string {
-  const ip = req.ip;
+  return hashedAddressKey(req.ip);
+}
+
+/**
+ * {@link hashedIpKey} for an address resolved without Express: a socket.io
+ * handshake's, through core's `resolveClientIp` (the same trust rule).
+ */
+export function hashedAddressKey(ip: string | undefined): string {
   if (!ip) {
     return 'unknown';
   }

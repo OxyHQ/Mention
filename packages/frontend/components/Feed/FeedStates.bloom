@@ -150,31 +150,24 @@ func feedEmptyIllustration(_ type: FeedType?) -> View {
 }
 
 /// What the replies feed says of an imported post's replies at their origin (`ReplyFeedOrigin`, beside a first page's items):
-/// `importing` while Mention copies them, `failed` when it could not just now, none otherwise. `reads` moves with every first page
-/// read, so a screen waiting on the copy reads again after each answer that still says `importing`.
+/// `importing` while Mention copies them, `failed` when it could not just now, none otherwise. When the copy lands the post's room
+/// says so (`MentionLive.watchReplies`, signed in or not) and the thread reads its replies again.
 @Observable
 public final class OriginReplies {
-  /// A screen whose replies are still `importing` reads them again this long after each answer, for a reader the post's room tells
-  /// nothing (signed out), and stops after this many reads: the server says `failed` for a copy that died.
-  public static let pollMilliseconds = 4000.0
-  public static let maxReads = 8
-
   public private(set) var status: String? = none
-  public private(set) var reads: Int = 0
 
   public init() {}
 
   /// A first page's answer.
-  public func read(_ status: String?) {
-    self.status = status
-    reads += 1
-  }
+  public func read(_ status: String?) { self.status = status }
 
   public var importing: Bool { status == "importing" }
-
-  /// Whether a screen should read again after a pause: still `importing`, and not read too often yet.
-  public var pending: Bool { importing && reads < OriginReplies.maxReads }
 }
+
+/// How many replies a thread reads again when they changed (`threadWindow`): every reply it holds, in one read from the top, so
+/// the new ones land in their place in whatever order it shows (Top or by time), the reader's place kept. At least a page, at most
+/// the server's 200.
+public func threadWindow(held: Int, page: Int) -> Int { min(200, max(page, held)) }
 
 /// A feed with no rows: its skeleton while a read is in flight, "Couldn't load posts" with "Try again"
 /// when the read failed and there is nothing to show, else the copy of its kind (`FeedEmptyState`).

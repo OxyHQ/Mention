@@ -71,42 +71,45 @@ public struct VideoComments: View {
   @State private var marks = CommentMarks()
   /// The post's replies at their origin, as the first page said (`OriginReplies`).
   @State private var originReplies = OriginReplies()
+  /// The copies of the post's origin replies already answered (`repliesCopied`), as `<post>#<count>`.
+  @State private var copiesSeen: String = ""
   /// The reply the reader is answering, none for the post.
   @State private var replyingTo: HydratedPost? = none
 
   /// What the comments are read for: the post, the order and whether the tree is asked for.
   func key() -> String { "\(post.id)|\(preferences.sortOrder.rawValue)|\(preferences.treeView)" }
 
-  func read() -> FeedPageRead {
+  /// A page of the comments after `cursor`; the first holds `first` (a page; the whole window when they are read again).
+  func read(first: Int = PROFILE_FEED_PAGE) -> FeedPageRead {
     let id = post.id
     let sort = preferences.sortOrder.api
     let nested = preferences.treeView
     let known = marks
     let origin = originReplies
     return { cursor in
-      let page = try await repliesFeedPage(client, id, after: cursor, sort: sort, nested: nested)
+      let page = try await repliesFeedPage(
+        client,
+        id,
+        after: cursor,
+        limit: cursor == none ? first : PROFILE_FEED_PAGE,
+        sort: sort,
+        nested: nested,
+      )
       known.read(page, first: cursor == none)
       if cursor == none { origin.read(page.origin) }
       return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
     }
   }
 
-  /// What the origin's replies are waited on by: the post's room's `post:replied` (signed in), and each first page that still says
-  /// they are being copied (the signed-out reader's only signal).
-  func originLiveKey() -> String { "\(post.id)#\(MentionLive.shared.replied[post.id] ?? 0)" }
-
-  func originPollKey() -> String { originReplies.pending ? "importing#\(originReplies.reads)" : "" }
-
-  /// The room said the replies changed while they were being copied: read them again now, the rows kept.
-  func originChanged() async {
-    if originReplies.importing { await model.reload(read(), keepRows: true) }
-  }
-
-  /// Still being copied: read again after a pause, the rows kept.
-  func originPending() async {
-    guard originReplies.pending else { return }
-    do { try await sleep(for: .milliseconds(OriginReplies.pollMilliseconds)) } catch { return }
-    if originReplies.importing { await model.reload(read(), keepRows: true) }
+  /// The post's origin replies were copied here: every comment held is read again, the new ones in their place.
+  func repliesCopied() async {
+    // The first answer for this post is what was copied before the comments opened: they are read anyway.
+    let seen = "\(post.id)#\(MentionLive.shared.repliesCopied[post.id] ?? 0)"
+    let opened = copiesSeen.hasPrefix("\(post.id)#")
+    copiesSeen = seen
+    if !opened { return }
+    let window = threadWindow(held: model.content.items.count, page: PROFILE_FEED_PAGE)
+    await model.reload(read(first: window), keepRows: true, quietly: true)
   }
 
   func reload() async {
@@ -289,8 +292,13 @@ public struct VideoComments: View {
     .frame(width: .full)
     .when(!inline) { v in v.frame(height: .full) }
     .task(id: key()) { await reload() }
-    // An imported post's replies copied from their origin while the comments are open: the list follows (`OriginReplies`).
-    .task(id: originLiveKey()) { await originChanged() }
-    .task(id: originPollKey()) { await originPending() }
+    // An imported post's replies copied from their origin while the comments are open, for anyone: the post's room while shown,
+    // and the comments read again each time the copy lands.
+    .task(id: post.id) {
+      let stop = MentionLive.shared.watchReplies(post.id)
+      defer { stop() }
+      await Task.cancellation
+    }
+    .task(id: "\(post.id)#\(MentionLive.shared.repliesCopied[post.id] ?? 0)") { await repliesCopied() }
   }
 }
