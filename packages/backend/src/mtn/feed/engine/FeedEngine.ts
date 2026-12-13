@@ -94,6 +94,7 @@ import type {
 } from './types';
 
 import { ApiError } from '../../../utils/error';
+import { runWithFeedSource } from '../../../db/queryMetrics';
 import { loadPostGateContent, loadPostRecords } from '../../../db/posts/postRepository';
 import {
   rankedFeedSessionStore,
@@ -579,10 +580,12 @@ export class FeedEngine {
         }
         const key = `${index}:${ref.module}`;
         if (session?.exhaustedSources.includes(key)) return Promise.resolve<CandidatePost[]>([]);
-        return source.gather(
-          session ? { ...ctx, cursor: session.sourceCursors[key] } : ctx,
-          ref.params ?? {},
-          cap,
+        return runWithFeedSource(source.id, () =>
+          source.gather(
+            session ? { ...ctx, cursor: session.sourceCursors[key] } : ctx,
+            ref.params ?? {},
+            cap,
+          ),
         );
       }),
     );
@@ -1929,7 +1932,9 @@ export class FeedEngine {
 
     /** One source window and everything needed to judge it. */
     const readWindow = async (from: string | undefined) => {
-      const candidates = await source.gather({ ...ctx, cursor: from, pageLimit: limit }, {}, fetch);
+      const candidates = await runWithFeedSource(source.id, () =>
+        source.gather({ ...ctx, cursor: from, pageLimit: limit }, {}, fetch),
+      );
       // The gate's author-aware half needs the authors of the fetched window. One
       // batch, and fail-soft: an empty map leaves every author-aware filter
       // neutral. It, the gate's text/media evidence, the standalone-number probe

@@ -20,6 +20,7 @@ import {
   isQueryInstrumentationEnabled,
   runAsBackgroundScan,
   runWithQueryAccounting,
+  runWithFeedSource,
 } from '../../db/queryMetrics';
 import { posts } from '../../db/schema/posts';
 import { logger } from '../../utils/logger';
@@ -262,6 +263,27 @@ describe('slow query log', () => {
     expect(counts).toHaveLength(4);
     expect([...counts.slice(0, 3)].sort()).toEqual([0, 1, 2]);
     expect(counts[3]).toBe(0);
+  });
+
+  it('keeps parallel source labels separate and clears them after gathering', async () => {
+    const previousThreshold = config.postgres.slowQueryMs;
+    config.postgres.slowQueryMs = 10;
+    const slowRead = async () => {
+      await db.execute(sql`select pg_sleep(0.03)`);
+    };
+    try {
+      await Promise.all(['topics', 'following'].map((id) => runWithFeedSource(id, slowRead)));
+      await slowRead();
+    } finally {
+      config.postgres.slowQueryMs = previousThreshold;
+    }
+    const labels = vi
+      .mocked(logger.warn)
+      .mock.calls.filter(([message]) => message === 'Slow database query')
+      .map(([, context]) => (context as { feedSource?: string }).feedSource);
+    expect(labels.slice(0, 2).sort()).toEqual(['following', 'topics']);
+    expect(labels[2]).toBeUndefined();
+    expect(labels).toHaveLength(3);
   });
 
   it('labels an expected-slow background scan at info instead of warning', async () => {

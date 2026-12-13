@@ -206,8 +206,17 @@ export interface QueryTally {
 
 const requestTally = new AsyncLocalStorage<QueryTally>();
 
-/** The label of the expected-slow background scan the current statement belongs to. */
-const backgroundScan = new AsyncLocalStorage<string>();
+interface QueryContext {
+  background?: string;
+  feedSource?: string;
+}
+
+const queryContext = new AsyncLocalStorage<QueryContext>();
+
+/** Attribute slow reads to a registered module, never to its viewer or parameters. */
+export function runWithFeedSource<T>(feedSource: string, work: () => T): T {
+  return queryContext.run({ ...queryContext.getStore(), feedSource }, work);
+}
 
 /**
  * Run `work` as a background scan that is EXPECTED to cross the slow-query
@@ -217,7 +226,7 @@ const backgroundScan = new AsyncLocalStorage<string>();
  * are recorded as for any statement.
  */
 export function runAsBackgroundScan<T>(label: string, work: () => T): T {
-  return backgroundScan.run(label, work);
+  return queryContext.run({ ...queryContext.getStore(), background: label }, work);
 }
 
 /** Whether statements are being timed at all. */
@@ -276,7 +285,7 @@ function recordStatement(
   durationMs: number,
   failed: boolean,
   inFlightAtStart: number,
-  background: string | undefined,
+  context: QueryContext | undefined,
 ): void {
   try {
     const { operation, table } = describeStatement(statement);
@@ -299,15 +308,16 @@ function recordStatement(
     // the typical statement costs. #1158 read a ~265 ms median here as "lookups
     // are slow" while the per-request `queryDurationMs / queryCount` put the
     // typical statement at ~3 ms. Typical latency comes from the request log.
-    if (slow && background) {
+    if (slow && context?.background) {
       logger.info('Background database scan', {
-        label: background,
+        label: context.background,
         operation,
         table,
         durationMs: Math.round(durationMs * 100) / 100,
       });
     } else if (slow) {
       logger.warn('Slow database query', {
+        feedSource: context?.feedSource,
         operation,
         table,
         durationMs: Math.round(durationMs * 100) / 100,
@@ -382,7 +392,7 @@ function observeQuery(statement: string, pending: unknown): unknown {
   let inFlightAtStart = 0;
   let observed = false;
   // Read when the statement starts, in the caller's context (`runAsBackgroundScan`).
-  let background: string | undefined;
+  let context: QueryContext | undefined;
 
   const settle = (failed: boolean): void => {
     if (startedAt === null) return;
@@ -392,7 +402,7 @@ function observeQuery(statement: string, pending: unknown): unknown {
       Number(process.hrtime.bigint() - startedAt) / 1_000_000,
       failed,
       inFlightAtStart,
-      background,
+      context,
     );
   };
 
@@ -405,7 +415,7 @@ function observeQuery(statement: string, pending: unknown): unknown {
     if (typeof method !== 'function') return method;
     if (startedAt === null) {
       startedAt = process.hrtime.bigint();
-      background = backgroundScan.getStore();
+      context = queryContext.getStore();
     }
     const result = Reflect.apply(method, target, args);
     if (!observed) {

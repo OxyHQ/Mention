@@ -331,22 +331,45 @@ describe('runIfDue — the cadence survives a change of leader (#1166)', () => {
   const INTERVAL = 6 * 60 * 60 * 1000;
   const exists = vi.fn();
   const set = vi.fn();
+  const release = vi.fn();
+  const acquire = vi.fn();
 
   function readyRedis(): void {
     mocks.getRedisClient.mockReturnValue({
       isReady: true,
       exists,
-      set,
+      set: (key: string, value: string, options: unknown) =>
+        key === 'interest:running:v1' ? acquire(key, value, options) : set(key, value, options),
+      eval: release,
       hGetAll: mocks.hGetAll,
       hSet: mocks.hSet,
     });
+    acquire.mockResolvedValue('OK');
+    release.mockResolvedValue(1);
     mocks.hGetAll.mockResolvedValue({});
     mocks.hSet.mockResolvedValue(0);
   }
 
   afterEach(() => {
+    acquire.mockReset();
+    release.mockReset();
     exists.mockReset();
     set.mockReset();
+  });
+
+  it('skips an overlapping leadership tick before the first score run marks freshness', async () => {
+    readyRedis();
+    acquire.mockResolvedValueOnce(null);
+    const service = makeService();
+    const aggregate = vi.spyOn(service, 'aggregateAuthors');
+    await expect(service.runIfDue(INTERVAL)).resolves.toEqual({ skipped: true });
+    expect(acquire).toHaveBeenCalledWith('interest:running:v1', expect.any(String), {
+      condition: 'NX',
+      expiration: { type: 'PX', value: 600000 },
+    });
+    expect(aggregate).not.toHaveBeenCalled();
+    expect(release).not.toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('skips without reading posts while the last run is fresh', async () => {
@@ -368,6 +391,7 @@ describe('runIfDue — the cadence survives a change of leader (#1166)', () => {
 
     await expect(service.runIfDue(INTERVAL)).resolves.toEqual({ scored: 0, pushed: 0 });
     expect(set).toHaveBeenCalledTimes(1);
+    expect(set).toHaveBeenCalledBefore(release);
     const [key, , options] = set.mock.calls[0];
     expect(key).toBe('interest:lastRun:v1');
     // Expires before the next scheduled tick, never after it.
@@ -382,6 +406,7 @@ describe('runIfDue — the cadence survives a change of leader (#1166)', () => {
     vi.spyOn(service, 'aggregateAuthors').mockRejectedValue(new Error('db down'));
 
     await expect(service.runIfDue(INTERVAL)).rejects.toThrow('db down');
+    expect(release).toHaveBeenCalledTimes(1);
     expect(set).not.toHaveBeenCalled();
   });
 
