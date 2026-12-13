@@ -8,14 +8,13 @@ import Core
 import MediaParts
 import MentionTypes
 
-/// Whether `/watch/<id>` names a film rather than a post (shared-types' `isFilmSlug`): a post id is a uuid or a 24-character hex id,
-/// a film's slug is lowercase words joined by hyphens that is neither.
+/// Whether `/watch/<id>` names a film rather than a post (shared-types' `isFilmSlug`): a film's slug is lowercase words joined by
+/// hyphens with at least one letter past `f`, so it never reads as a post's id.
 public func isFilmSlug(_ value: String) -> Bool {
   if value.isEmpty || value.count > 80 { return false }
-  let slug = (try? Regex.compile("^[a-z0-9]+(-[a-z0-9]+)*$"))?.isMatch(value) ?? false
-  let objectId = (try? Regex.compile("^[0-9a-f]{24}$"))?.isMatch(value) ?? false
-  let uuid = (try? Regex.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"))?.isMatch(value) ?? false
-  return slug && !objectId && !uuid
+  let words = (try? Regex.compile("^[a-z0-9]+(-[a-z0-9]+)*$"))?.isMatch(value) ?? false
+  let lettered = (try? Regex.compile("[g-z]"))?.isMatch(value) ?? false
+  return words && lettered
 }
 
 /// A whole number of the wire's (a year, minutes).

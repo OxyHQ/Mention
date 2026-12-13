@@ -37,7 +37,7 @@ CREATE TABLE "post_films" (
 	CONSTRAINT "post_films_federate_check" CHECK ("post_films"."federate" = false),
 	CONSTRAINT "post_films_kind_check" CHECK ("post_films"."kind" in ('movie', 'short')),
 	CONSTRAINT "post_films_catalog_status_check" CHECK ("post_films"."catalog_status" in ('draft', 'published')),
-	CONSTRAINT "post_films_slug_check" CHECK ("post_films"."slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+	CONSTRAINT "post_films_slug_check" CHECK ("post_films"."slug" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and "post_films"."slug" ~ '[g-z]'),
 	CONSTRAINT "post_films_year_check" CHECK ("post_films"."year" between 1870 and 2200),
 	CONSTRAINT "post_films_runtime_check" CHECK ("post_films"."runtime_minutes" > 0)
 );

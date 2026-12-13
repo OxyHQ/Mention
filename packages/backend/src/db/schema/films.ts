@@ -33,7 +33,7 @@ export const postFilms = pgTable(
     postId: text()
       .primaryKey()
       .references(() => posts.id, { onDelete: 'cascade' }),
-    /** Its one official page, `/watch/<slug>`. Never shaped like a post id (`isFilmSlug`). */
+    /** Its one official page, `/watch/<slug>`: words with a letter past `f`, never read as a post id (`isFilmSlug`). */
     slug: text().notNull(),
     kind: text({ enum: FILM_KINDS }).notNull(),
     title: text().notNull(),
@@ -81,7 +81,11 @@ export const postFilms = pgTable(
       'post_films_catalog_status_check',
       sql`${t.catalogStatus} in (${sql.raw(inList(FILM_CATALOG_STATUSES))})`,
     ),
-    check('post_films_slug_check', sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
+    // Words joined by hyphens, with a letter past `f`: never read as a post's id (`isFilmSlug`).
+    check(
+      'post_films_slug_check',
+      sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and ${t.slug} ~ '[g-z]'`,
+    ),
     check('post_films_year_check', sql`${t.year} between 1870 and 2200`),
     check('post_films_runtime_check', sql`${t.runtimeMinutes} > 0`),
     // One film per page: the slug is the page's address.

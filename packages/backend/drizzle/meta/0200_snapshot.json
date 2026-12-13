@@ -1,5 +1,5 @@
 {
-  "id": "025ec9b3-64a4-4ce3-b071-58cf252fb01b",
+  "id": "dc5aa70a-2a9d-4045-91a1-12f79002fa00",
   "prevId": "26d46da5-a50e-400e-ac0d-bb93ee5515f6",
   "version": "7",
   "dialect": "postgresql",
@@ -22723,7 +22723,7 @@
         },
         "post_films_slug_check": {
           "name": "post_films_slug_check",
-          "value": "\"post_films\".\"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$'"
+          "value": "\"post_films\".\"slug\" ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and \"post_films\".\"slug\" ~ '[g-z]'"
         },
         "post_films_year_check": {
           "name": "post_films_year_check",

@@ -55,7 +55,7 @@ request's country is unknown, so a country-limited film's server-rendered page i
 ## Its page
 
 `/watch/<slug>` (`services/webshell/filmPage.ts`, `routes/webShell.routes.ts`): a slug is never shaped
-like a post id (`isFilmSlug`: no uuid, no 24-character hex), so `/watch/<id>` stays a post's video page.
+like a post id (`isFilmSlug`: words with a letter past `f`), so `/watch/<id>` stays a post's video page.
 
 - Allowed in the reader's country: `index,follow`, canonical `/watch/<slug>`, `og:type=video.movie`,
   and JSON-LD with the film as a `Movie` (name, description, year, duration, director, genre, image,

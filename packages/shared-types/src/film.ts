@@ -107,12 +107,10 @@ export interface FilmBlockedResponse {
 }
 
 /**
- * Whether a `/watch/<id>` address names a film rather than a post: a post id is a uuid or a
- * 24-character hex id, a film slug is lowercase words joined by hyphens that is neither.
+ * Whether a `/watch/<id>` address names a film rather than a post: a film's slug is lowercase
+ * words joined by hyphens with at least one letter past `f` (`post_films_slug_check` holds it), so
+ * it never reads as a post's id, whatever spelling Oxy's ids take.
  */
 export function isFilmSlug(value: string): boolean {
-  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(value)) return false;
-  if (/^[0-9a-f]{24}$/.test(value)) return false;
-  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)) return false;
-  return value.length <= 80;
+  return value.length <= 80 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(value) && /[g-z]/.test(value);
 }

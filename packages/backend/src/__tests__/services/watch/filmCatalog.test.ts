@@ -101,6 +101,7 @@ describe('the film catalog', () => {
     expect(isFilmSlug('the-big-film-2')).toBe(true);
     expect(isFilmSlug('64b7f0c2a1d3e4f5a6b7c8d9')).toBe(false);
     expect(isFilmSlug('0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b')).toBe(false);
+    expect(isFilmSlug('2023')).toBe(false);
     expect(isFilmSlug('Bad Slug')).toBe(false);
   });
 });
