@@ -54,6 +54,8 @@ export type FeedDescriptor =
    */
   | 'photos'
   | 'saved'
+  /** Saved videos: the viewer's bookmarks that carry a video (a TV's Saved). */
+  | 'saved_videos'
   | 'trending'
   | 'mutuals'
   | 'friends_popular'
@@ -85,6 +87,7 @@ export type FeedDescriptorSource =
   | 'media'
   | 'photos'
   | 'saved'
+  | 'saved_videos'
   | 'trending'
   | 'mutuals'
   | 'friends_popular'
@@ -162,6 +165,7 @@ export function isValidFeedDescriptor(value: string): value is FeedDescriptor {
     'media',
     'photos',
     'saved',
+    'saved_videos',
     'trending',
     'mutuals',
     'friends_popular',

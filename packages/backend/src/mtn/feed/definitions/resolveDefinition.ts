@@ -29,6 +29,7 @@ import {
   photosDefinition,
   signedOutPhotosDefinition,
   savedDefinition,
+  savedVideosDefinition,
   trendingDefinition,
   mutualsDefinition,
   friendsPopularDefinition,
@@ -124,6 +125,8 @@ async function resolveStandardDefinition(
       return ctx?.currentUserId ? photosDefinition : signedOutPhotosDefinition;
     case 'saved':
       return savedDefinition;
+    case 'saved_videos':
+      return savedVideosDefinition;
     case 'trending':
       return trendingDefinition;
     case 'mutuals':

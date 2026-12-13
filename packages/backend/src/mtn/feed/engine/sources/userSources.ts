@@ -869,16 +869,35 @@ export const laneSource: SourceModule = {
   },
 };
 
-/** `saved`: the viewer's bookmarks in bookmark order (ORDERED). Wraps `SavedFeed`. */
+/**
+ * `saved`: the viewer's bookmarks in bookmark order (ORDERED). Wraps `SavedFeed`.
+ * `videoOnly` (Saved videos, a TV's Saved) narrows the bookmark window in SQL to
+ * top-level posts carrying a video, so a page is never spent on posts the
+ * `videoOnly` filter would drop.
+ */
 export const savedSource: SourceModule = {
   id: 'saved',
   kind: 'source',
   userComposable: false,
-  gather: async (ctx) => {
+  gather: async (ctx, params) => {
     if (!ctx.currentUserId) return [];
-    return gatherRelationshipPosts(bookmarks, ctx.currentUserId, ctx);
+    return gatherRelationshipPosts(
+      bookmarks,
+      ctx.currentUserId,
+      ctx,
+      params.videoOnly === true ? { relationshipFilter: bookmarkedVideoSql() } : {},
+    );
   },
 };
+
+/** A bookmark whose post is a top-level, non-repost post carrying a video. */
+function bookmarkedVideoSql(): SQL {
+  return sql`exists (select 1 from ${posts} where ${posts.id} = ${bookmarks.postId} and ${and(
+    carriesVideoSql(),
+    eq(posts.isReply, false),
+    notARepostSql(),
+  )})`;
+}
 
 /**
  * `mutuals`: the viewer's mutual-follow authors, chronological. `ctx.mutualIds`

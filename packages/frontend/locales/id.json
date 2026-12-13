@@ -4964,15 +4964,21 @@
   },
   "tv": {
     "signIn": {
-      "title": "Masuk ke Mention",
-      "scan": "Pindai kode dengan kamera ponsel Anda.",
-      "type": "Atau buka alamat ini di ponsel Anda dan masukkan kodenya:"
+      "title": "Masuk ke Mention"
     },
     "signOut": {
       "title": "Keluar dari Mention di TV ini?"
     },
     "author": "Kanal",
     "channelLatest": "Terbaru",
-    "channelPopular": "Populer"
+    "channelPopular": "Populer",
+    "feedEmpty": "Belum ada apa-apa di sini",
+    "following": "Mengikuti",
+    "saved": "Tersimpan",
+    "settings": {
+      "account": "Akun",
+      "playback": "Pemutaran",
+      "signOutBody": "Akunmu tetap seperti semula; kamu bisa masuk lagi kapan saja."
+    }
   }
 }

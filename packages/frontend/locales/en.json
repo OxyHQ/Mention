@@ -4964,15 +4964,21 @@
   },
   "tv": {
     "signIn": {
-      "title": "Sign in to Mention",
-      "scan": "Scan the code with your phone’s camera.",
-      "type": "Or open this address on your phone and enter the code:"
+      "title": "Sign in to Mention"
     },
     "signOut": {
       "title": "Sign out of Mention on this TV?"
     },
     "author": "Channel",
     "channelLatest": "Latest",
-    "channelPopular": "Popular"
+    "channelPopular": "Popular",
+    "feedEmpty": "Nothing here yet",
+    "following": "Following",
+    "saved": "Saved",
+    "settings": {
+      "account": "Account",
+      "playback": "Playback",
+      "signOutBody": "Your account stays as it is; you can sign in again any time."
+    }
   }
 }

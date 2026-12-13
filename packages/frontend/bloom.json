@@ -31,7 +31,15 @@
     // the TV draws (Home's shelves, a video, Search, a channel): every other screen, and the modules only it uses, is left out.
     "tv": {
       "banner": "assets/images/tv-banner.png",
-      "routes": ["index", "watch/**", "search/**", "@[username]/(tabs)/watch", "+not-found"],
+      "routes": [
+        "index",
+        "watch/**",
+        "search/**",
+        "@[username]/(tabs)/watch",
+        "feeds/[id]/index",
+        "settings/**",
+        "+not-found",
+      ],
     },
     "splash": "#0B0B0F",
     "splashImage": "assets/images/splash-logo.png",
