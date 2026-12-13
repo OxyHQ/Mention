@@ -4935,6 +4935,9 @@
     },
     "signOut": {
       "title": "Sign out of Mention on this TV?"
-    }
+    },
+    "author": "Channel",
+    "channelLatest": "Latest",
+    "channelPopular": "Popular"
   }
 }

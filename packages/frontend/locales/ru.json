@@ -5047,6 +5047,9 @@
     },
     "signOut": {
       "title": "Выйти из Mention на этом телевизоре?"
-    }
+    },
+    "author": "Канал",
+    "channelLatest": "Новые",
+    "channelPopular": "Популярные"
   }
 }

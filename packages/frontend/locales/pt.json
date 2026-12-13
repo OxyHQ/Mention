@@ -4991,6 +4991,9 @@
     },
     "signOut": {
       "title": "Sair do Mention nesta TV?"
-    }
+    },
+    "author": "Canal",
+    "channelLatest": "Mais recentes",
+    "channelPopular": "Populares"
   }
 }

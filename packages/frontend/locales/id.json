@@ -4935,6 +4935,9 @@
     },
     "signOut": {
       "title": "Keluar dari Mention di TV ini?"
-    }
+    },
+    "author": "Kanal",
+    "channelLatest": "Terbaru",
+    "channelPopular": "Populer"
   }
 }

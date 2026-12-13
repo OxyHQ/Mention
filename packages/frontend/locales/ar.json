@@ -5158,6 +5158,9 @@
     },
     "signOut": {
       "title": "تسجيل الخروج من Mention على هذا التلفاز؟"
-    }
+    },
+    "author": "القناة",
+    "channelLatest": "الأحدث",
+    "channelPopular": "الأكثر مشاهدة"
   }
 }

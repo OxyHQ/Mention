@@ -4991,6 +4991,9 @@
     },
     "signOut": {
       "title": "Se déconnecter de Mention sur ce téléviseur ?"
-    }
+    },
+    "author": "Chaîne",
+    "channelLatest": "Les plus récentes",
+    "channelPopular": "Populaires"
   }
 }

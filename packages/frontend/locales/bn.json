@@ -4935,6 +4935,9 @@
     },
     "signOut": {
       "title": "এই টিভিতে Mention থেকে সাইন আউট করবেন?"
-    }
+    },
+    "author": "চ্যানেল",
+    "channelLatest": "সর্বশেষ",
+    "channelPopular": "জনপ্রিয়"
   }
 }

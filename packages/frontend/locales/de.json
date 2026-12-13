@@ -4935,6 +4935,9 @@
     },
     "signOut": {
       "title": "Auf diesem Fernseher von Mention abmelden?"
-    }
+    },
+    "author": "Kanal",
+    "channelLatest": "Neueste",
+    "channelPopular": "Beliebt"
   }
 }

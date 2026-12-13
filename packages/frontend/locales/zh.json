@@ -4935,6 +4935,9 @@
     },
     "signOut": {
       "title": "要在这台电视上退出 Mention 吗？"
-    }
+    },
+    "author": "频道",
+    "channelLatest": "最新",
+    "channelPopular": "热门"
   }
 }

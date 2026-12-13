@@ -4991,6 +4991,9 @@
     },
     "signOut": {
       "title": "¿Cerrar sesión de Mention en esta TV?"
-    }
+    },
+    "author": "Canal",
+    "channelLatest": "Lo último",
+    "channelPopular": "Populares"
   }
 }

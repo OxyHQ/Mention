@@ -4991,6 +4991,9 @@
     },
     "signOut": {
       "title": "Uscire da Mention su questa TV?"
-    }
+    },
+    "author": "Canale",
+    "channelLatest": "Più recenti",
+    "channelPopular": "Popolari"
   }
 }
