@@ -1098,6 +1098,19 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: 'An actor row bound to the account. Profile fields cascade.',
   },
   {
+    table: 'atproto_accounts',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'federation',
+    why: "The account's own Bluesky account (docs/bluesky-native.md). The records written into it cascade.",
+  },
+  {
+    table: 'atproto_records',
+    column: 'oxyUserId',
+    disposition: 'database',
+    why: "Records written into the account's Bluesky repository; `ON DELETE CASCADE` from `atproto_accounts`.",
+  },
+  {
     table: 'federated_banner_mirrors',
     column: 'oxyUserId',
     disposition: 'delete-row',

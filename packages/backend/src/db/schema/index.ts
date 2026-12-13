@@ -18,6 +18,7 @@ export * from './accountErasures';
 export * from './membershipModeration';
 export * from './adminScripts';
 export * from './articles';
+export * from './atproto';
 export * from './blocklist';
 export * from './channels';
 export * from './channelMoves';
