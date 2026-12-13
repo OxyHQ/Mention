@@ -145,6 +145,8 @@ public struct ProfileVideoEntry: Equatable {
   /// The content warning, else the post's title, else its text (none: "Video").
   public var title: String? = none
   public var posterUri: String? = none
+  /// Where the video plays from (its HLS rendition, else the original), for a TV card's muted preview; none behind a warning.
+  public var videoUri: String? = none
   public var concealed: Bool = false
   public var views: Double? = none
   public var durationSec: Double? = none
@@ -208,6 +210,7 @@ public func profileVideoEntries(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
           index: i,
           title: title.isEmpty ? none : title,
           posterUri: concealed ? none : (item.thumbUrl ?? item.posterUrl),
+          videoUri: concealed ? none : (item.hlsUrl ?? item.url),
           concealed: concealed,
           views: p.engagement.views,
           durationSec: (item.durationSec ?? 0) > 0 ? item.durationSec : none,

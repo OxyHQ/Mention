@@ -35,22 +35,22 @@ or ✗ gap. Update it in the same commit as the change.
 | Continue watching, with progress | Continue watching from the watch history | ✓ |
 | "Browse saved" tile at the end of Continue watching | — | ✗ |
 | Focused card: ~1 dp ring with a ~1 dp gap, scale 1.05 over ~230 | Bloom `FocusLook` | ✓ |
-| After ~870 on a card, a muted preview replaces the thumbnail | — | ✗ |
+| After ~870 on a card, a muted preview replaces the thumbnail | BloomUI `MediaCard(preview:)`: the video muted after 870 ms, a hard cut | ✓ |
 | A row scrolls only enough to keep the card ~9 inside the edge (~150) | `LocalRowBringIntoView` (least scroll) | ✓ |
-| Up/Down to the nearest card; a row you come back to keeps its card | It keeps its card, but a new row starts at its first card | ½ |
-| Partly visible shelves dimmed to ~60 % | — | ✗ |
-| Back: later card → the row's first card → the rail → "Exit?" dialog | Back leaves the app | ✗ |
-| Exit dialog 326×263: Keep watching / Gallery / Exit | Keep watching / Screensaver / Exit | ✗ |
-| Long-press on a card opens the player | — | ✗ |
+| Up/Down to the nearest card; a row you come back to keeps its card | Same; the app starts on the first shelf's first card | ✓ |
+| Partly visible shelves dimmed to ~60 % | Bloom: a section the page's edge cuts at `spec.tv.partlyShown` (60 %), title and cards | ✓ |
+| Back: later card → the row's first card → the rail → "Exit?" dialog | Bloom: a row's Back, then the TV host's (one step to the leading edge, then "Exit Mention?") | ✓ |
+| Exit dialog 326×263: Keep watching / Gallery / Exit | Bloom's, 326 wide: Keep watching (focused) / Exit, fading in over 150; Screensaver once Bloom's screensaver is on main | ½ |
+| Long-press on a card opens the player | `MediaCard`: Centre held is a press on a TV | ✓ |
 
 ### Rail
 
 | Instagram for TV | Mention | Status |
 | --- | --- | --- |
-| Collapsed: 66 wide, icons 48 apart 51; the current one marked by a 2-wide bar | `TVShell`; ~96 wide | ½ |
+| Collapsed: 66 wide, icons 48 apart 51; the current one marked by a 2-wide bar | `TVShell`, 66 wide, a 3-wide bar | ✓ |
 | Order: profiles, Search, Home, Friends, Saved, Profile; Settings at the foot | Search, Home, Following, Saved, Profile; Settings at the foot | ✓ |
-| Opens as a ~249 drawer over the page under a ~90 % scrim, focus on the current item | Drawer 216 over a 60 % scrim | ½ |
-| One ~200 morph: the focus pill grows from the icon, labels fade in | One morph on Bloom's `expand` (~300) | ½ |
+| Opens as a ~249 drawer over the page under a ~90 % scrim, focus on the current item | Drawer 240 over a 90 % scrim | ✓ |
+| One ~200 morph: the focus pill grows from the icon, labels fade in | One morph on Bloom's `slide` (200); the labels are revealed, not faded | ½ |
 | Up/Down only moves; Centre switches; Right closes back to where you were | Same | ✓ |
 
 ### Player
