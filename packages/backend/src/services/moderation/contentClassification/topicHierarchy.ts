@@ -342,6 +342,20 @@ export const SUBTOPICS = [
 }[];
 const bySlug = new Map<string, (typeof SUBTOPICS)[number]>(SUBTOPICS.map((t) => [t.slug, t]));
 
+// Use a single broad topic for both page quotas and inter-page spacing.
+// A generic news tag often precedes the subject, e.g. news / parliament.
+export function varietyTopic(names?: readonly string[]): string | undefined {
+  let first: string | undefined;
+  for (const raw of names ?? []) {
+    const name = raw.toLowerCase().trim();
+    if (!name) continue;
+    const root = bySlug.get(name.replace(/[ _]+/g, '-'))?.parent ?? name;
+    first ??= root;
+    if (root !== 'news' && root !== 'journalism') return root;
+  }
+  return first;
+}
+
 export function withParentTopics(names: readonly string[]): string[] {
   const result = new Set<string>();
   for (const name of names) {

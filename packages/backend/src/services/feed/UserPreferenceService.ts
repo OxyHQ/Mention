@@ -16,6 +16,8 @@ import { recordSeenTopics } from './viewerRecentTopics';
  * normal full attribution (backward compatible).
  */
 export interface InteractionContext {
+  /** Visible time measured for this impression only. */
+  dwellMs?: number;
   surface?: string;
 }
 
@@ -229,7 +231,15 @@ export class UserPreferenceService {
     interactionType: InteractionType,
     context?: InteractionContext,
   ): void {
-    const weight = this.LEARNING_WEIGHTS[interactionType] || 0;
+    const base = this.LEARNING_WEIGHTS[interactionType] || 0;
+    // A glance just above the skip threshold is weak evidence. Four seconds
+    // earns the usual view weight, eight seconds saturates at two views.
+    // Even an inflated sample remains weaker than a like, save or share.
+    const dwell = context?.dwellMs;
+    const weight =
+      interactionType === 'view' && dwell !== undefined && Number.isFinite(dwell)
+        ? base * Math.min(2, Math.max(0, dwell) / (2 * MtnConfig.preferences.dwellSkipThresholdMs))
+        : base;
     // A negative weight is a NEGATIVE signal (e.g. `skip`): it must not be
     // allowed to look like positive engagement. Positive-only accumulators
     // (author interaction count, post-type preference, active hours) are
@@ -262,29 +272,23 @@ export class UserPreferenceService {
       );
     }
 
-    // Update topic preferences (positive signals only — skipping a topic must
-    // not increase interest in it). Uses the content weight (amplified on video).
-    if (isPositiveSignal && post.hashtags && post.hashtags.length > 0) {
-      for (const hashtag of post.hashtags) {
-        this.updateTopicPreference(userBehavior, hashtag.toLowerCase(), contentWeight);
-      }
-    }
-
-    // Update topic preferences from classified topics (richer signal). Prefer
-    // the canonical `postClassification.topicRefs` (registry-linked), falling
-    // back to `postClassification.topics`. Canonical refs may carry no relevance
-    // (AI topics are slug-only), so an absent relevance scales by the full
-    // content weight (relevance factor 1) rather than zeroing the signal.
+    // Count each subject once. A classified tag often appears again as a
+    // hashtag. Prefer the canonical name, relevance and registry id.
     if (isPositiveSignal) {
+      const covered = new Set<string>();
       for (const topic of this.getCanonicalTopics(post)) {
-        if (typeof topic.name !== 'string' || topic.name.length === 0) continue;
-        const relevanceFactor = typeof topic.relevance === 'number' ? topic.relevance / 10 : 1;
-        this.updateTopicPreference(
-          userBehavior,
-          topic.name.toLowerCase(),
-          contentWeight * relevanceFactor,
-          topic.topicId,
-        );
+        if (typeof topic.name !== 'string') continue;
+        const name = topic.name.trim().toLowerCase().replace(/^#/, '');
+        if (!name || covered.has(name)) continue;
+        covered.add(name);
+        const relevance = typeof topic.relevance === 'number' ? topic.relevance / 10 : 1;
+        this.updateTopicPreference(userBehavior, name, contentWeight * relevance, topic.topicId);
+      }
+      for (const hashtag of post.hashtags ?? []) {
+        const name = hashtag.trim().toLowerCase().replace(/^#/, '');
+        if (!name || covered.has(name)) continue;
+        covered.add(name);
+        this.updateTopicPreference(userBehavior, name, contentWeight);
       }
     }
 
@@ -477,7 +481,8 @@ export class UserPreferenceService {
   ): void {
     const topicNames = new Set<string>();
     for (const hashtag of post.hashtags ?? []) {
-      const normalized = typeof hashtag === 'string' ? hashtag.trim().toLowerCase() : '';
+      const normalized =
+        typeof hashtag === 'string' ? hashtag.trim().toLowerCase().replace(/^#/, '') : '';
       if (normalized) topicNames.add(normalized);
     }
     for (const topic of this.getCanonicalTopics(post)) {

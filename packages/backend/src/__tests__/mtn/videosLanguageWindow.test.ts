@@ -17,6 +17,7 @@ const budget = vi.hoisted(() => ({
   exhausted: false,
   failure: null as 'statement' | 'assembly' | null,
   runs: 0,
+  assemblies: 0,
   timedOutBudgets: new Set<number>(),
 }));
 
@@ -42,6 +43,7 @@ vi.mock('../../db/posts/postRepository', async (importOriginal) => {
   return {
     ...actual,
     assemblePostRecords: async (...args: Parameters<typeof actual.assemblePostRecords>) => {
+      budget.assemblies += 1;
       if (budget.failure === 'assembly') throw new Error('affinity record assembly failed');
       return actual.assemblePostRecords(...args);
     },
@@ -137,6 +139,7 @@ beforeEach(() => {
   budget.exhausted = false;
   budget.failure = null;
   budget.runs = 0;
+  budget.assemblies = 0;
   budget.timedOutBudgets.clear();
   forgetSlowVideoScans();
 });
@@ -241,6 +244,19 @@ describe('the videos sources for a reader with a language', () => {
     const page = await videosSource.gather(reader({ seenPostIds: [seen] }), {}, 60);
 
     expect(mine(page)).toEqual([newest, older]);
+  });
+
+  it('assembles the combined video pool once, even when both scans find the same rows', async () => {
+    const seen = await seed('es', 1, 150);
+    const popular = await seed('es', 2, 100);
+    const newest = await seed('es', 3, 0);
+    const page = await videosSource.gather(
+      reader({ seenPostIds: [seen] }),
+      { includeTrending: true },
+      60,
+    );
+    expect(mine(page)).toEqual([newest, popular]);
+    expect(budget.assemblies).toBe(1);
   });
 
   it('keeps the engagement order when the scan finishes in budget', async () => {

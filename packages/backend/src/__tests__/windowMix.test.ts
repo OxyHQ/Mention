@@ -55,3 +55,18 @@ it('spreads scarce alternatives through a dominated social page', () => {
   expect(page[8]).toBe(other);
   expect(page.filter((v) => v !== other)).toEqual(rows);
 });
+
+it('breaks a repeated topic across pages even when the last four items look varied', () => {
+  const previous = [
+    'science',
+    'art',
+    'science',
+    'music',
+    'sports',
+    'science',
+    'books',
+    'culture',
+  ].map((topic) => ({ topic }));
+  const next = [{ topic: 'science' }, { topic: 'technology' }];
+  expect(mix(next, previous)).toEqual([next[1], next[0]]);
+});

@@ -172,9 +172,9 @@ function discoveryGuardsSql(ctx: FeedEngineContext): SQL {
   ) as SQL;
 }
 
-function boundedVideoConditions(ctx: FeedEngineContext): SQL {
+function boundedVideoConditions(ctx: FeedEngineContext, limit = VIDEO_WINDOW_MEDIA_ROWS): SQL {
   return and(
-    newestVideoWindowSql(ctx),
+    newestVideoWindowSql(ctx, limit),
     FeedQueryBuilder.videoPostConditions(),
     discoveryGuardsSql(ctx),
   ) as SQL;
@@ -256,54 +256,55 @@ async function selectVideoRowsByMediaChrono(
  * media index alone; one with a predicate goes through the bounded window of
  * `videoLanguageWindow.ts`.
  */
-async function selectVideoCandidatesByMediaChrono(
+async function chronologicalVideoRows(
   ctx: FeedEngineContext,
   cap: number,
-): Promise<CandidatePost[]> {
+): Promise<(typeof posts.$inferSelect)[]> {
   const db = getDb();
   const exact = (handle: DatabaseOrTransaction) => selectVideoRowsByMediaChrono(handle, ctx, cap);
   const rows = viewerLanguageSql(ctx.viewerBaseLanguages)
     ? await scanChronologicalVideos(
         {
-          window: () =>
-            db
-              .select()
-              .from(posts)
-              .where(boundedVideoConditions(ctx))
-              .orderBy(...chronoOrderBy())
-              .limit(cap),
+          window: async () => {
+            // A full chronological prefix is final. Widen only for readers
+            // whose language or filters leave too few videos in that prefix.
+            const read = (size: number) =>
+              db
+                .select()
+                .from(posts)
+                .where(boundedVideoConditions(ctx, size))
+                .orderBy(...chronoOrderBy())
+                .limit(cap);
+            const first = Math.min(VIDEO_WINDOW_MEDIA_ROWS, Math.max(256, cap * 8));
+            const page = await read(first);
+            return page.length === cap || first === VIDEO_WINDOW_MEDIA_ROWS
+              ? page
+              : read(VIDEO_WINDOW_MEDIA_ROWS);
+          },
           exact,
         },
         cap,
       )
     : await exact(db);
 
-  return assemblePostRecords(rows, db);
+  return rows;
 }
 
 /** Recent high-engagement videos within the bounded media window, for Clips/Videos discovery blending. */
-async function selectRecentEngagedVideoCandidates(
+async function engagedVideoRows(
   ctx: FeedEngineContext,
   cap: number,
-): Promise<CandidatePost[]> {
+): Promise<(typeof posts.$inferSelect)[]> {
   if (cap <= 0) return [];
   try {
-    const db = getDb();
-    const rows = await db
-      .select()
-      .from(posts)
-      .where(
-        and(
-          boundedVideoConditions(ctx),
-          excludedVideoAuthors(ctx),
-          // Like the chrono scan: without it the same top videos return on every
-          // page and the engaged slice is spent on posts the reader just saw.
-          excludeSeenSql(ctx.seenPostIds ?? []),
-        ),
-      )
-      .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
-      .limit(cap);
-    return await assemblePostRecords(rows, db);
+    return await withStatementTimeout(1000, (db) =>
+      db
+        .select()
+        .from(posts)
+        .where(and(boundedVideoConditions(ctx), excludedVideoAuthors(ctx)))
+        .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
+        .limit(cap),
+    );
   } catch (error) {
     logger.debug('[videos] recent-engaged video blend failed; continuing with chrono pool', {
       reason: error instanceof Error ? error.message : 'unknown',
@@ -637,17 +638,22 @@ export const videosSource: SourceModule = {
     if (params.includeTrending === true && cap >= 6) {
       const engagedCap = Math.max(2, Math.floor(cap / 3));
       const [chrono, engaged] = await Promise.all([
-        selectVideoCandidatesByMediaChrono(ctx, cap),
-        selectRecentEngagedVideoCandidates(ctx, engagedCap),
+        chronologicalVideoRows(ctx, cap),
+        engagedVideoRows(ctx, engagedCap),
       ]);
       // The chrono scan alone fills `cap`, so the engaged videos it did not
       // already return take the place of its oldest rows. Those rows are not
       // lost: they are unseen, so the next page's scan finds them again.
       const chronoIds = new Set(chrono.map((post) => post.id));
       const extraEngaged = engaged.filter((post) => post?.id && !chronoIds.has(post.id));
-      return [...chrono.slice(0, Math.max(0, cap - extraEngaged.length)), ...extraEngaged];
+      // Hydrate only the final unique set. Both lanes used to load all
+      // child tables, even for the same videos and discarded tail.
+      return assemblePostRecords([
+        ...chrono.slice(0, Math.max(0, cap - extraEngaged.length)),
+        ...extraEngaged,
+      ]);
     }
-    return selectVideoCandidatesByMediaChrono(ctx, cap);
+    return assemblePostRecords(await chronologicalVideoRows(ctx, cap));
   },
 };
 

@@ -162,6 +162,13 @@ describe('applyImpressionSignals', () => {
       expect(recordInteractions).not.toHaveBeenCalled();
     });
 
+    it('counts an impression without visible time without learning a preference', async () => {
+      const post = await seedPost(scope, { oxyUserId: AUTHOR });
+      await applyOne(impression(post.id, { durationMs: 0 }));
+      expect(recordDedupedView).toHaveBeenCalledTimes(1);
+      expect(recordInteractions).not.toHaveBeenCalled();
+    });
+
     it('still learns from another author post', async () => {
       const post = await seedPost(scope, { oxyUserId: AUTHOR });
 
@@ -279,8 +286,8 @@ describe('applyImpressionSignals', () => {
       expect(counts).toEqual([1, 1]);
       expect(recordInteractions).toHaveBeenCalledTimes(1);
       expect(recordInteractions).toHaveBeenCalledWith(VIEWER, [
-        { postId: first.id, type: 'view', context: { surface: 'for_you' } },
-        { postId: second.id, type: 'skip', context: { surface: 'for_you' } },
+        { postId: first.id, type: 'view', context: { surface: 'for_you', dwellMs: 4000 } },
+        { postId: second.id, type: 'skip', context: { surface: 'for_you', dwellMs: 300 } },
       ]);
     });
   });
