@@ -49,6 +49,7 @@ import { srtToVtt } from '../services/watch/filmSubtitles';
 import dominionTeam from '../services/watch/subtitles/dominionTeam.json';
 import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
+import { createLargeUploadOxyClient } from '../runtime/oxyClient';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
@@ -244,7 +245,7 @@ async function store(
   mime: string,
   operatorId?: string,
 ): Promise<string> {
-  const result = await getServiceOxyClient()
+  const result = await createLargeUploadOxyClient()
     .assets.actingFor({ accountId, ...(operatorId ? { requesterAccountId: operatorId } : {}) })
     .uploadUserMediaLarge(accountId, path, {
       mime,

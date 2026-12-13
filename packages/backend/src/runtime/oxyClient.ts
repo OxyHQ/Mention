@@ -5,8 +5,9 @@ import { instrumentOxyEgress } from '../utils/oxyMetrics';
 
 /** A workload client of this process. Provider resolution and attestation are lazy. */
 function createWorkloadOxyClient(lane?: {
-  maxConcurrentRequests: number;
-  requestQueueSize: number;
+  maxConcurrentRequests?: number;
+  requestQueueSize?: number;
+  requestTimeout?: number;
 }): OxyServer {
   const client = new OxyServer({
     baseURL: config.oxyApiUrl,
@@ -54,6 +55,15 @@ let webShellProfileOxyClient: OxyServer | undefined;
 export function getWebShellProfileOxyClient(): OxyServer {
   webShellProfileOxyClient ??= createWorkloadOxyClient(WEB_SHELL_PROFILE_LANE);
   return webShellProfileOxyClient;
+}
+
+/**
+ * The client a one-off that stores gigabytes uploads through. Oxy answers a large upload's
+ * `complete` only once it has assembled the object, which takes longer than the SDK's default
+ * request timeout (5 s), and the SDK's large upload gives that call no timeout of its own.
+ */
+export function createLargeUploadOxyClient(): OxyServer {
+  return createWorkloadOxyClient({ requestTimeout: 10 * 60_000 });
 }
 
 /** Test/lifecycle hook; no bearer is persisted. */
