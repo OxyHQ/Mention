@@ -132,9 +132,9 @@ struct DestinationIcon: View {
     } else if id == "explore" {
       if active { Icon(.searchFill).size(size) } else { Icon(.search).size(size) }
     } else if id == "clips" {
-      Icon(.video).size(size)
+      if active { Icon(.clipsFill).size(size) } else { Icon(.clips).size(size) }
     } else if id == "watch" {
-      Icon(.film).size(size)
+      if active { Icon(.watchFill).size(size) } else { Icon(.watch).size(size) }
     } else if id == "activity" {
       if active { Icon(.notification3Fill).size(size) } else { Icon(.notification3).size(size) }
     } else if id == "chat" {
@@ -535,7 +535,7 @@ public func mentionBarTabs<R>(_ route: (String) -> R) -> [Tab<R>] {
   return [
     Tab(route: route("index"), title: String(localized: "sidebar.home", defaultValue: "Home"), icon: "home5")
       .onReselect { ScreenReselect.shared.fire("index") },
-    Tab(route: route("clips"), title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "video")
+    Tab(route: route("clips"), title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "clips")
       .onReselect { ScreenReselect.shared.fire("clips") },
     // The unread total, live (`useUnreadCount` over the `/notifications` events), as the original's destination `badge`.
     Tab(route: route("activity"), title: String(localized: "sidebar.notifications", defaultValue: "Activity"), icon: "notification3")

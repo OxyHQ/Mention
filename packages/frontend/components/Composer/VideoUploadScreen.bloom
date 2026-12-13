@@ -369,7 +369,7 @@ struct VideoUploadDetails: View {
         .foregroundStyle(.muted)
       }
       HStack(alignment: .center, spacing: .sm) {
-        Icon(store.shelf == .clips ? .smartphone : .tv).size(.sm).foregroundStyle(.muted)
+        Icon(store.shelf == .clips ? .clips : .watch).size(.sm).foregroundStyle(.muted)
         Text(shelfLine())
         .font(.sm)
         .foregroundStyle(.muted)
