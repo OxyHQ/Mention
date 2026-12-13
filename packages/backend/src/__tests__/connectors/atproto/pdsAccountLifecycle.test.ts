@@ -66,6 +66,11 @@ vi.mock('../../../connectors/atproto/outbound/outbound', () => ({
   queueInitialRepository: (account: { oxyUserId: string; did: string }) => opening(account),
 }));
 
+const refreshOwnAccounts = vi.fn();
+vi.mock('../../../connectors/atproto/ownAccounts', () => ({
+  ownBlueskyAccounts: { refresh: () => refreshOwnAccounts() },
+}));
+
 const DID = 'did:plc:abcdefghijklmnopqrstuvwx';
 const pds = {
   resolveHandle: vi.fn(async (): Promise<string | null> => null),
@@ -140,6 +145,7 @@ describe('provisionAccount', () => {
     expect(oxy.registerWithOxy).toHaveBeenCalledWith('u1', DID, 'some-one.mention.earth');
     expect(opening).toHaveBeenCalledWith({ oxyUserId: 'u1', did: DID });
     expect(account).toMatchObject({ did: DID, status: 'active' });
+    expect(refreshOwnAccounts).toHaveBeenCalled();
   });
 
   it('stays provisioning when the profile and history cannot be queued, so a rerun queues them', async () => {

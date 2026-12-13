@@ -17,6 +17,7 @@ import { handleForLabel, handleLabelCandidate } from './handles';
 import { LinkedBlueskyAccount, oxyRotationKey, registerWithOxy } from './oxyIdentity';
 import { PdsError, pdsClient } from './pdsClient';
 import { forgetAccessToken } from './sessions';
+import { ownBlueskyAccounts } from '../ownAccounts';
 import { PROVISIONAL_HANDLE_DOMAIN } from './settings';
 
 /**
@@ -145,6 +146,8 @@ export async function provisionAccount(oxyUserId: string): Promise<AtprotoAccoun
     // idempotent on `atproto_records`).
     const historyPosts = await queueInitialRepository({ oxyUserId, did });
     await setAccountStatus(oxyUserId, 'active');
+    // This process sees the new DID at once; the others within a minute.
+    ownBlueskyAccounts.refresh();
     logger.info('[BlueskyAccounts] account active', {
       oxyUserId,
       did,
@@ -181,6 +184,7 @@ export async function tearDownAccount(oxyUserId: string): Promise<void> {
   }
   await deleteAccountRecords(oxyUserId);
   await setAccountStatus(oxyUserId, 'deleted');
+  ownBlueskyAccounts.refresh();
   logger.info('[BlueskyAccounts] account deleted', { oxyUserId, did: account.did });
 }
 
