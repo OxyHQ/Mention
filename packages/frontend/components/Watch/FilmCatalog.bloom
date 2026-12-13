@@ -501,6 +501,8 @@ public struct FilmHero: View {
 /// A shelf of films (a row of the browse page, Watch's Films shelf): its heading and its poster cards scrolling sideways.
 public struct FilmShelf: View {
   public let title: String
+  /// Its section's glyph (`videoSectionGlyph`): a series shelf's is the clip series, every other Watch's own.
+  public var icon: Glyph = videoSectionGlyph("films")
   public let films: [CatalogFilm]
   public let onOpen: (String) -> Void
   public var action: MediaShelfAction? = none
@@ -508,7 +510,7 @@ public struct FilmShelf: View {
 
   public var body: some View {
     // On the page's inset, as every shelf's heading: a film card keeps no room round itself.
-    MediaShelf(title: title, icon: .film, action: action) {
+    MediaShelf(title: title, icon: icon, action: action) {
       // A phone's row is portrait cards; a wider window's, landscape.
       for film in films {
         if viewport.regular || viewport.wide {
