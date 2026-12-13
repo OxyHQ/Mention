@@ -45,6 +45,9 @@ export interface CatalogFilmDefinition {
   poster: FilmFrame;
   /** The muted preview played on hover or focus: `seconds` from `at`. None for a NoDerivatives film. */
   trailer?: { at: number; seconds: number };
+  /** Its title logo's place (`left`, `center`) and size over its art; none: left, as designed. */
+  logoPosition?: 'left' | 'center';
+  logoScale?: number;
   /** Its subtitle tracks, one source per language (`scripts/seedCatalogFilms.ts` reads them). */
   subtitles?: FilmSubtitleDefinition[];
 }

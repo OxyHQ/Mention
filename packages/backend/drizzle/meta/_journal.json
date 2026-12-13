@@ -1429,6 +1429,13 @@
       "when": 1797157344082,
       "tag": "0203_film_license_data",
       "breakpoints": true
+    },
+    {
+      "idx": 204,
+      "version": "7",
+      "when": 1797161638542,
+      "tag": "0204_film_logo_layout",
+      "breakpoints": true
     }
   ]
 }

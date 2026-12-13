@@ -17,11 +17,21 @@
  */
 
 import { sql } from 'drizzle-orm';
-import { boolean, check, integer, jsonb, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  integer,
+  jsonb,
+  pgTable,
+  real,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 import { createdAt, inList, updatedAt } from '@oxy.so/db';
 import {
   FILM_CATALOG_STATUSES,
   FILM_KINDS,
+  FILM_LOGO_POSITIONS,
   type FilmLocalizedText,
 } from '@mention/shared-types/film';
 
@@ -71,6 +81,9 @@ export const postFilms = pgTable(
     /** The film's card art, text-free frames of the film (16:9 for rows and the hero, 2:3 for a phone's); the title logo is drawn over them. */
     cardLandscapeFileId: text(),
     cardPortraitFileId: text(),
+    /** Its title logo's place over the art (`left`, `center`; null: left) and size against each surface's (null: 1). */
+    logoPosition: text({ enum: FILM_LOGO_POSITIONS }),
+    logoScale: real(),
     licenseName: text().notNull(),
     licenseUrl: text().notNull(),
     /** The credit shown beside the player, as the licensor asks for it. */
@@ -127,6 +140,14 @@ export const postFilms = pgTable(
     ),
     check('post_films_year_check', sql`${t.year} between 1870 and 2200`),
     check('post_films_runtime_check', sql`${t.runtimeMinutes} > 0`),
+    check(
+      'post_films_logo_position_check',
+      sql`${t.logoPosition} is null or ${t.logoPosition} in (${sql.raw(inList(FILM_LOGO_POSITIONS))})`,
+    ),
+    check(
+      'post_films_logo_scale_check',
+      sql`${t.logoScale} is null or ${t.logoScale} between 0.5 and 1.5`,
+    ),
     // One film per page: the slug is the page's address.
     uniqueIndex('post_films_slug_key').on(t.slug),
   ],

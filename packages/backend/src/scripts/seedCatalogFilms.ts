@@ -266,6 +266,8 @@ async function store(
 function filmFields(film: CatalogFilmDefinition) {
   const license = FILM_LICENSES[film.licenseId];
   return {
+    logoPosition: film.logoPosition ?? null,
+    logoScale: film.logoScale ?? null,
     kind: film.kind,
     title: film.title,
     synopsis: film.synopsis,
