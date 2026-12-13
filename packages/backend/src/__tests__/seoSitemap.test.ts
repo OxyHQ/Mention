@@ -150,6 +150,21 @@ describe('the video sitemap', () => {
     );
   });
 
+  it('lists a catalog film at its page, with no player and the countries it may be shown in', () => {
+    const xml = renderVideoUrlSet([
+      {
+        loc: 'https://mention.earth/watch/pendatang',
+        title: 'Pendatang',
+        description: 'A family.',
+        thumbnail: 'https://cloud.oxy.so/backdrop',
+        content: 'https://cloud.oxy.so/film',
+        allowedCountries: ['ES', 'PT'],
+      },
+    ]);
+    expect(xml).not.toContain('<video:player_loc>');
+    expect(xml).toContain('<video:restriction relationship="allow">ES PT</video:restriction>');
+  });
+
   it('is named in the index only when the build listed a video', () => {
     const base = { profiles: [], posts: [] };
     expect(renderSitemapIndex(base)).not.toContain('videos.xml');

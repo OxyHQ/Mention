@@ -1229,7 +1229,15 @@ function sitemapGone(res: Response): void {
   );
 }
 
-router.get('/sitemaps/static.xml', (_req, res) => sendXml(res, staticSitemap(), undefined));
+router.get('/sitemaps/static.xml', async (_req, res) => {
+  try {
+    sendXml(res, await staticSitemap(), undefined);
+  } catch (error) {
+    logger.warn('[webShell] Static sitemap failed', { ...describeShellFailure(error) });
+    res.setHeader('Retry-After', '60');
+    res.status(503).set('Cache-Control', 'no-store').send('Sitemap temporarily unavailable');
+  }
+});
 
 // Mention's own videos, by their watch pages: a cache read and nothing else.
 router.get('/sitemaps/videos.xml', async (_req, res) => {

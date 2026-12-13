@@ -106,6 +106,12 @@ never in code, and is never served by the API, the page or its JSON-LD.
 - `canMonetize(film, 'ads' | 'paid')` is the gate for ads, paywalls and paid promotion: never for a
   locked film; else commercial use, or a written permission whose scope names that kind.
 
+## Sitemaps
+
+Each published film's page is in `/sitemaps/videos.xml` (Google's video extension: title, synopsis,
+backdrop as thumbnail, the stored feature as content, duration, and `<video:restriction>` naming its
+countries when it is limited) and, when it is shown everywhere, in `/sitemaps/static.xml`.
+
 ## Artwork
 
 A NoDerivatives film has no preview clip, no subtitles or logo of Mention's, and is hosted whole at its own

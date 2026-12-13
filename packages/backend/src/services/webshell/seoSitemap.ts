@@ -67,6 +67,7 @@ import {
 } from './indexNow';
 import { canonicalProfilePath, cutAtWord, isFederatedProfile } from './webShellRenderer';
 import { embedUrl, videoPagePath } from './videoPage';
+import { filmPageUrl, publishedCatalog, toCatalogFilmDetail } from '../watch/filmCatalog';
 import { CLIPS_MIN_HEIGHT_TO_WIDTH } from '@mention/shared-types';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
@@ -123,7 +124,7 @@ const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
  * Bumped when what may be listed changes: a catalog built under another one is
  * due at once, remote pages included, while it keeps serving until then.
  */
-export const SITEMAP_POLICY = 7;
+export const SITEMAP_POLICY = 8;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the remote pages and the hashtags may get before they are read again. */
@@ -475,9 +476,12 @@ export interface SitemapVideo {
   description: string;
   thumbnail: string;
   content: string;
-  player: string;
+  /** The embeddable player; a catalog film has none (its page is its player). */
+  player?: string;
   durationSec?: number;
   publishedAt?: Date | string;
+  /** The only countries it may be shown in (ISO 3166-1 alpha-2); absent: everywhere. */
+  allowedCountries?: readonly string[];
 }
 
 /** What an author wrote, as XML text: escaped, without the characters XML 1.0 forbids. */
@@ -507,9 +511,12 @@ export function renderVideoUrlSet(videos: readonly SitemapVideo[]): string {
         `<video:title>${xmlText(video.title)}</video:title>` +
         `<video:description>${xmlText(video.description)}</video:description>` +
         `<video:content_loc>${xmlEscape(video.content)}</video:content_loc>` +
-        `<video:player_loc>${xmlEscape(video.player)}</video:player_loc>` +
+        (video.player ? `<video:player_loc>${xmlEscape(video.player)}</video:player_loc>` : '') +
         (duration ? `<video:duration>${duration}</video:duration>` : '') +
         (published ? `<video:publication_date>${published}</video:publication_date>` : '') +
+        (video.allowedCountries
+          ? `<video:restriction relationship="allow">${xmlEscape(video.allowedCountries.join(' '))}</video:restriction>`
+          : '') +
         '</video:video></url>'
       );
     })
@@ -539,9 +546,19 @@ export async function videoSitemap(): Promise<SitemapShardLookup> {
   return { status: 'ok', xml, builtAt: catalog.builtAt };
 }
 
-/** The child sitemap of the pages that exist whatever the database holds. */
-export function staticSitemap(): string {
-  return renderUrlSet(STATIC_PAGES.map((path) => ({ loc: `${config.web.origin}${path}` })));
+/**
+ * The child sitemap of the pages that exist whatever the posts hold: home, explore, and each catalog
+ * film's page (`/watch/<slug>`) that is published and shown everywhere (the file is the same for
+ * every country; a film limited to some is in the video sitemap with its countries).
+ */
+export async function staticSitemap(): Promise<string> {
+  const films = (await publishedCatalog())
+    .filter((entry) => entry.film.allowedCountries === null)
+    .map((entry) => ({ loc: filmPageUrl(entry.film.slug), lastModified: entry.film.updatedAt }));
+  return renderUrlSet([
+    ...STATIC_PAGES.map((path) => ({ loc: `${config.web.origin}${path}` })),
+    ...films,
+  ]);
 }
 
 function shardKey(kind: SitemapKind, shard: SitemapShard): string {
@@ -926,7 +943,37 @@ async function buildPostSitemaps(
       if (video) videos.push(video);
     }
   }
+  // Mention Watch's catalog films (docs/film-catalog.md), each at its one page, newest last so
+  // the cap never drops them.
+  videos.push(...(await catalogSitemapVideos()));
   return { pages: await writer.finish(), rows, videos: await writeVideoSitemap(videos) };
+}
+
+/**
+ * The catalog's published films as the video sitemap lists them: the page `/watch/<slug>`, its
+ * backdrop (else poster) as the thumbnail, the stored feature as the content, and, for a film
+ * shown only in some countries, Google's `restriction` naming them.
+ */
+export async function catalogSitemapVideos(): Promise<SitemapVideo[]> {
+  const entries = await publishedCatalog();
+  return entries.flatMap((entry): SitemapVideo[] => {
+    const film = toCatalogFilmDetail(entry, 'en');
+    const thumbnail = film?.backdrop?.url ?? film?.poster?.url ?? film?.video.posterUrl;
+    if (!film || !thumbnail || !/^https?:\/\//i.test(film.video.url)) return [];
+    return [
+      {
+        loc: film.url,
+        lastModified: entry.film.updatedAt,
+        title: cutAtWord(film.title, VIDEO_TITLE_LENGTH),
+        description: cutAtWord(film.synopsis, VIDEO_DESCRIPTION_LENGTH),
+        thumbnail,
+        content: film.video.url,
+        durationSec: film.video.durationSec ?? film.runtimeMinutes * 60,
+        publishedAt: entry.post.createdAt,
+        ...(entry.film.allowedCountries ? { allowedCountries: entry.film.allowedCountries } : {}),
+      },
+    ];
+  });
 }
 
 /**
