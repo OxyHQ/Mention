@@ -15,6 +15,7 @@ enum TVSettingsPage {
   case account
   case language
   case playback
+  case screensaver
   case history
   case about
   case signOut
@@ -29,8 +30,8 @@ struct Settings: View {
 
   func pages() -> [TVSettingsPage] {
     session.signedIn
-      ? [.account, .language, .playback, .history, .about, .signOut]
-      : [.account, .language, .playback, .about]
+      ? [.account, .language, .playback, .screensaver, .history, .about, .signOut]
+      : [.account, .language, .playback, .screensaver, .about]
   }
 
   func title(_ page: TVSettingsPage) -> String {
@@ -38,6 +39,7 @@ struct Settings: View {
     case .account: String(localized: "tv.settings.account", defaultValue: "Account")
     case .language: String(localized: "settings.language.title", defaultValue: "Language")
     case .playback: String(localized: "tv.settings.playback", defaultValue: "Playback")
+    case .screensaver: String(localized: "tv.settings.screensaver", defaultValue: "Screensaver")
     case .history: String(localized: "settings.privacy.watchHistory", defaultValue: "Watch history")
     case .about: String(localized: "settings.aboutMention.title", defaultValue: "About")
     case .signOut: String(localized: "settings.signOut", defaultValue: "Sign out")
@@ -84,6 +86,7 @@ private struct TVSettingsDetail: View {
   let page: TVSettingsPage
 
   private let session = MentionSession.shared
+  private let screensaver = ScreensaverSettings.shared
 
   /// Signs out after asking: a TV is shared by the household.
   func signOut() async {
@@ -111,6 +114,15 @@ private struct TVSettingsDetail: View {
       LanguageSettingsPage()
     case .playback:
       AccessibilitySettingsPage()
+    case .screensaver:
+      // Mention's screensaver (`screensaver/index.bloom`): photos from Mention after a few minutes with nobody at the remote.
+      VStack(alignment: .leading, spacing: .md) {
+        Toggle(Binding(get: screensaver.isEnabled, set: { on in screensaver.setEnabled(on) }))
+          .label(String(localized: "tv.settings.screensaver", defaultValue: "Screensaver"))
+        Text(String(localized: "tv.settings.screensaverBody", defaultValue: "After a few minutes with nobody at the remote, Mention shows photos from the people you follow and from across Mention."))
+          .font(.headline)
+          .foreground(.muted)
+      }
     case .history:
       WatchHistorySettingsPage()
     case .about:

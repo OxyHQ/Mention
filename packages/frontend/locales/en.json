@@ -5059,7 +5059,9 @@
     "settings": {
       "account": "Account",
       "playback": "Playback",
-      "signOutBody": "Your account stays as it is; you can sign in again any time."
+      "signOutBody": "Your account stays as it is; you can sign in again any time.",
+      "screensaver": "Screensaver",
+      "screensaverBody": "After a few minutes with nobody at the remote, Mention shows photos from the people you follow and from across Mention."
     },
     "exploreMore": "Explore more",
     "openChannel": "Open channel",

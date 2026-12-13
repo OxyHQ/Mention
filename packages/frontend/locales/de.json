@@ -5059,7 +5059,9 @@
     "settings": {
       "account": "Konto",
       "playback": "Wiedergabe",
-      "signOutBody": "Dein Konto bleibt, wie es ist; du kannst dich jederzeit wieder anmelden."
+      "signOutBody": "Dein Konto bleibt, wie es ist; du kannst dich jederzeit wieder anmelden.",
+      "screensaver": "Bildschirmschoner",
+      "screensaverBody": "Wenn einige Minuten niemand die Fernbedienung benutzt, zeigt Mention Fotos von Leuten, denen du folgst, und aus ganz Mention."
     },
     "exploreMore": "Mehr entdecken",
     "openChannel": "Kanal öffnen",

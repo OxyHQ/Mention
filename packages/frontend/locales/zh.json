@@ -5059,7 +5059,9 @@
     "settings": {
       "account": "账号",
       "playback": "播放",
-      "signOutBody": "你的账号保持不变；你可以随时重新登录。"
+      "signOutBody": "你的账号保持不变；你可以随时重新登录。",
+      "screensaver": "屏保",
+      "screensaverBody": "遥控器几分钟无人使用后，Mention 会展示你关注的人和整个 Mention 的照片。"
     },
     "exploreMore": "探索更多",
     "openChannel": "打开频道",

@@ -5059,7 +5059,9 @@
     "settings": {
       "account": "アカウント",
       "playback": "再生",
-      "signOutBody": "アカウントはそのまま残ります。いつでもまたサインインできます。"
+      "signOutBody": "アカウントはそのまま残ります。いつでもまたサインインできます。",
+      "screensaver": "スクリーンセーバー",
+      "screensaverBody": "リモコンが数分間使われないと、フォロー中の人や Mention 全体の写真を表示します。"
     },
     "exploreMore": "もっと見る",
     "openChannel": "チャンネルを開く",

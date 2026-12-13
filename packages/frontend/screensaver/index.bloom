@@ -1,0 +1,160 @@
+// Mention's screensaver (Bloom's docs/screensaver.mdx; Mention's docs/tv.mdx, "Screensaver"): after 240 s with nobody at the remote, a
+// slow carousel of photos from Mention's `photos` feed (trending photos, and a signed-in reader's follows'), each with its author, dimmed,
+// under it. The neighbours peek in at the sides, dimmed. Left and right browse; up shows the clock and the slide's progress for a while; any
+// other key wakes the app where it was. Near-black and burn-in safe: everything that stays still drifts (`.burnInDrift()`).
+
+import Carousel
+import Core
+import MentionTypes
+import Profile
+import Session
+
+/// How long a photo stays before the next slides in, in seconds.
+let SAVER_SLIDE_SECONDS = 15
+/// How long the clock and the progress stay after up, in seconds.
+let SAVER_REVEAL_SECONDS = 6
+/// The photo in front: its height, and its width when it is landscape (a portrait one is 2:3).
+let SAVER_PHOTO_HEIGHT = 400.0
+let SAVER_PHOTO_WIDE = 600.0
+let SAVER_PHOTO_TALL = 267.0
+/// The room between two photos, and how far apart two photos' middles are (the carousel's step).
+let SAVER_GAP = 32.0
+let SAVER_STEP = SAVER_PHOTO_WIDE + SAVER_GAP
+/// The mark in the corner, and the progress line's length.
+let SAVER_MARK = 22.0
+let SAVER_LINE = 120.0
+let SAVER_LINE_WEIGHT = 2.0
+/// How many photos one read asks for.
+let SAVER_PAGE = 40
+
+/// A photo the screensaver shows: its picture at the TV's rendition, its author's name and picture, and its shape.
+struct SaverPhoto: Identifiable, Equatable {
+  let id: String
+  let url: String
+  let author: String
+  let avatar: String?
+  let portrait: Bool
+}
+
+/// Each post's first photo: an image with a size (the feed serves only those), drawn at its large rendition (`fullUrl`, else the original).
+func saverPhotos(_ posts: [ProfilePost]) -> [SaverPhoto] {
+  var out: [SaverPhoto] = []
+  for shown in posts {
+    let p = shown.post
+    for item in p.content.media ?? [] {
+      if item.type != .image { continue }
+      guard let url = item.fullUrl ?? item.url else { continue }
+      let handle = p.user.username ?? ""
+      let author = p.user.name.displayName ?? (handle.isEmpty ? "" : "@\(handle)")
+      let portrait = (item.height ?? 0) > (item.width ?? 0)
+      out.append(SaverPhoto(id: p.id, url: url, author: author, avatar: avatarImageURL(p.user.avatar), portrait: portrait))
+      break
+    }
+  }
+  return out
+}
+
+public struct Screensaver: View {
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  @State private var photos: [SaverPhoto] = []
+  /// The photo in front, and the seconds it has been there.
+  @State private var index = 0
+  @State private var shown = 0
+  /// The seconds the clock and the progress have left (0: hidden), and the time they read.
+  @State private var reveal = 0
+  @State private var now = Date()
+
+  func read() async {
+    // Its own root: no app around it to give it a client, so the session's, as the reader in front (none signed in: the trending photos).
+    let client = session.client(language: locale.identifier)
+    if let page = try? await descriptorFeedPage(client, "photos", limit: SAVER_PAGE) {
+      photos = saverPhotos(page.posts)
+      index = 0
+      shown = 0
+    }
+  }
+
+  func move(_ by: Int) {
+    if photos.isEmpty { return }
+    index = (index + by + photos.count) % photos.count
+    shown = 0
+  }
+
+  func tick() {
+    now = Date()
+    if reveal > 0 { reveal -= 1 }
+    let next = shown + 1
+    if next >= SAVER_SLIDE_SECONDS { move(1) } else { shown = next }
+  }
+
+  func clock() -> String { now.formatted(.dateTime.hour().minute(), locale: locale.identifier) }
+
+  func progress() -> Double { Double(shown) / Double(SAVER_SLIDE_SECONDS) }
+
+  var body: some View {
+    ZStack {
+      // BloomUI's carousel: the photo in front in the middle, its neighbours dimmed at the sides, sliding on `restack` as it changes.
+      Carousel(
+        ids: photos.map { $0.id },
+        index: index,
+        step: SAVER_STEP,
+        item: { i in
+          VStack(alignment: .leading, spacing: .sm) {
+            Image(photos[i].url)
+              .contentFit(.cover)
+              .frame(width: photos[i].portrait ? SAVER_PHOTO_TALL : SAVER_PHOTO_WIDE, height: SAVER_PHOTO_HEIGHT)
+              .corner(.lg)
+              .clipped()
+            // The author, dimmed, under the photo in front only.
+            HStack(spacing: .sm) {
+              Avatar(photos[i].avatar ?? "", { name: photos[i].author }).size(.sm)
+              Text(photos[i].author).font(.body).foreground(.muted).lines(1)
+            }
+            .opacity(i == index ? .opaque : .transparent)
+          }
+        },
+      )
+      .frame(width: .full, height: .full)
+
+      VStack(alignment: .leading, spacing: .sm) {
+        if reveal > 0 {
+          Text(clock()).font(.title1).weight(.semibold).foreground(.muted)
+          // The line: the slide's time gone, in Mention's colours along the track.
+          ZStack {
+            LinearGradient(colors: [.primary, .tertiary], startPoint: .leading, endPoint: .trailing)
+              .frame(width: SAVER_LINE * progress(), height: SAVER_LINE_WEIGHT)
+              .animation(.slide, shown)
+          }
+          .alignment(.leading)
+          .frame(width: SAVER_LINE, height: SAVER_LINE_WEIGHT)
+          .background(.surfaceFill)
+          .corner(.full)
+          .clipped()
+        }
+        MentionMark(size: SAVER_MARK).opacity("45")
+      }
+      .safeAreaPadding()
+    }
+    .alignment(.bottomLeading)
+    .frame(width: .full, height: .full)
+    .clipped()
+    .burnInDrift()
+    .background(.black)
+    .colorScope(.dark)
+    .focusable()
+    .defaultFocus()
+    .onMoveCommand { direction in
+      if direction == .left { move(-1) }
+      if direction == .right { move(1) }
+      if direction == .up { reveal = SAVER_REVEAL_SECONDS }
+    }
+    .task { await read() }
+    .task(id: "tick") {
+      while true {
+        do { try await sleep(for: .seconds(1.0)) } catch { return }
+        tick()
+      }
+    }
+  }
+}
