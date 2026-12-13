@@ -15,6 +15,12 @@
  *   bun packages/backend/dist/src/scripts/seedCatalogFilms.js                       # plan: what it would do
  *   bun packages/backend/dist/src/scripts/seedCatalogFilms.js --apply=true --confirm=seedCatalogFilms
  *   … --slug=pendatang                                                              # one film only
+ *   … --operator-oxy-user-id=<id>        the person who operates @mention, on whose request the files are stored
+ *
+ * Oxy acts for an account only on a person's request (ADR 0066: the principal is a personal account, and
+ * when the account acted on is another one, that person holds `account:act_as` over it). @mention is not
+ * a personal account, so storing in its files names the person who operates it, as the Telegram import
+ * names a channel's operator; Oxy checks that they operate @mention when the upload is made.
  */
 
 import { spawn } from 'node:child_process';
@@ -170,9 +176,14 @@ async function cutArtwork(source: string, dir: string, film: CatalogFilmDefiniti
 }
 
 /** A file stored in @mention's Oxy Files, public. */
-async function store(accountId: string, path: string, mime: string): Promise<string> {
+async function store(
+  accountId: string,
+  path: string,
+  mime: string,
+  operatorId?: string,
+): Promise<string> {
   const result = await getServiceOxyClient()
-    .assets.actingFor({ accountId })
+    .assets.actingFor({ accountId, ...(operatorId ? { requesterAccountId: operatorId } : {}) })
     .uploadUserMediaLarge(accountId, path, {
       mime,
       filename: path.split('/').pop(),
@@ -211,7 +222,11 @@ function filmFields(film: CatalogFilmDefinition) {
 }
 
 /** Writes one new film: its files, its post and its film block. Returns the post id. */
-async function createFilm(film: CatalogFilmDefinition, accountId: string): Promise<string> {
+async function createFilm(
+  film: CatalogFilmDefinition,
+  accountId: string,
+  operatorId?: string,
+): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), `catalog-${film.slug}-`));
   try {
     const source = join(dir, `${film.slug}.${film.download.mime === 'video/mp4' ? 'mp4' : 'webm'}`);
@@ -225,10 +240,10 @@ async function createFilm(film: CatalogFilmDefinition, accountId: string): Promi
       probe(art.trailer),
     ]);
     // One upload at a time: the feature is gigabytes.
-    const videoFileId = await store(accountId, source, film.download.mime);
-    const posterFileId = await store(accountId, art.poster, 'image/jpeg');
-    const backdropFileId = await store(accountId, art.backdrop, 'image/jpeg');
-    const trailerFileId = await store(accountId, art.trailer, 'video/mp4');
+    const videoFileId = await store(accountId, source, film.download.mime, operatorId);
+    const posterFileId = await store(accountId, art.poster, 'image/jpeg', operatorId);
+    const backdropFileId = await store(accountId, art.backdrop, 'image/jpeg', operatorId);
+    const trailerFileId = await store(accountId, art.trailer, 'video/mp4', operatorId);
 
     const media: MediaItem[] = [
       {
@@ -299,7 +314,8 @@ async function createFilm(film: CatalogFilmDefinition, accountId: string): Promi
 }
 
 async function main(): Promise<void> {
-  const args = parseScriptArgs(['apply', 'slug']);
+  const args = parseScriptArgs(['apply', 'slug', 'operator-oxy-user-id']);
+  const operatorId = args['operator-oxy-user-id']?.trim() || undefined;
   const apply = booleanArg('apply', args.apply, false);
   const films = CATALOG_FILMS.filter((film) => !args.slug || film.slug === args.slug);
   if (!films.length) throw new Error(`no film with slug ${args.slug}`);
@@ -333,7 +349,7 @@ async function main(): Promise<void> {
             .set({ ...filmFields(film), updatedAt: new Date() })
             .where(eq(postFilms.postId, existing.postId)),
           existing.postId)
-        : await createFilm(film, accountId);
+        : await createFilm(film, accountId, operatorId);
       // Oxy's facts and the HLS stamp, now if it has them, else when its ladder is made.
       const pending = await patchPostMediaMetadata(postId).catch(() => true);
       if (pending) await enqueueMediaMetadataEnrich(postId).catch(() => false);
