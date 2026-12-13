@@ -76,7 +76,9 @@ export async function refreshVideoFiles(
       lookupFailed: true,
     };
   }
-  const metadata = new Map<string, Partial<MediaItem> & { hlsReadyAt: string }>();
+  const metadata = new Map<string, Partial<MediaItem>>();
+  /** Files whose answer is older than a stored row: written nowhere. */
+  const stale = new Set<string>();
   const rejectedHls = new Map<string, string>();
   const unresolved = new Set<string>();
   const excludedAudio = new Set<string>();
@@ -103,8 +105,11 @@ export async function refreshVideoFiles(
       !fields.hlsReadyAt
     ) {
       unresolved.add(fileId);
+      // A video with no ladder (a federated one is served as stored) still has a
+      // probe: store what Oxy knows of it.
+      if (asset && !fields.hlsReadyAt) metadata.set(fileId, fields);
     } else {
-      metadata.set(fileId, { ...fields, hlsReadyAt: fields.hlsReadyAt });
+      metadata.set(fileId, fields);
     }
   }
   const writesFor = (
@@ -126,10 +131,15 @@ export async function refreshVideoFiles(
           : [];
       }
       if (!fields) return [];
-      // A stale source response must not roll a later readiness stamp backwards.
-      if (previous.hlsReadyAt && Date.parse(fields.hlsReadyAt) < Date.parse(previous.hlsReadyAt)) {
-        unresolved.add(media.mediaId);
-        return [];
+      // A ladder owns its intrinsic facts: an answer without one changes nothing
+      // on a row that has a stamp, and an older one must not roll it backwards.
+      if (previous.hlsReadyAt) {
+        if (!fields.hlsReadyAt) return [];
+        if (Date.parse(fields.hlsReadyAt) < Date.parse(previous.hlsReadyAt)) {
+          stale.add(media.mediaId);
+          unresolved.add(media.mediaId);
+          return [];
+        }
       }
       const item = mergeMediaItem(previous, fields);
       return mediaMetadataChanged([previous], [item])
@@ -138,8 +148,8 @@ export async function refreshVideoFiles(
     });
   const sharedCandidates = writesFor(shared);
   const variantCandidates = writesFor(variants);
-  const sharedWrites = sharedCandidates.filter((write) => !unresolved.has(write.item.id));
-  const variantWrites = variantCandidates.filter((write) => !unresolved.has(write.item.id));
+  const sharedWrites = sharedCandidates.filter((write) => !stale.has(write.item.id));
+  const variantWrites = variantCandidates.filter((write) => !stale.has(write.item.id));
   const changed = dryRun
     ? [...sharedWrites, ...variantWrites]
     : await db.transaction(async (tx) => {
