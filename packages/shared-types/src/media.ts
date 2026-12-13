@@ -13,6 +13,18 @@ export function publicAssetId(url: URL, publicUrl: (fileId: string) => string): 
   }
 }
 
+/**
+ * The largest file sent inline (its bytes as base64 in a JSON body) to `POST /posts/intent-media` and the MCP
+ * `upload-media` tool. A larger file is imported by URL (`upload-media-from-url`), which Oxy fetches itself.
+ */
+export const INLINE_MEDIA_MAX_BYTES = 16 * 1024 * 1024;
+
+/**
+ * The JSON body that carries an inline file: its base64 (4 characters per 3 bytes) and room for the rest of the
+ * request (its type and name, an MCP call's JSON-RPC envelope).
+ */
+export const INLINE_MEDIA_MAX_JSON_BYTES = Math.ceil((INLINE_MEDIA_MAX_BYTES * 4) / 3) + 64 * 1024;
+
 export enum MediaType {
   IMAGE = 'image',
   VIDEO = 'video',

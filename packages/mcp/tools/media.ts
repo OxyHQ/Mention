@@ -1,5 +1,10 @@
 import { z } from 'zod/v4';
-import { api, formatApiError } from '../lib/api-client.js';
+import { INLINE_MEDIA_MAX_BYTES } from '@mention/shared-types/media';
+import { api, formatApiError, MEDIA_REQUEST_TIMEOUT_MS } from '../lib/api-client.js';
+
+/** The longest base64 an inline file takes (4 characters per 3 bytes), with room for a `data:` prefix. */
+const MAX_INLINE_BASE64_LENGTH = Math.ceil((INLINE_MEDIA_MAX_BYTES * 4) / 3) + 256;
+const INLINE_MEDIA_MAX_MIB = INLINE_MEDIA_MAX_BYTES / (1024 * 1024);
 import { withAuthGuard } from '../lib/auth-guard.js';
 import type { MentionToolRegistrar } from '../lib/tool-registry.js';
 
@@ -12,7 +17,12 @@ export function registerMediaTools(server: MentionToolRegistrar): void {
     },
     withAuthGuard(async ({ url }) => {
       try {
-        const result = await api.post<Record<string, unknown>>('/posts/intent-media', { url });
+        const result = await api.post<Record<string, unknown>>(
+          '/posts/intent-media',
+          { url },
+          undefined,
+          { timeoutMs: MEDIA_REQUEST_TIMEOUT_MS },
+        );
         const fileId = result.fileId;
         return {
           content: [
@@ -30,19 +40,26 @@ export function registerMediaTools(server: MentionToolRegistrar): void {
 
   server.tool(
     'upload-media',
-    'Upload base64-encoded image/video bytes to your Mention account (returns fileId for create-post).',
+    `Upload base64-encoded image/video bytes (up to ${INLINE_MEDIA_MAX_MIB} MiB) to your Mention account, byte for byte (returns fileId for create-post). A larger file: upload-media-from-url.`,
     {
-      base64: z.string().describe('Base64 payload or data: URL'),
+      base64: z
+        .string()
+        .max(
+          MAX_INLINE_BASE64_LENGTH,
+          `A file sent inline is at most ${INLINE_MEDIA_MAX_MIB} MiB; use upload-media-from-url`,
+        )
+        .describe('Base64 payload or data: URL'),
       mimeType: z.string().describe('MIME type, e.g. image/jpeg'),
       filename: z.string().optional().describe('Optional filename'),
     },
     withAuthGuard(async ({ base64, mimeType, filename }) => {
       try {
-        const result = await api.post<Record<string, unknown>>('/posts/intent-media', {
-          base64,
-          mimeType,
-          ...(filename ? { filename } : {}),
-        });
+        const result = await api.post<Record<string, unknown>>(
+          '/posts/intent-media',
+          { base64, mimeType, ...(filename ? { filename } : {}) },
+          undefined,
+          { timeoutMs: MEDIA_REQUEST_TIMEOUT_MS },
+        );
         return {
           content: [
             {

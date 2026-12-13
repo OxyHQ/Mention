@@ -34,6 +34,12 @@ import {
 } from './lib/token-authenticator.js';
 import { createMentionInternalMcpReceiver } from './lib/internal-capability-mcp.js';
 import { createOxyServiceClient } from './lib/oxy-service-client.js';
+import {
+  BodyTooLargeError,
+  LargeBodyBusyError,
+  LargeBodyGate,
+  readJsonBody,
+} from './lib/request-body.js';
 
 const config = loadConfiguration();
 const PORT = config.port;
@@ -68,40 +74,19 @@ function loadConfiguration(): McpHttpConfig {
   }
 }
 
-function readBody(req: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    let tooLarge = false;
-    req.on('data', (chunk: Buffer) => {
-      if (tooLarge) return;
-      size += chunk.byteLength;
-      if (size > MAX_REQUEST_BODY_BYTES) {
-        tooLarge = true;
-        chunks.length = 0;
-        reject(new BodyTooLargeError());
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => {
-      if (tooLarge) return;
-      try {
-        const raw = Buffer.concat(chunks).toString();
-        resolve(raw ? JSON.parse(raw) : undefined);
-      } catch (e) {
-        reject(e);
-      }
-    });
-    req.on('error', reject);
-  });
-}
+/** One task's slots for large bodies (`lib/request-body.ts`). */
+const largeBodies = new LargeBodyGate(config.largeBodySlots);
 
-class BodyTooLargeError extends Error {
-  constructor() {
-    super(`Request body exceeds ${MAX_REQUEST_BODY_BYTES} bytes`);
-    this.name = 'BodyTooLargeError';
-  }
+/**
+ * A request's JSON body: up to 1 MiB, or, for an authenticated `/mcp` call (`media`), up to an inline file's
+ * size, past 1 MiB only while a large-body slot is free.
+ */
+function readBody(req: IncomingMessage, media = false): Promise<unknown> {
+  return readJsonBody(req, {
+    smallLimit: MAX_REQUEST_BODY_BYTES,
+    limit: media ? config.maxMediaRequestBodyBytes : MAX_REQUEST_BODY_BYTES,
+    gate: largeBodies,
+  });
 }
 
 function sendJsonRpcError(
@@ -274,7 +259,8 @@ async function handleStreamableMcp(
   }
 
   try {
-    const body = await readBody(req);
+    // Authenticated above, so it may carry an inline file.
+    const body = await readBody(req, true);
     const session = resolveMcpSession(body, req.headers['mcp-session-id']);
     if (!session.ok) {
       sendJsonRpcError(res, 400, -32000, session.message);
@@ -306,6 +292,9 @@ async function handleStreamableMcp(
     if (!res.headersSent) {
       if (error instanceof BodyTooLargeError) {
         sendJsonRpcError(res, 413, -32000, error.message);
+      } else if (error instanceof LargeBodyBusyError) {
+        res.setHeader('Retry-After', '5');
+        sendJsonRpcError(res, 503, -32000, error.message);
       } else if (error instanceof SyntaxError) {
         sendJsonRpcError(res, 400, -32700, 'Invalid JSON request body.');
       } else {

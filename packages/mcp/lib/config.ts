@@ -3,6 +3,7 @@ import {
   withManagedDeploymentEnvironment,
   type McpDeploymentIdentity,
 } from '@mention/shared-types/deployment';
+import { INLINE_MEDIA_MAX_JSON_BYTES } from '@mention/shared-types/media';
 import { z } from 'zod/v4';
 
 const DEFAULT_API_URL = 'https://api.mention.earth';
@@ -31,6 +32,10 @@ const httpEnvSchema = z.object({
 
 /** The largest JSON request body kept in memory. */
 const MAX_REQUEST_BODY_BYTES = 1_048_576;
+/** An authenticated call's body: an inline file (`upload-media`) as base64 in its JSON-RPC envelope. */
+const MAX_MEDIA_REQUEST_BODY_BYTES = INLINE_MEDIA_MAX_JSON_BYTES;
+/** How many bodies past `MAX_REQUEST_BODY_BYTES` a task reads at once (about 22 MB each, in a 1.5 GB task). */
+const LARGE_BODY_SLOTS = 4;
 /** Per-task cap for open legacy `/sse` sessions. */
 const MAX_SESSIONS = 1_000;
 
@@ -48,6 +53,9 @@ export interface ApiClientConfig {
 export interface McpHttpConfig {
   port: number;
   maxRequestBodyBytes: number;
+  /** What an authenticated `/mcp` call may send: an inline file. */
+  maxMediaRequestBodyBytes: number;
+  largeBodySlots: number;
   maxSessions: number;
   publicUrl: string;
   oxyApiUrl: string;
@@ -80,6 +88,8 @@ export function loadMcpHttpConfig(env: NodeJS.ProcessEnv = process.env): McpHttp
     deploymentIdentity,
     port: parsed.MCP_PORT,
     maxRequestBodyBytes: MAX_REQUEST_BODY_BYTES,
+    maxMediaRequestBodyBytes: MAX_MEDIA_REQUEST_BODY_BYTES,
+    largeBodySlots: LARGE_BODY_SLOTS,
     maxSessions: MAX_SESSIONS,
     publicUrl: stripTrailingSlashes(parsed.MENTION_MCP_PUBLIC_URL),
     oxyApiUrl: stripTrailingSlashes(parsed.OXY_API_URL),
