@@ -215,7 +215,7 @@ describe('Gemies operation → Mention HTTP → Oxy Files on Mention’s declare
   });
   it('does not retry or fall back to an owner header when downstream revalidation refuses', async () => {
     denyDownstream = true;
-    expect((await upload()).status).toBe(502);
+    expect((await upload()).status).toBe(403);
     expect(writes).toHaveLength(0);
   });
   it('rejects a signed ticket naming a different resource account', async () => {

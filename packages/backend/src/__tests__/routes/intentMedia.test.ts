@@ -126,12 +126,15 @@ describe('POST /posts/intent-media', () => {
 
   it.each([
     [400, 'INVALID_SOURCE_URL', 400],
+    [403, 'FORBIDDEN', 403],
     [422, 'SOURCE_URL_REFUSED', 403],
     [415, 'UNSUPPORTED_MEDIA_TYPE', 415],
     [413, 'PAYLOAD_TOO_LARGE', 413],
+    [429, 'RATE_LIMITED', 429],
     [451, 'CONTENT_BLOCKED', 451],
     [502, 'SOURCE_FETCH_FAILED', 502],
     [504, 'SOURCE_FETCH_TIMEOUT', 502],
+    [401, 'UNAUTHORIZED', 502],
     [503, undefined, 502],
   ])('answers Oxy %i (%s) with %i', async (status, code, expected) => {
     importUserMediaMock.mockRejectedValue(Object.assign(new Error('refused'), { status, code }));
@@ -140,6 +143,43 @@ describe('POST /posts/intent-media', () => {
 
     expect(res.status).toBe(expected);
     expect(typeof res.body.error).toBe('string');
+    expect(res.body.code).toBeUndefined();
+  });
+
+  const inline = { base64: Buffer.from('PNG!').toString('base64'), mimeType: 'image/png' };
+
+  it.each([
+    ['a URL', { url: 'https://example.com/a.jpg' }, importUserMediaMock],
+    ['inline bytes', inline, assetUploadMock],
+  ])('says the storage is full, not the file too large, for %s', async (_name, body, oxy) => {
+    oxy.mockRejectedValue(
+      Object.assign(new Error('Storage quota exceeded'), {
+        status: 413,
+        code: 'STORAGE_QUOTA_EXCEEDED',
+      }),
+    );
+
+    const res = await request(app).post('/').send(body);
+
+    expect(res.status).toBe(413);
+    expect(res.body).toEqual({
+      error: "This account's storage is full (Oxy storage quota exceeded)",
+      code: 'STORAGE_QUOTA_EXCEEDED',
+    });
+  });
+
+  it.each([
+    [413, 413, 'Media is too large'],
+    [429, 429, 'Too many media uploads. Please try again shortly.'],
+    [422, 422, 'The media was refused'],
+    [500, 502, 'Could not save the media'],
+  ])('answers Oxy %i on inline bytes with %i', async (status, expected, error) => {
+    assetUploadMock.mockRejectedValue(Object.assign(new Error('refused'), { status }));
+
+    const res = await request(app).post('/').send(inline);
+
+    expect(res.status).toBe(expected);
+    expect(res.body).toEqual({ error });
   });
 
   it("reads an inline file past the app's 1 MB JSON limit, which still holds every other route", async () => {
