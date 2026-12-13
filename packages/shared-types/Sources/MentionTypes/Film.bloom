@@ -1,0 +1,133 @@
+// Generated from `src/film.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// `GET /watch/films`: the browse page, for the reader's country.
+public struct FilmCatalogResponse: Codable {
+  /// The hero: the first featured film the reader may watch.
+    public var featured: CatalogFilm? = none
+    public var rows: [FilmCatalogRow]
+}
+
+/// A film's page (`GET /watch/films/:slug`).
+public struct CatalogFilmDetail: Codable {
+    public var video: FilmVideo
+  /// Every language the synopsis is written in.
+    public var synopses: [FilmLocalizedText]
+    public var license: CatalogFilmDetailLicense
+  /// The credit shown beside the player, as the licensor asks for it.
+    public var attribution: String
+  /// Where the original file is published.
+    public var sourceUrl: String
+  /// The film's post.
+    public var id: String
+    public var slug: String
+    public var kind: FilmKind
+    public var title: String
+  /// The synopsis in the language asked for (`?lang=`), else English.
+    public var synopsis: String
+    public var year: Double
+    public var runtimeMinutes: Double
+    public var director: String
+  /// Genre slugs.
+    public var genres: [String]
+  /// 2:3, a frame of the film.
+    public var poster: FilmImage? = none
+  /// 16:9, a frame of the film.
+    public var backdrop: FilmImage? = none
+  /// The title set in type by Mention, transparent; none: the title is drawn as text.
+    public var titleLogo: FilmImage? = none
+  /// A short muted preview, played while a card is hovered or focused.
+    public var trailer: FilmVideo? = none
+  /// `https://mention.org/watch/<slug>`.
+    public var url: String
+}
+
+public struct CatalogFilmDetailLicense: Codable {
+    public var name: String
+    public var url: String
+}
+
+/// `GET /watch/films/:slug` answered 451: the film exists, and the reader's country may not show it.
+public struct FilmBlockedResponse: Codable {
+    public var error: FilmBlockedResponseError
+    public var slug: String
+    public var title: String
+}
+
+/// A film as a row of the catalog draws it.
+public struct CatalogFilm: Codable {
+  /// The film's post.
+    public var id: String
+    public var slug: String
+    public var kind: FilmKind
+    public var title: String
+  /// The synopsis in the language asked for (`?lang=`), else English.
+    public var synopsis: String
+    public var year: Double
+    public var runtimeMinutes: Double
+    public var director: String
+  /// Genre slugs.
+    public var genres: [String]
+  /// 2:3, a frame of the film.
+    public var poster: FilmImage? = none
+  /// 16:9, a frame of the film.
+    public var backdrop: FilmImage? = none
+  /// The title set in type by Mention, transparent; none: the title is drawn as text.
+    public var titleLogo: FilmImage? = none
+  /// A short muted preview, played while a card is hovered or focused.
+    public var trailer: FilmVideo? = none
+  /// `https://mention.org/watch/<slug>`.
+    public var url: String
+}
+
+public struct FilmCatalogRow: Codable {
+  /// `kind:movie`, `genre:drama`.
+    public var id: String
+    public var rowKind: FilmRowKind
+  /// The kind or the genre slug.
+    public var key: String
+    public var films: [CatalogFilm]
+}
+
+/// A playable file of the film: its adaptive stream when Oxy has one, and the file itself.
+public struct FilmVideo: Codable {
+  /// The progressive file (what plays when there is no stream yet).
+    public var url: String
+  /// Oxy's HLS master playlist, once the file's ladder is ready.
+    public var hlsUrl: String? = none
+    public var posterUrl: String? = none
+    public var durationSec: Double? = none
+    public var width: Double? = none
+    public var height: Double? = none
+    public var mime: String? = none
+}
+
+/// A text in one language (ISO 639-1).
+public struct FilmLocalizedText: Codable {
+    public var language: String
+    public var text: String
+}
+
+@unknownCase(other) public enum FilmKind: String, Codable, CaseIterable {
+  case short
+  case movie
+  case other
+}
+
+/// An image of the film, at the sizes the catalog draws it.
+public struct FilmImage: Codable {
+  /// The largest rendition (a hero, a detail page).
+    public var url: String
+  /// A card's rendition.
+    public var thumbUrl: String? = none
+}
+
+@unknownCase(other) public enum FilmRowKind: String, Codable, CaseIterable {
+  case kind
+  case genre
+  case other
+}
+
+@unknownCase(other) public enum FilmBlockedResponseError: String, Codable, CaseIterable {
+  case unavailableInCountry = "unavailable_in_country"
+  case other
+}

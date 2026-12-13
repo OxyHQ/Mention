@@ -108,3 +108,5 @@ export * from './story';
 
 // Watch history and playlists, "Watch later" among them (`/watch/history`, `/playlists`)
 export * from './watch';
+// Mention Watch's film catalog (`/watch/films`)
+export * from './film';

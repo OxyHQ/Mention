@@ -4784,6 +4784,26 @@
       "pauseConfirm": "বিরতি",
       "signedOut": "আপনি কী দেখছেন তার হিসাব রাখুন",
       "pauseTitle": "দেখার ইতিহাস বিরতি দেবেন?"
+    },
+    "films": {
+      "title": "চলচ্চিত্র",
+      "movies": "চলচ্চিত্র",
+      "shorts": "স্বল্পদৈর্ঘ্য",
+      "play": "চালান",
+      "minutes": "{{count}} মিনিট",
+      "hours": "{{count}} ঘণ্টা",
+      "license": "লাইসেন্স: {{name}}",
+      "source": "মূল ফাইল",
+      "directedBy": "পরিচালনা: {{name}}",
+      "blocked": "এই চলচ্চিত্রটি আপনার দেশে উপলব্ধ নয়",
+      "missing": "চলচ্চিত্রটি উপলব্ধ নয়",
+      "genres": {
+        "drama": "নাটক",
+        "animation": "অ্যানিমেশন",
+        "scienceFiction": "বিজ্ঞান কল্পকাহিনি",
+        "documentary": "প্রামাণ্যচিত্র",
+        "comedy": "কমেডি"
+      }
     }
   },
   "colorPreset": {

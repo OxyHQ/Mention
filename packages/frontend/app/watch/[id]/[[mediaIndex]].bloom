@@ -17,14 +17,19 @@ struct WatchVideo: View {
   let shuffle: Int?
 
   var body: some View {
-    WatchVideoScreen(
-      id: id,
-      mediaIndex: mediaIndex,
-      startAt: t,
-      queueId: list,
-      shuffle: shuffle == 1,
-      onOpen: { target in push(Route.p(id: target)) },
-      onPlace: { path in push(href: path) },
-    )
+    // A catalog film's page: its address is its slug, never shaped like a post id (`isFilmSlug`).
+    if isFilmSlug(id) {
+      FilmScreen(slug: id, onPlace: { path in push(href: path) })
+    } else {
+      WatchVideoScreen(
+        id: id,
+        mediaIndex: mediaIndex,
+        startAt: t,
+        queueId: list,
+        shuffle: shuffle == 1,
+        onOpen: { target in push(Route.p(id: target)) },
+        onPlace: { path in push(href: path) },
+      )
+    }
   }
 }

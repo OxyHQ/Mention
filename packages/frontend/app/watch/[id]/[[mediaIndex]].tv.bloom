@@ -30,6 +30,22 @@ struct WatchVideo: View {
   let list: String?
   let shuffle: Int?
 
+  var body: some View {
+    // A catalog film's page (its address is its slug, `isFilmSlug`): the same page as the phone's, its player across the screen.
+    if isFilmSlug(id) {
+      FilmScreen(slug: id, onPlace: { path in push(href: path) })
+    } else {
+      TVPostVideo(id: id, mediaIndex: mediaIndex, t: t)
+    }
+  }
+}
+
+/// A post's video on a TV.
+private struct TVPostVideo: View {
+  let id: String
+  let mediaIndex: Int?
+  let t: Int?
+
   @Environment(\.profileClient) private var client
   private let state = WatchState.shared
   @State private var post: HydratedPost? = none

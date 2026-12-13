@@ -109,6 +109,8 @@ public struct WatchScreen: View {
   @State private var watchedLoading: Bool = true
   @State private var followed: [ProfileVideoEntry] = []
   @State private var followedLoading: Bool = true
+  /// Mention Watch's film catalog (`FilmCatalog.bloom`), its films once each, for the reader's country.
+  @State private var films: [CatalogFilm] = []
 
   /// The grid's columns: the original measures the page less its 16 sides (4 from 1120, 3 from 720, 2 from 460, else 1). The page is
   /// the shell's 620 main panel from `lg` and about a tablet's width below it (2), a phone's under 460 (1); here by the window's size class.
@@ -260,6 +262,9 @@ public struct WatchScreen: View {
         onToggle: { id in choose(id) },
         label: String(localized: "search.filters.label", defaultValue: "Filter posts"),
       )
+      if filter == .all && !films.isEmpty {
+        FilmShelf(title: String(localized: "watch.films.title", defaultValue: "Films"), films: films, onOpen: onPlace)
+      }
       if filter == .all && session.signedIn {
         videoShelf(String(localized: "watch.home.continue", defaultValue: "Continue watching"), .history, watched, loading: watchedLoading)
       }
@@ -373,6 +378,7 @@ public struct WatchScreen: View {
     .task {
       Task { await readClips() }
       Task { topics = await watchTopics(client, language: locale.identifier) }
+      Task { films = filmCatalogFilms(await readFilmCatalog(client, language: locale.identifier)) }
       await readVideos(first: true)
     }
     // The shelves are the reader's: read again when the session says who it is, and when the page comes back in front (a video

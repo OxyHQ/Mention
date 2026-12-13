@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { readerCountry } from '../../controllers/plusBillingCountry.controller';
+import { readerCountry } from '../../utils/readerCountry';
 
 describe('the Plus checkout’s billing country from the edge', () => {
   it('is the country Cloudflare places the reader in', () => {

@@ -14,13 +14,16 @@
  *   X-Bloom-Edge-Key      the shared key (`BLOOM_EDGE_KEY`), proving the sender
  *   X-Bloom-Client-IP     the reader's address (their `CF-Connecting-IP`)
  *   X-Bloom-Verified-Bot  `1` or `0`, the edge's verdict for the reader
+ *   X-Bloom-Client-Country  the reader's country (`request.cf.country`)
  *
  * With the key configured and presented (compared in constant time), the
- * reader's address becomes `req.ip` (and `req.ips`) and the verdict becomes the
- * crawler header. In every other case the three headers are removed before
+ * reader's address becomes `req.ip` (and `req.ips`), the verdict becomes the
+ * crawler header and the country becomes `CF-IPCountry` (the film catalog's
+ * geo-blocking reads it); a Worker that sends no country leaves the reader's
+ * country unknown, never the Worker's own `CF-IPCountry`. In every other case these headers are removed before
  * anything reads them: a header anyone can send never counts. Mounted before
  * every other middleware, so request logging, limiters and the crawler checks
- * all read the same answer. None of the three is ever logged or echoed.
+ * all read the same answer. None of these is ever logged or echoed.
  */
 import { timingSafeEqual } from 'node:crypto';
 import { isIP } from 'node:net';
@@ -31,11 +34,13 @@ import { metrics } from '../utils/metrics';
 export const BLOOM_EDGE_KEY_HEADER = 'x-bloom-edge-key';
 export const BLOOM_CLIENT_IP_HEADER = 'x-bloom-client-ip';
 export const BLOOM_VERIFIED_BOT_HEADER = 'x-bloom-verified-bot';
+export const BLOOM_CLIENT_COUNTRY_HEADER = 'x-bloom-client-country';
 
 const IDENTITY_HEADERS = [
   BLOOM_EDGE_KEY_HEADER,
   BLOOM_CLIENT_IP_HEADER,
   BLOOM_VERIFIED_BOT_HEADER,
+  BLOOM_CLIENT_COUNTRY_HEADER,
 ] as const;
 
 function single(value: string | string[] | undefined): string | undefined {
@@ -95,6 +100,10 @@ export function bloomEdgeIdentity(
     const verdict = single(req.headers[BLOOM_VERIFIED_BOT_HEADER])?.trim();
     if (verdict !== undefined) req.headers[crawlerHeader] = verdict === '1' ? '1' : '0';
     else delete req.headers[crawlerHeader];
+    // The Worker's own `CF-IPCountry` is where the Worker ran, not where the reader is.
+    const country = single(req.headers[BLOOM_CLIENT_COUNTRY_HEADER])?.trim().toUpperCase();
+    if (country && /^[A-Z0-9]{2}$/.test(country)) req.headers['cf-ipcountry'] = country;
+    else delete req.headers['cf-ipcountry'];
     metrics.incrementCounter('bloom_edge_identity_total', 1, { result: 'trusted' });
     strip(req);
     next();

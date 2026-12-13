@@ -4784,6 +4784,26 @@
       "pauseConfirm": "暂停",
       "signedOut": "记录你观看的内容",
       "pauseTitle": "要暂停观看记录吗？"
+    },
+    "films": {
+      "title": "电影",
+      "movies": "电影",
+      "shorts": "短片",
+      "play": "播放",
+      "minutes": "{{count}} 分钟",
+      "hours": "{{count}} 小时",
+      "license": "许可：{{name}}",
+      "source": "原始文件",
+      "directedBy": "导演：{{name}}",
+      "blocked": "此电影在你所在的国家/地区不可用",
+      "missing": "电影不可用",
+      "genres": {
+        "drama": "剧情",
+        "animation": "动画",
+        "scienceFiction": "科幻",
+        "documentary": "纪录片",
+        "comedy": "喜剧"
+      }
     }
   },
   "colorPreset": {

@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'bun:test';
+import { PostType, PostVisibility, isFilmSlug } from '@mention/shared-types';
+import type { PostRecord } from '../../../db/posts/postRecord';
+import { filterFederatablePosts } from '../../../services/federation/publicationPolicy';
+import { isCatalogPost } from '../../../services/watch/catalogPost';
+import {
+  buildCatalog,
+  type CatalogEntry,
+  filmAllowedIn,
+  type PostFilmRow,
+  synopsisIn,
+} from '../../../services/watch/filmCatalog';
+import { mapFilmPageOg } from '../../../services/webshell/filmPage';
+
+function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
+  return {
+    film: {
+      postId: `post-${slug}`,
+      slug,
+      kind: 'movie',
+      title: slug,
+      synopsis: [
+        { language: 'en', text: `${slug} in English` },
+        { language: 'es', text: `${slug} en español` },
+      ],
+      year: 2023,
+      runtimeMinutes: 98,
+      director: 'Someone',
+      genres: ['drama'],
+      videoFileId: 'video',
+      posterFileId: null,
+      backdropFileId: null,
+      trailerFileId: null,
+      titleLogoFileId: null,
+      licenseName: 'CC BY 3.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
+      attribution: 'Credit',
+      rightsSourceUrl: 'https://example.org/film',
+      rightsLicensor: 'Licensor',
+      rightsLicense: 'CC BY 3.0',
+      rightsNotes: null,
+      allowedCountries: null,
+      federate: false,
+      catalogStatus: 'published',
+      featuredRank: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...film,
+    },
+    post: { id: `post-${slug}`, content: {} } as PostRecord,
+  };
+}
+
+describe('the film catalog', () => {
+  it('shows a film where its rights allow, and only worldwide films to an unknown country', () => {
+    expect(filmAllowedIn(null, null)).toBe(true);
+    expect(filmAllowedIn(['ES', 'PT'], 'es')).toBe(true);
+    expect(filmAllowedIn(['ES', 'PT'], 'US')).toBe(false);
+    expect(filmAllowedIn(['ES'], null)).toBe(false);
+  });
+
+  it('builds the hero and the rows for the reader’s country, in their language', () => {
+    const catalog = buildCatalog(
+      [
+        entry('pendatang', { featuredRank: 1 }),
+        entry('singularity', { kind: 'short', genres: ['animation'], year: 2026 }),
+        entry('spain-only', { allowedCountries: ['ES'] }),
+      ],
+      'US',
+      'es-ES',
+    );
+    expect(catalog.featured?.slug).toBe('pendatang');
+    expect(catalog.featured?.synopsis).toBe('pendatang en español');
+    expect(catalog.rows.map((row) => row.id)).toEqual([
+      'kind:movie',
+      'kind:short',
+      'genre:animation',
+      'genre:drama',
+    ]);
+    const slugs = catalog.rows.flatMap((row) => row.films.map((film) => film.slug));
+    expect(slugs).not.toContain('spain-only');
+    expect(synopsisIn([{ language: 'en', text: 'x' }], 'fr')).toBe('x');
+  });
+
+  it('never federates a catalog film', async () => {
+    const film = {
+      id: 'f',
+      type: PostType.FILM,
+      visibility: PostVisibility.CATALOG,
+      status: 'published',
+    } as unknown as PostRecord;
+    expect(isCatalogPost(film)).toBe(true);
+    // A film marked public by mistake is still not federated.
+    expect(
+      await filterFederatablePosts([{ ...film, visibility: PostVisibility.PUBLIC } as PostRecord]),
+    ).toEqual([]);
+  });
+
+  it('tells a film’s slug from a post id', () => {
+    expect(isFilmSlug('pendatang')).toBe(true);
+    expect(isFilmSlug('the-big-film-2')).toBe(true);
+    expect(isFilmSlug('64b7f0c2a1d3e4f5a6b7c8d9')).toBe(false);
+    expect(isFilmSlug('0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b')).toBe(false);
+    expect(isFilmSlug('2023')).toBe(false);
+    expect(isFilmSlug('Bad Slug')).toBe(false);
+  });
+});
+
+describe('a film’s page', () => {
+  const detail = {
+    id: 'post-pendatang',
+    slug: 'pendatang',
+    kind: 'movie' as const,
+    title: 'Pendatang',
+    synopsis: 'A family.',
+    synopses: [{ language: 'en', text: 'A family.' }],
+    year: 2023,
+    runtimeMinutes: 98,
+    director: 'Ken Kin',
+    genres: ['drama'],
+    poster: { url: 'https://cdn.example/poster.jpg' },
+    url: 'https://mention.org/watch/pendatang',
+    video: { url: 'https://cdn.example/film.webm', durationSec: 5902 },
+    license: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
+    attribution: 'Kuman Pictures',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:PENDATANG_(2023)_full_movie.webm',
+  };
+
+  it('is indexed with its Movie and VideoObject where it may be shown', () => {
+    const og = mapFilmPageOg(detail, { allowed: true, uploadDate: '2026-12-13T00:00:00.000Z' });
+    expect(og.robots).toBe('index,follow');
+    expect(og.omitCanonical).toBeUndefined();
+    expect(og.url).toBe('https://mention.org/watch/pendatang');
+    const graph = (og.jsonLd?.['@graph'] ?? []) as Record<string, unknown>[];
+    const movie = graph.find((node) => node['@type'] === 'Movie');
+    const video = graph.find((node) => node['@type'] === 'VideoObject');
+    expect(movie?.director).toEqual({ '@type': 'Person', name: 'Ken Kin' });
+    expect(movie?.duration).toBe('PT1H38M22S');
+    expect(video?.contentUrl).toBe('https://cdn.example/film.webm');
+    expect(video?.license).toBe('https://creativecommons.org/licenses/by/3.0/');
+  });
+
+  it('is noindex, with no canonical and no file, where it may not', () => {
+    const og = mapFilmPageOg(detail, { allowed: false });
+    expect(og.robots).toBe('noindex,follow');
+    expect(og.omitCanonical).toBe(true);
+    expect(og.jsonLd).toBeUndefined();
+    expect(og.video).toBeUndefined();
+  });
+});

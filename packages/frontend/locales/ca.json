@@ -4840,6 +4840,26 @@
       "pauseConfirm": "Posa en pausa",
       "signedOut": "Segueix el que mires",
       "pauseTitle": "Vols posar en pausa l’historial?"
+    },
+    "films": {
+      "title": "Pel·lícules",
+      "movies": "Pel·lícules",
+      "shorts": "Curtmetratges",
+      "play": "Reprodueix",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "license": "Llicència: {{name}}",
+      "source": "Fitxer original",
+      "directedBy": "Dirigida per {{name}}",
+      "blocked": "Aquesta pel·lícula no està disponible al teu país",
+      "missing": "Pel·lícula no disponible",
+      "genres": {
+        "drama": "Drama",
+        "animation": "Animació",
+        "scienceFiction": "Ciència-ficció",
+        "documentary": "Documental",
+        "comedy": "Comèdia"
+      }
     }
   },
   "colorPreset": {

@@ -250,6 +250,28 @@ public func missingPostHead() -> DocumentHead {
   DocumentHead(title: "Post not found", robots: "noindex,nofollow")
 }
 
+/// A catalog film's page (`/watch/<slug>`, the backend's `mapFilmPageOg`) where the reader's country may show it: `<title> (<year>) —
+/// Watch on Mention`, its synopsis, `index,follow` and its one official address as the canonical. Its `Movie` and `VideoObject` are the
+/// backend's, on the address the page was served for.
+public func filmPageHead(title: String, year: Int, synopsis: String, url: String) -> DocumentHead {
+  DocumentHead(
+    title: "\(title) (\(year)) — Watch on \(pageBrand)",
+    description: cutAtWord(pageText(synopsis), 200),
+    robots: "index,follow",
+    canonical: url,
+  )
+}
+
+/// A catalog film the reader's country may not show: `noindex,follow`, no canonical (the backend's page for that country).
+public func filmBlockedHead(title: String) -> DocumentHead {
+  DocumentHead(title: title.isEmpty ? pageBrand : "\(title) on \(pageBrand)", robots: "noindex,follow")
+}
+
+/// No film at that address.
+public func filmMissingHead() -> DocumentHead {
+  DocumentHead(title: "Film not found", robots: "noindex,nofollow")
+}
+
 /// A post's video page (`/watch/<id>`, `/clips/<id>`): `<words> — <author> on Mention`, else `Video by <author>` (`author` is
 /// `pageAuthorName`). Its
 /// indexing follows the post's, which the app cannot read: `noindex,follow`, and no canonical (a `noindex` page never

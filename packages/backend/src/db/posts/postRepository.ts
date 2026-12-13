@@ -183,6 +183,7 @@ const POST_TYPE_BY_COLUMN = {
   boost: PostType.REPOST,
   repost: PostType.REPOST,
   quote: PostType.QUOTE,
+  film: PostType.FILM,
 } as const satisfies Record<PostRow['type'], PostType>;
 
 const POST_VISIBILITY_BY_COLUMN = {
@@ -190,6 +191,7 @@ const POST_VISIBILITY_BY_COLUMN = {
   followers_only: PostVisibility.FOLLOWERS_ONLY,
   private: PostVisibility.PRIVATE,
   direct: PostVisibility.DIRECT,
+  catalog: PostVisibility.CATALOG,
 } as const satisfies Record<PostRow['visibility'], PostVisibility>;
 
 /**

@@ -18,6 +18,7 @@ import { postMatchesFederatedObjectSql } from '../../connectors/shared/upstreamP
 import { resolveMentionCommunity } from '../accounts/publishAsAccount';
 import { accountsWithClosedAudience } from '../../db/userProfile/profileAudience';
 import { hasFederationMoveIntent } from './federationMoveIntent';
+import { isCatalogPost } from '../watch/catalogPost';
 
 const AP_PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
 
@@ -30,7 +31,7 @@ export async function filterFederatablePosts(
   records: readonly PostRecord[],
 ): Promise<PostRecord[]> {
   const publicPosts = records.filter(
-    (post) => post.status === 'published' && post.visibility === 'public',
+    (post) => post.status === 'published' && post.visibility === 'public' && !isCatalogPost(post),
   );
   if (!publicPosts.length) return [];
   const authorIds = publicPosts.flatMap(postAuthorIds);
@@ -327,6 +328,8 @@ export async function authorizeFederationDelivery({
   if (!match) return false;
   const post = await loadPostRecord(decodeURIComponent(match[1]));
   if (!post || (isPostWrite && !postAuthorIds(post).includes(senderAccountId))) return false;
+  // A catalog film never leaves Mention, nor does anything that names it.
+  if (isCatalogPost(post)) return false;
   if (post.visibility === 'direct')
     return isPostWrite && (await authorizeDirectNoteWrite(activity, post));
   return (await filterFederatablePosts([post])).length === 1;

@@ -21,6 +21,8 @@ function appWith(key: string | undefined) {
       edgeKey: req.get('x-bloom-edge-key') ?? null,
       clientIp: req.get('x-bloom-client-ip') ?? null,
       verifiedBot: req.get('x-bloom-verified-bot') ?? null,
+      country: req.get('cf-ipcountry') ?? null,
+      clientCountry: req.get('x-bloom-client-country') ?? null,
       limiterKey: hashedIpKey(req),
     });
   });
@@ -35,6 +37,24 @@ async function probe(key: string | undefined, headers: Record<string, string>) {
 }
 
 describe('the Bloom edge identity', () => {
+  it("takes the reader's country from the Worker, never the Worker's own", async () => {
+    const forwarded = await probe(KEY, {
+      'X-Bloom-Edge-Key': KEY,
+      'X-Bloom-Client-Country': 'es',
+      'CF-IPCountry': 'US',
+    });
+    expect(forwarded.country).toBe('ES');
+    expect(forwarded.clientCountry).toBeNull();
+    // A Worker that sends none leaves the country unknown.
+    expect(
+      (await probe(KEY, { 'X-Bloom-Edge-Key': KEY, 'CF-IPCountry': 'US' })).country,
+    ).toBeNull();
+    // Without the key the header counts for nothing, and Cloudflare's own country stays.
+    const untrusted = await probe(KEY, { 'X-Bloom-Client-Country': 'ES', 'CF-IPCountry': 'US' });
+    expect(untrusted.country).toBe('US');
+    expect(untrusted.clientCountry).toBeNull();
+  });
+
   it('trusts the reader address and verdict when the Worker presents the key', async () => {
     const baseline = await probe(KEY, {});
     const body = await probe(KEY, {

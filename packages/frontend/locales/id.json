@@ -4784,6 +4784,26 @@
       "pauseConfirm": "Jeda",
       "signedOut": "Pantau apa yang kamu tonton",
       "pauseTitle": "Jeda histori tontonan?"
+    },
+    "films": {
+      "title": "Film",
+      "movies": "Film",
+      "shorts": "Film pendek",
+      "play": "Putar",
+      "minutes": "{{count}} mnt",
+      "hours": "{{count}} j",
+      "license": "Lisensi: {{name}}",
+      "source": "Berkas asli",
+      "directedBy": "Disutradarai oleh {{name}}",
+      "blocked": "Film ini tidak tersedia di negaramu",
+      "missing": "Film tidak tersedia",
+      "genres": {
+        "drama": "Drama",
+        "animation": "Animasi",
+        "scienceFiction": "Fiksi ilmiah",
+        "documentary": "Dokumenter",
+        "comedy": "Komedi"
+      }
     }
   },
   "colorPreset": {

@@ -4784,6 +4784,26 @@
       "pauseConfirm": "一時停止",
       "signedOut": "視聴した動画をまとめて管理",
       "pauseTitle": "視聴履歴を一時停止しますか？"
+    },
+    "films": {
+      "title": "映画",
+      "movies": "映画",
+      "shorts": "短編",
+      "play": "再生",
+      "minutes": "{{count}}分",
+      "hours": "{{count}}時間",
+      "license": "ライセンス: {{name}}",
+      "source": "元のファイル",
+      "directedBy": "監督: {{name}}",
+      "blocked": "この映画はお住まいの国では視聴できません",
+      "missing": "映画を利用できません",
+      "genres": {
+        "drama": "ドラマ",
+        "animation": "アニメーション",
+        "scienceFiction": "SF",
+        "documentary": "ドキュメンタリー",
+        "comedy": "コメディ"
+      }
     }
   },
   "colorPreset": {

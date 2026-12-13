@@ -4784,6 +4784,26 @@
       "pauseConfirm": "Duraklat",
       "signedOut": "İzlediklerini takip et",
       "pauseTitle": "İzleme geçmişi duraklatılsın mı?"
+    },
+    "films": {
+      "title": "Filmler",
+      "movies": "Filmler",
+      "shorts": "Kısa filmler",
+      "play": "Oynat",
+      "minutes": "{{count}} dk",
+      "hours": "{{count}} sa",
+      "license": "Lisans: {{name}}",
+      "source": "Orijinal dosya",
+      "directedBy": "Yönetmen: {{name}}",
+      "blocked": "Bu film ülkende kullanılamıyor",
+      "missing": "Film kullanılamıyor",
+      "genres": {
+        "drama": "Dram",
+        "animation": "Animasyon",
+        "scienceFiction": "Bilim kurgu",
+        "documentary": "Belgesel",
+        "comedy": "Komedi"
+      }
     }
   },
   "colorPreset": {

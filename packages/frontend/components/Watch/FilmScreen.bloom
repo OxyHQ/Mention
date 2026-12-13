@@ -1,0 +1,143 @@
+// A catalog film's page (`/watch/<slug>`, docs/film-catalog.md): the player across the column from its top, then the film's title, its
+// year, length and genres, its director and its synopsis in the reader's language, and beside the player the credit the license asks
+// for, with links to the license and to the original file. A catalog film is the platform's, not a person's: no account, avatar or
+// follow is shown, and no replies. Where the reader's country may not show it (`451`), the page says so and plays nothing. One source
+// for the web and Android; the TV draws the same page.
+
+import Core
+import Media
+import MediaParts
+import MentionTypes
+import Profile
+
+public struct FilmScreen: View {
+  let slug: String
+  /// An address the page links to inside the app.
+  var onPlace: (String) -> Void = { _ in }
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  @Environment(\.openURL) private var openURL
+  private let state = WatchState.shared
+  @State private var read: FilmRead? = none
+
+  func load() async {
+    read = none
+    let result = await readFilm(client, slug, language: locale.identifier)
+    if case .film(let film) = result { state.begin(film.id, at: 0) }
+    read = result
+  }
+
+  /// The player's source: the HLS ladder once Oxy has made it, the stored file behind it.
+  func source(_ film: CatalogFilmDetail) -> WatchVideoSource {
+    let stream = film.video.hlsUrl ?? film.video.url
+    return WatchVideoSource(
+      postId: film.id,
+      mediaIndex: 0,
+      url: stream,
+      fallback: stream != film.video.url ? film.video.url : none,
+      poster: film.backdrop?.url ?? film.video.posterUrl,
+      durationSec: film.video.durationSec,
+    )
+  }
+
+  func head() -> DocumentHead {
+    guard let current = read else { return DocumentHead() }
+    switch current {
+    case .film(let film): return filmPageHead(title: film.title, year: filmWhole(film.year), synopsis: film.synopsis, url: film.url)
+    case .blocked(let title): return filmBlockedHead(title: title)
+    case .missing: return filmMissingHead()
+    case .failed: return DocumentHead()
+    }
+  }
+
+  /// The credit beside the player: the attribution as the licensor asks for it, the license and the original file.
+  func credit(_ film: CatalogFilmDetail) -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(film.attribution).font(.sm).leading("20px").foregroundStyle(.foreground).testID("film-attribution")
+      HStack(alignment: .center, spacing: .md) {
+        Button(String(localized: "watch.films.license", args: ["name": film.license.name], defaultValue: "License: {name}"))
+        .size(.compact)
+        .style(.outline)
+        .onPress { if let url = URL(string: film.license.url) { openURL(url) } }
+        .testID("film-license")
+        Button(String(localized: "watch.films.source", defaultValue: "Original file"))
+        .size(.compact)
+        .style(.outline)
+        .onPress { if let url = URL(string: film.sourceUrl) { openURL(url) } }
+      }
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .corner(.lg)
+  }
+
+  func details(_ film: CatalogFilmDetail) -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      if let logo = film.titleLogo {
+        Image(logo.url).contentFit(.contain).frame(width: "1/2", height: "72").label(film.title)
+      } else {
+        Text(film.title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
+      }
+      Text((["\(filmWhole(film.year))", filmLength(filmWhole(film.runtimeMinutes))] + film.genres.map { filmGenreName($0) }).joined(separator: " · "))
+      .font(.sm)
+      .foregroundStyle(.muted)
+      Text(String(localized: "watch.films.directedBy", args: ["name": film.director], defaultValue: "Directed by {name}"))
+      .font(.sm)
+      .foregroundStyle(.muted)
+      Text(film.synopsis).font("16").leading("24px").foregroundStyle(.foreground)
+      credit(film)
+    }
+    .padding(.horizontal, .lg)
+  }
+
+  var body: some View {
+    ScrollView {
+      if let current = read {
+        switch current {
+        case .film(let film):
+          VStack(alignment: .leading, spacing: .lg) {
+            WatchPlayer(
+              video: source(film),
+              rounded: false,
+              dock: WatchDockInfo(title: film.title, author: film.director, address: filmAddress(film.slug)),
+            )
+            details(film)
+          }
+          .padding(.bottom, "3xl")
+        case .blocked(let title):
+          EmptyState(
+            String(localized: "watch.films.blocked", defaultValue: "This film isn’t available in your country"),
+          )
+          .description(title)
+          .padding(.top, "3xl")
+        case .missing:
+          EmptyState(String(localized: "watch.films.missing", defaultValue: "Film unavailable")).padding(.top, "3xl")
+        case .failed:
+          EmptyState(String(localized: "videos.load_failed", defaultValue: "Couldn’t load videos"))
+          .action(Button(String.common(.retry)).tint(.neutral).onPress { Task { await load() } })
+          .padding(.top, "3xl")
+        }
+      } else {
+        VStack(alignment: .leading, spacing: .lg) {
+          Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0)
+          Skeleton("box").frame(width: "1/2", height: "28").corner(.xsPlus).padding(.horizontal, .lg)
+        }
+      }
+    }
+    .frame(width: .full)
+    .topToolbarPlacement(.overlay)
+    .topToolbar(
+      TopToolbar(String(localized: "watch.films.title", defaultValue: "Films"))
+        .presentation(.floating)
+        .tone(.onImage)
+        .titleReveal(.onScroll),
+    )
+    .documentTitle(head().title)
+    .documentMeta("description", head().description)
+    .documentMeta("robots", head().robots)
+    .documentLink("canonical", head().canonical)
+    .task(id: "\(slug)|\(locale.identifier)") { await load() }
+  }
+}

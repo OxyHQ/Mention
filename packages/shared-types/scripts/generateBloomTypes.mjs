@@ -134,6 +134,9 @@ const ROOTS = [
   'UpdateWatchPositionResponse',
   'WATCH_LATER_PLAYLIST_ID',
   'WatchHistoryPage',
+  'FilmCatalogResponse',
+  'CatalogFilmDetail',
+  'FilmBlockedResponse',
   'WatchHistorySettings',
   'WatchPositionsResponse',
 ];

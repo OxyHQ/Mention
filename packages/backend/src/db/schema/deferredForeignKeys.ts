@@ -84,6 +84,7 @@ import {
 } from './postContent';
 import { postEngagementRanks, posts } from './posts';
 import { stories, storyHighlights, storyOverlays } from './stories';
+import { postFilms } from './films';
 import { membershipMedia } from './memberships';
 import { userBehaviorTopics, userSettings, userSettingsLabelActions } from './userProfile';
 
@@ -584,6 +585,41 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
     reason:
       'The `post_media.media_id` this alt text describes — a media HANDLE, not a ' +
       'row id, so it cannot reference `post_media.id` either.',
+  },
+  {
+    table: postFilms,
+    column: postFilms.videoFileId,
+    reason:
+      "The Oxy file id of a catalog film's feature in the official account's files (also one of the film post's " +
+      '`post_media`, which is how Oxy knows Mention uses it) — Oxy owns files.',
+  },
+  {
+    table: postFilms,
+    column: postFilms.posterFileId,
+    reason:
+      "The Oxy file id of a catalog film's poster in the official account's files (also one of the film post's " +
+      '`post_media`, which is how Oxy knows Mention uses it) — Oxy owns files.',
+  },
+  {
+    table: postFilms,
+    column: postFilms.backdropFileId,
+    reason:
+      "The Oxy file id of a catalog film's backdrop in the official account's files (also one of the film post's " +
+      '`post_media`, which is how Oxy knows Mention uses it) — Oxy owns files.',
+  },
+  {
+    table: postFilms,
+    column: postFilms.trailerFileId,
+    reason:
+      "The Oxy file id of a catalog film's preview in the official account's files (also one of the film post's " +
+      '`post_media`, which is how Oxy knows Mention uses it) — Oxy owns files.',
+  },
+  {
+    table: postFilms,
+    column: postFilms.titleLogoFileId,
+    reason:
+      "The Oxy file id of a catalog film's title logo in the official account's files (also one of the film post's " +
+      '`post_media`, which is how Oxy knows Mention uses it) — Oxy owns files.',
   },
   {
     table: stories,
