@@ -46,6 +46,7 @@ import {
 } from '../services/watch/catalogFilms';
 import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
 import { srtToVtt } from '../services/watch/filmSubtitles';
+import dominionTeam from '../services/watch/subtitles/dominionTeam.json';
 import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
@@ -266,6 +267,7 @@ interface FilmFiles {
 
 /** The producer's own WebVTT tracks kept with the code, by film slug and language. */
 const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  dominion: dominionTeam,
   pendatang: pendatangKuman,
 };
 
