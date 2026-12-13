@@ -222,6 +222,8 @@ export async function deleteRecordMapping(
         eq(atprotoRecords.subject, subject),
       ),
     );
+}
+
 /** An active account's DID and the user it belongs to. */
 export interface ActiveAccountDid {
   did: string;
