@@ -1036,7 +1036,8 @@ describe('bounded video metadata reconciliation', () => {
       excludedAudio: 0,
       unresolved: 3,
       unchanged: 0,
-      updated: 0,
+      // The one with a probed duration and no ladder keeps what is known.
+      updated: 1,
       resumeAfterFileId: null,
     });
   });
@@ -1374,6 +1375,22 @@ describe('video media sync', () => {
     // The next run starts after what it read.
     await syncMediaChanges();
     expect(mediaChanges).toHaveBeenLastCalledWith({ cursor: 'after-a' });
+  });
+
+  it('stores the probe of a video that gets no ladder', async () => {
+    const postId = await seedWithMedia([{ id: fileA, type: 'video' }]);
+    mediaChanges.mockResolvedValue({
+      changes: [{ id: fileA, changedAt: readyAt }],
+      cursor: 'after-a',
+      hasMore: false,
+    });
+    metadataByIds.mockResolvedValue([asset(fileA, { hlsReadyAt: undefined, hasAudio: true })]);
+
+    await expect(syncMediaChanges()).resolves.toMatchObject({ updatedPosts: 1 });
+
+    expect(await rowsOf(postId)).toMatchObject([
+      { durationSec: 3888, width: 1920, hasAudio: true, sizeBytes: FILM_BYTES, hlsReadyAt: null },
+    ]);
   });
 
   it('writes the other rows when the database refuses one', async () => {
