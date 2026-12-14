@@ -49,11 +49,11 @@ to a stranger, and nothing more.
 
 ## Instance Ethos
 
-A remote instance whose posts juries keep confirming as spam, scams, fraud or automation ranks a little lower in
+A remote instance whose posts juries keep confirming as spam ranks a little lower in
 ranked feeds. Soft by construction: never a block, never defederation, and never for an author the reader follows.
 
-- **Evidence**: the standing jury rulings CrowdSource already delivers (`quality_signals`, source `jury`), counted
-  only while in force (`isRulingInForce`), so an appeal lifts a ruling at the next run.
+- **Evidence**: the standing jury rulings CrowdSource already delivers (`quality_signals`, source `jury`), only
+  `integrity.spam` findings against the author, counted only while in force (`isRulingInForce`), so an appeal lifts a ruling at the next run.
 - **Measure**: `rate = confirmed posts / posts the instance's accounts wrote in 30 days`. An instance needs at least
   5 confirmed posts **and** 100 posts in the window. `weight = 1` up to a 2 % rate, falling linearly to **0.7**
   at 20 %, never lower. The constants are `MtnConfig.feed.qualitySignals.instanceEthos`.

@@ -34,7 +34,13 @@ const cfg = MtnConfig.feed.qualitySignals.instanceEthos;
 const actorIds: string[] = [];
 const signalRefs: string[] = [];
 
-async function seedInstance(domain: string, label: string, posts: number, ruled: number) {
+async function seedInstance(
+  domain: string,
+  label: string,
+  posts: number,
+  ruled: number,
+  reason = 'integrity.spam',
+) {
   const oxyUserId = scope.user(label);
   const id = `${scope.name}-${label}`;
   actorIds.push(id);
@@ -59,7 +65,7 @@ async function seedInstance(domain: string, label: string, posts: number, ruled:
       source: 'jury',
       sourceRef,
       verdict: 'junk',
-      reason: 'integrity.spam',
+      reason,
       postId: post.id,
       subjectOxyUserId: oxyUserId,
     });
@@ -118,6 +124,11 @@ describe('measureInstances', () => {
     expect(measures[0].weight).toBeCloseTo(instanceWeightFor(12 / 120));
     expect(measures[0].weight).toBeGreaterThanOrEqual(cfg.floorWeight);
     expect(measures[0].weight).toBeLessThan(1);
+  });
+
+  it('weighs an instance for spam alone, not for other junk findings', async () => {
+    await seedInstance('scams.instance-ethos.test', 'a', 120, 12, 'integrity.scam');
+    expect(mine(await measureInstances())).toHaveLength(0);
   });
 
   it('lets an appeal lift the weight: a revoked ruling no longer counts', async () => {

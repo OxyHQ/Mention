@@ -49,6 +49,16 @@ export function instanceWeightFor(rate: number): number {
   return 1 - depth * (1 - floorWeight);
 }
 
+/**
+ * Only a jury's `integrity.spam` finding against the author counts (a provisional one marks its
+ * reason, and lapses on its own). Scams, fraud and automation weigh on a post and an account
+ * elsewhere (`quality/standing`), but an instance is weighed for spam alone: the narrowest reading.
+ */
+const SPAM_FINDING = 'integrity.spam';
+export function isSpamRuling(reason: string | null): boolean {
+  return reason === SPAM_FINDING || reason === `provisional:${SPAM_FINDING}`;
+}
+
 export interface InstanceMeasure {
   domain: string;
   samplePosts: number;
@@ -95,7 +105,12 @@ export async function measureInstances(now: number = Date.now()): Promise<Instan
   const ruledPostIds = [
     ...new Set(
       rulings
-        .filter((ruling) => ruling.postId && isRulingInForce(ruling, { now, enforcementMode }))
+        .filter(
+          (ruling) =>
+            ruling.postId &&
+            isSpamRuling(ruling.reason) &&
+            isRulingInForce(ruling, { now, enforcementMode }),
+        )
         .map((ruling) => ruling.postId as string),
     ),
   ];
