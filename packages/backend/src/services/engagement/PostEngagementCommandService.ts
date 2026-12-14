@@ -130,7 +130,8 @@ const MAX_RELATIONSHIP_RACE_RETRIES = 3;
  * violation the day somebody removed the conflict clause.
  */
 async function inIdempotentTransaction<T>(operation: (tx: Transaction) => Promise<T>): Promise<T> {
-  for (let attempt = 1; attempt <= MAX_RELATIONSHIP_RACE_RETRIES; attempt += 1) {
+  // No loop condition: every attempt either returns or throws, the last one included.
+  for (let attempt = 1; ; attempt += 1) {
     try {
       return await getDb().transaction(operation);
     } catch (error) {
@@ -142,7 +143,6 @@ async function inIdempotentTransaction<T>(operation: (tx: Transaction) => Promis
       }
     }
   }
-  throw new Error('Unreachable engagement transaction retry state');
 }
 
 /** A like the origin's total holds too: mirrored from it, not made here. */
