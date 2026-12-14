@@ -256,11 +256,7 @@ public struct HomeScreen: View {
       tabs = loaded
       if !loaded.contains(where: { $0.key == feed }) { feed = loaded.first?.key ?? (minor ? "following" : "for_you") }
     }
-    // The homepage's head once the reader has moved inside the app (`PageHead.bloom`, the backend's words).
-    .documentTitle(homePageHead().title)
-    .documentMeta("description", homePageHead().description)
-    .documentMeta("robots", homePageHead().robots)
-    .documentLink("canonical", homePageHead().canonical)
-    .documentStructuredData(homePageHead().structuredData)
+    // Home claims no head: the server's is the homepage's, in the language its address names (`?hl=`, which an app module
+    // cannot read and the stack's root takes no value of). A claimed title would show over it in English.
   }
 }

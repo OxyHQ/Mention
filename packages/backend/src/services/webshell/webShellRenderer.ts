@@ -18,7 +18,13 @@ import { handlePathSegment } from '@mention/shared-types/handle';
 import { type ProfileLayout, resolveProfileLayout } from '@mention/shared-types/profileUrls';
 import type { HydratedPost } from '@mention/shared-types';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
-import { schemaOrgProfileType, siteStructuredData } from '@mention/shared-types/seo';
+import {
+  HOME_PAGE_VARIANTS,
+  homePageVariant,
+  isMentionOrigin,
+  schemaOrgProfileType,
+  siteStructuredData,
+} from '@mention/shared-types/seo';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { isAbsoluteHttpUrl, resolveMediaRef } from '../../utils/mediaResolver';
 import { config } from '../../config';
@@ -49,6 +55,8 @@ export interface OgData {
    * which tells a search engine the two are one.
    */
   omitCanonical?: boolean;
+  /** The page's other languages, itself included, as `<link rel="alternate" hreflang>`. */
+  alternates?: readonly { hreflang: string; href: string }[];
   /** JSON-LD entity represented by the public profile or post. */
   jsonLd?: Record<string, unknown>;
   /**
@@ -89,14 +97,17 @@ const BRAND_IMAGE = {
     'Two people lean toward a blue Mention mark surrounded by green leaves and speech bubbles.',
 } as const;
 
-/** Homepage metadata is served ONLY by the exact apex root route, never baked into the SPA fallback. */
-export function mapHomepageOg(): OgData {
+/**
+ * Homepage metadata is served ONLY by the exact apex root route, never baked into
+ * the SPA fallback. `language` is the address's `?hl=`: Mention's homepage is
+ * served in each of `HOME_PAGE_VARIANTS`, each its own canonical page naming the
+ * others (`hreflang`), English being the default. Another deployment's homepage
+ * is one English page. The app claims no head on Home, so this one stays.
+ */
+export function mapHomepageOg(language?: unknown): OgData {
   const name = config.deployment?.branding.name ?? 'Mention';
-  return {
-    // The English of the app's `seo.home.*`, which replaces these once it loads.
-    title: `${name}: a social network connected to the Fediverse`,
-    description: `${name} is a social network on the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.`,
-    url: `${WEB_ORIGIN}/`,
+  const url = `${WEB_ORIGIN}/`;
+  const page: Pick<OgData, 'type' | 'robots' | 'jsonLd'> = {
     type: 'website',
     robots: 'index,follow',
     jsonLd: siteStructuredData({
@@ -104,6 +115,60 @@ export function mapHomepageOg(): OgData {
       name,
       logoUrl: config.deployment?.branding.logoUrl,
     }),
+  };
+  if (!isMentionOrigin(WEB_ORIGIN)) {
+    return {
+      ...page,
+      title: `${name}: a social network connected to the Fediverse`,
+      description: `${name} is a social network on the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.`,
+      url,
+    };
+  }
+  const variant = homePageVariant(language);
+  return {
+    ...page,
+    title: variant.title,
+    description: variant.description,
+    url: `${WEB_ORIGIN}${variant.path}`,
+    // The shell is already `lang="en"`; naming it would hold it over the app's own language.
+    ...(variant.lang === 'en' ? {} : { lang: variant.lang }),
+    alternates: [
+      ...HOME_PAGE_VARIANTS.map((other) => ({
+        hreflang: other.lang,
+        href: `${WEB_ORIGIN}${other.path}`,
+      })),
+      { hreflang: 'x-default', href: url },
+    ],
+  };
+}
+
+/** `/channels`: Allo's channels, which the server does not list, so it is not indexed. */
+export function mapChannelsOg(): OgData {
+  const name = config.deployment?.branding.name ?? 'Mention';
+  return {
+    title: `Channels on ${name}`,
+    description: `Browse channels on ${name}, the social network connected to the Fediverse and Bluesky.`,
+    url: `${WEB_ORIGIN}/channels`,
+    type: 'website',
+    robots: 'noindex,follow',
+  };
+}
+
+/**
+ * The card of a route of the app the shell has no page for: its own title, so no
+ * page but the homepage is titled by the brand alone. `label` names the route,
+ * none when no route of the app answers the path (`appRouteLabel`).
+ */
+export function mapAppRouteOg(path: string, label: string | undefined, noindex: boolean): OgData {
+  const name = config.deployment?.branding.name ?? 'Mention';
+  return {
+    title: `${label ?? 'Page not found'} - ${name}`,
+    description: `${name} is a social network on the web and Android.`,
+    url: `${WEB_ORIGIN}${path}`,
+    type: 'website',
+    robots: noindex ? 'noindex,follow' : 'index,follow',
+    // The app names the canonical of the pages that have one (`PageHead.bloom`).
+    omitCanonical: true,
   };
 }
 
@@ -334,7 +399,13 @@ export function buildOgMetaHtml(og: OgData): string {
     `<meta name="twitter:description" content="${description}">` +
     `<meta name="description" content="${description}">` +
     `<meta name="robots" content="${robots}">` +
-    (og.omitCanonical ? '' : `<link rel="canonical" href="${url}">`);
+    (og.omitCanonical ? '' : `<link rel="canonical" href="${url}">`) +
+    (og.alternates ?? [])
+      .map(
+        ({ hreflang, href }) =>
+          `<link rel="alternate" hreflang="${escapeHtml(hreflang)}" href="${escapeHtml(href)}">`,
+      )
+      .join('');
 
   const card = og.image ? og : BRAND_IMAGE;
   const image = escapeHtml(card.image ?? BRAND_IMAGE.image);

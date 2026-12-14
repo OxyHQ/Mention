@@ -4,6 +4,7 @@
  * catalog film. Pure: the route hands each what it read.
  */
 import type { PostEngagementSummary } from '@mention/shared-types';
+import type { HomePageCopy } from './homePageCopy';
 import {
   countLabel,
   type PrerenderListPost,
@@ -15,18 +16,48 @@ import {
 } from './prerender';
 import { escapeHtml } from './webShellRenderer';
 
-/** The homepage, as its first frame and its `<noscript>` both say it. */
+/**
+ * The homepage, as its first frame and its `<noscript>` both say it. `copy` is
+ * Mention's own section and footer (`homePageCopy.ts`); another deployment has
+ * none and links Explore instead.
+ */
 export function homeContent(page: {
-  title: string;
+  heading: string;
   description: string;
   hashtags: readonly string[];
+  copy?: HomePageCopy;
 }): string {
-  return (
-    `<h1 class="mp-title">${escapeHtml(page.title)}</h1>` +
-    `<p class="mp-lead">${escapeHtml(page.description)}</p>` +
-    renderLinkList([{ href: '/explore', label: 'Explore posts and people' }], 'Start here') +
-    renderLinkList(hashtagLinks(page.hashtags), 'Popular hashtags')
+  const { copy } = page;
+  const hashtags = renderLinkList(
+    hashtagLinks(page.hashtags),
+    copy?.hashtagsHeading ?? 'Popular hashtags',
   );
+  return (
+    `<h1 class="mp-title">${escapeHtml(page.heading)}</h1>` +
+    `<p class="mp-lead">${escapeHtml(page.description)}</p>` +
+    (copy
+      ? homeAbout(copy) + hashtags + homeFooter(copy)
+      : renderLinkList([{ href: '/explore', label: 'Explore posts and people' }], 'Start here') +
+        hashtags)
+  );
+}
+
+function homeAbout(copy: HomePageCopy): string {
+  return (
+    `<section><h2 class="mp-heading">${escapeHtml(copy.aboutHeading)}</h2>` +
+    `<p>${escapeHtml(copy.about)}</p>` +
+    `<p><strong>${escapeHtml(copy.connectsHeading)}</strong> · ${copy.connects.map(escapeHtml).join(' · ')}</p>` +
+    '</section>' +
+    `<section><h2 class="mp-heading">${escapeHtml(copy.factsHeading)}</h2>` +
+    `<ul>${copy.facts.map((fact) => `<li>${escapeHtml(fact)}</li>`).join('')}</ul></section>`
+  );
+}
+
+function homeFooter(copy: HomePageCopy): string {
+  const links = copy.footer
+    .map((link) => `<li><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></li>`)
+    .join('');
+  return `<footer class="mp-footer"><nav aria-label="${escapeHtml(copy.footerLabel)}"><ul class="mp-links">${links}</ul></nav></footer>`;
 }
 
 /** Explore: the newest posts and the hashtags in use, as its frame and `<noscript>` say them. */

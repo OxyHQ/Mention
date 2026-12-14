@@ -15,11 +15,10 @@
 // its own. (A `ViewModifier` would apply them in one call; the DOM renderer draws none yet.) A screen covered by another
 // claims nothing (Bloom's runtime), so what a field leaves none is the build's own head, never the screen underneath's.
 //
-// Structured data is the backend's JSON-LD for the same page (`webShellRenderer.ts`, `siteStructuredData` on main), only on
-// a page the app says is indexed: the site's graph on the homepage, a `CollectionPage` on Explore and a hashtag, a
-// `ProfilePage` on a public profile's root.
+// Structured data is the backend's JSON-LD for the same page (`webShellRenderer.ts` on main), only on a page the app says is
+// indexed: a `CollectionPage` on Explore and a hashtag, a `ProfilePage` on a public profile's root. The homepage has no
+// claim here: its head is the server's alone, one per language.
 
-import MentionTypes
 
 /// The brand every title names.
 public let pageBrand = "Mention"
@@ -63,55 +62,6 @@ public func collectionPageData(_ name: String, _ url: String) -> String {
     "url": String.encode(url),
     "breadcrumb": breadcrumbTo(name, url),
     "isPartOf": jsonObject(["@id": String.encode("\(mentionWebBase)/#website")]),
-  ]))
-}
-
-/// The homepage's graph: the organization, the website (how it is searched) and the web app (`siteStructuredData`).
-public func siteStructuredData() -> String {
-  let url = "\(mentionWebBase)/"
-  let organization = "\(mentionWebBase)/#organization"
-  return JSON.stringify(jsonObject([
-    "@context": String.encode("https://schema.org"),
-    "@graph": Array.encode([
-      jsonObject([
-        "@type": String.encode("Organization"),
-        "@id": String.encode(organization),
-        "name": String.encode(pageBrand),
-        "url": String.encode(url),
-        "logo": jsonObject([
-          "@type": String.encode("ImageObject"),
-          "url": String.encode("\(mentionWebBase)/icons/icon-512.png"),
-          "width": Int.encode(512),
-          "height": Int.encode(512),
-        ]),
-        "sameAs": Array.encode(MENTION_OFFICIAL_PROFILE_URLS, { String.encode($0) }),
-      ]),
-      jsonObject([
-        "@type": String.encode("WebSite"),
-        "@id": String.encode("\(mentionWebBase)/#website"),
-        "name": String.encode(pageBrand),
-        "alternateName": String.encode("mention.org"),
-        "url": String.encode(url),
-        "publisher": jsonObject(["@id": String.encode(organization)]),
-        "potentialAction": jsonObject([
-          "@type": String.encode("SearchAction"),
-          "target": jsonObject([
-            "@type": String.encode("EntryPoint"),
-            "urlTemplate": String.encode("\(mentionWebBase)/search?q={search_term_string}"),
-          ]),
-          "query-input": String.encode("required name=search_term_string"),
-        ]),
-      ]),
-      jsonObject([
-        "@type": String.encode("WebApplication"),
-        "name": String.encode(pageBrand),
-        "url": String.encode(url),
-        "operatingSystem": String.encode("Web"),
-        "applicationCategory": String.encode("SocialNetworkingApplication"),
-        "offers": jsonObject(["@type": String.encode("Offer"), "price": String.encode("0"), "priceCurrency": String.encode("USD")]),
-        "publisher": jsonObject(["@id": String.encode(organization)]),
-      ]),
-    ], { $0 }),
   ]))
 }
 
@@ -306,14 +256,13 @@ public func hashtagPageHead(_ tag: String, indexing: String? = none) -> Document
   )
 }
 
-/// The homepage.
-public func homePageHead() -> DocumentHead {
+/// `/channels`: Allo's channels, which the backend does not list, so `noindex,follow` (`mapChannelsOg`).
+public func channelsPageHead() -> DocumentHead {
   DocumentHead(
-    title: "\(pageBrand): a social network connected to the Fediverse",
-    description: "\(pageBrand) is a social network on the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
-    robots: "index,follow",
-    canonical: "\(mentionWebBase)/",
-    structuredData: siteStructuredData(),
+    title: "Channels on \(pageBrand)",
+    description: "Browse channels on \(pageBrand), the social network connected to the Fediverse and Bluesky.",
+    robots: "noindex,follow",
+    canonical: "\(mentionWebBase)/channels",
   )
 }
 

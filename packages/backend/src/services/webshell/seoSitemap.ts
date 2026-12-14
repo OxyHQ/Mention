@@ -82,6 +82,7 @@ import { embedUrl, videoPagePath } from './videoPage';
 import { filmPageUrl, publishedCatalog, toCatalogFilmDetail } from '../watch/filmCatalog';
 import { type CatalogFilmDetail, CLIPS_MIN_HEIGHT_TO_WIDTH } from '@mention/shared-types';
 import { toReaderText } from '@mention/shared-types/textEntities';
+import { HOME_PAGE_VARIANTS, isMentionOrigin } from '@mention/shared-types/seo';
 import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
 import {
   RECENT_POST_SAMPLE,
@@ -116,7 +117,6 @@ const STATIC_SITEMAP_PATH = '/sitemaps/static.xml';
 /** Mention's own videos, one child sitemap (Google reads 50,000 videos in one). */
 export const VIDEO_SITEMAP_PATH = '/sitemaps/videos.xml';
 const STATIC_PAGES = [
-  '/',
   '/explore',
   // Mention Watch and its tabs (`watchPages.ts`), each its own indexed page.
   '/watch',
@@ -176,7 +176,7 @@ const INDEXNOW_STATIC_KEY = 'seo:indexnow:v2:static';
  * The static pages' copy: bump it when one of them changes, so the next build
  * tells IndexNow. A page added to the list, or a film changed, needs no bump.
  */
-const STATIC_PAGES_REVISION = '2026-12-14';
+const STATIC_PAGES_REVISION = '2026-12-14.2';
 const gzipAsync = promisify(gzip);
 const gunzipAsync = promisify(gunzip);
 
@@ -633,7 +633,14 @@ async function staticSitemapUrls(): Promise<SitemapUrl[]> {
   const films = (await publishedCatalog())
     .filter((entry) => entry.film.allowedCountries === null)
     .map((entry) => ({ loc: filmPageUrl(entry.film.slug), lastModified: entry.film.updatedAt }));
-  return [...STATIC_PAGES.map((path) => ({ loc: `${config.web.origin}${path}` })), ...films];
+  // The homepage in each language it is served in; another deployment's is one page.
+  const home = isMentionOrigin(config.web.origin)
+    ? HOME_PAGE_VARIANTS.map((variant) => variant.path)
+    : ['/'];
+  return [
+    ...[...home, ...STATIC_PAGES].map((path) => ({ loc: `${config.web.origin}${path}` })),
+    ...films,
+  ];
 }
 
 /**

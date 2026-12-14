@@ -605,6 +605,7 @@ export function prerenderStyle(fontUrl?: string, extra = ''): string {
     `${L} .mp-heading{margin:24px 0 4px;font-size:16px;line-height:22px;font-weight:700}` +
     `${L} .mp-links{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px}` +
     `${L} .mp-links a,${L} .mp-item-text a,${L} .mp-lead a{color:var(--primary-text,#06c)}` +
+    `${L} .mp-footer{margin-top:24px;padding-top:16px;border-top:1px solid var(--border,#ccc)}` +
     `${L} .mp-item{padding:12px 0;border-top:1px solid var(--border,#ccc)}` +
     `${L} .mp-item-by{margin:0;color:var(--muted-foreground,#666);font-size:14px;line-height:18px}` +
     `${L} .mp-item-by b{color:var(--foreground,#111)}` +

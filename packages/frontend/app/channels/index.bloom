@@ -41,5 +41,9 @@ struct Channels: View {
       { BottomSheet { ChannelsScreen() }.label(String(localized: "channels.mentionChannels", defaultValue: "Mention channels")) },
       { onDismiss: { managing = false } },
     )
+    .documentTitle(channelsPageHead().title)
+    .documentMeta("description", channelsPageHead().description)
+    .documentMeta("robots", channelsPageHead().robots)
+    .documentLink("canonical", channelsPageHead().canonical)
   }
 }

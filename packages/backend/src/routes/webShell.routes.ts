@@ -29,6 +29,7 @@
  * (`appRoutePolicy`).
  */
 import { handleKey } from '@mention/shared-types/handle';
+import { homePageVariant, isMentionOrigin } from '@mention/shared-types/seo';
 import { externalIdentityReferenceSchema } from '@oxy.so/contracts';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { PROFILE_SUBPATHS, isProfileSubpath } from '@mention/shared-types/profileUrls';
@@ -58,6 +59,7 @@ import {
   injectHeadHtml,
   isFederatedProfile,
   lcpPreloadHtml,
+  mapChannelsOg,
   mapExploreOg,
   mapHashtagOg,
   mapHomepageOg,
@@ -66,6 +68,7 @@ import {
   renderShellWithOg,
   buildDocumentHeadHtml,
   buildShellBootstrapHtml,
+  escapeHtml,
   type ShellBootstrap,
 } from '../services/webshell/webShellRenderer';
 import {
@@ -164,6 +167,8 @@ import {
   hashtagContent,
   homeContent,
 } from '../services/webshell/prerenderPages';
+import { HOME_PAGE_COPY } from '../services/webshell/homePageCopy';
+import { LEGAL_PAGE_URLS } from '../services/webshell/legalPages';
 import {
   accountPostList,
   explorePostList,
@@ -985,13 +990,13 @@ router.use((req, res, next) => {
 });
 
 /**
- * A page that exists whatever the database holds — home and explore, the static
- * sitemap's two. Their canonical and indexing metadata live here, never in the
- * shell every unknown path is answered with.
+ * A page that exists whatever the database holds — home, explore and channels.
+ * Their canonical and indexing metadata live here, never in the shell every
+ * unknown path is answered with.
  */
 function serveStaticPage(
-  path: '/' | '/explore',
-  og: () => OgData,
+  path: '/' | '/explore' | '/channels',
+  og: (req: Request) => OgData,
   frame: (og: OgData, req: Request) => Promise<FirstFrame>,
 ): void {
   router.get(path, async (req, res, next) => {
@@ -1007,7 +1012,7 @@ function serveStaticPage(
       res.type('text/plain').send('Application temporarily unavailable');
       return;
     }
-    const card = og();
+    const card = og(req);
     await serveShell(res, card, 200, undefined, HOMEPAGE_CACHE, await frame(card, req));
   });
 }
@@ -1016,13 +1021,22 @@ function serveStaticPage(
 const HOME_HASHTAG_COUNT = 12;
 
 /** The homepage's content: what Mention is, where to go, and the app. For crawlers and readers without JavaScript only. */
-async function homeFrame(og: OgData): Promise<FirstFrame> {
+async function homeFrame(og: OgData, req: Request): Promise<FirstFrame> {
+  const variant = isMentionOrigin(config.web.origin) ? homePageVariant(req.query.hl) : undefined;
   const content = homeContent({
-    title: og.title,
+    heading: variant?.heading ?? og.title,
     description: og.description,
+    copy: variant ? HOME_PAGE_COPY[variant.lang] : undefined,
     // From the last sitemap build; none before one. Never a request-time read.
     hashtags: (await topSitemapHashtags()).slice(0, HOME_HASHTAG_COUNT),
   });
+  return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
+}
+
+/** `/channels`: its heading and what it is; the channels themselves are Allo's, read by the app. */
+async function channelsFrame(og: OgData): Promise<FirstFrame> {
+  const content =
+    '<h1 class="mp-title">Channels</h1>' + `<p class="mp-lead">${escapeHtml(og.description)}</p>`;
   return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
 }
 
@@ -1045,8 +1059,9 @@ async function exploreFrame(og: OgData, req: Request): Promise<FirstFrame> {
   };
 }
 
-serveStaticPage('/', mapHomepageOg, homeFrame);
+serveStaticPage('/', (req) => mapHomepageOg(req.query.hl), homeFrame);
 serveStaticPage('/explore', mapExploreOg, exploreFrame);
+serveStaticPage('/channels', mapChannelsOg, channelsFrame);
 
 for (const [path, text] of [
   ['/llms.txt', LLMS_TXT],
@@ -1215,13 +1230,11 @@ router.get('/robots.txt', (req, res) => {
 // Legal and trust pages live on oxy.so — permanent redirect only on the apex web
 // host. `/trust.php` is an old address still linked from outside; the Transparency
 // Center is its page today.
-const TERMS_REDIRECT = 'https://oxy.so/transparency/legal/terms/';
-const PRIVACY_REDIRECT = 'https://oxy.so/transparency/legal/privacy/';
 const OXY_PAGE_REDIRECTS: ReadonlyMap<string, string> = new Map([
-  ['/terms', TERMS_REDIRECT],
-  ['/terms/', TERMS_REDIRECT],
-  ['/privacy', PRIVACY_REDIRECT],
-  ['/privacy/', PRIVACY_REDIRECT],
+  ['/terms', LEGAL_PAGE_URLS.terms],
+  ['/terms/', LEGAL_PAGE_URLS.terms],
+  ['/privacy', LEGAL_PAGE_URLS.privacy],
+  ['/privacy/', LEGAL_PAGE_URLS.privacy],
   ['/trust.php', 'https://oxy.so/transparency/'],
 ]);
 
