@@ -128,18 +128,14 @@ async function measure(): Promise<{
         await applyPostSearchPlanner(tx);
 
         const where = and(eq(posts.visibility, 'public'), eq(posts.status, 'published'));
-        const [lastDay, priorWeek] = postSearchWindows(new Date());
-        const mediaPage = mediaSearchWindowQuery(
-          tx,
-          and(where, searchMediaMatch(true)),
-          WORD,
-          priorWeek,
-          21,
-        );
-        expect((await mediaPage).map((row) => row.id)).toEqual(
+        const [lastDay, priorWeek] = postSearchWindows(new Date(), true);
+        const mediaPage = (size: number) =>
+          mediaSearchWindowQuery(tx, and(where, searchMediaMatch(true)), WORD, priorWeek, size);
+        expect((await mediaPage(21)).map((row) => row.id)).toEqual(
           [1940, 3880, 5820, 7760, 9700].map((g) => 'post-search-window-' + g),
         );
-        const media = mediaPage.toSQL();
+        // The last slot in a page fills at minute 1940, the sixth text hit.
+        const media = mediaPage(1).toSQL();
         const [measured] = await tx.execute<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }>(
           sql.raw(`explain (analyze, format json) ${inline(media.sql, media.params)}`),
         );
@@ -147,10 +143,10 @@ async function measure(): Promise<{
           node['Relation Name'] === 'post_media'
             ? (node['Actual Loops'] ?? 0)
             : (node.Plans ?? []).reduce((n, child) => n + mediaProbes(child), 0);
-        // Only 89 matching posts among 8,640 in the preceding six days.
+        // The other 83 hits in this window should require no media lookup.
         const probes = mediaProbes(measured['QUERY PLAN'][0].Plan);
         expect(probes).toBeGreaterThan(0);
-        expect(probes).toBeLessThanOrEqual(89);
+        expect(probes).toBeLessThanOrEqual(6);
         const { sql: text, params } = postSearchWindowQuery(tx, where, WORD, lastDay, 21).toSQL();
         const rows = await tx.execute<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }>(
           sql.raw(`explain (analyze, format json) ${inline(text, params)}`),

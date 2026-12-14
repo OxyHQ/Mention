@@ -570,6 +570,37 @@ describe('GET /search — order and pagination', () => {
     expect(seen).toEqual(expected);
   });
 
+  it('pages through smaller media windows without dropping boundary posts or ties', async () => {
+    const expected: string[] = [];
+    const now = Date.now();
+    for (const days of [1, 7, 12, 12, 18, 24, 30, 45]) {
+      const row = await seedPost(scope, {
+        createdAt: new Date(now - days * 86_400_000),
+        type: PostType.IMAGE,
+        content: {
+          ...body('mediawindows'),
+          media: [{ id: 'media-' + expected.length, type: 'image' }],
+        },
+      });
+      expected.push(row.id);
+    }
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 4; page++) {
+      const result: SearchBody = await search({
+        query: `${TERM} mediawindows has:media`,
+        limit: 3,
+        sort: 'date',
+        ...(cursor ? { cursor } : {}),
+      });
+      seen.push(...result.posts.map((post) => post.id));
+      if (!result.hasMore) break;
+      cursor = result.nextCursor;
+    }
+    expected.splice(2, 2, ...expected.slice(2, 4).sort().reverse());
+    expect(seen).toEqual(expected);
+  });
+
   it('reports hasMore only when a further page exists', async () => {
     await seedPost(scope, { content: body('one') });
     await seedPost(scope, { content: body('two') });
