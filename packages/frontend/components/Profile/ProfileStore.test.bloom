@@ -220,6 +220,43 @@ test("the reader's own design is the settings document's banner, pinned media, l
   #expect(profileDesignShown(storeDesign("me", header: "banner-1"), settings: none)?.profileHeaderImage == "banner-1")
 }
 
+test("the reader's own design wears the settings document's dark banner beside the light one, and drops it when it is removed") {
+  let both = viewerSettingsDocument(
+    try! JSON.parse("""
+      {"profileHeaderImage": "banner-light", "profileHeaderImageDark": "banner-dark"}
+      """),
+  )
+  let shown = profileDesignShown(storeDesign("me", header: "read-light"), settings: both)
+  #expect(shown?.profileHeaderImage == "banner-light")
+  #expect(shown?.profileHeaderImageDark == "banner-dark")
+  // A removal is saved as "": the design has no dark banner again, and the light one is kept.
+  let removed = viewerSettingsDocument(
+    try! JSON.parse("""
+      {"profileHeaderImage": "banner-light", "profileHeaderImageDark": ""}
+      """),
+  )
+  let after = profileDesignShown(storeDesign("me", header: "read-light"), settings: removed)
+  #expect(after?.profileHeaderImage == "banner-light")
+  #expect(after?.profileHeaderImageDark == none)
+}
+
+test("a profile's banner band is the picture itself without a dark banner, and a scheme-aware cover with one") {
+  let plain = storeDesign("you", header: "banner-light")
+  #expect(plain.profileHeaderImageDark == none)
+  #expect(profileBannerCover(plain, variant: "w1280") == none)
+  var dark = plain
+  dark.profileHeaderImageDark = "banner-dark"
+  #expect(profileBannerCover(dark, variant: "w1280") != none)
+  // A design as the server tells it carries the dark banner when the account has one.
+  let told = try! JSON.decode(
+    ProfileDesign.self,
+    from: """
+    {"oxyUserId": "you", "profileHeaderImage": "https://cloud.oxy.so/a?variant=w1280", "profileHeaderImageDark": "https://cloud.oxy.so/b?variant=w1280"}
+    """,
+  )
+  #expect(told.profileHeaderImageDark == "https://cloud.oxy.so/b?variant=w1280")
+}
+
 test("a renamed account is shown under its new handle, the read's counts kept") {
   let held = storeProfile("me", "nate", bio: "hi", updatedAt: "2026-12-12T10:00:00.000Z")
   let shown = profileUserShown(held, record: storeAccount(bio: "hi", updatedAt: "2026-12-12T10:05:00.000Z", username: "nate2"))

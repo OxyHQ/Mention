@@ -9,6 +9,33 @@ public func profileImageURL(_ ref: String?, variant: String) -> String? {
   oxyImageURL(ref, variant: variant)
 }
 
+/// The banner band of an account that has a dark banner, for `CoverHeader`'s `cover`: both banners, the one the app's scheme picks shown
+/// (`.when(.dark)`, the scheme the colour scope sets, the system's or the one chosen in Appearance). None without a dark banner: the band is
+/// then `CoverHeader`'s own picture, the light banner in both schemes.
+public func profileBannerCover(_ design: ProfileDesign?, variant: String) -> View? {
+  guard let dark = profileImageURL(design?.profileHeaderImageDark, variant: variant) else { return none }
+  return ProfileBannerCover(light: profileImageURL(design?.profileHeaderImage, variant: variant), dark: dark)
+}
+
+/// The light banner, which the dark scheme hides, over nothing, and the dark banner, which only the dark scheme shows: an account that set a
+/// dark banner and no light one has a plain band in the light scheme, as an account with no banner has.
+struct ProfileBannerCover: View {
+  let light: String?
+  let dark: String
+
+  var body: some View {
+    ZStack {
+      if let lightImage = light {
+        Image(lightImage).contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden(true)
+        .when(.dark) { v in v.opacity(0.0) }
+      }
+      Image(dark).contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden(true)
+      .opacity(0.0)
+      .when(.dark) { v in v.opacity(1.0) }
+    }
+  }
+}
+
 /// The name over the handle (`ProfileShell`'s identity): the name at 24 bold with its marks (the
 /// trust seal, the fediverse mark of a federated account), then `@handle` (a federated account's
 /// copies on a press) and, when the account follows the reader, the "Follows you" pill; under them

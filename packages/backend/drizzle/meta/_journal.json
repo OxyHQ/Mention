@@ -1576,6 +1576,20 @@
       "when": 1797246690646,
       "tag": "0224_drop_posts_downvotes_count_column",
       "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1797278988244,
+      "tag": "0225_user_settings_profile_header_image_dark",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1797278999450,
+      "tag": "0226_user_settings_dark_banner_file_references",
+      "breakpoints": true
     }
   ]
 }

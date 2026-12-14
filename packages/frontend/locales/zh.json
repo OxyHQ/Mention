@@ -1658,6 +1658,9 @@
     },
     "uploadHeader": "上传头图",
     "uploadHeaderHint": "建议尺寸：1500x500 像素",
+    "profileHeaderThemeHint": "选择人们在浅色和深色模式下看到的头图。",
+    "uploadHeaderDark": "上传深色模式头图",
+    "uploadHeaderDarkHint": "添加之前，深色模式会显示你的浅色模式头图。",
     "preferences": {
       "title": "偏好设置"
     },

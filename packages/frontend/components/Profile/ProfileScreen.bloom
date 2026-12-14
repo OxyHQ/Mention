@@ -1182,7 +1182,8 @@ struct ProfileSummary: View {
     // ProfileShell's `CoverHeader` (Bloom's): the banner band across the column (its picture, or the popover fill) and the
     // summary rising 45 into it, the skeleton's same header, so nothing moves when the account lands.
     CoverHeader(
-      image: profileImageURL(design?.profileHeaderImage, variant: "w1280"),
+      image: design?.profileHeaderImageDark == none ? profileImageURL(design?.profileHeaderImage, variant: "w1280") : none,
+      cover: profileBannerCover(design, variant: "w1280"),
       height: PROFILE_BANNER_HEIGHT,
       overlap: PROFILE_AVATAR_OVERLAP,
       // The avatar's gap cut out of the banner, round the live avatar's larger box while it is live.

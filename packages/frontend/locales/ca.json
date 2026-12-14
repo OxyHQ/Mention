@@ -1679,6 +1679,9 @@
     },
     "uploadHeader": "Puja una imatge de capçalera",
     "uploadHeaderHint": "Recomanat: 1500x500 px",
+    "profileHeaderThemeHint": "Tria la capçalera que veu la gent en mode clar i en mode fosc.",
+    "uploadHeaderDark": "Puja una imatge de capçalera per al mode fosc",
+    "uploadHeaderDarkHint": "El mode fosc mostra la capçalera del mode clar fins que n'afegeixis una.",
     "preferences": {
       "title": "Preferències"
     },

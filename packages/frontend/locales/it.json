@@ -1679,6 +1679,9 @@
     },
     "uploadHeader": "Carica l'immagine di copertina",
     "uploadHeaderHint": "Consigliato: 1500x500px",
+    "profileHeaderThemeHint": "Scegli la copertina che le persone vedono in modalità chiara e in modalità scura.",
+    "uploadHeaderDark": "Carica l'immagine di copertina per la modalità scura",
+    "uploadHeaderDarkHint": "La modalità scura mostra la copertina chiara finché non ne aggiungi una.",
     "preferences": {
       "title": "Preferenze"
     },

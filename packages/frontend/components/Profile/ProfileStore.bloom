@@ -137,7 +137,7 @@ public func profileUserShown(_ held: ProfileUser?, record: JSONValue?) -> Profil
   return profileIdentity(base, from: own, present: PROFILE_IDENTITY_FIELDS.filter { PROFILE_OWN_FIELDS.contains($0) || members[$0] != none })
 }
 
-/// The reader's own design as shown: the design read (`held`) with the settings document laid over the fields it keeps (the banner,
+/// The reader's own design as shown: the design read (`held`) with the settings document laid over the fields it keeps (the banners,
 /// the pinned song or show, the layout, the privacy), so a change saved in Settings shows on the profile at once. Without a document
 /// (not read yet) it is the design as read.
 public func profileDesignShown(_ held: ProfileDesign?, settings: [String: JSONValue]?) -> ProfileDesign? {
@@ -145,6 +145,8 @@ public func profileDesignShown(_ held: ProfileDesign?, settings: [String: JSONVa
   var design = read
   let header = document["profileHeaderImage"]?.string ?? ""
   design.profileHeaderImage = header.isEmpty ? none : header
+  let darkHeader = document["profileHeaderImageDark"]?.string ?? ""
+  design.profileHeaderImageDark = darkHeader.isEmpty ? none : darkHeader
   design.profileMedia = viewerPinnedMedia(document)
   design.profileLayout = document["profileLayout"]?.string
   if let privacy = document["privacy"]?.object {
