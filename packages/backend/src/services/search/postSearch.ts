@@ -71,11 +71,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const POST_SEARCH_WINDOWS_MS: readonly number[] = [DAY_MS, 7 * DAY_MS, 30 * DAY_MS];
 
-// Text with media can still be short of a full page after a week. The
+// Media, previews and larger pages can still be short of a full page after a week. The
 // previous 23-day jump then hit the statement timeout in production, even
 // when only days eight through ten were needed. Keep the two common windows
 // and bound each remaining slice of the month to at most six days.
-const MEDIA_WINDOWS_MS = [1, 7, 12, 18, 24, 30].map((days) => days * DAY_MS);
+const SHORT_WINDOWS_MS = [1, 7, 12, 18, 24, 30].map((days) => days * DAY_MS);
 
 /** A `[from, until)` span of `created_at`; an absent end is unbounded. */
 export interface PostSearchWindow {
@@ -88,8 +88,8 @@ export interface PostSearchWindow {
  * `created_at`, or now. They partition time: each window's `from` is the next
  * one's `until`.
  */
-export function postSearchWindows(newest: Date, requiresMedia = false): PostSearchWindow[] {
-  const spans = requiresMedia ? MEDIA_WINDOWS_MS : POST_SEARCH_WINDOWS_MS;
+export function postSearchWindows(newest: Date, smallWindows = false): PostSearchWindow[] {
+  const spans = smallWindows ? SHORT_WINDOWS_MS : POST_SEARCH_WINDOWS_MS;
   const bounds = spans.map((span) => new Date(newest.getTime() - span));
   return [
     { from: bounds[0] },
@@ -269,10 +269,14 @@ export async function findPostSearchPage(
 
     // Look further only within windows we already need. Never open an
     // older window merely to fill the shortlist, or hydrate extra posts.
-    const pool = text.topicPreview ? limit * 3 : limit;
+    const smallWindows = text.requiresMedia || text.topicPreview || limit > 20;
     const windowQuery = text.requiresMedia ? mediaSearchWindowQuery : postSearchWindowQuery;
     const ids: string[] = [];
-    for (const window of postSearchWindows(text.newest ?? new Date(), text.requiresMedia)) {
+    for (const [index, window] of postSearchWindows(
+      text.newest ?? new Date(),
+      smallWindows,
+    ).entries()) {
+      const pool = text.topicPreview && index < 2 ? limit * 3 : limit;
       const page = await windowQuery(tx, where, parsedQuery, window, pool - ids.length, text.match);
       ids.push(...page.map((row) => row.id));
       if (ids.length >= limit) break;
