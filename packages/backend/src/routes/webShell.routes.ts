@@ -1221,7 +1221,8 @@ const OXY_PAGE_REDIRECTS: ReadonlyMap<string, string> = new Map([
 ]);
 
 router.get([...OXY_PAGE_REDIRECTS.keys()], (req, res, next) => {
-  const target = OXY_PAGE_REDIRECTS.get(req.path);
+  // Express matches the path whatever its case, so the lookup does too.
+  const target = OXY_PAGE_REDIRECTS.get(req.path.toLowerCase());
   if (!target || !isApexHost(req) || wantsActivityPub(req.headers.accept)) {
     next();
     return;

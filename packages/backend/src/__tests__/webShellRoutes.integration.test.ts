@@ -2821,6 +2821,8 @@ describe('webShell post ActivityPub negotiation', () => {
       ['/privacy/', PRIVACY_REDIRECT],
       ['/trust.php', 'https://oxy.so/transparency/'],
       ['/trust.php?utm_source=x', 'https://oxy.so/transparency/'],
+      ['/Privacy', PRIVACY_REDIRECT],
+      ['/Terms', TERMS_REDIRECT],
     ])('redirects %s to the oxy.so legal URL', async (path, expected) => {
       const res = await request(makeApp()).get(path).set('Host', apexHost);
 
