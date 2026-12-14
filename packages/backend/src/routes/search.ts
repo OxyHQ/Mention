@@ -431,9 +431,12 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         mediaType === 'image' || mediaType === 'video' || mediaType === 'gif'
           ? mediaType
           : undefined;
+      const requiresMedia = Boolean(
+        kind || specificVideo || operators.hasMedia || hasMedia === 'true',
+      );
       if (kind && !(specificVideo && kind === 'video')) {
         conditions.push(searchMediaMatch(textSearch, kind));
-      } else if (!kind && !specificVideo && (operators.hasMedia || hasMedia === 'true')) {
+      } else if (!kind && !specificVideo && requiresMedia) {
         conditions.push(searchMediaMatch(textSearch));
       }
 
@@ -499,7 +502,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         return findPostSearchPage(
           and(...conditions, ...(anchor ? [chronoKeyset(posts, anchor)] : [])),
           size,
-          searchText ? { ...searchText, newest: anchor?.createdAt } : undefined,
+          searchText ? { ...searchText, requiresMedia, newest: anchor?.createdAt } : undefined,
         );
       };
 
