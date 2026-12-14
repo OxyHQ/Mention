@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "606858345554",
-    "project_id": "mention-a7a53",
-    "storage_bucket": "mention-a7a53.firebasestorage.app"
+    "project_number": "838203160500",
+    "project_id": "oxy-apps",
+    "storage_bucket": "oxy-apps.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:606858345554:android:7a52d83ecb5de8e042f38b",
+        "mobilesdk_app_id": "1:838203160500:android:a8586ac69c887e31cea4e1",
         "android_client_info": {
-          "package_name": "earth.mention.app"
+          "package_name": "ai.gemies.app"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDwH4nkgd-hxl6G7NRl5nZRqOmY61ovPzA"
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
         }
       ],
       "services": {
@@ -26,15 +26,205 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:606858345554:android:7a52d83ecb5de8e042fd0b",
+        "mobilesdk_app_id": "1:838203160500:android:c0c7e84e6ae745cecea4e1",
         "android_client_info": {
-          "package_name": "earth.mention.app.dev"
+          "package_name": "ai.gemies.app.dev"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDwH4nkgd-hxl6G7NRl5nZRqOmY61ovPzA"
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:2906b56bde0da233cea4e1",
+        "android_client_info": {
+          "package_name": "in.fairco.walletapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:fcd169938bf23aa8cea4e1",
+        "android_client_info": {
+          "package_name": "in.fairco.walletapp.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:4beffbbb7f445c83cea4e1",
+        "android_client_info": {
+          "package_name": "org.mention.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:acbadce60d4abe96cea4e1",
+        "android_client_info": {
+          "package_name": "org.mention.app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:6d86fc579104ee13cea4e1",
+        "android_client_info": {
+          "package_name": "to.peable.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:fa73ca0f611bbb94cea4e1",
+        "android_client_info": {
+          "package_name": "to.peable.app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:8e127b155120f515cea4e1",
+        "android_client_info": {
+          "package_name": "to.peable.orbit"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:9f04a4adf8b442f5cea4e1",
+        "android_client_info": {
+          "package_name": "to.peable.orbit.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:a5d0b34a36ff5e02cea4e1",
+        "android_client_info": {
+          "package_name": "you.allo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:bf52d52740493a48cea4e1",
+        "android_client_info": {
+          "package_name": "you.allo.app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
         }
       ],
       "services": {

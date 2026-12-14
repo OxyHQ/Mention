@@ -342,9 +342,10 @@ jobs:
           # `Mention Bluesky edge setup` workflow (2026-12-13) before this line was.
           #
           # FIREBASE_SERVICE_ACCOUNT_BASE64: the service account of Oxy's ONE Firebase project, shared by
-          # every backend that sends push (Mention, Allo, Syra), so `_shared`; its JSON's `project_id` is
-          # the project (`getFirebaseConfig`). Put in SSM by the owner. Without it no push reaches any phone
-          # and production logs "PUSH IS OFF IN PRODUCTION" at boot (Mention#2930).
+          # every backend that sends push (Mention, Allo), so `_shared`; its JSON's `project_id` is the
+          # project (`getFirebaseConfig`). Allo's deploy seeds it once from its repo secret (never
+          # overwriting); SSM is the source of truth and Mention's workflows write nothing. Without it no
+          # push reaches any phone and production logs "PUSH IS OFF IN PRODUCTION" at boot (#2930).
           TASK_SECRET_OVERRIDES_JSON: >-
             {"MENTION_MCP_JWT_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/MENTION_MCP_JWT_SECRET",
              "DATABASE_URL":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/DATABASE_URL",
