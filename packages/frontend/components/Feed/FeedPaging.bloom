@@ -182,3 +182,23 @@ public func feedNewPostsCount(found: [String], loaded: [HydratedPost]) -> Int {
 public func feedChecksNewPosts(_ descriptor: String) -> Bool {
   descriptor == "following"
 }
+
+/// Whether a feed watches for what is newer than its rows at all: the checks a `feed:updated` schedules, the head read again on
+/// the return to a stale feed, and the "N new posts" pill. Only signed in: a reader with no session reads the first page only
+/// (like the end of the list, `feedCanAutoLoad`), so nothing is read for them and no pill is drawn; signing in starts it, signing
+/// out stops it. Never where the feed does not offer it (a profile's tabs), nor in a Deck column, whose own policy reads it again.
+public func feedWatchesNewPosts(offers: Bool, signedIn: Bool, decided: Bool) -> Bool {
+  offers && signedIn && !decided
+}
+
+/// The id of the check a `feed:updated` schedules (`.task(id:)`): one per signal of the Following timeline while the feed
+/// watches; empty while it does not, so the running check (its wait, its read) ends when the reader signs out.
+public func feedNewPostsCheckKey(feedKey: String, descriptor: String, generation: Int, watches: Bool) -> String {
+  watches && feedChecksNewPosts(descriptor) ? "\(feedKey)|\(generation)" : ""
+}
+
+/// How many new posts the pill says: none while the feed does not watch (signed out, the pill is gone at once), else the found
+/// posts still not loaded (`feedNewPostsCount`).
+public func feedNewPostsShown(found: [String], loaded: [HydratedPost], watches: Bool) -> Int {
+  watches ? feedNewPostsCount(found: found, loaded: loaded) : 0
+}

@@ -122,6 +122,35 @@ test("only the home Following timeline checks for new posts") {
   #expect(!feedChecksNewPosts("following|lane"))
 }
 
+test("only a signed-in reader's feed watches for new posts") {
+  #expect(feedWatchesNewPosts(offers: true, signedIn: true, decided: false))
+  // Signed out: the first page only, nothing watched.
+  #expect(!feedWatchesNewPosts(offers: true, signedIn: false, decided: false))
+  // A profile's tabs never offer it; a Deck column reads itself again by its own policy.
+  #expect(!feedWatchesNewPosts(offers: false, signedIn: true, decided: false))
+  #expect(!feedWatchesNewPosts(offers: true, signedIn: true, decided: true))
+}
+
+test("signed out, no new-posts check runs; signing in starts it and signing out ends it") {
+  // Signed out: no check at all, whatever the server signalled.
+  #expect(feedNewPostsCheckKey(feedKey: "home:following", descriptor: "following", generation: 3, watches: false) == "")
+  // Signed in: one check per signal of the Following timeline.
+  let started = feedNewPostsCheckKey(feedKey: "home:following", descriptor: "following", generation: 3, watches: true)
+  #expect(started == "home:following|3")
+  #expect(feedNewPostsCheckKey(feedKey: "home:following", descriptor: "following", generation: 4, watches: true) != started)
+  // Signed out again: the key empties, so the running check (its wait, its read) is cancelled.
+  #expect(feedNewPostsCheckKey(feedKey: "home:following", descriptor: "following", generation: 4, watches: false) == "")
+  // Signed in, a feed other than Following never checks.
+  #expect(feedNewPostsCheckKey(feedKey: "home:for_you", descriptor: "for_you", generation: 3, watches: true) == "")
+}
+
+test("signed out, the new-posts pill says nothing; signing out hides what was found at once") {
+  let loaded = [testPost("a")]
+  #expect(feedNewPostsShown(found: ["n2", "n1"], loaded: loaded, watches: true) == 2)
+  #expect(feedNewPostsShown(found: ["n2", "n1"], loaded: loaded, watches: false) == 0)
+  #expect(feedNewPostsShown(found: [], loaded: loaded, watches: false) == 0)
+}
+
 test("the pill's faces are the new posts' authors, newest first, each once, three at most") {
   let head = [testPost("n3"), testPost("n2"), testPost("n1"), testPost("old")]
   let faces = feedNewPostFaces(head: head, found: ["n3", "n2", "n1"])
