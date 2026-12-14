@@ -11,6 +11,7 @@ import {
   GROUP_OUTBOX_SIZE,
   groupOutboxCollection,
   isGroupActorKind,
+  normalizeActorUsername,
 } from '@oxy.so/federation';
 import { goneTombstone } from '@oxy.so/federation/node';
 import { getDb } from '../../../db/postgres';
@@ -47,10 +48,11 @@ function wantsActivityPub(req: Request): boolean {
   return isActivityPubAccept(req.headers.accept);
 }
 
-/** Extract username param safely as a string. */
+/** The username param, spelled as the actor's id spells it (`normalizeActorUsername`). */
 function getUsername(req: Request): string {
   const val = req.params.username;
-  return typeof val === 'string' ? val : Array.isArray(val) ? val[0] : String(val);
+  const raw = typeof val === 'string' ? val : Array.isArray(val) ? val[0] : String(val);
+  return normalizeActorUsername(raw);
 }
 
 /**

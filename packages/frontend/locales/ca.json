@@ -2730,7 +2730,7 @@
     "createTitle": "Crea un canal",
     "created": "Canal creat",
     "creating": "S'està creant…",
-    "handleInvalid": "De 3 a 30 caràcters: lletres, números, _ o -",
+    "handleInvalid": "De 3 a 30 caràcters: lletres minúscules, números, _ o -",
     "handleLabel": "Àlies del canal",
     "handlePlaceholder": "àlies",
     "none": "Encara no gestiones cap canal.",

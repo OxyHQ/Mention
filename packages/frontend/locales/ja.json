@@ -2694,7 +2694,7 @@
     "createTitle": "チャンネルを作成",
     "created": "チャンネルを作成しました",
     "creating": "作成中…",
-    "handleInvalid": "3〜30文字: 英字、数字、_ または -",
+    "handleInvalid": "3〜30文字: 英小文字、数字、_ または -",
     "handleLabel": "チャンネルのハンドル",
     "handlePlaceholder": "ハンドル",
     "none": "まだチャンネルを運営していません。",

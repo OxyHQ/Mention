@@ -141,7 +141,7 @@ struct OperatedAccountsContent: View {
           .invalid(operatedHandleError(handle))
           .frame(width: .full)
           if operatedHandleError(handle) {
-            Text(String(localized: "channels.handleInvalid", defaultValue: "3–30 characters: letters, numbers, _ or -"))
+            Text(String(localized: "channels.handleInvalid", defaultValue: "3–30 characters: lowercase letters, numbers, _ or -"))
             .font(.sm)
             .foregroundStyle(.destructive)
           }

@@ -2694,7 +2694,7 @@
     "createTitle": "Buat kanal",
     "created": "Kanal dibuat",
     "creating": "Membuat…",
-    "handleInvalid": "3–30 karakter: huruf, angka, _ atau -",
+    "handleInvalid": "3–30 karakter: huruf kecil, angka, _ atau -",
     "handleLabel": "Handel kanal",
     "handlePlaceholder": "handel",
     "none": "Kamu belum mengelola kanal apa pun.",

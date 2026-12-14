@@ -327,11 +327,12 @@ Every other spelling of a page is answered by ONE permanent redirect to the
 canonical one (`canonicalRequestUrl`, before any page route; apex hosts, GET and
 HEAD, never an ActivityPub request, `/ap/`, `/.well-known/`, `/nodeinfo`, `/xrpc`
 or `/media`). It decodes `%40` to `@` (no other escape), drops a trailing slash
-(not the root's), lowercases a federated handle (`user@domain` is stored
-lowercase, `normalizeFederatedAcct`; a local handle keeps its stored spelling, and
-one account has capitals), puts a hashtag in its `normalizeHashtag` form, and
-drops click-tracking parameters and a watch page's `mediaIndex`; other
-parameters stay, in order. `/notifications` is no page (a real `404`; the app's
+(not the root's), lowercases the handle of a profile path, local or
+`user@domain` (every username is lowercase; what follows the handle is left as
+written), puts a hashtag in its `normalizeHashtag` form, and drops click-tracking
+parameters and a watch page's `mediaIndex`; other parameters stay, in order. No
+old spelling of a name is stored: the rule is the lowercase one, for any handle.
+Canonicals, `og:url`, JSON-LD and sitemap entries are written lowercase. `/notifications` is no page (a real `404`; the app's
 notifications are at `/activity`), and no rule sends it anywhere. All of them combine
 into a single hop, and the target is a fixed point, so there is no chain and no
 loop.

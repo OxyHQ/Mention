@@ -199,7 +199,7 @@ async function resolveOperatorUserId(
 ): Promise<string | undefined> {
   if (operand.toLowerCase() === 'me') return currentUserId;
   try {
-    const profile = await getRuntimeOxyClient().users.byUsername(operand);
+    const profile = await getRuntimeOxyClient().users.byUsername(operand.toLowerCase());
     return profile?.id ? String(profile.id) : undefined;
   } catch {
     return undefined;

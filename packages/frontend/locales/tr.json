@@ -2694,7 +2694,7 @@
     "createTitle": "Kanal oluştur",
     "created": "Kanal oluşturuldu",
     "creating": "Oluşturuluyor…",
-    "handleInvalid": "3–30 karakter: harf, rakam, _ veya -",
+    "handleInvalid": "3–30 karakter: küçük harf, rakam, _ veya -",
     "handleLabel": "Kanal kullanıcı adı",
     "handlePlaceholder": "kullaniciadi",
     "none": "Henüz hiçbir kanalı yönetmiyorsun.",

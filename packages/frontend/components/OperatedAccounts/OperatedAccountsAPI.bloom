@@ -14,10 +14,11 @@ public struct OperatedAccountsRequest: Equatable {
   public var body: JSONValue? = none
 }
 
-/// The characters a handle may hold: ASCII letters and digits, `_` and `-`.
-public let OPERATED_HANDLE_CHARACTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-"
+/// The characters a handle may hold: lowercase ASCII letters, digits, `_` and `-`.
+public let OPERATED_HANDLE_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789_-"
 
-/// Mirrors Oxy's `username` rule (`HANDLE_REGEX`, `^[a-zA-Z0-9_-]{3,30}$`), so the error comes before the request.
+/// Mirrors Oxy's `username` rule (`^[a-z0-9_-]{3,30}$`), so the error comes before the request. An uppercase letter is
+/// refused, never lowercased for the person.
 public func operatedHandleValid(_ handle: String) -> Bool {
   let trimmed = handle.trimmed()
   if trimmed.count < 3 || trimmed.count > 30 { return false }

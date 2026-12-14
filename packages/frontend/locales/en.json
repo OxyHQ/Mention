@@ -2694,7 +2694,7 @@
     "createTitle": "Create a channel",
     "created": "Channel created",
     "creating": "Creating…",
-    "handleInvalid": "3–30 characters: letters, numbers, _ or -",
+    "handleInvalid": "3–30 characters: lowercase letters, numbers, _ or -",
     "handleLabel": "Channel handle",
     "handlePlaceholder": "handle",
     "none": "You do not operate any channel yet.",

@@ -198,7 +198,7 @@ import { webShellRateLimiter } from '../middleware/security';
 import { isCrawlerSignal } from '../utils/crawlerRequest';
 import { namedRoutePattern } from '../middleware/requestObservability';
 import { isApexHost } from '../middleware/apexFrontendProxy';
-import { createUrlBuilders } from '@oxy.so/federation';
+import { createUrlBuilders, normalizeActorUsername } from '@oxy.so/federation';
 import { mget as mgetUserSummaries } from '../services/accounts/userSummaryCache';
 import { lookupOxyUsers } from '../utils/oxyUserLookup';
 import { getWebShellProfileClient } from '../utils/oxyHelpers';
@@ -1381,7 +1381,7 @@ router.get(
     // would silently kill inbound federation.
     if (isLocalProfileUrl && wantsActivityPub(req.headers.accept)) {
       res.setHeader('Vary', 'Accept');
-      return res.redirect(302, AP_ACTOR_BASE + encodeURIComponent(handle));
+      return res.redirect(302, AP_ACTOR_BASE + encodeURIComponent(normalizeActorUsername(handle)));
     }
 
     res.setHeader('Vary', 'Accept');

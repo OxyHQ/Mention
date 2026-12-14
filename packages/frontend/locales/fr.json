@@ -2730,7 +2730,7 @@
     "createTitle": "Créer une chaîne",
     "created": "Chaîne créée",
     "creating": "Création…",
-    "handleInvalid": "3 à 30 caractères : lettres, chiffres, _ ou -",
+    "handleInvalid": "3 à 30 caractères : lettres minuscules, chiffres, _ ou -",
     "handleLabel": "Identifiant de la chaîne",
     "handlePlaceholder": "identifiant",
     "none": "Tu ne gères encore aucune chaîne.",

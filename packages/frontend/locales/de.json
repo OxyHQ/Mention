@@ -2694,7 +2694,7 @@
     "createTitle": "Kanal erstellen",
     "created": "Kanal erstellt",
     "creating": "Wird erstellt …",
-    "handleInvalid": "3–30 Zeichen: Buchstaben, Zahlen, _ oder -",
+    "handleInvalid": "3–30 Zeichen: Kleinbuchstaben, Zahlen, _ oder -",
     "handleLabel": "Handle des Kanals",
     "handlePlaceholder": "handle",
     "none": "Du betreibst noch keinen Kanal.",
