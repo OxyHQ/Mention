@@ -36,8 +36,11 @@ jobs:
     with:
       pin-file: packages/frontend/bloom.pin
       merge-queue: true
+      # Without the App, a pull request opened with GITHUB_TOKEN starts no workflow: CI and the required Android check are
+      # dispatched on its branch, and a person enqueues it (a GITHUB_TOKEN queue entry starts no merge_group run).
+      ci-workflows: ci.yml android-kotlin-bloom.yml
     # The bun-autoupdate App's credentials, so the pull request is pushed and enqueued as the App and its CI and merge_group
-    # runs start (oxy-autobump.yml's).
+    # runs start (oxy-autobump.yml's); empty until the repository holds them.
     secrets:
       BUN_BOT_CLIENT_ID: ${{ secrets.BUN_BOT_CLIENT_ID }}
       BUN_BOT_PRIVATE_KEY: ${{ secrets.BUN_BOT_PRIVATE_KEY }}
