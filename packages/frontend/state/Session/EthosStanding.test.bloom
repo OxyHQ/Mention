@@ -1,0 +1,55 @@
+// What the app does with the server's word on posting: closed only for a negative account while scoring is on, open for every
+// other answer and for a read that fails.
+
+import Session
+
+test("only a negative account's answer closes posting, and it carries the appeal") {
+  let closed = ethosPostingAnswer(try JSON.parse("{\"scoringEnabled\":true,\"canPost\":false,\"appealUrl\":\"https://mention.org/moderation/appeals\"}"))
+  #expect(!closed.canPost)
+  #expect(closed.appealUrl == "https://mention.org/moderation/appeals")
+
+  #expect(ethosPostingAnswer(try JSON.parse("{\"scoringEnabled\":true,\"canPost\":true}")).canPost)
+  #expect(ethosPostingAnswer(try JSON.parse("{\"data\":{\"scoringEnabled\":true,\"canPost\":false}}")).canPost == false)
+}
+
+test("while scoring is off, or when the answer says nothing, posting is open") {
+  #expect(ethosPostingAnswer(try JSON.parse("{\"scoringEnabled\":false,\"canPost\":false}")).canPost)
+  #expect(ethosPostingAnswer(try JSON.parse("{}")).canPost)
+  #expect(ethosPostingAnswer(try JSON.parse("{\"canPost\":\"no\"}")).canPost)
+  #expect(ethosPostingAnswer(none).canPost)
+}
+
+/// What a store reads after `load` for each answer in turn (`none`: the read fails): whether it may post, and the appeal.
+@MainActor
+func standingAfter(_ answers: [String?]) async -> (Bool, String?) {
+  let standing = EthosStanding()
+  var next = 0
+  standing.send = {
+    let body = answers[next]
+    next += 1
+    guard let text = body else { throw RuntimeError(message: "offline") }
+    return try JSON.parse(text)
+  }
+  for _ in answers { await standing.load() }
+  return (standing.canPost, standing.appealUrl)
+}
+
+@MainActor
+func standingBeforeLoad() -> Bool { EthosStanding().canPost }
+
+test("the store is open before it reads, closes on a negative answer and reopens when the account is cleared") {
+  #expect(await standingBeforeLoad())
+  let closed = await standingAfter(["{\"scoringEnabled\":true,\"canPost\":false,\"appealUrl\":\"https://mention.org/a\"}"])
+  #expect(!closed.0)
+  #expect(closed.1 == "https://mention.org/a")
+  let cleared = await standingAfter(["{\"scoringEnabled\":true,\"canPost\":false,\"appealUrl\":\"https://mention.org/a\"}", "{\"scoringEnabled\":true,\"canPost\":true}"])
+  #expect(cleared.0)
+  #expect(cleared.1 == none)
+}
+
+test("a read that fails leaves posting open, and keeps what was known") {
+  let failed = await standingAfter([none])
+  #expect(failed.0)
+  let kept = await standingAfter(["{\"scoringEnabled\":true,\"canPost\":false}", none])
+  #expect(!kept.0)
+}

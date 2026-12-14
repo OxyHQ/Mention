@@ -1,0 +1,81 @@
+// Whether the signed-in reader may create posts, as Mention's server says it (`GET /ethos/standing`, the same standing
+// `PostCreationService` gates a post by). One store per account, read once and shared: every create-post entry point (the
+// "What's new?" prompt, the compose button and FAB, the reply and quote actions, the keyboard shortcut, the compose route)
+// asks `EthosStanding.shared.canPost` and draws nothing while it is false, instead of letting a post fail on Send.
+//
+// It is the OPEN answer unless the server says otherwise. While Oxy's Ethos scoring is off the server answers `scoringEnabled: false`
+// and `canPost: true`; a failed read, a 404 or an answer that cannot be read leaves the reader as able to post. An account whose Ethos
+// is below zero is the only one that reads `false`. The server enforces it too: this only keeps the app from offering what it refuses.
+
+import Core
+
+/// What the server answered about posting.
+public struct EthosPostingAnswer: Equatable {
+  /// Whether the reader may create posts.
+  public var canPost: Bool = true
+  /// Where to appeal, when posting is closed.
+  public var appealUrl: String? = none
+}
+
+/// `GET /ethos/standing`: the reader's own standing.
+public func ethosStandingRequest() -> (HTTPMethod, String) { (HTTPMethod.get, "/ethos/standing") }
+
+/// The answer's posting half: `canPost` is `false` only when the server says so AND its scoring is on (`scoringEnabled` is not
+/// `false`); anything else, a missing field included, is the open answer. The body is the object itself or the API's `{ data }`.
+public func ethosPostingAnswer(_ body: JSONValue?) -> EthosPostingAnswer {
+  let document = body?["data"]?.object != none ? body?["data"] : body
+  if document?["scoringEnabled"]?.bool == false { return EthosPostingAnswer() }
+  if document?["canPost"]?.bool != false { return EthosPostingAnswer() }
+  return EthosPostingAnswer(canPost: false, appealUrl: document?["appealUrl"]?.string)
+}
+
+@MainActor
+@Observable
+public final class EthosStanding {
+  static let scoped = AccountScoped { _ in EthosStanding() }
+  /// The standing of the account in front: one per account, so one account's closed composer is never drawn for another.
+  public static var shared: EthosStanding {
+    EthosStanding.scoped.current
+  }
+
+  /// Whether the reader may create posts. True until the server says otherwise.
+  public private(set) var canPost: Bool = true
+  /// Where the reader appeals, while posting is closed.
+  public private(set) var appealUrl: String? = none
+
+  public init() {}
+
+  @ObservationIgnored private var reading: Bool = false
+
+  /// Sends the read as the reader in front and answers its body (the tests give their own).
+  @ObservationIgnored public var send: (() async throws -> JSONValue)? = none
+
+  func read() async throws -> JSONValue {
+    if let given = send { return try await given() }
+    let request = ethosStandingRequest()
+    let response = try await MentionSession.shared.client(language: "").send(request.0, request.1)
+    return try response.json()
+  }
+
+  /// Reads the standing. Signed out it is the open answer. A failure keeps what was known (open at first): the app never closes the
+  /// composer for a read that did not come.
+  public func load() async {
+    guard MentionSession.shared.accountId != none || send != none else {
+      apply(EthosPostingAnswer())
+      return
+    }
+    if reading { return }
+    reading = true
+    do {
+      apply(ethosPostingAnswer(try await read()))
+    } catch {
+      // Fail open: nothing changes.
+    }
+    reading = false
+  }
+
+  func apply(_ answer: EthosPostingAnswer) {
+    canPost = answer.canPost
+    appealUrl = answer.appealUrl
+  }
+}

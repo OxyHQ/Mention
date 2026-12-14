@@ -1,0 +1,56 @@
+import Feed
+import Home
+import MentionTypes
+
+func foldReply(_ id: String, to parent: String) -> HydratedPost {
+  let json = """
+  {"id":"\(id)","parentPostId":"\(parent)","content":{},"attachments":{},"user":{"id":"u-\(id)","name":{}},"authors":[],
+  "engagement":{"replies":0},
+  "viewerState":{"isOwner":false,"isCollaborator":false,"isLiked":false,"isReposted":false,"isSaved":false},
+  "permissions":{"canReply":true,"canDelete":false,"canPin":false,"canViewSources":false},
+  "metadata":{"visibility":"public","createdAt":"2026-12-06T10:00:00Z","updatedAt":"2026-12-06T10:00:00Z"}}
+  """
+  return try! JSON.decode(HydratedPost.self, from: json)
+}
+
+func foldRowIds(_ rows: [FeedRow]) -> [String] {
+  rows.compactMap { row in
+    if case let .post(post) = row { return post.item.id }
+    return none
+  }
+}
+
+func foldRows() -> [FeedRow] {
+  buildFeedRows(
+    FeedRowsInput(
+      items: [foldReply("a", to: "root"), foldReply("b", to: "root"), foldReply("b1", to: "b"), foldReply("c", to: "root")],
+      threaded: true,
+      threadPostId: "root",
+    ),
+  )
+}
+
+test("with nothing folded every reply is drawn") {
+  let folds = EthosFolds()
+  #expect(!folds.closed)
+  #expect(foldRowIds(ethosFoldedRows(foldRows(), folds: folds)) == ["a", "b", "b1", "c"])
+}
+
+test("a closed fold leaves out the folded replies and the ones under them, and opening it draws every reply in its place") {
+  let folds = EthosFolds()
+  folds.read(["b"], firstPage: true)
+  #expect(folds.closed)
+  #expect(foldRowIds(ethosFoldedRows(foldRows(), folds: folds)) == ["a", "c"])
+  folds.open()
+  #expect(!folds.closed)
+  #expect(foldRowIds(ethosFoldedRows(foldRows(), folds: folds)) == ["a", "b", "b1", "c"])
+}
+
+test("the first page replaces what was folded, the next ones add to it") {
+  let folds = EthosFolds()
+  folds.read(["a"], firstPage: true)
+  folds.read(["b"], firstPage: false)
+  #expect(folds.ids == Set(["a", "b"]))
+  folds.read([], firstPage: true)
+  #expect(folds.ids.isEmpty)
+}

@@ -1,56 +1,122 @@
-// A room as a card (`components/RoomCard.bloom`): an outlined card (corner 16, 16 in) holding the room's disc (40, the live red with the live room
-// glyph for a live room, the quiet secondary surface with the calendar for any other), its title (semibold, one line) over "N listening" or its
-// status and " · topic" (12 on 16, muted, one line), and the arrow when it opens something. And the list's skeleton (`RoomsListSkeleton`).
+// Live rooms lead with the conversation and the people on stage. Scheduled rooms show local time and open the detail page.
 
+import Core
 import LiveRoomsData
+import Stories
 
-/// The disc of a room's state (`IconCircle`, 40; 34 compact): the live red under the white live room glyph, else the secondary surface under the
-/// calendar in the text's colour.
-struct RoomStatusDisc: View {
-  let live: Bool
-  var size: Double = 40
-
-  var body: some View {
-    if live {
-      VStack { Icon(.liveRoomFill).size("18").foreground(liveRoomTokens.color.onLive) }
-      .frame(width: size, height: size)
-      .background(liveRoomTokens.color.live)
-      .corner(.full)
-      .align(.center)
-      .justify(.center)
-    } else {
-      VStack { Icon(.calendar).size("18").foreground(.foreground) }
-      .frame(width: size, height: size)
-      .background(.muted)
-      .corner(.full)
-      .align(.center)
-      .justify(.center)
+/// Look up only the speakers a card displays. Scheduled cards name the host alone.
+public func roomPreviewIds(_ rooms: [LiveRoomInfo]) -> [String] {
+  var seen = Set<String>()
+  var ids: [String] = []
+  for room in rooms {
+    for id in liveRoomPeopleIds(room).prefix(room.status == "live" ? 3 : 1) {
+      if !seen.contains(id) {
+        seen.insert(id)
+        ids.append(id)
+      }
     }
   }
+  return ids
+}
+
+/// Syra's participant list includes people on stage. Nobody belongs on both the stage and the audience list.
+public func liveRoomAudience(_ room: LiveRoomInfo) -> [String] {
+  var seen = Set(liveRoomPeopleIds(room))
+  var audience: [String] = []
+  for id in room.participants {
+    if id.trimmed().isEmpty || seen.contains(id) { continue }
+    seen.insert(id)
+    audience.append(id)
+  }
+  return audience
+}
+
+/// A date only while the room is scheduled, in the reader's time zone.
+public func roomStartLabel(_ room: LiveRoomInfo, locale: String) -> String? {
+  guard room.status == "scheduled", let start = room.scheduledStart, let date = Date.parse(iso8601: start) else { return none }
+  return date.formatted(.dateTime.month(.abbreviated).day().hour().minute(.twoDigits), locale: locale)
 }
 
 public struct RoomCard: View {
   let room: LiveRoomInfo
+  var users: [String: LiveRoomUser] = [:]
   var onPress: (() -> Void)? = none
+  @Environment(\.locale) private var locale
+
+  func liveCard(_ title: String, _ item: StoryRoom) -> View {
+    let names = item.people.prefix(3).map { $0.name }.filter { !$0.isEmpty }
+    VStack(alignment: .leading, spacing: .md) {
+      HStack(alignment: .center, spacing: .sm) {
+        LiveRoomStatusChip(status: room.status)
+        if let topic = room.topic, !topic.isEmpty {
+          Text(liveRoomTopicLabel(topic)).font(.sm).weight(.semibold).foreground(.muted).lineLimit(1).shrink(.normal)
+        }
+      }
+      Text(title).font(.xl).leading("28px").weight(.bold).foreground(.foreground).lineLimit(3)
+      HStack(alignment: .center, spacing: .md) {
+        StoryRoomFaces(people: item.people, size: LIVE_ROOM_HOST_AVATAR, ring: .card)
+        VStack(alignment: .leading, spacing: .xs) {
+          for (index, name) in names.enumerated() {
+            HStack(alignment: .center, spacing: .xs) {
+              Text(name).font(.sm).weight(.semibold).lineLimit(1).shrink(.normal)
+              Icon(.mic).size(.xs).foreground(.muted)
+            }
+            .id(index)
+          }
+        }
+        .flex("1")
+      }
+      HStack(alignment: .center, spacing: .sm) {
+        HStack(alignment: .center, spacing: .xs) {
+          Icon(.group).size(.sm).foreground(.muted)
+          Text(liveRoomInRoom(storyRoomCount(item))).font(.sm).weight(.medium).foreground(.muted)
+        }
+        .flex("1")
+        HStack(alignment: .center, spacing: .xsPlus) {
+          Icon(.headphone).size(.sm).foreground(.onPrimary)
+          Text(String(localized: "liveRooms.joinLive", defaultValue: "Join Live")).font(.sm).weight(.semibold).foreground(.onPrimary)
+        }
+        .padding(.vertical, .sm)
+        .padding(.horizontal, .lg)
+        .background(.primary)
+        .corner(.full)
+      }
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+  }
+
+  func upcoming(_ title: String, _ start: String) -> View {
+    let host = users[room.host]
+    let name = liveRoomPersonName(host)
+    HStack(alignment: .center, spacing: .md) {
+      Avatar(avatarImageURL(host?.avatar) ?? "", { name: name })
+      .frame(width: LIVE_ROOM_HOST_AVATAR, height: LIVE_ROOM_HOST_AVATAR)
+      .shape(.squircle)
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(start).foreground(.primary).font(.sm).weight(.semibold)
+        Text(title).font(.lg).weight(.bold).lineLimit(2)
+        if !name.isEmpty { Text(name).font(.sm).foreground(.muted).lineLimit(1) }
+      }
+      .flex("1")
+      Icon(.arrowRightS).size(.md).foreground(.muted)
+    }
+    .frame(width: .full)
+  }
 
   var body: some View {
+    let item = liveStoryRoom(room, people: users)
+    let name = storyRoomName(item)
+    let title = name.isEmpty ? String(localized: "agora.room", defaultValue: "Room") : name
+    let start = roomStartLabel(room, locale: locale.identifier) ?? liveRoomStatusText(room)
     let card = Card {
-      HStack(alignment: .center, spacing: .md) {
-        RoomStatusDisc(live: room.status == "live")
-        VStack(alignment: .leading, spacing: .xxs) {
-          Text(room.title).weight(.semibold).foreground(.foreground).lineLimit(1)
-          Text(liveRoomCardDetail(room)).font(.xs).leading("16px").foreground(.muted).lineLimit(1)
-        }
-        .grow()
-        .shrink(.normal)
-        if onPress != none { Icon(.arrowRightS).size("18").foreground(.muted) }
-      }
+      if room.status == "live" { liveCard(title, item) } else { upcoming(title, start) }
     }
     .style(.outline)
     .radius(.lg)
     .padding(.all, .lg)
     .frame(width: .full)
-    .label("\(room.title), \(liveRoomStatusText(room))")
+    .label(room.status == "live" ? storyRoomLabel(item) : "\(title), \(start)")
     if let onPress {
       card.role(.button).cursor(.pointer).pressFade("70").onPress { onPress() }
     } else {
@@ -62,11 +128,9 @@ public struct RoomCard: View {
 /// The skeletons' sizes (`RoomsListSkeleton`'s lines, discs and pills).
 let SK_18 = 18.0
 let SK_13 = 13.0
-let SK_17 = 17.0
 let SK_20 = 20.0
 let SK_40 = 40.0
 let SK_15 = 15.0
-let SK_36 = 36.0
 let SK_48 = 48.0
 let SK_96 = 96.0
 let SK_120 = 120.0
@@ -82,9 +146,9 @@ struct FeaturedRoomSkeleton: View {
         Skeleton("box").frame(width: SK_48, height: SK_18).corner(.full)
         Skeleton("box").frame(width: SK_96, height: SK_13).corner(.xsPlus)
       }
-      Skeleton("box").frame(width: "80%", height: SK_17).corner(.xsPlus)
+      Skeleton("box").frame(width: "80%", height: SK_20).corner(.xsPlus)
       HStack(alignment: .center, spacing: .none) {
-        for index in 0..<3 { Skeleton("circle").frame(width: SK_36, height: SK_36).id(index) }
+        for index in 0..<2 { Skeleton("circle").frame(width: SK_48, height: SK_48).id(index) }
       }
       HStack(alignment: .center, spacing: .sm) {
         HStack(alignment: .center, spacing: .sm) {
@@ -96,9 +160,9 @@ struct FeaturedRoomSkeleton: View {
       .justify(.between)
       .frame(width: .full)
     }
-    .padding(.all, .md)
+    .padding(.all, .lg)
     .frame(width: .full)
-    .background(.surface)
+    .background(.card)
     .border(.border, .thin)
     .corner(.lg)
   }

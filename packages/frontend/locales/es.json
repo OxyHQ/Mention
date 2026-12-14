@@ -715,6 +715,11 @@
     "pending": {
       "sending": "Publicando…",
       "failed": "No se envió tu publicación."
+    },
+    "ethos": {
+      "closedTitle": "No puedes publicar ahora mismo",
+      "closedDesc": "Tu Ethos está por debajo de cero, así que publicar está cerrado por ahora. Si crees que es un error, puedes apelar.",
+      "appeal": "Apelar"
     }
   },
   "post": {
@@ -835,7 +840,8 @@
     },
     "share": {
       "sharedPost": "{{who}} compartió una publicación"
-    }
+    },
+    "showMoreReplies": "Mostrar más respuestas"
   },
   "navigation": {
     "menu": "Menú de navegación",
@@ -1729,6 +1735,8 @@
       "ai": "IA"
     },
     "create": {
+      "hostOnly": "Solo el anfitrión",
+      "noTopic": "Sin tema",
       "scheduleMissing": "Introduce una hora de inicio para programar la sala.",
       "startFailed": "Sala creada, pero no se pudo iniciar",
       "schedule": "Programar (opcional)",
@@ -1843,6 +1851,8 @@
     "listeningWithHost_many": "{{count}} escuchando · {{host}}",
     "listeningWithHost_other": "{{count}} escuchando · {{host}}",
     "list": {
+      "hostTitle": "Inicia una conversación",
+      "hostHint": "Elige un formato para empezar ahora o programar una sala para más tarde.",
       "create": "Crear",
       "empty": "No hay salas",
       "emptyDescription": "Crea una sala para empezar una conversación de audio en directo o prográmala para más tarde",

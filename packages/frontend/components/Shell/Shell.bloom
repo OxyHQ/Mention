@@ -385,14 +385,17 @@ struct MentionComposeButton: View {
 
   var body: some View {
     let label = String(localized: "sidebar.compose", defaultValue: "New Post")
-    SidebarFab(
-      icon: { side in Icon(.quillPen).frame(width: side, height: side) },
-      label: label,
-      collapsed: collapsed,
-      onPress: onCompose,
-      colors: SidebarFabColors(background: Color(light: .foreground, dark: .tertiary), foreground: Color(light: .background, dark: .onTertiary)),
-    )
-    .frame(width: .full)
+    // An account that may not post (`EthosStanding`) is not offered the button at all.
+    if EthosStanding.shared.canPost {
+      SidebarFab(
+        icon: { side in Icon(.quillPen).frame(width: side, height: side) },
+        label: label,
+        collapsed: collapsed,
+        onPress: onCompose,
+        colors: SidebarFabColors(background: Color(light: .foreground, dark: .tertiary), foreground: Color(light: .background, dark: .onTertiary)),
+      )
+      .frame(width: .full)
+    }
   }
 }
 
@@ -533,6 +536,9 @@ public func mentionBarTabs<R>(_ route: (String) -> R) -> [Tab<R>] {
   ]
 }
 
+/// Whether the bar's FAB is drawn: compose for an account that may post, and a screen's own action (Saved's New folder) for anyone.
+public func composeFabShows(canPost: Bool, claimedByScreen: Bool) -> Bool { canPost || claimedByScreen }
+
 /// The bottom bar's action (`AppShell`'s `primaryAction`, `app/(app)/_layout.tsx`'s `composeAction`), declared ONCE for both shells: Bloom's FAB
 /// beside the bar's capsule, as tall as the bar, which steps aside as the page scrolls down and comes back up with it. It is compose (the quill,
 /// "New Post"), unless the screen in front declares its own (Saved's New folder: `ScreenPrimaryAction`), which takes the slot while it is in front.
@@ -541,9 +547,12 @@ public struct MentionComposeFAB: View {
   private let actionSlot = ShellActionSlot.shared
 
   var body: some View {
-    FAB(Icon(actionSlot.icon(.quillPen)))
-      .label(actionSlot.label(String(localized: "sidebar.compose", defaultValue: "New Post")))
-      .onPress { actionSlot.press { onCompose() } }
+    // Compose is not offered to an account that may not post (`EthosStanding`); a screen's own action (Saved's New folder) still is.
+    if composeFabShows(canPost: EthosStanding.shared.canPost, claimedByScreen: actionSlot.claimed()) {
+      FAB(Icon(actionSlot.icon(.quillPen)))
+        .label(actionSlot.label(String(localized: "sidebar.compose", defaultValue: "New Post")))
+        .onPress { actionSlot.press { onCompose() } }
+    }
   }
 }
 
@@ -569,6 +578,9 @@ public struct MentionShell: View {
   let main: View
   /// A wide welcome has two independent scrollers. Keep the saved Deck untouched while the right panel holds the flow.
   var splitWelcome: Bool = false
+  /// The player and its recommendations share the same width as the full Watch catalog.
+  var wideWatch: Bool = false
+  var watchRail: Bool = false
   /// What a Deck panel draws (`screen`): the app's stack, started from the panel's source (ADR 0008).
   let deckScreen: (DeckPartState) -> View
   let onGo: (String) -> Unit
@@ -668,9 +680,9 @@ public struct MentionShell: View {
       ),
       rail: MentionSidebar(state: sidebarState, onGo: onGo, onCompose: onCompose, onSignIn: onSignIn, form: .rail),
       railWidth: sidebarWidth(.md, collapsed: true),
-      mainWidth: 620.0,
+      mainWidth: wideWatch ? (watchRail ? 1090.0 : 1440.0) : 620.0,
       main: main,
-      context: context ?? RightBar(onOpen: onOpen, onSearch: onSearch),
+      context: wideWatch && !watchRail ? none : (context ?? RightBar(onOpen: onOpen, onSearch: onSearch)),
       contextFramed: splitWelcome,
       // The slot is there from the first frame while nobody is signed in, and the invitation itself waits for the session to resolve
       // (`bottomBarContent`: a restoring session would flash it): a footer that only came later never reached the panel. A full-screen

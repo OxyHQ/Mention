@@ -1,5 +1,5 @@
 {
-  "id": "4ed07c71-32f9-4e5b-9db4-91fe5faebd35",
+  "id": "66b979b2-d047-4953-9a49-9d8a8ebc3a9c",
   "prevId": "04aa7476-5d9f-4488-ad76-005185c6d540",
   "version": "7",
   "dialect": "postgresql",
@@ -19327,6 +19327,58 @@
       },
       "isRLSEnabled": false
     },
+    "public.federated_instance_ethos": {
+      "name": "federated_instance_ethos",
+      "schema": "",
+      "columns": {
+        "domain": {
+          "name": "domain",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "sample_posts": {
+          "name": "sample_posts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ruled_posts": {
+          "name": "ruled_posts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "weight": {
+          "name": "weight",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "computed_at": {
+          "name": "computed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "federated_instance_ethos_counts_check": {
+          "name": "federated_instance_ethos_counts_check",
+          "value": "\"federated_instance_ethos\".\"sample_posts\" > 0 and \"federated_instance_ethos\".\"ruled_posts\" >= 0"
+        },
+        "federated_instance_ethos_weight_check": {
+          "name": "federated_instance_ethos_weight_check",
+          "value": "\"federated_instance_ethos\".\"weight\" > 0 and \"federated_instance_ethos\".\"weight\" <= 1"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.event_attendance": {
       "name": "event_attendance",
       "schema": "",
@@ -20720,22 +20772,6 @@
           ],
           "isUnique": false,
           "where": "\"user_settings\".\"profile_header_image\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "user_settings_profile_header_image_dark_idx": {
-          "name": "user_settings_profile_header_image_dark_idx",
-          "columns": [
-            {
-              "expression": "profile_header_image_dark",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"user_settings\".\"profile_header_image_dark\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

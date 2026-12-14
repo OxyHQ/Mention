@@ -715,6 +715,11 @@
     "pending": {
       "sending": "Publication…",
       "failed": "Votre post n'a pas été envoyé."
+    },
+    "ethos": {
+      "closedTitle": "Tu ne peux pas publier pour le moment",
+      "closedDesc": "Ton Ethos est inférieur à zéro, la publication est donc fermée pour l'instant. Si tu penses que c'est une erreur, tu peux faire appel.",
+      "appeal": "Faire appel"
     }
   },
   "post": {
@@ -835,7 +840,8 @@
     },
     "share": {
       "sharedPost": "{{who}} a partagé une publication"
-    }
+    },
+    "showMoreReplies": "Afficher plus de réponses"
   },
   "navigation": {
     "menu": "Menu de navigation",
@@ -1729,6 +1735,8 @@
       "ai": "IA"
     },
     "create": {
+      "hostOnly": "Hôte uniquement",
+      "noTopic": "Aucun sujet",
       "scheduleMissing": "Saisissez une heure de début pour programmer le salon.",
       "startFailed": "Salon créé, mais impossible de le démarrer",
       "schedule": "Programmer (facultatif)",
@@ -1843,6 +1851,8 @@
     "listeningWithHost_many": "{{count}} à l'écoute · {{host}}",
     "listeningWithHost_other": "{{count}} à l'écoute · {{host}}",
     "list": {
+      "hostTitle": "Lancez une conversation",
+      "hostHint": "Choisissez un format pour passer en direct ou programmer un salon pour plus tard.",
       "create": "Créer",
       "empty": "Aucun salon disponible",
       "emptyDescription": "Crée un salon pour lancer une conversation audio en direct ou programme-la pour plus tard",

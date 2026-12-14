@@ -708,6 +708,11 @@
     "pending": {
       "sending": "Memposting…",
       "failed": "Postinganmu tidak terkirim."
+    },
+    "ethos": {
+      "closedTitle": "Saat ini kamu tidak bisa memposting",
+      "closedDesc": "Ethos kamu di bawah nol, jadi memposting ditutup untuk sementara. Jika menurutmu ini keliru, kamu bisa mengajukan banding.",
+      "appeal": "Ajukan banding"
     }
   },
   "post": {
@@ -820,7 +825,8 @@
     },
     "share": {
       "sharedPost": "{{who}} membagikan postingan"
-    }
+    },
+    "showMoreReplies": "Tampilkan balasan lainnya"
   },
   "navigation": {
     "menu": "Menu navigasi",
@@ -1708,6 +1714,8 @@
       "ai": "Kecerdasan Buatan"
     },
     "create": {
+      "hostOnly": "Hanya host",
+      "noTopic": "Tanpa topik",
       "scheduleMissing": "Masukkan waktu mulai untuk menjadwalkan ruang.",
       "startFailed": "Ruang dibuat, tetapi gagal dimulai",
       "schedule": "Jadwal (opsional)",
@@ -1818,6 +1826,8 @@
     "listeningWithHost_one": "{{count}} mendengarkan · {{host}}",
     "listeningWithHost_other": "{{count}} mendengarkan · {{host}}",
     "list": {
+      "hostTitle": "Mulai percakapan",
+      "hostHint": "Pilih format untuk siaran langsung sekarang atau jadwalkan ruang untuk nanti.",
       "create": "Buat",
       "empty": "Tidak ada ruang",
       "emptyDescription": "Buat ruang untuk memulai percakapan audio langsung atau jadwalkan untuk nanti",

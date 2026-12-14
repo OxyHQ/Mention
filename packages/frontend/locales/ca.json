@@ -715,6 +715,11 @@
     "pending": {
       "sending": "Publicant…",
       "failed": "No s'ha enviat la teva publicació."
+    },
+    "ethos": {
+      "closedTitle": "Ara no pots publicar",
+      "closedDesc": "El teu Ethos és per sota de zero, així que la publicació està tancada de moment. Si creus que és un error, pots apel·lar.",
+      "appeal": "Apel·lar"
     }
   },
   "post": {
@@ -835,7 +840,8 @@
     },
     "share": {
       "sharedPost": "{{who}} ha compartit una publicació"
-    }
+    },
+    "showMoreReplies": "Mostra més respostes"
   },
   "navigation": {
     "menu": "Menú de navegació",
@@ -1729,6 +1735,8 @@
       "ai": "IA"
     },
     "create": {
+      "hostOnly": "Només l’amfitrió",
+      "noTopic": "Sense tema",
       "scheduleMissing": "Introdueix una hora d'inici per programar la sala.",
       "startFailed": "S'ha creat la sala, però no s'ha pogut iniciar",
       "schedule": "Programació (opcional)",
@@ -1843,6 +1851,8 @@
     "listeningWithHost_many": "{{count}} escoltant · {{host}}",
     "listeningWithHost_other": "{{count}} escoltant · {{host}}",
     "list": {
+      "hostTitle": "Inicia una conversa",
+      "hostHint": "Tria un format per començar ara o programar una sala per a més tard.",
       "create": "Crea",
       "empty": "No hi ha sales",
       "emptyDescription": "Crea una sala per començar una conversa d'àudio en directe o programa-la per a més tard",

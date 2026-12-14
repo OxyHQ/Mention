@@ -708,6 +708,11 @@
     "pending": {
       "sending": "Gönderiliyor…",
       "failed": "Gönderin gönderilemedi."
+    },
+    "ethos": {
+      "closedTitle": "Şu anda paylaşım yapamazsın",
+      "closedDesc": "Ethos değerin sıfırın altında, bu yüzden paylaşım şimdilik kapalı. Bunun bir hata olduğunu düşünüyorsan itiraz edebilirsin.",
+      "appeal": "İtiraz et"
     }
   },
   "post": {
@@ -820,7 +825,8 @@
     },
     "share": {
       "sharedPost": "{{who}} bir gönderi paylaştı"
-    }
+    },
+    "showMoreReplies": "Daha fazla yanıt göster"
   },
   "navigation": {
     "menu": "Gezinme menüsü",
@@ -1708,6 +1714,8 @@
       "ai": "Yapay Zekâ"
     },
     "create": {
+      "hostOnly": "Yalnızca sunucu",
+      "noTopic": "Konu yok",
       "scheduleMissing": "Odayı planlamak için bir başlangıç zamanı girin.",
       "startFailed": "Oda oluşturuldu ancak başlatılamadı",
       "schedule": "Planla (isteğe bağlı)",
@@ -1818,6 +1826,8 @@
     "listeningWithHost_one": "{{count}} kişi dinliyor · {{host}}",
     "listeningWithHost_other": "{{count}} kişi dinliyor · {{host}}",
     "list": {
+      "hostTitle": "Sohbet başlat",
+      "hostHint": "Şimdi canlı yayına geçmek veya daha sonrası için bir oda planlamak üzere bir format seç.",
       "create": "Oluştur",
       "empty": "Kullanılabilir oda yok",
       "emptyDescription": "Canlı bir sesli sohbet başlatmak için oda oluştur ya da sonrası için planla",
