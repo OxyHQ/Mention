@@ -603,10 +603,7 @@
     "errors": {
       "publishFailedDetail": "Gönderin yayınlanamadı. {{detail}}",
       "rateLimited": "Çok hızlı gönderi paylaşıyorsun. Lütfen biraz bekleyip tekrar dene.",
-      "publishFailed": "Gönderin yayınlanırken bir sorun oluştu. Lütfen tekrar dene.",
-      "ethosPostingRestricted": "Ethos değerin sıfırın altında, bu yüzden şu anda paylaşım yapamazsın. Bunun bir hata olduğunu düşünüyorsan itiraz edebilirsin: {url}",
-      "ethosFeatureLockedAt": "Bağlantılar için en az {minimum} Ethos gerekir ve seninki şu an daha düşük. Paylaşmak için bağlantıyı kaldır.",
-      "ethosFeatureLocked": "Bağlantılar için hesabının şu anki Ethos değerinden daha yüksek bir değer gerekir. Paylaşmak için bağlantıyı kaldır."
+      "publishFailed": "Gönderin yayınlanırken bir sorun oluştu. Lütfen tekrar dene."
     },
     "submit": "Gönder",
     "thread": {

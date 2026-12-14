@@ -603,10 +603,7 @@
     "errors": {
       "publishFailedDetail": "Your post could not be published. {{detail}}",
       "rateLimited": "You're posting too fast. Please wait a moment and try again.",
-      "publishFailed": "Something went wrong publishing your post. Please try again.",
-      "ethosPostingRestricted": "Your Ethos is below zero, so you can't post right now. If you think this is a mistake, you can appeal: {url}",
-      "ethosFeatureLockedAt": "Links need an Ethos of at least {minimum}, and yours is lower right now. Remove the link to post.",
-      "ethosFeatureLocked": "Links need a higher Ethos than your account has right now. Remove the link to post."
+      "publishFailed": "Something went wrong publishing your post. Please try again."
     },
     "submit": "Post",
     "thread": {

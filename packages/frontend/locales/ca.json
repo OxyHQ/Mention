@@ -604,10 +604,7 @@
     "errors": {
       "publishFailedDetail": "No s'ha pogut publicar la teva publicació. {{detail}}",
       "rateLimited": "Publiques massa de pressa. Espera un moment i torna-ho a provar.",
-      "publishFailed": "Hi ha hagut un problema en publicar la teva publicació. Torna-ho a provar.",
-      "ethosPostingRestricted": "El teu Ethos és per sota de zero, així que ara no pots publicar. Si creus que és un error, pots apel·lar: {url}",
-      "ethosFeatureLockedAt": "Els enllaços requereixen un Ethos d'almenys {minimum}, i el teu ara és més baix. Treu l'enllaç per publicar.",
-      "ethosFeatureLocked": "Els enllaços requereixen un Ethos més alt del que té el teu compte ara. Treu l'enllaç per publicar."
+      "publishFailed": "Hi ha hagut un problema en publicar la teva publicació. Torna-ho a provar."
     },
     "submit": "Publica",
     "thread": {

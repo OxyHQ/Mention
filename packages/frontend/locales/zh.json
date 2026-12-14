@@ -603,10 +603,7 @@
     "errors": {
       "publishFailedDetail": "你的帖子未能发布。{{detail}}",
       "rateLimited": "发帖过于频繁，请稍后再试。",
-      "publishFailed": "发布帖子时出错，请重试。",
-      "ethosPostingRestricted": "你的 Ethos 低于零，因此目前无法发帖。如果你认为这是误判，可以申诉：{url}",
-      "ethosFeatureLockedAt": "链接需要至少 {minimum} 的 Ethos，而你目前的更低。请移除链接后再发帖。",
-      "ethosFeatureLocked": "链接需要比你账号当前更高的 Ethos。请移除链接后再发帖。"
+      "publishFailed": "发布帖子时出错，请重试。"
     },
     "submit": "发布",
     "thread": {

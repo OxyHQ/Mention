@@ -603,10 +603,7 @@
     "errors": {
       "publishFailedDetail": "Postingan kamu tidak bisa diterbitkan. {{detail}}",
       "rateLimited": "Kamu memposting terlalu cepat. Tunggu sebentar lalu coba lagi.",
-      "publishFailed": "Terjadi kesalahan saat menerbitkan postinganmu. Coba lagi.",
-      "ethosPostingRestricted": "Ethos kamu di bawah nol, jadi saat ini kamu tidak bisa memposting. Jika menurutmu ini keliru, kamu bisa mengajukan banding: {url}",
-      "ethosFeatureLockedAt": "Tautan memerlukan Ethos minimal {minimum}, dan milikmu saat ini lebih rendah. Hapus tautan untuk memposting.",
-      "ethosFeatureLocked": "Tautan memerlukan Ethos yang lebih tinggi daripada yang dimiliki akunmu saat ini. Hapus tautan untuk memposting."
+      "publishFailed": "Terjadi kesalahan saat menerbitkan postinganmu. Coba lagi."
     },
     "submit": "Posting",
     "thread": {

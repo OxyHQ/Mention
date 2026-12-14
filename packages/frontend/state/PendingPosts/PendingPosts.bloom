@@ -101,45 +101,12 @@ public func pendingFailureMessage(_ error: Error, reply: Bool = false) -> String
     if failure.status == 429 {
       return String(localized: "compose.errors.rateLimited", defaultValue: "You're posting too fast. Please wait a moment and try again.")
     }
-    if let refusal = ethosRefusalMessage(failure.status, answer) { return refusal }
     if failure.status >= 400 && failure.status < 500 {
       return String(localized: "compose.errors.publishFailedDetail", args: ["detail": detail], defaultValue: "Your post could not be published. {detail}")
     }
     return String(localized: "compose.errors.publishFailed", defaultValue: "Something went wrong publishing your post. Please try again.")
   }
   return String(localized: "common.errors.offline", defaultValue: "No connection. Check your network and try again.")
-}
-
-/// What an Ethos refusal says (`EthosRestrictionError`: a 403 with `error.code` and `error.details`), none for any other answer: a
-/// post is not allowed while the account's Ethos is below zero (with where to appeal), and links need a higher Ethos than the
-/// account has (with the minimum when the server said it). Nothing else about the account is told.
-public func ethosRefusalMessage(_ status: Int, _ answer: JSONValue?) -> String? {
-  if status != 403 { return none }
-  let error = answer?["error"]
-  let details = error?["details"]
-  switch error?["code"]?.string {
-  case "ETHOS_POSTING_RESTRICTED":
-    return String(
-      localized: "compose.errors.ethosPostingRestricted",
-      args: ["url": details?["appealUrl"]?.string ?? ""],
-      defaultValue: "Your Ethos is below zero, so you can't post right now. If you think this is a mistake, you can appeal: {url}",
-    )
-  case "ETHOS_FEATURE_LOCKED":
-    let required = details?["requiredEthos"]?.number
-    if let minimum = required {
-      return String(
-        localized: "compose.errors.ethosFeatureLockedAt",
-        args: ["minimum": "\(Int(minimum))"],
-        defaultValue: "Links need an Ethos of at least {minimum}, and yours is lower right now. Remove the link to post.",
-      )
-    }
-    return String(
-      localized: "compose.errors.ethosFeatureLocked",
-      defaultValue: "Links need a higher Ethos than your account has right now. Remove the link to post.",
-    )
-  default:
-    return none
-  }
 }
 
 /// The reader's posts sent from here, newest first.

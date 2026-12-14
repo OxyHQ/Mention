@@ -2,6 +2,7 @@
 // which the server sets only while Ethos scoring is on, and never for the reader's own replies). Folding hides nothing for good: one
 // press draws them in their place. The server only marks; this is the app's half.
 
+import Feed
 import MentionTypes
 
 /// The folded replies of the thread on screen, and whether the reader opened the fold.
@@ -39,10 +40,13 @@ public struct EthosFoldLink: View {
   let onPress: () -> Void
 
   public var body: some View {
-    FeedThreadLink(
-      text: String(localized: "post.showMoreReplies", defaultValue: "Show more replies"),
-      separator: true,
-      onPress: onPress,
-    )
+    VStack(alignment: .center, spacing: .none) {
+      Button(Text(String(localized: "post.showMoreReplies", defaultValue: "Show more replies")))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { onPress() }
+    }
+    .frame(width: .full)
+    .padding(.vertical, .lg)
   }
 }
