@@ -57,7 +57,29 @@ import type { ReportCategory } from '../../db/moderation/reportRepository';
  */
 export const REPORT_TAXONOMY_VERSION = '2026.11';
 
-const CATEGORY_TO_ALLEGATION: Readonly<Record<ReportCategory, TaxonomyCode>> = Object.freeze({
+/**
+ * The categories a jury never sees: a legal claim with a statutory procedure of
+ * its own. `copyright` is a § 512(c) notice, which Oxy's form takes and Oxy's
+ * automated validation acts on (oxy `docs/moderation/legal-flows-design.md` §3),
+ * and CrowdSource's taxonomy has no code for it — mapping it to
+ * `other.policy_specific` would put a legal conclusion in front of a jury that
+ * cannot decide one.
+ */
+export const LEGAL_ROUTE_REPORT_CATEGORIES = [
+  'copyright',
+] as const satisfies readonly ReportCategory[];
+
+type JuryReportCategory = Exclude<ReportCategory, (typeof LEGAL_ROUTE_REPORT_CATEGORIES)[number]>;
+
+/** The categories of a report that go to a jury, in the reporter's order. */
+export function juryReportCategories(categories: readonly ReportCategory[]): JuryReportCategory[] {
+  return categories.filter(
+    (category): category is JuryReportCategory =>
+      !(LEGAL_ROUTE_REPORT_CATEGORIES as readonly ReportCategory[]).includes(category),
+  );
+}
+
+const CATEGORY_TO_ALLEGATION: Readonly<Record<JuryReportCategory, TaxonomyCode>> = Object.freeze({
   spam: 'integrity.spam',
   hate_speech: 'hate.protected_targeting',
   harassment: 'harassment.targeted_abuse',
@@ -83,7 +105,7 @@ const CATEGORY_TO_ALLEGATION: Readonly<Record<ReportCategory, TaxonomyCode>> = O
  */
 export function allegationsForCategories(categories: readonly ReportCategory[]): TaxonomyCode[] {
   const codes = new Set<TaxonomyCode>();
-  for (const category of categories) {
+  for (const category of juryReportCategories(categories)) {
     const code = CATEGORY_TO_ALLEGATION[category];
     // A category the map does not cover cannot silently become nothing: a report
     // with no allegation is not a report. `other.unclassifiable` is what the

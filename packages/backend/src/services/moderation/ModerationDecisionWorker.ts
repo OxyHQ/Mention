@@ -6,6 +6,8 @@ import { recordJuryDecision } from '../quality/store/jurySignals';
 import { applyDecisionEnforcement } from './ModerationEnforcementService';
 import type { ModerationOutboxEvent } from '../../db/moderation/moderationOutboxRepository';
 import { reportStateForDecision } from './reportStatus';
+import { getDb } from '../../db/postgres';
+import { settleAppealsForDecision } from './legal/statementIssuer';
 
 /**
  * Applying a decision that has already been received and recorded.
@@ -142,6 +144,9 @@ export async function applyDecisionOutboxEvent(event: ModerationOutboxEvent): Pr
    * report merged into a case is about the same object — the first report names it.
    */
   const [first] = reports;
+  // An open appeal this decision answers is settled first, so the author reads "decided" and then,
+  // when the decision restored the content, "lifted" — in the order they happened.
+  await getDb().transaction((tx) => settleAppealsForDecision(decision, caseId, tx));
   const outcomes = await applyDecisionEnforcement({
     decision,
     caseId,

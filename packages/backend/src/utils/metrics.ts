@@ -556,6 +556,11 @@ const DEFINITIONS = {
     help: "Content referred to Oxy's claim review, by reason",
     labelNames: ['reason'],
   },
+  moderation_statement_delivery_total: {
+    kind: 'counter',
+    help: 'Statements of reasons handed to Oxy: created, replayed, or refused for good',
+    labelNames: ['result'],
+  },
   crowdsource_enforcement_total: {
     kind: 'counter',
     help: 'Enforcement actions planned or applied from a CrowdSource decision',

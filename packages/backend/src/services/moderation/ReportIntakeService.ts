@@ -10,6 +10,7 @@ import {
 } from '../../db/moderation/reportRepository';
 import { enqueueModerationOutboxEvent } from '../../db/moderation/moderationOutboxRepository';
 import { reportReferEventId, reportSubmitEventId } from './ModerationOutboxService';
+import { juryReportCategories } from './reportTaxonomy';
 import { subjectProviderFor } from './subjects/registry';
 import type { ModerationSubjectProvider, ModerationUrgency } from './subjects/types';
 import { logger } from '../../utils/logger';
@@ -97,7 +98,13 @@ export interface CreateReportResult {
  * distinguishable months later without re-deriving which types had providers at the
  * time. Bounded by the schema's 300-character limit.
  */
-function localOnlyReason(reportedType: string): string {
+function localOnlyReason(reportedType: string, legalRouteOnly: boolean): string {
+  if (legalRouteOnly) {
+    return (
+      'A copyright report is a legal notice: the reporter is sent to Oxy’s notice form, and ' +
+      'no jury reviews it.'
+    );
+  }
   return (
     `Mention has no moderation subject provider for '${reportedType}', so this report ` +
     'is recorded locally and is not sent for community review.'
@@ -175,8 +182,11 @@ export async function createReport(input: CreateReportInput): Promise<CreateRepo
     throw new TypeError(`createReport: reportedType '${reportedType}' is not a reportable type.`);
   }
   const provider = subjectProviderFor(reportedType);
-  const deliverable = provider !== undefined;
-  const urgency = provider ? await snapshotUrgency(provider, reportedId, reporter) : undefined;
+  // A report naming only categories with a legal route of their own (copyright) has nothing a jury reviews.
+  const legalRouteOnly = juryReportCategories(input.categories).length === 0;
+  const deliverable = provider !== undefined && !legalRouteOnly;
+  const urgency =
+    provider && deliverable ? await snapshotUrgency(provider, reportedId, reporter) : undefined;
 
   try {
     return await getDb().transaction(async (tx) => {
@@ -196,7 +206,9 @@ export async function createReport(input: CreateReportInput): Promise<CreateRepo
           categories: input.categories,
           details: input.details,
           localStatus: deliverable ? 'queued' : 'received',
-          ...(deliverable ? {} : { localStatusReason: localOnlyReason(reportedType) }),
+          ...(deliverable
+            ? {}
+            : { localStatusReason: localOnlyReason(reportedType, legalRouteOnly) }),
         },
         tx,
       );

@@ -150,6 +150,10 @@ export const NOTIFICATION_TYPES = [
   // chat device yet (`routes/alloChatRequests.ts`). Content-free: its entity is the sender's
   // profile, never the message.
   'chat_request',
+  // A statement of reasons: Mention restricted the recipient's content, an appeal was decided or the
+  // restriction was lifted (`services/moderation/legal`). Its entity is the statement
+  // (`'statement'`, Oxy's id, the appeal screen's deep link); its actor is `system`.
+  'moderation',
   // `'channel_invite'` was here and is gone, and it needed no production
   // reading to remove — which is worth stating, because the sibling column
   // below DID.
@@ -187,10 +191,18 @@ export const NOTIFICATION_TYPES = [
  * Zero rows there is timing, not deadness — dropping it would refuse a
  * legitimate write the first time a federated reply arrived.
  *
+ * `'statement'` names an Oxy statement of reasons (`moderation_statements.oxy_statement_id`); like
+ * every cross-service id it carries no foreign key.
  * `'story'` names a `stories.id` (a like, a reaction or a mention on a story). No foreign key,
  * like the rest: the story is swept a week after it comes down and its notification may stay.
  */
-export const NOTIFICATION_ENTITY_TYPES = ['post', 'reply', 'profile', 'story'] as const;
+export const NOTIFICATION_ENTITY_TYPES = [
+  'post',
+  'reply',
+  'profile',
+  'story',
+  'statement',
+] as const;
 
 /** The entity types whose `entity_id` is a `posts.id`. */
 const POST_NOTIFICATION_ENTITY_TYPES = ['post', 'reply'] as const;
