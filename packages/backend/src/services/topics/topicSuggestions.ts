@@ -2,7 +2,11 @@ import { topicName } from './topicNames';
 import { LocalTtlCache } from '../../utils/localTtlCache';
 import { buildRelations, pairsFromItem, type RelatedTopic } from './relatedness';
 import { isTopicSlug } from '../moderation/contentClassification/taxonomy';
-import { withParentTopics, SUBTOPICS } from '../moderation/contentClassification/topicHierarchy';
+import {
+  withParentTopics,
+  spanishTopicLabel,
+  SUBTOPICS,
+} from '../moderation/contentClassification/topicHierarchy';
 
 interface Suggestion {
   topic: { slug: string; displayName?: string };
@@ -127,7 +131,10 @@ export function topicSuggestions(
     const item = SUBTOPICS.find((t) => t.slug === entry.topic.slug);
     const localized =
       item && (spanish || !entry.topic.displayName)
-        ? { ...entry, topic: { ...entry.topic, displayName: spanish ? item.es : item.en } }
+        ? {
+            ...entry,
+            topic: { ...entry.topic, displayName: spanish ? spanishTopicLabel(item) : item.en },
+          }
         : entry;
     (item?.parent === parent ? direct : others).push(localized);
   }

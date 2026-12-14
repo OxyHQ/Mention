@@ -573,11 +573,28 @@ describe('RuleBasedTopicClassifier (direct)', () => {
   it('keeps Spanish scientific specialities connected to their parent and separate from siblings', () => {
     for (const [text, child] of [
       ['Mecánica cuántica y física de partículas', 'physics'],
+      ['Un láser de neutrinos', 'physics'],
+      ['Superconductividad a alta temperatura', 'physics'],
+      ['La energía oscura y la expansión del universo', 'physics'],
+      ['Gravitational waves', 'physics'],
+      ['Un mecanismo biológico compartido', 'biology'],
+      ['El hábitat de Homo erectus', 'biology'],
+      ['New research on gene expression', 'biology'],
+      ['Dos orbitadores de una misión espacial', 'astronomy'],
       ['Biología molecular y secuenciación del genoma', 'biology'],
       ['Un nuevo exoplaneta en el observatorio astronómico', 'astronomy'],
     ]) {
       expect(classifier.classify({ text, hashtagsNorm: [] })).toEqual(['science', child]);
     }
+  });
+
+  it('accepts the Spanish physics label as a tag without matching the adjective in prose', () => {
+    const text = 'Actividad física, educación física y persona física';
+    expect(classifier.classify({ text, hashtagsNorm: [] })).not.toContain('physics');
+    expect(classifier.classify({ text: '', hashtagsNorm: ['física'] })).toEqual([
+      'science',
+      'physics',
+    ]);
   });
 
   it('matches the exhaustive Unicode rules in taxonomy order for every term and overlapping phrase', () => {

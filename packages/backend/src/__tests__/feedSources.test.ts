@@ -375,6 +375,24 @@ describe('the topic source', () => {
     expect(await read('science')).toEqual([]);
   });
 
+  it('recovers specific science feeds from parent-only records without matching sibling topics', async () => {
+    const article = (text: string) =>
+      create({
+        createdAt: at(7200000),
+        content: { variants: [{ source: 'author', tag: 'es', text }] },
+        postClassification: { topics: ['science'], languages: ['es'] },
+      });
+    const physics = await article('Un láser de neutrinos');
+    const biology = await article('Un mecanismo biológico recién descubierto');
+    await article('Un estudio sobre actividad física');
+    const read = async (slug: string) =>
+      idsOf(
+        await topicSource.gather({ viewerBaseLanguages: ['es', 'gl', 'eu', 'it'] }, { slug }, 30),
+      ).filter((id) => created.includes(id));
+    expect(await read('Física')).toEqual([physics.id]);
+    expect(await read('biology')).toEqual([biology.id]);
+  });
+
   it('requires a topic signal beyond conversational prose in localized subject feeds', async () => {
     const make = async (text: string, parentPostId?: string) =>
       create({
