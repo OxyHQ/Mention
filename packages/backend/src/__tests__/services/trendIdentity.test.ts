@@ -1,4 +1,8 @@
-import { diverseTrends, type SerializedTrend } from '../../services/trending/trendRow';
+import {
+  selectForAudience,
+  diverseTrends,
+  type SerializedTrend,
+} from '../../services/trending/trendRow';
 import { describe, expect, it } from 'bun:test';
 import { groupRowsByPresentedName } from '../../services/trending/trendIdentity';
 
@@ -58,4 +62,23 @@ it('prefers specific stories over unqualified adjectives and preserves names, ha
     'American',
   ]);
   expect(diverseTrends([row('American'), row('American', 'hashtag')], 1)[0].type).toBe('hashtag');
+});
+
+it('respects preferred language before fallbacks, keeping regional and score order within each', () => {
+  const row = (name: string, languages: string[], regions: string[] = []) =>
+    ({ name, languages, regions }) as SerializedTrend;
+  const rows = [
+    row('fallback', ['en'], ['ES']),
+    row('one', ['es']),
+    row('two', ['es', 'en']),
+    row('local', ['es'], ['ES']),
+    row('other', ['nl']),
+  ];
+  expect(selectForAudience(rows, ['es', 'en'], 'ES').map((t) => t.name)).toEqual([
+    'local',
+    'one',
+    'two',
+    'fallback',
+  ]);
+  expect(selectForAudience(rows, [])).toEqual(rows);
 });

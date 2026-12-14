@@ -1,4 +1,4 @@
-import { refreshTopicRelations } from '../../../../services/topics/topicSuggestions';
+import { refreshLocalizedRelations } from '../../../../services/topics/topicSuggestions';
 import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import {
   posts,
@@ -21,6 +21,7 @@ import { chronoKeyset, type ChronoAnchor } from '../../../../utils/chronoCursor'
 // Only public ids and the raw boundary survive the load.
 interface Window {
   ids: Map<string, string[]>;
+  breadth: Map<string, number>;
   through?: ChronoAnchor;
 }
 const size = 512;
@@ -115,10 +116,8 @@ async function topicLanguageWindow(languages: string[], after?: ChronoAnchor) {
     JSON.stringify([[...languages].sort(), after?.createdAt.getTime(), after?.id]),
     async () => {
       const ids = new Map<string, string[]>();
-      // Reuse the public originals already read for this language. Never
-      // attribute a mixed-language window or a translation to one locale.
-      const evidence: { author: string | null; tags: Set<string> }[] = [];
-      const language = !after && languages.length === 1 ? languages[0] : undefined;
+      const authors = new Map<string, Set<string>>();
+      const evidence: { author: string | null; tags: Set<string>; originals: string[] }[] = [];
       const started = performance.now();
       let before: Date | undefined;
       let through: ChronoAnchor | undefined;
@@ -139,14 +138,23 @@ async function topicLanguageWindow(languages: string[], after?: ChronoAnchor) {
             tags: [...(row.tags ?? []), ...(row.normalized ?? [])],
             topics: [...(row.topics ?? []), ...row.names],
           });
-          if (language && !row.reply && row.languages?.includes(language) && subjects.length) {
-            evidence.push({ author: row.author, tags: new Set(subjects) });
+          if (!after && !row.reply && row.languages?.length && subjects.length) {
+            evidence.push({
+              author: row.author,
+              tags: new Set(subjects),
+              originals: row.languages,
+            });
           }
           for (const subject of subjects) {
             if (!isTopicSlug(subject)) continue;
             const matches = ids.get(subject) ?? [];
             matches.push(row.id);
             ids.set(subject, matches);
+            if (row.author && !row.reply) {
+              const unique = authors.get(subject) ?? new Set<string>();
+              unique.add(row.author);
+              authors.set(subject, unique);
+            }
           }
         }
 
@@ -161,9 +169,10 @@ async function topicLanguageWindow(languages: string[], after?: ChronoAnchor) {
         }
         if (performance.now() - started >= 1400) break;
       }
-      if (language && evidence.length) refreshTopicRelations(evidence, language);
+      if (evidence.length) refreshLocalizedRelations(evidence, languages);
       if (before && !through) return null;
-      return { ids, through };
+      const breadth = new Map([...authors].map(([topic, writers]) => [topic, writers.size]));
+      return { ids, through, breadth };
     },
     (error) => {
       if (!isStatementTimeout(error)) logger.warn('[Topic] language window unavailable', { error });
@@ -185,9 +194,47 @@ export async function topicLanguageMatches(
   const first = await topicLanguageWindow(languages, after);
   if (!first) return null;
   const ids = first.ids.get(subject) ?? [];
-  if (first.through && ids.length < Math.min(cap, 3)) {
+  // Multiple headlines from one publisher may leave other authors unseen.
+  // Read a second prefix only if this page could use its older rows.
+  const thin = ids.length < 10 || (first.breadth.get(subject) ?? 0) < 4;
+  if (first.through && ids.length < cap && thin) {
     const older = await topicLanguageWindow(languages, first.through);
     if (older) return { ids: [...ids, ...(older.ids.get(subject) ?? [])], through: older.through };
   }
   return { ids, through: first.through };
+}
+
+// The topic lane uses only the newest shared prefix. Rotate subjects
+// before taking another post from the same one. All ids remain hints.
+export async function localizedSubjectIds(
+  languages: string[],
+  subjects: readonly string[],
+  exclude: ReadonlySet<string>,
+  cap: number,
+): Promise<string[]> {
+  // Only public language keys go into the shared load, never reader
+  // interests or exclusions. Let it finish even if the caller times out.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const first = await Promise.race([
+    topicLanguageWindow(languages),
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), 120);
+    }),
+  ]).finally(() => clearTimeout(timer));
+  if (!first) return [];
+  const lists = subjects.map((slug) => first.ids.get(slug)?.values()).filter((list) => !!list);
+  const ids = new Set<string>();
+  while (ids.size < cap) {
+    const start = ids.size;
+    for (const list of lists) {
+      for (const id of list) {
+        if (exclude.has(id) || ids.has(id)) continue;
+        ids.add(id);
+        break;
+      }
+      if (ids.size === cap) break;
+    }
+    if (ids.size === start) break;
+  }
+  return [...ids];
 }

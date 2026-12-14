@@ -35,5 +35,36 @@ it('requires more than one day and groups related labels before counting', () =>
     sample(2, 'en', 'music'),
     sample(2, 'en', 'music'),
   ]).get('a');
-  expect(author).toEqual({ languages: ['es'], subjects: ['sports'] });
+  expect(author).toEqual({ languages: ['es'], subjects: ['sports'], pairs: ['es:sports'] });
+});
+
+it('fills a missing language and subject combination only with recurring paired evidence', () => {
+  const author = (language: string, subject: string) => ({
+    language,
+    subject,
+    recurring: true,
+    quality: 1,
+    pairs: [language + ':' + subject],
+  });
+  const a = author('es', 'politics'),
+    b = author('en', 'science');
+  const c = author('en', 'science'),
+    d = author('es', 'politics');
+  const e = author('es', 'science');
+  expect(diverseBatch([a, b, c, d, e], 4)).toEqual([a, b, e, c]);
+  const vote = (day: number, language: string, tag: string) => ({
+    author: 'multi',
+    when: new Date(day * 86400000),
+    topics: null,
+    languages: [language],
+    tags: [tag],
+  });
+  const multi = publicCoverage([
+    vote(1, 'en', 'science'),
+    vote(2, 'en', 'Astronomía'),
+    vote(1, 'es', 'música'),
+    vote(2, 'es', 'music'),
+    vote(3, 'es', 'science'),
+  ]).get('multi');
+  expect(multi?.pairs).toEqual(['en:science', 'es:music']);
 });

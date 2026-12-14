@@ -61,15 +61,27 @@ export function selectForAudience(
             (trend.scope === 'global' && Boolean(trend.conceptId)),
         );
 
-  if (!region) return accepted;
+  if (!region && !languages.length) return accepted;
+  // A local conversation should not be buried by the volume of a
+  // fallback language. Region breaks ties within each audience.
+  const audience = (trend: SerializedTrend) => {
+    const rank = languages.findIndex((language) => trend.languages?.includes(language));
+    return rank < 0 ? languages.length : rank;
+  };
 
   return accepted
     .map((trend, index) => ({
       trend,
       index,
-      regionMatch: trend.regions?.includes(region) ? 1 : 0,
+      priority: audience(trend),
+      regionMatch: region && trend.regions?.includes(region) ? 1 : 0,
     }))
-    .sort((left, right) => right.regionMatch - left.regionMatch || left.index - right.index)
+    .sort(
+      (left, right) =>
+        left.priority - right.priority ||
+        right.regionMatch - left.regionMatch ||
+        left.index - right.index,
+    )
     .map(({ trend }) => trend);
 }
 

@@ -90,6 +90,7 @@ import { config } from '../../config';
 import * as qualityEvidence from '../../services/quality/consume/evidence';
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
+import { topicLanguageMatches } from '../../mtn/feed/engine/sources/topicLanguageWindow';
 import { entityFollows, likes } from '../../db/schema/engagement';
 import { userSettings } from '../../db/schema/userProfile';
 import { insertPosts } from '../helpers/postFixtures';
@@ -877,4 +878,36 @@ it('orders recurring topic authors by the reader language without leaking one re
     );
   expect(await read('es-ES')).toEqual([es, en]);
   expect(await read('en-US')).toEqual([en, es]);
+});
+
+it('suggests a recurring unlabelled specialist but skips a burst, private account and hidden subject', async () => {
+  const author = id('astro-writer');
+  const burst = id('astro-burst');
+  const privateAuthor = id('astro-private');
+  for (const days of [1, 2]) {
+    const article = {
+      content: {
+        variants: [
+          { source: 'author' as const, text: 'Telescopio espacial y astronomía', tag: 'es' },
+        ],
+      },
+      postClassification: { topics: [], languages: ['es'] },
+    };
+    await createPosts([author, privateAuthor], {
+      ...article,
+      createdAt: new Date(Date.now() - days * 86400000),
+    });
+    await createPost(burst, { ...article, createdAt: new Date(Date.now() - 86400000) });
+  }
+  await setProfileVisibility([privateAuthor], 'private');
+  const read = () =>
+    service.getContentCandidates(VIEWER, {
+      topic: 'Astronomía',
+      requestLanguages: { accepted: ['es', 'ca', 'gl'] },
+    });
+  // Warm the public prefix independently of the optional Home deadline.
+  await topicLanguageMatches(['es', 'ca', 'gl'], 'astronomy', 1);
+  expect(ourIds(await read())).toEqual([author]);
+  await seedBehavior(behavior({ hiddenTopics: ['science'] }));
+  expect(ourIds(await read())).toEqual([]);
 });
