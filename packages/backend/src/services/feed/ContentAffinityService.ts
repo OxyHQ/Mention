@@ -1,4 +1,7 @@
 import { toBaseLanguages } from '@mention/shared-types';
+import { localizedSubjectPosts } from '../../mtn/feed/localizedSubjectPosts';
+import { isTopicSlug } from '../moderation/contentClassification/taxonomy';
+import { notARepostSql, notCollapsedCrosspostSql } from '../../utils/feedQueryBuilder';
 import { recentCoverage } from '../accounts/publicCoverage';
 import { topicName } from '../topics/topicNames';
 import {
@@ -223,6 +226,52 @@ export class ContentAffinityService {
     return pending;
   }
 
+  /** Recover recurring authors of unlabelled original posts for a sparse
+   * topic chip. A fresh public sample must stand on its own across two
+   * different days. Exclusions and profile visibility still run below. */
+  private async localizedAuthors(
+    topic: string,
+    languages: string[],
+    since: Date,
+    hidden: Set<string>,
+    existing: ReadonlyMap<string, AuthorAccumulator>,
+  ) {
+    const rows = await localizedSubjectPosts({
+      languages,
+      subjects: [topic],
+      hidden,
+      exclude: new Set(),
+      cap: 36,
+      conditions: [
+        eq(posts.visibility, 'public'),
+        eq(posts.status, 'published'),
+        eq(posts.isReply, false),
+        notARepostSql(),
+        notCollapsedCrosspostSql(),
+        gte(posts.createdAt, since),
+        sql`${posts.createdAt} <= now()`,
+        arrayOverlaps(posts.classificationLanguages, languages),
+      ],
+    });
+    const dates = new Map<string, Set<number>>();
+    const result = new Map<string, AuthorAccumulator>();
+    const now = Date.now();
+    for (const row of rows) {
+      const author = row.oxyUserId;
+      if (!author || existing.has(author)) continue;
+      const days = dates.get(author) ?? new Set<number>();
+      days.add(Math.floor(row.createdAt.getTime() / 86400000));
+      dates.set(author, days);
+      if (days.size >= 2) {
+        result.set(author, {
+          weight: TOPIC_TAG_WEIGHT + topicActivity(days.size, Math.max(...days) * 86400000, now),
+          reasons: new Set(['topic']),
+        });
+      }
+    }
+    return result;
+  }
+
   /** One indexed read over the shortlist, never a scan of all remote profiles.
    * Give specialists a chance before truncating to the list sent to Oxy. */
   private async weighRemoteProfiles(topic: string, authors: Map<string, AuthorAccumulator>) {
@@ -295,7 +344,9 @@ export class ContentAffinityService {
     const since = new Date(Date.now() - WINDOW_MS);
     const behavior = await this.loadBehavior(viewerId);
     const hiddenTopics = this.collectHiddenTopics(behavior);
-    const terms = opts.topic ? coverageTerms(opts.topic, hiddenTopics) : [];
+    const canonical = opts.topic && topicName(opts.topic);
+    const topic = canonical && isTopicSlug(canonical) ? canonical : opts.topic;
+    const terms = topic ? coverageTerms(topic, hiddenTopics) : [];
     if (opts.topic && !terms.length) return [];
     const signals = opts.topic
       ? [this.recurringAuthors(terms, since)]
@@ -316,6 +367,14 @@ export class ContentAffinityService {
       Promise.all(signals),
       opts.topic && opts.requestLanguages ? loadViewerLanguages(viewerId, opts.oxyClient) : [],
     ]);
+
+    const languages = opts.topic
+      ? toBaseLanguages(languageLadder(opts.requestLanguages, locales))
+      : [];
+    // Do not mutate the shared in-flight result with reader-language evidence.
+    if (topic && isTopicSlug(topic) && languages.length && sources[0].size < Math.min(limit, 12)) {
+      sources.push(await this.localizedAuthors(topic, languages, since, hiddenTopics, sources[0]));
+    }
 
     // The full exclusion set = relation models (block/mute/restrict + self) PLUS
     // the behavior-tracked negative authors (hidden/muted/blocked from the feed).
@@ -345,15 +404,12 @@ export class ContentAffinityService {
     // candidates get a small bounded boost, and small creators stay ~neutral.
     // Oxy already ranks profiles for reach. Topic chips need subject evidence
     // instead of another remote follower-count lookup.
-    const languages = opts.topic
-      ? toBaseLanguages(languageLadder(opts.requestLanguages, locales))
-      : [];
     const [quality, coverage] = await Promise.all([
       config.quality.signals === 'enforce' && merged.size
         ? loadQualityEvidence('recommendation', { authorIds: [...merged.keys()], postIds: [] })
         : undefined,
       languages.length ? recentCoverage([...merged.keys()]) : undefined,
-      opts.topic ? this.weighRemoteProfiles(opts.topic, merged) : this.applyAuthorityBlend(merged),
+      topic ? this.weighRemoteProfiles(topic, merged) : this.applyAuthorityBlend(merged),
     ]);
 
     const candidates: ContentCandidate[] = Array.from(merged.entries())

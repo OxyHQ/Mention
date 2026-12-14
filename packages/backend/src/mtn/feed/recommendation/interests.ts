@@ -69,6 +69,13 @@ function addressesGroup(body: string): boolean {
   return first?.start === 0 && !!second && !text.slice(first.end, second.start).trim();
 }
 
+// Registry feeds for arbitrary slugs keep their exact membership semantics.
+// Apply the stronger conversational rule only on curated subject pages.
+export function belongsInSubject(post: CandidatePost, subject: string) {
+  const body = getPrimaryVariant(post.content ?? {})?.text ?? '';
+  return (!post.isReply && !addressesGroup(body)) || timelineSubjects(post).includes(subject);
+}
+
 export function inferSubjects(input: {
   focused: boolean;
   reply?: boolean;
@@ -87,24 +94,23 @@ export function inferSubjects(input: {
       if (entity.kind === 'hashtag' && entity.value) tags.push(topicName(entity.value));
     }
   }
-  // A reply often refers to a subject in passing. Some old federated
-  // conversations lost their parent but still address several people.
-  // Keep the title, explicit tags and classification. Recommendations
-  // still screen the full text, including political language in replies.
+  // The baseline may already have turned a casual reply into a stored
+  // category. Require deliberate evidence in a subject timeline even on
+  // that path. Recommendations still screen the full text for politics.
+  const conversation = input.focused && (input.reply || addressesGroup(body));
   const weakProse =
-    input.focused &&
-    (input.reply ||
-      addressesGroup(body) ||
+    conversation ||
+    (input.focused &&
       tags.some((tag) =>
         ['presentación', 'presentacion', 'introduction', 'introductions'].includes(tag),
       ));
-  const concepts = (input.terms ?? []).flatMap((term) => {
+  const concepts = (conversation ? [] : (input.terms ?? [])).flatMap((term) => {
     const topic = resolveTrendConcept(term, input.languages ?? [])?.topic;
     return topic ? [topic] : [];
   });
   return withParentTopics([
     ...concepts,
-    ...(input.topics ?? []).map(topicName),
+    ...(conversation ? [] : (input.topics ?? [])).map(topicName),
     ...ruleBasedTopicClassifier.classify({
       text: weakProse ? (input.title ?? '') : text,
       hashtagsNorm: tags,

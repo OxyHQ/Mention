@@ -205,6 +205,13 @@ function corpusSizeFor(
   return scoped > 0 ? scoped : total;
 }
 
+// Use one original language per post in both the numerator and corpus.
+// A legacy import may have only classification_languages, or a full BCP 47
+// tag in language. A translation never votes for an audience.
+const discussionLanguage = sql<string | null>`nullif(lower(split_part(replace(
+  coalesce(nullif(nullif(lower(${posts.language}), 'und'), ''), ${posts.classificationLanguages}[1]),
+  '_', '-'), '-', 1)), 'und')`;
+
 /**
  * Measure every candidate term over the trailing window, in ONE pipeline.
  *
@@ -252,6 +259,7 @@ export async function aggregateTermCandidates(now: Date): Promise<TermCandidateR
   const windowMatch = and(
     notCollapsedCrosspostSql(),
     gte(posts.createdAt, windowStart),
+    sql`${posts.createdAt} <= ${now.toISOString()}::timestamptz`,
     eq(posts.status, 'published'),
     eq(posts.visibility, PostVisibility.PUBLIC),
     // A trend is public; a private or followers-only profile's posts are not.
@@ -495,7 +503,7 @@ async function aggregateTermRows(
         trend_term.term as term,
         ${posts.oxyUserId} as author,
         ${posts.createdAt} as created_at,
-        ${posts.language} as language,
+        ${discussionLanguage} as language,
         ${posts.classificationRegion} as region,
         ${posts.hashtags} as hashtags,
         ${posts.classificationTopics} as topics
@@ -532,6 +540,26 @@ async function aggregateTermRows(
       from expanded
       group by term, author
     ),
+    capped as (
+      select
+        term,
+        -- Each author counted at most authorPostCap times, so volume
+        -- measures how WIDELY a term is being said rather than how much. The
+        -- bot that posts twenty contributes two, and the volume floor then
+        -- measures breadth without anything having to be identified as a bot.
+        sum(least(posts, ${authorPostCap}))::int as volume,
+        sum(least(recent_posts, ${authorPostCap}))::int as recent_volume
+      from per_author
+      group by term
+    ),
+    -- Drop the long tail once, before grouping by language and region
+    -- or aggregating distinct actor ids. The floor is on capped volume.
+    eligible as (
+      select e.*, c.volume, c.recent_volume
+      from expanded e
+      join capped c on c.term = e.term
+      where c.volume >= ${minVolume}
+    ),
     -- The languages a term is actually BEING DISCUSSED IN, not every language
     -- any single post carrying it happened to be written in.
     --
@@ -542,11 +570,18 @@ async function aggregateTermRows(
     -- 2026-09-05, a Japanese term reached an es,en reader tagged [en,ja].
     --
     -- The share test asks the question the field is named for. A genuinely
-    -- bilingual term keeps both languages; the one-post tail drops.
+    -- bilingual term keeps both languages. Cap prolific authors here as
+    -- for volume. An independently broad local conversation also qualifies
+    -- when a much larger audience pushes its share below the cut.
+    lang_author as (
+      select term, language, author, least(count(*), ${authorPostCap}) as n
+      from eligible
+      where language is not null and author is not null
+      group by term, language, author
+    ),
     lang_share as (
-      select term, language, count(*)::int as n
-      from expanded
-      where language is not null
+      select term, language, sum(n)::int as n, count(*) as authors
+      from lang_author
       group by term, language
     ),
     lang_dominant as (
@@ -559,18 +594,21 @@ async function aggregateTermRows(
             -- type from its context, and a product against a bigint sum infers
             -- BIGINT, which then rejects 0.2 outright with
             -- "invalid input syntax for type bigint".
-            filter (where n >= ${minLanguageShare}::double precision * total),
+            filter (where (n >= ${minLanguageShare}::double precision * total
+                             and (authors >= 2 or n = total))
+                        or (authors >= ${MtnConfig.trending.detection.minBareEntityAuthors}
+                            and n >= ${minVolume})),
           array[]::text[]
         ) as languages
       from (
-        select term, language, n, sum(n) over (partition by term) as total
+        select term, language, n, authors, sum(n) over (partition by term) as total
         from lang_share
       ) shares
       group by term
     ),
     region_share as (
       select term, region, count(*)::int as n
-      from expanded
+      from eligible
       where region is not null
       group by term, region
     ),
@@ -587,23 +625,11 @@ async function aggregateTermRows(
         from region_share
       ) shares
       group by term
-    ),
-    capped as (
-      select
-        term,
-        -- Each author counted at most authorPostCap times, so volume
-        -- measures how WIDELY a term is being said rather than how much. The
-        -- bot that posts twenty contributes two, and the volume floor then
-        -- measures breadth without anything having to be identified as a bot.
-        sum(least(posts, ${authorPostCap}))::int as volume,
-        sum(least(recent_posts, ${authorPostCap}))::int as recent_volume
-      from per_author
-      group by term
     )
     select
       e.term as "term",
-      c.volume as "volume",
-      c.recent_volume as "recentVolume",
+      e.volume as "volume",
+      e.recent_volume as "recentVolume",
       -- Provenance is NOT capped: it only decides the row's type, and the
       -- question there is how the term was written, not by how many.
       (count(*) filter (where e.hashtags @> array[e.term]::text[]))::int as "hashtagVolume",
@@ -612,14 +638,10 @@ async function aggregateTermRows(
       (array_agg(distinct e.author) filter (where e.author is not null))[1:${sql.raw(String(maxActors))}] as "actorIds",
       coalesce(l.languages, array[]::text[]) as "languages",
       coalesce(r.regions, array[]::text[]) as "regions"
-    from expanded e
-    join capped c on c.term = e.term
+    from eligible e
     left join lang_dominant l on l.term = e.term
     left join region_dominant r on r.term = e.term
-    group by e.term, c.volume, c.recent_volume, l.languages, r.regions
-    -- Cheapest possible narrowing, against the CAPPED volume — the number the
-    -- floor is meant to be about.
-    having c.volume >= ${minVolume}
+    group by e.term, e.volume, e.recent_volume, l.languages, r.regions
   `),
   );
 
@@ -1025,12 +1047,12 @@ async function countWindowPostsByLanguage(windowMatch: SQL): Promise<Map<string 
     const rows = await scan((db) =>
       db
         .select({
-          language: posts.language,
+          language: discussionLanguage,
           count: sql`count(*)`.mapWith(Number),
         })
         .from(posts)
         .where(windowMatch)
-        .groupBy(posts.language),
+        .groupBy(discussionLanguage),
     );
     for (const row of rows) byLanguage.set(row.language, row.count);
   } catch (error) {

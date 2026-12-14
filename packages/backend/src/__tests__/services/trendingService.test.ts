@@ -372,6 +372,39 @@ describe('aggregateTermCandidates — the languages a term is DISCUSSED in', () 
    * English share is 10%, under the 20% floor, so it drops — and the assertion
    * is on the ABSENCE of `en`, which the union could never satisfy.
    */
+  it('recovers the original locale of legacy imports without counting translations or future rows', async () => {
+    const t = term('locales');
+    const ids: string[] = [];
+    for (const language of ['es-MX', 'es_ES', 'und', 'es']) {
+      ids.push(await seedPost({ trendTerms: [t], language }));
+    }
+    await db
+      .update(posts)
+      .set({ language: null })
+      .where(inArray(posts.id, [ids[3]]));
+    await db
+      .update(posts)
+      .set({ classificationLanguages: ['es'], translatedLanguages: ['de'] })
+      .where(inArray(posts.id, ids));
+    await seedMany(5, {
+      trendTerms: [t],
+      language: 'ja',
+      createdAt: new Date(Date.now() + 86400000),
+    });
+    const [candidate] = await candidatesFor([t]);
+    expect(candidate.languages).toEqual(['es']);
+    expect(candidate.measurement.volume).toBe(4);
+  });
+
+  it('keeps an independent local discussion below the global share, ignoring one prolific author', async () => {
+    const t = term('smallcommunity');
+    await seedMany(18, { trendTerms: [t], language: 'en' });
+    await seedMany(4, { trendTerms: [t], language: 'es' });
+    await seedMany(10, { trendTerms: [t], language: 'fr', oxyUserId: 'publisher-' + t });
+    const [candidate] = await candidatesFor([t]);
+    expect(candidate.languages).toEqual(['en', 'es']);
+  });
+
   it('drops a language carried by a single post against a clear majority', async () => {
     const t = term('nyanpuppu');
     await seedMany(9, { trendTerms: [t], language: 'ja' });

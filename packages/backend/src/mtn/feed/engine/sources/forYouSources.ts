@@ -3,7 +3,7 @@ import { topicLanguageMatches } from './topicLanguageWindow';
 import { isTopicSlug } from '../../../../services/moderation/contentClassification/taxonomy';
 import { discoverySafeSql } from '../../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
-import { timelineSubjects, selectedTopics } from '../../recommendation/interests';
+import { belongsInSubject, timelineSubjects, selectedTopics } from '../../recommendation/interests';
 import { eligibleActivitySubscriptionAuthors } from '../../../../services/notifications/activitySubscriptionInterest';
 /**
  * For You + timeline source modules.
@@ -524,7 +524,16 @@ export const topicSource: SourceModule = {
   userComposable: true,
   gather: async (ctx, params, cap) => {
     if (typeof params.slug === 'string' && params.slug) {
-      return gatherTopicTimeline(params.slug, ctx, cap);
+      const result = await gatherTopicTimeline(params.slug, ctx, cap);
+      const subject = topicName(params.slug);
+      if (!isTopicSlug(subject)) return result;
+      const visible = result.filter((post) => belongsInSubject(post, subject));
+      // A filtered overfetch still has more history below its raw tail.
+      if (visible.length < result.length && result.length === cap) {
+        const last = result[result.length - 1];
+        ctx.onScanLimit?.({ id: last.id, createdAt: last.createdAt });
+      }
+      return visible;
     }
     return runForYouLane(ctx, gatherTopicsLane, cap);
   },

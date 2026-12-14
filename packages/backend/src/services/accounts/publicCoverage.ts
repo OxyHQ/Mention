@@ -15,9 +15,10 @@ interface Sample {
   when: Date;
   languages: string[] | null;
   topics: string[] | null;
+  tags?: string[] | null;
 }
 
-type Coverage = { languages: string[]; subjects: string[] };
+type Coverage = { languages: string[]; subjects: string[]; pairs: string[] };
 const cache = new LocalTtlCache<Coverage>({ maxEntries: 2048, ttlMs: 120_000 });
 
 function recurring(days: Map<string, Set<number>>) {
@@ -30,12 +31,13 @@ function recurring(days: Map<string, Set<number>>) {
 // Count a language or subject once per UTC day. A burst, a single post,
 // and translations requested by other readers do not establish an author's focus.
 export function publicCoverage(rows: Sample[]): Map<string, Coverage> {
-  const authors = new Map<
-    string,
-    { languages: Map<string, Set<number>>; subjects: Map<string, Set<number>> }
-  >();
+  const authors = new Map<string, Record<keyof Coverage, Map<string, Set<number>>>>();
   for (const row of rows) {
-    const evidence = authors.get(row.author) ?? { languages: new Map(), subjects: new Map() };
+    const evidence = authors.get(row.author) ?? {
+      languages: new Map(),
+      subjects: new Map(),
+      pairs: new Map(),
+    };
     const day = Math.floor(row.when.getTime() / 86400000);
     function vote(counts: Map<string, Set<number>>, name: string) {
       const dates = counts.get(name) ?? new Set<number>();
@@ -43,14 +45,25 @@ export function publicCoverage(rows: Sample[]): Map<string, Coverage> {
       counts.set(name, dates);
     }
     for (const lang of row.languages ?? []) vote(evidence.languages, lang);
-    const subject = varietyTopic((row.topics ?? []).map(topicName).filter(isTopicSlug));
-    if (subject) vote(evidence.subjects, subject);
+    const subject =
+      varietyTopic((row.topics ?? []).map(topicName).filter(isTopicSlug)) ??
+      ((row.tags?.length ?? 0) <= 4
+        ? varietyTopic((row.tags ?? []).map(topicName).filter(isTopicSlug))
+        : undefined);
+    if (subject) {
+      vote(evidence.subjects, subject);
+      for (const lang of row.languages ?? []) vote(evidence.pairs, lang + ':' + subject);
+    }
     authors.set(row.author, evidence);
   }
   return new Map(
     [...authors].map(([id, a]) => [
       id,
-      { languages: recurring(a.languages), subjects: recurring(a.subjects) },
+      {
+        languages: recurring(a.languages),
+        subjects: recurring(a.subjects),
+        pairs: recurring(a.pairs),
+      },
     ]),
   );
 }
@@ -74,6 +87,7 @@ export async function recentCoverage(authorIds: readonly string[]) {
           when: posts.createdAt,
           languages: posts.classificationLanguages,
           topics: posts.classificationTopics,
+          tags: posts.hashtags,
           eligible:
             sql<boolean>`${and(eq(posts.isReply, false), notARepostSql(), notCollapsedCrosspostSql(), discoverySafeSql())}`.as(
               'eligible',
@@ -97,13 +111,14 @@ export async function recentCoverage(authorIds: readonly string[]) {
           when: recent.when,
           languages: recent.languages,
           topics: recent.topics,
+          tags: recent.tags,
         })
         .from(sql`unnest(${sql.param(missing)}::text[]) as candidates(author)`)
         .innerJoinLateral(recent, sql`${recent.eligible}`);
     });
     const sampled = publicCoverage(rows);
     for (const id of missing) {
-      const evidence = sampled.get(id) ?? { languages: [], subjects: [] };
+      const evidence = sampled.get(id) ?? { languages: [], subjects: [], pairs: [] };
       cache.set(id, evidence);
       result.set(id, evidence);
     }

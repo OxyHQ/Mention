@@ -1,6 +1,7 @@
 import {
   suggestionsFromCatalogue,
   refreshTopicRelations,
+  refreshLocalizedRelations,
   topicRelations,
   topicSuggestions,
 } from '../services/topics/topicSuggestions';
@@ -180,5 +181,29 @@ it('combines multilingual aliases without crossing audiences or learning from a 
     );
   } finally {
     refreshTopicRelations([], 'es');
+  }
+});
+
+it('learns from multilingual reading windows without assigning translations to the reader language', () => {
+  const votes = ['a', 'b', 'c'].map((author) => ({
+    author,
+    originals: ['pt'],
+    tags: new Set(['science', 'jazz']),
+  }));
+  refreshLocalizedRelations(votes, ['pt', 'it']);
+  const names = (locale: string) =>
+    topicSuggestions('science', [], 10, locale).map((entry) => entry.topic.slug);
+  try {
+    expect(names('pt-BR')).toContain('jazz');
+    expect(names('it')).not.toContain('jazz');
+    refreshLocalizedRelations(
+      votes.map((row) => ({ ...row, tags: new Set(['science', 'football']) })),
+      ['pt'],
+    );
+    expect(names('pt')).toContain('football');
+    expect(names('pt')).not.toContain('jazz');
+  } finally {
+    refreshTopicRelations([], 'mixed:pt');
+    refreshTopicRelations([], 'pt');
   }
 });

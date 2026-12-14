@@ -47,11 +47,38 @@ export function refreshTopicRelations(items: Parameters<typeof topicRelations>[0
   recent.set(language, topicRelations(items));
 }
 
+// A multilingual feed is a sample of several audiences. Split evidence
+// by original language. A translation cannot create a topic association,
+// and a smaller sample cannot displace a dedicated language window.
+export function refreshLocalizedRelations(
+  items: Iterable<{
+    author: string | null;
+    tags: ReadonlySet<string>;
+    originals: readonly string[];
+  }>,
+  requested: readonly string[],
+) {
+  const groups = new Map<string, { author: string | null; tags: ReadonlySet<string> }[]>();
+  const languages = new Set(requested);
+  for (const item of items) {
+    for (const language of item.originals) {
+      if (!languages.has(language)) continue;
+      const group = groups.get(language) ?? [];
+      group.push(item);
+      groups.set(language, group);
+    }
+  }
+  for (const [language, group] of groups) {
+    if (languages.size === 1) refreshTopicRelations(group, language);
+    else if (group.length >= 3) refreshTopicRelations(group, 'mixed:' + language);
+  }
+}
+
 function relatedTo(slug: string, locale?: string): readonly RelatedTopic[] {
   const language = locale?.split('-')[0].toLowerCase();
   const global = recent.get('*')?.get(slug) ?? [];
   if (!language) return global;
-  const local = recent.get(language)?.get(slug) ?? [];
+  const local = recent.get(language)?.get(slug) ?? recent.get('mixed:' + language)?.get(slug) ?? [];
   return [...local, ...global];
 }
 

@@ -10,6 +10,7 @@ import { cachedTextWeight } from '../quality/store/accountHistory';
 interface Signals {
   subject?: string;
   language?: string;
+  pairs?: readonly string[];
   recurring: boolean;
   quality: number;
 }
@@ -21,12 +22,16 @@ interface Signals {
 export function diverseBatch<T extends Signals>(candidates: T[], budget: number): T[] {
   const result: T[] = [];
   const topics = new Set<string>(),
-    languages = new Set<string>();
+    languages = new Set<string>(),
+    pairs = new Set<string>();
   const rest = [...candidates];
   function weight(row: T) {
     const coverage =
       (row.subject && !topics.has(row.subject) ? 2 : 0) +
-      (row.language && !languages.has(row.language) ? 1 : 0);
+      (row.language && !languages.has(row.language) ? 1 : 0) +
+      // English science plus Spanish politics does not cover Spanish
+      // science. Reward only combinations observed on independent days.
+      (row.pairs?.some((pair) => !pairs.has(pair)) ? 1 : 0);
     return (1 + coverage + Number(row.recurring)) * row.quality;
   }
   while (rest.length && result.length < budget) {
@@ -38,6 +43,7 @@ export function diverseBatch<T extends Signals>(candidates: T[], budget: number)
     result.push(chosen);
     if (chosen.subject) topics.add(chosen.subject);
     if (chosen.language) languages.add(chosen.language);
+    for (const pair of chosen.pairs ?? []) pairs.add(pair);
   }
   return result;
 }
@@ -63,6 +69,7 @@ export async function discoveryBatch(actors: OutboxBackfillCandidate[], budget: 
         subject ??
         (bio ? varietyTopic(accountExpertise(bio.summary, bio.type).specialties) : undefined),
       language: history?.languages[0],
+      pairs: history?.pairs,
       quality: author
         ? Math.min(
             cachedTextWeight(author),

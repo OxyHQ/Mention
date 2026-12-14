@@ -81,6 +81,9 @@ import {
 import { assembleShellRecords } from '../../../db/posts/postRepository';
 import { ContentAffinityService } from '../../../services/feed/ContentAffinityService';
 import { normalizeTopicAffinityName } from '../../../services/feed/ranking/signalContext';
+import { topicName } from '../../../services/topics/topicNames';
+import { isTopicSlug } from '../../../services/moderation/contentClassification/taxonomy';
+import { localizedSubjectPosts } from '../localizedSubjectPosts';
 import { sensitiveExcludeSql, isSensitivePost } from '../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../feedLanguage';
 import { isAffinityRelationship } from '../recommendation/viewerChoice';
@@ -468,7 +471,10 @@ function resolvePreferredTopicKeys(params: GatherForYouCandidatesParams): {
   const names = [
     ...new Set(
       [...(params.selectedTopics ?? []), ...entries.map((t) => t.topic)]
-        .map(normalizeTopicAffinityName)
+        .map((raw) => {
+          const slug = topicName(raw);
+          return isTopicSlug(slug) ? slug : normalizeTopicAffinityName(raw);
+        })
         .filter(Boolean),
     ),
   ].slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics);
@@ -648,14 +654,11 @@ export async function gatherTopicsLane(
   const cap = params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.topics;
   const failOnError = params.candidateLimit !== undefined;
   const conditions = withDiscoveryGuards(
-    [
-      ...buildBaseConditions(
-        params.seenPostIds,
-        recencyStart(params.rankingAsOf),
-        params.candidateLimit === undefined ? undefined : params.rankingAsOf,
-      ),
-      topicMatch as SQL,
-    ],
+    buildBaseConditions(
+      params.seenPostIds,
+      recencyStart(params.rankingAsOf),
+      params.candidateLimit === undefined ? undefined : params.rankingAsOf,
+    ),
     params,
   );
   // Keep the new end live between seed refreshes. Use the root chronology
@@ -685,7 +688,26 @@ export async function gatherTopicsLane(
     viewerLanguageFilter(params.viewerLanguages),
   );
   const window = sql`${posts.id} = any(array(${recent}) || ${sql.param(seeds)}::text[])`;
-  return blendedSource('topics', [window, ...conditions], cap, failOnError);
+  const exact = await blendedSource(
+    'topics',
+    [window, topicMatch as SQL, ...conditions],
+    cap,
+    failOnError,
+  );
+  const languages = viewerLanguageFilter(params.viewerLanguages);
+  const subjects = [
+    ...new Set((params.selectedTopics ?? []).map(topicName).filter(isTopicSlug)),
+  ].slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics);
+  if (!languages?.length || !subjects.length || exact.length >= Math.min(cap, 12)) return exact;
+
+  const recovered = await localizedSubjectPosts({
+    languages,
+    subjects,
+    conditions,
+    exclude: new Set([...params.seenPostIds, ...exact.map((row) => row.id)]),
+    cap: Math.min(cap - exact.length, 12),
+  });
+  return [...exact, ...toUnassembledCandidates(recovered)];
 }
 
 /** REGION (DISCOVERY): region match, sensitive excluded (SFW). */

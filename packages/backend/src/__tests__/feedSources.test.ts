@@ -46,6 +46,7 @@
  *    {@link idsOf} instead, so it also proves NOTHING EXTRA came back.
  */
 
+import { gatherTopicsLane } from '../mtn/feed/feeds/forYouCandidateSources';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { eq, inArray, sql } from 'drizzle-orm';
 import { PostType, PostVisibility } from '@mention/shared-types';
@@ -393,6 +394,88 @@ describe('the topic source', () => {
     expect(ids).toContain(root.id);
     expect(ids).toContain(tagged.id);
     for (const post of [shoe, group, reply]) expect(ids).not.toContain(post.id);
+  });
+
+  it('keeps auto-classified chatter off curated pages while preserving explicit hashtags', async () => {
+    const make = async (text: string) =>
+      create({
+        createdAt: at(9600000),
+        content: { variants: [{ source: 'author', tag: 'es', text }] },
+        postClassification: { topics: ['music'], languages: ['es'] },
+      });
+    const address = '[@Uno](uno@masto.es) [@Dos](dos@masto.es)';
+    const chatter = await make(address + ' no recuerdo las canciones');
+    const tagged = await make(address + ' nuestra nueva canción #música');
+    const ids = idsOf(
+      await topicSource.gather({ viewerBaseLanguages: ['es', 'fr'] }, { slug: 'music' }, 15),
+    );
+    expect(ids).not.toContain(chatter.id);
+    expect(ids).toContain(tagged.id);
+  });
+
+  it('reuses localized evidence in personalized discovery and rechecks edits, privacy and exclusions', async () => {
+    const languages = ['es', 'eu', 'gl'];
+    const article = (text: string, language = 'es') =>
+      create({
+        createdAt: at(-90000),
+        content: { variants: [{ source: 'author', tag: language, text }] },
+        postClassification: { topics: [], languages: [language] },
+      });
+    const good = await article('Un telescopio para observar las estrellas');
+    const seen = await article('Astronomía y astrofísica');
+    const foreign = await article('Astronomy and physics', 'en');
+    const politics = await article('El debate electoral sobre la investigación científica');
+    const changed = await article('El telescopio en el observatorio');
+    await topicSource.gather({ viewerBaseLanguages: languages }, { slug: 'science' }, 20);
+    await db
+      .update(posts)
+      .set({ visibility: PostVisibility.FOLLOWERS_ONLY })
+      .where(eq(posts.id, changed.id));
+    const read = async () =>
+      idsOf(
+        await gatherTopicsLane({
+          viewerId: VIEWER,
+          followingIds: [],
+          selectedTopics: ['Ciencia'],
+          seenPostIds: [seen.id],
+          viewerLanguages: languages,
+          candidateLimit: 12,
+        }),
+      );
+    const ids = await read();
+    expect(ids).toContain(good.id);
+    for (const post of [foreign, seen, changed, politics]) expect(ids).not.toContain(post.id);
+    await db
+      .update(postContentVariants)
+      .set({ body: 'Una receta familiar de cocina' })
+      .where(eq(postContentVariants.postId, good.id));
+    expect(await read()).not.toContain(good.id);
+  });
+
+  it('reaches another publisher beyond a prolific author without disturbing chronology', async () => {
+    const owner = 'feedsrc-localized-publisher';
+    try {
+      await db.execute(sql`
+        insert into posts (id, oxy_user_id, created_at, classification_languages, classification_topics)
+        select left(md5('feedsrc-prolific-' || n),24), ${owner},
+          ${at(86400000).toISOString()}::timestamptz, array['es'],
+          case when n <= 12 then array['science'] end
+        from generate_series(1,512) n
+      `);
+      const next = await create({
+        createdAt: at(86000000),
+        content: { variants: [{ source: 'author', tag: 'es', text: 'Telescopio espacial' }] },
+        postClassification: { topics: [], languages: ['es'] },
+      });
+      const result = await topicSource.gather(
+        { viewerBaseLanguages: ['es', 'it'] },
+        { slug: 'science' },
+        20,
+      );
+      expect(result[12]?.id).toBe(next.id);
+    } finally {
+      await db.delete(posts).where(eq(posts.oxyUserId, owner));
+    }
   });
 
   it('continues inferred subjects past a full language window and tied timestamps', async () => {
