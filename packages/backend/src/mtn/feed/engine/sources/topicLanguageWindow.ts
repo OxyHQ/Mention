@@ -1,3 +1,4 @@
+import { refreshTopicRelations } from '../../../../services/topics/topicSuggestions';
 import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import {
   posts,
@@ -52,6 +53,8 @@ function readBand(languages: string[], before: Date | undefined, remaining: numb
     const recent = tx
       .select({
         id: posts.id,
+        author: posts.oxyUserId,
+        reply: posts.isReply,
         createdAt: posts.createdAt,
         title: posts.contentTitle,
         tags: posts.hashtags,
@@ -76,6 +79,8 @@ function readBand(languages: string[], before: Date | undefined, remaining: numb
     const rows = await tx
       .select({
         id: recent.id,
+        author: recent.author,
+        reply: recent.reply,
         createdAt: recent.createdAt,
         title: recent.title,
         tags: recent.tags,
@@ -100,6 +105,10 @@ export async function topicLanguageWindow(languages: string[]) {
     JSON.stringify([...languages].sort()),
     async () => {
       const ids = new Map<string, string[]>();
+      // Reuse the public originals already read for this language. Never
+      // attribute a mixed-language window or a translation to one locale.
+      const evidence: { author: string | null; tags: Set<string> }[] = [];
+      const language = languages.length === 1 ? languages[0] : undefined;
       const started = performance.now();
       let before: Date | undefined;
       let through: ChronoAnchor | undefined;
@@ -116,9 +125,13 @@ export async function topicLanguageWindow(languages: string[]) {
         for (const row of rows) {
           const subjects = inferSubjects({
             ...row,
+            focused: true,
             tags: [...(row.tags ?? []), ...(row.normalized ?? [])],
             topics: [...(row.topics ?? []), ...row.names],
           });
+          if (language && !row.reply && row.languages?.includes(language) && subjects.length) {
+            evidence.push({ author: row.author, tags: new Set(subjects) });
+          }
           for (const subject of subjects) {
             if (!isTopicSlug(subject)) continue;
             const matches = ids.get(subject) ?? [];
@@ -132,10 +145,15 @@ export async function topicLanguageWindow(languages: string[]) {
         remaining -= rows.length;
         if (!remaining) break;
         before = batch.before;
-        if (!before) return { ids };
+        if (!before) {
+          through = undefined;
+          break;
+        }
         if (performance.now() - started >= 1400) break;
       }
-      return through ? { ids, through } : null;
+      if (language && evidence.length) refreshTopicRelations(evidence, language);
+      if (before && !through) return null;
+      return { ids, through };
     },
     (error) => {
       if (!isStatementTimeout(error)) logger.warn('[Topic] language window unavailable', { error });

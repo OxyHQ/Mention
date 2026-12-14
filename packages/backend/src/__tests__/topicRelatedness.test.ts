@@ -1,5 +1,6 @@
 import {
   suggestionsFromCatalogue,
+  refreshTopicRelations,
   topicRelations,
   topicSuggestions,
 } from '../services/topics/topicSuggestions';
@@ -139,4 +140,45 @@ it('can serve local children while the catalogue warms and propagates unknown to
   await expect(
     suggestionsFromCatalogue('unlisted', Promise.reject(new Error('missing')), 5),
   ).rejects.toThrow('missing');
+});
+
+it('combines multilingual aliases without crossing audiences or learning from a single author', () => {
+  const vote = (author: string, ...names: string[]) => ({ author, tags: new Set(names) });
+  refreshTopicRelations(
+    [
+      vote('one', '#Astronomía', 'machine_learning'),
+      vote('two', 'astronomy', 'AI'),
+      vote('three', 'ASTRONOMÍA', 'artificial intelligence'),
+      vote('one', 'astronomy', 'jazz'),
+      vote('one', 'astronomía', 'jazz'),
+      vote('one', 'astronomía', 'jazz'),
+    ],
+    'es',
+  );
+  try {
+    const chips = topicSuggestions(
+      'Ciencia',
+      [
+        { topic: { slug: 'Política' }, score: 10 },
+        { topic: { slug: 'foreign_policy' }, score: 8 },
+        { topic: { slug: 'Astronomía' }, score: 2 },
+        { topic: { slug: 'astronomy' }, score: 1 },
+      ],
+      10,
+      'es-ES',
+    );
+    expect(chips.map((item) => item.topic.slug)).toEqual([
+      'astronomy',
+      'biology',
+      'physics',
+      'ai',
+      'tech',
+    ]);
+    expect(chips[0].score).toBe(2);
+    expect(topicSuggestions('science', [], 10, 'en').map((item) => item.topic.slug)).not.toContain(
+      'ai',
+    );
+  } finally {
+    refreshTopicRelations([], 'es');
+  }
 });
