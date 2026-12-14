@@ -57,8 +57,8 @@ mention.org. The plan and its order are in [mention-org-vacate-earth](./mention-
 
 The native apps ship outside AWS:
 
-| Surface                         | How it ships                                                                                                                                                                                                              | Workflow                                              |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Surface                         | How it ships                                                                                                                                                                                                                | Workflow                                              |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play production track for every user at once, automatically at most once a day with everything merged since the last release, or at once by hand, with a computed version | `.github/workflows/android-release.yml` (calls oxy's) |
 
 Its version is `bloom.json`'s `app.version` and `app.build`.
