@@ -13,10 +13,12 @@ let ITEM_LANE_MAX = 140.0
 /// The compact (quote card) header's avatar.
 let POST_COMPACT_AVATAR = 20.0
 
-/// A member of the avatar cluster, as Bloom's AvatarGroup draws it.
+/// A member of the avatar cluster, as Bloom's AvatarGroup draws it: its picture, else the letter of its name (`.initials()`),
+/// as the solo avatar draws the same person.
 struct PostAvatarFace {
   let id: String
   var uri: String? = none
+  var name: String = ""
 }
 
 /// components/UserName.tsx's name row as the header draws it: the name (15 bold, one line, the first to give way after the
@@ -206,8 +208,9 @@ struct PostNameLine: View, Equatable {
 /// authors (which opens the authors list and previews nobody) or of an author and their reposter (which opens the author).
 /// It is the head of the row's leading column (BloomSocial's `ThreadHead`), which draws the thread line under it.
 struct PostHeaderAvatar: View, Equatable {
-  let avatar: String
-  var cluster: [String] = []
+  /// The author's avatar (`PersonFace`): the same picture, or the same letter, as their profile's header.
+  let face: PersonFace
+  var cluster: [PersonFace] = []
   var collaborative: Bool = false
   var preview: String? = none
   let onPress: () -> Void
@@ -215,17 +218,18 @@ struct PostHeaderAvatar: View, Equatable {
   var body: some View {
     if cluster.count > 1 {
       ProfileHoverCard(username: collaborative ? none : preview) {
-        AvatarGroup(cluster.enumerated().map { (i, uri) in PostAvatarFace(id: "\(i)", uri: uri) })
+        AvatarGroup(cluster.enumerated().map { (i, member) in PostAvatarFace(id: "\(i)", uri: member.source, name: member.name) })
         .layout(.cluster)
         .size(.lg)
+        .initials()
         .onPress { onPress() }
       }
     } else {
-      ProfileHoverCard(username: preview) { Avatar(avatar).size(.lg).onPress { onPress() } }
+      ProfileHoverCard(username: preview) { Avatar(face.source ?? "", { name: face.name }).size(.lg).onPress { onPress() } }
     }
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.avatar == b.avatar && a.cluster == b.cluster && a.collaborative == b.collaborative && a.preview == b.preview
+    a.face == b.face && a.cluster == b.cluster && a.collaborative == b.collaborative && a.preview == b.preview
   }
 }

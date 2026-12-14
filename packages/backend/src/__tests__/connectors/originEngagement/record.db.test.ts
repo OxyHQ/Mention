@@ -69,16 +69,14 @@ async function seedImported(createdAt = new Date()): Promise<string> {
 }
 
 /** A like row as it was stored before `provenance`, with its counter. */
-async function legacyLike(postId: string, userId: string, value = 1): Promise<void> {
+async function legacyLike(postId: string, userId: string): Promise<void> {
   await getDb()
     .insert(likes)
-    .values({ postId, userId, value, createdAt: new Date(0), updatedAt: new Date(0) });
-  if (value === 1) {
-    await getDb()
-      .update(posts)
-      .set({ statsLikesCount: sql`${posts.statsLikesCount} + 1` })
-      .where(eq(posts.id, postId));
-  }
+    .values({ postId, userId, createdAt: new Date(0), updatedAt: new Date(0) });
+  await getDb()
+    .update(posts)
+    .set({ statsLikesCount: sql`${posts.statsLikesCount} + 1` })
+    .where(eq(posts.id, postId));
 }
 
 function observe(
@@ -166,7 +164,6 @@ describe('creating a row', () => {
     const postId = await seedImported();
     await legacyLike(postId, REMOTE);
     await legacyLike(postId, ALICE);
-    await legacyLike(postId, BOB, -1);
 
     await expect(record(observe(postId, { likes: 50, replies: 2 }))).resolves.toBe('created');
 
@@ -414,8 +411,6 @@ describe('what an ActivityPub total already includes', () => {
     const postId = await seedImported();
     await likePostCommand({ userId: ALICE, postId });
     await likePostCommand({ userId: BOB, postId });
-    // A downvote stored before they were retired: never included in a total.
-    await getDb().insert(likes).values({ userId: CARLA, postId, value: -1 });
     await seedPost(scope, {
       oxyUserId: ALICE,
       type: PostType.REPOST,
@@ -540,7 +535,6 @@ describe('a post with very many likes made here', () => {
         Array.from({ length: total }, (_, index) => ({
           postId,
           userId: scope.user(`many-${index}`),
-          value: 1,
         })),
       );
     await record(
@@ -563,7 +557,7 @@ describe('local_likes while likes move beside a row being created', () => {
     let creating: Promise<unknown> | undefined;
     await getDb().transaction(async (tx) => {
       // A writer of `likes` between its two statements: the row, then the counter.
-      await tx.insert(likes).values({ postId, userId: ALICE, value: 1 });
+      await tx.insert(likes).values({ postId, userId: ALICE });
       await tx
         .update(posts)
         .set({ statsLikesCount: sql`${posts.statsLikesCount} + 1` })

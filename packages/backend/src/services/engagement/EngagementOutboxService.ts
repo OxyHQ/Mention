@@ -66,19 +66,9 @@ export type EngagementOutboxKind = (typeof engagementOutbox.$inferSelect)['kind'
 export type EngagementOutboxEffect = (typeof ENGAGEMENT_OUTBOX_EFFECTS)[number];
 
 /**
- * The vote value an event enqueued before Mention retired downvotes carries
- * across its transition (`1`, `-1`, or `null`). Nothing writes one any more; the
- * dispatcher reads it only to drain those rows.
- */
-export type EngagementVoteValue = 1 | -1;
-
-/** The kinds nothing enqueues any more: rows written before downvotes were retired drain. */
-type RetiredEngagementOutboxKind = 'post.downvote' | 'post.undownvote';
-
-/**
  * What a consumer needs to carry out one engagement transition.
  *
- * The eight leaves are real columns (`payload_*`), and this is the shape they
+ * The leaves are real columns (`payload_*`), and this is the shape they
  * are read back into. `postAuthorship` is NOT among them: it is reconstructible
  * from `post_authorships`, so the consumer reads those rows instead — the
  * notification fan-out uses the authorship as it stands at DELIVERY time, not as
@@ -89,8 +79,6 @@ export interface EngagementOutboxPayload {
   postId: string;
   relationshipId: string;
   federationActivityId?: string;
-  previousValue?: EngagementVoteValue | null;
-  value?: EngagementVoteValue | null;
 }
 
 export interface EngagementOutboxEvent {
@@ -109,10 +97,10 @@ export interface EngagementOutboxEvent {
 }
 
 export interface EnqueueEngagementEventInput {
-  kind: Exclude<EngagementOutboxKind, RetiredEngagementOutboxKind>;
+  kind: EngagementOutboxKind;
   relationshipId: string;
   revision: number;
-  payload: Omit<EngagementOutboxPayload, 'previousValue' | 'value'>;
+  payload: EngagementOutboxPayload;
 }
 
 /**
@@ -128,8 +116,6 @@ const EVENT_COLUMNS = {
   payloadPostId: engagementOutbox.payloadPostId,
   payloadRelationshipId: engagementOutbox.payloadRelationshipId,
   payloadFederationActivityId: engagementOutbox.payloadFederationActivityId,
-  payloadPreviousValue: engagementOutbox.payloadPreviousValue,
-  payloadValue: engagementOutbox.payloadValue,
   attempts: engagementOutbox.attempts,
   availableAt: engagementOutbox.availableAt,
   leaseOwner: engagementOutbox.leaseOwner,
@@ -140,20 +126,6 @@ const EVENT_COLUMNS = {
 } as const;
 
 type EventRow = SelectedRow<typeof EVENT_COLUMNS>;
-
-/**
- * Narrow a stored vote to the closed set the payload declares.
- *
- * TOTAL rather than throwing: `engagement_outbox_values_check` already forbids
- * anything but `1`, `-1` and NULL, so a third value is unreachable — and adding
- * a throw here would put a new failure path in front of a dispatcher whose whole
- * job is to be resilient.
- */
-function voteValue(value: number | null): EngagementVoteValue | null {
-  if (value === 1) return 1;
-  if (value === -1) return -1;
-  return null;
-}
 
 function toEvent(row: EventRow): EngagementOutboxEvent {
   return {
@@ -166,8 +138,6 @@ function toEvent(row: EventRow): EngagementOutboxEvent {
       relationshipId: row.payloadRelationshipId,
       // Drizzle hands back `null` for an empty column, and its consumer is typed `string | undefined`.
       federationActivityId: row.payloadFederationActivityId ?? undefined,
-      previousValue: voteValue(row.payloadPreviousValue),
-      value: voteValue(row.payloadValue),
     },
     attempts: row.attempts,
     availableAt: row.availableAt,

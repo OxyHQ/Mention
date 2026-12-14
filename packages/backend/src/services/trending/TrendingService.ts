@@ -350,8 +350,8 @@ export class TrendingService {
   ): Promise<TrendingAnswer> {
     // The reader's languages are part of the cache IDENTITY, not of a per-user
     // personalization: the route takes them as a query parameter precisely so
-    // this stays a public, shared, CDN-cacheable read. The set is normalized and
-    // sorted by the caller, so `es,en` and `en,es` are one entry rather than two.
+    // this stays a public, shared, CDN-cacheable read. The normalized order
+    // matters: es,en and en,es may have different leaders and labels.
     const languageKey = languages.length > 0 ? languages.join(',') : 'any';
     const cacheKey = `trending:latest:${limit}:${type || 'all'}:${languageKey}:${region ?? 'any'}`;
     const redis = getRedisClient();

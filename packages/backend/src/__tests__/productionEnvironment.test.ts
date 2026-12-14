@@ -25,7 +25,6 @@ describe('the environment the backend reads', () => {
         'FEDERATION_MOVED_TO_DOMAIN',
         'FIREBASE_SERVICE_ACCOUNT_BASE64',
         'GIF_MEDIA_PROXY_SECRET',
-        'INDEXNOW_KEY',
         'IP_HASH_SALT',
         'KLIPY_APP_KEY',
         'MENTION_API_ORIGIN',

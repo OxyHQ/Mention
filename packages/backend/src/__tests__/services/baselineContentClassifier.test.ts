@@ -570,6 +570,16 @@ describe('RuleBasedTopicClassifier (direct)', () => {
     expect(classify('Usó sus tenis en Wimbledon')).toEqual(['sports', 'tennis']);
   });
 
+  it('keeps Spanish scientific specialities connected to their parent and separate from siblings', () => {
+    for (const [text, child] of [
+      ['Mecánica cuántica y física de partículas', 'physics'],
+      ['Biología molecular y secuenciación del genoma', 'biology'],
+      ['Un nuevo exoplaneta en el observatorio astronómico', 'astronomy'],
+    ]) {
+      expect(classifier.classify({ text, hashtagsNorm: [] })).toEqual(['science', child]);
+    }
+  });
+
   it('matches the exhaustive Unicode rules in taxonomy order for every term and overlapping phrase', () => {
     const rules = [
       ...KEYWORD_TOPIC_RULES,

@@ -106,7 +106,7 @@ In order (the order is what each step reads before another deletes it):
    memberships go with them by foreign key. **Other people's boosts** of these
    posts go too (a boost is an empty card that only renders its original).
 3. **The actor** is sent a `Delete`.
-4. **Engagement**: likes (and any downvote stored before Mention retired them), saves, poll votes, feed telemetry, and
+4. **Engagement**: likes, saves, poll votes, feed telemetry, and
    the account's place in other posts' reply-avatar strips (recomputed from the
    surviving replies).
 5. **Everything keyed on the account**: private Deck workspace (panel settings,

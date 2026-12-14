@@ -17,11 +17,8 @@ export const MAX_SOCIAL_POSTS = 200;
  * consent. A post's own likers list does not use this: who liked a post is
  * public on that post (`controllers/posts/engagementLists.ts`).
  */
-export function publicPositiveLikeSql(): SQL {
-  return and(
-    eq(likes.value, 1),
-    sql`exists (select 1 from ${userSettings} where ${userSettings.oxyUserId} = ${likes.userId} and ${userSettings.privacyShowLikes} = true)`,
-  ) as SQL;
+export function publicLikeSql(): SQL {
+  return sql`exists (select 1 from ${userSettings} where ${userSettings.oxyUserId} = ${likes.userId} and ${userSettings.privacyShowLikes} = true)`;
 }
 
 export function eligibleSocialActors(ctx: FeedEngineContext): string[] {
@@ -45,7 +42,7 @@ export function networkEngagementExistsSql(actorIds: string[], since: Date, asOf
   if (!actorIds.length) return sql`false`;
   return sql`${posts.id} in (
     select ${likes.postId} from ${likes}
-      where ${inArray(likes.userId, actorIds)} and ${publicPositiveLikeSql()}
+      where ${inArray(likes.userId, actorIds)} and ${publicLikeSql()}
       and ${likes.createdAt} >= ${since.toISOString()} and ${likes.createdAt} <= ${asOf.toISOString()}
     union
     select social_boost.repost_of from posts social_boost
@@ -111,7 +108,7 @@ async function attachCurrentSocialFeedContext(
       and(
         inArray(likes.postId, postIds),
         inArray(likes.userId, actorIds),
-        publicPositiveLikeSql(),
+        publicLikeSql(),
         gte(likes.createdAt, since),
         lte(likes.createdAt, asOf),
         eq(posts.status, 'published'),

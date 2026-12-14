@@ -23,7 +23,8 @@ public let PUBLICATION_AVATAR_SIZE = 96.0
 public let PUBLICATION_AVATAR_RING = 3.0
 
 public struct PublicationHeader: View {
-  var avatarUri: String? = none
+  /// The account's avatar (`personFace`), the same picture or letter as its posts.
+  var face: PersonFace = PersonFace()
   let name: String
   let handle: String
   /// Oxy's Ethos percentage, valid: the trust seal inline beside the account's marker.
@@ -43,8 +44,7 @@ public struct PublicationHeader: View {
     // The avatar, then the name 12 under it and the lines under the name 4 apart.
     VStack(alignment: .center, spacing: .md) {
       ProfileAvatar(
-        avatarUri: avatarUri,
-        name: name,
+        face: face,
         size: PUBLICATION_AVATAR_SIZE,
         ring: PUBLICATION_AVATAR_RING,
         onPress: onAvatarPress,
@@ -111,7 +111,7 @@ public struct PublicationSummary: View {
       // The masthead and its controls, 16 apart, and 16 under them.
       VStack(alignment: .center, spacing: .lg) {
         PublicationHeader(
-          avatarUri: avatarImageURL(user.avatar),
+          face: profileFace(user),
           name: profileDisplayName(user.name, user.username),
           handle: user.username,
           trustScore: asTrustScore(user.trustScore),

@@ -134,7 +134,7 @@ struct ItemHead {
   let socialLabel: String?
   let chip: LaneSummary?
   let closed: Bool
-  let cluster: [String]
+  let cluster: [PersonFace]
 }
 
 /// One post's row: what PostItem draws for a post, a repost, a quote or a reply, in its place in a
@@ -447,7 +447,7 @@ public struct PostItem: View, Equatable {
       }
       ThreadHead(
         avatar: PostHeaderAvatar(
-          avatar: row.author.avatar ?? "",
+          face: row.author.face,
           cluster: head.cluster,
           collaborative: row.byline.count > 1,
           preview: row.author.handle,
@@ -699,7 +699,6 @@ public struct PostItem: View, Equatable {
     let reposter = repostedBy ?? row.reposter
     let cluster = itemCluster(
       row.byline,
-      author: row.author.avatar,
       reposter: repostPlacement == .headOnly ? none : reposter,
     )
     let repostLine = reposter != none && repostPlacement != .shownAbove
@@ -743,7 +742,9 @@ public struct PostItem: View, Equatable {
           // warning and the body, `HEADER_CONTENT_GAP` apart.
           VStack(alignment: .leading, spacing: .xs) {
             HStack(alignment: .center, spacing: .sm) {
-              ProfileHoverCard(username: row.author.handle) { Avatar(row.author.avatar ?? "").size(.xs) }
+              ProfileHoverCard(username: row.author.handle) {
+                Avatar(row.author.face.source ?? "", { name: row.author.face.name }).size(.xs)
+              }
               nameLine(row, head, compact: true).grow()
               menu()
             }

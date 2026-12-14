@@ -190,7 +190,7 @@ function receivedEngagement(
     received as (
       select 'like' as kind, ${likes.createdAt} as at
       from ${likes} join owned on owned.post_id = ${likes.postId}
-      where ${likes.value} = 1 and ${likes.provenance} is null
+      where ${likes.provenance} is null
         and ${likes.userId} <> ${subjectId}
         and ${likes.createdAt} >= ${from}::timestamptz
       union all

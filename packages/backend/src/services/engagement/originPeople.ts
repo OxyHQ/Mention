@@ -93,7 +93,7 @@ async function listedLocally(
     const rows = await getDb()
       .select({ userId: likes.userId })
       .from(likes)
-      .where(and(inArray(likes.userId, userIds), eq(likes.postId, postId), eq(likes.value, 1)));
+      .where(and(inArray(likes.userId, userIds), eq(likes.postId, postId)));
     return new Set(rows.map((row) => row.userId));
   }
   // The rows `GET /posts/:id/reposts` lists.

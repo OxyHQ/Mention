@@ -48,6 +48,7 @@ import { federateAsResolvedActor } from '../connectors/outboundFederation';
 import { operatedAccountSettingsRateLimiter } from '../middleware/security';
 import { logger } from '../utils/logger';
 import { removePersonFromTrends } from '../services/trending/trendPeopleRemoval';
+import { queueProfileForIndexNow } from '../services/webshell/indexNow';
 import { scheduleAuthorPostPagePurge } from '../services/webshell/postPageEdgePurge';
 
 const router = Router();
@@ -352,6 +353,7 @@ router.put(
       if (layout === null) unset.profileLayout = '';
       else if (layout !== undefined) set.profileLayout = layout;
       const record = await updateUserSettings(targetUserId, { set, unset });
+      queueProfileForIndexNow(targetUserId);
 
       return sendSuccessResponse(res, 200, {
         // Only a channel has a byline; another kind's answer carries none.
@@ -814,6 +816,8 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
     if (typeof profileVisibility === 'string' && profileVisibility !== 'public') {
       await scheduleAuthorPostPagePurge(oxyUserId);
     }
+
+    queueProfileForIndexNow(oxyUserId);
 
     if (bannerChanged) {
       federateAsResolvedActor(oxyUserId, 'actor update', (username) => ({

@@ -1510,15 +1510,50 @@
     {
       "idx": 215,
       "version": "7",
-      "when": 1797239645831,
-      "tag": "0215_gold_ethos_check",
+      "when": 1797243636833,
+      "tag": "0215_delete_stored_downvotes",
       "breakpoints": true
     },
     {
       "idx": 216,
       "version": "7",
-      "when": 1797239648166,
-      "tag": "0216_backfill_gold_ethos_check",
+      "when": 1797243638664,
+      "tag": "0216_drop_downvote_outbox",
+      "breakpoints": true
+    },
+    {
+      "idx": 217,
+      "version": "7",
+      "when": 1797243640427,
+      "tag": "0217_drop_like_value",
+      "breakpoints": true
+    },
+    {
+      "idx": 218,
+      "version": "7",
+      "when": 1797243642192,
+      "tag": "0218_drop_posts_downvotes_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 219,
+      "version": "7",
+      "when": 1797243644060,
+      "tag": "0219_validate_engagement_outbox_kind_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1797246637377,
+      "tag": "0220_gold_ethos_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1797246639869,
+      "tag": "0221_backfill_gold_ethos_check",
       "breakpoints": true
     }
   ]

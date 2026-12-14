@@ -235,10 +235,7 @@ async function countersOf(postId: string) {
 
 /** The `likes` rows for one post — the authority the counter merely projects. */
 async function likeRowsFor(postId: string) {
-  return getDb()
-    .select({ userId: likes.userId, value: likes.value })
-    .from(likes)
-    .where(eq(likes.postId, postId));
+  return getDb().select({ userId: likes.userId }).from(likes).where(eq(likes.postId, postId));
 }
 
 /** Marks the actor read the Oxy double makes, so it is told apart from Mention's own fetches. */
@@ -1010,7 +1007,7 @@ describe('federationService.processInboxActivity → handleLike', () => {
 
     // The RECORD is the authority — a federated like is a native `likes` row,
     // listable exactly like a local one.
-    expect(await likeRowsFor(postId)).toEqual([{ userId: scope.user('bob'), value: 1 }]);
+    expect(await likeRowsFor(postId)).toEqual([{ userId: scope.user('bob') }]);
     // …and the denormalized counter moved by exactly one, not by "some".
     expect((await countersOf(postId))?.likes).toBe(1);
   });

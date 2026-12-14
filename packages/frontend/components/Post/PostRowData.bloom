@@ -61,9 +61,18 @@ public struct ItemAuthor: Equatable {
   public var kind: String? = none
   /// Oxy's Ethos percentage as the server sent it (`PostUser.trustScore`): the trust seal.
   public var trustScore: Double? = none
+
+  /// The avatar as every surface draws this person (`PersonFace`): the picture, else the letter of the name, else of the handle.
+  public var face: PersonFace { personFace(avatar: avatar, name: named ? name : none, handle: handle) }
 }
 
-func itemAuthor(_ user: PostUser) -> ItemAuthor {
+/// A post's user as every surface draws their avatar (`PersonFace`), from the name a row shows them by.
+func postUserFace(_ user: PostUser) -> PersonFace {
+  personFace(avatar: user.avatar, name: postUserOwnName(user), handle: user.username)
+}
+
+/// A post's author as its row draws them: the name line and the avatar (`face`).
+public func itemAuthor(_ user: PostUser) -> ItemAuthor {
   let federated = user.isFederated ?? false
   return ItemAuthor(
     id: user.id,
@@ -544,10 +553,10 @@ struct ItemData: Equatable {
 struct ItemByline: Equatable {
   let name: String
   let user: PostUser
-  var avatar: String? = none
+  var face: PersonFace = PersonFace()
 
   static func == (a: Self, b: Self) -> Bool {
-    a.name == b.name && a.user.id == b.user.id && a.avatar == b.avatar
+    a.name == b.name && a.user.id == b.user.id && a.face == b.face
   }
 }
 
@@ -584,13 +593,13 @@ func itemAuthorUser(_ a: HydratedAuthor) -> PostUser {
 /// The avatar cluster in the solo avatar's place (PostHeader's `clusterMembers`): the authors, and a
 /// reposter who is one of them leads; a reposter who is not joins a solo author behind them. Fewer
 /// than two: the solo avatar (empty).
-func itemCluster(_ byline: [ItemByline], author: String?, reposter: PostUser?) -> [String] {
-  var members: [String] = byline.map { $0.avatar ?? "" }
+func itemCluster(_ byline: [ItemByline], reposter: PostUser?) -> [PersonFace] {
+  var members: [PersonFace] = byline.map { $0.face }
   if let by = reposter {
-    let avatar = avatarImageURL(by.avatar) ?? ""
+    let avatar = postUserFace(by)
     if let at = byline.firstIndex(where: { $0.user.id == by.id }) {
       if at > 0 {
-        var led: [String] = [members[at]]
+        var led: [PersonFace] = [members[at]]
         for (i, m) in members.enumerated() { if i != at { led = led + [m] } }
         members = led
       }
@@ -667,7 +676,7 @@ func itemData(
     ItemByline(
       name: itemBylineName(a),
       user: itemAuthorUser(a),
-      avatar: avatarImageURL(a.avatar),
+      face: postUserFace(itemAuthorUser(a)),
     )
   }
   row.bylineWriter = shown.authors.contains { $0.role == .writer }

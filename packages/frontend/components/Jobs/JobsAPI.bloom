@@ -6,6 +6,7 @@
 // answers are read field by field: one entry the reader cannot read is left out, never the page. The same file on the web and on
 // Android.
 
+import Core
 import MentionTypes
 
 /// One request to Mention's API: its verb, its path, its query and its JSON body.
@@ -470,7 +471,11 @@ public struct JobEmployer: Identifiable, Equatable {
   public var kind: String = ""
   public var username: String = ""
   public var name: String = ""
+  /// An Oxy file id or an address, as Oxy holds it.
   public var avatar: String? = none
+
+  /// The account's avatar as every surface draws it (`PersonFace`).
+  public var face: PersonFace { personFace(avatar: avatar, name: name, handle: username) }
 }
 
 /// The accounts `GET /accounts` lists on Oxy (`accounts.list()`), every kind.

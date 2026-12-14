@@ -434,7 +434,7 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     disposition: 'delete-row',
     phase: 'engagement',
     why:
-      "The account's likes, and the downvotes it stored before they were retired. Each batch is deleted and the like counters on the " +
+      "The account's likes. Each batch is deleted and the like counters on the " +
       'surviving posts are decremented by exactly what was deleted, in ONE statement, so a crash between ' +
       'the two cannot double-count on a retry. The counts become anonymous totals.',
   },

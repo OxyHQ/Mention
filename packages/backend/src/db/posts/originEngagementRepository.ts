@@ -20,7 +20,7 @@
  *    after the lock);
  *  - a creator, in one transaction, first locks the post
  *    (`select … from posts … for no key update`), then in a LATER statement
- *    counts the rows with `value = 1` and `provenance` NULL and inserts.
+ *    counts the rows with `provenance` NULL and inserts.
  *
  * Whoever takes the lock second sees what the first committed. The order is always
  * `posts` before this table, which the cascade of a post deletion follows too, so
@@ -53,8 +53,8 @@ import { typeIsRepost } from '../../utils/repostType';
 import { inDeadlockRetriedTransaction } from './postCounters';
 
 /** Whether one `likes` row is counted in `local_likes`: a like made on Mention. */
-export function isLocalLike(row: { value: number; provenance: string | null }): boolean {
-  return row.value === 1 && row.provenance === null;
+export function isLocalLike(row: { provenance: string | null }): boolean {
+  return row.provenance === null;
 }
 
 /**
@@ -211,7 +211,6 @@ export const MIRRORED_LIKES_MARKED_SINCE = new Date('2026-11-29T22:00:00.000Z');
 const mayBeMirrored = (postId: string) =>
   and(
     eq(likes.postId, postId),
-    eq(likes.value, 1),
     isNull(likes.provenance),
     lt(likes.updatedAt, MIRRORED_LIKES_MARKED_SINCE),
   );
@@ -271,7 +270,6 @@ export async function readLocalEngagersBefore(input: {
         );
   const liked = and(
     eq(likes.postId, postId),
-    eq(likes.value, 1),
     isNull(likes.provenance),
     lte(likes.updatedAt, before),
     excluding.length === 0 ? undefined : notInArray(likes.userId, [...excluding]),
@@ -384,7 +382,7 @@ export async function createOriginRow(
     const [local] = await tx
       .select({ count: sql<number>`count(*)::int` })
       .from(likes)
-      .where(and(eq(likes.postId, write.postId), eq(likes.value, 1), isNull(likes.provenance)));
+      .where(and(eq(likes.postId, write.postId), isNull(likes.provenance)));
     const { counts, included } = write;
     await tx
       .insert(postOriginEngagement)

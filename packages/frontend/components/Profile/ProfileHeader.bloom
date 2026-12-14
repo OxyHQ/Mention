@@ -8,6 +8,7 @@
 // The screen gives it values and actions: whether the account is live and the menu as a view. The follow is
 // `ProfileViewerControls` (Oxy's follow button).
 
+import Core
 import CoverHeader
 
 /// The banner band's height (`PROFILE_BANNER_HEIGHT`).
@@ -53,27 +54,17 @@ public func profileTabsOffset(_ summaryHeight: Double) -> Double {
 /// The live avatar's diameter (`LiveAvatar size={90}`): the avatar's own size, inside its ring.
 let profileAvatarSizes = defineTokens({ avatarSize: { live: 90 } })
 
-/// The avatar in its gap: the picture, or the account's initials disc without one, on the muted fill,
-/// centred in its `size` box (90 on a person's profile, a channel's 96) with `ring` of room round it,
-/// drawn in nothing: over a banner the banner's cutout makes the gap.
+/// The avatar in its gap: Bloom's `Avatar` drawn from the person's `PersonFace`, as their posts, the hover card and every
+/// list draw them (their picture, or their letter when they have none), centred in its `size` box (90 on a person's profile,
+/// a channel's 96) with `ring` of room round it, drawn in nothing: over a banner the banner's cutout makes the gap.
 struct ProfileAvatarDisc: View {
-  var avatarUri: String? = none
-  /// The initials disc's name when there is no picture.
-  var name: String = ""
+  var face: PersonFace = PersonFace()
   var size: Double = PROFILE_AVATAR_SIZE
   var ring: Double = PROFILE_AVATAR_RING
 
   var body: some View {
     ZStack {
-      if let uri = avatarUri {
-        Image(uri)
-        .contentFit(.cover)
-        .frame(width: size - ring * 2, height: size - ring * 2)
-        .background(.mutedFill)
-        .corner(.full)
-      } else {
-        Avatar("", { name: name }).frame(width: size - ring * 2, height: size - ring * 2).corner(.full)
-      }
+      Avatar(face.source ?? "", { name: face.name }).size(size - ring * 2)
     }
     .alignment(.center)
     .frame(width: size, height: size)
@@ -84,13 +75,12 @@ struct ProfileAvatarDisc: View {
 /// size (`ZoomableAvatar`: the same viewer a post's pictures open, `cornerRadius="circle"`), its large rendition over the
 /// resting one; with no picture it takes no press and is drawn as it is, never faded as a disabled control.
 public struct ProfileAvatar: View {
-  var avatarUri: String? = none
-  /// The rendition the viewer opens (ZoomableAvatar's `zoomUri`, the 2048 one); none: `avatarUri`.
+  /// The person's avatar (`personFace`): their picture, or their letter.
+  var face: PersonFace = PersonFace()
+  /// The rendition the viewer opens (ZoomableAvatar's `zoomUri`, the 2048 one); none: the face's picture.
   var zoomUri: String? = none
   /// The profile's public address, what the viewer's Share hands on (`galleryProfilePermalink`).
   var shareUrl: String? = none
-  /// The initials disc's name when there is no picture.
-  var name: String = ""
   var size: Double = PROFILE_AVATAR_SIZE
   var ring: Double = PROFILE_AVATAR_RING
   /// A press of the host's own in place of the viewer.
@@ -100,9 +90,9 @@ public struct ProfileAvatar: View {
 
   var body: some View {
     if let open = onPress {
-      ProfileAvatarDisc(avatarUri: avatarUri, name: name, size: size, ring: ring).onPress { open() }
-    } else if let picture = avatarUri {
-      ProfileAvatarDisc(avatarUri: avatarUri, name: name, size: size, ring: ring)
+      ProfileAvatarDisc(face: face, size: size, ring: ring).onPress { open() }
+    } else if let picture = face.source {
+      ProfileAvatarDisc(face: face, size: size, ring: ring)
       .onPress { viewing = true }
       .fullScreenCover(
         $viewing,
@@ -112,18 +102,18 @@ public struct ProfileAvatar: View {
         .mediaCorner(.full),
       )
     } else {
-      ProfileAvatarDisc(avatarUri: avatarUri, name: name, size: size, ring: ring)
+      ProfileAvatarDisc(face: face, size: size, ring: ring)
     }
   }
 }
 
 /// The header row: the avatar at the start, the controls at the end, their bottoms aligned.
 public struct ProfileHeader: View {
-  var avatarUri: String? = none
+  /// The account's avatar (`personFace`), the same picture or letter as its posts.
+  var face: PersonFace = PersonFace()
   /// The avatar's rendition the media viewer opens, and the profile's address its Share hands on (`ZoomableAvatar`).
   var avatarZoomUri: String? = none
   var shareUrl: String? = none
-  var name: String = ""
   /// The profile is the reader's (`isOwnProfile`).
   let isOwnProfile: Bool
   /// The reader is looking at it as themselves (`currentUsername == username`): the owner's
@@ -173,10 +163,9 @@ public struct ProfileHeader: View {
           )
         } else {
           ProfileAvatar(
-            avatarUri: avatarUri,
+            face: face,
             zoomUri: avatarZoomUri,
             shareUrl: shareUrl,
-            name: name,
             onPress: onAvatarPress,
           )
           .scrollLinked(

@@ -153,7 +153,7 @@ export async function handleEngagementOutboxEvent(
   context: EngagementOutboxHandlerContext = UNTRACKED,
   now: Date = new Date(),
 ): Promise<void> {
-  const { actorOxyUserId, postId, previousValue } = event.payload;
+  const { actorOxyUserId, postId } = event.payload;
 
   switch (event.kind) {
     case 'post.like':
@@ -191,23 +191,6 @@ export async function handleEngagementOutboxEvent(
           run: () => deliverFederatedLike(event, 'post.unlike'),
         },
       ]);
-      return;
-
-    // Mention has no downvote any more and enqueues neither kind; this drains
-    // the rows enqueued before it was retired. Switching from a like must
-    // still durably retract the prior ActivityPub Like.
-    case 'post.downvote':
-      if (previousValue === 1) {
-        await runEffects(event, context, [
-          {
-            name: 'federation',
-            run: () => deliverFederatedLike(event, 'post.unlike'),
-          },
-        ]);
-      }
-      return;
-
-    case 'post.undownvote':
       return;
 
     // A save is private and has no cross-network side effect. Saves are no

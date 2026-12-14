@@ -32,8 +32,7 @@ async function inBatches(
 
 /**
  * `likes` → `stats_likes_count`, and for the likes made on Mention
- * `post_origin_engagement.local_likes`. A downvote stored before they were
- * retired is deleted with the rest and counted nowhere.
+ * `post_origin_engagement.local_likes`.
  *
  * `local_likes` is moved by a second statement, after the first holds the posts'
  * rows: a CTE would read the snapshot from before it waited for them, and miss a
@@ -49,11 +48,11 @@ export function removeAccountLikes(oxyUserId: string, batchSize: number): Promis
         with gone as (
           delete from ${likes}
           where id in (select id from ${likes} where user_id = ${oxyUserId} limit ${batchSize})
-          returning post_id, value, provenance
+          returning post_id, provenance
         ), agg as (
           select post_id,
-                 count(*) filter (where value = 1)::int as up,
-                 count(*) filter (where value = 1 and provenance is null)::int as local
+                 count(*)::int as up,
+                 count(*) filter (where provenance is null)::int as local
           from gone group by post_id
         ), repaired as (
           update ${posts}

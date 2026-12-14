@@ -224,7 +224,7 @@ async function createPosts(authors: readonly string[], overrides: Partial<PostRe
 
 /** An up-vote by the viewer, optionally stamped with the surface it came from. */
 async function likePost(postId: string, source?: string): Promise<void> {
-  await db.insert(likes).values({ userId: VIEWER, postId, value: 1, source: source ?? null });
+  await db.insert(likes).values({ userId: VIEWER, postId, source: source ?? null });
 }
 
 async function followHashtag(tag: string): Promise<void> {

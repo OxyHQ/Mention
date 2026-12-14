@@ -20,13 +20,6 @@
  * withdrawn here moves `included_likes` instead, so the shown count moves by one.
  * The origin's own totals in that row are never written here.
  *
- * ## The downvotes stored before they were retired
- *
- * Mention has no downvote. A `likes` row with `value: -1` is one stored before
- * it was retired: nothing writes one, nothing counts it, and the reader who made
- * it sees the post as not liked. Liking that post turns the row into the like;
- * an unlike leaves it as it is.
- *
  * ## Isolation: READ COMMITTED, deliberately
  *
  * Not REPEATABLE READ, because it would be strictly worse here: two viewers
@@ -137,7 +130,8 @@ const MAX_RELATIONSHIP_RACE_RETRIES = 3;
  * violation the day somebody removed the conflict clause.
  */
 async function inIdempotentTransaction<T>(operation: (tx: Transaction) => Promise<T>): Promise<T> {
-  for (let attempt = 1; attempt <= MAX_RELATIONSHIP_RACE_RETRIES; attempt += 1) {
+  // No loop condition: every attempt either returns or throws, the last one included.
+  for (let attempt = 1; ; attempt += 1) {
     try {
       return await getDb().transaction(operation);
     } catch (error) {
@@ -149,12 +143,11 @@ async function inIdempotentTransaction<T>(operation: (tx: Transaction) => Promis
       }
     }
   }
-  throw new Error('Unreachable engagement transaction retry state');
 }
 
 /** A like the origin's total holds too: mirrored from it, not made here. */
-function isMirroredLike(row: { value: number; provenance: string | null }): boolean {
-  return row.value === 1 && row.provenance === 'origin';
+function isMirroredLike(row: { provenance: string | null }): boolean {
+  return row.provenance === 'origin';
 }
 
 /**
@@ -303,52 +296,13 @@ export async function likePostCommand(input: {
 }): Promise<LikeCommandResult> {
   return inIdempotentTransaction(async (tx) => {
     const currentPost = await loadPost(input.postId, tx);
-    // Locked, so a concurrent like of the same row waits and reads this one's
-    // result: two of them turning the same stored downvote would count twice.
     const [existing] = await tx
-      .select({
-        id: likes.id,
-        value: likes.value,
-        revision: likes.revision,
-        provenance: likes.provenance,
-      })
+      .select({ id: likes.id })
       .from(likes)
       .where(and(eq(likes.userId, input.userId), eq(likes.postId, input.postId)))
-      .limit(1)
-      .for('no key update');
-
-    if (existing?.value === 1) {
-      return { changed: false, likeId: existing.id, post: currentPost };
-    }
-
+      .limit(1);
     if (existing) {
-      // A downvote stored before they were retired becomes the like.
-      // Legacy rows start at zero and receive revision 1 on their next
-      // transition, which is why the CHECK is `>= 0` rather than `>= 1`.
-      const revision = Math.max(0, existing.revision) + 1;
-      await tx
-        .update(likes)
-        .set({
-          value: 1,
-          revision,
-          provenance: null,
-          ...(input.source ? { source: input.source } : {}),
-        })
-        .where(eq(likes.id, existing.id));
-      const post = await updateCounters(input.postId, tx, { likes: 1 });
-      await moveOriginLocalLikes([{ postId: input.postId, delta: 1 }], tx);
-      const outboxEventId = await enqueuePostEngagementEvent(
-        {
-          kind: 'post.like',
-          relationshipId: existing.id,
-          revision,
-          actorOxyUserId: input.userId,
-          postId: input.postId,
-          post,
-        },
-        tx,
-      );
-      return { changed: true, likeId: existing.id, outboxEventId, post };
+      return { changed: false, likeId: existing.id, post: currentPost };
     }
 
     const [created] = await tx
@@ -356,7 +310,6 @@ export async function likePostCommand(input: {
       .values({
         userId: input.userId,
         postId: input.postId,
-        value: 1,
         revision: 1,
         ...(input.source ? { source: input.source } : {}),
       })
@@ -385,7 +338,7 @@ export async function likePostCommand(input: {
   });
 }
 
-/** The like taken back. A downvote stored before they were retired is not a like, and stays. */
+/** The like taken back. */
 export async function unlikePostCommand(input: {
   userId: string;
   postId: string;
@@ -394,15 +347,8 @@ export async function unlikePostCommand(input: {
     const currentPost = await loadPost(input.postId, tx);
     const [existing] = await tx
       .delete(likes)
-      .where(
-        and(eq(likes.userId, input.userId), eq(likes.postId, input.postId), eq(likes.value, 1)),
-      )
-      .returning({
-        id: likes.id,
-        value: likes.value,
-        revision: likes.revision,
-        provenance: likes.provenance,
-      });
+      .where(and(eq(likes.userId, input.userId), eq(likes.postId, input.postId)))
+      .returning({ id: likes.id, revision: likes.revision, provenance: likes.provenance });
     if (!existing) {
       return { changed: false, post: currentPost };
     }
@@ -470,7 +416,6 @@ export async function materializeEngagementRelationship(input: {
               ...(input.relationshipId ? { id: input.relationshipId } : {}),
               userId: input.userId,
               postId: input.postId,
-              value: 1,
               revision: 1,
               provenance: 'origin',
             })
@@ -527,12 +472,9 @@ export async function materializeEngagementTombstone(input: {
           input.relationshipId ? eq(likes.id, input.relationshipId) : undefined,
           input.postId ? eq(likes.postId, input.postId) : undefined,
           eq(likes.userId, input.userId),
-          // A retracted Like only ever removes a like; a downvote stored before
-          // they were retired is not one and must not be removed by one.
-          eq(likes.value, 1),
         ),
       )
-      .returning({ postId: likes.postId, value: likes.value, provenance: likes.provenance });
+      .returning({ postId: likes.postId, provenance: likes.provenance });
     if (!like) return { changed: false };
     await updateCounters(like.postId, tx, { likes: -1 });
     // A retraction can match a vote made here (the same account on both sides).

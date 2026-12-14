@@ -94,7 +94,10 @@ function recentMedia(ctx: FeedEngineContext, limit: number) {
 type VideoHint = { id: string | null; languages: string[] | null; translated: string[] | null };
 const inventory = new LocalTtlCache<VideoHint[] | null>({
   maxEntries: 4,
-  ttlMs: 60000,
+  // A refresh can take seconds on a cold storage cache. Live SQL checks
+  // eligibility and the newest 128 rows even during a refresh.
+  refreshAfterMs: 60_000,
+  ttlMs: 120_000,
   negativeTtlMs: 5000,
 });
 const overflow = 1000;

@@ -1,8 +1,4 @@
-import {
-  publicPositiveLikeSql,
-  MAX_SOCIAL_ACTORS,
-  MAX_SOCIAL_POSTS,
-} from '../feed/socialFeedEvidence';
+import { publicLikeSql, MAX_SOCIAL_ACTORS, MAX_SOCIAL_POSTS } from '../feed/socialFeedEvidence';
 import { and, eq, inArray, gte, lte } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { likes } from '../../db/schema/engagement';
@@ -69,7 +65,7 @@ export async function getNetworkEngagerCounts(
           and(
             inArray(likes.postId, boundedPostIds),
             inArray(likes.userId, boundedEngagers),
-            publicPositiveLikeSql(),
+            publicLikeSql(),
             window ? gte(likes.createdAt, window.since) : undefined,
             window ? lte(likes.createdAt, window.asOf) : undefined,
           ),

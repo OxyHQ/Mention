@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { posts } from '../../db/schema/posts';
 import { CHRONO_DESC, findPostRecords, loadPostRecords } from '../../db/posts/postRepository';
 import { getDb } from '../../db/postgres';
@@ -702,11 +702,11 @@ export class UserPreferenceService {
       }
 
       // Postgres `likes` and `bookmarks`, where the engagement command service
-      // writes. A downvote stored before they were retired is not a like.
+      // writes.
       const likeRows = await getDb()
         .select({ postId: likesTable.postId })
         .from(likesTable)
-        .where(and(eq(likesTable.userId, userId), eq(likesTable.value, 1)));
+        .where(eq(likesTable.userId, userId));
       await this.recordInteractions(
         userId,
         likeRows.map((like) => ({ postId: like.postId, type: 'like' as const })),

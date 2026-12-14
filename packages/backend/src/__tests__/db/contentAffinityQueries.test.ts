@@ -204,14 +204,13 @@ describe('the reads batch 2 left split across two stores', () => {
       .values({
         userId: VIEWER,
         postId: older.id,
-        value: 1,
         source: 'for_you',
         createdAt: new Date(Date.now() - 60_000),
       })
       .returning({ id: likes.id });
     const [likeNew] = await db
       .insert(likes)
-      .values({ userId: VIEWER, postId: newer.id, value: 1, source: 'videos' })
+      .values({ userId: VIEWER, postId: newer.id, source: 'videos' })
       .returning({ id: likes.id });
     createdLikes.push(likeOld.id, likeNew.id);
 

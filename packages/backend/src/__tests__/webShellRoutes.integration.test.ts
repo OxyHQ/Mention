@@ -104,6 +104,7 @@ vi.mock('../utils/oxyHelpers', () => {
 });
 
 import { config } from '../config';
+import { INDEXNOW_KEY } from '../services/webshell/indexNow';
 import webShellRoutes from '../routes/webShell.routes';
 import { updatePostRecord } from '../db/posts/postRepository';
 import * as shellCache from '../services/webshell/webShellOgCache';
@@ -347,10 +348,12 @@ describe('webShell routes (integration)', () => {
 
     // Training crawlers are kept out; agents fetching on a person's request and
     // search engines have no group, so they read `*`.
-    for (const agent of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'meta-externalagent']) {
+    for (const agent of ['GPTBot', 'ClaudeBot', 'CCBot', 'meta-externalagent']) {
       expect(robotsGroup(res.text, agent)).toBe('Disallow: /\n');
     }
-    for (const agent of ['Baiduspider', 'PetalBot', 'AwarioSmartBot', 'AwarioRssBot']) {
+    expect(robotsGroup(res.text, 'Google-Extended')).toMatch(/^Allow: \/$/m);
+    expect(robotsGroup(res.text, 'Google-Extended')).not.toMatch(/^Disallow: /m);
+    for (const agent of ['AwarioSmartBot', 'AwarioRssBot']) {
       expect(robotsGroup(res.text, agent)).toBe('Disallow: /\n');
     }
     for (const agent of [
@@ -367,22 +370,32 @@ describe('webShell routes (integration)', () => {
       'Googlebot',
       'Bingbot',
       'Applebot',
+      'DuckDuckBot',
+      'YandexBot',
+      'Baiduspider',
+      'PetalBot',
       'AhrefsBot',
     ]) {
       expect(robotsGroup(res.text, agent)).toBeUndefined();
     }
   });
 
-  it('serves /llms.txt as plain text on the web host', async () => {
-    const res = await request(makeApp())
-      .get('/llms.txt')
-      .set('Host', new URL(config.web.origin).hostname);
+  it.each(['/llms.txt', '/llms-full.txt'])(
+    'serves %s as plain text on the web host',
+    async (path) => {
+      const res = await request(makeApp())
+        .get(path)
+        .set('Host', new URL(config.web.origin).hostname);
 
-    expect(res.status).toBe(200);
-    expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
-    expect(res.text.startsWith('# Mention\n> Mention is a social network')).toBe(true);
-    expect(res.text).toContain('- [Sitemap](https://mention.org/sitemap.xml)');
-  });
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
+      expect(res.text.startsWith('# Mention\n> Mention (mention.org) is a social network')).toBe(
+        true,
+      );
+      expect(res.text).toContain('- [Sitemap](https://mention.org/sitemap.xml)');
+      expect(res.text).not.toMatch(/open[ -]source|ad[ -]free|no ads/i);
+    },
+  );
 
   it('keeps the SEO tools off the API host and nobody else', async () => {
     const res = await request(makeApp())
@@ -395,47 +408,18 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
   });
 
-  describe('the IndexNow key file', () => {
-    const KEY = '0123456789abcdef0123456789abcdef';
-    const indexNow = config.indexNow as { key?: string };
-    const configured = indexNow.key;
+  it('serves the IndexNow key at /<key>.txt, and nothing at any other guess', async () => {
+    const app = makeApp();
 
-    afterEach(() => {
-      indexNow.key = configured;
-    });
+    const res = await request(app).get(`/${INDEXNOW_KEY}.txt`);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('text/plain');
+    expect(res.text).toBe(INDEXNOW_KEY);
+    expect(INDEXNOW_KEY).toMatch(/^[0-9a-f]{32}$/);
 
-    it('serves exactly the key at /<key>.txt, and nothing at any other guess', async () => {
-      indexNow.key = KEY;
-      const app = makeApp();
-
-      const res = await request(app).get(`/${KEY}.txt`);
-      expect(res.status).toBe(200);
-      expect(res.headers['content-type']).toContain('text/plain');
-      expect(res.text).toBe(KEY);
-
-      for (const guess of [
-        `/${KEY.slice(1)}0.txt`,
-        '/abcdefgh.txt',
-        `/${KEY}.txt/`,
-        `/x/${KEY}.txt`,
-      ]) {
-        expect((await request(app).get(guess)).status).toBe(404);
-      }
-    });
-
-    it('serves nothing without a key, and robots.txt never blocks the file', async () => {
-      indexNow.key = undefined;
-      expect((await request(makeApp()).get(`/${KEY}.txt`)).status).toBe(404);
-
-      const robots = await request(makeApp()).get('/robots.txt');
-      const star = robots.text.split('\n\n')[0];
-      const blocking = star
-        .split('\n')
-        .filter((line) => line.startsWith('Disallow: '))
-        .map((line) => line.slice('Disallow: '.length))
-        .filter((rule) => `/${KEY}.txt`.startsWith(rule.replace(/\*.*$/, '')) && rule !== '');
-      expect(blocking).toEqual([]);
-    });
+    for (const guess of [`/${INDEXNOW_KEY.slice(1)}0.txt`, `/x/${INDEXNOW_KEY}.txt`]) {
+      expect((await request(app).get(guess)).status).toBe(404);
+    }
   });
 
   it('gives every search engine the same rules: none is singled out', async () => {

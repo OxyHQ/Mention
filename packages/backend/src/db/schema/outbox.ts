@@ -18,10 +18,6 @@ import { posts } from './posts';
 export const ENGAGEMENT_OUTBOX_KINDS = [
   'post.like',
   'post.unlike',
-  // Enqueued by nothing since Mention retired downvotes; the rows written before
-  // drain, and expire within the retention window.
-  'post.downvote',
-  'post.undownvote',
   'post.save',
   'post.unsave',
 ] as const;
@@ -59,7 +55,7 @@ export const ENDORSEMENT_OUTBOX_STATUSES = ['pending', 'sent'] as const;
  *
  * ## The payload is COLUMNS, not jsonb
  *
- * `payload` is a nested object with eight named leaves — a known
+ * `payload` is a nested object with named leaves — a known
  * shape, so it is columns. The one exception is `postAuthorship`, an untyped
  * array: it is a SNAPSHOT of the post's authorship
  * at emit time, carried so a downstream consumer does not have to re-read a post
@@ -94,13 +90,6 @@ export const engagementOutbox = pgTable(
     payloadPostOwnerOxyUserId: text(),
     /** The AP activity id to Undo, for a federated engagement. */
     payloadFederationActivityId: text(),
-    /**
-     * The vote value before/after the transition (`1`, `-1`, or absent). NO
-     * LONGER WRITTEN since Mention retired downvotes: only the drain of a
-     * `post.downvote` enqueued before reads it.
-     */
-    payloadPreviousValue: integer(),
-    payloadValue: integer(),
 
     status: text({ enum: ENGAGEMENT_OUTBOX_STATUSES }).notNull().default('pending'),
     attempts: integer().notNull().default(0),
@@ -135,11 +124,6 @@ export const engagementOutbox = pgTable(
     ),
     check('engagement_outbox_revision_check', sql`${t.revision} >= 1`),
     check('engagement_outbox_attempts_check', sql`${t.attempts} >= 0`),
-    check(
-      'engagement_outbox_values_check',
-      sql`(${t.payloadPreviousValue} is null or ${t.payloadPreviousValue} in (1, -1))
-        and (${t.payloadValue} is null or ${t.payloadValue} in (1, -1))`,
-    ),
     // Pending work and expired claims are separate bounded scans.
     index('engagement_outbox_due_idx').on(t.status, t.availableAt, t.createdAt),
     index('engagement_outbox_lease_idx').on(t.status, t.leaseUntil, t.createdAt),

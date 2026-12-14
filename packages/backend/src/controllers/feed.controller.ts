@@ -93,6 +93,7 @@ import { recordRecentReplierForPost } from '../services/posts/PostRecentReplierS
 import { postCreationService } from '../services/posts/PostCreationService';
 import { trackBackgroundWork } from '../runtime/backgroundWork';
 import { UserPrivacyManager } from '../mtn/UserPrivacyManager';
+import { queuePostForIndexNow } from '../services/webshell/indexNow';
 import { purgePostPages } from '../services/webshell/postPageEdgePurge';
 import { atprotoConnector } from '../connectors/atproto/AtprotoConnector';
 import { profileViewerOf } from '../connectors/profileViewAdmission';
@@ -653,6 +654,7 @@ class FeedController {
       // This path stores through the repository directly, so it owes the
       // post-ingest enrichment itself (media metadata, link-card warm).
       enrichIngestedPosts([reply]);
+      queuePostForIndexNow(reply);
       // ...and the notifications: the parent's authors hear about the reply, and
       // everyone it @mentions about the mention. Detached and tracked exactly as
       // `POST /posts` does it — the replier is not waiting on other people's

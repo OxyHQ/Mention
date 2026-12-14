@@ -1175,7 +1175,7 @@ struct ProfileSummary: View {
         readerId: session.accountId ?? "",
         onLink: onLink,
       )
-    } placeholder: { ProfileAvatarDisc(avatarUri: avatarImageURL(user.avatar), name: profileDisplayName(user.name, user.username)) }
+    } placeholder: { ProfileAvatarDisc(face: profileFace(user)) }
   }
 
   var body: some View {
@@ -1191,10 +1191,9 @@ struct ProfileSummary: View {
       // The header and the summary, 6 apart (the TS header's `mb-1.5`).
       VStack(alignment: .leading, spacing: .xsPlus) {
         ProfileHeader(
-          avatarUri: avatarImageURL(user.avatar),
+          face: profileFace(user),
           avatarZoomUri: avatarZoomURL(user.avatar),
           shareUrl: user.username.isEmpty ? none : "\(mentionWebBase)\(profileBasePath(user.username))",
-          name: profileDisplayName(user.name, user.username),
           isOwnProfile: isOwnProfile,
           isSelf: isSelf,
           // Signed out, React Native draws no follow (the header's sign-in banner asks instead).
@@ -1205,8 +1204,8 @@ struct ProfileSummary: View {
           moreMenu: menu,
           account: user,
           liveAvatar: live.roomId(user.id) == none ? none : LiveAvatar(
-            uri: avatarImageURL(user.avatar),
-            name: profileDisplayName(user.name, user.username),
+            uri: profileFace(user).source,
+            name: profileFace(user).name,
             userId: user.id,
             size: profileAvatarSizes.avatarSize.live,
             onJoin: onJoinLive,

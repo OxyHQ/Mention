@@ -3,8 +3,8 @@
  * real `likes` rows that back it. The reply and repost counters, of every post,
  * are `repairPostCounters`.
  *
- * `posts.stats_likes_count` counts what Mention holds: one per `likes` row with
- * `value = 1`, whether the vote was made here or mirrored from the post's network
+ * `posts.stats_likes_count` counts what Mention holds: one per `likes` row,
+ * whether the like was made here or mirrored from the post's network
  * (`likes.provenance`). The network's own totals are not part of it. They live in
  * `post_origin_engagement`, which this script neither reads nor writes, so a run
  * cannot lower them; the count a reader is shown combines the two
@@ -44,14 +44,13 @@ const PAGE_SIZE = 500;
  *
  * `PostEngagementCommandService` writes `likes` to Postgres, and this read must
  * stay on the store the writer uses: this script does not merely READ, it writes
- * the counts onto live posts. `value: 1` is a like; a downvote stored before
- * they were retired is a real row and must NOT be counted here.
+ * the counts onto live posts.
  */
 async function countLikes(postIds: string[]): Promise<Map<string, number>> {
   const rows = await getDb()
     .select({ id: likes.postId, count: count() })
     .from(likes)
-    .where(and(inArray(likes.postId, postIds), eq(likes.value, 1)))
+    .where(inArray(likes.postId, postIds))
     .groupBy(likes.postId);
   return new Map(rows.map((row) => [row.id, row.count]));
 }

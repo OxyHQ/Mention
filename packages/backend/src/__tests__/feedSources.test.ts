@@ -478,6 +478,37 @@ describe('the topic source', () => {
     }
   });
 
+  it('checks the focus of classified lists and incidental details without dropping concerts or tags', async () => {
+    const make = async (text: string, topics = ['music']) =>
+      create({
+        createdAt: at(7200000),
+        content: { variants: [{ source: 'author', tag: 'es', text }] },
+        postClassification: { topics, languages: ['es'] },
+      });
+    const links = Array.from(
+      { length: 5 },
+      (_, i) => `- Documental ${i === 3 ? 'Hip hop' : 'Paisaje'}\nhttps://example.org/${i}`,
+    ).join('\n');
+    const list = await make('Una colección de documentales\n' + links, [
+      'movies',
+      'hip-hop',
+      'music',
+    ]);
+    const player = await make('He actualizado el reproductor de música en mi web');
+    const film = await make('La película destaca por su fotografía y música y su dirección');
+    const welcome = await make('Con flores y música de banda recibieron a la delegación');
+    const release = await make('Actualicé el reproductor de música para el nuevo concierto');
+    const author = await make('Acabo de publicar la partitura de mi última obra', []);
+    const tagged = await make('Mi reproductor de música #Música');
+    const scope = { viewerBaseLanguages: ['es', 'pt', 'ca'] };
+    const read = async (slug: string) => idsOf(await topicSource.gather(scope, { slug }, 20));
+    const music = await read('music');
+    for (const post of [list, player, film, welcome]) expect(music).not.toContain(post.id);
+    for (const post of [release, author, tagged]) expect(music).toContain(post.id);
+    expect(await read('documentaries')).toContain(list.id);
+    expect(await read('hip-hop')).not.toContain(list.id);
+  });
+
   it('continues inferred subjects past a full language window and tied timestamps', async () => {
     const owner = 'feedsrc-localized-gap';
     const options = { viewerBaseLanguages: ['es', 'gl'] };
@@ -1256,7 +1287,7 @@ describe('the authored source (the profile feed)', () => {
       // so the likes tab never loads their lanes at all.
       await lane('hidden');
       const liked = await create({ oxyUserId: STRANGER, createdAt: at(0) });
-      await db.insert(likes).values({ userId: AUTHOR, postId: liked.id, value: 1 });
+      await db.insert(likes).values({ userId: AUTHOR, postId: liked.id });
       likedPostIds.push(liked.id);
 
       const tab = await authoredSource.gather(
@@ -1275,12 +1306,11 @@ describe('the authored source (the profile feed)', () => {
       const older = await create({ oxyUserId: STRANGER, createdAt: at(0) });
       const newer = await create({ oxyUserId: STRANGER, createdAt: at(1_000) });
       await db.insert(likes).values([
-        { userId: AUTHOR, postId: older.id, value: 1, createdAt: at(-2_000) },
+        { userId: AUTHOR, postId: older.id, createdAt: at(-2_000) },
         {
           id: 'at://did:plc:abc/app.bsky.feed.like/3mzlkh6j5em27',
           userId: AUTHOR,
           postId: newer.id,
-          value: 1,
           createdAt: at(-1_000),
         },
       ]);
@@ -1299,7 +1329,7 @@ describe('the authored source (the profile feed)', () => {
 
     it('shows what an account liked to others only once it opts in', async () => {
       const liked = await create({ oxyUserId: STRANGER, createdAt: at(0) });
-      await db.insert(likes).values({ userId: AUTHOR, postId: liked.id, value: 1 });
+      await db.insert(likes).values({ userId: AUTHOR, postId: liked.id });
       likedPostIds.push(liked.id);
       const gather = () =>
         authoredSource.gather({ currentUserId: VIEWER }, { authorId: AUTHOR, filter: 'likes' }, 31);
@@ -1471,7 +1501,7 @@ describe('relationship feed pages', () => {
       if (kind === 'likes') {
         settingsOwners.push(AUTHOR);
         await db.insert(userSettings).values({ oxyUserId: AUTHOR, privacyShowLikes: true });
-        await db.insert(likes).values(relationRows.map((row) => ({ ...row, value: 1 })));
+        await db.insert(likes).values(relationRows);
         likedPostIds.push(...relationRows.map((row) => row.postId));
       } else {
         await db.insert(bookmarks).values(relationRows);

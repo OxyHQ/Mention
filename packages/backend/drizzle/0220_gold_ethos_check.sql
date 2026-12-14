@@ -1,7 +1,7 @@
 -- oxy:deploy-phase=pre
 -- EXPAND phase of the Reputation -> Ethos rename for user_settings, a hot table, so alone in its
 -- file. A nullable add is metadata-only. The previous release still names the old column, so the
--- trigger keeps the two equal whichever name a writer used; 0216 copies the rows written before it.
+-- trigger keeps the two equal whichever name a writer used; 0221 copies the rows written before it.
 -- The schema no longer declares the old column, which stays here until a later release drops it.
 ALTER TABLE "user_settings" ADD COLUMN "appearance_gold_ethos_check" boolean;--> statement-breakpoint
 CREATE FUNCTION "user_settings_sync_gold_ethos_check"() RETURNS trigger LANGUAGE plpgsql AS $$

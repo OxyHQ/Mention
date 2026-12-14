@@ -359,3 +359,9 @@ public func profileDisplayName(_ name: ProfileName?, _ username: String?) -> Str
   let named = (name?.displayName ?? "").trimmingStart().trimmingEnd()
   return named.isEmpty ? (username ?? "") : named
 }
+
+/// The account's avatar as its header, its about page and its story ring's placeholder draw it (`PersonFace`): the same
+/// picture, or the same letter, as its posts and every other surface that shows it.
+public func profileFace(_ user: ProfileUser) -> PersonFace {
+  personFace(avatar: user.avatar, name: user.name?.displayName, handle: user.username)
+}

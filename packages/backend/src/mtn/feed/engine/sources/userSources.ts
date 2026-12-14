@@ -768,7 +768,6 @@ export const authoredSource: SourceModule = {
 
     if (filter === 'likes') {
       return gatherRelationshipPosts(likes, authorId, ctx, {
-        relationshipFilter: eq(likes.value, 1),
         postVisibility: buildViewerVisiblePostSql(ctx),
       });
     }

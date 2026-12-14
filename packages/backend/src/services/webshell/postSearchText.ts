@@ -31,7 +31,10 @@ export function postWordColumns(): Record<keyof PostWords, SQL<string[]>> {
   };
 }
 
-export async function loadPostTexts(postIds: readonly string[]): Promise<Map<string, PostWords>> {
+export async function loadPostTexts(
+  postIds: readonly string[],
+  executor: Pick<ReturnType<typeof getDb>, 'select'> = getDb(),
+): Promise<Map<string, PostWords>> {
   const texts = new Map<string, PostWords>();
   if (postIds.length === 0) return texts;
   const wordsOf = (postId: string): PostWords => {
@@ -40,7 +43,7 @@ export async function loadPostTexts(postIds: readonly string[]): Promise<Map<str
     return words;
   };
   const [variants, media] = await Promise.all([
-    getDb()
+    executor
       .select({
         postId: postContentVariants.postId,
         body: postContentVariants.body,
@@ -48,7 +51,7 @@ export async function loadPostTexts(postIds: readonly string[]): Promise<Map<str
       })
       .from(postContentVariants)
       .where(inArray(postContentVariants.postId, [...postIds])),
-    getDb()
+    executor
       .select({ postId: postMedia.postId, alt: postMedia.alt })
       .from(postMedia)
       // Every attachment, alt text or not: a post with media is never thin.
