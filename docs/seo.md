@@ -46,7 +46,7 @@ carry theirs too, and a post page lists up to 20 replies under the post:
   facts, the 12
   hashtags the most accounts used in the last week (from the last sitemap build,
   never a request-time read) and a footer of links (Google Play, Explore, Watch,
-  GitHub, Oxy, Newsroom, Terms, Privacy), in the address's language
+  GitHub, Oxy, Newsroom, Terms, Privacy, Consumer Health Data Privacy), in the address's language
   ([below](#the-homepage-in-each-language)); the shell's `<noscript>` says the
   same;
 - explore: `<h1>Explore Mention</h1>`, the newest 20 indexed posts (replies left

@@ -18,7 +18,7 @@ import { escapeHtml } from './webShellRenderer';
 
 /**
  * The homepage, as its first frame and its `<noscript>` both say it. `copy` is
- * Mention's own section and footer (`homePageCopy.ts`); another deployment has
+ * Mention's own section and footer (`HOME_PAGE_COPY`, shared-types `seo`); another deployment has
  * none and links Explore instead.
  */
 export function homeContent(page: {
