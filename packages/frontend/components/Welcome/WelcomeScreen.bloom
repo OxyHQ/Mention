@@ -116,7 +116,7 @@ public struct WelcomeScreen: View {
 
   /// The steps for this profile, once the account is read.
   func plan() {
-    let missing = welcomeMissingProfile(avatar: session.profile?.avatar, displayName: session.profile?.displayName, bio: session.account.user?.bio)
+    let missing = welcomeMissingProfile(avatar: session.accountProfile?.avatar, displayName: session.accountProfile?.displayName, bio: session.account.user?.bio)
     steps = welcomeSteps(profileMissing: session.signedIn && !missing.isEmpty, customize: customize)
   }
 
