@@ -89,3 +89,28 @@ test("the Posts filters become the parameters GET /search takes") {
   #expect(params["minLikes"] == "10")
   #expect(params["dateFrom"] == Date(timeIntervalSince1970: 1_800_000_000.0 - 604_800.0).iso8601)
 }
+
+test("a late search page belongs to its own term, tab and account") {
+  let reads = SearchRequests()
+  let owner = reads.start()
+  #expect(reads.current == owner)
+  let next = reads.start()
+  #expect(reads.current != owner)
+  #expect(reads.current == next)
+  let current = SearchScope(term: "food", tab: "all", account: "reader")
+  #expect(current == SearchScope(term: "food", tab: "all", account: "reader"))
+  #expect(current != SearchScope(term: "football", tab: "all", account: "reader"))
+  #expect(current != SearchScope(term: "food", tab: "posts", account: "reader"))
+  #expect(current != SearchScope(term: "food", tab: "all", account: none))
+}
+
+test("people previews prefer visible names and handles over hidden matches") {
+  let users = [
+    SearchUser(id: "bio", username: "alex", description: "Likes food"),
+    SearchUser(id: "prefix", username: "foodie"),
+    SearchUser(id: "name", username: "recipes", name: SearchName(displayName: "Thai Food")),
+    SearchUser(id: "exact", username: "food@example.org"),
+  ]
+  #expect(searchPeoplePreview(users, "Food").map { $0.id } == ["exact", "name", "prefix"])
+  #expect(searchPeoplePreview(users, "@food@example.org").map { $0.id } == ["exact"])
+}
