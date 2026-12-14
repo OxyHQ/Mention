@@ -237,6 +237,7 @@ export class ContentAffinityService {
     existing: ReadonlyMap<string, AuthorAccumulator>,
   ) {
     const rows = await localizedSubjectPosts({
+      use: 'authors',
       languages,
       subjects: [topic],
       hidden,

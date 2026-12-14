@@ -207,8 +207,8 @@ public struct SearchScreen: View {
   @State private var trendsAttempt = 0
   @State private var results = SearchResults()
   @State private var external: ExternalActor? = none
-  /// The tab the shown results are for: refining a query keeps them, another tab does not (the wrong shape for the new layout).
-  @State private var shownTab = "all"
+  @State private var shownScope: SearchScope? = none
+  @State private var reads = SearchRequests()
   @State private var nextPage: Int? = none
   @State private var nextCursor: String? = none
   /// Nothing to show yet: the first page of a tab with no results on screen.
@@ -400,15 +400,24 @@ public struct SearchScreen: View {
     return SearchPage(results: SearchResults())
   }
 
+  func searchScope() -> SearchScope {
+    SearchScope(term: committed, tab: activeTab, account: session.accountId)
+  }
+
   /// The next page of a single-category tab (the "all" overview has none).
   func loadMore() async {
+    if refreshing || query.trimmed() != committed { return }
     if activeTab == "all" || committed.isEmpty || loadingMore || loading { return }
     if nextPage == none && nextCursor == none { return }
     // Signed out, results are their first page (`readsPastFirstPage`): their end is the sign-up call to action.
     if !readsPastFirstPage() { return }
+    let owner = reads.current
+    let scope = searchScope()
+    if shownScope != scope { return }
     loadingMore = true
     do {
-      let more = try await fetchPage(committed, tab: activeTab, page: nextPage, cursor: nextCursor)
+      let more = try await fetchPage(scope.term, tab: scope.tab, page: nextPage, cursor: nextCursor)
+      if owner != reads.current { return }
       results = SearchResults(
         posts: results.posts + more.results.posts,
         videos: results.videos + more.results.videos,
@@ -422,6 +431,7 @@ public struct SearchScreen: View {
       nextPage = more.next
       nextCursor = more.cursor
     } catch {
+      if owner != reads.current { return }
       if isCancelled(error) {
         loadingMore = false
         return
@@ -1189,7 +1199,7 @@ public struct SearchScreen: View {
       let text = query.trimmed()
       if text.isEmpty { return }
       do { try await sleep(for: searchDebounce) } catch { return }
-      run(text)
+      if !Task.isCancelled { run(text) }
     }
     // A remote handle (`@user@host`, `user.bsky.social`, `did:…`, `at://…`, a pasted profile link) resolves to its account, merged into the people
     // as one more row. A local `@username` never asks. Only a signed-in reader can ask (the lookup is authenticated); a miss is a quiet none.
@@ -1199,13 +1209,15 @@ public struct SearchScreen: View {
       if !session.signedIn || !looksLikeRemoteHandle(text) { return }
       do { try await sleep(for: .milliseconds(400)) } catch { return }
       let found = await resolveExternalActor(viewerClient(), externalResolveHandle(text))
-      external = found
+      if !Task.isCancelled && session.signedIn { external = found }
     }
     // The committed query's results for the tab: the "all" tab is people plus the lanes, each section drawn as it lands; a single-category tab is
-    // its first page. Refining keeps the rows of the same tab on screen (the thin bar), another tab shows its skeleton.
-    .task(id: "\(committed)|\(activeTab)|\(attempt)|\(postFilters.key)|\(videoFilters.key)|\(session.signedIn)") {
-      // Read before anything is written: refining keeps the rows of the same tab on screen.
-      let hasRows = shownTab == activeTab && hasResults()
+    // its first page. Only a filter refresh keeps the same results on screen.
+    .task(id: "\(committed)|\(activeTab)|\(attempt)|\(postFilters.key)|\(videoFilters.key)|\(session.signedIn)|\(session.accountId ?? "")") {
+      let scope = searchScope()
+      let owner = reads.start()
+      loadingMore = false
+      let hasRows = shownScope == scope && hasResults()
       nextPage = none
       nextCursor = none
       if committed.isEmpty {
@@ -1215,9 +1227,9 @@ public struct SearchScreen: View {
         failed = false
         return
       }
-      if shownTab != activeTab {
+      if shownScope != scope {
         results = SearchResults()
-        shownTab = activeTab
+        shownScope = scope
       }
       loading = !hasRows
       refreshing = hasRows
@@ -1236,7 +1248,7 @@ public struct SearchScreen: View {
             people = try await searchPeople(
               oxyClient,
               term,
-              limit: searchOverviewLaneLimit,
+              limit: searchOverviewLaneLimit * 2,
             ).results.users
           } catch {
             if isCancelled(error) { return }
@@ -1245,10 +1257,11 @@ public struct SearchScreen: View {
           let lanes = await overview
           let postRows = await posts
           let savedRows = await saved
+          if owner != reads.current { return }
           results = SearchResults(
             posts: postRows ?? [],
             saved: savedRows ?? [],
-            users: people,
+            users: searchPeoplePreview(people, term),
             hashtags: lanes?.hashtags ?? [],
             feeds: lanes?.feeds ?? [],
             lists: lanes?.lists ?? [],
@@ -1258,13 +1271,14 @@ public struct SearchScreen: View {
             failed = true
           }
         } else {
-          let page = try await fetchPage(term, tab: activeTab)
+          let page = try await fetchPage(term, tab: scope.tab)
+          if owner != reads.current { return }
           results = page.results
           nextPage = page.next
           nextCursor = page.cursor
         }
       } catch {
-        if isCancelled(error) { return }
+        if owner != reads.current || isCancelled(error) { return }
         failed = true
       }
       loading = false
@@ -1290,7 +1304,10 @@ private func postsLane(
 ) async -> [SearchPost]? {
   if !signedIn { return [] }
   do {
-    return try await searchPostsPage(client, term, limit: searchOverviewLaneLimit).posts
+    // Rank a regular page once so a passing mention in the newest five
+    // cannot crowd every stronger result out of the preview.
+    let page = try await searchPostsPage(client, term, limit: searchPageLimit)
+    return Array(page.posts.prefix(searchOverviewLaneLimit))
   } catch { return none }
 }
 

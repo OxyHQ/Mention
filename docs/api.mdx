@@ -482,9 +482,10 @@ optional; a value outside its set answers `400`:
   must hold for the same video.
 - `uploadDate=hour|today|week|month|year`: posted in the last hour, 24 hours,
   7, 30 or 365 days.
-- `sort=relevance|date|views`: `relevance` (the default) is newest first with
-  the quality reordering of the page; `date` is exactly newest first; `views`
-  is most viewed first and pages with its own cursor. A `views` text search is
+- `sort=relevance|date|views` selects the order. The default `relevance` keeps the
+  chronological page boundary. Within it, plain searches prefer a matching title,
+  explicit hashtag or corroborating topic to a passing reference. Quality checks
+  still apply. `date` preserves chronology. `views` orders by views and uses its own cursor. A `views` text search is
   not read one time window at a time, so it is bounded only by the search time
   limit (`503` when a match is too broad).
 

@@ -154,6 +154,46 @@ public struct SearchResults: Equatable {
   public var starterPacks: [SearchStarterPack] = []
 }
 
+/// An unstructured load-more task can outlive a tab or even a return
+/// to the same query. Each new first page invalidates all older reads.
+public final class SearchRequests {
+  public private(set) var current: Int = 0
+
+  public func start() -> Int {
+    current = current + 1
+    return current
+  }
+}
+
+/// Only a refresh of the same search may keep the previous rows on screen.
+public struct SearchScope: Equatable {
+  public let term: String
+  public let tab: String
+  public let account: String?
+}
+
+/// A preview should explain the match in the name or handle the reader sees.
+/// The People tab still pages the complete directory, including linked aliases.
+public func searchPeoplePreview(_ users: [SearchUser], _ term: String) -> [SearchUser] {
+  let needle = handleKey(term.trimmed())
+  if needle.isEmpty { return [] }
+  var exact: [SearchUser] = []
+  var named: [SearchUser] = []
+  var prefix: [SearchUser] = []
+  for user in users {
+    let handle = handleKey(searchUserHandle(user) ?? "")
+    let name = (user.name?.displayName ?? "").lowercased()
+    if handle == needle || handle.hasPrefix(needle + "@") || name == needle {
+      exact.append(user)
+    } else if name.contains(needle) {
+      named.append(user)
+    } else if handle.hasPrefix(needle) {
+      prefix.append(user)
+    }
+  }
+  return Array((exact + named + prefix).prefix(searchOverviewLaneLimit))
+}
+
 /// One page of a single-category tab: its rows and the offset (or page) of the next, none at the end.
 public struct SearchPage: Equatable {
   public var results: SearchResults

@@ -6,7 +6,7 @@ import { and, arrayContains, eq, exists, gte, lte, sql, type SQL } from 'drizzle
 import { getDb } from '../db/postgres';
 import { QUERY_CANCELED, sqlStateOf } from '@oxy.so/db';
 import { posts } from '../db/schema/posts';
-import { postAuthorships, postMedia, postMentions } from '../db/schema/postContent';
+import { postAuthorships, postMentions } from '../db/schema/postContent';
 import { findPostSearchPage, findPostSearchPageByViews } from '../services/search/postSearch';
 import { postSearchText } from '../services/search/cashtagSearch';
 import {
@@ -15,10 +15,12 @@ import {
   encodeViewsCursor,
   parseVideoSearchFilters,
   videoSearchConditions,
+  searchMediaMatch,
   viewsKeyset,
   type VideoSearchFilters,
   type ViewsAnchor,
 } from '../services/search/videoSearchFilters';
+import { relevantSearchResults } from '../services/search/relevance';
 import { orderSearchPage } from '../services/quality/consume/search';
 import { collectReadable } from '../services/webshell/readablePage';
 import { logger } from '../utils/logger';
@@ -51,20 +53,6 @@ const router = express.Router();
 
 if (config.runtime.isProduction) {
   router.use(searchRateLimiter);
-}
-
-/**
- * "The post has at least one media row", optionally of one type.
- *
- * An EXISTS over `post_media`.
- */
-function mediaExists(type?: 'image' | 'video' | 'gif'): SQL {
-  return exists(
-    getDb()
-      .select({ one: sql`1` })
-      .from(postMedia)
-      .where(and(eq(postMedia.postId, posts.id), ...(type ? [eq(postMedia.type, type)] : []))),
-  ) as SQL;
 }
 
 /** Search result page size. */
@@ -437,8 +425,16 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       }
 
       // Media filters - operators take precedence
-      if (operators.hasMedia || hasMedia === 'true') {
-        conditions.push(mediaExists());
+      const textSearch = Boolean(operators.textQuery);
+      const specificVideo = Boolean(videoFilters.duration || videoFilters.orientation);
+      const kind =
+        mediaType === 'image' || mediaType === 'video' || mediaType === 'gif'
+          ? mediaType
+          : undefined;
+      if (kind && !(specificVideo && kind === 'video')) {
+        conditions.push(searchMediaMatch(textSearch, kind));
+      } else if (!kind && !specificVideo && (operators.hasMedia || hasMedia === 'true')) {
+        conditions.push(searchMediaMatch(textSearch));
       }
 
       // has:links operator - match URLs in post text
@@ -446,11 +442,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         conditions.push(eq(posts.hasLinks, true));
       }
 
-      if (mediaType === 'image' || mediaType === 'video' || mediaType === 'gif') {
-        conditions.push(mediaExists(mediaType));
-      }
-
-      conditions.push(...videoSearchConditions(videoFilters));
+      conditions.push(...videoSearchConditions(videoFilters, new Date(), textSearch));
 
       // Language filter — match the canonical multi-language array (multikey
       // index). The scalar matches any post whose `postClassification.languages` contains it.
@@ -585,7 +577,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       results.posts =
         videoFilters.sort === 'relevance'
           ? [
-              ...(await orderSearchPage(items, operators, {
+              ...(await orderSearchPage(relevantSearchResults(items, operators), operators, {
                 id: currentUserId,
                 oxyClient: scopedOxyClient,
               })),

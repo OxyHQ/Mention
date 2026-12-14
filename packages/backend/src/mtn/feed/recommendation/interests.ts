@@ -2,7 +2,10 @@ import { hasAttentionFlood } from '../../../services/quality/textQuality';
 import { resolveTrendConcept } from '../../../services/trending/conceptRegistry';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { topicName } from '../../../services/topics/topicNames';
-import { ruleBasedTopicClassifier } from '../../../services/moderation/contentClassification/TopicClassifier';
+import {
+  ruleBasedTopicClassifier,
+  withoutIncidentalScience,
+} from '../../../services/moderation/contentClassification/TopicClassifier';
 import {
   varietyTopic,
   withParentTopics,
@@ -125,6 +128,7 @@ export function belongsInSubject(post: CandidatePost, subject: string) {
     !addressesGroup(body) &&
     subject !== 'music' &&
     subject !== 'news' &&
+    subject !== 'science' &&
     !body.includes('://') &&
     !body.includes('#')
   )
@@ -186,6 +190,7 @@ export function inferSubjects(input: {
   return withParentTopics([
     ...recorded.filter(
       (topic) =>
+        (topic !== 'science' || withoutIncidentalScience(text) === text) &&
         (topic !== 'music' || musicChecked === prose) &&
         (topic !== 'news' || evidence === musicChecked),
     ),

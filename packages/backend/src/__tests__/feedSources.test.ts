@@ -404,6 +404,9 @@ describe('the topic source', () => {
     await article('Tenemos noticias para ti en el podcast', []);
     await article('🚨🔥🚨 '.repeat(7) + 'ÚLTIMA HORA #noticias', ['news']);
     await article('🚨🔥🚨 '.repeat(7) + 'El nuevo telescopio', ['science']);
+    await article('Los investigadores de la policía analizan las pruebas', ['science']);
+    await article('Mi novela favorita de ciencia ficción', ['science']);
+    const research = await article('De la ciencia ficción al telescopio espacial', ['science']);
     const headline = await article('En otras noticias, última hora desde París', ['news']);
     const tagged = await article('Tengo noticias para ti #Noticias', []);
     const read = async (slug: string) =>
@@ -411,7 +414,7 @@ describe('the topic source', () => {
         await topicSource.gather({ viewerBaseLanguages: ['es', 'nl', 'eu'] }, { slug }, 30),
       ).filter((id) => created.includes(id));
     expect((await read('news')).sort()).toEqual([headline.id, tagged.id].sort());
-    expect(await read('science')).toEqual([]);
+    expect(await read('science')).toEqual([research.id]);
   });
 
   it('requires a topic signal beyond conversational prose in localized subject feeds', async () => {
@@ -490,6 +493,53 @@ describe('the topic source', () => {
       .where(eq(postContentVariants.postId, good.id));
     expect(await read()).not.toContain(good.id);
   });
+
+  it.each([1, 12])(
+    'recovers missing choices when twelve indexed hits come from %i authors',
+    async (writers) => {
+      const language = 'feedsrc-subjects-' + writers;
+      const article = (author: string, text: string, topics: string[], offset: number) =>
+        create({
+          createdAt: at(9500000 + offset),
+          oxyUserId: author,
+          content: { variants: [{ source: 'author', tag: 'es', text }] },
+          postClassification: { topics, languages: [language] },
+        });
+      const music = await article('music-composer', 'La partitura de mi nuevo concierto', [], 0);
+      const independent = await article(
+        'observatory',
+        'Observando con el telescopio espacial',
+        [],
+        1,
+      );
+      for (let i = 0; i < 18; i++) {
+        await article(
+          'publisher-' + (i % writers),
+          'Nueva imagen de una nave espacial',
+          ['astronomy'],
+          i + 2,
+        );
+      }
+      const viewerLanguages = [language];
+      await topicSource.gather({ viewerBaseLanguages: viewerLanguages }, { slug: 'music' }, 20);
+      const read = (selectedTopics: string[], seenPostIds: string[] = []) =>
+        gatherTopicsLane({
+          viewerId: VIEWER,
+          followingIds: [],
+          viewerLanguages,
+          selectedTopics,
+          seenPostIds,
+          candidateLimit: 12,
+        });
+      const result = await read(['Ciencia', 'Música']);
+      expect(result).toHaveLength(12);
+      expect(new Set(idsOf(result)).size).toBe(12);
+      expect(idsOf(result)).toContain(music.id);
+      if (writers === 1) expect(idsOf(result)).toContain(independent.id);
+      expect(idsOf(await read(['Ciencia']))).not.toContain(music.id);
+      expect(idsOf(await read(['Ciencia', 'Música'], [music.id]))).not.toContain(music.id);
+    },
+  );
 
   it('reaches another publisher beyond a prolific author without disturbing chronology', async () => {
     const owner = 'feedsrc-localized-publisher';

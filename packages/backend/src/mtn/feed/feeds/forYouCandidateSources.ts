@@ -1,4 +1,7 @@
-import { expandSubjects } from '../../../services/moderation/contentClassification/topicHierarchy';
+import {
+  expandSubjects,
+  withParentTopics,
+} from '../../../services/moderation/contentClassification/topicHierarchy';
 import { eligibleActivitySubscriptionAuthors } from '../../../services/notifications/activitySubscriptionInterest';
 /**
  * For You — multi-source candidate generation.
@@ -374,10 +377,8 @@ async function blendedSource(
       .slice()
       .sort((a, b) => b.score - a.score)
       .slice(0, engagedCap);
-    const selected = [...new Set([...rows.slice(0, recentFirst), ...popular, ...rows])].slice(
-      0,
-      cap,
-    );
+    const union = [...new Set([...rows.slice(0, recentFirst), ...popular, ...rows])];
+    const selected = lane === 'topics' ? topicCandidates(union, cap) : union.slice(0, cap);
     return toUnassembledCandidates(selected.map(({ score: _score, ...post }) => post));
   } catch (error) {
     logger.warn('[ForYouCandidates] Combined selection failed, trying recent posts', {
@@ -628,6 +629,25 @@ export async function gatherAffinityLane(
   return blendedSource('affinity', conditions, cap, failOnError);
 }
 
+// The lane is a bounded set of candidates, before the final ranking.
+// Keep the best match from each author, then fill in original order.
+// A repeat remains eligible on the next scan through seenPostIds.
+function topicCandidates<T extends { oxyUserId?: string | null }>(pool: T[], cap: number) {
+  if (pool.length <= cap) return pool;
+  const seen = new Set<string>();
+  const first: T[] = [];
+  const repeats: T[] = [];
+  for (const post of pool) {
+    const author = post.oxyUserId;
+    if (author && !seen.has(author)) {
+      seen.add(author);
+      first.push(post);
+      if (first.length === cap) return first;
+    } else repeats.push(post);
+  }
+  return [...first, ...repeats.slice(0, cap - first.length)];
+}
+
 /**
  * TOPICS (DISCOVERY): classification-topic match, sensitive excluded (SFW).
  *
@@ -698,16 +718,39 @@ export async function gatherTopicsLane(
   const subjects = [
     ...new Set((params.selectedTopics ?? []).map(topicName).filter(isTopicSlug)),
   ].slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics);
-  if (!languages?.length || !subjects.length || exact.length >= Math.min(cap, 12)) return exact;
+  if (!languages?.length || !subjects.length || cap < 1) return exact;
 
+  // Twelve hits from one publisher or one learned topic do not cover
+  // the reader's choices. Look for missing subjects first, using a single
+  // shared language window even when several subjects are absent.
+  const authors = new Set(exact.map((post) => post.oxyUserId).filter(Boolean));
+  const covered = new Set(
+    withParentTopics(
+      exact.flatMap((post) => (post.postClassification?.topics ?? []).map(topicName)),
+    ),
+  );
+  const missing = subjects.filter((name) => !covered.has(name));
+  const short = exact.length < Math.min(cap, 12);
+  const sparse = short || authors.size < Math.min(4, cap);
+  if (!sparse && !missing.length) return exact;
   const recovered = await localizedSubjectPosts({
     languages,
-    subjects,
+    subjects: sparse ? [...missing, ...subjects.filter((name) => covered.has(name))] : missing,
     conditions,
     exclude: new Set([...params.seenPostIds, ...exact.map((row) => row.id)]),
-    cap: Math.min(cap - exact.length, 12),
+    // When the indexed pool is sufficient, use warm hints without waiting
+    // for a cold language scan. Limit replacements to a third of the lane.
+    use: short ? 'fill' : 'diversify',
+    cap: Math.min(sparse ? 12 : missing.length, Math.max(cap - exact.length, Math.floor(cap / 3))),
   });
-  return [...exact, ...toUnassembledCandidates(recovered)];
+  if (!recovered.length) return exact;
+  const extra = toUnassembledCandidates(recovered);
+  // A full, already diverse pool may still lack an explicitly chosen
+  // subject. Reserve room for its best match without displacing the head.
+  if (!sparse && exact.length + extra.length > cap) {
+    return [...exact.slice(0, cap - extra.length), ...extra];
+  }
+  return topicCandidates([...exact, ...extra], cap);
 }
 
 /** REGION (DISCOVERY): region match, sensitive excluded (SFW). */
