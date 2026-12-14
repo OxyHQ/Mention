@@ -33,6 +33,12 @@ func appealSection(_ heading: String, _ content: View) -> View {
   .frame(width: .full)
 }
 
+/// A field's label: its words in the muted weight of a form (Bloom's `Field` is a whole component: drawn here it would load with every
+/// first page).
+func appealLabel(_ words: String) -> View {
+  Text(words).font(.sm).weight(.semibold)
+}
+
 /// A paragraph of the screen.
 func appealParagraph(_ words: String, muted: Bool = false) -> View {
   Text(words).font(.md).leading("22px").foregroundStyle(muted ? .muted : .foreground)
@@ -290,7 +296,8 @@ struct AppealContent: View {
             muted: true,
           )
         }
-        Field(String(localized: "moderation.appeal.form.reason", defaultValue: "Why do you disagree?")) {
+        VStack(alignment: .leading, spacing: .sm) {
+          appealLabel(String(localized: "moderation.appeal.form.reason", defaultValue: "Why do you disagree?"))
           HStack(spacing: .sm) {
             for option in APPEAL_REASONS {
               Chip(Text(appealReasonLabel(option)))
@@ -303,8 +310,6 @@ struct AppealContent: View {
           }
           .wrap()
         }
-        .multiple()
-        .required()
         TextEditor($words, String(localized: "moderation.appeal.form.more", defaultValue: "Tell the reviewers more (optional)"))
         .rows(4)
         .autoResize(8)
@@ -334,16 +339,22 @@ struct AppealContent: View {
     )
   }
 
-  /// A counter-notice's text field in its `Field`, marked when Oxy or the form says it is wrong.
+  /// A counter-notice's text field under its label, marked when Oxy or the form says it is wrong.
   func counterField(_ name: String, _ control: View) -> View {
-    Field(counterNoticeFieldLabel(name)) { control }
-    .required()
-    .error(marked.contains(name) ? counterNoticeFieldError(name) : none)
+    VStack(alignment: .leading, spacing: .xs) {
+      appealLabel(counterNoticeFieldLabel(name))
+      control
+      if marked.contains(name) { Text(counterNoticeFieldError(name)).font(.sm).foregroundStyle(.errorText) }
+    }
+    .frame(width: .full)
   }
 
   func statementBox(_ field: String, _ words: String, _ isOn: Binding<Bool>) -> View {
-    Field(none) { Checkbox(isOn, words) }
-    .error(marked.contains(field) ? counterNoticeFieldError(field) : none)
+    VStack(alignment: .leading, spacing: .xs) {
+      Checkbox(isOn, words)
+      if marked.contains(field) { Text(counterNoticeFieldError(field)).font(.sm).foregroundStyle(.errorText) }
+    }
+    .frame(width: .full)
   }
 
   func counterNoticeForm(_ current: StatementPage, _ reference: String?) -> View {

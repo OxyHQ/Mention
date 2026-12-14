@@ -253,8 +253,8 @@ test("a moderation notification keeps its event, is never grouped, opens its dec
   )
   let notes = notificationsPage(body).notifications
   #expect(notes.count == 2)
-  #expect(notes[0].moderation?.event == "decided_overturned")
-  #expect(notes[0].moderation?.contentSummary == "Your post “Sunrise”")
+  #expect(notes[0].moderationEvent == "decided_overturned")
+  #expect(notes[0].moderationSummary == "Your post “Sunrise”")
   // Two events of one statement stay two rows.
   let rows = groupNotifications(notes)
   #expect(rows.count == 2)

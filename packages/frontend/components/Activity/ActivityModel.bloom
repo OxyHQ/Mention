@@ -37,15 +37,6 @@ public struct NotificationActor: Equatable {
   public var instance: String? = none
 }
 
-/// What a `moderation` notification says of the statement of reasons it is about (`moderation` of the inbox row, `docs/moderation-legal-flows.md`).
-public struct NotificationModeration: Equatable {
-  /// `restricted`, `decided_upheld`, `decided_overturned`, `decided_inconclusive` or `lifted`.
-  public var event: String = ""
-  public var restrictionType: String? = none
-  /// What was restricted, in words ("Your post “Sunrise…”").
-  public var contentSummary: String? = none
-}
-
 /// A notification (`TRawNotification`), with what the row reads of the post it embeds.
 public struct NotificationRecord: Equatable {
   public let id: String
@@ -66,8 +57,10 @@ public struct NotificationRecord: Equatable {
   public var actor: NotificationActor? = none
   /// The channel this arrived for, when it is not the reader's own inbox.
   public var recipient: NotificationActor? = none
-  /// A `moderation` notification's event and what it is about.
-  public var moderation: NotificationModeration? = none
+  /// A `moderation` notification's event (`restricted`, `decided_upheld`, `decided_overturned`, `decided_inconclusive` or `lifted`; none when the
+  /// server could not say) and what it is about, in words (`moderation` of the inbox row).
+  public var moderationEvent: String? = none
+  public var moderationSummary: String? = none
 }
 
 /// A row of the list (`GroupedNotification`): one notification, or the ones that share a type and a subject within a day.
@@ -166,14 +159,9 @@ public func notificationRecord(_ value: JSONValue) -> NotificationRecord? {
     postWarned: notificationPostWarned(post),
     actor: notificationActor(o["actorId_populated"], id: actorId.isEmpty ? none : actorId),
     recipient: notificationActor(o["recipientId_populated"]),
-    moderation: notificationModeration(o["moderation"]),
+    moderationEvent: activityText(o["moderation"]?.object, "event"),
+    moderationSummary: activityText(o["moderation"]?.object, "contentSummary"),
   )
-}
-
-/// The `moderation` of a moderation notification; none for any other.
-public func notificationModeration(_ value: JSONValue?) -> NotificationModeration? {
-  guard let o = value?.object, let event = activityText(o, "event") else { return none }
-  return NotificationModeration(event: event, restrictionType: activityText(o, "restrictionType"), contentSummary: activityText(o, "contentSummary"))
 }
 
 /// A page of the inbox (`NotificationsResponse`).
@@ -440,31 +428,6 @@ public func notificationActionPhrase(_ type: String) -> String {
   }
 }
 
-/// What a moderation notification says for its event (`moderation.event`): the restriction, how an appeal was decided, or that it was lifted.
-public func notificationModerationPhrase(_ event: String) -> String {
-  switch event {
-  case "decided_upheld":
-    return String(localized: "notification.moderation.decided_upheld", defaultValue: "Your appeal was decided: the restriction on your content stays")
-  case "decided_overturned":
-    return String(localized: "notification.moderation.decided_overturned", defaultValue: "Your appeal succeeded: the restriction on your content was overturned")
-  case "decided_inconclusive":
-    return String(localized: "notification.moderation.decided_inconclusive", defaultValue: "Your appeal was decided with no clear result")
-  case "lifted":
-    return String(localized: "notification.moderation.lifted", defaultValue: "The restriction on your content was lifted")
-  case "restricted":
-    return String(localized: "notification.moderation.restricted", defaultValue: "Your content was restricted")
-  default:
-    // The server could not say which event this is: a row that only says there is something to read.
-    return String(localized: "notification.moderation.updated", defaultValue: "There is an update on a moderation decision about your content")
-  }
-}
-
-/// A row's action phrase: a moderation notification's is its event's, any other type's its own.
-public func notificationGroupPhrase(_ group: NotificationGroup) -> String {
-  if group.type == "moderation" { return notificationModerationPhrase(group.lead.moderation?.event ?? "") }
-  return notificationActionPhrase(group.type)
-}
-
 /// Where a moderation notification leads: the decision about the statement it names (`/moderation/appeal/<statementId>`); none for any
 /// other type, or one that names none.
 public func notificationModerationAddress(_ type: String, entityId: String) -> String? {
@@ -611,7 +574,7 @@ public func notificationChannelLine(_ record: NotificationRecord) -> String? {
 
 /// The words a row previews (`previewText`): the server's preview, else the embedded post's words; none for a type without one.
 public func notificationPreviewText(_ group: NotificationGroup) -> String? {
-  if group.type == "moderation" { return group.lead.moderation?.contentSummary }
+  if group.type == "moderation" { return group.lead.moderationSummary }
   if !notificationHasPreview(group.type) { return none }
   return group.lead.preview ?? group.lead.postText
 }
