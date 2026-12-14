@@ -1,3 +1,4 @@
+import { isTopicSlug } from '../moderation/contentClassification/taxonomy';
 import { RANKED_SESSION_TTL_MS } from '../../mtn/feed/RankedFeedSession';
 
 /**
@@ -70,7 +71,23 @@ const EXPLORE_FIRST_PAGE_KEEP_SECONDS = 24 * 60 * 60;
  */
 export const ANON_CONTINUATION_LIFETIME_MS = RANKED_SESSION_TTL_MS - 5 * 60 * 1000;
 
+// Only bounded catalogue topics. Arbitrary registry slugs and deep cursor
+// pages must not multiply the number of long-lived cache keys.
+export function isCatalogueTopicHead(descriptor: string, cursor: string | undefined): boolean {
+  return (
+    !cursor && descriptor.startsWith('topic|') && isTopicSlug(descriptor.slice('topic|'.length))
+  );
+}
+
 /** How long the anonymous page of `descriptor` at `cursor` is kept, in seconds. */
-export function anonKeepSecondsFor(descriptor: string, cursor: string | undefined): number {
+export function anonKeepSecondsFor(
+  descriptor: string,
+  cursor: string | undefined,
+  itemCount?: number,
+): number {
+  // A cold language window can time out before finding any posts. Let the
+  // next request retry after the same brief pause as the language index.
+  // Nonempty pages keep the normal freshness and per-read authorization.
+  if (isCatalogueTopicHead(descriptor, cursor)) return itemCount === 0 ? 15 : 60 * 60;
   return descriptor === 'explore' && !cursor ? EXPLORE_FIRST_PAGE_KEEP_SECONDS : ANON_KEEP_SECONDS;
 }
