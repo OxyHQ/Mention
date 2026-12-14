@@ -19,7 +19,12 @@ interface Entry {
 
 // Never cache a reader's choices or post bodies. These are only search hints:
 // every use has to read the current row and recheck all eligibility predicates.
-const cache = new LocalTtlCache<Entry[][]>({ maxEntries: 2, ttlMs: 30_000, negativeTtlMs: 5_000 });
+const cache = new LocalTtlCache<Entry[][]>({
+  maxEntries: 2,
+  refreshAfterMs: 30_000,
+  ttlMs: 60_000,
+  negativeTtlMs: 5_000,
+});
 const WINDOW = 2048;
 
 function loadWindows(older = false): Promise<Entry[][]> {

@@ -21,10 +21,13 @@ export interface LocalTtlCacheOptions {
   maxEntries: number;
   /** How long a fallback answer from a failed load is kept. Defaults to `ttlMs`. */
   negativeTtlMs?: number;
+  /** Opt in only for hints revalidated on read. Refresh on demand while
+   * an unexpired value is usable. ttlMs remains the hard deadline. */
+  refreshAfterMs?: number;
 }
 
 export class LocalTtlCache<V> {
-  private readonly entries = new Map<string, { value: V; expiresAt: number }>();
+  private readonly entries = new Map<string, { value: V; expiresAt: number; refreshAt?: number }>();
   private readonly inFlight = new Map<string, Promise<V>>();
 
   constructor(private readonly options: LocalTtlCacheOptions) {}
@@ -40,7 +43,13 @@ export class LocalTtlCache<V> {
 
   set(key: string, value: V, ttlMs: number = this.options.ttlMs): void {
     this.entries.delete(key);
-    this.entries.set(key, { value, expiresAt: Date.now() + ttlMs });
+    const now = Date.now();
+    const refresh = this.options.refreshAfterMs;
+    this.entries.set(key, {
+      value,
+      expiresAt: now + ttlMs,
+      refreshAt: refresh && refresh < ttlMs ? now + refresh : undefined,
+    });
     if (this.entries.size > this.options.maxEntries) {
       const oldest = this.entries.keys().next();
       if (!oldest.done) this.entries.delete(oldest.value);
@@ -49,6 +58,7 @@ export class LocalTtlCache<V> {
 
   delete(key: string): void {
     this.entries.delete(key);
+    this.inFlight.delete(key);
   }
 
   /**
@@ -59,25 +69,45 @@ export class LocalTtlCache<V> {
    */
   getOrLoad(key: string, load: () => Promise<V>, fallback?: (error: unknown) => V): Promise<V> {
     const hit = this.get(key);
-    if (hit !== undefined) return Promise.resolve(hit);
+    if (hit !== undefined && !this.options.refreshAfterMs) return Promise.resolve(hit);
+    const previous = hit !== undefined ? this.entries.get(key) : undefined;
+    if (previous && (!previous.refreshAt || previous.refreshAt > Date.now()))
+      return Promise.resolve(previous.value);
     const pending = this.inFlight.get(key);
-    if (pending) return pending;
+    if (pending) return previous ? Promise.resolve(previous.value) : pending;
 
-    const run = (async () => {
+    // A delete detaches the old promise; its completion cannot restore
+    // the entry or cancel a replacement load. load() can also throw inline.
+    let run: Promise<V> | undefined;
+    const canStore = () =>
+      (!run || this.inFlight.get(key) === run) &&
+      (!previous || !this.entries.has(key) || this.entries.get(key) === previous);
+    run = (async () => {
       try {
         const value = await load();
-        this.set(key, value);
+        // An explicitly replaced entry wins over its older refresh.
+        if (canStore()) this.set(key, value);
         return value;
       } catch (error) {
+        if (previous && this.entries.get(key) === previous && previous.expiresAt > Date.now()) {
+          previous.refreshAt = Date.now() + (this.options.negativeTtlMs ?? this.options.ttlMs);
+          return previous.value;
+        }
         if (!fallback) throw error;
         const value = fallback(error);
-        this.set(key, value, this.options.negativeTtlMs ?? this.options.ttlMs);
+        if (canStore()) this.set(key, value, this.options.negativeTtlMs ?? this.options.ttlMs);
         return value;
       }
     })().finally(() => {
-      this.inFlight.delete(key);
+      if (this.inFlight.get(key) === run) this.inFlight.delete(key);
     });
     this.inFlight.set(key, run);
+    if (previous) {
+      // A caller after hard expiry may await the same promise and see
+      // its error. The caller triggering the refresh has already returned.
+      void run.catch(() => {});
+      return Promise.resolve(previous.value);
+    }
     return run;
   }
 }

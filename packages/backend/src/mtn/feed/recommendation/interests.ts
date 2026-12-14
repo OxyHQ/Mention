@@ -69,11 +69,54 @@ function addressesGroup(body: string): boolean {
   return first?.start === 0 && !!second && !text.slice(first.end, second.start).trim();
 }
 
+// In a catalogue of links, the introduction describes the collection.
+// An isolated subject in the title of the ninth link describes that one
+// item. Keep the introduction, explicit tags and the post's own title.
+function collectionIntro(body: string): string | undefined {
+  if (!body.includes('://') || !body.includes('\n')) return;
+  const links = scanTextEntities(body, { kinds: ['url'] });
+  if (links.length < 4) return;
+  // Multiple sources cited on the same line do not make a catalogue.
+  let lineBreaks = 0;
+  for (let i = 1; i < links.length && lineBreaks < 3; i++) {
+    if (body.slice(links[i - 1].end, links[i].start).includes('\n')) lineBreaks++;
+  }
+  if (lineBreaks < 3) return;
+  const intro = body.slice(0, links[0].start);
+  const list = intro.search(/\n\s*(?:[-*•]|\d+[.)])\s+/u);
+  return list < 0 ? intro : intro.slice(0, list);
+}
+
+// Background sound, player controls and a list of film credits are weak
+// evidence. Remove only those phrases when looking for independent support.
+// A separate concert, artist, song or hashtag in the post still counts.
+function focusedProse(text: string): string {
+  if (!/m[úu]sic/iu.test(text)) return text;
+  const prose = text.replace(
+    /(?<![\p{L}\p{M}\p{N}_])(?:reproductor(?:es)? de m[úu]sica|m[úu]sica de fondo|background music|music player|fotograf[íi]a y m[úu]sica)(?![\p{L}\p{M}\p{N}_])/giu,
+    ' ',
+  );
+  // For a welcome or procession, sound is often a detail of the scene.
+  if (
+    !/\b(?:recibieron|recibida|recibido|recibi[óo]|acompañaron|despidieron)(?!\p{L})/iu.test(prose)
+  )
+    return prose;
+  return prose.replace(/\b(?:con|y) m[úu]sica(?!\p{L})/giu, ' ');
+}
+
 // Registry feeds for arbitrary slugs keep their exact membership semantics.
-// Apply the stronger conversational rule only on curated subject pages.
+// Apply the same focus checks on direct matches as on the shared index.
 export function belongsInSubject(post: CandidatePost, subject: string) {
-  const body = getPrimaryVariant(post.content ?? {})?.text ?? '';
-  return (!post.isReply && !addressesGroup(body)) || timelineSubjects(post).includes(subject);
+  const body = (getPrimaryVariant(post.content ?? {})?.text ?? '').slice(0, 1200);
+  if (
+    !post.isReply &&
+    !addressesGroup(body) &&
+    subject !== 'music' &&
+    !body.includes('://') &&
+    !body.includes('#')
+  )
+    return true;
+  return timelineSubjects(post).includes(subject);
 }
 
 export function inferSubjects(input: {
@@ -104,15 +147,23 @@ export function inferSubjects(input: {
       tags.some((tag) =>
         ['presentación', 'presentacion', 'introduction', 'introductions'].includes(tag),
       ));
-  const concepts = (conversation ? [] : (input.terms ?? [])).flatMap((term) => {
-    const topic = resolveTrendConcept(term, input.languages ?? [])?.topic;
-    return topic ? [topic] : [];
-  });
+  const intro = input.focused && !weakProse ? collectionIntro(body) : undefined;
+  const prose = weakProse ? '' : (intro ?? body);
+  const evidence = input.focused ? focusedProse(prose) : prose;
+  const requireFresh = weakProse || intro !== undefined;
+  const recorded = requireFresh
+    ? []
+    : [
+        ...(input.terms ?? []).flatMap((term) => {
+          const topic = resolveTrendConcept(term, input.languages ?? [])?.topic;
+          return topic ? [topic] : [];
+        }),
+        ...(input.topics ?? []).map(topicName),
+      ];
   return withParentTopics([
-    ...concepts,
-    ...(conversation ? [] : (input.topics ?? [])).map(topicName),
+    ...(evidence === prose ? recorded : recorded.filter((topic) => topic !== 'music')),
     ...ruleBasedTopicClassifier.classify({
-      text: weakProse ? (input.title ?? '') : text,
+      text: input.title ? `${input.title.slice(0, 200)} ${evidence}` : evidence,
       hashtagsNorm: tags,
       focused: input.focused,
     }),
