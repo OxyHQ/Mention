@@ -201,3 +201,39 @@ test("related topics add their scores, strongest first, the excluded never offer
   #expect(merged.map { $0.slug } == ["x", "y"])
   #expect(mergeRelatedTopics([a, b], exclude: Set(["jazz"]), limit: 5).map { $0.slug } == ["x", "y", "z"])
 }
+
+// The welcome and Settings → Your interests read one selection (`TopicChoices`): Oxy's follows of topics, and Mention's own
+// "Friends and family". A pick of either is what the other draws as chosen.
+
+func followedAnswer(_ rows: [String]) throws -> JSONValue {
+  try JSON.parse("{\"follows\":[" + rows.joined(separator: ",") + "]}")
+}
+
+func followRow(_ slug: String, global: String = "active", mode: String = "inherit") -> String {
+  "{\"relationshipId\":\"r-\(slug)\",\"globalState\":\"\(global)\",\"applicationMode\":\"\(mode)\",\"target\":{\"id\":\"t-\(slug)\",\"uri\":\"https://oxy.so/topics/\(slug)\"}}"
+}
+
+test("a pick in the welcome is chosen in Settings, and a pick in Settings is chosen in the welcome") {
+  // The welcome picks jazz and "Friends and family": Oxy now has the follow, and Mention's interests the social one.
+  var tags = interestTagsAfter([], "jazz", enabled: true)
+  tags = interestTagsAfter(tags, FRIENDS_AND_FAMILY, enabled: true)
+  let welcomeRead = followedTopicsPageFrom(try followedAnswer([followRow("jazz")]))
+  #expect(chosenTopics(welcomeRead.records, tags: tags) == ["jazz", FRIENDS_AND_FAMILY])
+  // Settings adds rock and takes jazz out: the next read, by either screen, says the same.
+  tags = interestTagsAfter(interestTagsAfter(tags, "rock", enabled: true), "jazz", enabled: false)
+  let settingsRead = followedTopicsPageFrom(try followedAnswer([followRow("rock"), followRow("jazz", global: "none")]))
+  #expect(chosenTopics(settingsRead.records, tags: tags) == ["rock", FRIENDS_AND_FAMILY])
+}
+
+test("a topic switched off in Mention, another kind of follow and a repeated pick are never chosen twice or at all") {
+  let page = followedTopicsPageFrom(
+    try followedAnswer([
+      followRow("jazz", mode: "disabled"),
+      followRow("rock"),
+      "{\"relationshipId\":\"r\",\"globalState\":\"active\",\"applicationMode\":\"inherit\",\"target\":{\"id\":\"u\",\"uri\":\"https://oxy.so/users/ana\"}}",
+    ]),
+  )
+  #expect(chosenTopics(page.records, tags: ["jazz"]) == ["rock"])
+  #expect(interestTagsAfter(["a", "b", "a"], "a", enabled: true) == ["b", "a"])
+  #expect(interestTagsAfter(["a", "b"], "c", enabled: false) == ["a", "b"])
+}

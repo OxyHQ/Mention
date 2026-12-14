@@ -25,7 +25,8 @@ decisions and the writes), `app/welcome.bloom`, and the gate in the roots (`welc
   recent choice drives suggestions after a short pause. Profile chips show an avatar and use the same Oxy follow state as
   profiles elsewhere. A second press undoes the choice. The people step skips those already chosen and submits its own
   choices in a batch when the reader moves on.
-- **Topic choices** are shared with Settings. Catalogue chips follow the Oxy target and update one Mention interest after
+- **Topic choices** are shared with Settings: both draw `InterestPicker` (`components/Interests`) over `TopicChoices`, so a pick in
+  either is chosen in the other (Settings adds a search above it). Catalogue chips follow the Oxy target and update one Mention interest after
   the follow succeeds. Friends and family belongs only to Mention. It increases the weight of followed accounts in For You.
   Signed-out visits and explicit previews keep all changes local.
 - **Motion.** A step arrives along the shared x axis from the side the person is going (Bloom's `enter`, 300 ms outQuart); none under

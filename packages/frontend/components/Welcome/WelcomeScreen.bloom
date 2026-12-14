@@ -373,9 +373,6 @@ public struct WelcomeScreen: View {
       do { try await sleep(for: .milliseconds(400)) } catch { return }
       ScreenReselect.shared.fire("index")
     }
-    .task(id: session.accountId ?? "") {
-      plan()
-      if !preview { await choices.load() }
-    }
+    .task(id: session.accountId ?? "") { plan() }
   }
 }
