@@ -1,0 +1,15 @@
+import SettingsAPI
+
+test("the account a settings address names is one the reader operates, by its kind and its handle in any case") {
+  let accounts = operatedAccounts(
+    try JSON.parse(
+      "{\"accounts\":[{\"accountId\":\"c1\",\"kind\":\"channel\",\"account\":{\"username\":\"News\",\"name\":{\"displayName\":\"The News\"}}},{\"accountId\":\"m1\",\"kind\":\"community\",\"account\":{\"username\":\"news\"}}]}",
+    ),
+  )
+  #expect(accounts.count == 2)
+  #expect(operatedAccount(accounts, kind: "channel", handle: "news")?.accountId == "c1")
+  #expect(operatedAccount(accounts, kind: "channel", handle: "@NEWS")?.accountId == "c1")
+  #expect(operatedAccount(accounts, kind: "community", handle: "news")?.accountId == "m1")
+  #expect(operatedAccount(accounts, kind: "channel", handle: "other") == none)
+  #expect(operatedAccount(accounts, kind: "channel", handle: "") == none)
+}

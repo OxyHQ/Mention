@@ -457,10 +457,10 @@ is one chunk fetched when one of its pages opens:
 | ------------------------------------------ | --------------------------------------------- |
 | `AccountInfoScreen`                        | `/@<handle>/about`, `/c/<handle>/about`       |
 | `ConnectionsScreen` (was the route file)   | `/@<handle>/connections` and its 4 aliases    |
-| `OperatedAccountsScreen`                   | `/channels`, `/communities`                   |
-| `OperatedAccountSettingsScreen`            | `/c/<handle>/settings`, `/@<handle>/settings` |
+| `OperatedAccountsScreen`                   | `/communities`                                |
+| `OperatedAccountSettingsScreen`            | `/@<handle>/settings`                         |
 | `WhoToFollowTab` / `NewUsersTab`           | `/explore/who-to-follow`, `/new`, `/welcome`  |
-| `ProfileShop`                              | the Shop tab, `/c/<handle>/shop`              |
+| `ProfileShop`                              | the Shop tab                                  |
 | `JobFormFields` (state moved to `jobForm`) | `/jobs/create`, `/jobs/<id>/edit`             |
 
 Two more shares came from code web never runs. expo-router bundles every route

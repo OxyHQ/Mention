@@ -586,8 +586,7 @@
       "none": "Jo mateix",
       "noneSubtitle": "La publicació surt amb el teu propi nom, com sempre",
       "current": "Actual",
-      "empty": "Encara no gestiones cap altre compte. Un canal és un compte que la gent segueix sense seguir les persones que hi escriuen.",
-      "manage": "Crea o gestiona canals",
+      "empty": "Encara no gestiones cap altre compte.",
       "alsoPostToProfile": "Publica-ho també al meu perfil",
       "alsoPostToProfileHint": "Torna a publicar la publicació al teu propi perfil un cop publicada."
     },
@@ -2007,7 +2006,6 @@
     "explore": "Explora",
     "notifications": "Activitat",
     "liveRooms": "Sales en directe",
-    "channels": "Canals",
     "saved": "Desats",
     "feeds": "Fluxos",
     "lists": "Llistes",
@@ -2724,55 +2722,15 @@
     "rateLimited": "Massa sol·licituds de traducció. Espera una mica."
   },
   "channels": {
-    "create": "Crea un canal",
-    "createFailed": "No s'ha pogut crear el canal",
-    "createSubtitle": "Un canal publica amb el seu propi nom. La gent el segueix sense seguir-te a tu.",
-    "createTitle": "Crea un canal",
-    "created": "Canal creat",
     "creating": "S'està creant…",
     "handleInvalid": "De 3 a 30 caràcters: lletres minúscules, números, _ o -",
-    "handleLabel": "Àlies del canal",
     "handlePlaceholder": "àlies",
-    "none": "Encara no gestiones cap canal.",
-    "title": "Canals",
-    "titleLabel": "Nom del canal",
-    "yours": "Els teus canals",
     "badge": {
       "a11yLabel": "Aquest compte és un canal"
     },
-    "signInRequired": "Inicia la sessió per gestionar els teus canals",
-    "signInRequiredDesc": "Un canal és un compte que la gent segueix sense seguir les persones que hi escriuen.",
     "compose": {
       "repostUnconfirmed": "S’ha publicat al canal. Comprova el teu perfil per veure si s’hi ha tornat a publicar.",
       "scheduledNoRepost": "Programada. Torna-la a publicar al teu propi perfil quan surti."
-    },
-    "settings": {
-      "title": "Configuració del canal",
-      "operatorOnly": "Només un operador pot gestionar aquest canal",
-      "saveFailed": "No s'ha pogut actualitzar el canal",
-      "byline": "Signatura",
-      "signPosts": "Indica qui ho escriu",
-      "signPostsFooter": "El canal signa les seves publicacions. Amb això activat, s'indica al costat qui l'ha escrita; desactivat, aquesta dada no surt mai del servidor.",
-      "delete": "Suprimeix aquest canal",
-      "deleteFooter": "Suprimir un canal destrueix tot el que ha publicat. No es pot desfer, i res no recupera una publicació un cop ha desaparegut.",
-      "deleteConfirmTitle": "Vols suprimir {{name}}?",
-      "deleteConfirmPosts_one": "Això destrueix {{count}} publicació publicada per aquest canal, juntament amb tots els m'agrada i les desades que té.",
-      "deleteConfirmPosts_other": "Això destrueix {{count}} publicacions publicades per aquest canal, juntament amb tots els m'agrada i les desades que tenen.",
-      "deleteConfirmEmpty": "Aquest canal no ha publicat res, així que no hi ha publicacions per destruir.",
-      "deleteConfirmReposts_one": "{{count}} republicació d'elles feta per una altra persona també s'elimina.",
-      "deleteConfirmReposts_other": "{{count}} republicacions d'elles fetes per altres persones també s'eliminen.",
-      "deleteConfirmFediverse": "Es demana a tots els servidors que n'hagin rebut una còpia que l'eliminin. Enviem aquesta petició; no els podem obligar a complir-la.",
-      "deleteConfirmAccount": "El compte del canal s'arxiva al final, de manera que ningú no el pot tornar a seguir ni publicar-hi.",
-      "deleteConfirmAction_one": "Suprimeix {{count}} publicació",
-      "deleteConfirmAction_other": "Suprimeix {{count}} publicacions",
-      "deleteConfirmActionEmpty": "Suprimeix aquest canal",
-      "deleted": "Canal suprimit",
-      "deleteConfirmPosts_many": "Això destrueix {{count}} de publicacions publicades per aquest canal, juntament amb tots els m'agrada i les desades que tenen.",
-      "deleteConfirmReposts_many": "També desapareixen {{count}} de republicacions que n'ha fet altra gent.",
-      "deleteConfirmAction_many": "Suprimeix {{count}} de publicacions"
-    },
-    "insights": {
-      "operatorOnly": "Només un operador pot veure les estadístiques d'aquest canal"
     },
     "writers": {
       "caption": "Les persones que aquesta publicació ha indicat a les seves publicacions.",
@@ -2798,8 +2756,7 @@
       "back": "Enrere",
       "done": "Entesos",
       "cancel": "Cancel·la"
-    },
-    "mentionChannels": "Canals de Mention"
+    }
   },
   "labelers": {
     "by": "de",

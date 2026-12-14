@@ -64,8 +64,6 @@ public func mentionPlace(_ id: String, me: String = "") -> Route {
     return Route.watch
   case "live-rooms":
     return Route.liveRooms
-  case "channels":
-    return Route.channels
   case "saved":
     return Route.saved
   case "feeds":
@@ -85,7 +83,7 @@ public func mentionPlace(_ id: String, me: String = "") -> Route {
 /// its pages, so Home → Explore → Home shows Home as it was left (its posts, where it was scrolled), never a new Home on its skeleton. Profile is the
 /// reader's own page, once the session names them.
 public func mentionDestinations(me: String?) -> [Route] {
-  var places = ["explore", "clips", "activity", "watch", "live-rooms", "channels", "saved", "feeds", "lists", "communities"].map { id in mentionPlace(id) }
+  var places = ["explore", "clips", "activity", "watch", "live-rooms", "saved", "feeds", "lists", "communities"].map { id in mentionPlace(id) }
   if let me, !me.isEmpty { places.append(Route.profile(username: me)) }
   return places
 }

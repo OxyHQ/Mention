@@ -4,14 +4,13 @@ import Insights
 
 func insightsAnswer(_ json: String) -> JSONValue? { try? JSON.parse(json) }
 
-test("insights: the reader's own reads name no account; a channel's names it, trimmed") {
+test("insights: the reader's reads name no account, only the period") {
   let own = insightsAccountRequest(days: 30)
   #expect(own.path == "/statistics/user")
   #expect(own.query == ["days": "30"])
-  #expect(insightsAccountRequest(days: 7, accountId: "  ").query == ["days": "7"])
-  let channel = insightsEngagementRequest(days: 90, accountId: " c1 ")
-  #expect(channel.path == "/statistics/engagement")
-  #expect(channel.query == ["days": "90", "accountId": "c1"])
+  let ratios = insightsEngagementRequest(days: 90)
+  #expect(ratios.path == "/statistics/engagement")
+  #expect(ratios.query == ["days": "90"])
   #expect(insightsWeeklySummaryRequest().path == "/statistics/weekly-summary")
   #expect(insightsWeeklySummaryRequest().query.isEmpty)
 }

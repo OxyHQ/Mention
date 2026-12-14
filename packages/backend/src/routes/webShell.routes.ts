@@ -59,7 +59,6 @@ import {
   injectHeadHtml,
   isFederatedProfile,
   lcpPreloadHtml,
-  mapChannelsOg,
   mapExploreOg,
   mapHashtagOg,
   mapHomepageOg,
@@ -68,7 +67,6 @@ import {
   renderShellWithOg,
   buildDocumentHeadHtml,
   buildShellBootstrapHtml,
-  escapeHtml,
   type ShellBootstrap,
 } from '../services/webshell/webShellRenderer';
 import {
@@ -990,12 +988,12 @@ router.use((req, res, next) => {
 });
 
 /**
- * A page that exists whatever the database holds — home, explore and channels.
+ * A page that exists whatever the database holds — home and explore.
  * Their canonical and indexing metadata live here, never in the shell every
  * unknown path is answered with.
  */
 function serveStaticPage(
-  path: '/' | '/explore' | '/channels',
+  path: '/' | '/explore',
   og: (req: Request) => OgData,
   frame: (og: OgData, req: Request) => Promise<FirstFrame>,
 ): void {
@@ -1033,13 +1031,6 @@ async function homeFrame(og: OgData, req: Request): Promise<FirstFrame> {
   return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
 }
 
-/** `/channels`: its heading and what it is; the channels themselves are Allo's, read by the app. */
-async function channelsFrame(og: OgData): Promise<FirstFrame> {
-  const content =
-    '<h1 class="mp-title">Channels</h1>' + `<p class="mp-lead">${escapeHtml(og.description)}</p>`;
-  return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
-}
-
 /** Explore's content: the newest indexed posts and the hashtags in use. */
 async function exploreFrame(og: OgData, req: Request): Promise<FirstFrame> {
   const [list, hashtags] = await Promise.all([
@@ -1061,7 +1052,6 @@ async function exploreFrame(og: OgData, req: Request): Promise<FirstFrame> {
 
 serveStaticPage('/', (req) => mapHomepageOg(req.query.hl), homeFrame);
 serveStaticPage('/explore', mapExploreOg, exploreFrame);
-serveStaticPage('/channels', mapChannelsOg, channelsFrame);
 
 for (const [path, text] of [
   ['/llms.txt', LLMS_TXT],

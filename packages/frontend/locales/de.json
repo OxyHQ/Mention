@@ -585,8 +585,7 @@
       "none": "Ich selbst",
       "noneSubtitle": "Der Beitrag erscheint wie immer unter deinem eigenen Namen",
       "current": "Aktuell",
-      "empty": "Du betreibst noch kein weiteres Konto. Ein Kanal ist ein Konto, dem Menschen folgen, ohne den Personen zu folgen, die dafür schreiben.",
-      "manage": "Kanäle erstellen oder verwalten",
+      "empty": "Du betreibst noch kein weiteres Konto.",
       "alsoPostToProfile": "Auch in meinem Profil posten",
       "alsoPostToProfileHint": "Teilt den Beitrag nach der Veröffentlichung auch in deinem eigenen Profil."
     },
@@ -1982,7 +1981,6 @@
     "explore": "Entdecken",
     "notifications": "Aktivität",
     "liveRooms": "Live-Räume",
-    "channels": "Kanäle",
     "saved": "Gespeichert",
     "feeds": "Feeds",
     "lists": "Listen",
@@ -2688,52 +2686,15 @@
     "rateLimited": "Zu viele Übersetzungsanfragen. Bitte warte einen Moment."
   },
   "channels": {
-    "create": "Kanal erstellen",
-    "createFailed": "Der Kanal konnte nicht erstellt werden",
-    "createSubtitle": "Ein Kanal postet unter eigenem Namen. Menschen folgen ihm, ohne dir zu folgen.",
-    "createTitle": "Kanal erstellen",
-    "created": "Kanal erstellt",
     "creating": "Wird erstellt …",
     "handleInvalid": "3–30 Zeichen: Kleinbuchstaben, Zahlen, _ oder -",
-    "handleLabel": "Handle des Kanals",
     "handlePlaceholder": "handle",
-    "none": "Du betreibst noch keinen Kanal.",
-    "title": "Kanäle",
-    "titleLabel": "Name des Kanals",
-    "yours": "Deine Kanäle",
     "badge": {
       "a11yLabel": "Dieses Konto ist ein Kanal"
     },
-    "signInRequired": "Melde dich an, um deine Kanäle zu verwalten",
-    "signInRequiredDesc": "Ein Kanal ist ein Konto, dem Menschen folgen, ohne den Personen zu folgen, die dafür schreiben.",
     "compose": {
       "repostUnconfirmed": "Im Kanal veröffentlicht. Prüfe dein Profil, um zu sehen, ob der Beitrag geteilt wurde.",
       "scheduledNoRepost": "Geplant. Teile den Beitrag in dein eigenes Profil, sobald er erschienen ist."
-    },
-    "settings": {
-      "title": "Kanaleinstellungen",
-      "operatorOnly": "Nur ein Betreiber kann diesen Kanal verwalten",
-      "saveFailed": "Der Kanal konnte nicht aktualisiert werden",
-      "byline": "Verfasserzeile",
-      "signPosts": "Verfasser nennen",
-      "signPostsFooter": "Der Kanal zeichnet seine Beiträge selbst. Ist das aktiviert, wird die schreibende Person daneben genannt – ist es deaktiviert, verlässt ihr Name den Server gar nicht erst.",
-      "delete": "Diesen Kanal löschen",
-      "deleteFooter": "Einen Kanal zu löschen, vernichtet alles, was er veröffentlicht hat. Das lässt sich nicht rückgängig machen, und nichts holt einen Beitrag zurück, wenn er einmal weg ist.",
-      "deleteConfirmTitle": "{{name}} löschen?",
-      "deleteConfirmPosts_one": "Damit wird {{count}} von diesem Kanal veröffentlichter Beitrag vernichtet, samt aller Likes und Speicherungen dazu.",
-      "deleteConfirmPosts_other": "Damit werden {{count}} von diesem Kanal veröffentlichte Beiträge vernichtet, samt aller Likes und Speicherungen dazu.",
-      "deleteConfirmEmpty": "Dieser Kanal hat nichts veröffentlicht, es gibt also keine Beiträge zu vernichten.",
-      "deleteConfirmReposts_one": "{{count}} Repost davon von einer anderen Person wird ebenfalls gelöscht.",
-      "deleteConfirmReposts_other": "{{count}} Reposts davon von anderen Personen werden ebenfalls gelöscht.",
-      "deleteConfirmFediverse": "Jeder Server, der eine Kopie erhalten hat, wird gebeten, sie zu entfernen. Wir schicken diese Bitte; erzwingen können wir sie nicht.",
-      "deleteConfirmAccount": "Das Kanalkonto wird zum Schluss archiviert, sodass ihm niemand mehr folgen oder in seinem Namen veröffentlichen kann.",
-      "deleteConfirmAction_one": "{{count}} Beitrag löschen",
-      "deleteConfirmAction_other": "{{count}} Beiträge löschen",
-      "deleteConfirmActionEmpty": "Diesen Kanal löschen",
-      "deleted": "Kanal gelöscht"
-    },
-    "insights": {
-      "operatorOnly": "Nur ein Betreiber kann die Statistiken dieses Kanals sehen"
     },
     "writers": {
       "caption": "Die Personen, die diese Publikation in ihren Beiträgen genannt hat.",
@@ -2759,8 +2720,7 @@
       "back": "Zurück",
       "done": "Alles klar",
       "cancel": "Abbrechen"
-    },
-    "mentionChannels": "Mention-Kanäle"
+    }
   },
   "labelers": {
     "by": "von",

@@ -586,8 +586,7 @@
       "none": "Eu próprio",
       "noneSubtitle": "A publicação sai em teu nome, como sempre",
       "current": "Atual",
-      "empty": "Ainda não geres nenhuma outra conta. Um canal é algo que as pessoas seguem sem seguirem quem escreve para ele.",
-      "manage": "Criar ou gerir canais",
+      "empty": "Ainda não geres nenhuma outra conta.",
       "alsoPostToProfile": "Publicar também no meu perfil",
       "alsoPostToProfileHint": "Republica a publicação no teu próprio perfil assim que for publicada."
     },
@@ -2007,7 +2006,6 @@
     "explore": "Explorar",
     "notifications": "Atividade",
     "liveRooms": "Salas em direto",
-    "channels": "Canais",
     "saved": "Guardados",
     "feeds": "Feeds",
     "lists": "Listas",
@@ -2724,55 +2722,15 @@
     "rateLimited": "Demasiados pedidos de tradução. Aguarda um momento."
   },
   "channels": {
-    "create": "Criar canal",
-    "createFailed": "Falha ao criar o canal",
-    "createSubtitle": "Um canal publica em nome próprio. As pessoas seguem-no sem te seguirem a ti.",
-    "createTitle": "Criar um canal",
-    "created": "Canal criado",
     "creating": "A criar…",
     "handleInvalid": "3–30 caracteres: letras minúsculas, números, _ ou -",
-    "handleLabel": "Nome de utilizador do canal",
     "handlePlaceholder": "nome de utilizador",
-    "none": "Ainda não geres nenhum canal.",
-    "title": "Canais",
-    "titleLabel": "Nome do canal",
-    "yours": "Os teus canais",
     "badge": {
       "a11yLabel": "Esta conta é um canal"
     },
-    "signInRequired": "Inicia sessão para gerires os teus canais",
-    "signInRequiredDesc": "Um canal é uma conta que as pessoas seguem sem seguirem quem escreve para ela.",
     "compose": {
       "repostUnconfirmed": "Publicado no canal. Verifica o teu perfil para saber se foi republicado.",
       "scheduledNoRepost": "Agendado. Republica-o no teu próprio perfil quando sair."
-    },
-    "settings": {
-      "title": "Definições do canal",
-      "operatorOnly": "Só um operador pode gerir este canal",
-      "saveFailed": "Falha ao atualizar o canal",
-      "byline": "Assinatura",
-      "signPosts": "Indicar quem escreveu",
-      "signPostsFooter": "O canal assina as suas próprias publicações. Com isto ativo, quem escreveu cada uma é indicado ao lado dela — com isto desativado, o nome nunca sai do servidor.",
-      "delete": "Eliminar este canal",
-      "deleteFooter": "Eliminar um canal destrói tudo o que ele publicou. Não há forma de anular, e nada traz uma publicação de volta depois de desaparecer.",
-      "deleteConfirmTitle": "Eliminar {{name}}?",
-      "deleteConfirmPosts_one": "Isto destrói {{count}} publicação deste canal, juntamente com todos os gostos e guardados dela.",
-      "deleteConfirmPosts_other": "Isto destrói {{count}} publicações deste canal, juntamente com todos os gostos e guardados delas.",
-      "deleteConfirmEmpty": "Este canal não publicou nada, por isso não há publicações para destruir.",
-      "deleteConfirmReposts_one": "{{count}} republicação delas feita por outra pessoa também é eliminada.",
-      "deleteConfirmReposts_other": "{{count}} republicações delas feitas por outras pessoas também são eliminadas.",
-      "deleteConfirmFediverse": "É pedido a todos os servidores que receberam uma cópia que a removam. Enviamos esse pedido; não os podemos obrigar a cumpri-lo.",
-      "deleteConfirmAccount": "A conta do canal é arquivada no fim, para que ninguém a possa voltar a seguir nem publicar em seu nome.",
-      "deleteConfirmAction_one": "Eliminar {{count}} publicação",
-      "deleteConfirmAction_other": "Eliminar {{count}} publicações",
-      "deleteConfirmActionEmpty": "Eliminar este canal",
-      "deleted": "Canal eliminado",
-      "deleteConfirmPosts_many": "Isto destrói {{count}} publicações deste canal, juntamente com todos os gostos e guardados delas.",
-      "deleteConfirmReposts_many": "{{count}} republicações delas feitas por outras pessoas desaparecem também.",
-      "deleteConfirmAction_many": "Eliminar {{count}} publicações"
-    },
-    "insights": {
-      "operatorOnly": "Só um operador pode ver as estatísticas deste canal"
     },
     "writers": {
       "caption": "As pessoas que esta publicação identificou nas suas publicações.",
@@ -2798,8 +2756,7 @@
       "back": "Anterior",
       "done": "Entendi",
       "cancel": "Cancelar"
-    },
-    "mentionChannels": "Canais do Mention"
+    }
   },
   "labelers": {
     "by": "por",

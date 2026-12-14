@@ -585,8 +585,7 @@
       "none": "我自己",
       "noneSubtitle": "帖子一如既往地以你本人的名义发出",
       "current": "当前",
-      "empty": "你还没有运营其他账号。频道是一种人们可以关注、但无需关注其撰稿人的账号。",
-      "manage": "创建或管理频道",
+      "empty": "你还没有运营其他账号。",
       "alsoPostToProfile": "同时发布到我的主页",
       "alsoPostToProfileHint": "帖子发布后，会同时转发到你自己的主页。"
     },
@@ -1982,7 +1981,6 @@
     "explore": "探索",
     "notifications": "动态",
     "liveRooms": "直播房间",
-    "channels": "频道",
     "saved": "收藏",
     "feeds": "信息流",
     "lists": "列表",
@@ -2688,52 +2686,15 @@
     "rateLimited": "翻译请求过于频繁，请稍候。"
   },
   "channels": {
-    "create": "创建频道",
-    "createFailed": "创建频道失败",
-    "createSubtitle": "频道以自己的名义发帖。人们关注它，而不必关注你。",
-    "createTitle": "创建一个频道",
-    "created": "频道已创建",
     "creating": "创建中…",
     "handleInvalid": "3–30 个字符：小写字母、数字、_ 或 -",
-    "handleLabel": "频道用户名",
     "handlePlaceholder": "用户名",
-    "none": "你还没有运营任何频道。",
-    "title": "频道",
-    "titleLabel": "频道名称",
-    "yours": "你的频道",
     "badge": {
       "a11yLabel": "此账号是一个频道"
     },
-    "signInRequired": "登录后即可管理你的频道",
-    "signInRequiredDesc": "频道是一种人们可以关注、但无需关注其撰稿人的账号。",
     "compose": {
       "repostUnconfirmed": "已发布到频道。请检查你的主页，确认是否已转发。",
       "scheduledNoRepost": "已设置定时发布。发出之后，记得把它转发到你自己的主页。"
-    },
-    "settings": {
-      "title": "频道设置",
-      "operatorOnly": "只有运营者才能管理此频道",
-      "saveFailed": "更新频道失败",
-      "byline": "署名",
-      "signPosts": "标注撰稿人",
-      "signPostsFooter": "频道以自己的名义署名发帖。开启后，撰写者的名字会一并标出；关闭后，这一信息完全不会离开服务器。",
-      "delete": "删除此频道",
-      "deleteFooter": "删除频道会销毁它发布过的一切内容。此操作无法撤销，帖子一旦消失就无法找回。",
-      "deleteConfirmTitle": "删除 {{name}}？",
-      "deleteConfirmPosts_one": "这将销毁此频道发布的 {{count}} 条帖子，以及帖子上的所有点赞和收藏。",
-      "deleteConfirmPosts_other": "这将销毁此频道发布的 {{count}} 条帖子，以及帖子上的所有点赞和收藏。",
-      "deleteConfirmEmpty": "此频道没有发布过内容，因此没有帖子会被销毁。",
-      "deleteConfirmReposts_one": "他人对这些帖子的 {{count}} 次转发也会一并消失。",
-      "deleteConfirmReposts_other": "他人对这些帖子的 {{count}} 次转发也会一并消失。",
-      "deleteConfirmFediverse": "我们会请求每一台收到副本的服务器将其删除。请求由我们发出，但无法强制它们照办。",
-      "deleteConfirmAccount": "频道账号最后会被归档，此后无人能关注它，也无法再以它的名义发布内容。",
-      "deleteConfirmAction_one": "删除 {{count}} 条帖子",
-      "deleteConfirmAction_other": "删除 {{count}} 条帖子",
-      "deleteConfirmActionEmpty": "删除此频道",
-      "deleted": "频道已删除"
-    },
-    "insights": {
-      "operatorOnly": "只有运营者才能查看此频道的数据洞察"
     },
     "writers": {
       "caption": "此刊物在帖子上标注过的撰稿人。",
@@ -2759,8 +2720,7 @@
       "back": "上一步",
       "done": "知道了",
       "cancel": "取消"
-    },
-    "mentionChannels": "Mention 频道"
+    }
   },
   "labelers": {
     "by": "来自",

@@ -61,13 +61,11 @@ test("a video page is noindex,follow without a canonical, titled like the backen
   #expect(videoPageHead(words: none, author: "Nate").title == "Video by Nate — Nate on Mention")
 }
 
-test("a hashtag, explore and channels carry the backend's titles and canonicals") {
+test("a hashtag and explore carry the backend's titles and canonicals") {
   let tag = hashtagPageHead("#Mention")
   #expect(tag.title == "#mention on Mention")
   #expect(tag.canonical == "https://mention.org/hashtag/mention")
   #expect(explorePageHead().canonical == "https://mention.org/explore")
-  #expect(channelsPageHead().title == "Channels on Mention")
-  #expect(channelsPageHead().canonical == "https://mention.org/channels")
   #expect(appPageHead("Lists").robots == "noindex")
   #expect(appPageHead("Lists").canonical == none)
 }

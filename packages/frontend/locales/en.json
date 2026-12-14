@@ -585,8 +585,7 @@
       "none": "Myself",
       "noneSubtitle": "The post goes out under your own name, as always",
       "current": "Current",
-      "empty": "You do not operate any other account yet. A channel is one people follow without following the people who write for it.",
-      "manage": "Create or manage channels",
+      "empty": "You do not operate any other account yet.",
       "alsoPostToProfile": "Also post to my profile",
       "alsoPostToProfileHint": "Reposts the post onto your own profile once it is published."
     },
@@ -1982,7 +1981,6 @@
     "explore": "Explore",
     "notifications": "Activity",
     "liveRooms": "Live Rooms",
-    "channels": "Channels",
     "saved": "Saved",
     "feeds": "Feeds",
     "lists": "Lists",
@@ -2688,52 +2686,15 @@
     "rateLimited": "Too many translation requests. Please wait."
   },
   "channels": {
-    "create": "Create channel",
-    "createFailed": "Failed to create the channel",
-    "createSubtitle": "A channel posts under its own name. People follow it without following you.",
-    "createTitle": "Create a channel",
-    "created": "Channel created",
     "creating": "Creating…",
     "handleInvalid": "3–30 characters: lowercase letters, numbers, _ or -",
-    "handleLabel": "Channel handle",
     "handlePlaceholder": "handle",
-    "none": "You do not operate any channel yet.",
-    "title": "Channels",
-    "titleLabel": "Channel name",
-    "yours": "Your channels",
     "badge": {
       "a11yLabel": "This account is a channel"
     },
-    "signInRequired": "Sign in to manage your channels",
-    "signInRequiredDesc": "A channel is an account people follow without following the people who write for it.",
     "compose": {
       "repostUnconfirmed": "Published to the channel. Check your profile to see whether it was reposted.",
       "scheduledNoRepost": "Scheduled. Repost it to your own profile once it goes out."
-    },
-    "settings": {
-      "title": "Channel settings",
-      "operatorOnly": "Only an operator can manage this channel",
-      "saveFailed": "Failed to update the channel",
-      "byline": "Byline",
-      "signPosts": "Name the writer",
-      "signPostsFooter": "The channel signs its own posts. With this on, the person who wrote one is named alongside it — with it off, they never leave the server at all.",
-      "delete": "Delete this channel",
-      "deleteFooter": "Deleting a channel destroys everything it has published. There is no undo, and nothing brings a post back once it is gone.",
-      "deleteConfirmTitle": "Delete {{name}}?",
-      "deleteConfirmPosts_one": "This destroys {{count}} post published by this channel, along with every like and save on it.",
-      "deleteConfirmPosts_other": "This destroys {{count}} posts published by this channel, along with every like and save on them.",
-      "deleteConfirmEmpty": "This channel has published nothing, so there are no posts to destroy.",
-      "deleteConfirmReposts_one": "{{count}} repost of them by somebody else goes as well.",
-      "deleteConfirmReposts_other": "{{count}} reposts of them by other people go as well.",
-      "deleteConfirmFediverse": "Every server that received a copy is asked to remove it. We send that request; we cannot make them honour it.",
-      "deleteConfirmAccount": "The channel account is archived at the end, so nobody can follow it or publish as it again.",
-      "deleteConfirmAction_one": "Delete {{count}} post",
-      "deleteConfirmAction_other": "Delete {{count}} posts",
-      "deleteConfirmActionEmpty": "Delete this channel",
-      "deleted": "Channel deleted"
-    },
-    "insights": {
-      "operatorOnly": "Only an operator can see this channel’s insights"
     },
     "writers": {
       "caption": "The people this publication has named on its posts.",
@@ -2759,8 +2720,7 @@
       "back": "Back",
       "done": "Got it",
       "cancel": "Cancel"
-    },
-    "mentionChannels": "Mention channels"
+    }
   },
   "labelers": {
     "by": "by",

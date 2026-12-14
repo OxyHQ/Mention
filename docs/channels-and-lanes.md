@@ -207,9 +207,9 @@ workarounds.
   is its owner's choice, `standard` until chosen for every account but a former
   channel (a local `channel` account), which is `publication`
   (`defaultProfileLayout`, `@mention/shared-types/profileUrls`); it
-  chooses the page, never the URL. The `/c/<handle>` family is retired:
-  `/c/<handle>` and `/c/<handle>/about` are 404s with no redirect
-  (`appRoutePolicy`; the app keeps `/c/<handle>/settings|insights|shop` for operators). There is no
+  chooses the page, never the URL. Channels moved to Allo (2026-12-14): `/channels`
+  and the whole `/c/<handle>` family are 404s with no redirect (`appRoutePolicy`),
+  and "Post as" no longer offers a channel. There is no
   `channel|<id>` descriptor and no `ChannelFollow`/`ChannelMember` model;
   following is a normal Oxy follow and membership lives in the account graph. A
   channel here is a LOCAL `channel` account (`isMentionChannel`, which the reply

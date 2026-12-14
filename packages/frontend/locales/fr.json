@@ -586,8 +586,7 @@
       "none": "Moi-même",
       "noneSubtitle": "Le post part sous ton propre nom, comme d'habitude",
       "current": "Actuel",
-      "empty": "Tu ne gères encore aucun autre compte. Une chaîne est un compte que l'on suit sans suivre les personnes qui écrivent pour elle.",
-      "manage": "Créer ou gérer des chaînes",
+      "empty": "Tu ne gères encore aucun autre compte.",
       "alsoPostToProfile": "Poster aussi sur mon profil",
       "alsoPostToProfileHint": "Reprend le post sur ton propre profil une fois qu'il est publié."
     },
@@ -2007,7 +2006,6 @@
     "explore": "Explorer",
     "notifications": "Activité",
     "liveRooms": "Salons en direct",
-    "channels": "Chaînes",
     "saved": "Enregistrés",
     "feeds": "Fils",
     "lists": "Listes",
@@ -2724,55 +2722,15 @@
     "rateLimited": "Trop de demandes de traduction. Patiente un instant."
   },
   "channels": {
-    "create": "Créer une chaîne",
-    "createFailed": "Impossible de créer la chaîne",
-    "createSubtitle": "Une chaîne publie sous son propre nom. On la suit sans te suivre toi.",
-    "createTitle": "Créer une chaîne",
-    "created": "Chaîne créée",
     "creating": "Création…",
     "handleInvalid": "3 à 30 caractères : lettres minuscules, chiffres, _ ou -",
-    "handleLabel": "Identifiant de la chaîne",
     "handlePlaceholder": "identifiant",
-    "none": "Tu ne gères encore aucune chaîne.",
-    "title": "Chaînes",
-    "titleLabel": "Nom de la chaîne",
-    "yours": "Tes chaînes",
     "badge": {
       "a11yLabel": "Ce compte est une chaîne"
     },
-    "signInRequired": "Connecte-toi pour gérer tes chaînes",
-    "signInRequiredDesc": "Une chaîne est un compte que l'on suit sans suivre les personnes qui écrivent pour elle.",
     "compose": {
       "repostUnconfirmed": "Publié sur la chaîne. Vérifie ton profil pour voir si le post y a été partagé.",
       "scheduledNoRepost": "Programmé. Reprends-le sur ton propre profil une fois qu'il sera parti."
-    },
-    "settings": {
-      "title": "Réglages de la chaîne",
-      "operatorOnly": "Seul un opérateur peut gérer cette chaîne",
-      "saveFailed": "Impossible de mettre à jour la chaîne",
-      "byline": "Signature",
-      "signPosts": "Nommer l'auteur",
-      "signPostsFooter": "La chaîne signe ses propres posts. Activé, la personne qui a écrit un post est nommée à côté ; désactivé, son nom ne quitte jamais le serveur.",
-      "delete": "Supprimer cette chaîne",
-      "deleteFooter": "Supprimer une chaîne détruit tout ce qu'elle a publié. Il n'y a pas de retour en arrière, et rien ne ramène un post une fois qu'il a disparu.",
-      "deleteConfirmTitle": "Supprimer {{name}} ?",
-      "deleteConfirmPosts_one": "Cela détruit {{count}} post publié par cette chaîne, ainsi que tous les j'aime et enregistrements dessus.",
-      "deleteConfirmPosts_other": "Cela détruit {{count}} posts publiés par cette chaîne, ainsi que tous les j'aime et enregistrements dessus.",
-      "deleteConfirmEmpty": "Cette chaîne n'a rien publié, il n'y a donc aucun post à détruire.",
-      "deleteConfirmReposts_one": "{{count}} repost de ces posts par quelqu'un d'autre est aussi supprimé.",
-      "deleteConfirmReposts_other": "{{count}} reposts de ces posts par d'autres personnes sont aussi supprimés.",
-      "deleteConfirmFediverse": "Il est demandé à chaque serveur ayant reçu une copie de la supprimer. Nous envoyons cette demande ; nous ne pouvons pas les obliger à l'honorer.",
-      "deleteConfirmAccount": "Le compte de la chaîne est archivé à la fin, si bien que plus personne ne peut s'y abonner ni publier en son nom.",
-      "deleteConfirmAction_one": "Supprimer {{count}} post",
-      "deleteConfirmAction_other": "Supprimer {{count}} posts",
-      "deleteConfirmActionEmpty": "Supprimer cette chaîne",
-      "deleted": "Chaîne supprimée",
-      "deleteConfirmPosts_many": "Cela détruit {{count}} posts publiés par cette chaîne, ainsi que tous les j'aime et enregistrements dessus.",
-      "deleteConfirmReposts_many": "{{count}} reposts de ces posts par d'autres personnes disparaissent également.",
-      "deleteConfirmAction_many": "Supprimer {{count}} posts"
-    },
-    "insights": {
-      "operatorOnly": "Seul un opérateur peut voir les statistiques de cette chaîne"
     },
     "writers": {
       "caption": "Les personnes que cette publication a nommées sur ses posts.",
@@ -2798,8 +2756,7 @@
       "back": "Retour",
       "done": "J'ai compris",
       "cancel": "Annuler"
-    },
-    "mentionChannels": "Chaînes Mention"
+    }
   },
   "labelers": {
     "by": "par",
