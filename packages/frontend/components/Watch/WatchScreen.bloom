@@ -46,6 +46,14 @@ public func isWatchCatalog(_ path: String) -> Bool {
   watchTabs().contains(where: { $0.id != "clips" && $0.address == path })
 }
 
+/// Only post videos publish a queue and related videos to the secondary panel.
+/// Films already include their own recommendations, and Clips has a separate viewer.
+public func watchPlayerHasRail(_ path: String) -> Bool {
+  guard path.hasPrefix("/watch/"), !isWatchCatalog(path), path != "/watch/clips" else { return false }
+  let parts = path.components(separatedBy: "/")
+  return parts.count >= 3 && !parts[2].isEmpty && !isFilmSlug(parts[2])
+}
+
 /// A tab's intro, said under the strip and as its page's description (the backend's `watchTabWords`, in the reader's language).
 public func watchTabIntro(_ tab: String) -> String {
   switch tab {

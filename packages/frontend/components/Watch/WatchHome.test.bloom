@@ -43,3 +43,12 @@ test("catalog rows reserve the same inset as the shelf headings at each panel si
   #expect(watchCatalogInset(wide: false) == 16.0)
   #expect(watchCatalogInset(wide: true) == 32.0)
 }
+
+test("only post players reserve a recommendations rail inside the wide Watch layout") {
+  for path in ["/watch/01a275e5-72ba-7aa5-b1ef-73a2da146de7", "/watch/64b7f0c2a1d3e4f5a6b7c8d9/1"] {
+    #expect(watchPlayerHasRail(path))
+  }
+  for path in ["/", "/watch", "/watch/films", "/watch/videos", "/watch/clips", "/watch/pendatang", "/watchlist/1"] {
+    #expect(!watchPlayerHasRail(path))
+  }
+}
