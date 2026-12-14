@@ -180,7 +180,6 @@ describe('the film catalog', () => {
       follows: new Set(),
       followedBy: new Set(),
       likedPosts: new Set(),
-      downvotedPosts: new Set(),
       savedPosts: new Set(),
       boostedPosts: new Set(),
       privateProfileIds: new Set(),
@@ -468,7 +467,7 @@ describe('a film’s page', () => {
   });
 
   it('states its post’s counts in the Movie and in its first frame, never a hidden one', () => {
-    const engagement = { likes: 12, downvotes: null, reposts: 1, replies: null, quotes: 2 };
+    const engagement = { likes: 12, reposts: 1, replies: null, quotes: 2 };
     const og = mapFilmPageOg(detail, { allowed: true, engagement });
     const graph = (og.jsonLd?.['@graph'] ?? []) as Record<string, unknown>[];
     const movie = graph.find((node) => node['@type'] === 'Movie');

@@ -1651,13 +1651,10 @@
     "profileHeader": "プロフィールのヘッダー",
     "threadPreferences": {
       "display": "表示",
-      "likeStyle": "いいねの表示スタイル",
       "sortReplies": "返信を並べ替える",
       "title": "スレッドの設定",
       "treeView": "ツリー表示",
-      "treeViewDesc": "返信をツリー構造で表示します",
-      "voteStyleHeart": "ハート",
-      "voteStylePill": "アップ/ダウン投票"
+      "treeViewDesc": "返信をツリー構造で表示します"
     },
     "uploadHeader": "ヘッダー画像をアップロード",
     "uploadHeaderHint": "推奨サイズ: 1500x500px",
@@ -2880,8 +2877,6 @@
     "userMuted": "@{{username}}をミュートしました",
     "thankYouReport": "コミュニティの安全を守るためのご協力ありがとうございます。",
     "failedToSubmitReport": "報告を送信できませんでした。もう一度お試しください。",
-    "upvote": "賛成票を入れる",
-    "downvote": "反対票を入れる",
     "readInAnotherLanguage": "別の言語で読む"
   },
   "replyPreferences": {

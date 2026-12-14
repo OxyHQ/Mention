@@ -43,10 +43,10 @@ import {
   EngagementPostNotFoundError,
   materializeEngagementRelationship,
   materializeEngagementTombstone,
-  removeVoteCommand,
+  likePostCommand,
   savePostCommand,
+  unlikePostCommand,
   unsavePostCommand,
-  votePostCommand,
 } from '../../services/engagement/PostEngagementCommandService';
 import {
   claimEngagementOutboxEvent,
@@ -167,7 +167,7 @@ beforeAll(async () => {
   previousInstrumentationSetting = config.postgres.queryMetricsEnabled;
   config.postgres.queryMetricsEnabled = true;
   db = await connectPostgres();
-  // A deterministic mid-transaction failure. `votePostCommand` writes the
+  // A deterministic mid-transaction failure. `likePostCommand` writes the
   // like and the counter BEFORE the outbox row, so a refused insert here is
   // the only clean way to ask "did the earlier writes survive?".
   // The actor id is spliced as a LITERAL, not bound: a `$1` inside a function
@@ -241,7 +241,7 @@ describe('a save writes the relationship and the counter together', () => {
       federationActivityId: 'https://remote.example/activities/1',
     });
 
-    const result = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const result = await likePostCommand({ userId: 'viewer-a', postId });
 
     expect((await outboxRow(result.outboxEventId ?? ''))?.payloadFederationActivityId).toBe(
       'https://remote.example/activities/1',
@@ -305,11 +305,7 @@ describe('the transaction boundary', () => {
     // Read the SQLSTATE rather than the message: drizzle re-wraps the driver
     // error as "Failed query: …", so the plpgsql text is only on `cause`.
     // `P0001` is `raise_exception`, i.e. the probe fired and nothing else did.
-    const rejection = await votePostCommand({
-      userId: ATOMICITY_PROBE_ACTOR,
-      postId,
-      value: 1,
-    }).then(
+    const rejection = await likePostCommand({ userId: ATOMICITY_PROBE_ACTOR, postId }).then(
       () => null,
       (error: unknown) => error,
     );
@@ -394,150 +390,123 @@ describe('the transaction boundary', () => {
         tx`insert into likes (id, user_id, post_id, value, revision) values (${randomUUID()}, 'self-race', ${postId}, 1, 1)`,
     );
 
-    const racing = votePostCommand({ userId: 'self-race', postId, value: 1 });
+    const racing = likePostCommand({ userId: 'self-race', postId });
     await winner.untilLoserBlocks('likes');
     await winner.commit();
     const result = await racing;
 
-    expect(result).toMatchObject({ changed: false, previousValue: 1, value: 1 });
+    expect(result).toMatchObject({ changed: false });
     expect(await db.select().from(likes).where(eq(likes.postId, postId))).toHaveLength(1);
   });
 
-  it('keeps the counter honest when several viewers vote at once', async () => {
+  it('keeps the counter honest when several viewers like at once', async () => {
     const postId = await seedPost();
     const viewers = ['vote-1', 'vote-2', 'vote-3', 'vote-4', 'vote-5'];
 
-    const results = await Promise.all(
-      viewers.map((userId) => votePostCommand({ userId, postId, value: 1 })),
-    );
+    const results = await Promise.all(viewers.map((userId) => likePostCommand({ userId, postId })));
 
     expect(results.every((result) => result.changed)).toBe(true);
     expect((await postRow(postId))?.statsLikesCount).toBe(viewers.length);
   });
 });
 
-describe('votes move both counters and carry the transition', () => {
-  it('creates a first upvote', async () => {
+describe('likes move their counter and carry the transition', () => {
+  it('creates a first like', async () => {
     const postId = await seedPost();
 
-    const result = await votePostCommand({
-      userId: 'viewer-a',
-      postId,
-      value: 1,
-      source: 'videos',
-    });
+    const result = await likePostCommand({ userId: 'viewer-a', postId, source: 'videos' });
 
-    expect(result).toMatchObject({ changed: true, previousValue: null, value: 1 });
+    expect(result).toMatchObject({ changed: true });
     expect(result.post.statsLikesCount).toBe(1);
-    expect(result.post.statsDownvotesCount).toBe(0);
     const [stored] = await db.select().from(likes).where(eq(likes.postId, postId));
     expect(stored).toMatchObject({ value: 1, revision: 1, source: 'videos' });
     expect(result.outboxEventId).toBe(`engagement:post.like:${stored?.id}:v1`);
-  });
-
-  it('creates a first downvote without touching the like counter', async () => {
-    const postId = await seedPost();
-
-    const result = await votePostCommand({ userId: 'viewer-a', postId, value: -1 });
-
-    expect(result.post.statsDownvotesCount).toBe(1);
-    expect(result.post.statsLikesCount).toBe(0);
-    expect(result.outboxEventId).toBe(`engagement:post.downvote:${result.likeId}:v1`);
-  });
-
-  it('switches an upvote to a downvote, bumping the revision and both counters', async () => {
-    const postId = await seedPost();
-    const first = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
-
-    const switched = await votePostCommand({ userId: 'viewer-a', postId, value: -1 });
-
-    expect(switched).toMatchObject({
-      changed: true,
-      likeId: first.likeId,
-      previousValue: 1,
-      value: -1,
+    // Nothing writes a vote value any more.
+    expect(await outboxRow(result.outboxEventId ?? '')).toMatchObject({
+      payloadPreviousValue: null,
+      payloadValue: null,
     });
-    expect(switched.post.statsLikesCount).toBe(0);
-    expect(switched.post.statsDownvotesCount).toBe(1);
-    const [stored] = await db.select().from(likes).where(eq(likes.postId, postId));
-    expect(stored?.revision).toBe(2);
-    // The revision is what makes the second transition a DIFFERENT durable
-    // event rather than a replay of the first.
-    expect(switched.outboxEventId).toBe(`engagement:post.downvote:${first.likeId}:v2`);
-    const event = await outboxRow(switched.outboxEventId ?? '');
-    expect(event).toMatchObject({ payloadPreviousValue: 1, payloadValue: -1 });
   });
 
-  it('preserves relationship creation time but advances activity time on an old downvote becoming a like', async () => {
+  it('turns a downvote stored before they were retired into the like, keeping its creation time', async () => {
     const postId = await seedPost();
     const old = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    await votePostCommand({ userId: 'viewer-a', postId, value: -1 });
-    await db.update(likes).set({ createdAt: old, updatedAt: old }).where(eq(likes.postId, postId));
+    const [stored] = await db
+      .insert(likes)
+      .values({
+        userId: 'viewer-a',
+        postId,
+        value: -1,
+        revision: 1,
+        createdAt: old,
+        updatedAt: old,
+      })
+      .returning({ id: likes.id });
     const startedAt = Date.now();
-    const switched = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
-    const [stored] = await db.select().from(likes).where(eq(likes.postId, postId));
-    expect(switched).toMatchObject({ changed: true, previousValue: -1, value: 1 });
-    expect(stored?.createdAt.getTime()).toBe(old.getTime());
-    expect(stored?.updatedAt.getTime()).toBeGreaterThanOrEqual(startedAt);
-    await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
-    const [unchanged] = await db.select().from(likes).where(eq(likes.postId, postId));
-    expect(unchanged?.updatedAt).toEqual(stored?.updatedAt);
+
+    const liked = await likePostCommand({ userId: 'viewer-a', postId });
+
+    expect(liked).toMatchObject({ changed: true, likeId: stored?.id });
+    expect(liked.post.statsLikesCount).toBe(1);
+    const [row] = await db.select().from(likes).where(eq(likes.postId, postId));
+    expect(row).toMatchObject({ value: 1, revision: 2, provenance: null });
+    expect(row?.createdAt.getTime()).toBe(old.getTime());
+    expect(row?.updatedAt.getTime()).toBeGreaterThanOrEqual(startedAt);
+    // The revision is what makes this a DIFFERENT durable event from the
+    // downvote's own.
+    expect(liked.outboxEventId).toBe(`engagement:post.like:${stored?.id}:v2`);
   });
 
-  it('answers an unchanged vote without writing anything', async () => {
+  it('answers an unchanged like without writing anything', async () => {
     const postId = await seedPost();
-    const first = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const first = await likePostCommand({ userId: 'viewer-a', postId });
+    const [before] = await db.select().from(likes).where(eq(likes.postId, postId));
 
-    const repeat = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const repeat = await likePostCommand({ userId: 'viewer-a', postId });
 
-    expect(repeat).toMatchObject({
-      changed: false,
-      likeId: first.likeId,
-      previousValue: 1,
-      value: 1,
-    });
+    expect(repeat).toMatchObject({ changed: false, likeId: first.likeId });
     expect(repeat.outboxEventId).toBeUndefined();
     expect((await postRow(postId))?.statsLikesCount).toBe(1);
+    const [after] = await db.select().from(likes).where(eq(likes.postId, postId));
+    expect(after?.updatedAt).toEqual(before?.updatedAt);
     expect(
       await db.select().from(engagementOutbox).where(eq(engagementOutbox.payloadPostId, postId)),
     ).toHaveLength(1);
   });
 
-  it.each([
-    { value: 1 as const, kind: 'post.unlike', counter: 'statsLikesCount' as const },
-    { value: -1 as const, kind: 'post.undownvote', counter: 'statsDownvotesCount' as const },
-  ])(
-    'removes a $kind vote and decrements only its own counter',
-    async ({ value, kind, counter }) => {
-      const postId = await seedPost();
-      const cast = await votePostCommand({ userId: 'viewer-a', postId, value });
-
-      const removed = await removeVoteCommand({ userId: 'viewer-a', postId });
-
-      expect(removed).toMatchObject({ changed: true, previousValue: value, value: null });
-      expect(removed.post[counter]).toBe(0);
-      expect(removed.outboxEventId).toBe(`engagement:${kind}:${cast.likeId}:v2`);
-      expect(await db.select().from(likes).where(eq(likes.postId, postId))).toHaveLength(0);
-    },
-  );
-
-  it('answers a removal with no vote to remove', async () => {
+  it('removes a like and decrements its counter', async () => {
     const postId = await seedPost();
+    const cast = await likePostCommand({ userId: 'viewer-a', postId });
 
-    const removed = await removeVoteCommand({ userId: 'viewer-a', postId });
+    const removed = await unlikePostCommand({ userId: 'viewer-a', postId });
 
-    expect(removed).toMatchObject({ changed: false, previousValue: null, value: null });
+    expect(removed).toMatchObject({ changed: true });
+    expect(removed.post.statsLikesCount).toBe(0);
+    expect(removed.outboxEventId).toBe(`engagement:post.unlike:${cast.likeId}:v2`);
+    expect(await db.select().from(likes).where(eq(likes.postId, postId))).toHaveLength(0);
+  });
+
+  it('answers a removal with no like to remove, leaving a stored downvote as it is', async () => {
+    const postId = await seedPost();
+    await db.insert(likes).values({ userId: 'viewer-a', postId, value: -1, revision: 1 });
+
+    const removed = await unlikePostCommand({ userId: 'viewer-a', postId });
+
+    expect(removed).toMatchObject({ changed: false });
     expect(removed.outboxEventId).toBeUndefined();
+    expect(await db.select().from(likes).where(eq(likes.postId, postId))).toMatchObject([
+      { value: -1 },
+    ]);
   });
 
   it('clamps a counter a legacy writer left behind rather than driving it negative', async () => {
     const postId = await seedPost();
-    await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    await likePostCommand({ userId: 'viewer-a', postId });
     // A counter that already disagrees with reality — what the reconciliation
     // sweep exists to repair. A decrement must not make it worse.
     await db.update(posts).set({ statsLikesCount: 0 }).where(eq(posts.id, postId));
 
-    const removed = await removeVoteCommand({ userId: 'viewer-a', postId });
+    const removed = await unlikePostCommand({ userId: 'viewer-a', postId });
 
     expect(removed.post.statsLikesCount).toBe(0);
   });
@@ -558,7 +527,7 @@ describe('a post that does not exist', () => {
     await expect(savePostCommand({ userId: 'viewer-a', postId })).rejects.toBeInstanceOf(
       EngagementPostNotFoundError,
     );
-    await expect(votePostCommand({ userId: 'viewer-a', postId, value: 1 })).rejects.toBeInstanceOf(
+    await expect(likePostCommand({ userId: 'viewer-a', postId })).rejects.toBeInstanceOf(
       EngagementPostNotFoundError,
     );
     expect(await db.select().from(bookmarks).where(eq(bookmarks.postId, postId))).toHaveLength(0);
@@ -684,14 +653,14 @@ describe('materializing a relationship that happened elsewhere', () => {
     expect((await postRow(postId))?.statsLikesCount).toBe(0);
   });
 
-  it('never tombstones a downvote through a like record', async () => {
+  it('never tombstones a stored downvote through a like record', async () => {
     const postId = await seedPost();
-    await votePostCommand({ userId: 'oxy-owner', postId, value: -1 });
+    await db.insert(likes).values({ userId: 'oxy-owner', postId, value: -1, revision: 1 });
 
     await expect(
       materializeEngagementTombstone({ kind: 'like', postId, userId: 'oxy-owner' }),
     ).resolves.toEqual({ changed: false });
-    expect((await postRow(postId))?.statsDownvotesCount).toBe(1);
+    expect(await db.select().from(likes).where(eq(likes.postId, postId))).toHaveLength(1);
   });
 
   it('removes a bookmark addressed by post and decrements the saves counter', async () => {
@@ -795,6 +764,37 @@ describe('enqueueing an event', () => {
     });
     expect(claimed?.payload.federationActivityId).toBeUndefined();
     expect(claimed?.payload.previousValue).toBeNull();
+  });
+
+  it('reads back the vote values of a downvote enqueued before they were retired, so it drains', async () => {
+    const postId = await seedPost();
+    const now = new Date();
+    const transitions = [
+      { id: 'retired-switch', previousValue: 1, value: -1 },
+      { id: 'retired-first', previousValue: null, value: -1 },
+    ];
+    await db.insert(engagementOutbox).values(
+      transitions.map(({ id, previousValue, value }) => ({
+        id,
+        kind: 'post.downvote' as const,
+        revision: 1,
+        payloadActorOxyUserId: 'viewer-a',
+        payloadPostId: postId,
+        payloadRelationshipId: id,
+        payloadPreviousValue: previousValue,
+        payloadValue: value,
+        availableAt: now,
+        expiresAt: new Date(now.getTime() + 60_000),
+      })),
+    );
+
+    for (const { id, previousValue, value } of transitions) {
+      const claimed = await claimEngagementOutboxEvent({
+        leaseOwner: 'retired-worker',
+        eventId: id,
+      });
+      expect(claimed).toMatchObject({ kind: 'post.downvote', payload: { previousValue, value } });
+    }
   });
 
   it('a replayed enqueue writes NOTHING, and is therefore delivered once', async () => {
@@ -1077,7 +1077,7 @@ describe('dispatching', () => {
     const postId = await seedPost();
     const batchSize = 10;
     for (let index = 0; index < batchSize; index += 1) {
-      await votePostCommand({ userId: `first-revision-${index}`, postId, value: 1 });
+      await likePostCommand({ userId: `first-revision-${index}`, postId });
     }
     const handler = vi.fn().mockResolvedValue(undefined);
     await runWithQueryAccounting(async (tally) => {
@@ -1098,7 +1098,7 @@ describe('dispatching', () => {
      * would fire twice — a second notification and a second federated Like.
      */
     const postId = await seedPost();
-    const voted = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
     const handler = vi.fn().mockResolvedValue(undefined);
 
     const first = await dispatchEngagementOutbox({
@@ -1131,7 +1131,7 @@ describe('dispatching', () => {
      * from every other task's, or two tasks would complete each other's leases.
      */
     const postId = await seedPost();
-    const voted = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
 
     const result = await dispatchEngagementOutbox({
       handler: vi.fn().mockResolvedValue(undefined),
@@ -1145,7 +1145,7 @@ describe('dispatching', () => {
   it('runs on its own defaults when the caller passes only a handler', async () => {
     // How `EngagementOutboxDispatcher` would call it with nothing configured.
     const postId = await seedPost();
-    const voted = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
 
     const result = await dispatchEngagementOutbox({
       handler: vi.fn().mockResolvedValue(undefined),
@@ -1157,7 +1157,7 @@ describe('dispatching', () => {
 
   it('claims at least one event even when asked for a batch of zero', async () => {
     const postId = await seedPost();
-    await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    await likePostCommand({ userId: 'viewer-a', postId });
 
     const result = await dispatchEngagementOutbox({
       handler: vi.fn().mockResolvedValue(undefined),
@@ -1170,7 +1170,7 @@ describe('dispatching', () => {
 
   it('keeps a failed delivery pending, with the reason, for a later reclaim', async () => {
     const postId = await seedPost();
-    const voted = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
 
     const result = await dispatchEngagementOutbox({
       handler: vi.fn().mockRejectedValue(new Error('temporary failure')),
@@ -1187,7 +1187,7 @@ describe('dispatching', () => {
 
   it('records each effect that landed, so the retry sees only what is left', async () => {
     const postId = await seedPost();
-    const voted = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
     const eventId = voted.outboxEventId ?? '';
 
     const firstPass = await dispatchEngagementOutbox({
@@ -1217,7 +1217,7 @@ describe('dispatching', () => {
 
   it('fails the effect when the lease moved to another worker mid-delivery', async () => {
     const postId = await seedPost();
-    const voted = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
     const eventId = voted.outboxEventId ?? '';
     let recordError: unknown;
 
@@ -1246,7 +1246,7 @@ describe('dispatching', () => {
 
   it('refuses to record progress on a lease this worker no longer holds', async () => {
     const postId = await seedPost();
-    const voted = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
     const eventId = voted.outboxEventId ?? '';
     await claimEngagementOutboxEvent({ leaseOwner: 'worker-a', eventId });
 
@@ -1261,7 +1261,7 @@ describe('dispatching', () => {
 
   it('stringifies a non-Error rejection rather than losing the reason', async () => {
     const postId = await seedPost();
-    const voted = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
 
     await dispatchEngagementOutbox({
       handler: vi.fn().mockRejectedValue('string failure'),
@@ -1278,8 +1278,8 @@ describe('dispatching', () => {
      * leave a Like standing on the remote instance forever.
      */
     const postId = await seedPost();
-    const cast = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
-    const switched = await votePostCommand({ userId: 'viewer-a', postId, value: -1 });
+    const cast = await likePostCommand({ userId: 'viewer-a', postId });
+    const switched = await unlikePostCommand({ userId: 'viewer-a', postId });
     // Take the earlier revision out of reach so only the later one is claimable.
     await db
       .update(engagementOutbox)
@@ -1304,8 +1304,8 @@ describe('dispatching', () => {
 
   it('stops claiming new work once shutdown is signalled', async () => {
     const postId = await seedPost();
-    await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
-    await votePostCommand({ userId: 'viewer-b', postId, value: 1 });
+    await likePostCommand({ userId: 'viewer-a', postId });
+    await likePostCommand({ userId: 'viewer-b', postId });
     const controller = new AbortController();
     const handler = vi.fn(async () => {
       controller.abort();
@@ -1333,7 +1333,7 @@ describe('dispatching', () => {
      * which a fake clock cannot demonstrate.
      */
     const postId = await seedPost();
-    const voted = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
     const eventId = voted.outboxEventId ?? '';
     const leaseMs = 600;
     const claimedUntil: Date[] = [];
@@ -1359,7 +1359,7 @@ describe('dispatching', () => {
 
   it('counts an event whose lease was stolen mid-delivery instead of completing it', async () => {
     const postId = await seedPost();
-    const voted = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
     const eventId = voted.outboxEventId ?? '';
 
     const result = await dispatchEngagementOutbox({
@@ -1382,6 +1382,39 @@ describe('dispatching', () => {
     expect((await outboxRow(eventId))?.leaseOwner).toBe('worker-b');
   });
 
+  it('stops a delivery whose heartbeat finds the lease taken, and neither completes nor releases it', async () => {
+    /**
+     * The heartbeat's own discovery, not the completion's: a renewal that finds
+     * another owner marks the lease lost, so the dispatcher counts the event as
+     * failed before it tries to complete or release it. Real timers, as above:
+     * the renewal has to reach the database while the handler is still working.
+     */
+    const postId = await seedPost();
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
+    const eventId = voted.outboxEventId ?? '';
+    const leaseMs = 1_000;
+
+    const result = await dispatchEngagementOutbox({
+      handler: async () => {
+        await db
+          .update(engagementOutbox)
+          .set({ leaseOwner: 'worker-b' })
+          .where(eq(engagementOutbox.id, eventId));
+        // Long enough for two renewal ticks (a third of the lease apart).
+        await new Promise((resolve) => setTimeout(resolve, leaseMs));
+      },
+      leaseOwner: 'worker-a',
+      leaseMs,
+      batchSize: 1,
+    });
+
+    expect(result).toEqual({ processed: 0, failed: 1 });
+    expect(await outboxRow(eventId)).toMatchObject({
+      status: 'processing',
+      leaseOwner: 'worker-b',
+    });
+  }, 10_000);
+
   it('does not release an event it no longer owns, even when its delivery failed', async () => {
     /**
      * The double fault: the delivery threw AND the lease had already been taken
@@ -1389,7 +1422,7 @@ describe('dispatching', () => {
      * that is actively delivering it, which is how one like becomes two.
      */
     const postId = await seedPost();
-    const voted = await votePostCommand({ userId: 'viewer-a', postId, value: 1 });
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
     const eventId = voted.outboxEventId ?? '';
 
     const result = await dispatchEngagementOutbox({

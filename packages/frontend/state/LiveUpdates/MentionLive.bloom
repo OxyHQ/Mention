@@ -27,7 +27,6 @@ let MENTION_ENGAGEMENT_EVENTS = [
 public func mentionEngagementCounts(_ data: JSONValue) -> [String: Int] {
   var counts: [String: Int] = [:]
   if let likes = data["likesCount"]?.int { counts["likes"] = likes }
-  if let downvotes = data["downvotesCount"]?.int { counts["downvotes"] = downvotes }
   if let reposts = data["repostsCount"]?.int ?? data["boostsCount"]?.int { counts["reposts"] = reposts }
   if let replies = data["repliesCount"]?.int { counts["replies"] = replies }
   if let saves = data["savesCount"]?.int { counts["saves"] = saves }

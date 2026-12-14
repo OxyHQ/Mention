@@ -33,7 +33,7 @@ function post(overrides: Partial<HydratedPost> = {}): HydratedPost {
     id: 'p1',
     user: { id: 'u1', username: 'nate', name: { displayName: 'Nate' } },
     content: { text: 'Look at   this catch', media: [VIDEO] },
-    engagement: { likes: 12, views: 340, replies: 1, reposts: 0, downvotes: 0 },
+    engagement: { likes: 12, views: 340, replies: 1, reposts: 0 },
     metadata: { createdAt: '2026-12-01T10:00:00.000Z' },
     ...overrides,
   } as unknown as HydratedPost;

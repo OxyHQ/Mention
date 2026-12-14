@@ -1,7 +1,5 @@
 // A post's action bar (components/Post/PostActions.tsx over Bloom's EngagementBar): like, reply, repost, send and share, then
-// save, translate and the owner's insights at the far end. The like is a heart, or with Thread preferences' "Vote style: Pill"
-// (`useVoteStyle`, read live, so the rows on screen change with the setting) the up/down vote pill: up with the score (likes less
-// downvotes), down in red, the two halves of one control whose presses never reach into each other. Its counts are live: while the bar is on screen the post's room is
+// save, translate and the owner's insights at the far end. The like is a heart. Its counts are live: while the bar is on screen the post's room is
 // joined (`MentionLive.watchPost`, after a second there), and each count is the one store every place draws a post's numbers from
 // (`PostEngagement.count`: the newest the room said, the reader's writes and their replies being sent, over the post the row holds).
 // The reader's own state (liked, reposted, saved) is drawn with their writes over it, which change it the moment a press lands and
@@ -23,8 +21,6 @@ struct PostActionRow: View, Equatable {
   /// That post takes replies (`postAcceptsReplies`).
   var canReply: Bool = true
   let onLike: () -> Void
-  /// The downvote (PostActions' `onDownvote`): with it, "Vote style: Pill" draws the vote pill in place of the heart.
-  var onDownvote: (() -> Void)? = none
   let onReply: () -> Void
   let onRepost: () -> Void
   let onSend: () -> Void
@@ -48,39 +44,15 @@ struct PostActionRow: View, Equatable {
   private let live = MentionLive.shared
   /// The reader's writes: their state on the post as of the last press.
   private let engagement = PostEngagement.shared
-  /// The reader's like style (Thread preferences' Vote style).
-  private let preferences = ThreadPreferences.shared
 
   var body: some View {
-    let likes = engagement.count(shown.id, "likes", shown: shown.likes)
     let replies = engagement.count(shown.id, "replies", shown: shown.replies)
     let reposts = engagement.count(shown.id, "reposts", shown: shown.reposts)
     let saves = engagement.count(shown.id, "saves", shown: shown.saves)
-    let liked = engagement.state(shown.id, "liked", shown: shown.liked)
     let reposted = engagement.state(shown.id, "reposted", shown: shown.reposted)
     let saved = engagement.state(shown.id, "saved", shown: shown.saved)
     ActionBar {
-      if preferences.voteStyle == .pill, let down = onDownvote {
-        // The vote pill (`EngagementGroup`): the two arrows are adjacent halves of one control (Bloom's ButtonGroup), so neither press
-        // reaches toward the other.
-        ButtonGroup {
-          Action(.arrowUpS, String(localized: "postActions.upvote", defaultValue: "Upvote"))
-          .count(likes - engagement.count(shown.id, "downvotes", shown: shown.downvotes))
-          .active(liked)
-          .rollCount()
-          .hitSlop(.vertical, "5")
-          .hitSlop(.left, "5")
-          .onPress { onLike() }
-          Action(.arrowDownS, String(localized: "postActions.downvote", defaultValue: "Downvote"))
-          .active(engagement.state(shown.id, "downvoted", shown: shown.downvoted))
-          .tint(.error)
-          .hitSlop(.vertical, "5")
-          .hitSlop(.right, "5")
-          .onPress { down() }
-        }
-      } else {
-        PostLikeAction(id: shown.id, likes: shown.likes, liked: shown.liked, onLike: onLike)
-      }
+      PostLikeAction(id: shown.id, likes: shown.likes, liked: shown.liked, onLike: onLike)
       if let promotion = boost { Deferred { BoostAction(boost: promotion) } }
       if canReply {
         Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
@@ -133,7 +105,6 @@ struct PostActionRow: View, Equatable {
   static func == (a: Self, b: Self) -> Bool {
     a.shown == b.shown &&
       a.canReply == b.canReply &&
-      (a.onDownvote == none) == (b.onDownvote == none) &&
       a.canTranslate == b.canTranslate &&
       a.isTranslated == b.isTranslated &&
       a.translating == b.translating &&
@@ -182,7 +153,6 @@ public struct PostActionsBar: View {
       shown: postEngagementShown(acting),
       canReply: postAcceptsReplies(acting.metadata),
       onLike: { postToggleLike(acting, source: feedDescriptor) },
-      onDownvote: { postToggleDownvote(acting) },
       onReply: { onReply() },
       onRepost: { postOpenRepostMenu(acting, source: feedDescriptor) },
       onSend: {

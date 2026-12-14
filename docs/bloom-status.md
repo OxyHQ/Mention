@@ -73,8 +73,8 @@ Avisos:
   la pantalla, como la original.
 - ✅ «Thread continuation (n)» se pliega y se despliega como la original (el `Accordion` de Bloom, abierto
   por defecto).
-- ✅ «Vote style: Pill» dibuja la píldora de votos (arriba con la puntuación, abajo en rojo) en lugar del corazón, en todas
-  las filas al momento. Es un `ButtonGroup` de Bloom: el `ActionGroup` de Bloom aún no lo dibujan ni la web ni Android.
+- «Vote style: Pill» ya no existe: el 2026-12-14 el dueño quitó el voto arriba/abajo de Mention (la app, la API y sus
+  textos). El corazón es el único «me gusta».
 - Commits:
   [`66a65238d`](https://github.com/OxyHQ/Mention/commit/66a65238d),
   [`b988e7142`](https://github.com/OxyHQ/Mention/commit/b988e7142),
@@ -447,7 +447,7 @@ Arreglados el 2026-12-10:
 - ~~El menú «…» del perfil no hace nada~~: Poke, Silenciar, Bloquear y Denunciar escriben como la original
   (`ProfileModeration.bloom`, con sus pruebas); la ruta del perfil pasa además quién lee.
 - ~~Los artículos no se abren~~: `PostItem` abre su lector cuando nadie le da otro `onArticle`.
-- ~~«Vote style: Pill» no tiene efecto~~: `PostActions.bloom` dibuja la píldora.
+- ~~«Vote style: Pill» no tiene efecto~~: Mention ya no tiene voto arriba/abajo (2026-12-14).
 - ~~Playlists y «Ver más tarde» no se pueden abrir~~: la pestaña Playlists de tu perfil.
 - ~~«Compartir» en una tendencia no hace nada~~: comparte su dirección (`shareTrend`).
 - ~~Comentarios desactualizados~~ de `app/watch/index.bloom`, `PostInteractions.bloom` y `bloom.json`.

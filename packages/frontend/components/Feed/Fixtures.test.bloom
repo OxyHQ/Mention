@@ -8,7 +8,7 @@ import MentionTypes
 func testPost(_ id: String, at createdAt: String = "2026-12-06T10:00:00Z") -> HydratedPost {
   let json = """
   {"id":"\(id)","content":{},"attachments":{},"user":{"id":"u-\(id)","name":{}},"authors":[],"engagement":{},
-  "viewerState":{"isOwner":false,"isCollaborator":false,"isLiked":false,"isDownvoted":false,"isReposted":false,"isSaved":false},
+  "viewerState":{"isOwner":false,"isCollaborator":false,"isLiked":false,"isReposted":false,"isSaved":false},
   "permissions":{"canReply":true,"canDelete":false,"canPin":false,"canViewSources":false},
   "metadata":{"visibility":"public","createdAt":"\(createdAt)","updatedAt":"\(createdAt)"}}
   """

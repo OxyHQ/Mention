@@ -156,7 +156,6 @@ async function readPost(id: string) {
       quoteOf: posts.quoteOf,
       isReply: posts.isReply,
       likes: posts.statsLikesCount,
-      downvotes: posts.statsDownvotesCount,
       saves: posts.statsSavesCount,
       comments: posts.statsCommentsCount,
       boosts: posts.statsRepostsCount,
@@ -223,12 +222,13 @@ async function seedEverything(): Promise<Seeded> {
     .where(eq(posts.id, otherPost.id));
   await db
     .update(posts)
-    .set({ statsRepostsCount: 1, statsDownvotesCount: 1 })
+    .set({ statsLikesCount: 1, statsRepostsCount: 1 })
     .where(eq(posts.id, otherPost2.id));
 
   await db.insert(likes).values([
     { userId: ERASED, postId: otherPost.id, value: 1 },
     { userId: OTHER, postId: otherPost.id, value: 1 },
+    // A downvote stored before they were retired: deleted, and counted on nothing.
     { userId: ERASED, postId: otherPost2.id, value: -1 },
     { userId: OTHER, postId: erasedPublic.id, value: 1 },
   ]);
@@ -646,7 +646,7 @@ describe('eraseOxyUser on real rows', () => {
 
       // Counters on OTHER's posts drop by exactly ERASED's contribution.
       expect(await readPost(seeded.otherPost)).toMatchObject({ likes: 1, saves: 0, comments: 0 });
-      expect(await readPost(seeded.otherPost2)).toMatchObject({ boosts: 0, downvotes: 0 });
+      expect(await readPost(seeded.otherPost2)).toMatchObject({ boosts: 0, likes: 1 });
 
       // OTHER's own engagement survives.
       const otherLikes = await getDb()

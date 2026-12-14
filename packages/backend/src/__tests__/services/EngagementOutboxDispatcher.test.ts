@@ -217,7 +217,7 @@ describe('handleEngagementOutboxEvent', () => {
     );
   });
 
-  it('retracts the prior like when an upvote becomes a downvote', async () => {
+  it('drains a like turned downvote enqueued before they were retired by retracting the like', async () => {
     const postId = await seedCollaborativePost();
 
     await handleEngagementOutboxEvent(
@@ -228,7 +228,7 @@ describe('handleEngagementOutboxEvent', () => {
     expect(mocks.createPostAuthorNotificationsStrict).not.toHaveBeenCalled();
   });
 
-  it('does not federate a new downvote', async () => {
+  it('drains a new downvote enqueued before they were retired without federating it', async () => {
     const postId = await seedCollaborativePost();
 
     await handleEngagementOutboxEvent(
@@ -253,7 +253,7 @@ describe('handleEngagementOutboxEvent', () => {
     expect(mocks.federateAsResolvedActorAndWait).not.toHaveBeenCalled();
   });
 
-  it('federates an unlike and treats undownvote as a local no-op', async () => {
+  it('federates an unlike and drains an undownvote enqueued before they were retired as a no-op', async () => {
     const postId = await seedCollaborativePost();
 
     await handleEngagementOutboxEvent(event('post.unlike', postId));

@@ -1,7 +1,7 @@
 /**
  * `post_origin_engagement`'s writers: the origin's totals (D2,
  * `connectors/originEngagement`) and `local_likes`, how many of a post's `likes`
- * rows are upvotes made on Mention, kept beside them so the displayed count needs
+ * rows are likes made on Mention, kept beside them so the displayed count needs
  * no `count(*)` (`services/engagement/displayedEngagement.ts`).
  *
  * `posts.stats_*` are not this module's: their owners are
@@ -52,7 +52,7 @@ import { posts } from '../schema/posts';
 import { typeIsRepost } from '../../utils/repostType';
 import { inDeadlockRetriedTransaction } from './postCounters';
 
-/** Whether one `likes` row is counted in `local_likes`: an upvote made on Mention. */
+/** Whether one `likes` row is counted in `local_likes`: a like made on Mention. */
 export function isLocalLike(row: { value: number; provenance: string | null }): boolean {
   return row.value === 1 && row.provenance === null;
 }
@@ -80,7 +80,7 @@ export async function moveOriginLocalLikes(
 }
 
 /**
- * An upvote mirrored from the origin was withdrawn on Mention: the origin's total
+ * A like mirrored from the origin was withdrawn on Mention: the origin's total
  * still holds it, so one more of that total is now Mention's to account for.
  * Without this the shown count would not move, and liking again would count the
  * person twice. The next write of a changed total recomputes `included_likes`.
@@ -217,8 +217,8 @@ const mayBeMirrored = (postId: string) =>
   );
 
 /**
- * The accounts with an upvote on the post from before mirrored votes were marked:
- * the ones to classify before counting the votes made on Mention. At most `limit`.
+ * The accounts with a like on the post from before mirrored likes were marked:
+ * the ones to classify before counting the likes made on Mention. At most `limit`.
  */
 export async function readUnmarkedLikers(postId: string, limit: number): Promise<string[]> {
   const rows = await getDb()

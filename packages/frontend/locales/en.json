@@ -1651,13 +1651,10 @@
     "profileHeader": "Profile header",
     "threadPreferences": {
       "display": "Display",
-      "likeStyle": "Like style",
       "sortReplies": "Sort replies",
       "title": "Thread preferences",
       "treeView": "Threaded tree view",
-      "treeViewDesc": "Show replies in a threaded tree structure",
-      "voteStyleHeart": "Heart",
-      "voteStylePill": "Up/down vote"
+      "treeViewDesc": "Show replies in a threaded tree structure"
     },
     "uploadHeader": "Upload header image",
     "uploadHeaderHint": "Recommended: 1500x500px",
@@ -2880,8 +2877,6 @@
     "userMuted": "@{{username}} has been muted",
     "thankYouReport": "Thank you for helping keep our community safe.",
     "failedToSubmitReport": "Failed to submit report. Please try again.",
-    "upvote": "Upvote",
-    "downvote": "Downvote",
     "readInAnotherLanguage": "Read in another language"
   },
   "replyPreferences": {

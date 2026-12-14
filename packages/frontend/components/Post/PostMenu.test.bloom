@@ -33,8 +33,8 @@ func samplePost(
   let json = """
   {"id": "p1", "content": \(contentJSON ?? "{\"text\": \"\(text)\"}"), "attachments": {\(attachments)},
    "user": {"id": "u1", "username": "ada", "name": {"displayName": "Ada"}, "kind": "\(kind)"},
-   "authors": [], "engagement": {"likes": 1, "downvotes": 0, "reposts": 0, "replies": 0},
-   "viewerState": {"isOwner": \(owner), "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
+   "authors": [], "engagement": {"likes": 1, "reposts": 0, "replies": 0},
+   "viewerState": {"isOwner": \(owner), "isCollaborator": false, "isLiked": false, "isReposted": false, "isSaved": false},
    "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true, "canStopSharing": \(stopSharing)\(insightsField)},
    "metadata": {"visibility": "\(visibility)", "createdAt": "\(created)", "updatedAt": "\(created)"}\(parentField)\(laneField)\(communityField)\(promotedField)}
   """

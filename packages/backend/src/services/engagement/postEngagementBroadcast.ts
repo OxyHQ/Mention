@@ -63,7 +63,6 @@ function buildPayload(
   // Hidden counters are `null` here and are omitted from the wire.
   const visible = visibleEngagementCounts(input.counts, privacy);
   if (typeof visible.likes === 'number') payload.likesCount = visible.likes;
-  if (typeof visible.downvotes === 'number') payload.downvotesCount = visible.downvotes;
   if (typeof visible.boosts === 'number') {
     payload.repostsCount = visible.boosts;
     payload.boostsCount = visible.boosts; // deprecated duplicate, see the payload type
@@ -73,7 +72,6 @@ function buildPayload(
 
   const carriesACount =
     payload.likesCount !== undefined ||
-    payload.downvotesCount !== undefined ||
     payload.repostsCount !== undefined ||
     payload.repliesCount !== undefined ||
     payload.savesCount !== undefined;

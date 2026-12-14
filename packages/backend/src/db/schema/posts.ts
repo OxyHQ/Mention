@@ -478,6 +478,10 @@ export const posts = pgTable(
 
     // ── `stats` subdocument (see the module docblock for why it is kept) ──
     statsLikesCount: integer().notNull().default(0),
+    /**
+     * NO LONGER READ OR WRITTEN: the downvotes counted before Mention retired
+     * them. Kept until the stored downvotes are decided on.
+     */
     statsDownvotesCount: integer().notNull().default(0),
     statsRepostsCount: integer().notNull().default(0),
     /**

@@ -845,14 +845,14 @@
       "area": "Post actions, menus and detail",
       "item": "Vote style 'pill': up/down arrows instead of the heart (thread preference voteStyle), downvote write",
       "ref": "components/Post/PostActions.tsx:204",
-      "status": "missing",
-      "size": "M",
-      "blocker": "session; setting",
+      "status": "n/a",
+      "size": "",
+      "blocker": "none",
       "gap": "",
-      "session": "needs session",
-      "verified": "code: PostActionRow draws the heart only; no voteStyle or downvote",
+      "session": "n/a",
+      "verified": "code: PostActionRow draws the heart only; no voteStyle, no downvote, and the API refuses one",
       "newRef": "",
-      "note": ""
+      "note": "Retired by the owner (2026-12-14): Mention has no up/down vote, on posts or anywhere else. Nothing to carry over."
     },
     {
       "id": "act-translate-button",
@@ -1314,7 +1314,7 @@
       "session": "reads signed out",
       "verified": "code, `bloom check` (no new errors), dev compile (0 errors, 200), a link check of every served module, Bloom tests (`bloom test`); nothing was seen in a browser (rule of 2026-12-06)",
       "newRef": "Sources/MentionHome/ReplyPreferencesSheet.bloom",
-      "note": "The toolbar button opens a sheet: Linear/Threaded and the reply sorting (top, oldest, newest), kept on the device (ThreadPreferences; defaults tree and top). The settings page /settings/thread-preferences and the like style are not built; the rows' radio mark is a check icon (the language has no RadioIndicator)."
+      "note": "The toolbar button opens a sheet: Linear/Threaded and the reply sorting (top, oldest, newest), kept on the device (ThreadPreferences; defaults tree and top). The settings page /settings/thread-preferences is not built (Mention has no like style any more: the heart is the only one); the rows' radio mark is a check icon (the language has no RadioIndicator)."
     },
     {
       "id": "detail-toolbar-title",
@@ -1851,7 +1851,7 @@
     {
       "id": "feed-settings-effects",
       "area": "Feed types and feed UI",
-      "item": "Settings that change what rows draw: appearance (post text expand, read-more action), external embeds, thread preferences (sort, tree, vote style), reader state, hide counts, For You tuning",
+      "item": "Settings that change what rows draw: appearance (post text expand, read-more action), external embeds, thread preferences (sort, tree), reader state, hide counts, For You tuning",
       "ref": "components/Post/PostContentText.tsx:67",
       "status": "missing",
       "size": "M",
@@ -1860,7 +1860,7 @@
       "session": "needs session",
       "verified": "code: no settings store read by MentionPost/MentionHome",
       "newRef": "",
-      "note": "Each effect also has its own row (post-text-expand-settings, post-embed-consent, detail-reply-preferences, act-downvote-pill)."
+      "note": "Each effect also has its own row (post-text-expand-settings, post-embed-consent, detail-reply-preferences)."
     },
     {
       "id": "state-feed-skeleton",

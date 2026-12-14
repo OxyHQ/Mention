@@ -23,7 +23,6 @@ import type { CandidatePost } from '../../mtn/feed/engine/types';
 export function postStats(overrides: Partial<PostStats> = {}): PostStats {
   return {
     likesCount: 0,
-    downvotesCount: 0,
     boostsCount: 0,
     federatedBoostsCount: 0,
     commentsCount: 0,

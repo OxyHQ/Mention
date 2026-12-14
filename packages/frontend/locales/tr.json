@@ -1651,13 +1651,10 @@
     "profileHeader": "Profil başlığı",
     "threadPreferences": {
       "display": "Görünüm",
-      "likeStyle": "Beğeni stili",
       "sortReplies": "Yanıtları sırala",
       "title": "Konu dizisi tercihleri",
       "treeView": "İç içe ağaç görünümü",
-      "treeViewDesc": "Yanıtları iç içe bir ağaç yapısında göster",
-      "voteStyleHeart": "Kalp",
-      "voteStylePill": "Yukarı/aşağı oy"
+      "treeViewDesc": "Yanıtları iç içe bir ağaç yapısında göster"
     },
     "uploadHeader": "Başlık görseli yükle",
     "uploadHeaderHint": "Önerilen: 1500x500 piksel",
@@ -2880,8 +2877,6 @@
     "userMuted": "@{{username}} susturuldu",
     "thankYouReport": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler.",
     "failedToSubmitReport": "Bildirim gönderilemedi. Lütfen tekrar dene.",
-    "upvote": "Olumlu oy ver",
-    "downvote": "Olumsuz oy ver",
     "readInAnotherLanguage": "Başka bir dilde oku"
   },
   "replyPreferences": {

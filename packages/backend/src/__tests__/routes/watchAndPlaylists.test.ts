@@ -276,7 +276,6 @@ describe('watch history', () => {
     const context = {
       viewerId: reader,
       likedPosts: new Set<string>(),
-      downvotedPosts: new Set<string>(),
       savedPosts: new Set<string>(),
       boostedPosts: new Set<string>(),
     } as unknown as ViewerContext;

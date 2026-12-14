@@ -602,7 +602,6 @@ public struct PostItem: View, Equatable {
               shown: postEngagementShown(subject),
               canReply: postAcceptsReplies(subject.metadata),
               onLike: { postToggleLike(subject, source: feedDescriptor) },
-              onDownvote: { postToggleDownvote(subject) },
               onReply: { if postRequireSession() { if let reply = onReply { reply() } else { push(href: postReplyAddress(subject.id)) } } },
               onRepost: { postOpenRepostMenu(subject, source: feedDescriptor) },
               onSend: { postSend(subject) { if let url = URL(string: postAlloShareLink(subject.id)) { openURL(url) } } },

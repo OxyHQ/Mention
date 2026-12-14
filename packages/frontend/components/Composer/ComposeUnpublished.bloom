@@ -732,12 +732,11 @@ public func composeDraftPreviewPost(_ draft: ComposeSavedDraft, author: OxyUser?
     "attachments": jsonObject([:]),
     "user": jsonObject(user),
     "authors": Array.encode([String](), { String.encode($0) }),
-    "engagement": jsonObject(["likes": Double.encode(0.0), "downvotes": Double.encode(0.0), "reposts": Double.encode(0.0), "replies": Double.encode(0.0)]),
+    "engagement": jsonObject(["likes": Double.encode(0.0), "reposts": Double.encode(0.0), "replies": Double.encode(0.0)]),
     "viewerState": jsonObject([
       "isOwner": Bool.encode(true),
       "isCollaborator": Bool.encode(false),
       "isLiked": Bool.encode(false),
-      "isDownvoted": Bool.encode(false),
       "isReposted": Bool.encode(false),
       "isSaved": Bool.encode(false),
     ]),

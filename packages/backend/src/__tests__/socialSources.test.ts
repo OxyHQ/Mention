@@ -178,7 +178,7 @@ describe('the friendsEngaged source', () => {
     await like(FRIEND_A, oneFriend.id);
     // A stranger's like is not a friend's, and must not pull the post in.
     await like(STRANGER, noFriends.id);
-    // A down-vote is not engagement.
+    // A downvote stored before they were retired is not engagement.
     await db
       .insert(likes)
       .values({ userId: FRIEND_B, postId: noFriends.id, value: -1, createdAt: at(-1_000) });

@@ -89,7 +89,7 @@ const ACTIVITY_TYPES: ReadonlySet<string> = new Set([
  * The relayed activities the inbox has a counterpart for. Everything else a
  * community relays is DROPPED here, before anything is fetched:
  *
- * - `Dislike` and `Undo(Dislike)`: Mention takes no downvote from the fediverse.
+ * - `Dislike` and `Undo(Dislike)`: Mention has no dislike or downvote.
  * - `Lock`, `Add`/`Remove` (moderators, featured posts), `Block` (community
  *   bans), `Flag`: community moderation, which Mention does not model.
  * - A nested `Announce`: one level of relay is the protocol; more is a loop.

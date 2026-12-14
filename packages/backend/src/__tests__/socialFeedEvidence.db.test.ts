@@ -99,6 +99,7 @@ describe('public social recommendation evidence', () => {
     await getDb().update(likes).set({ value: -1 }).where(eq(likes.userId, friend));
     // The valid public boost remains positive; private likes/boosts never add a second actor.
     expect((await getNetworkEngagerCounts([target.id], ctx.followingIds)).get(target.id)).toBe(1);
+    // A downvote stored before they were retired is no engagement either.
     const downvoteOnly = await post();
     await like(downvoteOnly.id, friend, -1);
     expect((await getNetworkEngagerCounts([downvoteOnly.id], ctx.followingIds)).size).toBe(0);

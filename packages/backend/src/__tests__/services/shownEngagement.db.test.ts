@@ -1,6 +1,6 @@
 /**
  * The counts a reader is shown for an imported post, against real rows and
- * through the three surfaces that show them: the post DTO, the vote response and
+ * through the three surfaces that show them: the post DTO, the like response and
  * the live post room. They answer the same number, a person's own like or unlike
  * moves it by exactly one, hiding applies after composing, and nothing stored
  * changes.
@@ -115,11 +115,7 @@ async function dto(postId: string, viewerId?: string) {
   return hydrated.engagement;
 }
 
-async function vote(
-  handler: typeof likePost,
-  postId: string,
-  value?: 1 | -1,
-): Promise<number | null> {
+async function press(handler: typeof likePost, postId: string): Promise<number | null> {
   let body: { likesCount?: number | null } = {};
   const res = {
     status: () => res,
@@ -131,7 +127,7 @@ async function vote(
   await handler(
     {
       params: { id: postId },
-      body: value ? { value } : {},
+      body: {},
       query: {},
       headers: {},
       user: { id: VIEWER },
@@ -148,10 +144,10 @@ async function roomLikes(sent: number): Promise<number | undefined> {
   return state.emitted.at(-1)?.likesCount as number | undefined;
 }
 
-/** Vote, and require the response, the room and a reload to agree on one number. */
-async function act(handler: typeof likePost, postId: string, value?: 1 | -1): Promise<number> {
+/** Like or unlike, and require the response, the room and a reload to agree on one number. */
+async function act(handler: typeof likePost, postId: string): Promise<number> {
   const sent = state.emitted.length;
-  const answered = await vote(handler, postId, value);
+  const answered = await press(handler, postId);
   const room = await roomLikes(sent);
   const reloaded = (await dto(postId, VIEWER)).likes;
   expect({ room, reloaded }).toEqual({ room: answered, reloaded: answered });
@@ -212,7 +208,7 @@ describe('the switch', () => {
     config.federation.originTotalsDisplay = 'off';
     const postId = await imported({ likes: 3 }, { likes: 36_561, localLikes: 0 });
     expect((await dto(postId)).likes).toBe(3);
-    await expect(act(likePost, postId, 1)).resolves.toBe(4);
+    await expect(act(likePost, postId)).resolves.toBe(4);
   });
 });
 
@@ -237,7 +233,7 @@ describe('what a reader is shown', () => {
     await getDb().insert(userSettings).values({ oxyUserId: AUTHOR, privacyHideLikeCounts: true });
 
     await expect(dto(postId)).resolves.toMatchObject({ likes: null, replies: 20 });
-    await expect(vote(likePost, postId, 1)).resolves.toBeNull();
+    await expect(press(likePost, postId)).resolves.toBeNull();
     state.emitted.length = 0;
     await broadcastPostEngagement({
       event: POST_ENGAGEMENT_EVENTS.LIKED,
@@ -277,7 +273,7 @@ describe('what a broadcast reads', () => {
   it('reads no origin row for a post written here, and one for an imported one', async () => {
     const reads = vi.spyOn(originRepository, 'readOriginRows');
     const native = await seedPost(scope, { oxyUserId: AUTHOR });
-    await vote(likePost, native.id, 1);
+    await press(likePost, native.id);
     await vi.waitFor(() => expect(state.emitted.length).toBeGreaterThan(0));
     expect(reads).not.toHaveBeenCalled();
     for (const [boosts, imported] of [
@@ -295,13 +291,13 @@ describe('what a broadcast reads', () => {
 
     const mirrored = await imported({ likes: 1 }, { likes: 9 });
     expect((await readPostCounters(mirrored))?.imported).toBe(true);
-    await act(likePost, mirrored, 1);
+    await act(likePost, mirrored);
     expect(reads).toHaveBeenCalled();
     reads.mockRestore();
   });
 });
 
-describe('a person’s own vote moves the shown number by exactly one', () => {
+describe('a person’s own like moves the shown number by exactly one', () => {
   it.each([
     ['the origin is far ahead', { likes: 3 }, { likes: 36_561 }],
     ['Mention is ahead of the origin', { likes: 40 }, { likes: 2 }],
@@ -310,36 +306,30 @@ describe('a person’s own vote moves the shown number by exactly one', () => {
     ['more is included than the total', { likes: 1 }, { likes: 1, includedLikes: 4 }],
     ['the origin publishes no likes', { likes: 3 }, { replies: 9 }],
   ])('when %s', async (_label, stored, origin) => {
-    // `local_likes` starts at the upvotes made here: another account's.
+    // `local_likes` starts at the likes made here: another account's.
     const postId = await imported(stored, { localLikes: 1, ...origin });
     await getDb().insert(likes).values({ postId, userId: OTHER, value: 1 });
     const before = (await dto(postId, VIEWER)).likes as number;
 
-    await expect(act(likePost, postId, 1)).resolves.toBe(before + 1);
+    await expect(act(likePost, postId)).resolves.toBe(before + 1);
     await expect(act(unlikePost, postId)).resolves.toBe(before);
-    await expect(act(likePost, postId, 1)).resolves.toBe(before + 1);
-    // A switch to a downvote takes the like back, and back again gives it.
-    await expect(act(likePost, postId, -1)).resolves.toBe(before);
-    await expect(act(likePost, postId, 1)).resolves.toBe(before + 1);
+    await expect(act(likePost, postId)).resolves.toBe(before + 1);
   });
 
-  it.each([
-    ['removed', unlikePost, undefined],
-    ['switched to a downvote', likePost, -1 as const],
-  ])('when a like mirrored from the origin is %s and made again', async (_label, take, value) => {
+  it('when a like mirrored from the origin is removed and made again', async () => {
     // The person liked it on the origin: the like is in both totals.
     const postId = await imported({ likes: 1 }, { likes: 50, localLikes: 0 });
     await getDb().insert(likes).values({ postId, userId: VIEWER, value: 1, provenance: 'origin' });
     const before = (await dto(postId, VIEWER)).likes as number;
     expect(before).toBe(50);
 
-    await expect(act(take, postId, value)).resolves.toBe(before - 1);
-    await expect(act(likePost, postId, 1)).resolves.toBe(before);
+    await expect(act(unlikePost, postId)).resolves.toBe(before - 1);
+    await expect(act(likePost, postId)).resolves.toBe(before);
   });
 
   it('keeps stored counters moving as they did', async () => {
     const postId = await imported({ likes: 3 }, { likes: 500 });
-    await act(likePost, postId, 1);
+    await act(likePost, postId);
     const [row] = await getDb()
       .select({ likes: posts.statsLikesCount })
       .from(posts)

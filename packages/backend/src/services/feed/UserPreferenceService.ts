@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { posts } from '../../db/schema/posts';
 import { CHRONO_DESC, findPostRecords, loadPostRecords } from '../../db/posts/postRepository';
 import { getDb } from '../../db/postgres';
@@ -702,16 +702,11 @@ export class UserPreferenceService {
       }
 
       // Postgres `likes` and `bookmarks`, where the engagement command service
-      // writes.
-      //
-      // `value` is deliberately NOT filtered, which preserves existing
-      // behaviour. It is worth a second look on its own — `likes` is
-      // three-state (`1` up, `-1` down, no row) and a downvote being fed in as a
-      // `'like'` interaction is an open question.
+      // writes. A downvote stored before they were retired is not a like.
       const likeRows = await getDb()
         .select({ postId: likesTable.postId })
         .from(likesTable)
-        .where(eq(likesTable.userId, userId));
+        .where(and(eq(likesTable.userId, userId), eq(likesTable.value, 1)));
       await this.recordInteractions(
         userId,
         likeRows.map((like) => ({ postId: like.postId, type: 'like' as const })),

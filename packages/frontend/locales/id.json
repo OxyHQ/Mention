@@ -1651,13 +1651,10 @@
     "profileHeader": "Header profil",
     "threadPreferences": {
       "display": "Tampilan",
-      "likeStyle": "Gaya tombol suka",
       "sortReplies": "Urutkan balasan",
       "title": "Preferensi utas",
       "treeView": "Tampilan pohon berutas",
-      "treeViewDesc": "Tampilkan balasan dalam struktur pohon berutas",
-      "voteStyleHeart": "Hati",
-      "voteStylePill": "Suara naik/turun"
+      "treeViewDesc": "Tampilkan balasan dalam struktur pohon berutas"
     },
     "uploadHeader": "Unggah gambar header",
     "uploadHeaderHint": "Disarankan: 1500x500px",
@@ -2880,8 +2877,6 @@
     "userMuted": "@{{username}} telah dibisukan",
     "thankYouReport": "Terima kasih sudah membantu menjaga komunitas kita tetap aman.",
     "failedToSubmitReport": "Gagal mengirim laporan. Coba lagi.",
-    "upvote": "Beri suara mendukung",
-    "downvote": "Beri suara menolak",
     "readInAnotherLanguage": "Baca dalam bahasa lain"
   },
   "replyPreferences": {

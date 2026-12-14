@@ -217,13 +217,13 @@ describe('likes', () => {
     ).rejects.toThrow();
   });
 
-  it('allows one vote per (user, post)', async () => {
+  it('allows one like per (user, post)', async () => {
     const postId = await createPost();
     await db.insert(likes).values({ userId: 'voter', postId, value: 1 });
 
     let caught: unknown;
     try {
-      await db.insert(likes).values({ userId: 'voter', postId, value: -1 });
+      await db.insert(likes).values({ userId: 'voter', postId, value: 1 });
     } catch (error) {
       caught = error;
     }

@@ -55,7 +55,6 @@ export async function buildViewerContext(
     follows: new Set<string>(),
     followedBy: new Set<string>(),
     likedPosts: new Set<string>(),
-    downvotedPosts: new Set<string>(),
     savedPosts: new Set<string>(),
     boostedPosts: new Set<string>(),
     privateProfileIds: new Set<string>(),
@@ -381,7 +380,6 @@ export async function populateViewerInteractions(
       try {
         const flags = {
           liked: viewerContext.likedPosts,
-          downvoted: viewerContext.downvotedPosts,
           saved: viewerContext.savedPosts,
           reposted: viewerContext.boostedPosts,
         };

@@ -110,7 +110,7 @@ function buildResponse() {
   return { res, captured };
 }
 
-/** Store one real like (or downvote) on the post under test. */
+/** Store one real like (or a downvote stored before they were retired) on the post under test. */
 async function seedLike(userId: string, value: 1 | -1 = 1): Promise<void> {
   settingsIds.add(userId);
   await getDb()
@@ -259,23 +259,23 @@ describe('getKnownPostLikers', () => {
     expect(hoisted.resolveUserSummaries).not.toHaveBeenCalled();
   });
 
-  it('counts DOWNVOTES as neither likers nor total', async () => {
-    // `likes` is a three-state relationship (1 / -1 / no row) and both states
-    // share the table, so the `value = 1` clause is the only thing keeping a
-    // downvote out of the social-proof row.
-    const upvoter = scope.user('upvoter');
+  it('counts a stored DOWNVOTE as neither liker nor total', async () => {
+    // A downvote stored before they were retired shares the `likes` table, so
+    // the `value = 1` clause is the only thing keeping it out of the
+    // social-proof row.
+    const liker = scope.user('liker');
     const downvoter = scope.user('downvoter');
-    viewerFollows([upvoter, downvoter]);
-    await seedLike(upvoter, 1);
+    viewerFollows([liker, downvoter]);
+    await seedLike(liker, 1);
     await seedLike(downvoter, -1);
     resolveSummaries([
-      [upvoter, 'up'],
+      [liker, 'up'],
       [downvoter, 'down'],
     ]);
 
     expect(await callEndpoint({ user: { id: VIEWER } })).toMatchObject({
       body: {
-        likers: [{ id: upvoter, username: 'up', name: { displayName: 'up' } }],
+        likers: [{ id: liker, username: 'up', name: { displayName: 'up' } }],
         total: 1,
       },
     });

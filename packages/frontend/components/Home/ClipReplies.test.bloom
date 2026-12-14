@@ -10,8 +10,8 @@ func clipPost(_ id: String, replies: Int = 0) -> HydratedPost {
   let json = """
   {"id": "\(id)", "content": {"text": "A clip"}, "attachments": {},
    "user": {"id": "u1", "username": "ada", "name": {"displayName": "Ada"}, "kind": "personal"},
-   "authors": [], "engagement": {"likes": 0, "downvotes": 0, "reposts": 0, "replies": \(replies)},
-   "viewerState": {"isOwner": false, "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
+   "authors": [], "engagement": {"likes": 0, "reposts": 0, "replies": \(replies)},
+   "viewerState": {"isOwner": false, "isCollaborator": false, "isLiked": false, "isReposted": false, "isSaved": false},
    "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true, "canStopSharing": false},
    "metadata": {"visibility": "public", "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"}}
   """

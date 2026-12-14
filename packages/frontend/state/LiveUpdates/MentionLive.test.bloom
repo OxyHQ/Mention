@@ -1,8 +1,8 @@
 import LiveUpdates
 
 test("an engagement event's counters: each whole, a hidden one left out, reposts from boostsCount on an older server") {
-  let liked = JSON.parse("{\"postId\":\"p1\",\"likesCount\":12,\"downvotesCount\":1,\"actorId\":\"u\",\"timestamp\":\"2026-12-10T08:00:00.000Z\"}")
-  #expect(mentionEngagementCounts(liked) == ["likes": 12, "downvotes": 1])
+  let liked = JSON.parse("{\"postId\":\"p1\",\"likesCount\":12,\"actorId\":\"u\",\"timestamp\":\"2026-12-10T08:00:00.000Z\"}")
+  #expect(mentionEngagementCounts(liked) == ["likes": 12])
   let boosted = JSON.parse("{\"postId\":\"p1\",\"boostsCount\":4,\"timestamp\":\"2026-12-10T08:00:00.000Z\"}")
   #expect(mentionEngagementCounts(boosted) == ["reposts": 4])
   let both = JSON.parse("{\"postId\":\"p1\",\"repostsCount\":5,\"boostsCount\":5}")

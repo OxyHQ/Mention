@@ -1,5 +1,5 @@
 /**
- * The engagement WRITE path: like, downvote, save, and their removals.
+ * The engagement WRITE path: like, save, and their removals.
  *
  * ## One transaction, three writes
  *
@@ -10,15 +10,22 @@
  * a relationship that was rolled back. `enqueueEngagementOutboxEvent` takes a
  * `Transaction`, so "enqueue outside the transaction" does not typecheck.
  *
- * ## Where a vote was made
+ * ## Where a like was made
  *
- * A vote cast here is stored with `provenance` NULL; one projected from another
+ * A like made here is stored with `provenance` NULL; one projected from another
  * network ({@link materializeEngagementRelationship}) with `'origin'`. When the
- * post has a `post_origin_engagement` row, its `local_likes` (the upvotes made
+ * post has a `post_origin_engagement` row, its `local_likes` (the likes made
  * here) moves in the same transaction, after the post's counter
- * (`db/posts/originEngagementRepository.ts` says why that order). A mirrored upvote
+ * (`db/posts/originEngagementRepository.ts` says why that order). A mirrored like
  * withdrawn here moves `included_likes` instead, so the shown count moves by one.
  * The origin's own totals in that row are never written here.
+ *
+ * ## The downvotes stored before they were retired
+ *
+ * Mention has no downvote. A `likes` row with `value: -1` is one stored before
+ * it was retired: nothing writes one, nothing counts it, and the reader who made
+ * it sees the post as not liked. Liking that post turns the row into the like;
+ * an unlike leaves it as it is.
  *
  * ## Isolation: READ COMMITTED, deliberately
  *
@@ -56,7 +63,6 @@ import { bookmarks, likes } from '../../db/schema/engagement';
 import { posts } from '../../db/schema/posts';
 import {
   enqueueEngagementOutboxEvent,
-  type EngagementVoteValue,
   type EnqueueEngagementEventInput,
 } from './EngagementOutboxService';
 
@@ -92,7 +98,6 @@ const POST_SNAPSHOT_COLUMNS = {
   oxyUserId: posts.oxyUserId,
   federationActivityId: posts.federationActivityId,
   statsLikesCount: posts.statsLikesCount,
-  statsDownvotesCount: posts.statsDownvotesCount,
   statsSavesCount: posts.statsSavesCount,
 } as const;
 
@@ -104,12 +109,10 @@ export interface SaveCommandResult {
   post: EngagementPostSnapshot;
 }
 
-export interface VoteCommandResult {
+export interface LikeCommandResult {
   changed: boolean;
   likeId?: string;
   outboxEventId?: string;
-  previousValue: EngagementVoteValue | null;
-  value: EngagementVoteValue | null;
   post: EngagementPostSnapshot;
 }
 
@@ -149,24 +152,16 @@ async function inIdempotentTransaction<T>(operation: (tx: Transaction) => Promis
   throw new Error('Unreachable engagement transaction retry state');
 }
 
-/**
- * Narrow a stored vote to the closed set. TOTAL — `likes_value_check` already
- * forbids anything but `1` and `-1`, so every non-`-1` value is an upvote.
- */
-function asVoteValue(value: number): EngagementVoteValue {
-  return value === -1 ? -1 : 1;
-}
-
-/** An upvote the origin's total holds too: mirrored from it, not made here. */
-function isMirroredUpvote(row: { value: number; provenance: string | null }): boolean {
+/** A like the origin's total holds too: mirrored from it, not made here. */
+function isMirroredLike(row: { value: number; provenance: string | null }): boolean {
   return row.value === 1 && row.provenance === 'origin';
 }
 
 /**
- * The post a like, a downvote or a save of `postId` lands on: a plain repost's
+ * The post a like or a save of `postId` lands on: a plain repost's
  * original. A repost row (`repost_of`) has an empty body and exists only to
  * point at its original, and every client draws a repost as that original with
- * the original's counts; a vote kept on the repost row itself would be counted
+ * the original's counts; a like kept on the repost row itself would be counted
  * nowhere anyone looks, so the press would change nothing. Any other id, a
  * quote's included (it has a body of its own), is its own target; an id that
  * names no post is returned as it is and answers 404 as before.
@@ -200,7 +195,7 @@ async function loadPost(postId: string, tx: Transaction): Promise<EngagementPost
 async function updateCounters(
   postId: string,
   tx: Transaction,
-  delta: { likes?: number; downvotes?: number; saves?: number },
+  delta: { likes?: number; saves?: number },
 ): Promise<EngagementPostSnapshot> {
   const [post] = await tx
     .update(posts)
@@ -208,11 +203,6 @@ async function updateCounters(
       ...(delta.likes
         ? {
             statsLikesCount: sql`greatest(0, ${posts.statsLikesCount} + ${delta.likes})`,
-          }
-        : {}),
-      ...(delta.downvotes
-        ? {
-            statsDownvotesCount: sql`greatest(0, ${posts.statsDownvotesCount} + ${delta.downvotes})`,
           }
         : {}),
       ...(delta.saves
@@ -232,8 +222,6 @@ async function enqueuePostEngagementEvent(
     actorOxyUserId: string;
     postId: string;
     post: EngagementPostSnapshot;
-    previousValue?: EngagementVoteValue | null;
-    value?: EngagementVoteValue | null;
   },
   tx: Transaction,
 ): Promise<string> {
@@ -247,8 +235,6 @@ async function enqueuePostEngagementEvent(
         postId: event.postId,
         relationshipId: event.relationshipId,
         federationActivityId: event.post.federationActivityId ?? undefined,
-        previousValue: event.previousValue,
-        value: event.value,
       },
     },
     tx,
@@ -306,20 +292,19 @@ export async function unsavePostCommand(input: {
 }
 
 /**
- * Like/downvote relation and both counters are one command. A concurrent retry
+ * The like, its counter and its event are one command. A concurrent retry
  * observes the committed relation and becomes an idempotent no-op instead of
  * incrementing twice.
  */
-export async function votePostCommand(input: {
+export async function likePostCommand(input: {
   userId: string;
   postId: string;
-  value: EngagementVoteValue;
   source?: string;
-}): Promise<VoteCommandResult> {
+}): Promise<LikeCommandResult> {
   return inIdempotentTransaction(async (tx) => {
     const currentPost = await loadPost(input.postId, tx);
-    // Locked, so a concurrent change of the same vote waits and reads this one's
-    // result: two switches reading the same old value would count twice.
+    // Locked, so a concurrent like of the same row waits and reads this one's
+    // result: two of them turning the same stored downvote would count twice.
     const [existing] = await tx
       .select({
         id: likes.id,
@@ -332,63 +317,38 @@ export async function votePostCommand(input: {
       .limit(1)
       .for('no key update');
 
-    if (existing && asVoteValue(existing.value) === input.value) {
-      return {
-        changed: false,
-        likeId: existing.id,
-        previousValue: input.value,
-        value: input.value,
-        post: currentPost,
-      };
+    if (existing?.value === 1) {
+      return { changed: false, likeId: existing.id, post: currentPost };
     }
 
     if (existing) {
-      const previousValue = asVoteValue(existing.value);
+      // A downvote stored before they were retired becomes the like.
       // Legacy rows start at zero and receive revision 1 on their next
       // transition, which is why the CHECK is `>= 0` rather than `>= 1`.
       const revision = Math.max(0, existing.revision) + 1;
       await tx
         .update(likes)
         .set({
-          value: input.value,
+          value: 1,
           revision,
-          // Changed here, so it is Mention's vote now.
           provenance: null,
           ...(input.source ? { source: input.source } : {}),
         })
         .where(eq(likes.id, existing.id));
-      const post = await updateCounters(input.postId, tx, {
-        likes: input.value === 1 ? 1 : -1,
-        downvotes: input.value === -1 ? 1 : -1,
-      });
-      const wasLocal = isLocalLike(existing);
-      const isLocal = isLocalLike({ value: input.value, provenance: null });
-      await moveOriginLocalLikes(
-        [{ postId: input.postId, delta: Number(isLocal) - Number(wasLocal) }],
-        tx,
-      );
-      if (isMirroredUpvote(existing)) await releaseMirroredLike(input.postId, tx);
+      const post = await updateCounters(input.postId, tx, { likes: 1 });
+      await moveOriginLocalLikes([{ postId: input.postId, delta: 1 }], tx);
       const outboxEventId = await enqueuePostEngagementEvent(
         {
-          kind: input.value === 1 ? 'post.like' : 'post.downvote',
+          kind: 'post.like',
           relationshipId: existing.id,
           revision,
           actorOxyUserId: input.userId,
           postId: input.postId,
           post,
-          previousValue,
-          value: input.value,
         },
         tx,
       );
-      return {
-        changed: true,
-        likeId: existing.id,
-        outboxEventId,
-        previousValue,
-        value: input.value,
-        post,
-      };
+      return { changed: true, likeId: existing.id, outboxEventId, post };
     }
 
     const [created] = await tx
@@ -396,56 +356,47 @@ export async function votePostCommand(input: {
       .values({
         userId: input.userId,
         postId: input.postId,
-        value: input.value,
+        value: 1,
         revision: 1,
         ...(input.source ? { source: input.source } : {}),
       })
       .onConflictDoNothing({ target: [likes.userId, likes.postId] })
       .returning({ id: likes.id });
     if (!created) {
-      // Somebody else's first vote committed between the SELECT above and this
+      // Somebody else's first like committed between the SELECT above and this
       // INSERT. Restart so the retry reads their row rather than guessing at it.
       throw new EngagementRelationshipRaceError(input.postId);
     }
 
-    const post = await updateCounters(input.postId, tx, {
-      likes: input.value === 1 ? 1 : undefined,
-      downvotes: input.value === -1 ? 1 : undefined,
-    });
-    if (input.value === 1) await moveOriginLocalLikes([{ postId: input.postId, delta: 1 }], tx);
+    const post = await updateCounters(input.postId, tx, { likes: 1 });
+    await moveOriginLocalLikes([{ postId: input.postId, delta: 1 }], tx);
     const outboxEventId = await enqueuePostEngagementEvent(
       {
-        kind: input.value === 1 ? 'post.like' : 'post.downvote',
+        kind: 'post.like',
         relationshipId: created.id,
         revision: 1,
         actorOxyUserId: input.userId,
         postId: input.postId,
         post,
-        previousValue: null,
-        value: input.value,
       },
       tx,
     );
-    return {
-      changed: true,
-      likeId: created.id,
-      outboxEventId,
-      previousValue: null,
-      value: input.value,
-      post,
-    };
+    return { changed: true, likeId: created.id, outboxEventId, post };
   });
 }
 
-export async function removeVoteCommand(input: {
+/** The like taken back. A downvote stored before they were retired is not a like, and stays. */
+export async function unlikePostCommand(input: {
   userId: string;
   postId: string;
-}): Promise<VoteCommandResult> {
+}): Promise<LikeCommandResult> {
   return inIdempotentTransaction(async (tx) => {
     const currentPost = await loadPost(input.postId, tx);
     const [existing] = await tx
       .delete(likes)
-      .where(and(eq(likes.userId, input.userId), eq(likes.postId, input.postId)))
+      .where(
+        and(eq(likes.userId, input.userId), eq(likes.postId, input.postId), eq(likes.value, 1)),
+      )
       .returning({
         id: likes.id,
         value: likes.value,
@@ -453,45 +404,27 @@ export async function removeVoteCommand(input: {
         provenance: likes.provenance,
       });
     if (!existing) {
-      return {
-        changed: false,
-        previousValue: null,
-        value: null,
-        post: currentPost,
-      };
+      return { changed: false, post: currentPost };
     }
 
-    const previousValue = asVoteValue(existing.value);
-    const post = await updateCounters(input.postId, tx, {
-      likes: previousValue === 1 ? -1 : undefined,
-      downvotes: previousValue === -1 ? -1 : undefined,
-    });
+    const post = await updateCounters(input.postId, tx, { likes: -1 });
     if (isLocalLike(existing)) {
       await moveOriginLocalLikes([{ postId: input.postId, delta: -1 }], tx);
     }
-    if (isMirroredUpvote(existing)) await releaseMirroredLike(input.postId, tx);
+    if (isMirroredLike(existing)) await releaseMirroredLike(input.postId, tx);
     const revision = Math.max(0, existing.revision) + 1;
     const outboxEventId = await enqueuePostEngagementEvent(
       {
-        kind: previousValue === 1 ? 'post.unlike' : 'post.undownvote',
+        kind: 'post.unlike',
         relationshipId: existing.id,
         revision,
         actorOxyUserId: input.userId,
         postId: input.postId,
         post,
-        previousValue,
-        value: null,
       },
       tx,
     );
-    return {
-      changed: true,
-      likeId: existing.id,
-      outboxEventId,
-      previousValue,
-      value: null,
-      post,
-    };
+    return { changed: true, likeId: existing.id, outboxEventId, post };
   });
 }
 
@@ -594,10 +527,8 @@ export async function materializeEngagementTombstone(input: {
           input.relationshipId ? eq(likes.id, input.relationshipId) : undefined,
           input.postId ? eq(likes.postId, input.postId) : undefined,
           eq(likes.userId, input.userId),
-          // A retracted Like only ever removes an UP-vote; a downvote is not a
-          // Like and must not be removed by one. The
-          // predicate is also why only `likes` moves below: a row this delete
-          // matched cannot have been a downvote.
+          // A retracted Like only ever removes a like; a downvote stored before
+          // they were retired is not one and must not be removed by one.
           eq(likes.value, 1),
         ),
       )

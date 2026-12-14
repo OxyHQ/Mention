@@ -1,5 +1,5 @@
 /**
- * The like write path: `POST /posts/:id/like` and its undo. The vote itself is
+ * The like write path: `POST /posts/:id/like` and its undo. The like itself is
  * `PostEngagementCommandService`; the notification, affinity and socket
  * fan-out that a like triggers are wired here.
  */
@@ -19,8 +19,8 @@ import {
 import {
   EngagementPostNotFoundError,
   engagementTargetId,
-  removeVoteCommand,
-  votePostCommand,
+  likePostCommand,
+  unlikePostCommand,
 } from '../../services/engagement/PostEngagementCommandService';
 import type { EngagementPostSnapshot } from '../../services/engagement/PostEngagementCommandService';
 import { canRequestReadPost } from '../../services/posts/access/postReadAccess';
@@ -31,30 +31,30 @@ import {
 } from '../../services/engagement/engagementCountPrivacy';
 
 /**
- * The vote counters a response may carry: composed with the origin's totals and
- * `null` for counters the author hides, the same answer the post DTO and the
- * realtime broadcast give.
+ * The likes a response may carry: composed with the origin's totals and `null`
+ * when the author hides them, the same answer the post DTO and the realtime
+ * broadcast give.
  */
-async function visibleVoteCounts(postId: string, post: EngagementPostSnapshot) {
+async function visibleLikesCount(postId: string, post: EngagementPostSnapshot) {
   const [privacy, origins] = await Promise.all([
     loadEngagementCountPrivacy(post.oxyUserId),
     // Only an imported post has origin totals.
     loadShownOrigins(post.federationActivityId ? [postId] : []),
   ]);
   const counts = visibleEngagementCounts(
-    composeShownCounts(
-      { likes: post.statsLikesCount, downvotes: post.statsDownvotesCount },
-      origins.get(postId),
-    ),
+    composeShownCounts({ likes: post.statsLikesCount }, origins.get(postId)),
     privacy,
   );
-  return { likesCount: counts.likes ?? null, downvotesCount: counts.downvotes ?? null };
+  return { likesCount: counts.likes ?? null };
 }
 
 /**
- * Apply an idempotent vote command. The relationship, counters and durable
+ * Apply an idempotent like command. The relationship, counter and durable
  * outbox event commit in one transaction; MTN, notifications and federation
  * are delivered asynchronously from that event.
+ *
+ * Mention has no downvote: `value: -1`, which app versions shipped before it was
+ * retired still send, is refused rather than taken as a like.
  */
 export const likePost = async (req: AuthRequest, res: Response) => {
   try {
@@ -63,20 +63,19 @@ export const likePost = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
-    // A repost's vote is its original's, the post every client draws for it.
+    if (req.body?.value === -1) {
+      return res.status(400).json({ message: 'Mention has no downvote' });
+    }
+
+    // A repost's like is its original's, the post every client draws for it.
     const postId = await engagementTargetId(req.params.id as string);
-    const value: 1 | -1 = req.body?.value === -1 ? -1 : 1;
     const surface = readInteractionSurface(req.body);
 
-    logger.debug('Vote request received', {
-      value,
-      surface,
-    });
     // A post the viewer may not read answers exactly as a missing one.
     if (!(await canRequestReadPost(req, postId))) throw new EngagementPostNotFoundError(postId);
-    const result = await votePostCommand({ userId, postId, value, source: surface });
+    const result = await likePostCommand({ userId, postId, source: surface });
 
-    if (result.changed && result.likeId && value === 1) {
+    if (result.changed && result.likeId) {
       const postOwnerId = result.post.oxyUserId;
       if (postOwnerId) {
         void affinityEventService
@@ -90,56 +89,41 @@ export const likePost = async (req: AuthRequest, res: Response) => {
       }
     }
 
-    // Learn only from a newly committed upvote. Idempotent retries and
-    // downvotes must not inflate the viewer's positive preference signal.
-    if (result.changed && value === 1) {
+    // Learn only from a newly committed like. Idempotent retries must not
+    // inflate the viewer's positive preference signal.
+    if (result.changed) {
       void userPreferenceService
         .recordInteraction(userId, postId, 'like', { surface })
         .catch((error) => logger.warn('Failed to record interaction for preferences', error));
     }
 
-    // Everyone watching this post gets the counters the transaction just wrote.
-    // The two event names cover the whole vote axis: casting an upvote RAISES the
-    // like count (from nothing, or by switching off a downvote), while a downvote
-    // can only leave it where it was or lower it. Both counters ride along either
-    // way, so a switched vote converges on one event. An unchanged vote moved
-    // nothing and is not announced.
+    // Everyone watching this post gets the count the transaction just wrote. An
+    // unchanged like moved nothing and is not announced.
     if (result.changed) {
       emitPostEngagement({
-        event: value === 1 ? POST_ENGAGEMENT_EVENTS.LIKED : POST_ENGAGEMENT_EVENTS.UNLIKED,
+        event: POST_ENGAGEMENT_EVENTS.LIKED,
         postId,
         ...(result.post.oxyUserId ? { authorOxyUserId: result.post.oxyUserId } : {}),
         imported: Boolean(result.post.federationActivityId),
-        counts: {
-          likes: result.post.statsLikesCount,
-          downvotes: result.post.statsDownvotesCount,
-        },
+        counts: { likes: result.post.statsLikesCount },
         actorId: userId,
       });
     }
 
     res.json({
-      message: result.changed
-        ? result.previousValue === null
-          ? value === 1
-            ? 'Post liked successfully'
-            : 'Post downvoted successfully'
-          : 'Vote switched successfully'
-        : 'Vote unchanged',
-      ...(await visibleVoteCounts(postId, result.post)),
-      liked: value === 1,
-      downvoted: value === -1,
+      message: result.changed ? 'Post liked successfully' : 'Post already liked',
+      ...(await visibleLikesCount(postId, result.post)),
+      liked: true,
     });
   } catch (error) {
     if (error instanceof EngagementPostNotFoundError) {
       return res.status(404).json({ message: 'Post not found' });
     }
-    logger.error('Error voting on post', error);
-    res.status(500).json({ message: 'Error voting on post' });
+    logger.error('Error liking post', error);
+    res.status(500).json({ message: 'Error liking post' });
   }
 };
 
-// Remove vote (unlike or remove downvote)
 export const unlikePost = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.id;
@@ -149,7 +133,7 @@ export const unlikePost = async (req: AuthRequest, res: Response) => {
 
     const postId = await engagementTargetId(req.params.id as string);
     if (!(await canRequestReadPost(req, postId))) throw new EngagementPostNotFoundError(postId);
-    const result = await removeVoteCommand({ userId, postId });
+    const result = await unlikePostCommand({ userId, postId });
 
     if (result.changed) {
       emitPostEngagement({
@@ -157,25 +141,21 @@ export const unlikePost = async (req: AuthRequest, res: Response) => {
         postId,
         ...(result.post.oxyUserId ? { authorOxyUserId: result.post.oxyUserId } : {}),
         imported: Boolean(result.post.federationActivityId),
-        counts: {
-          likes: result.post.statsLikesCount,
-          downvotes: result.post.statsDownvotesCount,
-        },
+        counts: { likes: result.post.statsLikesCount },
         actorId: userId,
       });
     }
 
     res.json({
-      message: result.changed ? 'Vote removed successfully' : 'No vote to remove',
-      ...(await visibleVoteCounts(postId, result.post)),
+      message: result.changed ? 'Post unliked successfully' : 'No like to remove',
+      ...(await visibleLikesCount(postId, result.post)),
       liked: false,
-      downvoted: false,
     });
   } catch (error) {
     if (error instanceof EngagementPostNotFoundError) {
       return res.status(404).json({ message: 'Post not found' });
     }
-    logger.error('Error removing vote', error);
-    res.status(500).json({ message: 'Error removing vote' });
+    logger.error('Error unliking post', error);
+    res.status(500).json({ message: 'Error unliking post' });
   }
 };

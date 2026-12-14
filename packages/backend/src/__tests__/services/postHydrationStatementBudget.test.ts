@@ -26,7 +26,7 @@ import { adultSafetyFixture } from '../helpers/adultSafety';
  * back, because re-adding it breaks no behaviour.
  *
  * **Viewer interactions share one statement.** The same batch returns the
- * viewer's likes, downvotes, bookmarks and reposts.
+ * viewer's likes, bookmarks and reposts.
  *
  * **The total, for the coldest case.** Every summary here is a cache MISS (the
  * user-summary cache is a per-test map, cleared immediately before the measured
@@ -312,6 +312,7 @@ describe('the statement budget for one cold hydration', () => {
   });
 
   it('keeps overlapping viewer flags and filters out interactions from other viewers', async () => {
+    // `downvoted` holds a downvote stored before they were retired: no flag at all.
     const [liked, downvoted, untouched] = await seedPosts(scope, [{}, {}, {}]);
     await getDb()
       .insert(likes)
@@ -334,7 +335,7 @@ describe('the statement budget for one cold hydration', () => {
     const hydrated = await hydrate([liked, downvoted, untouched]);
     expect(hydrated.map(({ viewerState }) => viewerState)).toMatchObject([
       { isLiked: true, isDownvoted: false, isSaved: true, isReposted: true, isBoosted: true },
-      { isLiked: false, isDownvoted: true, isSaved: false, isReposted: false, isBoosted: false },
+      { isLiked: false, isDownvoted: false, isSaved: false, isReposted: false, isBoosted: false },
       { isLiked: false, isDownvoted: false, isSaved: false, isReposted: false, isBoosted: false },
     ]);
   });

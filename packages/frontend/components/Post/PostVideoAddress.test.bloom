@@ -4,7 +4,7 @@ import MentionTypes
 import Post
 
 let VIEWER_STATE = """
-"viewerState": {"isOwner": false, "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
+"viewerState": {"isOwner": false, "isCollaborator": false, "isLiked": false, "isReposted": false, "isSaved": false},
 "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
 "metadata": {"visibility": "public", "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"}
 """

@@ -46,7 +46,7 @@ const post = {
     ],
   },
   metadata: { createdAt: '2026-11-21T11:04:00.000Z' },
-  engagement: { likes: 3, downvotes: 0, reposts: 1, replies: 2 },
+  engagement: { likes: 3, reposts: 1, replies: 2 },
 } as unknown as HydratedPost;
 
 describe('the first frame of a post', () => {

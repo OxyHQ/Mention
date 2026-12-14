@@ -485,7 +485,7 @@ Anything else is a boost, as before.
   must come back unchanged with an actor on the same origin), and that copy is
   processed. One that does not verify is dropped.
 - **What is dropped before any fetch.** `Dislike` and `Undo(Dislike)` (Mention
-  takes no downvote from the fediverse); `Lock`, `Add`/`Remove`, `Block` and
+  has no dislike or downvote); `Lock`, `Add`/`Remove`, `Block` and
   `Flag` (community moderation Mention does not model); a nested `Announce`; and
   every vote on a post that is not LOCAL. A community relays every vote on every
   post and comment, which is most of what it sends, and Mention records
@@ -992,7 +992,7 @@ or 410 for (ActivityPub), only raises `miss_count`, to at most 3.
 
 Creating a row follows the locking in `db/posts/originEngagementRepository.ts`:
 legacy mirrored likes are marked first, then the post is locked and the likes made
-here counted. Only an unmarked upvote written before 2026-11-29 22:00 UTC (when
+here counted. Only an unmarked like written before 2026-11-29 22:00 UTC (when
 every mirrored like started being marked) can be a mirrored one. Its account is
 counted as made here only if Oxy lists it as not federated or, unlisted (Oxy
 lists no archived or restricted account), it left a signing key or a local follow

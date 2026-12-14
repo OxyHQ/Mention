@@ -1,4 +1,4 @@
-// The reader's toggles on a post (like, downvote, save, repost) and the handle a row names, in a file of their own: the app's root binds the
+// The reader's toggles on a post (like, save, repost) and the handle a row names, in a file of their own: the app's root binds the
 // post menu's Save with them, and naming them there must not bring the post's row (and all it draws) into the first page's code.
 
 import Core
@@ -36,10 +36,6 @@ public func postToggle(_ action: PostWriteAction, _ post: HydratedPost, source: 
 public func postToggleLike(_ post: HydratedPost, source: String? = none) {
   postToggle(.like, post, source: source)
 }
-
-/// Downvote or take it back (`toggleDownvote`, the vote pill's down arrow).
-@MainActor
-public func postToggleDownvote(_ post: HydratedPost) { postToggle(.downvote, post) }
 
 /// Save or unsave (`toggleSave`).
 @MainActor

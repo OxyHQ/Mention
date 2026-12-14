@@ -25,7 +25,10 @@ import {
 import { createdAt, generatedId, inList, numericInList, timestamptz, updatedAt } from '@oxy.so/db';
 import { posts } from './posts';
 
-/** `Like.value` — an up-vote or a down-vote. */
+/**
+ * `Like.value`: `1`, a like. `-1` is a downvote stored before Mention retired
+ * them; nothing writes one any more (`PostEngagementCommandService`).
+ */
 export const LIKE_VALUES = [1, -1] as const;
 
 /** `post_origin_engagement.source`: the network an imported post's totals are read from. */
@@ -55,11 +58,9 @@ export const BOOKMARK_FOLDER_NAME_MAX_LENGTH = 100;
 const MUTE_WORD_MAX_LENGTH = 100;
 
 /**
- * `likes` — an up-vote (`value: 1`) or down-vote (`value: -1`) on a post.
- *
- * `value` stays a smallint rather than becoming a boolean: it is a THREE-state
- * relationship in the command service (`1` / `-1` / no row), and the outbox
- * payload carries `previousValue`/`value` as the same numbers.
+ * `likes` — a like (`value: 1`) on a post. A row with `value: -1` is a downvote
+ * stored before Mention retired them: never written, counted or shown, and
+ * excluded by every read that wants likes (`value = 1`).
  */
 export const likes = pgTable(
   'likes',
@@ -139,8 +140,8 @@ export const likes = pgTable(
  *    X it stays 0. A like mirrored FROM the origin is never counted here: it is
  *    part of the origin's total, which is why it must not be subtracted. Written
  *    only together with the totals it describes, except that withdrawing a
- *    mirrored upvote here adds one (`releaseMirroredLike`).
- *  - `local_likes`: how many of the post's `likes` rows are upvotes made on
+ *    mirrored like here adds one (`releaseMirroredLike`).
+ *  - `local_likes`: how many of the post's `likes` rows are likes made on
  *    Mention (`provenance` NULL) NOW. Whoever creates the row counts them;
  *    afterwards `PostEngagementCommandService` and
  *    `accountRelationshipRemoval` move it in the transaction that moves the row

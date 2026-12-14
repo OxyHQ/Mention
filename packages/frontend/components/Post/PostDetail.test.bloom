@@ -6,13 +6,13 @@ import Post
 
 /// A post read with 2 likes, 2 reposts, 1 quote and no saves.
 func detailCountsPost() -> HydratedPost {
-  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": false, \"isDownvoted\": false, \"isReposted\": false, \"isSaved\": false"
+  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": false, \"isReposted\": false, \"isSaved\": false"
   return try! JSON.decode(
     HydratedPost.self,
     from: """
     {"id": "orig", "content": {"text": "$FAIR"}, "attachments": {}, "authors": [],
     "user": {"id": "u1", "username": "faircoin", "name": {}, "kind": "personal"},
-    "engagement": {"likes": 2, "downvotes": 0, "reposts": 2, "replies": 0, "saves": 0, "quotes": 1},
+    "engagement": {"likes": 2, "reposts": 2, "replies": 0, "saves": 0, "quotes": 1},
     "viewerState": {\(state)}, "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
     "metadata": {"visibility": "public", "createdAt": "2026-12-12T12:32:00.000Z", "updatedAt": "2026-12-12T12:32:00.000Z"}}
     """,

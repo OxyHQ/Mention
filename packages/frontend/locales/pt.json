@@ -1672,13 +1672,10 @@
     "profileHeader": "Cabeçalho do perfil",
     "threadPreferences": {
       "display": "Apresentação",
-      "likeStyle": "Estilo dos gostos",
       "sortReplies": "Ordenar as respostas",
       "title": "Preferências dos tópicos",
       "treeView": "Vista em árvore",
-      "treeViewDesc": "Mostra as respostas numa estrutura em árvore",
-      "voteStyleHeart": "Coração",
-      "voteStylePill": "Voto positivo/negativo"
+      "treeViewDesc": "Mostra as respostas numa estrutura em árvore"
     },
     "uploadHeader": "Carregar imagem de cabeçalho",
     "uploadHeaderHint": "Recomendado: 1500x500px",
@@ -2919,8 +2916,6 @@
     "userMuted": "@{{username}} foi silenciado",
     "thankYouReport": "Obrigado por ajudares a manter a nossa comunidade segura.",
     "failedToSubmitReport": "Falha ao enviar a denúncia. Tenta novamente.",
-    "upvote": "Votar a favor",
-    "downvote": "Votar contra",
     "readInAnotherLanguage": "Ler em outro idioma"
   },
   "replyPreferences": {

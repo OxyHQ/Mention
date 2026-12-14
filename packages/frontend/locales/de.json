@@ -1651,13 +1651,10 @@
     "profileHeader": "Profil-Header",
     "threadPreferences": {
       "display": "Darstellung",
-      "likeStyle": "Like-Stil",
       "sortReplies": "Antworten sortieren",
       "title": "Thread-Einstellungen",
       "treeView": "Verschachtelte Baumansicht",
-      "treeViewDesc": "Antworten in einer verschachtelten Baumstruktur anzeigen",
-      "voteStyleHeart": "Herz",
-      "voteStylePill": "Hoch-/Runter-Abstimmung"
+      "treeViewDesc": "Antworten in einer verschachtelten Baumstruktur anzeigen"
     },
     "uploadHeader": "Header-Bild hochladen",
     "uploadHeaderHint": "Empfohlen: 1500 × 500 px",
@@ -2880,8 +2877,6 @@
     "userMuted": "@{{username}} wurde stummgeschaltet",
     "thankYouReport": "Danke, dass du unsere Community sicher hältst.",
     "failedToSubmitReport": "Meldung konnte nicht gesendet werden. Bitte versuche es erneut.",
-    "upvote": "Positiv bewerten",
-    "downvote": "Negativ bewerten",
     "readInAnotherLanguage": "In einer anderen Sprache lesen"
   },
   "replyPreferences": {
