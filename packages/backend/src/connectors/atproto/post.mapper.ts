@@ -19,6 +19,7 @@ import { mapWithConcurrency } from '../../utils/concurrency';
 import { materializeFederatedMedia, type ExtractedMediaAttachment } from '../shared/federatedMedia';
 import { createFederatedRepost } from '../shared/federatedRepost';
 import {
+  type FederatedObjectPost,
   findPostsByFederatedObjects,
   postMatchesFederatedObjectSql,
   upstreamPostKey,
@@ -43,6 +44,8 @@ import { captureOriginTotals } from '../originEngagement/capture';
 import { blueskyViewCounts } from '../originEngagement/counts';
 import { xrpcGet } from './xrpcClient';
 import { fetchAndUpsertAtprotoProfile } from './profile.mapper';
+import { findOwnRecordPosts } from '../../db/atproto/accountRepository';
+import { isOwnRecordUri, ownBlueskyAccountsOrNone } from './ownAccounts';
 import { pdsEndpointFromDidDocument, resolveDidDocument } from './identityResolver';
 import { atprotoLabelValues, type AtprotoLabel } from './labels';
 import {
@@ -105,7 +108,7 @@ interface AtprotoReplyRef {
   uri?: string;
   cid?: string;
 }
-interface AtprotoPostRecord {
+export interface AtprotoPostRecord {
   $type?: string;
   text?: string;
   createdAt?: string;
@@ -324,7 +327,7 @@ async function resolveProfileLinkUris(uris: Set<string>): Promise<Map<string, st
 }
 
 /** Every atproto DID referenced by a record's richtext `#mention` facets. Pure. */
-function extractMentionDids(record: AtprotoPostRecord | undefined): string[] {
+export function extractMentionDids(record: AtprotoPostRecord | undefined): string[] {
   if (!record) return [];
   const dids: string[] = [];
   for (const facet of record.facets ?? []) {
@@ -485,7 +488,7 @@ function embeddedRecordView(
 }
 
 /** The AT-URI of the post an `app.bsky.feed.post` record quotes, from its own embed. */
-function recordQuotedUri(record: AtprotoPostRecord | undefined): string | undefined {
+export function recordQuotedUri(record: AtprotoPostRecord | undefined): string | undefined {
   const embed = record?.embed;
   const uri =
     embed?.$type === 'app.bsky.embed.record'
@@ -861,13 +864,42 @@ async function resolveMentionDids(
   dids: ReadonlyMap<string, UnrequestedImport | undefined>,
 ): Promise<Map<string, string>> {
   const map = new Map<string, string>();
+  // One of our own accounts is the local user it belongs to: never a remote twin.
+  const own = dids.size > 0 ? await ownBlueskyAccountsOrNone() : new Map<string, string>();
   await Promise.all(
     [...dids].map(async ([did, unrequested]) => {
+      const local = own.get(did);
+      if (local) {
+        map.set(did, local);
+        return;
+      }
       const oxyUserId = await resolveAtprotoMentionOxyId(did, unrequested);
       if (oxyUserId) map.set(did, oxyUserId);
     }),
   );
   return map;
+}
+
+/**
+ * The stored post for each of `uris`: an imported one (its activity id or
+ * upstream key, {@link findPostsByFederatedObjects}), or, for a record in one of
+ * our own repositories, the local post Mention published it from
+ * (`atproto_records`). A Bluesky reply to, quote of, like or repost of one of
+ * our posts names our record's AT-URI, and this is where it becomes the post.
+ * Our records are only looked up when one of the URIs is under our DIDs.
+ */
+export async function findStoredAtprotoPosts(
+  uris: readonly string[],
+): Promise<Map<string, FederatedObjectPost>> {
+  const found = await findPostsByFederatedObjects(uris);
+  const own = await ownBlueskyAccountsOrNone();
+  const ours = uris.filter((uri) => !found.has(uri) && isOwnRecordUri(uri, own));
+  if (ours.length === 0) return found;
+  for (const [uri, post] of await findOwnRecordPosts(ours, POST_COLLECTION)) {
+    // The record's own URI: a local post is never a transport copy to merge.
+    found.set(uri, { id: post.id, threadId: post.threadId, activityId: uri });
+  }
+  return found;
 }
 
 /**
@@ -888,7 +920,7 @@ async function resolveThreadAndQuoteLinks(
   );
   if (uris.length === 0) return {};
 
-  const byUri = await findPostsByFederatedObjects(uris);
+  const byUri = await findStoredAtprotoPosts(uris);
 
   const links: { parentPostId?: string; threadId?: string; quoteOf?: string } = {};
   const parent = post.inReplyTo ? byUri.get(post.inReplyTo) : undefined;
@@ -1220,10 +1252,13 @@ async function importPostViewBatch(
   // Keep only real feed-post views that carry both an AT-URI and an author DID,
   // once each, in order.
   const offered = new Map<string, { uri: string; did: string; view: AtprotoPostView }>();
+  // A post of one of our own accounts is a post published here: never imported
+  // back as a remote copy, whether it is asked for or the context of another.
+  const own = await ownBlueskyAccountsOrNone();
   for (const view of postViews) {
     const uri = typeof view?.uri === 'string' ? view.uri : '';
     const did = typeof view?.author?.did === 'string' ? view.author.did : '';
-    if (!uri || !did || offered.has(uri)) continue;
+    if (!uri || !did || offered.has(uri) || own.has(did)) continue;
     if (parseAtUri(uri)?.collection !== POST_COLLECTION) continue;
     if (options.isDeleted?.(uri)) continue;
     offered.set(uri, { uri, did, view: view as AtprotoPostView });
@@ -1737,25 +1772,42 @@ async function storedAuthors(dids: readonly string[]): Promise<Map<string, Resol
  * makes an at-least-once stream cheap to replay. Throws `XrpcError` when the
  * AppView cannot be read, so the caller can retry instead of losing the posts.
  *
- * @returns how many posts were newly created, and the unstored URIs this call
- *   did not store (the AppView has not indexed them yet, or the import failed).
+ * `admit` drops a hydrated post before anything is written for it (a stranger's
+ * post under Bluesky's moderation or the domain policy). The posts they reply to
+ * are never read for a record of our own accounts: that is a post published
+ * here, which the mapper finds through `atproto_records`.
+ *
+ * @returns how many posts were newly created and which, the unstored URIs this
+ *   call did not store (the AppView has not indexed them yet, `admit` dropped
+ *   them, or the import failed), and among those the ones the AppView did not
+ *   return at all.
  */
 export async function importPostsByUri(
   uris: readonly string[],
-  options: { isDeleted?: (uri: string) => boolean; origin?: ImportOrigin } = {},
-): Promise<{ created: number; missed: string[] }> {
+  options: {
+    isDeleted?: (uri: string) => boolean;
+    origin?: ImportOrigin;
+    admit?: (view: AtprotoPostView) => boolean;
+  } = {},
+): Promise<{ created: number; createdUris: string[]; missed: string[]; unhydrated: string[] }> {
   const wanted = [...new Set(uris)].filter((uri) => !options.isDeleted?.(uri));
   const missing = await unstoredUris(wanted);
-  if (missing.length === 0) return { created: 0, missed: [] };
+  if (missing.length === 0) return { created: 0, createdUris: [], missed: [], unhydrated: [] };
 
-  const views = await getPostViews(missing);
-  if (views.length === 0) return { created: 0, missed: missing };
+  const hydrated = await getPostViews(missing);
+  const returned = new Set(hydrated.map((view) => view.uri));
+  const unhydrated = missing.filter((uri) => !returned.has(uri));
+  const views = options.admit ? hydrated.filter(options.admit) : hydrated;
+  if (views.length === 0) return { created: 0, createdUris: [], missed: missing, unhydrated };
 
+  const own = await ownBlueskyAccountsOrNone();
   const asked = new Set(missing);
   const replyContextUris = new Set<string>();
   for (const view of views) {
     for (const uri of [view.record?.reply?.parent?.uri, view.record?.reply?.root?.uri]) {
-      if (typeof uri === 'string' && !asked.has(uri)) replyContextUris.add(uri);
+      if (typeof uri === 'string' && !asked.has(uri) && !isOwnRecordUri(uri, own)) {
+        replyContextUris.add(uri);
+      }
     }
   }
   const context = await getPostViews(await unstoredUris([...replyContextUris]));
@@ -1773,5 +1825,10 @@ export async function importPostsByUri(
   const created = new Set(imported.filter((entry) => entry.created).map((entry) => entry.uri));
   const failed = missing.filter((uri) => !created.has(uri));
   // A creation that reports nothing may have lost the race to another trigger.
-  return { created: created.size, missed: await unstoredUris(failed) };
+  return {
+    created: created.size,
+    createdUris: [...created],
+    missed: await unstoredUris(failed),
+    unhydrated,
+  };
 }

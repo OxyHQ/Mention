@@ -360,6 +360,62 @@ export async function upsertInboundAccepted(
     });
 }
 
+/**
+ * Record a Bluesky account's follow of a local user (network `atproto`), under
+ * the follow record's AT-URI. True when it is new: no row yet, or one written
+ * for another follow record. A redelivered record writes nothing and is false,
+ * so the caller notifies once per follow.
+ */
+export async function upsertInboundAtprotoFollow(
+  localUserId: string,
+  did: string,
+  recordUri: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<boolean> {
+  const written = await db
+    .insert(federatedFollows)
+    .values({
+      localUserId,
+      remoteActorUri: did,
+      direction: 'inbound',
+      status: 'accepted',
+      network: 'atproto',
+      activityId: recordUri,
+    })
+    .onConflictDoUpdate({
+      target: [
+        federatedFollows.localUserId,
+        federatedFollows.remoteActorUri,
+        federatedFollows.direction,
+      ],
+      set: { status: 'accepted', network: 'atproto', activityId: recordUri, updatedAt: new Date() },
+      setWhere: sql`${federatedFollows.activityId} is distinct from ${recordUri} or ${federatedFollows.status} <> 'accepted'`,
+    })
+    .returning({ id: federatedFollows.id });
+  return written.length > 0;
+}
+
+/**
+ * The inbound Bluesky follows a follow record stands for: the account's inbound
+ * edges stored under that record's AT-URI (`federated_follows_remote_direction_idx`).
+ */
+export async function findInboundAtprotoFollowsByRecord(
+  did: string,
+  recordUri: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<Array<{ id: string; localUserId: string }>> {
+  return db
+    .select({ id: federatedFollows.id, localUserId: federatedFollows.localUserId })
+    .from(federatedFollows)
+    .where(
+      and(
+        eq(federatedFollows.remoteActorUri, did),
+        eq(federatedFollows.direction, 'inbound'),
+        eq(federatedFollows.activityId, recordUri),
+      ),
+    );
+}
+
 /** Record (or re-record) a pending OUTBOUND follow we just sent. */
 export async function upsertOutboundPending(
   localUserId: string,

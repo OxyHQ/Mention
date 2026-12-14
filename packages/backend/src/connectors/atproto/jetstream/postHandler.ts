@@ -14,6 +14,13 @@
  *    and it is the only way Mention learns that a Bluesky post is gone.
  *  - **Updates** are ignored: Bluesky has no post editing, and an author-feed
  *    import is keyed on the AT-URI, so a re-written record would not re-import.
+ *  - **Our own accounts** (`../ownAccounts.ts`): a commit by one of our DIDs is
+ *    our own write echoing back and is skipped. A create that replies to, quotes
+ *    or mentions one of our accounts is imported whoever wrote it (`inbox_mention`,
+ *    under Bluesky's moderation and the domain policy for an account nobody
+ *    follows), and our users get the reply, quote and mention notifications
+ *    (`ownAccountInbound.ts`). One the AppView has not indexed yet throws, so the
+ *    consumer tries it again. With no account of ours, none of this runs.
  */
 
 import { inArray } from 'drizzle-orm';
@@ -30,10 +37,13 @@ import { isAccountHere } from '../../../services/federation/remoteAccountClassif
 import { mapWithConcurrency } from '../../../utils/concurrency';
 import { logger } from '../../../utils/logger';
 import { POST_COLLECTION } from '../constants';
+import { type OwnBlueskyAccounts, ownBlueskyAccounts } from '../ownAccounts';
 import { importPostsByUri } from '../post.mapper';
+import { isAdmissibleBlueskyPost } from '../postPolicy';
 import type { JetstreamCollectionHandler } from './JetstreamConsumer';
 import type { JetstreamCommit } from './protocol';
 import { createFollowedBlueskyAccounts, type FollowedBlueskyAccounts } from './followedAccounts';
+import { addressesOwnAccounts, notifyOwnAccountsOfPosts } from './ownAccountInbound';
 import type { RecentDeletions } from './recentDeletions';
 
 /** Ownership questions one batch of deletes has in flight at once. */
@@ -110,6 +120,16 @@ export interface PostHandlerOptions {
   followed?: FollowedBlueskyAccounts;
   /** Where this handler notes the deletes, for imports other handlers start. */
   deletions?: RecentDeletions;
+  /** Our own accounts (the process's set by default). */
+  own?: OwnBlueskyAccounts;
+}
+
+/** A post addressed to our accounts that the AppView does not serve yet: the commit is tried again. */
+export class PostNotIndexedYetError extends Error {
+  constructor(count: number) {
+    super(`${count} post(s) addressed to our accounts are not on the AppView yet`);
+    this.name = 'PostNotIndexedYetError';
+  }
 }
 
 /** The `app.bsky.feed.post` handler. */
@@ -117,19 +137,28 @@ export function createPostJetstreamHandler(
   options: PostHandlerOptions = {},
 ): JetstreamCollectionHandler {
   const followed = options.followed ?? createFollowedBlueskyAccounts();
+  const ownAccounts = options.own ?? ownBlueskyAccounts;
 
   return {
     collection: POST_COLLECTION,
-    async handle(commits) {
+    async handle(batch) {
+      const own = await ownAccounts();
+      // Our own writes, echoing back from our PDS, are never imported.
+      const commits = own.size > 0 ? batch.filter((commit) => !own.has(commit.did)) : batch;
       const deletes = commits.filter((commit) => commit.operation === 'delete');
       const creates = commits.filter((commit) => commit.operation === 'create');
       options.deletions?.note(deletes.map((commit) => commit.uri));
 
+      let notIndexed = 0;
       if (creates.length > 0) {
         const tracked = await followed();
+        const addressed = creates.filter((commit) => addressesOwnAccounts(commit.record, own));
+        const createdUris = new Set<string>();
         const wanted = creates.filter((commit) => tracked.has(commit.did));
         if (wanted.length > 0) {
-          const { created, missed } = await importPostsByUri(wanted.map((commit) => commit.uri));
+          const result = await importPostsByUri(wanted.map((commit) => commit.uri));
+          const { created, missed } = result;
+          for (const uri of result.createdUris) createdUris.add(uri);
           logger.debug('[jetstream] imported posts', { seen: wanted.length, created });
           if (missed.length > 0 && config.federation.followedPollBackoff === 'enforce') {
             const unstored = new Set(missed);
@@ -138,12 +167,36 @@ export function createPostJetstreamHandler(
             );
           }
         }
+        // A stranger's reply, quote or mention of our accounts: what lets it in.
+        const strangers = addressed.filter((commit) => !tracked.has(commit.did));
+        if (strangers.length > 0) {
+          const result = await importPostsByUri(
+            strangers.map((commit) => commit.uri),
+            {
+              origin: 'inbox_mention',
+              admit: isAdmissibleBlueskyPost,
+              isDeleted: (uri) => options.deletions?.has(uri) === true,
+            },
+          );
+          for (const uri of result.createdUris) createdUris.add(uri);
+          notIndexed = result.unhydrated.length;
+          logger.debug('[jetstream] imported posts addressed to our accounts', {
+            seen: strangers.length,
+            created: result.created,
+          });
+        }
+        await notifyOwnAccountsOfPosts(
+          addressed.filter((commit) => createdUris.has(commit.uri)),
+          own,
+        );
       }
       // After the creates: a post made and deleted inside one batch ends deleted.
       if (deletes.length > 0) {
         const deleted = await deleteStoredAtprotoRecords(deletes);
         if (deleted > 0) logger.info('[jetstream] deleted posts', { count: deleted });
       }
+      // Last, so the rest of the batch is stored: the consumer retries the commits.
+      if (notIndexed > 0) throw new PostNotIndexedYetError(notIndexed);
     },
     // A followed account's post the stream gave up on is read by the periodic
     // sync instead, as one that could not be stored is.

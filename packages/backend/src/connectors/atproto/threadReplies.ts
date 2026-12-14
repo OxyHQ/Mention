@@ -20,24 +20,18 @@
  * mention).
  */
 
-import { atprotoIdentityHandle } from '@oxy.so/federation';
 import { asRecord } from '../activitypub/helpers';
 import { type FetchFailure, xrpcFailure } from '../originEngagement/fetch';
-import { HIDDEN_ACCOUNT_LABELS } from '../originEngagement/peopleFetch';
-import { isRefusedOriginPerson } from '../originEngagement/personPolicy';
 import { findPostsByFederatedObjects } from '../shared/upstreamPostKey';
-import { BSKY_MODERATION_LABELER, isDid, POST_COLLECTION, PUBLIC_APPVIEW } from './constants';
-import { atprotoLabelValues } from './labels';
+import { isDid, POST_COLLECTION, PUBLIC_APPVIEW } from './constants';
 import { type AtprotoPostView, importPostViews } from './post.mapper';
-import { splitHandle } from './profile.mapper';
+import { isAdmissibleBlueskyPost } from './postPolicy';
 import { xrpcGet } from './xrpcClient';
 
 /** New replies imported by one read: the first page a reader sees, or the next one. */
 export const REPLIES_PER_IMPORT = 25;
 
 const THREAD_VIEW_POST = 'app.bsky.feed.defs#threadViewPost';
-/** Post labels from Bluesky's moderation that keep a reply out. */
-const HIDDEN_POST_LABELS = ['!hide', '!takedown'] as const;
 
 export type BlueskyRepliesAnswer = { kind: 'ok'; replies: AtprotoPostView[] } | FetchFailure;
 
@@ -56,19 +50,7 @@ function admissibleReply(raw: unknown, parentUri: string): AtprotoPostView | und
   // A direct reply, and only to this post.
   if (view?.record?.reply?.parent?.uri !== parentUri) return undefined;
 
-  const postLabels = atprotoLabelValues(view.labels, [BSKY_MODERATION_LABELER]);
-  if (HIDDEN_POST_LABELS.some((label) => postLabels.has(label))) return undefined;
-  const authorLabels = atprotoLabelValues(asRecord(view.author)?.labels, [
-    did,
-    BSKY_MODERATION_LABELER,
-  ]);
-  if (HIDDEN_ACCOUNT_LABELS.some((label) => authorLabels.has(label))) return undefined;
-  const person = {
-    key: did,
-    resolve: did,
-    handle: splitHandle(atprotoIdentityHandle(handle, did)).federatedUsername.toLowerCase(),
-  };
-  return isRefusedOriginPerson(person) ? undefined : view;
+  return isAdmissibleBlueskyPost(view) ? view : undefined;
 }
 
 /**

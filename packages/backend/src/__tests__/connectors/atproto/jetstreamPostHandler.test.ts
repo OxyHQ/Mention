@@ -66,7 +66,12 @@ const configured = config.federation.followedPollBackoff;
 beforeEach(async () => {
   vi.clearAllMocks();
   config.federation.followedPollBackoff = configured;
-  mocks.importPostsByUri.mockResolvedValue({ created: 1, missed: [] });
+  mocks.importPostsByUri.mockResolvedValue({
+    created: 1,
+    createdUris: [],
+    missed: [],
+    unhydrated: [],
+  });
   accountsAre('federated');
   await clearFederationScope(scope, [FOLLOWED]);
 });
@@ -173,7 +178,12 @@ describe('Jetstream post handler', () => {
       lastOutboxSyncAt: lastRead,
     });
     const created = commit(FOLLOWED, 'create', 'late');
-    mocks.importPostsByUri.mockResolvedValue({ created: 0, missed: [created.uri] });
+    mocks.importPostsByUri.mockResolvedValue({
+      created: 0,
+      createdUris: [],
+      missed: [created.uri],
+      unhydrated: [],
+    });
 
     await createPostJetstreamHandler({ followed: async () => new Set([FOLLOWED]) }).handle([
       created,
