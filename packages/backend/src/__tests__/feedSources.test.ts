@@ -346,13 +346,19 @@ describe('the topic source', () => {
     const science = await article('Un telescopio para observar las estrellas', 'es');
     const sports = await article('El equipo de fútbol presenta su nueva camiseta', 'es');
     const foreign = await article('An astronomy telescope', 'en');
+    await article('Puedes compartir fotos, texto, música y dibujos', 'es');
+    await article('#presentación Me gusta viajar y tocar la guitarra', 'es');
+    const song = await article('Fotos, música y dibujos. Mi nuevo concierto en directo', 'es');
+    const tagged = await article('#presentación Mi proyecto de #Música', 'es');
     const changed = await article('Un nuevo telescopio en el observatorio', 'es');
     const read = async (slug: string) =>
       idsOf(await topicSource.gather({ viewerBaseLanguages: ['es', 'ca'] }, { slug }, 30)).filter(
         (id) => created.includes(id),
       );
     expect((await read('science')).sort()).toEqual([science.id, changed.id].sort());
+    expect((await read('music')).sort()).toEqual([song.id, tagged.id].sort());
     expect(await read('sports')).toEqual([sports.id]);
+    expect(await read('fútbol')).toEqual([sports.id]);
     await db
       .update(postContentVariants)
       .set({ body: 'Una tarde en la playa' })

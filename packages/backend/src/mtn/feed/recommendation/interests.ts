@@ -1,13 +1,9 @@
 import { resolveTrendConcept } from '../../../services/trending/conceptRegistry';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
-import {
-  canonicalHashtag,
-  isTopicSlug,
-} from '../../../services/moderation/contentClassification/taxonomy';
+import { topicName } from '../../../services/topics/topicNames';
 import { ruleBasedTopicClassifier } from '../../../services/moderation/contentClassification/TopicClassifier';
 import { withParentTopics } from '../../../services/moderation/contentClassification/topicHierarchy';
 import { getPrimaryVariant } from '../../../services/posts/postVariants';
-import { normalizeTopicAffinityName } from '../../../services/feed/ranking/signalContext';
 import { explicitChoicePredicate, isViewerChoiceUnknown } from './viewerChoice';
 import type { ViewerPreference } from './viewerPreference';
 import type { CandidatePost, FeedEngineContext } from '../engine/types';
@@ -15,18 +11,12 @@ import type { CandidatePost, FeedEngineContext } from '../engine/types';
 // A reader's relationship to an author, never a subject to classify or search for.
 const FRIENDS_AND_FAMILY = 'friends-and-family';
 
-function normalized(tag: string): string {
-  const name = normalizeTopicAffinityName(tag).replace(/[ _]+/g, '-');
-  // A picker slug like javascript is more specific than its hashtag alias.
-  return isTopicSlug(name) ? name : canonicalHashtag(name);
-}
-
 export function selectedTopics(ctx: FeedEngineContext): string[] {
-  const hidden = new Set(ctx.userBehavior?.hiddenTopics?.map(normalized));
+  const hidden = new Set(ctx.userBehavior?.hiddenTopics?.map(topicName));
   return [
     ...new Set(
       (ctx.interestTags ?? [])
-        .map(normalized)
+        .map(topicName)
         .filter(
           (tag) =>
             tag &&
@@ -38,16 +28,25 @@ export function selectedTopics(ctx: FeedEngineContext): string[] {
 }
 
 export function wantsPolitics(topics: readonly string[]): boolean {
-  return withParentTopics(topics.map(normalized)).includes('politics');
+  return withParentTopics(topics.map(topicName)).includes('politics');
 }
 
 // Old imports may be unclassified, classified only through refs or filed
 // as generic news. Reuse text already loaded for screening. The reader's
 // preferences never modify the persisted classification.
-export function readTopics(post: CandidatePost, view = post): string[] {
-  if (post._recommendationTopics) return post._recommendationTopics;
+function readTopics(post: CandidatePost, view = post): string[] {
+  post._recommendationTopics ??= postSubjects(post, view, false);
+  return post._recommendationTopics;
+}
+
+export function timelineSubjects(post: CandidatePost): string[] {
+  return postSubjects(post, post, true);
+}
+
+function postSubjects(post: CandidatePost, view: CandidatePost, focused: boolean): string[] {
   const meta = post.postClassification;
-  const topics = inferSubjects({
+  return inferSubjects({
+    focused,
     body: post._recommendationText ?? getPrimaryVariant(view.content ?? {})?.text,
     title: view.content?.title,
     tags: [...(post.hashtags ?? []), ...(meta?.hashtagsNorm ?? [])],
@@ -58,11 +57,10 @@ export function readTopics(post: CandidatePost, view = post): string[] {
     terms: meta?.trendTerms,
     languages: meta?.languages,
   });
-  post._recommendationTopics = topics;
-  return topics;
 }
 
 export function inferSubjects(input: {
+  focused: boolean;
   body?: string | null;
   title?: string | null;
   tags?: readonly string[] | null;
@@ -70,22 +68,33 @@ export function inferSubjects(input: {
   terms?: readonly string[] | null;
   languages?: readonly string[] | null;
 }): string[] {
-  const tags = (input.tags ?? []).map(normalized);
+  const tags = (input.tags ?? []).map(topicName);
   const body = (input.body ?? '').slice(0, 1200);
-  const text = input.title ? input.title.slice(0, 200) + ' ' + body : body;
+  const text = input.title ? `${input.title.slice(0, 200)} ${body}` : body;
   if (text.includes('#')) {
     for (const entity of scanTextEntities(text, { kinds: ['url', 'hashtag'] })) {
-      if (entity.kind === 'hashtag' && entity.value) tags.push(normalized(entity.value));
+      if (entity.kind === 'hashtag' && entity.value) tags.push(topicName(entity.value));
     }
   }
+  // An introduction often lists many interests. Ignore its prose for
+  // inferred timeline matches. Still screen the entire body for recommendations.
+  const intro =
+    input.focused &&
+    tags.some((tag) =>
+      ['presentación', 'presentacion', 'introduction', 'introductions'].includes(tag),
+    );
   const concepts = (input.terms ?? []).flatMap((term) => {
     const topic = resolveTrendConcept(term, input.languages ?? [])?.topic;
     return topic ? [topic] : [];
   });
   return withParentTopics([
     ...concepts,
-    ...(input.topics ?? []).map(normalized),
-    ...ruleBasedTopicClassifier.classify({ text, hashtagsNorm: tags }),
+    ...(input.topics ?? []).map(topicName),
+    ...ruleBasedTopicClassifier.classify({
+      text: intro ? (input.title ?? '') : text,
+      hashtagsNorm: tags,
+      focused: input.focused,
+    }),
   ]);
 }
 

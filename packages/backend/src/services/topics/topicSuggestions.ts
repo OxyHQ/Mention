@@ -1,3 +1,5 @@
+import { topicName } from './topicNames';
+import { LocalTtlCache } from '../../utils/localTtlCache';
 import { buildRelations, pairsFromItem, type RelatedTopic } from './relatedness';
 import { isTopicSlug } from '../moderation/contentClassification/taxonomy';
 import { withParentTopics, SUBTOPICS } from '../moderation/contentClassification/topicHierarchy';
@@ -16,7 +18,7 @@ export function topicRelations(
   const pairs = new Map<string, { a: string; b: string; authors: Set<string> }>();
   for (const { author, tags } of items) {
     if (!author) continue;
-    const subjects = [...new Set(withParentTopics([...tags].filter(isTopicSlug)))];
+    const subjects = withParentTopics([...tags].map(topicName).filter(isTopicSlug));
     if (subjects.length > 8) continue;
     for (const topic of subjects) {
       const authors = volumes.get(topic) ?? new Set<string>();
@@ -24,7 +26,7 @@ export function topicRelations(
       volumes.set(topic, authors);
     }
     for (const [a, b] of pairsFromItem(subjects.map((topic) => ({ topic, weight: 1 })))) {
-      const key = a + '|' + b;
+      const key = `${a}|${b}`;
       const pair = pairs.get(key) ?? { a, b, authors: new Set<string>() };
       pair.authors.add(author);
       pairs.set(key, pair);
@@ -36,22 +38,38 @@ export function topicRelations(
   );
 }
 
-let recent: { at: number; relations: ReadonlyMap<string, readonly RelatedTopic[]> } | undefined;
-export function refreshTopicRelations(items: Parameters<typeof topicRelations>[0]) {
-  recent = { at: Date.now(), relations: topicRelations(items) };
+const recent = new LocalTtlCache<ReturnType<typeof topicRelations>>({
+  maxEntries: 12,
+  ttlMs: 180000,
+});
+
+export function refreshTopicRelations(items: Parameters<typeof topicRelations>[0], language = '*') {
+  recent.set(language, topicRelations(items));
+}
+
+function relatedTo(slug: string, locale?: string): readonly RelatedTopic[] {
+  const language = locale?.split('-')[0].toLowerCase();
+  const global = recent.get('*')?.get(slug) ?? [];
+  if (!language) return global;
+  const local = recent.get(language)?.get(slug) ?? [];
+  return [...local, ...global];
+}
+
+function knownName(slug: string) {
+  const canonical = topicName(slug);
+  return isTopicSlug(canonical) ? canonical : slug;
 }
 
 /** Start with the same specific topics as the classifier. Keep learned suggestions
  * and their scores when the registry already has evidence for a child. */
 export function topicSuggestions(
-  slug: string,
+  requested: string,
   learned: readonly Suggestion[],
   limit: number,
   locale?: string,
-  neighbors: readonly RelatedTopic[] = recent && Date.now() - recent.at < 180000
-    ? (recent.relations.get(slug) ?? [])
-    : [],
+  neighbors?: readonly RelatedTopic[],
 ): Suggestion[] {
+  const slug = knownName(requested);
   const parent = SUBTOPICS.find((t) => t.slug === slug)?.parent ?? slug;
 
   const spanish = locale?.split('-')[0].toLowerCase() === 'es';
@@ -59,12 +77,16 @@ export function topicSuggestions(
   const related = (name: string) =>
     name !== slug && (parent === 'politics' || !withParentTopics([name]).includes('politics'));
   for (const entry of learned) {
-    if (related(entry.topic.slug) && !bySlug.has(entry.topic.slug))
-      bySlug.set(entry.topic.slug, entry);
+    const name = knownName(entry.topic.slug);
+    if (related(name) && !bySlug.has(name))
+      bySlug.set(
+        name,
+        name === entry.topic.slug ? entry : { ...entry, topic: { ...entry.topic, slug: name } },
+      );
   }
   // Catalogue scores and local co-occurrence scores have different
   // scales. Keep catalogue order, then use local evidence to fill gaps.
-  for (const { topic, score } of neighbors) {
+  for (const { topic, score } of neighbors ?? relatedTo(slug, locale)) {
     if (!related(topic) || bySlug.has(topic)) continue;
     bySlug.set(topic, { topic: { slug: topic }, score });
   }
@@ -108,7 +130,7 @@ export async function suggestionsFromCatalogue(
     if (learned)
       return { related: topicSuggestions(slug, learned, limit, locale), fallback: false };
   } catch (error) {
-    if (!isTopicSlug(slug)) throw error;
+    if (!isTopicSlug(knownName(slug))) throw error;
   } finally {
     if (timer) clearTimeout(timer);
   }

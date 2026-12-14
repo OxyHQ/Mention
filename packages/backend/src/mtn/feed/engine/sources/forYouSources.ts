@@ -1,8 +1,9 @@
+import { topicName } from '../../../../services/topics/topicNames';
 import { topicLanguageWindow } from './topicLanguageWindow';
 import { isTopicSlug } from '../../../../services/moderation/contentClassification/taxonomy';
 import { discoverySafeSql } from '../../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
-import { readTopics, selectedTopics } from '../../recommendation/interests';
+import { timelineSubjects, selectedTopics } from '../../recommendation/interests';
 import { eligibleActivitySubscriptionAuthors } from '../../../../services/notifications/activitySubscriptionInterest';
 /**
  * For You + timeline source modules.
@@ -318,7 +319,7 @@ async function gatherTopicTimeline(
   // The live head above still wins after a new post or a reclassification.
   // A shared language prefix fills sparse categories, never a permission
   // decision. Re-read and reclassify the few winners after edits/deletions.
-  const subject = normalizeTopicSlug(slug);
+  const subject = topicName(slug);
   // Even if an earlier cold lookup had to resume the historical scan,
   // keep checking for a completed language window on later requests.
   if (!ctx.cursor && languages?.length && isTopicSlug(subject)) {
@@ -342,7 +343,7 @@ async function gatherTopicTimeline(
           .orderBy(...chronoOrderBy())
           .limit(cap + 1);
         const selected = (await assemblePostRecords(combined, db)).filter(
-          (post) => live.has(post.id) || readTopics(post).includes(subject),
+          (post) => live.has(post.id) || timelineSubjects(post).includes(subject),
         );
         if (selected.length >= cap) return selected.slice(0, cap);
         if (selected.length) {

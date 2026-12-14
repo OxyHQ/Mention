@@ -20,6 +20,8 @@ export interface TopicClassifierInput {
   hashtagsNorm: readonly string[];
   /** Original normalized tags before e.g. basketball becomes sports. */
   hashtags?: readonly string[];
+  /** A topic timeline needs more evidence than a passing list item. */
+  focused?: boolean;
 }
 
 /**
@@ -48,7 +50,7 @@ const COMPILED_KEYWORD_RULES = rules.map(({ topic, keywords }) => ({
 
 // Index by the first word of each term. One pass over prose narrows the rules,
 // while the original Unicode pattern still decides phrases, punctuation and boundaries.
-const words = new RegExp(WORD + '+', 'gu');
+const words = new RegExp(`${WORD}+`, 'gu');
 const rulesByWord = new Map<string, Set<number>>();
 const unindexed = new Set<number>();
 for (const [index, rule] of rules.entries()) {
@@ -95,7 +97,20 @@ export class RuleBasedTopicClassifier implements TopicClassifier {
       // Preserve taxonomy order, even when phrases overlap or occur in reverse order.
       for (const index of [...candidates].sort((a, b) => a - b)) {
         const rule = COMPILED_KEYWORD_RULES[index];
-        if (rule.pattern.test(prose)) topics.push(rule.topic);
+        if (!input.focused || !prose.includes(',')) {
+          if (rule.pattern.test(prose)) topics.push(rule.topic);
+          continue;
+        }
+        // A feature list like "photos, music and drawings" by itself is
+        // weak evidence for music. Keep a second hit outside that item,
+        // or a separate explicit hashtag, title or classification.
+        const match = rule.pattern.exec(prose);
+        if (!match) continue;
+        const rest = prose.slice(match.index + match[0].length);
+        const listed =
+          /,\s*$/u.test(prose.slice(0, match.index)) &&
+          /^(?:\s*,|\s+(?:and|or|y|o)\s)/iu.test(rest);
+        if (!listed || rule.pattern.test(rest)) topics.push(rule.topic);
       }
     }
 
