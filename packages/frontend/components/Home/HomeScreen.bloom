@@ -98,6 +98,8 @@ public struct HomeScreen: View {
   var reader: SessionReader? = none
 
   @Environment(\.profileClient) private var client
+  /// The screen back at its very top, the stories tray and the strip above the posts in sight: the one request Home's tab pressed again makes.
+  @Environment(\.scrollToTop) private var scrollToTop
   /// The tab in front (the strip's selection), by its key: For You, the only one signed out.
   @State private var feed: String = "for_you"
   /// The strip's tabs: For You until a signed-in reader's pinned feeds have loaded.
@@ -116,11 +118,17 @@ public struct HomeScreen: View {
   /// The descriptor tab `key` reads (`currentTab`, For You while the key is not among the tabs).
   func descriptor(_ key: String) -> String { tabs.first(where: { $0.key == key })?.descriptor ?? "for_you" }
 
-  /// Home read again (`reloadCurrentTab`): the tab in front from its top, its rows kept until the page lands while the mark draws the refresh,
-  /// and the stories tray. Only the tab in front: a kept one is not read behind the reader.
+  /// Home read again (`reloadCurrentTab`): the tab in front, its rows kept until the page lands while the mark draws the refresh, and the
+  /// stories tray. Only the tab in front: a kept one is not read behind the reader.
   func refresh() {
     reloads = reloads.setting(feed, (reloads[feed] ?? 0) + 1)
     storyReloads += 1
+  }
+
+  /// The mark tapped twice: back to the very top, then read again.
+  func topAndRefresh() {
+    scrollToTop()
+    refresh()
   }
 
   var body: some View {
@@ -189,19 +197,20 @@ public struct HomeScreen: View {
       // `MentionHomeHeader` (`components/navigation/MentionHomeHeader.bloom`): the brand mark as the title, in the middle; Search (and the
       // drawer's button below `lg`) at the start; at the end Alia's launcher, a control of its own, beside Notifications' group.
       TopToolbar("")
-        // The mark: a tap folds the strip of feeds away or back, a double tap reads the tab in front again from its top (the tap waits out
-        // the double-tap window). A screen reader, which has no double tap, is offered both by name.
+        // The mark: a tap folds the strip of feeds away or back; a double tap takes the screen back to its very top (the stories and the strip
+        // in sight, as Home's tab pressed again does) and reads the tab in front again (the tap waits out the double-tap window). A screen
+        // reader, which has no double tap, is offered both by name.
         .titleVisual(
           MentionMark(size: 28.0, progress: pull, refreshing: refreshing)
             .label("Mention")
             .onPress { shell.toggleFeedTabs() }
-            .onDoubleTap { refresh() }
+            .onDoubleTap { topAndRefresh() }
             .accessibilityAction(
               shell.feedTabsHidden
                 ? String(localized: "header.showTabs", defaultValue: "Show tabs")
                 : String(localized: "header.hideTabs", defaultValue: "Hide tabs"),
             ) { shell.toggleFeedTabs() }
-            .accessibilityAction(String(localized: "header.refresh", defaultValue: "Refresh")) { refresh() },
+            .accessibilityAction(String(localized: "header.refresh", defaultValue: "Refresh")) { topAndRefresh() },
         )
         .presentation(.floating)
         .titleAlign(.center)

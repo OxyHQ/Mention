@@ -32,8 +32,7 @@ public struct Feed: View {
   var strip: View? = none
   /// Under the header and the strip, scrolling away with the posts (Explore's trends).
   var after: View? = none
-  /// A change reads the first page again from the list's top, keeping the rows until it lands (`reloadKey`: the screen reselected, Home's mark
-  /// tapped twice).
+  /// A change reads the first page again, keeping the rows until it lands (`reloadKey`: the screen reselected, Home's mark tapped twice).
   var reloadKey: Int = 0
   /// Whether the feed offers what is newer than its rows with the "N new posts" pill. A profile's tabs never do (the original's
   /// `useNewPosts` was off with a `userId`): the reader's own new posts are put at the top of their profile, and another's profile
@@ -205,12 +204,9 @@ public struct Feed: View {
     // `subscribeToFeedRankingChanges`: the feed settings reach every feed, the For You tuning only For You; the rows stay until
     // the new first page lands.
     .onChange(of: ranking.generation(forYou: descriptor == "for_you")) { _, _ in Task { await model.reload(read, keepRows: true) } }
-    // The screen reselected (`reloadKey`): the list back at its top and the first page again, the rows kept until it lands (the screen's
-    // indicator, Home's mark, draws the refresh as a pull's does).
-    .onChange(of: reloadKey) { _, _ in
-      if reading { toTop += 1 }
-      Task { await model.reload(read, keepRows: true) }
-    }
+    // The screen reselected (`reloadKey`): the first page again, the rows kept until it lands (the screen's indicator, Home's mark, draws the
+    // refresh as a pull's does). Going back to the top is the screen's (Bloom's `\.scrollToTop`, which the tab pressed again makes too).
+    .onChange(of: reloadKey) { _, _ in Task { await model.reload(read, keepRows: true) } }
     // Back in sight (its screen in front again, its tab chosen again): read quietly behind the posts once they are stale.
     .onScreenFocus { Task { await revalidate() } }
   }
