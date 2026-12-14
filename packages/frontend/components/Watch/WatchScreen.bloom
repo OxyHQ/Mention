@@ -349,15 +349,18 @@ public struct WatchScreen: View {
   /// A clip card's width on the shelf: 164 from `sm`.
   func clipWidth() -> Double { mediaCardWidth(.clip) }
 
-  /// A section's grid of title cards, a row at a time; skeletons while the catalog is read, its empty state when it has none.
+  /// A section's grid of title cards (Bloom's `Grid`: `titleColumns()` equal columns across the width, each card no wider than its
+  /// column, so the grid fits a phone as a desktop); skeletons while the catalog is read, its empty state when it has none.
   func titleGrid(_ category: WatchCatalogCategory) -> View {
     let films = filmSection(catalog, category)
     let per = titleColumns()
     VStack(alignment: .leading, spacing: .md) {
       if catalogLoading && films.isEmpty {
-        HStack(alignment: .top, spacing: .md) {
-          for key in 0..<per { Skeleton("box").frame(width: .full).aspectRatio(wide() ? 16.0 / 9.0 : 2.0 / 3.0).corner(.lg).flex("1").id(key) }
+        Grid {
+          for key in 0..<per { Skeleton("box").frame(width: .full).aspectRatio(wide() ? 16.0 / 9.0 : 2.0 / 3.0).corner(.lg).id(key) }
         }
+        .fixedColumns(per)
+        .spacing(.md)
       } else if films.isEmpty {
         EmptyState(
           category == .series
@@ -365,17 +368,13 @@ public struct WatchScreen: View {
             : String(localized: "watch.empty", defaultValue: "Nothing to watch here yet"),
         )
       } else {
-        for start in stride(from: 0, to: films.count, by: per) {
-          HStack(alignment: .top, spacing: .md) {
-            for film in Array(films[start..<min(start + per, films.count)]) {
-              FilmCard(film: film, onOpen: onPlace, surface: wide() ? .landscape : .portrait).flex("1").id(film.slug)
-            }
-            if films.count - start < per {
-              for pad in (films.count - start)..<per { VStack(spacing: .none) {}.flex("1").id("pad:\(pad)") }
-            }
+        Grid {
+          for film in films {
+            FilmCard(film: film, onOpen: onPlace, surface: wide() ? .landscape : .portrait).id(film.slug)
           }
-          .id("row:\(start)")
         }
+        .fixedColumns(per)
+        .spacing(.md)
       }
     }
     .padding(.horizontal, .md)
