@@ -1135,6 +1135,7 @@ export class FeedEngine {
           source: shouldMix ? keyOf(slice).source : undefined,
         }),
         limit,
+        !ctx.currentUserId,
       );
       for (const reason of varied.held) recordRecommendationHeld(reason, definition.id);
       // Signed-in Home still reserves its followed share. Keep alternatives
@@ -1291,7 +1292,7 @@ export class FeedEngine {
     limit: number,
   ): RankedCandidate[] {
     const chosen = viewerChoicePredicate(ctx);
-    const variety = new PageVariety(limit);
+    const variety = new PageVariety(limit, !ctx.currentUserId);
     const accepted: RankedCandidate[] = [];
     const deferred: RankedCandidate[] = [];
     let judged = 0;
@@ -1950,7 +1951,9 @@ export class FeedEngine {
     );
     const fetch = Math.ceil(limit * multiplier) + 1;
     const maxWindows = screens ? quality.maxScanWindows : 1;
-    const variety = isVariedPage(definition, ctx, true) ? new PageVariety(limit) : undefined;
+    const variety = isVariedPage(definition, ctx, true)
+      ? new PageVariety(limit, !ctx.currentUserId)
+      : undefined;
     const chosen = viewerChoicePredicate(ctx);
 
     // The ONE path that never passes through `gatherPool`, so the reader's muted

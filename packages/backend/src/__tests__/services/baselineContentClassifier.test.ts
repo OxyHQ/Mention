@@ -558,6 +558,18 @@ describe('BaselineContentClassifier', () => {
 describe('RuleBasedTopicClassifier (direct)', () => {
   const classifier = new RuleBasedTopicClassifier();
 
+  it('distinguishes Spanish shoes from the sport without suppressing other evidence', () => {
+    const classify = (text: string, hashtagsNorm: string[] = []) =>
+      classifier.classify({ text, hashtagsNorm });
+    for (const text of ['Recuperó los tenis', 'MIS TENIS nuevos', 'Un par de tenis']) {
+      expect(classify(text)).not.toContain('tennis');
+      expect(classify(text)).not.toContain('sports');
+    }
+    expect(classify('Mis tenis para jugar al tenis')).toEqual(['sports', 'tennis']);
+    expect(classify('Unos tenis', ['tenis'])).toEqual(['sports', 'tennis']);
+    expect(classify('Usó sus tenis en Wimbledon')).toEqual(['sports', 'tennis']);
+  });
+
   it('matches the exhaustive Unicode rules in taxonomy order for every term and overlapping phrase', () => {
     const rules = [
       ...KEYWORD_TOPIC_RULES,

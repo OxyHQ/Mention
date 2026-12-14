@@ -47,6 +47,7 @@ function postSubjects(post: CandidatePost, view: CandidatePost, focused: boolean
   const meta = post.postClassification;
   return inferSubjects({
     focused,
+    reply: post.isReply,
     body: post._recommendationText ?? getPrimaryVariant(view.content ?? {})?.text,
     title: view.content?.title,
     tags: [...(post.hashtags ?? []), ...(meta?.hashtagsNorm ?? [])],
@@ -59,8 +60,18 @@ function postSubjects(post: CandidatePost, view: CandidatePost, focused: boolean
   });
 }
 
+function addressesGroup(body: string): boolean {
+  const text = body.trimStart();
+  if (!text.startsWith('@') && !text.startsWith('[@')) return false;
+  const [first, second] = scanTextEntities(text, {
+    kinds: ['mentionDisplay', 'mentionPlaceholder', 'federatedHandle', 'bareHandle'],
+  });
+  return first?.start === 0 && !!second && !text.slice(first.end, second.start).trim();
+}
+
 export function inferSubjects(input: {
   focused: boolean;
+  reply?: boolean;
   body?: string | null;
   title?: string | null;
   tags?: readonly string[] | null;
@@ -76,13 +87,17 @@ export function inferSubjects(input: {
       if (entity.kind === 'hashtag' && entity.value) tags.push(topicName(entity.value));
     }
   }
-  // An introduction often lists many interests. Ignore its prose for
-  // inferred timeline matches. Still screen the entire body for recommendations.
-  const intro =
+  // A reply often refers to a subject in passing. Some old federated
+  // conversations lost their parent but still address several people.
+  // Keep the title, explicit tags and classification. Recommendations
+  // still screen the full text, including political language in replies.
+  const weakProse =
     input.focused &&
-    tags.some((tag) =>
-      ['presentación', 'presentacion', 'introduction', 'introductions'].includes(tag),
-    );
+    (input.reply ||
+      addressesGroup(body) ||
+      tags.some((tag) =>
+        ['presentación', 'presentacion', 'introduction', 'introductions'].includes(tag),
+      ));
   const concepts = (input.terms ?? []).flatMap((term) => {
     const topic = resolveTrendConcept(term, input.languages ?? [])?.topic;
     return topic ? [topic] : [];
@@ -91,7 +106,7 @@ export function inferSubjects(input: {
     ...concepts,
     ...(input.topics ?? []).map(topicName),
     ...ruleBasedTopicClassifier.classify({
-      text: intro ? (input.title ?? '') : text,
+      text: weakProse ? (input.title ?? '') : text,
       hashtagsNorm: tags,
       focused: input.focused,
     }),

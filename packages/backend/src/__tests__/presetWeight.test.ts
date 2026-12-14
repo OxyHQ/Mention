@@ -146,6 +146,8 @@ it('uses the body on anonymous pages and separates electoral appeals from sporti
     'Comparecencia de la junta electoral',
     'Rueda de prensa de Javier Milei',
     'Debate sobre el proyecto de ley',
+    'Fue una figura política de gran altura',
+    'El legado de un gran demócrata y servidor público',
   ]) {
     const item = { ...post(0, 0), _recommendationText: body };
     expect(varietyUnitOf([item], item, () => false).topic).toBe('politics');
