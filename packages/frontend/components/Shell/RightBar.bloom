@@ -39,9 +39,9 @@ struct RailFooterLink: View {
   let url: String
 
   var body: some View {
-    Text(label)
-    .font("12.5")
-    .foreground(.muted)
+    HStack(spacing: .none) {
+      Text(label).font("12.5").foreground(.muted)
+    }
     .padding(.trailing, .md)
     .padding(.bottom, .xs)
     .link(url)
