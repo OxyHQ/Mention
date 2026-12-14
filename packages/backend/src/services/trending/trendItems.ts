@@ -23,6 +23,7 @@ import {
   deriveTrendLabel,
   fallbackTrendLabel,
   TREND_LABEL_VERSION,
+  categoryOfConcept,
   type TrendLabel,
 } from './trendLabeling';
 import {
@@ -148,8 +149,8 @@ export async function buildTrendItems(
       }),
       name: trend.term,
       terms: candidate?.members ?? [trend.term],
-      displayName: label.displayName,
-      category: label.category,
+      displayName: concept?.labels[languages[0]] ?? concept?.labels.und ?? label.displayName,
+      category: categoryOfConcept(concept?.topic) ?? label.category,
       description: '',
       score: trend.score,
       burstScore: trend.burstScore,

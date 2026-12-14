@@ -57,7 +57,7 @@ import { loadQualityEvidence } from '../quality/consume/evidence';
 import { cachedTextWeight } from '../quality/store/accountHistory';
 import { accountWeight } from '../quality/standing';
 import { reputationLift, topicActivity } from '../accounts/accountExpertise';
-import { SUBTOPICS } from '../moderation/contentClassification/topicHierarchy';
+import { topicCoverage } from '../moderation/contentClassification/topicHierarchy';
 import { profileEvidence } from './topicProfiles';
 import { federatedActors } from '../../db/schema/federation';
 import { getDb } from '../../db/postgres';
@@ -179,27 +179,12 @@ interface AuthorAccumulator {
   reasons: Set<string>;
 }
 
-// Older classifications can carry only the child or a snake_case name.
-// Resolve aliases before the indexed query, never on every row in Postgres.
-function coverageTerms(topic: string, hidden: Set<string>): string[] {
-  const parent = SUBTOPICS.find((t) => t.slug === topic)?.parent;
-  if (hidden.has(topic) || (parent && hidden.has(parent))) return [];
-  const terms = new Set([topic]);
-  for (const child of SUBTOPICS) {
-    if ((child.parent === topic || child.slug === topic) && !hidden.has(child.slug)) {
-      terms.add(child.slug);
-      terms.add(child.slug.replaceAll('-', '_'));
-    }
-  }
-  if (terms.has('ai')) {
-    terms.add('machine_learning');
-    terms.add('artificial_intelligence');
-  }
-  if (terms.has('tv')) terms.add('television');
+function coverageTerms(topic: string, hidden: Set<string>) {
+  const terms = topicCoverage(topic, hidden);
   // News coverage alone never proves journalism. Require a second signal
   // from that account's profile before showing related authors.
-  if (topic === 'journalism') terms.add('news');
-  return [...terms].filter((t) => !hidden.has(t));
+  if (terms.length && topic === 'journalism' && !hidden.has('news')) terms.push('news');
+  return terms;
 }
 
 export class ContentAffinityService {

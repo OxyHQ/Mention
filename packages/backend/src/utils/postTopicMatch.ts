@@ -1,5 +1,6 @@
+import { topicCoverage } from '../services/moderation/contentClassification/topicHierarchy';
 import { qualified } from '@oxy.so/db';
-import { arrayContains, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { arrayOverlaps, inArray, or, sql, type SQL } from 'drizzle-orm';
 import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { getDb } from '../db/postgres';
 import { postClassificationTopicRefs, posts } from '../db/schema';
@@ -43,17 +44,17 @@ export function topicSlugSql(slug: string): SQL {
 }
 
 export function topicPostIds(slug: string) {
-  const normalized = normalizeTopicSlug(slug);
+  const names = topicCoverage(normalizeTopicSlug(slug));
   const topicPosts = alias(posts, 'topic_match_posts');
   return getDb()
     .select({ id: postClassificationTopicRefs.postId })
     .from(postClassificationTopicRefs)
-    .where(eq(postClassificationTopicRefs.name, normalized))
+    .where(inArray(postClassificationTopicRefs.name, names))
     .unionAll(
       getDb()
         .select({ id: topicPosts.id })
         .from(topicPosts)
-        .where(arrayContains(topicPosts.classificationTopics, [normalized])),
+        .where(arrayOverlaps(topicPosts.classificationTopics, names)),
     );
 }
 
@@ -67,10 +68,10 @@ export function topicInWindowSql(
   id: AnyPgColumn<{ data: string }>,
   topics: AnyPgColumn<{ data: string[] }>,
 ): SQL {
-  const name = normalizeTopicSlug(slug);
+  const names = topicCoverage(normalizeTopicSlug(slug));
   const refs = postClassificationTopicRefs;
   return or(
-    arrayContains(topics, [name]),
-    sql`(select true from ${refs} where ${refs.postId} = ${qualified(id)} and ${refs.name} = ${name} limit 1)`,
+    arrayOverlaps(topics, names),
+    sql`(select true from ${refs} where ${refs.postId} = ${qualified(id)} and ${inArray(refs.name, names)} limit 1)`,
   ) as SQL;
 }

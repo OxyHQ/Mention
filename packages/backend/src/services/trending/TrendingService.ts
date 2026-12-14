@@ -37,11 +37,12 @@ import { getOrLoadTrendSummary } from './trendSummaryCache';
 import { loadTrendActors, loadVolumeSeries } from './trendDecoration';
 import {
   LANGUAGE_OVERFETCH,
+  diverseTrends,
   selectForAudience,
   serializeTrend,
   type TrendWithSeries,
 } from './trendRow';
-import type { PostUser, TrendCategory } from '@mention/shared-types';
+import { MtnConfig, type PostUser, type TrendCategory } from '@mention/shared-types';
 
 /**
  * How long the current batch's `recId` is memoized in process. Far shorter than
@@ -215,7 +216,11 @@ export class TrendingService {
       // else — every floor still applies — so a quiet network gets a list that
       // says "people are posting about this" instead of an empty widget that
       // reads as broken.
-      const ranked = topUpWithPopular(measurements, rankTrendCandidates(measurements));
+      const ranked = topUpWithPopular(
+        measurements,
+        rankTrendCandidates(measurements),
+        new Map(candidates.map((candidate) => [candidate.measurement.term, candidate.languages])),
+      );
 
       const termTrends: TrendItem[] = await buildTrendItems(
         ranked,
@@ -426,7 +431,7 @@ export class TrendingService {
         ),
       )
       .orderBy(desc(trending.score), asc(trending.rank))
-      .limit(limit * LANGUAGE_OVERFETCH)
+      .limit(Math.max(limit * LANGUAGE_OVERFETCH, MtnConfig.trending.detection.maxTrends))
       .as('trend');
 
     // Keep an empty published batch and its attribution token, including when
@@ -442,20 +447,21 @@ export class TrendingService {
 
     this.observeBatchAge(batch.calculatedAt);
     const candidates = rows.flatMap(({ trend }) => (trend ? [serializeTrend(trend)] : []));
-    const selected = selectForAudience(candidates, languages, region)
-      .slice(0, limit)
-      .map((trend) => {
-        const localized = languages
-          .map((language) => trend.localizedLabels?.[language])
-          .find((label): label is string => Boolean(label));
-        return localized ? { ...trend, displayName: localized } : trend;
-      });
+    const selected = selectForAudience(candidates, languages, region).map((trend) => {
+      const localized = languages
+        .map((language) => trend.localizedLabels?.[language])
+        .find((label): label is string => Boolean(label));
+      return localized ? { ...trend, displayName: localized } : trend;
+    });
 
     // A person is shown only if they may be and want to be RIGHT NOW: the batch
     // decided half an hour ago, and an account can turn private since.
     const peopleNames = selected.filter((trend) => trend.type === 'person').map((t) => t.name);
     const admitted = peopleNames.length > 0 ? await this.peopleGate.admit(peopleNames) : new Set();
-    const trends = selected.filter((trend) => trend.type !== 'person' || admitted.has(trend.name));
+    const trends = diverseTrends(
+      selected.filter((trend) => trend.type !== 'person' || admitted.has(trend.name)),
+      limit,
+    );
 
     // Only reached on a cache MISS. The entry below is warmed right after each
     // recalculation (see warmDefaultCache), so these run on the order of once per

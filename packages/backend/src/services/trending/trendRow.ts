@@ -1,3 +1,4 @@
+import { presentedNameKey } from './trendIdentity';
 /**
  * A stored trend ROW and the shape it goes over the wire in.
  *
@@ -161,3 +162,36 @@ export type TrendWithSeries = SerializedTrend & {
    */
   actors?: PostUser[];
 };
+
+// Localized names can converge even when the stored names differ.
+// Preserve the first (highest ranked) identity. A crowded subject may
+// backfill after alternatives. Do not treat all uncategorized rows as one.
+export function diverseTrends(
+  trends: readonly SerializedTrend[],
+  limit: number,
+): SerializedTrend[] {
+  const names = new Set<string>();
+  const concepts = new Set<string>();
+  const byCategory = new Map<string, number>();
+  const kept: SerializedTrend[] = [],
+    deferred: SerializedTrend[] = [];
+  const maxPerCategory = Math.max(2, Math.ceil(limit / 3));
+  for (const trend of trends) {
+    const key = presentedNameKey(trend.displayName || trend.name);
+    if ((key && names.has(key)) || (trend.conceptId && concepts.has(trend.conceptId))) continue;
+    names.add(key);
+    if (trend.conceptId) concepts.add(trend.conceptId);
+    const category = trend.category;
+    if (category && category !== 'other') {
+      const count = byCategory.get(category) ?? 0;
+      if (count >= maxPerCategory) {
+        deferred.push(trend);
+        continue;
+      }
+      byCategory.set(category, count + 1);
+    }
+    kept.push(trend);
+    if (kept.length === limit) break;
+  }
+  return kept.concat(deferred.slice(0, limit - kept.length));
+}

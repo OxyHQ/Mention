@@ -1,3 +1,5 @@
+import { refreshTopicRelations } from '../../../services/topics/topicSuggestions';
+import { discoverySafeSql } from '../feedSafety';
 import { and, desc, eq, gte } from 'drizzle-orm';
 import { MtnConfig } from '@mention/shared-types';
 import { postClassificationTopicRefs as refs, engagementRankSql, posts } from '../../../db/schema';
@@ -9,6 +11,7 @@ import { chronoOrderBy } from '../CursorBuilder';
 interface Entry {
   id: string;
   score: number;
+  author: string | null;
   languages: readonly string[];
   tags: Set<string>;
   registryIds: Set<string>;
@@ -33,6 +36,7 @@ function loadWindows(older = false): Promise<Entry[][]> {
             id: posts.id,
             createdAt: posts.createdAt,
             tags: posts.classificationTopics,
+            author: posts.oxyUserId,
             original: posts.classificationLanguages,
             translated: posts.translatedLanguages,
             score: engagementRankSql(posts).as('score'),
@@ -43,6 +47,7 @@ function loadWindows(older = false): Promise<Entry[][]> {
               eq(posts.visibility, 'public'),
               eq(posts.status, 'published'),
               eq(posts.isReply, false),
+              discoverySafeSql(),
               gte(posts.createdAt, since),
             ),
           )
@@ -54,6 +59,7 @@ function loadWindows(older = false): Promise<Entry[][]> {
           .select({
             id: recent.id,
             tags: recent.tags,
+            author: recent.author,
             original: recent.original,
             translated: recent.translated,
             score: recent.score,
@@ -70,6 +76,7 @@ function loadWindows(older = false): Promise<Entry[][]> {
         if (!entry) {
           entry = {
             id: row.id,
+            author: row.author,
             score: row.score,
             languages: [...(row.original ?? []), ...(row.translated ?? [])],
             tags: new Set(row.tags),
@@ -81,6 +88,7 @@ function loadWindows(older = false): Promise<Entry[][]> {
         if (row.topicId) entry.registryIds.add(row.topicId);
       }
       const recent = [...entries.values()];
+      if (!older) refreshTopicRelations(recent);
       // The stable sort breaks equal scores by the existing chronology.
       const ranked = recent.filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
       return [recent, ranked];

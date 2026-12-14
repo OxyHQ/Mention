@@ -349,6 +349,23 @@ describe('topUpWithPopular — never blank, never lax', () => {
     expect(topUpWithPopular([popular(minPopularVolume - 1, 'came')], [])).toEqual([]);
   });
 
+  it('retains a real local conversation after the global list filled, without burying bursts', () => {
+    const leaders = Array.from({ length: 5 }, (_, i) => popular(100 - i, 'trend' + i));
+    const local = popular(20, 'local');
+    const spam = { ...popular(50, 'spam'), authorCount: 1 };
+    const burst = { ...popular(12, 'breaking'), recentVolume: 12 };
+    const candidates = [burst, ...leaders, local, spam];
+    const filled = topUpWithPopular(
+      candidates,
+      rankTrendCandidates(candidates),
+      new Map(candidates.map((t) => [t.term, [t === local || t === spam ? 'es' : 'en']])),
+    );
+    expect(filled.map((t) => t.term)).toContain('local');
+    expect(filled.map((t) => t.term)).not.toContain('spam');
+    expect(filled[0].term).toBe('breaking');
+    expect(filled[0].score).toBeGreaterThan(filled[1].score);
+  });
+
   it('fills an empty list from the most-posted terms', () => {
     // Each clears `minPopularVolume` — the popular path's own, higher bar.
     const candidates = [popular(30, 'a'), popular(20, 'b'), popular(15, 'c')];

@@ -1,3 +1,4 @@
+import { expandSubjects } from '../../../services/moderation/contentClassification/topicHierarchy';
 import { eligibleActivitySubscriptionAuthors } from '../../../services/notifications/activitySubscriptionInterest';
 /**
  * For You — multi-source candidate generation.
@@ -476,7 +477,7 @@ function resolvePreferredTopicKeys(params: GatherForYouCandidatesParams): {
       entries.map((t) => (t.topicId ? String(t.topicId) : '')).filter((id) => id.length > 0),
     ),
   ];
-  return { names, ids };
+  return { names: expandSubjects(names), ids };
 }
 
 /** The non-empty coarse region string, or undefined. */

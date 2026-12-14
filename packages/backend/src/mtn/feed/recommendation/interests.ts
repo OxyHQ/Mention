@@ -1,3 +1,4 @@
+import { resolveTrendConcept } from '../../../services/trending/conceptRegistry';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import {
   canonicalHashtag,
@@ -47,17 +48,24 @@ function readTopics(post: CandidatePost, view = post): string[] {
   if (post._recommendationTopics) return post._recommendationTopics;
   const meta = post.postClassification;
   const tags = [...(post.hashtags ?? []), ...(meta?.hashtagsNorm ?? [])].map(normalized);
-  const text = (
+  const body = (
     post._recommendationText ??
     getPrimaryVariant(view.content ?? {})?.text ??
     ''
   ).slice(0, 1200);
-  if (!tags.length && text.includes('#')) {
+  const title = view.content?.title;
+  const text = title ? title.slice(0, 200) + ' ' + body : body;
+  if (text.includes('#')) {
     for (const entity of scanTextEntities(text, { kinds: ['url', 'hashtag'] })) {
       if (entity.kind === 'hashtag' && entity.value) tags.push(normalized(entity.value));
     }
   }
+  const concepts = (meta?.trendTerms ?? []).flatMap((term) => {
+    const topic = resolveTrendConcept(term, meta?.languages)?.topic;
+    return topic ? [topic] : [];
+  });
   const topics = withParentTopics([
+    ...concepts,
     ...(meta?.topics ?? []).map(normalized),
     ...(meta?.topicRefs ?? []).flatMap((ref) => (ref.name ? [normalized(ref.name)] : [])),
     ...ruleBasedTopicClassifier.classify({ text, hashtagsNorm: tags }),
@@ -66,8 +74,17 @@ function readTopics(post: CandidatePost, view = post): string[] {
   return topics;
 }
 
+export function usesReaderInterests(id: string): boolean {
+  return id === 'for_you' || id === 'explore' || id === 'videos' || id === 'media';
+}
+
 export function readerInterests(id: string, ctx: FeedEngineContext) {
-  if ((id !== 'for_you' && id !== 'explore') || !ctx.currentUserId || isViewerChoiceUnknown(ctx))
+  if (
+    !usesReaderInterests(id) ||
+    !ctx.currentUserId ||
+    isViewerChoiceUnknown(ctx) ||
+    ctx.videoFilters?.relatedTo
+  )
     return undefined;
   const selected = selectedTopics(ctx);
   if (!selected.length) return undefined;
@@ -76,6 +93,7 @@ export function readerInterests(id: string, ctx: FeedEngineContext) {
   const chosen = explicitChoicePredicate(ctx);
   return {
     selected,
+    chosen,
     // Following an account is an explicit choice. A learned affinity or
     // choosing News isn't a request for political recommendations.
     excludes(post: CandidatePost, view = post) {

@@ -1,3 +1,4 @@
+import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
 import { selectedTopics } from '../../recommendation/interests';
 import { eligibleActivitySubscriptionAuthors } from '../../../../services/notifications/activitySubscriptionInterest';
 /**
@@ -259,13 +260,23 @@ async function gatherTopicTimeline(
   const db = getDb();
   const publicPost = and(eq(posts.visibility, 'public'), eq(posts.status, 'published'));
   const scope = and(publicPost, await chronoCursorSql(ctx.cursor));
-  const key = normalizeTopicSlug(slug);
+  // Keep the chronological index walk independent of language. Apply
+  // readability to the bounded set before limiting its matches and
+  // never resume one audience at another audience's history boundary.
+  const languages = viewerLanguageFilter(ctx.viewerBaseLanguages);
+  const readable = viewerLanguageSql(languages);
+  const key = JSON.stringify([normalizeTopicSlug(slug), languages?.sort()]);
   const history = ctx.cursor ? undefined : topicHistory.get(key);
-  const match = topicInWindowSql(slug, posts.id, posts.classificationTopics);
+  const match = and(readable, topicInWindowSql(slug, posts.id, posts.classificationTopics));
   // Read the exact next prefix of post_public_chrono_v1. Apply the keyset
   // inside the limit so a deep page costs the same as the first one.
   const recent = db
-    .select({ id: posts.id, topics: posts.classificationTopics, createdAt: posts.createdAt })
+    .select({
+      id: posts.id,
+      topics: posts.classificationTopics,
+      createdAt: posts.createdAt,
+      readable: (readable ?? sql`true`).as('readable'),
+    })
     .from(posts)
     .where(
       and(
@@ -280,7 +291,7 @@ async function gatherTopicTimeline(
   const matches = db
     .select({ id: recent.id })
     .from(recent)
-    .where(topicInWindowSql(slug, recent.id, recent.topics))
+    .where(and(sql`${recent.readable}`, topicInWindowSql(slug, recent.id, recent.topics)))
     .orderBy(sql`${recent.createdAt} desc nulls last`, sql`${recent.id} desc nulls last`)
     .limit(cap);
   // Always refresh the newest window. Re-read cached candidates beside

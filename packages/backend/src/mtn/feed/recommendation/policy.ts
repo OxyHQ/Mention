@@ -69,10 +69,19 @@ export function varietyUnitOf(
     if (post.oxyUserId) authors.set(post.oxyUserId, (authors.get(post.oxyUserId) ?? 0) + 1);
   }
   const classification = anchor.postClassification;
+  const text = anchor._recommendationText ?? getPrimaryVariant(anchor.content ?? {})?.text ?? '';
+  // Local stories can dominate before a global batch picks them up.
+  // A repeated multiword name is a spacing hint, never a stored merge.
+  const story =
+    storyOf(classification?.trendTerms, getStoryIndex()) ??
+    text
+      .slice(0, 480)
+      .match(/(?<![\p{L}@#])\p{Lu}\p{Ll}{2,} \p{Lu}\p{Ll}{3,}(?!\p{L})/u)?.[0]
+      .toLowerCase();
   return {
     authors,
-    text: anchor._recommendationText ?? getPrimaryVariant(anchor.content ?? {})?.text ?? '',
-    story: storyOf(classification?.trendTerms, getStoryIndex()) ?? undefined,
+    text,
+    story,
     topic: varietyTopic(anchor._recommendationTopics ?? classification?.topics),
     exempt: chosen(anchor),
   };

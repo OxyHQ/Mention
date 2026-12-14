@@ -84,3 +84,39 @@ export function textHistoryWeight(history?: TextHistory): number {
   const share = history.noisyTexts / history.sample;
   return 1 - Math.max(0, share - 0.5) * 0.6;
 }
+
+/** Strong noise signals for discovery alone. A picture may be captionless
+ * or illustrated with emojis. A flood is different from a short caption.
+ * Never record this as an account violation or infer truth from typography.
+ */
+export function noisyRecommendation(post: PostShape): boolean {
+  const text = post.body.trim();
+  if (
+    !text ||
+    text.length > SHAPE_BODY_LIMIT ||
+    post.structured ||
+    post.title?.trim() ||
+    text.includes('```') ||
+    text.includes('~~~')
+  )
+    return false;
+  if (
+    text.includes('@') &&
+    text.includes('://') &&
+    scanTextEntities(text, { kinds: ['url'] }).some(isDisguisedLink)
+  )
+    return true;
+  if (text.length < 8) return false;
+  const decorations = text.match(/[\p{Extended_Pictographic}\u2500-\u259f\u25a0-\u25ff]/gu);
+  if (
+    decorations &&
+    decorations.length >= 8 &&
+    new Set(decorations).size <= 3 &&
+    !/[\p{L}\p{N}]/u.test(text)
+  )
+    return true;
+  if (!/\s/u.test(text)) return false;
+  // Ten or more identical tokens, e.g. automated keyword flooding.
+  const words = text.toLowerCase().match(/[\p{L}\p{N}\p{M}]+/gu);
+  return !!words && words.length >= 10 && words.every((word) => word === words[0]);
+}

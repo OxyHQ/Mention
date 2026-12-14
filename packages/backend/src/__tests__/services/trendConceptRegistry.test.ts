@@ -36,3 +36,15 @@ describe('trend audience scope', () => {
     expect(resolveTrendScope([], [])).toBe('community');
   });
 });
+
+it('links the topic picker translation, keeps adjacent subjects distinct and identifies the parent', () => {
+  const child = resolveTrendConcept('Astronomía', ['es-ES']);
+  expect(child?.id).toBe('topic:astronomy');
+  expect(child?.topic).toBe('science');
+  expect(child?.id).toEqual(resolveTrendConcept('astronomy', ['en'])?.id);
+  expect(resolveTrendConcept('telescope', ['en'])).toBeUndefined();
+  expect(resolveTrendConcept('NYC', ['es'])?.id).not.toEqual(
+    resolveTrendConcept('NYT', ['es'])?.id,
+  );
+  expect(resolveTrendConcept('OTAN', ['es'])?.id).toEqual(resolveTrendConcept('NATO', ['en'])?.id);
+});
