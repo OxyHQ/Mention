@@ -36,7 +36,8 @@ public func postShareAddress(_ post: HydratedPost) -> String {
 @MainActor public func postSendActions(_ post: HydratedPost, close: () -> Void) -> [AlloShareAction] {
   let shown = postViewPost(post)
   var actions: [AlloShareAction] = []
-  if STORY_CREATION && storyShareable(shown) {
+  // A story is created content: not offered to an account that may not post (`EthosStanding`).
+  if STORY_CREATION && storyShareable(shown) && EthosStanding.shared.canPost {
     actions.append(
       AlloShareAction(id: "story", label: String(localized: "stories.addToStory", defaultValue: "Add to your story"), icon: .addCircleLine, onPress: {
         close()
