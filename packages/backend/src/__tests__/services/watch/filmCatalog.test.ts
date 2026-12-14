@@ -287,12 +287,31 @@ describe('a film’s artwork', () => {
 });
 
 describe('a film’s intro', () => {
-  const playable = (film: Partial<PostFilmRow>) => ({
+  const playable = (film: Partial<PostFilmRow>, ready = true) => ({
     ...entry('pendatang', film),
     post: {
       id: 'post-pendatang',
-      content: { media: [{ id: 'video', type: 'video', url: 'https://cdn.example/film.webm' }] },
+      content: {
+        media: [
+          {
+            id: 'video',
+            type: 'video',
+            hlsReadyAt: ready ? '2026-12-01T12:00:00.000Z' : undefined,
+          },
+        ],
+      },
     } as unknown as PostRecord,
+  });
+
+  it('uses a finished stream for the feature and trailer and never offers the original', () => {
+    const title = { trailerFileId: 'video' };
+    const detail = toCatalogFilmDetail(playable(title));
+    expect(detail?.video.hlsUrl).toBeTruthy();
+    expect(detail?.video.url).toBe(detail?.video.hlsUrl);
+    expect(detail?.video.mime).toBe('application/vnd.apple.mpegurl');
+    expect(detail?.trailer?.url).toBe(detail?.video.hlsUrl);
+    expect(toCatalogFilmDetail(playable(title, false))).toBeNull();
+    expect(toCatalogFilm(playable(title, false)).trailer).toBeUndefined();
   });
 
   it('is offered on the page only when both ends are known and it ends after it starts', () => {

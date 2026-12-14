@@ -297,15 +297,17 @@ function filmImage(post: PostRecord, fileId: string | null): FilmImage | undefin
 
 function filmVideo(post: PostRecord, fileId: string | null): FilmVideo | undefined {
   const item = resolvedMedia(post, fileId);
-  if (!item?.url) return undefined;
+  // Catalog responses and the public page's metadata only advertise the finished
+  // stream. Never use the stored original as a fallback while a transcode is pending.
+  if (!item?.hlsUrl) return undefined;
   return {
-    url: item.url,
-    ...(item.hlsUrl ? { hlsUrl: item.hlsUrl } : {}),
+    url: item.hlsUrl,
+    hlsUrl: item.hlsUrl,
+    mime: 'application/vnd.apple.mpegurl',
     ...(item.posterUrl ? { posterUrl: item.posterUrl } : {}),
     ...(item.durationSec ? { durationSec: item.durationSec } : {}),
     ...(item.width ? { width: item.width } : {}),
     ...(item.height ? { height: item.height } : {}),
-    ...(item.mime ? { mime: item.mime } : {}),
   };
 }
 
@@ -387,7 +389,7 @@ export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFi
   };
 }
 
-/** A film's page, or null when its feature cannot be played (its file withheld). */
+/** A film's page, or null when its feature is withheld or the stream is not ready. */
 export function toCatalogFilmDetail(
   entry: CatalogEntry,
   language?: string,
