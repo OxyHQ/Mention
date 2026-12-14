@@ -1,2 +1,5 @@
 // Home's compose prompt has the camera on Android and iOS (the original's `if !isWeb`).
 let feedComposerCamera = true
+
+// The signed-out landing is the web's (`HomeLanding`): there is no page to say it on Android.
+let homeLanding = false

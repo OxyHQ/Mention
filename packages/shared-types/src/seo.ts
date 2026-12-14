@@ -44,7 +44,7 @@ export interface HomePageVariant {
 
 /**
  * The languages the homepage is served in, the default (and `x-default`) first.
- * The server's initial HTML and the static sitemap read them.
+ * The server's initial HTML, the static sitemap and the app's signed-out landing read them.
  */
 export const HOME_PAGE_VARIANTS: HomePageVariant[] = [
   {
@@ -76,6 +76,134 @@ export const HOME_PAGE_VARIANTS: HomePageVariant[] = [
 /** The variant `?hl=` names; the default for none, or for a language the page is not in. */
 export function homePageVariant(language: unknown): HomePageVariant {
   return HOME_PAGE_VARIANTS.find((variant) => variant.lang === language) ?? HOME_PAGE_VARIANTS[0];
+}
+
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=org.mention.app';
+const GITHUB_URL = 'https://github.com/OxyHQ/Mention';
+const OXY_URL = 'https://oxy.so/';
+const NEWSROOM_URL = 'https://oxy.so/newsroom/';
+const TERMS_URL = 'https://oxy.so/transparency/legal/terms/';
+const PRIVACY_URL = 'https://oxy.so/transparency/legal/privacy/';
+
+/** Oxy's legal pages: where `/terms` and `/privacy` redirect, and what the homepage links. */
+export const LEGAL_PAGE_URLS = { terms: TERMS_URL, privacy: PRIVACY_URL } as const;
+
+/** One link of the homepage's footer: an address of the web origin, or another site's. */
+export interface HomePageLink {
+  href: string;
+  label: string;
+}
+
+/** What the homepage says below its description in one language: the "What is Mention?" section and the footer. */
+export interface HomePageCopy {
+  /** The variant's `lang`. */
+  lang: string;
+  aboutHeading: string;
+  about: string;
+  connectsHeading: string;
+  /** What the "How Mention connects" line names, in order. */
+  connects: string[];
+  factsHeading: string;
+  facts: string[];
+  hashtagsHeading: string;
+  /** The footer's links, in order, under a `<nav>` of this name. */
+  footerLabel: string;
+  footer: HomePageLink[];
+}
+
+/**
+ * The homepage's words in each language of {@link HOME_PAGE_VARIANTS}: the server writes them into the initial HTML, and
+ * the app draws the same ones for a signed-out reader (`MentionTypes`, `scripts/generateBloomTypes.mjs`).
+ *
+ * Approved marketing copy: never say "open source", "ad-free" or "no ads" here.
+ */
+export const HOME_PAGE_COPY: HomePageCopy[] = [
+  {
+    lang: 'en',
+    aboutHeading: 'What is Mention?',
+    about:
+      'Mention is a social network built by Oxy. You can follow people, share posts, photos, videos and polls, and join conversations on the web and on Android. Mention is connected to the Fediverse over ActivityPub, so you can follow and reply to people on Mastodon and other Fediverse servers, and Bluesky posts and profiles are bridged in too. You sign in with your Oxy account. Your feed shows the people and topics you choose.',
+    connectsHeading: 'How Mention connects',
+    connects: ['Fediverse (ActivityPub)', 'Bluesky', 'Web', 'Android'],
+    factsHeading: 'Facts',
+    facts: [
+      'Name: Mention. Website: https://mention.org. Built by: Oxy Platforms, Inc. (Delaware, USA).',
+      'Type: consumer social network (not a social listening or media monitoring tool).',
+      'Connects to: Mastodon and the Fediverse (ActivityPub), and Bluesky.',
+      'Sign-in: Oxy account.',
+    ],
+    hashtagsHeading: 'Popular hashtags',
+    footerLabel: 'Mention links',
+    footer: [
+      { href: PLAY_URL, label: 'Get Mention on Google Play' },
+      { href: '/explore', label: 'Explore' },
+      { href: '/watch', label: 'Mention Watch' },
+      { href: GITHUB_URL, label: 'Mention on GitHub' },
+      { href: OXY_URL, label: 'Oxy' },
+      { href: NEWSROOM_URL, label: 'Newsroom' },
+      { href: TERMS_URL, label: 'Terms' },
+      { href: PRIVACY_URL, label: 'Privacy' },
+    ],
+  },
+  {
+    lang: 'es',
+    aboutHeading: '¿Qué es Mention?',
+    about:
+      'Mention es una red social creada por Oxy. Puedes seguir a personas, compartir publicaciones, fotos, vídeos y encuestas, y participar en conversaciones en la web y en Android. Mention está conectada al Fediverso mediante ActivityPub, así que puedes seguir y responder a personas de Mastodon y de otros servidores del Fediverso, y las publicaciones y los perfiles de Bluesky también llegan a través de un puente. Inicias sesión con tu cuenta de Oxy. Tu feed muestra las personas y los temas que eliges.',
+    connectsHeading: 'Cómo se conecta Mention',
+    connects: ['Fediverso (ActivityPub)', 'Bluesky', 'Web', 'Android'],
+    factsHeading: 'Datos',
+    facts: [
+      'Nombre: Mention. Sitio web: https://mention.org. Creada por: Oxy Platforms, Inc. (Delaware, EE. UU.).',
+      'Tipo: red social para el público general (no es una herramienta de escucha social ni de seguimiento de medios).',
+      'Se conecta con: Mastodon y el Fediverso (ActivityPub), y Bluesky.',
+      'Inicio de sesión: cuenta de Oxy.',
+    ],
+    hashtagsHeading: 'Etiquetas populares',
+    footerLabel: 'Enlaces de Mention',
+    footer: [
+      { href: PLAY_URL, label: 'Descarga Mention en Google Play' },
+      { href: '/explore', label: 'Explorar' },
+      { href: '/watch', label: 'Mention Watch' },
+      { href: GITHUB_URL, label: 'Mention en GitHub' },
+      { href: OXY_URL, label: 'Oxy' },
+      { href: NEWSROOM_URL, label: 'Sala de prensa' },
+      { href: TERMS_URL, label: 'Términos' },
+      { href: PRIVACY_URL, label: 'Privacidad' },
+    ],
+  },
+  {
+    lang: 'ca',
+    aboutHeading: 'Què és Mention?',
+    about:
+      "Mention és una xarxa social creada per Oxy. Pots seguir persones, compartir publicacions, fotos, vídeos i enquestes, i participar en converses al web i a Android. Mention està connectada al Fedivers mitjançant ActivityPub, de manera que pots seguir i respondre persones de Mastodon i d'altres servidors del Fedivers, i les publicacions i els perfils de Bluesky també hi arriben a través d'un pont. Inicies la sessió amb el teu compte d'Oxy. El teu feed mostra les persones i els temes que tries.",
+    connectsHeading: 'Com es connecta Mention',
+    connects: ['Fedivers (ActivityPub)', 'Bluesky', 'Web', 'Android'],
+    factsHeading: 'Dades',
+    facts: [
+      'Nom: Mention. Lloc web: https://mention.org. Creada per: Oxy Platforms, Inc. (Delaware, EUA).',
+      'Tipus: xarxa social per al públic general (no és una eina d’escolta social ni de seguiment de mitjans).',
+      'Es connecta amb: Mastodon i el Fedivers (ActivityPub), i Bluesky.',
+      'Inici de sessió: compte d’Oxy.',
+    ],
+    hashtagsHeading: 'Etiquetes populars',
+    footerLabel: 'Enllaços de Mention',
+    footer: [
+      { href: PLAY_URL, label: 'Baixa Mention a Google Play' },
+      { href: '/explore', label: 'Explora' },
+      { href: '/watch', label: 'Mention Watch' },
+      { href: GITHUB_URL, label: 'Mention a GitHub' },
+      { href: OXY_URL, label: 'Oxy' },
+      { href: NEWSROOM_URL, label: 'Sala de premsa' },
+      { href: TERMS_URL, label: 'Condicions' },
+      { href: PRIVACY_URL, label: 'Privadesa' },
+    ],
+  },
+];
+
+/** The homepage's words in the language `?hl=` names, the default's for any other. */
+export function homePageCopy(language: unknown): HomePageCopy {
+  return HOME_PAGE_COPY.find((copy) => copy.lang === language) ?? HOME_PAGE_COPY[0];
 }
 
 /**

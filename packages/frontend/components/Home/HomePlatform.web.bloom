@@ -1,2 +1,5 @@
 // Home's compose prompt has no camera on the web (the original's `if !isWeb`).
 let feedComposerCamera = false
+
+// Home draws the signed-out landing (`HomeLanding`) on the web, where the server says the same of the page.
+let homeLanding = true

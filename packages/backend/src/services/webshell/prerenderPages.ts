@@ -4,7 +4,7 @@
  * catalog film. Pure: the route hands each what it read.
  */
 import type { PostEngagementSummary } from '@mention/shared-types';
-import type { HomePageCopy } from './homePageCopy';
+import type { HomePageCopy } from '@mention/shared-types/seo';
 import {
   countLabel,
   type PrerenderListPost,

@@ -51,6 +51,9 @@ const ROOTS = [
   'getHomiioCaseUrl',
   'HydratedPost',
   'HydratedPostSummary',
+  // What the homepage says, which the app draws for a signed-out reader as the server writes it (`seo.ts`).
+  'HOME_PAGE_COPY',
+  'HOME_PAGE_VARIANTS',
   'LaneDisplayMode',
   'Lane',
   'MAX_COMMERCE_ATTACHMENTS',
@@ -147,7 +150,7 @@ const ROOTS = [
 ];
 
 /** The constant lists of records written as Bloom data (`constText`), not left in TS. */
-const RECORD_LISTS = new Set(['CASHTAG_REGISTRY']);
+const RECORD_LISTS = new Set(['CASHTAG_REGISTRY', 'HOME_PAGE_COPY', 'HOME_PAGE_VARIANTS']);
 
 const src = path.join(pkg, 'src');
 const program = ts.createProgram([path.join(src, 'index.ts')], {
@@ -648,26 +651,41 @@ function constText(name, decl) {
         const items = v.elements.map(literal);
         return items.includes(null) ? null : `[${items.join(', ')}]`;
       }
+      // A constant's name stands for its value.
+      if (ts.isIdentifier(v)) {
+        const value = checker.getSymbolAtLocation(v)?.valueDeclaration?.initializer;
+        return value ? literal(value) : null;
+      }
+      // A record inside a record, of the interface the field declares.
+      if (ts.isObjectLiteralExpression(v)) {
+        const nested = checker.getContextualType(v)?.getSymbol()?.getName();
+        return nested && decls.has(nested) ? record(nested, v) : null;
+      }
       return null;
     };
-    const order = checker
-      .getPropertiesOfType(checker.getTypeAtLocation(decls.get(element).name))
-      .map((p) => p.getName());
-    const records = [];
-    for (const record of e.elements) {
+    const record = (type, value) => {
       const fields = new Map();
-      for (const p of record.properties) {
+      for (const p of value.properties) {
         if (!ts.isPropertyAssignment(p)) return null;
-        const value = literal(p.initializer);
-        if (value === null) return null;
-        fields.set(p.name.getText(), value);
+        const text = literal(p.initializer);
+        if (text === null) return null;
+        fields.set(p.name.getText(), text);
       }
+      const order = checker
+        .getPropertiesOfType(checker.getTypeAtLocation(decls.get(type).name))
+        .map((p) => p.getName());
       const args = order
         .filter((f) => fields.has(f))
         .map((f) => `${fieldName(f)}: ${fields.get(f)}`);
-      records.push(`  ${element}(${args.join(', ')}),`);
+      want(type);
+      return `${type}(${args.join(', ')})`;
+    };
+    const records = [];
+    for (const value of e.elements) {
+      const text = record(element, value);
+      if (text === null) return null;
+      records.push(`  ${text},`);
     }
-    want(element);
     return `public let ${name}: [${element}] = [\n${records.join('\n')}\n]\n`;
   }
   return null;

@@ -1,0 +1,48 @@
+// What Mention says of itself at the top of Home to a reader who is signed out, on the web: the server's homepage (its `<h1>`,
+// the "What is Mention?" section and the footer's links) drawn by the app, from the same words (`MentionTypes`'
+// `HOME_PAGE_VARIANTS` and `HOME_PAGE_COPY`). The server's own copy is hidden from every browser that runs scripts (Bloom's
+// edge Worker) and leaves the page once this one is drawn, so the page holds one `<h1>` and one of each link.
+
+import MentionTypes
+
+/// Whether Home draws the landing: for a signed-out reader. While the session is still being read it does unless this device last
+/// had a reader signed in, so a new reader has it from the first frame and a returning one never sees it go by.
+public func showsHomeLanding(resolving: Bool, signedIn: Bool, remembered: Bool) -> Bool {
+  !signedIn && !(resolving && remembered)
+}
+
+/// The landing, in the language the page was served in (`/?hl=es`, `/?hl=ca`; English anywhere else).
+public struct HomeLanding: View {
+  /// Read once: the server says it of the address it served, and the app's routes read no `?hl=`.
+  @State private var language: String = Browser.servedLanguage ?? "en"
+
+  var body: some View {
+    let page = HOME_PAGE_VARIANTS.first(where: { $0.lang == language }) ?? HOME_PAGE_VARIANTS[0]
+    let copy = HOME_PAGE_COPY.first(where: { $0.lang == language }) ?? HOME_PAGE_COPY[0]
+    VStack(spacing: .none) {
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(page.heading).font(.title2).weight(.bold).foreground(.foreground).headingLevel(1)
+        Text(page.description).font(.md).foreground(.foreground)
+        Text(copy.aboutHeading).font(.lg).weight(.bold).foreground(.foreground).headingLevel(2).padding(.top, .sm)
+        Text(copy.about).font(.md).foreground(.foreground)
+        Text("\(copy.connectsHeading) · \(copy.connects.joined(separator: " · "))").font(.sm).foreground(.muted)
+        Text(copy.factsHeading).font(.md).weight(.bold).foreground(.foreground).headingLevel(2).padding(.top, .sm)
+        for fact in copy.facts {
+          Text(fact).font(.sm).foreground(.muted)
+        }
+        HStack(spacing: .md) {
+          for link in copy.footer {
+            Text(link.label).font(.sm).foreground(.primary).link(link.href)
+          }
+        }
+        .wrap()
+        .padding(.top, .sm)
+      }
+      .frame(width: .full)
+      .padding(.all, .md)
+      Divider()
+    }
+    .frame(width: .full)
+    .task { Browser.removeServedFrame() }
+  }
+}

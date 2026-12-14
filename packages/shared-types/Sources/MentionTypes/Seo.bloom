@@ -1,0 +1,52 @@
+// Generated from `src/seo.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+public let HOME_PAGE_COPY: [HomePageCopy] = [
+  HomePageCopy(lang: "en", aboutHeading: "What is Mention?", about: "Mention is a social network built by Oxy. You can follow people, share posts, photos, videos and polls, and join conversations on the web and on Android. Mention is connected to the Fediverse over ActivityPub, so you can follow and reply to people on Mastodon and other Fediverse servers, and Bluesky posts and profiles are bridged in too. You sign in with your Oxy account. Your feed shows the people and topics you choose.", connectsHeading: "How Mention connects", connects: ["Fediverse (ActivityPub)", "Bluesky", "Web", "Android"], factsHeading: "Facts", facts: ["Name: Mention. Website: https://mention.org. Built by: Oxy Platforms, Inc. (Delaware, USA).", "Type: consumer social network (not a social listening or media monitoring tool).", "Connects to: Mastodon and the Fediverse (ActivityPub), and Bluesky.", "Sign-in: Oxy account."], hashtagsHeading: "Popular hashtags", footerLabel: "Mention links", footer: [HomePageLink(href: "https://play.google.com/store/apps/details?id=org.mention.app", label: "Get Mention on Google Play"), HomePageLink(href: "/explore", label: "Explore"), HomePageLink(href: "/watch", label: "Mention Watch"), HomePageLink(href: "https://github.com/OxyHQ/Mention", label: "Mention on GitHub"), HomePageLink(href: "https://oxy.so/", label: "Oxy"), HomePageLink(href: "https://oxy.so/newsroom/", label: "Newsroom"), HomePageLink(href: "https://oxy.so/transparency/legal/terms/", label: "Terms"), HomePageLink(href: "https://oxy.so/transparency/legal/privacy/", label: "Privacy")]),
+  HomePageCopy(lang: "es", aboutHeading: "¿Qué es Mention?", about: "Mention es una red social creada por Oxy. Puedes seguir a personas, compartir publicaciones, fotos, vídeos y encuestas, y participar en conversaciones en la web y en Android. Mention está conectada al Fediverso mediante ActivityPub, así que puedes seguir y responder a personas de Mastodon y de otros servidores del Fediverso, y las publicaciones y los perfiles de Bluesky también llegan a través de un puente. Inicias sesión con tu cuenta de Oxy. Tu feed muestra las personas y los temas que eliges.", connectsHeading: "Cómo se conecta Mention", connects: ["Fediverso (ActivityPub)", "Bluesky", "Web", "Android"], factsHeading: "Datos", facts: ["Nombre: Mention. Sitio web: https://mention.org. Creada por: Oxy Platforms, Inc. (Delaware, EE. UU.).", "Tipo: red social para el público general (no es una herramienta de escucha social ni de seguimiento de medios).", "Se conecta con: Mastodon y el Fediverso (ActivityPub), y Bluesky.", "Inicio de sesión: cuenta de Oxy."], hashtagsHeading: "Etiquetas populares", footerLabel: "Enlaces de Mention", footer: [HomePageLink(href: "https://play.google.com/store/apps/details?id=org.mention.app", label: "Descarga Mention en Google Play"), HomePageLink(href: "/explore", label: "Explorar"), HomePageLink(href: "/watch", label: "Mention Watch"), HomePageLink(href: "https://github.com/OxyHQ/Mention", label: "Mention en GitHub"), HomePageLink(href: "https://oxy.so/", label: "Oxy"), HomePageLink(href: "https://oxy.so/newsroom/", label: "Sala de prensa"), HomePageLink(href: "https://oxy.so/transparency/legal/terms/", label: "Términos"), HomePageLink(href: "https://oxy.so/transparency/legal/privacy/", label: "Privacidad")]),
+  HomePageCopy(lang: "ca", aboutHeading: "Què és Mention?", about: "Mention és una xarxa social creada per Oxy. Pots seguir persones, compartir publicacions, fotos, vídeos i enquestes, i participar en converses al web i a Android. Mention està connectada al Fedivers mitjançant ActivityPub, de manera que pots seguir i respondre persones de Mastodon i d'altres servidors del Fedivers, i les publicacions i els perfils de Bluesky també hi arriben a través d'un pont. Inicies la sessió amb el teu compte d'Oxy. El teu feed mostra les persones i els temes que tries.", connectsHeading: "Com es connecta Mention", connects: ["Fedivers (ActivityPub)", "Bluesky", "Web", "Android"], factsHeading: "Dades", facts: ["Nom: Mention. Lloc web: https://mention.org. Creada per: Oxy Platforms, Inc. (Delaware, EUA).", "Tipus: xarxa social per al públic general (no és una eina d’escolta social ni de seguiment de mitjans).", "Es connecta amb: Mastodon i el Fedivers (ActivityPub), i Bluesky.", "Inici de sessió: compte d’Oxy."], hashtagsHeading: "Etiquetes populars", footerLabel: "Enllaços de Mention", footer: [HomePageLink(href: "https://play.google.com/store/apps/details?id=org.mention.app", label: "Baixa Mention a Google Play"), HomePageLink(href: "/explore", label: "Explora"), HomePageLink(href: "/watch", label: "Mention Watch"), HomePageLink(href: "https://github.com/OxyHQ/Mention", label: "Mention a GitHub"), HomePageLink(href: "https://oxy.so/", label: "Oxy"), HomePageLink(href: "https://oxy.so/newsroom/", label: "Sala de premsa"), HomePageLink(href: "https://oxy.so/transparency/legal/terms/", label: "Condicions"), HomePageLink(href: "https://oxy.so/transparency/legal/privacy/", label: "Privadesa")]),
+]
+
+/// The languages the homepage is served in, the default (and `x-default`) first.
+/// The server's initial HTML, the static sitemap and the app's signed-out landing read them.
+public let HOME_PAGE_VARIANTS: [HomePageVariant] = [
+  HomePageVariant(lang: "en", path: "/", title: "Mention: social network for the Fediverse and Bluesky", description: "Mention is a social network by Oxy. Follow people, share posts and join conversations with Mastodon, Bluesky and the Fediverse, on the web and Android.", heading: "Mention: a social network connected to the Fediverse and Bluesky"),
+  HomePageVariant(lang: "es", path: "/?hl=es", title: "Mention: la red social del Fediverso y Bluesky", description: "Mention es la red social de Oxy. Sigue a personas, publica y conversa con Mastodon, Bluesky y todo el Fediverso, en la web y en Android.", heading: "Mention: la red social conectada al Fediverso y a Bluesky"),
+  HomePageVariant(lang: "ca", path: "/?hl=ca", title: "Mention: la xarxa social del Fedivers i Bluesky", description: "Mention és la xarxa social d'Oxy. Segueix persones, publica i conversa amb Mastodon, Bluesky i tot el Fedivers, al web i a Android.", heading: "Mention: la xarxa social connectada al Fedivers i a Bluesky"),
+]
+
+/// One link of the homepage's footer: an address of the web origin, or another site's.
+public struct HomePageLink: Codable {
+    public var href: String
+    public var label: String
+}
+
+/// What the homepage says below its description in one language: the "What is Mention?" section and the footer.
+public struct HomePageCopy: Codable {
+  /// The variant's `lang`.
+    public var lang: String
+    public var aboutHeading: String
+    public var about: String
+    public var connectsHeading: String
+  /// What the "How Mention connects" line names, in order.
+    public var connects: [String]
+    public var factsHeading: String
+    public var facts: [String]
+    public var hashtagsHeading: String
+  /// The footer's links, in order, under a `<nav>` of this name.
+    public var footerLabel: String
+    public var footer: [HomePageLink]
+}
+
+/// The homepage in one language: its address and what it says of itself there.
+public struct HomePageVariant: Codable {
+  /// The page's language: its `<html lang>` and its `hreflang`.
+    public var lang: String
+  /// Its address on the web origin: `/` for English, `/?hl=<lang>` for the others.
+    public var path: String
+  /// `<title>`, `og:title` and `twitter:title`.
+    public var title: String
+  /// The meta, `og:` and `twitter:` description.
+    public var description: String
+  /// The page's one `<h1>`.
+    public var heading: String
+}

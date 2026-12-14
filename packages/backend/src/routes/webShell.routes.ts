@@ -29,7 +29,12 @@
  * (`appRoutePolicy`).
  */
 import { handleKey } from '@mention/shared-types/handle';
-import { homePageVariant, isMentionOrigin } from '@mention/shared-types/seo';
+import {
+  homePageCopy,
+  homePageVariant,
+  isMentionOrigin,
+  LEGAL_PAGE_URLS,
+} from '@mention/shared-types/seo';
 import { externalIdentityReferenceSchema } from '@oxy.so/contracts';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { PROFILE_SUBPATHS, isProfileSubpath } from '@mention/shared-types/profileUrls';
@@ -165,8 +170,6 @@ import {
   hashtagContent,
   homeContent,
 } from '../services/webshell/prerenderPages';
-import { HOME_PAGE_COPY } from '../services/webshell/homePageCopy';
-import { LEGAL_PAGE_URLS } from '../services/webshell/legalPages';
 import {
   accountPostList,
   explorePostList,
@@ -1024,7 +1027,7 @@ async function homeFrame(og: OgData, req: Request): Promise<FirstFrame> {
   const content = homeContent({
     heading: variant?.heading ?? og.title,
     description: og.description,
-    copy: variant ? HOME_PAGE_COPY[variant.lang] : undefined,
+    copy: variant ? homePageCopy(variant.lang) : undefined,
     // From the last sitemap build; none before one. Never a request-time read.
     hashtags: (await topSitemapHashtags()).slice(0, HOME_HASHTAG_COUNT),
   });
