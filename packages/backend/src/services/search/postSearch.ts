@@ -70,6 +70,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const POST_SEARCH_WINDOWS_MS: readonly number[] = [DAY_MS, 7 * DAY_MS, 30 * DAY_MS];
 
+// Text with media can still be short of a full page after a week. The
+// previous 23-day jump then hit the statement timeout in production, even
+// when only days eight through ten were needed. Keep the two common windows
+// and bound each remaining slice of the month to at most six days.
+const MEDIA_WINDOWS_MS = [1, 7, 12, 18, 24, 30].map((days) => days * DAY_MS);
+
 /** A `[from, until)` span of `created_at`; an absent end is unbounded. */
 export interface PostSearchWindow {
   from?: Date;
@@ -81,8 +87,9 @@ export interface PostSearchWindow {
  * `created_at`, or now. They partition time: each window's `from` is the next
  * one's `until`.
  */
-export function postSearchWindows(newest: Date): PostSearchWindow[] {
-  const bounds = POST_SEARCH_WINDOWS_MS.map((span) => new Date(newest.getTime() - span));
+export function postSearchWindows(newest: Date, requiresMedia = false): PostSearchWindow[] {
+  const spans = requiresMedia ? MEDIA_WINDOWS_MS : POST_SEARCH_WINDOWS_MS;
+  const bounds = spans.map((span) => new Date(newest.getTime() - span));
   return [
     { from: bounds[0] },
     ...bounds.slice(1).map((from, index) => ({ from, until: bounds[index] })),
@@ -196,13 +203,23 @@ export function mediaSearchWindowQuery(
   limit: number,
   match?: SQL,
 ) {
+  // Renditions carry the same immutable post timestamp. Order their narrow
+  // keys first, so LIMIT can stop the lateral lookups at the last eligible
+  // result instead of sorting every eligible post after checking its media.
   const hits = db
-    .selectDistinct({ postId: postContentVariants.postId })
+    .selectDistinct({
+      createdAt: postContentVariants.postCreatedAt,
+      postId: postContentVariants.postId,
+    })
     .from(postContentVariants)
     .where(renditionMatch(textQuery, window, match))
+    .orderBy(
+      sql`${postContentVariants.postCreatedAt} desc nulls last`,
+      sql`${postContentVariants.postId} desc nulls last`,
+    )
     .as('hits');
   const eligible = db
-    .select({ id: posts.id, createdAt: posts.createdAt })
+    .select({ id: posts.id })
     .from(posts)
     .where(and(eq(posts.id, hits.postId), ...withinWindow(posts.createdAt, window), where))
     .limit(1)
@@ -211,7 +228,7 @@ export function mediaSearchWindowQuery(
     .select({ id: eligible.id })
     .from(hits)
     .innerJoinLateral(eligible, sql`true`)
-    .orderBy(sql`${eligible.createdAt} desc nulls last`, sql`${eligible.id} desc nulls last`)
+    .orderBy(sql`${hits.createdAt} desc nulls last`, sql`${hits.postId} desc nulls last`)
     .limit(limit);
 }
 
@@ -249,7 +266,7 @@ export async function findPostSearchPage(
 
     const windowQuery = text.requiresMedia ? mediaSearchWindowQuery : postSearchWindowQuery;
     const ids: string[] = [];
-    for (const window of postSearchWindows(text.newest ?? new Date())) {
+    for (const window of postSearchWindows(text.newest ?? new Date(), text.requiresMedia)) {
       const page = await windowQuery(
         tx,
         where,

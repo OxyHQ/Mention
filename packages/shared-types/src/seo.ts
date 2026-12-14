@@ -84,9 +84,15 @@ const OXY_URL = 'https://oxy.so/';
 const NEWSROOM_URL = 'https://oxy.so/newsroom/';
 const TERMS_URL = 'https://oxy.so/transparency/legal/terms/';
 const PRIVACY_URL = 'https://oxy.so/transparency/legal/privacy/';
+const HEALTH_PRIVACY_URL = 'https://oxy.so/transparency/legal/health-privacy/';
 
-/** Oxy's legal pages: where `/terms` and `/privacy` redirect, and what the homepage links. */
-export const LEGAL_PAGE_URLS = { terms: TERMS_URL, privacy: PRIVACY_URL } as const;
+/** Oxy's legal pages, which the homepage footer links directly: Mention serves none of them and redirects none. */
+export const LEGAL_PAGE_URLS = {
+  terms: TERMS_URL,
+  privacy: PRIVACY_URL,
+  /** Consumer Health Data Privacy Policy (Washington My Health My Data Act, Nevada SB 370). */
+  healthPrivacy: HEALTH_PRIVACY_URL,
+} as const;
 
 /** One link of the homepage's footer: an address of the web origin, or another site's. */
 export interface HomePageLink {
@@ -143,6 +149,7 @@ export const HOME_PAGE_COPY: HomePageCopy[] = [
       { href: NEWSROOM_URL, label: 'Newsroom' },
       { href: TERMS_URL, label: 'Terms' },
       { href: PRIVACY_URL, label: 'Privacy' },
+      { href: HEALTH_PRIVACY_URL, label: 'Consumer Health Data Privacy' },
     ],
   },
   {
@@ -170,6 +177,7 @@ export const HOME_PAGE_COPY: HomePageCopy[] = [
       { href: NEWSROOM_URL, label: 'Sala de prensa' },
       { href: TERMS_URL, label: 'Términos' },
       { href: PRIVACY_URL, label: 'Privacidad' },
+      { href: HEALTH_PRIVACY_URL, label: 'Privacidad de datos de salud del consumidor' },
     ],
   },
   {
@@ -197,6 +205,7 @@ export const HOME_PAGE_COPY: HomePageCopy[] = [
       { href: NEWSROOM_URL, label: 'Sala de premsa' },
       { href: TERMS_URL, label: 'Condicions' },
       { href: PRIVACY_URL, label: 'Privadesa' },
+      { href: HEALTH_PRIVACY_URL, label: 'Privacitat de dades de salut del consumidor' },
     ],
   },
 ];

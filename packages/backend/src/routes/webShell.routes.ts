@@ -29,12 +29,7 @@
  * (`appRoutePolicy`).
  */
 import { handleKey } from '@mention/shared-types/handle';
-import {
-  homePageCopy,
-  homePageVariant,
-  isMentionOrigin,
-  LEGAL_PAGE_URLS,
-} from '@mention/shared-types/seo';
+import { homePageCopy, homePageVariant, isMentionOrigin } from '@mention/shared-types/seo';
 import { externalIdentityReferenceSchema } from '@oxy.so/contracts';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { PROFILE_SUBPATHS, isProfileSubpath } from '@mention/shared-types/profileUrls';
@@ -515,6 +510,15 @@ function requestAuthorPolicies(): AuthorPolicyReader {
     }
     return read;
   };
+}
+
+/**
+ * The header that says what the page's `<meta name="robots">` says, for an author whose Ethos
+ * is below zero (`ethosStanding.ts`): a crawler that reads headers, not markup, leaves the page
+ * out too. Set for those pages only, so every other page's response is what it was.
+ */
+function noindexForEthos(res: Response): void {
+  res.setHeader('X-Robots-Tag', 'noindex');
 }
 
 /**
@@ -1220,14 +1224,11 @@ router.get('/robots.txt', (req, res) => {
   res.send(API_HOSTS.has(req.hostname.toLowerCase()) ? API_ROBOTS_TXT : ROBOTS_TXT);
 });
 
-// Legal and trust pages live on oxy.so — permanent redirect only on the apex web
-// host. `/trust.php` is an old address still linked from outside; the Transparency
-// Center is its page today.
+// Mention has no legal pages of its own and no redirects for them: its links point
+// straight at oxy.so (`LEGAL_PAGE_URLS`). `/trust.php` is an old address still linked
+// from outside; the Transparency Center is its page today, so it redirects, only on
+// the apex web host.
 const OXY_PAGE_REDIRECTS: ReadonlyMap<string, string> = new Map([
-  ['/terms', LEGAL_PAGE_URLS.terms],
-  ['/terms/', LEGAL_PAGE_URLS.terms],
-  ['/privacy', LEGAL_PAGE_URLS.privacy],
-  ['/privacy/', LEGAL_PAGE_URLS.privacy],
   ['/trust.php', 'https://oxy.so/transparency/'],
 ]);
 
@@ -1451,7 +1452,7 @@ router.get(
       return;
     }
 
-    let policy: MentionProfileSeoPolicy = { visible: true, indexable: true };
+    let policy: MentionProfileSeoPolicy = { visible: true, indexable: true, ethosNegative: false };
     let content = { adult: false, thin: false };
     try {
       if (profile) {
@@ -1509,6 +1510,9 @@ router.get(
         : mapped && (!policy.indexable || thin)
           ? withoutIndexing(mapped)
           : mapped;
+    // An account whose Ethos is below zero: its page's robots says `noindex` (`policy.indexable`),
+    // and so does the header.
+    if (policy.ethosNegative) noindexForEthos(res);
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
     // round-trip later. Only reached for a profile Mention publishes.
@@ -1607,7 +1611,7 @@ function unavailablePostPage(path: string, description: string): OgData {
 
 /** Whether a public, published post's page may be shown, and indexed. */
 type PostPageVisibility =
-  | { visible: true; indexable: boolean; adultAuthor: boolean }
+  | { visible: true; indexable: boolean; adultAuthor: boolean; ethosNegative: boolean }
   | { visible: false; description: string };
 
 /**
@@ -1624,7 +1628,12 @@ async function postPageVisibility(
   const [author, original] = await Promise.all([policyFor(post), originalRead]);
   if (!author.visible) return { visible: false, description: SIGN_IN_FOR_POST };
   if (!post.boostOf) {
-    return { visible: true, indexable: author.indexable, adultAuthor: author.adult };
+    return {
+      visible: true,
+      indexable: author.indexable,
+      adultAuthor: author.adult,
+      ethosNegative: author.ethosNegative,
+    };
   }
 
   const originalPolicy =
@@ -1638,6 +1647,7 @@ async function postPageVisibility(
     visible: true,
     indexable: author.indexable && originalPolicy.indexable,
     adultAuthor: author.adult || originalPolicy.adult,
+    ethosNegative: author.ethosNegative || originalPolicy.ethosNegative,
   };
 }
 
@@ -1866,7 +1876,9 @@ router.get(
       // A remote account's post is indexed like a local one, self-canonical,
       // unless its author or their origin keeps it out of search engines
       // (inside `verdict.indexable`) or it is thin — the rules the post
-      // sitemaps list by.
+      // sitemaps list by. An author whose Ethos is below zero is kept out the same way,
+      // and the header says so too.
+      if (verdict.ethosNegative) noindexForEthos(res);
       await serveShell(
         res,
         page,
@@ -1904,7 +1916,7 @@ type VideoResolution =
   | { status: 'missing' }
   | { status: 'unavailable' }
   | { status: 'gated' }
-  | { status: 'ok'; facts: VideoFacts | null; indexed: boolean };
+  | { status: 'ok'; facts: VideoFacts | null; indexed: boolean; ethosNegative: boolean };
 
 /**
  * The post's video, as its pages may show it: by the post page's own visibility
@@ -1954,7 +1966,7 @@ async function resolveVideoPost(id: string, req: Request): Promise<VideoResoluti
   const thin = isThinRecord(post) && !(await loadOriginReplies([id])).get(id);
   const indexed =
     verdict.indexable && !post.boostOf && postMayBeIndexed(post, { indexable: true }) && !thin;
-  return { status: 'ok', facts, indexed };
+  return { status: 'ok', facts, indexed, ethosNegative: verdict.ethosNegative };
 }
 
 const GATED_VIDEO = 'This video is marked sensitive. Open it on Mention to view it.';
@@ -2291,6 +2303,7 @@ for (const kind of ['watch', 'clips'] as const) {
           return;
         }
         const video = await resolveVideoPost(id, req);
+        if (video.status === 'ok' && video.ethosNegative) noindexForEthos(res);
         const page =
           video.status === 'ok' && video.facts
             ? mapVideoPageOg(video.facts, kind, { indexed: video.indexed })

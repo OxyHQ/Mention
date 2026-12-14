@@ -310,9 +310,14 @@ describe('webShell routes (integration)', () => {
     expect(home.text.match(/<h1\b/g)).toHaveLength(1);
     // What Mention is, and the footer's links, the legal ones at their final address.
     expect(home.text).toContain('<h2 class="mp-heading">What is Mention?</h2>');
-    expect(home.text.match(/<footer[\s\S]*?<\/footer>/)?.[0].match(/<a href=/g)).toHaveLength(8);
+    expect(home.text.match(/<footer[\s\S]*?<\/footer>/)?.[0].match(/<a href=/g)).toHaveLength(9);
     expect(home.text).toContain('<a href="/explore">');
     expect(home.text).toContain('<a href="https://oxy.so/transparency/legal/terms/">Terms</a>');
+    // A separate link beside Privacy, never merged into it.
+    expect(home.text).toContain('<a href="https://oxy.so/transparency/legal/privacy/">Privacy</a>');
+    expect(home.text).toContain(
+      '<a href="https://oxy.so/transparency/legal/health-privacy/">Consumer Health Data Privacy</a>',
+    );
 
     // Each language is its own canonical page, naming all of them.
     for (const [path, lang, title] of [
@@ -2830,55 +2835,59 @@ describe('webShell post ActivityPub negotiation', () => {
     }
   });
 
-  describe('legal redirects (/terms, /privacy)', () => {
+  describe('oxy.so redirects (/trust.php)', () => {
     const apexHost = new URL(config.web.origin).hostname;
     const apiHost = new URL(config.web.apiOrigin).hostname;
-    const TERMS_REDIRECT = 'https://oxy.so/transparency/legal/terms/';
-    const PRIVACY_REDIRECT = 'https://oxy.so/transparency/legal/privacy/';
+    const TRUST_REDIRECT = 'https://oxy.so/transparency/';
 
-    it.each([
-      ['/terms', TERMS_REDIRECT],
-      ['/terms/', TERMS_REDIRECT],
-      ['/privacy', PRIVACY_REDIRECT],
-      ['/privacy/', PRIVACY_REDIRECT],
-      ['/trust.php', 'https://oxy.so/transparency/'],
-      ['/trust.php?utm_source=x', 'https://oxy.so/transparency/'],
-      ['/Privacy', PRIVACY_REDIRECT],
-      ['/Terms', TERMS_REDIRECT],
-    ])('redirects %s to the oxy.so legal URL', async (path, expected) => {
-      const res = await request(makeApp()).get(path).set('Host', apexHost);
+    it.each([['/trust.php'], ['/trust.php?utm_source=x'], ['/Trust.php']])(
+      'redirects %s to the Transparency Center',
+      async (path) => {
+        const res = await request(makeApp()).get(path).set('Host', apexHost);
 
-      expect(res.status).toBe(301);
-      expect(res.headers.location).toBe(expected);
-      expect(res.headers['cache-control']).toBe('public, max-age=3600');
-    });
+        expect(res.status).toBe(301);
+        expect(res.headers.location).toBe(TRUST_REDIRECT);
+        expect(res.headers['cache-control']).toBe('public, max-age=3600');
+      },
+    );
 
     it('redirects HEAD requests too', async () => {
-      const head = await request(makeApp()).head('/terms').set('Host', apexHost);
+      const head = await request(makeApp()).head('/trust.php').set('Host', apexHost);
       expect(head.status).toBe(301);
-      expect(head.headers.location).toBe(TERMS_REDIRECT);
+      expect(head.headers.location).toBe(TRUST_REDIRECT);
     });
 
-    it('does not redirect POST to the legal pages', async () => {
-      const res = await request(makeApp()).post('/terms').set('Host', apexHost);
+    it('does not redirect POST', async () => {
+      const res = await request(makeApp()).post('/trust.php').set('Host', apexHost);
       expect(res.status).toBe(404);
       expect(res.headers.location).toBeUndefined();
     });
 
     it('does not redirect on the API host', async () => {
-      const res = await request(makeApp()).get('/terms').set('Host', apiHost);
+      const res = await request(makeApp()).get('/trust.php').set('Host', apiHost);
       expect(res.status).toBe(404);
       expect(res.headers.location).toBeUndefined();
     });
 
     it('does not redirect when ActivityPub is requested', async () => {
       const res = await request(makeApp())
-        .get('/terms')
+        .get('/trust.php')
         .set('Host', apexHost)
         .set('Accept', 'application/activity+json');
       expect(res.status).toBe(404);
       expect(res.headers.location).toBeUndefined();
     });
+
+    // Legal pages live on oxy.so and Mention links them directly: it has no route for them.
+    it.each([['/terms'], ['/privacy'], ['/health-privacy']])(
+      'does not redirect %s',
+      async (path) => {
+        const res = await request(makeApp()).get(path).set('Host', apexHost);
+        expect(res.status).not.toBe(301);
+        expect(res.status).not.toBe(302);
+        expect(res.headers.location).toBeUndefined();
+      },
+    );
   });
 });
 

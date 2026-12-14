@@ -92,16 +92,15 @@ describe('canonicalRequestUrl', () => {
     expect(canonicalRequestUrl('//evil.example/%40x')).toBeNull();
   });
 
-  it('exempts only the exact legal paths, not /terms-x or /privacyfoo', () => {
-    // Exact paths must return null so the redirect route sees them as written.
-    for (const p of ['/terms', '/terms/', '/privacy', '/privacy/', '/trust.php']) {
-      expect(canonicalRequestUrl(p)).toBeNull();
-    }
+  it('exempts only the exact redirected path, not /trust.php-x', () => {
+    // The exact path must return null so the redirect route sees it as written.
+    expect(canonicalRequestUrl('/trust.php')).toBeNull();
     // Similar-looking paths are still canonicalised — the exemption is exact,
-    // not a prefix match. Trailing-slash deviations on these paths are still
-    // normalised even though they contain the word "terms" or "privacy".
-    expect(canonicalRequestUrl('/terms-x/')).toBe('/terms-x');
-    expect(canonicalRequestUrl('/privacyfoo/')).toBe('/privacyfoo');
-    expect(canonicalRequestUrl('/terms/foo/')).toBe('/terms/foo');
+    // not a prefix match.
+    expect(canonicalRequestUrl('/trust.php-x/')).toBe('/trust.php-x');
+    // Mention has no legal redirects: these canonicalise like any page.
+    expect(canonicalRequestUrl('/terms/')).toBe('/terms');
+    expect(canonicalRequestUrl('/privacy/')).toBe('/privacy');
+    expect(canonicalRequestUrl('/health-privacy/')).toBe('/health-privacy');
   });
 });

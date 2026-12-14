@@ -427,6 +427,23 @@ told apart here.
   public to people — the pages render and unfurl as before — but are served
   `noindex,follow` and are left out of the sitemap. A boost of an opted-out
   author's post is `noindex` too: its words are theirs.
+- An account whose [Ethos](./moderation-crowdsource.md#ethos) is below zero is kept
+  out of search engines the same way, with `X-Robots-Tag: noindex` on its profile
+  and post pages (`/@user`, `/p/<id>`, and `/watch/<id>` and `/clips/<id>` for its
+  videos) beside the `noindex,follow` meta, and nothing of it in a sitemap (the
+  profile sitemap's author set also lists its posts, videos, starter packs and
+  hashtag counts) or in the post lists a page links. The pages still render for
+  people. It reverts by itself: nothing is stored per account, the number is read
+  again every five minutes (`services/accounts/ethosStanding.ts`; the pages
+  themselves may stay cached at the edge for up to an hour, `ENTITY_PREVIEW_CACHE`),
+  and the sitemaps are rebuilt every six hours. The switch is CrowdSource's own
+  (the `active` field of its `ethos_settings` record, [gates](https://github.com/OxyHQ/CrowdSource/blob/main/docs/ethos/gates.md)),
+  not one of Mention's: while scoring is off its balance read answers `503`, nobody
+  has a verdict, and every page and sitemap is as if this did not exist. A read that
+  fails for any reason (a refusal, a limit, an outage, a slow answer) is no verdict
+  either: the account stays indexable, and all reads pause for five minutes. Links
+  in anyone's words and bio are already `rel="nofollow ugc noopener"` in the server
+  HTML (`richText`, the profile's link chips), whatever the author's Ethos.
 - A federated account has no Mention settings; its choices at its origin feed
   the same policy (`mentionProfileSeoPolicy` and `originAllowsIndexing` for the
   page, `indexablePost` and `readRemoteAuthorPage` for the hashtag count), read from

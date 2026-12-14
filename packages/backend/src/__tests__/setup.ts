@@ -173,6 +173,20 @@ vi.mock('../utils/redis', () => ({
   reportRedisConnectionFailure: vi.fn(),
 }));
 
+// --- Ethos standing (a CrowdSource read) ---
+// Every public page and sitemap asks whether an account's Ethos is below zero
+// (`services/accounts/ethosStanding.ts`), and the real answer is a CrowdSource
+// request under the process's Oxy workload identity, which no test may make.
+// Here nobody has a verdict, the state of production while Ethos scoring is off.
+// A test of that behaviour `vi.unmock`s this module and doubles CrowdSource's
+// client (`getCrowdSourceClient`) instead.
+vi.mock('../services/accounts/ethosStanding', () => ({
+  VERDICT_TTL_SECONDS: 300,
+  hasNegativeEthos: vi.fn(async () => false),
+  negativeEthosAmong: vi.fn(async () => new Set<string>()),
+  resetEthosStanding: vi.fn(),
+}));
+
 // --- Logger (suppress output during tests) ---
 vi.mock('../utils/logger', () => ({
   logger: {
