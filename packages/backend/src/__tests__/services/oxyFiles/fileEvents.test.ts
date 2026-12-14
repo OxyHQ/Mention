@@ -284,6 +284,30 @@ describe('what an event does', () => {
     await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, user));
   });
 
+  it('clears only the dark banner that uses a blocked file, and counts it', async () => {
+    const dark = fid('dark-banner');
+    const light = fid('light-banner');
+    const user = fid('dark-user');
+    await getDb()
+      .insert(userSettings)
+      .values({ oxyUserId: user, profileHeaderImage: light, profileHeaderImageDark: dark });
+
+    const outcome = await applyFileEvent(
+      event(dark, 'file.blocked', { status: 'blocked', ownerKind: 'application' }),
+    );
+
+    expect(outcome).toMatchObject({ bannersCleared: 1 });
+    const [settings] = await getDb()
+      .select({
+        light: userSettings.profileHeaderImage,
+        dark: userSettings.profileHeaderImageDark,
+      })
+      .from(userSettings)
+      .where(eq(userSettings.oxyUserId, user));
+    expect(settings).toEqual({ light, dark: null });
+    await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, user));
+  });
+
   it("re-sends the references of Mention's own file Oxy put in trash (restoring it)", async () => {
     const file = fid('gif-trash');
     const [gif] = await getDb()

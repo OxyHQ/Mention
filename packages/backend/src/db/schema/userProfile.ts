@@ -430,6 +430,10 @@ export const userSettings = pgTable(
     index('user_settings_profile_header_image_idx')
       .on(t.profileHeaderImage)
       .where(sql`${t.profileHeaderImage} is not null`),
+    // The same lookups for the dark banner (`filesInUse`, the file-deleted handler). Partial: most accounts have none.
+    index('user_settings_profile_header_image_dark_idx')
+      .on(t.profileHeaderImageDark)
+      .where(sql`${t.profileHeaderImageDark} is not null`),
     check(
       'user_settings_following_sort_check',
       sql`${t.feedFollowingSort} in (${sql.raw(inList(FOLLOWING_FEED_SORTS))})`,

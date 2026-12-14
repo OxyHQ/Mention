@@ -254,7 +254,10 @@ const profileBannerEntity: FileReferenceEntity = {
     return idSet(
       db,
       sql`select profile_header_image as id from user_settings
-        where profile_header_image = any(${sql.param([...fileIds])}::text[])`,
+        where profile_header_image = any(${sql.param([...fileIds])}::text[])
+        union
+        select profile_header_image_dark from user_settings
+        where profile_header_image_dark = any(${sql.param([...fileIds])}::text[])`,
     );
   },
 };
