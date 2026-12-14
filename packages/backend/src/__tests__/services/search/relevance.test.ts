@@ -39,3 +39,32 @@ it('matches a Spanish topic and keeps the original order of equally strong match
     results[0],
   ]);
 });
+
+it('keeps visible plurals and culinary matches above incidental mentions in food searches', () => {
+  const text = (text: string) => ({ content: { text } });
+  const passing = text('The cables that carry data, power and food');
+  const reply = { ...text('And we need food'), replyContext: {} };
+  const foods = text('Four foods to freeze for winter');
+  const article = { ...text('New post'), documents: [{ title: 'Foods that freeze well' }] };
+  const menu = text('Some of my favorite Thai food');
+  const partial = text('Seafood and drinks');
+  expect(
+    relevantSearchResults([reply, passing, partial, foods, menu, article], { textQuery: 'food' }),
+  ).toEqual([article, menu, passing, foods, reply, partial]);
+  const spanish = [text('Hace falta comida'), text('Un plato típico de comida casera')];
+  expect(relevantSearchResults(spanish, { textQuery: 'comida' })).toEqual([spanish[1], spanish[0]]);
+});
+
+it('requires a separate signal before promoting a category and ignores link roundups', () => {
+  const passing = { content: { text: 'A panel on science and the arts' } };
+  const article = { content: { text: 'Today in science: a new telescope' } };
+  const roundup = {
+    content: { text: 'Read the links' },
+    documents: [{ title: 'Science' }, { title: 'Sports' }],
+  };
+  expect(relevantSearchResults([roundup, passing, article], { textQuery: 'science' })).toEqual([
+    article,
+    passing,
+    roundup,
+  ]);
+});
