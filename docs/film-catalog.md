@@ -88,6 +88,16 @@ Worker asks for carries the reader's country as `X-Bloom-Client-Country`,
 trusted only with the edge key (`middleware/bloomEdgeIdentity.ts`); until the Worker sends it, such a
 request's country is unknown, so a country-limited film's server-rendered page is `noindex` there.
 
+## Playback and downloads
+
+The catalog API and the page metadata expose only a ready HLS playlist for a feature or trailer.
+While a title is transcoding, the catalog withholds playback. The app credits the licensor and
+links to the source page. The Plus download service excludes catalog posts and their files.
+
+HLS delivery is separate from rights management. The open catalog uses public media. A title
+whose contract requires DRM needs encrypted renditions, a private origin, a license service and
+compatible players before it can be published. Do not ingest a restricted master as public media.
+
 ## Its page
 
 `/watch/<slug>` (`services/webshell/filmPage.ts`, `routes/webShell.routes.ts`): a slug is never shaped
@@ -101,7 +111,7 @@ like a post id (`isFilmSlug`: words with a letter past `f`), so `/watch/<id>` st
 - Not allowed: `noindex,follow`, no canonical, no file named.
 
 The app (`packages/frontend/components/Watch/FilmScreen.bloom`) draws the player with the credit, the
-license link and the link to the original file beside it, and no account or profile. Watch's home shows
+license link and the link to the source page beside it, and no account or profile. Watch's home shows
 the catalog as a Films shelf (`FilmCatalog.bloom`); a card plays its muted preview while hovered or
 focused, its backdrop until it starts.
 

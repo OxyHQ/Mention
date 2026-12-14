@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PostType, PostVisibility, isFilmSlug } from '@mention/shared-types';
+import {
+  PostType,
+  PostVisibility,
+  isFilmSlug,
+  type StoredPostContent,
+} from '@mention/shared-types';
 import type { PostRecord } from '../../../db/posts/postRecord';
 import { filterFederatablePosts } from '../../../services/federation/publicationPolicy';
 import { isCatalogPost } from '../../../services/watch/catalogPost';
@@ -20,6 +25,12 @@ import {
 } from '../../../services/watch/filmCatalog';
 import { mapFilmPageOg } from '../../../services/webshell/filmPage';
 import { filmContent } from '../../../services/webshell/prerenderPages';
+import {
+  buildAttachments,
+  buildContent,
+  buildInlineVariants,
+} from '../../../services/posts/postHydration/dto';
+import { resolveVariant } from '../../../services/posts/postVariants';
 import { canViewerReadPost } from '../../../services/posts/postHydration/readability';
 import type { ViewerContext } from '../../../services/posts/postHydration/types';
 import { CATALOG_FILMS } from '../../../services/watch/catalogFilms';
@@ -213,6 +224,49 @@ describe('the film catalog', () => {
   });
 });
 
+describe('a Watch title in post details, quotes and reposts', () => {
+  const content: StoredPostContent = {
+    media: [{ id: 'catalog-feature', type: 'video', hlsReadyAt: '2026-12-01T12:00:00.000Z' }],
+    attachments: [{ type: 'media', id: 'catalog-feature', mediaType: 'video' }],
+    variants: [
+      { tag: 'en', source: 'author', text: 'The title', alt: { 'catalog-feature': 'Film' } },
+      {
+        tag: 'es',
+        source: 'author',
+        text: 'El título',
+        media: [{ id: 'catalog-preview', type: 'video' }],
+      },
+    ],
+  };
+
+  it('keeps the descriptions without sharing any file, even with a single catalog marker', async () => {
+    const resolved = resolveVariant(content, 'en');
+    const inline = await buildInlineVariants(content, resolved.tag, [], new Map(), true);
+    for (const marker of [{ type: 'film' }, { visibility: 'catalog' }]) {
+      const post = { ...marker, content };
+      const body = buildContent(post, new Map(), undefined, resolved, inline);
+      const attachments = buildAttachments(post, new Map(), resolved);
+
+      expect(body).toMatchObject({
+        text: 'The title',
+        textLang: 'en',
+        variants: [{ text: 'The title' }, { text: 'El título' }],
+      });
+      expect(JSON.stringify({ body, attachments })).not.toContain('catalog-');
+    }
+
+    // The same input on a regular video still has its media, inline renditions and attachments.
+    const video = { content, type: 'video', visibility: 'public' };
+    const body = buildContent(video, new Map(), undefined, resolved, inline);
+    expect(body).toMatchObject({
+      media: [{ url: expect.stringContaining('catalog-feature') }],
+      variants: [{ media: [{ id: 'catalog-feature' }] }, { media: [{ id: 'catalog-preview' }] }],
+      attachments: content.attachments,
+    });
+    expect(buildAttachments(video, new Map(), resolved).media?.[0].id).toBe('catalog-feature');
+  });
+});
+
 describe('a film’s artwork', () => {
   const image = (id: string, width: number) => ({ id, type: 'image' as const, width, height: 100 });
   const dreceres = (allowsDerivatives: boolean) => ({
@@ -287,12 +341,40 @@ describe('a film’s artwork', () => {
 });
 
 describe('a film’s intro', () => {
-  const playable = (film: Partial<PostFilmRow>) => ({
+  const playable = (film: Partial<PostFilmRow>, ready = true) => ({
     ...entry('pendatang', film),
     post: {
       id: 'post-pendatang',
-      content: { media: [{ id: 'video', type: 'video', url: 'https://cdn.example/film.webm' }] },
+      content: {
+        media: [
+          {
+            id: 'video',
+            type: 'video',
+            hlsReadyAt: ready ? '2026-12-01T12:00:00.000Z' : undefined,
+          },
+        ],
+      },
     } as unknown as PostRecord,
+  });
+
+  it('uses a finished stream for the feature and trailer and never offers the original', () => {
+    const title = { trailerFileId: 'video' };
+    const detail = toCatalogFilmDetail(playable(title));
+    expect(detail?.video.hlsUrl).toBeTruthy();
+    expect(detail?.video.url).toBe(detail?.video.hlsUrl);
+    expect(detail?.video.mime).toBe('application/vnd.apple.mpegurl');
+    expect(detail?.trailer?.url).toBe(detail?.video.hlsUrl);
+    expect(toCatalogFilmDetail(playable(title, false))).toBeNull();
+    expect(toCatalogFilm(playable(title, false)).trailer).toBeUndefined();
+  });
+
+  it('never offers the feature as artwork if a catalog entry names the wrong file', () => {
+    const detail = toCatalogFilmDetail(
+      playable({ posterFileId: 'video', titleLogoFileId: 'video' }),
+    );
+    expect(detail?.video.hlsUrl).toBeTruthy();
+    expect(detail?.poster).toBeUndefined();
+    expect(detail?.titleLogo).toBeUndefined();
   });
 
   it('is offered on the page only when both ends are known and it ends after it starts', () => {

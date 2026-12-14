@@ -1,7 +1,7 @@
 // A catalog film's page (`/watch/<slug>`, docs/film-catalog.md), Netflix's: the player across the column from its top, pinned there
 // while the rest scrolls under it, then the film's title (its official logo, else its words), the one credit line its license asks for
 // (who holds its rights, the license linked), its year, length and genres, its age rating, its synopsis in the reader's language and
-// its director; About keeps the full credit, the subtitles' sources and the original file. Then its post's action bar and replies, as any video post's. Where the reader's country
+// its director; About keeps the full credit, the subtitles' sources and the source page. Then its post's action bar and replies, as any video post's. Where the reader's country
 // may not show it (`451`), the page says so and plays nothing. One source for the web and Android; the TV draws the same page.
 
 import Core
@@ -80,7 +80,7 @@ public struct FilmScreen: View {
 
   /// Under the player, Netflix's: the title (its logo, else its words; `FilmTitleSpot`), the credit line its license asks for, then what
   /// the film is: its synopsis, year, length and genres, its director and its age rating. About keeps the rest (credit, license,
-  /// subtitles, the original file).
+  /// subtitles, the source page).
   func details(_ film: CatalogFilmDetail) -> View {
     VStack(alignment: .leading, spacing: .sm) {
       FilmTitleSpot(title: film.title, logo: film.titleLogo, logoLabel: film.titleLogoAlt, scale: film.logoScale, art: film.cardLandscape ?? film.backdrop)
@@ -115,9 +115,9 @@ public struct FilmScreen: View {
     // The player stays at the top, across the column, while the film's details and replies scroll under it (a phone player's watch
     // page): the content's scroll is the page's.
     VStack(spacing: .none) {
-      if let film = shownFilm() {
+      if let film = shownFilm(), let source = filmVideoSource(film) {
         WatchPlayer(
-          video: filmVideoSource(film),
+          video: source,
           concealed: concealed(film),
           warning: filmWarning(film),
           onReveal: { revealed = film.id },
@@ -235,7 +235,7 @@ public func filmSubtitleCredits(_ tracks: [FilmSubtitle]) -> [FilmSubtitleCredit
 }
 
 /// A film's About sheet, the secondary facts its page leaves out: the full credit and the license (linked), the languages of its subtitles
-/// with each source's credit (linked, as each license asks), and the original file. Subtitles are chosen in the player's CC menu; the
+/// with each source's credit (linked, as each license asks), and the source page. Subtitles are chosen in the player's CC menu; the
 /// synopsis, year, length, genres, director and age rating are on the page itself.
 public struct FilmAbout: View {
   let film: CatalogFilmDetail
@@ -264,7 +264,7 @@ public struct FilmAbout: View {
           }
         }
         VStack(alignment: .leading, spacing: .xs) {
-          heading(String(localized: "watch.films.source", defaultValue: "Original file"))
+          heading(String(localized: "watch.films.source", defaultValue: "Source"))
           link(film.sourceUrl, film.sourceUrl)
         }
       }
@@ -275,15 +275,14 @@ public struct FilmAbout: View {
   }
 }
 
-/// A film's feature as the player plays it: the HLS ladder once Oxy has made it, the stored file behind it, its subtitle tracks and its
+/// A film's feature as the player plays it: its HLS playlist, its subtitle tracks and its
 /// intro to skip. The phone's and the web's page and a TV's player (`TVFilm.tv.bloom`) play it.
-public func filmVideoSource(_ film: CatalogFilmDetail) -> WatchVideoSource {
-  let stream = film.video.hlsUrl ?? film.video.url
+public func filmVideoSource(_ film: CatalogFilmDetail) -> WatchVideoSource? {
+  guard let stream = filmStream(film.video) else { return none }
   return WatchVideoSource(
     postId: film.id,
     mediaIndex: 0,
     url: stream,
-    fallback: stream != film.video.url ? film.video.url : none,
     poster: film.backdrop?.url ?? film.video.posterUrl,
     durationSec: film.video.durationSec,
     // Its subtitle tracks: Bloom's player offers them (the CC button, the Captions menu), served by Mention as WebVTT.
