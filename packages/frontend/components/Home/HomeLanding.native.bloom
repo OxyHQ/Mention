@@ -1,5 +1,0 @@
-// Android has no page for a server to write the landing on (`HomeLanding.bloom`): nothing is drawn.
-
-public struct HomeLanding: View {
-  var body: some View { VStack(spacing: .none) {} }
-}
