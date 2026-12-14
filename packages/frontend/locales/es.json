@@ -468,6 +468,7 @@
     "draftWithThread_other": "Hilo ({{count}} publicaciones)",
     "emptyDraft": "Borrador vacío",
     "replyPlaceholder": "Publica tu respuesta",
+    "replyTo": "Responder a @{{author}}",
     "commentPlaceholder": "Añade un comentario...",
     "podcast": {
       "title": "Añadir un pódcast",

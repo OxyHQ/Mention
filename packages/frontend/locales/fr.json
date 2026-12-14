@@ -468,6 +468,7 @@
     "draftWithThread_other": "Fil de discussion ({{count}} posts)",
     "emptyDraft": "Brouillon vide",
     "replyPlaceholder": "Écris ta réponse",
+    "replyTo": "Répondre à @{{author}}",
     "commentPlaceholder": "Ajoute un commentaire…",
     "podcast": {
       "title": "Ajouter un podcast",

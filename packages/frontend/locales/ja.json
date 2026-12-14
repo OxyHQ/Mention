@@ -467,6 +467,7 @@
     "draftWithThread_other": "スレッド（{{count}}件の投稿）",
     "emptyDraft": "空の下書き",
     "replyPlaceholder": "返信を投稿",
+    "replyTo": "@{{author}}さんに返信",
     "commentPlaceholder": "コメントを追加...",
     "podcast": {
       "title": "ポッドキャストを追加",

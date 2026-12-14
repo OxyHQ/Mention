@@ -1,8 +1,8 @@
 // A post (`components/Post/PostDetailScreen.tsx`): the top toolbar with Back and the thread preferences, the chain of posts it
 // replies to above it (one connected thread, root first), the focused post at full length (`PostItem(full:)`) and its replies
 // under it as MentionFeed's rows: a tree of conversations or a flat list, sorted as the reader chose (`ThreadPreferences`), a page
-// at a time. Read signed out (`GET /posts/:id`, `/posts/:id/ancestors`, `/feed/replies/:id`); the reply bar pinned at the foot
-// (`PostReplyFooter`, `CompactReplyComposer`: Post's `ReplyComposer`) is the signed-in reader's, and the original draws nothing for
+// at a time. Read signed out (`GET /posts/:id`, `/posts/:id/ancestors`, `/feed/replies/:id`); the reply at the foot (`PostReplyFooter`,
+// `CompactReplyComposer`) is the signed-in reader's, the app's bottom toolbar as a reply composer, and the original draws nothing for
 // anyone else. One source for the web and Android.
 
 import Core
@@ -46,6 +46,8 @@ public struct PostScreen: View {
   /// The post's new replies already answered (`repliesArrived`), as `<post>#<count>`.
   @State private var arrivalsSeen: String = ""
   @State private var preferencesOpen: Bool = false
+  /// The reply's words, in the bottom toolbar's reply composer.
+  @State private var draft: String = ""
   private let preferences = ThreadPreferences.shared
 
   /// The post whose replies are read: a repost has none of its own, its original's are the thread (`repostOriginalId`).
@@ -162,20 +164,39 @@ public struct PostScreen: View {
     model.thread(under: post, threaded: preferences.treeView)
     await model.reload(read(post))
   }
-  /// The reply bar pinned at the foot (`PostReplyFooter` with `CompactReplyComposer`): a signed-in reader's, on a post that takes
-  /// replies; "Reply privately" on a private mention. A reply sent is in the replies at once (`PendingPosts`), nothing read again.
-  func replyBar(_ shown: ProfilePost) -> View {
-    ReplyComposer(
-      client: client,
-      postId: replyTarget(shown.post),
-      placeholder: shown.post.metadata.visibility == .DIRECT ? String(
-        localized: "privateMentions.replyPlaceholder",
-        defaultValue: "Reply privately",
-      ) : String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply"),
-    )
-    .padding(.horizontal, .sm)
-    .padding(.top, .sm)
-    .id("\(MentionSession.shared.accountId ?? ""):\(replyTarget(shown.post))")
+  /// Whether the bottom toolbar is the reply (`PostReplyFooter` with `CompactReplyComposer`): a signed-in reader's, on a post that takes
+  /// replies, and while the post is read, so the pill is there from the first frame.
+  func replies() -> Bool {
+    if !MentionSession.shared.signedIn { return false }
+    if let shown = focal { return postAcceptsReplies(shown.post.metadata) }
+    return !loaded
+  }
+
+  /// The reply's placeholder: "Reply to @<author>", "Reply privately" on a private mention, and the plain one while the post is read.
+  func replyPrompt() -> String {
+    guard let shown = focal else { return String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply") }
+    if shown.post.metadata.visibility == .DIRECT {
+      return String(localized: "privateMentions.replyPlaceholder", defaultValue: "Reply privately")
+    }
+    return String(localized: "compose.replyTo", args: ["author": postHandle(shown.post.user)], defaultValue: "Reply to @{author}")
+  }
+
+  /// Expand (↗): the full composer as a reply to the post (`/compose?replyToPostId=`), with the words so far, which it now holds.
+  func expandReply(_ words: String) {
+    guard let shown = focal else { return }
+    push(href: replyComposerAddress(replyTarget(shown.post), words))
+    draft = ""
+  }
+
+  /// Send: the reply is in the replies at once (`PendingPosts`), nothing read again, and the field is clear for the next. Longer than a
+  /// quick reply takes (`REPLY_TEXT_LIMIT`), the words go to the full composer instead.
+  func sendReply(_ words: String) {
+    guard let shown = focal else { return }
+    if replyOverLimit(words) {
+      expandReply(words)
+      return
+    }
+    if sendPendingReply(client, to: replyTarget(shown.post), words, onPosted: { _ in }) { draft = "" }
   }
 
   func loadMore() {
@@ -366,10 +387,17 @@ public struct PostScreen: View {
       }
     }
     .topToolbar(toolbar(title(), preferences: focal != none))
+    // The app's bottom toolbar is the reply (Threads'): at rest the reader's picture, "Reply to @<author>" and Expand; a tap opens it in
+    // place over the keyboard, and Send comes with words (it waits until the post and the reader's account are read). Anyone else, and a
+    // post that takes no replies, keep the tabs.
     .bottomToolbar(
-      Group {
-        if let shown = focal, MentionSession.shared.signedIn, postAcceptsReplies(shown.post.metadata) { replyBar(shown) }
-      },
+      replies()
+        ? .reply(replyPrompt(), text: draft, onText: { words in draft = words })
+          .avatar(MentionSession.shared.destinationAvatar)
+          .onExpand { words in expandReply(words) }
+          .onSubmit { words in sendReply(words) }
+          .sending(focal == none || MentionSession.shared.profile == none)
+        : .tabs,
     )
     .sheet(
       preferencesOpen,

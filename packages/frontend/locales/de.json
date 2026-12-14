@@ -467,6 +467,7 @@
     "draftWithThread_other": "Thread ({{count}} Beiträge)",
     "emptyDraft": "Leerer Entwurf",
     "replyPlaceholder": "Schreib deine Antwort",
+    "replyTo": "@{{author}} antworten",
     "commentPlaceholder": "Kommentar hinzufügen …",
     "podcast": {
       "title": "Podcast hinzufügen",

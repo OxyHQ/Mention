@@ -467,6 +467,7 @@
     "draftWithThread_other": "Utas ({{count}} postingan)",
     "emptyDraft": "Draf kosong",
     "replyPlaceholder": "Tulis balasanmu",
+    "replyTo": "Balas @{{author}}",
     "commentPlaceholder": "Tambahkan komentar...",
     "podcast": {
       "title": "Tambah podcast",
