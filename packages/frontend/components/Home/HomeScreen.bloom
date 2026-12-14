@@ -1,14 +1,16 @@
 // Home (`app/(app)/(tabs)/index.tsx`): the screen's top toolbar (`MentionHomeHeader`: the menu and Search
 // at the leading edge, the brand in the middle, Alia's launcher and Notifications at the trailing edge), the strip of
-// the reader's pinned feeds (`Tabs`, underline, 38 high, scrolling away with the posts) and the feed under it, a page at a time, each post
+// the reader's pinned feeds (`Tabs`, underline, 38 high, docked under the toolbar once the posts scroll up to it) and the feed under it, a
+// page at a time, each post
 // MentionPost's `PostItem`. One source for the web and for Android, pure: what a press does is the host's.
 //
 // Signed in, each tab's feed opens with the compose prompt ("What's new?", `FeedComposerPrompt`) under the strip.
 //
-// The toolbar's mark (`MentionMark`) tapped once folds the strip away, and tapped again brings it back (Bloom's `Collapsible`: it closes
-// and opens by its height, the posts following from the first frame); the shell keeps the choice on the device (`ShellState`), so a
-// reload or a new launch draws Home as it was left from its first frame. Tapped twice, the tab in front is read again from its top, the
-// mark drawing the refresh as a pull's. A screen reader is offered both by name.
+// The toolbar's mark (`MentionMark`) tapped once while the feed is scrolled takes Home back to its very top (Bloom's `\.scrollToTop`, the
+// request Home's tab pressed again makes, which says where the feed is); tapped at the top, it folds the strip away or brings it back
+// (Bloom's `Collapsible`: it closes and opens by its height, the posts following from the first frame), a choice the shell keeps on the
+// device (`ShellState`), so a reload or a new launch draws Home as it was left from its first frame. Tapped twice, Home goes back to its
+// top and the tab in front is read again, the mark drawing the refresh as a pull's. A screen reader is offered both by name.
 //
 // The feed is MentionFeed's `Feed`, the one every screen that lists posts uses: Home gives it the feed to read, the strip
 // above the posts and its recommendation cards. Each tab of the strip is its own feed, kept once it is shown (Bloom's
@@ -73,6 +75,18 @@ func homeTabs(_ client: HTTPClient, minor: Bool = false) async -> [HomeTab] {
   }
 }
 
+/// Home's mark tapped once: back to the very top when the feed is scrolled (`scrollToTop`, Bloom's `\.scrollToTop`, says whether it
+/// was away), the strip folded away or back when it is already there.
+public func homeMarkTap(scrollToTop: () -> Bool, toggleTabs: () -> Void) {
+  if !scrollToTop() { toggleTabs() }
+}
+
+/// Home's mark tapped twice: back to the very top, wherever the feed is, and the tab in front read again (the mark draws the refresh).
+public func homeMarkDoubleTap(scrollToTop: () -> Bool, refresh: () -> Void) {
+  _ = scrollToTop()
+  refresh()
+}
+
 public struct HomeScreen: View {
   private let shell = ShellState.shared
   /// A post opened, by id.
@@ -127,32 +141,31 @@ public struct HomeScreen: View {
   }
 
   /// The mark tapped twice: back to the very top, then read again.
-  func topAndRefresh() {
-    scrollToTop()
-    refresh()
-  }
+  func topAndRefresh() { homeMarkDoubleTap(scrollToTop: { scrollToTop() }, refresh: { refresh() }) }
+
+  func topOrToggleTabs() { homeMarkTap(scrollToTop: { scrollToTop() }, toggleTabs: { shell.toggleFeedTabs() }) }
 
   var body: some View {
-    // The stories tray, then the strip, head the list and scroll away with the posts (the original's `Tabs` is the screen's
-    // first child, not a sticky section): only the floating toolbar stays, the posts passing under it. Built once and handed
-    // to each tab's feed, so it is one tray and one strip, which go with the tab shown.
-    let header = VStack(spacing: .none) {
-      HomeStories(reader: reader, onLink: onLink, reloadKey: storyReloads)
-      // Folded away by the toolbar's mark: it closes by its height and the posts follow it up, in flow.
-      Collapsible(!shell.feedTabsHidden) {
-        Tabs($feed) {
-          // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
-          for tab in tabs {
-            TabItem(tab.key, tab.label)
-            .font(.md)
-            .leading("18px")
-            .weight(feed == tab.key ? .bold : .medium)
-            .frame(minWidth: "76", height: "38")
-            .padding(.horizontal, .md)
-          }
-        }.style(.underline).frame(height: "38")
-      }
-      // Under the strip, the compose prompt for a signed-in reader (`composeProps`: each tab's feed shows `FeedHeader` above its posts).
+    // The stories tray heads the list and scrolls away with the posts; the strip under it docks under the toolbar once the posts scroll
+    // up to it (the feed's `strip`), so the feeds stay in reach while reading; the compose prompt scrolls away under them. Built once and
+    // handed to each tab's feed, so it is one tray and one strip, which go with the tab shown.
+    let header = HomeStories(reader: reader, onLink: onLink, reloadKey: storyReloads)
+    // Folded away by the toolbar's mark: it closes by its height and the posts follow it up, in flow.
+    let strip = Collapsible(!shell.feedTabsHidden) {
+      Tabs($feed) {
+        // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
+        for tab in tabs {
+          TabItem(tab.key, tab.label)
+          .font(.md)
+          .leading("18px")
+          .weight(feed == tab.key ? .bold : .medium)
+          .frame(minWidth: "76", height: "38")
+          .padding(.horizontal, .md)
+        }
+      }.style(.underline).frame(height: "38")
+    }
+    // Under the strip, the compose prompt for a signed-in reader (`composeProps`: each tab's feed shows `FeedHeader` above its posts).
+    let after = VStack(spacing: .none) {
       if let me = reader {
         FeedComposerPrompt(reader: me, onCompose: onCompose, onCamera: onCamera)
       }
@@ -175,6 +188,8 @@ public struct HomeScreen: View {
             )
           },
           header: header,
+          strip: strip,
+          after: after,
           reloadKey: reloads[key] ?? 0,
           // The toolbar's mark is the pull's indicator: only the tab in front is pulled, and only it tells the mark it refreshes.
           onPull: { progress in pull = progress },
@@ -204,7 +219,7 @@ public struct HomeScreen: View {
         .titleVisual(
           MentionMark(size: 28.0, progress: pull, refreshing: refreshing)
             .label("Mention")
-            .onPress { shell.toggleFeedTabs() }
+            .onPress { topOrToggleTabs() }
             .onDoubleTap { topAndRefresh() }
             .accessibilityAction(
               shell.feedTabsHidden
