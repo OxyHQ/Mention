@@ -1,4 +1,5 @@
 import { decisionFixture } from '@crowdsource.you/core/testing';
+import { statementOfReasonsCreateSchema } from '@oxy.so/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   contentSummaryOf,
@@ -24,6 +25,8 @@ describe('the statement of reasons a jury restriction owes (DSA art. 17)', () =>
       effectiveAt: new Date('2026-12-14T10:00:00Z'),
     });
 
+    // The request is exactly what Oxy's own schema accepts, so a contract change fails here, not in production.
+    expect(statementOfReasonsCreateSchema.safeParse(request).success).toBe(true);
     expect(request).toMatchObject({
       idempotencyKey: statementIdempotencyKey(decision.id, decision.revision, 'restrict'),
       subjectUserId: 'oxy-author',
