@@ -68,9 +68,14 @@ public struct Feed: View {
 
   func loadMore() { Task { await model.more(read) } }
 
-  /// Whether this feed says when there is something new above (`useFeedCore`'s `newPosts`): the home Following timeline, signed in. A Deck
-  /// column has its own policy instead.
-  func checksNewPosts() -> Bool { offersNewPosts && feedChecksNewPosts(descriptor) && session.signedIn && !policy.decided }
+  /// Whether this feed watches for what is newer than its rows (`feedWatchesNewPosts`): signed in only, never a profile's tabs, and a
+  /// Deck column has its own policy instead. Signed out nothing is read for it and no pill is drawn.
+  func watchesNewPosts() -> Bool { feedWatchesNewPosts(offers: offersNewPosts, signedIn: session.signedIn, decided: policy.decided) }
+
+  /// The check a `feed:updated` schedules (`useFeedCore`'s `newPosts`): the home Following timeline, while the feed watches.
+  func checkKey() -> String {
+    feedNewPostsCheckKey(feedKey: feedKey, descriptor: descriptor, generation: live.followingGeneration, watches: watchesNewPosts())
+  }
 
   /// Whether this feed reads itself again as the server signals (`useFeedLiveUpdates`' `enabled`): a Deck column's "Update in real time", signed in.
   func updatesLive() -> Bool { policy.decided && policy.liveUpdates && session.signedIn }
@@ -98,7 +103,7 @@ public struct Feed: View {
     let wait = feedNewPostsWaitMs(sinceLastReadMs: since, jitter: Double.random(in: 0.0, to: 1.0))
     do { try await sleep(for: .milliseconds(Int(wait))) } catch { return }
     if !AppLifecycle.isForeground { return }
-    guard let head = try? await read(none) else { return }
+    guard let head = try? await read(none), watchesNewPosts() else { return }
     model.headRead()
     let ids = feedNewPostIds(head: head.items, loaded: model.content.items)
     found = ids
@@ -119,22 +124,23 @@ public struct Feed: View {
 
   /// The feed back in sight (its screen in front again, its tab chosen again): nothing while what it holds is fresh (a minute); once stale,
   /// its head read quietly behind the posts, and what is newer than them offered by the "N new posts" pill, never put in the list under
-  /// the reader. A feed holding no posts (its answer empty or failed) reads its first page again (`readAgainIfEmpty`).
+  /// the reader. A feed holding no posts (its answer empty or failed) reads its first page again (`readAgainIfEmpty`). Signed out the head
+  /// is never read again here (`watchesNewPosts`).
   func revalidate() async {
     if model.reading || !AppLifecycle.isForeground { return }
     if await model.readAgainIfEmpty(read) { return }
-    if !offersNewPosts || model.pageRows.isEmpty { return }
+    if !watchesNewPosts() || model.pageRows.isEmpty { return }
     if model.fresh(now: Date.now.millisecondsSince1970) { return }
     model.headRead()
-    guard let head = try? await read(none) else { return }
+    guard let head = try? await read(none), watchesNewPosts() else { return }
     let ids = feedNewPostIds(head: head.items, loaded: model.content.items)
     found = ids
     faces = feedNewPostFaces(head: head.items, found: ids)
   }
 
   var body: some View {
-    // A Deck column with its own policy reads itself again instead; anywhere else what a check found is offered.
-    let newCount = policy.decided || !offersNewPosts ? 0 : feedNewPostsCount(found: found, loaded: model.content.items)
+    // What a check found is offered while the feed watches: signed out, or in a Deck column with its own policy, never.
+    let newCount = feedNewPostsShown(found: found, loaded: model.content.items, watches: watchesNewPosts())
     FeedList(
       rows: model.rows,
       actions: actions,
@@ -188,10 +194,17 @@ public struct Feed: View {
       await model.reload(read, keepRows: !model.pageRows.isEmpty, quietly: true)
     }
     .onChange(of: model.revision) { _, _ in FeedPages.shared.keep(feedKey, model.content) }
-    // Each `feed:updated` of the Following timeline schedules one check (a newer signal starts its wait again).
-    .task(id: checksNewPosts() ? "\(feedKey)|\(live.followingGeneration)" : "") {
-      if !checksNewPosts() || live.followingGeneration == 0 { return }
+    // Each `feed:updated` of the Following timeline schedules one check (a newer signal starts its wait again); signing out ends it.
+    .task(id: checkKey()) {
+      if checkKey().isEmpty || live.followingGeneration == 0 { return }
       await checkNewPosts()
+    }
+    // Signed out, what a check found is forgotten: the pill is gone, and a later sign-in starts from its own checks.
+    .onChange(of: watchesNewPosts()) { _, now in
+      if !now {
+        found = []
+        faces = []
+      }
     }
     // A Deck column's live updates: each signal of the feed's kind is pending, read 200 ms later (a burst is one read), or once the reader is back at
     // the top.
