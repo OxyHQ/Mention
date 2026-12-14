@@ -47,7 +47,8 @@ public func mentionInterfaceLanguage(resolving: Bool, signedIn: Bool, read: Bool
   return guest.compactMap { normalizedLocale($0) }.first ?? ""
 }
 
-/// Who the signed-in account is, as `GET /users/me` says it (the account's `OxyUser`).
+/// Who the signed-in account is: `profile` as Mention shows them (its own profile override over the account's values,
+/// `OxyAccount.appProfile`), `accountProfile` as the Oxy account holds it (`GET /users/me`, what Oxy's editors read).
 public struct SessionProfile: Equatable {
   public let id: String
   public let username: String?
@@ -76,6 +77,19 @@ func profileName(_ user: OxyUser) -> String? {
   return user.plainName
 }
 
+/// The signed-in `user` as `shown` (the app profile Mention shows them by, `OxyAccount.appProfile`) names and pictures them, else as
+/// the account holds them; none before `GET /users/me` answered. `shown` none: the Oxy account's own values (`accountProfile`).
+public func readerProfile(_ user: OxyUser?, shown: OxyAppProfile?) -> SessionProfile? {
+  guard let account = user else { return none }
+  let app = shown?.userId == account.id ? shown : none
+  return SessionProfile(
+    id: account.id,
+    username: account.username,
+    displayName: app?.displayName ?? profileName(account),
+    avatar: avatarImageURL(app == none ? account.avatar : app?.avatar),
+  )
+}
+
 @Observable
 @MainActor
 public final class MentionSession {
@@ -96,16 +110,14 @@ public final class MentionSession {
     }
   }
 
-  /// The signed-in account, once `GET /users/me` answered.
-  public var profile: SessionProfile? {
-    guard let user = account.user else { return none }
-    return SessionProfile(
-      id: user.id,
-      username: user.username,
-      displayName: profileName(user),
-      avatar: avatarImageURL(user.avatar),
-    )
-  }
+  /// The signed-in person as Mention shows them to everyone (their posts, the sidebar, a composer, Settings' Mention profile): the
+  /// name and picture they set for Mention (`OxyAccount.appProfile`, read with `GET /users/me` and again after every profile edit),
+  /// else the Oxy account's. Once `GET /users/me` answered.
+  public var profile: SessionProfile? { readerProfile(account.user, shown: account.appProfile) }
+
+  /// The signed-in account as the Oxy account holds it (`GET /users/me`), never Mention's override: what the rows that open Oxy's
+  /// own editors show (Settings' Oxy account rows, Welcome's profile step), so an edit there starts from the account's value.
+  public var accountProfile: SessionProfile? { readerProfile(account.user, shown: none) }
 
   /// The colour last worn, kept across launches as Bloom's theme persistence keeps the preset: a cold boot paints it at once, before the
   /// account is read.
