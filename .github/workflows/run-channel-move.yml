@@ -47,17 +47,17 @@ on:
         required: true
         type: string
       mode:
-        description: "plan (read only) or apply (publish in Allo)"
+        description: 'plan (read only) or apply (publish in Allo)'
         required: true
         default: plan
         type: choice
         options: [plan, apply]
       operator_oxy_user_id:
-        description: "apply: the Oxy account id of the person who operates the channel"
+        description: 'apply: the Oxy account id of the person who operates the channel'
         required: false
         type: string
       confirm:
-        description: "apply: enter MOVE THE CHANNEL TO ALLO"
+        description: 'apply: enter MOVE THE CHANNEL TO ALLO'
         required: false
         type: string
 
