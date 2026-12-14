@@ -145,7 +145,7 @@ const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
  * Bumped when what may be listed changes: a catalog built under another one is
  * due at once, hashtags included, while it keeps serving until then.
  */
-export const SITEMAP_POLICY = 12;
+export const SITEMAP_POLICY = 13;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the hashtags may get before every post is walked again. */
@@ -1198,7 +1198,7 @@ export function filmSitemapThumbnail(film: CatalogFilmDetail): string | undefine
 
 /**
  * The catalog's published films as the video sitemap lists them: the page `/watch/<slug>`, its
- * thumbnail ({@link filmSitemapThumbnail}), the stored feature as the content, whether it is
+ * thumbnail ({@link filmSitemapThumbnail}), the HLS stream as the content, whether it is
  * family friendly from its age rating and content (an adults-only or graphic film is not), and, for a film shown only in
  * some countries, Google's `restriction` naming them. No `player_loc`: a film has no embeddable
  * player, and Google refuses one equal to the page.

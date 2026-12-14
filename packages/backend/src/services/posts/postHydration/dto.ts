@@ -24,6 +24,7 @@ import type { PostImportHydration } from '../../../db/imports/postImportReposito
 import { disclosesWriters } from '../../accounts/channelWriterDisclosure';
 import { type ResolveMediaItemsOptions, resolveMediaItems } from '../../../utils/mediaResolver';
 import { readPersistedMediaFields } from '../../media/MediaMetadataService';
+import { isCatalogPost } from '../../watch/catalogPost';
 import { DEFAULT_PRIVACY } from '../../engagement/engagementCountPrivacy';
 import type { OriginEngagement } from '../../engagement/displayedEngagement';
 import { composeShownCounts } from '../../engagement/shownEngagement';
@@ -519,6 +520,23 @@ export function buildContent(
 ): Record<string, unknown> {
   const baseContent: StoredPostContent = post?.content ?? {};
 
+  // A film's post opens Watch via film.slug. Only Watch serves its artwork and streams.
+  // The shared post summary also goes into quotes and reposts, including every language
+  // the reader can switch to. Keep descriptions without file ids or original URLs.
+  if (isCatalogPost(post)) {
+    return {
+      text: resolved.text,
+      textLang: resolved.tag,
+      title: baseContent.title,
+      variants: inlineVariants?.map(({ tag, source, text, createdAt }) => ({
+        tag,
+        source,
+        text,
+        createdAt,
+      })),
+    };
+  }
+
   // The media the RESOLVED rendition shows: the shared set with this language's
   // alt descriptions merged in, or the set the variant replaced it with.
   const normalizedMedia = normalizeMediaItems(resolved.media);
@@ -575,6 +593,7 @@ export function buildAttachments(
   pollMap: Map<string, Record<string, unknown>>,
   resolved: ResolvedVariant,
 ): PostAttachmentBundle {
+  if (isCatalogPost(post)) return {};
   const content = post?.content ?? {};
   const attachments: PostAttachmentBundle = {};
   if (content.commerce?.length) attachments.commerce = content.commerce;

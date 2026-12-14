@@ -4,8 +4,8 @@
  *
  * A catalog film is a post of the official account (type `film`, visibility `catalog`) with a
  * row in `post_films`. Its files are its post's media, in that account's Oxy Files, resolved
- * through the same resolver every post's media goes through (`resolveMediaItems`): the HLS
- * ladder once Oxy has made it, the progressive file before.
+ * through the same resolver every post's media goes through (`resolveMediaItems`). Watch
+ * serves only finished HLS streams for catalog video.
  *
  * Geo-blocking: a film with `allowed_countries` null is shown worldwide; otherwise only where
  * the reader's country (Cloudflare's `CF-IPCountry`, `readerCountry`) is one of them. A reader
@@ -280,7 +280,7 @@ const CARD_RENDITION_WIDTH = 640;
 
 function filmImage(post: PostRecord, fileId: string | null): FilmImage | undefined {
   const item = resolvedMedia(post, fileId);
-  if (!item) return undefined;
+  if (item?.type !== 'image') return undefined;
   // The file itself (never a variant wider than it); a card's 640-wide rendition only when it is wider.
   const url = resolveMediaRef(item.id).url || item.url;
   if (!url) return undefined;
