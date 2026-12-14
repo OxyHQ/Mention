@@ -1,0 +1,41 @@
+// The signed-out landing on the web (`HomeLanding.bloom`): the server's homepage words, drawn by the app.
+
+import MentionTypes
+
+/// The landing, in the language the page was served in (`/?hl=es`, `/?hl=ca`; English anywhere else).
+public struct HomeLanding: View {
+  /// Read once: the server says it of the address it served, and the app's routes read no `?hl=`.
+  @State private var language: String = Browser.servedLanguage ?? "en"
+
+  var body: some View {
+    let page = HOME_PAGE_VARIANTS.first(where: { $0.lang == language }) ?? HOME_PAGE_VARIANTS[0]
+    let copy = HOME_PAGE_COPY.first(where: { $0.lang == language }) ?? HOME_PAGE_COPY[0]
+    VStack(spacing: .none) {
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(page.heading).font(.title2).weight(.bold).foreground(.foreground).headingLevel(1)
+        Text(page.description).font(.md).foreground(.foreground)
+        Text(copy.aboutHeading).font(.lg).weight(.bold).foreground(.foreground).headingLevel(2).padding(.top, .sm)
+        Text(copy.about).font(.md).foreground(.foreground)
+        Text("\(copy.connectsHeading) · \(copy.connects.joined(separator: " · "))").font(.sm).foreground(.muted)
+        Text(copy.factsHeading).font(.md).weight(.bold).foreground(.foreground).headingLevel(2).padding(.top, .sm)
+        for fact in copy.facts {
+          Text(fact).font(.sm).foreground(.muted)
+        }
+        HStack(spacing: .md) {
+          for link in copy.footer {
+            Text(link.label).font(.sm).foreground(.primary).link(link.href)
+          }
+        }
+        .wrap()
+        .padding(.top, .sm)
+      }
+      .frame(width: .full)
+      .padding(.all, .md)
+      Divider()
+    }
+    .frame(width: .full)
+    // Its headings are the page's own `<h1>` and `<h2>`, as the server's copy was.
+    .environment(headingElements, true)
+    .task { Browser.removeServedFrame() }
+  }
+}

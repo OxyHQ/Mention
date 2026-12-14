@@ -17,6 +17,8 @@
 // `TabContent`): a tab chosen is in place in the frame after the press, its skeleton the first time and the posts it left
 // every time after, never the tab before it while its posts are read.
 //
+// Signed out on the web, the page's own words head the feed (`HomeLanding`): what a search engine reads is what the reader sees.
+//
 // Signed out the strip is the one feed anonymous readers get (`PRESET_FEEDS` without `requiresAuth`: For You);
 // a signed-in reader's is their pinned feeds (`GET /feed/preferences`), read when the session names them.
 
@@ -112,6 +114,8 @@ public struct HomeScreen: View {
   var minor: Bool = false
   /// The signed-in reader as the stories tray's own tile names them (none signed out: no tray).
   var reader: SessionReader? = none
+  /// The page's own words for a signed-out reader head the feed (`HomeLanding`, the host's `showsHomeLanding`).
+  var landing: Bool = false
 
   @Environment(\.profileClient) private var client
   /// The screen back at its very top, the stories tray and the strip above the posts in sight: the one request Home's tab pressed again makes.
@@ -150,7 +154,13 @@ public struct HomeScreen: View {
     // The stories tray heads the list and scrolls away with the posts; the strip under it docks under the toolbar once the posts scroll
     // up to it (the feed's `strip`), so the feeds stay in reach while reading; the compose prompt scrolls away under them. Built once and
     // handed to each tab's feed, so it is one tray and one strip, which go with the tab shown.
-    let header = HomeStories(reader: reader, onLink: onLink, reloadKey: storyReloads)
+    let header = VStack(spacing: .none) {
+      // Drawn on the web only (`HomeLanding.web.bloom`): a signed-out reader's page says what Mention is above the feed.
+      if landing {
+        HomeLanding()
+      }
+      HomeStories(reader: reader, onLink: onLink, reloadKey: storyReloads)
+    }
     // Folded away by the toolbar's mark: it closes by its height and the posts follow it up, in flow.
     let strip = Collapsible(!shell.feedTabsHidden) {
       Tabs($feed) {

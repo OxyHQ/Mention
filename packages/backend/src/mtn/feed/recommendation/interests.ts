@@ -2,6 +2,7 @@ import { hasAttentionFlood } from '../../../services/quality/textQuality';
 import { resolveTrendConcept } from '../../../services/trending/conceptRegistry';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { topicName } from '../../../services/topics/topicNames';
+import { isExcludedUserTopic } from '../../../services/topics/excludedUserTopics';
 import {
   ruleBasedTopicClassifier,
   withoutIncidentalScience,
@@ -28,6 +29,7 @@ export function selectedTopics(ctx: FeedEngineContext): string[] {
           (tag) =>
             tag &&
             tag !== FRIENDS_AND_FAMILY &&
+            !isExcludedUserTopic(tag) &&
             !withParentTopics([tag]).some((name) => hidden.has(name)),
         ),
     ),

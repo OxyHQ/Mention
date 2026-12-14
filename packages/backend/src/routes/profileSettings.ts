@@ -48,6 +48,7 @@ import { federateAsResolvedActor } from '../connectors/outboundFederation';
 import { operatedAccountSettingsRateLimiter } from '../middleware/security';
 import { logger } from '../utils/logger';
 import { removePersonFromTrends } from '../services/trending/trendPeopleRemoval';
+import { isExcludedUserTopic } from '../services/topics/excludedUserTopics';
 import { queueProfileForIndexNow } from '../services/webshell/indexNow';
 import { scheduleAuthorPostPagePurge } from '../services/webshell/postPageEdgePurge';
 
@@ -109,6 +110,11 @@ router.put('/settings/interests', async (req: AuthRequest, res: Response) => {
     typeof enabled !== 'boolean'
   ) {
     return sendErrorResponse(res, 400, 'Bad Request', 'Expected a topic slug and enabled flag');
+  }
+  // An excluded topic is never kept against an account (see `excludedUserTopics`).
+  // Turning one off is still answered, so a stale chip can be cleared.
+  if (enabled && isExcludedUserTopic(slug)) {
+    return sendErrorResponse(res, 400, 'Bad Request', 'This topic cannot be selected');
   }
   await setInterestTag(getAuthenticatedUserId(req), slug.trim().toLowerCase(), enabled);
   return sendSuccessResponse(res, 200, { enabled });
