@@ -387,7 +387,7 @@ describe('the transaction boundary', () => {
     const postId = await seedPost();
     const winner = await stageUncommittedWinner(
       (tx) =>
-        tx`insert into likes (id, user_id, post_id, value, revision) values (${randomUUID()}, 'self-race', ${postId}, 1, 1)`,
+        tx`insert into likes (id, user_id, post_id, revision) values (${randomUUID()}, 'self-race', ${postId}, 1)`,
     );
 
     const racing = likePostCommand({ userId: 'self-race', postId });
@@ -419,42 +419,8 @@ describe('likes move their counter and carry the transition', () => {
     expect(result).toMatchObject({ changed: true });
     expect(result.post.statsLikesCount).toBe(1);
     const [stored] = await db.select().from(likes).where(eq(likes.postId, postId));
-    expect(stored).toMatchObject({ value: 1, revision: 1, source: 'videos' });
+    expect(stored).toMatchObject({ revision: 1, source: 'videos' });
     expect(result.outboxEventId).toBe(`engagement:post.like:${stored?.id}:v1`);
-    // Nothing writes a vote value any more.
-    expect(await outboxRow(result.outboxEventId ?? '')).toMatchObject({
-      payloadPreviousValue: null,
-      payloadValue: null,
-    });
-  });
-
-  it('turns a downvote stored before they were retired into the like, keeping its creation time', async () => {
-    const postId = await seedPost();
-    const old = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-    const [stored] = await db
-      .insert(likes)
-      .values({
-        userId: 'viewer-a',
-        postId,
-        value: -1,
-        revision: 1,
-        createdAt: old,
-        updatedAt: old,
-      })
-      .returning({ id: likes.id });
-    const startedAt = Date.now();
-
-    const liked = await likePostCommand({ userId: 'viewer-a', postId });
-
-    expect(liked).toMatchObject({ changed: true, likeId: stored?.id });
-    expect(liked.post.statsLikesCount).toBe(1);
-    const [row] = await db.select().from(likes).where(eq(likes.postId, postId));
-    expect(row).toMatchObject({ value: 1, revision: 2, provenance: null });
-    expect(row?.createdAt.getTime()).toBe(old.getTime());
-    expect(row?.updatedAt.getTime()).toBeGreaterThanOrEqual(startedAt);
-    // The revision is what makes this a DIFFERENT durable event from the
-    // downvote's own.
-    expect(liked.outboxEventId).toBe(`engagement:post.like:${stored?.id}:v2`);
   });
 
   it('answers an unchanged like without writing anything', async () => {
@@ -486,17 +452,13 @@ describe('likes move their counter and carry the transition', () => {
     expect(await db.select().from(likes).where(eq(likes.postId, postId))).toHaveLength(0);
   });
 
-  it('answers a removal with no like to remove, leaving a stored downvote as it is', async () => {
+  it('answers a removal with no like to remove', async () => {
     const postId = await seedPost();
-    await db.insert(likes).values({ userId: 'viewer-a', postId, value: -1, revision: 1 });
 
     const removed = await unlikePostCommand({ userId: 'viewer-a', postId });
 
     expect(removed).toMatchObject({ changed: false });
     expect(removed.outboxEventId).toBeUndefined();
-    expect(await db.select().from(likes).where(eq(likes.postId, postId))).toMatchObject([
-      { value: -1 },
-    ]);
   });
 
   it('clamps a counter a legacy writer left behind rather than driving it negative', async () => {
@@ -548,7 +510,7 @@ describe('materializing a relationship that happened elsewhere', () => {
 
     expect(result).toEqual({ changed: true });
     const [stored] = await db.select().from(likes).where(eq(likes.id, rkey));
-    expect(stored).toMatchObject({ userId: 'oxy-node-user', postId, value: 1 });
+    expect(stored).toMatchObject({ userId: 'oxy-node-user', postId });
     expect((await postRow(postId))?.statsLikesCount).toBe(1);
     // The relationship already happened at its origin; re-emitting it would
     // federate a Like the origin never made.
@@ -653,16 +615,6 @@ describe('materializing a relationship that happened elsewhere', () => {
     expect((await postRow(postId))?.statsLikesCount).toBe(0);
   });
 
-  it('never tombstones a stored downvote through a like record', async () => {
-    const postId = await seedPost();
-    await db.insert(likes).values({ userId: 'oxy-owner', postId, value: -1, revision: 1 });
-
-    await expect(
-      materializeEngagementTombstone({ kind: 'like', postId, userId: 'oxy-owner' }),
-    ).resolves.toEqual({ changed: false });
-    expect(await db.select().from(likes).where(eq(likes.postId, postId))).toHaveLength(1);
-  });
-
   it('removes a bookmark addressed by post and decrements the saves counter', async () => {
     const postId = await seedPost();
     await materializeEngagementRelationship({
@@ -754,7 +706,6 @@ describe('enqueueing an event', () => {
 
     const stored = await outboxRow(eventId);
     expect(stored?.payloadFederationActivityId).toBeNull();
-    expect(stored?.payloadPreviousValue).toBeNull();
 
     // …and the reader hands that back as ABSENT, never as `null`, because its
     // consumer is typed `string | undefined`.
@@ -763,38 +714,6 @@ describe('enqueueing an event', () => {
       eventId,
     });
     expect(claimed?.payload.federationActivityId).toBeUndefined();
-    expect(claimed?.payload.previousValue).toBeNull();
-  });
-
-  it('reads back the vote values of a downvote enqueued before they were retired, so it drains', async () => {
-    const postId = await seedPost();
-    const now = new Date();
-    const transitions = [
-      { id: 'retired-switch', previousValue: 1, value: -1 },
-      { id: 'retired-first', previousValue: null, value: -1 },
-    ];
-    await db.insert(engagementOutbox).values(
-      transitions.map(({ id, previousValue, value }) => ({
-        id,
-        kind: 'post.downvote' as const,
-        revision: 1,
-        payloadActorOxyUserId: 'viewer-a',
-        payloadPostId: postId,
-        payloadRelationshipId: id,
-        payloadPreviousValue: previousValue,
-        payloadValue: value,
-        availableAt: now,
-        expiresAt: new Date(now.getTime() + 60_000),
-      })),
-    );
-
-    for (const { id, previousValue, value } of transitions) {
-      const claimed = await claimEngagementOutboxEvent({
-        leaseOwner: 'retired-worker',
-        eventId: id,
-      });
-      expect(claimed).toMatchObject({ kind: 'post.downvote', payload: { previousValue, value } });
-    }
   });
 
   it('a replayed enqueue writes NOTHING, and is therefore delivered once', async () => {

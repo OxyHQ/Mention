@@ -193,7 +193,7 @@ describe('getPostLikes — the (created_at DESC, user_id DESC) keyset', () => {
     for (const [index, userId] of users.entries()) {
       await getDb()
         .insert(likes)
-        .values({ userId, postId: post.id, value: 1, createdAt: new Date(base + index * 1000) });
+        .values({ userId, postId: post.id, createdAt: new Date(base + index * 1000) });
     }
     await getDb()
       .insert(userSettings)
@@ -274,7 +274,7 @@ describe('getPostLikes — the (created_at DESC, user_id DESC) keyset', () => {
     const users = ['tied-a', 'tied-b', 'tied-c'].map(liker);
     await getDb().transaction(async (tx) => {
       for (const userId of users) {
-        await tx.insert(likes).values({ userId, postId: post.id, value: 1 });
+        await tx.insert(likes).values({ userId, postId: post.id });
       }
     });
     await getDb()
@@ -303,18 +303,17 @@ describe('getPostLikes — the (created_at DESC, user_id DESC) keyset', () => {
     expect([...seen].sort()).toEqual([...users].sort());
   });
 
-  it('lists every like, whatever the liker’s profile Likes setting, never a stored downvote', async () => {
+  it('lists every like, whatever the liker’s profile Likes setting', async () => {
     // `privacy.showLikes` hides a person's profile Likes tab, not their like on
     // a post: with it off (the default, and a missing settings row) the like is
     // still listed, so the list agrees with the post's counter.
     const { post, newestFirst } = await seedThreeLikes();
-    await getDb().update(likes).set({ value: -1 }).where(eq(likes.userId, newestFirst[0]));
     await getDb()
       .update(userSettings)
       .set({ privacyShowLikes: false })
       .where(eq(userSettings.oxyUserId, newestFirst[1]));
     await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, newestFirst[2]));
-    expect((await page(post.id)).users.map((user) => user.id)).toEqual(newestFirst.slice(1));
+    expect((await page(post.id)).users.map((user) => user.id)).toEqual(newestFirst);
   });
 
   it('lists only public published boosts, never draft or private reposts', async () => {
@@ -342,7 +341,7 @@ describe('getPostLikes — the (created_at DESC, user_id DESC) keyset', () => {
     const other = await seedPost(scope, { oxyUserId: scope.user('author') });
     await getDb()
       .insert(likes)
-      .values({ userId: scope.user('elsewhere'), postId: other.id, value: 1 });
+      .values({ userId: scope.user('elsewhere'), postId: other.id });
 
     const { res, captured } = buildResponse();
     await getPostLikes(buildRequest({ params: { id: post.id }, query: {} }) as never, res as never);

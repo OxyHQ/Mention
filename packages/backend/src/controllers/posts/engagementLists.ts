@@ -106,7 +106,7 @@ export const getPostLikes = async (req: AuthRequest, res: Response) => {
     const audience = await engagementAudience(req, String(id));
     if (!audience) return res.status(404).json({ message: 'Post not found' });
     const { excluded } = audience;
-    const conditions: SQL[] = [eq(likesTable.postId, String(id)), eq(likesTable.value, 1)];
+    const conditions: SQL[] = [eq(likesTable.postId, String(id))];
     if (excluded.size) conditions.push(notInArray(likesTable.userId, [...excluded]));
     const anchor = decodeChronoCursor(cursor);
     if (anchor) {
@@ -291,11 +291,7 @@ export const getKnownPostLikers = async (req: AuthRequest, res: Response) => {
       return res.json({ likers: [], total: 0 });
     }
 
-    const filter = and(
-      inArray(likesTable.userId, followingIds),
-      eq(likesTable.postId, id),
-      eq(likesTable.value, 1),
-    );
+    const filter = and(inArray(likesTable.userId, followingIds), eq(likesTable.postId, id));
 
     // Unsorted on purpose: the unique `(user_id, post_id)` index answers this
     // with one seek per followed id, so any recency sort would add a blocking

@@ -22,14 +22,8 @@ import {
   text,
   unique,
 } from 'drizzle-orm/pg-core';
-import { createdAt, generatedId, inList, numericInList, timestamptz, updatedAt } from '@oxy.so/db';
+import { createdAt, generatedId, inList, timestamptz, updatedAt } from '@oxy.so/db';
 import { posts } from './posts';
-
-/**
- * `Like.value`: `1`, a like. `-1` is a downvote stored before Mention retired
- * them; nothing writes one any more (`PostEngagementCommandService`).
- */
-export const LIKE_VALUES = [1, -1] as const;
 
 /** `post_origin_engagement.source`: the network an imported post's totals are read from. */
 export const POST_ORIGIN_SOURCES = ['atproto', 'activitypub', 'x'] as const;
@@ -57,11 +51,7 @@ export const BOOKMARK_FOLDER_NAME_MAX_LENGTH = 100;
 /** `MuteWord.value` length ceiling. */
 const MUTE_WORD_MAX_LENGTH = 100;
 
-/**
- * `likes` — a like (`value: 1`) on a post. A row with `value: -1` is a downvote
- * stored before Mention retired them: never written, counted or shown, and
- * excluded by every read that wants likes (`value = 1`).
- */
+/** `likes` — a like on a post: a row is the like. */
 export const likes = pgTable(
   'likes',
   {
@@ -71,7 +61,6 @@ export const likes = pgTable(
     postId: text()
       .notNull()
       .references(() => posts.id, { onDelete: 'cascade' }),
-    value: integer().notNull().default(1),
     /**
      * Monotonic relationship revision, the input to the deterministic outbox id.
      * The model says `min: 1, default: 1`, with legacy rows starting at zero — so the
@@ -101,13 +90,6 @@ export const likes = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    // Rendered FROM `LIKE_VALUES` rather than restating it. The tuple existed
-    // beside a CHECK that spelled the same two numbers out independently, so
-    // nothing referenced it and neither side would have noticed the other
-    // changing; the backfill's numeric audit now reads it, which turns that
-    // latent drift into a live one. `numericInList` emits `1, -1`, byte-identical
-    // to the applied DDL, so this is not a migration.
-    check('likes_value_check', sql`${t.value} in (${sql.raw(numericInList(LIKE_VALUES))})`),
     check('likes_revision_check', sql`${t.revision} >= 0`),
     // NULL passes. Added NOT VALID by 0151 and validated by 0152.
     check('likes_provenance_check', sql`${t.provenance} in (${sql.raw(inList(LIKE_PROVENANCES))})`),

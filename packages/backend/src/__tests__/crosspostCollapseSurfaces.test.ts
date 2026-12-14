@@ -284,8 +284,8 @@ describe('the collections a reader assembled by hand', () => {
     await getDb()
       .insert(likes)
       .values([
-        { userId: VIEWER, postId: shown, value: 1, createdAt: at(20) },
-        { userId: VIEWER, postId: hidden, value: 1, createdAt: at(10) },
+        { userId: VIEWER, postId: shown, createdAt: at(20) },
+        { userId: VIEWER, postId: hidden, createdAt: at(10) },
       ]);
 
     const tab = await authoredSource.gather(

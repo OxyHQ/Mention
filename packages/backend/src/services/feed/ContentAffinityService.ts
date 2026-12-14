@@ -972,7 +972,7 @@ export class ContentAffinityService {
       const rows = await getDb()
         .select({ postId: likes.postId, source: likes.source })
         .from(likes)
-        .where(and(eq(likes.userId, viewerId), eq(likes.value, 1), gte(likes.createdAt, since)))
+        .where(and(eq(likes.userId, viewerId), gte(likes.createdAt, since)))
         .orderBy(desc(likes.createdAt), desc(likes.id))
         .limit(MAX_LIKES_SCANNED);
       return rows

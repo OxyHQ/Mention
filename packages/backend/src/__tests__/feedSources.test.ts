@@ -1256,7 +1256,7 @@ describe('the authored source (the profile feed)', () => {
       // so the likes tab never loads their lanes at all.
       await lane('hidden');
       const liked = await create({ oxyUserId: STRANGER, createdAt: at(0) });
-      await db.insert(likes).values({ userId: AUTHOR, postId: liked.id, value: 1 });
+      await db.insert(likes).values({ userId: AUTHOR, postId: liked.id });
       likedPostIds.push(liked.id);
 
       const tab = await authoredSource.gather(
@@ -1275,12 +1275,11 @@ describe('the authored source (the profile feed)', () => {
       const older = await create({ oxyUserId: STRANGER, createdAt: at(0) });
       const newer = await create({ oxyUserId: STRANGER, createdAt: at(1_000) });
       await db.insert(likes).values([
-        { userId: AUTHOR, postId: older.id, value: 1, createdAt: at(-2_000) },
+        { userId: AUTHOR, postId: older.id, createdAt: at(-2_000) },
         {
           id: 'at://did:plc:abc/app.bsky.feed.like/3mzlkh6j5em27',
           userId: AUTHOR,
           postId: newer.id,
-          value: 1,
           createdAt: at(-1_000),
         },
       ]);
@@ -1299,7 +1298,7 @@ describe('the authored source (the profile feed)', () => {
 
     it('shows what an account liked to others only once it opts in', async () => {
       const liked = await create({ oxyUserId: STRANGER, createdAt: at(0) });
-      await db.insert(likes).values({ userId: AUTHOR, postId: liked.id, value: 1 });
+      await db.insert(likes).values({ userId: AUTHOR, postId: liked.id });
       likedPostIds.push(liked.id);
       const gather = () =>
         authoredSource.gather({ currentUserId: VIEWER }, { authorId: AUTHOR, filter: 'likes' }, 31);
@@ -1471,7 +1470,7 @@ describe('relationship feed pages', () => {
       if (kind === 'likes') {
         settingsOwners.push(AUTHOR);
         await db.insert(userSettings).values({ oxyUserId: AUTHOR, privacyShowLikes: true });
-        await db.insert(likes).values(relationRows.map((row) => ({ ...row, value: 1 })));
+        await db.insert(likes).values(relationRows);
         likedPostIds.push(...relationRows.map((row) => row.postId));
       } else {
         await db.insert(bookmarks).values(relationRows);

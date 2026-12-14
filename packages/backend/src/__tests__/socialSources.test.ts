@@ -166,7 +166,7 @@ describe('the mutuals source', () => {
 describe('the friendsEngaged source', () => {
   /** `FRIEND` up-voted `postId` inside the recency window. */
   async function like(userId: string, postId: string): Promise<void> {
-    await db.insert(likes).values({ userId, postId, value: 1, createdAt: at(-1_000) });
+    await db.insert(likes).values({ userId, postId, createdAt: at(-1_000) });
   }
 
   it('ranks a post by how many follows engaged with it', async () => {
@@ -178,10 +178,6 @@ describe('the friendsEngaged source', () => {
     await like(FRIEND_A, oneFriend.id);
     // A stranger's like is not a friend's, and must not pull the post in.
     await like(STRANGER, noFriends.id);
-    // A downvote stored before they were retired is not engagement.
-    await db
-      .insert(likes)
-      .values({ userId: FRIEND_B, postId: noFriends.id, value: -1, createdAt: at(-1_000) });
 
     const ctx: FeedEngineContext = {
       currentUserId: VIEWER,
