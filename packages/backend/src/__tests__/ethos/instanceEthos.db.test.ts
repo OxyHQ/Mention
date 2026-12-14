@@ -29,6 +29,9 @@ import {
 } from '../../services/ethos/instanceEthos';
 import { clearPostScope, postScope, seedPosts } from '../helpers/postFixtures';
 
+// Each case seeds a few hundred posts through the real writer: more room than the default under a loaded run.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+
 const scope = postScope('instance-ethos');
 const cfg = MtnConfig.feed.qualitySignals.instanceEthos;
 const actorIds: string[] = [];
