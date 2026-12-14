@@ -1,5 +1,6 @@
 // Home's toolbar mark (`homeMarkTap`, `homeMarkDoubleTap`): what it does follows where the feed is, as Bloom's `\.scrollToTop` says it.
 
+import Feed
 import Home
 
 test("tapped while the feed is scrolled, Home goes back to its very top and the strip stays as it is") {
@@ -23,4 +24,11 @@ test("tapped twice, Home goes back to its top and the tab in front is read again
   homeMarkDoubleTap(scrollToTop: { tops += 1; return false }, refresh: { refreshes += 1 })
   #expect(tops == 2)
   #expect(refreshes == 2)
+}
+
+test("a tab says its preset's label, a custom feed's title as authored, and the fallback for one the server leaves untitled") {
+  #expect(homeTabLabel(key: "for_you", descriptor: "for_you", title: none) == presetFeeds().first(where: { $0.id == "for_you" })?.label)
+  #expect(homeTabLabel(key: "c1", descriptor: "custom|c1", title: "Mis lecturas") == "Mis lecturas")
+  #expect(homeTabLabel(key: "c2", descriptor: "custom|c2", title: none) == String(localized: "feeds.untitled", defaultValue: "Feed"))
+  #expect(homeTabLabel(key: "x", descriptor: "x", title: none) == "x")
 }

@@ -180,11 +180,9 @@ public struct PostScreen: View {
   /// Whether the bottom toolbar is the reply (`PostReplyFooter` with `CompactReplyComposer`): a signed-in reader's, on a post that takes
   /// replies, and while the post is read, so the pill is there from the first frame.
   func replies() -> Bool {
-    if !MentionSession.shared.signedIn { return false }
     // An account that may not post (`EthosStanding`) keeps the tabs: no reply composer.
     if !EthosStanding.shared.canPost { return false }
-    if let shown = focal { return postAcceptsReplies(shown.post.metadata) }
-    return !loaded
+    return postReplyBar(signedIn: MentionSession.shared.signedIn, accepts: focal.map { postAcceptsReplies($0.post.metadata) }, loaded: loaded) == .reply
   }
 
   /// The reply's placeholder: "Reply to @<author>", "Reply privately" on a private mention, and the plain one while the post is read.
@@ -409,7 +407,8 @@ public struct PostScreen: View {
     .topToolbar(toolbar(title(), preferences: focal != none))
     // The app's bottom toolbar is the reply (Threads'): at rest the reader's picture, "Reply to @<author>" and Expand; a tap opens it in
     // place over the keyboard, and Send comes with words (it waits until the post and the reader's account are read). Anyone else, and a
-    // post that takes no replies, keep the tabs.
+    // post that takes no replies, keep the tabs (`postReplyBar`). Past a phone's width the app's bar is not drawn and Bloom stands the
+    // same pill at the main column's foot.
     .bottomToolbar(
       replies()
         ? .reply(replyPrompt(), text: draft, onText: { words in draft = words })
@@ -465,6 +464,17 @@ public struct PostScreen: View {
     }
     return loaded ? missingPostHead() : DocumentHead()
   }
+}
+
+/// What a post's page asks of the app's bottom toolbar (`PostDetailScreen`'s `replyFooter`): the reply composer (`.reply`) for a signed-in
+/// reader on a post that takes replies (`accepts`, once the post is read), and while it is read, so the pill is in the first frame; the tabs
+/// otherwise (a signed-out reader, whose foot is the sign-in band, as the original's `user ? … : undefined`; a post that takes none; a post
+/// that failed to load). Bloom draws it on the app's bar where the bar is drawn (a phone, Android) and at the main column's foot past it
+/// (a tablet's or a computer's window, as the original held it at the main panel's foot at every width).
+public func postReplyBar(signedIn: Bool, accepts: Bool?, loaded: Bool) -> BottomToolbarKind {
+  if !signedIn { return .tabs }
+  if let accepts { return accepts ? .reply : .tabs }
+  return loaded ? .tabs : .reply
 }
 
 /// Whether a post is shown behind a warning (sensitive, or a content warning): its words stay out of the page's title.

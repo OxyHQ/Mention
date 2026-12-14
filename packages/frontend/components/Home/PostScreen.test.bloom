@@ -1,0 +1,22 @@
+// A post's page (`/p/<id>`) asks the app's bottom toolbar for the reply composer (Threads' "Reply to @…" pill), as the original's post page
+// held its composer at the main panel's foot: Bloom morphs the app's bar into it on a phone and Android, and draws it at the main column's
+// foot on a wider window (BloomUI's `PanelReply`).
+
+import Home
+
+test("a signed-in reader's post page declares the reply, from its first frame") {
+  // The post read, and it takes replies.
+  #expect(postReplyBar(signedIn: true, accepts: true, loaded: true) == BottomToolbarKind.reply)
+  // While the post is read: the pill is there in the first frame, never the tabs first.
+  #expect(postReplyBar(signedIn: true, accepts: none, loaded: false) == BottomToolbarKind.reply)
+}
+
+test("the tabs stay where nobody can reply") {
+  // A post that takes no replies (`replyPermission: nobody`).
+  #expect(postReplyBar(signedIn: true, accepts: false, loaded: true) == BottomToolbarKind.tabs)
+  // A post that failed to load ("Post not found").
+  #expect(postReplyBar(signedIn: true, accepts: none, loaded: true) == BottomToolbarKind.tabs)
+  // Signed out: the original drew no composer (`user ? … : undefined`); the shell's sign-in band is the foot.
+  #expect(postReplyBar(signedIn: false, accepts: true, loaded: true) == BottomToolbarKind.tabs)
+  #expect(postReplyBar(signedIn: false, accepts: none, loaded: false) == BottomToolbarKind.tabs)
+}

@@ -81,6 +81,17 @@ export function decisionApplyEventId(eventId: string): string {
   return `moderation:decision.apply:${eventId}`;
 }
 
+/**
+ * The event id for delivering one step of a statement of reasons to Oxy: `create`,
+ * or the local event's id. One row per step, so a later step (an appeal opened, a
+ * restriction lifted) is queued even though the statement's own delivery is done
+ * — a single id per statement would be a no-op the moment its first delivery
+ * processed.
+ */
+export function statementDeliverEventId(statementId: string, step: string): string {
+  return `moderation:statement.deliver:${statementId}:${step}`;
+}
+
 function nextAttemptAt(attempts: number, now: Date): Date {
   const exponent = Math.max(0, Math.min(attempts - 1, 20));
   return new Date(now.getTime() + Math.min(1_000 * 2 ** exponent, MAX_BACKOFF_MS));

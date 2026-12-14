@@ -756,6 +756,32 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       "list. Executed HERE: it is not one of the preflight's probes, so the delegate has no leg for it.",
   },
   {
+    table: 'moderation_statements',
+    column: 'subjectId',
+    scope: 'channel-posts',
+    action: 'delete-row',
+    why:
+      'The statement of reasons Mention owed the author of a post that is now gone, with its pending ' +
+      'delivery to Oxy and the events behind it (`ON DELETE CASCADE` from `moderation_statements.id`). Named ' +
+      '`subject_id` like the enforcement record it sits beside, and executed HERE for the same reason. ' +
+      'Oxy keeps its own immutable copy of every statement it accepted (DSA art. 17 audit), so nothing ' +
+      'the author is owed is lost; what goes is Mention’s working copy of a post excerpt.',
+  },
+  {
+    table: 'moderation_statement_events',
+    column: 'statementId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'ON DELETE CASCADE from `moderation_statements.id`: an event is owed to Oxy only while its statement is.',
+  },
+  {
+    table: 'moderation_outbox',
+    column: 'payloadStatementId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'ON DELETE CASCADE from `moderation_statements.id`: the delivery job goes with its statement.',
+  },
+  {
     table: 'repair_fetch_failures',
     column: 'postId',
     scope: 'channel-posts',
@@ -774,6 +800,15 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
   // The channel's own posts. Deleted AFTER everything above, so that a crash
   // never destroys the ids the steps above are enumerated from.
   // ---------------------------------------------------------------------------
+  {
+    table: 'moderation_statements',
+    column: 'subjectOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why:
+      "Statements of reasons about the channel's own content (a channel authors its posts, so it is the " +
+      "statement's subject). Its pending deliveries and events cascade. Oxy keeps its immutable copy.",
+  },
   {
     table: 'posts',
     column: 'oxyUserId',
@@ -1934,6 +1969,14 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
   ],
   ['moderation_enforcements.caseId', 'a CrowdSource case id; CrowdSource owns cases'],
   ['moderation_enforcements.decisionId', 'a CrowdSource decision id'],
+  ['moderation_statements.appealId', 'a CrowdSource appeal id; CrowdSource owns appeals'],
+  ['moderation_statements.caseId', 'a CrowdSource case id; CrowdSource owns cases'],
+  ['moderation_statements.decisionId', 'a CrowdSource decision id'],
+  [
+    'moderation_statements.enforcementId',
+    'the `moderation_enforcements` row it explains: a real foreign key, SET NULL, never an account or a post',
+  ],
+  ['moderation_statements.oxyStatementId', "Oxy's id for the statement it accepted"],
   ['moderation_events.caseId', 'a CrowdSource case id'],
   ['moderation_outbox.payloadCaseId', 'a CrowdSource case id'],
   ['moderation_outbox.payloadEventId', 'a CrowdSource event id'],

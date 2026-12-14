@@ -51,6 +51,8 @@ export interface ModerationOutboxPayload {
   eventId?: string;
   /** The CrowdSource case a decision belongs to. */
   caseId?: string;
+  /** The local `moderation_statements.id`, for `statement.deliver`. */
+  statementId?: string;
   /** The decision exactly as CrowdSource published it — whole and opaque. */
   decision?: unknown;
   /**
@@ -94,6 +96,7 @@ function toPayload(row: OutboxRow): ModerationOutboxPayload {
     ...(row.payloadReportId === null ? {} : { reportId: row.payloadReportId }),
     ...(row.payloadEventId === null ? {} : { eventId: row.payloadEventId }),
     ...(row.payloadCaseId === null ? {} : { caseId: row.payloadCaseId }),
+    ...(row.payloadStatementId === null ? {} : { statementId: row.payloadStatementId }),
     ...(row.payloadDecision === null ? {} : { decision: row.payloadDecision }),
     // Conditional like its siblings, and load-bearing here rather than tidy: a
     // subject with no defensible audience must come back with NO `urgency` key
@@ -124,6 +127,7 @@ function payloadColumns(payload: ModerationOutboxPayload) {
     payloadReportId: payload.reportId ?? null,
     payloadEventId: payload.eventId ?? null,
     payloadCaseId: payload.caseId ?? null,
+    payloadStatementId: payload.statementId ?? null,
     payloadDecision: payload.decision ?? null,
     payloadUrgency: payload.urgency ?? null,
   };
