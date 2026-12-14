@@ -1,0 +1,24 @@
+// The colour a person showed in where the reader opened them (`PersonLooks`): the profile the press opens wears it from its first frame,
+// so the page is never drawn in the app's colour and then, once the profile is read, in the person's.
+
+import Core
+
+test("a person opened from a post is found by their handle as a profile's address names it, in any case, with or without its @") {
+  let looks = PersonLooks()
+  looks.note(handle: "Ana@mastodon.social", color: "teal")
+  #expect(looks.color("ana@mastodon.social") == "teal")
+  #expect(looks.color("@ANA@mastodon.social") == "teal")
+  #expect(looks.color("bea") == none)
+}
+
+test("a person who showed with no colour of their own is drawn in the app's: none is kept, and a later colour replaces an earlier one") {
+  let looks = PersonLooks()
+  looks.note(handle: "nate", color: "#123456")
+  looks.note(handle: "nate", color: none)
+  #expect(looks.color("nate") == none)
+  looks.note(handle: "nate", color: "purple")
+  #expect(looks.color("nate") == "purple")
+  looks.note(handle: none, color: "red")
+  looks.note(handle: "", color: "red")
+  #expect(looks.color("") == none)
+}
