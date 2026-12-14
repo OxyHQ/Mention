@@ -969,8 +969,8 @@
     "processing": "Traitement…"
   },
   "profile": {
-    "reputationCheck": {
-      "plusLabel": "Vérifié par la réputation · abonné à Plus"
+    "ethosCheck": {
+      "plusLabel": "Vérifié par Ethos · abonné à Plus"
     },
     "editProfile": "Modifier le profil",
     "followsYou": "S'abonne à toi",
@@ -998,7 +998,7 @@
       "reposts_other": "Reposts",
       "replies_one": "Réponse",
       "replies_other": "Réponses",
-      "reputation": "Réputation",
+      "ethos": "Ethos",
       "posts_many": "Publications",
       "reposts_many": "Reposts",
       "replies_many": "Réponses"
@@ -1480,9 +1480,9 @@
       "title": "Mode de couleur"
     },
     "appearance": {
-      "goldReputationCheck": {
+      "goldEthosCheck": {
         "title": "Coche de vérification dorée",
-        "description": "Affichez votre coche de réputation en doré tant que vous avez Mention Plus."
+        "description": "Affichez votre coche Ethos en doré tant que vous avez Mention Plus."
       },
       "postTextLength": {
         "default": "Par défaut",
@@ -4299,12 +4299,12 @@
     "explainer": {
       "title": "Badge de confiance",
       "thisAccount": "Ce compte a gagné {{score}} % de confiance.",
-      "meaning": "Le badge montre la réputation qu'un compte a gagnée : en étant recommandé par des personnes de confiance, en étant une personne réelle vérifiée et en aidant à modérer.",
-      "scale": "Le badge affiche un pourcentage de 1 % à 100 %, gagné grâce à la réputation. Plus il est élevé, plus le badge est bleu.",
-      "notForSale": "Personne ne peut acheter ce badge ni se le voir offrir. Il n'est pas à vendre et l'équipe ne peut pas l'attribuer. Il reflète uniquement la réputation gagnée.",
-      "noBadge": "Pas de badge signifie pas encore de réputation. Ce n'est pas le signe d'une mauvaise situation.",
-      "yourScore": "Pour connaître votre pourcentage, regardez le badge à côté de votre nom sur votre profil, ou ouvrez Confiance dans À propos. Il monte à mesure que vous gagnez de la réputation.",
-      "earnTitle": "Ce qui fait gagner de la réputation",
+      "meaning": "Le badge montre l'Ethos d'Oxy qu'un compte a gagné : en étant recommandé par des personnes de confiance, en étant une personne réelle vérifiée et en aidant à modérer.",
+      "scale": "Le badge affiche un pourcentage de 1 % à 100 %, gagné grâce à l'Ethos d'Oxy. Plus il est élevé, plus le badge est bleu.",
+      "notForSale": "Personne ne peut acheter ce badge ni se le voir offrir. Il n'est pas à vendre et l'équipe ne peut pas l'attribuer. Il reflète uniquement l'Ethos gagné.",
+      "noBadge": "Pas de badge signifie pas encore d'Ethos. Ce n'est pas le signe d'une mauvaise situation.",
+      "yourScore": "Pour connaître votre pourcentage, regardez le badge à côté de votre nom sur votre profil, ou ouvrez Confiance dans À propos. Il monte à mesure que vous gagnez de l'Ethos d'Oxy.",
+      "earnTitle": "Ce qui fait gagner de l'Ethos",
       "done": "Compris"
     }
   },

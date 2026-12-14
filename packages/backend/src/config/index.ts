@@ -477,7 +477,7 @@ function fixedEnvironment(nodeEnv: 'development' | 'test' | 'production') {
     /** Never above Oxy's 240 cache deletes a minute per application. */
     FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE: 120,
 
-    MENTION_GOLD_REPUTATION_CHECK_ENABLED: launched,
+    MENTION_GOLD_ETHOS_CHECK_ENABLED: launched,
     /** Oxy account ids of Mention's own official accounts. */
     MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS:
       '69b2d3df5d12f58c9800d651,6a4341961ad60df36c187337,6a30ddd30ef11d23d365b209,01a0f389-d325-77b2-876b-755cc02a408c',
@@ -803,7 +803,7 @@ export const MtnConfig = {
 export const config = {
   deployment: readManagedDeployment(process.env),
   deploymentMcp: mcpDeploymentIdentity(process.env),
-  goldReputationCheckEnabled: environment.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
+  goldEthosCheckEnabled: environment.MENTION_GOLD_ETHOS_CHECK_ENABLED,
   boostPayments: Object.freeze({
     merchantId: environment.BOOST_PEABLE_MERCHANT_ID,
     webhookSecret: environment.BOOST_PEABLE_WEBHOOK_SECRET,

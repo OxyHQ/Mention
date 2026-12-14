@@ -272,7 +272,7 @@ struct ProfileAboutContent: View {
         }
         .title(String(localized: "profile.about.details", defaultValue: "Account details"))
       }
-      // Trust: the reputation percentage, the same badge as beside the name. Absent at 0: no reputation yet is
+      // Trust: the Ethos percentage, the same badge as beside the name. Absent at 0: no Ethos yet is
       // not a fact to list. The row opens the explainer, the one door to it on this screen (the badge beside the
       // name stays inert here, like the fediverse mark).
       if let score = trust {

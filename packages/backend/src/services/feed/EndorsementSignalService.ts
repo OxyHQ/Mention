@@ -6,7 +6,7 @@
  * is ENDORSING those members. A private list and a pack mirrored from another
  * network endorse nobody. Mention reports this as desired-state edges
  * (`ownerId` endorses each `memberId`, scoped by the pack/list `_id`). Oxy owns
- * all reputation weighting — Mention sends the raw membership only.
+ * all Ethos weighting — Mention sends the raw membership only.
  *
  * Desired-state + idempotent + self-healing:
  *  - {@link syncScope} recomputes the CURRENT member set for one pack/list and

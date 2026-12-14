@@ -62,7 +62,7 @@ export const SETTINGS_COLUMN_BY_PATH: Readonly<Record<string, WritableColumn>> =
   'appearance.postTextExpand': 'appearancePostTextExpand',
   'appearance.postReadMoreAction': 'appearancePostReadMoreAction',
   'appearance.collapseLongBio': 'appearanceCollapseLongBio',
-  'appearance.goldReputationCheck': 'appearanceGoldReputationCheck',
+  'appearance.goldEthosCheck': 'appearanceGoldEthosCheck',
 
   profileHeaderImage: 'profileHeaderImage',
   profileLayout: 'profileLayout',
@@ -448,7 +448,8 @@ function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSett
       postTextExpand: row.appearancePostTextExpand,
       postReadMoreAction: row.appearancePostReadMoreAction,
       collapseLongBio: row.appearanceCollapseLongBio,
-      goldReputationCheck: row.appearanceGoldReputationCheck ?? undefined,
+      goldEthosCheck: row.appearanceGoldEthosCheck ?? undefined,
+      goldReputationCheck: row.appearanceGoldEthosCheck ?? undefined,
     },
     ...(row.profileHeaderImage ? { profileHeaderImage: row.profileHeaderImage } : {}),
     ...(row.profileLayout ? { profileLayout: row.profileLayout } : {}),

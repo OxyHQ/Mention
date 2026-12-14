@@ -969,8 +969,8 @@
     "processing": "S'està processant..."
   },
   "profile": {
-    "reputationCheck": {
-      "plusLabel": "Verificat per reputació · subscriptor de Plus"
+    "ethosCheck": {
+      "plusLabel": "Verificat per Ethos · subscriptor de Plus"
     },
     "editProfile": "Edita el perfil",
     "followsYou": "Et segueix",
@@ -998,7 +998,7 @@
       "reposts_other": "Republicacions",
       "replies_one": "Resposta",
       "replies_other": "Respostes",
-      "reputation": "Reputació",
+      "ethos": "Ethos",
       "posts_many": "Publicacions",
       "reposts_many": "Republicacions",
       "replies_many": "Respostes"
@@ -1480,9 +1480,9 @@
       "title": "Mode de color"
     },
     "appearance": {
-      "goldReputationCheck": {
+      "goldEthosCheck": {
         "title": "Marca de verificació daurada",
-        "description": "Mostra la teva marca de verificació per reputació en daurat mentre tinguis Mention Plus."
+        "description": "Mostra la teva marca de verificació Ethos en daurat mentre tinguis Mention Plus."
       },
       "postTextLength": {
         "default": "Per defecte",
@@ -4299,12 +4299,12 @@
     "explainer": {
       "title": "Insígnia de confiança",
       "thisAccount": "Aquest compte ha guanyat un {{score}}% de confiança.",
-      "meaning": "La insígnia mostra la reputació que un compte s'ha guanyat: pel suport de persones de confiança, per ser una persona real verificada i per ajudar a moderar.",
-      "scale": "La insígnia mostra un percentatge d'1% a 100% guanyat amb la reputació. Com més alt, més blava és la insígnia.",
-      "notForSale": "Ningú pot comprar aquesta insígnia ni rebre-la com a regal. No està a la venda i el personal no la pot concedir. Només reflecteix la reputació guanyada.",
-      "noBadge": "Sense insígnia vol dir que encara no hi ha reputació. No és senyal de mala reputació.",
-      "yourScore": "Per veure el teu percentatge, mira la insígnia al costat del teu nom al perfil o obre Confiança a Quant a. Puja a mesura que guanyes reputació.",
-      "earnTitle": "Què dona reputació",
+      "meaning": "La insígnia mostra l'Ethos d'Oxy que un compte s'ha guanyat: pel suport de persones de confiança, per ser una persona real verificada i per ajudar a moderar.",
+      "scale": "La insígnia mostra un percentatge d'1% a 100% guanyat amb l'Ethos d'Oxy. Com més alt, més blava és la insígnia.",
+      "notForSale": "Ningú pot comprar aquesta insígnia ni rebre-la com a regal. No està a la venda i el personal no la pot concedir. Només reflecteix l'Ethos guanyat.",
+      "noBadge": "Sense insígnia vol dir que encara no hi ha Ethos. No és senyal de mala reputació.",
+      "yourScore": "Per veure el teu percentatge, mira la insígnia al costat del teu nom al perfil o obre Confiança a Quant a. Puja a mesura que guanyes Ethos d'Oxy.",
+      "earnTitle": "Què dona Ethos",
       "done": "Entesos"
     }
   },

@@ -27,7 +27,7 @@ public struct PublicationHeader: View {
   var face: PersonFace = PersonFace()
   let name: String
   let handle: String
-  /// Oxy's reputation percentage, valid: the trust seal inline beside the account's marker.
+  /// Oxy's Ethos percentage, valid: the trust seal inline beside the account's marker.
   var trustScore: Double? = none
   var accountId: String? = none
   /// The account's kind, for its marker (a channel's).

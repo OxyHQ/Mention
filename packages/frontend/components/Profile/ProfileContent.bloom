@@ -17,9 +17,9 @@ public func profileImageURL(_ ref: String?, variant: String) -> String? {
 public struct ProfileIdentity: View, Equatable {
   let name: String
   let handle: String
-  /// Oxy's reputation percentage, valid (`trustScoreOf`): the trust seal.
+  /// Oxy's Ethos percentage, valid (`trustScoreOf`): the trust seal.
   var trustScore: Double? = none
-  /// The Oxy account, for the reputation check at a full score.
+  /// The Oxy account, for the Ethos check at a full score.
   var accountId: String? = none
   var isFederated: Bool = false
   var kind: String? = none
@@ -189,7 +189,7 @@ public struct ProfileContent: View {
           onPostsPress: onPostsPress,
           boostsCount: design?.boostsCount ?? 0,
           repliesCount: design?.repliesCount ?? 0,
-          reputationTotal: design?.reputationTotal,
+          ethosTotal: design?.ethosTotal,
           showReplies: showReplies,
           onRepostsPress: onRepostsPress,
           onRepliesPress: onRepliesPress,

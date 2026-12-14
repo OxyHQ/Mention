@@ -2,14 +2,14 @@ import { CrowdSourceTransportError } from '@crowdsource.you/core';
 import type { Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createReputationIdentityBinding } from '../../middleware/reputationIdentityBinding';
+import { createEthosIdentityBinding } from '../../middleware/ethosIdentityBinding';
 
 type Fields = Record<string, unknown>;
 
 const person = (id: string): Fields => ({ user: { id }, accessToken: `token-${id}` });
 
 function setup(bind = vi.fn(async (_token: string) => {})) {
-  const middleware = createReputationIdentityBinding(bind);
+  const middleware = createEthosIdentityBinding(bind);
   const send = async (fields: Fields) => {
     const next = vi.fn();
     middleware(fields as unknown as Request, {} as Response, next);
@@ -19,7 +19,7 @@ function setup(bind = vi.fn(async (_token: string) => {})) {
   return { bind, send };
 }
 
-describe('reputation identity binding', () => {
+describe('Ethos identity binding', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -46,7 +46,7 @@ describe('reputation identity binding', () => {
     const { bind, send } = setup(
       vi
         .fn(async (_token: string) => {})
-        .mockRejectedValueOnce(new CrowdSourceTransportError('reputation is off')),
+        .mockRejectedValueOnce(new CrowdSourceTransportError('Ethos is off')),
     );
 
     await send(person('a'));

@@ -54,7 +54,7 @@ test("appearance: the reading defaults, and a choice saves the three fields of t
   #expect(request.path == "/profile/settings")
   #expect(request.body?["appearance"]?.object?.count == 3)
   #expect(request.body?["appearance"]?["postTextExpand"]?.string == "all")
-  #expect(goldReputationCheckPatch(false)["goldReputationCheck"]?.bool == false)
+  #expect(goldEthosCheckPatch(false)["goldEthosCheck"]?.bool == false)
 }
 
 test("appearance: the gold check needs a 100 trust score and the badge enabled") {
@@ -62,10 +62,10 @@ test("appearance: the gold check needs a 100 trust score and the badge enabled")
   #expect(trustScoreOf(try JSON.parse("{\"trustScore\":100.5}")) == none)
   #expect(trustScoreOf(try JSON.parse("{\"trustScore\":\"100\"}")) == none)
   #expect(trustScoreOf(try JSON.parse("{}")) == none)
-  #expect(reputationBadgeRequest("a b").path == "/profile/badge/a%20b")
-  #expect(reputationCheckEnabled(try JSON.parse("{\"enabled\":true,\"gold\":false}")))
-  #expect(reputationCheckEnabled(try JSON.parse("{\"data\":{\"enabled\":true}}")))
-  #expect(!reputationCheckEnabled(try JSON.parse("{}")))
+  #expect(ethosBadgeRequest("a b").path == "/profile/badge/a%20b")
+  #expect(ethosCheckEnabled(try JSON.parse("{\"enabled\":true,\"gold\":false}")))
+  #expect(ethosCheckEnabled(try JSON.parse("{\"data\":{\"enabled\":true}}")))
+  #expect(!ethosCheckEnabled(try JSON.parse("{}")))
 }
 
 test("the account's colour and theme are written to the Oxy account's portable theme") {

@@ -954,8 +954,8 @@
     "processing": "处理中…"
   },
   "profile": {
-    "reputationCheck": {
-      "plusLabel": "凭信誉获得认证 · Plus 订阅者"
+    "ethosCheck": {
+      "plusLabel": "凭 Ethos 获得认证 · Plus 订阅者"
     },
     "editProfile": "编辑资料",
     "followsYou": "关注了你",
@@ -983,7 +983,7 @@
       "reposts_other": "转发",
       "replies_one": "回复",
       "replies_other": "回复",
-      "reputation": "声誉"
+      "ethos": "Ethos"
     },
     "joined": "加入于",
     "links": {
@@ -1459,9 +1459,9 @@
       "title": "配色模式"
     },
     "appearance": {
-      "goldReputationCheck": {
+      "goldEthosCheck": {
         "title": "金色认证标记",
-        "description": "在订阅 Mention Plus 期间，以金色显示你的信誉认证标记。"
+        "description": "在订阅 Mention Plus 期间，以金色显示你的 Ethos 认证标记。"
       },
       "postTextLength": {
         "default": "默认",
@@ -4245,12 +4245,12 @@
     "explainer": {
       "title": "信任徽章",
       "thisAccount": "此账号已赢得 {{score}}% 的信任。",
-      "meaning": "徽章显示账号所赢得的声誉：来自受信任者的背书、经过验证的真实身份，以及协助审核。",
-      "scale": "徽章显示通过声誉赢得的 1% 到 100% 的百分比。百分比越高，徽章越蓝。",
-      "notForSale": "任何人都无法购买或被赠予此徽章。它不出售，工作人员也无法授予。它只反映已赢得的声誉。",
-      "noBadge": "没有徽章表示尚无声誉，并不代表信誉不佳。",
-      "yourScore": "要查看自己的分数，请看个人资料中名字旁的徽章，或在“关于”中打开“信任”。随着你赢得声誉，分数会上升。",
-      "earnTitle": "哪些行为可赢得声誉",
+      "meaning": "徽章显示账号所赢得的 Oxy Ethos：来自受信任者的背书、经过验证的真实身份，以及协助审核。",
+      "scale": "徽章显示通过 Oxy Ethos 赢得的 1% 到 100% 的百分比。百分比越高，徽章越蓝。",
+      "notForSale": "任何人都无法购买或被赠予此徽章。它不出售，工作人员也无法授予。它只反映已赢得的 Ethos。",
+      "noBadge": "没有徽章表示尚无 Ethos，并不代表信誉不佳。",
+      "yourScore": "要查看自己的分数，请看个人资料中名字旁的徽章，或在“关于”中打开“信任”。随着你赢得 Oxy Ethos，分数会上升。",
+      "earnTitle": "哪些行为可赢得 Ethos",
       "done": "知道了"
     }
   },

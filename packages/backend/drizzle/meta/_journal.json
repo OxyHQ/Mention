@@ -1541,6 +1541,20 @@
       "when": 1797243644060,
       "tag": "0219_validate_engagement_outbox_kind_check",
       "breakpoints": true
+    },
+    {
+      "idx": 220,
+      "version": "7",
+      "when": 1797246637377,
+      "tag": "0220_gold_ethos_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 221,
+      "version": "7",
+      "when": 1797246639869,
+      "tag": "0221_backfill_gold_ethos_check",
+      "breakpoints": true
     }
   ]
 }

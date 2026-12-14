@@ -52,7 +52,7 @@ export function toCachedUser(userId: string, userData: OxyUser): CachedUserSumma
     // Bare Oxy file id (or a mirrored absolute URL) — never pre-resolved here.
     avatar: userData.avatar ?? null,
     verified: Boolean(userData.verified || userData.isVerified),
-    // The reputation percentage (0..100) Oxy derives from the account's reputation total
+    // The Ethos percentage (0..100) Oxy derives from the account's Ethos total
     // and nothing else. It, not `verified`, is what the apps draw as a badge. Junk
     // (a string, 101, 1.5) is dropped rather than clamped: absent reads as "unknown".
     trustScore: parseTrustScore(userData),
@@ -81,16 +81,16 @@ export function toCachedUser(userId: string, userData: OxyUser): CachedUserSumma
     typeof userData.createdAt === 'string' && userData.createdAt.length > 0
       ? userData.createdAt
       : undefined;
-  const reputationTier =
-    typeof (userData as { reputationTier?: unknown }).reputationTier === 'string'
-      ? (userData as { reputationTier?: string }).reputationTier
+  const ethosTier =
+    typeof (userData as { ethosTier?: unknown }).ethosTier === 'string'
+      ? (userData as { ethosTier?: string }).ethosTier
       : undefined;
   return {
     user,
     followerCount: typeof followerCount === 'number' ? followerCount : undefined,
     followingCount: typeof followingCount === 'number' ? followingCount : undefined,
     accountCreatedAt,
-    reputationTier,
+    ethosTier,
   };
 }
 

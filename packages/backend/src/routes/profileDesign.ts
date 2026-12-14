@@ -9,7 +9,7 @@ import { logger } from '../utils/logger';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
 import type { ProfileLayout } from '@mention/shared-types/profileUrls';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
-import { loadPublicReputationTotal } from '../services/accounts/publicReputationTotal';
+import { loadPublicEthosTotal } from '../services/accounts/publicEthosTotal';
 import { isAccountErased } from '../services/accounts/accountErasure/erasedAccounts';
 import { hasStoriesOf, highlightsCountOf } from '../services/stories/highlightCount';
 
@@ -27,9 +27,11 @@ interface PublicProfileDesignResponse {
   boostsCount?: number;
   repliesCount?: number;
   /**
-   * Oxy's public reputation total, beside the counts so the profile's stats
+   * Oxy's public Ethos total, beside the counts so the profile's stats
    * arrive together. Omitted when Oxy did not supply a total.
    */
+  ethosTotal?: number;
+  /** @deprecated The former name of {@link ethosTotal}: served with it until every client reads the new one. */
   reputationTotal?: number;
   /**
    * How many story highlights the account keeps, so a client can hold their row's room from the
@@ -83,12 +85,12 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
     }
 
     // The reads are independent, so they start together. The profile facts and
-    // the reputation total are only READ ahead of the decisions below: they are awaited — and
+    // the Ethos total are only READ ahead of the decisions below: they are awaited — and
     // anything from them sent, or any failure of theirs surfaced — only once the
     // erasure and access checks have passed.
     const factsRead = loadPublicProfileFacts(userId);
     factsRead.catch(() => undefined);
-    const reputationRead = loadPublicReputationTotal(userId);
+    const ethosRead = loadPublicEthosTotal(userId);
     const highlightsRead = highlightsCountOf(userId);
     highlightsRead.catch(() => undefined);
     // The owner's alone (an expired story is private to its author); failing, the profile still
@@ -122,9 +124,9 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
     // User has access - return full profile design data with privacy info
     const response = extractPublicProfileData(doc, userId) as PublicProfileDesignResponse;
 
-    const [{ counts, remote }, reputationTotal, highlightsCount, hasStories] = await Promise.all([
+    const [{ counts, remote }, ethosTotal, highlightsCount, hasStories] = await Promise.all([
       factsRead,
-      reputationRead,
+      ethosRead,
       highlightsRead,
       storiesRead,
     ]);
@@ -132,7 +134,10 @@ router.get('/:userId', async (req: AuthRequest, res: Response) => {
     response.postsCount = counts.postsCount;
     response.boostsCount = counts.boostsCount;
     response.repliesCount = counts.repliesCount;
-    if (reputationTotal !== undefined) response.reputationTotal = reputationTotal;
+    if (ethosTotal !== undefined) {
+      response.ethosTotal = ethosTotal;
+      response.reputationTotal = ethosTotal;
+    }
     if (highlightsCount > 0) response.highlightsCount = highlightsCount;
     if (hasStories) response.hasStories = true;
     if (remote) response.remote = remote;

@@ -100,7 +100,7 @@ func profileRenamed(_ user: ProfileUser, _ username: String) -> ProfileUser {
   next._count = user._count
   next.followersCount = user.followersCount
   next.followingCount = user.followingCount
-  next.reputationTotal = user.reputationTotal
+  next.ethosTotal = user.ethosTotal
   next.kind = user.kind
   next.type = user.type
   next.isFederated = user.isFederated

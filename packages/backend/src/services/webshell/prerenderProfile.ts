@@ -50,7 +50,7 @@ export interface PrerenderProfile {
     posts?: number;
     reposts?: number;
     replies?: number;
-    reputation?: number;
+    ethos?: number;
   };
   links: { url: string; title: string; favicon?: string }[];
   joined?: string;
@@ -69,7 +69,7 @@ export interface ProfileFrameSource {
   createdAt?: string;
   links?: string[];
   linksMetadata?: { url?: string; title?: string; faviconUrl?: string }[];
-  reputationTotal?: number;
+  ethosTotal?: number;
   _count?: { followers?: number; following?: number };
 }
 
@@ -119,7 +119,7 @@ export function prerenderProfile(
       posts: design.posts,
       reposts: design.reposts,
       replies: design.replies,
-      reputation: profile.reputationTotal,
+      ethos: profile.ethosTotal,
     },
     links: (profile.links ?? [])
       .filter((url) => /^https?:\/\//i.test(url))
@@ -194,7 +194,7 @@ export function renderPrerenderProfile(
     (page.bio ? `<p class="mp-pf-bio">${richText(page.bio)}</p>` : '') +
     (links ? `<div class="mp-chips">${links}</div>` : '') +
     `<p class="mp-stats">${stat(page.counts.followers, 'Followers')}${stat(page.counts.following, 'Following')}${stat(page.counts.posts, 'Posts')}${stat(page.counts.replies, 'Replies')}${stat(page.counts.reposts, 'Reposts')}</p>` +
-    `<p class="mp-stats">${stat(page.counts.reputation, 'Reputation')}${stat(joined, 'Joined')}</p>` +
+    `<p class="mp-stats">${stat(page.counts.ethos, 'Ethos')}${stat(joined, 'Joined')}</p>` +
     `</div>` +
     `<nav class="mp-tabs" aria-label="Profile">${TABS.map((tab, index) => `<span${index === 0 ? ' class="mp-tab-on"' : ''}>${tab}</span>`).join('')}</nav>` +
     `<section class="mp-timeline" aria-label="Posts">${renderTimelineRows(posts)}</section>` +

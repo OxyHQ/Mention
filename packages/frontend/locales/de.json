@@ -954,8 +954,8 @@
     "processing": "Wird verarbeitet …"
   },
   "profile": {
-    "reputationCheck": {
-      "plusLabel": "Durch Reputation verifiziert · Plus-Abonnent"
+    "ethosCheck": {
+      "plusLabel": "Durch Ethos verifiziert · Plus-Abonnent"
     },
     "editProfile": "Profil bearbeiten",
     "followsYou": "Folgt dir",
@@ -983,7 +983,7 @@
       "reposts_other": "Reposts",
       "replies_one": "Antwort",
       "replies_other": "Antworten",
-      "reputation": "Reputation"
+      "ethos": "Ethos"
     },
     "joined": "Dabei seit",
     "links": {
@@ -1459,9 +1459,9 @@
       "title": "Farbmodus"
     },
     "appearance": {
-      "goldReputationCheck": {
+      "goldEthosCheck": {
         "title": "Goldenes Verifizierungshäkchen",
-        "description": "Zeige dein Reputationshäkchen in Gold, solange du Mention Plus hast."
+        "description": "Zeige dein Ethos-Häkchen in Gold, solange du Mention Plus hast."
       },
       "postTextLength": {
         "default": "Standard",
@@ -4245,12 +4245,12 @@
     "explainer": {
       "title": "Vertrauensabzeichen",
       "thisAccount": "Dieses Konto hat {{score}} % Vertrauen verdient.",
-      "meaning": "Das Abzeichen zeigt Reputation, die sich ein Konto verdient hat: durch Empfehlungen vertrauenswürdiger Personen, als verifizierte echte Person und durch Hilfe bei der Moderation.",
-      "scale": "Das Abzeichen zeigt einen Prozentwert von 1 % bis 100 %, der durch Reputation verdient wird. Je höher er ist, desto blauer das Abzeichen.",
-      "notForSale": "Niemand kann dieses Abzeichen kaufen oder geschenkt bekommen. Es steht nicht zum Verkauf und das Team kann es nicht vergeben. Es zeigt nur verdiente Reputation.",
-      "noBadge": "Kein Abzeichen bedeutet: noch keine Reputation. Es ist kein Zeichen für einen schlechten Ruf.",
-      "yourScore": "Deinen eigenen Wert siehst du am Abzeichen neben deinem Namen im Profil oder unter Vertrauen im Bereich Info. Er steigt, wenn du Reputation verdienst.",
-      "earnTitle": "Was Reputation bringt",
+      "meaning": "Das Abzeichen zeigt das Oxy-Ethos, das sich ein Konto verdient hat: durch Empfehlungen vertrauenswürdiger Personen, als verifizierte echte Person und durch Hilfe bei der Moderation.",
+      "scale": "Das Abzeichen zeigt einen Prozentwert von 1 % bis 100 %, der durch Oxy-Ethos verdient wird. Je höher er ist, desto blauer das Abzeichen.",
+      "notForSale": "Niemand kann dieses Abzeichen kaufen oder geschenkt bekommen. Es steht nicht zum Verkauf und das Team kann es nicht vergeben. Es zeigt nur verdientes Ethos.",
+      "noBadge": "Kein Abzeichen bedeutet: noch kein Ethos. Es ist kein Zeichen für einen schlechten Ruf.",
+      "yourScore": "Deinen eigenen Wert siehst du am Abzeichen neben deinem Namen im Profil oder unter Vertrauen im Bereich Info. Er steigt, wenn du Oxy-Ethos verdienst.",
+      "earnTitle": "Was Ethos bringt",
       "done": "Verstanden"
     }
   },

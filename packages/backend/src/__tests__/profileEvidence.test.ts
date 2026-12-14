@@ -18,11 +18,7 @@ it('uses public role and domain separately, keeping signals bounded', () => {
   expect(profileEvidence('tech', 'constructor')).toBe(0);
 });
 
-import {
-  accountExpertise,
-  reputationLift,
-  topicActivity,
-} from '../services/accounts/accountExpertise';
+import { accountExpertise, ethosLift, topicActivity } from '../services/accounts/accountExpertise';
 
 it('separates self-described roles, account type and subject without famous-name rules', () => {
   const expert = accountExpertise('Astrofísica y profesora de universidad');
@@ -42,13 +38,13 @@ it('separates self-described roles, account type and subject without famous-name
   );
 });
 
-it('bounds activity and reputation, keeping undisclosed or unknown standing neutral', () => {
+it('bounds activity and Ethos, keeping undisclosed or unknown standing neutral', () => {
   expect(topicActivity(7, 100, 100)).toBe(topicActivity(1000, 100, 100));
   expect(topicActivity(2, 100, 100)).toBeGreaterThan(topicActivity(2, 100, 86400000 * 20));
-  expect(reputationLift()).toBe(0);
-  expect(reputationLift('constructor')).toBe(0);
-  expect(reputationLift('verified', true)).toBeLessThanOrEqual(0.15);
-  expect(reputationLift('high_trust')).toBeGreaterThan(reputationLift('new'));
+  expect(ethosLift()).toBe(0);
+  expect(ethosLift('constructor')).toBe(0);
+  expect(ethosLift('verified', true)).toBeLessThanOrEqual(0.15);
+  expect(ethosLift('high_trust')).toBeGreaterThan(ethosLift('new'));
 });
 
 it('does not buy authority by stuffing a promotional bio and still allows a normal profile link', () => {

@@ -120,7 +120,7 @@ const updateListSchema = z.object({
 
 /**
  * Fire-and-forget endorsement re-sync for a list whose membership changed.
- * Never blocks or fails the request — Oxy reputation signals are eventually
+ * Never blocks or fails the request — Oxy Ethos signals are eventually
  * consistent (the outbox retries on failure).
  */
 function syncListEndorsements(listId: string): void {

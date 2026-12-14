@@ -969,8 +969,8 @@
     "processing": "Procesando..."
   },
   "profile": {
-    "reputationCheck": {
-      "plusLabel": "Verificado por reputación · suscriptor Plus"
+    "ethosCheck": {
+      "plusLabel": "Verificado por Ethos · suscriptor Plus"
     },
     "editProfile": "Editar Perfil",
     "followsYou": "Te sigue",
@@ -998,7 +998,7 @@
       "reposts_other": "Republicaciones",
       "replies_one": "Respuesta",
       "replies_other": "Respuestas",
-      "reputation": "Reputación",
+      "ethos": "Ethos",
       "posts_many": "Publicaciones",
       "reposts_many": "Republicaciones",
       "replies_many": "Respuestas"
@@ -1480,9 +1480,9 @@
       "title": "Modo de color"
     },
     "appearance": {
-      "goldReputationCheck": {
+      "goldEthosCheck": {
         "title": "Marca de verificación dorada",
-        "description": "Muestra en dorado tu marca de verificación por reputación mientras tengas Mention Plus."
+        "description": "Muestra en dorado tu marca de verificación Ethos mientras tengas Mention Plus."
       },
       "postTextLength": {
         "default": "Predeterminada",
@@ -4299,12 +4299,12 @@
     "explainer": {
       "title": "Insignia de confianza",
       "thisAccount": "Esta cuenta ha ganado un {{score}}% de confianza.",
-      "meaning": "La insignia muestra la reputación que una cuenta se ha ganado: por recibir el aval de personas de confianza, por ser una persona real verificada y por ayudar a moderar.",
-      "scale": "La insignia muestra un porcentaje del 1% al 100% que se gana con la reputación. Cuanto más alto, más azul es la insignia.",
-      "notForSale": "Nadie puede comprar esta insignia ni recibirla como regalo. No está a la venta y el personal no puede concederla. Solo refleja la reputación ganada.",
-      "noBadge": "Sin insignia significa que aún no hay reputación. No es señal de mala reputación.",
-      "yourScore": "Para ver tu propio porcentaje, mira la insignia junto a tu nombre en tu perfil o abre Confianza en Acerca de. Sube a medida que ganas reputación.",
-      "earnTitle": "Qué da reputación",
+      "meaning": "La insignia muestra el Ethos de Oxy que una cuenta se ha ganado: por recibir el aval de personas de confianza, por ser una persona real verificada y por ayudar a moderar.",
+      "scale": "La insignia muestra un porcentaje del 1% al 100% que se gana con el Ethos de Oxy. Cuanto más alto, más azul es la insignia.",
+      "notForSale": "Nadie puede comprar esta insignia ni recibirla como regalo. No está a la venta y el personal no puede concederla. Solo refleja el Ethos ganado.",
+      "noBadge": "Sin insignia significa que aún no hay Ethos. No es señal de mala reputación.",
+      "yourScore": "Para ver tu propio porcentaje, mira la insignia junto a tu nombre en tu perfil o abre Confianza en Acerca de. Sube a medida que ganas Ethos de Oxy.",
+      "earnTitle": "Qué da Ethos",
       "done": "Entendido"
     }
   },

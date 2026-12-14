@@ -1,6 +1,6 @@
 // The trust explainer (`components/Trust/TrustInfoDialogContent.tsx`): three steps (what the badge means, its scale, what earns
-// reputation), each with its picture, the dots of where the reader is, and one row of buttons. The scale's step draws the badge at four
-// sample percentages and, from a profile, the account's own; the last step lists the rules that earn reputation, read from Oxy.
+// Ethos), each with its picture, the dots of where the reader is, and one row of buttons. The scale's step draws the badge at four
+// sample percentages and, from a profile, the account's own; the last step lists the rules that earn Ethos, read from Oxy.
 
 import Core
 import Illustrations
@@ -16,7 +16,7 @@ let TRUST_INFO_STEPS: [(String, [String])] = [
   ("trust.explainer.earnTitle", ["trust.explainer.yourScore"]),
 ]
 
-/// The rules that EARN reputation, grouped by Oxy's own categories in the server's order (`earningRulesByCategory`).
+/// The rules that EARN Ethos, grouped by Oxy's own categories in the server's order (`earningRulesByCategory`).
 public func earningRulesByCategory(_ rules: [TrustRule]) -> [TrustRuleSection] {
   var order: [String] = []
   var groups: [String: [TrustRule]] = [:]
@@ -122,8 +122,8 @@ public struct TrustInfoSteps: View {
   }
 }
 
-/// What earns reputation (`TrustEarningRules`): each category's name over its rules, each rule's description beside its points. The
-/// numbers live on Oxy and change with its rules, so they are read (`GET /reputation/rules`, the same for everyone), never written
+/// What earns Ethos (`TrustEarningRules`): each category's name over its rules, each rule's description beside its points. The
+/// numbers live on Oxy and change with its rules, so they are read (`GET /ethos/rules`, the same for everyone), never written
 /// down here (the session's Oxy client); a failed read leaves the section out, the explainer is complete without it.
 struct TrustEarningRules: View {
   /// Oxy's API as the reader (the session's client, which the root hands down).
@@ -131,7 +131,7 @@ struct TrustEarningRules: View {
   @State private var groups: [TrustRuleSection] = []
 
   func load() async {
-    let answer = try? await oxy.get("/reputation/rules", as: JSONValue.self)
+    let answer = try? await oxy.get("/ethos/rules", as: JSONValue.self)
     groups = earningRulesByCategory(readTrustRules(answer?.object?["data"] ?? answer))
   }
 

@@ -161,7 +161,7 @@ export function topicActivity(days: number, lastActiveMs: number, now: number): 
   return Math.min(1, days / 7) * 0.6 + Math.max(0, 1 - ageDays / 14) * 0.4;
 }
 
-export function reputationLift(tier?: string, verified?: boolean): number {
+export function ethosLift(tier?: string, verified?: boolean): number {
   const weights: Record<string, number> = MtnConfig.ranking.optInSignals.trustTierBoost;
   const multiplier = tier && Object.hasOwn(weights, tier) ? weights[tier] : 1;
   return Math.max(verified ? 0.04 : 0, Math.min(0.15, multiplier - 1));

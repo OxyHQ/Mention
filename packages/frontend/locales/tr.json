@@ -954,8 +954,8 @@
     "processing": "İşleniyor..."
   },
   "profile": {
-    "reputationCheck": {
-      "plusLabel": "İtibarla doğrulanmış · Plus abonesi"
+    "ethosCheck": {
+      "plusLabel": "Ethos ile doğrulanmış · Plus abonesi"
     },
     "editProfile": "Profili düzenle",
     "followsYou": "Seni takip ediyor",
@@ -983,7 +983,7 @@
       "reposts_other": "Yeniden paylaşım",
       "replies_one": "Yanıt",
       "replies_other": "Yanıt",
-      "reputation": "İtibar"
+      "ethos": "Ethos"
     },
     "joined": "Katılma tarihi",
     "links": {
@@ -1459,9 +1459,9 @@
       "title": "Renk modu"
     },
     "appearance": {
-      "goldReputationCheck": {
+      "goldEthosCheck": {
         "title": "Altın doğrulama işareti",
-        "description": "Mention Plus aboneliğiniz sürdüğü sürece itibar işaretinizi altın renginde gösterin."
+        "description": "Mention Plus aboneliğiniz sürdüğü sürece Ethos işaretinizi altın renginde gösterin."
       },
       "postTextLength": {
         "default": "Varsayılan",
@@ -4245,12 +4245,12 @@
     "explainer": {
       "title": "Güven rozeti",
       "thisAccount": "Bu hesap %{{score}} güven kazandı.",
-      "meaning": "Rozet, bir hesabın kazandığı itibarı gösterir: güvenilen kişilerce onaylanarak, doğrulanmış gerçek bir kişi olarak ve moderasyona yardım ederek.",
-      "scale": "Rozet, itibarla kazanılan %1 ile %100 arasında bir yüzde gösterir. Ne kadar yüksekse rozet o kadar mavidir.",
-      "notForSale": "Bu rozeti kimse satın alamaz ya da hediye olarak alamaz. Satılık değildir ve ekip tarafından verilemez. Yalnızca kazanılmış itibarı yansıtır.",
-      "noBadge": "Rozet olmaması henüz itibar olmadığı anlamına gelir. Kötü bir durumun işareti değildir.",
-      "yourScore": "Kendi yüzdeni görmek için profilindeki adının yanındaki rozete bak ya da Hakkında bölümünde Güven'i aç. İtibar kazandıkça yükselir.",
-      "earnTitle": "İtibar kazandıranlar",
+      "meaning": "Rozet, bir hesabın kazandığı Oxy Ethos'u gösterir: güvenilen kişilerce onaylanarak, doğrulanmış gerçek bir kişi olarak ve moderasyona yardım ederek.",
+      "scale": "Rozet, Oxy Ethos ile kazanılan %1 ile %100 arasında bir yüzde gösterir. Ne kadar yüksekse rozet o kadar mavidir.",
+      "notForSale": "Bu rozeti kimse satın alamaz ya da hediye olarak alamaz. Satılık değildir ve ekip tarafından verilemez. Yalnızca kazanılmış Ethos'u yansıtır.",
+      "noBadge": "Rozet olmaması henüz Ethos olmadığı anlamına gelir. Kötü bir durumun işareti değildir.",
+      "yourScore": "Kendi yüzdeni görmek için profilindeki adının yanındaki rozete bak ya da Hakkında bölümünde Güven'i aç. Oxy Ethos kazandıkça yükselir.",
+      "earnTitle": "Ethos kazandıranlar",
       "done": "Anladım"
     }
   },

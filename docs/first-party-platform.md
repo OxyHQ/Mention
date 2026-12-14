@@ -46,10 +46,10 @@ a bot owner, service owner, arbitrary header or service JWT for it.
   the request's account, then acts for that account in the same way. Imports
   stay Move-only; publishing keeps its durable `mcp:` receipt.
 - One call carries a person's own bearer to another product: CrowdSource's
-  identity binding (`client.reputation.bindIdentity`), which is only their proof
+  identity binding (`client.ethos.bindIdentity`), which is only their proof
   that they use Mention. It goes to that one route with no service credential,
   is not stored, and gives Mention no authority
-  ([reputation](./moderation-crowdsource.md#reputation)). MCP connections,
+  ([Ethos](./moderation-crowdsource.md#ethos)). MCP connections,
   capability tickets and service calls never send one.
 - Recommendations (`recommendProfiles`) use
   `agency.createFirstPartyExecutionAuthorization` on the declared `oxy:tools`.
@@ -88,7 +88,7 @@ Peable write authority and the first-party merchant binding are rollout prerequi
 | Mention memberships → Oxy Files             | Member's own request, `assets.actingFor` on Mention's declared `oxy:files`; Mention-owned private copy, authoritative linked-download visibility                                                       | Core 7.5.1 published; deploy Mention and verify a private upload/read/revocation canary                                 |
 | Mention membership receipts → Peable        | Official SDK workload transport acting for the payer (declared Peable read); native invoice, subscription and PaymentIntent reads with exact offer binding; no status observations accepted as payment | SDK 2.0.0; catalogue empty, so no provider call or paid activation until the Mention merchant/offer binding is approved |
 | Mention media cache → Oxy                   | SDK `assets.mediaCache` / `assets.federatedMedia` as the workload identity; Blob body streamed from disk                                                                                               | Core 7.19 methods; verify live cancellation/outbox retry after deployment                                               |
-| Mention backend → CrowdSource reputation    | The person's identity binding through core 5.2; reputation reads stay on Oxy                                                                                                                           | Reputation is off at CrowdSource (`503`); verify a recorded binding once it is enabled                                  |
+| Mention backend → CrowdSource Ethos         | The person's identity binding through core 5.2; Ethos reads stay on Oxy                                                                                                                                | Ethos is off at CrowdSource (`503`); verify a recorded binding once it is enabled                                       |
 | Mention backend → Kaana                     | Published SDK 3.3 own factory and immutable attribution                                                                                                                                                | Producer receiver live; verify one-dispatch ledger and app-paid accounting                                              |
 | Mention frontend → Syra                     | Linked-session factory, lazy client-only entry                                                                                                                                                         | Published SDK 0.23 pinned and artifact verified; account-switch runtime canary remains                                  |
 | Mention frontend → Alia                     | Existing product SDK client; no backend Alia proxy found                                                                                                                                               | Coordinate SDK update with Alia owner; do not infer adoption from the foundation version                                |

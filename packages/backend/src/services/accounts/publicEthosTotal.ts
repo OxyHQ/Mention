@@ -19,16 +19,16 @@ async function usernameOf(oxyUserId: string): Promise<string | undefined> {
 async function readTotal(oxyUserId: string): Promise<number | undefined> {
   const username = await usernameOf(oxyUserId);
   if (!username) return undefined;
-  // The profile read carries Oxy's public `reputationTotal`, the figure
-  // `GET /reputation/:userId/balance` serves anyone but the subject, under
+  // The profile read carries Oxy's public `ethosTotal`, the figure
+  // `GET /ethos/:userId/balance` serves anyone but the subject, under
   // Mention's service identity (that balance route takes only a person's
   // session or no credential, and no credential shares one per-IP budget).
   const profile = await getServiceOxyClient().users.byUsername(username);
-  return profile.reputationTotal;
+  return profile.ethosTotal;
 }
 
 /**
- * The account's public reputation total, Oxy's own number: Mention computes
+ * The account's public Ethos total, Oxy's own number: Mention computes
  * nothing. Carried on the same response as the post counts so the profile's
  * stats arrive together.
  *
@@ -37,7 +37,7 @@ async function readTotal(oxyUserId: string): Promise<number | undefined> {
  * into an error. Only the total is read; the account's
  * tier (which doubles as the sanction marker) is never passed on.
  */
-export async function loadPublicReputationTotal(oxyUserId: string): Promise<number | undefined> {
+export async function loadPublicEthosTotal(oxyUserId: string): Promise<number | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const deadline = new Promise<null>((resolve) => {
@@ -46,7 +46,7 @@ export async function loadPublicReputationTotal(oxyUserId: string): Promise<numb
     const total = await Promise.race([readTotal(oxyUserId), deadline]);
     return typeof total === 'number' && Number.isFinite(total) && total >= 0 ? total : undefined;
   } catch (error) {
-    logger.warn('[ProfileDesign] Reputation total unavailable', { oxyUserId, error });
+    logger.warn('[ProfileDesign] Ethos total unavailable', { oxyUserId, error });
     return undefined;
   } finally {
     if (timer) clearTimeout(timer);
