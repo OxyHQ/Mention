@@ -5044,5 +5044,16 @@
   "getTheApp": {
     "scan": "ऐप पाने के लिए स्कैन करें",
     "title": "ऐप पाएं"
+  },
+  "time": {
+    "ago": {
+      "now": "अभी",
+      "seconds": "{{count}} से.",
+      "minutes": "{{count}} मि.",
+      "hours": "{{count}} घं.",
+      "days": "{{count}} दि.",
+      "months_one": "{{count}} माह",
+      "months_other": "{{count}} माह"
+    }
   }
 }

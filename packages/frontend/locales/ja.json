@@ -5044,5 +5044,16 @@
   "getTheApp": {
     "scan": "スキャンしてアプリを入手",
     "title": "アプリを入手"
+  },
+  "time": {
+    "ago": {
+      "now": "たった今",
+      "seconds": "{{count}}秒",
+      "minutes": "{{count}}分",
+      "hours": "{{count}}時間",
+      "days": "{{count}}日",
+      "months_one": "{{count}}か月",
+      "months_other": "{{count}}か月"
+    }
   }
 }

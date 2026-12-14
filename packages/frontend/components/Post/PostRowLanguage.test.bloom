@@ -1,0 +1,31 @@
+// A feed row keeps its own words (its age, "Read more") in the language it was read in, so one read before a language reached the
+// strings is read again once it has (`PostItemRow.fits`), never kept in the old one.
+
+import MentionTypes
+import Post
+
+func rowPost() -> HydratedPost {
+  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": false, \"isReposted\": false, \"isSaved\": false"
+  return try! JSON.decode(
+    HydratedPost.self,
+    from: """
+    {"id": "orig", "content": {"text": "$FAIR"}, "attachments": {}, "authors": [],
+    "user": {"id": "u1", "username": "faircoin", "name": {}, "kind": "personal"},
+    "engagement": {"likes": 2, "reposts": 2, "replies": 0, "saves": 0, "quotes": 1},
+    "viewerState": {\(state)}, "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
+    "metadata": {"visibility": "public", "createdAt": "2026-12-12T12:32:00.000Z", "updatedAt": "2026-12-12T12:32:00.000Z"}}
+    """,
+  )
+}
+
+test("a row read in the language shown still fits, and one read in another does not") {
+  let post = rowPost()
+  let at = Date.parse(iso8601: "2026-12-12T12:40:00.000Z")!
+  Locale.prefer(Locale(identifier: "en-US"))
+  let built = postItemRow(post, now: at)
+  #expect(built.fits(post, now: at))
+  Locale.prefer(Locale(identifier: "es-ES"))
+  #expect(!built.fits(post, now: at))
+  #expect(postItemRow(post, now: at).fits(post, now: at))
+  Locale.prefer(Locale(identifier: "en-US"))
+}

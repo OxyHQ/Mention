@@ -438,6 +438,9 @@ struct ItemData: Equatable {
   let time: String
   /// When the post shown was posted, which `time` is read from.
   var createdAt: String = ""
+  /// The language the row's own words (its age, "Read more") were written in: a row read in another one is read again
+  /// (`itemFresh`), so a language that arrives after a row was built never leaves it in the old one.
+  var language: String = ""
   /// The headline apart from the body (`content.title`: a Lemmy post's, or a community post's);
   /// empty: none.
   var title: String = ""
@@ -665,6 +668,7 @@ func itemData(
   row.title = shown.content.title ?? ""
   row.titleLink = itemTitleLink(shown.content)
   row.createdAt = shown.metadata.createdAt
+  row.language = Locale.current.identifier
   row.isEdited = shown.metadata.isEdited ?? false
   // PostHeader's repost mark (`showBoost`) reads the SHOWN post's own `repost`: a repost drawn as its
   // original, under its "Reposted by" line, has none; a repost drawn as itself has it.
@@ -779,8 +783,9 @@ public func postItemRow(_ post: HydratedPost, now: Date? = none) -> PostItemRow 
   )
 }
 
-/// The row still says the ages it would say at `now` (an age moves on while the row is kept).
+/// The row still says the ages it would say at `now` (an age moves on while the row is kept), in the language shown now.
 func itemFresh(_ row: ItemData, now: Date) -> Bool {
+  if row.language != Locale.current.identifier { return false }
   if row.time != timeAgo(row.createdAt, now: now) { return false }
   return true
 }

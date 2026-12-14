@@ -820,7 +820,7 @@
       "truncated_many": "{{count}} de versiones intermedias ya no se conservan. Los números de versión de abajo las omiten."
     },
     "job": {
-      "label": "Job"
+      "label": "Empleo"
     },
     "inCommunity": "en !{{handle}}",
     "sources": "Fuentes",
@@ -987,7 +987,7 @@
       "feeds": "Feeds",
       "lists": "Listas",
       "starter_packs": "Packs de inicio",
-      "jobs": "Jobs",
+      "jobs": "Empleos",
       "experience": "Experiencia",
       "playlists": "Listas"
     },
@@ -1135,8 +1135,8 @@
       "prompt": "Cuéntame sobre @{{handle}} en Mention: quién es, sobre qué publica y por qué es conocido."
     },
     "jobs": {
-      "manage": "Manage jobs",
-      "empty": "No jobs yet",
+      "manage": "Gestionar empleos",
+      "empty": "Aún no hay empleos",
       "emptyDescription": "Aquí aparecerán las vacantes de esta organización."
     },
     "experience": {
@@ -1880,7 +1880,7 @@
     "unknown": "desconocido",
     "someone": "Alguien",
     "close": "Cerrar",
-    "view": "View",
+    "view": "Ver",
     "actions": "Acciones",
     "manage": "Gestionar",
     "open": "Abrir",
@@ -3011,7 +3011,7 @@
       "rateEmpty": "Ahora mismo no hay notas que valorar",
       "ratingsEmpty": "Aún no has valorado ninguna nota",
       "notesEmpty": "Aún no has escrito ninguna nota",
-      "title": "Community notes",
+      "title": "Notas de la comunidad",
       "tabRate": "Valorar notas",
       "tabRatings": "Tus valoraciones",
       "tabNotes": "Tus notas",
@@ -3022,7 +3022,7 @@
     },
     "card": {
       "needsRatings": "Falta que más personas la valoren",
-      "title": "Community note",
+      "title": "Nota de la comunidad",
       "byline": "Escrita por personas de Mention",
       "more": "Ver más",
       "ratedHelpful": "Valoraste esta nota como útil",
@@ -3394,7 +3394,7 @@
     "postType": {
       "text": "Texto",
       "image": "Imagen",
-      "video": "Video",
+      "video": "Vídeo",
       "poll": "Encuesta",
       "boost": "Republicación",
       "repost": "Republicación"
@@ -3563,7 +3563,7 @@
       "order": "Orden",
       "more": "Más",
       "actions": "Acciones",
-      "sortTop": "Top",
+      "sortTop": "Destacados",
       "sortLatest": "Recientes",
       "updated": "Actualizado {{time}}",
       "stats": "{{authors}} personas, {{posts}} publicaciones en las últimas {{hours}} h",
@@ -3818,17 +3818,17 @@
   },
   "jobs": {
     "detail": {
-      "linkCopied": "Link copied",
-      "shareFailed": "Could not share this job",
-      "reportSubmitted": "Thanks — this listing has been reported",
-      "reportFailed": "Could not submit this report",
-      "title": "Job",
-      "notFound": "This job could not be found",
-      "skills": "Skills",
-      "apply": "Apply",
-      "applyOnMention": "Apply on Mention",
-      "share": "Share",
-      "report": "Report this listing"
+      "linkCopied": "Enlace copiado",
+      "shareFailed": "No se pudo compartir este empleo",
+      "reportSubmitted": "Gracias: este anuncio se ha denunciado",
+      "reportFailed": "No se pudo enviar esta denuncia",
+      "title": "Empleo",
+      "notFound": "No se encontró este empleo",
+      "skills": "Habilidades",
+      "apply": "Solicitar",
+      "applyOnMention": "Solicitar en Mention",
+      "share": "Compartir",
+      "report": "Denunciar este anuncio"
     },
     "mine": {
       "actionFailed": "That action failed",
@@ -3850,31 +3850,31 @@
       "viewApplications": "View applications"
     },
     "discovery": {
-      "reportSubmitted": "Thanks — this listing has been reported",
-      "reportFailed": "Could not submit this report",
-      "reportTitle": "Report this listing",
-      "reportSubtitle": "This job is indexed from another site. Your report goes to its source, via Clarity.",
-      "unsave": "Remove from saved",
-      "save": "Save job",
-      "onMention": "On Mention",
-      "viaSource": "{{domain}} · via Clarity",
-      "report": "Report",
-      "saved": "Job saved",
-      "unsaved": "Removed from saved",
-      "searchPlaceholder": "Search jobs",
-      "location": "Location",
-      "hideFilters": "Hide filters",
-      "moreFilters": "More filters",
-      "datePosted": "Date posted",
-      "anyTime": "Any time",
-      "past24h": "Past 24h",
-      "pastWeek": "Past week",
-      "pastMonth": "Past month",
-      "errorTitle": "Could not load jobs",
-      "errorMessage": "Check your connection and try again.",
-      "emptyTitle": "No jobs found",
-      "emptySubtitle": "Try a different search or clear a filter.",
-      "title": "Jobs"
+      "reportSubmitted": "Gracias: este anuncio se ha denunciado",
+      "reportFailed": "No se pudo enviar esta denuncia",
+      "reportTitle": "Denunciar este anuncio",
+      "reportSubtitle": "Este empleo está indexado desde otro sitio. Tu denuncia llegará a su origen a través de Clarity.",
+      "unsave": "Quitar de guardados",
+      "save": "Guardar empleo",
+      "onMention": "En Mention",
+      "viaSource": "{{domain}} · vía Clarity",
+      "report": "Denunciar",
+      "saved": "Empleo guardado",
+      "unsaved": "Quitado de guardados",
+      "searchPlaceholder": "Buscar empleos",
+      "location": "Ubicación",
+      "hideFilters": "Ocultar filtros",
+      "moreFilters": "Más filtros",
+      "datePosted": "Fecha de publicación",
+      "anyTime": "Cualquier fecha",
+      "past24h": "Últimas 24 h",
+      "pastWeek": "Última semana",
+      "pastMonth": "Último mes",
+      "errorTitle": "No se pudieron cargar los empleos",
+      "errorMessage": "Comprueba tu conexión e inténtalo de nuevo.",
+      "emptyTitle": "No se encontraron empleos",
+      "emptySubtitle": "Prueba con otra búsqueda o quita un filtro.",
+      "title": "Empleos"
     },
     "create": {
       "employerPickerTitle": "Publish as",
@@ -4192,7 +4192,7 @@
     "people": {
       "title": "Encuentra gente a quien seguir",
       "description": "Sigue un starter pack con un toque, o elige a las personas una a una.",
-      "packsTitle": "Starter packs",
+      "packsTitle": "Packs de inicio",
       "suggestionsTitle": "Personas que te pueden gustar",
       "packsDescription": "Sigue a un grupo entero de una vez.",
       "suggestionsDescription": "Cuentas elegidas según tus intereses.",
@@ -5098,5 +5098,17 @@
   "getTheApp": {
     "scan": "Escanea para obtener la app",
     "title": "Obtén la app"
+  },
+  "time": {
+    "ago": {
+      "now": "ahora",
+      "seconds": "{{count}} s",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} d",
+      "months_one": "{{count}} mes",
+      "months_many": "{{count}} meses",
+      "months_other": "{{count}} meses"
+    }
   }
 }

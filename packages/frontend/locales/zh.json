@@ -5044,5 +5044,16 @@
   "getTheApp": {
     "scan": "扫码获取应用",
     "title": "获取应用"
+  },
+  "time": {
+    "ago": {
+      "now": "刚刚",
+      "seconds": "{{count}}秒",
+      "minutes": "{{count}}分钟",
+      "hours": "{{count}}小时",
+      "days": "{{count}}天",
+      "months_one": "{{count}}个月",
+      "months_other": "{{count}}个月"
+    }
   }
 }

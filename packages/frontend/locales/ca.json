@@ -820,7 +820,7 @@
       "truncated_many": "Hi ha {{count}} de versions intermèdies que ja no es conserven. Els números de versió de sota se les salten."
     },
     "job": {
-      "label": "Job"
+      "label": "Feina"
     },
     "inCommunity": "a !{{handle}}",
     "sources": "Fonts",
@@ -987,7 +987,7 @@
       "feeds": "Fluxos",
       "lists": "Llistes",
       "starter_packs": "Paquets d'inici",
-      "jobs": "Jobs",
+      "jobs": "Feines",
       "experience": "Experiència",
       "playlists": "Llistes"
     },
@@ -1135,8 +1135,8 @@
       "prompt": "Explica'm qui és @{{handle}} a Mention: de què publica i per què és conegut."
     },
     "jobs": {
-      "manage": "Manage jobs",
-      "empty": "No jobs yet",
+      "manage": "Gestiona les feines",
+      "empty": "Encara no hi ha feines",
       "emptyDescription": "Les ofertes de feina d’aquesta organització apareixeran aquí."
     },
     "experience": {
@@ -1264,8 +1264,8 @@
       "unsaveError": "No s'ha pogut treure el pòdcast",
       "saved": "Desat a la teva biblioteca de Syra"
     },
-    "loading": "Loading podcast…",
-    "unavailable": "Podcast unavailable"
+    "loading": "S'està carregant el pòdcast…",
+    "unavailable": "Pòdcast no disponible"
   },
   "allo": {
     "getApp": "Obtén Allo",
@@ -1880,7 +1880,7 @@
     "unknown": "desconegut",
     "someone": "Algú",
     "close": "Tanca",
-    "view": "View",
+    "view": "Mostra",
     "actions": "Accions",
     "manage": "Gestiona",
     "open": "Obre",
@@ -3563,7 +3563,7 @@
       "order": "Ordre",
       "more": "Més",
       "actions": "Accions",
-      "sortTop": "Top",
+      "sortTop": "Destacats",
       "sortLatest": "Recents",
       "updated": "Actualitzat {{time}}",
       "stats": "{{authors}} persones, {{posts}} publicacions en les últimes {{hours}} h",
@@ -3818,17 +3818,17 @@
   },
   "jobs": {
     "detail": {
-      "linkCopied": "Link copied",
-      "shareFailed": "Could not share this job",
-      "reportSubmitted": "Thanks — this listing has been reported",
-      "reportFailed": "Could not submit this report",
-      "title": "Job",
-      "notFound": "This job could not be found",
-      "skills": "Skills",
-      "apply": "Apply",
-      "applyOnMention": "Apply on Mention",
-      "share": "Share",
-      "report": "Report this listing"
+      "linkCopied": "Enllaç copiat",
+      "shareFailed": "No s'ha pogut compartir aquesta feina",
+      "reportSubmitted": "Gràcies: aquest anunci s'ha denunciat",
+      "reportFailed": "No s'ha pogut enviar aquesta denúncia",
+      "title": "Feina",
+      "notFound": "No s'ha trobat aquesta feina",
+      "skills": "Competències",
+      "apply": "Sol·licita",
+      "applyOnMention": "Sol·licita a Mention",
+      "share": "Comparteix",
+      "report": "Denuncia aquest anunci"
     },
     "mine": {
       "actionFailed": "That action failed",
@@ -3850,31 +3850,31 @@
       "viewApplications": "View applications"
     },
     "discovery": {
-      "reportSubmitted": "Thanks — this listing has been reported",
-      "reportFailed": "Could not submit this report",
-      "reportTitle": "Report this listing",
-      "reportSubtitle": "This job is indexed from another site. Your report goes to its source, via Clarity.",
-      "unsave": "Remove from saved",
-      "save": "Save job",
-      "onMention": "On Mention",
+      "reportSubmitted": "Gràcies: aquest anunci s'ha denunciat",
+      "reportFailed": "No s'ha pogut enviar aquesta denúncia",
+      "reportTitle": "Denuncia aquest anunci",
+      "reportSubtitle": "Aquesta feina està indexada des d'un altre lloc. La teva denúncia arribarà a la seva font a través de Clarity.",
+      "unsave": "Treu dels desats",
+      "save": "Desa la feina",
+      "onMention": "A Mention",
       "viaSource": "{{domain}} · via Clarity",
-      "report": "Report",
-      "saved": "Job saved",
-      "unsaved": "Removed from saved",
-      "searchPlaceholder": "Search jobs",
-      "location": "Location",
-      "hideFilters": "Hide filters",
-      "moreFilters": "More filters",
-      "datePosted": "Date posted",
-      "anyTime": "Any time",
-      "past24h": "Past 24h",
-      "pastWeek": "Past week",
-      "pastMonth": "Past month",
-      "errorTitle": "Could not load jobs",
-      "errorMessage": "Check your connection and try again.",
-      "emptyTitle": "No jobs found",
-      "emptySubtitle": "Try a different search or clear a filter.",
-      "title": "Jobs"
+      "report": "Denuncia",
+      "saved": "Feina desada",
+      "unsaved": "Eliminada dels desats",
+      "searchPlaceholder": "Cerca feines",
+      "location": "Ubicació",
+      "hideFilters": "Amaga els filtres",
+      "moreFilters": "Més filtres",
+      "datePosted": "Data de publicació",
+      "anyTime": "Qualsevol moment",
+      "past24h": "Últimes 24 h",
+      "pastWeek": "Darrera setmana",
+      "pastMonth": "Darrer mes",
+      "errorTitle": "No s'han pogut carregar les feines",
+      "errorMessage": "Comprova la connexió i torna-ho a provar.",
+      "emptyTitle": "No s'ha trobat cap feina",
+      "emptySubtitle": "Prova una altra cerca o treu un filtre.",
+      "title": "Feines"
     },
     "create": {
       "employerPickerTitle": "Publish as",
@@ -4192,7 +4192,7 @@
     "people": {
       "title": "Troba gent a qui seguir",
       "description": "Segueix un starter pack amb un toc, o tria les persones una a una.",
-      "packsTitle": "Starter packs",
+      "packsTitle": "Paquets d'inici",
       "suggestionsTitle": "Persones que et poden agradar",
       "packsDescription": "Segueix un grup sencer de cop.",
       "suggestionsDescription": "Comptes triats segons els teus interessos.",
@@ -5098,5 +5098,17 @@
   "getTheApp": {
     "scan": "Escaneja per obtenir l'app",
     "title": "Obtén l'app"
+  },
+  "time": {
+    "ago": {
+      "now": "ara",
+      "seconds": "{{count}} s",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} d",
+      "months_one": "{{count}} mes",
+      "months_many": "{{count}} mesos",
+      "months_other": "{{count}} mesos"
+    }
   }
 }

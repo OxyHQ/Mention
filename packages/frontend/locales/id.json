@@ -5044,5 +5044,16 @@
   "getTheApp": {
     "scan": "Pindai untuk mendapatkan aplikasinya",
     "title": "Dapatkan aplikasinya"
+  },
+  "time": {
+    "ago": {
+      "now": "sekarang",
+      "seconds": "{{count}} dtk",
+      "minutes": "{{count}} mnt",
+      "hours": "{{count}} j",
+      "days": "{{count}} h",
+      "months_one": "{{count}} bln",
+      "months_other": "{{count}} bln"
+    }
   }
 }

@@ -5259,5 +5259,20 @@
   "getTheApp": {
     "scan": "امسح الرمز للحصول على التطبيق",
     "title": "احصل على التطبيق"
+  },
+  "time": {
+    "ago": {
+      "now": "الآن",
+      "seconds": "{{count}} ث",
+      "minutes": "{{count}} د",
+      "hours": "{{count}} س",
+      "days": "{{count}} ي",
+      "months_zero": "{{count}} أشهر",
+      "months_one": "{{count}} شهر",
+      "months_two": "شهران",
+      "months_few": "{{count}} أشهر",
+      "months_many": "{{count}} شهرًا",
+      "months_other": "{{count}} شهر"
+    }
   }
 }

@@ -5098,5 +5098,17 @@
   "getTheApp": {
     "scan": "Scansiona per scaricare l'app",
     "title": "Scarica l'app"
+  },
+  "time": {
+    "ago": {
+      "now": "ora",
+      "seconds": "{{count}} s",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} g",
+      "months_one": "{{count}} mese",
+      "months_many": "{{count}} mesi",
+      "months_other": "{{count}} mesi"
+    }
   }
 }
