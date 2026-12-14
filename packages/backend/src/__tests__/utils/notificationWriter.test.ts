@@ -55,6 +55,7 @@ vi.mock('../../utils/oxyHelpers', () => ({
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
 import { notifications } from '../../db/schema/discovery';
 import { createBatchNotifications, createNotification } from '../../utils/notificationUtils';
+import { logger } from '../../utils/logger';
 
 let db: Database;
 const createdRecipientIds: string[] = [];
@@ -137,9 +138,14 @@ describe('createNotification across a block', () => {
     expect(mocks.sendPushToTokens).not.toHaveBeenCalled();
   });
 
-  it('writes but delivers nothing live when Oxy cannot decide', async () => {
+  it('writes but delivers nothing live when Oxy cannot decide, and says so as an error', async () => {
     const recipient = recipientId();
-    mocks.notificationAccessBatch.mockRejectedValue(new Error('Oxy unavailable'));
+    mocks.notificationAccessBatch.mockRejectedValue(
+      Object.assign(new Error('Reviewed notification delivery authority is required'), {
+        status: 403,
+      }),
+    );
+    const loggedError = vi.spyOn(logger, 'error');
     const emitted = captureEmits();
 
     await createNotification({
@@ -153,6 +159,12 @@ describe('createNotification across a block', () => {
     expect(await rowsFor(recipient)).toHaveLength(1);
     expect(emitted).toHaveLength(0);
     expect(mocks.sendPushToTokens).not.toHaveBeenCalled();
+    // Mention#2930: a warning here hid that no push or live event left for anyone.
+    expect(loggedError).toHaveBeenCalledWith(
+      expect.stringContaining('DELIVERY DECISION UNAVAILABLE'),
+      expect.objectContaining({ status: 403 }),
+    );
+    loggedError.mockRestore();
   });
 });
 

@@ -246,10 +246,20 @@ async function notificationDecisions(
     }
     return allowed;
   } catch (error) {
-    logger.warn('[Notifications] Delivery decision unavailable; writing without live delivery', {
-      count: asked.length,
-      error: error instanceof Error ? error.message : String(error),
-    });
+    // An ERROR, never a warning: without Oxy's answer the rows are written but no
+    // socket event and no push leaves, for every recipient, so the only symptom is
+    // that no phone rings (Mention#2930). Oxy answers 403 when this service lacks
+    // its reviewed `safety:notification-delivery:v1` capability; the status says which.
+    const failure = error as { status?: unknown; code?: unknown; response?: { status?: unknown } };
+    logger.error(
+      '[Notifications] DELIVERY DECISION UNAVAILABLE: rows written, nothing delivered live',
+      {
+        count: asked.length,
+        status: failure?.status ?? failure?.response?.status,
+        code: failure?.code,
+        error: error instanceof Error ? error.message : String(error),
+      },
+    );
     return null;
   }
 }
