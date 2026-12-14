@@ -1,141 +1,18 @@
-// Account-scoped topic choices shared with Welcome.
+// Settings → Your interests: the welcome's interest picker (`InterestPicker`, the same grid over the same `TopicChoices`), with a
+// search above it. What the welcome saved is chosen here, and a change here is chosen there.
 
 import Core
 import Home
-import QueryContent
+import Interests
 import Session
 import SettingsAPI
 import SettingsDialog
 import Illustrations
 
-/// The topic grid (`TopicPicker`): with no query the curated categories, else the catalogue's matches; beside the curated grid,
-/// what the catalogue has learned is related to the topics already chosen. A failed load says so with a retry, never an empty
-/// catalogue. Every chip is inert until the sweep of what the viewer follows has landed: until then "not followed" and "not
-/// asked yet" look the same.
-///
-/// A chip's follow target is resolved when it is pressed (`POST /topics/:slug/follow-target` on Oxy), not as the grid opens: the
-/// original asked it for every chip on screen.
-struct TopicPicker: View {
-  let query: String
-  private let session = MentionSession.shared
-  private let choices = TopicChoices.shared
-  @Environment(\.locale) private var locale
-
-  @State private var topics: [PickerTopic] = []
-  /// The catalogue's read: `loading`, `failed` or `ready`.
-  @State private var phase: String = "loading"
-  @State private var related: [PickerTopic] = []
-
-  func trimmed() -> String { query.trimmingStart().trimmingEnd() }
-
-  /// `topicService.getCategories()` / `search(query, 40)`.
-  func loadCatalogue() async {
-    // A new query's task cancels this one's read (`.task(id:)`), so a late answer never lands on it.
-    phase = "loading"
-    let request = topicCatalogueRequest(query)
-    do {
-      let response = try await session.client(language: "").send(request.method, request.path, query: request.query.setting("locale", locale.identifier))
-      let found = pickerTopicsFrom(try response.json())
-      topics = trimmed().isEmpty ? pickerChoices(found) : found
-      phase = "ready"
-    } catch {
-      if !isCancelled(error) { phase = "failed" }
-    }
-  }
-
-  func loadRelated() async {
-    if !trimmed().isEmpty || !choices.ready {
-      related = []
-      return
-    }
-    let chosen = Array(choices.chosen.reversed().filter { $0 != FRIENDS_AND_FAMILY }.prefix(TOPIC_RELATED_SEEDS))
-    var answers: [[RelatedPickerTopic]] = []
-    for slug in chosen {
-      let request = topicRelatedRequest(slug)
-      // A topic nothing is learned about yet, or an Oxy that is down, only means no extra chips.
-      if let response = try? await session.client(language: "").send(request.method, request.path, query: request.query.setting("locale", locale.identifier)) {
-        if let body = try? response.json() { answers.append(relatedTopicsFrom(body)) }
-      }
-    }
-    var exclude = Set(chosen)
-    for topic in topics { exclude.insert(topic.slug) }
-    related = mergeRelatedTopics(answers, exclude: exclude, limit: TOPIC_RELATED_CHIPS)
-  }
-
-  func chip(_ topic: PickerTopic) -> View {
-    let following = choices.chosen.contains(topic.slug)
-    let busy = choices.pending[topic.slug] == true
-    let label = topic.label
-    let name = following ? String(
-      localized: "settings.interests.chipUnfollow",
-      args: ["topic": label],
-      defaultValue: "Unfollow {{topic}}",
-    ) : String(localized: "settings.interests.chipFollow", args: ["topic": label], defaultValue: "Follow {{topic}}")
-    return Button(label)
-    .size(.compact)
-    .style(following ? .solid : .subtle)
-    .tint(.neutral)
-    .disabled(!choices.ready || busy)
-    .label(name)
-    .onPress { choices.toggle(topic.slug) }
-    .id(topic.slug)
-  }
-
-  var body: some View {
-    Group {
-      QueryContent(
-        loading: phase == "loading",
-        failed: phase == "failed",
-        isEmpty: topics.isEmpty,
-        retry: { await loadCatalogue() },
-        skeleton: SettingsSkeleton(),
-        // Messages share the chips' inset, so every line of the picker starts on one edge.
-        failure: VStack(alignment: .leading, spacing: .md) {
-          Text(String(localized: "settings.interests.loadError")).foregroundStyle(.muted)
-          Button(String.common(.retry))
-          .size(.compact)
-          .style(.subtle)
-          .tint(.neutral)
-          .onPress { await loadCatalogue() }
-        }
-        .padding(.lg),
-        empty: EmptyState(
-          trimmed().isEmpty ? String(localized: "settings.interests.noTopics", defaultValue: "No topics are available yet.") : String(
-            localized: "settings.interests.noMatches",
-            args: ["query": trimmed()],
-            defaultValue: "No topics match “{{query}}”.",
-          ),
-        )
-        .style(.compact)
-        .illustration(
-          trimmed().isEmpty ? DiscoverIllustration(size: EMPTY_STATE_ART_COMPACT) : SearchIllustration(size: EMPTY_STATE_ART_COMPACT),
-        ),
-      ) {
-        VStack(alignment: .leading, spacing: .none) {
-          if choices.failed {
-            Button(String.common(.retry)).style(.subtle).onPress { await choices.load() }
-            Text(String(localized: "settings.interests.followUnavailable"))
-            .foregroundStyle(.muted)
-            .padding(.horizontal, .lg)
-            .padding(.top, .lg)
-          }
-          HStack(spacing: .sm) {
-            for topic in visibleTopicChoices(topics + related, chosen: trimmed().isEmpty ? choices.chosen : []) { chip(topic) }
-          }
-          .wrap()
-          .padding(.lg)
-        }
-      }
-    }
-    .task(id: trimmed()) { await loadCatalogue() }
-    .task(id: session.accountId ?? "") { await choices.load() }
-    .task(id: "\(trimmed())|\(choices.chosen.joined(separator: ","))|\(topics.count)") { await loadRelated() }
-  }
-}
-
 /// Interests (`pages/interests.bloom`): a searchable grid of topics where choosing one follows it, in every Oxy app.
 public struct InterestsSettingsPage: View {
   private let session = MentionSession.shared
+  private let choices = TopicChoices.shared
   @State private var query: String = ""
 
   var body: some View {
@@ -158,7 +35,9 @@ public struct InterestsSettingsPage: View {
           }
           .padding(.bottom, .sm)
           SettingsSection(String(localized: "settings.interests.title", defaultValue: "Your interests")) {
-            GroupedSection { TopicPicker(query: query) }
+            GroupedSection {
+              InterestPicker(query: query, chosen: choices.chosen, onToggle: { slug in choices.toggle(slug) }).padding(.lg)
+            }
           }
           .description(
             String(

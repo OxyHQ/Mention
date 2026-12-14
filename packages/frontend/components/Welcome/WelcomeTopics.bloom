@@ -1,16 +1,14 @@
-// Topics and suggested profiles share one grid. The preview only edits a local selection.
+// Topics and suggested profiles share one grid: the interest picker Settings → Your interests draws, with the profiles as extra
+// chips of its row. The preview only edits a local selection.
 import Core
+import Interests
 import Search
 import Session
 import SettingsAPI
 import OxyFollow
 
-/// The chips' skeleton: pills of a few widths, as many as the curated grid usually has.
-let WELCOME_CHIP_SKELETON_WIDTHS: [Double] = [92.0, 120.0, 76.0, 104.0, 136.0, 84.0, 112.0, 96.0, 128.0, 72.0, 108.0, 88.0]
 /// A run of taps requests suggestions only for the last topic.
 let WELCOME_SUGGESTION_DELAY_MS = 350
-/// Bloom draws the picker’s chips at its compact button height.
-let WELCOME_CHIP_HEIGHT = 28.0
 
 /// The topics step's content: its heading and a single grid of topics and profiles.
 struct WelcomeTopicsStep: View {
@@ -23,51 +21,11 @@ struct WelcomeTopicsStep: View {
   let selectedPeople: [String]
   let onProfiles: ([RecommendedProfile]) -> Void
   let onPerson: (String) -> Void
-  private let choices = TopicChoices.shared
   private let follows = OxyFollows.shared
   /// The heading over the content (the flow's, so every step's heading is one).
   let heading: View
 
-  @Environment(\.locale) private var locale
   private let session = MentionSession.shared
-
-  @State private var topics: [PickerTopic] = []
-  @State private var related: [PickerTopic] = []
-  /// The catalogue's read: `loading`, `failed` or `ready`.
-  @State private var phase: String = "loading"
-  @State private var attempt: Int = 0
-
-  func loadCatalogue() async {
-    phase = "loading"
-    let request = topicCatalogueRequest("")
-    do {
-      let response = try await session.client(language: "").send(request.method, request.path, query: request.query.setting("locale", locale.identifier))
-      topics = pickerChoices(pickerTopicsFrom(try response.json()))
-      phase = "ready"
-    } catch {
-      if !isCancelled(error) { phase = "failed" }
-    }
-  }
-
-  /// Debounce bursts of presses and discard a response for a selection no longer in front.
-  func loadSuggestions() async {
-    guard let slug = chosen.last, slug != FRIENDS_AND_FAMILY else { return }
-    do { try await sleep(for: .milliseconds(WELCOME_SUGGESTION_DELAY_MS)) } catch { return }
-    let client = session.client(language: "")
-    let request = topicRelatedRequest(slug)
-    if let response = try? await client.send(request.method, request.path, query: request.query.setting("locale", locale.identifier)),
-       let body = try? response.json() {
-      var exclude = Set(topics.map { $0.slug })
-      for item in related { exclude.insert(item.slug) }
-      let fresh = mergeRelatedTopics([relatedTopicsFrom(body)], exclude: exclude, limit: 5)
-      var kept = related + fresh
-      while kept.count > TOPIC_RELATED_CHIPS {
-        guard let old = kept.first(where: { !chosen.contains($0.slug) }) else { break }
-        kept = kept.filter { $0.slug != old.slug }
-      }
-      related = kept
-    }
-  }
 
   func loadProfiles() async {
     guard let slug = chosen.last, slug != FRIENDS_AND_FAMILY, session.signedIn else { return }
@@ -92,58 +50,21 @@ struct WelcomeTopicsStep: View {
     .id("profile-\(profile.id)")
   }
 
-  func chip(_ topic: PickerTopic) -> View {
-    let on = chosen.contains(topic.slug)
-    // Inverted: an outlined chip off, the ink's solid fill on, so a choice reads at a glance in light and dark.
-    return Chip(Icon(on ? .check : .add), Text(topic.label))
-    .size(.lg)
-    .style(.inverted)
-    .toggle(Binding(get: on, set: { _ in onToggle(topic.slug) }))
-    .disabled(!preview && (!choices.ready || choices.pending[topic.slug] == true))
-    .id(topic.slug)
-  }
-
-  func chips() -> View {
-    Group {
-      if phase == "loading" {
-        HStack(spacing: .sm) {
-          for (index, width) in WELCOME_CHIP_SKELETON_WIDTHS.enumerated() {
-            Skeleton("pill").frame(width: width, height: WELCOME_CHIP_HEIGHT).id(index)
-          }
-        }
-        .wrap()
-        .accessibilityHidden(true)
-      } else if phase == "failed" || (!preview && choices.failed) {
-        VStack(alignment: .leading, spacing: .md) {
-          Text(String(localized: "settings.interests.loadError")).foregroundStyle(.muted)
-          Button(String.common(.retry))
-          .size(.compact)
-          .style(.subtle)
-          .tint(.neutral)
-          .onPress { attempt += 1; if !preview { await choices.load() } }
-        }
-      } else {
-        HStack(spacing: .sm) {
-          for topic in visibleTopicChoices(topics + related, chosen: chosen) { chip(topic) }
-          for profile in profiles { profileChip(profile) }
-        }
-        .wrap()
-      }
-    }
-  }
-
   var body: some View {
     VStack(alignment: .stretch, spacing: "2xl") {
       heading
-      chips()
+      InterestPicker(
+        chosen: chosen,
+        onToggle: onToggle,
+        preview: preview,
+        extra: Group { for profile in profiles { profileChip(profile) } },
+      )
       if chosen.contains(FRIENDS_AND_FAMILY) {
         Text(String(localized: "welcome.interests.friendsHint", defaultValue: "You’ll see more posts from people you follow in For You."))
         .font(.body).foregroundStyle(.muted)
       }
     }
     .frame(width: .full)
-    .task(id: "\(attempt)") { await loadCatalogue() }
     .task(id: chosen.last ?? "") { await loadProfiles() }
-    .task(id: "\(phase)|\(chosen.joined(separator: ","))") { if phase == "ready" { await loadSuggestions() } }
   }
 }
