@@ -57,24 +57,34 @@ mention.org. The plan and its order are in [mention-org-vacate-earth](./mention-
 
 The native apps ship outside AWS:
 
-| Surface                         | How it ships                                                                                                                                                                                                              | Workflow                                              |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play production track for every user at once, automatically after a push that touches the app or when Bloom/oxy/Allo/Gemies moved (daily cron), with a computed version | `.github/workflows/android-release.yml` (calls oxy's) |
+| Surface                         | How it ships                                                                                                                                                                                                                | Workflow                                              |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play production track for every user at once, automatically at most once a day with everything merged since the last release, or at once by hand, with a computed version | `.github/workflows/android-release.yml` (calls oxy's) |
 
 Its version is `bloom.json`'s `app.version` and `app.build`.
 
 ### Android releases (runbook)
 
-- **A release** goes to Play's production track, every user at once, with no staged rollout (owner decision, 2026-12-13). The
-  `plan` job releases only when the app's paths, or a repository the app reads beside Mention, changed since the last
-  `android-native-v*` tag, at that tag's patch plus one (or `bloom.json`'s version when someone set it higher). The GitHub
-  release `android-native-v<version>` records it; a failed run opens or updates the issue "Android release is failing".
+- **A release** goes to Play's production track, every user at once, with no staged rollout (owner decision, 2026-12-13), at
+  the last `android-native-v*` tag's patch plus one (or `bloom.json`'s version when someone set it higher). The GitHub release
+  `android-native-v<version>` records it; a failed run opens or updates the issue "Android release is failing".
+- **At most once a day** (owner decision, 2026-12-14). A push to `main` that touches the Android app (its Bloom sources,
+  `bloom.json`, `bloom.pin`, the wire types it reads, `google-services.json`) releases only when the last release went out
+  24 hours ago or more and something the app is built from changed since then (the app, or Bloom, oxy, Allo, Gemies or Clarity
+  on the paths it reads). Everything merged in the meantime goes out together with the first such push after the 24 hours; a
+  daily cron is the backstop for a quiet day. A backend-only or web-only change (`.web.bloom`, `public/`, docs) starts nothing.
+  A run that does not release ends green and says why, and from when the next one can go out (the run's summary, step "Whether,
+  at which version, with which notes").
+- **An urgent release**: GitHub → Mention → Actions → Android release → Run workflow, branch `main`, leave `native-track` on
+  `production` and `halt` unchecked, optionally write the "What's new" in `notes-en` and `notes-es`, then Run workflow. It
+  releases at once, whatever the time and even with nothing new, and starts the 24 hours again. If it shows as cancelled
+  (another run was queued after it while a release was building), run it again.
 - **An emergency**: Actions → Android release → Run workflow with `halt` checked. It builds nothing and halts the newest
   production release: Play stops offering it to anyone who has not installed it; what is installed stays. If Play refuses the
   halt, the run says so: halt it in Play Console (Release → Production → Halt rollout). The fix is a new version (merge it;
   the next run releases it).
-- **By hand**: Run workflow with `native-track` `production` (the default) or `none` (build and archive on seldon, no upload).
-  Nothing publishes to a testing track (internal, closed or open testing), by hand or on its own.
+- **Build only**: Run workflow with `native-track` `none` builds and archives on seldon, with no upload. Nothing publishes to a
+  testing track (internal, closed or open testing), by hand or on its own.
 - **The TV bundle** follows each phone release on the production track's TV form factor (`tv:production`), every user at
   once, while `ANDROID_TV_RELEASE` is `true`. If Play refuses it because the Android TV terms are not accepted, the TV job fails
   and says so (Play Console → Setup → Advanced settings → Form factors → Android TV: accept the terms); the phone's release

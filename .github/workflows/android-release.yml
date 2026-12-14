@@ -7,11 +7,16 @@ name: Android release
 # production release (Play stops offering it; what is installed stays), for an emergency: a fix is a new version.
 # oxy docs/engineering/build-and-deploy.md#native-android-releases ("Automatic releases").
 #
-# When: a push to main that touches the app, a daily cron (GitHub's crons run hours late here, so the push is the main trigger
-# and the cron only catches Bloom, oxy, Allo or Gemies moving while Mention does not), or a dispatch. The `plan` job (oxy's
-# .github/scripts/plan-android-beta.mjs, on a hosted runner) releases only when the app's paths changed since the last
-# `android-native-v*` tag, or a repository beside it moved on the paths the app reads since the commits that release was built
-# with. An automatic run never makes the first native release: with no tag yet it stops, and that one is dispatched by hand.
+# When: at most once a day, plus urgent releases by hand (owner decision, 2026-12-14; 2.3.10 to 2.3.40 went out in one day
+# when every push released). A push to main that touches the Android app (its Bloom sources, bloom.json, bloom.pin, the wire
+# types it reads, google-services.json; never the backend, a `.web.bloom` file, public/ or docs), a daily cron, or a dispatch
+# starts it. The `plan` job (oxy's .github/scripts/plan-android-beta.mjs, on a hosted runner) releases a push or the cron only
+# when the last `android-native-v*` release went out 24 hours ago or more, and only when the app's paths changed since that tag
+# or a repository beside it moved on the paths the app reads since the commits that release was built with: everything merged
+# within the day goes out with the first such push after it, and the cron is the backstop for a quiet day (GitHub's crons run
+# hours late or not at all here, so they are not the trigger). Otherwise the run ends green saying why and from when. A dispatch
+# is the urgent path: it releases at once, whatever the time and whatever changed. An automatic run never makes the first
+# native release: with no tag yet it stops, and that one is dispatched by hand.
 # Bloom is the commit `packages/frontend/bloom.pin` names (passed as `bloom-refs`), never Bloom's main: the pull request that
 # moves the pin (bloom-pin.yml) is a push to main that touches the app, and the plan compares Bloom's paths from
 # the last release's Bloom to the pin, so a release's notes say Bloom moved rather than naming the pin's commit.
@@ -35,16 +40,21 @@ name: Android release
 on:
   push:
     branches: [main]
+    # What the Android app is built from (the plan's APP_PATHS say the same): a backend-only or web-only change starts nothing.
     paths:
       - packages/frontend/**
-      - packages/shared-types/**
+      - '!packages/frontend/public/**'
+      - '!packages/frontend/**/*.web.bloom'
+      - '!packages/frontend/**/*.md'
+      - packages/shared-types/Package.bloom
+      - packages/shared-types/Sources/**
       - google-services.json
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
     inputs:
       native-track:
-        description: Production, or `none` to build and archive on seldon only (nothing is published to a testing track).
+        description: Production (an urgent release, at once, with no daily wait), or `none` to build and archive on seldon only (nothing is published to a testing track).
         type: choice
         options: [production, none]
         default: production
@@ -108,8 +118,18 @@ jobs:
           EVENT: ${{ github.event_name }}
           TAG_PREFIX: android-native
           BLOOM_JSON: packages/frontend/bloom.json
-          # The pin is not one of the app's own changes: Bloom's move is (UPSTREAM), so no pin commit is a line of "What's new".
-          APP_PATHS: packages/frontend :(exclude)packages/frontend/bloom.pin packages/shared-types google-services.json
+          # What the Android app is built from, as the push's paths: not the web-only files (`.web.bloom`, public/), the docs or
+          # shared-types' TypeScript (only its Bloom package is read). The pin is not one of the app's own changes: Bloom's move
+          # is (UPSTREAM), so no pin commit is a line of "What's new".
+          APP_PATHS: >-
+            packages/frontend
+            :(exclude)packages/frontend/bloom.pin
+            :(exclude)packages/frontend/public
+            :(exclude,glob)packages/frontend/**/*.web.bloom
+            :(exclude,glob)packages/frontend/**/*.md
+            packages/shared-types/Package.bloom
+            packages/shared-types/Sources
+            google-services.json
           # What the app reads beside Mention (bloom.json's path dependencies and what they reach): Bloom at the pin, the
           # others at their `bloom-refs` lines.
           UPSTREAM: >-
@@ -117,6 +137,7 @@ jobs:
             oxy@main:packages/core,packages/services
             Allo@main:packages/sdk/bloom,packages/engine
             Gemies@bloom:packages/sdk/bloom
+            Clarity@main:packages/sdk/bloom
           NOTES_EN: ${{ inputs.notes-en }}
           NOTES_ES: ${{ inputs.notes-es }}
           # The first native release's "What's new" (2.3.0, dispatched by hand).
