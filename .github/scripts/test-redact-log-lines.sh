@@ -16,10 +16,13 @@ expect 'Authorization: Bearer abcdefghijklmnop.qrs' 'Authorization: Bearer [reda
 expect '{"token":"f1:APA91bHXYZabcdefghijklmnopqrstuv","userId":"u1"}' '{"token":"[redacted]","userId":"u1"}'
 expect 'push to dQw4w9WgXcQ-abcdefghijk:APA91bHabcdefghijklmnopqrstuvwxyz' 'push to [fcm-token]'
 expect 'mail ana@example.com ok' 'mail [email] ok'
-expect 'key AKIAABCDEFGHIJKLMNOP used' 'key [aws-key] used'
+# The fixtures that look like credentials are assembled here, so the secret scan never reads one in this file.
+aws_key="AKIA""ABCDEFGHIJKLMNOP"
+expect "key $aws_key used" 'key [aws-key] used'
 expect '{"apiSecret":"s3cr3t","level":"info"}' '{"apiSecret":"[redacted]","level":"info"}'
 expect 'GET /x?access_token=abc123&x=1' 'GET /x?access_token=[redacted]&x=1'
-expect 'jwt eyJhbGciOiJIUzI1.eyJzdWIiOiIxMjM0.SflKxwRJSMeKKF2QT4fw' 'jwt [jwt]'
+jwt="eyJ""hbGciOiJIUzI1.eyJzdWIiOiIxMjM0.SflKxwRJSMeKKF2QT4fw"
+expect "jwt $jwt" 'jwt [jwt]'
 expect '[Push] Disabled invalid push tokens: 1' '[Push] Disabled invalid push tokens: 1'
 expect '[Notifications] DELIVERY DECISION UNAVAILABLE: rows written' '[Notifications] DELIVERY DECISION UNAVAILABLE: rows written'
 echo "redact-log-lines: ok"
