@@ -1,0 +1,24 @@
+// Only URL classification belongs in the first load. Keep the catalog, cards and
+// recommendations in the route bundles that actually render them.
+import MentionTypes
+
+/// Whether `/watch/<id>` names a film rather than a post (shared-types' `isFilmSlug`): a film's slug is lowercase words joined by
+/// hyphens with at least one letter past `f`, so it never reads as a post's id, and never one of Watch's own pages (`/watch/films`…).
+public func isFilmSlug(_ value: String) -> Bool {
+  if value.isEmpty || value.count > 80 || RESERVED_WATCH_SLUGS.contains(value) { return false }
+  let words = (try? Regex.compile("^[a-z0-9]+(-[a-z0-9]+)*$"))?.isMatch(value) ?? false
+  let lettered = (try? Regex.compile("[g-z]"))?.isMatch(value) ?? false
+  return words && lettered
+}
+
+/// The browse pages use the whole row. Clips has its own viewer.
+public func isWatchCatalog(_ path: String) -> Bool {
+  ["/watch", "/watch/films", "/watch/documentaries", "/watch/series", "/watch/videos"].contains(path)
+}
+
+/// Only post videos publish a queue and related videos to the secondary panel.
+public func watchPlayerHasRail(_ path: String) -> Bool {
+  guard path.hasPrefix("/watch/") else { return false }
+  let parts = path.components(separatedBy: "/")
+  return parts.count >= 3 && !parts[2].isEmpty && !RESERVED_WATCH_SLUGS.contains(parts[2]) && !isFilmSlug(parts[2])
+}
