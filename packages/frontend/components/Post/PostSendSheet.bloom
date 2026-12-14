@@ -44,12 +44,15 @@ public func postShareAddress(_ post: HydratedPost) -> String {
       }),
     )
   }
-  actions.append(
-    AlloShareAction(id: "post", label: String(localized: "watch.share.post", defaultValue: "Post to Mention"), icon: .editBox, onPress: {
-      close()
-      push(href: "/compose?url=\(percentEncoded(postShareAddress(post)))")
-    }),
-  )
+  // Posting is not offered to an account that may not post (`EthosStanding`).
+  if EthosStanding.shared.canPost {
+    actions.append(
+      AlloShareAction(id: "post", label: String(localized: "watch.share.post", defaultValue: "Post to Mention"), icon: .editBox, onPress: {
+        close()
+        push(href: "/compose?url=\(percentEncoded(postShareAddress(post)))")
+      }),
+    )
+  }
   actions.append(
     AlloShareAction(id: "copy", label: String(localized: "postActions.copyLink", defaultValue: "Copy link"), icon: .linkM, onPress: {
       close()

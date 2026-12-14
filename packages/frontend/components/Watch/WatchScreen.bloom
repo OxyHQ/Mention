@@ -481,7 +481,12 @@ public struct WatchScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "watch.title", defaultValue: "Watch"))
         .presentation(.floating)
-        .toolbar(Button(String(localized: "videos.upload", defaultValue: "Upload video")).size(.compact).onPress { onUpload() })
+        // Uploading publishes a post: not offered to an account that may not post (`EthosStanding`).
+        .toolbar(Group {
+          if EthosStanding.shared.canPost {
+            Button(String(localized: "videos.upload", defaultValue: "Upload video")).size(.compact).onPress { onUpload() }
+          }
+        })
         .inPage(),
     )
     // Each tab is a page of the backend's (`watchPages.ts`): indexed, its own canonical, its intro as its description.

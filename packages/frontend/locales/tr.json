@@ -711,6 +711,11 @@
     "pending": {
       "sending": "Gönderiliyor…",
       "failed": "Gönderin gönderilemedi."
+    },
+    "ethos": {
+      "closedTitle": "Şu anda paylaşım yapamazsın",
+      "closedDesc": "Ethos değerin sıfırın altında, bu yüzden paylaşım şimdilik kapalı. Bunun bir hata olduğunu düşünüyorsan itiraz edebilirsin.",
+      "appeal": "İtiraz et"
     }
   },
   "post": {

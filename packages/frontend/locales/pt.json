@@ -718,6 +718,11 @@
     "pending": {
       "sending": "Publicando…",
       "failed": "Sua publicação não foi enviada."
+    },
+    "ethos": {
+      "closedTitle": "Não pode publicar agora",
+      "closedDesc": "O seu Ethos está abaixo de zero, por isso a publicação está fechada por agora. Se acha que é um engano, pode recorrer.",
+      "appeal": "Recorrer"
     }
   },
   "post": {

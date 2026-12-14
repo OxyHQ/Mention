@@ -244,6 +244,8 @@ public struct MentionRoot: View {
     .task(id: session.accountId ?? "") { await OxyFollows.shared.seedViewerGraph(session.account) }
     // What the post menu's rows read for the reader, once per account: their lanes ("Move to lane") and whether "Show less like this" is offered.
     .task(id: session.accountId ?? "") { await PostMenuState.shared.load(session.client(language: locale.identifier), signedIn: session.signedIn) }
+    // Whether the reader may create posts (their Ethos is not below zero), once per account: every create-post entry point asks it.
+    .task(id: session.accountId ?? "") { await EthosStanding.shared.load() }
     // The welcome gate (`WelcomeRedirectGate`): the reader's settings, once per account, and an account the server says has not been
     // through `/welcome` sent there, back to where it was going after.
     .task(id: session.accountId ?? "") { await ViewerSettings.shared.load() }

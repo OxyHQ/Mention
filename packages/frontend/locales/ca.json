@@ -718,6 +718,11 @@
     "pending": {
       "sending": "Publicant…",
       "failed": "No s'ha enviat la teva publicació."
+    },
+    "ethos": {
+      "closedTitle": "Ara no pots publicar",
+      "closedDesc": "El teu Ethos és per sota de zero, així que la publicació està tancada de moment. Si creus que és un error, pots apel·lar.",
+      "appeal": "Apel·lar"
     }
   },
   "post": {

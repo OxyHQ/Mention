@@ -485,13 +485,18 @@ public struct ClipsScreen: View {
         .scrollEdge(.none)
         .titleAlign(.center)
         .onBack(none)
+        // Uploading publishes a post: not offered to an account that may not post (`EthosStanding`).
         .toolbar(
-          Button(Icon(.video))
-          .iconOnly()
-          .style(.subtle)
-          .tint(.neutral)
-          .label(String(localized: "videos.upload", defaultValue: "Upload video"))
-          .onPress { onUpload() },
+          Group {
+            if EthosStanding.shared.canPost {
+              Button(Icon(.video))
+              .iconOnly()
+              .style(.subtle)
+              .tint(.neutral)
+              .label(String(localized: "videos.upload", defaultValue: "Upload video"))
+              .onPress { onUpload() }
+            }
+          },
         )
         .inPage(),
     )
@@ -795,7 +800,7 @@ struct ClipOverlay: View {
           // The reader's repost of the reel in front, over the author (`VideoRepostBubble`): their avatar with the repost mark, and "Add a
           // thought…" to quote it while quotes are open.
           if active && engagement.state(reel.id, "reposted", shown: reel.isReposted) {
-            ClipRepostBubble(onAddThought: (post.metadata.quotesDisabled ?? false) ? none : { push(href: "/compose/quote/\(percentEncoded(post.id))") })
+            ClipRepostBubble(onAddThought: ((post.metadata.quotesDisabled ?? false) || !EthosStanding.shared.canPost) ? none : { push(href: "/compose/quote/\(percentEncoded(post.id))") })
           }
           ClipCaption(
             reel: reel,

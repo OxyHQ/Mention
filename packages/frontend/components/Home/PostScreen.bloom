@@ -172,6 +172,8 @@ public struct PostScreen: View {
   /// replies, and while the post is read, so the pill is there from the first frame.
   func replies() -> Bool {
     if !MentionSession.shared.signedIn { return false }
+    // An account that may not post (`EthosStanding`) keeps the tabs: no reply composer.
+    if !EthosStanding.shared.canPost { return false }
     if let shown = focal { return postAcceptsReplies(shown.post.metadata) }
     return !loaded
   }

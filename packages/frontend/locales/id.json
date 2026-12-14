@@ -711,6 +711,11 @@
     "pending": {
       "sending": "Memposting…",
       "failed": "Postinganmu tidak terkirim."
+    },
+    "ethos": {
+      "closedTitle": "Saat ini kamu tidak bisa memposting",
+      "closedDesc": "Ethos kamu di bawah nol, jadi memposting ditutup untuk sementara. Jika menurutmu ini keliru, kamu bisa mengajukan banding.",
+      "appeal": "Ajukan banding"
     }
   },
   "post": {

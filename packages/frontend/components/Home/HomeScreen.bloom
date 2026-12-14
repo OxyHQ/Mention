@@ -27,6 +27,7 @@ import Interstitials
 import MentionStories
 import Post
 import Profile
+import Session
 import MentionTypes
 
 /// A tab of the strip (`HomeTabModel`): a pinned feed's key, the descriptor it reads and its label.
@@ -166,7 +167,8 @@ public struct HomeScreen: View {
     }
     // Under the strip, the compose prompt for a signed-in reader (`composeProps`: each tab's feed shows `FeedHeader` above its posts).
     let after = VStack(spacing: .none) {
-      if let me = reader {
+      // An account that may not post (`EthosStanding`: its Ethos is below zero) is not offered the prompt.
+      if let me = reader, EthosStanding.shared.canPost {
         FeedComposerPrompt(reader: me, onCompose: onCompose, onCamera: onCamera)
       }
     }

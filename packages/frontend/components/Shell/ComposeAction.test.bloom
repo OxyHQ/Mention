@@ -1,0 +1,10 @@
+// The shell's compose action is drawn for an account that may post, and gone for one that may not; a screen's own action stays.
+
+import Shell
+
+test("the bar's FAB is compose for an account that may post, and gone for one that may not unless a screen claims it") {
+  #expect(composeFabShows(canPost: true, claimedByScreen: false))
+  #expect(composeFabShows(canPost: true, claimedByScreen: true))
+  #expect(composeFabShows(canPost: false, claimedByScreen: true))
+  #expect(!composeFabShows(canPost: false, claimedByScreen: false))
+}

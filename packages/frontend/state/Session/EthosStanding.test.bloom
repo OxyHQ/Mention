@@ -1,0 +1,53 @@
+// What the app does with the server's word on posting: closed only for a negative account while scoring is on, open for every
+// other answer and for a read that fails.
+
+import Session
+
+test("only a negative account's answer closes posting, and it carries the appeal") {
+  let closed = ethosPostingAnswer(try JSON.parse("{\"scoringEnabled\":true,\"canPost\":false,\"appealUrl\":\"https://mention.org/moderation/appeals\"}"))
+  #expect(!closed.canPost)
+  #expect(closed.appealUrl == "https://mention.org/moderation/appeals")
+
+  #expect(ethosPostingAnswer(try JSON.parse("{\"scoringEnabled\":true,\"canPost\":true}")).canPost)
+  #expect(ethosPostingAnswer(try JSON.parse("{\"data\":{\"scoringEnabled\":true,\"canPost\":false}}")).canPost == false)
+}
+
+test("while scoring is off, or when the answer says nothing, posting is open") {
+  #expect(ethosPostingAnswer(try JSON.parse("{\"scoringEnabled\":false,\"canPost\":false}")).canPost)
+  #expect(ethosPostingAnswer(try JSON.parse("{}")).canPost)
+  #expect(ethosPostingAnswer(try JSON.parse("{\"canPost\":\"no\"}")).canPost)
+  #expect(ethosPostingAnswer(none).canPost)
+}
+
+@MainActor
+func standingAnswering(_ body: String?) -> EthosStanding {
+  let standing = EthosStanding()
+  standing.send = {
+    guard let text = body else { throw RuntimeError(message: "offline") }
+    return try JSON.parse(text)
+  }
+  return standing
+}
+
+test("the store closes posting on a negative answer and reopens it when the account is cleared") {
+  let standing = await standingAnswering("{\"scoringEnabled\":true,\"canPost\":false,\"appealUrl\":\"https://mention.org/a\"}")
+  #expect(standing.canPost)
+  await standing.load()
+  #expect(!standing.canPost)
+  #expect(standing.appealUrl == "https://mention.org/a")
+  standing.send = { try JSON.parse("{\"scoringEnabled\":true,\"canPost\":true}") }
+  await standing.load()
+  #expect(standing.canPost)
+  #expect(standing.appealUrl == none)
+}
+
+test("a read that fails leaves posting open, and keeps what was known") {
+  let standing = await standingAnswering(none)
+  await standing.load()
+  #expect(standing.canPost)
+  let closed = await standingAnswering("{\"scoringEnabled\":true,\"canPost\":false}")
+  await closed.load()
+  closed.send = { throw RuntimeError(message: "offline") }
+  await closed.load()
+  #expect(!closed.canPost)
+}
