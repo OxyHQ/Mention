@@ -66,6 +66,8 @@ Setup and local services: [README](./README.md) and [docs/development.md](./docs
 
 Secrets come from the environment and the deploy workflows; never print or commit `.env` files or `*_DATABASE_URL` values.
 
+A secret lives only in the environment, SSM or GitHub secrets: never in a file, script, doc, test or example (a test that needs a key-shaped value builds it at runtime). `scripts/check-secret-scan.mjs` refuses one on push and in CI, and GitHub push protection on the server; never bypass either. If one leaks, rotate it first, then clean up.
+
 ## Links
 
 Org standards: <https://github.com/OxyHQ/engineering/blob/main/AGENTS.md>. Agent team: [agent-team-workflow](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/agent-team-workflow.md).
