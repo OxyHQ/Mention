@@ -92,8 +92,8 @@ test("a card reads this session's spot before the post's own resume position") {
   #expect(await cardReads() == [30.0, none, none, none])
 }
 
-/// A client whose requests go nowhere (a closed local port): the store's reports fail quietly.
-func nowhere() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://127.0.0.1:9") ?? fatal("test URL")) }
+/// A client whose requests go nowhere (a closed port on the IPv6 loopback, refused at once on every machine): the store's reports fail quietly.
+func nowhere() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://[::1]:9") ?? fatal("test URL")) }
 
 @MainActor
 func reported() -> [Double?] {
