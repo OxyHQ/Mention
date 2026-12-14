@@ -114,3 +114,15 @@ test("people previews prefer visible names and handles over hidden matches") {
   #expect(searchPeoplePreview(users, "Food").map { $0.id } == ["exact", "name", "prefix"])
   #expect(searchPeoplePreview(users, "@food@example.org").map { $0.id } == ["exact"])
 }
+
+test("an overview is readable before people arrive and survives a profile failure") {
+  let lanes = SearchResults(hashtags: [SearchHashtag(tag: "food")], lists: [SearchList(title: "Cocina")])
+  let pending = searchPreview(lanes)
+  #expect(pending.hashtags.first?.tag == "food")
+  #expect(pending.users.isEmpty)
+  #expect(searchPreview(lanes, people: none) == pending)
+  let complete = searchPreview(lanes, people: [SearchUser(id: "chef")])
+  #expect(complete.users.first?.id == "chef")
+  #expect(complete.lists.first?.title == "Cocina")
+  #expect(complete.hashtags == pending.hashtags)
+}
