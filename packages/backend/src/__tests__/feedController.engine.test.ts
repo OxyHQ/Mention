@@ -778,6 +778,29 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       expect(settle).toHaveBeenCalledWith(expect.objectContaining({ page: expect.any(Object) }));
     });
 
+    it('preserves the last usable topic head across an empty refresh without extending its expiry', async () => {
+      const topic = { query: { descriptor: 'topic|physics' }, user: undefined } as never;
+      anonCache.read.mockResolvedValueOnce({ freshness: 'stale', page: stale });
+      engineRun.mockResolvedValueOnce({ slices: [], items: [], hasMore: false, totalCount: 0 });
+      const res = makeRes();
+      await mtnFeedController.getFeed(topic, res as never);
+      expect(res.body).toEqual({ success: true, data: stale });
+      expect(res.sent).toBe(1);
+      expect(engineRun).toHaveBeenCalledOnce();
+      expect(anonCache.write).not.toHaveBeenCalled();
+    });
+
+    it('keeps a cold empty topic page only for the short retry interval', async () => {
+      const topic = { query: { descriptor: 'topic|physics' }, user: undefined } as never;
+      anonCache.read.mockResolvedValueOnce(null);
+      engineRun.mockResolvedValueOnce({ slices: [], items: [], hasMore: false, totalCount: 0 });
+      await mtnFeedController.getFeed(topic, makeRes() as never);
+      expect(anonCache.write).toHaveBeenCalledWith('anon-key', expect.anything(), {
+        degraded: false,
+        keepSeconds: 15,
+      });
+    });
+
     it('does not build a second copy while another request is refreshing', async () => {
       anonCache.read.mockResolvedValueOnce({ freshness: 'stale', page: stale });
       anonCache.claimBuild.mockReturnValueOnce({

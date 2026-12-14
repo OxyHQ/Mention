@@ -80,7 +80,11 @@ import { distinctRemoteActorUris } from '../../db/federation/followRepository';
 import { feedSeenPostsService } from '../../services/feed/FeedSeenPostsService';
 import { publicPageIds, rememberPublicPage } from '../feed/recommendation/pageOverlap';
 import { anonFeedCache, type AnonFeedEntry } from '../../services/feed/anonFeedCache';
-import { anonFreshMsFor, anonKeepSecondsFor } from '../../services/feed/anonFeedFreshness';
+import {
+  anonFreshMsFor,
+  anonKeepSecondsFor,
+  isCatalogueTopicHead,
+} from '../../services/feed/anonFeedFreshness';
 import { hasUnresolvedAuthor } from '../../services/feed/revalidateAnonymousFeed';
 import {
   captureHydrationRevisions,
@@ -420,6 +424,7 @@ class MtnFeedController {
     // True once a stale anonymous page has been sent: the rest of the handler is
     // then a background refresh of the cache and must not answer a second time.
     let servedStale = false;
+    let servedTopicPosts = false;
     const reply = (status: number, body: Record<string, unknown>) => {
       if (!res.headersSent) res.status(status).json(body);
     };
@@ -542,6 +547,7 @@ class MtnFeedController {
         if (stale) {
           res.json({ success: true, data: stale });
           servedStale = true;
+          servedTopicPosts = isCatalogueTopicHead(descriptor, cursor) && stale.items.length > 0;
         }
         const build = anonFeedCache.claimBuild(anonCacheKey);
         if (build.role === 'join' && servedStale) {
@@ -929,7 +935,11 @@ class MtnFeedController {
       // resort, unless a clean one is already kept. While Oxy was unwell most
       // builds came out like this, nothing was ever kept, and every anonymous
       // reader waited for a build of their own.
-      if (anonCacheKey && !response.pending && !crawlerEmptyProfile) {
+      // A cold scan returning no hits must not erase a usable, reauthorized
+      // topic page. Leave its original expiry alone. A later refresh may
+      // recover and the next read will check edits and removals again.
+      const emptyTopicRefresh = servedTopicPosts && response.items.length === 0;
+      if (anonCacheKey && !response.pending && !crawlerEmptyProfile && !emptyTopicRefresh) {
         const entry: AnonFeedEntry = {
           page: response,
           revisions: hydrationRevisions?.revisions ?? {},
@@ -943,7 +953,7 @@ class MtnFeedController {
         anonFeedCache
           .write(anonCacheKey, entry, {
             degraded,
-            keepSeconds: anonKeepSecondsFor(descriptor, cursor),
+            keepSeconds: anonKeepSecondsFor(descriptor, cursor, response.items.length),
           })
           .catch((error) => {
             logger.warn('[MtnFeedController] Anonymous feed cache write failed', error);

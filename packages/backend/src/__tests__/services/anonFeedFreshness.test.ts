@@ -33,6 +33,14 @@ describe('anonKeepSecondsFor', () => {
     expect(anonKeepSecondsFor('explore', 'cursor-1')).toBe(ANON_KEEP_SECONDS);
   });
 
+  it('keeps results for catalogue heads only and retries empty scans promptly', () => {
+    expect(anonKeepSecondsFor('topic|biology', undefined, 2)).toBe(3600);
+    expect(anonFreshMsFor('topic|biology')).toBe(ANON_FRESH_MS);
+    expect(anonKeepSecondsFor('topic|physics', undefined, 0)).toBe(15);
+    expect(anonKeepSecondsFor('topic|biology', 'cursor', 2)).toBe(ANON_KEEP_SECONDS);
+    expect(anonKeepSecondsFor('topic|some-new-tag', undefined, 2)).toBe(ANON_KEEP_SECONDS);
+  });
+
   it('keeps every other page the default time, still far longer than it is fresh', () => {
     for (const descriptor of ['for_you', 'media', 'videos', 'author|u1', 'hashtag|news']) {
       expect(anonKeepSecondsFor(descriptor, undefined)).toBe(ANON_KEEP_SECONDS);
