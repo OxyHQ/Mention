@@ -307,8 +307,9 @@ and stateless continuations keep their own ordering.
 **Page variety** applies to signed-out pages, popular-fallback pages, Explore and Trending.
 Personalized Home and Popular with Friends also apply it in ranked sessions when the reader allows diversity.
 The reader's chosen authors are exempt from the caps. The engine considers up to 16 adjacent slices to break
-runs of authors, topics, replies and networks. It remembers the last four mix keys in the ranked session, without
-storing post text. Following uses this ordering only in relevance mode. Mutuals and Friends of Friends spread
+runs of authors, topics, stories, replies and networks. Ranked sessions remember eight mix keys. To space
+coverage of one event, the engine compares a short digest of its story key with the last four entries.
+The history contains no post text. Following uses this ordering only in relevance mode. Mutuals and Friends of Friends spread
 authors inside the existing chronological page, preserving its watermark, thread boundaries and membership.
 
 The selection rules live in [pageVariety.ts](../packages/backend/src/mtn/feed/recommendation/pageVariety.ts).

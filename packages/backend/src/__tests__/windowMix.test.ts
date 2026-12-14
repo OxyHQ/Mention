@@ -1,7 +1,9 @@
+import type { CandidatePost } from '../mtn/feed/engine/types';
 import { expect, it } from 'bun:test';
 import {
   spaceSocialPage,
   mixWindow,
+  mixKey,
   originOf,
   type MixKey,
 } from '../mtn/feed/recommendation/windowMix';
@@ -69,4 +71,18 @@ it('breaks a repeated topic across pages even when the last four items look vari
   ].map((topic) => ({ topic }));
   const next = [{ topic: 'science' }, { topic: 'technology' }];
   expect(mix(next, previous)).toEqual([next[1], next[0]]);
+});
+
+it('spaces coverage of the same event across accounts and page boundaries without storing text', () => {
+  const key = (author: string, text: string) =>
+    mixKey({ oxyUserId: author, _recommendationText: text } as CandidatePost, false);
+  const a = key('one', 'Hoy en Puerto Blanco se anuncia el nuevo parque');
+  const b = key('two', 'Se inaugura el parque de Puerto Blanco');
+  const c = key('three', 'Noticias desde Monte Verde');
+  expect(a.story).toBeTruthy();
+  expect(a.story).toEqual(b.story);
+  expect(JSON.stringify(a).toLowerCase()).not.toContain('puerto');
+  expect(mix([a, b, c])).toEqual([a, c, b]);
+  expect(mix([b, c], [a])).toEqual([c, b]);
+  expect(mix([a, b])).toEqual([a, b]);
 });

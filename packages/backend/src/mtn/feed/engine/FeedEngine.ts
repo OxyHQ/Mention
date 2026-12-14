@@ -60,6 +60,7 @@ import {
   recordRecommendationHeld,
   recordRecommendationRejected,
 } from '../feedMetrics';
+import { hasVideoReserve } from './videoReserve';
 import { deferOverlap } from '../recommendation/pageOverlap';
 import { recommendationExclusion } from '../recommendation/exclusions';
 import { usesFriendEngagement } from '../definitions/socialInputs';
@@ -71,6 +72,7 @@ import {
   varietyUnitOf,
 } from '../recommendation/policy';
 import {
+  originOf,
   spaceSocialPage,
   mixWindow,
   mixKey,
@@ -983,6 +985,16 @@ export class FeedEngine {
     // the same authors. Give it another page of alternatives in this read.
     const pages = !cursor && ctx.viewerBaseLanguages?.length && ctx.seenPostIdsPrefetch ? 3 : 2;
     for (let scan = 0; scan < 2 && candidates.length < target; scan += 1) {
+      // A video session can carry a full screening reserve from its
+      // previous page. Skip only speculative refills, leaving the source
+      // cursor intact so older videos stay reachable on the next page.
+      if (
+        scan > 0 &&
+        definition.id === 'videos' &&
+        state.phase === 'ranked' &&
+        hasVideoReserve(candidates, limit)
+      )
+        break;
       if (exhausted()) {
         if (
           candidates.length ||
@@ -1130,10 +1142,13 @@ export class FeedEngine {
     if (chosen && (variedPage || shouldMix)) {
       const varied = selectVaried(
         ordered,
-        (slice) => ({
-          ...this.sliceVarietyUnit(slice, byId, chosen),
-          source: shouldMix ? keyOf(slice).source : undefined,
-        }),
+        (slice) => {
+          const anchor = shouldMix && anchorOf(slice);
+          return {
+            ...this.sliceVarietyUnit(slice, byId, chosen),
+            source: anchor ? originOf(anchor) : undefined,
+          };
+        },
         limit,
         !ctx.currentUserId,
       );
@@ -1625,11 +1640,23 @@ export class FeedEngine {
     const windowedSlices = exec.orientationMix
       ? interleaveOrientations(rawSlices.slice(0, limit), sliceOrientation)
       : rawSlices.slice(0, limit);
+    let window = windowedSlices;
+    if (exec.mixWindow && !ctx.currentUserId && canVaryRecommendations(definition, ctx)) {
+      const byId = new Map(deduped.map((post) => [post.id, post as unknown as CandidatePost]));
+      window = mixWindow(
+        windowedSlices,
+        (slice) => {
+          const anchor = byId.get(sliceCursorAnchor(slice)?.id ?? '');
+          return anchor ? mixKey(anchor, false) : { author: sliceAuthorKey(slice) };
+        },
+        limit,
+      );
+    }
     // The reader's own knob from `/settings/feed`, which nothing read until now:
     // it is validated and clamped to 1..10 on write and stored in its own column,
     // and `diversifyByAuthor` had no parameter it could reach. `undefined` leaves
     // the reranker at its default of 1, i.e. no two adjacent same-author slices.
-    const diversifiedSlices = diversifyByAuthor(windowedSlices, sliceAuthorKey, {
+    const diversifiedSlices = diversifyByAuthor(window, sliceAuthorKey, {
       ...(ctx.feedSettings?.diversity?.maxConsecutiveSameAuthor === undefined
         ? {}
         : { maxConsecutive: ctx.feedSettings.diversity.maxConsecutiveSameAuthor }),
@@ -2087,7 +2114,11 @@ export class FeedEngine {
         )
       : undefined;
     // Spacing only: the page is the same set, with an author's posts apart.
-    const spaced = variety ? diversifyByAuthor(page, (post) => post.oxyUserId ?? undefined) : page;
+    const mixed =
+      variety && exec.mixWindow && !ctx.currentUserId
+        ? mixWindow(page, (post) => mixKey(post, false), limit)
+        : page;
+    const spaced = variety ? diversifyByAuthor(mixed, (post) => post.oxyUserId ?? undefined) : page;
     // This path pages on the source's keyset, so what the reader wants less of
     // moves to the end of ITS page: held back, it would fall behind the cursor.
     const lowered = new Set(

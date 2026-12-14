@@ -180,6 +180,8 @@ it('uses the body on anonymous pages and separates electoral appeals from sporti
     'El periodismo debe ser antifascista',
     'Cuenta atrás para el recuento de votos',
     'Election results and transfer of power',
+    'Las negociaciones de paz y el alto el fuego',
+    'Reunión del Consejo de Seguridad de la ONU',
     'Fue una figura política de gran altura',
     'El legado de un gran demócrata y servidor público',
   ]) {
@@ -191,6 +193,7 @@ it('uses the body on anonymous pages and separates electoral appeals from sporti
     'Gol en el descuento en LaLiga',
     'Esta noche Euroliga',
     'Duelo de tenistas en Roland Garros',
+    'La selección de Israel juega un partido de fútbol',
   ]) {
     const item = { ...post(0, 0), _recommendationText: body };
     expect(varietyUnitOf([item], item, () => false).topic).toBe('sports');
