@@ -139,10 +139,15 @@ jobs:
           OPERATOR_ID: ${{ inputs.operator_oxy_user_id }}
         run: |
           set -euo pipefail
-          # The script must be in the image that is live, or there is nothing to run.
+          # The live image must run THIS commit's script: an older one would call Allo the old way
+          # (or not at all). The checkout's depth reaches the deployed commit only by fetching it.
           git fetch --force --no-tags origin '+refs/tags/deployed/backend:refs/tags/deployed/backend'
           git cat-file -e "refs/tags/deployed/backend^{commit}:packages/backend/src/scripts/moveChannelToAllo.ts" \
             || { echo '::error::The deployed backend does not have moveChannelToAllo yet; wait for the deploy.'; exit 1; }
+          deployed_script="$(git rev-parse "refs/tags/deployed/backend^{commit}:packages/backend/src/scripts/moveChannelToAllo.ts")"
+          this_script="$(git rev-parse "$DEPLOY_SHA:packages/backend/src/scripts/moveChannelToAllo.ts")"
+          [[ "$deployed_script" == "$this_script" ]] \
+            || { echo '::error::The deployed backend runs another version of moveChannelToAllo than this commit; wait for the deploy.'; exit 1; }
 
           service_json="$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
             --query 'services[0]' --output json)"
