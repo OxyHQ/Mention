@@ -15,15 +15,14 @@ import { fileURLToPath } from 'node:url';
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const validator = resolve(repositoryRoot, 'scripts/validate-bun-pins.mjs');
 
-const PIN = '1.4.4';
+const PIN = '1.4.5';
 const manifest = (packageManager = `bun@${PIN}`) =>
   `${JSON.stringify({ name: 'fixture', private: true, packageManager }, null, 2)}\n`;
 const dockerfile = (first = `oven/bun:${PIN}-alpine`, second = `oven/bun:${PIN}-alpine`) =>
   `# syntax=docker/dockerfile:1.7\nFROM ${first} AS manifests\nRUN bun install --frozen-lockfile\nFROM manifests AS builder\nFROM ${second} AS runtime\n`;
-// biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not a JS template.
-const ENV_STEP = 'bun-version: ${{ env.BUN_VERSION }}';
-const workflow = ({ env = `'${PIN}'`, step = ENV_STEP } = {}) =>
-  `name: CI\non: push\nenv:\n  BUN_VERSION: ${env}\njobs:\n  quality:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2\n        with:\n          ${step}\n`;
+const FILE_STEP = 'bun-version-file: package.json';
+const workflow = ({ checkout = '', step = FILE_STEP } = {}) =>
+  `name: CI\non: push\njobs:\n  quality:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7\n${checkout}      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2\n        with:\n          ${step}\n`;
 
 const base = () => ({
   'package.json': manifest(),
@@ -62,7 +61,17 @@ const cases = [
       'packages/backend/Dockerfile': dockerfile(undefined, 'oven/bun:1.4.2-alpine'),
     },
     pass: false,
-    expect: 'packages/backend/Dockerfile:5 uses oven/bun:1.4.2-alpine',
+    expect: 'every oven/bun stage must name the same one',
+  },
+  {
+    name: 'an image newer than packageManager fails',
+    files: {
+      ...base(),
+      'packages/backend/Dockerfile': dockerfile('oven/bun:1.4.9-alpine', 'oven/bun:1.4.9-alpine'),
+      'packages/mcp/Dockerfile': dockerfile('oven/bun:1.4.9-slim', 'oven/bun:1.4.9-slim'),
+    },
+    pass: false,
+    expect: 'packages/backend/Dockerfile:2 uses oven/bun:1.4.9-alpine',
   },
   {
     name: 'a stage behind --platform is still read',
@@ -97,39 +106,71 @@ const cases = [
     pass: true,
   },
   {
-    name: 'packageManager moving without the images fails',
-    files: { ...base(), 'package.json': manifest('bun@1.4.5') },
-    pass: false,
-    expect: 'package.json pins bun@1.4.5',
+    name: 'images a patch behind packageManager stay legal (moving them is a deploy change)',
+    files: { ...base(), 'package.json': manifest('bun@1.4.6') },
+    pass: true,
   },
   {
-    name: 'a workflow BUN_VERSION on another bun fails',
-    files: { ...base(), '.github/workflows/ci.yml': workflow({ env: "'1.4.2'" }) },
+    name: 'packageManager moving to another minor without the images fails',
+    files: { ...base(), 'package.json': manifest('bun@1.5.0') },
     pass: false,
-    expect: "sets BUN_VERSION '1.4.2'",
+    expect: 'package.json pins bun@1.5.0',
   },
   {
-    name: 'a literal setup-bun version on another bun fails',
+    name: 'a literal setup-bun version fails, even the pinned one',
     files: {
       ...base(),
-      '.github/workflows/deploy.yml': workflow({ step: 'bun-version: "1.4.2"' }),
+      '.github/workflows/deploy.yml': workflow({ step: `bun-version: "${PIN}"` }),
     },
     pass: false,
-    expect: "deploy.yml job quality step 1 (setup-bun) installs bun '1.4.2'",
+    expect: `deploy.yml job quality step 2 (setup-bun) names bun-version '${PIN}'`,
+  },
+  {
+    name: 'an env setup-bun version fails',
+    files: {
+      ...base(),
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not a JS template.
+      '.github/workflows/deploy.yml': workflow({ step: 'bun-version: ${{ env.BUN_VERSION }}' }),
+    },
+    pass: false,
+    expect: 'names bun-version',
   },
   {
     name: 'a setup-bun with no version fails',
     files: { ...base(), '.github/workflows/deploy.yml': workflow({ step: 'no-cache: true' }) },
     pass: false,
-    expect: 'names no bun-version',
+    expect: 'names no bun-version-file',
   },
   {
-    name: 'reading package.json is a pin, not a copy',
+    name: "a version file that is not this checkout's package.json fails",
     files: {
       ...base(),
-      '.github/workflows/deploy.yml': workflow({ step: 'bun-version-file: package.json' }),
+      '.github/workflows/deploy.yml': workflow({ step: 'bun-version-file: .bun-version' }),
+    },
+    pass: false,
+    expect: "reads bun-version-file '.bun-version'",
+  },
+  {
+    name: 'a checkout under a path reads package.json under that path',
+    files: {
+      ...base(),
+      '.github/workflows/deploy.yml': workflow({
+        checkout: '        with:\n          path: Mention/app\n',
+        step: 'bun-version-file: Mention/app/package.json',
+      }),
     },
     pass: true,
+  },
+  {
+    name: 'a checkout under a path does not read the root package.json',
+    files: {
+      ...base(),
+      '.github/workflows/deploy.yml': workflow({
+        checkout: '        with:\n          path: Mention/app\n',
+      }),
+    },
+    pass: false,
+    expect: "reads bun-version-file 'package.json'",
   },
   {
     name: 'a missing packageManager fails instead of passing vacuously',

@@ -1,14 +1,17 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
-  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true, "defaultBranch": "main" },
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  // The shared Oxy base (oxy docs/engineering/lint-and-format.md); only this
+  // repository's exceptions below.
+  "extends": ["@oxy.so/doctor/biome"],
   "files": {
-    "ignoreUnknown": true,
+    // The base's list restated (arrays replace), without its leading "**": Biome 2.6
+    // refuses a second catch-all over an extended one (noBiomeFirstException).
     "includes": [
-      "**",
       "!**/node_modules",
       "!.worktrees",
       "!**/dist",
       "!**/coverage",
+      "!**/.expo",
       "!**/.next",
       "!**/drizzle/meta",
       "!**/*.generated.*",
@@ -26,31 +29,10 @@
       "!.mcp.json"
     ]
   },
-  "formatter": {
-    "enabled": true,
-    "indentStyle": "space",
-    "indentWidth": 2,
-    "lineWidth": 100,
-    "lineEnding": "lf"
-  },
-  "javascript": {
-    "formatter": {
-      "quoteStyle": "single",
-      "jsxQuoteStyle": "double",
-      "semicolons": "always",
-      "trailingCommas": "all",
-      "arrowParentheses": "always",
-      "bracketSpacing": true
-    }
-  },
-  "json": { "formatter": { "trailingCommas": "none" } },
   "yaml": { "formatter": { "quoteStyle": "single" } },
   "css": { "parser": { "tailwindDirectives": true } },
-  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "off" } } },
   "linter": {
-    "enabled": true,
     "rules": {
-      "preset": "recommended",
       // Ported from eslint-config-expo, where these were errors. Pinned to
       // error so a later preset change cannot quietly soften them.
       "correctness": {

@@ -4,7 +4,7 @@
   "description": "Mention frontend, backend, shared contracts, and MCP server",
   "license": "LicenseRef-Breathe-1.0",
   "private": true,
-  "packageManager": "bun@1.4.4",
+  "packageManager": "bun@1.4.5",
   "workspaces": {
     "packages": [
       "packages/*"
@@ -41,9 +41,9 @@
     "doctor": "bun ./scripts/doctor.mjs",
     "doctor:oxy": "oxy-doctor --ci",
     "doctor:i18n": "oxy-doctor-i18n --ci",
-    "check": "bun run check:workspace && bun run build && bun run check:types",
+    "check": "bun run doctor:oxy && bun run doctor:i18n && bun run lint && bun run check:workspace && bun run build && bun run typecheck && bun run test",
     "check:workspace": "bun run --parallel doctor validate:workflows validate:lockfile validate:i18n validate:suite-collection validate:id-shape validate:license validate:architecture-boundaries validate:inference-boundary validate:commerce-boundary validate:source-rules validate:frontend-session validate:frontend-links validate:bun-pins validate:worker-targets audit:security",
-    "check:types": "bun run --parallel lint:shared-types lint:backend lint:mcp",
+    "typecheck": "bun run --parallel typecheck:shared-types typecheck:backend typecheck:mcp",
     "test": "bun run --parallel test:shared-types test:backend test:mcp",
     "test:shared-types": "bun run --cwd packages/shared-types test",
     "test:backend": "bun run --cwd packages/backend test",
@@ -63,12 +63,12 @@
     "validate:bun-pins": "bun ./scripts/validate-bun-pins.mjs && bun ./scripts/test-validate-bun-pins.mjs",
     "validate:suite-collection": "bun ./scripts/test-validate-suite-collection.mjs",
     "check:suite-collection": "bun ./scripts/validate-suite-collection.mjs",
-    "lint": "biome check . && bun run --parallel lint:shared-types lint:backend lint:mcp",
+    "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
-    "lint:shared-types": "bun run --cwd packages/shared-types lint",
-    "lint:backend": "bun run --cwd packages/backend lint",
-    "lint:mcp": "bun run --cwd packages/mcp lint",
+    "typecheck:shared-types": "bun run --cwd packages/shared-types lint",
+    "typecheck:backend": "bun run --cwd packages/backend lint",
+    "typecheck:mcp": "bun run --cwd packages/mcp lint",
     "clean": "bun run clean:artifacts && bun run clean:deps",
     "clean:artifacts": "bun run --filter '*' clean",
     "clean:deps": "rm -rf node_modules packages/*/node_modules",
@@ -82,8 +82,8 @@
     "build:publishing": "bun run --cwd packages/sdk build"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@oxy.so/doctor": "1.10.1",
+    "@biomejs/biome": "2.6.11",
+    "@oxy.so/doctor": "1.11.0",
     "@types/node": "catalog:",
     "semver": "^7.8.6",
     "typescript": "catalog:",

@@ -6,13 +6,18 @@ Cross-platform social app (iOS, Android, web) with ActivityPub federation, built
 
 Run from the repo root with Bun (the version pinned in `packageManager`).
 
+| Command             | Does                                                                    |
+| ------------------- | ----------------------------------------------------------------------- |
+| `bun run lint`      | Read-only style and lint checks.                                        |
+| `bun run format`    | Writes formatting.                                                      |
+| `bun run typecheck` | Type checks.                                                            |
+| `bun run test`      | Tests.                                                                  |
+| `bun run check`     | What CI runs: lint, typecheck and test together, never modifying files. |
+
 ```bash
 bun install                 # postinstall builds shared-types and the publishing SDK
 bun run dev                 # all workspaces; dev:backend / dev:mcp for one
 bun run build               # shared-types + backend + mcp
-bun run test                # shared-types, backend, mcp suites
-bun run lint                # Biome + per-package lint; lint:fix / format to apply
-bun run check               # CI's workspace gates + build + typecheck
 ```
 
 Setup and local services: [README](./README.md) and [docs/development.md](./docs/development.md).
@@ -55,7 +60,7 @@ Setup and local services: [README](./README.md) and [docs/development.md](./docs
 - The app builds (CI, the web deploy, the Android build and release, the pre-push check) against one Bloom commit, `packages/frontend/bloom.pin`, never Bloom's moving `main`. Bloom's `main` reaches Mention only through the `bloom-pin/main` pull request (`.github/workflows/bloom-pin.yml` calls oxy's): CI runs on it, a migration the new Bloom needs is pushed to it, and mention.org changes only when it merges. It merges by itself only when no Bloom changelog fragment in it says `existing: changed`; otherwise a person checks each change's `opt-in` and merges it. Why: Bloom #2066 changed the existing bottom bar in place and mention.org's mobile bar broke with no Mention change ([the Bloom pin](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/build-and-deploy.md#the-bloom-pin)).
 - When the push reaches the Android app, the hook adds `--android` (`bloom build android --check-only`). Every repo's Android compile on this machine (this one, Gemies' and Bloom's `compile-apps.sh`) takes one lock, `.android-build/android-check.lock` (pid inside, a dead holder reaped), and builds in a kept tree (`.android-build/android-check/Mention`) on one warm Gradle daemon with a fixed Gradle heap (`ANDROID_CHECK_GRADLE_HEAP` 4g) and the Kotlin daemon's arguments from the generated project (heap and 8 MB stack, one source); a queued push waits, and after `ANDROID_CHECK_LOCK_WAIT` minutes (45) it fails saying who holds the lock. Never skip it with `--no-verify` or kill another agent's daemon. Why: concurrent compiles in one shared Kotlin daemon died with `GC overhead limit exceeded` and blocked every push for an hour.
 - The dev server on 4350 (this app, from `.worktrees/bloom-migration-next-line/packages/frontend`) and Gemies' on 4317 are rebuilt and restarted only by Bloom's `scripts/rebuild-shared-binary.sh`, which the mirror updater runs when Bloom or an app tree moved: under a machine-wide lock it refuses an edited mirror and a downgrade, builds the binary from the Bloom mirror with a stamp (commit, time) and restarts exactly one server per port. Never start `bloom dev web` on those ports by hand or from another binary. Why: servers restarted with old binaries served old runtime code (an outdated `Bloom:floating.ts`).
-- Done means `bun run lint` and `bun run check` pass and the tests for the changed behaviour exist.
+- Done means `bun run check` passes and the tests for the changed behaviour exist.
 - CI runs only on PRs based on `main`; test a stack locally before retargeting.
 
 ## Pull requests

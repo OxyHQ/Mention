@@ -49,7 +49,6 @@ permissions:
   contents: read
 
 env:
-  BUN_VERSION: '1.4.4'
   DEPLOY_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
   # The compiler's pinned toolchain, as Bloom's own CI pins it (language-compiler-binaries.yml).
   RUST_TOOLCHAIN: 1.99.0
@@ -223,7 +222,7 @@ jobs:
           } >>"$GITHUB_STEP_SUMMARY"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: ${{ env.BUN_VERSION }}
+          bun-version-file: Mention/.worktrees/app/package.json
       # The compiler binaries of this exact Bloom commit (the same cache key as android-kotlin-bloom.yml's); a hit skips cargo.
       - name: Restore the compiler of this Bloom commit
         id: bloom-bin
