@@ -209,6 +209,13 @@ describe('mapProfileOg', () => {
     expect(mapProfileOg({ username: 'nate' })?.title).toBe('@nate on Mention');
   });
 
+  it('writes the canonical URL and every handle in the page lowercase', () => {
+    const og = mapProfileOg({ username: 'Elixyr' });
+    expect(og?.url).toBe('https://mention.earth/@elixyr');
+    expect(og?.title).toBe('@elixyr on Mention');
+    expect(JSON.stringify(og?.jsonLd)).not.toContain('Elixyr');
+  });
+
   it('proxies an absolute avatar URL and resolves a bare file id via the CDN helper', () => {
     // It used to pass the absolute URL through, and an absolute avatar is what a
     // FEDERATED account has — so the card told every crawler, Slack and WhatsApp

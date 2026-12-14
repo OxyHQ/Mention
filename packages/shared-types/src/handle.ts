@@ -25,12 +25,9 @@ export function stripHandlePrefix(handle: string): string {
 }
 
 /**
- * The case-insensitive comparison key for a handle: {@link stripHandlePrefix}
- * lowercased. `'@Alice'`, `'alice'` and `' @ALICE'` share one key.
- *
- * Only for equality and cache keys — handles are matched case-insensitively,
- * but they are displayed as their owner spelled them, so never show or route
- * by this value.
+ * The handle as a username is spelled: {@link stripHandlePrefix} lowercased.
+ * `'@Alice'`, `'alice'` and `' @ALICE'` share one key. Every username is
+ * lowercase, so this is what a typed or linked handle is looked up by.
  */
 export function handleKey(handle: string): string {
   return stripHandlePrefix(handle).toLowerCase();

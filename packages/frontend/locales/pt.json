@@ -2730,7 +2730,7 @@
     "createTitle": "Criar um canal",
     "created": "Canal criado",
     "creating": "A criar…",
-    "handleInvalid": "3–30 caracteres: letras, números, _ ou -",
+    "handleInvalid": "3–30 caracteres: letras minúsculas, números, _ ou -",
     "handleLabel": "Nome de utilizador do canal",
     "handlePlaceholder": "nome de utilizador",
     "none": "Ainda não geres nenhum canal.",

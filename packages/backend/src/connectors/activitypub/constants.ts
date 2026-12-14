@@ -1,5 +1,10 @@
 import type { User } from '@oxy.so/core';
-import { canonicalFederationHost, createDomainPolicy, createUrlBuilders } from '@oxy.so/federation';
+import {
+  canonicalFederationHost,
+  createDomainPolicy,
+  createUrlBuilders,
+  normalizeActorUsername,
+} from '@oxy.so/federation';
 import { config } from '../../config';
 import { canonicalHost } from '../../utils/federation/canonicalHost';
 import { logger } from '../../utils/logger';
@@ -120,9 +125,11 @@ export const USER_AGENT = `Mention/${FEDERATION_DOMAIN} (ActivityPub)`;
 
 /**
  * Resolve an Oxy user by username (tries getUserByUsername, falls back to searchUsers).
- * Returns the user object or null.
+ * Returns the user object or null. Usernames are lowercase, so Oxy is asked for
+ * the lowercase name however the caller's source spelled it.
  */
-export async function resolveOxyUser(username: string): Promise<User | null> {
+export async function resolveOxyUser(rawUsername: string): Promise<User | null> {
+  const username = normalizeActorUsername(rawUsername);
   // Service-authed Oxy client — the process-wide request-auth client is
   // unauthenticated and reserved for validating incoming request tokens
   // (`oxy.auth()`), so resolving a profile on it returns nothing.
@@ -135,9 +142,8 @@ export async function resolveOxyUser(username: string): Promise<User | null> {
       const response = await oxy.users.search(username);
       const results = Array.isArray(response) ? response : response?.data;
       return (
-        results?.find?.(
-          (u: { username?: string }) => u.username?.toLowerCase() === username.toLowerCase(),
-        ) || null
+        results?.find?.((u: { username?: string }) => u.username?.toLowerCase() === username) ||
+        null
       );
     } catch (searchErr) {
       logger.warn('[Federation] Oxy user resolution failed', searchErr);

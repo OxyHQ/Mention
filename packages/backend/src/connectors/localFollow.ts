@@ -89,7 +89,7 @@ export async function resolveLocalFollowTarget(
   ref: LocalFollowRef,
 ): Promise<LocalFollowTarget | null> {
   const oxy = getServiceOxyClient();
-  const username = ref.kind === 'username' ? ref.username : ref.value;
+  const username = (ref.kind === 'username' ? ref.username : ref.value).toLowerCase();
   const byUsername = await lookup(() => oxy.users.byUsername(username, { cache: false }));
   if (byUsername || ref.kind === 'username') return byUsername;
   return lookup(() => oxy.users.get(ref.value));

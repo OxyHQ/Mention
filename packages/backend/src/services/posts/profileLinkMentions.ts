@@ -409,8 +409,8 @@ function handleCacheKey(username: string): string {
 async function resolveHandleIdentities(
   entities: readonly TextEntity[],
 ): Promise<Map<string, string>> {
-  /** lower-cased username → the spelling to ask Oxy for, and the handles naming it. */
-  const local = new Map<string, { spelling: string; keys: string[] }>();
+  /** lower-cased username → the handles naming it. */
+  const local = new Map<string, string[]>();
   /** normalized acct → the handles naming it. */
   const remote = new Map<string, string[]>();
 
@@ -431,17 +431,15 @@ async function resolveHandleIdentities(
     }
     if (username) {
       const lower = username.toLowerCase();
-      const entry = local.get(lower);
-      if (entry) entry.keys.push(key);
-      else local.set(lower, { spelling: username, keys: [key] });
+      local.set(lower, [...(local.get(lower) ?? []), key]);
     }
   }
 
   const resolved = new Map<string, string>();
   await Promise.all([
-    resolveLocalUsernames(local).then((ids) => {
+    resolveLocalUsernames([...local.keys()]).then((ids) => {
       for (const [lower, id] of ids) {
-        for (const key of local.get(lower)?.keys ?? []) resolved.set(key, id);
+        for (const key of local.get(lower) ?? []) resolved.set(key, id);
       }
     }),
     (async () => {
@@ -462,13 +460,10 @@ async function resolveHandleIdentities(
 }
 
 /** `lower-cased username → Oxy id` for the local handles that resolved. */
-async function resolveLocalUsernames(
-  local: ReadonlyMap<string, { spelling: string }>,
-): Promise<Map<string, string>> {
+async function resolveLocalUsernames(names: readonly string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  if (local.size === 0) return out;
+  if (names.length === 0) return out;
 
-  const names = [...local.keys()];
   const cached = await handleCache.getMany<{ id: string | null }>(names.map(handleCacheKey));
   const misses: string[] = [];
   names.forEach((name, i) => {
@@ -483,7 +478,7 @@ async function resolveLocalUsernames(
   await Promise.all(
     misses.map(async (name) => {
       try {
-        const user = await resolveOxyUser(local.get(name)?.spelling ?? name);
+        const user = await resolveOxyUser(name);
         const id = user ? String(user._id ?? user.id ?? '') : '';
         if (id) {
           out.set(name, id);

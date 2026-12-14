@@ -2,13 +2,16 @@ import Core
 import OperatedAccounts
 import SettingsAPI
 
-test("a handle is 3 to 30 ASCII letters, digits, _ or -, as Oxy's username rule") {
+test("a handle is 3 to 30 lowercase ASCII letters, digits, _ or -, as Oxy's username rule") {
   #expect(operatedHandleValid("news") == true)
   #expect(operatedHandleValid("  news_2-b  ") == true)
   #expect(operatedHandleValid("ab") == false)
   #expect(operatedHandleValid("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa") == false)
   #expect(operatedHandleValid("noticias.es") == false)
   #expect(operatedHandleValid("café") == false)
+  #expect(operatedHandleValid("News") == false)
+  #expect(operatedHandleError("News") == true)
+  #expect(operatedCanCreate(handle: "News", title: "The News") == false)
   #expect(operatedHandleError("") == false)
   #expect(operatedHandleError("ab") == true)
   #expect(operatedCanCreate(handle: "news", title: " ") == false)
@@ -26,7 +29,7 @@ test("creating a channel is POST /accounts with the kind, the handle and the tit
 }
 
 test("the created account's handle, else the one typed; and its page at /@<handle>") {
-  #expect(operatedCreatedHandle(try JSON.parse("{\"account\":{\"accountId\":\"c1\",\"account\":{\"username\":\"News\"}}}"), fallback: "x") == "News")
+  #expect(operatedCreatedHandle(try JSON.parse("{\"account\":{\"accountId\":\"c1\",\"account\":{\"username\":\"news\"}}}"), fallback: "x") == "news")
   #expect(operatedCreatedHandle(none, fallback: " news ") == "news")
   #expect(operatedAccountAddress(handle: "news") == "/@news")
   #expect(operatedAccountAddress(handle: "forum") == "/@forum")

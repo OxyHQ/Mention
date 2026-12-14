@@ -267,7 +267,7 @@ export interface OxyProfileData {
 }
 
 /**
- * Where a profile canonically lives on the web: `/@<handle>`, for every account.
+ * Where a profile canonically lives on the web: `/@<handle>`, lowercase, for every account.
  * A profile's layout (`ProfileLayout`: a person's page or a publication's)
  * chooses the page, never the URL; the retired `/c/<handle>` family redirects
  * here.
@@ -277,7 +277,7 @@ export interface OxyProfileData {
  * that is wrong.
  */
 export function canonicalProfilePath(profile: Pick<OxyProfileData, 'username'>): string {
-  return `/@${handlePathSegment(profile.username ?? '')}`;
+  return `/@${handlePathSegment((profile.username ?? '').toLowerCase())}`;
 }
 
 /**
@@ -649,7 +649,7 @@ export function mapProfileOg(
 ): OgData | null {
   if (!data?.username) return null;
 
-  const username = data.username;
+  const username = data.username.toLowerCase();
   const displayName = data.name?.displayName?.trim();
   const avatar = data.avatar;
   const url = `${WEB_ORIGIN}${canonicalProfilePath(data)}`;

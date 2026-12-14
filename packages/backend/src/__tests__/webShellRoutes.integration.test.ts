@@ -510,6 +510,14 @@ describe('webShell routes (integration)', () => {
     expect(ap.status).toBe(302);
     expect(ap.headers.location).toContain('/ap/users/nate');
 
+    // An uppercase spelling is sent to the actor's one id, never redirected on the way.
+    const cased = await request(makeApp())
+      .get('/@Nate')
+      .set('Host', host)
+      .set('Accept', 'application/activity+json');
+    expect(cased.status).toBe(302);
+    expect(cased.headers.location).toMatch(/\/ap\/users\/nate$/);
+
     const api = await request(makeApp())
       .get('/@nate?utm_source=x')
       .set('Host', new URL(config.web.apiOrigin).hostname);
@@ -523,6 +531,8 @@ describe('webShell routes (integration)', () => {
         ['/@adamsteer%40mapstodon.space', '/@adamsteer@mapstodon.space'],
         ['/%40adamsteer%40mapstodon.space?x=1', '/@adamsteer@mapstodon.space?x=1'],
         ['/%40Adam%40Mapstodon.Space/?utm_source=x&x=1', '/@adam@mapstodon.space?x=1'],
+        ['/@Nate', '/@nate'],
+        ['/@Nate/replies?x=1', '/@nate/replies?x=1'],
         ['/explore/', '/explore'],
         ['/hashtag/Mediatek', '/hashtag/mediatek'],
         ['/notifications/', '/notifications'],

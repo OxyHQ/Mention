@@ -2694,7 +2694,7 @@
     "createTitle": "创建一个频道",
     "created": "频道已创建",
     "creating": "创建中…",
-    "handleInvalid": "3–30 个字符：字母、数字、_ 或 -",
+    "handleInvalid": "3–30 个字符：小写字母、数字、_ 或 -",
     "handleLabel": "频道用户名",
     "handlePlaceholder": "用户名",
     "none": "你还没有运营任何频道。",
