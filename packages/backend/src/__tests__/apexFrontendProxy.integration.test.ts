@@ -461,7 +461,10 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
       expect(res.headers['x-robots-tag']).toBe('noindex');
       expect(res.headers['cache-control']).toBe('public, max-age=60, s-maxage=300');
       expect(res.headers.vary).toContain('X-Bloom-Document');
-      expect(JSON.parse(res.text)).toEqual({ document: 'app' });
+      const parts = JSON.parse(res.text);
+      expect(parts).toEqual({ document: 'app', head: expect.any(String) });
+      // The route's own title, never the build's bare brand.
+      expect(parts.head).toContain('>Settings - Mention</title>');
       expect(cdn).not.toHaveBeenCalled();
     });
 
@@ -474,7 +477,7 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
         .set('X-Bloom-Document', 'parts');
 
       expect(res.status).toBe(200);
-      expect(JSON.parse(res.text)).toEqual({ document: 'app' });
+      expect(JSON.parse(res.text).head).toContain('>Page not found - Mention</title>');
       expect(res.headers['x-robots-tag']).toBe('noindex');
       expect(cdn).not.toHaveBeenCalled();
     });

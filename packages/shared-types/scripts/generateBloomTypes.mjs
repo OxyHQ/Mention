@@ -69,7 +69,6 @@ const ROOTS = [
   'MENTION_JOB_APPLICATION_STATUSES',
   'MentionJobApplicationStatus',
   'MENTION_JOB_ELIGIBLE_EMPLOYER_KINDS',
-  'MENTION_OFFICIAL_PROFILE_URLS',
   'MentionJobPosting',
   'MentionJobStatus',
   'MutedLane',

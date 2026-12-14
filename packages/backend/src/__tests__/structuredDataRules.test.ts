@@ -25,7 +25,8 @@ function entities(node: unknown, found: Entity[] = []): Entity[] {
     for (const item of node) entities(item, found);
   } else if (node && typeof node === 'object') {
     const entity = node as Entity;
-    if (typeof entity['@type'] === 'string') found.push(entity);
+    // `@type` may name several types (`["Organization", "Brand"]`).
+    if (entity['@type'] !== undefined) found.push(entity);
     for (const value of Object.values(entity)) entities(value, found);
   }
   return found;
@@ -119,6 +120,17 @@ describe("Mention's structured data, against Google's rules", () => {
       'https://mention.earth/search?q={search_term_string}',
     );
     expect(siteStructuredData({ origin: 'https://x.test', name: 'X' })).toBeTruthy();
+  });
+
+  it('the homepage: the graph names Oxy, Mention, the website, the web app and the Android app', () => {
+    const jsonLd = mapHomepageOg().jsonLd as { '@graph': Entity[] };
+    expect(jsonLd['@graph'].map((entity) => entity['@type'])).toEqual([
+      'Organization',
+      ['Organization', 'Brand'],
+      'WebSite',
+      'WebApplication',
+      'MobileApplication',
+    ]);
   });
 
   it('the validator itself catches a broken trail', () => {

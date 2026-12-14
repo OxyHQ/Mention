@@ -61,12 +61,13 @@ test("a video page is noindex,follow without a canonical, titled like the backen
   #expect(videoPageHead(words: none, author: "Nate").title == "Video by Nate — Nate on Mention")
 }
 
-test("a hashtag, home and explore carry the backend's titles and canonicals") {
+test("a hashtag, explore and channels carry the backend's titles and canonicals") {
   let tag = hashtagPageHead("#Mention")
   #expect(tag.title == "#mention on Mention")
   #expect(tag.canonical == "https://mention.org/hashtag/mention")
   #expect(explorePageHead().canonical == "https://mention.org/explore")
-  #expect(homePageHead().canonical == "https://mention.org/")
+  #expect(channelsPageHead().title == "Channels on Mention")
+  #expect(channelsPageHead().canonical == "https://mention.org/channels")
   #expect(appPageHead("Lists").robots == "noindex")
   #expect(appPageHead("Lists").canonical == none)
 }
@@ -79,14 +80,6 @@ test("a long text is cut at a word, as the backend's cutAtWord") {
 }
 
 test("an indexed page carries the backend's structured data; a page that is not indexed carries none") {
-  let home = homePageHead().structuredData ?? ""
-  #expect(home.contains("\"@graph\""))
-  #expect(home.contains("\"@id\":\"https://mention.org/#website\""))
-  #expect(home.contains("search?q={search_term_string}"))
-  // The logo is the 512 icon Bloom publishes from bloom.json's icon (`/icons/icon-512.png`, served 200).
-  #expect(home.contains("\"url\":\"https://mention.org/icons/icon-512.png\""))
-  #expect(home.contains("\"sameAs\":[\"https://github.com/OxyHQ/Mention\",\"https://x.com/MentionbyOxy\",\"https://mention.org/@mention\",\"https://play.google.com/store/apps/details?id=org.mention.app\"]"))
-  #expect(!(homePageHead().description ?? "").contains("coming soon"))
   let explore = explorePageHead().structuredData ?? ""
   #expect(explore.contains("\"@type\":\"CollectionPage\""))
   #expect(explore.contains("\"url\":\"https://mention.org/explore\""))

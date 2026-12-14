@@ -3,18 +3,15 @@ import type { ProfileLayout } from './profileUrls';
 
 /**
  * Mention's official profiles, which the homepage's `Organization` names as
- * itself elsewhere (`sameAs`). Only pages Mention runs: Oxy's profiles are its
- * parent's, and the "Mention" pages on LinkedIn, X and the app stores' other
+ * itself elsewhere (`sameAs`). Only pages Mention runs, or its parent's page
+ * about it: the "Mention" pages on LinkedIn, X and the app stores' other
  * listings can be the unrelated mention.com's.
- *
- * The app reads the same list, written into `MentionTypes`
- * (`scripts/generateBloomTypes.mjs`).
  */
 export const MENTION_OFFICIAL_PROFILE_URLS = [
   'https://github.com/OxyHQ/Mention',
   'https://x.com/MentionbyOxy',
-  'https://mention.org/@mention',
   'https://play.google.com/store/apps/details?id=org.mention.app',
+  'https://oxy.so/mention/',
 ];
 
 /**
@@ -26,18 +23,74 @@ const MENTION_ORIGINS: ReadonlySet<string> = new Set([
   'https://mention.earth',
 ]);
 
+/** Whether `origin` (no trailing slash) serves Mention itself, not another deployment of its software. */
+export function isMentionOrigin(origin: string): boolean {
+  return MENTION_ORIGINS.has(origin);
+}
+
+/** The homepage in one language: its address and what it says of itself there. */
+export interface HomePageVariant {
+  /** The page's language: its `<html lang>` and its `hreflang`. */
+  lang: string;
+  /** Its address on the web origin: `/` for English, `/?hl=<lang>` for the others. */
+  path: string;
+  /** `<title>`, `og:title` and `twitter:title`. */
+  title: string;
+  /** The meta, `og:` and `twitter:` description. */
+  description: string;
+  /** The page's one `<h1>`. */
+  heading: string;
+}
+
+/**
+ * The languages the homepage is served in, the default (and `x-default`) first.
+ * The server's initial HTML and the static sitemap read them.
+ */
+export const HOME_PAGE_VARIANTS: HomePageVariant[] = [
+  {
+    lang: 'en',
+    path: '/',
+    title: 'Mention: social network for the Fediverse and Bluesky',
+    description:
+      'Mention is a social network by Oxy. Follow people, share posts and join conversations with Mastodon, Bluesky and the Fediverse, on the web and Android.',
+    heading: 'Mention: a social network connected to the Fediverse and Bluesky',
+  },
+  {
+    lang: 'es',
+    path: '/?hl=es',
+    title: 'Mention: la red social del Fediverso y Bluesky',
+    description:
+      'Mention es la red social de Oxy. Sigue a personas, publica y conversa con Mastodon, Bluesky y todo el Fediverso, en la web y en Android.',
+    heading: 'Mention: la red social conectada al Fediverso y a Bluesky',
+  },
+  {
+    lang: 'ca',
+    path: '/?hl=ca',
+    title: 'Mention: la xarxa social del Fedivers i Bluesky',
+    description:
+      "Mention és la xarxa social d'Oxy. Segueix persones, publica i conversa amb Mastodon, Bluesky i tot el Fedivers, al web i a Android.",
+    heading: 'Mention: la xarxa social connectada al Fedivers i a Bluesky',
+  },
+];
+
+/** The variant `?hl=` names; the default for none, or for a language the page is not in. */
+export function homePageVariant(language: unknown): HomePageVariant {
+  return HOME_PAGE_VARIANTS.find((variant) => variant.lang === language) ?? HOME_PAGE_VARIANTS[0];
+}
+
 /**
  * The site's own structured data: who publishes it, what it is called, and the
- * web app it is.
+ * apps it is.
  *
  * Google reads `WebSite.name` (and `alternateName`) for the site name it shows
  * above every result, and `Organization.logo` for the logo beside it. It is the
- * homepage's, and lives here because two renderers emit it — the backend's
- * initial HTML and the app's head once it has loaded, which replaces the
- * former — and a second copy is how they would come to disagree.
+ * homepage's, served in the backend's initial HTML alone.
+ *
+ * Mention's own origins also name Oxy, the parent organization, and the Android
+ * app; another deployment names only itself and its web app.
  */
 export interface SiteIdentity {
-  /** The web origin, without a trailing slash: `https://mention.earth`. */
+  /** The web origin, without a trailing slash: `https://mention.org`. */
   origin: string;
   /** The brand name: `Mention`. */
   name: string;
@@ -49,42 +102,71 @@ export interface SiteIdentity {
   logoUrl?: string;
 }
 
+const OXY_ORGANIZATION = {
+  '@type': 'Organization',
+  '@id': 'https://oxy.so/#organization',
+  name: 'Oxy',
+  legalName: 'Oxy Platforms, Inc.',
+  url: 'https://oxy.so/',
+};
+
+const ANDROID_APP_URL = 'https://play.google.com/store/apps/details?id=org.mention.app';
+
 export function siteStructuredData({
   origin,
   name,
   logoUrl,
 }: SiteIdentity): Record<string, unknown> {
+  const mention = isMentionOrigin(origin);
   const url = `${origin}/`;
   const organizationId = `${origin}/#organization`;
+  const publisher = { '@id': organizationId };
+  const host = new URL(origin).hostname;
+  const socialName = `${name} social network`;
+  const app = {
+    applicationCategory: 'SocialNetworkingApplication',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    publisher,
+  };
+  const organization = {
+    '@type': mention ? ['Organization', 'Brand'] : 'Organization',
+    '@id': organizationId,
+    name,
+    ...(mention ? { alternateName: [`${name} by Oxy`, socialName, host] } : {}),
+    url,
+    logo: logoUrl
+      ? { '@type': 'ImageObject', url: logoUrl }
+      : {
+          '@type': 'ImageObject',
+          url: `${origin}/icons/icon-512.png`,
+          width: 512,
+          height: 512,
+        },
+    ...(mention
+      ? {
+          description: `${name} is a social network by Oxy, connected to the Fediverse over ActivityPub and bridged with Bluesky.`,
+          parentOrganization: { '@id': OXY_ORGANIZATION['@id'] },
+          sameAs: MENTION_OFFICIAL_PROFILE_URLS,
+        }
+      : {}),
+  };
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      {
-        '@type': 'Organization',
-        '@id': organizationId,
-        name,
-        url,
-        logo: logoUrl
-          ? { '@type': 'ImageObject', url: logoUrl }
-          : {
-              '@type': 'ImageObject',
-              url: `${origin}/icons/icon-512.png`,
-              width: 512,
-              height: 512,
-            },
-        ...(MENTION_ORIGINS.has(origin) ? { sameAs: MENTION_OFFICIAL_PROFILE_URLS } : {}),
-      },
+      ...(mention ? [OXY_ORGANIZATION] : []),
+      organization,
       {
         '@type': 'WebSite',
         '@id': `${origin}/#website`,
         name,
-        alternateName: new URL(origin).hostname,
+        alternateName: mention ? [host, socialName] : host,
         url,
-        publisher: { '@id': organizationId },
-        // The app's search page reads `?q=` (`app/(app)/search/index.tsx`).
-        // Google retired the sitelinks search box in November 2024, so this no
-        // longer draws a box in its results; it still states, in schema.org's
-        // own terms, how the site is searched, for every other reader.
+        ...(mention ? { inLanguage: HOME_PAGE_VARIANTS.map((variant) => variant.lang) } : {}),
+        publisher,
+        // The app's search page reads `?q=`. Google retired the sitelinks search
+        // box in November 2024, so this no longer draws a box in its results; it
+        // still states, in schema.org's own terms, how the site is searched, for
+        // every other reader.
         potentialAction: {
           '@type': 'SearchAction',
           target: { '@type': 'EntryPoint', urlTemplate: `${origin}/search?q={search_term_string}` },
@@ -93,13 +175,24 @@ export function siteStructuredData({
       },
       {
         '@type': 'WebApplication',
+        '@id': `${origin}/#webapp`,
         name,
         url,
         operatingSystem: 'Web',
-        applicationCategory: 'SocialNetworkingApplication',
-        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-        publisher: { '@id': organizationId },
+        ...app,
       },
+      ...(mention
+        ? [
+            {
+              '@type': 'MobileApplication',
+              '@id': `${origin}/#android`,
+              name,
+              operatingSystem: 'Android',
+              installUrl: ANDROID_APP_URL,
+              ...app,
+            },
+          ]
+        : []),
     ],
   };
 }
