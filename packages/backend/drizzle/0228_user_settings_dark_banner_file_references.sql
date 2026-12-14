@@ -1,5 +1,5 @@
 -- oxy:deploy-phase=pre
--- The dark banner (`profile_header_image_dark`, 0225) is a use of its file, as the light banner is
+-- The dark banner (`profile_header_image_dark`, 0227) is a use of its file, as the light banner is
 -- (0077): marked under the same `profile_banner` entity, the account, so a file used as both banners
 -- is one pair. user_settings is a hot table, so the trigger swap is alone in its file; `CREATE OR
 -- REPLACE TRIGGER` takes SHARE ROW EXCLUSIVE and never leaves the table without its trigger.
