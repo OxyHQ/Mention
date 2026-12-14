@@ -1580,8 +1580,22 @@
     {
       "idx": 225,
       "version": "7",
-      "when": 1797278270855,
-      "tag": "0225_federated_instance_ethos",
+      "when": 1797279489342,
+      "tag": "0225_purge_health_user_topic_signals",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1797279496281,
+      "tag": "0226_purge_health_interest_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1797279496282,
+      "tag": "0227_federated_instance_ethos",
       "breakpoints": true
     }
   ]
