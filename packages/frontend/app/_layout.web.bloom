@@ -229,7 +229,8 @@ struct RootLayout: View {
 
   /// `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen, and so is the video upload, whose own
   /// bottom toolbar holds Publish; `/write`, the composer as a place, is a page the original's pager hides the chrome over (`page: true`,
-  /// `CHROME_HIDDEN_BY_PAGE`): no bar and no invitation there either.
+  /// `CHROME_HIDDEN_BY_PAGE`). Each declares it itself (`.bottomToolbar(.hidden)`), and the bar and the sign-in band step aside with it; only
+  /// the corner's "Scan to get the app" still reads this list, since AppShell's corner does not step aside with the toolbar yet.
   func fullScreen() -> Bool {
     ["/compose", "/write", "/welcome", "/video-upload"].contains(
       where: { route in routePath(pathname) == route || pathname.hasPrefix("\(route)/") },
@@ -262,7 +263,6 @@ struct RootLayout: View {
               onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
             ),
             immersive: onClips(),
-            fullScreen: fullScreen(),
             // The live room's mini bar, at the foot of every page while the reader is in a room and its sheet is folded.
             dock: LiveRoomSession.shared.docked ? Deferred { LiveRoomDock() } : none,
             // "Scan to get the app" in the window's corner for a signed-out reader; the right rail's foot keeps clear of it.
