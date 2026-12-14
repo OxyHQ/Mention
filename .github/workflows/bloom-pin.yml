@@ -28,10 +28,14 @@ permissions: {}
 jobs:
   bump:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push'
+    # Everything the called jobs ask for, `merge`'s checks and statuses included (it runs only on a base with no queue, but a
+    # caller that grants less fails to start: Mention's first run, 2026-12-14).
     permissions:
       contents: write
       pull-requests: write
       actions: write
+      checks: read
+      statuses: read
     uses: OxyHQ/oxy/.github/workflows/bloom-pin.yml@main
     with:
       pin-file: packages/frontend/bloom.pin
