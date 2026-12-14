@@ -29,6 +29,14 @@ public func profileBannerCover(_ design: ProfileDesign?, variant: String) -> Vie
   return ProfileBannerCover(pair: pair)
 }
 
+/// The hover card's cover (`UserHoverCard`'s `cover`, a view as well as an address since Bloom#2129): the banner as the profile's header draws it
+/// (`profileBannerCover`), else the one picture across the band, or nothing in it (the popover fill) without a banner and while the person is read.
+public func profileHoverCover(_ design: ProfileDesign?) -> View {
+  if let pair = profileBannerCover(design, variant: "w640") { return pair }
+  guard let url = profileImageURL(design?.profileHeaderImage, variant: "w640") else { return EmptyView() }
+  return Image(url).contentFit(.cover).accessibilityHidden(true)
+}
+
 /// The light banner, which the dark scheme hides, and the dark banner, which only the dark scheme shows: an account that set a dark banner
 /// and no light one has a plain band in the light scheme, as an account with no banner has. A picture has no colour role for the theme to
 /// give each scheme (B0500's advice), so the scheme chooses between two.
