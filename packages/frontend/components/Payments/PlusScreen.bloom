@@ -35,8 +35,8 @@ public func mentionPlusBenefits() -> [PlusBenefit] {
     ),
     PlusBenefit(
       id: "gold",
-      title: String(localized: "settings.appearance.goldReputationCheck.title", defaultValue: "Gold reputation check"),
-      description: String(localized: "settings.appearance.goldReputationCheck.description"),
+      title: String(localized: "settings.appearance.goldEthosCheck.title", defaultValue: "Gold Ethos check"),
+      description: String(localized: "settings.appearance.goldEthosCheck.description"),
       glyph: .verifiedBadge,
     ),
   ]

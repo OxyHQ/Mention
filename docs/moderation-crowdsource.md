@@ -3,8 +3,8 @@
 Deep detail behind the rules in `AGENTS.md` § Moderation (CrowdSource).
 Reports leave Mention durably, CrowdSource decides them with a randomly
 drawn jury, and decisions come back signed. CrowdSource owns cases, reviews,
-decisions and [reputation](#reputation); Mention owns only its own enforcement
-actions and never computes reputation.
+decisions and [Ethos](#ethos); Mention owns only its own enforcement
+actions and never computes Ethos.
 
 Code: `packages/backend/src/services/moderation/` plus three models
 (`ModerationOutbox`, `ModerationEvent`, `ModerationEnforcement`) and one
@@ -180,15 +180,17 @@ failure, a receipt, or an outbox attempt beyond the current one was attempted
 before evidence existed and stays on version `1` (the old envelope, field for
 field); every other report is `2`. Never decided from deploy time.
 
-## Reputation
+## Ethos
 
-CrowdSource is the one reputation backend, reached only through
-`client.reputation` in `@crowdsource.you/core`. An application says which action
+Ethos by Oxy is the standing an account earns across the Oxy ecosystem; Mention
+and the other Oxy apps and services use it. CrowdSource is the one Ethos backend,
+reached only through `client.reputation` in `@crowdsource.you/core` (the SDK's
+name for Ethos until its `ethos` namespace is published). An application says which action
 happened and shows evidence, never points. It is off there (no
 `reputation_settings` row), so every write and every balance read answers `503`.
 Oxy Trust is still the live store, and Mention has never written to it directly.
 
-**Sent: the identity binding.** `packages/backend/src/middleware/reputationIdentityBinding.ts` calls
+**Sent: the identity binding.** `packages/backend/src/middleware/ethosIdentityBinding.ts` calls
 `bindIdentity` for a signed-in person on the authenticated API, with their own
 verified bearer. No deduction can follow from an action older than that proof.
 Nothing is stored: a binding is sent again on a later request after a day, and a
@@ -210,12 +212,15 @@ Nothing is stored: a binding is sent again on a later request after a day, and a
 
 **Still read from Oxy** until scoring is active:
 
-| Read                                                                                              | Used for                           |
-| ------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `trustScore` in `services/accounts/goldReputationCheck.ts`                                        | The Plus gold check                |
-| `reputationTotal` in `services/accounts/publicReputationTotal.ts`                                 | The profile's reputation figure    |
-| `trustScore`, `reputationTier` in `services/posts/postHydration/userSummaries.ts`                 | Badges beside names; feed ranking  |
-| `oxyServices.reputation.rules()` in `main:packages/frontend/components/Trust/TrustInfoDialog.tsx` | The "what earns reputation" dialog |
+| Read                                                                                      | Used for                          |
+| ----------------------------------------------------------------------------------------- | --------------------------------- |
+| `trustScore` in `services/accounts/goldEthosCheck.ts`                                     | The Plus gold check               |
+| `reputationTotal` in `services/accounts/publicEthosTotal.ts`                              | The profile's Ethos figure        |
+| `trustScore`, `reputationTier` in `services/posts/postHydration/userSummaries.ts`         | Badges beside names; feed ranking |
+| `GET /reputation/rules` in `packages/frontend/components/Explainers/TrustInfoSteps.bloom` | The "what earns Ethos" explainer  |
+
+`reputationTotal`, `reputationTier` and `/reputation/rules` are Oxy's names for
+these until its `ethos` names are published.
 
 ## Known gaps (deliberate, not oversights)
 

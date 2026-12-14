@@ -287,26 +287,28 @@ describe('profile design remote stats', () => {
   });
 });
 
-describe('profile design reputation total', () => {
+describe('profile design Ethos total', () => {
   it("serves Oxy's total beside the counts", async () => {
     byUsername.mockResolvedValue({ reputationTotal: 420 });
 
     const response = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
 
+    expect(response.body.data.ethosTotal).toBe(420);
+    // The former name, served until every client reads the new one.
     expect(response.body.data.reputationTotal).toBe(420);
   });
 
   it('serves a zero total and omits an unavailable total', async () => {
     const zero = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
-    expect(zero.body.data.reputationTotal).toBe(0);
+    expect(zero.body.data.ethosTotal).toBe(0);
 
     byUsername.mockResolvedValue({});
     const missing = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
-    expect(missing.body.data).not.toHaveProperty('reputationTotal');
+    expect(missing.body.data).not.toHaveProperty('ethosTotal');
 
     byUsername.mockRejectedValue(new Error('oxy down'));
     const failed = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
-    expect(failed.body.data).not.toHaveProperty('reputationTotal');
+    expect(failed.body.data).not.toHaveProperty('ethosTotal');
   });
 
   it('keeps it from a viewer who may not see the profile', async () => {

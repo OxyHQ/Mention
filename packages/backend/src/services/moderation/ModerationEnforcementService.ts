@@ -160,7 +160,7 @@ async function applyEffect(
     /**
      * A reported ACCOUNT is not Mention's to suspend — Oxy owns accounts, and an
      * application that reached into another product's user state would be doing
-     * exactly what the one-way reputation rule forbids. Recorded for a human.
+     * exactly what the one-way Ethos rule forbids. Recorded for a human.
      */
     return {
       changed: false,

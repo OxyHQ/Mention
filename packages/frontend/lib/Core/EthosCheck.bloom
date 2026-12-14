@@ -1,27 +1,27 @@
-// Whether an account wears the gold reputation check (`hooks/useReputationCheck.ts`): one read of
+// Whether an account wears the gold Ethos check: one read of
 // `GET /profile/badge/:accountId` per account, shared by every name on screen that asks about it.
 // The TS hook is a react-query cache keyed by account id; this is the same cache as a store, so a
 // feed of fifty posts by one account makes one request, not fifty.
 
 /// `GET /profile/badge/:accountId`'s answer: `enabled` is whether the server shows the check at
 /// all, `gold` whether this account wears it.
-struct ReputationCheck: Codable, Equatable {
+struct EthosCheck: Codable, Equatable {
   var enabled: Bool = false
   var gold: Bool = false
 }
 
 /// The answer in the API's envelope.
-struct ReputationCheckAnswer: Codable, Equatable {
-  var data: ReputationCheck? = none
+struct EthosCheckAnswer: Codable, Equatable {
+  var data: EthosCheck? = none
 }
 
 /// How long an answer is fresh (`staleTime` of the hook): a name drawn again inside it reuses it.
-let REPUTATION_CHECK_FRESH_MS = 30000.0
+let ETHOS_CHECK_FRESH_MS = 30000.0
 
 @Observable
-public final class ReputationChecks {
+public final class EthosChecks {
   /// The app's one cache.
-  public static let shared = ReputationChecks()
+  public static let shared = EthosChecks()
 
   /// Whether each account wears the gold check, by account id; absent until the first answer. A
   /// failed read is `false`: the seal, as the hook's `isError` draws it.
@@ -52,12 +52,12 @@ public final class ReputationChecks {
     guard let reader = self.client else { return }
     if accountId.isEmpty { return }
     let now = Date().millisecondsSince1970
-    if let last = asked[accountId] { if now - last < REPUTATION_CHECK_FRESH_MS { return } }
+    if let last = asked[accountId] { if now - last < ETHOS_CHECK_FRESH_MS { return } }
     asked[accountId] = now
     do {
       let answer = try await reader.get(
         "/profile/badge/\(percentEncoded(accountId))",
-        as: ReputationCheckAnswer.self,
+        as: EthosCheckAnswer.self,
       )
       set(accountId, answer.data?.gold ?? false)
     } catch { set(accountId, false) }

@@ -110,9 +110,9 @@ public struct ProfileUser: Codable, Equatable {
   public var relationship: ProfileRelationship? = none
   /// Served beside the declared fields (the `User` index signature).
   public var verified: Bool? = none
-  /// Oxy's reputation level, 0 to 4 (`TrustBadge`).
+  /// Oxy's Ethos level, 0 to 4 (`TrustBadge`).
   public var trustLevel: Int? = none
-  /// The reputation percentage, 0 to 100; absent when unknown.
+  /// The Ethos percentage, 0 to 100; absent when unknown.
   public var trustScore: Double? = none
   public var primaryLocation: String? = none
   /// How a person account names its pronouns (`he_him`, `she_her`, `they_them`, `he_they`, `she_they`, `it_its`);
@@ -181,7 +181,7 @@ public struct ProfileDesign: Codable, Equatable {
   public var postsCount: Int? = none
   public var boostsCount: Int? = none
   public var repliesCount: Int? = none
-  public var reputationTotal: Int? = none
+  public var ethosTotal: Int? = none
   /// How many story highlights the account keeps, while it keeps some: the highlights row holds its room until they are read.
   public var highlightsCount: Int? = none
   /// Said only to the owner on their own profile: they have a story, up now or in their archive, to make a highlight from.

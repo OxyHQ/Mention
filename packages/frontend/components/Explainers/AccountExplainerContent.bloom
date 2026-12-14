@@ -3,7 +3,7 @@
 
 /// The explainer in front at its step; its buttons step through it and close it.
 public struct AccountExplainerContent: View {
-  /// Oxy's API as the reader (`MentionSession.oxyClient`): the trust explainer reads the rules that earn reputation with it.
+  /// Oxy's API as the reader (`MentionSession.oxyClient`): the trust explainer reads the rules that earn Ethos with it.
   let oxy: HTTPClient
   private let explainers = AccountExplainers.shared
 

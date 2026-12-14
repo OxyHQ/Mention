@@ -969,8 +969,8 @@
     "processing": "Elaborazione in corso..."
   },
   "profile": {
-    "reputationCheck": {
-      "plusLabel": "Verificato per reputazione · abbonato a Plus"
+    "ethosCheck": {
+      "plusLabel": "Verificato per Ethos · abbonato a Plus"
     },
     "editProfile": "Modifica Profilo",
     "followsYou": "Ti segue",
@@ -998,7 +998,7 @@
       "reposts_other": "Ripubblicazioni",
       "replies_one": "Risposta",
       "replies_other": "Risposte",
-      "reputation": "Reputazione",
+      "ethos": "Ethos",
       "posts_many": "Post",
       "reposts_many": "Ripubblicazioni",
       "replies_many": "Risposte"
@@ -1480,9 +1480,9 @@
       "title": "Modalità colore"
     },
     "appearance": {
-      "goldReputationCheck": {
+      "goldEthosCheck": {
         "title": "Spunta di verifica dorata",
-        "description": "Mostra la spunta della reputazione in oro finché hai Mention Plus."
+        "description": "Mostra la spunta Ethos in oro finché hai Mention Plus."
       },
       "postTextLength": {
         "default": "Predefinita",
@@ -4299,12 +4299,12 @@
     "explainer": {
       "title": "Badge di fiducia",
       "thisAccount": "Questo account ha guadagnato il {{score}}% di fiducia.",
-      "meaning": "Il badge mostra la reputazione che un account si è guadagnato: grazie al sostegno di persone fidate, essendo una persona reale verificata e aiutando a moderare.",
-      "scale": "Il badge mostra una percentuale dall'1% al 100% guadagnata con la reputazione. Più è alta, più il badge è blu.",
-      "notForSale": "Nessuno può comprare questo badge né riceverlo in regalo. Non è in vendita e lo staff non può assegnarlo. Riflette solo la reputazione guadagnata.",
-      "noBadge": "Nessun badge significa che non c'è ancora reputazione. Non è un segno di cattiva reputazione.",
-      "yourScore": "Per vedere la tua percentuale, guarda il badge accanto al tuo nome nel profilo oppure apri Fiducia in Informazioni. Sale man mano che guadagni reputazione.",
-      "earnTitle": "Cosa fa guadagnare reputazione",
+      "meaning": "Il badge mostra l'Ethos di Oxy che un account si è guadagnato: grazie al sostegno di persone fidate, essendo una persona reale verificata e aiutando a moderare.",
+      "scale": "Il badge mostra una percentuale dall'1% al 100% guadagnata con l'Ethos di Oxy. Più è alta, più il badge è blu.",
+      "notForSale": "Nessuno può comprare questo badge né riceverlo in regalo. Non è in vendita e lo staff non può assegnarlo. Riflette solo l'Ethos guadagnato.",
+      "noBadge": "Nessun badge significa che non c'è ancora Ethos. Non è un segno di cattiva reputazione.",
+      "yourScore": "Per vedere la tua percentuale, guarda il badge accanto al tuo nome nel profilo oppure apri Fiducia in Informazioni. Sale man mano che guadagni Ethos di Oxy.",
+      "earnTitle": "Cosa fa guadagnare Ethos",
       "done": "Ho capito"
     }
   },

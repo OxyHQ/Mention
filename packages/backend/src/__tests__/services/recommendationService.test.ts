@@ -806,7 +806,7 @@ it('ranks relevant specialists before a generic popular account only among eligi
   expect(await first('sports')).toEqual(['athlete']);
 });
 
-it('requires profile corroboration for related topics and uses bounded reputation on ties', async () => {
+it('requires profile corroboration for related topics and uses bounded Ethos on ties', async () => {
   const service = makeService();
   mocks.getContentCandidates.mockResolvedValue(
     ['casual', 'one', 'two'].map((userId) => ({ userId, weight: 1.6, reasons: ['related'] })),

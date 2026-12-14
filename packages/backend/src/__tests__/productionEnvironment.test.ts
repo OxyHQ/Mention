@@ -92,7 +92,7 @@ describe('the environment the backend reads', () => {
       QUALITY_SIGNALS: 'off',
       QUALITY_FEEDBACK: 'off',
       QUEUE_ADMISSION_MODE: 'shadow',
-      MENTION_GOLD_REPUTATION_CHECK_ENABLED: true,
+      MENTION_GOLD_ETHOS_CHECK_ENABLED: true,
       INSTAGRAM_GRAPH_ENABLED: false,
     });
   });

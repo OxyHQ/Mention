@@ -13,7 +13,7 @@ import { getMentionPlusFeatures } from './controllers/mentionPlusFeatures.contro
 import { getPlusBillingCountry } from './controllers/plusBillingCountry.controller';
 import { config } from './config';
 import { createDeploymentAdmission } from './middleware/deployment-admission';
-import { createReputationIdentityBinding } from './middleware/reputationIdentityBinding';
+import { createEthosIdentityBinding } from './middleware/ethosIdentityBinding';
 import express, { type RequestHandler } from 'express';
 import type { OxyServer } from '@oxy.so/core/server';
 import postsRouter, { publicPostsRouter } from './routes/posts';
@@ -249,7 +249,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   const authenticatedApi = express.Router();
   if (config.deployment) authenticatedApi.use(createDeploymentAdmission(config.deployment, false));
   // Signed-in people prove they use Mention before anything can count against them.
-  authenticatedApi.use(createReputationIdentityBinding());
+  authenticatedApi.use(createEthosIdentityBinding());
   authenticatedApi.use('/posts/intent-media', intentMediaRoutes);
   authenticatedApi.use('/posts', postsRouter);
   authenticatedApi.use(

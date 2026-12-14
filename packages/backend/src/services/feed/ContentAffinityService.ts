@@ -67,7 +67,7 @@ import { config } from '../../config';
 import { loadQualityEvidence } from '../quality/consume/evidence';
 import { cachedTextWeight } from '../quality/store/accountHistory';
 import { accountWeight } from '../quality/standing';
-import { reputationLift, topicActivity } from '../accounts/accountExpertise';
+import { ethosLift, topicActivity } from '../accounts/accountExpertise';
 import { topicCoverage } from '../moderation/contentClassification/topicHierarchy';
 import { profileEvidence } from './topicProfiles';
 import { federatedActors } from '../../db/schema/federation';
@@ -768,7 +768,7 @@ export class ContentAffinityService {
         const summary = resolved.get(authorId);
         const followerCount = summary?.followerCount;
         const authority = feedRankingService.calculateAuthorityScore(followerCount);
-        acc.weight *= authority + reputationLift(summary?.reputationTier, summary?.user?.verified);
+        acc.weight *= authority + ethosLift(summary?.ethosTier, summary?.user?.verified);
       }
     } catch (error) {
       logger.warn('[ContentAffinity] authority blend failed; using pure content affinity:', error);

@@ -423,8 +423,10 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
       if (typeof appearance.collapseLongBio === 'boolean') {
         update['appearance.collapseLongBio'] = appearance.collapseLongBio;
       }
-      if (typeof appearance.goldReputationCheck === 'boolean') {
-        update['appearance.goldReputationCheck'] = appearance.goldReputationCheck;
+      // `goldReputationCheck` is the deprecated name older clients still send.
+      const goldEthosCheck = appearance.goldEthosCheck ?? appearance.goldReputationCheck;
+      if (typeof goldEthosCheck === 'boolean') {
+        update['appearance.goldEthosCheck'] = goldEthosCheck;
       }
     }
 

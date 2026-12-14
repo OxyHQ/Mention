@@ -193,8 +193,8 @@ public struct MentionRoot: View {
     // The app's strings in the account's language (Oxy's Language), the device's signed out unless one was chosen here.
     .task(id: session.interfaceLanguage) { session.showLanguage(session.interfaceLanguage) }
     .task {
-      // Whether an account wears the gold reputation check: everyone's answer, one store for every account.
-      ReputationChecks.shared.connect(session.sharedClient(language: locale.identifier))
+      // Whether an account wears the gold Ethos check: everyone's answer, one store for every account.
+      EthosChecks.shared.connect(session.sharedClient(language: locale.identifier))
       // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
       AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
       await session.start()

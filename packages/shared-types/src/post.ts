@@ -1186,7 +1186,7 @@ export interface PostUser {
   avatar?: string | null;
   verified?: boolean;
   /**
-   * The account's reputation percentage (0..100), derived by Oxy from reputation
+   * The account's Ethos percentage (0..100), derived by Oxy from Ethos
    * alone. 0 draws no badge, 1..100 draw Bloom's `TrustBadge`. Absent when Oxy did
    * not send a valid score; read it as "unknown", never as 0 or as bad standing.
    */

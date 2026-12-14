@@ -74,7 +74,7 @@ test("each explainer's dialog is named for it") {
   #expect(accountExplainerLabel(AccountExplainer.channel) == "About channels")
 }
 
-test("only the rules that earn reputation are listed, by category in the server's order") {
+test("only the rules that earn Ethos are listed, by category in the server's order") {
   let answer: JSONValue? = try? JSON.parse(
     """
     { "rules": [

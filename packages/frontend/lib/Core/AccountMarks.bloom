@@ -7,7 +7,7 @@
 // Each mark carries its own gap from what comes before it (the name row's `gap-1`), inside its
 // own branch: an account with no mark leaves no empty box, and so no stray gap, after its name.
 
-/// The reputation percentage (0..100) Oxy serves on a user, or none for anything else
+/// The Ethos percentage (0..100) Oxy serves on a user, or none for anything else
 /// (`asTrustScore` of `utils/trustScore.ts`): an integer in range. Junk is dropped, never clamped
 /// into a badge.
 public func asTrustScore(_ value: Double?) -> Double? {
@@ -120,8 +120,8 @@ struct GoldCheck: View {
     .role(.image)
     .label(
       String(
-        localized: "profile.reputationCheck.plusLabel",
-        defaultValue: "Verified by reputation · Plus subscriber",
+        localized: "profile.ethosCheck.plusLabel",
+        defaultValue: "Verified by Ethos · Plus subscriber",
       ),
     )
   }
@@ -135,7 +135,7 @@ struct VerifiedSeal: View {
   let accountId: String
   let score: Double
   let size: Int
-  private let checks = ReputationChecks.shared
+  private let checks = EthosChecks.shared
 
   var body: some View {
     let side = goldCheckSide(size)
@@ -153,7 +153,7 @@ struct VerifiedSeal: View {
 
 /// The same ringless trust seal on names and cards (`AccountTrustBadge`). A missing score, 0 or a
 /// negative one draws nothing; a score past 100 is 100. At 100 on an account with an id, the
-/// reputation check may make it gold; a remote account has no id here and always draws the seal.
+/// Ethos check may make it gold; a remote account has no id here and always draws the seal.
 /// Inert, a labelled image, unless a surface opts it in with `onPress` (the profile's page, where a
 /// reader asking "what is this?" gets the explainer).
 public struct AccountTrustBadge: View {

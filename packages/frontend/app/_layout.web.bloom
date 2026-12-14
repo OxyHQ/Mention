@@ -281,8 +281,8 @@ struct RootLayout: View {
         .environment(profilePreview, appProfilePreview())
       }
     }
-    // Whether an account wears the gold reputation check, read as the reader: a framed player's names too (`MentionRoot` connects it for the shell).
-    .task { if embedded() { ReputationChecks.shared.connect(session.client(language: locale.identifier)) } }
+    // Whether an account wears the gold Ethos check, read as the reader: a framed player's names too (`MentionRoot` connects it for the shell).
+    .task { if embedded() { EthosChecks.shared.connect(session.client(language: locale.identifier)) } }
     // `DeckHomeEntry`: opening the root with Deck as the home screen turns Deck mode on, where Deck is available and the session has said who is in front.
     .task(id: "\(pathname)|\(session.resolving)") {
       // `/deck` (`app/(app)/deck.web.tsx`): where Deck is available it turns Deck mode on, then the address goes home.

@@ -2,7 +2,7 @@
  * Mention's local moderation-integration contract.
  *
  * CrowdSource is the source of truth for cases, reviews and decisions; Oxy Trust
- * is the source of truth for reputation; Mention stays the source of truth for
+ * is the source of truth for Ethos; Mention stays the source of truth for
  * its own enforcement actions. These types describe only Mention's half — the
  * receipt a reporter can read and the local state of the integration — and they
  * are deliberately NOT a copy of anything `@crowdsource.you/contracts`

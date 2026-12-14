@@ -44,7 +44,7 @@ public func postAuthorName(_ user: PostUser) -> String {
 
 /// A post's author as the name line draws it.
 public struct ItemAuthor: Equatable {
-  /// The Oxy account's id: what the reputation check is asked about.
+  /// The Oxy account's id: what the Ethos check is asked about.
   public var id: String = ""
   /// The name, or `@handle` when the account has none (PostHeader's `hasDisplayName`).
   public var name: String
@@ -59,7 +59,7 @@ public struct ItemAuthor: Equatable {
   public var isFederated: Bool = false
   /// The Oxy account kind (`personal`, `channel`…): a channel's megaphone after the name.
   public var kind: String? = none
-  /// Oxy's reputation percentage as the server sent it (`PostUser.trustScore`): the trust seal.
+  /// Oxy's Ethos percentage as the server sent it (`PostUser.trustScore`): the trust seal.
   public var trustScore: Double? = none
 }
 

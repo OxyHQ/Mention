@@ -954,8 +954,8 @@
     "processing": "Memproses..."
   },
   "profile": {
-    "reputationCheck": {
-      "plusLabel": "Terverifikasi berdasarkan reputasi · pelanggan Plus"
+    "ethosCheck": {
+      "plusLabel": "Terverifikasi berdasarkan Ethos · pelanggan Plus"
     },
     "editProfile": "Edit Profil",
     "followsYou": "Mengikutimu",
@@ -983,7 +983,7 @@
       "reposts_other": "Posting ulang",
       "replies_one": "Balasan",
       "replies_other": "Balasan",
-      "reputation": "Reputasi"
+      "ethos": "Ethos"
     },
     "joined": "Bergabung",
     "links": {
@@ -1459,9 +1459,9 @@
       "title": "Mode warna"
     },
     "appearance": {
-      "goldReputationCheck": {
+      "goldEthosCheck": {
         "title": "Centang verifikasi emas",
-        "description": "Tampilkan centang reputasi dalam warna emas selama Anda memiliki Mention Plus."
+        "description": "Tampilkan centang Ethos dalam warna emas selama Anda memiliki Mention Plus."
       },
       "postTextLength": {
         "default": "Bawaan",
@@ -4245,12 +4245,12 @@
     "explainer": {
       "title": "Lencana kepercayaan",
       "thisAccount": "Akun ini telah memperoleh kepercayaan {{score}}%.",
-      "meaning": "Lencana ini menunjukkan reputasi yang diperoleh sebuah akun: karena didukung oleh orang tepercaya, karena merupakan orang nyata yang terverifikasi, dan karena membantu moderasi.",
-      "scale": "Lencana menampilkan persentase dari 1% hingga 100% yang diperoleh lewat reputasi. Semakin tinggi, semakin biru lencananya.",
-      "notForSale": "Tidak ada yang bisa membeli lencana ini atau diberi lencana ini. Lencana ini tidak dijual dan staf tidak dapat memberikannya. Lencana hanya mencerminkan reputasi yang diperoleh.",
-      "noBadge": "Tanpa lencana berarti belum ada reputasi. Itu bukan tanda reputasi buruk.",
-      "yourScore": "Untuk melihat persentasemu sendiri, lihat lencana di samping namamu di profil, atau buka Kepercayaan di Tentang. Persentasenya naik seiring reputasi yang kamu peroleh.",
-      "earnTitle": "Yang menambah reputasi",
+      "meaning": "Lencana ini menunjukkan Ethos Oxy yang diperoleh sebuah akun: karena didukung oleh orang tepercaya, karena merupakan orang nyata yang terverifikasi, dan karena membantu moderasi.",
+      "scale": "Lencana menampilkan persentase dari 1% hingga 100% yang diperoleh lewat Ethos Oxy. Semakin tinggi, semakin biru lencananya.",
+      "notForSale": "Tidak ada yang bisa membeli lencana ini atau diberi lencana ini. Lencana ini tidak dijual dan staf tidak dapat memberikannya. Lencana hanya mencerminkan Ethos yang diperoleh.",
+      "noBadge": "Tanpa lencana berarti belum ada Ethos. Itu bukan tanda reputasi buruk.",
+      "yourScore": "Untuk melihat persentasemu sendiri, lihat lencana di samping namamu di profil, atau buka Kepercayaan di Tentang. Persentasenya naik seiring Ethos Oxy yang kamu peroleh.",
+      "earnTitle": "Yang menambah Ethos",
       "done": "Mengerti"
     }
   },
