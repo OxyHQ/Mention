@@ -1667,6 +1667,9 @@
     },
     "uploadHeader": "Başlık görseli yükle",
     "uploadHeaderHint": "Önerilen: 1500x500 piksel",
+    "profileHeaderThemeHint": "İnsanların açık ve koyu modda göreceği başlığı seçin.",
+    "uploadHeaderDark": "Koyu mod başlık görseli yükle",
+    "uploadHeaderDarkHint": "Siz ekleyene kadar koyu modda açık mod başlığınız gösterilir.",
     "preferences": {
       "title": "Tercihler"
     },

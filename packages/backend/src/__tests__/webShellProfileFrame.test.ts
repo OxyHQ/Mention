@@ -75,6 +75,57 @@ describe('the profile first frame', () => {
     );
   });
 
+  it('draws one cover without a dark banner, as before', () => {
+    const html = renderPrerenderProfile(prerenderProfile(nate, design, palettes)!, '/@nate');
+    expect(html).toContain(
+      '<div class="mp-cover"><img src="https://cloud.oxy.so/banner?variant=w640" alt="" fetchpriority="high" loading="eager" decoding="async"></div>',
+    );
+    expect(html).not.toContain('mp-cover-dark');
+  });
+
+  it('draws both covers when the profile has a dark banner, and shows the one its scheme picks', () => {
+    const page = prerenderProfile(
+      nate,
+      { ...design, bannerDark: 'https://cloud.oxy.so/banner-dark?variant=w1280' },
+      palettes,
+    );
+    expect(page?.bannerDark).toBe('https://cloud.oxy.so/banner-dark?variant=w640');
+    const html = renderPrerenderProfile(page!, '/@nate');
+    expect(html).toContain(
+      '<img class="mp-cover-light" src="https://cloud.oxy.so/banner?variant=w640"',
+    );
+    expect(html).toContain(
+      '<img class="mp-cover-dark" src="https://cloud.oxy.so/banner-dark?variant=w640"',
+    );
+    // Lazy, so the cover the scheme hides is never fetched.
+    expect(html).not.toContain('loading="eager"');
+
+    const css = profileFrameCss(palettes['garnet-acid']);
+    expect(css).toContain('#mention-prerender .mp-cover-dark{display:none}');
+    // The same two rules that choose the palette choose the cover: the OS unless the app forces light, or the app's dark.
+    expect(css).toContain(
+      '@media (prefers-color-scheme:dark){:root:not([data-bloom-theme-mode="light"]) #mention-prerender .mp-cover-light{display:none}:root:not([data-bloom-theme-mode="light"]) #mention-prerender .mp-cover-dark{display:block}}',
+    );
+    expect(css).toContain(
+      ':root[data-bloom-theme-mode="dark"] #mention-prerender .mp-cover-light{display:none}',
+    );
+    // A profile with no preset has no palette, and still swaps its covers.
+    expect(profileFrameCss(undefined)).toContain('.mp-cover-dark{display:block}');
+  });
+
+  it('draws a dark banner alone as the dark scheme cover only', () => {
+    const html = renderPrerenderProfile(
+      prerenderProfile(
+        nate,
+        { ...design, banner: undefined, bannerDark: 'https://cloud.oxy.so/d?variant=w1280' },
+        palettes,
+      )!,
+      '/@nate',
+    );
+    expect(html).toContain('<img class="mp-cover-dark" src="https://cloud.oxy.so/d?variant=w640"');
+    expect(html).not.toContain('mp-cover-light');
+  });
+
   it('paints the preset in light, and in dark where the document is dark', () => {
     const css = profileFrameCss(palettes['garnet-acid']);
     expect(css).toContain(
@@ -102,7 +153,7 @@ describe('the profile first frame', () => {
       light: { '--background': 'red}body{display:none', '--ok': 'rgb(1 2 3)' },
       dark: {},
     });
-    expect(css).not.toContain('display:none');
+    expect(css).not.toContain('body{display:none');
     expect(css).toContain('--ok:rgb(1 2 3)');
   });
 

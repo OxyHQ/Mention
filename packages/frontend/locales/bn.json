@@ -1667,6 +1667,9 @@
     },
     "uploadHeader": "হেডার ছবি আপলোড করুন",
     "uploadHeaderHint": "সুপারিশকৃত: 1500x500px",
+    "profileHeaderThemeHint": "হালকা ও গাঢ় মোডে মানুষ যে হেডার দেখবে তা বেছে নিন।",
+    "uploadHeaderDark": "গাঢ় মোডের হেডার ছবি আপলোড করুন",
+    "uploadHeaderDarkHint": "আপনি না যোগ করা পর্যন্ত গাঢ় মোডে হালকা মোডের হেডার দেখানো হবে।",
     "preferences": {
       "title": "পছন্দসমূহ"
     },

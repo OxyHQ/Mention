@@ -1667,6 +1667,9 @@
     },
     "uploadHeader": "Upload header image",
     "uploadHeaderHint": "Recommended: 1500x500px",
+    "profileHeaderThemeHint": "Pick the header people see in light and in dark mode.",
+    "uploadHeaderDark": "Upload dark header image",
+    "uploadHeaderDarkHint": "Dark mode shows your light header until you add one.",
     "preferences": {
       "title": "Preferences"
     },

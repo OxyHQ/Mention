@@ -62,6 +62,24 @@ describe('extractPublicProfileData', () => {
   it('omits the field when no banner is set', () => {
     expect(extractPublicProfileData({}, 'user-1').profileHeaderImage).toBeUndefined();
   });
+
+  it('resolves the dark banner to the banner variant beside the light one', () => {
+    const result = extractPublicProfileData(
+      { profileHeaderImage: 'light-banner-file', profileHeaderImageDark: 'dark-banner-file' },
+      'user-1',
+    );
+
+    expect(result.profileHeaderImage).toBe('https://cloud.oxy.so/light-banner-file?variant=w1280');
+    expect(result.profileHeaderImageDark).toBe(
+      'https://cloud.oxy.so/dark-banner-file?variant=w1280',
+    );
+  });
+
+  it('omits the dark banner when none is set, so readers fall back to the light one', () => {
+    const result = extractPublicProfileData({ profileHeaderImage: 'light-banner-file' }, 'user-1');
+
+    expect(result.profileHeaderImageDark).toBeUndefined();
+  });
 });
 
 describe('buildSettingsResponseForViewer', () => {

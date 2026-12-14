@@ -260,6 +260,53 @@ describe('the other watched columns', () => {
     await db.delete(userSettings).where(eq(userSettings.oxyUserId, user));
   });
 
+  it('a dark banner is a use of its file under the same account', async () => {
+    const user = fid('dark-user');
+    const light = fid('light');
+    const dark = fid('dark');
+    await db.insert(userSettings).values({ oxyUserId: user, profileHeaderImage: light });
+    await db
+      .update(userSettings)
+      .set({ profileHeaderImageDark: dark })
+      .where(eq(userSettings.oxyUserId, user));
+
+    expect((await marks([dark])).map((row) => [row.entityType, row.entityId])).toEqual([
+      ['profile_banner', user],
+    ]);
+    const entity = fileReferenceEntity('profile_banner');
+    const pairs = [
+      { fileId: light, entityId: user },
+      { fileId: dark, entityId: user },
+    ];
+    expect([...(await entity.pairsInUse(db, pairs))].sort()).toEqual(
+      [pairKey(light, user), pairKey(dark, user)].sort(),
+    );
+    expect(
+      (await entity.inventory(db, 0)).filter((pair) => pair.entityId === user).map((p) => p.fileId),
+    ).toEqual(expect.arrayContaining([light, dark]));
+
+    // Removing it releases the file; the light banner stays in use.
+    await settleAsAdded([dark]);
+    await db
+      .update(userSettings)
+      .set({ profileHeaderImageDark: null })
+      .where(eq(userSettings.oxyUserId, user));
+    expect((await marks([dark])).every((row) => row.state === 'pending')).toBe(true);
+    expect([...(await entity.pairsInUse(db, pairs))]).toEqual([pairKey(light, user)]);
+
+    // One file as both banners is one pair, still in use after either is cleared.
+    await db
+      .update(userSettings)
+      .set({ profileHeaderImageDark: light })
+      .where(eq(userSettings.oxyUserId, user));
+    await db
+      .update(userSettings)
+      .set({ profileHeaderImage: null })
+      .where(eq(userSettings.oxyUserId, user));
+    expect([...(await entity.pairsInUse(db, [pairs[0]]))]).toEqual([pairKey(light, user)]);
+    await db.delete(userSettings).where(eq(userSettings.oxyUserId, user));
+  });
+
   it('a poster is in use exactly while a post shows its video', async () => {
     const video = fid('video');
     const poster = fid('poster');

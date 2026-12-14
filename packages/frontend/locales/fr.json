@@ -1688,6 +1688,9 @@
     },
     "uploadHeader": "Envoyer une image de bannière",
     "uploadHeaderHint": "Recommandé : 1500 x 500 px",
+    "profileHeaderThemeHint": "Choisissez la bannière que les gens voient en mode clair et en mode sombre.",
+    "uploadHeaderDark": "Envoyer une image de bannière pour le mode sombre",
+    "uploadHeaderDarkHint": "Le mode sombre affiche votre bannière claire tant que vous n'en ajoutez pas une.",
     "preferences": {
       "title": "Préférences"
     },

@@ -168,6 +168,15 @@ public struct PostScreen: View {
     model.thread(under: post, threaded: preferences.treeView)
     await model.reload(read(post))
   }
+
+  /// The thread in front again (Back to it, its tab chosen again, the app back in front while it is shown): every reply it holds read
+  /// again, the ones that arrived while the reader was elsewhere in their place, under the rows already shown.
+  func readRepliesAgain() async {
+    let post = repliesPost()
+    if post.isEmpty { return }
+    let window = threadWindow(held: model.content.items.count, page: PROFILE_FEED_PAGE)
+    await model.reload(read(post, first: window), keepRows: true, quietly: true)
+  }
   /// Whether the bottom toolbar is the reply (`PostReplyFooter` with `CompactReplyComposer`): a signed-in reader's, on a post that takes
   /// replies, and while the post is read, so the pill is there from the first frame.
   func replies() -> Bool {
@@ -436,6 +445,8 @@ public struct PostScreen: View {
     .task(id: postScreenGone(id) ? "gone" : "") {
       if postScreenGone(id) { leavePostScreen() }
     }
+    // Its first appearance reads the thread (`.task(id:)` above); each time it is in front again, its replies are read again.
+    .onScreenFocus(initial: false) { Task { await readRepliesAgain() } }
   }
 
   func documentHead() -> DocumentHead {

@@ -1203,6 +1203,44 @@ describe('webShell routes (integration)', () => {
     }
   });
 
+  it('serves a profile with a dark banner both covers, each preloaded for its colour scheme', async () => {
+    await getDb()
+      .insert(userSettings)
+      .values({
+        oxyUserId: AUTHOR,
+        profileHeaderImage: 'banner-file-id',
+        profileHeaderImageDark: 'banner-dark-file-id',
+      })
+      .onConflictDoUpdate({
+        target: userSettings.oxyUserId,
+        set: {
+          profileHeaderImage: 'banner-file-id',
+          profileHeaderImageDark: 'banner-dark-file-id',
+        },
+      });
+    try {
+      stubFetch({
+        ok: true,
+        body: { data: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } } },
+      });
+      const res = await request(makeApp()).get('/@nate');
+      expect(res.status).toBe(200);
+      const light = (resolveBannerUrl('banner-file-id') as string).replace(/&/g, '&amp;');
+      const dark = (resolveBannerUrl('banner-dark-file-id') as string).replace(/&/g, '&amp;');
+      expect(res.text).toContain(
+        `<link rel="preload" as="image" href="${light}" media="(prefers-color-scheme: light)" fetchpriority="high" data-mention-lcp>`,
+      );
+      expect(res.text).toContain(
+        `<link rel="preload" as="image" href="${dark}" media="(prefers-color-scheme: dark)" fetchpriority="high" data-mention-lcp>`,
+      );
+    } finally {
+      await getDb()
+        .update(userSettings)
+        .set({ profileHeaderImage: null, profileHeaderImageDark: null })
+        .where(eq(userSettings.oxyUserId, AUTHOR));
+    }
+  });
+
   it("tells search engines a local profile's public post count", async () => {
     await seedOgPost();
     await seedOgPost();

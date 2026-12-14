@@ -124,6 +124,7 @@ app.use('/profile', profileSettingsRoutes);
 interface ProfileDesignPayload {
   privacy?: { profileVisibility: 'public' | 'private' | 'followers_only' };
   profileHeaderImage?: string;
+  profileHeaderImageDark?: string;
   profileMedia?: { type: string };
   postsCount?: number;
   boostsCount?: number;
@@ -145,6 +146,7 @@ function designFields(payload: ProfileDesignPayload) {
   return {
     appearance: payload.appearance,
     profileHeaderImage: payload.profileHeaderImage,
+    profileHeaderImageDark: payload.profileHeaderImageDark,
     profileMedia: payload.profileMedia,
   };
 }
@@ -158,6 +160,7 @@ async function seedTarget(profileVisibility: 'public' | 'private' | 'followers_o
     set: {
       'appearance.themeMode': 'dark',
       profileHeaderImage: 'private-banner-file',
+      profileHeaderImageDark: 'private-dark-banner-file',
       'profileCustomization.coverPhotoEnabled': true,
       'profileCustomization.minimalistMode': true,
       'profileCustomization.profileMedia': {
@@ -208,6 +211,7 @@ describe('GET /profile/settings/:userId profile-design visibility', () => {
     const settings = await getSettings();
 
     expect(settings.profileHeaderImage).toBeUndefined();
+    expect(settings.profileHeaderImageDark).toBeUndefined();
     expect(settings.appearance).toBeUndefined();
     expect(settings.profileMedia).toBeUndefined();
   });
@@ -219,6 +223,7 @@ describe('GET /profile/settings/:userId profile-design visibility', () => {
     expect(designFields(await getSettings())).toEqual({
       appearance: undefined,
       profileHeaderImage: undefined,
+      profileHeaderImageDark: undefined,
       profileMedia: undefined,
     });
   });
@@ -234,6 +239,7 @@ describe('GET /profile/settings/:userId profile-design visibility', () => {
     const settings = await getSettings();
 
     expect(settings.profileHeaderImage).toContain('private-banner-file');
+    expect(settings.profileHeaderImageDark).toContain('private-dark-banner-file');
     expect(settings.profileMedia?.type).toBe('song');
   });
 
@@ -254,6 +260,7 @@ describe('GET /profile/settings/:userId profile-design visibility', () => {
     const settings = await getSettings();
 
     expect(settings.profileHeaderImage).toBe('private-banner-file');
+    expect(settings.profileHeaderImageDark).toBe('private-dark-banner-file');
     // The OWNER sees their whole appearance object, defaults included. That is
     // not a wire change: the legacy-ODM schema declared the same defaults and
     // applied them on document creation, so a real settings document always
@@ -339,6 +346,7 @@ describe('profile design resolved privacy policy', () => {
       const stranger = await getDesign();
       expect(stranger.privacy).toEqual({ profileVisibility: visibility });
       expect(stranger.profileHeaderImage).toBeUndefined();
+      expect(stranger.profileHeaderImageDark).toBeUndefined();
       expect(stranger.profileMedia).toBeUndefined();
       expect(stranger.postsCount).toBeUndefined();
 
@@ -352,6 +360,7 @@ describe('profile design resolved privacy policy', () => {
         showLikes: false,
       });
       expect(owner.profileHeaderImage).toContain('private-banner-file');
+      expect(owner.profileHeaderImageDark).toContain('private-dark-banner-file');
       expect(owner.profileMedia?.type).toBe('song');
     },
   );

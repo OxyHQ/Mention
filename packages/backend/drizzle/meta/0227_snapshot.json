@@ -1,5 +1,5 @@
 {
-  "id": "dc22ed25-09d1-46b6-a792-2d7b19c5e354",
+  "id": "590c4d9b-47de-462c-8e07-753665988b60",
   "prevId": "a039e23d-e022-4847-bfdd-0f9357a63d6c",
   "version": "7",
   "dialect": "postgresql",
@@ -18906,58 +18906,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.federated_instance_ethos": {
-      "name": "federated_instance_ethos",
-      "schema": "",
-      "columns": {
-        "domain": {
-          "name": "domain",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "sample_posts": {
-          "name": "sample_posts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ruled_posts": {
-          "name": "ruled_posts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "weight": {
-          "name": "weight",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "computed_at": {
-          "name": "computed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "federated_instance_ethos_counts_check": {
-          "name": "federated_instance_ethos_counts_check",
-          "value": "\"federated_instance_ethos\".\"sample_posts\" > 0 and \"federated_instance_ethos\".\"ruled_posts\" >= 0"
-        },
-        "federated_instance_ethos_weight_check": {
-          "name": "federated_instance_ethos_weight_check",
-          "value": "\"federated_instance_ethos\".\"weight\" > 0 and \"federated_instance_ethos\".\"weight\" <= 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.event_attendance": {
       "name": "event_attendance",
       "schema": "",
@@ -19856,6 +19804,12 @@
         },
         "profile_header_image": {
           "name": "profile_header_image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "profile_header_image_dark": {
+          "name": "profile_header_image_dark",
           "type": "text",
           "primaryKey": false,
           "notNull": false

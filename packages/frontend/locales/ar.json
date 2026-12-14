@@ -1751,6 +1751,9 @@
     },
     "uploadHeader": "رفع صورة الرأس",
     "uploadHeaderHint": "موصى به: 1500×500 بكسل",
+    "profileHeaderThemeHint": "اختر رأس الملف الذي يراه الناس في الوضع الفاتح والوضع الداكن.",
+    "uploadHeaderDark": "رفع صورة الرأس للوضع الداكن",
+    "uploadHeaderDarkHint": "يعرض الوضع الداكن صورة الرأس الفاتحة إلى أن تضيف صورة له.",
     "preferences": {
       "title": "التفضيلات"
     },

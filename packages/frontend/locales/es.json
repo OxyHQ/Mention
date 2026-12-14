@@ -1688,6 +1688,9 @@
     },
     "uploadHeader": "Subir imagen de cabecera",
     "uploadHeaderHint": "Recomendado: 1500x500 px",
+    "profileHeaderThemeHint": "Elige la cabecera que ve la gente en modo claro y en modo oscuro.",
+    "uploadHeaderDark": "Subir imagen de cabecera para el modo oscuro",
+    "uploadHeaderDarkHint": "El modo oscuro muestra tu cabecera clara hasta que añadas una.",
     "preferences": {
       "title": "Preferencias"
     },

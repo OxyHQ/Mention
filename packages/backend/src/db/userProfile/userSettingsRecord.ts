@@ -212,6 +212,8 @@ export interface UserSettingsRecord {
   oxyUserId: string;
   appearance: AppearanceSettings;
   profileHeaderImage?: string;
+  /** The banner dark mode shows; ABSENT when the owner set none (the light banner then serves both). */
+  profileHeaderImageDark?: string;
   /**
    * How the profile's page is laid out, as its owner chose. ABSENT when they
    * never chose: the page then takes `defaultProfileLayout` (`standard`, a

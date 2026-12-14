@@ -1667,6 +1667,9 @@
     },
     "uploadHeader": "हेडर इमेज अपलोड करें",
     "uploadHeaderHint": "अनुशंसित: 1500x500px",
+    "profileHeaderThemeHint": "चुनें कि लोग लाइट और डार्क मोड में कौन-सा हेडर देखें।",
+    "uploadHeaderDark": "डार्क मोड की हेडर इमेज अपलोड करें",
+    "uploadHeaderDarkHint": "जब तक आप जोड़ते नहीं, डार्क मोड में आपका लाइट हेडर दिखता है।",
     "preferences": {
       "title": "प्राथमिकताएँ"
     },

@@ -1688,6 +1688,9 @@
     },
     "uploadHeader": "Carregar imagem de cabeçalho",
     "uploadHeaderHint": "Recomendado: 1500x500px",
+    "profileHeaderThemeHint": "Escolha o cabeçalho que as pessoas veem no modo claro e no modo escuro.",
+    "uploadHeaderDark": "Carregar imagem de cabeçalho para o modo escuro",
+    "uploadHeaderDarkHint": "O modo escuro mostra o seu cabeçalho claro até você adicionar um.",
     "preferences": {
       "title": "Preferências"
     },
