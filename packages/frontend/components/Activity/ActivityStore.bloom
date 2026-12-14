@@ -51,6 +51,8 @@ public final class ActivityStore {
   /// The reader's writes made offline, in their order, for the account held: sent when the network comes back.
   @ObservationIgnored private var queued: [ActivityWrite] = []
   @ObservationIgnored private var replaying = false
+  /// The Oxy client the inbox was last read with (its actors are resolved through it), so a resumed connection can read it again.
+  @ObservationIgnored private var oxyClient: HTTPClient? = none
 
   public init() {}
 
@@ -86,6 +88,7 @@ public final class ActivityStore {
     cursor = none
     visited = []
     queued = []
+    oxyClient = none
   }
 
   /// A write painted at once (`activityWriteApplied`).
@@ -133,8 +136,9 @@ public final class ActivityStore {
   }
 
   /// The signed-in `viewer`'s inbox kept live until the call it returns (the root's task, per account): the `/notifications`
-  /// namespace's events applied in their order (`activityLiveApplied`), and the badge's total read on every connection (the first, and
-  /// each one after a drop or a pause, which may have missed some).
+  /// namespace's events applied in their order (`activityLiveApplied`), and on every connection after the first (a drop, or the app back
+  /// from the background, which may have missed some) the inbox read again once it has been read, else the badge's total alone
+  /// (Mention#2930: a reply that arrived while the stream missed it never reached the list until a pull to refresh).
   public func follow(_ client: HTTPClient, viewer: String) -> () -> Void {
     hold(viewer)
     let live = MentionLive.shared
@@ -144,7 +148,7 @@ public final class ActivityStore {
       stops.append(live.socket.on(event, namespace: "/notifications") { data in self.received(event, data, viewer: viewer) })
     }
     stops.append(live.socket.onConnection(namespace: "/notifications", connected: { _ in
-      Task { await self.readUnread(client, viewer: viewer) }
+      Task { await self.resync(client, viewer: viewer) }
     }))
     // The network back: the writes made without it go now.
     stops.append(NetworkStatus.onChange {
@@ -152,6 +156,16 @@ public final class ActivityStore {
     })
     return {
       for stop in stops { stop() }
+    }
+  }
+
+  /// What a (re)connection reads: the first page again when the inbox has been read (the rows it shows may be missing what arrived
+  /// while the stream was away), else only the badge's total.
+  public func resync(_ client: HTTPClient, viewer: String) async {
+    if account == viewer, !loading, let oxy = oxyClient {
+      await load(client, oxy: oxy, viewer: viewer)
+    } else {
+      await readUnread(client, viewer: viewer)
     }
   }
 
@@ -167,6 +181,7 @@ public final class ActivityStore {
   /// whose indicator shows while it is read.
   public func load(_ client: HTTPClient, oxy: HTTPClient, viewer: String, pulled: Bool = false) async {
     hold(viewer)
+    oxyClient = oxy
     if pulled { refreshing = true }
     do {
       let response = try await sendActivity(client, notificationsInboxRequest(viewer))

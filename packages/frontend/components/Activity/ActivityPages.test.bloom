@@ -41,3 +41,19 @@ test("an invite's state comes from the post's viewer state") {
   #expect(collabInviteState(["viewerRole": String.encode("owner")]) == none)
   #expect(collabInviteState(none) == none)
 }
+
+func unreachable() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://127.0.0.1:9") ?? fatal("test URL")) }
+
+test("a resumed connection reads the inbox again once it has been read, else only the badge (Mention#2930)") {
+  let store = ActivityStore()
+  // Never read: a connection asks only for the badge's total; the inbox's first read stays the screen's, so nothing failed.
+  await store.resync(unreachable(), viewer: "me")
+  #expect(!(await store.failed))
+  #expect((await store.notifications).isEmpty)
+  // Read once (here unanswered): the connection after reads the inbox again, and says so.
+  await store.load(unreachable(), oxy: unreachable(), viewer: "me")
+  #expect(await store.failed)
+  await store.resync(unreachable(), viewer: "me")
+  #expect(await store.failed)
+  #expect(!(await store.loading))
+}
