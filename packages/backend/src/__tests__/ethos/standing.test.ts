@@ -5,12 +5,11 @@ vi.mock('../../utils/oxyHelpers', () => ({
   getServiceOxyClient: () => ({ http: { request } }),
 }));
 
-import {
-  ethosScoringEnabled,
-  getEthosStanding,
-  getEthosThresholds,
-  resetEthosStandingCache,
-} from '../../services/ethos/standing';
+// The suite's setup replaces this module with an always-open answer; this file tests the real one.
+const { ethosScoringEnabled, getEthosStanding, getEthosThresholds, resetEthosStandingCache } =
+  await vi.importActual<typeof import('../../services/ethos/standing')>(
+    '../../services/ethos/standing',
+  );
 
 const standing = (over: Record<string, unknown> = {}) => ({
   userId: 'u1',
