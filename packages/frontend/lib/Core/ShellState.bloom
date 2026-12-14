@@ -1,5 +1,5 @@
 // The app shell's state: the compact drawer (the sidebar over the screen below `lg`), whether Deck mode is on and whether Home's strip of feeds
-// is folded away.
+// is folded away (kept on the device).
 // One store, so a screen's toolbar button and the shell never disagree (`useAppShell()` and `deckEnabled` of the React app).
 // The columns themselves, their order, widths and history, are BloomUI's `DeckState`, saved by Bloom under a key.
 
@@ -11,6 +11,8 @@ struct ShellRecord: Codable, Equatable {
   var homes: [String: Bool] = [:]
   /// The viewers who turned the workspace's sync off (`syncEnabled`, on until chosen).
   var unsynced: [String: Bool] = [:]
+  /// Home's strip of feeds folded away by its toolbar's mark: the device's, whoever reads.
+  var tabsHidden: Bool = false
 }
 
 @Observable
@@ -18,8 +20,9 @@ public final class ShellState {
   public static let shared = ShellState()
 
   public var drawerOpen: Bool = false
-  /// Home's strip of feeds is folded away (its toolbar's mark tapped once; tapped again, it comes back). Kept for the session only, never
-  /// saved: a new launch shows the strip, so the feeds are never hidden behind a gesture the reader has forgotten.
+  /// Home's strip of feeds is folded away (its toolbar's mark tapped once; tapped again, it comes back). Kept on the device (the shell's
+  /// record) and read with it when the shell is made, so a reload or a new launch draws Home as it was left from its first frame: never the
+  /// strip shown and then folding.
   public private(set) var feedTabsHidden: Bool = false
   /// Deck mode is on (`deckEnabled`, device-local, kept for each viewer): the main slot is the columns, from `lg`.
   public var deck: Bool = false
@@ -51,6 +54,7 @@ public final class ShellState {
       viewer = saved.viewer
       deck = saved.modes[saved.viewer] ?? false
       homeScreen = saved.homes[saved.viewer] ?? false
+      feedTabsHidden = saved.tabsHidden
     }
   }
 
@@ -58,8 +62,11 @@ public final class ShellState {
 
   public func closeDrawer() { drawerOpen = false }
 
-  /// Home's strip of feeds folded away, or back.
-  public func toggleFeedTabs() { feedTabsHidden = !feedTabsHidden }
+  /// Home's strip of feeds folded away, or back, and kept so.
+  public func toggleFeedTabs() {
+    feedTabsHidden = !feedTabsHidden
+    save()
+  }
 
   /// The mode of the viewer in front (`setDeckEnabled`), kept for that viewer.
   public func setDeck(_ on: Bool) {
@@ -113,6 +120,10 @@ public final class ShellState {
   }
 
   private func save() {
-    store.setValue(ShellRecord.self, ShellRecord(modes: modes, viewer: viewer, homes: homes, unsynced: unsynced), for: "record")
+    store.setValue(
+      ShellRecord.self,
+      ShellRecord(modes: modes, viewer: viewer, homes: homes, unsynced: unsynced, tabsHidden: feedTabsHidden),
+      for: "record",
+    )
   }
 }

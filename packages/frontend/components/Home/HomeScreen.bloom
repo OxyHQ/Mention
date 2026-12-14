@@ -6,8 +6,9 @@
 // Signed in, each tab's feed opens with the compose prompt ("What's new?", `FeedComposerPrompt`) under the strip.
 //
 // The toolbar's mark (`MentionMark`) tapped once folds the strip away, and tapped again brings it back (Bloom's `Collapsible`: it closes
-// and opens by its height, the posts following from the first frame); the shell keeps the choice for the session (`ShellState`). Tapped
-// twice, the tab in front is read again from its top, the mark drawing the refresh as a pull's. A screen reader is offered both by name.
+// and opens by its height, the posts following from the first frame); the shell keeps the choice on the device (`ShellState`), so a
+// reload or a new launch draws Home as it was left from its first frame. Tapped twice, the tab in front is read again from its top, the
+// mark drawing the refresh as a pull's. A screen reader is offered both by name.
 //
 // The feed is MentionFeed's `Feed`, the one every screen that lists posts uses: Home gives it the feed to read, the strip
 // above the posts and its recommendation cards. Each tab of the strip is its own feed, kept once it is shown (Bloom's
