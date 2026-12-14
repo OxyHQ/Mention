@@ -71,3 +71,9 @@ test("the device's push token: registered with its type, platform and language, 
   #expect(notificationPushAddress(["type": "story_reaction", "entityType": "story", "entityId": "s1"]) == "/stories/archive")
   #expect(notificationPushAddress(["type": "story_mention", "entityType": "story", "entityId": "s1"]) == "/stories/s1")
 }
+
+test("a push token's registration is tried again after a failure, waiting longer each time (Mention#2930)") {
+  #expect(PUSH_REGISTRATION_RETRIES.count == 3)
+  #expect(PUSH_REGISTRATION_RETRIES[0] == 0)
+  #expect(PUSH_REGISTRATION_RETRIES[1] > 0 && PUSH_REGISTRATION_RETRIES[2] > PUSH_REGISTRATION_RETRIES[1])
+}

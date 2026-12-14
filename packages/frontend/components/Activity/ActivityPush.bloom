@@ -60,6 +60,9 @@ public func notificationPushAddress(_ data: [String: String]) -> String {
   return "/activity"
 }
 
+/// The waits, in seconds, before each try of a push token's registration: at once, then twice more, longer each time.
+public let PUSH_REGISTRATION_RETRIES: [Double] = [0, 3, 15]
+
 /// The device's registration: which account holds its token on the server.
 @Observable
 @MainActor
@@ -95,14 +98,23 @@ public final class ActivityPush {
     }
   }
 
-  /// Registers `token` for `viewer`, unless the server already holds it for them.
+  /// Registers `token` for `viewer`, unless the server already holds it for them. A refused or failed request is tried again
+  /// (`PUSH_REGISTRATION_RETRIES`, waiting longer each time): one dropped request used to leave the device with no push until its
+  /// token changed (Mention#2930, after signing out and in again). A cancelled one (the account left, the task ended) is not: the
+  /// registration that follows the next account does it.
   public func register(_ client: HTTPClient, viewer: String, token next: PushToken, locale: String) async {
-    if account == viewer && heldToken == next.value { return }
-    do {
-      let _ = try await sendActivity(client, pushTokenRegisterRequest(next, locale: locale))
-      account = viewer
-      heldToken = next.value
-    } catch {}
+    for wait in PUSH_REGISTRATION_RETRIES {
+      if account == viewer && heldToken == next.value { return }
+      do {
+        if wait > 0 { try await sleep(for: .seconds(wait)) }
+        let _ = try await sendActivity(client, pushTokenRegisterRequest(next, locale: locale))
+        account = viewer
+        heldToken = next.value
+        return
+      } catch {
+        if isCancelled(error) { return }
+      }
+    }
   }
 
   /// Takes this device's token off the account signed in (the one it was registered for, or the device's own token when this launch
