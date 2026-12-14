@@ -44,34 +44,49 @@ export function wantsPolitics(topics: readonly string[]): boolean {
 // Old imports may be unclassified, classified only through refs or filed
 // as generic news. Reuse text already loaded for screening. The reader's
 // preferences never modify the persisted classification.
-function readTopics(post: CandidatePost, view = post): string[] {
+export function readTopics(post: CandidatePost, view = post): string[] {
   if (post._recommendationTopics) return post._recommendationTopics;
   const meta = post.postClassification;
-  const tags = [...(post.hashtags ?? []), ...(meta?.hashtagsNorm ?? [])].map(normalized);
-  const body = (
-    post._recommendationText ??
-    getPrimaryVariant(view.content ?? {})?.text ??
-    ''
-  ).slice(0, 1200);
-  const title = view.content?.title;
-  const text = title ? title.slice(0, 200) + ' ' + body : body;
+  const topics = inferSubjects({
+    body: post._recommendationText ?? getPrimaryVariant(view.content ?? {})?.text,
+    title: view.content?.title,
+    tags: [...(post.hashtags ?? []), ...(meta?.hashtagsNorm ?? [])],
+    topics: [
+      ...(meta?.topics ?? []),
+      ...(meta?.topicRefs ?? []).flatMap((ref) => (ref.name ? [ref.name] : [])),
+    ],
+    terms: meta?.trendTerms,
+    languages: meta?.languages,
+  });
+  post._recommendationTopics = topics;
+  return topics;
+}
+
+export function inferSubjects(input: {
+  body?: string | null;
+  title?: string | null;
+  tags?: readonly string[] | null;
+  topics?: readonly string[] | null;
+  terms?: readonly string[] | null;
+  languages?: readonly string[] | null;
+}): string[] {
+  const tags = (input.tags ?? []).map(normalized);
+  const body = (input.body ?? '').slice(0, 1200);
+  const text = input.title ? input.title.slice(0, 200) + ' ' + body : body;
   if (text.includes('#')) {
     for (const entity of scanTextEntities(text, { kinds: ['url', 'hashtag'] })) {
       if (entity.kind === 'hashtag' && entity.value) tags.push(normalized(entity.value));
     }
   }
-  const concepts = (meta?.trendTerms ?? []).flatMap((term) => {
-    const topic = resolveTrendConcept(term, meta?.languages)?.topic;
+  const concepts = (input.terms ?? []).flatMap((term) => {
+    const topic = resolveTrendConcept(term, input.languages ?? [])?.topic;
     return topic ? [topic] : [];
   });
-  const topics = withParentTopics([
+  return withParentTopics([
     ...concepts,
-    ...(meta?.topics ?? []).map(normalized),
-    ...(meta?.topicRefs ?? []).flatMap((ref) => (ref.name ? [normalized(ref.name)] : [])),
+    ...(input.topics ?? []).map(normalized),
     ...ruleBasedTopicClassifier.classify({ text, hashtagsNorm: tags }),
   ]);
-  post._recommendationTopics = topics;
-  return topics;
 }
 
 export function usesReaderInterests(id: string): boolean {

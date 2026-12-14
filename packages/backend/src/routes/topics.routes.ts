@@ -1,8 +1,7 @@
 import { LocalTtlCache } from '../utils/localTtlCache';
-import { isTopicSlug } from '../services/moderation/contentClassification/taxonomy';
 import { resolvePageLimit, resolvePageOffset } from '@oxy.so/utils/paging';
 import { Router, type Request, type Response } from 'express';
-import { topicSuggestions } from '../services/topics/topicSuggestions';
+import { suggestionsFromCatalogue } from '../services/topics/topicSuggestions';
 import { topicService } from '../services/topics/TopicService';
 import { TopicType } from '@oxy.so/core';
 import { queryString } from '../utils/queryParams';
@@ -105,16 +104,12 @@ router.get('/:slug/related', async (req: Request, res: Response) => {
     const limit = resolvePageLimit(req.query.limit, { fallback: 20, max: 50 });
     const locale = queryString(req.query.locale);
     const slug = String(req.params.slug);
-    const learned = await relatedCache
-      .getOrLoad(JSON.stringify([slug, limit, locale]), () =>
-        topicService.getRelated(slug, limit, locale),
-      )
-      .catch((error) => {
-        if (!isTopicSlug(slug)) throw error;
-        res.set('Cache-Control', 'no-store');
-        return [];
-      });
-    res.json({ related: topicSuggestions(slug, learned, limit, locale) });
+    const request = relatedCache.getOrLoad(JSON.stringify([slug, limit, locale]), () =>
+      topicService.getRelated(slug, limit, locale),
+    );
+    const { related, fallback } = await suggestionsFromCatalogue(slug, request, limit, locale);
+    if (fallback) res.set('Cache-Control', 'no-store');
+    res.json({ related });
   } catch (error) {
     if ((error as { status?: unknown } | null)?.status === 404) {
       return res.status(404).json({ error: 'Topic not found' });

@@ -1,4 +1,8 @@
-import { topicRelations, topicSuggestions } from '../services/topics/topicSuggestions';
+import {
+  suggestionsFromCatalogue,
+  topicRelations,
+  topicSuggestions,
+} from '../services/topics/topicSuggestions';
 import { describe, expect, it } from 'bun:test';
 import {
   buildRelations,
@@ -121,4 +125,18 @@ it('learns useful neighbors from independent authors and keeps child chips local
   );
   expect(chips[0].topic.displayName).toBe('Biología');
   expect(chips.map((item) => item.topic.slug)).toEqual(['biology', 'astronomy', 'physics', 'tech']);
+});
+
+it('can serve local children while the catalogue warms and propagates unknown topics', async () => {
+  const pending = Promise.withResolvers<{ topic: { slug: string }; score: number }[]>();
+  const early = await suggestionsFromCatalogue('science', pending.promise, 5, 'es', 1);
+  expect(early.fallback).toBe(true);
+  expect(early.related[0].topic.displayName).toBe('Astronomía');
+  pending.resolve([{ topic: { slug: 'tech' }, score: 1 }]);
+  const warm = await suggestionsFromCatalogue('science', pending.promise, 5, 'es');
+  expect(warm.fallback).toBe(false);
+  expect(warm.related.map((item) => item.topic.slug)).toContain('tech');
+  await expect(
+    suggestionsFromCatalogue('unlisted', Promise.reject(new Error('missing')), 5),
+  ).rejects.toThrow('missing');
 });

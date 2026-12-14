@@ -53,7 +53,7 @@ import { PostType, PostVisibility } from '@mention/shared-types';
 import { config } from '../config';
 import { closePostgres, connectPostgres, type Database } from '../db/postgres';
 import { runWithQueryAccounting } from '../db/queryMetrics';
-import { bookmarks, lanes, likes, posts, userSettings } from '../db/schema';
+import { bookmarks, lanes, likes, postContentVariants, posts, userSettings } from '../db/schema';
 import { insertPostRecord } from '../db/posts/postRepository';
 import type { PostRecord, PostRecordInput } from '../db/posts/postRecord';
 import {
@@ -335,6 +335,37 @@ describe('the topic source', () => {
       31,
     );
     expect(idsOf(gathered)).toEqual([viaRefs.id, viaSlug.id]);
+  });
+
+  it('recovers older unlabelled posts in the requested language and rechecks cached ids after edits', async () => {
+    const article = (text: string, language: string) =>
+      create({
+        content: { variants: [{ source: 'author', tag: language, text }] },
+        postClassification: { topics: [], languages: [language] },
+      });
+    const science = await article('Un telescopio para observar las estrellas', 'es');
+    const sports = await article('El equipo de fútbol presenta su nueva camiseta', 'es');
+    const foreign = await article('An astronomy telescope', 'en');
+    const changed = await article('Un nuevo telescopio en el observatorio', 'es');
+    const read = async (slug: string) =>
+      idsOf(await topicSource.gather({ viewerBaseLanguages: ['es', 'ca'] }, { slug }, 30)).filter(
+        (id) => created.includes(id),
+      );
+    expect((await read('science')).sort()).toEqual([science.id, changed.id].sort());
+    expect(await read('sports')).toEqual([sports.id]);
+    await db
+      .update(postContentVariants)
+      .set({ body: 'Una tarde en la playa' })
+      .where(eq(postContentVariants.postId, sports.id));
+    expect(await read('sports')).toEqual([]);
+    expect(await read('astronomy')).not.toContain(foreign.id);
+    await db.update(posts).set({ visibility: 'private' }).where(eq(posts.id, changed.id));
+    expect(await read('science')).toEqual([science.id]);
+    await db
+      .update(posts)
+      .set({ classificationLanguages: ['en'] })
+      .where(eq(posts.id, science.id));
+    expect(await read('science')).toEqual([]);
   });
 
   it('includes children when reading a subject without expanding a child into siblings', async () => {

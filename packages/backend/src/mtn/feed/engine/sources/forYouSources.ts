@@ -1,5 +1,8 @@
+import { topicLanguageWindow } from './topicLanguageWindow';
+import { isTopicSlug } from '../../../../services/moderation/contentClassification/taxonomy';
+import { discoverySafeSql } from '../../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
-import { selectedTopics } from '../../recommendation/interests';
+import { readTopics, selectedTopics } from '../../recommendation/interests';
 import { eligibleActivitySubscriptionAuthors } from '../../../../services/notifications/activitySubscriptionInterest';
 /**
  * For You + timeline source modules.
@@ -311,6 +314,44 @@ async function gatherTopicTimeline(
     .orderBy(...chronoOrderBy())
     .limit(cap);
   if (rows.length === cap) return assemblePostRecords(rows, db);
+
+  // The live head above still wins after a new post or a reclassification.
+  // A shared language prefix fills sparse categories, never a permission
+  // decision. Re-read and reclassify the few winners after edits/deletions.
+  const subject = normalizeTopicSlug(slug);
+  if (!ctx.cursor && !history && languages?.length && isTopicSlug(subject)) {
+    const window = await topicLanguageWindow(languages);
+    if (window) {
+      const hints = window.ids.get(subject) ?? [];
+      const live = new Set(rows.map((row) => row.id));
+      if (hints.length) {
+        const combined = await db
+          .select()
+          .from(posts)
+          .where(
+            and(
+              scope,
+              readable,
+              discoverySafeSql(),
+              notCollapsedCrosspostSql(),
+              inArray(posts.id, [...new Set([...live, ...hints.slice(0, cap * 2)])]),
+            ),
+          )
+          .orderBy(...chronoOrderBy())
+          .limit(cap + 1);
+        const selected = (await assemblePostRecords(combined, db)).filter(
+          (post) => live.has(post.id) || readTopics(post).includes(subject),
+        );
+        if (selected.length >= cap) return selected.slice(0, cap);
+        if (selected.length) {
+          const through = combined.length > cap ? combined.at(-1) : window.through;
+          if (through) ctx.onScanLimit?.({ id: through.id, createdAt: through.createdAt });
+          return selected;
+        }
+      }
+      if (!window.through) return assemblePostRecords(rows, db);
+    }
+  }
 
   // Check cardinality without sorting or joining the history. An exhausted
   // index probe gives the complete set of ids even for very old topics.

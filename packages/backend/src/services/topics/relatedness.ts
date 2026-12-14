@@ -14,8 +14,8 @@
  * asymmetric (every post about a small topic is about a large one, not the
  * reverse), and the weaker direction is the honest strength of the link.
  *
- * Proposed in oxy ADR 0060 (a universal topic catalog and relatedness), which
- * names this module as the reference implementation; nothing consumes it yet.
+ * The picker uses independent authors in recent public posts as evidence.
+ * See also oxy ADR 0060 on the shared catalogue.
  * See docs/multilingual-trends.md#topic-relatedness-proposed.
  */
 
