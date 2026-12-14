@@ -43,8 +43,8 @@ public struct PostScreen: View {
   @State private var model = FeedModel(feedType: FeedType.replies)
   /// An imported post's replies at their origin, as the first page said (`OriginReplies`).
   @State private var originReplies = OriginReplies()
-  /// The copies of the post's origin replies already answered (`repliesCopied`), as `<post>#<count>`.
-  @State private var copiesSeen: String = ""
+  /// The post's new replies already answered (`repliesArrived`), as `<post>#<count>`.
+  @State private var arrivalsSeen: String = ""
   @State private var preferencesOpen: Bool = false
   private let preferences = ThreadPreferences.shared
 
@@ -94,14 +94,15 @@ public struct PostScreen: View {
     return target(shown.post)
   }
 
-  /// The post's origin replies were copied here: the thread reads every reply it holds again, the new ones in their place.
-  func repliesCopied() async {
+  /// The post has new replies (someone replied, or its origin replies were copied here): the thread reads every reply it holds again,
+  /// the new ones in their place.
+  func repliesArrived() async {
     let post = repliesPost()
     if post.isEmpty { return }
-    // The first answer for this post is what was copied before it opened: its replies are read anyway.
-    let seen = "\(post)#\(MentionLive.shared.repliesCopied[post] ?? 0)"
-    let opened = copiesSeen.hasPrefix("\(post)#")
-    copiesSeen = seen
+    // The first answer for this post is what arrived before it opened: its replies are read anyway.
+    let seen = "\(post)#\(MentionLive.shared.repliesArrived[post] ?? 0)"
+    let opened = arrivalsSeen.hasPrefix("\(post)#")
+    arrivalsSeen = seen
     if !opened { return }
     let window = threadWindow(held: model.content.items.count, page: PROFILE_FEED_PAGE)
     await model.reload(read(post, first: window), keepRows: true, quietly: true)
@@ -389,7 +390,7 @@ public struct PostScreen: View {
       defer { stop() }
       await Task.cancellation
     }
-    .task(id: "\(repliesPost())#\(MentionLive.shared.repliesCopied[repliesPost()] ?? 0)") { await repliesCopied() }
+    .task(id: "\(repliesPost())#\(MentionLive.shared.repliesArrived[repliesPost()] ?? 0)") { await repliesArrived() }
     // The post deleted from its own page (its menu's Delete, `handleDelete`'s `if (isPostDetail) back()`): the page leaves with it
     // (back), instead of staying as an empty thread with a reply bar. A refused delete never got here: it puts the post back
     // before the page would go.

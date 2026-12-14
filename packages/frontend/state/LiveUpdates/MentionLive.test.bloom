@@ -42,3 +42,15 @@ test("a person's presence room is joined with subscribePresence and left with un
   await live.presenceChanged(JSON.parse("{\"userId\":\"u1\",\"online\":false}"))
   #expect(!(await live.online("u1")))
 }
+
+test("every post:replied refreshes the thread on screen, except the reader's own reply (Mention#2930)") {
+  let live = MentionLive()
+  await live.repliesChanged(JSON.parse("{\"postId\":\"p1\",\"repliesCount\":1,\"actorId\":\"someone\",\"timestamp\":\"2026-12-14T08:53:59.000Z\"}"))
+  #expect(await live.repliesArrived["p1"] == 1)
+  // The public room's notice names no actor.
+  await live.repliesChanged(JSON.parse("{\"postId\":\"p1\",\"repliesCount\":2,\"timestamp\":\"2026-12-14T08:54:59.000Z\"}"))
+  #expect(await live.repliesArrived["p1"] == 2)
+  await live.repliesChanged(JSON.parse("{\"postId\":\"p2\",\"originReplies\":true}"))
+  #expect(await live.repliesArrived["p2"] == 1)
+  #expect(await live.repliesArrived["p3"] == none)
+}
