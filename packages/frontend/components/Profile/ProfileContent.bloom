@@ -27,11 +27,11 @@ struct ProfileBannerCover: View {
     ZStack {
       if let lightImage = light {
         Image(lightImage).contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden(true)
-        .when(.dark) { v in v.opacity(0.0) }
+        .when(.dark) { v in v.opacity(.transparent) }
       }
       Image(dark).contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden(true)
-      .opacity(0.0)
-      .when(.dark) { v in v.opacity(1.0) }
+      .opacity(.transparent)
+      .when(.dark) { v in v.opacity(.opaque) }
     }
   }
 }
