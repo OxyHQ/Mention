@@ -59,6 +59,7 @@ import { postContentVariants } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
 import { chronoOrderBy } from '../../mtn/feed/CursorBuilder';
 import { config } from '../../config';
+import { relevantSearchResults } from './relevance';
 import { normalizeTsQuery } from './normalizeTsQuery';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -236,6 +237,8 @@ export function mediaSearchWindowQuery(
 export interface PostSearchText {
   query: string;
   requiresMedia?: boolean;
+  /** A non-paging preview of a known subject. */
+  topicPreview?: boolean;
   /** A recheck on each candidate rendition beside the text match (`postSearchText`: a cashtag's). */
   match?: SQL;
   /**
@@ -264,21 +267,55 @@ export async function findPostSearchPage(
       return findPostRecords(where, { orderBy: chronoOrderBy(), limit }, tx);
     }
 
+    // Look further only within windows we already need. Never open an
+    // older window merely to fill the shortlist, or hydrate extra posts.
+    const pool = text.topicPreview ? limit * 3 : limit;
     const windowQuery = text.requiresMedia ? mediaSearchWindowQuery : postSearchWindowQuery;
     const ids: string[] = [];
     for (const window of postSearchWindows(text.newest ?? new Date(), text.requiresMedia)) {
-      const page = await windowQuery(
-        tx,
-        where,
-        parsedQuery,
-        window,
-        limit - ids.length,
-        text.match,
-      );
+      const page = await windowQuery(tx, where, parsedQuery, window, pool - ids.length, text.match);
       ids.push(...page.map((row) => row.id));
       if (ids.length >= limit) break;
     }
     if (ids.length === 0) return [];
+    if (text.topicPreview && ids.length > limit) {
+      // Read only the fields needed to compare the primary renditions.
+      // No profile resolution, attachments, translations or viewer state.
+      const rows = await tx
+        .select({
+          id: posts.id,
+          author: posts.oxyUserId,
+          title: posts.contentTitle,
+          tags: posts.hashtags,
+          reply: posts.isReply,
+          body: sql<string | null>`left(${postContentVariants.body}, 1200)`,
+        })
+        .from(posts)
+        .leftJoin(
+          postContentVariants,
+          and(eq(postContentVariants.postId, posts.id), eq(postContentVariants.position, 0)),
+        )
+        .where(inArray(posts.id, ids))
+        .orderBy(...chronoOrderBy());
+      const shortlist = relevantSearchResults(
+        rows.map((row) => ({
+          id: row.id,
+          user: { id: row.author ?? undefined },
+          content: { text: row.body ?? '', title: row.title ?? undefined },
+          metadata: { hashtags: row.tags ?? [] },
+          replyContext: row.reply,
+        })),
+        { textQuery: text.query },
+      );
+      return findPostRecords(
+        inArray(
+          posts.id,
+          shortlist.slice(0, limit).map((row) => row.id),
+        ),
+        { orderBy: chronoOrderBy() },
+        tx,
+      );
+    }
     return findPostRecords(inArray(posts.id, ids), { orderBy: chronoOrderBy() }, tx);
   });
 }

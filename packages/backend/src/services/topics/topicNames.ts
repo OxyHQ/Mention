@@ -1,5 +1,6 @@
 import {
   spanishTopicLabel,
+  topicLabelVariants,
   SUBTOPICS,
   topicCoverage,
 } from '../moderation/contentClassification/topicHierarchy';
@@ -21,9 +22,9 @@ function key(tag: string) {
 
 const labels = new Map<string, string>();
 for (const item of SUBTOPICS) {
-  labels.set(key(spanishTopicLabel(item)), item.slug);
-  labels.set(key(item.es), item.slug);
-  labels.set(key(item.en), item.slug);
+  for (const label of [spanishTopicLabel(item), item.es, item.en]) {
+    for (const spelling of topicLabelVariants(label)) labels.set(key(spelling), item.slug);
+  }
 }
 
 // Preserve specificity. A known child such as football takes precedence
