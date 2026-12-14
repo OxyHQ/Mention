@@ -603,7 +603,10 @@
     "errors": {
       "publishFailedDetail": "Dein Beitrag konnte nicht veröffentlicht werden. {{detail}}",
       "rateLimited": "Du postest zu schnell. Warte einen Moment und versuche es erneut.",
-      "publishFailed": "Beim Veröffentlichen deines Beitrags ist etwas schiefgelaufen. Bitte versuche es erneut."
+      "publishFailed": "Beim Veröffentlichen deines Beitrags ist etwas schiefgelaufen. Bitte versuche es erneut.",
+      "ethosPostingRestricted": "Dein Ethos liegt unter null, deshalb kannst du gerade nichts posten. Wenn du glaubst, dass das ein Fehler ist, kannst du Einspruch einlegen: {url}",
+      "ethosFeatureLockedAt": "Links erfordern ein Ethos von mindestens {minimum}, und deins ist gerade niedriger. Entferne den Link, um zu posten.",
+      "ethosFeatureLocked": "Links erfordern ein höheres Ethos, als dein Konto gerade hat. Entferne den Link, um zu posten."
     },
     "submit": "Posten",
     "thread": {
@@ -820,7 +823,8 @@
     },
     "share": {
       "sharedPost": "{{who}} hat einen Beitrag geteilt"
-    }
+    },
+    "showMoreReplies": "Weitere Antworten anzeigen"
   },
   "navigation": {
     "menu": "Navigationsmenü",

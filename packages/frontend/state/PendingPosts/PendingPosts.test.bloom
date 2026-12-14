@@ -123,3 +123,18 @@ test("a sent post leaves the top of the lists after a while; one sending or fail
   old.state = PendingPostState.failed
   #expect(pendingDrawn(old, at: PendingPlace.home, now: now))
 }
+
+test("an Ethos refusal tells the reader why and where to appeal; any other answer says nothing of Ethos") {
+  let posting = try JSON.parse("{\"success\":false,\"error\":{\"code\":\"ETHOS_POSTING_RESTRICTED\",\"message\":\"x\",\"details\":{\"appealUrl\":\"https://mention.org/appeal\"}}}")
+  #expect(ethosRefusalMessage(403, posting)?.contains("https://mention.org/appeal") == true)
+  #expect(ethosRefusalMessage(403, posting)?.contains("below zero") == true)
+
+  let links = try JSON.parse("{\"error\":{\"code\":\"ETHOS_FEATURE_LOCKED\",\"details\":{\"feature\":\"links\",\"requiredEthos\":12}}}")
+  #expect(ethosRefusalMessage(403, links)?.contains("12") == true)
+  let unknownMinimum = try JSON.parse("{\"error\":{\"code\":\"ETHOS_FEATURE_LOCKED\",\"details\":{\"feature\":\"links\"}}}")
+  #expect(ethosRefusalMessage(403, unknownMinimum)?.contains("higher Ethos") == true)
+
+  #expect(ethosRefusalMessage(429, posting) == none)
+  let other = try JSON.parse("{\"error\":{\"code\":\"PUBLICATION_UNAVAILABLE\",\"message\":\"no\"}}")
+  #expect(ethosRefusalMessage(403, other) == none)
+}

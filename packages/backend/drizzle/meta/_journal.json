@@ -1576,6 +1576,13 @@
       "when": 1797246690646,
       "tag": "0224_drop_posts_downvotes_count_column",
       "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1797278270855,
+      "tag": "0225_federated_instance_ethos",
+      "breakpoints": true
     }
   ]
 }

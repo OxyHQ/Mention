@@ -604,7 +604,10 @@
     "errors": {
       "publishFailedDetail": "Impossibile pubblicare il tuo post. {{detail}}",
       "rateLimited": "Stai pubblicando troppo velocemente. Attendi un momento e riprova.",
-      "publishFailed": "Si è verificato un problema durante la pubblicazione del post. Riprova."
+      "publishFailed": "Si è verificato un problema durante la pubblicazione del post. Riprova.",
+      "ethosPostingRestricted": "Il tuo Ethos è sotto zero, quindi per ora non puoi pubblicare. Se pensi sia un errore, puoi fare ricorso: {url}",
+      "ethosFeatureLockedAt": "I link richiedono un Ethos di almeno {minimum}, e il tuo al momento è più basso. Rimuovi il link per pubblicare.",
+      "ethosFeatureLocked": "I link richiedono un Ethos più alto di quello che ha ora il tuo account. Rimuovi il link per pubblicare."
     },
     "submit": "Pubblica",
     "thread": {
@@ -835,7 +838,8 @@
     },
     "share": {
       "sharedPost": "{{who}} ha condiviso un post"
-    }
+    },
+    "showMoreReplies": "Mostra altre risposte"
   },
   "navigation": {
     "menu": "Menu di navigazione",

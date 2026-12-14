@@ -43,6 +43,8 @@ public struct PostScreen: View {
   @State private var model = FeedModel(feedType: FeedType.replies)
   /// An imported post's replies at their origin, as the first page said (`OriginReplies`).
   @State private var originReplies = OriginReplies()
+  /// The replies folded under "Show more replies" (their author's Ethos is negative), as the pages said.
+  @State private var ethosFolds = EthosFolds()
   /// The post's new replies already answered (`repliesArrived`), as `<post>#<count>`.
   @State private var arrivalsSeen: String = ""
   @State private var preferencesOpen: Bool = false
@@ -76,6 +78,7 @@ public struct PostScreen: View {
     let sort = preferences.sortOrder.api
     let nested = preferences.treeView
     let origin = originReplies
+    let folds = ethosFolds
     return { cursor in
       let page = try await repliesFeedPage(
         client,
@@ -86,6 +89,7 @@ public struct PostScreen: View {
         nested: nested,
       )
       if cursor == none { origin.read(page.origin) }
+      folds.read(page.folded, firstPage: cursor == none)
       return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
     }
   }
@@ -343,7 +347,7 @@ public struct PostScreen: View {
     ZStack {
       if let shown = focal {
         FeedList(
-          rows: model.rows,
+          rows: ethosFoldedRows(model.rows, folds: ethosFolds),
           actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
           feedDescriptor: "replies",
           onMore: feedCanAutoLoad(
@@ -361,17 +365,22 @@ public struct PostScreen: View {
             origin: originReplies.status,
             onRetry: { await model.reload(read(target(shown.post))) },
           ),
-          footer: FeedFooter(
-            kind: feedFooterKind(
-              rowCount: model.rows.count,
-              hasMore: model.hasMore,
-              loading: model.loading,
-              failed: model.failure != none,
-              descriptor: "replies",
-              signedIn: MentionSession.shared.signedIn,
-            ),
-            onLoadMore: loadMore,
-          ),
+          footer: VStack(spacing: .none) {
+            if ethosFolds.closed {
+              EthosFoldLink(onPress: { ethosFolds.open() })
+            }
+            FeedFooter(
+              kind: feedFooterKind(
+                rowCount: model.rows.count,
+                hasMore: model.hasMore,
+                loading: model.loading,
+                failed: model.failure != none,
+                descriptor: "replies",
+                signedIn: MentionSession.shared.signedIn,
+              ),
+              onLoadMore: loadMore,
+            )
+          },
         )
         .frame(width: .full)
       } else if loaded {

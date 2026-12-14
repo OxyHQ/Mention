@@ -2,6 +2,8 @@ import commerceRoutes from './routes/commerce';
 import {
   mediaRateLimiter,
   postWriteRateLimiter,
+  negativeEthosPostWriteRateLimiter,
+  negativeEthosLinkRateLimiter,
   signedOutListRateLimiters,
 } from './middleware/security';
 import { signedOutFirstPage } from './middleware/signedOutFirstPage';
@@ -14,6 +16,7 @@ import { getPlusBillingCountry } from './controllers/plusBillingCountry.controll
 import { config } from './config';
 import { createDeploymentAdmission } from './middleware/deployment-admission';
 import { createEthosIdentityBinding } from './middleware/ethosIdentityBinding';
+import { bodyHasLinks, whenEthosNegative } from './middleware/ethosLimits';
 import express, { type RequestHandler } from 'express';
 import type { OxyServer } from '@oxy.so/core/server';
 import postsRouter, { publicPostsRouter } from './routes/posts';
@@ -45,6 +48,7 @@ import profileMediaRoutes from './routes/profileMedia';
 import subscriptionsRoutes from './routes/subscriptions';
 import pokesRoutes from './routes/pokes';
 import alloChatRequestsRoutes from './routes/alloChatRequests';
+import ethosStandingRoutes from './routes/ethosStanding.routes';
 import storiesRoutes, { publicStoriesRouter } from './routes/stories.routes';
 import starterPacksRoutes from './routes/starterPacks';
 import gifsRoutes from './routes/gifs';
@@ -254,7 +258,13 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   authenticatedApi.use('/posts', postsRouter);
   authenticatedApi.use(
     '/publishing/v1',
-    ...(config.runtime.isProduction ? [postWriteRateLimiter] : []),
+    ...(config.runtime.isProduction
+      ? [
+          postWriteRateLimiter,
+          whenEthosNegative(negativeEthosPostWriteRateLimiter),
+          whenEthosNegative(negativeEthosLinkRateLimiter, bodyHasLinks),
+        ]
+      : []),
     createServicePublishingRouter(createPost),
   );
   authenticatedApi.use('/lists', listsRoutes);
@@ -295,6 +305,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   authenticatedApi.use('/pokes', pokesRoutes);
   // Allo's chats inside Mention: telling someone with no chat device yet that a message waits.
   authenticatedApi.use('/allo', alloChatRequestsRoutes);
+  authenticatedApi.use('/ethos', ethosStandingRoutes);
   authenticatedApi.use('/stories', storiesRoutes);
   authenticatedApi.use('/entity-follows', entityFollowRoutes);
   authenticatedApi.use('/mcp/bundles', mcpBundlesRoutes);

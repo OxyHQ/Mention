@@ -1,0 +1,50 @@
+// The replies a thread folds under "Show more replies": the ones whose author has a negative Ethos (`ReplyFeedItem.ethosFolded`,
+// which the server sets only while Ethos scoring is on, and never for the reader's own replies). Folding hides nothing for good: one
+// press draws them in their place. The server only marks; this is the app's half.
+
+import MentionTypes
+
+/// The folded replies of the thread on screen, and whether the reader opened the fold.
+@Observable
+public final class EthosFolds {
+  /// The ids the pages said fold.
+  public private(set) var ids: Set<String> = Set()
+  public private(set) var opened = false
+
+  public init() {}
+
+  /// A page's answer: the first page replaces what was held (the thread read again), the next ones add to it.
+  public func read(_ folded: [String], firstPage: Bool) {
+    if firstPage { ids = Set() }
+    for id in folded { ids.insert(id) }
+  }
+
+  public func open() { opened = true }
+
+  /// Whether anything is folded and still closed.
+  public var closed: Bool { !opened && !ids.isEmpty }
+}
+
+/// `rows` without the folded replies, and without the replies under them, while the fold is closed; every row once it is open.
+public func ethosFoldedRows(_ rows: [FeedRow], folds: EthosFolds) -> [FeedRow] {
+  if !folds.closed { return rows }
+  return rows.filter { row in
+    guard case let .post(post) = row else { return true }
+    return !folds.ids.contains(post.item.id) && !folds.ids.contains(post.item.parentPostId ?? "")
+  }
+}
+
+/// "Show more replies", under the replies that are drawn: one press opens the fold.
+public struct EthosFoldLink: View {
+  let onPress: () -> Void
+
+  public init(onPress: @escaping () -> Void) { self.onPress = onPress }
+
+  public var body: some View {
+    FeedThreadLink(
+      text: String(localized: "post.showMoreReplies", defaultValue: "Show more replies"),
+      separator: true,
+      onPress: onPress,
+    )
+  }
+}

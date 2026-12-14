@@ -512,6 +512,59 @@ export const alloChatRequestRateLimiter = rateLimit({
   ...complianceOptions(30, 'Too many chat requests. Please slow down.'),
 });
 
+/**
+ * The tighter limits of an account whose Ethos is NEGATIVE (`middleware/ethosLimits.ts`
+ * applies them to no one else, and to no one at all while Oxy's scoring is off).
+ * Existing limits above are untouched for everyone at or above zero. Hourly windows,
+ * deliberately gentle: a negative account is slowed, not shut out.
+ */
+const NEGATIVE_ETHOS_WINDOW_MS = 60 * 60 * 1000;
+function negativeEthosOptions(max: number, message: string) {
+  return { ...complianceOptions(max, message), windowMs: NEGATIVE_ETHOS_WINDOW_MS };
+}
+
+/** Post writes (create, edit, schedule, event writes) of a negative account: 20 an hour. */
+export const negativeEthosPostWriteRateLimiter = rateLimit({
+  store: new RedisStore({
+    prefix: 'rate-limit:ethos-negative-post-write:',
+    windowMs: NEGATIVE_ETHOS_WINDOW_MS,
+  }),
+  ...negativeEthosOptions(
+    20,
+    'Your Ethos is low, so posting is slowed for now. Please wait a while.',
+  ),
+});
+
+/** Posts that carry a link, from a negative account: 3 an hour. */
+export const negativeEthosLinkRateLimiter = rateLimit({
+  store: new RedisStore({
+    prefix: 'rate-limit:ethos-negative-links:',
+    windowMs: NEGATIVE_ETHOS_WINDOW_MS,
+  }),
+  ...negativeEthosOptions(
+    3,
+    'Your Ethos is low, so links are slowed for now. Please wait a while.',
+  ),
+});
+
+/** Chat requests (a first message to someone) from a negative account: 5 an hour. */
+export const negativeEthosChatRequestRateLimiter = rateLimit({
+  store: new RedisStore({
+    prefix: 'rate-limit:ethos-negative-chat-requests:',
+    windowMs: NEGATIVE_ETHOS_WINDOW_MS,
+  }),
+  ...negativeEthosOptions(5, 'Your Ethos is low, so new messages are slowed for now.'),
+});
+
+/** Follows of fediverse accounts from a negative account: 20 an hour. */
+export const negativeEthosFollowRateLimiter = rateLimit({
+  store: new RedisStore({
+    prefix: 'rate-limit:ethos-negative-follows:',
+    windowMs: NEGATIVE_ETHOS_WINDOW_MS,
+  }),
+  ...negativeEthosOptions(20, 'Your Ethos is low, so following is slowed for now.'),
+});
+
 /** Writes on the playlists router: create, edit, delete, add, remove and reorder. */
 export const playlistWriteRateLimiter = rateLimit({
   store: new RedisStore({ prefix: 'rate-limit:playlists-write:', windowMs: 60 * 1000 }),

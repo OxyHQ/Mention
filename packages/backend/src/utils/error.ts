@@ -5,11 +5,19 @@ import { logger } from './logger';
 export class ApiError extends Error {
   statusCode: number;
   code: string;
+  /** Structured facts the client may draw from, sent as `error.details`. Never a secret. */
+  details?: Record<string, unknown>;
 
-  constructor(statusCode: number, message: string, code?: string) {
+  constructor(
+    statusCode: number,
+    message: string,
+    code?: string,
+    details?: Record<string, unknown>,
+  ) {
     super(message);
     this.statusCode = statusCode;
     this.code = code || 'INTERNAL_ERROR';
+    this.details = details;
     this.name = 'ApiError';
   }
 }
@@ -27,6 +35,7 @@ export function errorResponse(
   status: number,
   message: string,
   code?: string,
+  details?: Record<string, unknown>,
 ): Response {
   // A failure must never be stored: a route may have set a public directive
   // before it ran, and a shared cache would then serve the error for its TTL.
@@ -36,6 +45,7 @@ export function errorResponse(
     error: {
       message,
       code: code || 'INTERNAL_ERROR',
+      ...(details ? { details } : {}),
     },
   });
 }
@@ -47,7 +57,7 @@ export function errorResponse(
  */
 export function respondWithApiError(res: Response, error: unknown): boolean {
   if (!(error instanceof ApiError)) return false;
-  errorResponse(res, error.statusCode, error.message, error.code);
+  errorResponse(res, error.statusCode, error.message, error.code, error.details);
   return true;
 }
 
@@ -129,7 +139,7 @@ export function globalErrorHandler(
   }
 
   if (err instanceof ApiError) {
-    errorResponse(res, err.statusCode, err.message, err.code);
+    errorResponse(res, err.statusCode, err.message, err.code, err.details);
     return;
   }
 

@@ -1,3 +1,4 @@
+import { authorInstanceWeight, instanceWeights } from '../ethos/instanceEthos';
 import { loadUserBehavior } from '../../db/userProfile/userBehaviorRepository';
 import { MtnConfig } from '@mention/shared-types';
 import { extractFollowingIds } from '../../utils/privacyHelpers';
@@ -89,8 +90,11 @@ export class FeedRankingService {
     verified: Map<string, boolean>;
     starterPackScores: Map<string, number>;
     trustTiers: Map<string, string>;
+    /** A remote author's instance (its host), for the per-instance Ethos weight. */
+    instances: Map<string, string>;
   }> {
     const followerCounts = new Map<string, number>();
+    const instances = new Map<string, string>();
     const verified = new Map<string, boolean>();
     const starterPackScores = new Map<string, number>();
     const trustTiers = new Map<string, string>();
@@ -103,7 +107,7 @@ export class FeedRankingService {
       ),
     );
     if (authorIds.length === 0) {
-      return { followerCounts, verified, starterPackScores, trustTiers };
+      return { followerCounts, verified, starterPackScores, trustTiers, instances };
     }
 
     try {
@@ -137,12 +141,14 @@ export class FeedRankingService {
         if (typeof value.ethosTier === 'string' && value.ethosTier.length > 0) {
           trustTiers.set(authorId, value.ethosTier);
         }
+        const instance = value.user?.federation?.domain;
+        if (instance) instances.set(authorId, instance.toLowerCase());
       }
     } catch (error) {
       logger.warn('Failed to resolve author summaries for ranking signals:', error);
     }
 
-    return { followerCounts, verified, starterPackScores, trustTiers };
+    return { followerCounts, verified, starterPackScores, trustTiers, instances };
   }
 
   /**
@@ -642,12 +648,14 @@ export class FeedRankingService {
       verified: authorVerified,
       starterPackScores: authorStarterPackScores,
       trustTiers: authorTrustTiers,
+      instances: authorInstances,
     } = context.authorFollowerCounts
       ? {
           followerCounts: context.authorFollowerCounts,
           verified: new Map<string, boolean>(),
           starterPackScores: new Map<string, number>(),
           trustTiers: new Map<string, string>(),
+          instances: new Map<string, string>(),
         }
       : await this.resolveAuthorSummaries(posts, context.authorSummaries);
     const authorFollowerCounts = resolvedFollowerCounts;
@@ -750,6 +758,11 @@ export class FeedRankingService {
     const storyIndex = getStoryIndex();
     const safe = (v: number, fallback: number = 1) => (Number.isFinite(v) ? v : fallback);
 
+    // Per-instance Ethos: a remote instance juries keep confirming as spam weighs a little
+    // less for readers who do not follow the author. Empty (so nothing is weighed) while
+    // Oxy's Ethos scoring is off or unreachable.
+    const instanceWeightsByDomain = await instanceWeights();
+
     const postsWithScores = postsWithBaseScores.map((item) => {
       // For thread children by the same author, skip diversity penalty
       // if the thread root was already counted (they'll appear in the same slice)
@@ -791,7 +804,14 @@ export class FeedRankingService {
         penalizedThreadIds.add(threadKey);
       }
 
-      return { ...item, score: item.score * diversityPenalty };
+      const instanceWeight = authorInstanceWeight(
+        item.post.oxyUserId,
+        authorInstances,
+        instanceWeightsByDomain,
+        followingIdsSet,
+      );
+
+      return { ...item, score: item.score * diversityPenalty * instanceWeight };
     });
 
     // Sort by score (descending), preserving the source's createdAt order for ties

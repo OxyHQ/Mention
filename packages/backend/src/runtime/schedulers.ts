@@ -159,6 +159,15 @@ export function startSchedulers(): void {
     logger.warn('Failed to start account quality review job', error);
   }
 
+  // Per-instance Ethos (leader-gated, quiet hours, once a day): measures how often juries confirmed spam from
+  // each remote instance. The figures are applied to ranking only while Oxy's Ethos scoring is on.
+  try {
+    const { instanceEthosJob } = require('../services/ethos/instanceEthosJob');
+    instanceEthosJob.start();
+  } catch (error) {
+    logger.warn('Failed to start instance Ethos job', error);
+  }
+
   // IndexNow (leader-gated, production only): sends the public URLs that were
   // published, edited or removed, at most once every five minutes.
   try {
@@ -355,6 +364,13 @@ export async function stopSchedulers(): Promise<void> {
     accountQualityReviewJob.stop();
   } catch (error) {
     logger.warn('Failed to stop account quality review job', error);
+  }
+
+  try {
+    const { instanceEthosJob } = require('../services/ethos/instanceEthosJob');
+    instanceEthosJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop instance Ethos job', error);
   }
 
   try {

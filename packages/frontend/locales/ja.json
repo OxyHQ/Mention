@@ -603,7 +603,10 @@
     "errors": {
       "publishFailedDetail": "投稿を公開できませんでした。{{detail}}",
       "rateLimited": "投稿の間隔が短すぎます。少し時間をおいてからもう一度お試しください。",
-      "publishFailed": "投稿の公開中に問題が発生しました。もう一度お試しください。"
+      "publishFailed": "投稿の公開中に問題が発生しました。もう一度お試しください。",
+      "ethosPostingRestricted": "Ethos がゼロを下回っているため、現在は投稿できません。誤りだと思う場合は異議を申し立てられます：{url}",
+      "ethosFeatureLockedAt": "リンクには {minimum} 以上の Ethos が必要ですが、現在のあなたの Ethos はそれより低くなっています。リンクを外して投稿してください。",
+      "ethosFeatureLocked": "リンクには、現在のアカウントより高い Ethos が必要です。リンクを外して投稿してください。"
     },
     "submit": "投稿",
     "thread": {
@@ -820,7 +823,8 @@
     },
     "share": {
       "sharedPost": "{{who}}さんが投稿をシェアしました"
-    }
+    },
+    "showMoreReplies": "さらに返信を表示"
   },
   "navigation": {
     "menu": "ナビゲーションメニュー",

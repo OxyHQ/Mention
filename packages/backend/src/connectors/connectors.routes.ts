@@ -62,6 +62,9 @@ import {
   resolveLocalFollowTarget,
 } from './localFollow';
 import { apiRateLimiter } from '../middleware/rateLimiter';
+import { whenEthosNegative } from '../middleware/ethosLimits';
+import { negativeEthosFollowRateLimiter } from '../middleware/security';
+import { config } from '../config';
 import {
   isFediverseSharingEnabled,
   invalidateFediverseSharing,
@@ -83,6 +86,11 @@ const router = Router();
 
 // Rate-limit all connector API routes (200 req/min per user or IP)
 router.use(apiRateLimiter);
+
+// A negative-Ethos account follows more slowly; nobody else is affected, and nobody while scoring is off.
+const followRateLimiters = config.runtime.isProduction
+  ? [whenEthosNegative(negativeEthosFollowRateLimiter)]
+  : [];
 
 // --- Zod schemas ---
 
@@ -464,7 +472,7 @@ function respondFollowFailure(
  * Follow a remote actor (ActivityPub or atproto), dispatched by protocol.
  * Repeating a follow that stands sends nothing (`ensureTransportFollow`).
  */
-router.post('/follow', async (req: AuthRequest, res: Response) => {
+router.post('/follow', ...followRateLimiters, async (req: AuthRequest, res: Response) => {
   if (await handleLocalFollow(req, res, 'follow')) return;
   if (!requireAnyConnector(res)) return;
   const userId = resolveUserOr401(req, res);
