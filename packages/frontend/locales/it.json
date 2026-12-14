@@ -5115,7 +5115,9 @@
     "settings": {
       "account": "Account",
       "playback": "Riproduzione",
-      "signOutBody": "Il tuo account resta com’è; puoi accedere di nuovo quando vuoi."
+      "signOutBody": "Il tuo account resta com’è; puoi accedere di nuovo quando vuoi.",
+      "screensaver": "Salvaschermo",
+      "screensaverBody": "Dopo qualche minuto senza nessuno al telecomando, Mention mostra foto delle persone che segui e di tutto Mention."
     },
     "exploreMore": "Scopri altro",
     "openChannel": "Apri canale",

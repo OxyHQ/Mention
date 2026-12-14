@@ -5059,7 +5059,9 @@
     "settings": {
       "account": "Hesap",
       "playback": "Oynatma",
-      "signOutBody": "Hesabın olduğu gibi kalır; istediğin zaman yeniden oturum açabilirsin."
+      "signOutBody": "Hesabın olduğu gibi kalır; istediğin zaman yeniden oturum açabilirsin.",
+      "screensaver": "Ekran koruyucu",
+      "screensaverBody": "Birkaç dakika kumandayı kimse kullanmazsa Mention, takip ettiğin kişilerden ve tüm Mention'dan fotoğraflar gösterir."
     },
     "exploreMore": "Daha fazlasını keşfet",
     "openChannel": "Kanalı aç",

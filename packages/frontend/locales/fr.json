@@ -5115,7 +5115,9 @@
     "settings": {
       "account": "Compte",
       "playback": "Lecture",
-      "signOutBody": "Votre compte reste tel quel ; vous pouvez vous reconnecter à tout moment."
+      "signOutBody": "Votre compte reste tel quel ; vous pouvez vous reconnecter à tout moment.",
+      "screensaver": "Économiseur d’écran",
+      "screensaverBody": "Après quelques minutes sans personne à la télécommande, Mention affiche des photos des personnes que vous suivez et de tout Mention."
     },
     "exploreMore": "Explorer plus",
     "openChannel": "Ouvrir la chaîne",

@@ -5115,7 +5115,9 @@
     "settings": {
       "account": "Conta",
       "playback": "Reprodução",
-      "signOutBody": "Sua conta continua como está; você pode entrar de novo quando quiser."
+      "signOutBody": "Sua conta continua como está; você pode entrar de novo quando quiser.",
+      "screensaver": "Protetor de tela",
+      "screensaverBody": "Depois de alguns minutos sem ninguém no controle, o Mention mostra fotos de quem você segue e de todo o Mention."
     },
     "exploreMore": "Explorar mais",
     "openChannel": "Abrir canal",

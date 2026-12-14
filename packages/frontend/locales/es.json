@@ -5115,7 +5115,9 @@
     "settings": {
       "account": "Cuenta",
       "playback": "Reproducción",
-      "signOutBody": "Tu cuenta sigue igual; puedes volver a iniciar sesión cuando quieras."
+      "signOutBody": "Tu cuenta sigue igual; puedes volver a iniciar sesión cuando quieras.",
+      "screensaver": "Salvapantallas",
+      "screensaverBody": "Tras unos minutos sin nadie al mando, Mention muestra fotos de las personas que sigues y de todo Mention."
     },
     "exploreMore": "Explorar más",
     "openChannel": "Abrir canal",

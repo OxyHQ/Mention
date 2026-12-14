@@ -5115,7 +5115,9 @@
     "settings": {
       "account": "Compte",
       "playback": "Reproducció",
-      "signOutBody": "El teu compte continua igual; pots tornar a iniciar la sessió quan vulguis."
+      "signOutBody": "El teu compte continua igual; pots tornar a iniciar la sessió quan vulguis.",
+      "screensaver": "Estalvi de pantalla",
+      "screensaverBody": "Després d’uns minuts sense ningú al comandament, Mention mostra fotos de les persones que segueixes i de tot Mention."
     },
     "exploreMore": "Explora'n més",
     "openChannel": "Obre el canal",

@@ -41,6 +41,14 @@
         "+not-found",
       ],
     },
+    // Mention's screensaver (Bloom's docs/screensaver.mdx): photos from the `photos` feed after 240 s with nobody at the remote, on a TV
+    // only (`on`): in the app, and as the system's screensaver (the TV lists it among its screensavers).
+    "screensaver": {
+      "screen": "screensaver/index.bloom",
+      "idle": 240,
+      "system": true,
+      "on": ["tv"],
+    },
     "splash": "#0B0B0F",
     "splashImage": "assets/images/splash-logo.png",
     // Android's Firebase config (push, Bloom's `Notifications`): the file of Oxy's one Firebase project (`oxy-apps`), whose
