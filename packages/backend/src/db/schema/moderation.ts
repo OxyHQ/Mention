@@ -59,6 +59,12 @@ export const REPORTED_TYPES = [
  *
  * `child_safety` is never reviewed by a jury: CrowdSource routes it to its legal
  * pool, and Mention refers the content to Oxy's claim review (oxy ADR 0043 D14).
+ *
+ * `copyright` is never reviewed by a jury either, for a different reason: it is a
+ * legal claim with a statutory procedure (17 U.S.C. § 512(c)), and CrowdSource's
+ * taxonomy has no code for it. The reporter is sent to Oxy's notice form; Mention
+ * stores the report as a receipt and delivers nothing for it
+ * (`reportTaxonomy.ts`, `ReportIntakeService.ts`).
  */
 export const REPORT_CATEGORIES = [
   'spam',
@@ -72,6 +78,7 @@ export const REPORT_CATEGORIES = [
   'impersonation',
   'already_filled',
   'duplicate',
+  'copyright',
   'other',
 ] as const;
 
@@ -102,7 +109,12 @@ export const MODERATION_ENFORCEMENT_ACTIONS = [
 export const MODERATION_ENFORCEMENT_MODES = ['observe', 'manual', 'automatic'] as const;
 
 /** `ModerationOutboxKind`. */
-export const MODERATION_OUTBOX_KINDS = ['report.submit', 'decision.apply', 'report.refer'] as const;
+export const MODERATION_OUTBOX_KINDS = [
+  'report.submit',
+  'decision.apply',
+  'report.refer',
+  'statement.deliver',
+] as const;
 
 /**
  * `ModerationOutboxStatus`. `dead_letter` is the difference from
@@ -336,6 +348,8 @@ export const moderationOutbox = pgTable(
     payloadEventId: text(),
     /** The CrowdSource case a decision belongs to. */
     payloadCaseId: text(),
+    /** The local `moderation_statements.id`, for `statement.deliver`. */
+    payloadStatementId: text().references(() => moderationStatements.id, { onDelete: 'cascade' }),
     /** The decision exactly as published. Loose by contract — see the docblock. */
     payloadDecision: jsonb(),
     /**
@@ -596,5 +610,151 @@ export const contentLabels = pgTable(
     // "What labels does this object carry" — the read-surface gate.
     index('content_labels_target_idx').on(t.targetType, t.targetId),
     index('content_labels_labeler_slug_idx').on(t.labelerId, t.labelSlug),
+  ],
+);
+
+/** What Mention restricted that a statement of reasons tells the author about. */
+export const MODERATION_STATEMENT_ACTIONS = ['restrict', 'label_sensitive'] as const;
+
+/** `StatementRestrictionType` of the statements Mention writes itself. */
+export const MODERATION_STATEMENT_RESTRICTION_TYPES = [
+  'content_disabled',
+  'content_demoted',
+] as const;
+
+/** A jury appeal's lifecycle (CrowdSource's `AppealStatus`: it has exactly two states). */
+export const MODERATION_STATEMENT_APPEAL_STATUSES = ['open', 'decided'] as const;
+
+/** How a decided appeal ended, as Oxy's `contest_decided` event says it. */
+export const MODERATION_STATEMENT_APPEAL_OUTCOMES = [
+  'upheld',
+  'overturned',
+  'inconclusive',
+] as const;
+
+/** `statementEventCreateSchema.type`. */
+export const MODERATION_STATEMENT_EVENT_TYPES = [
+  'contest_opened',
+  'contest_decided',
+  'restriction_lifted',
+] as const;
+
+/**
+ * `moderation_statements` — a statement of reasons (DSA art. 17) Mention owes an
+ * author for one enforcement, kept until Oxy has it.
+ *
+ * Written in the SAME transaction as the enforcement's `applied = true`, so a
+ * restriction never exists unannounced; `request` freezes the exact body Oxy is
+ * sent, so a retry (or a redeploy that changes the wording) can never make
+ * `idempotency_key` meet a different body (Oxy answers that with a 409). Oxy's
+ * id and reference arrive once delivered; the appeal columns are Mention's side
+ * of the `jury_appeal` Oxy delegates to the application that holds the
+ * CrowdSource case (`contest.handler = 'application'`).
+ *
+ * `subject_oxy_user_id` is who the statement is about, and the only thing the
+ * appeal routes trust for ownership (Oxy's application read names no subject).
+ */
+export const moderationStatements = pgTable(
+  'moderation_statements',
+  {
+    id: generatedId(),
+    /** `crowdsource:<decisionId>:<revision>:<action>` — also Oxy's replay key. */
+    idempotencyKey: text().notNull(),
+    subjectOxyUserId: text().notNull(),
+    restrictionType: text({ enum: MODERATION_STATEMENT_RESTRICTION_TYPES }).notNull(),
+    action: text({ enum: MODERATION_STATEMENT_ACTIONS }).notNull(),
+    decisionId: text().notNull(),
+    decisionRevision: integer().notNull(),
+    caseId: text().notNull(),
+    /** Mention's own noun (`post`, `comment`) and its id, as on the enforcement row. */
+    subjectType: text().notNull(),
+    subjectId: text().notNull(),
+    enforcementId: text().references(() => moderationEnforcements.id, { onDelete: 'set null' }),
+    /** The `StatementOfReasonsCreate` body, exactly as sent and resent. */
+    request: jsonb().notNull(),
+
+    /** Oxy's statement id (the deep link) and reference, once it has accepted the statement. */
+    oxyStatementId: text(),
+    oxyReference: text(),
+    deliveredAt: timestamptz(),
+    /** Why Oxy refused it, when no retry can change that (the account is gone, a conflicting key). */
+    deliveryError: text(),
+
+    /** The restriction was undone (a `restore` was applied) — the statement stays, as history. */
+    liftedAt: timestamptz(),
+
+    appealStatus: text({ enum: MODERATION_STATEMENT_APPEAL_STATUSES }),
+    /** CrowdSource's appeal id and the revision it opened: a decision at or past it answers the appeal. */
+    appealId: text(),
+    appealOpenedRevision: integer(),
+    appealFiledAt: timestamptz(),
+    appealDecidedAt: timestamptz(),
+    appealOutcome: text({ enum: MODERATION_STATEMENT_APPEAL_OUTCOMES }),
+
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check(
+      'moderation_statements_restriction_type_check',
+      sql`${t.restrictionType} in (${sql.raw(inList(MODERATION_STATEMENT_RESTRICTION_TYPES))})`,
+    ),
+    check(
+      'moderation_statements_action_check',
+      sql`${t.action} in (${sql.raw(inList(MODERATION_STATEMENT_ACTIONS))})`,
+    ),
+    check(
+      'moderation_statements_appeal_status_check',
+      sql`${t.appealStatus} is null or ${t.appealStatus} in (${sql.raw(inList(MODERATION_STATEMENT_APPEAL_STATUSES))})`,
+    ),
+    check(
+      'moderation_statements_appeal_outcome_check',
+      sql`${t.appealOutcome} is null or ${t.appealOutcome} in (${sql.raw(inList(MODERATION_STATEMENT_APPEAL_OUTCOMES))})`,
+    ),
+    // A decided appeal has an outcome and a decision time; an open one has neither.
+    check(
+      'moderation_statements_appeal_decided_check',
+      sql`(${t.appealStatus} = 'decided') = (${t.appealOutcome} is not null and ${t.appealDecidedAt} is not null)`,
+    ),
+    unique('moderation_statements_idempotency_key').on(t.idempotencyKey),
+    unique('moderation_statements_oxy_statement_id_key').on(t.oxyStatementId),
+    // The appeal routes and the decision worker find a statement by its case.
+    index('moderation_statements_case_idx').on(t.caseId),
+    // "What statements does this post carry, newest first": the restore finds the one in force.
+    index('moderation_statements_subject_idx').on(t.subjectType, t.subjectId, t.createdAt.desc()),
+    index('moderation_statements_user_idx').on(t.subjectOxyUserId, t.createdAt.desc()),
+  ],
+);
+
+/**
+ * `moderation_statement_events` — what happened to a statement after Oxy wrote
+ * it (`contest_opened`, `contest_decided`, `restriction_lifted`), each owed to
+ * Oxy once, in order. `idempotency_key` is Oxy's replay key for the event.
+ */
+export const moderationStatementEvents = pgTable(
+  'moderation_statement_events',
+  {
+    id: generatedId(),
+    statementId: text()
+      .notNull()
+      .references(() => moderationStatements.id, { onDelete: 'cascade' }),
+    type: text({ enum: MODERATION_STATEMENT_EVENT_TYPES }).notNull(),
+    idempotencyKey: text().notNull(),
+    /**
+     * The order the events happened in, which `created_at` cannot say: a decision that
+     * upholds an appeal and lifts the restriction writes both in one transaction.
+     */
+    sequence: bigint({ mode: 'number' }).generatedAlwaysAsIdentity().notNull(),
+    data: jsonb().notNull().default(sql`'{}'::jsonb`),
+    deliveredAt: timestamptz(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check(
+      'moderation_statement_events_type_check',
+      sql`${t.type} in (${sql.raw(inList(MODERATION_STATEMENT_EVENT_TYPES))})`,
+    ),
+    unique('moderation_statement_events_idempotency_key').on(t.idempotencyKey),
+    index('moderation_statement_events_statement_idx').on(t.statementId, t.createdAt),
   ],
 );
