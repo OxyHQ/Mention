@@ -319,7 +319,9 @@ async function gatherTopicTimeline(
   // A shared language prefix fills sparse categories, never a permission
   // decision. Re-read and reclassify the few winners after edits/deletions.
   const subject = normalizeTopicSlug(slug);
-  if (!ctx.cursor && !history && languages?.length && isTopicSlug(subject)) {
+  // Even if an earlier cold lookup had to resume the historical scan,
+  // keep checking for a completed language window on later requests.
+  if (!ctx.cursor && languages?.length && isTopicSlug(subject)) {
     const window = await topicLanguageWindow(languages);
     if (window) {
       const hints = window.ids.get(subject) ?? [];

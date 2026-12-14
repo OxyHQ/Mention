@@ -419,6 +419,19 @@ describe('the topic source', () => {
            case when n > 4100 then array[${slug}::text] end
         from generate_series(1,4400) n
       `);
+      // No matching language in the newest band of originals. The
+      // second band still recovers an unlabelled post via its body.
+      const older = await create({
+        createdAt: at(-4500000),
+        content: { variants: [{ source: 'author', tag: 'es', text: 'Baloncesto en Madrid' }] },
+        postClassification: { topics: [], languages: ['es'] },
+      });
+      const sports = await topicSource.gather(
+        { viewerBaseLanguages: ['es', 'eu'] },
+        { slug: 'sports' },
+        10,
+      );
+      expect(idsOf(sports)).toContain(older.id);
       const result = await topicSource.gather({}, { slug }, 3);
       expect(idsOf(result)).toEqual([
         'feedsrc-history-4101',
