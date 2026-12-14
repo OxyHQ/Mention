@@ -38,3 +38,8 @@ test("Watch adapts to the panel and the featured titles loop in either direction
   #expect(watchSpotlightPage(0, step: 1, count: 1) == 0)
   #expect(watchSpotlightPage(0, step: -1, count: 0) == 0)
 }
+
+test("catalog rows reserve the same inset as the shelf headings at each panel size") {
+  #expect(watchCatalogInset(wide: false) == 16.0)
+  #expect(watchCatalogInset(wide: true) == 32.0)
+}

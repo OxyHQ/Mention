@@ -89,6 +89,9 @@ public func watchTabSection(_ tab: String) -> WatchCatalogCategory? {
   }
 }
 
+/// Every catalog heading, shelf and grid shares this leading and trailing edge.
+public func watchCatalogInset(wide: Bool) -> Double { wide ? 32.0 : 16.0 }
+
 /// A video needs enough space for its author and controls, even after a sidebar opens.
 public func watchVideoColumns(_ width: Double) -> Int {
   if width >= 1240 { return 4 }
@@ -212,7 +215,7 @@ public struct WatchScreen: View {
   // In Deck mode a wide window can still give Watch a narrow panel.
   @State private var panelWidth: Double = 0
   func wide() -> Bool { panelWidth > 0 ? panelWidth >= 620 : viewport.wide || viewport.regular }
-  func inset() -> Double { wide() ? 32.0 : 16.0 }
+  func inset() -> Double { watchCatalogInset(wide: wide()) }
 
   func columns() -> Int { watchVideoColumns(panelWidth) }
 
@@ -400,7 +403,7 @@ public struct WatchScreen: View {
         .spacing(.md)
       }
     }
-    .padding(.horizontal, .md)
+    .padding(.horizontal, inset())
   }
 
   /// The catalog's sections that have titles for this reader, in their order (a section with none is not drawn, and takes no room).
@@ -466,7 +469,7 @@ public struct WatchScreen: View {
               .id(row)
             }
           }
-          .padding(.horizontal, .md)
+          .padding(.horizontal, inset())
         } else if empty {
           EmptyState(
             videosFailed ? String(localized: "videos.load_failed", defaultValue: "Couldn’t load videos") : String(
@@ -499,7 +502,17 @@ public struct WatchScreen: View {
     let titles = watchSpotlights(catalog, tab: tab)
     let hasArt = !titles.isEmpty || (catalogLoading && tab != "videos")
     // The grid's rows take the list's whole width (Bloom's `VirtualList`: the main panel), the next page read as its end comes near.
-    VirtualList(rows(), { row in ProfileVideoRow(videos: row.item.videos, onPlace: onPlace, columns: columns(), kind: .watch) })
+    VirtualList(rows(), { row in
+      Grid {
+        for video in row.item.videos {
+          ProfileVideoCard(video: video, onPlace: onPlace, kind: .watch).id(video.postId)
+        }
+      }
+      .fixedColumns(columns())
+      .spacing(.md)
+      .padding(.horizontal, inset())
+      .padding(.bottom, .md)
+    })
     .itemKey { row, _ in row.id }
     .onEndReached(showsVideos() && hasMore && !videosFailed ? { Task { await readVideos(first: false) } } : none, 2)
     .headerContent(header(titles))
