@@ -467,6 +467,7 @@
     "draftWithThread_other": "থ্রেড ({{count}}টি পোস্ট)",
     "emptyDraft": "খালি ড্রাফট",
     "replyPlaceholder": "আপনার উত্তর লিখুন",
+    "replyTo": "@{{author}}-কে উত্তর দিন",
     "commentPlaceholder": "একটি মন্তব্য লিখুন...",
     "podcast": {
       "title": "একটি পডকাস্ট যোগ করুন",

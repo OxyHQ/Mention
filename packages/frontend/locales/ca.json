@@ -468,6 +468,7 @@
     "draftWithThread_other": "Fil ({{count}} publicacions)",
     "emptyDraft": "Esborrany buit",
     "replyPlaceholder": "Publica la teva resposta",
+    "replyTo": "Respon a @{{author}}",
     "commentPlaceholder": "Afegeix un comentari...",
     "podcast": {
       "title": "Afegeix un pòdcast",

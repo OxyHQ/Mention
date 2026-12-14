@@ -460,10 +460,11 @@ struct LiveRoomPage: View {
 
   var body: some View {
     Group {
+      // A room is full screen: its own bar (Join, Leave) in the app toolbar's place once it is read, and no toolbar before.
       if !loading, let shown = shownRoom() {
         page().bottomToolbar(footer(shown))
       } else {
-        page()
+        page().bottomToolbar(.hidden)
       }
     }
     .task(id: "\(id)|\(session.accountId ?? "")") { await load() }

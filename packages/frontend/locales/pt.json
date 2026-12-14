@@ -468,6 +468,7 @@
     "draftWithThread_other": "Tópico ({{count}} publicações)",
     "emptyDraft": "Rascunho vazio",
     "replyPlaceholder": "Escreve a tua resposta",
+    "replyTo": "Responder a @{{author}}",
     "commentPlaceholder": "Adiciona um comentário...",
     "podcast": {
       "title": "Adicionar um podcast",

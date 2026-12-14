@@ -469,6 +469,7 @@
     "draftWithThread_other": "Тред ({{count}} поста)",
     "emptyDraft": "Пустой черновик",
     "replyPlaceholder": "Напишите ответ",
+    "replyTo": "Ответить @{{author}}",
     "commentPlaceholder": "Добавьте комментарий...",
     "podcast": {
       "title": "Добавить подкаст",
