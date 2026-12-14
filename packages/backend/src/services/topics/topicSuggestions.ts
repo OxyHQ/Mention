@@ -1,7 +1,6 @@
 import { buildRelations, pairsFromItem, type RelatedTopic } from './relatedness';
 import { isTopicSlug } from '../moderation/contentClassification/taxonomy';
-import { withParentTopics } from '../moderation/contentClassification/topicHierarchy';
-import { SUBTOPICS } from '../moderation/contentClassification/topicHierarchy';
+import { withParentTopics, SUBTOPICS } from '../moderation/contentClassification/topicHierarchy';
 
 interface Suggestion {
   topic: { slug: string; displayName?: string };
@@ -84,4 +83,34 @@ export function topicSuggestions(
     (item?.parent === parent ? direct : others).push(localized);
   }
   return [...direct, ...others].slice(0, limit);
+}
+
+// Let the shared catalogue request populate its cache even if a reader
+// already has local choices. Unknown slugs still need the catalogue's 404.
+export async function suggestionsFromCatalogue(
+  slug: string,
+  request: Promise<readonly Suggestion[]>,
+  limit: number,
+  locale?: string,
+  budgetMs = 250,
+) {
+  const local = topicSuggestions(slug, [], limit, locale);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const learned = local.length
+      ? await Promise.race([
+          request,
+          new Promise<null>((resolve) => {
+            timer = setTimeout(() => resolve(null), budgetMs);
+          }),
+        ])
+      : await request;
+    if (learned)
+      return { related: topicSuggestions(slug, learned, limit, locale), fallback: false };
+  } catch (error) {
+    if (!isTopicSlug(slug)) throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  return { related: local, fallback: true };
 }
