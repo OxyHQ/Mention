@@ -2203,10 +2203,6 @@
         "subtitle": "此信息流会根据你的账号进行个性化。"
       }
     },
-    "discoverNew": {
-      "title": "发现新的信息流"
-    },
-    "searchPlaceholder": "搜索信息流",
     "yourFeeds": {
       "title": "你的信息流"
     },

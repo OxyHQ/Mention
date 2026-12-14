@@ -2245,14 +2245,14 @@
       "area": "Lists, feeds and starter packs",
       "item": "Discover new feeds: search box and results",
       "ref": "app/(app)/feeds.tsx:479",
-      "status": "missing",
-      "size": "M",
+      "status": "n/a",
+      "size": "",
       "blocker": "none",
       "gap": "",
-      "session": "reads signed out",
-      "verified": "code: none",
+      "session": "n/a",
+      "verified": "code: FeedsScreen draws the built-in feeds, the trends and Your Feeds only",
       "newRef": "",
-      "note": ""
+      "note": "Retired by the owner (2026-12-14): people find feeds in Search's Feeds tab (/search), not on the Feeds screen."
     },
     {
       "id": "coll-feeds-your-feeds",
