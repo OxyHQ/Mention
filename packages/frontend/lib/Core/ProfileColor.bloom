@@ -323,3 +323,29 @@ public func profileSeed(_ color: String?) -> String? {
   for ch in digits { widened += "\(ch)\(ch)" }
   return widened
 }
+
+/// The colour of each person the reader opened from what showed them (a post's author, its reposter, the parent it replies to:
+/// `PostUser.color`), by handle: the profile a press opens is drawn in it from its first frame, its skeleton included, so the page is
+/// not drawn in the app's colour and then, once the profile is read, in the person's. The profile's own colour, once read, is the one
+/// drawn. Read once, as a profile is made: no view follows it.
+public final class PersonLooks {
+  public static let shared = PersonLooks()
+  private var colors: [String: String] = [:]
+
+  public init() {}
+
+  /// The key a handle is kept under: no `@` before it, lower case.
+  func key(_ handle: String) -> String {
+    let trimmed = handle.trimmed().lowercased()
+    return trimmed.hasPrefix("@") ? String(trimmed.dropFirst()) : trimmed
+  }
+
+  /// `handle` is about to be opened, drawn in `color` where it showed (none: no colour of its own, so the app's, which is no claim).
+  public func note(handle: String?, color: String?) {
+    guard let name = handle, !name.isEmpty else { return }
+    if let shown = color { colors[key(name)] = shown } else { colors.removeValue(forKey: key(name)) }
+  }
+
+  /// The person's colour where they showed, when they were opened from there.
+  public func color(_ handle: String) -> String? { colors[key(handle)] }
+}

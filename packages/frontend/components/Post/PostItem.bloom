@@ -291,10 +291,17 @@ public struct PostItem: View, Equatable {
     PostLanguageStore.shared.readingRow(languageGroup(row), readerLanguage: readerLanguage())
   }
 
+  /// A person opened from this post (its author, its reposter, its community, the parent's author): the profile is drawn in the colour
+  /// the post knows them by from its first frame (`PersonLooks`), never in the app's until it is read.
+  func openPerson(_ user: PostUser) {
+    PersonLooks.shared.note(handle: user.username, color: user.color)
+    onProfile(user)
+  }
+
   /// The author opened from this post (its avatar or its name): the profile's anonymous visit credits the post (`noteProfileVisitOrigin`).
   func visitAuthor(_ row: ItemData) {
     TrafficReports.shared.noteProfileVisitOrigin(row.user.id, postId: row.id)
-    onProfile(row.user)
+    openPerson(row.user)
   }
 
   /// The avatar's press: a collaborative byline's cluster stands for the group (the authors list);
@@ -311,7 +318,7 @@ public struct PostItem: View, Equatable {
         PostContextLine(
           glyph: "repost",
           text: "\(String(localized: "post.repostedBy", defaultValue: "Reposted by")) \(postAuthorName(by))",
-          onPress: { onProfile(by) },
+          onPress: { openPerson(by) },
           preview: by.username,
         )
       }
@@ -332,7 +339,7 @@ public struct PostItem: View, Equatable {
             args: ["handle": community.username ?? ""],
             defaultValue: "in !{handle}",
           ),
-          onPress: { onProfile(community) },
+          onPress: { openPerson(community) },
           preview: community.username,
         )
       }
@@ -343,7 +350,7 @@ public struct PostItem: View, Equatable {
         PostContextLine(
           glyph: "reply",
           text: "\(String(localized: "post.replyingTo", defaultValue: "Replying to")) @\(parent.username ?? postUserName(parent))",
-          onPress: { onProfile(parent) },
+          onPress: { openPerson(parent) },
           preview: parent.username,
         )
       } else if row.replyUnknown {
@@ -373,7 +380,7 @@ public struct PostItem: View, Equatable {
       detail: detail,
       byline: row.byline,
       bylineWriter: row.bylineWriter,
-      onAuthor: { u in onProfile(u) },
+      onAuthor: { u in openPerson(u) },
       preview: row.author.handle,
     )
   }

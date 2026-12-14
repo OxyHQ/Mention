@@ -209,19 +209,27 @@ public final class ProfileStore {
     return source.id == id ? profileDesignShown(held, settings: source.settings) : held
   }
 
-  /// A read of a person (`GET /profile/by-handle`), by the handle it was asked by: held over what was (`profileUserMerged`).
+  /// A read of a person (`GET /profile/by-handle`), by the handle it was asked by: held over what was (`profileUserMerged`). A read that
+  /// brings what is held already writes nothing, so what shows the person is not told of a change there is not (a profile read again
+  /// as it opens, a hover card's read of the person the page shows).
   public func hold(_ incoming: ProfileUser, handle: String? = none) {
-    var nextUsers = users
-    nextUsers[incoming.id] = profileUserMerged(users[incoming.id], incoming)
-    users = nextUsers
-    var nextIds = ids
-    nextIds[profileStoreKey(incoming.username)] = incoming.id
-    if let asked = handle { nextIds[profileStoreKey(asked)] = incoming.id }
-    ids = nextIds
+    let merged = profileUserMerged(users[incoming.id], incoming)
+    if users[incoming.id] != merged {
+      var nextUsers = users
+      nextUsers[incoming.id] = merged
+      users = nextUsers
+    }
+    let keys = [profileStoreKey(incoming.username)] + (handle.map { [profileStoreKey($0)] } ?? [])
+    if keys.contains(where: { ids[$0] != incoming.id }) {
+      var nextIds = ids
+      for key in keys { nextIds[key] = incoming.id }
+      ids = nextIds
+    }
   }
 
-  /// A read of a person's design (`GET /profile/design/:id`).
+  /// A read of a person's design (`GET /profile/design/:id`); one equal to what is held writes nothing.
   public func holdDesign(_ design: ProfileDesign) {
+    if designs[design.oxyUserId] == design { return }
     var next = designs
     next[design.oxyUserId] = design
     designs = next
@@ -238,6 +246,7 @@ public final class ProfileStore {
 
   /// The reader's mutual followers with `id`.
   public func holdMutuals(_ found: ProfileMutuals, for id: String) {
+    if mutuals[id] == found { return }
     var next = mutuals
     next[id] = found
     mutuals = next

@@ -223,10 +223,15 @@ public struct ProfileScreen: View {
   @Environment(\.profileOxyClient) private var oxy
   @Environment(\.locale) private var locale
   @Environment(\.openURL) private var openURL
-  @State private var load: ProfileLoad = .loading
-  /// The account shown, once read: the account and its design are read from the reader's profiles (`ProfileStore`), so an edit made
-  /// anywhere (Settings, Oxy's editors, another column) shows here at once.
-  @State private var shownId: String? = none
+  /// What the screen has read: a person the reader's profiles already hold (read moments ago, by a visit or a hover card) is shown from
+  /// the first frame, as the original's cached query was, and read again behind it.
+  @State private var load: ProfileLoad = ProfileStore.shared.userByHandle(username) == none ? .loading : .loaded
+  /// The account shown: the account and its design are read from the reader's profiles (`ProfileStore`), so an edit made anywhere
+  /// (Settings, Oxy's editors, another column) shows here at once. One they already hold is shown from the first frame.
+  @State private var shownId: String? = ProfileStore.shared.userByHandle(username)?.id
+  /// The colour the person showed in where they were opened from (a post's author, `PersonLooks`): the page wears it from the first
+  /// frame, its skeleton included, until the account is read.
+  @State private var lookColor: String? = PersonLooks.shared.color(username)
   /// The tab shown: the one chosen in place (Writers), else the routed page's (`RoutedTab`).
   @State private var chosen: String? = none
   @State private var routed: String? = none
@@ -258,6 +263,12 @@ public struct ProfileScreen: View {
 
   /// The account shown, as the reader's profiles hold it.
   func user() -> ProfileUser? { shownId.flatMap { ProfileStore.shared.user($0) } }
+
+  /// The colour the page wears: the account's own once it is shown, else the one it showed in where it was opened from.
+  func shownColor() -> String? {
+    if let account = user() { return account.color }
+    return lookColor
+  }
   /// Its design (Mention's half: the banner, the counts, the privacy, the layout).
   func design() -> ProfileDesign? { shownId.flatMap { ProfileStore.shared.design($0) } }
 
@@ -517,9 +528,19 @@ public struct ProfileScreen: View {
   }
 
   func readProfile() async {
-    load = .loading
+    // What the reader's profiles hold for this handle is shown while it is read again (another handle in this screen: its own, or the
+    // skeleton); with nothing held, the skeleton.
+    let held = ProfileStore.shared.userByHandle(username)?.id
+    let before = shownId
+    if before != held {
+      tabReads.forget()
+      shownId = held
+      lookColor = PersonLooks.shared.color(username)
+    }
+    if held == none { load = .loading }
     do {
       guard let found = try await profileByHandle(reader(), username) else {
+        shownId = none
         load = .notFound
         return
       }
@@ -541,7 +562,7 @@ public struct ProfileScreen: View {
         }
       }
       // Another account's tabs read nothing of this one's.
-      if shownId != found.id { tabReads.forget() }
+      if held != found.id { tabReads.forget() }
       let profiles = ProfileStore.shared
       profiles.hold(found, handle: username)
       if let held = read { profiles.holdDesign(held) }
@@ -907,8 +928,8 @@ public struct ProfileScreen: View {
     // fails the header keeps its room. Its Back is the stack's (Bloom draws it where there is a screen to go back to).
     // The account's own colour (`ProfileShell`'s `Screen colorPreset` / `seed`, `resolveProfileColor`): this screen, its panel and, outside Deck, the
     // shell around it, until it leaves.
-    .colorPreset(profilePreset(user()?.color))
-    .seed(profileSeed(user()?.color))
+    .colorPreset(profilePreset(shownColor()))
+    .seed(profileSeed(shownColor()))
     .colorPalette(user()?.colorPalette)
     // A publication has no banner to float over: its toolbar keeps its own room, as on a page that fails to load.
     .topToolbarPlacement(!publication() && (load == .loading || user() != nil) ? .overlay : .inset)
