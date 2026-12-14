@@ -1,5 +1,5 @@
 import { topicName } from '../../../../services/topics/topicNames';
-import { topicLanguageWindow } from './topicLanguageWindow';
+import { topicLanguageMatches } from './topicLanguageWindow';
 import { isTopicSlug } from '../../../../services/moderation/contentClassification/taxonomy';
 import { discoverySafeSql } from '../../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
@@ -32,7 +32,7 @@ import {
   notCollapsedCrosspostSql,
   videoPostSql,
 } from '../../../../utils/feedQueryBuilder';
-import { chronoCursorSql, chronoOrderBy } from '../../CursorBuilder';
+import { chronoCursorBoundary, chronoCursorSql, chronoOrderBy } from '../../CursorBuilder';
 import { type ChronoAnchor, chronoKeyset, parseChronoCursor } from '../../../../utils/chronoCursor';
 import { fetchWithRecencyFallback } from '../../../../utils/feedUtils';
 import { logger } from '../../../../utils/logger';
@@ -263,7 +263,8 @@ async function gatherTopicTimeline(
 ): Promise<CandidatePost[]> {
   const db = getDb();
   const publicPost = and(eq(posts.visibility, 'public'), eq(posts.status, 'published'));
-  const scope = and(publicPost, await chronoCursorSql(ctx.cursor));
+  const after = await chronoCursorBoundary(ctx.cursor);
+  const scope = and(publicPost, after && chronoKeyset(posts, after));
   // Keep the chronological index walk independent of language. Apply
   // readability to the bounded set before limiting its matches and
   // never resume one audience at another audience's history boundary.
@@ -322,10 +323,14 @@ async function gatherTopicTimeline(
   const subject = topicName(slug);
   // Even if an earlier cold lookup had to resume the historical scan,
   // keep checking for a completed language window on later requests.
-  if (!ctx.cursor && languages?.length && isTopicSlug(subject)) {
-    const window = await topicLanguageWindow(languages);
+  // Charge cold language reads to the same budget as the exact history
+  // scan. An empty result can still continue to older unlabelled posts.
+  const started = performance.now();
+  let inferredThrough: ChronoAnchor | undefined;
+  if ((!ctx.cursor || after) && languages?.length && isTopicSlug(subject)) {
+    const window = await topicLanguageMatches(languages, subject, cap, after);
     if (window) {
-      const hints = window.ids.get(subject) ?? [];
+      const hints = window.ids;
       const live = new Set(rows.map((row) => row.id));
       if (hints.length) {
         const combined = await db
@@ -353,6 +358,7 @@ async function gatherTopicTimeline(
         }
       }
       if (!window.through) return assemblePostRecords(rows, db);
+      inferredThrough = window.through;
     }
   }
 
@@ -363,7 +369,10 @@ async function gatherTopicTimeline(
   const probeLimit = 256 + 1;
   const probe = history ? undefined : await topicPostIds(slug).limit(probeLimit);
   if (probe && probe.length < probeLimit) {
-    if (!probe.length) return [];
+    if (!probe.length) {
+      if (inferredThrough) ctx.onScanLimit?.(inferredThrough);
+      return [];
+    }
     const sparse = await db
       .select()
       .from(posts)
@@ -380,6 +389,7 @@ async function gatherTopicTimeline(
       )
       .orderBy(...chronoOrderBy())
       .limit(cap);
+    if (!sparse.length && inferredThrough) ctx.onScanLimit?.(inferredThrough);
     return assemblePostRecords(sparse, db);
   }
 
@@ -388,7 +398,6 @@ async function gatherTopicTimeline(
   // with no hits. Never use a topic match as a proxy for the scan boundary.
   let range = history ? and(publicPost, chronoKeyset(posts, history.through)) : scope;
   const collected = history ? rows : [];
-  const started = performance.now();
   let through: ChronoAnchor | undefined;
   const maxRanges = 12;
   const rangeSize = 16384;
@@ -442,6 +451,9 @@ async function gatherTopicTimeline(
       );
     }
   }
+  // The engine uses the nearest of the reported boundaries. Exact tag
+  // lookup may have read much further than the text classifier.
+  if (!collected.length && inferredThrough) ctx.onScanLimit?.(inferredThrough);
   return assemblePostRecords(collected, db);
 }
 
