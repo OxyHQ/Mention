@@ -76,13 +76,16 @@ Its version is `bloom.json`'s `app.version` and `app.build`.
   A run that does not release ends green and says why, and from when the next one can go out (the run's summary, step "Whether,
   at which version, with which notes").
 - **An urgent release**: GitHub → Mention → Actions → Android release → Run workflow, branch `main`, leave `native-track` on
-  `production` and `halt` unchecked, optionally write the "What's new" in `notes-en` and `notes-es`, then Run workflow. It
+  `production`, `halt` unchecked and `promote-version-code` empty, optionally write the "What's new" in `notes-en` and `notes-es`, then Run workflow. It
   releases at once, whatever the time and even with nothing new, and starts the 24 hours again. If it shows as cancelled
   (another run was queued after it while a release was building), run it again.
 - **An emergency**: Actions → Android release → Run workflow with `halt` checked. It builds nothing and halts the newest
   production release: Play stops offering it to anyone who has not installed it; what is installed stays. If Play refuses the
   halt, the run says so: halt it in Play Console (Release → Production → Halt rollout). The fix is a new version (merge it;
   the next run releases it).
+- **A build already on Play** (a beta upload, such as 2.3.3, versionCode 2003003): Run workflow with `promote-version-code`
+  set to the phone's versionCode. It builds nothing and releases it on production for everyone, with its "What's new", and the
+  TV's (that code plus 1,000,000,000) while the TV releases.
 - **Build only**: Run workflow with `native-track` `none` builds and archives on seldon, with no upload. Nothing publishes to a
   testing track (internal, closed or open testing), by hand or on its own.
 - **The TV bundle** follows each phone release on the production track's TV form factor (`tv:production`), every user at

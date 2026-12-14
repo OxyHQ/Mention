@@ -62,6 +62,10 @@ on:
         description: Build nothing and halt the newest production release (an emergency; a fix is a new version).
         type: boolean
         default: false
+      promote-version-code:
+        description: Build nothing and release this phone versionCode, already on Play (a beta upload), on production for everyone (its TV bundle too, when the TV releases).
+        type: string
+        default: ''
       notes-en:
         description: What's new on Play, in English (500 characters at most; empty writes it from the merged PRs).
         type: string
@@ -81,7 +85,7 @@ concurrency:
 jobs:
   plan:
     name: Plan
-    if: ${{ !inputs.halt }}
+    if: ${{ !inputs.halt && !inputs.promote-version-code }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -201,6 +205,36 @@ jobs:
       play-track: production
       expect-package: org.mention.app
       halt: true
+
+  # A versionCode Play already holds (a beta upload), released on production for everyone, nothing built: the phone's, and the
+  # TV's (the phone's plus 1,000,000,000) when the TV releases.
+  promote-native:
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.halt && inputs.promote-version-code != '' }}
+    permissions:
+      contents: write
+    uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
+    with:
+      app-dir: packages/frontend
+      builder: bloom-native
+      tag-prefix: android-native
+      play-track: production
+      expect-package: org.mention.app
+      promote-version-code: ${{ inputs.promote-version-code }}
+
+  promote-tv:
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.halt && inputs.promote-version-code != '' && vars.ANDROID_TV_RELEASE == 'true' }}
+    permissions:
+      contents: write
+    uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
+    with:
+      app-dir: packages/frontend
+      builder: bloom-native
+      tag-prefix: android-tv
+      play-track: production
+      expect-package: org.mention.app
+      tv: true
+      # The phone's versionCode: oxy's workflow promotes its TV bundle's (plus 1,000,000,000) with `tv`.
+      promote-version-code: ${{ inputs.promote-version-code }}
 
   report:
     name: Report
