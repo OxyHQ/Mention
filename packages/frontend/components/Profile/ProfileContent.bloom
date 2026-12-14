@@ -9,27 +9,39 @@ public func profileImageURL(_ ref: String?, variant: String) -> String? {
   oxyImageURL(ref, variant: variant)
 }
 
-/// The banner band of an account that has a dark banner, for `CoverHeader`'s `cover`: both banners, the one the app's scheme picks shown
-/// (`.when(.dark)`, the scheme the colour scope sets, the system's or the one chosen in Appearance). None without a dark banner: the band is
-/// then `CoverHeader`'s own picture, the light banner in both schemes.
-public func profileBannerCover(_ design: ProfileDesign?, variant: String) -> View? {
-  guard let dark = profileImageURL(design?.profileHeaderImageDark, variant: variant) else { return none }
-  return ProfileBannerCover(light: profileImageURL(design?.profileHeaderImage, variant: variant), dark: dark)
+/// The two banners of an account that has a dark one, at a rendition (`profileImageURL`): the light one is none when the account set only
+/// a dark one. None for an account without a dark banner, whose band is one picture in both schemes.
+public struct ProfileBannerPair: Equatable {
+  public let light: String?
+  public let dark: String
 }
 
-/// The light banner, which the dark scheme hides, over nothing, and the dark banner, which only the dark scheme shows: an account that set a
-/// dark banner and no light one has a plain band in the light scheme, as an account with no banner has.
+public func profileBannerPair(_ design: ProfileDesign?, variant: String) -> ProfileBannerPair? {
+  guard let dark = profileImageURL(design?.profileHeaderImageDark, variant: variant) else { return none }
+  return ProfileBannerPair(light: profileImageURL(design?.profileHeaderImage, variant: variant), dark: dark)
+}
+
+/// The banner band of an account that has a dark banner, for `CoverHeader`'s `cover`: both banners, the one the app's scheme picks shown
+/// (`.when(.dark)`, the scheme the colour scope sets: the system's, or the one chosen in Appearance). None without a dark banner: the band
+/// is then `CoverHeader`'s own picture, the light banner in both schemes.
+public func profileBannerCover(_ design: ProfileDesign?, variant: String) -> View? {
+  guard let pair = profileBannerPair(design, variant: variant) else { return none }
+  return ProfileBannerCover(pair: pair)
+}
+
+/// The light banner, which the dark scheme hides, and the dark banner, which only the dark scheme shows: an account that set a dark banner
+/// and no light one has a plain band in the light scheme, as an account with no banner has. A picture has no colour role for the theme to
+/// give each scheme (B0500's advice), so the scheme chooses between two.
 struct ProfileBannerCover: View {
-  let light: String?
-  let dark: String
+  let pair: ProfileBannerPair
 
   var body: some View {
     ZStack {
-      if let lightImage = light {
-        Image(lightImage).contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden(true)
+      if let light = pair.light {
+        Image(light).contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden(true)
         .when(.dark) { v in v.opacity(.transparent) }
       }
-      Image(dark).contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden(true)
+      Image(pair.dark).contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden(true)
       .opacity(.transparent)
       .when(.dark) { v in v.opacity(.opaque) }
     }
