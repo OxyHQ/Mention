@@ -559,7 +559,9 @@ versión rebasada sobre `bloom` lista en la rama local `backend-video-signals-bl
    preparar tú:
    - el proyecto `mention-a7a53` era de una cuenta que ya no existe (Mention#2930: la app de Play se compiló sin Firebase
      y no recibía ningún push). Hecho: UN proyecto de Firebase para todas las apps de Oxy, `oxy-apps`, con las apps
-     Android `org.mention.app` y `org.mention.app.dev`; su `google-services.json` está en la raíz del repo. `bloom.json`
+     Android `org.mention.app` y `org.mention.app.dev`; su `google-services.json` está en la raíz del repo. El proyecto tiene registradas también las demás apps de Oxy
+     (Gemies, Allo, Peable y Orbit, FAIRWallet, y las Expo: Commons, Alia, Syra, Clarity, Nilo, Noted, Atlas, Authenticator,
+     CrowdSource, Dropsea, Move, GoWay, Homiio, Inbox, Vibbr, Willo y Willo Frame); el push de las apps Expo aún no apunta a él. `bloom.json`
      (`app.googleServices`) ya lo lee; FCM no necesita huellas SHA. Un build release o `--store` sin cliente para su id
      lo dice con un aviso de Bloom;
    - para iOS, la app `org.mention.app` en Firebase y una clave APNs (.p8) de Apple subida a Firebase;

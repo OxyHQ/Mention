@@ -45,6 +45,63 @@
     },
     {
       "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:4ced233a7de30e96cea4e1",
+        "android_client_info": {
+          "package_name": "co.vibbr.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:0f06cded2f80467acea4e1",
+        "android_client_info": {
+          "package_name": "com.homiio.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:a20220e0cba55486cea4e1",
+        "android_client_info": {
+          "package_name": "fm.syra.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:838203160500:android:2906b56bde0da233cea4e1",
         "android_client_info": {
           "package_name": "in.fairco.walletapp"
@@ -83,6 +140,25 @@
     },
     {
       "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:d2239cb6140f3fb3cea4e1",
+        "android_client_info": {
+          "package_name": "onl.alia.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:838203160500:android:4beffbbb7f445c83cea4e1",
         "android_client_info": {
           "package_name": "org.mention.app"
@@ -105,6 +181,253 @@
         "mobilesdk_app_id": "1:838203160500:android:acbadce60d4abe96cea4e1",
         "android_client_info": {
           "package_name": "org.mention.app.dev"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:5206f89f4a45ee74cea4e1",
+        "android_client_info": {
+          "package_name": "sh.inbo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:8f15c420bc507774cea4e1",
+        "android_client_info": {
+          "package_name": "sh.willo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:c3cc017badd6dea9cea4e1",
+        "android_client_info": {
+          "package_name": "sh.willo.frame"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:423f4675db66abb3cea4e1",
+        "android_client_info": {
+          "package_name": "so.nilo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:c551f7a51f7a10cecea4e1",
+        "android_client_info": {
+          "package_name": "so.oxy.atlas"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:5dfbd91ed8dac8d0cea4e1",
+        "android_client_info": {
+          "package_name": "so.oxy.authenticator"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:7b048e47b4b49f48cea4e1",
+        "android_client_info": {
+          "package_name": "so.oxy.commons"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:9d7fda742abf3fa4cea4e1",
+        "android_client_info": {
+          "package_name": "so.oxy.crowdsource"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:28f1d66707303beacea4e1",
+        "android_client_info": {
+          "package_name": "so.oxy.dropsea"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:c482b29d84ae225bcea4e1",
+        "android_client_info": {
+          "package_name": "so.oxy.move"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:9a1ed313c0387508cea4e1",
+        "android_client_info": {
+          "package_name": "so.oxy.noted"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:e60b1e8e03cc73a9cea4e1",
+        "android_client_info": {
+          "package_name": "surf.clarity.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:1f05971c05a9799fcea4e1",
+        "android_client_info": {
+          "package_name": "to.goway.app"
         }
       },
       "oauth_client": [],
