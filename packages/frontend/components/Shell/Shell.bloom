@@ -478,7 +478,7 @@ public struct MentionSidebar: View {
       modesFromLg: true,
       onModeChange: { mode in shell.setDeck(mode == "deck") },
       primaryAction: EthosStanding.shared.canPost ? SidebarAction(
-        icon: { Icon(.quillPen) },
+        glyph: .quillPen,
         label: String(localized: "sidebar.compose", defaultValue: "New Post"),
         onPress: onCompose,
         colors: SidebarFabColors(background: Color(light: .foreground, dark: .tertiary), foreground: Color(light: .background, dark: .onTertiary)),
@@ -558,8 +558,7 @@ public struct MentionShell: View {
   let main: View
   /// A wide welcome has two independent scrollers. Keep the saved Deck untouched while the right panel holds the flow.
   var splitWelcome: Bool = false
-  /// The player and its recommendations share the same width as the full Watch catalog.
-  var wideWatch: Bool = false
+  /// A post video shares the row with its recommendations. Catalog and film screens expand through Bloom.
   var watchRail: Bool = false
   /// What a Deck panel draws (`screen`): the app's stack, started from the panel's source (ADR 0008).
   let deckScreen: (DeckPartState) -> View
@@ -660,9 +659,9 @@ public struct MentionShell: View {
       ),
       rail: MentionSidebar(state: sidebarState, onGo: onGo, onCompose: onCompose, onSignIn: onSignIn, form: .rail),
       railWidth: sidebarWidth(.md, collapsed: true),
-      mainWidth: wideWatch ? (watchRail ? 1090.0 : 1440.0) : 620.0,
+      mainWidth: watchRail ? 1090.0 : 620.0,
       main: main,
-      context: wideWatch && !watchRail ? none : (context ?? RightBar(onOpen: onOpen, onSearch: onSearch)),
+      context: context ?? RightBar(onOpen: onOpen, onSearch: onSearch),
       contextFramed: splitWelcome,
       // The slot is there from the first frame while nobody is signed in, and the invitation itself waits for the session to resolve
       // (`bottomBarContent`: a restoring session would flash it): a footer that only came later never reached the panel. A full-screen

@@ -184,6 +184,7 @@ public struct FilmScreen: View {
       .grow()
     }
     .frame(width: .full)
+    .expandedPanel(.main)
     .background(.black)
     .colorPreset(.mono)
     .colorScope(.dark)

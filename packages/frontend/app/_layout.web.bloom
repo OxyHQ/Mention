@@ -253,7 +253,6 @@ struct RootLayout: View {
           shell: MentionShell(
             main: AppStack(settings: true, welcomeInPanel: welcomeInPanel),
             splitWelcome: welcomeInPanel,
-            wideWatch: wideWatch(),
             watchRail: wideWatch() && watchPlayerHasRail(pathname),
             signedOutBar: SignInBanner(),
             deckScreen: { part in AppStack() },
