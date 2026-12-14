@@ -9,16 +9,16 @@ see its README).
 ```bash
 bun run dev / dev:backend / dev:mcp / dev:mcp:http
 bun run build            # shared-types + backend + mcp
-bun run test / lint / check / clean
-bun run lint:fix / format   # Biome
+bun run lint / format / typecheck / test / check / clean
+bun run lint:fix            # Biome's safe fixes
 ```
 
-- **Biome formats and lints every package** (`biome.jsonc` at the root, run in CI as `bunx biome ci .`).
+- **Biome formats and lints every package** (`biome.jsonc` at the root, extending `@oxy.so/doctor/biome`; `bun run lint` in CI).
 - **Run backend tests from the package root** (`cd packages/backend && bun run test`) — from the repo root they pick up stale `.dist` copies and report false failures.
 - **The backend suite is moving from Vitest to `bun test`, a batch at a time.** A `*.test.ts` that imports from `'bun:test'` is run by `bun test` (`bun run test:bun`, via `packages/backend/runBunTests.ts`) and excluded from Vitest (`bun run test:vitest`); `packages/backend/testRunnerSplit.ts` is the one rule both read, and `bun run test` runs both. Pass a file filter to the runner that owns the file — an argument appended to `bun run test` lands on `test:bun` only. In a migrated file, `vi.mock` becomes `mock.module`, which is NOT hoisted: register it before importing the module under test (dynamic `import()` after it). `packages/backend/src/__tests__/bunSetup.ts` is `setup.ts`'s counterpart (the same Redis/logger/pino mocks); files needing a private database (`packages/backend/src/__tests__/isolatedDatabaseFiles.ts`) stay on Vitest until it ports that block. Coverage floors are still judged on the Vitest half only.
 - **Rebuild `shared-types` before believing a red typecheck or build.** It is consumed through its BUILT `dist`, so after a rebase every other package compiles against the previous build and reports newly-landed symbols as missing (`TS2305`) in files you never touched.
 - **A `doctor` failure SIGINTs the rest of `check:workspace`** — the killed siblings are not broken and which ones die varies per run. Re-run the survivors individually (`validate:workflows`, `validate:lockfile`, `validate:i18n`, `audit:security`) before believing any of them failed.
-- **The backend and MCP run on Bun, not Node**, typed `["node","bun"]`; `@types/bun` is catalogued at an exact version on `packageManager`'s major.minor, no newer than it (DefinitelyTyped trails Bun releases), and doctor fails on drift. Every `FROM oven/bun:<tag>`, workflow `BUN_VERSION` and `setup-bun` version must equal `packageManager` exactly (`validate:bun-pins`). The frontend stays Node-typed.
+- **The backend and MCP run on Bun, not Node**, typed `["node","bun"]`; `@types/bun` is catalogued at an exact version on `packageManager`'s major.minor, no newer than it (DefinitelyTyped trails Bun releases), and doctor fails on drift. Every `setup-bun` step reads `packageManager` through `bun-version-file`, and every `FROM oven/bun:<tag>` names one exact bun on `packageManager`'s major.minor, no newer than it (the images move in their own deploy change; `validate:bun-pins`). The frontend stays Node-typed.
 - **Do not try to replace a dependency with a Bun built-in here.** `Bun.YAML` loses duplicate-key detection (breaks `scripts/validate-workflows.mjs`). `Bun.redis` has no `multi`/`exec`/`watch`. `bun test` does not replace Jest (frontend); the backend's move off Vitest is above. The global virtual store is unreachable under `linker = "hoisted"`, which Metro requires.
 
 ## Bumping an Oxy SDK package (`bun add` reports success and changes nothing)

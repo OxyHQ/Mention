@@ -31,8 +31,7 @@ export type NoteSubjectRefusal =
   | 'own_post';
 
 export type NoteSubject =
-  | { ok: true; authorPrincipalId: string }
-  | { ok: false; refusal: NoteSubjectRefusal };
+  { ok: true; authorPrincipalId: string } | { ok: false; refusal: NoteSubjectRefusal };
 
 /** The per-request Oxy client a route builds from the caller's bearer. */
 type ScopedOxyClient = ReturnType<typeof createScopedOxyClient>;

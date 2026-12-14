@@ -218,8 +218,7 @@ export interface EnsureTransportFollowOptions extends StandingFollowOptions {
 
 /** `actorUri` is the id the follow is stored under. */
 export type EnsuredTransportFollow =
-  | { sent: true; actorUri: string }
-  | { sent: false; actorUri: string; status: FollowStatus };
+  { sent: true; actorUri: string } | { sent: false; actorUri: string; status: FollowStatus };
 
 /**
  * Follow one transport actor unless a follow of it already stands (see

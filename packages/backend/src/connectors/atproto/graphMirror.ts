@@ -13,8 +13,7 @@ import { xrpcGet } from './xrpcClient';
  * budget cut it short) stops the caller pruning edges it did not get to.
  */
 export type AtprotoGraphRead =
-  | { status: 'visible'; dids: string[]; complete: boolean }
-  | { status: 'failed' };
+  { status: 'visible'; dids: string[]; complete: boolean } | { status: 'failed' };
 
 interface AtprotoGraphPage {
   follows?: Array<{ did?: unknown }>;

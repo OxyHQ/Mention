@@ -409,8 +409,7 @@ async function queryUserStatistics(
 
 /** Either the account these numbers are about, or the refusal to answer with. */
 type StatisticsSubject =
-  | { ok: true; subjectId: string }
-  | { ok: false; status: number; message: string };
+  { ok: true; subjectId: string } | { ok: false; status: number; message: string };
 
 /**
  * WHOSE numbers a period-scoped statistics request is asking for.

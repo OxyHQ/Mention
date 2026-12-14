@@ -604,12 +604,7 @@ export function homeCrumb(): Crumb {
 
 /** The schema.org actions an `InteractionCounter` here counts. */
 export type InteractionAction =
-  | 'FollowAction'
-  | 'WriteAction'
-  | 'LikeAction'
-  | 'ShareAction'
-  | 'CommentAction'
-  | 'WatchAction';
+  'FollowAction' | 'WriteAction' | 'LikeAction' | 'ShareAction' | 'CommentAction' | 'WatchAction';
 
 /**
  * A schema.org `InteractionCounter` for one action type, or nothing when the

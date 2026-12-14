@@ -217,13 +217,7 @@ export interface FeedInterstitialSlot {
  * "are people following anyone from the feed", not who followed whom.
  */
 export type FeedInterstitialEventName =
-  | 'impression'
-  | 'click'
-  | 'follow'
-  | 'subscribe'
-  | 'use'
-  | 'dismiss'
-  | 'seeMore';
+  'impression' | 'click' | 'follow' | 'subscribe' | 'use' | 'dismiss' | 'seeMore';
 
 export interface FeedInterstitialEventInput {
   feedDescriptor: string;

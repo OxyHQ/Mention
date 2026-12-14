@@ -23,13 +23,7 @@
 
 /** The lanes an overview can carry. */
 export type SearchLaneName =
-  | 'profiles'
-  | 'posts'
-  | 'hashtags'
-  | 'lists'
-  | 'feeds'
-  | 'starterPacks'
-  | 'saved';
+  'profiles' | 'posts' | 'hashtags' | 'lists' | 'feeds' | 'starterPacks' | 'saved';
 
 /**
  * Why a lane holds what it holds.

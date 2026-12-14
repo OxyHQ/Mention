@@ -832,8 +832,7 @@ export class SitemapNotReadyError extends Error {
 }
 
 export type SitemapShardLookup =
-  | { status: 'ok'; xml: string; builtAt?: string }
-  | { status: 'absent' };
+  { status: 'ok'; xml: string; builtAt?: string } | { status: 'absent' };
 
 export async function readSitemapCatalog(): Promise<SitemapCatalog | undefined> {
   return sitemapCache.get<SitemapCatalog>(CATALOG_KEY);

@@ -826,11 +826,7 @@ export const MAX_POST_TEXT_LENGTH = 25_000;
  * {@link CreatePostRequest} deliberately keeps the narrow three-state union.
  */
 export type PostPublicationStatus =
-  | 'draft'
-  | 'published'
-  | 'scheduled'
-  | 'restricted'
-  | 'incomplete';
+  'draft' | 'published' | 'scheduled' | 'restricted' | 'incomplete';
 
 /**
  * Query parameter (`=1`) by which a client reading the feed states that it shows

@@ -7,10 +7,7 @@ import { pollOptions, pollVotes, polls } from '../../db/schema/polls';
  * HTTP controller to status codes, the ActivityPub inbox to a debug log + drop.
  */
 export type PollVoteFailureReason =
-  | 'poll_not_found'
-  | 'poll_ended'
-  | 'option_not_found'
-  | 'already_voted';
+  'poll_not_found' | 'poll_ended' | 'option_not_found' | 'already_voted';
 
 /** The poll's own columns — everything about it EXCEPT its options and votes. */
 const POLL_HEADER_COLUMNS = {
@@ -56,8 +53,7 @@ export interface PollSummary extends PollHeader {
 }
 
 export type PollVoteResult =
-  | { ok: true; poll: PollSummary }
-  | { ok: false; reason: PollVoteFailureReason };
+  { ok: true; poll: PollSummary } | { ok: false; reason: PollVoteFailureReason };
 
 /** Read a poll's own row. No options, no votes — the minimum an ACL needs. */
 export async function loadPollHeader(

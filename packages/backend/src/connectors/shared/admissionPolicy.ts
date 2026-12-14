@@ -77,10 +77,7 @@ export function consultsStoredNotes(origin: ImportOrigin): boolean {
 
 /** The write path a decision was taken on. */
 export type ImportRoad =
-  | 'activitypub_inbox'
-  | 'activitypub_outbox'
-  | 'activitypub_dependency'
-  | 'atproto';
+  'activitypub_inbox' | 'activitypub_outbox' | 'activitypub_dependency' | 'atproto';
 
 /** Why a candidate post was admitted or dropped. */
 export type AdmissionRule =

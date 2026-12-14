@@ -158,8 +158,7 @@ export const FOR_YOU_TUNING_MODULES: readonly ForYouTuningModuleSpec[] = [
 
 /** A discriminated validation result for {@link validateForYouTuning}. */
 export type ForYouTuningValidation =
-  | { valid: true; value: ForYouFeedTuning }
-  | { valid: false; error: string };
+  { valid: true; value: ForYouFeedTuning } | { valid: false; error: string };
 
 /**
  * Validate + normalize an inbound `feedTuning.forYou` payload against

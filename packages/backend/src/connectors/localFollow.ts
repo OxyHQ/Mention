@@ -33,8 +33,7 @@ export const LOCAL_USERNAME_RE = /^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,62}$/;
  * is answered by asking Oxy, never by the token's shape.
  */
 export type LocalFollowRef =
-  | { kind: 'bare'; value: string }
-  | { kind: 'username'; username: string };
+  { kind: 'bare'; value: string } | { kind: 'username'; username: string };
 
 /**
  * A reference that names an account on Oxy itself, or `null` for anything the

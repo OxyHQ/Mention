@@ -70,14 +70,7 @@ const MAX_LOGGED_STATEMENT_LENGTH = 600;
  * `other` rather than minting a label value.
  */
 type QueryOperation =
-  | 'select'
-  | 'insert'
-  | 'update'
-  | 'delete'
-  | 'with'
-  | 'transaction'
-  | 'session'
-  | 'other';
+  'select' | 'insert' | 'update' | 'delete' | 'with' | 'transaction' | 'session' | 'other';
 
 const OPERATION_BY_KEYWORD = new Map<string, QueryOperation>([
   ['select', 'select'],
