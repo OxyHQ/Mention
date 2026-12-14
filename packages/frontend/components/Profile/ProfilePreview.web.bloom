@@ -52,8 +52,9 @@ public struct ProfilePreview: View {
       user.map { profileDisplayName($0.name, $0.username) } ?? username,
       {
         avatar: avatarImageURL(user?.avatar),
-        // The profile's banner (`profileHeaderImage`), or the popover fill without one (and while the person is read).
-        cover: profileImageURL(design?.profileHeaderImage, variant: "w640") ?? "",
+        // The profile's banner as its header draws it: with a dark banner, the pair of banners of `profileBannerCover` (the one the app's scheme
+        // picks shows); else the one picture (`profileHeaderImage`), or the popover fill without one (and while the person is read).
+        cover: profileHoverCover(design),
         username: user?.username ?? username,
         bio: user?.bio.flatMap { bio in
           bio.isEmpty ? none : LinkifiedText(runs: linkifyRuns(bio), onRun: { r in link(r.href) }, lines: 3)
