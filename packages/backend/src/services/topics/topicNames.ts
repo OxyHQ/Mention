@@ -1,5 +1,5 @@
 import { normalizeTopicAffinityName } from '../feed/ranking/signalContext';
-import { SUBTOPICS } from '../moderation/contentClassification/topicHierarchy';
+import { spanishTopicLabel, SUBTOPICS } from '../moderation/contentClassification/topicHierarchy';
 import { canonicalHashtag, isTopicSlug } from '../moderation/contentClassification/taxonomy';
 
 function key(tag: string) {
@@ -8,6 +8,7 @@ function key(tag: string) {
 
 const labels = new Map<string, string>();
 for (const item of SUBTOPICS) {
+  labels.set(key(spanishTopicLabel(item)), item.slug);
   labels.set(key(item.es), item.slug);
   labels.set(key(item.en), item.slug);
 }

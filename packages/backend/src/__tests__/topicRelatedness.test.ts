@@ -1,3 +1,4 @@
+import { topicName } from '../services/topics/topicNames';
 import {
   suggestionsFromCatalogue,
   refreshTopicRelations,
@@ -126,6 +127,12 @@ it('learns useful neighbors from independent authors and keeps child chips local
     relations.get('science'),
   );
   expect(chips[0].topic.displayName).toBe('Biología');
+  expect(chips[2].topic.displayName).toBe('Física');
+  expect(['Física', 'Física cuántica', 'Physics'].map(topicName)).toEqual([
+    'physics',
+    'physics',
+    'physics',
+  ]);
   expect(chips.map((item) => item.topic.slug)).toEqual(['biology', 'astronomy', 'physics', 'tech']);
 });
 

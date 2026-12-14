@@ -291,6 +291,22 @@ export const SUBTOPICS = [
       'astrophysics',
       'agujero negro supermasivo',
       'supermassive black hole',
+      'exoplanets',
+      'exoplanetas',
+      'astrónomos',
+      'astronomers',
+      'nave espacial',
+      'spacecraft',
+      'misión espacial',
+      'space mission',
+      'orbitador',
+      'orbitadores',
+      'galaxias',
+      'galaxies',
+      'cosmología',
+      'cosmology',
+      'cometa interestelar',
+      'interstellar comet',
     ],
   },
   {
@@ -308,13 +324,39 @@ export const SUBTOPICS = [
       'microbiology',
       'secuenciación del genoma',
       'genome sequencing',
+      'genética molecular',
+      'molecular genetics',
+      'mutación genética',
+      'mutaciones genéticas',
+      'genetic mutation',
+      'genetic mutations',
+      'genoma humano',
+      'human genome',
+      'expresión génica',
+      'gene expression',
+      'mecanismo biológico',
+      'mecanismos biológicos',
+      'biological mechanism',
+      'biological mechanisms',
+      'biología evolutiva',
+      'evolutionary biology',
+      'evolución humana',
+      'human evolution',
+      'homo erectus',
+      'homo sapiens',
+      'biodiversidad',
+      'biodiversity',
+      'neurobiología',
+      'neurobiology',
     ],
   },
   {
     parent: 'science',
     slug: 'physics',
     en: 'Physics',
+    // The short label is ambiguous in prose (e.g. actividad física).
     es: 'Física cuántica',
+    displayEs: 'Física',
     terms: [
       'quantum physics',
       'quantum mechanics',
@@ -324,6 +366,25 @@ export const SUBTOPICS = [
       'acelerador de partículas',
       'particle accelerator',
       'física nuclear',
+      'nuclear physics',
+      'neutrino',
+      'neutrinos',
+      'superconductividad',
+      'superconductivity',
+      'física del estado sólido',
+      'solid state physics',
+      'física fundamental',
+      'fundamental physics',
+      'materia oscura',
+      'dark matter',
+      'energía oscura',
+      'dark energy',
+      'ondas gravitacionales',
+      'gravitational waves',
+      'termodinámica',
+      'thermodynamics',
+      'mecánica de fluidos',
+      'fluid mechanics',
     ],
   },
   {
@@ -439,8 +500,14 @@ export const SUBTOPICS = [
   slug: string;
   en: string;
   es: string;
+  displayEs?: string;
   terms: readonly string[];
 }[];
+
+export function spanishTopicLabel(item: (typeof SUBTOPICS)[number]): string {
+  return 'displayEs' in item ? item.displayEs : item.es;
+}
+
 const bySlug = new Map<string, (typeof SUBTOPICS)[number]>(SUBTOPICS.map((t) => [t.slug, t]));
 
 // Use a single broad topic for both page quotas and inter-page spacing.
