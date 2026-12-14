@@ -1672,13 +1672,10 @@
     "profileHeader": "Bannière du profil",
     "threadPreferences": {
       "display": "Affichage",
-      "likeStyle": "Style du j'aime",
       "sortReplies": "Trier les réponses",
       "title": "Préférences de fil de discussion",
       "treeView": "Vue en arborescence",
-      "treeViewDesc": "Affiche les réponses sous forme d'arborescence",
-      "voteStyleHeart": "Cœur",
-      "voteStylePill": "Vote pour/contre"
+      "treeViewDesc": "Affiche les réponses sous forme d'arborescence"
     },
     "uploadHeader": "Envoyer une image de bannière",
     "uploadHeaderHint": "Recommandé : 1500 x 500 px",
@@ -2919,8 +2916,6 @@
     "userMuted": "@{{username}} a été masqué",
     "thankYouReport": "Merci de nous aider à garder la communauté sûre.",
     "failedToSubmitReport": "Impossible d'envoyer le signalement. Réessaie.",
-    "upvote": "Voter pour",
-    "downvote": "Voter contre",
     "readInAnotherLanguage": "Lire dans une autre langue"
   },
   "replyPreferences": {

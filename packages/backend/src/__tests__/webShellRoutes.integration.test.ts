@@ -2345,7 +2345,7 @@ describe('webShell post OG sensitivity gate', () => {
               user: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } },
               content: { text: `words of ${row.id}` },
               metadata: { createdAt: '2026-12-01T10:00:00.000Z' },
-              engagement: { likes: 1, downvotes: 0, reposts: 0, replies: 12 },
+              engagement: { likes: 1, reposts: 0, replies: 12 },
             }) as unknown as HydratedPost,
         ),
       );
@@ -2584,7 +2584,7 @@ describe('webShell post OG sensitivity gate', () => {
     it('invents nothing for a post nobody answered: no comment, and a CommentAction of 0', async () => {
       const postId = await seedOgPost();
       mockHydrated(postId, {
-        engagement: { likes: 1, downvotes: 0, reposts: 0, replies: 0 },
+        engagement: { likes: 1, reposts: 0, replies: 0 },
       } as Partial<HydratedPost>);
 
       const res = await crawl(postId);

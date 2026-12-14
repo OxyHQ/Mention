@@ -18,6 +18,8 @@ import { posts } from './posts';
 export const ENGAGEMENT_OUTBOX_KINDS = [
   'post.like',
   'post.unlike',
+  // Enqueued by nothing since Mention retired downvotes; the rows written before
+  // drain, and expire within the retention window.
   'post.downvote',
   'post.undownvote',
   'post.save',
@@ -92,7 +94,11 @@ export const engagementOutbox = pgTable(
     payloadPostOwnerOxyUserId: text(),
     /** The AP activity id to Undo, for a federated engagement. */
     payloadFederationActivityId: text(),
-    /** The vote value before/after the transition (`1`, `-1`, or absent). */
+    /**
+     * The vote value before/after the transition (`1`, `-1`, or absent). NO
+     * LONGER WRITTEN since Mention retired downvotes: only the drain of a
+     * `post.downvote` enqueued before reads it.
+     */
     payloadPreviousValue: integer(),
     payloadValue: integer(),
 

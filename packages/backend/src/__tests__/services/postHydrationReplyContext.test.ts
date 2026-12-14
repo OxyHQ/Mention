@@ -134,7 +134,7 @@ function makePostRow(id: string, authorId: string, extra: Record<string, unknown
     authorship: [{ oxyUserId: authorId, role: 'owner', status: 'accepted' }],
     type: 'post',
     content: { text: `body of ${id}` },
-    stats: { likesCount: 0, boostsCount: 0, commentsCount: 0, downvotesCount: 0, viewsCount: 0 },
+    stats: { likesCount: 0, boostsCount: 0, commentsCount: 0, viewsCount: 0 },
     metadata: { createdAt: new Date('2024-01-01T00:00:00Z') },
     createdAt: new Date('2024-01-01T00:00:00Z'),
     visibility: 'public',

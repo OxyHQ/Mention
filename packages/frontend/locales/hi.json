@@ -1651,13 +1651,10 @@
     "profileHeader": "प्रोफ़ाइल हेडर",
     "threadPreferences": {
       "display": "प्रदर्शन",
-      "likeStyle": "पसंद की शैली",
       "sortReplies": "जवाब क्रमबद्ध करें",
       "title": "थ्रेड प्राथमिकताएँ",
       "treeView": "थ्रेडेड ट्री व्यू",
-      "treeViewDesc": "जवाबों को थ्रेडेड ट्री संरचना में दिखाएँ",
-      "voteStyleHeart": "दिल",
-      "voteStylePill": "ऊपर/नीचे वोट"
+      "treeViewDesc": "जवाबों को थ्रेडेड ट्री संरचना में दिखाएँ"
     },
     "uploadHeader": "हेडर इमेज अपलोड करें",
     "uploadHeaderHint": "अनुशंसित: 1500x500px",
@@ -2880,8 +2877,6 @@
     "userMuted": "@{{username}} को म्यूट कर दिया गया है",
     "thankYouReport": "हमारे समुदाय को सुरक्षित रखने में मदद के लिए धन्यवाद।",
     "failedToSubmitReport": "रिपोर्ट भेजने में विफल। कृपया फिर कोशिश करें।",
-    "upvote": "समर्थन में वोट दें",
-    "downvote": "विरोध में वोट दें",
     "readInAnotherLanguage": "किसी अन्य भाषा में पढ़ें"
   },
   "replyPreferences": {

@@ -44,8 +44,8 @@ const PAGE_SIZE = 500;
  *
  * `PostEngagementCommandService` writes `likes` to Postgres, and this read must
  * stay on the store the writer uses: this script does not merely READ, it writes
- * the counts onto live posts. `value: 1` is the upvote half of the domain the
- * CHECK constrains; a downvote is a real row and must NOT be counted here.
+ * the counts onto live posts. `value: 1` is a like; a downvote stored before
+ * they were retired is a real row and must NOT be counted here.
  */
 async function countLikes(postIds: string[]): Promise<Map<string, number>> {
   const rows = await getDb()

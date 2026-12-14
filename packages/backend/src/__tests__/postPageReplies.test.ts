@@ -192,7 +192,7 @@ function postCard(replies: number | null): OgData {
       user: { id: 'u', username: 'nate', name: { displayName: 'Nate' } },
       content: { text: 'a post' },
       metadata: { createdAt: '2026-12-01T09:00:00.000Z' },
-      engagement: { likes: 2, downvotes: 0, reposts: 1, replies },
+      engagement: { likes: 2, reposts: 1, replies },
       stats: {},
     } as unknown as HydratedPost,
     'p1',
@@ -235,7 +235,7 @@ describe('pageReplies', () => {
   it('states the likes and reposts the page prints, never a zero, a hidden or a reply count', () => {
     const shown = pageReplies([
       hydratedReply('1', 'liked', {
-        engagement: { likes: 3, reposts: 1, replies: 4, downvotes: 0 },
+        engagement: { likes: 3, reposts: 1, replies: 4 },
       }),
       hydratedReply('2', 'quiet', { engagement: { likes: 0, reposts: null, replies: 0 } }),
     ]);

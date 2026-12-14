@@ -1,7 +1,7 @@
 /**
  * `post_origin_engagement` and `likes.provenance`, against REAL Postgres rows:
  * what the migrations created, which vote is marked as mirrored, and that
- * `local_likes` follows exactly the upvotes made on Mention, through every writer
+ * `local_likes` follows exactly the likes made on Mention, through every writer
  * of `likes` and beside a row being created.
  */
 
@@ -17,8 +17,8 @@ import { removeAccountLikes } from '../../services/engagement/accountRelationshi
 import {
   materializeEngagementRelationship,
   materializeEngagementTombstone,
-  removeVoteCommand,
-  votePostCommand,
+  likePostCommand,
+  unlikePostCommand,
 } from '../../services/engagement/PostEngagementCommandService';
 
 const PREFIX = 'oxy-origin-engagement-';
@@ -57,6 +57,11 @@ async function seedObservedPost(localLikes = 0): Promise<string> {
   const postId = await seedPost();
   await db.insert(postOriginEngagement).values({ postId, ...OBSERVED, localLikes });
   return postId;
+}
+
+/** A downvote stored before Mention retired them: nothing writes one any more. */
+async function storeDownvote(postId: string, userId: string): Promise<void> {
+  await db.insert(likes).values({ postId, userId, value: -1 });
 }
 
 async function originRow(postId: string) {
@@ -220,61 +225,58 @@ describe('the deletion preflight', () => {
   });
 });
 
-describe('a vote made on Mention', () => {
+describe('a like made on Mention', () => {
   it('is stored with no provenance and moves local_likes with it', async () => {
     const postId = await seedObservedPost();
 
-    await votePostCommand({ postId, userId: ALICE, value: 1 });
+    await likePostCommand({ postId, userId: ALICE });
     expect(await provenanceOf(postId, ALICE)).toBeNull();
     expect(await localLikes(postId)).toBe(1);
 
     // A repeat writes nothing.
-    await votePostCommand({ postId, userId: ALICE, value: 1 });
+    await likePostCommand({ postId, userId: ALICE });
     expect(await localLikes(postId)).toBe(1);
 
-    await votePostCommand({ postId, userId: BOB, value: 1 });
+    await likePostCommand({ postId, userId: BOB });
     expect(await localLikes(postId)).toBe(2);
 
-    await removeVoteCommand({ postId, userId: ALICE });
-    await removeVoteCommand({ postId, userId: ALICE });
+    await unlikePostCommand({ postId, userId: ALICE });
+    await unlikePostCommand({ postId, userId: ALICE });
     expect(await localLikes(postId)).toBe(1);
     await expectTotalsUntouched(postId);
   });
 
-  it('counts only upvotes: a downvote, a switch and its removal', async () => {
+  it('counts no stored downvote until it is liked, and an unlike leaves it alone', async () => {
     const postId = await seedObservedPost();
+    await storeDownvote(postId, ALICE);
 
-    await votePostCommand({ postId, userId: ALICE, value: -1 });
     expect(await localLikes(postId)).toBe(0);
-    await removeVoteCommand({ postId, userId: ALICE });
+    await unlikePostCommand({ postId, userId: ALICE });
     expect(await localLikes(postId)).toBe(0);
 
-    await votePostCommand({ postId, userId: ALICE, value: -1 });
-    await votePostCommand({ postId, userId: ALICE, value: 1 });
+    await likePostCommand({ postId, userId: ALICE });
     expect(await localLikes(postId)).toBe(1);
-    await votePostCommand({ postId, userId: ALICE, value: -1 });
-    expect(await localLikes(postId)).toBe(0);
     await expectTotalsUntouched(postId);
   });
 
   it('writes no origin row for a post that has none', async () => {
     const postId = await seedPost();
 
-    await votePostCommand({ postId, userId: ALICE, value: 1 });
-    await removeVoteCommand({ postId, userId: ALICE });
-    await votePostCommand({ postId, userId: BOB, value: 1 });
+    await likePostCommand({ postId, userId: ALICE });
+    await unlikePostCommand({ postId, userId: ALICE });
+    await likePostCommand({ postId, userId: BOB });
     await removeAccountLikes(BOB, 10);
 
     expect(await originRow(postId)).toBeUndefined();
     expect(await storedLikes(postId)).toBe(0);
   });
 
-  it('counts two concurrent switches of one vote once', async () => {
+  it('counts concurrent likes over one stored downvote once', async () => {
     const postId = await seedObservedPost();
-    await votePostCommand({ postId, userId: ALICE, value: -1 });
+    await storeDownvote(postId, ALICE);
 
     const results = await Promise.all(
-      Array.from({ length: 4 }, () => votePostCommand({ postId, userId: ALICE, value: 1 })),
+      Array.from({ length: 4 }, () => likePostCommand({ postId, userId: ALICE })),
     );
 
     expect(results.filter((result) => result.changed)).toHaveLength(1);
@@ -283,7 +285,7 @@ describe('a vote made on Mention', () => {
   });
 });
 
-describe('a vote mirrored from the origin', () => {
+describe('a like mirrored from the origin', () => {
   it('is marked as such and leaves local_likes alone, arriving and leaving', async () => {
     const postId = await seedObservedPost();
 
@@ -298,9 +300,9 @@ describe('a vote mirrored from the origin', () => {
     await expectTotalsUntouched(postId);
   });
 
-  it('does not repaint a vote already made on Mention', async () => {
+  it('does not repaint a like already made on Mention', async () => {
     const postId = await seedObservedPost();
-    await votePostCommand({ postId, userId: ALICE, value: 1 });
+    await likePostCommand({ postId, userId: ALICE });
 
     await materializeEngagementRelationship({ kind: 'like', userId: ALICE, postId });
 
@@ -308,21 +310,21 @@ describe('a vote mirrored from the origin', () => {
     expect(await localLikes(postId)).toBe(1);
   });
 
-  it('stays mirrored when liked again here, and becomes Mention’s when changed here', async () => {
+  it('stays mirrored when liked again here, and becomes Mention’s when taken back and made again here', async () => {
     const postId = await seedObservedPost();
     await materializeEngagementRelationship({ kind: 'like', userId: ALICE, postId });
 
-    await votePostCommand({ postId, userId: ALICE, value: 1 });
+    await likePostCommand({ postId, userId: ALICE });
     expect(await provenanceOf(postId, ALICE)).toBe('origin');
     expect(await localLikes(postId)).toBe(0);
 
-    await votePostCommand({ postId, userId: ALICE, value: -1 });
-    expect(await provenanceOf(postId, ALICE)).toBeNull();
+    await unlikePostCommand({ postId, userId: ALICE });
     expect(await localLikes(postId)).toBe(0);
 
-    await votePostCommand({ postId, userId: ALICE, value: 1 });
+    await likePostCommand({ postId, userId: ALICE });
+    expect(await provenanceOf(postId, ALICE)).toBeNull();
     expect(await localLikes(postId)).toBe(1);
-    // The mirrored vote was withdrawn once: the total holds one Mention now owns.
+    // The mirrored like was withdrawn once: the total holds one Mention now owns.
     expect(await originRow(postId)).toMatchObject({
       ...OBSERVED,
       includedLikes: OBSERVED.includedLikes + 1,
@@ -333,15 +335,15 @@ describe('a vote mirrored from the origin', () => {
     const postId = await seedObservedPost(1);
     await materializeEngagementRelationship({ kind: 'like', userId: ALICE, postId });
 
-    await removeVoteCommand({ postId, userId: ALICE });
+    await unlikePostCommand({ postId, userId: ALICE });
 
     expect(await localLikes(postId)).toBe(1);
     expect((await originRow(postId))?.includedLikes).toBe(OBSERVED.includedLikes + 1);
   });
 
-  it('takes a vote made here off local_likes when the retraction matches one', async () => {
+  it('takes a like made here off local_likes when the retraction matches one', async () => {
     const postId = await seedObservedPost();
-    await votePostCommand({ postId, userId: ALICE, value: 1 });
+    await likePostCommand({ postId, userId: ALICE });
 
     await materializeEngagementTombstone({ kind: 'like', userId: ALICE, postId });
 
@@ -351,16 +353,16 @@ describe('a vote mirrored from the origin', () => {
 });
 
 describe('removing every like an account left', () => {
-  it('takes only the upvotes made on Mention off local_likes, over several batches', async () => {
+  it('takes only the likes made on Mention off local_likes, over several batches', async () => {
     const madeHere = await seedObservedPost();
     const mirrored = await seedObservedPost(3);
     const downvoted = await seedObservedPost(3);
     const withoutRow = await seedPost();
-    await votePostCommand({ postId: madeHere, userId: CARLA, value: 1 });
-    await votePostCommand({ postId: madeHere, userId: BOB, value: 1 });
+    await likePostCommand({ postId: madeHere, userId: CARLA });
+    await likePostCommand({ postId: madeHere, userId: BOB });
     await materializeEngagementRelationship({ kind: 'like', userId: CARLA, postId: mirrored });
-    await votePostCommand({ postId: downvoted, userId: CARLA, value: -1 });
-    await votePostCommand({ postId: withoutRow, userId: CARLA, value: 1 });
+    await storeDownvote(downvoted, CARLA);
+    await likePostCommand({ postId: withoutRow, userId: CARLA });
 
     expect(await removeAccountLikes(CARLA, 3)).toBe(4);
     expect(await removeAccountLikes(CARLA, 3)).toBe(0);
@@ -376,8 +378,8 @@ describe('removing every like an account left', () => {
   it('moves several posts in one batch', async () => {
     const first = await seedObservedPost();
     const second = await seedObservedPost();
-    await votePostCommand({ postId: first, userId: CARLA, value: 1 });
-    await votePostCommand({ postId: second, userId: CARLA, value: 1 });
+    await likePostCommand({ postId: first, userId: CARLA });
+    await likePostCommand({ postId: second, userId: CARLA });
 
     await removeAccountLikes(CARLA, 100);
 
@@ -390,23 +392,23 @@ describe('local_likes beside a row being created', () => {
   it('counts a like that commits after the creator has counted', async () => {
     const postId = await seedPost();
 
-    await createRowWhile(postId, () => votePostCommand({ postId, userId: ALICE, value: 1 }));
+    await createRowWhile(postId, () => likePostCommand({ postId, userId: ALICE }));
 
     expect(await localLikes(postId)).toBe(1);
   });
 
   it('takes back an unlike that commits after the creator has counted', async () => {
     const postId = await seedPost();
-    await votePostCommand({ postId, userId: ALICE, value: 1 });
+    await likePostCommand({ postId, userId: ALICE });
 
-    await createRowWhile(postId, () => removeVoteCommand({ postId, userId: ALICE }));
+    await createRowWhile(postId, () => unlikePostCommand({ postId, userId: ALICE }));
 
     expect(await localLikes(postId)).toBe(0);
   });
 
   it('takes back a bulk removal that commits after the creator has counted', async () => {
     const postId = await seedPost();
-    await votePostCommand({ postId, userId: CARLA, value: 1 });
+    await likePostCommand({ postId, userId: CARLA });
 
     await createRowWhile(postId, () => removeAccountLikes(CARLA, 10));
 

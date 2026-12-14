@@ -10,7 +10,7 @@ func testReply(_ id: String, to parent: String, replies: Int = 0) -> HydratedPos
   let json = """
   {"id":"\(id)","parentPostId":"\(parent)","content":{},"attachments":{},"user":{"id":"u-\(id)","name":{}},"authors":[],
   "engagement":{"replies":\(replies)},
-  "viewerState":{"isOwner":false,"isCollaborator":false,"isLiked":false,"isDownvoted":false,"isReposted":false,"isSaved":false},
+  "viewerState":{"isOwner":false,"isCollaborator":false,"isLiked":false,"isReposted":false,"isSaved":false},
   "permissions":{"canReply":true,"canDelete":false,"canPin":false,"canViewSources":false},
   "metadata":{"visibility":"public","createdAt":"2026-12-06T10:00:00Z","updatedAt":"2026-12-06T10:00:00Z"}}
   """

@@ -303,7 +303,7 @@ describe('getPostLikes — the (created_at DESC, user_id DESC) keyset', () => {
     expect([...seen].sort()).toEqual([...users].sort());
   });
 
-  it('lists every positive like, whatever the liker’s profile Likes setting, never a downvoter', async () => {
+  it('lists every like, whatever the liker’s profile Likes setting, never a stored downvote', async () => {
     // `privacy.showLikes` hides a person's profile Likes tab, not their like on
     // a post: with it off (the default, and a missing settings row) the like is
     // still listed, so the list agrees with the post's counter.
@@ -667,14 +667,25 @@ describe('getSavedPosts', () => {
 });
 
 describe('like and save answer through the read gate', () => {
-  async function act(handler: typeof likePost, postId: string) {
+  async function act(handler: typeof likePost, postId: string, body: object = {}) {
     const { res, captured } = buildResponse();
     await handler(
-      buildRequest({ user: { id: VIEWER }, params: { id: postId }, body: {} }) as never,
+      buildRequest({ user: { id: VIEWER }, params: { id: postId }, body }) as never,
       res as never,
     );
     return captured;
   }
+
+  it('refuses the downvote an app shipped before it was retired sends, and writes nothing', async () => {
+    const post = await seedPost(scope, { oxyUserId: scope.user('author') });
+
+    expect(await act(likePost, post.id, { value: -1 })).toMatchObject({
+      status: 400,
+      body: { message: 'Mention has no downvote' },
+    });
+    expect(await getDb().select().from(likes).where(eq(likes.postId, post.id))).toEqual([]);
+    expect((await act(likePost, post.id, { value: 1 })).body).toMatchObject({ liked: true });
+  });
 
   it('answers an unreadable post exactly as a missing one, and writes nothing', async () => {
     const post = await seedPost(scope, { oxyUserId: scope.user('author') });
@@ -697,10 +708,7 @@ describe('like and save answer through the read gate', () => {
       .insert(userSettings)
       .values({ oxyUserId: author, privacyHideLikeCounts: true, privacyHideSaveCounts: true });
 
-    expect((await act(likePost, post.id)).body).toMatchObject({
-      likesCount: null,
-      downvotesCount: null,
-    });
+    expect((await act(likePost, post.id)).body).toMatchObject({ likesCount: null });
     expect((await act(savePost, post.id)).body).toMatchObject({ savesCount: null });
   });
 });

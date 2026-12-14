@@ -3,7 +3,7 @@
 // every list that draws PostItem (Home, a profile, Post detail, the Deck's panels) gets the same behaviour.
 //
 // Signed out, the reader's writes (like, reply, repost, save) are refused (`requireSession`) and send nothing.
-// Sharing and copying a link are public and work either way. Signed in, like, downvote, save and repost are
+// Sharing and copying a link are public and work either way. Signed in, like, save and repost are
 // `PostEngagement`'s (`postsStore.likePost` and the others): the post changes at once wherever it is drawn, the
 // write carries the feed descriptor as the attribution `source` on the positive actions, and a refused write puts
 // the post back. They act on the post the row draws: a repost's original (`postEngagementShown`).

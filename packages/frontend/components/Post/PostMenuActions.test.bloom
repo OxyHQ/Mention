@@ -16,8 +16,8 @@ func menuPost(
   let json = """
   {"id": "p1", "content": {"text": "Hi"}, "attachments": {},
    "user": {"id": "u1", "username": "ada", "name": {}, "kind": "personal"},
-   "authors": [], "engagement": {"likes": 1, "downvotes": 0, "reposts": 0, "replies": 0},
-   "viewerState": {"isOwner": \(owner), "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
+   "authors": [], "engagement": {"likes": 1, "reposts": 0, "replies": 0},
+   "viewerState": {"isOwner": \(owner), "isCollaborator": false, "isLiked": false, "isReposted": false, "isSaved": false},
    "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
    "metadata": {"visibility": "public", "isPinned": \(pinned), "createdAt": "2026-12-10T08:00:00.000Z", "updatedAt": "2026-12-10T08:00:00.000Z"}\(laneField)\(communityField)}
   """

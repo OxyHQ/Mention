@@ -1693,13 +1693,10 @@
     "profileHeader": "Шапка профиля",
     "threadPreferences": {
       "display": "Отображение",
-      "likeStyle": "Стиль лайка",
       "sortReplies": "Сортировать ответы",
       "title": "Настройки тредов",
       "treeView": "Древовидный вид",
-      "treeViewDesc": "Показывать ответы в виде дерева",
-      "voteStyleHeart": "Сердце",
-      "voteStylePill": "Голос за/против"
+      "treeViewDesc": "Показывать ответы в виде дерева"
     },
     "uploadHeader": "Загрузить изображение шапки",
     "uploadHeaderHint": "Рекомендуется: 1500x500 пикс.",
@@ -2958,8 +2955,6 @@
     "userMuted": "@{{username}} заглушён",
     "thankYouReport": "Спасибо, что помогаете сохранять безопасность сообщества.",
     "failedToSubmitReport": "Не удалось отправить жалобу. Попробуйте снова.",
-    "upvote": "Голосовать за",
-    "downvote": "Голосовать против",
     "readInAnotherLanguage": "Читать на другом языке"
   },
   "replyPreferences": {

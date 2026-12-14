@@ -13,7 +13,7 @@ func closedPort() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://127.0.0.
 func wire(_ id: String) -> JSONValue {
   let json = """
   {"id":"\(id)","content":{"text":"hi"},"attachments":{},"user":{"id":"me","name":{}},"authors":[],"engagement":{},
-  "viewerState":{"isOwner":true,"isCollaborator":false,"isLiked":false,"isDownvoted":false,"isReposted":false,"isSaved":false},
+  "viewerState":{"isOwner":true,"isCollaborator":false,"isLiked":false,"isReposted":false,"isSaved":false},
   "permissions":{"canReply":true,"canDelete":true,"canPin":true,"canViewSources":false},
   "metadata":{"visibility":"public","createdAt":"2026-12-12T10:00:00Z","updatedAt":"2026-12-12T10:00:00Z"}}
   """

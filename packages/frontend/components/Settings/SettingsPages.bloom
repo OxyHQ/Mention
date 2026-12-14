@@ -478,37 +478,8 @@ public struct LanguageSettingsPage: View {
   }
 }
 
-/// One like style of Thread preferences (`VOTE_STYLE_OPTIONS`): its name and a radio mark, the one in use marked.
-struct VoteStyleRow: View {
-  let style: VoteStyle
-  private let preferences = ThreadPreferences.shared
-
-  func label() -> String {
-    style == .heart ? String(localized: "settings.threadPreferences.voteStyleHeart", defaultValue: "Heart") : String(
-      localized: "settings.threadPreferences.voteStylePill",
-      defaultValue: "Up/down vote",
-    )
-  }
-
-  var body: some View {
-    let selected = preferences.voteStyle == style
-    GroupedSectionItem(label())
-    .wrapControl()
-    // The original's small subtle button holding its radio mark (`RadioIndicator`).
-    .trailing(
-      Button(RadioIndicator(selected))
-      .size(.compact)
-      .style(.subtle)
-      .tint(.neutral)
-      .label(label())
-      .onPress { preferences.setVoteStyle(style) },
-    )
-    .chevron(false)
-  }
-}
-
-/// Thread preferences (`pages/thread-preferences.bloom`): reply sorting (the row Post detail's sheet shares), the like style (a heart
-/// or an up/down vote) and the threaded tree, all kept on the device (`ThreadPreferences`).
+/// Thread preferences (`pages/thread-preferences.bloom`): reply sorting (the row Post detail's sheet shares) and the threaded tree,
+/// both kept on the device (`ThreadPreferences`).
 public struct ThreadPreferencesSettingsPage: View {
   private let preferences = ThreadPreferences.shared
 
@@ -517,12 +488,6 @@ public struct ThreadPreferencesSettingsPage: View {
       // In an untitled section, as the kit's GroupedSection keeps its own 16 under it there (in a spaced stack the stack's spacing replaces it).
       SettingsSection(none) {
         ThreadSortGroup(title: String(localized: "settings.threadPreferences.sortReplies", defaultValue: "Sort replies"))
-      }
-      SettingsSection(String(localized: "settings.threadPreferences.likeStyle", defaultValue: "Like style")) {
-        GroupedSection {
-          VoteStyleRow(style: .heart).id("heart")
-          VoteStyleRow(style: .pill).id("pill")
-        }
       }
       SettingsSection(String(localized: "settings.threadPreferences.display", defaultValue: "Display")) {
         GroupedSection {

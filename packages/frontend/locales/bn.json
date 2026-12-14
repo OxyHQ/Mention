@@ -1651,13 +1651,10 @@
     "profileHeader": "প্রোফাইল হেডার",
     "threadPreferences": {
       "display": "প্রদর্শন",
-      "likeStyle": "লাইকের ধরন",
       "sortReplies": "উত্তর সাজান",
       "title": "থ্রেডের পছন্দ",
       "treeView": "থ্রেড ট্রি ভিউ",
-      "treeViewDesc": "উত্তরগুলো থ্রেড আকারের গাছের কাঠামোয় দেখান",
-      "voteStyleHeart": "হার্ট",
-      "voteStylePill": "উপরে/নিচে ভোট"
+      "treeViewDesc": "উত্তরগুলো থ্রেড আকারের গাছের কাঠামোয় দেখান"
     },
     "uploadHeader": "হেডার ছবি আপলোড করুন",
     "uploadHeaderHint": "সুপারিশকৃত: 1500x500px",
@@ -2880,8 +2877,6 @@
     "userMuted": "@{{username}}-কে মিউট করা হয়েছে",
     "thankYouReport": "আমাদের কমিউনিটি নিরাপদ রাখতে সাহায্য করার জন্য ধন্যবাদ।",
     "failedToSubmitReport": "রিপোর্ট জমা দেওয়া যায়নি। আবার চেষ্টা করুন।",
-    "upvote": "পক্ষে ভোট দিন",
-    "downvote": "বিপক্ষে ভোট দিন",
     "readInAnotherLanguage": "অন্য ভাষায় পড়ুন"
   },
   "replyPreferences": {

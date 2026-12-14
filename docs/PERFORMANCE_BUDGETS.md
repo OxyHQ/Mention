@@ -722,7 +722,7 @@ The matching histograms — `db_request_queries`, `db_request_duration_ms`,
 keeps a single request's numbers together**.
 
 `postHydrationStatementBudget.test.ts` measured eight statements before combining
-likes, downvotes, bookmarks and reposts into one query. Cold authenticated
+likes, bookmarks and reposts into one query. Cold authenticated
 hydration now issues six statements for either one native post or twenty in
 that fixture. Use `queryDurationMs` and `oxyDurationMs` alongside the counts
 to attribute request latency. `buildViewerContext`

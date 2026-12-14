@@ -309,7 +309,6 @@ public func pendingPostCopy(
       "isOwner": Bool.encode(true),
       "isCollaborator": Bool.encode(false),
       "isLiked": Bool.encode(false),
-      "isDownvoted": Bool.encode(false),
       "isReposted": Bool.encode(false),
       "isSaved": Bool.encode(false),
     ]),

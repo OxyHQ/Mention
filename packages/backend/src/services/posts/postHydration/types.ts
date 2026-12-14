@@ -42,7 +42,6 @@ export interface RawPost {
   postClassification?: { languages?: string[]; sensitive?: boolean; hashtagsNorm?: string[] };
   stats?: {
     likesCount?: number;
-    downvotesCount?: number;
     boostsCount?: number;
     commentsCount?: number;
     /** The reposts among `boostsCount` that arrived from another network. */
@@ -271,7 +270,6 @@ export interface ViewerContext {
   follows: Set<string>;
   followedBy: Set<string>;
   likedPosts: Set<string>;
-  downvotedPosts: Set<string>;
   savedPosts: Set<string>;
   boostedPosts: Set<string>;
   /**

@@ -40,8 +40,8 @@ import { deletePostRecord } from '../../../db/posts/postRepository';
 import { removeAccountLikes } from '../../../services/engagement/accountRelationshipRemoval';
 import {
   materializeEngagementTombstone,
-  removeVoteCommand,
-  votePostCommand,
+  likePostCommand,
+  unlikePostCommand,
 } from '../../../services/engagement/PostEngagementCommandService';
 import {
   clearFederationScope,
@@ -313,7 +313,7 @@ describe('which legacy likes were made here', () => {
 
   it('asks nothing about, and never marks, a vote made since mirrored ones are marked', async () => {
     const postId = await seedImported();
-    await votePostCommand({ userId: ALICE, postId, value: 1 });
+    await likePostCommand({ userId: ALICE, postId });
     listsOnly([]);
 
     await record(observe(postId, { likes: 50 }));
@@ -359,7 +359,7 @@ describe('updating a row', () => {
 
   it('keeps a total an observation does not carry, and leaves local likes alone', async () => {
     const postId = await seeded();
-    await votePostCommand({ userId: ALICE, postId, value: 1 });
+    await likePostCommand({ userId: ALICE, postId });
 
     await expect(record(observe(postId, { likes: 12 }))).resolves.toBe('updated');
 
@@ -412,9 +412,10 @@ describe('what an ActivityPub total already includes', () => {
 
   async function engaged(): Promise<string> {
     const postId = await seedImported();
-    await votePostCommand({ userId: ALICE, postId, value: 1 });
-    await votePostCommand({ userId: BOB, postId, value: 1 });
-    await votePostCommand({ userId: CARLA, postId, value: -1 });
+    await likePostCommand({ userId: ALICE, postId });
+    await likePostCommand({ userId: BOB, postId });
+    // A downvote stored before they were retired: never included in a total.
+    await getDb().insert(likes).values({ userId: CARLA, postId, value: -1 });
     await seedPost(scope, {
       oxyUserId: ALICE,
       type: PostType.REPOST,
@@ -456,7 +457,7 @@ describe('what an ActivityPub total already includes', () => {
     await record(
       observe(postId, { likes: 30, reposts: 5 }, { source: 'activitypub', observedAt: later() }),
     );
-    await removeVoteCommand({ userId: BOB, postId });
+    await unlikePostCommand({ userId: BOB, postId });
 
     // The reposts alone: what is known about likes stays together.
     await record(
@@ -490,8 +491,8 @@ describe('what a Bluesky total already includes', () => {
       remoteActorUri: BRIDGY_FED_BOT_ACTOR_URI,
       direction: 'outbound',
     });
-    await votePostCommand({ userId: ALICE, postId: post.id, value: 1 });
-    await votePostCommand({ userId: BOB, postId: post.id, value: 1 });
+    await likePostCommand({ userId: ALICE, postId: post.id });
+    await likePostCommand({ userId: BOB, postId: post.id });
     await seedPost(scope, {
       oxyUserId: ALICE,
       type: PostType.REPOST,
@@ -585,7 +586,7 @@ describe('local_likes while likes move beside a row being created', () => {
   });
 
   it(
-    'stays the number of upvotes made here',
+    'stays the number of likes made here',
     async () => {
       for (let round = 0; round < 12; round += 1) {
         const postId = await seedImported();
@@ -595,11 +596,11 @@ describe('local_likes while likes move beside a row being created', () => {
 
         await Promise.all([
           record(observe(postId, { likes: 40 })),
-          votePostCommand({ userId: ALICE, postId, value: 1 }),
+          likePostCommand({ userId: ALICE, postId }),
           materializeEngagementTombstone({ kind: 'like', userId: REMOTE, postId }),
           record(observe(postId, { likes: 41 })),
           removeAccountLikes(CARLA, 10),
-          votePostCommand({ userId: BOB, postId, value: 1 }),
+          likePostCommand({ userId: BOB, postId }),
         ]);
 
         expect((await rowOf(postId))?.localLikes).toBe(await countedLocalLikes(postId));

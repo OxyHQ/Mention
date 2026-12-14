@@ -193,9 +193,10 @@ export async function handleEngagementOutboxEvent(
       ]);
       return;
 
+    // Mention has no downvote any more and enqueues neither kind; this drains
+    // the rows enqueued before it was retired. Switching from a like must
+    // still durably retract the prior ActivityPub Like.
     case 'post.downvote':
-      // A new downvote has no cross-network side effect. Switching from an
-      // upvote must durably retract the prior ActivityPub Like.
       if (previousValue === 1) {
         await runEffects(event, context, [
           {

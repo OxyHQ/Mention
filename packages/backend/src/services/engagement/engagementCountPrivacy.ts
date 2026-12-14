@@ -83,7 +83,6 @@ export async function loadEngagementCountPrivacy(
 /** Engagement counters, named the way the models name them. */
 export interface EngagementCounts {
   likes?: number;
-  downvotes?: number;
   boosts?: number;
   replies?: number;
   saves?: number;
@@ -91,9 +90,7 @@ export interface EngagementCounts {
 
 /**
  * The counters as the author allows them to be shown: a hidden one is `null`.
- *
- * Likes and downvotes are two faces of one vote and share one control, so a vote
- * reports both or neither. A counter the caller did not supply stays absent.
+ * A counter the caller did not supply stays absent.
  */
 export function visibleEngagementCounts(
   counts: EngagementCounts,
@@ -102,7 +99,6 @@ export function visibleEngagementCounts(
   const visible: { [K in keyof EngagementCounts]: number | null } = {};
   const hidden: Record<keyof EngagementCounts, boolean> = {
     likes: privacy.hideLikeCounts,
-    downvotes: privacy.hideLikeCounts,
     boosts: privacy.hideShareCounts,
     replies: privacy.hideReplyCounts,
     saves: privacy.hideSaveCounts,

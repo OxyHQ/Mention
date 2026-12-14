@@ -12,10 +12,10 @@ func engagementPost(
   likes: Int = 3,
   repostOf: String? = none,
 ) -> HydratedPost {
-  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": \(liked), \"isDownvoted\": false, \"isReposted\": false, \"isSaved\": \(saved)"
+  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": \(liked), \"isReposted\": false, \"isSaved\": \(saved)"
   let base = """
   "content": {"text": "Hi"}, "attachments": {}, "user": {"id": "u1", "username": "ada", "name": {}, "kind": "personal"},
-  "authors": [], "engagement": {"likes": \(likes), "downvotes": 0, "reposts": 1, "replies": 0, "saves": 2},
+  "authors": [], "engagement": {"likes": \(likes), "reposts": 1, "replies": 0, "saves": 2},
   "viewerState": {\(state)}, "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
   "metadata": {"visibility": "public", "createdAt": "2026-12-10T08:00:00.000Z", "updatedAt": "2026-12-10T08:00:00.000Z"}
   """
@@ -50,15 +50,14 @@ func engagementStore(_ wire: EngagementWire) -> PostEngagement {
 }
 
 test("a like and its undo are the original's requests: POST and DELETE /posts/:id/like, the feed as the source of the like only") {
-  let like = postVoteRequest("p 1", value: 1, source: "for_you")
+  let like = postLikeRequest("p 1", source: "for_you")
   #expect(like.method == HTTPMethod.post)
   #expect(like.path == "/posts/p%201/like")
-  #expect(like.body?["value"]?.int == 1)
+  #expect(like.body?.object?.count == 1)
   #expect(like.body?["source"]?.string == "for_you")
-  #expect(postVoteRequest("p1", value: -1).body?.object?.count == 1)
-  #expect(postVoteRequest("p1", value: -1).body?["value"]?.int == -1)
+  #expect(postLikeRequest("p1").body == none)
   #expect(
-    postUnvoteRequest("p1") ==
+    postUnlikeRequest("p1") ==
       PostEngagementRequest(method: HTTPMethod.delete, path: "/posts/p1/like"),
   )
 }
@@ -99,7 +98,7 @@ test("a repost's actions act on its original, as its row draws it") {
 /// A plain repost as the API sends one (mention.org/p/01a269cf…): the reposter's empty post "p1", no counts of its own, over the
 /// original "orig" by another author with two likes.
 func plainRepost() -> HydratedPost {
-  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": false, \"isDownvoted\": false, \"isReposted\": false, \"isSaved\": false"
+  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": false, \"isReposted\": false, \"isSaved\": false"
   let rest = """
   "attachments": {}, "authors": [], "viewerState": {\(state)},
   "permissions": {"canReply": false, "canDelete": false, "canPin": false, "canViewSources": false},
@@ -107,13 +106,13 @@ func plainRepost() -> HydratedPost {
   """
   let original = """
   {"id": "orig", "content": {"text": "$FAIR"}, "user": {"id": "u1", "username": "faircoin", "name": {"displayName": "FairCoin"}, "kind": "personal"},
-  "engagement": {"likes": 2, "downvotes": 0, "reposts": 2, "replies": 1, "saves": 0}, \(rest)}
+  "engagement": {"likes": 2, "reposts": 2, "replies": 1, "saves": 0}, \(rest)}
   """
   return try! JSON.decode(
     HydratedPost.self,
     from: """
     {"id": "p1", "content": {"text": ""}, "user": {"id": "u2", "username": "petrovsky", "name": {}, "kind": "personal"},
-    "engagement": {"likes": 0, "downvotes": 0, "reposts": 0, "replies": 0, "saves": 0}, \(rest),
+    "engagement": {"likes": 0, "reposts": 0, "replies": 0, "saves": 0}, \(rest),
     "repost": {"actor": {"id": "u2", "username": "petrovsky", "name": {}, "kind": "personal"}, "originalPost": \(original)}}
     """,
   )
@@ -176,7 +175,6 @@ test("every action a post's row draws sends its one write") {
     await everyWrite() ==
       [
         "true 1 true /posts/p1/like",
-        "true 1 true /posts/p1/like",
         "true 1 true /posts/p1/save",
         "true 1 true /feed/repost",
       ],
@@ -187,7 +185,7 @@ test("every action a post's row draws sends its one write") {
 func likeKept() async -> (Bool, Bool, Bool, Int, Bool, Int) {
   let wire = EngagementWire()
   wire.answer = JSON.parse(
-    "{\"message\":\"Post liked successfully\",\"likesCount\":42,\"downvotesCount\":0,\"liked\":true,\"downvoted\":false}",
+    "{\"message\":\"Post liked successfully\",\"likesCount\":42,\"liked\":true}",
   )
   let store = engagementStore(wire)
   let kept = await store.toggleLike(postEngagementShown(engagementPost()), source: "for_you")
@@ -386,19 +384,18 @@ test("a write answered after the person switched lands in the store of the accou
   #expect(asC)
 }
 
-test("a vote's answer: the server's likes and state, a hidden count leaving what was drawn") {
+test("a like's answer: the server's likes and state, a hidden count leaving what was drawn") {
   var drawn = PostEngagementShown(id: "p1")
   drawn.liked = true
   drawn.likes = 4
-  let settled = postVoteSettled(
+  let settled = postLikeSettled(
     drawn,
-    JSON.parse("{\"likesCount\":10,\"downvotesCount\":2,\"liked\":true,\"downvoted\":false}"),
+    JSON.parse("{\"likesCount\":10,\"liked\":true}"),
   )
   #expect(settled.likes == 10)
-  #expect(settled.downvotes == 2)
   #expect(settled.liked)
-  #expect(postVoteSettled(drawn, JSON.parse("{\"likesCount\":null,\"liked\":true}")) == drawn)
-  #expect(postVoteSettled(drawn, none) == drawn)
+  #expect(postLikeSettled(drawn, JSON.parse("{\"likesCount\":null,\"liked\":true}")) == drawn)
+  #expect(postLikeSettled(drawn, none) == drawn)
 }
 
 // ---- A reply's count: the reader's reply counts on the post it answers from the moment it is sent (`PendingPosts`), in the one

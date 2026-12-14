@@ -156,8 +156,8 @@ func languagePostJSON(_ id: String, text: String, language: String?, contentExtr
   return """
   {"id": "\(id)", "content": {"text": "\(text)"\(lang)\(contentExtra)}, "attachments": {},
    "user": {"id": "u-\(id)", "username": "pbustinduy@bsky.social", "name": {"displayName": "Pablo"}, "kind": "personal"},
-   "authors": [], "engagement": {"likes": 0, "downvotes": 0, "reposts": 0, "replies": 0},
-   "viewerState": {"isOwner": false, "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
+   "authors": [], "engagement": {"likes": 0, "reposts": 0, "replies": 0},
+   "viewerState": {"isOwner": false, "isCollaborator": false, "isLiked": false, "isReposted": false, "isSaved": false},
    "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true, "canStopSharing": false},
    "metadata": {"visibility": "public", "createdAt": "2026-12-01T10:00:00.000Z", "updatedAt": "2026-12-01T10:00:00.000Z"\(meta)}\(extra)}
   """

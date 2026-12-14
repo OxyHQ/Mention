@@ -907,7 +907,6 @@ export interface Post {
 
 export interface PostStats {
   likesCount: number;
-  downvotesCount: number;
   boostsCount: number;
   /**
    * Of the total {@link PostStats.boostsCount}, the subset that originated as
@@ -1305,7 +1304,11 @@ export interface PostViewerState {
   collabInvitePending?: boolean;
   viewerRole?: PostAuthorRole;
   isLiked: boolean;
-  isDownvoted: boolean;
+  /**
+   * @deprecated Always `false`: Mention has no downvote. Emitted only for the app versions shipped
+   * before it was retired, which require the field.
+   */
+  isDownvoted?: boolean;
   isReposted: boolean;
   /** @deprecated Same value as `isReposted`, emitted for clients shipped before the rename. */
   isBoosted?: boolean;
@@ -1331,7 +1334,6 @@ export interface PostPermissions {
 
 export interface PostEngagementSummary {
   likes: number | null;
-  downvotes: number | null;
   reposts: number | null;
   /** @deprecated Same value as `reposts`, emitted for clients shipped before the rename. */
   boosts?: number | null;

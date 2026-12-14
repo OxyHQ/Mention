@@ -709,7 +709,8 @@ function buildViewerState(
     collabInvitePending: viewerEntry?.role === 'collaborator' && viewerEntry.status === 'pending',
     viewerRole: viewerEntry?.role,
     isLiked: viewerContext.likedPosts.has(postId),
-    isDownvoted: viewerContext.downvotedPosts.has(postId),
+    // Mention has no downvote; the app versions shipped before it was retired require the field.
+    isDownvoted: false,
     isReposted: viewerContext.boostedPosts.has(postId),
     // Deprecated duplicate for clients shipped before the rename.
     isBoosted: viewerContext.boostedPosts.has(postId),
@@ -809,7 +810,6 @@ function buildEngagement(
   origin?: OriginEngagement,
 ): PostEngagementSummary {
   const stats = post?.stats || {};
-  const downvotesCount = typeof stats.downvotesCount === 'number' ? stats.downvotesCount : 0;
   // Composed with the origin's totals where there are any, hidden afterwards.
   const {
     likes: likesCount,
@@ -833,7 +833,6 @@ function buildEngagement(
 
   return {
     likes: authorPrivacy.hideLikeCounts ? null : likesCount,
-    downvotes: authorPrivacy.hideLikeCounts ? null : downvotesCount,
     reposts: authorPrivacy.hideShareCounts ? null : repostsCount,
     // Deprecated duplicate for clients shipped before the rename.
     boosts: authorPrivacy.hideShareCounts ? null : repostsCount,

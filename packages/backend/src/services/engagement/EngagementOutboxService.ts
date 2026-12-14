@@ -66,11 +66,14 @@ export type EngagementOutboxKind = (typeof engagementOutbox.$inferSelect)['kind'
 export type EngagementOutboxEffect = (typeof ENGAGEMENT_OUTBOX_EFFECTS)[number];
 
 /**
- * The vote value carried across a transition. `null` is a real value here — it
- * is what `post.unlike` records as the NEW value and what a first vote records
- * as the previous one — so it is distinct from the field being absent.
+ * The vote value an event enqueued before Mention retired downvotes carries
+ * across its transition (`1`, `-1`, or `null`). Nothing writes one any more; the
+ * dispatcher reads it only to drain those rows.
  */
 export type EngagementVoteValue = 1 | -1;
+
+/** The kinds nothing enqueues any more: rows written before downvotes were retired drain. */
+type RetiredEngagementOutboxKind = 'post.downvote' | 'post.undownvote';
 
 /**
  * What a consumer needs to carry out one engagement transition.
@@ -106,10 +109,10 @@ export interface EngagementOutboxEvent {
 }
 
 export interface EnqueueEngagementEventInput {
-  kind: EngagementOutboxKind;
+  kind: Exclude<EngagementOutboxKind, RetiredEngagementOutboxKind>;
   relationshipId: string;
   revision: number;
-  payload: EngagementOutboxPayload;
+  payload: Omit<EngagementOutboxPayload, 'previousValue' | 'value'>;
 }
 
 /**
@@ -184,7 +187,7 @@ function normalizeRevision(revision: number): number {
 /**
  * Derive a stable id from the relationship transition, not the HTTP request.
  * Transaction retries and concurrent duplicate requests therefore upsert the
- * same event. `revision` makes repeated like↔downvote transitions distinct.
+ * same event. `revision` makes repeated like↔unlike transitions distinct.
  */
 export function engagementOutboxEventId(
   kind: EngagementOutboxKind,
@@ -219,8 +222,6 @@ export async function enqueueEngagementOutboxEvent(
       payloadPostId: input.payload.postId,
       payloadRelationshipId: input.payload.relationshipId,
       payloadFederationActivityId: input.payload.federationActivityId ?? null,
-      payloadPreviousValue: input.payload.previousValue ?? null,
-      payloadValue: input.payload.value ?? null,
       status: 'pending',
       attempts: 0,
       // One instant for both, so the claim's `available_at <= now` gate and its

@@ -38,7 +38,7 @@ const DAY_MS = 24 * HOUR_MS;
 
 /** A Like or Announce older than this had time to reach its origin. */
 export const DELIVERY_GRACE_MS = 60_000;
-/** Unmarked upvotes one new row will classify; a post with more is left without a row. */
+/** Unmarked likes one new row will classify; a post with more is left without a row. */
 export const MAX_UNMARKED_LIKERS = 2_000;
 /** Accounts whose fediverse sharing is asked; the rest are taken as sharing. */
 const MAX_CONSENT_CHECKS = 50;

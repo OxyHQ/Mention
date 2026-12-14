@@ -132,7 +132,6 @@ function postRow(edit: { isEdited?: unknown; editHistory?: unknown } = {}) {
       likesCount: 0,
       boostsCount: 0,
       commentsCount: 0,
-      downvotesCount: 0,
       savesCount: 0,
       viewsCount: 0,
     },

@@ -850,7 +850,6 @@ function assembleRecord(row: PostRow, children: PostChildRows): PostRecord {
 
     stats: {
       likesCount: row.statsLikesCount,
-      downvotesCount: row.statsDownvotesCount,
       boostsCount: row.statsRepostsCount,
       federatedBoostsCount: row.statsFederatedRepostsCount,
       commentsCount: row.statsCommentsCount,
@@ -2153,7 +2152,6 @@ export async function replaceTopicRefs(
 const POST_COUNTER_COLUMNS = {
   oxyUserId: posts.oxyUserId,
   likesCount: posts.statsLikesCount,
-  downvotesCount: posts.statsDownvotesCount,
   boostsCount: posts.statsRepostsCount,
   federatedBoostsCount: posts.statsFederatedRepostsCount,
   commentsCount: posts.statsCommentsCount,
@@ -2694,7 +2692,7 @@ export async function countQuotesOf(
   return counts;
 }
 
-type ViewerPostInteraction = 'liked' | 'downvoted' | 'saved' | 'reposted';
+type ViewerPostInteraction = 'liked' | 'saved' | 'reposted';
 
 /** Read the page's viewer flags in one statement, keeping each relationship's indexed lookup. */
 export async function loadViewerPostInteractions(
@@ -2708,10 +2706,11 @@ export async function loadViewerPostInteractions(
     db
       .select({
         postId: sql<string | null>`${likes.postId}`,
-        kind: sql<ViewerPostInteraction>`case ${likes.value} when 1 then 'liked' else 'downvoted' end`,
+        kind: sql<ViewerPostInteraction>`'liked'`,
       })
       .from(likes)
-      .where(and(eq(likes.userId, viewerId), inArray(likes.postId, postIds))),
+      // A downvote stored before they were retired is not a like.
+      .where(and(eq(likes.userId, viewerId), inArray(likes.postId, postIds), eq(likes.value, 1))),
     db
       .select({ postId: bookmarks.postId, kind: sql<ViewerPostInteraction>`'saved'` })
       .from(bookmarks)

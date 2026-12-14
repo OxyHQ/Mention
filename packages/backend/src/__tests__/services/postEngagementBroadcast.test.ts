@@ -79,7 +79,7 @@ describe('post engagement broadcast', () => {
       event: POST_ENGAGEMENT_EVENTS.LIKED,
       postId: 'post-1',
       authorOxyUserId: AUTHOR,
-      counts: { likes: 42, downvotes: 1 },
+      counts: { likes: 42 },
       actorId: 'actor-1',
     });
 
@@ -89,7 +89,6 @@ describe('post engagement broadcast', () => {
     expect(emissions[0].payload).toMatchObject({
       postId: 'post-1',
       likesCount: 42,
-      downvotesCount: 1,
       actorId: 'actor-1',
     });
   });
@@ -101,7 +100,7 @@ describe('post engagement broadcast', () => {
       event: POST_ENGAGEMENT_EVENTS.LIKED,
       postId: 'post-1',
       authorOxyUserId: AUTHOR,
-      counts: { likes: 42, downvotes: 1 },
+      counts: { likes: 42 },
       actorId: 'actor-1',
     });
 

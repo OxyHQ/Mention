@@ -13,3 +13,19 @@ test("replies are a tree, top first, until the reader chooses otherwise") {
   #expect(preferences.treeView)
   #expect(preferences.sortOrder == ThreadSort.top)
 }
+
+/// What a device kept while the like control still had a vote style: the record names it beside the tree and the sort.
+struct KeptThreadPreferences: Codable {
+  var treeView: Bool
+  var sortOrder: String
+  var voteStyle: String
+}
+
+test("a device's record from before the up/down vote was retired keeps the reader's tree and sort") {
+  let store = KeyValueStore(name: "mention.thread")
+  store.setValue(KeptThreadPreferences.self, KeptThreadPreferences(treeView: false, sortOrder: "newest", voteStyle: "pill"), for: "record")
+  let preferences = ThreadPreferences()
+  #expect(!preferences.treeView)
+  #expect(preferences.sortOrder == ThreadSort.newest)
+  store.remove("record")
+}

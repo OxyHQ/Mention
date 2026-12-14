@@ -1735,13 +1735,10 @@
     "profileHeader": "رأس الملف الشخصي",
     "threadPreferences": {
       "display": "العرض",
-      "likeStyle": "نمط الإعجاب",
       "sortReplies": "ترتيب الردود",
       "title": "تفضيلات الخيوط",
       "treeView": "عرض شجري متشعّب",
-      "treeViewDesc": "عرض الردود في بنية شجرية متشعّبة",
-      "voteStyleHeart": "قلب",
-      "voteStylePill": "تصويت لأعلى/لأسفل"
+      "treeViewDesc": "عرض الردود في بنية شجرية متشعّبة"
     },
     "uploadHeader": "رفع صورة الرأس",
     "uploadHeaderHint": "موصى به: 1500×500 بكسل",
@@ -3036,8 +3033,6 @@
     "userMuted": "تم كتم @{{username}}",
     "thankYouReport": "شكرًا لمساعدتك في الحفاظ على أمان مجتمعنا.",
     "failedToSubmitReport": "فشل إرسال البلاغ. يرجى إعادة المحاولة.",
-    "upvote": "تصويت مؤيد",
-    "downvote": "تصويت معارض",
     "readInAnotherLanguage": "القراءة بلغة أخرى"
   },
   "replyPreferences": {

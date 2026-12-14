@@ -1672,13 +1672,10 @@
     "profileHeader": "Capçalera del perfil",
     "threadPreferences": {
       "display": "Visualització",
-      "likeStyle": "Estil dels m'agrada",
       "sortReplies": "Ordena les respostes",
       "title": "Preferències dels fils",
       "treeView": "Vista d'arbre enfilada",
-      "treeViewDesc": "Mostra les respostes en una estructura d'arbre enfilada",
-      "voteStyleHeart": "Cor",
-      "voteStylePill": "Vot amunt/avall"
+      "treeViewDesc": "Mostra les respostes en una estructura d'arbre enfilada"
     },
     "uploadHeader": "Puja una imatge de capçalera",
     "uploadHeaderHint": "Recomanat: 1500x500 px",
@@ -2919,8 +2916,6 @@
     "userMuted": "S'ha silenciat @{{username}}",
     "thankYouReport": "Gràcies per ajudar-nos a mantenir la comunitat segura.",
     "failedToSubmitReport": "No s'ha pogut enviar la denúncia. Torna-ho a provar.",
-    "upvote": "Vota a favor",
-    "downvote": "Vota en contra",
     "readInAnotherLanguage": "Llegeix en un altre idioma"
   },
   "replyPreferences": {

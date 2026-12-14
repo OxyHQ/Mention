@@ -664,13 +664,12 @@
         },
         {
           "id": "W2-02",
-          "title": "Post interactions: like, repost, quote entry, save, downvote, optimistic counts, toasts",
+          "title": "Post interactions: like, repost, quote entry, save, optimistic counts, toasts",
           "size": "L",
           "rows": [
             "prefix:act-like",
             "prefix:act-repost",
             "prefix:act-save",
-            "prefix:act-downvote",
             "prefix:act-boost",
             "prefix:act-community"
           ],

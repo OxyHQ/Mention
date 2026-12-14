@@ -176,7 +176,6 @@ export const STORY_STICKER_EVENT = 'story:sticker';
 export interface PostEngagementCountsPayload {
   postId: string;
   likesCount?: number;
-  downvotesCount?: number;
   repostsCount?: number;
   /** Deprecated duplicate of `repostsCount` for clients shipped before the rename. */
   boostsCount?: number;

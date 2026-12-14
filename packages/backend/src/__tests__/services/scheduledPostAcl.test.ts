@@ -90,7 +90,7 @@ function scheduledRow() {
     authorship: [{ oxyUserId: AUTHOR_ID, role: 'owner', status: 'accepted' }],
     type: 'post',
     content: { variants: [{ tag: 'en', source: 'author', text: 'not out yet' }] },
-    stats: { likesCount: 0, boostsCount: 0, commentsCount: 0, downvotesCount: 0, viewsCount: 0 },
+    stats: { likesCount: 0, boostsCount: 0, commentsCount: 0, viewsCount: 0 },
     metadata: { createdAt: new Date('2026-08-01T00:00:00Z') },
     createdAt: new Date('2026-08-01T00:00:00Z'),
     visibility: 'public',
