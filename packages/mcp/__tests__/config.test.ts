@@ -23,6 +23,10 @@ describe('MCP configuration', () => {
     expect(config.allowedOrigins.has('https://claude.ai')).toBe(true);
   });
 
+  test('calls the API on mention.org when no host is named', () => {
+    expect(loadApiClientConfig({}).baseUrl).toBe('https://api.mention.org');
+  });
+
   test('keeps the limits and the CORS allowlist constant', () => {
     const config = loadMcpHttpConfig({
       MCP_MAX_SESSIONS: '1',

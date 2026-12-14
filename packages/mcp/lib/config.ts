@@ -6,7 +6,7 @@ import {
 import { INLINE_MEDIA_MAX_JSON_BYTES } from '@mention/shared-types/media';
 import { z } from 'zod/v4';
 
-const DEFAULT_API_URL = 'https://api.mention.earth';
+const DEFAULT_API_URL = 'https://api.mention.org';
 const DEFAULT_MCP_PUBLIC_URL = 'https://mcp.mention.earth';
 const DEFAULT_OXY_API_URL = 'https://api.oxy.so';
 

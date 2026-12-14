@@ -28,7 +28,7 @@ export class MentionPublishingClient {
   ) {}
 
   private async request(path: string, init?: RequestInit): Promise<unknown> {
-    const origin = this.options.apiOrigin ?? 'https://api.mention.earth';
+    const origin = this.options.apiOrigin ?? 'https://api.mention.org';
     const response = await (this.options.fetch ?? fetch)(new URL(path, origin), {
       ...init,
       redirect: 'error',

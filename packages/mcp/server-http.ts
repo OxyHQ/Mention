@@ -4,7 +4,7 @@
  * Public URL: https://mcp.mention.earth/
  *
  * Environment variables:
- *   MENTION_API_URL              — Mention REST API (default: https://api.mention.earth)
+ *   MENTION_API_URL              — Mention REST API (default: https://api.mention.org)
  *   MENTION_MCP_PUBLIC_URL       — This server's public URL (default: https://mcp.mention.earth)
  *   OXY_API_URL                  — Central Oxy OAuth authority (default: https://api.oxy.so)
  *   AWS workload credentials    — Registered process role (ECS or assumed-role provider)
