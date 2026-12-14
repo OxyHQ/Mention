@@ -746,6 +746,23 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       "entry naming one inside a stranger's row.",
   },
   {
+    table: 'applied_moderation_directives',
+    column: 'entityId',
+    scope: 'channel-posts',
+    action: 'retain',
+    why:
+      'The record that an Oxy directive about a post was carried out here, kept after the post is destroyed: ' +
+      'it is the audit of an order (and Oxy acknowledges and reverses it by directive id), not content. ' +
+      'Named separately from the account-scoped step: one polymorphic column, two kinds of subject.',
+  },
+  {
+    table: 'post_geo_restrictions',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'A territorial restriction is bound to its post. `ON DELETE CASCADE` removes it with the post.',
+  },
+  {
     table: 'moderation_enforcements',
     column: 'subjectId',
     scope: 'channel-posts',
@@ -1001,6 +1018,26 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       'account is also the last thing an operator wants erased by the account being taken down — the ' +
       'record of why is the point. Named separately from the post-scoped step because the two are ' +
       'different references that happen to share a column, exactly like `notifications.entity_id`.',
+  },
+  {
+    table: 'applied_moderation_directives',
+    column: 'entityId',
+    scope: 'channel-account',
+    action: 'retain',
+    why:
+      'The record that an Oxy directive (a takedown, an authority order) about the channel was carried out here. ' +
+      'Polymorphic on `entity_type` (`post` or `account`). Kept for the same reason as `reports.reportedId`: ' +
+      'a moderation record about an account is the last thing the account being taken down should erase, and Oxy ' +
+      'reads its acknowledgement (and a later `restore`) against this row.',
+  },
+  {
+    table: 'applied_moderation_directives',
+    column: 'authorOxyUserId',
+    scope: 'channel-account',
+    action: 'retain',
+    why:
+      'Who an Oxy order about a post was told to (the ack names the author). A channel is that author when its ' +
+      'post was the subject; the row is the application-side record of the order, kept with its `entity_id`.',
   },
   {
     table: 'reports',
@@ -1966,6 +2003,18 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
   [
     'mention_jobs.employerOxyUserId',
     'the organization/project account a job is published under — jobs are restricted to those two kinds, never a channel',
+  ],
+  [
+    'applied_moderation_directives.statementId',
+    "Oxy's id of the statement of reasons the author is told with (a third party's key)",
+  ],
+  [
+    'applied_moderation_directives.supersedesId',
+    "the Oxy directive id a `restore` reverses (a third party's key)",
+  ],
+  [
+    'post_geo_restrictions.directiveId',
+    "the Oxy directive that made the restriction (Oxy's directive id, the key of `applied_moderation_directives`)",
   ],
   ['moderation_enforcements.caseId', 'a CrowdSource case id; CrowdSource owns cases'],
   ['moderation_enforcements.decisionId', 'a CrowdSource decision id'],

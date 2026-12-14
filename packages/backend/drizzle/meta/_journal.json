@@ -1639,6 +1639,13 @@
       "when": 1797290267543,
       "tag": "0233_user_settings_profile_header_image_dark_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1797291298636,
+      "tag": "0234_moderation_directives",
+      "breakpoints": true
     }
   ]
 }

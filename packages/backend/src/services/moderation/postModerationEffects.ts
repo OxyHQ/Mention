@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { getDb } from '../../db/postgres';
+import { getDb, type DatabaseOrTransaction } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import { invalidate as invalidatePostDetailCache } from '../posts/postDetailCache';
 import { purgePostPages } from '../webshell/postPageEdgePurge';
@@ -38,19 +38,35 @@ export async function afterPostMediaWithheld(postId: string): Promise<void> {
   }
 }
 
-/**
- * Take a post out of publication: unreadable for everyone, its data kept.
- * The one implementation of "restrict", shared by a CrowdSource decision
- * (`ModerationEnforcementService`) and an Oxy directive.
- */
-export async function restrictPost(postId: string): Promise<void> {
-  await getDb().update(posts).set({ status: 'restricted' }).where(eq(posts.id, postId));
+/** The status write itself, on the caller's handle: a transaction makes it part of the caller's own. */
+export async function writePostStatus(
+  postId: string,
+  status: PostStatus,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<void> {
+  await db.update(posts).set({ status }).where(eq(posts.id, postId));
+}
+
+/** What follows a restrict, once it is committed: the caches and the edge forget the post and its media. */
+export async function afterPostRestricted(postId: string): Promise<void> {
   await afterPostModerated(postId);
   await afterPostMediaWithheld(postId);
 }
 
+/**
+ * Take a post out of publication: unreadable for everyone, its data kept.
+ * The one implementation of "restrict", shared by a CrowdSource decision
+ * (`ModerationEnforcementService`) and an Oxy directive. The directive writes the status
+ * inside its own transaction ({@link writePostStatus}) and runs {@link afterPostRestricted}
+ * once that has committed; this is the two steps for a caller with no transaction.
+ */
+export async function restrictPost(postId: string): Promise<void> {
+  await writePostStatus(postId, 'restricted');
+  await afterPostRestricted(postId);
+}
+
 /** Put a restricted post back to the status it had. */
 export async function restorePostTo(postId: string, status: PostStatus): Promise<void> {
-  await getDb().update(posts).set({ status }).where(eq(posts.id, postId));
+  await writePostStatus(postId, status);
   await afterPostModerated(postId);
 }

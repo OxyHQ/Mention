@@ -11,9 +11,18 @@ import { getOrLoadPostRecords } from '../postDetailCache';
 import { logger } from '../../../utils/logger';
 import { normalizeAuthorship } from '../../../utils/postAuthorship';
 import type { ExtendedViewerContext, HydratedGraphNode, HydrationOptions, RawPost } from './types';
-import { resolveCurrentChannelAuthority, resolveReadableCatalogFilms } from './viewerContext';
+import {
+  resolveCurrentChannelAuthority,
+  resolveGeoRestrictedPosts,
+  resolveReadableCatalogFilms,
+} from './viewerContext';
 import { resolveId } from './postId';
-import { canViewerReadPost, viewerIsRecipient, viewerOwnsPost } from './readability';
+import {
+  canViewerReadPost,
+  isGeoRestrictedFor,
+  viewerIsRecipient,
+  viewerOwnsPost,
+} from './readability';
 
 /**
  * Loading a reply's PARENT, only to answer "whom does this reply answer" (see
@@ -83,9 +92,12 @@ export async function decideGraphAccess(
   // The films first: whether a post is withheld at all is what decides if the
   // channel-authority round trip is worth making.
   await resolveReadableCatalogFilms(policyPosts, viewerContext, options);
+  await resolveGeoRestrictedPosts(policyPosts, viewerContext, options);
   await resolveCurrentChannelAuthority(policyPosts, viewerContext, options);
   const applicationAccess = new Map<string, PostSafetyApplicationAccess>();
   const eligiblePosts = policyPosts.filter((post) => {
+    // A geo restriction is not a grant question: no ownership or recipient grant admits the post.
+    if (isGeoRestrictedFor(post, viewerContext)) return false;
     const authorId = post.oxyUserId ?? '';
     const authorship = normalizeAuthorship(post.authorship);
     const resourceGrant =

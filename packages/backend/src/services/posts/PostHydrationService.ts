@@ -49,6 +49,7 @@ import {
 import {
   buildViewerContext,
   populateViewerInteractions,
+  resolveGeoRestrictedPosts,
   resolveReadableCatalogFilms,
 } from './postHydration/viewerContext';
 import {
@@ -75,7 +76,12 @@ import {
 } from './postHydration/authorMaps';
 import { attachNestedContext, buildPostSummary } from './postHydration/dto';
 import { discloseBoosts } from '../monetization/promotion/disclosure';
-import { canViewerReadPost, viewerIsRecipient, viewerOwnsPost } from './postHydration/readability';
+import {
+  canViewerReadPost,
+  isGeoRestrictedFor,
+  viewerIsRecipient,
+  viewerOwnsPost,
+} from './postHydration/readability';
 import { resolveMentionText } from './postHydration/mentions';
 
 // The public import path keeps working: these used to be declared in this file.
@@ -736,6 +742,9 @@ export class PostHydrationService {
     if (!authorId && !post.federation) return false;
     const viewerContext = await buildViewerContext([post], viewerId, options, db);
     await resolveReadableCatalogFilms([post], viewerContext, options, db);
+    await resolveGeoRestrictedPosts([post], viewerContext, options, db);
+    // Refused like a post that is not there, to its owner too.
+    if (isGeoRestrictedFor(post, viewerContext)) return false;
     const authorship = normalizeAuthorship(post.authorship);
     const resourceGrant =
       viewerOwnsPost(authorId, authorship, viewerContext) || viewerIsRecipient(post, viewerContext);

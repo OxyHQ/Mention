@@ -21,6 +21,7 @@ export async function loadPendingPostDocuments(
   viewer: Pick<
     HydrationOptions,
     | 'safetyRequester'
+    | 'catalogReader'
     | 'viewerId'
     | 'oxyClient'
     | 'viewerPrivacy'

@@ -1,4 +1,5 @@
 import { createScopedOxyClient } from '../utils/oxyHelpers';
+import { catalogReader } from '../services/watch/filmCatalog';
 import { safetyRequesterFor } from '../utils/safetyRequester';
 import type { Response, NextFunction } from 'express';
 import { eq } from 'drizzle-orm';
@@ -191,6 +192,7 @@ async function canViewerAccessPoll(
     return await postHydrationService.canViewerReadPostId(poll.postId, viewerId, {
       safetyRequester: safetyRequesterFor(req),
       oxyClient: createScopedOxyClient(req),
+      catalogReader: catalogReader(req),
     });
   } catch (error) {
     // Fails CLOSED, the same way `ContentRoomLifecycle` treats this gate: it

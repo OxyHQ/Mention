@@ -68,6 +68,7 @@ import {
 } from '../../db/federation/actorRepository';
 import { federatedActorFields, federatedActors } from '../../db/schema/federation';
 import { posts } from '../../db/schema/posts';
+import { postGeoRestrictions } from '../../db/schema/moderationDirectives';
 import { starterPackMembers, starterPacks } from '../../db/schema/lists';
 import { STARTER_PACK_MIN_INDEXED_MEMBERS } from './starterPackPage';
 import { userSettings } from '../../db/schema/userProfile';
@@ -389,9 +390,22 @@ function noContentWarning(): ReturnType<typeof or> {
   return or(isNull(posts.federationSpoilerText), sql`trim(${posts.federationSpoilerText}) = ''`);
 }
 
-/** A post that may be listed: an author's post (above) that is not behind a content warning. */
+/**
+ * No `geo_restrict` directive in force on the post. Its page differs by the reader's country, so
+ * nothing shared (a sitemap, a page's reply list, a prerendered list, IndexNow) may carry it.
+ */
+function noGeoRestriction(): SQL {
+  return sql`not exists (select 1 from ${postGeoRestrictions}
+    where ${qualified(postGeoRestrictions.postId)} = ${qualified(posts.id)}
+      and ${qualified(postGeoRestrictions.liftedAt)} is null)`;
+}
+
+/**
+ * A post that may be listed: an author's post (above) that is not behind a content warning and not
+ * restricted in any country.
+ */
 function publicSeoPost(): ReturnType<typeof and> {
-  return and(publicSeoAuthorPost(), noContentWarning());
+  return and(publicSeoAuthorPost(), noContentWarning(), noGeoRestriction());
 }
 
 /**

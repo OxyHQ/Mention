@@ -17,6 +17,7 @@ import {
   type StatementDraft,
 } from './legal/statementIssuer';
 import { isStatementedAction } from './legal/statementDraft';
+import { isPostRestrictedByDirective } from './directives/applyDirective';
 import {
   afterPostModerated,
   restorePostTo,
@@ -161,6 +162,11 @@ async function applyEffect(
     case 'restore': {
       if (current.status !== 'restricted') {
         return { changed: false, reason: 'The post was not restricted' };
+      }
+      // A legal order from Oxy (a takedown, an authority order) holds the post: a jury's correction
+      // does not lift it, only that order's own `restore` does (`directives/applyDirective.ts`).
+      if (await isPostRestrictedByDirective(subject.id)) {
+        return { changed: false, reason: 'The post is restricted by an Oxy directive' };
       }
       /**
        * Restored to what it WAS, read off the enforcement row that restricted it —

@@ -1080,6 +1080,16 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
       'deleted by the post walk, with the posts.',
   },
   {
+    table: 'applied_moderation_directives',
+    column: 'authorOxyUserId',
+    disposition: 'retain',
+    why:
+      'Who an Oxy order about a post (a DMCA takedown, an authority order) was told to: the application-side ' +
+      'record that the order was carried out, kept for the establishment and defence of that decision ' +
+      '(GDPR Art. 17(3)(e); DSA arts. 9 and 17 record-keeping), like `moderation_enforcements`. It holds ids and ' +
+      'the outcome, never the post text; the post itself is deleted by the post walk.',
+  },
+  {
     table: 'blocklist_proposals',
     column: 'decidedBy',
     disposition: 'anonymise',

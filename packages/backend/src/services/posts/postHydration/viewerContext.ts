@@ -23,6 +23,7 @@ import type { ExtendedViewerContext, HydrationOptions, RawPost, ViewerContext } 
 import { mayNeedCurrentChannelAuthority } from './readability';
 import { resolveId } from './postId';
 import { readableCatalogFilms } from '../../watch/filmCatalog';
+import { geoRestrictedPostIds } from '../../moderation/directives/postGeoRestrictions';
 import { PostVisibility } from '@mention/shared-types';
 
 /**
@@ -60,6 +61,7 @@ export async function buildViewerContext(
     privateProfileIds: new Set<string>(),
     operatedAccountIds: new Set<string>(options?.operatedAccountIds ?? []),
     readableCatalogPostIds: new Map<string, string>(),
+    geoRestrictedPostIds: new Set<string>(),
     includeFullArticleBody: options?.includeFullArticleBody ?? true,
     includeFullMetadata: options?.includeFullMetadata ?? true,
   };
@@ -322,6 +324,37 @@ export async function resolveReadableCatalogFilms(
     if (accessDb) throw error;
     logger.warn('[PostHydration] Failed to read catalog films:', error);
   }
+}
+
+/**
+ * Which of these posts a `geo_restrict` directive withholds from this reader (`geoRestrictedPostIds`):
+ * the reader's PROVEN country (`options.catalogReader.country`, from `readerCountry`) is one of the
+ * post's countries. A reader with no proven country asks nothing and is withheld nothing.
+ *
+ * One indexed read per batch, for the posts not answered for yet. The read fails CLOSED: a legal
+ * restriction that could not be read must not be served around, so the hydration (or the access
+ * check) rejects like every other privacy read of the context.
+ */
+export async function resolveGeoRestrictedPosts(
+  posts: readonly object[],
+  context: ExtendedViewerContext,
+  options: HydrationOptions | undefined,
+  accessDb?: DatabaseOrTransaction,
+): Promise<void> {
+  const country = options?.catalogReader?.country;
+  if (!country) return;
+  context._geoPostsResolved ??= new Set<string>();
+  const resolved = context._geoPostsResolved;
+  const ids = [
+    ...new Set(
+      (posts as RawPost[]).map((post) => resolveId(post)).filter((id) => id && !resolved.has(id)),
+    ),
+  ];
+  if (!ids.length) return;
+  const restricted = await geoRestrictedPostIds(ids, country, accessDb);
+  context.geoRestrictedPostIds ??= new Set<string>();
+  for (const id of restricted) context.geoRestrictedPostIds.add(id);
+  for (const id of ids) resolved.add(id);
 }
 
 /**

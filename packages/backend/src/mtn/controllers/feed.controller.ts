@@ -75,6 +75,7 @@ import { getRuntimeOxyClient } from '../../runtime/oxyClient';
 import type { OxyClient } from '../../utils/privacyHelpers';
 import { createScopedOxyClient } from '../../utils/oxyHelpers';
 import { safetyRequesterFor } from '../../utils/safetyRequester';
+import { catalogReader } from '../../services/watch/filmCatalog';
 import { findActorsByUris } from '../../db/federation/actorRepository';
 import { distinctRemoteActorUris } from '../../db/federation/followRepository';
 import { feedSeenPostsService } from '../../services/feed/FeedSeenPostsService';
@@ -297,9 +298,16 @@ const ANON_FEED_CACHE_NAMESPACE = 'mtn:quote-v2:locale-v1';
  * continuation: that cursor's session is bound to those rules and would answer
  * 410. Fail-soft, since a live build is the ordinary answer.
  */
-async function readPreviousRulesPage(key: string, requestLanguages: RequestLanguages) {
+async function readPreviousRulesPage(
+  key: string,
+  requestLanguages: RequestLanguages,
+  country: string | null,
+) {
   try {
-    return await anonFeedCache.readStale(key, requestLanguages, { withoutContinuation: true });
+    return await anonFeedCache.readStale(key, requestLanguages, {
+      withoutContinuation: true,
+      country,
+    });
   } catch (error) {
     logger.warn('[MtnFeedController] Previous anonymous page unreadable', error);
     return null;
@@ -487,6 +495,8 @@ class MtnFeedController {
       // has to name the languages the page was actually built for.
       const requestLanguages = requestLanguageCandidates(req);
       const requestLanguageTags = languageLadder(requestLanguages);
+      // The reader's proven country: a shared anonymous page is re-checked against it on every read.
+      const readerCountryCode = catalogReader(req).country;
 
       // Anonymous feeds are shared across logged-out viewers (no per-user
       // following/blocked/muted/seen state — see loadViewerFeedContext), so the
@@ -528,6 +538,7 @@ class MtnFeedController {
           anonCacheKey,
           requestLanguages,
           anonFreshMsFor(descriptor),
+          readerCountryCode,
         );
         if (cached?.freshness === 'fresh') {
           res.json({ success: true, data: cached.page });
@@ -542,7 +553,11 @@ class MtnFeedController {
           ? undefined
           : previousRecommendationCacheNamespace(descriptor, anonNamespace);
         if (!stale && previousNamespace) {
-          stale = await readPreviousRulesPage(anonKeyIn(previousNamespace), requestLanguages);
+          stale = await readPreviousRulesPage(
+            anonKeyIn(previousNamespace),
+            requestLanguages,
+            readerCountryCode,
+          );
         }
         if (stale) {
           res.json({ success: true, data: stale });
@@ -558,7 +573,7 @@ class MtnFeedController {
           if (shared) {
             res.json({
               success: true,
-              data: await revalidateAnonymousFeed(shared, requestLanguages),
+              data: await revalidateAnonymousFeed(shared, requestLanguages, readerCountryCode),
             });
             return;
           }
@@ -713,6 +728,7 @@ class MtnFeedController {
       context.rendersBoostAmount = queryString(req.query[BOOST_AMOUNT_PARAM]) === '1';
       context.privacyOxyClient = requestOxyClient;
       context.safetyRequester = safetyRequesterFor(req);
+      context.catalogReader = catalogReader(req);
       context.seenPostIdsPrefetch = seenPostIdsPrefetch;
       // Thread the privacy lists this request already paid for into hydration,
       // which otherwise re-asks Oxy for both on every hydration call the page

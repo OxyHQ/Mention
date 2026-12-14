@@ -36,6 +36,7 @@ import type { PgColumn, PgTable, UpdateDeleteAction } from 'drizzle-orm/pg-core'
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import { sqlColumnName } from '@oxy.so/db';
 import { accountErasures } from './accountErasures';
+import { appliedModerationDirectives } from './moderationDirectives';
 import { repairFetchFailures } from './adminScripts';
 import { blockedDomainPurgeRuns, blockedDomainPurges, blocklistProposalRuns } from './blocklist';
 import { mcpAuthCodes, mcpConnections, mcpEffectReceipts, mcpRegisteredClients } from './mcp';
@@ -244,6 +245,26 @@ export function isOxyAccountColumn(column: PgColumn): boolean {
  * like.
  */
 export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[] = [
+  {
+    table: appliedModerationDirectives,
+    column: appliedModerationDirectives.entityId,
+    reason:
+      'Polymorphic by `entity_type` (a `posts.id` or an Oxy account id), and an AUDIT row: the record that an ' +
+      'order was carried out must outlive the post it was about, so no constraint (the `moderation_enforcements.subject_id` case).',
+  },
+  {
+    table: appliedModerationDirectives,
+    column: appliedModerationDirectives.supersedesId,
+    reason:
+      "The Oxy directive a `restore` reverses. It may never have reached this table (the order predates Mention's cursor), " +
+      'so a constraint would refuse the restore that must answer `already`.',
+  },
+  {
+    table: appliedModerationDirectives,
+    column: appliedModerationDirectives.statementId,
+    reason:
+      "Oxy's statement-of-reasons id: a third party's key, held for a later notification mirror.",
+  },
   {
     table: channelMoves,
     column: channelMoves.mentionPostId,
