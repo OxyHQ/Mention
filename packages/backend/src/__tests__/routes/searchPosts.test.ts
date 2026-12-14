@@ -334,6 +334,48 @@ describe('GET /search — a cashtag', () => {
 });
 
 describe('GET /search — order and pagination', () => {
+  it('previews a deeper subject match without leaking hidden candidates or changing normal paging', async () => {
+    const now = Date.now();
+    const publish = (text: string, age: number) =>
+      seedPost(scope, {
+        createdAt: new Date(now - age * 1000),
+        content: body(text),
+      });
+    const good = await publish('My Thai food recipe', 100);
+    const hidden = await publish('Italian food recipe', 80);
+    mocks.hiddenIds.add(hidden.id);
+    const muted = await publish('Japanese food recipe pineapple', 70);
+    await mute(VIEWER, { value: 'pineapple', targets: ['content'] });
+    const ids: string[] = [];
+    for (let i = 0; i < 22; i++) ids.push((await publish('Need food and meds ' + i, i + 1)).id);
+    // Other suites share this database. Use an isolated threshold because
+    // the query must be a real topic, not our usual per-suite token.
+    const minLikes = 1234567;
+    await getDb()
+      .update(posts)
+      .set({ statsLikesCount: minLikes })
+      .where(inArray(posts.id, [...ids, good.id, hidden.id, muted.id]));
+    const plain = await search({ query: 'food', minLikes, limit: 5, sort: 'date' });
+    expect(plain.posts.map((post) => post.id)).toEqual(ids.slice(0, 5));
+    const preview = await search({ query: 'food', minLikes, preview: 'true' });
+    expect(preview.posts.length).toBeLessThanOrEqual(5);
+    expect(preview.posts[0].id).toBe(good.id);
+    expect(preview.posts.map((post) => post.id)).not.toContain(hidden.id);
+    expect(preview.posts.map((post) => post.id)).not.toContain(muted.id);
+    expect(preview.hasMore).toBe(false);
+    expect(preview.nextCursor).toBeUndefined();
+    expect(
+      await idsFor({
+        query: 'food',
+        minLikes,
+        preview: 'true',
+        sort: 'date',
+        limit: 5,
+        cursor: plain.nextCursor ?? '',
+      }),
+    ).toEqual(ids.slice(5, 10));
+  });
+
   it('ranks a term-dense post below a newer sparse one', async () => {
     // The whole no-`ts_rank` guarantee in one test. `dense` repeats the term
     // eight times and would win any relevance ordering; `sparse` is newer and

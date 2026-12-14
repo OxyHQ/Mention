@@ -824,6 +824,7 @@ public struct PostItem: View, Equatable {
   static func == (a: Self, b: Self) -> Bool {
     a.post.id == b.post.id &&
       a.post.metadata.updatedAt == b.post.metadata.updatedAt &&
+      linkRevision(a.post) == linkRevision(b.post) &&
       a.post.viewerState.isLiked == b.post.viewerState.isLiked &&
       a.post.viewerState.isReposted == b.post.viewerState.isReposted &&
       a.post.viewerState.isSaved == b.post.viewerState.isSaved &&

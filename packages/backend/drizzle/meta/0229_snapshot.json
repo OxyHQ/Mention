@@ -1,5 +1,5 @@
 {
-  "id": "596dd11b-01cf-493e-8c84-27bddbc51cae",
+  "id": "04aa7476-5d9f-4488-ad76-005185c6d540",
   "prevId": "4695106b-6b33-4f52-82e9-77584fcce852",
   "version": "7",
   "dialect": "postgresql",
@@ -2512,11 +2512,11 @@
       "checkConstraints": {
         "notifications_type_check": {
           "name": "notifications_type_check",
-          "value": "\"notifications\".\"type\" in ('like', 'reply', 'mention', 'private_mention', 'follow', 'boost', 'repost', 'quote', 'welcome', 'post', 'poke', 'collab_invite', 'collab_accepted', 'collab_declined', 'event_updated', 'event_cancelled', 'story_reply', 'story_like', 'story_reaction', 'story_mention', 'story_countdown', 'story_answer', 'story_add_yours', 'chat_request')"
+          "value": "\"notifications\".\"type\" in ('like', 'reply', 'mention', 'private_mention', 'follow', 'boost', 'repost', 'quote', 'welcome', 'post', 'poke', 'collab_invite', 'collab_accepted', 'collab_declined', 'event_updated', 'event_cancelled', 'story_reply', 'story_like', 'story_reaction', 'story_mention', 'story_countdown', 'story_answer', 'story_add_yours', 'chat_request', 'moderation')"
         },
         "notifications_entity_type_check": {
           "name": "notifications_entity_type_check",
-          "value": "\"notifications\".\"entity_type\" in ('post', 'reply', 'profile', 'story')"
+          "value": "\"notifications\".\"entity_type\" in ('post', 'reply', 'profile', 'story', 'statement')"
         }
       },
       "isRLSEnabled": false
@@ -10459,6 +10459,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "payload_statement_id": {
+          "name": "payload_statement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "payload_decision": {
           "name": "payload_decision",
           "type": "jsonb",
@@ -10621,6 +10627,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "moderation_outbox_payload_statement_id_moderation_statements_id_fk": {
+          "name": "moderation_outbox_payload_statement_id_moderation_statements_id_fk",
+          "tableFrom": "moderation_outbox",
+          "tableTo": "moderation_statements",
+          "columnsFrom": [
+            "payload_statement_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -10629,7 +10648,7 @@
       "checkConstraints": {
         "moderation_outbox_kind_check": {
           "name": "moderation_outbox_kind_check",
-          "value": "\"moderation_outbox\".\"kind\" in ('report.submit', 'decision.apply', 'report.refer')"
+          "value": "\"moderation_outbox\".\"kind\" in ('report.submit', 'decision.apply', 'report.refer', 'statement.deliver')"
         },
         "moderation_outbox_status_check": {
           "name": "moderation_outbox_status_check",
@@ -10771,6 +10790,408 @@
         "moderation_report_evidence_files_position_check": {
           "name": "moderation_report_evidence_files_position_check",
           "value": "\"moderation_report_evidence_files\".\"position\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.moderation_statement_events": {
+      "name": "moderation_statement_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "statement_id": {
+          "name": "statement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sequence": {
+          "name": "sequence",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "moderation_statement_events_sequence_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "delivered_at": {
+          "name": "delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        }
+      },
+      "indexes": {
+        "moderation_statement_events_statement_idx": {
+          "name": "moderation_statement_events_statement_idx",
+          "columns": [
+            {
+              "expression": "statement_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "moderation_statement_events_statement_id_moderation_statements_id_fk": {
+          "name": "moderation_statement_events_statement_id_moderation_statements_id_fk",
+          "tableFrom": "moderation_statement_events",
+          "tableTo": "moderation_statements",
+          "columnsFrom": [
+            "statement_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "moderation_statement_events_idempotency_key": {
+          "name": "moderation_statement_events_idempotency_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "idempotency_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "moderation_statement_events_type_check": {
+          "name": "moderation_statement_events_type_check",
+          "value": "\"moderation_statement_events\".\"type\" in ('contest_opened', 'contest_decided', 'restriction_lifted')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.moderation_statements": {
+      "name": "moderation_statements",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_oxy_user_id": {
+          "name": "subject_oxy_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "restriction_type": {
+          "name": "restriction_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decision_id": {
+          "name": "decision_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decision_revision": {
+          "name": "decision_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_type": {
+          "name": "subject_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject_id": {
+          "name": "subject_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enforcement_id": {
+          "name": "enforcement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request": {
+          "name": "request",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "oxy_statement_id": {
+          "name": "oxy_statement_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "oxy_reference": {
+          "name": "oxy_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivered_at": {
+          "name": "delivered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "delivery_error": {
+          "name": "delivery_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lifted_at": {
+          "name": "lifted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "appeal_status": {
+          "name": "appeal_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "appeal_id": {
+          "name": "appeal_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "appeal_opened_revision": {
+          "name": "appeal_opened_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "appeal_filed_at": {
+          "name": "appeal_filed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "appeal_decided_at": {
+          "name": "appeal_decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "appeal_outcome": {
+          "name": "appeal_outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "date_trunc('milliseconds', now())"
+        }
+      },
+      "indexes": {
+        "moderation_statements_case_idx": {
+          "name": "moderation_statements_case_idx",
+          "columns": [
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "moderation_statements_subject_idx": {
+          "name": "moderation_statements_subject_idx",
+          "columns": [
+            {
+              "expression": "subject_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "subject_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "moderation_statements_user_idx": {
+          "name": "moderation_statements_user_idx",
+          "columns": [
+            {
+              "expression": "subject_oxy_user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "moderation_statements_enforcement_id_moderation_enforcements_id_fk": {
+          "name": "moderation_statements_enforcement_id_moderation_enforcements_id_fk",
+          "tableFrom": "moderation_statements",
+          "tableTo": "moderation_enforcements",
+          "columnsFrom": [
+            "enforcement_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "moderation_statements_idempotency_key": {
+          "name": "moderation_statements_idempotency_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "idempotency_key"
+          ]
+        },
+        "moderation_statements_oxy_statement_id_key": {
+          "name": "moderation_statements_oxy_statement_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "oxy_statement_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "moderation_statements_restriction_type_check": {
+          "name": "moderation_statements_restriction_type_check",
+          "value": "\"moderation_statements\".\"restriction_type\" in ('content_disabled', 'content_demoted')"
+        },
+        "moderation_statements_action_check": {
+          "name": "moderation_statements_action_check",
+          "value": "\"moderation_statements\".\"action\" in ('restrict', 'label_sensitive')"
+        },
+        "moderation_statements_appeal_status_check": {
+          "name": "moderation_statements_appeal_status_check",
+          "value": "\"moderation_statements\".\"appeal_status\" is null or \"moderation_statements\".\"appeal_status\" in ('open', 'decided')"
+        },
+        "moderation_statements_appeal_outcome_check": {
+          "name": "moderation_statements_appeal_outcome_check",
+          "value": "\"moderation_statements\".\"appeal_outcome\" is null or \"moderation_statements\".\"appeal_outcome\" in ('upheld', 'overturned', 'inconclusive')"
+        },
+        "moderation_statements_appeal_decided_check": {
+          "name": "moderation_statements_appeal_decided_check",
+          "value": "(\"moderation_statements\".\"appeal_status\" = 'decided') = (\"moderation_statements\".\"appeal_outcome\" is not null and \"moderation_statements\".\"appeal_decided_at\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -11036,7 +11457,7 @@
         },
         "reports_categories_check": {
           "name": "reports_categories_check",
-          "value": "array_length(\"reports\".\"categories\", 1) >= 1\n        and \"reports\".\"categories\" <@ array['spam', 'hate_speech', 'harassment', 'misinformation', 'explicit_content', 'child_safety', 'scam', 'discriminatory', 'impersonation', 'already_filled', 'duplicate', 'other']::text[]"
+          "value": "array_length(\"reports\".\"categories\", 1) >= 1\n        and \"reports\".\"categories\" <@ array['spam', 'hate_speech', 'harassment', 'misinformation', 'explicit_content', 'child_safety', 'scam', 'discriminatory', 'impersonation', 'already_filled', 'duplicate', 'copyright', 'other']::text[]"
         },
         "reports_envelope_version_check": {
           "name": "reports_envelope_version_check",
@@ -20299,22 +20720,6 @@
           ],
           "isUnique": false,
           "where": "\"user_settings\".\"profile_header_image\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "user_settings_profile_header_image_dark_idx": {
-          "name": "user_settings_profile_header_image_dark_idx",
-          "columns": [
-            {
-              "expression": "profile_header_image_dark",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"user_settings\".\"profile_header_image_dark\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}

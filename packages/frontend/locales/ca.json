@@ -2229,10 +2229,6 @@
         "subtitle": "Aquest flux està personalitzat per al teu compte."
       }
     },
-    "discoverNew": {
-      "title": "Descobreix fluxos nous"
-    },
-    "searchPlaceholder": "Cerca fluxos",
     "yourFeeds": {
       "title": "Els teus fluxos"
     },

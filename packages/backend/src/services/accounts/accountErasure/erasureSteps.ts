@@ -127,7 +127,12 @@ import {
   starterPacks,
 } from '../../../db/schema/lists';
 import { mcpAuthCodes, mcpConnections, mcpEffectReceipts } from '../../../db/schema/mcp';
-import { contentLabels, labelers, reports } from '../../../db/schema/moderation';
+import {
+  contentLabels,
+  labelers,
+  moderationStatements,
+  reports,
+} from '../../../db/schema/moderation';
 import { endorsementOutbox, engagementOutbox } from '../../../db/schema/outbox';
 import { pollVotes, polls } from '../../../db/schema/polls';
 import {
@@ -676,6 +681,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     membershipPollVotes,
     membershipPollVotes.id,
     accountIs(membershipPollVotes.voterOxyUserId),
+  ),
+  'moderation_statements.subjectOxyUserId': deleteRows(
+    'account',
+    moderationStatements,
+    moderationStatements.id,
+    accountIs(moderationStatements.subjectOxyUserId),
   ),
   'membership_reports.reporterOxyUserId': deleteRows(
     'account',

@@ -57,6 +57,7 @@ import {
   moderationEnforcements,
   moderationEvents,
   moderationOutbox,
+  moderationStatements,
   moderationReportEvidenceFiles,
   reports,
 } from './moderation';
@@ -545,6 +546,34 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
     table: moderationEnforcements,
     column: moderationEnforcements.caseId,
     reason: "CrowdSource's case id.",
+  },
+  {
+    table: moderationStatements,
+    column: moderationStatements.decisionId,
+    reason: "CrowdSource's decision id — half of the statement's idempotency key.",
+  },
+  {
+    table: moderationStatements,
+    column: moderationStatements.caseId,
+    reason: "CrowdSource's case id, which an appeal is filed against.",
+  },
+  {
+    table: moderationStatements,
+    column: moderationStatements.appealId,
+    reason: "CrowdSource's id for the appeal it accepted. A third party's key.",
+  },
+  {
+    table: moderationStatements,
+    column: moderationStatements.oxyStatementId,
+    reason: "Oxy's id for the statement of reasons it accepted. A third party's key.",
+  },
+  {
+    table: moderationStatements,
+    column: moderationStatements.subjectId,
+    reason:
+      'A `posts.id`, by `subject_type` (`post` or `comment`, as `moderation_enforcements.subject_id`). ' +
+      'No foreign key: the statement is evidence of what was done to a post and is removed WITH it by ' +
+      'the deletion cascades, not refused by it.',
   },
   {
     table: engagementOutbox,

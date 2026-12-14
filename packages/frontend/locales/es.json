@@ -978,7 +978,7 @@
       "posts": "Publicaciones",
       "replies": "Respuestas",
       "media": "Medios",
-      "watch": "Watch",
+      "watch": "Mira vídeos",
       "clips": "Clips",
       "likes": "Me gusta",
       "reposts": "Republicaciones",
@@ -2005,7 +2005,7 @@
     }
   },
   "sidebar": {
-    "watch": "Watch",
+    "watch": "Mira vídeos",
     "home": "Inicio",
     "profile": "Perfil",
     "explore": "Explorar",
@@ -2229,10 +2229,6 @@
         "subtitle": "Este feed está personalizado para tu cuenta."
       }
     },
-    "discoverNew": {
-      "title": "Descubre Nuevos Feeds"
-    },
-    "searchPlaceholder": "Buscar feeds",
     "yourFeeds": {
       "title": "Tus Feeds"
     },

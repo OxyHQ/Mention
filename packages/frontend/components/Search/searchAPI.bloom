@@ -191,26 +191,32 @@ public struct SearchScope: Equatable {
   public let account: String?
 }
 
-/// A preview should explain the match in the name or handle the reader sees.
-/// The People tab still pages the complete directory, including linked aliases.
-public func searchPeoplePreview(_ users: [SearchUser], _ term: String) -> [SearchUser] {
+/// Rank the name and local handle the reader sees before a match that
+/// only the directory knows about. Keep its order within each group and
+/// its offset on the People tab. A domain alone is not a local handle.
+public func rankedSearchPeople(_ users: [SearchUser], _ term: String, preview: Bool = false) -> [SearchUser] {
   let needle = handleKey(term.trimmed())
-  if needle.isEmpty { return [] }
+  if needle.isEmpty { return preview ? [] : users }
   var exact: [SearchUser] = []
   var named: [SearchUser] = []
   var prefix: [SearchUser] = []
+  var other: [SearchUser] = []
   for user in users {
     let handle = handleKey(searchUserHandle(user) ?? "")
-    let name = (user.name?.displayName ?? "").lowercased()
+    let name = (user.name?.displayName ?? "").trimmed().lowercased()
     if handle == needle || handle.hasPrefix(needle + "@") || name == needle {
       exact.append(user)
-    } else if name.contains(needle) {
+    } else if !needle.contains("@") && (" " + name).contains(" " + needle) {
       named.append(user)
-    } else if handle.hasPrefix(needle) {
+    } else if !needle.contains("@") && handle.hasPrefix(needle) {
       prefix.append(user)
+    } else {
+      other.append(user)
     }
   }
-  return Array((exact + named + prefix).prefix(searchOverviewLaneLimit))
+  let visible = exact + named + prefix
+  if preview { return Array(visible.prefix(searchOverviewLaneLimit)) }
+  return visible + other
 }
 
 /// One page of a single-category tab: its rows and the offset (or page) of the next, none at the end.
@@ -266,6 +272,7 @@ public func searchPeople(
   _ query: String,
   offset: Int = 0,
   limit: Int = searchPageLimit,
+  preview: Bool = false,
 ) async throws -> SearchPage {
   var params: [String: String] = ["query": query, "limit": "\(limit)"]
   if offset > 0 { params["offset"] = "\(offset)" }
@@ -275,7 +282,7 @@ public func searchPeople(
     query: params,
   )
   return SearchPage(
-    results: SearchResults(users: reply.data ?? []),
+    results: SearchResults(users: rankedSearchPeople(reply.data ?? [], query, preview: preview)),
     next: nextOffset(reply.pagination, from: offset),
   )
 }

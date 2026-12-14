@@ -299,6 +299,7 @@ export function buildResolvedVariantMap(
 export async function buildClarityDocumentMap(
   nodes: HydratedGraphNode[],
   resolvedMap: Map<string, ResolvedVariant>,
+  visible = false,
 ): Promise<ClarityDocumentMap> {
   const result: ClarityDocumentMap = { documents: new Map(), pending: new Set() };
 
@@ -331,7 +332,7 @@ export async function buildClarityDocumentMap(
 
   if (uniqueUrls.size === 0) return result;
 
-  const resolved = await resolveClarityDocuments([...uniqueUrls]);
+  const resolved = await resolveClarityDocuments([...uniqueUrls], { visible });
 
   // The card a federated post ARRIVED with (FEP-8967) stands in for a link
   // Clarity has no document for — pending, or given up on — so the reader sees

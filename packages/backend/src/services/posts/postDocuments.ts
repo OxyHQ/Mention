@@ -36,6 +36,7 @@ export async function loadPendingPostDocuments(
     ...viewer,
     maxDepth: 0,
     includeLinkMetadata: true,
+    visibleLinkCards: true,
   });
 
   const requested = new Set(ids);

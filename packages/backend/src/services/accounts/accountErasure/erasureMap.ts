@@ -1060,6 +1060,17 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
       "hold ids, the reporter's categories and a content hash, never the reported content.",
   },
   {
+    table: 'moderation_statements',
+    column: 'subjectOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why:
+      'The statements of reasons Mention owed the account, with their pending deliveries and events ' +
+      "(cascade). They hold an excerpt of the account's own post and what a jury found about it, so " +
+      'they go with the account. Oxy keeps its own immutable, anonymised copy of every statement it ' +
+      'accepted (DSA art. 17 audit; the subject link is cut when the account is deleted).',
+  },
+  {
     table: 'moderation_enforcements',
     column: 'subjectId',
     disposition: 'retain',

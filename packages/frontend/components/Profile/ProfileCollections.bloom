@@ -96,8 +96,8 @@ func ownerHandle(_ owner: ProfileCollectionOwner?) -> String? {
 }
 
 /// A collection `path` (`/feeds`, `/lists`, `/starter-packs`) read with `query` (an account's `userId`, or the
-/// feeds screen's `publicOnly` and `mine`), each item decoded on its own so one the types don't know drops
-/// alone; none when the read failed.
+/// feeds screen's `mine`), each item decoded on its own so one the types don't know drops alone; none when the
+/// read failed.
 func readCollection(
   _ client: HTTPClient,
   _ path: String,
@@ -159,13 +159,10 @@ public func profileFeedCard(_ item: JSONValue) -> ProfileCollectionCard? {
   return ProfileCollectionCard(feed: card, path: path)
 }
 
-/// The cards of `GET /feeds` read with `query` (`customFeedsService.list`): the feeds screen's public feeds
-/// (`publicOnly`) and the reader's own (`mine`). None when the read failed, so the screen can say so.
-public func customFeedCards(
-  _ client: HTTPClient,
-  _ query: [String: String],
-) async -> [ProfileCollectionCard]? {
-  guard let items = await readCollection(client, "/feeds", query) else { return none }
+/// The reader's own custom feeds as cards (`GET /feeds?mine=true`, `customFeedsService.list`): the feeds screen's
+/// Your Feeds. None when the read failed.
+public func ownFeedCards(_ client: HTTPClient) async -> [ProfileCollectionCard]? {
+  guard let items = await readCollection(client, "/feeds", ["mine": "true"]) else { return none }
   return items.compactMap { profileFeedCard($0) }
 }
 

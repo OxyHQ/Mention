@@ -40,11 +40,19 @@ public enum SessionPhase: Equatable {
 /// The language the app's strings are shown in (Oxy's Language: "the first is your primary interface language"; `""` is the device's).
 /// Signed in, the account's primary once `GET /users/me` answered (the device's when it names none); while that is read, or the session
 /// is still resolving, the one shown last on this device (`last`), so a cold boot is drawn in it at once and never flips to the device's
-/// and back; signed out, the first language chosen on this device (Oxy's guest list), else the device's.
-public func mentionInterfaceLanguage(resolving: Bool, signedIn: Bool, read: Bool, languages: [String], guest: [String], last: String?) -> String {
+/// and back; signed out, the first language chosen on this device (Oxy's guest list), else the language the server served the page in
+/// (`served`: `/?hl=es`, which `Browser.servedLanguage` reads once at launch), else the device's. A signed-out reader whose device last
+/// had a signed-in one (`remembered`) never takes `served` while the session is read: they get `last`, as a signed-in reader does.
+/// So a page served in Spanish or Catalan is drawn whole in it (the sidebar, the right column, the feed's chrome), as a crawler that
+/// sends no `Accept-Language` and has no saved choice reads it, not only its landing.
+public func mentionInterfaceLanguage(resolving: Bool, signedIn: Bool, read: Bool, languages: [String], guest: [String], last: String?, served: String?, remembered: Bool) -> String {
   if signedIn && read { return languages.first ?? "" }
-  if signedIn || resolving { return last ?? "" }
-  return guest.compactMap { normalizedLocale($0) }.first ?? ""
+  if signedIn { return last ?? "" }
+  if resolving {
+    if !remembered, let tag = served { return tag }
+    return last ?? ""
+  }
+  return guest.compactMap { normalizedLocale($0) }.first ?? served ?? ""
 }
 
 /// Who the signed-in account is: `profile` as Mention shows them (its own profile override over the account's values,
@@ -125,6 +133,11 @@ public final class MentionSession {
   /// The interface language last shown (`interfaceLanguage`), kept across launches as the colour is.
   private let language = KeyValueStore(name: "mention.language")
 
+  /// The language the server served this page in (`/?hl=es`, `/?hl=ca`), read once as the session is made: the app's routes read no
+  /// `?hl=`, and `Browser.servedLanguage` is none once the page moves to another address, so the app keeps it for the visit rather than
+  /// flip to the device's language at the first link. None off the web and for a page whose server named none.
+  private let servedLanguage: String? = Browser.servedLanguage
+
   /// The languages the account reads, most preferred first (`getUserLanguages`): its declared locales (`user.languages`), each in its
   /// canonical form once, those Oxy does not support left out; empty signed out or before `GET /users/me` answered.
   public var languages: [String] {
@@ -145,13 +158,16 @@ public final class MentionSession {
       languages: languages,
       guest: (RawLocalStorage.string(GUEST_LANGUAGES_KEY) ?? "").components(separatedBy: ","),
       last: language.string("tag"),
+      served: servedLanguage,
+      remembered: Browser.remembersSignedIn,
     )
   }
 
   /// Shows the app's strings in `tag` (`""`: the device's) and keeps it for the next launch.
+  /// The page's served language is the visit's, not a choice made on this device: it is shown but not kept for the next launch.
   public func showLanguage(_ tag: String) {
     Locale.prefer(Locale(identifier: tag))
-    language.set(tag, for: "tag")
+    if tag != servedLanguage { language.set(tag, for: "tag") }
   }
 
   /// The palettes of the account's colour and its theme's, as Oxy solved them where they were saved (`colorPalette`, `themePalette` of

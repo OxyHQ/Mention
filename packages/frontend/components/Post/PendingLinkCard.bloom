@@ -1,0 +1,135 @@
+import Core
+import MentionTypes
+import Session
+
+struct LinkCardUpdate: Codable {
+  let documents: [Document]
+  var documentsPending: Bool? = none
+}
+
+struct LinkCardResponse: Codable {
+  let posts: [String: LinkCardUpdate]
+}
+
+/// The response can cover several links, in a different order from the body.
+/// Keep what the reader already sees until this exact address has an answer.
+public func refreshedLink(_ link: ItemLink, _ documents: [Document]) -> ItemLink {
+  let key = itemLinkKey(link.url)
+  for document in documents {
+    if itemLinkKey(document.canonicalUrl) == key || itemLinkKey(document.requestedUrl ?? "") == key {
+      return itemLink(link.url, document, sources: link.sources)
+    }
+  }
+  return link
+}
+
+@MainActor
+@Observable
+final class LinkCardRead {
+  let id: String
+  var viewers = 0
+  var documents: [Document] = []
+  var done = false
+
+  init(_ id: String) { self.id = id }
+}
+
+/// One read per visible post, shared by its links and any other copy on screen.
+/// A cohort waits together and drops completed or unmounted posts at each step.
+@MainActor
+@Observable
+final class PendingLinkCards {
+  static let scoped = AccountScoped { _ in PendingLinkCards() }
+  private var active: [String: LinkCardRead] = [:]
+  private var waiting: [LinkCardRead] = []
+
+  func watch(_ id: String) -> () -> Void {
+    let read = active[id] ?? LinkCardRead(id)
+    read.viewers += 1
+    if read.viewers == 1 {
+      active[id] = read
+      waiting.append(read)
+      if waiting.count == 1 {
+        let session = MentionSession.shared
+        let viewer = session.accountId
+        let client = session.client(language: "")
+        Task {
+          do { try await sleep(for: .seconds(3)) } catch { return }
+          let batch = self.waiting
+          self.waiting = []
+          var start = 0
+          while start < batch.count {
+            let group = Array(batch.dropFirst(start).prefix(50))
+            start += 50
+            Task { await self.refresh(group, client, viewer) }
+          }
+        }
+      }
+    }
+    return {
+      read.viewers -= 1
+      if read.viewers == 0 { self.active.removeValue(forKey: id) }
+    }
+  }
+
+  func documents(_ id: String) -> [Document] { active[id]?.documents ?? [] }
+
+  private func refresh(_ batch: [LinkCardRead], _ client: HTTPClient, _ viewer: String?) async {
+    for delay in [0, 7, 20] {
+      if delay > 0 {
+        do { try await sleep(for: .seconds(delay)) } catch { return }
+      }
+      let pending = batch.filter { $0.viewers > 0 && !$0.done }
+      if pending.isEmpty || MentionSession.shared.accountId != viewer { return }
+      let body = jsonObject(["ids": Array.encode(pending.map { $0.id }, { String.encode($0) })])
+      do {
+        let response = try await client.send(.post, "/posts/documents", json: body)
+        let result = try JSON.decode(LinkCardResponse.self, from: response.text)
+        for read in pending {
+          let update = result.posts[read.id]
+          if let row = update, !row.documents.isEmpty { read.documents = row.documents }
+          read.done = update?.documentsPending != true
+        }
+        if pending.allSatisfy({ $0.done }) { return }
+      } catch {
+        // A temporary failure consumes this attempt.
+      }
+    }
+  }
+}
+
+struct DrawLinkCard: View {
+  let id: String
+  let pending: Bool
+  let link: ItemLink
+  let fill: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    if pending && !link.titled {
+      PendingLinkCard(id: id, link: link, fill: fill, onPress: onPress)
+    } else {
+      PostLinkCard(link: link, fill: fill, onPress: onPress)
+    }
+  }
+}
+
+struct PendingLinkCard: View {
+  let id: String
+  let link: ItemLink
+  let fill: Bool
+  let onPress: () -> Void
+  @State private var visible = false
+
+  var body: some View {
+    let store = PendingLinkCards.scoped.current
+    PostLinkCard(link: refreshedLink(link, store.documents(id)), fill: fill, onPress: onPress)
+    .onVisible { shown in visible = shown }
+    .task(id: visible ? id : "") {
+      if !visible { return }
+      let stop = store.watch(id)
+      defer { stop() }
+      await Task.cancellation
+    }
+  }
+}

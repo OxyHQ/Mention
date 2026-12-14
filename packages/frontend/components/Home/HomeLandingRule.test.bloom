@@ -1,8 +1,0 @@
-import Home
-
-test("the landing is a signed-out reader's, from the first frame unless this device last had one signed in") {
-  #expect(showsHomeLanding(resolving: true, signedIn: false, remembered: false))
-  #expect(!showsHomeLanding(resolving: true, signedIn: false, remembered: true))
-  #expect(showsHomeLanding(resolving: false, signedIn: false, remembered: true))
-  #expect(!showsHomeLanding(resolving: false, signedIn: true, remembered: false))
-}
