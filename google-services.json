@@ -26,9 +26,47 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:838203160500:android:c0c7e84e6ae745cecea4e1",
+        "mobilesdk_app_id": "1:838203160500:android:aa7cdb779e535145cea4e1",
         "android_client_info": {
-          "package_name": "ai.gemies.app.dev"
+          "package_name": "co.mercaria.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:da521b369696d1bdcea4e1",
+        "android_client_info": {
+          "package_name": "co.mercaria.dashboard"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:3957e5ed3db64911cea4e1",
+        "android_client_info": {
+          "package_name": "co.mercaria.pos"
         }
       },
       "oauth_client": [],
@@ -121,9 +159,66 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:838203160500:android:fcd169938bf23aa8cea4e1",
+        "mobilesdk_app_id": "1:838203160500:android:8e3d302623816d09cea4e1",
         "android_client_info": {
-          "package_name": "in.fairco.walletapp.dev"
+          "package_name": "now.moovo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:a310b17184c24046cea4e1",
+        "android_client_info": {
+          "package_name": "now.moovo.go"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:c30736641a74d3eecea4e1",
+        "android_client_info": {
+          "package_name": "now.moovo.hub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:838203160500:android:d0210b1486b36548cea4e1",
+        "android_client_info": {
+          "package_name": "now.moovo.tracker"
         }
       },
       "oauth_client": [],
@@ -162,25 +257,6 @@
         "mobilesdk_app_id": "1:838203160500:android:4beffbbb7f445c83cea4e1",
         "android_client_info": {
           "package_name": "org.mention.app"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:838203160500:android:acbadce60d4abe96cea4e1",
-        "android_client_info": {
-          "package_name": "org.mention.app.dev"
         }
       },
       "oauth_client": [],
@@ -463,25 +539,6 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:838203160500:android:fa73ca0f611bbb94cea4e1",
-        "android_client_info": {
-          "package_name": "to.peable.app.dev"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
         "mobilesdk_app_id": "1:838203160500:android:8e127b155120f515cea4e1",
         "android_client_info": {
           "package_name": "to.peable.orbit"
@@ -501,47 +558,9 @@
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:838203160500:android:9f04a4adf8b442f5cea4e1",
-        "android_client_info": {
-          "package_name": "to.peable.orbit.dev"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
         "mobilesdk_app_id": "1:838203160500:android:a5d0b34a36ff5e02cea4e1",
         "android_client_info": {
           "package_name": "you.allo.app"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyCQYm3tacRTxRjccWBmEAzcpXVJlzRH3zQ"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:838203160500:android:bf52d52740493a48cea4e1",
-        "android_client_info": {
-          "package_name": "you.allo.app.dev"
         }
       },
       "oauth_client": [],

@@ -44,8 +44,9 @@
     "splash": "#0B0B0F",
     "splashImage": "assets/images/splash-logo.png",
     // Android's Firebase config (push, Bloom's `Notifications`): the file of Oxy's one Firebase project (`oxy-apps`), whose
-    // clients include `org.mention.app` (a release) and `org.mention.app.dev` (a development build). Without its id's client the
-    // app builds without Firebase, gets no push token and no push reaches it (#2930); a release or store build says so.
+    // clients include `org.mention.app`. Without its id's client the app builds without Firebase, gets no push token and no push
+    // reaches it (#2930): a release build warns and a store build fails. Development builds (`org.mention.app.dev`) take no push:
+    // the project registers no `.dev` client (the owner's decision).
     "googleServices": "../../google-services.json",
     "permissions": [
       "android.permission.SYSTEM_ALERT_WINDOW",
