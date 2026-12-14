@@ -169,17 +169,24 @@ For an inbound Note:
    `[@<label>](<sourceUrl>)`; the label includes the visible `@` and is always
    a qualified handle. Mastodon writes a same-instance mention as the bare
    `@user`, so a label with no `@domain` takes the host of its destination:
-   `[@@user@instance](https://instance/@user)`. The reader opens an internal resolution route which uses
-   the existing federation resolver to obtain the canonical Oxy identity and
-   redirect to `/@<canonicalHandle>`. This applies to all source profile shapes,
-   including Group actors and opaque actor URLs. If URL discovery returns no
-   identity, an explicit `/@handle` can supply a WebFinger candidate, which must
-   resolve to an Oxy ID before navigation; opaque IDs and visible labels never
-   supply guessed identities. A missing identity or a failed lookup stays inside
-   the app with the normal unavailable/retry state, never an external redirect.
-   Resolution does not alter the stored notification allowlist.
-   Invalid destinations remain ordinary text. These labelled links are atomic
-   scanner entities and never become document previews.
+   `[@@user@instance](https://instance/@user)`. The body keeps the link, which
+   is what a later read resolves the mention from. The API serves it pointed at
+   the handle the link names (`pointSourceMentions`, `sourceMentionHandle`):
+   `[@@bots@x.com](https://x.com/bots)` is served as `[@@bots@x.com](bots@x.com)`,
+   and its facet carries `handle`, so a reader opens the clean `/@bots@x.com` and
+   the profile page resolves the account, or shows its not-found state. The
+   handle comes from the link: a network profile (`x.com/<name>`,
+   `bsky.app/profile/<handle>`, a mirror's profile as the account it
+   republishes) or a `/@user` page. A link that names its account only by an id
+   takes the label, only as a handle of that link's own network or server (a
+   Bluesky DID's `@alice.bsky.social`, an opaque actor URL's `@ana@its.host`). A
+   link that names no handle is served as stored and drawn as its label,
+   unlinked. No address carries the link in its query: the retired
+   `/mention?uri=<link>` is a 301 to `/@<handle>` when the link names one
+   (`canonicalRequestUrl`), and a 404 otherwise. Resolution does not alter the
+   stored notification allowlist. Invalid destinations remain ordinary text.
+   These labelled links are atomic scanner entities and never become document
+   previews.
 
 Outbox re-sync repairs existing dead mentions from the source HTML, including
 links whose identities still cannot resolve, and skips bodies already repaired.

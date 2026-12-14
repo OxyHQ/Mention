@@ -33,7 +33,7 @@ struct PostTitle: View, Equatable {
   static func == (a: Self, b: Self) -> Bool { a.title == b.title && a.link == b.link }
 }
 /// The handle a mention's run previews on hover (LinkifiedText's `ProfileHoverCard` around a `@mention` and a federated `user@host` handle): the run that is a
-/// place of the app at `/@<handle>`. A hashtag, a cashtag, a link, and a `/mention?uri=` run (a source address, not a handle) have none.
+/// place of the app at `/@<handle>`. A hashtag, a cashtag and a link have none.
 func mentionPreview(_ run: LinkRun) -> String? {
   if run.kind != "route" || !run.href.hasPrefix("/@") { return none }
   let handle = String(run.href.dropFirst(2))

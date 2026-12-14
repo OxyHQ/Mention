@@ -17,12 +17,17 @@
  *   account is stored with capitals (`/@Elixyr`), and its canonical says so. A
  *   hashtag is its `normalizeHashtag` form;
  * - click-tracking parameters, and a watch page's `mediaIndex`, name no
- *   different page, so they are dropped. Every other parameter stays, in order.
+ *   different page, so they are dropped. Every other parameter stays, in order;
+ * - the retired `/mention?uri=<profile link>` (an imported mention, before the
+ *   API pointed each one at its handle) is the account's own page,
+ *   `/@user@domain`, when the link names it (`profileAcctFromLink`); one that
+ *   names none is left to the route policy's 404.
  *
  * The result is a fixed point: asked again for the URL it returned, it answers
  * `null`, so no pair of rules can loop.
  */
 
+import { profileAcctFromLink } from '../../utils/federation/sourceMentionHandle';
 import { normalizeHashtag } from '../../utils/textProcessing';
 
 /**
@@ -116,6 +121,11 @@ export function canonicalRequestUrl(originalUrl: string): string | null {
   if (LEGAL_PATHS.has(rawPath)) return null;
 
   const path = canonicalPath(rawPath);
+  if (path === '/mention') {
+    const link = new URLSearchParams(rawQuery).get('uri');
+    const acct = link ? profileAcctFromLink(link) : undefined;
+    if (acct) return `/@${acct}`;
+  }
   const query = canonicalQuery(path, rawQuery) ?? rawQuery;
   const target = query ? `${path}?${query}` : path;
   return target === originalUrl ? null : target;

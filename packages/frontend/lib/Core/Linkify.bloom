@@ -10,8 +10,8 @@ import ClarityLinks
 import MediaParts
 
 /// A run of text: plain (`kind` empty), an address (`url`, `href` the address to open), a place of
-/// the app (`route`, `href` its path: `/@name`, `/hashtag/tag`, `/search/%24TAG`,
-/// `/mention?uri=…`), or a caller's own kind (`more`, a "Read more" at the end).
+/// the app (`route`, `href` its path: `/@name`, `/@name@host`, `/hashtag/tag`, `/search/%24TAG`), or a
+/// caller's own kind (`more`, a "Read more" at the end).
 public struct LinkRun: Equatable {
   public let text: String
   public var kind: String = ""
@@ -148,9 +148,12 @@ struct LinkMatch: Equatable {
   let runs: [LinkRun]
 }
 
-/// `[@Label](target)` at `at` (`mentionDisplay`): the label, opening the handle's profile, or a
-/// remote account by its address (`/mention?uri=`). The label is drawn without its `@`, in a bio and
-/// in a post's body alike: `parsePostInlineMarkdown` swaps the link's text for the entity's `label`.
+/// `[@Label](target)` at `at` (`mentionDisplay`): the label, opening the handle's profile (`/@name`,
+/// `/@name@host`). The API serves an imported mention it holds no account for pointed at the handle its
+/// source link names (`[@@bots@x.com](bots@x.com)`); one whose link names none keeps the link
+/// (`[@@x](https://…)`) and is its label, unlinked: a reader is never sent to an address carrying a link
+/// in its query. The label is drawn without its `@`, in a bio and in a post's body alike:
+/// `parsePostInlineMarkdown` swaps the link's text for the entity's `label`.
 func linkMentionDisplay(_ chars: [Character], _ at: Int) -> LinkMatch? {
   if !linkHas(chars, at, "[@") { return none }
   let close = linkFind(chars, at + 2, "]")
@@ -159,11 +162,6 @@ func linkMentionDisplay(_ chars: [Character], _ at: Int) -> LinkMatch? {
   if targetEnd <= close + 2 { return none }
   let label = linkSpan(chars, at + 2, close)
   let target = linkSpan(chars, close + 2, targetEnd)
-  let lower = target.lowercased()
-  if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
-    let run = LinkRun(text: label, kind: "route", href: "/mention?uri=\(percentEncoded(target))")
-    return LinkMatch(end: targetEnd + 1, runs: [run])
-  }
   if let handle = linkHandle(target) {
     return LinkMatch(
       end: targetEnd + 1,

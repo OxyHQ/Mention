@@ -1,24 +1,71 @@
 /** Resolving `@mention` placeholders in a post body to the handles they stand for. */
-import type { PostUser } from '@mention/shared-types';
+import type { PostTextFacet, PostUser } from '@mention/shared-types';
+import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { getNormalizedUserHandle } from '@oxy.so/core';
+import { sourceMentionHandle } from '../../../utils/federation/sourceMentionHandle';
 import { normalizeMentionIds } from '../../../utils/textProcessing';
 import { isFallbackUserSummary, resolveUserSummaries } from './userSummaries';
 
 /**
  * The text a reader actually sees: mention placeholders (`[mention:<id>]`)
- * replaced with the mentioned user's canonical handle. Runs on the RESOLVED
- * body and on every inline variant, so a language switch never exposes a raw
- * placeholder.
+ * replaced with the mentioned user's canonical handle, and every mention kept
+ * as a link to its source profile pointed at the handle that link names
+ * ({@link pointSourceMentions}). Runs on the RESOLVED body and on every inline
+ * variant, so a language switch never exposes a raw placeholder.
  */
 export async function resolveMentionText(
   text: string,
   postMentions: readonly string[],
   mentionCache: Map<string, PostUser>,
 ): Promise<string> {
-  if (postMentions.length === 0 || !text.includes('[mention:')) {
-    return text;
+  const resolved =
+    postMentions.length === 0 || !text.includes('[mention:')
+      ? text
+      : await replaceMentionPlaceholders(text, postMentions, mentionCache);
+  return pointSourceMentions(resolved);
+}
+
+/** A `[@label](https://…)` mention: one kept as a link to its source profile. */
+const SOURCE_MENTION_TARGET = /\]\(https?:\/\//i;
+
+/**
+ * `text` with every mention kept as a link to its source profile
+ * (`[@@bots@x.com](https://x.com/bots)`, an imported mention of an account
+ * Mention does not hold yet) pointed at the handle it names
+ * (`[@@bots@x.com](bots@x.com)`), the form a resolved mention takes: a reader
+ * opens it at `/@bots@x.com`, a clean address, and the profile page resolves
+ * the account. The stored body keeps the link, which is what a later read
+ * resolves the mention from. A link that names no handle
+ * ({@link sourceMentionHandle}) is left as it is. Pure.
+ */
+export function pointSourceMentions(text: string): string {
+  if (!text || !SOURCE_MENTION_TARGET.test(text)) return text;
+  let out = '';
+  let cursor = 0;
+  for (const entity of scanTextEntities(text, { kinds: ['mentionDisplay'] })) {
+    const label = entity.label ?? '';
+    const handle = /^https?:\/\//i.test(entity.value)
+      ? sourceMentionHandle(label, entity.value)
+      : undefined;
+    if (!handle) continue;
+    out += `${text.slice(cursor, entity.start)}[@${label}](${handle})`;
+    cursor = entity.end;
   }
-  return replaceMentionPlaceholders(text, postMentions, mentionCache);
+  return cursor === 0 ? text : out + text.slice(cursor);
+}
+
+/**
+ * The served facets with each mention known only by its source profile (`url`)
+ * pointed at the handle it names, as {@link pointSourceMentions} points the
+ * body's markup: the facets built from the stored body carry the link, and the
+ * body served beside them the handle. `text` is the plain text they index.
+ */
+export function pointSourceMentionFacets(text: string, facets: PostTextFacet[]): PostTextFacet[] {
+  return facets.map((facet) => {
+    if (facet.type !== 'mention' || facet.handle || !facet.url) return facet;
+    const handle = sourceMentionHandle(text.slice(facet.start, facet.end), facet.url);
+    return handle ? { type: 'mention', start: facet.start, end: facet.end, handle } : facet;
+  });
 }
 
 export async function replaceMentionPlaceholders(

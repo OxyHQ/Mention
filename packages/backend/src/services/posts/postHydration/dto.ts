@@ -40,7 +40,11 @@ import type { PostContentVariant, StoredPostContent } from '@mention/shared-type
 import type { ExtendedViewerContext, RawPost, ViewerContext } from './types';
 import type { ClarityDocumentMap } from './contentMaps';
 import { extractReferenceIds, extractRepostOriginalId, resolveId } from './graph';
-import { declaredMentionIdentities, resolveMentionText } from './mentions';
+import {
+  declaredMentionIdentities,
+  pointSourceMentionFacets,
+  resolveMentionText,
+} from './mentions';
 import { isFallbackUserSummary } from './userSummaries';
 
 /**
@@ -328,7 +332,7 @@ export async function buildPostSummary(params: {
   // client draws them without parsing the markup. From the facets stored with the body (found once, at write time). A
   // body written before migration 0195 is scanned here until `backfillBodyFacets` has filled it; that fallback goes
   // once the backfill is complete.
-  const { text: plainText, facets } =
+  const { text: plainText, facets: servedFacets } =
     resolved.facets && resolved.text === storedBody
       ? postTextFromStored(
           storedBody,
@@ -336,6 +340,8 @@ export async function buildPostSummary(params: {
           declaredMentionIdentities(postMentions, mentionCache),
         )
       : toPostText(finalText);
+  // A mention known only by its source profile opens its handle, in the facets as in `finalText`.
+  const facets = pointSourceMentionFacets(plainText, servedFacets);
 
   if (content) {
     content.text = finalText;

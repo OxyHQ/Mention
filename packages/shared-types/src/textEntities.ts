@@ -176,9 +176,10 @@ const DEFAULT_ENTITY_KINDS: readonly TextEntityKind[] = [
 
 /**
  * The `[@Label](target)` form the backend hydrates a stored mention into
- * (`PostHydrationService`). Inbound federation can also retain an unresolved
- * mention's source HTTP(S) URL as target; it opens externally, without asserting
- * an Oxy identity. The label is the actual display text (including its `@`).
+ * (`PostHydrationService`). Inbound federation can also store an unresolved
+ * mention with its source HTTP(S) URL as target; the API serves it pointed at the
+ * handle that URL names (`pointSourceMentions`), so a reader opens `/@user@host`.
+ * The label is the actual display text (including its `@`).
  *
  * Both parts are "anything up to the closing bracket", because a display name is
  * arbitrary user text — it may contain spaces, punctuation, or another `@`.
