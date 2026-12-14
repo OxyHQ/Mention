@@ -9,9 +9,13 @@ name: Deploy Web (Bloom)
 #
 # What it builds with: the app at the released commit and the repositories
 # `packages/frontend/bloom.json` reads by path, laid out as the owner's tree (Mention/.worktrees/app, Bloom, oxy,
-# Gemies, Allo, Clarity, and the link Mention/.worktrees/oxy), each at the head of the line below (env) at that moment. The compiler
-# is built FROM SOURCE at that Bloom commit (cached by it). The job summary records the five SHAs. Nothing is uploaded
-# unless the Worker targets are Mention's own and the app checks, passes its tests and builds.
+# Gemies, Allo, Clarity, and the link Mention/.worktrees/oxy): Bloom at the commit the released commit pins
+# (`packages/frontend/bloom.pin`), the others at the head of the line below (env) at that moment. Bloom's `main` reaches
+# mention.org only through the pull request that moves the pin (bloom-pin.yml, OxyHQ/oxy bloom-pin.yml), with
+# Mention's CI on it: Bloom #2066 changed the existing bottom bar in place and, built against Bloom's `main` as it moved,
+# broke mention.org's mobile bottom bar with no change of Mention's. The compiler is built FROM SOURCE at that Bloom commit
+# (cached by it). The job summary records the five SHAs. Nothing is uploaded unless the Worker targets are Mention's own and
+# the app checks, passes its tests and builds.
 #
 # Rollback (the launch pull request says it in full): take the Worker's route off mention.org (Cloudflare dashboard,
 # Workers Routes, or `wrangler delete --name mention-web-production`) and mention.org is answered again by its DNS
@@ -52,9 +56,8 @@ env:
   # Allo's chat engine's toolchain (Allo's engine.yml), for the wasm the web build bundles.
   ALLO_ENGINE_TOOLCHAIN: 1.100.1
   WRANGLER_VERSION: '4.130.0'
-  # The line of each repository `bloom.json` reads by path: Bloom's, oxy's, Allo's and Clarity's `main`; Gemies' `bloom`
-  # (Gemies stays on it). Clarity's is its SDK's Bloom package (`ClaritySDK`: links in text).
-  BLOOM_REF: main
+  # The line of each other repository `bloom.json` reads by path: oxy's, Allo's and Clarity's `main`; Gemies' `bloom`
+  # (Gemies stays on it). Clarity's is its SDK's Bloom package (`ClaritySDK`: links in text). Bloom's is the pin.
   OXY_REF: main
   GEMIES_REF: bloom
   ALLO_REF: main
@@ -83,7 +86,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 1
-          sparse-checkout: .github/scripts
+          # The scripts, and the Bloom pin deploy-web-dependencies.sh --moved compares with the last release.
+          sparse-checkout: |
+            .github/scripts/
+            packages/frontend/bloom.pin
+          sparse-checkout-cone-mode: false
       - name: Verify manual release source and CI
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -110,7 +117,7 @@ jobs:
           else
             git fetch --tags --no-recurse-submodules origin
           fi
-      # A release asked for because Bloom, oxy, Gemies, Allo or Clarity moved (deploy-web-dependencies.yml) rebuilds main as it is:
+      # A release asked for because the Bloom pin, oxy, Gemies, Allo or Clarity moved (deploy-web-dependencies.yml) rebuilds main as it is:
       # nothing of Mention's changed, the app's code from those repositories did. So does any run whose own web paths did not
       # change while one of those heads moved since the last release (`deployed/web-deps`): GitHub runs this repository's
       # schedules hours late, so every CI pass of main is also the check (deploy-web-dependencies.sh says why).
@@ -157,10 +164,17 @@ jobs:
           ref: ${{ env.DEPLOY_SHA }}
           path: Mention/.worktrees/app
           persist-credentials: false
+      - name: The Bloom commit the app pins
+        id: pin
+        run: |
+          set -euo pipefail
+          sha="$(tr -d '[:space:]' <Mention/.worktrees/app/packages/frontend/bloom.pin)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::packages/frontend/bloom.pin holds no Bloom commit"; exit 1; }
+          echo "bloom=$sha" >>"$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Bloom
-          ref: ${{ env.BLOOM_REF }}
+          ref: ${{ steps.pin.outputs.bloom }}
           path: Bloom
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -201,7 +215,7 @@ jobs:
             echo "| repository | line | commit |"
             echo "| --- | --- | --- |"
             echo "| OxyHQ/Mention | main | \`$DEPLOY_SHA\` |"
-            echo "| OxyHQ/Bloom | $BLOOM_REF | \`$bloom_sha\` |"
+            echo "| OxyHQ/Bloom | packages/frontend/bloom.pin | \`$bloom_sha\` |"
             echo "| OxyHQ/oxy | $OXY_REF | \`$(git -C oxy rev-parse HEAD)\` |"
             echo "| OxyHQ/Gemies | $GEMIES_REF | \`$(git -C Gemies rev-parse HEAD)\` |"
             echo "| OxyHQ/Allo | $ALLO_REF | \`$(git -C Allo rev-parse HEAD)\` |"

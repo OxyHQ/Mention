@@ -66,6 +66,7 @@ for path in "${changed_paths[@]}"; do
     web:packages/frontend/state/* | \
     web:packages/frontend/locales/* | \
     web:packages/frontend/bloom.json | \
+    web:packages/frontend/bloom.pin | \
     web:packages/frontend/public/* | \
     web:packages/frontend/assets/* | \
     web:packages/shared-types/* | \

@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Checks the Bloom app (packages/frontend) the way deploy-web.yml does, on this machine, before a push.
 #
-# The web deploy builds the commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's, OxyHQ/Allo's and OxyHQ/Clarity's `main` and OxyHQ/Gemies' `bloom`
-# branches on GitHub, with a compiler built from that Bloom and no node_modules. A check run in the owner's
+# The web deploy (and CI, and the Android build) builds the commit against the Bloom commit it pins (`packages/frontend/bloom.pin`)
+# and the HEAD of OxyHQ/oxy's, OxyHQ/Allo's and OxyHQ/Clarity's `main` and OxyHQ/Gemies' `bloom` branches on GitHub, with a
+# compiler built from that Bloom and no node_modules. A check run in the owner's
 # checkout reads instead the shared Bloom/oxy/Gemies/Allo/Clarity checkouts (often ahead of origin, or with uncommitted
 # work) and the root node_modules (whose TS declarations resolve names, like `IconComponent`, that a clean
 # tree does not have). So a commit that checks here can fail the web deploy after it.
 #
 # This lays out the same tree as the workflow in a temporary directory:
 #   <tmp>/Mention/.worktrees/app   this repository at HEAD (committed work only)
-#   <tmp>/Bloom, <tmp>/oxy, <tmp>/Gemies, <tmp>/Allo, <tmp>/Clarity   Bloom, oxy, Allo and Clarity at origin/main, Gemies at
-#                                                      origin/bloom, freshly fetched
+#   <tmp>/Bloom                                        Bloom at the commit HEAD pins (packages/frontend/bloom.pin)
+#   <tmp>/oxy, <tmp>/Gemies, <tmp>/Allo, <tmp>/Clarity  oxy, Allo and Clarity at origin/main, Gemies at origin/bloom, freshly
+#                                                      fetched
 #   <tmp>/Mention/.worktrees/oxy -> ../../oxy
 # builds the compiler of that Bloom commit (cached per commit, see below) and runs `bloom check --platform web`
 # and `bloom test` in the app; with `--android`, also `bloom build android --check-only` (the Android project
@@ -19,8 +21,14 @@
 #
 #   scripts/check-bloom-against-origin.sh                    by hand (fails when a tool or the network is missing)
 #   scripts/check-bloom-against-origin.sh --hook             from the pre-push hook (fails the same way: it never skips)
-#   scripts/check-bloom-against-origin.sh --wait-for <n>     first waits until OxyHQ/Bloom#<n> is merged into main
-#                                                            (BLOOM_WAIT_FOR=<n> git push does the same from the hook)
+#   scripts/check-bloom-against-origin.sh --wait-for <n>     first waits until OxyHQ/Bloom#<n> is merged into main, then
+#                                                            fails unless the pin contains it (BLOOM_WAIT_FOR=<n> git push
+#                                                            does the same from the hook)
+#
+# Bloom is the pin, not origin/main: the check predicts what CI and the deploy build, and both build the pin. Bloom's main
+# reaches the app only through the pull request that moves the pin (bloom-pin.yml, OxyHQ/oxy bloom-pin.yml), whose
+# own CI is the forward check; Bloom checks the apps against its own changes (its compile-apps.sh and CI). Checking origin/main
+# here would stop a push for a Bloom change the app has not taken yet, and pass one the deploy does not build.
 #   scripts/check-bloom-against-origin.sh [--hook] --android  and the Android app's Kotlin
 #
 # The Android toolchain: JAVA_HOME, ANDROID_HOME and Gradle 9.4.1 (BLOOM_GRADLE, GRADLE_HOME, or `gradle` on PATH),
@@ -165,7 +173,8 @@ command -v bun >/dev/null 2>&1 || cannot_run "bun is not on PATH, nor at $HOME/.
 
 # A change that needs a Bloom pull request still in the merge queue waits for it to land on Bloom's main
 # (`BLOOM_WAIT_FOR=<number> git push`, or --wait-for <number>): polled with gh until it is merged, failing when it is
-# closed or after $BLOOM_WAIT_TIMEOUT minutes (default 60). Never skipped, even from the hook: the push asked for it.
+# closed or after $BLOOM_WAIT_TIMEOUT minutes (default 60). Never skipped, even from the hook: the push asked for it. Then the
+# pin must contain its merge (checked below): the change moves packages/frontend/bloom.pin to Bloom's main in the same commit.
 if [[ -n "$wait_for" ]]; then
   [[ "$wait_for" =~ ^[0-9]+$ ]] || { say "--wait-for takes a Bloom pull request number, not '$wait_for'."; exit 2; }
   command -v gh >/dev/null 2>&1 || { say "gh is not on PATH; cannot wait for OxyHQ/Bloom#$wait_for."; exit 1; }
@@ -174,7 +183,11 @@ if [[ -n "$wait_for" ]]; then
   while :; do
     state="$(gh pr view "$wait_for" --repo OxyHQ/Bloom --json state --jq .state 2>/dev/null || echo UNKNOWN)"
     case "$state" in
-      MERGED) say "OxyHQ/Bloom#$wait_for is merged."; break ;;
+      MERGED)
+        say "OxyHQ/Bloom#$wait_for is merged."
+        wait_merge="$(gh pr view "$wait_for" --repo OxyHQ/Bloom --json mergeCommit --jq .mergeCommit.oid)"
+        break
+        ;;
       CLOSED) say "OxyHQ/Bloom#$wait_for was closed without merging."; exit 1 ;;
     esac
     if ((SECONDS >= deadline)); then
@@ -186,12 +199,22 @@ if [[ -n "$wait_for" ]]; then
 fi
 
 # Each repository's line: Bloom's, Allo's and Clarity's are `main` (Bloom's only branch since its first official release; Allo's
-# since its launch, oxy's since oxy#2560), Gemies' `bloom`.
+# since its launch, oxy's since oxy#2560), Gemies' `bloom`. Bloom's is fetched for the pin's commit, which is on it.
 line_of() { case $1 in Gemies) echo bloom ;; *) echo main ;; esac; }
 for r in Bloom oxy Gemies Allo Clarity; do
   git -C "$root/$r" fetch --quiet origin "$(line_of "$r")" || cannot_run "cannot fetch $r's origin/$(line_of "$r")"
 done
-bloom_sha="$(git -C "$root/Bloom" rev-parse origin/main)"
+# The Bloom commit HEAD pins, as CI and the deploy read it.
+pin_file=packages/frontend/bloom.pin
+bloom_sha="$(git -C "$repo" show "HEAD:$pin_file" 2>/dev/null | tr -d '[:space:]' || true)"
+[[ "$bloom_sha" =~ ^[0-9a-f]{40}$ ]] || cannot_run "HEAD's $pin_file holds no Bloom commit (40 hex digits)"
+git -C "$root/Bloom" cat-file -e "$bloom_sha^{commit}" 2>/dev/null || git -C "$root/Bloom" fetch --quiet origin "$bloom_sha" ||
+  cannot_run "Bloom has no commit $bloom_sha ($pin_file)"
+if [[ -n "${wait_merge:-}" ]] && ! git -C "$root/Bloom" merge-base --is-ancestor "$wait_merge" "$bloom_sha"; then
+  say "$pin_file pins Bloom ${bloom_sha:0:9}, which does not contain OxyHQ/Bloom#$wait_for (${wait_merge:0:9})."
+  say "move the pin in this change: git -C $root/Bloom rev-parse origin/main >$pin_file, commit, and push again."
+  exit 1
+fi
 
 # The compiler of Bloom's origin/main, built once per Bloom commit. One build at a time (the cache's lock).
 bin="$cache/bin/$bloom_sha"
@@ -229,11 +252,11 @@ git -C "$root/Allo" worktree add --quiet --detach "$tmp/Allo" "$allo_sha"
 git -C "$root/Clarity" worktree add --quiet --detach "$tmp/Clarity" "$clarity_sha"
 ln -s ../../oxy "$tmp/Mention/.worktrees/oxy"
 
-say "Mention ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (origin/main), oxy ${oxy_sha:0:9} (origin/main), Gemies ${gemies_sha:0:9} (origin/bloom), Allo ${allo_sha:0:9} (origin/main), Clarity ${clarity_sha:0:9} (origin/main)"
+say "Mention ${head_sha:0:9} against Bloom ${bloom_sha:0:9} (the pin), oxy ${oxy_sha:0:9} (origin/main), Gemies ${gemies_sha:0:9} (origin/bloom), Allo ${allo_sha:0:9} (origin/main), Clarity ${clarity_sha:0:9} (origin/main)"
 cd "$tmp/Mention/.worktrees/app/packages/frontend"
 "$bin/bloom" check --platform web
 "$bin/bloom" test
-say "the app checks and passes its tests against origin."
+say "the app checks and passes its tests against its Bloom pin and origin."
 
 # The Android app's Kotlin, where the toolchain is (the owner's under .android-build unless the environment names one).
 if $android; then

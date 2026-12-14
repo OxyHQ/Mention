@@ -12,6 +12,9 @@ name: Android release
 # .github/scripts/plan-android-beta.mjs, on a hosted runner) releases only when the app's paths changed since the last
 # `android-native-v*` tag, or a repository beside it moved on the paths the app reads since the commits that release was built
 # with. An automatic run never makes the first native release: with no tag yet it stops, and that one is dispatched by hand.
+# Bloom is the commit `packages/frontend/bloom.pin` names (passed as `bloom-refs`), never Bloom's main: the pull request that
+# moves the pin (bloom-pin.yml) is a push to main that touches the app, and the plan compares Bloom's paths from
+# the last release's Bloom to the pin, so a release's notes say Bloom moved rather than naming the pin's commit.
 #
 # Version: nobody bumps it. The plan computes the last release's patch plus one (bloom.json's `app.version` when someone set it
 # above the last release, for a new minor or major) and oxy's workflow writes it with its build (versionCode = major * 1,000,000
@@ -73,6 +76,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       release: ${{ steps.plan.outputs.release }}
+      bloom-refs: ${{ steps.pin.outputs.bloom-refs }}
       version: ${{ steps.plan.outputs.version }}
       notes: ${{ steps.plan.outputs.notes }}
     steps:
@@ -87,6 +91,15 @@ jobs:
           path: .oxy
           sparse-checkout: .github/scripts
           persist-credentials: false
+      # The repositories laid out beside the app: Bloom at the commit main pins, the others at their lines.
+      - name: The Bloom commit the app pins
+        id: pin
+        run: |
+          set -euo pipefail
+          sha="$(tr -d '[:space:]' <packages/frontend/bloom.pin)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::packages/frontend/bloom.pin holds no Bloom commit"; exit 1; }
+          echo "bloom=$sha" >>"$GITHUB_OUTPUT"
+          echo "bloom-refs=Bloom=$sha oxy=main Gemies=bloom Allo=main Clarity=main Mention=main" >>"$GITHUB_OUTPUT"
       - name: Whether, at which version, with which notes
         id: plan
         env:
@@ -95,10 +108,12 @@ jobs:
           EVENT: ${{ github.event_name }}
           TAG_PREFIX: android-native
           BLOOM_JSON: packages/frontend/bloom.json
-          APP_PATHS: packages/frontend packages/shared-types google-services.json
-          # What the app reads beside Mention (bloom.json's path dependencies and what they reach), at oxy's `bloom-refs` lines.
+          # The pin is not one of the app's own changes: Bloom's move is (UPSTREAM), so no pin commit is a line of "What's new".
+          APP_PATHS: packages/frontend :(exclude)packages/frontend/bloom.pin packages/shared-types google-services.json
+          # What the app reads beside Mention (bloom.json's path dependencies and what they reach): Bloom at the pin, the
+          # others at their `bloom-refs` lines.
           UPSTREAM: >-
-            Bloom@main:compiler,runtime,stdlib,ui,Cargo.toml,Cargo.lock
+            Bloom@${{ steps.pin.outputs.bloom }}:compiler,runtime,stdlib,ui,Cargo.toml,Cargo.lock
             oxy@main:packages/core,packages/services
             Allo@main:packages/sdk/bloom,packages/engine
             Gemies@bloom:packages/sdk/bloom
@@ -117,6 +132,7 @@ jobs:
     uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
     with:
       app-dir: packages/frontend
+      bloom-refs: ${{ needs.plan.outputs.bloom-refs }}
       # Where oxy's workflow checks Mention out, so bloom.json's paths reach the repositories it lays out beside it (Bloom, oxy,
       # Gemies, Allo, whose engine it builds): the owner's tree, Mention/.worktrees/app (OxyHQ/oxy#2561).
       checkout-path: Mention/.worktrees/app
@@ -138,6 +154,7 @@ jobs:
     uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
     with:
       app-dir: packages/frontend
+      bloom-refs: ${{ needs.plan.outputs.bloom-refs }}
       checkout-path: Mention/.worktrees/app
       builder: bloom-native
       tag-prefix: android-tv

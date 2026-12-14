@@ -710,8 +710,9 @@ jobs:
   # The web app as production builds it (deploy-web.yml's build, without the upload): it checks, passes its tests and
   # builds, and every first load stays within its budget (deploy/web/check-first-load.mjs). Here so an over-budget change
   # cannot merge: run only in the deploy, one merged and then blocked every release of mention.org (#2760). The repositories
-  # `packages/frontend/bloom.json` reads by path are laid out as the owner's tree at the head of their lines, as the deploy
-  # does. Steps are gated by the frontend's scope (ci-scope.sh), so the check stays `success` when nothing reaches the app.
+  # `packages/frontend/bloom.json` reads by path are laid out as the owner's tree, as the deploy does: Bloom at the commit
+  # `packages/frontend/bloom.pin` names (so the pull request that moves the pin is checked against the new Bloom), the others
+  # at the head of their lines. Steps are gated by the frontend's scope (ci-scope.sh), so the check stays `success` when nothing reaches the app.
   web-first-load:
     name: Web app builds within its first-load budget
     needs: provenance
@@ -721,10 +722,9 @@ jobs:
     permissions:
       contents: read
     env:
-      # deploy-web.yml's: the compiler's toolchain, Allo's chat engine's, and each repository's line.
+      # deploy-web.yml's: the compiler's toolchain, Allo's chat engine's, and each other repository's line.
       RUST_TOOLCHAIN: 1.99.0
       ALLO_ENGINE_TOOLCHAIN: 1.100.1
-      BLOOM_REF: main
       OXY_REF: main
       GEMIES_REF: bloom
       ALLO_REF: main
@@ -741,11 +741,19 @@ jobs:
         env:
           CI_SCOPE_BASE: ${{ env.CI_BASE_REVISION }}
         run: bash .github/scripts/ci-scope.sh frontend
+      - name: The Bloom commit the app pins
+        id: pin
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          sha="$(tr -d '[:space:]' <Mention/.worktrees/app/packages/frontend/bloom.pin)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::packages/frontend/bloom.pin holds no Bloom commit"; exit 1; }
+          echo "bloom=$sha" >>"$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
         with:
           repository: OxyHQ/Bloom
-          ref: ${{ env.BLOOM_REF }}
+          ref: ${{ steps.pin.outputs.bloom }}
           path: Bloom
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
