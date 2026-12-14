@@ -93,7 +93,14 @@ test("a card reads this session's spot before the post's own resume position") {
 }
 
 /// A client whose requests go nowhere (a closed local port): the store's reports fail quietly.
-func nowhere() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://127.0.0.1:9") ?? fatal("test URL")) }
+/// The IPv6 loopback's closed port 1: the kernel refuses it at once. Why not `http://127.0.0.1:9`: a sandbox that drops a closed
+/// IPv4 port instead of refusing it (an agent's on the owner's PC) made each request wait out the test's 5 s.
+func nowhere() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://[::1]:1") ?? fatal("test URL")) }
+
+test("nowhere() is the IPv6 loopback's closed port 1, so no test here waits on the network") {
+  #expect(nowhere().baseURL.host == "[::1]")
+  #expect(nowhere().baseURL.port == 1)
+}
 
 @MainActor
 func reported() -> [Double?] {

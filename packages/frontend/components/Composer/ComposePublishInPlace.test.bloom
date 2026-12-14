@@ -8,7 +8,14 @@ import MentionTypes
 func reader() -> PostUser { pendingAuthor(id: "me", username: "me", displayName: "Me", avatar: none) ?? fatal("author") }
 
 /// A client whose requests go nowhere (a closed local port): a send fails.
-func closedPort() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://127.0.0.1:9") ?? fatal("test URL")) }
+/// The IPv6 loopback's closed port 1: the kernel refuses it at once. Why not `http://127.0.0.1:9`: a sandbox that drops a closed
+/// IPv4 port instead of refusing it (an agent's on the owner's PC) made each request wait out the test's 5 s.
+func closedPort() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://[::1]:1") ?? fatal("test URL")) }
+
+test("closedPort() is the IPv6 loopback's closed port 1, so no test here waits on the network") {
+  #expect(closedPort().baseURL.host == "[::1]")
+  #expect(closedPort().baseURL.port == 1)
+}
 
 func wire(_ id: String) -> JSONValue {
   let json = """
