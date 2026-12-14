@@ -38,6 +38,11 @@ const roles = [
     /\b(?:athlete|olympian|footballer|nba player|tennis player|futbolista|atleta|deportista|tenista)\b/iu,
   ],
   [
+    'sportsReporter',
+    /\b(?:sports (?:journalist|reporter|writer)|periodista deportiv[oa]|cronista deportiv[oa]|comentarista deportiv[oa])s?\b/iu,
+  ],
+  ['coach', /\b(?:football coach|basketball coach|entrenadora? de (?:fútbol|baloncesto))s?\b/iu],
+  [
     'broadcast',
     /\b(?:showrunner|television presenter|tv host|television producer|presentadora? de televisión)\b/iu,
   ],
@@ -55,7 +60,7 @@ const relevant: Partial<Record<string, readonly Role[]>> = {
   journalism: ['journalist', 'press'],
   tech: ['technologist', 'executive', 'entrepreneur'],
   dev: ['technologist'],
-  sports: ['athlete'],
+  sports: ['athlete', 'sportsReporter', 'coach'],
   tv: ['broadcast'],
 };
 
@@ -63,9 +68,15 @@ const subjects = [
   ['astronomy', /\b(?:astronomer|astrophysicist|astrónom[oa]|astrofísic[oa])s?\b/iu],
   ['biology', /\b(?:biologist|biólog[oa])s?\b/iu],
   ['physics', /\b(?:physicist|físic[oa])s?\b/iu],
-  ['football', /\b(?:footballer|futbolista)s?\b/iu],
+  [
+    'football',
+    /\b(?:footballer|futbolista|football (?:coach|reporter)|entrenadora? de fútbol|periodista de fútbol)s?\b/iu,
+  ],
   ['tennis', /\b(?:tennis player|tenista)s?\b/iu],
-  ['basketball', /\b(?:nba player|baloncestista)s?\b/iu],
+  [
+    'basketball',
+    /\b(?:nba player|baloncestista|basketball coach|entrenadora? de baloncesto)s?\b/iu,
+  ],
   ['robotics', /\b(?:roboticist|robotista)s?\b/iu],
   ['ai', /\b(?:ai researcher|investigadora? de ia)\b/iu],
   ['economics', /\b(?:economist|economista)s?\b/iu],

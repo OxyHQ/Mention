@@ -861,3 +861,20 @@ it('uses one batch of quality notes only during enforcement and leaves unseen ac
     read.mockRestore();
   }
 });
+
+it('orders recurring topic authors by the reader language without leaking one reader choice to another', async () => {
+  const topic = id('hiking');
+  const es = id('es-hiking'),
+    en = id('en-hiking');
+  for (const days of [1, 2]) {
+    const createdAt = new Date(Date.now() - days * 86400000);
+    await createPost(es, { createdAt, postClassification: { topics: [topic], languages: ['es'] } });
+    await createPost(en, { createdAt, postClassification: { topics: [topic], languages: ['en'] } });
+  }
+  const read = async (lang: string) =>
+    ourIds(
+      await service.getContentCandidates(VIEWER, { topic, requestLanguages: { accepted: [lang] } }),
+    );
+  expect(await read('es-ES')).toEqual([es, en]);
+  expect(await read('en-US')).toEqual([en, es]);
+});

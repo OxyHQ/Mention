@@ -36,3 +36,26 @@ it('deduplicates localized subjects and makes room for another category before f
   ];
   expect(diverseTrends(rows, 4).map((t) => t.name)).toEqual(['One', 'two', 'sky', 'three']);
 });
+
+it('prefers specific stories over unqualified adjectives and preserves names, hashtags and sparse results', () => {
+  const row = (name: string, type = 'entity') => ({ name, type }) as SerializedTrend;
+  const rows = [
+    row('American'),
+    row('American Airlines'),
+    row('España'),
+    row('French', 'hashtag'),
+    row('AMERICAN'),
+  ];
+  expect(diverseTrends(rows, 3).map((t) => t.name)).toEqual([
+    'American Airlines',
+    'España',
+    'French',
+  ]);
+  expect(diverseTrends(rows, 5).map((t) => t.name)).toEqual([
+    'American Airlines',
+    'España',
+    'French',
+    'American',
+  ]);
+  expect(diverseTrends([row('American'), row('American', 'hashtag')], 1)[0].type).toBe('hashtag');
+});

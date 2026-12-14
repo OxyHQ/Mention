@@ -67,6 +67,7 @@ import { discoverySafeSql, filterDiscoverable } from '../../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
 import {
   newestVideoWindowSql,
+  videoWindowHint,
   popularVideoScanKey,
   videoContinuationReadsSingle,
   scanChronologicalVideos,
@@ -183,6 +184,15 @@ function boundedVideoConditions(ctx: FeedEngineContext, limit = VIDEO_WINDOW_MED
   ) as SQL;
 }
 
+async function readableVideoConditions(ctx: FeedEngineContext) {
+  return and(
+    await videoWindowHint(ctx),
+    FeedQueryBuilder.videoPostConditions(),
+    discoveryGuardsSql(ctx),
+    excludedVideoAuthors(ctx),
+  );
+}
+
 function excludedVideoAuthors(ctx: FeedEngineContext): SQL | undefined {
   return authorNotInSql([
     ...new Set([
@@ -245,6 +255,7 @@ async function selectVideoRowsByMediaChrono(
         // 6,232 for a full 1,000-id seen set (production, 2026-10-19).
         excludeSeenSql(ctx.seenPostIds ?? [], postMedia.postId),
         discoveryGuardsSql(ctx),
+        excludedVideoAuthors(ctx),
       ),
     )
     .orderBy(
@@ -300,6 +311,7 @@ async function chronologicalVideoRows(
  */
 async function localizedVideoRows(ctx: FeedEngineContext, cap: number, engagedCap: number) {
   const db = getDb();
+  const window = await readableVideoConditions(ctx);
   const eligible = db.$with('readable_videos').as(
     db
       .select({
@@ -308,7 +320,7 @@ async function localizedVideoRows(ctx: FeedEngineContext, cap: number, engagedCa
         score: engagementRankSql(posts).as('video_score'),
       })
       .from(posts)
-      .where(and(boundedVideoConditions(ctx), excludedVideoAuthors(ctx))),
+      .where(window),
   );
   const chrono = [sql`${eligible.createdAt} desc nulls last`, desc(eligible.id)];
   const ids = unionAll(
@@ -797,11 +809,12 @@ export const videoAffinitySource: SourceModule = {
               arrayOverlaps(posts.hashtags, names),
             )
           : referenceMatch;
+        const window = await readableVideoConditions(ctx);
         const rows = await withStatementTimeout(VIDEO_AFFINITY_STATEMENT_BUDGET_MS, (tx) =>
           tx
             .select()
             .from(posts)
-            .where(and(boundedVideoConditions(ctx), excludedVideoAuthors(ctx), interestMatch))
+            .where(and(window, interestMatch))
             .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
             .limit(sampleSize),
         );

@@ -1,3 +1,5 @@
+import { LocalTtlCache } from '../../../../utils/localTtlCache';
+import { viewerLanguageFilter } from '../../feedLanguage';
 /**
  * The Videos lanes for a reader with a declared language, and why they cannot be
  * left to one statement.
@@ -19,7 +21,7 @@
  */
 
 import { MtnConfig } from '@mention/shared-types';
-import { and, sql, type SQL } from 'drizzle-orm';
+import { and, eq, exists, sql, type SQL } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../../../../db/postgres';
 import { postMedia } from '../../../../db/schema/postContent';
 import { postEngagementRanks, posts } from '../../../../db/schema/posts';
@@ -29,6 +31,7 @@ import {
   notARepostSql,
   notCollapsedCrosspostSql,
   VIDEO_FEED_ORIENTATIONS,
+  videoDurationFloor,
 } from '../../../../utils/feedQueryBuilder';
 import { discoverySafeSql } from '../../feedSafety';
 import { logger } from '../../../../utils/logger';
@@ -60,8 +63,13 @@ export function forgetSlowVideoScans(): void {
  * by primary key. Apply the seen predicate before the limit to advance the window.
  */
 export function newestVideoWindowSql(ctx: FeedEngineContext, limit = VIDEO_WINDOW_MEDIA_ROWS): SQL {
-  const newest = getDb()
-    .select({ postId: postMedia.postId })
+  const newest = recentMedia(ctx, limit).as('recent_media');
+  return sql`${posts.id} = any(array(select ${newest.postId} from ${newest}))`;
+}
+
+function recentMedia(ctx: FeedEngineContext, limit: number) {
+  return getDb()
+    .select({ postId: postMedia.postId, createdAt: postMedia.postCreatedAt })
     .from(postMedia)
     .where(
       and(
@@ -77,8 +85,89 @@ export function newestVideoWindowSql(ctx: FeedEngineContext, limit = VIDEO_WINDO
       sql`${postMedia.postId} desc nulls last`,
     )
     .limit(limit);
+}
 
-  return sql`${posts.id} = any(array(${newest}))`;
+// The expensive part shared by Videos and its affinity lane is reading
+// the post language of each of the newest 5000 media rows. Keep public
+// identifiers and base languages only. Preserve duplicate media slots
+// until after applying the viewer's seen set, just like the index scan.
+type VideoHint = { id: string | null; languages: string[] | null; translated: string[] | null };
+const inventory = new LocalTtlCache<VideoHint[] | null>({
+  maxEntries: 4,
+  ttlMs: 60000,
+  negativeTtlMs: 5000,
+});
+const overflow = 1000;
+
+async function recentInventory(ctx: FeedEngineContext) {
+  const orientation = ctx.videoFilters?.orientation ?? MtnConfig.videosFeed.defaultOrientation;
+  const minDurationSec = videoDurationFloor(ctx.videoFilters?.minDurationSec);
+  return inventory.getOrLoad(
+    JSON.stringify([orientation, minDurationSec]),
+    async () => {
+      const media = recentMedia(
+        { videoFilters: { orientation, minDurationSec } },
+        VIDEO_WINDOW_MEDIA_ROWS + overflow,
+      ).as('video_inventory');
+      return getDb()
+        .select({
+          id: posts.id,
+          languages: posts.classificationLanguages,
+          translated: posts.translatedLanguages,
+        })
+        .from(media)
+        .leftJoin(
+          posts,
+          and(
+            eq(posts.id, media.postId),
+            FeedQueryBuilder.videoPostConditions(),
+            discoverySafeSql(),
+          ),
+        )
+        .orderBy(sql`${media.createdAt} desc nulls last`, sql`${media.postId} desc nulls last`);
+    },
+    (error) => {
+      logger.debug('[videos] inventory unavailable', { error });
+      return null;
+    },
+  );
+}
+
+/** Only a lookup hint. Every caller still checks current publication,
+ * sensitivity, language, exclusions and ranking time. Recheck the media
+ * itself too: a once playable video can be removed or withheld. */
+export async function videoWindowHint(ctx: FeedEngineContext): Promise<SQL> {
+  const languages = viewerLanguageFilter(ctx.viewerBaseLanguages);
+  if (!languages) return newestVideoWindowSql(ctx);
+  const rows = await recentInventory(ctx);
+  if (!rows) return newestVideoWindowSql(ctx);
+  const seen = new Set(ctx.seenPostIds);
+  const ids = new Set<string>();
+  let slots = 0;
+  for (const row of rows) {
+    if (row.id && seen.has(row.id)) continue;
+    if (
+      row.id &&
+      languages.some((lang) => row.languages?.includes(lang) || row.translated?.includes(lang))
+    )
+      ids.add(row.id);
+    if (++slots === VIDEO_WINDOW_MEDIA_ROWS) break;
+  }
+  if (slots < VIDEO_WINDOW_MEDIA_ROWS && rows.length === VIDEO_WINDOW_MEDIA_ROWS + overflow)
+    return newestVideoWindowSql(ctx);
+  // Refresh the leading edge for new uploads, language changes and
+  // translations. A sparse reader can still use the full chronological scan.
+  const head = recentMedia(ctx, 128).as('fresh_videos');
+  const current = getDb()
+    .select({ id: postMedia.postId })
+    .from(postMedia)
+    .where(
+      and(eq(postMedia.postId, posts.id), FeedQueryBuilder.videoMediaConditions(ctx.videoFilters)),
+    );
+  return and(
+    sql`${posts.id} = any(array(select ${head.postId} from ${head}) || ${sql.param([...ids])}::text[])`,
+    exists(current),
+  ) as SQL;
 }
 
 /** A read-only transaction whose statements all see the snapshot of its first. */

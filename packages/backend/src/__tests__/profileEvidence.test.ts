@@ -60,3 +60,12 @@ it('does not buy authority by stuffing a promotional bio and still allows a norm
   ).toBe(0);
   expect(profileEvidence('Scientist https://university.example.com', 'science')).toBeGreaterThan(0);
 });
+
+it('recognizes sports desks and specific coaching expertise', () => {
+  expect(profileEvidence('Periodista deportivo', 'sports')).toBeGreaterThan(
+    profileEvidence('Periodista', 'sports'),
+  );
+  expect(profileEvidence('Entrenadora de baloncesto', 'basketball')).toBeGreaterThan(
+    profileEvidence('Entrenadora de fútbol', 'basketball'),
+  );
+});

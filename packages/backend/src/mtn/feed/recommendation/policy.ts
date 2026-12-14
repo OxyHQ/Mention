@@ -1,3 +1,4 @@
+import { readTopics } from './interests';
 /**
  * Which pages the recommendation rules apply to, and how a candidate is read for
  * page variety. The engine asks here; the rules themselves live beside it.
@@ -69,6 +70,10 @@ export function varietyUnitOf(
     if (post.oxyUserId) authors.set(post.oxyUserId, (authors.get(post.oxyUserId) ?? 0) + 1);
   }
   const classification = anchor.postClassification;
+  const exempt = chosen(anchor);
+  // A signed-out or new reader has no interest weights to populate the
+  // derived topics. The variety cap still needs the subject of a legacy post.
+  const subjects = exempt ? classification?.topics : readTopics(anchor);
   const text = anchor._recommendationText ?? getPrimaryVariant(anchor.content ?? {})?.text ?? '';
   // Local stories can dominate before a global batch picks them up.
   // A repeated multiword name is a spacing hint, never a stored merge.
@@ -82,8 +87,8 @@ export function varietyUnitOf(
     authors,
     text,
     story,
-    topic: varietyTopic(anchor._recommendationTopics ?? classification?.topics),
-    exempt: chosen(anchor),
+    topic: subjects?.includes('politics') ? 'politics' : varietyTopic(subjects),
+    exempt,
   };
 }
 

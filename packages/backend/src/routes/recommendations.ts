@@ -1,3 +1,6 @@
+import { requestLanguageCandidates } from '../utils/viewerLanguage';
+import { topicName } from '../services/topics/topicNames';
+import { isTopicSlug } from '../services/moderation/contentClassification/taxonomy';
 import express, { type Response } from 'express';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import {
@@ -80,10 +83,12 @@ router.get('/', async (req: AuthRequest, res: Response) => {
     const limit = queryInt(req.query.limit);
     const offset = parseOffset(req.query);
     const excludeTypes = parseExcludeTypes(req.query.excludeTypes);
-    const topic = queryString(req.query.topic)?.trim().toLowerCase();
+    const raw = queryString(req.query.topic)?.trim().toLowerCase();
+    const canonical = raw && topicName(raw);
+    const topic = canonical && isTopicSlug(canonical) ? canonical : raw;
     if (
       req.query.topic !== undefined &&
-      (!viewerId || !topic || topic.length > 128 || topic === 'friends-and-family')
+      (!viewerId || !topic || !raw || raw.length > 128 || topic === 'friends-and-family')
     ) {
       return res.status(400).json({ error: 'invalid_recommendation_topic' });
     }
@@ -95,7 +100,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       limit,
       offset,
       excludeTypes,
-      ...(topic ? { topic } : {}),
+      ...(topic ? { topic, requestLanguages: requestLanguageCandidates(req) } : {}),
     });
 
     return res.json(result);

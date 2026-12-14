@@ -1533,6 +1533,7 @@ export async function findActorsWithOutboxByUris(
 /** An actor the bounded historical backfill may advance, with its current progress. */
 export interface OutboxBackfillCandidate extends OutboxSyncActorRef {
   id: string;
+  profile?: { summary: string; type: string };
   outboxBackfill: FederatedOutboxBackfillState;
 }
 
@@ -1564,6 +1565,7 @@ export async function findOutboxBackfillCandidates(
     .from(federatedActors)
     .where(
       and(
+        eq(federatedActors.suspended, false),
         isNotNull(federatedActors.outboxUrl),
         isNotNull(federatedActors.oxyUserId),
         or(
@@ -1580,6 +1582,7 @@ export async function findOutboxBackfillCandidates(
     .orderBy(
       sql`${federatedActors.outboxBackfillLastRunAt} asc nulls first`,
       asc(federatedActors.updatedAt),
+      asc(federatedActors.id),
     )
     .limit(limit);
 
@@ -1589,6 +1592,9 @@ export async function findOutboxBackfillCandidates(
       : [
           {
             id: row.id,
+            profile: row.summary
+              ? { summary: row.summary.slice(0, 1000), type: row.type }
+              : undefined,
             uri: row.uri,
             acct: row.acct,
             outboxUrl: row.outboxUrl,

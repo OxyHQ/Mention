@@ -53,6 +53,7 @@ vi.mock('../../db/posts/postRepository', async (importOriginal) => {
 
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
+import { postMedia } from '../../db/schema/postContent';
 import { insertPostRecord } from '../../db/posts/postRepository';
 import {
   popularVideosSource,
@@ -255,6 +256,36 @@ describe('the videos sources for a reader with a language', () => {
     const page = await videosSource.gather(reader(), { includeTrending: true }, 6);
     expect(mine(page)).toEqual([...recent.slice(0, 5), older]);
     expect(budget.assemblies).toBe(1);
+  });
+
+  it('rechecks the media, language, privacy, seen and blocked authors of a shared window', async () => {
+    const ok = await seed('es', 10, 1, { orientation: 'landscape' });
+    const blocked = await seed('es', 11, 80, { author: 'excluded', orientation: 'landscape' });
+    const seen = await seed('es', 12, 70, { orientation: 'landscape' });
+    const removed = await seed('es', 13, 99, { orientation: 'landscape' });
+    const changed = await seed('es', 14, 98, { orientation: 'landscape' });
+    const hidden = await seed('es', 15, 97, { orientation: 'landscape' });
+    const fetch = async (extra: Partial<FeedEngineContext> = {}) =>
+      mine(
+        await videosSource.gather(
+          reader({ videoFilters: { orientation: 'landscape' }, ...extra }),
+          { includeTrending: true },
+          10,
+        ),
+      );
+    expect(await fetch()).toContain(removed);
+    await getDb().delete(postMedia).where(eq(postMedia.postId, removed));
+    await getDb()
+      .update(posts)
+      .set({ classificationLanguages: ['en'] })
+      .where(eq(posts.id, changed));
+    await getDb()
+      .update(posts)
+      .set({ visibility: PostVisibility.FOLLOWERS_ONLY })
+      .where(eq(posts.id, hidden));
+    expect(await fetch({ excludedAuthorIds: ['excluded'], seenPostIds: [seen] })).toEqual([ok]);
+    expect(await fetch()).toEqual([seen, blocked, ok]);
+    expect(await fetch({ viewerBaseLanguages: ['en'] })).toEqual([changed]);
   });
 
   it('picks up a declared topic before there is any viewing history', async () => {

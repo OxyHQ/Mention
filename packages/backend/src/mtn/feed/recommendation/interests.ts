@@ -34,7 +34,7 @@ export function wantsPolitics(topics: readonly string[]): boolean {
 // Old imports may be unclassified, classified only through refs or filed
 // as generic news. Reuse text already loaded for screening. The reader's
 // preferences never modify the persisted classification.
-function readTopics(post: CandidatePost, view = post): string[] {
+export function readTopics(post: CandidatePost, view = post): string[] {
   post._recommendationTopics ??= postSubjects(post, view, false);
   return post._recommendationTopics;
 }

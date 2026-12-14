@@ -1,3 +1,4 @@
+import type { RequestLanguages } from '../../utils/viewerLanguage';
 /**
  * RecommendationService — Mention's `/recommendations` business logic.
  *
@@ -72,6 +73,7 @@ const NEWEST_CACHE_PREFIX = 'rec:newest:v1:';
 export interface GetRecommendationsInput {
   /** One short, non-paginated set of topic chips for the welcome. */
   topic?: string;
+  requestLanguages?: RequestLanguages;
   /** Viewer's Oxy user id, or undefined when logged out. */
   viewerId?: string;
   /**
@@ -371,6 +373,7 @@ export class RecommendationService {
       ? await this.affinityService.getContentCandidates(viewerId ?? '', {
           ...options,
           topic: input.topic,
+          requestLanguages: input.requestLanguages,
         })
       : undefined;
     if (authors?.length === 0) return toOffsetPage([], 0, limit, 0);

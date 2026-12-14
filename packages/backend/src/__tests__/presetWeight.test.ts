@@ -1,3 +1,4 @@
+import { varietyUnitOf } from '../mtn/feed/recommendation/policy';
 import { expect, it } from 'vitest';
 import { presetWeight, readerInterests } from '../mtn/feed/recommendation/interests';
 import { varietyTopic } from '../services/moderation/contentClassification/topicHierarchy';
@@ -136,4 +137,33 @@ it('considers the headline and recognized concepts on personalized video and med
   expect(
     readerInterests('videos', { ...reader, videoFilters: { relatedTo: 'watch' } }),
   ).toBeUndefined();
+});
+
+it('uses the body on anonymous pages and separates electoral appeals from sporting matches', () => {
+  const policy = readerInterests('for_you', reader);
+  for (const body of [
+    'Este domingo vota al partido de tu ciudad',
+    'Comparecencia de la junta electoral',
+    'Rueda de prensa de Javier Milei',
+    'Debate sobre el proyecto de ley',
+  ]) {
+    const item = { ...post(0, 0), _recommendationText: body };
+    expect(varietyUnitOf([item], item, () => false).topic).toBe('politics');
+    expect(policy?.excludes(item)).toBe(true);
+  }
+  for (const body of [
+    'Gol en el descuento en LaLiga',
+    'Esta noche Euroliga',
+    'Duelo de tenistas en Roland Garros',
+  ]) {
+    const item = { ...post(0, 0), _recommendationText: body };
+    expect(varietyUnitOf([item], item, () => false).topic).toBe('sports');
+    expect(policy?.excludes(item)).toBe(false);
+  }
+  expect(
+    policy?.excludes({
+      ...post(0, 0),
+      _recommendationText: 'El partido se suspendió. Vota tu canción favorita.',
+    }),
+  ).toBe(false);
 });

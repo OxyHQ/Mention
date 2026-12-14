@@ -1,3 +1,11 @@
+import { toBaseLanguages } from '@mention/shared-types';
+import { recentCoverage } from '../accounts/publicCoverage';
+import { topicName } from '../topics/topicNames';
+import {
+  type RequestLanguages,
+  languageLadder,
+  loadViewerLanguages,
+} from '../../utils/viewerLanguage';
 /**
  * ContentAffinityService — Phase-2 (increment 1) of the recommendation engine.
  *
@@ -167,6 +175,7 @@ export interface GetContentCandidatesOptions {
   privacy?: { viewerId: string; excludedIds: readonly string[] };
   /** Limit to authors repeatedly covering this explicit topic, independent of history. */
   topic?: string;
+  requestLanguages?: RequestLanguages;
   /** Max candidates to return (clamped to [1, MAX_CONTENT_CANDIDATE_LIMIT]). */
   limit?: number;
   /** Authenticated per-request client for Oxy-owned privacy and graph reads. */
@@ -177,6 +186,14 @@ export interface GetContentCandidatesOptions {
 interface AuthorAccumulator {
   weight: number;
   reasons: Set<string>;
+}
+
+// Prefer recurring publication in the reader's own languages ahead
+// of activity tie breaks. Never substitute language for topic evidence.
+function languageLift(preferred: string[], published?: string[]) {
+  if (!published?.length) return 0;
+  const rank = preferred.findIndex((language) => published.includes(language));
+  return rank === 0 ? 1 : rank > 0 ? 0.5 : 0;
 }
 
 function coverageTerms(topic: string, hidden: Set<string>) {
@@ -292,11 +309,12 @@ export class ContentAffinityService {
           this.computeEngagementAffinity(viewerId, since),
           this.computePreferredAuthorAffinity(behavior),
         ];
-    const [relationExcluded, sources] = await Promise.all([
+    const [relationExcluded, sources, locales] = await Promise.all([
       opts.privacy?.viewerId === viewerId
         ? opts.privacy.excludedIds
         : this.resolveExcludeIds(viewerId, opts.oxyClient),
       Promise.all(signals),
+      opts.topic && opts.requestLanguages ? loadViewerLanguages(viewerId, opts.oxyClient) : [],
     ]);
 
     // The full exclusion set = relation models (block/mute/restrict + self) PLUS
@@ -327,10 +345,14 @@ export class ContentAffinityService {
     // candidates get a small bounded boost, and small creators stay ~neutral.
     // Oxy already ranks profiles for reach. Topic chips need subject evidence
     // instead of another remote follower-count lookup.
-    const [quality] = await Promise.all([
+    const languages = opts.topic
+      ? toBaseLanguages(languageLadder(opts.requestLanguages, locales))
+      : [];
+    const [quality, coverage] = await Promise.all([
       config.quality.signals === 'enforce' && merged.size
         ? loadQualityEvidence('recommendation', { authorIds: [...merged.keys()], postIds: [] })
         : undefined,
+      languages.length ? recentCoverage([...merged.keys()]) : undefined,
       opts.topic ? this.weighRemoteProfiles(opts.topic, merged) : this.applyAuthorityBlend(merged),
     ]);
 
@@ -342,7 +364,9 @@ export class ContentAffinityService {
         );
         return {
           userId,
-          weight: acc.weight * qualityWeight,
+          weight:
+            (acc.weight + languageLift(languages, coverage?.get(userId)?.languages)) *
+            qualityWeight,
           reasons: Array.from(acc.reasons).sort(),
           ...(opts.topic && qualityWeight !== 1 ? { qualityWeight } : {}),
         };
@@ -377,7 +401,10 @@ export class ContentAffinityService {
   private collectHiddenTopics(behavior: UserBehaviorRecord | null): Set<string> {
     const set = new Set<string>();
     for (const t of behavior?.hiddenTopics ?? []) {
-      if (typeof t === 'string' && t.length > 0) set.add(t.toLowerCase());
+      if (typeof t === 'string' && t.length > 0) {
+        set.add(t.toLowerCase());
+        set.add(topicName(t));
+      }
     }
     return set;
   }
