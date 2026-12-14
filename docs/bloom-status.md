@@ -415,7 +415,7 @@ Avisos:
 | `/camera` (cámara de posts)                                      | 🟡     | Abre la cámara del sistema, no un visor propio. En la web lleva a `/write`.                                                                                                                                                                                                                                                                                                 |
 | Navegador dentro de la app                                       | ✅     | Custom Tab (`Links.kt` de Bloom) solo para http(s). Los esquemas que ejecutan o leen algo (`javascript:`, `data:`, `file:`, `content:`, `intent:`…) no abren nada, en Android y en la web, como la original. `mailto:`, `tel:`, `sms:`, `geo:` y los esquemas de apps (como Allo) siguen yendo al sistema; la original rechazaba también estos últimos en enlaces de posts. |
 | App Links (mention.org, beta.mention.org)                        | ✅     | [`5eb267535`](https://github.com/OxyHQ/Mention/commit/5eb267535). Play firma `org.mention.app` con la clave del ecosistema (`B8:AB:37…:A5:8D`, Play Console, 2026-12-11), la que ya lista assetlinks.json: `ANDROID_APP_SIGNING_SHA256` no hace falta.                                                                                                                      |
-| Push                                                             | 🟡     | Ver Actividad. El código está; falta Firebase para `org.mention.app`: `google-services.json` solo tiene `earth.mention.app`.                                                                                                                                                                                                                                                |
+| Push                                                             | 🟡     | Ver Actividad. Firebase `oxy-apps` con `org.mention.app` (#2930); credencial compartida en SSM.                                                                                                                                                                                                                                                                             |
 | Build en Play                                                    | 🟡     | 2.3.0 (versionCode 2003000). `android-release.yml` pasa `checkout-path` al builder de oxy, que monta Bloom, oxy, Gemies y Allo como el árbol del dueño y compila el motor de Allo (arm64-v8a, armeabi-v7a, x86_64). Con pista `none` deja el AAB y los APK como artefacto del run; aún no ha subido nada a Play.                                                            |
 
 ### iOS — ❌
@@ -557,13 +557,19 @@ versión rebasada sobre `bloom` lista en la rama local `backend-video-signals-bl
      (un push que toca la app o el cron diario, con la versión calculada; ver la cabecera del workflow).
 5. **Push.** El código está (el módulo `Notifications` de Bloom y `ActivityPush` en la app). Lo que tienes que
    preparar tú:
-   - en Firebase (el proyecto `mention-a7a53`), dos apps Android, `org.mention.app` y `org.mention.app.dev`, y
-     bajar el `google-services.json` del proyecto (trae todas sus apps) a la raíz del repo, en lugar del actual,
-     que solo tiene `earth.mention.app`. `bloom.json` (`app.googleServices`) ya lo lee; FCM no necesita huellas SHA;
+   - el proyecto `mention-a7a53` era de una cuenta que ya no existe (Mention#2930: la app de Play se compiló sin Firebase
+     y no recibía ningún push). Hecho: UN proyecto de Firebase para todas las apps de Oxy, `oxy-apps`, con las apps
+     Android `org.mention.app` y `org.mention.app.dev`; su `google-services.json` está en la raíz del repo. El proyecto tiene registradas también las demás apps de Oxy
+     (Gemies, Allo, Peable y Orbit, FAIRWallet, y las Expo: Commons, Alia, Syra, Clarity, Nilo, Noted, Atlas, Authenticator,
+     CrowdSource, Dropsea, Move, GoWay, Homiio, Inbox, Vibbr, Willo y Willo Frame); el push de las apps Expo aún no apunta a él. `bloom.json`
+     (`app.googleServices`) ya lo lee; FCM no necesita huellas SHA. Un build release o `--store` sin cliente para su id
+     lo dice con un aviso de Bloom;
    - para iOS, la app `org.mention.app` en Firebase y una clave APNs (.p8) de Apple subida a Firebase;
-   - una cuenta de servicio de Firebase con permiso de Cloud Messaging: su JSON en base64 en el secreto
-     `FIREBASE_SERVICE_ACCOUNT_BASE64` del backend (SSM y `deploy-aws.yml`), que ya lee y usa para enviar
-     (`utils/push.ts`, solo tokens `fcm`); comprueba si en producción ya está puesto;
+   - la cuenta de servicio de ese proyecto (permiso de Cloud Messaging), en base64, vive en SSM
+     `/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64`, compartida con Allo (el deploy de Allo la siembra una vez desde su
+     secreto de repo; rotarla es `aws ssm put-parameter --overwrite` del dueño); `deploy-aws.yml` y
+     `deploy-backend-config.yml` la pasan al backend como `FIREBASE_SERVICE_ACCOUNT_BASE64` (`utils/push.ts`, solo
+     tokens `fcm`). Sin ella, producción escribe "PUSH IS OFF IN PRODUCTION" al arrancar;
    - decidir si las cuentas de `earth.mention.app` (la app Expo) siguen recibiendo push durante el cambio.
 6. **iOS.**
    - `APPLE_TEAM_ID` (Universal Links).
