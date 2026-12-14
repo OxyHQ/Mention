@@ -21,7 +21,6 @@ struct WatchDownload: View {
   let path: String
   let reader: String
   @Environment(\.profileClient) private var client
-  @Environment(\.openURL) private var openURL
   @State private var permitted = false
   @State private var pending = false
 
@@ -37,11 +36,11 @@ struct WatchDownload: View {
     let result = try? await client.send(.get, path).json()
     pending = false
     guard MentionSession.shared.accountId == reader else { return }
-    if let link = result?["url"]?.string, let url = watchDownloadURL(link) {
-      openURL(url)
-    } else {
+    // Redeem the attachment in place. After awaiting the ticket, a new tab can be blocked.
+    guard let link = result?["url"]?.string, let url = watchDownloadURL(link), Browser.open(url, target: .sameTab) else {
       toast(String(localized: "videos.downloadFailed", defaultValue: "Couldn’t download this video."), type: "error", id: "watch-download")
       await check()
+      return
     }
   }
 
