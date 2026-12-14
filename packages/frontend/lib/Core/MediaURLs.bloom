@@ -79,6 +79,26 @@ public func avatarImageURL(_ ref: String?) -> String? {
   return oxyImageURL(r, variant: avatarVariant)
 }
 
+/// What a person's avatar is drawn from, the same on every surface that shows them (a profile's header, a post's author, the
+/// hover card, a list's row, Activity, Jobs…): Bloom's `Avatar(face.source ?? "", { name: face.name })`. The picture is
+/// `avatarImageURL`'s; without one the disc is the initial of `name`, so a person with no picture is their letter everywhere and
+/// a person with one is never a letter anywhere.
+public struct PersonFace: Equatable {
+  /// The picture's address (`avatarImageURL`), none when the person has no picture.
+  public var source: String? = none
+  /// What the letter is drawn from when there is no picture: the name the surface shows, else the handle.
+  public var name: String = ""
+}
+
+/// A person's `PersonFace` from their `avatar` (an Oxy file id, or an address: an already resolved one is kept as it is), the
+/// name the surface shows them by and their handle (without its `@`), which names the letter when they have no name.
+public func personFace(avatar: String?, name: String?, handle: String?) -> PersonFace {
+  let named = (name ?? "").trimmingStart().trimmingEnd()
+  var at = (handle ?? "").trimmingStart().trimmingEnd()
+  if at.hasPrefix("@") { at = String(at.dropFirst()) }
+  return PersonFace(source: avatarImageURL(avatar), name: named.isEmpty ? at : named)
+}
+
 /// A person's picture at full size, what the media viewer opens over `avatarImageURL`'s.
 public func avatarZoomURL(_ ref: String?) -> String? {
   guard let r = ref else { return none }

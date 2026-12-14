@@ -58,7 +58,7 @@ struct JobEmployerPickerDialog: View {
         } else {
           for account in accounts {
             HStack(alignment: .center, spacing: .md) {
-              Avatar(account.avatar).size(.lg)
+              Avatar(account.face.source ?? "", { name: account.face.name }).size(.lg)
               JobRow(
                 title: displayNameOrHandle(account.name.isEmpty ? none : account.name, "@\(account.username)"),
                 subtitle: "@\(account.username) · \(account.kind)",
@@ -139,7 +139,7 @@ struct JobCreateForm: View {
         : String(localized: "jobs.create.selectEmployer", defaultValue: "Select an organization or project"))
     HStack(alignment: .center, spacing: .none) {
       if let chosen = employer {
-        Avatar(chosen.avatar).size(.lg).padding(.leading, .lg)
+        Avatar(chosen.face.source ?? "", { name: chosen.face.name }).size(.lg).padding(.leading, .lg)
       }
       JobRow(title: title, subtitle: subtitle, onPress: { picking = true }).grow()
     }

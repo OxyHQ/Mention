@@ -1,0 +1,58 @@
+// One person, one avatar: a profile's header and the person's posts hand Bloom's `Avatar` the same `PersonFace`. @test has no
+// picture; its header drew the letter of its name while its posts, which gave `Avatar` no name, drew Bloom's default avatar
+// (a picture on Android, an empty disc on the web), so the posts looked as if they had the picture the header lacked.
+
+import Core
+import MentionTypes
+import Post
+import Profile
+
+/// The account as `GET /profile/by-handle` answers it.
+func faceProfile(avatar: String?, displayName: String?) -> ProfileUser {
+  let picture = avatar.map { "\"\($0)\"" } ?? "null"
+  let name = displayName.map { "{\"displayName\": \"\($0)\"}" } ?? "{}"
+  return try! JSON.decode(
+    ProfileUser.self,
+    from: "{\"id\": \"u1\", \"username\": \"test\", \"name\": \(name), \"avatar\": \(picture)}",
+  )
+}
+
+/// The same account as a post's author (`GET /feed/mtn`'s `post.user`).
+func facePost(avatar: String?, displayName: String?) -> HydratedPost {
+  let picture = avatar.map { "\"\($0)\"" } ?? "null"
+  let name = displayName.map { "{\"displayName\": \"\($0)\"}" } ?? "{}"
+  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": false, \"isReposted\": false, \"isSaved\": false"
+  return try! JSON.decode(
+    HydratedPost.self,
+    from: """
+    {"id": "p1", "content": {"text": "hi"}, "attachments": {}, "authors": [],
+    "user": {"id": "u1", "username": "test", "name": \(name), "avatar": \(picture), "kind": "personal"},
+    "engagement": {"likes": 0, "reposts": 0, "replies": 0, "saves": 0, "quotes": 0},
+    "viewerState": {\(state)}, "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
+    "metadata": {"visibility": "public", "createdAt": "2026-12-12T12:32:00.000Z", "updatedAt": "2026-12-12T12:32:00.000Z"}}
+    """,
+  )
+}
+
+/// The face a post row draws its author with.
+func postRowFace(_ post: HydratedPost) -> PersonFace {
+  itemAuthor(post.user).face
+}
+
+test("a profile's header and its posts draw the same picture") {
+  let file = "01a22b57-a76b-7f13-943c-d4aed2690c38"
+  let header = profileFace(faceProfile(avatar: file, displayName: "Nate"))
+  #expect(header.source == "https://cloud.oxy.so/\(file)?variant=thumb")
+  #expect(postRowFace(facePost(avatar: file, displayName: "Nate")) == header)
+}
+
+test("an account with no picture is the same letter in its header and its posts, and only then a letter") {
+  let header = profileFace(faceProfile(avatar: none, displayName: none))
+  #expect(header.source == none)
+  #expect(header.name == "test")
+  #expect(postRowFace(facePost(avatar: none, displayName: none)) == header)
+  let named = profileFace(faceProfile(avatar: none, displayName: "Test Account"))
+  #expect(postRowFace(facePost(avatar: none, displayName: "Test Account")) == named)
+  // With a picture there is a source, so Bloom's Avatar draws it and never the letter.
+  #expect(profileFace(faceProfile(avatar: "abc", displayName: none)).source != none)
+}

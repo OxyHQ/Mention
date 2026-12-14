@@ -42,7 +42,11 @@ public struct JobDetailSkeleton: View {
 public struct JobEmployerProfile: Equatable {
   public var username: String = ""
   public var name: String = ""
+  /// An Oxy file id or an address, as Oxy holds it.
   public var avatar: String? = none
+
+  /// The employer's avatar as every surface draws it (`PersonFace`).
+  public var face: PersonFace { personFace(avatar: avatar, name: name, handle: username) }
 }
 
 /// Oxy's `GET /users/:id`, read as the reader; none when it fails.
@@ -133,7 +137,7 @@ public struct JobDetailScreen: View {
       }
       Text(shown.title).font("2xl").weight(.bold).foregroundStyle(.foreground).padding(.top, .sm)
       HStack(alignment: .center, spacing: .sm) {
-        Avatar(employer?.avatar).size(jobSizes.avatarSize.employer)
+        Avatar(employer?.face.source ?? "", { name: employer?.face.name ?? employerName(shown) }).size(jobSizes.avatarSize.employer)
         Text(employerName(shown))
         .font(.body)
         .weight(.semibold)

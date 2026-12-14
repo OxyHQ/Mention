@@ -26,3 +26,25 @@ test("the media viewer opens the same picture at full size") {
   #expect(avatarZoomURL("abc") == "https://cloud.oxy.so/abc?variant=w2048")
   #expect(avatarZoomURL("https://files.example/a.png") == "https://files.example/a.png")
 }
+
+// A person's face (`personFace`) is what every surface hands Bloom's `Avatar`: @test, who has no picture, was a letter in the
+// profile's header and Bloom's default avatar in their posts, because the post rows gave `Avatar` no name.
+
+test("a person with a picture is drawn from it, at the one avatar rendition") {
+  let face = personFace(avatar: "01a2694b-7d9b-7650-8c8b-418ba5995438", name: "Nate", handle: "nate")
+  #expect(face.source == "https://cloud.oxy.so/01a2694b-7d9b-7650-8c8b-418ba5995438?variant=thumb")
+  #expect(face.name == "Nate")
+  // An address a surface already resolved is the same face as the id it came from.
+  #expect(personFace(avatar: face.source, name: "Nate", handle: "nate") == face)
+}
+
+test("a person with no picture is the letter of their name, else of their handle") {
+  let named = personFace(avatar: none, name: "Ada", handle: "ada")
+  #expect(named.source == none)
+  #expect(named.name == "Ada")
+  let unnamed = personFace(avatar: "", name: "  ", handle: "test")
+  #expect(unnamed.source == none)
+  #expect(unnamed.name == "test")
+  // The handle as a name line shows it (`@test`) still gives its letter, never the `@`.
+  #expect(personFace(avatar: none, name: none, handle: "@test").name == "test")
+}
