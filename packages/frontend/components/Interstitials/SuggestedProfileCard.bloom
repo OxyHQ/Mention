@@ -1,8 +1,8 @@
 // The person tile (`components/SuggestedProfileCard.bloom`): one suggested account as a vertical card,
 // avatar on top, name and handle, two lines of bio, a full-width Follow button: the card X and Instagram
 // put in their "Who to follow" rows, which the feed's suggestion carousels draw. Lists of people keep
-// MentionCards' `ProfileCard` row. The Follow button and the accessory are siblings of the pressable
-// region, never inside it, so a press on either does not open the profile.
+// MentionCards' `ProfileCard` row. The whole tile opens the profile; a press on its Follow button or its accessory is
+// that control's alone (Bloom's nested-press rule), busy or not.
 // The Follow button is Oxy's (`OxyFollowButton`, oxy's services package, as the original's `FollowButton`), stretched
 // across the tile.
 
@@ -95,8 +95,6 @@ public struct SuggestedProfileCard: View {
       }
       .align(.center)
       .flex("1")
-      .role(onPress != none ? .link : .none)
-      .onPress { if let onPress { onPress() } }
       OxyFollowButton(
         account: MentionSession.shared.account,
         userId: profile.id,
@@ -108,6 +106,8 @@ public struct SuggestedProfileCard: View {
     }
     .padding(.all, .md)
     .frame(maxWidth: .full, maxHeight: .full)
+    .role(onPress != none ? .link : .none)
+    .onPress(onPress)
     if let accessory { accessory }
     }
     .background(.card)
