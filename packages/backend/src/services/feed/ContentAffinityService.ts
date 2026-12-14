@@ -4,6 +4,7 @@ import { isTopicSlug } from '../moderation/contentClassification/taxonomy';
 import { notARepostSql, notCollapsedCrosspostSql } from '../../utils/feedQueryBuilder';
 import { recentCoverage } from '../accounts/publicCoverage';
 import { topicName } from '../topics/topicNames';
+import { isExcludedUserTopic, withoutExcludedUserTopics } from '../topics/excludedUserTopics';
 import {
   type RequestLanguages,
   languageLadder,
@@ -457,7 +458,7 @@ export class ContentAffinityService {
    */
   private collectHiddenTopics(behavior: UserBehaviorRecord | null): Set<string> {
     const set = new Set<string>();
-    for (const t of behavior?.hiddenTopics ?? []) {
+    for (const t of withoutExcludedUserTopics(behavior?.hiddenTopics ?? [])) {
       if (typeof t === 'string' && t.length > 0) {
         set.add(t.toLowerCase());
         set.add(topicName(t));
@@ -503,7 +504,13 @@ export class ContentAffinityService {
               ? Math.max(0, Math.min(1, p.weight))
               : 0,
         }))
-        .filter((p) => p.topic.length > 0 && p.weight > 0 && !hiddenTopics.has(p.topic))
+        .filter(
+          (p) =>
+            p.topic.length > 0 &&
+            p.weight > 0 &&
+            !hiddenTopics.has(p.topic) &&
+            !isExcludedUserTopic(p.topic),
+        )
         // The model already keeps preferredTopics sorted by weight desc, but sort
         // defensively so the cap takes the genuinely strongest topics.
         .sort((a, b) => b.weight - a.weight)
@@ -810,7 +817,9 @@ export class ContentAffinityService {
         .where(and(eq(entityFollows.userId, viewerId), eq(entityFollows.entityType, 'hashtag')))
         .limit(MAX_FOLLOWED_HASHTAGS);
 
-      const tags = follows.map((row) => row.entityId).filter((tag) => tag.length > 0);
+      const tags = withoutExcludedUserTopics(
+        follows.map((row) => row.entityId).filter((tag) => tag.length > 0),
+      );
       if (tags.length === 0) return result;
 
       // One aggregation: recent public posts under any followed tag, grouped by

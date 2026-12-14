@@ -43,6 +43,7 @@ import { chronoCursorSql, chronoOrderBy } from '../../CursorBuilder';
 import { discoverySafeSql } from '../../feedSafety';
 import { selectPostIdsByEngagementRank } from '../../../../db/posts/engagementRankScan';
 import { logger } from '../../../../utils/logger';
+import { withoutExcludedUserTopics } from '../../../../services/topics/excludedUserTopics';
 import {
   excludeSeenSql,
   notARepostSql,
@@ -295,7 +296,7 @@ export const hashtagFollowsSource: SourceModule = {
         .where(
           and(eq(entityFollows.userId, ctx.currentUserId), eq(entityFollows.entityType, 'hashtag')),
         );
-      tags = rows.map((row) => row.entityId);
+      tags = withoutExcludedUserTopics(rows.map((row) => row.entityId));
     } catch (error) {
       logger.warn('[hashtagFollows source] Failed to load followed hashtags', error);
       return [];

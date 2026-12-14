@@ -85,6 +85,7 @@ import { assembleShellRecords } from '../../../db/posts/postRepository';
 import { ContentAffinityService } from '../../../services/feed/ContentAffinityService';
 import { normalizeTopicAffinityName } from '../../../services/feed/ranking/signalContext';
 import { topicName } from '../../../services/topics/topicNames';
+import { withoutExcludedTopicPreferences } from '../../../services/topics/excludedUserTopics';
 import { isTopicSlug } from '../../../services/moderation/contentClassification/taxonomy';
 import { localizedSubjectPosts } from '../localizedSubjectPosts';
 import { sensitiveExcludeSql, isSensitivePost } from '../feedSafety';
@@ -460,7 +461,7 @@ function resolvePreferredTopicKeys(params: GatherForYouCandidatesParams): {
 } {
   const selected = params.selectedTopics ?? [];
   const skipPolitical = selected.length > 0 && !wantsPolitics(selected);
-  const entries = (params.userBehavior?.preferredTopics ?? [])
+  const entries = withoutExcludedTopicPreferences(params.userBehavior?.preferredTopics ?? [])
     .filter(
       (t): t is { topic: string; topicId?: unknown; weight?: number } =>
         typeof t.topic === 'string' &&

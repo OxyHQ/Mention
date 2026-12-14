@@ -1,6 +1,6 @@
 {
-  "id": "eb9ebc57-5e74-4dd3-a538-5e3d4c8d005e",
-  "prevId": "c6d596ba-83e6-4a07-9be0-fa7c0c43ac99",
+  "id": "a039e23d-e022-4847-bfdd-0f9357a63d6c",
+  "prevId": "b3329aef-a484-4ce7-9317-7bc63b47e4dd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19804,12 +19804,6 @@
         },
         "profile_header_image": {
           "name": "profile_header_image",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "profile_header_image_dark": {
-          "name": "profile_header_image_dark",
           "type": "text",
           "primaryKey": false,
           "notNull": false

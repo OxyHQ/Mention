@@ -42,6 +42,10 @@ import {
   userBehaviorTopics,
   userBehaviors,
 } from '../schema/userProfile';
+import {
+  isExcludedUserTopic,
+  withoutExcludedUserTopics,
+} from '../../services/topics/excludedUserTopics';
 import type {
   AuthorPreference,
   RegionPreference,
@@ -76,7 +80,9 @@ function assembleRecord(
     hiddenAuthors: row.hiddenAuthors ?? [],
     mutedAuthors: row.mutedAuthors ?? [],
     blockedAuthors: row.blockedAuthors ?? [],
-    hiddenTopics: row.hiddenTopics ?? [],
+    // Excluded topics are never read back: a row written before the exclusion
+    // existed must not reach ranking while the purge migration is still to run.
+    hiddenTopics: withoutExcludedUserTopics(row.hiddenTopics ?? []),
     lastUpdated: row.lastUpdated,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -132,13 +138,15 @@ async function loadPreferences(
       },
       weight: author.weight,
     })),
-    preferredTopics: topicRows.map((topic) => ({
-      topic: topic.topic,
-      ...(topic.topicId === null ? {} : { topicId: topic.topicId }),
-      interactionCount: topic.interactionCount,
-      lastInteractionAt: topic.lastInteractionAt,
-      weight: topic.weight,
-    })),
+    preferredTopics: topicRows
+      .filter((topic) => !isExcludedUserTopic(topic.topic))
+      .map((topic) => ({
+        topic: topic.topic,
+        ...(topic.topicId === null ? {} : { topicId: topic.topicId }),
+        interactionCount: topic.interactionCount,
+        lastInteractionAt: topic.lastInteractionAt,
+        weight: topic.weight,
+      })),
     preferredRegions: regionRows.map((region) => ({
       region: region.region,
       count: region.count,
@@ -188,7 +196,7 @@ async function writeBehaviorRow(
       hiddenAuthors: behavior.hiddenAuthors,
       mutedAuthors: behavior.mutedAuthors,
       blockedAuthors: behavior.blockedAuthors,
-      hiddenTopics: behavior.hiddenTopics,
+      hiddenTopics: withoutExcludedUserTopics(behavior.hiddenTopics),
       lastUpdated: behavior.lastUpdated,
     })
     .where(eq(userBehaviors.id, behaviorId));
@@ -247,12 +255,20 @@ async function writeAuthorPreferences(
   );
 }
 
-/** Upsert every topic preference, then drop the ones the mutation removed. */
+/**
+ * Upsert every topic preference, then drop the ones the mutation removed.
+ *
+ * An excluded topic (see `excludedUserTopics`) is not written whatever the caller
+ * put in the record, and is among the rows dropped: the delete removes every row
+ * of this behaviour that is not in the kept list, so a stored one goes with the
+ * next write even though the record handed to `apply` never carried it.
+ */
 async function writeTopicPreferences(
   behaviorId: string,
-  preferences: readonly TopicPreference[],
+  allPreferences: readonly TopicPreference[],
   db: DatabaseOrTransaction,
 ): Promise<void> {
+  const preferences = allPreferences.filter((preference) => !isExcludedUserTopic(preference.topic));
   if (preferences.length > 0) {
     await db
       .insert(userBehaviorTopics)
