@@ -348,17 +348,6 @@ describe('webShell routes (integration)', () => {
     expect(explore.text).toContain('content="index,follow"');
     expect(explore.text).toContain('<h1 class="mp-title">Explore Mention</h1>');
     expect(explore.text.match(/<h1\b/g)).toHaveLength(1);
-
-    // `?hl=` names the language of any page, not only the homepage's: the document says it (the app draws the page in it), and
-    // the page keeps its own canonical, so a localized copy is never a page of its own.
-    for (const lang of ['es', 'ca']) {
-      const localized = await request(app).get(`/explore?hl=${lang}`).set('Host', host);
-      expect(localized.status).toBe(200);
-      expect(localized.text).toContain(`<html lang="${lang}">`);
-      expect(localized.text).toContain(`rel="canonical" href="${config.web.origin}/explore"`);
-    }
-    const unknown = await request(app).get('/explore?hl=xx').set('Host', host);
-    expect(unknown.text).toContain('<html lang="en">');
   });
 
   it('serves explicit crawler policy with the canonical sitemap', async () => {
@@ -2987,16 +2976,22 @@ describe('webShell document parts for the Bloom Worker', () => {
     vi.clearAllMocks();
   });
 
-  it('names the language `?hl=` asks for on any page, in the parts the Worker merges', async () => {
-    for (const [path, lang] of [
-      ['/explore?hl=es', 'es'],
-      ['/explore?hl=ca', 'ca'],
-      ['/explore?hl=xx', undefined],
-      ['/explore', undefined],
+  it('names the interface language `?hl=` explicitly asks for on any page, apart from the content language', async () => {
+    for (const [path, lang, interfaceLang] of [
+      ['/explore?hl=es', undefined, 'es'],
+      ['/explore?hl=ca', undefined, 'ca'],
+      ['/explore?hl=en', undefined, 'en'],
+      ['/explore?hl=xx', undefined, undefined],
+      ['/explore', undefined, undefined],
+      // The homepage's own variant is written in the language it is asked for: its content and its interface are both that.
+      ['/?hl=es', 'es', 'es'],
+      ['/', undefined, undefined],
     ] as const) {
       const res = await parts(path);
       expect(res.status).toBe(200);
-      expect((JSON.parse(res.text) as Parts).lang).toBe(lang);
+      const body = JSON.parse(res.text) as Parts & { interfaceLang?: string };
+      expect(body.lang).toBe(lang);
+      expect(body.interfaceLang).toBe(interfaceLang);
     }
   });
 

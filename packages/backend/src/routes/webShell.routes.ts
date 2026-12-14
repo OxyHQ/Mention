@@ -64,7 +64,7 @@ import {
   mapHomepageOg,
   mapPostOg,
   mapProfileOg,
-  requestedPageLanguage,
+  requestedInterfaceLanguage,
   renderShellWithOg,
   buildDocumentHeadHtml,
   buildShellBootstrapHtml,
@@ -894,12 +894,18 @@ async function serveShell(
   cacheControl: string = ENTITY_PREVIEW_CACHE,
   layer: FirstFrame | null = null,
 ): Promise<void> {
-  const framed = status === 200 ? withFrameFacts(card, layer) : card;
-  // `?hl=es|ca` on any page: the document says the language the app draws it in (`requestedPageLanguage`).
-  const requested = requestedPageLanguage(res.req.query.hl);
-  const og = requested && framed ? { ...framed, lang: requested } : framed;
+  const og = status === 200 ? withFrameFacts(card, layer) : card;
   if (wantsDocumentParts(res.req)) {
-    serveDocumentParts(res, og, status, bootstrap, cacheControl, layer, requested);
+    // `?hl=es|ca|en` on any page: the interface language the reader asked for, apart from the page's content language (`og.lang`).
+    serveDocumentParts(
+      res,
+      og,
+      status,
+      bootstrap,
+      cacheControl,
+      layer,
+      requestedInterfaceLanguage(res.req.query.hl),
+    );
     return;
   }
   const shell = (await getShell()) ?? FALLBACK_SHELL;
@@ -944,7 +950,7 @@ function serveDocumentParts(
   bootstrap: ShellBootstrap | undefined,
   cacheControl: string,
   layer: FirstFrame | null,
-  language?: string,
+  interfaceLanguage?: string,
 ): void {
   const frame = status === 200 ? layer : null;
   res.status(status);
@@ -966,7 +972,8 @@ function serveDocumentParts(
       head,
       body: frame?.html ?? '',
       ...(noscript ? { noscript } : {}),
-      ...((language ?? og?.lang) ? { lang: language ?? og?.lang } : {}),
+      ...(og?.lang ? { lang: og.lang } : {}),
+      ...(interfaceLanguage ? { interfaceLang: interfaceLanguage } : {}),
     }),
   );
 }
