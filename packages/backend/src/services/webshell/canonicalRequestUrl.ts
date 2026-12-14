@@ -54,15 +54,7 @@ const NOT_A_PAGE: ReadonlySet<string> = new Set([
 /** The exact paths that are redirected to oxy.so, which must bypass
  * canonicalisation so the redirect route answers each spelling in one hop (no
  * trailing-slash or tracking-parameter redirect first). */
-const LEGAL_PATHS: ReadonlySet<string> = new Set([
-  '/terms',
-  '/terms/',
-  '/privacy',
-  '/privacy/',
-  '/health-privacy',
-  '/health-privacy/',
-  '/trust.php',
-]);
+const OXY_REDIRECT_PATHS: ReadonlySet<string> = new Set(['/trust.php']);
 
 /** An escape triplet, or a run of anything else. */
 const ESCAPE_OR_TEXT = /%[0-9a-f]{2}|[^%]+|%/gi;
@@ -122,8 +114,8 @@ export function canonicalRequestUrl(originalUrl: string): string | null {
   const rawQuery = queryAt < 0 ? '' : originalUrl.slice(queryAt + 1);
   if (!rawPath.startsWith('/') || rawPath.startsWith('//')) return null;
   if (NOT_A_PAGE.has(rawPath.split('/')[1] ?? '')) return null;
-  // The route handler matches each legal path as written.
-  if (LEGAL_PATHS.has(rawPath)) return null;
+  // The route handler matches each redirected path as written.
+  if (OXY_REDIRECT_PATHS.has(rawPath)) return null;
 
   const path = canonicalPath(rawPath);
   if (path === '/mention') {

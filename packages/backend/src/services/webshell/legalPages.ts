@@ -1,4 +1,4 @@
-/** Oxy's legal pages: where `/terms`, `/privacy` and `/health-privacy` redirect, and what the homepage links. */
+/** Oxy's legal pages, which the homepage footer links directly: Mention serves none of them and redirects none. */
 export const LEGAL_PAGE_URLS = {
   terms: 'https://oxy.so/transparency/legal/terms/',
   privacy: 'https://oxy.so/transparency/legal/privacy/',

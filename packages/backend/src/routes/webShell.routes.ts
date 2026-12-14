@@ -166,7 +166,6 @@ import {
   homeContent,
 } from '../services/webshell/prerenderPages';
 import { HOME_PAGE_COPY } from '../services/webshell/homePageCopy';
-import { LEGAL_PAGE_URLS } from '../services/webshell/legalPages';
 import {
   accountPostList,
   explorePostList,
@@ -1217,16 +1216,11 @@ router.get('/robots.txt', (req, res) => {
   res.send(API_HOSTS.has(req.hostname.toLowerCase()) ? API_ROBOTS_TXT : ROBOTS_TXT);
 });
 
-// Legal and trust pages live on oxy.so — permanent redirect only on the apex web
-// host. `/trust.php` is an old address still linked from outside; the Transparency
-// Center is its page today.
+// Mention has no legal pages of its own and no redirects for them: its links point
+// straight at oxy.so (`LEGAL_PAGE_URLS`). `/trust.php` is an old address still linked
+// from outside; the Transparency Center is its page today, so it redirects, only on
+// the apex web host.
 const OXY_PAGE_REDIRECTS: ReadonlyMap<string, string> = new Map([
-  ['/terms', LEGAL_PAGE_URLS.terms],
-  ['/terms/', LEGAL_PAGE_URLS.terms],
-  ['/privacy', LEGAL_PAGE_URLS.privacy],
-  ['/privacy/', LEGAL_PAGE_URLS.privacy],
-  ['/health-privacy', LEGAL_PAGE_URLS.healthPrivacy],
-  ['/health-privacy/', LEGAL_PAGE_URLS.healthPrivacy],
   ['/trust.php', 'https://oxy.so/transparency/'],
 ]);
 
