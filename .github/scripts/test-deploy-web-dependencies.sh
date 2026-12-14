@@ -2,8 +2,9 @@
 
 # Offline cases for deploy-web-dependencies.sh, with `gh` stubbed: the heads it reads and the release it last recorded.
 # `--moved` is what deploy-web.yml's scope asks on every CI pass of main (GitHub runs this repository's schedules hours
-# late): it must say "moved" when a head differs from `deployed/web-deps`, "nothing" when none does, read the lines from
-# the environment when deploy-web.yml gives them (its scope checks out no workflows), and never dispatch.
+# late): it must say "moved" when a head or main's Bloom pin differs from `deployed/web-deps`, "nothing" when none does, read
+# the lines from the environment when deploy-web.yml gives them (its scope checks out no workflows), take Bloom from the pin
+# (never from Bloom's main), and never dispatch.
 
 set -euo pipefail
 
@@ -19,7 +20,7 @@ cat >"$work/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 echo "$*" >>"$GH_LOG"
 case "$*" in
-  "api repos/OxyHQ/Bloom/commits/"*) echo "$BLOOM_HEAD" ;;
+  "api repos/OxyHQ/Bloom/"*) echo "Bloom's main was read" >&2; exit 9 ;;
   "api repos/OxyHQ/"*"/commits/"*) echo "$OTHER_HEAD" ;;
   "api repos/OxyHQ/Mention/git/ref/tags/deployed/web-deps"*) echo tagsha ;;
   "api repos/OxyHQ/Mention/git/tags/tagsha"*) echo "$BUILT" ;;
@@ -33,9 +34,11 @@ check() {
   local name="$1" expected="$2" bloom="$3"
   local status=0
   : >"$work/gh.log"
+  mkdir -p "$work/packages/frontend"
+  echo "$bloom" >"$work/packages/frontend/bloom.pin"
   (cd "$work" && env -i PATH="$work/bin:$PATH" HOME="$HOME" GH_LOG="$work/gh.log" GITHUB_REPOSITORY=OxyHQ/Mention \
-    BLOOM_REF=main OXY_REF=bloom GEMIES_REF=bloom ALLO_REF=main CLARITY_REF=main \
-    BLOOM_HEAD="$bloom" OTHER_HEAD="$a" BUILT="Bloom=$a oxy=$a Gemies=$a Allo=$a Clarity=$a" \
+    OXY_REF=bloom GEMIES_REF=bloom ALLO_REF=main CLARITY_REF=main \
+    OTHER_HEAD="$a" BUILT="Bloom=$a oxy=$a Gemies=$a Allo=$a Clarity=$a" \
     bash "$script" --moved >/dev/null 2>&1) || status=$?
   if [[ "$status" != "$expected" ]]; then
     echo "FAIL: $name: exit $status, expected $expected"
@@ -51,7 +54,7 @@ check() {
   fi
 }
 
-check "a moved Bloom releases" 0 "$b"
+check "a moved Bloom pin releases" 0 "$b"
 check "nothing moved holds" 1 "$a"
 
 if [[ "$failures" -gt 0 ]]; then

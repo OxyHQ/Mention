@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Asks deploy-web.yml to release main when the head of a repository the web app builds with moved since the last release
-# (deploy-web-dependencies.yml says why and how). Read-only but for that one dispatch. Needs GH_TOKEN and GITHUB_REPOSITORY.
+# Asks deploy-web.yml to release main when the head of a repository the web app builds with moved since the last release,
+# or main's Bloom pin is not the Bloom it was built with (deploy-web-dependencies.yml says why and how). Read-only but for that one dispatch. Needs GH_TOKEN and GITHUB_REPOSITORY.
 #
 #   deploy-web-dependencies.sh           dispatch a release when a head moved (deploy-web-dependencies.yml)
 #   deploy-web-dependencies.sh --moved   only say whether one moved: exit 0 when one did, 1 when none did (deploy-web.yml's
@@ -26,8 +26,13 @@ line_of() {
   sed -n "s/^  $1: *\([A-Za-z0-9._/-]*\).*/\1/p" "$workflow" | head -n 1
 }
 
-heads=""
-for pair in Bloom:BLOOM_REF oxy:OXY_REF Gemies:GEMIES_REF Allo:ALLO_REF Clarity:CLARITY_REF; do
+# Bloom is the commit main pins (packages/frontend/bloom.pin, from this checkout of main): it moves only with a commit of
+# Mention's, the bloom-pin pull request's merge, which releases as any web change does. The others are their lines' heads.
+pin_file="${BLOOM_PIN_FILE:-packages/frontend/bloom.pin}"
+bloom="$(tr -d '[:space:]' <"$pin_file" 2>/dev/null || true)"
+[[ "$bloom" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$pin_file holds no Bloom commit"; exit 1; }
+heads="Bloom=$bloom"
+for pair in oxy:OXY_REF Gemies:GEMIES_REF Allo:ALLO_REF Clarity:CLARITY_REF; do
   name="${pair%%:*}"
   line="$(line_of "${pair#*:}")"
   [[ -n "$line" ]] || { echo "::error::$workflow names no ${pair#*:}"; exit 1; }
