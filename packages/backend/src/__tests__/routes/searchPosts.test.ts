@@ -350,6 +350,29 @@ describe('GET /search — order and pagination', () => {
     expect(await idsFor({ query: TERM })).toEqual([sparse.id, dense.id]);
   });
 
+  it('orders visible matches inside the page without skipping a deferred result or changing date order', async () => {
+    const rows = [];
+    for (const [i, text] of [
+      `${TERM} old`,
+      `${TERM} main`,
+      'Other text '.repeat(30) + TERM,
+    ].entries()) {
+      rows.push(
+        await seedPost(scope, {
+          createdAt: new Date(2026, 1, i + 1),
+          content: { variants: [{ source: 'author', tag: 'en', text }] },
+        }),
+      );
+    }
+    const first = await search({ query: TERM, limit: 2 });
+    expect(first.posts.map((row) => row.id)).toEqual([rows[1].id, rows[2].id]);
+    expect(first.nextCursor).toBeTruthy();
+    expect(await idsFor({ query: TERM, limit: 2, cursor: first.nextCursor ?? '' })).toEqual([
+      rows[0].id,
+    ]);
+    expect(await idsFor({ query: TERM, sort: 'date', limit: 2 })).toEqual([rows[2].id, rows[1].id]);
+  });
+
   it('walks every post exactly once across id shapes that interleave', async () => {
     // The four ids share ONE `createdAt`, so `created_at DESC` cannot separate
     // them and the whole walk rests on the `id DESC` tie-break. Two are

@@ -570,6 +570,19 @@ describe('RuleBasedTopicClassifier (direct)', () => {
     expect(classify('Usó sus tenis en Wimbledon')).toEqual(['sports', 'tennis']);
   });
 
+  it('separates fiction and police investigations from scientific research', () => {
+    const classify = (text: string) => classifier.classify({ text, hashtagsNorm: [] });
+    for (const text of [
+      'Una novela de ciencia ficción',
+      'A science-fiction novel',
+      'Los investigadores del caso',
+    ]) {
+      expect(classify(text)).not.toContain('science');
+    }
+    expect(classify('La física cuántica en el cine de ciencia ficción')).toContain('science');
+    expect(classify('Science fiction and the solar system')).toContain('astronomy');
+  });
+
   it('keeps Spanish scientific specialities connected to their parent and separate from siblings', () => {
     for (const [text, child] of [
       ['Mecánica cuántica y física de partículas', 'physics'],

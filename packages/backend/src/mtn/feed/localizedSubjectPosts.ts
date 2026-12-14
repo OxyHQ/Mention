@@ -4,7 +4,7 @@ import { posts, postContentVariants as variants } from '../../db/schema';
 import { withStatementTimeout } from '../../utils/withStatementTimeout';
 import { logger } from '../../utils/logger';
 import { discoverySafeSql } from './feedSafety';
-import { localizedSubjectIds } from './engine/sources/topicLanguageWindow';
+import { localizedSubjectIds, type HintUse } from './engine/sources/topicLanguageWindow';
 import { inferSubjects, wantsPolitics } from './recommendation/interests';
 
 /** A small, optional supplement to the indexed topic search. Re-read
@@ -16,13 +16,20 @@ export async function localizedSubjectPosts(options: {
   conditions: SQL[];
   exclude: ReadonlySet<string>;
   cap: number;
+  use: HintUse;
   hidden?: ReadonlySet<string>;
 }) {
   const { languages, subjects, conditions, exclude, cap, hidden } = options;
   const recovered: (typeof posts.$inferSelect)[] = [];
   if (!subjects.length || !languages.length || !cap) return recovered;
   try {
-    const hints = await localizedSubjectIds(languages, subjects, exclude, Math.min(36, cap * 3));
+    const hints = await localizedSubjectIds(
+      languages,
+      subjects,
+      exclude,
+      Math.min(36, cap * 3),
+      options.use,
+    );
     if (!hints.length) return recovered;
     const rows = await withStatementTimeout(150, (tx) =>
       tx

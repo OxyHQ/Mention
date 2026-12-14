@@ -39,6 +39,15 @@ export interface TopicClassifier {
 const TENNIS_SHOES =
   /(?<![\p{L}\p{M}\p{N}_])(?:los|unos|mis|tus|sus|estos|esos|aquellos|nuestros|vuestros|pares\s+de|par\s+de)\s+tenis(?![\p{L}\p{M}\p{N}_])/giu;
 
+// A genre or a criminal investigation alone is not research. Mask only
+// the ambiguous phrase so a second, independent science signal survives.
+export function withoutIncidentalScience(text: string): string {
+  return text.replace(
+    /(?<![\p{L}\p{M}\p{N}_])(?:science[\s-]+fiction|ciencia[\s-]+ficci[oó]n|investigadores (?:policiales|de la polic[ií]a|de la guardia civil|del caso))(?![\p{L}\p{M}\p{N}_])/giu,
+    ' ',
+  );
+}
+
 // JS \b treats accented letters as separators. Compile one Unicode matcher per topic.
 const WORD = String.raw`[\p{L}\p{M}\p{N}_]`;
 const children = SUBTOPICS.map((t) => ({ topic: t.slug, keywords: [t.en, t.es, ...t.terms] }));
@@ -99,7 +108,9 @@ export class RuleBasedTopicClassifier implements TopicClassifier {
       if (child) topics.push(child);
     }
 
-    const prose = ownText(input.text).normalize('NFC').replace(TENNIS_SHOES, ' ');
+    const prose = withoutIncidentalScience(
+      ownText(input.text).normalize('NFC').replace(TENNIS_SHOES, ' '),
+    );
     if (prose) {
       const candidates = new Set(unindexed);
       const upper = prose.toUpperCase();

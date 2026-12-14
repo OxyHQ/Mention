@@ -122,6 +122,7 @@ import { postHydrationService } from '../services/posts/PostHydrationService';
 import {
   forYouDefinition,
   publicForYouDefinition,
+  topicDefinition,
   mediaDefinition,
   savedDefinition,
   videosDefinition,
@@ -903,6 +904,24 @@ describe('FeedEngine — filtered chronological pagination', () => {
       signals: [],
     };
   }
+
+  it('spaces known subject pages without losing the chronological boundary or changing registry feeds', async () => {
+    const pool = [7, 6, 5, 4, 3, 2, 1].map((n) =>
+      makePost(n, { oxyUserId: n === 2 ? 'another' : 'publisher' }),
+    );
+    const base = timeline(pool);
+    const def = { ...base, execution: topicDefinition('Ciencia').execution };
+    const first = await engine.run(def, {}, { limit: 6 });
+    expect(first.items.map((post) => post.id)).toEqual([7, 6, 5, 2, 4, 3].map(id));
+    const rest = await engine.run(def, {}, { limit: 6, cursor: first.nextCursor });
+    expect(rest.items.map((post) => post.id)).toEqual([id(1)]);
+    const registryFeed = await engine.run(
+      { ...base, execution: topicDefinition('arbitrary-slug').execution },
+      {},
+      { limit: 6 },
+    );
+    expect(registryFeed.items.map((post) => post.id)).toEqual([7, 6, 5, 4, 3, 2].map(id));
+  });
 
   it('resumes across a gap in one chronological source without skipping posts of another', async () => {
     const def = timeline([makePost(8), makePost(3)]);

@@ -21,7 +21,9 @@ import { chronoKeyset, type ChronoAnchor } from '../../../../utils/chronoCursor'
 // Only public ids and the raw boundary survive the load.
 interface Window {
   ids: Map<string, string[]>;
-  breadth: Map<string, number>;
+  // The topical timeline needs chronology. Ranked discovery also needs
+  // a path to the first original from each publisher before the hint cap.
+  firstByAuthor: Map<string, string[]>;
   through?: ChronoAnchor;
 }
 const size = 512;
@@ -120,6 +122,7 @@ async function topicLanguageWindow(languages: string[], after?: ChronoAnchor) {
     async () => {
       const ids = new Map<string, string[]>();
       const authors = new Map<string, Set<string>>();
+      const firstByAuthor = new Map<string, string[]>();
       const evidence: { author: string | null; tags: Set<string>; originals: string[] }[] = [];
       const started = performance.now();
       let before: Date | undefined;
@@ -155,6 +158,10 @@ async function topicLanguageWindow(languages: string[], after?: ChronoAnchor) {
             ids.set(subject, matches);
             if (row.author && !row.reply) {
               const unique = authors.get(subject) ?? new Set<string>();
+              if (unique.has(row.author)) continue;
+              const first = firstByAuthor.get(subject) ?? [];
+              first.push(row.id);
+              firstByAuthor.set(subject, first);
               unique.add(row.author);
               authors.set(subject, unique);
             }
@@ -174,8 +181,7 @@ async function topicLanguageWindow(languages: string[], after?: ChronoAnchor) {
       }
       if (evidence.length) refreshLocalizedRelations(evidence, languages);
       if (before && !through) return null;
-      const breadth = new Map([...authors].map(([topic, writers]) => [topic, writers.size]));
-      return { ids, through, breadth };
+      return { ids, through, firstByAuthor };
     },
     (error) => {
       if (!isStatementTimeout(error)) logger.warn('[Topic] language window unavailable', { error });
@@ -199,7 +205,8 @@ export async function topicLanguageMatches(
   const ids = first.ids.get(subject) ?? [];
   // Multiple headlines from one publisher may leave other authors unseen.
   // Read a second prefix only if this page could use its older rows.
-  const thin = ids.length < 10 || (first.breadth.get(subject) ?? 0) < 4;
+  const writers = first.firstByAuthor.get(subject)?.length ?? 0;
+  const thin = ids.length < 10 || writers < Math.max(4, ids.length / 3);
   if (first.through && ids.length < cap && thin) {
     const older = await topicLanguageWindow(languages, first.through);
     if (older) return { ids: [...ids, ...(older.ids.get(subject) ?? [])], through: older.through };
@@ -209,11 +216,14 @@ export async function topicLanguageMatches(
 
 // The topic lane uses only the newest shared prefix. Rotate subjects
 // before taking another post from the same one. All ids remain hints.
+export type HintUse = 'authors' | 'fill' | 'diversify';
+
 export async function localizedSubjectIds(
   languages: string[],
   subjects: readonly string[],
   exclude: ReadonlySet<string>,
   cap: number,
+  use: HintUse,
 ): Promise<string[]> {
   // Only public language keys go into the shared load, never reader
   // interests or exclusions. Let it finish even if the caller times out.
@@ -221,16 +231,25 @@ export async function localizedSubjectIds(
   const first = await Promise.race([
     topicLanguageWindow(languages),
     new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), 120);
+      timer = setTimeout(() => resolve(null), use === 'diversify' ? 0 : 120);
     }),
   ]).finally(() => clearTimeout(timer));
   if (!first) return [];
-  const lists = subjects.map((slug) => first.ids.get(slug)?.values()).filter((list) => !!list);
+  // Preserve subject rotation, but don't exhaust the entire SQL allowance
+  // on a burst from one publisher. The set below removes the repeated ids.
+  const lists = subjects.map(function* (slug) {
+    // Account suggestions need repeated original posts across days.
+    if (use !== 'authors') yield* first.firstByAuthor.get(slug) ?? [];
+    yield* first.ids.get(slug) ?? [];
+  });
   const ids = new Set<string>();
   while (ids.size < cap) {
     const start = ids.size;
     for (const list of lists) {
-      for (const id of list) {
+      // Breaking a for-of closes a generator. Advance it by hand to
+      // resume this subject after each of the others has had a turn.
+      for (let next = list.next(); !next.done; next = list.next()) {
+        const id = next.value;
         if (exclude.has(id) || ids.has(id)) continue;
         ids.add(id);
         break;
