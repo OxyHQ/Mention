@@ -1382,6 +1382,39 @@ describe('dispatching', () => {
     expect((await outboxRow(eventId))?.leaseOwner).toBe('worker-b');
   });
 
+  it('stops a delivery whose heartbeat finds the lease taken, and neither completes nor releases it', async () => {
+    /**
+     * The heartbeat's own discovery, not the completion's: a renewal that finds
+     * another owner marks the lease lost, so the dispatcher counts the event as
+     * failed before it tries to complete or release it. Real timers, as above:
+     * the renewal has to reach the database while the handler is still working.
+     */
+    const postId = await seedPost();
+    const voted = await likePostCommand({ userId: 'viewer-a', postId });
+    const eventId = voted.outboxEventId ?? '';
+    const leaseMs = 1_000;
+
+    const result = await dispatchEngagementOutbox({
+      handler: async () => {
+        await db
+          .update(engagementOutbox)
+          .set({ leaseOwner: 'worker-b' })
+          .where(eq(engagementOutbox.id, eventId));
+        // Long enough for two renewal ticks (a third of the lease apart).
+        await new Promise((resolve) => setTimeout(resolve, leaseMs));
+      },
+      leaseOwner: 'worker-a',
+      leaseMs,
+      batchSize: 1,
+    });
+
+    expect(result).toEqual({ processed: 0, failed: 1 });
+    expect(await outboxRow(eventId)).toMatchObject({
+      status: 'processing',
+      leaseOwner: 'worker-b',
+    });
+  }, 10_000);
+
   it('does not release an event it no longer owns, even when its delivery failed', async () => {
     /**
      * The double fault: the delivery threw AND the lease had already been taken
