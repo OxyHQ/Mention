@@ -207,6 +207,9 @@ public struct WatchVideoScreen: View {
       }
     }
     .frame(width: .full)
+    .background(.black)
+    .colorPreset(.mono)
+    .colorScope(.dark)
     // The player is the page's first view, across the column from its top, and the toolbar floats over its black (Clips' way): it
     // reserves no room.
     .topToolbarPlacement(.overlay)
