@@ -26,6 +26,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
+import { hasVideoReserve } from '../videoReserve';
 import { unionAll } from 'drizzle-orm/pg-core';
 import { getDb, type DatabaseOrTransaction } from '../../../../db/postgres';
 import { isStatementTimeout, withStatementTimeout } from '../../../../utils/withStatementTimeout';
@@ -359,8 +360,7 @@ async function localizedVideoRows(ctx: FeedEngineContext, cap: number, engagedCa
     !ctx.currentUserId &&
     !ctx.paginationSession &&
     !ctx.cursor &&
-    recent.length >= limit &&
-    new Set(recent.flatMap((row) => (row.oxyUserId ? [row.oxyUserId] : []))).size >= limit
+    hasVideoReserve(recent, limit)
       ? { key: popularVideoScanKey(ctx), pageLimit: limit }
       : undefined;
   const chronological = await scanChronologicalVideos(

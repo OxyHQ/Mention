@@ -1,3 +1,4 @@
+import { hasVideoReserve } from '../../mtn/feed/engine/videoReserve';
 import { readerInterests } from '../../mtn/feed/recommendation/interests';
 /**
  * The Videos lanes for a reader with a language (`videoLanguageWindow.ts`).
@@ -552,4 +553,12 @@ describe('Watch contextual video candidates', () => {
     // The timed-out window, its smaller fallback, and the budgeted deep match.
     expect(budget.runs).toBe(3);
   });
+});
+
+it('requires both extra candidates and independent authors before skipping a video refill', () => {
+  const author = { oxyUserId: 'one' };
+  const other = { oxyUserId: 'two' };
+  expect(hasVideoReserve([author, other], 2)).toBe(false);
+  expect(hasVideoReserve([author, author, {}], 2)).toBe(false);
+  expect(hasVideoReserve([author, other, author], 2)).toBe(true);
 });

@@ -1302,6 +1302,50 @@ describe('FeedEngine — persistent ranked windows', () => {
     };
   }
 
+  it('skips speculative video refills with a diverse reserve and still reaches the tail', async () => {
+    sessionMemory.enabled = true;
+    const pool = Array.from({ length: 38 }, (_, n) => scored(n + 1, 200 - n));
+    registerPool('pool', pool);
+    const def = { ...definition(['pool']), id: 'videos' };
+    const source = registry.getSource('pool');
+    if (!source) throw new Error('Missing pool');
+    const gather = vi.spyOn(source, 'gather');
+    const first = await engine.run(def, {}, { limit: 10 });
+    expect(gather).toHaveBeenCalledTimes(2);
+    const second = await engine.run(def, {}, { limit: 10, cursor: first.nextCursor });
+    expect(gather).toHaveBeenCalledTimes(3);
+    const served = [...first.items, ...second.items];
+    let cursor = second.nextCursor;
+    for (let i = 0; i < 4 && cursor; i++) {
+      const next = await engine.run(def, {}, { limit: 10, cursor });
+      served.push(...next.items);
+      cursor = next.nextCursor;
+    }
+    expect(served.map((row) => row.id).sort()).toEqual(pool.map((p) => p.id).sort());
+  });
+
+  it.each(['session', 'stateless', 'popular'])(
+    'spaces reports of one story on %s recommendation pages',
+    async (path) => {
+      sessionMemory.enabled = path === 'session';
+      const pool = [
+        scored(1, 90, { _recommendationText: 'La feria de Puerto Blanco abre mañana' }),
+        scored(2, 80, { _recommendationText: 'Hoy en Puerto Blanco preparan la feria' }),
+        scored(3, 70, { _recommendationText: 'En Monte Verde hay teatro' }),
+      ];
+      registerPool('pool', pool);
+      const def = definition(path === 'popular' ? [] : ['pool']);
+      def.execution = {
+        ...def.execution,
+        mixWindow: true,
+        recommendation: { variedForEveryone: true },
+        popularFallback: path === 'popular' ? 'pool' : undefined,
+      };
+      const result = await engine.run(def, {}, { limit: 3 });
+      expect(result.items.map((p) => p.id)).toEqual([id(1), id(3), id(2)]);
+    },
+  );
+
   it.each(['explore', 'trending'])(
     'gives %s a distinct first page but keeps every deferred post reachable',
     async (tab) => {
