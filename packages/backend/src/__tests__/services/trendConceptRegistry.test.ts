@@ -48,3 +48,11 @@ it('links the topic picker translation, keeps adjacent subjects distinct and ide
   );
   expect(resolveTrendConcept('OTAN', ['es'])?.id).toEqual(resolveTrendConcept('NATO', ['en'])?.id);
 });
+
+it('joins compact and unaccented topic labels without merging siblings or guessing a language', () => {
+  expect(resolveTrendConcept('astronomia', ['es-ES'])?.id).toBe('topic:astronomy');
+  expect(resolveTrendConcept('InteligenciaArtificial', ['es'])?.id).toBe('topic:ai');
+  expect(resolveTrendConcept('ArtificialIntelligence', ['en'])?.id).toBe('topic:ai');
+  expect(resolveTrendConcept('astronomia', ['en'])).toBeUndefined();
+  expect(resolveTrendConcept('machine learning', ['en'])).toBeUndefined();
+});

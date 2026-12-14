@@ -159,7 +159,7 @@ describe('POST /posts/documents', () => {
     expect(res.body).toEqual({
       posts: { [post.id]: { documents: [expect.objectContaining({ title: 'Article' })] } },
     });
-    expect(resolve).toHaveBeenCalledWith({ urls: [ARTICLE] });
+    expect(resolve).toHaveBeenCalledWith({ includeContent: false, visible: true, urls: [ARTICLE] });
   });
 
   it('keeps reporting a post pending while Clarity is still indexing it', async () => {
@@ -217,7 +217,11 @@ describe('POST /posts/link-previews', () => {
 
     await resolveLinkPreviews(makeReq({ urls: [second, ARTICLE] }), res as never);
 
-    expect(resolve).toHaveBeenCalledWith({ urls: [second, ARTICLE], waitMs: 8_000 });
+    expect(resolve).toHaveBeenCalledWith({
+      includeContent: false,
+      urls: [second, ARTICLE],
+      waitMs: 8_000,
+    });
     expect(
       (res.body as { previews: Array<{ url: string }> }).previews.map((preview) => preview.url),
     ).toEqual([second, ARTICLE]);

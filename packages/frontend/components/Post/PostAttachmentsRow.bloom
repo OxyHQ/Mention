@@ -184,10 +184,10 @@ struct PostAttachmentsRow: View {
             // A link a provider plays (`primaryEmbedIndex`): its player's frame, unless the reader hid that provider.
             PostEmbedCard(link: link, embed: embed)
           } else {
-            PostLinkCard(link: link, onPress: { openLink(link.url) })
+            DrawLinkCard(id: row.id, pending: row.pendingLinks, link: link, fill: false, onPress: { openLink(link.url) })
           }
         } else {
-          PostLinkCard(link: link, fill: true, onPress: { openLink(link.url) })
+          DrawLinkCard(id: row.id, pending: row.pendingLinks, link: link, fill: true, onPress: { openLink(link.url) })
           .frame(width: width, height: rowHeight)
         }
       }

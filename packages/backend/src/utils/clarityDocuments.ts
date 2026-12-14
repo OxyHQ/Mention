@@ -237,6 +237,60 @@ export function isResolvableByClarity(value: string): boolean {
   }
 }
 
+function hasCard(document: ClarityDocument): boolean {
+  return Boolean(document.title?.trim() || document.description?.trim() || document.imageUrl);
+}
+
+// Only share non-waiting reads of public web metadata. Composer requests
+// have a different deadline. Never retain a settled promise or viewer state.
+type CardResult = ClarityDocument | 'pending' | undefined;
+const resolving = new Map<string, Promise<CardResult>>();
+const visibleReads = new Map<string, Promise<CardResult>>();
+
+interface CardOptions {
+  waitMs?: number;
+  visible?: boolean;
+}
+
+async function resolveBatch(
+  batch: string[],
+  { waitMs, visible }: CardOptions,
+): Promise<CardResult[]> {
+  try {
+    const client = await getClarityClient();
+    const request = {
+      urls: batch,
+      includeContent: false,
+      ...(visible ? { visible: true } : {}),
+      ...(waitMs !== undefined ? { waitMs } : {}),
+    };
+    const response = await client.indexing.resolve(request);
+    const fresh: [string, ClarityDocument][] = [];
+    const results = batch.map((url, index): CardResult => {
+      const resolution = response.data[index];
+      const pending = !resolution || IN_PROGRESS_STATUSES.has(resolution.status);
+      if (resolution?.document) {
+        const document = clarityHostedDocument(resolution.document);
+        if (hasCard(document)) {
+          // A title inferred from a failed URL is not a successful crawl.
+          if (!pending && resolution.status !== 'failed')
+            fresh.push([documentCacheKey(url), document]);
+          return document;
+        }
+      }
+      return pending ? 'pending' : undefined;
+    });
+    if (fresh.length) void documentCache.setMany(fresh);
+    return results;
+  } catch (error) {
+    logger.warn('[ClarityDocuments] Failed to resolve documents from Clarity', {
+      count: batch.length,
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+    return batch.map(() => 'pending');
+  }
+}
+
 /**
  * Resolve a deduped URL set against Clarity, in calls of at most
  * {@link CLARITY_RESOLVE_BATCH} URLs run side by side. Without the split, a page
@@ -259,7 +313,7 @@ export function isResolvableByClarity(value: string): boolean {
  */
 export async function resolveClarityDocuments(
   urls: readonly string[],
-  options: { waitMs?: number } = {},
+  options: CardOptions = {},
 ): Promise<ResolvedClarityDocuments> {
   const documents = new Map<string, ClarityDocument>();
   const pending = new Set<string>();
@@ -269,58 +323,35 @@ export async function resolveClarityDocuments(
   if (unique.length === 0) return { documents, pending };
 
   const cached = await documentCache.getMany<ClarityDocument>(unique.map(documentCacheKey));
-  const unresolved = unique.filter((url, index) => {
+  const unresolved: string[] = [];
+  // An in-flight background read cannot promote the crawl for a visible card.
+  const inflight = options.visible ? visibleReads : resolving;
+  const reads = new Map<string, Promise<CardResult>>();
+  unique.forEach((url, index) => {
     const document = cached[index];
-    if (document) documents.set(url, document);
-    return !document;
+    const existing = options.waitMs === undefined && inflight.get(url);
+    if (document && hasCard(document)) documents.set(url, document);
+    else if (existing) reads.set(url, existing);
+    else unresolved.push(url);
   });
-  if (unresolved.length === 0) return { documents, pending };
-
-  const batches: string[][] = [];
   for (let start = 0; start < unresolved.length; start += CLARITY_RESOLVE_BATCH) {
-    batches.push(unresolved.slice(start, start + CLARITY_RESOLVE_BATCH));
-  }
-
-  let client: Awaited<ReturnType<typeof getClarityClient>>;
-  try {
-    client = await getClarityClient();
-  } catch (error) {
-    logger.warn('[ClarityDocuments] Clarity client unavailable', {
-      reason: error instanceof Error ? error.message : 'unknown',
-    });
-    for (const url of unresolved) pending.add(url);
-    return { documents, pending };
-  }
-  const fresh: [string, ClarityDocument][] = [];
-  await Promise.all(
-    batches.map(async (batch) => {
-      try {
-        const response = await client.indexing.resolve({
-          urls: batch,
-          ...(options.waitMs !== undefined ? { waitMs: options.waitMs } : {}),
-        });
-        batch.forEach((url, index) => {
-          const resolution = response.data[index];
-          if (resolution?.document) {
-            const document = clarityHostedDocument(resolution.document);
-            documents.set(url, document);
-            fresh.push([documentCacheKey(url), document]);
-          } else if (!resolution || IN_PROGRESS_STATUSES.has(resolution.status)) {
-            pending.add(url);
-          }
-        });
-      } catch (error) {
-        logger.warn('[ClarityDocuments] Failed to resolve documents from Clarity', {
-          count: batch.length,
-          reason: error instanceof Error ? error.message : 'unknown',
-        });
-        for (const url of batch) pending.add(url);
+    const batch = unresolved.slice(start, start + CLARITY_RESOLVE_BATCH);
+    const response = resolveBatch(batch, options);
+    batch.forEach((url, index) => {
+      const result = response.then((results) => results[index]);
+      reads.set(url, result);
+      if (options.waitMs === undefined) {
+        inflight.set(url, result);
+        void result.finally(() => inflight.delete(url));
       }
+    });
+  }
+  await Promise.all(
+    [...reads].map(async ([url, read]) => {
+      const result = await read;
+      if (result === 'pending') pending.add(url);
+      else if (result) documents.set(url, result);
     }),
   );
-
-  // Fail-open and off the response path: a write that does not land only costs
-  // the next read a Clarity call.
-  void documentCache.setMany(fresh);
   return { documents, pending };
 }

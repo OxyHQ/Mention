@@ -7,7 +7,7 @@
  * an unknown term simply remains unresolved.
  */
 
-import { SUBTOPICS } from '../moderation/contentClassification/topicHierarchy';
+import { SUBTOPICS, topicLabelVariants } from '../moderation/contentClassification/topicHierarchy';
 export type TrendConceptKind = 'topic' | 'entity' | 'organization' | 'place' | 'product';
 
 export interface TrendConceptDefinition {
@@ -25,7 +25,7 @@ const DEFINITIONS: readonly TrendConceptDefinition[] = [
     id: 'topic:' + slug,
     kind: 'topic' as const,
     labels: { en, es },
-    aliases: { en: [en], es: [es] },
+    aliases: { en: topicLabelVariants(en), es: topicLabelVariants(es) },
     topic: parent,
   })),
   {

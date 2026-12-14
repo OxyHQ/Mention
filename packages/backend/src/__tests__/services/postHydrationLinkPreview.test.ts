@@ -189,7 +189,7 @@ describe('PostHydrationService — documents sourced from Clarity', () => {
 
     // The service requested exactly the extracted URL.
     expect(resolveDocuments).toHaveBeenCalledTimes(1);
-    expect(resolveDocuments).toHaveBeenCalledWith({ urls: [POST_URL] });
+    expect(resolveDocuments).toHaveBeenCalledWith({ includeContent: false, urls: [POST_URL] });
     expect(hydrated.documents).toEqual([{ ...resolved, requestedUrl: POST_URL }]);
   });
 
@@ -247,7 +247,10 @@ describe('PostHydrationService — documents sourced from Clarity', () => {
 
     const hydrated = await hydrate(`two links: ${SECOND_URL} and ${POST_URL}`);
 
-    expect(resolveDocuments).toHaveBeenCalledWith({ urls: [SECOND_URL, POST_URL] });
+    expect(resolveDocuments).toHaveBeenCalledWith({
+      includeContent: false,
+      urls: [SECOND_URL, POST_URL],
+    });
     expect(hydrated.documents?.map((preview) => preview.canonicalUrl)).toEqual([
       SECOND_URL,
       POST_URL,
@@ -341,7 +344,7 @@ describe('PostHydrationService — documents sourced from Clarity', () => {
     }));
 
     const hydrated = await hydrate(`read ${asked}`);
-    expect(resolveDocuments).toHaveBeenCalledWith({ urls: [asked] });
+    expect(resolveDocuments).toHaveBeenCalledWith({ includeContent: false, urls: [asked] });
     expect(hydrated.documents?.map((preview) => preview.title)).toEqual(['Story']);
   });
 
@@ -483,7 +486,7 @@ describe('PostHydrationService — documents sourced from Clarity', () => {
       const hydrated = await hydrate(`https://mention.earth/@alice wrote ${POST_URL}`);
 
       // The gate suppresses one entry, not the map.
-      expect(resolveDocuments).toHaveBeenCalledWith({ urls: [POST_URL] });
+      expect(resolveDocuments).toHaveBeenCalledWith({ includeContent: false, urls: [POST_URL] });
       expect(hydrated.documents?.map((preview) => preview.canonicalUrl)).toEqual([POST_URL]);
     });
 
@@ -495,7 +498,7 @@ describe('PostHydrationService — documents sourced from Clarity', () => {
 
       const hydrated = await hydrate(`mira ${remote}`);
 
-      expect(resolveDocuments).toHaveBeenCalledWith({ urls: [remote] });
+      expect(resolveDocuments).toHaveBeenCalledWith({ includeContent: false, urls: [remote] });
       expect(hydrated.documents?.map((preview) => preview.canonicalUrl)).toEqual([remote]);
     });
 
@@ -505,7 +508,7 @@ describe('PostHydrationService — documents sourced from Clarity', () => {
 
       const hydrated = await hydrate(`mira ${ourPost}`);
 
-      expect(resolveDocuments).toHaveBeenCalledWith({ urls: [ourPost] });
+      expect(resolveDocuments).toHaveBeenCalledWith({ includeContent: false, urls: [ourPost] });
       expect(hydrated.documents?.map((preview) => preview.canonicalUrl)).toEqual([ourPost]);
     });
 
@@ -515,7 +518,7 @@ describe('PostHydrationService — documents sourced from Clarity', () => {
 
       const hydrated = await hydrate(`mira ${followers}`);
 
-      expect(resolveDocuments).toHaveBeenCalledWith({ urls: [followers] });
+      expect(resolveDocuments).toHaveBeenCalledWith({ includeContent: false, urls: [followers] });
       expect(hydrated.documents?.map((preview) => preview.canonicalUrl)).toEqual([followers]);
     });
   });

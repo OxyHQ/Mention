@@ -1282,8 +1282,8 @@ public struct SearchScreen: View {
 
 private func peopleLane(_ client: HTTPClient, _ term: String) async -> [SearchUser]? {
   do {
-    let page = try await searchPeople(client, term, limit: searchOverviewLaneLimit * 2)
-    return searchPeoplePreview(page.results.users, term)
+    let page = try await searchPeople(client, term, limit: searchOverviewLaneLimit * 2, preview: true)
+    return page.results.users
   } catch { return none }
 }
 
@@ -1300,9 +1300,9 @@ private func postsLane(
 ) async -> [SearchPost]? {
   if !signedIn { return [] }
   do {
-    // Rank a regular page once so a passing mention in the newest five
-    // cannot crowd every stronger result out of the preview.
-    let page = try await searchPostsPage(client, term, limit: searchPageLimit)
+    // This lane never pages. Ask for the ranked preview and keep the
+    // display bound even when talking to an older server.
+    let page = try await searchPostsPage(client, term, preview: true)
     return Array(page.posts.prefix(searchOverviewLaneLimit))
   } catch { return none }
 }
