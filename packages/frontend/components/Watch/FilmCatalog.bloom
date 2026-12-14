@@ -9,6 +9,15 @@ import MediaParts
 import MentionTypes
 import Profile
 
+/// Whether `/watch/<id>` names a film rather than a post (shared-types' `isFilmSlug`): a film's slug is lowercase words joined by
+/// hyphens with at least one letter past `f`, so it never reads as a post's id, and never one of Watch's own pages (`/watch/films`…).
+public func isFilmSlug(_ value: String) -> Bool {
+  if value.isEmpty || value.count > 80 || RESERVED_WATCH_SLUGS.contains(value) { return false }
+  let words = (try? Regex.compile("^[a-z0-9]+(-[a-z0-9]+)*$"))?.isMatch(value) ?? false
+  let lettered = (try? Regex.compile("[g-z]"))?.isMatch(value) ?? false
+  return words && lettered
+}
+
 /// A whole number of the wire's (a year, minutes).
 public func filmWhole(_ value: Double) -> Int { Int(value) }
 

@@ -41,6 +41,11 @@ public func watchTabs() -> [WatchTabInfo] {
   ]
 }
 
+/// The browse pages use the whole row. Clips has its own viewer.
+public func isWatchCatalog(_ path: String) -> Bool {
+  watchTabs().contains(where: { $0.id != "clips" && $0.address == path })
+}
+
 /// A tab's intro, said under the strip and as its page's description (the backend's `watchTabWords`, in the reader's language).
 public func watchTabIntro(_ tab: String) -> String {
   switch tab {
