@@ -640,6 +640,8 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       'anon-key',
       expect.objectContaining({ accepted: expect.any(Array) }),
       expect.any(Number),
+      // The reader's proven country (none here): the shared page is re-checked against it.
+      null,
     );
     expect(anonCache.readStale).not.toHaveBeenCalled();
     expect(engineRun).toHaveBeenCalledOnce();
@@ -862,7 +864,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       expect(anonCache.readStale).toHaveBeenLastCalledWith(
         'mtn:quote-v2:locale-v1:explore-v6:reco-v4',
         expect.anything(),
-        { withoutContinuation: true },
+        { withoutContinuation: true, country: null },
       );
       expect(engineRun).toHaveBeenCalledOnce();
       expect(anonCache.write).toHaveBeenCalledWith(

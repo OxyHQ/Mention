@@ -1,5 +1,6 @@
 import { respondWithApiError } from '../utils/error';
 import { createScopedOxyClient } from '../utils/oxyHelpers';
+import { catalogReader } from '../services/watch/filmCatalog';
 import { safetyRequesterFor } from '../utils/safetyRequester';
 import express, { type Response } from 'express';
 import { z } from 'zod';
@@ -849,6 +850,7 @@ router.get('/:id/timeline', ...timelineRateLimiters, async (req: AuthRequest, re
         createScopedOxyClient(req),
         {
           safetyRequester: safetyRequesterFor(req),
+          catalogReader: catalogReader(req),
           requestLanguages: requestLanguageCandidates(req),
           rethrow: true,
         },

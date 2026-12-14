@@ -37,6 +37,7 @@ export * from './jobs';
 export * from './lists';
 export * from './mcp';
 export * from './moderation';
+export * from './moderationDirectives';
 export * from './outbox';
 export * from './oxyFiles';
 export * from './postContent';

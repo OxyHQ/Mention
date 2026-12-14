@@ -45,6 +45,7 @@ import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveG
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
 import { requestLanguageCandidates, type RequestLanguages } from '../utils/viewerLanguage';
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
+import { catalogReader, type CatalogReader } from '../services/watch/filmCatalog';
 import { loadCreatorHearts, loadPinnedReplyId } from '../services/posts/replyHighlights';
 import {
   importNextOriginReplies,
@@ -236,6 +237,8 @@ class FeedController {
     // decides whether that reader is ever actually asked anything.
     options: {
       safetyRequester?: SafetyRequester;
+      // Who the reader is for the country gates (`catalogReader`): a geo-restricted post is not hydrated for them.
+      catalogReader?: CatalogReader;
       requestLanguages?: RequestLanguages;
       includeQuoteCounts?: boolean;
       originTotalsPriority?: boolean;
@@ -263,6 +266,7 @@ class FeedController {
       const hydrated = await postHydrationService.hydratePosts(posts, {
         viewerId: currentUserId,
         safetyRequester: options.safetyRequester,
+        catalogReader: options.catalogReader,
         requestLanguages: options.requestLanguages,
         oxyClient,
         maxDepth: 0,
@@ -1426,6 +1430,7 @@ class FeedController {
         oxyClient,
         {
           safetyRequester: safetyRequesterFor(req),
+          catalogReader: catalogReader(req),
           requestLanguages: requestLanguageCandidates(req),
           includeQuoteCounts: true,
           originTotalsPriority: true,

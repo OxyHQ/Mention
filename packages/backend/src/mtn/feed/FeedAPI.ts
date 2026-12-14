@@ -15,6 +15,7 @@ import type {
 } from '../../services/feed/ranking/signalContext';
 import type { OxyClient } from '../../utils/privacyHelpers';
 import type { RequestLanguages } from '../../utils/viewerLanguage';
+import type { CatalogReader } from '../../services/watch/filmCatalog';
 import type { FeedSettings } from '../../db/userProfile/userSettingsRecord';
 
 export interface FeedAPIResponse {
@@ -37,6 +38,12 @@ export interface FeedContext {
   rendersBoostAmount?: boolean;
   hideBoostedPosts?: boolean;
   safetyRequester?: SafetyRequester;
+  /**
+   * Who the reader is for the post gates that depend on their country: a `geo_restrict`
+   * directive's countries and the film catalog's (`catalogReader`). Hydration reads it; absent
+   * (no request behind the feed) it restricts nothing.
+   */
+  catalogReader?: CatalogReader;
   currentUserId?: string;
   followingIds?: string[];
   /** Mention-local profile bells; explicit interest, never follow authorization. */

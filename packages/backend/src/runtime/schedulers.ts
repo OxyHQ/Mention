@@ -195,6 +195,18 @@ export function startSchedulers(): void {
     logger.warn('Failed to start moderation reconciliation job', error);
   }
 
+  // Oxy moderation directives (leader-gated): reads Oxy's feed of restrict / geo_restrict / restore
+  // orders for posts Oxy cannot act on, at most every 60 s and on boot, carries each out and
+  // acknowledges it (`services/moderation/directives`; oxy legal-flows design §1.5). Nothing inbound.
+  try {
+    const {
+      moderationDirectiveJob,
+    } = require('../services/moderation/directives/ModerationDirectiveJob');
+    moderationDirectiveJob.start();
+  } catch (error) {
+    logger.warn('Failed to start moderation directive job', error);
+  }
+
   // Oxy account-deletion reconciliation (leader-gated): reads Oxy's signed
   // account-event feed forward from a durable cursor and re-runs unfinished
   // erasures, so a missed webhook can never leave a deleted person's data here
@@ -401,6 +413,15 @@ export async function stopSchedulers(): Promise<void> {
     moderationReconciliationJob.stop();
   } catch (error) {
     logger.warn('Failed to stop moderation reconciliation job', error);
+  }
+
+  try {
+    const {
+      moderationDirectiveJob,
+    } = require('../services/moderation/directives/ModerationDirectiveJob');
+    moderationDirectiveJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop moderation directive job', error);
   }
 
   try {

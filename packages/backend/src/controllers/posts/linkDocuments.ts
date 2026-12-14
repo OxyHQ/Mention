@@ -10,6 +10,7 @@ import { loadPendingPostDocuments } from '../../services/posts/postDocuments';
 import { isOwnProfileLink, resolveClarityDocuments } from '../../utils/clarityDocuments';
 import { logger } from '../../utils/logger';
 import { createScopedOxyClient, callerOxyUser } from '../../utils/oxyHelpers';
+import { catalogReader } from '../../services/watch/filmCatalog';
 import { safetyRequesterFor } from '../../utils/safetyRequester';
 import { resolveViewerPrivacyAndGraph } from '../../utils/privacyHelpers';
 import { requestLanguageCandidates } from '../../utils/viewerLanguage';
@@ -51,6 +52,7 @@ export const getPostDocuments = async (req: AuthRequest, res: Response) => {
     const response = await loadPendingPostDocuments(ids, {
       viewerId: req.user?.id,
       safetyRequester: safetyRequesterFor(req),
+      catalogReader: catalogReader(req),
       oxyClient,
       viewerPrivacy: viewerContext?.viewerPrivacy,
       viewerGraph: viewerContext?.viewerGraph,

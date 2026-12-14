@@ -122,6 +122,7 @@ import {
   type ShareImageSource,
 } from '../services/webshell/shareImage';
 import { readerCountry } from '../utils/readerCountry';
+import { postGeoVerdict } from '../services/moderation/directives/postGeoRestrictions';
 import { requestLanguageCandidates } from '../utils/viewerLanguage';
 import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
 import { loadOriginReplies } from '../services/webshell/postSearchText';
@@ -1622,6 +1623,25 @@ router.get(
 );
 
 const SIGN_IN_FOR_POST = 'Sign in to Mention if you have access to this post.';
+const UNAVAILABLE_IN_COUNTRY = 'This post is not available in your country.';
+
+/**
+ * A page that differs by the reader's country is that reader's own: the edge keeps no copy for
+ * another country (the way a film shown in some countries only is `private`).
+ */
+const TERRITORIAL_PAGE_CACHE = 'private, no-store';
+
+/**
+ * What a `geo_restrict` directive says about a page of these posts (the post, and the original it
+ * shows when it is a boost or a quote), for this reader's PROVEN country: `hiddenHere` withholds the
+ * page, `territorial` says it must not be cached for anyone else.
+ */
+function pageGeoVerdict(req: Request, post: PostRecord) {
+  const ids = [String(post.id), post.boostOf, post.quoteOf].filter((id): id is string =>
+    Boolean(id),
+  );
+  return postGeoVerdict(ids, readerCountry(req.headers['cf-ipcountry']));
+}
 
 function unavailablePostPage(path: string, description: string): OgData {
   return noindexPage(`${config.web.origin}${path}`, 'Post unavailable', description);
@@ -1804,6 +1824,17 @@ router.get(
         await serveShell(res, unavailablePostPage(req.path, SIGN_IN_FOR_POST));
         return;
       }
+      const geo = await pageGeoVerdict(req, post);
+      if (geo.hiddenHere) {
+        await serveShell(
+          res,
+          unavailablePostPage(req.path, UNAVAILABLE_IN_COUNTRY),
+          200,
+          undefined,
+          TERRITORIAL_PAGE_CACHE,
+        );
+        return;
+      }
 
       // A page whose card is not cached asks Oxy for everything below: it takes
       // a token from the post pages' budget first (`postRenderBudget.ts`), so a
@@ -1902,7 +1933,11 @@ router.get(
         page,
         200,
         undefined,
-        repliesFellShort ? INCOMPLETE_PAGE_CACHE : ENTITY_PREVIEW_CACHE,
+        geo.territorial
+          ? TERRITORIAL_PAGE_CACHE
+          : repliesFellShort
+            ? INCOMPLETE_PAGE_CACHE
+            : ENTITY_PREVIEW_CACHE,
         frame,
       );
     } catch (error) {
@@ -1932,9 +1967,15 @@ router.get(
 /** What a post's video pages may show of it. */
 type VideoResolution =
   | { status: 'missing' }
-  | { status: 'unavailable' }
+  | { status: 'unavailable'; territorial?: boolean }
   | { status: 'gated' }
-  | { status: 'ok'; facts: VideoFacts | null; indexed: boolean; ethosNegative: boolean };
+  | {
+      status: 'ok';
+      facts: VideoFacts | null;
+      indexed: boolean;
+      ethosNegative: boolean;
+      territorial: boolean;
+    };
 
 /**
  * The post's video, as its pages may show it: by the post page's own visibility
@@ -1957,6 +1998,8 @@ async function resolveVideoPost(id: string, req: Request): Promise<VideoResoluti
     : Promise.resolve(null);
   const verdict = await postPageVisibility(post, originalRead, requestAuthorPolicies());
   if (!verdict.visible) return { status: 'unavailable' };
+  const geo = await pageGeoVerdict(req, post);
+  if (geo.hiddenHere) return { status: 'unavailable', territorial: true };
   if (resolvePostOgSafety(post, await originalRead, verdict.adultAuthor).requiresWarning) {
     return { status: 'gated' };
   }
@@ -1984,7 +2027,13 @@ async function resolveVideoPost(id: string, req: Request): Promise<VideoResoluti
   const thin = isThinRecord(post) && !(await loadOriginReplies([id])).get(id);
   const indexed =
     verdict.indexable && !post.boostOf && postMayBeIndexed(post, { indexable: true }) && !thin;
-  return { status: 'ok', facts, indexed, ethosNegative: verdict.ethosNegative };
+  return {
+    status: 'ok',
+    facts,
+    indexed,
+    ethosNegative: verdict.ethosNegative,
+    territorial: geo.territorial,
+  };
 }
 
 const GATED_VIDEO = 'This video is marked sensitive. Open it on Mention to view it.';
@@ -2247,7 +2296,7 @@ async function shareImageSource(
   return {
     key: `post:${video.facts.postId}:${video.facts.poster}`,
     source: { artworkUrl: video.facts.poster },
-    cache: SHARE_IMAGE_PUBLIC_CACHE,
+    cache: video.territorial ? SHARE_IMAGE_PRIVATE_CACHE : SHARE_IMAGE_PUBLIC_CACHE,
   };
 }
 
@@ -2328,7 +2377,15 @@ for (const kind of ['watch', 'clips'] as const) {
             : video.status === 'gated'
               ? plainVideoPage(path, GATED_VIDEO, 'noindex,nofollow')
               : plainVideoPage(path, 'Watch this video on Mention.', 'noindex,follow');
-        await serveShell(res, page, 200, undefined, ENTITY_PREVIEW_CACHE);
+        const territorial =
+          (video.status === 'ok' || video.status === 'unavailable') && video.territorial === true;
+        await serveShell(
+          res,
+          page,
+          200,
+          undefined,
+          territorial ? TERRITORIAL_PAGE_CACHE : ENTITY_PREVIEW_CACHE,
+        );
       } catch (error) {
         logger.warn('[webShell] Video page resolution failed', {
           path: req.path,
@@ -2378,7 +2435,10 @@ router.get(
     try {
       const video = await resolveVideoPost(id, req);
       if (video.status === 'ok' && video.facts) {
-        res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+        res.setHeader(
+          'Cache-Control',
+          video.territorial ? TERRITORIAL_PAGE_CACHE : ENTITY_PREVIEW_CACHE,
+        );
         res.status(200).send(renderEmbedPage(video.facts));
         return;
       }
@@ -2431,7 +2491,10 @@ router.get('/oembed', webShellRateLimiter, async (req: Request, res: Response) =
   try {
     const video = await resolveVideoPost(id, req);
     if (video.status === 'ok' && video.facts) {
-      res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+      res.setHeader(
+        'Cache-Control',
+        video.territorial ? TERRITORIAL_PAGE_CACHE : ENTITY_PREVIEW_CACHE,
+      );
       res.json(
         videoOembed(video.facts, {
           width: positiveInt(req.query.maxwidth),

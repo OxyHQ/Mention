@@ -89,6 +89,7 @@ export class FeedGeneratorFeed implements FeedAPI {
         viewerId: context.currentUserId,
         oxyClient: context.oxyClient,
         safetyRequester: context.safetyRequester,
+        catalogReader: context.catalogReader,
         maxDepth: HYDRATE_MAX_DEPTH,
         includeLinkMetadata: true,
         viewerGraph: this.viewerGraph(context),

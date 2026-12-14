@@ -15,6 +15,7 @@ import { loadAncestorPostIds, loadPostRecords } from '../../db/posts/postReposit
 import { callerOxyUser, createScopedOxyClient } from '../../utils/oxyHelpers';
 import { resolveViewerPrivacyAndGraph } from '../../utils/privacyHelpers';
 import { safetyRequesterFor, type RequestSafetyContext } from '../../utils/safetyRequester';
+import { catalogReader } from '../watch/filmCatalog';
 import { getOrLoadPostRecords } from './postDetailCache';
 import { postHydrationService } from './PostHydrationService';
 
@@ -33,6 +34,7 @@ async function hydrateReadable(
   const hydrated = await postHydrationService.hydratePosts(records, {
     viewerId: req.user?.id,
     safetyRequester: safetyRequesterFor(req),
+    catalogReader: catalogReader(req),
     oxyClient,
     maxDepth: 0,
     includeLinkMetadata: true,

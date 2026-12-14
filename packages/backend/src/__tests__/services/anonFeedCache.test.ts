@@ -96,8 +96,9 @@ describe('anonFeedCache.read', () => {
     const entry = { page: payload, revisions: { p1: 'r1' }, unratedMaterialAllowed: true };
     mocks.redisMGet.mockResolvedValue([JSON.stringify({ cachedAt: Date.now(), entry }), null]);
 
-    const result = await anonFeedCache.read('k');
-    expect(mocks.revalidate).toHaveBeenCalledWith(entry, undefined);
+    // The reader's proven country goes with the page: a shared page is re-checked against it.
+    const result = await anonFeedCache.read('k', undefined, undefined, 'DE');
+    expect(mocks.revalidate).toHaveBeenCalledWith(entry, undefined, 'DE');
     expect(result).toEqual({ freshness: 'fresh', page: payload });
   });
 
