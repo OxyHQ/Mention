@@ -1625,6 +1625,13 @@
       "when": 1797283233860,
       "tag": "0231_validate_moderation_statement_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1797288372149,
+      "tag": "0232_user_settings_profile_header_image_dark_idx",
+      "breakpoints": true
     }
   ]
 }
