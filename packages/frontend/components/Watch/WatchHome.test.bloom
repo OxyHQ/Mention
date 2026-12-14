@@ -21,3 +21,34 @@ test("each tab has its own address, Clips the reel's") {
   #expect(watchTabSection("documentaries") == WatchCatalogCategory.documentaries)
   #expect(watchTabSection("videos") == none)
 }
+
+test("the wide Watch layout is only used for browse pages") {
+  for path in ["/watch", "/watch/films", "/watch/series", "/watch/documentaries", "/watch/videos"] {
+    #expect(isWatchCatalog(path))
+  }
+  for path in ["/watch/clips", "/watch/pendatang", "/watch/123/0", "/watchlist", "/"] {
+    #expect(!isWatchCatalog(path))
+  }
+}
+
+test("Watch adapts to the panel and the featured titles loop in either direction") {
+  #expect([375, 620, 960, 1390].map { watchVideoColumns(Double($0)) } == [1, 2, 3, 4])
+  #expect(watchSpotlightPage(0, step: -1, count: 5) == 4)
+  #expect(watchSpotlightPage(4, step: 1, count: 5) == 0)
+  #expect(watchSpotlightPage(0, step: 1, count: 1) == 0)
+  #expect(watchSpotlightPage(0, step: -1, count: 0) == 0)
+}
+
+test("catalog rows reserve the same inset as the shelf headings at each panel size") {
+  #expect(watchCatalogInset(wide: false) == 16.0)
+  #expect(watchCatalogInset(wide: true) == 32.0)
+}
+
+test("only post players reserve a recommendations rail inside the wide Watch layout") {
+  for path in ["/watch/01a275e5-72ba-7aa5-b1ef-73a2da146de7", "/watch/64b7f0c2a1d3e4f5a6b7c8d9/1"] {
+    #expect(watchPlayerHasRail(path))
+  }
+  for path in ["/", "/watch", "/watch/films", "/watch/videos", "/watch/clips", "/watch/pendatang", "/watch/peliculas", "/watch/history", "/watchlist/1"] {
+    #expect(!watchPlayerHasRail(path))
+  }
+}

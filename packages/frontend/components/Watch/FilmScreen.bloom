@@ -184,6 +184,9 @@ public struct FilmScreen: View {
       .grow()
     }
     .frame(width: .full)
+    .background(.black)
+    .colorPreset(.mono)
+    .colorScope(.dark)
     .topToolbarPlacement(.overlay)
     .topToolbar(
       // The film's title is the page's one level-1 heading (`FilmTitleSpot`): the toolbar's own title is a level below it.

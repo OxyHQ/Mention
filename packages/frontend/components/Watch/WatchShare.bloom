@@ -75,13 +75,10 @@ public struct WatchShareButton: View {
   public var body: some View {
     if compact {
       Button(Icon(.shareForward))
-      .shape(.circle)
-      .style(.glass)
       .onPress { showWatchShare(item, onPlace: onPlace, onOpenURL: { url in openURL(url) }) }
       .label(String(localized: "videos.share", defaultValue: "Share"))
     } else {
       Button(Icon(.shareForward), Text(String(localized: "videos.share", defaultValue: "Share")))
-      .style(.subtle)
       .onPress { showWatchShare(item, onPlace: onPlace, onOpenURL: { url in openURL(url) }) }
     }
   }

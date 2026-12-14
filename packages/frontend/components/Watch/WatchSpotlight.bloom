@@ -1,0 +1,164 @@
+import Carousel
+import MediaParts
+import MentionTypes
+import Profile
+
+/// Keep the official selection first. Only use titles that the server returned for this
+/// viewer, with art large enough for a billboard. Section pages stay in their category.
+public func watchSpotlights(_ catalog: FilmCatalogResponse?, tab: String) -> [CatalogFilm] {
+  guard let read = catalog else { return [] }
+  var pool: [CatalogFilm] = []
+  if let category = watchTabSection(tab) {
+    pool = filmSection(read, category)
+  } else if tab == "all" {
+    if let featured = read.featured { pool.append(featured) }
+    for section in read.sections ?? [] where section.category != .kids {
+      if let first = section.films.first(where: { $0.slug != read.featured?.slug && filmHeroArt($0) != none && !filmGraphicContent($0) }) {
+        pool.append(first)
+      }
+    }
+    pool += filmCatalogFilms(read)
+  }
+  var titles: [CatalogFilm] = []
+  for film in pool {
+    if titles.count == 5 { break }
+    if !filmGraphicContent(film) && filmHeroArt(film) != none && film.titleLogo != none && !titles.contains(where: { $0.slug == film.slug }) {
+      titles.append(film)
+    }
+  }
+  return titles
+}
+
+public func watchSpotlightPage(_ page: Int, step: Int, count: Int) -> Int {
+  if count < 2 { return 0 }
+  return ((page + step) % count + count) % count
+}
+
+/// A reader moves the billboard at their own pace. Only the selected artwork is loaded.
+struct WatchSpotlight: View {
+  let titles: [CatalogFilm]
+  let compact: Bool
+  let onOpen: (String) -> Void
+  @Environment(\.profileClient) private var client
+  @State private var selected = ""
+  @State private var details = false
+
+  func change(_ page: Int, by step: Int) {
+    if titles.isEmpty { return }
+    selected = titles[watchSpotlightPage(page, step: step, count: titles.count)].slug
+  }
+
+  func controls(_ page: Int) -> View {
+    HStack(alignment: .center, spacing: .md) {
+      Button(Icon(.arrowLeftSLine))
+      .shape(.circle).style(.glass)
+      .label(String(localized: "videos.previous", defaultValue: "Previous video"))
+      .onPress { change(page, by: -1) }
+      PageDots(count: titles.count, page: page, onMedia: true)
+      Button(Icon(.arrowRightSLine))
+      .shape(.circle).style(.glass)
+      .label(String(localized: "videos.next", defaultValue: "Next video"))
+      .onPress { change(page, by: 1) }
+    }
+  }
+
+  func play(_ film: CatalogFilm) {
+    details = false
+    recordFilmArtwork(client, slug: film.slug, filmId: film.id, backdrops: film.backdrops, event: .click, surface: .hero)
+    onOpen(filmAddress(film.slug))
+  }
+
+  func playButton(_ film: CatalogFilm) -> View {
+    Button(Icon(.playFill), Text(String(localized: "watch.films.play", defaultValue: "Play")))
+    .defaultFocus(true)
+    .onPress { play(film) }
+  }
+
+  func actions(_ film: CatalogFilm) -> View {
+    ButtonGroup {
+      playButton(film)
+      Button(Icon(.information), Text(String(localized: "watch.films.moreInfo", defaultValue: "More info")))
+      .onPress { details = true }
+      WatchShareButton(item: filmShareItem(film), onPlace: onOpen, compact: true)
+    }
+  }
+
+  func information(_ film: CatalogFilm) -> View {
+    BottomSheet {
+      ScrollView {
+        VStack(alignment: .leading, spacing: .md) {
+          FilmArt(film: film).corner(.lg).clipped()
+          Text(film.title).font(.title2).weight(.bold).headingLevel(2)
+          Text(filmDetailsLine(film)).font(.sm).foregroundStyle(.muted)
+          Text(film.synopsis).font(.md).leading("24px")
+          if !film.director.isEmpty {
+            Text(String(localized: "watch.films.directedBy", args: ["name": film.director], defaultValue: "Directed by {name}"))
+            .font(.sm).foregroundStyle(.muted)
+          }
+          ButtonGroup {
+            playButton(film)
+            WatchShareButton(item: filmShareItem(film), onPlace: onOpen)
+          }
+        }
+        .padding(.all, .xl)
+      }
+    }
+    .label(film.title)
+  }
+
+  func overlay(_ film: CatalogFilm, page: Int) -> View {
+    ZStack {
+      FilmHeroShade()
+      LinearGradient(
+        stops: [
+          Gradient.Stop(color: .black.opacity(0.4), location: 0),
+          Gradient.Stop(color: .clear, location: 0.3),
+          Gradient.Stop(color: .clear, location: 0.6),
+          Gradient.Stop(color: .black, location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      .frame(width: .full, height: .full)
+      .allowsHitTesting(false)
+      ZStack {
+        VStack(alignment: .leading, spacing: .lg) {
+          FilmLogo(logo: film.titleLogo, title: film.titleLogoAlt ?? film.title, scale: (film.logoScale ?? 1.0) * (compact ? 2.1 : 1.2), surface: .hero)
+          Text(filmDetailsLine(film)).font(.sm).weight(.semibold).foregroundStyle(.white).lineLimit(2)
+          if !compact && !film.synopsis.isEmpty {
+            Text(film.synopsis).font(.md).leading("22px").foregroundStyle(.white).lineLimit(3)
+            .frame(width: .full, maxWidth: "480")
+            .alignSelf(.leading)
+          }
+          HStack(alignment: .center, spacing: .md) {
+            actions(film)
+            if !compact && titles.count > 1 { controls(page) }
+          }
+          .frame(width: .full)
+          .justify(.between)
+          if compact && titles.count > 1 { controls(page).alignSelf(.center) }
+        }
+        .frame(width: .full)
+        .padding(.all, compact ? .lg : "3xl")
+      }
+      .alignment(.bottomLeading)
+      .frame(width: .full, height: .full)
+    }
+    .frame(width: .full, height: .full)
+  }
+
+  var body: some View {
+    let page = titles.firstIndex(where: { $0.slug == selected }) ?? 0
+    if !titles.isEmpty {
+      let film = titles[page]
+      MediaHero(focus: "", shown: $selected, picture: filmHeroArt(film)?.url) {
+        overlay(film, page: page)
+      }
+      .frame(width: .full, minHeight: compact ? "420" : "384", maxHeight: compact ? "512" : "560")
+      .aspectRatio(compact ? 0.88 : 2.2)
+      .background(.black)
+      .clipped()
+      .sheet(details, { information(film) }, { onDismiss: { details = false } })
+    }
+  }
+}

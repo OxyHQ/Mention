@@ -276,11 +276,13 @@ public struct FilmCard: View, Equatable {
   public var body: some View {
     VStack(alignment: .leading, spacing: .sm) {
       picture()
-      VStack(alignment: .leading, spacing: "2xs") {
-        Text(filmCardTitle(film)).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(1)
-        Text(filmMeta(film)).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+      if film.titleLogo == none || film.series != none || progress != none {
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(filmCardTitle(film)).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(1)
+          Text(filmMeta(film)).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+        }
+        .padding(.horizontal, "2xs")
       }
-      .padding(.horizontal, "2xs")
     }
     .onHover({ previewing = true }, { previewing = false })
     .onFocusChange { focused in previewing = focused }
@@ -438,87 +440,19 @@ public struct FilmTitleOverlay: View {
   }
 }
 
-/// The browse page's hero: the film's backdrop across the page, its official logo (none: no title on the art) over the backdrop's foot
-/// with its year and length, its synopsis, Play and Share. Its label names the film for a screen reader.
-public struct FilmHero: View {
-  public let film: CatalogFilm
-  public let onOpen: (String) -> Void
-  @Environment(\.profileClient) private var client
-
-  public var body: some View {
-    ZStack {
-      // The reader's variant of the film's backdrop pool wide enough for it, else its landscape cover (a text-free frame), else its
-      // backdrop, each only when wide enough for the hero (`filmHeroArt`, never enlarged); its title logo is drawn over it below.
-      if let art = filmHeroArt(film) {
-        Image(art.url).contentFit(.cover).frame(width: .full, height: .full)
-      }
-      // The words' shade, from the left and from the bottom, so they read over any frame.
-      LinearGradient(
-        stops: [
-          Gradient.Stop(color: .black.opacity(0.75), location: 0),
-          Gradient.Stop(color: .black.opacity(0.3), location: 0.45),
-          Gradient.Stop(color: .clear, location: 0.75),
-        ],
-        startPoint: .leading,
-        endPoint: .trailing
-      )
-      .frame(width: .full, height: .full)
-      LinearGradient(
-        stops: [
-          Gradient.Stop(color: .clear, location: 0),
-          Gradient.Stop(color: .clear, location: 0.5),
-          Gradient.Stop(color: .black.opacity(0.8), location: 1),
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-      )
-      .frame(width: .full, height: .full)
-      ZStack {
-        VStack(alignment: .leading, spacing: .md) {
-          // Its official logo, else nothing: the billboard never sets the title in type (`FilmLogo`).
-          FilmLogo(logo: film.titleLogo, title: film.titleLogoAlt ?? film.title, scale: film.logoScale, surface: .hero)
-          Text(filmMeta(film)).font(.sm).weight(.semibold).foregroundStyle(.white)
-          Text(film.synopsis).font(.sm).leading("20px").foregroundStyle(.white).lineLimit(3)
-          HStack(alignment: .center, spacing: .sm) {
-            Button(Icon(.play), Text(String(localized: "watch.films.play", defaultValue: "Play")))
-            .defaultFocus(true)
-            .onPress {
-              recordFilmArtwork(client, slug: film.slug, filmId: film.id, backdrops: film.backdrops, event: .click, surface: .hero)
-              onOpen(filmAddress(film.slug))
-            }
-            // Share: the title's link, Post to Mention, its share image (`WatchShare.bloom`).
-            WatchShareButton(item: filmShareItem(film), onPlace: onOpen, compact: true)
-          }
-        }
-        .padding(.all, .lg)
-      }
-      .alignment(.bottomLeading)
-      .frame(width: .full, height: .full)
-    }
-    .frame(width: .full)
-    .aspectRatio(16.0 / 9.0)
-    .background(.black)
-    .clipped()
-    .label(film.title)
-  }
-}
-
 /// A shelf of films (a row of the browse page, Watch's Films shelf): its heading and its poster cards scrolling sideways.
 public struct FilmShelf: View {
   public let title: String
-  /// Its section's glyph (`videoSectionGlyph`): a series shelf's is the clip series, every other Watch's own.
-  public var icon: Glyph = videoSectionGlyph("films")
   public let films: [CatalogFilm]
+  public var inset: Double = 16.0
+  public var compact: Bool = false
   public let onOpen: (String) -> Void
   public var action: MediaShelfAction? = none
-  private let viewport = Viewport.shared
-
   public var body: some View {
-    // On the page's inset, as every shelf's heading: a film card keeps no room round itself.
-    MediaShelf(title: title, icon: icon, action: action) {
+    MediaShelf(title: title, action: action, inset: inset, gap: .md) {
       // A phone's row is portrait cards; a wider window's, landscape.
       for film in films {
-        if viewport.regular || viewport.wide {
+        if !compact {
           FilmCard(film: film, onOpen: onOpen, surface: .landscape).frame(width: mediaCardWidth(.title)).id(film.slug)
         } else {
           FilmCard(film: film, onOpen: onOpen, surface: .portrait).frame(width: mediaCardWidth(.poster)).id(film.slug)
