@@ -766,6 +766,37 @@ describe('enqueueing an event', () => {
     expect(claimed?.payload.previousValue).toBeNull();
   });
 
+  it('reads back the vote values of a downvote enqueued before they were retired, so it drains', async () => {
+    const postId = await seedPost();
+    const now = new Date();
+    const transitions = [
+      { id: 'retired-switch', previousValue: 1, value: -1 },
+      { id: 'retired-first', previousValue: null, value: -1 },
+    ];
+    await db.insert(engagementOutbox).values(
+      transitions.map(({ id, previousValue, value }) => ({
+        id,
+        kind: 'post.downvote' as const,
+        revision: 1,
+        payloadActorOxyUserId: 'viewer-a',
+        payloadPostId: postId,
+        payloadRelationshipId: id,
+        payloadPreviousValue: previousValue,
+        payloadValue: value,
+        availableAt: now,
+        expiresAt: new Date(now.getTime() + 60_000),
+      })),
+    );
+
+    for (const { id, previousValue, value } of transitions) {
+      const claimed = await claimEngagementOutboxEvent({
+        leaseOwner: 'retired-worker',
+        eventId: id,
+      });
+      expect(claimed).toMatchObject({ kind: 'post.downvote', payload: { previousValue, value } });
+    }
+  });
+
   it('a replayed enqueue writes NOTHING, and is therefore delivered once', async () => {
     /**
      * The dedup, and the consequence of losing it in the same test.
