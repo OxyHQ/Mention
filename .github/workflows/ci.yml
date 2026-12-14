@@ -275,6 +275,7 @@ jobs:
           bash -n .github/scripts/*.sh
           bash .github/scripts/test-ci-scope.sh
           bash .github/scripts/test-require-current-main.sh
+          bash .github/scripts/test-redact-log-lines.sh
           bash .github/scripts/test-deploy-web-dependencies.sh
           bash .github/scripts/test-release-provenance.sh
           bash .github/scripts/test-deploy-ecs-image.sh
