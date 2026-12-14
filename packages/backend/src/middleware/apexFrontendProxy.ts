@@ -42,7 +42,11 @@ import {
   shellInlineScriptHashes,
 } from '../services/webshell/webShellDocument';
 import { appRouteLabel, appRoutePolicy } from '../services/webshell/appRoutePolicy';
-import { buildDocumentHeadHtml, mapAppRouteOg } from '../services/webshell/webShellRenderer';
+import {
+  buildDocumentHeadHtml,
+  mapAppRouteOg,
+  requestedInterfaceLanguage,
+} from '../services/webshell/webShellRenderer';
 
 /**
  * The frontend apex hosts: `mention.earth`, derived from the SAME `MENTION_WEB_ORIGIN`
@@ -414,7 +418,15 @@ function answerAppDocument(req: Request, res: Response): void {
   const { noindex } = appRoutePolicy(req.path);
   if (noindex) res.setHeader('X-Robots-Tag', 'noindex');
   const og = mapAppRouteOg(req.path, appRouteLabel(req.path), noindex);
-  res.send(JSON.stringify({ document: 'app', head: buildDocumentHeadHtml(og) }));
+  // `?hl=es|ca|en` on an app route (search, settings…) is the interface language the reader asked for, as on every page.
+  const interfaceLang = requestedInterfaceLanguage(req.query.hl);
+  res.send(
+    JSON.stringify({
+      document: 'app',
+      head: buildDocumentHeadHtml(og),
+      ...(interfaceLang ? { interfaceLang } : {}),
+    }),
+  );
 }
 
 export const __apexProxyForTests = { requestUpstream, PROXY_FETCH_TIMEOUT_MS };
