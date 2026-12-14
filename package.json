@@ -2,7 +2,7 @@
   "name": "mention",
   "version": "2.0.0",
   "description": "Mention frontend, backend, shared contracts, and MCP server",
-  "license": "UNLICENSED",
+  "license": "LicenseRef-Breathe-1.0",
   "private": true,
   "packageManager": "bun@1.4.4",
   "workspaces": {
