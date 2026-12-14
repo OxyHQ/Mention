@@ -348,9 +348,11 @@ describe('webShell routes (integration)', () => {
 
     // Training crawlers are kept out; agents fetching on a person's request and
     // search engines have no group, so they read `*`.
-    for (const agent of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'meta-externalagent']) {
+    for (const agent of ['GPTBot', 'ClaudeBot', 'CCBot', 'meta-externalagent']) {
       expect(robotsGroup(res.text, agent)).toBe('Disallow: /\n');
     }
+    expect(robotsGroup(res.text, 'Google-Extended')).toMatch(/^Allow: \/$/m);
+    expect(robotsGroup(res.text, 'Google-Extended')).not.toMatch(/^Disallow: /m);
     for (const agent of ['AwarioSmartBot', 'AwarioRssBot']) {
       expect(robotsGroup(res.text, agent)).toBe('Disallow: /\n');
     }

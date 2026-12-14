@@ -511,7 +511,8 @@ other parameters kept (see URLs).
 `robots.txt` is self-contained: the `*` group states the content signal
 (`search=yes,ai-train=no,use=reference`) and the unbounded paths, and the
 AI-training crawlers and Awario's bots
-(`BLOCKED_CRAWLERS`) are blocked. Every search engine, Baidu's and Huawei's
+(`BLOCKED_CRAWLERS`) are blocked. `Google-Extended` is the exception: it has
+a group of its own with `Allow: /`. Every search engine, Baidu's and Huawei's
 Petal Search included, reads `*`. Agents that fetch a page
 because a person asked (ChatGPT-User, Claude-User, Perplexity-User and the
 like) and AI search crawlers (OAI-SearchBot, PerplexityBot, Claude-SearchBot)

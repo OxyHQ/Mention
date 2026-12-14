@@ -1117,7 +1117,6 @@ const BLOCKED_CRAWLERS = [
   'Bytespider',
   'CCBot',
   'ClaudeBot',
-  'Google-Extended',
   'GPTBot',
   'meta-externalagent',
   'Google-CloudVertexBot',
@@ -1156,6 +1155,8 @@ const robotsTxt = (extraGroups: readonly string[] = []) =>
       `Content-Signal: ${CONTENT_SIGNAL}\nAllow: /\nAllow: ${SEARCH_ACTION_PATH}\n${disallow(UNBOUNDED_PATHS)}`,
     ),
     ...extraGroups,
+    // Gemini's grounding and training token: let in by the owner (2026-12-14).
+    robotsGroup(['Google-Extended'], 'Allow: /'),
     robotsGroup(BLOCKED_CRAWLERS, 'Disallow: /'),
     `Sitemap: ${config.web.origin}/sitemap.xml\n`,
   ].join('\n\n');
