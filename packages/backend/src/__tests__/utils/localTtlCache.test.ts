@@ -44,4 +44,56 @@ describe('LocalTtlCache', () => {
     await expect(cache.getOrLoad('other', load)).rejects.toThrow('429');
     expect(load).toHaveBeenCalledTimes(4);
   });
+
+  it('serves an unexpired hint during one refresh but waits once the hard deadline passes', async () => {
+    const cache = new LocalTtlCache<number>({ maxEntries: 2, ttlMs: 100, refreshAfterMs: 60 });
+    cache.set('feed', 1);
+    const fresh = Promise.withResolvers<number>();
+    const load = vi.fn(() => fresh.promise);
+    vi.advanceTimersByTime(59);
+    expect(await cache.getOrLoad('feed', load)).toBe(1);
+    expect(load).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(await cache.getOrLoad('feed', load)).toBe(1);
+    expect(await cache.getOrLoad('feed', load)).toBe(1);
+    vi.advanceTimersByTime(40);
+    expect(cache.get('feed')).toBeUndefined();
+    const pending = cache.getOrLoad('feed', load);
+    fresh.resolve(2);
+    expect(await pending).toBe(2);
+    expect(cache.get('feed')).toBe(2);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('backs off after refresh errors without extending the hard deadline', async () => {
+    const cache = new LocalTtlCache<number>({
+      maxEntries: 2,
+      ttlMs: 100,
+      refreshAfterMs: 60,
+      negativeTtlMs: 50,
+    });
+    const load = vi.fn().mockRejectedValue(new Error('busy'));
+    cache.set('feed', 1);
+    vi.advanceTimersByTime(60);
+    expect(await cache.getOrLoad('feed', load)).toBe(1);
+    await vi.advanceTimersByTimeAsync(35);
+    expect(await cache.getOrLoad('feed', load)).toBe(1);
+    expect(load).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(5);
+    await expect(cache.getOrLoad('feed', load)).rejects.toThrow('busy');
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not repopulate invalidated hints when an older refresh finishes', async () => {
+    const cache = new LocalTtlCache<number>({ maxEntries: 2, ttlMs: 100, refreshAfterMs: 60 });
+    cache.set('feed', 1);
+    const fresh = Promise.withResolvers<number>();
+    vi.advanceTimersByTime(60);
+    expect(await cache.getOrLoad('feed', () => fresh.promise)).toBe(1);
+    cache.delete('feed');
+    expect(await cache.getOrLoad('feed', async () => 3)).toBe(3);
+    fresh.resolve(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(cache.get('feed')).toBe(3);
+  });
 });
