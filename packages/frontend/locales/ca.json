@@ -1853,7 +1853,8 @@
     "copied": "Copiat",
     "legal": {
       "terms": "Condicions del servei",
-      "privacy": "Política de privadesa"
+      "privacy": "Política de privadesa",
+      "healthPrivacy": "Privacitat de dades de salut del consumidor"
     },
     "tryAgain": "Torna-ho a provar",
     "loadMore": "Carrega'n més",

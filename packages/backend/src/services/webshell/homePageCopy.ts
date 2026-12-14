@@ -38,6 +38,7 @@ function footerLinks(labels: {
   newsroom: string;
   terms: string;
   privacy: string;
+  healthPrivacy: string;
 }): HomePageCopy['footer'] {
   return [
     { href: PLAY_URL, label: labels.play },
@@ -48,6 +49,7 @@ function footerLinks(labels: {
     { href: NEWSROOM_URL, label: labels.newsroom },
     { href: LEGAL_PAGE_URLS.terms, label: labels.terms },
     { href: LEGAL_PAGE_URLS.privacy, label: labels.privacy },
+    { href: LEGAL_PAGE_URLS.healthPrivacy, label: labels.healthPrivacy },
   ];
 }
 
@@ -76,6 +78,7 @@ export const HOME_PAGE_COPY: Readonly<Record<string, HomePageCopy>> = {
       newsroom: 'Newsroom',
       terms: 'Terms',
       privacy: 'Privacy',
+      healthPrivacy: 'Consumer Health Data Privacy',
     }),
   },
   es: {
@@ -101,6 +104,7 @@ export const HOME_PAGE_COPY: Readonly<Record<string, HomePageCopy>> = {
       newsroom: 'Sala de prensa',
       terms: 'Términos',
       privacy: 'Privacidad',
+      healthPrivacy: 'Privacidad de datos de salud del consumidor',
     }),
   },
   ca: {
@@ -126,6 +130,7 @@ export const HOME_PAGE_COPY: Readonly<Record<string, HomePageCopy>> = {
       newsroom: 'Sala de premsa',
       terms: 'Condicions',
       privacy: 'Privadesa',
+      healthPrivacy: 'Privacitat de dades de salut del consumidor',
     }),
   },
 };

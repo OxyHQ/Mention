@@ -94,7 +94,15 @@ describe('canonicalRequestUrl', () => {
 
   it('exempts only the exact legal paths, not /terms-x or /privacyfoo', () => {
     // Exact paths must return null so the redirect route sees them as written.
-    for (const p of ['/terms', '/terms/', '/privacy', '/privacy/', '/trust.php']) {
+    for (const p of [
+      '/terms',
+      '/terms/',
+      '/privacy',
+      '/privacy/',
+      '/health-privacy',
+      '/health-privacy/',
+      '/trust.php',
+    ]) {
       expect(canonicalRequestUrl(p)).toBeNull();
     }
     // Similar-looking paths are still canonicalised — the exemption is exact,
@@ -102,6 +110,7 @@ describe('canonicalRequestUrl', () => {
     // normalised even though they contain the word "terms" or "privacy".
     expect(canonicalRequestUrl('/terms-x/')).toBe('/terms-x');
     expect(canonicalRequestUrl('/privacyfoo/')).toBe('/privacyfoo');
+    expect(canonicalRequestUrl('/health-privacy-x/')).toBe('/health-privacy-x');
     expect(canonicalRequestUrl('/terms/foo/')).toBe('/terms/foo');
   });
 });

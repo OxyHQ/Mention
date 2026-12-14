@@ -310,9 +310,14 @@ describe('webShell routes (integration)', () => {
     expect(home.text.match(/<h1\b/g)).toHaveLength(1);
     // What Mention is, and the footer's links, the legal ones at their final address.
     expect(home.text).toContain('<h2 class="mp-heading">What is Mention?</h2>');
-    expect(home.text.match(/<footer[\s\S]*?<\/footer>/)?.[0].match(/<a href=/g)).toHaveLength(8);
+    expect(home.text.match(/<footer[\s\S]*?<\/footer>/)?.[0].match(/<a href=/g)).toHaveLength(9);
     expect(home.text).toContain('<a href="/explore">');
     expect(home.text).toContain('<a href="https://oxy.so/transparency/legal/terms/">Terms</a>');
+    // A separate link beside Privacy, never merged into it.
+    expect(home.text).toContain('<a href="https://oxy.so/transparency/legal/privacy/">Privacy</a>');
+    expect(home.text).toContain(
+      '<a href="https://oxy.so/transparency/legal/health-privacy/">Consumer Health Data Privacy</a>',
+    );
 
     // Each language is its own canonical page, naming all of them.
     for (const [path, lang, title] of [
@@ -2830,17 +2835,21 @@ describe('webShell post ActivityPub negotiation', () => {
     }
   });
 
-  describe('legal redirects (/terms, /privacy)', () => {
+  describe('legal redirects (/terms, /privacy, /health-privacy)', () => {
     const apexHost = new URL(config.web.origin).hostname;
     const apiHost = new URL(config.web.apiOrigin).hostname;
     const TERMS_REDIRECT = 'https://oxy.so/transparency/legal/terms/';
     const PRIVACY_REDIRECT = 'https://oxy.so/transparency/legal/privacy/';
+    const HEALTH_PRIVACY_REDIRECT = 'https://oxy.so/transparency/legal/health-privacy/';
 
     it.each([
       ['/terms', TERMS_REDIRECT],
       ['/terms/', TERMS_REDIRECT],
       ['/privacy', PRIVACY_REDIRECT],
       ['/privacy/', PRIVACY_REDIRECT],
+      ['/health-privacy', HEALTH_PRIVACY_REDIRECT],
+      ['/health-privacy/', HEALTH_PRIVACY_REDIRECT],
+      ['/Health-Privacy', HEALTH_PRIVACY_REDIRECT],
       ['/trust.php', 'https://oxy.so/transparency/'],
       ['/trust.php?utm_source=x', 'https://oxy.so/transparency/'],
       ['/Privacy', PRIVACY_REDIRECT],

@@ -59,6 +59,8 @@ const LEGAL_PATHS: ReadonlySet<string> = new Set([
   '/terms/',
   '/privacy',
   '/privacy/',
+  '/health-privacy',
+  '/health-privacy/',
   '/trust.php',
 ]);
 

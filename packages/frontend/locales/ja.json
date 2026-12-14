@@ -1828,7 +1828,8 @@
     "copied": "コピーしました",
     "legal": {
       "terms": "利用規約",
-      "privacy": "プライバシーポリシー"
+      "privacy": "プライバシーポリシー",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "再試行",
     "loadMore": "さらに読み込む",

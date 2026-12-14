@@ -1828,7 +1828,8 @@
     "copied": "已复制",
     "legal": {
       "terms": "服务条款",
-      "privacy": "隐私政策"
+      "privacy": "隐私政策",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "重试",
     "loadMore": "加载更多",

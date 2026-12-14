@@ -1225,6 +1225,8 @@ const OXY_PAGE_REDIRECTS: ReadonlyMap<string, string> = new Map([
   ['/terms/', LEGAL_PAGE_URLS.terms],
   ['/privacy', LEGAL_PAGE_URLS.privacy],
   ['/privacy/', LEGAL_PAGE_URLS.privacy],
+  ['/health-privacy', LEGAL_PAGE_URLS.healthPrivacy],
+  ['/health-privacy/', LEGAL_PAGE_URLS.healthPrivacy],
   ['/trust.php', 'https://oxy.so/transparency/'],
 ]);
 

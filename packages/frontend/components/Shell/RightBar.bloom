@@ -58,11 +58,15 @@ struct RailFooter: View {
         )
         RailFooterLink(
           label: String(localized: "common.legal.terms", defaultValue: "Terms of Service"),
-          url: "https://oxy.so/transparency/legal/terms/#section-24",
+          url: mentionTermsURL,
         )
         RailFooterLink(
           label: String(localized: "common.legal.privacy", defaultValue: "Privacy Policy"),
-          url: "https://oxy.so/transparency/legal/privacy/#section-11",
+          url: mentionPrivacyURL,
+        )
+        RailFooterLink(
+          label: String(localized: "common.legal.healthPrivacy", defaultValue: "Consumer Health Data Privacy"),
+          url: mentionHealthPrivacyURL,
         )
         RailFooterLink(
           label: String(localized: "rightBar.oxyTerms", defaultValue: "Oxy Terms"),
