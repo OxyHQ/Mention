@@ -5162,5 +5162,18 @@
   "getTheApp": {
     "scan": "Отсканируйте, чтобы скачать приложение",
     "title": "Скачать приложение"
+  },
+  "time": {
+    "ago": {
+      "now": "сейчас",
+      "seconds": "{{count}} с",
+      "minutes": "{{count}} мин",
+      "hours": "{{count}} ч",
+      "days": "{{count}} дн.",
+      "months_one": "{{count}} мес.",
+      "months_few": "{{count}} мес.",
+      "months_many": "{{count}} мес.",
+      "months_other": "{{count}} мес."
+    }
   }
 }

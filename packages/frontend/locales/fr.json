@@ -5108,5 +5108,17 @@
   "getTheApp": {
     "scan": "Scannez pour obtenir l'app",
     "title": "Obtenir l'app"
+  },
+  "time": {
+    "ago": {
+      "now": "à l’instant",
+      "seconds": "{{count}} s",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} j",
+      "months_one": "{{count}} mois",
+      "months_many": "{{count}} mois",
+      "months_other": "{{count}} mois"
+    }
   }
 }

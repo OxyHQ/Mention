@@ -5054,5 +5054,16 @@
   "getTheApp": {
     "scan": "Uygulamayı almak için tarayın",
     "title": "Uygulamayı edinin"
+  },
+  "time": {
+    "ago": {
+      "now": "şimdi",
+      "seconds": "{{count}} sn",
+      "minutes": "{{count}} dk",
+      "hours": "{{count}} sa",
+      "days": "{{count}} g",
+      "months_one": "{{count}} ay",
+      "months_other": "{{count}} ay"
+    }
   }
 }

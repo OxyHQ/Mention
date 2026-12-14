@@ -5054,5 +5054,16 @@
   "getTheApp": {
     "scan": "অ্যাপ পেতে স্ক্যান করুন",
     "title": "অ্যাপটি নিন"
+  },
+  "time": {
+    "ago": {
+      "now": "এখন",
+      "seconds": "{{count}} সে.",
+      "minutes": "{{count}} মি.",
+      "hours": "{{count}} ঘ.",
+      "days": "{{count}} দি.",
+      "months_one": "{{count}} মাস",
+      "months_other": "{{count}} মাস"
+    }
   }
 }

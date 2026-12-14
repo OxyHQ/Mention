@@ -5054,5 +5054,16 @@
   "getTheApp": {
     "scan": "Scannen, um die App zu holen",
     "title": "Hol dir die App"
+  },
+  "time": {
+    "ago": {
+      "now": "jetzt",
+      "seconds": "{{count}} Sek.",
+      "minutes": "{{count}} Min.",
+      "hours": "{{count}} Std.",
+      "days": "{{count}} T",
+      "months_one": "{{count}} Mon.",
+      "months_other": "{{count}} Mon."
+    }
   }
 }
