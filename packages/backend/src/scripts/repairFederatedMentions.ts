@@ -355,11 +355,7 @@ export type SourceKind = 'activityId' | 'url';
 
 /** How a source re-fetch failed. Reported per post and tallied per run. */
 export type FetchFailureReason =
-  | 'timeout'
-  | 'transport'
-  | 'httpStatus'
-  | 'nonObjectPayload'
-  | 'malformedJson';
+  'timeout' | 'transport' | 'httpStatus' | 'nonObjectPayload' | 'malformedJson';
 
 /**
  * One failed re-fetch, collected on the returned summary.

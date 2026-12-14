@@ -25,13 +25,7 @@ const { review, accountNotes } = QUALITY_STORE_LIMITS;
 const window = parseBackfillWindow(review.windowUtc);
 
 export type ReviewOutcome =
-  | 'disabled'
-  | 'outside_window'
-  | 'resting'
-  | 'busy'
-  | 'idle'
-  | 'reviewed'
-  | 'failed';
+  'disabled' | 'outside_window' | 'resting' | 'busy' | 'idle' | 'reviewed' | 'failed';
 
 export class AccountQualityReviewJob {
   private interval: ReturnType<typeof setInterval> | undefined;

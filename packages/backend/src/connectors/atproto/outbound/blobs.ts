@@ -27,9 +27,7 @@ const OXY_IMAGE_VARIANTS = ['w2048', 'w1280', 'w640'] as const;
 const FETCH_TIMEOUT_MS = 20_000;
 
 type Fetched =
-  | { kind: 'ok'; bytes: Buffer; mimeType: string }
-  | { kind: 'too_large' }
-  | { kind: 'failed' };
+  { kind: 'ok'; bytes: Buffer; mimeType: string } | { kind: 'too_large' } | { kind: 'failed' };
 
 /** GET `url` and read at most `maxBytes` of an image body. */
 export async function fetchImage(url: string, maxBytes: number): Promise<Fetched> {

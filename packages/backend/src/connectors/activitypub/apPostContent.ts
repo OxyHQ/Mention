@@ -155,9 +155,7 @@ const ORPHANED_REMOTE_EMOJI_FORMATTING = /[\u200B\uFEFF]/gu;
 const FEDERATION_IMPORT_CONTENT_METRIC = 'federation_import_content_total';
 
 type FederationContentDecision =
-  | 'unchanged'
-  | 'custom-emoji-removed'
-  | 'empty-after-custom-emoji-removal';
+  'unchanged' | 'custom-emoji-removed' | 'empty-after-custom-emoji-removal';
 
 function recordContentDecision(
   path: BuildFederatedNoteContentContext['ingestPath'],

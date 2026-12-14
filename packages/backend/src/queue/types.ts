@@ -100,11 +100,7 @@ export interface SubscriberNotificationJobData {
 
 /** Why a post page is purged from the edge; a metric and log label only. */
 export type PostPagePurgeReason =
-  | 'delete'
-  | 'edit'
-  | 'moderation'
-  | 'author_hidden'
-  | 'author_erased';
+  'delete' | 'edit' | 'moderation' | 'author_hidden' | 'author_erased';
 
 /**
  * Why federated media is purged from the edge (`services/media/mediaEdgePurge.ts`);

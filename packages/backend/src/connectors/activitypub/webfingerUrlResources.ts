@@ -42,9 +42,7 @@ export interface WebfingerUrlResourceOptions {
 
 /** What a URL resource maps to: the `acct:` to ask for, or why it cannot be asked for. */
 export type WebfingerUrlResource =
-  | { kind: 'acct'; resource: string }
-  | { kind: 'not-found' }
-  | { kind: 'invalid' };
+  { kind: 'acct'; resource: string } | { kind: 'not-found' } | { kind: 'invalid' };
 
 /**
  * The `acct:` resource an `https:` actor or profile URL of a local account maps

@@ -133,8 +133,7 @@ async function get(url: string, accept: string, maxBytes: number): Promise<Get> 
 }
 
 export type MastodonJson =
-  | Exclude<Get, { kind: 'ok' }>
-  | { kind: 'ok'; body: unknown; link?: string };
+  Exclude<Get, { kind: 'ok' }> | { kind: 'ok'; body: unknown; link?: string };
 
 /** One bounded JSON read of a Mastodon-compatible server's public API. */
 export async function getMastodonJson(url: string): Promise<MastodonJson> {

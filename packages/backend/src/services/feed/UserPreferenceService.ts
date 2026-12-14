@@ -23,16 +23,7 @@ export interface InteractionContext {
 
 /** What a viewer did to a post, as preference learning weighs it. */
 export type InteractionType =
-  | 'like'
-  | 'boost'
-  | 'comment'
-  | 'save'
-  | 'share'
-  | 'view'
-  | 'skip'
-  | 'hide'
-  | 'mute'
-  | 'block';
+  'like' | 'boost' | 'comment' | 'save' | 'share' | 'view' | 'skip' | 'hide' | 'mute' | 'block';
 
 /** One entry of {@link UserPreferenceService.recordInteractions}. */
 export interface InteractionEntry {

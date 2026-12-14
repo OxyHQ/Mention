@@ -65,14 +65,7 @@ export interface InterestSignal {
  * mirrors the Oxy contract so the wire type never drifts.
  */
 export type AffinityEventType =
-  | 'like'
-  | 'reply'
-  | 'boost'
-  | 'follow'
-  | 'mention'
-  | 'profile_view'
-  | 'quote'
-  | 'repost';
+  'like' | 'reply' | 'boost' | 'follow' | 'mention' | 'profile_view' | 'quote' | 'repost';
 
 /**
  * One interaction-affinity event. Local wire type mirroring the Oxy

@@ -17,12 +17,7 @@ import type { RankablePost, SignalContext } from '../signalContext';
  * member contributions to reproduce the `_rank*` fields the explainer reads.
  */
 export type SignalGroup =
-  | 'engagement'
-  | 'recency'
-  | 'relationship'
-  | 'personalization'
-  | 'quality'
-  | 'diversity';
+  'engagement' | 'recency' | 'relationship' | 'personalization' | 'quality' | 'diversity';
 
 /**
  * One ranking signal: a pure scorer plus the metadata the orchestrator needs to

@@ -73,8 +73,7 @@ function isInterstitialEventName(value: unknown): value is FeedInterstitialEvent
 }
 
 export type ParsedInterstitialEvent =
-  | { ok: true; input: FeedInterstitialEventInput }
-  | { ok: false; error: string };
+  { ok: true; input: FeedInterstitialEventInput } | { ok: false; error: string };
 
 /**
  * Validate a client-sent card event. Every field is read defensively — the body

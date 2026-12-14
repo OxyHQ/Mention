@@ -35,9 +35,7 @@ export interface MentionTarget {
 }
 
 type SpanFeature =
-  | { kind: 'mention'; did: string }
-  | { kind: 'link'; uri: string }
-  | { kind: 'tag'; tag: string };
+  { kind: 'mention'; did: string } | { kind: 'link'; uri: string } | { kind: 'tag'; tag: string };
 
 /** A facet while the text is built: UTF-16 indexes into the text. */
 export type TextSpan = { start: number; end: number } & SpanFeature;

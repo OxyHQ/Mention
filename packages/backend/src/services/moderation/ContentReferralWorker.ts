@@ -36,8 +36,7 @@ export interface ReferralSubject {
 }
 
 export type ReferralOutcome =
-  | { referred: true; reference: string }
-  | { referred: false; reason: string };
+  { referred: true; reference: string } | { referred: false; reason: string };
 
 /** Where a reader sees a post or a comment: the page a reviewer is pointed at. */
 function pageUrlOf(subject: ReferralSubject): string | undefined {

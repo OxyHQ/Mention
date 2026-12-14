@@ -98,10 +98,7 @@ export type FollowSkipReason =
  * counts, and what enforce then does.
  */
 export type FollowDecision =
-  | 'already'
-  | 'would_follow'
-  | 'would_unfollow'
-  | `skip:${FollowSkipReason}`;
+  'already' | 'would_follow' | 'would_unfollow' | `skip:${FollowSkipReason}`;
 
 export interface PlannedFollow {
   actorUri: string;

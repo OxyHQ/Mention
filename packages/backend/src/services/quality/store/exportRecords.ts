@@ -9,8 +9,7 @@ import { findQualitySignalsForExport } from '../../../db/quality/qualitySignalRe
 import { getDb } from '../../../db/postgres';
 
 export type QualityExportRecord =
-  | { type: 'qualitySignal'; data: unknown }
-  | { type: 'accountQuality'; data: unknown };
+  { type: 'qualitySignal'; data: unknown } | { type: 'accountQuality'; data: unknown };
 
 /** One record at a time, read in keyset pages of `pageSize`. */
 export async function* qualityExportRecords(

@@ -98,8 +98,7 @@ function parseVideoPlayback(
 }
 
 export type ParsedFeedInteractionBatch =
-  | { ok: true; interactions: FeedInteractionInput[] }
-  | { ok: false; error: string };
+  { ok: true; interactions: FeedInteractionInput[] } | { ok: false; error: string };
 
 /**
  * Validate one entry of the batch. The body is attacker-controlled, so nothing
