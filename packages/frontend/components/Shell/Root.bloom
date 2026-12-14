@@ -110,9 +110,11 @@ public struct MentionRoot: View {
   /// The number on the app's icon: the signed-in reader's unread total (Activity's badge), none signed out.
   func badgeCount() -> Int { session.signedIn ? ActivityStore.shared.unread : 0 }
 
-  /// What the push registration follows: the account in front, whether its settings are still being read, and its switch.
+  /// What the push registration follows: the account in front, as the session and as the app's scope say it (the client it registers
+  /// with belongs to the scope's account, so it runs again once that is the one signed in, never with a client whose account left),
+  /// whether its settings are still being read, and its switch.
   func pushRegistrationKey() -> String {
-    "\(session.accountId ?? "")|\(ViewerSettings.shared.isLoading)|\(pushEnabled())"
+    "\(session.accountId ?? "")|\(AccountScope.shared.key)|\(ViewerSettings.shared.isLoading)|\(pushEnabled())"
   }
 
   /// Syra's API as whoever is in front, for the poll of who is live (everyone's answer): none while nobody is signed in.
@@ -223,7 +225,7 @@ public struct MentionRoot: View {
     // switch is on (once its settings are read), unregistered when it is turned off; a tapped notification marked read and opened; the
     // icon's number the unread total. Nothing is sent where the platform has no token (the web, iOS for now).
     .task(id: pushRegistrationKey()) {
-      guard let viewer = session.accountId, !ViewerSettings.shared.isLoading else { return }
+      guard let viewer = session.accountId, AccountScope.shared.key == viewer, !ViewerSettings.shared.isLoading else { return }
       let client = session.client(language: locale.identifier)
       let stop = await ActivityPush.shared.follow(client, viewer: viewer, enabled: pushEnabled(), locale: locale.identifier)
       defer { stop() }
