@@ -3249,6 +3249,8 @@
     "addThought": "Tambahkan pemikiran…",
     "unavailable": "Video tidak tersedia",
     "shared_a_post": "membagikan sebuah postingan",
+    "download": "Unduh",
+    "downloadFailed": "Video ini tidak dapat diunduh.",
     "link_copied": "Tautan disalin",
     "sharing_not_available": "Berbagi tidak tersedia",
     "share_failed": "Gagal membagikan postingan",

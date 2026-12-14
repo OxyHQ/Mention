@@ -3249,6 +3249,8 @@
     "addThought": "ひとことを追加…",
     "unavailable": "動画を再生できません",
     "shared_a_post": "が投稿を共有しました",
+    "download": "ダウンロード",
+    "downloadFailed": "この動画をダウンロードできませんでした。",
     "link_copied": "リンクをコピーしました",
     "sharing_not_available": "共有を利用できません",
     "share_failed": "投稿を共有できませんでした",

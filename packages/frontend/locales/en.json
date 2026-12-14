@@ -3230,6 +3230,8 @@
     "addThought": "Add a thought…",
     "unavailable": "Video unavailable",
     "shared_a_post": "shared a post",
+    "download": "Download",
+    "downloadFailed": "Couldn’t download this video.",
     "link_copied": "Link copied",
     "sharing_not_available": "Sharing not available",
     "share_failed": "Failed to share post",

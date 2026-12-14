@@ -3249,6 +3249,8 @@
     "addThought": "একটি ভাবনা যোগ করুন…",
     "unavailable": "ভিডিও অনুপলব্ধ",
     "shared_a_post": "একটি পোস্ট শেয়ার করেছেন",
+    "download": "ডাউনলোড করুন",
+    "downloadFailed": "এই ভিডিওটি ডাউনলোড করা যায়নি।",
     "link_copied": "লিঙ্ক কপি হয়েছে",
     "sharing_not_available": "শেয়ার করা যাচ্ছে না",
     "share_failed": "পোস্ট শেয়ার করা যায়নি",

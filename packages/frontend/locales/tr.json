@@ -3249,6 +3249,8 @@
     "addThought": "Bir düşünce ekle…",
     "unavailable": "Video kullanılamıyor",
     "shared_a_post": "bir gönderi paylaştı",
+    "download": "İndir",
+    "downloadFailed": "Bu video indirilemedi.",
     "link_copied": "Bağlantı kopyalandı",
     "sharing_not_available": "Paylaşım kullanılamıyor",
     "share_failed": "Gönderi paylaşılamadı",

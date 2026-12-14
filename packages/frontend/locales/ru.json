@@ -3323,6 +3323,8 @@
     "addThought": "Добавить мысль…",
     "unavailable": "Видео недоступно",
     "shared_a_post": "поделился(ась) постом",
+    "download": "Скачать",
+    "downloadFailed": "Не удалось скачать это видео.",
     "link_copied": "Ссылка скопирована",
     "sharing_not_available": "Поделиться не получится",
     "share_failed": "Не удалось поделиться постом",

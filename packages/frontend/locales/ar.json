@@ -3397,6 +3397,8 @@
     "addThought": "أضف فكرة…",
     "unavailable": "الفيديو غير متاح",
     "shared_a_post": "شارك منشورًا",
+    "download": "تنزيل",
+    "downloadFailed": "تعذّر تنزيل هذا الفيديو.",
     "link_copied": "تم نسخ الرابط",
     "sharing_not_available": "المشاركة غير متاحة",
     "share_failed": "فشلت مشاركة المنشور",

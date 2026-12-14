@@ -3249,6 +3249,8 @@
     "addThought": "添加想法…",
     "unavailable": "视频不可用",
     "shared_a_post": "分享了一条帖子",
+    "download": "下载",
+    "downloadFailed": "无法下载此视频。",
     "link_copied": "链接已复制",
     "sharing_not_available": "分享功能不可用",
     "share_failed": "分享帖子失败",

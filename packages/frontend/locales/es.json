@@ -3267,6 +3267,8 @@
     "addThought": "Añade un comentario…",
     "unavailable": "Video no disponible",
     "shared_a_post": "compartió una publicación",
+    "download": "Descargar",
+    "downloadFailed": "No se ha podido descargar este vídeo.",
     "link_copied": "Enlace copiado",
     "sharing_not_available": "Compartir no disponible",
     "share_failed": "Error al compartir la publicación",

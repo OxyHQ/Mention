@@ -3286,6 +3286,8 @@
     "addThought": "Ajouter une idée…",
     "unavailable": "Vidéo indisponible",
     "shared_a_post": "a partagé un post",
+    "download": "Télécharger",
+    "downloadFailed": "Impossible de télécharger cette vidéo.",
     "link_copied": "Lien copié",
     "sharing_not_available": "Partage indisponible",
     "share_failed": "Impossible de partager le post",

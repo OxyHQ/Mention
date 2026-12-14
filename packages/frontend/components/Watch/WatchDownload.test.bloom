@@ -1,0 +1,19 @@
+import Core
+import Watch
+
+test("Watch downloads address a specific post attachment") {
+  #expect(watchDownloadPath("one", 2) == "/watch/downloads/one/2")
+  #expect(watchDownloadPath("a/b", 0) == "/watch/downloads/a%2Fb/0")
+}
+
+test("Watch only opens single-use tickets at the app's own API origin") {
+  var ticket = ""
+  for _ in 0..<64 { ticket += "a" }
+  let prefix = "\(mentionAPIBase)/watch/downloads/file/"
+  #expect(watchDownloadURL(prefix + ticket) != none)
+  #expect(watchDownloadURL("https://example.org/watch/downloads/file/" + ticket) == none)
+  #expect(watchDownloadURL("\(mentionAPIBase).example.org/watch/downloads/file/" + ticket) == none)
+  #expect(watchDownloadURL(prefix + ticket + "?x") == none)
+  #expect(watchDownloadURL(prefix + "abc") == none)
+  #expect(watchDownloadURL(prefix + "../other") == none)
+}

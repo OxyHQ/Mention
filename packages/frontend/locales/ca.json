@@ -3286,6 +3286,8 @@
     "addThought": "Afegeix una idea…",
     "unavailable": "Vídeo no disponible",
     "shared_a_post": "ha compartit una publicació",
+    "download": "Descarrega",
+    "downloadFailed": "No s’ha pogut descarregar aquest vídeo.",
     "link_copied": "Enllaç copiat",
     "sharing_not_available": "Compartició no disponible",
     "share_failed": "No s'ha pogut compartir la publicació",

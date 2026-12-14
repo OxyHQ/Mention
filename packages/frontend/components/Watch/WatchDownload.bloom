@@ -1,0 +1,61 @@
+import Core
+import Profile
+import Session
+
+/// The index refers to the original post's media, even when its first video is not the first attachment.
+public func watchDownloadPath(_ postId: String, _ index: Int) -> String {
+  "/watch/downloads/\(percentEncoded(postId))/\(index)"
+}
+
+/// Only follow a redemption link issued on the same API origin as the active client.
+public func watchDownloadURL(_ address: String) -> URL? {
+  let prefix = "\(mentionAPIBase)/watch/downloads/file/"
+  guard address.hasPrefix(prefix) else { return none }
+  let ticket = String(address.dropFirst(prefix.count))
+  guard ticket.count == 64 && (try? Regex.compile("^[a-f0-9]+$"))?.isMatch(ticket) == true else { return none }
+  return URL.parse(address)
+}
+
+/// Eligibility is scoped to this reader and attachment. Only a press requests a fresh link.
+struct WatchDownload: View {
+  let path: String
+  let reader: String
+  @Environment(\.profileClient) private var client
+  @Environment(\.openURL) private var openURL
+  @State private var permitted = false
+  @State private var pending = false
+
+  func check() async {
+    permitted = false
+    guard let body = try? await client.send(.get, "\(path)/eligibility").json() else { return }
+    permitted = body["allowed"]?.bool == true
+  }
+
+  func download() async {
+    guard permitted && !pending && MentionSession.shared.accountId == reader else { return }
+    pending = true
+    let result = try? await client.send(.get, path).json()
+    pending = false
+    guard MentionSession.shared.accountId == reader else { return }
+    if let link = result?["url"]?.string, let url = watchDownloadURL(link) {
+      openURL(url)
+    } else {
+      toast(String(localized: "videos.downloadFailed", defaultValue: "Couldn’t download this video."), type: "error", id: "watch-download")
+      await check()
+    }
+  }
+
+  var body: some View {
+    Group {
+      if permitted {
+        ButtonGroup {
+          Button(Icon(.download2Line), Text(String(localized: "videos.download", defaultValue: "Download")))
+          .disabled(pending)
+          .onPress { Task { await download() } }
+          .testID("watch-download")
+        }
+      }
+    }
+    .task(id: "\(reader)|\(path)") { await check() }
+  }
+}
