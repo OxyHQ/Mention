@@ -258,26 +258,17 @@ title, description and `<h1>` of each). Each is its own canonical page with its
 `<html lang>`, names all three and `x-default` (English) with `hreflang`, and is
 in the static sitemap. Any other `hl` is the English page. The section and footer
 under the heading are `HOME_PAGE_COPY` (the same module); that copy never says
-"open source", "ad-free" or "no ads". Another deployment's homepage is one English
-page.
+"open source", "ad-free" or "no ads".
 
-A browser that runs scripts never paints the server's HTML (Bloom's edge Worker
-hides it), so the app draws the same words itself for a signed-out reader, at the
-top of Home (`components/Home/HomeLanding.bloom`, reading `HOME_PAGE_VARIANTS` and
-`HOME_PAGE_COPY` from `MentionTypes`): the `<h1>`, the description, the section,
-the facts and the footer's links, in the language the server says the page is in
-(Bloom's `Browser.servedLanguage`; English elsewhere). It then takes the hidden
-copy out of the page (`Browser.removeServedFrame()`), so the page holds one `<h1>`.
-The popular hashtags are the server's alone. While the session is still being read
-it is drawn unless this device last had a reader signed in
-(`Browser.remembersSignedIn`), so a new reader has it from the first frame; a
-signed-in reader's Home has none of it.
+Bloom's edge Worker hides the server's HTML from every browser that runs scripts,
+so a reader's first paint is the app's own: a signed-out reader sees the normal
+Home (the For You feed and the sign-in sheet), never this copy. The app draws none
+of it and does not touch the hidden frame; it is read from the raw response by
+crawlers and readers without scripts (the shell's `<noscript>` shows it).
 
 The app's Home claims no head of its own, so the server's stays for the language of
-the address (a screen's title shows over the server's). The app's router keeps no
-query on its root route, so once it has started the address bar shows `/`; the
-page's `lang`, title and canonical stay the served ones until another page is
-opened.
+the address (a screen's title shows over the server's, and the app cannot read
+`?hl=` there). Another deployment's homepage is one English page.
 
 ## Titles
 

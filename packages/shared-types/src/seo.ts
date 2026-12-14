@@ -44,7 +44,7 @@ export interface HomePageVariant {
 
 /**
  * The languages the homepage is served in, the default (and `x-default`) first.
- * The server's initial HTML, the static sitemap and the app's signed-out landing read them.
+ * The server's initial HTML and the static sitemap read them.
  */
 export const HOME_PAGE_VARIANTS: HomePageVariant[] = [
   {
@@ -118,8 +118,8 @@ export interface HomePageCopy {
 }
 
 /**
- * The homepage's words in each language of {@link HOME_PAGE_VARIANTS}: the server writes them into the initial HTML, and
- * the app draws the same ones for a signed-out reader (`MentionTypes`, `scripts/generateBloomTypes.mjs`).
+ * The homepage's words in each language of {@link HOME_PAGE_VARIANTS}: the server writes them into the initial HTML and
+ * llms.txt. The app draws none of them (Bloom's edge Worker hides the served HTML from browsers that run scripts).
  *
  * Approved marketing copy: never say "open source", "ad-free" or "no ads" here.
  */
