@@ -505,7 +505,7 @@ public func unpopulatedActorIds(_ notifications: [NotificationRecord]) -> [Strin
 }
 
 /// Every actor the rows name, once (the rows read each one's held account, `useUserById`): Oxy is asked for all of them in one lookup,
-/// never the system actor. The server's copy lacks what only Oxy holds (the reputation behind the check).
+/// never the system actor. The server's copy lacks what only Oxy holds (the Ethos behind the check).
 public func notificationActorIds(_ notifications: [NotificationRecord]) -> [String] {
   var ids: [String] = []
   for n in notifications {

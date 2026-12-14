@@ -35,7 +35,7 @@ const nate = {
       faviconUrl: 'https://api.clarity.surf/favicons/nateisern.com',
     },
   ],
-  reputationTotal: 0,
+  ethosTotal: 0,
   _count: { followers: 12, following: 113 },
 };
 const design = {
@@ -65,7 +65,7 @@ describe('the profile first frame', () => {
       '<p class="mp-stats"><span class="mp-stat"><span>Followers</span><b>12</b></span><span class="mp-stat"><span>Following</span><b>113</b></span><span class="mp-stat"><span>Posts</span><b>101</b></span>',
     );
     expect(html).toContain(
-      '<span class="mp-stat"><span>Reputation</span><b>0</b></span><span class="mp-stat"><span>Joined</span><b>2026</b></span>',
+      '<span class="mp-stat"><span>Ethos</span><b>0</b></span><span class="mp-stat"><span>Joined</span><b>2026</b></span>',
     );
     expect(html).toContain('href="https://nateisern.com/" rel="nofollow ugc noopener me"');
     // The cover at the 640 px rung, the avatar at the app's own.

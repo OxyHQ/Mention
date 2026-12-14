@@ -18,7 +18,7 @@ export async function getMentionPlusFeatures(req: OxyAuthRequest, res: Response)
   const features: MentionPlusFeatures = {
     accountId: req.user?.id ?? null,
     enforced,
-    goldCheckEnabled: config.goldReputationCheckEnabled,
+    goldCheckEnabled: config.goldEthosCheckEnabled,
     hasPlus,
     canSchedule: !enforced || hasPlus || isOfficialSchedulingAccount(req),
     editWindowMinutes: hasPlus ? PLUS_POST_EDIT_MINUTES : FREE_POST_EDIT_MINUTES,

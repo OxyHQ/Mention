@@ -302,10 +302,38 @@ describe('webShell routes (integration)', () => {
     expect(home.text).toContain('"@type":"WebApplication"');
     // What the page says, for a reader without JavaScript: its first frame, once (no `<noscript>` copy).
     expect(home.text).toContain(
-      '<h1 class="mp-title">Mention: a social network connected to the Fediverse</h1>',
+      '<title data-mention-seo="true">Mention: social network for the Fediverse and Bluesky</title>',
+    );
+    expect(home.text).toContain(
+      '<h1 class="mp-title">Mention: a social network connected to the Fediverse and Bluesky</h1>',
     );
     expect(home.text.match(/<h1\b/g)).toHaveLength(1);
+    // What Mention is, and the footer's links, the legal ones at their final address.
+    expect(home.text).toContain('<h2 class="mp-heading">What is Mention?</h2>');
+    expect(home.text.match(/<footer[\s\S]*?<\/footer>/)?.[0].match(/<a href=/g)).toHaveLength(8);
     expect(home.text).toContain('<a href="/explore">');
+    expect(home.text).toContain('<a href="https://oxy.so/transparency/legal/terms/">Terms</a>');
+
+    // Each language is its own canonical page, naming all of them.
+    for (const [path, lang, title] of [
+      ['/', 'en', 'Mention: social network for the Fediverse and Bluesky'],
+      ['/?hl=es', 'es', 'Mention: la red social del Fediverso y Bluesky'],
+      ['/?hl=ca', 'ca', 'Mention: la xarxa social del Fedivers i Bluesky'],
+    ]) {
+      const variant = await request(app).get(path).set('Host', host);
+      expect(variant.status).toBe(200);
+      expect(variant.text).toContain(`<html lang="${lang}">`);
+      expect(variant.text).toContain(`>${title}</title>`);
+      expect(variant.text).toContain(`rel="canonical" href="${config.web.origin}${path}"`);
+      expect(variant.text.match(/rel="alternate" hreflang=/g)).toHaveLength(4);
+      expect(variant.text.match(/<h1\b/g)).toHaveLength(1);
+    }
+
+    const channels = await request(app).get('/channels').set('Host', host);
+    expect(channels.text).toContain('>Channels on Mention</title>');
+    expect(channels.text).toContain('<h1 class="mp-title">Channels</h1>');
+    expect(channels.text).toContain('content="noindex,follow"');
+    expect(channels.text).toContain(`rel="canonical" href="${config.web.origin}/channels"`);
     for (const path of ['/missing-seo-route']) {
       const response = await request(app).get(path).set('Host', host);
       expect(response.text).toBe(SHELL);

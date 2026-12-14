@@ -1069,10 +1069,10 @@ for ordering results, never public credentials. An author covering news can
 also qualify for journalism with supporting profile evidence. A narrow
 interest like astronomy favors direct evidence over a generic science title.
 
-Reputation contributes at most 0.15 from the existing Oxy response. When
+Ethos by Oxy contributes at most 0.15 from the existing Oxy response. When
 `QUALITY_SIGNALS` is set to `enforce`, recommendations also use the existing
 account notes and standing jury rulings in a batch. Missing evidence is
-neutral. The same reputation and quality adjustments apply to general
+neutral. The same Ethos and quality adjustments apply to general
 content-affinity boosts. No profile text, per-account labels or embeddings
 are persisted by this calculation. No external classifier is involved.
 

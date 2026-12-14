@@ -1,7 +1,7 @@
 // What the account and app pages of Settings send and read, as data (the tests read them): the data export (`services/dataExportService.ts`),
 // the boost withdrawals of Account (`BoostWithdrawalSettings.tsx`, `BoostControls.tsx`), the shop (`StorefrontSettings.tsx`,
 // `services/commerceService.ts`),
-// the gold reputation check (`GoldCheckSettings.bloom`, `useReputationCheck.ts`), the account's colour and theme (oxy's `useAccountColorSave`,
+// the gold Ethos check, the account's colour and theme (oxy's `useAccountColorSave`,
 // `useAccountThemeControls`) and the profile header (`BannerSection.bloom`).
 
 import Core
@@ -171,22 +171,22 @@ public func appearanceReadingPatch(_ reading: AppearanceReading) -> [String: JSO
   ]
 }
 
-/// The gold reputation check switch (`update({ goldReputationCheck })`): on unless the viewer turned it off.
-public func goldReputationCheckPatch(_ on: Bool) -> [String: JSONValue] {
-  ["goldReputationCheck": Bool.encode(on)]
+/// The gold Ethos check switch (`update({ goldEthosCheck })`): on unless the viewer turned it off.
+public func goldEthosCheckPatch(_ on: Bool) -> [String: JSONValue] {
+  ["goldEthosCheck": Bool.encode(on)]
 }
 
-/// `GET /profile/badge/:accountId` (`useReputationCheck`): whether the check is shown at all and whether the account wears gold.
-public func reputationBadgeRequest(_ accountId: String) -> AccountSettingsRequest {
+/// `GET /profile/badge/:accountId` (`EthosChecks`): whether the check is shown at all and whether the account wears gold.
+public func ethosBadgeRequest(_ accountId: String) -> AccountSettingsRequest {
   AccountSettingsRequest(method: HTTPMethod.get, path: "/profile/badge/\(percentEncoded(accountId))")
 }
 
 /// Whether a badge answer says the check is enabled (in the API's `{ data }` envelope or not).
-public func reputationCheckEnabled(_ body: JSONValue?) -> Bool {
+public func ethosCheckEnabled(_ body: JSONValue?) -> Bool {
   (body?["data"]?["enabled"] ?? body?["enabled"])?.bool ?? false
 }
 
-/// The reputation percentage Oxy serves on a user (`trustScoreOf`): an integer 0…100, none for anything else.
+/// The Ethos percentage Oxy serves on a user (`trustScoreOf`): an integer 0…100, none for anything else.
 public func trustScoreOf(_ raw: JSONValue?) -> Int? {
   guard let value = raw?["trustScore"]?.int else { return none }
   return value >= 0 && value <= 100 ? value : none

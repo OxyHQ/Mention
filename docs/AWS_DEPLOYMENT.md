@@ -258,7 +258,7 @@ and releasing a held tick is a reviewed change that names it there, bounded by t
 ceiling ([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
 
 Mention's production code requires Plus for private insights and advanced
-features, a constant. `MENTION_GOLD_REPUTATION_CHECK_ENABLED` is `true` in
+features, a constant. `MENTION_GOLD_ETHOS_CHECK_ENABLED` is `true` in
 production and enables the gold styling for eligible accounts. `/plus/features`
 reports `enforced: true` and `/profile/badge/:accountId` `enabled: true`. The
 official accounts exempt from the scheduling requirement are

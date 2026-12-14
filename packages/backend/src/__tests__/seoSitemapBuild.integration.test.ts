@@ -572,6 +572,8 @@ describe('SEO sitemaps', () => {
     const statics = await request(app).get('/sitemaps/static.xml');
     expect(statics.text).toContain('<loc>https://mention.earth/</loc>');
     expect(statics.text).toContain('<loc>https://mention.earth/explore</loc>');
+    expect(statics.text).toContain('<loc>https://mention.earth/?hl=es</loc>');
+    expect(statics.text).toContain('<loc>https://mention.earth/?hl=ca</loc>');
   });
 
   it("keeps a copy of a remote post out of Mention's own post sitemap", async () => {

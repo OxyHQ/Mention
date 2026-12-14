@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'bun:test';
-import { appRoutePolicy } from '../services/webshell/appRoutePolicy';
+import { appRouteLabel, appRoutePolicy } from '../services/webshell/appRoutePolicy';
 
 describe('apex app route policy', () => {
+  it('names a route for its title, and none for a path no route answers', () => {
+    expect(appRouteLabel('/settings/privacy')).toBe('Settings');
+    expect(appRouteLabel('/starter-packs')).toBe('Starter packs');
+    expect(appRouteLabel('/random-garbage-xyz')).toBeUndefined();
+    expect(appRouteLabel('/c/news')).toBeUndefined();
+  });
+
   it('serves a path no route answers as a real 404', () => {
     expect(appRoutePolicy('/random-garbage-xyz')).toEqual({ status: 404, noindex: true });
     expect(appRoutePolicy('/nodeinfo/9.9')).toEqual({ status: 404, noindex: true });

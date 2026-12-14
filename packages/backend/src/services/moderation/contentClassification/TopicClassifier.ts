@@ -43,9 +43,15 @@ const TENNIS_SHOES =
 const WORD = String.raw`[\p{L}\p{M}\p{N}_]`;
 const children = SUBTOPICS.map((t) => ({ topic: t.slug, keywords: [t.en, t.es, ...t.terms] }));
 const childrenByTag = new Map<string, TopicSlug>();
-for (const child of children) {
-  for (const term of child.keywords)
-    childrenByTag.set(term.toLowerCase().replace(/[- ]/g, ''), child.topic);
+// A short display label can stand alone or be a tag without being a prose keyword.
+const standaloneLabels = new Map<string, TopicSlug>();
+for (const child of SUBTOPICS) {
+  if ('displayEs' in child) {
+    standaloneLabels.set(child.displayEs.toUpperCase(), child.slug);
+    childrenByTag.set(child.displayEs.toLowerCase().replace(/[- ]/g, ''), child.slug);
+  }
+  for (const term of [child.en, child.es, ...child.terms])
+    childrenByTag.set(term.toLowerCase().replace(/[- ]/g, ''), child.slug);
 }
 
 const rules = [...KEYWORD_TOPIC_RULES, ...children];
@@ -96,7 +102,10 @@ export class RuleBasedTopicClassifier implements TopicClassifier {
     const prose = ownText(input.text).normalize('NFC').replace(TENNIS_SHOES, ' ');
     if (prose) {
       const candidates = new Set(unindexed);
-      for (const word of prose.toUpperCase().match(words) ?? []) {
+      const upper = prose.toUpperCase();
+      const label = standaloneLabels.get(upper);
+      if (label) topics.push(label);
+      for (const word of upper.match(words) ?? []) {
         const matches = rulesByWord.get(word);
         if (matches) for (const index of matches) candidates.add(index);
       }

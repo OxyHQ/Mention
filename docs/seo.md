@@ -42,10 +42,15 @@ Home, `/explore`, `/hashtag/<tag>` and every public profile root (a publication'
 with the plain account frame and an `Organization` as its `ProfilePage`'s main entity)
 carry theirs too, and a post page lists up to 20 replies under the post:
 
-- home: the `<h1>`, what Mention is, a link to `/explore`, the 12 hashtags the
-  most accounts used in the last week (from the last sitemap build, never a
-  request-time read); the shell's `<noscript>` says the same. No app download:
-  the mobile apps are in no store yet;
+- home: the `<h1>`, the description, the "What is Mention?" section, a list of
+  facts, the 12
+  hashtags the most accounts used in the last week (from the last sitemap build,
+  never a request-time read) and a footer of links (Google Play, Explore, Watch,
+  GitHub, Oxy, Newsroom, Terms, Privacy), in the address's language
+  ([below](#the-homepage-in-each-language)); the shell's `<noscript>` says the
+  same;
+- channels: the `<h1>` and the description. The channels are Allo's, which the
+  server does not list, so `/channels` is `noindex,follow`;
 - explore: `<h1>Explore Mention</h1>`, the newest 20 indexed posts (replies left
   out) and 20 hashtags in use, in the shell's `<noscript>` too;
 - hashtag: the tag, the latest 20 indexable posts and the hashtags they share;
@@ -247,19 +252,41 @@ inside it); the screen's "Post" label is an `<h2>`.
 A boost's page repeats someone else's post, so it is `noindex,follow` and is
 not in the sitemap; the original is the URL to index.
 
+## The homepage in each language
+
+Mention's homepage is served in English at `/`, in Spanish at `/?hl=es` and in
+Catalan at `/?hl=ca` (`HOME_PAGE_VARIANTS`, `@mention/shared-types/seo`: the
+title, description and `<h1>` of each). Each is its own canonical page with its
+`<html lang>`, names all three and `x-default` (English) with `hreflang`, and is
+in the static sitemap. Any other `hl` is the English page. The section and footer
+under the heading are `packages/backend/src/services/webshell/homePageCopy.ts`; that copy never says
+"open source", "ad-free" or "no ads". The app's Home claims no head of its own,
+so the server's stays for the language of the address (a screen's title shows
+over the server's, and the app cannot read `?hl=` there). Another deployment's
+homepage is one English page.
+
+## Titles
+
+No page but the homepage is titled by the brand alone. A route of the app the
+shell has no page for is answered with its document head
+(`packages/backend/src/middleware/apexFrontendProxy.ts`, `{ "document": "app", "head" }`): `<Route> - Mention`
+(`appRouteLabel`), else `Page not found - Mention`.
+
 ## Site identity and hashtags
 
-The homepage carries `Organization` (name, logo, `sameAs`), `WebSite` (name,
-`alternateName`) and a free `WebApplication` JSON-LD — what Google reads for the site name and logo beside
-every result. It is defined once, `siteStructuredData` in
-`@mention/shared-types/seo`, because the server's homepage and the app's head
-both emit it. A deployment's `branding.logoUrl` replaces the default logo.
+The homepage carries one JSON-LD `@graph` (`siteStructuredData`,
+`@mention/shared-types/seo`, in the server HTML only): Oxy's `Organization`,
+Mention's `Organization`/`Brand` (`parentOrganization` Oxy, logo, `sameAs`),
+`WebSite` (name, `alternateName`, `inLanguage`, `SearchAction`), a free
+`WebApplication` and the Android `MobileApplication` — what Google reads for the
+site name and logo beside every result. A deployment's `branding.logoUrl`
+replaces the default logo; another deployment names only itself and its web app.
+There is no App Store entry until an iOS listing is live, and no rating, so
+Google's software-app rich result does not apply.
 
 `sameAs` is `MENTION_OFFICIAL_PROFILE_URLS`: the pages Mention itself runs
-(GitHub, X, its own Fediverse account and Google Play). Oxy's profiles are not
-among them, nor is any LinkedIn or App Store page: the "Mention" ones there
-belong to others. It is emitted only on `mention.org` and `mention.earth`, never
-for another deployment.
+(GitHub, X, Google Play) and its page on oxy.so. No LinkedIn or App Store page:
+the "Mention" ones there belong to others.
 
 `/hashtag/<tag>` (apex only) is served with the tag normalized the way posts
 store it (`normalizeHashtag`), so every spelling has one canonical URL; it is

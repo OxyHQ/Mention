@@ -41,7 +41,8 @@ import {
   invalidateShellDocument,
   shellInlineScriptHashes,
 } from '../services/webshell/webShellDocument';
-import { appRoutePolicy } from '../services/webshell/appRoutePolicy';
+import { appRouteLabel, appRoutePolicy } from '../services/webshell/appRoutePolicy';
+import { buildDocumentHeadHtml, mapAppRouteOg } from '../services/webshell/webShellRenderer';
 
 /**
  * The frontend apex hosts: `mention.earth`, derived from the SAME `MENTION_WEB_ORIGIN`
@@ -395,12 +396,13 @@ async function proxyToFrontend(req: Request, res: Response): Promise<void> {
 
 /**
  * A Bloom document origin request (`X-Bloom-Document: parts`) for a path no
- * page of the web shell answers: the app's own route. There is no document to
+ * page of the web shell answers: the app's own route. There is no body to
  * merge, so the shell origin is not asked at all; the Worker that asked holds
  * the shell and decides 200 or 404 from its release's own route table (this
  * service's `APP_ROUTE_FIRST_SEGMENTS` describes the Expo app). What is said
- * here is the search policy alone: `noindex` for an app route the shell has no
- * content for (`appRoutePolicy`).
+ * here is the head: the route's own title, never the build's bare brand, and the
+ * search policy, `noindex` for an app route the shell has no content for
+ * (`appRoutePolicy`).
  */
 function answerAppDocument(req: Request, res: Response): void {
   res.status(200);
@@ -409,8 +411,10 @@ function answerAppDocument(req: Request, res: Response): void {
   res.removeHeader('Pragma');
   res.removeHeader('Expires');
   res.vary(BLOOM_DOCUMENT_HEADER);
-  if (appRoutePolicy(req.path).noindex) res.setHeader('X-Robots-Tag', 'noindex');
-  res.send(JSON.stringify({ document: 'app' }));
+  const { noindex } = appRoutePolicy(req.path);
+  if (noindex) res.setHeader('X-Robots-Tag', 'noindex');
+  const og = mapAppRouteOg(req.path, appRouteLabel(req.path), noindex);
+  res.send(JSON.stringify({ document: 'app', head: buildDocumentHeadHtml(og) }));
 }
 
 export const __apexProxyForTests = { requestUpstream, PROXY_FETCH_TIMEOUT_MS };

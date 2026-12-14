@@ -43,6 +43,8 @@ export interface AppearanceSettings {
   postTextExpand?: PostTextExpand;
   postReadMoreAction?: PostReadMoreAction;
   collapseLongBio?: boolean;
+  goldEthosCheck?: boolean;
+  /** @deprecated The former name of {@link goldEthosCheck}: served with it until every client reads the new one. */
   goldReputationCheck?: boolean;
 }
 

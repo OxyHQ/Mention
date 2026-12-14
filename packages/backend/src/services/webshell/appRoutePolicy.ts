@@ -31,48 +31,53 @@
  */
 
 /**
- * The first path segment of every static app route. A profile (`/@user`) is the one dynamic first segment
- * and is matched separately.
+ * The first path segment of every static app route, and what its page is called in
+ * the title the server gives it. A profile (`/@user`) is the one dynamic first
+ * segment and is matched separately.
  */
-export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
-  'activity',
-  'c',
-  'camera',
-  'channels',
-  'chat',
-  'checkout-playground',
-  'communities',
-  'community-notes',
-  'compose',
-  'deck',
-  'edit-profile',
-  'events',
-  'explore',
-  'feeds',
-  'hashtag',
-  'insights',
-  'jobs',
-  'lanes',
-  'lists',
-  'live-rooms',
-  'memberships',
-  'moderation',
-  'p',
-  'plus',
-  'saved',
-  'search',
-  'settings',
-  'starter-packs',
-  't',
-  'topic-context',
-  'trend-graph',
-  'video-upload',
-  'videos',
-  'watch',
-  'welcome',
-  'write',
-  'you',
+const APP_ROUTE_LABELS: ReadonlyMap<string, string> = new Map([
+  ['activity', 'Activity'],
+  ['c', 'Channel'],
+  ['camera', 'Camera'],
+  ['channels', 'Channels'],
+  ['chat', 'Chat'],
+  ['checkout-playground', 'Checkout'],
+  ['communities', 'Communities'],
+  ['community-notes', 'Community notes'],
+  ['compose', 'Compose'],
+  ['deck', 'Deck'],
+  ['edit-profile', 'Edit profile'],
+  ['events', 'Events'],
+  ['explore', 'Explore'],
+  ['feeds', 'Feeds'],
+  ['hashtag', 'Hashtag'],
+  ['insights', 'Insights'],
+  ['jobs', 'Jobs'],
+  ['lanes', 'Lanes'],
+  ['lists', 'Lists'],
+  ['live-rooms', 'Live rooms'],
+  ['memberships', 'Memberships'],
+  ['moderation', 'Moderation'],
+  ['p', 'Post'],
+  ['playlist', 'Playlist'],
+  ['plus', 'Plus'],
+  ['saved', 'Saved'],
+  ['search', 'Search'],
+  ['settings', 'Settings'],
+  ['starter-packs', 'Starter packs'],
+  ['stories', 'Stories'],
+  ['t', 'Trend'],
+  ['topic-context', 'Topic context'],
+  ['trend-graph', 'Trend graph'],
+  ['video-upload', 'Upload a video'],
+  ['videos', 'Videos'],
+  ['watch', 'Watch'],
+  ['welcome', 'Welcome'],
+  ['write', 'Write'],
+  ['you', 'You'],
 ]);
+
+export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set(APP_ROUTE_LABELS.keys());
 
 /**
  * The pages a channel's operators still reach under the retired `/c/<handle>`
@@ -126,4 +131,10 @@ export function appRoutePolicy(path: string): AppRoutePolicy {
   }
 
   return { status: 200, noindex: !INDEXED_PATHS.get(first)?.includes(segments.length) };
+}
+
+/** What the app route answering `path` is called; none when no route answers it. */
+export function appRouteLabel(path: string): string | undefined {
+  if (appRoutePolicy(path).status !== 200) return undefined;
+  return APP_ROUTE_LABELS.get(decodeSegment(path.split('/').filter(Boolean)[0] ?? ''));
 }

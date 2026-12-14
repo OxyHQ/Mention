@@ -51,13 +51,14 @@ import { LocalTtlCache } from '../../utils/localTtlCache';
  *  - `v10` — adds the account's `trustLevel` (0..4, from reputation alone), the
  *    value the apps draw as the trust badge in place of `verified`.
  *  - `v11` — the account's `trustScore` (0..100) replaces `trustLevel` (0..4).
+ *  - `v12` — `reputationTier` is cached as `ethosTier`.
  *
  * `languages` (v3) is gone again without a bump: Oxy's public user projection
  * never carries an account's languages, so the field was always empty, and a
  * `v7` entry that still holds one is read back with it ignored. The viewer's own
  * languages come from `loadViewerLanguages` (`utils/viewerLanguage`).
  */
-const USER_SUMMARY_PREFIX = 'usersummary:v11:';
+const USER_SUMMARY_PREFIX = 'usersummary:v12:';
 
 /**
  * TTL for a cached summary. Display name / avatar / verification change rarely;
@@ -117,7 +118,7 @@ export interface CachedUserSummary {
    * does not arrive at all, and resolves here as the degraded placeholder.
    * A signal reading this must therefore not treat absence as bad standing.
    */
-  reputationTier?: string;
+  ethosTier?: string;
 }
 
 /** Hash-free key: Oxy user ids are already short and bounded, so embed them directly. */

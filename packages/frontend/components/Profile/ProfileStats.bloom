@@ -1,5 +1,5 @@
 // A profile's counts (`components/Profile/ProfileStats.tsx`), as pure views: the same file on the web
-// and on Android. One row under the name: Followers, Following, Posts, Replies, Reposts, Reputation
+// and on Android. One row under the name: Followers, Following, Posts, Replies, Reposts, Ethos
 // and the join year (#2325 folded the activity row into it).
 
 import Cards
@@ -21,7 +21,7 @@ public func profileStatFigure(_ value: Int?) -> String {
 }
 
 /// The summary's counts (`ProfileStats`), in a row that wraps 20 apart: Followers (Members for a
-/// community), Following, Posts, Replies, Reposts, Reputation and the year it joined. Every category is drawn even when the
+/// community), Following, Posts, Replies, Reposts, Ethos and the year it joined. Every category is drawn even when the
 /// account has no figure for it ("Keep the categories visible even when an account has missing data"): its figure is "—".
 public struct ProfileStats: View {
   var followingCount: Int? = none
@@ -37,7 +37,7 @@ public struct ProfileStats: View {
   var onPostsPress: () -> Void = {}
   var boostsCount: Int = 0
   var repliesCount: Int = 0
-  var reputationTotal: Int? = none
+  var ethosTotal: Int? = none
   /// Replies open their tab (the original's `canOpenReplies`): a channel's count is drawn and opens nothing.
   var showReplies: Bool = true
   var onRepostsPress: () -> Void = {}
@@ -93,8 +93,8 @@ public struct ProfileStats: View {
       )
       .onPress { onRepostsPress() }
       StatItem(
-        figure: profileStatFigure(reputationTotal),
-        label: String(localized: "profile.stats.reputation", defaultValue: "Reputation"),
+        figure: profileStatFigure(ethosTotal),
+        label: String(localized: "profile.stats.ethos", defaultValue: "Ethos"),
       )
       StatItem(
         figure: profileJoinedYear(createdAt).map { "\($0)" } ?? PROFILE_STAT_UNAVAILABLE,

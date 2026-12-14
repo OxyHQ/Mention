@@ -217,7 +217,7 @@ struct DataExportIncomplete: Error {}
 
 /// Appearance (`pages/appearance.bloom`): the colour mode (Bloom's appearance, kept on the device, and the Oxy account's portable theme
 /// while "Sync theme with account" is on), how posts and bios read (the viewer's settings, `appearance`: painted at once, put back with a
-/// toast when the save fails), and the gold reputation check (`GoldCheckSettings`).
+/// toast when the save fails), and the gold Ethos check (`GoldCheckSettings`).
 public struct AppearanceSettingsPage: View {
   private let session = MentionSession.shared
   private let settings = ViewerSettings.shared
@@ -381,8 +381,8 @@ public struct AppearanceSettingsPage: View {
   }
 }
 
-/// The gold reputation check switch (`GoldCheckSettings.bloom`): shown only to a viewer whose trust score is 100, whose check the server
-/// shows (`GET /profile/badge/:id`'s `enabled`) and who holds Mention Plus; saved in the viewer's settings (`appearance.goldReputationCheck`,
+/// The gold Ethos check switch (`GoldCheckSettings.bloom`): shown only to a viewer whose trust score is 100, whose check the server
+/// shows (`GET /profile/badge/:id`'s `enabled`) and who holds Mention Plus; saved in the viewer's settings (`appearance.goldEthosCheck`,
 /// on until turned off), the badge read again after.
 struct GoldCheckSettings: View {
   private let session = MentionSession.shared
@@ -400,9 +400,9 @@ struct GoldCheckSettings: View {
     enabled = false
     hasPlus = false
     guard let id = accountId() else { return }
-    let badge = reputationBadgeRequest(id)
+    let badge = ethosBadgeRequest(id)
     if let response = try? await session.client(language: "").send(badge.method, badge.path) {
-      enabled = reputationCheckEnabled(try? response.json())
+      enabled = ethosCheckEnabled(try? response.json())
     }
     hasPlus = await readPlusAccess(MENTION_PLUS, session.account, accountId: id)
   }
@@ -412,8 +412,8 @@ struct GoldCheckSettings: View {
     saving = true
     Task {
       do {
-        try await settings.update(APPEARANCE_SECTION, goldReputationCheckPatch(on))
-        await ReputationChecks.shared.refresh(id)
+        try await settings.update(APPEARANCE_SECTION, goldEthosCheckPatch(on))
+        await EthosChecks.shared.refresh(id)
       } catch {
         toast.error(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."))
       }
@@ -425,17 +425,17 @@ struct GoldCheckSettings: View {
     VStack(spacing: .none) {
       if accountId() != none && enabled && hasPlus {
         GroupedSection {
-          GroupedSectionItem(String(localized: "settings.appearance.goldReputationCheck.title", defaultValue: "Gold reputation check"))
+          GroupedSectionItem(String(localized: "settings.appearance.goldEthosCheck.title", defaultValue: "Gold Ethos check"))
           .wrapControl()
           .description(
             String(
-              localized: "settings.appearance.goldReputationCheck.description",
-              defaultValue: "Show your reputation check in gold while you have Mention Plus.",
+              localized: "settings.appearance.goldEthosCheck.description",
+              defaultValue: "Show your Ethos check in gold while you have Mention Plus.",
             ),
           )
           .trailing(
-            Toggle(Binding(get: settings.bool(APPEARANCE_SECTION, "goldReputationCheck", true), set: { on in setGold(on) }))
-            .label(String(localized: "settings.appearance.goldReputationCheck.title", defaultValue: "Gold reputation check"))
+            Toggle(Binding(get: settings.bool(APPEARANCE_SECTION, "goldEthosCheck", true), set: { on in setGold(on) }))
+            .label(String(localized: "settings.appearance.goldEthosCheck.title", defaultValue: "Gold Ethos check"))
             .disabled(settings.isLoading || saving),
           )
         }

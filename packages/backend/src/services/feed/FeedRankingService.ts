@@ -134,8 +134,8 @@ export class FeedRankingService {
         if (typeof value.starterPackScore === 'number') {
           starterPackScores.set(authorId, value.starterPackScore);
         }
-        if (typeof value.reputationTier === 'string' && value.reputationTier.length > 0) {
-          trustTiers.set(authorId, value.reputationTier);
+        if (typeof value.ethosTier === 'string' && value.ethosTier.length > 0) {
+          trustTiers.set(authorId, value.ethosTier);
         }
       }
     } catch (error) {

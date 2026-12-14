@@ -954,8 +954,8 @@
     "processing": "Processing..."
   },
   "profile": {
-    "reputationCheck": {
-      "plusLabel": "Verified by reputation · Plus subscriber"
+    "ethosCheck": {
+      "plusLabel": "Verified by Ethos · Plus subscriber"
     },
     "editProfile": "Edit Profile",
     "followsYou": "Follows you",
@@ -983,7 +983,7 @@
       "reposts_other": "Reposts",
       "replies_one": "Reply",
       "replies_other": "Replies",
-      "reputation": "Reputation"
+      "ethos": "Ethos"
     },
     "joined": "Joined",
     "links": {
@@ -1459,9 +1459,9 @@
       "title": "Color mode"
     },
     "appearance": {
-      "goldReputationCheck": {
-        "title": "Gold reputation check",
-        "description": "Show your reputation check in gold while you have Mention Plus."
+      "goldEthosCheck": {
+        "title": "Gold Ethos check",
+        "description": "Show your Ethos check in gold while you have Mention Plus."
       },
       "postTextLength": {
         "default": "Default",
@@ -4245,12 +4245,12 @@
     "explainer": {
       "title": "Trust badge",
       "thisAccount": "This account has earned {{score}}% trust.",
-      "meaning": "The badge shows reputation an account has earned: by being endorsed by people who are trusted, by being a verified real person, and by helping moderate.",
-      "scale": "The badge shows a percentage from 1% to 100%, earned through reputation. The higher it is, the bluer the badge.",
-      "notForSale": "Nobody can buy this badge or be given it. It is not for sale and staff cannot award it. It only reflects reputation that was earned.",
-      "noBadge": "No badge means no reputation yet. It is not a sign of bad standing.",
-      "yourScore": "To read your own score, look at the badge beside your name on your profile, or open Trust under About. It rises as you earn reputation.",
-      "earnTitle": "What earns reputation",
+      "meaning": "The badge shows the Oxy Ethos an account has earned: by being endorsed by people who are trusted, by being a verified real person, and by helping moderate.",
+      "scale": "The badge shows a percentage from 1% to 100%, earned through Oxy Ethos. The higher it is, the bluer the badge.",
+      "notForSale": "Nobody can buy this badge or be given it. It is not for sale and staff cannot award it. It only reflects Ethos that was earned.",
+      "noBadge": "No badge means no Ethos yet. It is not a sign of bad standing.",
+      "yourScore": "To read your own score, look at the badge beside your name on your profile, or open Trust under About. It rises as you earn Oxy Ethos.",
+      "earnTitle": "What earns Ethos",
       "done": "Got it"
     }
   },

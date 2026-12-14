@@ -1,6 +1,6 @@
 {
-  "id": "40f947b0-8354-4bc3-a12f-037455b9f9e0",
-  "prevId": "a4351ed3-2816-4501-8803-f838a5745bd1",
+  "id": "e38a899b-2dff-4ce3-b7ae-ebbe8bc29368",
+  "prevId": "947a6b35-b7bb-431a-8e0f-ba5e68fc87cc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19796,8 +19796,8 @@
           "notNull": true,
           "default": true
         },
-        "appearance_gold_reputation_check": {
-          "name": "appearance_gold_reputation_check",
+        "appearance_gold_ethos_check": {
+          "name": "appearance_gold_ethos_check",
           "type": "boolean",
           "primaryKey": false,
           "notNull": false

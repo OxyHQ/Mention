@@ -1,4 +1,4 @@
-import { accountExpertise, subjectAuthority, reputationLift } from '../accounts/accountExpertise';
+import { accountExpertise, subjectAuthority, ethosLift } from '../accounts/accountExpertise';
 import type { ContentCandidate } from './ContentAffinityService';
 import type { RankedProfile } from './OxyRankingClient';
 
@@ -24,7 +24,7 @@ export function rankTopicProfiles(
       return [];
     const score =
       author.weight +
-      (expertise * 0.5 + reputationLift(profile.trustTier, profile.verified) + 0.25 / (1 + index)) *
+      (expertise * 0.5 + ethosLift(profile.trustTier, profile.verified) + 0.25 / (1 + index)) *
         (author.qualityWeight ?? 1);
     return [{ profile, score }];
   });

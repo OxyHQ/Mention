@@ -6,13 +6,34 @@ function graph(origin: string): Record<string, unknown>[] {
 }
 
 describe('siteStructuredData', () => {
-  it('names Mention’s official profiles on its own origins only, in one Organization', () => {
+  it('names Oxy, Mention and the Android app on Mention’s own origins only', () => {
     for (const origin of ['https://mention.org', 'https://mention.earth']) {
-      const organizations = graph(origin).filter((entity) => entity['@type'] === 'Organization');
-      expect(organizations).toHaveLength(1);
-      expect(organizations[0].sameAs).toEqual(MENTION_OFFICIAL_PROFILE_URLS);
-      expect(graph(origin).filter((entity) => entity['@type'] === 'WebSite')).toHaveLength(1);
+      expect(graph(origin).map((entity) => entity['@type'])).toEqual([
+        'Organization',
+        ['Organization', 'Brand'],
+        'WebSite',
+        'WebApplication',
+        'MobileApplication',
+      ]);
+      const [oxy, mention] = graph(origin);
+      // The entity every Oxy site states, exactly.
+      expect(oxy).toEqual({
+        '@type': 'Organization',
+        '@id': 'https://oxy.so/#organization',
+        name: 'Oxy',
+        legalName: 'Oxy Platforms, Inc.',
+        url: 'https://oxy.so/',
+      });
+      expect(mention.parentOrganization).toEqual({ '@id': oxy['@id'] });
+      expect(mention.sameAs).toEqual(MENTION_OFFICIAL_PROFILE_URLS);
+      expect(mention.sameAs).not.toContain(`${origin}/@mention`);
     }
-    expect(graph('https://social.example')[0]).not.toHaveProperty('sameAs');
+    const other = graph('https://social.example');
+    expect(other.map((entity) => entity['@type'])).toEqual([
+      'Organization',
+      'WebSite',
+      'WebApplication',
+    ]);
+    expect(other[0]).not.toHaveProperty('sameAs');
   });
 });

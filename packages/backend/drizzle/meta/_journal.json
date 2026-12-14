@@ -1545,22 +1545,36 @@
     {
       "idx": 220,
       "version": "7",
-      "when": 1797246684214,
-      "tag": "0220_drop_engagement_outbox_vote_values",
+      "when": 1797246637377,
+      "tag": "0220_gold_ethos_check",
       "breakpoints": true
     },
     {
       "idx": 221,
       "version": "7",
-      "when": 1797246687339,
-      "tag": "0221_drop_like_value_column",
+      "when": 1797246639869,
+      "tag": "0221_backfill_gold_ethos_check",
       "breakpoints": true
     },
     {
       "idx": 222,
       "version": "7",
+      "when": 1797246684214,
+      "tag": "0222_drop_engagement_outbox_vote_values",
+      "breakpoints": true
+    },
+    {
+      "idx": 223,
+      "version": "7",
+      "when": 1797246687339,
+      "tag": "0223_drop_like_value_column",
+      "breakpoints": true
+    },
+    {
+      "idx": 224,
+      "version": "7",
       "when": 1797246690646,
-      "tag": "0222_drop_posts_downvotes_count_column",
+      "tag": "0224_drop_posts_downvotes_count_column",
       "breakpoints": true
     }
   ]

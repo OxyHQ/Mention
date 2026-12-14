@@ -969,8 +969,8 @@
     "processing": "A processar..."
   },
   "profile": {
-    "reputationCheck": {
-      "plusLabel": "Verificado por reputação · assinante Plus"
+    "ethosCheck": {
+      "plusLabel": "Verificado por Ethos · assinante Plus"
     },
     "editProfile": "Editar perfil",
     "followsYou": "Segue-te",
@@ -998,7 +998,7 @@
       "reposts_other": "Republicações",
       "replies_one": "Resposta",
       "replies_other": "Respostas",
-      "reputation": "Reputação",
+      "ethos": "Ethos",
       "posts_many": "Publicações",
       "reposts_many": "Republicações",
       "replies_many": "Respostas"
@@ -1480,9 +1480,9 @@
       "title": "Modo de cor"
     },
     "appearance": {
-      "goldReputationCheck": {
+      "goldEthosCheck": {
         "title": "Marca de verificação dourada",
-        "description": "Mostra a tua marca de verificação por reputação a dourado enquanto tiveres Mention Plus."
+        "description": "Mostra a tua marca de verificação Ethos a dourado enquanto tiveres Mention Plus."
       },
       "postTextLength": {
         "default": "Predefinido",
@@ -4299,12 +4299,12 @@
     "explainer": {
       "title": "Selo de confiança",
       "thisAccount": "Esta conta conquistou {{score}}% de confiança.",
-      "meaning": "O selo mostra a reputação que uma conta conquistou: por ser recomendada por pessoas de confiança, por ser uma pessoa real verificada e por ajudar a moderar.",
-      "scale": "O selo mostra um percentual de 1% a 100% conquistado com a reputação. Quanto mais alto, mais azul o selo.",
-      "notForSale": "Ninguém pode comprar este selo nem recebê-lo de presente. Ele não está à venda e a equipe não pode concedê-lo. Reflete apenas a reputação conquistada.",
-      "noBadge": "Sem selo significa que ainda não há reputação. Não é sinal de má reputação.",
-      "yourScore": "Para ver o seu percentual, olhe o selo ao lado do seu nome no perfil ou abra Confiança em Sobre. Ele sobe à medida que você ganha reputação.",
-      "earnTitle": "O que dá reputação",
+      "meaning": "O selo mostra o Ethos da Oxy que uma conta conquistou: por ser recomendada por pessoas de confiança, por ser uma pessoa real verificada e por ajudar a moderar.",
+      "scale": "O selo mostra um percentual de 1% a 100% conquistado com o Ethos da Oxy. Quanto mais alto, mais azul o selo.",
+      "notForSale": "Ninguém pode comprar este selo nem recebê-lo de presente. Ele não está à venda e a equipe não pode concedê-lo. Reflete apenas o Ethos conquistado.",
+      "noBadge": "Sem selo significa que ainda não há Ethos. Não é sinal de má reputação.",
+      "yourScore": "Para ver o seu percentual, olhe o selo ao lado do seu nome no perfil ou abra Confiança em Sobre. Ele sobe à medida que você ganha Ethos da Oxy.",
+      "earnTitle": "O que dá Ethos",
       "done": "Entendi"
     }
   },

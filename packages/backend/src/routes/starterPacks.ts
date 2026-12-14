@@ -74,7 +74,7 @@ const updateStarterPackSchema = z.object({
 
 /**
  * Fire-and-forget endorsement re-sync for a starter pack whose membership
- * changed. Never blocks or fails the request — Oxy reputation signals are
+ * changed. Never blocks or fails the request — Oxy Ethos signals are
  * eventually consistent (the outbox retries on failure).
  */
 function syncPackEndorsements(packId: string): void {
