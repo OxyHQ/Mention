@@ -33,6 +33,12 @@ export interface TopicClassifier {
   classify(input: TopicClassifierInput): string[];
 }
 
+// In Spanish, plural "los tenis" and "un par de tenis" refer to shoes.
+// Mask just that occurrence before either the parent or child rule runs.
+// Other evidence ("mis tenis para jugar al tenis", #tenis) still counts.
+const TENNIS_SHOES =
+  /(?<![\p{L}\p{M}\p{N}_])(?:los|unos|mis|tus|sus|estos|esos|aquellos|nuestros|vuestros|pares\s+de|par\s+de)\s+tenis(?![\p{L}\p{M}\p{N}_])/giu;
+
 // JS \b treats accented letters as separators. Compile one Unicode matcher per topic.
 const WORD = String.raw`[\p{L}\p{M}\p{N}_]`;
 const children = SUBTOPICS.map((t) => ({ topic: t.slug, keywords: [t.en, t.es, ...t.terms] }));
@@ -87,7 +93,7 @@ export class RuleBasedTopicClassifier implements TopicClassifier {
       if (child) topics.push(child);
     }
 
-    const prose = ownText(input.text).normalize('NFC');
+    const prose = ownText(input.text).normalize('NFC').replace(TENNIS_SHOES, ' ');
     if (prose) {
       const candidates = new Set(unindexed);
       for (const word of prose.toUpperCase().match(words) ?? []) {

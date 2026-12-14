@@ -3,8 +3,8 @@
  * on how much of the page one author, one trending story or one topic takes.
  *
  * Every key is structural (who wrote it, which words repeat, which story or topic
- * it was filed under), so no viewpoint is favoured: the fourth post of a story is
- * deferred whichever side it takes.
+ * it was filed under), so no viewpoint is favoured. The same budget applies to
+ * every story, whichever side a post takes.
  */
 
 import { MtnConfig } from '@mention/shared-types';
@@ -88,10 +88,17 @@ export class PageVariety {
   private readonly maxPerSource: number;
   private readonly maxPerTopic: number;
 
-  constructor(limit: number) {
-    const { maxTopicShare, minPerTopic } = MtnConfig.feed.recommendationQuality.pageVariety;
+  private readonly maxPerStory: number;
+
+  constructor(limit: number, anonymous = false) {
+    const { maxTopicShare, minPerTopic, maxPerStory } =
+      MtnConfig.feed.recommendationQuality.pageVariety;
     this.maxPerSource = Math.max(3, Math.ceil(limit * 0.6));
-    this.maxPerTopic = Math.max(minPerTopic, Math.floor(limit * maxTopicShare));
+    // With no personal preferences, sample more subjects before repeats.
+    // These are soft limits. A narrow supply can still fill the whole page.
+    const topicCap = Math.max(minPerTopic, Math.floor(limit * maxTopicShare));
+    this.maxPerTopic = anonymous ? Math.min(topicCap, Math.ceil(limit * 0.15)) : topicCap;
+    this.maxPerStory = anonymous ? Math.min(maxPerStory, Math.ceil(limit * 0.1)) : maxPerStory;
   }
 
   judge(unit: VarietyUnit): VarietyVerdict {
@@ -111,8 +118,7 @@ export class PageVariety {
       // An author's FIRST unit always fits, however long the thread.
       if (held > 0 && held + count > maxPerAuthor) return 'author';
     }
-    const { maxPerStory } = MtnConfig.feed.recommendationQuality.pageVariety;
-    if (unit.story && (this.stories.get(unit.story) ?? 0) >= maxPerStory) return 'story';
+    if (unit.story && (this.stories.get(unit.story) ?? 0) >= this.maxPerStory) return 'story';
     if (unit.topic && (this.topics.get(unit.topic) ?? 0) >= this.maxPerTopic) return 'topic';
     if (unit.source && (this.sources.get(unit.source) ?? 0) >= this.maxPerSource) return 'source';
     return 'accept';
@@ -146,8 +152,9 @@ export function selectVaried<T>(
   items: readonly T[],
   unitOf: (item: T) => VarietyUnit,
   limit: number,
+  anonymous = false,
 ): VariedSelection<T> {
-  const variety = new PageVariety(limit);
+  const variety = new PageVariety(limit, anonymous);
   const page: T[] = [];
   const duplicates: T[] = [];
   let overflow: { item: T; unit: VarietyUnit }[] = [];

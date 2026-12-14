@@ -374,6 +374,27 @@ describe('the topic source', () => {
     expect(await read('science')).toEqual([]);
   });
 
+  it('requires a topic signal beyond conversational prose in localized subject feeds', async () => {
+    const make = async (text: string, parentPostId?: string) =>
+      create({
+        parentPostId,
+        createdAt: at(7200000),
+        content: { variants: [{ source: 'author', tag: 'es', text }] },
+        postClassification: { topics: [], languages: ['es'] },
+      });
+    const root = await make('Los resultados del torneo de tenis');
+    const shoe = await make('Recuperó los tenis');
+    const group = await make('[@Uno](uno@masto.es) [@Dos](dos@masto.es) ¿Y el tenis?');
+    const reply = await make('Ya lo hablamos al salir del tenis', root.id);
+    const tagged = await make('Nuestro vídeo de hoy #tenis', root.id);
+    const ids = idsOf(
+      await topicSource.gather({ viewerBaseLanguages: ['es', 'pt'] }, { slug: 'tennis' }, 15),
+    );
+    expect(ids).toContain(root.id);
+    expect(ids).toContain(tagged.id);
+    for (const post of [shoe, group, reply]) expect(ids).not.toContain(post.id);
+  });
+
   it('continues inferred subjects past a full language window and tied timestamps', async () => {
     const owner = 'feedsrc-localized-gap';
     const options = { viewerBaseLanguages: ['es', 'gl'] };
