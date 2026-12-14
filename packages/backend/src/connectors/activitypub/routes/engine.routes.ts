@@ -141,6 +141,8 @@ export const webfingerRouter = withWebfingerUrlResources(
     withWebfingerAliasDomains(
       createWebfingerRouter({
         domain: FEDERATION_DOMAIN,
+        // People's pages are on the web origin; the subject and actor id are not.
+        webOrigin: config.web.origin,
         federationEnabled: FEDERATION_ENABLED,
         httpCacheTtlSeconds: 0,
         urls: federationUrls,

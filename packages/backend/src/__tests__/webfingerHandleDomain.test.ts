@@ -45,6 +45,7 @@ const errorHandler: ErrorRequestHandler = (_error, _req, res, _next) => {
 function engineRouter(cache: Map<string, WebfingerJrd>) {
   return createWebfingerRouter({
     domain: EARTH,
+    webOrigin: WEB_ORIGIN,
     federationEnabled: true,
     httpCacheTtlSeconds: 0,
     urls,
@@ -398,7 +399,7 @@ describe('the pieces', () => {
         {
           rel: 'http://webfinger.net/rel/profile-page',
           type: 'text/html',
-          href: `https://${EARTH}/@alice`,
+          href: `${WEB_ORIGIN}/@alice`,
         },
       ],
     };
