@@ -2,9 +2,12 @@ import { contentClaimCounterNoticeSchema } from '@oxy.so/contracts';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { Router, type Response } from 'express';
 import { z } from 'zod';
-import { findModerationStatementByOxyId } from '../db/moderation/moderationStatementRepository';
 import { APPEAL_REASONS } from '../services/moderation/legal/caseAppealGateway';
-import { fileJuryAppeal } from '../services/moderation/legal/appealService';
+import {
+  fileJuryAppeal,
+  findOwnStatement,
+  mentionWroteStatement,
+} from '../services/moderation/legal/appealService';
 import { oxyErrorInfo } from '../services/moderation/legal/oxyErrors';
 import { buildStatementResponse } from '../services/moderation/legal/statementResponse';
 import type { StatementView } from '../services/moderation/legal/oxyModerationContract';
@@ -80,10 +83,8 @@ router.get('/statements/:id', async (req: AuthRequest, res: Response) => {
       }
       throw error;
     }
-    const local = await findModerationStatementByOxyId(params.data.id);
-    // Oxy already answered for the subject; a local row of someone else's cannot be reached with
-    // an id Oxy served this caller, but the appeal state is theirs alone, so check it anyway.
-    const own = local && local.subjectOxyUserId === userId ? local : undefined;
+    // Oxy already answered for the subject; the appeal state is Mention's and theirs alone.
+    const own = await findOwnStatement(userId, params.data.id);
     res.set('Cache-Control', 'private, no-store');
     return res.json(buildStatementResponse(view, own));
   } catch (error) {
@@ -108,8 +109,7 @@ router.post('/appeals', async (req: AuthRequest, res: Response) => {
     // A statement Mention wrote is Mention's to appeal (the CrowdSource case is Mention's tenant's).
     // Any other one (a repeat-infringer suspension, say) is a jury case Oxy opens itself, asked
     // with the person's own session so Oxy checks the statement is theirs.
-    const local = await findModerationStatementByOxyId(body.data.statementId);
-    if (!local) {
+    if (!(await mentionWroteStatement(body.data.statementId))) {
       try {
         await oxyAsCaller(req).request(
           'POST',

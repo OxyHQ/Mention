@@ -96,3 +96,17 @@ export async function fileJuryAppeal(
   if (!state) throw new ApiError(502, 'The appeal was not recorded', 'APPEAL_UNAVAILABLE');
   return state;
 }
+
+/** The statement Mention wrote under this Oxy id, when it is this person's: their appeal state is theirs alone. */
+export async function findOwnStatement(
+  userId: string,
+  oxyStatementId: string,
+): Promise<ModerationStatementRow | undefined> {
+  const row = await findModerationStatementByOxyId(oxyStatementId);
+  return row && row.subjectOxyUserId === userId ? row : undefined;
+}
+
+/** Whether Mention wrote this statement (its jury case is Mention's), rather than Oxy or another application. */
+export async function mentionWroteStatement(oxyStatementId: string): Promise<boolean> {
+  return (await findModerationStatementByOxyId(oxyStatementId)) !== undefined;
+}
