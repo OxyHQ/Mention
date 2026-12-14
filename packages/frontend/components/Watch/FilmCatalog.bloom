@@ -29,11 +29,19 @@ public enum FilmRead: Equatable {
   case failed
 }
 
+/// Older catalog responses included an original in `url`. Only a ready playlist may be played.
+public func filmStream(_ video: FilmVideo) -> String? {
+  guard let stream = video.hlsUrl, !stream.isEmpty else { return none }
+  return stream
+}
+
 /// `GET /watch/films/:slug` in the reader's language.
 public func readFilm(_ client: HTTPClient, _ slug: String, language: String) async -> FilmRead {
   do {
     let response = try await client.send(.get, "/watch/films/\(percentEncoded(slug))", query: ["lang": language])
-    return .film(try CatalogFilmDetail.decode(try response.json(), "CatalogFilmDetail"))
+    let film = try CatalogFilmDetail.decode(try response.json(), "CatalogFilmDetail")
+    guard filmStream(film.video) != none else { return .missing }
+    return .film(film)
   } catch {
     guard let failure = HTTPError.cast(error) else { return .failed }
     if failure.status == 451 {
@@ -251,7 +259,7 @@ public struct FilmCard: View, Equatable {
   func picture() -> View {
     ZStack {
       // A title with graphic content never plays its preview on a card: its first frames are behind its page's cover.
-      if previewing && !filmGraphicContent(film), let trailer = film.trailer, let url = URL.parse(trailer.hlsUrl ?? trailer.url) {
+      if previewing && !filmGraphicContent(film), let trailer = film.trailer, let stream = filmStream(trailer), let url = URL.parse(stream) {
         Video(url: url, poster: (film.backdrop?.thumbUrl ?? film.backdrop?.url).flatMap { URL.parse($0) })
         .muted()
         .loops()
@@ -556,7 +564,7 @@ public struct FilmArt: View {
 /// A film's short preview in a card's shape, muted and looping, its backdrop until it starts; none for a film with none.
 public func filmPreview(_ film: CatalogFilm, _ surface: FilmSurface = .landscape) -> View? {
   // A title with graphic content never plays a preview: its first frames are behind its page's cover.
-  guard !filmGraphicContent(film), let trailer = film.trailer, let url = URL.parse(trailer.hlsUrl ?? trailer.url) else { return none }
+  guard !filmGraphicContent(film), let trailer = film.trailer, let stream = filmStream(trailer), let url = URL.parse(stream) else { return none }
   return Video(url: url, poster: (film.backdrop?.thumbUrl ?? film.backdrop?.url).flatMap { URL.parse($0) })
     .muted()
     .loops()

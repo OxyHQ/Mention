@@ -46,6 +46,7 @@ export * from './posts';
 export * from './stories';
 export * from './promotions';
 export * from './quality';
+export * from './instanceEthos';
 export * from './events';
 export * from './polls';
 export * from './userProfile';

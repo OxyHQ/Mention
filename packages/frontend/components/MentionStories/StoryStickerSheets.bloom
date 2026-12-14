@@ -7,12 +7,12 @@ import Cards
 import Core
 import MentionTypes
 import QueryContent
-import Report
+import ReportRequest
 import SettingsDialog
 import Stories
 // The "Add to highlight" sheet and its editor load when the sheet first opens (and once the first page has settled), never with the first page.
 import lazy { StoryHighlightAddHost } from "./StoryHighlightAdd"
-import lazy { StoryAnswerSheet, StoryResponsesSheet, StoryAddYoursSheet } from "./StoryStickerSheetViews"
+import lazy { StoryAnswerSheet, StoryResponsesSheet, StoryAddYoursSheet, StoryReportSheet } from "./StoryStickerSheetViews"
 
 
 /// Which sheet a sticker opened.
@@ -184,18 +184,20 @@ public struct StoryStickerSheetsHost: View {
     .sheet(
       reporting.open,
       {
+        // The sheet's form loads when a story is first reported, never with the tray or a ring (and with it the report module).
         BottomSheet {
-          ReportSheet(
-            target: "story",
-            onSubmit: { categories, details in
-              let reported = reporting.itemId
-              reporting.close()
-              report(reported, categories, details)
-            },
-            onClose: { reporting.close() },
-          )
+          Deferred {
+            StoryReportSheet(
+              onSubmit: { categories, details in
+                let reported = reporting.itemId
+                reporting.close()
+                report(reported, categories, details)
+              },
+              onClose: { reporting.close() },
+            )
+          } placeholder: { FormSkeleton() }
         }
-        .label(reportSheetTitle("story"))
+        .label(String(localized: "report.title.story", defaultValue: "Report story"))
       },
       { onDismiss: { reporting.close() } },
     )

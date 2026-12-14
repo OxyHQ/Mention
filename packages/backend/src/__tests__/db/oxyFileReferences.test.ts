@@ -281,6 +281,9 @@ describe('the other watched columns', () => {
     expect([...(await entity.pairsInUse(db, pairs))].sort()).toEqual(
       [pairKey(light, user), pairKey(dark, user)].sort(),
     );
+    // The dark file is one the account uses, found by file id as the light one is.
+    expect(await entity.filesInUse(db, [dark, light, fid('none')])).toEqual(new Set([dark, light]));
+    expect(await filesInUseByFederatedMedia(db, [dark, fid('none')])).toEqual(new Set([dark]));
     expect(
       (await entity.inventory(db, 0)).filter((pair) => pair.entityId === user).map((p) => p.fileId),
     ).toEqual(expect.arrayContaining([light, dark]));
@@ -293,6 +296,7 @@ describe('the other watched columns', () => {
       .where(eq(userSettings.oxyUserId, user));
     expect((await marks([dark])).every((row) => row.state === 'pending')).toBe(true);
     expect([...(await entity.pairsInUse(db, pairs))]).toEqual([pairKey(light, user)]);
+    expect(await entity.filesInUse(db, [dark])).toEqual(new Set());
 
     // One file as both banners is one pair, still in use after either is cleared.
     await db

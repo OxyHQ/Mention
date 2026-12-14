@@ -75,3 +75,11 @@ test("Watch spotlights stay in the reader's catalog, skip sensitive or small art
   #expect(watchShelfFilms([feature, other], featured: feature.slug).map { $0.slug } == ["other", "feature"])
   #expect(watchShelfFilms([feature], featured: feature.slug).count == 1)
 }
+
+test("catalog playback never falls back to the progressive file in an older response") {
+  let file = "https://example.org/original.mp4"
+  let playlist = "https://example.org/master.m3u8"
+  #expect(filmStream(FilmVideo(url: file)) == none)
+  #expect(filmStream(FilmVideo(url: file, hlsUrl: "")) == none)
+  #expect(filmStream(FilmVideo(url: file, hlsUrl: playlist)) == playlist)
+}

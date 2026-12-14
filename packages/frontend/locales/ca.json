@@ -715,6 +715,11 @@
     "pending": {
       "sending": "Publicant…",
       "failed": "No s'ha enviat la teva publicació."
+    },
+    "ethos": {
+      "closedTitle": "Ara no pots publicar",
+      "closedDesc": "El teu Ethos és per sota de zero, així que la publicació està tancada de moment. Si creus que és un error, pots apel·lar.",
+      "appeal": "Apel·lar"
     }
   },
   "post": {
@@ -820,7 +825,7 @@
       "truncated_many": "Hi ha {{count}} de versions intermèdies que ja no es conserven. Els números de versió de sota se les salten."
     },
     "job": {
-      "label": "Job"
+      "label": "Feina"
     },
     "inCommunity": "a !{{handle}}",
     "sources": "Fonts",
@@ -835,7 +840,8 @@
     },
     "share": {
       "sharedPost": "{{who}} ha compartit una publicació"
-    }
+    },
+    "showMoreReplies": "Mostra més respostes"
   },
   "navigation": {
     "menu": "Menú de navegació",
@@ -930,7 +936,16 @@
     "deleted": "Notificació suprimida",
     "settings": "Configuració de notificacions",
     "signInRequired": "Inicia la sessió per veure les teves notificacions",
-    "signInRequiredDesc": "Les mencions, els seguiments, els m'agrada i més apareixeran aquí quan iniciïs la sessió."
+    "signInRequiredDesc": "Les mencions, els seguiments, els m'agrada i més apareixeran aquí quan iniciïs la sessió.",
+    "moderation": {
+      "decided_inconclusive": "La teva apel·lació s'ha decidit sense un resultat clar",
+      "decided_overturned": "La teva apel·lació ha prosperat: la restricció del teu contingut s'ha anul·lat",
+      "decided_upheld": "La teva apel·lació s'ha decidit: la restricció del teu contingut es manté",
+      "lifted": "S'ha aixecat la restricció del teu contingut",
+      "restricted": "El teu contingut s'ha restringit",
+      "title": "Moderació",
+      "updated": "Hi ha novetats sobre una decisió de moderació del teu contingut"
+    }
   },
   "collab": {
     "inviteCollaborators": "Convida col·laboradors",
@@ -987,7 +1002,7 @@
       "feeds": "Fluxos",
       "lists": "Llistes",
       "starter_packs": "Paquets d'inici",
-      "jobs": "Jobs",
+      "jobs": "Feines",
       "experience": "Experiència",
       "playlists": "Llistes"
     },
@@ -1135,8 +1150,8 @@
       "prompt": "Explica'm qui és @{{handle}} a Mention: de què publica i per què és conegut."
     },
     "jobs": {
-      "manage": "Manage jobs",
-      "empty": "No jobs yet",
+      "manage": "Gestiona les feines",
+      "empty": "Encara no hi ha feines",
       "emptyDescription": "Les ofertes de feina d’aquesta organització apareixeran aquí."
     },
     "experience": {
@@ -1264,8 +1279,8 @@
       "unsaveError": "No s'ha pogut treure el pòdcast",
       "saved": "Desat a la teva biblioteca de Syra"
     },
-    "loading": "Loading podcast…",
-    "unavailable": "Podcast unavailable"
+    "loading": "S'està carregant el pòdcast…",
+    "unavailable": "Pòdcast no disponible"
   },
   "allo": {
     "getApp": "Obtén Allo",
@@ -1729,6 +1744,8 @@
       "ai": "IA"
     },
     "create": {
+      "hostOnly": "Només l’amfitrió",
+      "noTopic": "Sense tema",
       "scheduleMissing": "Introdueix una hora d'inici per programar la sala.",
       "startFailed": "S'ha creat la sala, però no s'ha pogut iniciar",
       "schedule": "Programació (opcional)",
@@ -1843,6 +1860,8 @@
     "listeningWithHost_many": "{{count}} escoltant · {{host}}",
     "listeningWithHost_other": "{{count}} escoltant · {{host}}",
     "list": {
+      "hostTitle": "Inicia una conversa",
+      "hostHint": "Tria un format per començar ara o programar una sala per a més tard.",
       "create": "Crea",
       "empty": "No hi ha sales",
       "emptyDescription": "Crea una sala per començar una conversa d'àudio en directe o programa-la per a més tard",
@@ -1880,7 +1899,7 @@
     "unknown": "desconegut",
     "someone": "Algú",
     "close": "Tanca",
-    "view": "View",
+    "view": "Mostra",
     "actions": "Accions",
     "manage": "Gestiona",
     "open": "Obre",
@@ -2541,7 +2560,135 @@
     "show": "Mostra",
     "warn": "Avisa",
     "blur": "Difumina",
-    "hide": "Amaga"
+    "hide": "Amaga",
+    "appeal": {
+      "counter": {
+        "address": "Adreça postal",
+        "claim": "Reclamació {{reference}}",
+        "description": "Què es va retirar",
+        "email": "Correu electrònic",
+        "error": {
+          "description": "Descriu-ho amb almenys 10 caràcters.",
+          "email": "Introdueix una adreça de correu vàlida.",
+          "explanation": "Explica-ho amb almenys 20 caràcters.",
+          "generic": "No s'ha pogut presentar la teva contranotificació. Torna-ho a provar.",
+          "invalid": "Alguns camps necessiten una altra revisió.",
+          "phone": "Introdueix un telèfon només amb dígits, espais i + ( ) . -",
+          "required": "Omple aquest camp.",
+          "statement": "Confirma aquesta declaració per continuar."
+        },
+        "explanation": "Per què creus que va ser un error?",
+        "intro": "Això es va retirar després d'una reclamació de drets d'autor (17 U.S.C. § 512). Si creus que es va retirar per error o per una identificació equivocada, pots presentar una contranotificació.",
+        "location": "On va aparèixer (un enllaç o el lloc a l'app)",
+        "name": "El teu nom",
+        "phone": "Telèfon",
+        "scheduled": "Està previst que torni el {{date}}.",
+        "send": "Presenta la contranotificació",
+        "sent": "Contranotificació presentada",
+        "signature": "Signatura: el teu nom legal complet",
+        "state": {
+          "filed": "La teva contranotificació s'ha presentat i enviat a la persona que va fer la reclamació.",
+          "reinstated": "El contingut s'ha restablert.",
+          "suit": "La persona reclamant ha presentat una demanda, així que el contingut continua retirat."
+        },
+        "statusTitle": "La teva contranotificació",
+        "timing": "Està previst que el contingut torni entre 10 i 14 dies hàbils després de presentar-la, tret que la persona reclamant presenti una demanda.",
+        "title": "Presenta una contranotificació"
+      },
+      "decision": {
+        "authority": "Ordenat per una autoritat pública",
+        "automated": "Decidit automàticament",
+        "jury": "Decidit per un jurat de revisors de la comunitat",
+        "staff": "Decidit per un membre de l'equip"
+      },
+      "decisionAutomated": "Un sistema automatitzat va prendre aquesta decisió.",
+      "detectionAutomated": "Un sistema automatitzat va trobar aquest contingut.",
+      "error": {
+        "closed": "Ha passat el termini per apel·lar aquesta decisió.",
+        "exists": "Ja has apel·lat aquesta decisió.",
+        "generic": "No s'ha pogut enviar la teva apel·lació. Torna-ho a provar.",
+        "notAppealable": "Aquesta decisió no es pot apel·lar aquí.",
+        "unavailable": "No s'ha pogut contactar amb el servei del jurat. No s'ha enviat res: torna-ho a provar d'aquí a un moment."
+      },
+      "filedOn": "Presentada el {{date}}",
+      "form": {
+        "deadline": "Pots apel·lar fins al {{date}}.",
+        "intro": "Un jurat de revisors de la comunitat examina la teva apel·lació. No va a l'equip d'Oxy.",
+        "more": "Explica més als revisors (opcional)",
+        "reason": "Per què no hi estàs d'acord?",
+        "send": "Envia l'apel·lació",
+        "title": "Apel·la aquesta decisió"
+      },
+      "ground": {
+        "illegal": "Contingut il·legal",
+        "terms": "Incompliment dels termes"
+      },
+      "how": "Com es va decidir",
+      "loadFailed": "No s'ha pogut carregar aquesta decisió",
+      "noEnd": "No té data de fi.",
+      "notAppealable": "Aquesta decisió no es pot apel·lar aquí",
+      "notFound": "Decisió no trobada",
+      "notFoundDesc": "Pot ser d'un altre compte. Inicia la sessió amb el compte al qual afecta.",
+      "openLink": "Obre",
+      "otherWays": "Altres maneres d'impugnar-ho",
+      "reason": {
+        "context_missing": "Falta context",
+        "exception_applies": "S'aplica una excepció",
+        "finding_incorrect": "La conclusió és incorrecta",
+        "not_responsible": "No en sóc responsable",
+        "policy_misapplied": "Les regles es van aplicar malament",
+        "procedural_error": "Hi va haver un error de procediment"
+      },
+      "redressOnly": "Ordenat per {{authority}}. L'ordre d'una autoritat pública no la revisa el jurat de la comunitat, així que no la pots apel·lar aquí.",
+      "redressOnlyState": "Ordenat per {{authority}} ({{state}}). L'ordre d'una autoritat pública no la revisa el jurat de la comunitat, així que no la pots apel·lar aquí.",
+      "redressTitle": "On reclamar",
+      "redressWhere": "Per impugnar-ho, reclama davant d'aquesta autoritat o davant d'un tribunal. Les opcions són a sota.",
+      "reference": "Referència {{reference}}",
+      "restriction": {
+        "account_limited": "Compte limitat",
+        "account_suspended": "Compte suspès",
+        "account_terminated": "Compte tancat",
+        "content_demoted": "Contingut que es mostra menys",
+        "content_disabled": "Contingut desactivat",
+        "content_geo_restricted": "Contingut amagat en alguns països",
+        "content_removed": "Contingut retirat",
+        "other": "Restricció"
+      },
+      "scope": {
+        "countries": "A {{countries}}",
+        "worldwide": "A tot arreu"
+      },
+      "scopeTitle": "On i durant quant de temps",
+      "sent": "Apel·lació enviada",
+      "signInRequired": "Inicia la sessió per veure aquesta decisió",
+      "signInRequiredDesc": "Una decisió sobre el teu contingut només es mostra a la persona a la qual afecta.",
+      "since": "Des del {{date}}",
+      "status": {
+        "inconclusive": "Decidit: sense un resultat clar",
+        "open": "Oberta: els revisors de la comunitat l'estan examinant",
+        "overturned": "Decidit: la restricció es va anul·lar",
+        "upheld": "Decidit: la restricció es manté"
+      },
+      "statusTitle": "La teva apel·lació",
+      "theAuthority": "l'autoritat que la va dictar",
+      "timeline": {
+        "appealOpened": "Apel·lació presentada",
+        "counterNoticeFiled": "Contranotificació presentada",
+        "inconclusive": "Apel·lació decidida: sense un resultat clar",
+        "lifted": "Restricció aixecada",
+        "noticeReleased": "Aquest avís se't va lliurar",
+        "overturned": "Apel·lació decidida: la restricció es va anul·lar",
+        "reinstated": "Contingut restablert",
+        "restricted": "Restringit",
+        "scheduled": "Està previst que torni el {{date}}",
+        "suitFiled": "La persona reclamant ha presentat una demanda: el contingut continua retirat",
+        "upheld": "Apel·lació decidida: la restricció es manté"
+      },
+      "timelineTitle": "Què ha passat",
+      "title": "Decisió de moderació",
+      "until": "Fins al {{date}}.",
+      "why": "Per què"
+    }
   },
   "feed": {
     "caughtUp": "Ja estàs al dia.",
@@ -2699,13 +2846,18 @@
       "misinformation": "Desinformació",
       "explicit_content": "Contingut explícit",
       "child_safety": "Seguretat infantil",
-      "other": "Altres"
+      "other": "Altres",
+      "copyright": "Drets d'autor"
     },
     "title": {
       "account": "Denuncia el compte",
       "topic": "Denuncia el tema",
       "listing": "Denuncia l'oferta",
       "story": "Denuncia la història"
+    },
+    "copyright": {
+      "explanation": "Les reclamacions de drets d'autor no les revisa la comunitat. Presenta un avís al formulari de drets d'autor d'Oxy, que el tramita d'acord amb la llei.",
+      "open": "Obre el formulari de drets d'autor"
     }
   },
   "widgets": {
@@ -3286,6 +3438,8 @@
     "addThought": "Afegeix una idea…",
     "unavailable": "Vídeo no disponible",
     "shared_a_post": "ha compartit una publicació",
+    "download": "Descarrega",
+    "downloadFailed": "No s’ha pogut descarregar aquest vídeo.",
     "link_copied": "Enllaç copiat",
     "sharing_not_available": "Compartició no disponible",
     "share_failed": "No s'ha pogut compartir la publicació",
@@ -3563,7 +3717,7 @@
       "order": "Ordre",
       "more": "Més",
       "actions": "Accions",
-      "sortTop": "Top",
+      "sortTop": "Destacats",
       "sortLatest": "Recents",
       "updated": "Actualitzat {{time}}",
       "stats": "{{authors}} persones, {{posts}} publicacions en les últimes {{hours}} h",
@@ -3818,17 +3972,17 @@
   },
   "jobs": {
     "detail": {
-      "linkCopied": "Link copied",
-      "shareFailed": "Could not share this job",
-      "reportSubmitted": "Thanks — this listing has been reported",
-      "reportFailed": "Could not submit this report",
-      "title": "Job",
-      "notFound": "This job could not be found",
-      "skills": "Skills",
-      "apply": "Apply",
-      "applyOnMention": "Apply on Mention",
-      "share": "Share",
-      "report": "Report this listing"
+      "linkCopied": "Enllaç copiat",
+      "shareFailed": "No s'ha pogut compartir aquesta feina",
+      "reportSubmitted": "Gràcies: aquest anunci s'ha denunciat",
+      "reportFailed": "No s'ha pogut enviar aquesta denúncia",
+      "title": "Feina",
+      "notFound": "No s'ha trobat aquesta feina",
+      "skills": "Competències",
+      "apply": "Sol·licita",
+      "applyOnMention": "Sol·licita a Mention",
+      "share": "Comparteix",
+      "report": "Denuncia aquest anunci"
     },
     "mine": {
       "actionFailed": "That action failed",
@@ -3850,31 +4004,31 @@
       "viewApplications": "View applications"
     },
     "discovery": {
-      "reportSubmitted": "Thanks — this listing has been reported",
-      "reportFailed": "Could not submit this report",
-      "reportTitle": "Report this listing",
-      "reportSubtitle": "This job is indexed from another site. Your report goes to its source, via Clarity.",
-      "unsave": "Remove from saved",
-      "save": "Save job",
-      "onMention": "On Mention",
+      "reportSubmitted": "Gràcies: aquest anunci s'ha denunciat",
+      "reportFailed": "No s'ha pogut enviar aquesta denúncia",
+      "reportTitle": "Denuncia aquest anunci",
+      "reportSubtitle": "Aquesta feina està indexada des d'un altre lloc. La teva denúncia arribarà a la seva font a través de Clarity.",
+      "unsave": "Treu dels desats",
+      "save": "Desa la feina",
+      "onMention": "A Mention",
       "viaSource": "{{domain}} · via Clarity",
-      "report": "Report",
-      "saved": "Job saved",
-      "unsaved": "Removed from saved",
-      "searchPlaceholder": "Search jobs",
-      "location": "Location",
-      "hideFilters": "Hide filters",
-      "moreFilters": "More filters",
-      "datePosted": "Date posted",
-      "anyTime": "Any time",
-      "past24h": "Past 24h",
-      "pastWeek": "Past week",
-      "pastMonth": "Past month",
-      "errorTitle": "Could not load jobs",
-      "errorMessage": "Check your connection and try again.",
-      "emptyTitle": "No jobs found",
-      "emptySubtitle": "Try a different search or clear a filter.",
-      "title": "Jobs"
+      "report": "Denuncia",
+      "saved": "Feina desada",
+      "unsaved": "Eliminada dels desats",
+      "searchPlaceholder": "Cerca feines",
+      "location": "Ubicació",
+      "hideFilters": "Amaga els filtres",
+      "moreFilters": "Més filtres",
+      "datePosted": "Data de publicació",
+      "anyTime": "Qualsevol moment",
+      "past24h": "Últimes 24 h",
+      "pastWeek": "Darrera setmana",
+      "pastMonth": "Darrer mes",
+      "errorTitle": "No s'han pogut carregar les feines",
+      "errorMessage": "Comprova la connexió i torna-ho a provar.",
+      "emptyTitle": "No s'ha trobat cap feina",
+      "emptySubtitle": "Prova una altra cerca o treu un filtre.",
+      "title": "Feines"
     },
     "create": {
       "employerPickerTitle": "Publish as",
@@ -4192,7 +4346,7 @@
     "people": {
       "title": "Troba gent a qui seguir",
       "description": "Segueix un starter pack amb un toc, o tria les persones una a una.",
-      "packsTitle": "Starter packs",
+      "packsTitle": "Paquets d'inici",
       "suggestionsTitle": "Persones que et poden agradar",
       "packsDescription": "Segueix un grup sencer de cop.",
       "suggestionsDescription": "Comptes triats segons els teus interessos.",
@@ -4824,7 +4978,7 @@
       "minutes": "{{count}} min",
       "hours": "{{count}} h",
       "license": "Llicència: {{name}}",
-      "source": "Fitxer original",
+      "source": "Font",
       "directedBy": "Dirigida per {{name}}",
       "blocked": "Aquesta pel·lícula no està disponible al teu país",
       "missing": "Pel·lícula no disponible",
@@ -5098,5 +5252,17 @@
   "getTheApp": {
     "scan": "Escaneja per obtenir l'app",
     "title": "Obtén l'app"
+  },
+  "time": {
+    "ago": {
+      "now": "ara",
+      "seconds": "{{count}} s",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} d",
+      "months_one": "{{count}} mes",
+      "months_many": "{{count}} mesos",
+      "months_other": "{{count}} mesos"
+    }
   }
 }

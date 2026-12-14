@@ -31,6 +31,8 @@ public struct ProfileFeedPage: Equatable {
   /// A page of replies: the one the post's author pinned (`ReplyFeedItem.pinned`) and the ones they hearted (`creatorHeart`).
   public var pinnedId: String? = none
   public var hearted: [String] = []
+  /// The replies whose author has a negative Ethos (`ReplyFeedItem.ethosFolded`): the thread folds them under "Show more replies".
+  public var folded: [String] = []
   /// A first page of an imported post's replies: their origin's word (`ReplyFeedOrigin.status`, `importing` or `failed`), none when
   /// the page is the whole answer (`OriginReplies`).
   public var origin: String? = none
@@ -191,6 +193,7 @@ public func repliesFeedPage(
       // What the post's author marked on it (`ReplyFeedItem`): the pinned reply leads the first page.
       if item.object?["pinned"]?.bool == true { page.pinnedId = post.id }
       if item.object?["creatorHeart"]?.bool == true { page.hearted.append(post.id) }
+      if item.object?["ethosFolded"]?.bool == true { page.folded.append(post.id) }
     } catch {
       page.skipped += 1
       if page.firstError == none { page.firstError = error.message }

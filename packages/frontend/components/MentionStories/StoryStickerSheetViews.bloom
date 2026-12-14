@@ -5,8 +5,17 @@ import Cards
 import Core
 import MentionTypes
 import QueryContent
+import Report
 import SettingsDialog
 import Stories
+
+/// "Report story" (Mention's report sheet): the story's own host writes the report.
+struct StoryReportSheet: View {
+  let onSubmit: ([String], String?) -> Void
+  let onClose: () -> Void
+
+  var body: some View { ReportSheet(target: "story", onSubmit: onSubmit, onClose: onClose) }
+}
 
 /// A person's picture in an "Add yours" chain: 20.
 let STORY_CHAIN_AVATAR = 20.0

@@ -4,19 +4,21 @@
 
 /// The age of `iso` at `now`: "now" under 5 seconds (and for a missing, unreadable or future time),
 /// then 12s, 5m, 2h, 3d, 2mo (a month is 30 days), and past 12 months the numeric date
-/// (`toLocaleDateString`).
+/// (`toLocaleDateString`). English's short forms; every other language writes its own (`time.ago.*`),
+/// in the language shown when this is called.
 public func timeAgo(_ iso: String?, now: Date) -> String {
-  guard let text = iso else { return "now" }
-  guard let date = Date.parse(iso8601: text) else { return "now" }
+  let justNow = String(localized: "time.ago.now", defaultValue: "now")
+  guard let text = iso else { return justNow }
+  guard let date = Date.parse(iso8601: text) else { return justNow }
   let seconds = now.timeIntervalSince(date)
-  if seconds < 5.0 { return "now" }
+  if seconds < 5.0 { return justNow }
   let whole = Int(seconds)
-  if whole < 60 { return "\(whole)s" }
-  if whole < 3600 { return "\(whole / 60)m" }
-  if whole < 86400 { return "\(whole / 3600)h" }
+  if whole < 60 { return String(localized: "time.ago.seconds", args: ["count": "\(whole)"], defaultValue: "{count}s") }
+  if whole < 3600 { return String(localized: "time.ago.minutes", args: ["count": "\(whole / 60)"], defaultValue: "{count}m") }
+  if whole < 86400 { return String(localized: "time.ago.hours", args: ["count": "\(whole / 3600)"], defaultValue: "{count}h") }
   let month = 86400 * 30
-  if whole < month { return "\(whole / 86400)d" }
+  if whole < month { return String(localized: "time.ago.days", args: ["count": "\(whole / 86400)"], defaultValue: "{count}d") }
   let months = whole / month
-  if months < 12 { return "\(months)mo" }
+  if months < 12 { return String(localized: "time.ago.months", count: months, args: ["count": "\(months)"], defaultValue: "{count}mo") }
   return date.formatted(date: .numeric, time: .omitted)
 }

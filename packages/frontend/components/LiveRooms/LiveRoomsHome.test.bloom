@@ -1,0 +1,70 @@
+import LiveRooms
+import LiveRoomsData
+
+test("a stale schedule cannot duplicate a room that has just gone live") {
+  let now = LiveRoomInfo(id: "now", title: "Now", host: "host", status: "live")
+  let next = LiveRoomInfo(id: "next", title: "Next", host: "host", status: "scheduled")
+  let earlier = LiveRoomInfo(id: "now", title: "Now", host: "host", status: "scheduled")
+  let ended = LiveRoomInfo(id: "past", title: "Past", host: "host", status: "ended")
+  #expect(upcomingLiveRooms([earlier, next, next, ended], active: [now]) == [next])
+}
+
+test("the hallway only requests the first speakers shown on each card, and the upcoming host") {
+  let first = LiveRoomInfo(id: "a", title: "A", host: "host", status: "live", speakers: ["host", "b", "c", "offscreen"])
+  let second = LiveRoomInfo(id: "b", title: "B", host: "b", status: "scheduled", speakers: ["later"])
+  let third = LiveRoomInfo(id: "c", title: "C", host: "another", status: "scheduled")
+  #expect(roomPreviewIds([first, second, third]) == ["host", "b", "c", "another"])
+  #expect(roomPreviewIds([]).isEmpty)
+}
+
+test("the audience excludes the host and speakers, retaining one face per listener in arrival order") {
+  let room = LiveRoomInfo(
+    id: "room", title: "Talk", host: "host", status: "live",
+    participants: ["host", "b", "guest", "a", "b", ""], speakers: ["host", "guest"],
+  )
+  #expect(liveRoomAudience(room) == ["b", "a"])
+}
+
+test("a scheduled start is read from Syra and hidden once live or when invalid") {
+  let room = parseLiveRoomBody(try JSON.parse("{\"id\":\"up\",\"title\":\"Up\",\"host\":\"h\",\"status\":\"scheduled\",\"scheduledStart\":\"2027-02-21T18:15:00Z\"}"))
+  #expect(room?.scheduledStart == "2027-02-21T18:15:00Z")
+  #expect(roomStartLabel(room!, locale: "en") != none)
+  let live = LiveRoomInfo(id: "up", title: "Up", host: "h", status: "live", scheduledStart: room?.scheduledStart)
+  let invalid = LiveRoomInfo(id: "up", title: "Up", host: "h", status: "scheduled", scheduledStart: "invalid")
+  #expect(roomStartLabel(live, locale: "en") == none)
+  #expect(roomStartLabel(invalid, locale: "en") == none)
+}
+
+test("choosing a format starts an editable draft with the normal creation defaults") {
+  #expect(liveRoomDraft("other") == LiveRoomDraft())
+  #expect(liveRoomDraft("stage").type == "stage")
+  let broadcast = liveRoomDraft("broadcast")
+  #expect(broadcast.title.isEmpty && broadcast.scheduledStart.isEmpty)
+  #expect(liveRoomCreateRequest(broadcast).body?.object?["type"]?.string == "broadcast")
+  #expect(liveRoomCreateRequest(broadcast).body?.object?["speakerPermission"]?.string == "invited")
+}
+
+test("scheduling uses local day and time and only submits a future ISO instant") {
+  let noon = Calendar.current.date(year: 2027, month: 4, day: 9, hour: 12, minute: 0)
+  let afternoon = Calendar.current.date(year: 2027, month: 4, day: 9, hour: 13, minute: 15)
+  #expect(liveRoomStart(noon, time: "13:15", now: noon) == afternoon.iso8601)
+  #expect(liveRoomStart(noon, time: "12:00", now: noon) == none)
+  #expect(liveRoomStart(noon, time: "11:00", now: noon) == none)
+  #expect(liveRoomStart(noon, time: "25:00", now: noon) == none)
+  #expect(liveRoomStart(none, time: "14:00", now: noon) == none)
+  #expect(liveRoomStart(noon, time: none, now: noon) == none)
+  var draft = liveRoomDraft("stage")
+  draft.scheduledStart = afternoon.iso8601
+  #expect(liveRoomCreateRequest(draft, schedule: true).body?.object?["scheduledStart"]?.string == afternoon.iso8601)
+  #expect(liveRoomCreateRequest(draft, schedule: false).body?.object?["scheduledStart"] == none)
+}
+
+test("a talk's open mic selection never carries over to a stage or broadcast") {
+  var draft = liveRoomDraft("talk")
+  draft.speakerPermission = "everyone"
+  #expect(liveRoomCreateRequest(draft).body?.object?["speakerPermission"]?.string == "everyone")
+  draft.type = "stage"
+  #expect(liveRoomCreateRequest(draft).body?.object?["speakerPermission"]?.string == "invited")
+  draft.type = "broadcast"
+  #expect(liveRoomCreateRequest(draft).body?.object?["speakerPermission"]?.string == "invited")
+}

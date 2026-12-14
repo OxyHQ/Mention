@@ -52,6 +52,7 @@ public func notificationPushAddress(_ data: [String: String]) -> String {
   let entityId = data["entityId"] ?? ""
   let entityType = data["entityType"] ?? ""
   if type == "chat_request" { return "/chat" }
+  if let decision = notificationModerationAddress(type, entityId: entityId) { return decision }
   if let story = notificationStoryAddress(type, entityType: entityType, entityId: entityId) { return story }
   if !entityId.isEmpty {
     if type == "event_updated" || type == "event_cancelled" { return "/events/\(percentEncoded(entityId))" }

@@ -228,7 +228,12 @@ export async function applyFileEvent(event: FileEvent): Promise<FileEventOutcome
         .set({ profileHeaderImage: null })
         .where(eq(userSettings.profileHeaderImage, fileId))
         .returning({ id: userSettings.oxyUserId });
-      done.bannersCleared = banners.length;
+      const darkBanners = await tx
+        .update(userSettings)
+        .set({ profileHeaderImageDark: null })
+        .where(eq(userSettings.profileHeaderImageDark, fileId))
+        .returning({ id: userSettings.oxyUserId });
+      done.bannersCleared = banners.length + darkBanners.length;
       const resumes = await tx
         .update(mentionJobApplications)
         .set({ resumeFileId: null })

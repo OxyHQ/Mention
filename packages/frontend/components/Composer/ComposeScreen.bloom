@@ -57,8 +57,52 @@ public struct ComposeScreen: View {
       hidesBack: presentation == .tab,
       pending: ComposeSkeleton(hidesBack: presentation == .tab),
     ) {
-      ComposeEditor(context: presentation == .tab ? .fresh : context, presentation: presentation, intent: presentation == .tab ? none : intent)
+      // Editing a post is not creating one; every other way in (a new post, a reply, a quote, a link's intent) is closed to an account that
+      // may not post (`EthosStanding`), with the reason and where to appeal instead of the editor.
+      if composeEditorOpens(canPost: EthosStanding.shared.canPost, editing: context.editId != none) {
+        ComposeEditor(context: presentation == .tab ? .fresh : context, presentation: presentation, intent: presentation == .tab ? none : intent)
+      } else {
+        PostingClosedPage(title: String(localized: "compose.newPost", defaultValue: "New post"), hidesBack: presentation == .tab)
+      }
     }
+    .task { await EthosStanding.shared.load() }
+  }
+}
+
+/// Whether the composer opens the editor: always for an account that may post, and for editing a post it already wrote; every other
+/// way in is closed to an account that may not (a new post, a reply, a quote, a link's intent).
+public func composeEditorOpens(canPost: Bool, editing: Bool) -> Bool { canPost || editing }
+
+/// What a screen that would create a post shows instead of its editor while the reader's Ethos is below zero (`EthosStanding`): why, and
+/// where to appeal. Not a sign-in page: the reader is signed in.
+public struct PostingClosedPage: View {
+  let title: String
+  var hidesBack: Bool = false
+  @Environment(\.openURL) private var openURL
+
+  public var body: some View {
+    let heading = String(localized: "compose.ethos.closedTitle", defaultValue: "You can't post right now")
+    let reason = String(
+      localized: "compose.ethos.closedDesc",
+      defaultValue: "Your Ethos is below zero, so posting is closed for now. If you think this is a mistake, you can appeal.",
+    )
+    ScrollView {
+      if let target = EthosStanding.shared.appealUrl, let url = URL(string: target) {
+        EmptyState(heading)
+          .description(reason)
+          .action(Button(String(localized: "compose.ethos.appeal", defaultValue: "Appeal")).onPress { openURL(url) })
+      } else {
+        EmptyState(heading).description(reason)
+      }
+    }
+    .contentGrows()
+    .topToolbar(
+      TopToolbar(title)
+        .presentation(.floating)
+        .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
+        .navigationBarBackButtonHidden(hidesBack)
+        .inPage(),
+    )
   }
 }
 

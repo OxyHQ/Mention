@@ -4,8 +4,8 @@
  *
  * A catalog film is a post of the official account (type `film`, visibility `catalog`) with a
  * row in `post_films`. Its files are its post's media, in that account's Oxy Files, resolved
- * through the same resolver every post's media goes through (`resolveMediaItems`): the HLS
- * ladder once Oxy has made it, the progressive file before.
+ * through the same resolver every post's media goes through (`resolveMediaItems`). Watch
+ * serves only finished HLS streams for catalog video.
  *
  * Geo-blocking: a film with `allowed_countries` null is shown worldwide; otherwise only where
  * the reader's country (Cloudflare's `CF-IPCountry`, `readerCountry`) is one of them. A reader
@@ -280,7 +280,7 @@ const CARD_RENDITION_WIDTH = 640;
 
 function filmImage(post: PostRecord, fileId: string | null): FilmImage | undefined {
   const item = resolvedMedia(post, fileId);
-  if (!item) return undefined;
+  if (item?.type !== 'image') return undefined;
   // The file itself (never a variant wider than it); a card's 640-wide rendition only when it is wider.
   const url = resolveMediaRef(item.id).url || item.url;
   if (!url) return undefined;
@@ -297,15 +297,17 @@ function filmImage(post: PostRecord, fileId: string | null): FilmImage | undefin
 
 function filmVideo(post: PostRecord, fileId: string | null): FilmVideo | undefined {
   const item = resolvedMedia(post, fileId);
-  if (!item?.url) return undefined;
+  // Catalog responses and the public page's metadata only advertise the finished
+  // stream. Never use the stored original as a fallback while a transcode is pending.
+  if (!item?.hlsUrl) return undefined;
   return {
-    url: item.url,
-    ...(item.hlsUrl ? { hlsUrl: item.hlsUrl } : {}),
+    url: item.hlsUrl,
+    hlsUrl: item.hlsUrl,
+    mime: 'application/vnd.apple.mpegurl',
     ...(item.posterUrl ? { posterUrl: item.posterUrl } : {}),
     ...(item.durationSec ? { durationSec: item.durationSec } : {}),
     ...(item.width ? { width: item.width } : {}),
     ...(item.height ? { height: item.height } : {}),
-    ...(item.mime ? { mime: item.mime } : {}),
   };
 }
 
@@ -387,7 +389,7 @@ export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFi
   };
 }
 
-/** A film's page, or null when its feature cannot be played (its file withheld). */
+/** A film's page, or null when its feature is withheld or the stream is not ready. */
 export function toCatalogFilmDetail(
   entry: CatalogEntry,
   language?: string,
