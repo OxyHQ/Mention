@@ -24,6 +24,7 @@ import {
   type VideoRetentionStats,
 } from '../../../watch/videoSignals';
 import type { RankablePost, RankingUserBehavior, SignalContext } from '../signalContext';
+import { carriesExcludedUserTopic } from '../../../topics/excludedUserTopics';
 import { getCanonicalTopics, getClassifiedConstructiveness } from './classification';
 import type { RankingSignal } from './types';
 
@@ -259,7 +260,9 @@ export function noveltyBoost(
   const names = getCanonicalTopics(post)
     .map((t) => (typeof t.name === 'string' ? t.name.toLowerCase() : ''))
     .filter((name) => name.length > 0);
-  if (names.length === 0) {
+  // The recent set never holds an excluded topic, so such a post would always
+  // read as novel; its novelty is not judged.
+  if (names.length === 0 || carriesExcludedUserTopic(names)) {
     return 1.0;
   }
   const seenAny = names.some((name) => viewerRecentTopics.has(name));

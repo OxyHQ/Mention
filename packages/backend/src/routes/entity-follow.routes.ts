@@ -14,6 +14,7 @@ import { resolvePageLimit } from '@oxy.so/utils/paging';
 import { queryString } from '../utils/queryParams';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../utils/chronoCursor';
 import { normalizeHashtag } from '../utils/textProcessing';
+import { isExcludedUserTopic } from '../services/topics/excludedUserTopics';
 
 const router = Router();
 
@@ -144,6 +145,14 @@ router.post('/', async (req: AuthRequest, res: Response) => {
       return res.status(400).json({ message: parsed.message });
     }
     const { entityType, entityId } = parsed.ref;
+
+    // A followed hashtag is a per-user record of what the person wants more of, so
+    // one that names an excluded topic (see `excludedUserTopics`) is not kept.
+    // Only the follow is refused: unfollowing and the status check still resolve
+    // the tag, so a row that predates this rule can always be removed.
+    if (entityType === 'hashtag' && isExcludedUserTopic(entityId)) {
+      return res.status(400).json({ message: 'This hashtag cannot be followed' });
+    }
 
     // Subscribing to a list is an act ON someone else's list: it merges that
     // list's members into the subscriber's feed (so its membership becomes

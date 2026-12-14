@@ -14,6 +14,7 @@ import {
   type RankingUserBehavior,
   type SignalContext,
 } from '../signalContext';
+import { withoutExcludedTopicPreferences } from '../../../topics/excludedUserTopics';
 import { getCanonicalTopics } from './classification';
 import type { RankingSignal } from './types';
 
@@ -62,7 +63,7 @@ export function personalizationScore(
 
     // Match via hashtags (existing behavior)
     if (post.hashtags && post.hashtags.length > 0) {
-      const preferredTopics = userBehavior.preferredTopics ?? [];
+      const preferredTopics = withoutExcludedTopicPreferences(userBehavior.preferredTopics ?? []);
       matchCount += post.hashtags.filter((tag: string) =>
         preferredTopics.some((t) => t.topic.toLowerCase() === tag.toLowerCase() && t.weight > 0.3),
       ).length;

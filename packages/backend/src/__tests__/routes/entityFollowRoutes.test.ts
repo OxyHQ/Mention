@@ -395,6 +395,61 @@ describe('entity-follow routes — a followed hashtag is stored canonically', ()
 });
 
 /**
+ * A followed hashtag is a per-user record of what the person wants more of, so one
+ * that names an excluded topic (health, `services/topics/excludedUserTopics`) is
+ * not kept. Only the FOLLOW is refused: a row that predates the rule can still be
+ * seen and removed, which is what the purge migration relies on staying true.
+ */
+describe('entity-follow routes — an excluded topic is not followed', () => {
+  it.each(['health', '#Fitness', 'MentalHealth', 'yoga'])(
+    'refuses to follow #%s, writing nothing',
+    async (entityId) => {
+      const res = await request(app)
+        .post('/entity-follows')
+        .send({ entityType: 'hashtag', entityId });
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toBe('This hashtag cannot be followed');
+      expect(await readFollows()).toEqual([]);
+    },
+  );
+
+  it('still follows a hashtag that merely contains one of those words', async () => {
+    const res = await request(app)
+      .post('/entity-follows')
+      .send({ entityType: 'hashtag', entityId: 'healthcarepolicy' });
+
+    expect(res.status).toBe(201);
+  });
+
+  it('does not treat a LIST whose id reads like the topic as a hashtag', async () => {
+    const listId = await makeList(true);
+    const res = await request(app)
+      .post('/entity-follows')
+      .send({ entityType: 'list', entityId: listId });
+    expect(res.status).toBe(201);
+  });
+
+  it('lets a row that predates the rule be read and unfollowed', async () => {
+    await db
+      .insert(entityFollows)
+      .values({ userId: VIEWER_ID, entityType: 'hashtag', entityId: 'fitness' });
+
+    const status = await request(app)
+      .get('/entity-follows/status')
+      .query({ entityType: 'hashtag', entityId: 'fitness' });
+    expect(status.status).toBe(200);
+    expect(status.body.isFollowing).toBe(true);
+
+    const removed = await request(app)
+      .delete('/entity-follows')
+      .send({ entityType: 'hashtag', entityId: 'fitness' });
+    expect(removed.status).toBe(200);
+    expect(await readFollows()).toEqual([]);
+  });
+});
+
+/**
  * The listing's ORDER, which is the part of this route the storage change could
  * silently break.
  */
