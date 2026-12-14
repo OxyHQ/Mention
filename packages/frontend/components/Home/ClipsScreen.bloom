@@ -808,6 +808,9 @@ struct ClipOverlay: View {
           .count(engagement.count(reel.id, "likes", shown: reel.likes))
           .active(engagement.state(reel.id, "liked", shown: reel.isLiked))
           .tint(.error)
+          // The like's pop as a press turns it on, and its count rolling, as a post's heart (`PostLikeAction`).
+          .popOnActivate()
+          .rollCount()
           .onPress { postToggleLike(post, source: source) }
           // Shown while the post takes replies, or has some to read (`postAcceptsReplies(post) || replies > 0`).
           if reel.canReply || reel.replies > 0 {
