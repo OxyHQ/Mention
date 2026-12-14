@@ -59,6 +59,8 @@ struct NotificationBadge: View, Equatable {
       return .calendar
     case "collab_invite", "collab_accepted", "collab_declined":
       return .groupFill
+    case "moderation":
+      return .shieldCheck
     default:
       return .notification3Fill
     }
@@ -115,11 +117,15 @@ public struct NotificationRow: View {
 
   func welcome() -> Bool { group.type == "welcome" }
 
-  func single() -> Bool { !group.isGroup && !welcome() }
+  /// A moderation notification: from Mention's moderation, not a person; a shield where the avatar is.
+  func moderation() -> Bool { group.type == "moderation" }
+
+  func single() -> Bool { !group.isGroup && !welcome() && !moderation() }
 
   /// The bold byline (`bylineName`): a group's actors, the welcome's title, else the actor.
   func byline() -> String {
     if welcome() { return String(localized: "notification.welcome.title", defaultValue: "Welcome to Mention") }
+    if moderation() { return String(localized: "notification.moderation.title", defaultValue: "Moderation") }
     if group.isGroup { return notificationActorsLine(actors, total: group.totalActors) }
     return notificationActorLabel(primary())
   }
@@ -131,8 +137,8 @@ public struct NotificationRow: View {
   }
 
   func label() -> String {
-    let action = notificationActionPhrase(group.type)
-    let head = welcome() ? "\(byline()). \(action)" : "\(byline()) \(action)"
+    let action = notificationGroupPhrase(group)
+    let head = welcome() || moderation() ? "\(byline()). \(action)" : "\(byline()) \(action)"
     if let channel = notificationChannelLine(group.lead) { return "\(head). \(channel)" }
     return head
   }
@@ -156,16 +162,25 @@ public struct NotificationRow: View {
     // flow, and the text starts 12 after the avatar (10 after the column).
     Card {
       HStack(alignment: .top, spacing: .smPlus) {
-        ZStack {
-          // The badge's box cut out of the avatar where it hangs, so the gap round its disc shows the row, never a painted ring.
-          ProfileHoverCard(username: notificationActorHandle(me)) {
-            avatar(me).cutout(diameter: NOTIFICATION_BADGE, x: NOTIFICATION_BADGE_CENTRE, y: NOTIFICATION_BADGE_CENTRE)
+        if moderation() {
+          ZStack {
+            Icon(.shieldCheck).size(.md).foregroundStyle(.primary)
           }
-          .padding(.trailing, "2xs")
-          .padding(.bottom, "2xs")
-          NotificationBadge(type: group.type)
+          .frame(width: NOTIFICATION_AVATAR, height: NOTIFICATION_AVATAR)
+          .background("primary/10")
+          .corner(.full)
+        } else {
+          ZStack {
+            // The badge's box cut out of the avatar where it hangs, so the gap round its disc shows the row, never a painted ring.
+            ProfileHoverCard(username: notificationActorHandle(me)) {
+              avatar(me).cutout(diameter: NOTIFICATION_BADGE, x: NOTIFICATION_BADGE_CENTRE, y: NOTIFICATION_BADGE_CENTRE)
+            }
+            .padding(.trailing, "2xs")
+            .padding(.bottom, "2xs")
+            NotificationBadge(type: group.type)
+          }
+          .alignment(.bottomTrailing)
         }
-        .alignment(.bottomTrailing)
         VStack(alignment: .leading, spacing: .xs) {
           if group.isGroup && actors.count > 1 && !expanded {
             AvatarGroup(actors.enumerated().map { (i, a) in
@@ -196,7 +211,7 @@ public struct NotificationRow: View {
           if let line = channel {
             Text(line).font(.sm).leading("16px").foregroundStyle(.muted).lineLimit(1)
           }
-          let action = notificationActionPhrase(group.type)
+          let action = notificationGroupPhrase(group)
           if !action.isEmpty {
             Text(action).font(.md).leading("20px").foregroundStyle(.muted).lineLimit(2)
           }

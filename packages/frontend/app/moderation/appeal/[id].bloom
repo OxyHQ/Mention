@@ -1,0 +1,9 @@
+import Moderation
+
+/// A moderation decision (`https://mention.org/moderation/appeal/<statementId>`, `mention://moderation/appeal/<statementId>`, Moderation's
+/// `AppealScreen`): what was restricted and why, how to appeal it, file a counter-notice or seek redress. It needs the reader's session.
+struct AppealPage: View {
+  let id: String
+
+  var body: some View { AppealScreen(id: id) }
+}

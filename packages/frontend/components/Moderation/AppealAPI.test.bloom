@@ -1,0 +1,129 @@
+import Moderation
+
+func appealFixture(action: String, extra: String = "") -> StatementPage {
+  let body = (try? JSON.parse(
+    "{\"statement\":{\"id\":\"s1\",\"reference\":\"SOR-ABCD-EFGH\",\"restrictionType\":\"content_removed\",\"decisionBasis\":\"jury\",\"detectionAutomated\":true,\"decisionAutomated\":false,\"ground\":{\"kind\":\"terms_violation\",\"code\":\"community.harassment\",\"legal\":null,\"terms\":\"Rules §3\"},\"facts\":\"A panel found it.\",\"contentSummary\":\"Your post “Sunrise”\",\"territorialScope\":[\"DE\",\"FR\"],\"effectiveAt\":\"2026-12-10T10:00:00.000Z\",\"expiresAt\":null,\"contest\":{\"kind\":\"jury_appeal\",\"deadlineAt\":\"2027-01-10T10:00:00.000Z\",\"reference\":null},\"redress\":[{\"kind\":\"authority\",\"text\":\"Contact it.\",\"url\":null,\"authority\":\"Bundesnetzagentur\",\"memberState\":\"DE\"},{\"kind\":\"court\",\"text\":\"Go to court.\"},{\"text\":\"no kind\"}],\"events\":[{\"id\":\"e2\",\"type\":\"contest_decided\",\"data\":{\"outcome\":\"overturned\"},\"createdAt\":\"2026-12-13T10:00:00.000Z\"},{\"id\":\"e1\",\"type\":\"contest_opened\",\"data\":{},\"createdAt\":\"2026-12-11T10:00:00.000Z\"}]},\"action\":\"\(action)\"\(extra)}",
+  )) ?? JSONValue.null
+  return parseStatementPage(body) ?? StatementPage(statement: Statement(id: "missing"))
+}
+
+test("moderation appeal: the statement is read on Mention's API and parsed as the contract has it") {
+  #expect(statementReadRequest("s 1") == AppealRequest(method: HTTPMethod.get, path: "/moderation/statements/s%201"))
+  let page = appealFixture(action: "appeal")
+  #expect(page.statement.reference == "SOR-ABCD-EFGH")
+  #expect(page.statement.terms == "Rules §3")
+  #expect(page.statement.legal == none)
+  #expect(page.statement.territorialScope == ["DE", "FR"])
+  #expect(page.statement.deadlineAt == "2027-01-10T10:00:00.000Z")
+  #expect(page.statement.redress.count == 2)
+  #expect(statementAuthorityRedress(page.statement)?.memberState == "DE")
+  #expect(page.action == AppealAction.appeal)
+  #expect(parseStatementPage(try JSON.parse("{\"action\":\"appeal\"}")) == none)
+  #expect(appealFixture(action: "something_new").action == AppealAction.plain)
+}
+
+test("moderation appeal: what the screen offers follows the action Mention names") {
+  #expect(appealMode(appealFixture(action: "appeal")) == AppealMode.appealForm)
+  #expect(appealMode(appealFixture(action: "appeal", extra: ",\"appeal\":{\"status\":\"open\",\"filedAt\":\"2026-12-11T10:00:00.000Z\"}")) == AppealMode.summary)
+  #expect(appealMode(appealFixture(action: "counter_notice")) == AppealMode.counterNoticeForm)
+  #expect(appealMode(appealFixture(action: "counter_notice", extra: ",\"counterNotice\":{\"claimReference\":\"OXY-AAAA-BBBB\",\"state\":\"available\"}")) == AppealMode.counterNoticeForm)
+  #expect(appealMode(appealFixture(action: "counter_notice", extra: ",\"counterNotice\":{\"state\":\"filed\",\"reinstateAt\":\"2026-12-30T00:00:00.000Z\"}")) == AppealMode.counterNoticeStatus)
+  #expect(appealMode(appealFixture(action: "redress_only")) == AppealMode.redress)
+  #expect(appealMode(appealFixture(action: "none")) == AppealMode.summary)
+}
+
+test("moderation appeal: an appeal is filed with a reason and the words, trimmed and left out when empty") {
+  let filed = appealFileRequest(statementId: "s1", reason: "context_missing", statement: "  It was a quote.  ")
+  #expect(filed.method == HTTPMethod.post)
+  #expect(filed.path == "/moderation/appeals")
+  #expect(filed.body?["statementId"]?.string == "s1")
+  #expect(filed.body?["reason"]?.string == "context_missing")
+  #expect(filed.body?["statement"]?.string == "It was a quote.")
+  #expect(appealFileRequest(statementId: "s1", reason: "procedural_error", statement: "  ").body?["statement"] == none)
+  #expect(APPEAL_REASONS.count == 6)
+  let page = appealFixture(action: "appeal")
+  let answered = parseFiledAppeal(try JSON.parse("{\"appeal\":{\"status\":\"open\",\"filedAt\":\"2026-12-14T10:00:00.000Z\",\"decidedAt\":null,\"outcome\":null}}"))
+  #expect(answered?.status == "open")
+  if let filed = answered { #expect(appealMode(statementPageAppealed(page, filed)) == AppealMode.summary) }
+}
+
+test("moderation appeal: the counter-notice waits for every required field and statement, and is sent as Oxy's schema has it") {
+  var form = CounterNoticeForm()
+  #expect(counterNoticeMissing(form) == COUNTER_NOTICE_FIELDS)
+  form.signature = "Ana Pérez"
+  form.description = "My photograph of a sunrise"
+  form.location = "https://mention.org/p/p1"
+  form.explanation = "I took this photograph myself."
+  form.name = "Ana Pérez"
+  form.address = "1 Main St, Madrid"
+  form.phone = "+34 600 000 000"
+  form.email = "ana@example.com"
+  #expect(counterNoticeMissing(form) == ["perjury", "jurisdiction", "serviceOfProcess", "disclosure"])
+  form.perjury = true
+  form.jurisdiction = true
+  form.serviceOfProcess = true
+  form.disclosure = true
+  #expect(counterNoticeMissing(form) == [])
+  form.phone = "call me"
+  form.email = "ana@example"
+  form.explanation = "too short"
+  #expect(counterNoticeMissing(form) == ["explanation", "phone", "email"])
+  form.phone = "+34 600 000 000"
+  form.email = " ana@example.com "
+  form.explanation = "I took this photograph myself."
+  let sent = counterNoticeFileRequest(reference: "OXY-AAAA-BBBB", form)
+  #expect(sent.method == HTTPMethod.post)
+  #expect(sent.path == "/moderation/counter-notices")
+  #expect(sent.body?["reference"]?.string == "OXY-AAAA-BBBB")
+  #expect(sent.body?["subscriber"]?["email"]?.string == "ana@example.com")
+  #expect(sent.body?["subscriber"]?["phone"]?.string == "+34 600 000 000")
+  #expect(sent.body?["material"]?["location"]?.string == "https://mention.org/p/p1")
+  #expect(sent.body?["statements"]?["perjury"]?.bool == true)
+  #expect(sent.body?["signature"]?.string == "Ana Pérez")
+  #expect(sent.body?["fileIds"] == none)
+}
+
+test("moderation appeal: Oxy's 400 marks the fields by their body path") {
+  let body = "{\"error\":\"invalid\",\"code\":\"CONTENT_CLAIM_COUNTER_NOTICE_INVALID\",\"fields\":{\"subscriber.phone\":\"contentClaim.counterNotice.errors.phone\",\"material.description\":\"x\",\"statements.perjury\":\"y\",\"unknown\":\"z\"}}"
+  #expect(counterNoticeFieldErrors(body) == ["description", "phone", "perjury"])
+  #expect(counterNoticeFieldErrors("not json") == [])
+  #expect(counterNoticeFieldOfPath("subscriber.email") == "email")
+  #expect(counterNoticeFieldOfPath("reference") == none)
+}
+
+test("moderation appeal: the timeline holds the restriction, the events, the appeal Mention holds and the scheduled return") {
+  let events = statementTimeline(appealFixture(action: "appeal"))
+  #expect(events.map { $0.kind } == ["restricted", "appeal_opened", "appeal_decided"])
+  #expect(events[2].outcome == "overturned")
+  // An appeal Mention holds that the events do not say yet is added once, with its outcome.
+  let held = statementTimeline(
+    appealFixture(action: "none", extra: ",\"appeal\":{\"status\":\"decided\",\"filedAt\":\"2026-12-11T10:00:00.000Z\",\"decidedAt\":\"2026-12-13T10:00:00.000Z\",\"outcome\":\"overturned\"}"),
+  )
+  #expect(held.filter { $0.kind == "appeal_decided" }.count == 1)
+  let noticed = statementTimeline(
+    appealFixture(action: "counter_notice", extra: ",\"counterNotice\":{\"claimReference\":\"OXY-AAAA-BBBB\",\"state\":\"filed\",\"reinstateAt\":\"2026-12-30T00:00:00.000Z\"}"),
+  )
+  #expect(noticed.map { $0.kind }.suffix(2) == ["counter_notice_filed", "reinstate_scheduled"])
+  #expect(noticed.last?.at == "2026-12-30T00:00:00.000Z")
+  let suit = statementTimeline(appealFixture(action: "counter_notice", extra: ",\"counterNotice\":{\"state\":\"suit_filed\"}"))
+  #expect(suit.last?.kind == "suit_filed")
+}
+
+/// What a refused request of this status and body reads as.
+func appealRefused(_ status: Int, _ body: String) -> AppealFailure? {
+  do {
+    throw HTTPError(status: status, body: body, message: "refused", response: HTTPResponse(status: status, headers: [:], text: body))
+  } catch {
+    return appealFailure(error)
+  }
+}
+
+test("moderation appeal: a refusal is read from Mention's envelope, or Oxy's own for a counter-notice") {
+  let mention = appealRefused(409, "{\"success\":false,\"error\":{\"code\":\"STATEMENT_APPEAL_EXISTS\",\"message\":\"exists\"}}")
+  #expect(mention?.status == 409)
+  #expect(mention?.code == "STATEMENT_APPEAL_EXISTS")
+  #expect(appealFailureText(mention) == "You already appealed this decision.")
+  let oxy = appealRefused(400, "{\"error\":\"invalid\",\"code\":\"CONTENT_CLAIM_COUNTER_NOTICE_INVALID\",\"fields\":{\"subscriber.email\":\"x\"}}")
+  #expect(oxy?.code == "CONTENT_CLAIM_COUNTER_NOTICE_INVALID")
+  #expect(oxy?.fields == ["email"])
+}

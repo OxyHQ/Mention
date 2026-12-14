@@ -936,7 +936,16 @@
     "deleted": "Notificação eliminada",
     "settings": "Definições de notificações",
     "signInRequired": "Inicia sessão para veres as tuas notificações",
-    "signInRequiredDesc": "As menções, seguidores, gostos e mais aparecem aqui assim que iniciares sessão."
+    "signInRequiredDesc": "As menções, seguidores, gostos e mais aparecem aqui assim que iniciares sessão.",
+    "moderation": {
+      "decided_inconclusive": "Seu recurso foi decidido sem resultado claro",
+      "decided_overturned": "Seu recurso teve êxito: a restrição do seu conteúdo foi anulada",
+      "decided_upheld": "Seu recurso foi decidido: a restrição do seu conteúdo continua",
+      "lifted": "A restrição do seu conteúdo foi removida",
+      "restricted": "Seu conteúdo foi restrito",
+      "title": "Moderação",
+      "updated": "Há uma novidade sobre uma decisão de moderação do seu conteúdo"
+    }
   },
   "collab": {
     "inviteCollaborators": "Convidar colaboradores",
@@ -2551,7 +2560,135 @@
     "show": "Mostrar",
     "warn": "Avisar",
     "blur": "Desfocar",
-    "hide": "Ocultar"
+    "hide": "Ocultar",
+    "appeal": {
+      "counter": {
+        "address": "Endereço postal",
+        "claim": "Reclamação {{reference}}",
+        "description": "O que foi removido",
+        "email": "E-mail",
+        "error": {
+          "description": "Descreva com pelo menos 10 caracteres.",
+          "email": "Insira um endereço de e-mail válido.",
+          "explanation": "Explique com pelo menos 20 caracteres.",
+          "generic": "Não foi possível enviar sua contranotificação. Tente de novo.",
+          "invalid": "Alguns campos precisam de outra olhada.",
+          "phone": "Insira um telefone só com dígitos, espaços e + ( ) . -",
+          "required": "Preencha este campo.",
+          "statement": "Confirme esta declaração para continuar."
+        },
+        "explanation": "Por que você acredita que foi um engano?",
+        "intro": "Isto foi removido após uma reclamação de direitos autorais (17 U.S.C. § 512). Se você acredita que foi removido por engano ou por identificação errada, pode enviar uma contranotificação.",
+        "location": "Onde apareceu (um link ou o lugar no app)",
+        "name": "Seu nome",
+        "phone": "Telefone",
+        "scheduled": "A volta está prevista para {{date}}.",
+        "send": "Enviar contranotificação",
+        "sent": "Contranotificação enviada",
+        "signature": "Assinatura: seu nome legal completo",
+        "state": {
+          "filed": "Sua contranotificação foi enviada à pessoa que fez a reclamação.",
+          "reinstated": "O conteúdo foi restabelecido.",
+          "suit": "A pessoa que fez a reclamação entrou com uma ação judicial, então o conteúdo continua removido."
+        },
+        "statusTitle": "Sua contranotificação",
+        "timing": "O conteúdo deve voltar de 10 a 14 dias úteis após o envio, a menos que a pessoa que fez a reclamação entre com uma ação judicial.",
+        "title": "Enviar uma contranotificação"
+      },
+      "decision": {
+        "authority": "Determinado por uma autoridade pública",
+        "automated": "Decidido automaticamente",
+        "jury": "Decidido por um júri de revisores da comunidade",
+        "staff": "Decidido por um membro da equipe"
+      },
+      "decisionAutomated": "Um sistema automatizado tomou esta decisão.",
+      "detectionAutomated": "Um sistema automatizado encontrou este conteúdo.",
+      "error": {
+        "closed": "O prazo para recorrer desta decisão acabou.",
+        "exists": "Você já recorreu desta decisão.",
+        "generic": "Não foi possível enviar seu recurso. Tente de novo.",
+        "notAppealable": "Esta decisão não pode ser contestada aqui.",
+        "unavailable": "Não foi possível acessar o serviço do júri. Nada foi enviado: tente de novo em instantes."
+      },
+      "filedOn": "Enviado em {{date}}",
+      "form": {
+        "deadline": "Você pode recorrer até {{date}}.",
+        "intro": "Um júri de revisores da comunidade analisa seu recurso. Ele não vai para a equipe da Oxy.",
+        "more": "Conte mais aos revisores (opcional)",
+        "reason": "Por que você discorda?",
+        "send": "Enviar recurso",
+        "title": "Recorrer desta decisão"
+      },
+      "ground": {
+        "illegal": "Conteúdo ilegal",
+        "terms": "Violação dos termos"
+      },
+      "how": "Como foi decidido",
+      "loadFailed": "Não foi possível carregar esta decisão",
+      "noEnd": "Não tem data de término.",
+      "notAppealable": "Esta decisão não pode ser contestada aqui",
+      "notFound": "Decisão não encontrada",
+      "notFoundDesc": "Pode pertencer a outra conta. Entre com a conta a que ela se refere.",
+      "openLink": "Abrir",
+      "otherWays": "Outras formas de contestar",
+      "reason": {
+        "context_missing": "Falta contexto",
+        "exception_applies": "Uma exceção se aplica",
+        "finding_incorrect": "A conclusão está incorreta",
+        "not_responsible": "Não sou responsável por isto",
+        "policy_misapplied": "As regras foram aplicadas de forma errada",
+        "procedural_error": "Houve um erro de procedimento"
+      },
+      "redressOnly": "Determinado por {{authority}}. A ordem de uma autoridade pública não é analisada pelo júri da comunidade, então você não pode recorrer dela aqui.",
+      "redressOnlyState": "Determinado por {{authority}} ({{state}}). A ordem de uma autoridade pública não é analisada pelo júri da comunidade, então você não pode recorrer dela aqui.",
+      "redressTitle": "Onde buscar reparação",
+      "redressWhere": "Para contestar, busque reparação perante essa autoridade ou um tribunal. As opções estão listadas abaixo.",
+      "reference": "Referência {{reference}}",
+      "restriction": {
+        "account_limited": "Conta limitada",
+        "account_suspended": "Conta suspensa",
+        "account_terminated": "Conta encerrada",
+        "content_demoted": "Conteúdo mostrado com menos frequência",
+        "content_disabled": "Conteúdo desativado",
+        "content_geo_restricted": "Conteúdo oculto em alguns países",
+        "content_removed": "Conteúdo removido",
+        "other": "Restrição"
+      },
+      "scope": {
+        "countries": "Em {{countries}}",
+        "worldwide": "Em todo lugar"
+      },
+      "scopeTitle": "Onde e por quanto tempo",
+      "sent": "Recurso enviado",
+      "signInRequired": "Entre para ver esta decisão",
+      "signInRequiredDesc": "Uma decisão sobre seu conteúdo só é mostrada à pessoa a quem ela se refere.",
+      "since": "Desde {{date}}",
+      "status": {
+        "inconclusive": "Decidido: sem resultado claro",
+        "open": "Aberto: os revisores da comunidade estão analisando",
+        "overturned": "Decidido: a restrição foi anulada",
+        "upheld": "Decidido: a restrição foi mantida"
+      },
+      "statusTitle": "Seu recurso",
+      "theAuthority": "a autoridade que a emitiu",
+      "timeline": {
+        "appealOpened": "Recurso enviado",
+        "counterNoticeFiled": "Contranotificação enviada",
+        "inconclusive": "Recurso decidido: sem resultado claro",
+        "lifted": "Restrição removida",
+        "noticeReleased": "Este aviso foi entregue a você",
+        "overturned": "Recurso decidido: a restrição foi anulada",
+        "reinstated": "Conteúdo restabelecido",
+        "restricted": "Restrito",
+        "scheduled": "A volta está prevista para {{date}}",
+        "suitFiled": "A pessoa que fez a reclamação entrou com uma ação judicial: o conteúdo continua removido",
+        "upheld": "Recurso decidido: a restrição foi mantida"
+      },
+      "timelineTitle": "O que aconteceu",
+      "title": "Decisão de moderação",
+      "until": "Até {{date}}.",
+      "why": "Por quê"
+    }
   },
   "feed": {
     "caughtUp": "Estás em dia.",
@@ -2709,13 +2846,18 @@
       "misinformation": "Desinformação",
       "explicit_content": "Conteúdo explícito",
       "child_safety": "Segurança infantil",
-      "other": "Outro"
+      "other": "Outro",
+      "copyright": "Direitos autorais"
     },
     "title": {
       "account": "Denunciar conta",
       "topic": "Denunciar tópico",
       "listing": "Denunciar anúncio",
       "story": "Denunciar story"
+    },
+    "copyright": {
+      "explanation": "As reclamações de direitos autorais não são analisadas pela comunidade. Envie um aviso no formulário de direitos autorais da Oxy, que o trata conforme a lei.",
+      "open": "Abrir o formulário de direitos autorais"
     }
   },
   "widgets": {

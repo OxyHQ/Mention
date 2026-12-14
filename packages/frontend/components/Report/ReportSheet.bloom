@@ -1,7 +1,7 @@
 // Reporting something (`components/report/ReportModal.bloom`): its title says what is reported ("Report post", "Report account", "Report
 // room", "Report topic", "Report listing", "Report story": the sheet's TopToolbar), the reasons (at least one), a few words more if the reader
 // wants (500 at most), then Cancel or Submit, which stays off until a reason is chosen. The host presents it in a sheet and does the
-// write (`sendReport`, `POST /reports`); the sheet closes as it is submitted.
+// write (`sendReport` of `ReportRequest`, `POST /reports`); the sheet closes as it is submitted.
 
 /// The sheet's title for what is reported (`reportedType` of `POST /reports`): `post`, `user`, `room`, `trend`, `job` or `story`.
 public func reportSheetTitle(_ target: String) -> String {
@@ -23,8 +23,18 @@ public func reportSheetTitle(_ target: String) -> String {
 
 /// The reasons something is reported for (`REPORT_CATEGORIES`).
 public let REPORT_CATEGORIES: [String] = [
-  "spam", "hate_speech", "harassment", "misinformation", "explicit_content", "child_safety", "other",
+  "spam", "hate_speech", "harassment", "misinformation", "explicit_content", "child_safety", "copyright", "other",
 ]
+
+/// Where a copyright claim goes: Oxy's DMCA form. A copyright report never goes to the community jury (copyright is not one of its
+/// reasons), so the sheet sends the reporter here instead of submitting it.
+public let REPORT_COPYRIGHT_URL = "https://oxy.so/transparency/legal/report-content/"
+
+/// Whether the reasons chosen are only copyright: nothing to submit to the jury, the reporter is sent to the DMCA form. Copyright with
+/// another reason submits the others, as the server ignores copyright for the jury.
+public func reportCopyrightOnly(_ chosen: [String]) -> Bool {
+  chosen == ["copyright"]
+}
 
 /// A reason's words (`REPORT_CATEGORIES`' labels).
 public func reportCategoryLabel(_ id: String) -> String {
@@ -41,39 +51,10 @@ public func reportCategoryLabel(_ id: String) -> String {
     return String(localized: "report.categories.explicit_content", defaultValue: "Explicit Content")
   case "child_safety":
     return String(localized: "report.categories.child_safety", defaultValue: "Child Safety")
+  case "copyright":
+    return String(localized: "report.categories.copyright", defaultValue: "Copyright")
   default:
     return String(localized: "report.categories.other", defaultValue: "Other")
-  }
-}
-
-/// What `POST /reports` takes (`reportService`): what is reported (`post`, `user`, `room`, `trend`, `job`, `story`), its id, the reasons
-/// and the words.
-struct ReportInput: Codable {
-  let reportedType: String
-  let reportedId: String
-  let categories: [String]
-  var details: String? = none
-}
-
-/// Reports something (`POST /reports`): whether it is reported. One the reader already reported (409) counts as reported.
-public func sendReport(
-  _ client: HTTPClient,
-  type: String,
-  id: String,
-  categories: [String],
-  details: String? = none,
-) async -> Bool {
-  do {
-    let _ = try await client.send(
-      .post,
-      "/reports",
-      json: ReportInput.encode(ReportInput(reportedType: type, reportedId: id, categories: categories, details: details)),
-    )
-    return true
-  } catch let failure as HTTPError {
-    return failure.status == 409
-  } catch {
-    return false
   }
 }
 
@@ -84,6 +65,7 @@ public struct ReportSheet: View {
   let onSubmit: ([String], String?) -> Void
   let onClose: () -> Void
 
+  @Environment(\.openURL) private var openURL
   @State private var chosen: [String] = []
   @State private var details: String = ""
 
@@ -103,26 +85,47 @@ public struct ReportSheet: View {
           Checkbox(Binding(get: chosen.contains(id), set: { _ in toggle(id) }), reportCategoryLabel(id)).id(id)
         }
       }
-      TextEditor($details, String(localized: "report.details", defaultValue: "Additional details (optional)"))
-      .placeholder(String(localized: "report.contextPlaceholder", defaultValue: "Provide more context..."))
-      .rows(3)
-      .autoResize(7)
-      .maxLength(500)
+      if reportCopyrightOnly(chosen) {
+        Text(
+          String(
+            localized: "report.copyright.explanation",
+            defaultValue: "Copyright claims are not reviewed by the community. File a notice on Oxy's copyright form, which handles it under the law.",
+          ),
+        )
+        .font(.md)
+        .leading("20px")
+        .foregroundStyle(.muted)
+      } else {
+        TextEditor($details, String(localized: "report.details", defaultValue: "Additional details (optional)"))
+        .placeholder(String(localized: "report.contextPlaceholder", defaultValue: "Provide more context..."))
+        .rows(3)
+        .autoResize(7)
+        .maxLength(500)
+      }
       HStack(alignment: .center, spacing: .md) {
         Button(String.common(.cancel))
         .style(.outline)
         .tint(.neutral)
         .onPress { onClose() }
         .grow()
-        Button(String(localized: "report.submit", defaultValue: "Submit report"))
-        .tint(.danger)
-        .disabled(chosen.isEmpty)
-        .onPress {
-          if chosen.isEmpty { return }
-          onSubmit(chosen, words.isEmpty ? none : words)
-          onClose()
+        if reportCopyrightOnly(chosen) {
+          Button(String(localized: "report.copyright.open", defaultValue: "Open the copyright form"))
+          .onPress {
+            if let form = URL(string: REPORT_COPYRIGHT_URL) { openURL(form) }
+            onClose()
+          }
+          .grow()
+        } else {
+          Button(String(localized: "report.submit", defaultValue: "Submit report"))
+          .tint(.danger)
+          .disabled(chosen.isEmpty)
+          .onPress {
+            if chosen.isEmpty { return }
+            onSubmit(chosen, words.isEmpty ? none : words)
+            onClose()
+          }
+          .grow()
         }
-        .grow()
       }
     }
     .padding(.horizontal, .lg)

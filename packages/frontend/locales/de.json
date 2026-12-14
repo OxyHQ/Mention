@@ -921,7 +921,16 @@
     "deleted": "Benachrichtigung gelöscht",
     "settings": "Benachrichtigungseinstellungen",
     "signInRequired": "Melde dich an, um deine Benachrichtigungen zu sehen",
-    "signInRequiredDesc": "Erwähnungen, Follows, Likes und mehr erscheinen hier, sobald du angemeldet bist."
+    "signInRequiredDesc": "Erwähnungen, Follows, Likes und mehr erscheinen hier, sobald du angemeldet bist.",
+    "moderation": {
+      "decided_inconclusive": "Dein Einspruch wurde ohne klares Ergebnis entschieden",
+      "decided_overturned": "Dein Einspruch war erfolgreich: Die Einschränkung deiner Inhalte wurde aufgehoben",
+      "decided_upheld": "Dein Einspruch wurde entschieden: Die Einschränkung deiner Inhalte bleibt bestehen",
+      "lifted": "Die Einschränkung deiner Inhalte wurde aufgehoben",
+      "restricted": "Dein Inhalt wurde eingeschränkt",
+      "title": "Moderation",
+      "updated": "Es gibt Neuigkeiten zu einer Moderationsentscheidung über deine Inhalte"
+    }
   },
   "collab": {
     "inviteCollaborators": "Mitwirkende einladen",
@@ -2516,7 +2525,135 @@
     "show": "Anzeigen",
     "warn": "Warnen",
     "blur": "Weichzeichnen",
-    "hide": "Ausblenden"
+    "hide": "Ausblenden",
+    "appeal": {
+      "counter": {
+        "address": "Postanschrift",
+        "claim": "Anspruch {{reference}}",
+        "description": "Was entfernt wurde",
+        "email": "E-Mail",
+        "error": {
+          "description": "Beschreibe es mit mindestens 10 Zeichen.",
+          "email": "Gib eine gültige E-Mail-Adresse ein.",
+          "explanation": "Erkläre es in mindestens 20 Zeichen.",
+          "generic": "Deine Gegendarstellung konnte nicht eingereicht werden. Versuche es erneut.",
+          "invalid": "Einige Felder brauchen noch einen Blick.",
+          "phone": "Gib eine Telefonnummer nur mit Ziffern, Leerzeichen und + ( ) . - ein.",
+          "required": "Fülle dieses Feld aus.",
+          "statement": "Bestätige diese Erklärung, um fortzufahren."
+        },
+        "explanation": "Warum glaubst du, dass es ein Irrtum war?",
+        "intro": "Das wurde nach einer Urheberrechtsbeschwerde entfernt (17 U.S.C. § 512). Wenn du glaubst, dass es irrtümlich oder wegen einer Verwechslung entfernt wurde, kannst du eine Gegendarstellung einreichen.",
+        "location": "Wo es erschien (ein Link oder die Stelle in der App)",
+        "name": "Dein Name",
+        "phone": "Telefon",
+        "scheduled": "Die Wiederherstellung ist für den {{date}} geplant.",
+        "send": "Gegendarstellung einreichen",
+        "sent": "Gegendarstellung eingereicht",
+        "signature": "Unterschrift: dein vollständiger Name",
+        "state": {
+          "filed": "Deine Gegendarstellung wurde eingereicht und an die Person gesendet, die den Anspruch erhoben hat.",
+          "reinstated": "Der Inhalt wurde wiederhergestellt.",
+          "suit": "Die anspruchstellende Person hat Klage erhoben, daher bleibt der Inhalt entfernt."
+        },
+        "statusTitle": "Deine Gegendarstellung",
+        "timing": "Der Inhalt wird 10 bis 14 Werktage nach deiner Einreichung wiederhergestellt, sofern die anspruchstellende Person nicht Klage erhebt.",
+        "title": "Gegendarstellung einreichen"
+      },
+      "decision": {
+        "authority": "Von einer Behörde angeordnet",
+        "automated": "Automatisch entschieden",
+        "jury": "Von einer Jury aus Community-Prüfern entschieden",
+        "staff": "Von einer Mitarbeiterin oder einem Mitarbeiter entschieden"
+      },
+      "decisionAutomated": "Ein automatisiertes System hat diese Entscheidung getroffen.",
+      "detectionAutomated": "Ein automatisiertes System hat diesen Inhalt gefunden.",
+      "error": {
+        "closed": "Die Frist für einen Einspruch gegen diese Entscheidung ist abgelaufen.",
+        "exists": "Du hast gegen diese Entscheidung bereits Einspruch eingelegt.",
+        "generic": "Dein Einspruch konnte nicht gesendet werden. Versuche es erneut.",
+        "notAppealable": "Gegen diese Entscheidung kann hier kein Einspruch eingelegt werden.",
+        "unavailable": "Der Jury-Dienst war nicht erreichbar. Es wurde nichts gesendet: Versuche es gleich noch einmal."
+      },
+      "filedOn": "Eingereicht am {{date}}",
+      "form": {
+        "deadline": "Du kannst bis zum {{date}} Einspruch einlegen.",
+        "intro": "Eine Jury aus Community-Prüfern sieht sich deinen Einspruch an. Er geht nicht an Oxy-Mitarbeitende.",
+        "more": "Teile den Prüfern mehr mit (optional)",
+        "reason": "Warum stimmst du nicht zu?",
+        "send": "Einspruch senden",
+        "title": "Einspruch gegen diese Entscheidung einlegen"
+      },
+      "ground": {
+        "illegal": "Rechtswidriger Inhalt",
+        "terms": "Verstoß gegen die Nutzungsbedingungen"
+      },
+      "how": "Wie entschieden wurde",
+      "loadFailed": "Diese Entscheidung konnte nicht geladen werden",
+      "noEnd": "Sie hat kein Enddatum.",
+      "notAppealable": "Gegen diese Entscheidung kann hier kein Einspruch eingelegt werden",
+      "notFound": "Entscheidung nicht gefunden",
+      "notFoundDesc": "Sie gehört möglicherweise zu einem anderen Konto. Melde dich mit dem betroffenen Konto an.",
+      "openLink": "Öffnen",
+      "otherWays": "Weitere Möglichkeiten, dagegen vorzugehen",
+      "reason": {
+        "context_missing": "Der Kontext fehlt",
+        "exception_applies": "Eine Ausnahme greift",
+        "finding_incorrect": "Die Feststellung ist falsch",
+        "not_responsible": "Ich bin dafür nicht verantwortlich",
+        "policy_misapplied": "Die Regeln wurden falsch angewendet",
+        "procedural_error": "Es gab einen Verfahrensfehler"
+      },
+      "redressOnly": "Angeordnet von {{authority}}. Eine Anordnung einer Behörde wird nicht von der Community-Jury überprüft, daher kannst du hier keinen Einspruch einlegen.",
+      "redressOnlyState": "Angeordnet von {{authority}} ({{state}}). Eine Anordnung einer Behörde wird nicht von der Community-Jury überprüft, daher kannst du hier keinen Einspruch einlegen.",
+      "redressTitle": "Wo du Rechtsschutz suchen kannst",
+      "redressWhere": "Um dagegen vorzugehen, suche Rechtsschutz bei dieser Behörde oder vor einem Gericht. Die Möglichkeiten stehen unten.",
+      "reference": "Referenz {{reference}}",
+      "restriction": {
+        "account_limited": "Konto eingeschränkt",
+        "account_suspended": "Konto gesperrt",
+        "account_terminated": "Konto geschlossen",
+        "content_demoted": "Inhalt seltener angezeigt",
+        "content_disabled": "Inhalt deaktiviert",
+        "content_geo_restricted": "Inhalt in einigen Ländern ausgeblendet",
+        "content_removed": "Inhalt entfernt",
+        "other": "Einschränkung"
+      },
+      "scope": {
+        "countries": "In {{countries}}",
+        "worldwide": "Überall"
+      },
+      "scopeTitle": "Wo und wie lange",
+      "sent": "Einspruch gesendet",
+      "signInRequired": "Melde dich an, um diese Entscheidung zu sehen",
+      "signInRequiredDesc": "Eine Entscheidung über deine Inhalte wird nur der Person angezeigt, die sie betrifft.",
+      "since": "Seit {{date}}",
+      "status": {
+        "inconclusive": "Entschieden: kein klares Ergebnis",
+        "open": "Offen: Community-Prüfer sehen sich ihn an",
+        "overturned": "Entschieden: Die Einschränkung wurde aufgehoben",
+        "upheld": "Entschieden: Die Einschränkung bleibt bestehen"
+      },
+      "statusTitle": "Dein Einspruch",
+      "theAuthority": "die Behörde, die sie erlassen hat",
+      "timeline": {
+        "appealOpened": "Einspruch eingelegt",
+        "counterNoticeFiled": "Gegendarstellung eingereicht",
+        "inconclusive": "Einspruch entschieden: kein klares Ergebnis",
+        "lifted": "Einschränkung aufgehoben",
+        "noticeReleased": "Diese Mitteilung wurde dir zugestellt",
+        "overturned": "Einspruch entschieden: Die Einschränkung wurde aufgehoben",
+        "reinstated": "Inhalt wiederhergestellt",
+        "restricted": "Eingeschränkt",
+        "scheduled": "Die Wiederherstellung ist für den {{date}} geplant",
+        "suitFiled": "Die anspruchstellende Person hat Klage erhoben: Der Inhalt bleibt entfernt",
+        "upheld": "Einspruch entschieden: Die Einschränkung bleibt bestehen"
+      },
+      "timelineTitle": "Was geschehen ist",
+      "title": "Moderationsentscheidung",
+      "until": "Bis {{date}}.",
+      "why": "Warum"
+    }
   },
   "feed": {
     "caughtUp": "Du bist auf dem neuesten Stand.",
@@ -2673,13 +2810,18 @@
       "misinformation": "Falschinformationen",
       "explicit_content": "Explizite Inhalte",
       "child_safety": "Kinderschutz",
-      "other": "Sonstiges"
+      "other": "Sonstiges",
+      "copyright": "Urheberrecht"
     },
     "title": {
       "account": "Konto melden",
       "topic": "Thema melden",
       "listing": "Anzeige melden",
       "story": "Story melden"
+    },
+    "copyright": {
+      "explanation": "Urheberrechtsansprüche werden nicht von der Community geprüft. Reiche eine Meldung im Urheberrechtsformular von Oxy ein, das sie nach geltendem Recht bearbeitet.",
+      "open": "Urheberrechtsformular öffnen"
     }
   },
   "widgets": {

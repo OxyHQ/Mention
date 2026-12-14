@@ -921,7 +921,16 @@
     "deleted": "Notifikasi dihapus",
     "settings": "Pengaturan notifikasi",
     "signInRequired": "Masuk untuk melihat notifikasimu",
-    "signInRequiredDesc": "Sebutan, pengikut, suka, dan lainnya akan muncul di sini setelah kamu masuk."
+    "signInRequiredDesc": "Sebutan, pengikut, suka, dan lainnya akan muncul di sini setelah kamu masuk.",
+    "moderation": {
+      "decided_inconclusive": "Bandingmu diputuskan tanpa hasil yang jelas",
+      "decided_overturned": "Bandingmu berhasil: pembatasan pada kontenmu dibatalkan",
+      "decided_upheld": "Bandingmu diputuskan: pembatasan pada kontenmu tetap berlaku",
+      "lifted": "Pembatasan pada kontenmu dicabut",
+      "restricted": "Kontenmu dibatasi",
+      "title": "Moderasi",
+      "updated": "Ada pembaruan tentang keputusan moderasi atas kontenmu"
+    }
   },
   "collab": {
     "inviteCollaborators": "Undang kolaborator",
@@ -2516,7 +2525,135 @@
     "show": "Tampilkan",
     "warn": "Peringatkan",
     "blur": "Buramkan",
-    "hide": "Sembunyikan"
+    "hide": "Sembunyikan",
+    "appeal": {
+      "counter": {
+        "address": "Alamat pos",
+        "claim": "Klaim {{reference}}",
+        "description": "Apa yang dihapus",
+        "email": "Email",
+        "error": {
+          "description": "Jelaskan dengan minimal 10 karakter.",
+          "email": "Masukkan alamat email yang valid.",
+          "explanation": "Jelaskan dengan minimal 20 karakter.",
+          "generic": "Kontra-pemberitahuanmu tidak dapat diajukan. Coba lagi.",
+          "invalid": "Beberapa kolom perlu dicek lagi.",
+          "phone": "Masukkan nomor telepon dengan angka, spasi, dan + ( ) . - saja.",
+          "required": "Isi kolom ini.",
+          "statement": "Konfirmasi pernyataan ini untuk melanjutkan."
+        },
+        "explanation": "Mengapa kamu yakin ini sebuah kesalahan?",
+        "intro": "Ini dihapus setelah klaim hak cipta (17 U.S.C. § 512). Jika kamu yakin ini dihapus karena kesalahan atau salah identifikasi, kamu bisa mengajukan kontra-pemberitahuan.",
+        "location": "Di mana konten itu muncul (tautan, atau tempat di aplikasi)",
+        "name": "Namamu",
+        "phone": "Telepon",
+        "scheduled": "Dijadwalkan kembali pada {{date}}.",
+        "send": "Ajukan kontra-pemberitahuan",
+        "sent": "Kontra-pemberitahuan diajukan",
+        "signature": "Tanda tangan: nama hukum lengkapmu",
+        "state": {
+          "filed": "Kontra-pemberitahuanmu diajukan dan dikirim ke orang yang membuat klaim.",
+          "reinstated": "Konten telah dipulihkan.",
+          "suit": "Pembuat klaim mengajukan gugatan, sehingga konten tetap dihapus."
+        },
+        "statusTitle": "Kontra-pemberitahuanmu",
+        "timing": "Konten dijadwalkan kembali 10 sampai 14 hari kerja setelah kamu mengajukan, kecuali pembuat klaim mengajukan gugatan.",
+        "title": "Ajukan kontra-pemberitahuan"
+      },
+      "decision": {
+        "authority": "Diperintahkan oleh otoritas publik",
+        "automated": "Diputuskan secara otomatis",
+        "jury": "Diputuskan oleh juri peninjau komunitas",
+        "staff": "Diputuskan oleh anggota staf"
+      },
+      "decisionAutomated": "Sistem otomatis mengambil keputusan ini.",
+      "detectionAutomated": "Sistem otomatis menemukan konten ini.",
+      "error": {
+        "closed": "Batas waktu untuk mengajukan banding atas keputusan ini telah lewat.",
+        "exists": "Kamu sudah mengajukan banding atas keputusan ini.",
+        "generic": "Bandingmu tidak dapat dikirim. Coba lagi.",
+        "notAppealable": "Keputusan ini tidak dapat diajukan banding di sini.",
+        "unavailable": "Layanan juri tidak dapat dijangkau. Tidak ada yang terkirim: coba lagi sebentar lagi."
+      },
+      "filedOn": "Diajukan pada {{date}}",
+      "form": {
+        "deadline": "Kamu dapat mengajukan banding sampai {{date}}.",
+        "intro": "Juri peninjau komunitas memeriksa bandingmu. Banding tidak sampai ke staf Oxy.",
+        "more": "Ceritakan lebih banyak kepada peninjau (opsional)",
+        "reason": "Mengapa kamu tidak setuju?",
+        "send": "Kirim banding",
+        "title": "Ajukan banding atas keputusan ini"
+      },
+      "ground": {
+        "illegal": "Konten ilegal",
+        "terms": "Pelanggaran ketentuan"
+      },
+      "how": "Bagaimana diputuskan",
+      "loadFailed": "Keputusan ini tidak dapat dimuat",
+      "noEnd": "Tidak ada tanggal berakhir.",
+      "notAppealable": "Keputusan ini tidak dapat diajukan banding di sini",
+      "notFound": "Keputusan tidak ditemukan",
+      "notFoundDesc": "Mungkin milik akun lain. Masuk dengan akun yang bersangkutan.",
+      "openLink": "Buka",
+      "otherWays": "Cara lain untuk menggugatnya",
+      "reason": {
+        "context_missing": "Konteks hilang",
+        "exception_applies": "Ada pengecualian yang berlaku",
+        "finding_incorrect": "Temuannya tidak benar",
+        "not_responsible": "Saya tidak bertanggung jawab atas ini",
+        "policy_misapplied": "Aturan diterapkan secara keliru",
+        "procedural_error": "Ada kesalahan prosedur"
+      },
+      "redressOnly": "Diperintahkan oleh {{authority}}. Perintah otoritas publik tidak ditinjau oleh juri komunitas, jadi kamu tidak dapat mengajukan banding di sini.",
+      "redressOnlyState": "Diperintahkan oleh {{authority}} ({{state}}). Perintah otoritas publik tidak ditinjau oleh juri komunitas, jadi kamu tidak dapat mengajukan banding di sini.",
+      "redressTitle": "Ke mana mencari upaya hukum",
+      "redressWhere": "Untuk menggugatnya, cari upaya hukum di hadapan otoritas itu atau pengadilan. Pilihannya tercantum di bawah.",
+      "reference": "Referensi {{reference}}",
+      "restriction": {
+        "account_limited": "Akun dibatasi",
+        "account_suspended": "Akun ditangguhkan",
+        "account_terminated": "Akun ditutup",
+        "content_demoted": "Konten lebih jarang ditampilkan",
+        "content_disabled": "Konten dinonaktifkan",
+        "content_geo_restricted": "Konten disembunyikan di beberapa negara",
+        "content_removed": "Konten dihapus",
+        "other": "Pembatasan"
+      },
+      "scope": {
+        "countries": "Di {{countries}}",
+        "worldwide": "Di mana saja"
+      },
+      "scopeTitle": "Di mana dan berapa lama",
+      "sent": "Banding terkirim",
+      "signInRequired": "Masuk untuk melihat keputusan ini",
+      "signInRequiredDesc": "Keputusan tentang kontenmu hanya ditampilkan kepada orang yang bersangkutan.",
+      "since": "Sejak {{date}}",
+      "status": {
+        "inconclusive": "Diputuskan: tidak ada hasil yang jelas",
+        "open": "Terbuka: peninjau komunitas sedang memeriksanya",
+        "overturned": "Diputuskan: pembatasan dibatalkan",
+        "upheld": "Diputuskan: pembatasan dipertahankan"
+      },
+      "statusTitle": "Bandingmu",
+      "theAuthority": "otoritas yang menerbitkannya",
+      "timeline": {
+        "appealOpened": "Banding diajukan",
+        "counterNoticeFiled": "Kontra-pemberitahuan diajukan",
+        "inconclusive": "Banding diputuskan: tidak ada hasil yang jelas",
+        "lifted": "Pembatasan dicabut",
+        "noticeReleased": "Pemberitahuan ini telah disampaikan kepadamu",
+        "overturned": "Banding diputuskan: pembatasan dibatalkan",
+        "reinstated": "Konten dipulihkan",
+        "restricted": "Dibatasi",
+        "scheduled": "Dijadwalkan kembali pada {{date}}",
+        "suitFiled": "Pembuat klaim mengajukan gugatan: konten tetap dihapus",
+        "upheld": "Banding diputuskan: pembatasan dipertahankan"
+      },
+      "timelineTitle": "Apa yang terjadi",
+      "title": "Keputusan moderasi",
+      "until": "Sampai {{date}}.",
+      "why": "Mengapa"
+    }
   },
   "feed": {
     "caughtUp": "Kamu sudah melihat semuanya.",
@@ -2673,13 +2810,18 @@
       "misinformation": "Misinformasi",
       "explicit_content": "Konten eksplisit",
       "child_safety": "Keselamatan anak",
-      "other": "Lainnya"
+      "other": "Lainnya",
+      "copyright": "Hak cipta"
     },
     "title": {
       "account": "Laporkan akun",
       "topic": "Laporkan topik",
       "listing": "Laporkan lowongan",
       "story": "Laporkan cerita"
+    },
+    "copyright": {
+      "explanation": "Klaim hak cipta tidak ditinjau oleh komunitas. Ajukan pemberitahuan lewat formulir hak cipta Oxy, yang menanganinya sesuai hukum.",
+      "open": "Buka formulir hak cipta"
     }
   },
   "widgets": {

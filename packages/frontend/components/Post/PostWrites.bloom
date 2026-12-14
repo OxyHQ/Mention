@@ -2,7 +2,7 @@
 // reader's client from its host, which reads it from the environment, and answers whether the server kept it.
 
 import MentionTypes
-import Report
+import ReportRequest
 
 /// Whether this deployment offers "Show less like this" (`GET /posts/less-like-this/availability`, `useLessLikeThisAvailable`). Unreachable
 /// and switched off mean the same to a reader: not offered.
