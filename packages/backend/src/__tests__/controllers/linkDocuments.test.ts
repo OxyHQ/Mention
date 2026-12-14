@@ -159,7 +159,7 @@ describe('POST /posts/documents', () => {
     expect(res.body).toEqual({
       posts: { [post.id]: { documents: [expect.objectContaining({ title: 'Article' })] } },
     });
-    expect(resolve).toHaveBeenCalledWith({ includeContent: false, urls: [ARTICLE] });
+    expect(resolve).toHaveBeenCalledWith({ includeContent: false, visible: true, urls: [ARTICLE] });
   });
 
   it('keeps reporting a post pending while Clarity is still indexing it', async () => {

@@ -89,6 +89,19 @@ describe('resolveClarityDocuments', () => {
     expect((await resolveClarityDocuments([url])).documents.get(url)?.title).toBe('An article');
   });
 
+  it('promotes only visible reads even when warming the same URL concurrently', async () => {
+    const url = 'https://example.com/a';
+    resolve.mockResolvedValue({ data: [{ status: 'queued' }] });
+    await Promise.all([
+      resolveClarityDocuments([url]),
+      resolveClarityDocuments([url], { visible: true }),
+      resolveClarityDocuments([url], { visible: true }),
+    ]);
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(resolve).toHaveBeenCalledWith({ urls: [url], includeContent: false });
+    expect(resolve).toHaveBeenCalledWith({ urls: [url], includeContent: false, visible: true });
+  });
+
   it('asks nothing for an empty set', async () => {
     const result = await resolveClarityDocuments([]);
     expect(resolve).not.toHaveBeenCalled();

@@ -245,13 +245,23 @@ function hasCard(document: ClarityDocument): boolean {
 // have a different deadline. Never retain a settled promise or viewer state.
 type CardResult = ClarityDocument | 'pending' | undefined;
 const resolving = new Map<string, Promise<CardResult>>();
+const visibleReads = new Map<string, Promise<CardResult>>();
 
-async function resolveBatch(batch: string[], waitMs?: number): Promise<CardResult[]> {
+interface CardOptions {
+  waitMs?: number;
+  visible?: boolean;
+}
+
+async function resolveBatch(
+  batch: string[],
+  { waitMs, visible }: CardOptions,
+): Promise<CardResult[]> {
   try {
     const client = await getClarityClient();
     const request = {
       urls: batch,
       includeContent: false,
+      ...(visible ? { visible: true } : {}),
       ...(waitMs !== undefined ? { waitMs } : {}),
     };
     const response = await client.indexing.resolve(request);
@@ -303,7 +313,7 @@ async function resolveBatch(batch: string[], waitMs?: number): Promise<CardResul
  */
 export async function resolveClarityDocuments(
   urls: readonly string[],
-  options: { waitMs?: number } = {},
+  options: CardOptions = {},
 ): Promise<ResolvedClarityDocuments> {
   const documents = new Map<string, ClarityDocument>();
   const pending = new Set<string>();
@@ -314,23 +324,25 @@ export async function resolveClarityDocuments(
 
   const cached = await documentCache.getMany<ClarityDocument>(unique.map(documentCacheKey));
   const unresolved: string[] = [];
+  // An in-flight background read cannot promote the crawl for a visible card.
+  const inflight = options.visible ? visibleReads : resolving;
   const reads = new Map<string, Promise<CardResult>>();
   unique.forEach((url, index) => {
     const document = cached[index];
-    const existing = options.waitMs === undefined && resolving.get(url);
+    const existing = options.waitMs === undefined && inflight.get(url);
     if (document && hasCard(document)) documents.set(url, document);
     else if (existing) reads.set(url, existing);
     else unresolved.push(url);
   });
   for (let start = 0; start < unresolved.length; start += CLARITY_RESOLVE_BATCH) {
     const batch = unresolved.slice(start, start + CLARITY_RESOLVE_BATCH);
-    const response = resolveBatch(batch, options.waitMs);
+    const response = resolveBatch(batch, options);
     batch.forEach((url, index) => {
       const result = response.then((results) => results[index]);
       reads.set(url, result);
       if (options.waitMs === undefined) {
-        resolving.set(url, result);
-        void result.finally(() => resolving.delete(url));
+        inflight.set(url, result);
+        void result.finally(() => inflight.delete(url));
       }
     });
   }
