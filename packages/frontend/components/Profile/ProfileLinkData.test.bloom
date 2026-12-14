@@ -1,0 +1,45 @@
+// A profile's link pills (`ProfileLinkData.bloom`) from the account as `GET /profile/by-handle` answers it: a remote profile's fields
+// (an X account bridged through bird.makeup, its links resolved by Clarity) and a local one's are whole addresses, each pill labelled
+// by its Clarity title or its address, with Clarity's favicon. A press opens the pill's `url` (`ProfileLinks.bloom`), so these
+// addresses are what opens.
+
+import Profile
+
+func answered(_ json: String) -> ProfileUser {
+  try! JSON.decode(ProfileByHandleAnswer.self, from: json).profile!
+}
+
+test("a remote profile's links are whole addresses, labelled and with Clarity's favicons") {
+  // `@monicagprieto@x.com` as production answered on 2026-12-14 (trimmed to what the pills read).
+  let user = answered(
+    "{\"profile\":{\"id\":\"01a1cbb8\",\"username\":\"monicagprieto@x.com\",\"bio\":\"Freelance journalist.\",\"links\":[\"https://x.com/monicagprieto\",\"https://www.patreon.com/birddotmakeup\"],\"linksMetadata\":[{\"url\":\"https://x.com/monicagprieto\",\"title\":\"Official\",\"faviconUrl\":\"https://api.clarity.surf/favicons/x.com\"},{\"url\":\"https://www.patreon.com/birddotmakeup\",\"title\":\"Support this service\",\"faviconUrl\":\"https://api.clarity.surf/favicons/www.patreon.com\"}],\"isFederated\":true}}",
+  )
+  let links = profileLinks(user)
+  #expect(
+    links.map { l in l.url } ==
+      ["https://x.com/monicagprieto", "https://www.patreon.com/birddotmakeup"],
+  )
+  #expect(links.map { l in l.id } == ["0", "1"])
+  #expect(links[0].faviconUrl == "https://api.clarity.surf/favicons/x.com")
+  #expect(profileLinkLabel(links[0]) == "Official")
+  // Patreon is a support platform: its pill says so, whatever Clarity titled the page.
+  #expect(profileLinkLabel(links[1]) == "Support on Patreon")
+}
+
+test("bare links without Clarity's metadata are the pills, as written, labelled by their address") {
+  let user = answered(
+    "{\"profile\":{\"id\":\"1\",\"username\":\"ada\",\"links\":[\" https://nateisern.com/ \",\"\"]}}",
+  )
+  let links = profileLinks(user)
+  #expect(links.map { l in l.url } == ["https://nateisern.com/"])
+  #expect(profileLinkLabel(links[0]) == "nateisern.com")
+}
+
+test("a bio's address joins the pills once, after the explicit links") {
+  let user = answered(
+    "{\"profile\":{\"id\":\"1\",\"username\":\"ada\",\"bio\":\"Writing at https://www.nateisern.com and https://example.org/notes\",\"links\":[\"https://nateisern.com/\"]}}",
+  )
+  let links = profileLinks(user)
+  #expect(links.map { l in l.url } == ["https://nateisern.com/", "https://example.org/notes"])
+  #expect(links[1].id == "bio-0")
+}
