@@ -154,6 +154,20 @@ export function mapHomepageOg(language?: unknown): OgData {
 }
 
 /**
+ * The language a page was asked for with `?hl=` (`/?hl=es`, `/@oxy?hl=ca`, `/explore?hl=es`): one of the languages Mention's
+ * homepage is served in (`HOME_PAGE_VARIANTS`, the same resolution `mapHomepageOg` uses), on any page it answers. English is
+ * the shell's own and none is asked for any other value or on another deployment. It becomes the document's `lang` and
+ * `og:locale` (the page the Worker marks `data-bloom-lang="server"`, which `Browser.servedLanguage` reads), so the app draws the
+ * whole page in it; the page's own canonical, robots and alternates are not touched, so a localized copy of a profile or a post
+ * is never a page of its own to a search engine.
+ */
+export function requestedPageLanguage(language: unknown): string | undefined {
+  if (!isMentionOrigin(WEB_ORIGIN)) return undefined;
+  const lang = homePageVariant(language).lang;
+  return lang === 'en' ? undefined : lang;
+}
+
+/**
  * The card of a route of the app the shell has no page for: its own title, so no
  * page but the homepage is titled by the brand alone. `label` names the route,
  * none when no route of the app answers the path (`appRouteLabel`).
