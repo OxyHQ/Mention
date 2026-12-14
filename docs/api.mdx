@@ -415,6 +415,12 @@ profile alone it also carries `hasStories: true` while their archive holds a sto
 down: what a highlight is made from, so the row offers "New" only then (no highlights and no
 story: no row, as for anyone else).
 
+An account has two profile banners: `profileHeaderImage` and, when it set one, `profileHeaderImageDark`
+(`user_settings.profile_header_image_dark`), the banner dark mode shows. `GET /profile/design/:userId` carries
+both as banner-sized URLs and omits the dark one when none is set, which tells a client to draw the light
+banner in both schemes; `PUT /profile/settings` writes either (`""` or `null` removes it). A profile whose
+design is withheld withholds both. ActivityPub's actor `image` is the light banner alone.
+
 ## Search and statistics
 
 ### `GET /search/overview`
