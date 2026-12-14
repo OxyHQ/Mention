@@ -21,7 +21,9 @@
       "!.mcp.json"
     ]
   },
-  "yaml": { "formatter": { "quoteStyle": "single" } },
+  // Mention formats YAML and Markdown; the base turns both off from @oxy.so/doctor 1.11.1.
+  "yaml": { "formatter": { "enabled": true, "quoteStyle": "single" } },
+  "markdown": { "formatter": { "enabled": true } },
   "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
     "rules": {
