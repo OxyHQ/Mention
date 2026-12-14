@@ -27,7 +27,10 @@ interface Window {
 const size = 512;
 const cacheOptions = {
   maxEntries: 12,
-  ttlMs: 60000,
+  // Readers share the last completed group of hints while a single
+  // request renews it. Both consumers re-read and screen the live posts.
+  refreshAfterMs: 60_000,
+  ttlMs: 120_000,
   negativeTtlMs: 15000,
 };
 // Deep cursors should never evict a popular language's first page.
