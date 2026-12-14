@@ -49,8 +49,6 @@ carry theirs too, and a post page lists up to 20 replies under the post:
   GitHub, Oxy, Newsroom, Terms, Privacy), in the address's language
   ([below](#the-homepage-in-each-language)); the shell's `<noscript>` says the
   same;
-- channels: the `<h1>` and the description. The channels are Allo's, which the
-  server does not list, so `/channels` is `noindex,follow`;
 - explore: `<h1>Explore Mention</h1>`, the newest 20 indexed posts (replies left
   out) and 20 hashtags in use, in the shell's `<noscript>` too;
 - hashtag: the tag, the latest 20 indexable posts and the hashtags they share;

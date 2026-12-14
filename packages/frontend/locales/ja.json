@@ -585,8 +585,7 @@
       "none": "自分",
       "noneSubtitle": "これまでどおり、自分の名前で投稿します",
       "current": "現在",
-      "empty": "まだ他に運営しているアカウントはありません。チャンネルとは、書き手をフォローしなくてもフォローできるアカウントです。",
-      "manage": "チャンネルを作成・管理",
+      "empty": "まだ他に運営しているアカウントはありません。",
       "alsoPostToProfile": "自分のプロフィールにも投稿する",
       "alsoPostToProfileHint": "公開後に、この投稿を自分のプロフィールにも再投稿します。"
     },
@@ -1982,7 +1981,6 @@
     "explore": "見つける",
     "notifications": "アクティビティ",
     "liveRooms": "ライブルーム",
-    "channels": "チャンネル",
     "saved": "保存済み",
     "feeds": "フィード",
     "lists": "リスト",
@@ -2688,52 +2686,15 @@
     "rateLimited": "翻訳のリクエストが多すぎます。しばらくお待ちください。"
   },
   "channels": {
-    "create": "チャンネルを作成",
-    "createFailed": "チャンネルを作成できませんでした",
-    "createSubtitle": "チャンネルはそれ自体の名義で投稿します。人はあなたをフォローせずにチャンネルをフォローできます。",
-    "createTitle": "チャンネルを作成",
-    "created": "チャンネルを作成しました",
     "creating": "作成中…",
     "handleInvalid": "3〜30文字: 英小文字、数字、_ または -",
-    "handleLabel": "チャンネルのハンドル",
     "handlePlaceholder": "ハンドル",
-    "none": "まだチャンネルを運営していません。",
-    "title": "チャンネル",
-    "titleLabel": "チャンネル名",
-    "yours": "あなたのチャンネル",
     "badge": {
       "a11yLabel": "このアカウントはチャンネルです"
     },
-    "signInRequired": "チャンネルを管理するにはログインしてください",
-    "signInRequiredDesc": "チャンネルとは、書き手をフォローしなくてもフォローできるアカウントです。",
     "compose": {
       "repostUnconfirmed": "チャンネルに公開しました。プロフィールへの再投稿を確認してください。",
       "scheduledNoRepost": "予約しました。公開されたら、自分のプロフィールにも再投稿してください。"
-    },
-    "settings": {
-      "title": "チャンネルの設定",
-      "operatorOnly": "このチャンネルを管理できるのは運営者だけです",
-      "saveFailed": "チャンネルを更新できませんでした",
-      "byline": "署名",
-      "signPosts": "書き手を明記する",
-      "signPostsFooter": "チャンネルは自身の名義で投稿します。オンにすると、投稿を書いた人の名前が併記されます。オフの場合、その情報はサーバーの外に出ることはありません。",
-      "delete": "このチャンネルを削除",
-      "deleteFooter": "チャンネルを削除すると、そのチャンネルが公開したものはすべて失われます。取り消しはできず、一度消えた投稿を元に戻す方法もありません。",
-      "deleteConfirmTitle": "{{name}}を削除しますか？",
-      "deleteConfirmPosts_one": "このチャンネルが公開した{{count}}件の投稿と、それに付いたいいね・保存がすべて失われます。",
-      "deleteConfirmPosts_other": "このチャンネルが公開した{{count}}件の投稿と、それらに付いたいいね・保存がすべて失われます。",
-      "deleteConfirmEmpty": "このチャンネルはまだ何も公開していないため、失われる投稿はありません。",
-      "deleteConfirmReposts_one": "他の人によるそれらのリポスト{{count}}件も削除されます。",
-      "deleteConfirmReposts_other": "他の人によるそれらのリポスト{{count}}件も削除されます。",
-      "deleteConfirmFediverse": "複製を受け取ったすべてのサーバーに削除を依頼します。依頼は送りますが、応じるよう強制することはできません。",
-      "deleteConfirmAccount": "最後にチャンネルのアカウントがアーカイブされ、以後は誰もフォローしたり、その名義で投稿したりできなくなります。",
-      "deleteConfirmAction_one": "{{count}}件の投稿を削除",
-      "deleteConfirmAction_other": "{{count}}件の投稿を削除",
-      "deleteConfirmActionEmpty": "このチャンネルを削除",
-      "deleted": "チャンネルを削除しました"
-    },
-    "insights": {
-      "operatorOnly": "このチャンネルのインサイトを見られるのは運営者だけです"
     },
     "writers": {
       "caption": "このパブリケーションが投稿で名前を挙げた人たちです。",
@@ -2759,8 +2720,7 @@
       "back": "戻る",
       "done": "了解",
       "cancel": "キャンセル"
-    },
-    "mentionChannels": "Mention のチャンネル"
+    }
   },
   "labelers": {
     "by": "提供",

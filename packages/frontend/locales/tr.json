@@ -585,8 +585,7 @@
       "none": "Kendim",
       "noneSubtitle": "Gönderi her zamanki gibi kendi adınla yayınlanır",
       "current": "Şu anki",
-      "empty": "Henüz başka bir hesabı yönetmiyorsun. Kanal, insanların onun için yazanları takip etmeden takip ettiği bir hesaptır.",
-      "manage": "Kanal oluştur veya yönet",
+      "empty": "Henüz başka bir hesabı yönetmiyorsun.",
       "alsoPostToProfile": "Profilimde de paylaş",
       "alsoPostToProfileHint": "Gönderi yayınlandığında kendi profilinde de yeniden paylaşılır."
     },
@@ -1982,7 +1981,6 @@
     "explore": "Keşfet",
     "notifications": "Etkinlik",
     "liveRooms": "Canlı odalar",
-    "channels": "Kanallar",
     "saved": "Kaydedilenler",
     "feeds": "Akışlar",
     "lists": "Listeler",
@@ -2688,52 +2686,15 @@
     "rateLimited": "Çok fazla çeviri isteği gönderildi. Lütfen bekle."
   },
   "channels": {
-    "create": "Kanal oluştur",
-    "createFailed": "Kanal oluşturulamadı",
-    "createSubtitle": "Kanal kendi adına paylaşım yapar. İnsanlar seni takip etmeden onu takip eder.",
-    "createTitle": "Kanal oluştur",
-    "created": "Kanal oluşturuldu",
     "creating": "Oluşturuluyor…",
     "handleInvalid": "3–30 karakter: küçük harf, rakam, _ veya -",
-    "handleLabel": "Kanal kullanıcı adı",
     "handlePlaceholder": "kullaniciadi",
-    "none": "Henüz hiçbir kanalı yönetmiyorsun.",
-    "title": "Kanallar",
-    "titleLabel": "Kanal adı",
-    "yours": "Kanalların",
     "badge": {
       "a11yLabel": "Bu hesap bir kanaldır"
     },
-    "signInRequired": "Kanallarını yönetmek için giriş yap",
-    "signInRequiredDesc": "Kanal, insanların onun için yazanları takip etmeden takip ettiği bir hesaptır.",
     "compose": {
       "repostUnconfirmed": "Kanalda yayınlandı. Yeniden paylaşılıp paylaşılmadığını görmek için profilini kontrol et.",
       "scheduledNoRepost": "Zamanlandı. Yayına çıktığında kendi profilinde yeniden paylaş."
-    },
-    "settings": {
-      "title": "Kanal ayarları",
-      "operatorOnly": "Bu kanalı yalnızca bir operatör yönetebilir",
-      "saveFailed": "Kanal güncellenemedi",
-      "byline": "İmza",
-      "signPosts": "Yazarı belirt",
-      "signPostsFooter": "Kanal kendi gönderilerini imzalar. Bu açıkken gönderiyi yazan kişi de gönderinin yanında belirtilir — kapalıyken bu bilgi sunucudan hiç çıkmaz.",
-      "delete": "Bu kanalı sil",
-      "deleteFooter": "Bir kanalı silmek, yayınladığı her şeyi yok eder. Geri alınamaz ve bir gönderi gittikten sonra onu hiçbir şey geri getirmez.",
-      "deleteConfirmTitle": "{{name}} silinsin mi?",
-      "deleteConfirmPosts_one": "Bu işlem, kanalın yayınladığı {{count}} gönderiyi ve üzerindeki her beğeni ve kaydetmeyi yok eder.",
-      "deleteConfirmPosts_other": "Bu işlem, kanalın yayınladığı {{count}} gönderiyi ve üzerlerindeki her beğeni ve kaydetmeyi yok eder.",
-      "deleteConfirmEmpty": "Bu kanal hiçbir şey yayınlamadı, yani yok edilecek gönderi yok.",
-      "deleteConfirmReposts_one": "Başkalarının yaptığı {{count}} yeniden paylaşım da gider.",
-      "deleteConfirmReposts_other": "Başkalarının yaptığı {{count}} yeniden paylaşım da gider.",
-      "deleteConfirmFediverse": "Kopyasını alan her sunucudan onu kaldırması istenir. Bu isteği göndeririz; buna uymalarını sağlayamayız.",
-      "deleteConfirmAccount": "Kanal hesabı en sonunda arşivlenir, böylece kimse onu takip edemez veya onun adına yayın yapamaz.",
-      "deleteConfirmAction_one": "{{count}} gönderiyi sil",
-      "deleteConfirmAction_other": "{{count}} gönderiyi sil",
-      "deleteConfirmActionEmpty": "Bu kanalı sil",
-      "deleted": "Kanal silindi"
-    },
-    "insights": {
-      "operatorOnly": "Bu kanalın istatistiklerini yalnızca bir operatör görebilir"
     },
     "writers": {
       "caption": "Bu yayının gönderilerinde adını belirttiği kişiler.",
@@ -2759,8 +2720,7 @@
       "back": "Geri",
       "done": "Anladım",
       "cancel": "İptal"
-    },
-    "mentionChannels": "Mention kanalları"
+    }
   },
   "labelers": {
     "by": "hazırlayan",

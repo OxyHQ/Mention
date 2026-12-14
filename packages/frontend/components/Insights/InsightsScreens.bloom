@@ -1,5 +1,4 @@
-// The Insights routes' screens: the reader's own dashboard (`app/(app)/insights.bloom`), a channel's (`c/[username]/insights.tsx`)
-// and the weekly recap (`insights/weekly_recap.tsx`, `WeeklyRecapContent.bloom`). Each needs a session, so each goes through
+// The Insights routes' screens: the reader's own dashboard (`app/(app)/insights.bloom`) and the weekly recap (`insights/weekly_recap.tsx`, `WeeklyRecapContent.bloom`). Each needs a session, so each goes through
 // `SessionGate`: the floating toolbar over the skeleton while the session is read, the sign-in prompt signed out.
 
 import Core
@@ -66,78 +65,6 @@ public struct InsightsScreen: View {
   }
 }
 
-/// `/c/<handle>/insights`: a channel's numbers, for its operators. The channel is looked up among the accounts the reader operates
-/// (`accounts.list()`), so a reader who does not operate it finds nothing and gets the refusal, and no figures are asked for a channel
-/// the reader has no claim on; the server enforces the same rule on its side.
-public struct ChannelInsightsScreen: View {
-  let handle: String
-  var actions: InsightsActions = InsightsActions()
-
-  var body: some View {
-    let title = String(localized: "insights.title", defaultValue: "Insights")
-    SessionGate(
-      title: title,
-      label: String(localized: "channels.signInRequired", defaultValue: "Sign in to manage your channels"),
-      description: String(
-        localized: "channels.signInRequiredDesc",
-        defaultValue: "A channel is an account people follow without following the people who write for it.",
-      ),
-      illustration: AnalyticsIllustration(size: EMPTY_STATE_ART),
-      pending: InsightsPendingPage(title: title, subtitle: "@\(handle)"),
-    ) {
-      ChannelInsightsBody(handle: handle, actions: actions)
-    }
-  }
-}
-
-/// A signed-in reader's channel insights: the accounts they operate read once the session has settled (an anonymous answer would
-/// call an operator a stranger), then the dashboard about the channel, or the operator-only answer.
-struct ChannelInsightsBody: View {
-  let handle: String
-  let actions: InsightsActions
-  private let session = MentionSession.shared
-  @State private var accounts: [OperatedAccount]? = none
-
-  func load() async {
-    if !session.signedIn || handle.isEmpty { return }
-    let payload = try? authPayload(await session.account.send(.get, "/accounts"))
-    accounts = operatedAccounts(payload ?? none)
-  }
-
-  func channel() -> OperatedAccount? {
-    guard let list = accounts else { return none }
-    return operatedAccount(list, kind: "channel", handle: handle)
-  }
-
-  /// Whose numbers these are: the channel's name, else the handle the reader came by, never an id.
-  func subtitle() -> String {
-    if let name = channel()?.name.trimmed(), !name.isEmpty { return name }
-    return "@\(handle)"
-  }
-
-  var body: some View {
-    ScrollView {
-      if accounts == none {
-        InsightsSkeleton()
-      } else if let node = channel() {
-        InsightsView(accountId: node.accountId, actions: actions)
-      } else {
-        EmptyState(
-          String(localized: "channels.insights.operatorOnly", defaultValue: "Only an operator can see this channel’s insights"),
-        )
-        .illustration(PrivacyIllustration(size: EMPTY_STATE_ART))
-      }
-    }
-    .topToolbar(
-      TopToolbar(String(localized: "insights.title", defaultValue: "Insights"))
-        .presentation(.floating)
-        .subtitle(subtitle())
-        .inPage(),
-    )
-    .task(id: "\(session.accountId ?? "")|\(handle)") { await load() }
-  }
-}
-
 /// `/insights/weekly_recap`: the reader's last seven days, and the server's written summary of them.
 public struct WeeklyRecapScreen: View {
   var actions: InsightsActions = InsightsActions()
@@ -181,7 +108,7 @@ struct WeeklyRecapBody: View {
   private let session = MentionSession.shared
 
   func load() async {
-    await store.load(client, reader: session.accountId ?? "", accountId: none, days: 7, engagement: false, summary: true)
+    await store.load(client, reader: session.accountId ?? "", days: 7, engagement: false, summary: true)
   }
 
   func content() -> View {

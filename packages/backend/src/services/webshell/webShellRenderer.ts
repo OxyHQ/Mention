@@ -142,18 +142,6 @@ export function mapHomepageOg(language?: unknown): OgData {
   };
 }
 
-/** `/channels`: Allo's channels, which the server does not list, so it is not indexed. */
-export function mapChannelsOg(): OgData {
-  const name = config.deployment?.branding.name ?? 'Mention';
-  return {
-    title: `Channels on ${name}`,
-    description: `Browse channels on ${name}, the social network connected to the Fediverse and Bluesky.`,
-    url: `${WEB_ORIGIN}/channels`,
-    type: 'website',
-    robots: 'noindex,follow',
-  };
-}
-
 /**
  * The card of a route of the app the shell has no page for: its own title, so no
  * page but the homepage is titled by the brand alone. `label` names the route,

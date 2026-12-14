@@ -329,11 +329,6 @@ describe('webShell routes (integration)', () => {
       expect(variant.text.match(/<h1\b/g)).toHaveLength(1);
     }
 
-    const channels = await request(app).get('/channels').set('Host', host);
-    expect(channels.text).toContain('>Channels on Mention</title>');
-    expect(channels.text).toContain('<h1 class="mp-title">Channels</h1>');
-    expect(channels.text).toContain('content="noindex,follow"');
-    expect(channels.text).toContain(`rel="canonical" href="${config.web.origin}/channels"`);
     for (const path of ['/missing-seo-route']) {
       const response = await request(app).get(path).set('Host', host);
       expect(response.text).toBe(SHELL);
@@ -1021,15 +1016,20 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain('"@type":"Organization"');
   });
 
-  it.each(['/c/news', '/c/news/', '/c/news/about'])(
-    'no longer answers the retired %s: no page and no redirect',
-    async (path) => {
-      const res = await request(makeApp()).get(path);
+  it.each([
+    '/channels',
+    '/channels/news',
+    '/c/news',
+    '/c/news/',
+    '/c/news/about',
+    '/c/news/settings',
+    '/c/news/shop',
+  ])('no longer answers the retired %s: no page and no redirect', async (path) => {
+    const res = await request(makeApp()).get(path);
 
-      expect(res.status).toBe(404);
-      expect(res.headers.location).toBeUndefined();
-    },
-  );
+    expect(res.status).toBe(404);
+    expect(res.headers.location).toBeUndefined();
+  });
 
   it('renders a federated profile root with accented identity in head metadata', async () => {
     stubFetch({

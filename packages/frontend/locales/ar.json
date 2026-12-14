@@ -589,8 +589,7 @@
       "none": "نفسي",
       "noneSubtitle": "يُنشر المنشور باسمك أنت، كالمعتاد",
       "current": "الحالي",
-      "empty": "لا تدير أي حساب آخر بعد. القناة حساب يتابعه الناس دون متابعة من يكتبون له.",
-      "manage": "إنشاء القنوات أو إدارتها",
+      "empty": "لا تدير أي حساب آخر بعد.",
       "alsoPostToProfile": "انشر في ملفي الشخصي أيضًا",
       "alsoPostToProfileHint": "يعيد نشر المنشور في ملفك الشخصي بمجرد نشره."
     },
@@ -2082,7 +2081,6 @@
     "explore": "استكشاف",
     "notifications": "النشاط",
     "liveRooms": "الغرف المباشرة",
-    "channels": "القنوات",
     "saved": "المحفوظات",
     "feeds": "الخلاصات",
     "lists": "القوائم",
@@ -2832,64 +2830,15 @@
     "rateLimited": "طلبات ترجمة كثيرة جدًا. يرجى الانتظار."
   },
   "channels": {
-    "create": "إنشاء قناة",
-    "createFailed": "فشل إنشاء القناة",
-    "createSubtitle": "تنشر القناة باسمها الخاص. ويتابعها الناس دون متابعتك أنت.",
-    "createTitle": "إنشاء قناة",
-    "created": "تم إنشاء القناة",
     "creating": "جارٍ الإنشاء…",
     "handleInvalid": "من 3 إلى 30 حرفًا: أحرف صغيرة أو أرقام أو _ أو -",
-    "handleLabel": "معرّف القناة",
     "handlePlaceholder": "المعرّف",
-    "none": "لا تدير أي قناة بعد.",
-    "title": "القنوات",
-    "titleLabel": "اسم القناة",
-    "yours": "قنواتك",
     "badge": {
       "a11yLabel": "هذا الحساب قناة"
     },
-    "signInRequired": "سجّل الدخول لإدارة قنواتك",
-    "signInRequiredDesc": "القناة حساب يتابعه الناس دون متابعة من يكتبون له.",
     "compose": {
       "repostUnconfirmed": "تم النشر في القناة. تحقق من ملفك الشخصي لمعرفة ما إذا أُعيد نشره.",
       "scheduledNoRepost": "تمت الجدولة. أعد نشره في ملفك الشخصي بعد صدوره."
-    },
-    "settings": {
-      "title": "إعدادات القناة",
-      "operatorOnly": "لا يمكن إدارة هذه القناة إلا لمشغّل",
-      "saveFailed": "فشل تحديث القناة",
-      "byline": "توقيع الكاتب",
-      "signPosts": "اذكر اسم الكاتب",
-      "signPostsFooter": "توقّع القناة منشوراتها بنفسها. وعند تفعيل هذا الخيار يُذكر اسم من كتب المنشور إلى جانبه — وعند إيقافه لا يغادر اسمه الخادم إطلاقًا.",
-      "delete": "حذف هذه القناة",
-      "deleteFooter": "حذف القناة يدمّر كل ما نشرته. ولا سبيل للتراجع، ولا شيء يعيد منشورًا بعد زواله.",
-      "deleteConfirmTitle": "حذف {{name}}؟",
-      "deleteConfirmPosts_one": "سيؤدي هذا إلى تدمير منشور واحد نشرته هذه القناة، مع كل إعجاب وحفظ عليه.",
-      "deleteConfirmPosts_other": "سيؤدي هذا إلى تدمير {{count}} منشور نشرته هذه القناة، مع كل إعجاب وحفظ عليه.",
-      "deleteConfirmEmpty": "لم تنشر هذه القناة شيئًا، فلا توجد منشورات لتدميرها.",
-      "deleteConfirmReposts_one": "وتزول معها إعادة نشر واحدة لها من شخص آخر.",
-      "deleteConfirmReposts_other": "وتزول معها {{count}} إعادة نشر لها من أشخاص آخرين.",
-      "deleteConfirmFediverse": "يُطلب من كل خادم تلقّى نسخة أن يزيلها. نحن نرسل ذلك الطلب؛ لكننا لا نستطيع إجباره على تنفيذه.",
-      "deleteConfirmAccount": "يُؤرشف حساب القناة في النهاية، فلا يستطيع أحد متابعته أو النشر باسمه مجددًا.",
-      "deleteConfirmAction_one": "حذف منشور واحد",
-      "deleteConfirmAction_other": "حذف {{count}} منشور",
-      "deleteConfirmActionEmpty": "حذف هذه القناة",
-      "deleted": "تم حذف القناة",
-      "deleteConfirmPosts_zero": "لا توجد منشورات لتدميرها.",
-      "deleteConfirmPosts_two": "سيؤدي هذا إلى تدمير منشورين نشرتهما هذه القناة، مع كل إعجاب وحفظ عليهما.",
-      "deleteConfirmPosts_few": "سيؤدي هذا إلى تدمير {{count}} منشورات نشرتها هذه القناة، مع كل إعجاب وحفظ عليها.",
-      "deleteConfirmPosts_many": "سيؤدي هذا إلى تدمير {{count}} منشورًا نشرتها هذه القناة، مع كل إعجاب وحفظ عليها.",
-      "deleteConfirmReposts_zero": "ولا توجد إعادات نشر لها من أشخاص آخرين.",
-      "deleteConfirmReposts_two": "وتزول معها إعادتا نشر لهما من أشخاص آخرين.",
-      "deleteConfirmReposts_few": "وتزول معها {{count}} إعادات نشر لها من أشخاص آخرين.",
-      "deleteConfirmReposts_many": "وتزول معها {{count}} إعادة نشر لها من أشخاص آخرين.",
-      "deleteConfirmAction_zero": "حذف القناة",
-      "deleteConfirmAction_two": "حذف منشورين",
-      "deleteConfirmAction_few": "حذف {{count}} منشورات",
-      "deleteConfirmAction_many": "حذف {{count}} منشورًا"
-    },
-    "insights": {
-      "operatorOnly": "لا يمكن الاطّلاع على إحصاءات هذه القناة إلا لمشغّل"
     },
     "writers": {
       "caption": "الأشخاص الذين ذكرتهم هذه المطبوعة على منشوراتها.",
@@ -2915,8 +2864,7 @@
       "back": "رجوع",
       "done": "فهمت",
       "cancel": "إلغاء"
-    },
-    "mentionChannels": "قنوات Mention"
+    }
   },
   "labelers": {
     "by": "بواسطة",

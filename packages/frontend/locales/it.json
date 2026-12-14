@@ -586,8 +586,7 @@
       "none": "Io",
       "noneSubtitle": "Il post esce a tuo nome, come sempre",
       "current": "Attuale",
-      "empty": "Non gestisci ancora nessun altro account. Un canale è un account che le persone seguono senza seguire chi ci scrive.",
-      "manage": "Crea o gestisci canali",
+      "empty": "Non gestisci ancora nessun altro account.",
       "alsoPostToProfile": "Pubblica anche sul mio profilo",
       "alsoPostToProfileHint": "Ripubblica il post sul tuo profilo una volta pubblicato."
     },
@@ -2007,7 +2006,6 @@
     "explore": "Esplora",
     "notifications": "Attività",
     "liveRooms": "Stanze live",
-    "channels": "Canali",
     "saved": "Salvati",
     "feeds": "Feed",
     "lists": "Liste",
@@ -2724,55 +2722,15 @@
     "rateLimited": "Troppe richieste di traduzione. Attendi un momento."
   },
   "channels": {
-    "create": "Crea canale",
-    "createFailed": "Impossibile creare il canale",
-    "createSubtitle": "Un canale pubblica a proprio nome. Le persone lo seguono senza seguire te.",
-    "createTitle": "Crea un canale",
-    "created": "Canale creato",
     "creating": "Creazione…",
     "handleInvalid": "Da 3 a 30 caratteri: lettere minuscole, numeri, _ o -",
-    "handleLabel": "Identificativo del canale",
     "handlePlaceholder": "identificativo",
-    "none": "Non gestisci ancora nessun canale.",
-    "title": "Canali",
-    "titleLabel": "Nome del canale",
-    "yours": "I tuoi canali",
     "badge": {
       "a11yLabel": "Questo account è un canale"
     },
-    "signInRequired": "Accedi per gestire i tuoi canali",
-    "signInRequiredDesc": "Un canale è un account che si segue senza seguire chi ci scrive.",
     "compose": {
       "repostUnconfirmed": "Pubblicato sul canale. Controlla il tuo profilo per verificare se è stato ripubblicato.",
       "scheduledNoRepost": "Programmato. Ripubblicalo sul tuo profilo quando esce."
-    },
-    "settings": {
-      "title": "Impostazioni del canale",
-      "operatorOnly": "Solo chi gestisce il canale può amministrarlo",
-      "saveFailed": "Impossibile aggiornare il canale",
-      "byline": "Firma",
-      "signPosts": "Indica chi scrive",
-      "signPostsFooter": "Il canale firma i propri post. Con questa opzione attiva viene indicata anche la persona che l’ha scritto; disattivata, non lascia mai il server.",
-      "delete": "Elimina questo canale",
-      "deleteFooter": "Eliminare un canale distrugge tutto ciò che ha pubblicato. Non si può annullare, e nulla riporta indietro un post una volta sparito.",
-      "deleteConfirmTitle": "Eliminare {{name}}?",
-      "deleteConfirmPosts_one": "Questo distrugge {{count}} post pubblicato da questo canale, insieme a ogni mi piace e ogni salvataggio che ha ricevuto.",
-      "deleteConfirmPosts_other": "Questo distrugge {{count}} post pubblicati da questo canale, insieme a ogni mi piace e ogni salvataggio che hanno ricevuto.",
-      "deleteConfirmEmpty": "Questo canale non ha pubblicato nulla, quindi non ci sono post da distruggere.",
-      "deleteConfirmReposts_one": "{{count}} ripubblicazione di questi post fatta da un'altra persona viene eliminata.",
-      "deleteConfirmReposts_other": "{{count}} ripubblicazioni di questi post fatte da altre persone vengono eliminate.",
-      "deleteConfirmFediverse": "A ogni server che ne ha ricevuto una copia viene chiesto di rimuoverla. Noi inviamo la richiesta; non possiamo costringerli a rispettarla.",
-      "deleteConfirmAccount": "L'account del canale viene archiviato alla fine, così nessuno potrà più seguirlo né pubblicare a suo nome.",
-      "deleteConfirmAction_one": "Elimina {{count}} post",
-      "deleteConfirmAction_other": "Elimina {{count}} post",
-      "deleteConfirmActionEmpty": "Elimina questo canale",
-      "deleted": "Canale eliminato",
-      "deleteConfirmPosts_many": "Questo distrugge {{count}} post pubblicati da questo canale, insieme a ogni mi piace e ogni salvataggio che hanno ricevuto.",
-      "deleteConfirmReposts_many": "Spariscono anche {{count}} ripubblicazioni di altre persone.",
-      "deleteConfirmAction_many": "Elimina {{count}} post"
-    },
-    "insights": {
-      "operatorOnly": "Solo un operatore può vedere le statistiche di questo canale"
     },
     "writers": {
       "caption": "Le persone che questa pubblicazione ha indicato nei suoi post.",
@@ -2798,8 +2756,7 @@
       "back": "Indietro",
       "done": "Ho capito",
       "cancel": "Annulla"
-    },
-    "mentionChannels": "Canali Mention"
+    }
   },
   "labelers": {
     "by": "di",

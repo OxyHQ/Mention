@@ -1,8 +1,6 @@
 // The Insights dashboard (the original's `components/insights/InsightsView.tsx` and `InsightsDashboard.tsx`): the Overview,
-// Engagement and Publishing tabs, the period control, and the cards of the tab in front. One implementation for whoever the
-// numbers are about: the reader's own at `/insights` (`accountId` none) and a channel's at `/c/<handle>/insights`. The weekly
-// recap belongs to a person, so its button shows only on the reader's own: offered on a channel it would address one operator
-// as though the channel's week were theirs.
+// Engagement and Publishing tabs, the period control, and the cards of the tab in front: the reader's own numbers at `/insights`,
+// with the weekly recap's button.
 
 import Core
 import Illustrations
@@ -90,9 +88,8 @@ public struct InsightsError: View {
   }
 }
 
-/// The tabs, the period, and the tab's cards for `accountId` (none: the reader).
+/// The tabs, the period, and the tab's cards of the reader.
 public struct InsightsView: View {
-  var accountId: String? = none
   var actions: InsightsActions = InsightsActions()
   @State private var store = InsightsStore()
   @State private var period: Int = INSIGHTS_DEFAULT_PERIOD
@@ -101,7 +98,7 @@ public struct InsightsView: View {
   private let session = MentionSession.shared
 
   func load() async {
-    await store.load(client, reader: session.accountId ?? "", accountId: accountId, days: period)
+    await store.load(client, reader: session.accountId ?? "", days: period)
   }
 
   func content() -> View {
@@ -116,7 +113,6 @@ public struct InsightsView: View {
         InsightsDashboard(
           data: data,
           engagement: engagement,
-          own: accountId == none,
           period: $period,
           tab: InsightsTab(rawValue: tab) ?? .overview,
           fetching: store.fetching,
@@ -140,7 +136,7 @@ public struct InsightsView: View {
       content()
     }
     .frame(width: .full)
-    .task(id: "\(session.accountId ?? "")|\(accountId ?? "")|\(period)") { await load() }
+    .task(id: "\(session.accountId ?? "")|\(period)") { await load() }
   }
 }
 
@@ -351,8 +347,6 @@ struct InsightsTopPosts: View {
 struct InsightsDashboard: View {
   let data: InsightsData
   let engagement: EngagementRatios
-  /// The reader's own insights: the weekly recap's button.
-  let own: Bool
   @Binding var period: Int
   let tab: InsightsTab
   let fetching: Bool
@@ -369,16 +363,14 @@ struct InsightsDashboard: View {
           Option(90, String(localized: "insights.period.90days", defaultValue: "90 Days"))
         }
         .label(String(localized: "insights.title", defaultValue: "Insights"))
-        if own {
-          Button {
-            Icon(.calendarEvent)
-            Text(String(localized: "insights.weeklyRecap.title", defaultValue: "Weekly Recap"))
-          }
-          .size(.sm)
-          .style(.subtle)
-          .tint(.neutral)
-          .onPress { actions.onWeeklyRecap() }
+        Button {
+          Icon(.calendarEvent)
+          Text(String(localized: "insights.weeklyRecap.title", defaultValue: "Weekly Recap"))
         }
+        .size(.sm)
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { actions.onWeeklyRecap() }
       }
       .justify(.between)
       .align(.center)

@@ -585,8 +585,7 @@
       "none": "Diri sendiri",
       "noneSubtitle": "Postingan terbit atas namamu sendiri, seperti biasa",
       "current": "Saat ini",
-      "empty": "Kamu belum mengelola akun lain. Kanal adalah akun yang diikuti orang tanpa harus mengikuti orang-orang yang menulis untuknya.",
-      "manage": "Buat atau kelola kanal",
+      "empty": "Kamu belum mengelola akun lain.",
       "alsoPostToProfile": "Posting juga ke profilku",
       "alsoPostToProfileHint": "Memposting ulang postingan ini ke profilmu sendiri setelah diterbitkan."
     },
@@ -1982,7 +1981,6 @@
     "explore": "Jelajahi",
     "notifications": "Aktivitas",
     "liveRooms": "Ruang Live",
-    "channels": "Kanal",
     "saved": "Tersimpan",
     "feeds": "Feed",
     "lists": "Daftar",
@@ -2688,52 +2686,15 @@
     "rateLimited": "Terlalu banyak permintaan terjemahan. Mohon tunggu."
   },
   "channels": {
-    "create": "Buat kanal",
-    "createFailed": "Gagal membuat kanal",
-    "createSubtitle": "Kanal memposting atas namanya sendiri. Orang mengikutinya tanpa mengikutimu.",
-    "createTitle": "Buat kanal",
-    "created": "Kanal dibuat",
     "creating": "Membuat…",
     "handleInvalid": "3–30 karakter: huruf kecil, angka, _ atau -",
-    "handleLabel": "Handel kanal",
     "handlePlaceholder": "handel",
-    "none": "Kamu belum mengelola kanal apa pun.",
-    "title": "Kanal",
-    "titleLabel": "Nama kanal",
-    "yours": "Kanalmu",
     "badge": {
       "a11yLabel": "Akun ini adalah kanal"
     },
-    "signInRequired": "Masuk untuk mengelola kanalmu",
-    "signInRequiredDesc": "Kanal adalah akun yang diikuti orang tanpa harus mengikuti orang-orang yang menulis untuknya.",
     "compose": {
       "repostUnconfirmed": "Diterbitkan di kanal. Periksa profilmu untuk melihat apakah sudah diposting ulang.",
       "scheduledNoRepost": "Dijadwalkan. Posting ulang ke profilmu sendiri setelah terbit."
-    },
-    "settings": {
-      "title": "Pengaturan kanal",
-      "operatorOnly": "Hanya operator yang bisa mengelola kanal ini",
-      "saveFailed": "Gagal memperbarui kanal",
-      "byline": "Baris penulis",
-      "signPosts": "Sebutkan nama penulis",
-      "signPostsFooter": "Kanal menandatangani postingannya sendiri. Saat opsi ini aktif, orang yang menulisnya disebutkan di sampingnya — saat nonaktif, namanya tidak pernah keluar dari server sama sekali.",
-      "delete": "Hapus kanal ini",
-      "deleteFooter": "Menghapus kanal akan memusnahkan semua yang pernah diterbitkannya. Tidak ada pembatalan, dan tidak ada yang bisa mengembalikan postingan setelah hilang.",
-      "deleteConfirmTitle": "Hapus {{name}}?",
-      "deleteConfirmPosts_one": "Ini memusnahkan {{count}} postingan yang diterbitkan kanal ini, beserta semua suka dan simpanan di dalamnya.",
-      "deleteConfirmPosts_other": "Ini memusnahkan {{count}} postingan yang diterbitkan kanal ini, beserta semua suka dan simpanan di dalamnya.",
-      "deleteConfirmEmpty": "Kanal ini belum menerbitkan apa pun, jadi tidak ada postingan yang dimusnahkan.",
-      "deleteConfirmReposts_one": "{{count}} posting ulang dari postingan itu oleh orang lain juga ikut terhapus.",
-      "deleteConfirmReposts_other": "{{count}} posting ulang dari postingan itu oleh orang lain juga ikut terhapus.",
-      "deleteConfirmFediverse": "Setiap server yang menerima salinannya diminta menghapusnya. Kami mengirim permintaan itu; kami tidak bisa memaksa mereka memenuhinya.",
-      "deleteConfirmAccount": "Akun kanal diarsipkan di akhir, jadi tidak ada lagi yang bisa mengikutinya atau menerbitkan atas namanya.",
-      "deleteConfirmAction_one": "Hapus {{count}} postingan",
-      "deleteConfirmAction_other": "Hapus {{count}} postingan",
-      "deleteConfirmActionEmpty": "Hapus kanal ini",
-      "deleted": "Kanal dihapus"
-    },
-    "insights": {
-      "operatorOnly": "Hanya operator yang bisa melihat wawasan kanal ini"
     },
     "writers": {
       "caption": "Orang-orang yang namanya dicantumkan publikasi ini di postingannya.",
@@ -2759,8 +2720,7 @@
       "back": "Kembali",
       "done": "Mengerti",
       "cancel": "Batal"
-    },
-    "mentionChannels": "Kanal Mention"
+    }
   },
   "labelers": {
     "by": "oleh",

@@ -453,15 +453,15 @@ Each now renders through one boundary in `main:packages/frontend/components/shar
 (one `lazy()` + skeleton per screen, as `LazyComposeScreen` does), so the screen
 is one chunk fetched when one of its pages opens:
 
-| Screen                                     | Routes                                        |
-| ------------------------------------------ | --------------------------------------------- |
-| `AccountInfoScreen`                        | `/@<handle>/about`, `/c/<handle>/about`       |
-| `ConnectionsScreen` (was the route file)   | `/@<handle>/connections` and its 4 aliases    |
-| `OperatedAccountsScreen`                   | `/channels`, `/communities`                   |
-| `OperatedAccountSettingsScreen`            | `/c/<handle>/settings`, `/@<handle>/settings` |
-| `WhoToFollowTab` / `NewUsersTab`           | `/explore/who-to-follow`, `/new`, `/welcome`  |
-| `ProfileShop`                              | the Shop tab, `/c/<handle>/shop`              |
-| `JobFormFields` (state moved to `jobForm`) | `/jobs/create`, `/jobs/<id>/edit`             |
+| Screen                                     | Routes                                       |
+| ------------------------------------------ | -------------------------------------------- |
+| `AccountInfoScreen`                        | `/@<handle>/about`, `/c/<handle>/about`      |
+| `ConnectionsScreen` (was the route file)   | `/@<handle>/connections` and its 4 aliases   |
+| `OperatedAccountsScreen`                   | `/communities`                               |
+| `OperatedAccountSettingsScreen`            | `/@<handle>/settings`                        |
+| `WhoToFollowTab` / `NewUsersTab`           | `/explore/who-to-follow`, `/new`, `/welcome` |
+| `ProfileShop`                              | the Shop tab                                 |
+| `JobFormFields` (state moved to `jobForm`) | `/jobs/create`, `/jobs/<id>/edit`            |
 
 Two more shares came from code web never runs. expo-router bundles every route
 file for every platform, so the native `(tabs)/camera.tsx` shipped beside

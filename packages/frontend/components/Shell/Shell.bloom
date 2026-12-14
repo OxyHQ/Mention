@@ -30,7 +30,7 @@ struct NavDestination: Identifiable, Equatable {
   var inSidebar: Bool = true
 }
 
-/// The sidebar's rows, in the code's order (`sidebarAfter: 'index'` puts Profile second); Communities after Channels for an account in
+/// The sidebar's rows, in the code's order (`sidebarAfter: 'index'` puts Profile second); Communities after Live Rooms for an account in
 /// the communities preview (`communitiesPreview`).
 func mentionSidebarRows(_ signedIn: Bool, communities: Bool = false) -> [NavDestination] {
   var rows = [
@@ -79,13 +79,6 @@ func mentionSidebarRows(_ signedIn: Bool, communities: Bool = false) -> [NavDest
     NavDestination(
       id: "live-rooms",
       label: String(localized: "sidebar.liveRooms", defaultValue: "Live Rooms"),
-    ),
-  )
-  rows
-  .append(
-    NavDestination(
-      id: "channels",
-      label: String(localized: "sidebar.channels", defaultValue: "Channels"),
     ),
   )
   if communities {
@@ -139,8 +132,6 @@ struct DestinationIcon: View {
       if active { Icon(.chat3Fill).size(size) } else { Icon(.chat3).size(size) }
     } else if id == "live-rooms" {
       if active { Icon(.liveRoomFill).size(size) } else { Icon(.liveRoom).size(size) }
-    } else if id == "channels" {
-      if active { Icon(.megaphoneFill).size(size) } else { Icon(.megaphone).size(size) }
     } else if id == "communities" {
       if active { Icon(.groupFill).size(size) } else { Icon(.group).size(size) }
     } else if id == "saved" {
@@ -175,7 +166,6 @@ public func destinationOf(_ path: String, me: String? = none) -> String {
   if path.hasPrefix("/activity") { return "activity" }
   if path == "/chat" || path.hasPrefix("/chat/") { return "chat" }
   if path.hasPrefix("/live-rooms") { return "live-rooms" }
-  if path.hasPrefix("/channels") { return "channels" }
   if path.hasPrefix("/communities") { return "communities" }
   if path.hasPrefix("/saved") { return "saved" }
   if path.hasPrefix("/feeds") { return "feeds" }
