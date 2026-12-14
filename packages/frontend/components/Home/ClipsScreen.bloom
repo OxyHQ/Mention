@@ -473,9 +473,9 @@ public struct ClipsScreen: View {
     .documentLink("canonical", documentHead(list).canonical)
     // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
     .topToolbarPlacement(.overlay)
-    // And runs to the window's foot under the app's tabs, which float over it: each page is the window's height, so the tabs folding
-    // as the reel moves never resize it.
-    .bottomToolbar(.overlay)
+    // The app's tabs are docked under the reel (Instagram's Reels, not opaque): they never fold here, and the reel ends where they start, so
+    // its pages keep one height.
+    .bottomToolbar(.docked)
     .topToolbar(
       // The original's header is `tone="onImage"` over the reel: only its glyphs, light, while a reel is under it, and no blurred edge over the
       // picture as the page scrolls (its black scrim is a Bloom gap).
@@ -860,8 +860,9 @@ struct ClipOverlay: View {
         .showZeroCounts()
         .countFormat({ (n: Int) in n.compact(rounding: .towardZero, locale: "en") })
       }
-      // `styles.overlay`: 16 at the sides, 20 above and below, and above the bars the reel runs under (the tab bar, the gesture bar):
-      // the content's safe area, the screen's chrome room (the original's `bottom: tabBarHeight`). The shade still reaches the page's foot.
+      // `styles.overlay`: 16 at the sides, 20 above and below, and clear of what is at the window's foot where the reel reaches it (the
+      // gesture bar, a signed-out reader's invitation on Watch's Clips tab): the content's safe area. Under the docked tabs the page already
+      // ends above them. The shade still reaches the page's foot.
       .padding(.horizontal, .lg)
       .padding(.vertical, .xl)
       .safeAreaPadding(.bottom, .content)

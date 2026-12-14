@@ -582,8 +582,8 @@ public struct MentionShell: View {
   /// The context panel of the route in front, when it has its own (Clips: the suggested videos); the right rail otherwise.
   var context: View? = none
   /// The route in front is immersive (Clips, `bottomBarContent`'s `/videos`, here `/clips`): a signed-out reader keeps the bar, and the invitation
-  /// does not cover the reel. The reel's `.bottomToolbar(.overlay)` cannot say it: whether a signed-out reader gets the tabs or the invitation is
-  /// the shell's choice, and nothing steps aside under `.overlay`.
+  /// does not cover the reel (nor does "Scan to get the app"). The reel's `.bottomToolbar(.docked)` cannot say it: whether a signed-out reader
+  /// gets the tabs or the invitation is the shell's choice, and the band steps aside only under `.hidden`.
   var immersive: Bool = false
   /// The live room's mini bar while the reader is in a room with its sheet folded (`LiveRoomProvider`'s dock): at the foot of every page, over the
   /// tab bar, in the footer's place; none otherwise.
@@ -684,7 +684,7 @@ public struct MentionShell: View {
       cornerRoom: cornerRoom,
       // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width; on an
       // immersive route the bar stays instead (`bottomBarContent`: public immersive video keeps navigation available). Drawn, it is
-      // Bloom's one toolbar and morphs to what the screen in front asks (hidden on the composer, over the reel on Clips).
+      // Bloom's one toolbar and morphs to what the screen in front asks (hidden on the composer, docked under the reel on Clips).
       bar: session.signedIn || immersive ? MentionTabBar(onGo: onGo, onCompose: onCompose) : none,
       // The compact window's drawer (`drawer="reveal"`): the page slides aside as a card to uncover the sidebar, exactly as Gemies' does (BloomUI's one shell: it takes no number of ours).
       drawer: .reveal,
