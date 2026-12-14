@@ -76,7 +76,7 @@ Its version is `bloom.json`'s `app.version` and `app.build`.
   A run that does not release ends green and says why, and from when the next one can go out (the run's summary, step "Whether,
   at which version, with which notes").
 - **An urgent release**: GitHub → Mention → Actions → Android release → Run workflow, branch `main`, leave `native-track` on
-  `production` and `halt` unchecked, optionally write the "What's new" in `notes-en` and `notes-es`, then Run workflow. It
+  `production`, `halt` unchecked and `promote-version-code` empty, optionally write the "What's new" in `notes-en` and `notes-es`, then Run workflow. It
   releases at once, whatever the time and even with nothing new, and starts the 24 hours again. If it shows as cancelled
   (another run was queued after it while a release was building), run it again.
 - **An emergency**: Actions → Android release → Run workflow with `halt` checked. It builds nothing and halts the newest
