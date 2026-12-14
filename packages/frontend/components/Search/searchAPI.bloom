@@ -165,6 +165,25 @@ public final class SearchRequests {
   }
 }
 
+/// Each snapshot is assembled from this request's values. A later
+/// section can fail without erasing any of the earlier sections.
+public func searchPreview(
+  _ overview: SearchResults?,
+  posts: [SearchPost]? = none,
+  saved: [SearchPost]? = none,
+  people: [SearchUser]? = none,
+) -> SearchResults {
+  SearchResults(
+    posts: posts ?? [],
+    saved: saved ?? [],
+    users: people ?? [],
+    hashtags: overview?.hashtags ?? [],
+    feeds: overview?.feeds ?? [],
+    lists: overview?.lists ?? [],
+    starterPacks: overview?.starterPacks ?? [],
+  )
+}
+
 /// Only a refresh of the same search may keep the previous rows on screen.
 public struct SearchScope: Equatable {
   public let term: String
