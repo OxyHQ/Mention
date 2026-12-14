@@ -149,7 +149,9 @@ public struct Feed: View {
       header: header,
       strip: strip,
       after: after,
-      // "N new posts" floats over the timeline under the toolbar, wherever the reader is (`NewPostsPill`): no row, no bar behind it.
+      // "N new posts" floats over the timeline under the toolbar, wherever the reader is (`NewPostsPill`): no row, no bar behind it. Under
+      // the strip once docked, and under a row that says it is top chrome while that row is on screen (Home's compose prompt,
+      // `.floatingContentAnchor()`).
       // Always handed (it draws nothing at 0): the list takes its floating view once, and the count changes inside it.
       floating: NewPostsPill(
         count: newCount,
