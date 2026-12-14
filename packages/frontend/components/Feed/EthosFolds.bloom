@@ -38,8 +38,6 @@ public func ethosFoldedRows(_ rows: [FeedRow], folds: EthosFolds) -> [FeedRow] {
 public struct EthosFoldLink: View {
   let onPress: () -> Void
 
-  public init(onPress: @escaping () -> Void) { self.onPress = onPress }
-
   public var body: some View {
     FeedThreadLink(
       text: String(localized: "post.showMoreReplies", defaultValue: "Show more replies"),
