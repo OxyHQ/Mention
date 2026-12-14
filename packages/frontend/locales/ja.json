@@ -915,7 +915,16 @@
     "deleted": "通知を削除しました",
     "settings": "通知の設定",
     "signInRequired": "通知を見るにはログインしてください",
-    "signInRequiredDesc": "ログインすると、メンション・フォロー・いいねなどがここに表示されます。"
+    "signInRequiredDesc": "ログインすると、メンション・フォロー・いいねなどがここに表示されます。",
+    "moderation": {
+      "decided_inconclusive": "異議申立ては明確な結果なしで決定されました",
+      "decided_overturned": "異議申立てが認められました：コンテンツへの制限は取り消されました",
+      "decided_upheld": "異議申立てが決定されました：コンテンツへの制限は維持されます",
+      "lifted": "コンテンツへの制限が解除されました",
+      "restricted": "コンテンツが制限されました",
+      "title": "モデレーション",
+      "updated": "コンテンツに関するモデレーションの決定に更新があります"
+    }
   },
   "collab": {
     "inviteCollaborators": "共同投稿者を招待",
@@ -2506,7 +2515,135 @@
     "show": "表示",
     "warn": "警告を表示",
     "blur": "ぼかす",
-    "hide": "非表示"
+    "hide": "非表示",
+    "appeal": {
+      "counter": {
+        "address": "郵送先住所",
+        "claim": "申立て {{reference}}",
+        "description": "削除されたもの",
+        "email": "メールアドレス",
+        "error": {
+          "description": "10文字以上で説明してください。",
+          "email": "有効なメールアドレスを入力してください。",
+          "explanation": "20文字以上で説明してください。",
+          "generic": "異議申立て（反対通知）を提出できませんでした。もう一度お試しください。",
+          "invalid": "いくつかの項目をもう一度確認してください。",
+          "phone": "電話番号は数字、スペース、+ ( ) . - のみで入力してください。",
+          "required": "この項目を入力してください。",
+          "statement": "続けるには、この宣誓に同意してください。"
+        },
+        "explanation": "誤りだったと考える理由は何ですか？",
+        "intro": "これは著作権の申立て（17 U.S.C. § 512）を受けて削除されました。誤りまたは誤認により削除されたと考える場合は、反対通知を提出できます。",
+        "location": "掲載されていた場所（リンク、またはアプリ内の場所）",
+        "name": "お名前",
+        "phone": "電話番号",
+        "scheduled": "{{date}}に戻される予定です。",
+        "send": "反対通知を提出",
+        "sent": "反対通知を提出しました",
+        "signature": "署名：氏名（法的な正式名）",
+        "state": {
+          "filed": "反対通知を提出し、申立てをした人に送信しました。",
+          "reinstated": "コンテンツは復元されました。",
+          "suit": "申立てをした人が訴訟を起こしたため、コンテンツは削除されたままです。"
+        },
+        "statusTitle": "あなたの反対通知",
+        "timing": "申立てをした人が訴訟を起こさない限り、提出から営業日で10〜14日後にコンテンツが戻される予定です。",
+        "title": "反対通知を提出する"
+      },
+      "decision": {
+        "authority": "公的機関による命令",
+        "automated": "自動的に決定",
+        "jury": "コミュニティのレビュアーによる陪審が決定",
+        "staff": "スタッフが決定"
+      },
+      "decisionAutomated": "この決定は自動化されたシステムが行いました。",
+      "detectionAutomated": "このコンテンツは自動化されたシステムが検出しました。",
+      "error": {
+        "closed": "この決定に異議を申し立てられる期間は過ぎました。",
+        "exists": "この決定にはすでに異議を申し立てています。",
+        "generic": "異議申立てを送信できませんでした。もう一度お試しください。",
+        "notAppealable": "この決定はここでは異議を申し立てられません。",
+        "unavailable": "陪審サービスに接続できませんでした。何も送信されていません。しばらくしてからもう一度お試しください。"
+      },
+      "filedOn": "{{date}}に提出",
+      "form": {
+        "deadline": "{{date}}まで異議を申し立てられます。",
+        "intro": "コミュニティのレビュアーによる陪審があなたの異議申立てを審査します。Oxyのスタッフには届きません。",
+        "more": "レビュアーにさらに詳しく伝える（任意）",
+        "reason": "同意できない理由は何ですか？",
+        "send": "異議申立てを送信",
+        "title": "この決定に異議を申し立てる"
+      },
+      "ground": {
+        "illegal": "違法なコンテンツ",
+        "terms": "規約違反"
+      },
+      "how": "決定の方法",
+      "loadFailed": "この決定を読み込めませんでした",
+      "noEnd": "終了日はありません。",
+      "notAppealable": "この決定はここでは異議を申し立てられません",
+      "notFound": "決定が見つかりません",
+      "notFoundDesc": "別のアカウントのものかもしれません。対象のアカウントでサインインしてください。",
+      "openLink": "開く",
+      "otherWays": "ほかの異議の方法",
+      "reason": {
+        "context_missing": "背景が不足している",
+        "exception_applies": "例外が適用される",
+        "finding_incorrect": "認定が誤っている",
+        "not_responsible": "私に責任はありません",
+        "policy_misapplied": "ルールが誤って適用された",
+        "procedural_error": "手続き上の誤りがあった"
+      },
+      "redressOnly": "{{authority}}による命令です。公的機関の命令はコミュニティの陪審では審査されないため、ここでは異議を申し立てられません。",
+      "redressOnlyState": "{{authority}}（{{state}}）による命令です。公的機関の命令はコミュニティの陪審では審査されないため、ここでは異議を申し立てられません。",
+      "redressTitle": "救済を求める先",
+      "redressWhere": "異議を申し立てるには、その機関または裁判所に救済を求めてください。選択肢は下に表示されています。",
+      "reference": "参照番号 {{reference}}",
+      "restriction": {
+        "account_limited": "アカウントを制限",
+        "account_suspended": "アカウントを停止",
+        "account_terminated": "アカウントを閉鎖",
+        "content_demoted": "コンテンツの表示を減らす",
+        "content_disabled": "コンテンツを無効化",
+        "content_geo_restricted": "一部の国でコンテンツを非表示",
+        "content_removed": "コンテンツを削除",
+        "other": "制限"
+      },
+      "scope": {
+        "countries": "{{countries}}で",
+        "worldwide": "すべての場所で"
+      },
+      "scopeTitle": "場所と期間",
+      "sent": "異議申立てを送信しました",
+      "signInRequired": "この決定を見るにはサインインしてください",
+      "signInRequiredDesc": "コンテンツに関する決定は、その対象の人にだけ表示されます。",
+      "since": "{{date}}から",
+      "status": {
+        "inconclusive": "決定：明確な結果なし",
+        "open": "未決：コミュニティのレビュアーが確認しています",
+        "overturned": "決定：制限は取り消されました",
+        "upheld": "決定：制限は維持されました"
+      },
+      "statusTitle": "あなたの異議申立て",
+      "theAuthority": "命令を出した機関",
+      "timeline": {
+        "appealOpened": "異議申立てを提出",
+        "counterNoticeFiled": "反対通知を提出しました",
+        "inconclusive": "異議申立ての決定：明確な結果なし",
+        "lifted": "制限を解除",
+        "noticeReleased": "この通知があなたに届けられました",
+        "overturned": "異議申立ての決定：制限は取り消されました",
+        "reinstated": "コンテンツを復元",
+        "restricted": "制限済み",
+        "scheduled": "{{date}}に戻される予定です",
+        "suitFiled": "申立てをした人が訴訟を起こしました：コンテンツは削除されたままです",
+        "upheld": "異議申立ての決定：制限は維持されました"
+      },
+      "timelineTitle": "経過",
+      "title": "モデレーションの決定",
+      "until": "{{date}}まで。",
+      "why": "理由"
+    }
   },
   "feed": {
     "caughtUp": "すべて確認済みです。",
@@ -2663,13 +2800,18 @@
       "misinformation": "誤情報",
       "explicit_content": "露骨なコンテンツ",
       "child_safety": "児童の安全",
-      "other": "その他"
+      "other": "その他",
+      "copyright": "著作権"
     },
     "title": {
       "account": "アカウントを報告",
       "topic": "トピックを報告",
       "listing": "求人を報告",
       "story": "ストーリーを報告"
+    },
+    "copyright": {
+      "explanation": "著作権の申立てはコミュニティでは審査されません。Oxyの著作権フォームから通知を提出してください。法律に従って処理されます。",
+      "open": "著作権フォームを開く"
     }
   },
   "widgets": {

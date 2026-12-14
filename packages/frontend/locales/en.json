@@ -915,7 +915,16 @@
     "deleted": "Notification deleted",
     "settings": "Notification settings",
     "signInRequired": "Sign in to see your notifications",
-    "signInRequiredDesc": "Mentions, follows, likes, and more will appear here once you sign in."
+    "signInRequiredDesc": "Mentions, follows, likes, and more will appear here once you sign in.",
+    "moderation": {
+      "decided_inconclusive": "Your appeal was decided with no clear result",
+      "decided_overturned": "Your appeal succeeded: the restriction on your content was overturned",
+      "decided_upheld": "Your appeal was decided: the restriction on your content stays",
+      "lifted": "The restriction on your content was lifted",
+      "restricted": "Your content was restricted",
+      "title": "Moderation",
+      "updated": "There is an update on a moderation decision about your content"
+    }
   },
   "collab": {
     "inviteCollaborators": "Invite collaborators",
@@ -2506,7 +2515,135 @@
     "show": "Show",
     "warn": "Warn",
     "blur": "Blur",
-    "hide": "Hide"
+    "hide": "Hide",
+    "appeal": {
+      "counter": {
+        "address": "Postal address",
+        "claim": "Claim {{reference}}",
+        "description": "What was removed",
+        "email": "Email",
+        "error": {
+          "description": "Describe it in at least 10 characters.",
+          "email": "Enter a valid email address.",
+          "explanation": "Explain in at least 20 characters.",
+          "generic": "Could not file your counter-notice. Try again.",
+          "invalid": "Some fields need another look.",
+          "phone": "Enter a phone number with digits, spaces and + ( ) . - only.",
+          "required": "Fill in this field.",
+          "statement": "Confirm this statement to continue."
+        },
+        "explanation": "Why do you believe it was a mistake?",
+        "intro": "This was removed after a copyright claim (17 U.S.C. § 512). If you believe it was removed by mistake or because it was misidentified, you can file a counter-notice.",
+        "location": "Where it appeared (a link, or where in the app)",
+        "name": "Your name",
+        "phone": "Phone",
+        "scheduled": "It is scheduled to return on {{date}}.",
+        "send": "File counter-notice",
+        "sent": "Counter-notice filed",
+        "signature": "Signature: your full legal name",
+        "state": {
+          "filed": "Your counter-notice was filed and sent to the person who made the claim.",
+          "reinstated": "The content has been reinstated.",
+          "suit": "The claimant filed a lawsuit, so the content stays removed."
+        },
+        "statusTitle": "Your counter-notice",
+        "timing": "The content is scheduled to return 10 to 14 business days after you file, unless the person who made the claim files a lawsuit.",
+        "title": "File a counter-notice"
+      },
+      "decision": {
+        "authority": "Ordered by a public authority",
+        "automated": "Decided automatically",
+        "jury": "Decided by a jury of community reviewers",
+        "staff": "Decided by a member of staff"
+      },
+      "decisionAutomated": "An automated system took this decision.",
+      "detectionAutomated": "An automated system found this content.",
+      "error": {
+        "closed": "The time to appeal this decision has passed.",
+        "exists": "You already appealed this decision.",
+        "generic": "Could not send your appeal. Try again.",
+        "notAppealable": "This decision cannot be appealed here.",
+        "unavailable": "The jury service could not be reached. Nothing was sent: try again in a moment."
+      },
+      "filedOn": "Filed on {{date}}",
+      "form": {
+        "deadline": "You can appeal until {{date}}.",
+        "intro": "A jury of community reviewers looks at your appeal. It does not go to Oxy staff.",
+        "more": "Tell the reviewers more (optional)",
+        "reason": "Why do you disagree?",
+        "send": "Send appeal",
+        "title": "Appeal this decision"
+      },
+      "ground": {
+        "illegal": "Illegal content",
+        "terms": "Breach of the terms"
+      },
+      "how": "How it was decided",
+      "loadFailed": "Could not load this decision",
+      "noEnd": "It has no end date.",
+      "notAppealable": "This decision cannot be appealed here",
+      "notFound": "Decision not found",
+      "notFoundDesc": "It may belong to another account. Sign in with the account it concerns.",
+      "openLink": "Open",
+      "otherWays": "Other ways to contest this",
+      "reason": {
+        "context_missing": "Context is missing",
+        "exception_applies": "An exception applies",
+        "finding_incorrect": "The finding is incorrect",
+        "not_responsible": "I am not responsible for this",
+        "policy_misapplied": "The rules were misapplied",
+        "procedural_error": "There was a procedural error"
+      },
+      "redressOnly": "It was ordered by {{authority}}. An order of a public authority is not reviewed by the community jury, so you cannot appeal it here.",
+      "redressOnlyState": "It was ordered by {{authority}} ({{state}}). An order of a public authority is not reviewed by the community jury, so you cannot appeal it here.",
+      "redressTitle": "Where to seek redress",
+      "redressWhere": "To contest it, seek redress before that authority or before a court. The options are listed below.",
+      "reference": "Reference {{reference}}",
+      "restriction": {
+        "account_limited": "Account limited",
+        "account_suspended": "Account suspended",
+        "account_terminated": "Account closed",
+        "content_demoted": "Content shown less often",
+        "content_disabled": "Content disabled",
+        "content_geo_restricted": "Content hidden in some countries",
+        "content_removed": "Content removed",
+        "other": "Restriction"
+      },
+      "scope": {
+        "countries": "In {{countries}}",
+        "worldwide": "Everywhere"
+      },
+      "scopeTitle": "Where and for how long",
+      "sent": "Appeal sent",
+      "signInRequired": "Sign in to see this decision",
+      "signInRequiredDesc": "A decision about your content is shown only to the person it concerns.",
+      "since": "Since {{date}}",
+      "status": {
+        "inconclusive": "Decided: no clear result",
+        "open": "Open: community reviewers are looking at it",
+        "overturned": "Decided: the restriction was overturned",
+        "upheld": "Decided: the restriction was upheld"
+      },
+      "statusTitle": "Your appeal",
+      "theAuthority": "the authority that issued it",
+      "timeline": {
+        "appealOpened": "Appeal filed",
+        "counterNoticeFiled": "Counter-notice filed",
+        "inconclusive": "Appeal decided: no clear result",
+        "lifted": "Restriction lifted",
+        "noticeReleased": "This notice was released to you",
+        "overturned": "Appeal decided: the restriction was overturned",
+        "reinstated": "Content reinstated",
+        "restricted": "Restricted",
+        "scheduled": "Scheduled to return on {{date}}",
+        "suitFiled": "The claimant filed a lawsuit: the content stays removed",
+        "upheld": "Appeal decided: the restriction was upheld"
+      },
+      "timelineTitle": "What happened",
+      "title": "Moderation decision",
+      "until": "Until {{date}}.",
+      "why": "Why"
+    }
   },
   "feed": {
     "caughtUp": "You're all caught up.",
@@ -2663,13 +2800,18 @@
       "misinformation": "Misinformation",
       "explicit_content": "Explicit Content",
       "child_safety": "Child Safety",
-      "other": "Other"
+      "other": "Other",
+      "copyright": "Copyright"
     },
     "title": {
       "account": "Report account",
       "topic": "Report topic",
       "listing": "Report listing",
       "story": "Report story"
+    },
+    "copyright": {
+      "explanation": "Copyright claims are not reviewed by the community. File a notice on Oxy's copyright form, which handles it under the law.",
+      "open": "Open the copyright form"
     }
   },
   "widgets": {

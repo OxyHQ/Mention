@@ -1,0 +1,509 @@
+// A moderation decision (`/moderation/appeal/<statementId>`, https://mention.org/moderation/appeal/<id> and mention://moderation/appeal/<id>,
+// `docs/moderation-legal-flows.md`): the statement of reasons of what was restricted (DSA art. 17) and what the reader may do about it.
+// It shows what was restricted and what was done, why (the law or the clause and the facts), how it was decided (a machine, a jury of
+// community reviewers, an authority, a person), where and for how long, what happened since, and the ways to contest it. What it offers is
+// what Mention says (`action`), never worked out here:
+//   appeal          the reasons, a few words more, and Send appeal (`POST /moderation/appeals`); once filed, where it stands and its outcome;
+//   counter_notice  the DMCA counter-notice (17 U.S.C. § 512(g)(3), `POST /moderation/counter-notices`) with its statements, and the day
+//                   the content is scheduled to return, 10 to 14 business days after, unless the claimant files suit;
+//   redress_only    no form: an authority's order is contested before that authority or a court, never before the community jury;
+//   none            the statement alone.
+// It needs the reader's session: signed out, the sign-in prompt. One source for the web and Android.
+
+import Core
+import Home
+import Illustrations
+import Profile
+import Session
+
+func appealTitle() -> String { String(localized: "moderation.appeal.title", defaultValue: "Moderation decision") }
+
+/// One part of the screen: its heading over what it holds, in a muted card.
+func appealSection(_ heading: String, _ content: View) -> View {
+  Card {
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(heading).font(.sm).weight(.semibold).textCase(.uppercase).tracking(.wide).foregroundStyle(.muted)
+      content
+    }
+    .padding(.all, .lg)
+    .frame(width: .full)
+  }
+  .style(.subtle)
+  .tint(.neutral)
+  .frame(width: .full)
+}
+
+/// A paragraph of the screen.
+func appealParagraph(_ words: String, muted: Bool = false) -> View {
+  Text(words).font(.md).leading("22px").foregroundStyle(muted ? .muted : .foreground)
+}
+
+let APPEAL_SKELETON_CARD = 112.0
+
+/// The screen while the decision is read: a heading line and four cards.
+struct AppealSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .md) {
+        for index in 0..<4 {
+          Skeleton("box").frame(width: .full, height: APPEAL_SKELETON_CARD).corner(.lg).id(index)
+        }
+      }
+      .padding(.all, .lg)
+      .frame(width: .full)
+    }
+  }
+}
+
+/// A decision the reader asked for, or a signed-out reader's prompt.
+public struct AppealScreen: View {
+  let id: String
+
+  public var body: some View {
+    SessionGate(
+      title: appealTitle(),
+      label: String(localized: "moderation.appeal.signInRequired", defaultValue: "Sign in to see this decision"),
+      description: String(
+        localized: "moderation.appeal.signInRequiredDesc",
+        defaultValue: "A decision about your content is shown only to the person it concerns.",
+      ),
+      illustration: AccessIllustration(size: EMPTY_STATE_ART),
+    ) {
+      AppealContent(id: id)
+    }
+  }
+}
+
+/// The signed-in screen: the statement read, then what it offers.
+struct AppealContent: View {
+  let id: String
+  @Environment(\.profileClient) private var client
+  @Environment(\.openURL) private var openURL
+  private let session = MentionSession.shared
+  @State private var page: StatementPage? = none
+  @State private var loading: Bool = true
+  @State private var missing: Bool = false
+  @State private var refreshing: Bool = false
+  @State private var reason: String = ""
+  @State private var words: String = ""
+  @State private var form: CounterNoticeForm = CounterNoticeForm()
+  @State private var marked: [String] = []
+  @State private var sending: Bool = false
+  @State private var failure: String? = none
+
+  func read() async {
+    if session.resolving { return }
+    do {
+      let body = try await appealSend(client, statementReadRequest(id))
+      let next = parseStatementPage(body)
+      page = next
+      missing = next == none
+    } catch {
+      if isCancelled(error) { return }
+      // Mention answers 404 for anyone but the person the statement concerns, and for one that is not there.
+      missing = appealFailure(error)?.status == 404
+    }
+    loading = false
+  }
+
+  /// `POST /moderation/appeals`: the form turns into where the appeal stands.
+  func sendAppeal(_ current: StatementPage) async {
+    if sending || reason.isEmpty { return }
+    sending = true
+    failure = none
+    do {
+      let body = try await appealSend(client, appealFileRequest(statementId: current.statement.id, reason: reason, statement: words))
+      if let filed = parseFiledAppeal(body) { page = statementPageAppealed(current, filed) }
+      toast(String(localized: "moderation.appeal.sent", defaultValue: "Appeal sent"), type: "success")
+    } catch {
+      if !isCancelled(error) {
+        let answered = appealFailure(error)
+        failure = appealFailureText(answered)
+        // A decision that cannot be appealed any more is read again, so the screen stops offering the form.
+        if answered?.status == 409 || answered?.status == 410 { await read() }
+      }
+    }
+    sending = false
+  }
+
+  /// `POST /moderation/counter-notices`: the form turns into where the counter-notice stands; Oxy's per-field errors mark the fields.
+  func sendCounterNotice(_ current: StatementPage, _ reference: String) async {
+    if sending || !counterNoticeMissing(form).isEmpty { return }
+    sending = true
+    failure = none
+    marked = []
+    do {
+      let _ = try await appealSend(client, counterNoticeFileRequest(reference: reference, form))
+      page = statementPageCounterNoticed(current)
+      toast(String(localized: "moderation.appeal.counter.sent", defaultValue: "Counter-notice filed"), type: "success")
+      await read()
+    } catch {
+      if !isCancelled(error) {
+        let answered = appealFailure(error)
+        marked = answered?.fields ?? []
+        failure = counterNoticeFailureText(answered)
+      }
+    }
+    sending = false
+  }
+
+  func summary(_ current: Statement) -> View {
+    appealSection(
+      appealRestrictionLabel(current.restrictionType),
+      VStack(alignment: .leading, spacing: .sm) {
+        if let what = current.contentSummary { appealParagraph(what) }
+        if !current.reference.isEmpty {
+          Text(String(localized: "moderation.appeal.reference", args: ["reference": current.reference], defaultValue: "Reference {reference}"))
+          .font(.sm)
+          .foregroundStyle(.muted)
+        }
+      },
+    )
+  }
+
+  func why(_ current: Statement) -> View {
+    appealSection(
+      String(localized: "moderation.appeal.why", defaultValue: "Why"),
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(appealGroundLabel(current.groundKind)).font(.md).weight(.semibold)
+        if let law = current.legal { appealParagraph(law) }
+        if let clause = current.terms { appealParagraph(clause) }
+        if !current.facts.isEmpty { appealParagraph(current.facts, muted: true) }
+      },
+    )
+  }
+
+  func how(_ current: Statement) -> View {
+    appealSection(
+      String(localized: "moderation.appeal.how", defaultValue: "How it was decided"),
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(appealDecisionLabel(current.decisionBasis)).font(.md).weight(.semibold)
+        for line in appealAutomationLines(current) { appealParagraph(line, muted: true).id(line) }
+      },
+    )
+  }
+
+  func scope(_ current: Statement) -> View {
+    appealSection(
+      String(localized: "moderation.appeal.scopeTitle", defaultValue: "Where and for how long"),
+      VStack(alignment: .leading, spacing: .sm) {
+        appealParagraph(appealScopeLine(current))
+        appealParagraph(appealDurationLine(current), muted: true)
+      },
+    )
+  }
+
+  func timeline(_ current: StatementPage) -> View {
+    appealSection(
+      String(localized: "moderation.appeal.timelineTitle", defaultValue: "What happened"),
+      VStack(alignment: .leading, spacing: .md) {
+        for entry in statementTimeline(current) {
+          HStack(alignment: .top, spacing: .md) {
+            Icon(entry.kind == "reinstate_scheduled" ? .time : .checkboxCircleFill).size(.sm).foregroundStyle(.muted)
+            VStack(alignment: .leading, spacing: .xxs) {
+              Text(appealTimelineText(entry)).font(.md).leading("20px")
+              if let day = appealTimelineDate(entry) { Text(day).font(.sm).foregroundStyle(.muted) }
+            }
+            .grow()
+          }
+          .id(entry.id)
+        }
+      },
+    )
+  }
+
+  /// The other ways to contest it (`redress[]`): each with its words, the authority and member state it names, and its link.
+  func redress(_ current: Statement, heading: String) -> View {
+    appealSection(
+      heading,
+      VStack(alignment: .leading, spacing: .md) {
+        for entry in current.redress {
+          VStack(alignment: .leading, spacing: .xs) {
+            if entry.kind == "authority", let authority = entry.authority {
+              Text(
+                entry.memberState.map { "\(authority) (\($0))" } ?? authority,
+              )
+              .font(.md)
+              .weight(.semibold)
+            }
+            appealParagraph(entry.text)
+            if let link = entry.url, let target = URL(string: link) {
+              Button(String(localized: "moderation.appeal.openLink", defaultValue: "Open"))
+              .style(.plain)
+              .tint(.accent)
+              .size(.compact)
+              .onPress { openURL(target) }
+            }
+          }
+          .id(entry.id)
+        }
+      },
+    )
+  }
+
+  /// No form: an authority's order is not the jury's to review.
+  func redressOnly(_ current: Statement) -> View {
+    let authority = statementAuthorityRedress(current)
+    let name = authority?.authority ?? String(localized: "moderation.appeal.theAuthority", defaultValue: "the authority that issued it")
+    let state = authority?.memberState
+    return appealSection(
+      String(localized: "moderation.appeal.notAppealable", defaultValue: "This decision cannot be appealed here"),
+      VStack(alignment: .leading, spacing: .sm) {
+        appealParagraph(
+          state.map { member in
+            String(
+              localized: "moderation.appeal.redressOnlyState",
+              args: ["authority": name, "state": member],
+              defaultValue: "It was ordered by {authority} ({state}). An order of a public authority is not reviewed by the community jury, so you cannot appeal it here.",
+            )
+          } ?? String(
+            localized: "moderation.appeal.redressOnly",
+            args: ["authority": name],
+            defaultValue: "It was ordered by {authority}. An order of a public authority is not reviewed by the community jury, so you cannot appeal it here.",
+          ),
+        )
+        appealParagraph(
+          String(
+            localized: "moderation.appeal.redressWhere",
+            defaultValue: "To contest it, seek redress before that authority or before a court. The options are listed below.",
+          ),
+          muted: true,
+        )
+      },
+    )
+  }
+
+  func appealForm(_ current: StatementPage) -> View {
+    appealSection(
+      String(localized: "moderation.appeal.form.title", defaultValue: "Appeal this decision"),
+      VStack(alignment: .leading, spacing: .md) {
+        appealParagraph(
+          String(
+            localized: "moderation.appeal.form.intro",
+            defaultValue: "A jury of community reviewers looks at your appeal. It does not go to Oxy staff.",
+          ),
+          muted: true,
+        )
+        if let day = current.statement.deadlineAt {
+          appealParagraph(
+            String(localized: "moderation.appeal.form.deadline", args: ["date": statementDate(day)], defaultValue: "You can appeal until {date}."),
+            muted: true,
+          )
+        }
+        Field(String(localized: "moderation.appeal.form.reason", defaultValue: "Why do you disagree?")) {
+          HStack(spacing: .sm) {
+            for option in APPEAL_REASONS {
+              Chip(Text(appealReasonLabel(option)))
+              .style(.outline)
+              .size(.sm)
+              .selected(reason == option)
+              .onPress { reason = option }
+              .id(option)
+            }
+          }
+          .wrap()
+        }
+        .multiple()
+        .required()
+        TextEditor($words, String(localized: "moderation.appeal.form.more", defaultValue: "Tell the reviewers more (optional)"))
+        .rows(4)
+        .autoResize(8)
+        .maxLength(APPEAL_STATEMENT_MAX)
+        if let problem = failure { Text(problem).font(.sm).foregroundStyle(.errorText) }
+        Button(String(localized: "moderation.appeal.form.send", defaultValue: "Send appeal"))
+        .disabled(reason.isEmpty)
+        .loading(sending)
+        .onPress { Task { await sendAppeal(current) } }
+        .frame(width: .full)
+      },
+    )
+  }
+
+  /// Where the appeal stands once it is filed, and its outcome once decided.
+  func appealStatus(_ appeal: StatementAppeal) -> View {
+    appealSection(
+      String(localized: "moderation.appeal.statusTitle", defaultValue: "Your appeal"),
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(appealStatusLine(appeal)).font(.md).weight(.semibold)
+        if !appeal.filedAt.isEmpty {
+          Text(String(localized: "moderation.appeal.filedOn", args: ["date": statementDate(appeal.filedAt)], defaultValue: "Filed on {date}"))
+          .font(.sm)
+          .foregroundStyle(.muted)
+        }
+      },
+    )
+  }
+
+  /// A counter-notice's text field in its `Field`, marked when Oxy or the form says it is wrong.
+  func counterField(_ name: String, _ control: View) -> View {
+    Field(counterNoticeFieldLabel(name)) { control }
+    .required()
+    .error(marked.contains(name) ? counterNoticeFieldError(name) : none)
+  }
+
+  func statementBox(_ field: String, _ words: String, _ isOn: Binding<Bool>) -> View {
+    Field(none) { Checkbox(isOn, words) }
+    .error(marked.contains(field) ? counterNoticeFieldError(field) : none)
+  }
+
+  func counterNoticeForm(_ current: StatementPage, _ reference: String?) -> View {
+    appealSection(
+      String(localized: "moderation.appeal.counter.title", defaultValue: "File a counter-notice"),
+      VStack(alignment: .leading, spacing: .md) {
+        appealParagraph(
+          String(
+            localized: "moderation.appeal.counter.intro",
+            defaultValue: "This was removed after a copyright claim (17 U.S.C. § 512). If you believe it was removed by mistake or because it was misidentified, you can file a counter-notice.",
+          ),
+          muted: true,
+        )
+        appealParagraph(
+          String(
+            localized: "moderation.appeal.counter.timing",
+            defaultValue: "The content is scheduled to return 10 to 14 business days after you file, unless the person who made the claim files a lawsuit.",
+          ),
+          muted: true,
+        )
+        if let day = current.counterNotice?.reinstateAt {
+          appealParagraph(
+            String(localized: "moderation.appeal.counter.scheduled", args: ["date": statementDate(day)], defaultValue: "It is scheduled to return on {date}."),
+          )
+        }
+        if let claim = reference {
+          Text(String(localized: "moderation.appeal.counter.claim", args: ["reference": claim], defaultValue: "Claim {reference}"))
+          .font(.sm)
+          .foregroundStyle(.muted)
+        }
+        counterField("description", TextEditor(Binding(get: form.description, set: { text in form.description = text })).rows(3).autoResize(6).maxLength(2000))
+        counterField("location", TextField(Binding(get: form.location, set: { text in form.location = text }), counterNoticeFieldLabel("location")).autocapitalize(.none).autocorrect(false).maxLength(2048))
+        counterField("explanation", TextEditor(Binding(get: form.explanation, set: { text in form.explanation = text })).rows(4).autoResize(8).maxLength(5000))
+        counterField("name", TextField(Binding(get: form.name, set: { text in form.name = text }), counterNoticeFieldLabel("name")).maxLength(200).contentType(.name))
+        counterField("address", TextField(Binding(get: form.address, set: { text in form.address = text }), counterNoticeFieldLabel("address")).maxLength(500))
+        counterField("phone", TextField(Binding(get: form.phone, set: { text in form.phone = text }), counterNoticeFieldLabel("phone")).keyboard(.phonePad).maxLength(40))
+        counterField("email", TextField(Binding(get: form.email, set: { text in form.email = text }), counterNoticeFieldLabel("email")).keyboard(.emailAddress).autocapitalize(.none).autocorrect(false).maxLength(254))
+        statementBox("perjury", COUNTER_NOTICE_PERJURY, Binding(get: form.perjury, set: { on in form.perjury = on }))
+        statementBox("jurisdiction", COUNTER_NOTICE_JURISDICTION, Binding(get: form.jurisdiction, set: { on in form.jurisdiction = on }))
+        statementBox("serviceOfProcess", COUNTER_NOTICE_SERVICE, Binding(get: form.serviceOfProcess, set: { on in form.serviceOfProcess = on }))
+        statementBox("disclosure", COUNTER_NOTICE_DISCLOSURE, Binding(get: form.disclosure, set: { on in form.disclosure = on }))
+        counterField("signature", TextField(Binding(get: form.signature, set: { text in form.signature = text }), counterNoticeFieldLabel("signature")).maxLength(200))
+        if let problem = failure { Text(problem).font(.sm).foregroundStyle(.errorText) }
+        Button(String(localized: "moderation.appeal.counter.send", defaultValue: "File counter-notice"))
+        .disabled(reference == none || !counterNoticeMissing(form).isEmpty)
+        .loading(sending)
+        .onPress { if let claim = reference { Task { await sendCounterNotice(current, claim) } } }
+        .frame(width: .full)
+      },
+    )
+  }
+
+  func counterNoticeStatus(_ notice: StatementCounterNotice) -> View {
+    appealSection(
+      String(localized: "moderation.appeal.counter.statusTitle", defaultValue: "Your counter-notice"),
+      VStack(alignment: .leading, spacing: .sm) {
+        Text(counterNoticeStateLine(notice)).font(.md).weight(.semibold)
+        if notice.state == "filed" {
+          if let day = notice.reinstateAt {
+            appealParagraph(
+              String(localized: "moderation.appeal.counter.scheduled", args: ["date": statementDate(day)], defaultValue: "It is scheduled to return on {date}."),
+              muted: true,
+            )
+          } else {
+            // Oxy does not always name the day: the statutory window, in words.
+            appealParagraph(
+              String(
+                localized: "moderation.appeal.counter.timing",
+                defaultValue: "The content is scheduled to return 10 to 14 business days after you file, unless the person who made the claim files a lawsuit.",
+              ),
+              muted: true,
+            )
+          }
+        }
+      },
+    )
+  }
+
+  /// What the screen offers for the statement, by what Mention says.
+  func offered(_ current: StatementPage) -> View {
+    switch appealMode(current) {
+    case .appealForm:
+      return appealForm(current)
+    case .counterNoticeForm:
+      return counterNoticeForm(current, counterNoticeReference(current))
+    case .counterNoticeStatus:
+      return counterNoticeStatus(current.counterNotice ?? StatementCounterNotice())
+    case .redress:
+      return redressOnly(current.statement)
+    case .summary:
+      return VStack(spacing: .none) {}
+    }
+  }
+
+  func statementView(_ current: StatementPage) -> View {
+    let shown = current.statement
+    return VStack(alignment: .leading, spacing: .md) {
+      summary(shown)
+      why(shown)
+      how(shown)
+      scope(shown)
+      timeline(current)
+      if let appeal = current.appeal { appealStatus(appeal) }
+      offered(current)
+      if !shown.redress.isEmpty {
+        redress(
+          shown,
+          heading: appealMode(current) == .redress
+            ? String(localized: "moderation.appeal.redressTitle", defaultValue: "Where to seek redress")
+            : String(localized: "moderation.appeal.otherWays", defaultValue: "Other ways to contest this"),
+        )
+      }
+    }
+    .padding(.all, .lg)
+    .padding(.bottom, "4xl")
+    .frame(width: .full)
+  }
+
+  func content() -> View {
+    if loading || session.resolving {
+      AppealSkeleton()
+    } else if let current = page {
+      statementView(current)
+    } else if missing {
+      VStack(alignment: .center, spacing: .none) {
+        EmptyState(String(localized: "moderation.appeal.notFound", defaultValue: "Decision not found"))
+        .illustration(NotFoundIllustration(size: EMPTY_STATE_ART))
+        .description(String(localized: "moderation.appeal.notFoundDesc", defaultValue: "It may belong to another account. Sign in with the account it concerns."))
+      }
+      .frame(width: .full)
+      .grow()
+      .justify(.center)
+    } else {
+      VStack(alignment: .center, spacing: .none) {
+        EmptyState(String(localized: "moderation.appeal.loadFailed", defaultValue: "Could not load this decision"))
+        .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
+        .action(Button(String.common(.retry)).onPress { Task { await read() } })
+      }
+      .frame(width: .full)
+      .grow()
+      .justify(.center)
+    }
+  }
+
+  var body: some View {
+    ScrollView { content() }
+    .contentGrows()
+    .frame(width: .full)
+    .refreshable({ refreshing: refreshing, onRefresh: {
+      Task {
+        refreshing = true
+        await read()
+        refreshing = false
+      }
+    } })
+    .topToolbar(
+      TopToolbar(appealTitle())
+        .presentation(.floating)
+        .inPage(),
+    )
+    .task(id: "\(id)|\(session.accountId ?? "")|\(session.resolving)") { await read() }
+  }
+}
