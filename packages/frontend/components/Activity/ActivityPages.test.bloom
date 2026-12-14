@@ -42,7 +42,9 @@ test("an invite's state comes from the post's viewer state") {
   #expect(collabInviteState(none) == none)
 }
 
-func unreachable() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://127.0.0.1:9") ?? fatal("test URL")) }
+/// A client whose requests fail at once: a closed port on the IPv6 loopback, which every machine refuses (WSL's mirrored networking
+/// drops a closed IPv4 loopback port instead, and each request then hung past the test's 5 s).
+func unreachable() -> HTTPClient { HTTPClient(baseURL: URL.parse("http://[::1]:9") ?? fatal("test URL")) }
 
 test("a resumed connection reads the inbox again once it has been read, else only the badge (Mention#2930)") {
   let store = ActivityStore()
