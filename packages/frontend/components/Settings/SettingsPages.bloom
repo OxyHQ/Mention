@@ -592,6 +592,9 @@ public struct AboutSettingsPage: View {
           GroupedSectionItem(String(localized: "common.legal.privacy", defaultValue: "Privacy Policy"))
           .lines(0)
           .onPress { open(mentionPrivacyURL) }
+          GroupedSectionItem(String(localized: "common.legal.healthPrivacy", defaultValue: "Consumer Health Data Privacy"))
+          .lines(0)
+          .onPress { open(mentionHealthPrivacyURL) }
         }
       }
       SettingsSection(String(localized: "settings.aboutMention.systemInfo", defaultValue: "System information")) {

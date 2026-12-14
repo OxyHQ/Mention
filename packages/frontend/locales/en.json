@@ -1828,7 +1828,8 @@
     "copied": "Copied",
     "legal": {
       "terms": "Terms of Service",
-      "privacy": "Privacy Policy"
+      "privacy": "Privacy Policy",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "Try again",
     "loadMore": "Load more",

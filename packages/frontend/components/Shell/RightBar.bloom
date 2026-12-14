@@ -6,6 +6,7 @@
 
 import Core
 import Search
+import Session
 import SettingsDialog
 // A topic's widgets load when a topic page is in front (and once the first page has settled), never with the first page.
 import lazy { TopicRailWidgets } from "Search"
@@ -58,11 +59,15 @@ struct RailFooter: View {
         )
         RailFooterLink(
           label: String(localized: "common.legal.terms", defaultValue: "Terms of Service"),
-          url: "https://oxy.so/transparency/legal/terms/#section-24",
+          url: mentionTermsURL,
         )
         RailFooterLink(
           label: String(localized: "common.legal.privacy", defaultValue: "Privacy Policy"),
-          url: "https://oxy.so/transparency/legal/privacy/#section-11",
+          url: mentionPrivacyURL,
+        )
+        RailFooterLink(
+          label: String(localized: "common.legal.healthPrivacy", defaultValue: "Consumer Health Data Privacy"),
+          url: mentionHealthPrivacyURL,
         )
         RailFooterLink(
           label: String(localized: "rightBar.oxyTerms", defaultValue: "Oxy Terms"),

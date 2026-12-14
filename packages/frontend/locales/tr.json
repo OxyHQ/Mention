@@ -1828,7 +1828,8 @@
     "copied": "Kopyalandı",
     "legal": {
       "terms": "Hizmet Koşulları",
-      "privacy": "Gizlilik Politikası"
+      "privacy": "Gizlilik Politikası",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "Tekrar dene",
     "loadMore": "Daha fazla yükle",

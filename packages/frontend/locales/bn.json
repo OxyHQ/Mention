@@ -1828,7 +1828,8 @@
     "copied": "কপি হয়েছে",
     "legal": {
       "terms": "পরিষেবার শর্তাবলি",
-      "privacy": "গোপনীয়তা নীতি"
+      "privacy": "গোপনীয়তা নীতি",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "আবার চেষ্টা করুন",
     "loadMore": "আরও লোড করুন",

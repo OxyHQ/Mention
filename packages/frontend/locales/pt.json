@@ -1853,7 +1853,8 @@
     "copied": "Copiado",
     "legal": {
       "terms": "Termos de Serviço",
-      "privacy": "Política de Privacidade"
+      "privacy": "Política de Privacidade",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "Tentar novamente",
     "loadMore": "Carregar mais",
