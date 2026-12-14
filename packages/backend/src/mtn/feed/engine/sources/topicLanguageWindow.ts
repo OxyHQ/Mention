@@ -13,7 +13,7 @@ import { isTopicSlug } from '../../../../services/moderation/contentClassificati
 import { readableInLanguagesSql } from '../../feedLanguage';
 import { discoverySafeSql } from '../../feedSafety';
 import { inferSubjects } from '../../recommendation/interests';
-import type { ChronoAnchor } from '../../../../utils/chronoCursor';
+import { chronoKeyset, type ChronoAnchor } from '../../../../utils/chronoCursor';
 
 // Many old imports have a language but no subject, or an incomplete one.
 // Read a bounded chronological prefix in the reader's languages once for
@@ -24,24 +24,34 @@ interface Window {
   through?: ChronoAnchor;
 }
 const size = 512;
-const windows = new LocalTtlCache<Window | null>({
+const cacheOptions = {
   maxEntries: 12,
   ttlMs: 60000,
   negativeTtlMs: 15000,
-});
+};
+// Deep cursors should never evict a popular language's first page.
+const windows = new LocalTtlCache<Window | null>(cacheOptions);
+const tails = new LocalTtlCache<Window | null>(cacheOptions);
 
 // The originals-only index is on created_at ASC. Walk it backwards,
 // including ties at the lower edge and excluding them from the next
 // range. The edge probe only needs that one indexed timestamp. Without
 // an edge a scarce language can require scanning the entire post table.
 const bandSize = 4096;
-function readBand(languages: string[], before: Date | undefined, remaining: number) {
+function readBand(
+  languages: string[],
+  before: Date | undefined,
+  remaining: number,
+  after?: ChronoAnchor,
+) {
   return withStatementTimeout(850, async (tx) => {
     const scope = and(
       eq(posts.status, 'published'),
       eq(posts.visibility, 'public'),
       notARepostSql(),
-      before && lt(posts.createdAt, before),
+      // A page may end midway through a timestamp. Later whole bands
+      // already consumed all ties at their edge.
+      before ? lt(posts.createdAt, before) : after && chronoKeyset(posts, after),
     );
     const [edge] = await tx
       .select({ createdAt: posts.createdAt })
@@ -100,15 +110,15 @@ function readBand(languages: string[], before: Date | undefined, remaining: numb
   });
 }
 
-export async function topicLanguageWindow(languages: string[]) {
-  return windows.getOrLoad(
-    JSON.stringify([...languages].sort()),
+async function topicLanguageWindow(languages: string[], after?: ChronoAnchor) {
+  return (after ? tails : windows).getOrLoad(
+    JSON.stringify([[...languages].sort(), after?.createdAt.getTime(), after?.id]),
     async () => {
       const ids = new Map<string, string[]>();
       // Reuse the public originals already read for this language. Never
       // attribute a mixed-language window or a translation to one locale.
       const evidence: { author: string | null; tags: Set<string> }[] = [];
-      const language = languages.length === 1 ? languages[0] : undefined;
+      const language = !after && languages.length === 1 ? languages[0] : undefined;
       const started = performance.now();
       let before: Date | undefined;
       let through: ChronoAnchor | undefined;
@@ -116,7 +126,7 @@ export async function topicLanguageWindow(languages: string[]) {
       // Preserve the last completed prefix even if a colder range times out.
       // Keep each range in its own short transaction so it can be rolled back.
       for (let step = 0; step < 24; step++) {
-        const batch = await readBand(languages, before, remaining).catch((error) => {
+        const batch = await readBand(languages, before, remaining, after).catch((error) => {
           if (!through || !isStatementTimeout(error)) throw error;
           return null;
         });
@@ -160,4 +170,24 @@ export async function topicLanguageWindow(languages: string[]) {
       return null;
     },
   );
+}
+
+// Sparse subjects can lie beyond the first language window. Probe one
+// additional shared range only when needed. A hit in another category
+// does not advance this reader's cursor. A failed tail leaves the first
+// range and its continuation intact.
+export async function topicLanguageMatches(
+  languages: string[],
+  subject: string,
+  cap: number,
+  after?: ChronoAnchor,
+) {
+  const first = await topicLanguageWindow(languages, after);
+  if (!first) return null;
+  const ids = first.ids.get(subject) ?? [];
+  if (first.through && ids.length < Math.min(cap, 3)) {
+    const older = await topicLanguageWindow(languages, first.through);
+    if (older) return { ids: [...ids, ...(older.ids.get(subject) ?? [])], through: older.through };
+  }
+  return { ids, through: first.through };
 }

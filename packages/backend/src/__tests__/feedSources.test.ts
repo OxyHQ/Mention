@@ -374,6 +374,82 @@ describe('the topic source', () => {
     expect(await read('science')).toEqual([]);
   });
 
+  it('continues inferred subjects past a full language window and tied timestamps', async () => {
+    const owner = 'feedsrc-localized-gap';
+    const options = { viewerBaseLanguages: ['es', 'gl'] };
+    const article = async (text: string) =>
+      create({
+        createdAt: at(-600000),
+        content: { variants: [{ source: 'author', tag: 'es', text }] },
+        postClassification: { topics: [], languages: ['es'] },
+      });
+    try {
+      await db.execute(sql`
+        insert into posts (id, oxy_user_id, created_at, classification_languages)
+        select 'feedsrc-language-' || n, ${owner}, ${at(0).toISOString()}::timestamptz, array['es']
+        from generate_series(1,512) n
+      `);
+      const a = await article('LaLiga presenta la nueva temporada');
+      const b = await article('Dos goles en la Copa Libertadores');
+      const other = await article('Resultado de la Euroliga de baloncesto');
+      const slug = { slug: 'football' };
+      const [first, second] = [a, b].sort((a, b) => (a.id > b.id ? -1 : 1));
+      const read = async (cursor?: string) =>
+        idsOf(await topicSource.gather({ ...options, cursor }, slug, 1));
+      expect(await read()).toEqual([first.id]);
+      expect(await read(encodeChronoCursor(first.createdAt, first.id))).toEqual([second.id]);
+      expect(await read(first.id)).toEqual([second.id]);
+      expect(await read(encodeChronoCursor(second.createdAt, second.id))).not.toContain(first.id);
+      expect(idsOf(await topicSource.gather(options, { slug: 'basketball' }, 1))).toEqual([
+        other.id,
+      ]);
+      await db
+        .update(posts)
+        .set({ visibility: PostVisibility.FOLLOWERS_ONLY })
+        .where(eq(posts.id, first.id));
+      expect(await read()).toEqual([second.id]);
+    } finally {
+      await db.delete(posts).where(eq(posts.oxyUserId, owner));
+    }
+  });
+
+  it('preserves a continuation even when two language windows have no subject hits', async () => {
+    const owner = 'feedsrc-localized-continuation';
+    const options = { viewerBaseLanguages: ['es', 'ca', 'gl'] };
+    const topic = { slug: 'basketball' };
+    let cursor: string | undefined;
+    try {
+      await db.execute(sql`
+        insert into posts (id, oxy_user_id, created_at, classification_languages)
+        select left(md5('feedsrc-continuation-' || n),24), ${owner},
+          ${at(86400000).toISOString()}::timestamptz, array['es']
+        from generate_series(1,1024) n
+      `);
+      const article = await create({
+        createdAt: at(86000000),
+        content: { variants: [{ source: 'author', tag: 'es', text: 'Baloncesto en Madrid' }] },
+        postClassification: { topics: [], languages: ['es'] },
+      });
+      const first = await topicSource.gather(
+        {
+          ...options,
+          onScanLimit(edge) {
+            cursor = encodeChronoCursor(edge.createdAt, edge.id);
+          },
+        },
+        topic,
+        1,
+      );
+      expect(first).toHaveLength(0);
+      expect(cursor).toBeDefined();
+      expect(idsOf(await topicSource.gather({ ...options, cursor }, topic, 1))).toEqual([
+        article.id,
+      ]);
+    } finally {
+      await db.delete(posts).where(eq(posts.oxyUserId, owner));
+    }
+  });
+
   it('includes children when reading a subject without expanding a child into siblings', async () => {
     const child = await create({
       createdAt: at(0),
