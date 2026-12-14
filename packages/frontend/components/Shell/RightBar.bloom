@@ -6,6 +6,7 @@
 
 import Core
 import Search
+import Session
 import SettingsDialog
 // A topic's widgets load when a topic page is in front (and once the first page has settled), never with the first page.
 import lazy { TopicRailWidgets } from "Search"
