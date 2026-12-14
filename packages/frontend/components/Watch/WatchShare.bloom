@@ -37,7 +37,7 @@ public func watchComposeAddress(_ item: WatchShareItem) -> String {
 }
 
 /// Share's menu: Post to Mention (the composer, `onPlace`), Copy link, and the share image (`onOpenURL`).
-public func showWatchShare(_ item: WatchShareItem, onPlace: (String) -> Void, onOpenURL: (URL) -> Void) {
+@MainActor public func showWatchShare(_ item: WatchShareItem, onPlace: (String) -> Void, onOpenURL: (URL) -> Void) {
   var rows = [
     ActionMenuItem(id: "link", label: String(localized: "postActions.copyLink", defaultValue: "Copy link"), icon: .link),
   ]
