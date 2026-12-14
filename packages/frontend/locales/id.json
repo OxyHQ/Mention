@@ -4773,7 +4773,7 @@
       "minutes": "{{count}} mnt",
       "hours": "{{count}} j",
       "license": "Lisensi: {{name}}",
-      "source": "Berkas asli",
+      "source": "Sumber",
       "directedBy": "Disutradarai oleh {{name}}",
       "blocked": "Film ini tidak tersedia di negaramu",
       "missing": "Film tidak tersedia",

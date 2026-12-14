@@ -4826,7 +4826,7 @@
       "minutes": "{{count}} min",
       "hours": "{{count}} h",
       "license": "Llicència: {{name}}",
-      "source": "Fitxer original",
+      "source": "Font",
       "directedBy": "Dirigida per {{name}}",
       "blocked": "Aquesta pel·lícula no està disponible al teu país",
       "missing": "Pel·lícula no disponible",

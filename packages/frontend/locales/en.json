@@ -4773,7 +4773,7 @@
       "minutes": "{{count}} min",
       "hours": "{{count}} h",
       "license": "License: {{name}}",
-      "source": "Original file",
+      "source": "Source",
       "directedBy": "Directed by {{name}}",
       "blocked": "This film isn’t available in your country",
       "missing": "Film unavailable",

@@ -4826,7 +4826,7 @@
       "minutes": "{{count}} min",
       "hours": "{{count}} h",
       "license": "Licencia: {{name}}",
-      "source": "Archivo original",
+      "source": "Fuente",
       "directedBy": "Dirigida por {{name}}",
       "blocked": "Esta película no está disponible en tu país",
       "missing": "Película no disponible",

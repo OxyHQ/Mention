@@ -4773,7 +4773,7 @@
       "minutes": "{{count}}分",
       "hours": "{{count}}時間",
       "license": "ライセンス: {{name}}",
-      "source": "元のファイル",
+      "source": "出典",
       "directedBy": "監督: {{name}}",
       "blocked": "この映画はお住まいの国では視聴できません",
       "missing": "映画を利用できません",

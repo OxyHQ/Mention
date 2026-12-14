@@ -4773,7 +4773,7 @@
       "minutes": "{{count}} 分钟",
       "hours": "{{count}} 小时",
       "license": "许可：{{name}}",
-      "source": "原始文件",
+      "source": "来源",
       "directedBy": "导演：{{name}}",
       "blocked": "此电影在你所在的国家/地区不可用",
       "missing": "电影不可用",
