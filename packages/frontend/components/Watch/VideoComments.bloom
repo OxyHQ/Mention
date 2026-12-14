@@ -71,8 +71,8 @@ public struct VideoComments: View {
   @State private var marks = CommentMarks()
   /// The post's replies at their origin, as the first page said (`OriginReplies`).
   @State private var originReplies = OriginReplies()
-  /// The copies of the post's origin replies already answered (`repliesCopied`), as `<post>#<count>`.
-  @State private var copiesSeen: String = ""
+  /// The post's new replies already answered (`repliesArrived`), as `<post>#<count>`.
+  @State private var arrivalsSeen: String = ""
   /// The reply the reader is answering, none for the post.
   @State private var replyingTo: HydratedPost? = none
 
@@ -101,12 +101,13 @@ public struct VideoComments: View {
     }
   }
 
-  /// The post's origin replies were copied here: every comment held is read again, the new ones in their place.
-  func repliesCopied() async {
-    // The first answer for this post is what was copied before the comments opened: they are read anyway.
-    let seen = "\(post.id)#\(MentionLive.shared.repliesCopied[post.id] ?? 0)"
-    let opened = copiesSeen.hasPrefix("\(post.id)#")
-    copiesSeen = seen
+  /// The post has new replies (someone replied, or its origin replies were copied here): every comment held is read again, the new
+  /// ones in their place.
+  func repliesArrived() async {
+    // The first answer for this post is what arrived before the comments opened: they are read anyway.
+    let seen = "\(post.id)#\(MentionLive.shared.repliesArrived[post.id] ?? 0)"
+    let opened = arrivalsSeen.hasPrefix("\(post.id)#")
+    arrivalsSeen = seen
     if !opened { return }
     let window = threadWindow(held: model.content.items.count, page: PROFILE_FEED_PAGE)
     await model.reload(read(first: window), keepRows: true, quietly: true)
@@ -299,6 +300,6 @@ public struct VideoComments: View {
       defer { stop() }
       await Task.cancellation
     }
-    .task(id: "\(post.id)#\(MentionLive.shared.repliesCopied[post.id] ?? 0)") { await repliesCopied() }
+    .task(id: "\(post.id)#\(MentionLive.shared.repliesArrived[post.id] ?? 0)") { await repliesArrived() }
   }
 }

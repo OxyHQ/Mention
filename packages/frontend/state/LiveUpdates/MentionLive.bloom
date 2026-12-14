@@ -64,9 +64,10 @@ public final class MentionLive {
   public private(set) var followingGeneration: Int = 0
   /// One more for each `feed:updated` of For You: a Deck column of any other feed reads itself again when it updates live.
   public private(set) var forYouGeneration: Int = 0
-  /// One more each time a post's origin replies were copied here (a `post:replied` with `originReplies`), by its id: a thread on
-  /// screen reads its replies again (`watchReplies`), signed in or not.
-  public private(set) var repliesCopied: [String: Int] = [:]
+  /// One more each time a post has new replies (a `post:replied`: someone replied, or its origin replies were copied here), by its id:
+  /// a thread on screen reads its replies again (`watchReplies`), signed in or not. The reader's own reply moves nothing: the composer
+  /// already put it in their thread.
+  public private(set) var repliesArrived: [String: Int] = [:]
   /// Whether each person watched is online, as their last `user:presence` said (`usePresence`); none until it has.
   public private(set) var presence: [String: Bool] = [:]
   /// The connection to Mention's server, the app's one.
@@ -120,15 +121,17 @@ public final class MentionLive {
     }
   }
 
-  /// A `post:replied`: when it says the post's origin replies were copied here, the thread on screen reads them again.
+  /// A `post:replied`: the post has new replies, so the thread on screen reads them again (Mention#2930: a reply arrived, its count
+  /// moved, and the thread under it still said "No replies yet"). Its own author's echo is skipped.
   public func repliesChanged(_ data: JSONValue) {
-    guard let id = data["postId"]?.string, data["originReplies"]?.bool == true else { return }
-    repliesCopied[id] = (repliesCopied[id] ?? 0) + 1
+    guard let id = data["postId"]?.string else { return }
+    if data["originReplies"]?.bool != true, let actor = data["actorId"]?.string, actor == viewer { return }
+    repliesArrived[id] = (repliesArrived[id] ?? 0) + 1
   }
 
   /// A thread's replies while it is on screen, for anyone: a signed-in reader in the post's room, a reader with no session in the
   /// public post's room (`/public`, `public-post:<id>`, which the server lets them join for a PUBLIC post only). Each copy of the
-  /// post's origin replies moves `repliesCopied`; the call it returns leaves.
+  /// post's new replies moves `repliesArrived`; the call it returns leaves.
   public func watchReplies(_ id: String) -> () -> Void {
     if id.isEmpty { return {} }
     configure()
