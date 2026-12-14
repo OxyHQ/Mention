@@ -85,8 +85,11 @@ public struct Booster: Equatable, Identifiable {
   public let oxyUserId: String
   public let handle: String
   public var displayName: String? = none
+  /// An Oxy file id or an address, as Oxy holds it.
   public var avatar: String? = none
   public var id: String { oxyUserId }
+  /// The booster's avatar as every surface draws it (`PersonFace`).
+  public var face: PersonFace { personFace(avatar: avatar, name: displayName, handle: handle) }
 }
 
 /// What a post's Boost is for the reader (`BoostDetails`).

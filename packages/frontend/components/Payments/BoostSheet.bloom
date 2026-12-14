@@ -349,7 +349,7 @@ public struct BoostSheet: View {
             let handle = "@\(booster.handle.hasPrefix("@") ? String(booster.handle.dropFirst()) : booster.handle)"
             ListItem((booster.displayName ?? "").isEmpty ? handle : (booster.displayName ?? handle))
             .supporting((booster.displayName ?? "").isEmpty ? "" : handle)
-            .prefix(Avatar(booster.avatar ?? "", { name: booster.displayName ?? booster.handle }).size(.sm))
+            .prefix(Avatar(booster.face.source ?? "", { name: booster.face.name }).size(.sm))
             .id(booster.oxyUserId)
           }
         }
