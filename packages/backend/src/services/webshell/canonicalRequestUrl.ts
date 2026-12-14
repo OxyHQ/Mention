@@ -52,9 +52,16 @@ const NOT_A_PAGE: ReadonlySet<string> = new Set([
   'xrpc',
 ]);
 
-/** The four exact legal paths that must bypass canonicalisation so the
- * redirect route sees each spelling as written (no trailing-slash stripping). */
-const LEGAL_PATHS: ReadonlySet<string> = new Set(['/terms', '/terms/', '/privacy', '/privacy/']);
+/** The exact paths that are redirected to oxy.so, which must bypass
+ * canonicalisation so the redirect route answers each spelling in one hop (no
+ * trailing-slash or tracking-parameter redirect first). */
+const LEGAL_PATHS: ReadonlySet<string> = new Set([
+  '/terms',
+  '/terms/',
+  '/privacy',
+  '/privacy/',
+  '/trust.php',
+]);
 
 /** An escape triplet, or a run of anything else. */
 const ESCAPE_OR_TEXT = /%[0-9a-f]{2}|[^%]+|%/gi;
@@ -115,9 +122,7 @@ export function canonicalRequestUrl(originalUrl: string): string | null {
   const rawQuery = queryAt < 0 ? '' : originalUrl.slice(queryAt + 1);
   if (!rawPath.startsWith('/') || rawPath.startsWith('//')) return null;
   if (NOT_A_PAGE.has(rawPath.split('/')[1] ?? '')) return null;
-  // Do not canonicalise the four exact legal paths — the route handler
-  // matches `/terms`, `/terms/`, `/privacy` and `/privacy/` as separate
-  // paths and must see each spelling as written.
+  // The route handler matches each legal path as written.
   if (LEGAL_PATHS.has(rawPath)) return null;
 
   const path = canonicalPath(rawPath);
