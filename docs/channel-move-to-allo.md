@@ -64,6 +64,25 @@ gh workflow run run-channel-move.yml --ref main -f mode=apply \
   -f operator_oxy_user_id=<the operator's Oxy account id> -f confirm='MOVE THE CHANNEL TO ALLO'
 ```
 
+Then the channel's followers (the owner's decision, 2026-12-14): `moveChannelFollowersToAllo`
+follows the Allo channel for each local person who followed the channel on Mention (Oxy's follow
+graph). Federated followers, accounts that are not a person's and the channel account itself are
+skipped and reported. Mention acts for each follower themselves (`actingFor` with no requester):
+Oxy checks live that it is an active personal account and records the use in that person's
+activity, and Allo takes such a caller on `POST /v1/channels/:id/follow` only for the person
+themselves. A follower who already follows is not followed again.
+
+```bash
+# 3. Followers plan: reads only. Who would follow, who is skipped and why (by place, never by id).
+gh workflow run run-channel-move.yml --ref main -f mode=followers-plan \
+  -f channel_oxy_user_id=<channel account id> -f channel_username=<channel username>
+
+# 4. Followers apply: follows for each of them; idempotent, run again after an exit 75.
+gh workflow run run-channel-move.yml --ref main -f mode=followers-apply \
+  -f channel_oxy_user_id=<channel account id> -f channel_username=<channel username> \
+  -f confirm='FOLLOW THE CHANNEL ON ALLO FOR ITS FOLLOWERS'
+```
+
 The delete pass (`--mode=delete --confirm=moveChannelToAllo`, only posts with a `channel_moves`
 row, through Mention's own deletion path) is not in the workflow: it is added with the owner's
 second go, by its own reviewed change.
@@ -72,6 +91,8 @@ The Allo handle defaults to the channel's username, lowercased, with anything ou
 `[a-z0-9_]` turned into `_`. Keep the reports with the owner's records.
 
 ## Rollback
+
+- **Followers**: each person can unfollow the Allo channel; nothing in Mention changes.
 
 - **Before the delete pass**, nothing is lost: delete the Allo messages (each carries
   `sourceRef = mention:<postId>`, or delete the whole Allo channel) and

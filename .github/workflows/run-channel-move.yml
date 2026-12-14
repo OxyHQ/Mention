@@ -5,7 +5,7 @@ name: Move the channel to Allo
 # the deployed image, unchanged, on the service's role, secrets and network. No
 # build, no new revision, nothing about the service is touched.
 #
-# Two modes, run in this order:
+# Four modes. The move, in this order:
 #   - `plan` (the default): READ ONLY. Reads the channel account's posts from
 #     Mention's database and its profile from Oxy; writes no row, calls no Allo.
 #   - `apply`: the owner's go (2026-12-14). Finds or creates the Allo channel and
@@ -14,10 +14,20 @@ name: Move the channel to Allo
 #     repeated `sourceRef` with the same post, so a rerun never duplicates; exit
 #     75 means some posts failed, run it again. Needs the exact confirmation
 #     phrase and the operator's Oxy account id.
+# Then its followers (`moveChannelFollowersToAllo`, the owner's decision of
+# 2026-12-14), in this order:
+#   - `followers-plan`: READ ONLY. Reads the channel account's followers from
+#     Oxy's graph and says who would follow the Allo channel and who is skipped
+#     (federated, not a person's, the channel itself) and why. Calls no Allo.
+#   - `followers-apply`: follows the Allo channel for each local person who
+#     followed the channel on Mention, acting for that person themselves.
+#     IDEMPOTENT: who already follows is reported and not followed again; exit 75
+#     means some failed, run it again. Needs its own confirmation phrase.
 # Mention calls Allo as itself, acting for the channel account with the
-# operator as the requester (Oxy ADR 0066 `actingFor`, declared in Oxy's
-# first-party registry): no session, token or secret of the person's. Oxy checks
-# live that the operator holds `account:act_as` over the channel.
+# operator as the requester, and for each follower themselves (Oxy ADR 0066
+# `actingFor`, declared in Oxy's first-party registry): no session, token or
+# secret of anyone's. Oxy checks live that the operator holds `account:act_as`
+# over the channel, and that each follower is an active personal account.
 #
 # DELETE IS NOT RUNNABLE FROM HERE: deleting the moved posts from Mention needs
 # the owner's separate go after he has reviewed the Allo channel, and its own
@@ -47,17 +57,17 @@ on:
         required: true
         type: string
       mode:
-        description: 'plan (read only) or apply (publish in Allo)'
+        description: 'plan (read only), apply (publish in Allo), followers-plan (read only) or followers-apply (follow in Allo)'
         required: true
         default: plan
         type: choice
-        options: [plan, apply]
+        options: [plan, apply, followers-plan, followers-apply]
       operator_oxy_user_id:
         description: 'apply: the Oxy account id of the person who operates the channel'
         required: false
         type: string
       confirm:
-        description: 'apply: enter MOVE THE CHANNEL TO ALLO'
+        description: 'apply: enter MOVE THE CHANNEL TO ALLO; followers-apply: enter FOLLOW THE CHANNEL ON ALLO FOR ITS FOLLOWERS'
         required: false
         type: string
 
@@ -106,12 +116,16 @@ jobs:
           [[ "$CHANNEL_ID" =~ ^[0-9a-zA-Z-]{20,40}$ ]] || { echo '::error::channel_oxy_user_id is not an Oxy account id'; exit 1; }
           [[ "$CHANNEL_USERNAME" =~ ^[A-Za-z0-9_.-]{1,64}$ ]] || { echo '::error::channel_username is not a username'; exit 1; }
           case "$MODE" in
-            plan) ;;
+            plan | followers-plan) ;;
             apply)
               [[ "$CONFIRM" == 'MOVE THE CHANNEL TO ALLO' ]] || { echo '::error::apply needs confirm = MOVE THE CHANNEL TO ALLO'; exit 1; }
               [[ "$OPERATOR_ID" =~ ^[0-9a-zA-Z-]{20,40}$ ]] || { echo '::error::apply needs operator_oxy_user_id, an Oxy account id'; exit 1; }
               ;;
-            *) echo '::error::mode is plan or apply'; exit 1 ;;
+            followers-apply)
+              [[ "$CONFIRM" == 'FOLLOW THE CHANNEL ON ALLO FOR ITS FOLLOWERS' ]] \
+                || { echo '::error::followers-apply needs confirm = FOLLOW THE CHANNEL ON ALLO FOR ITS FOLLOWERS'; exit 1; }
+              ;;
+            *) echo '::error::mode is plan, apply, followers-plan or followers-apply'; exit 1 ;;
           esac
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -139,15 +153,20 @@ jobs:
           OPERATOR_ID: ${{ inputs.operator_oxy_user_id }}
         run: |
           set -euo pipefail
+          # Which one-shot, and what it calls each line it logs.
+          case "$MODE" in
+            followers-*) script=moveChannelFollowersToAllo; item=follower; pass="${MODE#followers-}" ;;
+            *) script=moveChannelToAllo; item=post; pass="$MODE" ;;
+          esac
           # The live image must run THIS commit's script: an older one would call Allo the old way
           # (or not at all). The checkout's depth reaches the deployed commit only by fetching it.
           git fetch --force --no-tags origin '+refs/tags/deployed/backend:refs/tags/deployed/backend'
-          git cat-file -e "refs/tags/deployed/backend^{commit}:packages/backend/src/scripts/moveChannelToAllo.ts" \
-            || { echo '::error::The deployed backend does not have moveChannelToAllo yet; wait for the deploy.'; exit 1; }
-          deployed_script="$(git rev-parse "refs/tags/deployed/backend^{commit}:packages/backend/src/scripts/moveChannelToAllo.ts")"
-          this_script="$(git rev-parse "$DEPLOY_SHA:packages/backend/src/scripts/moveChannelToAllo.ts")"
+          git cat-file -e "refs/tags/deployed/backend^{commit}:packages/backend/src/scripts/$script.ts" \
+            || { echo "::error::The deployed backend does not have $script yet; wait for the deploy."; exit 1; }
+          deployed_script="$(git rev-parse "refs/tags/deployed/backend^{commit}:packages/backend/src/scripts/$script.ts")"
+          this_script="$(git rev-parse "$DEPLOY_SHA:packages/backend/src/scripts/$script.ts")"
           [[ "$deployed_script" == "$this_script" ]] \
-            || { echo '::error::The deployed backend runs another version of moveChannelToAllo than this commit; wait for the deploy.'; exit 1; }
+            || { echo "::error::The deployed backend runs another version of $script than this commit; wait for the deploy."; exit 1; }
 
           service_json="$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
             --query 'services[0]' --output json)"
@@ -169,15 +188,18 @@ jobs:
           if [[ "$MODE" == apply ]]; then
             mode_args="$(jq -nc --arg operator "$OPERATOR_ID" --arg allo "$ALLO_API_URL" \
               '["--mode=apply","--confirm=moveChannelToAllo","--allo-api-url=\($allo)","--operator-oxy-user-id=\($operator)"]')"
+          elif [[ "$MODE" == followers-apply ]]; then
+            mode_args="$(jq -nc --arg allo "$ALLO_API_URL" \
+              '["--mode=apply","--confirm=moveChannelFollowersToAllo","--allo-api-url=\($allo)"]')"
           else
             mode_args='["--mode=plan"]'
           fi
           overrides="$(jq -nc --arg name "$container" --arg id "$CHANNEL_ID" --arg username "$CHANNEL_USERNAME" \
-            --arg mode "$MODE" --argjson modeArgs "$mode_args" '
+            --arg mode "$MODE" --arg script "$script" --argjson modeArgs "$mode_args" '
             {containerOverrides:[{
               name: $name,
               command: (["busybox","timeout","-s","TERM","-k","30","3300",
-                        "bun","packages/backend/dist/src/scripts/moveChannelToAllo.js"]
+                        "bun","packages/backend/dist/src/scripts/\($script).js"]
                         + $modeArgs
                         + ["--channel-oxy-user-id=\($id)",
                            "--channel-username=\($username)",
@@ -228,9 +250,9 @@ jobs:
               args=(logs get-log-events --log-group-name "$log_group" --log-stream-name "$log_stream" --start-from-head --output json)
               [[ -z "$token" ]] || args+=(--next-token "$token")
               page="$(aws "${args[@]}")" || break
-              jq -c '.events[].message | fromjson? | select(.msg == "[moveChannelToAllo] post")
+              jq -c --arg msg "[$script] $item" '.events[].message | fromjson? | select(.msg == $msg)
                 | del(.level, .time, .pid, .hostname, .msg)' <<<"$page" >> posts.jsonl
-              jq -c '.events[].message | fromjson? | select(.msg == "[moveChannelToAllo] complete")
+              jq -c --arg msg "[$script] complete" '.events[].message | fromjson? | select(.msg == $msg)
                 | del(.level, .time, .pid, .hostname, .msg)' <<<"$page" >> complete.jsonl
               next="$(jq -r '.nextForwardToken' <<<"$page")"
               [[ "$next" != "$token" ]] || break
@@ -240,7 +262,8 @@ jobs:
             if (( attempt < 5 )); then sleep 3; fi
           done
 
-          # Apply logs a line per failed post (its id redacted, the reason) and no plan lines.
+          # The move's apply logs a line per failed post (its id redacted, the reason) and no plan
+          # lines; the followers' passes log every follower, failed ones included.
           : > failed.jsonl
           if [[ "$MODE" == apply ]]; then
             token=''
@@ -268,6 +291,30 @@ jobs:
               posts:($posts | sort_by(.position)), failed:$failed}' \
             > "$report"
           jq '.summary' "$report"
+          if [[ "$script" == moveChannelFollowersToAllo ]]; then
+            {
+              if [[ "$pass" == apply ]]; then
+                echo '### Channel followers to Allo: apply'
+              else
+                echo '### Channel followers to Allo: plan (nothing written)'
+              fi
+              echo ''
+              echo "Log: CloudWatch \`$log_group\` / \`$log_stream\`."
+              echo '```json'
+              jq '.summary' "$report"
+              echo '```'
+              echo ''
+              echo '| # | Status | Why |'
+              echo '| - | - | - |'
+              jq -r '.posts[] | "| \(.position) | \(.status)\(if .requested then " (requested)" else "" end) | \(.reason // "") |"' "$report"
+            } >> "$GITHUB_STEP_SUMMARY"
+            rm -f posts.jsonl complete.jsonl failed.jsonl
+            if [[ "$exit_code" == "75" ]]; then
+              echo "::error::Some followers failed; run followers-apply again (it is idempotent)."
+              exit 1
+            fi
+            exit 0
+          fi
           {
             if [[ "$MODE" == apply ]]; then
               echo '### Channel move to Allo: apply'
