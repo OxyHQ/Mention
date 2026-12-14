@@ -39,6 +39,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const AP_ACCEPT = 'application/activity+json';
 const VALID_ID = '507f1f77bcf86cd799439011';
 
+// A web origin apart from the federation domain, as production has.
+vi.hoisted(() => {
+  process.env.MENTION_WEB_ORIGIN = 'https://mention.org';
+});
+
 const mocks = vi.hoisted(() => ({
   resolveOxyUser: vi.fn(),
   getPublicKey: vi.fn(),
@@ -226,6 +231,15 @@ describe('current public federation identity authorization', () => {
       name: { displayName: 'Private biography' },
     }),
   );
+  it('links the profile page on the web origin, the actor id on the federation domain', async () => {
+    const response = await request(app)
+      .get('/.well-known/webfinger')
+      .query({ resource: 'acct:alice@mention.earth' });
+    expect(response.body.links.map((link: { href: string }) => link.href)).toEqual([
+      'https://mention.earth/ap/users/alice',
+      'https://mention.org/@alice',
+    ]);
+  });
   it('refuses a profile after privacy revocation even when discovery is cached', async () => {
     mocks.cachedJrd.mockResolvedValue(
       JSON.stringify({
