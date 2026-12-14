@@ -113,7 +113,8 @@ private struct AppStack: View {
       // The web bar's FAB: compose, or the screen in front's own action (Saved's New folder).
       action: MentionComposeFAB(onCompose: onCompose),
       // The story camera before Home, as Instagram's: a swipe towards the start on Home uncovers it (the drawer is the menu button's).
-      leading: StoryCameraPage(),
+      // The story camera before Home: not there for an account that may not post (`EthosStanding`).
+      leading: EthosStanding.shared.canPost ? StoryCameraPage() : none,
       leadingOpen: Binding(get: StoryCamera.shared.open, set: { on in StoryCamera.shared.open = on }),
     ) { route in
       // Each screen is drawn for the account in front (`PerAccount`): another account in front draws it again as that account, its
