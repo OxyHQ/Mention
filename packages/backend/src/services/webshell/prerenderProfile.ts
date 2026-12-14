@@ -69,7 +69,7 @@ export interface ProfileFrameSource {
   createdAt?: string;
   links?: string[];
   linksMetadata?: { url?: string; title?: string; faviconUrl?: string }[];
-  reputationTotal?: number;
+  ethosTotal?: number;
   _count?: { followers?: number; following?: number };
 }
 
@@ -119,7 +119,7 @@ export function prerenderProfile(
       posts: design.posts,
       reposts: design.reposts,
       replies: design.replies,
-      ethos: profile.reputationTotal,
+      ethos: profile.ethosTotal,
     },
     links: (profile.links ?? [])
       .filter((url) => /^https?:\/\//i.test(url))

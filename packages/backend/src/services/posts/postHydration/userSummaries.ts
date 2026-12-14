@@ -81,10 +81,9 @@ export function toCachedUser(userId: string, userData: OxyUser): CachedUserSumma
     typeof userData.createdAt === 'string' && userData.createdAt.length > 0
       ? userData.createdAt
       : undefined;
-  // Oxy's field is still `reputationTier`.
   const ethosTier =
-    typeof (userData as { reputationTier?: unknown }).reputationTier === 'string'
-      ? (userData as { reputationTier?: string }).reputationTier
+    typeof (userData as { ethosTier?: unknown }).ethosTier === 'string'
+      ? (userData as { ethosTier?: string }).ethosTier
       : undefined;
   return {
     user,

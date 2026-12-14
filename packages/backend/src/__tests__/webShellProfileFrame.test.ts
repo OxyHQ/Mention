@@ -35,7 +35,7 @@ const nate = {
       faviconUrl: 'https://api.clarity.surf/favicons/nateisern.com',
     },
   ],
-  reputationTotal: 0,
+  ethosTotal: 0,
   _count: { followers: 12, following: 113 },
 };
 const design = {

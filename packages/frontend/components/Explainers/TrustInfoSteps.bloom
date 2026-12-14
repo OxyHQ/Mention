@@ -123,7 +123,7 @@ public struct TrustInfoSteps: View {
 }
 
 /// What earns Ethos (`TrustEarningRules`): each category's name over its rules, each rule's description beside its points. The
-/// numbers live on Oxy and change with its rules, so they are read (`GET /reputation/rules`, the same for everyone), never written
+/// numbers live on Oxy and change with its rules, so they are read (`GET /ethos/rules`, the same for everyone), never written
 /// down here (the session's Oxy client); a failed read leaves the section out, the explainer is complete without it.
 struct TrustEarningRules: View {
   /// Oxy's API as the reader (the session's client, which the root hands down).
@@ -131,7 +131,7 @@ struct TrustEarningRules: View {
   @State private var groups: [TrustRuleSection] = []
 
   func load() async {
-    let answer = try? await oxy.get("/reputation/rules", as: JSONValue.self)
+    let answer = try? await oxy.get("/ethos/rules", as: JSONValue.self)
     groups = earningRulesByCategory(readTrustRules(answer?.object?["data"] ?? answer))
   }
 

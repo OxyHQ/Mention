@@ -19,12 +19,12 @@ async function usernameOf(oxyUserId: string): Promise<string | undefined> {
 async function readTotal(oxyUserId: string): Promise<number | undefined> {
   const username = await usernameOf(oxyUserId);
   if (!username) return undefined;
-  // The profile read carries Oxy's public `reputationTotal`, the figure
-  // `GET /reputation/:userId/balance` serves anyone but the subject, under
+  // The profile read carries Oxy's public `ethosTotal`, the figure
+  // `GET /ethos/:userId/balance` serves anyone but the subject, under
   // Mention's service identity (that balance route takes only a person's
   // session or no credential, and no credential shares one per-IP budget).
   const profile = await getServiceOxyClient().users.byUsername(username);
-  return profile.reputationTotal;
+  return profile.ethosTotal;
 }
 
 /**

@@ -92,7 +92,7 @@ public struct ProfileUser: Codable, Equatable {
   /// The counts some answers carry beside `_count`.
   public var followersCount: Int? = none
   public var followingCount: Int? = none
-  public var reputationTotal: Int? = none
+  public var ethosTotal: Int? = none
   /// `personal`, `organization`, `project`, `bot`, `channel`, `community`.
   public var kind: String? = none
   /// `person` or `organization`, as Oxy says the account is for Mention (`GET /profile/by-handle` adds it for a local account): the

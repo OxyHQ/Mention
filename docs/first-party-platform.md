@@ -46,7 +46,7 @@ a bot owner, service owner, arbitrary header or service JWT for it.
   the request's account, then acts for that account in the same way. Imports
   stay Move-only; publishing keeps its durable `mcp:` receipt.
 - One call carries a person's own bearer to another product: CrowdSource's
-  identity binding (`client.reputation.bindIdentity`), which is only their proof
+  identity binding (`client.ethos.bindIdentity`), which is only their proof
   that they use Mention. It goes to that one route with no service credential,
   is not stored, and gives Mention no authority
   ([Ethos](./moderation-crowdsource.md#ethos)). MCP connections,

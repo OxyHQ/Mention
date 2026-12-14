@@ -184,10 +184,9 @@ field); every other report is `2`. Never decided from deploy time.
 
 Ethos by Oxy is the standing an account earns across the Oxy ecosystem; Mention
 and the other Oxy apps and services use it. CrowdSource is the one Ethos backend,
-reached only through `client.reputation` in `@crowdsource.you/core` (the SDK's
-name for Ethos until its `ethos` namespace is published). An application says which action
+reached only through `client.ethos` in `@crowdsource.you/core`. An application says which action
 happened and shows evidence, never points. It is off there (no
-`reputation_settings` row), so every write and every balance read answers `503`.
+`ethos_settings` row), so every write and every balance read answers `503`.
 Oxy Trust is still the live store, and Mention has never written to it directly.
 
 **Sent: the identity binding.** `packages/backend/src/middleware/ethosIdentityBinding.ts` calls
@@ -212,15 +211,12 @@ Nothing is stored: a binding is sent again on a later request after a day, and a
 
 **Still read from Oxy** until scoring is active:
 
-| Read                                                                                      | Used for                          |
-| ----------------------------------------------------------------------------------------- | --------------------------------- |
-| `trustScore` in `services/accounts/goldEthosCheck.ts`                                     | The Plus gold check               |
-| `reputationTotal` in `services/accounts/publicEthosTotal.ts`                              | The profile's Ethos figure        |
-| `trustScore`, `reputationTier` in `services/posts/postHydration/userSummaries.ts`         | Badges beside names; feed ranking |
-| `GET /reputation/rules` in `packages/frontend/components/Explainers/TrustInfoSteps.bloom` | The "what earns Ethos" explainer  |
-
-`reputationTotal`, `reputationTier` and `/reputation/rules` are Oxy's names for
-these until its `ethos` names are published.
+| Read                                                                                 | Used for                          |
+| ------------------------------------------------------------------------------------ | --------------------------------- |
+| `trustScore` in `services/accounts/goldEthosCheck.ts`                                | The Plus gold check               |
+| `ethosTotal` in `services/accounts/publicEthosTotal.ts`                              | The profile's Ethos figure        |
+| `trustScore`, `ethosTier` in `services/posts/postHydration/userSummaries.ts`         | Badges beside names; feed ranking |
+| `GET /ethos/rules` in `packages/frontend/components/Explainers/TrustInfoSteps.bloom` | The "what earns Ethos" explainer  |
 
 ## Known gaps (deliberate, not oversights)
 

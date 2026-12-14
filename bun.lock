@@ -19,8 +19,8 @@
       "dependencies": {
         "@aws-sdk/credential-provider-node": "3.972.100",
         "@clarity.surf/sdk": "0.14.0",
-        "@crowdsource.you/contracts": "1.6.0",
-        "@crowdsource.you/core": "5.4.0",
+        "@crowdsource.you/contracts": "1.7.0",
+        "@crowdsource.you/core": "5.5.0",
         "@gemies/sdk": "catalog:",
         "@kaana.ai/contracts": "8.17.0",
         "@kaana.ai/sdk": "4.0.0",
@@ -29,7 +29,7 @@
         "@oxy.so/bloom-language": "3.1.0",
         "@oxy.so/contracts": "catalog:",
         "@oxy.so/core": "catalog:",
-        "@oxy.so/db": "^1.7.0",
+        "@oxy.so/db": "^1.8.0",
         "@oxy.so/federation": "^3.4.1",
         "@oxy.so/mcp": "catalog:",
         "@oxy.so/mention-contracts": "workspace:*",
@@ -148,7 +148,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@oxy.so/bloom": "catalog:",
     "@oxy.so/contracts": "catalog:",
-    "@oxy.so/core": "7.84.0",
+    "@oxy.so/core": "7.85.0",
     "@oxy.so/protocol": "catalog:",
     "@oxy.so/services": "15.4.0",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -212,8 +212,8 @@
   "catalog": {
     "@gemies/sdk": "10.14.0",
     "@oxy.so/bloom": "24.5.0",
-    "@oxy.so/contracts": "7.22.0",
-    "@oxy.so/core": "7.84.0",
+    "@oxy.so/contracts": "7.23.0",
+    "@oxy.so/core": "7.85.0",
     "@oxy.so/mcp": "1.5.1",
     "@oxy.so/protocol": "1.11.1",
     "@oxy.so/services": "15.4.0",
@@ -431,9 +431,9 @@
 
     "@clarity.surf/sdk": ["@clarity.surf/sdk@0.14.0", "", {}, "sha512-LP9CwBQ/OwCX8W9hamMEdhEK6b8HrALdhlPaCDijgzoGkD06yECZaP4h+/f+0t6QDKd/dBxAwpxISGFyPBKbWQ=="],
 
-    "@crowdsource.you/contracts": ["@crowdsource.you/contracts@1.6.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-s04YD0Nnz/Ro2KJO+SH57fiAtjDYfJ/mr5qomdYzbY3i/aJ3G2tvTDD5Q54zzzqxvFfTMbyMYjBBrOqI93cW+w=="],
+    "@crowdsource.you/contracts": ["@crowdsource.you/contracts@1.7.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-4WFEyIqLJZJfzstb4STAAsVPnVjj5Hnca6bom8TYnfeSu9UMdBSCVF1jiN4LNe0gvFg5IIUZwtTIFNZW9pD95g=="],
 
-    "@crowdsource.you/core": ["@crowdsource.you/core@5.4.0", "", { "dependencies": { "zod": "^4.6.7" }, "peerDependencies": { "@crowdsource.you/contracts": "^1.6.0", "@oxy.so/db": "^1.6.0", "drizzle-orm": "^0.45.4", "express": ">=4.18.0 <6", "postgres": "^3.4.9" }, "optionalPeers": ["@oxy.so/db", "drizzle-orm", "express", "postgres"] }, "sha512-ZVJ4OnWJOp9gLw4R68EBy4GxJOIDAEVsL+alI/vUS/nlOcacxrSiN2wrmmm8/oJ2w2WGmMSPMixcJzm35AAKbg=="],
+    "@crowdsource.you/core": ["@crowdsource.you/core@5.5.0", "", { "dependencies": { "zod": "^4.6.7" }, "peerDependencies": { "@crowdsource.you/contracts": "^1.7.0", "@oxy.so/db": "^1.8.0", "drizzle-orm": "^0.45.4", "express": ">=4.18.0 <6", "postgres": "^3.4.9" }, "optionalPeers": ["@oxy.so/db", "drizzle-orm", "express", "postgres"] }, "sha512-W4Klo9Jb4Qt1wNajv7dPZjuaVOcwZ7+E1bQ+kwUT868VXeWUu7nwEprs4ISMIsTIBFryA38bFtU9zorUsiyHhg=="],
 
     "@drizzle-team/brocli": ["@drizzle-team/brocli@0.10.2", "", {}, "sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w=="],
 
@@ -695,11 +695,11 @@
 
     "@oxy.so/bloom-language": ["@oxy.so/bloom-language@3.1.0", "", {}, "sha512-MmASpASpJvEsnXiOKV4fRjZykd9Wcsiedkz0p7cPDw5n6UuBHSe+tesb1AibYPEoEKHMaxyCvozpU8AxtDQTTg=="],
 
-    "@oxy.so/contracts": ["@oxy.so/contracts@7.22.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-9ccizjq8XLBgbdtxMCCUliMYCrA1zoHQ31uHZLyLcpulaobL9cE3vGBQyRnPMS4ioxY1nu801T8t+XvA//l0Dg=="],
+    "@oxy.so/contracts": ["@oxy.so/contracts@7.23.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-hYpY/5ZNWH/bElYOn1qnAc1EXsUwmDtbzQ9dXk2ICfJhtPB6ZHEI/u85tlYWIVBRF3iIzJywuGUBFNJqG8mDmA=="],
 
-    "@oxy.so/core": ["@oxy.so/core@7.84.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@oxy.so/contracts": "^7.22.0", "@oxy.so/protocol": "^1.11.1", "@oxy.so/telemetry": "^2.2.0", "@scure/bip39": "^2.4.0", "buffer": "^6.0.3", "express-rate-limit": "^8.7.5", "helmet": "^8.3.0", "invariant": "^2.2.4", "jwt-decode": "^4.0.0", "socket.io-client": "^4.8.4", "tldts": "^7.4.19", "zod": "^4.6.7" }, "peerDependencies": { "@aws-sdk/credential-provider-ini": ">=3.973.16 <4", "@aws-sdk/credential-provider-node": ">=3.972.83 <4", "@react-native-async-storage/async-storage": "<4.0.0", "expo-crypto": "<59.0.0", "expo-secure-store": "<59.0.0", "express": "^4.0.0 || ^5.0.0" }, "optionalPeers": ["@aws-sdk/credential-provider-ini", "@aws-sdk/credential-provider-node", "@react-native-async-storage/async-storage", "expo-crypto", "expo-secure-store", "express"] }, "sha512-AtUTqgO4t5LwudGszdbCaoGGaY7KN+gHlyt9WafMIUsb0IX3sTQ/ZcEd3scIMaE3PciyJHE+EhTiC8EvNPgxIA=="],
+    "@oxy.so/core": ["@oxy.so/core@7.85.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@oxy.so/contracts": "^7.23.0", "@oxy.so/protocol": "^1.11.1", "@oxy.so/telemetry": "^2.2.0", "@scure/bip39": "^2.4.0", "buffer": "^6.0.3", "express-rate-limit": "^8.7.5", "helmet": "^8.3.0", "invariant": "^2.2.4", "jwt-decode": "^4.0.0", "socket.io-client": "^4.8.4", "tldts": "^7.4.19", "zod": "^4.6.7" }, "peerDependencies": { "@aws-sdk/credential-provider-ini": ">=3.973.16 <4", "@aws-sdk/credential-provider-node": ">=3.972.83 <4", "@react-native-async-storage/async-storage": "<4.0.0", "expo-crypto": "<59.0.0", "expo-secure-store": "<59.0.0", "express": "^4.0.0 || ^5.0.0" }, "optionalPeers": ["@aws-sdk/credential-provider-ini", "@aws-sdk/credential-provider-node", "@react-native-async-storage/async-storage", "expo-crypto", "expo-secure-store", "express"] }, "sha512-JqDJgP2QF9IPzy9s4l8jnKyoDyKGrwzHYjpPl7sIbXn5sR9l/96bb9vng3788SKZetBZDQiWDxvS469Exw3v0Q=="],
 
-    "@oxy.so/db": ["@oxy.so/db@1.7.0", "", { "peerDependencies": { "drizzle-orm": "^0.45.2", "postgres": "^3.4.9" }, "bin": { "oxy-db-rebase-migrations": "dist/cjs/bin/rebase-migrations.js", "oxy-db-check-migration-locks": "dist/cjs/bin/check-migration-locks.js" } }, "sha512-XMIZ1zsvjvnybyjcaWVfs/T6gu4k/a0FRXTrzK28pABK/VItEFdUiL/k51GDNuGvoOvjREm0skIKdjERdAL5Mw=="],
+    "@oxy.so/db": ["@oxy.so/db@1.8.0", "", { "peerDependencies": { "drizzle-orm": "^0.45.2", "postgres": "^3.4.9 || ^4.0.0" }, "bin": { "oxy-db-rebase-migrations": "dist/cjs/bin/rebase-migrations.js", "oxy-db-check-migration-locks": "dist/cjs/bin/check-migration-locks.js" } }, "sha512-zPSDMxtQfzyMK3zpGGMmvOY2qz38mxwluSbS7bHHWxAbGn/TGGlcOeKj/CwMGq70678eq3P9+J7A9HvhkawhPw=="],
 
     "@oxy.so/doctor": ["@oxy.so/doctor@1.10.1", "", { "dependencies": { "semver": "^7.7.4" }, "bin": { "oxy-doctor": "src/cli.mjs", "oxy-doctor-i18n": "src/i18n-cli.mjs", "oxy-doctor-web-budget": "src/web-budget-cli.mjs", "oxy-emulator-preflight": "src/emulator-preflight.mjs", "oxy-doctor-expo-android": "src/expo-android.mjs" } }, "sha512-sJsq18/1zOP01hQzQeWlJpEatt9TvPbuCBw3pdm+DA/gyxAYL3ehCjq8LohOoBRQwPEHQckF0B8ewoI/NPcCEw=="],
 

@@ -93,7 +93,7 @@ beforeAll(async () => {
 beforeEach(() => {
   vi.clearAllMocks();
   mockCanView.mockResolvedValue(true);
-  byUsername.mockResolvedValue({ reputationTotal: 0 });
+  byUsername.mockResolvedValue({ ethosTotal: 0 });
   findOne.mockReturnValue({ lean: vi.fn().mockResolvedValue(null) });
 });
 
@@ -289,7 +289,7 @@ describe('profile design remote stats', () => {
 
 describe('profile design Ethos total', () => {
   it("serves Oxy's total beside the counts", async () => {
-    byUsername.mockResolvedValue({ reputationTotal: 420 });
+    byUsername.mockResolvedValue({ ethosTotal: 420 });
 
     const response = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
 
@@ -312,7 +312,7 @@ describe('profile design Ethos total', () => {
   });
 
   it('keeps it from a viewer who may not see the profile', async () => {
-    byUsername.mockResolvedValue({ reputationTotal: 420 });
+    byUsername.mockResolvedValue({ ethosTotal: 420 });
     mockCanView.mockResolvedValue(false);
 
     const response = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
@@ -342,7 +342,7 @@ describe('GET /profile/design/:userId for an erased account (OxyHQ/Mention#1169)
       username: null,
     });
 
-    byUsername.mockResolvedValue({ reputationTotal: 420 });
+    byUsername.mockResolvedValue({ ethosTotal: 420 });
     const erased = await request(app).get(`/profile/design/${ERASED}`).expect(404);
     expect(JSON.stringify(erased.body)).not.toContain('420');
     await request(app).get(`/profile/design/${AUTHOR}`).expect(200);

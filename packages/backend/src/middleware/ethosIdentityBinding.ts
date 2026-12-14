@@ -15,12 +15,12 @@ const MAX_REMEMBERED_PEOPLE = 50_000;
 type BindIdentity = (userAccessToken: string) => Promise<void>;
 
 const bindWithCrowdSource: BindIdentity = async (userAccessToken) => {
-  await getCrowdSourceClient()?.reputation.bindIdentity(userAccessToken);
+  await getCrowdSourceClient()?.ethos.bindIdentity(userAccessToken);
 };
 
 /**
  * Proves to CrowdSource that a signed-in person uses Mention
- * (`client.reputation.bindIdentity`). No Ethos deduction can follow from
+ * (`client.ethos.bindIdentity`). No Ethos deduction can follow from
  * anything that happened before this proof.
  *
  * It travels as the person: the SDK sends their own verified bearer to that one
