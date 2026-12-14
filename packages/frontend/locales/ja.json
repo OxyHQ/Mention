@@ -2209,10 +2209,6 @@
         "subtitle": "このフィードはあなたのアカウント向けにパーソナライズされています。"
       }
     },
-    "discoverNew": {
-      "title": "新しいフィードを見つける"
-    },
-    "searchPlaceholder": "フィードを検索",
     "yourFeeds": {
       "title": "あなたのフィード"
     },

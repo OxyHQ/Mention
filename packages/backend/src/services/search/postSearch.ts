@@ -59,6 +59,7 @@ import { postContentVariants } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
 import { chronoOrderBy } from '../../mtn/feed/CursorBuilder';
 import { config } from '../../config';
+import { relevantSearchResults } from './relevance';
 import { normalizeTsQuery } from './normalizeTsQuery';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -70,11 +71,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  */
 export const POST_SEARCH_WINDOWS_MS: readonly number[] = [DAY_MS, 7 * DAY_MS, 30 * DAY_MS];
 
-// Text with media can still be short of a full page after a week. The
+// Media, previews and larger pages can still be short of a full page after a week. The
 // previous 23-day jump then hit the statement timeout in production, even
 // when only days eight through ten were needed. Keep the two common windows
 // and bound each remaining slice of the month to at most six days.
-const MEDIA_WINDOWS_MS = [1, 7, 12, 18, 24, 30].map((days) => days * DAY_MS);
+const SHORT_WINDOWS_MS = [1, 7, 12, 18, 24, 30].map((days) => days * DAY_MS);
 
 /** A `[from, until)` span of `created_at`; an absent end is unbounded. */
 export interface PostSearchWindow {
@@ -87,8 +88,8 @@ export interface PostSearchWindow {
  * `created_at`, or now. They partition time: each window's `from` is the next
  * one's `until`.
  */
-export function postSearchWindows(newest: Date, requiresMedia = false): PostSearchWindow[] {
-  const spans = requiresMedia ? MEDIA_WINDOWS_MS : POST_SEARCH_WINDOWS_MS;
+export function postSearchWindows(newest: Date, smallWindows = false): PostSearchWindow[] {
+  const spans = smallWindows ? SHORT_WINDOWS_MS : POST_SEARCH_WINDOWS_MS;
   const bounds = spans.map((span) => new Date(newest.getTime() - span));
   return [
     { from: bounds[0] },
@@ -236,6 +237,8 @@ export function mediaSearchWindowQuery(
 export interface PostSearchText {
   query: string;
   requiresMedia?: boolean;
+  /** A non-paging preview of a known subject. */
+  topicPreview?: boolean;
   /** A recheck on each candidate rendition beside the text match (`postSearchText`: a cashtag's). */
   match?: SQL;
   /**
@@ -264,21 +267,59 @@ export async function findPostSearchPage(
       return findPostRecords(where, { orderBy: chronoOrderBy(), limit }, tx);
     }
 
+    // Look further only within windows we already need. Never open an
+    // older window merely to fill the shortlist, or hydrate extra posts.
+    const smallWindows = text.requiresMedia || text.topicPreview || limit > 20;
     const windowQuery = text.requiresMedia ? mediaSearchWindowQuery : postSearchWindowQuery;
     const ids: string[] = [];
-    for (const window of postSearchWindows(text.newest ?? new Date(), text.requiresMedia)) {
-      const page = await windowQuery(
-        tx,
-        where,
-        parsedQuery,
-        window,
-        limit - ids.length,
-        text.match,
-      );
+    for (const [index, window] of postSearchWindows(
+      text.newest ?? new Date(),
+      smallWindows,
+    ).entries()) {
+      const pool = text.topicPreview && index < 2 ? limit * 3 : limit;
+      const page = await windowQuery(tx, where, parsedQuery, window, pool - ids.length, text.match);
       ids.push(...page.map((row) => row.id));
       if (ids.length >= limit) break;
     }
     if (ids.length === 0) return [];
+    if (text.topicPreview && ids.length > limit) {
+      // Read only the fields needed to compare the primary renditions.
+      // No profile resolution, attachments, translations or viewer state.
+      const rows = await tx
+        .select({
+          id: posts.id,
+          author: posts.oxyUserId,
+          title: posts.contentTitle,
+          tags: posts.hashtags,
+          reply: posts.isReply,
+          body: sql<string | null>`left(${postContentVariants.body}, 1200)`,
+        })
+        .from(posts)
+        .leftJoin(
+          postContentVariants,
+          and(eq(postContentVariants.postId, posts.id), eq(postContentVariants.position, 0)),
+        )
+        .where(inArray(posts.id, ids))
+        .orderBy(...chronoOrderBy());
+      const shortlist = relevantSearchResults(
+        rows.map((row) => ({
+          id: row.id,
+          user: { id: row.author ?? undefined },
+          content: { text: row.body ?? '', title: row.title ?? undefined },
+          metadata: { hashtags: row.tags ?? [] },
+          replyContext: row.reply,
+        })),
+        { textQuery: text.query },
+      );
+      return findPostRecords(
+        inArray(
+          posts.id,
+          shortlist.slice(0, limit).map((row) => row.id),
+        ),
+        { orderBy: chronoOrderBy() },
+        tx,
+      );
+    }
     return findPostRecords(inArray(posts.id, ids), { orderBy: chronoOrderBy() }, tx);
   });
 }

@@ -423,6 +423,19 @@ design is withheld withholds both. ActivityPub's actor `image` is the light bann
 
 ## Search and statistics
 
+### `GET /search?type=posts&preview=true`
+
+The signed-in All tab requests up to five posts. This relevance preview has
+no cursor and always returns `hasMore: false`. Open the Posts tab with a
+fresh query to paginate. The server ignores preview mode with a cursor or
+an explicit date or views sort.
+
+For a plain topic query, the preview can compare up to 60 text matches in
+the time windows it already reads. It hydrates at most 20 posts and applies
+the viewer's read, sensitivity and mute rules before ranking the visible
+results. Near copies move down the page. A regular paged search retains
+every readable result and its original chronological page boundary.
+
 ### `GET /search/overview`
 
 One request for the search screen's whole overview, replacing four of the seven

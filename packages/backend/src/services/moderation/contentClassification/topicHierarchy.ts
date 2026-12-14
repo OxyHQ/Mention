@@ -536,6 +536,17 @@ export const SUBTOPICS = [
   terms: readonly string[];
 }[];
 
+/** Only spelling variants of a reviewed label. Related terms such as
+ * telescope can support a classification but never identify the same trend.
+ * Keep ñ distinct and never apply accent folding to arbitrary prose. */
+export function topicLabelVariants(label: string): string[] {
+  const plain = label
+    .normalize('NFD')
+    .replace(/\u0301/gu, '')
+    .normalize('NFC');
+  return [...new Set([label, plain, label.replace(/[ -]/g, ''), plain.replace(/[ -]/g, '')])];
+}
+
 export function spanishTopicLabel(item: (typeof SUBTOPICS)[number]): string {
   return 'displayEs' in item ? item.displayEs : item.es;
 }

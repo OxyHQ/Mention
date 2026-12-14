@@ -2209,10 +2209,6 @@
         "subtitle": "This feed is personalized to your account."
       }
     },
-    "discoverNew": {
-      "title": "Discover New Feeds"
-    },
-    "searchPlaceholder": "Search feeds",
     "yourFeeds": {
       "title": "Your Feeds"
     },

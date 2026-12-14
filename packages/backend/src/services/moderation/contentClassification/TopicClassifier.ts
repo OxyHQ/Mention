@@ -8,7 +8,7 @@
  */
 
 import { KEYWORD_TOPIC_RULES, isTopicSlug, type TopicSlug } from './taxonomy';
-import { SUBTOPICS, withParentTopics } from './topicHierarchy';
+import { SUBTOPICS, topicLabelVariants, withParentTopics } from './topicHierarchy';
 import { ownText } from '../../quality/postShape';
 import { escapeRegExp } from '@oxy.so/utils/text';
 
@@ -55,11 +55,17 @@ const childrenByTag = new Map<string, TopicSlug>();
 // A short display label can stand alone or be a tag without being a prose keyword.
 const standaloneLabels = new Map<string, TopicSlug>();
 for (const child of SUBTOPICS) {
+  for (const label of [child.en, child.es]) {
+    for (const spelling of topicLabelVariants(label)) {
+      childrenByTag.set(spelling.toLowerCase(), child.slug);
+      standaloneLabels.set(spelling.toUpperCase(), child.slug);
+    }
+  }
   if ('displayEs' in child) {
     standaloneLabels.set(child.displayEs.toUpperCase(), child.slug);
     childrenByTag.set(child.displayEs.toLowerCase().replace(/[- ]/g, ''), child.slug);
   }
-  for (const term of [child.en, child.es, ...child.terms])
+  for (const term of child.terms)
     childrenByTag.set(term.toLowerCase().replace(/[- ]/g, ''), child.slug);
 }
 
@@ -109,7 +115,11 @@ export class RuleBasedTopicClassifier implements TopicClassifier {
     }
 
     const prose = withoutIncidentalScience(
-      ownText(input.text).normalize('NFC').replace(TENNIS_SHOES, ' '),
+      ownText(input.text)
+        .normalize('NFC')
+        .replace(TENNIS_SHOES, ' ')
+        // A prescription alone is not a recipe. Preserve any other culinary evidence.
+        .replace(/\brecetas? (?:médicas?|electrónicas?|de medicamentos|de farmacia)\b/giu, ' '),
     );
     if (prose) {
       const candidates = new Set(unindexed);

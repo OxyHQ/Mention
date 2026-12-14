@@ -2,6 +2,7 @@
 // no gap before a missing part and no slot for a cover it lacks takes room at its bottom.
 
 import Post
+import MentionTypes
 
 func kinds(_ link: ItemLink) -> [String] { linkCardLines(link).map { $0.kind } }
 
@@ -54,4 +55,16 @@ test("link card: a long title is one title line, whatever its length; a byline c
   )
   #expect(kinds(long) == ["site", "title", "description", "author"])
   #expect(linkCardLines(long)[1].text == long.title)
+}
+
+test("pending link matches its redirected URL and keeps other links intact") {
+  let document = Document(id: "article", canonicalUrl: "https://example.com/story",
+    requestedUrl: mentionCard.url, title: "A story", type: "article", status: "indexed",
+    authors: [], evidence: [:])
+  let updated = refreshedLink(mentionCard, [document])
+  #expect(updated.title == "A story")
+  #expect(updated.url == mentionCard.url)
+  #expect(refreshedLink(mentionCard, []) == mentionCard)
+  #expect(refreshedLink(updated, [Document(id: "other", canonicalUrl: "https://example.com/other",
+    type: "page", status: "indexed", authors: [], evidence: [:])]) == updated)
 }

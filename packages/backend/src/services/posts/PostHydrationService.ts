@@ -373,7 +373,7 @@ export class PostHydrationService {
       buildPollMap(postsForHydration, viewerContext.viewerId),
       buildAuthorPrivacyMap(postsForHydration, viewerContext),
       options.includeLinkMetadata !== false
-        ? buildClarityDocumentMap(postsForHydration, resolvedMap)
+        ? buildClarityDocumentMap(postsForHydration, resolvedMap, options.visibleLinkCards)
         : Promise.resolve<ClarityDocumentMap>({ documents: new Map(), pending: new Set() }),
       buildOrphanFederatedAuthorMap(postsForHydration),
       // `undefined` (not an empty Map) when the caller did not ask, so a post
