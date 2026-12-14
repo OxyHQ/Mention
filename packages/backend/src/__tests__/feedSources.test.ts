@@ -337,6 +337,45 @@ describe('the topic source', () => {
     expect(idsOf(gathered)).toEqual([viaRefs.id, viaSlug.id]);
   });
 
+  it('includes children when reading a subject without expanding a child into siblings', async () => {
+    const child = await create({
+      createdAt: at(0),
+      postClassification: { topics: ['astronomy'], languages: ['es'] },
+    });
+    const sibling = await create({
+      createdAt: at(-1000),
+      postClassification: { topics: [], topicRefs: [{ name: 'biology' }], languages: ['es'] },
+    });
+    const read = async (slug: string) =>
+      idsOf(await topicSource.gather({ viewerBaseLanguages: ['es'] }, { slug }, 30)).filter(
+        (i) => i === child.id || i === sibling.id,
+      );
+    expect(await read('science')).toEqual([child.id, sibling.id]);
+    expect(await read('astronomy')).toEqual([child.id]);
+  });
+
+  it('keeps topic pages readable, including translations and sparse historical matches', async () => {
+    const slug = 'topic-language-scope';
+    const make = async (language: string, n: number) =>
+      create({
+        createdAt: at(-n * 1000),
+        postClassification: { topics: [slug], languages: [language] },
+      });
+    const en = await make('en', 0);
+    const es = await make('es', 1);
+    const translated = await make('fr', 2);
+    await db
+      .update(posts)
+      .set({ translatedLanguages: ['es'] })
+      .where(eq(posts.id, translated.id));
+    const read = async (lang: string, cap: number) =>
+      idsOf(await topicSource.gather({ viewerBaseLanguages: [lang] }, { slug }, cap));
+    expect(await read('es', 1)).toEqual([es.id]);
+    expect(await read('es', 8)).toEqual([es.id, translated.id]);
+    expect(await read('en', 8)).toEqual([en.id]);
+    expect(await read('ja', 8)).toEqual([]);
+  });
+
   it('reaches a historically common topic after a full recent window with no hits', async () => {
     const slug = 'feedsrc-history';
     // Just beyond the 4096 recent rows with enough older matches to

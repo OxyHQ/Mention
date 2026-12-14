@@ -365,3 +365,27 @@ export function withParentTopics(names: readonly string[]): string[] {
   }
   return [...result];
 }
+
+// Older classifications can carry only the child or a snake_case name.
+// Resolve aliases before the indexed query, never on every row in Postgres.
+export function topicCoverage(topic: string, hidden: ReadonlySet<string> = new Set()): string[] {
+  const parent = bySlug.get(topic)?.parent;
+  if (hidden.has(topic) || (parent && hidden.has(parent))) return [];
+  const terms = new Set([topic]);
+  for (const child of SUBTOPICS) {
+    if ((child.parent === topic || child.slug === topic) && !hidden.has(child.slug)) {
+      terms.add(child.slug);
+      terms.add(child.slug.replaceAll('-', '_'));
+    }
+  }
+  if (terms.has('ai')) {
+    terms.add('machine_learning');
+    terms.add('artificial_intelligence');
+  }
+  if (terms.has('tv')) terms.add('television');
+  return [...terms].filter((t) => !hidden.has(t));
+}
+
+export function expandSubjects(names: readonly string[]): string[] {
+  return [...new Set(names.flatMap((name) => topicCoverage(name)))];
+}

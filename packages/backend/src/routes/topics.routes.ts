@@ -1,3 +1,5 @@
+import { LocalTtlCache } from '../utils/localTtlCache';
+import { isTopicSlug } from '../services/moderation/contentClassification/taxonomy';
 import { resolvePageLimit, resolvePageOffset } from '@oxy.so/utils/paging';
 import { Router, type Request, type Response } from 'express';
 import { topicSuggestions } from '../services/topics/topicSuggestions';
@@ -86,6 +88,13 @@ router.get('/search', async (req: Request, res: Response) => {
   }
 });
 
+// Public catalogue only. Concurrent picker requests share one call.
+// Never cache a viewer, a follow relationship or an upstream failure.
+const relatedCache = new LocalTtlCache<Awaited<ReturnType<typeof topicService.getRelated>>>({
+  maxEntries: 256,
+  ttlMs: 120000,
+});
+
 /**
  * GET /api/topics/:slug/related
  * The topics Oxy's shared catalogue has learned are related to this one, for the
@@ -96,7 +105,15 @@ router.get('/:slug/related', async (req: Request, res: Response) => {
     const limit = resolvePageLimit(req.query.limit, { fallback: 20, max: 50 });
     const locale = queryString(req.query.locale);
     const slug = String(req.params.slug);
-    const learned = await topicService.getRelated(slug, limit, locale);
+    const learned = await relatedCache
+      .getOrLoad(JSON.stringify([slug, limit, locale]), () =>
+        topicService.getRelated(slug, limit, locale),
+      )
+      .catch((error) => {
+        if (!isTopicSlug(slug)) throw error;
+        res.set('Cache-Control', 'no-store');
+        return [];
+      });
     res.json({ related: topicSuggestions(slug, learned, limit, locale) });
   } catch (error) {
     if ((error as { status?: unknown } | null)?.status === 404) {

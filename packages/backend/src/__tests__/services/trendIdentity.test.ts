@@ -1,3 +1,4 @@
+import { diverseTrends, type SerializedTrend } from '../../services/trending/trendRow';
 import { describe, expect, it } from 'bun:test';
 import { groupRowsByPresentedName } from '../../services/trending/trendIdentity';
 
@@ -20,4 +21,18 @@ describe('groupRowsByPresentedName — one name, one row', () => {
       ]),
     ).toEqual([]);
   });
+});
+
+it('deduplicates localized subjects and makes room for another category before filling', () => {
+  const row = (name: string, category = 'politics', conceptId?: string) =>
+    ({ name, category, conceptId }) as SerializedTrend;
+  const rows = [
+    row('One', 'politics', 'a'),
+    row('uno', 'politics', 'a'),
+    row('ONE'),
+    row('two'),
+    row('three'),
+    row('sky', 'science'),
+  ];
+  expect(diverseTrends(rows, 4).map((t) => t.name)).toEqual(['One', 'two', 'sky', 'three']);
 });

@@ -85,7 +85,9 @@ import { escapeRegExp } from '@oxy.so/utils/text';
  * stayed filed under Science after the fix that would have written `other`,
  * because its run had started first and its label was reused verbatim.
  */
-export const TREND_LABEL_VERSION = 6;
+// v7 keeps the original subject for acronyms and recognises the
+// application taxonomy when labelling related concepts.
+export const TREND_LABEL_VERSION = 7;
 
 /** What a trend is shown as. */
 export interface TrendLabel {
@@ -169,6 +171,14 @@ const NAME_EXPANSION_DOMINANCE = 2;
  */
 const TOPIC_SLUG_TO_CATEGORY: Readonly<Record<string, TrendCategory>> = {
   news: 'news',
+  journalism: 'news',
+  dev: 'tech',
+  nature: 'science',
+  movies: 'pop-culture',
+  tv: 'pop-culture',
+  books: 'pop-culture',
+  comics: 'pop-culture',
+  comedy: 'pop-culture',
   politics: 'politics',
   sports: 'sports',
   gaming: 'video-games',
@@ -257,7 +267,11 @@ export function deriveTrendLabel(input: TrendLabelInput): TrendLabel {
   const phrasesByPost = excerpts.map((excerpt) => collectTrendPhraseEntries(excerpt));
 
   // What is the STORY: a phrase most posts share that is not the term restated.
-  const phrase = findDefiningPhrase(term, phrasesByPost);
+  const surface = presentableSurfaceForm(term, excerpts);
+  // A repeated name in news about a city or organization is not
+  // automatically the expansion of its acronym.
+  const acronym = surface && /^[A-Z]{2,5}$/.test(surface);
+  const phrase = acronym ? null : findDefiningPhrase(term, phrasesByPost);
   const subject = phrase ?? term;
   // …and then the other question: is the subject the short form of a name the
   // posts write out in full? `trump` is the term people type; `Donald Trump` is
@@ -266,7 +280,7 @@ export function deriveTrendLabel(input: TrendLabelInput): TrendLabel {
   // The story comes FIRST and that order is load-bearing. If posts on `orioles`
   // say both `Baltimore Orioles` (4 of 12) and `Dean Kremer` (7 of 12), the
   // story is Dean Kremer, and a majority beats a quarter.
-  const named = findNameExpansion(subject, phrasesByPost) ?? subject;
+  const named = acronym ? term : (findNameExpansion(subject, phrasesByPost) ?? subject);
   const name = presentableSurfaceForm(named, excerpts) ?? titleCase(named);
 
   return {
@@ -499,6 +513,10 @@ function surfaceForm(phrase: string, excerpts: readonly string[]): string | null
  * inside it can never disagree about what they are about, and the taxonomy has
  * exactly one place to evolve.
  */
+export function categoryOfConcept(topic: string | undefined): TrendCategory | undefined {
+  return topic ? TOPIC_SLUG_TO_CATEGORY[topic] : undefined;
+}
+
 function deriveCategory(term: string, excerpts: readonly string[]): TrendCategory {
   // The TERM's own mapping wins outright when it has one. It is the single most
   // on-topic token available — a trend on `esports` should not be categorised

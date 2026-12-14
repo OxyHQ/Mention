@@ -1,3 +1,4 @@
+import { usesReaderInterests } from './recommendation/interests';
 import type { MixKey } from './recommendation/windowMix';
 import { MtnConfig } from '@mention/shared-types';
 import { DEFAULT_RANKING_VERSION, rankingVersionFor } from './CursorBuilder';
@@ -85,8 +86,7 @@ export function rankedSessionBinding(
         limit,
         viewer: ctx.currentUserId ?? null,
         settings: ctx.feedSettings,
-        interests:
-          definition.id === 'for_you' || definition.id === 'explore' ? ctx.interestTags : undefined,
+        interests: usesReaderInterests(definition.id) ? ctx.interestTags : undefined,
         tuning: ctx.feedTuning,
         video: ctx.videoFilters,
         languages: ctx.viewerBaseLanguages,

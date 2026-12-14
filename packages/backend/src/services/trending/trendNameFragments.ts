@@ -39,7 +39,11 @@ export interface NameFragmentRelation {
   container: string;
 }
 
-const tokensOf = (term: string): string[] => term.split(' ');
+const tokensOf = (term: string): string[] =>
+  term
+    .normalize('NFC')
+    .toLowerCase()
+    .split(/[ _-]+/u);
 
 /** Whether `fragment`'s words appear, in order and adjacent, inside `container`'s. */
 function isRunOf(fragment: readonly string[], container: readonly string[]): boolean {
@@ -64,14 +68,6 @@ export function findNameFragmentRelations(
   if (!config.enabled) return [];
 
   const volumeOf = new Map(candidates.map((candidate) => [candidate.term, candidate.volume]));
-  const byFirstWord = new Map<string, string[]>();
-  for (const { term } of candidates) {
-    const first = tokensOf(term)[0];
-    const list = byFirstWord.get(first);
-    if (list) list.push(term);
-    else byFirstWord.set(first, [term]);
-  }
-
   // A fragment can start at any word of its container, so the containers are
   // indexed by EVERY word they hold and a fragment is looked up by its first.
   const containersByWord = new Map<string, string[]>();
@@ -92,7 +88,18 @@ export function findNameFragmentRelations(
       if (container === fragment) continue;
       if (!isRunOf(fragmentWords, tokensOf(container))) continue;
       const containerVolume = volumeOf.get(container) ?? 0;
-      if (containerVolume > 0 && volume <= containerVolume * config.maxVolumeRatio) {
+      // A distinctive surname may have just crossed the normal size
+      // threshold. Only consider that wider band for a two-word name,
+      // and require much stronger shared-post evidence below.
+      const extended =
+        fragmentWords.length === 1 &&
+        fragmentWords[0].length >= 6 &&
+        tokensOf(container).length === 2 &&
+        tokensOf(container)[1] === fragmentWords[0];
+      if (
+        containerVolume > 0 &&
+        volume <= containerVolume * config.maxVolumeRatio * (extended ? 2 : 1)
+      ) {
         relations.push({ fragment, container });
       }
     }
@@ -137,6 +144,11 @@ export function buildNameFragmentPairs(
     const containerVolume = volumeOf.get(winner.container) ?? 0;
     if (winner.posts < config.minSharedPosts || containerVolume <= 0) continue;
     if (winner.posts / containerVolume < config.minContainerShare) continue;
+    if (
+      (volumeOf.get(fragment) ?? 0) > containerVolume * config.maxVolumeRatio &&
+      (winner.posts < 3 || winner.posts / containerVolume < 0.6)
+    )
+      continue;
     if (runnerUp && winner.posts < runnerUp.posts * config.ambiguityRatio) continue;
     pairs.push({ a: fragment, b: winner.container, posts: winner.posts, reason: 'name-fragment' });
   }

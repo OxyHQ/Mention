@@ -307,19 +307,44 @@ export async function aggregateTermCandidates(now: Date): Promise<TermCandidateR
   // a symbol with a page of its own, and its row is drawn through the registry,
   // so it stays its own row under its own term.
   const clusterable = solo.filter((candidate) => !isCashtagTrendTerm(candidate.measurement.term));
-  const pairs = await loadTermPairs(
+  // The graph and name fragments need the very same distinct-post
+  // counts. Keep the lower floor only for related names in the HAVING
+  // clause. Avoid a second corpus scan and keep weak pairs off the graph.
+  const nodes = clusterable.map(({ measurement }) => ({
+    term: measurement.term,
+    volume: measurement.volume,
+  }));
+  const fragments = MtnConfig.trending.nameFragments;
+  const relations = findNameFragmentRelations(nodes, fragments);
+  const related = relations.length
+    ? sql`count(*) >= ${fragments.minSharedPosts} and
+    (string_to_array(pair_b.term,' ') @> string_to_array(pair_a.term,' ')
+    or string_to_array(pair_a.term,' ') @> string_to_array(pair_b.term,' '))`
+    : undefined;
+  const measured = await loadTermPairs(
     windowMatch,
-    clusterable.map((candidate) => candidate.measurement.term),
+    nodes.map((n) => n.term),
+    undefined,
+    clustering.minPairPosts,
+    related,
   );
+  const pairs = measured.filter((pair) => pair.posts >= clustering.minPairPosts);
+  const shared = new Map<string, number>();
+  for (const pair of measured) {
+    shared.set(relationKey(pair.a, pair.b), pair.posts);
+    shared.set(relationKey(pair.b, pair.a), pair.posts);
+  }
   const conceptPairs = [
     ...buildConceptPairs(clusterable),
-    ...(await loadNameFragmentPairs(windowMatch, clusterable)),
+    ...buildNameFragmentPairs(
+      relations,
+      shared,
+      new Map(nodes.map((n) => [n.term, n.volume])),
+      fragments,
+    ),
   ];
   const { clusters, linkedPairs, refusedForSize, refusedForCoherence } = clusterTrendTerms(
-    clusterable.map((candidate) => ({
-      term: candidate.measurement.term,
-      volume: candidate.measurement.volume,
-    })),
+    nodes,
     [...pairs, ...conceptPairs],
     clustering,
   );
@@ -748,7 +773,7 @@ async function loadTermPairs(
   terms: readonly string[],
   termsSql: SQL = trendCandidateUnionSql(),
   minPairPosts: number = MtnConfig.trending.clustering.minPairPosts,
-  pairPredicate: SQL = sql`true`,
+  additionalPairs?: SQL,
 ): Promise<TrendTermPair[]> {
   if (terms.length < 2) return [];
 
@@ -785,70 +810,21 @@ async function loadTermPairs(
         // itself. A post carrying fewer than two of the terms produces no
         // row at all, so there is nothing to pre-filter.
         .innerJoin(postTerms('pair_a'), sql`true`)
-        .innerJoin(postTerms('pair_b'), sql`pair_b.term > pair_a.term and ${pairPredicate}`)
+        .innerJoin(postTerms('pair_b'), sql`pair_b.term > pair_a.term`)
         .where(windowMatch)
         .groupBy(sql`pair_a.term, pair_b.term`)
         // Applied here rather than in memory so the long tail of pairs that met
         // once never leaves the database.
-        .having(sql`count(*) >= ${minPairPosts}`),
+        .having(
+          additionalPairs
+            ? sql`count(*) >= ${minPairPosts} or (${additionalPairs})`
+            : sql`count(*) >= ${minPairPosts}`,
+        ),
     );
 
     return rows.map((row) => ({ a: row.a, b: row.b, posts: row.posts }));
   } catch (error) {
     logger.warn('[Trending] Co-occurrence lookup failed; terms report individually', { error });
-    return [];
-  }
-}
-
-/**
- * Links that join a short form to the fuller name it belongs to (see
- * {@link ./trendNameFragments}). Fail-soft, like every other pass: without them
- * names simply group by co-occurrence and synchrony alone.
- *
- * The shared-post counts come from ONE targeted query: the pair self-join is
- * restricted, in SQL, to pairs where one term's words are held by the other's,
- * so its output follows the number of related pairs and not the vocabulary.
- */
-async function loadNameFragmentPairs(
-  windowMatch: SQL,
-  solo: readonly TermCandidate[],
-): Promise<TrendTermPair[]> {
-  const config = MtnConfig.trending.nameFragments;
-  const candidates = solo.map(({ measurement }) => ({
-    term: measurement.term,
-    volume: measurement.volume,
-  }));
-  const relations = findNameFragmentRelations(candidates, config);
-  if (relations.length === 0) return [];
-
-  try {
-    const involved = [...new Set(relations.flatMap((r) => [r.fragment, r.container]))];
-    // Word containment is a necessary condition, so it is a cheap pre-filter;
-    // the exact contiguous-run test already happened in `relations`.
-    const rows = await loadTermPairs(
-      windowMatch,
-      involved,
-      trendCandidateUnionSql(),
-      config.minSharedPosts,
-      sql`(string_to_array(pair_b.term, ' ') @> string_to_array(pair_a.term, ' ')
-        or string_to_array(pair_a.term, ' ') @> string_to_array(pair_b.term, ' '))`,
-    );
-    const shared = new Map(
-      rows.flatMap((row) => [
-        [relationKey(row.a, row.b), row.posts] as const,
-        [relationKey(row.b, row.a), row.posts] as const,
-      ]),
-    );
-    return buildNameFragmentPairs(
-      relations,
-      shared,
-      new Map(candidates.map((candidate) => [candidate.term, candidate.volume])),
-      config,
-    );
-  } catch (error) {
-    logger.warn('[Trending] Name-fragment lookup failed; fragments group by co-occurrence only', {
-      error,
-    });
     return [];
   }
 }

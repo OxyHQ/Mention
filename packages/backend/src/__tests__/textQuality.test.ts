@@ -1,6 +1,10 @@
 import { expect, it } from 'bun:test';
 import { computeDeterministicScores } from '../services/moderation/contentClassification/spamQuality';
-import { textWeight, textHistoryWeight } from '../services/quality/textQuality';
+import {
+  noisyRecommendation,
+  textWeight,
+  textHistoryWeight,
+} from '../services/quality/textQuality';
 const weight = (body: string) =>
   textWeight({ body, structured: false, hasImage: false, hasVideo: false });
 it('keeps ordinary links, accents and multilingual prose while discounting repetition and flooding', () => {
@@ -38,4 +42,20 @@ it('distinguishes a disguised destination from a profile path without opening an
   expect(computeDeterministicScores(masked, 0).spam).toBeGreaterThan(
     computeDeterministicScores(normal, 0).spam,
   );
+});
+
+it('distinguishes floods in video captions from ordinary emoji, code and multilingual captions', () => {
+  const noise = (body: string) =>
+    noisyRecommendation({ body, structured: false, hasImage: false, hasVideo: true });
+  expect(noise('😹😹😹😹😹🎂🎂🎂')).toBe(true);
+  expect(noise('CLICK '.repeat(11))).toBe(true);
+  expect(noise('https://example.com@other.example.org')).toBe(true);
+  for (const body of [
+    '',
+    '🎂🎂🎂',
+    '¡Feliz cumpleaños! 🎂🎂🎂🎂🎂🎂🎂🎂',
+    '今天的风景真美',
+    '~~~\n' + 'repeat '.repeat(11),
+  ])
+    expect(noise(body)).toBe(false);
 });

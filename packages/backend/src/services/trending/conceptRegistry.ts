@@ -7,6 +7,7 @@
  * an unknown term simply remains unresolved.
  */
 
+import { SUBTOPICS } from '../moderation/contentClassification/topicHierarchy';
 export type TrendConceptKind = 'topic' | 'entity' | 'organization' | 'place' | 'product';
 
 export interface TrendConceptDefinition {
@@ -17,7 +18,58 @@ export interface TrendConceptDefinition {
   topic?: string;
 }
 
+// Only the bilingual names are identities. Related terms (a telescope
+// and astronomy, for example) are evidence of interest, never synonyms.
 const DEFINITIONS: readonly TrendConceptDefinition[] = [
+  ...SUBTOPICS.map(({ slug, en, es, parent }) => ({
+    id: 'topic:' + slug,
+    kind: 'topic' as const,
+    labels: { en, es },
+    aliases: { en: [en], es: [es] },
+    topic: parent,
+  })),
+  {
+    id: 'organization:european-union',
+    kind: 'organization',
+    labels: { en: 'European Union', es: 'Unión Europea' },
+    aliases: { en: ['european union'], es: ['unión europea', 'union europea'] },
+    topic: 'politics',
+  },
+  {
+    id: 'organization:united-nations',
+    kind: 'organization',
+    labels: { en: 'United Nations', es: 'Naciones Unidas' },
+    aliases: { en: ['united nations'], es: ['naciones unidas', 'onu'] },
+    topic: 'politics',
+  },
+  {
+    id: 'organization:nato',
+    kind: 'organization',
+    labels: { en: 'NATO', es: 'OTAN' },
+    aliases: { en: ['nato'], es: ['otan'] },
+    topic: 'politics',
+  },
+  {
+    id: 'place:new-york-city',
+    kind: 'place',
+    labels: { en: 'New York City', es: 'Nueva York' },
+    aliases: { und: ['nyc'], en: ['new york city'], es: ['nueva york'] },
+  },
+  {
+    id: 'organization:new-york-times',
+    kind: 'organization',
+    labels: { und: 'The New York Times' },
+    aliases: { und: ['nyt', 'new york times', 'the new york times'] },
+    topic: 'journalism',
+  },
+  {
+    id: 'topic:climate-change',
+    kind: 'topic',
+    labels: { en: 'Climate change', es: 'Cambio climático' },
+    aliases: { en: ['climate change'], es: ['cambio climático', 'cambio climatico'] },
+    topic: 'science',
+  },
+
   {
     id: 'entity:donald-trump',
     kind: 'entity',
@@ -74,7 +126,11 @@ const DEFINITIONS: readonly TrendConceptDefinition[] = [
 ];
 
 const normalize = (value: string): string =>
-  value.trim().toLocaleLowerCase().replace(/[-_]+/g, ' ');
+  value
+    .normalize('NFC')
+    .trim()
+    .toLowerCase()
+    .replace(/[ _-]+/g, ' ');
 
 const aliasIndex = new Map<string, TrendConceptDefinition>();
 for (const definition of DEFINITIONS) {
@@ -90,7 +146,7 @@ export function resolveTrendConcept(
 ): TrendConceptDefinition | undefined {
   const normalized = normalize(term);
   for (const language of languages) {
-    const match = aliasIndex.get(`${language.toLowerCase()}\u0000${normalized}`);
+    const match = aliasIndex.get(`${language.toLowerCase().split('-')[0]}\u0000${normalized}`);
     if (match) return match;
   }
   return aliasIndex.get(`und\u0000${normalized}`);

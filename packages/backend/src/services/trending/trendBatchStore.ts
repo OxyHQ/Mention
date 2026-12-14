@@ -13,6 +13,7 @@ import { MtnConfig } from '@mention/shared-types';
 import { getDb } from '../../db/postgres';
 import { TRENDING_RETENTION_SECONDS, trendBatches, trending } from '../../db/schema/discovery';
 import { logger } from '../../utils/logger';
+import { TREND_LABEL_VERSION } from './trendLabeling';
 import type { TrendItem } from './trendItems';
 import type { TrendingKind } from './trendRow';
 import { saveStoryMemberships } from './storyMembership';
@@ -85,6 +86,7 @@ export async function saveTrendingBatch(
     // fact the absent field already states.
     ...(item.terms.length > 1 ? { terms: item.terms } : {}),
     displayName: item.displayName,
+    labelVersion: TREND_LABEL_VERSION,
     category: item.category,
     description: item.description,
     score: item.score,

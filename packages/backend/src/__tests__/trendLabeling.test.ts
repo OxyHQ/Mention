@@ -377,6 +377,7 @@ describe('TREND_LABEL_VERSION guards the labels it stamps', () => {
    * there, in the same file, failing too.
    */
   const CASES: ReadonlyArray<[string, string[], string, string]> = [
+    ['nyc', ['Jie Cai in NYC', 'NYC welcomes Jie Cai', 'Jie Cai reports from NYC'], 'NYC', 'other'],
     ['orioles', ['the orioles won again', 'orioles bullpen is set'], 'Orioles', 'other'],
     [
       'senate',
@@ -408,8 +409,8 @@ describe('TREND_LABEL_VERSION guards the labels it stamps', () => {
     expect(label.category).toBe(category);
   });
 
-  it('is at v6 — bump it in the same change that alters the table above', () => {
-    expect(TREND_LABEL_VERSION).toBe(6);
+  it('is at v7 — bump it in the same change that alters the table above', () => {
+    expect(TREND_LABEL_VERSION).toBe(7);
   });
 });
 

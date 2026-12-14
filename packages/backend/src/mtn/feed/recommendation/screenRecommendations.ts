@@ -25,7 +25,11 @@ import type { AuthorImageHistory } from '../../../services/quality/imageHistory'
 import { judgePost, type JunkReason } from '../../../services/quality/judge';
 import { isShortCaptionImage, type PostShape } from '../../../services/quality/postShape';
 import { accountWeight, overrulingOf, storedRuleReason } from '../../../services/quality/standing';
-import { textWeight, textHistoryWeight } from '../../../services/quality/textQuality';
+import {
+  noisyRecommendation,
+  textWeight,
+  textHistoryWeight,
+} from '../../../services/quality/textQuality';
 import {
   cachedTextWeight,
   loadAuthorImageHistories,
@@ -42,7 +46,7 @@ import { loadPostShapes } from './postEvidence';
 import { isViewerChoiceUnknown, viewerChoicePredicate } from './viewerChoice';
 
 /** A rule of the judge, or the stored ruling or verdict that outranks them. */
-export type ScreenReason = JunkReason | 'jury' | 'vision';
+export type ScreenReason = JunkReason | 'jury' | 'vision' | 'noise';
 
 export interface RecommendationScreen {
   /** Why each rejected candidate was: the judge's first reason, `jury` or `vision`. */
@@ -112,13 +116,18 @@ export async function screenRecommendations(
       candidates.filter((post) => !chosen(post)).map((post) => [post.id, post] as const),
     ).values(),
   ];
-  if (strangers.length === 0) return EMPTY_SCREEN;
+  const learned = ctx.readerInterests
+    ? candidates.filter(
+        (post) => post._unassembled && chosen(post) && !ctx.readerInterests?.chosen(post),
+      )
+    : [];
+  if (!strangers.length && !learned.length) return EMPTY_SCREEN;
 
   const deadlineAt = Date.now() + MtnConfig.feed.recommendationQuality.screenDeadlineMs;
   const mode = config.quality.signals;
   // Read beside the shapes; it never rejects, so it can be left unawaited.
   const stored =
-    mode === 'off'
+    mode === 'off' || !strangers.length
       ? undefined
       : loadQualityEvidence('recommendation', {
           postIds: strangers.map((post) => post.id),
@@ -128,7 +137,10 @@ export async function screenRecommendations(
         });
   let shapes: Map<string, PostShape>;
   try {
-    shapes = await before(deadlineAt, loadPostShapes(strangers));
+    shapes = await before(
+      deadlineAt,
+      loadPostShapes(learned.length ? [...strangers, ...learned] : strangers),
+    );
   } catch (error) {
     unavailable('posts', descriptor, error);
     return EMPTY_SCREEN;
@@ -153,6 +165,10 @@ export async function screenRecommendations(
   const observe = (id: string, broke?: JunkReason) =>
     observations.set(id, { applied: SCREEN_RULES, broke });
   const bodies = new Map<string, string>();
+  for (const post of learned) {
+    const shape = shapes.get(post.id);
+    if (shape) bodies.set(post.id, shape.body);
+  }
   const weights = new Map<string, number>();
   const checkText = new Set<string>();
   const imagesByAuthor = new Map<string, Array<readonly [string, PostShape]>>();
@@ -162,6 +178,10 @@ export async function screenRecommendations(
     if (post._unassembled) bodies.set(post.id, shape.body);
     const broke = reject(post.id, shape);
     if (!broke && !post.boostOf && !post.isReply && !post.quoteOf) {
+      if (noisyRecommendation(shape)) {
+        rejected.set(post.id, 'noise');
+        continue;
+      }
       const multiplier = textWeight(shape);
       if (multiplier < 1) {
         weights.set(post.id, multiplier);

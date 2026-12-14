@@ -190,10 +190,11 @@ export function rankTrendCandidates(candidates: readonly TrendCandidate[]): Scor
 export function topUpWithPopular(
   candidates: readonly TrendCandidate[],
   bursting: readonly ScoredTrend[],
+  languages?: ReadonlyMap<string, readonly string[]>,
 ): ScoredTrend[] {
   const { windowMs, recentWindowMs, minTrends, maxTrends, minPopularVolume } =
     MtnConfig.trending.detection;
-  if (bursting.length >= minTrends) return [...bursting];
+  if (bursting.length >= (languages ? maxTrends : minTrends)) return [...bursting];
 
   const alreadyListed = new Set(bursting.map((trend) => trend.term));
   const popular = candidates
@@ -224,7 +225,34 @@ export function topUpWithPopular(
   // Bursting trends keep the top of the list: a real spike outranks a big
   // steady term even when the steady one is far larger, which is the whole
   // point of the burst statistic and must survive the fallback.
-  return [...bursting, ...popular.slice(0, minTrends - bursting.length)].slice(0, maxTrends);
+  // The persisted batch orders by score. Raw volume must never jump
+  // ahead of a measured burst on that second sort.
+  const ceiling = bursting.at(-1)?.score;
+  const result = [...bursting];
+  const count = new Map<string, number>();
+  const record = (term: string) => {
+    for (const lang of languages?.get(term) ?? []) count.set(lang, (count.get(lang) ?? 0) + 1);
+  };
+  for (const trend of bursting) record(trend.term);
+  const largest = popular[0]?.volume ?? 1;
+  for (const candidate of popular) {
+    if (result.length >= maxTrends) break;
+    // Once the global floor is met, add only active conversations
+    // for an underserved audience. All original floors still apply.
+    if (
+      result.length >= minTrends &&
+      (!candidate.recentVolume ||
+        !languages?.get(candidate.term)?.some((lang) => (count.get(lang) ?? 0) < minTrends))
+    )
+      continue;
+    result.push(
+      ceiling === undefined
+        ? candidate
+        : { ...candidate, score: (ceiling * candidate.volume) / (largest + 1) },
+    );
+    record(candidate.term);
+  }
+  return result;
 }
 
 /**

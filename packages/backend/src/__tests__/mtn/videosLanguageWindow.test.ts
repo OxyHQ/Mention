@@ -1,3 +1,4 @@
+import { readerInterests } from '../../mtn/feed/recommendation/interests';
 /**
  * The Videos lanes for a reader with a language (`videoLanguageWindow.ts`).
  *
@@ -244,6 +245,25 @@ describe('the videos sources for a reader with a language', () => {
     const page = await videosSource.gather(reader({ seenPostIds: [seen] }), {}, 60);
 
     expect(mine(page)).toEqual([newest, older]);
+  });
+
+  it('includes an older engagement leader exactly once from the same readable set', async () => {
+    const older = await seed('es', 1, 200);
+    await seed('de', 2, 500);
+    const recent = [];
+    for (let i = 3; i < 10; i++) recent.unshift(await seed('es', i, 0));
+    const page = await videosSource.gather(reader(), { includeTrending: true }, 6);
+    expect(mine(page)).toEqual([...recent.slice(0, 5), older]);
+    expect(budget.assemblies).toBe(1);
+  });
+
+  it('picks up a declared topic before there is any viewing history', async () => {
+    const topic = 'test-video-reader-interest';
+    const post = await seed('es', 2, 0, { topics: [topic] });
+    await seed('en', 3, 300, { topics: [topic] });
+    const ctx = reader({ currentUserId: 'reader', interestTags: [topic] });
+    ctx.readerInterests = readerInterests('videos', ctx);
+    expect(mine(await videoAffinitySource.gather(ctx, {}, 10))).toEqual([post]);
   });
 
   it('assembles the combined video pool once, even when both scans find the same rows', async () => {

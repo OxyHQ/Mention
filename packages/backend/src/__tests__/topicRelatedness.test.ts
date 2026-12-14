@@ -1,3 +1,4 @@
+import { topicRelations, topicSuggestions } from '../services/topics/topicSuggestions';
 import { describe, expect, it } from 'bun:test';
 import {
   buildRelations,
@@ -93,4 +94,31 @@ describe('pairsFromItem', () => {
     expect(() => pairsFromItem([{ topic: 'a', weight: 0 }])).toThrow('positive finite');
     expect(() => pairsFromItem([], 1)).toThrow('at least 2');
   });
+});
+
+it('learns useful neighbors from independent authors and keeps child chips local and specific', () => {
+  const evidence = (author: string, topic: string) => ({
+    author,
+    tags: new Set(['science', topic]),
+  });
+  const relations = topicRelations([
+    ...Array.from({ length: 20 }, () => evidence('one', 'music')),
+    ...['a', 'b', 'c'].flatMap((author) => [
+      evidence(author, 'tech'),
+      evidence(author, 'politics'),
+    ]),
+  ]);
+  expect(relations.get('science')?.map((r) => r.topic)).not.toContain('music');
+  const chips = topicSuggestions(
+    'science',
+    [
+      { topic: { slug: 'politics' }, score: 100 },
+      { topic: { slug: 'biology', displayName: 'Biology' }, score: 5 },
+    ],
+    10,
+    'es',
+    relations.get('science'),
+  );
+  expect(chips[0].topic.displayName).toBe('Biología');
+  expect(chips.map((item) => item.topic.slug)).toEqual(['biology', 'astronomy', 'physics', 'tech']);
 });

@@ -119,3 +119,21 @@ it('respects negative feedback and samples distinct subject families before repe
     }),
   ).toBe(false);
 });
+
+it('considers the headline and recognized concepts on personalized video and media discovery', () => {
+  for (const tab of ['videos', 'media']) {
+    const policy = readerInterests(tab, reader);
+    expect(
+      policy?.excludes({ ...post(0, 2), content: { title: 'Debate electoral en el Senado' } }),
+    ).toBe(true);
+    expect(
+      policy?.excludes({
+        ...post(0, 2),
+        postClassification: { trendTerms: ['casa blanca'], languages: ['es'] },
+      } as CandidatePost),
+    ).toBe(true);
+  }
+  expect(
+    readerInterests('videos', { ...reader, videoFilters: { relatedTo: 'watch' } }),
+  ).toBeUndefined();
+});

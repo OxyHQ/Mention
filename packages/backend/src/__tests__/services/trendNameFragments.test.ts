@@ -89,3 +89,15 @@ describe('name fragments', () => {
     ).toEqual([]);
   });
 });
+
+it('admits a frequent surname only on strong unambiguous shared evidence', () => {
+  const volumes = { sullivan: 16, 'maria sullivan': 5 };
+  expect(link(volumes, { 'sullivan>maria sullivan': 4 })).toEqual(['sullivan->maria sullivan']);
+  expect(link(volumes, { 'sullivan>maria sullivan': 2 })).toEqual([]);
+  expect(
+    link(
+      { ...volumes, 'chris sullivan': 6 },
+      { 'sullivan>maria sullivan': 4, 'sullivan>chris sullivan': 3 },
+    ),
+  ).toEqual([]);
+});

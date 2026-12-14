@@ -1,3 +1,4 @@
+import { expandSubjects } from '../../../../services/moderation/contentClassification/topicHierarchy';
 import { HIDDEN_TOPIC_MULTIPLIER } from '../../../../services/feed/ranking/signals/negativePenalty';
 /**
  * Discovery / media source modules — the Videos, Media, Explore candidate
@@ -290,6 +291,58 @@ async function chronologicalVideoRows(
     : await exact(db);
 
   return rows;
+}
+
+/** The localized video feed needs two orders over the same readable media.
+ * Materialize only id, time and score once. Both top-N sorts reuse it, and
+ * the wide post lookup takes at most cap + engagedCap ids. If the language
+ * is scarce keep the exact chronological continuation, as on the plain lane.
+ */
+async function localizedVideoRows(ctx: FeedEngineContext, cap: number, engagedCap: number) {
+  const db = getDb();
+  const eligible = db.$with('readable_videos').as(
+    db
+      .select({
+        id: posts.id,
+        createdAt: posts.createdAt,
+        score: engagementRankSql(posts).as('video_score'),
+      })
+      .from(posts)
+      .where(and(boundedVideoConditions(ctx), excludedVideoAuthors(ctx))),
+  );
+  const chrono = [sql`${eligible.createdAt} desc nulls last`, desc(eligible.id)];
+  const ids = unionAll(
+    db
+      .select({ id: eligible.id })
+      .from(eligible)
+      .orderBy(...chrono)
+      .limit(cap),
+    db
+      .select({ id: eligible.id })
+      .from(eligible)
+      .orderBy(desc(eligible.score), ...chrono)
+      .limit(engagedCap),
+  );
+  const rows = await db
+    .with(eligible)
+    .select({ ...getTableColumns(posts), score: engagementRankSql(posts) })
+    .from(posts)
+    .where(inArray(posts.id, ids))
+    .orderBy(...chronoOrderBy());
+  const recent = rows.slice(0, cap).map(({ score: _score, ...post }) => post);
+  const engaged = rows
+    .slice()
+    .sort((a, b) => b.score - a.score)
+    .slice(0, engagedCap)
+    .map(({ score: _score, ...post }) => post);
+  const chronological = await scanChronologicalVideos(
+    {
+      window: async () => recent,
+      exact: (handle) => selectVideoRowsByMediaChrono(handle, ctx, cap),
+    },
+    cap,
+  );
+  return [chronological, engaged] as const;
 }
 
 /** Recent high-engagement videos within the bounded media window, for Clips/Videos discovery blending. */
@@ -639,10 +692,9 @@ export const videosSource: SourceModule = {
     }
     if (params.includeTrending === true && cap >= 6) {
       const engagedCap = Math.max(2, Math.floor(cap / 3));
-      const [chrono, engaged] = await Promise.all([
-        chronologicalVideoRows(ctx, cap),
-        engagedVideoRows(ctx, engagedCap),
-      ]);
+      const [chrono, engaged] = viewerLanguageSql(ctx.viewerBaseLanguages)
+        ? await localizedVideoRows(ctx, cap, engagedCap)
+        : await Promise.all([chronologicalVideoRows(ctx, cap), engagedVideoRows(ctx, engagedCap)]);
       // The chrono scan alone fills `cap`, so the engaged videos it did not
       // already return take the place of its oldest rows. Those rows are not
       // lost: they are unseen, so the next page's scan finds them again.
@@ -674,13 +726,15 @@ export const videoAffinitySource: SourceModule = {
   kind: 'source',
   userComposable: false,
   gather: async (ctx, _params, cap) => {
+    const selected = ctx.readerInterests?.selected ?? [];
     const preferredTopics = ctx.userBehavior?.preferredTopics ?? [];
     const watchedTopics = ctx.watchedVideoTopics;
     const coWatchSeeds = ctx.coWatchSeedIds ?? [];
     if (
       !ctx.currentUserId ||
       ctx.videoFilters?.relatedTo ||
-      (preferredTopics.length === 0 &&
+      (selected.length === 0 &&
+        preferredTopics.length === 0 &&
         (!watchedTopics || watchedTopics.size === 0) &&
         coWatchSeeds.length === 0)
     ) {
@@ -702,7 +756,11 @@ export const videoAffinitySource: SourceModule = {
       }
     }
 
-    const names = strongestVideoAffinities(mergedByName);
+    const requested = [...new Set([...selected, ...strongestVideoAffinities(mergedByName)])].slice(
+      0,
+      MtnConfig.feed.candidateSources.maxPreferredTopics,
+    );
+    const names = expandSubjects(requested);
     const ids = strongestVideoAffinities(topicWeights.byId);
     const coWatchScores =
       coWatchSeeds.length > 0 ? await getCoWatchScores(coWatchSeeds, 15) : new Map();
