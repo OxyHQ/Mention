@@ -10,3 +10,8 @@ test("profile header: a pick makes the banner only when its first file is an ima
   #expect(profileHeaderPick([file("v", "video/mp4"), file("b", "image/png")]) == none)
   #expect(profileHeaderPick([]) == none)
 }
+
+test("profile header: the light and dark banners are two fields of the settings document") {
+  #expect(profileHeaderField("light") == "profileHeaderImage")
+  #expect(profileHeaderField("dark") == "profileHeaderImageDark")
+}

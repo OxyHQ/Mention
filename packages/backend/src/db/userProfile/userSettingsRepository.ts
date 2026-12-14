@@ -69,6 +69,7 @@ export const SETTINGS_COLUMN_BY_PATH: Readonly<Record<string, WritableColumn>> =
   'appearance.goldEthosCheck': 'appearanceGoldEthosCheck',
 
   profileHeaderImage: 'profileHeaderImage',
+  profileHeaderImageDark: 'profileHeaderImageDark',
   profileLayout: 'profileLayout',
   fediversePreferredLanguage: 'fediversePreferredLanguage',
 
@@ -464,6 +465,7 @@ function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSett
       goldReputationCheck: row.appearanceGoldEthosCheck ?? undefined,
     },
     ...(row.profileHeaderImage ? { profileHeaderImage: row.profileHeaderImage } : {}),
+    ...(row.profileHeaderImageDark ? { profileHeaderImageDark: row.profileHeaderImageDark } : {}),
     ...(row.profileLayout ? { profileLayout: row.profileLayout } : {}),
     privacy: {
       profileVisibility: row.privacyProfileVisibility,

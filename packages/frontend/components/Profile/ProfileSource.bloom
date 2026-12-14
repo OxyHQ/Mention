@@ -188,6 +188,8 @@ public struct ProfileDesign: Codable, Equatable {
   public var hasStories: Bool? = none
   /// A bare Oxy file id, or an absolute URL already at its rendition.
   public var profileHeaderImage: String? = none
+  /// The banner dark mode shows, as `profileHeaderImage` is told: none when the account set none, and the light banner serves both.
+  public var profileHeaderImageDark: String? = none
   public var privacy: ProfilePrivacy? = none
   /// Never present for a local account.
   public var remote: RemoteProfileStats? = none

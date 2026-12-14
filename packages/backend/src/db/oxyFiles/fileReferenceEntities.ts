@@ -215,11 +215,16 @@ const gifEntity: FileReferenceEntity = {
   },
 };
 
-/** `profile_banner`: a local or federated account's banner, under its Oxy user id. */
+/**
+ * `profile_banner`: a local or federated account's banner, under its Oxy user id. A local
+ * account's dark banner is the same entity: it is the same account's banner, and a file used
+ * as both is one pair.
+ */
 const profileBannerEntity: FileReferenceEntity = {
   type: 'profile_banner',
   shards: 1,
-  source: 'user_settings.profile_header_image (entity: user_settings.oxy_user_id)',
+  source:
+    'user_settings.profile_header_image and .profile_header_image_dark (entity: user_settings.oxy_user_id)',
   async pairsInUse(db, pairs) {
     if (pairs.length === 0) return new Set();
     return pairSet(
@@ -227,7 +232,8 @@ const profileBannerEntity: FileReferenceEntity = {
       sql`select t.file_id, t.entity_id from ${unnestPairs(pairs)}
         where exists (
           select 1 from user_settings s
-          where s.oxy_user_id = t.entity_id and s.profile_header_image = t.file_id
+          where s.oxy_user_id = t.entity_id
+            and t.file_id in (s.profile_header_image, s.profile_header_image_dark)
         )`,
     );
   },
@@ -236,7 +242,11 @@ const profileBannerEntity: FileReferenceEntity = {
       db,
       sql`select profile_header_image as file_id, oxy_user_id as entity_id from user_settings
         where profile_header_image is not null
-          and ${isOxyFileIdSql(sql`profile_header_image`)}`,
+          and ${isOxyFileIdSql(sql`profile_header_image`)}
+        union
+        select profile_header_image_dark, oxy_user_id from user_settings
+        where profile_header_image_dark is not null
+          and ${isOxyFileIdSql(sql`profile_header_image_dark`)}`,
     );
   },
   async filesInUse(db, fileIds) {

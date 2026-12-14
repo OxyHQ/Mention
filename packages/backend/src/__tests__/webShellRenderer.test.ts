@@ -604,6 +604,28 @@ describe('mapPostOg for search', () => {
     );
   });
 
+  it('preloads a profile with a dark banner one image per colour scheme', () => {
+    const card = { title: 't', description: 'd', url: 'https://mention.org/@nate' };
+    expect(
+      lcpPreloadHtml({
+        ...card,
+        lcpImage: 'https://cdn/light.jpg',
+        lcpImageDark: 'https://cdn/dark.jpg',
+      }),
+    ).toBe(
+      '<link rel="preload" as="image" href="https://cdn/light.jpg" media="(prefers-color-scheme: light)" fetchpriority="high" data-mention-lcp>' +
+        '<link rel="preload" as="image" href="https://cdn/dark.jpg" media="(prefers-color-scheme: dark)" fetchpriority="high" data-mention-lcp>',
+    );
+    // Only a dark banner: nothing is preloaded for the light scheme.
+    expect(lcpPreloadHtml({ ...card, lcpImageDark: 'https://cdn/dark.jpg' })).toBe(
+      '<link rel="preload" as="image" href="https://cdn/dark.jpg" media="(prefers-color-scheme: dark)" fetchpriority="high" data-mention-lcp>',
+    );
+    // No dark banner: the one preload every scheme shares, unscoped.
+    expect(lcpPreloadHtml({ ...card, lcpImage: 'https://cdn/light.jpg' })).toBe(
+      '<link rel="preload" as="image" href="https://cdn/light.jpg" fetchpriority="high" data-mention-lcp>',
+    );
+  });
+
   it('preloads nothing for a video, a text post or a gated post', () => {
     const video = mapPostOg(
       post({

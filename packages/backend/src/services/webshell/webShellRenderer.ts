@@ -65,6 +65,11 @@ export interface OgData {
    * card loads it eagerly (`frontend/lib/lcpImage.ts`).
    */
   lcpImage?: string;
+  /**
+   * The image the dark scheme paints in `lcpImage`'s place (a profile with a dark banner): then each is
+   * preloaded only where its scheme applies, and `lcpImage` alone is the light scheme's.
+   */
+  lcpImageDark?: string;
   /** A public, ungated post's first frame (`prerender.ts`), shown before the app runs. */
   prerender?: PrerenderPost;
   /** A video page's playable file, as `og:video` (`videoPage.ts`). */
@@ -80,8 +85,14 @@ export interface OgData {
 
 /** The `<link rel=preload>` for a page's LCP image, or nothing. */
 export function lcpPreloadHtml(og: OgData | null): string {
-  if (!og?.lcpImage || !/^https?:\/\//i.test(og.lcpImage)) return '';
-  return `<link rel="preload" as="image" href="${escapeHtml(og.lcpImage)}" fetchpriority="high" data-mention-lcp>`;
+  const isUrl = (url: string | undefined): url is string => !!url && /^https?:\/\//i.test(url);
+  const light = isUrl(og?.lcpImage) ? og.lcpImage : undefined;
+  const dark = isUrl(og?.lcpImageDark) ? og.lcpImageDark : undefined;
+  const preload = (href: string, scheme?: 'light' | 'dark') =>
+    `<link rel="preload" as="image" href="${escapeHtml(href)}"${scheme ? ` media="(prefers-color-scheme: ${scheme})"` : ''} fetchpriority="high" data-mention-lcp>`;
+  // Two images: each is preloaded where its scheme applies, so a reader never fetches the one they will not see.
+  if (dark) return (light ? preload(light, 'light') : '') + preload(dark, 'dark');
+  return light ? preload(light) : '';
 }
 
 /** Canonical web origin used for `og:url` (the apex the SPA is served from). */

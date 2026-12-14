@@ -44,6 +44,8 @@ interface PublicProfileDesignResponse {
    */
   hasStories?: true;
   profileHeaderImage?: string;
+  /** The banner dark mode shows; omitted when the owner set none (`profileHeaderImage` then serves both schemes). */
+  profileHeaderImageDark?: string;
   profileMedia?: ProfileMedia;
   /**
    * How the profile's page is laid out, as its owner chose; omitted when they

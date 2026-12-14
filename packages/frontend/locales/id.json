@@ -1658,6 +1658,9 @@
     },
     "uploadHeader": "Unggah gambar header",
     "uploadHeaderHint": "Disarankan: 1500x500px",
+    "profileHeaderThemeHint": "Pilih header yang dilihat orang di mode terang dan mode gelap.",
+    "uploadHeaderDark": "Unggah gambar header mode gelap",
+    "uploadHeaderDarkHint": "Mode gelap menampilkan header mode terang Anda sampai Anda menambahkannya.",
     "preferences": {
       "title": "Preferensi"
     },

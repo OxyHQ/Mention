@@ -267,6 +267,12 @@ export const userSettings = pgTable(
     /** An Oxy file id for the profile banner. Mention-owned; emitted as AP `image`. */
     profileHeaderImage: text(),
     /**
+     * An Oxy file id for the banner dark mode shows. NULL means the owner set none,
+     * and every viewer sees `profileHeaderImage` in both schemes. Mention-owned and
+     * never federated: ActivityPub's `image` is `profileHeaderImage` alone.
+     */
+    profileHeaderImageDark: text(),
+    /**
      * How the profile's page at `/@<handle>` is laid out: `standard` or
      * `publication` (`ProfileLayout` in `@mention/shared-types/profileUrls`).
      * NULL means the owner never chose, and the page takes `defaultProfileLayout`

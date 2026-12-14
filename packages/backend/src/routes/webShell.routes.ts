@@ -140,7 +140,7 @@ import {
   profileFrameCss,
   renderPrerenderProfile,
 } from '../services/webshell/prerenderProfile';
-import { loadProfileFrameBanner } from '../services/webshell/profileFrameDesign';
+import { loadProfileFrameBanners } from '../services/webshell/profileFrameDesign';
 import {
   deprioritizeAppBoot,
   firstPaintFontUrl,
@@ -396,17 +396,19 @@ async function styledProfileFrame(
   posts: readonly PrerenderListPost[],
 ): Promise<FirstFrame | null> {
   if (!profile.id || isFederatedProfile(profile)) return null;
-  const [banner, palettes, pinned] = await Promise.all([
-    loadProfileFrameBanner(profile.id),
+  const [{ banner, bannerDark }, palettes, pinned] = await Promise.all([
+    loadProfileFrameBanners(profile.id),
     getProfilePalettes(),
     // The post the profile's posts tab draws first, as a signed-out reader's app reads it (`GET /feed/user/:id/pinned`).
     pinnedPostFor(profile.id).catch(() => null),
   ]);
   const lcpImage = appBannerUrl(banner);
+  const lcpImageDark = appBannerUrl(bannerDark);
   const page = prerenderProfile(
     profile as ProfileFrameSource,
     {
       banner,
+      bannerDark,
       posts: facts.postsCount,
       reposts: facts.repostsCount,
       replies: facts.repliesCount,
@@ -414,7 +416,12 @@ async function styledProfileFrame(
     palettes as ProfilePalettes | undefined,
   );
   if (!page) return null;
-  if (page.banner) page.banner = await finalImageUrl(page.banner);
+  const [finalBanner, finalBannerDark] = await Promise.all([
+    page.banner ? finalImageUrl(page.banner) : undefined,
+    page.bannerDark ? finalImageUrl(page.bannerDark) : undefined,
+  ]);
+  if (finalBanner) page.banner = finalBanner;
+  if (finalBannerDark) page.bannerDark = finalBannerDark;
   const palette = page.preset ? (palettes as ProfilePalettes)[page.preset] : undefined;
   const pin = pinned ? prerenderListPost(pinned) : null;
   const all = [
@@ -427,9 +434,10 @@ async function styledProfileFrame(
   return {
     html: renderPrerenderProfile(page, canonicalProfilePath(profile), rows, all.slice(rows.length)),
     css: profileFrameCss(palette),
-    imageFirst: Boolean(page.banner),
+    imageFirst: Boolean(page.banner || page.bannerDark),
     lang: dominantLanguage(posts),
     ...(lcpImage ? { lcpImage } : {}),
+    ...(lcpImageDark ? { lcpImageDark } : {}),
   };
 }
 
@@ -849,6 +857,8 @@ interface FirstFrame {
    * eagerly and first (`media-first-paint.ts`).
    */
   lcpImage?: string;
+  /** The dark scheme's `lcpImage`, when the page has one (`OgData.lcpImageDark`). */
+  lcpImageDark?: string;
 }
 
 /** The card with the frame's language and largest picture when it says none of its own. */
@@ -856,7 +866,10 @@ function withFrameFacts(og: OgData | null, layer: FirstFrame | null): OgData | n
   if (!og || !layer) return og;
   const lang = !og.lang && layer.lang ? { lang: layer.lang } : {};
   const lcp = !og.lcpImage && layer.lcpImage ? { lcpImage: layer.lcpImage } : {};
-  return Object.keys(lang).length || Object.keys(lcp).length ? { ...og, ...lang, ...lcp } : og;
+  const lcpDark = !og.lcpImage && layer.lcpImageDark ? { lcpImageDark: layer.lcpImageDark } : {};
+  return Object.keys(lang).length || Object.keys(lcp).length || Object.keys(lcpDark).length
+    ? { ...og, ...lang, ...lcp, ...lcpDark }
+    : og;
 }
 
 /**
