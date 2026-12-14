@@ -18,6 +18,7 @@ import type { OxyIdentityCacheEvictor } from '@oxy.so/core/server';
 import { getRuntimeOxyClient } from '../../runtime/oxyClient';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { invalidateViewerLanguages } from '../../utils/viewerLanguage';
+import { queueProfileForIndexNow } from '../webshell/indexNow';
 import { scheduleAuthorPostPagePurge } from '../webshell/postPageEdgePurge';
 import { invalidateOxyAuthorVisibility } from './oxyAuthorVisibilityCache';
 import { invalidateProfilesByHandle } from './profileByHandle';
@@ -58,4 +59,5 @@ export async function evictCachedUser(userId: string, purgeKey: string): Promise
   ]);
   // After the visibility eviction, so the job asks Oxy afresh.
   await scheduleAuthorPostPagePurge(userId, purgeKey);
+  queueProfileForIndexNow(userId);
 }

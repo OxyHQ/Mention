@@ -263,7 +263,7 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
     expect(res.text).toBe('');
   });
 
-  it.each(['/humans.txt', '/llms-full.txt', '/sitemap_index.xml'])(
+  it.each(['/humans.txt', '/llms-ctx.txt', '/sitemap_index.xml'])(
     'answers a file that does not exist (%s) with a plain 404, never the app',
     async (path) => {
       const invalidate = spyOn(shellDocument, 'invalidateShellDocument');

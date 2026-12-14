@@ -510,13 +510,15 @@ other parameters kept (see URLs).
 
 `robots.txt` is self-contained: the `*` group states the content signal
 (`search=yes,ai-train=no,use=reference`) and the unbounded paths, and the
-AI-training crawlers, Baiduspider, PetalBot and Awario's bots
-(`BLOCKED_CRAWLERS`) are blocked. Agents that fetch a page
+AI-training crawlers and Awario's bots
+(`BLOCKED_CRAWLERS`) are blocked. `Google-Extended` is the exception: it has
+a group of its own with `Allow: /`. Every search engine, Baidu's and Huawei's
+Petal Search included, reads `*`. Agents that fetch a page
 because a person asked (ChatGPT-User, Claude-User, Perplexity-User and the
 like) and AI search crawlers (OAI-SearchBot, PerplexityBot, Claude-SearchBot)
 have no group, so they read `*`. Cloudflare's managed `robots.txt` is off: on,
-it prepends a second `User-agent: *` group. `/llms.txt` describes the site
-(`services/webshell/llmsTxt.ts`), and any other `*.txt` or `*.xml` path that
+it prepends a second `User-agent: *` group. `/llms.txt` and `/llms-full.txt`
+describe the site (`services/webshell/llmsTxt.ts`), and any other `*.txt` or `*.xml` path that
 names no file is a plain `404`.
 
 `/robots.txt` advertises `/sitemap.xml`, an index of:
@@ -578,17 +580,23 @@ connection and snapshot are never held across Redis I/O.
 
 IndexNow (`services/webshell/indexNow.ts`) tells Bing, Yandex, Naver, Seznam
 and the other IndexNow engines what changed among Mention's own pages, through
-`https://api.indexnow.org/indexnow`. Each sitemap build reads the sitemaps it is
-about to replace, then submits the URLs that are new or whose `<lastmod>` moved,
-in POSTs of at most 10,000 for the web origin's host. The first build with a key
-submits every listed URL once (a Redis marker, `seo:indexnow:v1:baseline`). It
-runs after the catalog is written and never fails the build: each batch is
-tried at most three times (429, 5xx and network failures only, honouring
-`Retry-After`), the whole submission has a five-minute deadline, and the counts
-are in the build's log line (`indexNow`). A submission that failed is not
-retried by the next build; the engines still have the sitemaps. The key
-(`INDEXNOW_KEY`, SSM `/oxy/mention/INDEXNOW_KEY`) is public by design and served
-at `/<key>.txt`; unset, IndexNow is off.
+`https://api.indexnow.org/indexnow`. Every producer adds to one Redis set
+(`seo:indexnow:v2:pending`):
+
+- a local public post published or edited, and its author's profile;
+- the page of a deleted local post (including account and channel erasure),
+  and the profile page of an erased local account;
+- a local profile that Oxy's change events or Mention's profile settings name;
+- the static pages that are new or changed, from the sitemap build (bump
+  `STATIC_PAGES_REVISION` in `seoSitemap.ts` when a static page's copy changes).
+
+The scheduler leader (`indexNowJob.ts`) sends the set at most once every five
+minutes, up to 10,000 URLs a POST. A `post:` or `profile:` entry becomes a URL
+only then, by the rules the sitemaps list by, so remote, private, opted-out and
+adult pages are never submitted. A network failure, 429 or 5xx puts the entries
+back for the next window; each submission logs the response status
+(`[IndexNow] submitted`). Production only. The key is public by design: it is a
+constant in `indexNow.ts`, served at `https://mention.org/<key>.txt`.
 
 Submit only the root sitemap in Google Search Console and Bing Webmaster Tools
 and monitor Page Indexing, ProfilePage markup, crawl failures, and sitemap URL

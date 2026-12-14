@@ -111,6 +111,8 @@ import {
   cascadePostReferences,
 } from '../../posts/PostDeletionCascade';
 import { resolveAccountKind } from '../publishAsAccount';
+import { queueIndexNow } from '../../webshell/indexNow';
+import { removedProfileUrls } from '../../webshell/seoSitemap';
 import { logger } from '../../../utils/logger';
 import { LOG_PREFIX } from './channelCascadeLog';
 import { buildSchedule, CascadeRun, runPhase, type Schedule } from './channelCascadeRun';
@@ -348,7 +350,10 @@ export async function deleteChannelContent(
     !dryRun && targets.federatedFollowers > 0
       ? await resolveChannelUsername(channelOxyUserId)
       : null;
+  // Read while its posts still make it a listed profile.
+  const profileUrls = dryRun ? [] : await removedProfileUrls(channelOxyUserId);
   await destroyChannelPosts(channelOxyUserId, schedule, dryRun, username, run);
+  void queueIndexNow(profileUrls);
 
   // 4. Tell the fediverse the actor itself is gone. Nothing delivery reads has
   //    been deleted yet — the `federated_follows` rows it resolves inboxes from go

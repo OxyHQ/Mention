@@ -55,6 +55,7 @@ import {
   servesMediaPublicly,
 } from '../../services/posts/access/postMediaVisibility';
 import { enrichIngestedPosts } from '../../services/posts/postEnrichment';
+import { queuePostForIndexNow } from '../../services/webshell/indexNow';
 import { purgePostPages } from '../../services/webshell/postPageEdgePurge';
 import { normalizeMediaItems } from '../../utils/mediaInput';
 import {
@@ -650,6 +651,7 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
     // A draft or a scheduled post has no public page to purge. Never throws.
     if (post.status === 'published' && post.visibility === PostVisibility.PUBLIC) {
       await purgePostPages([post.id], 'edit');
+      queuePostForIndexNow(post);
     }
 
     // The correction trail — the half of permanent editability that makes it

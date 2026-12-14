@@ -1,5 +1,5 @@
 <p align="center">
-  <b>Mention is a social network on the web, with mobile apps coming soon, connected to the Fediverse.</b><br>
+  <b><a href="https://mention.org">Mention</a> is a social network on the web and Android, connected to the Fediverse and Bluesky.</b><br>
   One account and one feed, reaching Mastodon and the wider Fediverse.
 </p>
 

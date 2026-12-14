@@ -13,7 +13,9 @@ import { getDb } from '../../../db/postgres';
 import { posts } from '../../../db/schema/posts';
 import { deletePostRows, inPostRemovalTransaction } from '../../../db/posts/postCounters';
 import type { PostBatch } from './channelDeletionTargets';
+import { queueIndexNow } from '../../webshell/indexNow';
 import { purgePostPages } from '../../webshell/postPageEdgePurge';
+import { removedPostUrls } from '../../webshell/seoSitemap';
 import { findDependentPostIds } from '../../webshell/postPageDependents';
 import { purgeMediaEdge } from '../../media/mediaEdgePurge';
 import { remoteMediaUrlsOfPosts } from '../../../db/posts/postMediaRemoteUrls';
@@ -50,6 +52,7 @@ export async function deleteBatchPosts(batch: PostBatch, dryRun: boolean): Promi
   const dependentPageIds = await findDependentPostIds(ids);
   // Their remote media, while `post_media` (which cascades) still names it.
   const remoteMediaUrls = await remoteMediaUrlsOfPosts(ids);
+  const removedUrls = await removedPostUrls(ids);
   // A channel's repost of somebody else's post comes off that original here.
   const removed = await inPostRemovalTransaction((tx) =>
     deletePostRows(tx, inArray(posts.id, ids)),
@@ -59,6 +62,7 @@ export async function deleteBatchPosts(batch: PostBatch, dryRun: boolean): Promi
   await purgePostPages([...removed.map((row) => row.id), ...dependentPageIds], 'author_erased', {
     priority: 'sweep',
   });
+  void queueIndexNow(removedUrls);
   // And their federated media, on both API hosts. Never throws.
   if (remoteMediaUrls.length > 0) {
     await purgeMediaEdge({ urls: remoteMediaUrls }, 'media_erasure', { priority: 'sweep' });

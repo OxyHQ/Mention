@@ -59,6 +59,7 @@ import {
 import { mediaMetadataService } from '../media/MediaMetadataService';
 import { invalidate as invalidatePostDetailCache } from './postDetailCache';
 import { enrichIngestedPosts } from './postEnrichment';
+import { queuePostForIndexNow } from '../webshell/indexNow';
 import { authorVariants, declaredBaseLanguages, toStoredContent } from './postVariants';
 import { recordRecentReplierForPost } from './PostRecentReplierService';
 import {
@@ -709,6 +710,7 @@ class PostCreationService {
     // never had one.
     if (isPublished) {
       enrichIngestedPosts([post]);
+      queuePostForIndexNow(post);
     }
 
     if (params.autoAcceptCollaboratorIds && params.autoAcceptCollaboratorIds.length > 0) {
@@ -873,6 +875,7 @@ class PostCreationService {
     // belongs — `create()` deliberately skipped it while the post was scheduled.
     // The SAME entry point the immediate create and the federated backfill use.
     enrichIngestedPosts([published]);
+    queuePostForIndexNow(published);
 
     const ownerId = getOwnerId(published.authorship) ?? null;
     const hasPendingInvites = hasPendingCollabInvites(published.authorship);

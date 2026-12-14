@@ -159,6 +159,15 @@ export function startSchedulers(): void {
     logger.warn('Failed to start account quality review job', error);
   }
 
+  // IndexNow (leader-gated, production only): sends the public URLs that were
+  // published, edited or removed, at most once every five minutes.
+  try {
+    const { indexNowJob } = require('../services/webshell/indexNowJob');
+    indexNowJob.start();
+  } catch (error) {
+    logger.warn('Failed to start IndexNow job', error);
+  }
+
   // SEO sitemaps are NOT built here: the build streams every eligible post and
   // gzips 64 shards, which is work a task serving requests should not share its
   // event loop with. It runs as its own scheduled one-shot task
@@ -346,6 +355,13 @@ export async function stopSchedulers(): Promise<void> {
     accountQualityReviewJob.stop();
   } catch (error) {
     logger.warn('Failed to stop account quality review job', error);
+  }
+
+  try {
+    const { indexNowJob } = require('../services/webshell/indexNowJob');
+    indexNowJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop IndexNow job', error);
   }
 
   try {
