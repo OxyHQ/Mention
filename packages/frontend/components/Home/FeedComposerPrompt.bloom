@@ -20,7 +20,7 @@ public struct FeedComposerPrompt: View {
     VStack(spacing: .none) {
       // `min-h-14 flex-row items-center gap-3 rounded-full bg-surface px-3 py-3`.
       HStack(alignment: .center, spacing: .md) {
-        // The original's `PressableScale` over the avatar and the prompt (`minWidth: 0, flex: 1`, a 12 gap): the row opens the composer.
+        // The avatar and the prompt (`minWidth: 0, flex: 1`, a 12 gap), taking the rest of the capsule.
         HStack(alignment: .center, spacing: .md) {
           // `AccountAvatar(size: 32, variant: MEDIA_VARIANT_AVATAR)`: the reader's picture at Oxy's `w96`, else their initials.
           Avatar(avatarImageURL(reader.avatar), { name: reader.name }).size(.md)
@@ -33,9 +33,6 @@ public struct FeedComposerPrompt: View {
         }
         .grow()
         .shrink(.normal)
-        .onPress { onCompose() }
-        .label(String(localized: "settings.quickActions.createPost", defaultValue: "Create Post"))
-        .testID("feed-compose-prompt")
         // `Button(appearance: "plain", tone: "neutral", size: "xs", iconOnly: true, icon: RiCameraLine)`, never on the web.
         if feedComposerCamera {
           Button(Icon(.camera))
@@ -59,6 +56,12 @@ public struct FeedComposerPrompt: View {
       .frame(width: .full, minHeight: "56")
       .background(.surface)
       .corner(.full)
+      // The whole capsule is the press (the owner, 2026-12-14): its padding and the gap round the avatar too, so the hit area, the
+      // pointer, the keyboard focus and the press look are the surface the reader sees, in its own corner; the camera and media
+      // buttons inside keep their own presses.
+      .onPress { onCompose() }
+      .label(String(localized: "settings.quickActions.createPost", defaultValue: "Create Post"))
+      .testID("feed-compose-prompt")
     }
     .padding(.md)
     // Top chrome for the feed's "N new posts" pill (Bloom's `.floatingContentAnchor()`): while the prompt is on screen the pill hangs under
