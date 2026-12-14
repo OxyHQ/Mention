@@ -1126,8 +1126,7 @@ struct ClipVideo: View {
         .sharedElement(sharedVideoID(url.absoluteString))
         // No fill of its own: the bands beside a reel drawn whole are the backdrop over the page's black.
         .background(.transparent)
-        // The reel is the page: a pointer over it or a tap on it lights nothing (Bloom's interaction states), its controls answer.
-        .interactionStates(false)
+        // The reel is the page: a pointer over it or a tap on it lights nothing (a view with only a press takes no interaction states), its controls answer.
         .onPress {
           // A tap on a reel playing without sound turns the app's sound on (on the web the tap that unlocks the page does).
           if audio.isMuted {
