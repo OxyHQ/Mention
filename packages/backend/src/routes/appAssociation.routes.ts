@@ -34,6 +34,35 @@ export const MENTION_APP_ID = 'earth.mention.app';
  */
 export const MENTION_NATIVE_APP_ID = 'org.mention.app';
 
+/** The native Mention's Play listing: where the one "get the app" link sends an Android phone. */
+export const MENTION_PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${MENTION_NATIVE_APP_ID}`;
+
+/**
+ * Where `/app`, the one "get the app" link (the QR of "Scan to get the app" on
+ * the web, BloomUI's `GetTheAppQR`), sends a reader, by the device asking: an
+ * Android phone to the Play listing; anything else (an iPhone, whose app is not
+ * out yet, a computer) to the web app's home, the landing a signed-out reader
+ * sees. No query, no UTM: the address is the link.
+ */
+export function getTheAppDestination(userAgent: string | undefined, webOrigin: string): string {
+  if (/\bAndroid\b/i.test(userAgent ?? '')) return MENTION_PLAY_STORE_URL;
+  return new URL('/', webOrigin).toString();
+}
+
+/**
+ * `GET /app`: a 302 to {@link getTheAppDestination}. It depends on the reader's
+ * device, so nothing keeps it (`no-store`, `Vary: User-Agent`): the edge Worker
+ * relays it as the origin's answer for the page. The installed app opens the
+ * same address as its home (`redirects` in `packages/frontend/bloom.json`).
+ */
+export function getTheAppHandler(webOrigin: string): express.RequestHandler {
+  return (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Vary', 'User-Agent');
+    res.redirect(302, getTheAppDestination(req.get('user-agent'), webOrigin));
+  };
+}
+
 /** Every Android package that may own Mention's https links, in order. */
 export const ANDROID_APP_IDS = [MENTION_APP_ID, MENTION_NATIVE_APP_ID] as const;
 

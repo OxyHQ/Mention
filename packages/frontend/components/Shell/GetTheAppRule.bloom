@@ -1,0 +1,7 @@
+// When Mention's web shows "Scan to get the app" (`MentionGetTheApp`, GetTheApp.bloom): a file of its own, read by the root on every
+// first load, so the card's file, which draws a QR, loads only when the card is first drawn.
+
+/// Whether the corner holds "Scan to get the app": a reader the session has said is signed out, on a page with the sign-in band.
+public func showsGetTheApp(resolving: Bool, signedIn: Bool, fullScreen: Bool, immersive: Bool) -> Bool {
+  !resolving && !signedIn && !fullScreen && !immersive
+}

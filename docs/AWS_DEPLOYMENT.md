@@ -95,6 +95,15 @@ including the Android App Links statement list and the iOS
 `apple-app-site-association` (`packages/backend/src/routes/appAssociation.routes.ts`),
 and answers any other well-known path with a JSON 404.
 
+`/app` is the one "get the app" link, the QR the web shows a signed-out reader
+in the window's corner (BloomUI's `GetTheAppQR`, `components/Shell/GetTheApp.bloom`).
+The same router file answers it with a `302`: an Android phone to the Play listing
+of `org.mention.app`, anything else (an iPhone, a computer) to the web's home. The
+answer depends on the device, so it is `no-store` with `Vary: User-Agent`, and the
+edge Worker relays it as the origin's answer for the page. A phone that already has
+the app opens `/app` through its App Links, and the app's own `/app` route sends it
+home.
+
 The AASA document needs the signing team's ten-character identifier from Apple
 Developer Membership, and the Android statement list the comma-separated,
 colon-delimited SHA-256 fingerprints from Play Console App integrity (added to

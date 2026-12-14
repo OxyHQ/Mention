@@ -5082,5 +5082,9 @@
     "digits": "Numbers and symbols",
     "accents": "Accented letters",
     "space": "Space"
+  },
+  "getTheApp": {
+    "scan": "Scan to get the app",
+    "title": "Get the app"
   }
 }

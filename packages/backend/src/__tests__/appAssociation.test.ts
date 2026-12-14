@@ -21,7 +21,9 @@ import {
   ANDROID_SIGNING_CERT_SHA256,
   MENTION_APP_ID,
   MENTION_NATIVE_APP_ID,
+  MENTION_PLAY_STORE_URL,
   createAppAssociationRouter,
+  getTheAppDestination,
 } from '../routes/appAssociation.routes';
 import {
   APPLE_PAY_DOMAIN_ASSOCIATION,
@@ -223,5 +225,49 @@ describe('app association documents', () => {
 
   it('names the package the app is built with', () => {
     expect(bloomAppId()).toBe(MENTION_NATIVE_APP_ID);
+  });
+});
+
+describe('the one "get the app" link, /app', () => {
+  const ANDROID =
+    'Mozilla/5.0 (Linux; Android 16; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+  const IPHONE =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const DESKTOP =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+  it('sends an Android phone to the Play listing of the app it is built as', async () => {
+    expect(MENTION_PLAY_STORE_URL).toBe(
+      `https://play.google.com/store/apps/details?id=${bloomAppId()}`,
+    );
+    const { app, apexProxy } = createTestApp();
+    const res = await request(app).get('/app').set('Host', APEX).set('User-Agent', ANDROID);
+    expect(res.status).toBe(302);
+    expect(res.headers.location).toBe(MENTION_PLAY_STORE_URL);
+    expect(apexProxy).not.toHaveBeenCalled();
+  });
+
+  it("sends an iPhone and a computer to the web's home, with no query", async () => {
+    const { app } = createTestApp();
+    for (const agent of [IPHONE, DESKTOP]) {
+      const res = await request(app).get('/app').set('Host', APEX).set('User-Agent', agent);
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe(`https://${APEX}/`);
+    }
+  });
+
+  it('is never kept: the answer depends on the device asking', async () => {
+    const { app } = createTestApp();
+    const res = await request(app).get('/app').set('Host', APEX).set('User-Agent', DESKTOP);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers.vary).toContain('User-Agent');
+  });
+
+  it('reads the device from the whole word Android only', () => {
+    expect(getTheAppDestination(undefined, 'https://mention.org')).toBe('https://mention.org/');
+    expect(getTheAppDestination('NotAndroidish', 'https://mention.org')).toBe(
+      'https://mention.org/',
+    );
+    expect(getTheAppDestination(ANDROID, 'https://mention.org')).toBe(MENTION_PLAY_STORE_URL);
   });
 });

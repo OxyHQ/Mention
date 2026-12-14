@@ -599,6 +599,11 @@ public struct MentionShell: View {
   /// The live room's mini bar while the reader is in a room with its sheet folded (`LiveRoomProvider`'s dock): at the foot of every page, over the
   /// tab bar, in the footer's place; none otherwise.
   var dock: View? = none
+  /// What the web holds in the window's bottom-trailing corner (AppShell's `corner`): "Scan to get the app" for a signed-out reader on a wide window
+  /// (`MentionGetTheApp`); none on Android, which is the app.
+  var corner: View? = none
+  /// The room it takes up from the window's foot (AppShell's `cornerRoom`): the right rail's foot ends above it.
+  var cornerRoom: Double = 0.0
 
   private let shell = ShellState.shared
   private let session = MentionSession.shared
@@ -684,6 +689,8 @@ public struct MentionShell: View {
       // The invitation is the panel's bottom bar (the original's `bottomBar` slot): it reserves its fade and the page's clearance, so a centred state sits where the
       // original's does. The live room's mini bar is a strip in its place, which keeps only its own height.
       footerBar: dock == none,
+      corner: corner,
+      cornerRoom: cornerRoom,
       // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width; on an
       // immersive route the bar stays instead (`bottomBarContent`: public immersive video keeps navigation available).
       bar: (session.signedIn || immersive) && !fullScreen ? MentionTabBar(onGo: onGo, onCompose: onCompose) : none,

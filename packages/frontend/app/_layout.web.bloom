@@ -9,6 +9,7 @@
 
 import Core
 import Deck
+import GetTheApp
 import Home
 import LiveRoomsData
 import Profile
@@ -31,6 +32,9 @@ import lazy { MentionSettingsDialog } from "Settings"
 import lazy { KeyboardShortcutsHost } from "Shortcuts"
 import lazy { ClipsContextPanel } from "Home"
 import lazy { WatchSuggestionsRail } from "Watch"
+// "Scan to get the app" draws a QR, whose encoder (Bloom's `QRCode`) never loads with the first page: the corner's card loads once it is
+// first drawn (a signed-out reader on a wide window).
+import lazy { MentionGetTheApp } from "Shell"
 
 /// The routed screens: the page's own stack, which keeps the browser's address. It is the shell's `main` panel, and in Deck mode the Deck's FIRST panel (one mount, never a
 /// second stack beside it); each saved column of the Deck draws the same stack inside its own `NavigationPanel`, with a history of its own. In a Deck panel (`deckHosted`) the
@@ -223,6 +227,20 @@ struct RootLayout: View {
   /// The player other sites frame (`app/embed/[id].bloom`, `/embed/<id>`): the screen alone, with none of the shell, the sign-in or the session around it.
   func embedded() -> Bool { pathname.hasPrefix("/embed/") }
 
+  /// `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen, and so is the video upload, whose own
+  /// bottom toolbar holds Publish; `/write`, the composer as a place, is a page the original's pager hides the chrome over (`page: true`,
+  /// `CHROME_HIDDEN_BY_PAGE`): no bar and no invitation there either.
+  func fullScreen() -> Bool {
+    ["/compose", "/write", "/welcome", "/video-upload"].contains(
+      where: { route in routePath(pathname) == route || pathname.hasPrefix("\(route)/") },
+    )
+  }
+
+  /// "Scan to get the app" in the window's corner (`MentionGetTheApp`): a signed-out reader on a page with the sign-in band.
+  func getTheApp() -> Bool {
+    showsGetTheApp(resolving: session.resolving, signedIn: session.signedIn, fullScreen: fullScreen(), immersive: onClips())
+  }
+
   var body: some View {
     let welcomeInPanel = showsWelcomePanel(pathname, wide: viewport.wide)
     Group {
@@ -244,14 +262,12 @@ struct RootLayout: View {
               onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
             ),
             immersive: onClips(),
-            // `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen, and so is the
-            // video upload, whose own bottom toolbar holds Publish; `/write`, the composer as a place, is a page the original's pager hides
-            // the chrome over (`page: true`, `CHROME_HIDDEN_BY_PAGE`): no bar and no invitation there either.
-            fullScreen: ["/compose", "/write", "/welcome", "/video-upload"].contains(
-              where: { route in routePath(pathname) == route || pathname.hasPrefix("\(route)/") },
-            ),
+            fullScreen: fullScreen(),
             // The live room's mini bar, at the foot of every page while the reader is in a room and its sheet is folded.
             dock: LiveRoomSession.shared.docked ? Deferred { LiveRoomDock() } : none,
+            // "Scan to get the app" in the window's corner for a signed-out reader; the right rail's foot keeps clear of it.
+            corner: getTheApp() ? Deferred { MentionGetTheApp(shown: true) } : none,
+            cornerRoom: getTheApp() ? getTheAppRoom() : 0.0,
             onGo: { id in go(id) },
             onCompose: { write() },
             onSignIn: { MentionSession.shared.signIn() },

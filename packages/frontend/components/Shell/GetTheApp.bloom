@@ -1,0 +1,27 @@
+// "Scan to get the app" on Mention's web (BloomUI's `GetTheAppQR`, in AppShell's corner): the QR of Mention's one smart link, `/app`, which the
+// backend sends on to Play for an Android phone and to the web's home for anything else (`getTheAppHandler`). Like the original's sign-in page of
+// a social app, only a signed-out reader sees it, wherever the sign-in band is (a page that is not full screen or immersive), and from `lg` only:
+// below it the band's Continue with Oxy takes the window's width at its foot, where the card would cover it. The root loads this file
+// lazily (`import lazy`), so the QR encoder is never in a first load; when it shows is `GetTheAppRule.bloom`'s, read by the root.
+
+import GetTheApp
+import Session
+
+/// Mention's smart link: the address the QR encodes, with no query.
+public let MENTION_GET_THE_APP_LINK = "https://mention.org/app"
+
+/// The corner's view: the card while `shown`, else nothing (the corner keeps its place in the shell either way, so a sign-in never rebuilds the shell).
+public struct MentionGetTheApp: View {
+  let shown: Bool
+
+  public var body: some View {
+    if shown {
+      GetTheAppQR(
+        link: MENTION_GET_THE_APP_LINK,
+        label: String(localized: "getTheApp.scan", defaultValue: "Scan to get the app"),
+        title: String(localized: "getTheApp.title", defaultValue: "Get the app"),
+        wideOnly: true,
+      )
+    }
+  }
+}
