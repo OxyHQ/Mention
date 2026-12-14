@@ -1,0 +1,54 @@
+// A post row's thread line and its poll, on BloomSocial's PostParts: the row's geometry lines up with the original's tokens, and a
+// live poll shows its shares when Threads does.
+
+import Post
+import PostParts
+import MentionTypes
+
+test("the text's column is past the avatar and its gap, and the blocks under it sit at the row's offset") {
+  let metrics = postThreadMetrics()
+  #expect(threadColumn(metrics) == POST_HPAD + POST_AVATAR_SIZE + POST_HPAD)
+  // The blocks start 4 further in than the name (`AVATAR_OFFSET` 64), beside the line.
+  #expect(POST_AVATAR_OFFSET - threadColumn(metrics) == 4.0)
+  #expect(POST_AVATAR_OFFSET > threadLineStart(metrics) + THREAD_LINE_WIDTH)
+}
+
+test("the line runs down the avatar's middle, a nested reply's one step further in") {
+  let metrics = postThreadMetrics()
+  #expect(threadLineStart(metrics) + THREAD_LINE_WIDTH / 2.0 == POST_HPAD + POST_AVATAR_SIZE / 2.0)
+  #expect(threadLineStart(metrics, indent: REPLY_BRANCH_INDENT) - threadLineStart(metrics) == REPLY_BRANCH_INDENT)
+}
+
+test("a thread child's room above its avatar is the gap after its parent's line, and the line starts as far under the avatar") {
+  #expect(postThreadMetrics(top: POST_THREAD_CHILD_TOP).top == POST_THREAD_CHILD_TOP)
+  #expect(postThreadMetrics().lineGap == POST_THREAD_CHILD_TOP)
+}
+
+func poll(_ votes: [Int], mine: [String] = []) -> PollDetail {
+  PollDetail(
+    _id: "p",
+    question: "Which?",
+    options: votes.enumerated().map { (i, v) in PollDetailOption(_id: "o\(i)", text: "Option \(i)", voteCount: v) },
+    createdBy: "author",
+    endsAt: "2026-12-15T00:00:00.000Z",
+    isMultipleChoice: false,
+    isAnonymous: false,
+    created_at: "2026-12-14T00:00:00.000Z",
+    updated_at: "2026-12-14T00:00:00.000Z",
+    viewerSelectedOptionIds: mine,
+  )
+}
+
+test("a live poll's answers keep their ids, words and votes") {
+  let choices = pollChoices(poll([5, 2, 1]))
+  #expect(choices.map { $0.id } == ["o0", "o1", "o2"])
+  #expect(choices.map { $0.votes } == [5, 2, 1])
+  #expect(pollLeaders(choices) == ["o0"])
+}
+
+test("the shares are shown once the reader voted, once the poll ended, and to its author, never before") {
+  #expect(!pollShowsResults(poll([5, 2]), ended: false, own: false))
+  #expect(pollShowsResults(poll([5, 2], mine: ["o1"]), ended: false, own: false))
+  #expect(pollShowsResults(poll([5, 2]), ended: true, own: false))
+  #expect(pollShowsResults(poll([0, 0]), ended: false, own: true))
+}

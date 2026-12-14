@@ -10,6 +10,7 @@
 import Core
 import MentionTypes
 import Payments
+import PostParts
 import Session
 import SettingsDialog
 import Telemetry
@@ -21,9 +22,10 @@ import lazy { PostMenuButton } from "./PostMenu"
 
 /// A row's place in a thread (PostItem's thread props).
 public struct PostThread: Equatable {
-  /// `isThreadChild`: the post above is this one's parent, its line drawn down to this avatar.
+  /// `isThreadChild`: the post above is this one's parent: the row keeps a thread child's room above its avatar, the gap after the
+  /// parent's line (which ends at the parent row's foot, as Threads draws it).
   public var fromAbove: Bool = false
-  /// `isThreadParent`: the line goes on under the avatar to the row's bottom.
+  /// `isThreadParent`: the line goes on under the avatar to the row's foot (BloomSocial's `ThreadHead`, `ThreadBlock`, `ThreadBleed`).
   public var below: Bool = false
   /// The row closes onto the next: no room under it.
   public var closed: Bool = false
@@ -429,28 +431,34 @@ public struct PostItem: View, Equatable {
   }
 
   /// PostHeader: the context rows as a block of their own above the avatar's row (their glyphs hung 16 into the avatar's
-  /// column), then the avatar, 12 after it the column (the identity line and, in a feed row, the warning and the body,
-  /// `HEADER_CONTENT_GAP` apart) and the ⋯ at its end, level with the name. A feed row's column is never shorter than the
-  /// avatar (PostHeader's `flex-row items-start`), so a post with no text puts its first block under the avatar.
-  func header(_ row: ItemData, _ head: ItemHead, _ shownRuns: [LinkRun]) -> View {
+  /// column), then the row's head (BloomSocial's `ThreadHead`): the avatar's column, the thread line running on from under the
+  /// avatar to the row's foot while the thread `continues` (Threads' line: nothing is drawn above the next post's avatar, its own
+  /// room is the gap), and beside it the column (the identity line and, in a feed row, the warning and the body,
+  /// `HEADER_CONTENT_GAP` apart) with the ⋯ at its end, level with the name. A nested reply's head draws its elbow from its
+  /// parent's line. `bottom`: the row's room under the head when nothing is drawn under it (inside the head, so the line runs
+  /// through it).
+  func header(_ row: ItemData, _ head: ItemHead, _ shownRuns: [LinkRun], continues: Bool = false, bottom: Double = 0.0) -> View {
     VStack(alignment: .leading, spacing: .none) {
       if head.lines > 0 {
         contextRows(row, head)
-        .padding(.leading, POST_HPAD + POST_AVATAR_SIZE + POST_HPAD - POST_CONTEXT_HANG)
+        .padding(.leading, indent + POST_HPAD + POST_AVATAR_SIZE + POST_HPAD - POST_CONTEXT_HANG)
         .padding(.top, head.top)
         .padding(.bottom, HEADER_CONTENT_GAP)
       }
-      HStack(alignment: .top, spacing: .md) {
-        PostHeaderAvatar(
+      ThreadHead(
+        avatar: PostHeaderAvatar(
           avatar: row.author.avatar ?? "",
           cluster: head.cluster,
           collaborative: row.byline.count > 1,
           preview: row.author.handle,
-          top: head.lines > 0 ? 0.0 : head.top,
-          fromAbove: thread.fromAbove && head.lines == 0,
           onPress: { pressAvatar(row) },
-        )
-        HStack(alignment: .top, spacing: .none) {
+        ),
+        continues: continues,
+        // The context rows above the avatar carry the row's room above it.
+        metrics: postThreadMetrics(top: head.lines > 0 ? 0.0 : head.top),
+        indent: indent,
+        branch: replyBranch ? REPLY_BRANCH_INDENT : none,
+        content: HStack(alignment: .top, spacing: .none) {
           VStack(alignment: .leading, spacing: .xs) {
             nameLine(row, head)
             if !row.warning.isEmpty && !detail {
@@ -462,188 +470,189 @@ public struct PostItem: View, Equatable {
           .flex("1")
           menu()
         }
-        .frame(minHeight: detail ? 0.0 : POST_AVATAR_SIZE)
-        .padding(.top, head.lines > 0 ? 0.0 : head.top)
-        .flex("1")
-      }
-      .padding(.horizontal, .md)
-      .frame(width: .full)
+        .padding(.trailing, .md)
+        .padding(.bottom, bottom),
+      )
     }
-    .frame(width: .full)
-  }
-
-  /// The row with its thread drawn as layers over it (PostItem's absolute lines, here each placed by its padding in a ZStack):
-  /// the line in from the post above to the avatar's top (when context rows are above the avatar), the line on from 4 under
-  /// the avatar to the row's bottom, and a nested reply's elbow from its parent's trunk into the avatar's middle.
-  func layered(_ content: View, _ head: ItemHead, above: Bool, below: Bool, branch: Bool) -> View {
-    let avatarTop = head.top + (POST_CONTEXT_ROW_HEIGHT + HEADER_CONTENT_GAP) * Double(head.lines)
-    let lineX = indent + THREAD_LINE_AT
-    ZStack {
-      content.frame(maxWidth: .full)
-      if above {
-        VStack(spacing: .none) {
-          VStack(spacing: .none) {}.frame(width: THREAD_LINE_WIDTH, height: avatarTop).background(.border).corner(.full)
-        }
-        .padding(.leading, lineX)
-      }
-      if below {
-        VStack(alignment: .leading, spacing: .none) {
-          VStack(spacing: .none) {}.frame(width: THREAD_LINE_WIDTH).grow().background(.border).corner(.full)
-        }
-        .padding(.top, avatarTop + POST_AVATAR_SIZE + POST_THREAD_CHILD_TOP)
-        .padding(.leading, lineX)
-        .frame(maxWidth: .full, maxHeight: .full)
-      }
-      if branch {
-        VStack(spacing: .none) {
-          VStack(spacing: .none) {}
-          .frame(width: REPLY_BRANCH_INDENT - POST_AVATAR_SIZE / 2.0 - 3.0, height: avatarTop + POST_AVATAR_SIZE / 2.0)
-          .border(.border, .thin, .leading)
-          .border(.border, .thin, .bottom)
-          .corner(.sm, .bottomLeading)
-        }
-        .padding(.leading, lineX - REPLY_BRANCH_INDENT)
-      }
-    }
-    .alignment(.topLeading)
     .frame(width: .full)
   }
 
   /// What the post shows under its header (the blocks of PostItem's `hasBelowHeaderBlocks`, 12 apart):
-  /// the unavailable quote's notice, the attachments row, the community note and the actions. The
+  /// the location, the unavailable quote's notice, the attachments row, the community note and the actions. The
   /// blocks sit `inset` from the row's edge (PostItem's `contentLeftOffset`: 64 in a feed row, the
   /// row's 12 in Post detail) and 12 short of the other (`HPAD`), but the attachments row, which takes
   /// the gutter itself (`leftOffset`) so a strip scrolls the whole width. `top` under the header or
-  /// the body.
-  func blocks(_ row: ItemData, inset: Double, top: Double) -> View {
+  /// the body, `bottom` under the last block (the row's own room).
+  ///
+  /// Each group is a part of the row's thread (BloomSocial's `ThreadBlock`, and `ThreadBleed` for the attachments row, which places
+  /// its own strip): while the thread `continues` its line runs beside them, through the room between them (each group's own
+  /// padding), to the row's foot, and the strip scrolls beside the line; once the thread ends here it scrolls under the avatar's
+  /// column.
+  func blocks(_ row: ItemData, inset: Double, top: Double, continues: Bool = false, bottom: Double = 0.0) -> View {
     let language = languageView(row)
     let subject = acting()
-    VStack(alignment: .leading, spacing: .md) {
-      if let location = row.location {
-        PostLocation(location: location)
-        .padding(.leading, inset)
-        .padding(.trailing, .md)
-        .alignSelf(.stretch)
-      }
-      if row.quoteGone || row.repostGone {
-        PostQuoteGone(repost: row.repostGone && !row.quoteGone)
-        .padding(.leading, inset)
-        .padding(.trailing, .md)
-        .alignSelf(.stretch)
-      }
-      if !row.cells.isEmpty || row.quote != none {
-        PostAttachmentsRow(
-          row: row,
-          leftOffset: inset,
-          concealed: row.media.map { m in hidden(row, m) },
-          // A video opens where its shape says (`postVideoAddress`: a tall one the reel at it, any other the watch page), a
-          // repost's and a quoted post's too, at their original post; a GIF-like one has no press of its own (the row's opens
-          // the post), and a quoted post's picture opens the quoted post.
-          onTap: {
-            i in
-            if let address = postVideoAddress(post, row.media[i].key) {
-              // The page draws the post at once from what the row has (`PostOpening`): its video moves there as one view.
-              PostOpening.shared.hand(postViewPost(post))
-              onLink(address)
-            } else if nested {
-              onMedia(i)
-            } else {
-              onOpen(row.id)
+    let metrics = postThreadMetrics()
+    let before = row.location != none || row.quoteGone || row.repostGone
+    let media = !row.cells.isEmpty || row.quote != none
+    // A nested post is read, not acted on: no note and no actions (`!isNested`).
+    let after = !nested
+    VStack(alignment: .leading, spacing: .none) {
+      if before {
+        ThreadBlock(
+          continues: continues,
+          metrics: metrics,
+          indent: indent,
+          inset: inset,
+          content: VStack(alignment: .leading, spacing: .md) {
+            if let location = row.location {
+              PostLocation(location: location)
+              .padding(.trailing, .md)
+              .alignSelf(.stretch)
             }
-          },
-          opensGallery: !nested,
-          onLink: { url in onLink(url) },
-          onReveal: { i in reveal(row.media[i].key) },
-          onArticle: { openArticle(row.article?.articleId ?? row.id) },
-          onEvent: { route in if !route.isEmpty { onLink(route) } },
-          onOpen: { id in onOpen(id) },
-          onEmployer: {
-            userId in
-            Task {
-              if let handle = await jobEmployerHandle(MentionSession.shared.oxyClient(language: locale.identifier), userId) {
-                onLink("/@\(handle)")
+            if row.quoteGone || row.repostGone {
+              PostQuoteGone(repost: row.repostGone && !row.quoteGone)
+              .padding(.trailing, .md)
+              .alignSelf(.stretch)
+            }
+          }
+          .padding(.top, top)
+          .padding(.bottom, media || after ? 0.0 : bottom)
+          .frame(width: .full),
+        )
+      }
+      if media {
+        ThreadBleed(
+          continues: continues,
+          metrics: metrics,
+          indent: indent,
+          content: VStack(alignment: .leading, spacing: .none) {
+            if !row.cells.isEmpty || row.quote != none {
+              PostAttachmentsRow(
+                row: row,
+                // The strip's first cell at `inset`: past the line's column while the thread goes on, else from the row's edge.
+                leftOffset: threadBleedInset(metrics, indent: indent, inset: inset, continues: continues),
+                concealed: row.media.map { m in hidden(row, m) },
+                // A video opens where its shape says (`postVideoAddress`: a tall one the reel at it, any other the watch page), a
+                // repost's and a quoted post's too, at their original post; a GIF-like one has no press of its own (the row's opens
+                // the post), and a quoted post's picture opens the quoted post.
+                onTap: {
+                  i in
+                  if let address = postVideoAddress(post, row.media[i].key) {
+                    // The page draws the post at once from what the row has (`PostOpening`): its video moves there as one view.
+                    PostOpening.shared.hand(postViewPost(post))
+                    onLink(address)
+                  } else if nested {
+                    onMedia(i)
+                  } else {
+                    onOpen(row.id)
+                  }
+                },
+                opensGallery: !nested,
+                onLink: { url in onLink(url) },
+                onReveal: { i in reveal(row.media[i].key) },
+                onArticle: { openArticle(row.article?.articleId ?? row.id) },
+                onEvent: { route in if !route.isEmpty { onLink(route) } },
+                onOpen: { id in onOpen(id) },
+                onEmployer: {
+                  userId in
+                  Task {
+                    if let handle = await jobEmployerHandle(MentionSession.shared.oxyClient(language: locale.identifier), userId) {
+                      onLink("/@\(handle)")
+                    }
+                  }
+                },
+                renderNestedPost: { quote in
+                  PostItem(
+                    post: itemPostOf(quote),
+                    nested: true,
+                    now: now,
+                    onOpen: onOpen,
+                    onProfile: onProfile,
+                    onLink: onLink,
+                    // The nested row's pictures open the quoted post (the gallery is the outer row's); its videos open themselves.
+                    onMedia: { _ in onOpen(quote.id) },
+                  )
+                },
+              )
+              // Across the row (the blocks' column sets its children at their leading edge).
+              .alignSelf(.stretch)
+            }
+          }
+          .padding(.top, before ? POST_VPAD : top)
+          .padding(.bottom, after ? 0.0 : bottom)
+          .frame(width: .full),
+        )
+      }
+      if after {
+        ThreadBlock(
+          continues: continues,
+          metrics: metrics,
+          indent: indent,
+          inset: inset,
+          content: VStack(alignment: .leading, spacing: .md) {
+            // Below everything the author posted, above the actions: context ABOUT the post.
+            if let note = subject.communityNote ?? post.communityNote {
+              if note.status == .shown {
+                PostNoteCard(note: note, onSource: onLink, onAbout: { if let about = noteAbout.open { about(note) } else { onNoteAbout() } })
+                    .padding(.trailing, .md)
+                .alignSelf(.stretch)
               }
             }
-          },
-          renderNestedPost: { quote in
-            PostItem(
-              post: itemPostOf(quote),
-              nested: true,
-              now: now,
-              onOpen: onOpen,
-              onProfile: onProfile,
-              onLink: onLink,
-              // The nested row's pictures open the quoted post (the gallery is the outer row's); its videos open themselves.
-              onMedia: { _ in onOpen(quote.id) },
+            PostActionRow(
+              shown: postEngagementShown(subject),
+              canReply: postAcceptsReplies(subject.metadata),
+              onLike: { postToggleLike(subject, source: feedDescriptor) },
+              onDownvote: { postToggleDownvote(subject) },
+              onReply: { if postRequireSession() { if let reply = onReply { reply() } else { push(href: postReplyAddress(subject.id)) } } },
+              onRepost: { postOpenRepostMenu(subject, source: feedDescriptor) },
+              onSend: { postSend(subject) { if let url = URL(string: postAlloShareLink(subject.id)) { openURL(url) } } },
+              onShare: { postShare(subject) },
+              onSave: { postToggleSave(subject, source: feedDescriptor) },
+              boost: postBoost(subject),
+              canTranslate: language.canTranslate,
+              isTranslated: language.isTranslated,
+              translating: language.translating,
+              // Translating is the session's (`POST /posts/:id/translate`): a signed-out reader is asked to sign in first.
+              onTranslate: {
+                if postRequireSession() {
+                  PostLanguageStore.shared
+                  .toggleRow(languageGroup(row), readerLanguage: readerLanguage(), language: locale.identifier)
+                }
+              },
+              onTranslateHold: { languagesOpen = true },
+              // The owner's focal post: its Insights (`onInsightsPress`), the host's own or the app's sheet.
+              onInsights: detail && subject.viewerState.isOwner ? (onInsights ?? { PostMenuState.shared.openInsights(subject) }) : none,
             )
-          },
-        )
-        // Across the row (the blocks' column sets its children at their leading edge).
-        .alignSelf(.stretch)
-      }
-      // A nested post is read, not acted on: no note and no actions (`!isNested`).
-      if !nested {
-        // Below everything the author posted, above the actions: context ABOUT the post.
-        if let note = subject.communityNote ?? post.communityNote {
-          if note.status == .shown {
-            PostNoteCard(note: note, onSource: onLink, onAbout: { if let about = noteAbout.open { about(note) } else { onNoteAbout() } })
-            .padding(.leading, inset)
+            .sheet(
+              languagesOpen,
+              {
+                BottomSheet {
+                  let picking = PostLanguageStore.shared.pickingRow(languageGroup(row), readerLanguage: readerLanguage())
+                  Deferred {
+                    PostLanguageSheet(
+                      options: picking.options,
+                      activeTag: picking.activeTag,
+                      onSelect: { tag in
+                        languagesOpen = false
+                        PostLanguageStore.shared
+                        .chooseRow(languageGroup(row), tag, readerLanguage: readerLanguage(), language: locale.identifier)
+                      },
+                    )
+                  } placeholder: { ListSkeleton() }
+                }
+                .label(String(localized: "post.language.pickerTitle", defaultValue: "Read this post in"))
+              },
+              { onDismiss: { languagesOpen = false } },
+            )
             .padding(.trailing, .md)
             .alignSelf(.stretch)
           }
-        }
-        PostActionRow(
-          shown: postEngagementShown(subject),
-          canReply: postAcceptsReplies(subject.metadata),
-          onLike: { postToggleLike(subject, source: feedDescriptor) },
-          onDownvote: { postToggleDownvote(subject) },
-          onReply: { if postRequireSession() { if let reply = onReply { reply() } else { push(href: postReplyAddress(subject.id)) } } },
-          onRepost: { postOpenRepostMenu(subject, source: feedDescriptor) },
-          onSend: { postSend(subject) { if let url = URL(string: postAlloShareLink(subject.id)) { openURL(url) } } },
-          onShare: { postShare(subject) },
-          onSave: { postToggleSave(subject, source: feedDescriptor) },
-          boost: postBoost(subject),
-          canTranslate: language.canTranslate,
-          isTranslated: language.isTranslated,
-          translating: language.translating,
-          // Translating is the session's (`POST /posts/:id/translate`): a signed-out reader is asked to sign in first.
-          onTranslate: {
-            if postRequireSession() {
-              PostLanguageStore.shared
-              .toggleRow(languageGroup(row), readerLanguage: readerLanguage(), language: locale.identifier)
-            }
-          },
-          onTranslateHold: { languagesOpen = true },
-          // The owner's focal post: its Insights (`onInsightsPress`), the host's own or the app's sheet.
-          onInsights: detail && subject.viewerState.isOwner ? (onInsights ?? { PostMenuState.shared.openInsights(subject) }) : none,
+          .padding(.top, before || media ? POST_VPAD : top)
+          .padding(.bottom, bottom)
+          .frame(width: .full),
         )
-        .sheet(
-          languagesOpen,
-          {
-            BottomSheet {
-              let picking = PostLanguageStore.shared.pickingRow(languageGroup(row), readerLanguage: readerLanguage())
-              Deferred {
-                PostLanguageSheet(
-                  options: picking.options,
-                  activeTag: picking.activeTag,
-                  onSelect: { tag in
-                    languagesOpen = false
-                    PostLanguageStore.shared
-                    .chooseRow(languageGroup(row), tag, readerLanguage: readerLanguage(), language: locale.identifier)
-                  },
-                )
-              } placeholder: { ListSkeleton() }
-            }
-            .label(String(localized: "post.language.pickerTitle", defaultValue: "Read this post in"))
-          },
-          { onDismiss: { languagesOpen = false } },
-        )
-        .padding(.leading, inset)
-        .padding(.trailing, .md)
-        .alignSelf(.stretch)
       }
     }
-    .padding(.top, top)
     // The column's width: the action bar spreads across it and a link card spans it.
     .frame(width: .full)
   }
@@ -761,8 +770,9 @@ public struct PostItem: View, Equatable {
       .onPress { onOpen(row.id) }
     } else if detail {
       // The focal post opens nothing (`isTappable`): the header, then the warning and the whole body across the row from its
-      // 12, the blocks from the row's 12, and PostDetailStats under the action bar. Its thread line ends at its avatar.
-      let focal = VStack(alignment: .leading, spacing: .none) {
+      // 12, the blocks from the row's 12, and PostDetailStats under the action bar. The thread above it ends at its avatar: no
+      // line goes on under the focal post.
+      VStack(alignment: .leading, spacing: .none) {
         header(row, head, shownRuns)
         if !row.warning.isEmpty || hasContent(row) {
           VStack(alignment: .leading, spacing: .xs) {
@@ -771,7 +781,8 @@ public struct PostItem: View, Equatable {
             }
             if !head.closed && hasContent(row) { content(row, shownRuns, large: true) }
           }
-          .padding(.horizontal, .md)
+          .padding(.leading, indent + POST_HPAD)
+          .padding(.trailing, .md)
           .padding(.top, gap)
           .frame(width: .full)
         }
@@ -787,33 +798,24 @@ public struct PostItem: View, Equatable {
             onQuotes: onQuotes,
           )
           .padding(.top, .md)
+          .padding(.leading, indent)
           .alignSelf(.stretch)
         }
       }
       .padding(.bottom, thread.closed ? 0.0 : POST_VPAD)
-      .padding(.leading, indent)
-      if (thread.fromAbove && lines > 0) || replyBranch {
-        layered(focal, head, above: thread.fromAbove && lines > 0, below: false, branch: replyBranch)
-        .border(separator ? .border : .transparent, .hairline, .bottom)
-      } else {
-        focal.border(separator ? .border : .transparent, .hairline, .bottom)
-      }
+      .frame(width: .full)
+      .border(separator ? .border : .transparent, .hairline, .bottom)
     } else {
-      // The Pressable: the header, then the blocks from the row's edge (`contentLeftOffset` 64, not the text column's), so a
-      // strip scrolls under the avatar's column. A press no child takes opens the post (`goToPost`).
+      // The Pressable: the head, then the blocks from the row's edge (`contentLeftOffset` 64, not the text column's), so a
+      // strip scrolls under the avatar's column. The row's room under it is inside its last part, so a thread's line reaches the
+      // row's foot. A press no child takes opens the post (`goToPost`).
+      let bottom = thread.closed ? 0.0 : POST_VPAD
       let content = VStack(alignment: .leading, spacing: .none) {
-        header(row, head, shownRuns)
-        if !head.closed { blocks(row, inset: POST_AVATAR_OFFSET, top: gap) }
+        header(row, head, shownRuns, continues: thread.below, bottom: head.closed ? bottom : 0.0)
+        if !head.closed { blocks(row, inset: POST_AVATAR_OFFSET, top: gap, continues: thread.below, bottom: bottom) }
       }
-      .padding(.bottom, thread.closed ? 0.0 : POST_VPAD)
-      .padding(.leading, indent)
-      if thread.below || (thread.fromAbove && lines > 0) || replyBranch {
-        layered(content, head, above: thread.fromAbove && lines > 0, below: thread.below, branch: replyBranch)
-        .border(separator ? .border : .transparent, .hairline, .bottom)
-        .onPress { onOpen(row.id) }
-      } else {
-        content.border(separator ? .border : .transparent, .hairline, .bottom).onPress { onOpen(row.id) }
-      }
+      .frame(width: .full)
+      content.border(separator ? .border : .transparent, .hairline, .bottom).onPress { onOpen(row.id) }
     }
   }
 

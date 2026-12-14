@@ -204,44 +204,28 @@ struct PostNameLine: View, Equatable {
 
 /// The avatar's slot (PostHeader's `avatar`): the author's avatar, previewing them on hover, or the cluster of a byline's
 /// authors (which opens the authors list and previews nobody) or of an author and their reposter (which opens the author).
-/// In a thread, the line in from the post above runs down to it.
+/// It is the head of the row's leading column (BloomSocial's `ThreadHead`), which draws the thread line under it.
 struct PostHeaderAvatar: View, Equatable {
   let avatar: String
   var cluster: [String] = []
   var collaborative: Bool = false
   var preview: String? = none
-  /// The room above the avatar, and whether the line from the post above runs through it.
-  var top: Double = 0.0
-  var fromAbove: Bool = false
   let onPress: () -> Void
 
   var body: some View {
-    VStack(alignment: .center, spacing: .none) {
-      if fromAbove {
-        VStack(spacing: .none) {}.frame(width: THREAD_LINE_WIDTH, height: top).background(.border).corner(.full)
+    if cluster.count > 1 {
+      ProfileHoverCard(username: collaborative ? none : preview) {
+        AvatarGroup(cluster.enumerated().map { (i, uri) in PostAvatarFace(id: "\(i)", uri: uri) })
+        .layout(.cluster)
+        .size(.lg)
+        .onPress { onPress() }
       }
-      if cluster.count > 1 {
-        ProfileHoverCard(username: collaborative ? none : preview) {
-          AvatarGroup(cluster.enumerated().map { (i, uri) in PostAvatarFace(id: "\(i)", uri: uri) })
-          .layout(.cluster)
-          .size(.lg)
-          .onPress { onPress() }
-        }
-      } else {
-        ProfileHoverCard(username: preview) { Avatar(avatar).size(.lg).onPress { onPress() } }
-      }
+    } else {
+      ProfileHoverCard(username: preview) { Avatar(avatar).size(.lg).onPress { onPress() } }
     }
-    .padding(.top, fromAbove ? 0.0 : top)
-    // The column keeps its width beside a long line.
-    .shrink(.never)
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.avatar == b.avatar &&
-      a.cluster == b.cluster &&
-      a.collaborative == b.collaborative &&
-      a.preview == b.preview &&
-      a.top == b.top &&
-      a.fromAbove == b.fromAbove
+    a.avatar == b.avatar && a.cluster == b.cluster && a.collaborative == b.collaborative && a.preview == b.preview
   }
 }
