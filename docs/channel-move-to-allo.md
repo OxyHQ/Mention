@@ -5,8 +5,10 @@ Runbook for the one-time move of the owner's Mention channel to an Allo standard
 Allo channel and is then deleted here. There is no redirect (the owner's clean cut): a moved
 post's old `/p/<id>` answers 404, Mention's normal answer for a deleted post. Background on what a channel is here: [channels-and-lanes](./channels-and-lanes.md).
 
-**Nothing here runs until Allo's channels are live in production and the owner says go.** The
-delete pass needs a second, separate go.
+**Status (2026-12-14):** Allo's channels are live in production and the owner said go for the
+**apply** pass. The **delete** pass needs his separate go, after he has reviewed the Allo channel.
+The channel account (`@notasdenate`) stays in Mention as an ordinary profile laid out as a
+Publication, without the moved posts; its ActivityPub actor is not deleted.
 
 ## Pieces
 
@@ -37,42 +39,37 @@ sub-pages answer 404, ActivityPub fetches too, and the federated Delete has gone
 
 ## Running it
 
-The plan runs from GitHub, never from a laptop: **Plan the channel move to Allo**
-(`.github/workflows/run-channel-move-plan.yml`), dispatched from `main` by a login in its
-`OPERATORS`, runs `--mode=plan` (and nothing else) as an ECS one-shot of the live task
-definition, and leaves the counts and one line per post (place, date, type, status, why it
-is skipped or what it becomes; never its text) in the step summary and the
-`channel-move-plan` artifact:
+Plan and apply run from GitHub, never from a laptop: **Move the channel to Allo**
+(`.github/workflows/run-channel-move.yml`), dispatched from `main` by a login in its
+`OPERATORS`, runs the script as an ECS one-shot of the live task definition and leaves the counts
+(and, for a plan, one line per post: place, date, type, status, why it is skipped or what it
+becomes; never its text) in the step summary and the `channel-move-<mode>` artifact.
+
+Mention calls Allo as itself (Oxy ADR 0066): its service client acts for the channel account with
+the person who operates it as the requester (`--operator-oxy-user-id`). Mention declares Allo
+(write) in Oxy's first-party registry; Oxy checks live that the person holds `account:act_as`
+over the channel and records the use in their account's activity; Allo admits such a caller only
+on `GET /v1/channels/:id`, `POST /v1/channels` and `POST /v1/channels/:id/posts`. No session,
+token or secret of the person's is used.
 
 ```bash
-gh workflow run run-channel-move-plan.yml --ref main \
+# 1. Plan: reads only. Check every post, what it becomes, what is skipped and why.
+gh workflow run run-channel-move.yml --ref main -f mode=plan \
   -f channel_oxy_user_id=<channel account id> -f channel_username=<channel username>
+
+# 2. Apply (the owner's go): creates or finds the Allo channel and publishes; idempotent, so a
+#    failed run (exit 75) is simply run again until nothing fails.
+gh workflow run run-channel-move.yml --ref main -f mode=apply \
+  -f channel_oxy_user_id=<channel account id> -f channel_username=<channel username> \
+  -f operator_oxy_user_id=<the operator's Oxy account id> -f confirm='MOVE THE CHANNEL TO ALLO'
 ```
 
-Apply and delete are an ECS one-shot on the live backend image (`bun`), like the Telegram import
-([import](./import.mdx)). Every option is an argument; the operator's Oxy session bearer is
-`ALLO_OPERATOR_TOKEN`, given only to the apply run as a one-time container override (never on
-the task definition, never an argument, never printed). Sign that session out after the run.
-
-```bash
-# 1. Plan: reads only. Check the report: every post, what it becomes, what is skipped and why.
-bun src/scripts/moveChannelToAllo.ts --mode=plan \
-  --channel-oxy-user-id=<channel account id> --channel-username=<channel username> \
-  [--allo-handle=<handle>] --report=/tmp/plan.json
-
-# 2. Apply (go 1): creates or finds the Allo channel and publishes; idempotent, rerun until 0 failed.
-ALLO_OPERATOR_TOKEN=… bun src/scripts/moveChannelToAllo.ts --mode=apply --confirm=moveChannelToAllo \
-  --channel-oxy-user-id=… --channel-username=… --allo-api-url=https://api.allo.you \
-  --operator-oxy-user-id=<the operator's account id> --report=/tmp/apply.json
-
-# 3. Delete (go 2, after the owner checked the Allo channel): only posts with a mapping row.
-bun src/scripts/moveChannelToAllo.ts --mode=delete --confirm=moveChannelToAllo \
-  --channel-oxy-user-id=… --channel-username=… --report=/tmp/delete.json
-```
+The delete pass (`--mode=delete --confirm=moveChannelToAllo`, only posts with a `channel_moves`
+row, through Mention's own deletion path) is not in the workflow: it is added with the owner's
+second go, by its own reviewed change.
 
 The Allo handle defaults to the channel's username, lowercased, with anything outside
-`[a-z0-9_]` turned into `_`. Exit code 75 means some posts failed: run the same pass again.
-Keep the three reports with the owner's records.
+`[a-z0-9_]` turned into `_`. Keep the reports with the owner's records.
 
 ## Rollback
 

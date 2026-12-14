@@ -17,7 +17,7 @@
  *     calls nothing but Mention's database and Oxy's profile read. Besides the report
  *     file it logs one `[moveChannelToAllo] post` line per post (its id, status, reason
  *     and shape, never its text) and a `[moveChannelToAllo] complete` line with the
- *     counts: what `run-channel-move-plan.yml` collects from CloudWatch.
+ *     counts: what `run-channel-move.yml` collects from CloudWatch.
  *
  *     Never cut: a post Allo cannot hold whole is skipped and reported (a type or an
  *     attachment Allo has no form for, over Allo's limits, not public, or marked
@@ -36,9 +36,12 @@
  *     edge purge, the federated Delete).
  *
  * The Allo API is named on the command line (`--allo-api-url`), never defaulted, so no
- * run reaches production by accident. The operator's Oxy session bearer comes from the
- * environment (`ALLO_OPERATOR_TOKEN`, a secret, never an argument and never printed);
- * Allo checks with Oxy that its person operates the channel account (ADR 0004 §1).
+ * run reaches production by accident. Mention calls it as itself, acting for the channel
+ * account with the person who operates it as the requester (`--operator-oxy-user-id`):
+ * Oxy ADR 0066's `actingFor`, declared in Oxy's first-party registry (Mention → Allo,
+ * write). Oxy checks live that the person holds `account:act_as` over the channel and
+ * records the use for them; Allo admits the call only on the move's three routes. No
+ * session, token or secret of the person's is used.
  *
  * ROLLBACK
  *  - Before `delete`: nothing is lost. Delete the Allo channel's messages (each carries
@@ -63,6 +66,7 @@ import {
   type ChannelMove,
 } from '../db/channels/channelMoveRepository';
 import { resolveAvatarUrl, resolveMediaRef } from '../utils/mediaResolver';
+import type { ServiceHttpClient } from '@oxy.so/core/server';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { resolveUserSummaries } from '../services/posts/PostHydrationService';
 import { deleteAuthoredPost } from '../services/posts/PostDeletionService';
@@ -502,13 +506,19 @@ export async function moveChannelToAllo(
   return report;
 }
 
-/** Allo's channel API over `fetch`, as the operator (their Oxy bearer). */
+/** Allo's application id in Oxy's first-party registry: its service tokens' audience is `oxy-service:<id>`. */
+export const ALLO_APPLICATION_ID = '6a2f851751b784a86fd0e92b';
+
+/**
+ * Allo's channel API over an authenticated `fetch`: Mention's service client acting for the
+ * channel account and its operator (`createServiceClient({ actingFor })`), which sets the
+ * service token and the acting headers on every request.
+ */
 export function createAlloChannelsClient(options: {
   baseUrl: string;
-  token: string;
-  fetchImpl?: typeof fetch;
+  fetchImpl: typeof fetch;
 }): AlloChannelsClient {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const fetchImpl = options.fetchImpl;
   const base = options.baseUrl.replace(/\/+$/, '');
 
   async function call(
@@ -519,7 +529,6 @@ export function createAlloChannelsClient(options: {
     const response = await fetchImpl(`${base}${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${options.token}`,
         Accept: 'application/json',
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
       },
@@ -756,16 +765,21 @@ async function main(): Promise<number> {
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun: mode === 'plan' });
 
   let allo: AlloChannelsClient | undefined;
+  let alloTransport: ServiceHttpClient | undefined;
   if (mode === 'apply') {
     const baseUrl = (args['allo-api-url'] ?? '').trim();
     if (!/^https?:\/\//.test(baseUrl))
       throw new Error('--allo-api-url is required with --mode=apply');
-    const token = process.env.ALLO_OPERATOR_TOKEN ?? '';
-    if (!token)
+    if (!operatorOxyUserId)
       throw new Error(
-        'ALLO_OPERATOR_TOKEN (the operator’s Oxy session) is required with --mode=apply',
+        '--operator-oxy-user-id (the person who operates the channel) is required with --mode=apply',
       );
-    allo = createAlloChannelsClient({ baseUrl, token });
+    alloTransport = getServiceOxyClient().createServiceClient({
+      baseURL: baseUrl,
+      audience: `oxy-service:${ALLO_APPLICATION_ID}`,
+      actingFor: { accountId: channelOxyUserId, requesterAccountId: operatorOxyUserId },
+    });
+    allo = createAlloChannelsClient({ baseUrl, fetchImpl: alloTransport.fetch });
   }
 
   await connectPostgres();
@@ -818,6 +832,7 @@ async function main(): Promise<number> {
     logger.info('[moveChannelToAllo] complete', { ...summaryLine, report: reportPath });
     return report.failed > 0 ? EXIT_INCOMPLETE : 0;
   } finally {
+    alloTransport?.dispose();
     await closeAdminScriptResources();
   }
 }
