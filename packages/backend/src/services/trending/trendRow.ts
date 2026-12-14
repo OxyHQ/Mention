@@ -163,6 +163,45 @@ export type TrendWithSeries = SerializedTrend & {
   actors?: PostUser[];
 };
 
+// English capitalizes these adjectives even in the middle of prose.
+// A lone adjective is weaker than a named story. This only changes
+// order when there are alternatives. Never split names like American
+// Airlines or demote an explicit tag or a resolved concept.
+const nationalAdjectives = new Set([
+  'american',
+  'australian',
+  'austrian',
+  'belgian',
+  'brazilian',
+  'british',
+  'canadian',
+  'chinese',
+  'danish',
+  'dutch',
+  'european',
+  'french',
+  'german',
+  'greek',
+  'indian',
+  'iranian',
+  'irish',
+  'israeli',
+  'italian',
+  'japanese',
+  'korean',
+  'mexican',
+  'norwegian',
+  'palestinian',
+  'polish',
+  'portuguese',
+  'russian',
+  'spanish',
+  'swedish',
+  'swiss',
+  'turkish',
+  'ukrainian',
+]);
+
 // Localized names can converge even when the stored names differ.
 // Preserve the first (highest ranked) identity. A crowded subject may
 // backfill after alternatives. Do not treat all uncategorized rows as one.
@@ -174,10 +213,15 @@ export function diverseTrends(
   const concepts = new Set<string>();
   const byCategory = new Map<string, number>();
   const kept: SerializedTrend[] = [],
-    deferred: SerializedTrend[] = [];
+    deferred: SerializedTrend[] = [],
+    ambiguous: SerializedTrend[] = [];
   const maxPerCategory = Math.max(2, Math.ceil(limit / 3));
   for (const trend of trends) {
     const key = presentedNameKey(trend.displayName || trend.name);
+    if (trend.type === 'entity' && !trend.conceptId && nationalAdjectives.has(key)) {
+      ambiguous.push(trend);
+      continue;
+    }
     if ((key && names.has(key)) || (trend.conceptId && concepts.has(trend.conceptId))) continue;
     names.add(key);
     if (trend.conceptId) concepts.add(trend.conceptId);
@@ -193,5 +237,14 @@ export function diverseTrends(
     kept.push(trend);
     if (kept.length === limit) break;
   }
-  return kept.concat(deferred.slice(0, limit - kept.length));
+  const selected = kept.concat(deferred.slice(0, limit - kept.length));
+  for (const trend of ambiguous) {
+    if (selected.length >= limit) break;
+    const key = presentedNameKey(trend.displayName || trend.name);
+    if (!names.has(key)) {
+      names.add(key);
+      selected.push(trend);
+    }
+  }
+  return selected;
 }

@@ -768,10 +768,20 @@ export async function gatherGlobalLane(
   if (engagedOnly) conditions.push(gt(engagementRankSql(posts), 0));
   const boundary = await chronoCursorSql(params.chronologicalCursor);
   if (boundary) conditions.push(boundary);
+  // Walking the originals-only index backwards avoids probing the
+  // boost-heavy chronology. Only sort narrow keys before the limit;
+  // hydrate the winning shells in the same statement and snapshot.
+  const limit = params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.global;
+  const winners = getDb()
+    .select({ id: posts.id })
+    .from(posts)
+    .where(and(...withDiscoveryGuards(conditions, params)))
+    .orderBy(desc(posts.createdAt), desc(posts.id))
+    .limit(limit);
   return runSource(
     'global',
-    withDiscoveryGuards(conditions, params),
-    params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.global,
+    [sql`${posts.id} = any(array(${winners}))`],
+    limit,
     params.candidateLimit !== undefined,
   );
 }

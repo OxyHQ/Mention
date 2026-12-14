@@ -1,3 +1,4 @@
+import { discoveryBatch } from './discoveryBatch';
 import { DeliveryAuthorizationDeniedError } from '@oxy.so/federation/node';
 import { findErasedAccountUsernames } from '../../db/accountErasures/accountErasureRepository';
 import { logger } from '../../utils/logger';
@@ -933,9 +934,13 @@ class FederationJobScheduler {
 
     const walked = new Set(followed.map((actor) => actor.id));
     const now = new Date();
-    const actors = (
-      await findOutboxBackfillCandidates(now, OUTBOX_RECENT_BACKFILL_ACTOR_BATCH_SIZE)
-    ).filter((actor) => !walked.has(actor.id));
+    const budget = OUTBOX_RECENT_BACKFILL_ACTOR_BATCH_SIZE;
+    const shortlist = config.federation.discoveryAdmission === 'enforce' ? budget * 3 : budget;
+    const candidates = await findOutboxBackfillCandidates(now, shortlist);
+    const actors = await discoveryBatch(
+      candidates.filter((actor) => !walked.has(actor.id)),
+      budget,
+    );
 
     if (actors.length === 0) return;
 

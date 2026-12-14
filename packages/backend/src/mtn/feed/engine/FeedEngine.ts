@@ -2027,11 +2027,9 @@ export class FeedEngine {
           recordDiscoveryGated(rejectedBy, popularSourceId, measureOnly);
           if (!measureOnly) continue;
         }
-        if (ctx.readerInterests) {
-          const body = screen.bodies.get(post.id);
-          if (body !== undefined) post._recommendationText = body;
-          if (ctx.readerInterests.excludes(post, gateViews.get(post.id))) continue;
-        }
+        const body = screen.bodies.get(post.id);
+        if (body !== undefined) post._recommendationText = body;
+        if (ctx.readerInterests?.excludes(post, gateViews.get(post.id))) continue;
         if (screen.weights.has(post.id)) lowerOnPage.add(post.id);
         if (variety) {
           const unit = varietyUnitOf([post], post, chosen);

@@ -73,6 +73,11 @@ async function ownCandidates(now: Date): Promise<string[]> {
 }
 
 describe('findOutboxBackfillCandidates — the never-backfilled actor', () => {
+  it('does not spend a discovery slot on a suspended account', async () => {
+    await seedActor(scope, { username: 'suspended', oxyUserId: 'oxy-suspended', suspended: true });
+    expect(await ownCandidates(new Date())).toEqual([]);
+  });
+
   it('selects an actor whose backfill has NEVER run (via the null-status branch)', async () => {
     // Selected by `outbox_backfill_status IS NULL`, NOT by the URL comparison —
     // stated because the obvious reading of the `IS DISTINCT FROM` fix is that it
