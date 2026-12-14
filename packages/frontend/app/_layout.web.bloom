@@ -161,8 +161,9 @@ struct RootLayout: View {
   /// The page in front is Clips: the reel (`/clips`) or a post's clip (`/clips/<postId>`).
   func onClips() -> Bool { pathname == "/clips" || pathname.hasPrefix("/clips/") }
 
-  /// A video's watch page (`/watch/<id>`, `/watch/<id>/<index>`), not Watch's catalog (`/watch`).
-  func onWatch() -> Bool { pathname.hasPrefix("/watch/") }
+  func wideCatalog() -> Bool {
+    viewport.wide && !ShellState.shared.deck && isWatchCatalog(pathname)
+  }
 
   /// A press on a destination (`selectDestination`): it goes there as a new entry of the browser's history, so Back returns to where the press was
   /// made; pressing the destination already in front is a reselect, not a visit.
@@ -235,7 +236,7 @@ struct RootLayout: View {
       resolving: session.resolving,
       signedIn: session.signedIn,
       welcomePanel: showsWelcomePanel(pathname, wide: viewport.wide),
-      immersive: onClips(),
+      immersive: onClips() || wideCatalog(),
     )
   }
 
@@ -252,6 +253,7 @@ struct RootLayout: View {
           shell: MentionShell(
             main: AppStack(settings: true, welcomeInPanel: welcomeInPanel),
             splitWelcome: welcomeInPanel,
+            wideCatalog: wideCatalog(),
             signedOutBar: SignInBanner(),
             deckScreen: { part in AppStack() },
             // The context panel of the page in front (`RouteContext`), kept while the address stays within one kind of page.

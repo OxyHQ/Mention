@@ -21,3 +21,20 @@ test("each tab has its own address, Clips the reel's") {
   #expect(watchTabSection("documentaries") == WatchCatalogCategory.documentaries)
   #expect(watchTabSection("videos") == none)
 }
+
+test("the wide Watch layout is only used for browse pages") {
+  for path in ["/watch", "/watch/films", "/watch/series", "/watch/documentaries", "/watch/videos"] {
+    #expect(isWatchCatalog(path))
+  }
+  for path in ["/watch/clips", "/watch/pendatang", "/watch/123/0", "/watchlist", "/"] {
+    #expect(!isWatchCatalog(path))
+  }
+}
+
+test("Watch adapts to the panel and the featured titles loop in either direction") {
+  #expect([375, 620, 960, 1390].map { watchVideoColumns(Double($0)) } == [1, 2, 3, 4])
+  #expect(watchSpotlightPage(0, step: -1, count: 5) == 4)
+  #expect(watchSpotlightPage(4, step: 1, count: 5) == 0)
+  #expect(watchSpotlightPage(0, step: 1, count: 1) == 0)
+  #expect(watchSpotlightPage(0, step: -1, count: 0) == 0)
+}

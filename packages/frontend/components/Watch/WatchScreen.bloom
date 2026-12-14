@@ -41,6 +41,11 @@ public func watchTabs() -> [WatchTabInfo] {
   ]
 }
 
+/// The browse tabs fill the window. A player or the Clips reel keeps its own context panel.
+public func isWatchCatalog(_ path: String) -> Bool {
+  watchTabs().contains(where: { $0.id != "clips" && $0.address == path })
+}
+
 /// A tab's intro, said under the strip and as its page's description (the backend's `watchTabWords`, in the reader's language).
 public func watchTabIntro(_ tab: String) -> String {
   switch tab {
@@ -82,6 +87,21 @@ public func watchTabSection(_ tab: String) -> WatchCatalogCategory? {
   case "series": return .series
   default: return none
   }
+}
+
+/// A video needs enough space for its author and controls, even after a sidebar opens.
+public func watchVideoColumns(_ width: Double) -> Int {
+  if width >= 1240 { return 4 }
+  if width >= 888 { return 3 }
+  return width >= 620 ? 2 : 1
+}
+
+/// Keep the whole shelf accessible without repeating the billboard in its first slot.
+public func watchShelfFilms(_ films: [CatalogFilm], featured: String?) -> [CatalogFilm] {
+  guard films.count > 1, let first = films.first, first.slug == featured else { return films }
+  var titles = Array(films.dropFirst())
+  titles.append(first)
+  return titles
 }
 
 /// A topic's chip: the slug its feed is read by (`topic|<slug>`) and its name in the reader's language.
@@ -189,13 +209,14 @@ public struct WatchScreen: View {
   @State private var followed: [ProfileVideoEntry] = []
   @State private var followedLoading: Bool = true
 
-  func wide() -> Bool { viewport.wide || viewport.regular }
+  // In Deck mode a wide window can still give Watch a narrow panel.
+  @State private var panelWidth: Double = 0
+  func wide() -> Bool { panelWidth > 0 ? panelWidth >= 620 : viewport.wide || viewport.regular }
+  func inset() -> Double { wide() ? 32.0 : 16.0 }
 
-  /// The video grid's columns: two from a tablet's width, one on a phone.
-  func columns() -> Int { wide() ? 2 : 1 }
+  func columns() -> Int { watchVideoColumns(panelWidth) }
 
-  /// A section's grid: landscape cards two to a row from a tablet's width, a phone's portrait cards three to a row.
-  func titleColumns() -> Int { wide() ? 2 : 3 }
+  func titleColumns() -> Int { wide() ? columns() : (panelWidth >= 390 ? 3 : 2) }
 
   func showsVideos() -> Bool { tab == "all" || tab == "videos" }
 
@@ -285,7 +306,8 @@ public struct WatchScreen: View {
       for item in watchTabs() { TabItem(item.id, item.label) }
     }
     .pressOpenTab(.reselect)
-    .style(.underline)
+    .style(.pill)
+    .padding(.horizontal, wide() ? .xl : .sm)
   }
 
   /// A shelf card's width: 280 from `sm`, 240 on a phone.
@@ -295,11 +317,11 @@ public struct WatchScreen: View {
   func videoShelf(_ heading: String, _ glyph: Glyph, _ videos: [ProfileVideoEntry], loading: Bool) -> View {
     VStack(spacing: .none) {
       if loading && videos.isEmpty {
-        MediaShelf(title: heading, icon: glyph) {
+        MediaShelf(title: heading, icon: glyph, inset: inset(), gap: .md) {
           for key in 0..<4 { VideoCardSkeleton(kind: .watch).frame(width: shelfCard()).id(key) }
         }
       } else if !videos.isEmpty {
-        MediaShelf(title: heading, icon: glyph) {
+        MediaShelf(title: heading, icon: glyph, inset: inset(), gap: .md) {
           for video in videos { ProfileVideoCard(video: video, onPlace: onPlace, kind: .watch).frame(width: shelfCard()).id(video.postId) }
         }
       }
@@ -311,11 +333,11 @@ public struct WatchScreen: View {
   func resumeShelf() -> View {
     VStack(spacing: .none) {
       if watchedLoading && watched.isEmpty {
-        MediaShelf(title: String(localized: "watch.home.continue", defaultValue: "Continue watching"), icon: .history) {
+        MediaShelf(title: String(localized: "watch.home.continue", defaultValue: "Continue watching"), inset: inset(), gap: .md) {
           for key in 0..<4 { VideoCardSkeleton(kind: .watch).frame(width: shelfCard()).id(key) }
         }
       } else if !watched.isEmpty {
-        MediaShelf(title: String(localized: "watch.home.continue", defaultValue: "Continue watching"), icon: .history) {
+        MediaShelf(title: String(localized: "watch.home.continue", defaultValue: "Continue watching"), inset: inset(), gap: .md) {
           for card in watched {
             switch card {
             case .film(let film, let position, let duration):
@@ -337,8 +359,9 @@ public struct WatchScreen: View {
     let tabAddress = watchTabs().first(where: { $0.id == category.rawValue })?.address
     FilmShelf(
       title: watchSectionTitle(category),
-      icon: videoSectionGlyph(category.rawValue),
-      films: filmSection(catalog, category),
+      films: watchShelfFilms(filmSection(catalog, category), featured: catalog?.featured?.slug),
+      inset: inset(),
+      compact: !wide(),
       onOpen: onPlace,
       action: tabAddress.map { address in
         MediaShelfAction(label: String(localized: "watch.seeAll", defaultValue: "See all"), onPress: { onPlace(address) })
@@ -385,22 +408,24 @@ public struct WatchScreen: View {
     [WatchCatalogCategory.films, .documentaries, .series, .kids].filter { !filmSection(catalog, $0).isEmpty }
   }
 
-  /// Above the grid: the strip of tabs, then the tab's own head. On All the billboard is one block with the strip (it meets the tab bar,
-  /// as a streaming home's does), and every section after it keeps the page's one section rhythm (`.lg`). A section with nothing to show
-  /// is left out altogether, so no empty part ever leaves its share of that rhythm behind.
-  func header() -> View {
+  func header(_ titles: [CatalogFilm]) -> View {
     VStack(alignment: .leading, spacing: .none) {
+      if !titles.isEmpty {
+        WatchSpotlight(titles: titles, compact: !wide(), onOpen: onPlace)
+      } else if catalogLoading && tab != "videos" {
+        Skeleton("box").frame(width: .full, minHeight: "384", maxHeight: "560").aspectRatio(wide() ? 2.2 : 0.88)
+      }
       strip()
-      if tab == "all", let featured = catalog?.featured { FilmHero(film: featured, onOpen: onPlace) }
-      VStack(alignment: .leading, spacing: .lg) {
+      VStack(alignment: .leading, spacing: .xl) {
         if tab == "all" {
           if session.signedIn && (watchedLoading || !watched.isEmpty) { resumeShelf() }
           for category in shownSections() { sectionShelf(category).id(category.rawValue) }
           if !clips.isEmpty {
             MediaShelf(
               title: String(localized: "watch.tabs.clips", defaultValue: "Clips"),
-              icon: videoSectionGlyph("clips"),
               action: MediaShelfAction(label: String(localized: "videos.openClips", defaultValue: "Open clips"), onPress: { onClips() }),
+              inset: inset(),
+              gap: .md,
             ) {
               for clip in clips { ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: clipWidth()).id(clip.postId) }
             }
@@ -409,9 +434,8 @@ public struct WatchScreen: View {
             videoShelf(String(localized: "videos.tabs.following", defaultValue: "Following"), .userFollow, followed, loading: followedLoading)
           }
           // The grid's heading, as every shelf's (MediaParts' `MediaShelfHeader`).
-          MediaShelfHeader(title: String(localized: "watch.tabs.videos", defaultValue: "Videos"), icon: videoSectionGlyph("videos"))
+          MediaShelfHeader(title: String(localized: "watch.tabs.videos", defaultValue: "Videos"), inset: inset())
         } else {
-          Text(watchTabIntro(tab)).font(.sm).foregroundStyle(.muted).padding(.horizontal, .md)
           if let category = watchTabSection(tab) { titleGrid(category) }
           if tab == "videos" {
             FilterChips(
@@ -424,7 +448,8 @@ public struct WatchScreen: View {
       }
       .padding(.top, .lg)
     }
-    .padding(.top, .md)
+    .frame(width: .full)
+    .onLayout { size in if size.width > 0 && panelWidth != size.width { panelWidth = size.width } }
     .padding(.bottom, .lg)
   }
 
@@ -471,18 +496,24 @@ public struct WatchScreen: View {
 
   var body: some View {
     let empty = firstVideoEntries(posts, landscape: true).isEmpty
+    let titles = watchSpotlights(catalog, tab: tab)
+    let hasArt = !titles.isEmpty || (catalogLoading && tab != "videos")
     // The grid's rows take the list's whole width (Bloom's `VirtualList`: the main panel), the next page read as its end comes near.
     VirtualList(rows(), { row in ProfileVideoRow(videos: row.item.videos, onPlace: onPlace, columns: columns(), kind: .watch) })
     .itemKey { row, _ in row.id }
     .onEndReached(showsVideos() && hasMore && !videosFailed ? { Task { await readVideos(first: false) } } : none, 2)
-    .headerContent(header())
+    .headerContent(header(titles))
     .footerContent(footer(empty: empty))
     .frame(width: .full)
+    .background(.black)
+    .colorPreset(.mono)
+    .colorScope(.dark)
+    .topToolbarPlacement(hasArt ? .overlay : .inset)
     .topToolbar(
       TopToolbar(String(localized: "watch.title", defaultValue: "Watch"))
         .presentation(.floating)
-        .toolbar(Button(String(localized: "videos.upload", defaultValue: "Upload video")).size(.compact).onPress { onUpload() })
-        .inPage(),
+        .tone(hasArt ? .onImage : .default)
+        .toolbar(Button(Icon(.add), Text(String(localized: "videos.upload", defaultValue: "Upload video"))).style(.glass).size(.compact).onPress { onUpload() }),
     )
     // Each tab is a page of the backend's (`watchPages.ts`): indexed, its own canonical, its intro as its description.
     .documentTitle(head().title)
