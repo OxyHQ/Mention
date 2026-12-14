@@ -223,7 +223,8 @@ import {
   topSitemapHashtags,
   videoSitemap,
 } from '../services/webshell/seoSitemap';
-import { LLMS_TXT } from '../services/webshell/llmsTxt';
+import { INDEXNOW_KEY } from '../services/webshell/indexNow';
+import { LLMS_FULL_TXT, LLMS_TXT } from '../services/webshell/llmsTxt';
 
 /** Backend origin that serves the canonical ActivityPub actor. */
 const API_ORIGIN = config.web.apiOrigin;
@@ -1047,15 +1048,20 @@ async function exploreFrame(og: OgData, req: Request): Promise<FirstFrame> {
 serveStaticPage('/', mapHomepageOg, homeFrame);
 serveStaticPage('/explore', mapExploreOg, exploreFrame);
 
-router.get('/llms.txt', (req, res, next) => {
-  if (!isApexHost(req)) {
-    next();
-    return;
-  }
-  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=14400');
-  res.send(LLMS_TXT);
-});
+for (const [path, text] of [
+  ['/llms.txt', LLMS_TXT],
+  ['/llms-full.txt', LLMS_FULL_TXT],
+] as const) {
+  router.get(path, (req, res, next) => {
+    if (!isApexHost(req)) {
+      next();
+      return;
+    }
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=14400');
+    res.send(text);
+  });
+}
 
 /**
  * The crawl rules. Every `Disallow` in the `*` group is an UNBOUNDED or
@@ -1102,8 +1108,8 @@ const CONTENT_SIGNAL = 'search=yes,ai-train=no,use=reference';
 
 /**
  * Crawlers blocked outright: the ones that collect training data, and ones that
- * send no reader (Baidu's, Huawei's PetalBot, Awario's monitoring). Agents
- * fetching on a person's request are not these.
+ * send no reader (Awario's monitoring). Search engines and agents fetching on a
+ * person's request are not these.
  */
 const BLOCKED_CRAWLERS = [
   'Amazonbot',
@@ -1134,8 +1140,6 @@ const BLOCKED_CRAWLERS = [
   'WARDBot',
   'magpie-crawler',
   'CitibotSiteCrawler',
-  'Baiduspider',
-  'PetalBot',
   'AwarioSmartBot',
   'AwarioRssBot',
 ] as const;
@@ -1232,19 +1236,13 @@ router.get([...OXY_PAGE_REDIRECTS.keys()], (req, res, next) => {
 });
 
 /**
- * The IndexNow key file, `/<key>.txt`: the key itself, which IndexNow fetches to
- * check a submission names this host (`services/webshell/indexNow.ts`). The key
- * is public by design. Only that one path answers; any other `.txt` falls
- * through to the app's routes (a 404). Without a key nothing is served.
+ * The IndexNow key file: the key itself, which IndexNow fetches to check a
+ * submission names this host (`services/webshell/indexNow.ts`). The key is
+ * public by design.
  */
-router.get(/^\/[A-Za-z0-9-]{8,128}\.txt$/, (req, res, next) => {
-  const key = config.indexNow.key;
-  if (!key || req.path !== `/${key}.txt`) {
-    next();
-    return;
-  }
+router.get(`/${INDEXNOW_KEY}.txt`, (_req, res) => {
   res.type('text/plain').setHeader('Cache-Control', 'public, max-age=3600');
-  res.send(key);
+  res.send(INDEXNOW_KEY);
 });
 
 router.get('/sitemap.xml', async (_req, res) => {

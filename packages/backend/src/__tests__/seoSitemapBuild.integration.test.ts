@@ -33,9 +33,43 @@ import express from 'express';
 import request from 'supertest';
 import { PostType, PostVisibility } from '@mention/shared-types';
 
-const { serviceRequest, store } = vi.hoisted(() => ({
-  serviceRequest: vi.fn(),
-  store: new Map<string, unknown>(),
+const { serviceRequest, store, redis } = vi.hoisted(() => {
+  const sets = new Map<string, Set<string>>();
+  const strings = new Set<string>();
+  const set = (key: string) => sets.get(key) ?? sets.set(key, new Set()).get(key)!;
+  return {
+    serviceRequest: vi.fn(),
+    store: new Map<string, unknown>(),
+    // The few commands the IndexNow set uses, in memory. Unready, as
+    // `__tests__/setup.ts` leaves it, outside the IndexNow tests.
+    redis: {
+      sets,
+      strings,
+      client: {
+        isReady: false,
+        sAdd: async (key: string, members: string[]) => {
+          for (const member of members) set(key).add(member);
+        },
+        sCard: async (key: string) => set(key).size,
+        sPopCount: async (key: string, count: number) => {
+          const popped = [...set(key)].slice(0, count);
+          for (const member of popped) set(key).delete(member);
+          return popped;
+        },
+        set: async (key: string) => {
+          if (strings.has(key)) return null;
+          strings.add(key);
+          return 'OK';
+        },
+      },
+    },
+  };
+});
+
+vi.mock('../utils/redis', () => ({
+  getRedisClient: () => redis.client,
+  closeRedisConnection: vi.fn(async () => undefined),
+  reportRedisConnectionFailure: vi.fn(),
 }));
 
 vi.mock('../utils/oxyHelpers', () => ({
@@ -77,7 +111,15 @@ import {
   buildAllSitemaps,
   buildSitemapsIfDue,
   sitemapsAreDue,
+  removedPostUrls,
 } from '../services/webshell/seoSitemap';
+import {
+  INDEXNOW_KEY,
+  INDEXNOW_PENDING_KEY,
+  queueIndexNow,
+  queuePostForIndexNow,
+} from '../services/webshell/indexNow';
+import { flushIndexNow } from '../services/webshell/indexNowJob';
 import { SUBSTANTIAL_TEXT, clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
 const scope = postScope('seo-sitemap-build');
@@ -699,83 +741,80 @@ describe('SEO sitemaps', () => {
   });
 
   describe('IndexNow', () => {
-    const KEY = '0123456789abcdef0123456789abcdef';
-    const indexNow = config.indexNow as { key?: string };
-    const configured = indexNow.key;
-    let submitted: string[][];
+    const indexNow = config.indexNow as { enabled: boolean };
+    const pending = () => [...(redis.sets.get(INDEXNOW_PENDING_KEY) ?? [])];
+    let submissions: { host: string; key: string; keyLocation: string; urlList: string[] }[];
+    let status: number;
 
     beforeEach(() => {
-      submitted = [];
+      indexNow.enabled = true;
+      redis.client.isReady = true;
+      redis.sets.clear();
+      redis.strings.clear();
+      submissions = [];
+      status = 202;
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
         expect(String(url)).toBe('https://api.indexnow.org/indexnow');
-        const body = JSON.parse(String(init?.body)) as { key: string; urlList: string[] };
-        expect(body.key).toBe(KEY);
-        submitted.push(body.urlList);
-        return new Response(null, { status: 202 });
+        submissions.push(JSON.parse(String(init?.body)));
+        return new Response(null, { status });
       });
     });
 
     afterEach(() => {
-      indexNow.key = configured;
+      indexNow.enabled = false;
+      redis.client.isReady = false;
       vi.mocked(globalThis.fetch).mockRestore();
     });
 
-    it('sends every listed URL once, then only what changed, and nothing without a key', async () => {
-      indexNow.key = undefined;
-      await seedPost(scope, {
-        oxyUserId: AUTHOR,
-        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
-      });
-      expect((await buildAllSitemaps()).indexNow).toBeUndefined();
-      expect(submitted).toEqual([]);
-
-      // The first build with a key: everything listed, including what was
-      // listed before IndexNow existed.
-      indexNow.key = KEY;
-      const baseline = await buildAllSitemaps();
-      expect(baseline.indexNow).toMatchObject({ baseline: true, failed: 0 });
-      expect(submitted.flat()).toContain('https://mention.earth/@sitemapauthor');
-
-      // Nothing of ours changed: none of it is sent again. (The database is
-      // shared with suites running beside this one, so only our URLs are read.)
-      submitted = [];
-      const idle = await buildAllSitemaps();
-      expect(idle.indexNow).toMatchObject({ baseline: false });
-      expect(submitted.flat()).not.toContain('https://mention.earth/@sitemapauthor');
-
-      // A new post: its page, and its author's profile, whose lastmod moved.
-      const fresh = await seedPost(scope, {
-        oxyUserId: AUTHOR,
-        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
-        createdAt: new Date(Date.now() + 60_000),
-      });
-      submitted = [];
-      const next = await buildAllSitemaps();
-      expect(next.indexNow).toMatchObject({ baseline: false, failed: 0 });
-      expect(submitted.flat()).toEqual(
-        expect.arrayContaining([
-          `https://mention.earth/p/${fresh.id}`,
-          'https://mention.earth/@sitemapauthor',
-        ]),
-      );
+    it('queues the static pages from the build, once', async () => {
+      expect((await buildAllSitemaps()).indexNowQueued).toBeGreaterThan(0);
+      expect(pending()).toContain('https://mention.earth/explore');
+      expect((await buildAllSitemaps()).indexNowQueued).toBe(0);
     });
 
-    it('never fails the build when IndexNow is down', async () => {
-      indexNow.key = KEY;
-      vi.mocked(globalThis.fetch).mockImplementation(async () => {
-        throw new Error('connection refused');
-      });
-      await seedPost(scope, {
+    it('sends published and removed local pages, at most once per window', async () => {
+      const published = await seedPost(scope, { oxyUserId: AUTHOR });
+      const hidden = await seedPost(scope, {
         oxyUserId: AUTHOR,
-        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+        visibility: PostVisibility.PRIVATE,
       });
+      const removed = await seedPost(scope, { oxyUserId: AUTHOR });
+      const remote = await seedPost(scope, {
+        oxyUserId: FEDERATED,
+        federation: { activityId: `https://remote.example/${scope.user('note')}` },
+      });
+      for (const post of [published, hidden, remote]) queuePostForIndexNow(post);
+      await queueIndexNow(await removedPostUrls([removed.id, remote.id]));
+      expect(pending().join()).not.toContain(hidden.id);
+      expect(pending().join()).not.toContain(remote.id);
 
-      const report = await buildAllSitemaps();
+      await flushIndexNow();
 
-      expect(report.indexNow?.submitted).toBe(0);
-      expect(report.indexNow?.failed).toBeGreaterThan(0);
-      expect((await request(makeApp()).get('/sitemap.xml')).status).toBe(200);
-    }, 60_000);
+      expect(submissions).toHaveLength(1);
+      expect(submissions[0]).toMatchObject({
+        host: 'mention.earth',
+        key: INDEXNOW_KEY,
+        keyLocation: `https://mention.earth/${INDEXNOW_KEY}.txt`,
+      });
+      expect([...submissions[0].urlList].sort()).toEqual(
+        [
+          `https://mention.earth/p/${published.id}`,
+          `https://mention.earth/p/${removed.id}`,
+          'https://mention.earth/@sitemapauthor',
+        ].sort(),
+      );
+      expect(pending()).toEqual([]);
+
+      // Inside the window nothing is sent; after it, a failure waits for the next.
+      queuePostForIndexNow(published);
+      await flushIndexNow();
+      expect(submissions).toHaveLength(1);
+      redis.strings.clear();
+      status = 503;
+      await flushIndexNow();
+      expect(submissions).toHaveLength(2);
+      expect(pending()).toContain(`post:${published.id}`);
+    });
   });
 
   it('keeps the previous sitemaps when a build fails', async () => {

@@ -39,7 +39,20 @@
  * the leader's first build lands.
  */
 
-import { type SQL, and, asc, eq, gt, isNotNull, isNull, max, not, or, sql } from 'drizzle-orm';
+import {
+  type SQL,
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  max,
+  not,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { qualified } from '@oxy.so/db';
 import { normalizeUserIdentity, type User } from '@oxy.so/core';
@@ -63,13 +76,7 @@ import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { resolveMediaRef } from '../../utils/mediaResolver';
 import { normalizeHashtag } from '../../utils/textProcessing';
 import { logger } from '../../utils/logger';
-import {
-  INDEXNOW_BASELINE_KEY,
-  type ListedUrls,
-  changedUrls,
-  parseUrlSet,
-  submitToIndexNow,
-} from './indexNow';
+import { indexNowPostUrl, isIndexNowEnabled, queueIndexNow } from './indexNow';
 import { canonicalProfilePath, cutAtWord, isFederatedProfile } from './webShellRenderer';
 import { embedUrl, videoPagePath } from './videoPage';
 import { filmPageUrl, publishedCatalog, toCatalogFilmDetail } from '../watch/filmCatalog';
@@ -162,11 +169,14 @@ const sitemapCache = createCache({
   ttlSeconds: SITEMAP_TTL_SECONDS,
   staleAfterMs: SITEMAP_REFRESH_MS,
 });
-/**
- * IndexNow's one piece of state, the baseline marker: kept for a year rather
- * than the sitemaps' week, so it does not lapse and resubmit every URL.
- */
+/** What IndexNow was told of the static pages: kept a year, not the sitemaps' week. */
 const indexNowState = createCache({ name: 'seoIndexNowState', ttlSeconds: 400 * 24 * 60 * 60 });
+const INDEXNOW_STATIC_KEY = 'seo:indexnow:v2:static';
+/**
+ * The static pages' copy: bump it when one of them changes, so the next build
+ * tells IndexNow. A page added to the list, or a film changed, needs no bump.
+ */
+const STATIC_PAGES_REVISION = '2026-12-14';
 const gzipAsync = promisify(gzip);
 const gunzipAsync = promisify(gunzip);
 
@@ -616,13 +626,104 @@ export async function videoSitemap(): Promise<SitemapShardLookup> {
  * every country; a film limited to some is in the video sitemap with its countries).
  */
 export async function staticSitemap(): Promise<string> {
+  return renderUrlSet(await staticSitemapUrls());
+}
+
+async function staticSitemapUrls(): Promise<SitemapUrl[]> {
   const films = (await publishedCatalog())
     .filter((entry) => entry.film.allowedCountries === null)
     .map((entry) => ({ loc: filmPageUrl(entry.film.slug), lastModified: entry.film.updatedAt }));
-  return renderUrlSet([
-    ...STATIC_PAGES.map((path) => ({ loc: `${config.web.origin}${path}` })),
-    ...films,
-  ]);
+  return [...STATIC_PAGES.map((path) => ({ loc: `${config.web.origin}${path}` })), ...films];
+}
+
+/**
+ * Queue for IndexNow the static pages that are new or changed since it was last
+ * told. Never throws and never fails the build. Returns how many were queued.
+ */
+async function queueChangedStaticPages(): Promise<number | undefined> {
+  if (!isIndexNowEnabled()) return undefined;
+  try {
+    const current: Record<string, string> = {};
+    for (const url of await staticSitemapUrls()) {
+      current[url.loc] = isoDate(url.lastModified) ?? STATIC_PAGES_REVISION;
+    }
+    const told = await indexNowState.get<Record<string, string>>(INDEXNOW_STATIC_KEY);
+    const changed = Object.keys(current).filter((url) => told?.[url] !== current[url]);
+    if (changed.length === 0 || !(await queueIndexNow(changed))) return 0;
+    await indexNowState.set(INDEXNOW_STATIC_KEY, current);
+    return changed.length;
+  } catch (error) {
+    logger.warn('[seoSitemap] could not queue the static pages for IndexNow', {
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+    return undefined;
+  }
+}
+
+/** A connection or an open transaction: what a read before a delete runs on. */
+type Executor = Pick<ReturnType<typeof getDb>, 'select'>;
+
+/**
+ * Of these posts, Mention's own whose page a sitemap may list, as rows the
+ * content rules read.
+ */
+async function listedPostRows(
+  ids: readonly string[],
+  executor: Executor,
+): Promise<(SearchPostRow & { id: string })[]> {
+  if (ids.length === 0) return [];
+  return executor
+    .select({
+      id: posts.id,
+      hashtags: posts.hashtags,
+      classificationSensitive: posts.classificationSensitive,
+      metadataIsSensitive: posts.metadataIsSensitive,
+      federationSensitive: posts.federationSensitive,
+      federationSpoilerText: posts.federationSpoilerText,
+      contentTitle: posts.contentTitle,
+      contentArticleTitle: posts.contentArticleTitle,
+    })
+    .from(posts)
+    .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
+    .where(and(inArray(posts.id, [...ids]), indexablePost(), localPost(), localAuthor()));
+}
+
+/** The URLs, for IndexNow, of those of these posts whose pages are listed. */
+export async function listedPostUrls(ids: readonly string[]): Promise<string[]> {
+  const rows = await listedPostRows(ids, getDb());
+  const texts = await loadPostTexts(rows.map((row) => row.id));
+  return rows
+    .filter((row) => !isAdultPost(searchPostOfRow(row, texts.get(row.id))))
+    .map((row) => indexNowPostUrl(row.id));
+}
+
+/**
+ * {@link listedPostUrls} of posts about to be deleted, read while the rows are
+ * still there. Empty where IndexNow is off.
+ */
+export async function removedPostUrls(
+  ids: readonly string[],
+  executor: Executor = getDb(),
+): Promise<string[]> {
+  if (!isIndexNowEnabled()) return [];
+  return (await listedPostRows(ids, executor)).map((row) => indexNowPostUrl(row.id));
+}
+
+/** The profile URLs of those of these accounts that are local and listed. */
+export async function listedProfileUrls(oxyUserIds: readonly string[]): Promise<string[]> {
+  const listed: string[] = [];
+  for (const oxyUserId of oxyUserIds) {
+    const [row] = await getDb()
+      .select({ id: posts.id })
+      .from(posts)
+      .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
+      .where(and(eq(posts.oxyUserId, oxyUserId), publicSeoAuthorPost(), localPost(), localAuthor()))
+      .limit(1);
+    if (row) listed.push(oxyUserId);
+  }
+  return (await bulkUsers(listed))
+    .filter((user) => user.username && !isFederatedProfile(user))
+    .map((user) => `${config.web.origin}${canonicalProfilePath(user)}`);
 }
 
 function shardKey(kind: SitemapKind, shard: SitemapShard): string {
@@ -747,19 +848,14 @@ async function compressShard(urls: SitemapUrl[]): Promise<CompressedXml> {
 /**
  * One sitemap's pages as they fill: each is compressed and written as soon as it
  * holds {@link SITEMAP_URL_LIMIT} URLs, so no more than one page of URLs is held,
- * however many there are. `listed` collects each URL and its `<lastmod>` (what
- * IndexNow compares), for the sitemaps it is told about.
+ * however many there are.
  *
  * A URL added with a period (a post's, {@link postPeriod}) goes to that period's
  * pages, numbered from 0 per period: a page holds one period's URLs, and a new
  * period starts a page. URLs come in id order, so a period's run is one run (a
  * period met again, the legacy ids after the UUIDs, continues its numbering).
  */
-function sitemapWriter(
-  kind: SitemapKind,
-  bucket: number,
-  listed?: Map<string, string | undefined>,
-) {
+function sitemapWriter(kind: SitemapKind, bucket: number) {
   const shards: SitemapCatalogShard[] = [];
   const pages = new Map<string, number>();
   let urls: SitemapUrl[] = [];
@@ -780,7 +876,6 @@ function sitemapWriter(
         await flush();
         current = period;
       }
-      listed?.set(url.loc, isoDate(url.lastModified));
       urls.push(url);
       if (urls.length === SITEMAP_URL_LIMIT) await flush();
     },
@@ -804,7 +899,7 @@ interface ProfileRow {
  * Oxy resolved as publicly listable and who are not adult accounts, which is
  * exactly the author set the local post sitemap may list.
  */
-async function buildProfileSitemaps(listed: Map<string, string | undefined>): Promise<{
+async function buildProfileSitemaps(): Promise<{
   profiles: SitemapCatalogShard[];
   communities: SitemapCatalogShard[];
   listable: Set<string>;
@@ -831,7 +926,7 @@ async function buildProfileSitemaps(listed: Map<string, string | undefined>): Pr
       .map((user) => [user.id, user]),
   );
 
-  const profiles = sitemapWriter('profiles', NATIVE_SITEMAP_BUCKET, listed);
+  const profiles = sitemapWriter('profiles', NATIVE_SITEMAP_BUCKET);
   const listable = new Set<string>();
   for (const row of rows) {
     const user = row.oxyUserId ? userById.get(row.oxyUserId) : undefined;
@@ -917,7 +1012,6 @@ function postLoc(id: string): string {
  */
 async function buildPostSitemaps(
   listable: Set<string>,
-  listed: Map<string, string | undefined>,
 ): Promise<{ pages: SitemapCatalogShard[]; rows: number; videos?: { lastmod?: string } }> {
   const query = getDb()
     .select({
@@ -972,7 +1066,7 @@ async function buildPostSitemaps(
       .cursor(POST_STREAM_BATCH, consume);
   });
 
-  const writer = sitemapWriter('posts', NATIVE_SITEMAP_BUCKET, listed);
+  const writer = sitemapWriter('posts', NATIVE_SITEMAP_BUCKET);
   const videos: SitemapVideo[] = [];
   // Written month by month (`postPeriod`), each month's posts in id order.
   const ordered = byPeriodThenId(candidates, (row) => postPeriod(row.created_at));
@@ -1067,10 +1161,7 @@ export async function catalogSitemapVideos(): Promise<SitemapVideo[]> {
  * lists can still read thin there; a pack whose owner never posted is left out
  * here and indexed there. One grouped read; packs are few.
  */
-async function buildStarterPackSitemaps(
-  listable: Set<string>,
-  listed: Map<string, string | undefined>,
-): Promise<SitemapCatalogShard[]> {
+async function buildStarterPackSitemaps(listable: Set<string>): Promise<SitemapCatalogShard[]> {
   const rows = await getDb()
     .select({
       id: starterPacks.id,
@@ -1083,7 +1174,7 @@ async function buildStarterPackSitemaps(
     .groupBy(starterPacks.id)
     .having(sql`count(*) >= ${STARTER_PACK_MIN_INDEXED_MEMBERS}`)
     .orderBy(asc(starterPacks.id));
-  const writer = sitemapWriter('starter-packs', NATIVE_SITEMAP_BUCKET, listed);
+  const writer = sitemapWriter('starter-packs', NATIVE_SITEMAP_BUCKET);
   for (const row of rows) {
     if (!listable.has(row.owner)) continue;
     await writer.add({
@@ -1450,63 +1541,8 @@ export interface SitemapBuildReport {
   durationMs: number;
   /** Present when this build counted the hashtags too. */
   hashtags?: { pages: number; listed: number };
-  /** What IndexNow was sent, when a key is configured (`indexNow.ts`). */
-  indexNow?: IndexNowBuildReport;
-}
-
-export interface IndexNowBuildReport {
-  /** URLs new or changed since the sitemaps this build replaced (all of them on the baseline). */
-  changed: number;
-  baseline: boolean;
-  submitted: number;
-  failed: number;
-  batches: number;
-  statuses: number[];
-}
-
-/**
- * Every URL the published sitemaps of Mention's own pages list, with its
- * `<lastmod>`: what this build replaces, and what IndexNow compares it with.
- * Empty before the first build. A catalog built before `SITEMAP_POLICY` 12 also
- * names remote accounts' children (millions of URLs), which are never read here.
- */
-export async function readListedUrls(): Promise<Map<string, string | undefined>> {
-  const listed = new Map<string, string | undefined>();
-  const catalog = await readSitemapCatalog();
-  if (!catalog) return listed;
-  for (const kind of ['profiles', 'communities', 'posts', 'starter-packs'] as const) {
-    for (const shard of catalog[kind] ?? []) {
-      if (shard.bucket !== NATIVE_SITEMAP_BUCKET) continue;
-      const lookup = await sitemapShard(kind, shard);
-      if (lookup.status === 'ok') parseUrlSet(lookup.xml, listed);
-    }
-  }
-  return listed;
-}
-
-/**
- * Submit what changed to IndexNow. Never throws and never fails the build: the
- * catalog is already written, and a failure is only logged.
- */
-async function submitChangedUrls(
-  key: string,
-  previous: ListedUrls,
-  current: ListedUrls,
-): Promise<IndexNowBuildReport | undefined> {
-  try {
-    const baseline = !(await indexNowState.get<boolean>(INDEXNOW_BASELINE_KEY));
-    const urls = baseline ? [...current.keys()] : changedUrls(previous, current);
-    const result = await submitToIndexNow(urls, { key, origin: config.web.origin });
-    if (baseline && result.failed === 0 && urls.length > 0) {
-      await indexNowState.set(INDEXNOW_BASELINE_KEY, true);
-    }
-    return { changed: urls.length, baseline, ...result };
-  } catch (error) {
-    logger.warn('[seoSitemap] IndexNow submission failed', {
-      reason: error instanceof Error ? error.message : 'unknown',
-    });
-    return undefined;
-  }
+  /** Static pages queued for IndexNow, where it is on (`indexNow.ts`). */
+  indexNowQueued?: number;
 }
 
 /** Whether a build stamped `builtAt` is missing or older than `maxAgeMs`. */
@@ -1526,23 +1562,10 @@ function isStale(builtAt: string | undefined, maxAgeMs: number, now: number): bo
  */
 export async function buildAllSitemaps(now: number = Date.now()): Promise<SitemapBuildReport> {
   const startedAt = Date.now();
-  const indexNowKey = config.indexNow.key;
   const published = await readSitemapCatalog();
-  // Read BEFORE the build overwrites the shards: what changed is measured
-  // against the sitemaps the engines last saw. A failed read skips IndexNow
-  // for this build rather than submitting everything as new.
-  const previous = indexNowKey
-    ? await readListedUrls().catch((error: unknown) => {
-        logger.warn('[seoSitemap] could not read the published sitemaps for IndexNow', {
-          reason: error instanceof Error ? error.message : 'unknown',
-        });
-        return undefined;
-      })
-    : undefined;
-  const listed = new Map<string, string | undefined>();
-  const profiles = await buildProfileSitemaps(listed);
-  const postSitemaps = await buildPostSitemaps(profiles.listable, listed);
-  const starterPackPages = await buildStarterPackSitemaps(profiles.listable, listed);
+  const profiles = await buildProfileSitemaps();
+  const postSitemaps = await buildPostSitemaps(profiles.listable);
+  const starterPackPages = await buildStarterPackSitemaps(profiles.listable);
   const hashtagsBuiltAt =
     published?.policy === SITEMAP_POLICY ? published.hashtagsBuiltAt : undefined;
   let catalog: SitemapCatalog = {
@@ -1558,8 +1581,7 @@ export async function buildAllSitemaps(now: number = Date.now()): Promise<Sitema
     policy: SITEMAP_POLICY,
   };
   await sitemapCache.set(CATALOG_KEY, catalog);
-  const indexNow =
-    indexNowKey && previous ? await submitChangedUrls(indexNowKey, previous, listed) : undefined;
+  const indexNowQueued = await queueChangedStaticPages();
 
   let hashtags: SitemapBuildReport['hashtags'];
   if (isStale(hashtagsBuiltAt, HASHTAG_SITEMAP_REFRESH_MS, now)) {
@@ -1582,7 +1604,7 @@ export async function buildAllSitemaps(now: number = Date.now()): Promise<Sitema
     postRows: postSitemaps.rows,
     durationMs: Date.now() - startedAt,
     ...(hashtags ? { hashtags } : {}),
-    ...(indexNow ? { indexNow } : {}),
+    ...(indexNowQueued === undefined ? {} : { indexNowQueued }),
   };
 }
 

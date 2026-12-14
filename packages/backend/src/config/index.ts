@@ -301,20 +301,6 @@ const environmentSchema = z
     ),
     /** Purges a post's public page from Cloudflare's edge; scoped to Cache Purge only. */
     CLOUDFLARE_PURGE_TOKEN: trimmedOptionalString,
-    /**
-     * The IndexNow key (`services/webshell/indexNow.ts`): public by design, served
-     * at `<web origin>/<key>.txt` so IndexNow can check the submissions are ours.
-     * Unset (local, CI) means IndexNow is off. Production reads it from SSM
-     * (`/oxy/mention/INDEXNOW_KEY`); 8 to 128 of `[A-Za-z0-9-]`, IndexNow's rule.
-     */
-    INDEXNOW_KEY: z.preprocess(
-      emptyAsUndefined,
-      z
-        .string()
-        .trim()
-        .regex(/^[A-Za-z0-9-]{8,128}$/, 'INDEXNOW_KEY must be 8-128 characters of [A-Za-z0-9-]')
-        .optional(),
-    ),
     /** The service account JSON, base64; its `project_id` is the project (`getFirebaseConfig`). */
     FIREBASE_SERVICE_ACCOUNT_BASE64: trimmedOptionalString,
 
@@ -976,8 +962,8 @@ export const config = {
     enabled: environment.FEDERATED_MEDIA_DELETE_ENABLED,
   },
   indexNow: {
-    /** Public by design (served as `/<key>.txt`); absent turns IndexNow off. */
-    key: environment.INDEXNOW_KEY,
+    /** Only production tells search engines what changed (`services/webshell/indexNow.ts`). */
+    enabled: environment.NODE_ENV === 'production',
   },
   edgePurge: {
     /**

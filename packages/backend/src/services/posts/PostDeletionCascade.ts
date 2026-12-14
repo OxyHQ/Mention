@@ -87,7 +87,9 @@ import {
   type PostReferenceProbeName,
 } from '../../scripts/lib/adminDeletionPreflight';
 import { typeIsRepost } from '../../utils/repostType';
+import { queueIndexNow } from '../webshell/indexNow';
 import { purgePostPages } from '../webshell/postPageEdgePurge';
+import { removedPostUrls } from '../webshell/seoSitemap';
 import { findDependentPostIds } from '../webshell/postPageDependents';
 
 /**
@@ -610,6 +612,7 @@ export async function deletePostSubtree(
   let equivalenceClusterIds: string[] = [];
   let dependentPageIds: string[] = [];
   let detachedIds: string[] = [];
+  let removedUrls: string[] = [];
   try {
     // Runs again from the start after a deadlock, so every outer variable is
     // assigned by the attempt that commits.
@@ -657,6 +660,7 @@ export async function deletePostSubtree(
       );
       dependentPageIds = await findDependentPostIds(ids, tx);
       detachedIds = await findDetachedPostIds(ids, tx);
+      removedUrls = await removedPostUrls(ids, tx);
       // The whole subtree's re-hosted federated media, in this transaction.
       await enqueueFederatedMediaDeletionsForPosts(
         all.map((row) => row.id),
@@ -703,6 +707,7 @@ export async function deletePostSubtree(
   const deleted = result as DeletedPostSubtree | null;
   if (deleted) {
     await purgePostPages([...deleted.removedIds, ...dependentPageIds, ...detachedIds], 'delete');
+    void queueIndexNow(removedUrls);
   }
   return result;
 }

@@ -48,6 +48,7 @@ import { federateAsResolvedActor } from '../connectors/outboundFederation';
 import { operatedAccountSettingsRateLimiter } from '../middleware/security';
 import { logger } from '../utils/logger';
 import { removePersonFromTrends } from '../services/trending/trendPeopleRemoval';
+import { queueProfileForIndexNow } from '../services/webshell/indexNow';
 import { scheduleAuthorPostPagePurge } from '../services/webshell/postPageEdgePurge';
 
 const router = Router();
@@ -812,6 +813,8 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
     if (typeof profileVisibility === 'string' && profileVisibility !== 'public') {
       await scheduleAuthorPostPagePurge(oxyUserId);
     }
+
+    queueProfileForIndexNow(oxyUserId);
 
     if (bannerChanged) {
       federateAsResolvedActor(oxyUserId, 'actor update', (username) => ({

@@ -29,6 +29,9 @@
  * counts for "how do I verify".
  */
 
+import { config } from '../../../config';
+import { queueIndexNow } from '../../webshell/indexNow';
+import { canonicalProfilePath } from '../../webshell/webShellRenderer';
 import { warnOnFailure } from '../../../utils/error';
 import { logger } from '../../../utils/logger';
 import { metrics } from '../../../utils/metrics';
@@ -167,6 +170,10 @@ export async function eraseOxyUser(
   counts['posts.oxyUserId'] = walk.posts;
   counts['posts.boostsByOthers'] = walk.boostsByOthers;
   counts['federation.postDeletes'] = walk.deletesSent;
+  // The profile page of a local account that had posted is gone too.
+  if (username && !username.includes('@') && walk.posts > 0) {
+    void queueIndexNow([`${config.web.origin}${canonicalProfilePath({ username })}`]);
+  }
 
   counts['federation.actorDelete'] =
     username &&
