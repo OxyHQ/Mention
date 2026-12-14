@@ -5,6 +5,10 @@
 //
 // Signed in, each tab's feed opens with the compose prompt ("What's new?", `FeedComposerPrompt`) under the strip.
 //
+// The toolbar's mark (`MentionMark`) tapped once folds the strip away, and tapped again brings it back (Bloom's `Collapsible`: it closes
+// and opens by its height, the posts following from the first frame); the shell keeps the choice for the session (`ShellState`). Tapped
+// twice, the tab in front is read again from its top, the mark drawing the refresh as a pull's. A screen reader is offered both by name.
+//
 // The feed is MentionFeed's `Feed`, the one every screen that lists posts uses: Home gives it the feed to read, the strip
 // above the posts and its recommendation cards. Each tab of the strip is its own feed, kept once it is shown (Bloom's
 // `TabContent`): a tab chosen is in place in the frame after the press, its skeleton the first time and the posts it left
@@ -112,23 +116,33 @@ public struct HomeScreen: View {
   /// The descriptor tab `key` reads (`currentTab`, For You while the key is not among the tabs).
   func descriptor(_ key: String) -> String { tabs.first(where: { $0.key == key })?.descriptor ?? "for_you" }
 
+  /// Home read again (`reloadCurrentTab`): the tab in front from its top, its rows kept until the page lands while the mark draws the refresh,
+  /// and the stories tray. Only the tab in front: a kept one is not read behind the reader.
+  func refresh() {
+    reloads = reloads.setting(feed, (reloads[feed] ?? 0) + 1)
+    storyReloads += 1
+  }
+
   var body: some View {
     // The stories tray, then the strip, head the list and scroll away with the posts (the original's `Tabs` is the screen's
     // first child, not a sticky section): only the floating toolbar stays, the posts passing under it. Built once and handed
     // to each tab's feed, so it is one tray and one strip, which go with the tab shown.
     let header = VStack(spacing: .none) {
       HomeStories(reader: reader, onLink: onLink, reloadKey: storyReloads)
-      Tabs($feed) {
-        // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
-        for tab in tabs {
-          TabItem(tab.key, tab.label)
-          .font(.md)
-          .leading("18px")
-          .weight(feed == tab.key ? .bold : .medium)
-          .frame(minWidth: "76", height: "38")
-          .padding(.horizontal, .md)
-        }
-      }.style(.underline).frame(height: "38")
+      // Folded away by the toolbar's mark: it closes by its height and the posts follow it up, in flow.
+      Collapsible(!shell.feedTabsHidden) {
+        Tabs($feed) {
+          // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
+          for tab in tabs {
+            TabItem(tab.key, tab.label)
+            .font(.md)
+            .leading("18px")
+            .weight(feed == tab.key ? .bold : .medium)
+            .frame(minWidth: "76", height: "38")
+            .padding(.horizontal, .md)
+          }
+        }.style(.underline).frame(height: "38")
+      }
       // Under the strip, the compose prompt for a signed-in reader (`composeProps`: each tab's feed shows `FeedHeader` above its posts).
       if let me = reader {
         FeedComposerPrompt(reader: me, onCompose: onCompose, onCamera: onCamera)
@@ -165,10 +179,7 @@ public struct HomeScreen: View {
       }
     }
     // Home pressed again while it is in front, at its top (`reselect={{ refresh: reloadCurrentTab }}`): the tab in front reads itself again.
-    .onChange(of: reselect.generation("index")) { _, _ in
-      reloads = reloads.setting(feed, (reloads[feed] ?? 0) + 1)
-      storyReloads += 1
-    }
+    .onChange(of: reselect.generation("index")) { _, _ in refresh() }
     // Another tab in front: the mark is at rest until that tab is pulled.
     .onChange(of: feed) { _, _ in
       pull = 0.0
@@ -178,7 +189,20 @@ public struct HomeScreen: View {
       // `MentionHomeHeader` (`components/navigation/MentionHomeHeader.bloom`): the brand mark as the title, in the middle; Search (and the
       // drawer's button below `lg`) at the start; at the end Alia's launcher, a control of its own, beside Notifications' group.
       TopToolbar("")
-        .titleVisual(MentionMark(size: 28.0, progress: pull, refreshing: refreshing).role(.button).label("Mention"))
+        // The mark: a tap folds the strip of feeds away or back, a double tap reads the tab in front again from its top (the tap waits out
+        // the double-tap window). A screen reader, which has no double tap, is offered both by name.
+        .titleVisual(
+          MentionMark(size: 28.0, progress: pull, refreshing: refreshing)
+            .label("Mention")
+            .onPress { shell.toggleFeedTabs() }
+            .onDoubleTap { refresh() }
+            .accessibilityAction(
+              shell.feedTabsHidden
+                ? String(localized: "header.showTabs", defaultValue: "Show tabs")
+                : String(localized: "header.hideTabs", defaultValue: "Hide tabs"),
+            ) { shell.toggleFeedTabs() }
+            .accessibilityAction(String(localized: "header.refresh", defaultValue: "Refresh")) { refresh() },
+        )
         .presentation(.floating)
         .titleAlign(.center)
         .toolbarLeading(

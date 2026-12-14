@@ -2025,7 +2025,10 @@
     "chat": "Xat"
   },
   "header": {
-    "askAlia": "Pregunta a l’Alia"
+    "askAlia": "Pregunta a l’Alia",
+    "hideTabs": "Amaga les pestanyes",
+    "showTabs": "Mostra les pestanyes",
+    "refresh": "Actualitza"
   },
   "rightBar": {
     "about": "Quant a",

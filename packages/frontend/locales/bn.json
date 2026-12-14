@@ -2000,7 +2000,10 @@
     "chat": "চ্যাট"
   },
   "header": {
-    "askAlia": "Alia-কে জিজ্ঞাসা করুন"
+    "askAlia": "Alia-কে জিজ্ঞাসা করুন",
+    "hideTabs": "ট্যাব লুকান",
+    "showTabs": "ট্যাব দেখান",
+    "refresh": "রিফ্রেশ করুন"
   },
   "rightBar": {
     "about": "সম্পর্কে",

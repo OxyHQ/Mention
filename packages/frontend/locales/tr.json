@@ -2000,7 +2000,10 @@
     "chat": "Sohbet"
   },
   "header": {
-    "askAlia": "Alia’ya sor"
+    "askAlia": "Alia’ya sor",
+    "hideTabs": "Sekmeleri gizle",
+    "showTabs": "Sekmeleri göster",
+    "refresh": "Yenile"
   },
   "rightBar": {
     "about": "Hakkında",

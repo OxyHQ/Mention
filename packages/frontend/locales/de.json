@@ -2000,7 +2000,10 @@
     "chat": "Chat"
   },
   "header": {
-    "askAlia": "Alia fragen"
+    "askAlia": "Alia fragen",
+    "hideTabs": "Tabs ausblenden",
+    "showTabs": "Tabs einblenden",
+    "refresh": "Aktualisieren"
   },
   "rightBar": {
     "about": "Über",

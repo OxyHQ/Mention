@@ -2000,7 +2000,10 @@
     "chat": "चैट"
   },
   "header": {
-    "askAlia": "Alia से पूछें"
+    "askAlia": "Alia से पूछें",
+    "hideTabs": "टैब छिपाएँ",
+    "showTabs": "टैब दिखाएँ",
+    "refresh": "रीफ़्रेश करें"
   },
   "rightBar": {
     "about": "परिचय",

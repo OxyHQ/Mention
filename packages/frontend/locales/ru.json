@@ -2050,7 +2050,10 @@
     "chat": "Чат"
   },
   "header": {
-    "askAlia": "Спросить Alia"
+    "askAlia": "Спросить Alia",
+    "hideTabs": "Скрыть вкладки",
+    "showTabs": "Показать вкладки",
+    "refresh": "Обновить"
   },
   "rightBar": {
     "about": "О нас",

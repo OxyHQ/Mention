@@ -2000,7 +2000,10 @@
     "chat": "チャット"
   },
   "header": {
-    "askAlia": "Aliaに聞く"
+    "askAlia": "Aliaに聞く",
+    "hideTabs": "タブを非表示",
+    "showTabs": "タブを表示",
+    "refresh": "更新"
   },
   "rightBar": {
     "about": "概要",

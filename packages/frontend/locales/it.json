@@ -2025,7 +2025,10 @@
     "chat": "Chat"
   },
   "header": {
-    "askAlia": "Chiedi ad Alia"
+    "askAlia": "Chiedi ad Alia",
+    "hideTabs": "Nascondi schede",
+    "showTabs": "Mostra schede",
+    "refresh": "Aggiorna"
   },
   "rightBar": {
     "about": "Informazioni",

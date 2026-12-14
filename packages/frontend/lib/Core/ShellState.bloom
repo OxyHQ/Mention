@@ -1,4 +1,5 @@
-// The app shell's state: the compact drawer (the sidebar over the screen below `lg`) and whether Deck mode is on.
+// The app shell's state: the compact drawer (the sidebar over the screen below `lg`), whether Deck mode is on and whether Home's strip of feeds
+// is folded away.
 // One store, so a screen's toolbar button and the shell never disagree (`useAppShell()` and `deckEnabled` of the React app).
 // The columns themselves, their order, widths and history, are BloomUI's `DeckState`, saved by Bloom under a key.
 
@@ -17,6 +18,9 @@ public final class ShellState {
   public static let shared = ShellState()
 
   public var drawerOpen: Bool = false
+  /// Home's strip of feeds is folded away (its toolbar's mark tapped once; tapped again, it comes back). Kept for the session only, never
+  /// saved: a new launch shows the strip, so the feeds are never hidden behind a gesture the reader has forgotten.
+  public private(set) var feedTabsHidden: Bool = false
   /// Deck mode is on (`deckEnabled`, device-local, kept for each viewer): the main slot is the columns, from `lg`.
   public var deck: Bool = false
   /// Whose workspace this is: `user:<id>`, or `anonymous` (`useDeckSync`'s `viewer`). Until the session says who it is, the viewer the last session ended with: the layout of a
@@ -53,6 +57,9 @@ public final class ShellState {
   public func toggleDrawer() { drawerOpen = !drawerOpen }
 
   public func closeDrawer() { drawerOpen = false }
+
+  /// Home's strip of feeds folded away, or back.
+  public func toggleFeedTabs() { feedTabsHidden = !feedTabsHidden }
 
   /// The mode of the viewer in front (`setDeckEnabled`), kept for that viewer.
   public func setDeck(_ on: Bool) {

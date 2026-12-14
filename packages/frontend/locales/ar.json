@@ -2100,7 +2100,10 @@
     "chat": "الدردشة"
   },
   "header": {
-    "askAlia": "اسأل Alia"
+    "askAlia": "اسأل Alia",
+    "hideTabs": "إخفاء علامات التبويب",
+    "showTabs": "إظهار علامات التبويب",
+    "refresh": "تحديث"
   },
   "rightBar": {
     "about": "حول",
