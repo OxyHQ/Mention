@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, sql } from 'drizzle-orm';
 import {
   posts,
   postContentVariants as variants,
@@ -9,7 +9,6 @@ import { LocalTtlCache } from '../../../../utils/localTtlCache';
 import { withStatementTimeout, isStatementTimeout } from '../../../../utils/withStatementTimeout';
 import { logger } from '../../../../utils/logger';
 import { isTopicSlug } from '../../../../services/moderation/contentClassification/taxonomy';
-import { chronoOrderBy } from '../../CursorBuilder';
 import { readableInLanguagesSql } from '../../feedLanguage';
 import { discoverySafeSql } from '../../feedSafety';
 import { inferSubjects } from '../../recommendation/interests';
@@ -30,72 +29,113 @@ const windows = new LocalTtlCache<Window | null>({
   negativeTtlMs: 15000,
 });
 
+// The originals-only index is on created_at ASC. Walk it backwards,
+// including ties at the lower edge and excluding them from the next
+// range. The edge probe only needs that one indexed timestamp. Without
+// an edge a scarce language can require scanning the entire post table.
+const bandSize = 4096;
+function readBand(languages: string[], before: Date | undefined, remaining: number) {
+  return withStatementTimeout(850, async (tx) => {
+    const scope = and(
+      eq(posts.status, 'published'),
+      eq(posts.visibility, 'public'),
+      notARepostSql(),
+      before && lt(posts.createdAt, before),
+    );
+    const [edge] = await tx
+      .select({ createdAt: posts.createdAt })
+      .from(posts)
+      .where(scope)
+      .orderBy(desc(posts.createdAt))
+      .offset(bandSize - 1)
+      .limit(1);
+    const recent = tx
+      .select({
+        id: posts.id,
+        createdAt: posts.createdAt,
+        title: posts.contentTitle,
+        tags: posts.hashtags,
+        normalized: posts.classificationHashtagsNorm,
+        topics: posts.classificationTopics,
+        terms: posts.classificationTrendTerms,
+        languages: posts.classificationLanguages,
+      })
+      .from(posts)
+      .where(
+        and(
+          scope,
+          edge && gte(posts.createdAt, edge.createdAt),
+          readableInLanguagesSql(languages),
+          notCollapsedCrosspostSql(),
+          discoverySafeSql(),
+        ),
+      )
+      .orderBy(desc(posts.createdAt), desc(posts.id))
+      .limit(remaining)
+      .as('readable_posts');
+    const rows = await tx
+      .select({
+        id: recent.id,
+        createdAt: recent.createdAt,
+        title: recent.title,
+        tags: recent.tags,
+        normalized: recent.normalized,
+        topics: recent.topics,
+        terms: recent.terms,
+        languages: recent.languages,
+        body: sql<string | null>`left(${variants.body},1200)`,
+        names: sql<
+          string[]
+        >`array(select ${refs.name} from ${refs} where ${refs.postId} = ${recent.id})`,
+      })
+      .from(recent)
+      .leftJoin(variants, and(eq(variants.postId, recent.id), eq(variants.position, 0)))
+      .orderBy(sql`${recent.createdAt} desc nulls last`, sql`${recent.id} desc nulls last`);
+    return { rows, before: edge?.createdAt };
+  });
+}
+
 export async function topicLanguageWindow(languages: string[]) {
   return windows.getOrLoad(
     JSON.stringify([...languages].sort()),
     async () => {
-      const rows = await withStatementTimeout(1100, (tx) => {
-        const recent = tx
-          .select({
-            id: posts.id,
-            createdAt: posts.createdAt,
-            title: posts.contentTitle,
-            tags: posts.hashtags,
-            normalized: posts.classificationHashtagsNorm,
-            topics: posts.classificationTopics,
-            terms: posts.classificationTrendTerms,
-            languages: posts.classificationLanguages,
-          })
-          .from(posts)
-          .where(
-            and(
-              eq(posts.status, 'published'),
-              eq(posts.visibility, 'public'),
-              // Keep original posts, so a wave of boosts cannot spend the whole window.
-              notARepostSql(),
-              readableInLanguagesSql(languages),
-              notCollapsedCrosspostSql(),
-              discoverySafeSql(),
-            ),
-          )
-          .orderBy(...chronoOrderBy())
-          .limit(size)
-          .as('readable_posts');
-        return tx
-          .select({
-            id: recent.id,
-            createdAt: recent.createdAt,
-            title: recent.title,
-            tags: recent.tags,
-            normalized: recent.normalized,
-            topics: recent.topics,
-            terms: recent.terms,
-            languages: recent.languages,
-            body: sql<string | null>`left(${variants.body},1200)`,
-            names: sql<
-              string[]
-            >`array(select ${refs.name} from ${refs} where ${refs.postId} = ${recent.id})`,
-          })
-          .from(recent)
-          .leftJoin(variants, and(eq(variants.postId, recent.id), eq(variants.position, 0)))
-          .orderBy(sql`${recent.createdAt} desc nulls last`, sql`${recent.id} desc nulls last`);
-      });
       const ids = new Map<string, string[]>();
-      for (const row of rows) {
-        const subjects = inferSubjects({
-          ...row,
-          tags: [...(row.tags ?? []), ...(row.normalized ?? [])],
-          topics: [...(row.topics ?? []), ...row.names],
+      const started = performance.now();
+      let before: Date | undefined;
+      let through: ChronoAnchor | undefined;
+      let remaining = size;
+      // Preserve the last completed prefix even if a colder range times out.
+      // Keep each range in its own short transaction so it can be rolled back.
+      for (let step = 0; step < 24; step++) {
+        const batch = await readBand(languages, before, remaining).catch((error) => {
+          if (!through || !isStatementTimeout(error)) throw error;
+          return null;
         });
-        for (const subject of subjects) {
-          if (!isTopicSlug(subject)) continue;
-          const matches = ids.get(subject) ?? [];
-          matches.push(row.id);
-          ids.set(subject, matches);
+        if (!batch) break;
+        const { rows } = batch;
+        for (const row of rows) {
+          const subjects = inferSubjects({
+            ...row,
+            tags: [...(row.tags ?? []), ...(row.normalized ?? [])],
+            topics: [...(row.topics ?? []), ...row.names],
+          });
+          for (const subject of subjects) {
+            if (!isTopicSlug(subject)) continue;
+            const matches = ids.get(subject) ?? [];
+            matches.push(row.id);
+            ids.set(subject, matches);
+          }
         }
+
+        const last = rows.at(-1);
+        if (last) through = { id: last.id, createdAt: last.createdAt };
+        remaining -= rows.length;
+        if (!remaining) break;
+        before = batch.before;
+        if (!before) return { ids };
+        if (performance.now() - started >= 1400) break;
       }
-      const last = rows.length === size ? rows.at(-1) : undefined;
-      return { ids, through: last ? { id: last.id, createdAt: last.createdAt } : undefined };
+      return through ? { ids, through } : null;
     },
     (error) => {
       if (!isStatementTimeout(error)) logger.warn('[Topic] language window unavailable', { error });
