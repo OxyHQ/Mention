@@ -1,4 +1,8 @@
 import { hiddenTopicNames } from '../../../../services/topics/topicNames';
+import {
+  withoutExcludedTopicPreferences,
+  withoutExcludedUserTopics,
+} from '../../../../services/topics/excludedUserTopics';
 import { expandSubjects } from '../../../../services/moderation/contentClassification/topicHierarchy';
 import { HIDDEN_TOPIC_MULTIPLIER } from '../../../../services/feed/ranking/signals/negativePenalty';
 /**
@@ -756,7 +760,9 @@ export const videoAffinitySource: SourceModule = {
   userComposable: false,
   gather: async (ctx, _params, cap) => {
     const selected = ctx.readerInterests?.selected ?? [];
-    const preferredTopics = ctx.userBehavior?.preferredTopics ?? [];
+    const preferredTopics = withoutExcludedTopicPreferences(
+      ctx.userBehavior?.preferredTopics ?? [],
+    );
     const watchedTopics = ctx.watchedVideoTopics;
     const coWatchSeeds = ctx.coWatchSeedIds ?? [];
     if (
@@ -933,7 +939,7 @@ function resolveExploreRelevance(ctx: FeedEngineContext): SQL {
     | { preferredTopics?: Array<{ topic?: string; weight?: number }> }
     | undefined;
 
-  const topics = (behavior?.preferredTopics ?? [])
+  const topics = withoutExcludedTopicPreferences(behavior?.preferredTopics ?? [])
     .filter(
       (t): t is { topic: string; weight?: number } =>
         typeof t.topic === 'string' && t.topic.length > 0,
@@ -983,7 +989,9 @@ function resolveExploreRelevance(ctx: FeedEngineContext): SQL {
 
 /** Exact viewer topic penalty from negativePenalty, applied before SQL keysets. */
 function exploreNegativeTopicSql(ctx: FeedEngineContext): SQL {
-  const hiddenTopics = ctx.currentUserId ? (ctx.userBehavior?.hiddenTopics ?? []) : [];
+  const hiddenTopics = ctx.currentUserId
+    ? withoutExcludedUserTopics(ctx.userBehavior?.hiddenTopics ?? [])
+    : [];
   if (!hiddenTopics.length) return sql`1::double precision`;
   const names = sql.join(
     [...hiddenTopicNames(hiddenTopics)].map((name) => sql`${name}`),

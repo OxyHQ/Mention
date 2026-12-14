@@ -2,6 +2,7 @@ import { config } from '../../config';
 import { getRedisClient } from '../../utils/redis';
 import { withRedisFallback } from '../../utils/redisHelpers';
 import { logger } from '../../utils/logger';
+import { withoutExcludedUserTopics } from '../topics/excludedUserTopics';
 
 /**
  * Redis-backed set of the topics a viewer has RECENTLY engaged with / been shown,
@@ -40,9 +41,11 @@ export async function recordSeenTopics(viewerId: string, topics: string[]): Prom
   }
   const normalized = Array.from(
     new Set(
-      topics
-        .map((t) => (typeof t === 'string' ? t.toLowerCase().trim() : ''))
-        .filter((t) => t.length > 0),
+      withoutExcludedUserTopics(
+        topics
+          .map((t) => (typeof t === 'string' ? t.toLowerCase().trim() : ''))
+          .filter((t) => t.length > 0),
+      ),
     ),
   ).slice(0, MAX_TOPICS_PER_WRITE);
   if (normalized.length === 0) {
@@ -84,7 +87,8 @@ export async function getRecentTopics(viewerId: string): Promise<Set<string>> {
     redis,
     async () => {
       const members = await redis.sMembers(keyFor(viewerId));
-      for (const member of members) result.add(member);
+      // A set written before the exclusion existed lives out its TTL; read around it.
+      for (const member of withoutExcludedUserTopics(members)) result.add(member);
       return result;
     },
     result,

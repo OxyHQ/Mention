@@ -23,6 +23,7 @@ import { authorVariants, resolveVariant } from '../../../../services/posts/postV
 import { feedModuleRegistry, type FeedModuleRegistry } from '../FeedModuleRegistry';
 import { isAffinityRelationship } from '../../recommendation/viewerChoice';
 import { carriesPhoto } from '../../photos';
+import { withoutExcludedTopicPreferences } from '../../../../services/topics/excludedUserTopics';
 import type { CandidatePost, FeedEngineContext, FilterModule } from '../types';
 import { escapeRegExp } from '@oxy.so/utils/text';
 
@@ -1094,7 +1095,7 @@ export function matchesViewerInterests(
 ): boolean {
   const behavior = ctx.userBehavior;
 
-  const preferredTopics = behavior?.preferredTopics ?? [];
+  const preferredTopics = withoutExcludedTopicPreferences(behavior?.preferredTopics ?? []);
   if (preferredTopics.length > 0) {
     const strongTopics = new Set(
       preferredTopics
