@@ -1,7 +1,8 @@
 // Home's compose prompt (the original's `components/Feed/FeedHeader.bloom`, the feed's list header on Home's tabs while signed in):
 // a capsule of the surface colour 12 in from the column, at least 56 tall, with the reader's avatar and "What's new?" (the
 // composer's own placeholder, `compose.placeholder`) opening the composer, then the camera (Android and iOS only) and the media
-// button, which opens the composer too. Pure: what each press does is the host's.
+// button, which opens the composer too. Pure: what each press does is the host's. It is top chrome for the feed's "N new posts" pill, which
+// hangs under it while it is on screen.
 
 import Core
 import MentionStories
@@ -60,5 +61,8 @@ public struct FeedComposerPrompt: View {
       .corner(.full)
     }
     .padding(.md)
+    // Top chrome for the feed's "N new posts" pill (Bloom's `.floatingContentAnchor()`): while the prompt is on screen the pill hangs under
+    // it, never over it, and once it has scrolled up under the docked tabs the pill is under the tabs again.
+    .floatingContentAnchor()
   }
 }
