@@ -87,9 +87,9 @@ describe('canonicalRequestUrl', () => {
     expect(canonicalRequestUrl('//evil.example/%40x')).toBeNull();
   });
 
-  it('exempts only the four exact legal paths, not /terms-x or /privacyfoo', () => {
+  it('exempts only the exact legal paths, not /terms-x or /privacyfoo', () => {
     // Exact paths must return null so the redirect route sees them as written.
-    for (const p of ['/terms', '/terms/', '/privacy', '/privacy/']) {
+    for (const p of ['/terms', '/terms/', '/privacy', '/privacy/', '/trust.php']) {
       expect(canonicalRequestUrl(p)).toBeNull();
     }
     // Similar-looking paths are still canonicalised — the exemption is exact,

@@ -217,10 +217,16 @@ How the ecosystem handles a domain change (research, sources below):
    - Mastodon would rename accounts in place. Some non-Mastodon software may keep showing
      `@mention.earth`, which is cosmetic.
    - The cost is low, but it is a separate owner decision, measured on a QA account first.
-5. **The human `url`/`profile-page` fields** in actor and Note objects can point at mention.org in
-   Phase 2. That needs a web-domain input in `@oxy.so/federation` (oxy), which builds them from
-   the federation domain today. It is optional: until then they point at mention.earth, which
-   301s.
+5. **The `url` of actors and Notes stays on mention.earth** until the actor and object ids move
+   (checked in remote software's source, 2026-12-14). On another host than the `id`:
+   - **Actor:** Misskey refuses the actor's `Update` (`person url <> uri host mismatch`), and
+     Mastodon drops the `url` and links the actor id instead.
+   - **Note:** the Misskey 2024.11.0 release refuses the note (`note url & uri host mismatch`).
+     Federation reach wins over the link's domain.
+   - `@oxy.so/federation`'s `createLocalActorBuilder({ webOrigin })` moves the actor `url` when
+     that changes.
+   - The WebFinger `profile-page` has no such check and points at mention.org
+     (`createWebfingerRouter({ webOrigin })`).
 
 **A real move is feasible, at this cost:**
 

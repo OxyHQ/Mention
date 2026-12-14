@@ -1207,17 +1207,26 @@ router.get('/robots.txt', (req, res) => {
   res.send(API_HOSTS.has(req.hostname.toLowerCase()) ? API_ROBOTS_TXT : ROBOTS_TXT);
 });
 
-// Legal pages live on oxy.so — permanent redirect only on the apex web host.
+// Legal and trust pages live on oxy.so — permanent redirect only on the apex web
+// host. `/trust.php` is an old address still linked from outside; the Transparency
+// Center is its page today.
 const TERMS_REDIRECT = 'https://oxy.so/transparency/legal/terms/';
 const PRIVACY_REDIRECT = 'https://oxy.so/transparency/legal/privacy/';
+const OXY_PAGE_REDIRECTS: ReadonlyMap<string, string> = new Map([
+  ['/terms', TERMS_REDIRECT],
+  ['/terms/', TERMS_REDIRECT],
+  ['/privacy', PRIVACY_REDIRECT],
+  ['/privacy/', PRIVACY_REDIRECT],
+  ['/trust.php', 'https://oxy.so/transparency/'],
+]);
 
-router.get(['/terms', '/terms/', '/privacy', '/privacy/'], (req, res, next) => {
-  if (!isApexHost(req) || wantsActivityPub(req.headers.accept)) {
+router.get([...OXY_PAGE_REDIRECTS.keys()], (req, res, next) => {
+  // Express matches the path whatever its case, so the lookup does too.
+  const target = OXY_PAGE_REDIRECTS.get(req.path.toLowerCase());
+  if (!target || !isApexHost(req) || wantsActivityPub(req.headers.accept)) {
     next();
     return;
   }
-  const target =
-    req.path === '/terms' || req.path === '/terms/' ? TERMS_REDIRECT : PRIVACY_REDIRECT;
   res.setHeader('Cache-Control', 'public, max-age=3600');
   res.redirect(301, target);
 });
