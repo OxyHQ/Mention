@@ -467,6 +467,7 @@
     "draftWithThread_other": "Konu dizisi ({{count}} gönderi)",
     "emptyDraft": "Boş taslak",
     "replyPlaceholder": "Yanıtını yaz",
+    "replyTo": "@{{author}} kullanıcısına yanıt ver",
     "commentPlaceholder": "Yorum ekle...",
     "podcast": {
       "title": "Podcast ekle",

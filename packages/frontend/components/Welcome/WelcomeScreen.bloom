@@ -364,7 +364,9 @@ public struct WelcomeScreen: View {
       } else {
         flow()
         .documentTitle(title())
-        .replacesBottomBar()
+        // A page of its own (not the wide window's panel): full screen, its own bar in the toolbar's place, and the shell's footer
+        // (the sign-in invitation) steps aside.
+        .bottomToolbar(.hidden)
       }
     }
     // A burst of successful selections triggers one read, after the last save.

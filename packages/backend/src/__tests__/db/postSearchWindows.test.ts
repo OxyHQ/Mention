@@ -41,9 +41,11 @@ import { closePostgres, connectPostgres, getDb, type Transaction } from '../../d
 import { posts } from '../../db/schema/posts';
 import {
   applyPostSearchPlanner,
+  mediaSearchWindowQuery,
   postSearchWindowQuery,
   postSearchWindows,
 } from '../../services/search/postSearch';
+import { searchMediaMatch } from '../../services/search/videoSearchFilters';
 
 /** Two weeks of posts, one a minute. */
 const SEEDED_POSTS = 20_000;
@@ -109,12 +111,46 @@ async function measure(): Promise<{
       from generate_series(1, ${SEEDED_POSTS}) g
       join posts p on p.id = 'post-search-window-' || g
     `);
+        // A week with too few media hits to fill the page. A duplicate
+        // rendition must neither trigger a second probe nor fill a slot.
+        await tx.execute(sql`
+          insert into post_content_variants (id, post_id, position, source, body, post_created_at)
+          select 'window-second', id, 1, 'author', ${WORD}, created_at
+          from posts where id = 'post-search-window-1940'
+        `);
+        await tx.execute(sql`
+          insert into post_media (id, post_id, position, media_id, type)
+          select 'media-window-' || g, 'post-search-window-' || g, 0, 'file-' || g, 'image'
+          from generate_series(1, ${SEEDED_POSTS}) g where g % 20 = 0
+        `);
         await tx.execute(sql`analyze posts`);
         await tx.execute(sql`analyze post_content_variants`);
         await applyPostSearchPlanner(tx);
 
         const where = and(eq(posts.visibility, 'public'), eq(posts.status, 'published'));
-        const [lastDay] = postSearchWindows(new Date());
+        const [lastDay, priorWeek] = postSearchWindows(new Date());
+        const mediaPage = mediaSearchWindowQuery(
+          tx,
+          and(where, searchMediaMatch(true)),
+          WORD,
+          priorWeek,
+          21,
+        );
+        expect((await mediaPage).map((row) => row.id)).toEqual(
+          [1940, 3880, 5820, 7760, 9700].map((g) => 'post-search-window-' + g),
+        );
+        const media = mediaPage.toSQL();
+        const [measured] = await tx.execute<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }>(
+          sql.raw(`explain (analyze, format json) ${inline(media.sql, media.params)}`),
+        );
+        const mediaProbes = (node: PlanNode): number =>
+          node['Relation Name'] === 'post_media'
+            ? (node['Actual Loops'] ?? 0)
+            : (node.Plans ?? []).reduce((n, child) => n + mediaProbes(child), 0);
+        // Only 89 matching posts among 8,640 in the preceding six days.
+        const probes = mediaProbes(measured['QUERY PLAN'][0].Plan);
+        expect(probes).toBeGreaterThan(0);
+        expect(probes).toBeLessThanOrEqual(89);
         const { sql: text, params } = postSearchWindowQuery(tx, where, WORD, lastDay, 21).toSQL();
         const rows = await tx.execute<{ 'QUERY PLAN': Array<{ Plan: PlanNode }> }>(
           sql.raw(`explain (analyze, format json) ${inline(text, params)}`),

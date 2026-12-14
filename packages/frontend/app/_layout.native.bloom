@@ -121,10 +121,13 @@ private struct AppStack: View {
       PerAccount { RouteScreen(route: route) }
       // `placement: "overlay"`: the banner paints over the page and the posts run under it, faded into the page by the bottom toolbar's own edge (the one every bottom
       // toolbar has); the content runs under it and keeps its room at the end, instead of stopping where the banner starts.
-      .bottomToolbar(AppFoot(immersive: immersive(route)), { placement: "overlay", foot: "bleed" })
-      // The invitation takes the tab bar's place while nobody is signed in (the web's `footer` in place of its `bar`); signed in, and on Clips
-      // for everyone (public immersive video keeps its navigation, `bottomBarContent`), the tabs.
-      .replacesBottomBar(!session.signedIn && !immersive(route))
+      // `tabs`: the invitation takes the tab bar's place while nobody is signed in (the web's `footer` in place of its `bar`); signed in, and on
+      // Clips for everyone (public immersive video keeps its navigation, `bottomBarContent`), the tabs stay under it. What each screen asks of the
+      // toolbar beyond that is its own (`.bottomToolbar(.hidden)` on the composer, `.docked` on Clips, the reply on a post).
+      .bottomToolbar(
+        AppFoot(immersive: immersive(route)),
+        { placement: "overlay", foot: "bleed", tabs: session.signedIn || immersive(route) },
+      )
     }
   }
 }

@@ -451,6 +451,14 @@ describe('misuse', () => {
     expect(() => scanTextEntities('#tag', { kinds: [] })).toThrow(/selected no entity kinds/);
   });
 
+  it('keeps partially consumed patterns private to their callers', () => {
+    const first = createTextEntityPattern();
+    expect(first.exec('#one #two')?.index).toBe(0);
+    expect(createTextEntityPattern().lastIndex).toBe(0);
+    expect(values('#one #two')).toEqual(['one', 'two']);
+    expect(first.exec('#one #two')?.groups?.hashtag).toBe('two');
+  });
+
   it('does not share lastIndex between scans', () => {
     const text = '#one #two';
     expect(values(text)).toEqual(['one', 'two']);

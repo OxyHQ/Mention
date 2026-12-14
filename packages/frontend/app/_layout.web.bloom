@@ -227,18 +227,16 @@ struct RootLayout: View {
   /// The player other sites frame (`app/embed/[id].bloom`, `/embed/<id>`): the screen alone, with none of the shell, the sign-in or the session around it.
   func embedded() -> Bool { pathname.hasPrefix("/embed/") }
 
-  /// `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen, and so is the video upload, whose own
-  /// bottom toolbar holds Publish; `/write`, the composer as a place, is a page the original's pager hides the chrome over (`page: true`,
-  /// `CHROME_HIDDEN_BY_PAGE`): no bar and no invitation there either.
-  func fullScreen() -> Bool {
-    ["/compose", "/write", "/welcome", "/video-upload"].contains(
-      where: { route in routePath(pathname) == route || pathname.hasPrefix("\(route)/") },
-    )
-  }
-
-  /// "Scan to get the app" in the window's corner (`MentionGetTheApp`): a signed-out reader on a page with the sign-in band.
+  /// "Scan to get the app" in the window's corner (`MentionGetTheApp`): a signed-out reader on a page with the sign-in band. A full-screen
+  /// route (`FULL_SCREEN_ROUTES`: the composer, `/write`, the video upload, the welcome as a page) says so itself (`.bottomToolbar(.hidden)`)
+  /// and AppShell's corner steps aside with it; the wide welcome, whose flow is beside Home and declares nothing, is named here.
   func getTheApp() -> Bool {
-    showsGetTheApp(resolving: session.resolving, signedIn: session.signedIn, fullScreen: fullScreen(), immersive: onClips())
+    showsGetTheApp(
+      resolving: session.resolving,
+      signedIn: session.signedIn,
+      welcomePanel: showsWelcomePanel(pathname, wide: viewport.wide),
+      immersive: onClips(),
+    )
   }
 
   var body: some View {
@@ -262,7 +260,6 @@ struct RootLayout: View {
               onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
             ),
             immersive: onClips(),
-            fullScreen: fullScreen(),
             // The live room's mini bar, at the foot of every page while the reader is in a room and its sheet is folded.
             dock: LiveRoomSession.shared.docked ? Deferred { LiveRoomDock() } : none,
             // "Scan to get the app" in the window's corner for a signed-out reader; the right rail's foot keeps clear of it.

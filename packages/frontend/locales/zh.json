@@ -467,6 +467,7 @@
     "draftWithThread_other": "串文（{{count}} 条帖子）",
     "emptyDraft": "空草稿",
     "replyPlaceholder": "发布你的回复",
+    "replyTo": "回复 @{{author}}",
     "commentPlaceholder": "添加评论…",
     "podcast": {
       "title": "添加播客",

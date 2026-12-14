@@ -100,6 +100,16 @@ function withinWindow(
   ];
 }
 
+function renditionMatch(textQuery: string | SQL, window: PostSearchWindow, match?: SQL) {
+  const parsed =
+    typeof textQuery === 'string' ? sql`websearch_to_tsquery('english', ${textQuery})` : textQuery;
+  return and(
+    sql`${postContentVariants.searchVector} @@ ${parsed}`,
+    ...withinWindow(postContentVariants.postCreatedAt, window),
+    match,
+  );
+}
+
 /**
  * Whether any rendition of the post matches `textQuery`, optionally inside a
  * time window.
@@ -119,13 +129,7 @@ export function postTextMatchSql(
       .select({ one: sql`1` })
       .from(postContentVariants)
       .where(
-        and(
-          eq(postContentVariants.postId, posts.id),
-          sql`${postContentVariants.searchVector} @@ ${typeof textQuery === 'string' ? sql`websearch_to_tsquery('english', ${textQuery})` : textQuery}`,
-          ...withinWindow(postContentVariants.postCreatedAt, window),
-          // A recheck of the candidates the index found (a cashtag's: its facet or another alias).
-          ...(match ? [match] : []),
-        ),
+        and(eq(postContentVariants.postId, posts.id), renditionMatch(textQuery, window, match)),
       ),
   ) as SQL;
 }
@@ -176,9 +180,45 @@ export function postSearchWindowQuery(
     .limit(limit);
 }
 
+/**
+ * A sparse text + media search can exhaust a whole week before filling a
+ * page. In the regular semi-join Postgres can walk posts (and probe media)
+ * before checking the text. Drive the lookup from distinct matching post
+ * ids instead. The lateral LIMIT is per primary key, so only text hits can
+ * trigger a media probe. The page limit still follows every visibility,
+ * cursor and media condition, even for posts with several renditions.
+ */
+export function mediaSearchWindowQuery(
+  db: DatabaseOrTransaction,
+  where: SQL | undefined,
+  textQuery: string | SQL,
+  window: PostSearchWindow,
+  limit: number,
+  match?: SQL,
+) {
+  const hits = db
+    .selectDistinct({ postId: postContentVariants.postId })
+    .from(postContentVariants)
+    .where(renditionMatch(textQuery, window, match))
+    .as('hits');
+  const eligible = db
+    .select({ id: posts.id, createdAt: posts.createdAt })
+    .from(posts)
+    .where(and(eq(posts.id, hits.postId), ...withinWindow(posts.createdAt, window), where))
+    .limit(1)
+    .as('eligible');
+  return db
+    .select({ id: eligible.id })
+    .from(hits)
+    .innerJoinLateral(eligible, sql`true`)
+    .orderBy(sql`${eligible.createdAt} desc nulls last`, sql`${eligible.id} desc nulls last`)
+    .limit(limit);
+}
+
 /** The text half of a posts search. */
 export interface PostSearchText {
   query: string;
+  requiresMedia?: boolean;
   /** A recheck on each candidate rendition beside the text match (`postSearchText`: a cashtag's). */
   match?: SQL;
   /**
@@ -207,9 +247,10 @@ export async function findPostSearchPage(
       return findPostRecords(where, { orderBy: chronoOrderBy(), limit }, tx);
     }
 
+    const windowQuery = text.requiresMedia ? mediaSearchWindowQuery : postSearchWindowQuery;
     const ids: string[] = [];
     for (const window of postSearchWindows(text.newest ?? new Date())) {
-      const page = await postSearchWindowQuery(
+      const page = await windowQuery(
         tx,
         where,
         parsedQuery,

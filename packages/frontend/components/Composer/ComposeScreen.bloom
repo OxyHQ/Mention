@@ -105,7 +105,8 @@ struct ComposeSkeleton: View {
         .navigationBarBackButtonHidden(hidesBack)
         .inPage(),
     )
-    .replacesBottomBar()
+    // Full screen, as the composer it stands for (whose own bar, the Publish row, takes the tabs' place).
+    .bottomToolbar(.hidden)
   }
 }
 
@@ -450,9 +451,11 @@ struct ComposeEditor: View {
         onPublish: { publish() },
         onPublishNow: { publish(now: true) },
       ),
+      // The screen's own bar (Publish), in the app toolbar's place.
       { placement: "inline", keyboard: "follow" },
     )
-    .replacesBottomBar()
+    // Full screen: no toolbar, and the shell's footer (the sign-in invitation, the live room's dock) steps aside too.
+    .bottomToolbar(.hidden)
     // Oxy's file manager in its picker (`useMediaPicker`: images and videos, several at once, private until published).
     .sheet(
       picking != none,

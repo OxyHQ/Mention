@@ -467,6 +467,7 @@
     "draftWithThread_other": "थ्रेड ({{count}} पोस्ट)",
     "emptyDraft": "ख़ाली ड्राफ़्ट",
     "replyPlaceholder": "अपना जवाब पोस्ट करें",
+    "replyTo": "@{{author}} को जवाब दें",
     "commentPlaceholder": "टिप्पणी जोड़ें...",
     "podcast": {
       "title": "कोई पॉडकास्ट जोड़ें",
