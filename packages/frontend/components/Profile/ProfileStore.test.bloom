@@ -252,6 +252,9 @@ test("a profile's banner band is one picture without a dark banner, and a pair o
     """,
   )
   #expect(profileBannerPair(told, variant: "w1280") == ProfileBannerPair(light: "https://cloud.oxy.so/a?variant=w1280", dark: "https://cloud.oxy.so/b?variant=w1280"))
+  // The hover card asks for the same pair, at its own rung.
+  #expect(profileBannerPair(told, variant: "w640")?.dark != none)
+  #expect(profileBannerPair(plain, variant: "w640") == none)
   // A dark banner alone: the light scheme has no picture, as an account with no banner has none.
   var onlyDark = plain
   onlyDark.profileHeaderImage = none
