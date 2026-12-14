@@ -33,12 +33,14 @@ import express from 'express';
 import request from 'supertest';
 import { PostType, PostVisibility } from '@mention/shared-types';
 
-const { serviceRequest, store, redis } = vi.hoisted(() => {
+const { serviceRequest, store, redis, balanceOf } = vi.hoisted(() => {
   const sets = new Map<string, Set<string>>();
   const strings = new Set<string>();
   const set = (key: string) => sets.get(key) ?? sets.set(key, new Set()).get(key)!;
   return {
     serviceRequest: vi.fn(),
+    // CrowdSource's balance read (`ethosStanding.ts`): refused while scoring is off.
+    balanceOf: vi.fn(),
     store: new Map<string, unknown>(),
     // The few commands the IndexNow set uses, in memory. Unready, as
     // `__tests__/setup.ts` leaves it, outside the IndexNow tests.
@@ -66,10 +68,17 @@ const { serviceRequest, store, redis } = vi.hoisted(() => {
   };
 });
 
+// The real standing service; setup.ts doubles it for every other file.
+vi.unmock('../services/accounts/ethosStanding');
+
 vi.mock('../utils/redis', () => ({
   getRedisClient: () => redis.client,
   closeRedisConnection: vi.fn(async () => undefined),
   reportRedisConnectionFailure: vi.fn(),
+}));
+
+vi.mock('../services/moderation/crowdSourceClient', () => ({
+  getCrowdSourceClient: () => ({ ethos: { balanceOf } }),
 }));
 
 vi.mock('../utils/oxyHelpers', () => ({
@@ -99,11 +108,20 @@ vi.mock('../utils/cache', () => ({
       store.set(key, value);
       return value;
     },
+    getOrComputeEach: <T>(requests: { key: string; compute: () => Promise<T> }[]) =>
+      requests.map(async ({ key, compute }) => {
+        if (store.has(key)) return store.get(key) as T;
+        const value = await compute();
+        store.set(key, value);
+        return value;
+      }),
   }),
 }));
 
+import { CrowdSourceApiError } from '@crowdsource.you/core';
 import webShellRoutes from '../routes/webShell.routes';
 import { config } from '../config';
+import { resetEthosStanding } from '../services/accounts/ethosStanding';
 import { eq, sql } from 'drizzle-orm';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { federatedActors, posts, userSettings } from '../db/schema';
@@ -112,6 +130,8 @@ import {
   buildSitemapsIfDue,
   sitemapsAreDue,
   removedPostUrls,
+  listedPostUrls,
+  listedProfileUrls,
 } from '../services/webshell/seoSitemap';
 import {
   INDEXNOW_KEY,
@@ -129,6 +149,28 @@ const OPTED_OUT = scope.user('opted-out');
 const FEDERATED = scope.user('federated');
 const CHANNEL = scope.user('channel');
 const ADULT = scope.user('adult');
+const LOW_ETHOS = scope.user('low-ethos');
+
+/** Scoring off, as in production: CrowdSource refuses every balance read. */
+function scoringOff() {
+  balanceOf.mockRejectedValue(
+    new CrowdSourceApiError({
+      status: 503,
+      code: 'service_unavailable',
+      message: 'Ethos is not active',
+    }),
+  );
+}
+
+/** Scoring on: every account has the total it is given here, zero otherwise. */
+function scoringOn(totals: Record<string, number>) {
+  balanceOf.mockImplementation(async (id: string) => ({
+    userId: id,
+    total: totals[id] ?? 0,
+    trustTier: 'new',
+    reviewableByJury: true,
+  }));
+}
 
 /**
  * Mention's own posts' first child sitemap for this month: posts are named by the month they were published
@@ -148,6 +190,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   store.clear();
+  resetEthosStanding();
+  balanceOf.mockReset();
+  scoringOff();
   serviceRequest.mockReset();
   // Oxy answers for every requested author except HIDDEN, as its bulk endpoint
   // omits an account that is not publicly discoverable.
@@ -319,6 +364,107 @@ describe('SEO sitemaps', () => {
     } finally {
       await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, OPTED_OUT));
     }
+  });
+
+  describe('an author whose Ethos is below zero', () => {
+    async function seedBoth() {
+      const fine = await seedPost(scope, {
+        oxyUserId: AUTHOR,
+        authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+      });
+      const low = await seedPost(scope, {
+        oxyUserId: LOW_ETHOS,
+        authorship: [{ oxyUserId: LOW_ETHOS, role: 'owner', status: 'accepted' }],
+      });
+      return { fine, low };
+    }
+
+    async function listings() {
+      const app = makeApp();
+      return {
+        posts: (await request(app).get(POSTS_SHARD)).text,
+        profiles: (await request(app).get('/sitemaps/profiles-00-0.xml')).text,
+        index: (await request(app).get('/sitemap.xml')).text,
+      };
+    }
+
+    it('is left out of the profile and post sitemaps once scoring is on', async () => {
+      scoringOn({ [LOW_ETHOS]: -3, [AUTHOR]: 10 });
+      const { fine, low } = await seedBoth();
+
+      await buildAllSitemaps();
+
+      const { posts, profiles } = await listings();
+      expect(posts).toContain(`https://mention.earth/p/${fine.id}`);
+      expect(posts).not.toContain(low.id);
+      expect(profiles).toContain('https://mention.earth/@sitemapauthor');
+      expect(profiles).not.toContain(`/@u-${LOW_ETHOS}<`);
+    });
+
+    it('is read in one pass for every author, not once per profile entry', async () => {
+      scoringOn({ [LOW_ETHOS]: -3 });
+      await seedBoth();
+
+      await buildAllSitemaps();
+
+      const asked = balanceOf.mock.calls.map(([id]) => id);
+      expect(asked.filter((id) => id === LOW_ETHOS)).toHaveLength(1);
+      expect(asked.filter((id) => id === AUTHOR)).toHaveLength(1);
+    });
+
+    it('is not announced to IndexNow, while everyone else is', async () => {
+      scoringOn({ [LOW_ETHOS]: -3 });
+      const { fine, low } = await seedBoth();
+
+      expect(await listedPostUrls([fine.id, low.id])).toEqual([
+        `https://mention.earth/p/${fine.id}`,
+      ]);
+      expect(await listedProfileUrls([AUTHOR, LOW_ETHOS])).toEqual([
+        'https://mention.earth/@sitemapauthor',
+      ]);
+    });
+
+    it('is listed exactly as before while scoring is off', async () => {
+      const { fine, low } = await seedBoth();
+
+      await buildAllSitemaps();
+
+      const { posts, profiles } = await listings();
+      expect(posts).toContain(`https://mention.earth/p/${fine.id}`);
+      expect(posts).toContain(`https://mention.earth/p/${low.id}`);
+      expect(profiles).toContain(`/@u-${LOW_ETHOS}<`);
+      // The refused reads paused every later one: a build that follows asks nobody.
+      const refused = balanceOf.mock.calls.length;
+      await buildAllSitemaps();
+      expect(balanceOf).toHaveBeenCalledTimes(refused);
+    });
+
+    it('is listed when the read fails', async () => {
+      balanceOf.mockRejectedValue(new Error('connect ECONNREFUSED'));
+      const { low } = await seedBoth();
+
+      await buildAllSitemaps();
+
+      const { posts, profiles } = await listings();
+      expect(posts).toContain(`https://mention.earth/p/${low.id}`);
+      expect(profiles).toContain(`/@u-${LOW_ETHOS}<`);
+    });
+
+    it('is listed again by the first build after their Ethos is back at zero', async () => {
+      scoringOn({ [LOW_ETHOS]: -3 });
+      const { low } = await seedBoth();
+      await buildAllSitemaps();
+      expect((await listings()).posts).not.toContain(low.id);
+
+      // Their Ethos recovers; the remembered verdict has aged out by the next build.
+      scoringOn({ [LOW_ETHOS]: 0 });
+      store.delete(`ethos-negative:v1:${LOW_ETHOS}`);
+      await buildAllSitemaps();
+
+      const { posts, profiles } = await listings();
+      expect(posts).toContain(`https://mention.earth/p/${low.id}`);
+      expect(profiles).toContain(`/@u-${LOW_ETHOS}<`);
+    });
   });
 
   it('leaves out a federated author whose origin opted out of indexing', async () => {

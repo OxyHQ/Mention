@@ -209,6 +209,17 @@ Nothing is stored: a binding is sent again on a later request after a day, and a
   in catalog v5, which has no effective date; the catalog in force refuses them.
   A deduction also needs a final 3-of-5 decision from at least five jurors.
 
+**Read: search visibility.** `services/accounts/ethosStanding.ts` asks CrowdSource
+(`client.ethos.balanceOf`, as Mention's service identity: a first-party read needs no
+purpose and no consent) whether an account's total is below zero. Below zero, its
+profile and post pages are served `noindex` with an `X-Robots-Tag: noindex` header,
+and the sitemaps and the post lists a page links leave it out ([SEO](./seo.md#eligibility)).
+The switch is CrowdSource's `active` field, not a Mention setting: while scoring is off
+the read answers `503`, nobody has a verdict, and nothing changes. Any failed read is no
+verdict, so the account stays indexable, and pauses every read for five minutes; a
+verdict is kept for five minutes, so a recovered account is indexable again without
+anything stored per account. Federated accounts have no Ethos and are never read.
+
 **Still read from Oxy** until scoring is active:
 
 | Read                                                                                 | Used for                          |

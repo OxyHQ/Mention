@@ -1,4 +1,4 @@
-import type { Cache, CacheComputeOptions } from '../../utils/cache';
+import type { Cache, CacheComputeOptions, CacheComputeRequest } from '../../utils/cache';
 
 /**
  * An in-memory stand-in for `createCache`, for a test that has to observe a
@@ -35,6 +35,11 @@ export function createMemoryCache(store = new Map<string, unknown>()): Cache {
       const value = await compute();
       if (!options?.ttlSecondsFor || options.ttlSecondsFor(value) !== null) store.set(key, value);
       return value;
+    },
+    getOrComputeEach<T>(requests: readonly CacheComputeRequest<T>[]): Promise<T>[] {
+      return requests.map((request) =>
+        this.getOrCompute(request.key, request.compute, request.options),
+      );
     },
     async getOrComputeConfirmed<T>(
       key: string,
