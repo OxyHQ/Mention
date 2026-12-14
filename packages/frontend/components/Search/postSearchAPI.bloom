@@ -49,12 +49,14 @@ public func searchPostsPage(
   cursor: String? = none,
   filters: PostSearchFilters = PostSearchFilters(),
   limit: Int? = none,
+  preview: Bool = false,
 ) async throws -> SearchPostsPage {
   var params = postSearchParams(filters)
   params["query"] = query
   params["type"] = "posts"
   if let cursor { params["cursor"] = cursor }
   if let limit { params["limit"] = "\(limit)" }
+  if preview { params["preview"] = "true" }
   do {
     return searchPostsPage(from: try await client.send(.get, "/search", query: params).json())
   } catch {
