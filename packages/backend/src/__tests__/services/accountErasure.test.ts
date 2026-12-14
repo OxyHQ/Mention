@@ -220,11 +220,15 @@ async function seedEverything(): Promise<Seeded> {
     .update(posts)
     .set({ statsLikesCount: 2, statsSavesCount: 1, statsCommentsCount: 1 })
     .where(eq(posts.id, otherPost.id));
-  await db.update(posts).set({ statsRepostsCount: 1 }).where(eq(posts.id, otherPost2.id));
+  await db
+    .update(posts)
+    .set({ statsLikesCount: 1, statsRepostsCount: 1 })
+    .where(eq(posts.id, otherPost2.id));
 
   await db.insert(likes).values([
     { userId: ERASED, postId: otherPost.id },
     { userId: OTHER, postId: otherPost.id },
+    { userId: ERASED, postId: otherPost2.id },
     { userId: OTHER, postId: erasedPublic.id },
   ]);
   await db.insert(bookmarks).values({ userId: ERASED, postId: otherPost.id });
@@ -641,7 +645,7 @@ describe('eraseOxyUser on real rows', () => {
 
       // Counters on OTHER's posts drop by exactly ERASED's contribution.
       expect(await readPost(seeded.otherPost)).toMatchObject({ likes: 1, saves: 0, comments: 0 });
-      expect(await readPost(seeded.otherPost2)).toMatchObject({ boosts: 0 });
+      expect(await readPost(seeded.otherPost2)).toMatchObject({ boosts: 0, likes: 0 });
 
       // OTHER's own engagement survives.
       const otherLikes = await getDb()

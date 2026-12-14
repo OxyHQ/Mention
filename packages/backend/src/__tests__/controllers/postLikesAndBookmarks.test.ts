@@ -311,9 +311,10 @@ describe('getPostLikes — the (created_at DESC, user_id DESC) keyset', () => {
     await getDb()
       .update(userSettings)
       .set({ privacyShowLikes: false })
-      .where(eq(userSettings.oxyUserId, newestFirst[1]));
-    await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, newestFirst[2]));
-    expect((await page(post.id)).users.map((user) => user.id)).toEqual(newestFirst);
+      .where(eq(userSettings.oxyUserId, newestFirst[0]));
+    await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, newestFirst[1]));
+    // A page is two: the newest two, both listed.
+    expect((await page(post.id)).users.map((user) => user.id)).toEqual(newestFirst.slice(0, 2));
   });
 
   it('lists only public published boosts, never draft or private reposts', async () => {
