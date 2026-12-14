@@ -1,7 +1,7 @@
 // The room the reader is in (`@syra.fm/sdk`'s `LiveRoomSheet`, expanded, and its `MiniRoomBar` collapsed), drawn from the app's
 // `LiveRoomSession`. The sheet: a header (collapse, LIVE on the live red or SCHEDULED, REC while it records, "N in room", End for a live
 // room's host, Go Live for a scheduled one's), the title and the topic, the microphone's refusal, what the room streams now (its cover or
-// the radio mark, the title and description, a podcast episode's progress, the host's skip and stop), the speakers four to a row (a 64
+// the radio mark, the title and description, a podcast episode's progress, the host's skip and stop), the speakers on stage (a 64
 // squircle ringed in the accent while they speak, the muted mark at its corner, the name, Host or Speaker under it), "Listeners (N)" as 40
 // squircles, the host's "Requests to speak" with approve and deny, and the control bar (Mute or Unmute for a speaker, Request to raise a
 // listener's hand, Insights, the host's Stream and Settings, Leave on the live red). Insights, Stream and Settings are the sheet's panels
@@ -12,15 +12,15 @@ import Core
 import Illustrations
 import LiveRoomsData
 
-/// The speakers' tiles (64), the listeners' (40) and the requests' (36) avatars; the control circles (52) and the mini bar's (32).
+/// The speakers' tiles (64), the listeners' (40) and the requests' (36) avatars; the control circles (48) and the mini bar's (32).
 let LIVE_SPEAKER_AVATAR = 64.0
 let LIVE_LISTENER_AVATAR = 40.0
 let LIVE_REQUEST_AVATAR = 36.0
-let LIVE_CONTROL = 52.0
+let LIVE_CONTROL = 48.0
 let LIVE_MINI_CONTROL = 32.0
 let LIVE_MINI_DISC = 28.0
 let LIVE_MUTE_MARK = 22.0
-let LIVE_SPEAKERS_PER_ROW = 4
+let LIVE_SPEAKERS_PER_ROW = 3
 /// The LIVE badge's dot (6), the mini bar's (8) and the bar itself (64, `MINI_BAR_HEIGHT`).
 let LIVE_BADGE_DOT = 6.0
 let LIVE_MINI_DOT = 8.0
@@ -75,42 +75,44 @@ struct LiveRoleBadge: View {
 
 /// A speaker (`SpeakerTile`): the squircle, ringed in the accent while they speak unmuted, the muted mark at its corner, the name and the role.
 struct LiveSpeakerTile: View {
-  let participant: LiveRoomParticipant
   let user: LiveRoomUser?
-  let isMe: Bool
-  let speaking: Bool
+  let role: String
+  var isMe: Bool = false
+  var speaking: Bool = false
+  var muted: Bool = false
 
   var body: some View {
-    VStack(alignment: .center, spacing: "2xs") {
+    let name = liveRoomPersonName(user)
+    VStack(alignment: .center, spacing: .xs) {
       ZStack {
-        Avatar(avatarImageURL(user?.avatar) ?? "", { name: liveRoomUserName(user, participant.userId) })
+        Avatar(avatarImageURL(user?.avatar) ?? "", { name: name })
         .frame(width: LIVE_SPEAKER_AVATAR, height: LIVE_SPEAKER_AVATAR)
         .shape(.squircle)
-        .border(speaking && !participant.isMuted ? .primary : .transparent, .thick)
-        if participant.isMuted {
-          ZStack { Icon(.micOff).size(.xs).foreground(.white) }
+        .border(speaking && !muted ? .success : .transparent, .thick)
+        if muted {
+          ZStack { Icon(.micOff).size(.xs).foreground(.background) }
           .alignment(.center)
           .frame(width: LIVE_MUTE_MARK, height: LIVE_MUTE_MARK)
-          .background(liveRoomTokens.color.live)
-          .border(.white, .thick)
+          .background(.foreground)
+          .border(.background, .thick)
           .corner(.full)
         }
       }
       .alignment(.bottomTrailing)
-      Text(isMe ? String(localized: "privateMentions.you", defaultValue: "You") : liveRoomUserName(user, participant.userId))
-      .font(.xs)
-      .weight(.medium)
-      .lineLimit(1)
-      .textAlign(.center)
-      .padding(.top, .xs)
-      LiveRoleBadge(role: participant.role)
+      if !name.isEmpty || isMe {
+        Text(isMe ? String(localized: "privateMentions.you", defaultValue: "You") : name)
+        .font(.sm)
+        .weight(.semibold)
+        .lineLimit(1)
+        .textAlign(.center)
+      }
+      LiveRoleBadge(role: role)
     }
     .frame(width: .full)
-    .padding(.bottom, .xl)
   }
 }
 
-/// A round control of the bar (`controlItem`): its circle (52) and its label (11).
+/// A round control of the bar (`controlItem`): its circle (48) and its label (11).
 struct LiveControl: View {
   let glyph: Glyph
   let label: String
@@ -131,10 +133,12 @@ struct LiveControl: View {
         .frame(width: LIVE_CONTROL, height: LIVE_CONTROL)
         .background(tone == "live" ? liveRoomTokens.color.live : tone == "primary" ? .primary : .mutedFill)
         .corner(.full)
-        Text(label).font("11").weight(.medium).foreground(.muted)
+        Text(label).font("11").weight(.medium).foreground(.muted).lineLimit(1).textAlign(.center)
       }
     }
     .style(.plain)
+    .flex("1")
+    .role(.button)
     .label(label)
     .onPress { onPress() }
   }
@@ -341,25 +345,39 @@ public struct LiveRoomSheet: View {
     let users = session.users
     let me = session.me
     VStack(alignment: .leading, spacing: .none) {
-      VStack(alignment: .leading, spacing: .none) {
-        for row in speakers().chunked(into: LIVE_SPEAKERS_PER_ROW) {
-          HStack(alignment: .start, spacing: .none) {
-            for person in row {
+      if !speakers().isEmpty {
+        VStack(alignment: .leading, spacing: .md) {
+          Text(String(localized: "liveRooms.speakers", defaultValue: "Speakers")).font(.sm).weight(.semibold).foreground(.muted)
+          Grid {
+            for person in speakers() {
               LiveSpeakerTile(
-                participant: person,
                 user: users[person.userId],
+                role: person.role,
                 isMe: person.userId == me,
                 speaking: connection().speaking.contains(person.userId),
+                muted: person.isMuted,
               )
-              .frame(width: "25%")
               .id(person.userId)
             }
           }
-          .frame(width: .full)
+          .fixedColumns(LIVE_SPEAKERS_PER_ROW)
+          .spacing(.md)
         }
+        .padding(.all, .lg)
+        .frame(width: .full)
+      } else if connection().phase == "connecting" || connection().phase == "idle" {
+        SkeletonGroup {
+          HStack(spacing: .md) {
+            for index in 0..<LIVE_SPEAKERS_PER_ROW {
+              Skeleton("circle").frame(width: LIVE_SPEAKER_AVATAR, height: LIVE_SPEAKER_AVATAR).id(index)
+            }
+          }
+          .padding(.all, .lg)
+        }
+      } else if connection().phase == "failed" {
+        Text(String(localized: "agora.roomUnavailableMessage", defaultValue: "The room may have ended, or your connection dropped."))
+        .font(.sm).foreground(.muted).padding(.all, .lg)
       }
-      .padding(.horizontal, .md)
-      .padding(.top, .lg)
       if !listeners().isEmpty {
         VStack(alignment: .leading, spacing: .md) {
           Text(String(localized: "liveRooms.listenersCount", args: ["count": "\(listeners().count)"], defaultValue: "Listeners ({count})")).font(.sm).weight(.semibold).foreground(.muted)
@@ -374,7 +392,9 @@ public struct LiveRoomSheet: View {
           .wrap()
         }
         .padding(.horizontal, .lg)
-        .padding(.top, .sm)
+        .padding(.top, .lg)
+        .frame(width: .full)
+        .border(.border, .hairline, .top)
       }
       if session.isHost && !connection().speakerRequests.isEmpty {
         VStack(alignment: .leading, spacing: .sm) {
@@ -406,7 +426,7 @@ public struct LiveRoomSheet: View {
   }
 
   func controls() -> View {
-    HStack(alignment: .start, spacing: .xl) {
+    HStack(alignment: .start, spacing: .xs) {
       if connection().canSpeak {
         LiveControl(
           glyph: connection().isMuted ? .micOff : .mic,
@@ -414,7 +434,7 @@ public struct LiveRoomSheet: View {
           tone: connection().isMuted ? "neutral" : "primary",
           onPress: { connection().toggleMute() },
         )
-      } else {
+      } else if session.room?.type != "broadcast" {
         LiveControl(glyph: .hand, label: String(localized: "liveRooms.controls.request", defaultValue: "Request"), onPress: { connection().requestToSpeak() })
       }
       LiveControl(glyph: .barChartBoxLine, label: String(localized: "insights.title", defaultValue: "Insights"), onPress: { session.panel = "insights" })
@@ -425,7 +445,7 @@ public struct LiveRoomSheet: View {
       LiveControl(glyph: .logoutBoxR, label: String(localized: "liveRooms.controls.leave", defaultValue: "Leave"), tone: "live", onPress: { session.leave() })
     }
     .justify(.center)
-    .padding(.horizontal, .lg)
+    .padding(.horizontal, .sm)
     .padding(.vertical, .md)
     .border(.border, .hairline, .top)
     .frame(width: .full)
@@ -434,8 +454,8 @@ public struct LiveRoomSheet: View {
   func room() -> View {
     VStack(alignment: .leading, spacing: .none) {
       VStack(alignment: .leading, spacing: .xs) {
-        Text(session.room?.title ?? String(localized: "agora.room", defaultValue: "Room")).font("28").leading("32px").weight(.bold).lineLimit(2)
-        if let topic = session.room?.topic, !topic.isEmpty { Text(liveRoomTopicLabel(topic)).font(.sm).foreground(.muted) }
+        if let topic = session.room?.topic, !topic.isEmpty { Text(liveRoomTopicLabel(topic)).font(.sm).weight(.semibold).foreground(.primary) }
+        Text(session.room?.title ?? String(localized: "agora.room", defaultValue: "Room")).font(.title2).weight(.bold).lineLimit(2).role(.header)
       }
       .padding(.horizontal, .lg)
       .padding(.top, .lg)
@@ -455,7 +475,7 @@ public struct LiveRoomSheet: View {
         HStack(alignment: .center, spacing: .sm) {
           if isLive() {
             LiveHeaderBadge(text: String(localized: "liveRooms.liveBadge", defaultValue: "LIVE"), fill: liveRoomTokens.color.live)
-          } else {
+          } else if session.room?.status == "scheduled" {
             LiveHeaderBadge(text: String(localized: "liveRooms.scheduledBadge", defaultValue: "SCHEDULED"), fill: .muted, dot: false)
           }
           if connection().isRecording { LiveHeaderBadge(text: String(localized: "liveRooms.recBadge", defaultValue: "REC"), fill: .error) }

@@ -1,9 +1,6 @@
-// A room's page (`app/(app)/live-rooms/[id].tsx`): the toolbar ("Room" until the room is read) with its ⋯ (Share room; Leave room for a
-// listener who joined; Report room for anyone but the host), and the room: its state (LIVE on the live red, SCHEDULED or ENDED on the muted
-// fill), the title (20 on 28, bold), the topic and the description; Host (the host's 48 squircle, name and @handle, their hover card); the
-// participants and the speakers as avatar piles (ten faces, then "+N"); and, once it has run, its numbers
-// (peak listeners, total joined) on an outlined card. At its foot the room's actions: Start Room and End Room for the host, "Room not started
-// yet" for anyone else while it waits, "This room has ended" once it has.
+// The room's page shows its status, start or live count, topic, title and description above the host and
+// speakers. Listeners appear separately from the stage. Its menu keeps Share, Leave and Report. The footer
+// holds the actions for the reader's role and the room's state.
 //
 // Join Live joins the room (`joinLiveRoom`): the app's `LiveRoomSession` takes it (Syra's room socket and its LiveKit audio), opens its
 // sheet and, collapsed, keeps its mini bar at the foot of every page as the reader goes on through the app; leaving this page leaves
@@ -20,7 +17,7 @@ import Report
 
 /// The participant pile stays glanceable (`MAX_PARTICIPANT_AVATARS`): the rest collapse into "+N".
 let LIVE_ROOM_MAX_FACES = 10
-/// The host's picture (`Avatar size={48}`), the LIVE dot (`w-2 h-2`), the stats' divider (40 tall).
+/// Room card faces, the LIVE dot and the stats divider.
 let LIVE_ROOM_HOST_AVATAR = 48.0
 let LIVE_ROOM_DOT = 8.0
 let LIVE_ROOM_STATS_DIVIDER = 40.0
@@ -338,62 +335,58 @@ struct LiveRoomPage: View {
   }
 
   func details(_ shown: LiveRoomInfo) -> View {
-    let host = users[shown.host]
-    VStack(alignment: .leading, spacing: .none) {
-      VStack(alignment: .leading, spacing: .none) { LiveRoomStatusChip(status: shown.status) }
-      .padding(.horizontal, .lg)
-      .padding(.top, .sm)
-      VStack(alignment: .leading, spacing: .none) {
-        Text(shown.title).font(.xl).leading("28px").weight(.bold).role(.header).padding(.bottom, .sm)
-        if let topic = shown.topic, !topic.isEmpty {
-          Text(liveRoomTopicLabel(topic)).font("16").foreground(.muted).padding(.bottom, .sm)
-        }
-        if let description = shown.description, !description.isEmpty {
-          Text(description).font(.md).leading("22px").foreground(.foreground).padding(.top, .sm)
-        }
-      }
-      .padding(.horizontal, .lg)
-      .padding(.top, .lg)
-      VStack(alignment: .leading, spacing: .md) {
-        liveRoomHeading(String(localized: "liveRooms.host", defaultValue: "Host"))
-        ProfileHoverCard(username: host?.username) {
-          HStack(alignment: .center, spacing: .md) {
-            Avatar(avatarImageURL(host?.avatar) ?? "", { name: liveRoomUserName(host, shown.host) })
-            .frame(width: LIVE_ROOM_HOST_AVATAR, height: LIVE_ROOM_HOST_AVATAR)
-            .shape(.squircle)
-            VStack(alignment: .leading, spacing: "2xs") {
-              Text(liveRoomUserName(host, shown.host)).font("16").leading("24px").weight(.semibold)
-              if let handle = host?.username, !handle.isEmpty { Text("@\(handle)").font("14").foreground(.muted) }
-            }
-            .grow()
-            .shrink(.normal)
+    let stage = liveRoomPeopleIds(shown)
+    let audience = liveRoomAudience(shown)
+    VStack(alignment: .leading, spacing: .xl) {
+      VStack(alignment: .leading, spacing: .sm) {
+        HStack(alignment: .center, spacing: .sm) {
+          LiveRoomStatusChip(status: shown.status)
+          if let date = roomStartLabel(shown, locale: locale.identifier) {
+            Text(date).font(.sm).weight(.medium).foreground(.muted).shrink(.normal)
+          } else if shown.status == "live" {
+            Text(liveRoomInRoom(stage.count + audience.count)).font(.sm).foreground(.muted)
           }
         }
-      }
-      .padding(.horizontal, .lg)
-      .padding(.top, "2xl")
-      VStack(alignment: .leading, spacing: .md) {
-        liveRoomHeading(String(localized: "liveRooms.participantsCount", args: ["count": "\(shown.participants.count)"], defaultValue: "Participants ({count})"))
-        if shown.participants.isEmpty {
-          EmptyState(String(localized: "agora.noParticipants", defaultValue: "No participants yet"))
-          .style(.compact)
-          .illustration(PeopleIllustration(size: EMPTY_STATE_ART))
-        } else {
-          LiveRoomPile(ids: shown.participants, users: users)
+        if let topic = shown.topic, !topic.isEmpty {
+          Text(liveRoomTopicLabel(topic)).font(.sm).weight(.semibold).foreground(.primary)
+        }
+        Text(shown.title).font(.title2).weight(.bold).role(.header)
+        if let description = shown.description, !description.isEmpty {
+          Text(description).font(.md).leading("22px").foreground(.muted)
         }
       }
-      .padding(.horizontal, .lg)
-      .padding(.top, "2xl")
-      if !shown.speakers.isEmpty {
+      .padding(.top, .sm)
+      if !stage.isEmpty {
         VStack(alignment: .leading, spacing: .md) {
           liveRoomHeading(String(localized: "liveRooms.speakers", defaultValue: "Speakers"))
-          LiveRoomPile(ids: shown.speakers, users: users)
+          Grid {
+            for id in stage {
+              ProfileHoverCard(username: users[id]?.username) {
+                VStack(alignment: .center, spacing: .xs) {
+                  LiveSpeakerTile(user: users[id], role: id == shown.host ? "host" : "speaker")
+                  if let handle = users[id]?.username, !handle.isEmpty {
+                    Text("@\(handle)").font(.xs).foreground(.muted).lineLimit(1)
+                  }
+                }
+              }
+              .id(id)
+            }
+          }
+          .fixedColumns(LIVE_SPEAKERS_PER_ROW)
+          .spacing(.md)
         }
-        .padding(.horizontal, .lg)
-        .padding(.top, "2xl")
+        .frame(width: .full)
+      }
+      if !audience.isEmpty {
+        VStack(alignment: .leading, spacing: .md) {
+          liveRoomHeading(String(localized: "liveRooms.listenersCount", args: ["count": "\(audience.count)"], defaultValue: "Listeners ({count})"))
+          LiveRoomPile(ids: audience, users: users)
+        }
+        .padding(.top, .lg)
+        .frame(width: .full)
+        .border(.border, .hairline, .top)
       }
       if let stats = shown.stats {
-        // The numbers (`Card radius-12 outline`, 16 from the sides, 24 under what is above, 16 in): two halves around a 40-tall rule.
         VStack(spacing: .none) {
           Card {
             HStack(alignment: .center, spacing: .lg) {
@@ -418,11 +411,10 @@ struct LiveRoomPage: View {
           .padding(.all, .lg)
           .frame(width: .full)
         }
-        .padding(.horizontal, .lg)
-        .padding(.top, "2xl")
         .frame(width: .full)
       }
     }
+    .padding(.horizontal, .lg)
     .padding(.bottom, .xl)
     .frame(width: .full)
   }

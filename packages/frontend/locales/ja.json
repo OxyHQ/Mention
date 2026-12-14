@@ -1708,6 +1708,8 @@
       "ai": "人工知能"
     },
     "create": {
+      "hostOnly": "ホストのみ",
+      "noTopic": "トピックなし",
       "scheduleMissing": "ルームを予約するには開始日時を入力してください。",
       "startFailed": "ルームは作成されましたが、開始できませんでした",
       "schedule": "予約（任意）",
@@ -1818,6 +1820,8 @@
     "listeningWithHost_one": "{{count}}人が視聴中 · {{host}}",
     "listeningWithHost_other": "{{count}}人が視聴中 · {{host}}",
     "list": {
+      "hostTitle": "会話を始めよう",
+      "hostHint": "形式を選んで今すぐ配信するか、ルームを予約できます。",
       "create": "作成",
       "empty": "ルームがありません",
       "emptyDescription": "ルームを作成してライブ音声の会話を始めるか、後で予定しましょう",
