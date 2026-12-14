@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'bun:test';
 import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
 
 describe('canonicalRequestUrl', () => {
@@ -28,6 +28,11 @@ describe('canonicalRequestUrl', () => {
     ['/watch/abc?mediaIndex=0&t=5', '/watch/abc?t=5'],
     ['/@nate?utm_source=x&tab=media&fbclid=abc', '/@nate?tab=media'],
     ['/p/1?utm_medium=social', '/p/1'],
+    // The retired `/mention?uri=`: the account's own page, when the link names it.
+    ['/mention?uri=https%3A%2F%2Fx.com%2Fbots', '/@bots@x.com'],
+    ['/mention?uri=https%3A%2F%2Fx.com%2FSawyerMerritt&utm_source=x', '/@sawyermerritt@x.com'],
+    ['/mention/?uri=https%3A%2F%2Fmastodon.social%2F%40Ana', '/@ana@mastodon.social'],
+    ['/mention?uri=https%3A%2F%2Fbird.makeup%2Fusers%2Fbots', '/@bots@x.com'],
     // One hop for every deviation at once.
     ['/%40Hukl%40Chaos.Social/?utm_source=x&a=1', '/@hukl@chaos.social?a=1'],
   ])('%s -> %s', (from, to) => {
@@ -53,6 +58,9 @@ describe('canonicalRequestUrl', () => {
     '/notifications',
     '/search?q=a%20b',
     '/p/abc?x=a+b',
+    // A `/mention?uri=` whose link names no account: no page, left to the route policy's 404.
+    '/mention?uri=https%3A%2F%2Fhost.example%2Fusers%2F1234',
+    '/mention',
   ])('leaves %s alone', (url) => {
     expect(canonicalRequestUrl(url)).toBeNull();
   });

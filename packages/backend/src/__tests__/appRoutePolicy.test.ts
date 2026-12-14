@@ -6,6 +6,8 @@ describe('apex app route policy', () => {
     expect(appRoutePolicy('/random-garbage-xyz')).toEqual({ status: 404, noindex: true });
     expect(appRoutePolicy('/nodeinfo/9.9')).toEqual({ status: 404, noindex: true });
     expect(appRoutePolicy('/index.html')).toEqual({ status: 404, noindex: true });
+    // The retired `/mention?uri=`: one whose link names an account is a 301 to its page first.
+    expect(appRoutePolicy('/mention')).toEqual({ status: 404, noindex: true });
   });
 
   it('indexes only what the web shell renders with its own content', () => {

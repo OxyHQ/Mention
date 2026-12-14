@@ -30,9 +30,19 @@ test("the plain renderer says what the rich one draws, but for a link's short fo
 }
 
 test("the rich renderer opens a mention's profile, local or remote") {
-  let runs = linkifyRuns("[@ShawnT](phaysis@mastodon.coffee) and [@@alice@example.social](https://example.social/@alice)")
+  let runs = linkifyRuns("[@ShawnT](phaysis@mastodon.coffee) and [@@alice@example.social](alice@example.social)")
   #expect(runs[0] == LinkRun(text: "ShawnT", kind: "route", href: "/@phaysis@mastodon.coffee"))
-  #expect(runs[2] == LinkRun(text: "@alice@example.social", kind: "route", href: "/mention?uri=https%3A%2F%2Fexample.social%2F%40alice"))
+  #expect(runs[2] == LinkRun(text: "@alice@example.social", kind: "route", href: "/@alice@example.social"))
+}
+
+test("an imported mention opens its clean profile address, never one with a link in its query") {
+  // mention.org/p/01a27286-5e09-7ae8-abcf-813b50713e15, as the API serves it.
+  let runs = linkifyRuns("Your Grok [@@bots@x.com](bots@x.com) are now available")
+  #expect(runs[1] == LinkRun(text: "@bots@x.com", kind: "route", href: "/@bots@x.com"))
+  // A mention whose source link names no handle stays its label, unlinked.
+  let kept = linkifyRuns("hi [@Some Group](https://host.example/users/1)!")
+  #expect(kept == [LinkRun(text: "hi Some Group!")])
+  for run in linkifyRuns("[@@a@b.social](https://b.social/@a) [@@bots@x.com](bots@x.com)") { #expect(!run.href.contains("?")) }
 }
 
 test("a page's words are the plain text on one line") {

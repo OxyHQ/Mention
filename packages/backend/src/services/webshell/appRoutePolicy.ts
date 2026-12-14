@@ -56,7 +56,6 @@ export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
   'lists',
   'live-rooms',
   'memberships',
-  'mention',
   'moderation',
   'p',
   'plus',
