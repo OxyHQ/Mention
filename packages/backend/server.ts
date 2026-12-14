@@ -33,6 +33,7 @@ import {
   type UserInvalidationSubscriber,
 } from './src/services/accounts/userInvalidationSubscriber';
 import { logger } from './src/utils/logger';
+import { reportPushAvailability } from './src/utils/push';
 import { getRedisClient } from './src/utils/redis';
 import {
   markMigrationsComplete,
@@ -104,6 +105,7 @@ let userInvalidationSubscriber: UserInvalidationSubscriber | null = null;
 
 const bootServer = async () => {
   validateEnvironment();
+  reportPushAvailability(config.runtime.isProduction);
   markRuntimeNotReady('booting');
   // ONE store opens here, and it is Postgres. `getDb()` throws until this
   // resolves, so a task that skipped it would answer the health check and then

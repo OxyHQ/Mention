@@ -557,13 +557,16 @@ versión rebasada sobre `bloom` lista en la rama local `backend-video-signals-bl
      (un push que toca la app o el cron diario, con la versión calculada; ver la cabecera del workflow).
 5. **Push.** El código está (el módulo `Notifications` de Bloom y `ActivityPush` en la app). Lo que tienes que
    preparar tú:
-   - en Firebase (el proyecto `mention-a7a53`), dos apps Android, `org.mention.app` y `org.mention.app.dev`, y
-     bajar el `google-services.json` del proyecto (trae todas sus apps) a la raíz del repo, en lugar del actual,
-     que solo tiene `earth.mention.app`. `bloom.json` (`app.googleServices`) ya lo lee; FCM no necesita huellas SHA;
+   - el proyecto `mention-a7a53` era de una cuenta que ya no existe (Mention#2930: la app de Play se compiló sin Firebase
+     y no recibía ningún push). Hay UN proyecto de Firebase nuevo para todas las apps de Oxy: en él, las apps Android
+     `org.mention.app` y `org.mention.app.dev`, y su `google-services.json` en la raíz del repo. `bloom.json`
+     (`app.googleServices`) ya lo lee; FCM no necesita huellas SHA. Un build release o `--store` sin cliente para su id
+     lo dice con un aviso de Bloom;
    - para iOS, la app `org.mention.app` en Firebase y una clave APNs (.p8) de Apple subida a Firebase;
-   - una cuenta de servicio de Firebase con permiso de Cloud Messaging: su JSON en base64 en el secreto
-     `FIREBASE_SERVICE_ACCOUNT_BASE64` del backend (SSM y `deploy-aws.yml`), que ya lee y usa para enviar
-     (`utils/push.ts`, solo tokens `fcm`); comprueba si en producción ya está puesto;
+   - la cuenta de servicio de ese proyecto (permiso de Cloud Messaging), en base64, la pone el dueño en SSM
+     `/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64`, compartida con Allo; `deploy-aws.yml` y
+     `deploy-backend-config.yml` la pasan al backend como `FIREBASE_SERVICE_ACCOUNT_BASE64` (`utils/push.ts`, solo
+     tokens `fcm`). Sin ella, producción escribe "PUSH IS OFF IN PRODUCTION" al arrancar;
    - decidir si las cuentas de `earth.mention.app` (la app Expo) siguen recibiendo push durante el cambio.
 6. **iOS.**
    - `APPLE_TEAM_ID` (Universal Links).

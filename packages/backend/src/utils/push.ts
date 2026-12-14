@@ -50,6 +50,24 @@ function isPushAvailable(): boolean {
 }
 
 /**
+ * Said once at boot (`server.ts`): whether this process can send a push. In
+ * production a process that cannot is an ERROR, not the warning above: every
+ * notification is still written to the inbox, so nothing else fails and the
+ * only symptom is that no phone ever rings (Mention#2930). The credential is
+ * the Firebase service account shared by Oxy's backends, SSM
+ * `/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64`.
+ */
+export function reportPushAvailability(isProduction: boolean): boolean {
+  const available = isPushAvailable();
+  if (!available && isProduction) {
+    logger.error(
+      '[Push] PUSH IS OFF IN PRODUCTION: FIREBASE_SERVICE_ACCOUNT_BASE64 (SSM /oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64) is missing or Firebase failed to start, so no notification reaches any device',
+    );
+  }
+  return available;
+}
+
+/**
  * Send one payload to a set of FCM tokens, disabling the ones FCM rejects as
  * dead. The caller has already chosen the tokens — see {@link loadPushTargets}
  * for a notification and {@link sendPushToUser} for an unconditional push.
