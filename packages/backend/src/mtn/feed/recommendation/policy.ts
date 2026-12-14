@@ -1,4 +1,4 @@
-import { readTopics } from './interests';
+import { recommendationTopic } from './interests';
 /**
  * Which pages the recommendation rules apply to, and how a candidate is read for
  * page variety. The engine asks here; the rules themselves live beside it.
@@ -11,7 +11,6 @@ import {
   type FeedDescriptor,
 } from '@mention/shared-types';
 import { config } from '../../../config';
-import { varietyTopic } from '../../../services/moderation/contentClassification/topicHierarchy';
 import { getPrimaryVariant } from '../../../services/posts/postVariants';
 import { getStoryIndex, storyOf } from '../../../services/trending/storyIndex';
 import type { CandidatePost, FeedDefinition, FeedEngineContext } from '../engine/types';
@@ -71,9 +70,6 @@ export function varietyUnitOf(
   }
   const classification = anchor.postClassification;
   const exempt = chosen(anchor);
-  // A signed-out or new reader has no interest weights to populate the
-  // derived topics. The variety cap still needs the subject of a legacy post.
-  const subjects = exempt ? classification?.topics : readTopics(anchor);
   const text = anchor._recommendationText ?? getPrimaryVariant(anchor.content ?? {})?.text ?? '';
   // Local stories can dominate before a global batch picks them up.
   // A repeated multiword name is a spacing hint, never a stored merge.
@@ -87,7 +83,7 @@ export function varietyUnitOf(
     authors,
     text,
     story,
-    topic: subjects?.includes('politics') ? 'politics' : varietyTopic(subjects),
+    topic: recommendationTopic(anchor, exempt),
     exempt,
   };
 }

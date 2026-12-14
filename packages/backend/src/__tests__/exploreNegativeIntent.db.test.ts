@@ -47,6 +47,9 @@ beforeAll(async () => {
     },
     { oxyUserId: scope.user('zero-engagement') },
     { oxyUserId: scope.user('low-engagement') },
+    { oxyUserId: scope.user('child'), postClassification: { topics: ['parliament'] } },
+    { oxyUserId: scope.user('localized'), hashtags: ['Política'] },
+    { oxyUserId: scope.user('sibling'), postClassification: { topics: ['foreign_policy'] } },
   ];
   for (const variant of variants)
     fixtures.push(await seedPost(scope, { ...variant, createdAt: new Date(now - 1000) }));
@@ -109,6 +112,26 @@ describe('Explore source respects explicit negative intent without reapplying ra
       }
     },
   );
+  it('matches localized hidden subjects and their children consistently in SQL and ranking', async () => {
+    const ctx = await context();
+    const read = async (hiddenTopics: string[]) => {
+      const userBehavior = { ...ctx.userBehavior, hiddenTopics };
+      const rows = await exploreSource.gather({ ...ctx, userBehavior }, {}, 20);
+      return fixtures.slice(7).map((post) => ({
+        score: rows.find((row) => row.id === post.id)?.finalScore,
+        penalty: negativePenalty(post, viewer, userBehavior),
+      }));
+    };
+    const neutral = await read([]);
+    const parent = await read(['#POLÍTICA']);
+    const child = await read(['Parlamento']);
+    expect(parent.map((row) => row.penalty)).toEqual([0.5, 0.5, 0.5]);
+    expect(child.map((row) => row.penalty)).toEqual([0.5, 1, 1]);
+    for (const group of [parent, child])
+      group.forEach(({ score, penalty }, index) => {
+        expect(score).toBeCloseTo((neutral[index].score ?? 0) * penalty, 12);
+      });
+  });
   it('paginates the penalized SQL order without duplicates or skipped zero-engagement posts', async () => {
     await updateUserBehavior(
       viewer,
@@ -134,7 +157,7 @@ describe('Explore source respects explicit negative intent without reapplying ra
     }
     expect(hasMore).toBe(false);
     expect(served).toEqual(expected.map((post) => post.id));
-    expect(new Set(served).size).toBe(6);
+    expect(new Set(served).size).toBe(fixtures.length - 1);
   });
   it.each([2, 3])(
     'rejects revision %i score boundaries with the explicit restart contract',

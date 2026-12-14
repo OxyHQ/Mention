@@ -1,3 +1,4 @@
+import { hiddenTopicNames } from '../../../../services/topics/topicNames';
 import { expandSubjects } from '../../../../services/moderation/contentClassification/topicHierarchy';
 import { HIDDEN_TOPIC_MULTIPLIER } from '../../../../services/feed/ranking/signals/negativePenalty';
 /**
@@ -347,12 +348,28 @@ async function localizedVideoRows(ctx: FeedEngineContext, cap: number, engagedCa
     .sort((a, b) => b.score - a.score)
     .slice(0, engagedCap)
     .map(({ score: _score, ...post }) => post);
+  // The anonymous first page requests a ranking pool (normally 3x
+  // the page size). Avoid searching all history just to complete that
+  // overfetch when the window already has a full screening reserve and
+  // enough independent authors. A session uses a short source result as
+  // proof of exhaustion, so never shorten its scan.
+  const limit = ctx.pageLimit;
+  const rankedHead =
+    limit &&
+    !ctx.currentUserId &&
+    !ctx.paginationSession &&
+    !ctx.cursor &&
+    recent.length >= limit &&
+    new Set(recent.flatMap((row) => (row.oxyUserId ? [row.oxyUserId] : []))).size >= limit
+      ? { key: popularVideoScanKey(ctx), pageLimit: limit }
+      : undefined;
   const chronological = await scanChronologicalVideos(
     {
       window: async () => recent,
       exact: (handle) => selectVideoRowsByMediaChrono(handle, ctx, cap),
     },
     cap,
+    rankedHead,
   );
   return [chronological, engaged] as const;
 }
@@ -969,7 +986,7 @@ function exploreNegativeTopicSql(ctx: FeedEngineContext): SQL {
   const hiddenTopics = ctx.currentUserId ? (ctx.userBehavior?.hiddenTopics ?? []) : [];
   if (!hiddenTopics.length) return sql`1::double precision`;
   const names = sql.join(
-    [...new Set(hiddenTopics.map((name) => name.toLowerCase()))].map((name) => sql`${name}`),
+    [...hiddenTopicNames(hiddenTopics)].map((name) => sql`${name}`),
     sql`, `,
   );
   // Canonical refs replace the baseline topics when any refs exist; matching

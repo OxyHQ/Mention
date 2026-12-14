@@ -315,11 +315,11 @@ The selection rules live in [pageVariety.ts](../packages/backend/src/mtn/feed/re
 
 - near-identical text from different authors appears once per page (identical
   text of 25 letters or more, or 60% shared five-word shingles);
-- one author holds at most `ranking.diversity.maxPerAuthorPerPage` **posts**, so
-  a three-post thread counts three (the ranked session's cap counts thread slices,
-  which admits nine posts of one account, and the popular fallback had no cap);
-- one trending story (`storyIndex` over `trendTerms`) holds at most 3, and one
-  primary topic at most a quarter of the page.
+- signed-out pages prefer two posts per author, two stories about the same
+  event per twenty posts and three posts per primary topic per twenty posts.
+  A thread counts all its posts and stays intact.
+- signed-in pages use `ranking.diversity.maxPerAuthorPerPage` and prefer
+  at most three posts per story and a quarter of the page per primary topic.
 - On mixed ranked pages one network is limited to 60% rounded up, with a minimum allowance of three.
   The coarse groups are native, Bluesky, X and other federated posts. This uses transport metadata only.
 
@@ -474,11 +474,11 @@ The app offers it in a post's menu on the recommendation feeds
 (`packages/backend/src/services/quality/store/viewerSignals.ts`); a repost's
 signal is about the post it carries.
 
-| Value           | The app                                | The reader's recommendations                     |
-| --------------- | -------------------------------------- | ------------------------------------------------ |
-| `off` (default) | does not offer it                      | nothing is read; listing and undo still answer   |
-| `shadow`        | does not offer it; the API still keeps | unchanged; kept taps counted (`source="viewer"`) |
-| `enforce`       | offers it                              | changed as below                                 |
+| Value               | The app                                | The reader's recommendations                     |
+| ------------------- | -------------------------------------- | ------------------------------------------------ |
+| `off`               | does not offer it                      | nothing is read; listing and undo still answer   |
+| `shadow`            | does not offer it; the API still keeps | unchanged; kept taps counted (`source="viewer"`) |
+| `enforce` (default) | offers it                              | changed as below                                 |
 
 `shadow` measures what the taps already kept would change (and whatever another
 client sends). The app is told to offer the button only under `enforce`: one that
@@ -494,8 +494,10 @@ Under `enforce`, in
 - the post, and a repost of it, leave that reader's recommendation feeds, their
   thread context included;
 - its author ranks lower for them (weight 0.5, then 0.25 from a second post of
-  theirs), and a primary topic (0.7) once they said it about three posts of it;
-  neither removes anything;
+  theirs). A topic ranks lower (0.7) after three distinct posts. Each post
+  contributes once. A specific label takes precedence over general news and
+  journalism labels. A parent affects its children, while feedback on a child
+  leaves siblings alone. Neither weight removes a post.
 - an account they follow, subscribe to or list, and their communities, are never
   weighed. A relationship the app only learned from their activity is;
 - taps older than 90 days say nothing; the newest 200 are read.

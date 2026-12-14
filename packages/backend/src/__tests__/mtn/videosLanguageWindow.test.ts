@@ -184,6 +184,25 @@ describe('which videos scan runs', () => {
     ).resolves.toEqual(rows(1));
   });
 
+  it('backs off only a slow speculative top-up, preserving thin windows and other filters', async () => {
+    const exact = vi.fn(async () => rows(60));
+    const head = { pageLimit: 20, key: 'es|portrait' };
+    const scans = { window: async () => rows(30), exact };
+    budget.timedOutBudgets.add(750);
+    expect(await scanChronologicalVideos(scans, 60, head)).toEqual(rows(30));
+    budget.timedOutBudgets.clear();
+    expect(await scanChronologicalVideos(scans, 60, head)).toEqual(rows(30));
+    expect(budget.runs).toBe(1);
+    expect(await scanChronologicalVideos(scans, 60, { ...head, key: 'es|landscape' })).toEqual(
+      rows(60),
+    );
+    expect(await scanChronologicalVideos({ window: async () => rows(5), exact }, 60, head)).toEqual(
+      rows(60),
+    );
+    expect(await scanChronologicalVideos(scans, 60)).toEqual(rows(60));
+    expect(exact).toHaveBeenCalledTimes(3);
+  });
+
   it('adds no budget when an empty chronological window leaves nothing to serve', async () => {
     const exact = vi.fn(async () => rows(2));
     await scanChronologicalVideos({ window: async () => [], exact }, 3);
@@ -246,6 +265,24 @@ describe('the videos sources for a reader with a language', () => {
     const page = await videosSource.gather(reader({ seenPostIds: [seen] }), {}, 60);
 
     expect(mine(page)).toEqual([newest, older]);
+  });
+
+  it('avoids a deep scan for a diverse public ranking reserve but keeps pagination and author coverage', async () => {
+    const expected = [];
+    for (let i = 1; i <= 13; i++)
+      expected.unshift(await seed('ca', i, 0, { author: 'creator-' + i }));
+    const ctx = reader({ viewerBaseLanguages: ['ca'], pageLimit: 6 });
+    const read = async (extra: Partial<FeedEngineContext>) =>
+      mine(await videosSource.gather({ ...ctx, ...extra }, { includeTrending: true }, 18));
+    expect(await read({})).toEqual(expected);
+    expect(budget.runs).toBe(0);
+    expect(await read({ paginationSession: true })).toEqual(expected);
+    expect(budget.runs).toBe(1);
+    expect(await read({ currentUserId: 'reader' })).toEqual(expected);
+    expect(budget.runs).toBe(2);
+    for (let i = 1; i <= 13; i++) await seed('eu', i + 20, 0);
+    expect(await read({ viewerBaseLanguages: ['eu'] })).toHaveLength(13);
+    expect(budget.runs).toBe(3);
   });
 
   it('includes an older engagement leader exactly once from the same readable set', async () => {

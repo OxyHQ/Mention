@@ -14,6 +14,7 @@
  * the signal files stay free of any orchestration or database coupling.
  */
 
+import { hiddenTopicNames, normalizeTopicAffinityName } from '../../topics/topicNames';
 import type { PostClassification } from '@mention/shared-types';
 import type { UserBehaviorRecord } from '../../../db/userProfile/userBehaviorRecord';
 import type {
@@ -65,11 +66,7 @@ export interface BehaviorSets {
   activeHours: Set<number>;
 }
 
-/** Treat names from classification, viewer history and hashtags consistently. */
-export function normalizeTopicAffinityName(name: string): string {
-  const normalized = name.normalize('NFKC').trim().toLowerCase();
-  return normalized.startsWith('#') ? normalized.slice(1) : normalized;
-}
+export { normalizeTopicAffinityName } from '../../topics/topicNames';
 
 export function buildPreferredTopicWeights(
   preferences: NonNullable<RankingUserBehavior['preferredTopics']>,
@@ -315,7 +312,7 @@ export function buildBehaviorSets(
     hiddenAuthors: new Set<string>(userBehavior.hiddenAuthors || []),
     mutedAuthors: new Set<string>(userBehavior.mutedAuthors || []),
     blockedAuthors: new Set<string>(userBehavior.blockedAuthors || []),
-    hiddenTopics: new Set<string>((userBehavior.hiddenTopics || []).map((t) => t.toLowerCase())),
+    hiddenTopics: hiddenTopicNames(userBehavior.hiddenTopics ?? []),
     ...(enabledSignals?.has(WEIGHTED_TOPIC_AFFINITY)
       ? { preferredTopicWeights: buildPreferredTopicWeights(preferredTopics) }
       : {
