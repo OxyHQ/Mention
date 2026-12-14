@@ -103,6 +103,12 @@ private struct AppStack: View {
     return path == "/clips" || path.hasPrefix("/clips/")
   }
 
+  /// The story camera before Home: there is none for an account that may not post (`EthosStanding`).
+  func leadingPage() -> View? {
+    if EthosStanding.shared.canPost { return StoryCameraPage() }
+    return none
+  }
+
   var body: some View {
     NavigationStack(
       root: Route.home,
@@ -113,8 +119,7 @@ private struct AppStack: View {
       // The web bar's FAB: compose, or the screen in front's own action (Saved's New folder).
       action: MentionComposeFAB(onCompose: onCompose),
       // The story camera before Home, as Instagram's: a swipe towards the start on Home uncovers it (the drawer is the menu button's).
-      // The story camera before Home: not there for an account that may not post (`EthosStanding`).
-      leading: EthosStanding.shared.canPost ? StoryCameraPage() : none,
+      leading: leadingPage(),
       leadingOpen: Binding(get: StoryCamera.shared.open, set: { on in StoryCamera.shared.open = on }),
     ) { route in
       // Each screen is drawn for the account in front (`PerAccount`): another account in front draws it again as that account, its
