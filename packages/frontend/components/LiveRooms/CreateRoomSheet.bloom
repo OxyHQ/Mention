@@ -206,7 +206,7 @@ public struct CreateRoomSheet: View {
     VStack(spacing: .none) {
       ScrollView {
         VStack(alignment: .leading, spacing: .lg) {
-          VStack(alignment: .leading, spacing: .sm) {
+          VStack(spacing: .sm) {
             HStack(alignment: .center, spacing: .sm) {
               Text(title).font(.title3).weight(.bold).lines(2).grow()
               Text("\(draft.title.count)/100").font(.sm).foreground(.muted)
@@ -217,6 +217,7 @@ public struct CreateRoomSheet: View {
             .placeholder(String(localized: "compose.room.descriptionPlaceholder", defaultValue: "Tell people what to expect..."))
             .rows(2).maxLength(500)
           }
+          .frame(width: .full)
           formatPicker()
           permissions()
         }
