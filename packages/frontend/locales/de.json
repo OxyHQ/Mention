@@ -708,6 +708,11 @@
     "pending": {
       "sending": "Wird gepostet…",
       "failed": "Dein Beitrag wurde nicht gesendet."
+    },
+    "ethos": {
+      "closedTitle": "Du kannst gerade nichts posten",
+      "closedDesc": "Dein Ethos liegt unter null, deshalb ist das Posten vorerst gesperrt. Wenn du glaubst, dass das ein Fehler ist, kannst du Einspruch einlegen.",
+      "appeal": "Einspruch einlegen"
     }
   },
   "post": {
@@ -820,7 +825,8 @@
     },
     "share": {
       "sharedPost": "{{who}} hat einen Beitrag geteilt"
-    }
+    },
+    "showMoreReplies": "Weitere Antworten anzeigen"
   },
   "navigation": {
     "menu": "Navigationsmenü",

@@ -187,6 +187,21 @@ vi.mock('../services/accounts/ethosStanding', () => ({
   resetEthosStanding: vi.fn(),
 }));
 
+// --- Oxy's Ethos standing ---
+// Ethos reads (`services/ethos/standing`) are an Oxy call that fails open. A suite that ranks a feed or
+// writes a post reaches them without meaning to, and the network guard above would fail it, so by default
+// every account reads as it does when Oxy cannot answer: nothing binds. A suite about the gates mocks the
+// module itself, and `ethos/standing.test.ts` imports the real one with `vi.importActual`.
+vi.mock('../services/ethos/standing', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/ethos/standing')>();
+  return {
+    ...actual,
+    getEthosStanding: vi.fn(async (id: string) => actual.openStanding(id)),
+    getEthosThresholds: vi.fn(async () => null),
+    ethosScoringEnabled: vi.fn(async () => false),
+  };
+});
+
 // --- Logger (suppress output during tests) ---
 vi.mock('../utils/logger', () => ({
   logger: {

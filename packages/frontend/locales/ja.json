@@ -708,6 +708,11 @@
     "pending": {
       "sending": "投稿中…",
       "failed": "投稿を送信できませんでした。"
+    },
+    "ethos": {
+      "closedTitle": "現在は投稿できません",
+      "closedDesc": "Ethos がゼロを下回っているため、投稿は一時的に停止されています。誤りだと思う場合は異議を申し立てられます。",
+      "appeal": "異議を申し立てる"
     }
   },
   "post": {
@@ -820,7 +825,8 @@
     },
     "share": {
       "sharedPost": "{{who}}さんが投稿をシェアしました"
-    }
+    },
+    "showMoreReplies": "さらに返信を表示"
   },
   "navigation": {
     "menu": "ナビゲーションメニュー",

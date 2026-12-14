@@ -1,7 +1,14 @@
 import { Router, type Response } from 'express';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { config } from '../config';
-import { alloChatRequestRateLimiter } from '../middleware/security';
+import { whenEthosNegative } from '../middleware/ethosLimits';
+import {
+  alloChatRequestRateLimiter,
+  negativeEthosChatRequestRateLimiter,
+} from '../middleware/security';
+import { assertFeatureAllowed } from '../services/ethos/gates';
+import { respondWithApiError } from '../utils/error';
+import { checkFollowAccess } from '../utils/privacyHelpers';
 import { createChatRequestNotification } from '../utils/notificationUtils';
 import { isRecord } from '@mention/shared-types';
 import { logger } from '../utils/logger';
@@ -21,7 +28,9 @@ const router = Router();
 /** An Oxy account id as the body may name one: a non-empty string of bounded length. */
 const MAX_ACCOUNT_ID_LENGTH = 128;
 
-const rateLimiters = config.runtime.isProduction ? [alloChatRequestRateLimiter] : [];
+const rateLimiters = config.runtime.isProduction
+  ? [alloChatRequestRateLimiter, whenEthosNegative(negativeEthosChatRequestRateLimiter)]
+  : [];
 
 router.post('/chat-requests', ...rateLimiters, async (req: AuthRequest, res: Response) => {
   const senderId = req.user?.id;
@@ -36,9 +45,20 @@ router.post('/chat-requests', ...rateLimiters, async (req: AuthRequest, res: Res
     return res.status(400).json({ message: 'recipientId is required' });
   }
   try {
+    // A first message to someone who does not know the sender needs a minimum Ethos
+    // (a dynamic threshold). A message between people who follow each other never
+    // does. Open while Oxy's scoring is off or unreachable.
+    await assertFeatureAllowed(
+      senderId,
+      'dmStrangers',
+      async () =>
+        (await checkFollowAccess(recipientId, senderId)) ||
+        (await checkFollowAccess(senderId, recipientId)),
+    );
     await createChatRequestNotification(senderId, recipientId);
     return res.status(204).end();
   } catch (error) {
+    if (respondWithApiError(res, error)) return;
     logger.error('[AlloChatRequests] Error creating a chat request notification', {
       userId: senderId,
       targetId: recipientId,

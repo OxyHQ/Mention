@@ -38,7 +38,8 @@ public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(p
       icon: .repeat2,
     ),
   ]
-  if !(shown.metadata.quotesDisabled ?? false) {
+  // Quote creates a post: not offered to an account that may not post (`EthosStanding`).
+  if !(shown.metadata.quotesDisabled ?? false) && EthosStanding.shared.canPost {
     items.append(ActionMenuItem(id: "quote", label: String(localized: "post.quote", defaultValue: "Quote"), icon: .doubleQuotesL))
   }
   // The original's `showRepostMenu`: the app's action menu (BloomUI's `ActionMenu`), each item its glyph, dismissed by its backdrop.

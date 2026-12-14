@@ -9,6 +9,7 @@ import Core
 import LiveUpdates
 import MentionTypes
 import Payments
+import Session
 // The Boost button (with the payments API) loads where a post carries a balance, never with a feed's first load.
 import lazy { BoostAction } from "Payments"
 
@@ -54,7 +55,8 @@ struct PostActionRow: View, Equatable {
     ActionBar {
       PostLikeAction(id: shown.id, likes: shown.likes, liked: shown.liked, onLike: onLike)
       if let promotion = boost { Deferred { BoostAction(boost: promotion) } }
-      if canReply {
+      // Reply creates a post: not offered to an account that may not post (`EthosStanding`).
+      if canReply && EthosStanding.shared.canPost {
         Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
         .count(replies)
         .onPress { onReply() }

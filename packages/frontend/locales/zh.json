@@ -708,6 +708,11 @@
     "pending": {
       "sending": "正在发布…",
       "failed": "你的帖子未发送。"
+    },
+    "ethos": {
+      "closedTitle": "你目前无法发帖",
+      "closedDesc": "你的 Ethos 低于零，因此发帖暂时关闭。如果你认为这是误判，可以申诉。",
+      "appeal": "申诉"
     }
   },
   "post": {
@@ -820,7 +825,8 @@
     },
     "share": {
       "sharedPost": "{{who}} 分享了一条帖子"
-    }
+    },
+    "showMoreReplies": "显示更多回复"
   },
   "navigation": {
     "menu": "导航菜单",

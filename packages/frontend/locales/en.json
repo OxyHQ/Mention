@@ -708,6 +708,11 @@
     "pending": {
       "sending": "Posting…",
       "failed": "Your post wasn't sent."
+    },
+    "ethos": {
+      "closedTitle": "You can't post right now",
+      "closedDesc": "Your Ethos is below zero, so posting is closed for now. If you think this is a mistake, you can appeal.",
+      "appeal": "Appeal"
     }
   },
   "post": {
@@ -820,7 +825,8 @@
     },
     "share": {
       "sharedPost": "{{who}} shared a post"
-    }
+    },
+    "showMoreReplies": "Show more replies"
   },
   "navigation": {
     "menu": "Navigation menu",

@@ -1,6 +1,7 @@
 import {
   assertAuthorsCanPublish,
   assertStoredPostCanPublish,
+  postAuthorIds,
 } from './access/postPublicationPolicy';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
@@ -70,6 +71,7 @@ import {
 import { assertLaneAssignable } from '../../utils/laneAssignment';
 import { resolveNativePostCommunity } from '../communities/communityPosting';
 import { config } from '../../config';
+import { assertEthosAllowsNativePost, assertMayPost } from '../ethos/gates';
 import { topicObservationReporter } from '../topics/TopicObservationReporter';
 import {
   assertAnswersOperatedAccount,
@@ -479,6 +481,14 @@ class PostCreationService {
         params.visibility ?? PostVisibility.PUBLIC,
         publishedAsAccount || Boolean(params.collaboratorIds?.length),
       );
+      // Ethos gates, native writes ONLY: a federated post's author is a remote
+      // actor with no Oxy Ethos, so none of this applies to it. Inert while Oxy's
+      // scoring is off, and open when Oxy cannot answer (`services/ethos`).
+      await assertEthosAllowsNativePost({
+        authorIds: [authorId, params.oxyUserId, ...(params.collaboratorIds ?? [])],
+        writerId: params.oxyUserId ?? authorId,
+        content: params.content,
+      });
     }
 
     // The continuation claim is verified AFTER the publish-as gate, because what
@@ -824,6 +834,9 @@ class PostCreationService {
     const candidate = await loadPostRecord(params.postId);
     if (!candidate) return null;
     await assertStoredPostCanPublish(candidate);
+    // A post scheduled before its author's Ethos fell below zero goes out only
+    // once it is back at or above it. Native posts only, as in `create`.
+    if (candidate.federation == null) await assertMayPost(postAuthorIds(candidate));
 
     const validateDraft = params.from === 'draft' ? params.validateDraft : undefined;
     const claimed = validateDraft

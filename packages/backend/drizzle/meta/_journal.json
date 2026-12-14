@@ -1625,6 +1625,13 @@
       "when": 1797283233860,
       "tag": "0231_validate_moderation_statement_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1797288094863,
+      "tag": "0232_federated_instance_ethos",
+      "breakpoints": true
     }
   ]
 }

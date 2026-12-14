@@ -715,6 +715,11 @@
     "pending": {
       "sending": "Publication…",
       "failed": "Votre post n'a pas été envoyé."
+    },
+    "ethos": {
+      "closedTitle": "Tu ne peux pas publier pour le moment",
+      "closedDesc": "Ton Ethos est inférieur à zéro, la publication est donc fermée pour l'instant. Si tu penses que c'est une erreur, tu peux faire appel.",
+      "appeal": "Faire appel"
     }
   },
   "post": {
@@ -835,7 +840,8 @@
     },
     "share": {
       "sharedPost": "{{who}} a partagé une publication"
-    }
+    },
+    "showMoreReplies": "Afficher plus de réponses"
   },
   "navigation": {
     "menu": "Menu de navigation",

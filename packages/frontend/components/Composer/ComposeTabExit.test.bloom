@@ -6,3 +6,10 @@ test("the composer as a place pops off the stack, and only an address with nothi
   #expect(composeTabExit(canGoBack: true) == ComposeTabExit.pop)
   #expect(composeTabExit(canGoBack: false) == ComposeTabExit.home)
 }
+
+test("the composer opens its editor for a reader who may post and for an edit, and nothing else for one who may not") {
+  #expect(composeEditorOpens(canPost: true, editing: false))
+  #expect(composeEditorOpens(canPost: true, editing: true))
+  #expect(composeEditorOpens(canPost: false, editing: true))
+  #expect(!composeEditorOpens(canPost: false, editing: false))
+}

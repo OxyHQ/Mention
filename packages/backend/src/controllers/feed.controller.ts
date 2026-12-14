@@ -1,3 +1,4 @@
+import { markEthosFolded } from '../services/ethos/folding';
 import {
   CommunityPostError,
   resolveNativePostCommunity,
@@ -1216,6 +1217,9 @@ class FeedController {
         if (item.id === pinnedReplyId) item.pinned = true;
         if (hearted.has(item.id)) item.creatorHeart = true;
       }
+      // Replies by a negative-Ethos author are marked for the app to fold under "show more".
+      // Marks nothing while Oxy's scoring is off or unreachable (`services/ethos/folding`).
+      await markEthosFolded(items, currentUserId);
       // A signed-in reader goes on past the replies held here while the origin lists more of them,
       // or while the next of them are still being copied (the same cursor asks again).
       const originMore =

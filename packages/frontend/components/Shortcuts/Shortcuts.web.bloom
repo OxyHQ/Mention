@@ -41,7 +41,9 @@ public struct KeyboardShortcutsHost: View {
 
   /// N and Ctrl+N: the composer for a signed-in reader; anyone else (or a session still being read) is offered Oxy's sign-in.
   func compose() {
-    if session.signedIn { push(href: "/compose") } else { session.signIn() }
+    if !session.signedIn { session.signIn(); return }
+    // No composer for an account that may not post (`EthosStanding`): the key does nothing.
+    if EthosStanding.shared.canPost { push(href: "/compose") }
   }
 
   /// G then P: the reader's own profile, when the session knows their handle.

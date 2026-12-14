@@ -1,5 +1,6 @@
 import type { SafetyRequester } from '@oxy.so/contracts';
 import { requireMembershipSafety, membershipSafetyDecisions } from './safety';
+import { assertFeatureAllowed } from '../../ethos/gates';
 import { and, count, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { MEMBERSHIP_BENEFITS } from '@mention/shared-types';
 import type {
@@ -87,6 +88,9 @@ export async function createMembershipCommunity(
     callerId: actor.accountId,
     accountAccess: actor.accountAccess,
   });
+  // A minimum Ethos is the one thing beyond safety that creating a community needs;
+  // open while Oxy's scoring is off or unreachable (`services/ethos`).
+  await assertFeatureAllowed(actor.accountId, 'createCommunity');
   await requireMembershipSafety(input.ownerOxyUserId, 'new-community', actor.requester);
   return getDb().transaction(async (tx) => {
     const [community] = await tx
