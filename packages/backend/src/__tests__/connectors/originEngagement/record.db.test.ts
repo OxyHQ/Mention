@@ -126,7 +126,7 @@ async function likeOf(postId: string, userId: string) {
 async function countedLocalLikes(postId: string): Promise<number> {
   const [row] = await getDb().execute<{ count: number }>(sql`
     select count(*)::int as count from likes
-    where post_id = ${postId} and value = 1 and provenance is null
+    where post_id = ${postId} and provenance is null
   `);
   return Number(row?.count);
 }
