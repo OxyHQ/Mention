@@ -41,8 +41,8 @@
 # an hour. A queued push waits its turn; a holder that died is reaped; after $ANDROID_CHECK_LOCK_WAIT minutes (default 45) the
 # check FAILS with who holds the lock, it never skips. The compile builds in a tree kept per repo
 # (<root>/.android-build/android-check/Mention/{Mention/.worktrees/app,Bloom,oxy,Gemies,Allo,Clarity}, worktrees moved to this commit and origin/bloom, their
-# generated .bloom/ and Gradle's build kept, so it is incremental), with a fixed heap ($ANDROID_CHECK_GRADLE_HEAP, default
-# 4g; $ANDROID_CHECK_KOTLIN_HEAP, default 6g) every repo's check shares, so one warm Gradle and Kotlin daemon serves them all.
+# generated .bloom/ and Gradle's build kept, so it is incremental), with a fixed Gradle heap ($ANDROID_CHECK_GRADLE_HEAP, default
+# 4g) and the Kotlin daemon's arguments from the generated project (Bloom's), which every repo's check shares, so one warm Gradle and Kotlin daemon serves them all.
 #
 # The compiler cache: $BLOOM_ORIGIN_CHECK_CACHE, by default <the folder holding Mention, Bloom and oxy>/
 # .android-build/bloom-origin-check, with a Bloom worktree it builds in (`build/`, registered in Bloom's
@@ -287,7 +287,10 @@ if $android; then
     kept_worktree "$root/Allo" "$kept/Allo" "$allo_sha"
     kept_worktree "$root/Clarity" "$kept/Clarity" "$clarity_sha"
     ln -sfn ../../oxy "$kept/Mention/.worktrees/oxy"
-    export GRADLE_OPTS="${GRADLE_OPTS:+$GRADLE_OPTS }-Dorg.gradle.jvmargs=-Xmx${ANDROID_CHECK_GRADLE_HEAP:-4g} -Dorg.gradle.project.kotlin.daemon.jvmargs=-Xmx${ANDROID_CHECK_KOTLIN_HEAP:-6g}"
+    # The Kotlin daemon takes the generated project's arguments (gradle.properties, written by Bloom's compiler: its heap and the
+    # 8 MB thread stack Compose's compiler needs), one source for every repo's check. A project property set here replaced them whole
+    # and dropped -Xss8m, so Linux's 1 MB default stack overflowed in Compose's compiler (2026-12-14).
+    export GRADLE_OPTS="${GRADLE_OPTS:+$GRADLE_OPTS }-Dorg.gradle.jvmargs=-Xmx${ANDROID_CHECK_GRADLE_HEAP:-4g}"
     cd "$kept/Mention/.worktrees/app/packages/frontend"
     "$bin/bloom" build android --check-only
     lock_release "$android_lock"
