@@ -343,7 +343,11 @@ export const SUBTOPICS = [
       'evolución humana',
       'human evolution',
       'homo erectus',
-      'homo sapiens',
+      // A comparison with the lifespan of our species need not be about biology.
+      'origen del homo sapiens',
+      'evolución del homo sapiens',
+      'evolution of homo sapiens',
+      'origins of homo sapiens',
       'biodiversidad',
       'biodiversity',
       'neurobiología',

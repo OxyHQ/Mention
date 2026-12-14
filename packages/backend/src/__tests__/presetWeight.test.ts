@@ -1,6 +1,10 @@
 import { varietyUnitOf } from '../mtn/feed/recommendation/policy';
 import { expect, it } from 'vitest';
-import { presetWeight, readerInterests } from '../mtn/feed/recommendation/interests';
+import {
+  presetWeight,
+  readerInterests,
+  timelineSubjects,
+} from '../mtn/feed/recommendation/interests';
 import { varietyTopic } from '../services/moderation/contentClassification/topicHierarchy';
 import type { CandidatePost, FeedEngineContext } from '../mtn/feed/engine/types';
 
@@ -88,6 +92,30 @@ it('checks every topic and registry reference, without confusing a match or a pr
     'Nueva música para una fiesta',
   ]) {
     expect(policy?.excludes({ ...post(0, 1), _recommendationText: text })).toBe(false);
+  }
+});
+
+it('screens political asides in science recommendations without treating a timescale analogy as biology', () => {
+  const text =
+    'El sistema solar y el año galáctico. Toda la existencia de Homo sapiens duraría dos minutos.';
+  const article = { ...post(0, 5), _recommendationText: text };
+  expect(timelineSubjects(article)).toEqual(['science', 'astronomy']);
+  expect(
+    timelineSubjects({ ...article, _recommendationText: 'La evolución del Homo sapiens' }),
+  ).toContain('biology');
+  for (const feed of ['for_you', 'explore', 'videos', 'media']) {
+    const policy = readerInterests(feed, reader);
+    expect(policy?.excludes(article)).toBe(false);
+    for (const aside of [
+      'Y ahí está el Feijóo.',
+      'Feijoo responde',
+      'Isabel Díaz Ayuso',
+      'El sondeo electoral',
+    ]) {
+      const mixed = { ...post(0, 5), _recommendationText: text + '\n' + aside };
+      expect(policy?.excludes(mixed)).toBe(true);
+      expect(policy?.excludes({ ...mixed, oxyUserId: 'friend' })).toBe(false);
+    }
   }
 });
 
