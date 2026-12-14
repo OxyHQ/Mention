@@ -52,6 +52,11 @@ const MAX_REMEMBERED_SCANS = 200;
 
 const slowScans = new Map<string, number>();
 
+function rememberSlowScan(key: string) {
+  if (slowScans.size >= MAX_REMEMBERED_SCANS) slowScans.clear();
+  slowScans.set(key, Date.now() + SLOW_SCAN_MEMORY_MS);
+}
+
 /** Test seam: forget which scans ran out of budget. */
 export function forgetSlowVideoScans(): void {
   slowScans.clear();
@@ -198,15 +203,31 @@ interface VideoScans<Row> {
 export async function scanChronologicalVideos<Row>(
   scans: VideoScans<Row>,
   cap: number,
+  rankedHead?: { key: string; pageLimit: number },
 ): Promise<Row[]> {
   const recent = await scans.window();
   if (recent.length >= cap) return recent;
+  if (
+    rankedHead &&
+    recent.length >=
+      rankedHead.pageLimit * MtnConfig.feed.recommendationQuality.overfetchMultiplier + 1
+  )
+    return recent;
   // Nothing to fall back on, so the scan keeps the pool's own timeout.
   if (recent.length === 0) return scans.exact(getDb());
+  // A speculative top-up must not repeatedly spend four seconds on
+  // the same slow public lane. Only remember the cost, never reader data.
+  // Empty or thin windows still get the usual full search.
+  const topUp =
+    rankedHead && recent.length >= Math.ceil(rankedHead.pageLimit * 1.5)
+      ? 'chrono:' + rankedHead.key
+      : undefined;
+  if (topUp && (slowScans.get(topUp) ?? 0) > Date.now()) return recent;
   try {
-    return await withStatementTimeout(VIDEO_LANGUAGE_BUDGET_MS, scans.exact);
+    return await withStatementTimeout(topUp ? 750 : VIDEO_LANGUAGE_BUDGET_MS, scans.exact);
   } catch (error) {
     if (!isStatementTimeout(error)) throw error;
+    if (topUp) rememberSlowScan(topUp);
     logger.warn('[videos] language scan ran out of budget; serving the recent window', {
       lane: 'videos',
     });
@@ -248,8 +269,7 @@ export async function scanPopularVideos<Row>(
     if (recent.length === 0 && !continuation) throw error;
     // Only a window with something in it is worth going straight to next time.
     if (recent.length > 0) {
-      if (slowScans.size >= MAX_REMEMBERED_SCANS) slowScans.clear();
-      slowScans.set(key, Date.now() + SLOW_SCAN_MEMORY_MS);
+      rememberSlowScan(key);
     }
     logger.warn('[videos] language scan ran out of budget; ranking the recent window', {
       lane: 'popularVideos',

@@ -1,4 +1,4 @@
-import { varietyTopic } from '../../../services/moderation/contentClassification/topicHierarchy';
+import { recommendationTopic } from './interests';
 import type { CandidatePost } from '../engine/types';
 
 // Coarse provenance only. A permalink describes the transport of a post,
@@ -49,12 +49,11 @@ export interface MixKey {
   reply?: boolean;
 }
 
-export function mixKey(post: CandidatePost): MixKey {
-  const tags = post._recommendationTopics ?? post.postClassification?.topics;
+export function mixKey(post: CandidatePost, exempt: boolean): MixKey {
   return {
     author: post.oxyUserId ?? undefined,
     source: originOf(post),
-    topic: varietyTopic(tags),
+    topic: recommendationTopic(post, exempt),
     reply: post.isReply,
   };
 }

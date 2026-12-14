@@ -85,12 +85,30 @@ export function textHistoryWeight(history?: TextHistory): number {
   return 1 - Math.max(0, share - 0.5) * 0.6;
 }
 
+// Repeated attention symbols framing a headline, even when followed by
+// real words. Inspect only the opening, before a long body can dilute it.
+// Avoid treating a mixed pictogram legend, a flag or a normal caption as spam.
+export function hasAttentionFlood(body: string): boolean {
+  const opening = body.slice(0, 240);
+  if (opening.length < 16 || opening.includes('```') || opening.includes('~~~')) return false;
+  const symbols = opening.match(/[🚨🔥💥🛑🔴⚠⛔‼❗📢📣]/gu);
+  if (!symbols || symbols.length < 16) return false;
+  const counts = new Map<string, number>();
+  for (const symbol of symbols) {
+    const count = (counts.get(symbol) ?? 0) + 1;
+    if (count >= 10) return true;
+    counts.set(symbol, count);
+  }
+  return false;
+}
+
 /** Strong noise signals for discovery alone. A picture may be captionless
  * or illustrated with emojis. A flood is different from a short caption.
  * Never record this as an account violation or infer truth from typography.
  */
 export function noisyRecommendation(post: PostShape): boolean {
   const text = post.body.trim();
+  if (hasAttentionFlood(text)) return true;
   if (
     !text ||
     text.length > SHAPE_BODY_LIMIT ||

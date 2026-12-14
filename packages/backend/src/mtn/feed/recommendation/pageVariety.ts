@@ -85,6 +85,7 @@ export class PageVariety {
   }
 
   private readonly sources = new Map<string, number>();
+  private readonly maxPerAuthor: number;
   private readonly maxPerSource: number;
   private readonly maxPerTopic: number;
 
@@ -93,6 +94,10 @@ export class PageVariety {
   constructor(limit: number, anonymous = false) {
     const { maxTopicShare, minPerTopic, maxPerStory } =
       MtnConfig.feed.recommendationQuality.pageVariety;
+    // On public pages give a new voice priority over a third post by
+    // the same account. A narrow supply can still fill the page below.
+    const authorCap = MtnConfig.ranking.diversity.maxPerAuthorPerPage;
+    this.maxPerAuthor = anonymous ? Math.min(2, authorCap) : authorCap;
     this.maxPerSource = Math.max(3, Math.ceil(limit * 0.6));
     // With no personal preferences, sample more subjects before repeats.
     // These are soft limits. A narrow supply can still fill the whole page.
@@ -112,11 +117,10 @@ export class PageVariety {
     ) {
       return 'duplicate';
     }
-    const maxPerAuthor = MtnConfig.ranking.diversity.maxPerAuthorPerPage;
     for (const [author, count] of unit.authors) {
       const held = this.authors.get(author) ?? 0;
       // An author's FIRST unit always fits, however long the thread.
-      if (held > 0 && held + count > maxPerAuthor) return 'author';
+      if (held > 0 && held + count > this.maxPerAuthor) return 'author';
     }
     if (unit.story && (this.stories.get(unit.story) ?? 0) >= this.maxPerStory) return 'story';
     if (unit.topic && (this.topics.get(unit.topic) ?? 0) >= this.maxPerTopic) return 'topic';

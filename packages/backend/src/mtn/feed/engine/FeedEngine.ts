@@ -1119,7 +1119,7 @@ export class FeedEngine {
       (vary || !exec.recommendation);
     const keyOf = (slice: FeedPostSlice): MixKey => {
       const anchor = anchorOf(slice);
-      return anchor ? mixKey(anchor) : { author: sliceAuthorKey(slice) };
+      return anchor ? mixKey(anchor, chosen?.(anchor) ?? true) : { author: sliceAuthorKey(slice) };
     };
     const ordered = shouldMix
       ? mixWindow(byOriginal, keyOf, limit, state.previousMix, maxConsecutive)

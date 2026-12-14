@@ -597,7 +597,7 @@ describe('what a preference adds up to', () => {
   const said = (postId: string, owner: string, topic: string | null = null) => ({
     postId,
     subjectOxyUserId: owner,
-    topic,
+    topics: topic ? [topic] : null,
   });
   const nobody = () => false;
 
@@ -621,6 +621,22 @@ describe('what a preference adds up to', () => {
     expect(preferenceFrom(taps.slice(1), nobody).weight(other)).toBe(1);
     expect(preferenceFrom(taps, nobody).weight(other)).toBe(viewerPreference.topicWeight);
     expect(preferenceFrom(taps, () => true).weight(other)).toBe(1);
+  });
+
+  it('counts specific repeated feedback once without suppressing unrelated news or siblings', () => {
+    const taps = (topics: string[]) =>
+      Array.from({ length: viewerPreference.topicRepeats }, (_, i) => ({
+        ...said(String(i), 'author-' + i),
+        topics,
+      }));
+    const politics = preferenceFrom(taps(['noticias', 'Política']), nobody);
+    expect(politics.weight(post('a', 'other', 'parliament'))).toBe(viewerPreference.topicWeight);
+    expect(politics.weight(post('b', 'other', 'news'))).toBe(1);
+    const physics = preferenceFrom(taps(['news', 'science', 'Física']), nobody);
+    expect(physics.weight(post('c', 'other', 'physics'))).toBe(viewerPreference.topicWeight);
+    expect(physics.weight(post('d', 'other', 'biology'))).toBe(1);
+    const once = preferenceFrom(taps(['physics', 'physics', 'physics']).slice(0, 1), nobody);
+    expect(once.weight(post('e', 'other', 'physics'))).toBe(1);
   });
 
   it('leaves out the post said, and a repost of it', () => {

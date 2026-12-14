@@ -1,8 +1,12 @@
+import { hasAttentionFlood } from '../../../services/quality/textQuality';
 import { resolveTrendConcept } from '../../../services/trending/conceptRegistry';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { topicName } from '../../../services/topics/topicNames';
 import { ruleBasedTopicClassifier } from '../../../services/moderation/contentClassification/TopicClassifier';
-import { withParentTopics } from '../../../services/moderation/contentClassification/topicHierarchy';
+import {
+  varietyTopic,
+  withParentTopics,
+} from '../../../services/moderation/contentClassification/topicHierarchy';
 import { getPrimaryVariant } from '../../../services/posts/postVariants';
 import { explicitChoicePredicate, isViewerChoiceUnknown } from './viewerChoice';
 import type { ViewerPreference } from './viewerPreference';
@@ -37,6 +41,13 @@ export function wantsPolitics(topics: readonly string[]): boolean {
 export function readTopics(post: CandidatePost, view = post): string[] {
   post._recommendationTopics ??= postSubjects(post, view, false);
   return post._recommendationTopics;
+}
+
+// The page cap and the cross-page mix must see the same subject even
+// when a legacy import was only labelled News or carries several labels.
+export function recommendationTopic(post: CandidatePost, exempt: boolean): string | undefined {
+  const subjects = exempt ? post.postClassification?.topics : readTopics(post);
+  return subjects?.includes('politics') ? 'politics' : varietyTopic(subjects);
 }
 
 export function timelineSubjects(post: CandidatePost): string[] {
@@ -108,10 +119,12 @@ function focusedProse(text: string): string {
 // Apply the same focus checks on direct matches as on the shared index.
 export function belongsInSubject(post: CandidatePost, subject: string) {
   const body = (getPrimaryVariant(post.content ?? {})?.text ?? '').slice(0, 1200);
+  if (hasAttentionFlood(body)) return false;
   if (
     !post.isReply &&
     !addressesGroup(body) &&
     subject !== 'music' &&
+    subject !== 'news' &&
     !body.includes('://') &&
     !body.includes('#')
   )
@@ -131,6 +144,7 @@ export function inferSubjects(input: {
 }): string[] {
   const tags = (input.tags ?? []).map(topicName);
   const body = (input.body ?? '').slice(0, 1200);
+  if (input.focused && hasAttentionFlood(body)) return [];
   const text = input.title ? `${input.title.slice(0, 200)} ${body}` : body;
   if (text.includes('#')) {
     for (const entity of scanTextEntities(text, { kinds: ['url', 'hashtag'] })) {
@@ -149,7 +163,16 @@ export function inferSubjects(input: {
       ));
   const intro = input.focused && !weakProse ? collectionIntro(body) : undefined;
   const prose = weakProse ? '' : (intro ?? body);
-  const evidence = input.focused ? focusedProse(prose) : prose;
+  const musicChecked = input.focused ? focusedProse(prose) : prose;
+  // A conversational transition is often the only reason a legacy
+  // post was tagged News. Keep independent evidence, including #Noticias.
+  const evidence =
+    input.focused && /noticias/iu.test(musicChecked)
+      ? musicChecked.replace(
+          /(?<![\p{L}\p{M}\p{N}_])(?:en otras|(?:tengo|tenemos|traigo|traemos)(?: buenas| malas)?) noticias(?![\p{L}\p{M}\p{N}_])/giu,
+          ' ',
+        )
+      : musicChecked;
   const requireFresh = weakProse || intro !== undefined;
   const recorded = requireFresh
     ? []
@@ -161,7 +184,11 @@ export function inferSubjects(input: {
         ...(input.topics ?? []).map(topicName),
       ];
   return withParentTopics([
-    ...(evidence === prose ? recorded : recorded.filter((topic) => topic !== 'music')),
+    ...recorded.filter(
+      (topic) =>
+        (topic !== 'music' || musicChecked === prose) &&
+        (topic !== 'news' || evidence === musicChecked),
+    ),
     ...ruleBasedTopicClassifier.classify({
       text: input.title ? `${input.title.slice(0, 200)} ${evidence}` : evidence,
       hashtagsNorm: tags,

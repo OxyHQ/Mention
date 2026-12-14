@@ -1,3 +1,4 @@
+import { mixKey } from '../mtn/feed/recommendation/windowMix';
 import { varietyUnitOf } from '../mtn/feed/recommendation/policy';
 import { expect, it } from 'vitest';
 import {
@@ -174,6 +175,11 @@ it('uses the body on anonymous pages and separates electoral appeals from sporti
     'Comparecencia de la junta electoral',
     'Rueda de prensa de Javier Milei',
     'Debate sobre el proyecto de ley',
+    'Intervención ante la junta electoral central',
+    'La política penitenciaria española',
+    'El periodismo debe ser antifascista',
+    'Cuenta atrás para el recuento de votos',
+    'Election results and transfer of power',
     'Fue una figura política de gran altura',
     'El legado de un gran demócrata y servidor público',
   ]) {
@@ -196,4 +202,15 @@ it('uses the body on anonymous pages and separates electoral appeals from sporti
       _recommendationText: 'El partido se suspendió. Vota tu canción favorita.',
     }),
   ).toBe(false);
+});
+
+it('uses the same subject for page spacing and quotas on unlabelled and mixed imports', () => {
+  const item = {
+    ...post(0, 3),
+    _recommendationText: 'La política fiscal y el recuento de votos',
+    postClassification: { topics: ['tech', 'news'] },
+  } as CandidatePost;
+  expect(mixKey(item, false).topic).toBe('politics');
+  expect(varietyUnitOf([item], item, () => false).topic).toBe('politics');
+  expect(mixKey(item, true).topic).toBe('tech');
 });

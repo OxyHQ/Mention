@@ -48,6 +48,9 @@ it('distinguishes floods in video captions from ordinary emoji, code and multili
   const noise = (body: string) =>
     noisyRecommendation({ body, structured: false, hasImage: false, hasVideo: true });
   expect(noise('😹😹😹😹😹🎂🎂🎂')).toBe(true);
+  expect(noise('🚨🔥🚨 '.repeat(7) + '#URGENTE ' + 'Más información '.repeat(120))).toBe(true);
+  expect(noise('🚨⚠️🔴 Atención a la próxima rueda de prensa')).toBe(false);
+  expect(noise('🎉'.repeat(20) + ' ¡Felicidades!')).toBe(false);
   expect(noise('CLICK '.repeat(11))).toBe(true);
   expect(noise('https://example.com@other.example.org')).toBe(true);
   for (const body of [

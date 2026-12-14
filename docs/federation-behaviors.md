@@ -757,11 +757,11 @@ newest page by `resumeFollowedAtprotoHistories` (import admission below).
 `FEDERATION_IMPORT_QUALITY` chooses it. Notes are only ever dropped while discovery admission
 is `enforce`.
 
-| Value              | Decides           | Measured                             |
-| ------------------ | ----------------- | ------------------------------------ |
-| `off`              | the text screen   | nothing                              |
-| `shadow` (default) | the text screen   | the quality judge's answer beside it |
-| `enforce`          | the quality judge | the judge                            |
+| Value               | Decides           | Measured                             |
+| ------------------- | ----------------- | ------------------------------------ |
+| `off`               | the text screen   | nothing                              |
+| `shadow`            | the text screen   | the quality judge's answer beside it |
+| `enforce` (default) | the quality judge | the judge                            |
 
 - **The text screen** drops what scores as empty, emoji-only or link-only text (quality <=
   `discoveryGate.qualityRejectThreshold`) and confident spam (>= `spamRejectThreshold`). It
@@ -796,8 +796,8 @@ filter ispresent(federation_import_quality_total)
 | stats sum(federation_import_quality_total) by mode, reason, text_screen
 ```
 
-**Rolling back** is `FEDERATION_IMPORT_QUALITY=shadow` (or `off`) and a restart. The text screen
-goes away once `enforce` is the settled behaviour.
+To roll back, change the production constant `FEDERATION_IMPORT_QUALITY` in
+`fixedEnvironment` to `shadow`, update the production settings test and deploy the change.
 
 ## What each import road admits, by who asked (`admissionPolicy.ts`)
 

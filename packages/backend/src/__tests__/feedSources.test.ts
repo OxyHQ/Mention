@@ -393,6 +393,27 @@ describe('the topic source', () => {
     expect(await read('biology')).toEqual([biology.id]);
   });
 
+  it('requires real news evidence in both stored and inferred results and drops alert floods', async () => {
+    const article = (text: string, topics: string[]) =>
+      create({
+        createdAt: at(7200000),
+        content: { variants: [{ source: 'author', tag: 'es', text }] },
+        postClassification: { topics, languages: ['es'] },
+      });
+    await article('En otras noticias, cambié de móvil', ['news']);
+    await article('Tenemos noticias para ti en el podcast', []);
+    await article('🚨🔥🚨 '.repeat(7) + 'ÚLTIMA HORA #noticias', ['news']);
+    await article('🚨🔥🚨 '.repeat(7) + 'El nuevo telescopio', ['science']);
+    const headline = await article('En otras noticias, última hora desde París', ['news']);
+    const tagged = await article('Tengo noticias para ti #Noticias', []);
+    const read = async (slug: string) =>
+      idsOf(
+        await topicSource.gather({ viewerBaseLanguages: ['es', 'nl', 'eu'] }, { slug }, 30),
+      ).filter((id) => created.includes(id));
+    expect((await read('news')).sort()).toEqual([headline.id, tagged.id].sort());
+    expect(await read('science')).toEqual([]);
+  });
+
   it('requires a topic signal beyond conversational prose in localized subject feeds', async () => {
     const make = async (text: string, parentPostId?: string) =>
       create({
