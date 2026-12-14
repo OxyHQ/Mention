@@ -128,6 +128,7 @@ const HIDDEN = scope.user('hidden');
 const OPTED_OUT = scope.user('opted-out');
 const FEDERATED = scope.user('federated');
 const CHANNEL = scope.user('channel');
+const ADULT = scope.user('adult');
 
 /**
  * Mention's own posts' first child sitemap for this month: posts are named by the month they were published
@@ -161,6 +162,8 @@ beforeEach(() => {
           username: id === AUTHOR ? 'sitemapauthor' : `u-${id}`,
           name: { displayName: 'A' },
           ...(id === CHANNEL ? { kind: 'channel' } : {}),
+          // Adult by what its Oxy profile says alone.
+          ...(id === ADULT ? { bio: 'porn' } : {}),
         })),
   );
 });
@@ -783,8 +786,17 @@ describe('SEO sitemaps', () => {
         oxyUserId: FEDERATED,
         federation: { activityId: `https://remote.example/${scope.user('note')}` },
       });
-      for (const post of [published, hidden, remote]) queuePostForIndexNow(post);
-      await queueIndexNow(await removedPostUrls([removed.id, remote.id]));
+      // Clean posts of an adult account, and a removed post adult by its alt text.
+      const adultAccount = await seedPost(scope, { oxyUserId: ADULT });
+      const adultAlt = await seedPost(scope, {
+        oxyUserId: AUTHOR,
+        content: {
+          variants: [{ source: 'author', text: 'a post', tag: 'en' }],
+          media: [{ id: 'picture', type: 'image', alt: 'porn' }],
+        },
+      });
+      for (const post of [published, hidden, remote, adultAccount]) queuePostForIndexNow(post);
+      await queueIndexNow(await removedPostUrls([removed.id, remote.id, adultAlt.id]));
       expect(pending().join()).not.toContain(hidden.id);
       expect(pending().join()).not.toContain(remote.id);
 

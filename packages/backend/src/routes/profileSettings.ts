@@ -353,6 +353,7 @@ router.put(
       if (layout === null) unset.profileLayout = '';
       else if (layout !== undefined) set.profileLayout = layout;
       const record = await updateUserSettings(targetUserId, { set, unset });
+      queueProfileForIndexNow(targetUserId);
 
       return sendSuccessResponse(res, 200, {
         // Only a channel has a byline; another kind's answer carries none.

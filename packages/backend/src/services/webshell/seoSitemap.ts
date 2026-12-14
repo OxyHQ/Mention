@@ -664,17 +664,18 @@ async function queueChangedStaticPages(): Promise<number | undefined> {
 type Executor = Pick<ReturnType<typeof getDb>, 'select'>;
 
 /**
- * Of these posts, Mention's own whose page a sitemap may list, as rows the
- * content rules read.
+ * Of these posts, Mention's own whose page a sitemap may list by what the post
+ * itself is and says. Whether its author is listed is {@link listedProfiles}.
  */
 async function listedPostRows(
   ids: readonly string[],
   executor: Executor,
-): Promise<(SearchPostRow & { id: string })[]> {
+): Promise<{ id: string; oxyUserId: string | null }[]> {
   if (ids.length === 0) return [];
-  return executor
+  const rows = await executor
     .select({
       id: posts.id,
+      oxyUserId: posts.oxyUserId,
       hashtags: posts.hashtags,
       classificationSensitive: posts.classificationSensitive,
       metadataIsSensitive: posts.metadataIsSensitive,
@@ -686,20 +687,56 @@ async function listedPostRows(
     .from(posts)
     .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
     .where(and(inArray(posts.id, [...ids]), indexablePost(), localPost(), localAuthor()));
+  const texts = await loadPostTexts(
+    rows.map((row) => row.id),
+    executor,
+  );
+  return rows.filter((row) => !isAdultPost(searchPostOfRow(row, texts.get(row.id))));
+}
+
+/**
+ * Of these accounts, those a profile sitemap lists, with their profile URL:
+ * a listed post, local on Oxy's word too, and not adult.
+ */
+async function listedProfiles(oxyUserIds: readonly string[]): Promise<Map<string, string>> {
+  const posted: string[] = [];
+  for (const oxyUserId of new Set(oxyUserIds)) {
+    const [row] = await getDb()
+      .select({ id: posts.id })
+      .from(posts)
+      .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
+      .where(and(eq(posts.oxyUserId, oxyUserId), publicSeoAuthorPost(), localPost(), localAuthor()))
+      .limit(1);
+    if (row) posted.push(oxyUserId);
+  }
+  const listed = new Map<string, string>();
+  for (const user of await bulkUsers(posted)) {
+    if (!user.username || isFederatedProfile(user) || (await isAdultSitemapAccount(user))) continue;
+    listed.set(user.id, `${config.web.origin}${canonicalProfilePath(user)}`);
+  }
+  return listed;
 }
 
 /** The URLs, for IndexNow, of those of these posts whose pages are listed. */
 export async function listedPostUrls(ids: readonly string[]): Promise<string[]> {
   const rows = await listedPostRows(ids, getDb());
-  const texts = await loadPostTexts(rows.map((row) => row.id));
+  const authors = await listedProfiles(
+    rows.flatMap((row) => (row.oxyUserId ? [row.oxyUserId] : [])),
+  );
   return rows
-    .filter((row) => !isAdultPost(searchPostOfRow(row, texts.get(row.id))))
+    .filter((row) => row.oxyUserId && authors.has(row.oxyUserId))
     .map((row) => indexNowPostUrl(row.id));
 }
 
+/** The profile URLs, for IndexNow, of those of these accounts that are listed. */
+export async function listedProfileUrls(oxyUserIds: readonly string[]): Promise<string[]> {
+  return [...(await listedProfiles(oxyUserIds)).values()];
+}
+
 /**
- * {@link listedPostUrls} of posts about to be deleted, read while the rows are
- * still there. Empty where IndexNow is off.
+ * The page URLs of posts about to be deleted, read while the rows are still
+ * there; by the post alone, since an erased author can no longer be asked
+ * about. Empty where IndexNow is off.
  */
 export async function removedPostUrls(
   ids: readonly string[],
@@ -709,21 +746,20 @@ export async function removedPostUrls(
   return (await listedPostRows(ids, executor)).map((row) => indexNowPostUrl(row.id));
 }
 
-/** The profile URLs of those of these accounts that are local and listed. */
-export async function listedProfileUrls(oxyUserIds: readonly string[]): Promise<string[]> {
-  const listed: string[] = [];
-  for (const oxyUserId of oxyUserIds) {
-    const [row] = await getDb()
-      .select({ id: posts.id })
-      .from(posts)
-      .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
-      .where(and(eq(posts.oxyUserId, oxyUserId), publicSeoAuthorPost(), localPost(), localAuthor()))
-      .limit(1);
-    if (row) listed.push(oxyUserId);
+/**
+ * {@link listedProfileUrls} of an account about to lose its content. Never
+ * throws: a deletion does not wait on IndexNow. Empty where it is off.
+ */
+export async function removedProfileUrls(oxyUserId: string): Promise<string[]> {
+  if (!isIndexNowEnabled()) return [];
+  try {
+    return await listedProfileUrls([oxyUserId]);
+  } catch (error) {
+    logger.warn('[seoSitemap] could not read a removed profile for IndexNow', {
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+    return [];
   }
-  return (await bulkUsers(listed))
-    .filter((user) => user.username && !isFederatedProfile(user))
-    .map((user) => `${config.web.origin}${canonicalProfilePath(user)}`);
 }
 
 function shardKey(kind: SitemapKind, shard: SitemapShard): string {
@@ -899,6 +935,18 @@ interface ProfileRow {
  * Oxy resolved as publicly listable and who are not adult accounts, which is
  * exactly the author set the local post sitemap may list.
  */
+/** The same verdict the account's pages give. */
+async function isAdultSitemapAccount(user: User): Promise<boolean> {
+  return (
+    isAdultAccount({
+      name: user.name?.displayName,
+      bio: user.bio || user.description,
+      links: user.links,
+      handles: [user.username],
+    }) || (await storedAccount(user.id)).adult
+  );
+}
+
 async function buildProfileSitemaps(): Promise<{
   profiles: SitemapCatalogShard[];
   communities: SitemapCatalogShard[];
@@ -931,15 +979,7 @@ async function buildProfileSitemaps(): Promise<{
   for (const row of rows) {
     const user = row.oxyUserId ? userById.get(row.oxyUserId) : undefined;
     if (!user || !row.oxyUserId) continue;
-    // The same verdict the account's pages give.
-    const adult =
-      isAdultAccount({
-        name: user.name?.displayName,
-        bio: user.bio || user.description,
-        links: user.links,
-        handles: [user.username],
-      }) || (await storedAccount(row.oxyUserId)).adult;
-    if (adult) continue;
+    if (await isAdultSitemapAccount(user)) continue;
     listable.add(row.oxyUserId);
     await profiles.add({
       loc: `${config.web.origin}${canonicalProfilePath(user)}`,
