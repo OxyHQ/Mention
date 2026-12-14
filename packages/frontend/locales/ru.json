@@ -2255,10 +2255,6 @@
         "subtitle": "Эта лента подобрана лично для вашего аккаунта."
       }
     },
-    "discoverNew": {
-      "title": "Новые ленты"
-    },
-    "searchPlaceholder": "Поиск лент",
     "yourFeeds": {
       "title": "Ваши ленты"
     },
