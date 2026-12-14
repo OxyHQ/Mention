@@ -1,3 +1,4 @@
+import { getBaseLanguage } from '@oxy.so/core';
 import { presentedNameKey } from './trendIdentity';
 /**
  * A stored trend ROW and the shape it goes over the wire in.
@@ -32,6 +33,19 @@ export type TrendingKind = (typeof trending.$inferSelect)['type'];
  * read.
  */
 export const LANGUAGE_OVERFETCH = 3;
+
+// The first declared language determines ordering and localized labels.
+// Deduplicate base tags before capping, preserving the preference order.
+const MAX_TREND_LANGUAGES = 4;
+export function trendLanguages(raw: string | undefined): string[] {
+  const bases = new Set<string>();
+  for (const tag of raw?.split(',') ?? []) {
+    const base = getBaseLanguage(tag.trim());
+    if (/^[a-z]{2}$/.test(base)) bases.add(base);
+    if (bases.size === MAX_TREND_LANGUAGES) break;
+  }
+  return [...bases];
+}
 
 /**
  * Select the trends that belong to the reader's language audience.

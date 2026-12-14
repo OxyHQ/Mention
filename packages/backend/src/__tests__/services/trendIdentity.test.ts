@@ -1,3 +1,4 @@
+import { trendLanguages } from '../../services/trending/trendRow';
 import {
   selectForAudience,
   diverseTrends,
@@ -74,7 +75,12 @@ it('respects preferred language before fallbacks, keeping regional and score ord
     row('local', ['es'], ['ES']),
     row('other', ['nl']),
   ];
-  expect(selectForAudience(rows, ['es', 'en'], 'ES').map((t) => t.name)).toEqual([
+  const spanish = trendLanguages('es-MX,es-ES, en');
+  expect(spanish).toEqual(['es', 'en']);
+  expect(trendLanguages('nl,es,fr,de,en')).toEqual(['nl', 'es', 'fr', 'de']);
+  expect(trendLanguages(undefined)).toEqual([]);
+  expect(selectForAudience(rows, trendLanguages('en,es'))[0].name).toBe('fallback');
+  expect(selectForAudience(rows, spanish, 'ES').map((t) => t.name)).toEqual([
     'local',
     'one',
     'two',

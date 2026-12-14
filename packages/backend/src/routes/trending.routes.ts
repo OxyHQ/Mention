@@ -11,7 +11,7 @@ import { parseTrendEvent, recordTrendEvent } from '../services/trending/trendTel
 import { loadTrendGraph } from '../services/trending/trendGraphQuery';
 import { getTrendTopic } from '../services/trending/trendTopic';
 import { getTrendingHistory } from '../services/trending/trendHistory';
-import { getBaseLanguage } from '@oxy.so/core';
+import { trendLanguages } from '../services/trending/trendRow';
 import { queryString } from '../utils/queryParams';
 
 const router = Router();
@@ -51,7 +51,7 @@ router.get('/', cachePublicMedium, async (req: Request, res: Response) => {
     const result = await trendingService.getTrending(
       limitNum,
       typeFilter,
-      parseLanguages(req.query.lang),
+      trendLanguages(queryString(req.query.lang)),
       parseRegion(req.query.region),
     );
 
@@ -97,39 +97,6 @@ router.get('/history', cachePublicMedium, async (req: Request, res: Response) =>
     errorResponse(res, 500, 'Error fetching trending history');
   }
 });
-
-/** Languages accepted per request. A reader has a few; a caller minting cache keys has many. */
-const MAX_TREND_LANGUAGES = 4;
-
-/**
- * Parse `?lang=es-ES,en` into normalized, bounded ISO 639-1 base subtags.
- *
- * Normalized HARD, and every step of it is a cache concern rather than a
- * cosmetic one: the value becomes part of a shared cache key, so `es-ES,en`,
- * `EN,es` and `es,en,es` must all collapse to the same entry. Sorting,
- * deduping and capping are what stop an arbitrary query string from minting
- * unbounded cache entries.
- *
- * Anything unrecognisable degrades to "no preference", which orders nothing and
- * is exactly what an anonymous reader gets.
- */
-function parseLanguages(raw: unknown): string[] {
-  const value = queryString(raw);
-  if (!value) return [];
-  return [
-    ...new Set(
-      value
-        .split(',')
-        // The SDK's own reducer, the same one ranking compares languages with —
-        // `es-ES` and `es-MX` are one Spanish, and a second hand-rolled copy of
-        // that rule is a second place for it to drift.
-        .map((tag) => getBaseLanguage(tag))
-        .filter((base) => /^[a-z]{2}$/.test(base)),
-    ),
-  ]
-    .sort()
-    .slice(0, MAX_TREND_LANGUAGES);
-}
 
 /** Region is independent of language; accept only bounded ISO-like codes. */
 function parseRegion(raw: unknown): string | undefined {
