@@ -1708,6 +1708,8 @@
       "ai": "人工智能"
     },
     "create": {
+      "hostOnly": "仅主持人",
+      "noTopic": "无话题",
       "scheduleMissing": "请输入开始时间以安排房间。",
       "startFailed": "房间已创建，但未能开始",
       "schedule": "定时（可选）",
@@ -1818,6 +1820,8 @@
     "listeningWithHost_one": "{{count}} 人正在收听 · {{host}}",
     "listeningWithHost_other": "{{count}} 人正在收听 · {{host}}",
     "list": {
+      "hostTitle": "发起对话",
+      "hostHint": "选择一种形式，立即开播或预约稍后的房间。",
       "create": "创建",
       "empty": "暂无房间",
       "emptyDescription": "创建房间开始实时语音对话，或安排在稍后进行",

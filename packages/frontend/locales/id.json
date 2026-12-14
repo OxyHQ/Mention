@@ -1708,6 +1708,8 @@
       "ai": "Kecerdasan Buatan"
     },
     "create": {
+      "hostOnly": "Hanya host",
+      "noTopic": "Tanpa topik",
       "scheduleMissing": "Masukkan waktu mulai untuk menjadwalkan ruang.",
       "startFailed": "Ruang dibuat, tetapi gagal dimulai",
       "schedule": "Jadwal (opsional)",
@@ -1818,6 +1820,8 @@
     "listeningWithHost_one": "{{count}} mendengarkan · {{host}}",
     "listeningWithHost_other": "{{count}} mendengarkan · {{host}}",
     "list": {
+      "hostTitle": "Mulai percakapan",
+      "hostHint": "Pilih format untuk siaran langsung sekarang atau jadwalkan ruang untuk nanti.",
       "create": "Buat",
       "empty": "Tidak ada ruang",
       "emptyDescription": "Buat ruang untuk memulai percakapan audio langsung atau jadwalkan untuk nanti",

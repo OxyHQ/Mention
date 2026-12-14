@@ -1708,6 +1708,8 @@
       "ai": "KI"
     },
     "create": {
+      "hostOnly": "Nur der Host",
+      "noTopic": "Kein Thema",
       "scheduleMissing": "Gib eine geplante Startzeit ein, um den Raum zu planen.",
       "startFailed": "Raum erstellt, konnte aber nicht gestartet werden",
       "schedule": "Planen (optional)",
@@ -1818,6 +1820,8 @@
     "listeningWithHost_one": "{{count}} hört zu · {{host}}",
     "listeningWithHost_other": "{{count}} hören zu · {{host}}",
     "list": {
+      "hostTitle": "Starte ein Gespräch",
+      "hostHint": "Wähle ein Format und gehe jetzt live oder plane einen Raum für später.",
       "create": "Erstellen",
       "empty": "Keine Räume verfügbar",
       "emptyDescription": "Erstelle einen Raum, um ein Live-Audiogespräch zu starten, oder plane eines für später",

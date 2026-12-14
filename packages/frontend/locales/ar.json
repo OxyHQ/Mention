@@ -1792,6 +1792,8 @@
       "ai": "الذكاء الاصطناعي"
     },
     "create": {
+      "hostOnly": "المضيف فقط",
+      "noTopic": "بدون موضوع",
       "scheduleMissing": "أدخل وقت البدء المجدول لجدولة الغرفة.",
       "startFailed": "تم إنشاء الغرفة لكن تعذّر بدؤها",
       "schedule": "الجدولة (اختياري)",
@@ -1918,6 +1920,8 @@
     "listeningWithHost_many": "{{count}} مستمعًا · {{host}}",
     "listeningWithHost_other": "{{count}} مستمع · {{host}}",
     "list": {
+      "hostTitle": "ابدأ محادثة",
+      "hostHint": "اختر نوع الغرفة لبدء البث الآن أو جدولتها لوقت لاحق.",
       "create": "إنشاء",
       "empty": "لا توجد غرف",
       "emptyDescription": "أنشئ غرفة لبدء محادثة صوتية مباشرة أو جدولها لوقت لاحق",

@@ -1729,6 +1729,8 @@
       "ai": "IA"
     },
     "create": {
+      "hostOnly": "Só o anfitrião",
+      "noTopic": "Sem tema",
       "scheduleMissing": "Insira um horário de início para agendar a sala.",
       "startFailed": "Sala criada, mas não foi possível iniciá-la",
       "schedule": "Agendar (opcional)",
@@ -1843,6 +1845,8 @@
     "listeningWithHost_many": "{{count}} ouvindo · {{host}}",
     "listeningWithHost_other": "{{count}} ouvindo · {{host}}",
     "list": {
+      "hostTitle": "Comece uma conversa",
+      "hostHint": "Escolha um formato para entrar ao vivo agora ou agendar uma sala para mais tarde.",
       "create": "Criar",
       "empty": "Nenhuma sala disponível",
       "emptyDescription": "Crie uma sala para iniciar uma conversa de áudio ao vivo ou agende uma para depois",

@@ -1729,6 +1729,8 @@
       "ai": "IA"
     },
     "create": {
+      "hostOnly": "Solo el anfitrión",
+      "noTopic": "Sin tema",
       "scheduleMissing": "Introduce una hora de inicio para programar la sala.",
       "startFailed": "Sala creada, pero no se pudo iniciar",
       "schedule": "Programar (opcional)",
@@ -1843,6 +1845,8 @@
     "listeningWithHost_many": "{{count}} escuchando · {{host}}",
     "listeningWithHost_other": "{{count}} escuchando · {{host}}",
     "list": {
+      "hostTitle": "Inicia una conversación",
+      "hostHint": "Elige un formato para empezar ahora o programar una sala para más tarde.",
       "create": "Crear",
       "empty": "No hay salas",
       "emptyDescription": "Crea una sala para empezar una conversación de audio en directo o prográmala para más tarde",

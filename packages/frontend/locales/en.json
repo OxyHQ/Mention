@@ -1708,6 +1708,8 @@
       "ai": "AI"
     },
     "create": {
+      "hostOnly": "Host only",
+      "noTopic": "No topic",
       "scheduleMissing": "Enter a scheduled start time to schedule the room.",
       "startFailed": "Room created but failed to start",
       "schedule": "Schedule (Optional)",
@@ -1818,6 +1820,8 @@
     "listeningWithHost_one": "{{count}} listening · {{host}}",
     "listeningWithHost_other": "{{count}} listening · {{host}}",
     "list": {
+      "hostTitle": "Start a conversation",
+      "hostHint": "Choose a format to go live now or schedule a room for later.",
       "create": "Create",
       "empty": "No rooms available",
       "emptyDescription": "Create a room to start a live audio conversation or schedule one for later",

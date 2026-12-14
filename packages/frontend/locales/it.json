@@ -1729,6 +1729,8 @@
       "ai": "IA"
     },
     "create": {
+      "hostOnly": "Solo l’organizzatore",
+      "noTopic": "Nessun argomento",
       "scheduleMissing": "Inserisci un orario di inizio per programmare la stanza.",
       "startFailed": "Stanza creata, ma non è stato possibile avviarla",
       "schedule": "Programma (facoltativo)",
@@ -1843,6 +1845,8 @@
     "listeningWithHost_many": "{{count}} ascoltano · {{host}}",
     "listeningWithHost_other": "{{count}} ascoltano · {{host}}",
     "list": {
+      "hostTitle": "Avvia una conversazione",
+      "hostHint": "Scegli un formato per andare in diretta ora o programmare una stanza per dopo.",
       "create": "Crea",
       "empty": "Nessuna stanza disponibile",
       "emptyDescription": "Crea una stanza per avviare una conversazione audio dal vivo o programmala per dopo",
