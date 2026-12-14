@@ -226,11 +226,10 @@ async function seedEverything(): Promise<Seeded> {
     .where(eq(posts.id, otherPost2.id));
 
   await db.insert(likes).values([
-    { userId: ERASED, postId: otherPost.id, value: 1 },
-    { userId: OTHER, postId: otherPost.id, value: 1 },
-    // A downvote stored before they were retired: deleted, and counted on nothing.
-    { userId: ERASED, postId: otherPost2.id, value: -1 },
-    { userId: OTHER, postId: erasedPublic.id, value: 1 },
+    { userId: ERASED, postId: otherPost.id },
+    { userId: OTHER, postId: otherPost.id },
+    { userId: ERASED, postId: otherPost2.id },
+    { userId: OTHER, postId: erasedPublic.id },
   ]);
   await db.insert(bookmarks).values({ userId: ERASED, postId: otherPost.id });
 
@@ -646,7 +645,7 @@ describe('eraseOxyUser on real rows', () => {
 
       // Counters on OTHER's posts drop by exactly ERASED's contribution.
       expect(await readPost(seeded.otherPost)).toMatchObject({ likes: 1, saves: 0, comments: 0 });
-      expect(await readPost(seeded.otherPost2)).toMatchObject({ boosts: 0, likes: 1 });
+      expect(await readPost(seeded.otherPost2)).toMatchObject({ boosts: 0, likes: 0 });
 
       // OTHER's own engagement survives.
       const otherLikes = await getDb()
@@ -942,7 +941,7 @@ describe('processAccountErasure: the ledger, the lease and resumption', () => {
       direction: 'inbound',
       status: 'accepted',
     });
-    await getDb().insert(likes).values({ userId: ERASED, postId: post.id, value: 1 });
+    await getDb().insert(likes).values({ userId: ERASED, postId: post.id });
     await record(`${PREFIX}evt-c`);
 
     // The actor Delete runs AFTER the post walk; failing it simulates a crash

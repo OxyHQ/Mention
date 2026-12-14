@@ -54,7 +54,7 @@ afterAll(async () => {
 describe('getNetworkEngagerCounts', () => {
   it('counts a like from someone in the network', async () => {
     const post = await seedPost(scope, { oxyUserId: AUTHOR });
-    await getDb().insert(likes).values({ userId: FRIEND_A, postId: post.id, value: 1 });
+    await getDb().insert(likes).values({ userId: FRIEND_A, postId: post.id });
 
     const counts = await getNetworkEngagerCounts([post.id], [FRIEND_A, FRIEND_B]);
 
@@ -67,7 +67,7 @@ describe('getNetworkEngagerCounts', () => {
     // the old `isValidObjectId` filter dropped it before the query ran.
     const post = await seedPost(scope, { oxyUserId: AUTHOR });
     expect(post.id).not.toMatch(/^[0-9a-f]{24}$/);
-    await getDb().insert(likes).values({ userId: FRIEND_A, postId: post.id, value: 1 });
+    await getDb().insert(likes).values({ userId: FRIEND_A, postId: post.id });
 
     const counts = await getNetworkEngagerCounts([post.id], [FRIEND_A]);
 
@@ -76,7 +76,7 @@ describe('getNetworkEngagerCounts', () => {
 
   it('counts one person once when they both like and boost', async () => {
     const post = await seedPost(scope, { oxyUserId: AUTHOR });
-    await getDb().insert(likes).values({ userId: FRIEND_A, postId: post.id, value: 1 });
+    await getDb().insert(likes).values({ userId: FRIEND_A, postId: post.id });
     await seedPost(scope, {
       oxyUserId: FRIEND_A,
       type: PostType.REPOST,
@@ -95,8 +95,8 @@ describe('getNetworkEngagerCounts', () => {
     await getDb()
       .insert(likes)
       .values([
-        { userId: FRIEND_A, postId: post.id, value: 1 },
-        { userId: STRANGER, postId: post.id, value: 1 },
+        { userId: FRIEND_A, postId: post.id },
+        { userId: STRANGER, postId: post.id },
       ]);
 
     const counts = await getNetworkEngagerCounts([post.id], [FRIEND_A]);

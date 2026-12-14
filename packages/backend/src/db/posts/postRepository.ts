@@ -2709,8 +2709,7 @@ export async function loadViewerPostInteractions(
         kind: sql<ViewerPostInteraction>`'liked'`,
       })
       .from(likes)
-      // A downvote stored before they were retired is not a like.
-      .where(and(eq(likes.userId, viewerId), inArray(likes.postId, postIds), eq(likes.value, 1))),
+      .where(and(eq(likes.userId, viewerId), inArray(likes.postId, postIds))),
     db
       .select({ postId: bookmarks.postId, kind: sql<ViewerPostInteraction>`'saved'` })
       .from(bookmarks)

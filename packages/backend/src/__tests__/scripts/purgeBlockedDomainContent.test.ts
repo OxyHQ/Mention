@@ -428,8 +428,8 @@ async function seed(): Promise<void> {
   // A local user's like ON blocked content, and the blocked actor's like on a
   // SURVIVING local post — the counter-preserving teardown's subject.
   await db.insert(pgLikes).values([
-    { userId: 'oxy-local', postId: P.blockedPost, value: 1 },
-    { userId: 'oxy-blocked', postId: P.localPost, value: 1 },
+    { userId: 'oxy-local', postId: P.blockedPost },
+    { userId: 'oxy-blocked', postId: P.localPost },
   ]);
   await db.insert(pgBookmarks).values({ userId: 'oxy-local', postId: P.blockedPost });
   // The blocked origin's own totals, which go with the post.

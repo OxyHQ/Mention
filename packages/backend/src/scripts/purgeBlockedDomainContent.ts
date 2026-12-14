@@ -1368,9 +1368,7 @@ async function purgeActorEngagement(
       record(report, domain, countKey, removedInPage);
 
       // Nothing removed from a non-empty page means the teardown cannot consume
-      // these rows (a downvote stored before they were retired, which its
-      // `value: 1` filter excludes by design).
-      // Looping again would spin forever, so stop and let the run fail loudly
+      // these rows. Looping again would spin forever, so stop and let the run fail loudly
       // with the residue counted rather than silently leave rows behind.
       if (removedInPage === 0) {
         issues.engagementResidue += page.length;

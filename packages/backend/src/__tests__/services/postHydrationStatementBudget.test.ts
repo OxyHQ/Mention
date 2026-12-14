@@ -312,14 +312,12 @@ describe('the statement budget for one cold hydration', () => {
   });
 
   it('keeps overlapping viewer flags and filters out interactions from other viewers', async () => {
-    // `downvoted` holds a downvote stored before they were retired: no flag at all.
-    const [liked, downvoted, untouched] = await seedPosts(scope, [{}, {}, {}]);
+    const [liked, untouched] = await seedPosts(scope, [{}, {}]);
     await getDb()
       .insert(likes)
       .values([
-        { postId: liked.id, userId: VIEWER_ID, value: 1 },
-        { postId: downvoted.id, userId: VIEWER_ID, value: -1 },
-        { postId: untouched.id, userId: AUTHOR_ID, value: 1 },
+        { postId: liked.id, userId: VIEWER_ID },
+        { postId: untouched.id, userId: AUTHOR_ID },
       ]);
     await getDb()
       .insert(bookmarks)
@@ -332,10 +330,9 @@ describe('the statement budget for one cold hydration', () => {
       { type: PostType.REPOST, boostOf: untouched.id, content: { variants: [] } },
     ]);
 
-    const hydrated = await hydrate([liked, downvoted, untouched]);
+    const hydrated = await hydrate([liked, untouched]);
     expect(hydrated.map(({ viewerState }) => viewerState)).toMatchObject([
       { isLiked: true, isDownvoted: false, isSaved: true, isReposted: true, isBoosted: true },
-      { isLiked: false, isDownvoted: false, isSaved: false, isReposted: false, isBoosted: false },
       { isLiked: false, isDownvoted: false, isSaved: false, isReposted: false, isBoosted: false },
     ]);
   });

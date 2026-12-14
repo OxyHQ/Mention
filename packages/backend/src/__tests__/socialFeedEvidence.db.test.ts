@@ -57,10 +57,10 @@ async function optIn() {
 async function post(extra: Parameters<typeof seedPost>[1] = {}) {
   return seedPost(scope, { oxyUserId: other, createdAt: new Date(now - 2000), ...extra });
 }
-async function like(id: string, userId = friend, value: 1 | -1 = 1) {
+async function like(id: string, userId = friend) {
   await getDb()
     .insert(likes)
-    .values({ userId, postId: id, value, createdAt: new Date(now - 1000) });
+    .values({ userId, postId: id, createdAt: new Date(now - 1000) });
 }
 function slice(id: string): FeedPostSlice {
   return {
@@ -96,13 +96,9 @@ describe('public social recommendation evidence', () => {
       status: 'draft',
     });
     expect((await getNetworkEngagerCounts([target.id], ctx.followingIds)).get(target.id)).toBe(1);
-    await getDb().update(likes).set({ value: -1 }).where(eq(likes.userId, friend));
-    // The valid public boost remains positive; private likes/boosts never add a second actor.
+    await getDb().delete(likes).where(eq(likes.userId, friend));
+    // The valid public boost remains; private likes/boosts never add a second actor.
     expect((await getNetworkEngagerCounts([target.id], ctx.followingIds)).get(target.id)).toBe(1);
-    // A downvote stored before they were retired is no engagement either.
-    const downvoteOnly = await post();
-    await like(downvoteOnly.id, friend, -1);
-    expect((await getNetworkEngagerCounts([downvoteOnly.id], ctx.followingIds)).size).toBe(0);
   });
   it('adds a novel eligible author via the real ForYou social source and drains chronological windows losslessly', async () => {
     await optIn();

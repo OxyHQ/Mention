@@ -308,7 +308,7 @@ describe('a person’s own like moves the shown number by exactly one', () => {
   ])('when %s', async (_label, stored, origin) => {
     // `local_likes` starts at the likes made here: another account's.
     const postId = await imported(stored, { localLikes: 1, ...origin });
-    await getDb().insert(likes).values({ postId, userId: OTHER, value: 1 });
+    await getDb().insert(likes).values({ postId, userId: OTHER });
     const before = (await dto(postId, VIEWER)).likes as number;
 
     await expect(act(likePost, postId)).resolves.toBe(before + 1);
@@ -319,7 +319,7 @@ describe('a person’s own like moves the shown number by exactly one', () => {
   it('when a like mirrored from the origin is removed and made again', async () => {
     // The person liked it on the origin: the like is in both totals.
     const postId = await imported({ likes: 1 }, { likes: 50, localLikes: 0 });
-    await getDb().insert(likes).values({ postId, userId: VIEWER, value: 1, provenance: 'origin' });
+    await getDb().insert(likes).values({ postId, userId: VIEWER, provenance: 'origin' });
     const before = (await dto(postId, VIEWER)).likes as number;
     expect(before).toBe(50);
 

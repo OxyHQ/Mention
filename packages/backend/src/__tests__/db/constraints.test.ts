@@ -205,25 +205,13 @@ describe('post_content_variants', () => {
 });
 
 describe('likes', () => {
-  it('accepts only an up-vote or a down-vote', async () => {
-    const postId = await createPost();
-    await expect(
-      Promise.resolve(
-        db.execute(sql`
-        insert into likes (id, user_id, post_id, value)
-        values (${uuidv7()}, 'voter', ${postId}, 2)
-      `),
-      ),
-    ).rejects.toThrow();
-  });
-
   it('allows one like per (user, post)', async () => {
     const postId = await createPost();
-    await db.insert(likes).values({ userId: 'voter', postId, value: 1 });
+    await db.insert(likes).values({ userId: 'voter', postId });
 
     let caught: unknown;
     try {
-      await db.insert(likes).values({ userId: 'voter', postId, value: 1 });
+      await db.insert(likes).values({ userId: 'voter', postId });
     } catch (error) {
       caught = error;
     }
@@ -232,7 +220,7 @@ describe('likes', () => {
 
   it('is deleted with its post', async () => {
     const postId = await createPost();
-    await db.insert(likes).values({ userId: 'voter', postId, value: 1 });
+    await db.insert(likes).values({ userId: 'voter', postId });
     await db.delete(posts).where(eq(posts.id, postId));
     createdPostIds.pop();
 

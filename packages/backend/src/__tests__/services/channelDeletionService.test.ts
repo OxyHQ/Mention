@@ -527,13 +527,13 @@ describe('ChannelDeletionService — what happens to real rows', () => {
     expect(survivor.n).toBe(1);
   });
 
-  it('deletes a stored downvote without moving the likes, and takes a bookmark off its counter once', async () => {
+  it('takes a like and a bookmark off their own counters, once however often it runs', async () => {
     const strangersPost = await seedPost(scope, { oxyUserId: STRANGER });
     await getDb()
       .update(posts)
       .set({ statsLikesCount: 2, statsSavesCount: 2 })
       .where(eq(posts.id, strangersPost.id));
-    await getDb().insert(likes).values({ userId: CHANNEL, postId: strangersPost.id, value: -1 });
+    await getDb().insert(likes).values({ userId: CHANNEL, postId: strangersPost.id });
     await getDb().insert(bookmarks).values({ userId: CHANNEL, postId: strangersPost.id });
 
     await deleteChannelContent(CHANNEL, { dryRun: false });
@@ -543,7 +543,7 @@ describe('ChannelDeletionService — what happens to real rows', () => {
       .select({ likes: posts.statsLikesCount, saves: posts.statsSavesCount })
       .from(posts)
       .where(eq(posts.id, strangersPost.id));
-    expect(survivor).toEqual({ likes: 2, saves: 1 });
+    expect(survivor).toEqual({ likes: 1, saves: 1 });
     expect(
       await getDb().select({ id: likes.id }).from(likes).where(eq(likes.userId, CHANNEL)),
     ).toEqual([]);

@@ -110,14 +110,14 @@ function buildResponse() {
   return { res, captured };
 }
 
-/** Store one real like (or a downvote stored before they were retired) on the post under test. */
-async function seedLike(userId: string, value: 1 | -1 = 1): Promise<void> {
+/** Store one real like on the post under test. */
+async function seedLike(userId: string): Promise<void> {
   settingsIds.add(userId);
   await getDb()
     .insert(userSettings)
     .values({ oxyUserId: userId, privacyShowLikes: true })
     .onConflictDoNothing();
-  await getDb().insert(likes).values({ userId, postId, value });
+  await getDb().insert(likes).values({ userId, postId });
 }
 
 /** Point the viewer graph at a fixed following list. */
@@ -229,7 +229,7 @@ describe('getKnownPostLikers', () => {
       .update(userSettings)
       .set({ privacyShowLikes: false })
       .where(eq(userSettings.oxyUserId, hidden));
-    await getDb().insert(likes).values({ userId: unknown, postId, value: 1 });
+    await getDb().insert(likes).values({ userId: unknown, postId });
     viewerFollows([visible, hidden, unknown, blocked]);
     hoisted.createScopedOxyClient.mockReturnValue({
       follows: { viewerGraph: async () => ({ followingIds: [visible, hidden, unknown, blocked] }) },
@@ -257,28 +257,6 @@ describe('getKnownPostLikers', () => {
     const result = await callEndpoint({ user: { id: VIEWER } });
     expect(result).toMatchObject({ status: 404, body: { message: 'Post not found' } });
     expect(hoisted.resolveUserSummaries).not.toHaveBeenCalled();
-  });
-
-  it('counts a stored DOWNVOTE as neither liker nor total', async () => {
-    // A downvote stored before they were retired shares the `likes` table, so
-    // the `value = 1` clause is the only thing keeping it out of the
-    // social-proof row.
-    const liker = scope.user('liker');
-    const downvoter = scope.user('downvoter');
-    viewerFollows([liker, downvoter]);
-    await seedLike(liker, 1);
-    await seedLike(downvoter, -1);
-    resolveSummaries([
-      [liker, 'up'],
-      [downvoter, 'down'],
-    ]);
-
-    expect(await callEndpoint({ user: { id: VIEWER } })).toMatchObject({
-      body: {
-        likers: [{ id: liker, username: 'up', name: { displayName: 'up' } }],
-        total: 1,
-      },
-    });
   });
 
   it('counts every followed liker in `total` while sampling only a few avatars', async () => {

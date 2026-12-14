@@ -250,13 +250,13 @@ describe("the origin's likers", () => {
     const merged = scope.user('merged-liker');
     const known = scope.user('known');
     const blocked = scope.user('blocked');
-    const downvoter = scope.user('downvoter');
+    // Liked on the origin only.
+    const originOnly = scope.user('origin-only');
     await getDb()
       .insert(likes)
       .values([
-        { userId: liker, postId, value: 1 },
-        { userId: merged, postId, value: 1 },
-        { userId: downvoter, postId, value: -1 },
+        { userId: liker, postId },
+        { userId: merged, postId },
       ]);
     state.blocked = [blocked];
     oxyAccounts = new Map([
@@ -265,7 +265,7 @@ describe("the origin's likers", () => {
       [did('b'), { userId: scope.user('survivor'), redirectedUserIds: [merged] }],
       [did('c'), { userId: known }],
       [did('d'), { userId: blocked }],
-      [did('e'), { userId: downvoter }],
+      [did('e'), { userId: originOnly }],
       // The same person through a second account on the network.
       [did('f'), { userId: known }],
     ]);
@@ -319,7 +319,7 @@ describe("the origin's likers", () => {
 
   it('say whether somebody listed is withheld, and not for those listed above', async () => {
     const here = scope.user('here');
-    await getDb().insert(likes).values({ userId: here, postId, value: 1 });
+    await getDb().insert(likes).values({ userId: here, postId });
     oxyAccounts = new Map([[did('a'), { userId: here }]]);
     state.xrpcGet.mockResolvedValue({ likes: [{ actor: actor('a') }] });
 
