@@ -10,8 +10,8 @@
  *
  *   subject  acct:u@<handle domain>
  *   aliases  [actor id, <web origin>/@u, acct:u@<federation domain>]
- *   links    `self` unchanged (the actor on the federation domain);
- *            profile-page on the web origin
+ *   links    the engine's own: `self` on the federation domain, profile-page
+ *            on the web origin (its `webOrigin`)
  *
  * That is what Mastodon verifies: it asks for `acct:u@mention.earth` (the actor's
  * host), follows the subject to `acct:u@mention.org`, and accepts it when that
@@ -42,7 +42,6 @@ import {
 import { pinQuery } from './webfingerAliasDomains';
 
 const ACCT_SCHEME = 'acct:';
-export const PROFILE_PAGE_REL = 'http://webfinger.net/rel/profile-page';
 
 /** A local username as it can appear in an actor URL path segment. */
 const ACTOR_PATH_USERNAME = /^[A-Za-z0-9_.-]{1,64}$/;
@@ -137,9 +136,7 @@ export function switchedWebfingerJrd(
   return {
     subject: `${ACCT_SCHEME}${username}@${policy.handleDomain}`,
     aliases: [actor, profilePage, federationSubject],
-    links: (links as WebfingerJrd['links']).map((link) =>
-      link.rel === PROFILE_PAGE_REL ? { ...link, href: profilePage } : link,
-    ),
+    links: links as WebfingerJrd['links'],
   };
 }
 

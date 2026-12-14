@@ -30,7 +30,7 @@
         "@oxy.so/contracts": "catalog:",
         "@oxy.so/core": "catalog:",
         "@oxy.so/db": "^1.8.0",
-        "@oxy.so/federation": "^3.4.1",
+        "@oxy.so/federation": "^3.5.0",
         "@oxy.so/mcp": "catalog:",
         "@oxy.so/mention-contracts": "workspace:*",
         "@oxy.so/telemetry": "^2.2.0",
@@ -123,7 +123,7 @@
         "@clarity.surf/sdk": "0.14.0",
         "@mercaria.co/sdk": "0.8.0",
         "@oxy.so/contracts": "catalog:",
-        "@oxy.so/federation": "^3.4.1",
+        "@oxy.so/federation": "^3.5.0",
         "@oxy.so/homiio-contracts": "0.2.2",
         "@oxy.so/utils": "catalog:",
         "@vibbr.co/sdk": "catalog:",
@@ -703,7 +703,7 @@
 
     "@oxy.so/doctor": ["@oxy.so/doctor@1.10.1", "", { "dependencies": { "semver": "^7.7.4" }, "bin": { "oxy-doctor": "src/cli.mjs", "oxy-doctor-i18n": "src/i18n-cli.mjs", "oxy-doctor-web-budget": "src/web-budget-cli.mjs", "oxy-emulator-preflight": "src/emulator-preflight.mjs", "oxy-doctor-expo-android": "src/expo-android.mjs" } }, "sha512-sJsq18/1zOP01hQzQeWlJpEatt9TvPbuCBw3pdm+DA/gyxAYL3ehCjq8LohOoBRQwPEHQckF0B8ewoI/NPcCEw=="],
 
-    "@oxy.so/federation": ["@oxy.so/federation@3.4.1", "", { "dependencies": { "@oxy.so/contracts": "^1.0.0 || ^2.0.0 || ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || 4.11.0-oxy-one.0", "@oxy.so/core": "^6.14.0 || ^7.0.0" }, "peerDependencies": { "express": "^4.18.0 || ^5.0.0" }, "optionalPeers": ["express"] }, "sha512-dgBVhmSl2iL8RCZ489WGObg9uVwaDs8xgXB9KUCQTe5c0BPzk57vrwc0WoU5ijWFk//oCQrWCdhpv27BDGnulA=="],
+    "@oxy.so/federation": ["@oxy.so/federation@3.5.0", "", { "dependencies": { "@oxy.so/contracts": "^1.0.0 || ^2.0.0 || ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || 4.11.0-oxy-one.0", "@oxy.so/core": "^6.14.0 || ^7.0.0" }, "peerDependencies": { "express": "^4.18.0 || ^5.0.0" }, "optionalPeers": ["express"] }, "sha512-ekM7q2hHmnemhCwJ3r0v3Gv04RAKsf6VtWdBqo7AGF67E0Itdzh3uYdv0hfK8T+kro2BKRBwE2jSXNtdMEPXGg=="],
 
     "@oxy.so/homiio-contracts": ["@oxy.so/homiio-contracts@0.2.2", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-j7JpjG7LW/ejpOmGIjrKLqwM4xlZ7vReeNzpz6Gzza9lw9er9s/HIou7er4L2c3N+BTbd4IE2l9jFcySzy+Umg=="],
 
