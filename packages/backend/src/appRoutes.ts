@@ -81,6 +81,8 @@ import webShellRoutes from './routes/webShell.routes';
 import webTelemetryRoutes from './routes/webTelemetry.routes';
 import importsRoutes from './routes/imports';
 import watchRoutes from './routes/watch.routes';
+import { downloadVideoFile, watchDownloads } from './routes/watchDownloads.routes';
+import { DOWNLOAD_FILE_PATH } from './services/watch/watchDownloads';
 import playlistsRoutes, { publicPlaylistsRouter } from './routes/playlists.routes';
 import {
   apexFrontendProxy,
@@ -246,6 +248,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // Mention Watch's film catalog, by the reader's country and, signed in, their age (`/watch`
   // itself is the reader's history, below).
   publicApi.use('/watch/films', optionalAuth, filmCatalogRoutes);
+  publicApi.get(`${DOWNLOAD_FILE_PATH}/:token`, downloadVideoFile);
 
   const authenticatedApi = express.Router();
   if (config.deployment) authenticatedApi.use(createDeploymentAdmission(config.deployment, false));
@@ -304,6 +307,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // route here, and then narrowed much further inside: only Move's service token
   // acting for a user passes (`requireMoveServiceCaller`), never a session.
   authenticatedApi.use('/imports', importsRoutes);
+  authenticatedApi.use('/watch/downloads', watchDownloads);
   authenticatedApi.use('/watch', watchRoutes);
   authenticatedApi.use('/playlists', playlistsRoutes);
 
