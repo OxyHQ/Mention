@@ -86,6 +86,15 @@ test("feeds: a feed's page reads its owner, members, subscription and definition
   #expect(feedDetail(try JSON.parse("{\"title\":\"x\"}")) == none)
 }
 
+test("feeds: a feed's page is not found when the API names no such feed, and failed otherwise") {
+  #expect(feedRefusalIsMissing(404))
+  #expect(feedRefusalIsMissing(400))
+  #expect(!feedRefusalIsMissing(403))
+  #expect(!feedRefusalIsMissing(500))
+  // `/feeds/marketplace` answers the API's listing, not a feed: the page has no feed to draw.
+  #expect(feedDetail(try JSON.parse("{\"items\":[],\"total\":0,\"page\":1,\"totalPages\":0}")) == none)
+}
+
 test("feeds: reviews page on while there are more, the reviewer named or Anonymous") {
   let page = feedReviewsPage(
     try JSON.parse("{\"reviews\":[{\"id\":\"r1\",\"rating\":4,\"reviewText\":\"ok\",\"reviewer\":{\"id\":\"u\",\"username\":\"x\"}},{\"_id\":\"r2\",\"rating\":5}],\"page\":1,\"totalPages\":2}"),

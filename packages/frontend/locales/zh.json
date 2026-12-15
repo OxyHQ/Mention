@@ -2144,11 +2144,6 @@
     "shareTitle": "看看这个列表"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "热门",
-      "topRated": "评分最高",
-      "newest": "最新"
-    },
     "detail": {
       "tabs": {
         "recent": "最近",
@@ -2895,14 +2890,6 @@
     "title": "内容标签",
     "unsubscribe": "取消订阅",
     "unsubscribed": "已取消订阅"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "换个搜索关键词或分类试试",
-    "emptySubtitle": "成为第一个在此分类下创建信息流的人",
-    "emptyTitle": "未找到信息流",
-    "searchPlaceholder": "搜索信息流…",
-    "subscribeError": "操作失败",
-    "title": "信息流市场"
   },
   "notifications": {
     "tabs": {

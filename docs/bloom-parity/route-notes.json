@@ -36,5 +36,11 @@
   },
   "/search/:query": {
     "note": "new app serves it through search(query:)"
+  },
+  "/feeds/marketplace": {
+    "status": "n/a",
+    "why": "retired",
+    "size": "",
+    "note": "Retired by the owner (2026-12-15): people find feeds in Search's Feeds tab (/search?tab=feeds), which the suggested-feeds band's See more opens."
   }
 }

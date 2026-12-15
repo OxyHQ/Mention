@@ -327,7 +327,7 @@ struct SuggestedFeedsBand: View {
       if host.viewer != none && interstitialShouldRender(count: feeds.count, loading: loading, limits: limits) {
         InterstitialShell(
           title: String(localized: "feed.interstitial.feeds.title", defaultValue: "Suggested feeds"),
-          seeMorePath: "/feeds/marketplace",
+          seeMorePath: "/search?tab=feeds",
           cardWidth: INTERSTITIAL_CARD_WIDE,
           slides: feeds.enumerated().map { (position, entry) in
             InterstitialSlide(

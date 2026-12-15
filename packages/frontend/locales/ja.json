@@ -2144,11 +2144,6 @@
     "shareTitle": "このリストをチェック"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "トレンド",
-      "topRated": "高評価",
-      "newest": "新着"
-    },
     "detail": {
       "tabs": {
         "recent": "最近",
@@ -2895,14 +2890,6 @@
     "title": "コンテンツラベル",
     "unsubscribe": "登録を解除",
     "unsubscribed": "登録を解除しました"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "別のキーワードやカテゴリでお試しください",
-    "emptySubtitle": "このカテゴリで最初のフィードを作ってみましょう",
-    "emptyTitle": "フィードが見つかりません",
-    "searchPlaceholder": "フィードを検索...",
-    "subscribeError": "操作に失敗しました",
-    "title": "フィードマーケットプレイス"
   },
   "notifications": {
     "tabs": {

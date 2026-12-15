@@ -43,7 +43,7 @@ public final class InterstitialStore {
   /// never sent to the backend.
   public private(set) var dismissedItems: [String: Set<String>] = [:]
   public private(set) var users: InterstitialPool<RecommendedProfile> = InterstitialPool()
-  /// Suggested feeds, as the marketplace sends them (MentionProfile's `MarketplaceFeed`).
+  /// Suggested feeds, as `GET /feeds/marketplace` sends them (MentionProfile's `MarketplaceFeed`).
   public private(set) var feeds: InterstitialPool<MarketplaceFeed> = InterstitialPool()
   public private(set) var packs: InterstitialPool<ProfileCollectionCard> = InterstitialPool()
   public private(set) var trends: InterstitialPool<Trend> = InterstitialPool()
@@ -106,8 +106,8 @@ public final class InterstitialStore {
     feeds.loading = true
     var next = InterstitialPool<MarketplaceFeed>(viewer: viewer, at: now, settled: true)
     let query = ["excludeSubscribed": "true", "limit": "\(SUGGESTED_FEEDS_FETCH_LIMIT)"]
-    if let page = await marketplacePage(client, query) {
-      next.items = page.feeds
+    if let read = await marketplaceFeeds(client, query) {
+      next.items = read
     } else {
       next.at = 0.0
       next.items = feeds.items

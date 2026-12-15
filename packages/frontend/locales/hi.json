@@ -2144,11 +2144,6 @@
     "shareTitle": "यह सूची देखें"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "ट्रेंडिंग",
-      "topRated": "सर्वाधिक रेटेड",
-      "newest": "सबसे नई"
-    },
     "detail": {
       "tabs": {
         "recent": "हाल की",
@@ -2895,14 +2890,6 @@
     "title": "सामग्री लेबल",
     "unsubscribe": "सदस्यता हटाएँ",
     "unsubscribed": "सदस्यता हटाई गई"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "कोई और खोज शब्द या श्रेणी आज़माएँ",
-    "emptySubtitle": "इस श्रेणी में फ़ीड बनाने वाले पहले व्यक्ति बनें",
-    "emptyTitle": "कोई फ़ीड नहीं मिली",
-    "searchPlaceholder": "फ़ीड खोजें...",
-    "subscribeError": "कार्रवाई विफल",
-    "title": "फ़ीड मार्केटप्लेस"
   },
   "notifications": {
     "tabs": {

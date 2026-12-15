@@ -146,6 +146,8 @@ struct FeedDetailPage: View {
   @State private var feed: FeedDetail? = none
   @State private var loading: Bool = true
   @State private var failed: Bool = false
+  /// The read answered that there is no such feed: the page is the not-found page, with nothing to retry.
+  @State private var missing: Bool = false
   @State private var tab: String = "recent"
   @State private var subscribing: Bool = false
   @State private var infoOpen: Bool = false
@@ -161,15 +163,21 @@ struct FeedDetailPage: View {
   @State private var submitting: Bool = false
 
   func load() async {
+    missing = false
     if id.isEmpty {
       failed = true
       loading = false
       return
     }
     do {
+      // An answer with no feed in it is no feed: an address the API routes itself (`/feeds/generators`) answers a listing.
       let read = feedDetail(try await feedsSend(feedDetailRequest(id), client))
       feed = read
       failed = read == none
+      missing = read == none
+    } catch let refused as FeedsRequestFailed {
+      failed = true
+      missing = feedRefusalIsMissing(refused.status)
     } catch {
       if isCancelled(error) { return }
       failed = true
@@ -613,6 +621,22 @@ struct FeedDetailPage: View {
     )
   }
 
+  /// No such feed (`NotFoundScreen`, as an address with no screen draws it): Bloom's empty state with its catalogue art, centred in the
+  /// page, and one way out, home.
+  func missingPage() -> View {
+    ScrollView {
+      VStack(alignment: .center) {
+        EmptyState(String(localized: "notFound.title", defaultValue: "This page does not exist"))
+        .illustration(NotFoundIllustration(size: EMPTY_STATE_ART))
+        .description(String(localized: "notFound.subtitle", defaultValue: "The link may be broken, or the page may have moved."))
+        .action(Button(String(localized: "notFound.goHome", defaultValue: "Go to home")).onPress { replace(href: "/") })
+      }
+      .justify(.center)
+      .flex("1")
+    }
+    .contentGrows()
+  }
+
   func failedPage() -> View {
     ScrollView {
       EmptyState(String(localized: "feeds.loadError", defaultValue: "Failed to load feed"))
@@ -684,6 +708,8 @@ struct FeedDetailPage: View {
           .frame(maxWidth: "480")
           .presented(Binding(get: writing, set: { on in if !on { closeWriter() } }))
         }
+      } else if missing {
+        missingPage()
       } else {
         failedPage()
       }
