@@ -7,7 +7,7 @@
 #
 #   scripts/check-bloom-against-origin.sh [--hook] [--android]
 #
-# The temporary tree mirrors deploy-web.yml. The Android check generates and compiles Kotlin
+# The temporary tree mirrors deploy-web.yml. The Android check generates and compiles phone and TV Kotlin
 # in a kept tree under a lock. Missing tools or an installation error fail either mode.
 #
 # The Android toolchain: JAVA_HOME, ANDROID_HOME and Gradle 9.4.1 (BLOOM_GRADLE, GRADLE_HOME, or `gradle` on PATH),
@@ -194,8 +194,9 @@ if $android; then
     cd "$kept/Mention/.worktrees/app/packages/frontend"
     bun install --cwd toolchain --frozen-lockfile --ignore-scripts
     bun run bloom build android --check-only
+    bun run bloom build android --tv --check-only
     lock_release "$android_lock"
-    say "the Android app's Kotlin compiles against origin ($(($(date +%s) - started)) s)."
+    say "the Android phone and TV apps compile against origin ($(($(date +%s) - started)) s)."
   fi
 fi
 finished=true
