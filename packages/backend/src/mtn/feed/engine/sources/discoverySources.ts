@@ -78,6 +78,7 @@ import {
   videoContinuationReadsSingle,
   scanChronologicalVideos,
   scanPopularVideos,
+  scanVideoSupplement,
   VIDEO_WINDOW_MEDIA_ROWS,
 } from './videoLanguageWindow';
 import type { CandidatePost, FeedEngineContext, SourceModule } from '../types';
@@ -190,17 +191,13 @@ function boundedVideoConditions(ctx: FeedEngineContext, limit = VIDEO_WINDOW_MED
   ) as SQL;
 }
 
-async function readableVideoConditions(ctx: FeedEngineContext) {
-  const { window, recheck } = await videoWindowHint(ctx);
-  return {
-    where: and(
-      window,
-      FeedQueryBuilder.videoPostConditions(),
-      discoveryGuardsSql(ctx),
-      excludedVideoAuthors(ctx),
-    ),
-    recheck,
-  };
+function readableVideoConditions(ctx: FeedEngineContext, window: SQL) {
+  return and(
+    window,
+    FeedQueryBuilder.videoPostConditions(),
+    discoveryGuardsSql(ctx),
+    excludedVideoAuthors(ctx),
+  );
 }
 
 function excludedVideoAuthors(ctx: FeedEngineContext): SQL | undefined {
@@ -321,7 +318,8 @@ async function chronologicalVideoRows(
  */
 async function localizedVideoRows(ctx: FeedEngineContext, cap: number, engagedCap: number) {
   const db = getDb();
-  const { where, recheck } = await readableVideoConditions(ctx);
+  const { window, recheck } = await videoWindowHint(ctx);
+  const where = readableVideoConditions(ctx, window);
   // A hint can be stale. Prove playability for the two top-N lists before
   // returning either. If a winner disappeared, re-rank with the full live
   // predicate so the next valid video takes its place. Non-winners cannot
@@ -401,11 +399,11 @@ async function engagedVideoRows(
 ): Promise<(typeof posts.$inferSelect)[]> {
   if (cap <= 0) return [];
   try {
-    return await withStatementTimeout(1000, (db) =>
+    return await scanVideoSupplement(ctx, 'engaged', (db, window) =>
       db
         .select()
         .from(posts)
-        .where(and(boundedVideoConditions(ctx), excludedVideoAuthors(ctx)))
+        .where(readableVideoConditions(ctx, window))
         .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
         .limit(cap),
     );
@@ -760,8 +758,6 @@ export const videosSource: SourceModule = {
   },
 };
 
-const VIDEO_AFFINITY_STATEMENT_BUDGET_MS = 750;
-
 function strongestVideoAffinities(weights: ReadonlyMap<string, number>): string[] {
   return [...weights]
     .sort((left, right) => right[1] - left[1])
@@ -848,12 +844,11 @@ export const videoAffinitySource: SourceModule = {
               arrayOverlaps(posts.hashtags, names),
             )
           : referenceMatch;
-        const { where, recheck } = await readableVideoConditions(ctx);
-        const rows = await withStatementTimeout(VIDEO_AFFINITY_STATEMENT_BUDGET_MS, (tx) =>
+        const rows = await scanVideoSupplement(ctx, 'affinity', (tx, window) =>
           tx
             .select()
             .from(posts)
-            .where(and(where, recheck, interestMatch))
+            .where(and(readableVideoConditions(ctx, window), interestMatch))
             .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
             .limit(sampleSize),
         );

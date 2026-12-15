@@ -22,7 +22,7 @@ import { viewerLanguageFilter } from '../../feedLanguage';
 
 import { MtnConfig } from '@mention/shared-types';
 import { and, eq, exists, sql, type SQL } from 'drizzle-orm';
-import { getDb, type DatabaseOrTransaction } from '../../../../db/postgres';
+import { getDb, type DatabaseOrTransaction, type Transaction } from '../../../../db/postgres';
 import { postMedia } from '../../../../db/schema/postContent';
 import { postEngagementRanks, posts } from '../../../../db/schema/posts';
 import {
@@ -100,9 +100,11 @@ type VideoHint = { id: string | null; languages: string[] | null; translated: st
 const inventory = new LocalTtlCache<VideoHint[] | null>({
   maxEntries: 4,
   // A refresh can take seconds on a cold storage cache. Live SQL checks
-  // eligibility and the newest 128 rows even during a refresh.
+  // eligibility and the newest 128 rows even during a refresh. Keep
+  // hints across short idle periods on a given replica. An older post
+  // newly translated during a gap may wait for that refresh to appear.
   refreshAfterMs: 60_000,
-  ttlMs: 120_000,
+  ttlMs: 10 * 60_000,
   negativeTtlMs: 5000,
 });
 const overflow = 1000;
@@ -178,6 +180,37 @@ export async function videoWindowHint(
     window: sql`${posts.id} = any(array(select ${head.postId} from ${head}) || ${sql.param([...ids])}::text[])`,
     recheck: exists(current),
   };
+}
+
+/**
+ * Without a language hint both optional blends read 5,000 posts, sometimes
+ * repeatedly on one page. After a timeout, rank a smaller recent sample on
+ * subsequent requests. Never narrow the main chronological scan or the
+ * language-specific pool. No retry on the request that paid the full cost.
+ */
+export async function scanVideoSupplement<T>(
+  ctx: FeedEngineContext,
+  lane: 'engaged' | 'affinity',
+  read: (tx: Transaction, window: SQL) => Promise<T>,
+): Promise<T> {
+  const budgetMs = lane === 'engaged' ? 1000 : 750;
+  if (viewerLanguageFilter(ctx.viewerBaseLanguages)) {
+    const { window, recheck } = await videoWindowHint(ctx);
+    return withStatementTimeout(budgetMs, (tx) => read(tx, and(window, recheck) as SQL));
+  }
+
+  const orientation = ctx.videoFilters?.orientation ?? MtnConfig.videosFeed.defaultOrientation;
+  const duration = videoDurationFloor(ctx.videoFilters?.minDurationSec);
+  const key = `supplement:${lane}:${orientation}:${duration}`;
+  const reduced = (slowScans.get(key) ?? 0) > Date.now();
+  const window = newestVideoWindowSql(ctx, reduced ? 500 : VIDEO_WINDOW_MEDIA_ROWS);
+  try {
+    return await withStatementTimeout(reduced ? 250 : budgetMs, (tx) => read(tx, window));
+  } catch (error) {
+    // A reduced scan cannot postpone the next full probe indefinitely.
+    if (!reduced && isStatementTimeout(error)) rememberSlowScan(key);
+    throw error;
+  }
 }
 
 /** A read-only transaction whose statements all see the snapshot of its first. */
