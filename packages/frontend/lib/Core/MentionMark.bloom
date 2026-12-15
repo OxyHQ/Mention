@@ -7,14 +7,14 @@ private let MENTION_MARK_OUTLINE = "M60.31,69.05c-.38,1.28-.28,3.27,1.23,4.4,1.2
 /// and the rounded ends use the letter’s weight. Both outlines share the same drawing coordinates.
 private let PLUS_OUTLINE = "M83.1,26.4 C82.3,23.9 83.4,22.1 85.6,21.5 C87.8,20.9 89.6,21.9 90.4,24.5 C91.5,28 92.1,31.5 92.5,35 C95.9,34.8 99.4,34.8 102.4,35 C105,35.2 106.2,36.6 106.1,38.7 C106,40.8 104.6,42 102.1,42 C99.2,42 96,42.1 93,42.3 C93.2,45.7 93.2,49 92.9,52.4 C92.7,54.9 91.2,56.3 89.1,56.2 C86.8,56.1 85.5,54.5 85.6,52 C85.7,48.8 85.6,45.8 85.4,42.9 C82.2,43.2 79.6,43.6 76.3,44.1 C73.9,44.4 72.2,43.2 71.9,41.1 C71.5,39 72.8,37.4 75.1,37 C78.5,36.3 81.5,36 84.8,35.7 C84.4,32.5 83.9,29.2 83.1,26.4Z"
 
-/// One drawing, with the letter in the tertiary colour and the plus in the primary colour.
+/// One drawing, with the letter in the primary colour and the plus in the tertiary colour.
 public struct MentionPlusMark: View {
   private let bounds = "-2.42 0 111.24 74.16"
 
   var body: some View {
     ZStack {
-      SVGIcon(MENTION_MARK_OUTLINE, bounds).frame(width: .full, height: .full).foregroundStyle(.tertiary)
-      SVGIcon(PLUS_OUTLINE, bounds).frame(width: .full, height: .full).foregroundStyle(.primary)
+      SVGIcon(MENTION_MARK_OUTLINE, bounds).frame(width: .full, height: .full).foregroundStyle(.primary)
+      SVGIcon(PLUS_OUTLINE, bounds).frame(width: .full, height: .full).foregroundStyle(.tertiary)
     }
     .frame(width: "96", height: "64")
   }
