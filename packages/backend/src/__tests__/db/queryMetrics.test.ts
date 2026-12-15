@@ -165,10 +165,11 @@ describe('statement timing', () => {
     });
 
     expect(await observedQueries('select', 'posts')).toBe(1);
-    // postgres.js opens the transaction through the pool's own `unsafe`, so the
-    // `begin` is measured too — evidence the outer handle is patched as well as
-    // the scoped one.
-    expect(await observedQueries('transaction', 'other')).toBeGreaterThanOrEqual(1);
+    // postgres.js 4 sends `begin` on the leased connection itself, not through
+    // the pool's `unsafe`, so it joins `commit` / `rollback` / `savepoint` among
+    // the transaction-control statements this module cannot see (see its
+    // docblock). Every statement the application issues inside is measured.
+    expect(await observedQueries('transaction', 'other')).toBe(0);
   });
 
   it('counts a rejected statement without letting the rejection escape', async () => {
