@@ -333,6 +333,36 @@ async function selectByEngagementRank(
   return selectBanded(scan, selection);
 }
 
+/**
+ * When the localized rank scan hits its budget, order a bounded recent pool
+ * by the same composite. All eligibility predicates stay INSIDE the limit.
+ * A short result therefore still means exhaustion. The source continues by
+ * excluding previously scanned ids, never by a rank keyset into this subset.
+ */
+export async function selectRecentTrendingPosts(
+  scan: EngagementRankScan & { lane: 'trending'; tiebreak: 'createdAt'; after?: never },
+): Promise<EngagementRankedPost[]> {
+  const db = scan.db ?? getDb();
+  const recent = db
+    .select({ id: posts.id, createdAt: posts.createdAt, score: postRankSql().as('recent_score') })
+    .from(posts)
+    .where(and(...postsPredicates(scan), ...windowSql(posts.createdAt, scan.window)))
+    .orderBy(desc(posts.createdAt), desc(posts.id))
+    .limit(scan.limit * 4)
+    .as('recent_eligible');
+  const best = db
+    .select({ id: recent.id, score: recent.score, createdAt: recent.createdAt })
+    .from(recent)
+    .orderBy(desc(recent.score), desc(recent.createdAt), desc(recent.id))
+    .limit(scan.limit)
+    .as('best_recent');
+  return db
+    .select({ ...getTableColumns(posts), engagementScore: best.score })
+    .from(best)
+    .innerJoin(posts, eq(posts.id, best.id))
+    .orderBy(desc(best.score), desc(best.createdAt), desc(best.id));
+}
+
 /** The query as every popular scan ran it before the side table. */
 function selectSingleQuery(
   scan: EngagementRankScan,

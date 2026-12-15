@@ -94,6 +94,8 @@ import { isAffinityRelationship } from '../recommendation/viewerChoice';
 import { wantsPolitics } from '../recommendation/interests';
 import { topicCandidateIds } from './topicCandidateWindow';
 import { logger } from '../../../utils/logger';
+import { LocalTtlCache } from '../../../utils/localTtlCache';
+import { isStatementTimeout, withStatementTimeout } from '../../../utils/withStatementTimeout';
 import { followedAuthorsSql } from '../../../utils/postAuthorship';
 import {
   followedCommunitiesSql,
@@ -104,6 +106,7 @@ import {
 import {
   type EngagementRankWindow,
   selectPostsByEngagementRank,
+  selectRecentTrendingPosts,
 } from '../../../db/posts/engagementRankScan';
 import { chronoCursorSql, chronoOrderBy } from '../CursorBuilder';
 import type { CandidatePost as EngineCandidatePost } from '../engine/types';
@@ -778,6 +781,10 @@ export async function gatherRegionLane(
   );
 }
 
+// A sparse language can exhaust the 15 s pool timeout on each of the
+// two source windows. Remember only that cost, never posts or viewer ids.
+const slowTrending = new LocalTtlCache<true>({ maxEntries: 200, ttlMs: 120_000 });
+
 /**
  * TRENDING (DISCOVERY): recent high-engagement, sensitive excluded. Sorted by
  * the shared engagement composite so the pool surfaces resonating content; final
@@ -796,8 +803,8 @@ export async function gatherTrendingLane(params: PublicDiscoveryParams): Promise
     // predicate, the reader's languages go to the scan as an option.
     const languages = viewerLanguageFilter(params.viewerLanguages);
     const limit = params.candidateLimit ?? cfg.perSource.trending;
-    const rows = await selectPostsByEngagementRank({
-      lane: 'trending',
+    const scan = {
+      lane: 'trending' as const,
       // Cost memory only, independent of user identity. Both plans apply
       // the live safety, visibility, time, language and seen predicates.
       costKey: languages ? JSON.stringify(['trending', limit, ...languages]) : undefined,
@@ -813,9 +820,28 @@ export async function gatherTrendingLane(params: PublicDiscoveryParams): Promise
       ),
       isReply: false,
       languages,
-      tiebreak: 'createdAt',
+      tiebreak: 'createdAt' as const,
       limit,
-    });
+    };
+    const read = async () => {
+      const key = scan.costKey;
+      if (!key || params.candidateLimit === undefined || params.chronologicalCursor)
+        return selectPostsByEngagementRank(scan);
+      if (!slowTrending.get(key)) {
+        try {
+          return await withStatementTimeout(
+            750,
+            (db) => selectPostsByEngagementRank({ ...scan, db, oneSnapshot: true }),
+            { isolationLevel: 'repeatable read', accessMode: 'read only' },
+          );
+        } catch (error) {
+          if (!isStatementTimeout(error)) throw error;
+          slowTrending.set(key, true);
+        }
+      }
+      return selectRecentTrendingPosts(scan);
+    };
+    const rows = await read();
     // The scan stamps the composite it sorted on; this lane's candidates never
     // carried it, and the shell is built from the `posts` columns alone.
     return toUnassembledCandidates(rows.map(({ engagementScore: _score, ...row }) => row));
