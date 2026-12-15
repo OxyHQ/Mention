@@ -33,7 +33,7 @@
  * anything can replace in place. In this codebase that shape has exactly two
  * call sites, both in `db/postgres.ts` and both `select 1` liveness probes,
  * plus the transaction-control statements postgres.js issues for itself
- * (`savepoint` / `commit` / `rollback`). No application query takes that path;
+ * (`begin` / `savepoint` / `commit` / `rollback`). No application query takes that path;
  * `getPostgresClient()` exists for the migration ledger and has no request-path
  * caller by design. Covering it would mean giving up `createDatabase` — and
  * with it the shared `DATABASE_CASING` guarantee — to build the drizzle handle
@@ -49,7 +49,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
-import type postgres from 'postgres';
+import type postgres from 'postgres' with { 'resolution-mode': 'import' };
 import { config } from '../config';
 import { logger } from '../utils/logger';
 import { metrics } from '../utils/metrics';
