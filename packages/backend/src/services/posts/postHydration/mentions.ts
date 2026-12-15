@@ -139,7 +139,13 @@ export function mentionIdentity(
   const handle = getNormalizedUserHandle(mentionUser);
   if (!handle) return undefined;
   // A mention with no display name renders as `@handle` — never `@undefined`.
-  return { label: mentionUser.name?.displayName?.trim() || handle, handle };
+  // Legacy imports sometimes stored a coerced object as the display name.
+  // Never rewrite prose or an otherwise valid name containing these words.
+  const label = mentionUser.name?.displayName?.trim();
+  return {
+    label: !label || /^(?:\[object Object\]|object Object)$/.test(label) ? handle : label,
+    handle,
+  };
 }
 
 /**

@@ -198,11 +198,14 @@ function isClarityAssetUrl(value: string | undefined): value is string {
  * Resolved documents by URL, shared by every caller of
  * {@link resolveClarityDocuments}. Every hydrated read that carries a link asked
  * Clarity again for a document it had already resolved; a resolved card does not
- * change within minutes, so it is served from here for that long. Only RESOLVED
- * documents are stored, after {@link clarityHostedDocument}: a pending URL is
- * asked again next time, which is what lets its card arrive.
+ * change within minutes, so it is served from here for that long. A confirmed
+ * refusal or removal is shared for only one minute of Clarity's cooldown.
+ * Never cache a pending URL, retryable error or post-specific fallback.
  */
 const documentCache = createCache({ name: 'ClarityDocumentCache', ttlSeconds: 10 * 60 });
+
+const REFUSAL_TTL_SECONDS = 60;
+type CachedCard = ClarityDocument | 'absent';
 
 function documentCacheKey(url: string): string {
   return `clarity-doc:v1:${createHash('sha256').update(url).digest('hex')}`;
@@ -266,21 +269,23 @@ async function resolveBatch(
     };
     const response = await client.indexing.resolve(request);
     const fresh: [string, ClarityDocument][] = [];
+    const refusals: [string, CachedCard][] = [];
     const results = batch.map((url, index): CardResult => {
       const resolution = response.data[index];
       const pending = !resolution || IN_PROGRESS_STATUSES.has(resolution.status);
-      if (resolution?.document) {
-        const document = clarityHostedDocument(resolution.document);
-        if (hasCard(document)) {
-          // A title inferred from a failed URL is not a successful crawl.
-          if (!pending && resolution.status !== 'failed')
-            fresh.push([documentCacheKey(url), document]);
-          return document;
-        }
+      const card = resolution?.document && clarityHostedDocument(resolution.document);
+      const document = card && hasCard(card) ? card : undefined;
+      if (resolution?.status === 'failed' || resolution?.status === 'removed') {
+        // The URL may spell a title even when no page was fetched.
+        if (resolution.error?.retryable === false)
+          refusals.push([documentCacheKey(url), document ?? 'absent']);
+      } else if (document && !pending) {
+        fresh.push([documentCacheKey(url), document]);
       }
-      return pending ? 'pending' : undefined;
+      return document ?? (pending ? 'pending' : undefined);
     });
     if (fresh.length) void documentCache.setMany(fresh);
+    if (refusals.length) void documentCache.setMany(refusals, { ttlSeconds: REFUSAL_TTL_SECONDS });
     return results;
   } catch (error) {
     logger.warn('[ClarityDocuments] Failed to resolve documents from Clarity', {
@@ -322,15 +327,21 @@ export async function resolveClarityDocuments(
   );
   if (unique.length === 0) return { documents, pending };
 
-  const cached = await documentCache.getMany<ClarityDocument>(unique.map(documentCacheKey));
+  const cached = await documentCache.getMany<CachedCard>(unique.map(documentCacheKey));
   const unresolved: string[] = [];
   // An in-flight background read cannot promote the crawl for a visible card.
   const inflight = options.visible ? visibleReads : resolving;
   const reads = new Map<string, Promise<CardResult>>();
   unique.forEach((url, index) => {
-    const document = cached[index];
+    const hit = cached[index];
+    // The composer can ask for a fresh read even during a refusal cooldown.
     const existing = options.waitMs === undefined && inflight.get(url);
-    if (document && hasCard(document)) documents.set(url, document);
+    if (hit === 'absent' && options.waitMs === undefined) return;
+    const document = hit === 'absent' ? undefined : hit;
+    const refresh =
+      options.waitMs !== undefined &&
+      (document?.status === 'failed' || document?.status === 'removed');
+    if (document && !refresh && hasCard(document)) documents.set(url, document);
     else if (existing) reads.set(url, existing);
     else unresolved.push(url);
   });

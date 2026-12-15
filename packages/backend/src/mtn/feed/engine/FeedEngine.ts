@@ -1131,7 +1131,11 @@ export class FeedEngine {
       (vary || !exec.recommendation);
     const keyOf = (slice: FeedPostSlice): MixKey => {
       const anchor = anchorOf(slice);
-      return anchor ? mixKey(anchor, chosen?.(anchor) ?? true) : { author: sliceAuthorKey(slice) };
+      if (!anchor) return { author: sliceAuthorKey(slice) };
+      // A follow decides eligibility, not whether two stories cover the same
+      // subject. For You can space them without filtering either one.
+      const useStoredOnly = definition.id !== 'for_you' && (chosen?.(anchor) ?? true);
+      return mixKey(anchor, useStoredOnly);
     };
     const ordered = shouldMix
       ? mixWindow(byOriginal, keyOf, limit, state.previousMix, maxConsecutive)

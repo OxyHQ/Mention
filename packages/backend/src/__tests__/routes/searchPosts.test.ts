@@ -358,7 +358,7 @@ describe('GET /search — order and pagination', () => {
     const plain = await search({ query: 'food', minLikes, limit: 5, sort: 'date' });
     expect(plain.posts.map((post) => post.id)).toEqual(ids.slice(0, 5));
     const preview = await search({ query: 'food', minLikes, preview: 'true' });
-    expect(preview.posts.length).toBeLessThanOrEqual(5);
+    expect(preview.posts.map((post) => post.id)).toEqual([good.id]);
     expect(preview.posts[0].id).toBe(good.id);
     expect(preview.posts.map((post) => post.id)).not.toContain(hidden.id);
     expect(preview.posts.map((post) => post.id)).not.toContain(muted.id);

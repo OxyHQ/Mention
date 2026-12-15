@@ -12,8 +12,7 @@ vi.mock('../../services/moderation/crowdSourceClient', () => ({
  *
  * `/posts/documents` answers for posts whose first read reported
  * `documentsPending`. It must answer only for posts the viewer may read (it
- * hydrates through the same ACL as `GET /posts/:id`), and it may wait on Clarity
- * because it is off the render path.
+ * uses the same ACL as `GET /posts/:id`) without waiting on the crawl.
  *
  * `/posts/link-previews` is the composer's: it resolves the draft's links with the
  * backend's service credentials and withholds a card for a profile on this
@@ -162,6 +161,18 @@ describe('POST /posts/documents', () => {
     expect(resolve).toHaveBeenCalledWith({ includeContent: false, visible: true, urls: [ARTICLE] });
   });
 
+  it('refreshes only requested links without resolving authors or warming the quoted post', async () => {
+    resolve.mockResolvedValue({ data: [{ url: ARTICLE, status: 'queued' }] });
+    const original = await seedPost(scope, withText('https://example.com/nested'));
+    const root = await seedPost(scope, { ...withText(ARTICLE), quoteOf: original.id });
+    const res = makeRes();
+    await getPostDocuments(makeReq({ ids: [root.id, root.id] }), res as never);
+    expect(res.body).toEqual({ posts: { [root.id]: { documents: [], documentsPending: true } } });
+    expect(getUsersByIds).not.toHaveBeenCalled();
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(resolve).toHaveBeenCalledWith({ includeContent: false, visible: true, urls: [ARTICLE] });
+  });
+
   it('keeps reporting a post pending while Clarity is still indexing it', async () => {
     resolve.mockResolvedValue({ data: [{ url: ARTICLE, status: 'queued' }] });
     const post = await seedPost(scope, withText(`read ${ARTICLE}`));
@@ -186,6 +197,7 @@ describe('POST /posts/documents', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ posts: {} });
+    expect(resolve).not.toHaveBeenCalled();
   });
 
   it('ignores an unknown id', async () => {

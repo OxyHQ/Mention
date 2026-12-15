@@ -217,3 +217,32 @@ it('uses the same subject for page spacing and quotas on unlabelled and mixed im
   expect(varietyUnitOf([item], item, () => false).topic).toBe('politics');
   expect(mixKey(item, true).topic).toBe('tech');
 });
+
+it('recognizes institutional politics in mixed news while preserving explicit choices', () => {
+  const policy = readerInterests('for_you', {
+    ...ctx,
+    currentUserId: 'viewer',
+    followingIds: ['friend'],
+    interestTags: ['science', 'news'],
+  });
+  for (const body of [
+    'El pleno municipal se reúne el viernes',
+    'Nuevo pacto de legislatura',
+    'The city council will vote on the proposal',
+    'A congressional hearing on technology',
+  ]) {
+    const item = {
+      ...post(0, 1),
+      _recommendationText: body,
+      postClassification: { topics: ['news'] },
+    } as CandidatePost;
+    expect(policy?.excludes(item)).toBe(true);
+    expect(policy?.excludes({ ...item, oxyUserId: 'friend' })).toBe(false);
+  }
+  expect(
+    policy?.excludes({
+      ...post(0, 2),
+      _recommendationText: 'El partido se juega en el campo municipal',
+    }),
+  ).toBe(false);
+});
