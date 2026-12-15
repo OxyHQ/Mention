@@ -518,6 +518,7 @@ public struct WatchScreen: View {
     .headerContent(header(titles))
     .footerContent(footer(empty: empty))
     .frame(width: .full)
+    .expandedPanel(.main)
     .background(.black)
     .colorPreset(.mono)
     .colorScope(.dark)

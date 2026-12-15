@@ -377,34 +377,9 @@ struct SignedOutSidebarAccount: View {
   }
 }
 
-/// The compose action (`MentionSidebar`'s `Fab` of `useMentionSidebar`, `colors` of `useMentionNavigationColors`): in the light scheme the text colour as the fill with the page's colour as the
-/// label, in the dark one the action tone's solid pair (`tertiary` and its label): one action whose colours have a value for each scheme (`Color(light:dark:)`).
-struct MentionComposeButton: View {
-  let collapsed: Bool
-  let onCompose: () -> Unit
-
-  var body: some View {
-    let label = String(localized: "sidebar.compose", defaultValue: "New Post")
-    // An account that may not post (`EthosStanding`) is not offered the button at all.
-    if EthosStanding.shared.canPost {
-      SidebarFab(
-        icon: { side in Icon(.quillPen).frame(width: side, height: side) },
-        label: label,
-        collapsed: collapsed,
-        onPress: onCompose,
-        colors: SidebarFabColors(background: Color(light: .foreground, dark: .tertiary), foreground: Color(light: .background, dark: .onTertiary)),
-      )
-      .frame(width: .full)
-    }
-  }
-}
-
-/// The sidebar's foot (`MentionSidebar`'s `footer` of `useMentionSidebar`): the compose action, a `Fab` (`md` extended, `xs` as a circle collapsed), and under it, 12 apart, the account block
-/// (`MentionSidebarFooter`): signed out once the session has said so, Create account and Sign in; else Oxy's `ProfileButton` (its skeleton while the session is said), whose menu
-/// carries Mention's own actions and whose profile is the reader's own.
+/// Account controls below Bloom's primary action.
 struct MentionSidebarFooter: View {
   let collapsed: Bool
-  let onCompose: () -> Unit
   let onSignIn: () -> Unit
   /// A destination of the sidebar (`selectDestination`): the reader's profile, the settings.
   let onGo: (String) -> Unit
@@ -446,7 +421,6 @@ struct MentionSidebarFooter: View {
 
   var body: some View {
     VStack(alignment: collapsed ? .center : .leading, spacing: .md) {
-      MentionComposeButton(collapsed: collapsed, onCompose: onCompose)
       if !session.resolving && !session.signedIn {
         SignedOutSidebarAccount(collapsed: collapsed, onSignIn: onSignIn)
       } else {
@@ -466,7 +440,7 @@ struct MentionSidebarFooter: View {
   }
 }
 
-/// Mention's sidebar, `useMentionSidebar`: BloomUI's `Sidebar` with Mention's own parts (the `plain` surface, size `md`, the contents centred): its destinations, the mark, the Deck
+/// Mention's sidebar, `useMentionSidebar`: BloomUI's `Sidebar` with Mention's own parts (the `plain` surface, size `md`, the logo at the top): its destinations, the mark, the Deck
 /// switch (`modes: standard | deck`, `modesPresentation: 'toggle'`, only from `lg`: `useDeckAvailable`) and the compose action and account block at the foot.
 public struct MentionSidebar: View {
   public let state: SidebarState
@@ -492,7 +466,7 @@ public struct MentionSidebar: View {
       selected: destinationOf(pathname, me: session.profile?.username),
       onNavigate: onGo,
       size: .md,
-      contentAlignment: .center,
+      contentAlignment: .top,
       logo: SidebarLogo(icon: { MentionMark(size: 28.0) }, label: "Mention", onPress: { onGo("index") }),
       modes: [
         SidebarMode(id: "standard", label: String(localized: "deck.mode.standard", defaultValue: "Standard"), icon: { size in Icon(.home5).size(size) }),
@@ -503,9 +477,15 @@ public struct MentionSidebar: View {
       modesLabel: String(localized: "deck.mode.label", defaultValue: "Deck mode"),
       modesFromLg: true,
       onModeChange: { mode in shell.setDeck(mode == "deck") },
+      primaryAction: EthosStanding.shared.canPost ? SidebarAction(
+        glyph: .quillPen,
+        label: String(localized: "sidebar.compose", defaultValue: "New Post"),
+        onPress: onCompose,
+        colors: SidebarFabColors(background: Color(light: .foreground, dark: .tertiary), foreground: Color(light: .background, dark: .onTertiary)),
+      ) : none,
       onClose: { shell.closeDrawer() },
       footer: { collapsed in
-        MentionSidebarFooter(collapsed: collapsed, onCompose: onCompose, onSignIn: onSignIn, onGo: onGo, onClose: { shell.closeDrawer() })
+        MentionSidebarFooter(collapsed: collapsed, onSignIn: onSignIn, onGo: onGo, onClose: { shell.closeDrawer() })
       },
       form: form,
     )
@@ -578,8 +558,7 @@ public struct MentionShell: View {
   let main: View
   /// A wide welcome has two independent scrollers. Keep the saved Deck untouched while the right panel holds the flow.
   var splitWelcome: Bool = false
-  /// The player and its recommendations share the same width as the full Watch catalog.
-  var wideWatch: Bool = false
+  /// A post video shares the row with its recommendations. Catalog and film screens expand through Bloom.
   var watchRail: Bool = false
   /// What a Deck panel draws (`screen`): the app's stack, started from the panel's source (ADR 0008).
   let deckScreen: (DeckPartState) -> View
@@ -680,9 +659,9 @@ public struct MentionShell: View {
       ),
       rail: MentionSidebar(state: sidebarState, onGo: onGo, onCompose: onCompose, onSignIn: onSignIn, form: .rail),
       railWidth: sidebarWidth(.md, collapsed: true),
-      mainWidth: wideWatch ? (watchRail ? 1090.0 : 1440.0) : 620.0,
+      mainWidth: watchRail ? 1090.0 : 620.0,
       main: main,
-      context: wideWatch && !watchRail ? none : (context ?? RightBar(onOpen: onOpen, onSearch: onSearch)),
+      context: context ?? RightBar(onOpen: onOpen, onSearch: onSearch),
       contextFramed: splitWelcome,
       // The slot is there from the first frame while nobody is signed in, and the invitation itself waits for the session to resolve
       // (`bottomBarContent`: a restoring session would flash it): a footer that only came later never reached the panel. A full-screen
@@ -694,6 +673,7 @@ public struct MentionShell: View {
       footerBar: dock == none,
       corner: corner,
       cornerRoom: cornerRoom,
+      floatingMediaDock: true,
       // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width; on an
       // immersive route the bar stays instead (`bottomBarContent`: public immersive video keeps navigation available). Drawn, it is
       // Bloom's one toolbar and morphs to what the screen in front asks (hidden on the composer, docked under the reel on Clips).
@@ -719,7 +699,7 @@ public struct MentionShell: View {
           )
           // Each column's colour as the server solved it when the workspace was saved: drawn on its first frame.
           .colorPalette(shell.deckPalettes)
-        } placeholder: { DeckLeadingPlaceholder() }
+        } placeholder: { DeckPlaceholder(state: deck) }
       } : none,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
     )
@@ -733,11 +713,4 @@ public struct MentionShell: View {
     .task(id: "\(viewer())|\(session.signedIn)|\(session.resolving)") { updateSync() }
     .onChange(of: "\(shell.syncEnabled)|\(shell.homeScreen)") { before, now in DeckSync.shared.changed() }
   }
-}
-
-/// The Deck's first panel alone (`deckLeading`, the page's own screen the shell gives the Deck), drawn while the Deck's code loads.
-struct DeckLeadingPlaceholder: View {
-  @Environment(\.deckLeading) private var leading
-
-  var body: some View { leading() }
 }
