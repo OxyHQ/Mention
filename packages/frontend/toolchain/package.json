@@ -1,0 +1,8 @@
+{
+  "name": "@mention/frontend-toolchain",
+  "private": true,
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@oxy.so/bloom-language-compiler": "2.3.0"
+  }
+}

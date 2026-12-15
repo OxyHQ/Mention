@@ -3,8 +3,7 @@
 #
 #   deploy/web/build.sh
 #
-# BLOOM_CMD is the compiler: `bloom` by default, or any command that runs it, e.g. a pinned release from npm
-# (deploy-web.yml): BLOOM_CMD='bunx --package @oxy.so/bloom-language-compiler@<version> bloomc'.
+# Run the compiler installed from packages/frontend/toolchain/bun.lock, like the Android builds.
 # `--release` builds the production page: it reads https://api.mention.org (a debug build reads the backend's
 # localhost port). The app is the package's app (`bloom.json`, its routes app/), whose root view `App` draws
 # `app/_layout.web.bloom`; its `NavigationStack` gives the DOM its route table.
@@ -12,8 +11,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root/packages/frontend"
-# shellcheck disable=SC2086 # BLOOM_CMD is a command line, split on purpose.
-${BLOOM_CMD:-bloom} build web --renderer dom --release
+bun run bloom build web --renderer dom --release
 
 dist="$root/packages/frontend/.bloom/dist/web"
 for file in index.html entry.js bloom.css; do
