@@ -177,8 +177,21 @@ let WATCH_SKELETON_TITLE = VIDEO_SKELETON_TITLE
 let WATCH_SKELETON_META = VIDEO_SKELETON_META
 /// How many videos a shelf reads.
 let WATCH_SHELF_PAGE = 16
-/// How many more pages a topic's grid reads at most while they bring too few wide videos.
-let WATCH_TOPIC_PAGES = 4
+/// One request can scan an entire window without yielding a playable card. Keep the
+/// cursor for the reader after four extra pages, even when there is no last row to scroll to.
+public enum WatchPageStep: Equatable {
+  case end
+  case ready
+  case advance
+  case manual
+}
+
+public func watchPageStep(next: String?, used: [String], added: Int, target: Int, signedIn: Bool) -> WatchPageStep {
+  guard signedIn, let cursor = next, !cursor.isEmpty, !used.contains(cursor) else { return .end }
+  if added >= target { return .ready }
+  if used.count >= 4 { return added == 0 ? .manual : .ready }
+  return .advance
+}
 
 public struct WatchScreen: View {
   /// The tab this address shows: `all`, `films`, `documentaries`, `series` or `videos`.
@@ -199,7 +212,8 @@ public struct WatchScreen: View {
   @State private var catalogLoading: Bool = true
   @State private var posts: [ProfilePost] = []
   @State private var cursor: String? = none
-  @State private var hasMore: Bool = true
+  @State private var manualPage: Bool = false
+  @State private var videoReads = SearchRequests()
   @State private var loadingVideos: Bool = true
   @State private var videosFailed: Bool = false
   @State private var clips: [ProfileVideoEntry] = []
@@ -250,23 +264,53 @@ public struct WatchScreen: View {
     followedLoading = false
   }
 
-  /// The next page of wide videos: appended, each post once.
+  /// Stay within this reader's recommendations. A page of duplicates, filtered
+  /// posts or vertical clips does not give the grid a row on which to ask for more.
   func readVideos(first: Bool) async {
-    // Signed out, the videos are their first page (`readsPastFirstPage`): their end is the sign-up call to action.
-    if !first && (!hasMore || loadingVideos || !readsPastFirstPage()) { return }
+    if !first && (cursor == none || loadingVideos || !readsPastFirstPage()) { return }
+    let request = videoReads.start()
+    let source = descriptor()
+    let reader = session.accountId
+    let target = first && !topic.isEmpty ? columns() : 1
+    var used: [String] = []
+    var next = first ? none : cursor
+    var result: [ProfilePost] = first ? [] : posts
+    var added = 0
+    var skipped = 0
+    if first {
+      cursor = none
+      posts = []
+    }
     loadingVideos = true
     videosFailed = false
+    manualPage = false
     do {
-      let page = try await descriptorFeedPage(client, descriptor(), after: first ? none : cursor, limit: WATCH_PAGE, orientation: "landscape")
-      let known = first ? [] : posts
-      var next = known
-      for post in page.posts where !known.contains(where: { $0.id == post.id }) { next.append(post) }
-      posts = next
-      cursor = page.nextCursor
-      hasMore = page.nextCursor != none
+      while true {
+        if let token = next { used.append(token) }
+        let page = try await descriptorFeedPage(client, source, after: next, limit: WATCH_PAGE, orientation: "landscape")
+        guard request == videoReads.current, reader == session.accountId else { return }
+        var fresh: [ProfilePost] = []
+        for post in page.posts where !result.contains(where: { $0.id == post.id }) && !fresh.contains(where: { $0.id == post.id }) {
+          fresh.append(post)
+        }
+        let cards = firstVideoEntries(fresh, landscape: true)
+        added += cards.count
+        skipped += page.skipped
+        if !cards.isEmpty { result = result + fresh }
+        let step = watchPageStep(next: page.nextCursor, used: used, added: added, target: target, signedIn: readsPastFirstPage())
+        next = step == .end ? none : page.nextCursor
+        if step != .advance {
+          manualPage = step == .manual
+          videosFailed = step == .end && result.isEmpty && skipped > 0
+          break
+        }
+      }
     } catch {
+      guard request == videoReads.current, reader == session.accountId else { return }
       videosFailed = true
     }
+    posts = result
+    cursor = next
     loadingVideos = false
   }
 
@@ -277,25 +321,11 @@ public struct WatchScreen: View {
     }
   }
 
-  /// A topic's grid: its feed carries every kind of post, so a few more pages are read while they bring too few wide videos for a row.
-  func readTopic() async {
-    await readVideos(first: true)
-    var tries = 0
-    while hasMore && !videosFailed && tries < WATCH_TOPIC_PAGES && firstVideoEntries(posts, landscape: true).count < columns() {
-      tries += 1
-      await readVideos(first: false)
-    }
-  }
-
   /// A topic chip pressed on Videos: its grid read from the first page.
   func choose(_ id: String) {
     let next = id.hasPrefix("topic:") ? String(id.dropFirst(6)) : ""
     if next == topic { return }
     topic = next
-    posts = []
-    cursor = none
-    hasMore = true
-    Task { await readTopic() }
   }
 
   func chips() -> [FilterChip] {
@@ -470,6 +500,9 @@ public struct WatchScreen: View {
             }
           }
           .padding(.horizontal, inset())
+        } else if manualPage {
+          Button(String(localized: "common.loadMore", defaultValue: "Load more"))
+          .size(.compact).style(.outline).onPress { Task { await readVideos(first: false) } }
         } else if empty {
           EmptyState(
             videosFailed ? String(localized: "videos.load_failed", defaultValue: "Couldn’t load videos") : String(
@@ -478,8 +511,8 @@ public struct WatchScreen: View {
             ),
           )
         }
-        if videosFailed {
-          Button(String.common(.retry)).size(.compact).style(.outline).onPress { Task { await readVideos(first: posts.isEmpty) } }
+        if videosFailed || (empty && !loadingVideos && !manualPage) {
+          Button(String.common(.retry)).size(.compact).style(.outline).onPress { Task { await readVideos(first: cursor == none) } }
         }
         // A signed-out reader's videos end with the sign-up call to action.
         SignedOutListEnd(shown: !loadingVideos && !empty)
@@ -514,7 +547,7 @@ public struct WatchScreen: View {
       .padding(.bottom, .md)
     })
     .itemKey { row, _ in row.id }
-    .onEndReached(showsVideos() && hasMore && !videosFailed ? { Task { await readVideos(first: false) } } : none, 2)
+    .onEndReached(showsVideos() && cursor != none && !loadingVideos && !videosFailed && !manualPage && readsPastFirstPage() ? { Task { await readVideos(first: false) } } : none, 2)
     .headerContent(header(titles))
     .footerContent(footer(empty: empty))
     .frame(width: .full)
@@ -544,6 +577,8 @@ public struct WatchScreen: View {
       if watchTabSection(tab) != none || tab == "all" { Task { await readCatalog() } }
       if tab == "all" { Task { await readClips() } }
       if tab == "videos" { Task { topics = await watchTopics(client, language: locale.identifier) } }
+    }
+    .task(id: "\(tab)|\(descriptor())|\(locale.identifier)|\(session.signedIn)|\(session.accountId ?? "")") {
       if showsVideos() { await readVideos(first: true) }
     }
     // The shelves are the reader's: read again when the session says who it is, and when the page comes back in front (a title

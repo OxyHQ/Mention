@@ -52,3 +52,19 @@ test("only post players reserve a recommendations rail inside the wide Watch lay
     #expect(!watchPlayerHasRail(path))
   }
 }
+
+test("Watch follows an empty or filtered page until the grid gets a card, even away from topics") {
+  #expect(watchPageStep(next: "one", used: [], added: 0, target: 1, signedIn: true) == WatchPageStep.advance)
+  #expect(watchPageStep(next: "two", used: ["one"], added: 0, target: 1, signedIn: true) == WatchPageStep.advance)
+  #expect(watchPageStep(next: "three", used: ["one", "two"], added: 1, target: 1, signedIn: true) == WatchPageStep.ready)
+  #expect(watchPageStep(next: "three", used: ["one", "two"], added: 1, target: 3, signedIn: true) == WatchPageStep.advance)
+}
+
+test("Watch bounds automatic refills, stops on a repeated cursor and respects signed-out pagination") {
+  let used = ["one", "two", "three", "four"]
+  #expect(watchPageStep(next: "five", used: used, added: 0, target: 1, signedIn: true) == WatchPageStep.manual)
+  #expect(watchPageStep(next: "five", used: used, added: 1, target: 3, signedIn: true) == WatchPageStep.ready)
+  #expect(watchPageStep(next: "one", used: used, added: 0, target: 1, signedIn: true) == WatchPageStep.end)
+  #expect(watchPageStep(next: none, used: [], added: 0, target: 1, signedIn: true) == WatchPageStep.end)
+  #expect(watchPageStep(next: "one", used: [], added: 0, target: 1, signedIn: false) == WatchPageStep.end)
+}
