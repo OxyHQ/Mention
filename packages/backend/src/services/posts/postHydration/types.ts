@@ -95,8 +95,6 @@ export interface HydrationOptions {
   oxyClient?: OxyClient; // Per-request OxyServices instance with user's auth token
   maxDepth?: number;
   includeLinkMetadata?: boolean;
-  /** A pending card is on screen now. Promote its crawl without holding up the read. */
-  visibleLinkCards?: boolean;
   includeFullArticleBody?: boolean; // For feed, skip full article bodies
   includeFullMetadata?: boolean; // For feed, skip some metadata fields
   /**
