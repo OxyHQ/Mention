@@ -12,7 +12,7 @@ import { readerInterests } from '../../mtn/feed/recommendation/interests';
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 
 const budget = vi.hoisted(() => ({
@@ -67,6 +67,7 @@ import {
   forgetSlowVideoScans,
   scanChronologicalVideos,
   scanPopularVideos,
+  scanVideoSupplement,
 } from '../../mtn/feed/engine/sources/videoLanguageWindow';
 import { ScoreCursor } from '../../mtn/feed/CursorBuilder';
 import type { FeedEngineContext } from '../../mtn/feed/engine/types';
@@ -419,23 +420,31 @@ describe('the popular videos for a reader with no language', () => {
     reader({ viewerBaseLanguages: [], ...extra });
 
   it('keeps chronology and backs off only a timed-out blend, then resumes the full scan', async () => {
-    const popular = await seed('es', 1, 900);
-    const recent = [];
-    for (let i = 2; i <= 7; i++) recent.unshift(await seed('es', i));
-    const read = async (ctx = anyone()) =>
-      mine(await videosSource.gather(ctx, { includeTrending: true }, 6));
-
+    const recent = await seed('es', 1);
+    const seen = await seed('es', 2);
+    const ctx = anyone({ seenPostIds: [seen] });
     budget.timedOutBudgets.add(1000);
-    expect(await read()).toEqual(recent);
+    const page = await videosSource.gather(ctx, { includeTrending: true }, 60);
+    expect(mine(page)).toEqual([recent]);
     expect(budget.durations).toEqual([1000]);
     budget.timedOutBudgets.clear();
-    expect(await read()).toContain(popular);
-    await read(anyone({ videoFilters: { minDurationSec: LONG_ENOUGH + 5 } }));
+
+    // Other suites publish high-scoring videos concurrently. Test membership
+    // of our own rows in each window independently of the global top two.
+    const read = (reader: FeedEngineContext) =>
+      scanVideoSupplement(reader, 'engaged', (tx, window) =>
+        tx
+          .select({ id: posts.id })
+          .from(posts)
+          .where(and(window, inArray(posts.id, created))),
+      );
+    expect(await read(ctx)).toEqual([{ id: recent }]);
+    expect(await read(anyone({ videoFilters: { minDurationSec: LONG_ENOUGH + 5 } }))).toEqual([]);
     expect(budget.durations).toEqual([1000, 250, 1000]);
 
     const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11 * 60_000);
     try {
-      expect(await read()).toContain(popular);
+      expect(await read(ctx)).toEqual([{ id: recent }]);
       expect(budget.durations.at(-1)).toBe(1000);
     } finally {
       clock.mockRestore();
