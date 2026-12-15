@@ -64,7 +64,9 @@ export function mixKey(post: CandidatePost, exempt: boolean): MixKey {
   };
 }
 
-export const MIX_HISTORY = 8;
+// Keep a dozen positions so interleaved stories still count when their
+// first occurrence has already scrolled beyond the last eight posts.
+export const MIX_HISTORY = 12;
 
 /**
  * Stable, bounded lookahead. Prefer a different author, then interrupt a run
