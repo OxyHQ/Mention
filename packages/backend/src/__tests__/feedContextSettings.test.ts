@@ -1,3 +1,11 @@
+import { acceptedOutboundAuthors } from '../db/federation/followRepository';
+import {
+  clearFederationScope,
+  federationScope,
+  seedActor,
+  seedFollow,
+} from './helpers/federationFixtures';
+
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test';
 
 /**
@@ -181,4 +189,32 @@ it('loads interests, privacy and ranking together with one settings query', asyn
     feedSettings: { diversity: { sameTopicPenalty: 0.72 } },
   });
   expect(metrics.getSeries('db_query_duration_ms').reduce((n, s) => n + s.count, 0)).toBe(1);
+});
+
+it('shares only linked, accepted outbound authors across graph consumers', async () => {
+  const graphScope = federationScope('viewer-graph');
+  try {
+    for (const username of ['mutual', 'pending', 'inbound', 'unlinked', 'other']) {
+      const { uri } = await seedActor(graphScope, {
+        username,
+        oxyUserId: username === 'unlinked' ? null : graphScope.user(username),
+      });
+      await seedFollow(graphScope, {
+        remoteActorUri: uri,
+        direction: username === 'inbound' ? 'inbound' : 'outbound',
+        status: username === 'pending' ? 'pending' : 'accepted',
+        localUserId:
+          username === 'other' ? graphScope.user('other-viewer') : graphScope.localUserId,
+      });
+      if (username === 'mutual') await seedFollow(graphScope, { remoteActorUri: uri });
+    }
+    const authors = acceptedOutboundAuthors(graphScope.localUserId);
+    expect([...(await authors)]).toEqual([
+      [`${graphScope.origin}/users/mutual`, graphScope.user('mutual')],
+    ]);
+    const context = await loadViewerFeedContext(graphScope.localUserId, undefined, authors);
+    expect(context.followingIds).toEqual([graphScope.user('mutual')]);
+  } finally {
+    await clearFederationScope(graphScope);
+  }
 });
