@@ -21,6 +21,7 @@ const budget = vi.hoisted(() => ({
   runs: 0,
   assemblies: 0,
   timedOutBudgets: new Set<number>(),
+  durations: [] as number[],
 }));
 
 vi.mock('../../utils/withStatementTimeout', async (importOriginal) => {
@@ -30,6 +31,7 @@ vi.mock('../../utils/withStatementTimeout', async (importOriginal) => {
     withStatementTimeout: vi.fn(
       async (ms: number, work: Parameters<typeof actual.withStatementTimeout>[1]) => {
         budget.runs += 1;
+        budget.durations.push(ms);
         if (budget.failure === 'statement') throw new Error('affinity statement failed');
         // What Postgres raises when `statement_timeout` cancels the statement.
         if (budget.exhausted || budget.timedOutBudgets.has(ms))
@@ -144,6 +146,7 @@ beforeEach(() => {
   budget.runs = 0;
   budget.assemblies = 0;
   budget.timedOutBudgets.clear();
+  budget.durations.length = 0;
   forgetSlowVideoScans();
 });
 
@@ -414,6 +417,48 @@ describe('the popular videos for a reader with no language', () => {
   // ran unbudgeted and, on a cold cache, into the pool's statement timeout: a 503 and an empty Clips (production, 2026-12-11).
   const anyone = (extra: Partial<FeedEngineContext> = {}) =>
     reader({ viewerBaseLanguages: [], ...extra });
+
+  it('keeps chronology and backs off only a timed-out blend, then resumes the full scan', async () => {
+    const popular = await seed('es', 1, 900);
+    const recent = [];
+    for (let i = 2; i <= 7; i++) recent.unshift(await seed('es', i));
+    const read = async (ctx = anyone()) =>
+      mine(await videosSource.gather(ctx, { includeTrending: true }, 6));
+
+    budget.timedOutBudgets.add(1000);
+    expect(await read()).toEqual(recent);
+    expect(budget.durations).toEqual([1000]);
+    budget.timedOutBudgets.clear();
+    expect(await read()).toContain(popular);
+    await read(anyone({ videoFilters: { minDurationSec: LONG_ENOUGH + 5 } }));
+    expect(budget.durations).toEqual([1000, 250, 1000]);
+
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11 * 60_000);
+    try {
+      expect(await read()).toContain(popular);
+      expect(budget.durations.at(-1)).toBe(1000);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('narrows only the supplemental topic query and still respects exclusions', async () => {
+    const topic = 'video-affinity-after-timeout';
+    const ok = await seed('es', 1, 1, { topics: [topic] });
+    await seed('es', 2, 99, { topics: [topic], author: 'excluded' });
+    const ctx = anyone({
+      currentUserId: 'reader',
+      interestTags: [topic],
+      excludedAuthorIds: ['excluded'],
+    });
+    ctx.readerInterests = readerInterests('videos', ctx);
+    budget.timedOutBudgets.add(750);
+    expect(await videoAffinitySource.gather(ctx, {}, 10)).toEqual([]);
+    budget.timedOutBudgets.clear();
+    expect(mine(await videoAffinitySource.gather(ctx, {}, 10))).toEqual([ok]);
+    await videosSource.gather(ctx, { includeTrending: true }, 6);
+    expect(budget.durations).toEqual([750, 250, 1000]);
+  });
 
   it('runs the scan under the budget and keeps the engagement order', async () => {
     const quiet = await seed('es', 12, 800);
