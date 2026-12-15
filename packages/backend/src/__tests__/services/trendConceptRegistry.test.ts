@@ -9,6 +9,16 @@ describe('multilingual trend concept identity', () => {
     expect(resolveTrendConcept('Pétrole', ['fr'])?.id).toBe('topic:petroleum');
   });
 
+  it('shares political identities across languages without guessing a person from a common surname', () => {
+    expect(resolveTrendConcept('Zelenski', ['es'])?.id).toBe(
+      resolveTrendConcept('Zelenskyy', ['en'])?.id,
+    );
+    expect(resolveTrendConcept('Zelenski', ['es'])?.topic).toBe('politics');
+    expect(resolveTrendConcept('Pedro Sanchez', ['es'])?.id).toBe('entity:pedro-sanchez');
+    expect(resolveTrendConcept('Sánchez', ['es'])).toBeUndefined();
+    expect(resolveTrendConcept('Président Trump', ['fr'])?.id).toBe('entity:donald-trump');
+  });
+
   it('does not guess an unregistered translation', () => {
     expect(resolveTrendConcept('aceite', ['es'])).toBeUndefined();
   });
