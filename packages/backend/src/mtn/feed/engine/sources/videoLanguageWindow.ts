@@ -144,11 +144,13 @@ async function recentInventory(ctx: FeedEngineContext) {
 /** Only a lookup hint. Every caller still checks current publication,
  * sensitivity, language, exclusions and ranking time. Recheck the media
  * itself too: a once playable video can be removed or withheld. */
-export async function videoWindowHint(ctx: FeedEngineContext): Promise<SQL> {
+export async function videoWindowHint(
+  ctx: FeedEngineContext,
+): Promise<{ window: SQL; recheck?: SQL }> {
   const languages = viewerLanguageFilter(ctx.viewerBaseLanguages);
-  if (!languages) return newestVideoWindowSql(ctx);
+  if (!languages) return { window: newestVideoWindowSql(ctx) };
   const rows = await recentInventory(ctx);
-  if (!rows) return newestVideoWindowSql(ctx);
+  if (!rows) return { window: newestVideoWindowSql(ctx) };
   const seen = new Set(ctx.seenPostIds);
   const ids = new Set<string>();
   let slots = 0;
@@ -162,7 +164,7 @@ export async function videoWindowHint(ctx: FeedEngineContext): Promise<SQL> {
     if (++slots === VIDEO_WINDOW_MEDIA_ROWS) break;
   }
   if (slots < VIDEO_WINDOW_MEDIA_ROWS && rows.length === VIDEO_WINDOW_MEDIA_ROWS + overflow)
-    return newestVideoWindowSql(ctx);
+    return { window: newestVideoWindowSql(ctx) };
   // Refresh the leading edge for new uploads, language changes and
   // translations. A sparse reader can still use the full chronological scan.
   const head = recentMedia(ctx, 128).as('fresh_videos');
@@ -172,10 +174,10 @@ export async function videoWindowHint(ctx: FeedEngineContext): Promise<SQL> {
     .where(
       and(eq(postMedia.postId, posts.id), FeedQueryBuilder.videoMediaConditions(ctx.videoFilters)),
     );
-  return and(
-    sql`${posts.id} = any(array(select ${head.postId} from ${head}) || ${sql.param([...ids])}::text[])`,
-    exists(current),
-  ) as SQL;
+  return {
+    window: sql`${posts.id} = any(array(select ${head.postId} from ${head}) || ${sql.param([...ids])}::text[])`,
+    recheck: exists(current),
+  };
 }
 
 /** A read-only transaction whose statements all see the snapshot of its first. */

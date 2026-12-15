@@ -326,6 +326,32 @@ describe('the videos sources for a reader with a language', () => {
     expect(await fetch({ viewerBaseLanguages: ['en'] })).toEqual([changed]);
   });
 
+  it('refills both top lists after a cached leading video and an older popular one cease to qualify', async () => {
+    const old = await seed('ca', 1, 700);
+    const popular = await seed('ca', 2, 800);
+    const stale = await seed('ca', 3, 900);
+    const recent = [];
+    for (let i = 4; i <= 10; i++) recent.unshift(await seed('ca', i));
+    const read = async () =>
+      mine(
+        await videosSource.gather(
+          reader({
+            viewerBaseLanguages: ['ca'],
+            videoFilters: { orientation: 'portrait', minDurationSec: LONG_ENOUGH },
+          }),
+          { includeTrending: true },
+          6,
+        ),
+      );
+    expect(await read()).toEqual([...recent.slice(0, 4), stale, popular]);
+    await getDb().delete(postMedia).where(eq(postMedia.postId, stale));
+    await getDb()
+      .update(postMedia)
+      .set({ durationSec: LONG_ENOUGH - 1 })
+      .where(eq(postMedia.postId, recent[0]));
+    expect(await read()).toEqual([...recent.slice(1, 5), popular, old]);
+  });
+
   it('picks up a declared topic before there is any viewing history', async () => {
     const topic = 'test-video-reader-interest';
     const post = await seed('es', 2, 0, { topics: [topic] });

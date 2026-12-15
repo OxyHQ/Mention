@@ -191,12 +191,16 @@ function boundedVideoConditions(ctx: FeedEngineContext, limit = VIDEO_WINDOW_MED
 }
 
 async function readableVideoConditions(ctx: FeedEngineContext) {
-  return and(
-    await videoWindowHint(ctx),
-    FeedQueryBuilder.videoPostConditions(),
-    discoveryGuardsSql(ctx),
-    excludedVideoAuthors(ctx),
-  );
+  const { window, recheck } = await videoWindowHint(ctx);
+  return {
+    where: and(
+      window,
+      FeedQueryBuilder.videoPostConditions(),
+      discoveryGuardsSql(ctx),
+      excludedVideoAuthors(ctx),
+    ),
+    recheck,
+  };
 }
 
 function excludedVideoAuthors(ctx: FeedEngineContext): SQL | undefined {
@@ -317,42 +321,54 @@ async function chronologicalVideoRows(
  */
 async function localizedVideoRows(ctx: FeedEngineContext, cap: number, engagedCap: number) {
   const db = getDb();
-  const window = await readableVideoConditions(ctx);
-  const eligible = db.$with('readable_videos').as(
-    db
+  const { where, recheck } = await readableVideoConditions(ctx);
+  // A hint can be stale. Prove playability for the two top-N lists before
+  // returning either. If a winner disappeared, re-rank with the full live
+  // predicate so the next valid video takes its place. Non-winners cannot
+  // affect either order when all winners are valid.
+  const read = async (checkAll: boolean) => {
+    const eligible = db.$with('readable_videos').as(
+      db
+        .select({
+          id: posts.id,
+          createdAt: posts.createdAt,
+          score: engagementRankSql(posts).as('video_score'),
+        })
+        .from(posts)
+        .where(checkAll ? and(where, recheck) : where),
+    );
+    const chrono = [sql`${eligible.createdAt} desc nulls last`, desc(eligible.id)];
+    const ids = unionAll(
+      db
+        .select({ id: eligible.id })
+        .from(eligible)
+        .orderBy(...chrono)
+        .limit(cap),
+      db
+        .select({ id: eligible.id })
+        .from(eligible)
+        .orderBy(desc(eligible.score), ...chrono)
+        .limit(engagedCap),
+    );
+    return db
+      .with(eligible)
       .select({
-        id: posts.id,
-        createdAt: posts.createdAt,
-        score: engagementRankSql(posts).as('video_score'),
+        ...getTableColumns(posts),
+        score: engagementRankSql(posts),
+        playable: !checkAll && recheck ? recheck : sql<boolean>`true`,
       })
       .from(posts)
-      .where(window),
-  );
-  const chrono = [sql`${eligible.createdAt} desc nulls last`, desc(eligible.id)];
-  const ids = unionAll(
-    db
-      .select({ id: eligible.id })
-      .from(eligible)
-      .orderBy(...chrono)
-      .limit(cap),
-    db
-      .select({ id: eligible.id })
-      .from(eligible)
-      .orderBy(desc(eligible.score), ...chrono)
-      .limit(engagedCap),
-  );
-  const rows = await db
-    .with(eligible)
-    .select({ ...getTableColumns(posts), score: engagementRankSql(posts) })
-    .from(posts)
-    .where(inArray(posts.id, ids))
-    .orderBy(...chronoOrderBy());
-  const recent = rows.slice(0, cap).map(({ score: _score, ...post }) => post);
+      .where(inArray(posts.id, ids))
+      .orderBy(...chronoOrderBy());
+  };
+  const top = await read(false);
+  const rows = top.every((row) => row.playable) ? top : await read(true);
+  const recent = rows.slice(0, cap).map(({ score: _score, playable: _playable, ...post }) => post);
   const engaged = rows
     .slice()
     .sort((a, b) => b.score - a.score)
     .slice(0, engagedCap)
-    .map(({ score: _score, ...post }) => post);
+    .map(({ score: _score, playable: _playable, ...post }) => post);
   // The anonymous first page requests a ranking pool (normally 3x
   // the page size). Avoid searching all history just to complete that
   // overfetch when the window already has a full screening reserve and
@@ -832,12 +848,12 @@ export const videoAffinitySource: SourceModule = {
               arrayOverlaps(posts.hashtags, names),
             )
           : referenceMatch;
-        const window = await readableVideoConditions(ctx);
+        const { where, recheck } = await readableVideoConditions(ctx);
         const rows = await withStatementTimeout(VIDEO_AFFINITY_STATEMENT_BUDGET_MS, (tx) =>
           tx
             .select()
             .from(posts)
-            .where(and(window, interestMatch))
+            .where(and(where, recheck, interestMatch))
             .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
             .limit(sampleSize),
         );
