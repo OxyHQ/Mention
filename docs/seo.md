@@ -270,6 +270,15 @@ The app's Home claims no head of its own, so the server's stays for the language
 the address (a screen's title shows over the server's, and the app cannot read
 `?hl=` there). Another deployment's homepage is one English page.
 
+## The interface language of any page
+
+`?hl=` names the language the reader asked the page's interface for, on any page, not only the homepage: `/@oxy?hl=ca`, `/explore?hl=es`
+(`requestedInterfaceLanguage`, the same variants as the homepage's). It travels in the document origin's answer as `interfaceLang`, apart
+from `lang`, which stays the language the page's content is written in (a Spanish post's page is `lang="es"` with or without it): Bloom's
+Worker marks it `data-bloom-ui-lang`, the page starts in that language, and the app's `Browser.interfaceLanguage` reads it. It names only an
+explicit choice: a page asked for with no `?hl` carries none, so a content's language never changes the interface of a reader who did not
+ask. The page's canonical, robots and `hreflang` are unchanged, so a localized copy of a profile or a post is not a page of its own.
+
 ## Titles
 
 No page but the homepage is titled by the brand alone. A route of the app the

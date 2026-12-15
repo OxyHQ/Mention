@@ -12,7 +12,7 @@ import { readerInterests } from '../../mtn/feed/recommendation/interests';
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 
 const budget = vi.hoisted(() => ({
@@ -21,7 +21,24 @@ const budget = vi.hoisted(() => ({
   runs: 0,
   assemblies: 0,
   timedOutBudgets: new Set<number>(),
+  durations: [] as number[],
 }));
+
+const inventoryRead = vi.hoisted(() => vi.fn());
+vi.mock('../../utils/cache', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/cache')>();
+  return {
+    ...actual,
+    createCache: (config: Parameters<typeof actual.createCache>[0]) => {
+      const cache = actual.createCache(config);
+      if (config.name === 'VideoLanguageInventory') {
+        inventoryRead.mockImplementation(cache.getOrCompute.bind(cache));
+        return { ...cache, getOrCompute: inventoryRead };
+      }
+      return cache;
+    },
+  };
+});
 
 vi.mock('../../utils/withStatementTimeout', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/withStatementTimeout')>();
@@ -30,6 +47,7 @@ vi.mock('../../utils/withStatementTimeout', async (importOriginal) => {
     withStatementTimeout: vi.fn(
       async (ms: number, work: Parameters<typeof actual.withStatementTimeout>[1]) => {
         budget.runs += 1;
+        budget.durations.push(ms);
         if (budget.failure === 'statement') throw new Error('affinity statement failed');
         // What Postgres raises when `statement_timeout` cancels the statement.
         if (budget.exhausted || budget.timedOutBudgets.has(ms))
@@ -63,8 +81,10 @@ import {
 } from '../../mtn/feed/engine/sources/discoverySources';
 import {
   forgetSlowVideoScans,
+  videoWindowHint,
   scanChronologicalVideos,
   scanPopularVideos,
+  scanVideoSupplement,
 } from '../../mtn/feed/engine/sources/videoLanguageWindow';
 import { ScoreCursor } from '../../mtn/feed/CursorBuilder';
 import type { FeedEngineContext } from '../../mtn/feed/engine/types';
@@ -144,6 +164,7 @@ beforeEach(() => {
   budget.runs = 0;
   budget.assemblies = 0;
   budget.timedOutBudgets.clear();
+  budget.durations.length = 0;
   forgetSlowVideoScans();
 });
 
@@ -161,6 +182,32 @@ afterAll(async () => {
 describe('which videos scan runs', () => {
   const rows = (count: number) => Array.from({ length: count }, (_, index) => index);
   const timeout = () => Promise.reject(Object.assign(new Error('canceled'), { code: '57014' }));
+
+  it('reuses public language hints across readers but never shares arbitrary duration keys', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() - 3600_000);
+    const db = getDb();
+    const select = vi.spyOn(db, 'select');
+    try {
+      inventoryRead.mockClear();
+      inventoryRead.mockResolvedValueOnce([
+        ['video-es', ['es']],
+        ['video-en', ['en']],
+        [null, []],
+      ]);
+      const first = await videoWindowHint(reader({ seenPostIds: ['video-es'] }));
+      const second = await videoWindowHint(reader({ viewerBaseLanguages: ['en'] }));
+      expect(first.recheck).toBeDefined();
+      expect(second.recheck).toBeDefined();
+      expect(inventoryRead).toHaveBeenCalledTimes(1);
+      expect(select.mock.calls.some(([fields]) => fields && 'translated' in fields)).toBe(false);
+      await videoWindowHint(reader({ videoFilters: { minDurationSec: 123 } }));
+      expect(select.mock.calls.some(([fields]) => fields && 'translated' in fields)).toBe(true);
+      expect(inventoryRead).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+      select.mockRestore();
+    }
+  });
 
   it('serves a chronological page that the window fills without the unbounded scan', async () => {
     const exact = vi.fn(async () => rows(9));
@@ -326,6 +373,32 @@ describe('the videos sources for a reader with a language', () => {
     expect(await fetch({ viewerBaseLanguages: ['en'] })).toEqual([changed]);
   });
 
+  it('refills both top lists after a cached leading video and an older popular one cease to qualify', async () => {
+    const old = await seed('ca', 1, 700);
+    const popular = await seed('ca', 2, 800);
+    const stale = await seed('ca', 3, 900);
+    const recent = [];
+    for (let i = 4; i <= 10; i++) recent.unshift(await seed('ca', i));
+    const read = async () =>
+      mine(
+        await videosSource.gather(
+          reader({
+            viewerBaseLanguages: ['ca'],
+            videoFilters: { orientation: 'portrait', minDurationSec: LONG_ENOUGH },
+          }),
+          { includeTrending: true },
+          6,
+        ),
+      );
+    expect(await read()).toEqual([...recent.slice(0, 4), stale, popular]);
+    await getDb().delete(postMedia).where(eq(postMedia.postId, stale));
+    await getDb()
+      .update(postMedia)
+      .set({ durationSec: LONG_ENOUGH - 1 })
+      .where(eq(postMedia.postId, recent[0]));
+    expect(await read()).toEqual([...recent.slice(1, 5), popular, old]);
+  });
+
   it('picks up a declared topic before there is any viewing history', async () => {
     const topic = 'test-video-reader-interest';
     const post = await seed('es', 2, 0, { topics: [topic] });
@@ -388,6 +461,56 @@ describe('the popular videos for a reader with no language', () => {
   // ran unbudgeted and, on a cold cache, into the pool's statement timeout: a 503 and an empty Clips (production, 2026-12-11).
   const anyone = (extra: Partial<FeedEngineContext> = {}) =>
     reader({ viewerBaseLanguages: [], ...extra });
+
+  it('keeps chronology and backs off only a timed-out blend, then resumes the full scan', async () => {
+    const recent = await seed('es', 1);
+    const seen = await seed('es', 2);
+    const ctx = anyone({ seenPostIds: [seen] });
+    budget.timedOutBudgets.add(1000);
+    const page = await videosSource.gather(ctx, { includeTrending: true }, 60);
+    expect(mine(page)).toEqual([recent]);
+    expect(budget.durations).toEqual([1000]);
+    budget.timedOutBudgets.clear();
+
+    // Other suites publish high-scoring videos concurrently. Test membership
+    // of our own rows in each window independently of the global top two.
+    const read = (reader: FeedEngineContext) =>
+      scanVideoSupplement(reader, 'engaged', (tx, window) =>
+        tx
+          .select({ id: posts.id })
+          .from(posts)
+          .where(and(window, inArray(posts.id, created))),
+      );
+    expect(await read(ctx)).toEqual([{ id: recent }]);
+    expect(await read(anyone({ videoFilters: { minDurationSec: LONG_ENOUGH + 5 } }))).toEqual([]);
+    expect(budget.durations).toEqual([1000, 250, 1000]);
+
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 11 * 60_000);
+    try {
+      expect(await read(ctx)).toEqual([{ id: recent }]);
+      expect(budget.durations.at(-1)).toBe(1000);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('narrows only the supplemental topic query and still respects exclusions', async () => {
+    const topic = 'video-affinity-after-timeout';
+    const ok = await seed('es', 1, 1, { topics: [topic] });
+    await seed('es', 2, 99, { topics: [topic], author: 'excluded' });
+    const ctx = anyone({
+      currentUserId: 'reader',
+      interestTags: [topic],
+      excludedAuthorIds: ['excluded'],
+    });
+    ctx.readerInterests = readerInterests('videos', ctx);
+    budget.timedOutBudgets.add(750);
+    expect(await videoAffinitySource.gather(ctx, {}, 10)).toEqual([]);
+    budget.timedOutBudgets.clear();
+    expect(mine(await videoAffinitySource.gather(ctx, {}, 10))).toEqual([ok]);
+    await videosSource.gather(ctx, { includeTrending: true }, 6);
+    expect(budget.durations).toEqual([750, 250, 1000]);
+  });
 
   it('runs the scan under the budget and keeps the engagement order', async () => {
     const quiet = await seed('es', 12, 800);

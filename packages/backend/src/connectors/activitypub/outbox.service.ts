@@ -1155,7 +1155,7 @@ export class OutboxSyncService {
         entry.kind === 'post'
           ? bridgeStatusUri(handle, entry.id)
           : repostActivityId(handle, entry.id);
-      const held = await findPostsByFederatedObjects(page.entries.map(objectUri));
+      const held = await findPostsByFederatedObjects(page.entries.map(objectUri), 'match');
       let lastOwnAt: Date | undefined;
       for (const entry of page.entries) {
         const uri = objectUri(entry);
@@ -1391,7 +1391,10 @@ export class OutboxSyncService {
   ): Promise<Map<string, PostRecord>> {
     // By activity id, or by upstream key: the same post stored from another
     // transport is this candidate too.
-    const matched = await findPostsByFederatedObjects(candidates.map((c) => c.activityId));
+    const matched = await findPostsByFederatedObjects(
+      candidates.map((c) => c.activityId),
+      'match',
+    );
     const ids = [...new Set([...matched.values()].map((post) => post.id))];
     const stored =
       ids.length > 0 ? await findPostRecords(inArray(posts.id, ids), { orderBy: CHRONO_DESC }) : [];
@@ -1576,7 +1579,7 @@ export class OutboxSyncService {
         : [];
     });
     if (racedActivityIds.length > 0) {
-      const racedPosts = await findPostsByFederatedObjects(racedActivityIds);
+      const racedPosts = await findPostsByFederatedObjects(racedActivityIds, 'match');
       await observeFederationImportReason(
         [...racedPosts.values()].map((post) => post.id),
         importReason,

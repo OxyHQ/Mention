@@ -888,16 +888,28 @@ async function resolveMentionDids(
  * our posts names our record's AT-URI, and this is where it becomes the post.
  * Our records are only looked up when one of the URIs is under our DIDs.
  */
+export function findStoredAtprotoPosts(
+  uris: readonly string[],
+): Promise<Map<string, FederatedObjectPost>>;
+export function findStoredAtprotoPosts(
+  uris: readonly string[],
+  projection: 'match',
+): Promise<Map<string, { id: string }>>;
 export async function findStoredAtprotoPosts(
   uris: readonly string[],
-): Promise<Map<string, FederatedObjectPost>> {
-  const found = await findPostsByFederatedObjects(uris);
+  projection: 'match' | 'full' = 'full',
+): Promise<Map<string, { id: string }>> {
+  const found: Map<string, { id: string }> =
+    projection === 'match'
+      ? await findPostsByFederatedObjects(uris, 'match')
+      : await findPostsByFederatedObjects(uris);
   const own = await ownBlueskyAccountsOrNone();
   const ours = uris.filter((uri) => !found.has(uri) && isOwnRecordUri(uri, own));
   if (ours.length === 0) return found;
   for (const [uri, post] of await findOwnRecordPosts(ours, POST_COLLECTION)) {
     // The record's own URI: a local post is never a transport copy to merge.
-    found.set(uri, { id: post.id, threadId: post.threadId, activityId: uri });
+    const local = { id: post.id, threadId: post.threadId, activityId: uri };
+    found.set(uri, local);
   }
   return found;
 }
@@ -1263,7 +1275,7 @@ async function importPostViewBatch(
     if (options.isDeleted?.(uri)) continue;
     offered.set(uri, { uri, did, view: view as AtprotoPostView });
   }
-  const seen = await findPostsByFederatedObjects([...offered.keys()]);
+  const seen = await findPostsByFederatedObjects([...offered.keys()], 'match');
 
   let candidates = [...offered.values()];
   // Whether nobody asked for one of the batch's posts: what its mentions answer to.
@@ -1368,7 +1380,7 @@ async function importPostViewBatch(
     candidates
       .filter(({ uri }) => {
         const stored = seen.get(uri);
-        return stored !== undefined && stored.activityId !== uri;
+        return stored?.viaKey === true;
       })
       .map(({ uri }) => uri),
   );
@@ -1506,6 +1518,7 @@ async function importReposts(
   if (reposts.length === 0) return;
   const stored = await findPostsByFederatedObjects(
     reposts.flatMap((repost) => [repost.uri, repost.subjectUri]),
+    'match',
   );
   for (const repost of reposts) {
     const originalPostId = stored.get(repost.subjectUri)?.id;

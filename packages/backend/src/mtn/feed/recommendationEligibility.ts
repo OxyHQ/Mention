@@ -1,7 +1,5 @@
+import { primaryBodies } from './recommendation/postEvidence';
 import { PostType } from '@mention/shared-types';
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import { getDb } from '../../db/postgres';
-import { postContentVariants } from '../../db/schema';
 import { loadPostRecords } from '../../db/posts/postRepository';
 import { authorVariants, resolveVariant } from '../../services/posts/postVariants';
 import type { CandidatePost } from './engine/types';
@@ -46,36 +44,35 @@ export function isStandaloneNumber(post: CandidatePost): boolean {
  * one indexed batch, then fully assemble those few candidates before deciding.
  * This rule never touches ingestion, profiles, or subscription timelines.
  */
-export async function standaloneNumberIds(candidates: CandidatePost[]): Promise<Set<string>> {
+export async function standaloneNumberIds(
+  candidates: CandidatePost[],
+  primary?: Promise<ReadonlyMap<string, string>>,
+): Promise<Set<string>> {
   const rejected = new Set(
     candidates
       .filter((post) => !post._unassembled && isStandaloneNumber(post))
       .map((post) => post.id),
   );
-  const shellIds = candidates
-    .filter(
-      (post) =>
-        post._unassembled &&
-        post.type === PostType.TEXT &&
-        !post.isReply &&
-        !post.threadId &&
-        !post.quoteOf &&
-        !post.parentPostId,
-    )
+  const shells = candidates.filter(
+    (post) =>
+      post._unassembled &&
+      post.type === PostType.TEXT &&
+      !post.isReply &&
+      !post.threadId &&
+      !post.quoteOf &&
+      !post.parentPostId &&
+      !post.boostOf &&
+      !post.hasLinks,
+  );
+  if (!shells.length) return rejected;
+  const bodies = await (primary ?? primaryBodies(shells));
+  // A truncated numeric prefix is only a hint. The complete post still
+  // decides, including alternate renditions, polls, attachments and media.
+  const ids = shells
+    .filter((post) => /^\d+$/.test(bodies.get(post.id)?.trim() ?? ''))
     .map((post) => post.id);
-  if (!shellIds.length) return rejected;
-  const rows = await getDb()
-    .select({ id: postContentVariants.postId })
-    .from(postContentVariants)
-    .where(
-      and(
-        inArray(postContentVariants.postId, shellIds),
-        eq(postContentVariants.position, 0),
-        sql`btrim(${postContentVariants.body}) ~ '^[0-9]+$'`,
-      ),
-    );
-  if (!rows.length) return rejected;
-  for (const post of await loadPostRecords(rows.map((row) => row.id)))
+  if (!ids.length) return rejected;
+  for (const post of await loadPostRecords(ids))
     if (isStandaloneNumber(post)) rejected.add(post.id);
   return rejected;
 }

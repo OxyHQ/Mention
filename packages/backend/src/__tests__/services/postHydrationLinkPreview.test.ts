@@ -419,6 +419,21 @@ describe('PostHydrationService — documents sourced from Clarity', () => {
       expect(hydrated.documents?.map((doc) => doc.title)).toEqual(['Remote title']);
     });
 
+    it('prefers the post’s own card to a URL-derived title, never another post’s card', async () => {
+      const fallback = {
+        ...resolvedPreview(POST_URL, 'Guess'),
+        description: undefined,
+        imageUrl: undefined,
+        status: 'failed',
+        evidence: { title: { source: 'url' } },
+      };
+      resolveDocuments.mockResolvedValue({ data: [{ status: 'failed', document: fallback }] });
+      findPostLinkPreviews.mockResolvedValueOnce(new Map([[POST_ID, [card]]]));
+      expect((await hydrate()).documents?.[0]?.title).toBe(card.title);
+      findPostLinkPreviews.mockResolvedValueOnce(new Map([['unrelated', [card]]]));
+      expect((await hydrate()).documents?.[0]?.title).toBe('Guess');
+    });
+
     it('never replaces a document Clarity has, and is not even read for it', async () => {
       mockDocuments({ [POST_URL]: resolvedPreview(POST_URL, 'Clarity title') });
       findPostLinkPreviews.mockResolvedValue(new Map([[POST_ID, [card]]]));

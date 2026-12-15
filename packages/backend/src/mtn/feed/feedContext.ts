@@ -120,7 +120,7 @@ export async function loadFeedPreferences(userId: string | undefined): Promise<{
  * but NOT empty languages: `requestLanguages` (`?lang=`, then `Accept-Language`)
  * is their only declaration and it is honored.
  *
- * `acceptedOutboundFollowUris` is an OPTIONAL in-flight read of the viewer's
+ * `outboundAuthors` is an OPTIONAL in-flight read of the viewer's
  * accepted outbound federated follows, threaded straight to
  * {@link mergeFederatedFollowIds}. A caller that needs the same set anyway (the
  * descriptor controller, which also intersects it for mutuals) passes it so the
@@ -134,7 +134,7 @@ export async function loadFeedPreferences(userId: string | undefined): Promise<{
 export async function loadViewerFeedContext(
   currentUserId: string | undefined,
   oxyClient: OxyClient | undefined,
-  acceptedOutboundFollowUris?: Promise<string[]>,
+  outboundAuthors?: Promise<ReadonlyMap<string, string>>,
   requestLanguages?: RequestLanguages,
   options: { activitySubscriptions?: boolean; personalization?: boolean } = {},
 ): Promise<FeedEngineContext> {
@@ -169,15 +169,8 @@ export async function loadViewerFeedContext(
         }
       }
       // Chained (not independent): the federated merge appends onto the Oxy list.
-      // `acceptedOutboundFollowUris`, when the caller passes it, is the SAME
-      // in-flight read the caller already needed for its own reasons, so the
-      // merge costs one `federated_actors` lookup instead of two statements.
       try {
-        followedCommunityIds = await mergeFederatedFollowIds(
-          currentUserId,
-          ids,
-          acceptedOutboundFollowUris,
-        );
+        followedCommunityIds = await mergeFederatedFollowIds(currentUserId, ids, outboundAuthors);
       } catch (error) {
         logger.warn('[feedContext] Failed to load federated following', error);
       }

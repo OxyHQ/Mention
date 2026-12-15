@@ -7,7 +7,7 @@
  * baseline classifier depends on the interface, not the implementation.
  */
 
-import { KEYWORD_TOPIC_RULES, isTopicSlug, type TopicSlug } from './taxonomy';
+import { POLITICAL_NAMES, KEYWORD_TOPIC_RULES, isTopicSlug, type TopicSlug } from './taxonomy';
 import { SUBTOPICS, topicLabelVariants, withParentTopics } from './topicHierarchy';
 import { ownText } from '../../quality/postShape';
 import { escapeRegExp } from '@oxy.so/utils/text';
@@ -51,6 +51,7 @@ export function withoutIncidentalScience(text: string): string {
 // JS \b treats accented letters as separators. Compile one Unicode matcher per topic.
 const WORD = String.raw`[\p{L}\p{M}\p{N}_]`;
 const children = SUBTOPICS.map((t) => ({ topic: t.slug, keywords: [t.en, t.es, ...t.terms] }));
+const figureTags = new Set(POLITICAL_NAMES.map((name) => name.replace(/[- ]/g, '')));
 const childrenByTag = new Map<string, TopicSlug>();
 // A short display label can stand alone or be a tag without being a prose keyword.
 const standaloneLabels = new Map<string, TopicSlug>();
@@ -110,6 +111,7 @@ export class RuleBasedTopicClassifier implements TopicClassifier {
     }
 
     for (const tag of input.hashtags ?? input.hashtagsNorm) {
+      if (figureTags.has(tag)) topics.push('politics');
       const child = childrenByTag.get(tag);
       if (child) topics.push(child);
     }
@@ -118,6 +120,11 @@ export class RuleBasedTopicClassifier implements TopicClassifier {
       ownText(input.text)
         .normalize('NFC')
         .replace(TENNIS_SHOES, ' ')
+        // A suit in a card game or a verb of precedence is not a surname.
+        .replace(
+          /\btrump[ -](?:cards?|suits?|tricks?)\b|\b(?:can|could|will|would|should|must|may|always|never)\s+trump\b/giu,
+          ' ',
+        )
         // A prescription alone is not a recipe. Preserve any other culinary evidence.
         .replace(/\brecetas? (?:médicas?|electrónicas?|de medicamentos|de farmacia)\b/giu, ' '),
     );

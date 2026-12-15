@@ -1,3 +1,4 @@
+import { createCache } from '../../../../utils/cache';
 import { LocalTtlCache } from '../../../../utils/localTtlCache';
 import { viewerLanguageFilter } from '../../feedLanguage';
 /**
@@ -22,7 +23,7 @@ import { viewerLanguageFilter } from '../../feedLanguage';
 
 import { MtnConfig } from '@mention/shared-types';
 import { and, eq, exists, sql, type SQL } from 'drizzle-orm';
-import { getDb, type DatabaseOrTransaction } from '../../../../db/postgres';
+import { getDb, type DatabaseOrTransaction, type Transaction } from '../../../../db/postgres';
 import { postMedia } from '../../../../db/schema/postContent';
 import { postEngagementRanks, posts } from '../../../../db/schema/posts';
 import {
@@ -96,13 +97,23 @@ function recentMedia(ctx: FeedEngineContext, limit: number) {
 // the post language of each of the newest 5000 media rows. Keep public
 // identifiers and base languages only. Preserve duplicate media slots
 // until after applying the viewer's seen set, just like the index scan.
-type VideoHint = { id: string | null; languages: string[] | null; translated: string[] | null };
+// Compact tuples keep the shared snapshot small. A null slot still counts
+// toward the scan limit, even when the join found no eligible public post.
+type VideoHint = [id: string | null, languages: string[]];
+const inventoryRetentionSeconds = 30 * 60;
+const sharedInventory = createCache({
+  name: 'VideoLanguageInventory',
+  ttlSeconds: inventoryRetentionSeconds,
+  staleAfterMs: 60_000,
+});
 const inventory = new LocalTtlCache<VideoHint[] | null>({
   maxEntries: 4,
   // A refresh can take seconds on a cold storage cache. Live SQL checks
-  // eligibility and the newest 128 rows even during a refresh.
+  // eligibility and the newest 128 rows even during a refresh. Keep
+  // hints across short idle periods on a given replica. An older post
+  // newly translated during a gap may wait for that refresh to appear.
   refreshAfterMs: 60_000,
-  ttlMs: 120_000,
+  ttlMs: 10 * 60_000,
   negativeTtlMs: 5000,
 });
 const overflow = 1000;
@@ -110,29 +121,46 @@ const overflow = 1000;
 async function recentInventory(ctx: FeedEngineContext) {
   const orientation = ctx.videoFilters?.orientation ?? MtnConfig.videosFeed.defaultOrientation;
   const minDurationSec = videoDurationFloor(ctx.videoFilters?.minDurationSec);
+  const key = JSON.stringify([orientation, minDurationSec]);
+  const load = async (): Promise<VideoHint[]> => {
+    const media = recentMedia(
+      { videoFilters: { orientation, minDurationSec } },
+      VIDEO_WINDOW_MEDIA_ROWS + overflow,
+    ).as('video_inventory');
+    const rows = await getDb()
+      .select({
+        id: posts.id,
+        languages: posts.classificationLanguages,
+        translated: posts.translatedLanguages,
+      })
+      .from(media)
+      .leftJoin(
+        posts,
+        and(eq(posts.id, media.postId), FeedQueryBuilder.videoPostConditions(), discoverySafeSql()),
+      )
+      .orderBy(sql`${media.createdAt} desc nulls last`, sql`${media.postId} desc nulls last`);
+
+    return rows.map(({ id, languages, translated }) => [
+      id,
+      [...(languages ?? []), ...(translated ?? [])],
+    ]);
+  };
   return inventory.getOrLoad(
-    JSON.stringify([orientation, minDurationSec]),
+    key,
     async () => {
-      const media = recentMedia(
-        { videoFilters: { orientation, minDurationSec } },
-        VIDEO_WINDOW_MEDIA_ROWS + overflow,
-      ).as('video_inventory');
-      return getDb()
-        .select({
-          id: posts.id,
-          languages: posts.classificationLanguages,
-          translated: posts.translatedLanguages,
-        })
-        .from(media)
-        .leftJoin(
-          posts,
-          and(
-            eq(posts.id, media.postId),
-            FeedQueryBuilder.videoPostConditions(),
-            discoverySafeSql(),
-          ),
-        )
-        .orderBy(sql`${media.createdAt} desc nulls last`, sql`${media.postId} desc nulls last`);
+      // Only the two standard windows can occupy Redis. No reader data or
+      // arbitrary duration keys. A cold replica can start from an older
+      // snapshot. A warm replica already serves stale locally, so its
+      // background refresh must wait for fresh data to avoid stacking TTLs.
+      if (minDurationSec !== videoDurationFloor() || !VIDEO_FEED_ORIENTATIONS.includes(orientation))
+        return load();
+      const sharedKey = `video:languages:v1:${key}`;
+      const options = {
+        ttlSecondsFor: (rows: VideoHint[]) => (rows.length ? inventoryRetentionSeconds : null),
+      };
+      return inventory.get(key)
+        ? sharedInventory.getOrComputeConfirmed(sharedKey, load, options)
+        : sharedInventory.getOrCompute(sharedKey, load, options);
     },
     (error) => {
       logger.debug('[videos] inventory unavailable', { error });
@@ -144,25 +172,23 @@ async function recentInventory(ctx: FeedEngineContext) {
 /** Only a lookup hint. Every caller still checks current publication,
  * sensitivity, language, exclusions and ranking time. Recheck the media
  * itself too: a once playable video can be removed or withheld. */
-export async function videoWindowHint(ctx: FeedEngineContext): Promise<SQL> {
+export async function videoWindowHint(
+  ctx: FeedEngineContext,
+): Promise<{ window: SQL; recheck?: SQL }> {
   const languages = viewerLanguageFilter(ctx.viewerBaseLanguages);
-  if (!languages) return newestVideoWindowSql(ctx);
+  if (!languages) return { window: newestVideoWindowSql(ctx) };
   const rows = await recentInventory(ctx);
-  if (!rows) return newestVideoWindowSql(ctx);
+  if (!rows) return { window: newestVideoWindowSql(ctx) };
   const seen = new Set(ctx.seenPostIds);
   const ids = new Set<string>();
   let slots = 0;
-  for (const row of rows) {
-    if (row.id && seen.has(row.id)) continue;
-    if (
-      row.id &&
-      languages.some((lang) => row.languages?.includes(lang) || row.translated?.includes(lang))
-    )
-      ids.add(row.id);
+  for (const [id, readable] of rows) {
+    if (id && seen.has(id)) continue;
+    if (id && languages.some((lang) => readable.includes(lang))) ids.add(id);
     if (++slots === VIDEO_WINDOW_MEDIA_ROWS) break;
   }
   if (slots < VIDEO_WINDOW_MEDIA_ROWS && rows.length === VIDEO_WINDOW_MEDIA_ROWS + overflow)
-    return newestVideoWindowSql(ctx);
+    return { window: newestVideoWindowSql(ctx) };
   // Refresh the leading edge for new uploads, language changes and
   // translations. A sparse reader can still use the full chronological scan.
   const head = recentMedia(ctx, 128).as('fresh_videos');
@@ -172,10 +198,41 @@ export async function videoWindowHint(ctx: FeedEngineContext): Promise<SQL> {
     .where(
       and(eq(postMedia.postId, posts.id), FeedQueryBuilder.videoMediaConditions(ctx.videoFilters)),
     );
-  return and(
-    sql`${posts.id} = any(array(select ${head.postId} from ${head}) || ${sql.param([...ids])}::text[])`,
-    exists(current),
-  ) as SQL;
+  return {
+    window: sql`${posts.id} = any(array(select ${head.postId} from ${head}) || ${sql.param([...ids])}::text[])`,
+    recheck: exists(current),
+  };
+}
+
+/**
+ * Without a language hint both optional blends read 5,000 posts, sometimes
+ * repeatedly on one page. After a timeout, rank a smaller recent sample on
+ * subsequent requests. Never narrow the main chronological scan or the
+ * language-specific pool. No retry on the request that paid the full cost.
+ */
+export async function scanVideoSupplement<T>(
+  ctx: FeedEngineContext,
+  lane: 'engaged' | 'affinity',
+  read: (tx: Transaction, window: SQL) => Promise<T>,
+): Promise<T> {
+  const budgetMs = lane === 'engaged' ? 1000 : 750;
+  if (viewerLanguageFilter(ctx.viewerBaseLanguages)) {
+    const { window, recheck } = await videoWindowHint(ctx);
+    return withStatementTimeout(budgetMs, (tx) => read(tx, and(window, recheck) as SQL));
+  }
+
+  const orientation = ctx.videoFilters?.orientation ?? MtnConfig.videosFeed.defaultOrientation;
+  const duration = videoDurationFloor(ctx.videoFilters?.minDurationSec);
+  const key = `supplement:${lane}:${orientation}:${duration}`;
+  const reduced = (slowScans.get(key) ?? 0) > Date.now();
+  const window = newestVideoWindowSql(ctx, reduced ? 500 : VIDEO_WINDOW_MEDIA_ROWS);
+  try {
+    return await withStatementTimeout(reduced ? 250 : budgetMs, (tx) => read(tx, window));
+  } catch (error) {
+    // A reduced scan cannot postpone the next full probe indefinitely.
+    if (!reduced && isStatementTimeout(error)) rememberSlowScan(key);
+    throw error;
+  }
 }
 
 /** A read-only transaction whose statements all see the snapshot of its first. */

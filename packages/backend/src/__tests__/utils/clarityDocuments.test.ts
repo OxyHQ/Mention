@@ -6,8 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * call, and results that answer by position with the URL echoed canonicalised.
  */
 
-const { resolve, cacheEntries } = vi.hoisted(() => ({
+const { resolve, cacheEntries, cacheWrite } = vi.hoisted(() => ({
   resolve: vi.fn(),
+  cacheWrite: vi.fn(),
   cacheEntries: new Map<string, unknown>(),
 }));
 
@@ -15,7 +16,11 @@ const { resolve, cacheEntries } = vi.hoisted(() => ({
 vi.mock('../../utils/cache', () => ({
   createCache: () => ({
     getMany: async (keys: string[]) => keys.map((key) => cacheEntries.get(key)),
-    setMany: async (entries: Iterable<readonly [string, unknown]>) => {
+    setMany: async (
+      entries: Iterable<readonly [string, unknown]>,
+      options?: { ttlSeconds: number },
+    ) => {
+      cacheWrite(options);
       for (const [key, value] of entries) cacheEntries.set(key, value);
     },
   }),
@@ -58,6 +63,7 @@ describe('resolveClarityDocuments', () => {
   beforeEach(() => {
     resolve.mockReset();
     cacheEntries.clear();
+    cacheWrite.mockClear();
   });
 
   it('shares overlapping reads without sharing unrelated results or waits', async () => {
@@ -107,6 +113,47 @@ describe('resolveClarityDocuments', () => {
     expect(resolve).not.toHaveBeenCalled();
     expect(result.documents.size).toBe(0);
     expect(result.pending.size).toBe(0);
+  });
+
+  it('briefly shares confirmed failures, including URL titles, and lets the composer refresh', async () => {
+    const gone = 'https://example.com/42';
+    const refused = 'https://example.com/article-title';
+    const title = { ...document(refused), status: 'failed' };
+    resolve.mockResolvedValueOnce({
+      data: [
+        { url: gone, status: 'removed', error: { code: 'http_gone', retryable: false } },
+        {
+          url: refused,
+          status: 'failed',
+          document: title,
+          error: { code: 'fetch_failed', retryable: false },
+        },
+      ],
+    });
+    await resolveClarityDocuments([gone, refused]);
+    expect(cacheWrite).toHaveBeenCalledWith({ ttlSeconds: 60 });
+    const again = await resolveClarityDocuments([refused, gone], { visible: true });
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect([...again.documents]).toEqual([[refused, title]]);
+    expect(again.pending.size).toBe(0);
+    answerEveryUrl();
+    const refreshed = await resolveClarityDocuments([gone, refused], { waitMs: 500 });
+    expect(refreshed.documents.size).toBe(2);
+    expect(refreshed.documents.get(refused)?.status).toBe('indexed');
+  });
+
+  it('rechecks retryable and unconfirmed failures on the next read', async () => {
+    const urls = ['https://example.com/timeout', 'https://example.com/uncertain'];
+    resolve.mockResolvedValueOnce({
+      data: [
+        { url: urls[0], status: 'failed', error: { code: 'fetch_unavailable', retryable: true } },
+        { url: urls[1], status: 'failed' },
+      ],
+    });
+    await resolveClarityDocuments(urls);
+    expect(cacheWrite).not.toHaveBeenCalled();
+    answerEveryUrl();
+    expect((await resolveClarityDocuments(urls)).documents.size).toBe(2);
   });
 
   it('never sends Clarity more than its per-call cap', async () => {
