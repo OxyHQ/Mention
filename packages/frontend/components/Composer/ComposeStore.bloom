@@ -144,7 +144,6 @@ public final class ComposeStore {
   public func addLanguage(_ tag: String) { variants = variants.adding(tag) }
   public func removeLanguage(_ tag: String) { variants = variants.removing(tag) }
   public func renameLanguage(_ from: String, _ to: String) { variants = variants.renaming(from, to) }
-  public func setPrimaryLanguage(_ tag: String) { variants = variants.settingPrimary(tag) }
   public func setVariantText(_ id: String, _ text: String) { variants = variants.settingText(variants.activeTag, id, text) }
   public func setVariantAlt(_ id: String, _ mediaId: String, _ alt: String) { variants = variants.settingAlt(variants.activeTag, id, mediaId, alt) }
   public func setVariantArticle(_ id: String, _ article: ComposeArticle?) { variants = variants.settingArticle(variants.activeTag, id, article) }
@@ -159,8 +158,14 @@ public final class ComposeStore {
     variants = variants.appendingMedia(variants.activeTag, id, picked)
   }
 
-  /// A secondary language made the main one (`promoteToPrimary`): each box's own content becomes the promoted rendition's.
-  public func makeMainLanguage(_ tag: String) {
+  /// A correction re-labels the original. An existing version with work in it
+  /// trades places with the original, preserving both versions in every box.
+  public func setPrimaryLanguage(_ raw: String) {
+    guard let tag = composeCanonicalTag(raw) else { return }
+    if !variants.variantTags.contains(tag) {
+      variants = variants.settingPrimary(tag)
+      return
+    }
     var old: [String: ComposePrimary] = [:]
     for b in boxes { old[b.id] = ComposePrimary(text: b.text, media: b.media, article: b.article) }
     let (next, primary) = composePromote(variants, tag, old)

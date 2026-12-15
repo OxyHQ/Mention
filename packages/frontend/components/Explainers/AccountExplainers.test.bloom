@@ -55,6 +55,25 @@ test("each mark opens its own explainer at the first step; only the seal carries
   )
 }
 
+@MainActor
+func switchFromNetworkToTrust() -> [String] {
+  let e = AccountExplainers()
+  e.explainNetwork()
+  e.forward()
+  e.dismiss()
+  e.explainTrust(score: 82.0)
+  let opened = explainerState(e)
+  e.forward()
+  e.forward()
+  e.back()
+  e.back()
+  return [opened, explainerState(e)]
+}
+
+test("the first seal press after dismissing Fediverse opens Trust and Back retains the score") {
+  #expect(await switchFromNetworkToTrust() == ["trust 0 open requested 82", "trust 0 open requested 82"])
+}
+
 test("forward steps through the three steps and closes on the last; back on the first closes; closing keeps what it drew") {
   #expect(
     await steppingThrough() == [

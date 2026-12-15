@@ -49,7 +49,7 @@ The interface is built with [**Bloom**](https://github.com/OxyHQ/Bloom).
 
 ## Quick start
 
-You need [Bun](https://bun.sh) 1.4.5, Node.js 24.21.0 for the test runners, and Docker with Compose for the local data plane. The app needs the `bloom` command (see [`packages/frontend`](./packages/frontend)).
+You need [Bun](https://bun.sh) 1.4.5, Node.js 24.21.0 for the test runners, and Docker with Compose for the local data plane. The [frontend](./packages/frontend) installs its published Bloom compiler and UI with Bun.
 
 ```bash
 bun install --frozen-lockfile
@@ -68,7 +68,9 @@ bun run dev:mcp:http     # MCP over streamable HTTP, as production runs it
 Run the app from the frontend workspace:
 
 ```bash
-cd packages/frontend && bloom dev
+cd packages/frontend
+bun install --cwd toolchain --frozen-lockfile --ignore-scripts
+bun run bloom dev web
 ```
 
 <details>
