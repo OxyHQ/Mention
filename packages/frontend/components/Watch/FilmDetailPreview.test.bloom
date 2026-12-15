@@ -9,3 +9,10 @@ test("the catalog detail preview is opt-in and never catches a playback link") {
   #expect(filmDetailAddress(filmAddress("pendatang")) == "/watch/pendatang?mode=details")
   #expect(filmAddress("pendatang") == "/watch/pendatang")
 }
+
+test("a reply's time opens the regular film player at that time, including the start") {
+  #expect(filmPlayAddress("pendatang", from: 192.8) == "/watch/pendatang?t=192")
+  #expect(filmStartTime(192) == 192)
+  #expect(filmStartTime(0) > 0 && filmStartTime(0) < 0.01)
+  #expect(filmStartTime(none) == 0)
+}

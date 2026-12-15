@@ -21,7 +21,12 @@ struct WatchVideo: View {
   var body: some View {
     // A catalog film's page: its address is its slug, never shaped like a post id (`isFilmSlug`).
     if isFilmSlug(id) {
-      FilmScreen(slug: id, showDetails: filmDetailsRequested(mode, time: t), onPlace: { path in push(href: path) })
+      FilmScreen(
+        slug: id,
+        showDetails: filmDetailsRequested(mode, time: t),
+        startAt: t,
+        onPlace: { path in push(href: path) },
+      )
     } else {
       WatchVideoScreen(
         id: id,

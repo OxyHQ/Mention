@@ -14,6 +14,7 @@ import Profile
 public struct FilmScreen: View {
   let slug: String
   var showDetails: Bool = false
+  var startAt: Int? = none
   /// An address the page links to inside the app.
   var onPlace: (String) -> Void = { _ in }
 
@@ -29,18 +30,35 @@ public struct FilmScreen: View {
   @State private var revealed: String? = none
   /// The About sheet is open.
   @State private var about: Bool = false
+  @State private var repliesOpen = false
   /// The film this visit counted a play of (`recordFilmArtwork`), once.
   @State private var played: String? = none
 
-  func load() async {
-    read = none
-    let result = await readFilm(client, slug, language: locale.identifier)
-    if case .film(let film) = result { state.begin(film.id, at: 0) }
-    read = result
-    post = none
-    if case .film(let film) = result { post = (await postByID(client, film.id))?.post }
+  // The preview must not display artwork in place of an age or content warning.
+  func showFeature(_ film: CatalogFilmDetail) -> Bool {
+    showDetails && film.sensitiveContent != true && filmVideoSource(film) != none
   }
 
+  // A feature has no player. Merely reading it must not reset a docked video.
+  func beginPlayback(_ film: CatalogFilmDetail) {
+    if showFeature(film) || filmVideoSource(film) == none { return }
+    state.begin(film.id, at: filmStartTime(startAt))
+  }
+
+  func load() async {
+    let requested = slug
+    read = none
+    post = none
+    repliesOpen = false
+    let result = await readFilm(client, requested, language: locale.identifier)
+    if requested != slug { return }
+    if case .film(let film) = result { beginPlayback(film) }
+    read = result
+    if case .film(let film) = result {
+      let item = await postByID(client, film.id)
+      if requested == slug { post = item?.post }
+    }
+  }
 
   func head() -> DocumentHead {
     guard let current = read else { return DocumentHead() }
@@ -110,9 +128,38 @@ public struct FilmScreen: View {
     return none
   }
 
-  // The preview must not display artwork in place of an age or content warning.
-  func showFeature(_ film: CatalogFilmDetail) -> Bool {
-    showDetails && film.sensitiveContent != true && filmVideoSource(film) != none
+  func featureActions() -> View {
+    WatchActionsRow(scrolls: false) {
+      if let shown = post {
+        PostActionsBar(
+          post: shown,
+          onReply: { repliesOpen = !repliesOpen },
+          browsesReplies: true,
+          feedDescriptor: "watch",
+        )
+        .grow()
+      }
+    }
+    .testID("film-detail-actions")
+  }
+
+  func comments(_ shown: HydratedPost, _ film: CatalogFilmDetail, inline: Bool) -> View {
+    VideoComments(
+      post: shown,
+      count: postReplyCount(shown),
+      onOpen: { id in onPlace("/p/\(id)") },
+      onLink: onPlace,
+      inline: inline,
+      onTime: { seconds in
+        if inline {
+          state.seek(shown.id, to: seconds)
+        } else {
+          repliesOpen = false
+          onPlace(filmPlayAddress(film.slug, from: seconds))
+        }
+      },
+      duration: film.video.durationSec ?? 0,
+    )
   }
 
   var body: some View {
@@ -137,26 +184,21 @@ public struct FilmScreen: View {
           case .film(let film):
             VStack(alignment: .leading, spacing: .lg) {
               if showFeature(film) {
-                FilmDetailPreview(film: catalogFilm(film), credit: creditLine(film), onAbout: { about = true }, onPlace: onPlace)
+                FilmDetailPreview(
+                  film: catalogFilm(film),
+                  credit: creditLine(film),
+                  actions: featureActions(),
+                  onAbout: { about = true },
+                  onPlace: onPlace,
+                )
               } else {
                 details(film)
-              }
-              // The post's own action bar (like, reply, repost and quote, send, share, save, with their counts), the one every post has.
-              // In the watch page's own row (`WatchActionsRow`), as a video's actions are, on the column's inset.
-              if let shown = post {
-                WatchActionsRow(scrolls: false) { PostActionsBar(post: shown, onReply: { if !postRequireSession() { return } }, feedDescriptor: "watch").grow() }
-              }
-              // Its replies, as a video's on its watch page: the reply composer first for a signed-in reader.
-              if let shown = post {
-                VideoComments(
-                  post: shown,
-                  count: postReplyCount(shown),
-                  onOpen: { id in onPlace("/p/\(id)") },
-                  onLink: onPlace,
-                  inline: true,
-                  onTime: { seconds in state.seek(shown.id, to: seconds) },
-                  duration: film.video.durationSec ?? 0,
-                )
+                if let shown = post {
+                  WatchActionsRow(scrolls: false) {
+                    PostActionsBar(post: shown, onReply: { if !postRequireSession() { return } }, feedDescriptor: "watch").grow()
+                  }
+                  comments(shown, film, inline: true)
+                }
               }
             }
             .padding(.top, showFeature(film) ? .none : .lg)
@@ -205,12 +247,36 @@ public struct FilmScreen: View {
         .titleReveal(.onScroll)
         .headingLevel(2),
     )
+    .sheet(
+      repliesOpen && showDetails,
+      {
+        BottomSheet {
+          if let shown = post, let film = shownFilm() {
+            comments(shown, film, inline: false)
+          }
+        }
+        .presentationDetents([.fraction(0.7), .large])
+        .scrollable(false)
+        .label(String(localized: "videos.replies", defaultValue: "Replies"))
+      },
+      { beside: true, onDismiss: { repliesOpen = false } },
+    )
+    .onChange(of: "\(showDetails)|\(startAt ?? -1)") { before, now in
+      repliesOpen = false
+      if let film = shownFilm(), film.slug == slug { beginPlayback(film) }
+    }
     .documentTitle(head().title)
     .documentMeta("description", head().description)
     .documentMeta("robots", head().robots)
     .documentLink("canonical", head().canonical)
     .task(id: "\(slug)|\(locale.identifier)") { await load() }
   }
+}
+
+/// A link to 0:00 seeks even a docked player. Zero itself means no seek in Bloom.
+public func filmStartTime(_ time: Int?) -> Double {
+  guard let seconds = time else { return 0 }
+  return max(0.001, Double(seconds))
 }
 
 /// A subtitle source's credit: the languages it gives, its credit text and where it is published.
