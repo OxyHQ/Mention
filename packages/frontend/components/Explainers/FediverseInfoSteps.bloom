@@ -15,6 +15,15 @@ let FEDIVERSE_INFO_STEPS: [(String, String)] = [
 /// A progress dot (`w-2 h-2`).
 let EXPLAINER_DOT = 8.0
 
+/// All account marks use the same title and reserve the same toolbar for progress and navigation.
+struct ExplainerHeading: View {
+  let key: String
+
+  var body: some View {
+    Text(String(localized: key)).font(.title1).weight(.bold).textAlign(.center).headingLevel(2)
+  }
+}
+
 /// The dots of where the reader is (`w-2 h-2 rounded-full`, `bg-primary` on the step in front, `bg-border` on the others), 8
 /// apart and 16 above and under them.
 struct ExplainerDots: View {
@@ -70,21 +79,24 @@ public struct FediverseInfoSteps: View {
 
   public var body: some View {
     let keys = FEDIVERSE_INFO_STEPS[step]
-    VStack(spacing: .none) {
-      VStack(spacing: .lg) {
-        art()
-        Text(String(localized: keys.0)).font(.xl).leading("28px").weight(.bold).textAlign(.center)
-        Text(String(localized: keys.1)).font("16").leading("24px").foregroundStyle(.muted).textAlign(.center)
-      }
-      .align(.center)
-      .padding(.vertical, .lg)
-      ExplainerDots(count: FEDIVERSE_INFO_STEPS.count, step: step)
-      // The secondary takes only its label's width and gives way first; the primary, with the longest label, takes the rest.
-      HStack(spacing: .md) {
-        Button(secondaryLabel()).style(.plain).tint(.neutral).size(.large).shrink(.normal).onPress { onSecondary() }
-        Button(primaryLabel()).style(.solid).tint(.accent).size(.large).grow().onPress { onPrimary() }
-      }
-      .align(.center)
+    let page = VStack(spacing: .lg) {
+      art()
+      ExplainerHeading(key: keys.0)
+      Text(String(localized: keys.1)).font("16").leading("24px").foregroundStyle(.muted).textAlign(.center)
     }
+    .align(.center)
+    .padding(.vertical, .lg)
+    .frame(width: .full)
+    page.bottomToolbar(
+      VStack(spacing: .none) {
+        ExplainerDots(count: FEDIVERSE_INFO_STEPS.count, step: step)
+        HStack(spacing: .md) {
+          Button(secondaryLabel()).style(.plain).tint(.neutral).size(.large).shrink(.normal).onPress { onSecondary() }
+          Button(primaryLabel()).style(.solid).tint(.accent).size(.large).grow().onPress { onPrimary() }
+        }
+        .align(.center)
+      },
+      { foot: "bleed" },
+    )
   }
 }

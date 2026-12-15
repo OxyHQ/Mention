@@ -52,6 +52,11 @@ public struct ComposeVariants: Equatable {
   /// The author declared the post's languages (`hasDeclaredLanguages`): the only case `content.variants` is sent.
   public var declared: Bool { primaryChosen || !variantTags.isEmpty }
 
+  /// A version can contain work in any box, including an article, ALT text or its own files.
+  public func hasContent(_ tag: String) -> Bool {
+    entries[tag]?.values.contains(where: { composeVariantHasContent($0) }) ?? false
+  }
+
   /// Any non-primary language holds work worth keeping (`hasVariantWork`).
   public var hasWork: Bool { entries.values.contains(where: { items in items.values.contains(where: { composeVariantHasContent($0) }) }) }
 
@@ -102,11 +107,12 @@ public struct ComposeVariants: Equatable {
     return next
   }
 
-  /// The primary chosen (`set-primary-language`): choosing the language it opened on is the declaration itself.
+  /// Correcting the original language keeps the boxes untouched. An empty version
+  /// under the chosen tag is redundant. Written versions need the two-way swap in composePromote.
   public func settingPrimary(_ raw: String) -> ComposeVariants {
-    guard let tag = composeCanonicalTag(raw), !variantTags.contains(tag) else { return self }
-    var next = self
-    if activeTag == primaryTag { next.activeTag = tag }
+    guard let tag = composeCanonicalTag(raw), !hasContent(tag) else { return self }
+    var next = removing(tag)
+    next.activeTag = tag
     next.primaryTag = tag
     next.primaryChosen = true
     return next
@@ -260,6 +266,7 @@ func composeAltMap(_ media: [ComposeMedia]) -> [String: String] {
 /// state takes is returned beside the new buffer. The same buffer back when `tag` is not a secondary language.
 public func composePromote(_ state: ComposeVariants, _ raw: String, _ oldPrimaryByItem: [String: ComposePrimary]) -> (ComposeVariants, [String: ComposePrimary]) {
   guard let promotedTag = composeCanonicalTag(raw), state.variantTags.contains(promotedTag) else { return (state, [:]) }
+  if !state.hasContent(promotedTag) { return (state.settingPrimary(promotedTag), [:]) }
   let oldTag = state.primaryTag
   let promotedEntries = state.entries[promotedTag] ?? [:]
   var primaryByItem: [String: ComposePrimary] = [:]
@@ -267,7 +274,9 @@ public func composePromote(_ state: ComposeVariants, _ raw: String, _ oldPrimary
   for (itemId, variant) in promotedEntries {
     guard let old = oldPrimaryByItem[itemId], composeVariantHasContent(variant) else { continue }
     primaryByItem[itemId] = ComposePrimary(
-      text: variant.text,
+      // A version can have only a localized article, file or ALT description.
+      // Keep the original body visible until the author writes one for that version.
+      text: variant.text.trimmed().isEmpty ? old.text : variant.text,
       media: variant.ownMedia ?? composeLocalizedMedia(old.media, variant.alt),
       article: variant.article ?? old.article,
     )

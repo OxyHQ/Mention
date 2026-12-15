@@ -115,6 +115,7 @@ private struct AppStack: View {
       // The web bar's destinations, each the place it names here; Profile is the reader's own `/@<handle>`.
       tabs: mentionBarTabs { id in mentionPlace(id, me: session.profile?.username ?? "") },
       // The sidebar's other places (Explore, Watch, Saved…): pressed again while held under the screen in front, each comes back as it was.
+      related: mentionRelatedRoutes(),
       destinations: mentionDestinations(me: session.profile?.username),
       // The web bar's FAB: compose, or the screen in front's own action (Saved's New folder).
       action: MentionComposeFAB(onCompose: onCompose),

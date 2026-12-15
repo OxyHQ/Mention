@@ -604,10 +604,8 @@ struct FeedDetailPage: View {
       TopToolbar(headerTitle(shown))
         .presentation(.floating)
         .toolbar(
-          HStack(alignment: .center, spacing: .xs) {
-            FeedSubscribeButton(subscribed: shown.isLiked, busy: subscribing, onPress: { toggleSubscribe() })
-            pinButton()
-          },
+          FeedSubscribeButton(subscribed: shown.isLiked, busy: subscribing, onPress: { toggleSubscribe() }),
+          pinButton(),
         )
         .inPage(),
     )

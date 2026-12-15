@@ -228,12 +228,10 @@ public struct ProfileHeaderControls: View {
       }
       .wrap()
       .justify(.end)
-    } else {
-      HStack(alignment: .center, spacing: .sm) {
-        if hasAccount, let shown = account { ProfileViewerControls(user: shown) }
-        if let more = moreMenu { more }
-      }
-      .wrap()
+    } else if hasAccount, let shown = account {
+      ProfileViewerControls(user: shown, moreMenu: moreMenu)
+    } else if let more = moreMenu {
+      HStack { more }
       .justify(.end)
     }
   }
