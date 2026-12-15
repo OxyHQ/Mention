@@ -245,12 +245,16 @@ jobs:
           bash scripts/check-ship-copy.sh
           node --test scripts/test-ship.mjs
       # `bun run check` locally runs doctor:oxy, doctor:i18n, lint and these
-      # three, in this job's order, then `test` (the tests and backend-test jobs).
+      # three, in this job's order, then `test`. CI splits `typecheck` and `test`
+      # by what each part needs: `typecheck:packages` here, `test:packages` in the
+      # tests and backend-test jobs, and `typecheck:frontend` / `test:frontend`
+      # (the Bloom app's `bloom check` and `bloom test`) in web-first-load, the
+      # one job with the frontend toolchain and the sibling repositories.
       - name: Verify workspace, build and typecheck
         run: |
           bun run check:workspace
           bun run build
-          bun run typecheck
+          bun run typecheck:packages
       # The published contracts and SDK: what gates their npm release, which
       # runs no tests of its own. After `build`, which builds the contracts the
       # SDK imports.
@@ -805,14 +809,20 @@ jobs:
           rustup toolchain install "$ALLO_ENGINE_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
           RUSTUP_TOOLCHAIN="$ALLO_ENGINE_TOOLCHAIN" ./scripts/build-wasm.sh
           test -s bloom/bindings/AlloEngineWeb/web/allo_engine_wasm.js
-      - name: Check the app for the web
+      # The app's part of `bun run typecheck` and `bun run test` (scripts/check-bloom-against-origin.sh), run in place: this
+      # job has already laid out the tree and installed the frontend toolchain, so the script fetches and installs nothing.
+      - name: Check the app for the web (typecheck:frontend)
         if: steps.scope.outputs.run == 'true'
-        working-directory: Mention/.worktrees/app/packages/frontend
-        run: bun run bloom check --platform web
-      - name: Test the app
+        working-directory: Mention/.worktrees/app
+        env:
+          BLOOM_CHECK_IN_PLACE: '1'
+        run: bun run typecheck:frontend
+      - name: Test the app (test:frontend)
         if: steps.scope.outputs.run == 'true'
-        working-directory: Mention/.worktrees/app/packages/frontend
-        run: bun run bloom test
+        working-directory: Mention/.worktrees/app
+        env:
+          BLOOM_CHECK_IN_PLACE: '1'
+        run: bun run test:frontend
       # deploy/web/build.sh ends with check-first-load.mjs: a first load over its budget fails here.
       - name: Build the web app within its first-load budgets
         if: steps.scope.outputs.run == 'true'
