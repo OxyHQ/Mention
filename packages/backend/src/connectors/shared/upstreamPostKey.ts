@@ -1,5 +1,5 @@
 import { qualified } from '@oxy.so/db';
-import { eq, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { eq, or, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { postSourceKeys } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
@@ -99,30 +99,41 @@ export interface FederatedObjectPost {
   activityId: string | null;
 }
 
-/**
- * The stored post for each of `objectUris`, by its activity id or its upstream
- * key — the batch form of {@link postMatchesFederatedObjectSql}. A URI with no
- * stored post is absent from the map. Only unresolved keys need a second read.
- */
+// A match by key may be a different transport's copy. Consumers that
+// need only identity can read its id directly from the foreign key.
+interface FederatedObjectMatch {
+  id: string;
+  viaKey: boolean;
+}
+
+export function findPostsByFederatedObjects(
+  objectUris: readonly string[],
+  projection: 'match',
+): Promise<Map<string, FederatedObjectMatch>>;
+export function findPostsByFederatedObjects(
+  objectUris: readonly string[],
+): Promise<Map<string, FederatedObjectPost>>;
+/** Direct activity ids take precedence. Only missing aliases need a second scan.
+ * Bind the batch as one array so SQL size stays constant for large imports. */
 export async function findPostsByFederatedObjects(
   objectUris: readonly string[],
-): Promise<Map<string, FederatedObjectPost>> {
-  const found = new Map<string, FederatedObjectPost>();
-  const uris = [...new Set(objectUris.filter((uri) => uri.length > 0))];
-  if (uris.length === 0) return found;
-  // The direct id wins even when a bridge and a native transport both
-  // have rows. Do not join back to the key table for an exact match.
-  const columns = {
-    id: posts.id,
-    threadId: posts.threadId,
-    activityId: posts.federationActivityId,
-  };
+  projection: 'match' | 'full' = 'full',
+): Promise<Map<string, FederatedObjectPost | FederatedObjectMatch>> {
+  const found = new Map<string, FederatedObjectPost | FederatedObjectMatch>();
+  const uris = [...new Set(objectUris.filter(Boolean))];
+  if (!uris.length) return found;
+  const columns = { id: posts.id, activityId: posts.federationActivityId };
+  const full = { ...columns, threadId: posts.threadId };
   const db = getDb();
-  const direct = await db
-    .select(columns)
-    .from(posts)
-    .where(inArray(posts.federationActivityId, uris));
-  const byUri = new Map(direct.map((row) => [row.activityId, row]));
+  const byUri = new Map<string, FederatedObjectPost | FederatedObjectMatch>();
+  const targets = sql`${posts.federationActivityId} = any(${sql.param(uris)}::text[])`;
+  if (projection === 'match') {
+    for (const { id, activityId } of await db.select(columns).from(posts).where(targets))
+      if (activityId) byUri.set(activityId, { id, viaKey: false });
+  } else {
+    for (const row of await db.select(full).from(posts).where(targets))
+      if (row.activityId) byUri.set(row.activityId, row);
+  }
   const unresolved = new Map<string, string[]>();
   for (const uri of uris) {
     if (byUri.has(uri)) continue;
@@ -133,13 +144,25 @@ export async function findPostsByFederatedObjects(
     else unresolved.set(key, [uri]);
   }
   if (unresolved.size) {
-    const matches = await db
-      .select({ ...columns, sourceKey: postSourceKeys.sourceKey })
-      .from(postSourceKeys)
-      .innerJoin(posts, eq(posts.id, postSourceKeys.postId))
-      .where(inArray(postSourceKeys.sourceKey, [...unresolved.keys()]));
-    for (const { sourceKey, ...post } of matches) {
+    const keys = sql`${postSourceKeys.sourceKey} = any(${sql.param([...unresolved.keys()])}::text[])`;
+    // A NULL post_id is an outstanding claim. Filled keys reference a
+    // stored post and cascade on deletion, so the join is only for metadata.
+    const add = (sourceKey: string, post: FederatedObjectPost | FederatedObjectMatch) => {
       for (const uri of unresolved.get(sourceKey) ?? []) byUri.set(uri, post);
+    };
+    if (projection === 'match') {
+      const matches = await db
+        .select({ id: postSourceKeys.postId, sourceKey: postSourceKeys.sourceKey })
+        .from(postSourceKeys)
+        .where(keys);
+      for (const { sourceKey, id } of matches) if (id) add(sourceKey, { id, viaKey: true });
+    } else {
+      const matches = await db
+        .select({ ...full, sourceKey: postSourceKeys.sourceKey })
+        .from(postSourceKeys)
+        .innerJoin(posts, eq(posts.id, postSourceKeys.postId))
+        .where(keys);
+      for (const { sourceKey, ...post } of matches) add(sourceKey, post);
     }
   }
   // Preserve the caller's order, independent of the two index scans.

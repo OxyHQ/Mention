@@ -24,6 +24,22 @@ const budget = vi.hoisted(() => ({
   durations: [] as number[],
 }));
 
+const inventoryRead = vi.hoisted(() => vi.fn());
+vi.mock('../../utils/cache', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../utils/cache')>();
+  return {
+    ...actual,
+    createCache: (config: Parameters<typeof actual.createCache>[0]) => {
+      const cache = actual.createCache(config);
+      if (config.name === 'VideoLanguageInventory') {
+        inventoryRead.mockImplementation(cache.getOrCompute.bind(cache));
+        return { ...cache, getOrCompute: inventoryRead };
+      }
+      return cache;
+    },
+  };
+});
+
 vi.mock('../../utils/withStatementTimeout', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/withStatementTimeout')>();
   return {
@@ -65,6 +81,7 @@ import {
 } from '../../mtn/feed/engine/sources/discoverySources';
 import {
   forgetSlowVideoScans,
+  videoWindowHint,
   scanChronologicalVideos,
   scanPopularVideos,
   scanVideoSupplement,
@@ -165,6 +182,32 @@ afterAll(async () => {
 describe('which videos scan runs', () => {
   const rows = (count: number) => Array.from({ length: count }, (_, index) => index);
   const timeout = () => Promise.reject(Object.assign(new Error('canceled'), { code: '57014' }));
+
+  it('reuses public language hints across readers but never shares arbitrary duration keys', async () => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() - 3600_000);
+    const db = getDb();
+    const select = vi.spyOn(db, 'select');
+    try {
+      inventoryRead.mockClear();
+      inventoryRead.mockResolvedValueOnce([
+        ['video-es', ['es']],
+        ['video-en', ['en']],
+        [null, []],
+      ]);
+      const first = await videoWindowHint(reader({ seenPostIds: ['video-es'] }));
+      const second = await videoWindowHint(reader({ viewerBaseLanguages: ['en'] }));
+      expect(first.recheck).toBeDefined();
+      expect(second.recheck).toBeDefined();
+      expect(inventoryRead).toHaveBeenCalledTimes(1);
+      expect(select.mock.calls.some(([fields]) => fields && 'translated' in fields)).toBe(false);
+      await videoWindowHint(reader({ videoFilters: { minDurationSec: 123 } }));
+      expect(select.mock.calls.some(([fields]) => fields && 'translated' in fields)).toBe(true);
+      expect(inventoryRead).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+      select.mockRestore();
+    }
+  });
 
   it('serves a chronological page that the window fills without the unbounded scan', async () => {
     const exact = vi.fn(async () => rows(9));

@@ -105,6 +105,7 @@ export async function nextRepliesSlice(
   const rest = replies.slice(start);
   const stored = await findPostsByFederatedObjects(
     rest.flatMap((view) => (typeof view.uri === 'string' ? [view.uri] : [])),
+    'match',
   );
   const fresh: AtprotoPostView[] = [];
   let end = start;
@@ -122,6 +123,7 @@ export async function importBlueskyReplies(replies: readonly AtprotoPostView[]):
   await importPostViews(replies, 'thread_replies');
   const stored = await findPostsByFederatedObjects(
     replies.flatMap((view) => (typeof view.uri === 'string' ? [view.uri] : [])),
+    'match',
   );
   return stored.size;
 }

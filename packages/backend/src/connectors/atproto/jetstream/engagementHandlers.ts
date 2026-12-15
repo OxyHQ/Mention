@@ -125,7 +125,7 @@ function subjectDid(record: unknown): string | undefined {
  * and for a record of our own accounts, the local post it was published from.
  */
 async function storedPostIds(uris: readonly string[]): Promise<Map<string, string>> {
-  const stored = await findStoredAtprotoPosts(uris);
+  const stored = await findStoredAtprotoPosts(uris, 'match');
   return new Map([...stored].map(([uri, post]) => [uri, post.id]));
 }
 

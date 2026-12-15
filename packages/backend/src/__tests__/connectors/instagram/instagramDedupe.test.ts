@@ -343,6 +343,14 @@ describe('kilogram first, then the Graph API', () => {
       expect([...mixed.keys()]).toEqual([keyOf(2), noteIdOf(2)]);
       expect(mixed.get(keyOf(2))).toEqual(direct.get(noteIdOf(2)));
       expect(select).toHaveBeenCalledTimes(2);
+      const identities = await findPostsByFederatedObjects(
+        [keyOf(2), keyOf(3), noteIdOf(2), keyOf(2)],
+        'match',
+      );
+      expect([...identities]).toEqual([
+        [keyOf(2), { id: post.id, viaKey: true }],
+        [noteIdOf(2), { id: post.id, viaKey: false }],
+      ]);
     } finally {
       select.mockRestore();
     }
