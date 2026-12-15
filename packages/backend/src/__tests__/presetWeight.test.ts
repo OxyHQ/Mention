@@ -230,6 +230,15 @@ it('recognizes institutional politics in mixed news while preserving explicit ch
     'Nuevo pacto de legislatura',
     'The city council will vote on the proposal',
     'A congressional hearing on technology',
+    'Trump anuncia su visita a Madrid',
+    'El presidente Sánchez comparece esta tarde',
+    'Zelenski anuncia un nuevo acuerdo',
+    'The President of the United States spoke today',
+    'New war authorization proposed this morning',
+    'Pelosi responds to the statement',
+    'El nuevo discurso de Joe Biden',
+    'La noticia del día #PedroSanchez',
+    'Updates #Zelenskyy',
   ]) {
     const item = {
       ...post(0, 1),
@@ -245,4 +254,19 @@ it('recognizes institutional politics in mixed news while preserving explicit ch
       _recommendationText: 'El partido se juega en el campo municipal',
     }),
   ).toBe(false);
+});
+
+it('keeps ambiguous surnames, links, card games and verbs out of political coverage', () => {
+  for (const body of [
+    'Un gol de Sánchez en el descuento',
+    'Harris won the tennis match',
+    'My trump card was the ace of spades',
+    'Quality should trump quantity',
+    'Other stories https://example.com/trump',
+    'Practicing the trumpet after class',
+  ]) {
+    expect(mixKey({ ...post(0, 1), _recommendationText: body }, false).topic, body).not.toBe(
+      'politics',
+    );
+  }
 });
