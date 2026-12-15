@@ -165,6 +165,13 @@
   // The backend stays the one authority on what a search engine is told (docs/seo.md: titles, JSON-LD, noindex, canonicals,
   // real 404s, the canonical-spelling 301s); robots.txt, the sitemaps, oEmbed, `/.well-known/…` and ActivityPub are its
   // answers, relayed. `host` is mention.org: a `beta.` host would show production's canonicals and stay `noindex`.
+  // The build's configuration (Bloom ADR 0012), read as `BuildConfig.<name>`: where Mention's and Allo's APIs are. A debug build
+  // (`bloom dev`, `bloom run`) talks to the backends on this machine (Mention's on 4110, Allo's on 4140), never to production, so it
+  // never registers a chat device on a real account; a release build talks to production.
+  "config": {
+    "mentionApi": { "debug": "http://localhost:4110", "release": "https://api.mention.org" },
+    "alloApi": { "debug": "http://localhost:4140", "release": "https://api.allo.you" },
+  },
   "web": {
     "documents": { "origin": "https://api.mention.org", "host": "mention.org" },
     // Clips' addresses that are no page, as main's backend answers them (`appRoutePolicy`: only `/clips/<postId>` is one): the bare

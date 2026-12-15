@@ -3,11 +3,12 @@
 // you"), read with the reader's Oxy session alone. A file of its own with no import of Allo's SDK (no screens, no engine, no MLS):
 // the profile's first load reads it, and everything else of the chats loads when Chat is pressed.
 
+import BuildConfig
 import OxyHost
 import Session
 
-/// Allo's API (AlloSDK's `ALLO_API_URL`).
-let MENTION_ALLO_API = "https://api.allo.you"
+/// Allo's API: the build's (`bloom.json`'s `config`), the backend on this machine in a debug build.
+let MENTION_ALLO_API = BuildConfig.alloApi
 
 /// What Allo says of a person for the reader.
 public enum ChatAcceptance: Equatable {
