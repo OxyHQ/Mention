@@ -1676,6 +1676,37 @@ describe('FeedEngine — persistent ranked windows', () => {
     },
   );
 
+  it.each([true, false])(
+    'keeps only one followed political story on a personalized page and fills the other positions (session %s)',
+    async (session) => {
+      sessionMemory.enabled = session;
+      registerPool(
+        'pool',
+        [
+          scored(1, 100, { _recommendationText: 'El debate de investidura empieza hoy' }),
+          scored(2, 90, { _recommendationText: 'Pleno municipal de esta tarde' }),
+          scored(3, 80, { _recommendationText: 'Receta de comida peruana' }),
+          scored(4, 70, { _recommendationText: 'Una nueva cámara para astronomía' }),
+        ],
+        true,
+      );
+      const def = { ...definition(['pool']), id: 'for_you' };
+      const reader = {
+        currentUserId: 'reader',
+        followingIds: ['author-1', 'author-2', 'author-3', 'author-4'],
+        interestTags: ['science', 'food', 'news'],
+      };
+      const result = await engine.run(def, reader, { limit: 3 });
+      expect(result.items.map((item) => item.id).sort()).toEqual([1, 3, 4].map(id));
+      const optedIn = await engine.run(
+        def,
+        { ...reader, interestTags: ['politics'] },
+        { limit: 4 },
+      );
+      expect(optedIn.items.map((item) => item.id).sort()).toEqual([1, 2, 3, 4].map(id));
+    },
+  );
+
   it('applies reader interests to popular fallback', async () => {
     registry.register(
       sourceReturning('popular', [scored(1, 100, { hashtags: ['#Política'] }), scored(2, 5)]),

@@ -2,6 +2,7 @@ import { mixKey } from '../mtn/feed/recommendation/windowMix';
 import { varietyUnitOf } from '../mtn/feed/recommendation/policy';
 import { expect, it } from 'vitest';
 import {
+  acceptsVisibleStory,
   presetWeight,
   readerInterests,
   timelineSubjects,
@@ -269,4 +270,37 @@ it('keeps ambiguous surnames, links, card games and verbs out of political cover
       'politics',
     );
   }
+});
+
+it('checks the actual quoted story and single link title after access checks', () => {
+  const ctx = { ...reader, readerInterests: readerInterests('for_you', reader) };
+  const originalPost = {
+    id: 'quoted',
+    content: { text: 'El pleno municipal de hoy' },
+  } as NonNullable<Parameters<typeof acceptsVisibleStory>[0]['originalPost']>;
+  const post = {
+    id: 'quote',
+    content: { text: 'Increíble' },
+    quotedPost: originalPost,
+  } as Parameters<typeof acceptsVisibleStory>[0];
+  expect(acceptsVisibleStory(post, ctx)).toBe(false);
+  expect(acceptsVisibleStory({ ...post, quotedPost: null }, ctx)).toBe(true);
+  expect(acceptsVisibleStory({ ...post, quotedPost: null, originalPost }, ctx)).toBe(false);
+  expect(
+    acceptsVisibleStory(
+      { documents: [{ title: 'La campaña electoral de este año' }] } as Parameters<
+        typeof acceptsVisibleStory
+      >[0],
+      ctx,
+    ),
+  ).toBe(false);
+  expect(
+    acceptsVisibleStory(post, { ...ctx, readerInterests: readerInterests('following', reader) }),
+  ).toBe(true);
+  expect(
+    acceptsVisibleStory(post, {
+      ...ctx,
+      readerInterests: readerInterests('for_you', { ...reader, interestTags: ['elecciones'] }),
+    }),
+  ).toBe(true);
 });
