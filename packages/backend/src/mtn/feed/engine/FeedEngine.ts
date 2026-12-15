@@ -80,9 +80,15 @@ import {
   type MixKey,
 } from '../recommendation/windowMix';
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
+import { primaryBodies } from '../recommendation/postEvidence';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
 import { viewerChoicePredicate } from '../recommendation/viewerChoice';
-import { interestWeight, presetWeight, readerInterests } from '../recommendation/interests';
+import {
+  acceptsVisibleStory,
+  interestWeight,
+  presetWeight,
+  readerInterests,
+} from '../recommendation/interests';
 import { viewerPreferenceFor, type ViewerPreference } from '../recommendation/viewerPreference';
 import { applyQualityWeight } from '../recommendation/weigh';
 import { resolveAuthorQuality } from '../authorQuality';
@@ -142,6 +148,13 @@ export async function sliceTopWindow(
 function compareChronological(a: ChronoAnchor, b: ChronoAnchor): number {
   const delta = new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
   return delta || b.id.localeCompare(a.id);
+}
+
+// Keep each thread intact. Pagination follows the consumed candidates, so
+// a withheld quote cannot be offered repeatedly on subsequent requests.
+function visibleStories(slices: FeedPostSlice[], ctx: FeedEngineContext): FeedPostSlice[] {
+  if (!ctx.readerInterests?.limitPolitics) return slices;
+  return slices.filter((slice) => slice.items.every(({ post }) => acceptsVisibleStory(post, ctx)));
 }
 
 const EMPTY_RESPONSE: SlicedFeedResponse = {
@@ -670,7 +683,9 @@ export class FeedEngine {
     const poolNeedsTextMedia = this.needsTextMedia(definition.filters, ctx);
     const gateNeedsTextMedia = this.needsTextMedia(definition.discoveryFilters ?? [], ctx);
     // Independent reads over the same raw window: one wave of round trips.
-    const [bellMatches, gateViews, numberIds, screen, preference] = await Promise.all([
+    const primary =
+      definition.id === 'for_you' || definition.id === 'explore' ? primaryBodies(raw) : undefined;
+    const [bellMatches, gateViews, numberIds, screen, preference, bodies] = await Promise.all([
       definition.id === 'for_you'
         ? activitySubscriptionMatches(raw, ctx)
         : new Map<string, string[]>(),
@@ -691,17 +706,17 @@ export class FeedEngine {
             : []),
         ],
       ),
-      definition.id === 'for_you' || definition.id === 'explore'
-        ? standaloneNumberIds(raw)
-        : new Set<string>(),
+      primary ? standaloneNumberIds(raw, primary) : new Set<string>(),
       screensRecommendations(definition)
         ? screenRecommendations(
             this.screenableCandidates(enabledSources, sourceResults, previouslyScanned),
             ctx,
             definition.id,
+            primary,
           )
         : EMPTY_SCREEN,
       viewerPreferenceFor(definition, ctx),
+      primary,
     ]);
     const chronological = definition.mode === 'chronological' && !exec.ordered;
     // A merge can only consume the range every source has finished.
@@ -762,7 +777,7 @@ export class FeedEngine {
           screenedOut.add(id);
           continue;
         }
-        const body = screen.bodies.get(id);
+        const body = screen.bodies.get(id) ?? bodies?.get(id);
         if (body !== undefined) post._recommendationText = body;
         if (ctx.readerInterests?.excludes(post, gateView)) continue;
         const weight = screen.weights.get(id);
@@ -918,9 +933,13 @@ export class FeedEngine {
       rankingAsOf: state.asOf,
     };
     const metadata = new Map(state.pending.map((item) => [item.id, item]));
-    const records = state.pending.length
-      ? await loadPostRecords(state.pending.map((item) => item.id))
-      : [];
+    // Reader preferences and quality rulings do not depend on reloading
+    // pending candidates. Start them with the data read on every page.
+    const [records, excluded, preference] = await Promise.all([
+      state.pending.length ? loadPostRecords(state.pending.map((item) => item.id)) : [],
+      recommendationExclusion(definition, ctx),
+      viewerPreferenceFor(definition, ctx),
+    ]);
     let candidates: CandidatePost[] = records
       .filter((post) => post.status === 'published')
       .map((post) => ({
@@ -955,8 +974,6 @@ export class FeedEngine {
           !firstRejection([...gates.authorFree, ...gates.authorAware], post)),
     );
     const delivered = new Set(state.deliveredIds);
-    const excluded = await recommendationExclusion(definition, ctx);
-    const preference = await viewerPreferenceFor(definition, ctx);
     candidates = candidates.filter(
       (post) =>
         !delivered.has(post.id) &&
@@ -1092,8 +1109,13 @@ export class FeedEngine {
       presetWeight(definition.id, ctx),
     );
     candidates = [...new Map(candidates.map((post) => [post.id, post])).values()];
-    if (ctx.readerInterests)
-      candidates = ctx.readerInterests.arrange(candidates, limit, preference);
+    if (ctx.readerInterests) {
+      candidates = ctx.readerInterests.arrange(
+        candidates.filter(ctx.readerInterests.pageFilter()),
+        limit,
+        preference,
+      );
+    }
     if (
       !cursor &&
       (definition.id === 'explore' || definition.id === 'trending') &&
@@ -1224,7 +1246,7 @@ export class FeedEngine {
       (state.phase === 'ranked' && allowFallback && Boolean(exec.popularFallback));
     // The session write (Redis) and hydration (Postgres/Oxy) share nothing, so
     // they run side by side; a failed save still fails the page.
-    const [nextCursor, hydrated] = await Promise.all([
+    const [nextCursor, rendered] = await Promise.all([
       hasMore ? rankedFeedSessionStore.save(state) : undefined,
       postHydrationService.hydrateSlices(selected, {
         viewerId: ctx.currentUserId,
@@ -1239,18 +1261,20 @@ export class FeedEngine {
         requestLanguages: ctx.requestLanguages,
       }),
     ]);
+    const hydrated = visibleStories(rendered, ctx);
     if (usesFriendEngagement(definition)) await attachSocialFeedContext(hydrated, ctx);
+    const items = FeedResponseBuilder.flattenSlicesToItems(hydrated);
     if (promotions.size)
       markRankedPromotions(
-        FeedResponseBuilder.flattenSlicesToItems(hydrated),
+        items,
         promotions,
         new Set(selected.flatMap((slice) => sliceCursorAnchor(slice)?.id ?? [])),
       );
     if (exec.seenPosts && ctx.currentUserId) this.markSlicesSeen(ctx.currentUserId, hydrated);
     return {
       slices: hydrated,
-      items: FeedResponseBuilder.flattenSlicesToItems(hydrated),
-      totalCount: FeedResponseBuilder.flattenSlicesToItems(hydrated).length,
+      items,
+      totalCount: items.length,
       hasMore,
       nextCursor,
     };
@@ -1588,6 +1612,15 @@ export class FeedEngine {
       deduped = Array.from(uniqueMap.values());
     }
 
+    if (ctx.readerInterests?.limitPolitics) {
+      const byId = new Map(pool.map((post) => [post.id, post]));
+      const accept = ctx.readerInterests.pageFilter();
+      deduped = deduped.filter((ranked) => {
+        const candidate = byId.get(ranked.id);
+        return !candidate || accept(candidate);
+      });
+    }
+
     // Anonymous primary-first presets keep their existing popular inventory as
     // continuation. Other feeds retain the authenticated never-blank contract.
     const anonymousRankedFirst = !ctx.currentUserId && exec.anonymousRankedFirst === true;
@@ -1678,7 +1711,7 @@ export class FeedEngine {
       limit,
     );
 
-    const hydratedSlices = await postHydrationService.hydrateSlices(pageSlices, {
+    const rendered = await postHydrationService.hydrateSlices(pageSlices, {
       viewerId: ctx.currentUserId,
       oxyClient: ctx.oxyClient,
       safetyRequester: ctx.safetyRequester,
@@ -1698,6 +1731,7 @@ export class FeedEngine {
       requestLanguages: ctx.requestLanguages,
     });
 
+    const hydratedSlices = visibleStories(rendered, ctx);
     if (usesFriendEngagement(definition)) await attachSocialFeedContext(hydratedSlices, ctx);
     if (promotions.size)
       markRankedPromotions(
@@ -1997,6 +2031,7 @@ export class FeedEngine {
     const mutedLaneKeep = buildMutedLanePredicate(ctx);
     const preference = await viewerPreferenceFor(definition, ctx);
     const page: CandidatePost[] = [];
+    const pageFilter = ctx.readerInterests?.pageFilter();
     const lowerOnPage = new Set<string>();
     /** Over a variety cap: they fill the page only if nothing else can. */
     const deferred: CandidatePost[] = [];
@@ -2016,19 +2051,22 @@ export class FeedEngine {
       // and the recommendation screen are independent reads of the same window,
       // so they share one wave of round trips.
       const needsAuthors = gateKeeps.authorAware.length > 0 && candidates.length > 0;
-      const [gateViews, authorSummaries, numberIds, screen] = await Promise.all([
+      const primary =
+        definition.id === 'for_you' || definition.id === 'explore'
+          ? primaryBodies(candidates)
+          : undefined;
+      const [gateViews, authorSummaries, numberIds, screen, bodies] = await Promise.all([
         this.prepareTextMediaViews(
           this.needsTextMedia(definition.discoveryFilters ?? [], ctx) ? candidates : [],
           definition.discoveryFilters ?? [],
         ),
         needsAuthors ? resolveAuthorQuality(candidates, (post) => post.oxyUserId) : undefined,
-        definition.id === 'for_you' || definition.id === 'explore'
-          ? standaloneNumberIds(candidates)
-          : new Set<string>(),
-        screens ? screenRecommendations(candidates, ctx, definition.id) : EMPTY_SCREEN,
+        primary ? standaloneNumberIds(candidates, primary) : new Set<string>(),
+        screens ? screenRecommendations(candidates, ctx, definition.id, primary) : EMPTY_SCREEN,
+        primary,
       ]);
       if (needsAuthors) ctx.authorSummaries = authorSummaries;
-      return { candidates, gateViews, numberIds, screen };
+      return { candidates, gateViews, numberIds, screen, bodies };
     };
 
     for (let window = 0; window < maxWindows; window += 1) {
@@ -2046,7 +2084,7 @@ export class FeedEngine {
         });
         break;
       }
-      const { candidates, gateViews, numberIds, screen } = read;
+      const { candidates, gateViews, numberIds, screen, bodies } = read;
 
       let scanned = 0;
       for (const post of candidates) {
@@ -2065,9 +2103,10 @@ export class FeedEngine {
           recordDiscoveryGated(rejectedBy, popularSourceId, measureOnly);
           if (!measureOnly) continue;
         }
-        const body = screen.bodies.get(post.id);
+        const body = screen.bodies.get(post.id) ?? bodies?.get(post.id);
         if (body !== undefined) post._recommendationText = body;
         if (ctx.readerInterests?.excludes(post, gateViews.get(post.id))) continue;
+        if (pageFilter && !pageFilter(post)) continue;
         if (screen.weights.has(post.id)) lowerOnPage.add(post.id);
         if (variety) {
           const unit = varietyUnitOf([post], post, chosen);
@@ -2134,7 +2173,7 @@ export class FeedEngine {
     );
     const ordered = [...spaced.filter((post) => !lowered.has(post)), ...lowered];
 
-    const hydrated = await postHydrationService.hydratePosts(ordered, {
+    const rendered = await postHydrationService.hydratePosts(ordered, {
       // The authenticated never-blank path reaches here too, and hydrating it as
       // anonymous stripped the viewer's own like/save/boost state off every post
       // in the fallback page.
@@ -2158,6 +2197,7 @@ export class FeedEngine {
       requestLanguages: ctx.requestLanguages,
     });
 
+    const hydrated = rendered.filter((post) => acceptsVisibleStory(post, ctx));
     // A fallback page counts as seen exactly like a ranked one. Without this the
     // seen set never grows on this path, so the next fallback page can legitimately
     // re-serve the same posts even with the cursor fixed.

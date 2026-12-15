@@ -1,3 +1,4 @@
+import type { HydratedPost, HydratedPostSummary } from '@mention/shared-types';
 import { hasAttentionFlood } from '../../../services/quality/textQuality';
 import { resolveTrendConcept } from '../../../services/trending/conceptRegistry';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
@@ -208,6 +209,34 @@ export function usesReaderInterests(id: string): boolean {
   return id === 'for_you' || id === 'explore' || id === 'videos' || id === 'media';
 }
 
+// A short comment can disguise an entire political story. Only inspect
+// attachments the reader was actually allowed to see, after hydration.
+// Do not look up a private original or follow a URL to decide this.
+function politicalAttachment(post: HydratedPostSummary, includeBody: boolean): boolean {
+  const title = post.documents?.length === 1 ? post.documents[0]?.title : undefined;
+  if (!includeBody && !title) return false;
+  return inferSubjects({
+    focused: false,
+    body: includeBody ? post.content?.text : undefined,
+    title: includeBody ? [post.content?.title, title].filter(Boolean).join(' ') : title,
+  }).includes('politics');
+}
+
+export function acceptsVisibleStory(post: HydratedPost, ctx: FeedEngineContext): boolean {
+  if (!ctx.readerInterests?.limitPolitics) return true;
+  if (politicalAttachment(post, false)) return false;
+  const visited = new Set<string>();
+  const pending = [post.originalPost, post.quotedPost];
+  while (pending.length) {
+    const original = pending.pop() as HydratedPost | undefined | null;
+    if (!original || visited.has(original.id)) continue;
+    visited.add(original.id);
+    if (politicalAttachment(original, true)) return false;
+    pending.push(original.originalPost, original.quotedPost);
+  }
+  return true;
+}
+
 export function readerInterests(id: string, ctx: FeedEngineContext) {
   if (
     !usesReaderInterests(id) ||
@@ -224,6 +253,19 @@ export function readerInterests(id: string, ctx: FeedEngineContext) {
   return {
     selected,
     chosen,
+    limitPolitics: !political,
+    // Keep an explicit relationship represented, but do not let follows
+    // fill a whole recommendations page with an unselected subject.
+    // Following, lists and deliberate topic feeds never use this policy.
+    pageFilter() {
+      let represented = false;
+      return (post: CandidatePost) => {
+        if (political || !chosen(post) || !readTopics(post).includes('politics')) return true;
+        if (represented) return false;
+        represented = true;
+        return true;
+      };
+    },
     // Following an account is an explicit choice. A learned affinity or
     // choosing News isn't a request for political recommendations.
     excludes(post: CandidatePost, view = post) {
