@@ -1,0 +1,22 @@
+import AlloChats
+import AlloChannels
+
+// Mention's chats show the reader's channels to read (Allo's ADR 0004 §6): its channels' host runs none of them (no composer, Edit,
+// Delete, settings, requests), makes none (no private maker) and posts no media; nobody signed out has any.
+
+@MainActor
+func mentionChannelsHost() async -> [String] {
+  guard let channels = mentionAlloChannels("reader") else { return ["none"] }
+  let host = channels.host
+  return [
+    host.readerId ?? "-",
+    host.administers ? "runs channels" : "reads channels",
+    host.privateMaker == none ? "makes none" : "makes them",
+    host.media == none ? "no media" : "media",
+    mentionAlloChannels("") == none ? "none signed out" : "some signed out",
+  ]
+}
+
+test("Mention's chats read the reader's channels and run none of them") {
+  #expect(await mentionChannelsHost() == ["reader", "reads channels", "makes none", "no media", "none signed out"])
+}
