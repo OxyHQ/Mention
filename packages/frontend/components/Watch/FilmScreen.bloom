@@ -78,12 +78,10 @@ public struct FilmScreen: View {
     .testID("film-credit-line")
   }
 
-  /// Under the player, Netflix's: the title (its logo, else its words; `FilmTitleSpot`), the credit line its license asks for, then what
-  /// the film is: its synopsis, year, length and genres, its director and its age rating. About keeps the rest (credit, license,
-  /// subtitles, the source page).
+  /// The player is the artwork. Keep the translated heading and license together below it.
   func details(_ film: CatalogFilmDetail) -> View {
     VStack(alignment: .leading, spacing: .sm) {
-      FilmTitleSpot(title: film.title, logo: film.titleLogo, logoLabel: film.titleLogoAlt, scale: film.logoScale, art: film.cardLandscape ?? film.backdrop)
+      Text(film.title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
       creditLine(film)
       Text(filmFactsLine(film)).font(.sm).weight(.semibold).foregroundStyle(.foreground).testID("film-facts")
       if let rating = film.ageRating {
@@ -190,7 +188,7 @@ public struct FilmScreen: View {
     .colorScope(.dark)
     .topToolbarPlacement(.overlay)
     .topToolbar(
-      // The film's title is the page's one level-1 heading (`FilmTitleSpot`): the toolbar's own title is a level below it.
+      // The toolbar title sits one level below the film heading under the player.
       TopToolbar(String(localized: "watch.films.title", defaultValue: "Films"))
         .presentation(.floating)
         .tone(.onImage)
