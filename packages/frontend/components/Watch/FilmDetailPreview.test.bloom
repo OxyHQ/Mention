@@ -1,0 +1,11 @@
+import Watch
+
+test("the catalog detail preview is opt-in and never catches a playback link") {
+  #expect(filmDetailsRequested("details", time: none))
+  #expect(!filmDetailsRequested(none, time: none))
+  #expect(!filmDetailsRequested("other", time: none))
+  #expect(!filmDetailsRequested("details", time: 0))
+  #expect(!filmDetailsRequested("details", time: 192))
+  #expect(filmDetailAddress(filmAddress("pendatang")) == "/watch/pendatang?mode=details")
+  #expect(filmAddress("pendatang") == "/watch/pendatang")
+}

@@ -1,0 +1,128 @@
+// An optional first view of the catalog film on its own Watch route. The regular
+// film link, including a link to a time, goes straight to the existing player.
+import Core
+import MediaParts
+import MentionTypes
+import Profile
+
+public func filmDetailsRequested(_ mode: String?, time: Int?) -> Bool {
+  mode == "details" && time == none
+}
+
+public func filmDetailAddress(_ address: String) -> String {
+  "\(address)?mode=details"
+}
+
+/// The same artwork choices and language as the Watch shelves. Only films
+/// actually in this viewer's catalog and sharing a genre can appear here.
+struct FilmDetailPreview: View {
+  let film: CatalogFilm
+  let credit: View
+  let onAbout: () -> Void
+  let onPlace: (String) -> Void
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  @State private var catalog: FilmCatalogResponse? = none
+  @State private var panelWidth = 0.0
+
+  func wide() -> Bool { panelWidth > 0 ? panelWidth >= 620 : Viewport.shared.wide || Viewport.shared.regular }
+
+  func artwork() -> View {
+    ZStack {
+      if let image = filmHeroArt(film) ?? filmCardArtOf(film, .landscape) {
+        Image(image.url).contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden(true)
+      }
+      if wide() { FilmHeroShade() }
+      LinearGradient(
+        stops: [
+          Gradient.Stop(color: .black.opacity(0.4), location: 0),
+          Gradient.Stop(color: .clear, location: 0.25),
+          Gradient.Stop(color: .clear, location: 0.5),
+          Gradient.Stop(color: .black, location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      .frame(width: .full, height: .full)
+    }
+    .frame(width: .full, minHeight: wide() ? "520" : "260", maxHeight: wide() ? "560" : "380")
+    .aspectRatio(wide() ? 2.1 : 1.32)
+    .clipped()
+    .allowsHitTesting(false)
+  }
+
+  func heading() -> View {
+    if let logo = film.titleLogo, !logo.url.isEmpty && film.logoInk != .dark {
+      FilmLogo(logo: logo, title: film.titleLogoAlt ?? film.title, scale: (film.logoScale ?? 1.0) * 1.5, surface: .landscape)
+      .label(film.title)
+      .headingLevel(1)
+    } else {
+      Text(film.title).font(.title1).weight(.bold).foregroundStyle(.white).headingLevel(1)
+    }
+  }
+
+  func information() -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      if wide() { heading() }
+      Text(filmDetailsLine(film)).font(.sm).weight(.semibold).foregroundStyle(.white).testID("film-facts")
+      Text(film.synopsis).font(.md).leading("24px").foregroundStyle(.white).testID("film-synopsis")
+      VStack(alignment: .leading, spacing: .none) {
+        if !film.director.isEmpty {
+          Text(String(localized: "watch.films.directedBy", args: ["name": film.director], defaultValue: "Directed by {name}"))
+          .font(.sm).foregroundStyle(.muted)
+        }
+        credit
+      }
+      ButtonGroup {
+        Button(Icon(.playFill), Text(String(localized: "watch.films.play", defaultValue: "Play")))
+        .onPress { onPlace(filmAddress(film.slug)) }
+        .testID("film-detail-play")
+        Button(Icon(.information), Text(String(localized: "watch.films.about", defaultValue: "About")))
+        .style(.glass)
+        .onPress { onAbout() }
+        .testID("film-about")
+        WatchShareButton(item: filmShareItem(film), onPlace: onPlace, compact: true)
+      }
+      .separated()
+    }
+    .frame(width: .full, maxWidth: "520")
+    .padding(.horizontal, watchCatalogInset(wide: wide()))
+  }
+
+  var body: some View {
+    let related = filmsLike(catalog, film)
+    VStack(alignment: .leading, spacing: .xl) {
+      VStack(alignment: .leading, spacing: .md) {
+        ZStack {
+          artwork()
+          if wide() {
+            information().padding(.bottom, .md)
+          } else {
+            VStack(alignment: .leading, spacing: .none) { heading() }
+            .frame(width: .full)
+            .padding(.horizontal, .lg)
+          }
+        }
+        .alignment(.bottomLeading)
+        .frame(width: .full)
+        if !wide() { information() }
+      }
+      .frame(width: .full)
+      if !related.isEmpty {
+        FilmShelf(
+          title: String(localized: "watch.films.moreLikeThis", defaultValue: "More like this"),
+          films: related,
+          inset: watchCatalogInset(wide: wide()),
+          compact: !wide(),
+          onOpen: { address in onPlace(filmDetailAddress(address)) },
+        )
+      }
+    }
+    .frame(width: .full)
+    .onLayout { size in if size.width > 0 && panelWidth != size.width { panelWidth = size.width } }
+    .testID("watch-film-detail-preview")
+    .task(id: locale.identifier) {
+      catalog = await readFilmCatalog(client, language: locale.identifier)
+    }
+  }
+}

@@ -13,6 +13,7 @@ import Profile
 
 public struct FilmScreen: View {
   let slug: String
+  var showDetails: Bool = false
   /// An address the page links to inside the app.
   var onPlace: (String) -> Void = { _ in }
 
@@ -109,11 +110,16 @@ public struct FilmScreen: View {
     return none
   }
 
+  // The preview must not display artwork in place of an age or content warning.
+  func showFeature(_ film: CatalogFilmDetail) -> Bool {
+    showDetails && film.sensitiveContent != true && filmVideoSource(film) != none
+  }
+
   var body: some View {
     // The player stays at the top, across the column, while the film's details and replies scroll under it (a phone player's watch
     // page): the content's scroll is the page's.
     VStack(spacing: .none) {
-      if let film = shownFilm(), let source = filmVideoSource(film) {
+      if let film = shownFilm(), !showFeature(film), let source = filmVideoSource(film) {
         WatchPlayer(
           video: source,
           concealed: concealed(film),
@@ -130,7 +136,11 @@ public struct FilmScreen: View {
           switch current {
           case .film(let film):
             VStack(alignment: .leading, spacing: .lg) {
-              details(film)
+              if showFeature(film) {
+                FilmDetailPreview(film: catalogFilm(film), credit: creditLine(film), onAbout: { about = true }, onPlace: onPlace)
+              } else {
+                details(film)
+              }
               // The post's own action bar (like, reply, repost and quote, send, share, save, with their counts), the one every post has.
               // In the watch page's own row (`WatchActionsRow`), as a video's actions are, on the column's inset.
               if let shown = post {
@@ -149,7 +159,7 @@ public struct FilmScreen: View {
                 )
               }
             }
-            .padding(.top, .lg)
+            .padding(.top, showFeature(film) ? .none : .lg)
             .padding(.bottom, "3xl")
             .sheet(
               about,
