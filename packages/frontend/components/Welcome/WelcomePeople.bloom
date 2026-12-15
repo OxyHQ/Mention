@@ -47,6 +47,7 @@ func welcomeFollowButton(_ on: Bool, label: String, size: FollowButtonSize, onTo
       accessibilityLabel: label,
     },
   )
+  .tint(.support)
   .size(size)
 }
 
@@ -93,6 +94,7 @@ struct WelcomePackCard: View {
             accessibilityLabel: "\(pack.name), \(members)",
           },
         )
+        .tint(.support)
         .size(.sm)
       }
       VStack(alignment: .leading, spacing: "2xs") {
