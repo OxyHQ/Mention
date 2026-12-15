@@ -91,7 +91,9 @@ export function mixWindow<T>(
   };
   for (let i = 0; i < Math.min(limit, out.length); i++) {
     const topicCounts = new Map<string, number>();
+    const authorCounts = new Map<string, number>();
     for (const item of recent) {
+      if (item.author) authorCounts.set(item.author, (authorCounts.get(item.author) ?? 0) + 1);
       if (item.topic) topicCounts.set(item.topic, (topicCounts.get(item.topic) ?? 0) + 1);
     }
     const lastFour = recent.slice(-4);
@@ -113,6 +115,10 @@ export function mixWindow<T>(
           lastFour.filter((k) => k.topic === current.topic).length >= 2)
       )
         penalty += 4;
+      // A-B-A-B is a run too. Prefer a new voice over a third appearance
+      // when mixing recommendations, never in the social author-only path.
+      if (current.source && current.author && (authorCounts.get(current.author) ?? 0) >= 2)
+        penalty += 3;
       // Spread different accounts covering one event even when their
       // wording and assigned topics differ. Keep the author gap stronger.
       if (current.story && lastFour.some((k) => k.story === current.story)) penalty += 3;

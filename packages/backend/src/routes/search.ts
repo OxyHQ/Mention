@@ -597,10 +597,14 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       results.posts =
         videoFilters.sort === 'relevance'
           ? [
-              ...(await orderSearchPage(relevantSearchResults(items, operators), operators, {
-                id: currentUserId,
-                oxyClient: scopedOxyClient,
-              })),
+              ...(await orderSearchPage(
+                relevantSearchResults(items, operators, topicPreview ? 'preview' : 'page'),
+                operators,
+                {
+                  id: currentUserId,
+                  oxyClient: scopedOxyClient,
+                },
+              )),
             ]
           : items;
       if (preview) {

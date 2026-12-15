@@ -1433,6 +1433,25 @@ describe('FeedEngine — persistent ranked windows', () => {
     },
   );
 
+  it('spaces political coverage from followed accounts on For You without dropping posts', async () => {
+    sessionMemory.enabled = true;
+    const pool = [
+      scored(1, 90, { _recommendationText: 'El debate de investidura empieza hoy' }),
+      scored(2, 80, { _recommendationText: 'El pleno municipal de mañana' }),
+      scored(3, 70, { _recommendationText: 'Nueva receta de comida peruana' }),
+    ];
+    registerPool('pool', pool);
+    const def = { ...definition(['pool']), id: 'for_you' };
+    def.execution = {
+      ...def.execution,
+      mixWindow: true,
+      recommendation: { variedForEveryone: true },
+    };
+    const viewer = { currentUserId: 'viewer', followingIds: ['author-1', 'author-2', 'author-3'] };
+    const result = await engine.run(def, viewer, { limit: 3 });
+    expect(result.items.map((p) => p.id)).toEqual([id(1), id(3), id(2)]);
+  });
+
   it('leaves chosen reactions and explicit feeds in rank order', async () => {
     sessionMemory.enabled = true;
     registerPool('pool', [scored(1, 90), scored(2, 80, { quoteOf: id(1) }), scored(3, 70)]);

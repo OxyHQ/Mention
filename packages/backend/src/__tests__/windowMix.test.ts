@@ -86,3 +86,13 @@ it('spaces coverage of the same event across accounts and page boundaries withou
   expect(mix([b, c], [a])).toEqual([c, b]);
   expect(mix([a, b])).toEqual([a, b]);
 });
+
+it('gives other voices a turn after two appearances even across pages', () => {
+  const post = (author: string): MixKey => ({ author, source: 'federated' });
+  const recent = ['a', 'b', 'a', 'b'].map(post);
+  const items = ['a', 'b', 'c', 'd'].map(post);
+  const result = mix(items, recent);
+  expect(result.slice(0, 2)).toEqual(items.slice(2));
+  expect(result.slice(2)).toEqual(items.slice(0, 2));
+  expect(mix(items.slice(0, 2), recent)).toEqual(items.slice(0, 2));
+});

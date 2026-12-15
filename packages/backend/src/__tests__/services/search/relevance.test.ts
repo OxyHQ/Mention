@@ -120,3 +120,38 @@ it('defers a cross-post even when the collection footer and host differ', () => 
     dinner,
   ]);
 });
+
+it('only curates broad subject previews, leaving paged, quoted and targeted searches intact', () => {
+  const text = (text: string) => ({ content: { text } });
+  const a = text(
+    'Japanese food made with ginger, black garlic, and freshly prepared rice. https://a.example',
+  );
+  const copy = text(
+    'Japanese food made with ginger, black garlic, and freshly prepared rice. https://b.example',
+  );
+  const items = [
+    text('Out of food and medicine'),
+    text('food for thought'),
+    text('https://food.example'),
+    a,
+    copy,
+  ];
+  expect(relevantSearchResults(items, { textQuery: 'food' }, 'preview')).toEqual([a]);
+  expect(relevantSearchResults(items, { textQuery: 'food' })).toHaveLength(items.length);
+  expect(relevantSearchResults(items, { textQuery: 'food', from: 'friend' }, 'preview')).toEqual(
+    items,
+  );
+  expect(relevantSearchResults(items, { textQuery: '"food"' }, 'preview')).toEqual(items);
+  expect(relevantSearchResults([items[0]], { textQuery: 'food' }, 'preview')).toEqual([]);
+});
+
+it('keeps Spanish recipes and science stories ahead of conversational replies', () => {
+  const event = { content: { text: 'Comida de traje y silla en el encuentro' } };
+  const recipe = { content: { text: 'Probando comida peruana con un postre casero' } };
+  expect(relevantSearchResults([event, recipe], { textQuery: 'comida' }, 'preview')).toEqual([
+    recipe,
+  ]);
+  const reply = { content: { text: 'And science uses the telescope' }, replyContext: {} };
+  const report = { content: { text: 'New telescope for science this year' } };
+  expect(relevantSearchResults([reply, report], { textQuery: 'science' })).toEqual([report, reply]);
+});
