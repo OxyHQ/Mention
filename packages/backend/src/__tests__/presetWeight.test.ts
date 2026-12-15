@@ -238,6 +238,15 @@ it('recognizes institutional politics in mixed news while preserving explicit ch
     'New war authorization proposed this morning',
     'Pelosi responds to the statement',
     'El nuevo discurso de Joe Biden',
+    'Una decisión sobre su futuro político',
+    'Cambios en el sistema de partidos español',
+    'La portavoz de Vox responde',
+    'Una entrevista al ex congresista',
+    'A former congresswoman looks back',
+    'He cannot run for office this year',
+    'Who is running for public office?',
+    'La doctrina Dahiya y sus consecuencias',
+    'The debate over the woke mind virus',
     'La noticia del día #PedroSanchez',
     'Updates #Zelenskyy',
   ]) {
@@ -257,9 +266,27 @@ it('recognizes institutional politics in mixed news while preserving explicit ch
   ).toBe(false);
 });
 
+it('links language-specific election, legislative and foreign policy phrases to politics', () => {
+  for (const [body, topic] of [
+    ['La candidata a la alcaldía', 'elections'],
+    ['He ran for office last year', 'elections'],
+    ['Los congresistas comparecen esta tarde', 'parliament'],
+    ['A member of parliament', 'parliament'],
+    ['Un análisis de la doctrina Dahiya', 'foreign-policy'],
+  ]) {
+    const subjects = timelineSubjects({ ...post(0, 1), _recommendationText: body });
+    expect(subjects, body).toEqual(expect.arrayContaining(['politics', topic]));
+  }
+});
+
 it('keeps ambiguous surnames, links, card games and verbs out of political coverage', () => {
   for (const body of [
     'Un gol de Sánchez en el descuento',
+    'Un amplificador Vox para guitarra',
+    'El calendario de partidos de fútbol',
+    'Cambios en la política de privacidad',
+    'Running to the office before work',
+    'The mind of a marathon runner',
     'Harris won the tennis match',
     'My trump card was the ace of spades',
     'Quality should trump quantity',
