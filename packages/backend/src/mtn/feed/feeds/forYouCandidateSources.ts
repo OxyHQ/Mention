@@ -794,8 +794,14 @@ export async function gatherTrendingLane(params: PublicDiscoveryParams): Promise
     // states it — it was the only lane that ever did, which is exactly the bug.
     // `withDiscoveryGuards` split in two: the sensitive filter stays a
     // predicate, the reader's languages go to the scan as an option.
+    const languages = viewerLanguageFilter(params.viewerLanguages);
+    const limit = params.candidateLimit ?? cfg.perSource.trending;
     const rows = await selectPostsByEngagementRank({
       lane: 'trending',
+      // Cost memory only, independent of user identity. Both plans apply
+      // the live safety, visibility, time, language and seen predicates.
+      costKey: languages ? JSON.stringify(['trending', limit, ...languages]) : undefined,
+      readSingle: !languages,
       where: and(
         ...buildBaseConditionsOutsideScan(params.seenPostIds),
         await chronoCursorSql(params.chronologicalCursor),
@@ -806,9 +812,9 @@ export async function gatherTrendingLane(params: PublicDiscoveryParams): Promise
         params.candidateLimit === undefined ? undefined : params.rankingAsOf,
       ),
       isReply: false,
-      languages: viewerLanguageFilter(params.viewerLanguages),
+      languages,
       tiebreak: 'createdAt',
-      limit: params.candidateLimit ?? cfg.perSource.trending,
+      limit,
     });
     // The scan stamps the composite it sorted on; this lane's candidates never
     // carried it, and the shell is built from the `posts` columns alone.
