@@ -18,7 +18,6 @@
  * needs, when a raised threshold takes effect, where to appeal).
  */
 
-import { config } from '../../config';
 import { ApiError } from '../../utils/error';
 import { extractUrls } from '../../utils/extractUrls';
 import {
@@ -31,9 +30,6 @@ import {
 
 export const ETHOS_POSTING_RESTRICTED = 'ETHOS_POSTING_RESTRICTED';
 export const ETHOS_FEATURE_LOCKED = 'ETHOS_FEATURE_LOCKED';
-
-/** Where an appeal is made when Oxy names no URL of its own. */
-const APPEAL_FALLBACK_PATH = '/moderation/appeals';
 
 const FEATURE_LABELS: Record<EthosFeature, string> = {
   links: 'Links in posts',
@@ -58,9 +54,14 @@ export function isEthosNegative(standing: EthosStanding): boolean {
   return ethosBinds(standing) && standing.balance < 0;
 }
 
-export function appealUrlOf(standing: EthosStanding): string {
-  if (standing.appealUrl) return standing.appealUrl;
-  return new URL(APPEAL_FALLBACK_PATH, config.frontendUrl).toString();
+/**
+ * Where to appeal, exactly as Oxy names it: the screen of the one decision that
+ * closed posting (`/moderation/appeal/<statementId>`). Mention has no appeal
+ * address without a decision, so when Oxy names none (a threshold, or a balance
+ * with no decision behind it) there is none, and none is made up.
+ */
+export function appealUrlOf(standing: EthosStanding): string | null {
+  return standing.appealUrl || null;
 }
 
 /**
@@ -77,8 +78,10 @@ export async function assertMayPost(
     const appealUrl = appealUrlOf(standing);
     throw new EthosRestrictionError(
       ETHOS_POSTING_RESTRICTED,
-      `Your Ethos is below zero, so you can't post right now. If you think this is a mistake, you can appeal: ${appealUrl}`,
-      { appealUrl },
+      appealUrl
+        ? `Your Ethos is below zero, so you can't post right now. If you think this is a mistake, you can appeal: ${appealUrl}`
+        : "Your Ethos is below zero, so you can't post right now.",
+      appealUrl ? { appealUrl } : {},
     );
   }
 }

@@ -214,6 +214,16 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
     expect(explore.headers['x-robots-tag']).toBeUndefined();
   });
 
+  it('serves a moderation appeal screen from the shell with noindex, and no redirect', async () => {
+    stubCdn();
+    const res = await request(makeApp())
+      .get('/moderation/appeal/stmt-1')
+      .set('X-Forwarded-Host', APEX);
+    expect(res.status).toBe(200);
+    expect(res.headers.location).toBeUndefined();
+    expect(res.headers['x-robots-tag']).toBe('noindex');
+  });
+
   it('serves the Activity page from the shell with noindex', async () => {
     stubCdn();
     const res = await request(makeApp())
@@ -465,6 +475,21 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
       expect(parts).toEqual({ document: 'app', head: expect.any(String) });
       // The route's own title, never the build's bare brand.
       expect(parts.head).toContain('>Settings - Mention</title>');
+      expect(cdn).not.toHaveBeenCalled();
+    });
+
+    it('serves a moderation appeal screen noindex, by header and by meta robots', async () => {
+      const cdn = stubCdn();
+
+      const res = await request(makeApp())
+        .get('/moderation/appeal/stmt-1')
+        .set('X-Forwarded-Host', APEX)
+        .set('X-Bloom-Document', 'parts');
+
+      expect(res.status).toBe(200);
+      expect(res.headers.location).toBeUndefined();
+      expect(res.headers['x-robots-tag']).toBe('noindex');
+      expect(JSON.parse(res.text).head).toContain('name="robots" content="noindex,follow"');
       expect(cdn).not.toHaveBeenCalled();
     });
 

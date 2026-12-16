@@ -286,6 +286,12 @@ describe('SEO sitemaps', () => {
     expect(profileShard.status).toBe(200);
     expect(profileShard.text).toContain('https://mention.earth/@sitemapauthor');
 
+    // A moderation appeal screen is a private decision: no sitemap names one.
+    expect(index.text).not.toContain('/moderation');
+    for (const path of [POSTS_SHARD, '/sitemaps/profiles-00-0.xml', '/sitemaps/static.xml']) {
+      expect((await request(app).get(path)).text).not.toContain('/moderation');
+    }
+
     // A revalidating crawler gets a 304 without the body.
     const revalidated = await request(app)
       .get(POSTS_SHARD)

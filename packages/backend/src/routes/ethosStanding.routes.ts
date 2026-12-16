@@ -22,11 +22,12 @@ router.get('/standing', async (req: AuthRequest, res: Response) => {
   if (!ethosBinds(standing)) {
     return res.json({ scoringEnabled: false, canPost: true, features: featureNotices(standing) });
   }
+  const appealUrl = standing.canPost ? null : appealUrlOf(standing);
   return res.json({
     scoringEnabled: true,
     canPost: standing.canPost,
     features: featureNotices(standing),
-    ...(standing.canPost ? {} : { appealUrl: appealUrlOf(standing) }),
+    ...(appealUrl ? { appealUrl } : {}),
   });
 });
 

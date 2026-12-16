@@ -4,9 +4,9 @@
 import Session
 
 test("only a negative account's answer closes posting, and it carries the appeal") {
-  let closed = ethosPostingAnswer(try JSON.parse("{\"scoringEnabled\":true,\"canPost\":false,\"appealUrl\":\"https://mention.org/moderation/appeals\"}"))
+  let closed = ethosPostingAnswer(try JSON.parse("{\"scoringEnabled\":true,\"canPost\":false,\"appealUrl\":\"https://mention.org/moderation/appeal/stmt-1\"}"))
   #expect(!closed.canPost)
-  #expect(closed.appealUrl == "https://mention.org/moderation/appeals")
+  #expect(closed.appealUrl == "https://mention.org/moderation/appeal/stmt-1")
 
   #expect(ethosPostingAnswer(try JSON.parse("{\"scoringEnabled\":true,\"canPost\":true}")).canPost)
   #expect(ethosPostingAnswer(try JSON.parse("{\"data\":{\"scoringEnabled\":true,\"canPost\":false}}")).canPost == false)

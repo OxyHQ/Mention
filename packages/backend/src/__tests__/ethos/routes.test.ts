@@ -148,13 +148,20 @@ describe("GET /ethos/standing — the account's own answer", () => {
         balance: -2,
         tier: 'negative',
         canPost: false,
-        appealUrl: 'https://mention.org/moderation/appeals',
+        appealUrl: 'https://mention.org/moderation/appeal/stmt-1',
       }),
     );
     const response = await request(app('me')).get('/ethos/standing').expect(200);
     expect(response.body).toMatchObject({
       canPost: false,
-      appealUrl: 'https://mention.org/moderation/appeals',
+      appealUrl: 'https://mention.org/moderation/appeal/stmt-1',
     });
+  });
+
+  it('names no appeal for a negative account Oxy names no decision for', async () => {
+    standings.set('me', standing({ balance: -2, tier: 'negative', canPost: false }));
+    const response = await request(app('me')).get('/ethos/standing').expect(200);
+    expect(response.body.canPost).toBe(false);
+    expect(response.body).not.toHaveProperty('appealUrl');
   });
 });
