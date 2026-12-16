@@ -145,7 +145,7 @@ jobs:
         uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
 
       - name: Set up Docker Buildx
-        uses: OxyHQ/oxy/.github/actions/buildx@a590dacb74e89e937905c847c58bc3d1936198f1 # OxyHQ/oxy#2726, moves to @main
+        uses: OxyHQ/oxy/.github/actions/buildx@main
 
       # Production builds only what the owner reviewed: the Dockerfile, context,
       # target and both .dockerignore files must match the ONE pin in
