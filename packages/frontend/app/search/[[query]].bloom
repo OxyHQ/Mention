@@ -3,17 +3,21 @@ import Search
 import Session
 
 /// Search (MentionSearch's `SearchScreen`): the query the address carries, then people, feeds, hashtags and lists. The original's
-/// address is `/search?q=<query>` (`useLocalSearchParams().q`); `/search/<query>` is the same page with the query filled in.
+/// address is `/search?q=<query>` (`useLocalSearchParams().q`); `/search/<query>` is the same page with the query filled in, and
+/// `?tab=` opens it on a results tab (`/search?tab=feeds`: the suggested-feeds band's "See more").
 struct Search: View {
   let query: String?
   /// `?q=`: the query as the original's links and its own field write it (`/search?q=news`), the app's own pushes too.
   let q: String?
+  /// `?tab=`: the results tab the page opens on (`searchTab`); All when absent or unknown.
+  let tab: String?
 
   var body: some View {
     // Unreviewed for a supervised account (the original's `SupervisedFeatureGate` around `SearchIndex`).
     SupervisedFeatureGate(title: searchTitle(), pending: SearchSkeletonPage()) {
       SearchScreen(
         initialQuery: q ?? query ?? "",
+        initialTab: searchTab(tab),
         onOpen: { link in push(href: mentionLinkPath(link)) },
       )
     }

@@ -192,7 +192,7 @@ struct RootLayout: View {
     case let .explore(tab):
       push(href: tab.map { "/explore/\($0)" } ?? "/explore")
     case let .search(query):
-      push(Route.search(query: none, q: query))
+      push(Route.search(query: none, q: query, tab: none))
     case let .topic(name):
       push(Route.t(name: name))
     case let .hashtag(tag):
@@ -241,7 +241,7 @@ struct RootLayout: View {
             // The context panel of the page in front (`RouteContext`), kept while the address stays within one kind of page.
             context: RouteContext(
               onOpen: { link in open(link) },
-              onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
+              onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term, tab: none)) },
             ),
             immersive: onClips(),
             // The live room's mini bar, at the foot of every page while the reader is in a room and its sheet is folded.
@@ -253,7 +253,7 @@ struct RootLayout: View {
             onCompose: { write() },
             onSignIn: { MentionSession.shared.signIn() },
             onOpen: { link in open(link) },
-            onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
+            onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term, tab: none)) },
           ),
         )
         // A topic's widgets are the right rail's on the web (the rail draws them for the open topic); Android, with no rail, draws them under the heading.

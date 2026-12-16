@@ -15,7 +15,7 @@ struct Home: View {
       onOpen: { id in push(Route.p(id: id)) },
       onProfile: { user in push(href: personAddress(user)) },
       onLink: { href in push(href: href) },
-      onSearch: { push(Route.search(query: none, q: none)) },
+      onSearch: { push(Route.search(query: none, q: none, tab: none)) },
       onNotifications: { push(Route.notifications) },
       onCompose: { push(href: "/compose") },
       onCamera: { push(href: "/camera") },

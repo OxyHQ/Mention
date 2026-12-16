@@ -96,6 +96,10 @@ public struct FeedsRequestFailed: Error {
   public let status: Int
 }
 
+/// Whether the API's refusal of a feed's page says there is no such feed (400: the address names no feed's id; 404: no feed
+/// has it), not that the read failed.
+public func feedRefusalIsMissing(_ status: Int) -> Bool { status == 400 || status == 404 }
+
 /// The API's `{ data: … }` envelope, which the original's client unwraps (the catalog and the preferences answer in it).
 public func feedsEnvelope(_ body: JSONValue) -> JSONValue {
   if let data = body.object?["data"], data.object != none { return data }

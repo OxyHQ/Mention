@@ -2182,11 +2182,6 @@
     "shareTitle": "Fes un cop d'ull a aquesta llista"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "Tendències",
-      "topRated": "Més ben valorats",
-      "newest": "Més nous"
-    },
     "detail": {
       "tabs": {
         "recent": "Recents",
@@ -2944,14 +2939,6 @@
     "title": "Etiquetes de contingut",
     "unsubscribe": "Cancel·la la subscripció",
     "unsubscribed": "Subscripció cancel·lada"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "Prova un altre terme de cerca o una altra categoria",
-    "emptySubtitle": "Sigues el primer a crear un flux en aquesta categoria",
-    "emptyTitle": "No s'ha trobat cap flux",
-    "searchPlaceholder": "Cerca fluxos...",
-    "subscribeError": "L'acció ha fallat",
-    "title": "Mercat de fluxos"
   },
   "notifications": {
     "tabs": {

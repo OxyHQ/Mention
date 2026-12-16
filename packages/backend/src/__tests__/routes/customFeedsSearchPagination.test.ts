@@ -36,7 +36,7 @@ import express from 'express';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 
 const { feedEngineRun } = vi.hoisted(() => ({
   feedEngineRun: vi.fn(async () => ({
@@ -579,29 +579,8 @@ describe('GET /feeds/marketplace', () => {
 });
 
 describe('GET /feeds/marketplace/categories', () => {
-  it('counts public feeds per category and never emits a null bucket', async () => {
-    // This endpoint has no scoping parameter and the suite shares one database,
-    // so the expectation is derived from the database rather than assumed —
-    // which still fails if the route's predicate (public + category present) or
-    // its grouping is wrong.
-    const owner = uniqueId('owner');
-    viewer = undefined;
-    await seedFeed({ ownerOxyUserId: owner, title: 'a', category: 'tech' });
-    await seedFeed({ ownerOxyUserId: owner, title: 'b', category: 'tech' });
-    await seedFeed({ ownerOxyUserId: owner, title: 'c', category: 'tech', isPublic: false });
-    await seedFeed({ ownerOxyUserId: owner, title: 'd' });
-
-    const [expectedTech] = await db
-      .select({ value: sql<number>`count(*)`.mapWith(Number) })
-      .from(customFeeds)
-      .where(and(eq(customFeeds.category, 'tech'), eq(customFeeds.isPublic, true)));
-
-    const res = await request(app).get('/feeds/marketplace/categories').expect(200);
-    const categories = res.body.categories as Array<{ category: string | null; count: number }>;
-    expect(categories.find((c) => c.category === 'tech')?.count).toBe(expectedTech.value);
-    expect(categories.some((c) => c.category === null)).toBe(false);
-    // Vacuity floor: the seeded rows must actually be in there.
-    expect(expectedTech.value).toBeGreaterThanOrEqual(2);
+  it('is not served: the Feed Marketplace screen that read it is gone', async () => {
+    await request(app).get('/feeds/marketplace/categories').expect(404);
   });
 });
 

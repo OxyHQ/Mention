@@ -2157,11 +2157,6 @@
     "shareTitle": "Sieh dir diese Liste an"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "Im Trend",
-      "topRated": "Am besten bewertet",
-      "newest": "Neueste"
-    },
     "detail": {
       "tabs": {
         "recent": "Aktuell",
@@ -2908,14 +2903,6 @@
     "title": "Inhaltslabels",
     "unsubscribe": "Abo beenden",
     "unsubscribed": "Abo beendet"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "Versuche einen anderen Suchbegriff oder eine andere Kategorie",
-    "emptySubtitle": "Sei die erste Person, die einen Feed in dieser Kategorie erstellt",
-    "emptyTitle": "Keine Feeds gefunden",
-    "searchPlaceholder": "Feeds suchen …",
-    "subscribeError": "Aktion fehlgeschlagen",
-    "title": "Feed-Marktplatz"
   },
   "notifications": {
     "tabs": {
