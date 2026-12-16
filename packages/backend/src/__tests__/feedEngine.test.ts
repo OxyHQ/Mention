@@ -1453,9 +1453,8 @@ describe('FeedEngine — persistent ranked windows', () => {
   });
 
   describe('pages filled after hydration drops', () => {
-    const LIMIT = 10;
     /** Walk the whole session and return the size of every page. */
-    async function walk(def: FeedDefinition, viewer: object) {
+    async function walk(def: FeedDefinition, viewer: object, LIMIT: number) {
       const pages: string[][] = [];
       let cursor: string | undefined;
       do {
@@ -1463,62 +1462,71 @@ describe('FeedEngine — persistent ranked windows', () => {
         pages.push(page.slices.flatMap((slice) => slice.items.map((item) => item.post.id)));
         expect(page.hasMore).toBe(Boolean(page.nextCursor));
         cursor = page.nextCursor;
-      } while (cursor && pages.length < 20);
+      } while (cursor && pages.length < 80);
       return pages;
     }
 
-    it('serves full pages when hydration refuses some selected posts', async () => {
-      sessionMemory.enabled = true;
-      // Posts the viewer may not read are dropped by hydration, after the page
-      // was chosen. Every third post of the ranking is one.
-      const pool = Array.from({ length: 60 }, (_, n) => scored(n + 1, 1000 - n));
-      const refused = new Set(pool.filter((_, n) => n % 3 === 0).map((post) => post.id));
-      registerPool('pool', pool);
-      vi.mocked(postHydrationService.hydrateSlices).mockImplementation(async (slices) =>
-        slices.filter((slice) => slice.items.every((item) => !refused.has(item.post.id))),
-      );
-      try {
-        const pages = await walk(definition(['pool']), { currentUserId: 'viewer' });
-        const servable = pool.filter((post) => !refused.has(post.id)).map((post) => post.id);
+    it.each([1, 5, 10, 20])(
+      'serves full pages of %i when hydration refuses some selected posts',
+      async (LIMIT) => {
+        sessionMemory.enabled = true;
+        // Posts the viewer may not read are dropped by hydration, after the page
+        // was chosen. Every third post of the ranking is one.
+        const pool = Array.from({ length: 60 }, (_, n) => scored(n + 1, 1000 - n));
+        const refused = new Set(pool.filter((_, n) => n % 3 === 0).map((post) => post.id));
+        registerPool('pool', pool);
+        vi.mocked(postHydrationService.hydrateSlices).mockImplementation(async (slices) =>
+          slices.filter((slice) => slice.items.every((item) => !refused.has(item.post.id))),
+        );
+        try {
+          const pages = await walk(definition(['pool']), { currentUserId: 'viewer' }, LIMIT);
+          const servable = pool.filter((post) => !refused.has(post.id)).map((post) => post.id);
+          expect(pages.slice(0, -1).map((page) => page.length)).toEqual(
+            pages.slice(0, -1).map(() => LIMIT),
+          );
+          const served = pages.flat();
+          expect(new Set(served).size).toBe(served.length);
+          expect([...served].sort()).toEqual([...servable].sort());
+        } finally {
+          vi.mocked(postHydrationService.hydrateSlices).mockImplementation(
+            async (slices) => slices,
+          );
+        }
+      },
+    );
+
+    it.each([1, 5, 10, 20])(
+      'serves full pages of %i when a reader who limits politics is shown political bylines',
+      async (LIMIT) => {
+        sessionMemory.enabled = true;
+        // The byline of a public office only exists once the post is hydrated, so
+        // the reader's politics preference withholds it from the rendered page.
+        const office = {
+          id: 'office-account',
+          username: 'whitehouse',
+          name: { displayName: 'The White House' },
+        };
+        const pool = Array.from({ length: 60 }, (_, n) =>
+          scored(n + 1, 1000 - n, n % 2 === 0 ? ({ user: office } as Partial<CandidatePost>) : {}),
+        );
+        registerPool('pool', pool);
+        const def = { ...definition(['pool']), id: 'for_you' };
+        const viewer = { currentUserId: 'viewer', interestTags: ['science', 'music'] };
+        const pages = await walk(def, viewer, LIMIT);
+        const served = pages.flat();
         expect(pages.slice(0, -1).map((page) => page.length)).toEqual(
           pages.slice(0, -1).map(() => LIMIT),
         );
-        const served = pages.flat();
         expect(new Set(served).size).toBe(served.length);
-        expect([...served].sort()).toEqual([...servable].sort());
-      } finally {
-        vi.mocked(postHydrationService.hydrateSlices).mockImplementation(async (slices) => slices);
-      }
-    });
-
-    it('serves full pages when a reader who limits politics is shown political bylines', async () => {
-      sessionMemory.enabled = true;
-      // The byline of a public office only exists once the post is hydrated, so
-      // the reader's politics preference withholds it from the rendered page.
-      const office = {
-        id: 'office-account',
-        username: 'whitehouse',
-        name: { displayName: 'The White House' },
-      };
-      const pool = Array.from({ length: 60 }, (_, n) =>
-        scored(n + 1, 1000 - n, n % 2 === 0 ? ({ user: office } as Partial<CandidatePost>) : {}),
-      );
-      registerPool('pool', pool);
-      const def = { ...definition(['pool']), id: 'for_you' };
-      const viewer = { currentUserId: 'viewer', interestTags: ['science', 'music'] };
-      const pages = await walk(def, viewer);
-      const served = pages.flat();
-      expect(pages.slice(0, -1).map((page) => page.length)).toEqual(
-        pages.slice(0, -1).map(() => LIMIT),
-      );
-      expect(new Set(served).size).toBe(served.length);
-      expect(served).toHaveLength(30);
-      expect(
-        served.every((postId) => pool.find((post) => post.id === postId)?.user === undefined),
-      ).toBe(true);
-    });
+        expect(served).toHaveLength(30);
+        expect(
+          served.every((postId) => pool.find((post) => post.id === postId)?.user === undefined),
+        ).toBe(true);
+      },
+    );
 
     it('stops asking for more when every further post is dropped', async () => {
+      const LIMIT = 10;
       sessionMemory.enabled = true;
       const pool = Array.from({ length: 40 }, (_, n) => scored(n + 1, 1000 - n));
       registerPool('pool', pool);
