@@ -2,12 +2,15 @@
 // zero), when a raised minimum starts when the server says so, and the way to appeal. Every place that can be locked uses this and
 // nothing else: the composer (links, and posting itself), the first message to someone new, creating a community.
 //
-//   EthosNotice(restriction: r)                 the notice drawn in a page, where there is room for it (a form, an empty page);
-//   showEthosRefusal(error:) / (failure:)       a request the server refused, told in a dialog (the caller keeps its own handling for
-//                                               every other failure);
-//   EthosNotices.shared.present(restriction)    the same dialog for a restriction already known.
+//   EthosNotice(restriction: r)       the notice drawn in a page, where there is room for it (a form, an empty page);
+//   EthosNoticeSheetHost()            the same notice in a sheet, for a refusal that happens on an action (`showEthosRefusal`, in the
+//                                     `Ethos` module, raises it; the root draws this host when one is waiting).
 //
-// The words are one set of catalog keys (`ethos.notice.*`), so a screen never words a refusal itself.
+// The words are one set of catalog keys (`ethos.notice.*`), so a screen never words a refusal itself. This module holds the copy and the
+// views and is loaded when a notice is first drawn, never with a first page: what the first load needs (reading a refusal, raising it) is
+// in `Ethos`.
+
+import Ethos
 
 /// The words of one notice: its title, and its paragraphs in the order they are read (why, what is coming, where to appeal).
 public struct EthosNoticeCopy: Equatable {
@@ -137,42 +140,20 @@ public struct EthosNotice: View {
   }
 }
 
-/// Tells the reader what is closed, in a dialog Bloom draws the same on the web and Android (focus kept in it, Escape and the backdrop
-/// close it): its appeal button goes to the appeal, Close leaves it. One at a time, so a burst of refusals (several messages sent in a row)
-/// is one dialog, not a stack of them.
-@MainActor
-public final class EthosNotices {
-  public static let shared = EthosNotices()
+/// The notice in a sheet, over whatever is open: the same notice (`EthosNotice`) with Close under it. The root draws it while a refusal
+/// waits (`EthosRefusals.shared.pending`), and closing it, by the button, the backdrop or Escape, clears it.
+public struct EthosNoticeSheetHost: View {
+  private let refusals = EthosRefusals.shared
 
-  private var showing: Bool = false
-
-  public func present(_ restriction: EthosRestriction) async {
-    if showing { return }
-    showing = true
-    defer { showing = false }
-    let copy = ethosNoticeCopy(restriction, locale: Locale.current.identifier)
-    if ethosAppealAddress(restriction) != none {
-      let appeal = await confirm(title: copy.title, message: copy.message, confirmLabel: ethosAppealLabel(), cancelLabel: String.common(.close))
-      if appeal { ethosOpenAppeal(restriction) }
-    } else {
-      await alert(title: copy.title, message: copy.message)
+  var body: some View {
+    BottomSheet {
+      if let restriction = refusals.pending {
+        VStack(alignment: .leading, spacing: .lg) {
+          EthosNotice(restriction: restriction)
+          Button(String.common(.close)).style(.outline).frame(width: .full).onPress { refusals.dismiss() }
+        }
+      }
     }
+    .label(ethosNoticeTitle(refusals.pending?.feature))
   }
-}
-
-/// Tells the reader what a refused request was refused for, when the server refused it for their Ethos: true when it did (the dialog is
-/// on its way and the caller has nothing more to say about this failure), false for every other failure (the caller handles it as before).
-/// It does not wait for the dialog to close, so a screen's own busy state is never held by it.
-@MainActor
-public func showEthosRefusal(failure: HTTPError) -> Bool {
-  guard let restriction = ethosRestriction(failure: failure) else { return false }
-  Task { await EthosNotices.shared.present(restriction) }
-  return true
-}
-
-/// The same for whatever a request threw: a failure that is not an HTTP one is never an Ethos refusal.
-@MainActor
-public func showEthosRefusal(error: Error) -> Bool {
-  guard let failure = HTTPError.cast(error) else { return false }
-  return showEthosRefusal(failure: failure)
 }

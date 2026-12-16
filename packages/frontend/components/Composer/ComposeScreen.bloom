@@ -5,6 +5,7 @@
 
 import Core
 import Ethos
+import EthosNotices
 import Feed
 import Home
 import Illustrations

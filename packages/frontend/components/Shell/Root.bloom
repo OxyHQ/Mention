@@ -8,6 +8,7 @@ import ActionMenu
 import Activity
 import CommunityNotes
 import Core
+import Ethos
 import Explainers
 import Follows
 import Insights
@@ -37,6 +38,7 @@ import lazy { MentionChatRequestsReader } from "AlloChats"
 import lazy { MentionAliaHost } from "MentionAlia"
 import lazy { CommunityNoteSheet } from "CommunityNotes"
 import lazy { AccountExplainerContent } from "Explainers"
+import lazy { EthosNoticeSheetHost } from "EthosNotices"
 import lazy { PostInsightsSheetHost } from "Insights"
 import lazy { AddToListSheetHost } from "Lists"
 import lazy { LiveRoomSheetHost } from "LiveRooms"
@@ -151,6 +153,8 @@ public struct MentionRoot: View {
           .presentAt(.bottom, { md: .center }),
         )
         // The community-note flows (write, rate, about), one sheet for the app.
+        // What the reader's Ethos refused (a link, a first message, a community, a post): its notice, loaded when the first one is told.
+        .sheet(EthosRefusals.shared.pending != none, { Deferred { EthosNoticeSheetHost() } placeholder: { FormSkeleton() } }, { onDismiss: { EthosRefusals.shared.dismiss() } })
         .sheet(CommunityNotes.shared.presented, { Deferred { CommunityNoteSheet() } placeholder: { FormSkeleton() } }, { onDismiss: { CommunityNotes.shared.close() } })
         // The sheets a post menu's row opens: Report, a promoted post's Post info, the reader's own post's Insights and "Add/remove from lists".
         .sheet(PostMenuState.shared.reporting != none, { Deferred { PostReportSheetHost() } placeholder: { FormSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })

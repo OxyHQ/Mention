@@ -5,6 +5,7 @@
 
 import Core
 import Ethos
+import EthosNotices
 import Home
 import OxyCore
 import OxyHost

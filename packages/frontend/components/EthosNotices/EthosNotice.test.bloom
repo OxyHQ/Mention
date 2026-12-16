@@ -1,6 +1,7 @@
 // The notice's words: why, what is coming and the appeal, for each thing Ethos can close, from what the server gave and nothing more.
 
 import Ethos
+import EthosNotices
 
 let APPEAL = "https://mention.org/moderation/appeals"
 
