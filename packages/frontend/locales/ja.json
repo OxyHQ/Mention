@@ -403,6 +403,19 @@
       "a11y": "入力内容をすべて消去"
     },
     "languages": {
+      "changeMain": "メインの言語を変更",
+      "addVersion": "別のバージョンを追加",
+      "addVersionHint": "別のバージョンを書けます。元の投稿は{{language}}のまま残ります。",
+      "editing": "編集するバージョンを選択",
+      "alternative": "追加のバージョン",
+      "versionChip": "バージョン · {{language}}",
+      "manage": "{{language}}版を管理",
+      "manageHint": "言語を変更するか、このバージョンを削除できます。",
+      "keepText": "元のテキストを残す",
+      "swapTitle": "{{language}}をメインの言語にしますか？",
+      "swapHint": "このバージョンが元の投稿になります。{{language}}で書いた内容は別のバージョンとして保存されます。",
+      "removeTitle": "{{language}}版を削除しますか？",
+      "removeHint": "このバージョンのテキストと添付ファイルのみが削除されます。",
       "add": "言語を追加",
       "makeMain": "主要言語にする",
       "missingText": "この投稿を{{language}}で書くか、その言語を削除してください。",
@@ -467,6 +480,7 @@
     "draftWithThread_other": "スレッド（{{count}}件の投稿）",
     "emptyDraft": "空の下書き",
     "replyPlaceholder": "返信を投稿",
+    "replyTo": "@{{author}}さんに返信",
     "commentPlaceholder": "コメントを追加...",
     "podcast": {
       "title": "ポッドキャストを追加",
@@ -585,8 +599,7 @@
       "none": "自分",
       "noneSubtitle": "これまでどおり、自分の名前で投稿します",
       "current": "現在",
-      "empty": "まだ他に運営しているアカウントはありません。チャンネルとは、書き手をフォローしなくてもフォローできるアカウントです。",
-      "manage": "チャンネルを作成・管理",
+      "empty": "まだ他に運営しているアカウントはありません。",
       "alsoPostToProfile": "自分のプロフィールにも投稿する",
       "alsoPostToProfileHint": "公開後に、この投稿を自分のプロフィールにも再投稿します。"
     },
@@ -708,6 +721,11 @@
     "pending": {
       "sending": "投稿中…",
       "failed": "投稿を送信できませんでした。"
+    },
+    "ethos": {
+      "closedTitle": "現在は投稿できません",
+      "closedDesc": "Ethos がゼロを下回っているため、投稿は一時的に停止されています。誤りだと思う場合は異議を申し立てられます。",
+      "appeal": "異議を申し立てる"
     }
   },
   "post": {
@@ -820,7 +838,8 @@
     },
     "share": {
       "sharedPost": "{{who}}さんが投稿をシェアしました"
-    }
+    },
+    "showMoreReplies": "さらに返信を表示"
   },
   "navigation": {
     "menu": "ナビゲーションメニュー",
@@ -915,7 +934,16 @@
     "deleted": "通知を削除しました",
     "settings": "通知の設定",
     "signInRequired": "通知を見るにはログインしてください",
-    "signInRequiredDesc": "ログインすると、メンション・フォロー・いいねなどがここに表示されます。"
+    "signInRequiredDesc": "ログインすると、メンション・フォロー・いいねなどがここに表示されます。",
+    "moderation": {
+      "decided_inconclusive": "異議申立ては明確な結果なしで決定されました",
+      "decided_overturned": "異議申立てが認められました：コンテンツへの制限は取り消されました",
+      "decided_upheld": "異議申立てが決定されました：コンテンツへの制限は維持されます",
+      "lifted": "コンテンツへの制限が解除されました",
+      "restricted": "コンテンツが制限されました",
+      "title": "モデレーション",
+      "updated": "コンテンツに関するモデレーションの決定に更新があります"
+    }
   },
   "collab": {
     "inviteCollaborators": "共同投稿者を招待",
@@ -1658,6 +1686,9 @@
     },
     "uploadHeader": "ヘッダー画像をアップロード",
     "uploadHeaderHint": "推奨サイズ: 1500x500px",
+    "profileHeaderThemeHint": "ライトモードとダークモードで表示するヘッダーを選びます。",
+    "uploadHeaderDark": "ダークモード用のヘッダー画像をアップロード",
+    "uploadHeaderDarkHint": "追加するまで、ダークモードではライトモードのヘッダーが表示されます。",
     "preferences": {
       "title": "環境設定"
     },
@@ -1705,6 +1736,8 @@
       "ai": "人工知能"
     },
     "create": {
+      "hostOnly": "ホストのみ",
+      "noTopic": "トピックなし",
       "scheduleMissing": "ルームを予約するには開始日時を入力してください。",
       "startFailed": "ルームは作成されましたが、開始できませんでした",
       "schedule": "予約（任意）",
@@ -1815,6 +1848,8 @@
     "listeningWithHost_one": "{{count}}人が視聴中 · {{host}}",
     "listeningWithHost_other": "{{count}}人が視聴中 · {{host}}",
     "list": {
+      "hostTitle": "会話を始めよう",
+      "hostHint": "形式を選んで今すぐ配信するか、ルームを予約できます。",
       "create": "作成",
       "empty": "ルームがありません",
       "emptyDescription": "ルームを作成してライブ音声の会話を始めるか、後で予定しましょう",
@@ -1828,7 +1863,8 @@
     "copied": "コピーしました",
     "legal": {
       "terms": "利用規約",
-      "privacy": "プライバシーポリシー"
+      "privacy": "プライバシーポリシー",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "再試行",
     "loadMore": "さらに読み込む",
@@ -1982,7 +2018,6 @@
     "explore": "見つける",
     "notifications": "アクティビティ",
     "liveRooms": "ライブルーム",
-    "channels": "チャンネル",
     "saved": "保存済み",
     "feeds": "フィード",
     "lists": "リスト",
@@ -2200,10 +2235,6 @@
         "subtitle": "このフィードはあなたのアカウント向けにパーソナライズされています。"
       }
     },
-    "discoverNew": {
-      "title": "新しいフィードを見つける"
-    },
-    "searchPlaceholder": "フィードを検索",
     "yourFeeds": {
       "title": "あなたのフィード"
     },
@@ -2507,7 +2538,135 @@
     "show": "表示",
     "warn": "警告を表示",
     "blur": "ぼかす",
-    "hide": "非表示"
+    "hide": "非表示",
+    "appeal": {
+      "counter": {
+        "address": "郵送先住所",
+        "claim": "申立て {{reference}}",
+        "description": "削除されたもの",
+        "email": "メールアドレス",
+        "error": {
+          "description": "10文字以上で説明してください。",
+          "email": "有効なメールアドレスを入力してください。",
+          "explanation": "20文字以上で説明してください。",
+          "generic": "異議申立て（反対通知）を提出できませんでした。もう一度お試しください。",
+          "invalid": "いくつかの項目をもう一度確認してください。",
+          "phone": "電話番号は数字、スペース、+ ( ) . - のみで入力してください。",
+          "required": "この項目を入力してください。",
+          "statement": "続けるには、この宣誓に同意してください。"
+        },
+        "explanation": "誤りだったと考える理由は何ですか？",
+        "intro": "これは著作権の申立て（17 U.S.C. § 512）を受けて削除されました。誤りまたは誤認により削除されたと考える場合は、反対通知を提出できます。",
+        "location": "掲載されていた場所（リンク、またはアプリ内の場所）",
+        "name": "お名前",
+        "phone": "電話番号",
+        "scheduled": "{{date}}に戻される予定です。",
+        "send": "反対通知を提出",
+        "sent": "反対通知を提出しました",
+        "signature": "署名：氏名（法的な正式名）",
+        "state": {
+          "filed": "反対通知を提出し、申立てをした人に送信しました。",
+          "reinstated": "コンテンツは復元されました。",
+          "suit": "申立てをした人が訴訟を起こしたため、コンテンツは削除されたままです。"
+        },
+        "statusTitle": "あなたの反対通知",
+        "timing": "申立てをした人が訴訟を起こさない限り、提出から営業日で10〜14日後にコンテンツが戻される予定です。",
+        "title": "反対通知を提出する"
+      },
+      "decision": {
+        "authority": "公的機関による命令",
+        "automated": "自動的に決定",
+        "jury": "コミュニティのレビュアーによる陪審が決定",
+        "staff": "スタッフが決定"
+      },
+      "decisionAutomated": "この決定は自動化されたシステムが行いました。",
+      "detectionAutomated": "このコンテンツは自動化されたシステムが検出しました。",
+      "error": {
+        "closed": "この決定に異議を申し立てられる期間は過ぎました。",
+        "exists": "この決定にはすでに異議を申し立てています。",
+        "generic": "異議申立てを送信できませんでした。もう一度お試しください。",
+        "notAppealable": "この決定はここでは異議を申し立てられません。",
+        "unavailable": "陪審サービスに接続できませんでした。何も送信されていません。しばらくしてからもう一度お試しください。"
+      },
+      "filedOn": "{{date}}に提出",
+      "form": {
+        "deadline": "{{date}}まで異議を申し立てられます。",
+        "intro": "コミュニティのレビュアーによる陪審があなたの異議申立てを審査します。Oxyのスタッフには届きません。",
+        "more": "レビュアーにさらに詳しく伝える（任意）",
+        "reason": "同意できない理由は何ですか？",
+        "send": "異議申立てを送信",
+        "title": "この決定に異議を申し立てる"
+      },
+      "ground": {
+        "illegal": "違法なコンテンツ",
+        "terms": "規約違反"
+      },
+      "how": "決定の方法",
+      "loadFailed": "この決定を読み込めませんでした",
+      "noEnd": "終了日はありません。",
+      "notAppealable": "この決定はここでは異議を申し立てられません",
+      "notFound": "決定が見つかりません",
+      "notFoundDesc": "別のアカウントのものかもしれません。対象のアカウントでサインインしてください。",
+      "openLink": "開く",
+      "otherWays": "ほかの異議の方法",
+      "reason": {
+        "context_missing": "背景が不足している",
+        "exception_applies": "例外が適用される",
+        "finding_incorrect": "認定が誤っている",
+        "not_responsible": "私に責任はありません",
+        "policy_misapplied": "ルールが誤って適用された",
+        "procedural_error": "手続き上の誤りがあった"
+      },
+      "redressOnly": "{{authority}}による命令です。公的機関の命令はコミュニティの陪審では審査されないため、ここでは異議を申し立てられません。",
+      "redressOnlyState": "{{authority}}（{{state}}）による命令です。公的機関の命令はコミュニティの陪審では審査されないため、ここでは異議を申し立てられません。",
+      "redressTitle": "救済を求める先",
+      "redressWhere": "異議を申し立てるには、その機関または裁判所に救済を求めてください。選択肢は下に表示されています。",
+      "reference": "参照番号 {{reference}}",
+      "restriction": {
+        "account_limited": "アカウントを制限",
+        "account_suspended": "アカウントを停止",
+        "account_terminated": "アカウントを閉鎖",
+        "content_demoted": "コンテンツの表示を減らす",
+        "content_disabled": "コンテンツを無効化",
+        "content_geo_restricted": "一部の国でコンテンツを非表示",
+        "content_removed": "コンテンツを削除",
+        "other": "制限"
+      },
+      "scope": {
+        "countries": "{{countries}}で",
+        "worldwide": "すべての場所で"
+      },
+      "scopeTitle": "場所と期間",
+      "sent": "異議申立てを送信しました",
+      "signInRequired": "この決定を見るにはサインインしてください",
+      "signInRequiredDesc": "コンテンツに関する決定は、その対象の人にだけ表示されます。",
+      "since": "{{date}}から",
+      "status": {
+        "inconclusive": "決定：明確な結果なし",
+        "open": "未決：コミュニティのレビュアーが確認しています",
+        "overturned": "決定：制限は取り消されました",
+        "upheld": "決定：制限は維持されました"
+      },
+      "statusTitle": "あなたの異議申立て",
+      "theAuthority": "命令を出した機関",
+      "timeline": {
+        "appealOpened": "異議申立てを提出",
+        "counterNoticeFiled": "反対通知を提出しました",
+        "inconclusive": "異議申立ての決定：明確な結果なし",
+        "lifted": "制限を解除",
+        "noticeReleased": "この通知があなたに届けられました",
+        "overturned": "異議申立ての決定：制限は取り消されました",
+        "reinstated": "コンテンツを復元",
+        "restricted": "制限済み",
+        "scheduled": "{{date}}に戻される予定です",
+        "suitFiled": "申立てをした人が訴訟を起こしました：コンテンツは削除されたままです",
+        "upheld": "異議申立ての決定：制限は維持されました"
+      },
+      "timelineTitle": "経過",
+      "title": "モデレーションの決定",
+      "until": "{{date}}まで。",
+      "why": "理由"
+    }
   },
   "feed": {
     "caughtUp": "すべて確認済みです。",
@@ -2664,13 +2823,18 @@
       "misinformation": "誤情報",
       "explicit_content": "露骨なコンテンツ",
       "child_safety": "児童の安全",
-      "other": "その他"
+      "other": "その他",
+      "copyright": "著作権"
     },
     "title": {
       "account": "アカウントを報告",
       "topic": "トピックを報告",
       "listing": "求人を報告",
       "story": "ストーリーを報告"
+    },
+    "copyright": {
+      "explanation": "著作権の申立てはコミュニティでは審査されません。Oxyの著作権フォームから通知を提出してください。法律に従って処理されます。",
+      "open": "著作権フォームを開く"
     }
   },
   "widgets": {
@@ -2688,52 +2852,15 @@
     "rateLimited": "翻訳のリクエストが多すぎます。しばらくお待ちください。"
   },
   "channels": {
-    "create": "チャンネルを作成",
-    "createFailed": "チャンネルを作成できませんでした",
-    "createSubtitle": "チャンネルはそれ自体の名義で投稿します。人はあなたをフォローせずにチャンネルをフォローできます。",
-    "createTitle": "チャンネルを作成",
-    "created": "チャンネルを作成しました",
     "creating": "作成中…",
-    "handleInvalid": "3〜30文字: 英字、数字、_ または -",
-    "handleLabel": "チャンネルのハンドル",
+    "handleInvalid": "3〜30文字: 英小文字、数字、_ または -",
     "handlePlaceholder": "ハンドル",
-    "none": "まだチャンネルを運営していません。",
-    "title": "チャンネル",
-    "titleLabel": "チャンネル名",
-    "yours": "あなたのチャンネル",
     "badge": {
       "a11yLabel": "このアカウントはチャンネルです"
     },
-    "signInRequired": "チャンネルを管理するにはログインしてください",
-    "signInRequiredDesc": "チャンネルとは、書き手をフォローしなくてもフォローできるアカウントです。",
     "compose": {
       "repostUnconfirmed": "チャンネルに公開しました。プロフィールへの再投稿を確認してください。",
       "scheduledNoRepost": "予約しました。公開されたら、自分のプロフィールにも再投稿してください。"
-    },
-    "settings": {
-      "title": "チャンネルの設定",
-      "operatorOnly": "このチャンネルを管理できるのは運営者だけです",
-      "saveFailed": "チャンネルを更新できませんでした",
-      "byline": "署名",
-      "signPosts": "書き手を明記する",
-      "signPostsFooter": "チャンネルは自身の名義で投稿します。オンにすると、投稿を書いた人の名前が併記されます。オフの場合、その情報はサーバーの外に出ることはありません。",
-      "delete": "このチャンネルを削除",
-      "deleteFooter": "チャンネルを削除すると、そのチャンネルが公開したものはすべて失われます。取り消しはできず、一度消えた投稿を元に戻す方法もありません。",
-      "deleteConfirmTitle": "{{name}}を削除しますか？",
-      "deleteConfirmPosts_one": "このチャンネルが公開した{{count}}件の投稿と、それに付いたいいね・保存がすべて失われます。",
-      "deleteConfirmPosts_other": "このチャンネルが公開した{{count}}件の投稿と、それらに付いたいいね・保存がすべて失われます。",
-      "deleteConfirmEmpty": "このチャンネルはまだ何も公開していないため、失われる投稿はありません。",
-      "deleteConfirmReposts_one": "他の人によるそれらのリポスト{{count}}件も削除されます。",
-      "deleteConfirmReposts_other": "他の人によるそれらのリポスト{{count}}件も削除されます。",
-      "deleteConfirmFediverse": "複製を受け取ったすべてのサーバーに削除を依頼します。依頼は送りますが、応じるよう強制することはできません。",
-      "deleteConfirmAccount": "最後にチャンネルのアカウントがアーカイブされ、以後は誰もフォローしたり、その名義で投稿したりできなくなります。",
-      "deleteConfirmAction_one": "{{count}}件の投稿を削除",
-      "deleteConfirmAction_other": "{{count}}件の投稿を削除",
-      "deleteConfirmActionEmpty": "このチャンネルを削除",
-      "deleted": "チャンネルを削除しました"
-    },
-    "insights": {
-      "operatorOnly": "このチャンネルのインサイトを見られるのは運営者だけです"
     },
     "writers": {
       "caption": "このパブリケーションが投稿で名前を挙げた人たちです。",
@@ -2759,8 +2886,7 @@
       "back": "戻る",
       "done": "了解",
       "cancel": "キャンセル"
-    },
-    "mentionChannels": "Mention のチャンネル"
+    }
   },
   "labelers": {
     "by": "提供",
@@ -3288,6 +3414,8 @@
     "addThought": "ひとことを追加…",
     "unavailable": "動画を再生できません",
     "shared_a_post": "が投稿を共有しました",
+    "download": "ダウンロード",
+    "downloadFailed": "この動画をダウンロードできませんでした。",
     "link_copied": "リンクをコピーしました",
     "sharing_not_available": "共有を利用できません",
     "share_failed": "投稿を共有できませんでした",
@@ -4810,7 +4938,7 @@
       "minutes": "{{count}}分",
       "hours": "{{count}}時間",
       "license": "ライセンス: {{name}}",
-      "source": "元のファイル",
+      "source": "出典",
       "directedBy": "監督: {{name}}",
       "blocked": "この映画はお住まいの国では視聴できません",
       "missing": "映画を利用できません",
@@ -5059,7 +5187,9 @@
     "settings": {
       "account": "アカウント",
       "playback": "再生",
-      "signOutBody": "アカウントはそのまま残ります。いつでもまたサインインできます。"
+      "signOutBody": "アカウントはそのまま残ります。いつでもまたサインインできます。",
+      "screensaver": "スクリーンセーバー",
+      "screensaverBody": "リモコンが数分間使われないと、フォロー中の人や Mention 全体の写真を表示します。"
     },
     "exploreMore": "もっと見る",
     "openChannel": "チャンネルを開く",
@@ -5081,5 +5211,16 @@
   "getTheApp": {
     "scan": "スキャンしてアプリを入手",
     "title": "アプリを入手"
+  },
+  "time": {
+    "ago": {
+      "now": "たった今",
+      "seconds": "{{count}}秒",
+      "minutes": "{{count}}分",
+      "hours": "{{count}}時間",
+      "days": "{{count}}日",
+      "months_one": "{{count}}か月",
+      "months_other": "{{count}}か月"
+    }
   }
 }

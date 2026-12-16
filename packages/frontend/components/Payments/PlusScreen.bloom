@@ -56,11 +56,18 @@ public struct MentionPlusScreen: View {
     PlusScreen(
       product: MENTION_PLUS,
       account: session.account,
-      subtitle: String(localized: "plus.plusSubtitle", defaultValue: "Subscribe to Plus on its own, or access it with Oxy One."),
       settingsName: String(localized: "sidebar.settings", defaultValue: "Settings"),
       benefits: Binding(get: mentionPlusBenefits(), set: { _ in }),
       includedWithOxyOne: true,
+      oxyOneDescription: String(localized: "plus.plusSubtitle", defaultValue: "Subscribe to Plus on its own, or access it with Oxy One."),
       suggestedCountry: { await suggestedCountry() },
+      heroTitle: MentionPlusMark(),
+      // The plan fades vertically. Fade the sides where it meets a wider panel.
+      heroBackground: LinearGradient(
+        colors: [.clear, .tertiary.opacity(0.25), .primary.opacity(0.2), .clear],
+        startPoint: .leading,
+        endPoint: .trailing,
+      ).frame(width: .full, height: .full),
       notReadyArt: CommerceIllustration(size: EMPTY_STATE_ART_COMPACT),
     )
   }

@@ -567,6 +567,38 @@ export async function createChatRequestNotification(
 }
 
 /**
+ * Tell `recipientId` about a statement of reasons about their content (`moderation`): that it
+ * was restricted, that an appeal was decided or that the restriction was lifted. The row is the
+ * statement's one notice: its first write delivers it, and each later step renews it (unread, newest) so
+ * the inbox shows the latest news, not three rows about one case. What it says is read from
+ * the statement when the inbox is read (`moderationNoticesFor`), never stored on the row.
+ *
+ * No block check and no mute: it is a legal notice from the platform (actor `system`), and the
+ * only push switch it answers to is the master one.
+ */
+export async function writeModerationNotification(
+  recipientId: string,
+  oxyStatementId: string,
+): Promise<void> {
+  const now = new Date();
+  const rows = await getDb()
+    .insert(notifications)
+    .values({
+      recipientId,
+      actorId: SYSTEM_NOTIFICATION_ACTOR_ID,
+      type: 'moderation',
+      entityId: oxyStatementId,
+      entityType: 'statement',
+    })
+    .onConflictDoUpdate({
+      target: NOTIFICATION_CONFLICT_TARGET,
+      set: { read: false, createdAt: now, updatedAt: now },
+    })
+    .returning();
+  await deliverNotifications(rows, true);
+}
+
+/**
  * Event changes commit their inbox notice in the SAME transaction as the change.
  * One inbox row per event/actor/kind is refreshed for a new revision. A retry of
  * the event command is a no-op before reaching here, so it cannot mark a read

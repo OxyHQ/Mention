@@ -29,11 +29,19 @@ public enum FilmRead: Equatable {
   case failed
 }
 
+/// Older catalog responses included an original in `url`. Only a ready playlist may be played.
+public func filmStream(_ video: FilmVideo) -> String? {
+  guard let stream = video.hlsUrl, !stream.isEmpty else { return none }
+  return stream
+}
+
 /// `GET /watch/films/:slug` in the reader's language.
 public func readFilm(_ client: HTTPClient, _ slug: String, language: String) async -> FilmRead {
   do {
     let response = try await client.send(.get, "/watch/films/\(percentEncoded(slug))", query: ["lang": language])
-    return .film(try CatalogFilmDetail.decode(try response.json(), "CatalogFilmDetail"))
+    let film = try CatalogFilmDetail.decode(try response.json(), "CatalogFilmDetail")
+    guard filmStream(film.video) != none else { return .missing }
+    return .film(film)
   } catch {
     guard let failure = HTTPError.cast(error) else { return .failed }
     if failure.status == 451 {
@@ -229,13 +237,6 @@ public struct FilmCard: View, Equatable {
 
   func portrait() -> Bool { surface == .portrait }
 
-  /// The card's art: the reader's variant of the film's backdrop pool (`filmArtwork`), else its text-free frame for this shape, else its
-  /// backdrop (landscape) or poster (portrait), else the other one.
-  func art() -> FilmImage? {
-    if let variant = filmArtwork(film, surface) { return variant.image }
-    return portrait() ? (film.cardPortrait ?? film.poster ?? film.cardLandscape ?? film.backdrop) : (film.cardLandscape ?? film.backdrop ?? film.poster)
-  }
-
   /// A title with graphic content says its age at the picture's corner (MediaParts' `PosterBadge`); any other, nothing.
   func ageBadge() -> View {
     ZStack { if filmGraphicContent(film) { PosterBadge(text: "\(film.ageRating ?? "18")+") } }.padding(.all, .sm)
@@ -246,21 +247,19 @@ public struct FilmCard: View, Equatable {
     ZStack { if let position = progress { ResumeBar(position: position, duration: duration ?? film.runtimeMinutes * 60) } }.frame(width: .full)
   }
 
-  /// The card's picture, 16:9, in two layers (nothing is baked into an image): the film's landscape cover (a text-free frame), else its
-  /// backdrop, else its poster, with its title logo (or its title set in type) over a shade at the bottom left; the trailer while previewed.
+  /// The shelf, detail page and TV share the same cover. Preview replaces the whole composition.
   func picture() -> View {
     ZStack {
       // A title with graphic content never plays its preview on a card: its first frames are behind its page's cover.
-      if previewing && !filmGraphicContent(film), let trailer = film.trailer, let url = URL.parse(trailer.hlsUrl ?? trailer.url) {
+      if previewing && !filmGraphicContent(film), let trailer = film.trailer, let stream = filmStream(trailer), let url = URL.parse(stream) {
         Video(url: url, poster: (film.backdrop?.thumbUrl ?? film.backdrop?.url).flatMap { URL.parse($0) })
         .muted()
         .loops()
         .autoplay()
         .contentFit(.cover)
         .frame(width: .full, height: .full)
-      } else if let picture = art() {
-        Image(picture.thumbUrl ?? picture.url).contentFit(.cover).frame(width: .full, height: .full)
-        FilmTitleOverlay(film: film, surface: surface)
+      } else {
+        FilmArt(film: film, surface: surface)
       }
     }
     .frame(width: .full)
@@ -276,11 +275,13 @@ public struct FilmCard: View, Equatable {
   public var body: some View {
     VStack(alignment: .leading, spacing: .sm) {
       picture()
-      VStack(alignment: .leading, spacing: "2xs") {
-        Text(filmCardTitle(film)).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(1)
-        Text(filmMeta(film)).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+      if film.titleLogo == none || film.series != none || progress != none {
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(filmCardTitle(film)).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(1)
+          Text(filmMeta(film)).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+        }
+        .padding(.horizontal, "2xs")
       }
-      .padding(.horizontal, "2xs")
     }
     .onHover({ previewing = true }, { previewing = false })
     .onFocusChange { focused in previewing = focused }
@@ -295,6 +296,9 @@ public struct FilmCard: View, Equatable {
 
   public static func == (a: Self, b: Self) -> Bool {
     a.film.slug == b.film.slug && a.surface == b.surface && a.progress == b.progress && a.film.titleLogo?.url == b.film.titleLogo?.url
+      && a.film.title == b.film.title && a.film.titleLogoAlt == b.film.titleLogoAlt && a.film.logoPosition == b.film.logoPosition
+      && a.film.logoScale == b.film.logoScale && a.film.logoInk == b.film.logoInk
+      && a.film.poster?.url == b.film.poster?.url && a.film.backdrop?.url == b.film.backdrop?.url
       && a.film.cardLandscape?.url == b.film.cardLandscape?.url && a.film.cardPortrait?.url == b.film.cardPortrait?.url
       && (a.film.backdrops ?? []).map { $0.key } == (b.film.backdrops ?? []).map { $0.key }
   }
@@ -304,10 +308,66 @@ public struct FilmCard: View, Equatable {
 public enum FilmSurface: Equatable {
   /// The browse page's billboard: 16:9, the logo at the bottom left, about a third of its width.
   case hero
-  /// A row's card: 16:9, the logo at the bottom left, a little over half its width.
+  /// A row's 16:9 card.
   case landscape
-  /// A phone's card: 2:3, the logo centred at the bottom, three quarters of its width.
+  /// A phone's 2:3 poster, with its own frame and composition.
   case portrait
+}
+
+/// Placement on the art, size relative to the usual logo for the format, and a crop of the image alone.
+public struct FilmCoverLayout {
+  public var alignment: OverlayAlignment = .bottom
+  public var scale: Double = 1.0
+  public var zoom: Double = 1.0
+}
+
+/// The poster and the landscape frame often show different subjects. Keep a close-up full size,
+/// and bring a distant subject forward only where the frame has room around it.
+func filmCoverDirection(_ slug: String, portrait: Bool, shape: Double, variant: String?) -> FilmCoverLayout {
+  if portrait {
+    switch slug {
+    // These faces reach the foot of the poster. Leave the eyes and mouth clear.
+    case "singularity": return FilmCoverLayout(alignment: .top, scale: 1.12)
+    case "sol-levante": return FilmCoverLayout(alignment: .top, scale: 0.82)
+    case "paywall": return FilmCoverLayout(alignment: .top, scale: 0.98)
+    case "pendatang", "agent-327", "dominion": return FilmCoverLayout(scale: 1.18)
+    case "coffee-run", "wing-it", "sprite-fright": return FilmCoverLayout(scale: 0.81)
+    default: return FilmCoverLayout(scale: shape >= 4.0 ? 1.1 : 1.0)
+    }
+  }
+  switch slug {
+  // Wide wordmarks below the action. The two faces on Pendatang stay above the title.
+  case "pendatang": return FilmCoverLayout(scale: 1.32)
+  case "singularity": return FilmCoverLayout(scale: 1.14, zoom: 1.16)
+  case "charge": return FilmCoverLayout(scale: 1.08)
+  case "cosmos-laundromat": return FilmCoverLayout(scale: 0.98)
+  case "dominion": return FilmCoverLayout(scale: 1.5)
+  // A side of the shot is clear. Keep the opposite side open for the character.
+  case "wing-it": return FilmCoverLayout(alignment: .leading, scale: 0.65, zoom: 1.06)
+  case "coffee-run": return FilmCoverLayout(alignment: .leading, scale: 0.60, zoom: 1.12)
+  case "caminandes-llamigos": return FilmCoverLayout(alignment: .leading, scale: 0.74)
+  case "paywall": return FilmCoverLayout(alignment: .trailing, scale: 0.75)
+  case "the-color-of-space": return FilmCoverLayout(alignment: .bottomTrailing, scale: 0.52)
+  case "sol-levante", "sprite-fright": return FilmCoverLayout(alignment: .bottomLeading, scale: 0.61)
+  case "spring": return FilmCoverLayout(alignment: .bottomLeading, scale: 0.76)
+  case "agent-327": return FilmCoverLayout(alignment: .bottomLeading, scale: 1.0, zoom: 1.08)
+  case "lucent", "calafou": return FilmCoverLayout(alignment: .bottomLeading, scale: 0.83)
+  case "dreceres":
+    // The bridge and tree converge at the centre. The group portrait has open ground on the left.
+    return variant == "frame" ? FilmCoverLayout(alignment: .bottomLeading, scale: 0.81) : FilmCoverLayout(scale: 1.24)
+  default:
+    // Long lettering needs the whole lower edge. A stacked mark can use a corner.
+    return shape >= 3.5 ? FilmCoverLayout(scale: 1.2) : FilmCoverLayout(alignment: .bottomLeading, scale: 0.86)
+  }
+}
+
+/// The catalog can override either choice independently. Unknown values keep the art direction.
+public func filmCoverLayout(_ film: CatalogFilm, _ surface: FilmSurface, variant: String? = none) -> FilmCoverLayout {
+  var composition = filmCoverDirection(film.slug, portrait: surface == .portrait, shape: filmLogoAspect(film.titleLogo), variant: variant)
+  if film.logoPosition == .left { composition.alignment = .bottomLeading }
+  if film.logoPosition == .center { composition.alignment = .bottom }
+  if let scale = film.logoScale { composition.scale = min(1.5, max(0.5, scale)) }
+  return composition
 }
 
 /// The width tokens a logo can take, narrowest first, with the share of the art each one is.
@@ -315,88 +375,50 @@ let FILM_LOGO_WIDTHS: [(Length, Double)] = [
   ("1/4", 0.25), ("1/3", 0.333), ("2/5", 0.4), ("1/2", 0.5), ("3/5", 0.6), ("2/3", 0.667), ("3/4", 0.75), ("4/5", 0.8),
 ]
 
-/// A title logo's width on `surface`: the surface's share (hero 35%, landscape card 55%, portrait card 75%) times the film's `logoScale`,
-/// never taller than the surface allows (hero 30%, landscape 38%, portrait 22% of its height, by the logo's own shape), as a width token.
+let FILM_CARD_LOGO_WIDTHS: [(Length, Double)] = [
+  ("25%", 0.25), ("28%", 0.28), ("32%", 0.32), ("36%", 0.36), ("40%", 0.4), ("45%", 0.45), ("50%", 0.5),
+  ("54%", 0.54), ("58%", 0.58), ("62%", 0.62), ("68%", 0.68), ("72%", 0.72), ("75%", 0.75), ("80%", 0.8), ("86%", 0.86),
+]
+
+/// The surface's share times the title's scale, limited by the mark's aspect ratio.
 public func filmLogoWidth(_ logo: FilmImage?, scale: Double?, _ surface: FilmSurface) -> Length {
   let base = surface == .hero ? 0.35 : surface == .landscape ? 0.55 : 0.75
-  let tallest = surface == .hero ? 0.30 : surface == .landscape ? 0.38 : 0.22
+  let tallest = surface == .hero ? 0.30 : surface == .landscape ? 0.42 : 0.25
   let box = surface == .portrait ? 2.0 / 3.0 : 16.0 / 9.0
   let shape = filmLogoAspect(logo)
-  let share = min(base * (scale ?? 1.0), tallest * shape / box, 0.8)
+  let share = min(base * (scale ?? 1.0), tallest * shape / box, surface == .portrait ? 0.9 : 0.8)
+  let widths = surface == .hero ? FILM_LOGO_WIDTHS : FILM_CARD_LOGO_WIDTHS
   var token: Length = "1/4"
-  for (name, value) in FILM_LOGO_WIDTHS where value <= share + 0.001 { token = name }
+  for (name, value) in widths where value <= share + 0.001 { token = name }
   return token
 }
 
 /// A title logo's width over its height (from its file, else a usual wide one).
 public func filmLogoAspect(_ logo: FilmImage?) -> Double {
-  guard let file = logo, let w = file.width, let h = file.height, h > 0 else { return 4.0 }
+  guard let file = logo, let w = file.width, let h = file.height, w > 0 && h > 0 else { return 4.0 }
   return w / h
 }
 
-/// A film's official title logo, whole (never cropped, at most its own size), placed and sized for `surface` and the film's own
-/// `logoPosition` and `logoScale`; nothing for a film with no logo. The one place a cover names its film: no cover ever sets the title
-/// in type (the title is said under a card, and to a screen reader by the logo's label and the card's).
+/// The title art stays whole. A broken file still leaves the localized title readable on its card.
 public struct FilmLogo: View {
   /// The film's title logo (none: nothing is drawn), its title (the logo's label) and its own scale (`logoScale`).
   public let logo: FilmImage?
   public let title: String
   public var scale: Double? = none
   public var surface: FilmSurface = .landscape
+  public var darkInk: Bool = false
+  @State private var failed: String? = none
 
   public var body: some View {
-    if let file = logo {
+    if let file = logo, !file.url.isEmpty && file.url != failed {
       Image(file.url)
       .contentFit(.contain)
       .frame(width: filmLogoWidth(file, scale: scale, surface))
-      .aspectRatio(filmLogoAspect(file))
+      .aspectRatio(surface == .hero ? filmLogoAspect(file) : max(filmLogoAspect(file), surface == .portrait ? 0.67 : 1.06))
       .label(title)
-    }
-  }
-}
-
-/// A film's title under its player, the page's one level-1 heading: its logo over a band of the film's own landscape art (a text-free
-/// frame), at its foot on the soft shade a cover has (`FilmTitleOverlay`), so a logo of any ink reads on the light and the dark page
-/// alike with nothing drawn behind it but the film; a film with no logo, its title in words. The art is decorative: the heading's name
-/// is the logo's label, the title in the reader's language.
-public struct FilmTitleSpot: View {
-  public let title: String
-  public var logo: FilmImage? = none
-  /// The logo's own words (`titleLogoAlt`, the title in the reader's language); none: the title.
-  public var logoLabel: String? = none
-  public var scale: Double? = none
-  /// The film's landscape art behind the logo (its landscape cover, else its backdrop).
-  public var art: FilmImage? = none
-
-  public var body: some View {
-    if logo != none {
-      ZStack {
-        if let picture = art {
-          Image(picture.url).contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden()
-        }
-        LinearGradient(
-          stops: [
-            Gradient.Stop(color: .clear, location: 0),
-            Gradient.Stop(color: .clear, location: 0.3),
-            Gradient.Stop(color: .black.opacity(0.75), location: 1),
-          ],
-          startPoint: .top,
-          endPoint: .bottom
-        )
-        .frame(width: .full, height: .full)
-        ZStack { FilmLogo(logo: logo, title: logoLabel ?? title, scale: scale, surface: .hero) }
-        .alignment(.bottomLeading)
-        .padding(.all, .lg)
-        .frame(width: .full, height: .full)
-      }
-      .frame(width: .full)
-      .aspectRatio(2.4)
-      .background(.mutedFill)
-      .corner(.lg)
-      .clipped()
-      .headingLevel(1)
-    } else {
-      Text(title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
+      .onError { _ in failed = file.url }
+    } else if surface != .hero && logo != none {
+      Text(title).font(.md).weight(.bold).foregroundStyle(darkInk ? .black : .white).lineLimit(2)
     }
   }
 }
@@ -406,30 +428,34 @@ public func filmFactsLine(_ film: CatalogFilmDetail) -> String {
   (["\(filmWhole(film.year))", filmLength(filmWhole(film.runtimeMinutes))] + film.genres.map { filmGenreName($0) }).joined(separator: " · ")
 }
 
-/// A cover's second layer over its art (nothing is baked into an image): the film's logo (`FilmLogo`) on a soft shade that keeps it
-/// legible over any frame. A film with no logo has neither: its cover is its art alone.
+/// Shade the area occupied by the logo. The rest of the frame keeps its contrast.
 public struct FilmTitleOverlay: View {
   public let film: CatalogFilm
   public var surface: FilmSurface = .landscape
-
-  func centred() -> Bool { surface == .portrait || film.logoPosition == .center }
+  public let composition: FilmCoverLayout
 
   public var body: some View {
+    let shade: Color = film.logoInk == .dark ? .white : .black
     ZStack {
       if film.titleLogo != none {
-        LinearGradient(
-          stops: [
-            Gradient.Stop(color: .clear, location: 0),
-            Gradient.Stop(color: .clear, location: surface == .portrait ? 0.5 : 0.4),
-            Gradient.Stop(color: .black.opacity(0.75), location: 1),
-          ],
-          startPoint: .top,
-          endPoint: .bottom
-        )
+        ZStack {
+          if composition.alignment == .leading {
+            LinearGradient(colors: [.clear, .clear, shade], startPoint: .trailing, endPoint: .leading)
+          } else if composition.alignment == .trailing {
+            LinearGradient(colors: [.clear, .clear, shade], startPoint: .leading, endPoint: .trailing)
+          } else if composition.alignment == .top {
+            LinearGradient(colors: [.clear, .clear, shade], startPoint: .bottom, endPoint: .top)
+          } else {
+            LinearGradient(colors: [.clear, .clear, shade], startPoint: .top, endPoint: .bottom)
+          }
+        }
         .frame(width: .full, height: .full)
-        ZStack { FilmLogo(logo: film.titleLogo, title: film.titleLogoAlt ?? film.title, scale: film.logoScale, surface: surface) }
-        .alignment(centred() ? .bottom : .bottomLeading)
-        .padding(.all, surface == .hero ? .lg : .md)
+        .opacity("85")
+        ZStack {
+          FilmLogo(logo: film.titleLogo, title: film.titleLogoAlt ?? film.title, scale: composition.scale, surface: surface, darkInk: film.logoInk == .dark)
+        }
+        .alignment(composition.alignment)
+        .padding(.all, surface == .portrait ? .sm : .md)
         .frame(width: .full, height: .full)
       }
     }
@@ -438,87 +464,19 @@ public struct FilmTitleOverlay: View {
   }
 }
 
-/// The browse page's hero: the film's backdrop across the page, its official logo (none: no title on the art) over the backdrop's foot
-/// with its year and length, its synopsis, Play and Share. Its label names the film for a screen reader.
-public struct FilmHero: View {
-  public let film: CatalogFilm
-  public let onOpen: (String) -> Void
-  @Environment(\.profileClient) private var client
-
-  public var body: some View {
-    ZStack {
-      // The reader's variant of the film's backdrop pool wide enough for it, else its landscape cover (a text-free frame), else its
-      // backdrop, each only when wide enough for the hero (`filmHeroArt`, never enlarged); its title logo is drawn over it below.
-      if let art = filmHeroArt(film) {
-        Image(art.url).contentFit(.cover).frame(width: .full, height: .full)
-      }
-      // The words' shade, from the left and from the bottom, so they read over any frame.
-      LinearGradient(
-        stops: [
-          Gradient.Stop(color: .black.opacity(0.75), location: 0),
-          Gradient.Stop(color: .black.opacity(0.3), location: 0.45),
-          Gradient.Stop(color: .clear, location: 0.75),
-        ],
-        startPoint: .leading,
-        endPoint: .trailing
-      )
-      .frame(width: .full, height: .full)
-      LinearGradient(
-        stops: [
-          Gradient.Stop(color: .clear, location: 0),
-          Gradient.Stop(color: .clear, location: 0.5),
-          Gradient.Stop(color: .black.opacity(0.8), location: 1),
-        ],
-        startPoint: .top,
-        endPoint: .bottom
-      )
-      .frame(width: .full, height: .full)
-      ZStack {
-        VStack(alignment: .leading, spacing: .md) {
-          // Its official logo, else nothing: the billboard never sets the title in type (`FilmLogo`).
-          FilmLogo(logo: film.titleLogo, title: film.titleLogoAlt ?? film.title, scale: film.logoScale, surface: .hero)
-          Text(filmMeta(film)).font(.sm).weight(.semibold).foregroundStyle(.white)
-          Text(film.synopsis).font(.sm).leading("20px").foregroundStyle(.white).lineLimit(3)
-          HStack(alignment: .center, spacing: .sm) {
-            Button(Icon(.play), Text(String(localized: "watch.films.play", defaultValue: "Play")))
-            .defaultFocus(true)
-            .onPress {
-              recordFilmArtwork(client, slug: film.slug, filmId: film.id, backdrops: film.backdrops, event: .click, surface: .hero)
-              onOpen(filmAddress(film.slug))
-            }
-            // Share: the title's link, Post to Mention, its share image (`WatchShare.bloom`).
-            WatchShareButton(item: filmShareItem(film), onPlace: onOpen, compact: true)
-          }
-        }
-        .padding(.all, .lg)
-      }
-      .alignment(.bottomLeading)
-      .frame(width: .full, height: .full)
-    }
-    .frame(width: .full)
-    .aspectRatio(16.0 / 9.0)
-    .background(.black)
-    .clipped()
-    .label(film.title)
-  }
-}
-
 /// A shelf of films (a row of the browse page, Watch's Films shelf): its heading and its poster cards scrolling sideways.
 public struct FilmShelf: View {
   public let title: String
-  /// Its section's glyph (`videoSectionGlyph`): a series shelf's is the clip series, every other Watch's own.
-  public var icon: Glyph = videoSectionGlyph("films")
   public let films: [CatalogFilm]
+  public var inset: Double = 16.0
+  public var compact: Bool = false
   public let onOpen: (String) -> Void
   public var action: MediaShelfAction? = none
-  private let viewport = Viewport.shared
-
   public var body: some View {
-    // On the page's inset, as every shelf's heading: a film card keeps no room round itself.
-    MediaShelf(title: title, icon: icon, action: action) {
+    MediaShelf(title: title, action: action, inset: inset, gap: .md) {
       // A phone's row is portrait cards; a wider window's, landscape.
       for film in films {
-        if viewport.regular || viewport.wide {
+        if !compact {
           FilmCard(film: film, onOpen: onOpen, surface: .landscape).frame(width: mediaCardWidth(.title)).id(film.slug)
         } else {
           FilmCard(film: film, onOpen: onOpen, surface: .portrait).frame(width: mediaCardWidth(.poster)).id(film.slug)
@@ -572,6 +530,7 @@ public func catalogFilm(_ film: CatalogFilmDetail) -> CatalogFilm {
     cardPortrait: film.cardPortrait,
     logoPosition: film.logoPosition,
     logoScale: film.logoScale,
+    logoInk: film.logoInk,
     trailer: film.trailer,
     url: film.url,
   )
@@ -599,30 +558,34 @@ public func filmsLike(_ catalog: FilmCatalogResponse?, _ film: CatalogFilm) -> [
   return scored.map { $0.0 }
 }
 
-/// A film's card picture in its shape (16:9, a phone's 2:3), in two layers (nothing is baked into an image): its art (`filmCardArt`)
-/// with its official logo over a shade at its foot (`FilmTitleOverlay`; no logo, the art alone; no art, the muted ground). A phone's
-/// and the web's card and a TV's tile draw it.
+/// The phone poster, landscape card and TV tile share the same composition.
+/// Only the picture is cropped. The logo and its shade stay inside the frame.
 public struct FilmArt: View {
   public let film: CatalogFilm
   public var surface: FilmSurface = .landscape
 
   public var body: some View {
+    let variant = filmArtwork(film, surface)
+    let composition = filmCoverLayout(film, surface, variant: variant?.key)
     ZStack {
-      if let picture = filmArtwork(film, surface)?.image ?? filmCardArtOf(film, surface) {
+      if let picture = variant?.image ?? filmCardArtOf(film, surface) {
         Image(picture.thumbUrl ?? picture.url).contentFit(.cover).frame(width: .full, height: .full)
-        FilmTitleOverlay(film: film, surface: surface)
+        .scale(composition.zoom)
+        .accessibilityHidden()
       }
+      FilmTitleOverlay(film: film, surface: surface, composition: composition)
     }
     .frame(width: .full)
     .aspectRatio(surface == .portrait ? 2.0 / 3.0 : 16.0 / 9.0)
     .background(.mutedFill)
+    .clipped()
   }
 }
 
 /// A film's short preview in a card's shape, muted and looping, its backdrop until it starts; none for a film with none.
 public func filmPreview(_ film: CatalogFilm, _ surface: FilmSurface = .landscape) -> View? {
   // A title with graphic content never plays a preview: its first frames are behind its page's cover.
-  guard !filmGraphicContent(film), let trailer = film.trailer, let url = URL.parse(trailer.hlsUrl ?? trailer.url) else { return none }
+  guard !filmGraphicContent(film), let trailer = film.trailer, let stream = filmStream(trailer), let url = URL.parse(stream) else { return none }
   return Video(url: url, poster: (film.backdrop?.thumbUrl ?? film.backdrop?.url).flatMap { URL.parse($0) })
     .muted()
     .loops()
@@ -710,7 +673,6 @@ public struct FilmHeroShade: View {
     .allowsHitTesting(false)
   }
 }
-
 
 /// A card's art for `surface` when the film has no backdrop pool: its text-free frame of that shape, else its backdrop (landscape) or
 /// poster (portrait), else the other one.

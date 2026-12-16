@@ -25,6 +25,24 @@ public func visibleTopicChoices(_ topics: [PickerTopic], chosen: [String]) -> [P
   return shown
 }
 
+/// The topics a viewer has chosen, in the order the sweep gave them: each topic Oxy says they follow here (not switched off in
+/// Mention), then Mention's own "Friends and family", which only the saved interests hold. What Settings and the welcome both draw as chosen.
+public func chosenTopics(_ records: [FollowedTopicRecord], tags: [String]) -> [String] {
+  var selected: [String] = []
+  for record in records {
+    guard let slug = topicSlugFromFollowUri(record.uri), slug != FRIENDS_AND_FAMILY else { continue }
+    if record.effectiveState == "following" { selected.append(slug) }
+  }
+  if tags.contains(FRIENDS_AND_FAMILY) { selected.append(FRIENDS_AND_FAMILY) }
+  return selected
+}
+
+/// The saved interests once `slug` is on or off, each at most once (what the server keeps after `PUT /profile/settings/interests`).
+public func interestTagsAfter(_ tags: [String], _ slug: String, enabled: Bool) -> [String] {
+  let rest = tags.filter { $0 != slug }
+  return enabled ? rest + [slug] : rest
+}
+
 public func interestChange(_ slug: String, enabled: Bool) -> JSONValue {
   jsonObject(["slug": String.encode(slug), "enabled": Bool.encode(enabled)])
 }
@@ -52,7 +70,7 @@ public final class TopicChoices {
     failed = false
     var held: [String: String] = [:]
     var seeds: [String: FollowStatus] = [:]
-    var selected: [String] = []
+    var records: [FollowedTopicRecord] = []
     var cursor: String? = none
     let client = session.oxyClient(language: "")
     let settings = ViewerSettings.shared
@@ -63,6 +81,7 @@ public final class TopicChoices {
         let response = try await client.send(request.method, request.path, query: request.query)
         let page = followedTopicsPageFrom(try response.json())
         for record in page.records {
+          records.append(record)
           guard let slug = topicSlugFromFollowUri(record.uri), slug != FRIENDS_AND_FAMILY else { continue }
           held[slug] = record.targetId
           seeds[record.targetId] = FollowStatus(
@@ -72,7 +91,6 @@ public final class TopicChoices {
             effectiveState: record.effectiveState,
             expiresAt: record.expiresAt,
           )
-          if record.effectiveState == "following" { selected.append(slug) }
         }
         cursor = page.nextCursor
         if cursor == none { break }
@@ -84,9 +102,7 @@ public final class TopicChoices {
     if viewer != session.accountId || revision != before || !pending.isEmpty { return }
     targets.seed(session.account, seeds)
     ids = held
-    let tags = settings.section("interests")["tags"]?.array ?? []
-    if tags.contains(where: { $0.string == FRIENDS_AND_FAMILY }) { selected.append(FRIENDS_AND_FAMILY) }
-    chosen = selected
+    chosen = chosenTopics(records, tags: (settings.section("interests")["tags"]?.array ?? []).compactMap { $0.string })
     ready = true
   }
 
@@ -133,8 +149,7 @@ public final class TopicChoices {
         do {
           _ = try await client.send(.put, "/profile/settings/interests", json: interestChange(slug, enabled: enabled))
           if viewer == session.accountId {
-            var tags = (settings.section("interests")["tags"]?.array ?? []).compactMap { $0.string }.filter { $0 != slug }
-            if enabled { tags.append(slug) }
+            let tags = interestTagsAfter((settings.section("interests")["tags"]?.array ?? []).compactMap { $0.string }, slug, enabled: enabled)
             settings.paint("interests", ["tags": Array.encode(tags, { String.encode($0) })])
             onSaved()
           }

@@ -70,6 +70,26 @@ Automatic discovery also checks for repeated standalone prose within one import 
 existing import admission mode. Shadow counts only, and enforcement drops repeats. Requested imports, replies, followed
 authors and posts with media or additional content keep their existing treatment.
 
+## Topics that are never a signal about a person
+
+Health is a topic of posts and never of people. `EXCLUDED_USER_SIGNAL_TOPICS` in
+`packages/backend/src/services/topics/excludedUserTopics.ts` is the one list, and every name is resolved through `topicName`, so `#fitness`,
+`#mentalhealth` and `Mental Health` reach the same answer as `health`.
+
+A post keeps its `health` classification (`classification_topics`, the topic refs). Search, trending, the topic pages
+and safety read the post, not the reader. Nothing keyed by an account records, weighs or reacts to it:
+
+- learned topic weights (`user_behavior_topics`), the hidden topics (`user_behaviors.hidden_topics`), the onboarding
+  interests (`user_settings.interest_tags`), followed hashtags that resolve to it, and the Redis recent-topics set;
+- ranking, personalization and discovery read none of them: topic affinity, hidden-topic penalties, the interest boost and
+  topic candidates, the novelty boost and the video affinity lane.
+
+The stores are the boundary: the behaviour repository neither writes nor reads an excluded topic (a stored row is
+dropped by the next write of that account), and the settings repository drops it from interests. A post classified under
+an excluded topic teaches nothing about the reader under any of its labels, because free-form labels such as `diabetes`
+cannot be listed. Selecting the interest or following the hashtag answers 400; clearing and unfollowing still work.
+Migrations `0225` and `0226` removed what was stored before.
+
 ## Unified Content Classification (two-stage hybrid)
 
 All posts — native AND federated — go through the same classification
@@ -307,19 +327,26 @@ and stateless continuations keep their own ordering.
 **Page variety** applies to signed-out pages, popular-fallback pages, Explore and Trending.
 Personalized Home and Popular with Friends also apply it in ranked sessions when the reader allows diversity.
 The reader's chosen authors are exempt from the caps. The engine considers up to 16 adjacent slices to break
-runs of authors, topics, replies and networks. It remembers the last four mix keys in the ranked session, without
-storing post text. Following uses this ordering only in relevance mode. Mutuals and Friends of Friends spread
+runs of authors, topics, stories, replies and networks. Ranked sessions remember eight mix keys. To space
+coverage of one event, the engine compares a short digest of its story key with the last four entries.
+The history contains no post text. Following uses this ordering only in relevance mode. Mutuals, Friends of Friends and recognized topic feeds spread
 authors inside the existing chronological page, preserving its watermark, thread boundaries and membership.
+
+For You checks how many authors and selected subjects the indexed topic candidates cover. If the pool
+is concentrated or a choice is absent, it rotates through missing subjects and different publishers in
+the shared language window. A sufficient indexed pool can use warm hints without waiting for a cold scan.
+Only public candidate IDs are retained for these hints. Current visibility, language, safety and subject
+checks run again before the posts enter the lane.
 
 The selection rules live in [pageVariety.ts](../packages/backend/src/mtn/feed/recommendation/pageVariety.ts).
 
 - near-identical text from different authors appears once per page (identical
   text of 25 letters or more, or 60% shared five-word shingles);
-- one author holds at most `ranking.diversity.maxPerAuthorPerPage` **posts**, so
-  a three-post thread counts three (the ranked session's cap counts thread slices,
-  which admits nine posts of one account, and the popular fallback had no cap);
-- one trending story (`storyIndex` over `trendTerms`) holds at most 3, and one
-  primary topic at most a quarter of the page.
+- signed-out pages prefer two posts per author, two stories about the same
+  event per twenty posts and three posts per primary topic per twenty posts.
+  A thread counts all its posts and stays intact.
+- signed-in pages use `ranking.diversity.maxPerAuthorPerPage` and prefer
+  at most three posts per story and a quarter of the page per primary topic.
 - On mixed ranked pages one network is limited to 60% rounded up, with a minimum allowance of three.
   The coarse groups are native, Bluesky, X and other federated posts. This uses transport metadata only.
 
@@ -474,11 +501,11 @@ The app offers it in a post's menu on the recommendation feeds
 (`packages/backend/src/services/quality/store/viewerSignals.ts`); a repost's
 signal is about the post it carries.
 
-| Value           | The app                                | The reader's recommendations                     |
-| --------------- | -------------------------------------- | ------------------------------------------------ |
-| `off` (default) | does not offer it                      | nothing is read; listing and undo still answer   |
-| `shadow`        | does not offer it; the API still keeps | unchanged; kept taps counted (`source="viewer"`) |
-| `enforce`       | offers it                              | changed as below                                 |
+| Value               | The app                                | The reader's recommendations                     |
+| ------------------- | -------------------------------------- | ------------------------------------------------ |
+| `off`               | does not offer it                      | nothing is read; listing and undo still answer   |
+| `shadow`            | does not offer it; the API still keeps | unchanged; kept taps counted (`source="viewer"`) |
+| `enforce` (default) | offers it                              | changed as below                                 |
 
 `shadow` measures what the taps already kept would change (and whatever another
 client sends). The app is told to offer the button only under `enforce`: one that
@@ -494,8 +521,10 @@ Under `enforce`, in
 - the post, and a repost of it, leave that reader's recommendation feeds, their
   thread context included;
 - its author ranks lower for them (weight 0.5, then 0.25 from a second post of
-  theirs), and a primary topic (0.7) once they said it about three posts of it;
-  neither removes anything;
+  theirs). A topic ranks lower (0.7) after three distinct posts. Each post
+  contributes once. A specific label takes precedence over general news and
+  journalism labels. A parent affects its children, while feedback on a child
+  leaves siblings alone. Neither weight removes a post.
 - an account they follow, subscribe to or list, and their communities, are never
   weighed. A relationship the app only learned from their activity is;
 - taps older than 90 days say nothing; the newest 200 are read.

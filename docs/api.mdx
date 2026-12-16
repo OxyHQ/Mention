@@ -415,7 +415,26 @@ profile alone it also carries `hasStories: true` while their archive holds a sto
 down: what a highlight is made from, so the row offers "New" only then (no highlights and no
 story: no row, as for anyone else).
 
+An account has two profile banners: `profileHeaderImage` and, when it set one, `profileHeaderImageDark`
+(`user_settings.profile_header_image_dark`), the banner dark mode shows. `GET /profile/design/:userId` carries
+both as banner-sized URLs and omits the dark one when none is set, which tells a client to draw the light
+banner in both schemes; `PUT /profile/settings` writes either (`""` or `null` removes it). A profile whose
+design is withheld withholds both. ActivityPub's actor `image` is the light banner alone.
+
 ## Search and statistics
+
+### `GET /search?type=posts&preview=true`
+
+The signed-in All tab requests up to five posts. This relevance preview has
+no cursor and always returns `hasMore: false`. Open the Posts tab with a
+fresh query to paginate. The server ignores preview mode with a cursor or
+an explicit date or views sort.
+
+For a plain topic query, the preview can compare up to 60 text matches in
+the time windows it already reads. It hydrates at most 20 posts and applies
+the viewer's read, sensitivity and mute rules before ranking the visible
+results. Near copies move down the page. A regular paged search retains
+every readable result and its original chronological page boundary.
 
 ### `GET /search/overview`
 
@@ -482,9 +501,10 @@ optional; a value outside its set answers `400`:
   must hold for the same video.
 - `uploadDate=hour|today|week|month|year`: posted in the last hour, 24 hours,
   7, 30 or 365 days.
-- `sort=relevance|date|views`: `relevance` (the default) is newest first with
-  the quality reordering of the page; `date` is exactly newest first; `views`
-  is most viewed first and pages with its own cursor. A `views` text search is
+- `sort=relevance|date|views` selects the order. The default `relevance` keeps the
+  chronological page boundary. Within it, plain searches prefer a matching title,
+  explicit hashtag or corroborating topic to a passing reference. Quality checks
+  still apply. `date` preserves chronology. `views` orders by views and uses its own cursor. A `views` text search is
   not read one time window at a time, so it is bounded only by the search time
   limit (`503` when a match is too broad).
 

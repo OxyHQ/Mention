@@ -59,6 +59,7 @@ import { postContentVariants } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
 import { chronoOrderBy } from '../../mtn/feed/CursorBuilder';
 import { config } from '../../config';
+import { relevantSearchResults } from './relevance';
 import { normalizeTsQuery } from './normalizeTsQuery';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -69,6 +70,12 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * (2026-09-25): ~2k posts a day, ~39k a week, ~350k a month, 1.46M in all.
  */
 export const POST_SEARCH_WINDOWS_MS: readonly number[] = [DAY_MS, 7 * DAY_MS, 30 * DAY_MS];
+
+// Media, previews and larger pages can still be short of a full page after a week. The
+// previous 23-day jump then hit the statement timeout in production, even
+// when only days eight through ten were needed. Keep the two common windows
+// and bound each remaining slice of the month to at most six days.
+const SHORT_WINDOWS_MS = [1, 7, 12, 18, 24, 30].map((days) => days * DAY_MS);
 
 /** A `[from, until)` span of `created_at`; an absent end is unbounded. */
 export interface PostSearchWindow {
@@ -81,8 +88,9 @@ export interface PostSearchWindow {
  * `created_at`, or now. They partition time: each window's `from` is the next
  * one's `until`.
  */
-export function postSearchWindows(newest: Date): PostSearchWindow[] {
-  const bounds = POST_SEARCH_WINDOWS_MS.map((span) => new Date(newest.getTime() - span));
+export function postSearchWindows(newest: Date, smallWindows = false): PostSearchWindow[] {
+  const spans = smallWindows ? SHORT_WINDOWS_MS : POST_SEARCH_WINDOWS_MS;
+  const bounds = spans.map((span) => new Date(newest.getTime() - span));
   return [
     { from: bounds[0] },
     ...bounds.slice(1).map((from, index) => ({ from, until: bounds[index] })),
@@ -98,6 +106,16 @@ function withinWindow(
     ...(window.from ? [gte(column, window.from)] : []),
     ...(window.until ? [lt(column, window.until)] : []),
   ];
+}
+
+function renditionMatch(textQuery: string | SQL, window: PostSearchWindow, match?: SQL) {
+  const parsed =
+    typeof textQuery === 'string' ? sql`websearch_to_tsquery('english', ${textQuery})` : textQuery;
+  return and(
+    sql`${postContentVariants.searchVector} @@ ${parsed}`,
+    ...withinWindow(postContentVariants.postCreatedAt, window),
+    match,
+  );
 }
 
 /**
@@ -119,13 +137,7 @@ export function postTextMatchSql(
       .select({ one: sql`1` })
       .from(postContentVariants)
       .where(
-        and(
-          eq(postContentVariants.postId, posts.id),
-          sql`${postContentVariants.searchVector} @@ ${typeof textQuery === 'string' ? sql`websearch_to_tsquery('english', ${textQuery})` : textQuery}`,
-          ...withinWindow(postContentVariants.postCreatedAt, window),
-          // A recheck of the candidates the index found (a cashtag's: its facet or another alias).
-          ...(match ? [match] : []),
-        ),
+        and(eq(postContentVariants.postId, posts.id), renditionMatch(textQuery, window, match)),
       ),
   ) as SQL;
 }
@@ -176,9 +188,57 @@ export function postSearchWindowQuery(
     .limit(limit);
 }
 
+/**
+ * A sparse text + media search can exhaust a whole week before filling a
+ * page. In the regular semi-join Postgres can walk posts (and probe media)
+ * before checking the text. Drive the lookup from distinct matching post
+ * ids instead. The lateral LIMIT is per primary key, so only text hits can
+ * trigger a media probe. The page limit still follows every visibility,
+ * cursor and media condition, even for posts with several renditions.
+ */
+export function mediaSearchWindowQuery(
+  db: DatabaseOrTransaction,
+  where: SQL | undefined,
+  textQuery: string | SQL,
+  window: PostSearchWindow,
+  limit: number,
+  match?: SQL,
+) {
+  // Renditions carry the same immutable post timestamp. Order their narrow
+  // keys first, so LIMIT can stop the lateral lookups at the last eligible
+  // result instead of sorting every eligible post after checking its media.
+  const hits = db
+    .selectDistinct({
+      createdAt: postContentVariants.postCreatedAt,
+      postId: postContentVariants.postId,
+    })
+    .from(postContentVariants)
+    .where(renditionMatch(textQuery, window, match))
+    .orderBy(
+      sql`${postContentVariants.postCreatedAt} desc nulls last`,
+      sql`${postContentVariants.postId} desc nulls last`,
+    )
+    .as('hits');
+  const eligible = db
+    .select({ id: posts.id })
+    .from(posts)
+    .where(and(eq(posts.id, hits.postId), ...withinWindow(posts.createdAt, window), where))
+    .limit(1)
+    .as('eligible');
+  return db
+    .select({ id: eligible.id })
+    .from(hits)
+    .innerJoinLateral(eligible, sql`true`)
+    .orderBy(sql`${hits.createdAt} desc nulls last`, sql`${hits.postId} desc nulls last`)
+    .limit(limit);
+}
+
 /** The text half of a posts search. */
 export interface PostSearchText {
   query: string;
+  requiresMedia?: boolean;
+  /** A non-paging preview of a known subject. */
+  topicPreview?: boolean;
   /** A recheck on each candidate rendition beside the text match (`postSearchText`: a cashtag's). */
   match?: SQL;
   /**
@@ -207,20 +267,59 @@ export async function findPostSearchPage(
       return findPostRecords(where, { orderBy: chronoOrderBy(), limit }, tx);
     }
 
+    // Look further only within windows we already need. Never open an
+    // older window merely to fill the shortlist, or hydrate extra posts.
+    const smallWindows = text.requiresMedia || text.topicPreview || limit > 20;
+    const windowQuery = text.requiresMedia ? mediaSearchWindowQuery : postSearchWindowQuery;
     const ids: string[] = [];
-    for (const window of postSearchWindows(text.newest ?? new Date())) {
-      const page = await postSearchWindowQuery(
-        tx,
-        where,
-        parsedQuery,
-        window,
-        limit - ids.length,
-        text.match,
-      );
+    for (const [index, window] of postSearchWindows(
+      text.newest ?? new Date(),
+      smallWindows,
+    ).entries()) {
+      const pool = text.topicPreview && index < 2 ? limit * 3 : limit;
+      const page = await windowQuery(tx, where, parsedQuery, window, pool - ids.length, text.match);
       ids.push(...page.map((row) => row.id));
       if (ids.length >= limit) break;
     }
     if (ids.length === 0) return [];
+    if (text.topicPreview && ids.length > limit) {
+      // Read only the fields needed to compare the primary renditions.
+      // No profile resolution, attachments, translations or viewer state.
+      const rows = await tx
+        .select({
+          id: posts.id,
+          author: posts.oxyUserId,
+          title: posts.contentTitle,
+          tags: posts.hashtags,
+          reply: posts.isReply,
+          body: sql<string | null>`left(${postContentVariants.body}, 1200)`,
+        })
+        .from(posts)
+        .leftJoin(
+          postContentVariants,
+          and(eq(postContentVariants.postId, posts.id), eq(postContentVariants.position, 0)),
+        )
+        .where(inArray(posts.id, ids))
+        .orderBy(...chronoOrderBy());
+      const shortlist = relevantSearchResults(
+        rows.map((row) => ({
+          id: row.id,
+          user: { id: row.author ?? undefined },
+          content: { text: row.body ?? '', title: row.title ?? undefined },
+          metadata: { hashtags: row.tags ?? [] },
+          replyContext: row.reply,
+        })),
+        { textQuery: text.query },
+      );
+      return findPostRecords(
+        inArray(
+          posts.id,
+          shortlist.slice(0, limit).map((row) => row.id),
+        ),
+        { orderBy: chronoOrderBy() },
+        tx,
+      );
+    }
     return findPostRecords(inArray(posts.id, ids), { orderBy: chronoOrderBy() }, tx);
   });
 }

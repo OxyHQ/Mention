@@ -27,7 +27,16 @@ beforeAll(async () => {
     status: 'published',
     content: {
       variants: [{ tag: 'en', source: 'author', text: 'Test film' }],
-      media: [{ id: VIDEO, type: 'video', width: 1920, height: 1080, durationSec: 600 }],
+      media: [
+        {
+          id: VIDEO,
+          type: 'video',
+          hlsReadyAt: '2026-12-01T12:00:00.000Z',
+          width: 1920,
+          height: 1080,
+          durationSec: 600,
+        },
+      ],
     },
   });
   postId = post.id;
@@ -77,6 +86,8 @@ describe('a catalog film, stored', () => {
     const detail = entry ? toCatalogFilmDetail(entry, 'es') : null;
     expect(detail?.synopsis).toBe('Una prueba.');
     expect(detail?.video.durationSec).toBe(600);
+    expect(detail?.video.hlsUrl).toBeTruthy();
+    expect(detail?.video.url).toBe(detail?.video.hlsUrl);
     expect(detail?.url).toMatch(/\/watch\/test-film$/);
   });
 

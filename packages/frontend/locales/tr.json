@@ -403,6 +403,19 @@
       "a11y": "Tüm içeriği temizle"
     },
     "languages": {
+      "changeMain": "Ana dili değiştir",
+      "addVersion": "Sürüm ekle",
+      "addVersionHint": "Başka bir sürüm yaz. Orijinal metin {{language}} dilinde kalır.",
+      "editing": "Düzenlemek istediğin sürümü seç",
+      "alternative": "Ek sürüm",
+      "versionChip": "Sürüm · {{language}}",
+      "manage": "{{language}} sürümünü yönet",
+      "manageHint": "Dili değiştir veya bu sürümü kaldır.",
+      "keepText": "Orijinal metni koru",
+      "swapTitle": "{{language}} ana dil olsun mu?",
+      "swapHint": "Bu sürüm orijinal olacak. {{language}} dilinde yazdıkların ayrı bir sürüm olarak saklanacak.",
+      "removeTitle": "{{language}} sürümü kaldırılsın mı?",
+      "removeHint": "Yalnızca bu sürümün metni ve ekleri silinecek.",
       "add": "Dil ekle",
       "makeMain": "Ana dil yap",
       "missingText": "Gönderiyi {{language}} dilinde yaz ya da o dili kaldır.",
@@ -467,6 +480,7 @@
     "draftWithThread_other": "Konu dizisi ({{count}} gönderi)",
     "emptyDraft": "Boş taslak",
     "replyPlaceholder": "Yanıtını yaz",
+    "replyTo": "@{{author}} kullanıcısına yanıt ver",
     "commentPlaceholder": "Yorum ekle...",
     "podcast": {
       "title": "Podcast ekle",
@@ -585,8 +599,7 @@
       "none": "Kendim",
       "noneSubtitle": "Gönderi her zamanki gibi kendi adınla yayınlanır",
       "current": "Şu anki",
-      "empty": "Henüz başka bir hesabı yönetmiyorsun. Kanal, insanların onun için yazanları takip etmeden takip ettiği bir hesaptır.",
-      "manage": "Kanal oluştur veya yönet",
+      "empty": "Henüz başka bir hesabı yönetmiyorsun.",
       "alsoPostToProfile": "Profilimde de paylaş",
       "alsoPostToProfileHint": "Gönderi yayınlandığında kendi profilinde de yeniden paylaşılır."
     },
@@ -708,6 +721,11 @@
     "pending": {
       "sending": "Gönderiliyor…",
       "failed": "Gönderin gönderilemedi."
+    },
+    "ethos": {
+      "closedTitle": "Şu anda paylaşım yapamazsın",
+      "closedDesc": "Ethos değerin sıfırın altında, bu yüzden paylaşım şimdilik kapalı. Bunun bir hata olduğunu düşünüyorsan itiraz edebilirsin.",
+      "appeal": "İtiraz et"
     }
   },
   "post": {
@@ -820,7 +838,8 @@
     },
     "share": {
       "sharedPost": "{{who}} bir gönderi paylaştı"
-    }
+    },
+    "showMoreReplies": "Daha fazla yanıt göster"
   },
   "navigation": {
     "menu": "Gezinme menüsü",
@@ -915,7 +934,16 @@
     "deleted": "Bildirim silindi",
     "settings": "Bildirim ayarları",
     "signInRequired": "Bildirimlerini görmek için giriş yap",
-    "signInRequiredDesc": "Giriş yaptığında bahsetmeler, takipler, beğeniler ve daha fazlası burada görünür."
+    "signInRequiredDesc": "Giriş yaptığında bahsetmeler, takipler, beğeniler ve daha fazlası burada görünür.",
+    "moderation": {
+      "decided_inconclusive": "İtirazın net bir sonuç olmadan karara bağlandı",
+      "decided_overturned": "İtirazın kabul edildi: içeriğindeki kısıtlama iptal edildi",
+      "decided_upheld": "İtirazın karara bağlandı: içeriğindeki kısıtlama sürüyor",
+      "lifted": "İçeriğindeki kısıtlama kaldırıldı",
+      "restricted": "İçeriğin kısıtlandı",
+      "title": "Moderasyon",
+      "updated": "İçeriğinle ilgili bir moderasyon kararında güncelleme var"
+    }
   },
   "collab": {
     "inviteCollaborators": "Ortak yazar davet et",
@@ -1658,6 +1686,9 @@
     },
     "uploadHeader": "Başlık görseli yükle",
     "uploadHeaderHint": "Önerilen: 1500x500 piksel",
+    "profileHeaderThemeHint": "İnsanların açık ve koyu modda göreceği başlığı seçin.",
+    "uploadHeaderDark": "Koyu mod başlık görseli yükle",
+    "uploadHeaderDarkHint": "Siz ekleyene kadar koyu modda açık mod başlığınız gösterilir.",
     "preferences": {
       "title": "Tercihler"
     },
@@ -1705,6 +1736,8 @@
       "ai": "Yapay Zekâ"
     },
     "create": {
+      "hostOnly": "Yalnızca sunucu",
+      "noTopic": "Konu yok",
       "scheduleMissing": "Odayı planlamak için bir başlangıç zamanı girin.",
       "startFailed": "Oda oluşturuldu ancak başlatılamadı",
       "schedule": "Planla (isteğe bağlı)",
@@ -1815,6 +1848,8 @@
     "listeningWithHost_one": "{{count}} kişi dinliyor · {{host}}",
     "listeningWithHost_other": "{{count}} kişi dinliyor · {{host}}",
     "list": {
+      "hostTitle": "Sohbet başlat",
+      "hostHint": "Şimdi canlı yayına geçmek veya daha sonrası için bir oda planlamak üzere bir format seç.",
       "create": "Oluştur",
       "empty": "Kullanılabilir oda yok",
       "emptyDescription": "Canlı bir sesli sohbet başlatmak için oda oluştur ya da sonrası için planla",
@@ -1828,7 +1863,8 @@
     "copied": "Kopyalandı",
     "legal": {
       "terms": "Hizmet Koşulları",
-      "privacy": "Gizlilik Politikası"
+      "privacy": "Gizlilik Politikası",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "Tekrar dene",
     "loadMore": "Daha fazla yükle",
@@ -1982,7 +2018,6 @@
     "explore": "Keşfet",
     "notifications": "Etkinlik",
     "liveRooms": "Canlı odalar",
-    "channels": "Kanallar",
     "saved": "Kaydedilenler",
     "feeds": "Akışlar",
     "lists": "Listeler",
@@ -2200,10 +2235,6 @@
         "subtitle": "Bu akış hesabına göre kişiselleştirilir."
       }
     },
-    "discoverNew": {
-      "title": "Yeni akışlar keşfet"
-    },
-    "searchPlaceholder": "Akışlarda ara",
     "yourFeeds": {
       "title": "Akışların"
     },
@@ -2507,7 +2538,135 @@
     "show": "Göster",
     "warn": "Uyar",
     "blur": "Bulanıklaştır",
-    "hide": "Gizle"
+    "hide": "Gizle",
+    "appeal": {
+      "counter": {
+        "address": "Posta adresi",
+        "claim": "Talep {{reference}}",
+        "description": "Ne kaldırıldı",
+        "email": "E-posta",
+        "error": {
+          "description": "En az 10 karakterle açıkla.",
+          "email": "Geçerli bir e-posta adresi gir.",
+          "explanation": "En az 20 karakterle açıkla.",
+          "generic": "Karşı bildirimin gönderilemedi. Tekrar dene.",
+          "invalid": "Bazı alanlara yeniden bakmak gerekiyor.",
+          "phone": "Telefonu yalnızca rakam, boşluk ve + ( ) . - ile gir.",
+          "required": "Bu alanı doldur.",
+          "statement": "Devam etmek için bu beyanı onayla."
+        },
+        "explanation": "Bunun neden bir hata olduğunu düşünüyorsun?",
+        "intro": "Bu, bir telif hakkı talebi (17 U.S.C. § 512) üzerine kaldırıldı. Hata sonucu ya da yanlış tanımlandığı için kaldırıldığını düşünüyorsan karşı bildirim gönderebilirsin.",
+        "location": "Nerede yer alıyordu (bir bağlantı ya da uygulamadaki yeri)",
+        "name": "Adın",
+        "phone": "Telefon",
+        "scheduled": "{{date}} tarihinde geri gelmesi planlandı.",
+        "send": "Karşı bildirim gönder",
+        "sent": "Karşı bildirim gönderildi",
+        "signature": "İmza: tam yasal adın",
+        "state": {
+          "filed": "Karşı bildirimin gönderildi ve talepte bulunan kişiye iletildi.",
+          "reinstated": "İçerik geri getirildi.",
+          "suit": "Talepte bulunan kişi dava açtı, bu yüzden içerik kaldırılmış kalıyor."
+        },
+        "statusTitle": "Karşı bildirimin",
+        "timing": "Talepte bulunan kişi dava açmazsa içeriğin, gönderdikten 10 ila 14 iş günü sonra geri gelmesi planlanır.",
+        "title": "Karşı bildirim gönder"
+      },
+      "decision": {
+        "authority": "Bir kamu kurumu tarafından emredildi",
+        "automated": "Otomatik olarak karara bağlandı",
+        "jury": "Topluluk gözden geçirenlerinden oluşan bir jüri karara bağladı",
+        "staff": "Bir ekip üyesi karara bağladı"
+      },
+      "decisionAutomated": "Bu kararı otomatik bir sistem verdi.",
+      "detectionAutomated": "Bu içeriği otomatik bir sistem buldu.",
+      "error": {
+        "closed": "Bu karara itiraz süresi doldu.",
+        "exists": "Bu karara zaten itiraz ettin.",
+        "generic": "İtirazın gönderilemedi. Tekrar dene.",
+        "notAppealable": "Bu karara buradan itiraz edilemez.",
+        "unavailable": "Jüri hizmetine ulaşılamadı. Hiçbir şey gönderilmedi: biraz sonra tekrar dene."
+      },
+      "filedOn": "{{date}} tarihinde gönderildi",
+      "form": {
+        "deadline": "{{date}} tarihine kadar itiraz edebilirsin.",
+        "intro": "Topluluk gözden geçirenlerinden oluşan bir jüri itirazına bakar. Oxy ekibine gitmez.",
+        "more": "Gözden geçirenlere daha fazlasını anlat (isteğe bağlı)",
+        "reason": "Neden katılmıyorsun?",
+        "send": "İtirazı gönder",
+        "title": "Bu karara itiraz et"
+      },
+      "ground": {
+        "illegal": "Yasa dışı içerik",
+        "terms": "Şartların ihlali"
+      },
+      "how": "Nasıl karara bağlandı",
+      "loadFailed": "Bu karar yüklenemedi",
+      "noEnd": "Bitiş tarihi yok.",
+      "notAppealable": "Bu karara buradan itiraz edilemez",
+      "notFound": "Karar bulunamadı",
+      "notFoundDesc": "Başka bir hesaba ait olabilir. İlgili hesapla oturum aç.",
+      "openLink": "Aç",
+      "otherWays": "Bunu itiraz etmenin diğer yolları",
+      "reason": {
+        "context_missing": "Bağlam eksik",
+        "exception_applies": "Bir istisna uygulanıyor",
+        "finding_incorrect": "Tespit yanlış",
+        "not_responsible": "Bundan ben sorumlu değilim",
+        "policy_misapplied": "Kurallar yanlış uygulandı",
+        "procedural_error": "Bir usul hatası oldu"
+      },
+      "redressOnly": "{{authority}} tarafından emredildi. Bir kamu kurumunun emrini topluluk jürisi incelemez, bu yüzden buradan itiraz edemezsin.",
+      "redressOnlyState": "{{authority}} ({{state}}) tarafından emredildi. Bir kamu kurumunun emrini topluluk jürisi incelemez, bu yüzden buradan itiraz edemezsin.",
+      "redressTitle": "Hak araman gereken yer",
+      "redressWhere": "Buna itiraz etmek için o kuruma ya da bir mahkemeye başvur. Seçenekler aşağıda.",
+      "reference": "Referans {{reference}}",
+      "restriction": {
+        "account_limited": "Hesap sınırlandı",
+        "account_suspended": "Hesap askıya alındı",
+        "account_terminated": "Hesap kapatıldı",
+        "content_demoted": "İçerik daha az gösteriliyor",
+        "content_disabled": "İçerik devre dışı bırakıldı",
+        "content_geo_restricted": "İçerik bazı ülkelerde gizlendi",
+        "content_removed": "İçerik kaldırıldı",
+        "other": "Kısıtlama"
+      },
+      "scope": {
+        "countries": "{{countries}} içinde",
+        "worldwide": "Her yerde"
+      },
+      "scopeTitle": "Nerede ve ne kadar süreyle",
+      "sent": "İtiraz gönderildi",
+      "signInRequired": "Bu kararı görmek için oturum aç",
+      "signInRequiredDesc": "İçeriğinle ilgili bir karar yalnızca ilgili kişiye gösterilir.",
+      "since": "{{date}} tarihinden beri",
+      "status": {
+        "inconclusive": "Karara bağlandı: net bir sonuç yok",
+        "open": "Açık: topluluk gözden geçirenleri bakıyor",
+        "overturned": "Karara bağlandı: kısıtlama iptal edildi",
+        "upheld": "Karara bağlandı: kısıtlama onaylandı"
+      },
+      "statusTitle": "İtirazın",
+      "theAuthority": "onu veren kurum",
+      "timeline": {
+        "appealOpened": "İtiraz gönderildi",
+        "counterNoticeFiled": "Karşı bildirim gönderildi",
+        "inconclusive": "İtiraz karara bağlandı: net bir sonuç yok",
+        "lifted": "Kısıtlama kaldırıldı",
+        "noticeReleased": "Bu bildirim sana ulaştırıldı",
+        "overturned": "İtiraz karara bağlandı: kısıtlama iptal edildi",
+        "reinstated": "İçerik geri getirildi",
+        "restricted": "Kısıtlandı",
+        "scheduled": "{{date}} tarihinde geri gelmesi planlandı",
+        "suitFiled": "Talepte bulunan kişi dava açtı: içerik kaldırılmış kalıyor",
+        "upheld": "İtiraz karara bağlandı: kısıtlama onaylandı"
+      },
+      "timelineTitle": "Neler oldu",
+      "title": "Moderasyon kararı",
+      "until": "{{date}} tarihine kadar.",
+      "why": "Neden"
+    }
   },
   "feed": {
     "caughtUp": "Hepsini gördün.",
@@ -2664,13 +2823,18 @@
       "misinformation": "Yanlış bilgi",
       "explicit_content": "Müstehcen içerik",
       "child_safety": "Çocuk güvenliği",
-      "other": "Diğer"
+      "other": "Diğer",
+      "copyright": "Telif hakkı"
     },
     "title": {
       "account": "Hesabı bildir",
       "topic": "Konuyu bildir",
       "listing": "İlanı bildir",
       "story": "Hikayeyi şikayet et"
+    },
+    "copyright": {
+      "explanation": "Telif hakkı talepleri topluluk tarafından incelenmez. Oxy'nin telif hakkı formundan bildirim gönder; form bunu yasaya göre işler.",
+      "open": "Telif hakkı formunu aç"
     }
   },
   "widgets": {
@@ -2688,52 +2852,15 @@
     "rateLimited": "Çok fazla çeviri isteği gönderildi. Lütfen bekle."
   },
   "channels": {
-    "create": "Kanal oluştur",
-    "createFailed": "Kanal oluşturulamadı",
-    "createSubtitle": "Kanal kendi adına paylaşım yapar. İnsanlar seni takip etmeden onu takip eder.",
-    "createTitle": "Kanal oluştur",
-    "created": "Kanal oluşturuldu",
     "creating": "Oluşturuluyor…",
-    "handleInvalid": "3–30 karakter: harf, rakam, _ veya -",
-    "handleLabel": "Kanal kullanıcı adı",
+    "handleInvalid": "3–30 karakter: küçük harf, rakam, _ veya -",
     "handlePlaceholder": "kullaniciadi",
-    "none": "Henüz hiçbir kanalı yönetmiyorsun.",
-    "title": "Kanallar",
-    "titleLabel": "Kanal adı",
-    "yours": "Kanalların",
     "badge": {
       "a11yLabel": "Bu hesap bir kanaldır"
     },
-    "signInRequired": "Kanallarını yönetmek için giriş yap",
-    "signInRequiredDesc": "Kanal, insanların onun için yazanları takip etmeden takip ettiği bir hesaptır.",
     "compose": {
       "repostUnconfirmed": "Kanalda yayınlandı. Yeniden paylaşılıp paylaşılmadığını görmek için profilini kontrol et.",
       "scheduledNoRepost": "Zamanlandı. Yayına çıktığında kendi profilinde yeniden paylaş."
-    },
-    "settings": {
-      "title": "Kanal ayarları",
-      "operatorOnly": "Bu kanalı yalnızca bir operatör yönetebilir",
-      "saveFailed": "Kanal güncellenemedi",
-      "byline": "İmza",
-      "signPosts": "Yazarı belirt",
-      "signPostsFooter": "Kanal kendi gönderilerini imzalar. Bu açıkken gönderiyi yazan kişi de gönderinin yanında belirtilir — kapalıyken bu bilgi sunucudan hiç çıkmaz.",
-      "delete": "Bu kanalı sil",
-      "deleteFooter": "Bir kanalı silmek, yayınladığı her şeyi yok eder. Geri alınamaz ve bir gönderi gittikten sonra onu hiçbir şey geri getirmez.",
-      "deleteConfirmTitle": "{{name}} silinsin mi?",
-      "deleteConfirmPosts_one": "Bu işlem, kanalın yayınladığı {{count}} gönderiyi ve üzerindeki her beğeni ve kaydetmeyi yok eder.",
-      "deleteConfirmPosts_other": "Bu işlem, kanalın yayınladığı {{count}} gönderiyi ve üzerlerindeki her beğeni ve kaydetmeyi yok eder.",
-      "deleteConfirmEmpty": "Bu kanal hiçbir şey yayınlamadı, yani yok edilecek gönderi yok.",
-      "deleteConfirmReposts_one": "Başkalarının yaptığı {{count}} yeniden paylaşım da gider.",
-      "deleteConfirmReposts_other": "Başkalarının yaptığı {{count}} yeniden paylaşım da gider.",
-      "deleteConfirmFediverse": "Kopyasını alan her sunucudan onu kaldırması istenir. Bu isteği göndeririz; buna uymalarını sağlayamayız.",
-      "deleteConfirmAccount": "Kanal hesabı en sonunda arşivlenir, böylece kimse onu takip edemez veya onun adına yayın yapamaz.",
-      "deleteConfirmAction_one": "{{count}} gönderiyi sil",
-      "deleteConfirmAction_other": "{{count}} gönderiyi sil",
-      "deleteConfirmActionEmpty": "Bu kanalı sil",
-      "deleted": "Kanal silindi"
-    },
-    "insights": {
-      "operatorOnly": "Bu kanalın istatistiklerini yalnızca bir operatör görebilir"
     },
     "writers": {
       "caption": "Bu yayının gönderilerinde adını belirttiği kişiler.",
@@ -2759,8 +2886,7 @@
       "back": "Geri",
       "done": "Anladım",
       "cancel": "İptal"
-    },
-    "mentionChannels": "Mention kanalları"
+    }
   },
   "labelers": {
     "by": "hazırlayan",
@@ -3288,6 +3414,8 @@
     "addThought": "Bir düşünce ekle…",
     "unavailable": "Video kullanılamıyor",
     "shared_a_post": "bir gönderi paylaştı",
+    "download": "İndir",
+    "downloadFailed": "Bu video indirilemedi.",
     "link_copied": "Bağlantı kopyalandı",
     "sharing_not_available": "Paylaşım kullanılamıyor",
     "share_failed": "Gönderi paylaşılamadı",
@@ -4810,7 +4938,7 @@
       "minutes": "{{count}} dk",
       "hours": "{{count}} sa",
       "license": "Lisans: {{name}}",
-      "source": "Orijinal dosya",
+      "source": "Kaynak",
       "directedBy": "Yönetmen: {{name}}",
       "blocked": "Bu film ülkende kullanılamıyor",
       "missing": "Film kullanılamıyor",
@@ -5059,7 +5187,9 @@
     "settings": {
       "account": "Hesap",
       "playback": "Oynatma",
-      "signOutBody": "Hesabın olduğu gibi kalır; istediğin zaman yeniden oturum açabilirsin."
+      "signOutBody": "Hesabın olduğu gibi kalır; istediğin zaman yeniden oturum açabilirsin.",
+      "screensaver": "Ekran koruyucu",
+      "screensaverBody": "Birkaç dakika kumandayı kimse kullanmazsa Mention, takip ettiğin kişilerden ve tüm Mention'dan fotoğraflar gösterir."
     },
     "exploreMore": "Daha fazlasını keşfet",
     "openChannel": "Kanalı aç",
@@ -5081,5 +5211,16 @@
   "getTheApp": {
     "scan": "Uygulamayı almak için tarayın",
     "title": "Uygulamayı edinin"
+  },
+  "time": {
+    "ago": {
+      "now": "şimdi",
+      "seconds": "{{count}} sn",
+      "minutes": "{{count}} dk",
+      "hours": "{{count}} sa",
+      "days": "{{count}} g",
+      "months_one": "{{count}} ay",
+      "months_other": "{{count}} ay"
+    }
   }
 }

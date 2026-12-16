@@ -6,10 +6,8 @@ name: Android Kotlin (Bloom)
 # BloomSocial function returning a `Length`, `Video(player:)` given `.autoplay()`, 2026-12-10). The pre-push hook runs
 # the same step where the Android toolchain is installed (scripts/check-bloom-against-origin.sh --android).
 #
-# It builds what deploy-web.yml builds: the commit against the HEAD of OxyHQ/Bloom's, OxyHQ/oxy's and
-# OxyHQ/Allo's and OxyHQ/Clarity's `main` and OxyHQ/Gemies' `bloom`, laid out as the owner's tree, with a compiler built from that Bloom (the web
-# deploy's cache entry, by Bloom's commit). Gradle's dependencies and build cache are kept by setup-gradle (written on
-# pushes to `main`, read by pull requests).
+# The Android and TV checks use the same frozen installation of the published Bloom compiler and UI
+# as the web and release builds. The SDK repositories use the same lines as deploy-web.yml.
 
 on:
   push:
@@ -33,8 +31,6 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The compiler's pinned toolchain, as deploy-web.yml and Bloom's own CI pin it.
-  RUST_TOOLCHAIN: 1.99.0
   # What the generated project builds with (Bloom's android.rs): Gradle 9.4.1, compileSdk 37.
   GRADLE_VERSION: 9.4.1
   ANDROID_PACKAGES: platforms;android-37.0 build-tools;37.0.0
@@ -91,12 +87,6 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          repository: OxyHQ/Bloom
-          ref: main
-          path: Bloom
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
           repository: OxyHQ/oxy
           ref: main
           path: oxy
@@ -120,60 +110,29 @@ jobs:
           path: Clarity
           persist-credentials: false
       - name: Lay out the owner's tree and record what is built
-        id: sources
         run: |
           set -euo pipefail
           ln -s ../../oxy Mention/.worktrees/oxy
-          bloom_sha="$(git -C Bloom rev-parse HEAD)"
-          echo "bloom=$bloom_sha" >>"$GITHUB_OUTPUT"
+          bloom="$(jq -er '.dependencies["@oxy.so/bloom-language-compiler"]' Mention/.worktrees/app/packages/frontend/toolchain/package.json)"
+          [[ "$bloom" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Bloom must be an exact release version"; exit 1; }
           {
             echo "### Mention's Android Kotlin"
             echo
-            echo "| repository | commit |"
+            echo "| dependency | revision |"
             echo "| --- | --- |"
             echo "| OxyHQ/Mention | \`$(git -C Mention/.worktrees/app rev-parse HEAD)\` |"
-            echo "| OxyHQ/Bloom | \`$bloom_sha\` |"
+            echo "| @oxy.so/bloom-language-compiler | \`$bloom\` |"
             echo "| OxyHQ/oxy | \`$(git -C oxy rev-parse HEAD)\` |"
             echo "| OxyHQ/Gemies | \`$(git -C Gemies rev-parse HEAD)\` |"
             echo "| OxyHQ/Allo | \`$(git -C Allo rev-parse HEAD)\` |"
             echo "| OxyHQ/Clarity | \`$(git -C Clarity rev-parse HEAD)\` |"
           } >>"$GITHUB_STEP_SUMMARY"
-      # The beta's cache entries: the compiler of this Bloom commit, else cargo's (by Bloom's Cargo.lock).
-      - name: Restore the compiler of this Bloom commit
-        id: bloom-bin
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          path: ${{ runner.temp }}/bloom-bin
-          key: bloomc-bin-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ steps.sources.outputs.bloom }}
-      - name: Restore cargo's cache
-        if: steps.bloom-bin.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            Bloom/target
-          key: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('Bloom/Cargo.lock') }}
-          restore-keys: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
-      - name: Build the Bloom compiler from source
-        if: steps.bloom-bin.outputs.cache-hit != 'true'
-        working-directory: Bloom
-        run: |
-          set -euo pipefail
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
-          cargo build -p bloomc --bins --locked --release
-          mkdir -p "$RUNNER_TEMP/bloom-bin"
-          install -m 755 target/release/bloom target/release/bloomc "$RUNNER_TEMP/bloom-bin/"
-      - name: Save the compiler of this Bloom commit
-        if: steps.bloom-bin.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/bloom-bin
-          key: bloomc-bin-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ steps.sources.outputs.bloom }}
-      - name: Put the compiler on PATH
-        run: echo "$RUNNER_TEMP/bloom-bin" >>"$GITHUB_PATH"
+          bun-version-file: Mention/.worktrees/app/package.json
+      - name: Install the published Bloom toolchain
+        working-directory: Mention/.worktrees/app/packages/frontend
+        run: bun install --cwd toolchain --frozen-lockfile --ignore-scripts
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -196,11 +155,11 @@ jobs:
         working-directory: Mention/.worktrees/app/packages/frontend
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true
-        run: bloom build android --check-only
+        run: bun run bloom build android --check-only
       # The TV bundle (Watch on Android TV, `.tv.bloom` first; Bloom's docs/tv.mdx), compiled the same way: android-release.yml's
       # release-tv builds it from the same commit.
       - name: Compile the TV bundle's Kotlin
         working-directory: Mention/.worktrees/app/packages/frontend
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true
-        run: bloom build android --tv --check-only
+        run: bun run bloom build android --tv --check-only

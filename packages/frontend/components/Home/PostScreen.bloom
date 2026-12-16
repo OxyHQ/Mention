@@ -1,8 +1,8 @@
 // A post (`components/Post/PostDetailScreen.tsx`): the top toolbar with Back and the thread preferences, the chain of posts it
 // replies to above it (one connected thread, root first), the focused post at full length (`PostItem(full:)`) and its replies
 // under it as MentionFeed's rows: a tree of conversations or a flat list, sorted as the reader chose (`ThreadPreferences`), a page
-// at a time. Read signed out (`GET /posts/:id`, `/posts/:id/ancestors`, `/feed/replies/:id`); the reply bar pinned at the foot
-// (`PostReplyFooter`, `CompactReplyComposer`: Post's `ReplyComposer`) is the signed-in reader's, and the original draws nothing for
+// at a time. Read signed out (`GET /posts/:id`, `/posts/:id/ancestors`, `/feed/replies/:id`); the reply at the foot (`PostReplyFooter`,
+// `CompactReplyComposer`) is the signed-in reader's, the app's bottom toolbar as a reply composer, and the original draws nothing for
 // anyone else. One source for the web and Android.
 
 import Core
@@ -43,9 +43,13 @@ public struct PostScreen: View {
   @State private var model = FeedModel(feedType: FeedType.replies)
   /// An imported post's replies at their origin, as the first page said (`OriginReplies`).
   @State private var originReplies = OriginReplies()
+  /// The replies folded under "Show more replies" (their author's Ethos is negative), as the pages said.
+  @State private var ethosFolds = EthosFolds()
   /// The post's new replies already answered (`repliesArrived`), as `<post>#<count>`.
   @State private var arrivalsSeen: String = ""
   @State private var preferencesOpen: Bool = false
+  /// The reply's words, in the bottom toolbar's reply composer.
+  @State private var draft: String = ""
   private let preferences = ThreadPreferences.shared
 
   /// The post whose replies are read: a repost has none of its own, its original's are the thread (`repostOriginalId`).
@@ -74,6 +78,7 @@ public struct PostScreen: View {
     let sort = preferences.sortOrder.api
     let nested = preferences.treeView
     let origin = originReplies
+    let folds = ethosFolds
     return { cursor in
       let page = try await repliesFeedPage(
         client,
@@ -84,6 +89,7 @@ public struct PostScreen: View {
         nested: nested,
       )
       if cursor == none { origin.read(page.origin) }
+      folds.read(page.folded, firstPage: cursor == none)
       return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
     }
   }
@@ -162,20 +168,48 @@ public struct PostScreen: View {
     model.thread(under: post, threaded: preferences.treeView)
     await model.reload(read(post))
   }
-  /// The reply bar pinned at the foot (`PostReplyFooter` with `CompactReplyComposer`): a signed-in reader's, on a post that takes
-  /// replies; "Reply privately" on a private mention. A reply sent is in the replies at once (`PendingPosts`), nothing read again.
-  func replyBar(_ shown: ProfilePost) -> View {
-    ReplyComposer(
-      client: client,
-      postId: replyTarget(shown.post),
-      placeholder: shown.post.metadata.visibility == .DIRECT ? String(
-        localized: "privateMentions.replyPlaceholder",
-        defaultValue: "Reply privately",
-      ) : String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply"),
-    )
-    .padding(.horizontal, .sm)
-    .padding(.top, .sm)
-    .id("\(MentionSession.shared.accountId ?? ""):\(replyTarget(shown.post))")
+
+  /// The thread in front again (Back to it, its tab chosen again, the app back in front while it is shown): every reply it holds read
+  /// again, the ones that arrived while the reader was elsewhere in their place, under the rows already shown.
+  func readRepliesAgain() async {
+    let post = repliesPost()
+    if post.isEmpty { return }
+    let window = threadWindow(held: model.content.items.count, page: PROFILE_FEED_PAGE)
+    await model.reload(read(post, first: window), keepRows: true, quietly: true)
+  }
+  /// Whether the bottom toolbar is the reply (`PostReplyFooter` with `CompactReplyComposer`): a signed-in reader's, on a post that takes
+  /// replies, and while the post is read, so the pill is there from the first frame.
+  func replies() -> Bool {
+    // An account that may not post (`EthosStanding`) keeps the tabs: no reply composer.
+    if !EthosStanding.shared.canPost { return false }
+    return postReplyBar(signedIn: MentionSession.shared.signedIn, accepts: focal.map { postAcceptsReplies($0.post.metadata) }, loaded: loaded) == .reply
+  }
+
+  /// The reply's placeholder: "Reply to @<author>", "Reply privately" on a private mention, and the plain one while the post is read.
+  func replyPrompt() -> String {
+    guard let shown = focal else { return String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply") }
+    if shown.post.metadata.visibility == .DIRECT {
+      return String(localized: "privateMentions.replyPlaceholder", defaultValue: "Reply privately")
+    }
+    return String(localized: "compose.replyTo", args: ["author": postHandle(shown.post.user)], defaultValue: "Reply to @{author}")
+  }
+
+  /// Expand (↗): the full composer as a reply to the post (`/compose?replyToPostId=`), with the words so far, which it now holds.
+  func expandReply(_ words: String) {
+    guard let shown = focal else { return }
+    push(href: replyComposerAddress(replyTarget(shown.post), words))
+    draft = ""
+  }
+
+  /// Send: the reply is in the replies at once (`PendingPosts`), nothing read again, and the field is clear for the next. Longer than a
+  /// quick reply takes (`REPLY_TEXT_LIMIT`), the words go to the full composer instead.
+  func sendReply(_ words: String) {
+    guard let shown = focal else { return }
+    if replyOverLimit(words) {
+      expandReply(words)
+      return
+    }
+    if sendPendingReply(client, to: replyTarget(shown.post), words, onPosted: { _ in }) { draft = "" }
   }
 
   func loadMore() {
@@ -322,7 +356,7 @@ public struct PostScreen: View {
     ZStack {
       if let shown = focal {
         FeedList(
-          rows: model.rows,
+          rows: ethosFoldedRows(model.rows, folds: ethosFolds),
           actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
           feedDescriptor: "replies",
           onMore: feedCanAutoLoad(
@@ -340,17 +374,22 @@ public struct PostScreen: View {
             origin: originReplies.status,
             onRetry: { await model.reload(read(target(shown.post))) },
           ),
-          footer: FeedFooter(
-            kind: feedFooterKind(
-              rowCount: model.rows.count,
-              hasMore: model.hasMore,
-              loading: model.loading,
-              failed: model.failure != none,
-              descriptor: "replies",
-              signedIn: MentionSession.shared.signedIn,
-            ),
-            onLoadMore: loadMore,
-          ),
+          footer: VStack(spacing: .none) {
+            if ethosFolds.closed {
+              EthosFoldLink(onPress: { ethosFolds.open() })
+            }
+            FeedFooter(
+              kind: feedFooterKind(
+                rowCount: model.rows.count,
+                hasMore: model.hasMore,
+                loading: model.loading,
+                failed: model.failure != none,
+                descriptor: "replies",
+                signedIn: MentionSession.shared.signedIn,
+              ),
+              onLoadMore: loadMore,
+            )
+          },
         )
         .frame(width: .full)
       } else if loaded {
@@ -366,10 +405,18 @@ public struct PostScreen: View {
       }
     }
     .topToolbar(toolbar(title(), preferences: focal != none))
+    // The app's bottom toolbar is the reply (Threads'): at rest the reader's picture, "Reply to @<author>" and Expand; a tap opens it in
+    // place over the keyboard, and Send comes with words (it waits until the post and the reader's account are read). Anyone else, and a
+    // post that takes no replies, keep the tabs (`postReplyBar`). Past a phone's width the app's bar is not drawn and Bloom stands the
+    // same pill at the main column's foot.
     .bottomToolbar(
-      Group {
-        if let shown = focal, MentionSession.shared.signedIn, postAcceptsReplies(shown.post.metadata) { replyBar(shown) }
-      },
+      replies()
+        ? .reply(replyPrompt(), text: draft, onText: { words in draft = words })
+          .avatar(MentionSession.shared.destinationAvatar)
+          .onExpand { words in expandReply(words) }
+          .onSubmit { words in sendReply(words) }
+          .sending(focal == none || MentionSession.shared.profile == none)
+        : .tabs,
     )
     .sheet(
       preferencesOpen,
@@ -397,6 +444,8 @@ public struct PostScreen: View {
     .task(id: postScreenGone(id) ? "gone" : "") {
       if postScreenGone(id) { leavePostScreen() }
     }
+    // Its first appearance reads the thread (`.task(id:)` above); each time it is in front again, its replies are read again.
+    .onScreenFocus(initial: false) { Task { await readRepliesAgain() } }
   }
 
   func documentHead() -> DocumentHead {
@@ -415,6 +464,17 @@ public struct PostScreen: View {
     }
     return loaded ? missingPostHead() : DocumentHead()
   }
+}
+
+/// What a post's page asks of the app's bottom toolbar (`PostDetailScreen`'s `replyFooter`): the reply composer (`.reply`) for a signed-in
+/// reader on a post that takes replies (`accepts`, once the post is read), and while it is read, so the pill is in the first frame; the tabs
+/// otherwise (a signed-out reader, whose foot is the sign-in band, as the original's `user ? … : undefined`; a post that takes none; a post
+/// that failed to load). Bloom draws it on the app's bar where the bar is drawn (a phone, Android) and at the main column's foot past it
+/// (a tablet's or a computer's window, as the original held it at the main panel's foot at every width).
+public func postReplyBar(signedIn: Bool, accepts: Bool?, loaded: Bool) -> BottomToolbarKind {
+  if !signedIn { return .tabs }
+  if let accepts { return accepts ? .reply : .tabs }
+  return loaded ? .tabs : .reply
 }
 
 /// Whether a post is shown behind a warning (sensitive, or a content warning): its words stay out of the page's title.

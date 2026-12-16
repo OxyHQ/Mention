@@ -27,17 +27,16 @@ public final class InsightsStore {
 
   public init() {}
 
-  /// Reads `days` of the subject (`accountId`, none: the reader), as the reader whose session is `reader`. `engagement` reads the
-  /// ratios too (the dashboard); `summary` the weekly summary (the recap, the reader's own only).
+  /// Reads `days` of the reader whose session is `reader`. `engagement` reads the ratios too (the dashboard); `summary` the weekly
+  /// summary (the recap).
   public func load(
     _ client: HTTPClient,
     reader: String,
-    accountId: String?,
     days: Int,
     engagement: Bool = true,
     summary: Bool = false,
   ) async {
-    let subject = "\(reader)|\(accountId ?? "")"
+    let subject = reader
     if subject != key {
       key = subject
       data = none
@@ -47,13 +46,13 @@ public final class InsightsStore {
     }
     failed = false
     do {
-      let account = insightsAccountRequest(days: days, accountId: accountId)
+      let account = insightsAccountRequest(days: days)
       guard let stats = accountInsights(try await client.send(account.method, account.path, query: account.query).json()) else {
         throw InsightsMalformed()
       }
       var next = InsightsData(stats: stats)
       if engagement {
-        let ratios = insightsEngagementRequest(days: days, accountId: accountId)
+        let ratios = insightsEngagementRequest(days: days)
         guard let read = engagementRatios(try await client.send(ratios.method, ratios.path, query: ratios.query).json()) else {
           throw InsightsMalformed()
         }

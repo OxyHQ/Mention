@@ -59,12 +59,15 @@ public struct ProfileCommunityPanel: View {
       }
       if session.signedIn {
         HStack(alignment: .center, spacing: .sm) {
-          Button {
-            Icon(.edit)
-            Text(String(localized: "communities.post", defaultValue: "Post in this community"))
+          // Posting is not offered to an account that may not post (`EthosStanding`).
+          if EthosStanding.shared.canPost {
+            Button {
+              Icon(.edit)
+              Text(String(localized: "communities.post", defaultValue: "Post in this community"))
+            }
+            .size(.compact)
+            .onPress { onOpen("/compose?community=\(percentEncoded(communityId))") }
           }
-          .size(.compact)
-          .onPress { onOpen("/compose?community=\(percentEncoded(communityId))") }
           if hosted && moderates {
             Button {
               Icon(.settings3)

@@ -1,8 +1,17 @@
+import type { HydratedPost, HydratedPostSummary } from '@mention/shared-types';
+import { hasAttentionFlood } from '../../../services/quality/textQuality';
 import { resolveTrendConcept } from '../../../services/trending/conceptRegistry';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { topicName } from '../../../services/topics/topicNames';
-import { ruleBasedTopicClassifier } from '../../../services/moderation/contentClassification/TopicClassifier';
-import { withParentTopics } from '../../../services/moderation/contentClassification/topicHierarchy';
+import { isExcludedUserTopic } from '../../../services/topics/excludedUserTopics';
+import {
+  ruleBasedTopicClassifier,
+  withoutIncidentalScience,
+} from '../../../services/moderation/contentClassification/TopicClassifier';
+import {
+  varietyTopic,
+  withParentTopics,
+} from '../../../services/moderation/contentClassification/topicHierarchy';
 import { getPrimaryVariant } from '../../../services/posts/postVariants';
 import { explicitChoicePredicate, isViewerChoiceUnknown } from './viewerChoice';
 import type { ViewerPreference } from './viewerPreference';
@@ -21,6 +30,7 @@ export function selectedTopics(ctx: FeedEngineContext): string[] {
           (tag) =>
             tag &&
             tag !== FRIENDS_AND_FAMILY &&
+            !isExcludedUserTopic(tag) &&
             !withParentTopics([tag]).some((name) => hidden.has(name)),
         ),
     ),
@@ -37,6 +47,13 @@ export function wantsPolitics(topics: readonly string[]): boolean {
 export function readTopics(post: CandidatePost, view = post): string[] {
   post._recommendationTopics ??= postSubjects(post, view, false);
   return post._recommendationTopics;
+}
+
+// The page cap and the cross-page mix must see the same subject even
+// when a legacy import was only labelled News or carries several labels.
+export function recommendationTopic(post: CandidatePost, exempt: boolean): string | undefined {
+  const subjects = exempt ? post.postClassification?.topics : readTopics(post);
+  return subjects?.includes('politics') ? 'politics' : varietyTopic(subjects);
 }
 
 export function timelineSubjects(post: CandidatePost): string[] {
@@ -108,10 +125,13 @@ function focusedProse(text: string): string {
 // Apply the same focus checks on direct matches as on the shared index.
 export function belongsInSubject(post: CandidatePost, subject: string) {
   const body = (getPrimaryVariant(post.content ?? {})?.text ?? '').slice(0, 1200);
+  if (hasAttentionFlood(body)) return false;
   if (
     !post.isReply &&
     !addressesGroup(body) &&
     subject !== 'music' &&
+    subject !== 'news' &&
+    subject !== 'science' &&
     !body.includes('://') &&
     !body.includes('#')
   )
@@ -131,6 +151,7 @@ export function inferSubjects(input: {
 }): string[] {
   const tags = (input.tags ?? []).map(topicName);
   const body = (input.body ?? '').slice(0, 1200);
+  if (input.focused && hasAttentionFlood(body)) return [];
   const text = input.title ? `${input.title.slice(0, 200)} ${body}` : body;
   if (text.includes('#')) {
     for (const entity of scanTextEntities(text, { kinds: ['url', 'hashtag'] })) {
@@ -149,7 +170,16 @@ export function inferSubjects(input: {
       ));
   const intro = input.focused && !weakProse ? collectionIntro(body) : undefined;
   const prose = weakProse ? '' : (intro ?? body);
-  const evidence = input.focused ? focusedProse(prose) : prose;
+  const musicChecked = input.focused ? focusedProse(prose) : prose;
+  // A conversational transition is often the only reason a legacy
+  // post was tagged News. Keep independent evidence, including #Noticias.
+  const evidence =
+    input.focused && /noticias/iu.test(musicChecked)
+      ? musicChecked.replace(
+          /(?<![\p{L}\p{M}\p{N}_])(?:en otras|(?:tengo|tenemos|traigo|traemos)(?: buenas| malas)?) noticias(?![\p{L}\p{M}\p{N}_])/giu,
+          ' ',
+        )
+      : musicChecked;
   const requireFresh = weakProse || intro !== undefined;
   const recorded = requireFresh
     ? []
@@ -161,7 +191,12 @@ export function inferSubjects(input: {
         ...(input.topics ?? []).map(topicName),
       ];
   return withParentTopics([
-    ...(evidence === prose ? recorded : recorded.filter((topic) => topic !== 'music')),
+    ...recorded.filter(
+      (topic) =>
+        (topic !== 'science' || withoutIncidentalScience(text) === text) &&
+        (topic !== 'music' || musicChecked === prose) &&
+        (topic !== 'news' || evidence === musicChecked),
+    ),
     ...ruleBasedTopicClassifier.classify({
       text: input.title ? `${input.title.slice(0, 200)} ${evidence}` : evidence,
       hashtagsNorm: tags,
@@ -172,6 +207,34 @@ export function inferSubjects(input: {
 
 export function usesReaderInterests(id: string): boolean {
   return id === 'for_you' || id === 'explore' || id === 'videos' || id === 'media';
+}
+
+// A short comment can disguise an entire political story. Only inspect
+// attachments the reader was actually allowed to see, after hydration.
+// Do not look up a private original or follow a URL to decide this.
+function politicalAttachment(post: HydratedPostSummary, includeBody: boolean): boolean {
+  const title = post.documents?.length === 1 ? post.documents[0]?.title : undefined;
+  if (!includeBody && !title) return false;
+  return inferSubjects({
+    focused: false,
+    body: includeBody ? post.content?.text : undefined,
+    title: includeBody ? [post.content?.title, title].filter(Boolean).join(' ') : title,
+  }).includes('politics');
+}
+
+export function acceptsVisibleStory(post: HydratedPost, ctx: FeedEngineContext): boolean {
+  if (!ctx.readerInterests?.limitPolitics) return true;
+  if (politicalAttachment(post, false)) return false;
+  const visited = new Set<string>();
+  const pending = [post.originalPost, post.quotedPost];
+  while (pending.length) {
+    const original = pending.pop() as HydratedPost | undefined | null;
+    if (!original || visited.has(original.id)) continue;
+    visited.add(original.id);
+    if (politicalAttachment(original, true)) return false;
+    pending.push(original.originalPost, original.quotedPost);
+  }
+  return true;
 }
 
 export function readerInterests(id: string, ctx: FeedEngineContext) {
@@ -190,6 +253,19 @@ export function readerInterests(id: string, ctx: FeedEngineContext) {
   return {
     selected,
     chosen,
+    limitPolitics: !political,
+    // Keep an explicit relationship represented, but do not let follows
+    // fill a whole recommendations page with an unselected subject.
+    // Following, lists and deliberate topic feeds never use this policy.
+    pageFilter() {
+      let represented = false;
+      return (post: CandidatePost) => {
+        if (political || !chosen(post) || !readTopics(post).includes('politics')) return true;
+        if (represented) return false;
+        represented = true;
+        return true;
+      };
+    },
     // Following an account is an explicit choice. A learned affinity or
     // choosing News isn't a request for political recommendations.
     excludes(post: CandidatePost, view = post) {

@@ -8,7 +8,12 @@
  */
 
 import { MtnConfig } from '@mention/shared-types';
-import { countLetters, ownText } from '../../../services/quality/postShape';
+import { ownText } from '../../../services/quality/postShape';
+import {
+  textFingerprint,
+  isNearCopy,
+  type TextFingerprint,
+} from '../../../services/quality/textCopies';
 
 /** One thing a page holds: a post, or a thread slice. */
 export interface VarietyUnit {
@@ -27,39 +32,9 @@ export type VarietyVerdict = 'accept' | 'duplicate' | 'author' | 'story' | 'topi
 
 /** Enough of a body to recognise a copy by. */
 const COMPARED_CHARACTERS = 2000;
-const WORD = /(?:\p{L}\p{M}*)+/gu;
 
-interface TextPrint {
+interface TextPrint extends TextFingerprint {
   authors: ReadonlyMap<string, number>;
-  exact: string;
-  shingles: ReadonlySet<string>;
-}
-
-function printOf(unit: VarietyUnit): TextPrint | undefined {
-  const config = MtnConfig.feed.recommendationQuality.pageVariety.nearDuplicate;
-  const words = ownText(unit.text.slice(0, COMPARED_CHARACTERS)).toLowerCase().match(WORD) ?? [];
-  const exact = words.join(' ');
-  const proseWords = words.filter((word) => word.length >= 3);
-  const shingles = new Set<string>();
-  for (let i = 0; i + config.shingleWords <= proseWords.length; i += 1) {
-    shingles.add(proseWords.slice(i, i + config.shingleWords).join(' '));
-  }
-  if (countLetters(exact) < config.minExactLetters && shingles.size < config.minShingles) {
-    return undefined;
-  }
-  return { authors: unit.authors, exact, shingles };
-}
-
-function isNearCopy(a: TextPrint, b: TextPrint): boolean {
-  if (a.exact === b.exact) return true;
-  const { minShingles, minOverlap } =
-    MtnConfig.feed.recommendationQuality.pageVariety.nearDuplicate;
-  const smaller = a.shingles.size <= b.shingles.size ? a.shingles : b.shingles;
-  const larger = smaller === a.shingles ? b.shingles : a.shingles;
-  if (smaller.size < minShingles) return false;
-  let shared = 0;
-  for (const shingle of smaller) if (larger.has(shingle)) shared += 1;
-  return shared / smaller.size >= minOverlap;
 }
 
 function sharesAuthor(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean {
@@ -79,12 +54,14 @@ export class PageVariety {
   private fingerprint(unit: VarietyUnit): TextPrint | null {
     const cached = this.fingerprints.get(unit);
     if (cached !== undefined) return cached;
-    const value = printOf(unit) ?? null;
+    const print = textFingerprint(ownText(unit.text.slice(0, COMPARED_CHARACTERS)));
+    const value = print ? { ...print, authors: unit.authors } : null;
     this.fingerprints.set(unit, value);
     return value;
   }
 
   private readonly sources = new Map<string, number>();
+  private readonly maxPerAuthor: number;
   private readonly maxPerSource: number;
   private readonly maxPerTopic: number;
 
@@ -93,6 +70,10 @@ export class PageVariety {
   constructor(limit: number, anonymous = false) {
     const { maxTopicShare, minPerTopic, maxPerStory } =
       MtnConfig.feed.recommendationQuality.pageVariety;
+    // On public pages give a new voice priority over a third post by
+    // the same account. A narrow supply can still fill the page below.
+    const authorCap = MtnConfig.ranking.diversity.maxPerAuthorPerPage;
+    this.maxPerAuthor = anonymous ? Math.min(2, authorCap) : authorCap;
     this.maxPerSource = Math.max(3, Math.ceil(limit * 0.6));
     // With no personal preferences, sample more subjects before repeats.
     // These are soft limits. A narrow supply can still fill the whole page.
@@ -112,11 +93,10 @@ export class PageVariety {
     ) {
       return 'duplicate';
     }
-    const maxPerAuthor = MtnConfig.ranking.diversity.maxPerAuthorPerPage;
     for (const [author, count] of unit.authors) {
       const held = this.authors.get(author) ?? 0;
       // An author's FIRST unit always fits, however long the thread.
-      if (held > 0 && held + count > maxPerAuthor) return 'author';
+      if (held > 0 && held + count > this.maxPerAuthor) return 'author';
     }
     if (unit.story && (this.stories.get(unit.story) ?? 0) >= this.maxPerStory) return 'story';
     if (unit.topic && (this.topics.get(unit.topic) ?? 0) >= this.maxPerTopic) return 'topic';

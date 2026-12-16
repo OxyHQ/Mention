@@ -47,7 +47,7 @@ describe('own Mention service SDK', () => {
     const client = mentionForOxyService(h.identity, { actingFor });
     await client.importBatch(batch);
     expect(h.options()).toEqual({
-      baseURL: 'https://api.mention.earth',
+      baseURL: 'https://api.mention.org',
       audience: 'oxy-service:6a2f851751b784a86fd0e916',
       actingFor,
     });

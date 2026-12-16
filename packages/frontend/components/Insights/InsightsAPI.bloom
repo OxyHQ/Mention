@@ -3,10 +3,8 @@
 // (`GET /statistics/weekly-summary`) and the top posts in one batch read (`GET /posts/batch`, `feedService.getPostsByIds`).
 // Pure builders and readers the screens send and the tests read.
 //
-// The period-scoped reads take an optional `accountId`: the account the numbers are ABOUT, the signed-in reader when it is
-// none. A channel can never be signed in as, so its operators reach its numbers only by naming it; the server decides who
-// may, and answers 403 otherwise, never the caller's own numbers. The weekly summary takes no account: it is a
-// second-person recap addressed to the reader, so only the reader's own insights offer it.
+// Every read is about the signed-in reader, whose session the request carries.
+
 
 import MentionTypes
 
@@ -26,22 +24,14 @@ public struct InsightsRequest: Equatable {
   public var query: [String: String] = [:]
 }
 
-/// The query of a period-scoped read (`subjectParams`): `accountId` left out entirely when there is none, so the reader's
-/// own request is the one the app has always made (an absent parameter and a self-naming one read the same; an empty one is neither).
-func insightsSubjectQuery(_ days: Int, _ accountId: String?) -> [String: String] {
-  var query = ["days": "\(days)"]
-  if let id = accountId?.trimmed(), !id.isEmpty { query["accountId"] = id }
-  return query
+/// `getAccountInsights(days)`.
+public func insightsAccountRequest(days: Int) -> InsightsRequest {
+  InsightsRequest(method: HTTPMethod.get, path: "/statistics/user", query: ["days": "\(days)"])
 }
 
-/// `getAccountInsights(days, { accountId })`.
-public func insightsAccountRequest(days: Int, accountId: String? = none) -> InsightsRequest {
-  InsightsRequest(method: HTTPMethod.get, path: "/statistics/user", query: insightsSubjectQuery(days, accountId))
-}
-
-/// `getEngagementRatios(days, { accountId })`.
-public func insightsEngagementRequest(days: Int, accountId: String? = none) -> InsightsRequest {
-  InsightsRequest(method: HTTPMethod.get, path: "/statistics/engagement", query: insightsSubjectQuery(days, accountId))
+/// `getEngagementRatios(days)`.
+public func insightsEngagementRequest(days: Int) -> InsightsRequest {
+  InsightsRequest(method: HTTPMethod.get, path: "/statistics/engagement", query: ["days": "\(days)"])
 }
 
 /// `getWeeklySummary()`: no account, ever.

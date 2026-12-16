@@ -209,6 +209,13 @@ describe('mapProfileOg', () => {
     expect(mapProfileOg({ username: 'nate' })?.title).toBe('@nate on Mention');
   });
 
+  it('writes the canonical URL and every handle in the page lowercase', () => {
+    const og = mapProfileOg({ username: 'Elixyr' });
+    expect(og?.url).toBe('https://mention.earth/@elixyr');
+    expect(og?.title).toBe('@elixyr on Mention');
+    expect(JSON.stringify(og?.jsonLd)).not.toContain('Elixyr');
+  });
+
   it('proxies an absolute avatar URL and resolves a bare file id via the CDN helper', () => {
     // It used to pass the absolute URL through, and an absolute avatar is what a
     // FEDERATED account has — so the card told every crawler, Slack and WhatsApp
@@ -594,6 +601,28 @@ describe('mapPostOg for search', () => {
     expect(og.lcpImage).toBe('https://cdn/p.jpg?variant=w320');
     expect(lcpPreloadHtml(og)).toBe(
       '<link rel="preload" as="image" href="https://cdn/p.jpg?variant=w320" fetchpriority="high" data-mention-lcp>',
+    );
+  });
+
+  it('preloads a profile with a dark banner one image per colour scheme', () => {
+    const card = { title: 't', description: 'd', url: 'https://mention.org/@nate' };
+    expect(
+      lcpPreloadHtml({
+        ...card,
+        lcpImage: 'https://cdn/light.jpg',
+        lcpImageDark: 'https://cdn/dark.jpg',
+      }),
+    ).toBe(
+      '<link rel="preload" as="image" href="https://cdn/light.jpg" media="(prefers-color-scheme: light)" fetchpriority="high" data-mention-lcp>' +
+        '<link rel="preload" as="image" href="https://cdn/dark.jpg" media="(prefers-color-scheme: dark)" fetchpriority="high" data-mention-lcp>',
+    );
+    // Only a dark banner: nothing is preloaded for the light scheme.
+    expect(lcpPreloadHtml({ ...card, lcpImageDark: 'https://cdn/dark.jpg' })).toBe(
+      '<link rel="preload" as="image" href="https://cdn/dark.jpg" media="(prefers-color-scheme: dark)" fetchpriority="high" data-mention-lcp>',
+    );
+    // No dark banner: the one preload every scheme shares, unscoped.
+    expect(lcpPreloadHtml({ ...card, lcpImage: 'https://cdn/light.jpg' })).toBe(
+      '<link rel="preload" as="image" href="https://cdn/light.jpg" fetchpriority="high" data-mention-lcp>',
     );
   });
 

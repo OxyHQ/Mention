@@ -1,7 +1,7 @@
 // The feed preferences: feed ranking (`pages/feed.bloom`), For You tuning (`pages/for-you.bloom`) with the posts the reader asked
 // to see less of (`LessLikeThisSection`), live presence (`pages/live-presence.bloom`) and external media
-// (`pages/external-media.bloom`). Interests (`pages/interests.bloom`) and its topic picker are `FeedInterests.bloom`. What each
-// page reads and writes, as data, is `state/SettingsAPI/FeedAPI.bloom`.
+// (`pages/external-media.bloom`). Interests (`pages/interests.bloom`) is `FeedInterests.bloom`, over the welcome's picker
+// (`components/Interests`). What each page reads and writes, as data, is `state/SettingsAPI/FeedAPI.bloom`.
 
 import Core
 import Home

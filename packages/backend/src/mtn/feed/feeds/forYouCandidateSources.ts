@@ -1,4 +1,7 @@
-import { expandSubjects } from '../../../services/moderation/contentClassification/topicHierarchy';
+import {
+  expandSubjects,
+  withParentTopics,
+} from '../../../services/moderation/contentClassification/topicHierarchy';
 import { eligibleActivitySubscriptionAuthors } from '../../../services/notifications/activitySubscriptionInterest';
 /**
  * For You — multi-source candidate generation.
@@ -82,6 +85,7 @@ import { assembleShellRecords } from '../../../db/posts/postRepository';
 import { ContentAffinityService } from '../../../services/feed/ContentAffinityService';
 import { normalizeTopicAffinityName } from '../../../services/feed/ranking/signalContext';
 import { topicName } from '../../../services/topics/topicNames';
+import { withoutExcludedTopicPreferences } from '../../../services/topics/excludedUserTopics';
 import { isTopicSlug } from '../../../services/moderation/contentClassification/taxonomy';
 import { localizedSubjectPosts } from '../localizedSubjectPosts';
 import { sensitiveExcludeSql, isSensitivePost } from '../feedSafety';
@@ -90,6 +94,8 @@ import { isAffinityRelationship } from '../recommendation/viewerChoice';
 import { wantsPolitics } from '../recommendation/interests';
 import { topicCandidateIds } from './topicCandidateWindow';
 import { logger } from '../../../utils/logger';
+import { LocalTtlCache } from '../../../utils/localTtlCache';
+import { isStatementTimeout, withStatementTimeout } from '../../../utils/withStatementTimeout';
 import { followedAuthorsSql } from '../../../utils/postAuthorship';
 import {
   followedCommunitiesSql,
@@ -100,6 +106,7 @@ import {
 import {
   type EngagementRankWindow,
   selectPostsByEngagementRank,
+  selectRecentTrendingPosts,
 } from '../../../db/posts/engagementRankScan';
 import { chronoCursorSql, chronoOrderBy } from '../CursorBuilder';
 import type { CandidatePost as EngineCandidatePost } from '../engine/types';
@@ -374,10 +381,8 @@ async function blendedSource(
       .slice()
       .sort((a, b) => b.score - a.score)
       .slice(0, engagedCap);
-    const selected = [...new Set([...rows.slice(0, recentFirst), ...popular, ...rows])].slice(
-      0,
-      cap,
-    );
+    const union = [...new Set([...rows.slice(0, recentFirst), ...popular, ...rows])];
+    const selected = lane === 'topics' ? topicCandidates(union, cap) : union.slice(0, cap);
     return toUnassembledCandidates(selected.map(({ score: _score, ...post }) => post));
   } catch (error) {
     logger.warn('[ForYouCandidates] Combined selection failed, trying recent posts', {
@@ -459,7 +464,7 @@ function resolvePreferredTopicKeys(params: GatherForYouCandidatesParams): {
 } {
   const selected = params.selectedTopics ?? [];
   const skipPolitical = selected.length > 0 && !wantsPolitics(selected);
-  const entries = (params.userBehavior?.preferredTopics ?? [])
+  const entries = withoutExcludedTopicPreferences(params.userBehavior?.preferredTopics ?? [])
     .filter(
       (t): t is { topic: string; topicId?: unknown; weight?: number } =>
         typeof t.topic === 'string' &&
@@ -628,6 +633,25 @@ export async function gatherAffinityLane(
   return blendedSource('affinity', conditions, cap, failOnError);
 }
 
+// The lane is a bounded set of candidates, before the final ranking.
+// Keep the best match from each author, then fill in original order.
+// A repeat remains eligible on the next scan through seenPostIds.
+function topicCandidates<T extends { oxyUserId?: string | null }>(pool: T[], cap: number) {
+  if (pool.length <= cap) return pool;
+  const seen = new Set<string>();
+  const first: T[] = [];
+  const repeats: T[] = [];
+  for (const post of pool) {
+    const author = post.oxyUserId;
+    if (author && !seen.has(author)) {
+      seen.add(author);
+      first.push(post);
+      if (first.length === cap) return first;
+    } else repeats.push(post);
+  }
+  return [...first, ...repeats.slice(0, cap - first.length)];
+}
+
 /**
  * TOPICS (DISCOVERY): classification-topic match, sensitive excluded (SFW).
  *
@@ -698,16 +722,39 @@ export async function gatherTopicsLane(
   const subjects = [
     ...new Set((params.selectedTopics ?? []).map(topicName).filter(isTopicSlug)),
   ].slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics);
-  if (!languages?.length || !subjects.length || exact.length >= Math.min(cap, 12)) return exact;
+  if (!languages?.length || !subjects.length || cap < 1) return exact;
 
+  // Twelve hits from one publisher or one learned topic do not cover
+  // the reader's choices. Look for missing subjects first, using a single
+  // shared language window even when several subjects are absent.
+  const authors = new Set(exact.map((post) => post.oxyUserId).filter(Boolean));
+  const covered = new Set(
+    withParentTopics(
+      exact.flatMap((post) => (post.postClassification?.topics ?? []).map(topicName)),
+    ),
+  );
+  const missing = subjects.filter((name) => !covered.has(name));
+  const short = exact.length < Math.min(cap, 12);
+  const sparse = short || authors.size < Math.min(4, cap);
+  if (!sparse && !missing.length) return exact;
   const recovered = await localizedSubjectPosts({
     languages,
-    subjects,
+    subjects: sparse ? [...missing, ...subjects.filter((name) => covered.has(name))] : missing,
     conditions,
     exclude: new Set([...params.seenPostIds, ...exact.map((row) => row.id)]),
-    cap: Math.min(cap - exact.length, 12),
+    // When the indexed pool is sufficient, use warm hints without waiting
+    // for a cold language scan. Limit replacements to a third of the lane.
+    use: short ? 'fill' : 'diversify',
+    cap: Math.min(sparse ? 12 : missing.length, Math.max(cap - exact.length, Math.floor(cap / 3))),
   });
-  return [...exact, ...toUnassembledCandidates(recovered)];
+  if (!recovered.length) return exact;
+  const extra = toUnassembledCandidates(recovered);
+  // A full, already diverse pool may still lack an explicitly chosen
+  // subject. Reserve room for its best match without displacing the head.
+  if (!sparse && exact.length + extra.length > cap) {
+    return [...exact.slice(0, cap - extra.length), ...extra];
+  }
+  return topicCandidates([...exact, ...extra], cap);
 }
 
 /** REGION (DISCOVERY): region match, sensitive excluded (SFW). */
@@ -734,6 +781,10 @@ export async function gatherRegionLane(
   );
 }
 
+// A sparse language can exhaust the 15 s pool timeout on each of the
+// two source windows. Remember only that cost, never posts or viewer ids.
+const slowTrending = new LocalTtlCache<true>({ maxEntries: 200, ttlMs: 120_000 });
+
 /**
  * TRENDING (DISCOVERY): recent high-engagement, sensitive excluded. Sorted by
  * the shared engagement composite so the pool surfaces resonating content; final
@@ -750,8 +801,14 @@ export async function gatherTrendingLane(params: PublicDiscoveryParams): Promise
     // states it — it was the only lane that ever did, which is exactly the bug.
     // `withDiscoveryGuards` split in two: the sensitive filter stays a
     // predicate, the reader's languages go to the scan as an option.
-    const rows = await selectPostsByEngagementRank({
-      lane: 'trending',
+    const languages = viewerLanguageFilter(params.viewerLanguages);
+    const limit = params.candidateLimit ?? cfg.perSource.trending;
+    const scan = {
+      lane: 'trending' as const,
+      // Cost memory only, independent of user identity. Both plans apply
+      // the live safety, visibility, time, language and seen predicates.
+      costKey: languages ? JSON.stringify(['trending', limit, ...languages]) : undefined,
+      readSingle: !languages,
       where: and(
         ...buildBaseConditionsOutsideScan(params.seenPostIds),
         await chronoCursorSql(params.chronologicalCursor),
@@ -762,10 +819,29 @@ export async function gatherTrendingLane(params: PublicDiscoveryParams): Promise
         params.candidateLimit === undefined ? undefined : params.rankingAsOf,
       ),
       isReply: false,
-      languages: viewerLanguageFilter(params.viewerLanguages),
-      tiebreak: 'createdAt',
-      limit: params.candidateLimit ?? cfg.perSource.trending,
-    });
+      languages,
+      tiebreak: 'createdAt' as const,
+      limit,
+    };
+    const read = async () => {
+      const key = scan.costKey;
+      if (!key || params.candidateLimit === undefined || params.chronologicalCursor)
+        return selectPostsByEngagementRank(scan);
+      if (!slowTrending.get(key)) {
+        try {
+          return await withStatementTimeout(
+            750,
+            (db) => selectPostsByEngagementRank({ ...scan, db, oneSnapshot: true }),
+            { isolationLevel: 'repeatable read', accessMode: 'read only' },
+          );
+        } catch (error) {
+          if (!isStatementTimeout(error)) throw error;
+          slowTrending.set(key, true);
+        }
+      }
+      return selectRecentTrendingPosts(scan);
+    };
+    const rows = await read();
     // The scan stamps the composite it sorted on; this lane's candidates never
     // carried it, and the shell is built from the `posts` columns alone.
     return toUnassembledCandidates(rows.map(({ engagementScore: _score, ...row }) => row));

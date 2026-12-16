@@ -1,3 +1,4 @@
+import { markEthosFolded } from '../services/ethos/folding';
 import {
   CommunityPostError,
   resolveNativePostCommunity,
@@ -44,6 +45,7 @@ import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveG
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
 import { requestLanguageCandidates, type RequestLanguages } from '../utils/viewerLanguage';
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
+import { catalogReader, type CatalogReader } from '../services/watch/filmCatalog';
 import { loadCreatorHearts, loadPinnedReplyId } from '../services/posts/replyHighlights';
 import {
   importNextOriginReplies,
@@ -235,6 +237,8 @@ class FeedController {
     // decides whether that reader is ever actually asked anything.
     options: {
       safetyRequester?: SafetyRequester;
+      // Who the reader is for the country gates (`catalogReader`): a geo-restricted post is not hydrated for them.
+      catalogReader?: CatalogReader;
       requestLanguages?: RequestLanguages;
       includeQuoteCounts?: boolean;
       originTotalsPriority?: boolean;
@@ -262,6 +266,7 @@ class FeedController {
       const hydrated = await postHydrationService.hydratePosts(posts, {
         viewerId: currentUserId,
         safetyRequester: options.safetyRequester,
+        catalogReader: options.catalogReader,
         requestLanguages: options.requestLanguages,
         oxyClient,
         maxDepth: 0,
@@ -1216,6 +1221,9 @@ class FeedController {
         if (item.id === pinnedReplyId) item.pinned = true;
         if (hearted.has(item.id)) item.creatorHeart = true;
       }
+      // Replies by a negative-Ethos author are marked for the app to fold under "show more".
+      // Marks nothing while Oxy's scoring is off or unreachable (`services/ethos/folding`).
+      await markEthosFolded(items, currentUserId);
       // A signed-in reader goes on past the replies held here while the origin lists more of them,
       // or while the next of them are still being copied (the same cursor asks again).
       const originMore =
@@ -1422,6 +1430,7 @@ class FeedController {
         oxyClient,
         {
           safetyRequester: safetyRequesterFor(req),
+          catalogReader: catalogReader(req),
           requestLanguages: requestLanguageCandidates(req),
           includeQuoteCounts: true,
           originTotalsPriority: true,

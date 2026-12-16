@@ -36,6 +36,7 @@ import type { PgColumn, PgTable, UpdateDeleteAction } from 'drizzle-orm/pg-core'
 import { getTableColumns, getTableName } from 'drizzle-orm';
 import { sqlColumnName } from '@oxy.so/db';
 import { accountErasures } from './accountErasures';
+import { appliedModerationDirectives } from './moderationDirectives';
 import { repairFetchFailures } from './adminScripts';
 import { blockedDomainPurgeRuns, blockedDomainPurges, blocklistProposalRuns } from './blocklist';
 import { mcpAuthCodes, mcpConnections, mcpEffectReceipts, mcpRegisteredClients } from './mcp';
@@ -57,6 +58,7 @@ import {
   moderationEnforcements,
   moderationEvents,
   moderationOutbox,
+  moderationStatements,
   moderationReportEvidenceFiles,
   reports,
 } from './moderation';
@@ -243,6 +245,26 @@ export function isOxyAccountColumn(column: PgColumn): boolean {
  * like.
  */
 export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[] = [
+  {
+    table: appliedModerationDirectives,
+    column: appliedModerationDirectives.entityId,
+    reason:
+      'Polymorphic by `entity_type` (a `posts.id` or an Oxy account id), and an AUDIT row: the record that an ' +
+      'order was carried out must outlive the post it was about, so no constraint (the `moderation_enforcements.subject_id` case).',
+  },
+  {
+    table: appliedModerationDirectives,
+    column: appliedModerationDirectives.supersedesId,
+    reason:
+      "The Oxy directive a `restore` reverses. It may never have reached this table (the order predates Mention's cursor), " +
+      'so a constraint would refuse the restore that must answer `already`.',
+  },
+  {
+    table: appliedModerationDirectives,
+    column: appliedModerationDirectives.statementId,
+    reason:
+      "Oxy's statement-of-reasons id: a third party's key, held for a later notification mirror.",
+  },
   {
     table: channelMoves,
     column: channelMoves.mentionPostId,
@@ -545,6 +567,34 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
     table: moderationEnforcements,
     column: moderationEnforcements.caseId,
     reason: "CrowdSource's case id.",
+  },
+  {
+    table: moderationStatements,
+    column: moderationStatements.decisionId,
+    reason: "CrowdSource's decision id — half of the statement's idempotency key.",
+  },
+  {
+    table: moderationStatements,
+    column: moderationStatements.caseId,
+    reason: "CrowdSource's case id, which an appeal is filed against.",
+  },
+  {
+    table: moderationStatements,
+    column: moderationStatements.appealId,
+    reason: "CrowdSource's id for the appeal it accepted. A third party's key.",
+  },
+  {
+    table: moderationStatements,
+    column: moderationStatements.oxyStatementId,
+    reason: "Oxy's id for the statement of reasons it accepted. A third party's key.",
+  },
+  {
+    table: moderationStatements,
+    column: moderationStatements.subjectId,
+    reason:
+      'A `posts.id`, by `subject_type` (`post` or `comment`, as `moderation_enforcements.subject_id`). ' +
+      'No foreign key: the statement is evidence of what was done to a post and is removed WITH it by ' +
+      'the deletion cascades, not refused by it.',
   },
   {
     table: engagementOutbox,

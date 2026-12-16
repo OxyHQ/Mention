@@ -30,7 +30,7 @@ struct NavDestination: Identifiable, Equatable {
   var inSidebar: Bool = true
 }
 
-/// The sidebar's rows, in the code's order (`sidebarAfter: 'index'` puts Profile second); Communities after Channels for an account in
+/// The sidebar's rows, in the code's order (`sidebarAfter: 'index'` puts Profile second); Communities after Live Rooms for an account in
 /// the communities preview (`communitiesPreview`).
 func mentionSidebarRows(_ signedIn: Bool, communities: Bool = false) -> [NavDestination] {
   var rows = [
@@ -79,13 +79,6 @@ func mentionSidebarRows(_ signedIn: Bool, communities: Bool = false) -> [NavDest
     NavDestination(
       id: "live-rooms",
       label: String(localized: "sidebar.liveRooms", defaultValue: "Live Rooms"),
-    ),
-  )
-  rows
-  .append(
-    NavDestination(
-      id: "channels",
-      label: String(localized: "sidebar.channels", defaultValue: "Channels"),
     ),
   )
   if communities {
@@ -139,8 +132,6 @@ struct DestinationIcon: View {
       if active { Icon(.chat3Fill).size(size) } else { Icon(.chat3).size(size) }
     } else if id == "live-rooms" {
       if active { Icon(.liveRoomFill).size(size) } else { Icon(.liveRoom).size(size) }
-    } else if id == "channels" {
-      if active { Icon(.megaphoneFill).size(size) } else { Icon(.megaphone).size(size) }
     } else if id == "communities" {
       if active { Icon(.groupFill).size(size) } else { Icon(.group).size(size) }
     } else if id == "saved" {
@@ -175,7 +166,6 @@ public func destinationOf(_ path: String, me: String? = none) -> String {
   if path.hasPrefix("/activity") { return "activity" }
   if path == "/chat" || path.hasPrefix("/chat/") { return "chat" }
   if path.hasPrefix("/live-rooms") { return "live-rooms" }
-  if path.hasPrefix("/channels") { return "channels" }
   if path.hasPrefix("/communities") { return "communities" }
   if path.hasPrefix("/saved") { return "saved" }
   if path.hasPrefix("/feeds") { return "feeds" }
@@ -387,31 +377,9 @@ struct SignedOutSidebarAccount: View {
   }
 }
 
-/// The compose action (`MentionSidebar`'s `Fab` of `useMentionSidebar`, `colors` of `useMentionNavigationColors`): in the light scheme the text colour as the fill with the page's colour as the
-/// label, in the dark one the action tone's solid pair (`tertiary` and its label): one action whose colours have a value for each scheme (`Color(light:dark:)`).
-struct MentionComposeButton: View {
-  let collapsed: Bool
-  let onCompose: () -> Unit
-
-  var body: some View {
-    let label = String(localized: "sidebar.compose", defaultValue: "New Post")
-    SidebarFab(
-      icon: { side in Icon(.quillPen).frame(width: side, height: side) },
-      label: label,
-      collapsed: collapsed,
-      onPress: onCompose,
-      colors: SidebarFabColors(background: Color(light: .foreground, dark: .tertiary), foreground: Color(light: .background, dark: .onTertiary)),
-    )
-    .frame(width: .full)
-  }
-}
-
-/// The sidebar's foot (`MentionSidebar`'s `footer` of `useMentionSidebar`): the compose action, a `Fab` (`md` extended, `xs` as a circle collapsed), and under it, 12 apart, the account block
-/// (`MentionSidebarFooter`): signed out once the session has said so, Create account and Sign in; else Oxy's `ProfileButton` (its skeleton while the session is said), whose menu
-/// carries Mention's own actions and whose profile is the reader's own.
+/// Account controls below Bloom's primary action.
 struct MentionSidebarFooter: View {
   let collapsed: Bool
-  let onCompose: () -> Unit
   let onSignIn: () -> Unit
   /// A destination of the sidebar (`selectDestination`): the reader's profile, the settings.
   let onGo: (String) -> Unit
@@ -453,7 +421,6 @@ struct MentionSidebarFooter: View {
 
   var body: some View {
     VStack(alignment: collapsed ? .center : .leading, spacing: .md) {
-      MentionComposeButton(collapsed: collapsed, onCompose: onCompose)
       if !session.resolving && !session.signedIn {
         SignedOutSidebarAccount(collapsed: collapsed, onSignIn: onSignIn)
       } else {
@@ -473,7 +440,7 @@ struct MentionSidebarFooter: View {
   }
 }
 
-/// Mention's sidebar, `useMentionSidebar`: BloomUI's `Sidebar` with Mention's own parts (the `plain` surface, size `md`, the contents centred): its destinations, the mark, the Deck
+/// Mention's sidebar, `useMentionSidebar`: BloomUI's `Sidebar` with Mention's own parts (the `plain` surface, size `md`, the logo at the top): its destinations, the mark, the Deck
 /// switch (`modes: standard | deck`, `modesPresentation: 'toggle'`, only from `lg`: `useDeckAvailable`) and the compose action and account block at the foot.
 public struct MentionSidebar: View {
   public let state: SidebarState
@@ -499,7 +466,7 @@ public struct MentionSidebar: View {
       selected: destinationOf(pathname, me: session.profile?.username),
       onNavigate: onGo,
       size: .md,
-      contentAlignment: .center,
+      contentAlignment: .top,
       logo: SidebarLogo(icon: { MentionMark(size: 28.0) }, label: "Mention", onPress: { onGo("index") }),
       modes: [
         SidebarMode(id: "standard", label: String(localized: "deck.mode.standard", defaultValue: "Standard"), icon: { size in Icon(.home5).size(size) }),
@@ -510,9 +477,15 @@ public struct MentionSidebar: View {
       modesLabel: String(localized: "deck.mode.label", defaultValue: "Deck mode"),
       modesFromLg: true,
       onModeChange: { mode in shell.setDeck(mode == "deck") },
+      primaryAction: EthosStanding.shared.canPost ? SidebarAction(
+        glyph: .quillPen,
+        label: String(localized: "sidebar.compose", defaultValue: "New Post"),
+        onPress: onCompose,
+        colors: SidebarFabColors(background: Color(light: .foreground, dark: .tertiary), foreground: Color(light: .background, dark: .onTertiary)),
+      ) : none,
       onClose: { shell.closeDrawer() },
       footer: { collapsed in
-        MentionSidebarFooter(collapsed: collapsed, onCompose: onCompose, onSignIn: onSignIn, onGo: onGo, onClose: { shell.closeDrawer() })
+        MentionSidebarFooter(collapsed: collapsed, onSignIn: onSignIn, onGo: onGo, onClose: { shell.closeDrawer() })
       },
       form: form,
     )
@@ -543,6 +516,9 @@ public func mentionBarTabs<R>(_ route: (String) -> R) -> [Tab<R>] {
   ]
 }
 
+/// Whether the bar's FAB is drawn: compose for an account that may post, and a screen's own action (Saved's New folder) for anyone.
+public func composeFabShows(canPost: Bool, claimedByScreen: Bool) -> Bool { canPost || claimedByScreen }
+
 /// The bottom bar's action (`AppShell`'s `primaryAction`, `app/(app)/_layout.tsx`'s `composeAction`), declared ONCE for both shells: Bloom's FAB
 /// beside the bar's capsule, as tall as the bar, which steps aside as the page scrolls down and comes back up with it. It is compose (the quill,
 /// "New Post"), unless the screen in front declares its own (Saved's New folder: `ScreenPrimaryAction`), which takes the slot while it is in front.
@@ -551,9 +527,12 @@ public struct MentionComposeFAB: View {
   private let actionSlot = ShellActionSlot.shared
 
   var body: some View {
-    FAB(Icon(actionSlot.icon(.quillPen)))
-      .label(actionSlot.label(String(localized: "sidebar.compose", defaultValue: "New Post")))
-      .onPress { actionSlot.press { onCompose() } }
+    // Compose is not offered to an account that may not post (`EthosStanding`); a screen's own action (Saved's New folder) still is.
+    if composeFabShows(canPost: EthosStanding.shared.canPost, claimedByScreen: actionSlot.claimed()) {
+      FAB(Icon(actionSlot.icon(.quillPen)))
+        .label(actionSlot.label(String(localized: "sidebar.compose", defaultValue: "New Post")))
+        .onPress { actionSlot.press { onCompose() } }
+    }
   }
 }
 
@@ -579,6 +558,8 @@ public struct MentionShell: View {
   let main: View
   /// A wide welcome has two independent scrollers. Keep the saved Deck untouched while the right panel holds the flow.
   var splitWelcome: Bool = false
+  /// A post video shares the row with its recommendations. Catalog and film screens expand through Bloom.
+  var watchRail: Bool = false
   /// What a Deck panel draws (`screen`): the app's stack, started from the panel's source (ADR 0008).
   let deckScreen: (DeckPartState) -> View
   let onGo: (String) -> Unit
@@ -592,10 +573,9 @@ public struct MentionShell: View {
   /// The context panel of the route in front, when it has its own (Clips: the suggested videos); the right rail otherwise.
   var context: View? = none
   /// The route in front is immersive (Clips, `bottomBarContent`'s `/videos`, here `/clips`): a signed-out reader keeps the bar, and the invitation
-  /// does not cover the reel.
+  /// does not cover the reel (nor does "Scan to get the app"). The reel's `.bottomToolbar(.docked)` cannot say it: whether a signed-out reader
+  /// gets the tabs or the invitation is the shell's choice, and the band steps aside only under `.hidden`.
   var immersive: Bool = false
-  /// The route in front is full screen (`hidesBottomBar`: `/compose`, `/welcome`): neither the bar nor the invitation.
-  var fullScreen: Bool = false
   /// The live room's mini bar while the reader is in a room with its sheet folded (`LiveRoomProvider`'s dock): at the foot of every page, over the
   /// tab bar, in the footer's place; none otherwise.
   var dock: View? = none
@@ -646,7 +626,7 @@ public struct MentionShell: View {
     // Read here too, so the column takes the width of the collapsed panel (`--bloom-nav-width`) the moment it is collapsed.
     let collapsed = sidebarState.collapsed
     AppShell(
-      style: .centered,
+      style: watchRail ? .docked : .centered,
       // `presentation: framed` (`app/(app)/_layout.tsx`): main and context are cards, the sidebar stays outside them.
       presentation: .framed,
       scroll: splitWelcome ? ShellScroll.bounded : none,
@@ -679,21 +659,24 @@ public struct MentionShell: View {
       ),
       rail: MentionSidebar(state: sidebarState, onGo: onGo, onCompose: onCompose, onSignIn: onSignIn, form: .rail),
       railWidth: sidebarWidth(.md, collapsed: true),
-      mainWidth: 620.0,
       main: main,
       context: context ?? RightBar(onOpen: onOpen, onSearch: onSearch),
       contextFramed: splitWelcome,
-      // Never on a full-screen route. The slot is there from the first frame while nobody is signed in, and the invitation itself waits for the session to
-      // resolve (`bottomBarContent`: a restoring session would flash it): a footer that only came later never reached the panel.
-      footer: fullScreen ? none : dock ?? (session.signedIn || immersive ? none : signedOutBar),
+      // The slot is there from the first frame while nobody is signed in, and the invitation itself waits for the session to resolve
+      // (`bottomBarContent`: a restoring session would flash it): a footer that only came later never reached the panel. A full-screen
+      // route (the composer, the welcome: `hidesBottomBar`) says so itself (`.bottomToolbar(.hidden)`) and the footer steps aside (Bloom's
+      // AppShell); a wide welcome draws its flow beside Home, whose foot stays clear too.
+      footer: splitWelcome ? none : dock ?? (session.signedIn || immersive ? none : signedOutBar),
       // The invitation is the panel's bottom bar (the original's `bottomBar` slot): it reserves its fade and the page's clearance, so a centred state sits where the
       // original's does. The live room's mini bar is a strip in its place, which keeps only its own height.
       footerBar: dock == none,
       corner: corner,
       cornerRoom: cornerRoom,
+      floatingMediaDock: true,
       // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width; on an
-      // immersive route the bar stays instead (`bottomBarContent`: public immersive video keeps navigation available).
-      bar: (session.signedIn || immersive) && !fullScreen ? MentionTabBar(onGo: onGo, onCompose: onCompose) : none,
+      // immersive route the bar stays instead (`bottomBarContent`: public immersive video keeps navigation available). Drawn, it is
+      // Bloom's one toolbar and morphs to what the screen in front asks (hidden on the composer, docked under the reel on Clips).
+      bar: session.signedIn || immersive ? MentionTabBar(onGo: onGo, onCompose: onCompose) : none,
       // The compact window's drawer (`drawer="reveal"`): the page slides aside as a card to uncover the sidebar, exactly as Gemies' does (BloomUI's one shell: it takes no number of ours).
       drawer: .reveal,
       // The gutter (`gutter={8}`): the docked page's room from 768 (the compact drawer's card keeps the theme's 12, the same as Gemies').
@@ -715,7 +698,7 @@ public struct MentionShell: View {
           )
           // Each column's colour as the server solved it when the workspace was saved: drawn on its first frame.
           .colorPalette(shell.deckPalettes)
-        } placeholder: { DeckLeadingPlaceholder() }
+        } placeholder: { DeckPlaceholder(state: deck) }
       } : none,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
     )
@@ -729,11 +712,4 @@ public struct MentionShell: View {
     .task(id: "\(viewer())|\(session.signedIn)|\(session.resolving)") { updateSync() }
     .onChange(of: "\(shell.syncEnabled)|\(shell.homeScreen)") { before, now in DeckSync.shared.changed() }
   }
-}
-
-/// The Deck's first panel alone (`deckLeading`, the page's own screen the shell gives the Deck), drawn while the Deck's code loads.
-struct DeckLeadingPlaceholder: View {
-  @Environment(\.deckLeading) private var leading
-
-  var body: some View { leading() }
 }

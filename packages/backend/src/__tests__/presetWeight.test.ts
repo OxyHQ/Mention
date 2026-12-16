@@ -1,6 +1,12 @@
+import { mixKey } from '../mtn/feed/recommendation/windowMix';
 import { varietyUnitOf } from '../mtn/feed/recommendation/policy';
 import { expect, it } from 'vitest';
-import { presetWeight, readerInterests } from '../mtn/feed/recommendation/interests';
+import {
+  acceptsVisibleStory,
+  presetWeight,
+  readerInterests,
+  timelineSubjects,
+} from '../mtn/feed/recommendation/interests';
 import { varietyTopic } from '../services/moderation/contentClassification/topicHierarchy';
 import type { CandidatePost, FeedEngineContext } from '../mtn/feed/engine/types';
 
@@ -91,6 +97,30 @@ it('checks every topic and registry reference, without confusing a match or a pr
   }
 });
 
+it('screens political asides in science recommendations without treating a timescale analogy as biology', () => {
+  const text =
+    'El sistema solar y el año galáctico. Toda la existencia de Homo sapiens duraría dos minutos.';
+  const article = { ...post(0, 5), _recommendationText: text };
+  expect(timelineSubjects(article)).toEqual(['science', 'astronomy']);
+  expect(
+    timelineSubjects({ ...article, _recommendationText: 'La evolución del Homo sapiens' }),
+  ).toContain('biology');
+  for (const feed of ['for_you', 'explore', 'videos', 'media']) {
+    const policy = readerInterests(feed, reader);
+    expect(policy?.excludes(article)).toBe(false);
+    for (const aside of [
+      'Y ahí está el Feijóo.',
+      'Feijoo responde',
+      'Isabel Díaz Ayuso',
+      'El sondeo electoral',
+    ]) {
+      const mixed = { ...post(0, 5), _recommendationText: text + '\n' + aside };
+      expect(policy?.excludes(mixed)).toBe(true);
+      expect(policy?.excludes({ ...mixed, oxyUserId: 'friend' })).toBe(false);
+    }
+  }
+});
+
 it('respects negative feedback and samples distinct subject families before repeats', () => {
   const policy = readerInterests('for_you', {
     ...reader,
@@ -146,6 +176,13 @@ it('uses the body on anonymous pages and separates electoral appeals from sporti
     'Comparecencia de la junta electoral',
     'Rueda de prensa de Javier Milei',
     'Debate sobre el proyecto de ley',
+    'Intervención ante la junta electoral central',
+    'La política penitenciaria española',
+    'El periodismo debe ser antifascista',
+    'Cuenta atrás para el recuento de votos',
+    'Election results and transfer of power',
+    'Las negociaciones de paz y el alto el fuego',
+    'Reunión del Consejo de Seguridad de la ONU',
     'Fue una figura política de gran altura',
     'El legado de un gran demócrata y servidor público',
   ]) {
@@ -157,6 +194,7 @@ it('uses the body on anonymous pages and separates electoral appeals from sporti
     'Gol en el descuento en LaLiga',
     'Esta noche Euroliga',
     'Duelo de tenistas en Roland Garros',
+    'La selección de Israel juega un partido de fútbol',
   ]) {
     const item = { ...post(0, 0), _recommendationText: body };
     expect(varietyUnitOf([item], item, () => false).topic).toBe('sports');
@@ -168,4 +206,128 @@ it('uses the body on anonymous pages and separates electoral appeals from sporti
       _recommendationText: 'El partido se suspendió. Vota tu canción favorita.',
     }),
   ).toBe(false);
+});
+
+it('uses the same subject for page spacing and quotas on unlabelled and mixed imports', () => {
+  const item = {
+    ...post(0, 3),
+    _recommendationText: 'La política fiscal y el recuento de votos',
+    postClassification: { topics: ['tech', 'news'] },
+  } as CandidatePost;
+  expect(mixKey(item, false).topic).toBe('politics');
+  expect(varietyUnitOf([item], item, () => false).topic).toBe('politics');
+  expect(mixKey(item, true).topic).toBe('tech');
+});
+
+it('recognizes institutional politics in mixed news while preserving explicit choices', () => {
+  const policy = readerInterests('for_you', {
+    ...ctx,
+    currentUserId: 'viewer',
+    followingIds: ['friend'],
+    interestTags: ['science', 'news'],
+  });
+  for (const body of [
+    'El pleno municipal se reúne el viernes',
+    'Nuevo pacto de legislatura',
+    'The city council will vote on the proposal',
+    'A congressional hearing on technology',
+    'Trump anuncia su visita a Madrid',
+    'El presidente Sánchez comparece esta tarde',
+    'Zelenski anuncia un nuevo acuerdo',
+    'The President of the United States spoke today',
+    'New war authorization proposed this morning',
+    'Pelosi responds to the statement',
+    'El nuevo discurso de Joe Biden',
+    'Una decisión sobre su futuro político',
+    'Cambios en el sistema de partidos español',
+    'La portavoz de Vox responde',
+    'Una entrevista al ex congresista',
+    'A former congresswoman looks back',
+    'He cannot run for office this year',
+    'Who is running for public office?',
+    'La doctrina Dahiya y sus consecuencias',
+    'The debate over the woke mind virus',
+    'La noticia del día #PedroSanchez',
+    'Updates #Zelenskyy',
+  ]) {
+    const item = {
+      ...post(0, 1),
+      _recommendationText: body,
+      postClassification: { topics: ['news'] },
+    } as CandidatePost;
+    expect(policy?.excludes(item)).toBe(true);
+    expect(policy?.excludes({ ...item, oxyUserId: 'friend' })).toBe(false);
+  }
+  expect(
+    policy?.excludes({
+      ...post(0, 2),
+      _recommendationText: 'El partido se juega en el campo municipal',
+    }),
+  ).toBe(false);
+});
+
+it('links language-specific election, legislative and foreign policy phrases to politics', () => {
+  for (const [body, topic] of [
+    ['La candidata a la alcaldía', 'elections'],
+    ['He ran for office last year', 'elections'],
+    ['Los congresistas comparecen esta tarde', 'parliament'],
+    ['A member of parliament', 'parliament'],
+    ['Un análisis de la doctrina Dahiya', 'foreign-policy'],
+  ]) {
+    const subjects = timelineSubjects({ ...post(0, 1), _recommendationText: body });
+    expect(subjects, body).toEqual(expect.arrayContaining(['politics', topic]));
+  }
+});
+
+it('keeps ambiguous surnames, links, card games and verbs out of political coverage', () => {
+  for (const body of [
+    'Un gol de Sánchez en el descuento',
+    'Un amplificador Vox para guitarra',
+    'El calendario de partidos de fútbol',
+    'Cambios en la política de privacidad',
+    'Running to the office before work',
+    'The mind of a marathon runner',
+    'Harris won the tennis match',
+    'My trump card was the ace of spades',
+    'Quality should trump quantity',
+    'Other stories https://example.com/trump',
+    'Practicing the trumpet after class',
+  ]) {
+    expect(mixKey({ ...post(0, 1), _recommendationText: body }, false).topic, body).not.toBe(
+      'politics',
+    );
+  }
+});
+
+it('checks the actual quoted story and single link title after access checks', () => {
+  const ctx = { ...reader, readerInterests: readerInterests('for_you', reader) };
+  const originalPost = {
+    id: 'quoted',
+    content: { text: 'El pleno municipal de hoy' },
+  } as NonNullable<Parameters<typeof acceptsVisibleStory>[0]['originalPost']>;
+  const post = {
+    id: 'quote',
+    content: { text: 'Increíble' },
+    quotedPost: originalPost,
+  } as Parameters<typeof acceptsVisibleStory>[0];
+  expect(acceptsVisibleStory(post, ctx)).toBe(false);
+  expect(acceptsVisibleStory({ ...post, quotedPost: null }, ctx)).toBe(true);
+  expect(acceptsVisibleStory({ ...post, quotedPost: null, originalPost }, ctx)).toBe(false);
+  expect(
+    acceptsVisibleStory(
+      { documents: [{ title: 'La campaña electoral de este año' }] } as Parameters<
+        typeof acceptsVisibleStory
+      >[0],
+      ctx,
+    ),
+  ).toBe(false);
+  expect(
+    acceptsVisibleStory(post, { ...ctx, readerInterests: readerInterests('following', reader) }),
+  ).toBe(true);
+  expect(
+    acceptsVisibleStory(post, {
+      ...ctx,
+      readerInterests: readerInterests('for_you', { ...reader, interestTags: ['elecciones'] }),
+    }),
+  ).toBe(true);
 });

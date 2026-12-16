@@ -107,11 +107,7 @@ async function unfollowMovedActor(
 
 /** Why {@link recordRemoteMove} did or did not record the move. */
 export type RemoteMoveOutcome =
-  | 'recorded'
-  | 'local_target'
-  | 'unknown_old_actor'
-  | 'target_unresolved'
-  | 'alias_missing';
+  'recorded' | 'local_target' | 'unknown_old_actor' | 'target_unresolved' | 'alias_missing';
 
 /**
  * Remember a remote → remote move on the old actor's row.

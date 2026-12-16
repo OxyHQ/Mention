@@ -1,4 +1,4 @@
-import { readTopics } from './interests';
+import { recommendationTopic } from './interests';
 /**
  * Which pages the recommendation rules apply to, and how a candidate is read for
  * page variety. The engine asks here; the rules themselves live beside it.
@@ -11,7 +11,6 @@ import {
   type FeedDescriptor,
 } from '@mention/shared-types';
 import { config } from '../../../config';
-import { varietyTopic } from '../../../services/moderation/contentClassification/topicHierarchy';
 import { getPrimaryVariant } from '../../../services/posts/postVariants';
 import { getStoryIndex, storyOf } from '../../../services/trending/storyIndex';
 import type { CandidatePost, FeedDefinition, FeedEngineContext } from '../engine/types';
@@ -56,6 +55,22 @@ export function isVariedPage(
   );
 }
 
+// Local stories can dominate before a global batch picks them up.
+// A repeated multiword name is a spacing hint, never a stored merge.
+export function recommendationStory(anchor: CandidatePost, body?: string): string | undefined {
+  const terms = anchor.postClassification?.trendTerms;
+  if (terms?.length) {
+    const story = storyOf(terms, getStoryIndex());
+    if (story) return story;
+  }
+  const text =
+    body ?? anchor._recommendationText ?? getPrimaryVariant(anchor.content ?? {})?.text ?? '';
+  return text
+    .slice(0, 480)
+    .match(/(?<![\p{L}@#])\p{Lu}\p{Ll}{2,} \p{Lu}\p{Ll}{3,}(?!\p{L})/u)?.[0]
+    .toLowerCase();
+}
+
 /**
  * The variety facts of a unit made of `posts`, described by `anchor` (the ranked
  * post of a thread slice; the post itself on a flat page).
@@ -69,25 +84,13 @@ export function varietyUnitOf(
   for (const post of posts) {
     if (post.oxyUserId) authors.set(post.oxyUserId, (authors.get(post.oxyUserId) ?? 0) + 1);
   }
-  const classification = anchor.postClassification;
   const exempt = chosen(anchor);
-  // A signed-out or new reader has no interest weights to populate the
-  // derived topics. The variety cap still needs the subject of a legacy post.
-  const subjects = exempt ? classification?.topics : readTopics(anchor);
   const text = anchor._recommendationText ?? getPrimaryVariant(anchor.content ?? {})?.text ?? '';
-  // Local stories can dominate before a global batch picks them up.
-  // A repeated multiword name is a spacing hint, never a stored merge.
-  const story =
-    storyOf(classification?.trendTerms, getStoryIndex()) ??
-    text
-      .slice(0, 480)
-      .match(/(?<![\p{L}@#])\p{Lu}\p{Ll}{2,} \p{Lu}\p{Ll}{3,}(?!\p{L})/u)?.[0]
-      .toLowerCase();
   return {
     authors,
     text,
-    story,
-    topic: subjects?.includes('politics') ? 'politics' : varietyTopic(subjects),
+    story: recommendationStory(anchor, text),
+    topic: recommendationTopic(anchor, exempt),
     exempt,
   };
 }

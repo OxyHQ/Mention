@@ -4,17 +4,34 @@
 import Session
 
 test("signed in, the account's primary language once it is read; the device's when it names none") {
-  #expect(mentionInterfaceLanguage(resolving: false, signedIn: true, read: true, languages: ["es-ES", "en-US"], guest: [], last: none) == "es-ES")
-  #expect(mentionInterfaceLanguage(resolving: false, signedIn: true, read: true, languages: [], guest: ["fr-FR"], last: "es-ES") == "")
+  #expect(mentionInterfaceLanguage(resolving: false, signedIn: true, read: true, languages: ["es-ES", "en-US"], guest: [], last: none, asked: none, remembered: false) == "es-ES")
+  #expect(mentionInterfaceLanguage(resolving: false, signedIn: true, read: true, languages: [], guest: ["fr-FR"], last: "es-ES", asked: none, remembered: false) == "")
 }
 
 test("while the session resolves or the account is read, the language shown last") {
-  #expect(mentionInterfaceLanguage(resolving: true, signedIn: false, read: false, languages: [], guest: [], last: "es-ES") == "es-ES")
-  #expect(mentionInterfaceLanguage(resolving: false, signedIn: true, read: false, languages: [], guest: [], last: "es-ES") == "es-ES")
-  #expect(mentionInterfaceLanguage(resolving: true, signedIn: false, read: false, languages: [], guest: [], last: none) == "")
+  #expect(mentionInterfaceLanguage(resolving: true, signedIn: false, read: false, languages: [], guest: [], last: "es-ES", asked: none, remembered: false) == "es-ES")
+  #expect(mentionInterfaceLanguage(resolving: false, signedIn: true, read: false, languages: [], guest: [], last: "es-ES", asked: none, remembered: false) == "es-ES")
+  #expect(mentionInterfaceLanguage(resolving: true, signedIn: false, read: false, languages: [], guest: [], last: none, asked: none, remembered: false) == "")
 }
 
 test("signed out, the language chosen on this device, else the device's") {
-  #expect(mentionInterfaceLanguage(resolving: false, signedIn: false, read: false, languages: [], guest: ["", "ca-es"], last: "es-ES") == "ca-ES")
-  #expect(mentionInterfaceLanguage(resolving: false, signedIn: false, read: false, languages: [], guest: [""], last: "es-ES") == "")
+  #expect(mentionInterfaceLanguage(resolving: false, signedIn: false, read: false, languages: [], guest: ["", "ca-es"], last: "es-ES", asked: none, remembered: false) == "ca-ES")
+  #expect(mentionInterfaceLanguage(resolving: false, signedIn: false, read: false, languages: [], guest: [""], last: "es-ES", asked: none, remembered: false) == "")
+}
+
+test("signed out on a page whose address asked for a language, that language, never the device's; a choice made here still wins") {
+  #expect(mentionInterfaceLanguage(resolving: false, signedIn: false, read: false, languages: [], guest: [], last: none, asked: "es", remembered: false) == "es")
+  #expect(mentionInterfaceLanguage(resolving: false, signedIn: false, read: false, languages: [], guest: [""], last: "", asked: "ca", remembered: false) == "ca")
+  #expect(mentionInterfaceLanguage(resolving: false, signedIn: false, read: false, languages: [], guest: ["ca-es"], last: none, asked: "es", remembered: false) == "ca-ES")
+}
+
+test("while the session resolves, the language the address asked for unless this device last had a signed-in reader") {
+  #expect(mentionInterfaceLanguage(resolving: true, signedIn: false, read: false, languages: [], guest: [], last: "", asked: "es", remembered: false) == "es")
+  #expect(mentionInterfaceLanguage(resolving: true, signedIn: false, read: false, languages: [], guest: [], last: "ca-ES", asked: "es", remembered: true) == "ca-ES")
+}
+
+test("a signed-in reader's language is the account's, whatever language the page was served in") {
+  #expect(mentionInterfaceLanguage(resolving: false, signedIn: true, read: true, languages: ["fr-FR"], guest: [], last: none, asked: "es", remembered: true) == "fr-FR")
+  #expect(mentionInterfaceLanguage(resolving: false, signedIn: true, read: false, languages: [], guest: [], last: "fr-FR", asked: "es", remembered: true) == "fr-FR")
+  #expect(mentionInterfaceLanguage(resolving: false, signedIn: true, read: true, languages: [], guest: [], last: "fr-FR", asked: "es", remembered: true) == "")
 }

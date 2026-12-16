@@ -4,7 +4,7 @@ import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { extractBearerToken } from '@oxy.so/mcp';
 import { requestAccountLink, selectConnectionAccount } from '../services/mcpConnectionDirectory';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
-import { stripHandlePrefix } from '@mention/shared-types/handle';
+import { handleKey } from '@mention/shared-types/handle';
 import type { McpRequestContext, OxyAuthRequestWithMcp } from '../middleware/mcpAuth';
 import { logger } from '../../utils/logger';
 import { lookupOxyUsers } from '../../utils/oxyUserLookup';
@@ -207,7 +207,7 @@ async function resolveSwitchTarget(req: AuthRequest, res: Response): Promise<Swi
   const rawUserId = typeof req.body?.oxyUserId === 'string' ? req.body.oxyUserId : undefined;
 
   if (rawHandle) {
-    const username = stripHandlePrefix(rawHandle);
+    const username = handleKey(rawHandle);
     try {
       const profile = await getServiceOxyClient().users.byUsername(username, { cache: false });
       return { userId: profile.id, profile };

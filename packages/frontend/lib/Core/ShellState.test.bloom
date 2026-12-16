@@ -1,8 +1,14 @@
-// Home's strip of feeds folded away and back by its toolbar's mark (`ShellState.toggleFeedTabs`), for the session.
+// The shell's preferences on the device (`ShellState`, `ShellKeys`): Home's strip of feeds folded away by its toolbar's mark, Deck and
+// Deck as the home screen, each under its own key. A reload or a new launch reads them when the shell is made, so Home's first frame is
+// drawn as it was left; a tab opened before another changed one never writes it back, and another tab's change reaches this one.
 
 import Core
 
+/// The device as a first launch finds it.
+func freshDevice() { KeyValueStore(name: "mention.shell").clear() }
+
 test("the strip is shown until the mark is tapped, and each tap folds it away or brings it back") {
+  freshDevice()
   let shell = ShellState()
   #expect(!shell.feedTabsHidden)
   shell.toggleFeedTabs()
@@ -11,9 +17,69 @@ test("the strip is shown until the mark is tapped, and each tap folds it away or
   #expect(!shell.feedTabsHidden)
 }
 
-test("the choice is the session's: a new launch shows the strip") {
-  let before = ShellState()
-  before.toggleFeedTabs()
-  #expect(before.feedTabsHidden)
+test("first frame: a new launch is made with the strip as it was left, before anything is drawn") {
+  freshDevice()
+  ShellState().toggleFeedTabs()
+  // The shell a reload or a new launch makes: its value is there when it is made, read from its key, not loaded after.
+  let launched = ShellState()
+  #expect(launched.feedTabsHidden)
+  launched.toggleFeedTabs()
   #expect(!ShellState().feedTabsHidden)
+}
+
+test("a stale shell saving one preference never writes another back") {
+  freshDevice()
+  // Two tabs opened on the same device.
+  let stale = ShellState()
+  let other = ShellState()
+  // One turns Deck on; the other, which still read Deck off, folds the strip.
+  other.setDeck(true)
+  stale.toggleFeedTabs()
+  let launched = ShellState()
+  #expect(launched.deck)
+  #expect(launched.feedTabsHidden)
+  // And the other way round: the other tab, told of the fold (`onExternalChange`), brings the strip back, and Deck turned off in the
+  // stale tab keeps it so.
+  other.follow(ShellKeys.tabsHidden, "true")
+  other.toggleFeedTabs()
+  stale.setDeck(false)
+  let again = ShellState()
+  #expect(!again.deck)
+  #expect(!again.feedTabsHidden)
+}
+
+test("another tab's change reaches this one, taken as it came and never written back") {
+  freshDevice()
+  let shell = ShellState()
+  // What `KeyValueStore.onExternalChange` hands the shell when another tab writes a key.
+  shell.follow(ShellKeys.tabsHidden, "true")
+  #expect(shell.feedTabsHidden)
+  shell.follow(ShellKeys.deck(shell.viewer), "true")
+  #expect(shell.deck)
+  shell.follow(ShellKeys.tabsHidden, none)
+  #expect(!shell.feedTabsHidden)
+  // Followed, not written: the device still holds what the other tab wrote (nothing here).
+  #expect(KeyValueStore(name: "mention.shell").bool(ShellKeys.tabsHidden) == none)
+}
+
+test("the choice is the device's: another viewer signing in keeps the strip as it is") {
+  freshDevice()
+  let shell = ShellState()
+  shell.toggleFeedTabs()
+  _ = shell.activate("user:someone-else")
+  #expect(shell.feedTabsHidden)
+  #expect(ShellState().feedTabsHidden)
+  freshDevice()
+}
+
+test("the one record of before is read into the keys once") {
+  freshDevice()
+  let store = KeyValueStore(name: "mention.shell")
+  store.set("{\"modes\":{\"user:a\":true},\"viewer\":\"user:a\",\"homes\":{},\"unsynced\":{},\"tabsHidden\":true}", for: "record")
+  let shell = ShellState()
+  #expect(shell.viewer == "user:a")
+  #expect(shell.deck)
+  #expect(shell.feedTabsHidden)
+  #expect(store.string("record") == none)
+  freshDevice()
 }

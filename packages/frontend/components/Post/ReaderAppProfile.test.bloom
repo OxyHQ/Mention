@@ -1,0 +1,41 @@
+// The reader sees themselves as everyone sees them in Mention: their own posts, the sidebar and the composer draw the name and picture
+// they set for Mention (`OxyAccount.appProfile`), while the rows that open Oxy's own editors keep the Oxy account's (`accountProfile`),
+// so an edit of the Oxy account never starts from, or writes, Mention's override.
+
+import OxyClient
+import Post
+import Session
+
+func readerAccount() -> OxyUser? {
+  readUser(try! JSON.parse("{\"id\":\"me\",\"username\":\"nate\",\"avatar\":\"oxy-file\",\"name\":{\"displayName\":\"Nate\"}}"))
+}
+
+func mentionProfile(avatar: String, name: String) -> OxyAppProfile? {
+  readAppProfile(try! JSON.parse("{\"userId\":\"me\",\"profile\":{\"displayName\":\"\(name)\",\"avatar\":\"\(avatar)\"},\"version\":1}"))
+}
+
+test("the reader is drawn with their Mention profile; Oxy's editors with the Oxy account's") {
+  let shown = readerProfile(readerAccount(), shown: mentionProfile(avatar: "mention-file", name: "Nate on Mention"))
+  #expect(shown?.avatar == "https://cloud.oxy.so/mention-file?variant=thumb")
+  #expect(shown?.displayName == "Nate on Mention")
+  let base = readerProfile(readerAccount(), shown: none)
+  #expect(base?.avatar == "https://cloud.oxy.so/oxy-file?variant=thumb")
+  #expect(base?.displayName == "Nate")
+}
+
+test("after the Mention override is saved, the reader's own posts take it from the re-read app profile, with no reload") {
+  let read = ItemAuthor(id: "me", name: "Nate", handle: "nate", avatar: "https://cloud.oxy.so/oxy-file?variant=thumb")
+  let before = readerProfile(readerAccount(), shown: mentionProfile(avatar: "mention-file", name: "Nate"))
+  let after = readerProfile(readerAccount(), shown: mentionProfile(avatar: "mention-file-2", name: "Nate"))
+  let row = { (me: SessionProfile?) in
+    itemOwnAuthor(read, ownId: me?.id, name: me?.displayName, handle: me?.username, avatar: me?.avatar).avatar
+  }
+  #expect(row(before) == "https://cloud.oxy.so/mention-file?variant=thumb")
+  #expect(row(after) == "https://cloud.oxy.so/mention-file-2?variant=thumb")
+}
+
+test("another account's app profile is never the reader's, and an app with none draws the account") {
+  let other = readAppProfile(try! JSON.parse("{\"userId\":\"someone\",\"profile\":{\"avatar\":\"x\"},\"version\":1}"))
+  #expect(readerProfile(readerAccount(), shown: other)?.avatar == "https://cloud.oxy.so/oxy-file?variant=thumb")
+  #expect(readerProfile(none, shown: mentionProfile(avatar: "m", name: "N")) == none)
+}

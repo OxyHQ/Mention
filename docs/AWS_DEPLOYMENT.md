@@ -44,9 +44,9 @@ CI's `merge_group` trigger is inert until the merge-queue ruleset is enabled on
 
 `mention.org` (the Bloom web app in production, Worker `mention-web-production`) is released by
 `.github/workflows/deploy-web.yml` on a change of Mention's own, and by
-`.github/workflows/deploy-web-dependencies.yml` when the head of Bloom, oxy, Gemies, Allo or Clarity it builds with moves (checked
+`.github/workflows/deploy-web-dependencies.yml` when the locked compiler version or a dependency in oxy, Gemies, Allo or Clarity moves (checked
 every 15 minutes against the tag `deployed/web-deps`, which each release writes): a fix that lands only in one of them
-reaches mention.org within the quarter hour, through the same gates.
+can reach mention.org through the same release checks. Both the web and Android install the exact published Bloom release from `packages/frontend/toolchain/bun.lock`.
 
 `api.mention.org` is the primary API host: the web app and the native apps call it, and
 `api.mention.earth` is an alias of the same `mention` service until it is retired. mention.org is
@@ -57,24 +57,37 @@ mention.org. The plan and its order are in [mention-org-vacate-earth](./mention-
 
 The native apps ship outside AWS:
 
-| Surface                         | How it ships                                                                                                                                                                                                              | Workflow                                              |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play production track for every user at once, automatically after a push that touches the app or when Bloom/oxy/Allo/Gemies moved (daily cron), with a computed version | `.github/workflows/android-release.yml` (calls oxy's) |
+| Surface                         | How it ships                                                                                                                                                                                                                | Workflow                                              |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play production track for every user at once, automatically at most once a day with everything merged since the last release, or at once by hand, with a computed version | `.github/workflows/android-release.yml` (calls oxy's) |
 
 Its version is `bloom.json`'s `app.version` and `app.build`.
 
 ### Android releases (runbook)
 
-- **A release** goes to Play's production track, every user at once, with no staged rollout (owner decision, 2026-12-13). The
-  `plan` job releases only when the app's paths, or a repository the app reads beside Mention, changed since the last
-  `android-native-v*` tag, at that tag's patch plus one (or `bloom.json`'s version when someone set it higher). The GitHub
-  release `android-native-v<version>` records it; a failed run opens or updates the issue "Android release is failing".
+- **A release** goes to Play's production track, every user at once, with no staged rollout (owner decision, 2026-12-13), at
+  the last `android-native-v*` tag's patch plus one (or `bloom.json`'s version when someone set it higher). The GitHub release
+  `android-native-v<version>` records it; a failed run opens or updates the issue "Android release is failing".
+- **At most once a day** (owner decision, 2026-12-14). A push to `main` that touches the Android app (its Bloom sources,
+  `bloom.json`, the `toolchain` manifest and lockfile, the wire types it reads, `google-services.json`) releases only when the last release went out
+  24 hours ago or more and something the app is built from changed since then (the app, including its compiler, or oxy, Allo, Gemies or Clarity
+  on the paths it reads). Everything merged in the meantime goes out together with the first such push after the 24 hours; a
+  daily cron is the backstop for a quiet day. A backend-only or web-only change (`.web.bloom`, `public/`, docs) starts nothing.
+  A run that does not release ends green and says why, and from when the next one can go out (the run's summary, step "Whether,
+  at which version, with which notes").
+- **An urgent release**: GitHub → Mention → Actions → Android release → Run workflow, branch `main`, leave `native-track` on
+  `production`, `halt` unchecked and `promote-version-code` empty, optionally write the "What's new" in `notes-en` and `notes-es`, then Run workflow. It
+  releases at once, whatever the time and even with nothing new, and starts the 24 hours again. If it shows as cancelled
+  (another run was queued after it while a release was building), run it again.
 - **An emergency**: Actions → Android release → Run workflow with `halt` checked. It builds nothing and halts the newest
   production release: Play stops offering it to anyone who has not installed it; what is installed stays. If Play refuses the
   halt, the run says so: halt it in Play Console (Release → Production → Halt rollout). The fix is a new version (merge it;
   the next run releases it).
-- **By hand**: Run workflow with `native-track` `production` (the default) or `none` (build and archive on seldon, no upload).
-  Nothing publishes to a testing track (internal, closed or open testing), by hand or on its own.
+- **A build already on Play** (a beta upload, such as 2.3.3, versionCode 2003003): Run workflow with `promote-version-code`
+  set to the phone's versionCode. It builds nothing and releases it on production for everyone, with its "What's new", and the
+  TV's (that code plus 1,000,000,000) while the TV releases.
+- **Build only**: Run workflow with `native-track` `none` builds and archives on seldon, with no upload. Nothing publishes to a
+  testing track (internal, closed or open testing), by hand or on its own.
 - **The TV bundle** follows each phone release on the production track's TV form factor (`tv:production`), every user at
   once, while `ANDROID_TV_RELEASE` is `true`. If Play refuses it because the Android TV terms are not accepted, the TV job fails
   and says so (Play Console → Setup → Advanced settings → Form factors → Android TV: accept the terms); the phone's release
@@ -237,7 +250,7 @@ and what to measure.
 | `FEDERATION_DISCOVERY_ADMISSION`   | `enforce` | `off`, `shadow`     | Already enforcing. Lowering it copies more of accounts nobody follows.                                                                                                                            |
 | `FEDERATION_FOLLOWED_POLL_BACKOFF` | `shadow`  | `off`, `enforce`    | Delays reads of followed accounts whose posts arrive by push. A post push missed that the widened read no longer reaches is not imported.                                                         |
 | `FEDERATION_INBOUND_GATE`          | `shadow`  | `off`, `enforce`    | Dropped boosts and edits are acknowledged to the sender and are not delivered again.                                                                                                              |
-| `FEDERATION_IMPORT_QUALITY`        | `shadow`  | `off`, `enforce`    | Changes which screen drops a note, only while discovery admission is `enforce`. A dropped note is imported only if its page is read again.                                                        |
+| `FEDERATION_IMPORT_QUALITY`        | `enforce` | `off`, `shadow`     | Changes which screen drops a note, only while discovery admission is `enforce`. A dropped note is imported only if its page is read again.                                                        |
 | `FEDERATION_IMPORT_ADMISSION`      | `shadow`  | `off`, `enforce`    | Posts nobody asked for are dropped, and come in only if read again. A Bluesky mention kept as a link stays one.                                                                                   |
 | `FEDERATION_PROFILE_VIEW_POLICY`   | `shadow`  | `off`, `enforce`    | Signed-out views of remote profiles are served what is stored once the budget is spent. Nothing is removed.                                                                                       |
 | `FEDERATION_ORIGIN_TOTALS`         | `shadow`  | `off`, `enforce`    | Stores totals read from the origin. Rows already stored stay.                                                                                                                                     |
@@ -249,7 +262,7 @@ and what to measure.
 | `QUALITY_STORE`                    | `off`     | `shadow`, `enforce` | `shadow` and `enforce` write quality rows, which stay.                                                                                                                                            |
 | `QUALITY_ACCOUNT_REVIEW`           | `true`    | `false`             | Only acts while `QUALITY_STORE` is not `off`.                                                                                                                                                     |
 | `QUALITY_SIGNALS`                  | `off`     | `shadow`, `enforce` | Little to consult unless `QUALITY_STORE` has been writing. `enforce` changes what is recommended and ranked and what the discovery backfill keeps; a post it dropped comes in only if read again. |
-| `QUALITY_FEEDBACK`                 | `off`     | `shadow`, `enforce` | The app offers the button only under `enforce`. Taps already kept stay, and a rollback stops applying them.                                                                                       |
+| `QUALITY_FEEDBACK`                 | `enforce` | `off`, `shadow`     | The app offers the button only under `enforce`. Taps already kept stay, and a rollback stops applying them.                                                                                       |
 | `QUEUE_ADMISSION_MODE`             | `shadow`  | `off`, `enforce`    | `enforce` refuses work when a queue is full. Needs production measurements first ([federation behaviours](./federation-behaviors.md#what-the-queues-hold)).                                       |
 
 `FEDERATION_FOLLOW_SYNC_OVERRIDE` (letting one tick the follow sync's circuit breaker

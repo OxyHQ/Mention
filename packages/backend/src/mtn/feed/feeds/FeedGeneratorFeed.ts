@@ -89,6 +89,7 @@ export class FeedGeneratorFeed implements FeedAPI {
         viewerId: context.currentUserId,
         oxyClient: context.oxyClient,
         safetyRequester: context.safetyRequester,
+        catalogReader: context.catalogReader,
         maxDepth: HYDRATE_MAX_DEPTH,
         includeLinkMetadata: true,
         viewerGraph: this.viewerGraph(context),
@@ -141,7 +142,7 @@ export class FeedGeneratorFeed implements FeedAPI {
     if (uris.length === 0) return [];
 
     // A post stored through Bridgy Fed first is the same post: matched by key.
-    const stored = await findPostsByFederatedObjects(uris);
+    const stored = await findPostsByFederatedObjects(uris, 'match');
     const ids = [...new Set([...stored.values()].map((post) => post.id))];
     if (ids.length === 0) return [];
     const db = getDb();

@@ -75,6 +75,7 @@ import {
 } from '../services/posts/access/postGates';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { config } from '../config';
+import { bodyHasLinks, whenEthosNegative } from '../middleware/ethosLimits';
 import {
   laneWriteRateLimiter,
   lessLikeThisRateLimiter,
@@ -83,6 +84,8 @@ import {
   postDocumentsRateLimiter,
   postViewRateLimiter,
   postWriteRateLimiter,
+  negativeEthosPostWriteRateLimiter,
+  negativeEthosLinkRateLimiter,
   translationRateLimiter,
 } from '../middleware/security';
 import { getPostDocuments, resolveLinkPreviews } from '../controllers/posts/linkDocuments';
@@ -113,7 +116,14 @@ const translationRateLimiters = config.runtime.isProduction ? [translationRateLi
  * composing normally never comes close, and a long thread still fits — because it
  * exists to stop a loop, not to police enthusiasm.
  */
-const postWriteRateLimiters = config.runtime.isProduction ? [postWriteRateLimiter] : [];
+// The tighter limits of a negative-Ethos account ride on the same routes and apply to no one else.
+const postWriteRateLimiters = config.runtime.isProduction
+  ? [
+      postWriteRateLimiter,
+      whenEthosNegative(negativeEthosPostWriteRateLimiter),
+      whenEthosNegative(negativeEthosLinkRateLimiter, bodyHasLinks),
+    ]
+  : [];
 
 /** `PATCH /:id/lane` is a LANE write; see the mount below for why not a post one. */
 const laneWriteRateLimiters = config.runtime.isProduction ? [laneWriteRateLimiter] : [];

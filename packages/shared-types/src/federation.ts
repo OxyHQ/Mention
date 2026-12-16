@@ -90,12 +90,7 @@ export type FederationBlockSeverity = 'suspend';
  * which is the point: it gets reviewed.
  */
 export type FederationBlockCategory =
-  | 'child_safety'
-  | 'hate_speech'
-  | 'harassment'
-  | 'spam'
-  | 'malware'
-  | 'unmoderated';
+  'child_safety' | 'hate_speech' | 'harassment' | 'spam' | 'malware' | 'unmoderated';
 
 /**
  * One published moderation decision, as served to anyone who asks.

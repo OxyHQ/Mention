@@ -50,12 +50,12 @@ test("the language offered first is the locale's closest") {
   #expect(composeLanguage("xx").nativeName == "xx")
 }
 
-test("Post as offers the accounts the author operates, never themselves or a community") {
+test("Post as offers the accounts the author operates, never themselves, a community or a channel") {
   let payload = JSON.parse(
-    "{\"accounts\":[{\"accountId\":\"me\",\"kind\":\"personal\",\"account\":{\"username\":\"nate\"}},{\"accountId\":\"c1\",\"kind\":\"channel\",\"relationship\":\"owner\",\"account\":{\"username\":\"news\",\"name\":{\"displayName\":\"News\"}}},{\"accountId\":\"g1\",\"kind\":\"community\",\"account\":{\"username\":\"grp\"}}]}",
+    "{\"accounts\":[{\"accountId\":\"me\",\"kind\":\"personal\",\"account\":{\"username\":\"nate\"}},{\"accountId\":\"c1\",\"kind\":\"channel\",\"relationship\":\"owner\",\"account\":{\"username\":\"news\",\"name\":{\"displayName\":\"News\"}}},{\"accountId\":\"g1\",\"kind\":\"community\",\"account\":{\"username\":\"grp\"}},{\"accountId\":\"o1\",\"kind\":\"organization\",\"relationship\":\"owner\",\"account\":{\"username\":\"oxy\",\"name\":{\"displayName\":\"Oxy\"}}}]}",
   )
   let accounts = composeAccounts(payload, me: "me")
-  #expect(accounts.map { $0.id } == ["c1"])
-  #expect(accounts[0].name == "News")
+  #expect(accounts.map { $0.id } == ["o1"])
+  #expect(accounts[0].name == "Oxy")
   #expect(accounts[0].owner)
 }

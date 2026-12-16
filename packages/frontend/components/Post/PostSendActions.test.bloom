@@ -1,0 +1,46 @@
+// What the share sheet offers under a post: the actions that create content (Add to your story, Post to Mention) are there for an
+// account that may post and gone for one that may not (`EthosStanding`); Copy link and Share stay.
+
+import MentionTypes
+import Post
+import Session
+
+func sendActionsPost() -> HydratedPost {
+  let state = "\"isOwner\": false, \"isCollaborator\": false, \"isLiked\": false, \"isReposted\": false, \"isSaved\": false"
+  return try! JSON.decode(
+    HydratedPost.self,
+    from: """
+    {"id": "orig", "content": {"text": "hello"}, "attachments": {}, "authors": [],
+    "user": {"id": "u1", "username": "faircoin", "name": {}, "kind": "personal"},
+    "engagement": {"likes": 0, "reposts": 0, "replies": 0, "saves": 0, "quotes": 0},
+    "viewerState": {\(state)}, "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
+    "metadata": {"visibility": "public", "createdAt": "2026-12-12T12:32:00.000Z", "updatedAt": "2026-12-12T12:32:00.000Z"}}
+    """,
+  )
+}
+
+/// The ids of the sheet's actions once the standing the server gave has been read.
+@MainActor
+func sendActionIds(standing: String) async -> [String] {
+  let store = EthosStanding.shared
+  store.send = { try JSON.parse(standing) }
+  await store.load()
+  let ids = postSendActions(sendActionsPost(), close: {}).map { $0.id }
+  store.send = none
+  return ids
+}
+
+test("an account that may not post is offered neither a story nor a post from the share sheet, and still the link and the system's share") {
+  let closed = await sendActionIds(standing: "{\"scoringEnabled\":true,\"canPost\":false}")
+  #expect(!closed.contains("story"))
+  #expect(!closed.contains("post"))
+  #expect(closed.contains("copy"))
+}
+
+test("an account that may post keeps them, and so does everyone while scoring is off") {
+  let open = await sendActionIds(standing: "{\"scoringEnabled\":true,\"canPost\":true}")
+  #expect(open.contains("post"))
+  let off = await sendActionIds(standing: "{\"scoringEnabled\":false,\"canPost\":false}")
+  #expect(off.contains("post"))
+  #expect(off == open)
+}

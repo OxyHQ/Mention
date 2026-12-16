@@ -75,12 +75,19 @@ import { getRuntimeOxyClient } from '../../runtime/oxyClient';
 import type { OxyClient } from '../../utils/privacyHelpers';
 import { createScopedOxyClient } from '../../utils/oxyHelpers';
 import { safetyRequesterFor } from '../../utils/safetyRequester';
-import { findActorsByUris } from '../../db/federation/actorRepository';
-import { distinctRemoteActorUris } from '../../db/federation/followRepository';
+import { catalogReader } from '../../services/watch/filmCatalog';
+import {
+  acceptedOutboundAuthors,
+  distinctRemoteActorUris,
+} from '../../db/federation/followRepository';
 import { feedSeenPostsService } from '../../services/feed/FeedSeenPostsService';
 import { publicPageIds, rememberPublicPage } from '../feed/recommendation/pageOverlap';
 import { anonFeedCache, type AnonFeedEntry } from '../../services/feed/anonFeedCache';
-import { anonFreshMsFor, anonKeepSecondsFor } from '../../services/feed/anonFeedFreshness';
+import {
+  anonFreshMsFor,
+  anonKeepSecondsFor,
+  isCatalogueTopicHead,
+} from '../../services/feed/anonFeedFreshness';
 import { hasUnresolvedAuthor } from '../../services/feed/revalidateAnonymousFeed';
 import {
   captureHydrationRevisions,
@@ -175,28 +182,18 @@ const MAX_MUTUAL_IDS = 5000;
  */
 async function getFederatedMutualIds(
   localUserId: string,
-  acceptedOutboundUris?: Promise<string[]>,
+  authors = acceptedOutboundAuthors(localUserId),
 ): Promise<string[]> {
   const [outbound, inbound] = await Promise.all([
-    // Shared with the feed context's follow-graph merge when the caller has that
-    // read in flight already — the outbound half of this pair was byte-identical
-    // to it on every authenticated request.
-    acceptedOutboundUris ??
-      distinctRemoteActorUris({ localUserId, direction: 'outbound', statuses: ['accepted'] }),
+    authors,
     distinctRemoteActorUris({ localUserId, direction: 'inbound', statuses: ['accepted'] }),
   ]);
-  const outboundSet = new Set(outbound);
-  const mutualUris = inbound.filter((uri) => outboundSet.has(uri));
-  if (mutualUris.length === 0) return [];
-
-  // `{ oxyUserId: { $ne: null } }` is dropped rather than translated — the
-  // filter below already discards an unlinked actor, and `<> null` in SQL is
-  // NULL, which `WHERE` treats as no match, so the literal translation would
-  // have made every viewer's Mutuals feed empty.
-  const actors = await findActorsByUris(mutualUris);
-  return actors
-    .map((actor) => actor.oxyUserId)
-    .filter((id): id is string => typeof id === 'string' && id.length > 0);
+  const ids: string[] = [];
+  for (const uri of inbound) {
+    const id = outbound.get(uri);
+    if (id) ids.push(id);
+  }
+  return ids;
 }
 
 /**
@@ -209,7 +206,7 @@ async function getFederatedMutualIds(
  * viewer from the credential, and the process-wide service client has none, so
  * it is always answered `[]`.
  *
- * `acceptedOutboundFollowUris` is the caller's already-in-flight read of the
+ * `outboundAuthors` is the caller's already-in-flight read of the
  * viewer's accepted outbound federated follows, forwarded to
  * {@link getFederatedMutualIds} so the intersection reuses it instead of
  * re-issuing it.
@@ -217,14 +214,14 @@ async function getFederatedMutualIds(
 async function computeMutualIds(
   currentUserId: string,
   oxyClient: OxyClient | undefined,
-  acceptedOutboundFollowUris?: Promise<string[]>,
+  outboundAuthors?: Promise<ReadonlyMap<string, string>>,
 ): Promise<string[]> {
   // The two sources are independent, so neither waits for the other.
   const [oxyMutualIds, federatedMutualIds] = await Promise.all([
     oxyClient
       ? oxyClient.follows.mutualIds({ limit: MAX_MUTUAL_IDS }).then((ids) => ids.filter(Boolean))
       : Promise.reject(new Error('No viewer-scoped Oxy client for the mutual-follow read')),
-    getFederatedMutualIds(currentUserId, acceptedOutboundFollowUris),
+    getFederatedMutualIds(currentUserId, outboundAuthors),
   ]);
 
   return Array.from(new Set([...oxyMutualIds, ...federatedMutualIds])).slice(0, MAX_MUTUAL_IDS);
@@ -293,9 +290,16 @@ const ANON_FEED_CACHE_NAMESPACE = 'mtn:quote-v2:locale-v1';
  * continuation: that cursor's session is bound to those rules and would answer
  * 410. Fail-soft, since a live build is the ordinary answer.
  */
-async function readPreviousRulesPage(key: string, requestLanguages: RequestLanguages) {
+async function readPreviousRulesPage(
+  key: string,
+  requestLanguages: RequestLanguages,
+  country: string | null,
+) {
   try {
-    return await anonFeedCache.readStale(key, requestLanguages, { withoutContinuation: true });
+    return await anonFeedCache.readStale(key, requestLanguages, {
+      withoutContinuation: true,
+      country,
+    });
   } catch (error) {
     logger.warn('[MtnFeedController] Previous anonymous page unreadable', error);
     return null;
@@ -420,6 +424,7 @@ class MtnFeedController {
     // True once a stale anonymous page has been sent: the rest of the handler is
     // then a background refresh of the cache and must not answer a second time.
     let servedStale = false;
+    let servedTopicPosts = false;
     const reply = (status: number, body: Record<string, unknown>) => {
       if (!res.headersSent) res.status(status).json(body);
     };
@@ -482,6 +487,8 @@ class MtnFeedController {
       // has to name the languages the page was actually built for.
       const requestLanguages = requestLanguageCandidates(req);
       const requestLanguageTags = languageLadder(requestLanguages);
+      // The reader's proven country: a shared anonymous page is re-checked against it on every read.
+      const readerCountryCode = catalogReader(req).country;
 
       // Anonymous feeds are shared across logged-out viewers (no per-user
       // following/blocked/muted/seen state — see loadViewerFeedContext), so the
@@ -523,6 +530,7 @@ class MtnFeedController {
           anonCacheKey,
           requestLanguages,
           anonFreshMsFor(descriptor),
+          readerCountryCode,
         );
         if (cached?.freshness === 'fresh') {
           res.json({ success: true, data: cached.page });
@@ -537,11 +545,16 @@ class MtnFeedController {
           ? undefined
           : previousRecommendationCacheNamespace(descriptor, anonNamespace);
         if (!stale && previousNamespace) {
-          stale = await readPreviousRulesPage(anonKeyIn(previousNamespace), requestLanguages);
+          stale = await readPreviousRulesPage(
+            anonKeyIn(previousNamespace),
+            requestLanguages,
+            readerCountryCode,
+          );
         }
         if (stale) {
           res.json({ success: true, data: stale });
           servedStale = true;
+          servedTopicPosts = isCatalogueTopicHead(descriptor, cursor) && stale.items.length > 0;
         }
         const build = anonFeedCache.claimBuild(anonCacheKey);
         if (build.role === 'join' && servedStale) {
@@ -552,7 +565,7 @@ class MtnFeedController {
           if (shared) {
             res.json({
               success: true,
-              data: await revalidateAnonymousFeed(shared, requestLanguages),
+              data: await revalidateAnonymousFeed(shared, requestLanguages, readerCountryCode),
             });
             return;
           }
@@ -601,33 +614,15 @@ class MtnFeedController {
       // A profile's tab never applies them (`isProfileTabFeed`), so it reads none.
       const muteWordsPromise = profileTab ? Promise.resolve([]) : loadMuteWords(currentUserId);
 
-      // The viewer's accepted OUTBOUND federated follows, read ONCE and handed to
-      // both consumers as the same pending read: the feed context merges it into
-      // `followingIds`, and the mutual-id intersection needs the identical set.
-      // Measured, this statement ran three times per authenticated For You request
-      // and two of the three were byte-identical.
-      //
-      // Started here (not awaited) so both consumers still run in parallel — an
-      // await at this point would trade a statement for a serial round trip. It
-      // soft-fails to `[]` HERE rather than in each consumer, which is what makes
-      // sharing safe: a shared promise must never reject, or whichever consumer
-      // has not reached its `await` yet has no handler attached. Both consumers
-      // already treat an empty set as "no federated follows".
-      const acceptedOutboundFollowUris = currentUserId
-        ? distinctRemoteActorUris({
-            localUserId: currentUserId,
-            direction: 'outbound',
-            statuses: ['accepted'],
-          }).catch((error): string[] => {
-            logger.warn('[MtnFeedController] Failed to load federated following', error);
-            return [];
-          })
-        : undefined;
+      // Start one projected read for both consumers. Attach a handler immediately
+      // while the context awaits Oxy. A required Mutuals read still sees errors.
+      const outboundAuthors = currentUserId ? acceptedOutboundAuthors(currentUserId) : undefined;
+      void outboundAuthors?.catch(() => undefined);
 
       const contextRead = loadViewerFeedContext(
         currentUserId,
         feedOxyClient,
-        acceptedOutboundFollowUris,
+        outboundAuthors,
         requestLanguages,
         {
           activitySubscriptions: feedSource === 'for_you',
@@ -678,11 +673,7 @@ class MtnFeedController {
         definitionRead.then(async ({ social }) => {
           if (!currentUserId || !social.readMutuals) return null;
           try {
-            return await computeMutualIds(
-              currentUserId,
-              requestOxyClient,
-              acceptedOutboundFollowUris,
-            );
+            return await computeMutualIds(currentUserId, requestOxyClient, outboundAuthors);
           } catch (error) {
             if (social.mutualsRequired) throw graphUnavailable(error);
             logger.warn('[MtnFeedController] Failed to load mutual ids', error);
@@ -707,6 +698,7 @@ class MtnFeedController {
       context.rendersBoostAmount = queryString(req.query[BOOST_AMOUNT_PARAM]) === '1';
       context.privacyOxyClient = requestOxyClient;
       context.safetyRequester = safetyRequesterFor(req);
+      context.catalogReader = catalogReader(req);
       context.seenPostIdsPrefetch = seenPostIdsPrefetch;
       // Thread the privacy lists this request already paid for into hydration,
       // which otherwise re-asks Oxy for both on every hydration call the page
@@ -929,7 +921,11 @@ class MtnFeedController {
       // resort, unless a clean one is already kept. While Oxy was unwell most
       // builds came out like this, nothing was ever kept, and every anonymous
       // reader waited for a build of their own.
-      if (anonCacheKey && !response.pending && !crawlerEmptyProfile) {
+      // A cold scan returning no hits must not erase a usable, reauthorized
+      // topic page. Leave its original expiry alone. A later refresh may
+      // recover and the next read will check edits and removals again.
+      const emptyTopicRefresh = servedTopicPosts && response.items.length === 0;
+      if (anonCacheKey && !response.pending && !crawlerEmptyProfile && !emptyTopicRefresh) {
         const entry: AnonFeedEntry = {
           page: response,
           revisions: hydrationRevisions?.revisions ?? {},
@@ -943,7 +939,7 @@ class MtnFeedController {
         anonFeedCache
           .write(anonCacheKey, entry, {
             degraded,
-            keepSeconds: anonKeepSecondsFor(descriptor, cursor),
+            keepSeconds: anonKeepSecondsFor(descriptor, cursor, response.items.length),
           })
           .catch((error) => {
             logger.warn('[MtnFeedController] Anonymous feed cache write failed', error);

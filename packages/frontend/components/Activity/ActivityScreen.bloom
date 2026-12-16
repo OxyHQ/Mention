@@ -332,6 +332,9 @@ struct ActivityInbox: View {
       { onDismiss: { accepting = none } },
     )
     .task(id: viewer()) { await reload() }
+    // Activity in front again (its tab chosen again, Back to it, the app back in front while it is shown): what arrived while the
+    // reader was elsewhere is read, under the rows already shown. Its first appearance is the `.task`'s.
+    .onScreenFocus(initial: false) { Task { await reload() } }
   }
 }
 

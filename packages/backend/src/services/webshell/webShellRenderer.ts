@@ -65,6 +65,11 @@ export interface OgData {
    * card loads it eagerly (`frontend/lib/lcpImage.ts`).
    */
   lcpImage?: string;
+  /**
+   * The image the dark scheme paints in `lcpImage`'s place (a profile with a dark banner): then each is
+   * preloaded only where its scheme applies, and `lcpImage` alone is the light scheme's.
+   */
+  lcpImageDark?: string;
   /** A public, ungated post's first frame (`prerender.ts`), shown before the app runs. */
   prerender?: PrerenderPost;
   /** A video page's playable file, as `og:video` (`videoPage.ts`). */
@@ -80,8 +85,14 @@ export interface OgData {
 
 /** The `<link rel=preload>` for a page's LCP image, or nothing. */
 export function lcpPreloadHtml(og: OgData | null): string {
-  if (!og?.lcpImage || !/^https?:\/\//i.test(og.lcpImage)) return '';
-  return `<link rel="preload" as="image" href="${escapeHtml(og.lcpImage)}" fetchpriority="high" data-mention-lcp>`;
+  const isUrl = (url: string | undefined): url is string => !!url && /^https?:\/\//i.test(url);
+  const light = isUrl(og?.lcpImage) ? og.lcpImage : undefined;
+  const dark = isUrl(og?.lcpImageDark) ? og.lcpImageDark : undefined;
+  const preload = (href: string, scheme?: 'light' | 'dark') =>
+    `<link rel="preload" as="image" href="${escapeHtml(href)}"${scheme ? ` media="(prefers-color-scheme: ${scheme})"` : ''} fetchpriority="high" data-mention-lcp>`;
+  // Two images: each is preloaded where its scheme applies, so a reader never fetches the one they will not see.
+  if (dark) return (light ? preload(light, 'light') : '') + preload(dark, 'dark');
+  return light ? preload(light) : '';
 }
 
 /** Canonical web origin used for `og:url` (the apex the SPA is served from). */
@@ -142,16 +153,17 @@ export function mapHomepageOg(language?: unknown): OgData {
   };
 }
 
-/** `/channels`: Allo's channels, which the server does not list, so it is not indexed. */
-export function mapChannelsOg(): OgData {
-  const name = config.deployment?.branding.name ?? 'Mention';
-  return {
-    title: `Channels on ${name}`,
-    description: `Browse channels on ${name}, the social network connected to the Fediverse and Bluesky.`,
-    url: `${WEB_ORIGIN}/channels`,
-    type: 'website',
-    robots: 'noindex,follow',
-  };
+/**
+ * The interface language a page was explicitly asked for with `?hl=` (`/?hl=es`, `/@oxy?hl=ca`, `/explore?hl=en`): one of the languages
+ * Mention's homepage is served in (`HOME_PAGE_VARIANTS`, the same resolution `mapHomepageOg` uses), on any page it answers, and only
+ * when the address names it; none for any other value, or on another deployment. It travels as the document origin's `interfaceLang`
+ * (Bloom's `data-bloom-ui-lang`, `Browser.interfaceLanguage`), never as the document's `lang`: that is the page's content's language
+ * (a Spanish post's page, an English profile's), and a localized interface does not change what the content is written in. The page's
+ * canonical, robots and alternates are untouched, so a localized copy of a profile or a post is not a page of its own to a search engine.
+ */
+export function requestedInterfaceLanguage(language: unknown): string | undefined {
+  if (!isMentionOrigin(WEB_ORIGIN)) return undefined;
+  return HOME_PAGE_VARIANTS.find((variant) => variant.lang === language)?.lang;
 }
 
 /**
@@ -267,7 +279,7 @@ export interface OxyProfileData {
 }
 
 /**
- * Where a profile canonically lives on the web: `/@<handle>`, for every account.
+ * Where a profile canonically lives on the web: `/@<handle>`, lowercase, for every account.
  * A profile's layout (`ProfileLayout`: a person's page or a publication's)
  * chooses the page, never the URL; the retired `/c/<handle>` family redirects
  * here.
@@ -277,7 +289,7 @@ export interface OxyProfileData {
  * that is wrong.
  */
 export function canonicalProfilePath(profile: Pick<OxyProfileData, 'username'>): string {
-  return `/@${handlePathSegment(profile.username ?? '')}`;
+  return `/@${handlePathSegment((profile.username ?? '').toLowerCase())}`;
 }
 
 /**
@@ -604,12 +616,7 @@ export function homeCrumb(): Crumb {
 
 /** The schema.org actions an `InteractionCounter` here counts. */
 export type InteractionAction =
-  | 'FollowAction'
-  | 'WriteAction'
-  | 'LikeAction'
-  | 'ShareAction'
-  | 'CommentAction'
-  | 'WatchAction';
+  'FollowAction' | 'WriteAction' | 'LikeAction' | 'ShareAction' | 'CommentAction' | 'WatchAction';
 
 /**
  * A schema.org `InteractionCounter` for one action type, or nothing when the
@@ -649,7 +656,7 @@ export function mapProfileOg(
 ): OgData | null {
   if (!data?.username) return null;
 
-  const username = data.username;
+  const username = data.username.toLowerCase();
   const displayName = data.name?.displayName?.trim();
   const avatar = data.avatar;
   const url = `${WEB_ORIGIN}${canonicalProfilePath(data)}`;

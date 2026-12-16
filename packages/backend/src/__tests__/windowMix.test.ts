@@ -1,7 +1,9 @@
+import type { CandidatePost } from '../mtn/feed/engine/types';
 import { expect, it } from 'bun:test';
 import {
   spaceSocialPage,
   mixWindow,
+  mixKey,
   originOf,
   type MixKey,
 } from '../mtn/feed/recommendation/windowMix';
@@ -69,4 +71,48 @@ it('breaks a repeated topic across pages even when the last four items look vari
   ].map((topic) => ({ topic }));
   const next = [{ topic: 'science' }, { topic: 'technology' }];
   expect(mix(next, previous)).toEqual([next[1], next[0]]);
+});
+
+it('spaces coverage of the same event across accounts and page boundaries without storing text', () => {
+  const key = (author: string, text: string) =>
+    mixKey({ oxyUserId: author, _recommendationText: text } as CandidatePost, false);
+  const a = key('one', 'Hoy en Puerto Blanco se anuncia el nuevo parque');
+  const b = key('two', 'Se inaugura el parque de Puerto Blanco');
+  const c = key('three', 'Noticias desde Monte Verde');
+  expect(a.story).toBeTruthy();
+  expect(a.story).toEqual(b.story);
+  expect(JSON.stringify(a).toLowerCase()).not.toContain('puerto');
+  expect(mix([a, b, c])).toEqual([a, c, b]);
+  expect(mix([b, c], [a])).toEqual([c, b]);
+  expect(mix([a, b])).toEqual([a, b]);
+});
+
+it('gives other voices a turn after two appearances even across pages', () => {
+  const post = (author: string): MixKey => ({ author, source: 'federated' });
+  const recent = ['a', 'b', 'a', 'b'].map(post);
+  const items = ['a', 'b', 'c', 'd'].map(post);
+  const result = mix(items, recent);
+  expect(result.slice(0, 2)).toEqual(items.slice(2));
+  expect(result.slice(2)).toEqual(items.slice(0, 2));
+  expect(mix(items.slice(0, 2), recent)).toEqual(items.slice(0, 2));
+});
+
+it('rotates interleaved sources and topics beyond eight positions while keeping every post', () => {
+  const post = (author: string, topic?: string): MixKey => ({ author, topic, source: 'bluesky' });
+  const recent = [
+    post('a', 'politics'),
+    post('b'),
+    post('c', 'politics'),
+    post('d'),
+    post('e'),
+    post('a'),
+    post('f', 'politics'),
+    post('d'),
+    post('b'),
+  ];
+  const next = [post('a'), post('c', 'politics'), post('d'), post('g'), post('h', 'science')];
+  const ordered = mix(next, recent);
+  expect(ordered.slice(0, 2)).toEqual(next.slice(3));
+  expect(ordered).toHaveLength(next.length);
+  expect(new Set(ordered)).toEqual(new Set(next));
 });

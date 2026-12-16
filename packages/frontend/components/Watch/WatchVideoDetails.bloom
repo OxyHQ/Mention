@@ -215,6 +215,12 @@ public struct WatchVideoDetails: View {
           // YouTube's Save: Watch later and the reader's playlists (the post's bookmark stays its menu's Save).
           .onPress { if postRequireSession() { showSave = true } }
         }
+        if session.signedIn, let reader = session.accountId, let source = watchVideoSource(post, index: mediaIndex) {
+          if !watchWarned(post) || state.isRevealed(post.id) {
+            WatchDownload(path: watchDownloadPath(post.id, source.mediaIndex), reader: reader)
+            .id("download:\(reader):\(post.id):\(source.mediaIndex)")
+          }
+        }
         // The post's menu (PostItem's ⋯), centred in its island: a menu's trigger keeps to the top of what holds it, so a stack of its
         // own height holds it, the island centring the stack; 4 more a side make it the glyph segment's 44.
         ButtonGroup {

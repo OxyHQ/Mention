@@ -116,7 +116,7 @@ public struct WelcomeScreen: View {
 
   /// The steps for this profile, once the account is read.
   func plan() {
-    let missing = welcomeMissingProfile(avatar: session.profile?.avatar, displayName: session.profile?.displayName, bio: session.account.user?.bio)
+    let missing = welcomeMissingProfile(avatar: session.accountProfile?.avatar, displayName: session.accountProfile?.displayName, bio: session.account.user?.bio)
     steps = welcomeSteps(profileMissing: session.signedIn && !missing.isEmpty, customize: customize)
   }
 
@@ -364,7 +364,9 @@ public struct WelcomeScreen: View {
       } else {
         flow()
         .documentTitle(title())
-        .replacesBottomBar()
+        // A page of its own (not the wide window's panel): full screen, its own bar in the toolbar's place, and the shell's footer
+        // (the sign-in invitation) steps aside.
+        .bottomToolbar(.hidden)
       }
     }
     // A burst of successful selections triggers one read, after the last save.
@@ -373,9 +375,6 @@ public struct WelcomeScreen: View {
       do { try await sleep(for: .milliseconds(400)) } catch { return }
       ScreenReselect.shared.fire("index")
     }
-    .task(id: session.accountId ?? "") {
-      plan()
-      if !preview { await choices.load() }
-    }
+    .task(id: session.accountId ?? "") { plan() }
   }
 }

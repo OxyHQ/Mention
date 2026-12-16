@@ -1,4 +1,6 @@
-import { varietyTopic } from '../../../services/moderation/contentClassification/topicHierarchy';
+import { createHash } from 'node:crypto';
+import { recommendationStory } from './policy';
+import { recommendationTopic } from './interests';
 import type { CandidatePost } from '../engine/types';
 
 // Coarse provenance only. A permalink describes the transport of a post,
@@ -46,20 +48,25 @@ export interface MixKey {
   author?: string;
   source?: ReturnType<typeof originOf>;
   topic?: string;
+  story?: string;
   reply?: boolean;
 }
 
-export function mixKey(post: CandidatePost): MixKey {
-  const tags = post._recommendationTopics ?? post.postClassification?.topics;
+export function mixKey(post: CandidatePost, exempt: boolean): MixKey {
+  const story = exempt ? undefined : recommendationStory(post);
   return {
+    // The short session history needs equality only, never a snippet of the post.
+    story: story ? createHash('sha256').update(story).digest('hex').slice(0, 16) : undefined,
     author: post.oxyUserId ?? undefined,
     source: originOf(post),
-    topic: varietyTopic(tags),
+    topic: recommendationTopic(post, exempt),
     reply: post.isReply,
   };
 }
 
-export const MIX_HISTORY = 8;
+// Keep a dozen positions so interleaved stories still count when their
+// first occurrence has already scrolled beyond the last eight posts.
+export const MIX_HISTORY = 12;
 
 /**
  * Stable, bounded lookahead. Prefer a different author, then interrupt a run
@@ -86,7 +93,9 @@ export function mixWindow<T>(
   };
   for (let i = 0; i < Math.min(limit, out.length); i++) {
     const topicCounts = new Map<string, number>();
+    const authorCounts = new Map<string, number>();
     for (const item of recent) {
+      if (item.author) authorCounts.set(item.author, (authorCounts.get(item.author) ?? 0) + 1);
       if (item.topic) topicCounts.set(item.topic, (topicCounts.get(item.topic) ?? 0) + 1);
     }
     const lastFour = recent.slice(-4);
@@ -108,6 +117,13 @@ export function mixWindow<T>(
           lastFour.filter((k) => k.topic === current.topic).length >= 2)
       )
         penalty += 4;
+      // A-B-A-B is a run too. Prefer a new voice over a third appearance
+      // when mixing recommendations, never in the social author-only path.
+      if (current.source && current.author && (authorCounts.get(current.author) ?? 0) >= 2)
+        penalty += 3;
+      // Spread different accounts covering one event even when their
+      // wording and assigned topics differ. Keep the author gap stronger.
+      if (current.story && lastFour.some((k) => k.story === current.story)) penalty += 3;
       if (current.reply && recent.at(-1)?.reply) penalty += 2;
       if (current.source && lastFour.filter((k) => k.source === current.source).length >= 3)
         penalty += 1;

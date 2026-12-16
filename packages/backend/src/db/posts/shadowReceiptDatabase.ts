@@ -1,5 +1,6 @@
 import { createDatabase } from '@oxy.so/db';
 import { config } from '../../config';
+import { resolveDatabaseUrl } from '../databaseUrl';
 import type { Database } from '../postgres';
 import * as schema from '../schema';
 
@@ -28,11 +29,13 @@ export async function withShadowReceiptDatabase<T>(
     throw new Error('Receipt maintenance deadline expired');
   const timer = new AbortController();
   const signal = externalSignal ? AbortSignal.any([externalSignal, timer.signal]) : timer.signal;
+  const database = resolveDatabaseUrl(databaseUrl);
   const { db, client } = createDatabase({
-    databaseUrl,
+    databaseUrl: database.url,
     schema,
     statementTimeoutMs: remaining,
     client: {
+      ...database.options,
       max: 1,
       idle_timeout: 0,
       max_lifetime: 0,

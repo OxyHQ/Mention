@@ -1,0 +1,225 @@
+// The words of the moderation decision screen: what a statement's fields say, in the reader's language (`moderation.appeal.*`).
+
+/// What was done (`restrictionType`).
+public func appealRestrictionLabel(_ type: String) -> String {
+  switch type {
+  case "content_removed":
+    return String(localized: "moderation.appeal.restriction.content_removed", defaultValue: "Content removed")
+  case "content_disabled":
+    return String(localized: "moderation.appeal.restriction.content_disabled", defaultValue: "Content disabled")
+  case "content_demoted":
+    return String(localized: "moderation.appeal.restriction.content_demoted", defaultValue: "Content shown less often")
+  case "content_geo_restricted":
+    return String(localized: "moderation.appeal.restriction.content_geo_restricted", defaultValue: "Content hidden in some countries")
+  case "account_limited":
+    return String(localized: "moderation.appeal.restriction.account_limited", defaultValue: "Account limited")
+  case "account_suspended":
+    return String(localized: "moderation.appeal.restriction.account_suspended", defaultValue: "Account suspended")
+  case "account_terminated":
+    return String(localized: "moderation.appeal.restriction.account_terminated", defaultValue: "Account closed")
+  default:
+    return String(localized: "moderation.appeal.restriction.other", defaultValue: "Restriction")
+  }
+}
+
+/// What the restriction rests on (`ground.kind`).
+public func appealGroundLabel(_ kind: String) -> String {
+  if kind == "illegal_content" {
+    return String(localized: "moderation.appeal.ground.illegal", defaultValue: "Illegal content")
+  }
+  return String(localized: "moderation.appeal.ground.terms", defaultValue: "Breach of the terms")
+}
+
+/// How it was decided (`decisionBasis`).
+public func appealDecisionLabel(_ basis: String) -> String {
+  switch basis {
+  case "jury":
+    return String(localized: "moderation.appeal.decision.jury", defaultValue: "Decided by a jury of community reviewers")
+  case "authority":
+    return String(localized: "moderation.appeal.decision.authority", defaultValue: "Ordered by a public authority")
+  case "staff":
+    return String(localized: "moderation.appeal.decision.staff", defaultValue: "Decided by a member of staff")
+  default:
+    return String(localized: "moderation.appeal.decision.automated", defaultValue: "Decided automatically")
+  }
+}
+
+/// What a statement says about the machines in it: found by one, decided by one (DSA art. 17(3)(c)).
+public func appealAutomationLines(_ statement: Statement) -> [String] {
+  var lines: [String] = []
+  if statement.detectionAutomated {
+    lines.append(String(localized: "moderation.appeal.detectionAutomated", defaultValue: "An automated system found this content."))
+  }
+  if statement.decisionAutomated && statement.decisionBasis != "automated" {
+    lines.append(String(localized: "moderation.appeal.decisionAutomated", defaultValue: "An automated system took this decision."))
+  }
+  return lines
+}
+
+/// Where the restriction holds: everywhere, or in the countries named.
+public func appealScopeLine(_ statement: Statement) -> String {
+  guard let countries = statement.territorialScope else {
+    return String(localized: "moderation.appeal.scope.worldwide", defaultValue: "Everywhere")
+  }
+  return String(localized: "moderation.appeal.scope.countries", args: ["countries": countries.joined(separator: ", ")], defaultValue: "In {countries}")
+}
+
+/// How long it holds: from when, and until when if it ends.
+public func appealDurationLine(_ statement: Statement) -> String {
+  let from = String(localized: "moderation.appeal.since", args: ["date": statementDate(statement.effectiveAt)], defaultValue: "Since {date}")
+  guard let end = statement.expiresAt else {
+    return "\(from). \(String(localized: "moderation.appeal.noEnd", defaultValue: "It has no end date."))"
+  }
+  return "\(from). \(String(localized: "moderation.appeal.until", args: ["date": statementDate(end)], defaultValue: "Until {date}."))"
+}
+
+/// A timeline line's words, with the day it is dated.
+public func appealTimelineText(_ entry: StatementTimelineEntry) -> String {
+  switch entry.kind {
+  case "appeal_opened":
+    return String(localized: "moderation.appeal.timeline.appealOpened", defaultValue: "Appeal filed")
+  case "appeal_decided":
+    switch entry.outcome ?? "" {
+    case "overturned":
+      return String(localized: "moderation.appeal.timeline.overturned", defaultValue: "Appeal decided: the restriction was overturned")
+    case "upheld":
+      return String(localized: "moderation.appeal.timeline.upheld", defaultValue: "Appeal decided: the restriction was upheld")
+    default:
+      return String(localized: "moderation.appeal.timeline.inconclusive", defaultValue: "Appeal decided: no clear result")
+    }
+  case "lifted":
+    return String(localized: "moderation.appeal.timeline.lifted", defaultValue: "Restriction lifted")
+  case "notice_released":
+    return String(localized: "moderation.appeal.timeline.noticeReleased", defaultValue: "This notice was released to you")
+  case "counter_notice_filed":
+    return String(localized: "moderation.appeal.timeline.counterNoticeFiled", defaultValue: "Counter-notice filed")
+  case "reinstate_scheduled":
+    return String(
+      localized: "moderation.appeal.timeline.scheduled",
+      args: ["date": statementDate(entry.at ?? "")],
+      defaultValue: "Scheduled to return on {date}",
+    )
+  case "reinstated":
+    return String(localized: "moderation.appeal.timeline.reinstated", defaultValue: "Content reinstated")
+  case "suit_filed":
+    return String(localized: "moderation.appeal.timeline.suitFiled", defaultValue: "The claimant filed a lawsuit: the content stays removed")
+  default:
+    return String(localized: "moderation.appeal.timeline.restricted", defaultValue: "Restricted")
+  }
+}
+
+/// A timeline line's date; none for a line with none of its own.
+public func appealTimelineDate(_ entry: StatementTimelineEntry) -> String? {
+  if entry.kind == "reinstate_scheduled" { return none }
+  guard let at = entry.at, !at.isEmpty else { return none }
+  return statementDate(at)
+}
+
+/// An appeal reason's words (`AppealReason`).
+public func appealReasonLabel(_ reason: String) -> String {
+  switch reason {
+  case "context_missing":
+    return String(localized: "moderation.appeal.reason.context_missing", defaultValue: "Context is missing")
+  case "policy_misapplied":
+    return String(localized: "moderation.appeal.reason.policy_misapplied", defaultValue: "The rules were misapplied")
+  case "finding_incorrect":
+    return String(localized: "moderation.appeal.reason.finding_incorrect", defaultValue: "The finding is incorrect")
+  case "exception_applies":
+    return String(localized: "moderation.appeal.reason.exception_applies", defaultValue: "An exception applies")
+  case "not_responsible":
+    return String(localized: "moderation.appeal.reason.not_responsible", defaultValue: "I am not responsible for this")
+  default:
+    return String(localized: "moderation.appeal.reason.procedural_error", defaultValue: "There was a procedural error")
+  }
+}
+
+/// Where an appeal stands: open, or decided with its outcome.
+public func appealStatusLine(_ appeal: StatementAppeal) -> String {
+  if appeal.status != "decided" {
+    return String(localized: "moderation.appeal.status.open", defaultValue: "Open: community reviewers are looking at it")
+  }
+  switch appeal.outcome ?? "" {
+  case "overturned":
+    return String(localized: "moderation.appeal.status.overturned", defaultValue: "Decided: the restriction was overturned")
+  case "upheld":
+    return String(localized: "moderation.appeal.status.upheld", defaultValue: "Decided: the restriction was upheld")
+  default:
+    return String(localized: "moderation.appeal.status.inconclusive", defaultValue: "Decided: no clear result")
+  }
+}
+
+/// Why an appeal could not be filed, from the code Mention answered with.
+public func appealFailureText(_ failure: AppealFailure?) -> String {
+  switch failure?.code ?? "" {
+  case "STATEMENT_APPEAL_EXISTS":
+    return String(localized: "moderation.appeal.error.exists", defaultValue: "You already appealed this decision.")
+  case "STATEMENT_APPEAL_CLOSED":
+    return String(localized: "moderation.appeal.error.closed", defaultValue: "The time to appeal this decision has passed.")
+  case "STATEMENT_NOT_APPEALABLE":
+    return String(localized: "moderation.appeal.error.notAppealable", defaultValue: "This decision cannot be appealed here.")
+  case "APPEAL_UNAVAILABLE":
+    return String(localized: "moderation.appeal.error.unavailable", defaultValue: "The jury service could not be reached. Nothing was sent: try again in a moment.")
+  default:
+    return String(localized: "moderation.appeal.error.generic", defaultValue: "Could not send your appeal. Try again.")
+  }
+}
+
+/// What a form field is called (`moderation.appeal.counter.*`).
+public func counterNoticeFieldLabel(_ field: String) -> String {
+  switch field {
+  case "signature":
+    return String(localized: "moderation.appeal.counter.signature", defaultValue: "Signature: your full legal name")
+  case "description":
+    return String(localized: "moderation.appeal.counter.description", defaultValue: "What was removed")
+  case "location":
+    return String(localized: "moderation.appeal.counter.location", defaultValue: "Where it appeared (a link, or where in the app)")
+  case "explanation":
+    return String(localized: "moderation.appeal.counter.explanation", defaultValue: "Why do you believe it was a mistake?")
+  case "name":
+    return String(localized: "moderation.appeal.counter.name", defaultValue: "Your name")
+  case "address":
+    return String(localized: "moderation.appeal.counter.address", defaultValue: "Postal address")
+  case "phone":
+    return String(localized: "moderation.appeal.counter.phone", defaultValue: "Phone")
+  default:
+    return String(localized: "moderation.appeal.counter.email", defaultValue: "Email")
+  }
+}
+
+/// What is wrong with a form field the form or Oxy marked.
+public func counterNoticeFieldError(_ field: String) -> String {
+  switch field {
+  case "phone":
+    return String(localized: "moderation.appeal.counter.error.phone", defaultValue: "Enter a phone number with digits, spaces and + ( ) . - only.")
+  case "email":
+    return String(localized: "moderation.appeal.counter.error.email", defaultValue: "Enter a valid email address.")
+  case "explanation":
+    return String(localized: "moderation.appeal.counter.error.explanation", defaultValue: "Explain in at least 20 characters.")
+  case "description":
+    return String(localized: "moderation.appeal.counter.error.description", defaultValue: "Describe it in at least 10 characters.")
+  case "perjury", "jurisdiction", "serviceOfProcess", "disclosure":
+    return String(localized: "moderation.appeal.counter.error.statement", defaultValue: "Confirm this statement to continue.")
+  default:
+    return String(localized: "moderation.appeal.counter.error.required", defaultValue: "Fill in this field.")
+  }
+}
+
+/// Why a counter-notice could not be filed.
+public func counterNoticeFailureText(_ failure: AppealFailure?) -> String {
+  if failure?.status == 400 {
+    return String(localized: "moderation.appeal.counter.error.invalid", defaultValue: "Some fields need another look.")
+  }
+  return String(localized: "moderation.appeal.counter.error.generic", defaultValue: "Could not file your counter-notice. Try again.")
+}
+
+/// Where a counter-notice stands once it is filed.
+public func counterNoticeStateLine(_ notice: StatementCounterNotice) -> String {
+  switch notice.state {
+  case "reinstated":
+    return String(localized: "moderation.appeal.counter.state.reinstated", defaultValue: "The content has been reinstated.")
+  case "suit_filed":
+    return String(localized: "moderation.appeal.counter.state.suit", defaultValue: "The claimant filed a lawsuit, so the content stays removed.")
+  default:
+    return String(localized: "moderation.appeal.counter.state.filed", defaultValue: "Your counter-notice was filed and sent to the person who made the claim.")
+  }
+}

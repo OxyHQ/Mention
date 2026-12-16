@@ -734,7 +734,7 @@ export const MtnConfig = {
        * anonymous cache namespace so pages built under the old rules are not
        * served under the new ones. (Ranked sessions bind to this whole block.)
        */
-      revision: 4,
+      revision: 5,
       /** A body holding one of these is a scrape that failed, not a post. */
       brokenBodyMarkers: ['javascript:void(0)'],
       /**
@@ -831,6 +831,27 @@ export const MtnConfig = {
        * its posts, ranks lower. One ruled post alone only removes that post.
        */
       accountJury: { minPosts: 2, weight: 0.5 },
+      /**
+       * Per-instance Ethos: a remote instance whose posts juries keep confirming as
+       * spam ranks a little lower for people who do not follow the author. A weight
+       * only ever moves a stranger's post down, never below `floorWeight`, and never
+       * blocks or defederates. Read only while Oxy's Ethos scoring is on.
+       * `services/ethos/instanceEthosJob.ts` measures it daily.
+       *
+       * rate = jury-confirmed spam posts / posts the instance's accounts wrote in
+       * `windowMs`. weight = 1 up to `fromRate`, falling linearly to `floorWeight`
+       * at `atRate`. An instance needs `minRuledPosts` confirmed posts AND
+       * `minSamplePosts` posts in the window to be weighed at all, so a small
+       * instance with one unlucky case is never touched.
+       */
+      instanceEthos: {
+        windowMs: 30 * 24 * 60 * 60 * 1000,
+        minRuledPosts: 5,
+        minSamplePosts: 100,
+        fromRate: 0.02,
+        atRate: 0.2,
+        floorWeight: 0.7,
+      },
       /**
        * How long a jury ruling goes on speaking, from when it was recorded or
        * last changed. A provisional one is waiting for a better answer, so it

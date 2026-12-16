@@ -17,6 +17,8 @@
  * in between, rest the task's.
  */
 
+import { topicName } from '../../../services/topics/topicNames';
+import { withParentTopics } from '../../../services/moderation/contentClassification/topicHierarchy';
 import { MtnConfig } from '@mention/shared-types';
 import { config } from '../../../config';
 import { viewerSignalsQuery } from '../../../db/quality/qualitySignalRepository';
@@ -44,7 +46,19 @@ export const NO_PREFERENCE: ViewerPreference = { excludes: () => false, weight: 
 export interface ViewerSignal {
   postId: string | null;
   subjectOxyUserId: string | null;
-  topic: string | null;
+  topics: readonly string[] | null;
+}
+
+// Count one vote per post. Generic News should not absorb repeated
+// feedback on a subject. Prefer a child over its own parent, without
+// pushing down its siblings. Explicit choices are still exempt below.
+function feedbackTopic(topics?: readonly string[] | null): string | undefined {
+  if (!topics?.length) return;
+  const names = topics.map(topicName).filter(Boolean);
+  const primary = names.find((name) => name !== 'news' && name !== 'journalism') ?? names[0];
+  return (
+    names.find((name) => name !== primary && withParentTopics([name])[0] === primary) ?? primary
+  );
 }
 
 function tally(keys: ReadonlyArray<string | null | undefined>): Map<string, number> {
@@ -63,7 +77,10 @@ export function preferenceFrom(
     MtnConfig.feed.qualitySignals.viewerPreference;
   const said = new Set(signals.flatMap((signal) => (signal.postId ? [signal.postId] : [])));
   const authors = tally(signals.map((signal) => signal.subjectOxyUserId));
-  const topics = tally(signals.map((signal) => signal.topic));
+  const topics = tally(signals.map((signal) => feedbackTopic(signal.topics)));
+  const repeated = new Set(
+    [...topics].filter(([, count]) => count >= topicRepeats).map(([name]) => name),
+  );
 
   return {
     excludes: (post) => said.has(post.id) || Boolean(post.boostOf && said.has(post.boostOf)),
@@ -71,8 +88,11 @@ export function preferenceFrom(
       if (chosen(post)) return 1;
       const times = post.oxyUserId ? (authors.get(post.oxyUserId) ?? 0) : 0;
       let weight = times > 0 ? authorWeights[Math.min(times, authorWeights.length) - 1] : 1;
-      const topic = post.postClassification?.topics?.[0];
-      if (topic && (topics.get(topic) ?? 0) >= topicRepeats) weight *= topicWeight;
+      if (repeated.size) {
+        const topic = feedbackTopic(post.postClassification?.topics);
+        if (topic && withParentTopics([topic]).some((name) => repeated.has(name)))
+          weight *= topicWeight;
+      }
       return weight;
     },
   };

@@ -57,6 +57,10 @@ public struct NotificationRecord: Equatable {
   public var actor: NotificationActor? = none
   /// The channel this arrived for, when it is not the reader's own inbox.
   public var recipient: NotificationActor? = none
+  /// A `moderation` notification's event (`restricted`, `decided_upheld`, `decided_overturned`, `decided_inconclusive` or `lifted`; none when the
+  /// server could not say) and what it is about, in words (`moderation` of the inbox row).
+  public var moderationEvent: String? = none
+  public var moderationSummary: String? = none
 }
 
 /// A row of the list (`GroupedNotification`): one notification, or the ones that share a type and a subject within a day.
@@ -155,6 +159,8 @@ public func notificationRecord(_ value: JSONValue) -> NotificationRecord? {
     postWarned: notificationPostWarned(post),
     actor: notificationActor(o["actorId_populated"], id: actorId.isEmpty ? none : actorId),
     recipient: notificationActor(o["recipientId_populated"]),
+    moderationEvent: activityText(o["moderation"]?.object, "event"),
+    moderationSummary: activityText(o["moderation"]?.object, "contentSummary"),
   )
 }
 
@@ -422,6 +428,13 @@ public func notificationActionPhrase(_ type: String) -> String {
   }
 }
 
+/// Where a moderation notification leads: the decision about the statement it names (`/moderation/appeal/<statementId>`); none for any
+/// other type, or one that names none.
+public func notificationModerationAddress(_ type: String, entityId: String) -> String? {
+  if type != "moderation" || entityId.isEmpty { return none }
+  return "/moderation/appeal/\(percentEncoded(entityId))"
+}
+
 /// An actor's handle as a profile routes by it (`getNormalizedUserHandle`): `user@instance` for a federated account.
 public func notificationActorHandle(_ actor: NotificationActor) -> String? {
   guard let username = actor.username else { return none }
@@ -468,6 +481,7 @@ public func notificationActorsLine(_ actors: [NotificationActor], total: Int) ->
 /// profile notice's actor; none otherwise.
 public func notificationAddress(_ group: NotificationGroup, actor: NotificationActor) -> String? {
   if group.type == "chat_request" { return "/chat" }
+  if let decision = notificationModerationAddress(group.type, entityId: group.entityId) { return decision }
   if let story = notificationStoryAddress(group.type, entityType: group.entityType, entityId: group.entityId) { return story }
   if !group.entityId.isEmpty {
     if group.type == "event_updated" || group.type == "event_cancelled" { return "/events/\(group.entityId)" }
@@ -560,6 +574,7 @@ public func notificationChannelLine(_ record: NotificationRecord) -> String? {
 
 /// The words a row previews (`previewText`): the server's preview, else the embedded post's words; none for a type without one.
 public func notificationPreviewText(_ group: NotificationGroup) -> String? {
+  if group.type == "moderation" { return group.lead.moderationSummary }
   if !notificationHasPreview(group.type) { return none }
   return group.lead.preview ?? group.lead.postText
 }

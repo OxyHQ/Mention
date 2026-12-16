@@ -33,8 +33,7 @@ export const LOCAL_USERNAME_RE = /^[a-zA-Z0-9_][a-zA-Z0-9_-]{0,62}$/;
  * is answered by asking Oxy, never by the token's shape.
  */
 export type LocalFollowRef =
-  | { kind: 'bare'; value: string }
-  | { kind: 'username'; username: string };
+  { kind: 'bare'; value: string } | { kind: 'username'; username: string };
 
 /**
  * A reference that names an account on Oxy itself, or `null` for anything the
@@ -89,7 +88,7 @@ export async function resolveLocalFollowTarget(
   ref: LocalFollowRef,
 ): Promise<LocalFollowTarget | null> {
   const oxy = getServiceOxyClient();
-  const username = ref.kind === 'username' ? ref.username : ref.value;
+  const username = (ref.kind === 'username' ? ref.username : ref.value).toLowerCase();
   const byUsername = await lookup(() => oxy.users.byUsername(username, { cache: false }));
   if (byUsername || ref.kind === 'username') return byUsername;
   return lookup(() => oxy.users.get(ref.value));

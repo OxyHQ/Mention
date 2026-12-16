@@ -46,11 +46,9 @@ carry theirs too, and a post page lists up to 20 replies under the post:
   facts, the 12
   hashtags the most accounts used in the last week (from the last sitemap build,
   never a request-time read) and a footer of links (Google Play, Explore, Watch,
-  GitHub, Oxy, Newsroom, Terms, Privacy), in the address's language
+  GitHub, Oxy, Newsroom, Terms, Privacy, Consumer Health Data Privacy), in the address's language
   ([below](#the-homepage-in-each-language)); the shell's `<noscript>` says the
   same;
-- channels: the `<h1>` and the description. The channels are Allo's, which the
-  server does not list, so `/channels` is `noindex,follow`;
 - explore: `<h1>Explore Mention</h1>`, the newest 20 indexed posts (replies left
   out) and 20 hashtags in use, in the shell's `<noscript>` too;
 - hashtag: the tag, the latest 20 indexable posts and the hashtags they share;
@@ -259,11 +257,27 @@ Catalan at `/?hl=ca` (`HOME_PAGE_VARIANTS`, `@mention/shared-types/seo`: the
 title, description and `<h1>` of each). Each is its own canonical page with its
 `<html lang>`, names all three and `x-default` (English) with `hreflang`, and is
 in the static sitemap. Any other `hl` is the English page. The section and footer
-under the heading are `packages/backend/src/services/webshell/homePageCopy.ts`; that copy never says
-"open source", "ad-free" or "no ads". The app's Home claims no head of its own,
-so the server's stays for the language of the address (a screen's title shows
-over the server's, and the app cannot read `?hl=` there). Another deployment's
-homepage is one English page.
+under the heading are `HOME_PAGE_COPY` (the same module); that copy never says
+"open source", "ad-free" or "no ads".
+
+Bloom's edge Worker hides the server's HTML from every browser that runs scripts,
+so a reader's first paint is the app's own: a signed-out reader sees the normal
+Home (the For You feed and the sign-in sheet), never this copy. The app draws none
+of it and does not touch the hidden frame; it is read from the raw response by
+crawlers and readers without scripts (the shell's `<noscript>` shows it).
+
+The app's Home claims no head of its own, so the server's stays for the language of
+the address (a screen's title shows over the server's, and the app cannot read
+`?hl=` there). Another deployment's homepage is one English page.
+
+## The interface language of any page
+
+`?hl=` names the language the reader asked the page's interface for, on any page, not only the homepage: `/@oxy?hl=ca`, `/explore?hl=es`
+(`requestedInterfaceLanguage`, the same variants as the homepage's). It travels in the document origin's answer as `interfaceLang`, apart
+from `lang`, which stays the language the page's content is written in (a Spanish post's page is `lang="es"` with or without it): Bloom's
+Worker marks it `data-bloom-ui-lang`, the page starts in that language, and the app's `Browser.interfaceLanguage` reads it. It names only an
+explicit choice: a page asked for with no `?hl` carries none, so a content's language never changes the interface of a reader who did not
+ask. The page's canonical, robots and `hreflang` are unchanged, so a localized copy of a profile or a post is not a page of its own.
 
 ## Titles
 
@@ -327,11 +341,12 @@ Every other spelling of a page is answered by ONE permanent redirect to the
 canonical one (`canonicalRequestUrl`, before any page route; apex hosts, GET and
 HEAD, never an ActivityPub request, `/ap/`, `/.well-known/`, `/nodeinfo`, `/xrpc`
 or `/media`). It decodes `%40` to `@` (no other escape), drops a trailing slash
-(not the root's), lowercases a federated handle (`user@domain` is stored
-lowercase, `normalizeFederatedAcct`; a local handle keeps its stored spelling, and
-one account has capitals), puts a hashtag in its `normalizeHashtag` form, and
-drops click-tracking parameters and a watch page's `mediaIndex`; other
-parameters stay, in order. `/notifications` is no page (a real `404`; the app's
+(not the root's), lowercases the handle of a profile path, local or
+`user@domain` (every username is lowercase; what follows the handle is left as
+written), puts a hashtag in its `normalizeHashtag` form, and drops click-tracking
+parameters and a watch page's `mediaIndex`; other parameters stay, in order. No
+old spelling of a name is stored: the rule is the lowercase one, for any handle.
+Canonicals, `og:url`, JSON-LD and sitemap entries are written lowercase. `/notifications` is no page (a real `404`; the app's
 notifications are at `/activity`), and no rule sends it anywhere. All of them combine
 into a single hop, and the target is a fixed point, so there is no chain and no
 loop.
@@ -412,6 +427,23 @@ told apart here.
   public to people — the pages render and unfurl as before — but are served
   `noindex,follow` and are left out of the sitemap. A boost of an opted-out
   author's post is `noindex` too: its words are theirs.
+- An account whose [Ethos](./moderation-crowdsource.md#ethos) is below zero is kept
+  out of search engines the same way, with `X-Robots-Tag: noindex` on its profile
+  and post pages (`/@user`, `/p/<id>`, and `/watch/<id>` and `/clips/<id>` for its
+  videos) beside the `noindex,follow` meta, and nothing of it in a sitemap (the
+  profile sitemap's author set also lists its posts, videos, starter packs and
+  hashtag counts) or in the post lists a page links. The pages still render for
+  people. It reverts by itself: nothing is stored per account, the number is read
+  again every five minutes (`services/accounts/ethosStanding.ts`; the pages
+  themselves may stay cached at the edge for up to an hour, `ENTITY_PREVIEW_CACHE`),
+  and the sitemaps are rebuilt every six hours. The switch is CrowdSource's own
+  (the `active` field of its `ethos_settings` record, [gates](https://github.com/OxyHQ/CrowdSource/blob/main/docs/ethos/gates.md)),
+  not one of Mention's: while scoring is off its balance read answers `503`, nobody
+  has a verdict, and every page and sitemap is as if this did not exist. A read that
+  fails for any reason (a refusal, a limit, an outage, a slow answer) is no verdict
+  either: the account stays indexable, and all reads pause for five minutes. Links
+  in anyone's words and bio are already `rel="nofollow ugc noopener"` in the server
+  HTML (`richText`, the profile's link chips), whatever the author's Ethos.
 - A federated account has no Mention settings; its choices at its origin feed
   the same policy (`mentionProfileSeoPolicy` and `originAllowsIndexing` for the
   page, `indexablePost` and `readRemoteAuthorPage` for the hashtag count), read from

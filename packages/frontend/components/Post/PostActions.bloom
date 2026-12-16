@@ -9,6 +9,7 @@ import Core
 import LiveUpdates
 import MentionTypes
 import Payments
+import Session
 // The Boost button (with the payments API) loads where a post carries a balance, never with a feed's first load.
 import lazy { BoostAction } from "Payments"
 
@@ -20,6 +21,8 @@ struct PostActionRow: View, Equatable {
   let shown: PostEngagementShown
   /// That post takes replies (`postAcceptsReplies`).
   var canReply: Bool = true
+  /// A count can open the thread for reading, independently of permission to write.
+  var browsesReplies: Bool = false
   let onLike: () -> Void
   let onReply: () -> Void
   let onRepost: () -> Void
@@ -54,7 +57,11 @@ struct PostActionRow: View, Equatable {
     ActionBar {
       PostLikeAction(id: shown.id, likes: shown.likes, liked: shown.liked, onLike: onLike)
       if let promotion = boost { Deferred { BoostAction(boost: promotion) } }
-      if canReply {
+      if browsesReplies {
+        Action(.reply, String(localized: "videos.replies", defaultValue: "Replies"))
+        .count(replies)
+        .onPress { onReply() }
+      } else if canReply && EthosStanding.shared.canPost {
         Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
         .count(replies)
         .onPress { onReply() }
@@ -88,6 +95,7 @@ struct PostActionRow: View, Equatable {
         .onPress { insights() }
       }
     }
+    .showZeroCounts(browsesReplies)
     .countFormat({ (n: Int) in n.compact(rounding: .towardZero, locale: "en") })
     // EngagementBar spans the column (it is stretched, its own -6 margins outside it): the save
     // and translate sit at its end.
@@ -105,6 +113,7 @@ struct PostActionRow: View, Equatable {
   static func == (a: Self, b: Self) -> Bool {
     a.shown == b.shown &&
       a.canReply == b.canReply &&
+      a.browsesReplies == b.browsesReplies &&
       a.canTranslate == b.canTranslate &&
       a.isTranslated == b.isTranslated &&
       a.translating == b.translating &&
@@ -141,6 +150,7 @@ public struct PostLikeAction: View {
 public struct PostActionsBar: View {
   let post: HydratedPost
   var onReply: () -> Void = {}
+  var browsesReplies: Bool = false
   /// The feed the bar is in, the attribution `source` of a like, a repost or a save.
   var feedDescriptor: String? = none
 
@@ -152,6 +162,7 @@ public struct PostActionsBar: View {
     PostActionRow(
       shown: postEngagementShown(acting),
       canReply: postAcceptsReplies(acting.metadata),
+      browsesReplies: browsesReplies,
       onLike: { postToggleLike(acting, source: feedDescriptor) },
       onReply: { onReply() },
       onRepost: { postOpenRepostMenu(acting, source: feedDescriptor) },

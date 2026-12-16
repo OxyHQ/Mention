@@ -48,6 +48,7 @@ import { federateAsResolvedActor } from '../connectors/outboundFederation';
 import { operatedAccountSettingsRateLimiter } from '../middleware/security';
 import { logger } from '../utils/logger';
 import { removePersonFromTrends } from '../services/trending/trendPeopleRemoval';
+import { isExcludedUserTopic } from '../services/topics/excludedUserTopics';
 import { queueProfileForIndexNow } from '../services/webshell/indexNow';
 import { scheduleAuthorPostPagePurge } from '../services/webshell/postPageEdgePurge';
 
@@ -65,6 +66,15 @@ const INVALID_PROFILE_LAYOUT = Symbol('invalid profileLayout');
 function profileLayoutWrite(value: unknown): ProfileLayout | null | typeof INVALID_PROFILE_LAYOUT {
   if (value === null) return null;
   return isProfileLayout(value) ? value : INVALID_PROFILE_LAYOUT;
+}
+
+/**
+ * What a banner field of the request writes: the file id to set, `''` to remove
+ * the banner (an empty string or `null`), or `undefined` to leave it alone.
+ */
+function readBannerFileId(value: unknown): string | undefined {
+  if (value === null) return '';
+  return typeof value === 'string' ? value.trim() : undefined;
 }
 
 /**
@@ -109,6 +119,11 @@ router.put('/settings/interests', async (req: AuthRequest, res: Response) => {
     typeof enabled !== 'boolean'
   ) {
     return sendErrorResponse(res, 400, 'Bad Request', 'Expected a topic slug and enabled flag');
+  }
+  // An excluded topic is never kept against an account (see `excludedUserTopics`).
+  // Turning one off is still answered, so a stale chip can be cleared.
+  if (enabled && isExcludedUserTopic(slug)) {
+    return sendErrorResponse(res, 400, 'Bad Request', 'This topic cannot be selected');
   }
   await setInterestTag(getAuthenticatedUserId(req), slug.trim().toLowerCase(), enabled);
   return sendSuccessResponse(res, 200, { enabled });
@@ -383,6 +398,7 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
     const {
       appearance,
       profileHeaderImage,
+      profileHeaderImageDark,
       privacy,
       profileMedia,
       interests,
@@ -398,10 +414,11 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
     // ever handed to `$set`, never read back here.
     const update: Record<string, unknown> = {};
     const unset: Record<string, ''> = {};
-    // The Oxy file id newly set as the profile banner (if any). Captured here so
-    // we can promote it to public AFTER the settings persist — profile banners
-    // are public-facing media that an anonymous <img> must be able to load.
-    let newBannerFileId: string | undefined;
+    // The Oxy file ids newly set as the profile banners (if any), light and dark.
+    // Captured here so we can promote them to public AFTER the settings persist —
+    // profile banners are public-facing media that an anonymous <img> must be able
+    // to load.
+    const newBannerFileIds: string[] = [];
     // Whether this request changed the profile banner (set OR cleared). The banner
     // is a Mention-owned ActivityPub actor field (`image`), so a change must
     // rebroadcast the actor to remote followers (see below).
@@ -432,18 +449,28 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
       }
     }
 
-    if (typeof profileHeaderImage === 'string') {
-      const trimmedProfileHeaderImage = profileHeaderImage.trim();
-      if (trimmedProfileHeaderImage) {
-        update.profileHeaderImage = trimmedProfileHeaderImage;
-        newBannerFileId = trimmedProfileHeaderImage;
+    // A banner field is a file id to set, or an empty string / null to remove.
+    const bannerFileId = readBannerFileId(profileHeaderImage);
+    if (bannerFileId !== undefined) {
+      if (bannerFileId) {
+        update.profileHeaderImage = bannerFileId;
+        newBannerFileIds.push(bannerFileId);
       } else {
         unset.profileHeaderImage = '';
       }
       bannerChanged = true;
-    } else if (profileHeaderImage === null) {
-      unset.profileHeaderImage = '';
-      bannerChanged = true;
+    }
+
+    // The banner dark mode shows. It is Mention's alone: ActivityPub's actor `image`
+    // stays the light banner, so changing it rebroadcasts nothing.
+    const darkBannerFileId = readBannerFileId(profileHeaderImageDark);
+    if (darkBannerFileId !== undefined) {
+      if (darkBannerFileId) {
+        update.profileHeaderImageDark = darkBannerFileId;
+        newBannerFileIds.push(darkBannerFileId);
+      } else {
+        unset.profileHeaderImageDark = '';
+      }
     }
 
     // Profile media: an Instagram-style pinned Syra song OR podcast show
@@ -797,8 +824,8 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
     // mirrors how Oxy auto-publishes avatars on PUT /users/me; the banner is a
     // Mention-only field, so Mention owns this promotion. Best-effort: it never
     // throws and never blocks the settings update.
-    if (newBannerFileId) {
-      await ensureProfileMediaPublic(req.accessToken, newBannerFileId);
+    for (const fileId of new Set(newBannerFileIds)) {
+      await ensureProfileMediaPublic(req.accessToken, fileId);
     }
 
     // Outbound federation: the banner is a Mention-owned ActivityPub actor field

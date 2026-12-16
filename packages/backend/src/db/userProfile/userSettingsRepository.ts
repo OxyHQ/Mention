@@ -35,6 +35,10 @@ import {
   type FeedTuning,
 } from '@mention/shared-types';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
+import {
+  isExcludedUserTopic,
+  withoutExcludedUserTopics,
+} from '../../services/topics/excludedUserTopics';
 import { userSettings, userSettingsLabelActions } from '../schema/userProfile';
 import type { LabelAction, ProfileMedia, UserSettingsRecord } from './userSettingsRecord';
 import type { ProfileLayout } from '@mention/shared-types/profileUrls';
@@ -65,6 +69,7 @@ export const SETTINGS_COLUMN_BY_PATH: Readonly<Record<string, WritableColumn>> =
   'appearance.goldEthosCheck': 'appearanceGoldEthosCheck',
 
   profileHeaderImage: 'profileHeaderImage',
+  profileHeaderImageDark: 'profileHeaderImageDark',
   profileLayout: 'profileLayout',
   fediversePreferredLanguage: 'fediversePreferredLanguage',
 
@@ -283,6 +288,11 @@ function columnsForPath(path: string, value: unknown, unset: boolean): Partial<S
   if (!column) throw new UnknownSettingsPathError(path);
 
   const resolved = unset ? (UNSET_VALUE[column] ?? null) : value;
+  // Interests are written from clients that save the whole list: an excluded
+  // topic in it is left out, not a reason to refuse the rest of the save.
+  if (column === 'interestTags' && Array.isArray(resolved)) {
+    return { interestTags: withoutExcludedUserTopics(resolved as string[]) };
+  }
   return { [column]: resolved } as Partial<SettingsInsert>;
 }
 
@@ -366,7 +376,10 @@ function feedFields(
   };
 
   return {
-    ...(row.interestTags ? { interests: { tags: row.interestTags } } : {}),
+    // Read around a stored excluded topic, as the purge may not have reached the row.
+    ...(row.interestTags
+      ? { interests: { tags: withoutExcludedUserTopics(row.interestTags) } }
+      : {}),
     feedSettings: {
       following: { sort: row.feedFollowingSort },
       diversity: {
@@ -452,6 +465,7 @@ function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSett
       goldReputationCheck: row.appearanceGoldEthosCheck ?? undefined,
     },
     ...(row.profileHeaderImage ? { profileHeaderImage: row.profileHeaderImage } : {}),
+    ...(row.profileHeaderImageDark ? { profileHeaderImageDark: row.profileHeaderImageDark } : {}),
     ...(row.profileLayout ? { profileLayout: row.profileLayout } : {}),
     privacy: {
       profileVisibility: row.privacyProfileVisibility,
@@ -579,6 +593,8 @@ export async function setInterestTag(
   db: DatabaseOrTransaction = getDb(),
 ): Promise<void> {
   const tags = userSettings.interestTags;
+  // Selecting an excluded topic is a no-op; clearing one is always allowed.
+  if (enabled && isExcludedUserTopic(slug)) return;
   await db
     .insert(userSettings)
     .values({ oxyUserId, interestTags: enabled ? [slug] : [] })

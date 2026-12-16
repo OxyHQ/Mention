@@ -7,11 +7,18 @@ name: Android release
 # production release (Play stops offering it; what is installed stays), for an emergency: a fix is a new version.
 # oxy docs/engineering/build-and-deploy.md#native-android-releases ("Automatic releases").
 #
-# When: a push to main that touches the app, a daily cron (GitHub's crons run hours late here, so the push is the main trigger
-# and the cron only catches Bloom, oxy, Allo or Gemies moving while Mention does not), or a dispatch. The `plan` job (oxy's
-# .github/scripts/plan-android-beta.mjs, on a hosted runner) releases only when the app's paths changed since the last
-# `android-native-v*` tag, or a repository beside it moved on the paths the app reads since the commits that release was built
-# with. An automatic run never makes the first native release: with no tag yet it stops, and that one is dispatched by hand.
+# When: at most once a day, plus urgent releases by hand (owner decision, 2026-12-14; 2.3.10 to 2.3.40 went out in one day
+# when every push released). A push to main that touches the Android app (its Bloom sources, bloom.json, toolchain, the wire
+# types it reads, google-services.json; never the backend, a `.web.bloom` file, public/ or docs), a daily cron, or a dispatch
+# starts it. The `plan` job (oxy's .github/scripts/plan-android-beta.mjs, on a hosted runner) releases a push or the cron only
+# when the last `android-native-v*` release went out 24 hours ago or more, and only when the app's paths changed since that tag
+# or a repository beside it moved on the paths the app reads since the commits that release was built with: everything merged
+# within the day goes out with the first such push after it, and the cron is the backstop for a quiet day (GitHub's crons run
+# hours late or not at all here, so they are not the trigger). Otherwise the run ends green saying why and from when. A dispatch
+# is the urgent path: it releases at once, whatever the time and whatever changed. An automatic run never makes the first
+# native release: with no tag yet it stops, and that one is dispatched by hand.
+# The phone and TV use the published package in packages/frontend/toolchain. A change to the manifest
+# or Bun lockfile counts as an app change. Only the SDK repositories are tracked separately.
 #
 # Version: nobody bumps it. The plan computes the last release's patch plus one (bloom.json's `app.version` when someone set it
 # above the last release, for a new minor or major) and oxy's workflow writes it with its build (versionCode = major * 1,000,000
@@ -32,16 +39,21 @@ name: Android release
 on:
   push:
     branches: [main]
+    # What the Android app is built from (the plan's APP_PATHS say the same): a backend-only or web-only change starts nothing.
     paths:
       - packages/frontend/**
-      - packages/shared-types/**
+      - '!packages/frontend/public/**'
+      - '!packages/frontend/**/*.web.bloom'
+      - '!packages/frontend/**/*.md'
+      - packages/shared-types/Package.bloom
+      - packages/shared-types/Sources/**
       - google-services.json
   schedule:
     - cron: '17 5 * * *'
   workflow_dispatch:
     inputs:
       native-track:
-        description: Production, or `none` to build and archive on seldon only (nothing is published to a testing track).
+        description: Production (an urgent release, at once, with no daily wait), or `none` to build and archive on seldon only (nothing is published to a testing track).
         type: choice
         options: [production, none]
         default: production
@@ -49,6 +61,10 @@ on:
         description: Build nothing and halt the newest production release (an emergency; a fix is a new version).
         type: boolean
         default: false
+      promote-version-code:
+        description: Build nothing and release this phone versionCode, already on Play (a beta upload), on production for everyone (its TV bundle too, when the TV releases).
+        type: string
+        default: ''
       notes-en:
         description: What's new on Play, in English (500 characters at most; empty writes it from the merged PRs).
         type: string
@@ -68,11 +84,12 @@ concurrency:
 jobs:
   plan:
     name: Plan
-    if: ${{ !inputs.halt }}
+    if: ${{ !inputs.halt && !inputs.promote-version-code }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       release: ${{ steps.plan.outputs.release }}
+      bloom-refs: oxy=main Gemies=bloom Allo=main Clarity=main Mention=main
       version: ${{ steps.plan.outputs.version }}
       notes: ${{ steps.plan.outputs.notes }}
     steps:
@@ -95,13 +112,22 @@ jobs:
           EVENT: ${{ github.event_name }}
           TAG_PREFIX: android-native
           BLOOM_JSON: packages/frontend/bloom.json
-          APP_PATHS: packages/frontend packages/shared-types google-services.json
-          # What the app reads beside Mention (bloom.json's path dependencies and what they reach), at oxy's `bloom-refs` lines.
+          # What the Android app is built from, as the push's paths: not the web-only files (`.web.bloom`, public/), the docs or
+          # shared-types' TypeScript (only its Bloom package is read).
+          APP_PATHS: >-
+            packages/frontend
+            :(exclude)packages/frontend/public
+            :(exclude,glob)packages/frontend/**/*.web.bloom
+            :(exclude,glob)packages/frontend/**/*.md
+            packages/shared-types/Package.bloom
+            packages/shared-types/Sources
+            google-services.json
+          # External SDK revisions are the only inputs outside Mention.
           UPSTREAM: >-
-            Bloom@main:compiler,runtime,stdlib,ui,Cargo.toml,Cargo.lock
             oxy@main:packages/core,packages/services
             Allo@main:packages/sdk/bloom,packages/engine
             Gemies@bloom:packages/sdk/bloom
+            Clarity@main:packages/sdk/bloom
           NOTES_EN: ${{ inputs.notes-en }}
           NOTES_ES: ${{ inputs.notes-es }}
           # The first native release's "What's new" (2.3.0, dispatched by hand).
@@ -117,7 +143,9 @@ jobs:
     uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
     with:
       app-dir: packages/frontend
-      # Where oxy's workflow checks Mention out, so bloom.json's paths reach the repositories it lays out beside it (Bloom, oxy,
+      bloom-refs: ${{ needs.plan.outputs.bloom-refs }}
+      bloom-toolchain: packages/frontend/toolchain
+      # Where oxy's workflow checks Mention out, so bloom.json's paths reach the repositories it lays out beside it (oxy,
       # Gemies, Allo, whose engine it builds): the owner's tree, Mention/.worktrees/app (OxyHQ/oxy#2561).
       checkout-path: Mention/.worktrees/app
       builder: bloom-native
@@ -138,6 +166,8 @@ jobs:
     uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
     with:
       app-dir: packages/frontend
+      bloom-refs: ${{ needs.plan.outputs.bloom-refs }}
+      bloom-toolchain: packages/frontend/toolchain
       checkout-path: Mention/.worktrees/app
       builder: bloom-native
       tag-prefix: android-tv
@@ -163,6 +193,36 @@ jobs:
       play-track: production
       expect-package: org.mention.app
       halt: true
+
+  # A versionCode Play already holds (a beta upload), released on production for everyone, nothing built: the phone's, and the
+  # TV's (the phone's plus 1,000,000,000) when the TV releases.
+  promote-native:
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.halt && inputs.promote-version-code != '' }}
+    permissions:
+      contents: write
+    uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
+    with:
+      app-dir: packages/frontend
+      builder: bloom-native
+      tag-prefix: android-native
+      play-track: production
+      expect-package: org.mention.app
+      promote-version-code: ${{ inputs.promote-version-code }}
+
+  promote-tv:
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.halt && inputs.promote-version-code != '' && vars.ANDROID_TV_RELEASE == 'true' }}
+    permissions:
+      contents: write
+    uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
+    with:
+      app-dir: packages/frontend
+      builder: bloom-native
+      tag-prefix: android-tv
+      play-track: production
+      expect-package: org.mention.app
+      tv: true
+      # The phone's versionCode: oxy's workflow promotes its TV bundle's (plus 1,000,000,000) with `tv`.
+      promote-version-code: ${{ inputs.promote-version-code }}
 
   report:
     name: Report

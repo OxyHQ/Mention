@@ -29,7 +29,7 @@
  * (`appRoutePolicy`).
  */
 import { handleKey } from '@mention/shared-types/handle';
-import { homePageVariant, isMentionOrigin } from '@mention/shared-types/seo';
+import { homePageCopy, homePageVariant, isMentionOrigin } from '@mention/shared-types/seo';
 import { externalIdentityReferenceSchema } from '@oxy.so/contracts';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { PROFILE_SUBPATHS, isProfileSubpath } from '@mention/shared-types/profileUrls';
@@ -59,16 +59,15 @@ import {
   injectHeadHtml,
   isFederatedProfile,
   lcpPreloadHtml,
-  mapChannelsOg,
   mapExploreOg,
   mapHashtagOg,
   mapHomepageOg,
   mapPostOg,
   mapProfileOg,
+  requestedInterfaceLanguage,
   renderShellWithOg,
   buildDocumentHeadHtml,
   buildShellBootstrapHtml,
-  escapeHtml,
   type ShellBootstrap,
 } from '../services/webshell/webShellRenderer';
 import {
@@ -123,6 +122,7 @@ import {
   type ShareImageSource,
 } from '../services/webshell/shareImage';
 import { readerCountry } from '../utils/readerCountry';
+import { postGeoVerdict } from '../services/moderation/directives/postGeoRestrictions';
 import { requestLanguageCandidates } from '../utils/viewerLanguage';
 import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
 import { loadOriginReplies } from '../services/webshell/postSearchText';
@@ -142,7 +142,7 @@ import {
   profileFrameCss,
   renderPrerenderProfile,
 } from '../services/webshell/prerenderProfile';
-import { loadProfileFrameBanner } from '../services/webshell/profileFrameDesign';
+import { loadProfileFrameBanners } from '../services/webshell/profileFrameDesign';
 import {
   deprioritizeAppBoot,
   firstPaintFontUrl,
@@ -167,8 +167,6 @@ import {
   hashtagContent,
   homeContent,
 } from '../services/webshell/prerenderPages';
-import { HOME_PAGE_COPY } from '../services/webshell/homePageCopy';
-import { LEGAL_PAGE_URLS } from '../services/webshell/legalPages';
 import {
   accountPostList,
   explorePostList,
@@ -198,7 +196,7 @@ import { webShellRateLimiter } from '../middleware/security';
 import { isCrawlerSignal } from '../utils/crawlerRequest';
 import { namedRoutePattern } from '../middleware/requestObservability';
 import { isApexHost } from '../middleware/apexFrontendProxy';
-import { createUrlBuilders } from '@oxy.so/federation';
+import { createUrlBuilders, normalizeActorUsername } from '@oxy.so/federation';
 import { mget as mgetUserSummaries } from '../services/accounts/userSummaryCache';
 import { lookupOxyUsers } from '../utils/oxyUserLookup';
 import { getWebShellProfileClient } from '../utils/oxyHelpers';
@@ -400,17 +398,19 @@ async function styledProfileFrame(
   posts: readonly PrerenderListPost[],
 ): Promise<FirstFrame | null> {
   if (!profile.id || isFederatedProfile(profile)) return null;
-  const [banner, palettes, pinned] = await Promise.all([
-    loadProfileFrameBanner(profile.id),
+  const [{ banner, bannerDark }, palettes, pinned] = await Promise.all([
+    loadProfileFrameBanners(profile.id),
     getProfilePalettes(),
     // The post the profile's posts tab draws first, as a signed-out reader's app reads it (`GET /feed/user/:id/pinned`).
     pinnedPostFor(profile.id).catch(() => null),
   ]);
   const lcpImage = appBannerUrl(banner);
+  const lcpImageDark = appBannerUrl(bannerDark);
   const page = prerenderProfile(
     profile as ProfileFrameSource,
     {
       banner,
+      bannerDark,
       posts: facts.postsCount,
       reposts: facts.repostsCount,
       replies: facts.repliesCount,
@@ -418,7 +418,12 @@ async function styledProfileFrame(
     palettes as ProfilePalettes | undefined,
   );
   if (!page) return null;
-  if (page.banner) page.banner = await finalImageUrl(page.banner);
+  const [finalBanner, finalBannerDark] = await Promise.all([
+    page.banner ? finalImageUrl(page.banner) : undefined,
+    page.bannerDark ? finalImageUrl(page.bannerDark) : undefined,
+  ]);
+  if (finalBanner) page.banner = finalBanner;
+  if (finalBannerDark) page.bannerDark = finalBannerDark;
   const palette = page.preset ? (palettes as ProfilePalettes)[page.preset] : undefined;
   const pin = pinned ? prerenderListPost(pinned) : null;
   const all = [
@@ -431,9 +436,10 @@ async function styledProfileFrame(
   return {
     html: renderPrerenderProfile(page, canonicalProfilePath(profile), rows, all.slice(rows.length)),
     css: profileFrameCss(palette),
-    imageFirst: Boolean(page.banner),
+    imageFirst: Boolean(page.banner || page.bannerDark),
     lang: dominantLanguage(posts),
     ...(lcpImage ? { lcpImage } : {}),
+    ...(lcpImageDark ? { lcpImageDark } : {}),
   };
 }
 
@@ -514,6 +520,15 @@ function requestAuthorPolicies(): AuthorPolicyReader {
     }
     return read;
   };
+}
+
+/**
+ * The header that says what the page's `<meta name="robots">` says, for an author whose Ethos
+ * is below zero (`ethosStanding.ts`): a crawler that reads headers, not markup, leaves the page
+ * out too. Set for those pages only, so every other page's response is what it was.
+ */
+function noindexForEthos(res: Response): void {
+  res.setHeader('X-Robots-Tag', 'noindex');
 }
 
 /**
@@ -844,6 +859,8 @@ interface FirstFrame {
    * eagerly and first (`media-first-paint.ts`).
    */
   lcpImage?: string;
+  /** The dark scheme's `lcpImage`, when the page has one (`OgData.lcpImageDark`). */
+  lcpImageDark?: string;
 }
 
 /** The card with the frame's language and largest picture when it says none of its own. */
@@ -851,7 +868,10 @@ function withFrameFacts(og: OgData | null, layer: FirstFrame | null): OgData | n
   if (!og || !layer) return og;
   const lang = !og.lang && layer.lang ? { lang: layer.lang } : {};
   const lcp = !og.lcpImage && layer.lcpImage ? { lcpImage: layer.lcpImage } : {};
-  return Object.keys(lang).length || Object.keys(lcp).length ? { ...og, ...lang, ...lcp } : og;
+  const lcpDark = !og.lcpImage && layer.lcpImageDark ? { lcpImageDark: layer.lcpImageDark } : {};
+  return Object.keys(lang).length || Object.keys(lcp).length || Object.keys(lcpDark).length
+    ? { ...og, ...lang, ...lcp, ...lcpDark }
+    : og;
 }
 
 /**
@@ -876,7 +896,16 @@ async function serveShell(
 ): Promise<void> {
   const og = status === 200 ? withFrameFacts(card, layer) : card;
   if (wantsDocumentParts(res.req)) {
-    serveDocumentParts(res, og, status, bootstrap, cacheControl, layer);
+    // `?hl=es|ca|en` on any page: the interface language the reader asked for, apart from the page's content language (`og.lang`).
+    serveDocumentParts(
+      res,
+      og,
+      status,
+      bootstrap,
+      cacheControl,
+      layer,
+      requestedInterfaceLanguage(res.req.query.hl),
+    );
     return;
   }
   const shell = (await getShell()) ?? FALLBACK_SHELL;
@@ -921,6 +950,7 @@ function serveDocumentParts(
   bootstrap: ShellBootstrap | undefined,
   cacheControl: string,
   layer: FirstFrame | null,
+  interfaceLanguage?: string,
 ): void {
   const frame = status === 200 ? layer : null;
   res.status(status);
@@ -943,6 +973,7 @@ function serveDocumentParts(
       body: frame?.html ?? '',
       ...(noscript ? { noscript } : {}),
       ...(og?.lang ? { lang: og.lang } : {}),
+      ...(interfaceLanguage ? { interfaceLang: interfaceLanguage } : {}),
     }),
   );
 }
@@ -990,12 +1021,12 @@ router.use((req, res, next) => {
 });
 
 /**
- * A page that exists whatever the database holds — home, explore and channels.
+ * A page that exists whatever the database holds — home and explore.
  * Their canonical and indexing metadata live here, never in the shell every
  * unknown path is answered with.
  */
 function serveStaticPage(
-  path: '/' | '/explore' | '/channels',
+  path: '/' | '/explore',
   og: (req: Request) => OgData,
   frame: (og: OgData, req: Request) => Promise<FirstFrame>,
 ): void {
@@ -1026,17 +1057,10 @@ async function homeFrame(og: OgData, req: Request): Promise<FirstFrame> {
   const content = homeContent({
     heading: variant?.heading ?? og.title,
     description: og.description,
-    copy: variant ? HOME_PAGE_COPY[variant.lang] : undefined,
+    copy: variant ? homePageCopy(variant.lang) : undefined,
     // From the last sitemap build; none before one. Never a request-time read.
     hashtags: (await topSitemapHashtags()).slice(0, HOME_HASHTAG_COUNT),
   });
-  return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
-}
-
-/** `/channels`: its heading and what it is; the channels themselves are Allo's, read by the app. */
-async function channelsFrame(og: OgData): Promise<FirstFrame> {
-  const content =
-    '<h1 class="mp-title">Channels</h1>' + `<p class="mp-lead">${escapeHtml(og.description)}</p>`;
   return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
 }
 
@@ -1061,7 +1085,6 @@ async function exploreFrame(og: OgData, req: Request): Promise<FirstFrame> {
 
 serveStaticPage('/', (req) => mapHomepageOg(req.query.hl), homeFrame);
 serveStaticPage('/explore', mapExploreOg, exploreFrame);
-serveStaticPage('/channels', mapChannelsOg, channelsFrame);
 
 for (const [path, text] of [
   ['/llms.txt', LLMS_TXT],
@@ -1227,14 +1250,11 @@ router.get('/robots.txt', (req, res) => {
   res.send(API_HOSTS.has(req.hostname.toLowerCase()) ? API_ROBOTS_TXT : ROBOTS_TXT);
 });
 
-// Legal and trust pages live on oxy.so — permanent redirect only on the apex web
-// host. `/trust.php` is an old address still linked from outside; the Transparency
-// Center is its page today.
+// Mention has no legal pages of its own and no redirects for them: its links point
+// straight at oxy.so (`LEGAL_PAGE_URLS`). `/trust.php` is an old address still linked
+// from outside; the Transparency Center is its page today, so it redirects, only on
+// the apex web host.
 const OXY_PAGE_REDIRECTS: ReadonlyMap<string, string> = new Map([
-  ['/terms', LEGAL_PAGE_URLS.terms],
-  ['/terms/', LEGAL_PAGE_URLS.terms],
-  ['/privacy', LEGAL_PAGE_URLS.privacy],
-  ['/privacy/', LEGAL_PAGE_URLS.privacy],
   ['/trust.php', 'https://oxy.so/transparency/'],
 ]);
 
@@ -1381,7 +1401,7 @@ router.get(
     // would silently kill inbound federation.
     if (isLocalProfileUrl && wantsActivityPub(req.headers.accept)) {
       res.setHeader('Vary', 'Accept');
-      return res.redirect(302, AP_ACTOR_BASE + encodeURIComponent(handle));
+      return res.redirect(302, AP_ACTOR_BASE + encodeURIComponent(normalizeActorUsername(handle)));
     }
 
     res.setHeader('Vary', 'Accept');
@@ -1458,7 +1478,7 @@ router.get(
       return;
     }
 
-    let policy: MentionProfileSeoPolicy = { visible: true, indexable: true };
+    let policy: MentionProfileSeoPolicy = { visible: true, indexable: true, ethosNegative: false };
     let content = { adult: false, thin: false };
     try {
       if (profile) {
@@ -1516,6 +1536,9 @@ router.get(
         : mapped && (!policy.indexable || thin)
           ? withoutIndexing(mapped)
           : mapped;
+    // An account whose Ethos is below zero: its page's robots says `noindex` (`policy.indexable`),
+    // and so does the header.
+    if (policy.ethosNegative) noindexForEthos(res);
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
     // round-trip later. Only reached for a profile Mention publishes.
@@ -1607,6 +1630,25 @@ router.get(
 );
 
 const SIGN_IN_FOR_POST = 'Sign in to Mention if you have access to this post.';
+const UNAVAILABLE_IN_COUNTRY = 'This post is not available in your country.';
+
+/**
+ * A page that differs by the reader's country is that reader's own: the edge keeps no copy for
+ * another country (the way a film shown in some countries only is `private`).
+ */
+const TERRITORIAL_PAGE_CACHE = 'private, no-store';
+
+/**
+ * What a `geo_restrict` directive says about a page of these posts (the post, and the original it
+ * shows when it is a boost or a quote), for this reader's PROVEN country: `hiddenHere` withholds the
+ * page, `territorial` says it must not be cached for anyone else.
+ */
+function pageGeoVerdict(req: Request, post: PostRecord) {
+  const ids = [String(post.id), post.boostOf, post.quoteOf].filter((id): id is string =>
+    Boolean(id),
+  );
+  return postGeoVerdict(ids, readerCountry(req.headers['cf-ipcountry']));
+}
 
 function unavailablePostPage(path: string, description: string): OgData {
   return noindexPage(`${config.web.origin}${path}`, 'Post unavailable', description);
@@ -1614,7 +1656,7 @@ function unavailablePostPage(path: string, description: string): OgData {
 
 /** Whether a public, published post's page may be shown, and indexed. */
 type PostPageVisibility =
-  | { visible: true; indexable: boolean; adultAuthor: boolean }
+  | { visible: true; indexable: boolean; adultAuthor: boolean; ethosNegative: boolean }
   | { visible: false; description: string };
 
 /**
@@ -1631,7 +1673,12 @@ async function postPageVisibility(
   const [author, original] = await Promise.all([policyFor(post), originalRead]);
   if (!author.visible) return { visible: false, description: SIGN_IN_FOR_POST };
   if (!post.boostOf) {
-    return { visible: true, indexable: author.indexable, adultAuthor: author.adult };
+    return {
+      visible: true,
+      indexable: author.indexable,
+      adultAuthor: author.adult,
+      ethosNegative: author.ethosNegative,
+    };
   }
 
   const originalPolicy =
@@ -1645,6 +1692,7 @@ async function postPageVisibility(
     visible: true,
     indexable: author.indexable && originalPolicy.indexable,
     adultAuthor: author.adult || originalPolicy.adult,
+    ethosNegative: author.ethosNegative || originalPolicy.ethosNegative,
   };
 }
 
@@ -1783,6 +1831,17 @@ router.get(
         await serveShell(res, unavailablePostPage(req.path, SIGN_IN_FOR_POST));
         return;
       }
+      const geo = await pageGeoVerdict(req, post);
+      if (geo.hiddenHere) {
+        await serveShell(
+          res,
+          unavailablePostPage(req.path, UNAVAILABLE_IN_COUNTRY),
+          200,
+          undefined,
+          TERRITORIAL_PAGE_CACHE,
+        );
+        return;
+      }
 
       // A page whose card is not cached asks Oxy for everything below: it takes
       // a token from the post pages' budget first (`postRenderBudget.ts`), so a
@@ -1873,13 +1932,19 @@ router.get(
       // A remote account's post is indexed like a local one, self-canonical,
       // unless its author or their origin keeps it out of search engines
       // (inside `verdict.indexable`) or it is thin — the rules the post
-      // sitemaps list by.
+      // sitemaps list by. An author whose Ethos is below zero is kept out the same way,
+      // and the header says so too.
+      if (verdict.ethosNegative) noindexForEthos(res);
       await serveShell(
         res,
         page,
         200,
         undefined,
-        repliesFellShort ? INCOMPLETE_PAGE_CACHE : ENTITY_PREVIEW_CACHE,
+        geo.territorial
+          ? TERRITORIAL_PAGE_CACHE
+          : repliesFellShort
+            ? INCOMPLETE_PAGE_CACHE
+            : ENTITY_PREVIEW_CACHE,
         frame,
       );
     } catch (error) {
@@ -1909,9 +1974,15 @@ router.get(
 /** What a post's video pages may show of it. */
 type VideoResolution =
   | { status: 'missing' }
-  | { status: 'unavailable' }
+  | { status: 'unavailable'; territorial?: boolean }
   | { status: 'gated' }
-  | { status: 'ok'; facts: VideoFacts | null; indexed: boolean };
+  | {
+      status: 'ok';
+      facts: VideoFacts | null;
+      indexed: boolean;
+      ethosNegative: boolean;
+      territorial: boolean;
+    };
 
 /**
  * The post's video, as its pages may show it: by the post page's own visibility
@@ -1934,6 +2005,8 @@ async function resolveVideoPost(id: string, req: Request): Promise<VideoResoluti
     : Promise.resolve(null);
   const verdict = await postPageVisibility(post, originalRead, requestAuthorPolicies());
   if (!verdict.visible) return { status: 'unavailable' };
+  const geo = await pageGeoVerdict(req, post);
+  if (geo.hiddenHere) return { status: 'unavailable', territorial: true };
   if (resolvePostOgSafety(post, await originalRead, verdict.adultAuthor).requiresWarning) {
     return { status: 'gated' };
   }
@@ -1961,7 +2034,13 @@ async function resolveVideoPost(id: string, req: Request): Promise<VideoResoluti
   const thin = isThinRecord(post) && !(await loadOriginReplies([id])).get(id);
   const indexed =
     verdict.indexable && !post.boostOf && postMayBeIndexed(post, { indexable: true }) && !thin;
-  return { status: 'ok', facts, indexed };
+  return {
+    status: 'ok',
+    facts,
+    indexed,
+    ethosNegative: verdict.ethosNegative,
+    territorial: geo.territorial,
+  };
 }
 
 const GATED_VIDEO = 'This video is marked sensitive. Open it on Mention to view it.';
@@ -2224,7 +2303,7 @@ async function shareImageSource(
   return {
     key: `post:${video.facts.postId}:${video.facts.poster}`,
     source: { artworkUrl: video.facts.poster },
-    cache: SHARE_IMAGE_PUBLIC_CACHE,
+    cache: video.territorial ? SHARE_IMAGE_PRIVATE_CACHE : SHARE_IMAGE_PUBLIC_CACHE,
   };
 }
 
@@ -2298,13 +2377,22 @@ for (const kind of ['watch', 'clips'] as const) {
           return;
         }
         const video = await resolveVideoPost(id, req);
+        if (video.status === 'ok' && video.ethosNegative) noindexForEthos(res);
         const page =
           video.status === 'ok' && video.facts
             ? mapVideoPageOg(video.facts, kind, { indexed: video.indexed })
             : video.status === 'gated'
               ? plainVideoPage(path, GATED_VIDEO, 'noindex,nofollow')
               : plainVideoPage(path, 'Watch this video on Mention.', 'noindex,follow');
-        await serveShell(res, page, 200, undefined, ENTITY_PREVIEW_CACHE);
+        const territorial =
+          (video.status === 'ok' || video.status === 'unavailable') && video.territorial === true;
+        await serveShell(
+          res,
+          page,
+          200,
+          undefined,
+          territorial ? TERRITORIAL_PAGE_CACHE : ENTITY_PREVIEW_CACHE,
+        );
       } catch (error) {
         logger.warn('[webShell] Video page resolution failed', {
           path: req.path,
@@ -2354,7 +2442,10 @@ router.get(
     try {
       const video = await resolveVideoPost(id, req);
       if (video.status === 'ok' && video.facts) {
-        res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+        res.setHeader(
+          'Cache-Control',
+          video.territorial ? TERRITORIAL_PAGE_CACHE : ENTITY_PREVIEW_CACHE,
+        );
         res.status(200).send(renderEmbedPage(video.facts));
         return;
       }
@@ -2407,7 +2498,10 @@ router.get('/oembed', webShellRateLimiter, async (req: Request, res: Response) =
   try {
     const video = await resolveVideoPost(id, req);
     if (video.status === 'ok' && video.facts) {
-      res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+      res.setHeader(
+        'Cache-Control',
+        video.territorial ? TERRITORIAL_PAGE_CACHE : ENTITY_PREVIEW_CACHE,
+      );
       res.json(
         videoOembed(video.facts, {
           width: positiveInt(req.query.maxwidth),

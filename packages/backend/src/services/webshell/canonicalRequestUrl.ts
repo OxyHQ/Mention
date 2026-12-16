@@ -12,10 +12,9 @@
  * - `%40` is `@` (`handlePathSegment` keeps the `@` literal everywhere this
  *   service and the app write a profile URL), and no other escape is touched;
  * - a trailing slash goes (`/explore/` is `/explore`), except the root's;
- * - a FEDERATED handle (`user@domain`) is lowercase: it is stored that way
- *   (`normalizeFederatedAcct`). A local handle keeps its stored spelling: one
- *   account is stored with capitals (`/@Elixyr`), and its canonical says so. A
- *   hashtag is its `normalizeHashtag` form;
+ * - a handle, local or `user@domain`, is lowercase, as every username is; only
+ *   the handle segment changes, never what follows it. A hashtag is its
+ *   `normalizeHashtag` form;
  * - click-tracking parameters, and a watch page's `mediaIndex`, name no
  *   different page, so they are dropped. Every other parameter stays, in order;
  * - the retired `/mention?uri=<profile link>` (an imported mention, before the
@@ -55,13 +54,7 @@ const NOT_A_PAGE: ReadonlySet<string> = new Set([
 /** The exact paths that are redirected to oxy.so, which must bypass
  * canonicalisation so the redirect route answers each spelling in one hop (no
  * trailing-slash or tracking-parameter redirect first). */
-const LEGAL_PATHS: ReadonlySet<string> = new Set([
-  '/terms',
-  '/terms/',
-  '/privacy',
-  '/privacy/',
-  '/trust.php',
-]);
+const OXY_REDIRECT_PATHS: ReadonlySet<string> = new Set(['/trust.php']);
 
 /** An escape triplet, or a run of anything else. */
 const ESCAPE_OR_TEXT = /%[0-9a-f]{2}|[^%]+|%/gi;
@@ -89,8 +82,7 @@ function canonicalPath(path: string): string {
   const segments = next.split('/');
   const first = segments[1];
   if (first?.startsWith('@')) {
-    // Only an account of another server: its handle is stored lowercase.
-    if (first.indexOf('@', 1) > 0) segments[1] = lowercaseOutsideEscapes(first);
+    segments[1] = lowercaseOutsideEscapes(first);
     next = segments.join('/');
   } else if (first === 'hashtag' && segments.length === 3) {
     const tag = decoded(segments[2]);
@@ -122,8 +114,8 @@ export function canonicalRequestUrl(originalUrl: string): string | null {
   const rawQuery = queryAt < 0 ? '' : originalUrl.slice(queryAt + 1);
   if (!rawPath.startsWith('/') || rawPath.startsWith('//')) return null;
   if (NOT_A_PAGE.has(rawPath.split('/')[1] ?? '')) return null;
-  // The route handler matches each legal path as written.
-  if (LEGAL_PATHS.has(rawPath)) return null;
+  // The route handler matches each redirected path as written.
+  if (OXY_REDIRECT_PATHS.has(rawPath)) return null;
 
   const path = canonicalPath(rawPath);
   if (path === '/mention') {

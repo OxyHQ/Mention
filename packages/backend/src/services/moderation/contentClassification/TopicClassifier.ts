@@ -7,8 +7,8 @@
  * baseline classifier depends on the interface, not the implementation.
  */
 
-import { KEYWORD_TOPIC_RULES, isTopicSlug, type TopicSlug } from './taxonomy';
-import { SUBTOPICS, withParentTopics } from './topicHierarchy';
+import { POLITICAL_NAMES, KEYWORD_TOPIC_RULES, isTopicSlug, type TopicSlug } from './taxonomy';
+import { SUBTOPICS, topicLabelVariants, withParentTopics } from './topicHierarchy';
 import { ownText } from '../../quality/postShape';
 import { escapeRegExp } from '@oxy.so/utils/text';
 
@@ -39,18 +39,34 @@ export interface TopicClassifier {
 const TENNIS_SHOES =
   /(?<![\p{L}\p{M}\p{N}_])(?:los|unos|mis|tus|sus|estos|esos|aquellos|nuestros|vuestros|pares\s+de|par\s+de)\s+tenis(?![\p{L}\p{M}\p{N}_])/giu;
 
+// A genre or a criminal investigation alone is not research. Mask only
+// the ambiguous phrase so a second, independent science signal survives.
+export function withoutIncidentalScience(text: string): string {
+  return text.replace(
+    /(?<![\p{L}\p{M}\p{N}_])(?:science[\s-]+fiction|ciencia[\s-]+ficci[oó]n|investigadores (?:policiales|de la polic[ií]a|de la guardia civil|del caso))(?![\p{L}\p{M}\p{N}_])/giu,
+    ' ',
+  );
+}
+
 // JS \b treats accented letters as separators. Compile one Unicode matcher per topic.
 const WORD = String.raw`[\p{L}\p{M}\p{N}_]`;
 const children = SUBTOPICS.map((t) => ({ topic: t.slug, keywords: [t.en, t.es, ...t.terms] }));
+const figureTags = new Set(POLITICAL_NAMES.map((name) => name.replace(/[- ]/g, '')));
 const childrenByTag = new Map<string, TopicSlug>();
 // A short display label can stand alone or be a tag without being a prose keyword.
 const standaloneLabels = new Map<string, TopicSlug>();
 for (const child of SUBTOPICS) {
+  for (const label of [child.en, child.es]) {
+    for (const spelling of topicLabelVariants(label)) {
+      childrenByTag.set(spelling.toLowerCase(), child.slug);
+      standaloneLabels.set(spelling.toUpperCase(), child.slug);
+    }
+  }
   if ('displayEs' in child) {
     standaloneLabels.set(child.displayEs.toUpperCase(), child.slug);
     childrenByTag.set(child.displayEs.toLowerCase().replace(/[- ]/g, ''), child.slug);
   }
-  for (const term of [child.en, child.es, ...child.terms])
+  for (const term of child.terms)
     childrenByTag.set(term.toLowerCase().replace(/[- ]/g, ''), child.slug);
 }
 
@@ -95,11 +111,23 @@ export class RuleBasedTopicClassifier implements TopicClassifier {
     }
 
     for (const tag of input.hashtags ?? input.hashtagsNorm) {
+      if (figureTags.has(tag)) topics.push('politics');
       const child = childrenByTag.get(tag);
       if (child) topics.push(child);
     }
 
-    const prose = ownText(input.text).normalize('NFC').replace(TENNIS_SHOES, ' ');
+    const prose = withoutIncidentalScience(
+      ownText(input.text)
+        .normalize('NFC')
+        .replace(TENNIS_SHOES, ' ')
+        // A suit in a card game or a verb of precedence is not a surname.
+        .replace(
+          /\btrump[ -](?:cards?|suits?|tricks?)\b|\b(?:can|could|will|would|should|must|may|always|never)\s+trump\b/giu,
+          ' ',
+        )
+        // A prescription alone is not a recipe. Preserve any other culinary evidence.
+        .replace(/\brecetas? (?:médicas?|electrónicas?|de medicamentos|de farmacia)\b/giu, ' '),
+    );
     if (prose) {
       const candidates = new Set(unindexed);
       const upper = prose.toUpperCase();

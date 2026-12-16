@@ -13,6 +13,7 @@ import { discloseBoosts } from '../monetization/promotion/disclosure';
 import { postRevision, type HydrationRevisions } from '../posts/hydrationRevisions';
 import { isFallbackUserSummary, postHydrationService } from '../posts/PostHydrationService';
 import { logger } from '../../utils/logger';
+import { geoRestrictedPostIds } from '../moderation/directives/postGeoRestrictions';
 import type { RequestLanguages } from '../../utils/viewerLanguage';
 
 /** A cached anonymous page and what it was hydrated from. */
@@ -43,6 +44,7 @@ const ANONYMOUS = { accessToken: null } as const;
 export async function revalidateAnonymousFeed<T extends FeedResponse | SlicedFeedResponse>(
   snapshot: AnonymousFeedSnapshot<T>,
   requestLanguages?: RequestLanguages,
+  country?: string | null,
 ): Promise<T> {
   const { page } = snapshot;
   const topLevel = topLevelPosts(page);
@@ -55,8 +57,15 @@ export async function revalidateAnonymousFeed<T extends FeedResponse | SlicedFee
       ),
     ),
   ];
-  const records = await loadPostRecords(graphIds);
-  const stale = await whyStale(snapshot, graphIds, records);
+  // The page is shared by every signed-out reader whatever their country, so a post a
+  // `geo_restrict` directive withholds in THIS reader's country must come out of it: the page
+  // is built again for them (hydration drops it). Unknown country: nothing is withheld.
+  const [records, restricted] = await Promise.all([
+    loadPostRecords(graphIds),
+    geoRestrictedPostIds(graphIds, country),
+  ]);
+  const stale =
+    (await whyStale(snapshot, graphIds, records)) ?? (restricted.size > 0 ? 'geo' : null);
   if (!stale) {
     // A Boost bought or spent since the page was kept changes what it must show.
     await Promise.all([hydratePostMedia(rendered, ANONYMOUS), discloseBoosts(rendered)]);
@@ -70,6 +79,7 @@ export async function revalidateAnonymousFeed<T extends FeedResponse | SlicedFee
     page,
     topLevel.flatMap((post) => byId.get(post.id) ?? []),
     requestLanguages,
+    country,
   );
 }
 
@@ -131,11 +141,13 @@ async function rehydrate<T extends FeedResponse | SlicedFeedResponse>(
   response: T,
   records: readonly PostRecord[],
   requestLanguages?: RequestLanguages,
+  country?: string | null,
 ): Promise<T> {
   const fresh = await postHydrationService.hydratePosts([...records], {
     safetyRequester: ANONYMOUS,
     maxDepth: 2,
     requestLanguages,
+    ...(country ? { catalogReader: { country } } : {}),
   });
   // The cached page was gated for a reader who opted into nothing; what changed
   // since is gated the same way.

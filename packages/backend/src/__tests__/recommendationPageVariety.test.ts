@@ -136,6 +136,20 @@ describe('page caps', () => {
     expect(result.page).toHaveLength(12);
   });
 
+  it('prefers another author on a public page and retains repeats when supply is scarce', () => {
+    const burst = many(4, () => ({ author: 'one' }), 'b');
+    const others = many(4, () => ({}), 'o');
+    expect(ids(selectVaried([...burst, ...others], unitOf, 6, true).page)).toEqual([
+      'b0',
+      'b1',
+      'o0',
+      'o1',
+      'o2',
+      'o3',
+    ]);
+    expect(selectVaried(burst, unitOf, 4, true).page).toHaveLength(4);
+  });
+
   it('samples other subjects and stories on public pages without starving a narrow feed', () => {
     const story = many(6, () => ({ story: 's' }), 's');
     const topic = many(6, () => ({ topic: 'sports' }), 't');

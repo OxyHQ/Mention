@@ -29,8 +29,7 @@ export interface ValidateDefinitionOptions {
 }
 
 export type ValidateDefinitionResult =
-  | { valid: true; definition: StoredFeedDefinition }
-  | { valid: false; error: string };
+  { valid: true; definition: StoredFeedDefinition } | { valid: false; error: string };
 
 const VALID_MODES: readonly FeedDefinitionMode[] = ['ranked', 'chronological'];
 

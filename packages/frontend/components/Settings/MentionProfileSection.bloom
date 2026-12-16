@@ -133,6 +133,8 @@ struct MentionProfileSection: View {
         if let next = appProfile(try response.json()) { profile = next }
         editing = none
         pickerOpen = false
+        // The reader as Mention shows them (their posts, the sidebar, the composer) follows at once, without a reload.
+        await session.account.reloadAppProfile()
       } catch let refused as HTTPError {
         let code = (try? JSON.parse(refused.body))?["code"]?.string
         let key = appProfileErrorKey(status: refused.status, code: code)

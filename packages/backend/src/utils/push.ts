@@ -309,6 +309,10 @@ export async function formatPushForNotification(n: PushNotificationSource, looku
     poke: { title: 'Poke!', body: `${actorName} poked you` },
     chat_request: { title: 'New message', body: `${actorName} sent you a message` },
     welcome: { title: 'Welcome to Mention', body: 'Thanks for joining!' },
+    moderation: {
+      title: 'A decision about your content',
+      body: 'Something you posted was restricted. See why and how to contest it.',
+    },
     post: { title: 'New post', body: `${actorName} posted a new update` },
   };
   const f = map[n.type] || { title: 'Notification', body: 'You have a new notification' };

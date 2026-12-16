@@ -1,0 +1,41 @@
+name: Bloom release update
+
+# A single dependency PR updates the exact published CLI, its BloomUI and the lock for every target.
+# The shared workflow checks all intervening release notes before it can enable auto-merge.
+# GitHub runs this organisation's schedules hours late or not at all (deploy-web-dependencies.yml's 15-minute schedule ran
+# once between 2026-12-13 09:50 and 2026-12-14 12:00 UTC), so the pull request is also moved after every CI run of main.
+
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  bump:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push'
+    # Everything the called jobs ask for, `merge`'s checks and statuses included (it runs only on a base with no queue, but a
+    # caller that grants less fails to start: Mention's first run, 2026-12-14).
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+      statuses: read
+    uses: OxyHQ/oxy/.github/workflows/bloom-pin.yml@main
+    with:
+      bloom-toolchain: packages/frontend/toolchain
+      merge-queue: true
+      # Without the App, a pull request opened with GITHUB_TOKEN starts no workflow: CI and the required Android check are
+      # dispatched on its branch, and a person enqueues it (a GITHUB_TOKEN queue entry starts no merge_group run).
+      ci-workflows: ci.yml android-kotlin-bloom.yml
+    # The bun-autoupdate App's credentials, so the pull request is pushed and enqueued as the App and its CI and merge_group
+    # runs start (oxy-autobump.yml's); empty until the repository holds them.
+    secrets:
+      BUN_BOT_CLIENT_ID: ${{ secrets.BUN_BOT_CLIENT_ID }}
+      BUN_BOT_PRIVATE_KEY: ${{ secrets.BUN_BOT_PRIVATE_KEY }}

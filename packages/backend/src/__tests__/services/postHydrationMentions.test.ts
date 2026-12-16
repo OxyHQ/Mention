@@ -91,6 +91,21 @@ describe('replaceMentionPlaceholders', () => {
     expect(getUserById).not.toHaveBeenCalled();
   });
 
+  it.each(['object Object', '[object Object]'])(
+    'uses the account handle for the malformed display name %s',
+    async (displayName) => {
+      const cache = new Map<string, PostUser>([
+        ['u1', { id: 'u1', username: 'alice', name: { displayName } }],
+      ]);
+      const text = await replaceMentionPlaceholders(
+        '[mention:u1] wrote about [object Object]',
+        ['u1'],
+        cache,
+      );
+      expect(text).toBe('[@alice](alice) wrote about [object Object]');
+    },
+  );
+
   it('resolves multiple distinct mentions in one bulk fetch', async () => {
     getUsersByIds.mockResolvedValue([
       makeOxyUser('u1', 'alice', 'Alice'),

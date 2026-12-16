@@ -7,6 +7,8 @@
  * classes hard-coded, so the engine reproduces their behavior exactly.
  */
 
+import { isTopicSlug } from '../../../services/moderation/contentClassification/taxonomy';
+import { topicName } from '../../../services/topics/topicNames';
 import { MtnConfig } from '@mention/shared-types';
 import type { AuthorFeedFilter, AuthorVideoSort } from '@mention/shared-types';
 
@@ -703,7 +705,14 @@ export function topicDefinition(slug: string): FeedDefinition {
     sources: [enabled('topic', { slug })],
     signals: [],
     filters: [enabled('safety'), contentWarningFilterRef()],
-    execution: { threadGrouping: true, replyContext: false, hydrateMaxDepth: 0 },
+    // A known subject is a discovery page. Space publishers within its
+    // fixed chronological window, keeping arbitrary registry feeds in order.
+    execution: {
+      threadGrouping: true,
+      replyContext: false,
+      hydrateMaxDepth: 0,
+      mixWindow: isTopicSlug(topicName(slug)),
+    },
   };
 }
 

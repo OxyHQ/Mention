@@ -1,0 +1,169 @@
+// The topic grid of `/welcome` and of Settings → Your interests: one component over one store (`TopicChoices`, which every
+// press saves to), so what one screen saves the other draws as chosen, and a change in either is there in both.
+
+import Core
+import Illustrations
+import QueryContent
+import Session
+import SettingsAPI
+
+/// The chips' skeleton: pills of a few widths, as many as the curated grid usually has.
+let INTEREST_CHIP_SKELETON_WIDTHS: [Double] = [92.0, 120.0, 76.0, 104.0, 136.0, 84.0, 112.0, 96.0, 128.0, 72.0, 108.0, 88.0]
+/// A run of taps requests suggestions only for the last topic.
+let INTEREST_SUGGESTION_DELAY_MS = 350
+/// Bloom draws the picker’s chips at its compact button height.
+let INTEREST_CHIP_HEIGHT = 28.0
+
+/// The topic grid: with no query the curated categories (and "Friends and family"), else the catalogue's matches; beside the
+/// curated grid, what the catalogue has learned is related to the last topic chosen. A failed load says so with a retry, never an
+/// empty catalogue. Every chip is inert until the sweep of what the viewer follows has landed: until then "not followed" and
+/// "not asked yet" look the same.
+///
+/// A chip's follow target is resolved when it is pressed (`POST /topics/:slug/follow-target` on Oxy), not as the grid opens.
+public struct InterestPicker: View {
+  /// What the reader searched for; none shows the curated categories.
+  var query: String = ""
+  /// The slugs chosen, in the order they were chosen: the store's (`TopicChoices.shared.chosen`), or the preview's own.
+  let chosen: [String]
+  /// A chip's press: the store's `toggle`, or the preview's local change.
+  let onToggle: (String) -> Void
+  /// A preview edits only its own selection: nothing is read from the store or written to it.
+  var preview: Bool = false
+  /// Chips of the screen's own, after the topics in the same wrapping row (the welcome's profiles).
+  var extra: View? = none
+
+  private let session = MentionSession.shared
+  private let choices = TopicChoices.shared
+  @Environment(\.locale) private var locale
+
+  @State private var topics: [PickerTopic] = []
+  @State private var related: [PickerTopic] = []
+  /// The catalogue's read: `loading`, `failed` or `ready`.
+  @State private var phase: String = "loading"
+
+  func trimmed() -> String { query.trimmingStart().trimmingEnd() }
+
+  /// The topic suggestions are seeded by: the last chosen, never the social interest (it has no related topics).
+  func seed() -> String? { chosen.reversed().first(where: { $0 != FRIENDS_AND_FAMILY }) }
+
+  /// `GET /topics/categories`, or `GET /topics/search` for a query.
+  func loadCatalogue() async {
+    // A new query's task cancels this one's read (`.task(id:)`), so a late answer never lands on it.
+    phase = "loading"
+    let request = topicCatalogueRequest(query)
+    do {
+      let response = try await session.client(language: "").send(request.method, request.path, query: request.query.setting("locale", locale.identifier))
+      let found = pickerTopicsFrom(try response.json())
+      topics = trimmed().isEmpty ? pickerChoices(found) : found
+      phase = "ready"
+    } catch {
+      if !isCancelled(error) { phase = "failed" }
+    }
+  }
+
+  /// Debounce bursts of presses, and keep the suggestions a person already saw: a new topic's add to them, the oldest ones
+  /// nobody chose go when there are too many.
+  func loadSuggestions() async {
+    guard trimmed().isEmpty, let slug = seed() else { return }
+    do { try await sleep(for: .milliseconds(INTEREST_SUGGESTION_DELAY_MS)) } catch { return }
+    let request = topicRelatedRequest(slug)
+    // A topic nothing is learned about yet, or an Oxy that is down, only means no extra chips.
+    if let response = try? await session.client(language: "").send(request.method, request.path, query: request.query.setting("locale", locale.identifier)),
+       let body = try? response.json() {
+      var exclude = Set(topics.map { $0.slug })
+      for item in related { exclude.insert(item.slug) }
+      let fresh = mergeRelatedTopics([relatedTopicsFrom(body)], exclude: exclude, limit: 5)
+      var kept = related + fresh
+      while kept.count > TOPIC_RELATED_CHIPS {
+        guard let old = kept.first(where: { !chosen.contains($0.slug) }) else { break }
+        kept = kept.filter { $0.slug != old.slug }
+      }
+      related = kept
+    }
+  }
+
+  /// The chips: the grid and what it suggests, with every topic chosen kept even when it came from an older group of suggestions;
+  /// a search shows only its matches.
+  func shown() -> [PickerTopic] {
+    trimmed().isEmpty ? visibleTopicChoices(topics + related, chosen: chosen) : topics
+  }
+
+  func chip(_ topic: PickerTopic) -> View {
+    let on = chosen.contains(topic.slug)
+    let label = on ? String(
+      localized: "settings.interests.chipUnfollow",
+      args: ["topic": topic.label],
+      defaultValue: "Unfollow {{topic}}",
+    ) : String(localized: "settings.interests.chipFollow", args: ["topic": topic.label], defaultValue: "Follow {{topic}}")
+    // Inverted: an outlined chip off, the ink's solid fill on, so a choice reads at a glance in light and dark.
+    return Chip(Icon(on ? .check : .add), Text(topic.label))
+    .size(.lg)
+    .style(.inverted)
+    .toggle(Binding(get: on, set: { _ in onToggle(topic.slug) }))
+    .disabled(!preview && (!choices.ready || choices.pending[topic.slug] == true))
+    .label(label)
+    .id(topic.slug)
+  }
+
+  func skeleton() -> View {
+    HStack(spacing: .sm) {
+      for (index, width) in INTEREST_CHIP_SKELETON_WIDTHS.enumerated() {
+        Skeleton("pill").frame(width: width, height: INTEREST_CHIP_HEIGHT).id(index)
+      }
+    }
+    .wrap()
+    .accessibilityHidden(true)
+  }
+
+  func retry() -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(String(localized: "settings.interests.loadError")).foregroundStyle(.muted)
+      Button(String.common(.retry))
+      .size(.compact)
+      .style(.subtle)
+      .tint(.neutral)
+      .onPress { await loadCatalogue() }
+    }
+  }
+
+  func empty() -> View {
+    EmptyState(
+      trimmed().isEmpty ? String(localized: "settings.interests.noTopics", defaultValue: "No topics are available yet.") : String(
+        localized: "settings.interests.noMatches",
+        args: ["query": trimmed()],
+        defaultValue: "No topics match “{{query}}”.",
+      ),
+    )
+    .style(.compact)
+    .illustration(trimmed().isEmpty ? DiscoverIllustration(size: EMPTY_STATE_ART_COMPACT) : SearchIllustration(size: EMPTY_STATE_ART_COMPACT))
+  }
+
+  public var body: some View {
+    QueryContent(
+      loading: phase == "loading",
+      failed: phase == "failed",
+      isEmpty: topics.isEmpty,
+      retry: { await loadCatalogue() },
+      skeleton: skeleton(),
+      failure: retry(),
+      empty: empty(),
+    ) {
+      VStack(alignment: .leading, spacing: .lg) {
+        if !preview && choices.failed {
+          VStack(alignment: .leading, spacing: .md) {
+            Text(String(localized: "settings.interests.followUnavailable")).foregroundStyle(.muted)
+            Button(String.common(.retry)).size(.compact).style(.subtle).tint(.neutral).onPress { await choices.load() }
+          }
+        }
+        HStack(spacing: .sm) {
+          for topic in shown() { chip(topic) }
+          if let more = extra { more }
+        }
+        .wrap()
+      }
+    }
+    .task(id: "\(trimmed())") { await loadCatalogue() }
+    .task(id: session.accountId ?? "") { if !preview { await choices.load() } }
+    .task(id: "\(phase)|\(trimmed())|\(seed() ?? "")") { if phase == "ready" { await loadSuggestions() } }
+  }
+}

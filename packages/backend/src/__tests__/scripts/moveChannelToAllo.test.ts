@@ -378,11 +378,10 @@ describe('the Allo channel client', () => {
     return { calls, fetchImpl };
   }
 
-  it('creates the channel when the handle is free, as the operator', async () => {
+  it('creates the channel when the handle is free, through the acting-for transport it is given', async () => {
     const s = server([{ status: 404 }, { status: 201, body: { id: 'c1', handle: 'oxy_news' } }]);
     const client = createAlloChannelsClient({
       baseUrl: 'https://allo.test/',
-      token: 'secret',
       fetchImpl: s.fetchImpl,
     });
     expect(await client.findOrCreateChannel(TARGET)).toEqual({ id: 'c1', handle: 'oxy_news' });
@@ -390,7 +389,7 @@ describe('the Allo channel client', () => {
       'GET https://allo.test/v1/channels/oxy_news',
       'POST https://allo.test/v1/channels',
     ]);
-    expect(s.calls[1].headers.Authorization).toBe('Bearer secret');
+    expect(s.calls[1].headers.Authorization).toBeUndefined();
     expect(s.calls[1].body).toEqual({
       ownerAccountId: CHANNEL,
       handle: 'oxy_news',
@@ -411,7 +410,6 @@ describe('the Allo channel client', () => {
     expect(
       await createAlloChannelsClient({
         baseUrl: 'https://allo.test',
-        token: 't',
         fetchImpl: mine.fetchImpl,
       }).findOrCreateChannel(TARGET),
     ).toEqual({ id: 'c1', handle: 'oxy_news' });
@@ -425,13 +423,12 @@ describe('the Allo channel client', () => {
     await expect(
       createAlloChannelsClient({
         baseUrl: 'https://allo.test',
-        token: 't',
         fetchImpl: theirs.fetchImpl,
       }).findOrCreateChannel(TARGET),
     ).rejects.toThrow('another account');
   });
 
-  it('takes 200 (the same sourceRef again) and 201 as published, anything else as a failure without the token', async () => {
+  it('takes 200 (the same sourceRef again) and 201 as published, anything else as a failure', async () => {
     const s = server([
       { status: 201, body: { post: { id: 'p1' } } },
       { status: 200, body: { id: 'p1' } },
@@ -439,7 +436,6 @@ describe('the Allo channel client', () => {
     ]);
     const client = createAlloChannelsClient({
       baseUrl: 'https://allo.test',
-      token: 'secret',
       fetchImpl: s.fetchImpl,
     });
     const body = {
@@ -452,6 +448,5 @@ describe('the Allo channel client', () => {
     expect(await client.publish('c1', body)).toEqual({ id: 'p1' });
     const failure = await client.publish('c1', body).catch((error: Error) => error);
     expect(String(failure)).toContain('403 (forbidden)');
-    expect(String(failure)).not.toContain('secret');
   });
 });

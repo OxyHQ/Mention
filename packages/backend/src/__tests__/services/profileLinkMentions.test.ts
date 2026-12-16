@@ -577,10 +577,10 @@ describe('what a typed handle costs', () => {
     expect(content.text).toBe(`[mention:${ALICE_OXY_ID}]`);
   });
 
-  it('asks Oxy for the name as the author spelled it', async () => {
+  it('asks Oxy for the lowercase name however the author typed it', async () => {
     await foldProfileLinkMentions(body('@Alice'), []);
 
-    expect(mocks.resolveOxyUser).toHaveBeenCalledWith('Alice');
+    expect(mocks.resolveOxyUser).toHaveBeenCalledWith('alice');
   });
 
   it('cuts the handles to what the resolved links left of the per-post ceiling', async () => {

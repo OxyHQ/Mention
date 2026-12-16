@@ -121,3 +121,77 @@ test("an edited post opens on its author renditions, the first the primary, a ma
   let untagged = try! JSON.parse("{\"variants\":[{\"source\":\"author\",\"text\":\"Hola\"}]}")
   #expect(!composeVariantsFromPost(untagged, COMPOSE_MAIN_ID, fallback: "en").declared)
 }
+
+test("a language already on the post can become primary even at the cap, but cannot be added or renamed over") {
+  let state = spanish().adding("fr")
+  let main = ComposeLanguageTarget.primary
+  let add = ComposeLanguageTarget.add
+  let edit = ComposeLanguageTarget.version("fr")
+  #expect(main.current(state) == "en")
+  #expect(main.allows("es-ES", state))
+  #expect(!add.allows("de", state))
+  #expect(!add.allows("es-ES", spanish()))
+  #expect(add.allows("fr", spanish()))
+  #expect(!edit.allows("es-ES", state))
+  #expect(!edit.allows("en", state))
+  #expect(edit.allows("de", state))
+}
+
+@MainActor
+func correctedSpanishDraft() -> [String] {
+  let store = ComposeStore()
+  store.setText(COMPOSE_MAIN_ID, "Uno")
+  store.addBox()
+  store.setText(store.focused, "Dos")
+  store.addLanguage("es-ES")
+  store.setVariantText(COMPOSE_MAIN_ID, "  ")
+  store.setPrimaryLanguage("es_es")
+  let draft = composeVariantsFrom(composeVariantsJSON(store.variants), fallback: "en")
+  let content = composeVariantContent(draft, COMPOSE_MAIN_ID, primaryText: store.root.text, sharedMedia: []) ?? []
+  return store.boxes.map { $0.text } + [
+    store.variants.activeTag, draft.tags.joined(separator: ","), "\(content.count)",
+    content.first?["tag"]?.string ?? "", content.first?["text"]?.string ?? "",
+  ]
+}
+
+test("choosing an empty Spanish version as primary recovers the original thread without adding a blank English version") {
+  #expect(await correctedSpanishDraft() == ["Uno", "Dos", "es-ES", "es-ES", "1", "es-ES", "Uno"])
+}
+
+@MainActor
+func swappedLanguageDraft() -> [String] {
+  let store = ComposeStore()
+  store.setText(COMPOSE_MAIN_ID, "Hello")
+  store.addLanguage("es-ES")
+  store.setVariantText(COMPOSE_MAIN_ID, "Hola")
+  store.addLanguage("fr")
+  store.setVariantText(COMPOSE_MAIN_ID, "Salut")
+  store.setPrimaryLanguage("es-ES")
+  let swapped = [store.root.text, store.variants.item("en", COMPOSE_MAIN_ID).text, store.variants.item("fr", COMPOSE_MAIN_ID).text]
+  store.setPrimaryLanguage("en")
+  return swapped + [store.root.text, store.variants.item("es-ES", COMPOSE_MAIN_ID).text, store.variants.item("fr", COMPOSE_MAIN_ID).text]
+}
+
+test("making an existing version primary and switching back keeps all three texts") {
+  #expect(await swappedLanguageDraft() == ["Hola", "Hello", "Salut", "Hello", "Hola", "Salut"])
+}
+
+test("translations containing only an article, media or ALT in a later box are never treated as empty") {
+  let original = ComposePrimary(text: "Two", media: [ComposeMedia(id: "cat", kind: .image, alt: "Cat")], article: none)
+  let state = spanish().settingAlt("es-ES", "thread-1", "cat", "Gato")
+  #expect(state.hasContent("es-ES"))
+  #expect(spanish().settingArticle("es-ES", "thread-1", ComposeArticle(title: "Artículo")).hasContent("es-ES"))
+  #expect(spanish().appendingMedia("es-ES", "thread-1", [ComposeMedia(id: "photo", kind: .image)]).hasContent("es-ES"))
+  #expect(state.settingPrimary("es-ES") == state)
+  let (next, boxes) = composePromote(state, "es-ES", ["thread-1": original])
+  #expect(boxes["thread-1"]?.text == "Two")
+  #expect(boxes["thread-1"]?.media.first?.alt == "Gato")
+  #expect(next.item("en", "thread-1").alt["cat"] == "Cat")
+}
+
+test("retagging the original while editing a translation goes back to the original and leaves the translation intact") {
+  let edited = spanish().settingText("es-ES", COMPOSE_MAIN_ID, "Hola").settingPrimary("ca")
+  #expect(edited.tags == ["ca", "es-ES"])
+  #expect(edited.activeTag == "ca")
+  #expect(edited.item("es-ES", COMPOSE_MAIN_ID).text == "Hola")
+}

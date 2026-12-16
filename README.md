@@ -10,7 +10,7 @@ Oxy's own source-available license. See [License](#license) for usage terms.
   <a href="https://mention.org"><img alt="mention.org" src="https://img.shields.io/badge/mention.org-440151?style=flat-square"></a>
   <a href="./LICENSE"><img alt="License Breathe 1.0" src="https://img.shields.io/badge/license-Breathe%201.0-informational?style=flat-square"></a>
   <img alt="TypeScript 6" src="https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript&logoColor=white">
-  <img alt="Bun 1.4.4" src="https://img.shields.io/badge/Bun-1.4.4-000000?style=flat-square&logo=bun&logoColor=white">
+  <img alt="Bun 1.4.5" src="https://img.shields.io/badge/Bun-1.4.5-000000?style=flat-square&logo=bun&logoColor=white">
 </p>
 
 ---
@@ -49,7 +49,7 @@ The interface is built with [**Bloom**](https://github.com/OxyHQ/Bloom).
 
 ## Quick start
 
-You need [Bun](https://bun.sh) 1.4.4, Node.js 24.21.0 for the test runners, and Docker with Compose for the local data plane. The app needs the `bloom` command (see [`packages/frontend`](./packages/frontend)).
+You need [Bun](https://bun.sh) 1.4.5, Node.js 24.21.0 for the test runners, and Docker with Compose for the local data plane. The [frontend](./packages/frontend) installs its published Bloom compiler and UI with Bun.
 
 ```bash
 bun install --frozen-lockfile
@@ -68,7 +68,9 @@ bun run dev:mcp:http     # MCP over streamable HTTP, as production runs it
 Run the app from the frontend workspace:
 
 ```bash
-cd packages/frontend && bloom dev
+cd packages/frontend
+bun install --cwd toolchain --frozen-lockfile --ignore-scripts
+bun run bloom dev web
 ```
 
 <details>
@@ -101,12 +103,13 @@ Outside production the backend runs its own migrations before it reports ready.
 <br>
 
 ```bash
-bun run check            # workspace validators, then build, then type checks
-bun run build            # shared-types, backend, MCP
-bun run test             # every workspace
-bun run lint             # Biome (format + lint), type checks
-bun run lint:fix         # apply Biome's safe fixes and formatting
+bun run lint             # Biome (format + lint), read-only
 bun run format           # format with Biome
+bun run lint:fix         # apply Biome's safe fixes and formatting
+bun run typecheck        # tsc in shared-types, backend, MCP
+bun run test             # shared-types, backend, MCP suites
+bun run check            # what CI runs: doctor, lint, validators, build, typecheck, test
+bun run build            # shared-types, backend, MCP
 ```
 
 Two things save time here. Rebuild `shared-types` before you trust a red type check, because every other package compiles against its built output and reports newly landed symbols as missing. And run backend tests from their own package root, `cd packages/backend && bun run test`, so stale compiled copies cannot be picked up.

@@ -310,9 +310,14 @@ describe('webShell routes (integration)', () => {
     expect(home.text.match(/<h1\b/g)).toHaveLength(1);
     // What Mention is, and the footer's links, the legal ones at their final address.
     expect(home.text).toContain('<h2 class="mp-heading">What is Mention?</h2>');
-    expect(home.text.match(/<footer[\s\S]*?<\/footer>/)?.[0].match(/<a href=/g)).toHaveLength(8);
+    expect(home.text.match(/<footer[\s\S]*?<\/footer>/)?.[0].match(/<a href=/g)).toHaveLength(9);
     expect(home.text).toContain('<a href="/explore">');
     expect(home.text).toContain('<a href="https://oxy.so/transparency/legal/terms/">Terms</a>');
+    // A separate link beside Privacy, never merged into it.
+    expect(home.text).toContain('<a href="https://oxy.so/transparency/legal/privacy/">Privacy</a>');
+    expect(home.text).toContain(
+      '<a href="https://oxy.so/transparency/legal/health-privacy/">Consumer Health Data Privacy</a>',
+    );
 
     // Each language is its own canonical page, naming all of them.
     for (const [path, lang, title] of [
@@ -329,11 +334,6 @@ describe('webShell routes (integration)', () => {
       expect(variant.text.match(/<h1\b/g)).toHaveLength(1);
     }
 
-    const channels = await request(app).get('/channels').set('Host', host);
-    expect(channels.text).toContain('>Channels on Mention</title>');
-    expect(channels.text).toContain('<h1 class="mp-title">Channels</h1>');
-    expect(channels.text).toContain('content="noindex,follow"');
-    expect(channels.text).toContain(`rel="canonical" href="${config.web.origin}/channels"`);
     for (const path of ['/missing-seo-route']) {
       const response = await request(app).get(path).set('Host', host);
       expect(response.text).toBe(SHELL);
@@ -510,6 +510,14 @@ describe('webShell routes (integration)', () => {
     expect(ap.status).toBe(302);
     expect(ap.headers.location).toContain('/ap/users/nate');
 
+    // An uppercase spelling is sent to the actor's one id, never redirected on the way.
+    const cased = await request(makeApp())
+      .get('/@Nate')
+      .set('Host', host)
+      .set('Accept', 'application/activity+json');
+    expect(cased.status).toBe(302);
+    expect(cased.headers.location).toMatch(/\/ap\/users\/nate$/);
+
     const api = await request(makeApp())
       .get('/@nate?utm_source=x')
       .set('Host', new URL(config.web.apiOrigin).hostname);
@@ -523,6 +531,8 @@ describe('webShell routes (integration)', () => {
         ['/@adamsteer%40mapstodon.space', '/@adamsteer@mapstodon.space'],
         ['/%40adamsteer%40mapstodon.space?x=1', '/@adamsteer@mapstodon.space?x=1'],
         ['/%40Adam%40Mapstodon.Space/?utm_source=x&x=1', '/@adam@mapstodon.space?x=1'],
+        ['/@Nate', '/@nate'],
+        ['/@Nate/replies?x=1', '/@nate/replies?x=1'],
         ['/explore/', '/explore'],
         ['/hashtag/Mediatek', '/hashtag/mediatek'],
         ['/notifications/', '/notifications'],
@@ -1011,15 +1021,20 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain('"@type":"Organization"');
   });
 
-  it.each(['/c/news', '/c/news/', '/c/news/about'])(
-    'no longer answers the retired %s: no page and no redirect',
-    async (path) => {
-      const res = await request(makeApp()).get(path);
+  it.each([
+    '/channels',
+    '/channels/news',
+    '/c/news',
+    '/c/news/',
+    '/c/news/about',
+    '/c/news/settings',
+    '/c/news/shop',
+  ])('no longer answers the retired %s: no page and no redirect', async (path) => {
+    const res = await request(makeApp()).get(path);
 
-      expect(res.status).toBe(404);
-      expect(res.headers.location).toBeUndefined();
-    },
-  );
+    expect(res.status).toBe(404);
+    expect(res.headers.location).toBeUndefined();
+  });
 
   it('renders a federated profile root with accented identity in head metadata', async () => {
     stubFetch({
@@ -1184,6 +1199,44 @@ describe('webShell routes (integration)', () => {
       await getDb()
         .update(userSettings)
         .set({ profileHeaderImage: null })
+        .where(eq(userSettings.oxyUserId, AUTHOR));
+    }
+  });
+
+  it('serves a profile with a dark banner both covers, each preloaded for its colour scheme', async () => {
+    await getDb()
+      .insert(userSettings)
+      .values({
+        oxyUserId: AUTHOR,
+        profileHeaderImage: 'banner-file-id',
+        profileHeaderImageDark: 'banner-dark-file-id',
+      })
+      .onConflictDoUpdate({
+        target: userSettings.oxyUserId,
+        set: {
+          profileHeaderImage: 'banner-file-id',
+          profileHeaderImageDark: 'banner-dark-file-id',
+        },
+      });
+    try {
+      stubFetch({
+        ok: true,
+        body: { data: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } } },
+      });
+      const res = await request(makeApp()).get('/@nate');
+      expect(res.status).toBe(200);
+      const light = (resolveBannerUrl('banner-file-id') as string).replace(/&/g, '&amp;');
+      const dark = (resolveBannerUrl('banner-dark-file-id') as string).replace(/&/g, '&amp;');
+      expect(res.text).toContain(
+        `<link rel="preload" as="image" href="${light}" media="(prefers-color-scheme: light)" fetchpriority="high" data-mention-lcp>`,
+      );
+      expect(res.text).toContain(
+        `<link rel="preload" as="image" href="${dark}" media="(prefers-color-scheme: dark)" fetchpriority="high" data-mention-lcp>`,
+      );
+    } finally {
+      await getDb()
+        .update(userSettings)
+        .set({ profileHeaderImage: null, profileHeaderImageDark: null })
         .where(eq(userSettings.oxyUserId, AUTHOR));
     }
   });
@@ -2820,55 +2873,59 @@ describe('webShell post ActivityPub negotiation', () => {
     }
   });
 
-  describe('legal redirects (/terms, /privacy)', () => {
+  describe('oxy.so redirects (/trust.php)', () => {
     const apexHost = new URL(config.web.origin).hostname;
     const apiHost = new URL(config.web.apiOrigin).hostname;
-    const TERMS_REDIRECT = 'https://oxy.so/transparency/legal/terms/';
-    const PRIVACY_REDIRECT = 'https://oxy.so/transparency/legal/privacy/';
+    const TRUST_REDIRECT = 'https://oxy.so/transparency/';
 
-    it.each([
-      ['/terms', TERMS_REDIRECT],
-      ['/terms/', TERMS_REDIRECT],
-      ['/privacy', PRIVACY_REDIRECT],
-      ['/privacy/', PRIVACY_REDIRECT],
-      ['/trust.php', 'https://oxy.so/transparency/'],
-      ['/trust.php?utm_source=x', 'https://oxy.so/transparency/'],
-      ['/Privacy', PRIVACY_REDIRECT],
-      ['/Terms', TERMS_REDIRECT],
-    ])('redirects %s to the oxy.so legal URL', async (path, expected) => {
-      const res = await request(makeApp()).get(path).set('Host', apexHost);
+    it.each([['/trust.php'], ['/trust.php?utm_source=x'], ['/Trust.php']])(
+      'redirects %s to the Transparency Center',
+      async (path) => {
+        const res = await request(makeApp()).get(path).set('Host', apexHost);
 
-      expect(res.status).toBe(301);
-      expect(res.headers.location).toBe(expected);
-      expect(res.headers['cache-control']).toBe('public, max-age=3600');
-    });
+        expect(res.status).toBe(301);
+        expect(res.headers.location).toBe(TRUST_REDIRECT);
+        expect(res.headers['cache-control']).toBe('public, max-age=3600');
+      },
+    );
 
     it('redirects HEAD requests too', async () => {
-      const head = await request(makeApp()).head('/terms').set('Host', apexHost);
+      const head = await request(makeApp()).head('/trust.php').set('Host', apexHost);
       expect(head.status).toBe(301);
-      expect(head.headers.location).toBe(TERMS_REDIRECT);
+      expect(head.headers.location).toBe(TRUST_REDIRECT);
     });
 
-    it('does not redirect POST to the legal pages', async () => {
-      const res = await request(makeApp()).post('/terms').set('Host', apexHost);
+    it('does not redirect POST', async () => {
+      const res = await request(makeApp()).post('/trust.php').set('Host', apexHost);
       expect(res.status).toBe(404);
       expect(res.headers.location).toBeUndefined();
     });
 
     it('does not redirect on the API host', async () => {
-      const res = await request(makeApp()).get('/terms').set('Host', apiHost);
+      const res = await request(makeApp()).get('/trust.php').set('Host', apiHost);
       expect(res.status).toBe(404);
       expect(res.headers.location).toBeUndefined();
     });
 
     it('does not redirect when ActivityPub is requested', async () => {
       const res = await request(makeApp())
-        .get('/terms')
+        .get('/trust.php')
         .set('Host', apexHost)
         .set('Accept', 'application/activity+json');
       expect(res.status).toBe(404);
       expect(res.headers.location).toBeUndefined();
     });
+
+    // Legal pages live on oxy.so and Mention links them directly: it has no route for them.
+    it.each([['/terms'], ['/privacy'], ['/health-privacy']])(
+      'does not redirect %s',
+      async (path) => {
+        const res = await request(makeApp()).get(path).set('Host', apexHost);
+        expect(res.status).not.toBe(301);
+        expect(res.status).not.toBe(302);
+        expect(res.headers.location).toBeUndefined();
+      },
+    );
   });
 });
 
@@ -2917,6 +2974,25 @@ describe('webShell document parts for the Bloom Worker', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+  });
+
+  it('names the interface language `?hl=` explicitly asks for on any page, apart from the content language', async () => {
+    for (const [path, lang, interfaceLang] of [
+      ['/explore?hl=es', undefined, 'es'],
+      ['/explore?hl=ca', undefined, 'ca'],
+      ['/explore?hl=en', undefined, 'en'],
+      ['/explore?hl=xx', undefined, undefined],
+      ['/explore', undefined, undefined],
+      // The homepage's own variant is written in the language it is asked for: its content and its interface are both that.
+      ['/?hl=es', 'es', 'es'],
+      ['/', undefined, undefined],
+    ] as const) {
+      const res = await parts(path);
+      expect(res.status).toBe(200);
+      const body = JSON.parse(res.text) as Parts & { interfaceLang?: string };
+      expect(body.lang).toBe(lang);
+      expect(body.interfaceLang).toBe(interfaceLang);
+    }
   });
 
   it("answers a public post's head and first frame as JSON, with no shell fetch", async () => {

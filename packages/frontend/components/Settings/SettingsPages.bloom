@@ -42,9 +42,9 @@ struct OxyIdentityRow: View {
     let user = session.account.user
     switch field {
     case "displayName":
-      return session.profile?.displayName
+      return session.accountProfile?.displayName
     case "username":
-      return session.profile?.username.map { "@\($0)" }
+      return session.accountProfile?.username.map { "@\($0)" }
     case "bio":
       return user?.bio
     case "location":
@@ -61,7 +61,7 @@ struct OxyIdentityRow: View {
       GroupedSectionItem(label())
       .wrapControl()
       .trailing(
-        Avatar(session.profile?.avatar ?? "", { name: session.profile?.displayName ?? session.profile?.username })
+        Avatar(session.accountProfile?.avatar ?? "", { name: session.accountProfile?.displayName ?? session.accountProfile?.username })
         .label(label()),
       )
       .chevron(false)
@@ -592,6 +592,9 @@ public struct AboutSettingsPage: View {
           GroupedSectionItem(String(localized: "common.legal.privacy", defaultValue: "Privacy Policy"))
           .lines(0)
           .onPress { open(mentionPrivacyURL) }
+          GroupedSectionItem(String(localized: "common.legal.healthPrivacy", defaultValue: "Consumer Health Data Privacy"))
+          .lines(0)
+          .onPress { open(mentionHealthPrivacyURL) }
         }
       }
       SettingsSection(String(localized: "settings.aboutMention.systemInfo", defaultValue: "System information")) {

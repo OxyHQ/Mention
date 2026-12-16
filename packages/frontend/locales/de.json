@@ -403,6 +403,19 @@
       "a11y": "Alle Inhalte löschen"
     },
     "languages": {
+      "changeMain": "Hauptsprache ändern",
+      "addVersion": "Version hinzufügen",
+      "addVersionHint": "Schreib eine weitere Version. Das Original bleibt auf {{language}}.",
+      "editing": "Wähle eine Version zum Bearbeiten",
+      "alternative": "Weitere Version",
+      "versionChip": "Version · {{language}}",
+      "manage": "Version auf {{language}} verwalten",
+      "manageHint": "Ändere die Sprache oder entferne diese Version.",
+      "keepText": "Originaltext behalten",
+      "swapTitle": "{{language}} als Hauptsprache festlegen?",
+      "swapHint": "Diese Version wird zum Original. Dein Beitrag auf {{language}} bleibt als eigene Version erhalten.",
+      "removeTitle": "Version auf {{language}} entfernen?",
+      "removeHint": "Nur der Text und die Anhänge dieser Version werden gelöscht.",
       "add": "Sprache hinzufügen",
       "makeMain": "Als Hauptsprache festlegen",
       "missingText": "Schreib den Beitrag auf {{language}} oder entferne diese Sprache.",
@@ -467,6 +480,7 @@
     "draftWithThread_other": "Thread ({{count}} Beiträge)",
     "emptyDraft": "Leerer Entwurf",
     "replyPlaceholder": "Schreib deine Antwort",
+    "replyTo": "@{{author}} antworten",
     "commentPlaceholder": "Kommentar hinzufügen …",
     "podcast": {
       "title": "Podcast hinzufügen",
@@ -585,8 +599,7 @@
       "none": "Ich selbst",
       "noneSubtitle": "Der Beitrag erscheint wie immer unter deinem eigenen Namen",
       "current": "Aktuell",
-      "empty": "Du betreibst noch kein weiteres Konto. Ein Kanal ist ein Konto, dem Menschen folgen, ohne den Personen zu folgen, die dafür schreiben.",
-      "manage": "Kanäle erstellen oder verwalten",
+      "empty": "Du betreibst noch kein weiteres Konto.",
       "alsoPostToProfile": "Auch in meinem Profil posten",
       "alsoPostToProfileHint": "Teilt den Beitrag nach der Veröffentlichung auch in deinem eigenen Profil."
     },
@@ -708,6 +721,11 @@
     "pending": {
       "sending": "Wird gepostet…",
       "failed": "Dein Beitrag wurde nicht gesendet."
+    },
+    "ethos": {
+      "closedTitle": "Du kannst gerade nichts posten",
+      "closedDesc": "Dein Ethos liegt unter null, deshalb ist das Posten vorerst gesperrt. Wenn du glaubst, dass das ein Fehler ist, kannst du Einspruch einlegen.",
+      "appeal": "Einspruch einlegen"
     }
   },
   "post": {
@@ -820,7 +838,8 @@
     },
     "share": {
       "sharedPost": "{{who}} hat einen Beitrag geteilt"
-    }
+    },
+    "showMoreReplies": "Weitere Antworten anzeigen"
   },
   "navigation": {
     "menu": "Navigationsmenü",
@@ -915,7 +934,16 @@
     "deleted": "Benachrichtigung gelöscht",
     "settings": "Benachrichtigungseinstellungen",
     "signInRequired": "Melde dich an, um deine Benachrichtigungen zu sehen",
-    "signInRequiredDesc": "Erwähnungen, Follows, Likes und mehr erscheinen hier, sobald du angemeldet bist."
+    "signInRequiredDesc": "Erwähnungen, Follows, Likes und mehr erscheinen hier, sobald du angemeldet bist.",
+    "moderation": {
+      "decided_inconclusive": "Dein Einspruch wurde ohne klares Ergebnis entschieden",
+      "decided_overturned": "Dein Einspruch war erfolgreich: Die Einschränkung deiner Inhalte wurde aufgehoben",
+      "decided_upheld": "Dein Einspruch wurde entschieden: Die Einschränkung deiner Inhalte bleibt bestehen",
+      "lifted": "Die Einschränkung deiner Inhalte wurde aufgehoben",
+      "restricted": "Dein Inhalt wurde eingeschränkt",
+      "title": "Moderation",
+      "updated": "Es gibt Neuigkeiten zu einer Moderationsentscheidung über deine Inhalte"
+    }
   },
   "collab": {
     "inviteCollaborators": "Mitwirkende einladen",
@@ -1658,6 +1686,9 @@
     },
     "uploadHeader": "Header-Bild hochladen",
     "uploadHeaderHint": "Empfohlen: 1500 × 500 px",
+    "profileHeaderThemeHint": "Wähle den Header, den andere im hellen und im dunklen Modus sehen.",
+    "uploadHeaderDark": "Header-Bild für den dunklen Modus hochladen",
+    "uploadHeaderDarkHint": "Der dunkle Modus zeigt deinen hellen Header, bis du einen hinzufügst.",
     "preferences": {
       "title": "Einstellungen"
     },
@@ -1705,6 +1736,8 @@
       "ai": "KI"
     },
     "create": {
+      "hostOnly": "Nur der Host",
+      "noTopic": "Kein Thema",
       "scheduleMissing": "Gib eine geplante Startzeit ein, um den Raum zu planen.",
       "startFailed": "Raum erstellt, konnte aber nicht gestartet werden",
       "schedule": "Planen (optional)",
@@ -1815,6 +1848,8 @@
     "listeningWithHost_one": "{{count}} hört zu · {{host}}",
     "listeningWithHost_other": "{{count}} hören zu · {{host}}",
     "list": {
+      "hostTitle": "Starte ein Gespräch",
+      "hostHint": "Wähle ein Format und gehe jetzt live oder plane einen Raum für später.",
       "create": "Erstellen",
       "empty": "Keine Räume verfügbar",
       "emptyDescription": "Erstelle einen Raum, um ein Live-Audiogespräch zu starten, oder plane eines für später",
@@ -1828,7 +1863,8 @@
     "copied": "Kopiert",
     "legal": {
       "terms": "Nutzungsbedingungen",
-      "privacy": "Datenschutzerklärung"
+      "privacy": "Datenschutzerklärung",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "Erneut versuchen",
     "loadMore": "Mehr laden",
@@ -1982,7 +2018,6 @@
     "explore": "Entdecken",
     "notifications": "Aktivität",
     "liveRooms": "Live-Räume",
-    "channels": "Kanäle",
     "saved": "Gespeichert",
     "feeds": "Feeds",
     "lists": "Listen",
@@ -2200,10 +2235,6 @@
         "subtitle": "Dieser Feed ist auf dein Konto zugeschnitten."
       }
     },
-    "discoverNew": {
-      "title": "Neue Feeds entdecken"
-    },
-    "searchPlaceholder": "Feeds suchen",
     "yourFeeds": {
       "title": "Deine Feeds"
     },
@@ -2507,7 +2538,135 @@
     "show": "Anzeigen",
     "warn": "Warnen",
     "blur": "Weichzeichnen",
-    "hide": "Ausblenden"
+    "hide": "Ausblenden",
+    "appeal": {
+      "counter": {
+        "address": "Postanschrift",
+        "claim": "Anspruch {{reference}}",
+        "description": "Was entfernt wurde",
+        "email": "E-Mail",
+        "error": {
+          "description": "Beschreibe es mit mindestens 10 Zeichen.",
+          "email": "Gib eine gültige E-Mail-Adresse ein.",
+          "explanation": "Erkläre es in mindestens 20 Zeichen.",
+          "generic": "Deine Gegendarstellung konnte nicht eingereicht werden. Versuche es erneut.",
+          "invalid": "Einige Felder brauchen noch einen Blick.",
+          "phone": "Gib eine Telefonnummer nur mit Ziffern, Leerzeichen und + ( ) . - ein.",
+          "required": "Fülle dieses Feld aus.",
+          "statement": "Bestätige diese Erklärung, um fortzufahren."
+        },
+        "explanation": "Warum glaubst du, dass es ein Irrtum war?",
+        "intro": "Das wurde nach einer Urheberrechtsbeschwerde entfernt (17 U.S.C. § 512). Wenn du glaubst, dass es irrtümlich oder wegen einer Verwechslung entfernt wurde, kannst du eine Gegendarstellung einreichen.",
+        "location": "Wo es erschien (ein Link oder die Stelle in der App)",
+        "name": "Dein Name",
+        "phone": "Telefon",
+        "scheduled": "Die Wiederherstellung ist für den {{date}} geplant.",
+        "send": "Gegendarstellung einreichen",
+        "sent": "Gegendarstellung eingereicht",
+        "signature": "Unterschrift: dein vollständiger Name",
+        "state": {
+          "filed": "Deine Gegendarstellung wurde eingereicht und an die Person gesendet, die den Anspruch erhoben hat.",
+          "reinstated": "Der Inhalt wurde wiederhergestellt.",
+          "suit": "Die anspruchstellende Person hat Klage erhoben, daher bleibt der Inhalt entfernt."
+        },
+        "statusTitle": "Deine Gegendarstellung",
+        "timing": "Der Inhalt wird 10 bis 14 Werktage nach deiner Einreichung wiederhergestellt, sofern die anspruchstellende Person nicht Klage erhebt.",
+        "title": "Gegendarstellung einreichen"
+      },
+      "decision": {
+        "authority": "Von einer Behörde angeordnet",
+        "automated": "Automatisch entschieden",
+        "jury": "Von einer Jury aus Community-Prüfern entschieden",
+        "staff": "Von einer Mitarbeiterin oder einem Mitarbeiter entschieden"
+      },
+      "decisionAutomated": "Ein automatisiertes System hat diese Entscheidung getroffen.",
+      "detectionAutomated": "Ein automatisiertes System hat diesen Inhalt gefunden.",
+      "error": {
+        "closed": "Die Frist für einen Einspruch gegen diese Entscheidung ist abgelaufen.",
+        "exists": "Du hast gegen diese Entscheidung bereits Einspruch eingelegt.",
+        "generic": "Dein Einspruch konnte nicht gesendet werden. Versuche es erneut.",
+        "notAppealable": "Gegen diese Entscheidung kann hier kein Einspruch eingelegt werden.",
+        "unavailable": "Der Jury-Dienst war nicht erreichbar. Es wurde nichts gesendet: Versuche es gleich noch einmal."
+      },
+      "filedOn": "Eingereicht am {{date}}",
+      "form": {
+        "deadline": "Du kannst bis zum {{date}} Einspruch einlegen.",
+        "intro": "Eine Jury aus Community-Prüfern sieht sich deinen Einspruch an. Er geht nicht an Oxy-Mitarbeitende.",
+        "more": "Teile den Prüfern mehr mit (optional)",
+        "reason": "Warum stimmst du nicht zu?",
+        "send": "Einspruch senden",
+        "title": "Einspruch gegen diese Entscheidung einlegen"
+      },
+      "ground": {
+        "illegal": "Rechtswidriger Inhalt",
+        "terms": "Verstoß gegen die Nutzungsbedingungen"
+      },
+      "how": "Wie entschieden wurde",
+      "loadFailed": "Diese Entscheidung konnte nicht geladen werden",
+      "noEnd": "Sie hat kein Enddatum.",
+      "notAppealable": "Gegen diese Entscheidung kann hier kein Einspruch eingelegt werden",
+      "notFound": "Entscheidung nicht gefunden",
+      "notFoundDesc": "Sie gehört möglicherweise zu einem anderen Konto. Melde dich mit dem betroffenen Konto an.",
+      "openLink": "Öffnen",
+      "otherWays": "Weitere Möglichkeiten, dagegen vorzugehen",
+      "reason": {
+        "context_missing": "Der Kontext fehlt",
+        "exception_applies": "Eine Ausnahme greift",
+        "finding_incorrect": "Die Feststellung ist falsch",
+        "not_responsible": "Ich bin dafür nicht verantwortlich",
+        "policy_misapplied": "Die Regeln wurden falsch angewendet",
+        "procedural_error": "Es gab einen Verfahrensfehler"
+      },
+      "redressOnly": "Angeordnet von {{authority}}. Eine Anordnung einer Behörde wird nicht von der Community-Jury überprüft, daher kannst du hier keinen Einspruch einlegen.",
+      "redressOnlyState": "Angeordnet von {{authority}} ({{state}}). Eine Anordnung einer Behörde wird nicht von der Community-Jury überprüft, daher kannst du hier keinen Einspruch einlegen.",
+      "redressTitle": "Wo du Rechtsschutz suchen kannst",
+      "redressWhere": "Um dagegen vorzugehen, suche Rechtsschutz bei dieser Behörde oder vor einem Gericht. Die Möglichkeiten stehen unten.",
+      "reference": "Referenz {{reference}}",
+      "restriction": {
+        "account_limited": "Konto eingeschränkt",
+        "account_suspended": "Konto gesperrt",
+        "account_terminated": "Konto geschlossen",
+        "content_demoted": "Inhalt seltener angezeigt",
+        "content_disabled": "Inhalt deaktiviert",
+        "content_geo_restricted": "Inhalt in einigen Ländern ausgeblendet",
+        "content_removed": "Inhalt entfernt",
+        "other": "Einschränkung"
+      },
+      "scope": {
+        "countries": "In {{countries}}",
+        "worldwide": "Überall"
+      },
+      "scopeTitle": "Wo und wie lange",
+      "sent": "Einspruch gesendet",
+      "signInRequired": "Melde dich an, um diese Entscheidung zu sehen",
+      "signInRequiredDesc": "Eine Entscheidung über deine Inhalte wird nur der Person angezeigt, die sie betrifft.",
+      "since": "Seit {{date}}",
+      "status": {
+        "inconclusive": "Entschieden: kein klares Ergebnis",
+        "open": "Offen: Community-Prüfer sehen sich ihn an",
+        "overturned": "Entschieden: Die Einschränkung wurde aufgehoben",
+        "upheld": "Entschieden: Die Einschränkung bleibt bestehen"
+      },
+      "statusTitle": "Dein Einspruch",
+      "theAuthority": "die Behörde, die sie erlassen hat",
+      "timeline": {
+        "appealOpened": "Einspruch eingelegt",
+        "counterNoticeFiled": "Gegendarstellung eingereicht",
+        "inconclusive": "Einspruch entschieden: kein klares Ergebnis",
+        "lifted": "Einschränkung aufgehoben",
+        "noticeReleased": "Diese Mitteilung wurde dir zugestellt",
+        "overturned": "Einspruch entschieden: Die Einschränkung wurde aufgehoben",
+        "reinstated": "Inhalt wiederhergestellt",
+        "restricted": "Eingeschränkt",
+        "scheduled": "Die Wiederherstellung ist für den {{date}} geplant",
+        "suitFiled": "Die anspruchstellende Person hat Klage erhoben: Der Inhalt bleibt entfernt",
+        "upheld": "Einspruch entschieden: Die Einschränkung bleibt bestehen"
+      },
+      "timelineTitle": "Was geschehen ist",
+      "title": "Moderationsentscheidung",
+      "until": "Bis {{date}}.",
+      "why": "Warum"
+    }
   },
   "feed": {
     "caughtUp": "Du bist auf dem neuesten Stand.",
@@ -2664,13 +2823,18 @@
       "misinformation": "Falschinformationen",
       "explicit_content": "Explizite Inhalte",
       "child_safety": "Kinderschutz",
-      "other": "Sonstiges"
+      "other": "Sonstiges",
+      "copyright": "Urheberrecht"
     },
     "title": {
       "account": "Konto melden",
       "topic": "Thema melden",
       "listing": "Anzeige melden",
       "story": "Story melden"
+    },
+    "copyright": {
+      "explanation": "Urheberrechtsansprüche werden nicht von der Community geprüft. Reiche eine Meldung im Urheberrechtsformular von Oxy ein, das sie nach geltendem Recht bearbeitet.",
+      "open": "Urheberrechtsformular öffnen"
     }
   },
   "widgets": {
@@ -2688,52 +2852,15 @@
     "rateLimited": "Zu viele Übersetzungsanfragen. Bitte warte einen Moment."
   },
   "channels": {
-    "create": "Kanal erstellen",
-    "createFailed": "Der Kanal konnte nicht erstellt werden",
-    "createSubtitle": "Ein Kanal postet unter eigenem Namen. Menschen folgen ihm, ohne dir zu folgen.",
-    "createTitle": "Kanal erstellen",
-    "created": "Kanal erstellt",
     "creating": "Wird erstellt …",
-    "handleInvalid": "3–30 Zeichen: Buchstaben, Zahlen, _ oder -",
-    "handleLabel": "Handle des Kanals",
+    "handleInvalid": "3–30 Zeichen: Kleinbuchstaben, Zahlen, _ oder -",
     "handlePlaceholder": "handle",
-    "none": "Du betreibst noch keinen Kanal.",
-    "title": "Kanäle",
-    "titleLabel": "Name des Kanals",
-    "yours": "Deine Kanäle",
     "badge": {
       "a11yLabel": "Dieses Konto ist ein Kanal"
     },
-    "signInRequired": "Melde dich an, um deine Kanäle zu verwalten",
-    "signInRequiredDesc": "Ein Kanal ist ein Konto, dem Menschen folgen, ohne den Personen zu folgen, die dafür schreiben.",
     "compose": {
       "repostUnconfirmed": "Im Kanal veröffentlicht. Prüfe dein Profil, um zu sehen, ob der Beitrag geteilt wurde.",
       "scheduledNoRepost": "Geplant. Teile den Beitrag in dein eigenes Profil, sobald er erschienen ist."
-    },
-    "settings": {
-      "title": "Kanaleinstellungen",
-      "operatorOnly": "Nur ein Betreiber kann diesen Kanal verwalten",
-      "saveFailed": "Der Kanal konnte nicht aktualisiert werden",
-      "byline": "Verfasserzeile",
-      "signPosts": "Verfasser nennen",
-      "signPostsFooter": "Der Kanal zeichnet seine Beiträge selbst. Ist das aktiviert, wird die schreibende Person daneben genannt – ist es deaktiviert, verlässt ihr Name den Server gar nicht erst.",
-      "delete": "Diesen Kanal löschen",
-      "deleteFooter": "Einen Kanal zu löschen, vernichtet alles, was er veröffentlicht hat. Das lässt sich nicht rückgängig machen, und nichts holt einen Beitrag zurück, wenn er einmal weg ist.",
-      "deleteConfirmTitle": "{{name}} löschen?",
-      "deleteConfirmPosts_one": "Damit wird {{count}} von diesem Kanal veröffentlichter Beitrag vernichtet, samt aller Likes und Speicherungen dazu.",
-      "deleteConfirmPosts_other": "Damit werden {{count}} von diesem Kanal veröffentlichte Beiträge vernichtet, samt aller Likes und Speicherungen dazu.",
-      "deleteConfirmEmpty": "Dieser Kanal hat nichts veröffentlicht, es gibt also keine Beiträge zu vernichten.",
-      "deleteConfirmReposts_one": "{{count}} Repost davon von einer anderen Person wird ebenfalls gelöscht.",
-      "deleteConfirmReposts_other": "{{count}} Reposts davon von anderen Personen werden ebenfalls gelöscht.",
-      "deleteConfirmFediverse": "Jeder Server, der eine Kopie erhalten hat, wird gebeten, sie zu entfernen. Wir schicken diese Bitte; erzwingen können wir sie nicht.",
-      "deleteConfirmAccount": "Das Kanalkonto wird zum Schluss archiviert, sodass ihm niemand mehr folgen oder in seinem Namen veröffentlichen kann.",
-      "deleteConfirmAction_one": "{{count}} Beitrag löschen",
-      "deleteConfirmAction_other": "{{count}} Beiträge löschen",
-      "deleteConfirmActionEmpty": "Diesen Kanal löschen",
-      "deleted": "Kanal gelöscht"
-    },
-    "insights": {
-      "operatorOnly": "Nur ein Betreiber kann die Statistiken dieses Kanals sehen"
     },
     "writers": {
       "caption": "Die Personen, die diese Publikation in ihren Beiträgen genannt hat.",
@@ -2759,8 +2886,7 @@
       "back": "Zurück",
       "done": "Alles klar",
       "cancel": "Abbrechen"
-    },
-    "mentionChannels": "Mention-Kanäle"
+    }
   },
   "labelers": {
     "by": "von",
@@ -3288,6 +3414,8 @@
     "addThought": "Gedanken hinzufügen…",
     "unavailable": "Video nicht verfügbar",
     "shared_a_post": "hat einen Beitrag geteilt",
+    "download": "Herunterladen",
+    "downloadFailed": "Dieses Video konnte nicht heruntergeladen werden.",
     "link_copied": "Link kopiert",
     "sharing_not_available": "Teilen nicht verfügbar",
     "share_failed": "Beitrag konnte nicht geteilt werden",
@@ -4810,7 +4938,7 @@
       "minutes": "{{count}} Min.",
       "hours": "{{count}} Std.",
       "license": "Lizenz: {{name}}",
-      "source": "Originaldatei",
+      "source": "Quelle",
       "directedBy": "Regie: {{name}}",
       "blocked": "Dieser Film ist in deinem Land nicht verfügbar",
       "missing": "Film nicht verfügbar",
@@ -5059,7 +5187,9 @@
     "settings": {
       "account": "Konto",
       "playback": "Wiedergabe",
-      "signOutBody": "Dein Konto bleibt, wie es ist; du kannst dich jederzeit wieder anmelden."
+      "signOutBody": "Dein Konto bleibt, wie es ist; du kannst dich jederzeit wieder anmelden.",
+      "screensaver": "Bildschirmschoner",
+      "screensaverBody": "Wenn einige Minuten niemand die Fernbedienung benutzt, zeigt Mention Fotos von Leuten, denen du folgst, und aus ganz Mention."
     },
     "exploreMore": "Mehr entdecken",
     "openChannel": "Kanal öffnen",
@@ -5081,5 +5211,16 @@
   "getTheApp": {
     "scan": "Scannen, um die App zu holen",
     "title": "Hol dir die App"
+  },
+  "time": {
+    "ago": {
+      "now": "jetzt",
+      "seconds": "{{count}} Sek.",
+      "minutes": "{{count}} Min.",
+      "hours": "{{count}} Std.",
+      "days": "{{count}} T",
+      "months_one": "{{count}} Mon.",
+      "months_other": "{{count}} Mon."
+    }
   }
 }

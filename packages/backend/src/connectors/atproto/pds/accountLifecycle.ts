@@ -17,6 +17,7 @@ import { handleForLabel, handleLabelCandidate } from './handles';
 import { LinkedBlueskyAccount, oxyRotationKey, registerWithOxy } from './oxyIdentity';
 import { PdsError, pdsClient } from './pdsClient';
 import { forgetAccessToken } from './sessions';
+import { ownBlueskyAccounts } from '../ownAccounts';
 import { PROVISIONAL_HANDLE_DOMAIN } from './settings';
 
 /**
@@ -33,11 +34,7 @@ const MAX_HANDLE_ATTEMPTS = 50;
 
 /** Why an account was not enrolled. */
 export type EnrollRefusal =
-  | 'sharing_off'
-  | 'no_username'
-  | 'no_handle'
-  | 'unavailable'
-  | 'linked_bluesky';
+  'sharing_off' | 'no_username' | 'no_handle' | 'unavailable' | 'linked_bluesky';
 
 /**
  * Enroll the user: claim their handle and leave the account `provisioning`.
@@ -145,6 +142,8 @@ export async function provisionAccount(oxyUserId: string): Promise<AtprotoAccoun
     // idempotent on `atproto_records`).
     const historyPosts = await queueInitialRepository({ oxyUserId, did });
     await setAccountStatus(oxyUserId, 'active');
+    // This process sees the new DID at once; the others within a minute.
+    ownBlueskyAccounts.refresh();
     logger.info('[BlueskyAccounts] account active', {
       oxyUserId,
       did,
@@ -181,6 +180,7 @@ export async function tearDownAccount(oxyUserId: string): Promise<void> {
   }
   await deleteAccountRecords(oxyUserId);
   await setAccountStatus(oxyUserId, 'deleted');
+  ownBlueskyAccounts.refresh();
   logger.info('[BlueskyAccounts] account deleted', { oxyUserId, did: account.did });
 }
 

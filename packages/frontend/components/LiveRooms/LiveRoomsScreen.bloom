@@ -1,57 +1,126 @@
-// Live Rooms (`app/(app)/live-rooms/index.tsx`): the toolbar's "Live Rooms" with Create, and the reader's Syra rooms: "Live Now" (the live red
-// disc, "Join the conversation") over the live rooms' cards and "Upcoming" (the accent disc, "Scheduled rooms") over the scheduled ones. The first
-// read draws the rooms' skeleton; a failed read with nothing to show the offline state with Try again; no room the rooms' art with Create Room.
-// Signed out it is `SessionGate`'s prompt (`agora.signInRequired`), and Create is offered only to a reader who can create.
-//
-// A live room's card joins it at once (`joinLiveRoom`): the app's `LiveRoomSession` takes it (Syra's room socket and its LiveKit audio) and
-// opens its sheet; a scheduled room's card opens the room's page (`/live-rooms/<id>`), as the original's did.
+// Live cards join the audio immediately. An upcoming room opens its page. Starting a room from a format
+// opens the same editable draft as the toolbar, even while Syra's listings are unavailable.
 
 import Core
 import Home
 import Illustrations
 import LiveRoomsData
 import Profile
-import QueryContent
 import Session
 import StoryMaker
 
-/// A section's disc (`w-9 h-9`).
-let LIVE_ROOMS_SECTION_DISC = 36.0
+/// A room that has just started can appear in both responses, especially after a partial refresh.
+public func upcomingLiveRooms(_ rooms: [LiveRoomInfo], active: [LiveRoomInfo]) -> [LiveRoomInfo] {
+  var seen = Set(active.map { $0.id })
+  var upcoming: [LiveRoomInfo] = []
+  for room in rooms {
+    if room.status != "scheduled" || seen.contains(room.id) { continue }
+    seen.insert(room.id)
+    upcoming.append(room)
+  }
+  return upcoming
+}
 
-/// A section's heading (`SectionHeader`): its disc (36), then the title (20 on 28, bold) over the subtitle (13, muted), 12 apart; 12 above the cards.
+/// The two lists keep their server order. The live cards and the quieter schedule use the same room actions.
 struct LiveRoomsSection: View {
   let live: Bool
   let title: String
-  let subtitle: String
   let rooms: [LiveRoomInfo]
+  let users: [String: LiveRoomUser]
   let onOpen: (LiveRoomInfo) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: .md) {
-      HStack(alignment: .center, spacing: .md) {
+      HStack(alignment: .center, spacing: .sm) {
         if live {
-          RoomStatusDisc(live: true, size: 36)
+          Icon(.liveRoomFill).size(.lg).foreground(liveRoomTokens.color.live)
         } else {
-          VStack { Icon(.calendar).size("18").foreground(.onPrimary) }
-          .frame(width: LIVE_ROOMS_SECTION_DISC, height: LIVE_ROOMS_SECTION_DISC)
-          .background(.primary)
-          .corner(.full)
-          .align(.center)
-          .justify(.center)
+          Icon(.calendar).size(.lg).foreground(.primary)
         }
-        VStack(alignment: .leading, spacing: "2xs") {
-          Text(title).font(.xl).leading("28px").weight(.bold).role(.header)
-          Text(subtitle).font(.sm).leading("16px").foreground(.muted).lineLimit(2)
-        }
-        .grow()
-        .shrink(.normal)
+        Text(title).font(.xl).weight(.bold).role(.header)
       }
-      VStack(spacing: .none) {
-        for room in rooms { RoomCard(room: room, onPress: { onOpen(room) }).id(room.id) }
+      for room in rooms {
+        RoomCard(room: room, users: users, onPress: { onOpen(room) }).id(room.id)
       }
     }
-    .padding(.horizontal, .lg)
-    .padding(.top, .lg)
+    .frame(width: .full)
+  }
+}
+
+/// A host can start a conversation without waiting for discovery to recover.
+struct RoomsRetry: View {
+  let busy: Bool
+  let onRetry: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      Icon(.errorWarning).size(.md).foreground(.warningText)
+      Text(String(localized: "agora.loadRoomsFailedTitle", defaultValue: "Couldn't load rooms"))
+      .font(.sm).weight(.medium).foreground(.foreground).flex("1")
+      Button(String.common(.retry)).style(.subtle).size(.compact).loading(busy).disabled(busy).onPress { onRetry() }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+    .background(.warningSubtle)
+    .corner(.lg)
+  }
+}
+
+struct RoomLauncher: View {
+  let onCreate: (String) -> Void
+
+  func format(_ kind: LiveRoomKind, ink: Color, fill: Color) -> View {
+    Card {
+      HStack(alignment: .center, spacing: .md) {
+        ZStack { Icon(kind.icon).size(.lg).foreground(ink) }
+        .alignment(.center)
+        .frame(width: LIVE_ROOM_HOST_AVATAR, height: LIVE_ROOM_HOST_AVATAR)
+        .background(fill)
+        .corner(.full)
+        VStack(alignment: .leading, spacing: "2xs") {
+          Text(kind.label).font(.md).weight(.semibold).foreground(.foreground)
+          Text(kind.description).font(.sm).foreground(.muted)
+        }
+        .flex("1")
+        Icon(.arrowRightS).size(.md).foreground(.muted)
+      }
+      .padding(.all, .md)
+      .frame(width: .full)
+      .background(.mutedFill)
+      .corner(.lg)
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .role(.button)
+    .cursor(.pointer)
+    .label("\(kind.label). \(kind.description)")
+    .onPress { onCreate(kind.value) }
+  }
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .xl) {
+      VStack(alignment: .center, spacing: .sm) {
+        RoomsIllustration(size: 156.0)
+        Text(String(localized: "liveRooms.list.hostTitle", defaultValue: "Start a conversation"))
+        .font(.title2).weight(.bold).textAlign(.center).role(.header)
+        Text(String(localized: "liveRooms.list.hostHint", defaultValue: "Choose a format to go live now or schedule a room for later."))
+        .font(.md).foreground(.muted).textAlign(.center)
+      }
+      .padding(.horizontal, .lg)
+      VStack(spacing: .sm) {
+        for kind in liveRoomKinds() {
+          if kind.value == "stage" {
+            format(kind, ink: .success, fill: .successSubtle).id(kind.value)
+          } else if kind.value == "broadcast" {
+            format(kind, ink: .warningText, fill: .warningSubtle).id(kind.value)
+          } else {
+            format(kind, ink: .primary, fill: .primarySubtle).id(kind.value)
+          }
+        }
+      }
+      .frame(width: .full)
+    }
     .frame(width: .full)
   }
 }
@@ -60,18 +129,12 @@ struct LiveRoomsSection: View {
 func liveRoomsToolbar(_ onCreate: (() -> Void)?) -> View {
   TopToolbar(String(localized: "agora.title", defaultValue: "Live Rooms"))
     .presentation(.floating)
-    .toolbar(
-      Group {
-        if let onCreate {
-          Button {
-            Icon(.add)
-            Text(String(localized: "liveRooms.list.create", defaultValue: "Create"))
-          }
-          .size(.sm)
-          .onPress { onCreate() }
-        }
-      },
-    )
+    .toolbar {
+      if let onCreate {
+        Button(Icon(.add), Text(String(localized: "liveRooms.list.create", defaultValue: "Create")))
+        .onPress { onCreate() }
+      }
+    }
     .inPage()
 }
 
@@ -87,35 +150,34 @@ struct LiveRoomsList: View {
   let onOpen: (String) -> Void
   @State private var live: [LiveRoomInfo] = []
   @State private var scheduled: [LiveRoomInfo] = []
+  @State private var users: [String: LiveRoomUser] = [:]
+  @State private var initialType = "talk"
   @State private var fetched = false
   @State private var failed = false
   @State private var creating = false
   @State private var refreshing = false
+  @State private var reloadKey = 0
   @Environment(\.locale) private var locale
   @Environment(\.profileOxyClient) private var oxy
   private let session = MentionSession.shared
   private let deleted = LiveRoomsDeleted.shared
+  private let signal = LiveRoomsSignal.shared
+
+  func create(_ type: String) {
+    initialType = type
+    creating = true
+  }
 
   /// A live room joined (`joinLiveRoom`), its sheet open.
   func join(_ id: String) { _ = joinLiveRoomAsReader(id, oxy: oxy, language: locale.identifier) }
 
-  /// `loadRooms`: the live and the scheduled rooms together; a failed read keeps the rooms already shown.
-  func load() async {
-    failed = false
-    let syra = session.syraClient(language: locale.identifier)
-    do {
-      async let liveRooms = fetchLiveRooms(syra, status: "live")
-      async let scheduledRooms = fetchLiveRooms(syra, status: "scheduled")
-      let nowLive = try await liveRooms
-      let later = try await scheduledRooms
-      live = nowLive
-      scheduled = later
-    } catch {
-      if isCancelled(error) { return }
-      failed = true
-    }
-    fetched = true
-    refreshing = false
+  func listing(_ syra: HTTPClient, status: String) async -> [LiveRoomInfo]? {
+    try? await fetchLiveRooms(syra, status: status)
+  }
+
+  func refresh() {
+    refreshing = true
+    reloadKey += 1
   }
 
   func content() -> View {
@@ -123,38 +185,20 @@ struct LiveRoomsList: View {
     let liveShown = live.filter { deleted.shows($0.id) }
     let scheduledShown = scheduled.filter { deleted.shows($0.id) }
     let hasRooms = !liveShown.isEmpty || !scheduledShown.isEmpty
-    QueryContent(
-      loading: !fetched,
-      failed: failed && !hasRooms,
-      isEmpty: !hasRooms,
-      retry: { await load() },
-      skeleton: RoomsListSkeleton(),
-      failure: EmptyState(String(localized: "agora.loadRoomsFailedTitle", defaultValue: "Couldn't load rooms"))
-      .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
-      .description(String(localized: "agora.loadRoomsFailedMessage", defaultValue: "Check your connection and try again."))
-      .action(
-        Button {
-          Icon(.refresh)
-          Text(String.common(.retry))
+    if !fetched {
+      RoomsListSkeleton()
+    } else {
+      VStack(alignment: .leading, spacing: .xl) {
+        if failed { RoomsRetry(busy: refreshing, onRetry: { refresh() }) }
+        if !hasRooms {
+          RoomLauncher(onCreate: { type in create(type) })
         }
-        .onPress { Task { await load() } },
-      )
-      .padding(.vertical, .xxxxl)
-      .padding(.horizontal, .xl),
-      empty: EmptyState(String(localized: "liveRooms.list.empty", defaultValue: "No rooms available"))
-      .illustration(RoomsIllustration(size: EMPTY_STATE_ART))
-      .description(String(localized: "liveRooms.list.emptyDescription", defaultValue: "Create a room to start a live audio conversation or schedule one for later"))
-      .action(Button(String(localized: "agora.createRoom", defaultValue: "Create Room")).onPress { creating = true })
-      .padding(.vertical, .xxxxl)
-      .padding(.horizontal, .xl),
-    ) {
-      VStack(spacing: .none) {
         if !liveShown.isEmpty {
           LiveRoomsSection(
             live: true,
             title: String(localized: "agora.liveNow", defaultValue: "Live Now"),
-            subtitle: String(localized: "liveRooms.list.liveSubtitle", defaultValue: "Join the conversation"),
             rooms: liveShown,
+            users: users,
             onOpen: { room in join(room.id) },
           )
         }
@@ -162,30 +206,55 @@ struct LiveRoomsList: View {
           LiveRoomsSection(
             live: false,
             title: String(localized: "agora.upcoming", defaultValue: "Upcoming"),
-            subtitle: String(localized: "liveRooms.list.scheduledSubtitle", defaultValue: "Scheduled rooms"),
             rooms: scheduledShown,
+            users: users,
             onOpen: { room in onOpen(room.id) },
           )
         }
       }
-      .padding(.bottom, .xl)
+      .padding(.all, .lg)
       .frame(width: .full)
     }
   }
 
   var body: some View {
     ScrollView { content().frame(width: .full) }
-    .contentGrows()
-    .refreshable({ refreshing: refreshing, onRefresh: {
-      refreshing = true
-      Task { await load() }
-    } })
-    .topToolbar(liveRoomsToolbar({ creating = true }))
+    .refreshable({ refreshing: refreshing, onRefresh: { refresh() } })
+    .topToolbar(liveRoomsToolbar({ create("talk") }))
     // Its head: the original's title and description (`live-rooms/index.tsx`), `noindex` (`PageHead.bloom`).
     .documentTitle(roomsHead().title)
     .documentMeta("description", roomsHead().description)
     .documentMeta("robots", roomsHead().robots)
-    .task(id: session.accountId ?? "") { await load() }
+    .task {
+      let stop = signal.watch()
+      defer { stop() }
+      await Task.cancellation
+    }
+    // Retain a failed section's last result without discarding the section that loaded.
+    .task(id: "\(session.accountId ?? "")#\(signal.generation)#\(reloadKey)") {
+      let syra = session.syraClient(language: locale.identifier)
+      async let liveRooms = listing(syra, status: "live")
+      async let scheduledRooms = listing(syra, status: "scheduled")
+      let nowLive = await liveRooms
+      let later = await scheduledRooms
+      if Task.isCancelled { return }
+      let active = liveRoomsNow(nowLive ?? live)
+      let upcoming = upcomingLiveRooms(later ?? scheduled, active: active)
+      live = active
+      scheduled = upcoming
+      failed = nowLive == none || later == none
+      fetched = true
+      refreshing = false
+      // Draw immediately. One batch for visible names and faces, split only at Oxy's /users/by-ids limit.
+      let ids = roomPreviewIds(active + upcoming).filter { users[$0] == none }
+      var updated = users
+      for batch in ids.chunked(into: 100) {
+        let known = await lookupLiveRoomUsers(oxy, batch)
+        if Task.isCancelled { return }
+        for (id, person) in known { updated[id] = person }
+        users = updated
+      }
+    }
     // The camera's LIVE setup (its title and who may speak): the room is created and started now, and joined.
     .task {
       guard let setup = LiveSetupHandoff.shared.take() else { return }
@@ -194,11 +263,11 @@ struct LiveRoomsList: View {
       draft.speakerPermission = setup.speakers
       let syra = session.syraClient(language: locale.identifier)
       guard let room = await createLiveRoom(syra, draft, schedule: false) else {
-        toast(CREATE_ROOM_FAILED, type: "error")
+        toast(createRoomFailedMessage(), type: "error")
         return
       }
       let started = await runLiveRoomCommand(syra, room.id, "start")
-      Task { await load() }
+      reloadKey += 1
       if started { join(room.id) } else { toast(String(localized: "liveRooms.create.startFailed", defaultValue: "Room created but failed to start"), type: "error") }
     }
     .sheet(
@@ -206,10 +275,11 @@ struct LiveRoomsList: View {
       {
         BottomSheet {
           CreateRoomSheet(
+            initialType: initialType,
             onClose: { creating = false },
             // A room started now is joined, its sheet open (the original joined its audio); a scheduled one joins the list.
             onCreated: { room, started in
-              Task { await load() }
+              reloadKey += 1
               if started { join(room.id) }
             },
           )
@@ -234,9 +304,10 @@ public struct LiveRoomsScreen: View {
         localized: "agora.signInRequiredDesc",
         defaultValue: "Live audio conversations, and the rooms you host, appear here once you sign in.",
       ),
+      illustration: RoomsIllustration(size: 156.0),
       pending: LiveRoomsPending(),
     ) {
-      LiveRoomsList(onOpen: onOpen)
+      LiveRoomsList(onOpen: onOpen).id(MentionSession.shared.accountId ?? "")
     }
   }
 }

@@ -253,6 +253,17 @@ export const SUBTOPICS = [
       'jornada electoral',
       'urna electoral',
       'elecciones generales',
+      'run for office',
+      'running for office',
+      'ran for office',
+      'run for public office',
+      'running for public office',
+      'run for president',
+      'running for president',
+      'presentarse a las elecciones',
+      'candidatura a la presidencia',
+      'candidato a la alcaldía',
+      'candidata a la alcaldía',
       'ballot measure',
       'polling station',
       'presidential candidate',
@@ -263,14 +274,56 @@ export const SUBTOPICS = [
     slug: 'foreign-policy',
     en: 'Foreign policy',
     es: 'Política exterior',
-    terms: ['foreign affairs'],
+    terms: [
+      'foreign affairs',
+      'asuntos exteriores',
+      'foreign ministry',
+      'relaciones diplomáticas',
+      'diplomatic relations',
+      'sanciones internacionales',
+      'international sanctions',
+      'negociaciones de paz',
+      'peace negotiations',
+      'acuerdo de paz',
+      'peace agreement',
+      'alto el fuego',
+      'ceasefire',
+      'doctrina dahiya',
+      'dahiya doctrine',
+      'ocupación militar',
+      'military occupation',
+      'territorios ocupados',
+      'occupied territories',
+      'colonos israelíes',
+      'israeli settlers',
+      'ocupación israelí',
+      'israeli occupation',
+      'derecho internacional humanitario',
+      'international humanitarian law',
+      'estado palestino',
+      'palestinian state',
+      'consejo de seguridad de la onu',
+      'un security council',
+    ],
   },
   {
     parent: 'politics',
     slug: 'parliament',
     en: 'Parliament',
     es: 'Parlamento',
-    terms: ['senate', 'senado'],
+    terms: [
+      'senate',
+      'senado',
+      'congressman',
+      'congresswoman',
+      'congressmen',
+      'congresswomen',
+      'member of congress',
+      'member of parliament',
+      'congresista',
+      'congresistas',
+      'escaño parlamentario',
+    ],
   },
   {
     parent: 'science',
@@ -343,7 +396,11 @@ export const SUBTOPICS = [
       'evolución humana',
       'human evolution',
       'homo erectus',
-      'homo sapiens',
+      // A comparison with the lifespan of our species need not be about biology.
+      'origen del homo sapiens',
+      'evolución del homo sapiens',
+      'evolution of homo sapiens',
+      'origins of homo sapiens',
       'biodiversidad',
       'biodiversity',
       'neurobiología',
@@ -503,6 +560,17 @@ export const SUBTOPICS = [
   displayEs?: string;
   terms: readonly string[];
 }[];
+
+/** Only spelling variants of a reviewed label. Related terms such as
+ * telescope can support a classification but never identify the same trend.
+ * Keep ñ distinct and never apply accent folding to arbitrary prose. */
+export function topicLabelVariants(label: string): string[] {
+  const plain = label
+    .normalize('NFD')
+    .replace(/\u0301/gu, '')
+    .normalize('NFC');
+  return [...new Set([label, plain, label.replace(/[ -]/g, ''), plain.replace(/[ -]/g, '')])];
+}
 
 export function spanishTopicLabel(item: (typeof SUBTOPICS)[number]): string {
   return 'displayEs' in item ? item.displayEs : item.es;

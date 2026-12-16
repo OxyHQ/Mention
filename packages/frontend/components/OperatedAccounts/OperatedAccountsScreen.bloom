@@ -1,14 +1,12 @@
 // The accounts of one member-operated kind the reader operates, and the one place to create another (`OperatedAccountsScreen.tsx`): the
-// Channels screen and the Communities screen are this, with their own words. Channels no longer offer the form: they are moving to Allo
-// (WhatsApp-like channels), and an existing channel is a Publication profile at `/@<handle>`; the screen lists them until Allo's view
-// replaces it. Both are Oxy ACCOUNTS (`kind: channel | community`), so it
+// Communities screen is this, with its own words. A community is an Oxy ACCOUNT (`kind: community`), so it
 // reads the account graph (`GET /accounts`) rather than a Mention table, and creating one is `POST /accounts` with the reader's own bearer,
 // the call that mints an organization: a child under their own tree with them as its owner, born with no login.
 //
-//   top      "Create a channel" (18, bold) over its explanation (13, muted), 16 in, 16 above and 8 under;
+//   top      "Create a community" (18, bold) over its explanation (13, muted), 16 in, 16 above and 8 under;
 //   form     16 in, 12 apart: the handle with its `@` (the rule's error under it once typed), the title (the kind's longest name), and
 //            Create, a row the form enables once both are good;
-//   yours    "Your channels" (18, bold), 32 above and 8 under; the list's skeleton while read, the compact empty state with the people's
+//   yours    "Communities you moderate" (18, bold), 32 above and 8 under; the list's skeleton while read, the compact empty state with the people's
 //            art when there is none, else a row per account (its name, its handle under it) opening its page.
 //
 // The session decides through `SessionGate`: the form's skeleton under the toolbar while it is read, the sign-in prompt signed out.
@@ -30,8 +28,8 @@ public struct OperatedAccountsCopy {
   public let signInRequiredDesc: String
   public let yours: String
   public let none: String
-  /// The create form's words; none: the kind offers no form (channels).
-  public var createTitle: String? = none
+  /// The create form's words.
+  public let createTitle: String
   public var createSubtitle: String = ""
   public var handleLabel: String = ""
   public var titleLabel: String = ""
@@ -42,7 +40,7 @@ public struct OperatedAccountsCopy {
 
 /// The screen (`OperatedAccountsScreen`): the session's gate around the signed-in form and list.
 public struct OperatedAccountsScreen: View {
-  /// `channel` or `community`.
+  /// `community`.
   let kind: String
   let copy: OperatedAccountsCopy
 
@@ -141,7 +139,7 @@ struct OperatedAccountsContent: View {
           .invalid(operatedHandleError(handle))
           .frame(width: .full)
           if operatedHandleError(handle) {
-            Text(String(localized: "channels.handleInvalid", defaultValue: "3–30 characters: letters, numbers, _ or -"))
+            Text(String(localized: "channels.handleInvalid", defaultValue: "3–30 characters: lowercase letters, numbers, _ or -"))
             .font(.sm)
             .foregroundStyle(.destructive)
           }
@@ -164,10 +162,10 @@ struct OperatedAccountsContent: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: .none) {
-        if let createTitle = copy.createTitle { form(createTitle) }
+        form(copy.createTitle)
         heading(copy.yours)
         .padding(.horizontal, .lg)
-        .padding(.top, copy.createTitle == none ? .lg : "3xl")
+        .padding(.top, "3xl")
         .padding(.bottom, .sm)
         list()
       }
@@ -192,25 +190,6 @@ func operatedAccountRow(_ title: String, subtitle: String = "") -> View {
   )
   .padding(.horizontal, .md)
   .padding(.vertical, .sm)
-}
-
-/// The channels the reader operates (`/channels`).
-public struct ChannelsScreen: View {
-  var body: some View {
-    OperatedAccountsScreen(
-      kind: "channel",
-      copy: OperatedAccountsCopy(
-        title: String(localized: "channels.title", defaultValue: "Channels"),
-        signInRequired: String(localized: "channels.signInRequired", defaultValue: "Sign in to manage your channels"),
-        signInRequiredDesc: String(
-          localized: "channels.signInRequiredDesc",
-          defaultValue: "A channel is an account people follow without following the people who write for it.",
-        ),
-        yours: String(localized: "channels.yours", defaultValue: "Your channels"),
-        none: String(localized: "channels.none", defaultValue: "You do not operate any channel yet."),
-      ),
-    )
-  }
 }
 
 /// The communities the reader moderates (`/communities`): a forum people join and post in, relayed to the fediverse as a Lemmy-style

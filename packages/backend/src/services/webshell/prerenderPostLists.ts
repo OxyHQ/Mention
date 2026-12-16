@@ -1,8 +1,8 @@
 /**
  * The latest posts a list frame shows: a hashtag's, one account's, or explore's.
  *
- * Only posts whose own page is indexed (`indexablePost`, then `isAdultRecord`
- * and the author's `storedAccount`) are listed, so a list never carries the
+ * Only posts whose own page is indexed (`indexablePost`, then `isAdultRecord`,
+ * the author's `storedAccount` and their Ethos) are listed, so a list never carries the
  * words of a sensitive or adult post or account, or of an author who keeps
  * search engines out. Like the sitemaps and the post cards, this reads nothing
  * viewer-relative: the page is publicly cached.
@@ -13,11 +13,12 @@ import { posts } from '../../db/schema/posts';
 import { userSettings } from '../../db/schema/userProfile';
 import { CHRONO_DESC, loadPostRecords } from '../../db/posts/postRepository';
 import { logger } from '../../utils/logger';
+import { negativeEthosAmong } from '../accounts/ethosStanding';
 import { getOrLoadPostRecords } from '../posts/postDetailCache';
 import { postHydrationService } from '../posts/PostHydrationService';
 import type { PostRecord } from '../../db/posts/postRecord';
 import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
-import { isAdultAccount, isAdultRecord, isThinRecord } from './indexability';
+import { isAdultAccount, isAdultRecord, isFederatedPost, isThinRecord } from './indexability';
 import { type PrerenderListPost, prerenderListPost } from './prerender';
 import { drawPostRender } from './postRenderBudget';
 import { loadOriginReplies } from './postSearchText';
@@ -49,8 +50,18 @@ interface ListOptions {
   indexedOnly?: boolean;
 }
 
-/** The first {@link LIST_LIMIT} of these whose author is not an adult account. */
-async function byOtherThanAdults(records: PostRecord[]): Promise<PostRecord[]> {
+/**
+ * The first {@link LIST_LIMIT} of these whose author is not an adult account and
+ * whose Ethos is not below zero: such an author's post pages are `noindex`
+ * (`postPageAuthorPolicy.ts`), and a list holds only posts whose own page is
+ * indexed. One Ethos read covers the whole list; a remote author has none.
+ */
+async function byListedAuthors(records: PostRecord[]): Promise<PostRecord[]> {
+  const negative = await negativeEthosAmong(
+    records.flatMap((record) =>
+      record.oxyUserId && !isFederatedPost(record) ? [String(record.oxyUserId)] : [],
+    ),
+  );
   const shown: PostRecord[] = [];
   for (let start = 0; start < records.length && shown.length < LIST_LIMIT; start += LIST_LIMIT) {
     const batch = records.slice(start, start + LIST_LIMIT);
@@ -59,7 +70,12 @@ async function byOtherThanAdults(records: PostRecord[]): Promise<PostRecord[]> {
         record.oxyUserId ? (await storedAccount(String(record.oxyUserId))).adult : false,
       ),
     );
-    shown.push(...batch.filter((_record, index) => !adult[index]));
+    shown.push(
+      ...batch.filter(
+        (record, index) =>
+          !adult[index] && !(record.oxyUserId && negative.has(String(record.oxyUserId))),
+      ),
+    );
   }
   return shown.slice(0, LIST_LIMIT);
 }
@@ -85,7 +101,7 @@ async function loadList(
   });
   const originReplies = await loadOriginReplies(looksThin);
   const thin = (record: PostRecord) => isThinRecord(record, originReplies.get(String(record.id)));
-  const shown = await byOtherThanAdults(
+  const shown = await byListedAuthors(
     ids.flatMap((id) => {
       const record = byId.get(id);
       return record && !isAdultRecord(record) && !(indexedOnly && thin(record)) ? [record] : [];

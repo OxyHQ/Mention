@@ -6,13 +6,18 @@ Cross-platform social app (iOS, Android, web) with ActivityPub federation, built
 
 Run from the repo root with Bun (the version pinned in `packageManager`).
 
+| Command             | Does                                                                    |
+| ------------------- | ----------------------------------------------------------------------- |
+| `bun run lint`      | Read-only style and lint checks.                                        |
+| `bun run format`    | Writes formatting.                                                      |
+| `bun run typecheck` | Type checks.                                                            |
+| `bun run test`      | Tests.                                                                  |
+| `bun run check`     | What CI runs: lint, typecheck and test together, never modifying files. |
+
 ```bash
 bun install                 # postinstall builds shared-types and the publishing SDK
 bun run dev                 # all workspaces; dev:backend / dev:mcp for one
 bun run build               # shared-types + backend + mcp
-bun run test                # shared-types, backend, mcp suites
-bun run lint                # Biome + per-package lint; lint:fix / format to apply
-bun run check               # CI's workspace gates + build + typecheck
 ```
 
 Setup and local services: [README](./README.md) and [docs/development.md](./docs/development.md).
@@ -49,12 +54,12 @@ Setup and local services: [README](./README.md) and [docs/development.md](./docs
 
 ## Testing
 
-- Run the suite of the package you changed (`bun run test:backend`, `test:mcp`, `test:shared-types`; `bloom check` and `bloom test` in `packages/frontend`); run backend tests from `packages/backend`, not the root.
-- Before pushing a change to `packages/frontend`, run `scripts/check-bloom-against-origin.sh` (the pre-push hook runs it when the push touches the app). Why: the web deploy builds the app against Bloom's, oxy's, Allo's and Clarity's `origin/main` and Gemies' `origin/bloom` with no node_modules, not against the shared checkouts beside this one, so a name that only exists there (unpushed Bloom work, a TS declaration in node_modules) passes `bloom check` here and fails the deploy.
-- Bloom changes reach its `main` only through its merge queue (Bloom's `scripts/ship.sh` prints the pull request's number). When an app change needs a Bloom change still in the queue, push it with `BLOOM_WAIT_FOR=<PR> git push`: `check-bloom-against-origin.sh` (also `--wait-for <PR>`) waits until that pull request is merged (`BLOOM_WAIT_TIMEOUT` minutes, default 60) and then checks against the new `origin/main`. Why: pushed before Bloom's `main` has it, the check and the app's CI fail on names `main` does not have yet.
-- When the push reaches the Android app, the hook adds `--android` (`bloom build android --check-only`). Every repo's Android compile on this machine (this one, Gemies' and Bloom's `compile-apps.sh`) takes one lock, `.android-build/android-check.lock` (pid inside, a dead holder reaped), and builds in a kept tree (`.android-build/android-check/Mention`) on one warm Gradle daemon with a fixed heap (`ANDROID_CHECK_GRADLE_HEAP` 4g, `ANDROID_CHECK_KOTLIN_HEAP` 6g); a queued push waits, and after `ANDROID_CHECK_LOCK_WAIT` minutes (45) it fails saying who holds the lock. Never skip it with `--no-verify` or kill another agent's daemon. Why: concurrent compiles in one shared Kotlin daemon died with `GC overhead limit exceeded` and blocked every push for an hour.
-- The dev server on 4350 (this app, from `.worktrees/bloom-migration-next-line/packages/frontend`) and Gemies' on 4317 are rebuilt and restarted only by Bloom's `scripts/rebuild-shared-binary.sh`, which the mirror updater runs when Bloom or an app tree moved: under a machine-wide lock it refuses an edited mirror and a downgrade, builds the binary from the Bloom mirror with a stamp (commit, time) and restarts exactly one server per port. Never start `bloom dev web` on those ports by hand or from another binary. Why: servers restarted with old binaries served old runtime code (an outdated `Bloom:floating.ts`).
-- Done means `bun run lint` and `bun run check` pass and the tests for the changed behaviour exist.
+- Run the suite of the package you changed (`bun run test:backend`, `test:mcp`, `test:shared-types`; `bun run bloom check` and `bun run bloom test` in `packages/frontend`); run backend tests from `packages/backend`, not the root.
+- Before pushing a change to `packages/frontend`, run `scripts/check-bloom-against-origin.sh`. The hook runs it against committed files, a frozen Bun install in `packages/frontend/toolchain` and the SDKs from oxy, Allo and Clarity at `origin/main` and Gemies at `origin/bloom`. This matches the web and Android builds.
+- Web, Android, TV, CI and the hook use the same published `@oxy.so/bloom-language-compiler` release, including its UI and runtimes. The Bloom release update workflow proposes an exact version and a new lockfile. Changes to existing app behavior need review before merging. A Bloom source change reaches Mention after publication and adoption of the package. See [development](./docs/development.md).
+- When the push reaches the Android app, the hook adds `--android` (`bloom build android --check-only`). Every repo's Android compile on this machine (this one, Gemies' and Bloom's `compile-apps.sh`) takes one lock, `.android-build/android-check.lock` (pid inside, a dead holder reaped), and builds in a kept tree (`.android-build/android-check/Mention`) on one warm Gradle daemon with a fixed Gradle heap (`ANDROID_CHECK_GRADLE_HEAP` 4g) and the Kotlin daemon's arguments from the generated project (heap and 8 MB stack, one source); a queued push waits, and after `ANDROID_CHECK_LOCK_WAIT` minutes (45) it fails saying who holds the lock. Never skip it with `--no-verify` or kill another agent's daemon. Why: concurrent compiles in one shared Kotlin daemon died with `GC overhead limit exceeded` and blocked every push for an hour.
+- The mirror updater runs Bloom's `scripts/rebuild-shared-binary.sh` for the shared servers on 4350 (Mention) and 4317 (Gemies). It checks the shared build, prepares each app's frozen toolchain before stopping any server and writes the active version and command beside each server's log. Mention uses its installed package and `--release` on 4350. Never start those servers by hand.
+- Done means `bun run check` passes and the tests for the changed behaviour exist.
 - CI runs only on PRs based on `main`; test a stack locally before retargeting.
 
 ## Pull requests

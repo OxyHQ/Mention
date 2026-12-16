@@ -404,6 +404,19 @@
       "a11y": "Borrar todo el contenido"
     },
     "languages": {
+      "changeMain": "Cambiar idioma principal",
+      "addVersion": "Añadir una versión",
+      "addVersionHint": "Escribe otra versión. El original seguirá en {{language}}.",
+      "editing": "Elige qué versión editar",
+      "alternative": "Versión adicional",
+      "versionChip": "Versión · {{language}}",
+      "manage": "Gestionar {{language}}",
+      "manageHint": "Cambia el idioma o elimina esta versión.",
+      "keepText": "Conservar el texto original",
+      "swapTitle": "¿Establecer {{language}} como idioma principal?",
+      "swapHint": "Esta versión pasará a ser la original. Lo que escribiste en {{language}} se conservará como otra versión.",
+      "removeTitle": "¿Eliminar la versión en {{language}}?",
+      "removeHint": "Se eliminarán solo el texto y los archivos de esta versión.",
       "add": "Añadir un idioma",
       "makeMain": "Establecer como idioma principal",
       "missingText": "Escribe la publicación en {{language}} o elimina ese idioma.",
@@ -468,6 +481,7 @@
     "draftWithThread_other": "Hilo ({{count}} publicaciones)",
     "emptyDraft": "Borrador vacío",
     "replyPlaceholder": "Publica tu respuesta",
+    "replyTo": "Responder a @{{author}}",
     "commentPlaceholder": "Añade un comentario...",
     "podcast": {
       "title": "Añadir un pódcast",
@@ -586,8 +600,7 @@
       "none": "Yo",
       "noneSubtitle": "La publicación sale con tu propio nombre, como siempre",
       "current": "Actual",
-      "empty": "Todavía no gestionas ninguna otra cuenta. Un canal es una cuenta que la gente sigue sin seguir a quienes escriben en ella.",
-      "manage": "Crear o gestionar canales",
+      "empty": "Todavía no gestionas ninguna otra cuenta.",
       "alsoPostToProfile": "Publicar también en mi perfil",
       "alsoPostToProfileHint": "Republica la publicación en tu propio perfil en cuanto se publique."
     },
@@ -715,6 +728,11 @@
     "pending": {
       "sending": "Publicando…",
       "failed": "No se envió tu publicación."
+    },
+    "ethos": {
+      "closedTitle": "No puedes publicar ahora mismo",
+      "closedDesc": "Tu Ethos está por debajo de cero, así que publicar está cerrado por ahora. Si crees que es un error, puedes apelar.",
+      "appeal": "Apelar"
     }
   },
   "post": {
@@ -820,7 +838,7 @@
       "truncated_many": "{{count}} de versiones intermedias ya no se conservan. Los números de versión de abajo las omiten."
     },
     "job": {
-      "label": "Job"
+      "label": "Empleo"
     },
     "inCommunity": "en !{{handle}}",
     "sources": "Fuentes",
@@ -835,7 +853,8 @@
     },
     "share": {
       "sharedPost": "{{who}} compartió una publicación"
-    }
+    },
+    "showMoreReplies": "Mostrar más respuestas"
   },
   "navigation": {
     "menu": "Menú de navegación",
@@ -930,7 +949,16 @@
     "deleted": "Notificación eliminada",
     "settings": "Ajustes de notificaciones",
     "signInRequired": "Inicia sesión para ver tus notificaciones",
-    "signInRequiredDesc": "Las menciones, los seguidores, los me gusta y más aparecerán aquí cuando inicies sesión."
+    "signInRequiredDesc": "Las menciones, los seguidores, los me gusta y más aparecerán aquí cuando inicies sesión.",
+    "moderation": {
+      "decided_inconclusive": "Tu apelación se decidió sin un resultado claro",
+      "decided_overturned": "Tu apelación prosperó: la restricción de tu contenido se anuló",
+      "decided_upheld": "Tu apelación se decidió: la restricción de tu contenido se mantiene",
+      "lifted": "Se levantó la restricción de tu contenido",
+      "restricted": "Tu contenido fue restringido",
+      "title": "Moderación",
+      "updated": "Hay novedades sobre una decisión de moderación acerca de tu contenido"
+    }
   },
   "collab": {
     "inviteCollaborators": "Invitar colaboradores",
@@ -978,7 +1006,7 @@
       "posts": "Publicaciones",
       "replies": "Respuestas",
       "media": "Medios",
-      "watch": "Watch",
+      "watch": "Mira vídeos",
       "clips": "Clips",
       "likes": "Me gusta",
       "reposts": "Republicaciones",
@@ -987,7 +1015,7 @@
       "feeds": "Feeds",
       "lists": "Listas",
       "starter_packs": "Packs de inicio",
-      "jobs": "Jobs",
+      "jobs": "Empleos",
       "experience": "Experiencia",
       "playlists": "Listas"
     },
@@ -1135,8 +1163,8 @@
       "prompt": "Cuéntame sobre @{{handle}} en Mention: quién es, sobre qué publica y por qué es conocido."
     },
     "jobs": {
-      "manage": "Manage jobs",
-      "empty": "No jobs yet",
+      "manage": "Gestionar empleos",
+      "empty": "Aún no hay empleos",
       "emptyDescription": "Aquí aparecerán las vacantes de esta organización."
     },
     "experience": {
@@ -1679,6 +1707,9 @@
     },
     "uploadHeader": "Subir imagen de cabecera",
     "uploadHeaderHint": "Recomendado: 1500x500 px",
+    "profileHeaderThemeHint": "Elige la cabecera que ve la gente en modo claro y en modo oscuro.",
+    "uploadHeaderDark": "Subir imagen de cabecera para el modo oscuro",
+    "uploadHeaderDarkHint": "El modo oscuro muestra tu cabecera clara hasta que añadas una.",
     "preferences": {
       "title": "Preferencias"
     },
@@ -1726,6 +1757,8 @@
       "ai": "IA"
     },
     "create": {
+      "hostOnly": "Solo el anfitrión",
+      "noTopic": "Sin tema",
       "scheduleMissing": "Introduce una hora de inicio para programar la sala.",
       "startFailed": "Sala creada, pero no se pudo iniciar",
       "schedule": "Programar (opcional)",
@@ -1840,6 +1873,8 @@
     "listeningWithHost_many": "{{count}} escuchando · {{host}}",
     "listeningWithHost_other": "{{count}} escuchando · {{host}}",
     "list": {
+      "hostTitle": "Inicia una conversación",
+      "hostHint": "Elige un formato para empezar ahora o programar una sala para más tarde.",
       "create": "Crear",
       "empty": "No hay salas",
       "emptyDescription": "Crea una sala para empezar una conversación de audio en directo o prográmala para más tarde",
@@ -1853,7 +1888,8 @@
     "copied": "Copiado",
     "legal": {
       "terms": "Términos del servicio",
-      "privacy": "Política de privacidad"
+      "privacy": "Política de privacidad",
+      "healthPrivacy": "Privacidad de datos de salud del consumidor"
     },
     "tryAgain": "Reintentar",
     "loadMore": "Cargar más",
@@ -1876,7 +1912,7 @@
     "unknown": "desconocido",
     "someone": "Alguien",
     "close": "Cerrar",
-    "view": "View",
+    "view": "Ver",
     "actions": "Acciones",
     "manage": "Gestionar",
     "open": "Abrir",
@@ -2001,13 +2037,12 @@
     }
   },
   "sidebar": {
-    "watch": "Watch",
+    "watch": "Mira vídeos",
     "home": "Inicio",
     "profile": "Perfil",
     "explore": "Explorar",
     "notifications": "Actividad",
     "liveRooms": "Salas en directo",
-    "channels": "Canales",
     "saved": "Guardados",
     "feeds": "Feed",
     "lists": "Listas",
@@ -2226,10 +2261,6 @@
         "subtitle": "Este feed está personalizado para tu cuenta."
       }
     },
-    "discoverNew": {
-      "title": "Descubre Nuevos Feeds"
-    },
-    "searchPlaceholder": "Buscar feeds",
     "yourFeeds": {
       "title": "Tus Feeds"
     },
@@ -2542,7 +2573,135 @@
     "show": "Mostrar",
     "warn": "Advertir",
     "blur": "Difuminar",
-    "hide": "Ocultar"
+    "hide": "Ocultar",
+    "appeal": {
+      "counter": {
+        "address": "Dirección postal",
+        "claim": "Reclamación {{reference}}",
+        "description": "Qué se retiró",
+        "email": "Correo electrónico",
+        "error": {
+          "description": "Descríbelo con al menos 10 caracteres.",
+          "email": "Introduce una dirección de correo válida.",
+          "explanation": "Explícalo con al menos 20 caracteres.",
+          "generic": "No se pudo presentar tu contranotificación. Inténtalo de nuevo.",
+          "invalid": "Algunos campos necesitan otra revisión.",
+          "phone": "Introduce un teléfono solo con dígitos, espacios y + ( ) . -",
+          "required": "Rellena este campo.",
+          "statement": "Confirma esta declaración para continuar."
+        },
+        "explanation": "¿Por qué crees que fue un error?",
+        "intro": "Esto se retiró tras una reclamación de derechos de autor (17 U.S.C. § 512). Si crees que se retiró por error o por una identificación equivocada, puedes presentar una contranotificación.",
+        "location": "Dónde apareció (un enlace o el lugar en la app)",
+        "name": "Tu nombre",
+        "phone": "Teléfono",
+        "scheduled": "Está previsto que vuelva el {{date}}.",
+        "send": "Presentar contranotificación",
+        "sent": "Contranotificación presentada",
+        "signature": "Firma: tu nombre legal completo",
+        "state": {
+          "filed": "Tu contranotificación se presentó y se envió a la persona que hizo la reclamación.",
+          "reinstated": "El contenido se ha restablecido.",
+          "suit": "La persona reclamante ha presentado una demanda, así que el contenido sigue retirado."
+        },
+        "statusTitle": "Tu contranotificación",
+        "timing": "El contenido volverá a publicarse entre 10 y 14 días hábiles después de presentarla, salvo que la persona reclamante presente una demanda.",
+        "title": "Presentar una contranotificación"
+      },
+      "decision": {
+        "authority": "Ordenado por una autoridad pública",
+        "automated": "Decidido automáticamente",
+        "jury": "Decidido por un jurado de revisores de la comunidad",
+        "staff": "Decidido por un miembro del personal"
+      },
+      "decisionAutomated": "Un sistema automatizado tomó esta decisión.",
+      "detectionAutomated": "Un sistema automatizado encontró este contenido.",
+      "error": {
+        "closed": "Ha pasado el plazo para apelar esta decisión.",
+        "exists": "Ya apelaste esta decisión.",
+        "generic": "No se pudo enviar tu apelación. Inténtalo de nuevo.",
+        "notAppealable": "Esta decisión no se puede apelar aquí.",
+        "unavailable": "No se pudo contactar con el servicio del jurado. No se envió nada: inténtalo de nuevo en un momento."
+      },
+      "filedOn": "Presentada el {{date}}",
+      "form": {
+        "deadline": "Puedes apelar hasta el {{date}}.",
+        "intro": "Un jurado de revisores de la comunidad examina tu apelación. No va al personal de Oxy.",
+        "more": "Cuéntales más a los revisores (opcional)",
+        "reason": "¿Por qué no estás de acuerdo?",
+        "send": "Enviar apelación",
+        "title": "Apelar esta decisión"
+      },
+      "ground": {
+        "illegal": "Contenido ilegal",
+        "terms": "Incumplimiento de las condiciones"
+      },
+      "how": "Cómo se decidió",
+      "loadFailed": "No se pudo cargar esta decisión",
+      "noEnd": "No tiene fecha de fin.",
+      "notAppealable": "Esta decisión no se puede apelar aquí",
+      "notFound": "Decisión no encontrada",
+      "notFoundDesc": "Puede pertenecer a otra cuenta. Inicia sesión con la cuenta a la que afecta.",
+      "openLink": "Abrir",
+      "otherWays": "Otras formas de impugnarla",
+      "reason": {
+        "context_missing": "Falta contexto",
+        "exception_applies": "Se aplica una excepción",
+        "finding_incorrect": "La conclusión es incorrecta",
+        "not_responsible": "No soy responsable de esto",
+        "policy_misapplied": "Se aplicaron mal las reglas",
+        "procedural_error": "Hubo un error de procedimiento"
+      },
+      "redressOnly": "Lo ordenó {{authority}}. La orden de una autoridad pública no la revisa el jurado de la comunidad, así que no puedes apelarla aquí.",
+      "redressOnlyState": "Lo ordenó {{authority}} ({{state}}). La orden de una autoridad pública no la revisa el jurado de la comunidad, así que no puedes apelarla aquí.",
+      "redressTitle": "Dónde reclamar",
+      "redressWhere": "Para impugnarla, reclama ante esa autoridad o ante un tribunal. Las opciones están abajo.",
+      "reference": "Referencia {{reference}}",
+      "restriction": {
+        "account_limited": "Cuenta limitada",
+        "account_suspended": "Cuenta suspendida",
+        "account_terminated": "Cuenta cerrada",
+        "content_demoted": "Contenido que se muestra menos",
+        "content_disabled": "Contenido desactivado",
+        "content_geo_restricted": "Contenido oculto en algunos países",
+        "content_removed": "Contenido retirado",
+        "other": "Restricción"
+      },
+      "scope": {
+        "countries": "En {{countries}}",
+        "worldwide": "En todas partes"
+      },
+      "scopeTitle": "Dónde y por cuánto tiempo",
+      "sent": "Apelación enviada",
+      "signInRequired": "Inicia sesión para ver esta decisión",
+      "signInRequiredDesc": "Una decisión sobre tu contenido solo se muestra a la persona a la que afecta.",
+      "since": "Desde el {{date}}",
+      "status": {
+        "inconclusive": "Decidido: sin un resultado claro",
+        "open": "Abierta: los revisores de la comunidad la están examinando",
+        "overturned": "Decidido: la restricción se anuló",
+        "upheld": "Decidido: la restricción se mantiene"
+      },
+      "statusTitle": "Tu apelación",
+      "theAuthority": "la autoridad que la dictó",
+      "timeline": {
+        "appealOpened": "Apelación presentada",
+        "counterNoticeFiled": "Contranotificación presentada",
+        "inconclusive": "Apelación decidida: sin un resultado claro",
+        "lifted": "Restricción levantada",
+        "noticeReleased": "Este aviso se te entregó",
+        "overturned": "Apelación decidida: la restricción se anuló",
+        "reinstated": "Contenido restablecido",
+        "restricted": "Restringido",
+        "scheduled": "Está previsto que vuelva el {{date}}",
+        "suitFiled": "La persona reclamante presentó una demanda: el contenido sigue retirado",
+        "upheld": "Apelación decidida: la restricción se mantiene"
+      },
+      "timelineTitle": "Qué ha pasado",
+      "title": "Decisión de moderación",
+      "until": "Hasta el {{date}}.",
+      "why": "Por qué"
+    }
   },
   "feed": {
     "caughtUp": "Ya estás al día.",
@@ -2700,13 +2859,18 @@
       "misinformation": "Desinformación",
       "explicit_content": "Contenido explícito",
       "child_safety": "Seguridad infantil",
-      "other": "Otro"
+      "other": "Otro",
+      "copyright": "Derechos de autor"
     },
     "title": {
       "account": "Reportar cuenta",
       "topic": "Reportar tema",
       "listing": "Reportar oferta",
       "story": "Denunciar historia"
+    },
+    "copyright": {
+      "explanation": "Las reclamaciones de derechos de autor no las revisa la comunidad. Presenta un aviso en el formulario de derechos de autor de Oxy, que lo tramita conforme a la ley.",
+      "open": "Abrir el formulario de derechos de autor"
     }
   },
   "widgets": {
@@ -2724,55 +2888,15 @@
     "rateLimited": "Demasiadas solicitudes de traducción. Espera un momento."
   },
   "channels": {
-    "create": "Crear canal",
-    "createFailed": "No se pudo crear el canal",
-    "createSubtitle": "Un canal publica con su propio nombre. La gente lo sigue sin seguirte a ti.",
-    "createTitle": "Crear un canal",
-    "created": "Canal creado",
     "creating": "Creando…",
-    "handleInvalid": "De 3 a 30 caracteres: letras, números, _ o -",
-    "handleLabel": "Identificador del canal",
+    "handleInvalid": "De 3 a 30 caracteres: letras minúsculas, números, _ o -",
     "handlePlaceholder": "identificador",
-    "none": "Todavía no gestionas ningún canal.",
-    "title": "Canales",
-    "titleLabel": "Nombre del canal",
-    "yours": "Tus canales",
     "badge": {
       "a11yLabel": "Esta cuenta es un canal"
     },
-    "signInRequired": "Inicia sesión para gestionar tus canales",
-    "signInRequiredDesc": "Un canal es una cuenta que la gente sigue sin seguir a quienes escriben en ella.",
     "compose": {
       "repostUnconfirmed": "Se publicó en el canal. Comprueba tu perfil para ver si se republicó.",
       "scheduledNoRepost": "Programada. Republícala en tu perfil cuando se publique."
-    },
-    "settings": {
-      "title": "Ajustes del canal",
-      "operatorOnly": "Solo quien gestiona el canal puede administrarlo",
-      "saveFailed": "No se pudo actualizar el canal",
-      "byline": "Firma",
-      "signPosts": "Nombrar a quien escribe",
-      "signPostsFooter": "El canal firma sus propias publicaciones. Con esto activado, también se nombra a quien la escribió; desactivado, esa persona no sale del servidor.",
-      "delete": "Eliminar este canal",
-      "deleteFooter": "Eliminar un canal destruye todo lo que ha publicado. No se puede deshacer, y nada recupera una publicación una vez que desaparece.",
-      "deleteConfirmTitle": "¿Eliminar {{name}}?",
-      "deleteConfirmPosts_one": "Esto destruye {{count}} publicación de este canal, junto con cada me gusta y cada guardado que tenga.",
-      "deleteConfirmPosts_other": "Esto destruye {{count}} publicaciones de este canal, junto con cada me gusta y cada guardado que tengan.",
-      "deleteConfirmEmpty": "Este canal no ha publicado nada, así que no hay publicaciones que destruir.",
-      "deleteConfirmReposts_one": "{{count}} republicación de ellas hecha por otra persona también se elimina.",
-      "deleteConfirmReposts_other": "{{count}} republicaciones de ellas hechas por otras personas también se eliminan.",
-      "deleteConfirmFediverse": "A cada servidor que recibió una copia se le pide que la elimine. Enviamos esa petición; no podemos obligarlos a cumplirla.",
-      "deleteConfirmAccount": "La cuenta del canal se archiva al final, así que nadie podrá seguirla ni publicar como ella de nuevo.",
-      "deleteConfirmAction_one": "Eliminar {{count}} publicación",
-      "deleteConfirmAction_other": "Eliminar {{count}} publicaciones",
-      "deleteConfirmActionEmpty": "Eliminar este canal",
-      "deleted": "Canal eliminado",
-      "deleteConfirmPosts_many": "Esto destruye {{count}} de publicaciones de este canal, junto con cada me gusta y cada guardado que tengan.",
-      "deleteConfirmReposts_many": "{{count}} de republicaciones de otras personas desaparecen también.",
-      "deleteConfirmAction_many": "Eliminar {{count}} de publicaciones"
-    },
-    "insights": {
-      "operatorOnly": "Solo un operador puede ver las estadísticas de este canal"
     },
     "writers": {
       "caption": "Las personas a quienes esta publicación ha nombrado en sus publicaciones.",
@@ -2798,8 +2922,7 @@
       "back": "Atrás",
       "done": "Entendido",
       "cancel": "Cancelar"
-    },
-    "mentionChannels": "Canales de Mention"
+    }
   },
   "labelers": {
     "by": "por",
@@ -3053,7 +3176,7 @@
       "rateEmpty": "Ahora mismo no hay notas que valorar",
       "ratingsEmpty": "Aún no has valorado ninguna nota",
       "notesEmpty": "Aún no has escrito ninguna nota",
-      "title": "Community notes",
+      "title": "Notas de la comunidad",
       "tabRate": "Valorar notas",
       "tabRatings": "Tus valoraciones",
       "tabNotes": "Tus notas",
@@ -3064,7 +3187,7 @@
     },
     "card": {
       "needsRatings": "Falta que más personas la valoren",
-      "title": "Community note",
+      "title": "Nota de la comunidad",
       "byline": "Escrita por personas de Mention",
       "more": "Ver más",
       "ratedHelpful": "Valoraste esta nota como útil",
@@ -3309,6 +3432,8 @@
     "addThought": "Añade un comentario…",
     "unavailable": "Video no disponible",
     "shared_a_post": "compartió una publicación",
+    "download": "Descargar",
+    "downloadFailed": "No se ha podido descargar este vídeo.",
     "link_copied": "Enlace copiado",
     "sharing_not_available": "Compartir no disponible",
     "share_failed": "Error al compartir la publicación",
@@ -3436,7 +3561,7 @@
     "postType": {
       "text": "Texto",
       "image": "Imagen",
-      "video": "Video",
+      "video": "Vídeo",
       "poll": "Encuesta",
       "boost": "Republicación",
       "repost": "Republicación"
@@ -3605,7 +3730,7 @@
       "order": "Orden",
       "more": "Más",
       "actions": "Acciones",
-      "sortTop": "Top",
+      "sortTop": "Destacados",
       "sortLatest": "Recientes",
       "updated": "Actualizado {{time}}",
       "stats": "{{authors}} personas, {{posts}} publicaciones en las últimas {{hours}} h",
@@ -3860,17 +3985,17 @@
   },
   "jobs": {
     "detail": {
-      "linkCopied": "Link copied",
-      "shareFailed": "Could not share this job",
-      "reportSubmitted": "Thanks — this listing has been reported",
-      "reportFailed": "Could not submit this report",
-      "title": "Job",
-      "notFound": "This job could not be found",
-      "skills": "Skills",
-      "apply": "Apply",
-      "applyOnMention": "Apply on Mention",
-      "share": "Share",
-      "report": "Report this listing"
+      "linkCopied": "Enlace copiado",
+      "shareFailed": "No se pudo compartir este empleo",
+      "reportSubmitted": "Gracias: este anuncio se ha denunciado",
+      "reportFailed": "No se pudo enviar esta denuncia",
+      "title": "Empleo",
+      "notFound": "No se encontró este empleo",
+      "skills": "Habilidades",
+      "apply": "Solicitar",
+      "applyOnMention": "Solicitar en Mention",
+      "share": "Compartir",
+      "report": "Denunciar este anuncio"
     },
     "mine": {
       "actionFailed": "That action failed",
@@ -3892,31 +4017,31 @@
       "viewApplications": "View applications"
     },
     "discovery": {
-      "reportSubmitted": "Thanks — this listing has been reported",
-      "reportFailed": "Could not submit this report",
-      "reportTitle": "Report this listing",
-      "reportSubtitle": "This job is indexed from another site. Your report goes to its source, via Clarity.",
-      "unsave": "Remove from saved",
-      "save": "Save job",
-      "onMention": "On Mention",
-      "viaSource": "{{domain}} · via Clarity",
-      "report": "Report",
-      "saved": "Job saved",
-      "unsaved": "Removed from saved",
-      "searchPlaceholder": "Search jobs",
-      "location": "Location",
-      "hideFilters": "Hide filters",
-      "moreFilters": "More filters",
-      "datePosted": "Date posted",
-      "anyTime": "Any time",
-      "past24h": "Past 24h",
-      "pastWeek": "Past week",
-      "pastMonth": "Past month",
-      "errorTitle": "Could not load jobs",
-      "errorMessage": "Check your connection and try again.",
-      "emptyTitle": "No jobs found",
-      "emptySubtitle": "Try a different search or clear a filter.",
-      "title": "Jobs"
+      "reportSubmitted": "Gracias: este anuncio se ha denunciado",
+      "reportFailed": "No se pudo enviar esta denuncia",
+      "reportTitle": "Denunciar este anuncio",
+      "reportSubtitle": "Este empleo está indexado desde otro sitio. Tu denuncia llegará a su origen a través de Clarity.",
+      "unsave": "Quitar de guardados",
+      "save": "Guardar empleo",
+      "onMention": "En Mention",
+      "viaSource": "{{domain}} · vía Clarity",
+      "report": "Denunciar",
+      "saved": "Empleo guardado",
+      "unsaved": "Quitado de guardados",
+      "searchPlaceholder": "Buscar empleos",
+      "location": "Ubicación",
+      "hideFilters": "Ocultar filtros",
+      "moreFilters": "Más filtros",
+      "datePosted": "Fecha de publicación",
+      "anyTime": "Cualquier fecha",
+      "past24h": "Últimas 24 h",
+      "pastWeek": "Última semana",
+      "pastMonth": "Último mes",
+      "errorTitle": "No se pudieron cargar los empleos",
+      "errorMessage": "Comprueba tu conexión e inténtalo de nuevo.",
+      "emptyTitle": "No se encontraron empleos",
+      "emptySubtitle": "Prueba con otra búsqueda o quita un filtro.",
+      "title": "Empleos"
     },
     "create": {
       "employerPickerTitle": "Publish as",
@@ -4234,7 +4359,7 @@
     "people": {
       "title": "Encuentra gente a quien seguir",
       "description": "Sigue un starter pack con un toque, o elige a las personas una a una.",
-      "packsTitle": "Starter packs",
+      "packsTitle": "Packs de inicio",
       "suggestionsTitle": "Personas que te pueden gustar",
       "packsDescription": "Sigue a un grupo entero de una vez.",
       "suggestionsDescription": "Cuentas elegidas según tus intereses.",
@@ -4298,13 +4423,13 @@
   "trust": {
     "explainer": {
       "title": "Insignia de confianza",
-      "thisAccount": "Esta cuenta ha ganado un {{score}}% de confianza.",
-      "meaning": "La insignia muestra el Ethos de Oxy que una cuenta se ha ganado: por recibir el aval de personas de confianza, por ser una persona real verificada y por ayudar a moderar.",
-      "scale": "La insignia muestra un porcentaje del 1% al 100% que se gana con el Ethos de Oxy. Cuanto más alto, más azul es la insignia.",
-      "notForSale": "Nadie puede comprar esta insignia ni recibirla como regalo. No está a la venta y el personal no puede concederla. Solo refleja el Ethos ganado.",
-      "noBadge": "Sin insignia significa que aún no hay Ethos. No es señal de mala reputación.",
-      "yourScore": "Para ver tu propio porcentaje, mira la insignia junto a tu nombre en tu perfil o abre Confianza en Acerca de. Sube a medida que ganas Ethos de Oxy.",
-      "earnTitle": "Qué da Ethos",
+      "thisAccount": "La puntuación de confianza de esta cuenta es del {{score}} %.",
+      "meaning": "La insignia muestra cuánto Ethos de Oxy ha ganado una cuenta. Ganas Ethos cuando te avalan personas de confianza, verificas que eres una persona real o ayudas a moderar.",
+      "scale": "Tu puntuación de confianza va del 1 % al 100 %. Cuanto más Ethos ganas, más sube el porcentaje y más azul se vuelve la insignia.",
+      "notForSale": "Esta insignia solo se consigue con el Ethos que ganas. No se puede comprar y el equipo no puede concederla.",
+      "noBadge": "Una cuenta sin insignia aún no ha ganado Ethos. Eso no indica que tenga mala reputación.",
+      "yourScore": "Estas acciones te permiten ganar Ethos. Puedes ver tu puntuación en la insignia junto a tu nombre o en la sección Confianza de Acerca de, en tu perfil.",
+      "earnTitle": "Cómo ganar Ethos",
       "done": "Entendido"
     }
   },
@@ -4866,7 +4991,7 @@
       "minutes": "{{count}} min",
       "hours": "{{count}} h",
       "license": "Licencia: {{name}}",
-      "source": "Archivo original",
+      "source": "Fuente",
       "directedBy": "Dirigida por {{name}}",
       "blocked": "Esta película no está disponible en tu país",
       "missing": "Película no disponible",
@@ -5115,7 +5240,9 @@
     "settings": {
       "account": "Cuenta",
       "playback": "Reproducción",
-      "signOutBody": "Tu cuenta sigue igual; puedes volver a iniciar sesión cuando quieras."
+      "signOutBody": "Tu cuenta sigue igual; puedes volver a iniciar sesión cuando quieras.",
+      "screensaver": "Salvapantallas",
+      "screensaverBody": "Tras unos minutos sin nadie al mando, Mention muestra fotos de las personas que sigues y de todo Mention."
     },
     "exploreMore": "Explorar más",
     "openChannel": "Abrir canal",
@@ -5138,5 +5265,17 @@
   "getTheApp": {
     "scan": "Escanea para obtener la app",
     "title": "Obtén la app"
+  },
+  "time": {
+    "ago": {
+      "now": "ahora",
+      "seconds": "{{count}} s",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} d",
+      "months_one": "{{count}} mes",
+      "months_many": "{{count}} meses",
+      "months_other": "{{count}} meses"
+    }
   }
 }

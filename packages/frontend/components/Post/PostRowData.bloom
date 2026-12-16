@@ -165,6 +165,7 @@ struct ItemParts {
   let content: PostContent
   let attachments: PostAttachmentBundle
   let documents: [Document]
+  let pending: Bool
   let engagement: PostEngagementSummary
   let viewerState: PostViewerState
   let permissions: PostPermissions
@@ -182,6 +183,7 @@ func itemParts(_ p: HydratedPost) -> ItemParts {
     content: p.content,
     attachments: p.attachments,
     documents: p.documents ?? [],
+    pending: p.documentsPending == true,
     engagement: p.engagement,
     viewerState: p.viewerState,
     permissions: p.permissions,
@@ -200,6 +202,7 @@ func itemSummaryParts(_ p: HydratedPostSummary) -> ItemParts {
     content: p.content,
     attachments: p.attachments,
     documents: p.documents ?? [],
+    pending: p.documentsPending == true,
     engagement: p.engagement,
     viewerState: p.viewerState,
     permissions: p.permissions,
@@ -234,7 +237,8 @@ func itemLink(_ url: String, _ document: Document?, sources: [String]) -> ItemLi
   let parsed = URL.parse(url)
   let host = (parsed?.host ?? "").droppingPrefix("www.")
   let path = parsed?.path ?? ""
-  let title = document?.title ?? (host + (path == "/" ? "" : path))
+  let declared = (document?.title ?? "").trimmed()
+  let title = declared.isEmpty ? host + (path == "/" ? "" : path) : declared
   // LinkPreviewCard says a bare origin once: no site when it is the title.
   let site = document?.publisher ?? host
   return ItemLink(
@@ -244,7 +248,7 @@ func itemLink(_ url: String, _ document: Document?, sources: [String]) -> ItemLi
     description: document?.description,
     image: document?.imageUrl,
     sources: sources,
-    titled: !(document?.title ?? "").isEmpty,
+    titled: !declared.isEmpty,
     author: (document?.authors ?? []).map { $0.name }.filter { !$0.isEmpty }.joined(", "),
   )
 }
@@ -434,6 +438,9 @@ struct ItemData: Equatable {
   let time: String
   /// When the post shown was posted, which `time` is read from.
   var createdAt: String = ""
+  /// The language the row's own words (its age, "Read more") were written in: a row read in another one is read again
+  /// (`itemFresh`), so a language that arrives after a row was built never leaves it in the old one.
+  var language: String = ""
   /// The headline apart from the body (`content.title`: a Lemmy post's, or a community post's);
   /// empty: none.
   var title: String = ""
@@ -443,6 +450,7 @@ struct ItemData: Equatable {
   var media: [ItemMedia] = []
   /// The link cards (`itemLinkCards`), one cell each.
   var links: [ItemLink] = []
+  var pendingLinks = false
   /// The link plays inline (`PostAttachmentExternalEmbed`): the row's only attachment, not
   /// sensitive. The reader's choice for its provider is the caller's (`hiddenEmbeds`).
   var embed: ItemEmbed? = none
@@ -514,6 +522,7 @@ struct ItemData: Equatable {
       a.runs == b.runs &&
       a.media == b.media &&
       a.links == b.links &&
+      a.pendingLinks == b.pendingLinks &&
       a.embed == b.embed &&
       a.cells == b.cells &&
       a.quote?.id == b.quote?.id &&
@@ -659,6 +668,7 @@ func itemData(
   row.title = shown.content.title ?? ""
   row.titleLink = itemTitleLink(shown.content)
   row.createdAt = shown.metadata.createdAt
+  row.language = Locale.current.identifier
   row.isEdited = shown.metadata.isEdited ?? false
   // PostHeader's repost mark (`showBoost`) reads the SHOWN post's own `repost`: a repost drawn as its
   // original, under its "Reposted by" line, has none; a repost drawn as itself has it.
@@ -685,6 +695,7 @@ func itemData(
   row.isPrivate = shown.metadata.visibility == .DIRECT
   row.media = itemMedia(shown.attachments.media ?? shown.content.media ?? [])
   row.links = cards
+  row.pendingLinks = shown.pending
   row.pollId = shown.content.pollId
   row.poll = shown.attachments.poll ?? shown.content.poll
   // PostAttachmentsRow draws an article with a title or a body. PostItem.tsx reads it from the
@@ -753,7 +764,14 @@ func itemKey(_ post: HydratedPost) -> String {
   let state = "\(v.isLiked ? 1 : 0)\(v.isReposted ? 1 : 0)\(v.isSaved ? 1 : 0)"
   let counts = "\(itemCount(e.likes)),\(itemCount(e.reposts)),\(itemCount(e.replies)),\(itemCount(e.saves)),\(itemCount(e.quotes))"
   let refs = "\(post.lane?.id ?? ""),\(post.communityNote?.id ?? ""),\(post.repost?.originalPost?.id ?? ""),\(post.quotedPost?.id ?? "")"
-  return "\(post.id)|\(post.metadata.updatedAt)|\(state)|\(counts)|\(refs)"
+  return "\(post.id)|\(post.metadata.updatedAt)|\(state)|\(counts)|\(refs)|\(linkRevision(post))"
+}
+
+/// Clarity can finish a crawl without an edit to the post.
+func linkRevision(_ post: HydratedPost) -> String {
+  let original = (post.repost ?? post.boost)?.originalPost ?? post.originalPost
+  let pending = post.documentsPending == true || original?.documentsPending == true
+  return "\(pending ? 1 : 0)|\(post.documents?.count ?? 0)|\(original?.documents?.count ?? 0)"
 }
 
 /// A feed row of `post` (the cut body, a repost drawn as its original), its ages at `now`.
@@ -765,8 +783,9 @@ public func postItemRow(_ post: HydratedPost, now: Date? = none) -> PostItemRow 
   )
 }
 
-/// The row still says the ages it would say at `now` (an age moves on while the row is kept).
+/// The row still says the ages it would say at `now` (an age moves on while the row is kept), in the language shown now.
 func itemFresh(_ row: ItemData, now: Date) -> Bool {
+  if row.language != Locale.current.identifier { return false }
   if row.time != timeAgo(row.createdAt, now: now) { return false }
   return true
 }

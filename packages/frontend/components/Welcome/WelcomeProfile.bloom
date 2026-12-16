@@ -12,7 +12,7 @@ struct WelcomeProfileStep: View {
   let heading: View
   private let session = MentionSession.shared
 
-  func name() -> String { (session.profile?.displayName ?? "").trimmed() }
+  func name() -> String { (session.accountProfile?.displayName ?? "").trimmed() }
   func bio() -> String { (session.account.user?.bio ?? "").trimmed() }
 
   /// One field's row: what it is, what the account holds under it ("Not set" while empty, as Oxy's Edit profile says), and a press
@@ -26,10 +26,10 @@ struct WelcomeProfileStep: View {
 
   func card() -> View {
     let shown = name()
-    let handle = session.profile?.username.map { "@\($0)" } ?? ""
+    let handle = session.accountProfile?.username.map { "@\($0)" } ?? ""
     let about = bio()
     VStack(alignment: .center, spacing: .md) {
-      Avatar(session.profile?.avatar ?? "", { name: shown.isEmpty ? handle : shown })
+      Avatar(session.accountProfile?.avatar ?? "", { name: shown.isEmpty ? handle : shown })
       .size(.xl)
       .label(String(localized: "settings.profile.photo", defaultValue: "Profile photo"))
       .onPress { session.account.showScreen("ChangeAvatar") }
@@ -55,7 +55,7 @@ struct WelcomeProfileStep: View {
       heading
       card()
       GroupedSection {
-        row(String(localized: "settings.profile.photo", defaultValue: "Profile photo"), (session.profile?.avatar ?? "").isEmpty ? "" : String(localized: "welcome.profile.photoSet", defaultValue: "Added"), .camera, open: { session.account.showScreen("ChangeAvatar") })
+        row(String(localized: "settings.profile.photo", defaultValue: "Profile photo"), (session.accountProfile?.avatar ?? "").isEmpty ? "" : String(localized: "welcome.profile.photoSet", defaultValue: "Added"), .camera, open: { session.account.showScreen("ChangeAvatar") })
         row(String(localized: "settings.profile.name", defaultValue: "Name"), name(), .user, open: { session.account.showScreen("EditProfileField", props: ["fieldType": "displayName"]) })
         row(String(localized: "settings.profile.bio", defaultValue: "Bio"), bio(), .pencil, open: { session.account.showScreen("EditProfileField", props: ["fieldType": "bio"]) })
       }

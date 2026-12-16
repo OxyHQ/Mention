@@ -456,7 +456,7 @@ function fixedEnvironment(nodeEnv: 'development' | 'test' | 'production') {
     FEDERATION_FOLLOWED_POLL_BACKOFF: mode('shadow'),
     FEDERATION_PROFILE_VIEW_POLICY: mode('shadow'),
     FEDERATION_SIGNATURE_POLICY: 'report' as 'off' | 'report' | 'enforce',
-    FEDERATION_IMPORT_QUALITY: mode('shadow'),
+    FEDERATION_IMPORT_QUALITY: mode(launched ? 'enforce' : 'shadow'),
     FEDERATION_IMPORT_ADMISSION: mode('shadow'),
     FEDERATION_ORIGIN_TOTALS: mode(launched ? 'enforce' : 'shadow'),
     FEDERATION_ORIGIN_TOTALS_DISPLAY: (launched ? 'on' : 'off') as 'off' | 'on',
@@ -468,7 +468,7 @@ function fixedEnvironment(nodeEnv: 'development' | 'test' | 'production') {
     QUALITY_STORE: mode('off'),
     QUALITY_ACCOUNT_REVIEW: true,
     QUALITY_SIGNALS: mode('off'),
-    QUALITY_FEEDBACK: mode('off'),
+    QUALITY_FEEDBACK: mode(launched ? 'enforce' : 'off'),
 
     FEDERATION_MEDIA_CACHE_WRITE_ENABLED: true,
     FEDERATION_MEDIA_CACHE_EVICTION_ENABLED: true,

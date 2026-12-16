@@ -122,6 +122,7 @@ import { postHydrationService } from '../services/posts/PostHydrationService';
 import {
   forYouDefinition,
   publicForYouDefinition,
+  topicDefinition,
   mediaDefinition,
   savedDefinition,
   videosDefinition,
@@ -904,6 +905,24 @@ describe('FeedEngine — filtered chronological pagination', () => {
     };
   }
 
+  it('spaces known subject pages without losing the chronological boundary or changing registry feeds', async () => {
+    const pool = [7, 6, 5, 4, 3, 2, 1].map((n) =>
+      makePost(n, { oxyUserId: n === 2 ? 'another' : 'publisher' }),
+    );
+    const base = timeline(pool);
+    const def = { ...base, execution: topicDefinition('Ciencia').execution };
+    const first = await engine.run(def, {}, { limit: 6 });
+    expect(first.items.map((post) => post.id)).toEqual([7, 6, 5, 2, 4, 3].map(id));
+    const rest = await engine.run(def, {}, { limit: 6, cursor: first.nextCursor });
+    expect(rest.items.map((post) => post.id)).toEqual([id(1)]);
+    const registryFeed = await engine.run(
+      { ...base, execution: topicDefinition('arbitrary-slug').execution },
+      {},
+      { limit: 6 },
+    );
+    expect(registryFeed.items.map((post) => post.id)).toEqual([7, 6, 5, 4, 3, 2].map(id));
+  });
+
   it('resumes across a gap in one chronological source without skipping posts of another', async () => {
     const def = timeline([makePost(8), makePost(3)]);
     registry.register({
@@ -1302,6 +1321,50 @@ describe('FeedEngine — persistent ranked windows', () => {
     };
   }
 
+  it('skips speculative video refills with a diverse reserve and still reaches the tail', async () => {
+    sessionMemory.enabled = true;
+    const pool = Array.from({ length: 38 }, (_, n) => scored(n + 1, 200 - n));
+    registerPool('pool', pool);
+    const def = { ...definition(['pool']), id: 'videos' };
+    const source = registry.getSource('pool');
+    if (!source) throw new Error('Missing pool');
+    const gather = vi.spyOn(source, 'gather');
+    const first = await engine.run(def, {}, { limit: 10 });
+    expect(gather).toHaveBeenCalledTimes(2);
+    const second = await engine.run(def, {}, { limit: 10, cursor: first.nextCursor });
+    expect(gather).toHaveBeenCalledTimes(3);
+    const served = [...first.items, ...second.items];
+    let cursor = second.nextCursor;
+    for (let i = 0; i < 4 && cursor; i++) {
+      const next = await engine.run(def, {}, { limit: 10, cursor });
+      served.push(...next.items);
+      cursor = next.nextCursor;
+    }
+    expect(served.map((row) => row.id).sort()).toEqual(pool.map((p) => p.id).sort());
+  });
+
+  it.each(['session', 'stateless', 'popular'])(
+    'spaces reports of one story on %s recommendation pages',
+    async (path) => {
+      sessionMemory.enabled = path === 'session';
+      const pool = [
+        scored(1, 90, { _recommendationText: 'La feria de Puerto Blanco abre mañana' }),
+        scored(2, 80, { _recommendationText: 'Hoy en Puerto Blanco preparan la feria' }),
+        scored(3, 70, { _recommendationText: 'En Monte Verde hay teatro' }),
+      ];
+      registerPool('pool', pool);
+      const def = definition(path === 'popular' ? [] : ['pool']);
+      def.execution = {
+        ...def.execution,
+        mixWindow: true,
+        recommendation: { variedForEveryone: true },
+        popularFallback: path === 'popular' ? 'pool' : undefined,
+      };
+      const result = await engine.run(def, {}, { limit: 3 });
+      expect(result.items.map((p) => p.id)).toEqual([id(1), id(3), id(2)]);
+    },
+  );
+
   it.each(['explore', 'trending'])(
     'gives %s a distinct first page but keeps every deferred post reachable',
     async (tab) => {
@@ -1369,6 +1432,25 @@ describe('FeedEngine — persistent ranked windows', () => {
       expect(last.hasMore).toBe(false);
     },
   );
+
+  it('spaces political coverage from followed accounts on For You without dropping posts', async () => {
+    sessionMemory.enabled = true;
+    const pool = [
+      scored(1, 90, { _recommendationText: 'El debate de investidura empieza hoy' }),
+      scored(2, 80, { _recommendationText: 'El pleno municipal de mañana' }),
+      scored(3, 70, { _recommendationText: 'Nueva receta de comida peruana' }),
+    ];
+    registerPool('pool', pool);
+    const def = { ...definition(['pool']), id: 'for_you' };
+    def.execution = {
+      ...def.execution,
+      mixWindow: true,
+      recommendation: { variedForEveryone: true },
+    };
+    const viewer = { currentUserId: 'viewer', followingIds: ['author-1', 'author-2', 'author-3'] };
+    const result = await engine.run(def, viewer, { limit: 3 });
+    expect(result.items.map((p) => p.id)).toEqual([id(1), id(3), id(2)]);
+  });
 
   it('leaves chosen reactions and explicit feeds in rank order', async () => {
     sessionMemory.enabled = true;
@@ -1591,6 +1673,37 @@ describe('FeedEngine — persistent ranked windows', () => {
       expect([...page.items, ...next.items].map((row) => row.id).sort()).toEqual(
         [2, 5, 6, 7, 8].map(id),
       );
+    },
+  );
+
+  it.each([true, false])(
+    'keeps only one followed political story on a personalized page and fills the other positions (session %s)',
+    async (session) => {
+      sessionMemory.enabled = session;
+      registerPool(
+        'pool',
+        [
+          scored(1, 100, { _recommendationText: 'El debate de investidura empieza hoy' }),
+          scored(2, 90, { _recommendationText: 'Pleno municipal de esta tarde' }),
+          scored(3, 80, { _recommendationText: 'Receta de comida peruana' }),
+          scored(4, 70, { _recommendationText: 'Una nueva cámara para astronomía' }),
+        ],
+        true,
+      );
+      const def = { ...definition(['pool']), id: 'for_you' };
+      const reader = {
+        currentUserId: 'reader',
+        followingIds: ['author-1', 'author-2', 'author-3', 'author-4'],
+        interestTags: ['science', 'food', 'news'],
+      };
+      const result = await engine.run(def, reader, { limit: 3 });
+      expect(result.items.map((item) => item.id).sort()).toEqual([1, 3, 4].map(id));
+      const optedIn = await engine.run(
+        def,
+        { ...reader, interestTags: ['politics'] },
+        { limit: 4 },
+      );
+      expect(optedIn.items.map((item) => item.id).sort()).toEqual([1, 2, 3, 4].map(id));
     },
   );
 

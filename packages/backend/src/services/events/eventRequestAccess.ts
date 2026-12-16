@@ -1,6 +1,7 @@
 import { accessErrorStatus, OxyAccessError, type OxyAuthRequest } from '@oxy.so/core/server';
 import { loadPostRecord } from '../../db/posts/postRepository';
 import { callerAccountAccess, callerOxyUser, createScopedOxyClient } from '../../utils/oxyHelpers';
+import { catalogReader } from '../watch/filmCatalog';
 import { safetyRequesterFor } from '../../utils/safetyRequester';
 import { postHydrationService } from '../posts/PostHydrationService';
 import { accessAuthorizesActingFor, resolveAccountKind } from '../accounts/publishAsAccount';
@@ -66,6 +67,7 @@ export function eventAccessFor(req: OxyAuthRequest, postId: string): EventAccess
           oxyClient: createScopedOxyClient(req),
           operatedAccountReader: reader,
           safetyRequester: safetyRequesterFor(req),
+          catalogReader: catalogReader(req),
         },
         tx,
       ),

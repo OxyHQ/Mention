@@ -1,3 +1,5 @@
+import { EthosRestrictionError } from '../services/ethos/gates';
+import { respondWithApiError } from '../utils/error';
 import { reconcileMembershipInvoice } from '../services/monetization/memberships/billing/receipts';
 import { Router, raw, type Response } from 'express';
 import type { OxyAuthRequest } from '@oxy.so/core/server';
@@ -130,6 +132,11 @@ function endpoint(operation: (req: MembershipRequest) => Promise<unknown>, statu
           'Bad Request',
           error.issues[0]?.message ?? 'Invalid request',
         );
+      // An Ethos refusal (`services/ethos`) keeps its code and details for the app.
+      if (error instanceof EthosRestrictionError) {
+        respondWithApiError(res, error);
+        return res;
+      }
       if (error instanceof MembershipError || error instanceof PublishAsAccessError)
         return sendErrorResponse(res, error.status, 'Membership request failed', error.message);
       const cause = error instanceof Error && 'cause' in error ? error.cause : error;

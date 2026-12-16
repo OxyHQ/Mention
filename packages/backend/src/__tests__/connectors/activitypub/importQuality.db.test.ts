@@ -202,6 +202,12 @@ describe('FEDERATION_IMPORT_QUALITY', () => {
     ]);
   });
 
+  it('keeps a followed account outside the discovery screen even under enforcement', async () => {
+    federation.importQuality = 'enforce';
+    expect(await sync(false)).toEqual(['drawing', 'empty', 'words']);
+    expect(measured()).toEqual([]);
+  });
+
   it('drops nothing while discovery admission only measures', async () => {
     federation.discoveryAdmission = 'shadow';
     federation.importQuality = 'enforce';

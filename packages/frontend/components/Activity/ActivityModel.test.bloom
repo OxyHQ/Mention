@@ -246,3 +246,28 @@ test("a notification's post words are plain text: a hydrated mention is its labe
   )
   #expect(notificationsPage(body).notifications[0].postText == "ShawnT hash")
 }
+
+test("a moderation notification keeps its event, is never grouped, opens its decision and says what happened") {
+  let body = try JSON.parse(
+    "{\"notifications\":[{\"_id\":\"m1\",\"recipientId\":\"me\",\"actorId\":\"system\",\"type\":\"moderation\",\"entityId\":\"s 1\",\"entityType\":\"statement\",\"createdAt\":\"2026-12-10T10:00:00.000Z\",\"moderation\":{\"event\":\"decided_overturned\",\"restrictionType\":\"content_removed\",\"contentSummary\":\"Your post “Sunrise”\"}},{\"_id\":\"m2\",\"recipientId\":\"me\",\"actorId\":\"system\",\"type\":\"moderation\",\"entityId\":\"s 1\",\"entityType\":\"statement\",\"createdAt\":\"2026-12-10T09:00:00.000Z\",\"moderation\":{\"event\":\"restricted\"}}]}",
+  )
+  let notes = notificationsPage(body).notifications
+  #expect(notes.count == 2)
+  #expect(notes[0].moderationEvent == "decided_overturned")
+  #expect(notes[0].moderationSummary == "Your post “Sunrise”")
+  // Two events of one statement stay two rows.
+  let rows = groupNotifications(notes)
+  #expect(rows.count == 2)
+  #expect(rows[0].isGroup == false)
+  #expect(notificationAddress(rows[0], actor: NotificationActor(id: "system")) == "/moderation/appeal/s%201")
+  #expect(notificationGroupPhrase(rows[0]) == "Your appeal succeeded: the restriction on your content was overturned")
+  #expect(notificationGroupPhrase(rows[1]) == "Your content was restricted")
+  // A row the server could not resolve (no `moderation`) is a generic one, still opening its decision.
+  let bare = groupNotifications([activityNote("m3", type: "moderation", actor: "system", entity: "s9", at: "2026-12-10T08:00:00.000Z")])
+  #expect(notificationGroupPhrase(bare[0]) == "There is an update on a moderation decision about your content")
+  #expect(notificationAddress(bare[0], actor: NotificationActor(id: "system")) == "/moderation/appeal/s9")
+  #expect(notificationPreviewText(rows[0]) == "Your post “Sunrise”")
+  // It shows in All only: no tab of the others is its own.
+  #expect(activityFiltered(notes, tab: "all").count == 2)
+  #expect(activityFiltered(notes, tab: "mentions").isEmpty)
+}

@@ -126,7 +126,8 @@ export interface AuthorSeoPolicy extends MentionProfileSeoPolicy {
 /**
  * Whether a post's author may be shown to anyone — public on Mention AND on Oxy
  * — and whether search engines may index them: not one that opted out, and not
- * an adult one. The Mention half is read fresh; the Oxy half is
+ * an adult one, nor one whose Ethos is below zero (`ethosStanding.ts`, in the Mention half).
+ * The Mention half is read fresh; the Oxy half is
  * {@link oxyAuthor}'s short, invalidated cache. The reads are independent, so
  * they run together rather than one round-trip after the other.
  */
@@ -134,7 +135,7 @@ export async function authorSeoPolicy(
   oxyUserId: string,
   options: { federated?: boolean } = {},
 ): Promise<AuthorSeoPolicy> {
-  if (!oxyUserId) return { visible: false, indexable: false, adult: false };
+  if (!oxyUserId) return { visible: false, indexable: false, adult: false, ethosNegative: false };
   const [onMention, onOxy, stored] = await Promise.all([
     mentionProfileSeoPolicy(oxyUserId, options),
     oxyAuthor(oxyUserId),
@@ -145,5 +146,6 @@ export async function authorSeoPolicy(
     visible: onMention.visible && onOxy.visible,
     indexable: onMention.indexable && onOxy.visible && !adult,
     adult,
+    ethosNegative: onMention.ethosNegative,
   };
 }

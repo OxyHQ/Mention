@@ -93,6 +93,8 @@ public struct StoryLinkScreen: View {
       }
     }
     .frame(width: .full, height: .full)
+    // The stories viewer is full screen at its address too, as it is in its sheet: no app toolbar over the story.
+    .bottomToolbar(.hidden)
     // Mention's seal after the name in the viewer, and what its stickers do.
     .environment(storyNameMarks, storyMarks())
     .environment(storyStickerActions, storyStickerActionsFor(client))

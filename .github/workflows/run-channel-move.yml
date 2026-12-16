@@ -1,0 +1,356 @@
+name: Move the channel to Allo
+
+# Runs `moveChannelToAllo` (docs/channel-move-to-allo.md, Allo ADR 0004 §8)
+# against production as an ECS one-shot of the LIVE backend task definition:
+# the deployed image, unchanged, on the service's role, secrets and network. No
+# build, no new revision, nothing about the service is touched.
+#
+# Four modes. The move, in this order:
+#   - `plan` (the default): READ ONLY. Reads the channel account's posts from
+#     Mention's database and its profile from Oxy; writes no row, calls no Allo.
+#   - `apply`: the owner's go (2026-12-14). Finds or creates the Allo channel and
+#     publishes each post there with its original date, then records it in
+#     `channel_moves`. IDEMPOTENT: a recorded post is skipped and Allo answers a
+#     repeated `sourceRef` with the same post, so a rerun never duplicates; exit
+#     75 means some posts failed, run it again. Needs the exact confirmation
+#     phrase and the operator's Oxy account id.
+# Then its followers (`moveChannelFollowersToAllo`, the owner's decision of
+# 2026-12-14), in this order:
+#   - `followers-plan`: READ ONLY. Reads the channel account's followers from
+#     Oxy's graph and says who would follow the Allo channel and who is skipped
+#     (federated, not a person's, the channel itself) and why. Calls no Allo.
+#   - `followers-apply`: follows the Allo channel for each local person who
+#     followed the channel on Mention, acting for that person themselves.
+#     IDEMPOTENT: who already follows is reported and not followed again; exit 75
+#     means some failed, run it again. Needs its own confirmation phrase.
+# Mention calls Allo as itself, acting for the channel account with the
+# operator as the requester, and for each follower themselves (Oxy ADR 0066
+# `actingFor`, declared in Oxy's first-party registry): no session, token or
+# secret of anyone's. Oxy checks live that the operator holds `account:act_as`
+# over the channel, and that each follower is an active personal account.
+#
+# DELETE IS NOT RUNNABLE FROM HERE: deleting the moved posts from Mention needs
+# the owner's separate go after he has reviewed the Allo channel, and its own
+# reviewed change to this workflow.
+#
+# The channel is named twice, as the script wants it: its Oxy account id and its
+# username. The script refuses a pair that does not match.
+#
+# AUTHORIZATION: only from the protected `main`, by an actor named in the gate
+# step's `OPERATORS` (comma-separated logins).
+#
+# OUTPUT: the step summary and the `channel-move-<mode>` artifact: the counts,
+# and for a plan one line per post with its place in the timeline, date, type,
+# status and, for a skipped post, why. Never a post's text (the logger redacts
+# ids too). The full container log is in CloudWatch (the log group and stream are
+# printed).
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel_oxy_user_id:
+        description: "The channel account's Oxy id"
+        required: true
+        type: string
+      channel_username:
+        description: "The channel account's username (without @)"
+        required: true
+        type: string
+      mode:
+        description: 'plan (read only), apply (publish in Allo), followers-plan (read only) or followers-apply (follow in Allo)'
+        required: true
+        default: plan
+        type: choice
+        options: [plan, apply, followers-plan, followers-apply]
+      operator_oxy_user_id:
+        description: 'apply: the Oxy account id of the person who operates the channel'
+        required: false
+        type: string
+      confirm:
+        description: 'apply: enter MOVE THE CHANNEL TO ALLO; followers-apply: enter FOLLOW THE CHANNEL ON ALLO FOR ITS FOLLOWERS'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: mention-channel-move
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-west-2
+  CLUSTER: oxy-cluster
+  SERVICE: mention
+  # Allo's production API; apply publishes there.
+  ALLO_API_URL: https://api.allo.you
+  DEPLOY_SHA: ${{ github.sha }}
+
+jobs:
+  move:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.triggering_actor == github.actor
+    runs-on: ubuntu-24.04-arm
+    # Provisioning (20 min) + the container's 3300 s bound + the stop grace.
+    timeout-minutes: 85
+    steps:
+      # First, before the checkout and before any credential is requested.
+      - name: Authorize the dispatcher and inputs
+        env:
+          # Who may dispatch this: comma-separated GitHub logins, changed by review.
+          OPERATORS: NateIsern
+          ACTOR: ${{ github.actor }}
+          CHANNEL_ID: ${{ inputs.channel_oxy_user_id }}
+          CHANNEL_USERNAME: ${{ inputs.channel_username }}
+          MODE: ${{ inputs.mode }}
+          OPERATOR_ID: ${{ inputs.operator_oxy_user_id }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          operators="${OPERATORS//[[:space:]]/}"
+          if [[ -z "$operators" ]]; then
+            echo "::error::OPERATORS is empty in run-channel-move.yml, so this workflow authorizes nobody."
+            exit 1
+          fi
+          [[ ",$operators," == *",$ACTOR,"* ]] || { echo "::error::$ACTOR is not listed in this workflow's OPERATORS."; exit 1; }
+          [[ "$CHANNEL_ID" =~ ^[0-9a-zA-Z-]{20,40}$ ]] || { echo '::error::channel_oxy_user_id is not an Oxy account id'; exit 1; }
+          [[ "$CHANNEL_USERNAME" =~ ^[A-Za-z0-9_.-]{1,64}$ ]] || { echo '::error::channel_username is not a username'; exit 1; }
+          case "$MODE" in
+            plan | followers-plan) ;;
+            apply)
+              [[ "$CONFIRM" == 'MOVE THE CHANNEL TO ALLO' ]] || { echo '::error::apply needs confirm = MOVE THE CHANNEL TO ALLO'; exit 1; }
+              [[ "$OPERATOR_ID" =~ ^[0-9a-zA-Z-]{20,40}$ ]] || { echo '::error::apply needs operator_oxy_user_id, an Oxy account id'; exit 1; }
+              ;;
+            followers-apply)
+              [[ "$CONFIRM" == 'FOLLOW THE CHANNEL ON ALLO FOR ITS FOLLOWERS' ]] \
+                || { echo '::error::followers-apply needs confirm = FOLLOW THE CHANNEL ON ALLO FOR ITS FOLLOWERS'; exit 1; }
+              ;;
+            *) echo '::error::mode is plan, apply, followers-plan or followers-apply'; exit 1 ;;
+          esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          fetch-depth: 2
+
+      - name: Verify current main before requesting credentials
+        run: bash .github/scripts/require-current-main.sh
+
+      - name: Configure AWS credentials (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Re-verify current main immediately before execution
+        run: bash .github/scripts/require-current-main.sh
+
+      - name: Run the move on the live backend task definition
+        env:
+          CHANNEL_ID: ${{ inputs.channel_oxy_user_id }}
+          CHANNEL_USERNAME: ${{ inputs.channel_username }}
+          MODE: ${{ inputs.mode }}
+          OPERATOR_ID: ${{ inputs.operator_oxy_user_id }}
+        run: |
+          set -euo pipefail
+          # Which one-shot, and what it calls each line it logs.
+          case "$MODE" in
+            followers-*) script=moveChannelFollowersToAllo; item=follower; pass="${MODE#followers-}" ;;
+            *) script=moveChannelToAllo; item=post; pass="$MODE" ;;
+          esac
+          # The live image must run THIS commit's script: an older one would call Allo the old way
+          # (or not at all). The checkout's depth reaches the deployed commit only by fetching it.
+          git fetch --force --no-tags origin '+refs/tags/deployed/backend:refs/tags/deployed/backend'
+          git cat-file -e "refs/tags/deployed/backend^{commit}:packages/backend/src/scripts/$script.ts" \
+            || { echo "::error::The deployed backend does not have $script yet; wait for the deploy."; exit 1; }
+          deployed_script="$(git rev-parse "refs/tags/deployed/backend^{commit}:packages/backend/src/scripts/$script.ts")"
+          this_script="$(git rev-parse "$DEPLOY_SHA:packages/backend/src/scripts/$script.ts")"
+          [[ "$deployed_script" == "$this_script" ]] \
+            || { echo "::error::The deployed backend runs another version of $script than this commit; wait for the deploy."; exit 1; }
+
+          service_json="$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+            --query 'services[0]' --output json)"
+          if [[ "$(jq -r '.status // "NONE"' <<<"$service_json")" != "ACTIVE" ]]; then
+            echo "::error::The production ECS service is not active."
+            exit 1
+          fi
+          task_definition="$(jq -r '.taskDefinition' <<<"$service_json")"
+          subnets="$(jq -r '.networkConfiguration.awsvpcConfiguration.subnets | join(",")' <<<"$service_json")"
+          security_groups="$(jq -r '.networkConfiguration.awsvpcConfiguration.securityGroups | join(",")' <<<"$service_json")"
+          assign_ip="$(jq -r '.networkConfiguration.awsvpcConfiguration.assignPublicIp' <<<"$service_json")"
+          definition_json="$(aws ecs describe-task-definition --task-definition "$task_definition" \
+            --query 'taskDefinition' --output json)"
+          container="$(jq -r '.containerDefinitions[0].name' <<<"$definition_json")"
+          echo "live task definition: $task_definition"
+
+          # An argv, never a shell line: the inputs cannot become a command. `--confirm`
+          # and the Allo target are passed only on an apply, which the gate step checked.
+          if [[ "$MODE" == apply ]]; then
+            mode_args="$(jq -nc --arg operator "$OPERATOR_ID" --arg allo "$ALLO_API_URL" \
+              '["--mode=apply","--confirm=moveChannelToAllo","--allo-api-url=\($allo)","--operator-oxy-user-id=\($operator)"]')"
+          elif [[ "$MODE" == followers-apply ]]; then
+            mode_args="$(jq -nc --arg allo "$ALLO_API_URL" \
+              '["--mode=apply","--confirm=moveChannelFollowersToAllo","--allo-api-url=\($allo)"]')"
+          else
+            mode_args='["--mode=plan"]'
+          fi
+          overrides="$(jq -nc --arg name "$container" --arg id "$CHANNEL_ID" --arg username "$CHANNEL_USERNAME" \
+            --arg mode "$MODE" --arg script "$script" --argjson modeArgs "$mode_args" '
+            {containerOverrides:[{
+              name: $name,
+              command: (["busybox","timeout","-s","TERM","-k","30","3300",
+                        "bun","packages/backend/dist/src/scripts/\($script).js"]
+                        + $modeArgs
+                        + ["--channel-oxy-user-id=\($id)",
+                           "--channel-username=\($username)",
+                           "--report=/tmp/channel-move-\($mode).json"])
+            }]}')"
+          # Where the service runs: its capacity provider strategy when it has
+          # one (the oxy-ec2 capacity, whose revisions are EC2-only), otherwise
+          # its launch type.
+          strategy="$(jq -c '.capacityProviderStrategy // []' <<<"$service_json")"
+          if [[ "$strategy" != "[]" ]]; then
+            placement=(--capacity-provider-strategy "$strategy")
+          else
+            placement=(--launch-type "$(jq -r '.launchType // "FARGATE"' <<<"$service_json")")
+          fi
+          run_json="$(aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --task-definition "$task_definition" \
+            "${placement[@]}" \
+            --network-configuration "awsvpcConfiguration={subnets=[$subnets],securityGroups=[$security_groups],assignPublicIp=$assign_ip}" \
+            --overrides "$overrides" \
+            --started-by "gh-channel-move-$MODE")"
+          if [[ "$(jq '.failures | length' <<<"$run_json")" != "0" ]]; then
+            echo "::error::ECS refused to start the move task."
+            jq '.failures' <<<"$run_json"
+            exit 1
+          fi
+          task_arn="$(jq -r '.tasks[0].taskArn // empty' <<<"$run_json")"
+          [[ -n "$task_arn" ]] || { echo "::error::ECS returned no task ARN."; exit 1; }
+          log_group="$(jq -r '.containerDefinitions[0].logConfiguration.options["awslogs-group"]' <<<"$definition_json")"
+          log_prefix="$(jq -r '.containerDefinitions[0].logConfiguration.options["awslogs-stream-prefix"]' <<<"$definition_json")"
+          log_stream="$log_prefix/$container/${task_arn##*/}"
+          echo "task: $task_arn"
+          echo "CloudWatch: $log_group / $log_stream"
+
+          bash .github/scripts/wait-one-shot-task.sh "$CLUSTER" "$task_arn"
+
+          exit_code="$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task_arn" \
+            --query 'tasks[0].containers[0].exitCode' --output text)"
+          echo "exit code: $exit_code"
+
+          # The per-post lines and the completion line. CloudWatch may trail the
+          # task's stop, so collection is retried and never assumed.
+          for attempt in 1 2 3 4 5; do
+            token=''
+            : > posts.jsonl
+            : > complete.jsonl
+            while true; do
+              args=(logs get-log-events --log-group-name "$log_group" --log-stream-name "$log_stream" --start-from-head --output json)
+              [[ -z "$token" ]] || args+=(--next-token "$token")
+              page="$(aws "${args[@]}")" || break
+              jq -c --arg msg "[$script] $item" '.events[].message | fromjson? | select(.msg == $msg)
+                | del(.level, .time, .pid, .hostname, .msg)' <<<"$page" >> posts.jsonl
+              jq -c --arg msg "[$script] complete" '.events[].message | fromjson? | select(.msg == $msg)
+                | del(.level, .time, .pid, .hostname, .msg)' <<<"$page" >> complete.jsonl
+              next="$(jq -r '.nextForwardToken' <<<"$page")"
+              [[ "$next" != "$token" ]] || break
+              token="$next"
+            done
+            [[ ! -s complete.jsonl ]] || break
+            if (( attempt < 5 )); then sleep 3; fi
+          done
+
+          # The move's apply logs a line per failed post (its id redacted, the reason) and no plan
+          # lines; the followers' passes log every follower, failed ones included.
+          : > failed.jsonl
+          if [[ "$MODE" == apply ]]; then
+            token=''
+            while true; do
+              args=(logs get-log-events --log-group-name "$log_group" --log-stream-name "$log_stream" --start-from-head --output json)
+              [[ -z "$token" ]] || args+=(--next-token "$token")
+              page="$(aws "${args[@]}")" || break
+              jq -c '.events[].message | fromjson? | select(.msg == "[moveChannelToAllo] post failed")
+                | del(.level, .time, .pid, .hostname, .msg)' <<<"$page" >> failed.jsonl
+              next="$(jq -r '.nextForwardToken' <<<"$page")"
+              [[ "$next" != "$token" ]] || break
+              token="$next"
+            done
+          fi
+
+          # 0 done; 75 some posts failed (a rerun picks them up); anything else no result.
+          if [[ ! -s complete.jsonl || ( "$exit_code" != "0" && "$exit_code" != "75" ) ]]; then
+            echo "::error::No $MODE result (exit code $exit_code). Read $log_group / $log_stream."
+            exit 1
+          fi
+          report="channel-move-$MODE.json"
+          jq -n --slurpfile complete complete.jsonl --slurpfile posts posts.jsonl --slurpfile failed failed.jsonl \
+            --arg sha "$DEPLOY_SHA" --arg mode "$MODE" --arg group "$log_group" --arg stream "$log_stream" \
+            '{mode:$mode, sourceSha:$sha, logGroup:$group, logStream:$stream, summary:$complete[0],
+              posts:($posts | sort_by(.position)), failed:$failed}' \
+            > "$report"
+          jq '.summary' "$report"
+          if [[ "$script" == moveChannelFollowersToAllo ]]; then
+            {
+              if [[ "$pass" == apply ]]; then
+                echo '### Channel followers to Allo: apply'
+              else
+                echo '### Channel followers to Allo: plan (nothing written)'
+              fi
+              echo ''
+              echo "Log: CloudWatch \`$log_group\` / \`$log_stream\`."
+              echo '```json'
+              jq '.summary' "$report"
+              echo '```'
+              echo ''
+              echo '| # | Status | Why |'
+              echo '| - | - | - |'
+              jq -r '.posts[] | "| \(.position) | \(.status)\(if .requested then " (requested)" else "" end) | \(.reason // "") |"' "$report"
+            } >> "$GITHUB_STEP_SUMMARY"
+            rm -f posts.jsonl complete.jsonl failed.jsonl
+            if [[ "$exit_code" == "75" ]]; then
+              echo "::error::Some followers failed; run followers-apply again (it is idempotent)."
+              exit 1
+            fi
+            exit 0
+          fi
+          {
+            if [[ "$MODE" == apply ]]; then
+              echo '### Channel move to Allo: apply'
+            else
+              echo '### Channel move to Allo: plan (nothing written)'
+            fi
+            echo ''
+            echo "Log: CloudWatch \`$log_group\` / \`$log_stream\`."
+            echo '```json'
+            jq '.summary' "$report"
+            echo '```'
+            if [[ "$MODE" == apply ]]; then
+              echo ''
+              echo "Failed posts: $(jq '.failed | length' "$report"). Exit 75 means run apply again: it skips what already moved."
+              jq -r '.failed[] | "- \(.reason)"' "$report"
+            else
+              echo ''
+              echo '| # | Date | Type | Status | What it becomes, or why it is skipped |'
+              echo '| - | - | - | - | - |'
+              jq -r '.posts[] | "| \(.position) | \(.postedAt) | \(.type) | \(.status) | \(
+                if .status == "skipped" then .reason
+                elif .status == "pending" then "\(.textChars) chars, \(.links) links\(if .quote then ", quote as a link" else "" end), media: \(if (.media | length) == 0 then "none" else (.media | join(" ")) end)\(if .droppedMedia > 0 then ", \(.droppedMedia) media dropped" else "" end)\(if .droppedLocation then ", location dropped" else "" end)"
+                else "already moved" end) |"' "$report"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f posts.jsonl complete.jsonl failed.jsonl
+          if [[ "$exit_code" == "75" ]]; then
+            echo "::error::Some posts failed; run apply again (it is idempotent)."
+            exit 1
+          fi
+
+      - name: Retain the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: channel-move-${{ inputs.mode }}
+          path: channel-move-${{ inputs.mode }}.json
+          if-no-files-found: warn
+          retention-days: 90

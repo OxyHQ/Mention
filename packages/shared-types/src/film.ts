@@ -199,7 +199,7 @@ export interface FilmArtworkEventRequest {
 
 /** A playable file of the film: its adaptive stream when Oxy has one, and the file itself. */
 export interface FilmVideo {
-  /** The progressive file (what plays when there is no stream yet). */
+  /** The catalog playback address. Only a ready HLS stream is published here. */
   url: string;
   /** Oxy's HLS master playlist, once the file's ladder is ready. */
   hlsUrl?: string;

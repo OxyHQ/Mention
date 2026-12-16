@@ -1060,6 +1060,17 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
       "hold ids, the reporter's categories and a content hash, never the reported content.",
   },
   {
+    table: 'moderation_statements',
+    column: 'subjectOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why:
+      'The statements of reasons Mention owed the account, with their pending deliveries and events ' +
+      "(cascade). They hold an excerpt of the account's own post and what a jury found about it, so " +
+      'they go with the account. Oxy keeps its own immutable, anonymised copy of every statement it ' +
+      'accepted (DSA art. 17 audit; the subject link is cut when the account is deleted).',
+  },
+  {
     table: 'moderation_enforcements',
     column: 'subjectId',
     disposition: 'retain',
@@ -1067,6 +1078,16 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
       'Enforcement actions taken against the ACCOUNT (`subject_type = user`, e.g. a suspension), kept as ' +
       'moderation records for the same reason as `reports.reportedId`. Enforcements on its POSTS are ' +
       'deleted by the post walk, with the posts.',
+  },
+  {
+    table: 'applied_moderation_directives',
+    column: 'authorOxyUserId',
+    disposition: 'retain',
+    why:
+      'Who an Oxy order about a post (a DMCA takedown, an authority order) was told to: the application-side ' +
+      'record that the order was carried out, kept for the establishment and defence of that decision ' +
+      '(GDPR Art. 17(3)(e); DSA arts. 9 and 17 record-keeping), like `moderation_enforcements`. It holds ids and ' +
+      'the outcome, never the post text; the post itself is deleted by the post walk.',
   },
   {
     table: 'blocklist_proposals',

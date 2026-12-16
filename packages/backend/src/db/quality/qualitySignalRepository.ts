@@ -110,7 +110,7 @@ export function standingJurySignalsQuery(
 
 /**
  * What one reader has said they want less of, newest first, with each post's
- * primary topic: `quality_signals_actor_idx` by the reader, then one
+ * topic labels: `quality_signals_actor_idx` by the reader, then one
  * primary-key probe of `posts` per row.
  */
 export function viewerSignalsQuery(
@@ -121,7 +121,7 @@ export function viewerSignalsQuery(
     .select({
       postId: qualitySignals.postId,
       subjectOxyUserId: qualitySignals.subjectOxyUserId,
-      topic: sql<string | null>`${posts.classificationTopics}[1]`,
+      topics: posts.classificationTopics,
     })
     .from(qualitySignals)
     .innerJoin(posts, eq(posts.id, qualitySignals.postId))

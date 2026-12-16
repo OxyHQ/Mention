@@ -14,6 +14,11 @@
  * the signal files stay free of any orchestration or database coupling.
  */
 
+import { hiddenTopicNames, normalizeTopicAffinityName } from '../../topics/topicNames';
+import {
+  withoutExcludedTopicPreferences,
+  withoutExcludedUserTopics,
+} from '../../topics/excludedUserTopics';
 import type { PostClassification } from '@mention/shared-types';
 import type { UserBehaviorRecord } from '../../../db/userProfile/userBehaviorRecord';
 import type {
@@ -65,18 +70,14 @@ export interface BehaviorSets {
   activeHours: Set<number>;
 }
 
-/** Treat names from classification, viewer history and hashtags consistently. */
-export function normalizeTopicAffinityName(name: string): string {
-  const normalized = name.normalize('NFKC').trim().toLowerCase();
-  return normalized.startsWith('#') ? normalized.slice(1) : normalized;
-}
+export { normalizeTopicAffinityName } from '../../topics/topicNames';
 
 export function buildPreferredTopicWeights(
   preferences: NonNullable<RankingUserBehavior['preferredTopics']>,
 ): NonNullable<BehaviorSets['preferredTopicWeights']> {
   const byName = new Map<string, number>();
   const byId = new Map<string, number>();
-  for (const preference of preferences) {
+  for (const preference of withoutExcludedTopicPreferences(preferences)) {
     if (!Number.isFinite(preference.weight) || preference.weight <= MIN_TOPIC_AFFINITY) continue;
     const weight = (Math.min(1, preference.weight) - MIN_TOPIC_AFFINITY) / (1 - MIN_TOPIC_AFFINITY);
     const name = normalizeTopicAffinityName(preference.topic);
@@ -310,12 +311,13 @@ export function buildBehaviorSets(
   enabledSignals?: ReadonlySet<string>,
 ): BehaviorSets | undefined {
   if (!userBehavior) return undefined;
-  const preferredTopics = userBehavior.preferredTopics ?? [];
+  // Excluded topics never rank anything, whatever the record handed in carries.
+  const preferredTopics = withoutExcludedTopicPreferences(userBehavior.preferredTopics ?? []);
   return {
     hiddenAuthors: new Set<string>(userBehavior.hiddenAuthors || []),
     mutedAuthors: new Set<string>(userBehavior.mutedAuthors || []),
     blockedAuthors: new Set<string>(userBehavior.blockedAuthors || []),
-    hiddenTopics: new Set<string>((userBehavior.hiddenTopics || []).map((t) => t.toLowerCase())),
+    hiddenTopics: hiddenTopicNames(withoutExcludedUserTopics(userBehavior.hiddenTopics ?? [])),
     ...(enabledSignals?.has(WEIGHTED_TOPIC_AFFINITY)
       ? { preferredTopicWeights: buildPreferredTopicWeights(preferredTopics) }
       : {

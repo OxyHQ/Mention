@@ -1,0 +1,26 @@
+// A post's age (`timeAgo`): English's short forms, which every other language replaces with its own (`time.ago.*`).
+
+import Core
+
+let ageNow = Date.parse(iso8601: "2026-12-15T12:00:00.000Z")!
+
+func ageOf(_ iso: String?) -> String { timeAgo(iso, now: ageNow) }
+
+test("under five seconds, and for a time that is missing, unreadable or still to come, it is now") {
+  #expect(ageOf("2026-12-15T11:59:57.000Z") == "now")
+  #expect(ageOf(none) == "now")
+  #expect(ageOf("not a time") == "now")
+  #expect(ageOf("2026-12-15T12:05:00.000Z") == "now")
+}
+
+test("seconds, minutes, hours and days, each by its own short form") {
+  #expect(ageOf("2026-12-15T11:59:48.000Z") == "12s")
+  #expect(ageOf("2026-12-15T11:55:00.000Z") == "5m")
+  #expect(ageOf("2026-12-15T10:00:00.000Z") == "2h")
+  #expect(ageOf("2026-12-12T12:00:00.000Z") == "3d")
+}
+
+test("a month is thirty days, and a year or more is the date") {
+  #expect(ageOf("2026-10-16T12:00:00.000Z") == "2mo")
+  #expect(ageOf("2025-12-01T12:00:00.000Z") != "12mo")
+}

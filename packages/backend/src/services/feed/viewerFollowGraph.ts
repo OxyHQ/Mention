@@ -9,8 +9,7 @@
  * the viewer follows. This module owns that union so the two cannot diverge.
  */
 
-import { findActorsByUris } from '../../db/federation/actorRepository';
-import { distinctRemoteActorUris } from '../../db/federation/followRepository';
+import { acceptedOutboundAuthors } from '../../db/federation/followRepository';
 import { getFollowingIds, type OxyClient } from '../../utils/privacyHelpers';
 import { logger } from '../../utils/logger';
 import { sql } from 'drizzle-orm';
@@ -45,46 +44,23 @@ export async function communitiesAmong(accountIds: readonly string[]): Promise<s
  * `followingIds`, deduplicating in-place, and return the COMMUNITIES the viewer
  * follows ({@link communitiesAmong}) — hosted here or on Lemmy, PieFed, Mbin.
  *
- * `acceptedOutboundUris` lets a caller that ALREADY has the viewer's accepted
- * outbound follow uris in flight hand that same pending read in rather than
- * paying for a byte-identical second one. The feed controller does: it needs the
- * set for the Mutuals/social-proof intersection as well, and the two reads were
- * measured as an exact duplicate on every authenticated For You request. A
- * PROMISE rather than a resolved array on purpose — awaiting it before the call
- * would serialise a hop that runs in parallel today. Omitted by every other
- * caller, which reads it here.
+ * Share the pending URI → author lookup with the mutuals intersection.
  */
 export async function mergeFederatedFollowIds(
   localUserId: string,
   followingIds: string[],
-  acceptedOutboundUris?: Promise<string[]>,
+  outbound = acceptedOutboundAuthors(localUserId),
 ): Promise<string[]> {
-  const federatedIds = await loadFederatedFollowIds(localUserId, acceptedOutboundUris);
-  if (federatedIds.length > 0) {
+  const authors = await outbound;
+  if (authors.size > 0) {
     const existing = new Set(followingIds);
-    for (const id of federatedIds) {
+    for (const id of authors.values()) {
       if (existing.has(id)) continue;
       followingIds.push(id);
       existing.add(id);
     }
   }
   return communitiesAmong(followingIds);
-}
-
-async function loadFederatedFollowIds(
-  localUserId: string,
-  acceptedOutboundUris?: Promise<string[]>,
-): Promise<string[]> {
-  const fedFollowUris = await (acceptedOutboundUris ??
-    distinctRemoteActorUris({
-      localUserId,
-      direction: 'outbound',
-      statuses: ['accepted'],
-    }));
-
-  if (fedFollowUris.length === 0) return [];
-  const actors = await findActorsByUris(fedFollowUris);
-  return actors.flatMap(({ oxyUserId }) => (oxyUserId ? [oxyUserId] : []));
 }
 
 /**
@@ -113,10 +89,12 @@ export async function loadFollowedAuthorIds(
       logger.warn('[viewerFollowGraph] Failed to load following list', error);
       return [];
     }),
-    loadFederatedFollowIds(userId).catch((error: unknown) => {
-      logger.warn('[viewerFollowGraph] Failed to load federated following', error);
-      return [];
-    }),
+    acceptedOutboundAuthors(userId)
+      .then((authors) => authors.values())
+      .catch((error: unknown) => {
+        logger.warn('[viewerFollowGraph] Failed to load federated following', error);
+        return [];
+      }),
   ]);
   return new Set([...(followingIds ?? []), ...federatedIds]);
 }

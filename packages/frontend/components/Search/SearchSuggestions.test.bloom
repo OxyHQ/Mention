@@ -89,3 +89,52 @@ test("the Posts filters become the parameters GET /search takes") {
   #expect(params["minLikes"] == "10")
   #expect(params["dateFrom"] == Date(timeIntervalSince1970: 1_800_000_000.0 - 604_800.0).iso8601)
 }
+
+test("a late search page belongs to its own term, tab and account") {
+  let reads = SearchRequests()
+  let owner = reads.start()
+  #expect(reads.current == owner)
+  let next = reads.start()
+  #expect(reads.current != owner)
+  #expect(reads.current == next)
+  let current = SearchScope(term: "food", tab: "all", account: "reader")
+  #expect(current == SearchScope(term: "food", tab: "all", account: "reader"))
+  #expect(current != SearchScope(term: "football", tab: "all", account: "reader"))
+  #expect(current != SearchScope(term: "food", tab: "posts", account: "reader"))
+  #expect(current != SearchScope(term: "food", tab: "all", account: none))
+}
+
+test("people previews prefer visible names and handles over hidden matches") {
+  let users = [
+    SearchUser(id: "bio", username: "alex", description: "Likes food"),
+    SearchUser(id: "prefix", username: "foodie"),
+    SearchUser(id: "name", username: "recipes", name: SearchName(displayName: "Thai Food")),
+    SearchUser(id: "exact", username: "food@example.org"),
+  ]
+  #expect(rankedSearchPeople(users, "Food", preview: true).map { $0.id } == ["exact", "name", "prefix"])
+  #expect(rankedSearchPeople(users, "@food@example.org", preview: true).map { $0.id } == ["exact"])
+}
+
+test("an overview is readable before people arrive and survives a profile failure") {
+  let lanes = SearchResults(hashtags: [SearchHashtag(tag: "food")], lists: [SearchList(title: "Cocina")])
+  let pending = searchPreview(lanes)
+  #expect(pending.hashtags.first?.tag == "food")
+  #expect(pending.users.isEmpty)
+  #expect(searchPreview(lanes, people: none) == pending)
+  let complete = searchPreview(lanes, people: [SearchUser(id: "chef")])
+  #expect(complete.users.first?.id == "chef")
+  #expect(complete.lists.first?.title == "Cocina")
+  #expect(complete.hashtags == pending.hashtags)
+}
+
+test("people tabs keep aliases last and a qualified handle never previews a different host") {
+  let users = [
+    SearchUser(id: "else", username: "sam@food.org", name: SearchName(displayName: "Seafood")),
+    SearchUser(id: "other", username: "food@example.org.uk"),
+    SearchUser(id: "first", username: "journal", name: SearchName(displayName: "The Food Desk")),
+    SearchUser(id: "match", username: "food@example.org"),
+  ]
+  #expect(rankedSearchPeople(users, "food").map { $0.id } == ["other", "match", "first", "else"])
+  #expect(rankedSearchPeople(users, "@food@example.org", preview: true).map { $0.id } == ["match"])
+  #expect(rankedSearchPeople(users, "food", preview: true).map { $0.id } == ["other", "match", "first"])
+}

@@ -32,7 +32,13 @@ import { fileURLToPath } from 'node:url';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** The value every private package.json in this repo must declare. */
+/**
+ * The root package.json declares the Breathe License by its SPDX custom
+ * identifier (it is not on the SPDX list), so GitHub and package scanners can
+ * name the repository's licence instead of reporting NOASSERTION.
+ */
+const ROOT_LICENSE = 'LicenseRef-Breathe-1.0';
+/** The value every private workspace package.json in this repo must declare. */
 const EXPECTED_LICENSE = 'UNLICENSED';
 /** npm's spelling for a published Breathe package (OxyHQ/.github `licensing/README.md`). */
 const PUBLISHED_LICENSE = 'SEE LICENSE IN LICENSE';
@@ -88,6 +94,15 @@ for (const path of manifests) {
     failures.push(
       `${path}: not parseable as JSON, so its license field could not be checked — ${error.message}`,
     );
+    continue;
+  }
+  if (path === 'package.json') {
+    if (manifest.license !== ROOT_LICENSE) {
+      findings.push({
+        file: path,
+        rule: `is the repository root and its license is ${JSON.stringify(manifest.license)}, expected ${JSON.stringify(ROOT_LICENSE)}`,
+      });
+    }
     continue;
   }
   if (manifest.private !== true) {
@@ -158,10 +173,10 @@ if (findings.length > 0 || failures.length > 0) {
   }
   for (const failure of failures) console.error(`  ${failure}`);
   console.error(
-    `\n  Mention is licensed under the Breathe License 1.0 (LICENSE). A private\n` +
-      `  package.json "license" field must read ${JSON.stringify(EXPECTED_LICENSE)}, a published\n` +
-      `  one ${JSON.stringify(PUBLISHED_LICENSE)} beside a copy of LICENSE, and no first-party\n` +
-      `  doc may claim MIT.\n`,
+    `\n  Mention is licensed under the Breathe License 1.0 (LICENSE). The root package.json\n` +
+      `  "license" must read ${JSON.stringify(ROOT_LICENSE)}, a private workspace\n` +
+      `  ${JSON.stringify(EXPECTED_LICENSE)}, a published workspace ${JSON.stringify(PUBLISHED_LICENSE)} beside\n` +
+      `  a copy of LICENSE, and no first-party doc may claim MIT.\n`,
   );
   process.exit(1);
 }

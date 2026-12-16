@@ -40,7 +40,7 @@ struct ComposeAvatar: View {
     if let other = account {
       Avatar(avatarImageURL(other.avatar) ?? "", { name: other.name }).frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
     } else {
-      Avatar(avatarImageURL(user?.avatar) ?? "", { name: session.profile?.displayName ?? user?.username ?? "" })
+      Avatar(session.profile?.avatar ?? "", { name: session.profile?.displayName ?? user?.username ?? "" })
         .frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
     }
   }

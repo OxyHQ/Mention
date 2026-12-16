@@ -2,10 +2,10 @@
  * Mention MCP Server — stdio transport
  *
  * Usage:
- *   MENTION_API_URL=https://api.mention.earth bun server.ts
+ *   MENTION_API_URL=https://api.mention.org bun server.ts
  *
  * Environment variables:
- *   MENTION_API_URL — Base URL of the Mention API (default: https://api.mention.earth)
+ *   MENTION_API_URL — Base URL of the Mention API (default: https://api.mention.org)
  */
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createMcpServer } from './lib/create-server.js';

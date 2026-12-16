@@ -37,7 +37,7 @@ import {
   inPostRemovalTransaction,
   repliedPostId,
 } from '../../../db/posts/postCounters';
-import { moderationEnforcements } from '../../../db/schema/moderation';
+import { moderationEnforcements, moderationStatements } from '../../../db/schema/moderation';
 import { repairFetchFailures } from '../../../db/schema/adminScripts';
 import { postgates } from '../../../db/schema/gates';
 import { findClusterIdsForPosts } from '../../../db/posts/postEquivalenceRepository';
@@ -173,6 +173,16 @@ async function deleteModerationAndRepairRows(
       and(
         eq(moderationEnforcements.subjectType, 'post'),
         inArray(moderationEnforcements.subjectId, [...ids]),
+      ),
+    );
+  // The statements of reasons Mention owed the author for those posts, with their pending
+  // deliveries and events (cascade). Oxy keeps its own immutable copy.
+  await tx
+    .delete(moderationStatements)
+    .where(
+      and(
+        inArray(moderationStatements.subjectType, ['post', 'comment']),
+        inArray(moderationStatements.subjectId, [...ids]),
       ),
     );
   await tx.delete(repairFetchFailures).where(inArray(repairFetchFailures.postId, [...ids]));

@@ -451,9 +451,8 @@ describe('the signed-out popular page', () => {
     pool = [...prolific, original, copy, ...others];
 
     const served = ids(await page(popularFeed, anonymous, 7));
-    expect(served.filter((id) => prolific.includes(id))).toHaveLength(
-      MtnConfig.ranking.diversity.maxPerAuthorPerPage,
-    );
+    expect(served.filter((id) => prolific.includes(id))).toHaveLength(2);
+    expect(served).toEqual(expect.arrayContaining(others));
     expect(served).toContain(original);
     expect(served).not.toContain(copy);
     expect(served).toHaveLength(7);

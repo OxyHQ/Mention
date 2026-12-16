@@ -256,16 +256,6 @@ public func hashtagPageHead(_ tag: String, indexing: String? = none) -> Document
   )
 }
 
-/// `/channels`: Allo's channels, which the backend does not list, so `noindex,follow` (`mapChannelsOg`).
-public func channelsPageHead() -> DocumentHead {
-  DocumentHead(
-    title: "Channels on \(pageBrand)",
-    description: "Browse channels on \(pageBrand), the social network connected to the Fediverse and Bluesky.",
-    robots: "noindex,follow",
-    canonical: "\(mentionWebBase)/channels",
-  )
-}
-
 /// `/explore`.
 public func explorePageHead() -> DocumentHead {
   DocumentHead(

@@ -6,7 +6,7 @@ import { and, arrayContains, eq, exists, gte, lte, sql, type SQL } from 'drizzle
 import { getDb } from '../db/postgres';
 import { QUERY_CANCELED, sqlStateOf } from '@oxy.so/db';
 import { posts } from '../db/schema/posts';
-import { postAuthorships, postMedia, postMentions } from '../db/schema/postContent';
+import { postAuthorships, postMentions } from '../db/schema/postContent';
 import { findPostSearchPage, findPostSearchPageByViews } from '../services/search/postSearch';
 import { postSearchText } from '../services/search/cashtagSearch';
 import {
@@ -15,10 +15,12 @@ import {
   encodeViewsCursor,
   parseVideoSearchFilters,
   videoSearchConditions,
+  searchMediaMatch,
   viewsKeyset,
   type VideoSearchFilters,
   type ViewsAnchor,
 } from '../services/search/videoSearchFilters';
+import { relevantSearchResults, searchSubject } from '../services/search/relevance';
 import { orderSearchPage } from '../services/quality/consume/search';
 import { collectReadable } from '../services/webshell/readablePage';
 import { logger } from '../utils/logger';
@@ -28,7 +30,7 @@ import { createScopedOxyClient } from '../utils/oxyHelpers';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { config } from '../config';
 import { getRuntimeOxyClient } from '../runtime/oxyClient';
-import { PostVisibility } from '@mention/shared-types';
+import { PostVisibility, SEARCH_OVERVIEW_LANE_LIMIT } from '@mention/shared-types';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../utils/chronoCursor';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { isAbsoluteHttpUrl } from '../connectors/shared/url';
@@ -51,20 +53,6 @@ const router = express.Router();
 
 if (config.runtime.isProduction) {
   router.use(searchRateLimiter);
-}
-
-/**
- * "The post has at least one media row", optionally of one type.
- *
- * An EXISTS over `post_media`.
- */
-function mediaExists(type?: 'image' | 'video' | 'gif'): SQL {
-  return exists(
-    getDb()
-      .select({ one: sql`1` })
-      .from(postMedia)
-      .where(and(eq(postMedia.postId, posts.id), ...(type ? [eq(postMedia.type, type)] : []))),
-  ) as SQL;
 }
 
 /** Search result page size. */
@@ -199,7 +187,7 @@ async function resolveOperatorUserId(
 ): Promise<string | undefined> {
   if (operand.toLowerCase() === 'me') return currentUserId;
   try {
-    const profile = await getRuntimeOxyClient().users.byUsername(operand);
+    const profile = await getRuntimeOxyClient().users.byUsername(operand.toLowerCase());
     return profile?.id ? String(profile.id) : undefined;
   } catch {
     return undefined;
@@ -437,8 +425,19 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       }
 
       // Media filters - operators take precedence
-      if (operators.hasMedia || hasMedia === 'true') {
-        conditions.push(mediaExists());
+      const textSearch = Boolean(operators.textQuery);
+      const specificVideo = Boolean(videoFilters.duration || videoFilters.orientation);
+      const kind =
+        mediaType === 'image' || mediaType === 'video' || mediaType === 'gif'
+          ? mediaType
+          : undefined;
+      const requiresMedia = Boolean(
+        kind || specificVideo || operators.hasMedia || hasMedia === 'true',
+      );
+      if (kind && !(specificVideo && kind === 'video')) {
+        conditions.push(searchMediaMatch(textSearch, kind));
+      } else if (!kind && !specificVideo && requiresMedia) {
+        conditions.push(searchMediaMatch(textSearch));
       }
 
       // has:links operator - match URLs in post text
@@ -446,11 +445,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         conditions.push(eq(posts.hasLinks, true));
       }
 
-      if (mediaType === 'image' || mediaType === 'video' || mediaType === 'gif') {
-        conditions.push(mediaExists(mediaType));
-      }
-
-      conditions.push(...videoSearchConditions(videoFilters));
+      conditions.push(...videoSearchConditions(videoFilters, new Date(), textSearch));
 
       // Language filter — match the canonical multi-language array (multikey
       // index). The scalar matches any post whose `postClassification.languages` contains it.
@@ -492,6 +487,15 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       // in `services/search/postSearch.ts`.
       // A cashtag's alias alone (`#FairCoin`) is that cashtag's search: its posts under every alias, never the bare word.
       const searchText = operators.textQuery ? postSearchText(operators.textQuery) : undefined;
+      // The All tab has no cursor. Its small response can draw from a
+      // wider pool without changing the page boundaries of Posts or Videos.
+      const preview =
+        req.query.preview === 'true' && cursor === undefined && videoFilters.sort === 'relevance';
+      const topicPreview =
+        preview &&
+        !requiresMedia &&
+        rawQuery === operators.textQuery &&
+        Boolean(searchSubject(rawQuery));
       const fetchAfter = (last: SearchRow | undefined, size: number) => {
         if (byViews) {
           const viewsAnchor = last
@@ -507,7 +511,9 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         return findPostSearchPage(
           and(...conditions, ...(anchor ? [chronoKeyset(posts, anchor)] : [])),
           size,
-          searchText ? { ...searchText, newest: anchor?.createdAt } : undefined,
+          searchText
+            ? { ...searchText, requiresMedia, topicPreview, newest: anchor?.createdAt }
+            : undefined,
         );
       };
 
@@ -575,9 +581,15 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       // `services/webshell/readablePage.ts`. Taken from the raw rows, they answered
       // "does a hidden post match this query" (`from:` a private profile, a
       // keyword, `limit=1`) and the cursor carried the hidden row's id.
-      const entries = await collectReadable({ want: limitNum + 1, fetchAfter, hydrate });
-      const hasMoreResults = entries.length > limitNum;
-      const page = entries.slice(0, limitNum);
+      const entries = await collectReadable({
+        want: preview ? DEFAULT_SEARCH_LIMIT : limitNum + 1,
+        // A preview never pages or refills with increasingly old results.
+        scanBudget: preview ? DEFAULT_SEARCH_LIMIT : undefined,
+        fetchAfter,
+        hydrate,
+      });
+      const hasMoreResults = !preview && entries.length > limitNum;
+      const page = preview ? entries : entries.slice(0, limitNum);
       const anchor = hasMoreResults ? page[page.length - 1]?.row : undefined;
       // After the cursor is chosen: this only reorders the page, never trims it. `date` and
       // `views` promise an exact order, so only `relevance` (the default) is reordered.
@@ -585,12 +597,19 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       results.posts =
         videoFilters.sort === 'relevance'
           ? [
-              ...(await orderSearchPage(items, operators, {
-                id: currentUserId,
-                oxyClient: scopedOxyClient,
-              })),
+              ...(await orderSearchPage(
+                relevantSearchResults(items, operators, topicPreview ? 'preview' : 'page'),
+                operators,
+                {
+                  id: currentUserId,
+                  oxyClient: scopedOxyClient,
+                },
+              )),
             ]
           : items;
+      if (preview) {
+        results.posts = results.posts.slice(0, Math.min(SEARCH_OVERVIEW_LANE_LIMIT, limitNum));
+      }
       results.hasMore = hasMoreResults;
       results.nextCursor = anchor
         ? byViews

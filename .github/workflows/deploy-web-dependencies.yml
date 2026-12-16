@@ -1,22 +1,21 @@
 name: Deploy Web when its repositories move
 
-# mention.org is built from Mention's main AND the heads of the repositories `packages/frontend/bloom.json` reads by path
-# (deploy-web.yml's BLOOM_REF, OXY_REF, GEMIES_REF, ALLO_REF and CLARITY_REF). deploy-web.yml releases on a change of Mention's own; a
-# fix that lands only in Bloom or oxy (the Oxy session, a Bloom runtime fix) reached mention.org only with Mention's next
-# web change. This check closes that: every 15 minutes it compares those heads with the ones the last release was built
-# with (the annotated tag `deployed/web-deps`, written by deploy-web.yml once a release is up) and, when one moved, asks
-# deploy-web.yml to release main as it is (`dependencies: true`).
+# Every 15 minutes compare the exact compiler version in packages/frontend/toolchain/package.json
+# and the SDK revisions configured by deploy-web.yml with the inputs of the last successful release
+# (the annotated tag `deployed/web-deps`, written by deploy-web.yml once a release is up) and, when one moved, asks
+# deploy-web.yml to release main as it is (`dependencies: true`): a fix that lands only in oxy reached mention.org only with
+# Mention's next web change.
 #
-# GitHub runs this repository's schedules hours late or not at all (this one never ran on 2026-12-11), so deploy-web.yml's
-# own scope asks the same on every CI pass of main (`deploy-web-dependencies.sh --moved`): a moved head releases with
-# Mention's next push of anything. This schedule covers the hours with none.
+# GitHub runs this organisation's schedules hours late or not at all (this one never ran on 2026-12-11, and ran once between
+# 2026-12-13 09:50 and 2026-12-14 12:00 UTC), so deploy-web.yml's own scope asks the same on every CI pass of main
+# (`deploy-web-dependencies.sh --moved`): a moved head releases with Mention's next push of anything. This schedule covers
+# the hours with none.
 #
 # Deduplicated: nothing is asked while a release is queued or running (the next check sees what it built), and a release
 # records what it built, so one move gives one release. Never a red build: the release is deploy-web.yml's, with all its
-# gates (main's own successful CI run for that exact commit, then `bloom check`, `bloom test` and the build against those
-# heads before anything is uploaded); a head that does not build fails that run and nothing is uploaded. The same switches
-# hold it (`vars.BLOOM_WEB_DEPLOY`, `vars.OXY_1519_ROLLOUT_HOLD`). The lines it follows are deploy-web.yml's own, so oxy's
-# move to `main` is one change there.
+# gates (main's own successful CI run for that exact commit, then `bloom check`, `bloom test` and the build before anything is
+# uploaded); a head that does not build fails that run and nothing is uploaded. The same switches hold it
+# (`vars.BLOOM_WEB_DEPLOY`, `vars.OXY_1519_ROLLOUT_HOLD`). The lines it follows are deploy-web.yml's own.
 
 on:
   schedule:
@@ -42,7 +41,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 1
-          sparse-checkout: .github
+          sparse-checkout: |
+            .github/
+            packages/frontend/toolchain/package.json
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Release main when a repository it builds with moved
         env:

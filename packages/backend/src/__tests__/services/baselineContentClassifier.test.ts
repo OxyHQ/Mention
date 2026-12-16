@@ -1,3 +1,4 @@
+import { topicName, hiddenTopicNames } from '../../services/topics/topicNames';
 import { topicSuggestions } from '../../services/topics/topicSuggestions';
 import {
   TOPIC_CATEGORIES,
@@ -570,6 +571,19 @@ describe('RuleBasedTopicClassifier (direct)', () => {
     expect(classify('Usó sus tenis en Wimbledon')).toEqual(['sports', 'tennis']);
   });
 
+  it('separates fiction and police investigations from scientific research', () => {
+    const classify = (text: string) => classifier.classify({ text, hashtagsNorm: [] });
+    for (const text of [
+      'Una novela de ciencia ficción',
+      'A science-fiction novel',
+      'Los investigadores del caso',
+    ]) {
+      expect(classify(text)).not.toContain('science');
+    }
+    expect(classify('La física cuántica en el cine de ciencia ficción')).toContain('science');
+    expect(classify('Science fiction and the solar system')).toContain('astronomy');
+  });
+
   it('keeps Spanish scientific specialities connected to their parent and separate from siblings', () => {
     for (const [text, child] of [
       ['Mecánica cuántica y física de partículas', 'physics'],
@@ -715,4 +729,16 @@ it('every initial suggestion classifies under itself and its parent, even with n
       (i) => i.topic.slug,
     ),
   ).toEqual(['basketball', 'football']);
+});
+
+it('uses the same reviewed spelling variants for topic tags, selectors and hidden names', () => {
+  const classifier = new RuleBasedTopicClassifier();
+  const classify = (text: string, hashtagsNorm: string[] = []) =>
+    classifier.classify({ text, hashtagsNorm });
+  expect(classify('', ['astronomia'])).toEqual(['science', 'astronomy']);
+  expect(topicName('InteligenciaArtificial')).toBe('ai');
+  expect(hiddenTopicNames(['ciencia']).has('astronomia')).toBe(true);
+  expect(classify('Receta médica')).not.toContain('food');
+  expect(classify('Receta electrónica. El menú del día')).toContain('food');
+  expect(classify('Actividad física para todos')).not.toContain('science');
 });

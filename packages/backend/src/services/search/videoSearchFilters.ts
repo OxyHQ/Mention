@@ -2,7 +2,7 @@
  * `GET /search`'s video filters: duration, upload date, sort and orientation
  * (`@mention/shared-types` `PostSearchVideoFilters`, docs/api.mdx "`GET /search`").
  *
- * Duration and orientation are ONE `EXISTS` over `post_media`, so the same video has to satisfy
+ * Duration and orientation share one probe over `post_media`, so the same video has to satisfy
  * both: a post with a short portrait clip and a long landscape one is not a "long landscape"
  * result. A video whose duration is unknown matches no duration filter; one whose orientation was
  * not recorded is judged by its width and height.
@@ -91,21 +91,34 @@ function orientationSql(orientation: VideoSearchOrientation): SQL {
     : sql`(${postMedia.orientation} = 'portrait' or (${postMedia.orientation} is null and ${postMedia.height} > ${postMedia.width}))`;
 }
 
+// When the text index is narrowing a time window, an unrestricted
+// media semi-join can scan all video rows before finding a single match.
+// A scalar probe keeps the lookup on (post_id, position). Without words
+// the media index can itself drive the search, so keep EXISTS there.
+export function searchMediaMatch(
+  textSearch: boolean,
+  type?: 'image' | 'video' | 'gif',
+  terms: SQL[] = [],
+): SQL {
+  const match = getDb()
+    .select({ ok: sql`true` })
+    .from(postMedia)
+    .where(and(eq(postMedia.postId, posts.id), type && eq(postMedia.type, type), ...terms));
+  return textSearch ? sql`(${match.limit(1)})` : exists(match);
+}
+
 /** The `posts` conditions the filters add; none for a search that sets none of them. */
-export function videoSearchConditions(filters: VideoSearchFilters, now = new Date()): SQL[] {
+export function videoSearchConditions(
+  filters: VideoSearchFilters,
+  now = new Date(),
+  textSearch = false,
+): SQL[] {
   const conditions: SQL[] = [];
   const mediaTerms: SQL[] = [];
   if (filters.duration) mediaTerms.push(durationSql(filters.duration));
   if (filters.orientation) mediaTerms.push(orientationSql(filters.orientation));
   if (mediaTerms.length > 0) {
-    conditions.push(
-      exists(
-        getDb()
-          .select({ one: sql`1` })
-          .from(postMedia)
-          .where(and(eq(postMedia.postId, posts.id), eq(postMedia.type, 'video'), ...mediaTerms)),
-      ) as SQL,
-    );
+    conditions.push(searchMediaMatch(textSearch, 'video', mediaTerms));
   }
   if (filters.uploadDate) {
     conditions.push(
