@@ -7,7 +7,6 @@
 // Every list reads it through `FeedModel` (`PendingPlace`), and every way of writing a post publishes through it: the composer
 // (a post, a thread's first post, a quote, a reply) and the compact reply bar.
 
-import Ethos
 import MentionTypes
 
 /// Where a post sent from here stands.
@@ -108,6 +107,12 @@ public func pendingFailureMessage(_ error: Error, reply: Bool = false) -> String
     return String(localized: "compose.errors.publishFailed", defaultValue: "Something went wrong publishing your post. Please try again.")
   }
   return String(localized: "common.errors.offline", defaultValue: "No connection. Check your network and try again.")
+}
+
+/// What tells a failed send the server refused for the author's Ethos (a link below its minimum, posting closed): the Ethos notice sets it
+/// once it is loaded (the page's first idle moment), so no first load holds any of it. True when it told the refusal.
+public final class PendingRefusal {
+  public static var tell: ((Error) -> Bool)? = none
 }
 
 /// The reader's posts sent from here, newest first.
@@ -224,7 +229,7 @@ public final class PendingPosts {
       return sent
     } catch {
       // A refusal for the author's Ethos is told by its notice (why, and the appeal); any other failure by the toast.
-      if !isCancelled(error) && !showEthosRefusal(failure: HTTPError.cast(error)) { toast(pendingFailureMessage(error, reply: reply), type: "error") }
+      if !isCancelled(error) && !(PendingRefusal.tell?(error) ?? false) { toast(pendingFailureMessage(error, reply: reply), type: "error") }
       return none
     }
   }
