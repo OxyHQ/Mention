@@ -141,6 +141,37 @@ describe("GET /ethos/standing — the account's own answer", () => {
     });
   });
 
+  it('offers the appeal for a locked extra too, not only for a closed posting', async () => {
+    standings.set('me', { ...lockedDms, appealUrl: 'https://mention.org/moderation/appeals' });
+    const locked = await request(app('me')).get('/ethos/standing').expect(200);
+    expect(locked.body).toMatchObject({
+      canPost: true,
+      appealUrl: 'https://mention.org/moderation/appeals',
+    });
+  });
+
+  it('offers no appeal when nothing is restricted, or an extra is only about to end', async () => {
+    standings.set('open', standing({ appealUrl: 'https://mention.org/moderation/appeals' }));
+    expect((await request(app('open')).get('/ethos/standing').expect(200)).body.appealUrl).toBe(
+      undefined,
+    );
+    standings.set(
+      'ending',
+      standing({
+        balance: 1,
+        thresholds: {
+          links: { current: 0, pending: { value: 5, effectiveAt: '2026-12-21T00:00:00.000Z' } },
+          dmStrangers: { current: 0, pending: null },
+          createCommunity: { current: 0, pending: null },
+        },
+        appealUrl: 'https://mention.org/moderation/appeals',
+      }),
+    );
+    const ending = await request(app('ending')).get('/ethos/standing').expect(200);
+    expect(ending.body.features).toContainEqual(expect.objectContaining({ state: 'ending' }));
+    expect(ending.body.appealUrl).toBe(undefined);
+  });
+
   it('links a negative account to the appeal', async () => {
     standings.set(
       'me',

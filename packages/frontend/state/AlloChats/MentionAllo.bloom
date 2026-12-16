@@ -30,6 +30,7 @@ import AlloLinks
 import AlloPlace
 import AlloShare
 import BuildConfig
+import Ethos
 import OxyAccountCenter
 import OxyCore
 import OxyHost
@@ -129,7 +130,13 @@ func mentionAlloDevice(_ account: String) -> AlloChat? {
     // A message to someone with no chat device yet waits sealed on this device (Allo's deferred delivery): Mention tells them
     // someone wrote ("<name> sent you a message", a content-free notification); opening Chat makes their device and delivers.
     tellRecipient: { person in
-      let _ = try? await session.client(language: "").scoped(to: account).send(.post, "/allo/chat-requests", json: jsonObject(["recipientId": String.encode(person)]))
+      do {
+        let _ = try await session.client(language: "").scoped(to: account).send(.post, "/allo/chat-requests", json: jsonObject(["recipientId": String.encode(person)]))
+      } catch {
+        // The notification is a courtesy, so a failure stays quiet, except the server's refusal for the sender's Ethos (a first message to
+        // someone new needs a minimum): the sender is told why they were not notified, with the appeal.
+        let _ = showEthosRefusal(error: error)
+      }
     },
   )
   host.attachments = mentionAttachmentsHost(account)

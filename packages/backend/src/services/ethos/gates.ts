@@ -15,7 +15,8 @@
  *
  * A refusal is an {@link EthosRestrictionError}: a 403 with a stable `code` and
  * `error.details` the app turns into an explanation (what is unavailable, what it
- * needs, when a raised threshold takes effect, where to appeal).
+ * needs, when a raised threshold takes effect, where to appeal). The app reads it in
+ * `packages/frontend/state/Ethos`.
  */
 
 import { ApiError } from '../../utils/error';
@@ -138,6 +139,8 @@ export async function assertFeatureAllowed(
       feature,
       ...(notice.requiredEthos !== undefined ? { requiredEthos: notice.requiredEthos } : {}),
       ...(notice.pending ? { pending: notice.pending } : {}),
+      // Where a locked account disputes it, as Oxy gives it: the app offers it beside the reason.
+      appealUrl: appealUrlOf(standing),
     },
   );
 }

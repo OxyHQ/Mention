@@ -728,10 +728,27 @@
     "pending": {
       "sending": "Publication…",
       "failed": "Votre post n'a pas été envoyé."
-    },
-    "ethos": {
-      "closedTitle": "Tu ne peux pas publier pour le moment",
-      "closedDesc": "Ton Ethos est inférieur à zéro, la publication est donc fermée pour l'instant. Si tu penses que c'est une erreur, tu peux faire appel.",
+    }
+  },
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "Tu ne peux pas publier pour le moment",
+        "links": "Les liens sont verrouillés pour le moment",
+        "dmStrangers": "Les nouvelles conversations sont verrouillées pour le moment",
+        "createCommunity": "La création de communautés est verrouillée pour le moment"
+      },
+      "reason": {
+        "posting": "Ton Ethos d'Oxy est inférieur à zéro, la publication est donc fermée pour l'instant.",
+        "links": "Ajouter des liens à une publication demande au moins {minimum} dans Ethos d'Oxy, et ton score est inférieur. Les publications sans lien fonctionnent toujours.",
+        "linksNoMinimum": "Ajouter des liens à une publication demande un score minimum dans Ethos d'Oxy, et le tien est inférieur. Les publications sans lien fonctionnent toujours.",
+        "dmStrangers": "Démarrer une conversation avec quelqu'un que tu ne connais pas demande au moins {minimum} dans Ethos d'Oxy, et ton score est inférieur : cette personne n'a donc pas été prévenue de ton message. Les personnes qui te suivent, ou que tu suis, ne sont pas concernées.",
+        "dmStrangersNoMinimum": "Démarrer une conversation avec quelqu'un que tu ne connais pas demande un score minimum dans Ethos d'Oxy, et le tien est inférieur : cette personne n'a donc pas été prévenue de ton message. Les personnes qui te suivent, ou que tu suis, ne sont pas concernées.",
+        "createCommunity": "Créer une communauté demande au moins {minimum} dans Ethos d'Oxy, et ton score est inférieur.",
+        "createCommunityNoMinimum": "Créer une communauté demande un score minimum dans Ethos d'Oxy, et le tien est inférieur."
+      },
+      "pending": "Le minimum passera à {minimum} le {date}.",
+      "appealHint": "Si tu penses que c'est une erreur, tu peux faire appel.",
       "appeal": "Faire appel"
     }
   },

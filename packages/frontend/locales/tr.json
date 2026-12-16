@@ -721,10 +721,27 @@
     "pending": {
       "sending": "Gönderiliyor…",
       "failed": "Gönderin gönderilemedi."
-    },
-    "ethos": {
-      "closedTitle": "Şu anda paylaşım yapamazsın",
-      "closedDesc": "Ethos değerin sıfırın altında, bu yüzden paylaşım şimdilik kapalı. Bunun bir hata olduğunu düşünüyorsan itiraz edebilirsin.",
+    }
+  },
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "Şu anda paylaşım yapamazsın",
+        "links": "Bağlantılar şimdilik kilitli",
+        "dmStrangers": "Yeni sohbetler şimdilik kilitli",
+        "createCommunity": "Topluluk oluşturma şimdilik kilitli"
+      },
+      "reason": {
+        "posting": "Oxy Ethos değerin sıfırın altında, bu yüzden paylaşım şimdilik kapalı.",
+        "links": "Gönderiye bağlantı eklemek için Oxy Ethos'ta en az {minimum} gerekir, senin değerin ise daha düşük. Bağlantısız gönderiler çalışmaya devam eder.",
+        "linksNoMinimum": "Gönderiye bağlantı eklemek için Oxy Ethos'ta asgari bir değer gerekir, senin değerin ise daha düşük. Bağlantısız gönderiler çalışmaya devam eder.",
+        "dmStrangers": "Tanımadığın biriyle sohbet başlatmak için Oxy Ethos'ta en az {minimum} gerekir, senin değerin ise daha düşük; bu yüzden kişiye mesajından haber verilmedi. Seni takip edenler ve senin takip ettiklerin bundan etkilenmez.",
+        "dmStrangersNoMinimum": "Tanımadığın biriyle sohbet başlatmak için Oxy Ethos'ta asgari bir değer gerekir, senin değerin ise daha düşük; bu yüzden kişiye mesajından haber verilmedi. Seni takip edenler ve senin takip ettiklerin bundan etkilenmez.",
+        "createCommunity": "Topluluk oluşturmak için Oxy Ethos'ta en az {minimum} gerekir, senin değerin ise daha düşük.",
+        "createCommunityNoMinimum": "Topluluk oluşturmak için Oxy Ethos'ta asgari bir değer gerekir, senin değerin ise daha düşük."
+      },
+      "pending": "Asgari değer {date} tarihinde {minimum} olacak.",
+      "appealHint": "Bunun bir hata olduğunu düşünüyorsan itiraz edebilirsin.",
       "appeal": "İtiraz et"
     }
   },

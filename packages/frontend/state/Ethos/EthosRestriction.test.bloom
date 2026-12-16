@@ -1,0 +1,61 @@
+// What the app reads of the server's word on Ethos: a refusal of an extra or of posting, and the extras the standing lists as locked.
+// Anything else is not an Ethos refusal, so every screen's own handling of a failure stays as it was.
+
+import Ethos
+
+func ethosFailure(_ status: Int, _ body: String) -> HTTPError {
+  HTTPError(status: status, body: body, message: "refused", response: HTTPResponse(status: status, headers: [:], text: body))
+}
+
+let LINKS_REFUSAL = "{\"success\":false,\"error\":{\"message\":\"Links in posts isn't available at your account's current Ethos.\",\"code\":\"ETHOS_FEATURE_LOCKED\",\"details\":{\"feature\":\"links\",\"requiredEthos\":3,\"pending\":{\"value\":6,\"effectiveAt\":\"2026-12-21T03:00:00.000Z\"},\"appealUrl\":\"https://mention.org/moderation/appeals\"}}}"
+
+test("a locked extra's refusal carries the minimum, the raised one with its day, and the appeal") {
+  let restriction = ethosRestriction(failure: ethosFailure(403, LINKS_REFUSAL))
+  #expect(restriction?.feature == EthosFeature.links)
+  #expect(restriction?.requiredEthos == 3)
+  #expect(restriction?.pendingEthos == 6)
+  #expect(restriction?.pendingFrom == "2026-12-21T03:00:00.000Z")
+  #expect(restriction?.appealUrl == "https://mention.org/moderation/appeals")
+}
+
+test("an extra's refusal with no minimum and no raise says only which extra") {
+  let body = "{\"error\":{\"code\":\"ETHOS_FEATURE_LOCKED\",\"details\":{\"feature\":\"dmStrangers\"}}}"
+  let restriction = ethosRestriction(failure: ethosFailure(403, body))
+  #expect(restriction?.feature == EthosFeature.dmStrangers)
+  #expect(restriction?.requiredEthos == none)
+  #expect(restriction?.pendingEthos == none)
+  #expect(restriction?.pendingFrom == none)
+  #expect(restriction?.appealUrl == none)
+}
+
+test("posting's refusal is a restriction with no extra, and carries the appeal") {
+  let body = "{\"error\":{\"code\":\"ETHOS_POSTING_RESTRICTED\",\"details\":{\"appealUrl\":\"https://mention.org/moderation/appeals\"}}}"
+  let restriction = ethosRestriction(failure: ethosFailure(403, body))
+  #expect(restriction?.feature == none)
+  #expect(restriction?.appealUrl == "https://mention.org/moderation/appeals")
+}
+
+test("the code may also stand at the top of the body") {
+  let restriction = ethosRestriction(failure: ethosFailure(403, "{\"code\":\"ETHOS_FEATURE_LOCKED\",\"details\":{\"feature\":\"createCommunity\",\"requiredEthos\":5}}"))
+  #expect(restriction?.feature == EthosFeature.createCommunity)
+  #expect(restriction?.requiredEthos == 5)
+}
+
+test("any other failure is not an Ethos refusal") {
+  #expect(ethosRestriction(failure: ethosFailure(403, "{\"error\":{\"code\":\"FORBIDDEN\"}}")) == none)
+  #expect(ethosRestriction(failure: ethosFailure(429, LINKS_REFUSAL)) == none)
+  #expect(ethosRestriction(failure: ethosFailure(403, "not json")) == none)
+  #expect(ethosRestriction(failure: ethosFailure(403, "{\"error\":{\"code\":\"ETHOS_FEATURE_LOCKED\",\"details\":{\"feature\":\"somethingNew\"}}}")) == none)
+  #expect(ethosRestriction(body: none) == none)
+}
+
+test("the standing lists only the extras that are locked, each with the appeal") {
+  let standing = JSON.parse("{\"features\":[{\"feature\":\"links\",\"state\":\"locked\",\"requiredEthos\":2,\"pending\":{\"value\":4,\"effectiveAt\":\"2026-12-21T00:00:00.000Z\"}},{\"feature\":\"dmStrangers\",\"state\":\"ending\",\"requiredEthos\":0,\"pending\":{\"value\":1,\"effectiveAt\":\"2026-12-21T00:00:00.000Z\"}},{\"feature\":\"createCommunity\",\"state\":\"available\"},{\"feature\":\"unknown\",\"state\":\"locked\"}]}")
+  let locked = ethosLockedFeatures(standing["features"], appealUrl: "https://mention.org/moderation/appeals")
+  #expect(locked.count == 1)
+  #expect(locked[0].feature == EthosFeature.links)
+  #expect(locked[0].requiredEthos == 2)
+  #expect(locked[0].pendingEthos == 4)
+  #expect(locked[0].appealUrl == "https://mention.org/moderation/appeals")
+  #expect(ethosLockedFeatures(none, appealUrl: none).isEmpty)
+}

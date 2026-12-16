@@ -1,6 +1,7 @@
 // What the app does with the server's word on posting: closed only for a negative account while scoring is on, open for every
 // other answer and for a read that fails.
 
+import Ethos
 import Session
 
 test("only a negative account's answer closes posting, and it carries the appeal") {
@@ -52,4 +53,53 @@ test("a read that fails leaves posting open, and keeps what was known") {
   #expect(failed.0)
   let kept = await standingAfter(["{\"scoringEnabled\":true,\"canPost\":false}", none])
   #expect(!kept.0)
+}
+
+test("the standing lists the extras the reader's Ethos locks, with their minimum and the appeal, while they may still post") {
+  let body = "{\"scoringEnabled\":true,\"canPost\":true,\"appealUrl\":\"https://mention.org/moderation/appeals\",\"features\":[{\"feature\":\"links\",\"state\":\"locked\",\"requiredEthos\":3,\"pending\":{\"value\":6,\"effectiveAt\":\"2026-12-21T03:00:00.000Z\"}},{\"feature\":\"dmStrangers\",\"state\":\"available\"},{\"feature\":\"createCommunity\",\"state\":\"ending\",\"requiredEthos\":0,\"pending\":{\"value\":1,\"effectiveAt\":\"2026-12-21T03:00:00.000Z\"}}]}"
+  let answer = ethosPostingAnswer(try JSON.parse(body))
+  #expect(answer.canPost)
+  #expect(answer.appealUrl == none)
+  #expect(answer.locked.count == 1)
+  #expect(answer.locked[0].feature == EthosFeature.links)
+  #expect(answer.locked[0].requiredEthos == 3)
+  #expect(answer.locked[0].pendingEthos == 6)
+  #expect(answer.locked[0].appealUrl == "https://mention.org/moderation/appeals")
+}
+
+test("while scoring is off nothing is locked, whatever the features say") {
+  let answer = ethosPostingAnswer(try JSON.parse("{\"scoringEnabled\":false,\"features\":[{\"feature\":\"links\",\"state\":\"locked\"}]}"))
+  #expect(answer.locked.isEmpty)
+  #expect(answer.canPost)
+}
+
+@MainActor
+func lockedAfterLoad(_ body: String) async -> (Bool, EthosRestriction?, EthosRestriction?) {
+  let standing = EthosStanding()
+  standing.send = { try JSON.parse(body) }
+  await standing.load()
+  return (standing.canPost, standing.restriction(for: EthosFeature.links), standing.restriction(for: EthosFeature.createCommunity))
+}
+
+test("the store answers what keeps the reader from an extra, and nothing for one that is open") {
+  let read = await lockedAfterLoad("{\"scoringEnabled\":true,\"canPost\":true,\"appealUrl\":\"https://mention.org/a\",\"features\":[{\"feature\":\"links\",\"state\":\"locked\",\"requiredEthos\":2}]}")
+  #expect(read.0)
+  #expect(read.1?.requiredEthos == 2)
+  #expect(read.1?.appealUrl == "https://mention.org/a")
+  #expect(read.2 == none)
+}
+
+@MainActor
+func postingRestrictionAfterLoad(_ body: String) async -> EthosRestriction? {
+  let standing = EthosStanding()
+  standing.send = { try JSON.parse(body) }
+  await standing.load()
+  return standing.postingRestriction
+}
+
+test("a reader who may not post gets the posting restriction with the appeal, one who may gets none") {
+  let closed = await postingRestrictionAfterLoad("{\"scoringEnabled\":true,\"canPost\":false,\"appealUrl\":\"https://mention.org/a\"}")
+  #expect(closed?.feature == none)
+  #expect(closed?.appealUrl == "https://mention.org/a")
+  #expect(await postingRestrictionAfterLoad("{\"scoringEnabled\":true,\"canPost\":true}") == none)
 }

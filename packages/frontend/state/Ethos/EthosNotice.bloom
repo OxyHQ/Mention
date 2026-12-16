@@ -1,0 +1,178 @@
+// The one notice for what Ethos by Oxy does not let an account do on Mention: why (the minimum it needs, or that its Ethos is below
+// zero), when a raised minimum starts when the server says so, and the way to appeal. Every place that can be locked uses this and
+// nothing else: the composer (links, and posting itself), the first message to someone new, creating a community.
+//
+//   EthosNotice(restriction: r)                 the notice drawn in a page, where there is room for it (a form, an empty page);
+//   showEthosRefusal(error:) / (failure:)       a request the server refused, told in a dialog (the caller keeps its own handling for
+//                                               every other failure);
+//   EthosNotices.shared.present(restriction)    the same dialog for a restriction already known.
+//
+// The words are one set of catalog keys (`ethos.notice.*`), so a screen never words a refusal itself.
+
+/// The words of one notice: its title, and its paragraphs in the order they are read (why, what is coming, where to appeal).
+public struct EthosNoticeCopy: Equatable {
+  public var title: String
+  public var paragraphs: [String] = []
+
+  /// The paragraphs as one text, for a dialog.
+  public var message: String { paragraphs.joined(separator: "\n\n") }
+}
+
+/// The word on the button that goes to the appeal.
+public func ethosAppealLabel() -> String { String(localized: "ethos.notice.appeal", defaultValue: "Appeal") }
+
+/// Where the appeal is, as the server gave it, when it is a web address (never a script or an app link).
+public func ethosAppealAddress(_ restriction: EthosRestriction) -> String? {
+  guard let address = restriction.appealUrl?.trimmed() else { return none }
+  if address.hasPrefix("https://") || address.hasPrefix("http://") { return address }
+  return none
+}
+
+/// The day a raised minimum starts, as the reader's language writes it (`pendingFrom` is an ISO 8601 time); none when the server gave no
+/// day or one that cannot be read, so the notice never says a date it does not have.
+func ethosPendingDay(_ restriction: EthosRestriction, locale: String, timeZone: String) -> String? {
+  guard let text = restriction.pendingFrom, let date = try? Date(text, strategy: .iso8601) else { return none }
+  return date.formatted(date: .long, time: .omitted, locale: locale, timeZone: timeZone)
+}
+
+/// The title and the paragraphs for `restriction`. `locale` and `timeZone` write the day a raised minimum starts (`""`: the device's).
+public func ethosNoticeCopy(_ restriction: EthosRestriction, locale: String, timeZone: String = "") -> EthosNoticeCopy {
+  var copy = EthosNoticeCopy(title: ethosNoticeTitle(restriction.feature), paragraphs: [ethosNoticeReason(restriction)])
+  if let raised = restriction.pendingEthos, let day = ethosPendingDay(restriction, locale: locale, timeZone: timeZone) {
+    copy.paragraphs.append(
+      String(localized: "ethos.notice.pending", args: ["minimum": "\(raised)", "date": day], defaultValue: "The minimum goes up to {minimum} on {date}."),
+    )
+  }
+  if ethosAppealAddress(restriction) != none {
+    copy.paragraphs.append(String(localized: "ethos.notice.appealHint", defaultValue: "If you think this is a mistake, you can appeal."))
+  }
+  return copy
+}
+
+/// What is closed, in a few words: the extra, or posting itself.
+func ethosNoticeTitle(_ feature: EthosFeature?) -> String {
+  guard let feature else { return String(localized: "ethos.notice.title.posting", defaultValue: "You can't post right now") }
+  switch feature {
+  case .links:
+    return String(localized: "ethos.notice.title.links", defaultValue: "Links are locked for now")
+  case .dmStrangers:
+    return String(localized: "ethos.notice.title.dmStrangers", defaultValue: "New conversations are locked for now")
+  case .createCommunity:
+    return String(localized: "ethos.notice.title.createCommunity", defaultValue: "Creating communities is locked for now")
+  }
+}
+
+/// Why it is closed: the minimum the account needs when the server said it, else that there is one.
+func ethosNoticeReason(_ restriction: EthosRestriction) -> String {
+  guard let feature = restriction.feature else {
+    return String(localized: "ethos.notice.reason.posting", defaultValue: "Your Ethos by Oxy is below zero, so posting is closed for now.")
+  }
+  if let required = restriction.requiredEthos {
+    let args = ["minimum": "\(required)"]
+    switch feature {
+    case .links:
+      return String(
+        localized: "ethos.notice.reason.links",
+        args: args,
+        defaultValue: "Adding links to a post needs at least {minimum} in Ethos by Oxy, and yours is lower. Posts without links still work.",
+      )
+    case .dmStrangers:
+      return String(
+        localized: "ethos.notice.reason.dmStrangers",
+        args: args,
+        defaultValue: "Starting a conversation with someone you don't know needs at least {minimum} in Ethos by Oxy, and yours is lower, so they weren't notified of your message. People who follow you, or whom you follow, aren't affected.",
+      )
+    case .createCommunity:
+      return String(
+        localized: "ethos.notice.reason.createCommunity",
+        args: args,
+        defaultValue: "Creating a community needs at least {minimum} in Ethos by Oxy, and yours is lower.",
+      )
+    }
+  }
+  switch feature {
+  case .links:
+    return String(
+      localized: "ethos.notice.reason.linksNoMinimum",
+      defaultValue: "Adding links to a post needs a minimum score in Ethos by Oxy, and yours is lower. Posts without links still work.",
+    )
+  case .dmStrangers:
+    return String(
+      localized: "ethos.notice.reason.dmStrangersNoMinimum",
+      defaultValue: "Starting a conversation with someone you don't know needs a minimum score in Ethos by Oxy, and yours is lower, so they weren't notified of your message. People who follow you, or whom you follow, aren't affected.",
+    )
+  case .createCommunity:
+    return String(
+      localized: "ethos.notice.reason.createCommunityNoMinimum",
+      defaultValue: "Creating a community needs a minimum score in Ethos by Oxy, and yours is lower.",
+    )
+  }
+}
+
+/// Opens the appeal for `restriction` outside the app (a new tab on the web, a Custom Tab on Android); nothing when it has none.
+public func ethosOpenAppeal(_ restriction: EthosRestriction) {
+  guard let address = ethosAppealAddress(restriction), let url = URL(string: address) else { return }
+  let _ = Browser.open(url)
+}
+
+/// The notice drawn in a page: the title over why it is closed, what is coming and, when the server named one, the appeal. It is the
+/// reader's own standing, told as soon as it appears (`.alert`), never a decoration.
+public struct EthosNotice: View {
+  let restriction: EthosRestriction
+
+  public var body: some View {
+    let copy = ethosNoticeCopy(restriction, locale: Locale.current.identifier)
+    Admonition {
+      Text(copy.title).weight(.semibold)
+      for paragraph in copy.paragraphs {
+        Text(paragraph)
+      }
+      if ethosAppealAddress(restriction) != none {
+        Button(ethosAppealLabel()).onPress { ethosOpenAppeal(restriction) }
+      }
+    }
+    .style(.warning)
+    .role(.alert)
+    .testID("ethos-notice")
+  }
+}
+
+/// Tells the reader what is closed, in a dialog Bloom draws the same on the web and Android (focus kept in it, Escape and the backdrop
+/// close it): its appeal button goes to the appeal, Close leaves it. One at a time, so a burst of refusals (several messages sent in a row)
+/// is one dialog, not a stack of them.
+@MainActor
+public final class EthosNotices {
+  public static let shared = EthosNotices()
+
+  private var showing: Bool = false
+
+  public func present(_ restriction: EthosRestriction) async {
+    if showing { return }
+    showing = true
+    defer { showing = false }
+    let copy = ethosNoticeCopy(restriction, locale: Locale.current.identifier)
+    if ethosAppealAddress(restriction) != none {
+      let appeal = await confirm(title: copy.title, message: copy.message, confirmLabel: ethosAppealLabel(), cancelLabel: String.common(.close))
+      if appeal { ethosOpenAppeal(restriction) }
+    } else {
+      await alert(title: copy.title, message: copy.message)
+    }
+  }
+}
+
+/// Tells the reader what a refused request was refused for, when the server refused it for their Ethos: true when it did (the dialog is
+/// on its way and the caller has nothing more to say about this failure), false for every other failure (the caller handles it as before).
+/// It does not wait for the dialog to close, so a screen's own busy state is never held by it.
+@MainActor
+public func showEthosRefusal(failure: HTTPError) -> Bool {
+  guard let restriction = ethosRestriction(failure: failure) else { return false }
+  Task { await EthosNotices.shared.present(restriction) }
+  return true
+}
+
+/// The same for whatever a request threw: a failure that is not an HTTP one is never an Ethos refusal.
+@MainActor
+public func showEthosRefusal(error: Error) -> Bool {
+  guard let failure = HTTPError.cast(error) else { return false }
+  return showEthosRefusal(failure: failure)
+}

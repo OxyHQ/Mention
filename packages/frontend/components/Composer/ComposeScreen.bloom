@@ -4,6 +4,7 @@
 // footer: the batch's settings (when, who can see it, who can reply, the warning), the count of the box in front and Post.
 
 import Core
+import Ethos
 import Feed
 import Home
 import Illustrations
@@ -74,25 +75,21 @@ public struct ComposeScreen: View {
 public func composeEditorOpens(canPost: Bool, editing: Bool) -> Bool { canPost || editing }
 
 /// What a screen that would create a post shows instead of its editor while the reader's Ethos is below zero (`EthosStanding`): why, and
-/// where to appeal. Not a sign-in page: the reader is signed in.
+/// where to appeal, in the words every Ethos refusal uses (`ethosNoticeCopy`). Not a sign-in page: the reader is signed in.
 public struct PostingClosedPage: View {
   let title: String
   var hidesBack: Bool = false
-  @Environment(\.openURL) private var openURL
 
   public var body: some View {
-    let heading = String(localized: "compose.ethos.closedTitle", defaultValue: "You can't post right now")
-    let reason = String(
-      localized: "compose.ethos.closedDesc",
-      defaultValue: "Your Ethos is below zero, so posting is closed for now. If you think this is a mistake, you can appeal.",
-    )
+    let restriction = EthosStanding.shared.postingRestriction ?? EthosRestriction()
+    let copy = ethosNoticeCopy(restriction, locale: Locale.current.identifier)
     ScrollView {
-      if let target = EthosStanding.shared.appealUrl, let url = URL(string: target) {
-        EmptyState(heading)
-          .description(reason)
-          .action(Button(String(localized: "compose.ethos.appeal", defaultValue: "Appeal")).onPress { openURL(url) })
+      if ethosAppealAddress(restriction) != none {
+        EmptyState(copy.title)
+          .description(copy.message)
+          .action(Button(ethosAppealLabel()).onPress { ethosOpenAppeal(restriction) })
       } else {
-        EmptyState(heading).description(reason)
+        EmptyState(copy.title).description(copy.message)
       }
     }
     .contentGrows()

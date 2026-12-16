@@ -7,6 +7,7 @@
 // Every list reads it through `FeedModel` (`PendingPlace`), and every way of writing a post publishes through it: the composer
 // (a post, a thread's first post, a quote, a reply) and the compact reply bar.
 
+import Ethos
 import MentionTypes
 
 /// Where a post sent from here stands.
@@ -222,7 +223,8 @@ public final class PendingPosts {
       pendingTellSent(sent, reply: reply)
       return sent
     } catch {
-      if !isCancelled(error) { toast(pendingFailureMessage(error, reply: reply), type: "error") }
+      // A refusal for the author's Ethos is told by its notice (why, and the appeal); any other failure by the toast.
+      if !isCancelled(error) && !showEthosRefusal(error: error) { toast(pendingFailureMessage(error, reply: reply), type: "error") }
       return none
     }
   }

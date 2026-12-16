@@ -3,6 +3,7 @@
 // composer screen; the boxes, the settings and what publishing sends are `ComposeDraft`'s pure values.
 
 import Core
+import Ethos
 import Post
 import Profile
 import Session
@@ -971,6 +972,8 @@ public final class ComposeStore {
       discardDraft(viewer)
       return true
     } catch let failure as HTTPError {
+      // The server refused for the author's Ethos (a link below its minimum, or posting closed): the notice says why and offers the appeal.
+      if showEthosRefusal(failure: failure) { return false }
       let answer = try? JSON.parse(failure.body)
       let code = answer?["code"]?.string ?? answer?["error"]?["code"]?.string ?? ""
       let detail = answer?["message"]?.string ?? answer?["error"]?["message"]?.string ?? ""
