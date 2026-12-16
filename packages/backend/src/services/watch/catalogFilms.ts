@@ -111,7 +111,7 @@ export type FilmTitleLogoDefinition = {
 export type FilmSubtitleDefinition = { language: string; label: string } & (
   | { source: 'commons'; file: string; code: string }
   | {
-      /** An SRT the publisher serves at its own address. */
+      /** An SRT or WebVTT file the publisher serves at its own address. */
       source: 'url';
       url: string;
       credit: string;
@@ -273,6 +273,55 @@ const blender = (
     featuredRank: null,
   };
 };
+
+const CC_BY_SA_4_0 = {
+  name: 'CC BY-SA 4.0',
+  url: 'https://creativecommons.org/licenses/by-sa/4.0/',
+};
+
+/**
+ * The captions a publisher serves as WebVTT or SRT files beside its video, one source per language:
+ * `entries` are `<BCP 47 tag>:<file name without its extension>`, English first.
+ */
+const publisherCaptions = (
+  base: string,
+  extension: 'vtt' | 'srt',
+  entries: string,
+  credit: string,
+  creditUrl: string,
+  license: { name: string; url: string },
+): FilmSubtitleDefinition[] =>
+  entries.split(' ').map((entry) => {
+    const [language = '', file = ''] = entry.split(':');
+    return {
+      language,
+      label: languageName(language),
+      source: 'url',
+      url: `${base}${file}.${extension}`,
+      credit,
+      creditUrl,
+      license,
+    };
+  });
+
+/** The Free Software Foundation's captions of one of its videos: its WebVTT files, CC BY-SA 4.0 as the video. */
+const fsfCaptions = (page: string, base: string, entries: string): FilmSubtitleDefinition[] =>
+  publisherCaptions(
+    base,
+    'vtt',
+    entries,
+    'Free Software Foundation, CC BY-SA 4.0',
+    page,
+    CC_BY_SA_4_0,
+  );
+
+/** The Free Software Foundation's licence statement, as each of its video pages words it. */
+const FSF_LICENSE_NOTE =
+  "The fsf.org site footer (CC BY-ND) is the site's own license and does not cover the videos, which state CC BY-SA 4.0 on their own pages.";
+
+/** Morevna Project's subtitle repository, at the commit these tracks were taken from (CC BY 4.0). */
+const PEPPER_SUBTITLES =
+  'https://raw.githubusercontent.com/morevnaproject-org/subtitles-translation/df5af1600a9fb11e30d77f8e5486e0b4bb327398/output/pepper-and-carrot-ep6/pepper-and-carrot-ep6-';
 
 const en = (text: string): FilmLocalizedText => ({ language: 'en', text });
 const es = (text: string): FilmLocalizedText => ({ language: 'es', text });
@@ -1023,5 +1072,317 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 81 },
     poster: { at: 105, centerX: 0.42 },
     trailer: { at: 33, seconds: 15 },
+  },
+  {
+    slug: 'pepper-and-carrot-ep6',
+    // Its title logo: film's own title card at 95 s (fully faded in 93.5-97 s), dark brown lettering keyed from the pale green misty ground, cut out by Mention to a transparent ink of its own colour (CC BY-SA 4.0, as the film).
+    logoInk: 'dark',
+    titleLogos: titleLogo(
+      'pepper-and-carrot-ep6.png',
+      'Pepper & Carrot / Episode 6: The Potion Contest',
+      'Pepper & Carrot – Episode 6: The Potion Contest',
+      'adapted',
+    ),
+    kind: 'short',
+    title: 'Pepper & Carrot – Episode 6: The Potion Contest',
+    synopsis: [
+      en(
+        "Pepper goes to Komona island to take part in the Potion Contest. She has put a great deal of effort into preparing the best potion ever and is ready to meet the strongest rivals. What could go wrong? An animation of David Revoy's open-source webcomic, by Morevna Project.",
+      ),
+      es(
+        'Pepper viaja a la isla de Komona para participar en el Concurso de Pociones. Se ha esforzado muchísimo en preparar la mejor poción de todos los tiempos y está lista para enfrentarse a los rivales más fuertes. ¿Qué podría salir mal? Una animación del webcómic de código abierto de David Revoy, a cargo de Morevna Project.',
+      ),
+    ],
+    year: 2017,
+    runtimeMinutes: 8,
+    director: 'Morevna Project',
+    genres: ['animation', 'fantasy', 'comedy'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      '"Pepper & Carrot Episode 6: The Potion Contest" by Morevna Project (https://morevnaproject.org/pepper-and-carrot/episode-6/), based on the webcomic "Pepper & Carrot" by David Revoy (https://www.peppercarrot.com), music by Grégoire Lourme, sound effects by Freesound.org contributors (listed at the source page). Licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). No changes made.',
+    rights: {
+      sourceUrl: 'https://morevnaproject.org/pepper-and-carrot/episode-6/',
+      licensor: 'Morevna Project',
+      notes:
+        'CC BY-SA 4.0, stated on https://morevnaproject.org/pepper-and-carrot/episode-6/ ("This work is provided under the terms of Creative Commons Attribution Share-Alike 4.0 license"). An animation of the open-source webcomic "Pepper & Carrot" by David Revoy. Music by Grégoire Lourme: his tracks are CC BY-ND on Jamendo, and he gave the project a special permission to include them under CC BY-SA (https://morevnaproject.org/2017/07/09/pepper-carrot-episode-6-clarifications-music-license/); only the finished film is stored, never the loose music tracks or the dub pack, and neither the French (Touhoppai) nor the Russian (3df voice) fan dubs. File: the finished film https://archive.org/download/peppercarrot-ep6/pepper-en-hq.mp4. Subtitles (da, de, en, eo, fr, it, jbo, ja, pt, ru, es): Morevna Project\'s https://github.com/morevnaproject-org/subtitles-translation (CC BY 4.0), at the commit the definition names. All ages: content-based (Oxy editorial).',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/peppercarrot-ep6/pepper-en-hq.mp4',
+      mime: 'video/mp4',
+    },
+    subtitles: publisherCaptions(
+      PEPPER_SUBTITLES,
+      'srt',
+      'en:eng da:dan de:deu eo:epo es:spa fr:fra it:ita jbo:jbo ja:jpn pt:por ru:rus',
+      'Morevna Project subtitles-translation, CC BY 4.0',
+      'https://github.com/morevnaproject-org/subtitles-translation/tree/master/output/pepper-and-carrot-ep6',
+      { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+    ),
+    backdrop: { at: 78 },
+    poster: { at: 66.5, centerX: 0.38 },
+    trailer: { at: 60, seconds: 15 },
+  },
+  {
+    slug: 'escape-to-freedom',
+    // Its title logo: film's own title card at 4.0 s (fully in 2-5 s), silver lettering with black outline keyed from the teal dusk sky; 'presented by The Free Software Foundation' line deliberately excluded, cut out by Mention to a transparent ink of its own colour (CC BY-SA 4.0, as the film).
+    titleLogos: titleLogo(
+      'escape-to-freedom.png',
+      'ESCAPE TO FREEDOM',
+      'Escape to Freedom',
+      'adapted',
+    ),
+    kind: 'short',
+    title: 'Escape to Freedom',
+    synopsis: [
+      en(
+        'A surreal animated fable by the Free Software Foundation: Zara, in search of freedom, learns what free software is worth as she finds her way through the labyrinth of challenges of a digital society that trades important rights for convenience.',
+      ),
+      es(
+        'Una fábula animada y surrealista de la Free Software Foundation: Zara, en busca de libertad, descubre el valor del software libre mientras recorre el laberinto de desafíos de una sociedad digital que cambia derechos importantes por comodidad.',
+      ),
+    ],
+    year: 2022,
+    runtimeMinutes: 4,
+    director: 'Brad Burkhart',
+    genres: ['animation'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      '"Escape to Freedom" by the Free Software Foundation, Copyright © 2022 (https://www.fsf.org/blogs/community/help-others-find-free-software-watch-and-share-escape-to-freedom). Licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). No changes made.',
+    rights: {
+      sourceUrl:
+        'https://www.fsf.org/blogs/community/help-others-find-free-software-watch-and-share-escape-to-freedom',
+      licensor: 'Free Software Foundation',
+      notes: `CC BY-SA 4.0: its page's video credits read "Escape to Freedom by the Free Software Foundation Copyright © 2022 is licensed under the Creative Commons Attribution-ShareAlike 4.0 International License". ${FSF_LICENSE_NOTE} Producer and director Brad Burkhart, story Brad Burkhart and the Free Software Foundation, narrator Zoë Kooyman, animator Zygis Luksas. File: the FSF's own 1080p WebM. Captions: the WebVTT files the FSF publishes in https://static.fsf.org/nosvn/videos/escape-to-freedom/captions/ (CC BY-SA 4.0, as the video). Its official Spanish and Mandarin voice-overs (translators iShareFreedom and Anonymous) are not stored. All ages: content-based (Oxy editorial).`,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://static.fsf.org/nosvn/videos/escape-to-freedom/videos/escape-to-freedom-1080p.webm',
+      mime: 'video/webm',
+    },
+    subtitles: fsfCaptions(
+      'https://www.fsf.org/blogs/community/help-others-find-free-software-watch-and-share-escape-to-freedom',
+      'https://static.fsf.org/nosvn/videos/escape-to-freedom/captions/',
+      'en:escape-to-freedom_en cs:escape-to-freedom_cs de:escape-to-freedom_de es:escape-to-freedom_es es-AR:escape-to-freedom_es-ar fa:escape-to-freedom_fa fr:escape-to-freedom_fr zh-Hans:escape-to-freedom_zh',
+    ),
+    backdrop: { at: 157 },
+    poster: { at: 110, centerX: 0.74 },
+    trailer: { at: 152, seconds: 12 },
+  },
+  {
+    slug: 'fight-to-repair',
+    // No title logo: No title card of its own: the film starts straight on the story and the title 'Fight to Repair' is never shown on screen; the only end cards are the FSF logo and URL.
+    kind: 'short',
+    title: 'Fight to Repair',
+    synopsis: [
+      en(
+        "Two free software engineers race to fix a life-threatening bug in a vehicle's autopilot code, and face a malicious proprietary software corporation in a high-speed motorcycle chase. An animated video by the Free Software Foundation about the right to repair.",
+      ),
+      es(
+        'Dos especialistas en software libre corren contra el reloj para arreglar un fallo que pone vidas en peligro en el código del piloto automático de un vehículo, y se enfrentan a una corporación de software privativo en una persecución en moto a toda velocidad. Un vídeo animado de la Free Software Foundation sobre el derecho a reparar.',
+      ),
+    ],
+    year: 2021,
+    runtimeMinutes: 3,
+    director: 'Brad Burkhart',
+    genres: ['animation'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      '"Fight to Repair" by the Free Software Foundation, Copyright © 2021 (https://www.fsf.org/blogs/community/watch-fight-to-repair-demand-the-right-to-repair). Licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). No changes made.',
+    rights: {
+      sourceUrl:
+        'https://www.fsf.org/blogs/community/watch-fight-to-repair-demand-the-right-to-repair',
+      licensor: 'Free Software Foundation',
+      notes: `CC BY-SA 4.0: its page's video credits read "Fight to Repair by the Free Software Foundation Copyright © 2021 is licensed under the Creative Commons Attribution-ShareAlike 4.0 International License". ${FSF_LICENSE_NOTE} Producer and director Brad Burkhart, story Brad Burkhart, animator Zygis Luksas. File: the FSF's own 720p MP4 (the FSF publishes no 1080p). Captions: the WebVTT files the FSF publishes in https://static.fsf.org/nosvn/videos/fight-to-repair/captions/ (CC BY-SA 4.0, as the video). All ages: content-based (Oxy editorial; a cartoon chase).`,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://static.fsf.org/nosvn/videos/fight-to-repair/videos/Fight-to-Repair-720p.mp4',
+      mime: 'video/mp4',
+    },
+    subtitles: fsfCaptions(
+      'https://www.fsf.org/blogs/community/watch-fight-to-repair-demand-the-right-to-repair',
+      'https://static.fsf.org/nosvn/videos/fight-to-repair/captions/',
+      'en:fight-to-repair_en de:fight-to-repair_de es:fight-to-repair_es fa:fight-to-repair_fa fr:fight-to-repair_fr it:fight-to-repair_it nl:fight-to-repair_nl pt-BR:fight-to-repair_pt_br tr:fight-to-repair_tr',
+    ),
+    backdrop: { at: 126 },
+    poster: { at: 171, centerX: 0.5 },
+    trailer: { at: 66, seconds: 8 },
+  },
+  {
+    slug: 'rewind',
+    // No title logo: No title card of its own: the film opens on the story (first frame black, train at 0.1 s) and the title 'Rewind' is never shown; end cards are FSF logo and FSF '35 years' card.
+    kind: 'short',
+    title: 'Rewind',
+    synopsis: [
+      en(
+        'A scientist in a dystopian reality modifies the code of a program and makes a groundbreaking discovery. But in a world dominated by proprietary software, would she have the freedom she needs to make a difference? An animated video made for the Free Software Foundation.',
+      ),
+      es(
+        'En una realidad distópica, una científica modifica el código de un programa y logra un descubrimiento revolucionario. Pero en un mundo dominado por el software privativo, ¿tendría la libertad que necesita para marcar la diferencia? Un vídeo animado hecho para la Free Software Foundation.',
+      ),
+    ],
+    year: 2020,
+    runtimeMinutes: 2,
+    director: 'Brad Burkhart',
+    genres: ['animation', 'science-fiction'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      '"Rewind" by the Free Software Foundation, Copyright © 2020 (https://www.fsf.org/blogs/community/watch-and-share-rewind-to-help-explain-free-software). Licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). No changes made.',
+    rights: {
+      sourceUrl:
+        'https://www.fsf.org/blogs/community/watch-and-share-rewind-to-help-explain-free-software',
+      licensor: 'Free Software Foundation',
+      notes: `CC BY-SA 4.0: its page's video credits read "Copyright © 2020 Free Software Foundation, Inc., licensed under Creative Commons Attribution-ShareAlike 4.0 International license". ${FSF_LICENSE_NOTE} Producer and director Brad Burkhart, story Francesco V. Staluppi, animator Zygis Luksas. File: the FSF's own 720p MP4. Captions: the WebVTT files the FSF publishes in https://static.fsf.org/nosvn/videos/fsf-rewind/captions/ (CC BY-SA 4.0, as the video; its English track is the file named "en_model", its Greek one "gr"). All ages: content-based (Oxy editorial).`,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://static.fsf.org/nosvn/videos/fsf-rewind/videos/FSF-Rewind-720p.mp4',
+      mime: 'video/mp4',
+    },
+    subtitles: fsfCaptions(
+      'https://www.fsf.org/blogs/community/watch-and-share-rewind-to-help-explain-free-software',
+      'https://static.fsf.org/nosvn/videos/fsf-rewind/captions/',
+      'en:fsfrewind_en_model de:fsfrewind_de el:fsfrewind_gr es:fsfrewind_es eu:fsfrewind_eu fa:fsfrewind_fa it:fsfrewind_it tr:fsfrewind_tr',
+    ),
+    backdrop: { at: 20 },
+    poster: { at: 6, centerX: 0.72 },
+    trailer: { at: 3, seconds: 9 },
+  },
+  {
+    slug: 'the-university-of-costumed-heroes',
+    // No title logo: No title card of its own: the film opens on a newspaper insert ('The Defender' front page, CHURCHES SCHOOLS CLOSED) and the title is only seen as the in-world building sign 'UNIVERSITY OF COSTUMED HEROES' at ~8 s on a busy shot (not a title card); end cards are FSF logo and URL.
+    kind: 'short',
+    title: 'The University of Costumed Heroes',
+    synopsis: [
+      en(
+        'A group of heroes falls prey to the powers of proprietary software in education: the university board acquires cutting-edge remote learning software to carry on online, but it may sow the seeds of their downfall. An animated video by the Free Software Foundation.',
+      ),
+      es(
+        'Un grupo de héroes cae presa del poder del software privativo en la educación: la junta de la universidad adquiere un software de enseñanza a distancia de última generación para seguir online, pero podría sembrar su perdición. Un vídeo animado de la Free Software Foundation.',
+      ),
+    ],
+    year: 2020,
+    runtimeMinutes: 3,
+    director: 'Brad Burkhart',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      '"The University of Costumed Heroes" by the Free Software Foundation, Copyright © 2020 (https://www.fsf.org/blogs/community/the-university-of-costumed-heroes-a-video-from-the-fsf). Licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). No changes made.',
+    rights: {
+      sourceUrl:
+        'https://www.fsf.org/blogs/community/the-university-of-costumed-heroes-a-video-from-the-fsf',
+      licensor: 'Free Software Foundation',
+      notes: `CC BY-SA 4.0: its page's video credits read "The University of Costumed Heroes by the Free Software Foundation Copyright © 2020 is licensed under the Creative Commons Attribution-ShareAlike 4.0 International License". ${FSF_LICENSE_NOTE} Producer and director Brad Burkhart, story Douglas J. Eboch, animator Zygis Luksas. File: the FSF's own 720p MP4. Captions: the WebVTT files the FSF publishes in https://static.fsf.org/nosvn/videos/fsf-heroes/captions/ (CC BY-SA 4.0, as the video). All ages: content-based (Oxy editorial).`,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://static.fsf.org/nosvn/videos/fsf-heroes/videos/The-University-of-Costumed-Heroes-720p.mp4',
+      mime: 'video/mp4',
+    },
+    subtitles: fsfCaptions(
+      'https://www.fsf.org/blogs/community/the-university-of-costumed-heroes-a-video-from-the-fsf',
+      'https://static.fsf.org/nosvn/videos/fsf-heroes/captions/',
+      'en:fsfheroes_en de:fsfheroes_de el:fsfheroes_el es:fsfheroes_es fa:fsfheroes_fa fr:fsfheroes_fr it:fsfheroes_it ru:fsfheroes_ru',
+    ),
+    backdrop: { at: 88 },
+    poster: { at: 126, centerX: 0.42 },
+    trailer: { at: 40, seconds: 12 },
+  },
+  {
+    slug: 'shoetool',
+    // No title logo: No title card of its own: the film starts on the story (purple town gate, top-hat villain) and 'ShoeTool' only appears as the in-world 'SHOE TOOL' label on the machine; end cards are FSF logo and URL.
+    kind: 'short',
+    title: 'ShoeTool',
+    synopsis: [
+      en(
+        'An animated fairy tale about an elf shoemaker who thinks he is buying a machine to help him make shoes, only to find that there are strings attached to his purchase. A Free Software Foundation video.',
+      ),
+      es(
+        'Un cuento de hadas animado sobre un zapatero elfo que cree comprar una máquina para ayudarle a hacer zapatos y descubre que su compra viene con condiciones ocultas. Un vídeo de la Free Software Foundation.',
+      ),
+    ],
+    year: 2019,
+    runtimeMinutes: 2,
+    director: 'Brad Burkhart',
+    genres: ['animation', 'fantasy'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      '"ShoeTool" by the Free Software Foundation, Copyright © 2019 (https://www.fsf.org/blogs/community/presenting-shoetool-happy-holidays-from-the-fsf). Licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). No changes made.',
+    rights: {
+      sourceUrl:
+        'https://www.fsf.org/blogs/community/presenting-shoetool-happy-holidays-from-the-fsf',
+      licensor: 'Free Software Foundation',
+      notes: `CC BY-SA 4.0: its page's video credits read "ShoeTool by the Free Software Foundation Copyright © 2019 is licensed under the Creative Commons Attribution-ShareAlike 4.0 International License". ${FSF_LICENSE_NOTE} Producer and director Brad Burkhart, animator Zygis Luksas, story Douglas J. Eboch. File: the FSF's own 1080p MP4. Captions: the WebVTT files the FSF publishes in https://static.fsf.org/nosvn/videos/fsf-shoetool/captions/ (CC BY-SA 4.0, as the video). All ages: content-based (Oxy editorial).`,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://static.fsf.org/nosvn/videos/fsf-shoetool/fsf-shoetool-1080p.mp4',
+      mime: 'video/mp4',
+    },
+    subtitles: fsfCaptions(
+      'https://www.fsf.org/blogs/community/presenting-shoetool-happy-holidays-from-the-fsf',
+      'https://static.fsf.org/nosvn/videos/fsf-shoetool/captions/',
+      'en:shoetoolfsf_en ar:shoetoolfsf_ar de:shoetoolfsf_de el:shoetoolfsf_el eo:shoetoolfsf_eo es:shoetoolfsf_es eu:shoetoolfsf_eu fr:shoetoolfsf_fr it:shoetoolfsf_it nl:shoetoolfsf_nl pt-BR:shoetoolfsf_pt-br ro:shoetoolfsf_ro ru:shoetoolfsf_ru ta:shoetoolfsf_ta tr:shoetoolfsf_tr uk:shoetoolfsf_ukr',
+    ),
+    backdrop: { at: 9 },
+    poster: { at: 80, centerX: 0.36 },
+    trailer: { at: 0.5, seconds: 12 },
+  },
+  {
+    slug: 'user-liberation',
+    // Its title logo: film's own title card at 131.0 s (stable 130.5-132 s), white thin lettering keyed from the dark teal-grey ground (glow removed); the title appears late, after the main story, cut out by Mention to a transparent ink of its own colour (CC BY-SA 4.0, as the film).
+    logoInk: 'light',
+    titleLogos: titleLogo('user-liberation.png', 'user liberation', 'User Liberation', 'adapted'),
+    kind: 'short',
+    title: 'User Liberation',
+    synopsis: [
+      en(
+        'An animated introduction to free software that makes it easy for everyone to understand why the programs people use every day should respect their freedom. Made by Urchin for the Free Software Foundation.',
+      ),
+      es(
+        'Una introducción animada al software libre que facilita a todo el mundo entender por qué los programas que usamos cada día deberían respetar nuestra libertad. Realizada por Urchin para la Free Software Foundation.',
+      ),
+    ],
+    year: 2014,
+    runtimeMinutes: 3,
+    director: 'Bassam Kurdali',
+    genres: ['animation'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      '"User Liberation" by the Free Software Foundation and Urchin (https://www.fsf.org/blogs/community/user-liberation-watch-and-share-our-new-video). Script, voice and production: Fateh Slavitskaya; animation and production: Bassam Kurdali. Music: James P. McQuoid (CC BY 3.0). Licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). No changes made.',
+    rights: {
+      sourceUrl:
+        'https://www.fsf.org/blogs/community/user-liberation-watch-and-share-our-new-video',
+      licensor: 'Free Software Foundation',
+      notes: `CC BY-SA 4.0: its page reads "User Liberation by the Free Software Foundation is licensed under the Creative Commons Attribution-ShareAlike 4.0 International License". ${FSF_LICENSE_NOTE} Made with Urchin (script, voice and production Fateh Slavitskaya; animation and production Bassam Kurdali) for the Free Software Foundation (Libby Reinish, John Sullivan, Zak Rogoff); the page credits its sound effects to freesound.org users under CC0 and the music to James P. McQuoid (CC BY 3.0). File: the FSF's own 1080p WebM. Captions: the WebVTT files the FSF publishes in https://static.fsf.org/nosvn/FSF30-video/captions/ (CC BY-SA 4.0, as the video). All ages: content-based (Oxy editorial).`,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://static.fsf.org/nosvn/FSF30-video/FSF_30_1080p.webm',
+      mime: 'video/webm',
+    },
+    subtitles: fsfCaptions(
+      'https://www.fsf.org/blogs/community/user-liberation-watch-and-share-our-new-video',
+      'https://static.fsf.org/nosvn/FSF30-video/captions/',
+      'en:FSF_30_720p.en de:FSF_30_720p.de es:FSF_30_es fa:FSF_30_720p.fa fr:FSF_30_720p.fr he:FSF_30_720p.he hu:FSF_30_720p.hu it:FSF_30_720p.it lt:FSF_30_720p.lt nl:FSF_30_720p.nl pl:FSF_30_720p.pl pt:FSF_30_720p.pt pt-BR:FSF_30_720p.pt-br ro:FSF_30_720p.ro ru:FSF_30_720p.ru sr:FSF_30_720p.sr sv:FSF_30_720p.se',
+    ),
+    backdrop: { at: 92 },
+    poster: { at: 124, centerX: 0.55 },
+    trailer: { at: 88.7, seconds: 12 },
   },
 ];
