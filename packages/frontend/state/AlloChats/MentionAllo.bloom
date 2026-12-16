@@ -23,6 +23,7 @@ import AlloInbox
 import AlloLinks
 import AlloPlace
 import AlloShare
+import BuildConfig
 import OxyAccountCenter
 import OxyHost
 import Session
@@ -101,6 +102,7 @@ func mentionAlloDevice(_ account: String) -> AlloChat? {
   let session = MentionSession.shared
   var host = AlloChatHost(
     accountId: account,
+    apiURL: BuildConfig.alloApi,
     platform: ALLO_DEVICE_PLATFORM,
     deviceName: alloDeviceName(app: "Mention"),
     // The account's bearer while it is in front; none once another is, so its device never acts as the next account.
