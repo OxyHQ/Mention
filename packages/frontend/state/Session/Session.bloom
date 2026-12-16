@@ -105,7 +105,7 @@ public final class MentionSession {
   public static let shared = MentionSession()
 
   /// The Oxy account every read and verb below hands to.
-  public let account = OxyAccount(clientId: mentionOxyClientId)
+  public let account = OxyAccount(clientId: mentionOxyClientId, apiURL: oxyAPIBase)
 
   public var phase: SessionPhase {
     switch account.phase {

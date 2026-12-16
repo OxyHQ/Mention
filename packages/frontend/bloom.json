@@ -171,6 +171,8 @@
   "config": {
     "mentionApi": { "debug": "http://localhost:4110", "release": "https://api.mention.org" },
     "alloApi": { "debug": "http://localhost:4140", "release": "https://api.allo.you" },
+    // Oxy's API, production in every build: Oxy owns the account, and a local port would read as a signed-out app.
+    "oxyApi": "https://api.oxy.so",
   },
   "web": {
     "documents": { "origin": "https://api.mention.org", "host": "mention.org" },
