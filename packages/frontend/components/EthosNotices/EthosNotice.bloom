@@ -11,7 +11,6 @@
 // in `Ethos`.
 
 import Ethos
-import PendingPosts
 
 /// The words of one notice: its title, and its paragraphs in the order they are read (why, what is coming, where to appeal).
 public struct EthosNoticeCopy: Equatable {
@@ -153,8 +152,6 @@ public struct EthosNoticeHost: View {
   public var body: some View {
     VStack {}
       .sheet(EthosRefusals.shared.pending != none, { EthosNoticeSheet() }, { onDismiss: { EthosRefusals.shared.pending = none } })
-      // A failed send the server refused for the author's Ethos is told here, once this is loaded (`PendingRefusal`).
-      .task { PendingRefusal.use({ error in showEthosRefusal(failure: HTTPError.cast(error)) }) }
   }
 }
 
