@@ -6,7 +6,6 @@
 
 import ActionMenu
 import Activity
-import AskAlia
 import CommunityNotes
 import Core
 import Explainers
@@ -17,6 +16,7 @@ import LiveRooms
 import LiveRoomsData
 import LiveUpdates
 import Lists
+import MentionAlia
 import MentionStories
 import OxyAccountSheet
 import OxyFollow
@@ -34,7 +34,7 @@ import ViewerSettings
 // The root's sheets load when they first open (and at the page's first idle moment), never with the first page: on the web each is a chunk
 // of its own, drawn in a `Deferred` with Bloom's skeleton for the moment it is not there; Android holds every view and draws them at once.
 import lazy { MentionChatRequestsReader } from "AlloChats"
-import lazy { AskAliaSheet } from "AskAlia"
+import lazy { MentionAliaHost } from "MentionAlia"
 import lazy { CommunityNoteSheet } from "CommunityNotes"
 import lazy { AccountExplainerContent } from "Explainers"
 import lazy { PostInsightsSheetHost } from "Insights"
@@ -132,7 +132,7 @@ public struct MentionRoot: View {
         .overlay(MentionTermsNotice(), .top)
         // The message requests' count on Chat's entry, read for the account in front once Allo's SDK has loaded (never with the first page).
         .overlay(Deferred { MentionChatRequestsReader() }, .bottom)
-        // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
+        // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own.
         .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
         // What an account's marks mean (the trust seal, the fediverse mark, a channel's megaphone), one dialog for the app, from the bottom
         // and centred from `md`: an account's own page opens it (`AccountExplainers`). Its steps load the first time one opens.
@@ -204,16 +204,14 @@ public struct MentionRoot: View {
     .colorPalette(session.accountPalettes)
     .colorScope(appearance.scheme)
     .haptics(preferences.haptics)
-    // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`): anything opens it with `AskAlia.shared.ask()`, the
-    // toolbar's "Ask Alia" and a profile's sparkle among them.
-    .sheet(AskAlia.shared.presented, { Deferred { AskAliaSheet() } placeholder: { ListSkeleton() } }, { onDismiss: { AskAlia.shared.dismiss() } })
+    // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`) and her configuration, drawn lazily so the chat kit is
+    // never in a first load: anything opens it with `AskAlia.shared.ask()`, the toolbar's "Ask Alia" and a profile's sparkle among them.
+    .overlay(Deferred { MentionAliaHost() }, .bottom)
     // The app's strings in the account's language (Oxy's Language), the device's signed out unless one was chosen here.
     .task(id: session.interfaceLanguage) { session.showLanguage(session.interfaceLanguage) }
     .task {
       // Whether an account wears the gold Ethos check: everyone's answer, one store for every account.
       EthosChecks.shared.connect(session.sharedClient(language: locale.identifier))
-      // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
-      AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
       await session.start()
     }
     // The stores of the reader's own state are one per account (`AccountScoped`): each account in front hands its own Mention's API as
