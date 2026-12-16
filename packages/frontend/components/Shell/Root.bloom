@@ -155,7 +155,7 @@ public struct MentionRoot: View {
         )
         // The community-note flows (write, rate, about), one sheet for the app.
         // What the reader's Ethos refused (a link, a first message, a community, a post): its notice, loaded when the first one is told.
-        .sheet(EthosRefusals.shared.pending != none, { Deferred { EthosNoticeSheetHost() } placeholder: { FormSkeleton() } }, { onDismiss: { EthosRefusals.shared.dismiss() } })
+        .sheet(EthosRefusals.shared.pending != none, { Deferred { EthosNoticeSheetHost() } placeholder: { FormSkeleton() } }, { onDismiss: { EthosRefusals.shared.pending = none } })
         .sheet(CommunityNotes.shared.presented, { Deferred { CommunityNoteSheet() } placeholder: { FormSkeleton() } }, { onDismiss: { CommunityNotes.shared.close() } })
         // The sheets a post menu's row opens: Report, a promoted post's Post info, the reader's own post's Insights and "Add/remove from lists".
         .sheet(PostMenuState.shared.reporting != none, { Deferred { PostReportSheetHost() } placeholder: { FormSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })

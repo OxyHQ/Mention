@@ -224,7 +224,7 @@ public final class PendingPosts {
       return sent
     } catch {
       // A refusal for the author's Ethos is told by its notice (why, and the appeal); any other failure by the toast.
-      if !isCancelled(error) && !showEthosRefusal(error: error) { toast(pendingFailureMessage(error, reply: reply), type: "error") }
+      if !isCancelled(error) && !showEthosRefusal(failure: HTTPError.cast(error)) { toast(pendingFailureMessage(error, reply: reply), type: "error") }
       return none
     }
   }

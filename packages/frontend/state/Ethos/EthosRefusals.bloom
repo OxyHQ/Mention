@@ -1,6 +1,6 @@
 // A refusal for the reader's Ethos waiting to be told. What a request that was refused raises here is all the first load holds of the
-// notice: the root draws the sheet that says it (`EthosNoticeSheetHost`, in `EthosNotices`) when one waits, and that module, which reads
-// the refusal and holds every word of it, is loaded only then.
+// notice: the root draws the sheet that says it (`EthosNoticeSheetHost`, in `EthosNotices`) while one waits, and that module, which reads
+// the refusal and holds every word of it, is loaded only then. Closing the sheet sets `pending` to none.
 
 /// The refusal waiting to be told, one at a time: another raised while one is shown (several messages sent in a row) is that one.
 @MainActor
@@ -11,30 +11,15 @@ public final class EthosRefusals {
   public init() {}
 
   /// The body of the refusal the sheet in front is telling, none when there is none.
-  public private(set) var pending: String? = none
-
-  public func raise(_ body: String) {
-    if pending == none { pending = body }
-  }
-
-  public func dismiss() {
-    pending = none
-  }
+  public var pending: String? = none
 }
 
 /// Tells the reader what a refused request was refused for, when the server refused it for their Ethos (a 403 whose body carries one of its
 /// codes, `"ETHOS_…"`): true when it did (the notice is on its way and the caller has nothing more to say about this failure), false for
-/// every other failure (the caller handles it as before). Reading the refusal is the notice's, in `EthosNotices`.
+/// every other failure, and for none (the caller handles it as before). Reading the refusal is the notice's, in `EthosNotices`.
 @MainActor
-public func showEthosRefusal(failure: HTTPError) -> Bool {
-  if failure.status != 403 || !failure.body.contains("\"ETHOS_") { return false }
-  EthosRefusals.shared.raise(failure.body)
+public func showEthosRefusal(failure: HTTPError?) -> Bool {
+  guard let refused = failure, refused.status == 403, refused.body.contains("\"ETHOS_") else { return false }
+  if EthosRefusals.shared.pending == none { EthosRefusals.shared.pending = refused.body }
   return true
-}
-
-/// The same for whatever a request threw: a failure that is not an HTTP one is never an Ethos refusal.
-@MainActor
-public func showEthosRefusal(error: Error) -> Bool {
-  guard let failure = HTTPError.cast(error) else { return false }
-  return showEthosRefusal(failure: failure)
 }

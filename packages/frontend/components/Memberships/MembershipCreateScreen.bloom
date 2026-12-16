@@ -78,7 +78,7 @@ struct MembershipCreateForm: View {
       if let id = community["id"]?.string { replace(href: "/memberships/\(percentEncoded(id))") }
     } catch {
       // An Ethos refusal is told by its notice, and the form then shows it where the reader fills it in; any other failure is the line.
-      if showEthosRefusal(error: error) {
+      if showEthosRefusal(failure: HTTPError.cast(error)) {
         await readLock()
       } else {
         failure = membershipErrorMessage(error)

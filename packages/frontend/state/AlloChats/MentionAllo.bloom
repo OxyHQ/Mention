@@ -135,7 +135,7 @@ func mentionAlloDevice(_ account: String) -> AlloChat? {
       } catch {
         // The notification is a courtesy, so a failure stays quiet, except the server's refusal for the sender's Ethos (a first message to
         // someone new needs a minimum): the sender is told why they were not notified, with the appeal.
-        let _ = showEthosRefusal(error: error)
+        let _ = showEthosRefusal(failure: HTTPError.cast(error))
       }
     },
   )

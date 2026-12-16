@@ -65,25 +65,13 @@ test("the standing lists only the extras that are locked, each with the appeal")
   #expect(ethosLockedFeatures(none, appealUrl: none).isEmpty)
 }
 
-test("a refusal for Ethos is told once at a time and the next is told after it is dismissed") {
-  let refusals = EthosRefusals()
-  #expect(refusals.pending == none)
-  refusals.raise("first")
-  refusals.raise("second")
-  #expect(refusals.pending == "first")
-  refusals.dismiss()
-  #expect(refusals.pending == none)
-  refusals.raise("second")
-  #expect(refusals.pending == "second")
-}
-
 @MainActor
 func refusalTold(_ failure: HTTPError) async -> String? {
-  let before = EthosRefusals.shared.pending
+  EthosRefusals.shared.pending = none
   let told = showEthosRefusal(failure: failure)
   let pending = EthosRefusals.shared.pending
-  EthosRefusals.shared.dismiss()
-  return told ? (pending ?? "") : (before ?? "not told")
+  EthosRefusals.shared.pending = none
+  return told ? (pending ?? "") : "not told"
 }
 
 test("the first load tells an Ethos refusal from any other failure by its code") {
@@ -109,4 +97,19 @@ test("the standing says what locks one extra, with its minimum, its raised one a
   #expect(ethosLockedExtra(JSON.parse("{\"data\":\"x\"}"), EthosFeature.links) == none)
   #expect(ethosLockedExtra(JSON.parse("{\"scoringEnabled\":false,\"features\":[{\"feature\":\"links\",\"state\":\"locked\"}]}"), EthosFeature.links) == none)
   #expect(ethosLockedExtra(none, EthosFeature.links) == none)
+}
+
+@MainActor
+func refusalsTold(_ bodies: [String]) async -> String? {
+  EthosRefusals.shared.pending = none
+  for body in bodies { let _ = showEthosRefusal(failure: ethosFailure(403, body)) }
+  let pending = EthosRefusals.shared.pending
+  EthosRefusals.shared.pending = none
+  return pending
+}
+
+test("a refusal is told once at a time: another raised while one waits is that one, and none is told for no failure") {
+  #expect(await refusalsTold(["{\"code\":\"ETHOS_POSTING_RESTRICTED\",\"n\":1}", "{\"code\":\"ETHOS_POSTING_RESTRICTED\",\"n\":2}"]) == "{\"code\":\"ETHOS_POSTING_RESTRICTED\",\"n\":1}")
+  #expect(await refusalsTold([]) == none)
+  #expect(!showEthosRefusal(failure: none))
 }

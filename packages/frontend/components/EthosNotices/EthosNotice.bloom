@@ -161,7 +161,7 @@ public struct EthosNoticeSheetHost: View {
           // A refusal for an extra this version of the app does not know: the failure is still said, never swallowed.
           Text(String(localized: "memberships.failed", defaultValue: "The action could not be completed.")).font("14").role(.alert)
         }
-        Button(String.common(.close)).style(.outline).frame(width: .full).onPress { refusals.dismiss() }
+        Button(String.common(.close)).style(.outline).frame(width: .full).onPress { refusals.pending = none }
       }
     }
     .label(ethosNoticeTitle(restriction?.feature))
