@@ -41,3 +41,30 @@ test("what the grid hands Allo for the post: its permalink after the words, to o
   #expect(alloSendLinks(text, to: ["u1"])?.web == "https://allo.you/c/u1?text=look%0Ahttps%3A%2F%2Fmention.org%2Fp%2Fp1")
   #expect(alloSendLinks(text, to: ["u1", "u2"])?.app == "allo://share?text=look%0Ahttps%3A%2F%2Fmention.org%2Fp%2Fp1&to=u1,u2")
 }
+
+test("Share hands posts and specific clips straight to the platform chooser") {
+  var items: [String] = []
+  let post = samplePost()
+  postShare(post, present: { url, title, message in items = [url, title, message] })
+  #expect(items == [postPermalink("p1"), "Ada on Mention", "Ada (@ada): Hello"])
+  let clip = "https://mention.org/clips/p1/2"
+  postShare(post, link: clip, present: { url, title, message in items = [url, title, message] })
+  #expect(items == [clip, "Ada on Mention", "Ada (@ada): Hello"])
+}
+
+@MainActor
+func openedClipLink(_ link: String) -> [String] {
+  let send = PostSend()
+  send.start(samplePost(), link: link)
+  let active = send.link ?? ""
+  send.close()
+  let cleared = send.link ?? ""
+  send.start(samplePost())
+  return [active, cleared, send.link ?? ""]
+}
+
+test("the paper plane preserves the selected clip only while sending that clip") {
+  let clip = "https://mention.org/clips/p1/2"
+  #expect(await openedClipLink(clip) == [clip, "", ""])
+  #expect(postAlloShareLink("p1", link: clip) == "https://allo.you/share?text=https%3A%2F%2Fmention.org%2Fclips%2Fp1%2F2")
+}

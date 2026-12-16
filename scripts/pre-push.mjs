@@ -86,14 +86,11 @@ export function buildChecks(scripts, hasFile = existsSync) {
       command: () => ['bun', ['scripts/check-secret-scan.mjs']],
     });
   }
-  // The Bloom app against the Bloom commit it pins (packages/frontend/bloom.pin), oxy's, Allo's and Clarity's origin/main and
-  // Gemies' origin/bloom, as the web deploy builds it (deploy-web.yml), never against the shared checkouts beside this one or
-  // node_modules. When
-  // the push changes what the Android app is built from, its Kotlin is compiled too (`--android`,
-  // where the Android toolchain is installed), as android-kotlin-bloom.yml does.
+  // Check the app against the same locked compiler package and SDK revisions as the build workflows.
+  // A change to either toolchain file reaches Android too.
   if (hasFile('scripts/check-bloom-against-origin.sh') && hasFile('packages/frontend/bloom.json')) {
     checks.push({
-      name: 'Bloom app against its Bloom pin and origin',
+      name: 'Bloom app against its locked compiler and SDKs from origin',
       when: (files) => files.some((f) => f.startsWith('packages/frontend/')),
       command: (files) => [
         'bash',

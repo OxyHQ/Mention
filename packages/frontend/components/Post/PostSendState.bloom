@@ -1,37 +1,41 @@
-// Which post's share sheet is open, in a file of its own: the app's root opens and closes the sheet by it, and naming it there must not
+// Which post's send sheet is open, in a file of its own: the app's root opens and closes the sheet by it, and naming it there must not
 // bring the sheet's grid and actions (Allo's SDK, the post's commands) into the first page's code.
 
 import Core
 import MentionTypes
 import Session
 
-/// The post being shared, while the sheet is open.
+/// The post whose Allo recipient picker is open.
 @Observable
 @MainActor
 public final class PostSend {
   static let scoped = AccountScoped(.whileInFront) { _ in PostSend() }
-  /// The share sheet of the account in front: another account in front closes it.
+  /// The send sheet of the account in front: another account in front closes it.
   public static var shared: PostSend {
     PostSend.scoped.current
   }
 
   public private(set) var post: HydratedPost? = none
+  /// The current clip, including its media index. Ordinary posts use the permalink.
+  public private(set) var link: String? = none
   /// The sheet is open (a sheet's condition is a Bool of its own).
   public private(set) var open: Bool = false
 
-  public func start(_ post: HydratedPost) {
+  public func start(_ post: HydratedPost, link: String? = none) {
     self.post = post
+    self.link = link
     open = true
   }
 
   public func close() {
     open = false
     post = none
+    link = none
   }
 }
 
-/// The send plane and Share of a post: the share sheet, signed in; signed out, `signedOut` (Allo's picker, or the system's sheet).
+/// The paper plane opens the recipient grid for members and Allo's picker for visitors.
 @MainActor
-public func postSend(_ post: HydratedPost, signedOut: () -> Void) {
-  if MentionSession.shared.signedIn { PostSend.shared.start(post) } else { signedOut() }
+public func postSend(_ post: HydratedPost, link: String? = none, signedOut: () -> Void) {
+  if MentionSession.shared.signedIn { PostSend.shared.start(post, link: link) } else { signedOut() }
 }

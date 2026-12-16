@@ -185,6 +185,28 @@ export async function findFollows(
   return rows.map(assemble);
 }
 
+// Follow and actor URIs are unique on their respective sides of this join.
+// Retain the URI for the mutual intersection, without fetching actor profiles.
+export async function acceptedOutboundAuthors(
+  localUserId: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<ReadonlyMap<string, string>> {
+  const rows = await db
+    .select({ uri: federatedFollows.remoteActorUri, id: federatedActors.oxyUserId })
+    .from(federatedFollows)
+    .innerJoin(federatedActors, eq(federatedActors.uri, federatedFollows.remoteActorUri))
+    .where(
+      and(
+        eq(federatedFollows.localUserId, localUserId),
+        eq(federatedFollows.direction, 'outbound'),
+        eq(federatedFollows.status, 'accepted'),
+      ),
+    );
+  const authors = new Map<string, string>();
+  for (const { uri, id } of rows) if (id) authors.set(uri, id);
+  return authors;
+}
+
 /**
  * The DISTINCT remote actor URIs matching a filter — the follow-graph reads.
  *

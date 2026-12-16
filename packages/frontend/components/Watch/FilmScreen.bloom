@@ -13,6 +13,8 @@ import Profile
 
 public struct FilmScreen: View {
   let slug: String
+  var showDetails: Bool = false
+  var startAt: Int? = none
   /// An address the page links to inside the app.
   var onPlace: (String) -> Void = { _ in }
 
@@ -28,18 +30,35 @@ public struct FilmScreen: View {
   @State private var revealed: String? = none
   /// The About sheet is open.
   @State private var about: Bool = false
+  @State private var repliesOpen = false
   /// The film this visit counted a play of (`recordFilmArtwork`), once.
   @State private var played: String? = none
 
-  func load() async {
-    read = none
-    let result = await readFilm(client, slug, language: locale.identifier)
-    if case .film(let film) = result { state.begin(film.id, at: 0) }
-    read = result
-    post = none
-    if case .film(let film) = result { post = (await postByID(client, film.id))?.post }
+  // The preview must not display artwork in place of an age or content warning.
+  func showFeature(_ film: CatalogFilmDetail) -> Bool {
+    showDetails && film.sensitiveContent != true && filmVideoSource(film) != none
   }
 
+  // A feature has no player. Merely reading it must not reset a docked video.
+  func beginPlayback(_ film: CatalogFilmDetail) {
+    if showFeature(film) || filmVideoSource(film) == none { return }
+    state.begin(film.id, at: filmStartTime(startAt))
+  }
+
+  func load() async {
+    let requested = slug
+    read = none
+    post = none
+    repliesOpen = false
+    let result = await readFilm(client, requested, language: locale.identifier)
+    if requested != slug { return }
+    if case .film(let film) = result { beginPlayback(film) }
+    read = result
+    if case .film(let film) = result {
+      let item = await postByID(client, film.id)
+      if requested == slug { post = item?.post }
+    }
+  }
 
   func head() -> DocumentHead {
     guard let current = read else { return DocumentHead() }
@@ -78,12 +97,10 @@ public struct FilmScreen: View {
     .testID("film-credit-line")
   }
 
-  /// Under the player, Netflix's: the title (its logo, else its words; `FilmTitleSpot`), the credit line its license asks for, then what
-  /// the film is: its synopsis, year, length and genres, its director and its age rating. About keeps the rest (credit, license,
-  /// subtitles, the source page).
+  /// The player is the artwork. Keep the translated heading and license together below it.
   func details(_ film: CatalogFilmDetail) -> View {
     VStack(alignment: .leading, spacing: .sm) {
-      FilmTitleSpot(title: film.title, logo: film.titleLogo, logoLabel: film.titleLogoAlt, scale: film.logoScale, art: film.cardLandscape ?? film.backdrop)
+      Text(film.title).font(.title2).weight(.bold).foregroundStyle(.foreground).headingLevel(1)
       creditLine(film)
       Text(filmFactsLine(film)).font(.sm).weight(.semibold).foregroundStyle(.foreground).testID("film-facts")
       if let rating = film.ageRating {
@@ -111,11 +128,45 @@ public struct FilmScreen: View {
     return none
   }
 
+  func featureActions() -> View {
+    WatchActionsRow(scrolls: false) {
+      if let shown = post {
+        PostActionsBar(
+          post: shown,
+          onReply: { repliesOpen = !repliesOpen },
+          browsesReplies: true,
+          feedDescriptor: "watch",
+        )
+        .grow()
+      }
+    }
+    .testID("film-detail-actions")
+  }
+
+  func comments(_ shown: HydratedPost, _ film: CatalogFilmDetail, inline: Bool) -> View {
+    VideoComments(
+      post: shown,
+      count: postReplyCount(shown),
+      onOpen: { id in onPlace("/p/\(id)") },
+      onLink: onPlace,
+      inline: inline,
+      onTime: { seconds in
+        if inline {
+          state.seek(shown.id, to: seconds)
+        } else {
+          repliesOpen = false
+          onPlace(filmPlayAddress(film.slug, from: seconds))
+        }
+      },
+      duration: film.video.durationSec ?? 0,
+    )
+  }
+
   var body: some View {
     // The player stays at the top, across the column, while the film's details and replies scroll under it (a phone player's watch
     // page): the content's scroll is the page's.
     VStack(spacing: .none) {
-      if let film = shownFilm(), let source = filmVideoSource(film) {
+      if let film = shownFilm(), !showFeature(film), let source = filmVideoSource(film) {
         WatchPlayer(
           video: source,
           concealed: concealed(film),
@@ -132,26 +183,25 @@ public struct FilmScreen: View {
           switch current {
           case .film(let film):
             VStack(alignment: .leading, spacing: .lg) {
-              details(film)
-              // The post's own action bar (like, reply, repost and quote, send, share, save, with their counts), the one every post has.
-              // In the watch page's own row (`WatchActionsRow`), as a video's actions are, on the column's inset.
-              if let shown = post {
-                WatchActionsRow(scrolls: false) { PostActionsBar(post: shown, onReply: { if !postRequireSession() { return } }, feedDescriptor: "watch").grow() }
-              }
-              // Its replies, as a video's on its watch page: the reply composer first for a signed-in reader.
-              if let shown = post {
-                VideoComments(
-                  post: shown,
-                  count: postReplyCount(shown),
-                  onOpen: { id in onPlace("/p/\(id)") },
-                  onLink: onPlace,
-                  inline: true,
-                  onTime: { seconds in state.seek(shown.id, to: seconds) },
-                  duration: film.video.durationSec ?? 0,
+              if showFeature(film) {
+                FilmDetailPreview(
+                  film: catalogFilm(film),
+                  credit: creditLine(film),
+                  actions: featureActions(),
+                  onAbout: { about = true },
+                  onPlace: onPlace,
                 )
+              } else {
+                details(film)
+                if let shown = post {
+                  WatchActionsRow(scrolls: false) {
+                    PostActionsBar(post: shown, onReply: { if !postRequireSession() { return } }, feedDescriptor: "watch").grow()
+                  }
+                  comments(shown, film, inline: true)
+                }
               }
             }
-            .padding(.top, .lg)
+            .padding(.top, showFeature(film) ? .none : .lg)
             .padding(.bottom, "3xl")
             .sheet(
               about,
@@ -190,19 +240,43 @@ public struct FilmScreen: View {
     .colorScope(.dark)
     .topToolbarPlacement(.overlay)
     .topToolbar(
-      // The film's title is the page's one level-1 heading (`FilmTitleSpot`): the toolbar's own title is a level below it.
+      // The toolbar title sits one level below the film heading under the player.
       TopToolbar(String(localized: "watch.films.title", defaultValue: "Films"))
         .presentation(.floating)
         .tone(.onImage)
         .titleReveal(.onScroll)
         .headingLevel(2),
     )
+    .sheet(
+      repliesOpen && showDetails,
+      {
+        BottomSheet {
+          if let shown = post, let film = shownFilm() {
+            comments(shown, film, inline: false)
+          }
+        }
+        .presentationDetents([.fraction(0.7), .large])
+        .scrollable(false)
+        .label(String(localized: "videos.replies", defaultValue: "Replies"))
+      },
+      { beside: true, onDismiss: { repliesOpen = false } },
+    )
+    .onChange(of: "\(showDetails)|\(startAt ?? -1)") { before, now in
+      repliesOpen = false
+      if let film = shownFilm(), film.slug == slug { beginPlayback(film) }
+    }
     .documentTitle(head().title)
     .documentMeta("description", head().description)
     .documentMeta("robots", head().robots)
     .documentLink("canonical", head().canonical)
     .task(id: "\(slug)|\(locale.identifier)") { await load() }
   }
+}
+
+/// A link to 0:00 seeks even a docked player. Zero itself means no seek in Bloom.
+public func filmStartTime(_ time: Int?) -> Double {
+  guard let seconds = time else { return 0 }
+  return max(0.001, Double(seconds))
 }
 
 /// A subtitle source's credit: the languages it gives, its credit text and where it is published.

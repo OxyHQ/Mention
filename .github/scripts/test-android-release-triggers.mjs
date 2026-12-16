@@ -62,7 +62,8 @@ const android = [
   'packages/frontend/components/Home/Home.bloom',
   'packages/frontend/app/index.bloom',
   'packages/frontend/bloom.json',
-  'packages/frontend/bloom.pin',
+  'packages/frontend/toolchain/package.json',
+  'packages/frontend/toolchain/bun.lock',
   'packages/frontend/assets/images/mention-icon.png',
   'packages/frontend/components/Home/Home.android.bloom',
   'packages/shared-types/Package.bloom',
@@ -224,12 +225,11 @@ try {
       .split('\n')
       .filter(Boolean);
   for (const file of notAndroid) commit(file);
-  commit('packages/frontend/bloom.pin');
   check(
     counted().length === 0,
-    `backend-only, web-only and pin-only changes are no change of the app's own, found: ${counted().join(', ')}`,
+    `backend-only and web-only changes are no change of the app's own, found: ${counted().join(', ')}`,
   );
-  const own = android.filter((file) => file !== 'packages/frontend/bloom.pin');
+  const own = android;
   for (const file of own) commit(file);
   check(
     JSON.stringify(counted().sort()) === JSON.stringify([...own].sort()),
@@ -239,9 +239,20 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 const upstream = String(planStep?.env?.UPSTREAM ?? '');
+check(!/\bBloom@/.test(upstream), 'the release plan never looks up Bloom source commits');
+for (const job of [release, tv]) {
+  check(
+    job.with?.['bloom-toolchain'] === 'packages/frontend/toolchain',
+    'phone and TV use the locked Bloom package',
+  );
+  check(
+    job.with?.['bloom-refs'] === expression('needs.plan.outputs.bloom-refs'),
+    'phone and TV use the same SDKs',
+  );
+}
 check(
-  /^Bloom@\$\{\{ steps\.pin\.outputs\.bloom \}\}:/.test(upstream.trim()),
-  "a pin move counts through Bloom's paths from the last release's Bloom to the pin",
+  !/\bBloom=/.test(jobs.plan?.outputs?.['bloom-refs'] ?? ''),
+  'only SDKs are checked out beside the app',
 );
 for (const repo of ['oxy', 'Allo', 'Gemies', 'Clarity'])
   check(upstream.includes(`${repo}@`), `the plan follows ${repo}, a repository the app reads`);

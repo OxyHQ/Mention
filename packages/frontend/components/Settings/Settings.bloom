@@ -1,6 +1,6 @@
 // Settings' pages as views (`components/settings/pages/`), one public view per page, and the list of pages (id, title, glyph, group: `settingsPages.bloom`'s
 // navigation) as data. The container is BloomUI's `SettingsDialog`: a dialog on the web (the shell's `MentionSettingsDialog`), the stack's screens on native
-// (`SettingsScreen`, the `/settings` route). Every place that opens the settings calls `mentionSettings.open(page)` (below).
+// (`SettingsScreen`, the `/settings` route). Every place that opens the settings calls `mentionSettings.open(page)` in `SettingsNavigation.bloom`.
 
 import Core
 import Home
@@ -8,19 +8,6 @@ import Routes
 import Session
 import SettingsDialog
 import lazy { SettingsPageBody } from "./SettingsPageBody"
-
-/// Mention's settings (BloomUI's `SettingsDialog`): whether the web's dialog is open and at which page, and the route the native stack shows them at (`/settings`,
-/// `/settings/<page>`).
-public let mentionSettings = SettingsDialogState(route: { page in settingsRoute(page) }, home: Route.home)
-
-/// The address of a settings page: `/settings/<page>`, or `/settings/<section>/<page>` for a page under a section (`privacy/blocked`).
-public func settingsRoute(_ page: String?) -> Route {
-  if let id = page {
-    let parts = id.components(separatedBy: "/")
-    if parts.count == 2 { return Route.settingsSubpage(section: parts[0], sub: parts[1]) }
-  }
-  return Route.settings(page: page)
-}
 
 /// One entry of the list, by id.
 func settingsPage(_ id: String, _ icon: Glyph) -> SettingsDialogPage {

@@ -1,16 +1,7 @@
-name: Bloom pin
+name: Bloom release update
 
-# Moves the app's Bloom pin (`packages/frontend/bloom.pin`) to Bloom's `main` through ONE pull request, `bloom-pin/main`
-# (OxyHQ/oxy bloom-pin.yml; oxy docs/engineering/build-and-deploy.md#the-bloom-pin). CI, the web deploy, the Android build
-# and release and the pre-push check all build against the pin, never Bloom's moving `main`. Mention's CI runs on this pull
-# request against the new Bloom (the web build within its budget, the Android Kotlin), a migration the new Bloom needs is
-# pushed to its branch, and mention.org changes only when it merges (the pin is in deploy-web.yml's scope). It merges by
-# itself through the queue only when no Bloom changelog fragment since the pin says it changes what apps already see;
-# otherwise it waits for a person and names each change and its opt-in.
-#
-# Why: Bloom #2066 changed the existing bottom bar in place, deploy-web-dependencies.yml redeployed main against Bloom's new
-# head, and mention.org's mobile bottom bar broke with no change of Mention's (fixed by Bloom #2089).
-#
+# A single dependency PR updates the exact published CLI, its BloomUI and the lock for every target.
+# The shared workflow checks all intervening release notes before it can enable auto-merge.
 # GitHub runs this organisation's schedules hours late or not at all (deploy-web-dependencies.yml's 15-minute schedule ran
 # once between 2026-12-13 09:50 and 2026-12-14 12:00 UTC), so the pull request is also moved after every CI run of main.
 
@@ -38,7 +29,7 @@ jobs:
       statuses: read
     uses: OxyHQ/oxy/.github/workflows/bloom-pin.yml@main
     with:
-      pin-file: packages/frontend/bloom.pin
+      bloom-toolchain: packages/frontend/toolchain
       merge-queue: true
       # Without the App, a pull request opened with GITHUB_TOKEN starts no workflow: CI and the required Android check are
       # dispatched on its branch, and a person enqueues it (a GITHUB_TOKEN queue entry starts no merge_group run).

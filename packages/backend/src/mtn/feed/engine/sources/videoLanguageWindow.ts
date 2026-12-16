@@ -1,3 +1,4 @@
+import { createCache } from '../../../../utils/cache';
 import { LocalTtlCache } from '../../../../utils/localTtlCache';
 import { viewerLanguageFilter } from '../../feedLanguage';
 /**
@@ -96,7 +97,15 @@ function recentMedia(ctx: FeedEngineContext, limit: number) {
 // the post language of each of the newest 5000 media rows. Keep public
 // identifiers and base languages only. Preserve duplicate media slots
 // until after applying the viewer's seen set, just like the index scan.
-type VideoHint = { id: string | null; languages: string[] | null; translated: string[] | null };
+// Compact tuples keep the shared snapshot small. A null slot still counts
+// toward the scan limit, even when the join found no eligible public post.
+type VideoHint = [id: string | null, languages: string[]];
+const inventoryRetentionSeconds = 30 * 60;
+const sharedInventory = createCache({
+  name: 'VideoLanguageInventory',
+  ttlSeconds: inventoryRetentionSeconds,
+  staleAfterMs: 60_000,
+});
 const inventory = new LocalTtlCache<VideoHint[] | null>({
   maxEntries: 4,
   // A refresh can take seconds on a cold storage cache. Live SQL checks
@@ -112,29 +121,46 @@ const overflow = 1000;
 async function recentInventory(ctx: FeedEngineContext) {
   const orientation = ctx.videoFilters?.orientation ?? MtnConfig.videosFeed.defaultOrientation;
   const minDurationSec = videoDurationFloor(ctx.videoFilters?.minDurationSec);
+  const key = JSON.stringify([orientation, minDurationSec]);
+  const load = async (): Promise<VideoHint[]> => {
+    const media = recentMedia(
+      { videoFilters: { orientation, minDurationSec } },
+      VIDEO_WINDOW_MEDIA_ROWS + overflow,
+    ).as('video_inventory');
+    const rows = await getDb()
+      .select({
+        id: posts.id,
+        languages: posts.classificationLanguages,
+        translated: posts.translatedLanguages,
+      })
+      .from(media)
+      .leftJoin(
+        posts,
+        and(eq(posts.id, media.postId), FeedQueryBuilder.videoPostConditions(), discoverySafeSql()),
+      )
+      .orderBy(sql`${media.createdAt} desc nulls last`, sql`${media.postId} desc nulls last`);
+
+    return rows.map(({ id, languages, translated }) => [
+      id,
+      [...(languages ?? []), ...(translated ?? [])],
+    ]);
+  };
   return inventory.getOrLoad(
-    JSON.stringify([orientation, minDurationSec]),
+    key,
     async () => {
-      const media = recentMedia(
-        { videoFilters: { orientation, minDurationSec } },
-        VIDEO_WINDOW_MEDIA_ROWS + overflow,
-      ).as('video_inventory');
-      return getDb()
-        .select({
-          id: posts.id,
-          languages: posts.classificationLanguages,
-          translated: posts.translatedLanguages,
-        })
-        .from(media)
-        .leftJoin(
-          posts,
-          and(
-            eq(posts.id, media.postId),
-            FeedQueryBuilder.videoPostConditions(),
-            discoverySafeSql(),
-          ),
-        )
-        .orderBy(sql`${media.createdAt} desc nulls last`, sql`${media.postId} desc nulls last`);
+      // Only the two standard windows can occupy Redis. No reader data or
+      // arbitrary duration keys. A cold replica can start from an older
+      // snapshot. A warm replica already serves stale locally, so its
+      // background refresh must wait for fresh data to avoid stacking TTLs.
+      if (minDurationSec !== videoDurationFloor() || !VIDEO_FEED_ORIENTATIONS.includes(orientation))
+        return load();
+      const sharedKey = `video:languages:v1:${key}`;
+      const options = {
+        ttlSecondsFor: (rows: VideoHint[]) => (rows.length ? inventoryRetentionSeconds : null),
+      };
+      return inventory.get(key)
+        ? sharedInventory.getOrComputeConfirmed(sharedKey, load, options)
+        : sharedInventory.getOrCompute(sharedKey, load, options);
     },
     (error) => {
       logger.debug('[videos] inventory unavailable', { error });
@@ -156,13 +182,9 @@ export async function videoWindowHint(
   const seen = new Set(ctx.seenPostIds);
   const ids = new Set<string>();
   let slots = 0;
-  for (const row of rows) {
-    if (row.id && seen.has(row.id)) continue;
-    if (
-      row.id &&
-      languages.some((lang) => row.languages?.includes(lang) || row.translated?.includes(lang))
-    )
-      ids.add(row.id);
+  for (const [id, readable] of rows) {
+    if (id && seen.has(id)) continue;
+    if (id && languages.some((lang) => readable.includes(lang))) ids.add(id);
     if (++slots === VIDEO_WINDOW_MEDIA_ROWS) break;
   }
   if (slots < VIDEO_WINDOW_MEDIA_ROWS && rows.length === VIDEO_WINDOW_MEDIA_ROWS + overflow)

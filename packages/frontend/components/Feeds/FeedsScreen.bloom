@@ -249,24 +249,22 @@ public struct FeedsScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "feeds.title", defaultValue: "Feeds"))
         .presentation(.floating)
-        .toolbar(
-          HStack(spacing: .none) {
-            if pins.canEdit {
-              Button(Icon(.add))
-              .shape(.circle)
-              .style(.subtle)
-              .tint(.neutral)
-              .onPress { onOpen(.place(path: "/feeds/new")) }
-              .label(String(localized: "feeds.create.title", defaultValue: "Create feed"))
-            }
-            Button(Icon(.settings3))
+        .toolbar {
+          if pins.canEdit {
+            Button(Icon(.add))
             .shape(.circle)
             .style(.subtle)
             .tint(.neutral)
-            .onPress { onOpen(.place(path: "/settings/feed")) }
-            .label(String(localized: "sidebar.settings", defaultValue: "Settings"))
-          },
-        )
+            .onPress { onOpen(.place(path: "/feeds/new")) }
+            .label(String(localized: "feeds.create.title", defaultValue: "Create feed"))
+          }
+          Button(Icon(.settings3))
+          .shape(.circle)
+          .style(.subtle)
+          .tint(.neutral)
+          .onPress { onOpen(.place(path: "/settings/feed")) }
+          .label(String(localized: "sidebar.settings", defaultValue: "Settings"))
+        }
         .inPage(),
     )
     .task(id: "\(session.signedIn)") { await read() }
