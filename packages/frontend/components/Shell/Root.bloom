@@ -9,6 +9,7 @@ import Activity
 import CommunityNotes
 import Core
 import Ethos
+import EthosNotices
 import Explainers
 import Follows
 import Insights
