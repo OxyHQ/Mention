@@ -73,6 +73,40 @@ export const HOME_PAGE_VARIANTS: HomePageVariant[] = [
   },
 ];
 
+/**
+ * The languages Mention's interface ships in: one catalog each in `packages/frontend/locales`. `?hl=` may ask for any of them, on any
+ * page; the homepage's own copy ({@link HOME_PAGE_VARIANTS}) exists in fewer.
+ */
+export const INTERFACE_LANGUAGES = [
+  'ar',
+  'bn',
+  'ca',
+  'de',
+  'en',
+  'es',
+  'fr',
+  'hi',
+  'id',
+  'it',
+  'ja',
+  'pt',
+  'ru',
+  'tr',
+  'zh',
+] as const;
+
+/**
+ * The interface language a `?hl=` value names: one of {@link INTERFACE_LANGUAGES}, a regional or scripted tag (`pt-BR`, `zh-Hans`) by its
+ * language, in any case; none for any other value (`xx`, an array, nothing).
+ */
+export function interfaceLanguageOf(
+  value: unknown,
+): (typeof INTERFACE_LANGUAGES)[number] | undefined {
+  if (typeof value !== 'string') return undefined;
+  const base = value.trim().toLowerCase().split(/[-_]/, 1)[0];
+  return INTERFACE_LANGUAGES.find((language) => language === base);
+}
+
 /** The variant `?hl=` names; the default for none, or for a language the page is not in. */
 export function homePageVariant(language: unknown): HomePageVariant {
   return HOME_PAGE_VARIANTS.find((variant) => variant.lang === language) ?? HOME_PAGE_VARIANTS[0];
