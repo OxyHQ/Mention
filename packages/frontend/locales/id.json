@@ -4862,7 +4862,7 @@
     "player": {
       "volume": "Volume",
       "exitFullscreen": "Keluar dari layar penuh",
-      "pictureInPicture": "Picture-in-picture",
+      "pictureInPicture": "Gambar dalam gambar",
       "exitPictureInPicture": "Keluar dari picture-in-picture",
       "playbackSpeed": "Kecepatan pemutaran",
       "settings": "Setelan",
@@ -5007,7 +5007,7 @@
     "azure": "Biru langit + Merah terang",
     "violet": "Violet + Limau",
     "lavender": "Lavender + Kuningan",
-    "plum": "Plum + Aqua",
+    "plum": "Prem + Aqua",
     "cherry": "Ceri + Biru pucat",
     "chocolate": "Cokelat tua + Sian",
     "graphite": "Grafit + Asam",
