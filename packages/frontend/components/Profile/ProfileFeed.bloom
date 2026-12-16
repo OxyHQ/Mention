@@ -51,7 +51,7 @@ public struct ProfileFeedPage: Equatable {
 }
 
 /// How many posts a page asks for (the feed's `limit`).
-public let PROFILE_FEED_PAGE = 20
+public let PROFILE_FEED_PAGE = FEED_PAGE_SIZE
 
 /// A page of the feed `descriptor` after `cursor` (none: the first): `GET /feed/mtn`, each item a
 /// `HydratedPost`, decoded on its own: an item the types don't read yet (a value the wire grew) is

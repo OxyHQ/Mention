@@ -50,7 +50,7 @@ public struct Feed: View {
   /// The viewer's feed ranking (Settings → Feed, Settings → For You): a save the server accepted reads the first page again.
   private let ranking = FeedRanking.shared
   /// Its pages and rows, and the reader's own new posts it draws on top (`PendingPosts`, by its key: Home's, a profile's).
-  @State private var model = FeedModel(feedType: type, feedKey: feedKey)
+  @State private var model = FeedModel(feedType: type, feedKey: feedKey, pageSize: FEED_PAGE_SIZE)
   /// What the last "new posts" check found above the page (`useNewPosts`, or the return to a stale feed).
   @State private var found: [String] = []
   /// The faces of their authors, for the pill (`feedNewPostFaces`).
