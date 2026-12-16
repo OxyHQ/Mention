@@ -89,7 +89,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       release: ${{ steps.plan.outputs.release }}
-      bloom-refs: oxy=main Gemies=bloom Allo=main Clarity=main Mention=main
+      bloom-refs: ${{ steps.pins.outputs.refs }}
       version: ${{ steps.plan.outputs.version }}
       notes: ${{ steps.plan.outputs.notes }}
     steps:
@@ -97,6 +97,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # The repositories beside the app at the commits packages/frontend/pins/ names (.github/scripts/sdk-pins.sh): the build
+      # clones them there (`bloom-refs`), and whether one moved since the last release is read against them (`UPSTREAM`).
+      - name: The commits the app pins for the repositories it reads by path
+        id: pins
+        run: |
+          set -euo pipefail
+          declare -A at
+          while IFS='=' read -r repo sha; do at[$repo]=$sha; done < <(bash .github/scripts/sdk-pins.sh .)
+          echo "refs=oxy=${at[oxy]} Gemies=${at[Gemies]} Allo=${at[Allo]} Clarity=${at[Clarity]} Mention=main" >>"$GITHUB_OUTPUT"
+          echo "UPSTREAM=oxy@${at[oxy]}:packages/core,packages/services Allo@${at[Allo]}:packages/sdk/bloom,packages/engine Gemies@${at[Gemies]}:packages/sdk/bloom Clarity@${at[Clarity]}:packages/sdk/bloom" >>"$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/oxy
@@ -122,12 +132,7 @@ jobs:
             packages/shared-types/Package.bloom
             packages/shared-types/Sources
             google-services.json
-          # External SDK revisions are the only inputs outside Mention.
-          UPSTREAM: >-
-            oxy@main:packages/core,packages/services
-            Allo@main:packages/sdk/bloom,packages/engine
-            Gemies@bloom:packages/sdk/bloom
-            Clarity@main:packages/sdk/bloom
+          # External SDK revisions are the only inputs outside Mention: UPSTREAM, from the pins step above.
           NOTES_EN: ${{ inputs.notes-en }}
           NOTES_ES: ${{ inputs.notes-es }}
           # The first native release's "What's new" (2.3.0, dispatched by hand).
