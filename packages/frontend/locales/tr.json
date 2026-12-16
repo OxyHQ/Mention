@@ -2157,11 +2157,6 @@
     "shareTitle": "Bu listeye göz at"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "Gündemde",
-      "topRated": "En yüksek puanlı",
-      "newest": "En yeni"
-    },
     "detail": {
       "tabs": {
         "recent": "Son gönderiler",
@@ -2908,14 +2903,6 @@
     "title": "İçerik etiketleri",
     "unsubscribe": "Abonelikten çık",
     "unsubscribed": "Abonelikten çıkıldı"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "Farklı bir arama terimi veya kategori dene",
-    "emptySubtitle": "Bu kategoride akış oluşturan ilk kişi ol",
-    "emptyTitle": "Akış bulunamadı",
-    "searchPlaceholder": "Akışlarda ara...",
-    "subscribeError": "İşlem başarısız oldu",
-    "title": "Akış pazarı"
   },
   "notifications": {
     "tabs": {

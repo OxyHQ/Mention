@@ -2157,11 +2157,6 @@
     "shareTitle": "এই তালিকাটি দেখুন"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "ট্রেন্ডিং",
-      "topRated": "সর্বোচ্চ রেটিং",
-      "newest": "নতুনতম"
-    },
     "detail": {
       "tabs": {
         "recent": "সাম্প্রতিক",
@@ -2908,14 +2903,6 @@
     "title": "কনটেন্ট লেবেল",
     "unsubscribe": "আনসাবস্ক্রাইব",
     "unsubscribed": "আনসাবস্ক্রাইব করা হয়েছে"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "অন্য কোনো শব্দ বা বিভাগ দিয়ে চেষ্টা করুন",
-    "emptySubtitle": "এই বিভাগে প্রথম ফিডটি আপনিই তৈরি করুন",
-    "emptyTitle": "কোনো ফিড পাওয়া যায়নি",
-    "searchPlaceholder": "ফিড খুঁজুন...",
-    "subscribeError": "কাজটি করা যায়নি",
-    "title": "ফিড মার্কেটপ্লেস"
   },
   "notifications": {
     "tabs": {

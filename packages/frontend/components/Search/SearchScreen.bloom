@@ -1,5 +1,5 @@
 // Search (`app/(app)/search/index.tsx` with no TS): one source for the web (React and the DOM) and
-// Android. The route files hand it the query their address carries (`/search?q=`, `/search/<q>`).
+// Android. The route files hand it the query their address carries (`/search?q=`, `/search/<q>`) and the tab it opens on (`?tab=`).
 //
 // ONE list for every state, as the original's: the band (the field and the tabs, docked under the header),
 // the topic notices, the suggestions (recent searches, trending, the operator chips, "Go to @handle", an
@@ -180,12 +180,20 @@ private let searchTabs: [String] = [
   "saved",
 ]
 
+/// The results tab an address names (`/search?tab=feeds`), All when it names none or one Search does not have.
+public func searchTab(_ name: String?) -> String {
+  if let tab = name, searchTabs.contains(tab) { return tab }
+  return "all"
+}
+
 /// A Videos result's poster on a wide window (YouTube's search rows keep theirs beside the words).
 let SEARCH_VIDEO_POSTER = 240.0
 
 public struct SearchScreen: View {
   /// The query the address carries; the field starts with it and a new one replaces it.
   var initialQuery: String = ""
+  /// The results tab the address names (`searchTab`); a new one selects it.
+  var initialTab: String = "all"
   /// Opens a result, a trend or a profile: the host maps the link to its own route.
   let onOpen: (MentionLink) -> Unit
 
@@ -244,8 +252,9 @@ public struct SearchScreen: View {
   }
 
   /// The address forgets its query (`router.setParams({ q: '' })`) once the box is emptied, so Back or a reload does not bring it back.
+  /// It keeps the tab in front.
   func forgetAddressQuery() {
-    if !initialQuery.trimmed().isEmpty { replace(href: "/search") }
+    if !initialQuery.trimmed().isEmpty { replace(href: activeTab == "all" ? "/search" : "/search?tab=\(activeTab)") }
   }
 
   func clear() {
@@ -1171,6 +1180,8 @@ public struct SearchScreen: View {
     .task(id: session.accountId ?? "") { history = readSearchHistory(session.accountId) }
     // The address's query (`?q=`) fills the box and searches, and again whenever the address names another (a hashtag or a link
     // opened while Search is in front: `syncedUrlQuery`).
+    // The address's tab (`?tab=`) is the one in front, and again whenever the address names another.
+    .task(id: initialTab) { activeTab = initialTab }
     .task(id: initialQuery) {
       if !initialQuery.trimmed().isEmpty {
         query = initialQuery

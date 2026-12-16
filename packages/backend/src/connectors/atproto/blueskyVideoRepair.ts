@@ -23,6 +23,12 @@ import {
 } from '../../services/media/mediaCache/oxyMediaStore';
 
 const RECENT_ACCESS_MS = 10 * MS_PER_DAY;
+// The empty scan checks ten days of cache entries. Two empty claims on
+// this worker can space out background sweeps. On-view repair, imports
+// and pending downloads have independent schedules.
+const IDLE_SWEEP_MS = 4 * 60_000;
+let lastEmptySweep: number | undefined;
+let nextSweep = 0;
 const REPAIR_COOLDOWN_MS = 60 * 60 * 1000;
 const VIEW_COPY_SPACING_MS = 30 * 1000;
 const SOURCE_LEASE_PREFIX = 'bluesky-video-repair:v2';
@@ -71,6 +77,7 @@ function blueskyVideoSource(raw: string): { did: string; hostname: string } | nu
 export async function runBlueskyVideoRepairOnce(): Promise<void> {
   if (!ATPROTO_ENABLED || !isMediaCacheEnabled()) return;
   const now = new Date();
+  if (now.getTime() < nextSweep) return;
   const cached = await claimCachedBlueskyVideo({
     blobPath: ATPROTO_BLOB_PATH,
     viewedSince: new Date(now.getTime() - RECENT_ACCESS_MS),
@@ -78,7 +85,15 @@ export async function runBlueskyVideoRepairOnce(): Promise<void> {
     retryAfter: new Date(now.getTime() + REPAIR_COOLDOWN_MS),
     maxBytes: MEDIA_CACHE_MAX_VIDEO_BYTES,
   });
-  if (!cached) return;
+  if (!cached) {
+    if (lastEmptySweep !== undefined && now.getTime() - lastEmptySweep <= 2 * IDLE_SWEEP_MS) {
+      nextSweep = now.getTime() + IDLE_SWEEP_MS;
+    }
+    lastEmptySweep = now.getTime();
+    return;
+  }
+  lastEmptySweep = undefined;
+  nextSweep = 0;
   const lease = await claimSource(cached.remoteUrl);
   // The cache claim provides a database cooldown when Redis is unavailable.
   if (lease.status !== 'held') await repairVideo(cached.remoteUrl, cached.oxyFileId);

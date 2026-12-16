@@ -1,7 +1,7 @@
 import { avatarIdentitySummary } from '../utils/avatarIdentitySummary';
 import { Router, type Response } from 'express';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
-import { and, asc, count, desc, eq, inArray, isNotNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, ne, or, sql, type SQL } from 'drizzle-orm';
 import { qualified } from '@oxy.so/db';
 import { getDb } from '../db/postgres';
 import {
@@ -358,30 +358,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   }
 });
 
-// Marketplace: get feeds by category counts
-router.get('/marketplace/categories', async (_req: AuthRequest, res: Response) => {
-  try {
-    const results = await getDb()
-      .select({ category: customFeeds.category, total: count() })
-      .from(customFeeds)
-      .where(and(eq(customFeeds.isPublic, true), isNotNull(customFeeds.category)))
-      .groupBy(customFeeds.category)
-      // The category name breaks count ties, so equal counts are not in plan order.
-      .orderBy(desc(count()), asc(customFeeds.category));
-    const categories = results
-      .filter(
-        (row): row is { category: (typeof FEED_CATEGORIES)[number]; total: number } =>
-          row.category !== null,
-      )
-      .map((row) => ({ category: row.category, count: row.total }));
-    res.json({ categories });
-  } catch (error) {
-    logger.error('[CustomFeeds] Marketplace categories error:', { error });
-    res.status(500).json({ error: 'Failed to load categories' });
-  }
-});
-
-// Marketplace: browse public feeds with filtering, search, and sorting
+// Public feeds with filtering, search, and sorting (the feed's suggested-feeds band reads it with `excludeSubscribed`)
 router.get('/marketplace', async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.id;

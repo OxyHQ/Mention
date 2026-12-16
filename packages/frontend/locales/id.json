@@ -2157,11 +2157,6 @@
     "shareTitle": "Lihat daftar ini"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "Tren",
-      "topRated": "Nilai Tertinggi",
-      "newest": "Terbaru"
-    },
     "detail": {
       "tabs": {
         "recent": "Terkini",
@@ -2908,14 +2903,6 @@
     "title": "Label Konten",
     "unsubscribe": "Berhenti berlangganan",
     "unsubscribed": "Berhenti berlangganan"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "Coba kata pencarian atau kategori lain",
-    "emptySubtitle": "Jadilah yang pertama membuat feed di kategori ini",
-    "emptyTitle": "Feed tidak ditemukan",
-    "searchPlaceholder": "Cari feed...",
-    "subscribeError": "Aksi gagal",
-    "title": "Pasar Feed"
   },
   "notifications": {
     "tabs": {

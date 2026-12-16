@@ -144,9 +144,8 @@ public struct FeedCard: View {
   }
 }
 
-/// A feed's Subscribe toggle (`components/FeedSubscribeButton.bloom`), shared by the marketplace's cards and the
-/// suggested-feeds band. The original is Bloom's animated `FollowButton`, which the DOM renderer does not draw yet (B0960),
-/// so this is the `Button` it wraps with its defaults (`appearance: subtle`, `tone: support`, `size: sm`), pressed once
+/// A feed's Subscribe toggle (`components/FeedSubscribeButton.bloom`), on the suggested-feeds band's cards. The original is
+/// Bloom's animated `FollowButton`, which the DOM renderer does not draw yet (B0960), so this is the `Button` it wraps with its defaults (`appearance: subtle`, `tone: support`, `size: sm`), pressed once
 /// subscribed: the same two labels and the same busy state, without the labels' slide.
 public struct FeedSubscribeButton: View {
   let isSubscribed: Bool

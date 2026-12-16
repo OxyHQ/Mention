@@ -47,11 +47,9 @@ public struct ProfileFeedItem: Codable, Equatable {
   public var memberAvatars: [String]? = none
   /// The members' identities (`memberProfiles`, `AvatarIdentitySummary`): the faces when there are no `memberAvatars`.
   public var memberProfiles: [ProfileCollectionOwner]? = none
-  /// What `GET /feeds/marketplace` adds to a feed: its subscribers, the reader's subscription and its rating.
+  /// What `GET /feeds/marketplace` adds to a feed: its subscribers and the reader's subscription.
   public var subscriberCount: Int? = none
   public var isLiked: Bool? = none
-  public var averageRating: Double? = none
-  public var ratingsCount: Int? = none
 }
 
 /// A list (`GET /lists`), the fields the Lists tab reads.
@@ -114,7 +112,7 @@ func readCollection(
   }
 }
 
-/// A feed's card: every list of feeds (a profile's tabs, the feeds screen, the marketplace, Search) draws
+/// A feed's card: every list of feeds (a profile's tabs, the feeds screen, the suggested feeds, Search) draws
 /// it from this. None for a feed with no id.
 public func feedCardData(_ feed: ProfileFeedItem) -> FeedCardData? {
   let id = feed.id ?? feed._id ?? ""
@@ -178,14 +176,11 @@ public func profileFeedCards(
   return items.compactMap { profileFeedCard($0) }
 }
 
-/// A feed as `GET /feeds/marketplace` sends it (`MarketplaceFeed`): its card, the reader's subscription
-/// (`isLiked`), its subscribers and its rating. The marketplace and the feed's suggested-feeds band read it.
+/// A feed as `GET /feeds/marketplace` sends it (`MarketplaceFeed`): its card and the reader's subscription
+/// (`isLiked`). The feed's suggested-feeds band reads it.
 public struct MarketplaceFeed: Equatable {
   public let card: ProfileCollectionCard
   public var isLiked: Bool = false
-  public var subscriberCount: Int = 0
-  public var averageRating: Double = 0.0
-  public var ratingsCount: Int = 0
 
   public var id: String {
     card.feed?.id ?? ""
@@ -196,38 +191,20 @@ public struct MarketplaceFeed: Equatable {
 public func marketplaceFeed(_ item: JSONValue) -> MarketplaceFeed? {
   guard let card = profileFeedCard(item) else { return none }
   let feed = try? ProfileFeedItem.decode(item, "ProfileFeedItem")
-  return MarketplaceFeed(
-    card: card,
-    isLiked: feed?.isLiked ?? false,
-    subscriberCount: feed?.subscriberCount ?? 0,
-    averageRating: feed?.averageRating ?? 0.0,
-    ratingsCount: feed?.ratingsCount ?? 0,
-  )
+  return MarketplaceFeed(card: card, isLiked: feed?.isLiked ?? false)
 }
 
-/// One page of `GET /feeds/marketplace` (`customFeedsService.getMarketplace`): its feeds and how many match in all.
-public struct MarketplacePage: Equatable {
-  public var feeds: [MarketplaceFeed] = []
-  public var total: Int = 0
-}
-
-private struct MarketplaceTotal: Codable {
-  var total: Int? = none
-}
-
-/// Reads one page of the marketplace with `query` (`page`, `limit`, `sortBy`, `category`, `search`,
-/// `excludeSubscribed`); none when the read failed. The marketplace screen and the suggested-feeds band read it.
-public func marketplacePage(
+/// Reads the first page of `GET /feeds/marketplace` with `query` (`limit`, `excludeSubscribed`): its feeds, or none
+/// when the read failed. The suggested-feeds band reads it.
+public func marketplaceFeeds(
   _ client: HTTPClient,
   _ query: [String: String],
-) async -> MarketplacePage? {
+) async -> [MarketplaceFeed]? {
   do {
     let response = try await client.send(.get, "/feeds/marketplace", query: query)
     if response.status >= 400 { return none }
     let body = try response.json()
-    let feeds = (body.object?["items"]?.array ?? []).compactMap { marketplaceFeed($0) }
-    let total = (try? MarketplaceTotal.decode(body, "MarketplaceTotal"))?.total ?? feeds.count
-    return MarketplacePage(feeds: feeds, total: total)
+    return (body.object?["items"]?.array ?? []).compactMap { marketplaceFeed($0) }
   } catch { return none }
 }
 
@@ -455,19 +432,14 @@ public func profileMediaEmpty() -> ProfileEmpty {
 }
 
 /// One card of a collection tab, in React's `p-4 gap-3` column: 16 at the sides, 12 between.
-/// The marketplace's cards (`MarketplaceFeedCard`) are the same row, with a feed's Subscribe button on its right
-/// (`headerRight`) and its rating and subscribers under the card (`below`).
 public struct ProfileCollectionRow: View {
   let card: ProfileCollectionCard
   let onPlace: (String) -> Void
-  var headerRight: View? = none
-  var below: View? = none
 
   var body: some View {
     VStack(spacing: .none) {
       if let feed = card.feed {
-        FeedCard(feed: feed, onPress: { onPlace(card.path) }, headerRight: headerRight)
-        if let below { below }
+        FeedCard(feed: feed, onPress: { onPlace(card.path) })
       } else if let list = card.list {
         ListCard(list: list, onPress: { onPlace(card.path) })
       } else if let pack = card.pack {

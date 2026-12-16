@@ -42,14 +42,17 @@ export function viewerChoicePredicate(ctx: FeedEngineContext): (post: CandidateP
  * communities and their own posts. A relationship merely learned from what they
  * did gives way to their saying they want less (`viewerPreference.ts`).
  */
-export function explicitChoicePredicate(ctx: FeedEngineContext): (post: CandidatePost) => boolean {
+export function explicitChoicePredicate(ctx: FeedEngineContext) {
   return chosenAmong(ctx, []);
 }
 
 function chosenAmong(
   ctx: FeedEngineContext,
   learnedAuthorIds: readonly string[],
-): (post: CandidatePost) => boolean {
+): (
+  post: Pick<CandidatePost, 'oxyUserId'> &
+    Partial<Pick<CandidatePost, 'communityOxyUserId' | 'authorship'>>,
+) => boolean {
   const viewerId = ctx.currentUserId;
   if (!viewerId) return () => false;
 
