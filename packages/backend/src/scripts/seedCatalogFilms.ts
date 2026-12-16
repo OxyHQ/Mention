@@ -61,6 +61,7 @@ import kdeDocumentaryKde from '../services/watch/subtitles/kdeDocumentaryKde.jso
 import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
 import scp096Klay from '../services/watch/subtitles/scp096Klay.json';
 import pendatangMention from '../services/watch/subtitles/pendatangMention.json';
+import spriteFrightBlender from '../services/watch/subtitles/spriteFrightBlender.json';
 import theColorOfSpaceMention from '../services/watch/subtitles/theColorOfSpaceMention.json';
 import x59Nasa from '../services/watch/subtitles/x59Nasa.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
@@ -383,6 +384,7 @@ export const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, st
   'apollo-13-home-safe': apollo13HomeSafeNasa,
   '096-scp-short-film': scp096Klay,
   'kde-the-documentary': kdeDocumentaryKde,
+  'sprite-fright': spriteFrightBlender,
 };
 
 /** Mention's translated WebVTT tracks, by film slug and language. */
@@ -423,7 +425,7 @@ async function buildSubtitles(film: CatalogFilmDefinition): Promise<StoredFilmSu
         language,
         label,
         vtt: srtToVtt(srt),
-        credit: 'Wikimedia Commons contributors, CC BY-SA 4.0',
+        credit: `Wikimedia Commons contributors${track.contributors ? ` (${track.contributors})` : ''}, CC BY-SA 4.0`,
         // The file's page, which lists every track of it: one credit line per film, not one per language.
         creditUrl: `https://commons.wikimedia.org/wiki/File:${encodeURI(track.file.replaceAll(' ', '_'))}`,
         licenseName: COMMONS_TEXT_LICENSE.name,
