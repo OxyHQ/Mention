@@ -32,6 +32,12 @@ describe('apex app route policy', () => {
     }
   });
 
+  it('marks a moderation appeal screen noindex: a private decision, never a page for a search engine', () => {
+    for (const path of ['/moderation/appeal/stmt-1', '/moderation/appeal/s%201']) {
+      expect(appRoutePolicy(path)).toEqual({ status: 200, noindex: true });
+    }
+  });
+
   it('marks every route without a frame, signed-in tools, forms and post lists noindex', () => {
     for (const path of [
       '/videos',
