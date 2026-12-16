@@ -9,7 +9,9 @@
  *   the release's own `profile-palettes.json` (written at build time by
  *   `frontend/scripts/web-theme-prepaint.mjs` from Bloom's prepaint palettes);
  * - the banner is the profile design's `profileHeaderImage`, at the URL the app
- *   requests, cropped the way the app's cover crops it.
+ *   requests, cropped the way the app's cover crops it; with a dark banner
+ *   (`profileHeaderImageDark`) the frame carries both and the CSS shows the one
+ *   the document's scheme picks, by the rule that picks the palette.
  * A profile whose colour is a free seed (`#rrggbb`, computed by Bloom's colour
  * engine at run time) or whose palette the release does not list gets no frame.
  *
@@ -43,6 +45,8 @@ export interface PrerenderProfile {
   handle: string;
   avatar?: string;
   banner?: string;
+  /** The banner dark mode shows, when the owner set one: the light `banner` serves both schemes without it. */
+  bannerDark?: string;
   bio: string;
   counts: {
     following?: number;
@@ -85,10 +89,21 @@ export function profilePreset(color: string | undefined, palettes: ProfilePalett
   return Object.hasOwn(palettes, name) ? name : null;
 }
 
+/** A banner URL at the frame's 640 px rung (an address without a variant stays as it is). */
+function coverRung(banner: string | undefined): string | undefined {
+  return banner?.includes('variant=') ? banner.replace(/variant=[^&]+/, 'variant=w640') : banner;
+}
+
 /** The frame's data for a profile, or null when the frame could not match the app. */
 export function prerenderProfile(
   profile: ProfileFrameSource,
-  design: { banner?: string; posts?: number; reposts?: number; replies?: number },
+  design: {
+    banner?: string;
+    bannerDark?: string;
+    posts?: number;
+    reposts?: number;
+    replies?: number;
+  },
   palettes: ProfilePalettes | undefined,
 ): PrerenderProfile | null {
   if (!profile.username) return null;
@@ -109,9 +124,8 @@ export function prerenderProfile(
     // The frame's cover at the 640 px rung: on a phone's first paint it is the
     // page's LCP, and the app's 1280 px rendition (2.5x the bytes) arrives
     // behind it — the handover waits for it (`frontend/lib/prerender.ts`).
-    banner: design.banner?.includes('variant=')
-      ? design.banner.replace(/variant=[^&]+/, 'variant=w640')
-      : design.banner,
+    banner: coverRung(design.banner),
+    ...(design.bannerDark ? { bannerDark: coverRung(design.bannerDark) } : {}),
     bio: (profile.bio || profile.description || '').trim(),
     counts: {
       following: profile._count?.following,
@@ -164,9 +178,17 @@ export function renderPrerenderProfile(
   posts: readonly PrerenderListPost[] = [],
   more: readonly PrerenderListPost[] = [],
 ): string {
-  const cover = page.banner
-    ? `<div class="mp-cover"><img src="${escapeHtml(page.banner)}" alt="" fetchpriority="high" loading="eager" decoding="async"></div>`
-    : '<div class="mp-cover mp-cover-empty"></div>';
+  // Both banners are in the page when there are two, and the CSS shows one (`profileFrameCss`). Lazy, so the
+  // one the scheme hides is never fetched; the one it shows is the page's preloaded LCP image (`lcpPreloadHtml`).
+  const cover = page.bannerDark
+    ? `<div class="mp-cover">${
+        page.banner
+          ? `<img class="mp-cover-light" src="${escapeHtml(page.banner)}" alt="" loading="lazy" decoding="async">`
+          : ''
+      }<img class="mp-cover-dark" src="${escapeHtml(page.bannerDark)}" alt="" loading="lazy" decoding="async"></div>`
+    : page.banner
+      ? `<div class="mp-cover"><img src="${escapeHtml(page.banner)}" alt="" fetchpriority="high" loading="eager" decoding="async"></div>`
+      : '<div class="mp-cover mp-cover-empty"></div>';
   const avatar = page.avatar
     ? `<img class="mp-pf-avatar" src="${escapeHtml(page.avatar)}" width="82" height="82" alt="${escapeHtml(page.name)}">`
     : '<span class="mp-pf-avatar"></span>';
@@ -236,6 +258,11 @@ export function profileFrameCss(palette: ProfilePalette | undefined): string {
     `${L} .mp-pf-hero{position:relative;height:211px}` +
     `${L} .mp-cover{position:relative;height:170px;overflow:hidden;background:var(--muted,#ddd)}` +
     `${L} .mp-cover img{position:absolute;left:0;top:-69.5px;width:100%;height:309px;object-fit:cover}` +
+    // A profile with a dark banner draws both covers; the dark scheme (the rule the palette above uses) swaps them.
+    `${L} .mp-cover-dark{display:none}` +
+    `@media (prefers-color-scheme:dark){:root:not([data-bloom-theme-mode="light"]) ${L} .mp-cover-light{display:none}:root:not([data-bloom-theme-mode="light"]) ${L} .mp-cover-dark{display:block}}` +
+    `:root[data-bloom-theme-mode="dark"] ${L} .mp-cover-light{display:none}` +
+    `:root[data-bloom-theme-mode="dark"] ${L} .mp-cover-dark{display:block}` +
     `${L} .mp-pf-avatar{position:absolute;left:20px;top:129px;display:block;width:82px;height:82px;border-radius:50%;object-fit:cover;background:var(--muted,#ddd);box-shadow:0 0 0 4px var(--card,#fff)}` +
     `${L} .mp-pf-body{padding:14px 16px 0}` +
     `${L} .mp-pf-name{display:flex;align-items:center;gap:4px;margin:0;font-size:24px;line-height:29px;font-weight:700}` +

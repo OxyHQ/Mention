@@ -46,3 +46,83 @@ test("the films like one share a genre with it, the most shared first, never its
   #expect(filmsLike(catalog, film).map { $0.slug } == ["charge", "coffee-run"])
   #expect(filmsLike(none, film).isEmpty)
 }
+
+test("Watch spotlights stay in the reader's catalog, skip sensitive or small art, and keep the featured title first") {
+  var feature = catalogTestFilm("feature", genres: ["drama"])
+  feature.backdrop = FilmImage(url: "frame", width: 1920)
+  feature.titleLogo = FilmImage(url: "logo", width: 700, height: 120)
+  var other = feature
+  other.slug = "other"
+  var restricted = feature
+  restricted.slug = "restricted"
+  restricted.sensitiveContent = true
+  var small = feature
+  small.slug = "small"
+  small.backdrop = FilmImage(url: "small", width: 600)
+  let catalog = FilmCatalogResponse(
+    featured: feature,
+    rows: [],
+    sections: [
+      FilmCatalogSection(category: .films, films: [feature, restricted, small]),
+      FilmCatalogSection(category: .documentaries, films: [other, other]),
+    ],
+  )
+  #expect(watchSpotlights(catalog, tab: "all").map { $0.slug } == ["feature", "other"])
+  #expect(watchSpotlights(catalog, tab: "documentaries").map { $0.slug } == ["other"])
+  #expect(watchSpotlights(catalog, tab: "films").map { $0.slug } == ["feature"])
+  #expect(watchSpotlights(catalog, tab: "videos").isEmpty)
+  #expect(watchSpotlights(none, tab: "all").isEmpty)
+  #expect(watchShelfFilms([feature, other], featured: feature.slug).map { $0.slug } == ["other", "feature"])
+  #expect(watchShelfFilms([feature], featured: feature.slug).count == 1)
+}
+
+test("catalog playback never falls back to the progressive file in an older response") {
+  let file = "https://example.org/original.mp4"
+  let playlist = "https://example.org/master.m3u8"
+  #expect(filmStream(FilmVideo(url: file)) == none)
+  #expect(filmStream(FilmVideo(url: file, hlsUrl: "")) == none)
+  #expect(filmStream(FilmVideo(url: file, hlsUrl: playlist)) == playlist)
+}
+
+test("Watch covers leave room for the subject on each frame and on the phone poster") {
+  let paywall = catalogTestFilm("paywall", genres: [])
+  #expect(filmCoverLayout(paywall, .landscape).alignment == "trailing")
+  #expect(filmCoverLayout(paywall, .portrait).alignment == "top")
+  let film = catalogTestFilm("singularity", genres: [])
+  #expect(filmCoverLayout(film, .landscape).zoom > 1.0)
+  #expect(filmCoverLayout(film, .portrait).zoom == 1.0)
+  let variants = catalogTestFilm("dreceres", genres: [])
+  #expect(filmCoverLayout(variants, .landscape, variant: "frame").alignment == "bottom-leading")
+  #expect(filmCoverLayout(variants, .landscape, variant: "bridge").alignment == "bottom")
+}
+
+test("Watch cover art direction yields to each supplied catalog override independently") {
+  var film = catalogTestFilm("wing-it", genres: [])
+  let art = filmCoverLayout(film, .landscape)
+  #expect(art.alignment == "leading")
+  film.logoPosition = .center
+  #expect(filmCoverLayout(film, .landscape).alignment == "bottom")
+  #expect(filmCoverLayout(film, .landscape).scale == art.scale)
+  film.logoPosition = .left
+  film.logoScale = 1.23
+  #expect(filmCoverLayout(film, .portrait).alignment == "bottom-leading")
+  #expect(filmCoverLayout(film, .landscape).scale == 1.23)
+  film.logoScale = 9.0
+  #expect(filmCoverLayout(film, .landscape).scale == 1.5)
+}
+
+test("Watch cover widths follow the localized logo shape and stay bounded on both surfaces") {
+  var film = catalogTestFilm("next-film", genres: [])
+  let wide = FilmImage(url: "wide", width: 860, height: 146)
+  let stacked = FilmImage(url: "stacked", width: 546, height: 445)
+  film.titleLogo = wide
+  #expect(filmCoverLayout(film, .landscape).alignment == "bottom")
+  #expect(filmLogoWidth(wide, scale: 1.32, .landscape) == "72%")
+  #expect(filmLogoWidth(wide, scale: 1.18, .portrait) == "86%")
+  film.titleLogo = stacked
+  #expect(filmCoverLayout(film, .landscape).alignment == "bottom-leading")
+  #expect(filmLogoWidth(stacked, scale: 1.5, .landscape) == "28%")
+  #expect(filmLogoWidth(stacked, scale: 1.5, .portrait) == "45%")
+  #expect(filmLogoAspect(FilmImage(url: "missing", width: 0, height: 5)) == 4.0)
+  #expect(filmLogoAspect(none) == 4.0)
+}

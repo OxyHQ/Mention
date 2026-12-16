@@ -5,6 +5,15 @@ import { resolveId } from './postId';
 import type { RawPost, ViewerContext } from './types';
 
 /**
+ * Is the post withheld from this reader's country by a `geo_restrict` directive
+ * (`resolveGeoRestrictedPosts`)? Unlike every other gate here, ownership does not override it: the
+ * restriction is the post's, for everyone in that country, its author included.
+ */
+export function isGeoRestrictedFor(post: RawPost, viewerContext: ViewerContext): boolean {
+  return viewerContext.geoRestrictedPostIds?.has(resolveId(post)) === true;
+}
+
+/**
  * Does this post's readability turn on whether the viewer OWNS it?
  *
  * The five gates below — unpublished, private or direct, followers-only to a
@@ -183,6 +192,7 @@ export function canViewerReadPost(
   authorship: PostAuthorshipEntry[],
   viewerContext: ViewerContext,
 ): boolean {
+  if (isGeoRestrictedFor(post, viewerContext)) return false;
   if (!ownershipDecidesReadability(post, authorId, viewerContext)) return true;
   return (
     viewerOwnsPost(authorId, authorship, viewerContext) || viewerIsRecipient(post, viewerContext)

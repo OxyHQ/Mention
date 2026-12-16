@@ -9,6 +9,16 @@ describe('multilingual trend concept identity', () => {
     expect(resolveTrendConcept('Pétrole', ['fr'])?.id).toBe('topic:petroleum');
   });
 
+  it('shares political identities across languages without guessing a person from a common surname', () => {
+    expect(resolveTrendConcept('Zelenski', ['es'])?.id).toBe(
+      resolveTrendConcept('Zelenskyy', ['en'])?.id,
+    );
+    expect(resolveTrendConcept('Zelenski', ['es'])?.topic).toBe('politics');
+    expect(resolveTrendConcept('Pedro Sanchez', ['es'])?.id).toBe('entity:pedro-sanchez');
+    expect(resolveTrendConcept('Sánchez', ['es'])).toBeUndefined();
+    expect(resolveTrendConcept('Président Trump', ['fr'])?.id).toBe('entity:donald-trump');
+  });
+
   it('does not guess an unregistered translation', () => {
     expect(resolveTrendConcept('aceite', ['es'])).toBeUndefined();
   });
@@ -47,4 +57,12 @@ it('links the topic picker translation, keeps adjacent subjects distinct and ide
     resolveTrendConcept('NYT', ['es'])?.id,
   );
   expect(resolveTrendConcept('OTAN', ['es'])?.id).toEqual(resolveTrendConcept('NATO', ['en'])?.id);
+});
+
+it('joins compact and unaccented topic labels without merging siblings or guessing a language', () => {
+  expect(resolveTrendConcept('astronomia', ['es-ES'])?.id).toBe('topic:astronomy');
+  expect(resolveTrendConcept('InteligenciaArtificial', ['es'])?.id).toBe('topic:ai');
+  expect(resolveTrendConcept('ArtificialIntelligence', ['en'])?.id).toBe('topic:ai');
+  expect(resolveTrendConcept('astronomia', ['en'])).toBeUndefined();
+  expect(resolveTrendConcept('machine learning', ['en'])).toBeUndefined();
 });

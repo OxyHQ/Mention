@@ -61,6 +61,8 @@ struct WatchVideo: View {
   let t: Int?
   let list: String?
   let shuffle: Int?
+  /// Shared route query. TV already opens the film details unless a timestamp requests playback.
+  let mode: String?
 
   var body: some View {
     // A catalog film (its address is its slug, `isFilmSlug`): its page, and with a time its player.

@@ -7,6 +7,7 @@
 import ActionMenu
 import Core
 import MentionTypes
+import Session
 
 /// What Share hands out: the title's words, its page and its share image.
 public struct WatchShareItem: Equatable {
@@ -36,11 +37,14 @@ public func watchComposeAddress(_ item: WatchShareItem) -> String {
 }
 
 /// Share's menu: Post to Mention (the composer, `onPlace`), Copy link, and the share image (`onOpenURL`).
-public func showWatchShare(_ item: WatchShareItem, onPlace: (String) -> Void, onOpenURL: (URL) -> Void) {
+@MainActor public func showWatchShare(_ item: WatchShareItem, onPlace: (String) -> Void, onOpenURL: (URL) -> Void) {
   var rows = [
-    ActionMenuItem(id: "post", label: String(localized: "watch.share.post", defaultValue: "Post to Mention"), icon: .editBox),
     ActionMenuItem(id: "link", label: String(localized: "postActions.copyLink", defaultValue: "Copy link"), icon: .link),
   ]
+  // Post to Mention is not offered to an account that may not post (`EthosStanding`).
+  if EthosStanding.shared.canPost {
+    rows.insert(ActionMenuItem(id: "post", label: String(localized: "watch.share.post", defaultValue: "Post to Mention"), icon: .editBox), at: 0)
+  }
   if item.image != none {
     rows.append(ActionMenuItem(id: "image", label: String(localized: "watch.share.image", defaultValue: "Share image"), icon: .image))
   }
@@ -71,13 +75,11 @@ public struct WatchShareButton: View {
   public var body: some View {
     if compact {
       Button(Icon(.shareForward))
-      .shape(.circle)
       .style(.glass)
       .onPress { showWatchShare(item, onPlace: onPlace, onOpenURL: { url in openURL(url) }) }
       .label(String(localized: "videos.share", defaultValue: "Share"))
     } else {
       Button(Icon(.shareForward), Text(String(localized: "videos.share", defaultValue: "Share")))
-      .style(.subtle)
       .onPress { showWatchShare(item, onPlace: onPlace, onOpenURL: { url in openURL(url) }) }
     }
   }

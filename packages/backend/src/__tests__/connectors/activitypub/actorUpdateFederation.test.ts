@@ -144,6 +144,20 @@ describe('federateActorUpdate — Update(Person)', () => {
     expect(deliveredInboxes()).toEqual([followerInbox]);
   });
 
+  it('advertises only the light banner when the account also has a dark one', async () => {
+    await getDb()
+      .update(userSettings)
+      .set({ profileHeaderImageDark: 'banner-dark-file-id' })
+      .where(eq(userSettings.oxyUserId, USER_OWNER));
+    await seedFollowerWithInbox(scope, USER_OWNER, { username: 'x' });
+
+    await deliveryService.federateActorUpdate(USER_OWNER, 'alice');
+
+    const object = deliveredActivity().object as Record<string, unknown>;
+    expect(object.image).toEqual({ type: 'Image', url: 'https://cloud.oxy.so/banner-file-id' });
+    expect(JSON.stringify(object)).not.toContain('banner-dark-file-id');
+  });
+
   it('skips entirely when sharing is disabled', async () => {
     isFediverseSharingEnabled.mockResolvedValue(false);
 

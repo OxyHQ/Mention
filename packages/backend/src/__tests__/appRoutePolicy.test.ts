@@ -34,7 +34,6 @@ describe('apex app route policy', () => {
 
   it('marks every route without a frame, signed-in tools, forms and post lists noindex', () => {
     for (const path of [
-      '/channels',
       '/videos',
       '/watch/1/extra',
       '/lists',
@@ -58,27 +57,26 @@ describe('apex app route policy', () => {
       '/chat',
       '/chat/0190f2a4-6b1c-7e2a-9c3d-1f2e3a4b5c6d',
       '/p/1/quotes',
-      '/c/news/settings',
-      '/c/news/insights',
       '/explore/trending',
     ]) {
       expect(appRoutePolicy(path), path).toEqual({ status: 200, noindex: true });
     }
   });
 
-  it('answers the retired channel family with a 404, keeping only its operator pages', () => {
+  it('answers channels, moved to Allo, with a 404 and no redirect', () => {
     for (const path of [
+      '/channels',
+      '/channels/news',
       '/c',
       '/c/news',
       '/c/news/',
       '/c/news/about',
       '/c/news/posts',
-      '/c/news/settings/x',
+      '/c/news/settings',
+      '/c/news/insights',
+      '/c/news/shop',
     ]) {
       expect(appRoutePolicy(path), path).toEqual({ status: 404, noindex: true });
-    }
-    for (const path of ['/c/news/settings', '/c/news/insights', '/c/news/shop']) {
-      expect(appRoutePolicy(path).status, path).toBe(200);
     }
   });
 });

@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HydratedPost, SlicedFeedResponse } from '@mention/shared-types';
-const { records, hydrate, authorize } = vi.hoisted(() => ({
+const { records, hydrate, authorize, restricted } = vi.hoisted(() => ({
   records: vi.fn(),
   hydrate: vi.fn(),
   authorize: vi.fn(),
+  restricted: vi.fn(),
+}));
+vi.mock('../../services/moderation/directives/postGeoRestrictions', () => ({
+  geoRestrictedPostIds: restricted,
 }));
 vi.mock('../../services/monetization/promotion/disclosure', () => ({
   discloseBoosts: async () => {},
@@ -33,6 +37,7 @@ const allow = (...ids: string[]) =>
   );
 beforeEach(() => {
   vi.clearAllMocks();
+  restricted.mockResolvedValue(new Set());
 });
 describe('anonymous feed cache authorization boundary', () => {
   it('serves an unchanged page after current authorization without hydrating it again', async () => {
@@ -50,6 +55,37 @@ describe('anonymous feed cache authorization boundary', () => {
     expect(authorize).toHaveBeenCalledTimes(1);
     expect(hydrate).not.toHaveBeenCalled();
     expect(result).toBe(page);
+  });
+  it('builds the shared page again for a reader whose country withholds a post of it', async () => {
+    const page = {
+      items: [cached('one', 'Body'), cached('two', 'Other')],
+      totalCount: 2,
+      hasMore: false,
+    };
+    records.mockResolvedValue([row('one', 'Body'), row('two', 'Other')]);
+    authorize.mockResolvedValue(allow('one', 'two'));
+    restricted.mockResolvedValue(new Set(['one']));
+    hydrate.mockResolvedValue([cached('two', 'Other')]);
+
+    const result = await revalidateAnonymousFeed(
+      {
+        page,
+        revisions: {
+          one: postRevision(row('one', 'Body')),
+          two: postRevision(row('two', 'Other')),
+        },
+        unratedMaterialAllowed: true,
+      },
+      undefined,
+      'DE',
+    );
+
+    expect(restricted).toHaveBeenCalledWith(['one', 'two'], 'DE');
+    expect(hydrate).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ catalogReader: { country: 'DE' } }),
+    );
+    expect(result.items.map((post) => post.id)).toEqual(['two']);
   });
   it('replaces stale bodies and removes revoked posts and their slice reasons', async () => {
     const hidden = cached('hidden', 'Formerly public private content');

@@ -30,6 +30,9 @@ export function extractPublicProfileData(
   return {
     oxyUserId: userId,
     profileHeaderImage: resolveProfileHeaderImage(doc?.profileHeaderImage),
+    // The banner dark mode shows, resolved as the light one is; absent when the
+    // owner set none, which tells the reader to draw the light banner in both schemes.
+    profileHeaderImageDark: resolveProfileHeaderImage(doc?.profileHeaderImageDark),
     // Pinned Syra "profile media" (a song OR a podcast show) — already
     // denormalized + verified at save time, so it is public-safe and
     // rendered/played by viewers as-is. Normalize the stored `null` default to
@@ -51,6 +54,7 @@ export function redactedProfileDesign(userId: string) {
     oxyUserId: userId,
     appearance: undefined,
     profileHeaderImage: undefined,
+    profileHeaderImageDark: undefined,
     profileMedia: undefined,
   };
 }

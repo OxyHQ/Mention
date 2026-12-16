@@ -1,11 +1,6 @@
-// A post's share sheet, Instagram's: "Send to" a grid of people (Allo's SDK, `AlloSendSheet`: the people the reader sent to lately,
-// then the ones they follow, or Oxy's directory while they search), and under it the actions: Add to your story where stories are made,
-// Copy link and Share (the system's sheet). Choosing people swaps the actions for a message line and Send, which sends the post's
-// permalink and the words to each of them at once, Instagram Direct's way: Mention is a device of the reader's Allo chats
-// (`MentionAllo`, Allo's ADR 0003, on the web as on a phone), registered silently the first time. Whoever has no device yet is
-// handed to Allo instead (one person opens their conversation with it as a draft, several open Allo's picker). The send
-// plane and Share of a post's bar both open it, signed in; signed out the send plane opens Allo's own picker and Share the system's
-// sheet, as before.
+// The paper plane opens Allo's recipient picker. A selection replaces the actions with a message and Send.
+// Allo handles delivery, including handing off to the installed app when needed. Share always opens the
+// platform chooser, both in the post bar and in the actions below the grid.
 
 import AlloLinks
 import AlloSendSheet
@@ -33,10 +28,11 @@ public func postShareAddress(_ post: HydratedPost) -> String {
 
 /// The actions under the grid for `post`: Add to your story (where stories are made, for a public post), Post to Mention (the composer
 /// with the post's link in it, Mention's link intent), Copy link and Share. Each closes the sheet first; `close` is the host's.
-@MainActor public func postSendActions(_ post: HydratedPost, close: () -> Void) -> [AlloShareAction] {
+@MainActor public func postSendActions(_ post: HydratedPost, link: String? = none, close: () -> Void) -> [AlloShareAction] {
   let shown = postViewPost(post)
   var actions: [AlloShareAction] = []
-  if STORY_CREATION && storyShareable(shown) {
+  // A story is created content: not offered to an account that may not post (`EthosStanding`).
+  if STORY_CREATION && storyShareable(shown) && EthosStanding.shared.canPost {
     actions.append(
       AlloShareAction(id: "story", label: String(localized: "stories.addToStory", defaultValue: "Add to your story"), icon: .addCircleLine, onPress: {
         close()
@@ -44,23 +40,28 @@ public func postShareAddress(_ post: HydratedPost) -> String {
       }),
     )
   }
-  actions.append(
-    AlloShareAction(id: "post", label: String(localized: "watch.share.post", defaultValue: "Post to Mention"), icon: .editBox, onPress: {
-      close()
-      push(href: "/compose?url=\(percentEncoded(postShareAddress(post)))")
-    }),
-  )
+  // Posting is not offered to an account that may not post (`EthosStanding`).
+  if EthosStanding.shared.canPost {
+    actions.append(
+      AlloShareAction(id: "post", label: String(localized: "watch.share.post", defaultValue: "Post to Mention"), icon: .editBox, onPress: {
+        close()
+        push(href: "/compose?url=\(percentEncoded(link ?? postShareAddress(post)))")
+      }),
+    )
+  }
   actions.append(
     AlloShareAction(id: "copy", label: String(localized: "postActions.copyLink", defaultValue: "Copy link"), icon: .linkM, onPress: {
       close()
-      postCopyLink(post.id)
-      shareSaid(.copied)
+      Task {
+        await Pasteboard.general.setString(link ?? postPermalink(post.id))
+        shareSaid(.copied)
+      }
     }),
   )
   actions.append(
     AlloShareAction(id: "share", label: String(localized: "videos.share", defaultValue: "Share"), icon: .shareForwardLine, onPress: {
       close()
-      postShareOut(post)
+      postShare(post, link: link)
     }),
   )
   return actions

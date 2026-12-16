@@ -1,11 +1,11 @@
 import Shell
 
 test("only a signed-out reader on a page with the sign-in band sees Scan to get the app") {
-  #expect(showsGetTheApp(resolving: false, signedIn: false, fullScreen: false, immersive: false))
-  #expect(!showsGetTheApp(resolving: false, signedIn: true, fullScreen: false, immersive: false))
-  #expect(!showsGetTheApp(resolving: true, signedIn: false, fullScreen: false, immersive: false))
-  #expect(!showsGetTheApp(resolving: false, signedIn: false, fullScreen: true, immersive: false))
-  #expect(!showsGetTheApp(resolving: false, signedIn: false, fullScreen: false, immersive: true))
+  #expect(showsGetTheApp(resolving: false, signedIn: false, welcomePanel: false, immersive: false))
+  #expect(!showsGetTheApp(resolving: false, signedIn: true, welcomePanel: false, immersive: false))
+  #expect(!showsGetTheApp(resolving: true, signedIn: false, welcomePanel: false, immersive: false))
+  #expect(!showsGetTheApp(resolving: false, signedIn: false, welcomePanel: true, immersive: false))
+  #expect(!showsGetTheApp(resolving: false, signedIn: false, welcomePanel: false, immersive: true))
 }
 
 test("the code is Mention's one smart link, a clean address with no query") {

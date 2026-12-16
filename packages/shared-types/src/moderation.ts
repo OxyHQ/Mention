@@ -34,11 +34,7 @@
  * drain is at least measured.
  */
 export type ModerationLocalStatus =
-  | 'received'
-  | 'queued'
-  | 'submitted'
-  | 'delivery_failed'
-  | 'closed';
+  'received' | 'queued' | 'submitted' | 'delivery_failed' | 'closed';
 
 /**
  * The legacy moderation-lifecycle axis, unchanged.

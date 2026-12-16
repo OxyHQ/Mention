@@ -31,8 +31,13 @@ public struct VideoUploadScreen: View {
       illustration: JournalIllustration(size: EMPTY_STATE_ART),
       pending: ComposeSkeleton(),
     ) {
-      VideoUploadEditor()
+      if EthosStanding.shared.canPost {
+        VideoUploadEditor()
+      } else {
+        PostingClosedPage(title: String(localized: "videos.upload", defaultValue: "Upload video"))
+      }
     }
+    .task { await EthosStanding.shared.load() }
   }
 }
 
@@ -132,9 +137,11 @@ struct VideoUploadEditor: View {
     .topToolbar(toolbar())
     .bottomToolbar(
       VideoUploadFooter(store: store, onSchedule: { scheduling = true }, onPublish: { publish() }),
+      // The screen's own bar (Publish), in the app toolbar's place.
       { placement: "inline", keyboard: "follow" },
     )
-    .replacesBottomBar()
+    // Full screen: no toolbar, and the shell's footer (the sign-in invitation, the live room's dock) steps aside too.
+    .bottomToolbar(.hidden)
     .sheet(
       scheduling,
       {

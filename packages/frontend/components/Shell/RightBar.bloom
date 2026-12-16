@@ -1,36 +1,16 @@
 // The right rail (`components/RightBar.tsx`): the search box, then the home widgets (`WidgetManager screenId="home"`: live rooms,
 // the topic page's widgets while it is the screen in front (`topicRailTerm`), trends and who to follow, each its own widget on the rail's card) and, on the
-// web, the footer. It is the `context` panel's content: the shell hands it a column 350 wide, 14 in on each side and 16 from its
-// top. The children are a column 16 apart (the TS's `mb-4` on each), stretched across it; a widget with nothing to show is no box
+// web, the footer. It is the `context` panel's content: Bloom places the search field in the panel's top toolbar, level with the main one.
+// The children are a column 16 apart (the TS's `mb-4` on each), stretched across it; a widget with nothing to show is no box
 // and keeps no room. Pure Bloom for the web and for Android; a press opens through `onOpen`, so the host maps it to its own route.
 
 import Core
 import Search
+import Session
 import SettingsDialog
 // A topic's widgets load when a topic page is in front (and once the first page has settled), never with the first page.
 import lazy { TopicRailWidgets } from "Search"
 import lazy { FaircoinPriceWidget } from "Search"
-
-/// The rail's search box (`components/SearchBar.bloom`): the same field the Search screen draws,
-/// pinned to the top of the rail. Submitting opens Search seeded with the term.
-struct RailSearchBar: View {
-  let onSearch: (String) -> Unit
-  @State private var query = ""
-
-  var body: some View {
-    VStack {
-      Search($query)
-      .label(String(localized: "searchBar.placeholder", defaultValue: "Search"))
-      .onClearText { query = "" }
-      .onSubmit { onSearch(query.trimmed()) }
-    }
-    .frame(width: .full)
-    // Opaque in the rail's own colour (`SearchBar`'s "the surface it is actually on"): the rail is no panel, it is on the window's
-    // background.
-    .background(.background)
-    .sticky(.top)
-  }
-}
 
 /// A footer link: a page of Oxy's, opened outside the app.
 struct RailFooterLink: View {
@@ -38,9 +18,9 @@ struct RailFooterLink: View {
   let url: String
 
   var body: some View {
-    Text(label)
-    .font("12.5")
-    .foreground(.muted)
+    HStack(spacing: .none) {
+      Text(label).font("12.5").foreground(.muted)
+    }
     .padding(.trailing, .md)
     .padding(.bottom, .xs)
     .link(url)
@@ -58,11 +38,15 @@ struct RailFooter: View {
         )
         RailFooterLink(
           label: String(localized: "common.legal.terms", defaultValue: "Terms of Service"),
-          url: "https://oxy.so/transparency/legal/terms/#section-24",
+          url: mentionTermsURL,
         )
         RailFooterLink(
           label: String(localized: "common.legal.privacy", defaultValue: "Privacy Policy"),
-          url: "https://oxy.so/transparency/legal/privacy/#section-11",
+          url: mentionPrivacyURL,
+        )
+        RailFooterLink(
+          label: String(localized: "common.legal.healthPrivacy", defaultValue: "Consumer Health Data Privacy"),
+          url: mentionHealthPrivacyURL,
         )
         RailFooterLink(
           label: String(localized: "rightBar.oxyTerms", defaultValue: "Oxy Terms"),
@@ -87,6 +71,7 @@ public struct RightBar: View {
   @Environment(\.pathname) private var pathname
   let onOpen: (MentionLink) -> Unit
   var onSearch: (String) -> Unit = { _ in }
+  @State private var query = ""
   /// The footer is the web's.
   var footer: Bool = true
   /// The widgets the reader turned on (FairCoin's price).
@@ -94,7 +79,6 @@ public struct RightBar: View {
 
   var body: some View {
     VStack(spacing: .lg) {
-      RailSearchBar(onSearch: onSearch)
       LiveRoomsWidget(onOpen: onOpen, divider: true)
       if railWidgets.faircoinPrice { Deferred { FaircoinPriceWidget(onOpen: onOpen, divider: true) } placeholder: { ListSkeleton() } }
       // The topic page's own widgets while it is in front, above the shared ones (`WidgetManager`'s `topicTerm`): read from the address, never
@@ -105,6 +89,15 @@ public struct RightBar: View {
       if footer { RailFooter() }
     }
     .padding(.horizontal, .mdPlus)
-    .padding(.top, .lg)
+    .topToolbar(
+      TopToolbar()
+        .onBack(none)
+        .search(
+          Search($query)
+            .label(String(localized: "searchBar.placeholder", defaultValue: "Search"))
+            .onClearText { query = "" }
+            .onSubmit { onSearch(query.trimmed()) },
+        ),
+    )
   }
 }

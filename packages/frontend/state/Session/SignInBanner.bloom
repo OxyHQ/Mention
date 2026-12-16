@@ -44,12 +44,16 @@ public struct SignInBanner: View {
           SignupLegalNotice(lineHeight: "20px")
         }
       }
-      Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))
-      .onPress { MentionSession.shared.signIn() }
-      .tint(.neutral)
-      .inverted()
-      .size(.lg)
+      HStack(spacing: .none) {
+        Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))
+        .onPress { MentionSession.shared.signIn() }
+        .tint(.neutral)
+        .inverted()
+        .size(.lg)
+        .frame(width: .full, maxWidth: "400")
+      }
       .frame(width: .full)
+      .justify(.center)
     }
   }
 

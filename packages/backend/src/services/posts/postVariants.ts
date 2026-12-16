@@ -78,8 +78,7 @@ export interface ResolvedVariant {
 }
 
 export type AuthorVariantValidation =
-  | { ok: true; variants: PostContentVariant[] }
-  | { ok: false; error: string };
+  { ok: true; variants: PostContentVariant[] } | { ok: false; error: string };
 
 const variantsOf = (content: StoredPostContent): PostContentVariant[] =>
   Array.isArray(content.variants) ? content.variants : [];

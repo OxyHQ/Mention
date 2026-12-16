@@ -15,16 +15,14 @@
  * - Every other app route is `noindex` by `X-Robots-Tag`, UNLESS it has a page
  *   the web shell renders with its own content (an SSR frame): `/`, `/explore`,
  *   `/p/<id>`, `/hashtag/<tag>` and `/watch/<id>` (`INDEXED_PATHS`). The rest
- *   (`/videos`, `/watch/<id>`, `/lists`, `/channels`, a signed-in tool, an edit
+ *   (`/videos`, `/watch/<id>`, `/lists`, a signed-in tool, an edit
  *   form, a post's list of reposts …) is an empty shell to a crawler that cannot
  *   run the app: nothing there to index, and each indexed one is a soft 404. Its
  *   in-app `<SEO>` says `noindex` once the app has rendered; the header says it
  *   before. A new route is therefore `noindex` until someone gives it a frame.
  *
- * - The retired channel family is a `404` too: `/c/<handle>` and
- *   `/c/<handle>/about` are gone with no redirect (a channel is a profile laid
- *   out as a publication at `/@<handle>`). Only a channel operator's own pages
- *   under it remain ({@link CHANNEL_OPERATOR_PAGES}).
+ * - Channels moved to Allo (its ADR 0004): `/channels` and the whole `/c/…`
+ *   family are `404`s with no redirect, like any path no route answers.
  *
  * {@link APP_ROUTE_FIRST_SEGMENTS} must list every first segment of the app's
  * routes, so a new page cannot start life as a 404.
@@ -37,9 +35,7 @@
  */
 const APP_ROUTE_LABELS: ReadonlyMap<string, string> = new Map([
   ['activity', 'Activity'],
-  ['c', 'Channel'],
   ['camera', 'Camera'],
-  ['channels', 'Channels'],
   ['chat', 'Chat'],
   ['checkout-playground', 'Checkout'],
   ['communities', 'Communities'],
@@ -80,16 +76,6 @@ const APP_ROUTE_LABELS: ReadonlyMap<string, string> = new Map([
 export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set(APP_ROUTE_LABELS.keys());
 
 /**
- * The pages a channel's operators still reach under the retired `/c/<handle>`
- * family: its settings, insights and shop. Every other `/c/…` path is a 404.
- */
-export const CHANNEL_OPERATOR_PAGES: ReadonlySet<string> = new Set([
-  'settings',
-  'insights',
-  'shop',
-]);
-
-/**
  * The paths whose page the web shell renders with its own content and indexing
  * policy: a first segment, and the segment counts it does so at. `/watch/<id>`
  * is one: the shell answers it as the post's video page (`videoPage.ts`), a
@@ -126,9 +112,6 @@ export function appRoutePolicy(path: string): AppRoutePolicy {
   if (first === undefined) return { status: 200, noindex: false };
   if (first.startsWith('@')) return { status: 200, noindex: false };
   if (!APP_ROUTE_FIRST_SEGMENTS.has(first)) return { status: 404, noindex: true };
-  if (first === 'c' && !(segments.length === 3 && CHANNEL_OPERATOR_PAGES.has(segments[2] ?? ''))) {
-    return { status: 404, noindex: true };
-  }
 
   return { status: 200, noindex: !INDEXED_PATHS.get(first)?.includes(segments.length) };
 }

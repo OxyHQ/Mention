@@ -1,4 +1,4 @@
-// What the compact reply composer sends (`replySendableText`, `COMPACT_REPLY_TEXT_LIMIT`).
+// What a quick reply sends (`replySendableText`, `COMPACT_REPLY_TEXT_LIMIT`), and where its words go past it or on Expand.
 
 import Post
 
@@ -13,4 +13,19 @@ test("a reply over the limit sends nothing, one at the limit sends") {
   for _ in 0..<REPLY_TEXT_LIMIT { full = full + "a" }
   #expect(replySendableText(full) == full)
   #expect(replySendableText(full + "a") == none)
+}
+
+test("words past the quick reply's limit go to the full composer, blank space around them not counted") {
+  var full = ""
+  for _ in 0..<REPLY_TEXT_LIMIT { full = full + "a" }
+  #expect(!replyOverLimit(full))
+  #expect(!replyOverLimit("  \(full) \n"))
+  #expect(replyOverLimit(full + "a"))
+}
+
+test("Expand opens the full composer as a reply to the post, with the words when there are some") {
+  #expect(replyComposerAddress("p1", "") == "/compose/reply/p1")
+  #expect(replyComposerAddress("p1", "  \n ") == "/compose/reply/p1")
+  #expect(replyComposerAddress("p1", " Nice clip ") == "/compose?replyToPostId=p1&text=Nice%20clip")
+  #expect(replyComposerAddress("p1", "a&b=c #d") == "/compose?replyToPostId=p1&text=a%26b%3Dc%20%23d")
 }

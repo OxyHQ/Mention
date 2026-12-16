@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Asks deploy-web.yml to release main when the head of a repository the web app builds with moved since the last release,
-# or main's Bloom pin is not the Bloom it was built with (deploy-web-dependencies.yml says why and how). Read-only but for that one dispatch. Needs GH_TOKEN and GITHUB_REPOSITORY.
+# or the locked compiler version changed (deploy-web-dependencies.yml says why and how). Read-only but for that one dispatch. Needs GH_TOKEN and GITHUB_REPOSITORY.
 #
 #   deploy-web-dependencies.sh           dispatch a release when a head moved (deploy-web-dependencies.yml)
 #   deploy-web-dependencies.sh --moved   only say whether one moved: exit 0 when one did, 1 when none did (deploy-web.yml's
 #                                        scope, on every CI pass of main)
 #
 # Why both: GitHub runs this repository's schedules hours late or not at all (the 15-minute check never ran on
-# 2026-12-11; the daily autobump's 04:07 runs at 15:00–19:00), so a Bloom fix reached mention.org only with Mention's next
+# 2026-12-11; the daily autobump's 04:07 runs at 15:00–19:00), so an SDK fix reached mention.org only with Mention's next
 # web change. deploy-web.yml runs on every CI pass of main, and its scope now releases when a head moved, as when a web
 # path changed; the schedule stays for the hours with no push to Mention.
 set -euo pipefail
@@ -26,11 +26,11 @@ line_of() {
   sed -n "s/^  $1: *\([A-Za-z0-9._/-]*\).*/\1/p" "$workflow" | head -n 1
 }
 
-# Bloom is the commit main pins (packages/frontend/bloom.pin, from this checkout of main): it moves only with a commit of
-# Mention's, the bloom-pin pull request's merge, which releases as any web change does. The others are their lines' heads.
-pin_file="${BLOOM_PIN_FILE:-packages/frontend/bloom.pin}"
-bloom="$(tr -d '[:space:]' <"$pin_file" 2>/dev/null || true)"
-[[ "$bloom" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$pin_file holds no Bloom commit"; exit 1; }
+# The compiler release moves only when Mention adopts a new package version. Do not contact
+# Bloom's repository or ask the registry for its latest release when deciding whether to deploy.
+manifest=packages/frontend/toolchain/package.json
+bloom="$(jq -er '.dependencies["@oxy.so/bloom-language-compiler"]' "$manifest")"
+[[ "$bloom" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$manifest must pin an exact Bloom release"; exit 2; }
 heads="Bloom=$bloom"
 for pair in oxy:OXY_REF Gemies:GEMIES_REF Allo:ALLO_REF Clarity:CLARITY_REF; do
   name="${pair%%:*}"

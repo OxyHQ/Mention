@@ -82,10 +82,6 @@ async function statementsByTable(): Promise<Map<string, number>> {
   return counts;
 }
 
-function total(counts: Map<string, number>): number {
-  return [...counts.values()].reduce((sum, n) => sum + n, 0);
-}
-
 let previousInstrumentationSetting = false;
 
 beforeAll(async () => {
@@ -186,6 +182,23 @@ describe('/p/:id statements, cold', () => {
       expect(counts.get(table)).toBeUndefined();
     }
     expect(counts.get('post_boost_ads')).toBe(2);
-    expect(total(counts)).toBe(33);
+    // One for the territory (`pageGeoVerdict`): whether a geo restriction withholds the page from this
+    // reader, or makes it country-dependent and so uncacheable by the edge. By post id, indexed.
+    expect(counts.get('post_geo_restrictions')).toBe(1);
+    // The whole map, so a change names the table that moved (a bare total does not).
+    expect(Object.fromEntries(counts)).toEqual({
+      posts: 4,
+      post_authorships: 3,
+      post_geo_restrictions: 1,
+      federated_actors: 5,
+      user_settings: 5,
+      federated_actor_fields: 3,
+      post_content_variants: 3,
+      post_safety_assessments: 2,
+      post_recent_repliers: 2,
+      post_imports: 2,
+      starter_pack_members: 2,
+      post_boost_ads: 2,
+    });
   });
 });

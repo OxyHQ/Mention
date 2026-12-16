@@ -8,3 +8,13 @@ test("the report sheet is named for what is reported: a post, an account, a room
   #expect(reportSheetTitle("job") == "Report listing")
   #expect(reportSheetTitle("story") == "Report story")
 }
+
+test("copyright goes to Oxy's form, never to the jury: only when it is the one reason chosen") {
+  #expect(REPORT_CATEGORIES.contains("copyright"))
+  #expect(reportCategoryLabel("copyright") == "Copyright")
+  #expect(reportCopyrightOnly(["copyright"]))
+  #expect(!reportCopyrightOnly(["copyright", "spam"]))
+  #expect(!reportCopyrightOnly(["spam"]))
+  #expect(!reportCopyrightOnly([]))
+  #expect(REPORT_COPYRIGHT_URL == "https://oxy.so/transparency/legal/report-content/")
+}

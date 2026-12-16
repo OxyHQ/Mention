@@ -746,6 +746,23 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       "entry naming one inside a stranger's row.",
   },
   {
+    table: 'applied_moderation_directives',
+    column: 'entityId',
+    scope: 'channel-posts',
+    action: 'retain',
+    why:
+      'The record that an Oxy directive about a post was carried out here, kept after the post is destroyed: ' +
+      'it is the audit of an order (and Oxy acknowledges and reverses it by directive id), not content. ' +
+      'Named separately from the account-scoped step: one polymorphic column, two kinds of subject.',
+  },
+  {
+    table: 'post_geo_restrictions',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'A territorial restriction is bound to its post. `ON DELETE CASCADE` removes it with the post.',
+  },
+  {
     table: 'moderation_enforcements',
     column: 'subjectId',
     scope: 'channel-posts',
@@ -754,6 +771,32 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       'An enforcement record whose subject post is gone. Named `subject_id`, so a scanner keyed on ' +
       '"post_id" misses it — which is exactly why the coverage test keys on id SHAPE and not on a name ' +
       "list. Executed HERE: it is not one of the preflight's probes, so the delegate has no leg for it.",
+  },
+  {
+    table: 'moderation_statements',
+    column: 'subjectId',
+    scope: 'channel-posts',
+    action: 'delete-row',
+    why:
+      'The statement of reasons Mention owed the author of a post that is now gone, with its pending ' +
+      'delivery to Oxy and the events behind it (`ON DELETE CASCADE` from `moderation_statements.id`). Named ' +
+      '`subject_id` like the enforcement record it sits beside, and executed HERE for the same reason. ' +
+      'Oxy keeps its own immutable copy of every statement it accepted (DSA art. 17 audit), so nothing ' +
+      'the author is owed is lost; what goes is Mention’s working copy of a post excerpt.',
+  },
+  {
+    table: 'moderation_statement_events',
+    column: 'statementId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'ON DELETE CASCADE from `moderation_statements.id`: an event is owed to Oxy only while its statement is.',
+  },
+  {
+    table: 'moderation_outbox',
+    column: 'payloadStatementId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'ON DELETE CASCADE from `moderation_statements.id`: the delivery job goes with its statement.',
   },
   {
     table: 'repair_fetch_failures',
@@ -774,6 +817,15 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
   // The channel's own posts. Deleted AFTER everything above, so that a crash
   // never destroys the ids the steps above are enumerated from.
   // ---------------------------------------------------------------------------
+  {
+    table: 'moderation_statements',
+    column: 'subjectOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why:
+      "Statements of reasons about the channel's own content (a channel authors its posts, so it is the " +
+      "statement's subject). Its pending deliveries and events cascade. Oxy keeps its immutable copy.",
+  },
   {
     table: 'posts',
     column: 'oxyUserId',
@@ -966,6 +1018,26 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       'account is also the last thing an operator wants erased by the account being taken down — the ' +
       'record of why is the point. Named separately from the post-scoped step because the two are ' +
       'different references that happen to share a column, exactly like `notifications.entity_id`.',
+  },
+  {
+    table: 'applied_moderation_directives',
+    column: 'entityId',
+    scope: 'channel-account',
+    action: 'retain',
+    why:
+      'The record that an Oxy directive (a takedown, an authority order) about the channel was carried out here. ' +
+      'Polymorphic on `entity_type` (`post` or `account`). Kept for the same reason as `reports.reportedId`: ' +
+      'a moderation record about an account is the last thing the account being taken down should erase, and Oxy ' +
+      'reads its acknowledgement (and a later `restore`) against this row.',
+  },
+  {
+    table: 'applied_moderation_directives',
+    column: 'authorOxyUserId',
+    scope: 'channel-account',
+    action: 'retain',
+    why:
+      'Who an Oxy order about a post was told to (the ack names the author). A channel is that author when its ' +
+      'post was the subject; the row is the application-side record of the order, kept with its `entity_id`.',
   },
   {
     table: 'reports',
@@ -1932,8 +2004,28 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
     'mention_jobs.employerOxyUserId',
     'the organization/project account a job is published under — jobs are restricted to those two kinds, never a channel',
   ],
+  [
+    'applied_moderation_directives.statementId',
+    "Oxy's id of the statement of reasons the author is told with (a third party's key)",
+  ],
+  [
+    'applied_moderation_directives.supersedesId',
+    "the Oxy directive id a `restore` reverses (a third party's key)",
+  ],
+  [
+    'post_geo_restrictions.directiveId',
+    "the Oxy directive that made the restriction (Oxy's directive id, the key of `applied_moderation_directives`)",
+  ],
   ['moderation_enforcements.caseId', 'a CrowdSource case id; CrowdSource owns cases'],
   ['moderation_enforcements.decisionId', 'a CrowdSource decision id'],
+  ['moderation_statements.appealId', 'a CrowdSource appeal id; CrowdSource owns appeals'],
+  ['moderation_statements.caseId', 'a CrowdSource case id; CrowdSource owns cases'],
+  ['moderation_statements.decisionId', 'a CrowdSource decision id'],
+  [
+    'moderation_statements.enforcementId',
+    'the `moderation_enforcements` row it explains: a real foreign key, SET NULL, never an account or a post',
+  ],
+  ['moderation_statements.oxyStatementId', "Oxy's id for the statement it accepted"],
   ['moderation_events.caseId', 'a CrowdSource case id'],
   ['moderation_outbox.payloadCaseId', 'a CrowdSource case id'],
   ['moderation_outbox.payloadEventId', 'a CrowdSource event id'],

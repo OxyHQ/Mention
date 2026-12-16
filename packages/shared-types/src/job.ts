@@ -103,8 +103,7 @@ export interface MentionJobLocation {
  * server resolves the rest.
  */
 export type MentionJobLocationInput =
-  | { placeId: string; countryCode?: never }
-  | { countryCode: CountryCode; placeId?: never };
+  { placeId: string; countryCode?: never } | { countryCode: CountryCode; placeId?: never };
 
 export interface MentionJobSalary {
   /** Whole, non-negative amounts; at least one of `min`/`max`, and `min <= max`. */
@@ -291,10 +290,7 @@ export interface MentionJobMetricsSummary {
 }
 
 export type MentionJobMetricEvent =
-  | 'view'
-  | 'apply_start'
-  | 'external_apply_click'
-  | 'application_completed';
+  'view' | 'apply_start' | 'external_apply_click' | 'application_completed';
 
 /**
  * The publish gate for Phase D. Mention stores no payment/plan state itself —

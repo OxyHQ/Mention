@@ -145,6 +145,7 @@ class AnonFeedCache {
     key: string,
     requestLanguages?: RequestLanguages,
     freshMs: number = ANON_FRESH_MS,
+    country?: string | null,
   ): Promise<CachedAnonFeed | null> {
     const [stored, staleBefore] = (await cache.getMany<unknown>([
       key,
@@ -156,11 +157,14 @@ class AnonFeedCache {
       Date.now() - stored.cachedAt >= freshMs ||
       (typeof staleBefore === 'number' && stored.cachedAt <= staleBefore);
     if (stale) {
-      return { freshness: 'stale', page: await this.revalidateStale(stored, requestLanguages) };
+      return {
+        freshness: 'stale',
+        page: await this.revalidateStale(stored, requestLanguages, false, country),
+      };
     }
     return {
       freshness: 'fresh',
-      page: await revalidateAnonymousFeed(stored.entry, requestLanguages),
+      page: await revalidateAnonymousFeed(stored.entry, requestLanguages, country),
     };
   }
 
@@ -180,19 +184,25 @@ class AnonFeedCache {
   async readStale(
     key: string,
     requestLanguages?: RequestLanguages,
-    options: { withoutContinuation?: boolean } = {},
+    options: { withoutContinuation?: boolean; country?: string | null } = {},
   ): Promise<CacheableFeedResponse | null> {
     const stored = await cache.get<StoredAnonFeed>(key);
     if (!stored?.entry?.page) return null;
-    return this.revalidateStale(stored, requestLanguages, options.withoutContinuation);
+    return this.revalidateStale(
+      stored,
+      requestLanguages,
+      options.withoutContinuation,
+      options.country,
+    );
   }
 
   private async revalidateStale(
     stored: StoredAnonFeed,
     requestLanguages: RequestLanguages | undefined,
     withoutContinuation = false,
+    country?: string | null,
   ): Promise<CacheableFeedResponse> {
-    const page = await revalidateAnonymousFeed(stored.entry, requestLanguages);
+    const page = await revalidateAnonymousFeed(stored.entry, requestLanguages, country);
     const continues =
       !withoutContinuation && Date.now() - stored.cachedAt < ANON_CONTINUATION_LIFETIME_MS;
     if (continues) return page;

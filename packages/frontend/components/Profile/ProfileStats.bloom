@@ -53,6 +53,7 @@ public struct ProfileStats: View {
           localized: "profile.members",
           defaultValue: "Members",
         ) : String(localized: "profile.followers", defaultValue: "Followers"),
+        pressable: onFollowersPress != none,
       )
       .onPress { if let open = onFollowersPress { open() } }
       .disabled(onFollowersPress == none)
@@ -60,6 +61,7 @@ public struct ProfileStats: View {
       StatItem(
         figure: profileStatFigure(followingCount),
         label: String(localized: "profile.following", defaultValue: "Following"),
+        pressable: onFollowingPress != none,
       )
       .onPress { if let open = onFollowingPress { open() } }
       .disabled(onFollowingPress == none)
@@ -71,6 +73,7 @@ public struct ProfileStats: View {
           count: postsCount ?? 0,
           defaultValue: "Posts",
         ),
+        pressable: true,
       )
       .onPress { onPostsPress() }
       StatItem(
@@ -80,6 +83,7 @@ public struct ProfileStats: View {
           count: repliesCount,
           defaultValue: "Replies",
         ),
+        pressable: showReplies,
       )
       .onPress { if showReplies { onRepliesPress() } }
       .disabled(!showReplies)
@@ -90,6 +94,7 @@ public struct ProfileStats: View {
           count: boostsCount,
           defaultValue: "Reposts",
         ),
+        pressable: true,
       )
       .onPress { onRepostsPress() }
       StatItem(
@@ -99,6 +104,7 @@ public struct ProfileStats: View {
       StatItem(
         figure: profileJoinedYear(createdAt).map { "\($0)" } ?? PROFILE_STAT_UNAVAILABLE,
         label: String(localized: "profile.joined", defaultValue: "Joined"),
+        pressable: onJoinedPress != none,
       )
       .onPress { if let open = onJoinedPress { open() } }
       .disabled(onJoinedPress == none)

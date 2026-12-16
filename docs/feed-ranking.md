@@ -70,6 +70,26 @@ Automatic discovery also checks for repeated standalone prose within one import 
 existing import admission mode. Shadow counts only, and enforcement drops repeats. Requested imports, replies, followed
 authors and posts with media or additional content keep their existing treatment.
 
+## Topics that are never a signal about a person
+
+Health is a topic of posts and never of people. `EXCLUDED_USER_SIGNAL_TOPICS` in
+`packages/backend/src/services/topics/excludedUserTopics.ts` is the one list, and every name is resolved through `topicName`, so `#fitness`,
+`#mentalhealth` and `Mental Health` reach the same answer as `health`.
+
+A post keeps its `health` classification (`classification_topics`, the topic refs). Search, trending, the topic pages
+and safety read the post, not the reader. Nothing keyed by an account records, weighs or reacts to it:
+
+- learned topic weights (`user_behavior_topics`), the hidden topics (`user_behaviors.hidden_topics`), the onboarding
+  interests (`user_settings.interest_tags`), followed hashtags that resolve to it, and the Redis recent-topics set;
+- ranking, personalization and discovery read none of them: topic affinity, hidden-topic penalties, the interest boost and
+  topic candidates, the novelty boost and the video affinity lane.
+
+The stores are the boundary: the behaviour repository neither writes nor reads an excluded topic (a stored row is
+dropped by the next write of that account), and the settings repository drops it from interests. A post classified under
+an excluded topic teaches nothing about the reader under any of its labels, because free-form labels such as `diabetes`
+cannot be listed. Selecting the interest or following the hashtag answers 400; clearing and unfollowing still work.
+Migrations `0225` and `0226` removed what was stored before.
+
 ## Unified Content Classification (two-stage hybrid)
 
 All posts — native AND federated — go through the same classification

@@ -34,11 +34,7 @@ const MAX_HANDLE_ATTEMPTS = 50;
 
 /** Why an account was not enrolled. */
 export type EnrollRefusal =
-  | 'sharing_off'
-  | 'no_username'
-  | 'no_handle'
-  | 'unavailable'
-  | 'linked_bluesky';
+  'sharing_off' | 'no_username' | 'no_handle' | 'unavailable' | 'linked_bluesky';
 
 /**
  * Enroll the user: claim their handle and leave the account `provisioning`.

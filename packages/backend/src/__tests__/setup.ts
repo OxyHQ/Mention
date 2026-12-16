@@ -173,6 +173,35 @@ vi.mock('../utils/redis', () => ({
   reportRedisConnectionFailure: vi.fn(),
 }));
 
+// --- Ethos standing (a CrowdSource read) ---
+// Every public page and sitemap asks whether an account's Ethos is below zero
+// (`services/accounts/ethosStanding.ts`), and the real answer is a CrowdSource
+// request under the process's Oxy workload identity, which no test may make.
+// Here nobody has a verdict, the state of production while Ethos scoring is off.
+// A test of that behaviour `vi.unmock`s this module and doubles CrowdSource's
+// client (`getCrowdSourceClient`) instead.
+vi.mock('../services/accounts/ethosStanding', () => ({
+  VERDICT_TTL_SECONDS: 300,
+  hasNegativeEthos: vi.fn(async () => false),
+  negativeEthosAmong: vi.fn(async () => new Set<string>()),
+  resetEthosStanding: vi.fn(),
+}));
+
+// --- Oxy's Ethos standing ---
+// Ethos reads (`services/ethos/standing`) are an Oxy call that fails open. A suite that ranks a feed or
+// writes a post reaches them without meaning to, and the network guard above would fail it, so by default
+// every account reads as it does when Oxy cannot answer: nothing binds. A suite about the gates mocks the
+// module itself, and `ethos/standing.test.ts` imports the real one with `vi.importActual`.
+vi.mock('../services/ethos/standing', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/ethos/standing')>();
+  return {
+    ...actual,
+    getEthosStanding: vi.fn(async (id: string) => actual.openStanding(id)),
+    getEthosThresholds: vi.fn(async () => null),
+    ethosScoringEnabled: vi.fn(async () => false),
+  };
+});
+
 // --- Logger (suppress output during tests) ---
 vi.mock('../utils/logger', () => ({
   logger: {

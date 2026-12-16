@@ -404,6 +404,19 @@
       "a11y": "Limpar todo o conteúdo"
     },
     "languages": {
+      "changeMain": "Alterar o idioma principal",
+      "addVersion": "Adicionar uma versão",
+      "addVersionHint": "Escreve outra versão. O original continuará em {{language}}.",
+      "editing": "Escolhe a versão que queres editar",
+      "alternative": "Versão adicional",
+      "versionChip": "Versão · {{language}}",
+      "manage": "Gerir a versão em {{language}}",
+      "manageHint": "Altera o idioma ou remove esta versão.",
+      "keepText": "Manter o texto original",
+      "swapTitle": "Definir {{language}} como idioma principal?",
+      "swapHint": "Esta versão passará a ser a original. O que escreveste em {{language}} ficará guardado como uma versão separada.",
+      "removeTitle": "Remover a versão em {{language}}?",
+      "removeHint": "Serão eliminados apenas o texto e os anexos desta versão.",
       "add": "Adicionar um idioma",
       "makeMain": "Tornar idioma principal",
       "missingText": "Escreve a publicação em {{language}} ou remove esse idioma.",
@@ -468,6 +481,7 @@
     "draftWithThread_other": "Tópico ({{count}} publicações)",
     "emptyDraft": "Rascunho vazio",
     "replyPlaceholder": "Escreve a tua resposta",
+    "replyTo": "Responder a @{{author}}",
     "commentPlaceholder": "Adiciona um comentário...",
     "podcast": {
       "title": "Adicionar um podcast",
@@ -586,8 +600,7 @@
       "none": "Eu próprio",
       "noneSubtitle": "A publicação sai em teu nome, como sempre",
       "current": "Atual",
-      "empty": "Ainda não geres nenhuma outra conta. Um canal é algo que as pessoas seguem sem seguirem quem escreve para ele.",
-      "manage": "Criar ou gerir canais",
+      "empty": "Ainda não geres nenhuma outra conta.",
       "alsoPostToProfile": "Publicar também no meu perfil",
       "alsoPostToProfileHint": "Republica a publicação no teu próprio perfil assim que for publicada."
     },
@@ -715,6 +728,11 @@
     "pending": {
       "sending": "Publicando…",
       "failed": "Sua publicação não foi enviada."
+    },
+    "ethos": {
+      "closedTitle": "Não pode publicar agora",
+      "closedDesc": "O seu Ethos está abaixo de zero, por isso a publicação está fechada por agora. Se acha que é um engano, pode recorrer.",
+      "appeal": "Recorrer"
     }
   },
   "post": {
@@ -835,7 +853,8 @@
     },
     "share": {
       "sharedPost": "{{who}} partilhou uma publicação"
-    }
+    },
+    "showMoreReplies": "Mostrar mais respostas"
   },
   "navigation": {
     "menu": "Menu de navegação",
@@ -930,7 +949,16 @@
     "deleted": "Notificação eliminada",
     "settings": "Definições de notificações",
     "signInRequired": "Inicia sessão para veres as tuas notificações",
-    "signInRequiredDesc": "As menções, seguidores, gostos e mais aparecem aqui assim que iniciares sessão."
+    "signInRequiredDesc": "As menções, seguidores, gostos e mais aparecem aqui assim que iniciares sessão.",
+    "moderation": {
+      "decided_inconclusive": "Seu recurso foi decidido sem resultado claro",
+      "decided_overturned": "Seu recurso teve êxito: a restrição do seu conteúdo foi anulada",
+      "decided_upheld": "Seu recurso foi decidido: a restrição do seu conteúdo continua",
+      "lifted": "A restrição do seu conteúdo foi removida",
+      "restricted": "Seu conteúdo foi restrito",
+      "title": "Moderação",
+      "updated": "Há uma novidade sobre uma decisão de moderação do seu conteúdo"
+    }
   },
   "collab": {
     "inviteCollaborators": "Convidar colaboradores",
@@ -1679,6 +1707,9 @@
     },
     "uploadHeader": "Carregar imagem de cabeçalho",
     "uploadHeaderHint": "Recomendado: 1500x500px",
+    "profileHeaderThemeHint": "Escolha o cabeçalho que as pessoas veem no modo claro e no modo escuro.",
+    "uploadHeaderDark": "Carregar imagem de cabeçalho para o modo escuro",
+    "uploadHeaderDarkHint": "O modo escuro mostra o seu cabeçalho claro até você adicionar um.",
     "preferences": {
       "title": "Preferências"
     },
@@ -1726,6 +1757,8 @@
       "ai": "IA"
     },
     "create": {
+      "hostOnly": "Só o anfitrião",
+      "noTopic": "Sem tema",
       "scheduleMissing": "Insira um horário de início para agendar a sala.",
       "startFailed": "Sala criada, mas não foi possível iniciá-la",
       "schedule": "Agendar (opcional)",
@@ -1840,6 +1873,8 @@
     "listeningWithHost_many": "{{count}} ouvindo · {{host}}",
     "listeningWithHost_other": "{{count}} ouvindo · {{host}}",
     "list": {
+      "hostTitle": "Comece uma conversa",
+      "hostHint": "Escolha um formato para entrar ao vivo agora ou agendar uma sala para mais tarde.",
       "create": "Criar",
       "empty": "Nenhuma sala disponível",
       "emptyDescription": "Crie uma sala para iniciar uma conversa de áudio ao vivo ou agende uma para depois",
@@ -1853,7 +1888,8 @@
     "copied": "Copiado",
     "legal": {
       "terms": "Termos de Serviço",
-      "privacy": "Política de Privacidade"
+      "privacy": "Política de Privacidade",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "Tentar novamente",
     "loadMore": "Carregar mais",
@@ -2007,7 +2043,6 @@
     "explore": "Explorar",
     "notifications": "Atividade",
     "liveRooms": "Salas em direto",
-    "channels": "Canais",
     "saved": "Guardados",
     "feeds": "Feeds",
     "lists": "Listas",
@@ -2226,10 +2261,6 @@
         "subtitle": "Este feed é personalizado para a tua conta."
       }
     },
-    "discoverNew": {
-      "title": "Descobre novos feeds"
-    },
-    "searchPlaceholder": "Pesquisar feeds",
     "yourFeeds": {
       "title": "Os teus feeds"
     },
@@ -2542,7 +2573,135 @@
     "show": "Mostrar",
     "warn": "Avisar",
     "blur": "Desfocar",
-    "hide": "Ocultar"
+    "hide": "Ocultar",
+    "appeal": {
+      "counter": {
+        "address": "Endereço postal",
+        "claim": "Reclamação {{reference}}",
+        "description": "O que foi removido",
+        "email": "E-mail",
+        "error": {
+          "description": "Descreva com pelo menos 10 caracteres.",
+          "email": "Insira um endereço de e-mail válido.",
+          "explanation": "Explique com pelo menos 20 caracteres.",
+          "generic": "Não foi possível enviar sua contranotificação. Tente de novo.",
+          "invalid": "Alguns campos precisam de outra olhada.",
+          "phone": "Insira um telefone só com dígitos, espaços e + ( ) . -",
+          "required": "Preencha este campo.",
+          "statement": "Confirme esta declaração para continuar."
+        },
+        "explanation": "Por que você acredita que foi um engano?",
+        "intro": "Isto foi removido após uma reclamação de direitos autorais (17 U.S.C. § 512). Se você acredita que foi removido por engano ou por identificação errada, pode enviar uma contranotificação.",
+        "location": "Onde apareceu (um link ou o lugar no app)",
+        "name": "Seu nome",
+        "phone": "Telefone",
+        "scheduled": "A volta está prevista para {{date}}.",
+        "send": "Enviar contranotificação",
+        "sent": "Contranotificação enviada",
+        "signature": "Assinatura: seu nome legal completo",
+        "state": {
+          "filed": "Sua contranotificação foi enviada à pessoa que fez a reclamação.",
+          "reinstated": "O conteúdo foi restabelecido.",
+          "suit": "A pessoa que fez a reclamação entrou com uma ação judicial, então o conteúdo continua removido."
+        },
+        "statusTitle": "Sua contranotificação",
+        "timing": "O conteúdo deve voltar de 10 a 14 dias úteis após o envio, a menos que a pessoa que fez a reclamação entre com uma ação judicial.",
+        "title": "Enviar uma contranotificação"
+      },
+      "decision": {
+        "authority": "Determinado por uma autoridade pública",
+        "automated": "Decidido automaticamente",
+        "jury": "Decidido por um júri de revisores da comunidade",
+        "staff": "Decidido por um membro da equipe"
+      },
+      "decisionAutomated": "Um sistema automatizado tomou esta decisão.",
+      "detectionAutomated": "Um sistema automatizado encontrou este conteúdo.",
+      "error": {
+        "closed": "O prazo para recorrer desta decisão acabou.",
+        "exists": "Você já recorreu desta decisão.",
+        "generic": "Não foi possível enviar seu recurso. Tente de novo.",
+        "notAppealable": "Esta decisão não pode ser contestada aqui.",
+        "unavailable": "Não foi possível acessar o serviço do júri. Nada foi enviado: tente de novo em instantes."
+      },
+      "filedOn": "Enviado em {{date}}",
+      "form": {
+        "deadline": "Você pode recorrer até {{date}}.",
+        "intro": "Um júri de revisores da comunidade analisa seu recurso. Ele não vai para a equipe da Oxy.",
+        "more": "Conte mais aos revisores (opcional)",
+        "reason": "Por que você discorda?",
+        "send": "Enviar recurso",
+        "title": "Recorrer desta decisão"
+      },
+      "ground": {
+        "illegal": "Conteúdo ilegal",
+        "terms": "Violação dos termos"
+      },
+      "how": "Como foi decidido",
+      "loadFailed": "Não foi possível carregar esta decisão",
+      "noEnd": "Não tem data de término.",
+      "notAppealable": "Esta decisão não pode ser contestada aqui",
+      "notFound": "Decisão não encontrada",
+      "notFoundDesc": "Pode pertencer a outra conta. Entre com a conta a que ela se refere.",
+      "openLink": "Abrir",
+      "otherWays": "Outras formas de contestar",
+      "reason": {
+        "context_missing": "Falta contexto",
+        "exception_applies": "Uma exceção se aplica",
+        "finding_incorrect": "A conclusão está incorreta",
+        "not_responsible": "Não sou responsável por isto",
+        "policy_misapplied": "As regras foram aplicadas de forma errada",
+        "procedural_error": "Houve um erro de procedimento"
+      },
+      "redressOnly": "Determinado por {{authority}}. A ordem de uma autoridade pública não é analisada pelo júri da comunidade, então você não pode recorrer dela aqui.",
+      "redressOnlyState": "Determinado por {{authority}} ({{state}}). A ordem de uma autoridade pública não é analisada pelo júri da comunidade, então você não pode recorrer dela aqui.",
+      "redressTitle": "Onde buscar reparação",
+      "redressWhere": "Para contestar, busque reparação perante essa autoridade ou um tribunal. As opções estão listadas abaixo.",
+      "reference": "Referência {{reference}}",
+      "restriction": {
+        "account_limited": "Conta limitada",
+        "account_suspended": "Conta suspensa",
+        "account_terminated": "Conta encerrada",
+        "content_demoted": "Conteúdo mostrado com menos frequência",
+        "content_disabled": "Conteúdo desativado",
+        "content_geo_restricted": "Conteúdo oculto em alguns países",
+        "content_removed": "Conteúdo removido",
+        "other": "Restrição"
+      },
+      "scope": {
+        "countries": "Em {{countries}}",
+        "worldwide": "Em todo lugar"
+      },
+      "scopeTitle": "Onde e por quanto tempo",
+      "sent": "Recurso enviado",
+      "signInRequired": "Entre para ver esta decisão",
+      "signInRequiredDesc": "Uma decisão sobre seu conteúdo só é mostrada à pessoa a quem ela se refere.",
+      "since": "Desde {{date}}",
+      "status": {
+        "inconclusive": "Decidido: sem resultado claro",
+        "open": "Aberto: os revisores da comunidade estão analisando",
+        "overturned": "Decidido: a restrição foi anulada",
+        "upheld": "Decidido: a restrição foi mantida"
+      },
+      "statusTitle": "Seu recurso",
+      "theAuthority": "a autoridade que a emitiu",
+      "timeline": {
+        "appealOpened": "Recurso enviado",
+        "counterNoticeFiled": "Contranotificação enviada",
+        "inconclusive": "Recurso decidido: sem resultado claro",
+        "lifted": "Restrição removida",
+        "noticeReleased": "Este aviso foi entregue a você",
+        "overturned": "Recurso decidido: a restrição foi anulada",
+        "reinstated": "Conteúdo restabelecido",
+        "restricted": "Restrito",
+        "scheduled": "A volta está prevista para {{date}}",
+        "suitFiled": "A pessoa que fez a reclamação entrou com uma ação judicial: o conteúdo continua removido",
+        "upheld": "Recurso decidido: a restrição foi mantida"
+      },
+      "timelineTitle": "O que aconteceu",
+      "title": "Decisão de moderação",
+      "until": "Até {{date}}.",
+      "why": "Por quê"
+    }
   },
   "feed": {
     "caughtUp": "Estás em dia.",
@@ -2700,13 +2859,18 @@
       "misinformation": "Desinformação",
       "explicit_content": "Conteúdo explícito",
       "child_safety": "Segurança infantil",
-      "other": "Outro"
+      "other": "Outro",
+      "copyright": "Direitos autorais"
     },
     "title": {
       "account": "Denunciar conta",
       "topic": "Denunciar tópico",
       "listing": "Denunciar anúncio",
       "story": "Denunciar story"
+    },
+    "copyright": {
+      "explanation": "As reclamações de direitos autorais não são analisadas pela comunidade. Envie um aviso no formulário de direitos autorais da Oxy, que o trata conforme a lei.",
+      "open": "Abrir o formulário de direitos autorais"
     }
   },
   "widgets": {
@@ -2724,55 +2888,15 @@
     "rateLimited": "Demasiados pedidos de tradução. Aguarda um momento."
   },
   "channels": {
-    "create": "Criar canal",
-    "createFailed": "Falha ao criar o canal",
-    "createSubtitle": "Um canal publica em nome próprio. As pessoas seguem-no sem te seguirem a ti.",
-    "createTitle": "Criar um canal",
-    "created": "Canal criado",
     "creating": "A criar…",
     "handleInvalid": "3–30 caracteres: letras minúsculas, números, _ ou -",
-    "handleLabel": "Nome de utilizador do canal",
     "handlePlaceholder": "nome de utilizador",
-    "none": "Ainda não geres nenhum canal.",
-    "title": "Canais",
-    "titleLabel": "Nome do canal",
-    "yours": "Os teus canais",
     "badge": {
       "a11yLabel": "Esta conta é um canal"
     },
-    "signInRequired": "Inicia sessão para gerires os teus canais",
-    "signInRequiredDesc": "Um canal é uma conta que as pessoas seguem sem seguirem quem escreve para ela.",
     "compose": {
       "repostUnconfirmed": "Publicado no canal. Verifica o teu perfil para saber se foi republicado.",
       "scheduledNoRepost": "Agendado. Republica-o no teu próprio perfil quando sair."
-    },
-    "settings": {
-      "title": "Definições do canal",
-      "operatorOnly": "Só um operador pode gerir este canal",
-      "saveFailed": "Falha ao atualizar o canal",
-      "byline": "Assinatura",
-      "signPosts": "Indicar quem escreveu",
-      "signPostsFooter": "O canal assina as suas próprias publicações. Com isto ativo, quem escreveu cada uma é indicado ao lado dela — com isto desativado, o nome nunca sai do servidor.",
-      "delete": "Eliminar este canal",
-      "deleteFooter": "Eliminar um canal destrói tudo o que ele publicou. Não há forma de anular, e nada traz uma publicação de volta depois de desaparecer.",
-      "deleteConfirmTitle": "Eliminar {{name}}?",
-      "deleteConfirmPosts_one": "Isto destrói {{count}} publicação deste canal, juntamente com todos os gostos e guardados dela.",
-      "deleteConfirmPosts_other": "Isto destrói {{count}} publicações deste canal, juntamente com todos os gostos e guardados delas.",
-      "deleteConfirmEmpty": "Este canal não publicou nada, por isso não há publicações para destruir.",
-      "deleteConfirmReposts_one": "{{count}} republicação delas feita por outra pessoa também é eliminada.",
-      "deleteConfirmReposts_other": "{{count}} republicações delas feitas por outras pessoas também são eliminadas.",
-      "deleteConfirmFediverse": "É pedido a todos os servidores que receberam uma cópia que a removam. Enviamos esse pedido; não os podemos obrigar a cumpri-lo.",
-      "deleteConfirmAccount": "A conta do canal é arquivada no fim, para que ninguém a possa voltar a seguir nem publicar em seu nome.",
-      "deleteConfirmAction_one": "Eliminar {{count}} publicação",
-      "deleteConfirmAction_other": "Eliminar {{count}} publicações",
-      "deleteConfirmActionEmpty": "Eliminar este canal",
-      "deleted": "Canal eliminado",
-      "deleteConfirmPosts_many": "Isto destrói {{count}} publicações deste canal, juntamente com todos os gostos e guardados delas.",
-      "deleteConfirmReposts_many": "{{count}} republicações delas feitas por outras pessoas desaparecem também.",
-      "deleteConfirmAction_many": "Eliminar {{count}} publicações"
-    },
-    "insights": {
-      "operatorOnly": "Só um operador pode ver as estatísticas deste canal"
     },
     "writers": {
       "caption": "As pessoas que esta publicação identificou nas suas publicações.",
@@ -2798,8 +2922,7 @@
       "back": "Anterior",
       "done": "Entendi",
       "cancel": "Cancelar"
-    },
-    "mentionChannels": "Canais do Mention"
+    }
   },
   "labelers": {
     "by": "por",
@@ -3328,6 +3451,8 @@
     "addThought": "Adicione uma ideia…",
     "unavailable": "Vídeo indisponível",
     "shared_a_post": "partilhou uma publicação",
+    "download": "Baixar",
+    "downloadFailed": "Não foi possível baixar este vídeo.",
     "link_copied": "Ligação copiada",
     "sharing_not_available": "Partilha indisponível",
     "share_failed": "Falha ao partilhar a publicação",
@@ -4866,7 +4991,7 @@
       "minutes": "{{count}} min",
       "hours": "{{count}} h",
       "license": "Licença: {{name}}",
-      "source": "Arquivo original",
+      "source": "Fonte",
       "directedBy": "Dirigido por {{name}}",
       "blocked": "Este filme não está disponível no seu país",
       "missing": "Filme indisponível",
@@ -5140,5 +5265,17 @@
   "getTheApp": {
     "scan": "Escaneie para baixar o app",
     "title": "Baixe o app"
+  },
+  "time": {
+    "ago": {
+      "now": "agora",
+      "seconds": "{{count}} s",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} d",
+      "months_one": "{{count}} mês",
+      "months_many": "{{count}} meses",
+      "months_other": "{{count}} meses"
+    }
   }
 }

@@ -42,7 +42,7 @@ assert.deepEqual(names({}, ['scripts/check-secret-scan.mjs']), [
 const BLOOM_APP = ['scripts/check-bloom-against-origin.sh', 'packages/frontend/bloom.json'];
 assert.deepEqual(names({}, BLOOM_APP), [
   'Biome (changed files)',
-  'Bloom app against Bloom main and origin/bloom',
+  'Bloom app against its locked compiler and SDKs from origin',
 ]);
 assert.deepEqual(names({}, BLOOM_APP.slice(0, 1)), ['Biome (changed files)']);
 const bloomApp = buildChecks({}, (f) => BLOOM_APP.includes(f)).find((c) =>
@@ -60,6 +60,13 @@ assert.deepEqual(bloomApp.command(['packages/frontend/components/Feed/Feed.web.b
   'scripts/check-bloom-against-origin.sh',
   '--hook',
 ]);
+for (const input of [
+  'packages/frontend/toolchain/package.json',
+  'packages/frontend/toolchain/bun.lock',
+]) {
+  assert.ok(bloomApp.when([input]));
+  assert.ok(bloomApp.command([input])[1].includes('--android'));
+}
 assert.ok(reachesAndroid('packages/frontend/bloom.json'));
 assert.ok(reachesAndroid('packages/frontend/components/Watch/WatchPlayer.native.bloom'));
 assert.ok(reachesAndroid('packages/shared-types/src/post.bloom'));

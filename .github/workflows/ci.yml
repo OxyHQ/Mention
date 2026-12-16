@@ -91,7 +91,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  BUN_VERSION: '1.4.4'
   NODE_VERSION: '24.21.0'
   # The revision this run is judged against — by the per-package scope, the
   # lockfile resolve alike. Each event keeps
@@ -217,7 +216,7 @@ jobs:
           fetch-depth: 0
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version: ${{ env.BUN_VERSION }}
+          bun-version-file: package.json
       - name: Set up pinned Node runtime
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -230,7 +229,7 @@ jobs:
         run: bun run doctor:i18n
       # Formatting and linting for every package (biome.jsonc).
       - name: Biome format and lint
-        run: bunx biome ci .
+        run: bun run lint
       # No issued credential material (provider keys, Atlas URIs with a password,
       # `whsec_` secrets, private keys) and no tracked `.env` in the tree:
       # scripts/check-secret-scan.mjs, a copy of OxyHQ/oxy's. The fixture tests run
@@ -245,10 +244,15 @@ jobs:
         run: |
           bash scripts/check-ship-copy.sh
           node --test scripts/test-ship.mjs
-      - name: Verify workspace, build, lint and typecheck
-        run: bun run check
+      # `bun run check` locally runs doctor:oxy, doctor:i18n, lint and these
+      # three, in this job's order, then `test` (the tests and backend-test jobs).
+      - name: Verify workspace, build and typecheck
+        run: |
+          bun run check:workspace
+          bun run build
+          bun run typecheck
       # The published contracts and SDK: what gates their npm release, which
-      # runs no tests of its own. After `check`, which builds the contracts the
+      # runs no tests of its own. After `build`, which builds the contracts the
       # SDK imports.
       - name: Published contracts and SDK
         run: |
@@ -259,7 +263,7 @@ jobs:
           bun install --cwd tests/sdk-transport --frozen-lockfile --minimum-release-age=0
           bun run --cwd tests/sdk-transport typecheck
           bun run --cwd tests/sdk-transport test
-      # After `check`, which builds shared-types: the Drizzle schema imports it,
+      # After `build`, which builds shared-types: the Drizzle schema imports it,
       # so a run before that would fail to load and — without the table-count
       # floor in the script — would have reported "no changes" as success.
       - name: Verify schema and migrations agree
@@ -490,7 +494,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         if: steps.scope.outputs.run == 'true'
         with:
-          bun-version: ${{ env.BUN_VERSION }}
+          bun-version-file: package.json
       - name: Set up pinned Node test runtime
         if: steps.scope.outputs.run == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -508,10 +512,10 @@ jobs:
       # did — the two used to be separate legs and must not hide each other.
       - name: Run complete package test suite (shared-types)
         if: ${{ !cancelled() && steps.build_shared.outcome == 'success' && steps.scope.outputs.shared-types == 'true' }}
-        run: bun run --cwd packages/shared-types test
+        run: bun run test:shared-types
       - name: Run complete package test suite (mcp)
         if: ${{ !cancelled() && steps.build_shared.outcome == 'success' && steps.scope.outputs.mcp == 'true' }}
-        run: bun run --cwd packages/mcp test
+        run: bun run test:mcp
 
   # tests's rescue: reruns it hosted, with the same name, strategy and steps,
   # when it failed on Seldon; a genuine failure fails again.
@@ -595,7 +599,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         if: steps.scope.outputs.run == 'true'
         with:
-          bun-version: ${{ env.BUN_VERSION }}
+          bun-version-file: package.json
       - name: Set up pinned Node test runtime
         if: steps.scope.outputs.run == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -710,9 +714,8 @@ jobs:
   # The web app as production builds it (deploy-web.yml's build, without the upload): it checks, passes its tests and
   # builds, and every first load stays within its budget (deploy/web/check-first-load.mjs). Here so an over-budget change
   # cannot merge: run only in the deploy, one merged and then blocked every release of mention.org (#2760). The repositories
-  # `packages/frontend/bloom.json` reads by path are laid out as the owner's tree, as the deploy does: Bloom at the commit
-  # `packages/frontend/bloom.pin` names (so the pull request that moves the pin is checked against the new Bloom), the others
-  # at the head of their lines. Steps are gated by the frontend's scope (ci-scope.sh), so the check stays `success` when nothing reaches the app.
+  # in bloom.json supply the SDKs. The compiler, UI and runtimes come from the same frozen Bun install as release.
+  # The frontend scope leaves the required check green when no app input changed.
   web-first-load:
     name: Web app builds within its first-load budget
     needs: provenance
@@ -722,8 +725,7 @@ jobs:
     permissions:
       contents: read
     env:
-      # deploy-web.yml's: the compiler's toolchain, Allo's chat engine's, and each other repository's line.
-      RUST_TOOLCHAIN: 1.99.0
+      # Allo's chat engine and the SDK repositories, as in deploy-web.yml.
       ALLO_ENGINE_TOOLCHAIN: 1.100.1
       OXY_REF: main
       GEMIES_REF: bloom
@@ -741,21 +743,6 @@ jobs:
         env:
           CI_SCOPE_BASE: ${{ env.CI_BASE_REVISION }}
         run: bash .github/scripts/ci-scope.sh frontend
-      - name: The Bloom commit the app pins
-        id: pin
-        if: steps.scope.outputs.run == 'true'
-        run: |
-          set -euo pipefail
-          sha="$(tr -d '[:space:]' <Mention/.worktrees/app/packages/frontend/bloom.pin)"
-          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::packages/frontend/bloom.pin holds no Bloom commit"; exit 1; }
-          echo "bloom=$sha" >>"$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        if: steps.scope.outputs.run == 'true'
-        with:
-          repository: OxyHQ/Bloom
-          ref: ${{ steps.pin.outputs.bloom }}
-          path: Bloom
-          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
         with:
@@ -785,48 +772,18 @@ jobs:
           path: Clarity
           persist-credentials: false
       - name: Lay out the owner's tree
-        id: sources
         if: steps.scope.outputs.run == 'true'
         run: |
           set -euo pipefail
           ln -s ../../oxy Mention/.worktrees/oxy
-          echo "bloom=$(git -C Bloom rev-parse HEAD)" >>"$GITHUB_OUTPUT"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         if: steps.scope.outputs.run == 'true'
         with:
-          bun-version: ${{ env.BUN_VERSION }}
-      # The compiler of this Bloom commit, under deploy-web.yml's and android-kotlin-bloom.yml's cache key; a hit skips cargo.
-      - name: Restore the compiler of this Bloom commit
-        id: bloom-bin
+          bun-version-file: Mention/.worktrees/app/package.json
+      - name: Install the published Bloom toolchain
         if: steps.scope.outputs.run == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/bloom-bin
-          key: bloomc-bin-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ steps.sources.outputs.bloom }}
-      - name: Restore cargo's cache
-        if: steps.scope.outputs.run == 'true' && steps.bloom-bin.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            Bloom/target
-          key: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('Bloom/Cargo.lock') }}
-          restore-keys: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
-      - name: Build the Bloom compiler from source
-        if: steps.scope.outputs.run == 'true' && steps.bloom-bin.outputs.cache-hit != 'true'
-        working-directory: Bloom
-        run: |
-          set -euo pipefail
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
-          cargo build -p bloomc --bins --locked --release
-          mkdir -p "$RUNNER_TEMP/bloom-bin"
-          install -m 755 target/release/bloom target/release/bloomc "$RUNNER_TEMP/bloom-bin/"
-      - name: Put the compiler on PATH
-        if: steps.scope.outputs.run == 'true'
-        run: echo "$RUNNER_TEMP/bloom-bin" >>"$GITHUB_PATH"
+        working-directory: Mention/.worktrees/app/packages/frontend
+        run: bun install --cwd toolchain --frozen-lockfile --ignore-scripts
       # Allo's chat engine as wasm, which the web build bundles (a chunk of its own, never in a first load).
       - name: Restore the chat engine's cargo cache
         if: steps.scope.outputs.run == 'true'
@@ -850,17 +807,15 @@ jobs:
       - name: Check the app for the web
         if: steps.scope.outputs.run == 'true'
         working-directory: Mention/.worktrees/app/packages/frontend
-        run: bloom check --platform web
+        run: bun run bloom check --platform web
       - name: Test the app
         if: steps.scope.outputs.run == 'true'
         working-directory: Mention/.worktrees/app/packages/frontend
-        run: bloom test
+        run: bun run bloom test
       # deploy/web/build.sh ends with check-first-load.mjs: a first load over its budget fails here.
       - name: Build the web app within its first-load budgets
         if: steps.scope.outputs.run == 'true'
         working-directory: Mention/.worktrees/app
-        env:
-          BLOOM_CMD: bloom
         run: deploy/web/build.sh
 
   # `if: always()` so this still runs — and still fails — when something above
@@ -924,7 +879,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         if: steps.scope.outputs.run == 'true'
         with:
-          bun-version: ${{ env.BUN_VERSION }}
+          bun-version-file: package.json
       - name: Set up pinned Node test runtime
         if: steps.scope.outputs.run == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

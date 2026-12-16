@@ -4,12 +4,13 @@ Mention's app in Bloom's own language, laid out by folders (`bloom.json`, `app/`
 
 ## Commands
 
-Run from `packages/frontend` with the `bloom` command.
+Run from `packages/frontend`. Install the frozen Bloom package before the first run and whenever the toolchain changes.
 
 ```bash
-bloom check                   # every module
-bloom test                    # the *.test.bloom files
-bloom dev web                 # the web app
+bun install --cwd toolchain --frozen-lockfile --ignore-scripts
+bun run bloom check                   # every module
+bun run bloom test                    # the *.test.bloom files
+bun run bloom dev web                 # the web app
 ```
 
 ## Conventions

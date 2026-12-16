@@ -7,6 +7,7 @@ import type { UserBehaviorRecord } from '../../db/userProfile/userBehaviorRecord
 import { loadUserBehavior, updateUserBehavior } from '../../db/userProfile/userBehaviorRepository';
 import { MtnConfig, isVideoSurface } from '@mention/shared-types';
 import { logger } from '../../utils/logger';
+import { carriesExcludedUserTopic, isExcludedUserTopic } from '../topics/excludedUserTopics';
 import { recordSeenTopics } from './viewerRecentTopics';
 
 /**
@@ -23,16 +24,7 @@ export interface InteractionContext {
 
 /** What a viewer did to a post, as preference learning weighs it. */
 export type InteractionType =
-  | 'like'
-  | 'boost'
-  | 'comment'
-  | 'save'
-  | 'share'
-  | 'view'
-  | 'skip'
-  | 'hide'
-  | 'mute'
-  | 'block';
+  'like' | 'boost' | 'comment' | 'save' | 'share' | 'view' | 'skip' | 'hide' | 'mute' | 'block';
 
 /** One entry of {@link UserPreferenceService.recordInteractions}. */
 export interface InteractionEntry {
@@ -186,7 +178,7 @@ export class UserPreferenceService {
       // fire-and-forget (the helper never rejects), so it never blocks or fails
       // interaction recording.
       const seenTopics = applicable.flatMap(({ post, type }) =>
-        (this.LEARNING_WEIGHTS[type] || 0) > 0
+        (this.LEARNING_WEIGHTS[type] || 0) > 0 && !this.carriesExcludedTopic(post)
           ? [
               ...this.getCanonicalTopics(post)
                 .map((t) => (typeof t.name === 'string' ? t.name : ''))
@@ -273,8 +265,10 @@ export class UserPreferenceService {
     }
 
     // Count each subject once. A classified tag often appears again as a
-    // hashtag. Prefer the canonical name, relevance and registry id.
-    if (isPositiveSignal) {
+    // hashtag. Prefer the canonical name, relevance and registry id. A post
+    // under an excluded topic teaches nothing about the viewer, whichever of its
+    // labels is looked at.
+    if (isPositiveSignal && !this.carriesExcludedTopic(post)) {
       const covered = new Set<string>();
       for (const topic of this.getCanonicalTopics(post)) {
         if (typeof topic.name !== 'string') continue;
@@ -521,6 +515,17 @@ export class UserPreferenceService {
   }
 
   /**
+   * Whether the post is under an excluded topic (see `excludedUserTopics`): any
+   * of its classified topics or hashtags resolves to one.
+   */
+  private carriesExcludedTopic(post: InteractionPost): boolean {
+    return carriesExcludedUserTopic([
+      ...this.getCanonicalTopics(post).map((topic) => topic.name),
+      ...(post.hashtags ?? []),
+    ]);
+  }
+
+  /**
    * The canonical classified topics for a post, PREFERRING the registry-linked
    * `postClassification.topicRefs` and FALLING BACK to the slug-only
    * `postClassification.topics` (each slug normalized to `{ name }`). Returns `[]`
@@ -552,6 +557,7 @@ export class UserPreferenceService {
     weight: number,
     topicId?: string,
   ): void {
+    if (isExcludedUserTopic(topic)) return;
     let topicPref = userBehavior.preferredTopics.find((t) => t.topic === topic);
 
     if (!topicPref) {
@@ -679,7 +685,12 @@ export class UserPreferenceService {
     );
 
     // Handle hidden topics
-    if (interactionType === 'hide' && post.hashtags && post.hashtags.length > 0) {
+    if (
+      interactionType === 'hide' &&
+      post.hashtags &&
+      post.hashtags.length > 0 &&
+      !this.carriesExcludedTopic(post)
+    ) {
       for (const tag of post.hashtags) {
         if (!userBehavior.hiddenTopics.includes(tag.toLowerCase())) {
           userBehavior.hiddenTopics.push(tag.toLowerCase());
@@ -729,6 +740,7 @@ export class UserPreferenceService {
       // just committed rather than a snapshot taken before them.
       await updateUserBehavior(userId, (userBehavior) => {
         for (const post of userPosts) {
+          if (this.carriesExcludedTopic(post)) continue;
           // User creating posts with certain hashtags = interest
           for (const hashtag of post.hashtags) {
             this.updateTopicPreference(

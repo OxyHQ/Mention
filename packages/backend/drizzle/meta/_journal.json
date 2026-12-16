@@ -1576,6 +1576,76 @@
       "when": 1797246690646,
       "tag": "0224_drop_posts_downvotes_count_column",
       "breakpoints": true
+    },
+    {
+      "idx": 225,
+      "version": "7",
+      "when": 1797279489342,
+      "tag": "0225_purge_health_user_topic_signals",
+      "breakpoints": true
+    },
+    {
+      "idx": 226,
+      "version": "7",
+      "when": 1797279496281,
+      "tag": "0226_purge_health_interest_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 227,
+      "version": "7",
+      "when": 1797281772799,
+      "tag": "0227_user_settings_profile_header_image_dark",
+      "breakpoints": true
+    },
+    {
+      "idx": 228,
+      "version": "7",
+      "when": 1797281776813,
+      "tag": "0228_user_settings_dark_banner_file_references",
+      "breakpoints": true
+    },
+    {
+      "idx": 229,
+      "version": "7",
+      "when": 1797283231860,
+      "tag": "0229_moderation_statements",
+      "breakpoints": true
+    },
+    {
+      "idx": 230,
+      "version": "7",
+      "when": 1797283232860,
+      "tag": "0230_notifications_accept_moderation",
+      "breakpoints": true
+    },
+    {
+      "idx": 231,
+      "version": "7",
+      "when": 1797283233860,
+      "tag": "0231_validate_moderation_statement_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 232,
+      "version": "7",
+      "when": 1797288094863,
+      "tag": "0232_federated_instance_ethos",
+      "breakpoints": true
+    },
+    {
+      "idx": 233,
+      "version": "7",
+      "when": 1797290267543,
+      "tag": "0233_user_settings_profile_header_image_dark_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 234,
+      "version": "7",
+      "when": 1797291298636,
+      "tag": "0234_moderation_directives",
+      "breakpoints": true
     }
   ]
 }

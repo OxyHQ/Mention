@@ -403,6 +403,19 @@
       "a11y": "Hapus semua konten"
     },
     "languages": {
+      "changeMain": "Ubah bahasa utama",
+      "addVersion": "Tambah versi",
+      "addVersionHint": "Tulis versi lain. Versi asli tetap dalam {{language}}.",
+      "editing": "Pilih versi yang ingin kamu edit",
+      "alternative": "Versi tambahan",
+      "versionChip": "Versi · {{language}}",
+      "manage": "Kelola versi {{language}}",
+      "manageHint": "Ubah bahasa atau hapus versi ini.",
+      "keepText": "Pertahankan teks asli",
+      "swapTitle": "Jadikan {{language}} bahasa utama?",
+      "swapHint": "Versi ini akan menjadi versi asli. Tulisanmu dalam {{language}} akan disimpan sebagai versi terpisah.",
+      "removeTitle": "Hapus versi {{language}}?",
+      "removeHint": "Hanya teks dan lampiran dalam versi ini yang akan dihapus.",
       "add": "Tambah bahasa",
       "makeMain": "Jadikan bahasa utama",
       "missingText": "Tulis postingan ini dalam {{language}}, atau hapus bahasa itu.",
@@ -467,6 +480,7 @@
     "draftWithThread_other": "Utas ({{count}} postingan)",
     "emptyDraft": "Draf kosong",
     "replyPlaceholder": "Tulis balasanmu",
+    "replyTo": "Balas @{{author}}",
     "commentPlaceholder": "Tambahkan komentar...",
     "podcast": {
       "title": "Tambah podcast",
@@ -585,8 +599,7 @@
       "none": "Diri sendiri",
       "noneSubtitle": "Postingan terbit atas namamu sendiri, seperti biasa",
       "current": "Saat ini",
-      "empty": "Kamu belum mengelola akun lain. Kanal adalah akun yang diikuti orang tanpa harus mengikuti orang-orang yang menulis untuknya.",
-      "manage": "Buat atau kelola kanal",
+      "empty": "Kamu belum mengelola akun lain.",
       "alsoPostToProfile": "Posting juga ke profilku",
       "alsoPostToProfileHint": "Memposting ulang postingan ini ke profilmu sendiri setelah diterbitkan."
     },
@@ -708,6 +721,11 @@
     "pending": {
       "sending": "Memposting…",
       "failed": "Postinganmu tidak terkirim."
+    },
+    "ethos": {
+      "closedTitle": "Saat ini kamu tidak bisa memposting",
+      "closedDesc": "Ethos kamu di bawah nol, jadi memposting ditutup untuk sementara. Jika menurutmu ini keliru, kamu bisa mengajukan banding.",
+      "appeal": "Ajukan banding"
     }
   },
   "post": {
@@ -820,7 +838,8 @@
     },
     "share": {
       "sharedPost": "{{who}} membagikan postingan"
-    }
+    },
+    "showMoreReplies": "Tampilkan balasan lainnya"
   },
   "navigation": {
     "menu": "Menu navigasi",
@@ -915,7 +934,16 @@
     "deleted": "Notifikasi dihapus",
     "settings": "Pengaturan notifikasi",
     "signInRequired": "Masuk untuk melihat notifikasimu",
-    "signInRequiredDesc": "Sebutan, pengikut, suka, dan lainnya akan muncul di sini setelah kamu masuk."
+    "signInRequiredDesc": "Sebutan, pengikut, suka, dan lainnya akan muncul di sini setelah kamu masuk.",
+    "moderation": {
+      "decided_inconclusive": "Bandingmu diputuskan tanpa hasil yang jelas",
+      "decided_overturned": "Bandingmu berhasil: pembatasan pada kontenmu dibatalkan",
+      "decided_upheld": "Bandingmu diputuskan: pembatasan pada kontenmu tetap berlaku",
+      "lifted": "Pembatasan pada kontenmu dicabut",
+      "restricted": "Kontenmu dibatasi",
+      "title": "Moderasi",
+      "updated": "Ada pembaruan tentang keputusan moderasi atas kontenmu"
+    }
   },
   "collab": {
     "inviteCollaborators": "Undang kolaborator",
@@ -1658,6 +1686,9 @@
     },
     "uploadHeader": "Unggah gambar header",
     "uploadHeaderHint": "Disarankan: 1500x500px",
+    "profileHeaderThemeHint": "Pilih header yang dilihat orang di mode terang dan mode gelap.",
+    "uploadHeaderDark": "Unggah gambar header mode gelap",
+    "uploadHeaderDarkHint": "Mode gelap menampilkan header mode terang Anda sampai Anda menambahkannya.",
     "preferences": {
       "title": "Preferensi"
     },
@@ -1705,6 +1736,8 @@
       "ai": "Kecerdasan Buatan"
     },
     "create": {
+      "hostOnly": "Hanya host",
+      "noTopic": "Tanpa topik",
       "scheduleMissing": "Masukkan waktu mulai untuk menjadwalkan ruang.",
       "startFailed": "Ruang dibuat, tetapi gagal dimulai",
       "schedule": "Jadwal (opsional)",
@@ -1815,6 +1848,8 @@
     "listeningWithHost_one": "{{count}} mendengarkan · {{host}}",
     "listeningWithHost_other": "{{count}} mendengarkan · {{host}}",
     "list": {
+      "hostTitle": "Mulai percakapan",
+      "hostHint": "Pilih format untuk siaran langsung sekarang atau jadwalkan ruang untuk nanti.",
       "create": "Buat",
       "empty": "Tidak ada ruang",
       "emptyDescription": "Buat ruang untuk memulai percakapan audio langsung atau jadwalkan untuk nanti",
@@ -1828,7 +1863,8 @@
     "copied": "Disalin",
     "legal": {
       "terms": "Ketentuan Layanan",
-      "privacy": "Kebijakan Privasi"
+      "privacy": "Kebijakan Privasi",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "Coba lagi",
     "loadMore": "Muat lebih banyak",
@@ -1982,7 +2018,6 @@
     "explore": "Jelajahi",
     "notifications": "Aktivitas",
     "liveRooms": "Ruang Live",
-    "channels": "Kanal",
     "saved": "Tersimpan",
     "feeds": "Feed",
     "lists": "Daftar",
@@ -2200,10 +2235,6 @@
         "subtitle": "Feed ini dipersonalisasi untuk akunmu."
       }
     },
-    "discoverNew": {
-      "title": "Temukan Feed Baru"
-    },
-    "searchPlaceholder": "Cari feed",
     "yourFeeds": {
       "title": "Feed Kamu"
     },
@@ -2507,7 +2538,135 @@
     "show": "Tampilkan",
     "warn": "Peringatkan",
     "blur": "Buramkan",
-    "hide": "Sembunyikan"
+    "hide": "Sembunyikan",
+    "appeal": {
+      "counter": {
+        "address": "Alamat pos",
+        "claim": "Klaim {{reference}}",
+        "description": "Apa yang dihapus",
+        "email": "Email",
+        "error": {
+          "description": "Jelaskan dengan minimal 10 karakter.",
+          "email": "Masukkan alamat email yang valid.",
+          "explanation": "Jelaskan dengan minimal 20 karakter.",
+          "generic": "Kontra-pemberitahuanmu tidak dapat diajukan. Coba lagi.",
+          "invalid": "Beberapa kolom perlu dicek lagi.",
+          "phone": "Masukkan nomor telepon dengan angka, spasi, dan + ( ) . - saja.",
+          "required": "Isi kolom ini.",
+          "statement": "Konfirmasi pernyataan ini untuk melanjutkan."
+        },
+        "explanation": "Mengapa kamu yakin ini sebuah kesalahan?",
+        "intro": "Ini dihapus setelah klaim hak cipta (17 U.S.C. § 512). Jika kamu yakin ini dihapus karena kesalahan atau salah identifikasi, kamu bisa mengajukan kontra-pemberitahuan.",
+        "location": "Di mana konten itu muncul (tautan, atau tempat di aplikasi)",
+        "name": "Namamu",
+        "phone": "Telepon",
+        "scheduled": "Dijadwalkan kembali pada {{date}}.",
+        "send": "Ajukan kontra-pemberitahuan",
+        "sent": "Kontra-pemberitahuan diajukan",
+        "signature": "Tanda tangan: nama hukum lengkapmu",
+        "state": {
+          "filed": "Kontra-pemberitahuanmu diajukan dan dikirim ke orang yang membuat klaim.",
+          "reinstated": "Konten telah dipulihkan.",
+          "suit": "Pembuat klaim mengajukan gugatan, sehingga konten tetap dihapus."
+        },
+        "statusTitle": "Kontra-pemberitahuanmu",
+        "timing": "Konten dijadwalkan kembali 10 sampai 14 hari kerja setelah kamu mengajukan, kecuali pembuat klaim mengajukan gugatan.",
+        "title": "Ajukan kontra-pemberitahuan"
+      },
+      "decision": {
+        "authority": "Diperintahkan oleh otoritas publik",
+        "automated": "Diputuskan secara otomatis",
+        "jury": "Diputuskan oleh juri peninjau komunitas",
+        "staff": "Diputuskan oleh anggota staf"
+      },
+      "decisionAutomated": "Sistem otomatis mengambil keputusan ini.",
+      "detectionAutomated": "Sistem otomatis menemukan konten ini.",
+      "error": {
+        "closed": "Batas waktu untuk mengajukan banding atas keputusan ini telah lewat.",
+        "exists": "Kamu sudah mengajukan banding atas keputusan ini.",
+        "generic": "Bandingmu tidak dapat dikirim. Coba lagi.",
+        "notAppealable": "Keputusan ini tidak dapat diajukan banding di sini.",
+        "unavailable": "Layanan juri tidak dapat dijangkau. Tidak ada yang terkirim: coba lagi sebentar lagi."
+      },
+      "filedOn": "Diajukan pada {{date}}",
+      "form": {
+        "deadline": "Kamu dapat mengajukan banding sampai {{date}}.",
+        "intro": "Juri peninjau komunitas memeriksa bandingmu. Banding tidak sampai ke staf Oxy.",
+        "more": "Ceritakan lebih banyak kepada peninjau (opsional)",
+        "reason": "Mengapa kamu tidak setuju?",
+        "send": "Kirim banding",
+        "title": "Ajukan banding atas keputusan ini"
+      },
+      "ground": {
+        "illegal": "Konten ilegal",
+        "terms": "Pelanggaran ketentuan"
+      },
+      "how": "Bagaimana diputuskan",
+      "loadFailed": "Keputusan ini tidak dapat dimuat",
+      "noEnd": "Tidak ada tanggal berakhir.",
+      "notAppealable": "Keputusan ini tidak dapat diajukan banding di sini",
+      "notFound": "Keputusan tidak ditemukan",
+      "notFoundDesc": "Mungkin milik akun lain. Masuk dengan akun yang bersangkutan.",
+      "openLink": "Buka",
+      "otherWays": "Cara lain untuk menggugatnya",
+      "reason": {
+        "context_missing": "Konteks hilang",
+        "exception_applies": "Ada pengecualian yang berlaku",
+        "finding_incorrect": "Temuannya tidak benar",
+        "not_responsible": "Saya tidak bertanggung jawab atas ini",
+        "policy_misapplied": "Aturan diterapkan secara keliru",
+        "procedural_error": "Ada kesalahan prosedur"
+      },
+      "redressOnly": "Diperintahkan oleh {{authority}}. Perintah otoritas publik tidak ditinjau oleh juri komunitas, jadi kamu tidak dapat mengajukan banding di sini.",
+      "redressOnlyState": "Diperintahkan oleh {{authority}} ({{state}}). Perintah otoritas publik tidak ditinjau oleh juri komunitas, jadi kamu tidak dapat mengajukan banding di sini.",
+      "redressTitle": "Ke mana mencari upaya hukum",
+      "redressWhere": "Untuk menggugatnya, cari upaya hukum di hadapan otoritas itu atau pengadilan. Pilihannya tercantum di bawah.",
+      "reference": "Referensi {{reference}}",
+      "restriction": {
+        "account_limited": "Akun dibatasi",
+        "account_suspended": "Akun ditangguhkan",
+        "account_terminated": "Akun ditutup",
+        "content_demoted": "Konten lebih jarang ditampilkan",
+        "content_disabled": "Konten dinonaktifkan",
+        "content_geo_restricted": "Konten disembunyikan di beberapa negara",
+        "content_removed": "Konten dihapus",
+        "other": "Pembatasan"
+      },
+      "scope": {
+        "countries": "Di {{countries}}",
+        "worldwide": "Di mana saja"
+      },
+      "scopeTitle": "Di mana dan berapa lama",
+      "sent": "Banding terkirim",
+      "signInRequired": "Masuk untuk melihat keputusan ini",
+      "signInRequiredDesc": "Keputusan tentang kontenmu hanya ditampilkan kepada orang yang bersangkutan.",
+      "since": "Sejak {{date}}",
+      "status": {
+        "inconclusive": "Diputuskan: tidak ada hasil yang jelas",
+        "open": "Terbuka: peninjau komunitas sedang memeriksanya",
+        "overturned": "Diputuskan: pembatasan dibatalkan",
+        "upheld": "Diputuskan: pembatasan dipertahankan"
+      },
+      "statusTitle": "Bandingmu",
+      "theAuthority": "otoritas yang menerbitkannya",
+      "timeline": {
+        "appealOpened": "Banding diajukan",
+        "counterNoticeFiled": "Kontra-pemberitahuan diajukan",
+        "inconclusive": "Banding diputuskan: tidak ada hasil yang jelas",
+        "lifted": "Pembatasan dicabut",
+        "noticeReleased": "Pemberitahuan ini telah disampaikan kepadamu",
+        "overturned": "Banding diputuskan: pembatasan dibatalkan",
+        "reinstated": "Konten dipulihkan",
+        "restricted": "Dibatasi",
+        "scheduled": "Dijadwalkan kembali pada {{date}}",
+        "suitFiled": "Pembuat klaim mengajukan gugatan: konten tetap dihapus",
+        "upheld": "Banding diputuskan: pembatasan dipertahankan"
+      },
+      "timelineTitle": "Apa yang terjadi",
+      "title": "Keputusan moderasi",
+      "until": "Sampai {{date}}.",
+      "why": "Mengapa"
+    }
   },
   "feed": {
     "caughtUp": "Kamu sudah melihat semuanya.",
@@ -2664,13 +2823,18 @@
       "misinformation": "Misinformasi",
       "explicit_content": "Konten eksplisit",
       "child_safety": "Keselamatan anak",
-      "other": "Lainnya"
+      "other": "Lainnya",
+      "copyright": "Hak cipta"
     },
     "title": {
       "account": "Laporkan akun",
       "topic": "Laporkan topik",
       "listing": "Laporkan lowongan",
       "story": "Laporkan cerita"
+    },
+    "copyright": {
+      "explanation": "Klaim hak cipta tidak ditinjau oleh komunitas. Ajukan pemberitahuan lewat formulir hak cipta Oxy, yang menanganinya sesuai hukum.",
+      "open": "Buka formulir hak cipta"
     }
   },
   "widgets": {
@@ -2688,52 +2852,15 @@
     "rateLimited": "Terlalu banyak permintaan terjemahan. Mohon tunggu."
   },
   "channels": {
-    "create": "Buat kanal",
-    "createFailed": "Gagal membuat kanal",
-    "createSubtitle": "Kanal memposting atas namanya sendiri. Orang mengikutinya tanpa mengikutimu.",
-    "createTitle": "Buat kanal",
-    "created": "Kanal dibuat",
     "creating": "Membuat…",
     "handleInvalid": "3–30 karakter: huruf kecil, angka, _ atau -",
-    "handleLabel": "Handel kanal",
     "handlePlaceholder": "handel",
-    "none": "Kamu belum mengelola kanal apa pun.",
-    "title": "Kanal",
-    "titleLabel": "Nama kanal",
-    "yours": "Kanalmu",
     "badge": {
       "a11yLabel": "Akun ini adalah kanal"
     },
-    "signInRequired": "Masuk untuk mengelola kanalmu",
-    "signInRequiredDesc": "Kanal adalah akun yang diikuti orang tanpa harus mengikuti orang-orang yang menulis untuknya.",
     "compose": {
       "repostUnconfirmed": "Diterbitkan di kanal. Periksa profilmu untuk melihat apakah sudah diposting ulang.",
       "scheduledNoRepost": "Dijadwalkan. Posting ulang ke profilmu sendiri setelah terbit."
-    },
-    "settings": {
-      "title": "Pengaturan kanal",
-      "operatorOnly": "Hanya operator yang bisa mengelola kanal ini",
-      "saveFailed": "Gagal memperbarui kanal",
-      "byline": "Baris penulis",
-      "signPosts": "Sebutkan nama penulis",
-      "signPostsFooter": "Kanal menandatangani postingannya sendiri. Saat opsi ini aktif, orang yang menulisnya disebutkan di sampingnya — saat nonaktif, namanya tidak pernah keluar dari server sama sekali.",
-      "delete": "Hapus kanal ini",
-      "deleteFooter": "Menghapus kanal akan memusnahkan semua yang pernah diterbitkannya. Tidak ada pembatalan, dan tidak ada yang bisa mengembalikan postingan setelah hilang.",
-      "deleteConfirmTitle": "Hapus {{name}}?",
-      "deleteConfirmPosts_one": "Ini memusnahkan {{count}} postingan yang diterbitkan kanal ini, beserta semua suka dan simpanan di dalamnya.",
-      "deleteConfirmPosts_other": "Ini memusnahkan {{count}} postingan yang diterbitkan kanal ini, beserta semua suka dan simpanan di dalamnya.",
-      "deleteConfirmEmpty": "Kanal ini belum menerbitkan apa pun, jadi tidak ada postingan yang dimusnahkan.",
-      "deleteConfirmReposts_one": "{{count}} posting ulang dari postingan itu oleh orang lain juga ikut terhapus.",
-      "deleteConfirmReposts_other": "{{count}} posting ulang dari postingan itu oleh orang lain juga ikut terhapus.",
-      "deleteConfirmFediverse": "Setiap server yang menerima salinannya diminta menghapusnya. Kami mengirim permintaan itu; kami tidak bisa memaksa mereka memenuhinya.",
-      "deleteConfirmAccount": "Akun kanal diarsipkan di akhir, jadi tidak ada lagi yang bisa mengikutinya atau menerbitkan atas namanya.",
-      "deleteConfirmAction_one": "Hapus {{count}} postingan",
-      "deleteConfirmAction_other": "Hapus {{count}} postingan",
-      "deleteConfirmActionEmpty": "Hapus kanal ini",
-      "deleted": "Kanal dihapus"
-    },
-    "insights": {
-      "operatorOnly": "Hanya operator yang bisa melihat wawasan kanal ini"
     },
     "writers": {
       "caption": "Orang-orang yang namanya dicantumkan publikasi ini di postingannya.",
@@ -2759,8 +2886,7 @@
       "back": "Kembali",
       "done": "Mengerti",
       "cancel": "Batal"
-    },
-    "mentionChannels": "Kanal Mention"
+    }
   },
   "labelers": {
     "by": "oleh",
@@ -3288,6 +3414,8 @@
     "addThought": "Tambahkan pemikiran…",
     "unavailable": "Video tidak tersedia",
     "shared_a_post": "membagikan sebuah postingan",
+    "download": "Unduh",
+    "downloadFailed": "Video ini tidak dapat diunduh.",
     "link_copied": "Tautan disalin",
     "sharing_not_available": "Berbagi tidak tersedia",
     "share_failed": "Gagal membagikan postingan",
@@ -4810,7 +4938,7 @@
       "minutes": "{{count}} mnt",
       "hours": "{{count}} j",
       "license": "Lisensi: {{name}}",
-      "source": "Berkas asli",
+      "source": "Sumber",
       "directedBy": "Disutradarai oleh {{name}}",
       "blocked": "Film ini tidak tersedia di negaramu",
       "missing": "Film tidak tersedia",
@@ -5083,5 +5211,16 @@
   "getTheApp": {
     "scan": "Pindai untuk mendapatkan aplikasinya",
     "title": "Dapatkan aplikasinya"
+  },
+  "time": {
+    "ago": {
+      "now": "sekarang",
+      "seconds": "{{count}} dtk",
+      "minutes": "{{count}} mnt",
+      "hours": "{{count}} j",
+      "days": "{{count}} h",
+      "months_one": "{{count}} bln",
+      "months_other": "{{count}} bln"
+    }
   }
 }

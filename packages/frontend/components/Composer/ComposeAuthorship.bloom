@@ -33,12 +33,13 @@ public struct ComposeAccount: Equatable, Identifiable {
   public var owner: Bool = false
 }
 
-/// The accounts of Oxy's graph the author may publish as (`accounts.list()`, less the author and communities).
+/// The accounts of Oxy's graph the author may publish as (`accounts.list()`, less the author, communities and channels: channels
+/// moved to Allo).
 public func composeAccounts(_ payload: JSONValue?, me: String) -> [ComposeAccount] {
   (payload?["accounts"]?.array ?? []).compactMap { node in
     guard let id = node["accountId"]?.string, id != me else { return none }
     let kind = node["kind"]?.string ?? ""
-    if kind == "community" { return none }
+    if kind == "community" || kind == "channel" { return none }
     let row = node["account"] ?? JSONValue.null
     let handle = row["username"]?.string ?? ""
     let name = (row["name"]?["displayName"]?.string ?? "").trimmed()
@@ -206,7 +207,7 @@ struct ComposePublishAsSheet: View {
       loading: loading,
       empty: String(
         localized: "compose.publishAs.empty",
-        defaultValue: "You do not operate any other account yet. A channel is one people follow without following the people who write for it.",
+        defaultValue: "You do not operate any other account yet.",
       ),
       onSelect: { id in onSelect(accounts.first(where: { $0.id == id })) },
       onClose: onClose,

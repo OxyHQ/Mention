@@ -1,8 +1,7 @@
-// A member-operated account's settings (`OperatedAccountSettingsScreen.tsx`, `ChannelBylineSettings.bloom`, `useOperatedAccountArchive.ts`): a channel at
-// `/c/<handle>/settings`. Everything an Oxy account has (its picture, name, description, categories, members, archive) is Oxy's own `AccountSettings`,
-// embedded (oxy services' Bloom screen); Oxy alone decides who may change what. Mention adds what is Mention's: the channel's storefront, its
-// profile layout, its byline, and the posts a channel takes with it when it is deleted. It refuses early, rather than showing a form whose every write 403s: the account list
-// already says whether the reader operates this account.
+// A member-operated account's settings (`OperatedAccountSettingsScreen.tsx`, `useOperatedAccountArchive.ts`): a community at
+// `/@<handle>/settings`. Everything an Oxy account has (its picture, name, description, categories, members, archive) is Oxy's own `AccountSettings`,
+// embedded (oxy services' Bloom screen); Oxy alone decides who may change what. Mention adds what is Mention's: the storefront. It refuses early,
+// rather than showing a form whose every write 403s: the account list already says whether the reader operates this account.
 
 import Core
 import Home
@@ -17,159 +16,12 @@ import Settings
 import SettingsAPI
 import SettingsDialog
 
-/// A channel's byline (`ChannelBylineSettings`): whether a post names the person who wrote it, the one channel setting Oxy has no concept of, saved
-/// through the account's settings document. Drawn inside Oxy's `AccountSettings` as one of its sections.
-struct ChannelBylineSettings: View {
-  let accountId: String
-  private let session = MentionSession.shared
-  @State private var signPosts: Bool? = none
-  @State private var saving = false
-
-  func load() async {
-    let request = channelSettingsReadRequest(accountId)
-    guard let response = try? await session.client(language: "").send(request.method, request.path) else { return }
-    signPosts = channelSignPosts(try? response.json(), fallback: false)
-  }
-
-  /// The server answers with what it applied, written straight into the switch (a refetch would repaint the screen for one Boolean); a failure says so.
-  func save(_ value: Bool) {
-    let request = channelSignPostsRequest(accountId, value)
-    saving = true
-    Task {
-      do {
-        let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
-        signPosts = channelSignPosts(try? response.json(), fallback: value)
-      } catch {
-        toast(String(localized: "channels.settings.saveFailed", defaultValue: "Failed to update the channel"), type: "error")
-      }
-      saving = false
-    }
-  }
-
-  var body: some View {
-    GroupedSection {
-      GroupedSectionItem(String(localized: "channels.settings.signPosts", defaultValue: "Name the writer"))
-      .leadingView(Icon(.user).size(.md).foregroundStyle(.muted))
-      .wrapControl()
-      .trailing(
-        Toggle(Binding(get: signPosts == true, set: { value in save(value) }))
-          .label(String(localized: "channels.settings.signPosts", defaultValue: "Name the writer"))
-          .disabled(signPosts == none || saving),
-      )
-    }
-    .title(String(localized: "channels.settings.byline", defaultValue: "Byline"))
-    .caption(String(localized: "channels.settings.signPostsFooter"))
-    .task(id: accountId) { await load() }
-  }
-}
-
-/// A channel's profile layout (`ProfileLayoutRow`): how its page at `/@<handle>` looks, a publication unless its operators chose the
-/// standard page; read from and saved to the channel's settings document, the answer written straight into the select.
-struct ChannelProfileLayoutSettings: View {
-  let accountId: String
-  private let session = MentionSession.shared
-  @State private var layout: String? = none
-  @State private var read = false
-  @State private var saving = false
-
-  func load() async {
-    let request = channelSettingsReadRequest(accountId)
-    guard let response = try? await session.client(language: "").send(request.method, request.path) else { return }
-    layout = operatedProfileLayout(try? response.json())
-    read = true
-  }
-
-  /// The layout before put back here and on the channel's page (none: its default).
-  func restore(_ value: String?) {
-    layout = value
-    ProfileStore.shared.paint(layout: value, for: accountId)
-  }
-
-  /// `value` drawn here and on the channel's page (`ProfileStore`).
-  func show(_ value: String) { restore(value) }
-
-  /// The layout the server keeps once `value` is saved.
-  @MainActor
-  func send(_ value: String) async throws -> String {
-    let request = operatedProfileLayoutRequest(accountId, value)
-    let response = try await session.client(language: "").send(request.method, request.path, json: request.body)
-    return operatedProfileLayout(try? response.json()) ?? value
-  }
-
-  /// The choice through Bloom's `Mutation`: drawn here and on the channel's page at once, the layout the server answers in its
-  /// place, and the one before put back everywhere with a toast when the save is refused.
-  func save(_ value: String) {
-    let previous = layout
-    let call = Mutation(
-      key: ["operated-profile-layout"],
-      failure: String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."),
-      optimistic: { _, chosen in show(chosen) },
-      reconcile: { _, saved, _ in show(saved) },
-      rollback: { _, _, _ in restore(previous) },
-    ) { (chosen: String) in try await send(chosen) }
-    saving = true
-    Task {
-      _ = await call.run(value)
-      saving = false
-    }
-  }
-
-  var body: some View {
-    GroupedSection {
-      ProfileLayoutRow(
-        selected: profileLayout(kind: "channel", isFederated: false, stored: layout),
-        disabled: !read || saving,
-        onChange: { value in save(value) },
-      )
-    }
-    .task(id: accountId) { await load() }
-  }
-}
-
-/// A channel's deletion, confirmed COUNTED (`confirmChannelDeletion`): the body says how many posts go, the button repeats it, and the rest names what a
-/// person could otherwise be surprised by. The preview is read here, its only reader.
-func confirmChannelDeletion(_ accountId: String, name: String) async throws -> Bool {
-  let request = channelDeletionPreviewRequest(accountId)
-  let response = try await MentionSession.shared.client(language: "").send(request.method, request.path)
-  let counts = channelDeletionCounts(try? response.json())
-  var sentences: [String] = []
-  if counts.posts > 0 {
-    sentences.append(String(localized: "channels.settings.deleteConfirmPosts", count: counts.posts))
-  } else {
-    sentences.append(String(localized: "channels.settings.deleteConfirmEmpty"))
-  }
-  if counts.boostsByOthers > 0 {
-    sentences.append(String(localized: "channels.settings.deleteConfirmReposts", count: counts.boostsByOthers))
-  }
-  sentences.append(String(localized: "channels.settings.deleteConfirmFediverse"))
-  sentences.append(String(localized: "channels.settings.deleteConfirmAccount"))
-  return await confirm(
-    title: String(localized: "channels.settings.deleteConfirmTitle", args: ["name": name]),
-    message: sentences.joined(separator: " "),
-    confirmLabel: counts.posts > 0
-      ? String(localized: "channels.settings.deleteConfirmAction", count: counts.posts)
-      : String(localized: "channels.settings.deleteConfirmActionEmpty"),
-    cancelLabel: String.common(.cancel),
-    destructive: true,
-  )
-}
-
 /// What ending a member-operated account means in Mention (`useOperatedAccountArchive`), handed to Oxy's `AccountSettings`, which owns the row, the
-/// archive and who may. A community is Oxy's archive alone; a channel takes its published posts with it, deleted before the archive (Mention's
-/// cascade resolves the channel through the account reads an archive ends), a failure there stopping the archive.
-func operatedAccountArchive(_ kind: String) -> AccountArchiveOptions {
+/// archive and who may: Oxy's archive alone.
+func operatedAccountArchive() -> AccountArchiveOptions {
   var options = AccountArchiveOptions()
   // Home rather than back: back is the account's own page, which no longer resolves.
   options.onArchived = { _ in replace(Route.home) }
-  if kind != "channel" { return options }
-  options.title = String(localized: "channels.settings.delete", defaultValue: "Delete this channel")
-  options.footer = String(localized: "channels.settings.deleteFooter")
-  options.successMessage = String(localized: "channels.settings.deleted", defaultValue: "Channel deleted")
-  options.confirm = { node in try await confirmChannelDeletion(node.accountId, name: managedAccountName(node)) }
-  options.beforeArchive = { node in
-    let request = channelDeleteContentRequest(node.accountId)
-    _ = try await MentionSession.shared.client(language: "").send(request.method, request.path)
-  }
   return options
 }
 
@@ -177,15 +29,15 @@ func operatedAccountArchive(_ kind: String) -> AccountArchiveOptions {
 /// is read, the sign-in prompt signed out); signed in, the form's skeleton while the account list is read, an account the reader does not
 /// operate the operator-only answer, else Oxy's settings with Mention's sections.
 public struct OperatedAccountSettingsScreen: View {
-  /// `channel` (or `community`).
+  /// `community`.
   let kind: String
   let handle: String
 
   var body: some View {
     SessionGate(
-      title: operatedSettingsTitle(kind),
-      label: kind == "channel" ? String(localized: "channels.signInRequired") : String(localized: "communities.signInRequired"),
-      description: kind == "channel" ? String(localized: "channels.signInRequiredDesc") : String(localized: "communities.signInRequiredDesc"),
+      title: operatedSettingsTitle(),
+      label: String(localized: "communities.signInRequired"),
+      description: String(localized: "communities.signInRequiredDesc"),
       illustration: PeopleIllustration(size: EMPTY_STATE_ART),
     ) {
       OperatedAccountSettingsContent(kind: kind, handle: handle)
@@ -193,11 +45,9 @@ public struct OperatedAccountSettingsScreen: View {
   }
 }
 
-/// The settings page's title by kind.
-func operatedSettingsTitle(_ kind: String) -> String {
-  kind == "channel"
-    ? String(localized: "channels.settings.title", defaultValue: "Channel settings")
-    : String(localized: "communities.settings.title", defaultValue: "Community settings")
+/// The settings page's title.
+func operatedSettingsTitle() -> String {
+  String(localized: "communities.settings.title", defaultValue: "Community settings")
 }
 
 /// The signed-in settings of the account `handle` names.
@@ -217,18 +67,12 @@ struct OperatedAccountSettingsContent: View {
   func content() -> View {
     if let list = accounts {
       if let node = operatedAccount(list, kind: kind, handle: handle) {
-        AccountSettings(account: session.account, accountId: node.accountId, archiveOptions: operatedAccountArchive(kind)) {
+        AccountSettings(account: session.account, accountId: node.accountId, archiveOptions: operatedAccountArchive()) {
           StorefrontSettings(accountId: node.accountId)
-          if kind == "channel" {
-            ChannelProfileLayoutSettings(accountId: node.accountId)
-            ChannelBylineSettings(accountId: node.accountId)
-          }
         }
         .padding(.lg)
       } else {
-        EmptyState(
-          kind == "channel" ? String(localized: "channels.settings.operatorOnly") : String(localized: "communities.settings.operatorOnly"),
-        )
+        EmptyState(String(localized: "communities.settings.operatorOnly"))
         .illustration(PrivacyIllustration(size: EMPTY_STATE_ART))
       }
     } else {
@@ -240,7 +84,7 @@ struct OperatedAccountSettingsContent: View {
     ScrollView {
       content().frame(width: .full)
     }
-    .topToolbar(TopToolbar(operatedSettingsTitle(kind)).presentation(.floating).inPage())
+    .topToolbar(TopToolbar(operatedSettingsTitle()).presentation(.floating).inPage())
     .task(id: "\(session.accountId ?? "")|\(handle)") { await load() }
   }
 }

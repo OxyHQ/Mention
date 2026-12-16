@@ -385,6 +385,11 @@ const DEFINITIONS = {
     help: 'Oxy account-event tokens that failed verification, by intake path',
     labelNames: ['source'],
   },
+  moderation_directive_total: {
+    kind: 'counter',
+    help: "Oxy moderation directives Mention handled, by action and outcome ('failed': it will be read again; 'unacknowledged': applied, Oxy has not accepted the ack yet)",
+    labelNames: ['action', 'outcome'],
+  },
   oxy_account_event_webhook_total: {
     kind: 'counter',
     help: 'Oxy account-event webhook deliveries, by outcome',
@@ -555,6 +560,11 @@ const DEFINITIONS = {
     kind: 'counter',
     help: "Content referred to Oxy's claim review, by reason",
     labelNames: ['reason'],
+  },
+  moderation_statement_delivery_total: {
+    kind: 'counter',
+    help: 'Statements of reasons handed to Oxy: created, replayed, or refused for good',
+    labelNames: ['result'],
   },
   crowdsource_enforcement_total: {
     kind: 'counter',

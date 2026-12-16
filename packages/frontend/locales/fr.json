@@ -404,6 +404,19 @@
       "a11y": "Effacer tout le contenu"
     },
     "languages": {
+      "changeMain": "Changer la langue principale",
+      "addVersion": "Ajouter une version",
+      "addVersionHint": "Écris une autre version. L’original restera en {{language}}.",
+      "editing": "Choisis la version à modifier",
+      "alternative": "Version supplémentaire",
+      "versionChip": "Version · {{language}}",
+      "manage": "Gérer la version en {{language}}",
+      "manageHint": "Change la langue ou supprime cette version.",
+      "keepText": "Conserver le texte original",
+      "swapTitle": "Définir {{language}} comme langue principale ?",
+      "swapHint": "Cette version deviendra l’original. Ce que tu as écrit en {{language}} sera conservé dans une version distincte.",
+      "removeTitle": "Supprimer la version en {{language}} ?",
+      "removeHint": "Seuls le texte et les pièces jointes de cette version seront supprimés.",
       "add": "Ajouter une langue",
       "makeMain": "Définir comme langue principale",
       "missingText": "Écris le post en {{language}}, ou retire cette langue.",
@@ -468,6 +481,7 @@
     "draftWithThread_other": "Fil de discussion ({{count}} posts)",
     "emptyDraft": "Brouillon vide",
     "replyPlaceholder": "Écris ta réponse",
+    "replyTo": "Répondre à @{{author}}",
     "commentPlaceholder": "Ajoute un commentaire…",
     "podcast": {
       "title": "Ajouter un podcast",
@@ -586,8 +600,7 @@
       "none": "Moi-même",
       "noneSubtitle": "Le post part sous ton propre nom, comme d'habitude",
       "current": "Actuel",
-      "empty": "Tu ne gères encore aucun autre compte. Une chaîne est un compte que l'on suit sans suivre les personnes qui écrivent pour elle.",
-      "manage": "Créer ou gérer des chaînes",
+      "empty": "Tu ne gères encore aucun autre compte.",
       "alsoPostToProfile": "Poster aussi sur mon profil",
       "alsoPostToProfileHint": "Reprend le post sur ton propre profil une fois qu'il est publié."
     },
@@ -715,6 +728,11 @@
     "pending": {
       "sending": "Publication…",
       "failed": "Votre post n'a pas été envoyé."
+    },
+    "ethos": {
+      "closedTitle": "Tu ne peux pas publier pour le moment",
+      "closedDesc": "Ton Ethos est inférieur à zéro, la publication est donc fermée pour l'instant. Si tu penses que c'est une erreur, tu peux faire appel.",
+      "appeal": "Faire appel"
     }
   },
   "post": {
@@ -835,7 +853,8 @@
     },
     "share": {
       "sharedPost": "{{who}} a partagé une publication"
-    }
+    },
+    "showMoreReplies": "Afficher plus de réponses"
   },
   "navigation": {
     "menu": "Menu de navigation",
@@ -930,7 +949,16 @@
     "deleted": "Notification supprimée",
     "settings": "Réglages de notification",
     "signInRequired": "Connecte-toi pour voir tes notifications",
-    "signInRequiredDesc": "Les mentions, abonnements, j'aime et plus encore apparaîtront ici une fois connecté."
+    "signInRequiredDesc": "Les mentions, abonnements, j'aime et plus encore apparaîtront ici une fois connecté.",
+    "moderation": {
+      "decided_inconclusive": "Votre appel a été tranché sans résultat clair",
+      "decided_overturned": "Votre appel a abouti : la restriction de votre contenu a été annulée",
+      "decided_upheld": "Votre appel a été tranché : la restriction de votre contenu est maintenue",
+      "lifted": "La restriction de votre contenu a été levée",
+      "restricted": "Votre contenu a été restreint",
+      "title": "Modération",
+      "updated": "Une décision de modération concernant votre contenu a évolué"
+    }
   },
   "collab": {
     "inviteCollaborators": "Inviter des collaborateurs",
@@ -1679,6 +1707,9 @@
     },
     "uploadHeader": "Envoyer une image de bannière",
     "uploadHeaderHint": "Recommandé : 1500 x 500 px",
+    "profileHeaderThemeHint": "Choisissez la bannière que les gens voient en mode clair et en mode sombre.",
+    "uploadHeaderDark": "Envoyer une image de bannière pour le mode sombre",
+    "uploadHeaderDarkHint": "Le mode sombre affiche votre bannière claire tant que vous n'en ajoutez pas une.",
     "preferences": {
       "title": "Préférences"
     },
@@ -1726,6 +1757,8 @@
       "ai": "IA"
     },
     "create": {
+      "hostOnly": "Hôte uniquement",
+      "noTopic": "Aucun sujet",
       "scheduleMissing": "Saisissez une heure de début pour programmer le salon.",
       "startFailed": "Salon créé, mais impossible de le démarrer",
       "schedule": "Programmer (facultatif)",
@@ -1840,6 +1873,8 @@
     "listeningWithHost_many": "{{count}} à l'écoute · {{host}}",
     "listeningWithHost_other": "{{count}} à l'écoute · {{host}}",
     "list": {
+      "hostTitle": "Lancez une conversation",
+      "hostHint": "Choisissez un format pour passer en direct ou programmer un salon pour plus tard.",
       "create": "Créer",
       "empty": "Aucun salon disponible",
       "emptyDescription": "Crée un salon pour lancer une conversation audio en direct ou programme-la pour plus tard",
@@ -1853,7 +1888,8 @@
     "copied": "Copié",
     "legal": {
       "terms": "Conditions d’utilisation",
-      "privacy": "Politique de confidentialité"
+      "privacy": "Politique de confidentialité",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "Réessayer",
     "loadMore": "Charger plus",
@@ -2007,7 +2043,6 @@
     "explore": "Explorer",
     "notifications": "Activité",
     "liveRooms": "Salons en direct",
-    "channels": "Chaînes",
     "saved": "Enregistrés",
     "feeds": "Fils",
     "lists": "Listes",
@@ -2226,10 +2261,6 @@
         "subtitle": "Ce fil est personnalisé pour ton compte."
       }
     },
-    "discoverNew": {
-      "title": "Découvre de nouveaux fils"
-    },
-    "searchPlaceholder": "Rechercher des fils",
     "yourFeeds": {
       "title": "Tes fils"
     },
@@ -2542,7 +2573,135 @@
     "show": "Afficher",
     "warn": "Avertir",
     "blur": "Flouter",
-    "hide": "Masquer"
+    "hide": "Masquer",
+    "appeal": {
+      "counter": {
+        "address": "Adresse postale",
+        "claim": "Réclamation {{reference}}",
+        "description": "Ce qui a été retiré",
+        "email": "E-mail",
+        "error": {
+          "description": "Décrivez-le en au moins 10 caractères.",
+          "email": "Saisissez une adresse e-mail valide.",
+          "explanation": "Expliquez-le en au moins 20 caractères.",
+          "generic": "Votre contre-notification n'a pas pu être déposée. Réessayez.",
+          "invalid": "Certains champs demandent un nouvel examen.",
+          "phone": "Saisissez un numéro avec seulement des chiffres, des espaces et + ( ) . -",
+          "required": "Remplissez ce champ.",
+          "statement": "Confirmez cette déclaration pour continuer."
+        },
+        "explanation": "Pourquoi pensez-vous qu'il s'agissait d'une erreur ?",
+        "intro": "Ceci a été retiré après une réclamation pour atteinte au droit d'auteur (17 U.S.C. § 512). Si vous pensez que c'est une erreur ou une mauvaise identification, vous pouvez déposer une contre-notification.",
+        "location": "Où cela apparaissait (un lien, ou l'endroit dans l'app)",
+        "name": "Votre nom",
+        "phone": "Téléphone",
+        "scheduled": "Il doit être rétabli le {{date}}.",
+        "send": "Déposer la contre-notification",
+        "sent": "Contre-notification déposée",
+        "signature": "Signature : votre nom légal complet",
+        "state": {
+          "filed": "Votre contre-notification a été déposée et envoyée à la personne qui a fait la réclamation.",
+          "reinstated": "Le contenu a été rétabli.",
+          "suit": "La personne à l'origine de la réclamation a engagé une action en justice, le contenu reste donc retiré."
+        },
+        "statusTitle": "Votre contre-notification",
+        "timing": "Le contenu doit être rétabli 10 à 14 jours ouvrables après votre dépôt, sauf si la personne à l'origine de la réclamation engage une action en justice.",
+        "title": "Déposer une contre-notification"
+      },
+      "decision": {
+        "authority": "Ordonné par une autorité publique",
+        "automated": "Décidé automatiquement",
+        "jury": "Décidé par un jury de relecteurs de la communauté",
+        "staff": "Décidé par un membre de l'équipe"
+      },
+      "decisionAutomated": "Un système automatisé a pris cette décision.",
+      "detectionAutomated": "Un système automatisé a trouvé ce contenu.",
+      "error": {
+        "closed": "Le délai pour faire appel de cette décision est dépassé.",
+        "exists": "Vous avez déjà fait appel de cette décision.",
+        "generic": "Votre appel n'a pas pu être envoyé. Réessayez.",
+        "notAppealable": "Cette décision ne peut pas faire l'objet d'un appel ici.",
+        "unavailable": "Le service du jury est injoignable. Rien n'a été envoyé : réessayez dans un instant."
+      },
+      "filedOn": "Déposé le {{date}}",
+      "form": {
+        "deadline": "Vous pouvez faire appel jusqu'au {{date}}.",
+        "intro": "Un jury de relecteurs de la communauté examine votre appel. Il ne va pas au personnel d'Oxy.",
+        "more": "Dites-en plus aux relecteurs (facultatif)",
+        "reason": "Pourquoi n'êtes-vous pas d'accord ?",
+        "send": "Envoyer l'appel",
+        "title": "Faire appel de cette décision"
+      },
+      "ground": {
+        "illegal": "Contenu illicite",
+        "terms": "Non-respect des conditions"
+      },
+      "how": "Comment cela a été décidé",
+      "loadFailed": "Impossible de charger cette décision",
+      "noEnd": "Elle n'a pas de date de fin.",
+      "notAppealable": "Cette décision ne peut pas faire l'objet d'un appel ici",
+      "notFound": "Décision introuvable",
+      "notFoundDesc": "Elle appartient peut-être à un autre compte. Connectez-vous avec le compte concerné.",
+      "openLink": "Ouvrir",
+      "otherWays": "Autres moyens de la contester",
+      "reason": {
+        "context_missing": "Il manque du contexte",
+        "exception_applies": "Une exception s'applique",
+        "finding_incorrect": "La conclusion est incorrecte",
+        "not_responsible": "Je n'en suis pas responsable",
+        "policy_misapplied": "Les règles ont été mal appliquées",
+        "procedural_error": "Il y a eu une erreur de procédure"
+      },
+      "redressOnly": "Ordonné par {{authority}}. L'ordre d'une autorité publique n'est pas examiné par le jury de la communauté : vous ne pouvez pas faire appel ici.",
+      "redressOnlyState": "Ordonné par {{authority}} ({{state}}). L'ordre d'une autorité publique n'est pas examiné par le jury de la communauté : vous ne pouvez pas faire appel ici.",
+      "redressTitle": "Où former un recours",
+      "redressWhere": "Pour la contester, formez un recours devant cette autorité ou devant un tribunal. Les options sont listées ci-dessous.",
+      "reference": "Référence {{reference}}",
+      "restriction": {
+        "account_limited": "Compte limité",
+        "account_suspended": "Compte suspendu",
+        "account_terminated": "Compte fermé",
+        "content_demoted": "Contenu montré moins souvent",
+        "content_disabled": "Contenu désactivé",
+        "content_geo_restricted": "Contenu masqué dans certains pays",
+        "content_removed": "Contenu retiré",
+        "other": "Restriction"
+      },
+      "scope": {
+        "countries": "Dans {{countries}}",
+        "worldwide": "Partout"
+      },
+      "scopeTitle": "Où et pour combien de temps",
+      "sent": "Appel envoyé",
+      "signInRequired": "Connectez-vous pour voir cette décision",
+      "signInRequiredDesc": "Une décision concernant votre contenu n'est montrée qu'à la personne concernée.",
+      "since": "Depuis le {{date}}",
+      "status": {
+        "inconclusive": "Décidé : pas de résultat clair",
+        "open": "Ouvert : les relecteurs de la communauté l'examinent",
+        "overturned": "Décidé : la restriction a été annulée",
+        "upheld": "Décidé : la restriction est maintenue"
+      },
+      "statusTitle": "Votre appel",
+      "theAuthority": "l'autorité qui l'a émis",
+      "timeline": {
+        "appealOpened": "Appel déposé",
+        "counterNoticeFiled": "Contre-notification déposée",
+        "inconclusive": "Appel tranché : pas de résultat clair",
+        "lifted": "Restriction levée",
+        "noticeReleased": "Cet avis vous a été remis",
+        "overturned": "Appel tranché : la restriction a été annulée",
+        "reinstated": "Contenu rétabli",
+        "restricted": "Restreint",
+        "scheduled": "Il doit être rétabli le {{date}}",
+        "suitFiled": "La personne à l'origine de la réclamation a engagé une action en justice : le contenu reste retiré",
+        "upheld": "Appel tranché : la restriction est maintenue"
+      },
+      "timelineTitle": "Ce qui s'est passé",
+      "title": "Décision de modération",
+      "until": "Jusqu'au {{date}}.",
+      "why": "Pourquoi"
+    }
   },
   "feed": {
     "caughtUp": "Vous êtes à jour.",
@@ -2700,13 +2859,18 @@
       "misinformation": "Désinformation",
       "explicit_content": "Contenu explicite",
       "child_safety": "Protection de l’enfance",
-      "other": "Autre"
+      "other": "Autre",
+      "copyright": "Droit d'auteur"
     },
     "title": {
       "account": "Signaler le compte",
       "topic": "Signaler le sujet",
       "listing": "Signaler l'offre",
       "story": "Signaler la story"
+    },
+    "copyright": {
+      "explanation": "Les réclamations pour droit d'auteur ne sont pas examinées par la communauté. Déposez un avis sur le formulaire droit d'auteur d'Oxy, qui le traite selon la loi.",
+      "open": "Ouvrir le formulaire droit d'auteur"
     }
   },
   "widgets": {
@@ -2724,55 +2888,15 @@
     "rateLimited": "Trop de demandes de traduction. Patiente un instant."
   },
   "channels": {
-    "create": "Créer une chaîne",
-    "createFailed": "Impossible de créer la chaîne",
-    "createSubtitle": "Une chaîne publie sous son propre nom. On la suit sans te suivre toi.",
-    "createTitle": "Créer une chaîne",
-    "created": "Chaîne créée",
     "creating": "Création…",
     "handleInvalid": "3 à 30 caractères : lettres minuscules, chiffres, _ ou -",
-    "handleLabel": "Identifiant de la chaîne",
     "handlePlaceholder": "identifiant",
-    "none": "Tu ne gères encore aucune chaîne.",
-    "title": "Chaînes",
-    "titleLabel": "Nom de la chaîne",
-    "yours": "Tes chaînes",
     "badge": {
       "a11yLabel": "Ce compte est une chaîne"
     },
-    "signInRequired": "Connecte-toi pour gérer tes chaînes",
-    "signInRequiredDesc": "Une chaîne est un compte que l'on suit sans suivre les personnes qui écrivent pour elle.",
     "compose": {
       "repostUnconfirmed": "Publié sur la chaîne. Vérifie ton profil pour voir si le post y a été partagé.",
       "scheduledNoRepost": "Programmé. Reprends-le sur ton propre profil une fois qu'il sera parti."
-    },
-    "settings": {
-      "title": "Réglages de la chaîne",
-      "operatorOnly": "Seul un opérateur peut gérer cette chaîne",
-      "saveFailed": "Impossible de mettre à jour la chaîne",
-      "byline": "Signature",
-      "signPosts": "Nommer l'auteur",
-      "signPostsFooter": "La chaîne signe ses propres posts. Activé, la personne qui a écrit un post est nommée à côté ; désactivé, son nom ne quitte jamais le serveur.",
-      "delete": "Supprimer cette chaîne",
-      "deleteFooter": "Supprimer une chaîne détruit tout ce qu'elle a publié. Il n'y a pas de retour en arrière, et rien ne ramène un post une fois qu'il a disparu.",
-      "deleteConfirmTitle": "Supprimer {{name}} ?",
-      "deleteConfirmPosts_one": "Cela détruit {{count}} post publié par cette chaîne, ainsi que tous les j'aime et enregistrements dessus.",
-      "deleteConfirmPosts_other": "Cela détruit {{count}} posts publiés par cette chaîne, ainsi que tous les j'aime et enregistrements dessus.",
-      "deleteConfirmEmpty": "Cette chaîne n'a rien publié, il n'y a donc aucun post à détruire.",
-      "deleteConfirmReposts_one": "{{count}} repost de ces posts par quelqu'un d'autre est aussi supprimé.",
-      "deleteConfirmReposts_other": "{{count}} reposts de ces posts par d'autres personnes sont aussi supprimés.",
-      "deleteConfirmFediverse": "Il est demandé à chaque serveur ayant reçu une copie de la supprimer. Nous envoyons cette demande ; nous ne pouvons pas les obliger à l'honorer.",
-      "deleteConfirmAccount": "Le compte de la chaîne est archivé à la fin, si bien que plus personne ne peut s'y abonner ni publier en son nom.",
-      "deleteConfirmAction_one": "Supprimer {{count}} post",
-      "deleteConfirmAction_other": "Supprimer {{count}} posts",
-      "deleteConfirmActionEmpty": "Supprimer cette chaîne",
-      "deleted": "Chaîne supprimée",
-      "deleteConfirmPosts_many": "Cela détruit {{count}} posts publiés par cette chaîne, ainsi que tous les j'aime et enregistrements dessus.",
-      "deleteConfirmReposts_many": "{{count}} reposts de ces posts par d'autres personnes disparaissent également.",
-      "deleteConfirmAction_many": "Supprimer {{count}} posts"
-    },
-    "insights": {
-      "operatorOnly": "Seul un opérateur peut voir les statistiques de cette chaîne"
     },
     "writers": {
       "caption": "Les personnes que cette publication a nommées sur ses posts.",
@@ -2798,8 +2922,7 @@
       "back": "Retour",
       "done": "J'ai compris",
       "cancel": "Annuler"
-    },
-    "mentionChannels": "Chaînes Mention"
+    }
   },
   "labelers": {
     "by": "par",
@@ -3328,6 +3451,8 @@
     "addThought": "Ajouter une idée…",
     "unavailable": "Vidéo indisponible",
     "shared_a_post": "a partagé un post",
+    "download": "Télécharger",
+    "downloadFailed": "Impossible de télécharger cette vidéo.",
     "link_copied": "Lien copié",
     "sharing_not_available": "Partage indisponible",
     "share_failed": "Impossible de partager le post",
@@ -4866,7 +4991,7 @@
       "minutes": "{{count}} min",
       "hours": "{{count}} h",
       "license": "Licence : {{name}}",
-      "source": "Fichier original",
+      "source": "Source",
       "directedBy": "Réalisé par {{name}}",
       "blocked": "Ce film n’est pas disponible dans votre pays",
       "missing": "Film indisponible",
@@ -5140,5 +5265,17 @@
   "getTheApp": {
     "scan": "Scannez pour obtenir l'app",
     "title": "Obtenir l'app"
+  },
+  "time": {
+    "ago": {
+      "now": "à l’instant",
+      "seconds": "{{count}} s",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} j",
+      "months_one": "{{count}} mois",
+      "months_many": "{{count}} mois",
+      "months_other": "{{count}} mois"
+    }
   }
 }

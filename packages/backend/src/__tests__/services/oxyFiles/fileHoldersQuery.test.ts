@@ -74,6 +74,7 @@ const ids = {
   gif: fid('gif'),
   gifPreview: fid('gif-preview'),
   banner: fid('banner'),
+  bannerDark: fid('banner-dark'),
   nobody: fid('nobody'),
   alsoNobody: fid('also-nobody'),
 };
@@ -122,9 +123,11 @@ beforeAll(async () => {
     .returning({ id: gifs.id });
   gifId = gif.id;
 
-  await getDb()
-    .insert(userSettings)
-    .values({ oxyUserId: bannerUser, profileHeaderImage: ids.banner });
+  await getDb().insert(userSettings).values({
+    oxyUserId: bannerUser,
+    profileHeaderImage: ids.banner,
+    profileHeaderImageDark: ids.bannerDark,
+  });
 });
 
 beforeEach(() => {
@@ -154,11 +157,21 @@ describe('POST /webhooks/oxy/files, files.holders_query', () => {
       ids.gif,
       ids.gifPreview,
       ids.banner,
+      ids.bannerDark,
       ids.alsoNobody,
     ];
     const response = await ask(queryBody(asked)).expect(200);
     expect(response.body).toEqual({
-      held: [ids.cached, ids.poster, ids.pending, ids.post, ids.gif, ids.gifPreview, ids.banner],
+      held: [
+        ids.cached,
+        ids.poster,
+        ids.pending,
+        ids.post,
+        ids.gif,
+        ids.gifPreview,
+        ids.banner,
+        ids.bannerDark,
+      ],
     });
   });
 

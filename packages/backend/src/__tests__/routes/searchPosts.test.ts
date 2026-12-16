@@ -334,6 +334,48 @@ describe('GET /search — a cashtag', () => {
 });
 
 describe('GET /search — order and pagination', () => {
+  it('previews a deeper subject match without leaking hidden candidates or changing normal paging', async () => {
+    const now = Date.now();
+    const publish = (text: string, age: number) =>
+      seedPost(scope, {
+        createdAt: new Date(now - age * 1000),
+        content: body(text),
+      });
+    const good = await publish('My Thai food recipe', 100);
+    const hidden = await publish('Italian food recipe', 80);
+    mocks.hiddenIds.add(hidden.id);
+    const muted = await publish('Japanese food recipe pineapple', 70);
+    await mute(VIEWER, { value: 'pineapple', targets: ['content'] });
+    const ids: string[] = [];
+    for (let i = 0; i < 22; i++) ids.push((await publish('Need food and meds ' + i, i + 1)).id);
+    // Other suites share this database. Use an isolated threshold because
+    // the query must be a real topic, not our usual per-suite token.
+    const minLikes = 1234567;
+    await getDb()
+      .update(posts)
+      .set({ statsLikesCount: minLikes })
+      .where(inArray(posts.id, [...ids, good.id, hidden.id, muted.id]));
+    const plain = await search({ query: 'food', minLikes, limit: 5, sort: 'date' });
+    expect(plain.posts.map((post) => post.id)).toEqual(ids.slice(0, 5));
+    const preview = await search({ query: 'food', minLikes, preview: 'true' });
+    expect(preview.posts.map((post) => post.id)).toEqual([good.id]);
+    expect(preview.posts[0].id).toBe(good.id);
+    expect(preview.posts.map((post) => post.id)).not.toContain(hidden.id);
+    expect(preview.posts.map((post) => post.id)).not.toContain(muted.id);
+    expect(preview.hasMore).toBe(false);
+    expect(preview.nextCursor).toBeUndefined();
+    expect(
+      await idsFor({
+        query: 'food',
+        minLikes,
+        preview: 'true',
+        sort: 'date',
+        limit: 5,
+        cursor: plain.nextCursor ?? '',
+      }),
+    ).toEqual(ids.slice(5, 10));
+  });
+
   it('ranks a term-dense post below a newer sparse one', async () => {
     // The whole no-`ts_rank` guarantee in one test. `dense` repeats the term
     // eight times and would win any relevance ordering; `sparse` is newer and
@@ -567,6 +609,37 @@ describe('GET /search — order and pagination', () => {
       if (!body_.hasMore) break;
       cursor = body_.nextCursor;
     }
+    expect(seen).toEqual(expected);
+  });
+
+  it('pages through smaller media windows without dropping boundary posts or ties', async () => {
+    const expected: string[] = [];
+    const now = Date.now();
+    for (const days of [1, 7, 12, 12, 18, 24, 30, 45]) {
+      const row = await seedPost(scope, {
+        createdAt: new Date(now - days * 86_400_000),
+        type: PostType.IMAGE,
+        content: {
+          ...body('mediawindows'),
+          media: [{ id: 'media-' + expected.length, type: 'image' }],
+        },
+      });
+      expected.push(row.id);
+    }
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 4; page++) {
+      const result: SearchBody = await search({
+        query: `${TERM} mediawindows has:media`,
+        limit: 3,
+        sort: 'date',
+        ...(cursor ? { cursor } : {}),
+      });
+      seen.push(...result.posts.map((post) => post.id));
+      if (!result.hasMore) break;
+      cursor = result.nextCursor;
+    }
+    expected.splice(2, 2, ...expected.slice(2, 4).sort().reverse());
     expect(seen).toEqual(expected);
   });
 

@@ -13,8 +13,7 @@ import {
 export const MAX_BOOKMARK_FOLDERS_PER_VIEWER = 200;
 
 export type BookmarkFolderTarget =
-  | { kind: 'postId'; id: string }
-  | { kind: 'bookmarkId'; id: string };
+  { kind: 'postId'; id: string } | { kind: 'bookmarkId'; id: string };
 
 export interface BookmarkFolderUpdateResult {
   id: string;

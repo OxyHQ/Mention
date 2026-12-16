@@ -267,6 +267,12 @@ export const userSettings = pgTable(
     /** An Oxy file id for the profile banner. Mention-owned; emitted as AP `image`. */
     profileHeaderImage: text(),
     /**
+     * An Oxy file id for the banner dark mode shows. NULL means the owner set none,
+     * and every viewer sees `profileHeaderImage` in both schemes. Mention-owned and
+     * never federated: ActivityPub's `image` is `profileHeaderImage` alone.
+     */
+    profileHeaderImageDark: text(),
+    /**
      * How the profile's page at `/@<handle>` is laid out: `standard` or
      * `publication` (`ProfileLayout` in `@mention/shared-types/profileUrls`).
      * NULL means the owner never chose, and the page takes `defaultProfileLayout`
@@ -424,6 +430,10 @@ export const userSettings = pgTable(
     index('user_settings_profile_header_image_idx')
       .on(t.profileHeaderImage)
       .where(sql`${t.profileHeaderImage} is not null`),
+    // The same lookups for the dark banner (`filesInUse`, the file-deleted handler). Partial: most accounts have none.
+    index('user_settings_profile_header_image_dark_idx')
+      .on(t.profileHeaderImageDark)
+      .where(sql`${t.profileHeaderImageDark} is not null`),
     check(
       'user_settings_following_sort_check',
       sql`${t.feedFollowingSort} in (${sql.raw(inList(FOLLOWING_FEED_SORTS))})`,

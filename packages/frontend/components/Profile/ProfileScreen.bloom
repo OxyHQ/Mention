@@ -28,13 +28,15 @@ import OxyCore
 import OxyHost
 import Session
 import SettingsDialog
+import Stories
 import Telemetry
 // What the first frame of a profile does not draw loads when it is first drawn (and once the page has settled), never with a profile's
 // first load: the "…" menu's rows and sheets, the pinned song or show's picker (#2768's budget, `deploy/web/check-first-load.mjs`).
 import lazy { ProfileMenu } from "./ProfileMenu"
 import lazy { ProfileMediaPicker } from "./ProfileMediaPicker"
 // The story ring's viewer and its stickers' sheets load once the account has stories up: until then the plain avatar is in its place.
-import lazy { ProfileStoryRing } from "MentionStories"
+import lazy { ProfileStoryRing, ProfileHighlights } from "MentionStories"
+import lazy { ProfileCommunityPanel } from "./ProfileCommunityPanel"
 
 /// A row of a profile tab that is not a feed of posts: the tab strip, a media row, a card, a writer, or a line
 /// (loading, empty, private, a tab still to come).
@@ -627,13 +629,15 @@ public struct ProfileScreen: View {
   /// for them, its settings.
   func communityPanel(_ account: ProfileUser) -> View? {
     if account.kind != "community" || !canUseCommunities(MentionSession.shared.profile?.username) { return none }
-    return ProfileCommunityPanel(
-      communityId: account.id,
-      username: account.username,
-      hosted: !profileIsFederated(account),
-      moderates: operates,
-      onOpen: { path in open(path) },
-    )
+    return Deferred {
+      ProfileCommunityPanel(
+        communityId: account.id,
+        username: account.username,
+        hosted: !profileIsFederated(account),
+        moderates: operates,
+        onOpen: { path in open(path) },
+      )
+    } placeholder: { ListSkeleton() }
   }
 
   func summary(_ account: ProfileUser) -> View {
@@ -1182,7 +1186,8 @@ struct ProfileSummary: View {
     // ProfileShell's `CoverHeader` (Bloom's): the banner band across the column (its picture, or the popover fill) and the
     // summary rising 45 into it, the skeleton's same header, so nothing moves when the account lands.
     CoverHeader(
-      image: profileImageURL(design?.profileHeaderImage, variant: "w1280"),
+      image: design?.profileHeaderImageDark == none ? profileImageURL(design?.profileHeaderImage, variant: "w1280") : none,
+      cover: profileBannerCover(design, variant: "w1280"),
       height: PROFILE_BANNER_HEIGHT,
       overlap: PROFILE_AVATAR_OVERLAP,
       // The avatar's gap cut out of the banner, round the live avatar's larger box while it is live.
@@ -1239,14 +1244,22 @@ struct ProfileSummary: View {
           communityPanel: communityPanel,
         )
         // The highlights under the bio, above the tabs (Instagram's place for them).
-        ProfileHighlights(
-          client: client,
-          userId: user.id,
-          readerId: session.accountId ?? "",
-          expected: (design?.highlightsCount ?? 0) > 0,
-          madeStories: design?.hasStories == true,
-          onLink: onLink,
-        )
+        if let reader = session.accountId, !reader.isEmpty {
+          Deferred {
+            ProfileHighlights(
+              client: client,
+              userId: user.id,
+              readerId: reader,
+              expected: (design?.highlightsCount ?? 0) > 0,
+              madeStories: design?.hasStories == true,
+              onLink: onLink,
+            )
+          } placeholder: {
+            if (design?.highlightsCount ?? 0) > 0 || (reader == user.id && design?.hasStories == true) {
+              StoriesTray(users: [], own: none, loading: true)
+            }
+          }
+        }
       }
       if let more = below { more(user) }
     }

@@ -9,7 +9,7 @@
 // The toolbar lays over the reel (`headerPlacement="overlay"`), the reel's progress runs along its foot (the scrubber's track and
 // fill), and the reel in front is published (`ActiveVideoState`) for the suggestions beside it (`VideoSuggestions`).
 //
-// A reel's Reply opens its replies (`ClipReplies`): a sheet over the reel on a phone, the context panel beside it on a wide window.
+// A reel's Reply opens its replies (`ClipReplies`): under the reel when there is room, in a sheet on a phone.
 //
 // The author's row has Oxy's compact follow button beside it until the reader follows them; the row opens their Clips.
 //
@@ -115,6 +115,8 @@ public func clipsEmptyCopy(_ feed: ClipsFeed, failed: Bool) -> ClipsEmptyCopy {
 struct ClipReel: Identifiable, Equatable {
   let id: String
   let post: HydratedPost
+  /// The same address for the system share and Copy link, including a specific video when requested.
+  let link: String
   /// What plays: the adaptive stream when there is one, else the original file.
   let url: String
   var poster: String? = none
@@ -139,7 +141,7 @@ struct ClipReel: Identifiable, Equatable {
   var captions: [VideoCaption] = []
 
   static func == (a: Self, b: Self) -> Bool {
-    a.id == b.id && a.url == b.url && a.captions == b.captions && a.likes == b.likes && a.replies == b.replies && a.reposts == b.reposts &&
+    a.id == b.id && a.link == b.link && a.url == b.url && a.captions == b.captions && a.likes == b.likes && a.replies == b.replies && a.reposts == b.reposts &&
       a.isLiked == b.isLiked && a.isReposted == b.isReposted && a.isSaved == b.isSaved && a.concealed == b.concealed
   }
 }
@@ -223,6 +225,7 @@ func clipReel(_ post: HydratedPost, mediaIndex: Int? = none) -> ClipReel? {
   return ClipReel(
     id: post.id,
     post: post,
+    link: "\(mentionWebBase)\(clipAddress(post.id, index: chosen == none ? none : mediaIndex))",
     url: url,
     poster: video.posterUrl ?? video.thumbUrl ?? oxyImageURL(video.id, variant: "poster"),
     wide: ratio > 0 ? ratio > 1 : video.orientation == .landscape,
@@ -279,9 +282,8 @@ public struct ClipsScreen: View {
   @State private var targetRead: String? = none
   /// What the reader saw of the reel (`useReelImpressions`), one session per feed and reader.
   @State private var seen = ImpressionSession()
-  /// The open replies (`ClipReplies`), the sheet's on a phone and the context panel's on a wide window.
-  private let replies = ClipRepliesState.shared
-  private let viewport = Viewport.shared
+  /// Belongs to this pager, including when two Clips columns are open in Deck.
+  @State private var replies = ClipRepliesState()
   /// The reels the reader said "Show less like this" about: gone from this screen.
   @State private var dismissed: [String: Bool] = [:]
   /// The server offers "Show less like this" to this reader.
@@ -448,7 +450,11 @@ public struct ClipsScreen: View {
               onReveal: { revealed = revealed.setting(reel.id, true) },
               onProfile: { onProfile(reel.post.user) },
               onReplies: { replies.open(reel.post) },
-              onSend: { postSend(reel.post) { if let url = URL(string: postAlloShareLink(reel.id)) { openURL(url) } } },
+              onSend: {
+                postSend(reel.post, link: reel.link) {
+                  if let url = URL(string: postAlloShareLink(reel.id, link: reel.link)) { openURL(url) }
+                }
+              },
               menu: ClipMenu(feedDescriptor: feed.rawValue, lessLikeThis: lessLikeThis),
               onPrevious: { step(from: reel.id, by: -1) },
               onNext: { step(from: reel.id, by: 1) },
@@ -473,6 +479,9 @@ public struct ClipsScreen: View {
     .documentLink("canonical", documentHead(list).canonical)
     // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
     .topToolbarPlacement(.overlay)
+    // The app's tabs are docked under the reel (Instagram's Reels, not opaque): they never fold here, and the reel ends where they start, so
+    // its pages keep one height.
+    .bottomToolbar(.docked)
     .topToolbar(
       // The original's header is `tone="onImage"` over the reel: only its glyphs, light, while a reel is under it, and no blurred edge over the
       // picture as the page scrolls (its black scrim is a Bloom gap).
@@ -482,13 +491,18 @@ public struct ClipsScreen: View {
         .scrollEdge(.none)
         .titleAlign(.center)
         .onBack(none)
+        // Uploading publishes a post: not offered to an account that may not post (`EthosStanding`).
         .toolbar(
-          Button(Icon(.video))
-          .iconOnly()
-          .style(.subtle)
-          .tint(.neutral)
-          .label(String(localized: "videos.upload", defaultValue: "Upload video"))
-          .onPress { onUpload() },
+          Group {
+            if EthosStanding.shared.canPost {
+              Button(Icon(.video))
+              .iconOnly()
+              .style(.subtle)
+              .tint(.neutral)
+              .label(String(localized: "videos.upload", defaultValue: "Upload video"))
+              .onPress { onUpload() }
+            }
+          },
         )
         .inPage(),
     )
@@ -514,9 +528,9 @@ public struct ClipsScreen: View {
         await model.more(read())
       }
     }
-    // A reel's replies over it on a phone; a wide window draws them in the context panel (`ClipsContextPanel`).
+    // Bloom presents these below the clip or in a sheet. The suggestions stay in their own panel.
     .sheet(
-      replies.post != none && !viewport.wide,
+      replies.post != none,
       {
         BottomSheet {
           if let post = replies.post { ClipReplies(post: post, onOpen: onOpen, onLink: { path in push(href: path) }) }
@@ -526,9 +540,9 @@ public struct ClipsScreen: View {
         .scrollable(false)
         .label(String(localized: "videos.replies", defaultValue: "Replies"))
       },
-      { onDismiss: { replies.close() } },
+      { related: true, onDismiss: { replies.close() } },
     )
-    // The reel in front, for the suggestions beside it (`usePublishVideoSuggestions`), and for the replies open beside it, which follow it;
+    // The reel in front, for the suggestions beside it (`usePublishVideoSuggestions`), and for the replies below it, which follow it;
     // taken away when the screen goes.
     .task(id: front(list) ?? "") {
       if let id = front(list) {
@@ -792,7 +806,7 @@ struct ClipOverlay: View {
           // The reader's repost of the reel in front, over the author (`VideoRepostBubble`): their avatar with the repost mark, and "Add a
           // thought…" to quote it while quotes are open.
           if active && engagement.state(reel.id, "reposted", shown: reel.isReposted) {
-            ClipRepostBubble(onAddThought: (post.metadata.quotesDisabled ?? false) ? none : { push(href: "/compose/quote/\(percentEncoded(post.id))") })
+            ClipRepostBubble(onAddThought: ((post.metadata.quotesDisabled ?? false) || !EthosStanding.shared.canPost) ? none : { push(href: "/compose/quote/\(percentEncoded(post.id))") })
           }
           ClipCaption(
             reel: reel,
@@ -808,6 +822,9 @@ struct ClipOverlay: View {
           .count(engagement.count(reel.id, "likes", shown: reel.likes))
           .active(engagement.state(reel.id, "liked", shown: reel.isLiked))
           .tint(.error)
+          // The like's pop as a press turns it on, and its count rolling, as a post's heart (`PostLikeAction`).
+          .popOnActivate()
+          .rollCount()
           .onPress { postToggleLike(post, source: source) }
           // Shown while the post takes replies, or has some to read (`postAcceptsReplies(post) || replies > 0`).
           if reel.canReply || reel.replies > 0 {
@@ -822,7 +839,7 @@ struct ClipOverlay: View {
           Action(.bookmark, String(localized: "videos.save", defaultValue: "Save"))
           .active(engagement.state(reel.id, "saved", shown: reel.isSaved))
           .onPress { postToggleSave(post, source: source) }
-          Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { postShare(post) }
+          Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { postShare(post, link: reel.link) }
           // A reel with captions: its words over the picture on or off, for every reel.
           if !reel.captions.isEmpty {
             Action(.closedCaptioning, String(localized: "watch.player.captions", defaultValue: "Captions"))
@@ -844,7 +861,7 @@ struct ClipOverlay: View {
             .tint(.neutral)
             .size(.large)
             .label(String(localized: "videos.more", defaultValue: "More")),
-            link: "\(mentionWebBase)\(clipAddress(post.id))",
+            link: reel.link,
             lessLikeThisAvailable: menu.lessLikeThis,
           ),
         )
@@ -854,8 +871,9 @@ struct ClipOverlay: View {
         .showZeroCounts()
         .countFormat({ (n: Int) in n.compact(rounding: .towardZero, locale: "en") })
       }
-      // `styles.overlay`: 16 at the sides, 20 above and below, and above the bars the reel runs under (the tab bar, the gesture bar):
-      // the content's safe area, the screen's chrome room (the original's `bottom: tabBarHeight`). The shade still reaches the page's foot.
+      // `styles.overlay`: 16 at the sides, 20 above and below, and clear of what is at the window's foot where the reel reaches it (the
+      // gesture bar, a signed-out reader's invitation on Watch's Clips tab): the content's safe area. Under the docked tabs the page already
+      // ends above them. The shade still reaches the page's foot.
       .padding(.horizontal, .lg)
       .padding(.vertical, .xl)
       .safeAreaPadding(.bottom, .content)
@@ -1119,8 +1137,7 @@ struct ClipVideo: View {
         .sharedElement(sharedVideoID(url.absoluteString))
         // No fill of its own: the bands beside a reel drawn whole are the backdrop over the page's black.
         .background(.transparent)
-        // The reel is the page: a pointer over it or a tap on it lights nothing (Bloom's interaction states), its controls answer.
-        .interactionStates(false)
+        // The reel is the page: a pointer over it or a tap on it lights nothing (a view with only a press takes no interaction states), its controls answer.
         .onPress {
           // A tap on a reel playing without sound turns the app's sound on (on the web the tap that unlocks the page does).
           if audio.isMuted {

@@ -5,6 +5,7 @@ import { getDb } from '../db/postgres';
 import { articles } from '../db/schema/articles';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import { createScopedOxyClient, callerOxyUser } from '../utils/oxyHelpers';
+import { catalogReader } from '../services/watch/filmCatalog';
 import { safetyRequesterFor } from '../utils/safetyRequester';
 import { logger } from '../utils/logger';
 
@@ -68,6 +69,7 @@ export const getArticle = async (req: AuthRequest, res: Response) => {
             safetyRequester: safetyRequesterFor(req),
             oxyClient: createScopedOxyClient(req),
             operatedAccountReader: callerOxyUser(req),
+            catalogReader: catalogReader(req),
           })
         : viewerId !== '' && viewerId === article.createdBy;
     } catch (error) {

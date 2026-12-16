@@ -72,9 +72,7 @@ type EmptyFederatedPostRow = PostRecord;
 
 /** Outcome of re-fetching a post's source AP object. */
 type FetchOutcome =
-  | { kind: 'ok'; object: Record<string, unknown> }
-  | { kind: 'gone' }
-  | { kind: 'error' };
+  { kind: 'ok'; object: Record<string, unknown> } | { kind: 'gone' } | { kind: 'error' };
 
 /**
  * Re-fetch a federated post's source AP object, classifying the result so the

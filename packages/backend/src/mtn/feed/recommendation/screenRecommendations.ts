@@ -105,6 +105,7 @@ export async function screenRecommendations(
   candidates: readonly CandidatePost[],
   ctx: FeedEngineContext,
   descriptor: string,
+  primary?: Promise<ReadonlyMap<string, string>>,
 ): Promise<RecommendationScreen> {
   if (isViewerChoiceUnknown(ctx)) {
     recordRecommendationScreenUnavailable('social_graph', descriptor);
@@ -139,7 +140,7 @@ export async function screenRecommendations(
   try {
     shapes = await before(
       deadlineAt,
-      loadPostShapes(learned.length ? [...strangers, ...learned] : strangers),
+      loadPostShapes(learned.length ? [...strangers, ...learned] : strangers, primary),
     );
   } catch (error) {
     unavailable('posts', descriptor, error);

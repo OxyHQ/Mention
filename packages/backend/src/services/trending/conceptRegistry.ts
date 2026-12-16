@@ -7,7 +7,8 @@
  * an unknown term simply remains unresolved.
  */
 
-import { SUBTOPICS } from '../moderation/contentClassification/topicHierarchy';
+import { POLITICAL_FIGURES } from '../moderation/contentClassification/taxonomy';
+import { SUBTOPICS, topicLabelVariants } from '../moderation/contentClassification/topicHierarchy';
 export type TrendConceptKind = 'topic' | 'entity' | 'organization' | 'place' | 'product';
 
 export interface TrendConceptDefinition {
@@ -25,7 +26,7 @@ const DEFINITIONS: readonly TrendConceptDefinition[] = [
     id: 'topic:' + slug,
     kind: 'topic' as const,
     labels: { en, es },
-    aliases: { en: [en], es: [es] },
+    aliases: { en: topicLabelVariants(en), es: topicLabelVariants(es) },
     topic: parent,
   })),
   {
@@ -70,19 +71,18 @@ const DEFINITIONS: readonly TrendConceptDefinition[] = [
     topic: 'science',
   },
 
-  {
-    id: 'entity:donald-trump',
-    kind: 'entity',
-    labels: { en: 'Donald Trump', es: 'Donald Trump', fr: 'Donald Trump', de: 'Donald Trump' },
-    aliases: {
-      und: ['donald trump', 'trump'],
-      en: ['president trump'],
-      es: ['presidente trump'],
-      fr: ['président trump'],
-      de: ['präsident trump'],
-    },
-    topic: 'politics',
-  },
+  ...POLITICAL_FIGURES.map(
+    ({ id, name, aliases, localized }): TrendConceptDefinition => ({
+      id: 'entity:' + id,
+      kind: 'entity',
+      labels: { en: name, es: name, fr: name, de: name },
+      aliases: {
+        und: [name.toLowerCase(), ...aliases],
+        ...localized,
+      },
+      topic: 'politics',
+    }),
+  ),
   {
     id: 'place:white-house',
     kind: 'place',

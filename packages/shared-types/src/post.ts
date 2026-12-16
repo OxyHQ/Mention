@@ -826,11 +826,7 @@ export const MAX_POST_TEXT_LENGTH = 25_000;
  * {@link CreatePostRequest} deliberately keeps the narrow three-state union.
  */
 export type PostPublicationStatus =
-  | 'draft'
-  | 'published'
-  | 'scheduled'
-  | 'restricted'
-  | 'incomplete';
+  'draft' | 'published' | 'scheduled' | 'restricted' | 'incomplete';
 
 /**
  * Query parameter (`=1`) by which a client reading the feed states that it shows
@@ -1868,6 +1864,12 @@ export interface ReplyFeedItem extends HydratedPost {
   pinned?: boolean;
   /** The parent's author hearted this reply. */
   creatorHeart?: boolean;
+  /**
+   * The reply's author has a negative Ethos, so the reader folds it under "show more". Only ever `true`, and
+   * only while Oxy's Ethos scoring is on: absent for every author at or above zero, and for the reader's own replies.
+   * A fold hides nothing from a reader who opens it.
+   */
+  ethosFolded?: boolean;
 }
 
 /**

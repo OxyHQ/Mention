@@ -1,0 +1,27 @@
+// The words of a moderation notification's row, in a file of their own: only the row draws them, so they stay out of the code the first
+// page loads with `ActivityModel`.
+
+/// What a moderation notification says for its event (`moderation.event`): the restriction, how an appeal was decided, or that it was lifted.
+public func notificationModerationPhrase(_ event: String) -> String {
+  switch event {
+  case "decided_upheld":
+    return String(localized: "notification.moderation.decided_upheld", defaultValue: "Your appeal was decided: the restriction on your content stays")
+  case "decided_overturned":
+    return String(localized: "notification.moderation.decided_overturned", defaultValue: "Your appeal succeeded: the restriction on your content was overturned")
+  case "decided_inconclusive":
+    return String(localized: "notification.moderation.decided_inconclusive", defaultValue: "Your appeal was decided with no clear result")
+  case "lifted":
+    return String(localized: "notification.moderation.lifted", defaultValue: "The restriction on your content was lifted")
+  case "restricted":
+    return String(localized: "notification.moderation.restricted", defaultValue: "Your content was restricted")
+  default:
+    // The server could not say which event this is: a row that only says there is something to read.
+    return String(localized: "notification.moderation.updated", defaultValue: "There is an update on a moderation decision about your content")
+  }
+}
+
+/// A row's action phrase: a moderation notification's is its event's, any other type's its own.
+public func notificationGroupPhrase(_ group: NotificationGroup) -> String {
+  if group.type == "moderation" { return notificationModerationPhrase(group.lead.moderationEvent ?? "") }
+  return notificationActionPhrase(group.type)
+}

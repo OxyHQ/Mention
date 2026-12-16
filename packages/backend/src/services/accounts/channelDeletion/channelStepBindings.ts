@@ -86,6 +86,7 @@ import {
   contentLabels,
   labelers,
   moderationEnforcements,
+  moderationStatements,
   reports,
 } from '../../../db/schema/moderation';
 import { endorsementOutbox, engagementOutbox } from '../../../db/schema/outbox';
@@ -173,6 +174,18 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
         moderationEnforcements,
         sql`${eq(moderationEnforcements.subjectType, 'post')} and ${inArray(
           moderationEnforcements.subjectId,
+          batch.rows.map((row) => row.id),
+        )}`,
+        dryRun,
+      ),
+  },
+  'moderation_statements.subjectId|channel-posts': {
+    inBatch: true,
+    run: (batch, dryRun) =>
+      countOrDelete(
+        moderationStatements,
+        sql`${inArray(moderationStatements.subjectType, ['post', 'comment'])} and ${inArray(
+          moderationStatements.subjectId,
           batch.rows.map((row) => row.id),
         )}`,
         dryRun,
@@ -330,6 +343,11 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     phase: 'account',
     table: contentLabels,
     where: accountEq(contentLabels.createdBy),
+  },
+  'moderation_statements.subjectOxyUserId|channel-account': {
+    phase: 'account',
+    table: moderationStatements,
+    where: accountEq(moderationStatements.subjectOxyUserId),
   },
   'reports.reporter|channel-account': {
     phase: 'account',

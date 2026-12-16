@@ -3,6 +3,7 @@
  * reading the site. The second carries the first's facts plus the prose and the
  * common questions.
  */
+import { homePageCopy } from '@mention/shared-types/seo';
 
 const SUMMARY = `# Mention
 > Mention (mention.org) is a social network built by Oxy (Oxy Platforms, Inc.). It is connected to the Fediverse over ActivityPub and bridges Bluesky, on the web and Android.`;
@@ -28,10 +29,13 @@ const DOCS = `## Docs
 - [Bluesky ingestion](https://oxy.so/developers/docs/mention/bluesky-ingestion/)
 - [Fediverse announcement](https://oxy.so/newsroom/mention-joins-the-fediverse/)`;
 
-const ABOUT = `## What is Mention?
-Mention is a social network built by Oxy. You can follow people, share posts, photos, videos and polls, and join conversations on the web and on Android. Mention is connected to the Fediverse over ActivityPub, so you can follow and reply to people on Mastodon and other Fediverse servers, and Bluesky posts and profiles are bridged in too. You sign in with your Oxy account. Your feed shows the people and topics you choose.
+/** The homepage's own section (`HOME_PAGE_COPY`), in English. */
+const HOME = homePageCopy('en');
 
-How Mention connects: Fediverse (ActivityPub) · Bluesky · Web · Android`;
+const ABOUT = `## ${HOME.aboutHeading}
+${HOME.about}
+
+${HOME.connectsHeading}: ${HOME.connects.join(' · ')}`;
 
 const FAQ = `## FAQ
 

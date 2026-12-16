@@ -212,6 +212,7 @@ public struct VideoComments: View {
           failure: model.failure,
           type: FeedType.replies,
           isThread: true,
+          repliesOff: !postAcceptsReplies(post.metadata),
           origin: originReplies.status,
           onRetry: { await model.reload(read()) },
         )

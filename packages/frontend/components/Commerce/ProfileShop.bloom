@@ -205,7 +205,7 @@ func shopFailedRow(_ id: String) -> ShopRow {
 }
 
 /// The shop of `accountId` (`ProfileShop`). In a profile its list starts under the profile's head, with the strip pinned as its first
-/// row (`listContentHeaderComponent`, `listStickyHeaderComponent`); alone (`/c/<handle>/shop`) it is the page's whole list.
+/// row (`listContentHeaderComponent`, `listStickyHeaderComponent`); alone it is the page's whole list.
 public struct ProfileShop: View {
   let accountId: String
   var head: View? = none
@@ -597,46 +597,6 @@ public struct ProfileShop: View {
           await readShelves()
         }
       }
-    }
-  }
-}
-
-/// A channel's shop on its own page (`/c/<handle>/shop`, `ChannelShopRoute`): "Shop" and Back over the skeleton while the account is
-/// read, then the channel's shop, or "This shop is unavailable" for an account that is no channel.
-public struct ChannelShopScreen: View {
-  let handle: String
-
-  @Environment(\.profileClient) private var client
-  @Environment(\.locale) private var locale
-  @State private var account: ProfileUser? = none
-  @State private var loading: Bool = true
-
-  func content() -> View {
-    if loading {
-      ListSkeleton()
-    } else if let found = account, found.kind == "channel" {
-      ProfileShop(accountId: found.id)
-    } else {
-      VStack(alignment: .center, spacing: .none) {
-        EmptyState(String(localized: "commerce.shopUnavailable", defaultValue: "This shop is unavailable"))
-        .illustration(UnavailableIllustration(size: EMPTY_STATE_ART))
-      }
-      .frame(width: .full)
-    }
-  }
-
-  var body: some View {
-    VStack(spacing: .none) { content() }
-    .frame(width: .full)
-    .grow()
-    .topToolbar(
-      TopToolbar(String(localized: "commerce.shop", defaultValue: "Shop"))
-        .inPage(),
-    )
-    .task(id: handle) {
-      loading = true
-      do { account = try await profileByHandle(withReaderLanguage(client, locale.identifier), handle) } catch { account = none }
-      loading = false
     }
   }
 }

@@ -291,12 +291,20 @@ export interface ViewerContext {
    * a draft above all, stays its owner's alone. Each by its post id, with the film's slug (its page).
    */
   readableCatalogPostIds: Map<string, string>;
+  /**
+   * The posts among those asked about that are restricted in THIS reader's country by a
+   * `geo_restrict` directive (`resolveGeoRestrictedPosts`): refused to everyone there, their owner
+   * included. Empty for a reader whose country is not proven (a restriction is territorial).
+   */
+  geoRestrictedPostIds?: Set<string>;
 }
 
 export interface ExtendedViewerContext extends ViewerContext {
   _channelAuthorityResolved?: boolean;
   /** The catalog posts {@link ViewerContext.readableCatalogPostIds} has already answered for. */
   _catalogPostsResolved?: Set<string>;
+  /** The posts {@link ViewerContext.geoRestrictedPostIds} has already answered for. */
+  _geoPostsResolved?: Set<string>;
   includeFullArticleBody?: boolean;
   includeFullMetadata?: boolean;
   _authorPrivacyCache?: Map<string, typeof DEFAULT_PRIVACY>;

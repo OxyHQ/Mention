@@ -1,7 +1,16 @@
 import Camera
+import Composer
+import Session
 
 /// `/camera` (`app/(app)/(tabs)/camera.tsx`): a module fork, not a route fork. On Android and iOS the system's camera and the
 /// capture's review (`CameraPage.native.bloom`); on the web, where there is none, the composer (`CameraPage.web.bloom`).
 struct CameraRoute: View {
-  var body: some View { CameraPage() }
+  // A capture is carried into a post: an account that may not post (`EthosStanding`) gets the reason and the appeal, not the camera.
+  var body: some View {
+    if EthosStanding.shared.canPost {
+      CameraPage()
+    } else {
+      PostingClosedPage(title: String(localized: "compose.newPost", defaultValue: "New post"))
+    }
+  }
 }

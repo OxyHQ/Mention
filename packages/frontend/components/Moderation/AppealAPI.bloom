@@ -1,0 +1,528 @@
+// What the moderation decision screen (`/moderation/appeal/<statementId>`, `docs/moderation-legal-flows.md`) sends and reads, as data: the
+// requests, which the tests read, the parser of the statement Mention answers with, what the screen offers for it, the counter-notice's
+// form and its checks, and the lines of the decision's timeline. A statement is the reader's own, so every request goes out on the
+// reader's client (`\.profileClient`).
+
+/// One request of the decision screen, as data: the method, the path and the body.
+public struct AppealRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var body: JSONValue? = none
+}
+
+/// `GET /moderation/statements/:id`: the statement, what the screen may offer for it, and the appeal or counter-notice already filed.
+public func statementReadRequest(_ id: String) -> AppealRequest {
+  AppealRequest(method: HTTPMethod.get, path: "/moderation/statements/\(percentEncoded(id))")
+}
+
+/// The reasons an appeal gives (`AppealReason`), in the chips' order.
+public let APPEAL_REASONS = [
+  "context_missing", "policy_misapplied", "finding_incorrect", "exception_applies", "not_responsible", "procedural_error",
+]
+
+/// The words an appeal may add (`STATEMENT_LIMITS.maxAppealStatement`).
+public let APPEAL_STATEMENT_MAX = 2000
+
+/// `POST /moderation/appeals` with `{ statementId, reason, statement? }`: the words are trimmed and left out when empty.
+public func appealFileRequest(statementId: String, reason: String, statement: String) -> AppealRequest {
+  let words = statement.trimmed()
+  var fields: [String: JSONValue] = ["statementId": String.encode(statementId), "reason": String.encode(reason)]
+  if !words.isEmpty { fields["statement"] = String.encode(words) }
+  return AppealRequest(method: HTTPMethod.post, path: "/moderation/appeals", body: jsonObject(fields))
+}
+
+/// The counter-notice's own words, as Oxy words them (`COUNTER_NOTICE_STATEMENTS`, version 2026-10-16). They are what the person swears
+/// or agrees to and Oxy records which wording was shown, so they are shown verbatim in English in every language: a translation here is
+/// a different legal statement.
+public let COUNTER_NOTICE_PERJURY = "I swear, under penalty of perjury, that I have a good faith belief that the material identified above was removed or disabled as a result of a mistake or misidentification of the material to be removed or disabled."
+public let COUNTER_NOTICE_JURISDICTION = "I consent to the jurisdiction of the Federal District Court for the judicial district in which my address is located or, if my address is outside of the United States, any judicial district in which Oxy may be found."
+public let COUNTER_NOTICE_SERVICE = "I will accept service of process from the person who provided the notification of the claimed infringement, or an agent of such person."
+public let COUNTER_NOTICE_DISCLOSURE = "I understand that Oxy sends a copy of this counter-notice, including my name and contact details, to the person who made the claim, as the law requires."
+
+/// What the counter-notice's form holds (`contentClaimCounterNoticeSchema`).
+public struct CounterNoticeForm: Equatable {
+  /// The full legal name, typed as the signature.
+  public var signature: String = ""
+  /// What was removed and where it appeared (`material`).
+  public var description: String = ""
+  public var location: String = ""
+  /// Why it was a mistake or a misidentification, in the person's words.
+  public var explanation: String = ""
+  public var name: String = ""
+  public var address: String = ""
+  public var phone: String = ""
+  public var email: String = ""
+  public var perjury: Bool = false
+  public var jurisdiction: Bool = false
+  public var serviceOfProcess: Bool = false
+  public var disclosure: Bool = false
+}
+
+/// A form's fields in the order they are asked and checked.
+public let COUNTER_NOTICE_FIELDS = [
+  "signature", "description", "location", "explanation", "name", "address", "phone", "email", "perjury", "jurisdiction", "serviceOfProcess",
+  "disclosure",
+]
+
+/// The form's value of a text field, trimmed.
+func counterNoticeText(_ form: CounterNoticeForm, _ field: String) -> String {
+  switch field {
+  case "signature":
+    return form.signature.trimmed()
+  case "description":
+    return form.description.trimmed()
+  case "location":
+    return form.location.trimmed()
+  case "explanation":
+    return form.explanation.trimmed()
+  case "name":
+    return form.name.trimmed()
+  case "address":
+    return form.address.trimmed()
+  case "phone":
+    return form.phone.trimmed()
+  default:
+    return form.email.trimmed()
+  }
+}
+
+/// Whether a phone number holds only what Oxy accepts: digits, spaces, `(`, `)`, `.`, `-`, and a `+` first.
+func counterNoticePhoneShape(_ phone: String) -> Bool {
+  let allowed = "0123456789 ().-"
+  let digits = phone.hasPrefix("+") ? String(phone.dropFirst()) : phone
+  for character in digits {
+    if !allowed.contains(character) { return false }
+  }
+  return true
+}
+
+/// Whether an email looks deliverable: something, one `@`, a dot in the part after it (Oxy checks it again).
+func counterNoticeEmailShape(_ email: String) -> Bool {
+  let parts = email.components(separatedBy: "@")
+  if parts.count != 2 { return false }
+  let host = parts[1]
+  return !parts[0].isEmpty && host.contains(".") && !host.hasPrefix(".") && !host.hasSuffix(".") && !email.contains(" ")
+}
+
+/// Whether one field of the form holds what Oxy accepts (the bounds of `CONTENT_CLAIM_COUNTER_NOTICE_LIMITS`): a text field's length, a
+/// statement's being affirmed.
+public func counterNoticeFieldValid(_ form: CounterNoticeForm, _ field: String) -> Bool {
+  switch field {
+  case "perjury":
+    return form.perjury
+  case "jurisdiction":
+    return form.jurisdiction
+  case "serviceOfProcess":
+    return form.serviceOfProcess
+  case "disclosure":
+    return form.disclosure
+  default:
+    break
+  }
+  let text = counterNoticeText(form, field)
+  switch field {
+  case "signature":
+    return text.count >= 1 && text.count <= 200
+  case "description":
+    return text.count >= 10 && text.count <= 2000
+  case "location":
+    return text.count >= 1 && text.count <= 2048
+  case "explanation":
+    return text.count >= 20 && text.count <= 5000
+  case "name":
+    return text.count >= 1 && text.count <= 200
+  case "address":
+    return text.count >= 1 && text.count <= 500
+  case "phone":
+    return text.count >= 5 && text.count <= 40 && counterNoticePhoneShape(text)
+  default:
+    return text.count <= 254 && counterNoticeEmailShape(text)
+  }
+}
+
+/// The fields still to be filled or corrected, in order; none when the notice may be filed.
+public func counterNoticeMissing(_ form: CounterNoticeForm) -> [String] {
+  COUNTER_NOTICE_FIELDS.filter { !counterNoticeFieldValid(form, $0) }
+}
+
+/// `POST /moderation/counter-notices`, Oxy's `contentClaimCounterNoticeSchema` (strict) with the claim's `reference`; no files.
+public func counterNoticeFileRequest(reference: String, _ form: CounterNoticeForm) -> AppealRequest {
+  AppealRequest(
+    method: HTTPMethod.post,
+    path: "/moderation/counter-notices",
+    body: jsonObject([
+      "reference": String.encode(reference),
+      "subscriber": jsonObject([
+        "name": String.encode(counterNoticeText(form, "name")),
+        "address": String.encode(counterNoticeText(form, "address")),
+        "phone": String.encode(counterNoticeText(form, "phone")),
+        "email": String.encode(counterNoticeText(form, "email")),
+      ]),
+      "material": jsonObject([
+        "description": String.encode(counterNoticeText(form, "description")),
+        "location": String.encode(counterNoticeText(form, "location")),
+      ]),
+      "explanation": String.encode(counterNoticeText(form, "explanation")),
+      "statements": jsonObject([
+        "perjury": Bool.encode(form.perjury),
+        "jurisdiction": Bool.encode(form.jurisdiction),
+        "serviceOfProcess": Bool.encode(form.serviceOfProcess),
+        "disclosure": Bool.encode(form.disclosure),
+      ]),
+      "signature": String.encode(counterNoticeText(form, "signature")),
+    ]),
+  )
+}
+
+/// The form field a body path of Oxy's 400 `fields` names (`subscriber.phone` is `phone`, `material.description` is `description`).
+public func counterNoticeFieldOfPath(_ path: String) -> String? {
+  let name = path.components(separatedBy: ".").last ?? path
+  for field in COUNTER_NOTICE_FIELDS {
+    if field == name { return field }
+  }
+  return none
+}
+
+/// The form fields a 400 answer marks: the keys of its `fields` map, each as the form's own field, in the form's order.
+public func counterNoticeFieldErrors(_ body: String) -> [String] {
+  guard let parsed = try? JSON.parse(body), let fields = parsed["fields"]?.object else { return [] }
+  var marked: [String] = []
+  for path in fields.keys {
+    if let field = counterNoticeFieldOfPath(path), !marked.contains(field) { marked.append(field) }
+  }
+  return COUNTER_NOTICE_FIELDS.filter { marked.contains($0) }
+}
+
+/// A failed answer: its status, the machine code (Mention's `{ success: false, error: { code, message } }`, or Oxy's own `{ error, code,
+/// fields }` relayed unchanged for a counter-notice) and the form fields marked.
+public struct AppealFailure: Equatable {
+  public var status: Int = 0
+  public var code: String = ""
+  public var fields: [String] = []
+}
+
+/// What a failed request answered; none for a failure that is not an answer (the network, a cancellation).
+public func appealFailure(_ error: Error) -> AppealFailure? {
+  guard let failure = HTTPError.cast(error) else { return none }
+  let body = try? JSON.parse(failure.body)
+  return AppealFailure(
+    status: failure.status,
+    code: body?["error"]?["code"]?.string ?? body?["code"]?.string ?? "",
+    fields: counterNoticeFieldErrors(failure.body),
+  )
+}
+
+/// Sends a request on the reader's client; a status outside 200–299 throws (`HTTPError`). A body-less answer is `null`.
+public func appealSend(_ client: HTTPClient, _ request: AppealRequest) async throws -> JSONValue {
+  let response = try await client.send(request.method, request.path, json: request.body)
+  if response.status == 204 || response.text.isEmpty { return JSONValue.null }
+  return (try? response.json()) ?? JSONValue.null
+}
+
+// MARK: - Answers
+
+/// What the screen offers for a statement (`action`): Mention decides, the screen never re-derives it.
+public enum AppealAction: String, Equatable {
+  /// A jury appeal.
+  case appeal
+  /// The DMCA counter-notice.
+  case counterNotice = "counter_notice"
+  /// Nothing to file: the order is contested before the authority that gave it or a court.
+  case redressOnly = "redress_only"
+  /// The statement only.
+  case plain = "none"
+}
+
+/// A way to contest a decision (`StatementRedressView`): `internal_appeal`, `counter_notice`, `authority`, `out_of_court` or `court`.
+public struct StatementRedress: Equatable, Identifiable {
+  public let kind: String
+  public var text: String = ""
+  public var url: String? = none
+  /// The authority and its member state, for `authority`.
+  public var authority: String? = none
+  public var memberState: String? = none
+
+  public var id: String { "\(kind):\(text)" }
+}
+
+/// One thing that happened to the statement (`StatementEventView`): `contest_opened`, `contest_decided`, `restriction_lifted` or `notice_released`.
+public struct StatementEvent: Equatable, Identifiable {
+  public let id: String
+  public let type: String
+  public var createdAt: String = ""
+  /// `upheld`, `overturned` or `inconclusive`, for `contest_decided`.
+  public var outcome: String? = none
+}
+
+/// A jury appeal filed for the statement (`appeal`).
+public struct StatementAppeal: Equatable {
+  /// `open` or `decided`.
+  public var status: String = "open"
+  public var filedAt: String = ""
+  public var decidedAt: String? = none
+  /// `upheld`, `overturned` or `inconclusive` once decided.
+  public var outcome: String? = none
+}
+
+/// The counter-notice's state (`counterNotice`): `available`, `filed`, `reinstated` or `suit_filed`.
+public struct StatementCounterNotice: Equatable {
+  /// The claim's `OXY-XXXX-XXXX` the notice answers.
+  public var claimReference: String? = none
+  public var state: String = "available"
+  /// When the content is scheduled to return.
+  public var reinstateAt: String? = none
+}
+
+/// A statement of reasons (`StatementView`), as far as the screen draws it.
+public struct Statement: Equatable, Identifiable {
+  public let id: String
+  public var reference: String = ""
+  public var restrictionType: String = ""
+  /// `automated`, `jury`, `authority` or `staff`.
+  public var decisionBasis: String = ""
+  public var detectionAutomated: Bool = false
+  public var decisionAutomated: Bool = false
+  /// `illegal_content` or `terms_violation`, its code, and the law or the clause it rests on.
+  public var groundKind: String = ""
+  public var groundCode: String = ""
+  public var legal: String? = none
+  public var terms: String? = none
+  public var facts: String = ""
+  public var contentSummary: String? = none
+  /// The countries it holds in; none is everywhere.
+  public var territorialScope: [String]? = none
+  public var effectiveAt: String = ""
+  public var expiresAt: String? = none
+  /// The last day an appeal may be filed.
+  public var deadlineAt: String? = none
+  public var redress: [StatementRedress] = []
+  public var events: [StatementEvent] = []
+}
+
+/// What `GET /moderation/statements/:id` answers.
+public struct StatementPage: Equatable {
+  public var statement: Statement
+  public var action: AppealAction = .plain
+  public var appeal: StatementAppeal? = none
+  public var counterNotice: StatementCounterNotice? = none
+}
+
+func statementText(_ value: JSONValue?, _ key: String) -> String? {
+  guard let text = value?[key]?.string else { return none }
+  return text.trimmed().isEmpty ? none : text
+}
+
+public func parseStatementRedress(_ value: JSONValue) -> StatementRedress? {
+  guard let kind = value["kind"]?.string, !kind.isEmpty else { return none }
+  return StatementRedress(
+    kind: kind,
+    text: value["text"]?.string ?? "",
+    url: statementText(value, "url"),
+    authority: statementText(value, "authority"),
+    memberState: statementText(value, "memberState"),
+  )
+}
+
+public func parseStatementEvent(_ value: JSONValue) -> StatementEvent? {
+  guard let type = value["type"]?.string, !type.isEmpty else { return none }
+  return StatementEvent(
+    id: value["id"]?.string ?? "\(type)@\(value["createdAt"]?.string ?? "")",
+    type: type,
+    createdAt: value["createdAt"]?.string ?? "",
+    outcome: statementText(value["data"], "outcome"),
+  )
+}
+
+public func parseStatementAppeal(_ value: JSONValue?) -> StatementAppeal? {
+  guard let value, value.object != none else { return none }
+  return StatementAppeal(
+    status: value["status"]?.string ?? "open",
+    filedAt: value["filedAt"]?.string ?? "",
+    decidedAt: statementText(value, "decidedAt"),
+    outcome: statementText(value, "outcome"),
+  )
+}
+
+public func parseStatementCounterNotice(_ value: JSONValue?) -> StatementCounterNotice? {
+  guard let value, value.object != none else { return none }
+  return StatementCounterNotice(
+    claimReference: statementText(value, "claimReference"),
+    state: value["state"]?.string ?? "available",
+    reinstateAt: statementText(value, "reinstateAt"),
+  )
+}
+
+/// The answer of `GET /moderation/statements/:id`; none when it holds no statement.
+public func parseStatementPage(_ body: JSONValue) -> StatementPage? {
+  guard let raw = body["statement"], let id = raw["id"]?.string, !id.isEmpty else { return none }
+  let ground = raw["ground"]
+  var scope: [String]? = none
+  if let countries = raw["territorialScope"]?.array {
+    scope = countries.compactMap { $0.string }
+  }
+  let statement = Statement(
+    id: id,
+    reference: raw["reference"]?.string ?? "",
+    restrictionType: raw["restrictionType"]?.string ?? "",
+    decisionBasis: raw["decisionBasis"]?.string ?? "",
+    detectionAutomated: raw["detectionAutomated"]?.bool ?? false,
+    decisionAutomated: raw["decisionAutomated"]?.bool ?? false,
+    groundKind: ground?["kind"]?.string ?? "",
+    groundCode: ground?["code"]?.string ?? "",
+    legal: statementText(ground, "legal"),
+    terms: statementText(ground, "terms"),
+    facts: raw["facts"]?.string ?? "",
+    contentSummary: statementText(raw, "contentSummary"),
+    territorialScope: (scope ?? []).isEmpty ? none : scope,
+    effectiveAt: raw["effectiveAt"]?.string ?? "",
+    expiresAt: statementText(raw, "expiresAt"),
+    deadlineAt: statementText(raw["contest"], "deadlineAt"),
+    redress: (raw["redress"]?.array ?? []).compactMap { parseStatementRedress($0) },
+    events: (raw["events"]?.array ?? []).compactMap { parseStatementEvent($0) },
+  )
+  return StatementPage(
+    statement: statement,
+    action: AppealAction(rawValue: body["action"]?.string ?? "") ?? .plain,
+    appeal: parseStatementAppeal(body["appeal"]),
+    counterNotice: parseStatementCounterNotice(body["counterNotice"]),
+  )
+}
+
+/// A filed appeal as `POST /moderation/appeals` answers it (`{ appeal }`).
+public func parseFiledAppeal(_ body: JSONValue) -> StatementAppeal? {
+  parseStatementAppeal(body["appeal"])
+}
+
+// MARK: - What the screen shows
+
+/// The part of the screen that acts on the statement.
+public enum AppealMode: String, Equatable {
+  /// The appeal's form.
+  case appealForm
+  /// The counter-notice's form.
+  case counterNoticeForm
+  /// A counter-notice already filed (or answered): where it stands, no form.
+  case counterNoticeStatus
+  /// The authority's decision: where to seek redress, no form and no jury.
+  case redress
+  /// The statement alone.
+  case summary
+}
+
+/// What the screen offers: the action Mention names, except a form is not offered twice (an appeal filed, a counter-notice that is no
+/// longer available).
+public func appealMode(_ page: StatementPage) -> AppealMode {
+  switch page.action {
+  case .appeal:
+    return page.appeal == none ? .appealForm : .summary
+  case .counterNotice:
+    guard let notice = page.counterNotice else { return .counterNoticeForm }
+    return notice.state == "available" ? .counterNoticeForm : .counterNoticeStatus
+  case .redressOnly:
+    return .redress
+  case .plain:
+    return .summary
+  }
+}
+
+/// The page after an appeal is filed: the appeal Mention answered, and no form.
+public func statementPageAppealed(_ page: StatementPage, _ appeal: StatementAppeal) -> StatementPage {
+  var next = page
+  next.appeal = appeal
+  return next
+}
+
+/// The page after a counter-notice is filed: its claim's notice is `filed`, and no form.
+public func statementPageCounterNoticed(_ page: StatementPage) -> StatementPage {
+  var next = page
+  var notice = page.counterNotice ?? StatementCounterNotice()
+  notice.state = "filed"
+  next.counterNotice = notice
+  return next
+}
+
+/// The claim a counter-notice answers: the one Mention names, none when it names none (the screen cannot file then).
+public func counterNoticeReference(_ page: StatementPage) -> String? {
+  page.counterNotice?.claimReference
+}
+
+/// The redress that names an authority (`kind: authority`): the order's authority and its member state, for a decision that is not
+/// appealable here.
+public func statementAuthorityRedress(_ statement: Statement) -> StatementRedress? {
+  statement.redress.first { $0.kind == "authority" }
+}
+
+/// One line of the decision's timeline: what happened, when, and the kind that picks its words.
+public struct StatementTimelineEntry: Equatable, Identifiable {
+  public let id: String
+  /// `restricted`, `appeal_opened`, `appeal_decided`, `lifted`, `notice_released`, `counter_notice_filed`, `suit_filed`, `reinstated`
+  /// or `reinstate_scheduled`.
+  public let kind: String
+  /// The ISO time; none for an entry with no date of its own.
+  public var at: String? = none
+  public var outcome: String? = none
+}
+
+/// The decision's story, oldest first: the restriction, what the statement's events say, the appeal Mention holds when the events
+/// do not say it yet, and the counter-notice's state with the day the content is scheduled to return.
+public func statementTimeline(_ page: StatementPage) -> [StatementTimelineEntry] {
+  let statement = page.statement
+  var entries: [StatementTimelineEntry] = [
+    StatementTimelineEntry(id: "restricted", kind: "restricted", at: statement.effectiveAt.isEmpty ? none : statement.effectiveAt),
+  ]
+  var opened = false
+  var decided = false
+  for event in statement.events {
+    switch event.type {
+    case "contest_opened":
+      opened = true
+      entries.append(StatementTimelineEntry(id: event.id, kind: "appeal_opened", at: event.createdAt))
+    case "contest_decided":
+      decided = true
+      entries.append(StatementTimelineEntry(id: event.id, kind: "appeal_decided", at: event.createdAt, outcome: event.outcome))
+    case "restriction_lifted":
+      entries.append(StatementTimelineEntry(id: event.id, kind: "lifted", at: event.createdAt))
+    case "notice_released":
+      entries.append(StatementTimelineEntry(id: event.id, kind: "notice_released", at: event.createdAt))
+    default:
+      continue
+    }
+  }
+  if let appeal = page.appeal {
+    if !opened && !appeal.filedAt.isEmpty {
+      entries.append(StatementTimelineEntry(id: "appeal-filed", kind: "appeal_opened", at: appeal.filedAt))
+    }
+    if !decided && appeal.status == "decided" {
+      entries.append(StatementTimelineEntry(id: "appeal-decided", kind: "appeal_decided", at: appeal.decidedAt, outcome: appeal.outcome))
+    }
+  }
+  var sorted = entries.enumerated().sorted { a, b in
+    let left = a.element.at ?? ""
+    let right = b.element.at ?? ""
+    return left == right ? a.offset < b.offset : left < right
+  }.map { $0.element }
+  if let notice = page.counterNotice {
+    switch notice.state {
+    case "filed":
+      sorted.append(StatementTimelineEntry(id: "counter-notice", kind: "counter_notice_filed"))
+      if let day = notice.reinstateAt {
+        sorted.append(StatementTimelineEntry(id: "reinstate-scheduled", kind: "reinstate_scheduled", at: day))
+      }
+    case "reinstated":
+      sorted.append(StatementTimelineEntry(id: "reinstated", kind: "reinstated", at: notice.reinstateAt))
+    case "suit_filed":
+      sorted.append(StatementTimelineEntry(id: "suit-filed", kind: "suit_filed"))
+    default:
+      if let day = notice.reinstateAt {
+        sorted.append(StatementTimelineEntry(id: "reinstate-scheduled", kind: "reinstate_scheduled", at: day))
+      }
+    }
+  }
+  return sorted
+}
+
+/// The day (`2026-12-14`) an ISO time falls on, as a date line in the reader's language; the text itself when it does not read.
+public func statementDate(_ iso: String) -> String {
+  guard let date = Date.parse(iso8601: iso) else { return iso }
+  return date.formatted(date: .long, time: .omitted)
+}

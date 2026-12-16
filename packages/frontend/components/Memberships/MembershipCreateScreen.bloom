@@ -1,5 +1,5 @@
-// Create a membership community (`app/(app)/memberships/create.tsx`): what it is, who owns it ("My account" or one of the organisations,
-// projects or channels the reader operates, Oxy's `GET /accounts`), its name, handle and description, the visibility line and its toggle
+// Create a membership community (`app/(app)/memberships/create.tsx`): what it is, who owns it ("My account" or one of the organisations
+// or projects the reader operates, Oxy's `GET /accounts`), its name, handle and description, the visibility line and its toggle
 // (public or unlisted), the failure line, and "Create draft", which opens the new community in place of this screen. Signed out it is the
 // sign-in prompt (`SessionGate`). One source for the web and Android.
 
@@ -12,8 +12,8 @@ import Session
 import SettingsAPI
 import SettingsDialog
 
-/// The account kinds that may own a community besides the reader (`['organization', 'project', 'channel']`).
-let MEMBERSHIP_OWNER_KINDS: [String] = ["organization", "project", "channel"]
+/// The account kinds that may own a community besides the reader (`['organization', 'project']`).
+let MEMBERSHIP_OWNER_KINDS: [String] = ["organization", "project"]
 
 func membershipCreateTitle() -> String { String(localized: "memberships.create", defaultValue: "Create community") }
 

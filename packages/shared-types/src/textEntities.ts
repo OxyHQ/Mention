@@ -160,7 +160,7 @@ export interface ScanTextEntitiesOptions {
  *
  * NOT the match order, despite reading like one: this is consumed as a `Set`, so
  * reordering it changes nothing. The alternation order is the
- * `alternatives.push` sequence in {@link createTextEntityPattern}, and the one
+ * `alternatives.push` sequence in {@link compileTextEntityPattern}, and the one
  * step of it that is load-bearing is explained there, next to the code it
  * constrains.
  */
@@ -267,17 +267,12 @@ function sigilSource(kinds: ReadonlySet<TextEntityKind>): string {
   return `(?<boundary>^|${HASHTAG_BOUNDARY_SOURCE})(?:${alternatives.join('|')})`;
 }
 
-/**
- * Compile the one pattern for a given option set.
- *
- * A fresh `RegExp` per scan is deliberate. A shared `/g` instance carries mutable
- * `lastIndex`, so two concurrent scans — or one that returns early — corrupt each
- * other; that is a bug that reproduces only under interleaving and is invisible in
- * a unit test. Compilation is cheap next to the work every caller does with the
- * result, and callers that scan in a hot loop hold their own compiled pattern via
- * {@link createTextEntityPattern}.
- */
+/** Each caller owns its global regex and its mutable lastIndex. */
 export function createTextEntityPattern(options: ScanTextEntitiesOptions = {}): RegExp {
+  return new RegExp(cachedTextEntityPattern(options));
+}
+
+function compileTextEntityPattern(options: ScanTextEntitiesOptions): RegExp {
   const { kinds = DEFAULT_ENTITY_KINDS, urlTerminator = 'whitespace', bareWww = true } = options;
 
   const wanted = new Set(kinds);
@@ -323,34 +318,12 @@ export function createTextEntityPattern(options: ScanTextEntitiesOptions = {}): 
 }
 
 /**
- * Find every entity in `text`, in reading order, non-overlapping.
- *
- * The returned spans partition the text with the plain runs between them, which
- * is what both linkifiers need: walk the list, emit `text.slice(cursor, start)`
- * as plain text, emit the entity, set `cursor = end`.
+ * Building the alternation for mentions, links and tags is expensive even
+ * for short texts. Keep the common patterns private. Both matchAll and
+ * the public factory clone before consuming matches. Cap the cache because
+ * callers can supply arbitrary sequences of kinds.
  */
-/**
- * Compiled patterns, keyed by option set.
- *
- * `createTextEntityPattern` assembles an alternation of a dozen sources and calls
- * `new RegExp` — measured at ~29 µs, and FIXED rather than text-length dependent,
- * so a 10-character body costs the same as a 200-character one. That is fine for
- * the callers this module was written for, and it is not fine for the feed's
- * discovery gate: `detectLowEffort` scans AND strips (two compiles) for every
- * candidate, and the gate now runs on ~90 candidates per Discover request. ~5 ms
- * of blocking event-loop CPU per request, to recompile the same handful of
- * patterns over and over.
- *
- * Bounded by construction: the key is the whole option set, and the callers in
- * this repo use three of them. Safe to share because the ONE consumer is
- * `matchAll` below, which per spec clones the regex and copies `lastIndex` rather
- * than advancing the original — a shared instance carries no state between calls.
- *
- * {@link createTextEntityPattern} deliberately keeps returning a FRESH instance:
- * it is exported, and an external caller driving `.exec()` in a loop would mutate
- * the `lastIndex` of anything it shared. Every current external caller only reads
- * `.source`, but that is their choice to change, not ours to assume.
- */
+const MAX_CACHED_PATTERNS = 32;
 const patternCache = new Map<string, RegExp>();
 
 function cachedTextEntityPattern(options: ScanTextEntitiesOptions): RegExp {
@@ -360,8 +333,8 @@ function cachedTextEntityPattern(options: ScanTextEntitiesOptions): RegExp {
   const hit = patternCache.get(key);
   if (hit) return hit;
 
-  const pattern = createTextEntityPattern(options);
-  patternCache.set(key, pattern);
+  const pattern = compileTextEntityPattern(options);
+  if (patternCache.size < MAX_CACHED_PATTERNS) patternCache.set(key, pattern);
   return pattern;
 }
 

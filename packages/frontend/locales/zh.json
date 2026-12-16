@@ -403,6 +403,19 @@
       "a11y": "清除全部内容"
     },
     "languages": {
+      "changeMain": "更改主要语言",
+      "addVersion": "添加版本",
+      "addVersionHint": "撰写另一个版本。原文仍会保留为{{language}}。",
+      "editing": "选择要编辑的版本",
+      "alternative": "其他版本",
+      "versionChip": "版本 · {{language}}",
+      "manage": "管理{{language}}版",
+      "manageHint": "更改语言或移除此版本。",
+      "keepText": "保留原文",
+      "swapTitle": "将{{language}}设为主要语言？",
+      "swapHint": "此版本将成为原文。你用{{language}}撰写的内容将单独保留为另一个版本。",
+      "removeTitle": "移除{{language}}版？",
+      "removeHint": "只会删除此版本的文字和附件。",
       "add": "添加语言",
       "makeMain": "设为主要语言",
       "missingText": "请用{{language}}撰写这条帖子，或移除该语言。",
@@ -467,6 +480,7 @@
     "draftWithThread_other": "串文（{{count}} 条帖子）",
     "emptyDraft": "空草稿",
     "replyPlaceholder": "发布你的回复",
+    "replyTo": "回复 @{{author}}",
     "commentPlaceholder": "添加评论…",
     "podcast": {
       "title": "添加播客",
@@ -585,8 +599,7 @@
       "none": "我自己",
       "noneSubtitle": "帖子一如既往地以你本人的名义发出",
       "current": "当前",
-      "empty": "你还没有运营其他账号。频道是一种人们可以关注、但无需关注其撰稿人的账号。",
-      "manage": "创建或管理频道",
+      "empty": "你还没有运营其他账号。",
       "alsoPostToProfile": "同时发布到我的主页",
       "alsoPostToProfileHint": "帖子发布后，会同时转发到你自己的主页。"
     },
@@ -708,6 +721,11 @@
     "pending": {
       "sending": "正在发布…",
       "failed": "你的帖子未发送。"
+    },
+    "ethos": {
+      "closedTitle": "你目前无法发帖",
+      "closedDesc": "你的 Ethos 低于零，因此发帖暂时关闭。如果你认为这是误判，可以申诉。",
+      "appeal": "申诉"
     }
   },
   "post": {
@@ -820,7 +838,8 @@
     },
     "share": {
       "sharedPost": "{{who}} 分享了一条帖子"
-    }
+    },
+    "showMoreReplies": "显示更多回复"
   },
   "navigation": {
     "menu": "导航菜单",
@@ -915,7 +934,16 @@
     "deleted": "通知已删除",
     "settings": "通知设置",
     "signInRequired": "登录后即可查看你的通知",
-    "signInRequiredDesc": "登录后，提及、关注、点赞等消息会显示在这里。"
+    "signInRequiredDesc": "登录后，提及、关注、点赞等消息会显示在这里。",
+    "moderation": {
+      "decided_inconclusive": "你的申诉已决定，但没有明确结果",
+      "decided_overturned": "你的申诉成功：对你内容的限制已被撤销",
+      "decided_upheld": "你的申诉已决定：对你内容的限制予以维持",
+      "lifted": "对你内容的限制已解除",
+      "restricted": "你的内容已被限制",
+      "title": "审核",
+      "updated": "关于你内容的审核决定有更新"
+    }
   },
   "collab": {
     "inviteCollaborators": "邀请协作者",
@@ -1658,6 +1686,9 @@
     },
     "uploadHeader": "上传头图",
     "uploadHeaderHint": "建议尺寸：1500x500 像素",
+    "profileHeaderThemeHint": "选择人们在浅色和深色模式下看到的头图。",
+    "uploadHeaderDark": "上传深色模式头图",
+    "uploadHeaderDarkHint": "添加之前，深色模式会显示你的浅色模式头图。",
     "preferences": {
       "title": "偏好设置"
     },
@@ -1705,6 +1736,8 @@
       "ai": "人工智能"
     },
     "create": {
+      "hostOnly": "仅主持人",
+      "noTopic": "无话题",
       "scheduleMissing": "请输入开始时间以安排房间。",
       "startFailed": "房间已创建，但未能开始",
       "schedule": "定时（可选）",
@@ -1815,6 +1848,8 @@
     "listeningWithHost_one": "{{count}} 人正在收听 · {{host}}",
     "listeningWithHost_other": "{{count}} 人正在收听 · {{host}}",
     "list": {
+      "hostTitle": "发起对话",
+      "hostHint": "选择一种形式，立即开播或预约稍后的房间。",
       "create": "创建",
       "empty": "暂无房间",
       "emptyDescription": "创建房间开始实时语音对话，或安排在稍后进行",
@@ -1828,7 +1863,8 @@
     "copied": "已复制",
     "legal": {
       "terms": "服务条款",
-      "privacy": "隐私政策"
+      "privacy": "隐私政策",
+      "healthPrivacy": "Consumer Health Data Privacy"
     },
     "tryAgain": "重试",
     "loadMore": "加载更多",
@@ -1982,7 +2018,6 @@
     "explore": "探索",
     "notifications": "动态",
     "liveRooms": "直播房间",
-    "channels": "频道",
     "saved": "收藏",
     "feeds": "信息流",
     "lists": "列表",
@@ -2200,10 +2235,6 @@
         "subtitle": "此信息流会根据你的账号进行个性化。"
       }
     },
-    "discoverNew": {
-      "title": "发现新的信息流"
-    },
-    "searchPlaceholder": "搜索信息流",
     "yourFeeds": {
       "title": "你的信息流"
     },
@@ -2507,7 +2538,135 @@
     "show": "显示",
     "warn": "警示",
     "blur": "模糊处理",
-    "hide": "隐藏"
+    "hide": "隐藏",
+    "appeal": {
+      "counter": {
+        "address": "邮寄地址",
+        "claim": "申诉 {{reference}}",
+        "description": "被删除的内容",
+        "email": "电子邮件",
+        "error": {
+          "description": "请至少用 10 个字符说明。",
+          "email": "请输入有效的电子邮件地址。",
+          "explanation": "请至少用 20 个字符说明。",
+          "generic": "无法提交你的反通知。请重试。",
+          "invalid": "有些字段需要再检查一下。",
+          "phone": "电话号码只能包含数字、空格以及 + ( ) . -",
+          "required": "请填写此字段。",
+          "statement": "请确认此声明以继续。"
+        },
+        "explanation": "你为什么认为这是错误？",
+        "intro": "这是在一项版权主张（17 U.S.C. § 512）之后被删除的。如果你认为它是被错误删除或被误认，可以提交反通知。",
+        "location": "它出现在哪里（链接，或应用中的位置）",
+        "name": "你的姓名",
+        "phone": "电话",
+        "scheduled": "计划于 {{date}} 恢复。",
+        "send": "提交反通知",
+        "sent": "反通知已提交",
+        "signature": "签名：你的法定全名",
+        "state": {
+          "filed": "你的反通知已提交，并已发送给提出主张的人。",
+          "reinstated": "内容已恢复。",
+          "suit": "提出主张的人已提起诉讼，因此内容保持删除状态。"
+        },
+        "statusTitle": "你的反通知",
+        "timing": "除非提出主张的人提起诉讼，内容计划在你提交后 10 到 14 个工作日恢复。",
+        "title": "提交反通知"
+      },
+      "decision": {
+        "authority": "由公共机构下令",
+        "automated": "自动决定",
+        "jury": "由社区审核员组成的陪审团决定",
+        "staff": "由工作人员决定"
+      },
+      "decisionAutomated": "此决定由自动化系统作出。",
+      "detectionAutomated": "此内容由自动化系统发现。",
+      "error": {
+        "closed": "对此决定提出申诉的期限已过。",
+        "exists": "你已经对此决定提出过申诉。",
+        "generic": "无法发送你的申诉。请重试。",
+        "notAppealable": "此决定无法在此申诉。",
+        "unavailable": "无法连接陪审团服务。没有发送任何内容：请稍后重试。"
+      },
+      "filedOn": "提交于 {{date}}",
+      "form": {
+        "deadline": "你可以在 {{date}} 之前提出申诉。",
+        "intro": "由社区审核员组成的陪审团会审阅你的申诉。它不会交给 Oxy 工作人员。",
+        "more": "向审核员补充更多说明（可选）",
+        "reason": "你为什么不同意？",
+        "send": "发送申诉",
+        "title": "对此决定提出申诉"
+      },
+      "ground": {
+        "illegal": "违法内容",
+        "terms": "违反条款"
+      },
+      "how": "决定是如何作出的",
+      "loadFailed": "无法加载此决定",
+      "noEnd": "没有结束日期。",
+      "notAppealable": "此决定无法在此申诉",
+      "notFound": "未找到决定",
+      "notFoundDesc": "它可能属于另一个账号。请使用与之相关的账号登录。",
+      "openLink": "打开",
+      "otherWays": "其他提出异议的方式",
+      "reason": {
+        "context_missing": "缺少背景信息",
+        "exception_applies": "适用例外情形",
+        "finding_incorrect": "认定有误",
+        "not_responsible": "我对此不负责",
+        "policy_misapplied": "规则被错误适用",
+        "procedural_error": "存在程序错误"
+      },
+      "redressOnly": "由 {{authority}} 下令。公共机构的命令不由社区陪审团审查，因此你无法在此申诉。",
+      "redressOnlyState": "由 {{authority}}（{{state}}）下令。公共机构的命令不由社区陪审团审查，因此你无法在此申诉。",
+      "redressTitle": "向哪里寻求救济",
+      "redressWhere": "要提出异议，请向该机构或法院寻求救济。选项列在下方。",
+      "reference": "编号 {{reference}}",
+      "restriction": {
+        "account_limited": "账号受限",
+        "account_suspended": "账号已暂停",
+        "account_terminated": "账号已关闭",
+        "content_demoted": "内容展示减少",
+        "content_disabled": "内容已停用",
+        "content_geo_restricted": "内容在部分国家/地区被隐藏",
+        "content_removed": "内容已删除",
+        "other": "限制"
+      },
+      "scope": {
+        "countries": "在 {{countries}}",
+        "worldwide": "所有地方"
+      },
+      "scopeTitle": "在哪里、持续多久",
+      "sent": "申诉已发送",
+      "signInRequired": "登录以查看此决定",
+      "signInRequiredDesc": "关于你内容的决定只会显示给相关的人。",
+      "since": "自 {{date}} 起",
+      "status": {
+        "inconclusive": "已决定：没有明确结果",
+        "open": "进行中：社区审核员正在审阅",
+        "overturned": "已决定：限制已被撤销",
+        "upheld": "已决定：限制予以维持"
+      },
+      "statusTitle": "你的申诉",
+      "theAuthority": "下令的机构",
+      "timeline": {
+        "appealOpened": "申诉已提交",
+        "counterNoticeFiled": "反通知已提交",
+        "inconclusive": "申诉已决定：没有明确结果",
+        "lifted": "限制已解除",
+        "noticeReleased": "此通知已送达给你",
+        "overturned": "申诉已决定：限制已被撤销",
+        "reinstated": "内容已恢复",
+        "restricted": "已受限",
+        "scheduled": "计划于 {{date}} 恢复",
+        "suitFiled": "提出主张的人已提起诉讼：内容保持删除状态",
+        "upheld": "申诉已决定：限制予以维持"
+      },
+      "timelineTitle": "发生了什么",
+      "title": "审核决定",
+      "until": "至 {{date}}。",
+      "why": "原因"
+    }
   },
   "feed": {
     "caughtUp": "你已看完全部内容。",
@@ -2664,13 +2823,18 @@
       "misinformation": "虚假信息",
       "explicit_content": "露骨内容",
       "child_safety": "儿童安全",
-      "other": "其他"
+      "other": "其他",
+      "copyright": "版权"
     },
     "title": {
       "account": "举报账号",
       "topic": "举报话题",
       "listing": "举报职位",
       "story": "举报快拍"
+    },
+    "copyright": {
+      "explanation": "版权主张不由社区审核。请在 Oxy 的版权表单中提交通知，由其依法处理。",
+      "open": "打开版权表单"
     }
   },
   "widgets": {
@@ -2688,52 +2852,15 @@
     "rateLimited": "翻译请求过于频繁，请稍候。"
   },
   "channels": {
-    "create": "创建频道",
-    "createFailed": "创建频道失败",
-    "createSubtitle": "频道以自己的名义发帖。人们关注它，而不必关注你。",
-    "createTitle": "创建一个频道",
-    "created": "频道已创建",
     "creating": "创建中…",
     "handleInvalid": "3–30 个字符：小写字母、数字、_ 或 -",
-    "handleLabel": "频道用户名",
     "handlePlaceholder": "用户名",
-    "none": "你还没有运营任何频道。",
-    "title": "频道",
-    "titleLabel": "频道名称",
-    "yours": "你的频道",
     "badge": {
       "a11yLabel": "此账号是一个频道"
     },
-    "signInRequired": "登录后即可管理你的频道",
-    "signInRequiredDesc": "频道是一种人们可以关注、但无需关注其撰稿人的账号。",
     "compose": {
       "repostUnconfirmed": "已发布到频道。请检查你的主页，确认是否已转发。",
       "scheduledNoRepost": "已设置定时发布。发出之后，记得把它转发到你自己的主页。"
-    },
-    "settings": {
-      "title": "频道设置",
-      "operatorOnly": "只有运营者才能管理此频道",
-      "saveFailed": "更新频道失败",
-      "byline": "署名",
-      "signPosts": "标注撰稿人",
-      "signPostsFooter": "频道以自己的名义署名发帖。开启后，撰写者的名字会一并标出；关闭后，这一信息完全不会离开服务器。",
-      "delete": "删除此频道",
-      "deleteFooter": "删除频道会销毁它发布过的一切内容。此操作无法撤销，帖子一旦消失就无法找回。",
-      "deleteConfirmTitle": "删除 {{name}}？",
-      "deleteConfirmPosts_one": "这将销毁此频道发布的 {{count}} 条帖子，以及帖子上的所有点赞和收藏。",
-      "deleteConfirmPosts_other": "这将销毁此频道发布的 {{count}} 条帖子，以及帖子上的所有点赞和收藏。",
-      "deleteConfirmEmpty": "此频道没有发布过内容，因此没有帖子会被销毁。",
-      "deleteConfirmReposts_one": "他人对这些帖子的 {{count}} 次转发也会一并消失。",
-      "deleteConfirmReposts_other": "他人对这些帖子的 {{count}} 次转发也会一并消失。",
-      "deleteConfirmFediverse": "我们会请求每一台收到副本的服务器将其删除。请求由我们发出，但无法强制它们照办。",
-      "deleteConfirmAccount": "频道账号最后会被归档，此后无人能关注它，也无法再以它的名义发布内容。",
-      "deleteConfirmAction_one": "删除 {{count}} 条帖子",
-      "deleteConfirmAction_other": "删除 {{count}} 条帖子",
-      "deleteConfirmActionEmpty": "删除此频道",
-      "deleted": "频道已删除"
-    },
-    "insights": {
-      "operatorOnly": "只有运营者才能查看此频道的数据洞察"
     },
     "writers": {
       "caption": "此刊物在帖子上标注过的撰稿人。",
@@ -2759,8 +2886,7 @@
       "back": "上一步",
       "done": "知道了",
       "cancel": "取消"
-    },
-    "mentionChannels": "Mention 频道"
+    }
   },
   "labelers": {
     "by": "来自",
@@ -3288,6 +3414,8 @@
     "addThought": "添加想法…",
     "unavailable": "视频不可用",
     "shared_a_post": "分享了一条帖子",
+    "download": "下载",
+    "downloadFailed": "无法下载此视频。",
     "link_copied": "链接已复制",
     "sharing_not_available": "分享功能不可用",
     "share_failed": "分享帖子失败",
@@ -4810,7 +4938,7 @@
       "minutes": "{{count}} 分钟",
       "hours": "{{count}} 小时",
       "license": "许可：{{name}}",
-      "source": "原始文件",
+      "source": "来源",
       "directedBy": "导演：{{name}}",
       "blocked": "此电影在你所在的国家/地区不可用",
       "missing": "电影不可用",
@@ -5083,5 +5211,16 @@
   "getTheApp": {
     "scan": "扫码获取应用",
     "title": "获取应用"
+  },
+  "time": {
+    "ago": {
+      "now": "刚刚",
+      "seconds": "{{count}}秒",
+      "minutes": "{{count}}分钟",
+      "hours": "{{count}}小时",
+      "days": "{{count}}天",
+      "months_one": "{{count}}个月",
+      "months_other": "{{count}}个月"
+    }
   }
 }

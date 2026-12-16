@@ -181,6 +181,7 @@ struct PostVideoBox: View, Equatable {
 /// the first frame; a gif has none and no sound), the hairline rule and, on a video, the mute button.
 struct PostStripVideo: View {
   let media: ItemMedia
+  let height: Double
 
   var body: some View {
     let gif = media.kind == "gif"
@@ -193,12 +194,18 @@ struct PostStripVideo: View {
         .loops()
         .allowsPictureInPicture(false)
         .autoplay(BloomPreferences.shared.autoplaysMedia)
-        .frame(width: .full, height: .full)
+        // Like a single video, use the stream's own shape if this post has no dimensions.
+        .frame(maxHeight: height)
+        .aspectRatio(media.shaped ? media.aspect : 0.0)
         PostInsetRule()
         if !media.playsAsGif { PostMuteButton() }
       }
     }
     .alignment(.bottomTrailing)
+    .frame(width: .fit, height: height)
+    .background(.surface)
+    .corner(.lg)
+    .clipped()
   }
 }
 

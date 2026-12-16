@@ -18,6 +18,7 @@
 
 import AlloChat
 import AlloChatSettings
+import AlloDevices
 import AlloInbox
 import AlloLinks
 import AlloPlace
@@ -175,12 +176,16 @@ public struct MentionChatRequestsReader: View {
   }
 }
 
-/// Settings → Privacy → Chat: AlloSDK's chat settings (`AlloChatSettingsScreen`), the same screen Allo's own Settings shows, over the
-/// reader's session. Signed out it is nothing (the page's own gate asks to sign in).
+/// Settings → Privacy → Chat: AlloSDK's chat settings (`AlloChatSettingsScreen`), the same screen Allo's own Settings shows, and the
+/// account's devices (`AlloDevicesList`, with Remove): the one place devices are shown, never in the chats. Over the reader's session;
+/// signed out it is nothing (the page's own gate asks to sign in).
 public struct MentionChatSettings: View {
   public var body: some View {
     if let chat = MentionAllo.shared.chat() {
-      AlloChatSettingsScreen(chat: chat)
+      VStack(alignment: .leading, spacing: .lg) {
+        AlloChatSettingsScreen(chat: chat)
+        AlloDevicesList(chat: chat, titled: true)
+      }
     }
   }
 }

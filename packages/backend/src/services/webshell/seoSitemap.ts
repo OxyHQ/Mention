@@ -24,7 +24,9 @@
  * Mention's own only: the profiles, posts, videos and starter packs of accounts
  * that live here. A remote account's pages stay indexable and are reached by
  * links, but are never listed. Hashtag pages are Mention's, and count every
- * indexable post, a remote one included.
+ * indexable post, a remote one included. An account whose Ethos is below zero
+ * is not listed, nor are its posts, videos or starter packs: they are listed
+ * through the profile sitemap's author set (`ethosStanding.ts`).
  *
  * ## Two cadences
  *
@@ -66,6 +68,7 @@ import {
 } from '../../db/federation/actorRepository';
 import { federatedActorFields, federatedActors } from '../../db/schema/federation';
 import { posts } from '../../db/schema/posts';
+import { postGeoRestrictions } from '../../db/schema/moderationDirectives';
 import { starterPackMembers, starterPacks } from '../../db/schema/lists';
 import { STARTER_PACK_MIN_INDEXED_MEMBERS } from './starterPackPage';
 import { userSettings } from '../../db/schema/userProfile';
@@ -95,6 +98,7 @@ import {
 } from './indexability';
 import { loadPostTexts } from './postSearchText';
 import { storedAccount } from './recentPostSample';
+import { hasNegativeEthos, negativeEthosAmong } from '../accounts/ethosStanding';
 
 /** Safely below Google's 50,000-URL and 50 MB limits. */
 export const SITEMAP_URL_LIMIT = 40_000;
@@ -142,7 +146,7 @@ const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
  * Bumped when what may be listed changes: a catalog built under another one is
  * due at once, hashtags included, while it keeps serving until then.
  */
-export const SITEMAP_POLICY = 12;
+export const SITEMAP_POLICY = 13;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the hashtags may get before every post is walked again. */
@@ -254,9 +258,16 @@ export interface MentionProfileSeoPolicy {
   /**
    * Search engines may index it. False when the account opted out
    * (`privacy.searchEngineIndexing`, or its origin's `discoverable` /
-   * `indexable`), and whenever it is not `visible`.
+   * `indexable`), whenever it is not `visible`, and while its Ethos is below
+   * zero (`ethosNegative`).
    */
   indexable: boolean;
+  /**
+   * The account's Ethos is below zero (`ethosStanding.ts`): its pages are served
+   * `noindex` with an `X-Robots-Tag` header, and the sitemaps leave it out. Always
+   * false while Ethos scoring is off, and for a federated account, which has none.
+   */
+  ethosNegative: boolean;
 }
 
 /**
@@ -268,8 +279,8 @@ export async function mentionProfileSeoPolicy(
   oxyUserId: string | undefined,
   options: { federated?: boolean } = {},
 ): Promise<MentionProfileSeoPolicy> {
-  if (!oxyUserId) return { visible: true, indexable: !options.federated };
-  const [[settings], federated] = await Promise.all([
+  if (!oxyUserId) return { visible: true, indexable: !options.federated, ethosNegative: false };
+  const [[settings], federated, ethosNegative] = await Promise.all([
     getDb()
       .select({
         visibility: userSettings.privacyProfileVisibility,
@@ -279,6 +290,8 @@ export async function mentionProfileSeoPolicy(
       .where(eq(userSettings.oxyUserId, oxyUserId))
       .limit(1),
     findFederatedVisibilityOptOuts([oxyUserId]).then((optOuts) => optOuts.get(oxyUserId)),
+    // Ethos is an Oxy account's; a federated account has none to read.
+    options.federated ? false : hasNegativeEthos(oxyUserId),
   ]);
   const visible = (!settings || settings.visibility === 'public') && !federated?.requiresSignIn;
   return {
@@ -286,7 +299,9 @@ export async function mentionProfileSeoPolicy(
     indexable:
       visible &&
       (!settings || settings.searchEngineIndexing) &&
-      originAllowsIndexing(Boolean(options.federated), federated),
+      originAllowsIndexing(Boolean(options.federated), federated) &&
+      !ethosNegative,
+    ethosNegative,
   };
 }
 
@@ -375,9 +390,22 @@ function noContentWarning(): ReturnType<typeof or> {
   return or(isNull(posts.federationSpoilerText), sql`trim(${posts.federationSpoilerText}) = ''`);
 }
 
-/** A post that may be listed: an author's post (above) that is not behind a content warning. */
+/**
+ * No `geo_restrict` directive in force on the post. Its page differs by the reader's country, so
+ * nothing shared (a sitemap, a page's reply list, a prerendered list, IndexNow) may carry it.
+ */
+function noGeoRestriction(): SQL {
+  return sql`not exists (select 1 from ${postGeoRestrictions}
+    where ${qualified(postGeoRestrictions.postId)} = ${qualified(posts.id)}
+      and ${qualified(postGeoRestrictions.liftedAt)} is null)`;
+}
+
+/**
+ * A post that may be listed: an author's post (above) that is not behind a content warning and not
+ * restricted in any country.
+ */
 function publicSeoPost(): ReturnType<typeof and> {
-  return and(publicSeoAuthorPost(), noContentWarning());
+  return and(publicSeoAuthorPost(), noContentWarning(), noGeoRestriction());
 }
 
 /**
@@ -703,7 +731,7 @@ async function listedPostRows(
 
 /**
  * Of these accounts, those a profile sitemap lists, with their profile URL:
- * a listed post, local on Oxy's word too, and not adult.
+ * a listed post, local on Oxy's word too, not adult and not below zero in Ethos.
  */
 async function listedProfiles(oxyUserIds: readonly string[]): Promise<Map<string, string>> {
   const posted: string[] = [];
@@ -717,8 +745,17 @@ async function listedProfiles(oxyUserIds: readonly string[]): Promise<Map<string
     if (row) posted.push(oxyUserId);
   }
   const listed = new Map<string, string>();
-  for (const user of await bulkUsers(posted)) {
-    if (!user.username || isFederatedProfile(user) || (await isAdultSitemapAccount(user))) continue;
+  const users = await bulkUsers(posted);
+  const negative = await negativeEthosAmong(users.map((user) => user.id));
+  for (const user of users) {
+    if (
+      !user.username ||
+      isFederatedProfile(user) ||
+      negative.has(user.id) ||
+      (await isAdultSitemapAccount(user))
+    ) {
+      continue;
+    }
     listed.set(user.id, `${config.web.origin}${canonicalProfilePath(user)}`);
   }
   return listed;
@@ -832,8 +869,7 @@ export class SitemapNotReadyError extends Error {
 }
 
 export type SitemapShardLookup =
-  | { status: 'ok'; xml: string; builtAt?: string }
-  | { status: 'absent' };
+  { status: 'ok'; xml: string; builtAt?: string } | { status: 'absent' };
 
 export async function readSitemapCatalog(): Promise<SitemapCatalog | undefined> {
   return sitemapCache.get<SitemapCatalog>(CATALOG_KEY);
@@ -981,12 +1017,17 @@ async function buildProfileSitemaps(): Promise<{
       .map((user) => [user.id, user]),
   );
 
+  // One read for every author, off the request path. An account below zero in Ethos is
+  // not listed, so neither are its posts, videos or starter packs: each is listed by
+  // this set. Nobody is below zero while Ethos scoring is off (`ethosStanding.ts`).
+  const negative = await negativeEthosAmong(userById.keys());
+
   const profiles = sitemapWriter('profiles', NATIVE_SITEMAP_BUCKET);
   const listable = new Set<string>();
   for (const row of rows) {
     const user = row.oxyUserId ? userById.get(row.oxyUserId) : undefined;
     if (!user || !row.oxyUserId) continue;
-    if (await isAdultSitemapAccount(user)) continue;
+    if (negative.has(row.oxyUserId) || (await isAdultSitemapAccount(user))) continue;
     listable.add(row.oxyUserId);
     await profiles.add({
       loc: `${config.web.origin}${canonicalProfilePath(user)}`,
@@ -1171,7 +1212,7 @@ export function filmSitemapThumbnail(film: CatalogFilmDetail): string | undefine
 
 /**
  * The catalog's published films as the video sitemap lists them: the page `/watch/<slug>`, its
- * thumbnail ({@link filmSitemapThumbnail}), the stored feature as the content, whether it is
+ * thumbnail ({@link filmSitemapThumbnail}), the HLS stream as the content, whether it is
  * family friendly from its age rating and content (an adults-only or graphic film is not), and, for a film shown only in
  * some countries, Google's `restriction` naming them. No `player_loc`: a film has no embeddable
  * player, and Google refuses one equal to the page.

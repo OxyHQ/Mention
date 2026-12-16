@@ -72,6 +72,7 @@
 
 import { readTargetDatabase, runMigrations } from '@oxy.so/db/migrate';
 import { logger } from '../utils/logger';
+import { resolveDatabaseUrl } from './databaseUrl';
 import { REQUIRED_EXTENSIONS } from './extensions';
 import { MIGRATIONS_FOLDER } from './migrationsFolder';
 
@@ -98,8 +99,11 @@ async function main(): Promise<void> {
   // dry run could report "nothing to do" over it, ensures the extensions only
   // once there is work, applies one migration per transaction, and re-reads the
   // ledger afterwards rather than trusting the apply.
+  // `runMigrations` takes only a url, so it gets the canonical one: identity
+  // and TLS rebuilt by `databaseUrl.ts`, nothing left for the driver to read
+  // differently between postgres.js 3 and 4.
   await runMigrations({
-    databaseUrl,
+    databaseUrl: resolveDatabaseUrl(databaseUrl).url,
     migrationsFolder: MIGRATIONS_FOLDER,
     extensions: REQUIRED_EXTENSIONS,
     run: 'all',

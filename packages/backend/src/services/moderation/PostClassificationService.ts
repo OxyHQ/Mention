@@ -48,13 +48,7 @@ import { metrics } from '../../utils/metrics';
 
 /** What became of one shadow-lane post, for `post_evaluation_total`. */
 type ShadowOutcome =
-  | 'completed'
-  | 'superseded'
-  | 'cost_uncertain'
-  | 'refused'
-  | 'rejected'
-  | 'exhausted'
-  | 'released';
+  'completed' | 'superseded' | 'cost_uncertain' | 'refused' | 'rejected' | 'exhausted' | 'released';
 
 /**
  * AI-powered post classification service.

@@ -402,6 +402,10 @@ public struct ReplyFeedItem: Codable, Identifiable {
     public var pinned: Bool? = none
   /// The parent's author hearted this reply.
     public var creatorHeart: Bool? = none
+  /// The reply's author has a negative Ethos, so the reader folds it under "show more". Only ever `true`, and
+  /// only while Oxy's Ethos scoring is on: absent for every author at or above zero, and for the reader's own replies.
+  /// A fold hides nothing from a reader who opens it.
+    public var ethosFolded: Bool? = none
     @jsNull public var originalPost: HydratedPostSummary? = none
     @jsNull public var quotedPost: HydratedPostSummary? = none
   /// A quote's subject cannot be shown. Reveals no target identity or reason.

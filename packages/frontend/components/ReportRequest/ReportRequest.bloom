@@ -1,0 +1,34 @@
+// The write of a report (`POST /reports`), in a module of its own: the pages that report something (a post's menu, a story) import
+// this, never the sheet's form (`Report`), which loads only where it is drawn. A static import of the sheet's module put its whole tree
+// in every first load.
+
+/// What `POST /reports` takes (`reportService`): what is reported (`post`, `user`, `room`, `trend`, `job`, `story`), its id, the reasons
+/// and the words.
+struct ReportInput: Codable {
+  let reportedType: String
+  let reportedId: String
+  let categories: [String]
+  var details: String? = none
+}
+
+/// Reports something (`POST /reports`): whether it is reported. One the reader already reported (409) counts as reported.
+public func sendReport(
+  _ client: HTTPClient,
+  type: String,
+  id: String,
+  categories: [String],
+  details: String? = none,
+) async -> Bool {
+  do {
+    let _ = try await client.send(
+      .post,
+      "/reports",
+      json: ReportInput.encode(ReportInput(reportedType: type, reportedId: id, categories: categories, details: details)),
+    )
+    return true
+  } catch let failure as HTTPError {
+    return failure.status == 409
+  } catch {
+    return false
+  }
+}

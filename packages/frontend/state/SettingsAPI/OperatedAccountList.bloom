@@ -1,0 +1,34 @@
+// The accounts of Oxy's graph the reader operates (`accounts.list()`), as data: what the operated accounts' settings screens read to
+// decide whether the reader may open one.
+
+/// An account of Oxy's graph the reader operates (`AccountNode`): its id, kind and handle.
+public struct OperatedAccount: Equatable {
+  public let accountId: String
+  public let kind: String
+  public let username: String
+  public var name: String = ""
+}
+
+/// The accounts `GET /accounts` lists (`accounts.list()`).
+public func operatedAccounts(_ payload: JSONValue?) -> [OperatedAccount] {
+  (payload?["accounts"]?.array ?? []).compactMap { node in
+    guard let id = node["accountId"]?.string else { return none }
+    let row = node["account"] ?? JSONValue.null
+    return OperatedAccount(
+      accountId: id,
+      kind: node["kind"]?.string ?? "",
+      username: row["username"]?.string ?? "",
+      name: row["name"]?["displayName"]?.string ?? "",
+    )
+  }
+}
+
+/// The account of `kind` whose handle is `handle` (`getNormalizedUserHandle`: no leading `@`, any case), or none: the reader does not operate it.
+public func operatedAccount(_ accounts: [OperatedAccount], kind: String, handle: String) -> OperatedAccount? {
+  let wanted = (handle.hasPrefix("@") ? String(handle.dropFirst()) : handle).lowercased()
+  for account in accounts {
+    let own = (account.username.hasPrefix("@") ? String(account.username.dropFirst()) : account.username).lowercased()
+    if account.kind == kind && own == wanted && !wanted.isEmpty { return account }
+  }
+  return none
+}

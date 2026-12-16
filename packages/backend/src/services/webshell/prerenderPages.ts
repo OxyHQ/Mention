@@ -4,7 +4,7 @@
  * catalog film. Pure: the route hands each what it read.
  */
 import type { PostEngagementSummary } from '@mention/shared-types';
-import type { HomePageCopy } from './homePageCopy';
+import type { HomePageCopy } from '@mention/shared-types/seo';
 import {
   countLabel,
   type PrerenderListPost,
@@ -18,7 +18,7 @@ import { escapeHtml } from './webShellRenderer';
 
 /**
  * The homepage, as its first frame and its `<noscript>` both say it. `copy` is
- * Mention's own section and footer (`homePageCopy.ts`); another deployment has
+ * Mention's own section and footer (`HOME_PAGE_COPY`, shared-types `seo`); another deployment has
  * none and links Explore instead.
  */
 export function homeContent(page: {
@@ -116,19 +116,8 @@ export function accountContent(page: {
  * rest in a collapsed "About": the full credit, the license, the subtitle languages with each
  * source's credit, and the original file.
  */
-/** The film's own art behind its logo in the heading: decorative (`alt=""`), so the heading's name is the logo's. */
-function titleArt(art: { url: string } | undefined): string {
-  return art ? `<img class="mp-title-art" src="${escapeHtml(art.url)}" alt="">` : '';
-}
-
 export function filmContent(film: {
   title: string;
-  /** Its title logo in the page's language, drawn inside the page's one heading (its alt the localized title). */
-  titleLogo?: { url: string };
-  titleLogoAlt?: string;
-  /** Its landscape art (a text-free frame, else its backdrop), the band its logo sits on. */
-  cardLandscape?: { url: string };
-  backdrop?: { url: string };
   year: number;
   runtimeMinutes: number;
   synopsis: string;
@@ -170,10 +159,7 @@ export function filmContent(film: {
         .join('')}</ul></dd>`
     : '';
   return (
-    // The page's one heading: the title logo, its alt the title in the page's language, else the title.
-    (film.titleLogo
-      ? `<h1 class="mp-title mp-title-band">${titleArt(film.cardLandscape ?? film.backdrop)}<img class="mp-title-logo" src="${escapeHtml(film.titleLogo.url)}" alt="${escapeHtml(film.titleLogoAlt ?? film.title)}"></h1>`
-      : `<h1 class="mp-title">${escapeHtml(film.title)}</h1>`) +
+    `<h1 class="mp-title">${escapeHtml(film.title)}</h1>` +
     `<p class="mp-lead">${escapeHtml(film.rightsHolder)} · ${link(film.license.url, film.license.name, 'license')}</p>` +
     `<p class="mp-meta">${escapeHtml(facts)}</p>` +
     (film.ageRating ? `<p class="mp-meta">Age rating: ${escapeHtml(film.ageRating)}+</p>` : '') +

@@ -20,7 +20,7 @@ import {
   type VideoSearchFilters,
   type ViewsAnchor,
 } from '../services/search/videoSearchFilters';
-import { relevantSearchResults } from '../services/search/relevance';
+import { relevantSearchResults, searchSubject } from '../services/search/relevance';
 import { orderSearchPage } from '../services/quality/consume/search';
 import { collectReadable } from '../services/webshell/readablePage';
 import { logger } from '../utils/logger';
@@ -30,7 +30,7 @@ import { createScopedOxyClient } from '../utils/oxyHelpers';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { config } from '../config';
 import { getRuntimeOxyClient } from '../runtime/oxyClient';
-import { PostVisibility } from '@mention/shared-types';
+import { PostVisibility, SEARCH_OVERVIEW_LANE_LIMIT } from '@mention/shared-types';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../utils/chronoCursor';
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { isAbsoluteHttpUrl } from '../connectors/shared/url';
@@ -431,9 +431,12 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         mediaType === 'image' || mediaType === 'video' || mediaType === 'gif'
           ? mediaType
           : undefined;
+      const requiresMedia = Boolean(
+        kind || specificVideo || operators.hasMedia || hasMedia === 'true',
+      );
       if (kind && !(specificVideo && kind === 'video')) {
         conditions.push(searchMediaMatch(textSearch, kind));
-      } else if (!kind && !specificVideo && (operators.hasMedia || hasMedia === 'true')) {
+      } else if (!kind && !specificVideo && requiresMedia) {
         conditions.push(searchMediaMatch(textSearch));
       }
 
@@ -484,6 +487,15 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       // in `services/search/postSearch.ts`.
       // A cashtag's alias alone (`#FairCoin`) is that cashtag's search: its posts under every alias, never the bare word.
       const searchText = operators.textQuery ? postSearchText(operators.textQuery) : undefined;
+      // The All tab has no cursor. Its small response can draw from a
+      // wider pool without changing the page boundaries of Posts or Videos.
+      const preview =
+        req.query.preview === 'true' && cursor === undefined && videoFilters.sort === 'relevance';
+      const topicPreview =
+        preview &&
+        !requiresMedia &&
+        rawQuery === operators.textQuery &&
+        Boolean(searchSubject(rawQuery));
       const fetchAfter = (last: SearchRow | undefined, size: number) => {
         if (byViews) {
           const viewsAnchor = last
@@ -499,7 +511,9 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         return findPostSearchPage(
           and(...conditions, ...(anchor ? [chronoKeyset(posts, anchor)] : [])),
           size,
-          searchText ? { ...searchText, newest: anchor?.createdAt } : undefined,
+          searchText
+            ? { ...searchText, requiresMedia, topicPreview, newest: anchor?.createdAt }
+            : undefined,
         );
       };
 
@@ -567,9 +581,15 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       // `services/webshell/readablePage.ts`. Taken from the raw rows, they answered
       // "does a hidden post match this query" (`from:` a private profile, a
       // keyword, `limit=1`) and the cursor carried the hidden row's id.
-      const entries = await collectReadable({ want: limitNum + 1, fetchAfter, hydrate });
-      const hasMoreResults = entries.length > limitNum;
-      const page = entries.slice(0, limitNum);
+      const entries = await collectReadable({
+        want: preview ? DEFAULT_SEARCH_LIMIT : limitNum + 1,
+        // A preview never pages or refills with increasingly old results.
+        scanBudget: preview ? DEFAULT_SEARCH_LIMIT : undefined,
+        fetchAfter,
+        hydrate,
+      });
+      const hasMoreResults = !preview && entries.length > limitNum;
+      const page = preview ? entries : entries.slice(0, limitNum);
       const anchor = hasMoreResults ? page[page.length - 1]?.row : undefined;
       // After the cursor is chosen: this only reorders the page, never trims it. `date` and
       // `views` promise an exact order, so only `relevance` (the default) is reordered.
@@ -577,12 +597,19 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       results.posts =
         videoFilters.sort === 'relevance'
           ? [
-              ...(await orderSearchPage(relevantSearchResults(items, operators), operators, {
-                id: currentUserId,
-                oxyClient: scopedOxyClient,
-              })),
+              ...(await orderSearchPage(
+                relevantSearchResults(items, operators, topicPreview ? 'preview' : 'page'),
+                operators,
+                {
+                  id: currentUserId,
+                  oxyClient: scopedOxyClient,
+                },
+              )),
             ]
           : items;
+      if (preview) {
+        results.posts = results.posts.slice(0, Math.min(SEARCH_OVERVIEW_LANE_LIMIT, limitNum));
+      }
       results.hasMore = hasMoreResults;
       results.nextCursor = anchor
         ? byViews

@@ -64,11 +64,7 @@ export function profileViewerOf(req: AuthRequest): ProfileViewer {
 
 /** The kinds of remote work a view can ask for. */
 export type ProfileViewWork =
-  | 'posts'
-  | 'graph_profile'
-  | 'graph_connections'
-  | 'starter_feeds'
-  | 'history';
+  'posts' | 'graph_profile' | 'graph_connections' | 'starter_feeds' | 'history';
 
 /**
  * - `run`: do it.

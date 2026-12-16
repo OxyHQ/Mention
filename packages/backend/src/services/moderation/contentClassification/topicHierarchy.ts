@@ -253,6 +253,17 @@ export const SUBTOPICS = [
       'jornada electoral',
       'urna electoral',
       'elecciones generales',
+      'run for office',
+      'running for office',
+      'ran for office',
+      'run for public office',
+      'running for public office',
+      'run for president',
+      'running for president',
+      'presentarse a las elecciones',
+      'candidatura a la presidencia',
+      'candidato a la alcaldía',
+      'candidata a la alcaldía',
       'ballot measure',
       'polling station',
       'presidential candidate',
@@ -277,6 +288,8 @@ export const SUBTOPICS = [
       'peace agreement',
       'alto el fuego',
       'ceasefire',
+      'doctrina dahiya',
+      'dahiya doctrine',
       'ocupación militar',
       'military occupation',
       'territorios ocupados',
@@ -298,7 +311,19 @@ export const SUBTOPICS = [
     slug: 'parliament',
     en: 'Parliament',
     es: 'Parlamento',
-    terms: ['senate', 'senado'],
+    terms: [
+      'senate',
+      'senado',
+      'congressman',
+      'congresswoman',
+      'congressmen',
+      'congresswomen',
+      'member of congress',
+      'member of parliament',
+      'congresista',
+      'congresistas',
+      'escaño parlamentario',
+    ],
   },
   {
     parent: 'science',
@@ -535,6 +560,17 @@ export const SUBTOPICS = [
   displayEs?: string;
   terms: readonly string[];
 }[];
+
+/** Only spelling variants of a reviewed label. Related terms such as
+ * telescope can support a classification but never identify the same trend.
+ * Keep ñ distinct and never apply accent folding to arbitrary prose. */
+export function topicLabelVariants(label: string): string[] {
+  const plain = label
+    .normalize('NFD')
+    .replace(/\u0301/gu, '')
+    .normalize('NFC');
+  return [...new Set([label, plain, label.replace(/[ -]/g, ''), plain.replace(/[ -]/g, '')])];
+}
 
 export function spanishTopicLabel(item: (typeof SUBTOPICS)[number]): string {
   return 'displayEs' in item ? item.displayEs : item.es;

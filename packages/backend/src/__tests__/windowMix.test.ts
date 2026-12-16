@@ -86,3 +86,33 @@ it('spaces coverage of the same event across accounts and page boundaries withou
   expect(mix([b, c], [a])).toEqual([c, b]);
   expect(mix([a, b])).toEqual([a, b]);
 });
+
+it('gives other voices a turn after two appearances even across pages', () => {
+  const post = (author: string): MixKey => ({ author, source: 'federated' });
+  const recent = ['a', 'b', 'a', 'b'].map(post);
+  const items = ['a', 'b', 'c', 'd'].map(post);
+  const result = mix(items, recent);
+  expect(result.slice(0, 2)).toEqual(items.slice(2));
+  expect(result.slice(2)).toEqual(items.slice(0, 2));
+  expect(mix(items.slice(0, 2), recent)).toEqual(items.slice(0, 2));
+});
+
+it('rotates interleaved sources and topics beyond eight positions while keeping every post', () => {
+  const post = (author: string, topic?: string): MixKey => ({ author, topic, source: 'bluesky' });
+  const recent = [
+    post('a', 'politics'),
+    post('b'),
+    post('c', 'politics'),
+    post('d'),
+    post('e'),
+    post('a'),
+    post('f', 'politics'),
+    post('d'),
+    post('b'),
+  ];
+  const next = [post('a'), post('c', 'politics'), post('d'), post('g'), post('h', 'science')];
+  const ordered = mix(next, recent);
+  expect(ordered.slice(0, 2)).toEqual(next.slice(3));
+  expect(ordered).toHaveLength(next.length);
+  expect(new Set(ordered)).toEqual(new Set(next));
+});

@@ -1,5 +1,6 @@
 // The feeds directory (`app/(app)/feeds.tsx` with no TS): `/feeds`. The built-in feeds, the live trends as feeds under
-// them, the public custom feeds with their search, and the reader's own feeds. One source for the web and Android.
+// them, and the reader's own feeds. One source for the web and Android. Finding other people's feeds is Search's Feeds tab
+// (`/search`), not this screen: the original's "Discover New Feeds" section was retired by the owner (2026-12-14).
 //
 // Its rows are the screen's own (`PresetRow`, `TrendFeedRow`, `FeedRow`): the 36 glyph or avatar, the title over its muted lines, 12
 // above and below and a hairline under, in the page's 16 inset. A row opens the feed: a built-in feed or a trend by its descriptor
@@ -7,7 +8,7 @@
 //
 // Signed in, every row has its pin button beside it (`canEdit`: the reader's saved feeds, `FeedPins`), and the toolbar has Create
 // feed (`/feeds/new`; the original's page FAB, which the shell has no slot for). A signed-out reader gets neither, as in the original.
-// The search ignores case and accents (`foldSearchText`: Bloom's `localizedStandardContains`), and a pull reads the feeds again.
+// A pull reads the reader's feeds again.
 // A minor's account is offered no ranked feed (`useAgeProtections`, `presetFeedOffered`).
 // Not here yet: the trends the reader hid on another screen (the trends store).
 
@@ -15,7 +16,6 @@ import Cards
 import Core
 import Feed
 import Profile
-import QueryContent
 import Search
 import Session
 import Trends
@@ -89,13 +89,8 @@ public struct FeedsScreen: View {
   private let session = MentionSession.shared
   private let pins = FeedPins.shared
 
-  @State private var publicFeeds: [ProfileCollectionCard] = []
   @State private var myFeeds: [ProfileCollectionCard] = []
   @State private var trends: [Trend] = []
-  @State private var loading = true
-  @State private var failed = false
-  @State private var query = ""
-  @State private var attempt = 0
   @State private var refreshing = false
 
   /// The built-in feeds this reader is offered (`presetFeedOffered`): the ones relative to an account need one, and a minor's account
@@ -104,33 +99,9 @@ public struct FeedsScreen: View {
     presetFeeds().filter { presetFeedOffered($0.id, signedIn: session.signedIn, minor: session.minor) }
   }
 
-  /// The public feeds the search keeps: a match in the title, the description or the owner's handle, case and accents
-  /// ignored (`foldSearchText`): `musica` finds `Música`.
-  func filtered() -> [ProfileCollectionCard] {
-    let term = query.trimmed()
-    if term.isEmpty { return publicFeeds }
-    return publicFeeds.filter {
-      card in
-      guard let feed = card.feed else { return false }
-      return feed.displayName.localizedStandardContains(term) ||
-        (feed.description ?? "").localizedStandardContains(term) ||
-        (feed.creator?.username ?? "").localizedStandardContains(term)
-    }
-  }
-
-  /// The public feeds, and the reader's own when signed in (`GET /feeds?mine=true`), which the public list leaves out.
+  /// The reader's own feeds when signed in (`GET /feeds?mine=true`); a failed read leaves the section out.
   func read() async {
-    loading = true
-    failed = false
-    let mine: [ProfileCollectionCard] = session.signedIn ? (await customFeedCards(client, ["mine": "true"]) ?? []) : []
-    if let all = await customFeedCards(client, ["publicOnly": "true"]) {
-      let mineIds = Set(mine.compactMap { $0.feed?.id })
-      publicFeeds = all.filter { !mineIds.contains($0.feed?.id ?? "") }
-      myFeeds = mine
-    } else {
-      failed = true
-    }
-    loading = false
+    myFeeds = session.signedIn ? (await ownFeedCards(client) ?? []) : []
   }
 
   /// The pin button of a row (`PinButton`), signed in only (`canEdit`).
@@ -223,49 +194,6 @@ public struct FeedsScreen: View {
     }
   }
 
-  func discover() -> View {
-    let shown = filtered()
-    VStack(spacing: .none) {
-      heading(String(localized: "feeds.discoverNew.title", defaultValue: "Discover New Feeds"))
-      Search($query)
-      .label(String(localized: "feeds.searchPlaceholder", defaultValue: "Search feeds"))
-      .onClearText { query = "" }
-      .padding(.top, .sm)
-      .padding(.bottom, .xs)
-      QueryContent(
-        loading: loading && publicFeeds.isEmpty,
-        failed: failed && publicFeeds.isEmpty,
-        retry: { attempt += 1 },
-        skeleton: ProfileCollectionSkeleton(tab: "feeds"),
-        failure: EmptyState(String(localized: "feed.empty.title", defaultValue: "Couldn't load posts"))
-        .style(.compact)
-        .action(
-          Button(Text(String.common(.retry))).onPress {
-            attempt += 1
-          },
-        ),
-      ) {
-        if shown.isEmpty {
-          if query.trimmed().isEmpty {
-            EmptyState(String(localized: "marketplace.emptyTitle", defaultValue: "No feeds found"))
-            .style(.compact)
-          } else {
-            EmptyState(String(localized: "marketplace.emptyTitle", defaultValue: "No feeds found"))
-            .style(.compact)
-            .description(
-              String(
-                localized: "marketplace.emptySearchSubtitle",
-                defaultValue: "Try a different search term or category",
-              ),
-            )
-          }
-        } else {
-          for card in shown { customRow(card).id(card.path) }
-        }
-      }
-    }
-  }
-
   var body: some View {
     let offered = presets()
     ScrollView {
@@ -299,7 +227,6 @@ public struct FeedsScreen: View {
             .id(trend.id)
           }
         }
-        discover()
         if !myFeeds.isEmpty {
           heading(String(localized: "feeds.yourFeeds.title", defaultValue: "Your Feeds"), place: 2)
           for card in myFeeds { customRow(card).id("mine-\(card.path)") }
@@ -322,27 +249,25 @@ public struct FeedsScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "feeds.title", defaultValue: "Feeds"))
         .presentation(.floating)
-        .toolbar(
-          HStack(spacing: .none) {
-            if pins.canEdit {
-              Button(Icon(.add))
-              .shape(.circle)
-              .style(.subtle)
-              .tint(.neutral)
-              .onPress { onOpen(.place(path: "/feeds/new")) }
-              .label(String(localized: "feeds.create.title", defaultValue: "Create feed"))
-            }
-            Button(Icon(.settings3))
+        .toolbar {
+          if pins.canEdit {
+            Button(Icon(.add))
             .shape(.circle)
             .style(.subtle)
             .tint(.neutral)
-            .onPress { onOpen(.place(path: "/settings/feed")) }
-            .label(String(localized: "sidebar.settings", defaultValue: "Settings"))
-          },
-        )
+            .onPress { onOpen(.place(path: "/feeds/new")) }
+            .label(String(localized: "feeds.create.title", defaultValue: "Create feed"))
+          }
+          Button(Icon(.settings3))
+          .shape(.circle)
+          .style(.subtle)
+          .tint(.neutral)
+          .onPress { onOpen(.place(path: "/settings/feed")) }
+          .label(String(localized: "sidebar.settings", defaultValue: "Settings"))
+        }
         .inPage(),
     )
-    .task(id: "\(attempt)|\(session.signedIn)") { await read() }
+    .task(id: "\(session.signedIn)") { await read() }
     // The reader's saved feeds, for the pins (`useFeedPreferences`), read once per account.
     .task(id: session.accountId ?? "") { await pins.load(client) }
     // The live trends in the reader's language (the trends store's read); a failed read leaves the section out.

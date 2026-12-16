@@ -207,12 +207,7 @@ return claimed
 `;
 
 export type OriginRefusal =
-  | 'backoff'
-  | 'host-rate'
-  | 'network-rate'
-  | 'allowance'
-  | 'person'
-  | 'unavailable';
+  'backoff' | 'host-rate' | 'network-rate' | 'allowance' | 'person' | 'unavailable';
 
 export type OriginClaim =
   /** `claimed` indexes into the posts asked for; empty when none was due. */

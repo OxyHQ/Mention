@@ -251,9 +251,10 @@ public struct TVFilmPlayer: View {
   }
 
   func player(_ film: CatalogFilmDetail) -> View {
-    HStack(alignment: .center, spacing: .none) {
+    guard let source = filmVideoSource(film) else { return tvFilmUnavailable(.missing, retry: { Task { await load() } }) }
+    return HStack(alignment: .center, spacing: .none) {
       WatchPlayer(
-        video: filmVideoSource(film),
+        video: source,
         rounded: false,
         nowPlaying: playing(film),
         letterbox: false,

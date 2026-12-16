@@ -159,6 +159,15 @@ export function startSchedulers(): void {
     logger.warn('Failed to start account quality review job', error);
   }
 
+  // Per-instance Ethos (leader-gated, quiet hours, once a day): measures how often juries confirmed spam from
+  // each remote instance. The figures are applied to ranking only while Oxy's Ethos scoring is on.
+  try {
+    const { instanceEthosJob } = require('../services/ethos/instanceEthosJob');
+    instanceEthosJob.start();
+  } catch (error) {
+    logger.warn('Failed to start instance Ethos job', error);
+  }
+
   // IndexNow (leader-gated, production only): sends the public URLs that were
   // published, edited or removed, at most once every five minutes.
   try {
@@ -184,6 +193,18 @@ export function startSchedulers(): void {
     moderationReconciliationJob.start();
   } catch (error) {
     logger.warn('Failed to start moderation reconciliation job', error);
+  }
+
+  // Oxy moderation directives (leader-gated): reads Oxy's feed of restrict / geo_restrict / restore
+  // orders for posts Oxy cannot act on, at most every 60 s and on boot, carries each out and
+  // acknowledges it (`services/moderation/directives`; oxy legal-flows design §1.5). Nothing inbound.
+  try {
+    const {
+      moderationDirectiveJob,
+    } = require('../services/moderation/directives/ModerationDirectiveJob');
+    moderationDirectiveJob.start();
+  } catch (error) {
+    logger.warn('Failed to start moderation directive job', error);
   }
 
   // Oxy account-deletion reconciliation (leader-gated): reads Oxy's signed
@@ -358,6 +379,13 @@ export async function stopSchedulers(): Promise<void> {
   }
 
   try {
+    const { instanceEthosJob } = require('../services/ethos/instanceEthosJob');
+    instanceEthosJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop instance Ethos job', error);
+  }
+
+  try {
     const { indexNowJob } = require('../services/webshell/indexNowJob');
     indexNowJob.stop();
   } catch (error) {
@@ -385,6 +413,15 @@ export async function stopSchedulers(): Promise<void> {
     moderationReconciliationJob.stop();
   } catch (error) {
     logger.warn('Failed to stop moderation reconciliation job', error);
+  }
+
+  try {
+    const {
+      moderationDirectiveJob,
+    } = require('../services/moderation/directives/ModerationDirectiveJob');
+    moderationDirectiveJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop moderation directive job', error);
   }
 
   try {

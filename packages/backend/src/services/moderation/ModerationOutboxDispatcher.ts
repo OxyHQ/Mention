@@ -3,6 +3,7 @@ import { logger } from '../../utils/logger';
 import { referReportOutboxEvent } from './ContentReferralWorker';
 import { applyDecisionOutboxEvent } from './ModerationDecisionWorker';
 import { deliverReportOutboxEvent } from './ModerationDeliveryWorker';
+import { deliverStatementOutboxEvent } from './legal/statementDeliveryWorker';
 import type { ModerationOutboxEvent } from '../../db/moderation/moderationOutboxRepository';
 import { dispatchModerationOutbox } from './ModerationOutboxService';
 import { canDeliverToCrowdSource } from './crowdSourceClient';
@@ -38,6 +39,9 @@ export async function handleModerationOutboxEvent(event: ModerationOutboxEvent):
       return;
     case 'report.refer':
       await referReportOutboxEvent(event);
+      return;
+    case 'statement.deliver':
+      await deliverStatementOutboxEvent(event);
       return;
   }
 }

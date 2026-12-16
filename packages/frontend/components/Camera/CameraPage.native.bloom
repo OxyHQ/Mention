@@ -229,7 +229,8 @@ public struct CameraPage: View {
     .screenBackground(.black)
     .colorScope(.dark)
     .navigationBarBackButtonHidden()
-    .replacesBottomBar()
+    // Full screen: no app toolbar over the viewfinder.
+    .bottomToolbar(.hidden)
     .documentTitle(String(localized: "camera.open", defaultValue: "Open camera"))
     .task {
       if opened { return }
