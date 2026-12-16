@@ -35,7 +35,7 @@ public func ethosAppealAddress(_ restriction: EthosRestriction) -> String? {
 /// day or one that cannot be read, so the notice never says a date it does not have.
 func ethosPendingDay(_ restriction: EthosRestriction, locale: String, timeZone: String) -> String? {
   guard let text = restriction.pendingFrom, let date = try? Date(text, strategy: .iso8601) else { return none }
-  return date.formatted(date: .long, time: .omitted, locale: locale, timeZone: timeZone)
+  return date.formatted(DateFormat.dateTime.year().month(.wide).day(), locale: locale, timeZone: timeZone)
 }
 
 /// The title and the paragraphs for `restriction`. `locale` and `timeZone` write the day a raised minimum starts (`""`: the device's).
