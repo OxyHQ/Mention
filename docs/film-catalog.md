@@ -140,8 +140,63 @@ catalog's reads leave the tracks' text out. Beside the player each source is cre
 languages and a link: a Commons file's page ("Wikimedia Commons contributors, CC BY-SA 4.0", with the contributors a definition names), the
 publisher's page, the producer's upload.
 
+**Sidecar, not HLS renditions.** Subtitles stay WebVTT files beside the playlist, not `EXT-X-MEDIA
+TYPE=SUBTITLES` renditions: every player Mention ships draws them itself (Bloom's web player and its
+Android phone and TV players: the CC button and the Captions menu), which also lets a reader pick any
+language whatever audio plays, and a track's credit and license stay with the film's block. The one
+player that cannot is native iOS, whose AVPlayer draws only the captions an HLS playlist carries (Bloom
+records side-loaded WebVTT there as "not drawn yet"); Mention builds no iOS app (web, Android and TV
+only), so no rendition is added. When one ships, subtitles move into the playlist rather than a second
+path being kept.
+
 Pendatang: en, ms, zh-Hans, zh-Hant, it, yue from Commons; es, ta, id, ja from Kuman Pictures'
 official YouTube upload (CC BY 3.0, recorded in the film's rights notes).
+
+## Audio tracks
+
+A film has one audio track unless its definition (`audioTracks`, `services/watch/catalogFilms.ts`) names
+two or more; then `post_films.audio_tracks` (jsonb, `StoredFilmAudioTrack`, `post_films_audio_tracks_check`)
+lists them in the order of the feature's audio streams, the film's own sound first (`original: true`,
+`kind: 'original'`): its BCP 47 `language`, its `label` in its own language, its `kind` (`original`,
+`dub`, `audio-description`), and the `credit`, `creditUrl`, `licenseName` and `licenseUrl` of its source.
+Null: one track, nothing to choose. No film of the catalog has any yet.
+
+**Encoding.** The seed encodes the film's own sound and each extra track (an official audio file, or the
+audio of a video file, by https address, with its `stream` and an `offsetSec` against the feature) as AAC
+streams of one MP4 (`scripts/lib/filmEncoding.ts`): in the definition's order, each tagged with its
+language (ISO 639-2: an MP4 keeps no region, so `es-419` is `spa`) and its name (the MP4 `handler_name`,
+which is all an MP4 keeps of a stream's `title`), the film's own with the default disposition, the extras
+as stereo, none longer than the feature. The picture is kept as it is when it is H.264, 8-bit with square
+pixels, else re-encoded as for any master. The result is read back and the run stops unless it has exactly
+the tracks defined, in order, with their language, name and default. Oxy turns the streams into HLS audio
+renditions (`EXT-X-MEDIA TYPE=AUDIO`, one per stream); a feature with one stream stays what it was.
+
+**Rules** (`services/watch/filmAudio.ts`, refused in a plan as in a run, before anything is downloaded):
+two or more tracks, the film's own first and only once; every language a BCP 47 tag whose language the
+MP4 tag table knows; every label distinct; every extra track from an https source that names who made it,
+where it is published and its license; and **a dub or an audio description is a derivative: a film whose
+license allows no derivatives (`CC-BY-ND-2.0`, `CC-BY-NC-ND-3.0`) takes only a track its licensor
+published itself, marked `official: true` and recorded in the film's rights notes.**
+
+**Existing films.** `--only=audio` (never part of a run that names no group) compares the definition's
+tracks with the stored ones and, when they differ, encodes the feature again from `download`, stores it
+as a new file and writes `audio_tracks`, `video_file_id` and the post's media in one transaction, then
+refreshes the media's facts (Oxy transcodes the new file; the old one stays until the account's files are
+pruned). A plan prints the change and says the feature is rebuilt on apply. A film with `audioTracks`
+cannot be written from existing files (`--video-file-id`): its encode is what is checked.
+
+**Reading it.** `GET /watch/films/:slug` returns `audioTracks` (`FilmAudioTrack`: `language`, `label`,
+`kind`, `original`, `credit`, `creditUrl`, `license`) only when the film has two or more; the playlist
+itself (`video.hlsUrl`) carries the renditions, so the player needs no list from the API. The page's
+JSON-LD states `inLanguage` (the languages in the film's order) on the `Movie` and its `VideoObject` for
+such a film only (no language is recorded for a film with one track). About credits each dub and audio
+description (`Audio`, on the web page's first frame too); the film's own sound is credited as the film is.
+
+**Playing it.** Bloom's player offers an Audio menu beside Captions when the stream has two or more audio
+renditions (hidden otherwise), switches without restarting, remembers the reader's choice by language,
+and starts in the language the app names with `.audioLanguage(…)` (the reader's UI language) when the
+stream has it, else the film's own. Captions are the sidecar tracks described above and keep working
+with any audio.
 
 ## Skip intro
 
@@ -348,6 +403,7 @@ without `media`), and a film not written yet is skipped. Without `--only` a run 
 | `catalog`   | the hero's order (`featured_rank`); the catalog status only when the definition names one                                                                      |
 | `intro`     | `intro_start`, `intro_end`                                                                                                                                     |
 | `subtitles` | the tracks, fetched and converted                                                                                                                              |
+| `audio`     | the audio tracks, with the feature that carries them re-encoded and stored again (only when named: never part of a run without `--only`)                       |
 | `art`       | logo position, scale and ink, title logos, backdrop pool, the original title logo, files named by flag, and those files added to the post's media when missing |
 | `media`     | no column: Oxy's facts of the post's media (size, duration, the HLS stamp, captions)                                                                           |
 

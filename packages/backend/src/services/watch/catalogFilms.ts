@@ -7,7 +7,12 @@
  * poster or logo. A title with no title logo of Mention's own is drawn as text.
  */
 
-import type { FilmCatalogStatus, FilmKind, FilmLocalizedText } from '@mention/shared-types';
+import type {
+  FilmAudioKind,
+  FilmCatalogStatus,
+  FilmKind,
+  FilmLocalizedText,
+} from '@mention/shared-types';
 import type { FilmLicenseId } from './filmLicense';
 
 /** A frame of the film, by its time in seconds; `centerX` (0–1) is where a narrower crop centres. */
@@ -67,6 +72,12 @@ export interface CatalogFilmDefinition {
   /** Its subtitle tracks, one source per language (`scripts/seedCatalogFilms.ts` reads them). */
   subtitles?: FilmSubtitleDefinition[];
   /**
+   * Its audio tracks when it has more than one, the film's own first (`scripts/seedCatalogFilms.ts`
+   * muxes each as an AAC stream of the feature; `services/watch/filmAudio.ts` holds the rules); none:
+   * one audio track, nothing to choose. Adding or changing them re-encodes the feature.
+   */
+  audioTracks?: FilmAudioTrackDefinition[];
+  /**
    * Its title logos per language, files already in @mention's Oxy Files: the producer's own
    * (`official`, as published) or Mention's adaptation (`adapted`, only when its license allows
    * derivatives). The `original` one is its title logo; the others are shown in their language.
@@ -84,6 +95,29 @@ export interface CatalogFilmDefinition {
    */
   intro?: { startSec: number; endSec: number };
 }
+
+/**
+ * An audio track of a film: the feature's own sound (`original`, the stream the file plays: its first
+ * audio stream, or the `audioUrl` of a master), or an official source added to it by address, with who
+ * made it and on what license. `label` is its name in its own language, the stream's `title`.
+ */
+export type FilmAudioTrackDefinition = { language: string; label: string } & (
+  | { kind: 'original' }
+  | {
+      kind: Exclude<FilmAudioKind, 'original'>;
+      /** The audio file, or a video file whose audio it is (https). */
+      url: string;
+      /** Which audio stream of that file, counted from 0 (default 0). */
+      stream?: number;
+      /** Seconds the track starts later (positive) or earlier (negative) against the feature; default 0. */
+      offsetSec?: number;
+      /** Published by the film's licensor itself: the only dub a NoDerivatives film takes. */
+      official?: true;
+      credit: string;
+      creditUrl: string;
+      license: { name: string; url: string };
+    }
+);
 
 export type FilmTitleLogoDefinition = {
   /** ISO 639-1. */

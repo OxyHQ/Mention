@@ -39,6 +39,7 @@ import {
   FILM_KINDS,
   FILM_LOGO_INKS,
   FILM_LOGO_POSITIONS,
+  type FilmAudioKind,
   type FilmLocalizedText,
   RESERVED_WATCH_SLUGS,
   type FilmLogoSource,
@@ -58,6 +59,25 @@ export interface StoredFilmSubtitle {
   licenseUrl: string;
   /** Translated by Mention from another track, never an official one. */
   translated?: boolean;
+}
+
+/**
+ * One audio track of a film as stored, in the order of its feature's audio streams (the file's
+ * `0:a:N`): what the player's Audio menu names, and the credit and license of its source. A film
+ * with one audio track stores none.
+ */
+export interface StoredFilmAudioTrack {
+  /** BCP 47 (`en`, `es-419`). */
+  language: string;
+  /** Its name in its own language, the stream's `title` (HLS `NAME`). */
+  label: string;
+  kind: FilmAudioKind;
+  /** The film's own sound, which plays first: exactly one track, the first. */
+  original: boolean;
+  credit: string;
+  creditUrl: string;
+  licenseName: string;
+  licenseUrl: string;
 }
 
 /** A title logo in one language as stored: an image file of the film's post and what it reads. */
@@ -180,6 +200,11 @@ export const postFilms = pgTable(
     /** Its subtitle tracks, one per language; null: none. */
     subtitles: jsonb().$type<StoredFilmSubtitle[]>(),
     /**
+     * Its audio tracks, the film's own first, when its feature carries two or more audio streams
+     * (the player's Audio menu); null: one audio track, nothing to choose.
+     */
+    audioTracks: jsonb().$type<StoredFilmAudioTrack[]>(),
+    /**
      * Its opening titles, in seconds into the feature: the player offers Skip intro while the
      * playhead is between them and seeks to the end. Both set or both null (not known).
      */
@@ -221,6 +246,11 @@ export const postFilms = pgTable(
     check(
       'post_films_episode_number_check',
       sql`(${t.seasonNumber} is null or ${t.seasonNumber} > 0) and (${t.episodeNumber} is null or ${t.episodeNumber} > 0)`,
+    ),
+    // Audio tracks exist only to be chosen between: two or more, the film's own (default) first.
+    check(
+      'post_films_audio_tracks_check',
+      sql`${t.audioTracks} is null or (jsonb_typeof(${t.audioTracks}) = 'array' and jsonb_array_length(${t.audioTracks}) >= 2 and (${t.audioTracks} -> 0 ->> 'original') = 'true' and ${t.audioTracks} -> 0 ->> 'kind' = 'original')`,
     ),
     index('post_films_series_idx').on(t.seriesId),
     check('post_films_year_check', sql`${t.year} between 1870 and 2200`),

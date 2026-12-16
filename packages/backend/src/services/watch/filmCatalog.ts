@@ -27,6 +27,7 @@ import type {
   FilmCatalogRow,
   FilmCatalogSection,
   FilmImage,
+  FilmAudioTrack,
   FilmIntro,
   FilmLocalizedText,
   FilmTitleLogo,
@@ -422,7 +423,27 @@ export function toCatalogFilmDetail(
       license: { name: track.licenseName, url: track.licenseUrl },
       ...(track.translated ? { translated: true } : {}),
     })),
+    ...filmAudioTracks(film),
     ...filmIntro(film),
+  };
+}
+
+/** A film's audio tracks as the page states them, when it has two or more (one is nothing to choose). */
+export function filmAudioTracks(
+  film: Pick<PostFilmRow, 'audioTracks'>,
+): { audioTracks: FilmAudioTrack[] } | Record<string, never> {
+  const tracks = film.audioTracks;
+  if (!tracks || tracks.length < 2) return {};
+  return {
+    audioTracks: tracks.map((track) => ({
+      language: track.language,
+      label: track.label,
+      kind: track.kind,
+      original: track.original,
+      credit: track.credit,
+      creditUrl: track.creditUrl,
+      license: { name: track.licenseName, url: track.licenseUrl },
+    })),
   };
 }
 

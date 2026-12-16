@@ -63,6 +63,11 @@ export function mapFilmPageOg(
   const alternateNames = [
     ...new Set((film.titleLogos ?? []).map((logo) => logo.title).filter((t) => t !== film.title)),
   ];
+  // The languages it can be heard in, the film's own first: stated only for a film that has chosen between
+  // several (a film with one audio track states no language, none is recorded for it).
+  const inLanguage = film.audioTracks?.length
+    ? film.audioTracks.map((track) => track.language)
+    : undefined;
   const video = {
     '@type': 'VideoObject',
     '@id': `${film.url}#video`,
@@ -73,6 +78,7 @@ export function mapFilmPageOg(
     duration,
     contentUrl: film.video.url,
     url: film.url,
+    ...(inLanguage ? { inLanguage } : {}),
     license: film.license.url,
     creditText: film.attribution,
   };
@@ -113,6 +119,7 @@ export function mapFilmPageOg(
           duration,
           director,
           ...(film.genres.length ? { genre: film.genres } : {}),
+          ...(inLanguage ? { inLanguage } : {}),
           ...(film.poster?.url ? { image: film.poster.url } : image ? { image } : {}),
           license: film.license.url,
           creditText: film.attribution,
