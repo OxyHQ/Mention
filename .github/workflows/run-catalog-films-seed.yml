@@ -20,10 +20,11 @@ name: Run catalog-films seed
 #   mode=dry_run (the default) → reads only; the output says, per film, each
 #     field an applied run would change (old → new), or that it has none, and
 #     refuses what it would refuse (rights, the artwork a definition names).
-#   mode=apply → writes, and requires the exact confirmation phrase. No
-#     operator is named, so a film not in the catalog yet (which would be
-#     downloaded and uploaded to @mention's Files) is refused by Oxy; this
-#     workflow is for films already written.
+#   mode=apply → writes, and requires the exact confirmation phrase. A film not
+#     in the catalog yet is downloaded and uploaded to @mention's Files, which
+#     Oxy allows only on the request of a person who operates @mention
+#     (ADR 0066): name that person in `operator_oxy_user_id`, or Oxy refuses the
+#     upload. A film already written needs no operator.
 
 on:
   workflow_dispatch:
@@ -46,6 +47,10 @@ on:
         type: string
       only:
         description: 'Only these field groups, comma-separated (details, credits, rights, catalog, intro, subtitles, art, media); empty: all'
+        required: false
+        type: string
+      operator_oxy_user_id:
+        description: 'For a film not in the catalog yet: the Oxy id of the person who operates @mention, on whose request its files are stored (letters, digits, dashes)'
         required: false
         type: string
 
@@ -162,6 +167,7 @@ jobs:
           CONFIRM_WRITE: ${{ inputs.confirm_write }}
           SLUG: ${{ inputs.slug }}
           ONLY: ${{ inputs.only }}
+          OPERATOR: ${{ inputs.operator_oxy_user_id }}
           # The seed's field groups (`FILM_FIELD_GROUPS` in
           # packages/backend/src/scripts/lib/catalogFilmChanges.ts; a test holds them equal).
           FIELD_GROUPS: details credits rights catalog intro subtitles art media
@@ -202,6 +208,10 @@ jobs:
             echo "::error::slug must be lowercase letters, digits and dashes (got '$SLUG')."
             exit 1
           fi
+          if [[ -n "$OPERATOR" && ! "$OPERATOR" =~ ^[A-Za-z0-9-]+$ ]]; then
+            echo "::error::operator_oxy_user_id must be letters, digits and dashes (got '$OPERATOR')."
+            exit 1
+          fi
           if [[ -n "$ONLY" ]]; then
             if [[ ! "$ONLY" =~ ^[a-z]+(,[a-z]+)*$ ]]; then
               echo "::error::only must be field groups separated by commas, no spaces (got '$ONLY')."
@@ -216,7 +226,7 @@ jobs:
             done
           fi
 
-          echo "mode: apply=$APPLY slug=${SLUG:-<every film>} only=${ONLY:-<every field group>}"
+          echo "mode: apply=$APPLY slug=${SLUG:-<every film>} only=${ONLY:-<every field group>} operator=${OPERATOR:-<none>}"
 
           # Take the task definition and network config from the LIVE service, so
           # the one-shot runs with the same secrets, roles, subnets and security
@@ -272,6 +282,7 @@ jobs:
             --arg apply "$APPLY" \
             --arg slug "$SLUG" \
             --arg only "$ONLY" \
+            --arg operator "$OPERATOR" \
             '{containerOverrides:[{
                name: $name,
                command: (
@@ -282,6 +293,7 @@ jobs:
                     else [] end)
                  + (if $slug != "" then ["--slug=" + $slug] else [] end)
                  + (if $only != "" then ["--only=" + $only] else [] end)
+                 + (if $operator != "" then ["--operator-oxy-user-id=" + $operator] else [] end)
                )
              }]}')
           # Where the service runs: its capacity provider strategy when it has
