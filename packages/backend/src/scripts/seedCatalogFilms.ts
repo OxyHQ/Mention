@@ -58,6 +58,7 @@ import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
 import { srtToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
 import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
 import pendatangMention from '../services/watch/subtitles/pendatangMention.json';
+import spriteFrightBlender from '../services/watch/subtitles/spriteFrightBlender.json';
 import theColorOfSpaceMention from '../services/watch/subtitles/theColorOfSpaceMention.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
 import { createLargeUploadOxyClient } from '../runtime/oxyClient';
@@ -373,12 +374,13 @@ interface FilmFiles {
 }
 
 /** The producer's own WebVTT tracks kept with the code, by film slug and language. */
-const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+export const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   pendatang: pendatangKuman,
+  'sprite-fright': spriteFrightBlender,
 };
 
 /** Mention's translated WebVTT tracks, by film slug and language. */
-const TRANSLATED_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+export const TRANSLATED_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   pendatang: pendatangMention,
   'the-color-of-space': theColorOfSpaceMention,
 };
@@ -415,7 +417,7 @@ async function buildSubtitles(film: CatalogFilmDefinition): Promise<StoredFilmSu
         language,
         label,
         vtt: srtToVtt(srt),
-        credit: 'Wikimedia Commons contributors, CC BY-SA',
+        credit: `Wikimedia Commons contributors${track.contributors ? ` (${track.contributors})` : ''}, CC BY-SA 4.0`,
         // The file's page, which lists every track of it: one credit line per film, not one per language.
         creditUrl: `https://commons.wikimedia.org/wiki/File:${encodeURI(track.file.replaceAll(' ', '_'))}`,
         licenseName: COMMONS_TEXT_LICENSE.name,

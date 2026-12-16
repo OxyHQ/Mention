@@ -135,7 +135,7 @@ only tracks its rights holders publish. Mention serves each at
 `https://mention.org/watch/<slug>/subtitles/<lang>.vtt` (`text/vtt`, same origin as the player), and
 the app hands them to Bloom's player (`Video.captions`: the CC button and the Captions menu). The
 catalog's reads leave the tracks' text out. Beside the player each source is credited once with its
-languages and a link: a Commons file's page ("Wikimedia Commons contributors, CC BY-SA"), the
+languages and a link: a Commons file's page ("Wikimedia Commons contributors, CC BY-SA 4.0", with the contributors a definition names), the
 publisher's page, the producer's upload.
 
 Pendatang: en, ms, zh-Hans, zh-Hant, it, yue from Commons; es, ta, id, ja from Kuman Pictures'

@@ -109,7 +109,13 @@ export type FilmTitleLogoDefinition = {
  * `subtitles/<film>Kuman.json`).
  */
 export type FilmSubtitleDefinition = { language: string; label: string } & (
-  | { source: 'commons'; file: string; code: string }
+  | {
+      source: 'commons';
+      file: string;
+      code: string;
+      /** The contributors Wikimedia Commons names for the file's tracks, when it does. */
+      contributors?: string;
+    }
   | {
       /** An SRT the publisher serves at its own address. */
       source: 'url';
@@ -157,7 +163,20 @@ const commons = (
   label: string,
   code: string,
   file = PENDATANG_COMMONS_FILE,
-): FilmSubtitleDefinition => ({ language, label, source: 'commons', file, code });
+  contributors?: string,
+): FilmSubtitleDefinition => ({
+  language,
+  label,
+  source: 'commons',
+  file,
+  code,
+  ...(contributors ? { contributors } : {}),
+});
+
+/** The Wikimedia Commons contributors of Pendatang's TimedText pages (en, it, ms, zh-hans, zh-hant). */
+const PENDATANG_CONTRIBUTORS = 'Robertsky, Achim55, PapaYoung89, Tvpuppy';
+const pendatangCommons = (language: string, label: string, code: string): FilmSubtitleDefinition =>
+  commons(language, label, code, PENDATANG_COMMONS_FILE, PENDATANG_CONTRIBUTORS);
 
 /** A language's own name, as the player's menu lists it. */
 const languageName = (tag: string): string => {
@@ -320,11 +339,11 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     intro: { startSec: 0, endSec: 25.8 },
     // One source per language: Commons' tracks, and the producer's own where Commons has none.
     subtitles: [
-      commons('en', 'English', 'en'),
-      commons('ms', 'Bahasa Melayu', 'ms'),
-      commons('zh-Hans', '中文（简体）', 'zh-hans'),
-      commons('zh-Hant', '中文（繁體）', 'zh-hant'),
-      commons('it', 'Italiano', 'it'),
+      pendatangCommons('en', 'English', 'en'),
+      pendatangCommons('ms', 'Bahasa Melayu', 'ms'),
+      pendatangCommons('zh-Hans', '中文（简体）', 'zh-hans'),
+      pendatangCommons('zh-Hant', '中文（繁體）', 'zh-hant'),
+      pendatangCommons('it', 'Italiano', 'it'),
       commons('yue', '粵語', 'yue'),
       kuman('es', 'Español'),
       kuman('ta', 'தமிழ்'),
@@ -459,8 +478,19 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
         label: 'English',
         source: 'url',
         url: 'https://raw.githubusercontent.com/SCgeeker/Paywall_CH_Subtitles/4b4ffc0cbafd1d08bc4e0974dbd5454967a4acf9/Paywall%20The%20Business%20of%20Scholarship%20CC%20BY%2040.en.srt',
-        credit: 'English subtitles by Giannis Tsakonas and contributors, CC BY 4.0',
+        credit:
+          'Giannis Tsakonas, based on a transcription by an anonymous Lifespan.io member, with Elena Milova, Joshua Conway and others; CC BY 4.0',
         creditUrl: 'https://github.com/paywallthemovie/subtitles',
+        license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+      },
+      {
+        language: 'zh-TW',
+        label: '中文（繁體）',
+        source: 'url',
+        // Sau-Chin Chen's set, at the same commit as the English one (the film's official subtitles page lists it).
+        url: 'https://raw.githubusercontent.com/SCgeeker/Paywall_CH_Subtitles/4b4ffc0cbafd1d08bc4e0974dbd5454967a4acf9/Paywall%20The%20Business%20of%20Scholarship%20CC%20BY%2040.zh-tw.srt',
+        credit: 'Sau-Chin Chen, CC BY 4.0',
+        creditUrl: 'https://github.com/SCgeeker/Paywall_CH_Subtitles',
         license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
       },
     ],
@@ -561,10 +591,21 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 188 },
     poster: { at: 214, centerX: 0.52 },
     trailer: { at: 205, seconds: 15 },
-    subtitles: commonsTracks(
-      'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm',
-      'bn de en es fa hu id it pt ru su',
-    ),
+    subtitles: [
+      // Blender Studio's own Malayalam captions on its YouTube upload, kept with the code.
+      {
+        language: 'ml',
+        label: languageName('ml'),
+        source: 'producer',
+        credit: 'Blender Studio, CC BY 4.0',
+        creditUrl: 'https://www.youtube.com/watch?v=_cMxraX_5RE',
+        license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+      },
+      ...commonsTracks(
+        'Sprite_Fright_-_Blender_Open_Movie-full_movie.webm',
+        'bn de en es fa hu id it pt ru su',
+      ),
+    ],
   }),
   blender({
     slug: 'charge',
