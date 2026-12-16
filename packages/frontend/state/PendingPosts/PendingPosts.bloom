@@ -112,7 +112,9 @@ public func pendingFailureMessage(_ error: Error, reply: Bool = false) -> String
 /// What tells a failed send the server refused for the author's Ethos (a link below its minimum, posting closed): the Ethos notice sets it
 /// once it is loaded (the page's first idle moment), so no first load holds any of it. True when it told the refusal.
 public final class PendingRefusal {
-  public static var tell: ((Error) -> Bool)? = none
+  static var tell: ((Error) -> Bool)? = none
+
+  public static func use(_ tell: @escaping (Error) -> Bool) { PendingRefusal.tell = tell }
 }
 
 /// The reader's posts sent from here, newest first.

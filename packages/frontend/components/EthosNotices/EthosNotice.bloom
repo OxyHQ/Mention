@@ -154,7 +154,7 @@ public struct EthosNoticeHost: View {
     VStack {}
       .sheet(EthosRefusals.shared.pending != none, { EthosNoticeSheet() }, { onDismiss: { EthosRefusals.shared.pending = none } })
       // A failed send the server refused for the author's Ethos is told here, once this is loaded (`PendingRefusal`).
-      .task { PendingRefusal.tell = { error in showEthosRefusal(failure: HTTPError.cast(error)) } }
+      .task { PendingRefusal.use({ error in showEthosRefusal(failure: HTTPError.cast(error)) }) }
   }
 }
 
