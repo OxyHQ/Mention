@@ -40,9 +40,9 @@ public func oxyPayload(_ body: JSONValue?) -> JSONValue? {
   return doc["data"] ?? JSONValue.null
 }
 
-/// The base URL of Oxy's API (`EXPO_PUBLIC_OXY_BASE_URL`, `config.ts`'s `OXY_BASE_URL`): production in every
-/// build, debug too, since Oxy owns the account and a local port would read as a signed-out app.
-public let oxyAPIBase = "https://api.oxy.so"
+/// The base URL of Oxy's API: the build's (`bloom.json`'s `config`, `BuildConfig.oxyApi`), production in every build, debug
+/// too, since Oxy owns the account and a local port would read as a signed-out app.
+public let oxyAPIBase = BuildConfig.oxyApi
 
 /// The public (signed-out) client of Oxy's API (people search, profiles), sending the reader's language as
 /// `Accept-Language`, as `mentionPublicClient` does.

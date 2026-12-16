@@ -85,28 +85,31 @@ jobs:
         with:
           path: Mention/.worktrees/app
           persist-credentials: false
+      - name: The commits the app pins for the repositories it reads by path
+        id: pins
+        run: bash Mention/.worktrees/app/.github/scripts/sdk-pins.sh Mention/.worktrees/app >>"$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/oxy
-          ref: main
+          ref: ${{ steps.pins.outputs.oxy }}
           path: oxy
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Gemies
-          ref: bloom
+          ref: ${{ steps.pins.outputs.Gemies }}
           path: Gemies
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Allo
-          ref: main
+          ref: ${{ steps.pins.outputs.Allo }}
           path: Allo
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Clarity
-          ref: main
+          ref: ${{ steps.pins.outputs.Clarity }}
           path: Clarity
           persist-credentials: false
       - name: Lay out the owner's tree and record what is built

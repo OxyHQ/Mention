@@ -47,12 +47,8 @@ env:
   # Allo's chat engine's toolchain (Allo's engine.yml), for the wasm the web build bundles.
   ALLO_ENGINE_TOOLCHAIN: 1.100.1
   WRANGLER_VERSION: '4.130.0'
-  # The line of each other repository `bloom.json` reads by path: oxy's, Allo's and Clarity's `main`; Gemies' `bloom`
-  # (Gemies stays on it). Clarity's is its SDK's Bloom package (`ClaritySDK`: links in text).
-  OXY_REF: main
-  GEMIES_REF: bloom
-  ALLO_REF: main
-  CLARITY_REF: main
+  # The other repositories `bloom.json` reads by path (oxy, Gemies, Allo, Clarity's `ClaritySDK`) are built at the commits
+  # packages/frontend/pins/ names (.github/scripts/sdk-pins.sh), never at a branch head.
 
 jobs:
   scope:
@@ -77,10 +73,11 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 1
-          # The scripts and the Bloom version deploy-web-dependencies.sh --moved compares with the last release.
+          # The scripts, the Bloom version and the pins deploy-web-dependencies.sh --moved compares with the last release.
           sparse-checkout: |
             .github/scripts/
             packages/frontend/toolchain/package.json
+            packages/frontend/pins/
           sparse-checkout-cone-mode: false
       - name: Verify manual release source and CI
         if: github.event_name == 'workflow_dispatch'
@@ -155,28 +152,31 @@ jobs:
           ref: ${{ env.DEPLOY_SHA }}
           path: Mention/.worktrees/app
           persist-credentials: false
+      - name: The commits the app pins for the repositories it reads by path
+        id: pins
+        run: bash Mention/.worktrees/app/.github/scripts/sdk-pins.sh Mention/.worktrees/app >>"$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/oxy
-          ref: ${{ env.OXY_REF }}
+          ref: ${{ steps.pins.outputs.oxy }}
           path: oxy
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Gemies
-          ref: ${{ env.GEMIES_REF }}
+          ref: ${{ steps.pins.outputs.Gemies }}
           path: Gemies
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Allo
-          ref: ${{ env.ALLO_REF }}
+          ref: ${{ steps.pins.outputs.Allo }}
           path: Allo
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Clarity
-          ref: ${{ env.CLARITY_REF }}
+          ref: ${{ steps.pins.outputs.Clarity }}
           path: Clarity
           persist-credentials: false
       - name: Lay out the owner's tree and record what is built
@@ -194,10 +194,10 @@ jobs:
             echo "| --- | --- | --- |"
             echo "| OxyHQ/Mention | main | \`$DEPLOY_SHA\` |"
             echo "| @oxy.so/bloom-language-compiler | packages/frontend/toolchain/package.json | \`$bloom\` |"
-            echo "| OxyHQ/oxy | $OXY_REF | \`$(git -C oxy rev-parse HEAD)\` |"
-            echo "| OxyHQ/Gemies | $GEMIES_REF | \`$(git -C Gemies rev-parse HEAD)\` |"
-            echo "| OxyHQ/Allo | $ALLO_REF | \`$(git -C Allo rev-parse HEAD)\` |"
-            echo "| OxyHQ/Clarity | $CLARITY_REF | \`$(git -C Clarity rev-parse HEAD)\` |"
+            echo "| OxyHQ/oxy | pins/oxy.pin | \`$(git -C oxy rev-parse HEAD)\` |"
+            echo "| OxyHQ/Gemies | pins/Gemies.pin | \`$(git -C Gemies rev-parse HEAD)\` |"
+            echo "| OxyHQ/Allo | pins/Allo.pin | \`$(git -C Allo rev-parse HEAD)\` |"
+            echo "| OxyHQ/Clarity | pins/Clarity.pin | \`$(git -C Clarity rev-parse HEAD)\` |"
           } >>"$GITHUB_STEP_SUMMARY"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:

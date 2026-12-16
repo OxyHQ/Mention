@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Asks deploy-web.yml to release main when the head of a repository the web app builds with moved since the last release,
-# or the locked compiler version changed (deploy-web-dependencies.yml says why and how). Read-only but for that one dispatch. Needs GH_TOKEN and GITHUB_REPOSITORY.
+# Asks deploy-web.yml to release main when a pinned repository the web app builds with moved since the last release (its
+# pin in packages/frontend/pins/), or the locked compiler version changed (deploy-web-dependencies.yml says why and how). Read-only but for that one dispatch. Needs GH_TOKEN and GITHUB_REPOSITORY.
 #
 #   deploy-web-dependencies.sh           dispatch a release when a head moved (deploy-web-dependencies.yml)
 #   deploy-web-dependencies.sh --moved   only say whether one moved: exit 0 when one did, 1 when none did (deploy-web.yml's
@@ -12,33 +12,16 @@
 # path changed; the schedule stays for the hours with no push to Mention.
 set -euo pipefail
 
-workflow=.github/workflows/deploy-web.yml
 repo="${GITHUB_REPOSITORY:?}"
 mode="${1:-dispatch}"
 
-# The line deploy-web.yml builds each repository from (its env, given as the same variable when this runs inside it), so
-# the two never disagree.
-line_of() {
-  if [[ -n "${!1:-}" ]]; then
-    printf '%s\n' "${!1}"
-    return
-  fi
-  sed -n "s/^  $1: *\([A-Za-z0-9._/-]*\).*/\1/p" "$workflow" | head -n 1
-}
-
-# The compiler release moves only when Mention adopts a new package version. Do not contact
-# Bloom's repository or ask the registry for its latest release when deciding whether to deploy.
+# The compiler release moves only when Mention adopts a new package version, and the other repositories only when a commit
+# moves their pins (packages/frontend/pins/, sdk-pins.sh): nothing here asks another repository for its head.
 manifest=packages/frontend/toolchain/package.json
 bloom="$(jq -er '.dependencies["@oxy.so/bloom-language-compiler"]' "$manifest")"
 [[ "$bloom" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$manifest must pin an exact Bloom release"; exit 2; }
-heads="Bloom=$bloom"
-for pair in oxy:OXY_REF Gemies:GEMIES_REF Allo:ALLO_REF Clarity:CLARITY_REF; do
-  name="${pair%%:*}"
-  line="$(line_of "${pair#*:}")"
-  [[ -n "$line" ]] || { echo "::error::$workflow names no ${pair#*:}"; exit 1; }
-  sha="$(gh api "repos/OxyHQ/$name/commits/$line" --jq .sha)"
-  heads="${heads:+$heads }$name=$sha"
-done
+pins="$(bash "$(dirname "${BASH_SOURCE[0]}")/sdk-pins.sh" .)" || exit 2
+heads="Bloom=$bloom $(echo $pins)"
 echo "Heads now: $heads"
 
 built=""

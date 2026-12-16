@@ -726,12 +726,8 @@ jobs:
     permissions:
       contents: read
     env:
-      # Allo's chat engine and the SDK repositories, as in deploy-web.yml.
+      # Allo's chat engine; the SDK repositories at the commits packages/frontend/pins/ names, as in deploy-web.yml.
       ALLO_ENGINE_TOOLCHAIN: 1.100.1
-      OXY_REF: main
-      GEMIES_REF: bloom
-      ALLO_REF: main
-      CLARITY_REF: main
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -744,32 +740,36 @@ jobs:
         env:
           CI_SCOPE_BASE: ${{ env.CI_BASE_REVISION }}
         run: bash .github/scripts/ci-scope.sh frontend
+      - name: The commits the app pins for the repositories it reads by path
+        id: pins
+        if: steps.scope.outputs.run == 'true'
+        run: bash Mention/.worktrees/app/.github/scripts/sdk-pins.sh Mention/.worktrees/app >>"$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
         with:
           repository: OxyHQ/oxy
-          ref: ${{ env.OXY_REF }}
+          ref: ${{ steps.pins.outputs.oxy }}
           path: oxy
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
         with:
           repository: OxyHQ/Gemies
-          ref: ${{ env.GEMIES_REF }}
+          ref: ${{ steps.pins.outputs.Gemies }}
           path: Gemies
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
         with:
           repository: OxyHQ/Allo
-          ref: ${{ env.ALLO_REF }}
+          ref: ${{ steps.pins.outputs.Allo }}
           path: Allo
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.scope.outputs.run == 'true'
         with:
           repository: OxyHQ/Clarity
-          ref: ${{ env.CLARITY_REF }}
+          ref: ${{ steps.pins.outputs.Clarity }}
           path: Clarity
           persist-credentials: false
       - name: Lay out the owner's tree

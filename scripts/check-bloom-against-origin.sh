@@ -2,7 +2,7 @@
 # Checks the Bloom app (packages/frontend) the way deploy-web.yml does, on this machine, before a push.
 #
 # Check a clean Mention HEAD against its frozen release of the Bloom compiler, UI and platform
-# runtimes, plus fresh SDKs from origin. Only the isolated frontend toolchain is installed, so
+# runtimes, plus the SDKs at the commits its pins name (packages/frontend/pins/). Only the isolated frontend toolchain is installed, so
 # declarations in the developer's workspace cannot change the result.
 #
 #   scripts/check-bloom-against-origin.sh [--hook] [--android]
@@ -19,7 +19,7 @@
 # pid). Concurrent Kotlin compiles in one shared daemon ran out of memory (GC overhead limit exceeded) and blocked pushes for
 # an hour. A queued push waits its turn; a holder that died is reaped; after $ANDROID_CHECK_LOCK_WAIT minutes (default 45) the
 # check FAILS with who holds the lock, it never skips. The compile builds in a tree kept per repo
-# (<root>/.android-build/android-check/Mention/{Mention/.worktrees/app,oxy,Gemies,Allo,Clarity}, worktrees moved to this commit and origin/bloom, their
+# (<root>/.android-build/android-check/Mention/{Mention/.worktrees/app,oxy,Gemies,Allo,Clarity}, worktrees moved to this commit and the pins, their
 # generated .bloom/ and Gradle's build kept, so it is incremental), with a fixed Gradle heap ($ANDROID_CHECK_GRADLE_HEAP, default
 # 4g) and the Kotlin daemon's arguments from the generated project (Bloom's), which every repo's check shares, so one warm Gradle and Kotlin daemon serves them all.
 #
@@ -133,16 +133,27 @@ done
 command -v node >/dev/null 2>&1 || cannot_run "node is not on PATH"
 command -v bun >/dev/null 2>&1 || cannot_run "bun is not on PATH, nor at $HOME/.bun/bin"
 
-# The lines used by CI, web deployment and Android release.
-line_of() { case $1 in Gemies) echo bloom ;; *) echo main ;; esac; }
+# The commits CI, the web deploy and the Android release build with: the app's pins (packages/frontend/pins/, read from the
+# commit being checked by .github/scripts/sdk-pins.sh), never a branch head.
+pins="$(git -C "$repo" show HEAD:.github/scripts/sdk-pins.sh)" || cannot_run "no .github/scripts/sdk-pins.sh at HEAD"
+pin_dir="$(mktemp -d "${TMPDIR:-/tmp}/bloom-origin-pins.XXXXXX")"
+mkdir -p "$pin_dir/packages/frontend/pins"
 for r in oxy Gemies Allo Clarity; do
-  git -C "$root/$r" fetch --quiet origin "$(line_of "$r")" || cannot_run "cannot fetch $r's origin/$(line_of "$r")"
+  git -C "$repo" show "HEAD:packages/frontend/pins/$r.pin" >"$pin_dir/packages/frontend/pins/$r.pin" 2>/dev/null || cannot_run "no packages/frontend/pins/$r.pin at HEAD"
+done
+declare -A pinned
+while IFS='=' read -r r sha; do pinned[$r]=$sha; done < <(bash -c "$pins" sdk-pins "$pin_dir") || cannot_run "the pins do not read"
+rm -rf "$pin_dir"
+for r in oxy Gemies Allo Clarity; do
+  sha="${pinned[$r]:-}"
+  [[ -n "$sha" ]] || cannot_run "no pin for $r"
+  git -C "$root/$r" cat-file -e "$sha^{commit}" 2>/dev/null || git -C "$root/$r" fetch --quiet origin "$sha" || cannot_run "cannot fetch $r's pinned $sha"
 done
 head_sha="$(git -C "$repo" rev-parse HEAD)"
-oxy_sha="$(git -C "$root/oxy" rev-parse "origin/$(line_of oxy)")"
-gemies_sha="$(git -C "$root/Gemies" rev-parse "origin/$(line_of Gemies)")"
-allo_sha="$(git -C "$root/Allo" rev-parse "origin/$(line_of Allo)")"
-clarity_sha="$(git -C "$root/Clarity" rev-parse "origin/$(line_of Clarity)")"
+oxy_sha="${pinned[oxy]}"
+gemies_sha="${pinned[Gemies]}"
+allo_sha="${pinned[Allo]}"
+clarity_sha="${pinned[Clarity]}"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/bloom-origin-check.XXXXXX")"
 mkdir -p "$tmp/Mention/.worktrees"
 git -C "$repo" worktree add --quiet --detach "$tmp/Mention/.worktrees/app" "$head_sha"
@@ -152,12 +163,12 @@ git -C "$root/Allo" worktree add --quiet --detach "$tmp/Allo" "$allo_sha"
 git -C "$root/Clarity" worktree add --quiet --detach "$tmp/Clarity" "$clarity_sha"
 ln -s ../../oxy "$tmp/Mention/.worktrees/oxy"
 
-say "Mention ${head_sha:0:9} against its locked Bloom release, oxy ${oxy_sha:0:9} (origin/main), Gemies ${gemies_sha:0:9} (origin/bloom), Allo ${allo_sha:0:9} (origin/main), Clarity ${clarity_sha:0:9} (origin/main)"
+say "Mention ${head_sha:0:9} against its locked Bloom release and its pins: oxy ${oxy_sha:0:9}, Gemies ${gemies_sha:0:9}, Allo ${allo_sha:0:9}, Clarity ${clarity_sha:0:9}"
 cd "$tmp/Mention/.worktrees/app/packages/frontend"
 bun install --cwd toolchain --frozen-lockfile --ignore-scripts
 bun run bloom check --platform web
 bun run bloom test
-say "the app checks and passes its tests against its Bloom release and SDKs from origin."
+say "the app checks and passes its tests against its Bloom release and its pinned SDKs."
 
 # The Android app's Kotlin, where the toolchain is (the owner's under .android-build unless the environment names one).
 if $android; then
@@ -196,7 +207,7 @@ if $android; then
     bun run bloom build android --check-only
     bun run bloom build android --tv --check-only
     lock_release "$android_lock"
-    say "the Android phone and TV apps compile against origin ($(($(date +%s) - started)) s)."
+    say "the Android phone and TV apps compile against the pins ($(($(date +%s) - started)) s)."
   fi
 fi
 finished=true

@@ -44,9 +44,10 @@ CI's `merge_group` trigger is inert until the merge-queue ruleset is enabled on
 
 `mention.org` (the Bloom web app in production, Worker `mention-web-production`) is released by
 `.github/workflows/deploy-web.yml` on a change of Mention's own, and by
-`.github/workflows/deploy-web-dependencies.yml` when the locked compiler version or a dependency in oxy, Gemies, Allo or Clarity moves (checked
-every 15 minutes against the tag `deployed/web-deps`, which each release writes): a fix that lands only in one of them
-can reach mention.org through the same release checks. Both the web and Android install the exact published Bloom release from `packages/frontend/toolchain/bun.lock`.
+`.github/workflows/deploy-web-dependencies.yml` when the locked compiler version or a pin of oxy, Gemies, Allo or Clarity
+(`packages/frontend/pins/<Repo>.pin`) moves (checked against the tag `deployed/web-deps`, which each release writes). Those
+repositories are built at their pinned commits, never at a branch head: a fix in one of them reaches mention.org when the pull
+request moving its pin merges, after Mention's CI passed on it. Both the web and Android install the exact published Bloom release from `packages/frontend/toolchain/bun.lock`.
 
 `api.mention.org` is the primary API host: the web app and the native apps call it, and
 `api.mention.earth` is an alias of the same `mention` service until it is retired. mention.org is
