@@ -2,6 +2,7 @@
 // other answer and for a read that fails.
 
 import Ethos
+import EthosNotices
 import Session
 
 test("only a negative account's answer closes posting, and it carries the appeal") {

@@ -140,6 +140,12 @@ public struct EthosNotice: View {
   }
 }
 
+/// What the waiting refusal's body says was refused.
+func ethosPendingRestriction(_ body: String?) -> EthosRestriction? {
+  guard let text = body else { return none }
+  return ethosRestriction(body: try? JSON.parse(text))
+}
+
 /// The notice in a sheet, over whatever is open: the same notice (`EthosNotice`) with Close under it. The root draws it while a refusal
 /// waits (`EthosRefusals.shared.pending`), and closing it, by the button, the backdrop or Escape, clears it.
 public struct EthosNoticeSheetHost: View {
@@ -147,13 +153,13 @@ public struct EthosNoticeSheetHost: View {
 
   var body: some View {
     BottomSheet {
-      if let restriction = refusals.pending {
+      if let restriction = ethosPendingRestriction(refusals.pending) {
         VStack(alignment: .leading, spacing: .lg) {
           EthosNotice(restriction: restriction)
           Button(String.common(.close)).style(.outline).frame(width: .full).onPress { refusals.dismiss() }
         }
       }
     }
-    .label(ethosNoticeTitle(refusals.pending?.feature))
+    .label(ethosNoticeTitle(ethosPendingRestriction(refusals.pending)?.feature))
   }
 }

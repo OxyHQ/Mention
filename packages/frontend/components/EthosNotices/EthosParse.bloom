@@ -1,0 +1,66 @@
+// Reading what the server says Ethos refused, into an `EthosRestriction` for the notice: the 403's body (`ethosRestriction(body:)`) and the
+// standing's list of extras (`ethosLockedFeatures`). In this module, not `Ethos`, because only the notice reads it, and the notice is
+// loaded when one is first told; the first load decides only that a failure is an Ethos refusal (`isEthosRefusal`).
+
+import Ethos
+
+/// A whole number as the API wrote it (`5`, or `5.0`).
+func ethosWhole(_ value: JSONValue?) -> Int? {
+  if let whole = value?.int { return whole }
+  if let number = value?.number { return Int(number) }
+  return none
+}
+
+/// The raised minimum of a locked extra, as the API writes it: `{ value, effectiveAt }`.
+struct EthosRaise {
+  var value: Int? = none
+  var from: String? = none
+}
+
+func ethosRaise(_ pending: JSONValue?) -> EthosRaise {
+  if pending?.object == none { return EthosRaise() }
+  return EthosRaise(value: ethosWhole(pending?["value"]), from: pending?["effectiveAt"]?.string)
+}
+
+/// What a 403 body says was refused: `{ error: { code, details } }` (the API's error shape), or the `{ code, details }` itself. None
+/// for any other answer, so a screen's own handling of a refusal stays as it was.
+public func ethosRestriction(body: JSONValue?) -> EthosRestriction? {
+  let wrapped = body?["error"]
+  let answer = wrapped?.object != none ? wrapped : body
+  let details = answer?["details"]
+  let appeal = details?["appealUrl"]?.string
+  let code = answer?["code"]?.string ?? ""
+  if code == ETHOS_POSTING_RESTRICTED {
+    return EthosRestriction(appealUrl: appeal)
+  }
+  if code != ETHOS_FEATURE_LOCKED { return none }
+  guard let feature = EthosFeature(rawValue: details?["feature"]?.string ?? "") else { return none }
+  let raise = ethosRaise(details?["pending"])
+  return EthosRestriction(
+    feature: feature,
+    requiredEthos: ethosWhole(details?["requiredEthos"]),
+    pendingEthos: raise.value,
+    pendingFrom: raise.from,
+    appealUrl: appeal,
+  )
+}
+
+/// The extras `GET /ethos/standing` reports `locked` (`features: [{ feature, state, requiredEthos?, pending? }]`), each with the
+/// account's appeal. An extra that is available, or `ending` (still available until a raised minimum starts), is not a restriction.
+public func ethosLockedFeatures(_ features: JSONValue?, appealUrl: String?) -> [EthosRestriction] {
+  var locked: [EthosRestriction] = []
+  for entry in features?.array ?? [] {
+    guard entry["state"]?.string == "locked", let feature = EthosFeature(rawValue: entry["feature"]?.string ?? "") else { continue }
+    let raise = ethosRaise(entry["pending"])
+    locked.append(
+      EthosRestriction(
+        feature: feature,
+        requiredEthos: ethosWhole(entry["requiredEthos"]),
+        pendingEthos: raise.value,
+        pendingFrom: raise.from,
+        appealUrl: appealUrl,
+      ),
+    )
+  }
+  return locked
+}
