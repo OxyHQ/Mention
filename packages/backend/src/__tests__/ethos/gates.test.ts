@@ -46,21 +46,24 @@ beforeEach(() => standings.clear());
 
 describe('posting gate', () => {
   it('refuses a negative account with a code, and links to the appeal', async () => {
-    standings.set('neg', negative({ appealUrl: 'https://mention.org/moderation/appeals' }));
+    const appealUrl = 'https://mention.org/moderation/appeal/stmt-1';
+    standings.set('neg', negative({ appealUrl }));
     const error = await assertMayPost(['neg']).catch((e) => e);
     expect(error).toBeInstanceOf(EthosRestrictionError);
     expect(error).toMatchObject({
       statusCode: 403,
       code: ETHOS_POSTING_RESTRICTED,
-      details: { appealUrl: 'https://mention.org/moderation/appeals' },
+      details: { appealUrl },
     });
-    expect(error.message).toContain('https://mention.org/moderation/appeals');
+    expect(error.message).toContain(appealUrl);
   });
 
-  it("falls back to Mention's own appeals path when Oxy names none", async () => {
+  it('invents no appeal address when Oxy names none: Mention has no appeal screen without a decision', async () => {
     standings.set('neg', negative());
     const error = await assertMayPost(['neg']).catch((e) => e);
-    expect(error.details.appealUrl).toMatch(/^https?:\/\/.+\/moderation\/appeals$/);
+    expect(error).toBeInstanceOf(EthosRestrictionError);
+    expect(error).toMatchObject({ statusCode: 403, code: ETHOS_POSTING_RESTRICTED, details: {} });
+    expect(error.message).not.toMatch(/https?:|appeal/);
   });
 
   it('never locks out an account at exactly 0, nor one above it', async () => {
