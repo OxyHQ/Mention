@@ -238,7 +238,16 @@ try {
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
-const upstream = String(planStep?.env?.UPSTREAM ?? '');
+// The repositories beside the app come from its pins (packages/frontend/pins/, sdk-pins.sh): the pins step writes UPSTREAM
+// for the plan and the `refs` the build clones; the plan step names no line of its own.
+const pinsStep = (jobs.plan?.steps ?? []).find((step) => step.id === 'pins');
+const pinsRun = String(pinsStep?.run ?? '');
+const upstream = (/UPSTREAM=([^"]*)"/.exec(pinsRun) ?? [])[1] ?? '';
+check(pinsRun.includes('sdk-pins.sh'), 'the plan reads the app pins');
+check(
+  planStep?.env?.UPSTREAM === undefined,
+  'the plan step names no repository line of its own (the pins step sets UPSTREAM)',
+);
 check(!/\bBloom@/.test(upstream), 'the release plan never looks up Bloom source commits');
 for (const job of [release, tv]) {
   check(
@@ -251,11 +260,18 @@ for (const job of [release, tv]) {
   );
 }
 check(
-  !/\bBloom=/.test(jobs.plan?.outputs?.['bloom-refs'] ?? ''),
-  'only SDKs are checked out beside the app',
+  jobs.plan?.outputs?.['bloom-refs'] === expression('steps.pins.outputs.refs'),
+  'the build clones the pinned commits',
 );
-for (const repo of ['oxy', 'Allo', 'Gemies', 'Clarity'])
-  check(upstream.includes(`${repo}@`), `the plan follows ${repo}, a repository the app reads`);
+const refsLine = (/echo "refs=([^"]*)"/.exec(pinsRun) ?? [])[1] ?? '';
+check(!/\bBloom=/.test(refsLine), 'only SDKs are checked out beside the app');
+for (const repo of ['oxy', 'Allo', 'Gemies', 'Clarity']) {
+  check(
+    upstream.includes(`${repo}@\${at[${repo}]}`),
+    `the plan follows ${repo}'s pin, a repository the app reads`,
+  );
+  check(refsLine.includes(`${repo}=\${at[${repo}]}`), `the build clones ${repo} at its pin`);
+}
 check(
   String(jobs.report?.if).includes("needs.release-native.result == 'failure'") &&
     String(jobs.report?.if).includes("needs.plan.result == 'failure'") &&
