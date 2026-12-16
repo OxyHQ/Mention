@@ -28,7 +28,7 @@ export interface CatalogFilmDefinition {
   /** Its license; name, URL and permissions come from `filmLicense.ts`. */
   licenseId: FilmLicenseId;
   /** The minimum age it is rated for, in years (`0`: all ages), with its source in `rights.notes`; none: not rated. */
-  ageRating?: '0' | '8' | '13' | '15' | '18';
+  ageRating?: '0' | '8' | '13' | '15' | '16' | '18';
   /** Graphic content: its page plays nothing until the reader reveals it. */
   sensitiveContent?: true;
   /** Never monetized; a noncommercial license needs it to be published. */
@@ -202,8 +202,47 @@ const commonsTracks = (file: string, codes: string): FilmSubtitleDefinition[] =>
     return commons(language, languageName(language), code, file);
   });
 
-/** The files the Dominion team publishes (one per language); no license of their own is stated. */
+/**
+ * The official subtitles of Dominion (one SRT per language, served by Farm Transparency Project), CC BY 4.0
+ * as the film (its rights holder's FAQ). Credits as its subtitles page words them, an email address left out;
+ * a language with none is credited to the volunteer translators. The page's alternates (English for
+ * translation, French alternate, Turkish rewritten) are not listed: a film has one track per language.
+ */
 const DOMINION_SUBTITLES = 'https://www.dominionmovement.com/subtitles';
+const DOMINION_TRANSLATORS: Record<string, string> = {
+  bs: 'Jasmina Redzepagic, FB@AwareBalkans, V.B. Borjen, Selma Puzic, Vedran Pavlovic, Aida Gavric, Rijad Memic, Alija Osmic and Lejla Sadinlija',
+  bg: 'Svetoslav Chekelev, Member of CAAI (Campaigns and Activism for Animals in the Industry)',
+  ca: 'Ricard Soler Roger',
+  'zh-Hans': 'Grace Han (Towards A Compassionate Nation (TACN))',
+  'zh-Hant': 'Hsiu-Nien Shen',
+  hr: 'Vesna Bacic',
+  cs: 'Nikola Hurychová/Platforma8.org',
+  da: 'Iben Pastell-Andersen',
+  nl: 'Helena Kuijsten',
+  fi: 'Sami Arho, Siiri Pajunen and Katja Rossi',
+  fr: 'Helena Kuijsten',
+  de: 'Pia Frische (Organiser - Anonymous for the Voiceless)',
+  el: 'Tina Petritsopoulou',
+  he: 'Ohad Finkelstein',
+  hu: 'Hungarian Vegan Association',
+  is: 'Benjamin Sigurgeirsson and Birkir Steinn Erlingsson',
+  it: 'Holiphas',
+  ja: 'Airi Kanazawa / Shingo Okada',
+  ko: 'Young-Taek Seo for Be Veg, Go Green 2 Save the Planet and Be Vegan, Make Peace',
+  lt: 'Anonymous',
+  no: 'Selma H.F.',
+  fa: 'Mohsen Shadmani, IG@Veganzist, Web: www.veganzist.com - in memories of Amir Shabgir',
+  pl: 'Bartosz Witański (Poland for Animals)',
+  pt: 'Bernardo R Feitosa (Frente de Ações pela Libertação Animal (FALA))',
+  'pt-PT': 'Lisbon Animal Save',
+  ro: 'Cristina Cojocea (F.R.E.E. / Vegan in Romania)',
+  sl: 'Slovenian Vegan Society',
+  es: 'Jacqueline Guzmán and Nicolás Fassi',
+  'es-ES': 'Aula Animal',
+  sv: 'Shahin Mameghani',
+  tr: 'the Vegan Association of Turkey',
+  vi: 'Animals Asia',
+};
 const DOMINION_TRACKS: FilmSubtitleDefinition[] = (
   'ar:Arabic bs:Bosnian bg:Bulgarian ca:Catalan zh-Hans:Chinese zh-Hant:Chinese_traditional hr:Croatian ' +
   'cs:Czech da:Danish nl:Dutch en:English fi:Finnish_w_quotes fr:French de:German el:Greek he:Hebrew ' +
@@ -219,9 +258,9 @@ const DOMINION_TRACKS: FilmSubtitleDefinition[] = (
       label: languageName(language),
       source: 'url',
       url: `https://www.dominionmovement.com/downloads/subtitles/Dominion.${file}.srt`,
-      credit: 'Dominion volunteer translators',
+      credit: `Dominion (2018) by Farm Transparency Project / Dominion, CC BY 4.0 — Subtitles: ${DOMINION_TRANSLATORS[language] ?? 'Dominion volunteer translators'}`,
       creditUrl: DOMINION_SUBTITLES,
-      license: { name: 'Dominion team download', url: DOMINION_SUBTITLES },
+      license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
     };
   });
 
@@ -322,6 +361,76 @@ const FSF_LICENSE_NOTE =
 /** Morevna Project's subtitle repository, at the commit these tracks were taken from (CC BY 4.0). */
 const PEPPER_SUBTITLES =
   'https://raw.githubusercontent.com/morevnaproject-org/subtitles-translation/df5af1600a9fb11e30d77f8e5486e0b4bb327398/output/pepper-and-carrot-ep6/pepper-and-carrot-ep6-';
+
+/** What NASA's public-domain status is, and is not (docs/film-catalog.md). */
+const NASA_LICENSE = {
+  name: 'Public domain (NASA)',
+  url: 'https://www.nasa.gov/nasa-brand-center/images-and-media/',
+};
+const NASA_CAVEAT =
+  'Public domain as a work of the U.S. government (NASA), not a Creative Commons license: third-party footage, music and partner-agency material inside a NASA film is not covered, and NASA marks it. Nothing in its artwork or logo implies NASA endorsement: the NASA insignia (14 CFR 1221) is not used. Never monetized, as The Color of Space.';
+
+/** A NASA documentary: public domain, rated for all ages (content-based), never monetized. */
+const nasa = (
+  film: Omit<
+    CatalogFilmDefinition,
+    'licenseId' | 'ageRating' | 'nonMonetizedLock' | 'rights' | 'allowedCountries' | 'featuredRank'
+  > & { sourceUrl: string; notes: string },
+): CatalogFilmDefinition => {
+  const { sourceUrl, notes, ...definition } = film;
+  return {
+    ...definition,
+    licenseId: 'PDM',
+    ageRating: '0',
+    nonMonetizedLock: true,
+    rights: { sourceUrl, licensor: 'NASA', notes: `${notes} ${NASA_CAVEAT}` },
+    allowedCountries: null,
+    featuredRank: null,
+  };
+};
+
+/** A NASA caption file the agency serves as an SRT, its own words, public domain. */
+const nasaSrt = (url: string, creditUrl: string): FilmSubtitleDefinition => ({
+  language: 'en',
+  label: 'English',
+  source: 'url',
+  url,
+  credit: 'NASA, public domain',
+  creditUrl,
+  license: NASA_LICENSE,
+});
+
+/** NASA's English captions on its YouTube upload, kept with the code (`subtitles/<film>Nasa.json`). */
+const nasaCaptions = (creditUrl: string): FilmSubtitleDefinition => ({
+  language: 'en',
+  label: 'English',
+  source: 'producer',
+  credit: 'NASA, public domain',
+  creditUrl,
+  license: NASA_LICENSE,
+});
+
+/** KDE's official captions on its PeerTube copy of its documentary (kept with the code). */
+const KDE_COMMONS_FILE = 'KDE-_The_Documentary_—_The_Story_of_Free_Software_Underdogs.webm';
+const kdeCaptions = (language: string, label: string): FilmSubtitleDefinition => ({
+  language,
+  label,
+  source: 'producer',
+  credit: 'KDE, CC BY',
+  creditUrl: 'https://tube.kockatoo.org/videos/watch/76dca815-c72e-49e3-af59-a6c3691865a1',
+  license: { name: 'CC BY', url: 'https://creativecommons.org/licenses/by/4.0/' },
+});
+
+/** 096's creator's own captions on his YouTube upload (kept with the code), under the film's license. */
+const SCP_096_COMMONS_FILE = '096_-_SCP_Short_Film.webm';
+const scp096Captions = (language: string): FilmSubtitleDefinition => ({
+  language,
+  label: languageName(language),
+  source: 'producer',
+  credit: 'Klay Abele (MrKlay), CC BY-SA 3.0',
+  creditUrl: 'https://www.youtube.com/watch?v=MEOZkf4imaM',
+  license: { name: 'CC BY-SA 3.0', url: 'https://creativecommons.org/licenses/by-sa/3.0/' },
+});
 
 const en = (text: string): FilmLocalizedText => ({ language: 'en', text });
 const es = (text: string): FilmLocalizedText => ({ language: 'es', text });
@@ -457,7 +566,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
         'https://commons.wikimedia.org/wiki/File:Dominion_(2018)_%E2%80%93_full_documentary.webm',
       licensor: 'Farm Transparency Project',
       notes:
-        'License reviewed on the Wikimedia Commons file page: {{CC-BY-4.0}}, with the producer\'s confirmation by email ("Yes CCBY for Dominion is intentional – it belongs to the movement"). Mention stores Wikimedia\'s 1080p transcode. Subtitles en and es (Latin America; translation by Jacqueline Guzmán and Nicolás Fassi) from https://www.dominionmovement.com/subtitles, which states no separate license. 18+: graphic animal cruelty; the artwork and preview avoid it.',
+        'License reviewed on the Wikimedia Commons file page: {{CC-BY-4.0}}, with the producer\'s confirmation by email ("Yes CCBY for Dominion is intentional – it belongs to the movement"). Mention stores Wikimedia\'s 1080p transcode. Subtitles: the 37 official files at https://www.dominionmovement.com/subtitles (one per language, translators credited per track), which states no separate license: Legal treats them as CC BY 4.0 like the film, which the FAQ of its rights holder publishes under CC BY 4.0 (2026-12-16). 18+: graphic animal cruelty; the artwork and preview avoid it.',
     },
     allowedCountries: null,
     featuredRank: null,
@@ -1384,5 +1493,334 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 92 },
     poster: { at: 124, centerX: 0.55 },
     trailer: { at: 88.7, seconds: 12 },
+  },
+  nasa({
+    slug: 'the-europa-concept',
+    // Its title logo: title card over the dark Europa globe, original 4K file, t=101 s (fully faded in; card runs about 96-102 s); white lettering keyed by luminance, globe and orbit lines removed, cut out by Mention to a transparent ink of its own colour (public domain, as the film).
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'the-europa-concept.png',
+      'THE EUROPA CONCEPT',
+      'The Europa Concept',
+      'adapted',
+    ),
+    kind: 'movie',
+    title: 'The Europa Concept',
+    synopsis: [
+      en(
+        "How NASA's largest planetary spacecraft, Europa Clipper, went from concept to launch: the fight for approval, the crises before launch, and the thousands of people who built it.",
+      ),
+      es(
+        'Cómo la mayor nave planetaria de la NASA, Europa Clipper, pasó del concepto al lanzamiento: la lucha por su aprobación, las crisis antes del despegue y los miles de personas que la construyeron.',
+      ),
+    ],
+    year: 2026,
+    runtimeMinutes: 63,
+    director: 'NASA Jet Propulsion Laboratory',
+    genres: ['documentary'],
+    attribution:
+      '"The Europa Concept" — NASA/JPL (public domain). Source: https://images.nasa.gov/details/TheEuropaConceptv2',
+    sourceUrl: 'https://images.nasa.gov/details/TheEuropaConceptv2',
+    notes:
+      "Public domain: a NASA+ Original documentary by NASA's Jet Propulsion Laboratory, released 2026-11-23 (https://www.nasa.gov/missions/europa-clipper/nasa-documentary-captures-europa-clippers-journey-into-deep-space/; NASA+ page https://plus.nasa.gov/video/the-europa-concept/). Legal's end-credits check (2026-12-16) found crew and mission credits only; the film itself also shows news and archive clips (a CNN clip with its logo, credits \"Courtesy CNN / Reuters Connect\", PBS SoCal, Apollo 13 feature-film clips) and lists stock media and Universal Production Music, which public-domain status does not cover. File: NASA's original on images.nasa.gov (3840x2160 H.264, 6.1 GB). English captions: the SRT NASA publishes there. All ages: its NASA+ rating, TV-G (content-based).",
+    download: {
+      url: 'https://images-assets.nasa.gov/video/TheEuropaConceptv2/TheEuropaConceptv2~orig.mp4',
+      mime: 'video/mp4',
+    },
+    subtitles: [
+      nasaSrt(
+        'https://images-assets.nasa.gov/video/TheEuropaConceptv2/TheEuropaConceptv2.srt',
+        'https://images.nasa.gov/details/TheEuropaConceptv2',
+      ),
+    ],
+    backdrop: { at: 3436 },
+    poster: { at: 3190, centerX: 0.485 },
+    trailer: { at: 3184, seconds: 15 },
+  }),
+  {
+    slug: 'kde-the-documentary',
+    // No title logo: the film shows no title card of its own (its opening logos run under 10 s and name CultRepo, KDE and a sponsor, not the title)
+    kind: 'movie',
+    title: 'KDE: The Documentary — The Story of Free Software Underdogs',
+    synopsis: [
+      en(
+        'Thirty years of KDE, the free-software community that built an open desktop for Linux: the Qt license fight, KHTML becoming the base of WebKit and Chrome, and the people who gave their free time to it.',
+      ),
+      es(
+        'Treinta años de KDE, la comunidad de software libre que construyó un escritorio abierto para Linux: la disputa por la licencia de Qt, KHTML convirtiéndose en la base de WebKit y Chrome, y las personas que le dedicaron su tiempo libre.',
+      ),
+    ],
+    year: 2026,
+    runtimeMinutes: 62,
+    director: 'CultRepo',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-4.0',
+    ageRating: '0',
+    attribution:
+      '"KDE: The Documentary — The Story of Free Software Underdogs" by CultRepo / KDE, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://www.youtube.com/watch?v=1Vyzla9mx4g',
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:KDE-_The_Documentary_%E2%80%94_The_Story_of_Free_Software_Underdogs.webm',
+      licensor: 'CultRepo / KDE',
+      notes:
+        'CC BY 4.0: the creator\'s YouTube upload (https://www.youtube.com/watch?v=1Vyzla9mx4g, CultRepo, 2026-10-14) shows "Creative Commons Attribution license (reuse allowed)" and KDE\'s PeerTube copy (https://tube.kockatoo.org/videos/watch/76dca815-c72e-49e3-af59-a6c3691865a1) is marked Attribution; validated by Legal on 2026-12-16. The Wikimedia Commons copy was uploaded on 2026-12-16 and its license review is still pending. The video description thanks a channel sponsor (Railway); whether the sponsor appears in the film was not checked. File: the Commons original (3840x1920 AV1). Subtitles: the official ca-valencia and uk captions of KDE\'s PeerTube copy (human captions, CC BY), then the Commons TimedText pages of the file (Wikimedia Commons contributors, CC BY-SA 4.0); the Commons "no" page holds Norwegian Nynorsk, so it is tagged nn. All ages: content-based (Oxy editorial).',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/7/77/KDE-_The_Documentary_%E2%80%94_The_Story_of_Free_Software_Underdogs.webm',
+      mime: 'video/webm',
+    },
+    subtitles: [
+      kdeCaptions('ca-ES-valencia', 'Valencià'),
+      kdeCaptions('uk', languageName('uk')),
+      ...commonsTracks(KDE_COMMONS_FILE, 'en ca it pt-br ru sk sl'),
+      commons('nn', languageName('nn'), 'no', KDE_COMMONS_FILE),
+    ],
+    backdrop: { at: 1915 },
+    poster: { at: 1904, centerX: 0.42 },
+    trailer: { at: 1903, seconds: 14 },
+  },
+  nasa({
+    slug: 'planetary-defenders-not-an-exercise',
+    // Its title logo: two title cards of the original 4K file: 'PLANETARY DEFENDERS' at t=77 s (over the Earth limb) and 'THIS IS NOT AN EXERCISE' at t=82 s (on black), each keyed by luminance and stacked, centred, at their printed relative size, cut out by Mention to a transparent ink of its own colour (public domain, as the film).
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'planetary-defenders-not-an-exercise.png',
+      'PLANETARY DEFENDERS / THIS IS NOT AN EXERCISE',
+      'Planetary Defenders: This Is Not an Exercise',
+      'adapted',
+    ),
+    kind: 'short',
+    title: 'Planetary Defenders: This Is Not an Exercise',
+    synopsis: [
+      en(
+        'When asteroid 2024 YR4 was found and briefly rated a possible Earth-impact risk, NASA and astronomers worldwide raced to track it, refine its orbit and finally clear it.',
+      ),
+      es(
+        'Cuando se descubrió el asteroide 2024 YR4 y se lo catalogó brevemente como un posible riesgo de impacto con la Tierra, la NASA y astrónomos de todo el mundo corrieron para seguirlo, afinar su órbita y, por fin, descartarlo.',
+      ),
+    ],
+    year: 2026,
+    runtimeMinutes: 20,
+    director: 'NASA Headquarters',
+    genres: ['documentary'],
+    attribution: '"Planetary Defenders: This Is Not an Exercise" — NASA (public domain)',
+    sourceUrl:
+      'https://images.nasa.gov/details/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise',
+    notes:
+      "Public domain: a NASA Headquarters documentary released 2026-09-28 (https://plus.nasa.gov/video/planetary-defenders-this-is-not-an-exercise/). Legal's end-credits check (2026-12-16) found NASA production credits only; the film's closing \"Footage provided by\" list also names NOIRLab, ESA, observatories and stock media, and it shows a social-media screenshot, which public-domain status does not cover. File: NASA's original on images.nasa.gov (3840x2160 H.264). English captions: the SRT NASA publishes there. All ages: content-based (Oxy editorial).",
+    download: {
+      url: 'https://images-assets.nasa.gov/video/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise~orig.mp4',
+      mime: 'video/mp4',
+    },
+    subtitles: [
+      nasaSrt(
+        'https://images-assets.nasa.gov/video/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise.srt',
+        'https://images.nasa.gov/details/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise',
+      ),
+    ],
+    backdrop: { at: 718.5 },
+    poster: { at: 786, centerX: 0.51 },
+    trailer: { at: 700, seconds: 15 },
+    intro: { startSec: 37.4, endSec: 83.1 },
+  }),
+  {
+    slug: 'koji',
+    // Its title logo: original 1080p AV1, frame at 10.5 s (title fully in); lettering is saturated red over grey clouds, keyed by redness (R minus max(G,B)) so the grey clouds and shadow drop out; 1318x834 RGBA, cut out by Mention to a transparent ink of its own colour (CC BY 3.0, as the film).
+    titleLogos: titleLogo(
+      'koji.png',
+      'KOJI (red brush-lettering, reads "Koji")',
+      'Koji',
+      'adapted',
+    ),
+    kind: 'short',
+    title: 'Koji',
+    synopsis: [
+      en(
+        'Koji, the last hope of his late Master, must defeat an ancient evil and restore balance to his world.',
+      ),
+      es(
+        'Koji, la última esperanza de su difunto Maestro, debe derrotar a un mal ancestral y devolver el equilibrio a su mundo.',
+      ),
+    ],
+    year: 2024,
+    runtimeMinutes: 5,
+    director: 'Robbie McFadzean & Glen Johnston',
+    genres: ['animation', 'fantasy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '8',
+    attribution:
+      '"Koji" by Ammonite and Zean (Robbie McFadzean, Glen Johnston), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Source: https://www.youtube.com/watch?v=61zI4eE92xM',
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Award_Winning_Animated_Short_Film_-_Koji.webm',
+      licensor: 'Ammonite and Zean',
+      notes:
+        'CC BY 3.0: the Commons file page, and the YouTube upload https://www.youtube.com/watch?v=61zI4eE92xM (channel Zean), whose license field reads "Creative Commons Attribution license (reuse allowed)"; validated by Legal on 2026-12-16 (end credits: crew only). Made with Blender by an independent studio: not a Blender Studio open movie. Winner of the Suzanne Award for Best Short at the Blender Conference 2024 Animation Festival. File: the Commons original (1920x1080 AV1). No dialogue, so no subtitles. Age 8+: stylised combat (suggested 7+; 8 is the catalog band; content-based, Oxy editorial).',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/d/dc/Award_Winning_Animated_Short_Film_-_Koji.webm',
+      mime: 'video/webm',
+    },
+    backdrop: { at: 165.5 },
+    poster: { at: 33.2, centerX: 0.47 },
+    trailer: { at: 25, seconds: 15 },
+  },
+  nasa({
+    slug: 'x-59-quesst',
+    // No title logo: its title card (about 290 s) sits over a busy photograph of the aircraft with the NASA insignia, so no clean key is possible, and a NASA mark must not be in a logo
+    kind: 'short',
+    title: 'X-59: NASA’s “Quesst” for Quiet Supersonic Flight',
+    synopsis: [
+      en(
+        "How NASA and Lockheed Martin designed and built the X-59, the experimental aircraft meant to turn the sonic boom into a quiet 'sonic thump'.",
+      ),
+      es(
+        'Cómo la NASA y Lockheed Martin diseñaron y construyeron el X-59, la aeronave experimental pensada para convertir el estampido sónico en un suave «golpeteo sónico».',
+      ),
+    ],
+    year: 2024,
+    runtimeMinutes: 24,
+    director: 'NASA',
+    genres: ['documentary'],
+    attribution: "\"X-59: NASA's 'Quesst' for Quiet Supersonic Flight\" — NASA (public domain)",
+    sourceUrl:
+      'https://commons.wikimedia.org/wiki/File:X-59_-_NASA%E2%80%99s_%E2%80%9CQuesst%E2%80%9D_for_Quiet_Supersonic_Flight.webm',
+    notes:
+      "Public domain: {{PD-NASA}} on the Wikimedia Commons file page (imported from NASA+; its license review is still pending, NASA's authorship is stated on the page). Legal's end-credits check (2026-12-16): thanks Lockheed Martin and others, graphics by AMA Studios, no third-party music or footage notice. File: the Commons original (1920x1080 VP9). English captions: NASA's manual captions on its YouTube upload https://www.youtube.com/watch?v=R8PydsNn9pE. All ages: content-based (Oxy editorial).",
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/2/28/X-59_-_NASA%E2%80%99s_%E2%80%9CQuesst%E2%80%9D_for_Quiet_Supersonic_Flight.webm',
+      mime: 'video/webm',
+    },
+    subtitles: [nasaCaptions('https://www.youtube.com/watch?v=R8PydsNn9pE')],
+    backdrop: { at: 926 },
+    poster: { at: 940, centerX: 0.3 },
+    trailer: { at: 922, seconds: 12 },
+  }),
+  {
+    slug: 'tag-team',
+    // Its title logo: original 1080p vp9, title card frame at 184.5 s (fully in, static ~183-185.5 s) over a plain brown brick wall; keyed by darkness (black plate) and colour (yellow/pink/green), holes filled, largest connected shape kept; 1119x886 RGBA. The lockup includes the black spray plate and its drips (part of the printed title); a few stray 1-px orange fringe pixels on the left spray edge, cut out by Mention to a transparent ink of its own colour (CC BY 3.0, as the film).
+    titleLogos: titleLogo(
+      'tag-team.png',
+      'TAG TEAM (yellow graffiti lettering, black spray plate, pink spray-can/peace/star decorations)',
+      'TAG TEAM',
+      'adapted',
+    ),
+    kind: 'short',
+    title: 'TAG TEAM',
+    synopsis: [
+      en(
+        'A crew of cartoon kids turns the city into their canvas with graffiti, until the police catch one of them and the Tag Team has to rescue their friend.',
+      ),
+      es(
+        'Una pandilla de niños de dibujos animados convierte la ciudad en su lienzo con grafitis, hasta que la policía atrapa a uno de ellos y el Tag Team tiene que rescatar a su amigo.',
+      ),
+    ],
+    year: 2024,
+    runtimeMinutes: 7,
+    director: 'Joseph Jones',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '8',
+    attribution:
+      '"TAG TEAM" by Joseph Jones (Hey It\'s Mojo) et al., CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Source: https://www.youtube.com/watch?v=B4DxLPyyqBE',
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Joseph_Jones_et_al._-_Tag_Team_(2024).webm',
+      licensor: "Joseph Jones (Hey It's Mojo)",
+      notes:
+        'CC BY 3.0: the Commons file page (license reviewed 2024-05-14) and the YouTube upload https://www.youtube.com/watch?v=B4DxLPyyqBE, whose license field still reads "Creative Commons Attribution license (reuse allowed)"; validated by Legal on 2026-12-16 (end credits: crew only). A SCAD student film. File: the Commons original (1920x1080 VP9). Little dialogue and no subtitles found. Age 8+: graffiti and a police chase in a light-hearted cartoon (suggested 7+; 8 is the catalog band; content-based, Oxy editorial).',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/7/7b/Joseph_Jones_et_al._-_Tag_Team_%282024%29.webm',
+      mime: 'video/webm',
+    },
+    backdrop: { at: 292 },
+    poster: { at: 48, centerX: 0.78 },
+    trailer: { at: 20, seconds: 14 },
+  },
+  nasa({
+    slug: 'apollo-13-home-safe',
+    // No title logo: the film shows no title card of its own (it opens on a date caption and archive footage)
+    kind: 'short',
+    title: 'Apollo 13: Home Safe',
+    synopsis: [
+      en(
+        'Apollo 13 astronauts Jim Lovell and Fred Haise and flight directors Gene Kranz and Glynn Lunney recall the 1970 mission that nearly ended in disaster and the teamwork that brought the crew home.',
+      ),
+      es(
+        'Los astronautas del Apolo 13 Jim Lovell y Fred Haise y los directores de vuelo Gene Kranz y Glynn Lunney recuerdan la misión de 1970 que estuvo a punto de acabar en desastre y el trabajo en equipo que devolvió a la tripulación a casa.',
+      ),
+    ],
+    year: 2020,
+    runtimeMinutes: 30,
+    director: 'David Anderson',
+    genres: ['documentary'],
+    attribution: '"Apollo 13: Home Safe" — NASA (public domain)',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Apollo_13_-_Home_Safe.webm',
+    notes:
+      "Public domain: {{PD-NASA}} on the Wikimedia Commons file page (its license review is still pending, NASA's authorship is stated on the page), produced and edited by David Anderson; NASA's YouTube upload of 2020-04-11 is https://www.youtube.com/watch?v=WM8kjDF0IJU. Legal's ending check (2026-12-16): NASA archive photos and footage, no third-party credit. File: the Commons original (1920x1080 VP9). English captions: NASA's manual captions on that upload. All ages: content-based (Oxy editorial).",
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/1/19/Apollo_13_-_Home_Safe.webm',
+      mime: 'video/webm',
+    },
+    subtitles: [nasaCaptions('https://www.youtube.com/watch?v=WM8kjDF0IJU')],
+    backdrop: { at: 1337 },
+    poster: { at: 447, centerX: 0.3 },
+    trailer: { at: 1327, seconds: 12 },
+  }),
+  {
+    slug: '096-scp-short-film',
+    // Its title logo: the film's title card at 88 s (the digits 096 over the dark lit corridor), white lettering keyed by luminance, cut out by Mention to a transparent ink of its own colour (CC BY-SA 3.0, as the film).
+    logoInk: 'light',
+    titleLogos: titleLogo('096-scp-short-film.png', '096', '096 – SCP Short Film', 'adapted'),
+    kind: 'short',
+    title: '096 – SCP Short Film',
+    synopsis: [
+      en(
+        'After a deadly creature escapes from the SCP Foundation, an inspector interviews the doctor responsible for containing it, and the interview turns into a fight over who is to blame.',
+      ),
+      es(
+        'Tras la fuga de una criatura mortal de la Fundación SCP, un inspector interroga a la doctora responsable de contenerla, y el interrogatorio se convierte en una disputa sobre quién tiene la culpa.',
+      ),
+    ],
+    year: 2020,
+    runtimeMinutes: 24,
+    director: 'Klay Abele',
+    genres: ['horror', 'science-fiction'],
+    licenseId: 'CC-BY-SA-3.0',
+    ageRating: '16',
+    attribution:
+      '"096 | SCP Short Film" by Klay Abele (MrKlay), CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/). Based on "SCP-096-1-A" by Dr Dan, SCP Foundation (CC BY-SA 3.0). Source: https://www.youtube.com/watch?v=MEOZkf4imaM',
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:096_-_SCP_Short_Film.webm',
+      licensor: 'Klay Abele (MrKlay)',
+      notes:
+        'CC BY-SA 3.0, by the film\'s own legal notice: "This video, being derived from this content, is hereby also released under Creative Commons Sharealike 3.0." (validated by Legal on 2026-12-16). The Commons file page and the YouTube upload https://www.youtube.com/watch?v=MEOZkf4imaM tag it CC BY 3.0 (Commons license reviewed 2025-02-07); the film is based on SCP Foundation material (CC BY-SA 3.0), so it is treated as CC BY-SA 3.0, and any edit or dub of it must be too. ShareAlike applies to adaptations: the frames, preview and subtitles Mention makes from it stay under the same license. File: the Commons original (3840x1634 VP9). YouTube\'s auto-dubbed audio tracks are machine dubs, not official, and are not used. Subtitles: the creator\'s own es-ES, pt-PT and zh-CN captions on his upload (kept with the code), then the Commons TimedText pages of the file (Wikimedia Commons contributors, CC BY-SA 4.0). Age 16+: horror and violence; the creator labels it "Mature Audiences Only" (Oxy editorial).',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/2/2f/096_-_SCP_Short_Film.webm',
+      mime: 'video/webm',
+    },
+    subtitles: [
+      scp096Captions('es-ES'),
+      scp096Captions('pt-PT'),
+      scp096Captions('zh-CN'),
+      ...commonsTracks(
+        SCP_096_COMMONS_FILE,
+        'en ar cs de es es-419 fa fr hu id it ja ko nl pl pt pt-br ro ru sr sv th tr vi',
+      ),
+    ],
+    backdrop: { at: 200 },
+    poster: { at: 1200, centerX: 0.45 },
+    trailer: { at: 103, seconds: 14 },
+    intro: { startSec: 0, endSec: 96.24 },
   },
 ];

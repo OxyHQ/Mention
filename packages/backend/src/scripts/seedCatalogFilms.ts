@@ -56,9 +56,13 @@ import {
 } from '../services/watch/catalogFilms';
 import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
 import { srtToVtt, subtitleToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
+import apollo13HomeSafeNasa from '../services/watch/subtitles/apollo13HomeSafeNasa.json';
+import kdeDocumentaryKde from '../services/watch/subtitles/kdeDocumentaryKde.json';
 import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
+import scp096Klay from '../services/watch/subtitles/scp096Klay.json';
 import pendatangMention from '../services/watch/subtitles/pendatangMention.json';
 import theColorOfSpaceMention from '../services/watch/subtitles/theColorOfSpaceMention.json';
+import x59Nasa from '../services/watch/subtitles/x59Nasa.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
 import { createLargeUploadOxyClient } from '../runtime/oxyClient';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
@@ -373,12 +377,16 @@ interface FilmFiles {
 }
 
 /** The producer's own WebVTT tracks kept with the code, by film slug and language. */
-const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+export const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   pendatang: pendatangKuman,
+  'x-59-quesst': x59Nasa,
+  'apollo-13-home-safe': apollo13HomeSafeNasa,
+  '096-scp-short-film': scp096Klay,
+  'kde-the-documentary': kdeDocumentaryKde,
 };
 
 /** Mention's translated WebVTT tracks, by film slug and language. */
-const TRANSLATED_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+export const TRANSLATED_TRACKS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   pendatang: pendatangMention,
   'the-color-of-space': theColorOfSpaceMention,
 };
@@ -415,7 +423,7 @@ async function buildSubtitles(film: CatalogFilmDefinition): Promise<StoredFilmSu
         language,
         label,
         vtt: srtToVtt(srt),
-        credit: 'Wikimedia Commons contributors, CC BY-SA',
+        credit: 'Wikimedia Commons contributors, CC BY-SA 4.0',
         // The file's page, which lists every track of it: one credit line per film, not one per language.
         creditUrl: `https://commons.wikimedia.org/wiki/File:${encodeURI(track.file.replaceAll(' ', '_'))}`,
         licenseName: COMMONS_TEXT_LICENSE.name,
