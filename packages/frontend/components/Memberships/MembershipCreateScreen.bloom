@@ -85,8 +85,7 @@ struct MembershipCreateForm: View {
 
   func form() -> View {
     let me = session.accountId
-    let standing = EthosStanding.shared
-    let locked = ethosLockedFeatures(standing.features, appealUrl: standing.featuresAppealUrl).first(where: { $0.feature == EthosFeature.createCommunity })
+    let locked = ethosLockedFeatures(EthosStanding.shared.features, appealUrl: EthosStanding.shared.featuresAppealUrl).first(where: { $0.feature == EthosFeature.createCommunity })
     VStack(alignment: .leading, spacing: .lg) {
       // Locked by the reader's Ethos: said before the form is filled in, not only when Create is refused.
       if let locked {
