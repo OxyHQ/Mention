@@ -272,6 +272,9 @@ it('links language-specific election, legislative and foreign policy phrases to 
     ['He ran for office last year', 'elections'],
     ['Los congresistas comparecen esta tarde', 'parliament'],
     ['A member of parliament', 'parliament'],
+    ['El bloqueo económico de la isla', 'foreign-policy'],
+    ['Hunger is rising under U.S. sanctions', 'foreign-policy'],
+    ['Encuesta a votantes indecisos', 'elections'],
     ['Un análisis de la doctrina Dahiya', 'foreign-policy'],
   ]) {
     const subjects = timelineSubjects({ ...post(0, 1), _recommendationText: body });
@@ -330,4 +333,37 @@ it('checks the actual quoted story and single link title after access checks', (
       readerInterests: readerInterests('for_you', { ...reader, interestTags: ['elecciones'] }),
     }),
   ).toBe(true);
+});
+
+it('checks institutional bylines and every visible card without suppressing chosen accounts', () => {
+  const ctx = { ...reader, readerInterests: readerInterests('for_you', reader) };
+  function story(displayName: string, username: string, id = 'stranger') {
+    return {
+      user: { id, name: { displayName }, username },
+      content: { text: 'Gracias a todos.' },
+    } as Parameters<typeof acceptsVisibleStory>[0];
+  }
+  for (const [name, handle] of [
+    ['The White House', 'WhiteHouse@x.com'],
+    ['Mayor Alex Example', 'citymayor@other.org'],
+    ['La Moncloa', 'la_moncloa'],
+    ['Ayuntamiento de Ejemplo', 'aytoejemplo@social.test'],
+  ]) {
+    const post = story(name, handle);
+    expect(acceptsVisibleStory(post, ctx)).toBe(false);
+    expect(acceptsVisibleStory({ ...story('News', 'news'), quotedPost: post }, ctx)).toBe(false);
+    expect(acceptsVisibleStory(story(name, handle, 'friend'), ctx)).toBe(true);
+    expect(
+      acceptsVisibleStory(post, {
+        ...ctx,
+        readerInterests: readerInterests('for_you', { ...reader, interestTags: ['politics'] }),
+      }),
+    ).toBe(true);
+  }
+  expect(acceptsVisibleStory(story('Mayor de edad', 'cine'), ctx)).toBe(true);
+  expect(acceptsVisibleStory(story('White House', 'cafe'), ctx)).toBe(true);
+  const links = {
+    documents: [{ title: 'Resultados deportivos' }, { title: 'La campaña electoral' }],
+  } as Parameters<typeof acceptsVisibleStory>[0];
+  expect(acceptsVisibleStory(links, ctx)).toBe(false);
 });

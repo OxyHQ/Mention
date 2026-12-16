@@ -340,7 +340,7 @@ async function selectByEngagementRank(
  * excluding previously scanned ids, never by a rank keyset into this subset.
  */
 export async function selectRecentTrendingPosts(
-  scan: EngagementRankScan & { lane: 'trending'; tiebreak: 'createdAt'; after?: never },
+  scan: EngagementRankScan & { lane: 'trending' | 'popular'; tiebreak: 'createdAt'; after?: never },
 ): Promise<EngagementRankedPost[]> {
   const db = scan.db ?? getDb();
   const recent = db
