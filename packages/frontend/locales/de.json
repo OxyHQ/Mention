@@ -1294,7 +1294,7 @@
       "title": "Über"
     },
     "sections": {
-      "supportFeedback": "Support & Feedback"
+      "supportFeedback": "Hilfe & Feedback"
     },
     "supportFeedback": {
       "helpSupport": "Hilfe & Support",
@@ -1951,7 +1951,7 @@
       "networkActivityPub": "ActivityPub",
       "networkBluesky": "Bluesky",
       "homeServer": "Heimatserver",
-      "handle": "Handle",
+      "handle": "Benutzername",
       "viewOriginal": "Originalprofil ansehen",
       "learnMore": "Mehr über das Fediverse erfahren",
       "descriptionActivityPub": "Dieses Konto liegt auf einem anderen Server im Fediverse ({{instance}}). Du kannst ihm aus Mention heraus folgen und antworten wie einem Konto hier.",
@@ -2849,7 +2849,7 @@
   "channels": {
     "creating": "Wird erstellt …",
     "handleInvalid": "3–30 Zeichen: Kleinbuchstaben, Zahlen, _ oder -",
-    "handlePlaceholder": "handle",
+    "handlePlaceholder": "Benutzername",
     "badge": {
       "a11yLabel": "Dieses Konto ist ein Kanal"
     },
@@ -3911,7 +3911,7 @@
     "flashAuto": "Automatisch",
     "flashOn": "An",
     "timer": "Timer",
-    "timerOff": "Off",
+    "timerOff": "Aus",
     "zoomTo": "Zoom auf {{amount}}",
     "flip": "Kamera wechseln",
     "retake": "Neu aufnehmen",

@@ -2319,7 +2319,7 @@
         "description": "Post che citano un post o un autore."
       },
       "starterPack": {
-        "label": "Starter pack",
+        "label": "Pacchetto iniziale",
         "description": "Post dai membri di uno starter pack."
       },
       "questions": {
@@ -4915,7 +4915,7 @@
     "player": {
       "volume": "Volume",
       "exitFullscreen": "Esci da schermo intero",
-      "pictureInPicture": "Picture in picture",
+      "pictureInPicture": "Immagine nell'immagine",
       "exitPictureInPicture": "Esci da picture in picture",
       "playbackSpeed": "Velocità di riproduzione",
       "settings": "Impostazioni",
