@@ -209,29 +209,62 @@ export function usesReaderInterests(id: string): boolean {
   return id === 'for_you' || id === 'explore' || id === 'videos' || id === 'media';
 }
 
-// A short comment can disguise an entire political story. Only inspect
-// attachments the reader was actually allowed to see, after hydration.
-// Do not look up a private original or follow a URL to decide this.
-function politicalAttachment(post: HydratedPostSummary, includeBody: boolean): boolean {
-  const title = post.documents?.length === 1 ? post.documents[0]?.title : undefined;
-  if (!includeBody && !title) return false;
-  return inferSubjects({
-    focused: false,
-    body: includeBody ? post.content?.text : undefined,
-    title: includeBody ? [post.content?.title, title].filter(Boolean).join(' ') : title,
-  }).includes('politics');
+// Generic statements from public offices often give no hint of their
+// subject. Require matching evidence in *both* public byline fields. A
+// surname, the word "mayor" in Spanish or a link alone is not an office.
+const publicOffices: [RegExp, RegExp][] = [
+  [/^(?:the )?white house$/iu, /^whitehouse$/u],
+  [/^(?:la )?moncloa$/iu, /^(?:la)?moncloa$/u],
+  [/^gobierno de /iu, /^gob(?:ierno)?/u],
+  [/^ayuntamiento de /iu, /^(?:ayto|ayuntamiento)/u],
+  [/^mayor /iu, /^(?:mayor[a-z]*|[a-z]+mayor)$/u],
+  [/^(?:alcalde|alcaldesa|alcaldía) de /iu, /^alcald/u],
+  [/^(?:senator|senador|senadora) /iu, /^sen(?:ator|ador|adora)?[a-z]+/u],
+];
+
+function publicOffice(user: HydratedPostSummary['user']): boolean {
+  const name = user?.name?.displayName;
+  if (!name || !user.username) return false;
+  const handle = user.username.split('@', 1)[0].toLowerCase().replace(/[._-]/gu, '');
+  return publicOffices.some(([byline, account]) => byline.test(name) && account.test(handle));
+}
+
+// Inspect only visible bylines, cards and quotes. Never look up a private
+// original or follow a URL. Check titles separately so a second link
+// cannot mask the first or form a spurious phrase across two headlines.
+function politicalAttachment(
+  post: HydratedPostSummary,
+  includeBody: boolean,
+  interests: NonNullable<FeedEngineContext['readerInterests']>,
+): boolean {
+  if (publicOffice(post.user) && !interests.chosen({ oxyUserId: post.user.id })) return true;
+  if (
+    post.documents?.some(
+      ({ title }) => title && inferSubjects({ focused: false, title }).includes('politics'),
+    )
+  )
+    return true;
+  return (
+    includeBody &&
+    inferSubjects({
+      focused: false,
+      body: post.content?.text,
+      title: post.content?.title,
+    }).includes('politics')
+  );
 }
 
 export function acceptsVisibleStory(post: HydratedPost, ctx: FeedEngineContext): boolean {
   if (!ctx.readerInterests?.limitPolitics) return true;
-  if (politicalAttachment(post, false)) return false;
+  if (politicalAttachment(post, false, ctx.readerInterests)) return false;
+  if (!post.originalPost && !post.quotedPost) return true;
   const visited = new Set<string>();
   const pending = [post.originalPost, post.quotedPost];
   while (pending.length) {
     const original = pending.pop() as HydratedPost | undefined | null;
     if (!original || visited.has(original.id)) continue;
     visited.add(original.id);
-    if (politicalAttachment(original, true)) return false;
+    if (politicalAttachment(original, true, ctx.readerInterests)) return false;
     pending.push(original.originalPost, original.quotedPost);
   }
   return true;
