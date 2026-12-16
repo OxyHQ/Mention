@@ -580,3 +580,35 @@ it('assembles only the winning popular window after widening past seven and thir
     assemble.mockRestore();
   }
 });
+
+it('reads past ineligible localized leaders and merges the positive and zero runs in order', async () => {
+  const content = { postClassification: { languages: ['et'] } } as Partial<PostRecordInput>;
+  const seen = await create(200, RECENT, content);
+  const hidden = await create(190, RECENT, content);
+  const translated = await create(30, OLDER, {
+    postClassification: { languages: ['sv'] },
+  } as Partial<PostRecordInput>);
+  await db
+    .update(posts)
+    .set({ translatedLanguages: ['et'] })
+    .where(inArray(posts.id, [translated]));
+  await db
+    .update(posts)
+    .set({ classificationSensitive: true })
+    .where(inArray(posts.id, [hidden]));
+  const tied = [await create(30, RECENT, content), await create(30, RECENT, content)]
+    .sort()
+    .reverse();
+  const zero = await create(0, RECENT, content);
+  const ctx = {
+    viewerBaseLanguages: ['et'],
+    rankingAsOf: NOW,
+    paginationSession: true,
+    seenPostIds: [seen],
+  } as FeedEngineContext;
+  for (const limit of [2, 4]) {
+    const rows = await popularSource.gather(ctx, {}, limit);
+    expect(rows.map((p) => p.id)).toEqual([...tied, translated, zero].slice(0, limit));
+    expect(rows.map((p) => p.engagementScore)).toEqual([30, 30, 30, 0].slice(0, limit));
+  }
+});
