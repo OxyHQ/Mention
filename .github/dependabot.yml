@@ -43,6 +43,11 @@ updates:
     # 20 Actions jobs). Comment `@dependabot rebase` on one ready to land.
     rebase-strategy: disabled
     versioning-strategy: increase
+    # @types/bun describes the bun that runs the repo, so it moves with
+    # `packageManager` in the same commit; the workspace doctor refuses a
+    # catalog version newer than it (#2932 bumped it alone and went red).
+    ignore:
+      - dependency-name: '@types/bun'
     labels:
       - 'dependencies'
     commit-message:
