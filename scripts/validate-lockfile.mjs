@@ -208,6 +208,47 @@ function splitDescriptor(descriptor) {
   return { name: descriptor.slice(0, separator), spec: descriptor.slice(separator + 1) };
 }
 
+// The compiler has an isolated, platform-aware lock. A local tarball or mismatched native
+// binary in this tree would make the same app revision mean different things on each runner.
+const toolchainDirectory = resolve(packagesDirectory, 'frontend/toolchain');
+const compiler = '@oxy.so/bloom-language-compiler';
+const toolchainManifest = JSON.parse(
+  await readFile(resolve(toolchainDirectory, 'package.json'), 'utf8'),
+);
+const toolchainSource = await readFile(resolve(toolchainDirectory, 'bun.lock'), 'utf8');
+const toolchainLock = JSON.parse(stripTrailingCommas(toolchainSource));
+const version = toolchainManifest.dependencies?.[compiler];
+const nativePackages = toolchainLock.packages?.[compiler]?.[2]?.optionalDependencies ?? {};
+if (
+  !/^\d+\.\d+\.\d+$/.test(version) ||
+  toolchainManifest.overrides ||
+  toolchainLock.workspaces?.['']?.dependencies?.[compiler] !== version ||
+  toolchainLock.packages?.[compiler]?.[0] !== `${compiler}@${version}`
+) {
+  failures.push(
+    'frontend/toolchain must lock the exact published Bloom compiler version without overrides',
+  );
+}
+// Bun can run the Linux CLI even if a platform silently disappeared from the
+// registry manifest. Verify the complete cross-platform distribution on every runner.
+const requiredPlatforms = [
+  'darwin-arm64',
+  'darwin-x64',
+  'linux-arm64-gnu',
+  'linux-x64-gnu',
+  'win32-x64-msvc',
+  'wasm32-wasi',
+].map((platform) => `${compiler}-${platform}`);
+for (const name of new Set([...requiredPlatforms, ...Object.keys(nativePackages)])) {
+  if (!name.startsWith(`${compiler}-`)) continue;
+  const expected = nativePackages[name];
+  if (expected !== version || toolchainLock.packages?.[name]?.[0] !== `${name}@${version}`) {
+    failures.push(
+      `frontend/toolchain: ${name} must match the published compiler version ${version}`,
+    );
+  }
+}
+
 const source = await readFile(lockfilePath, 'utf8');
 
 let lockfile;
@@ -220,7 +261,7 @@ try {
 
 // The equivalent of lockfile-lint's `allowedSchemes: ["https:"]`, applied to the
 // whole file so a plaintext URL is caught wherever bun decided to record it.
-for (const match of source.matchAll(/\bhttp:\/\/[^\s"']+/g)) {
+for (const match of (source + toolchainSource).matchAll(/\bhttp:\/\/[^\s"']+/g)) {
   failures.push(`plaintext URL ${match[0]} — every resolution must use https`);
 }
 
@@ -241,7 +282,10 @@ const rootManifest = JSON.parse(await readFile(resolve(repositoryRoot, 'package.
 
 const allowedAliases = new Set(ALLOWED_PACKAGE_NAME_ALIASES);
 
-for (const [key, entry] of Object.entries(packages)) {
+for (const [key, entry] of [
+  ...Object.entries(packages),
+  ...Object.entries(toolchainLock.packages),
+]) {
   if (!Array.isArray(entry) || typeof entry[0] !== 'string') {
     failures.push(`${key}: resolution is not a bun lockfile entry`);
     continue;
@@ -595,7 +639,7 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `Validated ${packageCount} bun.lock resolutions (registry-only, https, integrity-pinned, no aliases), ` +
+  `Validated ${packageCount} workspace and ${Object.keys(toolchainLock.packages).length} toolchain resolutions (registry-only, https, integrity-pinned, no aliases), ` +
     `${workspacePaths.length} workspace records against their manifests, ` +
     `${auditedInstalls} frozen installs across ${dockerfileNames.length} Dockerfiles, and ` +
     `${auditedOverrideEdges} edges against the ${overriddenPackages.size} overridden packages ` +

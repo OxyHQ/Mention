@@ -154,17 +154,16 @@ export function mapHomepageOg(language?: unknown): OgData {
 }
 
 /**
- * The language a page was asked for with `?hl=` (`/?hl=es`, `/@oxy?hl=ca`, `/explore?hl=es`): one of the languages Mention's
- * homepage is served in (`HOME_PAGE_VARIANTS`, the same resolution `mapHomepageOg` uses), on any page it answers. English is
- * the shell's own and none is asked for any other value or on another deployment. It becomes the document's `lang` and
- * `og:locale` (the page the Worker marks `data-bloom-lang="server"`, which `Browser.servedLanguage` reads), so the app draws the
- * whole page in it; the page's own canonical, robots and alternates are not touched, so a localized copy of a profile or a post
- * is never a page of its own to a search engine.
+ * The interface language a page was explicitly asked for with `?hl=` (`/?hl=es`, `/@oxy?hl=ca`, `/explore?hl=en`): one of the languages
+ * Mention's homepage is served in (`HOME_PAGE_VARIANTS`, the same resolution `mapHomepageOg` uses), on any page it answers, and only
+ * when the address names it; none for any other value, or on another deployment. It travels as the document origin's `interfaceLang`
+ * (Bloom's `data-bloom-ui-lang`, `Browser.interfaceLanguage`), never as the document's `lang`: that is the page's content's language
+ * (a Spanish post's page, an English profile's), and a localized interface does not change what the content is written in. The page's
+ * canonical, robots and alternates are untouched, so a localized copy of a profile or a post is not a page of its own to a search engine.
  */
-export function requestedPageLanguage(language: unknown): string | undefined {
+export function requestedInterfaceLanguage(language: unknown): string | undefined {
   if (!isMentionOrigin(WEB_ORIGIN)) return undefined;
-  const lang = homePageVariant(language).lang;
-  return lang === 'en' ? undefined : lang;
+  return HOME_PAGE_VARIANTS.find((variant) => variant.lang === language)?.lang;
 }
 
 /**

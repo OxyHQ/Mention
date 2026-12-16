@@ -25,8 +25,8 @@ export function searchSubject(query: string) {
 // A plain category query asks for the subject. A more specific query
 // ("food bank", "sports betting") must still find the phrase as written.
 const INCIDENTAL = {
-  food: /\b(?:food (?:for thought|banks?|assistance|support|stamps?|aid|insecurity|poisoning)|(?:out of|without|need) food|food (?:and|[+&]) meds|alojamiento y comida|sin comida|banco de alimentos)\b/giu,
-  sports: /\bsports (?:betting|bets|book|watches|cars?)\b/giu,
+  food: /\b(?:food (?:for thought|banks?|assistance|support|stamps?|aid|insecurity|poisoning)|(?:out of|without|need) food|food (?:and|[+&]) (?:meds|medicine|rent|bills)|food benefits|alojamiento y comida|sin comida|banco de alimentos|donaci[oó]n de comida|reparto de comida|comida de traje)\b/giu,
+  sports: /\bsports (?:betting|bets|books?|watches|cars?)\b/giu,
 };
 
 function subjectProse(text: string, subject: string | undefined) {
@@ -37,10 +37,14 @@ function subjectProse(text: string, subject: string | undefined) {
 
 // Keep the readable page and its chronological watermark intact. Score
 // only visible signals. Neither repetition nor a URL buys relevance.
-export function relevantSearchResults<T extends ResultText>(items: T[], intent: SearchIntent): T[] {
+export function relevantSearchResults<T extends ResultText>(
+  items: T[],
+  intent: SearchIntent,
+  mode: 'page' | 'preview' = 'page',
+): T[] {
   const query = intent.textQuery.trim().normalize('NFC').toLowerCase();
   if (
-    items.length < 2 ||
+    (mode === 'page' && items.length < 2) ||
     !isBrowsingSearch(intent) ||
     query.length > 80 ||
     !/^[\p{L}\p{M}\p{N}]+(?: +[\p{L}\p{M}\p{N}]+){0,4}$/u.test(query) ||
@@ -49,6 +53,9 @@ export function relevantSearchResults<T extends ResultText>(items: T[], intent: 
     return items;
 
   const subject = searchSubject(query);
+  // The small All tab can show fewer than five rather than pad it with
+  // incidental references. Every literal hit remains available under Posts.
+  const curated = mode === 'preview' && subject !== undefined;
   const suffix = query.length >= 4 && !query.endsWith('s') ? 's?' : '';
   const phrase = new RegExp(
     `(?<![\\p{L}\\p{M}\\p{N}_])${query.replace(/ +/g, '\\s+')}${suffix}(?![\\p{L}\\p{M}\\p{N}_])`,
@@ -89,7 +96,7 @@ export function relevantSearchResults<T extends ResultText>(items: T[], intent: 
         })
         .includes(subject);
     if (direct) return supported ? 6 : 5;
-    if (supported && at >= 0) return 4;
+    if (supported && at >= 0) return item.replyContext ? 3 : 4;
     if (at < 0) return supported ? 2 : phrase.test(prose) ? 1 : 0;
     return at < 100 && !item.replyContext ? 2 : 1;
   };
@@ -111,6 +118,7 @@ export function relevantSearchResults<T extends ResultText>(items: T[], intent: 
   const repeated: T[] = [];
   const copies: T[] = [];
   for (const { item, prose, score } of rows) {
+    if (curated && score < 2) break;
     if (strong && score < 4) {
       first.push(...repeated);
       repeated.length = 0;
@@ -132,5 +140,5 @@ export function relevantSearchResults<T extends ResultText>(items: T[], intent: 
     if (subject && strong && count >= 2) repeated.push(item);
     else first.push(item);
   }
-  return [...first, ...repeated, ...copies];
+  return curated ? [...first, ...repeated] : [...first, ...repeated, ...copies];
 }

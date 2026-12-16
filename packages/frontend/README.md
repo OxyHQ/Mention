@@ -22,12 +22,17 @@ to the web and to Android. The wire types are `MentionTypes`, the package `../sh
 
 ## Commands
 
-From this directory, with the `bloom` command:
+From this directory, install the compiler, UI and platform runtimes from the same frozen Bun
+lockfile that CI uses. Repeat the install whenever `toolchain/bun.lock` changes. The SDKs still
+come from the repositories named in `bloom.json`.
 
 ```bash
-bloom check                                  # type-check every module
-bloom test                                   # the *.test.bloom suites
-bloom dev web                                # the web app, rebuilt on save
+bun install --cwd toolchain --frozen-lockfile --ignore-scripts
+bun run bloom check                                  # type-check every module
+bun run bloom test                                   # the *.test.bloom suites
+bun run bloom dev web                                # the web app, rebuilt on save
+bun run bloom dev web --release      # hot reload with the production API
+bun run bloom build android --check-only
 ../../deploy/web/build.sh                    # the production web build
 ```
 

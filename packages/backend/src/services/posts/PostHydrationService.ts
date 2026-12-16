@@ -26,6 +26,7 @@ import type {
   FeedSliceItem,
   HydratedPost,
   HydratedPostSummary,
+  PostDocumentsResponse,
   PostUser,
 } from '@mention/shared-types';
 import { getDb, type DatabaseOrTransaction } from '../../db/postgres';
@@ -171,9 +172,11 @@ async function communityNotesFor(
 }
 
 export class PostHydrationService {
-  async hydratePosts(rawPosts: object[], options: HydrationOptions = {}): Promise<HydratedPost[]> {
+  // The card refresh must use the exact same access decisions as a full
+  // hydration. Stop before any rendering, media or engagement lookups.
+  private async readableGraph(rawPosts: object[], options: HydrationOptions) {
     if (!Array.isArray(rawPosts) || rawPosts.length === 0) {
-      return [];
+      return null;
     }
 
     const maxDepth = Math.max(0, options.maxDepth ?? 1);
@@ -209,7 +212,7 @@ export class PostHydrationService {
     });
 
     if (initialPosts.length === 0) {
-      return [];
+      return null;
     }
 
     const graph = await collectPostsWithDepth(
@@ -220,10 +223,6 @@ export class PostHydrationService {
     );
 
     const postIds = Array.from(graph.keys());
-    // Every post row actually fetched into the graph (initial posts + collected
-    // references). Used by `attachNestedContext` to tell a GENUINELY-MISSING boost
-    // original (never fetched → not here) from one dropped by an ACL check.
-    const collectedPostIds = new Set(postIds);
     const collectedPosts = Array.from(graph.values());
     if (options.viewerId && !options.safetyRequester)
       throw new Error('Authenticated hydration requires an explicit safety requester');
@@ -260,20 +259,80 @@ export class PostHydrationService {
         managementIds.has(id) && graph.get(id)?.depth === 0 ? 'manage_own' : 'read',
     });
     // Nothing eligible means nothing is shown; there was no question to ask.
-    if (!safetyDecisions) return [];
+    if (!safetyDecisions) return null;
     const postsForHydration = collectedPosts.filter(
       ({ post }) => safetyDecisions.get(resolveId(post) ?? '')?.allowed === true,
     );
 
-    if (!postsForHydration.length) return [];
+    if (!postsForHydration.length) return null;
+    const allowUnratedAttachments =
+      safetyDecisions.get(UNRATED_MATERIAL_ITEM.resourceId)?.allowed === true;
+    return {
+      postsForHydration,
+      viewerContext,
+      allowUnratedAttachments,
+      safetyDecisions,
+      preloadedReplyParents,
+      collectedPosts,
+      postIds,
+      safetyRequester,
+      maxDepth,
+    };
+  }
+
+  async hydrateDocuments(
+    rawPosts: object[],
+    options: HydrationOptions,
+  ): Promise<PostDocumentsResponse> {
+    const graph = await this.readableGraph(rawPosts, { ...options, maxDepth: 0 });
+    if (!graph) return { posts: {} };
+    const { postsForHydration, viewerContext, allowUnratedAttachments } = graph;
+    const roots = postsForHydration.filter(({ depth }) => depth === 0);
+    // Keep admitted quotes for matching their addresses, but request cards
+    // only for the roots that were actually visible.
+    const cards = allowUnratedAttachments
+      ? await buildClarityDocumentMap(
+          postsForHydration,
+          buildResolvedVariantMap(roots, viewerContext),
+          true,
+        )
+      : undefined;
+    return {
+      posts: Object.fromEntries(
+        roots.map(({ post }) => {
+          const id = resolveId(post);
+          return [
+            id,
+            {
+              documents: cards?.documents.get(id) ?? [],
+              ...(cards?.pending.has(id) ? { documentsPending: true } : {}),
+            },
+          ];
+        }),
+      ),
+    };
+  }
+
+  async hydratePosts(rawPosts: object[], options: HydrationOptions = {}): Promise<HydratedPost[]> {
+    const graph = await this.readableGraph(rawPosts, options);
+    if (!graph) return [];
+    const {
+      postsForHydration,
+      viewerContext,
+      allowUnratedAttachments,
+      safetyDecisions,
+      preloadedReplyParents,
+      collectedPosts,
+      postIds,
+      safetyRequester,
+      maxDepth,
+    } = graph;
     // The imported ones among them have their origin's totals re-read behind this
     // response, within fleet-wide budgets. Queued only: no I/O here.
     refreshViewedOriginTotals(
       postsForHydration.map(({ post }) => ({ ...post, id: resolveId(post) })),
       { priority: options.originTotalsPriority === true },
     );
-    const allowUnratedAttachments =
-      safetyDecisions.get(UNRATED_MATERIAL_ITEM.resourceId)?.allowed === true;
     // The community notes of the page's own admitted posts are asked for NOW,
     // beside the hydration reads below, instead of after the whole hydration:
     // the CrowdSource round trip used to be the last serial step of every page.
@@ -378,8 +437,8 @@ export class PostHydrationService {
       })(),
       buildPollMap(postsForHydration, viewerContext.viewerId),
       buildAuthorPrivacyMap(postsForHydration, viewerContext),
-      options.includeLinkMetadata !== false
-        ? buildClarityDocumentMap(postsForHydration, resolvedMap, options.visibleLinkCards)
+      allowUnratedAttachments && options.includeLinkMetadata !== false
+        ? buildClarityDocumentMap(postsForHydration, resolvedMap)
         : Promise.resolve<ClarityDocumentMap>({ documents: new Map(), pending: new Set() }),
       buildOrphanFederatedAuthorMap(postsForHydration),
       // `undefined` (not an empty Map) when the caller did not ask, so a post
@@ -464,6 +523,10 @@ export class PostHydrationService {
       }
     }
 
+    // Every post row actually fetched into the graph (initial posts + collected
+    // references). Used by `attachNestedContext` to tell a GENUINELY-MISSING boost
+    // original (never fetched → not here) from one dropped by an ACL check.
+    const collectedPostIds = new Set(postIds);
     const hydratedResults: HydratedPost[] = [];
     const recordsById = new Map(postsForHydration.map(({ post }) => [resolveId(post), post]));
     // Build a bounded tree from the already-authorized graph. Nested quotes

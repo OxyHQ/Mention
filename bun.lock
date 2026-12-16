@@ -47,10 +47,10 @@
         "express-slow-down": "^3.1.1",
         "firebase-admin": "^14.5.1",
         "he": "^2.0.0",
-        "helmet": "^8.3.0",
+        "helmet": "^9.0.0",
         "ioredis": "6.1.1",
         "pino": "^10.4.0",
-        "postgres": "3.4.9",
+        "postgres": "4.3.0",
         "redis": "^6.4.0",
         "sanitize-html": "^2.18.2",
         "socket.io": "^4.8.4",
@@ -148,7 +148,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@oxy.so/bloom": "catalog:",
     "@oxy.so/contracts": "catalog:",
-    "@oxy.so/core": "7.87.0",
+    "@oxy.so/core": "7.89.0",
     "@oxy.so/protocol": "catalog:",
     "@oxy.so/services": "15.4.0",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -212,8 +212,8 @@
   "catalog": {
     "@gemies/sdk": "10.14.0",
     "@oxy.so/bloom": "24.5.0",
-    "@oxy.so/contracts": "7.26.0",
-    "@oxy.so/core": "7.87.0",
+    "@oxy.so/contracts": "7.28.0",
+    "@oxy.so/core": "7.89.0",
     "@oxy.so/mcp": "1.5.1",
     "@oxy.so/protocol": "1.11.1",
     "@oxy.so/services": "16.0.0",
@@ -695,9 +695,9 @@
 
     "@oxy.so/bloom-language": ["@oxy.so/bloom-language@3.1.0", "", {}, "sha512-MmASpASpJvEsnXiOKV4fRjZykd9Wcsiedkz0p7cPDw5n6UuBHSe+tesb1AibYPEoEKHMaxyCvozpU8AxtDQTTg=="],
 
-    "@oxy.so/contracts": ["@oxy.so/contracts@7.26.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-vGetGcGZ4AjxPSnOLj90RzKlDEHkD2OjeJ0jsL10ZPXaUQ145F7NomHOpSzW8KOFvKRYsvODrANrVflN4uZRuw=="],
+    "@oxy.so/contracts": ["@oxy.so/contracts@7.28.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-RSLmrzREtcUq/fuNDJxJ2Q3vK+Btp0uBlSdg8NvmEtbGf5BZ1jUZ7wSAoa0kY5MVMAipNXRLtAka4PzyiToqdQ=="],
 
-    "@oxy.so/core": ["@oxy.so/core@7.87.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@oxy.so/contracts": "^7.24.0", "@oxy.so/protocol": "^1.11.1", "@oxy.so/telemetry": "^2.2.0", "@scure/bip39": "^2.4.0", "buffer": "^6.0.3", "express-rate-limit": "^8.7.5", "helmet": "^8.3.0", "invariant": "^2.2.4", "jwt-decode": "^4.0.0", "socket.io-client": "^4.8.4", "tldts": "^7.4.19", "zod": "^4.6.7" }, "peerDependencies": { "@aws-sdk/credential-provider-ini": ">=3.973.16 <4", "@aws-sdk/credential-provider-node": ">=3.972.83 <4", "@react-native-async-storage/async-storage": "<4.0.0", "expo-crypto": "<59.0.0", "expo-secure-store": "<59.0.0", "express": "^4.0.0 || ^5.0.0" }, "optionalPeers": ["@aws-sdk/credential-provider-ini", "@aws-sdk/credential-provider-node", "@react-native-async-storage/async-storage", "expo-crypto", "expo-secure-store", "express"] }, "sha512-jEfYZHzTY5vD2f3XJoGRLNEmB6ltocJI9lIjelVAJjnUAcSHouVKsX+wqxfI6AsONTJiewFJGzfd9hRoOv5rBA=="],
+    "@oxy.so/core": ["@oxy.so/core@7.89.0", "", { "dependencies": { "@noble/ciphers": "^2.4.0", "@noble/curves": "^2.4.0", "@noble/hashes": "^2.4.0", "@oxy.so/contracts": "^7.28.0", "@oxy.so/protocol": "^1.11.1", "@oxy.so/telemetry": "^2.2.0", "@scure/bip39": "^2.4.0", "buffer": "^6.0.3", "express-rate-limit": "^8.7.5", "helmet": "^8.3.0", "invariant": "^2.2.4", "jwt-decode": "^4.0.0", "socket.io-client": "^4.8.4", "tldts": "^7.4.19", "zod": "^4.6.7" }, "peerDependencies": { "@aws-sdk/credential-provider-ini": ">=3.973.16 <4", "@aws-sdk/credential-provider-node": ">=3.972.83 <4", "@react-native-async-storage/async-storage": "<4.0.0", "expo-crypto": "<59.0.0", "expo-secure-store": "<59.0.0", "express": "^4.0.0 || ^5.0.0" }, "optionalPeers": ["@aws-sdk/credential-provider-ini", "@aws-sdk/credential-provider-node", "@react-native-async-storage/async-storage", "expo-crypto", "expo-secure-store", "express"] }, "sha512-CdnB75ksUjYrfTwVuX/+S02uBkQXO0nCRg0nk46ayrDEMVuC3M8Vjfge8R92G1ggonrZRPIEdGOFhAn6ME+54g=="],
 
     "@oxy.so/db": ["@oxy.so/db@1.8.0", "", { "peerDependencies": { "drizzle-orm": "^0.45.2", "postgres": "^3.4.9 || ^4.0.0" }, "bin": { "oxy-db-rebase-migrations": "dist/cjs/bin/rebase-migrations.js", "oxy-db-check-migration-locks": "dist/cjs/bin/check-migration-locks.js" } }, "sha512-zPSDMxtQfzyMK3zpGGMmvOY2qz38mxwluSbS7bHHWxAbGn/TGGlcOeKj/CwMGq70678eq3P9+J7A9HvhkawhPw=="],
 
@@ -1365,7 +1365,7 @@
 
     "he": ["he@2.0.0", "", { "bin": { "he": "bin/he.mjs" } }, "sha512-0jE+JPv08nhXWmI1dULybzqNt34RbkH6Ul6V4cmDONpjYx1SfyObKF38FJLaJ1K7WWD93LWL9lewzk4E1Ria4A=="],
 
-    "helmet": ["helmet@8.3.0", "", {}, "sha512-Qgpiaws3Sm30Av8Eah6sjMCZZwjlBu+E68rhpCWBshY1lb09HtLwj5GviX0OyQIn+ulUS0iX0AxN5n3tLZzz1w=="],
+    "helmet": ["helmet@9.0.0", "", {}, "sha512-qUB7OsI+3U0xCSYLJZE10TwIwG+I87WtJYUhSc/A/uEiWMYW8y425Ey8OODnZXm+P8WCr8qdtWEMHnH2D/bgfg=="],
 
     "help-me": ["help-me@5.0.0", "", {}, "sha512-7xgomUX6ADmcYzFik0HzAxh/73YlKR9bmFzf51CZwR+b6YtzU2m0u49hQCqV6SvlqIqsaxovfwdvbnsw3b/zpg=="],
 
@@ -1711,7 +1711,7 @@
 
     "postcss": ["postcss@8.5.32", "", { "dependencies": { "nanoid": "^3.3.20", "picocolors": "^1.1.1", "source-map-js": "^1.2.2" } }, "sha512-LJlKCCAUFKOuZxipUdYw1NzIITEsPcgyOG9LkvRJvuKj/bRzbuRY0ARXvL0pWGpsZvn8jku+LMep2eU0seHp8g=="],
 
-    "postgres": ["postgres@3.4.9", "", {}, "sha512-GD3qdB0x1z9xgFI6cdRD6xu2Sp2WCOEoe3mtnyB5Ee0XrrL5Pe+e4CCnJrRMnL1zYtRDZmQQVbvOttLnKDLnaw=="],
+    "postgres": ["postgres@4.3.0", "", {}, "sha512-szNqTXEd4J7oYteLv420B2uDz1dVciUuS15aLjiJUdLma3vRpgxXJgX6cbYiAK8BfLmSwhhdnqe8xgC5Dsuy2w=="],
 
     "pretty-format": ["pretty-format@29.7.0", "", { "dependencies": { "@jest/schemas": "^29.6.3", "ansi-styles": "^5.0.0", "react-is": "^18.0.0" } }, "sha512-Pdlw/oPxN+aXdmM9R00JVC9WVFoCLTKJvDVLgmJ+qAffBMxsV85l/Lu7sNx4zSzPyoL2euImuEwHhOXdEgNFZQ=="],
 
@@ -2118,6 +2118,8 @@
     "@isaacs/cliui/wrap-ansi": ["wrap-ansi@8.1.0", "", { "dependencies": { "ansi-styles": "^6.1.0", "string-width": "^5.0.1", "strip-ansi": "^7.0.1" } }, "sha512-si7QWI6zUMq56bESFvagtmzMdGOtoxfR+Sez11Mobfc7tm+VkUckk9bW2UeffTGVUbOksxmSw0AA2gs8g71NCQ=="],
 
     "@modelcontextprotocol/sdk/content-type": ["content-type@1.0.5", "", {}, "sha512-nTjqfcBFEipKdXCv4YDQWCfmcLZKm81ldF0pAopTvyrFGVbcR6P/VAAd5G7N+0tTr8QqiU0tFadD6FK4NtJwOA=="],
+
+    "@oxy.so/core/helmet": ["helmet@8.3.0", "", {}, "sha512-Qgpiaws3Sm30Av8Eah6sjMCZZwjlBu+E68rhpCWBshY1lb09HtLwj5GviX0OyQIn+ulUS0iX0AxN5n3tLZzz1w=="],
 
     "@oxy.so/services/@peable.to/sdk": ["@peable.to/sdk@7.0.0", "", { "dependencies": { "@peable.to/contracts": "6.7.0", "@peable.to/shared-types": "6.7.0", "qrcode-generator": "^2.0.4", "socket.io-client": "^4.8.3" }, "peerDependencies": { "@oxy.so/bloom": ">=16.10.0", "react": ">=19.0.0 <20.0.0", "react-native": ">=0.86.0 <1.0.0" }, "optionalPeers": ["@oxy.so/bloom", "react", "react-native"] }, "sha512-4/gHvt0/8EKKiepjIa8sy4HMymB4DzPIxsO/V7lqZ2Axt54iBpkrdfjFPZh1BkiLH2ENhrbQ8wjGE7PrcCeqMg=="],
 

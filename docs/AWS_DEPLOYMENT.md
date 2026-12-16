@@ -44,9 +44,9 @@ CI's `merge_group` trigger is inert until the merge-queue ruleset is enabled on
 
 `mention.org` (the Bloom web app in production, Worker `mention-web-production`) is released by
 `.github/workflows/deploy-web.yml` on a change of Mention's own, and by
-`.github/workflows/deploy-web-dependencies.yml` when the head of Bloom, oxy, Gemies, Allo or Clarity it builds with moves (checked
+`.github/workflows/deploy-web-dependencies.yml` when the locked compiler version or a dependency in oxy, Gemies, Allo or Clarity moves (checked
 every 15 minutes against the tag `deployed/web-deps`, which each release writes): a fix that lands only in one of them
-reaches mention.org within the quarter hour, through the same gates.
+can reach mention.org through the same release checks. Both the web and Android install the exact published Bloom release from `packages/frontend/toolchain/bun.lock`.
 
 `api.mention.org` is the primary API host: the web app and the native apps call it, and
 `api.mention.earth` is an alias of the same `mention` service until it is retired. mention.org is
@@ -69,8 +69,8 @@ Its version is `bloom.json`'s `app.version` and `app.build`.
   the last `android-native-v*` tag's patch plus one (or `bloom.json`'s version when someone set it higher). The GitHub release
   `android-native-v<version>` records it; a failed run opens or updates the issue "Android release is failing".
 - **At most once a day** (owner decision, 2026-12-14). A push to `main` that touches the Android app (its Bloom sources,
-  `bloom.json`, `bloom.pin`, the wire types it reads, `google-services.json`) releases only when the last release went out
-  24 hours ago or more and something the app is built from changed since then (the app, or Bloom, oxy, Allo, Gemies or Clarity
+  `bloom.json`, the `toolchain` manifest and lockfile, the wire types it reads, `google-services.json`) releases only when the last release went out
+  24 hours ago or more and something the app is built from changed since then (the app, including its compiler, or oxy, Allo, Gemies or Clarity
   on the paths it reads). Everything merged in the meantime goes out together with the first such push after the 24 hours; a
   daily cron is the backstop for a quiet day. A backend-only or web-only change (`.web.bloom`, `public/`, docs) starts nothing.
   A run that does not release ends green and says why, and from when the next one can go out (the run's summary, step "Whether,

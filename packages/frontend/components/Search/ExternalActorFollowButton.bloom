@@ -66,6 +66,7 @@ public struct ExternalActorFollowButton: View {
             disabled: submitting,
           },
         )
+        .tint(.support)
         .size(.sm)
         .loading(submitting)
       }

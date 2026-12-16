@@ -1,23 +1,14 @@
-// A reel's replies (`components/videos/VideoReplies.bloom`, the original's comments for Clips): the Watch module's `VideoComments`, the
-// app's one list of a video's comments ("Replies" and their count, the order, the rows with the author's pin and hearts, the composer at
-// the foot). On a phone it is a sheet over the reel, which keeps playing behind its dimmed backdrop; on a wide window it is the context
-// panel beside the reel, in place of the suggested videos, and it follows the reel in front (the original's `followReplies`).
+// Clips uses Watch's VideoComments inside a related presentation. Each pager owns its
+// selection, so another column can keep its own reel, replies and draft.
 
 import Core
 import Watch
 import MentionTypes
 import Post
 
-/// Which reel's replies are open, if any: the Clips screen opens them, and the sheet (a phone) or the context panel (a wide window)
-/// draws them. One state for both, so a window that crosses `lg` keeps them open in the other form.
+/// The reel whose replies are open in this screen, across changes in its presentation.
 @Observable
 public final class ClipRepliesState {
-  static let scoped = AccountScoped(.whileInFront) { _ in ClipRepliesState() }
-  /// The replies open beside a clip, as the account in front read them: another account in front closes them.
-  public static var shared: ClipRepliesState {
-    ClipRepliesState.scoped.current
-  }
-
   /// The post whose replies are open.
   public private(set) var post: HydratedPost? = none
 
@@ -43,35 +34,15 @@ public struct ClipReplies: View {
   /// A reply opened (its post), a link, a mention or a tag of a reply.
   let onOpen: (String) -> Void
   let onLink: (String) -> Void
-  /// The panel's close (a sheet closes by its handle, its backdrop and Escape, and draws none).
-  var onClose: (() -> Void)? = none
-
-  private let state = ClipRepliesState.shared
 
   var body: some View {
     // The app's one list of a video's comments (the watch page's too): "Replies" and the reels' own count.
     VideoComments(
       post: post,
       title: String(localized: "videos.replies", defaultValue: "Replies"),
-      count: state.replies(post),
+      count: postReplyCount(post),
       onOpen: onOpen,
       onLink: onLink,
-      onClose: onClose,
     )
-  }
-}
-
-/// The context panel beside Clips on a wide window: the open replies, else the suggested videos of the reel in front.
-public struct ClipsContextPanel: View {
-  let onPlace: (String) -> Void
-  private let state = ClipRepliesState.shared
-
-  var body: some View {
-    if let post = state.post {
-      ClipReplies(post: post, onOpen: { id in onPlace("/p/\(percentEncoded(id))") }, onLink: onPlace, onClose: { state.close() })
-      .frame(width: .full, height: .full)
-    } else {
-      VideoSuggestions(onPlace: onPlace)
-    }
   }
 }

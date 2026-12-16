@@ -10,114 +10,223 @@ import Session
 let COMPOSE_LANGUAGE_LIST_MAX = 420.0
 let COMPOSE_HALF_CARD = 140.0
 
-/// "Post languages" (`ComposeLanguageSheet`): Post language (the primary, changed in the picker), each language when there are
-/// several (a press switches every box to it; the one in front opens the picker), and Add language until the post holds three.
-struct ComposeLanguagesSheet: View {
-  let variants: ComposeVariants
-  let onSelect: (String) -> Void
-  let onEdit: (String) -> Void
-  let onAdd: () -> Void
-  let onClose: () -> Void
+/// The same catalogue serves three distinct operations. Existing versions can
+/// become the original. They cannot be added twice or overwritten by a rename.
+public enum ComposeLanguageTarget: Equatable {
+  case primary
+  case add
+  case version(String)
 
-  var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
-      GroupedSection {
-        GroupedSectionItem(String(localized: "compose.languages.pickerTitle", defaultValue: "Post language"))
-          .leadingView(Icon(.global).size(.md).foregroundStyle(.foreground))
-          .description(composeLanguage(variants.primaryTag).nativeName)
-          .chevron(true)
-          .onPress { onEdit(variants.primaryTag) }
-        if !variants.variantTags.isEmpty {
-          for tag in variants.tags {
-            let active = tag == variants.activeTag
-            GroupedSectionItem(composeLanguage(tag).nativeName)
-              .description(
-                tag == variants.primaryTag
-                  ? String(localized: "compose.languages.main", defaultValue: "Main language")
-                  : composeLanguage(tag).englishName,
-              )
-              .trailing(active ? Icon(.checkboxCircleFill).size(.md).foregroundStyle(.primary) : Icon(.checkboxBlankCircle).size(.md).foregroundStyle(.border))
-              .chevron(false)
-              .role(.option)
-              .onPress {
-                // Only a switch closes the sheet; the language in front opens the picker.
-                if active {
-                  onEdit(tag)
-                } else {
-                  onSelect(tag)
-                  onClose()
-                }
-              }
-              .id(tag)
-          }
-        }
-        GroupedSectionItem(String(localized: "compose.languages.add", defaultValue: "Add language"))
-          .leadingView(Icon(.add).size(.md).foregroundStyle(variants.canAdd ? .foreground : .textTertiary))
-          .description(
-            variants.canAdd ? "" : String(localized: "compose.languages.addFull", defaultValue: "This post already holds every language it can"),
-          )
-          .chevron(false)
-          .disabled(!variants.canAdd)
-          .onPress { if variants.canAdd { onAdd() } }
-      }
-      .style(.plain)
-      .separator(.none)
+  public func current(_ state: ComposeVariants) -> String? {
+    switch self {
+    case .primary: return state.primaryTag
+    case .add: return none
+    case let .version(tag): return tag
     }
-    .padding(.bottom, .xxl)
-    .frame(width: .full)
-    .topToolbar(TopToolbar(String(localized: "compose.languages.sheetTitle", defaultValue: "Post languages")))
+  }
+
+  public func allows(_ tag: String, _ state: ComposeVariants) -> Bool {
+    switch self {
+    case .primary: return true
+    case .add: return state.canAdd && !state.tags.contains(tag)
+    case let .version(from): return tag == from || !state.tags.contains(tag)
+    }
+  }
+
+  var removableTag: String? {
+    if case let .version(tag) = self { return tag }
+    return none
+  }
+
+  func title() -> String {
+    switch self {
+    case .primary: return String(localized: "compose.languages.changeMain", defaultValue: "Change main language")
+    case .add: return String(localized: "compose.languages.addVersion", defaultValue: "Add a version")
+    case let .version(tag):
+      return String(localized: "compose.languages.manage", args: ["language": composeLanguage(tag).nativeName], defaultValue: "Manage {language}")
+    }
   }
 }
 
-/// "Post language" (`LanguagePickerSheet`): the languages searched by their own name, English name or tag, the ones already on the
-/// post shown but not offered ("Already added"), the one being changed marked "Current"; for a secondary language, Make main
-/// language and Remove this language.
+/// One sheet owns both steps. Changing the primary and adding a separate version
+/// have different titles, and a picker can return without touching the draft.
+struct ComposeLanguagesSheet: View {
+  let store: ComposeStore
+  let onClose: () -> Void
+  @State private var target: ComposeLanguageTarget? = none
+
+  var body: some View {
+    let variants = store.variants
+    let language = composeLanguage(variants.primaryTag).nativeName
+    if let picker = target {
+      ComposeLanguagePickerSheet(store: store, target: picker, onBack: { target = none }, onClose: onClose)
+    } else {
+      VStack(alignment: .leading, spacing: .md) {
+        GroupedSection {
+          GroupedSectionItem(ComposeLanguageTarget.primary.title())
+            .leadingView(Icon(.global))
+            .description(language)
+            .chevron(true)
+            .testID("compose-language-primary")
+            .onPress { target = .primary }
+          GroupedSectionItem(ComposeLanguageTarget.add.title())
+            .leadingView(Icon(.add))
+            .description(
+              variants.canAdd
+                ? String(localized: "compose.languages.addVersionHint", args: ["language": language], defaultValue: "Write another version. The original stays in {language}.")
+                : String(localized: "compose.languages.addFull", defaultValue: "This post already holds every language it can"),
+            )
+            .descriptionLines(0)
+            .chevron(true)
+            .disabled(!variants.canAdd)
+            .testID("compose-language-add")
+            .onPress { if variants.canAdd { target = .add } }
+        }
+        .style(.plain)
+        if !variants.variantTags.isEmpty {
+          Divider()
+          Text(String(localized: "compose.languages.editing", defaultValue: "Choose a version to edit"))
+            .font(.sm).weight(.semibold).foregroundStyle(.muted).padding(.horizontal, .lg)
+          GroupedSection {
+            for tag in variants.tags {
+              let active = tag == variants.activeTag
+              let current = String(localized: "compose.languages.current", defaultValue: "Current")
+              GroupedSectionItem(composeLanguage(tag).nativeName)
+                .description(
+                  tag == variants.primaryTag
+                    ? String(localized: "compose.languages.main", defaultValue: "Main language")
+                    : String(localized: "compose.languages.alternative", defaultValue: "Additional version"),
+                )
+                .trailing(active ? Icon(.checkboxCircleFill).size(.md).foregroundStyle(.primary) : Icon(.checkboxBlankCircle).size(.md).foregroundStyle(.border))
+                .chevron(false)
+                .role(.option)
+                .label(active ? "\(composeLanguage(tag).nativeName) · \(current)" : composeLanguage(tag).nativeName)
+                .onPress {
+                  store.setActiveLanguage(tag)
+                  onClose()
+                }
+                .id(tag)
+            }
+            if !variants.editingPrimary {
+              GroupedSectionItem(ComposeLanguageTarget.version(variants.activeTag).title())
+                .description(String(localized: "compose.languages.manageHint", defaultValue: "Change the language or remove this version."))
+                .descriptionLines(0)
+                .chevron(true)
+                .onPress { target = .version(variants.activeTag) }
+            }
+          }
+          .style(.plain)
+          .separator(.none)
+        }
+      }
+      .padding(.bottom, .lg)
+      .frame(width: .full)
+      .topToolbar(TopToolbar(String(localized: "compose.languages.sheetTitle", defaultValue: "Post languages")))
+    }
+  }
+}
+
 struct ComposeLanguagePickerSheet: View {
-  let used: [String]
-  let current: String?
-  var onMakeMain: (() -> Void)? = none
-  var onRemove: (() -> Void)? = none
-  let onSelect: (String) -> Void
+  let store: ComposeStore
+  let target: ComposeLanguageTarget
+  let onBack: () -> Void
   let onClose: () -> Void
 
   @State private var query: String = ""
+
+  func detail(_ language: ComposeLanguage) -> String {
+    let state = store.variants
+    if !target.allows(language.tag, state) {
+      return String(localized: "compose.languages.alreadyAdded", defaultValue: "Already added")
+    }
+    if target == .primary && state.variantTags.contains(language.tag) {
+      return state.hasContent(language.tag)
+        ? String(localized: "compose.languages.makeMain", defaultValue: "Make main language")
+        : String(localized: "compose.languages.keepText", defaultValue: "Keep the original text")
+    }
+    return language.englishName
+  }
+
+  func choose(_ tag: String) {
+    let state = store.variants
+    if !target.allows(tag, state) { return }
+    switch target {
+    case .primary:
+      if state.hasContent(tag) {
+        Task {
+          let approved = await confirm(
+            title: String(localized: "compose.languages.swapTitle", args: ["language": composeLanguage(tag).nativeName], defaultValue: "Make {language} the main language?"),
+            message: String(
+              localized: "compose.languages.swapHint",
+              args: ["language": composeLanguage(state.primaryTag).nativeName],
+              defaultValue: "This version will become the original. Your work in {language} will be kept as a separate version.",
+            ),
+            confirmLabel: String(localized: "compose.languages.makeMain", defaultValue: "Make main language"),
+            cancelLabel: String.common(.cancel),
+          )
+          if approved && state == store.variants {
+            store.setPrimaryLanguage(tag)
+            onClose()
+          }
+        }
+        return
+      }
+      store.setPrimaryLanguage(tag)
+    case .add: store.addLanguage(tag)
+    case let .version(from): store.renameLanguage(from, tag)
+    }
+    onClose()
+  }
+
+  func remove(_ tag: String) {
+    let state = store.variants
+    Task {
+      if state.hasContent(tag) {
+        let approved = await confirm(
+          title: String(localized: "compose.languages.removeTitle", args: ["language": composeLanguage(tag).nativeName], defaultValue: "Remove the {language} version?"),
+          message: String(localized: "compose.languages.removeHint", defaultValue: "This deletes the text and attachments for this version only."),
+          confirmLabel: String(localized: "compose.languages.remove", defaultValue: "Remove this language"),
+          cancelLabel: String.common(.cancel),
+          destructive: true,
+        )
+        if !approved { return }
+      }
+      if state != store.variants { return }
+      store.removeLanguage(tag)
+      onClose()
+    }
+  }
 
   var body: some View {
     let needle = query.trimmed().lowercased()
     let shown = needle.isEmpty
       ? COMPOSE_LANGUAGES
       : COMPOSE_LANGUAGES.filter { l in l.nativeName.lowercased().contains(needle) || l.englishName.lowercased().contains(needle) || l.tag.lowercased().contains(needle) }
-    VStack(alignment: .leading, spacing: .none) {
+    VStack(alignment: .leading, spacing: .sm) {
       Search($query)
         .label(String(localized: "compose.languages.searchPlaceholder", defaultValue: "Search languages"))
         .onClearText { query = "" }
         .autocorrect(false)
         .autocapitalize(.none)
         .padding(.horizontal, .lg)
-        .padding(.bottom, .sm)
       ScrollView {
         if shown.isEmpty {
           EmptyState(String(localized: "compose.languages.noResults", defaultValue: "No languages match your search")).style(.compact).padding(.vertical, .lg)
         } else {
           GroupedSection {
             for language in shown {
-              let isCurrent = language.tag == current
-              let taken = !isCurrent && used.contains(language.tag)
+              let current = language.tag == target.current(store.variants)
               GroupedSectionItem(language.nativeName)
-                .description(taken ? String(localized: "compose.languages.alreadyAdded", defaultValue: "Already added") : language.englishName)
+                .description(detail(language))
                 .trailing(
-                  isCurrent
+                  current
                     ? Text(String(localized: "compose.languages.current", defaultValue: "Current")).font(.sm).weight(.semibold).foregroundStyle(.primary)
                     : Text(""),
                 )
                 .chevron(false)
                 .role(.option)
-                .disabled(taken)
-                .onPress {
-                  if taken { return }
-                  onSelect(language.tag)
-                  onClose()
-                }
+                .disabled(!target.allows(language.tag, store.variants))
+                .onPress { choose(language.tag) }
                 .id(language.tag)
             }
           }
@@ -126,37 +235,18 @@ struct ComposeLanguagePickerSheet: View {
         }
       }
       .frame(maxHeight: COMPOSE_LANGUAGE_LIST_MAX)
-      if onMakeMain != none || onRemove != none {
-        VStack(alignment: .leading, spacing: .sm) {
-          if let makeMain = onMakeMain {
-            Button(Text(String(localized: "compose.languages.makeMain", defaultValue: "Make main language")))
-              .style(.subtle)
-              .tint(.neutral)
-              .size(.large)
-              .frame(width: .full)
-              .onPress {
-                makeMain()
-                onClose()
-              }
-          }
-          if let remove = onRemove {
-            Button(Text(String(localized: "compose.languages.remove", defaultValue: "Remove this language")))
-              .tint(.danger)
-              .size(.large)
-              .frame(width: .full)
-              .onPress {
-                remove()
-                onClose()
-              }
-          }
-        }
-        .padding(.horizontal, .lg)
-        .padding(.top, .sm)
+      if let tag = target.removableTag {
+        Button(Text(String(localized: "compose.languages.remove", defaultValue: "Remove this language")))
+          .tint(.danger)
+          .size(.large)
+          .frame(width: .full)
+          .onPress { remove(tag) }
+          .padding(.horizontal, .lg)
       }
     }
-    .padding(.bottom, .xxl)
+    .padding(.bottom, .lg)
     .frame(width: .full)
-    .topToolbar(TopToolbar(String(localized: "compose.languages.pickerTitle", defaultValue: "Post language")))
+    .topToolbar(TopToolbar(target.title()).onBack { onBack() })
   }
 }
 

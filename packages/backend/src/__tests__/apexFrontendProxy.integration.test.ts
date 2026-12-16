@@ -468,6 +468,23 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
       expect(cdn).not.toHaveBeenCalled();
     });
 
+    it('carries the interface language `?hl=` asks for on an app route, and none when it does not', async () => {
+      stubCdn();
+      for (const [url, interfaceLang] of [
+        ['/search?q=oxy&hl=ca', 'ca'],
+        ['/search?q=oxy&hl=es', 'es'],
+        ['/search?q=oxy&hl=xx', undefined],
+        ['/search?q=oxy', undefined],
+      ] as const) {
+        const res = await request(makeApp())
+          .get(url)
+          .set('X-Forwarded-Host', ALIAS_APEX)
+          .set('X-Bloom-Document', 'parts');
+        expect(res.status).toBe(200);
+        expect(JSON.parse(res.text).interfaceLang).toBe(interfaceLang);
+      }
+    });
+
     it('leaves the status to the Worker: a segment the Expo app lacks is still an app document', async () => {
       const cdn = stubCdn();
 

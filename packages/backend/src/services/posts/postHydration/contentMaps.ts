@@ -28,6 +28,12 @@ import type { StoredPostContent } from '@mention/shared-types';
 import type { HydratedGraphNode, RawPost, ViewerContext } from './types';
 import { extractReferenceIds, resolveId } from './graph';
 
+// A failed fetch can still carry a title inferred from the URL. The
+// publisher did not supply it. Prefer the post's own card when available.
+function needsRemoteCard(document: ClarityDocument | undefined): boolean {
+  return !document || (document.status === 'failed' && !document.imageUrl && !document.description);
+}
+
 /**
  * A federated post's own card for `url`, in the shape the app renders. Marked as
  * the remote server's (`id`), with no image: see `post_link_previews`.
@@ -299,7 +305,7 @@ export function buildResolvedVariantMap(
 export async function buildClarityDocumentMap(
   nodes: HydratedGraphNode[],
   resolvedMap: Map<string, ResolvedVariant>,
-  visible = false,
+  visibleRootsOnly = false,
 ): Promise<ClarityDocumentMap> {
   const result: ClarityDocumentMap = { documents: new Map(), pending: new Set() };
 
@@ -312,7 +318,8 @@ export async function buildClarityDocumentMap(
     if (id) postsById.set(id, post);
   }
 
-  for (const { post } of nodes) {
+  for (const { post, depth } of nodes) {
+    if (visibleRootsOnly && depth !== 0) continue;
     const postId = resolveId(post);
     if (!postId) continue;
 
@@ -332,14 +339,15 @@ export async function buildClarityDocumentMap(
 
   if (uniqueUrls.size === 0) return result;
 
-  const resolved = await resolveClarityDocuments([...uniqueUrls], { visible });
+  const resolved = await resolveClarityDocuments([...uniqueUrls], { visible: visibleRootsOnly });
 
   // The card a federated post ARRIVED with (FEP-8967) stands in for a link
   // Clarity has no document for — pending, or given up on — so the reader sees
   // the author's server's card instead of none. Read only for those posts, and
-  // only ever applied to the post that carried it.
+  // only ever applied to the post that carried it. A title guessed from the
+  // URL is weaker than metadata supplied with this exact post.
   const uncovered = [...postToUrls].filter(([, urls]) =>
-    urls.some((url) => !resolved.documents.has(url)),
+    urls.some((url) => needsRemoteCard(resolved.documents.get(url))),
   );
   const remoteCards =
     uncovered.length > 0
@@ -357,16 +365,19 @@ export async function buildClarityDocumentMap(
     const documents: ClarityDocument[] = [];
     for (const url of urls) {
       const document = resolved.documents.get(url);
+      if (cards.size && needsRemoteCard(document)) {
+        const key = linkPreviewKey(url);
+        const card = key ? cards.get(key) : undefined;
+        if (card && (card.title?.trim() || card.description?.trim())) {
+          documents.push(remoteCardDocument(url, card));
+          continue;
+        }
+      }
       if (document) {
         // Bind the document to this post's source URL, even when Clarity
         // originally fetched the same article through another alias.
         documents.push({ ...document, requestedUrl: url });
-        continue;
-      }
-      const key = linkPreviewKey(url);
-      const card = key ? cards.get(key) : undefined;
-      if (card) documents.push(remoteCardDocument(url, card));
-      else if (resolved.pending.has(url)) result.pending.add(postId);
+      } else if (resolved.pending.has(url)) result.pending.add(postId);
     }
     if (documents.length > 0) result.documents.set(postId, documents);
   }

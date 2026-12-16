@@ -191,9 +191,7 @@ struct ComposeEditor: View {
   @State private var choosingCommunity: Bool = false
   @State private var laneFor: String? = none
   @State private var invitingCollaborators: Bool = false
-  /// The post's languages sheet, and the picker (a language to change, `""` to add one).
   @State private var languagesOpen: Bool = false
-  @State private var pickingLanguage: String? = none
   /// Whether the file picker, the ALT sheet and the article sheet edit the language in front (a rendition) rather than the post.
   @State private var forLanguage: Bool = false
   /// The box whose article, event or sources are being edited.
@@ -742,51 +740,10 @@ struct ComposeEditor: View {
       languagesOpen,
       {
         BottomSheet {
-          ComposeLanguagesSheet(
-            variants: store.variants,
-            onSelect: { tag in store.setActiveLanguage(tag) },
-            // The picker takes the sheet's place.
-            onEdit: { tag in
-              languagesOpen = false
-              pickingLanguage = tag
-            },
-            onAdd: {
-              languagesOpen = false
-              pickingLanguage = ""
-            },
-            onClose: { languagesOpen = false },
-          )
+          ComposeLanguagesSheet(store: store, onClose: { languagesOpen = false })
         }
       },
       { onDismiss: { languagesOpen = false } },
-    )
-    .sheet(
-      pickingLanguage != none,
-      {
-        BottomSheet {
-          if let tag = pickingLanguage {
-            // Empty adds a language; the primary's changes what the post declares; another's re-tags it, promotes or removes it.
-            let secondary = !tag.isEmpty && tag != store.variants.primaryTag
-            ComposeLanguagePickerSheet(
-              used: store.variants.tags,
-              current: tag.isEmpty ? none : tag,
-              onMakeMain: secondary ? { store.makeMainLanguage(tag) } : none,
-              onRemove: secondary ? { store.removeLanguage(tag) } : none,
-              onSelect: { picked in
-                if tag.isEmpty {
-                  store.addLanguage(picked)
-                } else if tag == store.variants.primaryTag {
-                  store.setPrimaryLanguage(picked)
-                } else {
-                  store.renameLanguage(tag, picked)
-                }
-              },
-              onClose: { pickingLanguage = none },
-            )
-          }
-        }
-      },
-      { onDismiss: { pickingLanguage = none } },
     )
     .task(id: composeContextKey(context)) {
       // The composer opens on the app's language (`defaultPrimaryTag`), not declared until the author chooses.
@@ -976,12 +933,15 @@ struct ComposeFooter: View {
         ScrollArea {
           HStack(alignment: .center, spacing: .sm) {
             ComposeScheduleChip(scheduledAt: store.scheduledAt, disabled: store.posting, onPress: onSchedule)
-            // What language everything written here is in.
-            Chip(Icon(.global), Text(composeLanguage(language).nativeName), Icon(.arrowDownS))
+            // The chip follows the version being edited, including when the original is in another language.
+            let name = composeLanguage(language).nativeName
+            let version = String(localized: "compose.languages.versionChip", args: ["language": name], defaultValue: "Version · {language}")
+            Chip(Icon(.global), Text(store.variants.editingPrimary ? name : version), Icon(.arrowDownS))
               .size(.xl)
               .style(.subtle)
               .disabled(store.posting)
-              .label(String(localized: "compose.languages.a11y", defaultValue: "Choose the language of this post"))
+              .label(store.variants.editingPrimary ? String(localized: "compose.languages.a11y", defaultValue: "Choose the language of this post") : version)
+              .testID("compose-languages")
               .onPress { onLanguage() }
             // Where the post is written: a community hosted here, or none.
             if store.communityEligible {

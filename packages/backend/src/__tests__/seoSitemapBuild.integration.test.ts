@@ -577,6 +577,8 @@ describe('SEO sitemaps', () => {
       const post = await seedRemotePost('listed', { hashtags: [tagOf('bikes')] });
       await seedTagged('listed', tagOf('bikes'), 4);
       const own = await seedPost(scope, {
+        // January puts -01- in both the native shard's period and lastmod.
+        createdAt: new Date('2026-01-15T12:00:00Z'),
         oxyUserId: AUTHOR,
         authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
       });
@@ -587,7 +589,11 @@ describe('SEO sitemaps', () => {
       expect(await sitemapsOf('profiles')).toContain('/@sitemapauthor<');
       expect(await sitemapsOf('posts')).not.toContain(post.id);
       expect(await sitemapsOf('posts')).toContain(own.id);
-      expect((await request(makeApp()).get('/sitemap.xml')).text).not.toMatch(/-01-/);
+      const index = (await request(makeApp()).get('/sitemap.xml')).text;
+      expect(index).toContain('/sitemaps/posts-00-2026-01-');
+      // Only the first field after the kind is the bucket. All remote
+      // buckets must be absent, even when other suites seed January posts.
+      expect(index).not.toMatch(/\/sitemaps\/(?:profiles|posts)-(?!00-)\d+-/);
       // Its posts still count towards Mention's own hashtag page.
       expect(await sitemapsOf('hashtags')).toContain(`/hashtag/${tagOf('bikes')}<`);
     });

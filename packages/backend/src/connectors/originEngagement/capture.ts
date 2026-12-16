@@ -117,7 +117,10 @@ export function captureOriginTotals(
 async function observationsOf(
   batch: ReadonlyArray<[string, Pending]>,
 ): Promise<{ observations: OriginObservation[]; posts: Map<string, CapturedPost> }> {
-  const stored = await findPostsByFederatedObjects(batch.map(([uri]) => uri));
+  const stored = await findPostsByFederatedObjects(
+    batch.map(([uri]) => uri),
+    'match',
+  );
   const ids = [...new Set([...stored.values()].map((post) => post.id))];
   const rows =
     ids.length === 0

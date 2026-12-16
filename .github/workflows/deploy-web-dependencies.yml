@@ -1,13 +1,7 @@
 name: Deploy Web when its repositories move
 
-# mention.org is built from Mention's main, the Bloom commit main pins (`packages/frontend/bloom.pin`) and the heads of the other
-# repositories `packages/frontend/bloom.json` reads by path (deploy-web.yml's OXY_REF, GEMIES_REF, ALLO_REF and CLARITY_REF).
-#
-# Bloom is the pin, and it moves only with a commit of Mention's: the pull request bloom-pin.yml opens, which releases as any
-# web change does. Why: Bloom #2066 changed the existing bottom bar in place, this workflow redeployed main against Bloom's
-# new head, and mention.org's mobile bottom bar broke with no change of Mention's (fixed by Bloom #2089).
-#
-# The others: every 15 minutes it compares their heads, and the pin, with the ones the last release was built with
+# Every 15 minutes compare the exact compiler version in packages/frontend/toolchain/package.json
+# and the SDK revisions configured by deploy-web.yml with the inputs of the last successful release
 # (the annotated tag `deployed/web-deps`, written by deploy-web.yml once a release is up) and, when one moved, asks
 # deploy-web.yml to release main as it is (`dependencies: true`): a fix that lands only in oxy reached mention.org only with
 # Mention's next web change.
@@ -49,7 +43,7 @@ jobs:
           fetch-depth: 1
           sparse-checkout: |
             .github/
-            packages/frontend/bloom.pin
+            packages/frontend/toolchain/package.json
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Release main when a repository it builds with moved

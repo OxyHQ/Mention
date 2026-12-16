@@ -592,9 +592,9 @@ describe("a film's subtitles", () => {
 });
 
 describe('a film page in the server-rendered HTML', () => {
-  it('names the film in one heading: its logo inside it, the localized title its alt', () => {
-    const html = filmContent({
-      title: 'Dreceres – La Revolució Integral',
+  it('uses one compact text heading on the player even when the catalog carries artwork', () => {
+    const film = {
+      title: 'Dreceres & Atajos',
       titleLogo: { url: 'https://cdn.example/atajos.png' },
       titleLogoAlt: 'Atajos',
       cardLandscape: { url: 'https://cdn.example/frame.jpg' },
@@ -611,11 +611,13 @@ describe('a film page in the server-rendered HTML', () => {
       },
       sourceUrl: 'https://archive.org/details/Dreceres',
       subtitles: [],
-    });
+    };
+    const html = filmContent(film);
     expect(html.match(/<h1\b/g)).toHaveLength(1);
-    expect(html).toContain(
-      '<h1 class="mp-title mp-title-band"><img class="mp-title-art" src="https://cdn.example/frame.jpg" alt=""><img class="mp-title-logo" src="https://cdn.example/atajos.png" alt="Atajos"></h1>',
-    );
+    expect(html).toContain('<h1 class="mp-title">Dreceres &amp; Atajos</h1>');
+    expect(html).not.toContain('mp-title-band');
+    expect(html).not.toContain(film.titleLogo.url);
+    expect(html).not.toContain(film.cardLandscape.url);
   });
 
   it('states its facts on the page, credits its rights with the license linked, and keeps the rest in About', () => {

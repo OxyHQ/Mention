@@ -15,11 +15,18 @@ struct WatchVideo: View {
   /// The playlist played as its queue (`?list=<id>`, YouTube's), shuffled once with `&shuffle=1`.
   let list: String?
   let shuffle: Int?
+  /// A film can open on its feature before playback. Time links always go to the player.
+  let mode: String?
 
   var body: some View {
     // A catalog film's page: its address is its slug, never shaped like a post id (`isFilmSlug`).
     if isFilmSlug(id) {
-      FilmScreen(slug: id, onPlace: { path in push(href: path) })
+      FilmScreen(
+        slug: id,
+        showDetails: filmDetailsRequested(mode, time: t),
+        startAt: t,
+        onPlace: { path in push(href: path) },
+      )
     } else {
       WatchVideoScreen(
         id: id,

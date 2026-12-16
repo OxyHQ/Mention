@@ -403,6 +403,19 @@
       "a11y": "Clear all content"
     },
     "languages": {
+      "changeMain": "Change main language",
+      "addVersion": "Add a version",
+      "addVersionHint": "Write another version. The original stays in {{language}}.",
+      "editing": "Choose a version to edit",
+      "alternative": "Additional version",
+      "versionChip": "Version · {{language}}",
+      "manage": "Manage {{language}}",
+      "manageHint": "Change the language or remove this version.",
+      "keepText": "Keep the original text",
+      "swapTitle": "Make {{language}} the main language?",
+      "swapHint": "This version will become the original. Your work in {{language}} will be kept as a separate version.",
+      "removeTitle": "Remove the {{language}} version?",
+      "removeHint": "This deletes the text and attachments for this version only.",
       "add": "Add a language",
       "makeMain": "Make main language",
       "missingText": "Write the post in {{language}}, or remove that language.",
@@ -4359,12 +4372,12 @@
   "trust": {
     "explainer": {
       "title": "Trust badge",
-      "thisAccount": "This account has earned {{score}}% trust.",
-      "meaning": "The badge shows the Oxy Ethos an account has earned: by being endorsed by people who are trusted, by being a verified real person, and by helping moderate.",
-      "scale": "The badge shows a percentage from 1% to 100%, earned through Oxy Ethos. The higher it is, the bluer the badge.",
-      "notForSale": "Nobody can buy this badge or be given it. It is not for sale and staff cannot award it. It only reflects Ethos that was earned.",
-      "noBadge": "No badge means no Ethos yet. It is not a sign of bad standing.",
-      "yourScore": "To read your own score, look at the badge beside your name on your profile, or open Trust under About. It rises as you earn Oxy Ethos.",
+      "thisAccount": "This account’s trust score is {{score}}%.",
+      "meaning": "The badge shows how much Oxy Ethos an account has earned. You earn Ethos when trusted people endorse you, when you verify you’re a real person or when you help moderate.",
+      "scale": "Your trust score ranges from 1% to 100%. As you earn more Ethos, the percentage rises and the badge turns a deeper blue.",
+      "notForSale": "You can only earn this badge. You can’t buy it, and staff can’t award it.",
+      "noBadge": "An account without a badge hasn’t earned Ethos yet. It can still be in good standing.",
+      "yourScore": "These actions earn you Ethos. You can check your score on the badge beside your name or in the Trust section of About on your profile.",
       "earnTitle": "What earns Ethos",
       "done": "Got it"
     }
