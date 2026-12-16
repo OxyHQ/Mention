@@ -64,6 +64,7 @@ import {
   selectPostsByEngagementRank,
 } from '../../../../db/posts/engagementRankScan';
 import { rankingWeight } from '../../../../utils/rankingWeight';
+import { localizedEngagement } from '../../feeds/localizedEngagement';
 import { fetchWithRecencyFallback } from '../../../../utils/feedUtils';
 import { logger } from '../../../../utils/logger';
 import { buildPreferredTopicWeights } from '../../../../services/feed/ranking/signalContext';
@@ -1277,16 +1278,31 @@ export const popularSource: SourceModule = {
 
     const after = popularKeyset(parsedCursor);
 
-    // A recency window bounds the engagement scan; the never-blank fallback
-    // widens (7d → 30d → unbounded) so this source is never starved on a
-    // low-traffic instance.
-    const candidates = await fetchWithRecencyFallback(
+    // A ranked session already excludes every row scanned in previous
+    // windows. Do not apply a second, score-based cutoff to its recent
+    // fallback. An external cursor without that history still needs the keyset.
+    const languages = scope.languages;
+    const sessionWindow = ctx.paginationSession && (!after || ctx.seenPostIds?.includes(after.id));
+    const where = and(...baseConditions) as SQL;
+    // Widen 7d → 30d → unbounded on raw rows. Only the winning window
+    // needs content, attachments and authorship records.
+    const rows = await fetchWithRecencyFallback(
       cap,
-      async (cutoff) => runPopular(and(...baseConditions) as SQL, scope, cutoff, after, cap),
+      (since) =>
+        sessionWindow && languages
+          ? localizedEngagement({
+              lane: 'popular',
+              languages,
+              isReply: false,
+              where,
+              window: { since, until: scope.until },
+              limit: cap,
+              tiebreak: 'createdAt',
+            })
+          : selectPopularRows(getDb(), where, scope, since, after, cap),
       ctx.rankingAsOf ?? parsedCursor?.asOf ?? Date.now(),
     );
-
-    return filterDiscoverable(candidates);
+    return filterDiscoverable(await assemblePopular(rows));
   },
 };
 

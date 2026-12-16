@@ -2182,11 +2182,6 @@
     "shareTitle": "Découvrez cette liste"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "Tendances",
-      "topRated": "Mieux notés",
-      "newest": "Plus récents"
-    },
     "detail": {
       "tabs": {
         "recent": "Récents",
@@ -2944,14 +2939,6 @@
     "title": "Étiquettes de contenu",
     "unsubscribe": "Se désabonner",
     "unsubscribed": "Désabonné"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "Essaie un autre terme ou une autre catégorie",
-    "emptySubtitle": "Sois le premier à créer un fil dans cette catégorie",
-    "emptyTitle": "Aucun fil trouvé",
-    "searchPlaceholder": "Rechercher des fils…",
-    "subscribeError": "L'action a échoué",
-    "title": "Catalogue de fils"
   },
   "notifications": {
     "tabs": {

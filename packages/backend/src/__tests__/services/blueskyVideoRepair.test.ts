@@ -170,3 +170,25 @@ describe('Bluesky durable video repair', () => {
     expect(deps.persist).not.toHaveBeenCalled();
   });
 });
+
+it('spaces out only repeatedly empty background sweeps and resumes on the first claim', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    deps.claim.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
+    const start = Date.now();
+    for (const minute of [0, 1, 2, 3, 4]) {
+      vi.setSystemTime(start + minute * 60_000);
+      await runBlueskyVideoRepairOnce();
+    }
+    expect(deps.claim).toHaveBeenCalledTimes(2);
+    expect(deps.persist).not.toHaveBeenCalled();
+    for (const minute of [5, 6]) {
+      vi.setSystemTime(start + minute * 60_000);
+      await runBlueskyVideoRepairOnce();
+    }
+    expect(deps.claim).toHaveBeenCalledTimes(4);
+    expect(deps.persist).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});

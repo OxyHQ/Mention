@@ -68,6 +68,7 @@ import {
   arrayOverlaps,
   eq,
   getTableColumns,
+  getTableName,
   gt,
   gte,
   lt,
@@ -340,7 +341,7 @@ async function selectByEngagementRank(
  * excluding previously scanned ids, never by a rank keyset into this subset.
  */
 export async function selectRecentTrendingPosts(
-  scan: EngagementRankScan & { lane: 'trending'; tiebreak: 'createdAt'; after?: never },
+  scan: EngagementRankScan & { lane: 'trending' | 'popular'; tiebreak: 'createdAt'; after?: never },
 ): Promise<EngagementRankedPost[]> {
   const db = scan.db ?? getDb();
   const recent = db
@@ -453,7 +454,14 @@ async function selectBanded(
       return page;
     }
     const start = performance.now();
-    const rows = await sideRunQuery(scan, selectionFields(selection), 'positive', scan.limit);
+    const rows =
+      selection === 'post' &&
+      scan.lane === 'popular' &&
+      scan.languages &&
+      !scan.after &&
+      scan.tiebreak === 'createdAt'
+        ? await localizedPositiveRun(scan)
+        : await sideRunQuery(scan, selectionFields(selection), 'positive', scan.limit);
     // Re-evaluate the ordinary path next time if the extra join did not pay
     // for itself, or if this reader's exclusions exhausted the positive run.
     if (
@@ -576,6 +584,47 @@ function sideCallerPredicate(scan: EngagementRankScan): SQL {
   return scan.hasVideo ? sql`(${scan.where}) is true` : scan.where;
 }
 
+/**
+ * Localized first pages can have very few matches in a recent week.
+ * Keep the ordered, covering rank index on the outside of the lookup:
+ * the language, time and reply checks use only its keys. Each surviving
+ * id has at most one eligible post. LIMIT belongs AFTER the lateral
+ * lookup so muted candidates, reposts and exclusions never cost a slot.
+ */
+function localizedPositiveRun(scan: EngagementRankScan) {
+  const ranks = postEngagementRanks;
+  const db = scan.db ?? getDb();
+  const eligible = db
+    .select()
+    .from(posts)
+    .where(and(eq(posts.id, ranks.postId), listedSql(), scan.where))
+    .limit(1)
+    .as(getTableName(posts));
+  // Project only posts: selecting the rank row too would fetch has_video,
+  // which is absent from the general covering index.
+  return db
+    .select({ ...getTableColumns(posts), engagementScore: postRankSql() })
+    .from(ranks)
+    .innerJoinLateral(eligible, sql`true`)
+    .where(
+      and(
+        gt(ranks.engagementRank, 0),
+        ...windowSql(ranks.createdAt, scan.window),
+        ...sidePrefilters(scan),
+      ),
+    )
+    .orderBy(...rankOrder())
+    .limit(scan.limit);
+}
+
+function rankOrder() {
+  return [
+    sql`${postEngagementRanks.engagementRank} desc nulls last`,
+    sql`${postEngagementRanks.createdAt} desc nulls last`,
+    sql`${postEngagementRanks.postId} desc nulls last`,
+  ];
+}
+
 /** A run read from `post_engagement_ranks`, in its index order. */
 function sideRunQuery(
   scan: EngagementRankScan,
@@ -602,11 +651,7 @@ function sideRunQuery(
   // planner adds a sort.
   const order =
     scan.tiebreak === 'createdAt'
-      ? [
-          sql`${ranks.engagementRank} desc nulls last`,
-          sql`${ranks.createdAt} desc nulls last`,
-          sql`${ranks.postId} desc nulls last`,
-        ]
+      ? rankOrder()
       : [sql`${ranks.engagementRank} desc nulls last`, sql`${ranks.postId} desc nulls last`];
   return (scan.db ?? getDb())
     .select(fields)

@@ -2182,11 +2182,6 @@
     "shareTitle": "Echa un vistazo a esta lista"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "Tendencias",
-      "topRated": "Mejor valorados",
-      "newest": "Más recientes"
-    },
     "detail": {
       "tabs": {
         "recent": "Recientes",
@@ -2944,14 +2939,6 @@
     "title": "Etiquetas de contenido",
     "unsubscribe": "Cancelar suscripción",
     "unsubscribed": "Suscripción cancelada"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "Prueba con otro término de búsqueda u otra categoría",
-    "emptySubtitle": "Sé la primera persona en crear un feed en esta categoría",
-    "emptyTitle": "No se encontraron feeds",
-    "searchPlaceholder": "Buscar feeds...",
-    "subscribeError": "Acción fallida",
-    "title": "Mercado de feeds"
   },
   "notifications": {
     "tabs": {

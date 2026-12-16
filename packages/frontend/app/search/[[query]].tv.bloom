@@ -10,6 +10,8 @@ import Watch
 struct Search: View {
   let query: String?
   let q: String?
+  /// `?tab=`: the results tab of the other platforms' Search; the TV's has no tabs.
+  let tab: String?
 
   private let session = MentionSession.shared
 

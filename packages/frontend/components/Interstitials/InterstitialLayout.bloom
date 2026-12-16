@@ -9,9 +9,9 @@ import MentionTypes
 /// shared by every band of a kind, so a scroll session pays for one read.
 public let INTERSTITIAL_STALE_MS = 300000.0
 
-/// How many feeds the marketplace read asks for (`SUGGESTED_FEEDS_FETCH_LIMIT`), and how many profiles
-/// the recommendations read does (`RECOMMENDATIONS_SINGLE_PAGE_SIZE`: one page deep enough to give each
-/// band its own slice).
+/// How many feeds the suggested-feeds read (`GET /feeds/marketplace`) asks for (`SUGGESTED_FEEDS_FETCH_LIMIT`), and
+/// how many profiles the recommendations read does (`RECOMMENDATIONS_SINGLE_PAGE_SIZE`: one page deep enough to give
+/// each band its own slice).
 public let SUGGESTED_FEEDS_FETCH_LIMIT = 30
 public let SUGGESTED_USERS_FETCH_LIMIT = 50
 

@@ -2207,11 +2207,6 @@
     "shareTitle": "Посмотрите этот список"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "В трендах",
-      "topRated": "С лучшими оценками",
-      "newest": "Новые"
-    },
     "detail": {
       "tabs": {
         "recent": "Недавние",
@@ -2980,14 +2975,6 @@
     "title": "Метки контента",
     "unsubscribe": "Отписаться",
     "unsubscribed": "Вы отписались"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "Попробуйте другой запрос или категорию",
-    "emptySubtitle": "Создайте первую ленту в этой категории",
-    "emptyTitle": "Ленты не найдены",
-    "searchPlaceholder": "Поиск лент...",
-    "subscribeError": "Не удалось выполнить действие",
-    "title": "Каталог лент"
   },
   "notifications": {
     "tabs": {

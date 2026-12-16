@@ -1,0 +1,11 @@
+// The results tab an address opens Search on (`/search?tab=feeds`, the suggested-feeds band's "See more").
+
+import Search
+
+test("an address's tab opens that tab; none or one Search does not have opens All") {
+  #expect(searchTab("feeds") == "feeds")
+  #expect(searchTab("starterPacks") == "starterPacks")
+  #expect(searchTab(none) == "all")
+  #expect(searchTab("") == "all")
+  #expect(searchTab("marketplace") == "all")
+}

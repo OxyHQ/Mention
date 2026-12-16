@@ -51,6 +51,8 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { inArray } from 'drizzle-orm';
+import * as deadlines from '../utils/withStatementTimeout';
+import * as repository from '../db/posts/postRepository';
 import { PostType, PostVisibility } from '@mention/shared-types';
 import type { MediaItem } from '@mention/shared-types';
 
@@ -513,4 +515,100 @@ describe.each(['single query', 'side table'] as const)('engagement scan: %s', (m
       ]);
     });
   });
+});
+
+it('keeps older leaders reachable after a timed-out localized session window', async () => {
+  const content = { postClassification: { languages: ['cy'] } } as Partial<PostRecordInput>;
+  const older = await create(10000, OLDER, content);
+  const recent: string[] = [];
+  for (let i = 0; i < 8; i++)
+    recent.push(await create(100 - i, new Date(RECENT.getTime() + i), content));
+  await create(20000, RECENT, { ...content, visibility: PostVisibility.FOLLOWERS_ONLY });
+  await create(20000, new Date(NOW + 1), content);
+  await create(20000, RECENT, {
+    postClassification: { languages: ['de'] },
+  } as Partial<PostRecordInput>);
+  const timeout = vi
+    .spyOn(deadlines, 'withStatementTimeout')
+    .mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: '57014' }));
+  try {
+    const ctx = {
+      viewerBaseLanguages: ['cy'],
+      rankingAsOf: NOW,
+      paginationSession: true,
+    } as FeedEngineContext;
+    const first = await popularSource.gather(ctx, {}, 2);
+    expect(first.map((row) => row.id)).toEqual(recent.slice(0, 2));
+    const cursor = ScoreCursor.build(first[1].engagementScore ?? 0, first[1].id, {
+      asOf: NOW,
+      tiebreakAt: new Date(first[1].createdAt).getTime(),
+      fromPopularFallback: true,
+    });
+    const second = await popularSource.gather(
+      { ...ctx, seenPostIds: recent.slice(0, 2), cursor },
+      {},
+      2,
+    );
+    expect(second.map((row) => row.id)).toEqual([older, recent[2]]);
+    expect(timeout).toHaveBeenCalledTimes(1);
+    const stateless = await popularSource.gather(
+      { ...ctx, paginationSession: false, cursor },
+      {},
+      2,
+    );
+    expect(stateless.map((row) => row.id)).toEqual(recent.slice(2, 4));
+  } finally {
+    timeout.mockRestore();
+  }
+});
+
+it('assembles only the winning popular window after widening past seven and thirty days', async () => {
+  const content = { postClassification: { languages: ['ga'] } } as Partial<PostRecordInput>;
+  const newest = await create(1, RECENT, content);
+  const month = await create(2, new Date(NOW - 14 * 86400000), content);
+  const oldest = await create(3, new Date(NOW - 50 * 86400000), content);
+  const assemble = vi.spyOn(repository, 'assemblePostRecords');
+  try {
+    const rows = await popularSource.gather(
+      { viewerBaseLanguages: ['ga'], rankingAsOf: NOW } as FeedEngineContext,
+      {},
+      4,
+    );
+    expect(rows.map((row) => row.id)).toEqual([oldest, month, newest]);
+    expect(assemble).toHaveBeenCalledTimes(1);
+  } finally {
+    assemble.mockRestore();
+  }
+});
+
+it('reads past ineligible localized leaders and merges the positive and zero runs in order', async () => {
+  const content = { postClassification: { languages: ['et'] } } as Partial<PostRecordInput>;
+  const seen = await create(200, RECENT, content);
+  const hidden = await create(190, RECENT, content);
+  const translated = await create(30, OLDER, {
+    postClassification: { languages: ['sv'] },
+  } as Partial<PostRecordInput>);
+  await db
+    .update(posts)
+    .set({ translatedLanguages: ['et'] })
+    .where(inArray(posts.id, [translated]));
+  await db
+    .update(posts)
+    .set({ classificationSensitive: true })
+    .where(inArray(posts.id, [hidden]));
+  const tied = [await create(30, RECENT, content), await create(30, RECENT, content)]
+    .sort()
+    .reverse();
+  const zero = await create(0, RECENT, content);
+  const ctx = {
+    viewerBaseLanguages: ['et'],
+    rankingAsOf: NOW,
+    paginationSession: true,
+    seenPostIds: [seen],
+  } as FeedEngineContext;
+  for (const limit of [2, 4]) {
+    const rows = await popularSource.gather(ctx, {}, limit);
+    expect(rows.map((p) => p.id)).toEqual([...tied, translated, zero].slice(0, limit));
+    expect(rows.map((p) => p.engagementScore)).toEqual([30, 30, 30, 0].slice(0, limit));
+  }
 });

@@ -2257,11 +2257,6 @@
     "shareTitle": "اطّلع على هذه القائمة"
   },
   "feeds": {
-    "marketplace": {
-      "trending": "الرائج",
-      "topRated": "الأعلى تقييمًا",
-      "newest": "الأحدث"
-    },
     "detail": {
       "tabs": {
         "recent": "الأخيرة",
@@ -3052,14 +3047,6 @@
     "title": "تصنيفات المحتوى",
     "unsubscribe": "إلغاء الاشتراك",
     "unsubscribed": "تم إلغاء الاشتراك"
-  },
-  "marketplace": {
-    "emptySearchSubtitle": "جرّب مصطلح بحث أو فئة مختلفة",
-    "emptySubtitle": "كن أول من ينشئ خلاصة في هذه الفئة",
-    "emptyTitle": "لم يُعثر على خلاصات",
-    "searchPlaceholder": "ابحث في الخلاصات...",
-    "subscribeError": "فشل الإجراء",
-    "title": "سوق الخلاصات"
   },
   "notifications": {
     "tabs": {
