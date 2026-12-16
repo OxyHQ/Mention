@@ -8,7 +8,6 @@ import ActionMenu
 import Activity
 import CommunityNotes
 import Core
-import EthosNotices
 import Explainers
 import Follows
 import Insights
@@ -17,7 +16,6 @@ import LiveRooms
 import LiveRoomsData
 import LiveUpdates
 import Lists
-import MentionAlia
 import MentionStories
 import OxyAccountSheet
 import OxyFollow
@@ -35,10 +33,9 @@ import ViewerSettings
 // The root's sheets load when they first open (and at the page's first idle moment), never with the first page: on the web each is a chunk
 // of its own, drawn in a `Deferred` with Bloom's skeleton for the moment it is not there; Android holds every view and draws them at once.
 import lazy { MentionChatRequestsReader } from "AlloChats"
-import lazy { MentionAliaHost } from "MentionAlia"
+import lazy { MentionOverlayHosts } from "./OverlayHosts"
 import lazy { CommunityNoteSheet } from "CommunityNotes"
 import lazy { AccountExplainerContent } from "Explainers"
-import lazy { EthosNoticeHost } from "EthosNotices"
 import lazy { PostInsightsSheetHost } from "Insights"
 import lazy { AddToListSheetHost } from "Lists"
 import lazy { LiveRoomSheetHost } from "LiveRooms"
@@ -208,10 +205,8 @@ public struct MentionRoot: View {
     .haptics(preferences.haptics)
     // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`) and her configuration, drawn lazily so the chat kit is
     // never in a first load: anything opens it with `AskAlia.shared.ask()`, the toolbar's "Ask Alia" and a profile's sparkle among them.
-    .overlay(Deferred { MentionAliaHost() }, .bottom)
-    // What the reader's Ethos refused (a link, a first message, a community, a post), told in a sheet of its own: the host and its words load
-    // when the page is first idle, never with the first page.
-    .overlay(Deferred { EthosNoticeHost() }, .bottom)
+    // The notice of what the reader's Ethos refused (`EthosNoticeHost`) is drawn with it (`OverlayHosts`).
+    .overlay(Deferred { MentionOverlayHosts() }, .bottom)
     // The app's strings in the account's language (Oxy's Language), the device's signed out unless one was chosen here.
     .task(id: session.interfaceLanguage) { session.showLanguage(session.interfaceLanguage) }
     .task {

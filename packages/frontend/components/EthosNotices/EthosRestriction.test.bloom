@@ -108,8 +108,8 @@ func refusalsTold(_ bodies: [String]) async -> String? {
   return pending
 }
 
-test("a refusal is told once at a time: another raised while one waits is that one, and none is told for no failure") {
-  #expect(await refusalsTold(["{\"code\":\"ETHOS_POSTING_RESTRICTED\",\"n\":1}", "{\"code\":\"ETHOS_POSTING_RESTRICTED\",\"n\":2}"]) == "{\"code\":\"ETHOS_POSTING_RESTRICTED\",\"n\":1}")
+test("a refusal is told in one sheet: a later one takes its place, and no failure is told for none") {
+  #expect(await refusalsTold(["{\"code\":\"ETHOS_POSTING_RESTRICTED\",\"n\":1}", "{\"code\":\"ETHOS_POSTING_RESTRICTED\",\"n\":2}"]) == "{\"code\":\"ETHOS_POSTING_RESTRICTED\",\"n\":2}")
   #expect(await refusalsTold([]) == none)
   #expect(!showEthosRefusal(failure: none))
 }

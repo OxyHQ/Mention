@@ -2,13 +2,11 @@
 // notice: the root draws the sheet that says it (`EthosNoticeHost`, in `EthosNotices`) while one waits, and that module, which reads
 // the refusal and holds every word of it, is loaded only then. Closing the sheet sets `pending` to none.
 
-/// The refusal waiting to be told, one at a time: another raised while one is shown (several messages sent in a row) is that one.
+/// The refusal waiting to be told, one sheet at a time: another raised while one is shown (several messages sent in a row) takes its place.
 @MainActor
 @Observable
 public final class EthosRefusals {
   public static let shared = EthosRefusals()
-
-  public init() {}
 
   /// The body of the refusal the sheet in front is telling, none when there is none.
   public var pending: String? = none
@@ -20,6 +18,6 @@ public final class EthosRefusals {
 @MainActor
 public func showEthosRefusal(failure: HTTPError?) -> Bool {
   guard let refused = failure, refused.status == 403, refused.body.contains("\"ETHOS_") else { return false }
-  if EthosRefusals.shared.pending == none { EthosRefusals.shared.pending = refused.body }
+  EthosRefusals.shared.pending = refused.body
   return true
 }

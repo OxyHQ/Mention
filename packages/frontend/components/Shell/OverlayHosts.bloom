@@ -1,0 +1,14 @@
+// The app-wide overlays whose views the first page never draws, in a file of its own so the root loads them lazily (`import lazy`, once the
+// page is idle): Alia's sheet (`MentionAliaHost`) and the notice of what the reader's Ethos refused (`EthosNoticeHost`). One loader for both.
+
+import EthosNotices
+import MentionAlia
+
+struct MentionOverlayHosts: View {
+  var body: some View {
+    VStack {
+      MentionAliaHost()
+      EthosNoticeHost()
+    }
+  }
+}
