@@ -5,6 +5,7 @@
 // `EthosNotice` and `presentEthosRestriction` turn into words and the appeal. This file knows nothing of any screen: the composer, the
 // first-message path and the create-community form all read it, so no screen keeps a copy of the server's vocabulary.
 
+
 /// An extra whose minimum Ethos is a dynamic threshold (`ETHOS_FEATURES`, `services/ethos/standing.ts`).
 public enum EthosFeature: String, Equatable {
   /// Links in a post.
@@ -32,9 +33,3 @@ public struct EthosRestriction: Equatable {
 public let ETHOS_POSTING_RESTRICTED = "ETHOS_POSTING_RESTRICTED"
 /// The code of a refusal of an extra (the Ethos is below its minimum).
 public let ETHOS_FEATURE_LOCKED = "ETHOS_FEATURE_LOCKED"
-
-/// Whether a failed request is a refusal for the reader's Ethos: a 403 whose body carries one of the codes above (`"ETHOS_…"`). The first
-/// load holds only this; reading the refusal in full (`ethosRestriction(body:)`) is the notice's.
-public func isEthosRefusal(failure: HTTPError) -> Bool {
-  failure.status == 403 && failure.body.contains("\"ETHOS_")
-}

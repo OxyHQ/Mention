@@ -1,7 +1,6 @@
 // What the app does with the server's word on posting: closed only for a negative account while scoring is on, open for every
 // other answer and for a read that fails.
 
-import Ethos
 import Session
 
 test("only a negative account's answer closes posting, and it carries the appeal") {
@@ -53,19 +52,4 @@ test("a read that fails leaves posting open, and keeps what was known") {
   #expect(failed.0)
   let kept = await standingAfter(["{\"scoringEnabled\":true,\"canPost\":false}", none])
   #expect(!kept.0)
-}
-
-@MainActor
-func postingRestrictionAfterLoad(_ body: String) async -> EthosRestriction? {
-  let standing = EthosStanding()
-  standing.send = { try JSON.parse(body) }
-  await standing.load()
-  return standing.postingRestriction
-}
-
-test("a reader who may not post gets the posting restriction with the appeal, one who may gets none") {
-  let closed = await postingRestrictionAfterLoad("{\"scoringEnabled\":true,\"canPost\":false,\"appealUrl\":\"https://mention.org/a\"}")
-  #expect(closed?.feature == none)
-  #expect(closed?.appealUrl == "https://mention.org/a")
-  #expect(await postingRestrictionAfterLoad("{\"scoringEnabled\":true,\"canPost\":true}") == none)
 }

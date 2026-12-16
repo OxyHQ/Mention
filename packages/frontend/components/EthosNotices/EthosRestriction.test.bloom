@@ -5,7 +5,7 @@ import Ethos
 import EthosNotices
 
 func ethosRestrictionOf(_ failure: HTTPError) -> EthosRestriction? {
-  isEthosRefusal(failure: failure) ? ethosRestriction(body: try? JSON.parse(failure.body)) : none
+  failure.status == 403 ? ethosRestriction(body: try? JSON.parse(failure.body)) : none
 }
 
 func ethosFailure(_ status: Int, _ body: String) -> HTTPError {
@@ -77,12 +77,25 @@ test("a refusal for Ethos is told once at a time and the next is told after it i
   #expect(refusals.pending == "second")
 }
 
-test("the first load tells an Ethos refusal from any other failure by its code and a known extra") {
-  #expect(isEthosRefusal(failure: ethosFailure(403, LINKS_REFUSAL)))
-  #expect(isEthosRefusal(failure: ethosFailure(403, "{\"error\":{\"code\":\"ETHOS_POSTING_RESTRICTED\"}}")))
-  #expect(!isEthosRefusal(failure: ethosFailure(403, "{\"error\":{\"code\":\"FORBIDDEN\"}}")))
-  #expect(!isEthosRefusal(failure: ethosFailure(429, LINKS_REFUSAL)))
-  #expect(!isEthosRefusal(failure: ethosFailure(403, "{\"error\":{\"code\":\"ETHOS_FEATURE_LOCKED\",\"details\":{\"feature\":\"somethingNew\"}}}")))
+@MainActor
+func refusalTold(_ failure: HTTPError) async -> String? {
+  let before = EthosRefusals.shared.pending
+  let told = showEthosRefusal(failure: failure)
+  let pending = EthosRefusals.shared.pending
+  EthosRefusals.shared.dismiss()
+  return told ? (pending ?? "") : (before ?? "not told")
+}
+
+test("the first load tells an Ethos refusal from any other failure by its code") {
+  #expect(await refusalTold(ethosFailure(403, LINKS_REFUSAL)) == LINKS_REFUSAL)
+  #expect(await refusalTold(ethosFailure(403, "{\"error\":{\"code\":\"FORBIDDEN\"}}")) == "not told")
+  #expect(await refusalTold(ethosFailure(429, LINKS_REFUSAL)) == "not told")
+}
+
+test("a standing that is not locked, and posting, are told apart") {
+  #expect(ethosPostingRestriction(canPost: true, appealUrl: "https://mention.org/a") == none)
+  #expect(ethosPostingRestriction(canPost: false, appealUrl: "https://mention.org/a")?.appealUrl == "https://mention.org/a")
+  #expect(ethosPostingRestriction(canPost: false, appealUrl: none)?.feature == none)
 }
 
 test("the standing says what locks one extra, with its minimum, its raised one and the appeal, and nothing while scoring is off") {

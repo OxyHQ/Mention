@@ -8,7 +8,6 @@
 // is below zero is the only one that reads `false`. The server enforces it too: this only keeps the app from offering what it refuses.
 
 import Core
-import Ethos
 
 /// What the server answered about posting.
 public struct EthosPostingAnswer: Equatable {
@@ -45,11 +44,6 @@ public final class EthosStanding {
   public private(set) var appealUrl: String? = none
 
   public init() {}
-
-  /// What keeps the reader from posting, for the notice that says so; none while they may.
-  public var postingRestriction: EthosRestriction? {
-    canPost ? none : EthosRestriction(appealUrl: appealUrl)
-  }
 
   @ObservationIgnored private var reading: Bool = false
 

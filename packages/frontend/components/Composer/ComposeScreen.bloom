@@ -4,7 +4,6 @@
 // footer: the batch's settings (when, who can see it, who can reply, the warning), the count of the box in front and Post.
 
 import Core
-import Ethos
 import EthosNotices
 import Feed
 import Home
@@ -82,7 +81,7 @@ public struct PostingClosedPage: View {
   var hidesBack: Bool = false
 
   public var body: some View {
-    let restriction = EthosStanding.shared.postingRestriction ?? EthosRestriction()
+    let restriction = ethosPostingRestriction(canPost: EthosStanding.shared.canPost, appealUrl: EthosStanding.shared.appealUrl) ?? EthosRestriction()
     let copy = ethosNoticeCopy(restriction, locale: Locale.current.identifier)
     ScrollView {
       if ethosAppealAddress(restriction) != none {

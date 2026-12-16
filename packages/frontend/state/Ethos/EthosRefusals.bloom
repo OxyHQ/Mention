@@ -22,11 +22,12 @@ public final class EthosRefusals {
   }
 }
 
-/// Tells the reader what a refused request was refused for, when the server refused it for their Ethos: true when it did (the notice is on
-/// its way and the caller has nothing more to say about this failure), false for every other failure (the caller handles it as before).
+/// Tells the reader what a refused request was refused for, when the server refused it for their Ethos (a 403 whose body carries one of its
+/// codes, `"ETHOS_…"`): true when it did (the notice is on its way and the caller has nothing more to say about this failure), false for
+/// every other failure (the caller handles it as before). Reading the refusal is the notice's, in `EthosNotices`.
 @MainActor
 public func showEthosRefusal(failure: HTTPError) -> Bool {
-  if !isEthosRefusal(failure: failure) { return false }
+  if failure.status != 403 || !failure.body.contains("\"ETHOS_") { return false }
   EthosRefusals.shared.raise(failure.body)
   return true
 }

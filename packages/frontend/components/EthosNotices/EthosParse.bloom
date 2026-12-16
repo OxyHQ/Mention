@@ -2,8 +2,6 @@
 // standing's list of extras (`ethosLockedFeatures`). In this module, not `Ethos`, because only the notice reads it, and the notice is
 // loaded when one is first told; the first load decides only that a failure is an Ethos refusal (`isEthosRefusal`).
 
-import Ethos
-
 /// A whole number as the API wrote it (`5`, or `5.0`).
 func ethosWhole(_ value: JSONValue?) -> Int? {
   if let whole = value?.int { return whole }
@@ -72,4 +70,9 @@ public func ethosLockedExtra(_ body: JSONValue?, _ feature: EthosFeature) -> Eth
   if document?["scoringEnabled"]?.bool == false { return none }
   let locked = ethosLockedFeatures(document?["features"], appealUrl: document?["appealUrl"]?.string)
   return locked.first(where: { $0.feature == feature })
+}
+
+/// What keeps the reader from posting, for the notice that says so: none while they may (`EthosStanding`'s `canPost`), else the appeal.
+public func ethosPostingRestriction(canPost: Bool, appealUrl: String?) -> EthosRestriction? {
+  canPost ? none : EthosRestriction(appealUrl: appealUrl)
 }
