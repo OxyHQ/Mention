@@ -1,0 +1,20 @@
+import AlloChats
+import Home
+import Routes
+
+/// One channel of the reader's chats (`/chat/ch/<handle>`), as a row of Chat opens it: AlloSDK's conversation in its channel mode, the
+/// same screen as a chat, to read, follow, react and turn its notifications on or off (Allo's ADR 0004 §6). Mention has no Channels
+/// section, Discover, creation or posting; a channel is run in Allo. Signed out it is the sign-in prompt.
+struct ChatChannel: View {
+  let handle: String
+
+  var body: some View {
+    SessionGate(
+      title: String(localized: "chat.title", defaultValue: "Chat"),
+      label: String(localized: "chat.signIn", defaultValue: "Sign in to use Chat"),
+      description: String(localized: "chat.signInDesc", defaultValue: "Your chats with people on Mention and Allo, end-to-end encrypted."),
+    ) {
+      MentionChannelScreen(handle: handle, onClosed: { dismiss() })
+    }
+  }
+}

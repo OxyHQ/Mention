@@ -12,10 +12,16 @@
 // phone they open in Allo at the same place, and this device takes no chat notifications; otherwise (a phone without Allo, the web)
 // AlloSDK's chat screens run here, a phone's with a quiet invitation to get Allo. The share sheet sends directly either way.
 //
+// The channels the reader follows or runs are rows of the same chats (Allo's ADR 0004 §6, the owner's call of 2026-12-15), and one
+// opens in the conversation's channel mode at `/chat/ch/<handle>`, to read, follow, react and turn its notifications on or off. Mention
+// runs no channel: no Channels section, Discover, creation or posting (`administers: false`); that is Allo's.
+//
 // Photos, videos and files in a chat are end to end (Allo's ADR 0005): the same file selector as the composer's, handing over what
 // was chosen without uploading it; each photo encoded at the reader's upload quality (a video at their post video level), sealed by
 // AlloSDK on the device, and only the ciphertext uploaded, as a private, encrypted Oxy file of theirs.
 
+import AlloChannelFeed
+import AlloChannels
 import AlloChat
 import AlloChatSettings
 import AlloDevices
@@ -25,6 +31,7 @@ import AlloPlace
 import AlloShare
 import BuildConfig
 import OxyAccountCenter
+import OxyCore
 import OxyHost
 import Session
 import Uploads
@@ -76,6 +83,7 @@ public final class MentionAllo {
   public static let shared = MentionAllo()
 
   let devices: AccountScoped<AlloChat?> = AccountScoped { account in mentionAlloDevice(account) }
+  let channelSets: AccountScoped<AlloChannels?> = AccountScoped { account in mentionAlloChannels(account) }
 
   /// The signed-in account's device of its chats, none signed out.
   public func chat() -> AlloChat? {
@@ -83,6 +91,14 @@ public final class MentionAllo {
       return none
     }
     return self.devices.current
+  }
+
+  /// The signed-in account's channels, rows of its chats: none signed out.
+  public func channels() -> AlloChannels? {
+    if MentionSession.shared.accountId == none {
+      return none
+    }
+    return self.channelSets.current
   }
 
   /// The share sheet's direct send: through the reader's device, none signed out.
@@ -120,14 +136,42 @@ func mentionAlloDevice(_ account: String) -> AlloChat? {
   return AlloChat(host: host)
 }
 
+/// `account`'s channels in its chats, over its Oxy session (its bearer while it is in front, none once another is): the ones it
+/// follows and the ones of the accounts it operates (Oxy's `GET /accounts`), a private one read from its own chat device. Mention only
+/// reads them (`administers: false`): no composer, Edit, Delete, settings or requests here, and nothing to create one with.
+public func mentionAlloChannels(_ account: String) -> AlloChannels? {
+  if account.isEmpty {
+    return none
+  }
+  let session = MentionSession.shared
+  var host = AlloChannelsHost.http(
+    readerId: account,
+    authorization: { AccountScope.shared.key == account ? await session.account.authorization() : none },
+  )
+  host.administers = false
+  host.operatedAccounts = {
+    if AccountScope.shared.key != account { return [] }
+    let me = await session.account.user
+    let handle = me?.username ?? ""
+    let you = AlloChannelOwner(id: account, name: handle.isEmpty ? account : handle, handle: handle)
+    let payload = try? authPayload(await session.account.send(.get, "/accounts"))
+    return [you] + alloOperatedOwners(payload, reader: account)
+  }
+  if let chat = MentionAllo.shared.devices.current {
+    host.privateFeed = alloPrivateChannelFeed(chat)
+  }
+  return AlloChannels(host: host)
+}
+
 /// The chats, as the rule places them: Allo at the same place when it is installed, else AlloSDK's screens over the reader's device.
 /// `conversationId` is a conversation's id or a person's Oxy account id (a profile's Chat: their conversation, or a new one), as
 /// Allo's own `/c/:id`. The route hands in its navigation: `onOpen` pushes a conversation, `onProfile` opens a person, `block`
 /// blocks one (a message request's Block, the reader's Oxy block), `onClosed` leaves a conversation that went (a request
-/// deleted or blocked).
+/// deleted or blocked), `onOpenChannel` opens a channel's row (its handle).
 public struct MentionChatsScreen: View {
   let conversationId: String?
   let onOpen: (String) -> Void
+  var onOpenChannel: (String) -> Void = { _ in }
   let onProfile: (AlloRecipient) -> Void
   var block: ((String) async -> Bool)? = none
   var onClosed: (() -> Void)? = none
@@ -148,7 +192,14 @@ public struct MentionChatsScreen: View {
           onClosed: onClosed,
         )
       } else {
-        AlloInboxScreen(chat: chat, people: mentionAlloPeople(language: locale.identifier), onOpen: onOpen, invitation: place == AlloChatPlace.inApp)
+        AlloInboxScreen(
+          chat: chat,
+          people: mentionAlloPeople(language: locale.identifier),
+          onOpen: onOpen,
+          invitation: place == AlloChatPlace.inApp,
+          channels: MentionAllo.shared.channels(),
+          onOpenChannel: onOpenChannel,
+        )
       }
     }
   }
@@ -166,14 +217,32 @@ public func mentionReadChatRequests() async {
   }
 }
 
-/// Nothing drawn: reads the Requests' count for the account in front, once it is (and again when another is). The root draws it lazily
-/// (`Deferred`), so Allo's SDK never loads with Mention's first page.
+/// Nothing drawn: reads the Requests' count for the account in front, once it is (and again when another is), and keeps Allo's socket
+/// for its device once for the session (AlloSDK's `AlloChatListener`: from when the device has started, on every screen, never per
+/// screen). The root draws it lazily (`Deferred`), so Allo's SDK never loads with Mention's first page.
 public struct MentionChatRequestsReader: View {
   private let session = MentionSession.shared
 
   public var body: some View {
-    EmptyView().task(id: "\(session.accountId ?? "")|\(MentionAllo.shared.chat() != none)") {
+    AlloChatListener(chat: MentionAllo.shared.chat()).task(id: "\(session.accountId ?? "")|\(MentionAllo.shared.chat() != none)") {
       if session.signedIn { await mentionReadChatRequests() }
+    }
+  }
+}
+
+/// One channel of the reader's chats (`/chat/ch/<handle>`): AlloSDK's conversation in its channel mode, to read, follow, react and
+/// turn its notifications on or off; Mention runs none. Where the chats are Allo's (Allo installed on the phone), Allo opens at that
+/// channel instead.
+public struct MentionChannelScreen: View {
+  let handle: String
+  let onClosed: () -> Void
+
+  var body: some View {
+    let place = alloChatPlaceHere()
+    if place == AlloChatPlace.allo {
+      AlloChatsInAlloScreen(place: place, channel: handle)
+    } else if let channels = MentionAllo.shared.channels() {
+      AlloConversationView(mode: AlloConversationMode.channel(channels, handle), onDeleted: onClosed)
     }
   }
 }
