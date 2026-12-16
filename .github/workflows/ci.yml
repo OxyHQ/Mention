@@ -410,7 +410,7 @@ jobs:
     # a leg that silently cannot.
     services: &tests-services
       postgres:
-        image: postgis/postgis:17-3.5
+        image: ghcr.io/cloudnative-pg/postgis:17-3.5
         env:
           POSTGRES_USER: mention
           POSTGRES_PASSWORD: mention
@@ -561,7 +561,7 @@ jobs:
       # Identical to the matrix above and to docker-compose.postgres.yml; see
       # the comment there for why PostGIS and why pinned.
       postgres:
-        image: postgis/postgis:17-3.5
+        image: ghcr.io/cloudnative-pg/postgis:17-3.5
         env:
           POSTGRES_USER: mention
           POSTGRES_PASSWORD: mention

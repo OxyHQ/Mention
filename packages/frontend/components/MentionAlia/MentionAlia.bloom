@@ -2,12 +2,19 @@
 // reader's Oxy account. The calls to the Gemies API carry the account's bearer (`client(_:)` refreshes it and answers a 401
 // once), Alia is told she is in Mention (`alia.clientContext`), and asking signed out opens the sign-in the host names. The sheet
 // holds her conversation screen, the Gemies app's own (her welcome deck when the conversation is empty).
+//
+// The root draws `MentionAliaHost` lazily (`Deferred`): `AskAlia` holds her conversation (the chat kit's store, its runs and tool cards),
+// which no first frame draws, so a static import of it from the root or from `Session` pulled all of it into every first load.
 
 import Api
 import AskAlia
 import ChatKit
 import OxyCore
 import OxyHost
+import Session
+import SettingsDialog
+
+import lazy { AskAliaSheet } from "AskAlia"
 
 /// How Mention's Alia reaches the reader; `signIn` is what asking signed out opens.
 @MainActor
@@ -27,4 +34,16 @@ public func mentionAlia(signIn: () -> Void) -> AskAliaHost {
     locale: { Locale.current.identifier },
     context: { String(localized: "alia.clientContext") },
   )
+}
+
+/// Nothing drawn: Alia's one sheet for the whole app, presented while `AskAlia.shared.presented`, and her configuration
+/// (`AskAlia.shared.configure`), which the launchers (the toolbar's "Ask Alia", a profile's sparkle, a video's) wait for. Anything
+/// opens the sheet with `AskAlia.shared.ask()`; signed out, asking opens the sign-in instead. The root draws this lazily, so the
+/// chat kit never loads with Mention's first frame.
+public struct MentionAliaHost: View {
+  public var body: some View {
+    VStack {}
+      .sheet(AskAlia.shared.presented, { Deferred { AskAliaSheet() } placeholder: { ListSkeleton() } }, { onDismiss: { AskAlia.shared.dismiss() } })
+      .task { AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() })) }
+  }
 }
