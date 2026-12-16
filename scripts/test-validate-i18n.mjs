@@ -85,6 +85,18 @@ async function runAgainst(files, { realFloors = false } = {}) {
   }
 }
 
+/**
+ * A tree where `es` leaves `identical` byte-identical to English among thirty entries it translated, so the share rule (nine in ten
+ * is a copy of English) stays quiet and only the entry-by-entry rule is under test. `allowlist` is `i18n-same-as-english.json`.
+ */
+function identicalTree(identical, allowlist) {
+  const english = { 'jobs.apply.title': 'Apply for this job' };
+  for (let n = 0; n < 30; n += 1) english[`filler.line${n}`] = `Filler line ${n}`;
+  const files = tree(english, identical);
+  if (allowlist) files['scripts/i18n-same-as-english.json'] = catalog(allowlist);
+  return files;
+}
+
 const cases = [
   {
     name: 'real copy passes',
@@ -525,6 +537,69 @@ const cases = [
     })(),
     expectFailure: true,
     expectOutput: 'is no longer needed',
+  },
+
+  // ------------------------------------- English left in a translation ---
+  {
+    name: 'a translatable value left identical to English is rejected, naming the key and the way out',
+    files: identicalTree({ 'jobs.apply.title': 'Apply for this job' }),
+    expectFailure: true,
+    expectOutput: 'jobs.apply.title" is still English',
+  },
+  {
+    name: 'a value that is a brand listed under brand passes',
+    files: identicalTree(
+      { 'jobs.apply.title': 'Apply for this job' },
+      { brand: ['jobs.apply.title'] },
+    ),
+    expectFailure: false,
+  },
+  {
+    name: 'a value that is the same word in that language, listed under sameWord, passes',
+    files: identicalTree(
+      { 'jobs.apply.title': 'Apply for this job' },
+      { sameWord: { es: ['jobs.apply.title'] } },
+    ),
+    expectFailure: false,
+  },
+  {
+    name: 'a sameWord entry of another language does not excuse this one',
+    files: identicalTree(
+      { 'jobs.apply.title': 'Apply for this job' },
+      { sameWord: { de: ['jobs.apply.title'] } },
+    ),
+    expectFailure: true,
+    expectOutput: 'is still English',
+  },
+  {
+    name: 'a value with no words in it (placeholders, numbers, symbols) needs no entry',
+    files: (() => {
+      const files = identicalTree({ 'jobs.apply.title': '{{score}}% · 4 × 7' });
+      files['packages/frontend/locales/en.json'] = catalog({
+        ...JSON.parse(files['packages/frontend/locales/en.json']),
+        'jobs.apply.title': '{{score}}% · 4 × 7',
+      });
+      return files;
+    })(),
+    expectFailure: false,
+  },
+  {
+    name: 'a sameWord entry whose value is translated now is stale and rejected',
+    files: identicalTree(
+      { 'jobs.apply.title': 'Solicitar este empleo' },
+      { sameWord: { es: ['jobs.apply.title'] } },
+    ),
+    expectFailure: true,
+    expectOutput: 'is no longer identical',
+  },
+  {
+    name: 'a brand entry no language leaves identical is stale and rejected',
+    files: identicalTree(
+      { 'jobs.apply.title': 'Solicitar este empleo' },
+      { brand: ['jobs.apply.title'] },
+    ),
+    expectFailure: true,
+    expectOutput: 'no language leaves identical',
   },
 
   // ------------------------------------------------------- vacuity floors ---

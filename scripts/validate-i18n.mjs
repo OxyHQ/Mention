@@ -25,6 +25,7 @@ const repositoryRoot =
 const frontendRoot = resolve(repositoryRoot, 'packages/frontend');
 const localesDirectory = resolve(frontendRoot, 'locales');
 const baselinePath = resolve(repositoryRoot, 'scripts/i18n-known-gaps.json');
+const sameAsEnglishPath = resolve(repositoryRoot, 'scripts/i18n-same-as-english.json');
 
 /** `en` is the source language every other catalog translates. */
 const SOURCE_LANGUAGE = 'en';
@@ -614,6 +615,27 @@ if (usedKeys.size < MINIMUM_EXTRACTED_KEYS) {
 const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
 
 /**
+ * The entries a catalog may leave byte-identical to English: `brand` is a product name or a format that reads the same in every
+ * language ("Peable", "Visa · Mastercard", "{{tab}} - Mention Watch"), `sameWord` a word that really is the same in that language
+ * ("Chat" and "Podcast" in German, "Posts" in French). Missing file = nothing is allowed.
+ */
+const sameAsEnglish = await readFile(sameAsEnglishPath, 'utf8').then(
+  (raw) => JSON.parse(raw),
+  (error) => {
+    if (error.code === 'ENOENT') return {};
+    throw error;
+  },
+);
+const brandKeys = new Set(sameAsEnglish.brand ?? []);
+const sameWordKeys = sameAsEnglish.sameWord ?? {};
+/** The brand keys some catalog still leaves identical, to find the ones nobody needs any more. */
+const brandKeysInUse = new Set();
+/** Whether a value has words a translator would translate: letters beyond placeholders, numbers and punctuation. */
+const hasTranslatableWords = (value) =>
+  typeof value === 'string' &&
+  /\p{L}{2,}/u.test(value.replace(/\{\{[^{}]*\}\}|\{[A-Za-z0-9_]+\}/g, ''));
+
+/**
  * The share of byte-identical-to-English entries at which a catalog stops
  * being a translation. Loose on purpose: see the check that uses it.
  */
@@ -806,6 +828,42 @@ if (sourceCatalog) {
     }
 
     // ----------------------------------------------------------------------
+    // A translation that is English, entry by entry.
+    //
+    // The share rule above only catches a catalog that is mostly English. With one in five entries
+    // identical (Jobs, Plus checkout, Boost, the camera and stories were English in every language
+    // while the check was green) a person who picks Catalan or Japanese still reads English. So
+    // every entry left byte-identical to English with words in it needs a reason on file: a brand
+    // or format (`brand`) or a word that is the same in this language (`sameWord`). Anything else
+    // is a missing translation. A language declared under untranslatedByLanguage has declared its debt.
+    // ----------------------------------------------------------------------
+    if (declared === undefined) {
+      const sameWord = new Set(sameWordKeys[language] ?? []);
+      const identicalKeys = [...catalog.entries]
+        .filter(([key, value]) => sourceCatalog.entries.get(key) === value)
+        .map(([key]) => key);
+      for (const key of identicalKeys) {
+        const value = catalog.entries.get(key);
+        if (!hasTranslatableWords(value)) continue;
+        if (brandKeys.has(key)) {
+          brandKeysInUse.add(key);
+          continue;
+        }
+        if (sameWord.has(key)) continue;
+        failures.push(
+          `locales/${catalog.name}: "${key}" is still English (${JSON.stringify(value)}) — translate it. If it is a brand or the same word in ${language}, list it under "brand" (every language) or sameWord.${language} in scripts/i18n-same-as-english.json`,
+        );
+      }
+      const identicalSet = new Set(identicalKeys);
+      for (const key of sameWord) {
+        if (identicalSet.has(key) && hasTranslatableWords(catalog.entries.get(key))) continue;
+        failures.push(
+          `scripts/i18n-same-as-english.json: sameWord.${language} lists "${key}", which is no longer identical to ${SOURCE_LANGUAGE} in ${language} — delete the line`,
+        );
+      }
+    }
+
+    // ----------------------------------------------------------------------
     // Every CLDR plural category this language actually uses.
     //
     // i18next picks the category with Intl.PluralRules and falls back to the
@@ -834,6 +892,15 @@ if (sourceCatalog) {
 
     notes.push(
       `${catalog.name}: ${catalog.entries.size} entries, ${untranslated.length} untranslated (rendered in ${SOURCE_LANGUAGE}), ${orphans.length} orphaned, ${identical} identical to ${SOURCE_LANGUAGE} (${Math.round(share * 100)}%)`,
+    );
+  }
+}
+
+if (sourceCatalog) {
+  for (const key of brandKeys) {
+    if (brandKeysInUse.has(key)) continue;
+    failures.push(
+      `scripts/i18n-same-as-english.json: brand lists "${key}", which no language leaves identical to ${SOURCE_LANGUAGE} any more — delete the line`,
     );
   }
 }
