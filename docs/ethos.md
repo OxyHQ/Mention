@@ -39,6 +39,16 @@ them from the balance. Mention's own signed-in view of it is `GET /ethos/standin
 | Folding        | `GET /feed/replies/:id`                                                                           | A reply by a negative-Ethos author carries `ethosFolded: true`; the app folds it under "Show more replies". Not for the reader's own reply, a pinned one or a federated author. Nothing is removed.                                                                                                                                                             |
 | Instance Ethos | Ranked feeds                                                                                      | See below.                                                                                                                                                                                                                                                                                                                                                      |
 
+### How the app tells an account
+
+Every refusal above reaches the account as one notice, never a bare failure toast. `packages/frontend/state/Ethos`
+reads the 403 (`ETHOS_POSTING_RESTRICTED`, `ETHOS_FEATURE_LOCKED`) and the locked extras of `GET /ethos/standing`
+into one `EthosRestriction`, and `EthosNotice` / `showEthosRefusal` say it: why (the minimum Ethos, or an Ethos below
+zero), the day a raised minimum starts when Oxy gives one, and the appeal link exactly as Oxy gave it. The composer
+(links, and posting itself), the first message to a stranger and the create-community form all use it; its words are
+the `ethos.notice.*` keys in every catalog. The appeal address is Oxy's `appealUrl`, opened as given: a standing is not
+tied to one decision, so there is no `/moderation/appeal/<statementId>` to build.
+
 A raised threshold gives a notice period: Oxy stores it as `pending` with `effectiveAt` seven days ahead, and
 `GET /ethos/standing` reports such an extra as `ending` so the app can say so before it is lost. Decreases apply
 at once. The threshold formula is Oxy's and published with `GET /ethos/thresholds`.

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { appRouteLabel, appRoutePolicy } from '../services/webshell/appRoutePolicy';
+import { mapAppRouteOg } from '../services/webshell/webShellRenderer';
+import { STATIC_PAGES } from '../services/webshell/seoSitemap';
 
 describe('apex app route policy', () => {
   it('names a route for its title, and none for a path no route answers', () => {
@@ -66,6 +68,29 @@ describe('apex app route policy', () => {
       '/explore/trending',
     ]) {
       expect(appRoutePolicy(path), path).toEqual({ status: 200, noindex: true });
+    }
+  });
+
+  it("never indexes a moderation decision: an appeal page is noindex whatever its id, in the header and in the page's robots meta", () => {
+    for (const path of [
+      '/moderation/appeal/stmt-1',
+      '/moderation/appeal/s%201',
+      '/moderation/appeal/0190F2A4-6B1C-7E2A-9C3D-1F2E3A4B5C6D',
+      '/moderation/appeal/stmt-1/',
+      '/moderation/labelers',
+    ]) {
+      const policy = appRoutePolicy(path);
+      expect(policy, path).toEqual({ status: 200, noindex: true });
+      expect(mapAppRouteOg(path, appRouteLabel(path), policy.noindex).robots, path).toBe(
+        'noindex,follow',
+      );
+    }
+  });
+
+  it('lists in the static sitemap only pages that are indexed, and no moderation page', () => {
+    for (const path of STATIC_PAGES) {
+      expect(appRoutePolicy(path), path).toEqual({ status: 200, noindex: false });
+      expect(path.startsWith('/moderation'), path).toBe(false);
     }
   });
 

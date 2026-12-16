@@ -120,7 +120,7 @@ const TOP_HASHTAG_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const STATIC_SITEMAP_PATH = '/sitemaps/static.xml';
 /** Mention's own videos, one child sitemap (Google reads 50,000 videos in one). */
 export const VIDEO_SITEMAP_PATH = '/sitemaps/videos.xml';
-const STATIC_PAGES = [
+export const STATIC_PAGES = [
   '/explore',
   // Mention Watch and its tabs (`watchPages.ts`), each its own indexed page.
   '/watch',

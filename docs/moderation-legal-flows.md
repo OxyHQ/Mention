@@ -22,7 +22,7 @@ All routes need the person's Oxy session. Base path as the other Mention routes 
 
 ### `GET /moderation/statements/:id`
 
-`:id` is the Oxy statement id (the deep link `https://mention.org/moderation/appeal/<id>`, `mention://moderation/appeal/<id>`).
+`:id` is the Oxy statement id (the deep link `https://mention.org/moderation/appeal/<id>`, `mention://moderation/appeal/<id>`). Its page is never indexed: the shell answers it `X-Robots-Tag: noindex` and `<meta name="robots" content="noindex,follow">` (`appRoutePolicy`: every app route without a page of its own is `noindex`), and no sitemap lists it (`__tests__/appRoutePolicy.test.ts`).
 The statement is read from Oxy with the caller's session, so Oxy answers 404 for anyone but the subject.
 
 ```jsonc
