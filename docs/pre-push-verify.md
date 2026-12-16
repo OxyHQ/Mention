@@ -18,7 +18,15 @@ agent. It does nothing, and never fails the install, in CI, in a Docker build or
 against the default branch for a new one): Biome on the changed files; then this repo's
 `verify:fast` package script when it defines one (put the fast guards there); then
 its secret-scan script when the repo has one. Seconds, no network, no database.
-`bun run verify` runs the same checks by hand.
+When the push touches `packages/frontend`, it also runs the app's part of `bun run typecheck`
+and `bun run test` on the pushed commit (`scripts/check-bloom-against-origin.sh --hook`:
+`bloom check` and `bloom test` against the locked Bloom release and the pinned SDKs, plus
+the Android Kotlin when the push reaches it); that one needs the network and the frontend
+toolchain, and it fails, never skips, when either is missing. `bun run verify` runs the same checks by hand.
+
+This is a subset of `bun run check` on purpose: the full gate builds every package and runs
+the backend suite against PostgreSQL, minutes that CI spends anyway (`ci.yml`), while a push
+should cost seconds unless it changes the app.
 
 - It fails closed only when a check fails. A missing tool, no base to compare with or an
   unexpected error lets the push through with a warning.

@@ -7,6 +7,14 @@
 #
 #   scripts/check-bloom-against-origin.sh [--hook] [--android]
 #
+# The root scripts (`bun run typecheck`, `bun run test`, and so `check`) call it for the app's part:
+#   --only check | --only test        run only `bloom check --platform web` (typecheck:frontend) or `bloom test` (test:frontend)
+#   --working-tree                    check the working tree (uncommitted and untracked files included) instead of HEAD: a
+#                                     snapshot commit is written to the object store (no ref, index or file of yours changes)
+#   --in-place, or BLOOM_CHECK_IN_PLACE=1
+#                                     the tree is already laid out beside this checkout and the frontend toolchain installed
+#                                     (CI's web job, which checks those out itself): run `bloom` here, fetch and install nothing
+#
 # The temporary tree mirrors deploy-web.yml. The Android check generates and compiles phone and TV Kotlin
 # in a kept tree under a lock. Missing tools or an installation error fail either mode.
 #
@@ -27,20 +35,34 @@ set -euo pipefail
 # A hook inherits GIT_DIR and friends, which would point every `git -C <other repo>` below at this one.
 while read -r var; do unset "$var"; done < <(env | sed -n 's/^\(GIT_[A-Z_]*\)=.*/\1/p')
 
+hook=false
 android=false
+only=all
+working_tree=false
+in_place="${BLOOM_CHECK_IN_PLACE:-}"
+[[ "$in_place" == 1 ]] && in_place=true || in_place=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --hook) ;;
+    --hook) hook=true ;;
     --android) android=true ;;
+    --only) only="${2:?--only needs check or test}"; shift ;;
+    --only=*) only="${1#--only=}" ;;
+    --working-tree) working_tree=true ;;
+    --in-place) in_place=true ;;
     *) echo "check-bloom-against-origin: unknown argument $1" >&2; exit 2 ;;
   esac
   shift
 done
+case "$only" in all | check | test) ;; *) echo "check-bloom-against-origin: --only takes check or test, not '$only'" >&2; exit 2 ;; esac
 
 say() { echo "check-bloom-against-origin: $*" >&2; }
 cannot_run() {
   say "$1."
-  say "the push is stopped: this check cannot run here, and it never skips (fix the toolchain or the checkout, then push again)."
+  if $hook; then
+    say "the push is stopped: this check cannot run here, and it never skips (fix the toolchain or the checkout, then push again)."
+  else
+    say "this check cannot run here, and it never skips (fix the toolchain or the checkout, then run it again)."
+  fi
   exit 1
 }
 
@@ -94,6 +116,7 @@ lock_release() { [[ "$(cat "$1/pid" 2>/dev/null || true)" != "$$" ]] || rm -rf "
 
 tmp=""
 cleanup() {
+  cd / # out of the temporary tree before it is removed (a later command would start in a deleted directory)
   for lock in ${held_locks[@]+"${held_locks[@]}"}; do lock_release "$lock"; done
   [[ -n "$tmp" ]] || return 0
   for wt in "$tmp/Mention/.worktrees/app:$repo" "$tmp/oxy:$root/oxy" "$tmp/Gemies:$root/Gemies" "$tmp/Allo:$root/Allo" "$tmp/Clarity:$root/Clarity"; do
@@ -119,7 +142,28 @@ kept_worktree() { # kept_worktree <repo> <dir> <rev>
   git -C "$2" clean -qffdx -e .bloom
 }
 
+# `bloom check --platform web` and/or `bloom test` (--only), with the app's toolchain, in packages/frontend.
+run_bloom() {
+  [[ "$only" == test ]] || bun run bloom check --platform web
+  [[ "$only" == check ]] || bun run bloom test
+}
+what_ran() {
+  case "$only" in check) echo "checks" ;; test) echo "passes its tests" ;; *) echo "checks and passes its tests" ;; esac
+}
+
 repo="$(git rev-parse --show-toplevel)"
+# CI's web job lays out the tree (oxy, Gemies, Allo, Clarity beside it) and installs the frontend toolchain itself, then
+# runs the root scripts with BLOOM_CHECK_IN_PLACE=1: the app is checked where it is, nothing is fetched or installed.
+if $in_place; then
+  $android && { say "--android cannot run --in-place."; exit 2; }
+  [[ -f "$repo/packages/frontend/bloom.json" ]] || { say "no Bloom app in $repo; nothing to check."; finished=true; exit 0; }
+  [[ -d "$repo/packages/frontend/toolchain/node_modules" ]] || cannot_run "--in-place needs the frontend toolchain installed (bun install --cwd packages/frontend/toolchain), and it is not"
+  cd "$repo/packages/frontend"
+  run_bloom
+  say "the app $(what_ran) in place."
+  finished=true
+  exit 0
+fi
 main_repo="$(cd "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)"
 root="${OXYHQ_ROOT:-$(dirname "$main_repo")}"
 # The published CLI uses Node and Bun. The shared development machine also keeps Node under .android-build.
@@ -133,13 +177,28 @@ done
 command -v node >/dev/null 2>&1 || cannot_run "node is not on PATH"
 command -v bun >/dev/null 2>&1 || cannot_run "bun is not on PATH, nor at $HOME/.bun/bin"
 
+# What is checked: HEAD (what a push sends), or with --working-tree a snapshot of the working tree, tracked changes and
+# untracked files that are not ignored, as a commit on HEAD written through a temporary index (the real one is untouched).
+head_sha="$(git -C "$repo" rev-parse HEAD)"
+what=HEAD
+if $working_tree; then
+  snapshot_index="$(mktemp)"
+  cp "$(git -C "$repo" rev-parse --path-format=absolute --git-path index)" "$snapshot_index"
+  GIT_INDEX_FILE="$snapshot_index" git -C "$repo" add -A
+  snapshot_tree="$(GIT_INDEX_FILE="$snapshot_index" git -C "$repo" write-tree)"
+  rm -f "$snapshot_index"
+  if [[ "$snapshot_tree" != "$(git -C "$repo" rev-parse 'HEAD^{tree}')" ]]; then
+    head_sha="$(git -C "$repo" commit-tree "$snapshot_tree" -p HEAD -m 'check-bloom-against-origin: the working tree')"
+    what="the working tree"
+  fi
+fi
 # The commits CI, the web deploy and the Android release build with: the app's pins (packages/frontend/pins/, read from the
 # commit being checked by .github/scripts/sdk-pins.sh), never a branch head.
-pins="$(git -C "$repo" show HEAD:.github/scripts/sdk-pins.sh)" || cannot_run "no .github/scripts/sdk-pins.sh at HEAD"
+pins="$(git -C "$repo" show "$head_sha:.github/scripts/sdk-pins.sh")" || cannot_run "no .github/scripts/sdk-pins.sh in $what"
 pin_dir="$(mktemp -d "${TMPDIR:-/tmp}/bloom-origin-pins.XXXXXX")"
 mkdir -p "$pin_dir/packages/frontend/pins"
 for r in oxy Gemies Allo Clarity; do
-  git -C "$repo" show "HEAD:packages/frontend/pins/$r.pin" >"$pin_dir/packages/frontend/pins/$r.pin" 2>/dev/null || cannot_run "no packages/frontend/pins/$r.pin at HEAD"
+  git -C "$repo" show "$head_sha:packages/frontend/pins/$r.pin" >"$pin_dir/packages/frontend/pins/$r.pin" 2>/dev/null || cannot_run "no packages/frontend/pins/$r.pin in $what"
 done
 declare -A pinned
 while IFS='=' read -r r sha; do pinned[$r]=$sha; done < <(bash -c "$pins" sdk-pins "$pin_dir") || cannot_run "the pins do not read"
@@ -149,7 +208,6 @@ for r in oxy Gemies Allo Clarity; do
   [[ -n "$sha" ]] || cannot_run "no pin for $r"
   git -C "$root/$r" cat-file -e "$sha^{commit}" 2>/dev/null || git -C "$root/$r" fetch --quiet origin "$sha" || cannot_run "cannot fetch $r's pinned $sha"
 done
-head_sha="$(git -C "$repo" rev-parse HEAD)"
 oxy_sha="${pinned[oxy]}"
 gemies_sha="${pinned[Gemies]}"
 allo_sha="${pinned[Allo]}"
@@ -163,12 +221,11 @@ git -C "$root/Allo" worktree add --quiet --detach "$tmp/Allo" "$allo_sha"
 git -C "$root/Clarity" worktree add --quiet --detach "$tmp/Clarity" "$clarity_sha"
 ln -s ../../oxy "$tmp/Mention/.worktrees/oxy"
 
-say "Mention ${head_sha:0:9} against its locked Bloom release and its pins: oxy ${oxy_sha:0:9}, Gemies ${gemies_sha:0:9}, Allo ${allo_sha:0:9}, Clarity ${clarity_sha:0:9}"
+say "Mention ${head_sha:0:9} ($what) against its locked Bloom release and its pins: oxy ${oxy_sha:0:9}, Gemies ${gemies_sha:0:9}, Allo ${allo_sha:0:9}, Clarity ${clarity_sha:0:9}"
 cd "$tmp/Mention/.worktrees/app/packages/frontend"
 bun install --cwd toolchain --frozen-lockfile --ignore-scripts
-bun run bloom check --platform web
-bun run bloom test
-say "the app checks and passes its tests against its Bloom release and its pinned SDKs."
+run_bloom
+say "the app $(what_ran) against its Bloom release and its pinned SDKs."
 
 # The Android app's Kotlin, where the toolchain is (the owner's under .android-build unless the environment names one).
 if $android; then

@@ -106,8 +106,8 @@ Outside production the backend runs its own migrations before it reports ready.
 bun run lint             # Biome (format + lint), read-only
 bun run format           # format with Biome
 bun run lint:fix         # apply Biome's safe fixes and formatting
-bun run typecheck        # tsc in shared-types, backend, MCP
-bun run test             # shared-types, backend, MCP suites
+bun run typecheck        # tsc in shared-types, backend, MCP; the app's `bloom check` against its locked Bloom release
+bun run test             # shared-types, backend, MCP suites; the app's `bloom test` against its locked Bloom release
 bun run check            # what CI runs: doctor, lint, validators, build, typecheck, test
 bun run build            # shared-types, backend, MCP
 ```
