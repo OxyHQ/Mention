@@ -32,13 +32,8 @@
     "stories.create.sticker.gif"
   ],
   "sameWord": {
-    "ar": [
-      "compose.thread.beastMode"
-    ],
-    "bn": [
-      "compose.sensitive.off",
-      "settings.aboutMention.apiUrl"
-    ],
+    "ar": ["compose.thread.beastMode"],
+    "bn": ["compose.sensitive.off", "settings.aboutMention.apiUrl"],
     "ca": [
       "accountCategories.title",
       "clips.review.part",
@@ -407,10 +402,7 @@
       "watch.tabs.clips",
       "watch.tabs.films"
     ],
-    "hi": [
-      "compose.sensitive.off",
-      "settings.aboutMention.apiUrl"
-    ],
+    "hi": ["compose.sensitive.off", "settings.aboutMention.apiUrl"],
     "id": [
       "accounts.accountCategory.film",
       "accounts.accountCategory.gaming",
@@ -545,11 +537,7 @@
       "watch.playlists.videoCount_one",
       "welcome.people.packMembers_one"
     ],
-    "ja": [
-      "compose.sensitive.off",
-      "settings.aboutMention.apiUrl",
-      "watch.title"
-    ],
+    "ja": ["compose.sensitive.off", "settings.aboutMention.apiUrl", "watch.title"],
     "pt": [
       "camera.flash",
       "chat.title",
@@ -600,9 +588,7 @@
       "watch.playlist.title",
       "watch.title"
     ],
-    "ru": [
-      "compose.sensitive.off"
-    ],
+    "ru": ["compose.sensitive.off"],
     "tr": [
       "camera.flash",
       "camera.modeVideo",

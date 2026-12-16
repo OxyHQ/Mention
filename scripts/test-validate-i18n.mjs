@@ -548,7 +548,10 @@ const cases = [
   },
   {
     name: 'a value that is a brand listed under brand passes',
-    files: identicalTree({ 'jobs.apply.title': 'Apply for this job' }, { brand: ['jobs.apply.title'] }),
+    files: identicalTree(
+      { 'jobs.apply.title': 'Apply for this job' },
+      { brand: ['jobs.apply.title'] },
+    ),
     expectFailure: false,
   },
   {
