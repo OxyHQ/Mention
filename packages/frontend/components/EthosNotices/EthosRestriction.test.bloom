@@ -84,3 +84,16 @@ test("the first load tells an Ethos refusal from any other failure by its code a
   #expect(!isEthosRefusal(failure: ethosFailure(429, LINKS_REFUSAL)))
   #expect(!isEthosRefusal(failure: ethosFailure(403, "{\"error\":{\"code\":\"ETHOS_FEATURE_LOCKED\",\"details\":{\"feature\":\"somethingNew\"}}}")))
 }
+
+test("the standing says what locks one extra, with its minimum, its raised one and the appeal, and nothing while scoring is off") {
+  let body = "{\"scoringEnabled\":true,\"canPost\":true,\"appealUrl\":\"https://mention.org/moderation/appeals\",\"features\":[{\"feature\":\"links\",\"state\":\"locked\",\"requiredEthos\":3,\"pending\":{\"value\":6,\"effectiveAt\":\"2026-12-21T03:00:00.000Z\"}},{\"feature\":\"dmStrangers\",\"state\":\"available\"},{\"feature\":\"createCommunity\",\"state\":\"ending\",\"requiredEthos\":0}]}"
+  let links = ethosLockedExtra(JSON.parse(body), EthosFeature.links)
+  #expect(links?.requiredEthos == 3)
+  #expect(links?.pendingEthos == 6)
+  #expect(links?.appealUrl == "https://mention.org/moderation/appeals")
+  #expect(ethosLockedExtra(JSON.parse(body), EthosFeature.dmStrangers) == none)
+  #expect(ethosLockedExtra(JSON.parse(body), EthosFeature.createCommunity) == none)
+  #expect(ethosLockedExtra(JSON.parse("{\"data\":\"x\"}"), EthosFeature.links) == none)
+  #expect(ethosLockedExtra(JSON.parse("{\"scoringEnabled\":false,\"features\":[{\"feature\":\"links\",\"state\":\"locked\"}]}"), EthosFeature.links) == none)
+  #expect(ethosLockedExtra(none, EthosFeature.links) == none)
+}

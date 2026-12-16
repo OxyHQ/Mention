@@ -64,3 +64,12 @@ public func ethosLockedFeatures(_ features: JSONValue?, appealUrl: String?) -> [
   }
   return locked
 }
+
+/// What `GET /ethos/standing` says keeps the reader from `feature`: none while scoring is off, or when the extra is not locked. The body is
+/// the object itself or the API's `{ data }`.
+public func ethosLockedExtra(_ body: JSONValue?, _ feature: EthosFeature) -> EthosRestriction? {
+  let document = body?["data"]?.object != none ? body?["data"] : body
+  if document?["scoringEnabled"]?.bool == false { return none }
+  let locked = ethosLockedFeatures(document?["features"], appealUrl: document?["appealUrl"]?.string)
+  return locked.first(where: { $0.feature == feature })
+}

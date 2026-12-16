@@ -33,14 +33,8 @@ public let ETHOS_POSTING_RESTRICTED = "ETHOS_POSTING_RESTRICTED"
 /// The code of a refusal of an extra (the Ethos is below its minimum).
 public let ETHOS_FEATURE_LOCKED = "ETHOS_FEATURE_LOCKED"
 
-/// Whether a failed request is a refusal for the reader's Ethos: a 403 whose error carries one of the codes above (an extra's, naming an
-/// extra this app knows). The first load holds only this; reading the refusal in full (`ethosRestriction(body:)`) is the notice's.
+/// Whether a failed request is a refusal for the reader's Ethos: a 403 whose body carries one of the codes above (`"ETHOS_…"`). The first
+/// load holds only this; reading the refusal in full (`ethosRestriction(body:)`) is the notice's.
 public func isEthosRefusal(failure: HTTPError) -> Bool {
-  if failure.status != 403 { return false }
-  let body = try? JSON.parse(failure.body)
-  let wrapped = body?["error"]
-  let answer = wrapped?.object != none ? wrapped : body
-  let code = answer?["code"]?.string ?? ""
-  if code == ETHOS_POSTING_RESTRICTED { return true }
-  return code == ETHOS_FEATURE_LOCKED && EthosFeature(rawValue: answer?["details"]?["feature"]?.string ?? "") != none
+  failure.status == 403 && failure.body.contains("\"ETHOS_")
 }

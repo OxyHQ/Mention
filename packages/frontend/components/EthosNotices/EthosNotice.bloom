@@ -152,14 +152,18 @@ public struct EthosNoticeSheetHost: View {
   private let refusals = EthosRefusals.shared
 
   var body: some View {
+    let restriction = ethosPendingRestriction(refusals.pending)
     BottomSheet {
-      if let restriction = ethosPendingRestriction(refusals.pending) {
-        VStack(alignment: .leading, spacing: .lg) {
+      VStack(alignment: .leading, spacing: .lg) {
+        if let restriction {
           EthosNotice(restriction: restriction)
-          Button(String.common(.close)).style(.outline).frame(width: .full).onPress { refusals.dismiss() }
+        } else {
+          // A refusal for an extra this version of the app does not know: the failure is still said, never swallowed.
+          Text(String(localized: "memberships.failed", defaultValue: "The action could not be completed.")).font("14").role(.alert)
         }
+        Button(String.common(.close)).style(.outline).frame(width: .full).onPress { refusals.dismiss() }
       }
     }
-    .label(ethosNoticeTitle(ethosPendingRestriction(refusals.pending)?.feature))
+    .label(ethosNoticeTitle(restriction?.feature))
   }
 }
