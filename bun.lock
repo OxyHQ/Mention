@@ -839,7 +839,7 @@
 
     "@sinclair/typebox": ["@sinclair/typebox@0.27.10", "", {}, "sha512-MTBk/3jGLNB2tVxv6uLlFh1iu64iYOQ2PbdOSK3NW8JZsmlaOh2q6sdtKowBhfw8QFLmYNzTW4/oK4uATIi6ZA=="],
 
-    "@smithy/core": ["@smithy/core@3.42.0", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-qyh3zXvxCWOLWa6cyQEsyEDDIwUoBExz6cp5Aj2LOwbO3mgrFB8POL0wggbCXRrUt7gRDkgmVH3w2TP/UBiuFA=="],
+    "@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
 
     "@smithy/credential-provider-imds": ["@smithy/credential-provider-imds@4.6.0", "", { "dependencies": { "@smithy/core": "^3.42.0", "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-cqIzl6UkKl2O/KvGhO0Ebgq72POAsYp6n65n5Zh2CtCCcCaMsaG0D8f58j0uI/M7YlYn9Lplc6e/jtQzCc/bOA=="],
 
@@ -2084,26 +2084,6 @@
     "zod-to-json-schema": ["zod-to-json-schema@3.25.2", "", { "peerDependencies": { "zod": "^3.25.28 || ^4" } }, "sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA=="],
 
     "zustand": ["zustand@5.1.0", "", { "peerDependencies": { "@types/react": ">=18.0.0", "immer": ">=9.0.6", "react": ">=18.0.0", "use-sync-external-store": ">=1.2.0" }, "optionalPeers": ["@types/react", "immer", "react", "use-sync-external-store"] }, "sha512-ciJZlP48M1PTQbVQq81CGVFxHTLpZNrFjKqwjtCU34AWuXTZT/jrF3p9+fI84Cf1eSCMLapxqBy/SNTfwOBuqA=="],
-
-    "@aws-sdk/core/@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
-
-    "@aws-sdk/credential-provider-env/@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
-
-    "@aws-sdk/credential-provider-http/@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
-
-    "@aws-sdk/credential-provider-ini/@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
-
-    "@aws-sdk/credential-provider-login/@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
-
-    "@aws-sdk/credential-provider-process/@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
-
-    "@aws-sdk/credential-provider-sso/@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
-
-    "@aws-sdk/credential-provider-web-identity/@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
-
-    "@aws-sdk/nested-clients/@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
-
-    "@aws-sdk/token-providers/@smithy/core": ["@smithy/core@3.43.2", "", { "dependencies": { "@smithy/types": "^4.21.0", "tslib": "^2.6.2" } }, "sha512-8BxdzKkMzm8IoR9eraNjVh/jBM6HN+hPR/GU5vDcn9CE+FdO3AMuyH5VRcpLF1RmYfVoCe2DAX52oGJybex6yA=="],
 
     "@babel/code-frame/js-tokens": ["js-tokens@4.0.0", "", {}, "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ=="],
 
