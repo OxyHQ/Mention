@@ -33,8 +33,7 @@ public func earningRulesByCategory(_ rules: [TrustRule]) -> [TrustRuleSection] {
 }
 
 /// One step of the explainer (`TrustInfoSteps`): its picture and title, on the scale's step the samples and "this account", its
-/// paragraphs, on the last step the earning rules, the dots, and Cancel/Back beside Next/Got it. Its words are Bloom's `Text` as the
-/// original draws them: the body size (13) in the foreground colour, the paragraphs on its 24 lines and the rules on 20.
+/// paragraphs, on the last step the earning rules, and a bottom toolbar with progress and navigation.
 public struct TrustInfoSteps: View {
   let step: Int
   /// The score (0-100) of the account whose badge was pressed, shown as "this account".
@@ -43,6 +42,13 @@ public struct TrustInfoSteps: View {
   let oxy: HTTPClient
   let onPrimary: () -> Void
   let onSecondary: () -> Void
+  @State private var groups: [TrustRuleSection]? = none
+
+  /// Start the read when the badge opens. Back and Next keep the same rules.
+  func loadRules() async {
+    let answer = try? await oxy.get("/ethos/rules", as: JSONValue.self)
+    groups = earningRulesByCategory(readTrustRules(answer?.object?["data"] ?? answer))
+  }
 
   func art() -> View {
     switch step {
@@ -61,8 +67,8 @@ public struct TrustInfoSteps: View {
       HStack(alignment: .center, spacing: .md) {
         for sample in TRUST_SAMPLE_SCORES {
           VStack(alignment: .center, spacing: .xs) {
-            TrustSeal(score: Double(sample), size: 22)
-            Text("\(sample)%").font(.body2)
+            TrustSeal(score: Double(sample), size: 28)
+            Text("\(sample)%").font(.md).weight(.medium)
           }
           .id(sample)
         }
@@ -76,7 +82,7 @@ public struct TrustInfoSteps: View {
               defaultValue: "This account has earned {score}% trust.",
             ),
           )
-          .font(.body2)
+          .font(.headline)
           .weight(.semibold)
           .textAlign(.center)
         }
@@ -88,37 +94,42 @@ public struct TrustInfoSteps: View {
     let keys = TRUST_INFO_STEPS[step]
     let isFirstStep = step == 0
     let isLastStep = step == TRUST_INFO_STEPS.count - 1
-    VStack(spacing: .none) {
-      VStack(spacing: .lg) {
-        art()
-        Text(String(localized: keys.0)).font(.title2).weight(.semibold).textAlign(.center)
-        if step == 1 { scale() }
-        for key in keys.1 {
-          Text(String(localized: key)).font(.body2).leading("24px").textAlign(.center).id(key)
-        }
+    let page = VStack(spacing: .lg) {
+      art()
+      ExplainerHeading(key: keys.0)
+      if step == 1 { scale() }
+      for key in keys.1 {
+        Text(String(localized: key)).font("16").leading("24px").textAlign(.center).id(key)
       }
-      .align(.center)
-      .padding(.vertical, .lg)
-      if isLastStep { TrustEarningRules(oxy: oxy) }
-      ExplainerDots(count: TRUST_INFO_STEPS.count, step: step)
-      HStack(spacing: .md) {
-        Button(isFirstStep ? String.common(.cancel) : String.common(.back))
-        .style(.plain)
-        .tint(.neutral)
-        .size(.large)
-        .shrink(.normal)
-        .onPress { onSecondary() }
-        Button(
-          isLastStep ? String(localized: "trust.explainer.done", defaultValue: "Got it") : String.common(.next),
-        )
-        .style(.solid)
-        .tint(.accent)
-        .size(.large)
-        .grow()
-        .onPress { onPrimary() }
-      }
-      .align(.center)
+      if isLastStep { TrustEarningRules(groups: groups) }
     }
+    .align(.center)
+    .padding(.vertical, .lg)
+    .frame(width: .full)
+    page.bottomToolbar(
+      VStack(spacing: .none) {
+        ExplainerDots(count: TRUST_INFO_STEPS.count, step: step)
+        HStack(spacing: .md) {
+          Button(isFirstStep ? String.common(.cancel) : String.common(.back))
+          .style(.plain)
+          .tint(.neutral)
+          .size(.large)
+          .shrink(.normal)
+          .onPress { onSecondary() }
+          Button(
+            isLastStep ? String(localized: "trust.explainer.done", defaultValue: "Got it") : String.common(.next),
+          )
+          .style(.solid)
+          .tint(.accent)
+          .size(.large)
+          .grow()
+          .onPress { onPrimary() }
+        }
+        .align(.center)
+      },
+      { foot: "bleed" },
+    )
+    .task { await loadRules() }
   }
 }
 
@@ -126,34 +137,30 @@ public struct TrustInfoSteps: View {
 /// numbers live on Oxy and change with its rules, so they are read (`GET /ethos/rules`, the same for everyone), never written
 /// down here (the session's Oxy client); a failed read leaves the section out, the explainer is complete without it.
 struct TrustEarningRules: View {
-  /// Oxy's API as the reader (the session's client, which the root hands down).
-  let oxy: HTTPClient
-  @State private var groups: [TrustRuleSection] = []
-
-  func load() async {
-    let answer = try? await oxy.get("/ethos/rules", as: JSONValue.self)
-    groups = earningRulesByCategory(readTrustRules(answer?.object?["data"] ?? answer))
-  }
+  let groups: [TrustRuleSection]?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .md) {
-      for group in groups {
-        VStack(alignment: .leading, spacing: .xs) {
-          Text(String(localized: "trust.rules.categories.\(group.category)", defaultValue: group.category))
-          .font(.body2)
-          .weight(.semibold)
-          for rule in group.rules {
-            HStack(alignment: .top, spacing: .md) {
-              Text(rule.description).font(.body2).leading("20px").grow()
-              Text("+\(rule.points)").font(.body2).weight(.semibold)
+    VStack(spacing: .lg) {
+      if let sections = groups {
+        for group in sections {
+          GroupedSection {
+            for rule in group.rules {
+              GroupedSectionItem(rule.description)
+              .lines(0)
+              .value("+\(rule.points)")
+              .id(rule.actionType)
             }
-            .id(rule.actionType)
           }
+          .title(String(localized: "trust.rules.categories.\(group.category)", defaultValue: group.category))
+          .id(group.category)
         }
-        .id(group.category)
+      } else {
+        // Fast navigation or a slow network: reserve the categories while the request is in flight.
+        for index in 0..<3 {
+          Skeleton("box").frame(width: .full, height: "120").id(index)
+        }
       }
     }
     .frame(width: .full)
-    .task { await load() }
   }
 }

@@ -11,12 +11,13 @@
  *   3. ownedUrl            a HOSTLESS url, so postgres-js resolves PGHOST
  *   4. createVerifiedClient postgres-js's own lazy options, checked before any query
  *
- * Why hostless: postgres-js 3.4 uses PGHOST only when the url hostname is empty.
- * `postgres://localhost/db?host=/sock` connects to TCP localhost and ignores the
- * query parameter, and a hostless url with PGHOST unset falls back to localhost
- * too. Either mistake reaches whatever cluster listens on localhost:5432, so the
- * url guard refuses any hostname or connection-routing parameter outright and the
- * options check refuses anything but the owned socket.
+ * Why hostless: postgres-js uses PGHOST only when the url names no host. 3.x
+ * ignored `?host=` on `postgres://localhost/db?host=/sock` and went to TCP
+ * localhost; 4.x reads it as libpq does and lets it override the hostname. And a
+ * hostless url with PGHOST unset falls back to localhost. Rather than depend on
+ * which of those the driver does, the url guard refuses any hostname or
+ * connection-routing parameter outright and the options check refuses anything
+ * but the owned socket.
  */
 
 import path from 'node:path';
@@ -136,7 +137,7 @@ export function assertHostlessUrl(url) {
   for (const param of ROUTING_PARAMS) {
     if (parsed.searchParams.has(param)) {
       throw new Error(
-        `Refusing database url with ?${param}=; postgres-js does not route a hostname url through it`,
+        `Refusing database url with ?${param}=; only PGHOST and PG* route the owned suite`,
       );
     }
   }

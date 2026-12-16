@@ -11,7 +11,6 @@ import postgres from 'postgres';
 import {
   REQUIRED_ENV,
   assertHostlessUrl,
-  assertOwnedClientOptions,
   assertServerIdentity,
   createVerifiedClient,
   maintenanceUrlOf,
@@ -198,16 +197,16 @@ describe('postgres-js lazy options', () => {
     ).rejects.toThrow(/"user":"postgres"/);
   });
 
-  it('show the ?host trap: a hostname url ignores the socket parameter and goes to TCP', () => {
+  it('show the ?host override: postgres-js 4 routes a hostname url through the query parameter', () => {
     stubOwnedPgEnv();
+    // 3.x ignored `?host=` here and went to TCP localhost; 4.x reads it as libpq
+    // does and it overrides the hostname. The url guard refuses both shapes
+    // (next test): which one wins is the driver's to change again.
     const client = postgres(`postgres://localhost/mention_jev_owned_base?host=${identity.socket}`, {
       max: 1,
     });
-    expect(client.options.host).toEqual(['localhost']);
-    expect(client.options.path).toBe(false);
-    expect(() =>
-      assertOwnedClientOptions(client.options, identity, 'mention_jev_owned_base'),
-    ).toThrow(/localhost/);
+    expect(client.options.host).toEqual([identity.socket]);
+    expect(client.options.path).toBe(SOCKET_PATH);
     void client.end({ timeout: 0 });
   });
 

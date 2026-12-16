@@ -129,18 +129,12 @@ struct RoomLauncher: View {
 func liveRoomsToolbar(_ onCreate: (() -> Void)?) -> View {
   TopToolbar(String(localized: "agora.title", defaultValue: "Live Rooms"))
     .presentation(.floating)
-    .toolbar(
-      Group {
-        if let onCreate {
-          Button {
-            Icon(.add)
-            Text(String(localized: "liveRooms.list.create", defaultValue: "Create"))
-          }
-          .size(.sm)
-          .onPress { onCreate() }
-        }
-      },
-    )
+    .toolbar {
+      if let onCreate {
+        Button(Icon(.add), Text(String(localized: "liveRooms.list.create", defaultValue: "Create")))
+        .onPress { onCreate() }
+      }
+    }
     .inPage()
 }
 

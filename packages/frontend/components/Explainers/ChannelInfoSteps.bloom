@@ -18,44 +18,48 @@ public struct ChannelInfoSteps: View {
 
   public var body: some View {
     let keys = CHANNEL_INFO_STEPS[step]
-    VStack(spacing: .none) {
-      VStack(spacing: .lg) {
-        VStack { Icon(.megaphone).size("40").foregroundStyle(.primary) }
-        .frame(width: "80", height: "80")
-        .background("primary/10")
-        .corner(.full)
-        .align(.center)
-        .justify(.center)
-        Text(String(localized: keys.0)).font(.xl).leading("28px").weight(.bold).textAlign(.center)
-        Text(String(localized: keys.1)).font("16").leading("24px").foregroundStyle(.muted).textAlign(.center)
-      }
+    let page = VStack(spacing: .lg) {
+      VStack { Icon(.megaphone).size("40").foregroundStyle(.primary) }
+      .frame(width: "80", height: "80")
+      .background("primary/10")
+      .corner(.full)
       .align(.center)
-      .padding(.vertical, .lg)
-      ExplainerDots(count: CHANNEL_INFO_STEPS.count, step: step)
-      HStack(alignment: .center, spacing: .md) {
-        Button(
-          step == 0 ? String(localized: "channels.explainer.cancel", defaultValue: "Cancel") : String(
-            localized: "channels.explainer.back",
-            defaultValue: "Back",
-          ),
-        )
-        .style(.plain)
-        .tint(.neutral)
-        .size(.large)
-        .grow()
-        .onPress { onSecondary() }
-        Button(
-          step == CHANNEL_INFO_STEPS.count - 1 ? String(localized: "channels.explainer.done", defaultValue: "Got it") : String(
-            localized: "channels.explainer.next",
-            defaultValue: "Next",
-          ),
-        )
-        .style(.solid)
-        .tint(.accent)
-        .size(.large)
-        .grow()
-        .onPress { onPrimary() }
-      }
+      .justify(.center)
+      ExplainerHeading(key: keys.0)
+      Text(String(localized: keys.1)).font("16").leading("24px").foregroundStyle(.muted).textAlign(.center)
     }
+    .align(.center)
+    .padding(.vertical, .lg)
+    .frame(width: .full)
+    page.bottomToolbar(
+      VStack(spacing: .none) {
+        ExplainerDots(count: CHANNEL_INFO_STEPS.count, step: step)
+        HStack(alignment: .center, spacing: .md) {
+          Button(
+            step == 0 ? String(localized: "channels.explainer.cancel", defaultValue: "Cancel") : String(
+              localized: "channels.explainer.back",
+              defaultValue: "Back",
+            ),
+          )
+          .style(.plain)
+          .tint(.neutral)
+          .size(.large)
+          .grow()
+          .onPress { onSecondary() }
+          Button(
+            step == CHANNEL_INFO_STEPS.count - 1 ? String(localized: "channels.explainer.done", defaultValue: "Got it") : String(
+              localized: "channels.explainer.next",
+              defaultValue: "Next",
+            ),
+          )
+          .style(.solid)
+          .tint(.accent)
+          .size(.large)
+          .grow()
+          .onPress { onPrimary() }
+        }
+      },
+      { foot: "bleed" },
+    )
   }
 }

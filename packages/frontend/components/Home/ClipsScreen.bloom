@@ -9,7 +9,7 @@
 // The toolbar lays over the reel (`headerPlacement="overlay"`), the reel's progress runs along its foot (the scrubber's track and
 // fill), and the reel in front is published (`ActiveVideoState`) for the suggestions beside it (`VideoSuggestions`).
 //
-// A reel's Reply opens its replies (`ClipReplies`): a sheet over the reel on a phone, the context panel beside it on a wide window.
+// A reel's Reply opens its replies (`ClipReplies`): under the reel when there is room, in a sheet on a phone.
 //
 // The author's row has Oxy's compact follow button beside it until the reader follows them; the row opens their Clips.
 //
@@ -115,6 +115,8 @@ public func clipsEmptyCopy(_ feed: ClipsFeed, failed: Bool) -> ClipsEmptyCopy {
 struct ClipReel: Identifiable, Equatable {
   let id: String
   let post: HydratedPost
+  /// The same address for the system share and Copy link, including a specific video when requested.
+  let link: String
   /// What plays: the adaptive stream when there is one, else the original file.
   let url: String
   var poster: String? = none
@@ -139,7 +141,7 @@ struct ClipReel: Identifiable, Equatable {
   var captions: [VideoCaption] = []
 
   static func == (a: Self, b: Self) -> Bool {
-    a.id == b.id && a.url == b.url && a.captions == b.captions && a.likes == b.likes && a.replies == b.replies && a.reposts == b.reposts &&
+    a.id == b.id && a.link == b.link && a.url == b.url && a.captions == b.captions && a.likes == b.likes && a.replies == b.replies && a.reposts == b.reposts &&
       a.isLiked == b.isLiked && a.isReposted == b.isReposted && a.isSaved == b.isSaved && a.concealed == b.concealed
   }
 }
@@ -223,6 +225,7 @@ func clipReel(_ post: HydratedPost, mediaIndex: Int? = none) -> ClipReel? {
   return ClipReel(
     id: post.id,
     post: post,
+    link: "\(mentionWebBase)\(clipAddress(post.id, index: chosen == none ? none : mediaIndex))",
     url: url,
     poster: video.posterUrl ?? video.thumbUrl ?? oxyImageURL(video.id, variant: "poster"),
     wide: ratio > 0 ? ratio > 1 : video.orientation == .landscape,
@@ -279,9 +282,8 @@ public struct ClipsScreen: View {
   @State private var targetRead: String? = none
   /// What the reader saw of the reel (`useReelImpressions`), one session per feed and reader.
   @State private var seen = ImpressionSession()
-  /// The open replies (`ClipReplies`), the sheet's on a phone and the context panel's on a wide window.
-  private let replies = ClipRepliesState.shared
-  private let viewport = Viewport.shared
+  /// Belongs to this pager, including when two Clips columns are open in Deck.
+  @State private var replies = ClipRepliesState()
   /// The reels the reader said "Show less like this" about: gone from this screen.
   @State private var dismissed: [String: Bool] = [:]
   /// The server offers "Show less like this" to this reader.
@@ -448,7 +450,11 @@ public struct ClipsScreen: View {
               onReveal: { revealed = revealed.setting(reel.id, true) },
               onProfile: { onProfile(reel.post.user) },
               onReplies: { replies.open(reel.post) },
-              onSend: { postSend(reel.post) { if let url = URL(string: postAlloShareLink(reel.id)) { openURL(url) } } },
+              onSend: {
+                postSend(reel.post, link: reel.link) {
+                  if let url = URL(string: postAlloShareLink(reel.id, link: reel.link)) { openURL(url) }
+                }
+              },
               menu: ClipMenu(feedDescriptor: feed.rawValue, lessLikeThis: lessLikeThis),
               onPrevious: { step(from: reel.id, by: -1) },
               onNext: { step(from: reel.id, by: 1) },
@@ -522,9 +528,9 @@ public struct ClipsScreen: View {
         await model.more(read())
       }
     }
-    // A reel's replies over it on a phone; a wide window draws them in the context panel (`ClipsContextPanel`).
+    // Bloom presents these below the clip or in a sheet. The suggestions stay in their own panel.
     .sheet(
-      replies.post != none && !viewport.wide,
+      replies.post != none,
       {
         BottomSheet {
           if let post = replies.post { ClipReplies(post: post, onOpen: onOpen, onLink: { path in push(href: path) }) }
@@ -534,9 +540,9 @@ public struct ClipsScreen: View {
         .scrollable(false)
         .label(String(localized: "videos.replies", defaultValue: "Replies"))
       },
-      { onDismiss: { replies.close() } },
+      { related: true, onDismiss: { replies.close() } },
     )
-    // The reel in front, for the suggestions beside it (`usePublishVideoSuggestions`), and for the replies open beside it, which follow it;
+    // The reel in front, for the suggestions beside it (`usePublishVideoSuggestions`), and for the replies below it, which follow it;
     // taken away when the screen goes.
     .task(id: front(list) ?? "") {
       if let id = front(list) {
@@ -833,7 +839,7 @@ struct ClipOverlay: View {
           Action(.bookmark, String(localized: "videos.save", defaultValue: "Save"))
           .active(engagement.state(reel.id, "saved", shown: reel.isSaved))
           .onPress { postToggleSave(post, source: source) }
-          Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { postShare(post) }
+          Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { postShare(post, link: reel.link) }
           // A reel with captions: its words over the picture on or off, for every reel.
           if !reel.captions.isEmpty {
             Action(.closedCaptioning, String(localized: "watch.player.captions", defaultValue: "Captions"))
@@ -855,7 +861,7 @@ struct ClipOverlay: View {
             .tint(.neutral)
             .size(.large)
             .label(String(localized: "videos.more", defaultValue: "More")),
-            link: "\(mentionWebBase)\(clipAddress(post.id))",
+            link: reel.link,
             lessLikeThisAvailable: menu.lessLikeThis,
           ),
         )

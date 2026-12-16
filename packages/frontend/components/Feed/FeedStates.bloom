@@ -177,6 +177,8 @@ public struct FeedEmptyState: View {
   let failure: FeedFailureKind?
   var type: FeedType? = none
   var isThread: Bool = false
+  /// When an empty thread cannot take new replies, don't invite the reader to write one.
+  var repliesOff: Bool = false
   /// An imported post's replies at their origin (`OriginReplies.status`): while they are being copied or could not be, the thread
   /// says so instead of "No replies yet", whose count says otherwise.
   var origin: String? = none
@@ -230,7 +232,9 @@ public struct FeedEmptyState: View {
         .action(retryButton())
     } else {
       let copy = feedEmptyCopy(type, isThread: isThread)
-      EmptyState(copy.title).illustration(feedEmptyIllustration(type)).description(copy.subtitle)
+      EmptyState(copy.title)
+        .illustration(feedEmptyIllustration(type))
+        .description(repliesOff ? String(localized: "post.restrictions.repliesOff", defaultValue: "Replies are off") : copy.subtitle)
     }
   }
 }

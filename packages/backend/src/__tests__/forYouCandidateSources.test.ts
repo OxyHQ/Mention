@@ -37,6 +37,7 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { inArray } from 'drizzle-orm';
+import * as deadlines from '../utils/withStatementTimeout';
 import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 
 import { closePostgres, connectPostgres, type Database } from '../db/postgres';
@@ -606,6 +607,65 @@ describe('bounds and exclusions', () => {
     // `warm` is NEWER than `hot`, so a chronological fallback would invert this.
     expect(mine.indexOf(hot.id)).toBeLessThan(mine.indexOf(warm.id));
     expect(mine).not.toContain(reply.id);
+  });
+
+  it('ranks eligible recent roots after a localized timeout and backs off only that window', async () => {
+    const older = await create({ createdAt: at(-2000) });
+    const newer = await create({ createdAt: at(-1000) });
+    const seen = await create();
+    const hidden = await create({ visibility: PostVisibility.FOLLOWERS_ONLY });
+    const reply = await create({ parentPostId: older.id });
+    const future = await create({ createdAt: at(3000) });
+    const sensitive = await create();
+    const foreign = await create();
+    await db
+      .update(posts)
+      .set({ classificationLanguages: ['de'], statsLikesCount: 9000 })
+      .where(
+        inArray(posts.id, [
+          older.id,
+          newer.id,
+          seen.id,
+          hidden.id,
+          reply.id,
+          future.id,
+          sensitive.id,
+        ]),
+      );
+    await db
+      .update(posts)
+      .set({ classificationLanguages: ['en'], statsLikesCount: 10000 })
+      .where(inArray(posts.id, [foreign.id]));
+    await db
+      .update(posts)
+      .set({ metadataIsSensitive: true })
+      .where(inArray(posts.id, [sensitive.id]));
+    await db
+      .update(posts)
+      .set({ statsLikesCount: 10000 })
+      .where(inArray(posts.id, [older.id]));
+    const timeout = vi
+      .spyOn(deadlines, 'withStatementTimeout')
+      .mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: '57014' }));
+    try {
+      const params = {
+        viewerLanguages: ['de'],
+        rankingAsOf: HORIZON,
+        candidateLimit: 12,
+        seenPostIds: [seen.id],
+      };
+      expect(suiteIdsOf(await gatherTrendingLane(params))).toEqual([older.id, newer.id]);
+      expect(
+        suiteIdsOf(await gatherTrendingLane({ ...params, seenPostIds: [older.id, seen.id] })),
+      ).toEqual([newer.id]);
+      expect(timeout).toHaveBeenCalledTimes(1);
+      timeout.mockRejectedValueOnce(new Error('connection failed'));
+      await expect(gatherTrendingLane({ ...params, viewerLanguages: ['es'] })).rejects.toThrow(
+        'connection failed',
+      );
+    } finally {
+      timeout.mockRestore();
+    }
   });
 
   it('survives an affinity service that throws, keeping every other lane', async () => {
