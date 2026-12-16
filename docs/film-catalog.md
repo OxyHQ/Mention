@@ -130,12 +130,13 @@ credit, the page it comes from and its license), written by the seed from the fi
 in the menu, under its source's license) follow only for a film whose license allows derivatives,
 never a NoDerivatives film; audio is never transcribed. Official tracks: Wikimedia Commons TimedText pages and a
 publisher's own SRT are fetched and converted (a cue giving a person's email address is left out), a
-producer's tracks may be kept with the code (`services/watch/subtitles/`). A NoDerivatives film takes
+producer's tracks may be kept with the code (`services/watch/subtitles/`, a JSON of WebVTT by language per film, for
+captions that exist only on a YouTube or PeerTube upload or in a repository). A NoDerivatives film takes
 only tracks its rights holders publish. Mention serves each at
 `https://mention.org/watch/<slug>/subtitles/<lang>.vtt` (`text/vtt`, same origin as the player), and
 the app hands them to Bloom's player (`Video.captions`: the CC button and the Captions menu). The
 catalog's reads leave the tracks' text out. Beside the player each source is credited once with its
-languages and a link: a Commons file's page ("Wikimedia Commons contributors, CC BY-SA"), the
+languages and a link: a Commons file's page ("Wikimedia Commons contributors, CC BY-SA 4.0"), the
 publisher's page, the producer's upload.
 
 Pendatang: en, ms, zh-Hans, zh-Hant, it, yue from Commons; es, ta, id, ja from Kuman Pictures'
@@ -165,7 +166,7 @@ Dreceres (0–118.3 s) and Cosmos Laundromat (0–17.3 s) have one; the other fi
 ## Licences
 
 A film states its `licenseId` (`services/watch/filmLicense.ts`: `CC-BY-4.0`, `CC-BY-3.0`,
-`CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `CC-BY-NC-ND-3.0`, `CC-BY-ND-2.0`, `CC0-1.0`, `PDM`, `custom`); the block's `license_name`,
+`CC-BY-SA-3.0`, `CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `CC-BY-NC-ND-3.0`, `CC-BY-ND-2.0`, `CC0-1.0`, `PDM`, `custom`); the block's `license_name`,
 `license_url`, `allows_commercial`, `allows_derivatives` and `share_alike` come from that one table,
 with `source_url`, `attribution_text`, `rights_holder` and `age_rating`. A written permission
 (`permission_doc_url`, `permission_scope`: `ads`, `paid`, `derivatives`) is set on the row itself,
@@ -273,7 +274,10 @@ and its credit on its page:
   Blender Foundation", and no other Blender logo. Frames and previews still avoid title and credit cards.
 - **Cut out by Mention** (`adapted`, only under a license that allows it): Dominion and Lucent from Farm
   Transparency Project's official poster and artwork, Calafou from its own title card, The Color of Space
-  from NASA+'s key art, each keyed to a transparent ink of its own colour.
+  from NASA+'s key art, each keyed to a transparent ink of its own colour. The Europa Concept, Planetary
+  Defenders: This Is Not an Exercise, Koji, TAG TEAM and 096 – SCP Short Film likewise from their own title
+  cards (a NASA logo never carries the NASA insignia). Apollo 13: Home Safe, X-59 and KDE: The Documentary
+  show no clean title card of their own, so they have no logo and their cover shows its art alone.
 
 A logo Mention ships is a PNG of `packages/backend/assets/film-logos/` (the build copies it into `dist/assets/`) named by the definition
 (`titleLogo('<file>', …)`, `asset`); the seed stores it in @mention's Oxy Files on the operator's request

@@ -37,6 +37,7 @@ import { CATALOG_FILMS } from '../../../services/watch/catalogFilms';
 import { canMonetize, FILM_LICENSES, mayPublishFilm } from '../../../services/watch/filmLicense';
 import { srtToVtt } from '../../../services/watch/filmSubtitles';
 import { attachHistoryPosts } from '../../../services/watch/watchHistory';
+import { PRODUCER_TRACKS, TRANSLATED_TRACKS } from '../../../scripts/seedCatalogFilms';
 
 function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
   return {
@@ -588,6 +589,21 @@ describe("a film's subtitles", () => {
     expect(srtToVtt('\uFEFF1\r\n00:00:01,166 --> 00:00:03,875\r\nHello\r\n')).toBe(
       'WEBVTT\n\n1\n00:00:01.166 --> 00:00:03.875\nHello\n',
     );
+  });
+});
+
+describe("a film's kept subtitle tracks", () => {
+  it('exist as WebVTT for every producer track and translation a definition names', () => {
+    for (const film of CATALOG_FILMS) {
+      for (const track of film.subtitles ?? []) {
+        if (track.source !== 'producer' && track.source !== 'translation') continue;
+        const stored = track.source === 'translation' ? TRANSLATED_TRACKS : PRODUCER_TRACKS;
+        expect(
+          stored[film.slug]?.[track.language]?.startsWith('WEBVTT'),
+          `${film.slug} ${track.language}`,
+        ).toBe(true);
+      }
+    }
   });
 });
 
