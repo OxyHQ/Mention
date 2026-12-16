@@ -8,7 +8,8 @@
 // is below zero is the only one that reads `false`. The server enforces it too: this only keeps the app from offering what it refuses.
 //
 // The same read lists the extras the account's Ethos locks (links, a first message to a stranger, creating a community) with their
-// minimum and any raised one: `restriction(for:)` answers what `EthosNotice` explains, so a form can say so before it is filled in.
+// minimum and any raised one: `ethosLockedFeatures(features, appealUrl: featuresAppealUrl)` answers what `EthosNotice` explains, so a form can
+// say so before it is filled in.
 
 import Core
 import Ethos
@@ -19,24 +20,23 @@ public struct EthosPostingAnswer: Equatable {
   public var canPost: Bool = true
   /// Where to appeal, when posting is closed.
   public var appealUrl: String? = none
-  /// The extras the account's Ethos locks now, each with the appeal.
-  public var locked: [EthosRestriction] = []
+  /// The standing's list of extras and the appeal it names, as the server wrote them: read into restrictions (`ethosLockedFeatures`) only by
+  /// the screen that explains one, so no first load carries that reading.
+  public var features: JSONValue? = none
+  public var featuresAppealUrl: String? = none
 }
 
 /// `GET /ethos/standing`: the reader's own standing.
 public func ethosStandingRequest() -> (HTTPMethod, String) { (HTTPMethod.get, "/ethos/standing") }
 
-/// The answer: `canPost` is `false` only when the server says so AND its scoring is on (`scoringEnabled` is not `false`), and an
-/// extra is locked only when the server lists it `locked`; anything else, a missing field included, is the open answer. The body is the
-/// object itself or the API's `{ data }`.
+/// The answer: `canPost` is `false` only when the server says so AND its scoring is on (`scoringEnabled` is not `false`); anything else, a
+/// missing field included, is the open answer. The body is the object itself or the API's `{ data }`.
 public func ethosPostingAnswer(_ body: JSONValue?) -> EthosPostingAnswer {
   let document = body?["data"]?.object != none ? body?["data"] : body
   if document?["scoringEnabled"]?.bool == false { return EthosPostingAnswer() }
   let appeal = document?["appealUrl"]?.string
   let closed = document?["canPost"]?.bool == false
-  let locked = ethosLockedFeatures(document?["features"], appealUrl: appeal)
-  if !closed && locked.isEmpty { return EthosPostingAnswer() }
-  return EthosPostingAnswer(canPost: !closed, appealUrl: closed ? appeal : none, locked: locked)
+  return EthosPostingAnswer(canPost: !closed, appealUrl: closed ? appeal : none, features: document?["features"], featuresAppealUrl: appeal)
 }
 
 @MainActor
@@ -52,19 +52,15 @@ public final class EthosStanding {
   public private(set) var canPost: Bool = true
   /// Where the reader appeals, while posting is closed.
   public private(set) var appealUrl: String? = none
-  /// The extras the reader's Ethos locks now.
-  public private(set) var locked: [EthosRestriction] = []
+  /// The standing's extras as the server listed them (`ethosLockedFeatures` reads which are locked) and the appeal it named.
+  public private(set) var features: JSONValue? = none
+  public private(set) var featuresAppealUrl: String? = none
 
   public init() {}
 
   /// What keeps the reader from posting, for `EthosNotice`; none while they may.
   public var postingRestriction: EthosRestriction? {
     canPost ? none : EthosRestriction(appealUrl: appealUrl)
-  }
-
-  /// What keeps the reader from `feature`, for `EthosNotice`; none while it is open to them.
-  public func restriction(for feature: EthosFeature) -> EthosRestriction? {
-    locked.first(where: { $0.feature == feature })
   }
 
   @ObservationIgnored private var reading: Bool = false
@@ -99,6 +95,7 @@ public final class EthosStanding {
   func apply(_ answer: EthosPostingAnswer) {
     canPost = answer.canPost
     appealUrl = answer.appealUrl
-    locked = answer.locked
+    features = answer.features
+    featuresAppealUrl = answer.featuresAppealUrl
   }
 }
