@@ -369,5 +369,6 @@ next plan (old → new) and undone by the next apply that takes its group, so ma
 
 For films already written, the GitHub workflow `run-catalog-films-seed.yml` runs it in production
 (`mode=dry_run` plans; `mode=apply` with `confirm_write=SEED CATALOG FILMS`; optional `slug`; optional
-`only`, the field groups comma-separated, checked against the list above). It names no operator, so it
-is not the way to add a new film.
+`only`, the field groups comma-separated, checked against the list above). To add a new film, name the
+person who operates `@mention` in `operator_oxy_user_id` (passed as `--operator-oxy-user-id`); Oxy refuses the
+upload without one.
