@@ -2981,6 +2981,11 @@ describe('webShell document parts for the Bloom Worker', () => {
       ['/explore?hl=es', undefined, 'es'],
       ['/explore?hl=ca', undefined, 'ca'],
       ['/explore?hl=en', undefined, 'en'],
+      ['/explore?hl=fr', undefined, 'fr'],
+      ['/@oxy?hl=de', undefined, 'de'],
+      ['/explore?hl=ja', undefined, 'ja'],
+      ['/explore?hl=ar', undefined, 'ar'],
+      ['/explore?hl=pt-BR', undefined, 'pt'],
       ['/explore?hl=xx', undefined, undefined],
       ['/explore', undefined, undefined],
       // The homepage's own variant is written in the language it is asked for: its content and its interface are both that.
