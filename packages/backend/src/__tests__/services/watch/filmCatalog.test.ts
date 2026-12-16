@@ -37,6 +37,7 @@ import { CATALOG_FILMS } from '../../../services/watch/catalogFilms';
 import { canMonetize, FILM_LICENSES, mayPublishFilm } from '../../../services/watch/filmLicense';
 import { srtToVtt, subtitleToVtt } from '../../../services/watch/filmSubtitles';
 import { attachHistoryPosts } from '../../../services/watch/watchHistory';
+import { PRODUCER_TRACKS, TRANSLATED_TRACKS } from '../../../scripts/seedCatalogFilms';
 
 function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
   return {
@@ -635,6 +636,21 @@ describe('the catalog definitions', () => {
       expect(film.poster.at, film.slug).toBeLessThan(length);
       if (film.trailer)
         expect(film.trailer.at + film.trailer.seconds, film.slug).toBeLessThan(length);
+    }
+  });
+});
+
+describe("a film's kept subtitle tracks", () => {
+  it('exist as WebVTT for every producer track and translation a definition names', () => {
+    for (const film of CATALOG_FILMS) {
+      for (const track of film.subtitles ?? []) {
+        if (track.source !== 'producer' && track.source !== 'translation') continue;
+        const stored = track.source === 'translation' ? TRANSLATED_TRACKS : PRODUCER_TRACKS;
+        expect(
+          stored[film.slug]?.[track.language]?.startsWith('WEBVTT'),
+          `${film.slug} ${track.language}`,
+        ).toBe(true);
+      }
     }
   });
 });
