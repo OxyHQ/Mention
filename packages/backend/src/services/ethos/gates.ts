@@ -132,6 +132,7 @@ export async function assertFeatureAllowed(
   if (!ethosBinds(standing) || standing.features[feature]) return;
   if (exempt && (await exempt())) return;
   const notice = featureNotice(standing, feature);
+  const appealUrl = appealUrlOf(standing);
   throw new EthosRestrictionError(
     ETHOS_FEATURE_LOCKED,
     `${FEATURE_LABELS[feature]} isn't available at your account's current Ethos.`,
@@ -140,7 +141,7 @@ export async function assertFeatureAllowed(
       ...(notice.requiredEthos !== undefined ? { requiredEthos: notice.requiredEthos } : {}),
       ...(notice.pending ? { pending: notice.pending } : {}),
       // Where a locked account disputes it, as Oxy gives it: the app offers it beside the reason.
-      appealUrl: appealUrlOf(standing),
+      ...(appealUrl ? { appealUrl } : {}),
     },
   );
 }
