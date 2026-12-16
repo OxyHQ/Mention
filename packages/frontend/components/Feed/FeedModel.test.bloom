@@ -124,6 +124,101 @@ test("an empty page followed by one with posts stops advancing") {
   #expect(rowIds(model) == ["a"])
 }
 
+test("a short page under rows read before is read past, and a full page is not") {
+  let model = FeedModel(feedType: FeedType.forYou, pageSize: 3, pagesPastFirst: { true })
+  var asked: [String] = []
+  let read: FeedPageRead = { cursor in
+    asked.append(cursor ?? "first")
+    switch cursor {
+    case none: return testPage(["a", "b", "c"], next: "c1")
+    case "c1": return testPage(["d"], next: "c2")
+    case "c2": return testPage(["e", "f"], next: "c3")
+    case "c3": return testPage(["g", "h", "i"], next: "c4")
+    default: return testPage(["j"], next: none)
+    }
+  }
+  await model.reload(read)
+  // A full first page is where the reader starts: nothing more is read for them.
+  #expect(asked == ["first"])
+  // The next page comes back short and so does the one after; a full page ends the reading on.
+  await model.more(read)
+  #expect(asked == ["first", "c1", "c2", "c3"])
+  #expect(rowIds(model) == ["a", "b", "c", "d", "e", "f", "g", "h", "i"])
+  #expect(model.hasMore)
+}
+
+test("short pages are read past a bounded number of times and the feed stays at its end of the list") {
+  let model = FeedModel(feedType: FeedType.forYou, pageSize: 5, pagesPastFirst: { true })
+  var reads = 0
+  await model.reload({ _ in
+    reads += 1
+    // Every page holds one post and the feed goes on.
+    return testPage(["p\(reads)"], next: "c\(reads)")
+  })
+  #expect(reads == 1 + FEED_MAX_EMPTY_PAGE_ADVANCES)
+  #expect(model.rows.count == 1 + FEED_MAX_EMPTY_PAGE_ADVANCES)
+  #expect(model.hasMore)
+  #expect(model.failure == none)
+}
+
+test("an empty page under rows read before is read past too") {
+  let model = FeedModel(feedType: FeedType.forYou, pageSize: 3, pagesPastFirst: { true })
+  var asked: [String] = []
+  let read: FeedPageRead = { cursor in
+    asked.append(cursor ?? "first")
+    switch cursor {
+    case none: return testPage(["a", "b", "c"], next: "c1")
+    case "c1": return FeedPageContent(next: "c2")
+    default: return testPage(["d", "e", "f"], next: none)
+    }
+  }
+  await model.reload(read)
+  await model.more(read)
+  #expect(asked == ["first", "c1", "c2"])
+  #expect(rowIds(model) == ["a", "b", "c", "d", "e", "f"])
+  #expect(!model.hasMore)
+}
+
+test("a full page of posts already held is read past, a bounded number of times") {
+  let model = FeedModel(feedType: FeedType.forYou, pageSize: 2, pagesPastFirst: { true })
+  var reads = 0
+  let read: FeedPageRead = { _ in
+    reads += 1
+    // Every page is the same two posts and the feed goes on.
+    return testPage(["a", "b"], next: "c\(reads)")
+  }
+  await model.reload(read)
+  // The first page is full and new: nothing more is read for the reader.
+  #expect(reads == 1)
+  await model.more(read)
+  // The next page adds nothing, and so does each one read past it, up to the bound.
+  #expect(reads == 2 + FEED_MAX_EMPTY_PAGE_ADVANCES)
+  #expect(rowIds(model) == ["a", "b"])
+  #expect(model.hasMore)
+  #expect(model.failure == none)
+}
+
+test("a short last page ends the reading on: there is nothing more to ask for") {
+  let model = FeedModel(feedType: FeedType.forYou, pageSize: 3, pagesPastFirst: { true })
+  var asked: [String] = []
+  await model.reload({ cursor in
+    asked.append(cursor ?? "first")
+    return testPage(["a"], next: none)
+  })
+  #expect(asked == ["first"])
+  #expect(!model.hasMore)
+}
+
+test("a feed that does not say its page size is read past only while empty") {
+  let model = FeedModel(feedType: FeedType.forYou, pagesPastFirst: { true })
+  var asked: [String] = []
+  await model.reload({ cursor in
+    asked.append(cursor ?? "first")
+    return testPage(["a"], next: "c1")
+  })
+  #expect(asked == ["first"])
+}
+
 test("signed out, the first page is the whole feed: no next page is read, whatever the page said") {
   let model = FeedModel(feedType: FeedType.forYou, pagesPastFirst: { false })
   var asked: [String] = []

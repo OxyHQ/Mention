@@ -137,6 +137,10 @@ public final class FeedModel {
   public private(set) var failure: FeedFailureKind? = none
   /// The posts as loaded, for what reads them (the new-posts check).
   public private(set) var content: FeedPageContent = FeedPageContent()
+  /// How many posts the last page that landed brought (its slices, or its posts when it has none), before the merge.
+  public private(set) var landed: Int = 0
+  /// How many posts the last page that landed added to the ones held: what the merge kept of it.
+  public private(set) var added: Int = 0
   /// Moves each time pages land: what keeps a copy of them (`FeedPages`) follows it.
   public private(set) var revision: Int = 0
   /// When the head of the feed was last read (its first page landed, or a new-posts check read it), in milliseconds since 1970; 0 before.
@@ -172,6 +176,8 @@ public final class FeedModel {
   /// Whether the next page may be read, asked each time it would be (`readsPastFirstPage`: signed in). Signed out the first page is the
   /// whole feed, so no next page is ever asked for, whatever a page says.
   private let pagesPastFirst: () async -> Bool
+  /// How many posts a page of this feed asks for; 0 when not said (`feedPageIsThin`).
+  private let pageSize: Int
 
   public init(
     feedType: FeedType? = none,
@@ -180,8 +186,10 @@ public final class FeedModel {
     leadingPostId: String? = none,
     feedKey: String = "",
     pending: PendingPosts? = none,
+    pageSize: Int = 0,
     pagesPastFirst: () async -> Bool = { readsPastFirstPage() },
   ) {
+    self.pageSize = pageSize
     self.pagesPastFirst = pagesPastFirst
     self.feedType = feedType
     self.currentUserId = currentUserId
@@ -231,7 +239,10 @@ public final class FeedModel {
   }
 
   private func land(_ page: FeedPageContent, replacing: Bool) {
+    landed = page.slices.isEmpty ? page.items.count : page.slices.count
+    let before = replacing ? 0 : (content.slices.isEmpty ? content.items.count : content.slices.count)
     content = feedMergeContent(replacing ? FeedPageContent() : content, page)
+    added = (content.slices.isEmpty ? content.items.count : content.slices.count) - before
     if replacing {
       visited = Set()
       headReadAt = Date.now.millisecondsSince1970
@@ -310,11 +321,11 @@ public final class FeedModel {
     return true
   }
 
-  /// Reads on past pages that hold nothing to show, a bounded number of times.
+  /// Reads on past pages that hold nothing to show, or fewer than a page, a bounded number of times.
   private func advancePastEmpty(_ read: FeedPageRead, _ mine: Int) async {
     var advances = 0
-    while mine == epoch && feedShouldAdvancePastEmpty(
-      empty: pageRows.isEmpty,
+    while mine == epoch && feedShouldAdvancePastThin(
+      thin: feedPageIsThin(rows: pageRows.count, landed: landed, added: added, pageSize: pageSize),
       hasMore: hasMore,
       loading: loading,
       failed: failure != none,

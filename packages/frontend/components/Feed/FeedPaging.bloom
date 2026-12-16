@@ -31,22 +31,32 @@ public func feedCanAutoLoad(hasMore: Bool, loading: Bool, loadsOnRequest: Bool, 
   signedIn && !loadsOnRequest && hasMore && !loading
 }
 
-/// Pages read on the reader's behalf before an empty list is left as it is
+/// How many posts a page of a feed asks for (the feed's `limit`): `descriptorFeedPage`'s, which every list of `Feed` reads with.
+public let FEED_PAGE_SIZE = 20
+
+/// Pages read on the reader's behalf before a thin page is left as it is
 /// (`MAX_EMPTY_PAGE_ADVANCES`).
 public let FEED_MAX_EMPTY_PAGE_ADVANCES = 4
 
-/// Whether to read on past a page that held nothing to show (`useAdvancePastEmptyPages`): a page can
-/// arrive empty while its feed continues (the server withholds what this viewer may not be served
-/// after it has taken the page), and a list with no rows has no end for the reader to reach, so
-/// nothing would ever ask for the next one. Bounded by `FEED_MAX_EMPTY_PAGE_ADVANCES`.
-public func feedShouldAdvancePastEmpty(
-  empty: Bool,
+/// Whether a page that landed is thin (`feedPageIsThin`): the list holds no rows at all, the page brought nothing the list did not
+/// already hold (`added`), or it brought fewer posts than a page asks for (`landed`). `pageSize` 0 is a feed that does not say how many
+/// it asks for, where the page size is not judged.
+public func feedPageIsThin(rows: Int, landed: Int, added: Int, pageSize: Int) -> Bool {
+  rows == 0 || added <= 0 || (pageSize > 0 && landed < pageSize)
+}
+
+/// Whether to read on past a thin page (`useAdvancePastEmptyPages`): a page can arrive short, or empty, while its feed continues (the
+/// server withholds what this viewer may not be served after it has taken the page). The end of the list asks for the next page only
+/// when the reader reaches it, and a page that adds little or nothing leaves the list where it was, so nothing would ask again.
+/// Bounded by `FEED_MAX_EMPTY_PAGE_ADVANCES`.
+public func feedShouldAdvancePastThin(
+  thin: Bool,
   hasMore: Bool,
   loading: Bool,
   failed: Bool,
   advances: Int,
 ) -> Bool {
-  empty && hasMore && !loading && !failed && advances < FEED_MAX_EMPTY_PAGE_ADVANCES
+  thin && hasMore && !loading && !failed && advances < FEED_MAX_EMPTY_PAGE_ADVANCES
 }
 
 // MARK: Failure

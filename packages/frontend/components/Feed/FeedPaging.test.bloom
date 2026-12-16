@@ -26,14 +26,27 @@ test("signed out, the end of a list never asks for a next page, whatever the pag
   #expect(!feedCanAutoLoad(hasMore: false, loading: false, loadsOnRequest: false, signedIn: false))
 }
 
-test("an empty page is read past a bounded number of times") {
-  #expect(feedShouldAdvancePastEmpty(empty: true, hasMore: true, loading: false, failed: false, advances: 0))
-  #expect(feedShouldAdvancePastEmpty(empty: true, hasMore: true, loading: false, failed: false, advances: 3))
-  #expect(!feedShouldAdvancePastEmpty(empty: true, hasMore: true, loading: false, failed: false, advances: 4))
-  #expect(!feedShouldAdvancePastEmpty(empty: false, hasMore: true, loading: false, failed: false, advances: 0))
-  #expect(!feedShouldAdvancePastEmpty(empty: true, hasMore: false, loading: false, failed: false, advances: 0))
-  #expect(!feedShouldAdvancePastEmpty(empty: true, hasMore: true, loading: true, failed: false, advances: 0))
-  #expect(!feedShouldAdvancePastEmpty(empty: true, hasMore: true, loading: false, failed: true, advances: 0))
+test("a thin page is read past a bounded number of times") {
+  #expect(feedShouldAdvancePastThin(thin: true, hasMore: true, loading: false, failed: false, advances: 0))
+  #expect(feedShouldAdvancePastThin(thin: true, hasMore: true, loading: false, failed: false, advances: 3))
+  #expect(!feedShouldAdvancePastThin(thin: true, hasMore: true, loading: false, failed: false, advances: 4))
+  #expect(!feedShouldAdvancePastThin(thin: false, hasMore: true, loading: false, failed: false, advances: 0))
+  #expect(!feedShouldAdvancePastThin(thin: true, hasMore: false, loading: false, failed: false, advances: 0))
+  #expect(!feedShouldAdvancePastThin(thin: true, hasMore: true, loading: true, failed: false, advances: 0))
+  #expect(!feedShouldAdvancePastThin(thin: true, hasMore: true, loading: false, failed: true, advances: 0))
+}
+
+test("a page is thin when the list is empty, the page added nothing or it brought fewer posts than it asked for") {
+  #expect(feedPageIsThin(rows: 0, landed: 0, added: 0, pageSize: FEED_PAGE_SIZE))
+  #expect(feedPageIsThin(rows: 0, landed: 0, added: 0, pageSize: 0))
+  #expect(feedPageIsThin(rows: 30, landed: 0, added: 0, pageSize: FEED_PAGE_SIZE))
+  #expect(feedPageIsThin(rows: 30, landed: FEED_PAGE_SIZE - 1, added: FEED_PAGE_SIZE - 1, pageSize: FEED_PAGE_SIZE))
+  // A full page of posts the list already held adds nothing.
+  #expect(feedPageIsThin(rows: 30, landed: FEED_PAGE_SIZE, added: 0, pageSize: FEED_PAGE_SIZE))
+  #expect(!feedPageIsThin(rows: 30, landed: FEED_PAGE_SIZE, added: FEED_PAGE_SIZE, pageSize: FEED_PAGE_SIZE))
+  // A feed that does not say how many it asks for is not judged by the page's size.
+  #expect(!feedPageIsThin(rows: 30, landed: 1, added: 1, pageSize: 0))
+  #expect(feedPageIsThin(rows: 30, landed: 1, added: 0, pageSize: 0))
 }
 
 test("the retry backoff doubles from 500 ms and the jitter adds up to 250") {
