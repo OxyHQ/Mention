@@ -8,7 +8,6 @@ import ActionMenu
 import Activity
 import CommunityNotes
 import Core
-import Ethos
 import EthosNotices
 import Explainers
 import Follows
@@ -39,7 +38,7 @@ import lazy { MentionChatRequestsReader } from "AlloChats"
 import lazy { MentionAliaHost } from "MentionAlia"
 import lazy { CommunityNoteSheet } from "CommunityNotes"
 import lazy { AccountExplainerContent } from "Explainers"
-import lazy { EthosNoticeSheetHost } from "EthosNotices"
+import lazy { EthosNoticeHost } from "EthosNotices"
 import lazy { PostInsightsSheetHost } from "Insights"
 import lazy { AddToListSheetHost } from "Lists"
 import lazy { LiveRoomSheetHost } from "LiveRooms"
@@ -154,8 +153,6 @@ public struct MentionRoot: View {
           .presentAt(.bottom, { md: .center }),
         )
         // The community-note flows (write, rate, about), one sheet for the app.
-        // What the reader's Ethos refused (a link, a first message, a community, a post): its notice, loaded when the first one is told.
-        .sheet(EthosRefusals.shared.pending != none, { Deferred { EthosNoticeSheetHost() } placeholder: { FormSkeleton() } }, { onDismiss: { EthosRefusals.shared.pending = none } })
         .sheet(CommunityNotes.shared.presented, { Deferred { CommunityNoteSheet() } placeholder: { FormSkeleton() } }, { onDismiss: { CommunityNotes.shared.close() } })
         // The sheets a post menu's row opens: Report, a promoted post's Post info, the reader's own post's Insights and "Add/remove from lists".
         .sheet(PostMenuState.shared.reporting != none, { Deferred { PostReportSheetHost() } placeholder: { FormSkeleton() } }, { onDismiss: { PostMenuState.shared.dismiss() } })
@@ -212,6 +209,9 @@ public struct MentionRoot: View {
     // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`) and her configuration, drawn lazily so the chat kit is
     // never in a first load: anything opens it with `AskAlia.shared.ask()`, the toolbar's "Ask Alia" and a profile's sparkle among them.
     .overlay(Deferred { MentionAliaHost() }, .bottom)
+    // What the reader's Ethos refused (a link, a first message, a community, a post), told in a sheet of its own: the host and its words load
+    // when the page is first idle, never with the first page.
+    .overlay(Deferred { EthosNoticeHost() }, .bottom)
     // The app's strings in the account's language (Oxy's Language), the device's signed out unless one was chosen here.
     .task(id: session.interfaceLanguage) { session.showLanguage(session.interfaceLanguage) }
     .task {

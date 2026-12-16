@@ -3,7 +3,7 @@
 // nothing else: the composer (links, and posting itself), the first message to someone new, creating a community.
 //
 //   EthosNotice(restriction: r)       the notice drawn in a page, where there is room for it (a form, an empty page);
-//   EthosNoticeSheetHost()            the same notice in a sheet, for a refusal that happens on an action (`showEthosRefusal`, in the
+//   EthosNoticeHost()                 the same notice in a sheet, for a refusal that happens on an action (`showEthosRefusal`, in the
 //                                     `Ethos` module, raises it; the root draws this host when one is waiting).
 //
 // The words are one set of catalog keys (`ethos.notice.*`), so a screen never words a refusal itself. This module holds the copy and the
@@ -146,9 +146,16 @@ func ethosPendingRestriction(_ body: String?) -> EthosRestriction? {
   return ethosRestriction(body: try? JSON.parse(text))
 }
 
-/// The notice in a sheet, over whatever is open: the same notice (`EthosNotice`) with Close under it. The root draws it while a refusal
-/// waits (`EthosRefusals.shared.pending`), and closing it, by the button, the backdrop or Escape, clears it.
-public struct EthosNoticeSheetHost: View {
+/// The notice in a sheet, over whatever is open: the same notice (`EthosNotice`) with Close under it. The root draws this host, and it opens
+/// the sheet while a refusal waits (`EthosRefusals.shared.pending`); closing it, by the button, the backdrop or Escape, clears it.
+public struct EthosNoticeHost: View {
+  public var body: some View {
+    VStack {}
+      .sheet(EthosRefusals.shared.pending != none, { EthosNoticeSheet() }, { onDismiss: { EthosRefusals.shared.pending = none } })
+  }
+}
+
+struct EthosNoticeSheet: View {
   private let refusals = EthosRefusals.shared
 
   var body: some View {

@@ -1,5 +1,5 @@
 // A refusal for the reader's Ethos waiting to be told. What a request that was refused raises here is all the first load holds of the
-// notice: the root draws the sheet that says it (`EthosNoticeSheetHost`, in `EthosNotices`) while one waits, and that module, which reads
+// notice: the root draws the sheet that says it (`EthosNoticeHost`, in `EthosNotices`) while one waits, and that module, which reads
 // the refusal and holds every word of it, is loaded only then. Closing the sheet sets `pending` to none.
 
 /// The refusal waiting to be told, one at a time: another raised while one is shown (several messages sent in a row) is that one.
