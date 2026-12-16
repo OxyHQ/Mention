@@ -35,7 +35,7 @@ import { canViewerReadPost } from '../../../services/posts/postHydration/readabi
 import type { ViewerContext } from '../../../services/posts/postHydration/types';
 import { CATALOG_FILMS } from '../../../services/watch/catalogFilms';
 import { canMonetize, FILM_LICENSES, mayPublishFilm } from '../../../services/watch/filmLicense';
-import { srtToVtt } from '../../../services/watch/filmSubtitles';
+import { srtToVtt, subtitleToVtt } from '../../../services/watch/filmSubtitles';
 import { attachHistoryPosts } from '../../../services/watch/watchHistory';
 
 function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
@@ -588,6 +588,54 @@ describe("a film's subtitles", () => {
     expect(srtToVtt('\uFEFF1\r\n00:00:01,166 --> 00:00:03,875\r\nHello\r\n')).toBe(
       'WEBVTT\n\n1\n00:00:01.166 --> 00:00:03.875\nHello\n',
     );
+  });
+});
+
+describe("a publisher's subtitle file", () => {
+  it('is an SRT converted, or a WebVTT file kept without its byte order mark and carriage returns', () => {
+    expect(subtitleToVtt('1\r\n00:00:01,166 --> 00:00:03,875\r\nHello\r\n')).toBe(
+      'WEBVTT\n\n1\n00:00:01.166 --> 00:00:03.875\nHello\n',
+    );
+    expect(
+      subtitleToVtt('\uFEFFWEBVTT\r\n\r\nCue-1\r\n00:00:05.000 --> 00:00:12.000\r\nHi\r\n'),
+    ).toBe('WEBVTT\n\nCue-1\n00:00:05.000 --> 00:00:12.000\nHi\n');
+  });
+});
+
+describe('the catalog definitions', () => {
+  it('have one film per slug, a slug a film page can have, and English and Spanish text', () => {
+    const slugs = CATALOG_FILMS.map((film) => film.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    for (const film of CATALOG_FILMS) {
+      expect(isFilmSlug(film.slug), film.slug).toBe(true);
+      expect(film.synopsis.map((text) => text.language).sort(), film.slug).toEqual(
+        expect.arrayContaining(['en', 'es']),
+      );
+    }
+  });
+
+  it('give each subtitle track a BCP 47 tag the page serves, once per film, with Mention’s translations last', () => {
+    for (const film of CATALOG_FILMS) {
+      const tags = (film.subtitles ?? []).map((track) => track.language);
+      expect(new Set(tags.map((tag) => tag.toLowerCase())).size, film.slug).toBe(tags.length);
+      for (const tag of tags) {
+        // The route that serves a track takes 2 to 16 letters, digits and dashes.
+        expect(Intl.getCanonicalLocales(tag)[0], `${film.slug} ${tag}`).toBe(tag);
+        expect(tag, `${film.slug} ${tag}`).toMatch(/^[A-Za-z0-9-]{2,16}$/);
+      }
+      const sources = (film.subtitles ?? []).map((track) => track.source === 'translation');
+      expect(sources, film.slug).toEqual([...sources].sort((a, b) => Number(a) - Number(b)));
+    }
+  });
+
+  it('cut their artwork and preview from frames inside the film', () => {
+    for (const film of CATALOG_FILMS) {
+      const length = film.runtimeMinutes * 60 + 30;
+      expect(film.backdrop.at, film.slug).toBeLessThan(length);
+      expect(film.poster.at, film.slug).toBeLessThan(length);
+      if (film.trailer)
+        expect(film.trailer.at + film.trailer.seconds, film.slug).toBeLessThan(length);
+    }
   });
 });
 

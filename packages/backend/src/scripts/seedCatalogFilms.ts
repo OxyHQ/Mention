@@ -55,7 +55,7 @@ import {
   type FilmTitleLogoDefinition,
 } from '../services/watch/catalogFilms';
 import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
-import { srtToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
+import { srtToVtt, subtitleToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
 import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
 import pendatangMention from '../services/watch/subtitles/pendatangMention.json';
 import theColorOfSpaceMention from '../services/watch/subtitles/theColorOfSpaceMention.json';
@@ -383,8 +383,8 @@ const TRANSLATED_TRACKS: Readonly<Record<string, Readonly<Record<string, string>
   'the-color-of-space': theColorOfSpaceMention,
 };
 
-/** A publisher's SRT, asked again while its server says to wait. */
-async function fetchSrt(url: string): Promise<string> {
+/** A publisher's subtitle file (SRT or WebVTT), asked again while its server says to wait. */
+async function fetchSubtitleFile(url: string): Promise<string> {
   for (let attempt = 1; ; attempt += 1) {
     const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
     const srt = response.ok ? await response.text() : '';
@@ -408,7 +408,7 @@ async function buildSubtitles(film: CatalogFilmDefinition): Promise<StoredFilmSu
     const { language, label } = track;
     if (track.source === 'commons') {
       const page = `TimedText:${track.file}.${track.code}.srt`;
-      const srt = await fetchSrt(
+      const srt = await fetchSubtitleFile(
         `https://commons.wikimedia.org/w/index.php?title=${encodeURIComponent(page)}&action=raw`,
       );
       tracks.push({
@@ -428,7 +428,9 @@ async function buildSubtitles(film: CatalogFilmDefinition): Promise<StoredFilmSu
     }
     const stored = track.source === 'translation' ? TRANSLATED_TRACKS : PRODUCER_TRACKS;
     const vtt =
-      track.source === 'url' ? srtToVtt(await fetchSrt(track.url)) : stored[film.slug]?.[language];
+      track.source === 'url'
+        ? subtitleToVtt(await fetchSubtitleFile(track.url))
+        : stored[film.slug]?.[language];
     if (!vtt?.startsWith('WEBVTT')) throw new Error(`no stored track ${film.slug}/${language}`);
     tracks.push({
       language,

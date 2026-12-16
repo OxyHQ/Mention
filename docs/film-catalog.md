@@ -274,6 +274,10 @@ and its credit on its page:
 - **Cut out by Mention** (`adapted`, only under a license that allows it): Dominion and Lucent from Farm
   Transparency Project's official poster and artwork, Calafou from its own title card, The Color of Space
   from NASA+'s key art, each keyed to a transparent ink of its own colour.
+- **Free software shorts**: Pepper & Carrot (episode 6), Escape to Freedom and User Liberation, cut out by
+  Mention from their own title cards (CC BY-SA 4.0). Fight to Repair, Rewind, The University of Costumed
+  Heroes and ShoeTool show no title card of their own (only an in-world sign or none), so they have no
+  logo and their cover shows its art alone.
 
 A logo Mention ships is a PNG of `packages/backend/assets/film-logos/` (the build copies it into `dist/assets/`) named by the definition
 (`titleLogo('<file>', …)`, `asset`); the seed stores it in @mention's Oxy Files on the operator's request
