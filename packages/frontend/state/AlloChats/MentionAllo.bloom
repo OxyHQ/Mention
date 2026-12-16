@@ -229,7 +229,8 @@ public struct MentionChatRequestsReader: View {
 }
 
 /// One channel of the reader's chats (`/chat/ch/<handle>`): AlloSDK's conversation in its channel mode, to read, follow, react and
-/// turn its notifications on or off; Mention runs none. Where the chats are Allo's (Allo installed on the phone), Allo opens instead.
+/// turn its notifications on or off; Mention runs none. Where the chats are Allo's (Allo installed on the phone), Allo opens at that
+/// channel instead.
 public struct MentionChannelScreen: View {
   let handle: String
   let onClosed: () -> Void
@@ -237,7 +238,7 @@ public struct MentionChannelScreen: View {
   var body: some View {
     let place = alloChatPlaceHere()
     if place == AlloChatPlace.allo {
-      AlloChatsInAlloScreen(place: place, conversationId: none)
+      AlloChatsInAlloScreen(place: place, channel: handle)
     } else if let channels = MentionAllo.shared.channels() {
       AlloConversationView(mode: AlloConversationMode.channel(channels, handle), onDeleted: onClosed)
     }
