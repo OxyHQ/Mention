@@ -146,6 +146,7 @@ public func mentionAlloChannels(_ account: String) -> AlloChannels? {
   let session = MentionSession.shared
   var host = AlloChannelsHost.http(
     readerId: account,
+    apiURL: BuildConfig.alloApi,
     authorization: { AccountScope.shared.key == account ? await session.account.authorization() : none },
   )
   host.administers = false

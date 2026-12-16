@@ -1,0 +1,18 @@
+// Alia's one sheet for the whole app, in a file of its own: the root draws it lazily (`import lazy`), so the Gemies SDK's `AskAlia` and the
+// conversation model under it (ChatKit, the API client, the run and tool cards) leave the first page's code, which they had grown to fill
+// (the shell's budget, `deploy/web/check-first-load.mjs`, was passed by an SDK change that was not Mention's). What opens the sheet stays with
+// the screens: anything calls `AskAlia.shared.ask()`, the toolbar's "Ask Alia" and a profile's sparkle among them.
+
+import AskAlia
+import Session
+import SettingsDialog
+
+/// Draws nothing: the sheet `AskAlia.shared.presented` opens, and Alia's host (`mentionAlia`), told once the page has loaded this: signed
+/// out, asking opens the sign-in.
+public struct MentionAliaHost: View {
+  var body: some View {
+    Group {}
+      .sheet(AskAlia.shared.presented, { Deferred { AskAliaSheet() } placeholder: { ListSkeleton() } }, { onDismiss: { AskAlia.shared.dismiss() } })
+      .task { AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() })) }
+  }
+}
