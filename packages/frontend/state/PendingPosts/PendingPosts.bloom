@@ -114,7 +114,7 @@ public func pendingFailureMessage(_ error: Error, reply: Bool = false) -> String
 public final class PendingRefusal {
   static var tell: ((Error) -> Bool)? = none
 
-  public static func use(_ tell: @escaping (Error) -> Bool) { PendingRefusal.tell = tell }
+  public static func use(_ tell: (Error) -> Bool) { PendingRefusal.tell = tell }
 }
 
 /// The reader's posts sent from here, newest first.
