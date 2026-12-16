@@ -115,6 +115,15 @@ import {
   type RankedFeedSession,
 } from '../RankedFeedSession';
 
+/**
+ * Passes one ranked page may take to fill itself after rendering refused part of
+ * what was chosen. A page that no longer fills after this many is returned short
+ * with its cursor, so one request never walks a feed of withheld posts.
+ */
+const RANKED_PAGE_FILL_PASSES = 4;
+/** How many pages' worth of slices one refill pass may choose to cover refusals. */
+const RANKED_PAGE_FILL_MAX_TAKE = 2;
+
 export interface FeedEngineRunOptions {
   cursor?: string;
   limit: number;
@@ -895,8 +904,17 @@ export class FeedEngine {
   }
 
   /**
-   * Persist the unserved ranking window separately from source progress. A page
-   * can now promote diversity/trusted content without stranding what it deferred.
+   * Serve one page of a ranked session, filled to `limit` slices while the
+   * session has more to give.
+   *
+   * A page is CHOSEN before it is rendered, and rendering can still refuse part
+   * of it: hydration drops what this reader may not read (blocks, restrictions,
+   * geo rules) and the reader's own politics preference withholds stories whose
+   * public byline, link card or quoted post is political, none of which is known
+   * until the post is hydrated. Those slices are spent, so the page would simply
+   * come back short, or empty, while `hasMore` stayed true. Instead the engine
+   * keeps drawing from the same session, asking each pass only for what the page
+   * is still missing, until it is full, the session ends or the bound is reached.
    */
   private async runRankedSession(
     definition: FeedDefinition,
@@ -908,7 +926,6 @@ export class FeedEngine {
   ): Promise<SlicedFeedResponse> {
     const binding = rankedSessionBinding(definition, context, limit);
     const anonymousRankedFirst = !context.currentUserId && exec.anonymousRankedFirst === true;
-    const allowFallback = exec.neverBlank === true || anonymousRankedFirst;
     const state: RankedFeedSession = cursor
       ? await rankedFeedSessionStore.load(cursor, binding)
       : {
@@ -926,6 +943,75 @@ export class FeedEngine {
               ? 'popular'
               : 'ranked',
         };
+    const slices: FeedPostSlice[] = [];
+    const items: SlicedFeedResponse['items'] = [];
+    let hasMore = false;
+    let chosen = 0;
+    for (let pass = 0; pass < RANKED_PAGE_FILL_PASSES; pass += 1) {
+      const need = limit - slices.length;
+      // The first pass chooses exactly a page. A refill sizes itself by how much
+      // of what was chosen so far survived rendering, twice over so that a run of
+      // refusals does not cost another pass, within a bound. Anything chosen
+      // beyond the need returns to the session.
+      const take =
+        pass === 0
+          ? limit
+          : Math.min(
+              limit * RANKED_PAGE_FILL_MAX_TAKE,
+              Math.ceil((2 * need * chosen) / Math.max(1, slices.length)),
+            );
+      const page = await this.runRankedPass(
+        definition,
+        context,
+        exec,
+        state,
+        !cursor,
+        limit,
+        need,
+        take,
+        measureOnly,
+      );
+      slices.push(...page.slices);
+      items.push(...page.items);
+      chosen += page.chosen;
+      hasMore = page.hasMore;
+      if (slices.length >= limit || !page.fillable) break;
+    }
+    // The state is final only now, so the session is written once, after the pass
+    // that ended the page.
+    const nextCursor = hasMore ? await rankedFeedSessionStore.save(state) : undefined;
+    return { slices, items, totalCount: items.length, hasMore, nextCursor };
+  }
+
+  /**
+   * One selection-and-render pass over the session `state`, which it advances in
+   * place. Persist the unserved ranking window separately from source progress. A
+   * page can now promote diversity/trusted content without stranding what it
+   * deferred.
+   *
+   * `limit` is the page size the session is bound to and sizes what is read;
+   * `need` is how many rendered slices the page is still missing and `take` how
+   * many this pass chooses to get them.
+   */
+  private async runRankedPass(
+    definition: FeedDefinition,
+    context: FeedEngineContext,
+    exec: FeedExecution,
+    state: RankedFeedSession,
+    firstPage: boolean,
+    limit: number,
+    need: number,
+    take: number,
+    measureOnly: boolean,
+  ): Promise<{
+    slices: FeedPostSlice[];
+    items: SlicedFeedResponse['items'];
+    hasMore: boolean;
+    chosen: number;
+    fillable: boolean;
+  }> {
+    const anonymousRankedFirst = !context.currentUserId && exec.anonymousRankedFirst === true;
+    const allowFallback = exec.neverBlank === true || anonymousRankedFirst;
     const ctx: FeedEngineContext = {
       ...context,
       cursor: undefined,
@@ -1000,7 +1086,7 @@ export class FeedEngine {
     const target = exec.preScored ? Math.max(10, limit) : limit * 3;
     // A localized first page may be competing with two other tabs for
     // the same authors. Give it another page of alternatives in this read.
-    const pages = !cursor && ctx.viewerBaseLanguages?.length && ctx.seenPostIdsPrefetch ? 3 : 2;
+    const pages = firstPage && ctx.viewerBaseLanguages?.length && ctx.seenPostIdsPrefetch ? 3 : 2;
     for (let scan = 0; scan < 2 && candidates.length < target; scan += 1) {
       // A video session can carry a full screening reserve from its
       // previous page. Skip only speculative refills, leaving the source
@@ -1112,16 +1198,16 @@ export class FeedEngine {
     if (ctx.readerInterests) {
       candidates = ctx.readerInterests.arrange(
         candidates.filter(ctx.readerInterests.pageFilter()),
-        limit,
+        take,
         preference,
       );
     }
     if (
-      !cursor &&
+      firstPage &&
       (definition.id === 'explore' || definition.id === 'trending') &&
       ctx.seenPostIdsPrefetch
     ) {
-      candidates = deferOverlap(candidates, await ctx.seenPostIdsPrefetch, limit);
+      candidates = deferOverlap(candidates, await ctx.seenPostIdsPrefetch, take);
     }
     // The page is chosen from this order and the rest stays pending, so the mix
     // decides which orientations reach the page, not only where they sit on it.
@@ -1160,7 +1246,7 @@ export class FeedEngine {
       return mixKey(anchor, useStoredOnly);
     };
     const ordered = shouldMix
-      ? mixWindow(byOriginal, keyOf, limit, state.previousMix, maxConsecutive)
+      ? mixWindow(byOriginal, keyOf, take, state.previousMix, maxConsecutive)
       : byOriginal;
     let selected: FeedPostSlice[];
     let collapsed: FeedPostSlice[] = [];
@@ -1175,7 +1261,7 @@ export class FeedEngine {
             source: anchor ? originOf(anchor) : undefined,
           };
         },
-        limit,
+        take,
         !ctx.currentUserId,
       );
       for (const reason of varied.held) recordRecommendationHeld(reason, definition.id);
@@ -1194,7 +1280,7 @@ export class FeedEngine {
           [...varied.page, ...ordered.slice(inspected), ...varied.deferred],
           sliceAuthorKey,
           sliceIsDiscovery,
-          limit,
+          take,
           exec.maxDiscoveryShare,
           maxConsecutive,
         );
@@ -1205,7 +1291,7 @@ export class FeedEngine {
         ordered,
         sliceAuthorKey,
         sliceIsDiscovery,
-        limit,
+        take,
         exec.maxDiscoveryShare,
         maxConsecutive,
       );
@@ -1240,28 +1326,44 @@ export class FeedEngine {
         discovery: post._discovery === true,
         socialOnly: post._socialOnly === true,
       }));
+    const rendered = await postHydrationService.hydrateSlices(selected, {
+      viewerId: ctx.currentUserId,
+      oxyClient: ctx.oxyClient,
+      safetyRequester: ctx.safetyRequester,
+      catalogReader: ctx.catalogReader,
+      maxDepth: exec.hydrateMaxDepth ?? 0,
+      includeLinkMetadata: true,
+      viewerGraph: this.viewerGraphOption(ctx),
+      viewerPrivacy: this.viewerPrivacyOption(ctx),
+      viewerLanguages: ctx.viewerLanguages,
+      requestLanguages: ctx.requestLanguages,
+    });
+    const visible = visibleStories(rendered, ctx);
+    // A refill pass may choose more than the page still needs, because it
+    // expects some of it to be refused. What survives beyond that goes back to
+    // the session, unspent and in the order it was chosen.
+    const hydrated = visible.slice(0, need);
+    const released = new Set(
+      visible.slice(need).flatMap((slice) => slice.items.map((item) => item.post.id)),
+    );
+    if (released.size) {
+      state.deliveredIds = state.deliveredIds.filter((postId) => !released.has(postId));
+      state.pending = [
+        ...candidates
+          .filter((post) => released.has(post.id))
+          .map((post) => ({
+            id: post.id,
+            score: post.finalScore ?? 0,
+            discovery: post._discovery === true,
+            socialOnly: post._socialOnly === true,
+          })),
+        ...state.pending,
+      ];
+    }
     const hasMore =
       state.pending.length > 0 ||
       !exhausted() ||
       (state.phase === 'ranked' && allowFallback && Boolean(exec.popularFallback));
-    // The session write (Redis) and hydration (Postgres/Oxy) share nothing, so
-    // they run side by side; a failed save still fails the page.
-    const [nextCursor, rendered] = await Promise.all([
-      hasMore ? rankedFeedSessionStore.save(state) : undefined,
-      postHydrationService.hydrateSlices(selected, {
-        viewerId: ctx.currentUserId,
-        oxyClient: ctx.oxyClient,
-        safetyRequester: ctx.safetyRequester,
-        catalogReader: ctx.catalogReader,
-        maxDepth: exec.hydrateMaxDepth ?? 0,
-        includeLinkMetadata: true,
-        viewerGraph: this.viewerGraphOption(ctx),
-        viewerPrivacy: this.viewerPrivacyOption(ctx),
-        viewerLanguages: ctx.viewerLanguages,
-        requestLanguages: ctx.requestLanguages,
-      }),
-    ]);
-    const hydrated = visibleStories(rendered, ctx);
     if (usesFriendEngagement(definition)) await attachSocialFeedContext(hydrated, ctx);
     const items = FeedResponseBuilder.flattenSlicesToItems(hydrated);
     if (promotions.size)
@@ -1274,9 +1376,11 @@ export class FeedEngine {
     return {
       slices: hydrated,
       items,
-      totalCount: items.length,
       hasMore,
-      nextCursor,
+      chosen: selected.length,
+      // The same phase can still supply more. A phase change ends the page: fresh
+      // supply is never mixed with the popular continuation.
+      fillable: state.pending.length > 0 || !exhausted(),
     };
   }
 
