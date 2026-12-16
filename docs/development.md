@@ -21,6 +21,33 @@ bun run lint:fix            # Biome's safe fixes
 - **The backend and MCP run on Bun, not Node**, typed `["node","bun"]`; `@types/bun` is catalogued at an exact version on `packageManager`'s major.minor, no newer than it (DefinitelyTyped trails Bun releases), and doctor fails on drift. Every `setup-bun` step reads `packageManager` through `bun-version-file`, and every `FROM oven/bun:<tag>` names one exact bun on `packageManager`'s major.minor, no newer than it (the images move in their own deploy change; `validate:bun-pins`). The frontend stays Node-typed.
 - **Do not try to replace a dependency with a Bun built-in here.** `Bun.YAML` loses duplicate-key detection (breaks `scripts/validate-workflows.mjs`). `Bun.redis` has no `multi`/`exec`/`watch`. `bun test` does not replace Jest (frontend); the backend's move off Vitest is above. The global virtual store is unreachable under `linker = "hoisted"`, which Metro requires.
 
+## Using a Bloom release
+
+The frontend has its own Bun project in `packages/frontend/toolchain`. Its exact dependency
+`@oxy.so/bloom-language-compiler` supplies the CLI, BloomUI, BloomSocial and the platform runtimes.
+That lock is independent of the root Bun workspace. The catalogued `@oxy.so/bloom` JavaScript
+package has a different purpose and version. The SDK paths in `bloom.json` still require their
+sibling checkouts.
+
+```bash
+cd packages/frontend
+bun install --cwd toolchain --frozen-lockfile --ignore-scripts
+bun run bloom check --platform web
+bun run bloom test
+bun run bloom build android --check-only
+```
+
+The Bloom release update workflow proposes the new version and lock together. To reproduce an
+update locally, set the dependency in `toolchain/package.json` to the exact published version and
+run `bun install --cwd toolchain --ignore-scripts` from the frontend. Verify the locked install,
+the app tests, the web build and the Android checks before merging. To roll back, restore both
+files from the last good release in one change.
+
+The shared server on 4350 uses the published CLI with `--release` and hot reload. Its updater
+prepares the locked install before restarting and records the active version in `dev4350.stamp`
+beside the server log. For a local preview on your own port run `bun run bloom dev web --release`.
+This connects to real production data.
+
 ## Bumping an Oxy SDK package (`bun add` reports success and changes nothing)
 
 - **Shared versions live ONLY in `workspaces.catalog` in the root `package.json`.** A bump is one catalog edit plus `bun install`. Manifests and the root `overrides` name the package as `"catalog:"`.

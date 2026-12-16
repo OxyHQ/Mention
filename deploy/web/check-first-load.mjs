@@ -59,7 +59,7 @@ const LAZY = [
   ],
   // Allo's SDK (its inbox, its chats, its MLS engine) loads when Chat is pressed: a profile's Chat button reads Allo's answer from
   // MentionChatAcceptance.bloom alone.
-  ['AlloSDK components/allo-inbox/AlloInbox.bloom (the chats)', 'AlloSDK::allo.inbox.newDevice'],
+  ['AlloSDK components/allo-inbox/AlloInbox.bloom (the chats)', 'AlloSDK::allo.inbox.emptyHint'],
   // The job board's types: a post reads its job as `PostJob.bloom` (its location's country a string), never the job board's country list.
   [
     "shared-types Sources/MentionTypes/Job.bloom (the job board's CountryCode)",

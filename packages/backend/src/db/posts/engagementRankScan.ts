@@ -8,24 +8,11 @@
  * keyset to continue after) and this decides HOW they are read. There are two ways, and they return the same
  * rows in the same order.
  *
- * ## The single query (`FEED_ENGAGEMENT_RANKS` off, the default)
- *
- * The query every caller ran before: `posts` filtered and ordered by the
- * composite, which `posts_engagement_rank_idx` serves. That index covers the
- * four engagement counters, which is what makes every counter bump on `posts` a
- * non-HOT update of all 34 of its indexes (`post_engagement_ranks` in
- * `db/schema/posts.ts`).
- *
- * ## The banded read (`FEED_ENGAGEMENT_RANKS=on`, for the lanes it is on for)
- *
- * The switch is per LANE (`EngagementRankScan.lane`): with the flag on, only the
- * lanes in {@link ENGAGEMENT_RANK_TABLE_LANES} read the side table, and every
- * other lane keeps the single query. Measured on production (2026-11-30, #2119):
- * `popular` and `popularMedia` returned identical pages and got much faster
- * (per page p50 108 -> 20 ms and 180 -> 20 ms); `popularVideos` was identical
- * but slower on some pages, and the trending lane, `topReplies` and `photos` were
- * not measured there, so they stay on the single query until each is shown to be no
- * slower. Adding a lane is a reviewed code change, not a deploy variable.
+ * The single query reads posts in composite order. The banded query reads
+ * post_engagement_ranks, which carries language and reply predicates beside
+ * the rank. Popular and popularMedia switched in #2119 after a production
+ * comparison. Localized Trending tries it only after observing a slow, full
+ * positive page. The extra join can cost more for common languages.
  *
  * The order is `(rank desc, created_at desc, id desc)` (or `(rank desc, id
  * desc)` for `topReplies`), a total order because `id` is unique. Split the
@@ -110,7 +97,7 @@ export type EngagementRankLane =
  * lane keeps the single query until it is shown to be no slower.
  */
 export const ENGAGEMENT_RANK_TABLE_LANES: ReadonlySet<EngagementRankLane> =
-  new Set<EngagementRankLane>(['popular', 'popularMedia']);
+  new Set<EngagementRankLane>(['popular', 'popularMedia', 'trending']);
 
 let laneOverride: ReadonlySet<EngagementRankLane> | null = null;
 
@@ -221,12 +208,14 @@ export interface EngagementRankScan {
 const POSITIVE_RUN_MEMORY_MS = 60 * 60 * 1000;
 /** Cost keys come from request headers (languages), so what is remembered is capped. */
 const MAX_POSITIVE_RUN_KEYS = 200;
-/** Per cost key: whether its first page's positive run filled the page, and until when that holds. */
-const positiveRunFills = new Map<string, { fills: boolean; until: number }>();
+// Reading the wide posts index for sparse languages cost several seconds
+// per Trending window in production. Leave quick reads alone.
+const TRENDING_SLOW_MS = 200;
+const positiveRunFills = new Map<string, { singleMs: number; until: number }>();
 
-function rememberPositiveRun(costKey: string, fills: boolean): void {
+function rememberPositiveRun(costKey: string, singleMs: number): void {
   if (positiveRunFills.size >= MAX_POSITIVE_RUN_KEYS) positiveRunFills.clear();
-  positiveRunFills.set(costKey, { fills, until: Date.now() + POSITIVE_RUN_MEMORY_MS });
+  positiveRunFills.set(costKey, { singleMs, until: Date.now() + POSITIVE_RUN_MEMORY_MS });
 }
 
 /** Test seam: forget what every cost key's first page showed. */
@@ -344,6 +333,36 @@ async function selectByEngagementRank(
   return selectBanded(scan, selection);
 }
 
+/**
+ * When the localized rank scan hits its budget, order a bounded recent pool
+ * by the same composite. All eligibility predicates stay INSIDE the limit.
+ * A short result therefore still means exhaustion. The source continues by
+ * excluding previously scanned ids, never by a rank keyset into this subset.
+ */
+export async function selectRecentTrendingPosts(
+  scan: EngagementRankScan & { lane: 'trending'; tiebreak: 'createdAt'; after?: never },
+): Promise<EngagementRankedPost[]> {
+  const db = scan.db ?? getDb();
+  const recent = db
+    .select({ id: posts.id, createdAt: posts.createdAt, score: postRankSql().as('recent_score') })
+    .from(posts)
+    .where(and(...postsPredicates(scan), ...windowSql(posts.createdAt, scan.window)))
+    .orderBy(desc(posts.createdAt), desc(posts.id))
+    .limit(scan.limit * 4)
+    .as('recent_eligible');
+  const best = db
+    .select({ id: recent.id, score: recent.score, createdAt: recent.createdAt })
+    .from(recent)
+    .orderBy(desc(recent.score), desc(recent.createdAt), desc(recent.id))
+    .limit(scan.limit)
+    .as('best_recent');
+  return db
+    .select({ ...getTableColumns(posts), engagementScore: best.score })
+    .from(best)
+    .innerJoin(posts, eq(posts.id, best.id))
+    .orderBy(desc(best.score), desc(best.createdAt), desc(best.id));
+}
+
 /** The query as every popular scan ran it before the side table. */
 function selectSingleQuery(
   scan: EngagementRankScan,
@@ -418,22 +437,32 @@ async function selectBanded(
     // First pages only: a later page of a well-populated scan can find the
     // positive run nearly spent, and that says nothing about its first page.
     const costKey = scan.after || selection !== 'post' ? undefined : scan.costKey;
-    if (costKey) {
-      const known = positiveRunFills.get(costKey);
-      if (!known || known.until <= Date.now() || !known.fills) {
-        const page = (await selectSingleQuery(scan, selection)) as EngagementRankedPost[];
-        rememberPositiveRun(
-          costKey,
-          page.length === scan.limit && page.every((row) => row.engagementScore > 0),
-        );
-        return page;
-      }
+    const known = costKey ? positiveRunFills.get(costKey) : undefined;
+    const adaptive = scan.lane === 'trending';
+    if (costKey && (!known || known.until <= Date.now())) {
+      const start = performance.now();
+      const page = (await selectSingleQuery(scan, selection)) as EngagementRankedPost[];
+      const singleMs = performance.now() - start;
+      if (
+        (!adaptive || singleMs >= TRENDING_SLOW_MS) &&
+        page.length === scan.limit &&
+        page.every((row) => row.engagementScore > 0)
+      ) {
+        rememberPositiveRun(costKey, singleMs);
+      } else positiveRunFills.delete(costKey);
+      return page;
     }
+    const start = performance.now();
     const rows = await sideRunQuery(scan, selectionFields(selection), 'positive', scan.limit);
+    // Re-evaluate the ordinary path next time if the extra join did not pay
+    // for itself, or if this reader's exclusions exhausted the positive run.
+    if (
+      costKey &&
+      (rows.length < scan.limit ||
+        (adaptive && known && performance.now() - start >= known.singleMs))
+    )
+      positiveRunFills.delete(costKey);
     if (rows.length === scan.limit) return rows;
-    // Known to fill, and did not (fewer listed posts, a reader's seen set): the
-    // next first pages with this key read with the single query again.
-    if (costKey) rememberPositiveRun(costKey, false);
     if (scan.oneSnapshot && scan.db) {
       // The same snapshot as the rows just read, so they ARE the whole positive
       // run: read only what follows it. Re-reading the positive run in one

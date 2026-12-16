@@ -30,6 +30,17 @@ test("replies open on a reel, follow the reel in front while open, and close") {
   #expect(state.post == none)
 }
 
+test("each Clips panel keeps its own open reel when another advances or closes") {
+  let first = ClipRepliesState()
+  let second = ClipRepliesState()
+  first.open(clipPost("a"))
+  second.open(clipPost("b"))
+  first.follow(clipPost("c"))
+  #expect(second.post?.id == "b")
+  second.close()
+  #expect(first.post?.id == "c")
+}
+
 /// A reel's reply count, read with 12: before the reader's reply and while it is sent; another reel's is its own.
 @MainActor
 func clipReplyCounts() async -> [Int] {

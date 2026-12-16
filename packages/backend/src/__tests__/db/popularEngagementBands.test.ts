@@ -32,7 +32,7 @@
  * over the same rows.
  */
 
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test';
 import type { MediaItem } from '@mention/shared-types';
 import { PostType, PostVisibility } from '@mention/shared-types';
 import { TransactionRollbackError, and, eq, inArray, sql, type SQL } from 'drizzle-orm';
@@ -594,6 +594,47 @@ describe('the video lane: a positive run that comes back short', () => {
       ['banded after a cursor', false],
       ['readSingle after a cursor', true],
     ]);
+  });
+
+  it('switches only a slow full Trending window and gives up a slower side read', async () => {
+    forgetPositiveRuns();
+    const clock = spyOn(performance, 'now');
+    try {
+      let now = 0;
+      let step = 0;
+      clock.mockImplementation(() => (now += step));
+      await getDb()
+        .transaction(async (tx) => {
+          // Keep many positive rows so a switch back cannot be due to a short read.
+          const scan: EngagementRankScan = {
+            lane: 'trending',
+            db: tx,
+            where: scoped(),
+            tiebreak: 'createdAt',
+            limit: 1,
+          };
+          const [top] = await selectPostsByEngagementRank({ ...scan, readSingle: true });
+          await tx.delete(postEngagementRanks).where(eq(postEngagementRanks.postId, top.id));
+          const first = async (costKey: string, elapsed: number) => {
+            step = elapsed;
+            const [row] = await selectPostsByEngagementRank({ ...scan, costKey });
+            return row.id === top.id;
+          };
+          expect(await first('de', 0)).toBe(true);
+          expect(await first('de', 300)).toBe(true);
+          expect(await first('es', 0)).toBe(true);
+          expect(await first('de', 10)).toBe(false);
+          expect(await first('de', 500)).toBe(false);
+          expect(await first('de', 0)).toBe(true);
+          tx.rollback();
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof TransactionRollbackError)) throw error;
+        });
+    } finally {
+      clock.mockRestore();
+      forgetPositiveRuns();
+    }
   });
 
   it('with a costKey, a first page reads banded only once the single query showed it fills', async () => {

@@ -24,7 +24,7 @@ if (( ${#missing[@]} > 0 )); then
 fi
 
 # Hostless url + explicit PG* routing. postgres-js uses PGHOST only when the url
-# hostname is empty; a ?host= parameter on a hostname url is ignored.
+# names no host; jevOwnedPg.mjs refuses a hostname and every ?host=-style parameter.
 export PGHOST="$JEV_TEST_SOCKET" PGPORT="$JEV_TEST_PORT"
 export PGUSER="$JEV_TEST_USER" PGUSERNAME="$JEV_TEST_USER"
 unset PGDATABASE PGHOSTADDR PGSERVICE

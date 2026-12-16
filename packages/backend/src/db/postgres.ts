@@ -18,10 +18,11 @@
  */
 
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import type postgres from 'postgres';
+import type postgres from 'postgres' with { 'resolution-mode': 'import' };
 import { createDatabase } from '@oxy.so/db';
 import { config } from '../config';
 import { logger } from '../utils/logger';
+import { resolveDatabaseUrl } from './databaseUrl';
 import { instrumentPostgresClient } from './queryMetrics';
 import * as schema from './schema';
 
@@ -102,14 +103,19 @@ async function openPool(options: { statementTimeoutMs: number }): Promise<Databa
   // drizzle-kit applies it at GENERATE time when emitting DDL, and they must
   // agree or queries reference columns the migrations never created — see
   // `@oxy.so/db`'s `casing.ts`.
+  // Read by `databaseUrl.ts`, not by the driver: postgres.js 4 reads some url
+  // parameters differently from 3.x, so the identity and TLS go in as explicit
+  // options, which the driver prefers over any url.
+  const database = resolveDatabaseUrl(url);
   const created = createDatabase({
-    databaseUrl: url,
+    databaseUrl: database.url,
     schema,
     // A startup parameter, so it holds from the connection's first statement;
     // `@oxy.so/db` derives the client-side query deadline from it, which
     // destroys a connection the server has gone silent on.
     statementTimeoutMs: options.statementTimeoutMs,
     client: {
+      ...database.options,
       max: maxPoolSize,
       idle_timeout: config.postgres.idleTimeoutSeconds,
       connect_timeout: config.postgres.connectTimeoutSeconds,

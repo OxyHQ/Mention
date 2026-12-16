@@ -626,7 +626,7 @@ public struct MentionShell: View {
     // Read here too, so the column takes the width of the collapsed panel (`--bloom-nav-width`) the moment it is collapsed.
     let collapsed = sidebarState.collapsed
     AppShell(
-      style: .centered,
+      style: watchRail ? .docked : .centered,
       // `presentation: framed` (`app/(app)/_layout.tsx`): main and context are cards, the sidebar stays outside them.
       presentation: .framed,
       scroll: splitWelcome ? ShellScroll.bounded : none,
@@ -659,7 +659,6 @@ public struct MentionShell: View {
       ),
       rail: MentionSidebar(state: sidebarState, onGo: onGo, onCompose: onCompose, onSignIn: onSignIn, form: .rail),
       railWidth: sidebarWidth(.md, collapsed: true),
-      mainWidth: watchRail ? 1090.0 : 620.0,
       main: main,
       context: context ?? RightBar(onOpen: onOpen, onSearch: onSearch),
       contextFramed: splitWelcome,

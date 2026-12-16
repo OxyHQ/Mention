@@ -13,7 +13,7 @@
 
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import type postgres from 'postgres';
+import type postgres from 'postgres' with { 'resolution-mode': 'import' };
 import {
   assertPostgresMigrationsCurrent as assertPostgresMigrationsCurrentAgainst,
   readJournal as readJournalFrom,

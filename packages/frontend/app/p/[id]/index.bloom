@@ -1,4 +1,3 @@
-import Core
 import Home
 import Profile
 import Routes
@@ -8,28 +7,14 @@ import Routes
 struct P: View {
   let id: String
 
-  @Environment(\.openEngagement) private var engagement
-
-  /// A list of the post `of` (`likes`, `reposts`; a repost's are its original's): beside the post's panel when a host gives one (the
-  /// original's split), else its own page.
-  func openList(_ kind: String, _ of: String) {
-    if let open = engagement.open, open("/p/\(of)/\(kind)") {
-      return
-    } else if kind == "likes" {
-      push(Route.likes(id: of))
-    } else {
-      push(Route.reposts(id: of))
-    }
-  }
-
   var body: some View {
     PostScreen(
       id: id,
       onOpen: { target in push(Route.p(id: target)) },
       onProfile: { user in push(href: personAddress(user)) },
       onLink: { href in push(href: href) },
-      onLikes: { of in openList("likes", of) },
-      onReposts: { of in openList("reposts", of) },
+      onLikes: { of in push(Route.likes(id: of)) },
+      onReposts: { of in push(Route.reposts(id: of)) },
       onQuotes: { of in push(Route.quotes(id: of)) },
     )
   }

@@ -192,11 +192,9 @@
   },
   "dependencies": {
     "Bloom": "3.0.0",
-    // BloomUI (AppShell, Deck, Sidebar, SettingsDialog) and the Oxy account (oxy's core package: OxyCore, OxyClient, OxyHost) from the
-    // checkouts beside this one: OxyHQ/Bloom and OxyHQ/oxy.
-    "BloomUI": { "path": "../../../../../Bloom/ui" },
-    // BloomSocial (Bloom's optional social pieces): the stories tray, the viewer and the ring a profile's avatar wears.
-    "BloomSocial": { "path": "../../../../../Bloom/ui/social" },
+    // The compiler and UI modules ship in one release. Bun installs this app's exact version from toolchain/bun.lock.
+    "BloomUI": { "path": "toolchain/node_modules/@oxy.so/bloom-language-compiler/ui" },
+    "BloomSocial": { "path": "toolchain/node_modules/@oxy.so/bloom-language-compiler/ui/social" },
     "OxyCore": { "path": "../../../oxy/packages/core" },
     // Oxy's sign-in dialog (oxy's services package: OxyAccountUI's screens and the OxyAccountSheet every "Sign in" opens).
     "OxyServices": { "path": "../../../oxy/packages/services" },

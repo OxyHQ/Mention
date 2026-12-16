@@ -1,7 +1,7 @@
 // What a post attached, under its header (components/Post/PostAttachmentsRow.tsx): one cell alone across the column, or two
 // and more in a horizontal strip that scrolls under the avatar's column, every cell one height and its kind's width; the
 // quoted post its own block under them. The height model is BloomUI's post media row (`MediaStrip`, Threads' attachments row):
-// a strip's media share its height, each as wide as its shape at it (a wide one cropped to 4:3); one alone takes the column's
+// a strip's media share its height, videos at their own aspect and thumbnails up to 4:3. One alone takes the column's
 // width up to 450 tall.
 
 import Core
@@ -15,12 +15,13 @@ let ITEM_STRIP_TALL = 264.0
 let ITEM_LINK_CELL = 280.0
 
 /// A strip cell's width (`PostAttachmentsRow`'s `renderItem`): a picture or a video at its own shape at the strip's height
-/// (`mediaStripWidth`: cropped to 4:3, 100 at the least), a link, poll, shop item or job 280, an article 200, an event 240, a room
+/// (`mediaStripWidth`: only thumbnails can crop), a link, poll, shop item or job 280, an article 200, an event 240, a room
 /// 260, a Homiio case, a Vibbr event or a podcast 340.
 func itemCellWidth(_ cell: ItemCell, _ media: [ItemMedia], height: Double) -> Double {
   switch cell.kind {
   case "media":
-    return mediaStripWidth(media[cell.media].aspect, height: height)
+    let item = media[cell.media]
+    return mediaStripWidth(item.aspect, height: height, fit: item.video == none ? .cover : .contain)
   case "article":
     return 200.0
   case "event":
@@ -147,17 +148,11 @@ struct PostAttachmentsRow: View {
         .corner(.lg)
       } else if row.media[i].playsAsGif && row.media[i].video != none {
         // A native gif (`PostAttachmentGif`) or a GIF-like video: a looping muted video, not tappable: the row's press opens the post.
-        PostStripVideo(media: row.media[i])
-        .frame(width: width, height: rowHeight)
-        .background(.surface)
-        .corner(.lg)
+        PostStripVideo(media: row.media[i], height: rowHeight)
       } else if row.media[i].video != none {
         // A video plays in its cell as it does alone (`PostAttachmentVideo`).
         Card {
-          PostStripVideo(media: row.media[i])
-          .frame(width: width, height: rowHeight)
-          .background(.surface)
-          .corner(.lg)
+          PostStripVideo(media: row.media[i], height: rowHeight)
         }
         .style(.plain)
         .onPress { press(i) }

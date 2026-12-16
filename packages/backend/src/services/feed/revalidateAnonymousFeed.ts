@@ -57,11 +57,13 @@ export async function revalidateAnonymousFeed<T extends FeedResponse | SlicedFee
       ),
     ),
   ];
-  const records = await loadPostRecords(graphIds);
   // The page is shared by every signed-out reader whatever their country, so a post a
   // `geo_restrict` directive withholds in THIS reader's country must come out of it: the page
   // is built again for them (hydration drops it). Unknown country: nothing is withheld.
-  const restricted = await geoRestrictedPostIds(graphIds, country);
+  const [records, restricted] = await Promise.all([
+    loadPostRecords(graphIds),
+    geoRestrictedPostIds(graphIds, country),
+  ]);
   const stale =
     (await whyStale(snapshot, graphIds, records)) ?? (restricted.size > 0 ? 'geo' : null);
   if (!stale) {

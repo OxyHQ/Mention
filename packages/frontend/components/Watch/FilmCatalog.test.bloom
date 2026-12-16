@@ -83,3 +83,46 @@ test("catalog playback never falls back to the progressive file in an older resp
   #expect(filmStream(FilmVideo(url: file, hlsUrl: "")) == none)
   #expect(filmStream(FilmVideo(url: file, hlsUrl: playlist)) == playlist)
 }
+
+test("Watch covers leave room for the subject on each frame and on the phone poster") {
+  let paywall = catalogTestFilm("paywall", genres: [])
+  #expect(filmCoverLayout(paywall, .landscape).alignment == "trailing")
+  #expect(filmCoverLayout(paywall, .portrait).alignment == "top")
+  let film = catalogTestFilm("singularity", genres: [])
+  #expect(filmCoverLayout(film, .landscape).zoom > 1.0)
+  #expect(filmCoverLayout(film, .portrait).zoom == 1.0)
+  let variants = catalogTestFilm("dreceres", genres: [])
+  #expect(filmCoverLayout(variants, .landscape, variant: "frame").alignment == "bottom-leading")
+  #expect(filmCoverLayout(variants, .landscape, variant: "bridge").alignment == "bottom")
+}
+
+test("Watch cover art direction yields to each supplied catalog override independently") {
+  var film = catalogTestFilm("wing-it", genres: [])
+  let art = filmCoverLayout(film, .landscape)
+  #expect(art.alignment == "leading")
+  film.logoPosition = .center
+  #expect(filmCoverLayout(film, .landscape).alignment == "bottom")
+  #expect(filmCoverLayout(film, .landscape).scale == art.scale)
+  film.logoPosition = .left
+  film.logoScale = 1.23
+  #expect(filmCoverLayout(film, .portrait).alignment == "bottom-leading")
+  #expect(filmCoverLayout(film, .landscape).scale == 1.23)
+  film.logoScale = 9.0
+  #expect(filmCoverLayout(film, .landscape).scale == 1.5)
+}
+
+test("Watch cover widths follow the localized logo shape and stay bounded on both surfaces") {
+  var film = catalogTestFilm("next-film", genres: [])
+  let wide = FilmImage(url: "wide", width: 860, height: 146)
+  let stacked = FilmImage(url: "stacked", width: 546, height: 445)
+  film.titleLogo = wide
+  #expect(filmCoverLayout(film, .landscape).alignment == "bottom")
+  #expect(filmLogoWidth(wide, scale: 1.32, .landscape) == "72%")
+  #expect(filmLogoWidth(wide, scale: 1.18, .portrait) == "86%")
+  film.titleLogo = stacked
+  #expect(filmCoverLayout(film, .landscape).alignment == "bottom-leading")
+  #expect(filmLogoWidth(stacked, scale: 1.5, .landscape) == "28%")
+  #expect(filmLogoWidth(stacked, scale: 1.5, .portrait) == "45%")
+  #expect(filmLogoAspect(FilmImage(url: "missing", width: 0, height: 5)) == 4.0)
+  #expect(filmLogoAspect(none) == 4.0)
+}

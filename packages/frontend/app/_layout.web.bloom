@@ -8,7 +8,6 @@
 //   rail: a pointer, a keyboard, a document and a rail Android does not have.
 
 import Core
-import Deck
 import GetTheApp
 import Home
 import LiveRoomsData
@@ -30,15 +29,13 @@ import lazy { LiveRoomDock } from "LiveRooms"
 // page: the settings dialog and the shortcuts' help (closed until asked for), Clips' and a video's own context panels (only on those pages).
 import lazy { MentionSettingsDialog } from "Settings"
 import lazy { KeyboardShortcutsHost } from "Shortcuts"
-import lazy { ClipsContextPanel } from "Home"
-import lazy { WatchSuggestionsRail } from "Watch"
+import lazy { VideoSuggestions, WatchSuggestionsRail } from "Watch"
 // "Scan to get the app" draws a QR, whose encoder (Bloom's `QRCode`) never loads with the first page: the corner's card loads once it is
 // first drawn (a signed-out reader on a wide window).
 import lazy { MentionGetTheApp } from "Shell"
 
 /// The routed screens: the page's own stack, which keeps the browser's address. It is the shell's `main` panel, and in Deck mode the Deck's FIRST panel (one mount, never a
-/// second stack beside it); each saved column of the Deck draws the same stack inside its own `NavigationPanel`, with a history of its own. In a Deck panel (`deckHosted`) the
-/// likes of a post open under the post, in the same panel (the panel's split, as the original's panel host); anywhere else a page.
+/// second stack beside it); each saved column of the Deck draws the same stack inside its own `NavigationPanel`, with a history of its own.
 private struct AppStack: View {
   /// The shell's main stack (built once) also holds the settings dialog: one for the app, never one per Deck column.
   var settings: Bool = false
@@ -53,20 +50,7 @@ private struct AppStack: View {
       return route
     }
   }
-  @Environment(\.deckHosted) private var hosted
-  @Environment(\.deckOpenSplit) private var split
-  @Environment(\.deckChannel) private var channel
   private let session = MentionSession.shared
-
-  /// A column is built inside the Deck: its own split. The main screen is built once, outside every layout (the shell moves it between the standard shell, the Deck and the compact
-  /// window), so it asks the shell's channel, which says whether a Deck draws it now.
-  func openBeside(_ path: String) -> Bool {
-    if hosted {
-      split(path)
-      return true
-    }
-    return channel.split(path)
-  }
 
   var body: some View {
     // A group, no box of its own: the stack is the panel's as it is alone, and the dialog takes no room until it opens over the page.
@@ -74,10 +58,9 @@ private struct AppStack: View {
       // Each screen is drawn for the account in front (`PerAccount`): another account in front draws it again as that account, its
       // reads made again and nothing the one before held kept, while the stack keeps its place.
       // The sidebar's and the bar's places are kept once shown (`mentionDestinations`): pressed again, each is the page it was left as.
-      NavigationStack(root: Route.home, destinations: mentionDestinations(me: session.profile?.username)) { route in
+      NavigationStack(root: Route.home, related: mentionRelatedRoutes(), destinations: mentionDestinations(me: session.profile?.username)) { route in
         PerAccount { RouteScreen(route: mainRoute(route)) }
       }
-      .environment(openEngagement, EngagementOpener(open: { path in openBeside(path) }))
       // A page of the app is `noindex` unless its screen says its own robots (`PageHead.bloom`), as the backend's `X-Robots-Tag` says for
       // every app route with no page of its own (`appRoutePolicy`). A claim outside every screen ranks under every screen's (Bloom's
       // document head), so Home's `index,follow` stays; on the first address the backend's head holds it.
@@ -137,9 +120,8 @@ private struct RouteContextPanel: View {
     if showsWelcomePanel(pathname, wide: viewport.wide) {
       WelcomePanel(source: pathname).id(pathname)
     } else if pathname == "/clips" || pathname.hasPrefix("/clips/") {
-      // Clips (`/clips`, a post's clip `/clips/<postId>`) is immersive and has its own context panel, the videos like the reel in front
-      // (`app/(app)/_layout.tsx`'s `onVideosRoute`), or its replies once the reader opened them (`ClipsContextPanel`).
-      Deferred { ClipsContextPanel(onPlace: { path in push(href: path) }) } placeholder: { ListSkeleton() }
+      // The suggestions follow the current reel independently of its replies.
+      Deferred { VideoSuggestions(onPlace: { path in push(href: path) }) } placeholder: { ListSkeleton() }
     } else if watchPlayerHasRail(pathname) {
       // A video's watch page has its suggested videos there on a wide window: the player and the details in the main panel, the suggestions
       // in the rail beside it (YouTube's two columns in the shell's own).

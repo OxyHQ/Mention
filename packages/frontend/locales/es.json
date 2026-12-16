@@ -404,6 +404,19 @@
       "a11y": "Borrar todo el contenido"
     },
     "languages": {
+      "changeMain": "Cambiar idioma principal",
+      "addVersion": "Añadir una versión",
+      "addVersionHint": "Escribe otra versión. El original seguirá en {{language}}.",
+      "editing": "Elige qué versión editar",
+      "alternative": "Versión adicional",
+      "versionChip": "Versión · {{language}}",
+      "manage": "Gestionar {{language}}",
+      "manageHint": "Cambia el idioma o elimina esta versión.",
+      "keepText": "Conservar el texto original",
+      "swapTitle": "¿Establecer {{language}} como idioma principal?",
+      "swapHint": "Esta versión pasará a ser la original. Lo que escribiste en {{language}} se conservará como otra versión.",
+      "removeTitle": "¿Eliminar la versión en {{language}}?",
+      "removeHint": "Se eliminarán solo el texto y los archivos de esta versión.",
       "add": "Añadir un idioma",
       "makeMain": "Establecer como idioma principal",
       "missingText": "Escribe la publicación en {{language}} o elimina ese idioma.",
@@ -4397,13 +4410,13 @@
   "trust": {
     "explainer": {
       "title": "Insignia de confianza",
-      "thisAccount": "Esta cuenta ha ganado un {{score}}% de confianza.",
-      "meaning": "La insignia muestra el Ethos de Oxy que una cuenta se ha ganado: por recibir el aval de personas de confianza, por ser una persona real verificada y por ayudar a moderar.",
-      "scale": "La insignia muestra un porcentaje del 1% al 100% que se gana con el Ethos de Oxy. Cuanto más alto, más azul es la insignia.",
-      "notForSale": "Nadie puede comprar esta insignia ni recibirla como regalo. No está a la venta y el personal no puede concederla. Solo refleja el Ethos ganado.",
-      "noBadge": "Sin insignia significa que aún no hay Ethos. No es señal de mala reputación.",
-      "yourScore": "Para ver tu propio porcentaje, mira la insignia junto a tu nombre en tu perfil o abre Confianza en Acerca de. Sube a medida que ganas Ethos de Oxy.",
-      "earnTitle": "Qué da Ethos",
+      "thisAccount": "La puntuación de confianza de esta cuenta es del {{score}} %.",
+      "meaning": "La insignia muestra cuánto Ethos de Oxy ha ganado una cuenta. Ganas Ethos cuando te avalan personas de confianza, verificas que eres una persona real o ayudas a moderar.",
+      "scale": "Tu puntuación de confianza va del 1 % al 100 %. Cuanto más Ethos ganas, más sube el porcentaje y más azul se vuelve la insignia.",
+      "notForSale": "Esta insignia solo se consigue con el Ethos que ganas. No se puede comprar y el equipo no puede concederla.",
+      "noBadge": "Una cuenta sin insignia aún no ha ganado Ethos. Eso no indica que tenga mala reputación.",
+      "yourScore": "Estas acciones te permiten ganar Ethos. Puedes ver tu puntuación en la insignia junto a tu nombre o en la sección Confianza de Acerca de, en tu perfil.",
+      "earnTitle": "Cómo ganar Ethos",
       "done": "Entendido"
     }
   },
