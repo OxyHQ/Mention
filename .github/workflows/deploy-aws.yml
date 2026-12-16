@@ -162,7 +162,7 @@ jobs:
 
       - name: Set up Docker Buildx
         if: steps.current_build.outputs.current == 'true'
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        uses: OxyHQ/oxy/.github/actions/buildx@a590dacb74e89e937905c847c58bc3d1936198f1 # OxyHQ/oxy#2726, moves to @main
 
       # Production builds only what the owner reviewed: the Dockerfile, context,
       # target and both .dockerignore files must match the ONE pin in
