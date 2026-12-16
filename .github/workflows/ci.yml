@@ -819,6 +819,20 @@ jobs:
         working-directory: Mention/.worktrees/app
         run: deploy/web/build.sh
 
+  # No image from Docker Hub anonymously (its 429s and failing runner login stopped CI and
+  # deploys on 2026-12-16): the guard every Oxy repository runs (OxyHQ/oxy .github/actions/no-docker-hub).
+  no-docker-hub:
+    name: No Docker Hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: OxyHQ/oxy/.github/actions/no-docker-hub@main
+
   # `if: always()` so this still runs — and still fails — when something above
   # it failed or was cancelled.
   ci-complete:
@@ -833,6 +847,7 @@ jobs:
         backend-test,
         backend-test-rescue,
         web-first-load,
+        no-docker-hub,
       ]
     if: always()
     # Hosted: the required check must never wait on Seldon.
@@ -1070,6 +1085,9 @@ jobs:
           elif [ "$web" != success ]; then
             failures+=("web-first-load did not pass: $web")
           fi
+          # The Docker Hub guard is cheap and runs on every event.
+          guard="$(jq -r '."no-docker-hub".result' <<<"$RESULTS")"
+          [ "$guard" = success ] || failures+=("no-docker-hub did not pass: $guard")
           if [ "$verified" = true ]; then
             echo "::notice::${GITHUB_SHA} passed CI complete in the merge queue on this exact tree; the heavy jobs were not re-run."
           fi
