@@ -74,6 +74,20 @@ for (const path of paths) {
     }
   });
   const document = await page.goto(`${options.origin}${path}`, { waitUntil: 'load' });
+  // The picker hands the cropper and uploader a blob URL. Reading it exercises
+  // the served page's connect-src without a real file or an account change.
+  const canReadPickedFile = await page.evaluate(async () => {
+    const url = URL.createObjectURL(new Blob(['avatar']));
+    try {
+      const response = await fetch(url);
+      return response.ok && (await response.text()) === 'avatar';
+    } catch {
+      return false;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  });
+  if (!canReadPickedFile) problems.push('Cannot read a local file for cropping or upload');
   await page.waitForTimeout(6000);
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
