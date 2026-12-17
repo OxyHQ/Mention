@@ -65,7 +65,10 @@ import {
 } from '../../../../db/posts/engagementRankScan';
 import { rankingWeight } from '../../../../utils/rankingWeight';
 import { localizedEngagement } from '../../feeds/localizedEngagement';
-import { fetchWithRecencyFallback } from '../../../../utils/feedUtils';
+import {
+  fetchWithRecencyFallback,
+  LOCALIZED_RECENCY_WINDOWS_MS,
+} from '../../../../utils/feedUtils';
 import { logger } from '../../../../utils/logger';
 import { buildPreferredTopicWeights } from '../../../../services/feed/ranking/signalContext';
 import { ScoreCursor, chronoOrderBy, type ScoreCursorData } from '../../CursorBuilder';
@@ -1284,7 +1287,7 @@ export const popularSource: SourceModule = {
     const languages = scope.languages;
     const sessionWindow = ctx.paginationSession && (!after || ctx.seenPostIds?.includes(after.id));
     const where = and(...baseConditions) as SQL;
-    // Widen 7d → 30d → unbounded on raw rows. Only the winning window
+    // Widen on raw rows. Only the winning window
     // needs content, attachments and authorship records.
     const rows = await fetchWithRecencyFallback(
       cap,
@@ -1301,6 +1304,7 @@ export const popularSource: SourceModule = {
             })
           : selectPopularRows(getDb(), where, scope, since, after, cap),
       ctx.rankingAsOf ?? parsedCursor?.asOf ?? Date.now(),
+      sessionWindow && languages ? LOCALIZED_RECENCY_WINDOWS_MS : undefined,
     );
     return filterDiscoverable(await assemblePopular(rows));
   },
