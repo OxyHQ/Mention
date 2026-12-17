@@ -599,16 +599,21 @@ it('reads past ineligible localized leaders and merges the positive and zero run
   const tied = [await create(30, RECENT, content), await create(30, RECENT, content)]
     .sort()
     .reverse();
-  const zero = await create(0, RECENT, content);
+  const zeros = [await create(0, RECENT, content), await create(0, RECENT, content)]
+    .sort()
+    .reverse();
+  const olderZero = await create(0, OLDER, content);
   const ctx = {
     viewerBaseLanguages: ['et'],
     rankingAsOf: NOW,
     paginationSession: true,
     seenPostIds: [seen],
   } as FeedEngineContext;
-  for (const limit of [2, 4]) {
+  for (const limit of [2, 4, 6]) {
     const rows = await popularSource.gather(ctx, {}, limit);
-    expect(rows.map((p) => p.id)).toEqual([...tied, translated, zero].slice(0, limit));
-    expect(rows.map((p) => p.engagementScore)).toEqual([30, 30, 30, 0].slice(0, limit));
+    expect(rows.map((p) => p.id)).toEqual(
+      [...tied, translated, ...zeros, olderZero].slice(0, limit),
+    );
+    expect(rows.map((p) => p.engagementScore)).toEqual([30, 30, 30, 0, 0, 0].slice(0, limit));
   }
 });

@@ -334,6 +334,14 @@ async function selectByEngagementRank(
   return selectBanded(scan, selection);
 }
 
+// A backward scan of posts_public_originals_recent_idx gives DESC NULLS
+// FIRST. Spelling NULLS LAST instead favors posts_roots_chrono_idx, which
+// includes reposts. On sparse pages that visited over 270k rows to fill
+// six slots. Both keys are non-null, so ids break ties identically.
+function recentOriginalsOrder() {
+  return [desc(posts.createdAt), desc(posts.id)];
+}
+
 /**
  * When the localized rank scan hits its budget, order a bounded recent pool
  * by the same composite. All eligibility predicates stay INSIDE the limit.
@@ -348,7 +356,7 @@ export async function selectRecentTrendingPosts(
     .select({ id: posts.id, createdAt: posts.createdAt, score: postRankSql().as('recent_score') })
     .from(posts)
     .where(and(...postsPredicates(scan), ...windowSql(posts.createdAt, scan.window)))
-    .orderBy(desc(posts.createdAt), desc(posts.id))
+    .orderBy(...recentOriginalsOrder())
     .limit(scan.limit * 4)
     .as('recent_eligible');
   const best = db
@@ -686,9 +694,11 @@ function zeroRunQuery(scan: EngagementRankScan, limit: SQL) {
     );
   }
   const order =
-    scan.tiebreak === 'createdAt'
-      ? [sql`${posts.createdAt} desc nulls last`, sql`${posts.id} desc nulls last`]
-      : [sql`${posts.id} desc nulls last`];
+    scan.tiebreak === 'id'
+      ? [sql`${posts.id} desc nulls last`]
+      : scan.lane === 'popular' && scan.languages && !scan.after
+        ? recentOriginalsOrder()
+        : [sql`${posts.createdAt} desc nulls last`, sql`${posts.id} desc nulls last`];
   return (scan.db ?? getDb())
     .select({
       id: sql<string>`${posts.id}`.as('page_post_id'),
