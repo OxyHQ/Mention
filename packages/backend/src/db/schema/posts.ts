@@ -1292,6 +1292,13 @@ export const postEngagementRanks = pgTable(
       t.isReply,
       t.languages,
     ),
+    // A recent window with few matches can exhaust the all-time rank
+    // order before it fills a page. Start from the date range in that
+    // case. Keep language, score and id in the index so only matches
+    // need a post lookup. The rank-first index still serves dense pages.
+    index('post_engagement_ranks_recent_roots_idx')
+      .on(t.createdAt.desc(), t.engagementRank.desc(), t.postId.desc(), t.languages)
+      .where(sql`${t.isReply} = false and ${t.engagementRank} > 0`),
   ],
 );
 

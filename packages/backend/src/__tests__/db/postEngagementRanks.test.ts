@@ -316,6 +316,22 @@ describe("has_video follows the post's video media (0163, 0164)", () => {
 });
 
 describe('the schema around it', () => {
+  it('can read time, score, id and language from the recent positive roots index', async () => {
+    await seed();
+    const plan = await getDb().transaction(async (tx) => {
+      await tx.execute(sql`set local enable_seqscan = off`);
+      await tx.execute(sql`set local enable_sort = off`);
+      const rows = await tx.execute<Record<string, string>>(sql`
+        explain select post_id, engagement_rank, created_at from post_engagement_ranks
+        where engagement_rank > 0 and is_reply = false and languages && array['pt']
+          and created_at >= now() - interval '7 days' and created_at <= now()
+        order by created_at desc nulls last, engagement_rank desc nulls last, post_id desc nulls last`);
+      return rows.map((row) => row['QUERY PLAN']).join('\n');
+    });
+    expect(plan).toContain('Index Only Scan using post_engagement_ranks_recent_roots_idx');
+    expect(plan).toMatch(/Index Cond: .*created_at/);
+  });
+
   it('serves the positive run from its index, in order, without a sort', async () => {
     await seed();
     const plan = await getDb().transaction(async (tx) => {
