@@ -54,6 +54,16 @@ test("app profile: the answer is read from the envelope or bare, with where each
   #expect(appProfile(try JSON.parse("{\"error\":\"X\"}")) == none)
 }
 
+test("the photo row follows Oxy changes and removal unless Mention has its own photo") {
+  var profile = AppProfile(avatar: "saved", sources: ["avatar": "oxy"])
+  #expect(appProfilePhoto(profile, accountLoaded: false, accountAvatar: none) == avatarImageURL("saved"))
+  #expect(appProfilePhoto(profile, accountLoaded: true, accountAvatar: "new") == avatarImageURL("new"))
+  #expect(appProfilePhoto(profile, accountLoaded: true, accountAvatar: none) == none)
+  profile.sources["avatar"] = "app"
+  #expect(appProfilePhoto(profile, accountLoaded: true, accountAvatar: "new") == avatarImageURL("saved"))
+  #expect(appProfilePhoto(profile, accountLoaded: true, accountAvatar: none) == avatarImageURL("saved"))
+}
+
 test("app profile: links are written one per line and read back, naming the line that is no address") {
   let links = [AppProfileLink(url: "https://example.com", title: "My site"), AppProfileLink(url: "http://example.org")]
   #expect(appProfileLinksText(links) == "https://example.com My site\nhttp://example.org")

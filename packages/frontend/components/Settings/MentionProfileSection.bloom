@@ -254,13 +254,15 @@ struct MentionProfileSection: View {
     Group {
     if let current = profile {
       let photo = label("avatar")
+      let account = session.account.user
+      let photoURL = appProfilePhoto(current, accountLoaded: account != none, accountAvatar: account?.avatar)
       SettingsSection(String(localized: "settings.appProfile.title", defaultValue: "On Mention")) {
         GroupedSection {
           row("displayName", current, current.displayName)
           GroupedSectionItem(photo)
           .wrapControl()
           .description(appProfileSourceLabel(appProfileIsOwn(current, "avatar")))
-          .trailing(SettingsImagePreview(image: oxyImageURL(current.avatar, variant: avatarVariant)))
+          .trailing(SettingsImagePreview(image: photoURL))
           .chevron(false)
           .disabled(saving)
           .onPress {
