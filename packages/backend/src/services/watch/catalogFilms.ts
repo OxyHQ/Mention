@@ -389,7 +389,12 @@ const NASA_LICENSE = {
 const NASA_CAVEAT =
   'Public domain as a work of the U.S. government (NASA), not a Creative Commons license: third-party footage, music and partner-agency material inside a NASA film is not covered, and NASA marks it. Nothing in its artwork or logo implies NASA endorsement: the NASA insignia (14 CFR 1221) is not used. Never monetized, as The Color of Space.';
 
-/** A NASA documentary: public domain, rated for all ages (content-based), never monetized. */
+/**
+ * A NASA documentary: public domain, rated for all ages (content-based), never monetized. Public-domain status
+ * does not cover a NASA film's third-party material (news clips, stock footage, library music): Legal
+ * (2026-12-17) keeps The Europa Concept and Planetary Defenders: This Is Not an Exercise out for that reason,
+ * and a NASA film is added only after its footage and credits are checked.
+ */
 const nasa = (
   film: Omit<
     CatalogFilmDefinition,
@@ -1535,49 +1540,6 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     poster: { at: 124, centerX: 0.55 },
     trailer: { at: 88.7, seconds: 12 },
   },
-  nasa({
-    slug: 'the-europa-concept',
-    // Its title logo: title card over the dark Europa globe, original 4K file, t=101 s (fully faded in; card runs about 96-102 s); white lettering keyed by luminance, globe and orbit lines removed, cut out by Mention to a transparent ink of its own colour (public domain, as the film).
-    logoInk: 'light',
-    titleLogos: titleLogo(
-      'the-europa-concept.png',
-      'THE EUROPA CONCEPT',
-      'The Europa Concept',
-      'adapted',
-    ),
-    kind: 'movie',
-    title: 'The Europa Concept',
-    synopsis: [
-      en(
-        "How NASA's largest planetary spacecraft, Europa Clipper, went from concept to launch: the fight for approval, the crises before launch, and the thousands of people who built it.",
-      ),
-      es(
-        'Cómo la mayor nave planetaria de la NASA, Europa Clipper, pasó del concepto al lanzamiento: la lucha por su aprobación, las crisis antes del despegue y los miles de personas que la construyeron.',
-      ),
-    ],
-    year: 2026,
-    runtimeMinutes: 63,
-    director: 'NASA Jet Propulsion Laboratory',
-    genres: ['documentary'],
-    attribution:
-      '"The Europa Concept" — NASA/JPL (public domain). Source: https://images.nasa.gov/details/TheEuropaConceptv2',
-    sourceUrl: 'https://images.nasa.gov/details/TheEuropaConceptv2',
-    notes:
-      "Public domain: a NASA+ Original documentary by NASA's Jet Propulsion Laboratory, released 2026-11-23 (https://www.nasa.gov/missions/europa-clipper/nasa-documentary-captures-europa-clippers-journey-into-deep-space/; NASA+ page https://plus.nasa.gov/video/the-europa-concept/). Legal's end-credits check (2026-12-16) found crew and mission credits only; the film itself also shows news and archive clips (a CNN clip with its logo, credits \"Courtesy CNN / Reuters Connect\", PBS SoCal, Apollo 13 feature-film clips) and lists stock media and Universal Production Music, which public-domain status does not cover. File: NASA's original on images.nasa.gov (3840x2160 H.264, 6.1 GB). English captions: the SRT NASA publishes there. All ages: its NASA+ rating, TV-G (content-based).",
-    download: {
-      url: 'https://images-assets.nasa.gov/video/TheEuropaConceptv2/TheEuropaConceptv2~orig.mp4',
-      mime: 'video/mp4',
-    },
-    subtitles: [
-      nasaSrt(
-        'https://images-assets.nasa.gov/video/TheEuropaConceptv2/TheEuropaConceptv2.srt',
-        'https://images.nasa.gov/details/TheEuropaConceptv2',
-      ),
-    ],
-    backdrop: { at: 3436 },
-    poster: { at: 3190, centerX: 0.485 },
-    trailer: { at: 3184, seconds: 15 },
-  }),
   {
     slug: 'kde-the-documentary',
     // No title logo: the film shows no title card of its own (its opening logos run under 10 s and name CultRepo, KDE and a sponsor, not the title)
@@ -1622,50 +1584,6 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     poster: { at: 1904, centerX: 0.42 },
     trailer: { at: 1903, seconds: 14 },
   },
-  nasa({
-    slug: 'planetary-defenders-not-an-exercise',
-    // Its title logo: two title cards of the original 4K file: 'PLANETARY DEFENDERS' at t=77 s (over the Earth limb) and 'THIS IS NOT AN EXERCISE' at t=82 s (on black), each keyed by luminance and stacked, centred, at their printed relative size, cut out by Mention to a transparent ink of its own colour (public domain, as the film).
-    logoInk: 'light',
-    titleLogos: titleLogo(
-      'planetary-defenders-not-an-exercise.png',
-      'PLANETARY DEFENDERS / THIS IS NOT AN EXERCISE',
-      'Planetary Defenders: This Is Not an Exercise',
-      'adapted',
-    ),
-    kind: 'short',
-    title: 'Planetary Defenders: This Is Not an Exercise',
-    synopsis: [
-      en(
-        'When asteroid 2024 YR4 was found and briefly rated a possible Earth-impact risk, NASA and astronomers worldwide raced to track it, refine its orbit and finally clear it.',
-      ),
-      es(
-        'Cuando se descubrió el asteroide 2024 YR4 y se lo catalogó brevemente como un posible riesgo de impacto con la Tierra, la NASA y astrónomos de todo el mundo corrieron para seguirlo, afinar su órbita y, por fin, descartarlo.',
-      ),
-    ],
-    year: 2026,
-    runtimeMinutes: 20,
-    director: 'NASA Headquarters',
-    genres: ['documentary'],
-    attribution: '"Planetary Defenders: This Is Not an Exercise" — NASA (public domain)',
-    sourceUrl:
-      'https://images.nasa.gov/details/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise',
-    notes:
-      "Public domain: a NASA Headquarters documentary released 2026-09-28 (https://plus.nasa.gov/video/planetary-defenders-this-is-not-an-exercise/). Legal's end-credits check (2026-12-16) found NASA production credits only; the film's closing \"Footage provided by\" list also names NOIRLab, ESA, observatories and stock media, and it shows a social-media screenshot, which public-domain status does not cover. File: NASA's original on images.nasa.gov (3840x2160 H.264). English captions: the SRT NASA publishes there. All ages: content-based (Oxy editorial).",
-    download: {
-      url: 'https://images-assets.nasa.gov/video/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise~orig.mp4',
-      mime: 'video/mp4',
-    },
-    subtitles: [
-      nasaSrt(
-        'https://images-assets.nasa.gov/video/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise.srt',
-        'https://images.nasa.gov/details/NHQ_2026_0928_Planetary%20Defenders%20This%20Is%20Not%20an%20Exercise',
-      ),
-    ],
-    backdrop: { at: 718.5 },
-    poster: { at: 786, centerX: 0.51 },
-    trailer: { at: 700, seconds: 15 },
-    intro: { startSec: 37.4, endSec: 83.1 },
-  }),
   {
     slug: 'koji',
     // Its title logo: original 1080p AV1, frame at 10.5 s (title fully in); lettering is saturated red over grey clouds, keyed by redness (R minus max(G,B)) so the grey clouds and shadow drop out; 1318x834 RGBA, cut out by Mention to a transparent ink of its own colour (CC BY 3.0, as the film).

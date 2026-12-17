@@ -274,10 +274,10 @@ and its credit on its page:
   Blender Foundation", and no other Blender logo. Frames and previews still avoid title and credit cards.
 - **Cut out by Mention** (`adapted`, only under a license that allows it): Dominion and Lucent from Farm
   Transparency Project's official poster and artwork, Calafou from its own title card, The Color of Space
-  from NASA+'s key art, each keyed to a transparent ink of its own colour. The Europa Concept, Planetary
-  Defenders: This Is Not an Exercise, Koji, TAG TEAM and 096 – SCP Short Film likewise from their own title
-  cards (a NASA logo never carries the NASA insignia). Apollo 13: Home Safe, X-59 and KDE: The Documentary
-  show no clean title card of their own, so they have no logo and their cover shows its art alone.
+  from NASA+'s key art, each keyed to a transparent ink of its own colour. Koji, TAG TEAM and 096 – SCP Short
+  Film likewise from their own title cards (a NASA logo never carries the NASA insignia). Apollo 13: Home
+  Safe, X-59 and KDE: The Documentary show no clean title card of their own, so they have no logo and their
+  cover shows its art alone.
 - **Free software shorts**: Pepper & Carrot (episode 6), Escape to Freedom and User Liberation, cut out by
   Mention from their own title cards (CC BY-SA 4.0). Fight to Repair, Rewind, The University of Costumed
   Heroes and ShoeTool show no title card of their own (only an in-world sign or none), so they have no
