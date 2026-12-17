@@ -31,7 +31,7 @@
   },
   "scripts": {
     "prepare": "node scripts/install-git-hooks.mjs || true",
-    "verify": "bun scripts/pre-push.mjs --all",
+    "verify": "sh .githooks/pre-push --all",
     "dev": "bun run --no-orphans --filter '*' dev",
     "dev:backend": "bun run --no-orphans --cwd packages/backend dev",
     "build": "bun run build:shared-types && bun run build:publishing && bun run --cwd packages/backend build && bun run --cwd packages/mcp build",
@@ -87,7 +87,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@oxy.so/doctor": "1.11.0",
+    "@oxy.so/doctor": "1.12.0",
     "@types/node": "catalog:",
     "semver": "^7.8.6",
     "typescript": "catalog:",

@@ -3,6 +3,21 @@
 # What it checks, and how to skip one push: docs/engineering/pre-push-verify.md
 # bun runs it: from PATH, else its own install (~/.bun/bin). Without bun no check runs (the Bloom app's and its Android
 # Kotlin included), so the push stops: a check that silently skipped let a push break main's Android build (2026-12-12).
-command -v bun >/dev/null 2>&1 || [ ! -x "$HOME/.bun/bin/bun" ] || PATH="$HOME/.bun/bin:$PATH"
-command -v bun >/dev/null 2>&1 || { echo "pre-push: bun is not on PATH nor at ~/.bun/bin; the checks cannot run, so the push is stopped (install bun, or OXY_SKIP_PRE_PUSH=1 to skip one push on purpose)." >&2; [ "${OXY_SKIP_PRE_PUSH:-}" = 1 ] && exit 0; exit 1; }
-exec bun "$(git rev-parse --show-toplevel)/scripts/pre-push.mjs" "$@"
+# The checks run under the Bun this repository pins (packageManager), never whatever `bun` is
+# first on PATH: oxy-pinned-bun (@oxy.so/doctor) finds or fetches that exact version, and fails
+# with the command that fixes it rather than fall back to another.
+[ "${OXY_SKIP_PRE_PUSH:-}" = 1 ] && exit 0
+root=$(git rev-parse --show-toplevel)
+pinned="$root/node_modules/@oxy.so/doctor/src/pinned-bun.mjs"
+[ -f "$pinned" ] || {
+  echo "pre-push: @oxy.so/doctor 1.12+ is not installed, so the pinned Bun cannot be found; run: bun install" >&2
+  exit 1
+}
+runtime=$(command -v node || command -v bun || command -v "$HOME/.bun/bin/bun") || {
+  echo "pre-push: neither node nor bun is installed; install Bun (https://bun.sh)." >&2
+  exit 1
+}
+bin=$("$runtime" "$pinned" "$root") || exit 1
+PATH="$bin:$PATH"
+export PATH
+exec "$bin/bun" "$root/scripts/pre-push.mjs" "$@"
