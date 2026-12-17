@@ -353,11 +353,11 @@ export async function selectRecentTrendingPosts(
   scan: EngagementRankScan & { lane: 'trending' | 'popular'; tiebreak: 'createdAt'; after?: never },
 ): Promise<EngagementRankedPost[]> {
   const db = scan.db ?? getDb();
+  const matching = recentKeys(scan, 'all');
   const recent = db
-    .select({ id: posts.id, createdAt: posts.createdAt, score: postRankSql().as('recent_score') })
-    .from(posts)
-    .where(and(...postsPredicates(scan), ...windowSql(posts.createdAt, scan.window)))
-    .orderBy(...recentOriginalsOrder())
+    .select()
+    .from(matching)
+    .orderBy(desc(matching.createdAt), desc(matching.id))
     .limit(scan.limit * 4)
     .as('recent_eligible');
   const best = db
@@ -647,36 +647,39 @@ function localizedPositiveRun(scan: EngagementRankScan) {
     .limit(scan.limit);
 }
 
-function shortRankWindow(window: EngagementRankWindow | undefined): boolean {
+export function shortRankWindow(window: EngagementRankWindow | undefined): boolean {
   const { since, until } = window ?? {};
   return !!since && !!until && until.getTime() - since.getTime() <= LOCALIZED_RANK_WINDOW_MS;
 }
 
 /**
- * The positive run was exhausted in the same snapshot. A sparse language
- * may have only a dozen unranked originals in a week. Walking the chrono
- * index until LIMIT is satisfied can read tens of thousands of unrelated
- * posts. Keep the order outside the filter (OFFSET 0 prevents flattening)
- * so Postgres can intersect the language and date indexes. Sort only keys,
- * including negative scores, then fetch the selected posts once.
+ * A sparse language may have only a dozen unranked originals in a week.
+ * Walking the chrono index until LIMIT is satisfied can read tens of
+ * thousands of unrelated posts. In short windows keep ordering outside the
+ * filter so Postgres can intersect the language and date indexes, including
+ * on the timeout path. Wider scans retain the ordered index walk.
  */
-function localizedRemainder(scan: EngagementRankScan, limit: number) {
+function recentKeys(scan: EngagementRankScan, band: 'all' | 'nonPositive') {
   const db = scan.db ?? getDb();
   const score = postRankSql();
-  const matching = db
-    .select({ id: posts.id, createdAt: posts.createdAt, score: score.as('rest_score') })
+  const keys = db
+    .select({ id: posts.id, createdAt: posts.createdAt, score: score.as('recent_score') })
     .from(posts)
     .where(
       and(
-        sql`${score} <= 0`,
-        listedSql(),
+        band === 'nonPositive' ? sql`${score} <= 0` : undefined,
         ...postsPredicates(scan),
         ...windowSql(posts.createdAt, scan.window),
       ),
-    )
-    // Drizzle omits a numeric zero. Keep the literal in the generated SQL.
-    .offset(sql`0` as unknown as number)
-    .as('matching');
+    );
+  const filterFirst = scan.lane === 'popular' && scan.languages && shortRankWindow(scan.window);
+  // OFFSET 0 prevents flattening. Drizzle omits a numeric zero.
+  return (filterFirst ? keys.offset(sql`0` as unknown as number) : keys).as('matching');
+}
+
+function localizedRemainder(scan: EngagementRankScan, limit: number) {
+  const db = scan.db ?? getDb();
+  const matching = recentKeys(scan, 'nonPositive');
   const page = db
     .select()
     .from(matching)

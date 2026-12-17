@@ -30,10 +30,13 @@ export const FEED_RECENCY_WINDOWS_MS: readonly number[] = [
 ];
 
 // A sparse language can run out of recent roots on the first refill.
-// Give the date-first rank index another week before trying a full month.
-export const LOCALIZED_RANK_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+// Grow in weeks while a date-first scan is cheap. A jump straight from
+// 14 days to a month took the originals scan from 47k to 1.74M entries.
+const WEEK_MS = FEED_RECENCY_WINDOWS_MS[0];
+export const LOCALIZED_RANK_WINDOW_MS = 3 * WEEK_MS;
 export const LOCALIZED_RECENCY_WINDOWS_MS = [
-  FEED_RECENCY_WINDOWS_MS[0],
+  WEEK_MS,
+  2 * WEEK_MS,
   LOCALIZED_RANK_WINDOW_MS,
   ...FEED_RECENCY_WINDOWS_MS.slice(1),
 ];
