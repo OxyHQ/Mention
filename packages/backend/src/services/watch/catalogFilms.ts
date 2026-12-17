@@ -1607,7 +1607,14 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'kde-the-documentary',
-    // No title logo: the film shows no title card of its own (its opening logos run under 10 s and name CultRepo, KDE and a sponsor, not the title)
+    // Its title logo: the "KDE / THE DOCUMENTARY" title lockup of the film's official YouTube thumbnail (https://i.ytimg.com/vi/1Vyzla9mx4g/maxresdefault.jpg, CultRepo's upload https://www.youtube.com/watch?v=1Vyzla9mx4g), cut out by Mention to a transparent ink of its own white (CC BY 4.0, as the film). No organisation logo (the KDE gear, the CultRepo ghost) is in it.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'kde-the-documentary.png',
+      'KDE THE DOCUMENTARY',
+      'KDE: The Documentary — The Story of Free Software Underdogs',
+      'adapted',
+    ),
     kind: 'movie',
     title: 'KDE: The Documentary — The Story of Free Software Underdogs',
     synopsis: [
@@ -1625,7 +1632,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     licenseId: 'CC-BY-4.0',
     ageRating: '0',
     attribution:
-      '"KDE: The Documentary — The Story of Free Software Underdogs" by CultRepo / KDE, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://www.youtube.com/watch?v=1Vyzla9mx4g',
+      '"KDE: The Documentary — The Story of Free Software Underdogs" by CultRepo / KDE, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://www.youtube.com/watch?v=1Vyzla9mx4g Title logo cut out by Mention from the film\'s official thumbnail (CultRepo / KDE, CC BY 4.0).',
     rights: {
       sourceUrl:
         'https://commons.wikimedia.org/wiki/File:KDE-_The_Documentary_%E2%80%94_The_Story_of_Free_Software_Underdogs.webm',
@@ -1695,7 +1702,14 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   nasa({
     slug: 'x-59-quesst',
-    // No title logo: its title card (about 290 s) sits over a busy photograph of the aircraft with the NASA insignia, so no clean key is possible, and a NASA mark must not be in a logo
+    // Its title logo: the film's own title card at about 290 s ("X-59 / NASA'S Quesst for Quiet Supersonic Flight"), cut out by Mention to a transparent ink of its own white (public domain, as the film). The NASA insignia is not in it.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'x-59-quesst.png',
+      "X-59 NASA'S Quesst for Quiet Supersonic Flight",
+      'X-59: NASA’s “Quesst” for Quiet Supersonic Flight',
+      'adapted',
+    ),
     kind: 'short',
     title: 'X-59: NASA’s “Quesst” for Quiet Supersonic Flight',
     synopsis: [
@@ -1710,7 +1724,8 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     runtimeMinutes: 24,
     director: 'NASA',
     genres: ['documentary'],
-    attribution: "\"X-59: NASA's 'Quesst' for Quiet Supersonic Flight\" — NASA (public domain)",
+    attribution:
+      "\"X-59: NASA's 'Quesst' for Quiet Supersonic Flight\" — NASA (public domain). Title logo cut out by Mention from the film's own title card.",
     sourceUrl:
       'https://commons.wikimedia.org/wiki/File:X-59_-_NASA%E2%80%99s_%E2%80%9CQuesst%E2%80%9D_for_Quiet_Supersonic_Flight.webm',
     notes:
@@ -1770,7 +1785,14 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   nasa({
     slug: 'apollo-13-home-safe',
-    // No title logo: the film shows no title card of its own (it opens on a date caption and archive footage)
+    // Its title logo: the "APOLLO 13: HOME SAFE" title of NASA's official YouTube thumbnail/key art (https://i.ytimg.com/vi/WM8kjDF0IJU/maxresdefault.jpg, https://www.youtube.com/watch?v=WM8kjDF0IJU), cut out by Mention to a transparent ink of its own white (public domain, as the film). The NASA insignia is not in it.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'apollo-13-home-safe.png',
+      'APOLLO 13: HOME SAFE',
+      'Apollo 13: Home Safe',
+      'adapted',
+    ),
     kind: 'short',
     title: 'Apollo 13: Home Safe',
     synopsis: [
@@ -1785,7 +1807,8 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     runtimeMinutes: 30,
     director: 'David Anderson',
     genres: ['documentary'],
-    attribution: '"Apollo 13: Home Safe" — NASA (public domain)',
+    attribution:
+      '"Apollo 13: Home Safe" — NASA (public domain). Title logo cut out by Mention from NASA\'s official key art for the film.',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:Apollo_13_-_Home_Safe.webm',
     notes:
       "Public domain: {{PD-NASA}} on the Wikimedia Commons file page (its license review is still pending, NASA's authorship is stated on the page), produced and edited by David Anderson; NASA's YouTube upload of 2020-04-11 is https://www.youtube.com/watch?v=WM8kjDF0IJU. Legal's ending check (2026-12-16): NASA archive photos and footage, no third-party credit. File: the Commons original (1920x1080 VP9). English captions: NASA's manual captions on that upload. All ages: content-based (Oxy editorial).",
