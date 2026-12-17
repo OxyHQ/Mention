@@ -53,9 +53,16 @@ export interface CatalogFilmDefinition {
   /** The file Mention downloads and stores in the official account's Oxy Files. */
   /**
    * `master`: an editing master (ProRes), read where it is and re-encoded whole for streaming,
-   * with `audioUrl` when the master keeps its sound in a file of its own.
+   * with `audioUrl` when the master keeps its sound in a file of its own (`audioLayout: 'stereo'`
+   * when that file tags its two channels as a layout the AAC encoder refuses: a DCP's Lt/Rt "downmix").
    */
-  download: { url: string; mime: string; master?: true; audioUrl?: string };
+  download: { url: string; mime: string; master?: true; audioUrl?: string; audioLayout?: 'stereo' };
+  /**
+   * Its file is HDR the file does not say so itself (untagged): how it is coded. The seed then makes
+   * the SDR BT.709 master of it (tone mapped, tagged) that every later step reads, and
+   * `scripts/lib/filmEncoding.ts` holds the chain. None: the file is SDR already.
+   */
+  hdr?: FilmHdrSource;
   /** The 16:9 backdrop and the 2:3 poster, cut from these frames. */
   backdrop: FilmFrame;
   poster: FilmFrame;
@@ -94,6 +101,17 @@ export interface CatalogFilmDefinition {
    * them), measured on the file itself; none: not known, and nothing is offered.
    */
   intro?: { startSec: number; endSec: number };
+}
+
+/** How an untagged HDR file is coded (PQ, the primaries and matrix it was mastered in) and the SDR master made of it. */
+export interface FilmHdrSource {
+  transfer: 'smpte2084';
+  primaries: 'smpte432' | 'bt2020';
+  matrix: 'bt2020nc' | 'bt709';
+  /** The SDR master's height: its width follows. A one-shot seed run is bound to 55 minutes, which a 4K HDR encode cannot keep. */
+  height: number;
+  /** The operator that compresses the highlights; Hable's keeps their contrast. */
+  tonemap: 'hable' | 'mobius';
 }
 
 /**
@@ -247,6 +265,16 @@ const translatedTracks = (
     credit: `Translated by Mention (machine translation) from ${from}`,
     license,
   }));
+
+/** Netflix's EBU STL subtitles of Meridian, converted to WebVTT and kept with the code (`subtitles/meridianNetflix.json`). */
+const meridianCaptions = (language: string, label: string): FilmSubtitleDefinition => ({
+  language,
+  label,
+  source: 'producer',
+  credit: 'Netflix, Inc., CC BY 4.0',
+  creditUrl: 'https://sites.google.com/netflix.com/opencontent',
+  license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+});
 
 /** Commons' TimedText tracks of a file, by their page codes (their tag is the code's BCP 47 form). */
 const commonsTracks = (file: string, codes: string): FilmSubtitleDefinition[] =>
@@ -1607,7 +1635,14 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'kde-the-documentary',
-    // No title logo: the film shows no title card of its own (its opening logos run under 10 s and name CultRepo, KDE and a sponsor, not the title)
+    // Its title logo: the "KDE / THE DOCUMENTARY" title lockup of the film's official YouTube thumbnail (https://i.ytimg.com/vi/1Vyzla9mx4g/maxresdefault.jpg, CultRepo's upload https://www.youtube.com/watch?v=1Vyzla9mx4g), cut out by Mention to a transparent ink of its own white (CC BY 4.0, as the film). No organisation logo (the KDE gear, the CultRepo ghost) is in it.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'kde-the-documentary.png',
+      'KDE THE DOCUMENTARY',
+      'KDE: The Documentary — The Story of Free Software Underdogs',
+      'adapted',
+    ),
     kind: 'movie',
     title: 'KDE: The Documentary — The Story of Free Software Underdogs',
     synopsis: [
@@ -1625,7 +1660,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     licenseId: 'CC-BY-4.0',
     ageRating: '0',
     attribution:
-      '"KDE: The Documentary — The Story of Free Software Underdogs" by CultRepo / KDE, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://www.youtube.com/watch?v=1Vyzla9mx4g',
+      '"KDE: The Documentary — The Story of Free Software Underdogs" by CultRepo / KDE, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://www.youtube.com/watch?v=1Vyzla9mx4g. Title logo cut out by Mention from the film\'s official thumbnail (CultRepo / KDE, CC BY 4.0).',
     rights: {
       sourceUrl:
         'https://commons.wikimedia.org/wiki/File:KDE-_The_Documentary_%E2%80%94_The_Story_of_Free_Software_Underdogs.webm',
@@ -1695,7 +1730,14 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   nasa({
     slug: 'x-59-quesst',
-    // No title logo: its title card (about 290 s) sits over a busy photograph of the aircraft with the NASA insignia, so no clean key is possible, and a NASA mark must not be in a logo
+    // Its title logo: the film's own title card at about 290 s ("X-59 / NASA'S Quesst for Quiet Supersonic Flight"), cut out by Mention to a transparent ink of its own white (public domain, as the film). The NASA insignia is not in it.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'x-59-quesst.png',
+      "X-59 NASA'S Quesst for Quiet Supersonic Flight",
+      'X-59: NASA’s “Quesst” for Quiet Supersonic Flight',
+      'adapted',
+    ),
     kind: 'short',
     title: 'X-59: NASA’s “Quesst” for Quiet Supersonic Flight',
     synopsis: [
@@ -1710,7 +1752,8 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     runtimeMinutes: 24,
     director: 'NASA',
     genres: ['documentary'],
-    attribution: "\"X-59: NASA's 'Quesst' for Quiet Supersonic Flight\" — NASA (public domain)",
+    attribution:
+      "\"X-59: NASA's 'Quesst' for Quiet Supersonic Flight\" — NASA (public domain). Title logo cut out by Mention from the film's own title card.",
     sourceUrl:
       'https://commons.wikimedia.org/wiki/File:X-59_-_NASA%E2%80%99s_%E2%80%9CQuesst%E2%80%9D_for_Quiet_Supersonic_Flight.webm',
     notes:
@@ -1770,7 +1813,14 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   nasa({
     slug: 'apollo-13-home-safe',
-    // No title logo: the film shows no title card of its own (it opens on a date caption and archive footage)
+    // Its title logo: the "APOLLO 13: HOME SAFE" title of NASA's official YouTube thumbnail/key art (https://i.ytimg.com/vi/WM8kjDF0IJU/maxresdefault.jpg, https://www.youtube.com/watch?v=WM8kjDF0IJU), cut out by Mention to a transparent ink of its own white (public domain, as the film). The NASA insignia is not in it.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'apollo-13-home-safe.png',
+      'APOLLO 13: HOME SAFE',
+      'Apollo 13: Home Safe',
+      'adapted',
+    ),
     kind: 'short',
     title: 'Apollo 13: Home Safe',
     synopsis: [
@@ -1785,7 +1835,8 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     runtimeMinutes: 30,
     director: 'David Anderson',
     genres: ['documentary'],
-    attribution: '"Apollo 13: Home Safe" — NASA (public domain)',
+    attribution:
+      '"Apollo 13: Home Safe" — NASA (public domain). Title logo cut out by Mention from NASA\'s official key art for the film.',
     sourceUrl: 'https://commons.wikimedia.org/wiki/File:Apollo_13_-_Home_Safe.webm',
     notes:
       "Public domain: {{PD-NASA}} on the Wikimedia Commons file page (its license review is still pending, NASA's authorship is stated on the page), produced and edited by David Anderson; NASA's YouTube upload of 2020-04-11 is https://www.youtube.com/watch?v=WM8kjDF0IJU. Legal's ending check (2026-12-16): NASA archive photos and footage, no third-party credit. File: the Commons original (1920x1080 VP9). English captions: NASA's manual captions on that upload. All ages: content-based (Oxy editorial).",
@@ -1846,5 +1897,59 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     poster: { at: 1200, centerX: 0.45 },
     trailer: { at: 103, seconds: 14 },
     intro: { startSec: 0, endSec: 96.24 },
+  },
+  {
+    slug: 'meridian',
+    // Its title logo: the MERIDIAN title card at 23.5–27 s (cream lettering over the archival street shot), keyed by Mention to a transparent ink of its own colour from a clean plate of the same static shot (CC BY 4.0, as the film). The film's end titles carry a Netflix wordmark, which no cover, preview or logo of Mention's shows.
+    logoInk: 'light',
+    titleLogos: titleLogo('meridian.png', 'Meridian', 'Meridian', 'adapted'),
+    kind: 'short',
+    title: 'Meridian',
+    synopsis: [
+      en(
+        'Los Angeles, 1947. Three men have vanished from the same stretch of coast road above El Matador Beach, and two detectives go over the case in the squad room before one of them goes out to see the road for himself. A noir mystery shot in 4K HDR by Virgin Soil Pictures and released by Netflix as open content, with its production materials.',
+      ),
+      es(
+        'Los Ángeles, 1947. Tres hombres han desaparecido del mismo tramo de la carretera de la costa, sobre la playa de El Matador, y dos detectives repasan el caso en la comisaría antes de que uno de ellos salga a ver la carretera con sus propios ojos. Un misterio noir rodado en 4K HDR por Virgin Soil Pictures y publicado por Netflix como contenido abierto, junto con sus materiales de producción.',
+      ),
+    ],
+    year: 2016,
+    runtimeMinutes: 12,
+    director: 'Curtis Clark',
+    genres: ['mystery', 'drama'],
+    licenseId: 'CC-BY-4.0',
+    ageRating: '13',
+    attribution: `Meridian (2016) © Netflix, Inc., CC BY 4.0. Converted to SDR by Oxy. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://sites.google.com/netflix.com/opencontent',
+      licensor: 'Netflix, Inc.',
+      notes:
+        'CC BY 4.0: Netflix Open Content ("Our open source content is available under the Creative Commons Attribution 4.0 International Public License") and the license file beside the masters (https://s3.amazonaws.com/download.opencontent.netflix.com/Meridian/). Produced by Virgin Soil Pictures, directed by Curtis Clark (end titles; © 2016 Virgin Soil Pictures, Inc.). Attribution: "Meridian (2016) © Netflix, Inc., CC BY 4.0" linked to https://creativecommons.org/licenses/by/4.0/, with the note "Converted to SDR by Oxy". File: the 4K HDR MP4 (https://s3.amazonaws.com/download.opencontent.netflix.com/Meridian/Meridian_UHD4k5994_HDR_P3PQ.mp4: H.264, 3840x2160, 59.94 fps, no audio stream, untagged but PQ / P3), tone mapped by the seed to an SDR BT.709 master at 1920x1080 and the same frame rate (the one-shot seed run is bound to 55 minutes, which a 4K HDR encode cannot keep). Sound: the official English stereo (Lt/Rt) mix of the DCP, 24-bit 48 kHz PCM, 718.94 s as the picture (MER_SHR_C_EN-XX_US-NR_51_LTRT_UHD_20160913_OV_01_EN_20_B.mxf); no other language is published as a separate track. Subtitles: Netflix\'s EBU STL files (https://s3.amazonaws.com/download.opencontent.netflix.com/Meridian/subtitles/STL/) converted to WebVTT (ISO 6937 text, 25 fps time codes): English SDH (Meridian_en_CC.stl), Danish (Meridian_da_SUBS.stl) and Swahili (Meridian_sv_SUBS.stl: named "sv", its text is Kiswahili). Artwork: frames of the film (backdrop 388 s, poster 448 s, preview 196 s), no AI imagery; its logo is the film\'s own title card, cut out by Mention. The end titles show Netflix, Sony, RED, FotoKem, Dolby and Rohde & Schwarz marks: no frame, preview or logo of Mention\'s shows them, and nothing implies Netflix endorses Mention. Age 13+: a noir mystery with menace, smoking and a drawn gun, no gore (Oxy editorial).',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://s3.amazonaws.com/download.opencontent.netflix.com/Meridian/Meridian_UHD4k5994_HDR_P3PQ.mp4',
+      mime: 'video/mp4',
+      master: true,
+      audioLayout: 'stereo',
+      audioUrl:
+        'https://s3.amazonaws.com/download.opencontent.netflix.com/Meridian/MER_SHR_C_EN-XX_US-NR_51_LTRT_UHD_20160913_OV/MER_SHR_C_EN-XX_US-NR_51_LTRT_UHD_20160913_OV/MER_SHR_C_EN-XX_US-NR_51_LTRT_UHD_20160913_OV_01_EN_20_B.mxf',
+    },
+    hdr: {
+      transfer: 'smpte2084',
+      primaries: 'smpte432',
+      matrix: 'bt2020nc',
+      height: 1080,
+      tonemap: 'hable',
+    },
+    subtitles: [
+      meridianCaptions('en', 'English (SDH)'),
+      meridianCaptions('da', languageName('da')),
+      meridianCaptions('sw', languageName('sw')),
+    ],
+    backdrop: { at: 388 },
+    poster: { at: 448 },
+    trailer: { at: 196, seconds: 14 },
   },
 ];

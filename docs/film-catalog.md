@@ -149,6 +149,12 @@ records side-loaded WebVTT there as "not drawn yet"); Mention builds no iOS app 
 only), so no rendition is added. When one ships, subtitles move into the playlist rather than a second
 path being kept.
 
+Netflix publishes its open content's subtitles as EBU STL (EBU Tech 3264). `packages/backend/src/services/watch/ebuStl.ts` converts one
+to WebVTT: the 25 fps binary time codes (less the programme's start time code), ISO 6937 text (an accent is a prefix
+byte; the code page number in the file is not its encoding) and the italics and underline codes; another character
+code table than Latin is refused. Meridian's en (SDH), da and sw tracks are kept in `packages/backend/src/services/watch/subtitles/meridianNetflix.json`
+(`sw`: the file Netflix names `sv` holds Kiswahili).
+
 Pendatang: en, ms, zh-Hans, zh-Hant, it, yue from Commons; es, ta, id, ja from Kuman Pictures'
 official YouTube upload (CC BY 3.0, recorded in the film's rights notes).
 
@@ -279,6 +285,20 @@ finer age than the band (under 13, teen, adult).
 
 An editing master (`download.master`) is read where it is and re-encoded whole for streaming.
 
+**HDR sources.** A file that is HDR but does not say so (untagged PQ, as Netflix's Meridian MP4) names how it
+is coded in the definition's `hdr` (`transfer`, `primaries`, `matrix`, `tonemap`, and the `height` of the
+master). The seed (`hdrToSdrArgs`, `scripts/lib/filmEncoding.ts`) then states that colour (setparams), takes
+each frame to the master's height in linear light (zscale, 100 nits as white), converts its primaries to
+BT.709, tone maps it (Hable) and codes BT.709 limited range, 8-bit 4:2:0, tagged BT.709. The frame rate is
+never touched, and the encode never copies the picture. The height is the one thing that is not the
+source's: a one-shot seed run is bound to 55 minutes and a 4K HDR tone map runs several times slower than
+the film (measured: about 1.2x on four cores at 1080p, over 4x at 2160p). Every later step (frames, preview,
+Oxy's HLS ladder) reads that SDR master. `download.audioLayout: 'stereo'` reads a sound file whose two channels
+a DCP tags as the "downmix" layout, which the AAC encoder refuses, as stereo.
+
+Meridian (Netflix Open Content, CC BY 4.0): its 4K HDR MP4 has no sound, so its sound is the DCP's official
+English stereo mix (`audioUrl`), the same length as the picture; the master is 1920x1080 at 59.94 fps.
+
 Two layers, nothing baked into an image: the card art (`card_landscape_file_id` 16:9 for rows and the
 hero, `card_portrait_file_id` 2:3), text-free frames of the film, with the transparent title logo drawn
 over it at the bottom left on a shade, at runtime. A film with no card art uses its backdrop (then its
@@ -334,6 +354,9 @@ and its credit on its page:
   Film likewise from their own title cards (a NASA logo never carries the NASA insignia). Apollo 13: Home
   Safe, X-59 and KDE: The Documentary show no clean title card of their own, so they have no logo and their
   cover shows its art alone.
+- **Meridian**: the film's own MERIDIAN title card (cream lettering over a static street shot), keyed by Mention
+  to a transparent ink of its own colour from a clean plate of the same shot (`adapted`, CC BY 4.0). Its end
+  titles show Netflix's and other companies' marks: no frame, preview or logo of Mention's carries them.
 - **Free software shorts**: Pepper & Carrot (episode 6), Escape to Freedom and User Liberation, cut out by
   Mention from their own title cards (CC BY-SA 4.0). Fight to Repair, Rewind, The University of Costumed
   Heroes and ShoeTool show no title card of their own (only an in-world sign or none), so they have no

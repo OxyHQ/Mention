@@ -1,0 +1,23 @@
+name: SDK listed
+
+# This repository's apps read SDKs by path (bloom.json's `"path"`: oxy, Allo, Gemies, Clarity). Each SDK's consumers.json must list
+# them, so the SDK's pull requests are checked against them; this fails, printing the entry to add, while one does not
+# (OxyHQ/oxy .github/workflows/sdk-listed.yml, docs/engineering/build-and-deploy.md#the-sdk-consumer-guard).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-listed-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  listed:
+    uses: OxyHQ/oxy/.github/workflows/sdk-listed.yml@main

@@ -668,3 +668,48 @@ it('fills a sparse fortnight with readable zero scores before negative scores, i
   expect(rows.map((p) => p.id)).toEqual([recent, zero, translated, negative]);
   expect(rows.map((p) => p.engagementScore)).toEqual([3, 0, 0, -1]);
 });
+
+it('widens an exhausted fortnight by one week and keeps older hits for the next page', async () => {
+  const content = { postClassification: { languages: ['lv'] } } as Partial<PostRecordInput>;
+  const fresh = await create(1, RECENT, content);
+  const thirdWeek = await create(3, new Date(NOW - 21 * 86400000), content);
+  const month = await create(100, new Date(NOW - 22 * 86400000), content);
+  const ctx = {
+    viewerBaseLanguages: ['lv'],
+    rankingAsOf: NOW,
+    paginationSession: true,
+  } as FeedEngineContext;
+  expect((await popularSource.gather(ctx, {}, 2)).map((p) => p.id)).toEqual([thirdWeek, fresh]);
+  expect(
+    (await popularSource.gather({ ...ctx, seenPostIds: [thirdWeek, fresh] }, {}, 2)).map(
+      (p) => p.id,
+    ),
+  ).toEqual([month]);
+  expect(
+    (await popularSource.gather({ ...ctx, paginationSession: false }, {}, 2)).map((p) => p.id),
+  ).toEqual([month, thirdWeek]);
+});
+
+it('does not send a new short window down the timeout path after a month times out', async () => {
+  const content = { postClassification: { languages: ['lt'] } } as Partial<PostRecordInput>;
+  const ctx = {
+    viewerBaseLanguages: ['lt'],
+    rankingAsOf: NOW,
+    paginationSession: true,
+  } as FeedEngineContext;
+  const month = await create(100, new Date(NOW - 25 * 86400000), content);
+  const timeout = vi
+    .spyOn(deadlines, 'withStatementTimeout')
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([])
+    .mockResolvedValueOnce([])
+    .mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: '57014' }));
+  try {
+    expect((await popularSource.gather(ctx, {}, 1)).map((p) => p.id)).toEqual([month]);
+    const fresh = await create(5, RECENT, content);
+    expect((await popularSource.gather(ctx, {}, 1)).map((p) => p.id)).toEqual([fresh]);
+    expect(timeout).toHaveBeenCalledTimes(5);
+  } finally {
+    timeout.mockRestore();
+  }
+});

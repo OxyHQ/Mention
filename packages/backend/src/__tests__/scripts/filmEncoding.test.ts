@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   audioProblems,
+  hdrToSdrArgs,
   type ProbedAudio,
   streamingEncodeArgs,
 } from '../../scripts/lib/filmEncoding';
@@ -204,5 +205,71 @@ describe('the audio of an encoded feature', () => {
         good[2] as ProbedAudio,
       ])[0],
     ).toMatch(/is not the default/);
+  });
+});
+
+describe('the SDR master of an untagged HDR file', () => {
+  const hdr = {
+    transfer: 'smpte2084',
+    primaries: 'smpte432',
+    matrix: 'bt2020nc',
+    height: 1080,
+    tonemap: 'hable',
+  } as const;
+
+  it('states the file’s colour, tone maps it through linear light and tags the result BT.709', () => {
+    const args = hdrToSdrArgs(hdr);
+    const filters = (args[args.indexOf('-vf') + 1] ?? '').split(',');
+    expect(filters[0]).toBe(
+      'setparams=color_primaries=smpte432:color_trc=smpte2084:colorspace=bt2020nc:range=tv',
+    );
+    expect(filters).toContain('zscale=w=-2:h=1080:t=linear:npl=100');
+    expect(filters).toContain('tonemap=tonemap=hable:desat=0');
+    expect(filters.slice(-3)).toEqual([
+      'zscale=t=bt709:m=bt709:r=tv',
+      'format=yuv420p',
+      'setsar=1',
+    ]);
+    expect(args.slice(args.indexOf('-colorspace'))).toEqual([
+      '-colorspace',
+      'bt709',
+      '-color_primaries',
+      'bt709',
+      '-color_trc',
+      'bt709',
+      '-color_range',
+      'tv',
+    ]);
+  });
+
+  it('takes the picture from the file and the sound from its own file, never changing the frame rate', () => {
+    const args = streamingEncodeArgs({
+      video: 'https://cdn.example/hdr.mp4',
+      out: '/out.mp4',
+      audio: 'https://cdn.example/stereo.mxf',
+      hdr,
+    });
+    expect(args.join(' ')).toContain('-map 0:v:0 -map 1:a:0');
+    expect(args).toContain('libx264');
+    expect(args.some((arg) => arg.includes('fps') || arg === '-r')).toBe(false);
+  });
+
+  it('reads a DCP’s “downmix” channels as stereo, as an input option of the sound file only', () => {
+    const args = streamingEncodeArgs({
+      video: '/hdr.mp4',
+      out: '/out.mp4',
+      audio: '/stereo.mxf',
+      audioLayout: 'stereo',
+      hdr,
+    });
+    const at = args.indexOf('-ch_layout');
+    expect(args.slice(at, at + 4)).toEqual(['-ch_layout', 'stereo', '-i', '/stereo.mxf']);
+    expect(args.filter((arg) => arg === '-ch_layout')).toHaveLength(1);
+  });
+
+  it('never copies an HDR picture', () => {
+    expect(() =>
+      streamingEncodeArgs({ video: '/in.mp4', out: '/out.mp4', hdr, copyVideo: true }),
+    ).toThrow('tone mapped');
   });
 });
