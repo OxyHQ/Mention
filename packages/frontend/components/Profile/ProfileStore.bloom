@@ -3,7 +3,7 @@
 // once is the same profile everywhere. A design is the reader's (a private profile is redacted for someone without access), so another
 // account in front never sees this one's.
 //
-// The reader's own profile is never a copy. Its identity (name, avatar, bio, links, location…) is Oxy's account (`GET /users/me`, which
+// The reader's own profile is never a copy. Its picture is the one resolved for Mention. Its account fields come from Oxy (`GET /users/me`, which
 // Oxy's editors write: `OxyAccount.updateProfile` holds the server's answer), and its look (the banner, the pinned song or show, the
 // layout, the privacy) is the reader's settings document (`ViewerSettings`, whose saves paint at once and put the previous document back
 // when refused). Both are laid over what a read brought here when the reader's own profile is read, so an edit shows on the profile, the
@@ -21,6 +21,7 @@ import ViewerSettings
 public struct ProfileOwnSource {
   public var id: String? = none
   public var record: JSONValue? = none
+  public var appProfile: OxyAppProfile? = none
   public var settings: [String: JSONValue]? = none
 }
 
@@ -32,6 +33,7 @@ public func profileOwnSource() -> ProfileOwnSource {
   return ProfileOwnSource(
     id: session.accountId,
     record: session.account.user?.raw,
+    appProfile: session.account.appProfile,
     settings: settings.loaded ? settings.document : none,
   )
 }
@@ -130,11 +132,20 @@ public func profileUserMerged(_ held: ProfileUser?, _ incoming: ProfileUser) -> 
 
 /// The reader's own profile as shown: the profile read (`held`) with Oxy's account (`record`, `/users/me`) laid over its identity,
 /// unless the read is newer than the account. Another's profile, or none read, is the read as it is.
-public func profileUserShown(_ held: ProfileUser?, record: JSONValue?) -> ProfileUser? {
+public func profileUserShown(_ held: ProfileUser?, record: JSONValue?, appProfile: OxyAppProfile? = none) -> ProfileUser? {
   guard let base = held, let raw = record, let members = raw.object else { return held }
   guard let own = try? ProfileUser.decode(raw, "ProfileUser"), own.id == base.id else { return held }
   if profileIsOlder(own.updatedAt, than: base.updatedAt) { return held }
-  return profileIdentity(base, from: own, present: PROFILE_IDENTITY_FIELDS.filter { PROFILE_OWN_FIELDS.contains($0) || members[$0] != none })
+  var shown = profileIdentity(base, from: own, present: PROFILE_IDENTITY_FIELDS.filter { PROFILE_OWN_FIELDS.contains($0) || members[$0] != none })
+  // The public read already includes Mention's photo. The global record has the same
+  // updatedAt even when its photo differs. Only a newer edit can supersede the read
+  // while the app profile is loading. A resolved empty photo is a removal.
+  if let app = appProfile, app.userId == base.id {
+    shown.avatar = app.avatar
+  } else if !profileIsOlder(base.updatedAt, than: own.updatedAt) {
+    shown.avatar = base.avatar
+  }
+  return shown
 }
 
 /// The reader's own design as shown: the design read (`held`) with the settings document laid over the fields it keeps (the banners,
@@ -195,7 +206,7 @@ public final class ProfileStore {
   public func user(_ id: String) -> ProfileUser? {
     let source = own()
     let held = users[id]
-    return source.id == id ? profileUserShown(held, record: source.record) : held
+    return source.id == id ? profileUserShown(held, record: source.record, appProfile: source.appProfile) : held
   }
 
   /// The person read by `handle`.

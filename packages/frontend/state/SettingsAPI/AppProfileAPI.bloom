@@ -33,12 +33,12 @@ public func appProfileIsOwn(_ profile: AppProfile, _ field: String) -> Bool {
 
 /// `GET /profile/app-profile`: the profile as Mention shows it. Never cached: it is the editing view.
 public func appProfileReadRequest() -> AccountSettingsRequest {
-  AccountSettingsRequest(method: HTTPMethod.get, path: "/profile/app-profile")
+  AccountSettingsRequest(method: HTTPMethod.get, path: mentionAppProfilePath)
 }
 
 /// `PATCH /profile/app-profile` with the edit's fields (`appProfileFieldPatch`, `appProfileResetPatch`).
 public func appProfileUpdateRequest(_ fields: [String: JSONValue]) -> AccountSettingsRequest {
-  AccountSettingsRequest(method: HTTPMethod.patch, path: "/profile/app-profile", body: jsonObject(fields))
+  AccountSettingsRequest(method: HTTPMethod.patch, path: mentionAppProfilePath, body: jsonObject(fields))
 }
 
 /// A field's value as Mention's own: `{ source: "app", value }`.

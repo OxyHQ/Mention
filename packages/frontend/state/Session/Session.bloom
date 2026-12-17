@@ -248,6 +248,13 @@ public final class MentionSession {
 
   /// The cold boot: the account this app or the device holds, or nobody. It never signs in by itself.
   public func start() async {
+    // The shared first-party session identifies the reader, not an application. Read the
+    // resolved profile through Mention's own endpoint, just as Edit Profile does.
+    let session = account.session
+    account.appProfileWire = { id in
+      guard await session.userId == id else { return .unreachable }
+      return await authenticatedSend(.get, mentionAppProfilePath, session: session, baseURL: mentionAPIBase)
+    }
     await account.start()
     if let color = accountColor {
       theme.set(color, for: "color")
