@@ -31,6 +31,13 @@ public func appProfileIsOwn(_ profile: AppProfile, _ field: String) -> Bool {
   profile.sources[field] == "app"
 }
 
+/// The editor stays open behind Oxy's photo picker. Follow the live account photo, including
+/// a removal, unless this app has its own. The saved snapshot is used until the account loads.
+public func appProfilePhoto(_ profile: AppProfile, accountLoaded: Bool, accountAvatar: String?) -> String? {
+  if appProfileIsOwn(profile, "avatar") || !accountLoaded { return avatarImageURL(profile.avatar) }
+  return avatarImageURL(accountAvatar)
+}
+
 /// `GET /profile/app-profile`: the profile as Mention shows it. Never cached: it is the editing view.
 public func appProfileReadRequest() -> AccountSettingsRequest {
   AccountSettingsRequest(method: HTTPMethod.get, path: mentionAppProfilePath)
