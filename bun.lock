@@ -26,7 +26,7 @@
         "@kaana.ai/sdk": "4.0.0",
         "@mention/shared-types": "workspace:*",
         "@mercaria.co/sdk": "0.8.0",
-        "@oxy.so/bloom-language": "3.1.0",
+        "@oxy.so/bloom-language": "3.2.0",
         "@oxy.so/contracts": "catalog:",
         "@oxy.so/core": "catalog:",
         "@oxy.so/db": "^1.8.0",
@@ -38,7 +38,7 @@
         "@peable.to/sdk": "catalog:",
         "@socket.io/redis-adapter": "^8.3.0",
         "@syra.fm/sdk": "catalog:",
-        "bullmq": "^6.7.12",
+        "bullmq": "^6.7.14",
         "compression": "^1.8.2",
         "drizzle-orm": "0.45.4",
         "eld": "^2.1.1",
@@ -701,7 +701,7 @@
 
     "@oxy.so/bloom-data": ["@oxy.so/bloom-data@0.5.0", "", { "peerDependencies": { "react": ">=19.0.0" } }, "sha512-wsyM2b0tI3P438pD/Z4GLrapT1tTrjW9m1+ZNJleFfEPd53jYzACsn5yLFV1wLpCHZf9zzuxJ9KLE71VGOAMPQ=="],
 
-    "@oxy.so/bloom-language": ["@oxy.so/bloom-language@3.1.0", "", {}, "sha512-MmASpASpJvEsnXiOKV4fRjZykd9Wcsiedkz0p7cPDw5n6UuBHSe+tesb1AibYPEoEKHMaxyCvozpU8AxtDQTTg=="],
+    "@oxy.so/bloom-language": ["@oxy.so/bloom-language@3.2.0", "", {}, "sha512-jxONe0tZfi8AVDIi2MnnWowDKHq7ljpxso35Bj2j9nukYRG3TvYQC17Gyt9jT5HOrKQI3vj91RQ6Bv5c6GS+uA=="],
 
     "@oxy.so/contracts": ["@oxy.so/contracts@7.28.0", "", { "dependencies": { "zod": "^4.6.7" } }, "sha512-RSLmrzREtcUq/fuNDJxJ2Q3vK+Btp0uBlSdg8NvmEtbGf5BZ1jUZ7wSAoa0kY5MVMAipNXRLtAka4PzyiToqdQ=="],
 
@@ -1041,7 +1041,7 @@
 
     "buffer-from": ["buffer-from@1.1.2", "", {}, "sha512-E+XQCRwSbaaiChtv6k6Dwgc+bx+Bs6vuKJHHl5kox/BaKbhiXzqQOwK4cO22yElGp2OCmjwVhT3HmxgyPGnJfQ=="],
 
-    "bullmq": ["bullmq@6.7.13", "", { "dependencies": { "cron-parser": "5.10.7", "msgpackr": "2.1.4", "node-abort-controller": "3.1.1", "semver": "7.8.6", "tslib": "2.9.1" }, "peerDependencies": { "bullmq-otel": ">=2.0.0", "ioredis": ">=5.0.0", "pg": ">=8.0.0", "redis": ">=5.0.0" }, "optionalPeers": ["bullmq-otel", "ioredis", "pg", "redis"] }, "sha512-j+aacyKNmR0LJReD/IKgsWWTeM74oI40rj/fwhloKPWqaXwp/yO4DePlMiV7UuewqCf8rLO70ymdbaGpoh14fw=="],
+    "bullmq": ["bullmq@6.7.15", "", { "dependencies": { "cron-parser": "5.10.7", "msgpackr": "2.1.4", "node-abort-controller": "3.1.1", "semver": "7.8.6", "tslib": "2.9.1" }, "peerDependencies": { "bullmq-otel": ">=2.0.0", "ioredis": ">=5.0.0", "pg": ">=8.0.0", "redis": ">=5.0.0" }, "optionalPeers": ["bullmq-otel", "ioredis", "pg", "redis"] }, "sha512-fWNR5ilCKdapBifrHtg8VjtBqNW01XrayUcBCtaTF12PmDHm0oaPN2SjaHoseBSaJdgVAJbhdnbuydipppM6UQ=="],
 
     "bun-types": ["bun-types@1.4.4", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-yjrJh5oGX7mMPKGd19YXyIjmEuj4G4zNC30bs7PM9Az7NQ3ndF3j6hbeRdvJTRQEhJ/FYQwW0a2moweEi2hMxQ=="],
 
