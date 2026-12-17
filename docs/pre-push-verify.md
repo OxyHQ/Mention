@@ -30,11 +30,23 @@ should cost seconds unless it changes the app.
 
 - A check passes only when it exits 0. A non-zero exit, an end by a signal (a killed tool) or a
   run past its time limit (20 minutes unless the check names its own `timeoutMs`; the hung check
-  is stopped with everything it started) fails it, whatever it printed. Only a tool that cannot be
-  started at all, no base to compare with or an unexpected error lets the push through with a
-  warning. Why: in Bloom's hook a rustfmt that hung and was killed counted as passed.
+  is stopped with everything it started) fails it, whatever it printed. A pinned Bun that cannot
+  be had (below) stops the push too. Only a tool that cannot be started at all, no base to compare
+  with or an unexpected error lets the push through with a warning. Why: in Bloom's hook a
+  rustfmt that hung and was killed counted as passed.
 - The checks read the working tree, so they speak only for the commit that is checked out.
 - `git push origin HEAD` is understood; deleting a branch and pushing a tag are never checked.
+
+## Which Bun
+
+The one this repository pins in `package.json` (`packageManager`), never the `bun` first on
+PATH: a check under another Bun fails for nothing or tests the wrong thing. The hook asks
+`oxy-pinned-bun` (from the `@oxy.so/doctor` devDependency) for it and puts it first on PATH,
+so every check, and every `bun` a check starts, runs under the pin. That is the `bun` on PATH
+when it already is the pin, else a cached copy in `~/.cache/oxy/bun/`, else one fetched once
+from the npm registry into that cache. Offline with an empty cache, or before `bun install`,
+the push stops with the command that fixes it; it never falls back to another version. CI
+reads the same pin (`bun-version-file: package.json`).
 
 ## Skipping
 
