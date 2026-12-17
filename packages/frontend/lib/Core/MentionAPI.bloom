@@ -8,6 +8,9 @@ import BuildConfig
 /// in a release build.
 public let mentionAPIBase = BuildConfig.mentionApi
 
+/// The signed-in person's profile as Mention presents it, including any per-app overrides.
+public let mentionAppProfilePath = "/profile/app-profile"
+
 /// The web origin a Mention path opens under (production's `EXPO_PUBLIC_WEB_BASE_URL`; mention.org is primary since 2026-11-28).
 public let mentionWebBase = "https://mention.org"
 

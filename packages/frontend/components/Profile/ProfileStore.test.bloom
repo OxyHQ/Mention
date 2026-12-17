@@ -1,6 +1,7 @@
 // The reader's profiles (`ProfileStore`): a profile edited anywhere is the same profile on every surface at once (the profile's header,
 // its about page, the hover card and Settings' own rows), a refused save goes back, and the server's answer is what stays.
 
+import OxyClient
 import Profile
 import ViewerSettings
 
@@ -105,6 +106,26 @@ func bioCleared() async -> (String?, String?) {
   account.record = try! JSON.parse("{\"id\": \"me\", \"username\": \"nate\", \"name\": {\"displayName\": \"Nate\"}, \"updatedAt\": \"2026-12-12T10:06:00.000Z\"}")
   let shown = store.user("me")
   return (shown?.bio, shown?.avatar)
+}
+
+test("the public Mention avatar survives opening one's own profile before the app profile arrives") {
+  let stamp = "2026-12-12T10:00:00.000Z"
+  let read = storeProfile("me", "nate", bio: "", updatedAt: stamp)
+  let account = storeAccount(bio: "", updatedAt: stamp)
+  #expect(profileUserShown(read, record: account)?.avatar == read.avatar)
+}
+
+test("the public Mention avatar follows the active account's resolved photo, including reset and removal") {
+  let stamp = "2026-12-12T10:00:00.000Z"
+  let read = storeProfile("me", "nate", bio: "", updatedAt: stamp)
+  let account = storeAccount(bio: "", updatedAt: stamp)
+  let resolved = { (json: String) in
+    profileUserShown(read, record: account, appProfile: readAppProfile(try! JSON.parse(json)))?.avatar
+  }
+  #expect(resolved("{\"data\":{\"userId\":\"me\",\"profile\":{\"avatar\":\"mention-photo\"}}}") == "mention-photo")
+  #expect(resolved("{\"userId\":\"other\",\"profile\":{\"avatar\":\"other-photo\"}}") == read.avatar)
+  #expect(resolved("{\"userId\":\"me\",\"profile\":{\"avatar\":\"new-avatar\"}}") == "new-avatar")
+  #expect(resolved("{\"userId\":\"me\",\"profile\":{\"avatar\":null}}") == none)
 }
 
 test("a bio cleared in Oxy's editor is gone at once, as is a picture removed") {
