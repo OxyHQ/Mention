@@ -187,8 +187,16 @@ async function readPublishedEntries(
     const post = byId.get(film.postId);
     if (!post) return [];
     const series = film.seriesId && seriesTitle ? { id: film.seriesId, title: seriesTitle } : null;
-    return [{ film, post, series }];
+    const entry = { film, post, series };
+    // A film is the catalog's only once its stream is ready, whatever reads it: a card, a search hit, the
+    // sitemap and its page then agree (before, a seeded film was listed while its page answered 404).
+    return filmStreamReady(entry) ? [entry] : [];
   });
+}
+
+/** Whether a film's finished stream exists (its page is served only then, see {@link toCatalogFilmDetail}). */
+export function filmStreamReady(entry: Pick<CatalogEntry, 'film' | 'post'>): boolean {
+  return filmVideo(entry.post, entry.film.videoFileId) !== undefined;
 }
 
 /** How long one process keeps the catalog it read: a handful of rows, changed by a seed. */

@@ -16,6 +16,7 @@ import {
   filmAllowedIn,
   filmIntro,
   filmSearchWords,
+  filmStreamReady,
   type PostFilmRow,
   artworkEventOf,
   searchCatalog,
@@ -366,6 +367,9 @@ describe('a film’s intro', () => {
     expect(detail?.video.mime).toBe('application/vnd.apple.mpegurl');
     expect(detail?.trailer?.url).toBe(detail?.video.hlsUrl);
     expect(toCatalogFilmDetail(playable(title, false))).toBeNull();
+    // Until its stream is ready a film is neither listed nor served: the catalog reads only ready ones.
+    expect(filmStreamReady(playable(title))).toBe(true);
+    expect(filmStreamReady(playable(title, false))).toBe(false);
     expect(toCatalogFilm(playable(title, false)).trailer).toBeUndefined();
   });
 

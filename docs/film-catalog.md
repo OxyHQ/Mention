@@ -91,7 +91,8 @@ request's country is unknown, so a country-limited film's server-rendered page i
 ## Playback and downloads
 
 The catalog API and the page metadata expose only a ready HLS playlist for a feature or trailer.
-While a title is transcoding, the catalog withholds playback. The app credits the licensor and
+While a title is transcoding, the catalog withholds the title itself: it is not listed, searched, in the
+sitemap or served at `/watch/<slug>` (a 404) until its stream is ready, so a card never opens a missing page. The app credits the licensor and
 links to the source page. The Plus download service excludes catalog posts and their files.
 
 HLS delivery is separate from rights management. The open catalog uses public media. A title
