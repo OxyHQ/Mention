@@ -140,7 +140,24 @@ assert.equal(verdict(ended({ status: null, error: { code: 'ENOENT' } })).outcome
     assert.equal(verdict(hung).outcome, 'fail');
     const grandchild = Number(readFileSync(pidFile, 'utf8').trim());
     assert.ok(grandchild > 0);
-    assert.throws(() => process.kill(grandchild, 0), 'what the hung check started is stopped too');
+    // Stopped means gone, or a zombie its parent never reaped (a container's PID 1 may not reap at once); give the kill
+    // a moment to land.
+    const stopped = () => {
+      try {
+        process.kill(grandchild, 0);
+      } catch {
+        return true;
+      }
+      try {
+        return (
+          readFileSync(`/proc/${grandchild}/stat`, 'utf8').split(') ')[1]?.startsWith('Z') ?? false
+        );
+      } catch {
+        return true;
+      }
+    };
+    for (let i = 0; i < 30 && !stopped(); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(stopped(), 'what the hung check started is stopped too');
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
