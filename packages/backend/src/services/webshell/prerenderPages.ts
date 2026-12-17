@@ -113,8 +113,8 @@ export function accountContent(page: {
  * the one credit line its license asks for (who holds its rights, and the license linked), its facts
  * (year, length and genres, its age rating), its synopsis and its director, its post's counts in the
  * post page's words (a count its owner hides, or one that could not be read, is left out); and the
- * rest in a collapsed "About": the full credit, the license, the subtitle languages with each
- * source's credit, and the original file.
+ * rest in a collapsed "About": the full credit, the license, the audio tracks and subtitle languages
+ * with each source's credit, and the original file.
  */
 export function filmContent(film: {
   title: string;
@@ -129,6 +129,8 @@ export function filmContent(film: {
   director: string;
   genres: readonly string[];
   subtitles: readonly { label: string; credit: string; creditUrl: string }[];
+  /** Its audio tracks, when it has two or more. */
+  audioTracks?: readonly { label: string; original: boolean; credit: string; creditUrl: string }[];
   engagement?: PostEngagementSummary;
 }): string {
   const shown = (value: number | null | undefined) =>
@@ -158,6 +160,15 @@ export function filmContent(film: {
         )
         .join('')}</ul></dd>`
     : '';
+  // The film's own sound is credited as the film is; the others (dubs, audio descriptions) each by their source.
+  const extraAudio = (film.audioTracks ?? []).filter((track) => !track.original);
+  const audio = extraAudio.length
+    ? `<dt>Audio</dt><dd><ul>${extraAudio
+        .map(
+          (track) => `<li>${escapeHtml(track.label)}: ${link(track.creditUrl, track.credit)}</li>`,
+        )
+        .join('')}</ul></dd>`
+    : '';
   return (
     `<h1 class="mp-title">${escapeHtml(film.title)}</h1>` +
     `<p class="mp-lead">${escapeHtml(film.rightsHolder)} · ${link(film.license.url, film.license.name, 'license')}</p>` +
@@ -169,6 +180,7 @@ export function filmContent(film: {
     '<details><summary>About</summary><dl>' +
     `<dt>Credit</dt><dd>${escapeHtml(film.attribution)}</dd>` +
     `<dt>License</dt><dd>${link(film.license.url, film.license.name, 'license')}</dd>` +
+    audio +
     subtitles +
     `<dt>Original file</dt><dd>${link(film.sourceUrl, film.sourceUrl)}</dd>` +
     '</dl></details>'

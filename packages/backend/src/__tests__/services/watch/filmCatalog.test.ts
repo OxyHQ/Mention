@@ -382,6 +382,38 @@ describe('a film’s intro', () => {
     expect(detail?.titleLogo).toBeUndefined();
   });
 
+  it('states its audio tracks only when it has two or more, the film’s own first', () => {
+    const track = (language: string, label: string, kind: 'original' | 'dub', def: boolean) => ({
+      language,
+      label,
+      kind,
+      original: def,
+      credit: `Credit ${label}`,
+      creditUrl: `https://example.org/${language}`,
+      licenseName: 'CC BY 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    });
+    const two = [track('en', 'English', 'original', true), track('es', 'Español', 'dub', false)];
+    expect(toCatalogFilmDetail(playable({ audioTracks: two }))?.audioTracks).toEqual([
+      {
+        language: 'en',
+        label: 'English',
+        kind: 'original',
+        original: true,
+        credit: 'Credit English',
+        creditUrl: 'https://example.org/en',
+        license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+      },
+      expect.objectContaining({ language: 'es', kind: 'dub', original: false }),
+    ]);
+    expect(toCatalogFilmDetail(playable({}))).not.toHaveProperty('audioTracks');
+    expect(toCatalogFilmDetail(playable({ audioTracks: null }))).not.toHaveProperty('audioTracks');
+    expect(toCatalogFilmDetail(playable({ audioTracks: two.slice(0, 1) }))).not.toHaveProperty(
+      'audioTracks',
+    );
+    expect(toCatalogFilm(playable({ audioTracks: two }))).not.toHaveProperty('audioTracks');
+  });
+
   it('is offered on the page only when both ends are known and it ends after it starts', () => {
     expect(toCatalogFilmDetail(playable({ introStart: 12.5, introEnd: 95 }))?.intro).toEqual({
       startSec: 12.5,
@@ -579,6 +611,33 @@ describe('a film’s page', () => {
     expect(frame).not.toContain('repl');
   });
 
+  it('states the languages it can be heard in only when it has several audio tracks', () => {
+    const graph = (og: ReturnType<typeof mapFilmPageOg>) =>
+      (og.jsonLd?.['@graph'] ?? []) as Record<string, unknown>[];
+    const plain = graph(mapFilmPageOg(detail, { allowed: true }));
+    expect(plain.some((node) => 'inLanguage' in node)).toBe(false);
+    const audioTracks = ['ms', 'es', 'en'].map((language, index) => ({
+      language,
+      label: language,
+      kind: index === 0 ? ('original' as const) : ('dub' as const),
+      original: index === 0,
+      credit: 'c',
+      creditUrl: 'https://example.org',
+      license: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
+    }));
+    const several = graph(mapFilmPageOg({ ...detail, audioTracks }, { allowed: true }));
+    expect(several.find((node) => node['@type'] === 'Movie')?.inLanguage).toEqual([
+      'ms',
+      'es',
+      'en',
+    ]);
+    expect(several.find((node) => node['@type'] === 'VideoObject')?.inLanguage).toEqual([
+      'ms',
+      'es',
+      'en',
+    ]);
+  });
+
   it('is noindex, with no canonical and no file, where it may not', () => {
     const og = mapFilmPageOg(detail, { allowed: false });
     expect(og.robots).toBe('noindex,follow');
@@ -720,6 +779,43 @@ describe('a film page in the server-rendered HTML', () => {
     expect(page).toContain('A family.');
     expect(about).toContain('TimedText:x.en.srt');
     expect(about).not.toContain('Directed by');
+    expect(about).not.toContain('<dt>Audio</dt>');
+  });
+
+  it('credits the dubs and descriptions of its audio tracks in About, never the film’s own sound twice', () => {
+    const html = filmContent({
+      title: 'Pendatang',
+      year: 2023,
+      runtimeMinutes: 98,
+      synopsis: 'A family.',
+      director: 'Ken Kin',
+      genres: ['drama'],
+      rightsHolder: 'Kuman Pictures',
+      attribution: 'Pendatang (2023) by Kuman Pictures.',
+      license: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
+      sourceUrl: 'https://example.org/film',
+      subtitles: [],
+      audioTracks: [
+        {
+          label: 'Bahasa Melayu',
+          original: true,
+          credit: 'Kuman Pictures',
+          creditUrl: 'https://example.org/ms',
+        },
+        {
+          label: 'Español <doblaje>',
+          original: false,
+          credit: 'Doblaje & voces',
+          creditUrl: 'https://example.org/es',
+        },
+      ],
+    });
+    const about = html.split('<details><summary>About</summary>')[1] ?? '';
+    expect(about).toContain('<dt>Audio</dt>');
+    expect(about).toContain(
+      'Español &lt;doblaje&gt;: <a href="https://example.org/es">Doblaje &amp; voces</a>',
+    );
+    expect(about).not.toContain('Bahasa Melayu');
   });
 });
 

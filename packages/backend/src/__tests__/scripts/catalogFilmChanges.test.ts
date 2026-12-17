@@ -190,6 +190,62 @@ describe('the scope', () => {
   });
 });
 
+describe('the audio group', () => {
+  const tracks = [
+    {
+      language: 'en',
+      label: 'English',
+      kind: 'original',
+      original: true,
+      credit: 'c',
+      creditUrl: 'u',
+      licenseName: 'l',
+      licenseUrl: 'lu',
+    },
+    {
+      language: 'es',
+      label: 'Español',
+      kind: 'dub',
+      original: false,
+      credit: 'c',
+      creditUrl: 'u',
+      licenseName: 'l',
+      licenseUrl: 'lu',
+    },
+  ] as const;
+
+  it('is never written by a definition’s plain fields: only a run that names it asks for it', () => {
+    expect(definedFilmFields(film, { creating: false })).not.toHaveProperty('audioTracks');
+    expect(definedFilmFields(film, { creating: true })).not.toHaveProperty('audioTracks');
+  });
+
+  it('compares the tracks and the feature that carries them, in its own scope', () => {
+    const stored = { ...storedAsWritten(), audioTracks: null, videoFileId: 'old' };
+    const wanted = { audioTracks: [...tracks], videoFileId: 'new' };
+    expect(
+      filmChanges(wanted, stored, parseOnlyArg('audio')).map((change) => change.field),
+    ).toEqual(['audioTracks', 'videoFileId']);
+    expect(filmChanges(wanted, stored, parseOnlyArg('intro'))).toEqual([]);
+    expect(
+      filmChanges(
+        { audioTracks: [...tracks] },
+        { audioTracks: [...tracks] } as StoredFilm,
+        parseOnlyArg('audio'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('prints a track as added, removed or changed by its language', () => {
+    const change = {
+      group: 'audio' as const,
+      field: 'audioTracks' as const,
+      from: [tracks[0]],
+      to: [...tracks],
+    };
+    expect(describeChange(change)[0]).toMatch(/^audio\.audioTracks \+es: /);
+  });
+});
+
 describe('title logos named by asset', () => {
   const byAsset: CatalogFilmDefinition = {
     ...film,

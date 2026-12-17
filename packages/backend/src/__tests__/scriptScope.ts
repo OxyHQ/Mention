@@ -365,6 +365,11 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     reason:
       "Compares a catalog film's definition with a row the caller read and formats the changes; issues no query.",
   },
+  'lib/filmEncoding': {
+    scope: 'caller-scoped',
+    reason:
+      "Builds a catalog film's ffmpeg arguments and checks the audio streams of the file it wrote; issues no query.",
+  },
   'lib/adminScriptCursor': {
     scope: 'caller-scoped',
     reason: 'Keyset cursor arithmetic over values the caller hands it; issues no query.',

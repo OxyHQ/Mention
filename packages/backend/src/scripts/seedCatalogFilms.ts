@@ -13,12 +13,18 @@
  * (old → new), and an apply with nothing changed writes nothing and says so. Its files stay, and its
  * catalog status stays as an operator set it unless the definition names one.
  *
+ * A film that defines `audioTracks` (the film's own sound and official dubs or audio descriptions, each
+ * with its source, credit and license) is encoded with every track as an AAC stream of one MP4, tagged
+ * with its language and name, which Oxy serves as HLS audio renditions (docs/film-catalog.md "Audio
+ * tracks"). A film already in the catalog takes them only when `--only` names `audio`, which rebuilds
+ * and stores its feature again.
+ *
  * Runnable as a one-off task of the live service (it needs the database and Oxy):
  *   bun packages/backend/dist/src/scripts/seedCatalogFilms.js                       # plan: what it would change
  *   bun packages/backend/dist/src/scripts/seedCatalogFilms.js --apply=true --confirm=seedCatalogFilms
  *   … --slug=pendatang                                                              # one film only
  *   … --only=intro,subtitles             only these field groups (details, credits, rights, catalog, intro,
- *                                        subtitles, art, media) of films already written; nothing else is
+ *                                        subtitles, audio, art, media) of films already written; nothing else is
  *                                        read, fetched or written, and a film not written yet is skipped
  *   … --operator-oxy-user-id=<id>        the person who operates @mention, on whose request the files are stored
  *   … --title-logos=<lang>:<id>:<title>,…   (with --slug) its official title logos, the original's first: they replace the
@@ -54,6 +60,11 @@ import {
   type CatalogFilmDefinition,
   type FilmTitleLogoDefinition,
 } from '../services/watch/catalogFilms';
+import {
+  assertFilmAudioTracks,
+  isExtraAudio,
+  storedAudioTracks,
+} from '../services/watch/filmAudio';
 import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
 import { srtToVtt, subtitleToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
 import apollo13HomeSafeNasa from '../services/watch/subtitles/apollo13HomeSafeNasa.json';
@@ -77,12 +88,20 @@ import {
   FILE_ROLES,
   type FileRole,
   type FilmFieldChange,
+  type FilmFieldGroup,
   type FilmFieldScope,
   filmChanges,
   inScope,
   parseOnlyArg,
   plannedLogos,
+  sameValue,
 } from './lib/catalogFilmChanges';
+import {
+  audioProblems,
+  type ExtraAudioInput,
+  type ProbedAudio,
+  streamingEncodeArgs,
+} from './lib/filmEncoding';
 import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'seedCatalogFilms';
@@ -124,6 +143,9 @@ interface Probe {
   durationSec: number;
   /** The shape of a stored pixel (width / height); 1: square. */
   pixelAspect: number;
+  /** The picture's codec and pixel format (`h264`, `yuv420p`). */
+  videoCodec?: string;
+  pixelFormat?: string;
 }
 
 async function probe(path: string): Promise<Probe> {
@@ -134,13 +156,19 @@ async function probe(path: string): Promise<Probe> {
       '-select_streams',
       'v:0',
       '-show_entries',
-      'stream=width,height,sample_aspect_ratio:format=duration',
+      'stream=width,height,sample_aspect_ratio,codec_name,pix_fmt:format=duration',
       '-of',
       'json',
       path,
     ]),
   ) as {
-    streams?: { width?: number; height?: number; sample_aspect_ratio?: string }[];
+    streams?: {
+      width?: number;
+      height?: number;
+      sample_aspect_ratio?: string;
+      codec_name?: string;
+      pix_fmt?: string;
+    }[];
     format?: { duration?: string };
   };
   const stream = json.streams?.[0];
@@ -150,54 +178,98 @@ async function probe(path: string): Promise<Probe> {
   }
   const [num, den] = (stream.sample_aspect_ratio ?? '').split(':').map(Number);
   const pixelAspect = num && den ? num / den : 1;
-  return { width: stream.width, height: stream.height, durationSec, pixelAspect };
+  return {
+    width: stream.width,
+    height: stream.height,
+    durationSec,
+    pixelAspect,
+    videoCodec: stream.codec_name,
+    pixelFormat: stream.pix_fmt,
+  };
+}
+
+/** Every audio stream of a file, in order, as its container tags it. */
+async function probeAudio(path: string): Promise<ProbedAudio[]> {
+  const json = JSON.parse(
+    await run('ffprobe', [
+      '-v',
+      'error',
+      '-select_streams',
+      'a',
+      '-show_entries',
+      'stream=codec_name,channels:stream_tags=language,title,handler_name:stream_disposition=default',
+      '-of',
+      'json',
+      path,
+    ]),
+  ) as {
+    streams?: {
+      codec_name?: string;
+      channels?: number;
+      tags?: { language?: string; title?: string; handler_name?: string };
+      disposition?: { default?: number };
+    }[];
+  };
+  return (json.streams ?? []).map((stream) => ({
+    codec: stream.codec_name ?? 'unknown',
+    ...(stream.tags?.language ? { language: stream.tags.language } : {}),
+    // An MP4 names a stream by its handler name.
+    ...((stream.tags?.title ?? stream.tags?.handler_name)
+      ? { title: stream.tags?.title ?? stream.tags?.handler_name }
+      : {}),
+    default: stream.disposition?.default === 1,
+    ...(stream.channels ? { channels: stream.channels } : {}),
+  }));
 }
 
 /**
  * The whole film re-encoded for streaming (H.264, 8-bit), no cut: from `video`, which may be a
  * master read where it is, with its sound from `audio` when the master keeps it apart, and to
- * square pixels of `size` when given.
+ * square pixels of `size` when given. With `audioTracks` the feature's own sound and each extra
+ * track are muxed as AAC streams tagged with their language and name (`lib/filmEncoding.ts`), and
+ * the result is checked to carry exactly them.
  */
 async function encodeForStreaming(
   video: string,
   out: string,
-  { size, audio }: { size?: { width: number; height: number }; audio?: string } = {},
+  {
+    size,
+    audio,
+    tracks,
+    copyVideo,
+    durationSec,
+  }: {
+    size?: { width: number; height: number };
+    audio?: string;
+    tracks?: { film: CatalogFilmDefinition; extras: ExtraAudioInput[] };
+    copyVideo?: boolean;
+    durationSec?: number;
+  } = {},
 ): Promise<void> {
-  const input = (from: string) => [
-    ...(from.startsWith('https:')
-      ? ['-reconnect', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '30']
-      : []),
-    '-i',
-    from,
-  ];
-  await run('ffmpeg', [
-    '-nostdin',
-    '-loglevel',
-    'error',
-    '-xerror',
-    ...input(video),
-    ...(audio ? input(audio) : []),
-    '-map',
-    '0:v:0',
-    '-map',
-    audio ? '1:a:0' : '0:a:0?',
-    ...(size ? ['-vf', `scale=${size.width}:${size.height},setsar=1`] : []),
-    '-c:v',
-    'libx264',
-    '-preset',
-    'veryfast',
-    '-crf',
-    '22',
-    '-pix_fmt',
-    'yuv420p',
-    ...(audio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-c:a', 'copy']),
-    '-map_chapters',
-    '-1',
-    '-movflags',
-    '+faststart',
-    '-y',
-    out,
-  ]);
+  const definitions = tracks?.film.audioTracks;
+  // The film's own sound is its first track and the file's first audio stream: copied when it is AAC already.
+  const originalIsAac = !!definitions && !audio && (await probeAudio(video))[0]?.codec === 'aac';
+  await run(
+    'ffmpeg',
+    streamingEncodeArgs({
+      video,
+      out,
+      size,
+      audio,
+      copyVideo,
+      durationSec,
+      originalIsAac,
+      ...(definitions && tracks ? { tracks: { definitions, extras: tracks.extras } } : {}),
+    }),
+  );
+  if (definitions) {
+    const problems = audioProblems(definitions, await probeAudio(out));
+    if (problems.length) {
+      throw new Error(
+        `${tracks?.film.slug}: the encoded feature's audio is not as defined: ${problems.join('; ')}`,
+      );
+    }
+  }
 }
 
 /**
@@ -210,16 +282,47 @@ function squarePixelSize(facts: Probe): { width: number; height: number } | null
   return { width: Math.round((facts.width * facts.pixelAspect) / 2) * 2, height: facts.height };
 }
 
-/** The film's file as it is stored: downloaded, and re-encoded when it is a master or anamorphic. */
+/** The extra audio tracks of a film's definition, each downloaded into `dir` (a track is small beside the feature). */
+async function downloadExtraAudio(
+  film: CatalogFilmDefinition,
+  dir: string,
+): Promise<ExtraAudioInput[]> {
+  const extras: ExtraAudioInput[] = [];
+  for (const [index, track] of (film.audioTracks ?? []).filter(isExtraAudio).entries()) {
+    const from = join(dir, `${film.slug}-audio-${index}`);
+    const bytes = await download(track.url, from);
+    logger.info(`[${SCRIPT_NAME}] downloaded audio`, {
+      slug: film.slug,
+      language: track.language,
+      bytes,
+    });
+    extras.push({ from, stream: track.stream ?? 0, offsetSec: track.offsetSec ?? 0 });
+  }
+  return extras;
+}
+
+/**
+ * The film's file as it is stored: downloaded, and re-encoded when it is a master, anamorphic, or
+ * carries several audio tracks (its picture is then kept as it is when it is H.264 already).
+ */
 async function filmSource(
   film: CatalogFilmDefinition,
   dir: string,
 ): Promise<{ path: string; mime: string; facts: Probe }> {
   const { url, mime, master, audioUrl } = film.download;
   const encoded = join(dir, `${film.slug}-streaming.mp4`);
+  // Refused before anything is downloaded.
+  assertFilmAudioTracks(film);
+  const withAudio = film.audioTracks
+    ? async () => ({ film, extras: await downloadExtraAudio(film, dir) })
+    : undefined;
   if (master) {
     const expected = (await probe(url)).durationSec;
-    await encodeForStreaming(url, encoded, { audio: audioUrl });
+    await encodeForStreaming(url, encoded, {
+      audio: audioUrl,
+      tracks: await withAudio?.(),
+      durationSec: film.audioTracks ? expected : undefined,
+    });
     const facts = await probe(encoded);
     if (facts.durationSec < expected - 1) {
       throw new Error(`${film.slug}: encoded ${facts.durationSec}s of a ${expected}s master`);
@@ -231,9 +334,22 @@ async function filmSource(
   logger.info(`[${SCRIPT_NAME}] downloaded`, { slug: film.slug, bytes });
   const facts = await probe(original);
   const size = squarePixelSize(facts);
-  if (!size) return { path: original, mime, facts };
-  await encodeForStreaming(original, encoded, { size });
-  return { path: encoded, mime: 'video/mp4', facts: await probe(encoded) };
+  if (!size && !film.audioTracks) return { path: original, mime, facts };
+  await encodeForStreaming(original, encoded, {
+    size: size ?? undefined,
+    tracks: await withAudio?.(),
+    // The picture is kept when nothing asks to change it: H.264, 8-bit, square pixels.
+    copyVideo:
+      !!film.audioTracks && !size && facts.videoCodec === 'h264' && facts.pixelFormat === 'yuv420p',
+    durationSec: film.audioTracks ? facts.durationSec : undefined,
+  });
+  const encodedFacts = await probe(encoded);
+  if (film.audioTracks && encodedFacts.durationSec < facts.durationSec - 1) {
+    throw new Error(
+      `${film.slug}: encoded ${encodedFacts.durationSec}s of a ${facts.durationSec}s feature`,
+    );
+  }
+  return { path: encoded, mime: 'video/mp4', facts: encodedFacts };
 }
 
 /** The ffmpeg crop of a frame to `ratio` (width / height), centred on `centerX` (0–1). */
@@ -528,6 +644,7 @@ async function writeFilmPost(
       cardLandscapeFileId: files.cardLandscape?.id ?? null,
       cardPortraitFileId: files.cardPortrait?.id ?? null,
       subtitles,
+      audioTracks: storedAudioTracks(film),
       ...definedFilmFields(film, { creating: true }),
     });
     return post.id;
@@ -772,6 +889,10 @@ interface FilmPlan {
    * guessed shape, too small or distorted.
    */
   sizedMedia: MediaItem[];
+  /** The feature's media item as the post lists it, replaced by the re-encoded one (the `audio` group). */
+  replacedMedia?: { from: string; to: MediaItem };
+  /** What a plan says that no field shows: the feature is rebuilt on apply. */
+  notes: string[];
   /** The post's content, which the new media are added to. */
   content: PostContent | null;
 }
@@ -795,6 +916,11 @@ export function mediaToSize(
   );
 }
 
+/** Whether `scope` names the group: a group that rebuilds the feature is never part of a run that names none. */
+function namedScope(scope: FilmFieldScope, group: FilmFieldGroup): boolean {
+  return scope !== null && scope.has(group);
+}
+
 /** A plan's line, plain (one per change), for the workflow's output. */
 function say(line: string): void {
   console.log(line);
@@ -811,39 +937,86 @@ async function planFilm(
   scope: FilmFieldScope,
   artwork: Map<string, FilmFile> | null,
   files: Partial<FilmFiles> | undefined,
+  feature?: FilmFile,
 ): Promise<FilmPlan> {
   const subtitles =
     inScope(scope, 'subtitles') && film.subtitles?.length ? await buildSubtitles(film) : null;
+  // The audio group is named, never implied: it rebuilds the feature (gigabytes) when its tracks change.
+  const audio = namedScope(scope, 'audio')
+    ? {
+        audioTracks: storedAudioTracks(film),
+        ...(feature ? { videoFileId: feature.id } : {}),
+      }
+    : {};
   const wanted = {
     ...definedFilmFields(film, { creating: false }),
     ...artFields(film, files),
     ...(subtitles ? { subtitles } : {}),
+    ...audio,
   };
   const changes = filmChanges(wanted, stored, scope);
-  if (!inScope(scope, 'art'))
-    return { postId: stored.postId, changes, newMedia: [], sizedMedia: [], content: null };
+  const notes =
+    namedScope(scope, 'audio') &&
+    !feature &&
+    changes.some((change) => change.field === 'audioTracks')
+      ? [
+          'audio.videoFileId: the feature is encoded with its audio tracks and stored again on apply',
+        ]
+      : [];
+  if (!inScope(scope, 'art') && !feature) {
+    return { postId: stored.postId, changes, newMedia: [], sizedMedia: [], notes, content: null };
+  }
   const record = await loadPostRecord(stored.postId);
   if (!record) throw new Error(`film post ${stored.postId} is gone`);
+  const listedMedia = record.content.media ?? [];
+  const old = feature ? listedMedia.find((media) => media.id === stored.videoFileId) : undefined;
+  const replacedMedia =
+    feature && old
+      ? {
+          from: old.id,
+          to: {
+            ...old,
+            id: feature.id,
+            ...(feature.width && feature.height
+              ? { width: feature.width, height: feature.height }
+              : {}),
+            ...(feature.durationSec ? { durationSec: feature.durationSec } : {}),
+            ...(feature.mime ? { mime: feature.mime } : {}),
+          },
+        }
+      : undefined;
   const item = (file: FilmFile, type: 'image' | 'video'): MediaItem => ({
     id: file.id,
     type,
     ...(file.width && file.height ? { width: file.width, height: file.height } : {}),
     ...(type === 'video' && file.durationSec ? { durationSec: file.durationSec } : {}),
   });
-  const named = [
-    ...FILE_ROLES.flatMap((role) => {
-      const file = files?.[role];
-      return role !== 'video' && file ? [item(file, role === 'trailer' ? 'video' : 'image')] : [];
-    }),
-    ...[...(artwork?.values() ?? [])].map((file) => item(file, 'image')),
-  ];
-  const listed = new Set((record.content.media ?? []).map((media) => media.id));
+  const named = inScope(scope, 'art')
+    ? [
+        ...FILE_ROLES.flatMap((role) => {
+          const file = files?.[role];
+          return role !== 'video' && file
+            ? [item(file, role === 'trailer' ? 'video' : 'image')]
+            : [];
+        }),
+        ...[...(artwork?.values() ?? [])].map((file) => item(file, 'image')),
+      ]
+    : [];
+  const listed = new Set(listedMedia.map((media) => media.id));
   const newMedia = named.filter(
     (media, index) =>
       !listed.has(media.id) && named.findIndex((other) => other.id === media.id) === index,
   );
-  const sizedMedia = mediaToSize(record.content.media ?? [], named);
-  return { postId: stored.postId, changes, newMedia, sizedMedia, content: record.content };
+  const sizedMedia = mediaToSize(listedMedia, named);
+  return {
+    postId: stored.postId,
+    changes,
+    newMedia,
+    sizedMedia,
+    ...(replacedMedia ? { replacedMedia } : {}),
+    notes,
+    content: record.content,
+  };
 }
 
 /**
@@ -872,6 +1045,10 @@ async function resolveArt(
 function planLines(plan: FilmPlan): string[] {
   return [
     ...plan.changes.flatMap(describeChange),
+    ...plan.notes,
+    ...(plan.replacedMedia
+      ? [`audio.postMedia ~${plan.replacedMedia.from} → ${plan.replacedMedia.to.id} (feature)`]
+      : []),
     ...plan.newMedia.map((media) => `art.postMedia +${media.id} (${media.type})`),
     ...plan.sizedMedia.map(
       (media) => `art.postMedia ~${media.id} (${media.width}x${media.height})`,
@@ -881,7 +1058,14 @@ function planLines(plan: FilmPlan): string[] {
 
 /** Writes a plan: only the fields that differ and the files missing from the post, in one transaction. */
 async function applyPlan(plan: FilmPlan): Promise<void> {
-  if (!plan.changes.length && !plan.newMedia.length && !plan.sizedMedia.length) return;
+  if (
+    !plan.changes.length &&
+    !plan.newMedia.length &&
+    !plan.sizedMedia.length &&
+    !plan.replacedMedia
+  ) {
+    return;
+  }
   await getDb().transaction(async (tx) => {
     if (plan.changes.length) {
       await tx
@@ -894,10 +1078,11 @@ async function applyPlan(plan: FilmPlan): Promise<void> {
         })
         .where(eq(postFilms.postId, plan.postId));
     }
-    if ((plan.newMedia.length || plan.sizedMedia.length) && plan.content) {
+    if ((plan.newMedia.length || plan.sizedMedia.length || plan.replacedMedia) && plan.content) {
       const sizes = new Map(plan.sizedMedia.map((media) => [media.id, media]));
       const media = [
         ...(plan.content.media ?? []).map((item) => {
+          if (plan.replacedMedia?.from === item.id) return plan.replacedMedia.to;
           const sized = sizes.get(item.id);
           return sized ? { ...item, width: sized.width, height: sized.height } : item;
         }),
@@ -916,6 +1101,25 @@ async function refreshMedia(postId: string): Promise<{ pending: boolean; written
   }));
   if (result.pending) await enqueueMediaMetadataEnrich(postId).catch(() => false);
   return result;
+}
+
+/**
+ * The feature of a film already in the catalog, encoded again from its definition (its audio tracks, or
+ * none) and stored: a new file, which the film's block and post then name in place of the old one.
+ */
+async function rebuildFeature(
+  film: CatalogFilmDefinition,
+  accountId: string,
+  operatorId?: string,
+): Promise<FilmFile> {
+  const dir = await mkdtemp(join(tmpdir(), `catalog-${film.slug}-audio-`));
+  try {
+    const { path, mime, facts } = await filmSource(film, dir);
+    // One upload at a time: the feature is gigabytes.
+    return { id: await store(accountId, path, mime, operatorId), ...facts, mime };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 async function main(): Promise<void> {
@@ -940,6 +1144,15 @@ async function main(): Promise<void> {
   }
   const withFiles = Object.keys(fileIds).length > 0;
   const operatorId = args['operator-oxy-user-id']?.trim() || undefined;
+  if (withFiles && fileIds.video) {
+    // The seed encodes a feature's audio tracks itself and checks the result; a file named by its id cannot be.
+    const named = CATALOG_FILMS.find((film) => film.slug === args.slug);
+    if (named?.audioTracks) {
+      throw new Error(
+        `${named.slug}: a film with audioTracks is encoded by the seed; do not name its feature`,
+      );
+    }
+  }
   const apply = booleanArg('apply', args.apply, false);
   // The artwork flags, over the definition's: one film's.
   const films = CATALOG_FILMS.filter((film) => !args.slug || film.slug === args.slug).map(
@@ -995,6 +1208,8 @@ async function main(): Promise<void> {
           `${film.slug}: license ${film.licenseId} may not be published without a written permission or the non-monetized lock`,
         );
       }
+      // Refused in a plan as in a run, before anything is downloaded or encoded.
+      assertFilmAudioTracks(film);
       if (!stored) {
         if (scope) {
           // A new film needs every field: --only changes films already written.
@@ -1035,7 +1250,12 @@ async function main(): Promise<void> {
       const art = inScope(scope, 'art')
         ? await resolveArt(accountId, film, stored.titleLogos, { apply, operatorId, artwork })
         : { film, artwork };
-      const plan = await planFilm(art.film, stored, scope, art.artwork, files);
+      // The audio group, named, rebuilds the feature when its tracks differ from the stored ones.
+      const audioChanges =
+        namedScope(scope, 'audio') && !sameValue(stored.audioTracks, storedAudioTracks(film));
+      const feature =
+        apply && audioChanges ? await rebuildFeature(film, accountId, operatorId) : undefined;
+      const plan = await planFilm(art.film, stored, scope, art.artwork, files, feature);
       const lines = planLines(plan);
       if (lines.length) {
         say(`${film.slug}: ${lines.length} change(s)`);

@@ -292,6 +292,12 @@ public func filmSkipRanges(_ intro: FilmIntro?) -> [VideoSkipRange] {
   return [VideoSkipRange(start: window.startSec, end: window.endSec, label: String(localized: "watch.player.skipIntro", defaultValue: "Skip intro"))]
 }
 
+/// The audio tracks a film credits apart: its dubs and audio descriptions. Its own sound is credited as the film is (the Credit
+/// section); a film with one audio track states none.
+public func filmExtraAudio(_ tracks: [FilmAudioTrack]?) -> [FilmAudioTrack] {
+  (tracks ?? []).filter { track in !track.original }
+}
+
 /// The subtitles' credits, one per source page (tracks of one producer's upload share a credit; each Commons page has its own).
 public func filmSubtitleCredits(_ tracks: [FilmSubtitle]) -> [FilmSubtitleCredit] {
   var keys: [String] = []
@@ -309,8 +315,9 @@ public func filmSubtitleCredits(_ tracks: [FilmSubtitle]) -> [FilmSubtitleCredit
   return keys.map { key in FilmSubtitleCredit(languages: (names[key] ?? []).joined(separator: ", "), credit: credits[key] ?? "", url: key) }
 }
 
-/// A film's About sheet, the secondary facts its page leaves out: the full credit and the license (linked), the languages of its subtitles
-/// with each source's credit (linked, as each license asks), and the source page. Subtitles are chosen in the player's CC menu; the
+/// A film's About sheet, the secondary facts its page leaves out: the full credit and the license (linked), the audio tracks it has beside
+/// its own sound and the languages of its subtitles with each source's credit (linked, as each license asks), and the source page. Audio is
+/// chosen in the player's Audio menu and subtitles in its CC menu; the
 /// synopsis, year, length, genres, director and age rating are on the page itself.
 public struct FilmAbout: View {
   let film: CatalogFilmDetail
@@ -329,6 +336,14 @@ public struct FilmAbout: View {
           heading(String(localized: "watch.films.credit", defaultValue: "Credit"))
           Text(film.attribution).font(.sm).foregroundStyle(.foreground)
           link(String(localized: "watch.films.license", args: ["name": film.license.name], defaultValue: "License: {name}"), film.license.url)
+        }
+        if !filmExtraAudio(film.audioTracks).isEmpty {
+          VStack(alignment: .leading, spacing: .xs) {
+            heading(String(localized: "watch.films.audio", defaultValue: "Audio"))
+            for (index, track) in filmExtraAudio(film.audioTracks).enumerated() {
+              link("\(track.label): \(track.credit)", track.creditUrl).id(index)
+            }
+          }
         }
         if !film.subtitles.isEmpty {
           VStack(alignment: .leading, spacing: .xs) {

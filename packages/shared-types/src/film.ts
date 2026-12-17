@@ -280,6 +280,30 @@ export interface FilmSubtitle {
   translated?: boolean;
 }
 
+/** What a film's audio track is: the film's own sound, a dub in another language, or an audio description. */
+export const FILM_AUDIO_KINDS = ['original', 'dub', 'audio-description'] as const;
+export type FilmAudioKind = (typeof FILM_AUDIO_KINDS)[number];
+
+/**
+ * An audio track of a film that has more than one: carried by its HLS playlist as an audio
+ * rendition (the player's Audio menu lists them), with the credit and license its source asks for,
+ * shown beside the player. A film with one audio track states none.
+ */
+export interface FilmAudioTrack {
+  /** BCP 47 (`en`, `es-419`). */
+  language: string;
+  /** Its name in its own language (`Español`), as the player's Audio menu says it. */
+  label: string;
+  kind: FilmAudioKind;
+  /** The film's own sound, which plays first: exactly one track. */
+  original: boolean;
+  /** Who made it and on what terms (`Kuman Pictures, CC BY 3.0`). */
+  credit: string;
+  /** Where the track is published. */
+  creditUrl: string;
+  license: { name: string; url: string };
+}
+
 /** An episode's series: its id and title, and where the episode sits in it. */
 export interface FilmSeriesRef {
   id: string;
@@ -311,6 +335,11 @@ export interface CatalogFilmDetail extends CatalogFilm {
   rightsHolder: string;
   /** Its subtitle tracks, one per language. */
   subtitles: FilmSubtitle[];
+  /**
+   * Its audio tracks, the film's own first, when it has two or more (the player offers them in its Audio
+   * menu); absent when it has one.
+   */
+  audioTracks?: FilmAudioTrack[];
   /** Its opening titles, which the player offers to skip; absent when they are not known. */
   intro?: FilmIntro;
   /**

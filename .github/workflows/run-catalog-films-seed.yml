@@ -46,7 +46,7 @@ on:
         required: false
         type: string
       only:
-        description: 'Only these field groups, comma-separated (details, credits, rights, catalog, intro, subtitles, art, media); empty: all'
+        description: 'Only these field groups, comma-separated (details, credits, rights, catalog, intro, subtitles, audio, art, media); empty: all'
         required: false
         type: string
       operator_oxy_user_id:
@@ -170,7 +170,7 @@ jobs:
           OPERATOR: ${{ inputs.operator_oxy_user_id }}
           # The seed's field groups (`FILM_FIELD_GROUPS` in
           # packages/backend/src/scripts/lib/catalogFilmChanges.ts; a test holds them equal).
-          FIELD_GROUPS: details credits rights catalog intro subtitles art media
+          FIELD_GROUPS: details credits rights catalog intro subtitles audio art media
         run: |
           set -euo pipefail
           SEED_TASK_DEF=""

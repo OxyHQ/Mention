@@ -49,6 +49,11 @@ export const FILM_FIELD_GROUPS = {
   catalog: ['catalogStatus', 'featuredRank'],
   intro: ['introStart', 'introEnd'],
   subtitles: ['subtitles'],
+  /**
+   * Its audio tracks and the feature file that carries them. Never part of a run that names no group:
+   * a change here encodes and stores the feature again (`--only=audio`).
+   */
+  audio: ['audioTracks', 'videoFileId'],
   art: [
     'logoPosition',
     'logoScale',

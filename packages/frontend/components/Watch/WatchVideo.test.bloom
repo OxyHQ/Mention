@@ -97,3 +97,13 @@ test("a film's known intro is the player's one skip range, Skip intro to its end
   #expect(filmSkipRanges(none).isEmpty)
   #expect(filmSkipRanges(FilmIntro(startSec: 40, endSec: 40)).isEmpty)
 }
+
+test("a film's About credits its dubs and audio descriptions apart, never its own sound twice; one audio track states none") {
+  func track(_ language: String, _ kind: FilmAudioKind, _ isDefault: Bool) -> FilmAudioTrack {
+    FilmAudioTrack(language: language, label: language, kind: kind, original: isDefault, credit: "Credit \(language)", creditUrl: "https://example.org/\(language)", license: FilmAudioTrackLicense(name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/"))
+  }
+  let tracks = [track("en", FilmAudioKind.original, true), track("es", FilmAudioKind.dub, false), track("en", FilmAudioKind.audioDescription, false)]
+  #expect(filmExtraAudio(tracks).map { $0.language } == ["es", "en"])
+  #expect(filmExtraAudio(none).isEmpty)
+  #expect(filmExtraAudio([track("en", FilmAudioKind.original, true)]).isEmpty)
+}
