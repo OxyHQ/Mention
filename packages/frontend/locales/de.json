@@ -3209,7 +3209,7 @@
     "signInRequiredDesc": "Eine Community ist ein Forum: Leute treten bei und posten darin, und du moderierst sie.",
     "createTitle": "Community erstellen",
     "createSubtitle": "Jeder kann beitreten und darin posten, hier und aus dem Fediverse. Du und die Moderatoren, die du einlädst, halten sie beim Thema.",
-    "handleLabel": "Community-Handle",
+    "handleLabel": "Benutzername der Community",
     "titleLabel": "Name der Community",
     "create": "Community erstellen",
     "yours": "Communities, die du moderierst",
