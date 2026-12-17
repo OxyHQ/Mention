@@ -244,6 +244,9 @@ jobs:
         run: |
           bash scripts/check-ship-copy.sh
           node --test scripts/test-ship.mjs
+      # The pre-push hook's own fixtures: which checks a push wakes, and that only exit code 0 passes (a signal or a timeout fails).
+      - name: Pre-push hook fixtures
+        run: bun scripts/test-pre-push.mjs
       # `bun run check` locally runs doctor:oxy, doctor:i18n, lint and these
       # three, in this job's order, then `test`. CI splits `typecheck` and `test`
       # by what each part needs: `typecheck:packages` here, `test:packages` in the
