@@ -1,0 +1,34 @@
+// The account's copy of the Deck workspace, kept while the app runs (`DeckSync`): nothing is drawn, and the first frame needs none of it, so the
+// root draws this lazily (`import lazy`, once the page is idle) and the sync, its wire format and its three-way merge never load with the first page.
+// Every save of the Deck tells the sync; a signed-in viewer's account is read and kept, nobody's otherwise. The sync switch and the home screen are the
+// workspace's own fields. Mounted once in the shell, so the settings sync also while Deck is closed.
+
+import Core
+import Deck
+import Session
+
+struct DeckSyncHost: View {
+  /// The Deck the shell holds, whose saves the sync is told of.
+  let deck: DeckState
+  /// Whose workspace is in front (`MentionShell.viewer()`): `user:<id>`, or `anonymous`.
+  let viewer: String
+  private let shell = ShellState.shared
+  private let session = MentionSession.shared
+
+  /// The account's copy of the workspace is kept for a signed-in viewer once the session has said who is in front (`useDeckSync`: `isAuthResolved && canUsePrivateApi && user?.id`).
+  func updateSync() {
+    if session.resolving { return }
+    if let id = session.accountId, session.signedIn {
+      DeckSync.shared.start(viewer: "user:\(id)", deck: deck, client: session.client(language: ""))
+    } else {
+      DeckSync.shared.stop()
+    }
+  }
+
+  var body: some View {
+    VStack {}
+      .task { deck.onSave = { _ in DeckSync.shared.changed() } }
+      .task(id: "\(viewer)|\(session.signedIn)|\(session.resolving)") { updateSync() }
+      .onChange(of: "\(shell.syncEnabled)|\(shell.homeScreen)") { before, now in DeckSync.shared.changed() }
+  }
+}
