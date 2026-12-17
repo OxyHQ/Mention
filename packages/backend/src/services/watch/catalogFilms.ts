@@ -507,8 +507,28 @@ const scp096Captions = (language: string): FilmSubtitleDefinition => ({
   license: { name: 'CC BY-SA 3.0', url: 'https://creativecommons.org/licenses/by-sa/3.0/' },
 });
 
-const en = (text: string): FilmLocalizedText => ({ language: 'en', text });
-const es = (text: string): FilmLocalizedText => ({ language: 'es', text });
+/**
+ * A synopsis in one language (ISO 639-1). Every film states one in each language of the app
+ * (`packages/frontend/locales`), as the catalog test holds.
+ */
+const localized =
+  (language: string) =>
+  (text: string): FilmLocalizedText => ({ language, text });
+const en = localized('en');
+const es = localized('es');
+const ar = localized('ar');
+const bn = localized('bn');
+const ca = localized('ca');
+const de = localized('de');
+const fr = localized('fr');
+const hi = localized('hi');
+const id = localized('id');
+const it = localized('it');
+const ja = localized('ja');
+const pt = localized('pt');
+const ru = localized('ru');
+const tr = localized('tr');
+const zh = localized('zh');
 
 export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   {
@@ -518,14 +538,51 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     kind: 'movie',
     title: 'Pendatang',
     synopsis: [
-      {
-        language: 'en',
-        text: 'In a dystopian Malaysia where people of different races are forbidden to mix, a Chinese family is relocated to a house in a rural village — and finds that a young Malay girl is already hiding there.',
-      },
-      {
-        language: 'es',
-        text: 'En una Malasia distópica en la que está prohibido que personas de razas distintas se mezclen, una familia china es trasladada a una casa en un pueblo rural… y descubre que una niña malaya ya se esconde allí.',
-      },
+      en(
+        'In a dystopian Malaysia where people of different races are forbidden to mix, a Chinese family is relocated to a house in a rural village — and finds that a young Malay girl is already hiding there.',
+      ),
+      es(
+        'En una Malasia distópica en la que está prohibido que personas de razas distintas se mezclen, una familia china es trasladada a una casa en un pueblo rural… y descubre que una niña malaya ya se esconde allí.',
+      ),
+      ar(
+        'في ماليزيا ديستوبية يُمنع فيها اختلاط الناس من أعراق مختلفة، تُنقل عائلة صينية إلى منزل في قرية ريفية، لتكتشف أن فتاة ملايوية صغيرة تختبئ فيه بالفعل.',
+      ),
+      bn(
+        'ডিস্টোপিয়ান মালয়েশিয়ায়, যেখানে ভিন্ন জাতিগোষ্ঠীর মানুষের মেলামেশা নিষিদ্ধ, একটি চীনা পরিবারকে গ্রামাঞ্চলের একটি বাড়িতে স্থানান্তর করা হয়। সেখানে গিয়ে তারা দেখে, একটি ছোট্ট মালয় মেয়ে আগে থেকেই বাড়িটিতে লুকিয়ে আছে।',
+      ),
+      ca(
+        "En una Malàisia distòpica on està prohibit que persones de races diferents es barregin, una família xinesa és traslladada a una casa d'un poble rural… i descobreix que una nena malaia ja s'hi amaga.",
+      ),
+      de(
+        'In einem dystopischen Malaysia, in dem es Menschen unterschiedlicher Ethnien verboten ist, sich zu vermischen, wird eine chinesische Familie in ein Haus in einem Dorf auf dem Land umgesiedelt – und entdeckt, dass sich dort bereits ein junges malaiisches Mädchen versteckt.',
+      ),
+      fr(
+        "Dans une Malaisie dystopique où il est interdit aux personnes d'ethnies différentes de se mélanger, une famille chinoise est relogée dans une maison d'un village rural… et découvre qu'une jeune fille malaise s'y cache déjà.",
+      ),
+      hi(
+        'एक डिस्टोपियाई मलेशिया में, जहाँ अलग-अलग नस्लों के लोगों का आपस में मेलजोल प्रतिबंधित है, एक चीनी परिवार को ग्रामीण गाँव के एक घर में बसा दिया जाता है — और उसे पता चलता है कि वहाँ एक मलय बच्ची पहले से छिपी हुई है।',
+      ),
+      id(
+        'Di Malaysia distopia yang melarang orang dari ras berbeda berbaur, sebuah keluarga Tionghoa dipindahkan ke rumah di desa pedesaan — dan mendapati seorang gadis Melayu muda sudah bersembunyi di sana.',
+      ),
+      it(
+        'In una Malesia distopica dove è vietato che persone di etnie diverse si mescolino, una famiglia cinese viene trasferita in una casa di un villaggio rurale… e scopre che una giovane ragazza malese vi si nasconde già.',
+      ),
+      ja(
+        '異なる人種が交わることを禁じられたディストピアのマレーシア。農村の家に移住させられた中国系の家族は、そこにすでにマレー系の少女がひそかに身を隠していることを知る。',
+      ),
+      pt(
+        'Em uma Malásia distópica, onde é proibido que pessoas de raças diferentes se misturem, uma família chinesa é transferida para uma casa em uma aldeia rural… e descobre que uma menina malaia já se esconde ali.',
+      ),
+      ru(
+        'В антиутопической Малайзии, где людям разных рас запрещено смешиваться, китайскую семью переселяют в дом в сельской деревне — и она обнаруживает, что там уже прячется юная малайская девочка.',
+      ),
+      tr(
+        "Farklı ırklardan insanların bir araya gelmesinin yasak olduğu distopik bir Malezya'da, Çinli bir aile kırsal bir köydeki bir eve yerleştirilir ve orada genç bir Malay kızının çoktan saklanmakta olduğunu fark eder.",
+      ),
+      zh(
+        '在一个禁止不同种族来往的反乌托邦式马来西亚,一户华人家庭被迁往乡村的一栋房子,却发现一名年幼的马来族女孩早已藏身其中。',
+      ),
     ],
     year: 2023,
     runtimeMinutes: 98,
@@ -579,14 +636,51 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     kind: 'short',
     title: 'Singularity',
     synopsis: [
-      {
-        language: 'en',
-        text: "A painterly space adventure set in a universe before the beginning of our time. When an ominous cosmic event swallows a small space critter's home, he must find refuge among a group of others, watched over by a mysterious celestial being.",
-      },
-      {
-        language: 'es',
-        text: 'Una aventura espacial pictórica en un universo anterior al principio de nuestro tiempo. Cuando un siniestro suceso cósmico se traga el hogar de una pequeña criatura espacial, esta debe buscar refugio entre otras como ella, bajo la mirada de un misterioso ser celestial.',
-      },
+      en(
+        "A painterly space adventure set in a universe before the beginning of our time. When an ominous cosmic event swallows a small space critter's home, he must find refuge among a group of others, watched over by a mysterious celestial being.",
+      ),
+      es(
+        'Una aventura espacial pictórica en un universo anterior al principio de nuestro tiempo. Cuando un siniestro suceso cósmico se traga el hogar de una pequeña criatura espacial, esta debe buscar refugio entre otras como ella, bajo la mirada de un misterioso ser celestial.',
+      ),
+      ar(
+        'مغامرة فضائية بلمسة فنية تشبه اللوحات المرسومة، تدور أحداثها في كون سابق لبداية زماننا. حين تبتلع ظاهرة كونية مشؤومة موطن مخلوق فضائي صغير، يتعيّن عليه أن يجد ملاذًا بين مجموعة من أمثاله، بينما يراقبهم كائن سماوي غامض.',
+      ),
+      bn(
+        'আমাদের সময়ের শুরুর আগের এক মহাবিশ্বে ঘটা, তুলিতে আঁকা ছবির মতো এক মহাকাশ-অভিযান। এক অশুভ মহাজাগতিক ঘটনা যখন ছোট্ট এক মহাকাশ-প্রাণীর বাসস্থান গ্রাস করে নেয়, তখন তাকে অন্যদের একটি দলের মাঝে আশ্রয় খুঁজে নিতে হয়, যাদের ওপর নজর রাখে এক রহস্যময় মহাজাগতিক সত্তা।',
+      ),
+      ca(
+        "Una aventura espacial pictòrica en un univers anterior al començament del nostre temps. Quan un sinistre esdeveniment còsmic engoleix la llar d'una petita criatura espacial, aquesta ha de buscar refugi entre d'altres com ella, sota la mirada d'un misteriós ésser celestial.",
+      ),
+      de(
+        'Ein malerisches Weltraumabenteuer in einem Universum vor dem Beginn unserer Zeit. Als ein unheilvolles kosmisches Ereignis das Zuhause eines kleinen Weltraumwesens verschlingt, muss es Zuflucht bei einer Gruppe anderer suchen, über die ein geheimnisvolles himmlisches Wesen wacht.',
+      ),
+      fr(
+        "Une aventure spatiale picturale dans un univers antérieur au commencement de notre temps. Lorsqu'un sinistre événement cosmique engloutit le foyer d'une petite créature de l'espace, celle-ci doit trouver refuge parmi d'autres créatures, sous le regard d'un mystérieux être céleste.",
+      ),
+      hi(
+        'हमारे समय की शुरुआत से पहले के एक ब्रह्मांड में रची गई, चित्रकारी जैसी शैली की अंतरिक्ष यात्रा। जब एक अशुभ ब्रह्मांडीय घटना एक नन्हे अंतरिक्ष जीव का घर निगल लेती है, तो उसे दूसरे जीवों के एक समूह के बीच शरण ढूँढनी पड़ती है, जिन पर एक रहस्यमय खगोलीय सत्ता की नज़र रहती है।',
+      ),
+      id(
+        'Petualangan luar angkasa bergaya lukisan yang berlatar di alam semesta sebelum awal waktu kita. Ketika peristiwa kosmik yang mengerikan menelan rumah seekor makhluk angkasa kecil, ia harus mencari perlindungan di antara sekelompok makhluk lain, yang diawasi oleh sosok langit yang misterius.',
+      ),
+      it(
+        "Un'avventura spaziale pittorica in un universo precedente all'inizio del nostro tempo. Quando un sinistro evento cosmico inghiotte la casa di una piccola creatura spaziale, questa deve cercare rifugio tra altre come lei, sotto lo sguardo di un misterioso essere celeste.",
+      ),
+      ja(
+        '私たちの時代が始まるよりも前の宇宙を舞台にした、絵画のような宇宙冒険。不吉な宇宙の異変によって住処をのみ込まれた小さな宇宙の生き物は、謎めいた天上の存在に見守られながら、仲間たちのもとに身を寄せる場所を探さなければならない。',
+      ),
+      pt(
+        'Uma aventura espacial pictórica em um universo anterior ao início do nosso tempo. Quando um sinistro evento cósmico engole o lar de uma pequena criatura espacial, ela precisa buscar refúgio entre outras como ela, sob o olhar de um misterioso ser celestial.',
+      ),
+      ru(
+        'Живописное космическое приключение во вселенной, существовавшей до начала нашего времени. Когда зловещее космическое событие поглощает дом маленького космического зверька, ему приходится искать убежище среди других таких же существ, за которыми присматривает загадочное небесное создание.',
+      ),
+      tr(
+        'Zamanımızın başlangıcından önceki bir evrende geçen, resim tadında bir uzay macerası. Uğursuz bir kozmik olay küçük bir uzay yaratığının yuvasını yutunca, yaratık gizemli bir göksel varlığın gözetiminde, kendi gibiler arasında sığınacak bir yer bulmak zorunda kalır.',
+      ),
+      zh(
+        '一部宛如油画的太空冒险,故事发生在我们的时间开始之前的宇宙。当一场不祥的宇宙事件吞没了一只太空小生物的家园,它必须在一群同类之中寻找庇护,而一位神秘的天体存在则在一旁默默守望。',
+      ),
     ],
     year: 2026,
     runtimeMinutes: 7,
@@ -627,6 +721,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'Para mayores de 18 años: imágenes explícitas de crueldad contra animales. Con drones y cámaras ocultas y de mano, Dominion expone la ganadería y otras formas en que los humanos usan a los animales —alimentación, ropa, entretenimiento e investigación— y cuestiona la moralidad de nuestro dominio sobre ellos. Filmado en Australia.',
       ),
+      ar(
+        '18+: لقطات صريحة لقسوة ضد الحيوانات. يكشف فيلم Dominion، مستخدمًا الطائرات المسيّرة والكاميرات الخفية والمحمولة باليد، واقع تربية الحيوانات للأغراض الزراعية وسائر الطرق التي يستخدم بها البشر الحيوانات، من أجل الغذاء والملابس والترفيه والأبحاث، ويتساءل عن أخلاقية سيطرتنا عليها. صُوِّر في أستراليا.',
+      ),
+      bn(
+        '18+: পশুর প্রতি নিষ্ঠুরতার বীভৎস দৃশ্য রয়েছে। ড্রোন, লুকানো ও হাতে ধরা ক্যামেরা ব্যবহার করে Dominion পশুপালন শিল্প এবং মানুষ যেসব উপায়ে প্রাণীদের ব্যবহার করে — খাদ্য, পোশাক, বিনোদন ও গবেষণার জন্য — তা উন্মোচন করে এবং প্রাণীদের ওপর আমাদের কর্তৃত্বের নৈতিকতা নিয়ে প্রশ্ন তোলে। অস্ট্রেলিয়ায় ধারণ করা।',
+      ),
+      ca(
+        'Per a majors de 18 anys: imatges explícites de crueltat envers els animals. Amb drons i càmeres amagades i de mà, Dominion exposa la ramaderia i altres maneres com els humans fem servir els animals —alimentació, roba, entreteniment i recerca— i qüestiona la moralitat del nostre domini sobre ells. Filmat a Austràlia.',
+      ),
+      de(
+        '18+: explizite Aufnahmen von Tierquälerei. Mit Drohnen sowie versteckten Kameras und Handkameras legt Dominion die Tierhaltung in der Landwirtschaft und andere Arten offen, wie Menschen Tiere nutzen – für Nahrung, Kleidung, Unterhaltung und Forschung – und stellt die Moral unserer Herrschaft über sie infrage. Gedreht in Australien.',
+      ),
+      fr(
+        "18+ : images explicites de cruauté envers les animaux. À l'aide de drones, de caméras cachées et de caméras à main, Dominion met au jour l'élevage et les autres manières dont les humains utilisent les animaux — pour l'alimentation, l'habillement, le divertissement et la recherche — et interroge la moralité de notre domination sur eux. Tourné en Australie.",
+      ),
+      hi(
+        '18+: पशु क्रूरता के विचलित करने वाले दृश्य। ड्रोन, छिपे हुए और हाथ में पकड़े जाने वाले कैमरों की मदद से Dominion पशुपालन उद्योग और उन सभी तरीकों को उजागर करता है जिनसे इंसान जानवरों का इस्तेमाल करते हैं — भोजन, कपड़ों, मनोरंजन और शोध के लिए — और उन पर हमारे प्रभुत्व की नैतिकता पर सवाल उठाता है। ऑस्ट्रेलिया में फ़िल्माई गई।',
+      ),
+      id(
+        '18+: berisi cuplikan eksplisit kekejaman terhadap hewan. Dengan drone, kamera tersembunyi, dan kamera genggam, Dominion membongkar industri peternakan dan berbagai cara lain manusia memanfaatkan hewan — untuk pangan, pakaian, hiburan, dan penelitian — serta mempertanyakan moralitas kekuasaan kita atas mereka. Difilmkan di Australia.',
+      ),
+      it(
+        "Vietato ai minori di 18 anni: immagini esplicite di crudeltà sugli animali. Con droni, telecamere nascoste e portatili, Dominion mette a nudo l'allevamento e gli altri modi in cui gli esseri umani sfruttano gli animali — per cibo, abbigliamento, intrattenimento e ricerca — e mette in discussione la moralità del nostro dominio su di loro. Girato in Australia.",
+      ),
+      ja(
+        '18+:動物への残酷な行為を生々しく映した映像を含みます。ドローンや隠しカメラ、手持ちカメラを用いて、Dominion は畜産業をはじめ、食料、衣類、娯楽、研究のために人間が動物を利用するさまざまな方法を暴き、人間による動物の支配のあり方に倫理的な問いを投げかける。オーストラリアで撮影。',
+      ),
+      pt(
+        'Para maiores de 18 anos: imagens explícitas de crueldade contra animais. Com drones e câmeras escondidas e portáteis, Dominion expõe a pecuária e outras formas como os humanos usam os animais — para alimentação, vestuário, entretenimento e pesquisa — e questiona a moralidade do nosso domínio sobre eles. Filmado na Austrália.',
+      ),
+      ru(
+        '18+: откровенные кадры жестокого обращения с животными. С помощью дронов, скрытых и ручных камер Dominion разоблачает животноводство и другие способы, которыми люди используют животных, — ради еды, одежды, развлечений и научных исследований, — и ставит под сомнение нравственность нашего господства над ними. Снято в Австралии.',
+      ),
+      tr(
+        "18+: Hayvanlara yönelik zulme dair çarpıcı görüntüler içerir. Dronlar, gizli kameralar ve el kameralarıyla Dominion, hayvancılığı ve insanların hayvanları kullandığı diğer yolları (gıda, giyim, eğlence ve araştırma) gözler önüne seriyor ve onlar üzerindeki hâkimiyetimizin ahlakî boyutunu sorguluyor. Avustralya'da çekildi.",
+      ),
+      zh(
+        '18+:含有虐待动物的血腥画面。Dominion 借助无人机、隐藏摄像机和手持摄像机,揭露畜牧业,以及人类为食物、服饰、娱乐和研究而利用动物的其他方式,并质疑我们对动物的统治在道德上是否站得住脚。拍摄于澳大利亚。',
+      ),
     ],
     year: 2018,
     runtimeMinutes: 120,
@@ -666,6 +799,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Un documental sobre la necesidad del acceso abierto a la investigación y la ciencia. Cuestiona los 25.200 millones de dólares anuales que van a las editoriales académicas con ánimo de lucro y el margen de beneficio del 35-40 % de la mayor de ellas, Elsevier, superior al de algunas de las tecnológicas más rentables.',
+      ),
+      ar(
+        'وثائقي عن الحاجة إلى الوصول المفتوح إلى الأبحاث والعلوم. يتساءل عن 25.2 مليار دولار تتدفق سنويًا إلى دور النشر الأكاديمية الربحية، وعن هامش الربح البالغ 35–40% لدى أكبرها، إلسفير، وهو أعلى من هامش بعض أكثر شركات التكنولوجيا ربحية.',
+      ),
+      bn(
+        'গবেষণা ও বিজ্ঞানে উন্মুক্ত প্রবেশাধিকারের প্রয়োজনীয়তা নিয়ে একটি প্রামাণ্যচিত্র। মুনাফাভিত্তিক একাডেমিক প্রকাশকদের কাছে প্রতি বছর যে 25.2 বিলিয়ন ডলার যায়, এবং তাদের মধ্যে সবচেয়ে বড় প্রকাশক এলসেভিয়ারের 35–40% মুনাফার হার — যা কিছু সবচেয়ে লাভজনক প্রযুক্তি কোম্পানির চেয়েও বেশি — তা নিয়ে এটি প্রশ্ন তোলে।',
+      ),
+      ca(
+        "Un documental sobre la necessitat de l'accés obert a la recerca i la ciència. Qüestiona els 25.200 milions de dòlars anuals que van a parar a les editorials acadèmiques amb ànim de lucre i el marge de benefici del 35-40 % de la més gran, Elsevier, superior al d'algunes de les tecnològiques més rendibles.",
+      ),
+      de(
+        'Eine Dokumentation über die Notwendigkeit eines offenen Zugangs zu Forschung und Wissenschaft. Sie stellt die 25,2 Milliarden US-Dollar infrage, die jährlich an gewinnorientierte Wissenschaftsverlage fließen, sowie die Gewinnmarge von 35–40 % des größten unter ihnen, Elsevier, die höher ist als die mancher der profitabelsten Technologiekonzerne.',
+      ),
+      fr(
+        "Un documentaire sur la nécessité d'un accès ouvert à la recherche et à la science. Il remet en question les 25,2 milliards de dollars par an qui vont aux éditeurs académiques à but lucratif et la marge bénéficiaire de 35 à 40 % du plus grand d'entre eux, Elsevier, supérieure à celle de certaines des entreprises technologiques les plus rentables.",
+      ),
+      hi(
+        'शोध और विज्ञान तक खुली पहुँच की ज़रूरत पर एक वृत्तचित्र। यह हर साल मुनाफ़े के लिए चलने वाले अकादमिक प्रकाशकों को जाने वाले 25.2 अरब डॉलर और उनमें सबसे बड़े प्रकाशक एल्सेवियर के 35–40% मुनाफ़े के मार्जिन पर सवाल उठाता है, जो कुछ सबसे मुनाफ़े वाली टेक्नोलॉजी कंपनियों से भी ज़्यादा है।',
+      ),
+      id(
+        'Dokumenter tentang perlunya akses terbuka terhadap riset dan sains. Film ini mempertanyakan dana US$25,2 miliar per tahun yang mengalir ke penerbit akademik berorientasi laba dan margin laba 35–40% milik penerbit terbesarnya, Elsevier, yang lebih tinggi daripada beberapa perusahaan teknologi paling menguntungkan.',
+      ),
+      it(
+        "Un documentario sulla necessità dell'accesso aperto alla ricerca e alla scienza. Mette in discussione i 25,2 miliardi di dollari l'anno che vanno agli editori accademici a scopo di lucro e il margine di profitto del 35-40% del più grande tra loro, Elsevier, superiore a quello di alcune delle aziende tecnologiche più redditizie.",
+      ),
+      ja(
+        '研究と科学へのオープンアクセスの必要性を訴えるドキュメンタリー。営利目的の学術出版社に毎年流れ込む252億ドルと、その最大手エルゼビアの35〜40%という利益率(一部の最も収益性の高いテクノロジー企業を上回る水準)を問いただす。',
+      ),
+      pt(
+        'Um documentário sobre a necessidade de acesso aberto à pesquisa e à ciência. Questiona os 25,2 bilhões de dólares por ano que vão para as editoras acadêmicas com fins lucrativos e a margem de lucro de 35–40% da maior delas, a Elsevier, superior à de algumas das empresas de tecnologia mais lucrativas.',
+      ),
+      ru(
+        'Документальный фильм о необходимости открытого доступа к исследованиям и науке. Он ставит под вопрос 25,2 млрд долларов в год, которые уходят коммерческим научным издательствам, и маржу прибыли крупнейшего из них, Elsevier, — 35–40 %, что выше, чем у некоторых самых прибыльных технологических компаний.',
+      ),
+      tr(
+        "Araştırmaya ve bilime açık erişim ihtiyacını ele alan bir belgesel. Kâr amacı güden akademik yayıncılara her yıl akan 25,2 milyar doları ve bunların en büyüğü Elsevier'in, en kârlı teknoloji şirketlerinden bazılarınınkini aşan yüzde 35–40'lık kâr marjını sorguluyor.",
+      ),
+      zh(
+        '一部探讨研究与科学为何需要开放获取的纪录片。影片质疑每年流向营利性学术出版商的252亿美元,以及其中规模最大的爱思唯尔高达35%至40%的利润率,这一数字高于一些最赚钱的科技公司。',
       ),
     ],
     year: 2018,
@@ -735,6 +907,33 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'Una pastora y su perro se enfrentan a espíritus ancestrales para que el ciclo de la vida continúe.',
       ),
+      ar('فتاة راعية وكلبها يواجهان أرواحًا قديمة لتستمر دورة الحياة.'),
+      bn('এক রাখাল মেয়ে ও তার কুকুর জীবনচক্র চালু রাখতে প্রাচীন আত্মাদের মুখোমুখি হয়।'),
+      ca(
+        "Una pastora i el seu gos s'enfronten a esperits ancestrals perquè el cicle de la vida continuï.",
+      ),
+      de(
+        'Ein Hirtenmädchen und ihr Hund stellen sich uralten Geistern, damit der Kreislauf des Lebens weitergeht.',
+      ),
+      fr(
+        'Une jeune bergère et son chien affrontent des esprits ancestraux pour que le cycle de la vie se poursuive.',
+      ),
+      hi('एक चरवाहा लड़की और उसका कुत्ता जीवन-चक्र को आगे बढ़ाने के लिए प्राचीन आत्माओं का सामना करते हैं।'),
+      id(
+        'Seorang gadis penggembala dan anjingnya menghadapi roh-roh purba demi melanjutkan siklus kehidupan.',
+      ),
+      it(
+        'Una pastorella e il suo cane affrontano antichi spiriti per far sì che il ciclo della vita continui.',
+      ),
+      ja('羊飼いの少女と愛犬が、命の循環をつなぐために太古の精霊たちに立ち向かう。'),
+      pt(
+        'Uma pastora e seu cachorro enfrentam espíritos ancestrais para que o ciclo da vida continue.',
+      ),
+      ru(
+        'Девочка-пастушка и её собака противостоят древним духам, чтобы круговорот жизни продолжался.',
+      ),
+      tr('Çoban bir kız ve köpeği, yaşam döngüsünün sürmesi için kadim ruhlarla yüzleşir.'),
+      zh('一名牧羊少女和她的狗直面远古的精灵,只为让生命的轮回生生不息。'),
     ],
     year: 2019,
     runtimeMinutes: 8,
@@ -765,6 +964,35 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'Impulsada por la cafeína, una joven corre a través de los recuerdos agridulces de una relación pasada.',
       ),
+      ar('مدفوعة بالكافيين، تركض شابة عبر ذكريات حلوة ومُرّة لعلاقة انتهت.'),
+      bn('ক্যাফেইনের জোরে এক তরুণী ছুটে চলে অতীতের এক সম্পর্কের মিষ্টি-তেতো স্মৃতির ভেতর দিয়ে।'),
+      ca(
+        "Impulsada per la cafeïna, una jove corre a través dels records agredolços d'una relació passada.",
+      ),
+      de(
+        'Angetrieben von Koffein rennt eine junge Frau durch die bittersüßen Erinnerungen an eine vergangene Beziehung.',
+      ),
+      fr(
+        "Portée par la caféine, une jeune femme court à travers les souvenirs doux-amers d'une relation passée.",
+      ),
+      hi('कैफ़ीन के सहारे एक युवती एक बीते रिश्ते की खट्टी-मीठी यादों के बीच दौड़ती चली जाती है।'),
+      id(
+        'Berbekal kafein, seorang perempuan muda berlari menembus kenangan pahit manis dari hubungan di masa lalu.',
+      ),
+      it(
+        'Spinta dalla caffeina, una giovane donna corre attraverso i ricordi agrodolci di una relazione passata.',
+      ),
+      ja(
+        'カフェインに背中を押され、ひとりの若い女性が、過ぎ去った恋のほろ苦い記憶の中を駆け抜ける。',
+      ),
+      pt(
+        'Movida a cafeína, uma jovem corre pelas lembranças agridoces de um relacionamento passado.',
+      ),
+      ru(
+        'Заряженная кофеином, молодая женщина бежит сквозь горько-сладкие воспоминания о прошлых отношениях.',
+      ),
+      tr('Kafeinin gücüyle bir genç kadın, geçmiş bir ilişkinin buruk anılarının arasından koşar.'),
+      zh('在咖啡因的驱使下,一名年轻女子在一段过往恋情苦乐参半的回忆中奔跑。'),
     ],
     year: 2020,
     runtimeMinutes: 3,
@@ -793,6 +1021,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Una comedia de terror al estilo de los años 80 ambientada en Gran Bretaña: un grupo de adolescentes alborotadores se adentra en un bosque aislado y descubre unas pacíficas criaturas-seta que resultan ser una inesperada fuerza de la naturaleza.',
+      ),
+      ar(
+        'فيلم كوميديا رعب مستوحى من ثمانينيات القرن الماضي تدور أحداثه في بريطانيا: عندما تتوغل مجموعة من المراهقين الصاخبين في غابة معزولة، يكتشفون مخلوقات فطرية مسالمة تتحول إلى قوة طبيعية غير متوقعة.',
+      ),
+      bn(
+        'আশির দশকের অনুপ্রেরণায় তৈরি, ব্রিটেনের পটভূমিতে এক হরর কমেডি: একদল হইচইপ্রিয় কিশোর যখন এক নির্জন বনে হেঁটে ঢোকে, তারা আবিষ্কার করে শান্তিপ্রিয় ব্যাঙের ছাতার মতো প্রাণীদের, যারা শেষমেশ প্রকৃতির এক অপ্রত্যাশিত শক্তি হয়ে ওঠে।',
+      ),
+      ca(
+        "Una comèdia de terror a l'estil dels anys 80 ambientada a Gran Bretanya: un grup d'adolescents esbojarrats s'endinsa en un bosc isolat i descobreix unes pacífiques criatures-bolet que resulten ser una inesperada força de la natura.",
+      ),
+      de(
+        'Eine von den Achtzigern inspirierte Horrorkomödie in Großbritannien: Als eine Gruppe ungestümer Teenager in einen abgelegenen Wald zieht, entdeckt sie friedliche Pilzwesen, die sich als unerwartete Naturgewalt entpuppen.',
+      ),
+      fr(
+        "Une comédie d'horreur d'inspiration années 80, située en Grande-Bretagne : lorsqu'une bande d'adolescents turbulents s'aventure dans une forêt isolée, ils découvrent de paisibles créatures-champignons qui se révèlent être une force de la nature inattendue.",
+      ),
+      hi(
+        '80 के दशक से प्रेरित एक हॉरर कॉमेडी, जो ब्रिटेन में सेट है: जब शोर-शराबे वाले किशोरों का एक झुंड एक सुनसान जंगल में निकल पड़ता है, तो उसे शांतिप्रिय मशरूम जीव मिलते हैं, जो प्रकृति की एक अप्रत्याशित ताक़त साबित होते हैं।',
+      ),
+      id(
+        'Komedi horor bernuansa era 1980-an yang berlatar di Britania Raya: ketika sekelompok remaja berisik menjelajah ke hutan terpencil, mereka menemukan makhluk jamur yang damai, yang ternyata menjadi kekuatan alam tak terduga.',
+      ),
+      it(
+        "Una commedia horror in stile anni '80 ambientata in Gran Bretagna: un gruppo di adolescenti chiassosi si addentra in una foresta isolata e scopre pacifiche creature-fungo che si rivelano una forza della natura inaspettata.",
+      ),
+      ja(
+        '80年代風のホラーコメディで、舞台はイギリス。騒々しいティーンエイジャーたちが人里離れた森に足を踏み入れ、穏やかなキノコの生き物たちと出会う。ところが彼らは、思いがけない自然の脅威だった。',
+      ),
+      pt(
+        'Uma comédia de terror inspirada nos anos 80, ambientada na Grã-Bretanha: um grupo de adolescentes arruaceiros se embrenha em uma floresta isolada e descobre criaturas-cogumelo pacíficas que se revelam uma inesperada força da natureza.',
+      ),
+      ru(
+        'Комедийный ужастик в духе 80-х, действие которого происходит в Британии: когда компания шумных подростков отправляется в глухой лес, они находят мирных грибных созданий, которые оказываются неожиданной стихийной силой.',
+      ),
+      tr(
+        "80'lerden esinlenen, Britanya'da geçen bir korku komedisi: Bir grup gürültücü genç ıssız bir ormana yürüyerek girer ve barışçıl mantar yaratıklarıyla karşılaşır; bu yaratıklar beklenmedik bir doğa gücü çıkar.",
+      ),
+      zh(
+        '一部受80年代风格启发的恐怖喜剧,故事发生在英国:一群吵吵闹闹的青少年徒步走进一片与世隔绝的森林,发现了性情平和的蘑菇生物,而它们竟是一股出人意料的自然之力。',
       ),
     ],
     year: 2021,
@@ -843,6 +1110,43 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'En un mundo desolado donde la energía escasea, un anciano se cuela en una fábrica de baterías y acaba enfrentándose a un letal androide de seguridad.',
       ),
+      ar(
+        'في عالم قاتم تشحّ فيه الطاقة، يقتحم رجل مسنّ مصنعًا للبطاريات فيجد نفسه في مواجهة روبوت أمني قاتل.',
+      ),
+      bn(
+        'শক্তি দুষ্প্রাপ্য এমন এক বিষণ্ণ পৃথিবীতে এক বৃদ্ধ ব্যাটারি কারখানায় ঢুকে পড়ে এবং নিজেকে এক প্রাণঘাতী নিরাপত্তা ড্রয়েডের মুখোমুখি দেখতে পায়।',
+      ),
+      ca(
+        "En un món desolat on l'energia escasseja, un ancià es cola en una fàbrica de bateries i acaba enfrontant-se a un letal androide de seguretat.",
+      ),
+      de(
+        'In einer trostlosen Welt, in der Energie knapp ist, bricht ein alter Mann in eine Batteriefabrik ein und sieht sich plötzlich einem tödlichen Sicherheitsdroiden gegenüber.',
+      ),
+      fr(
+        "Dans un monde désolé où l'énergie se fait rare, un vieil homme s'introduit dans une usine de batteries et se retrouve face à un droïde de sécurité mortel.",
+      ),
+      hi(
+        'एक उजाड़ दुनिया में, जहाँ ऊर्जा की कमी है, एक बूढ़ा आदमी बैटरी फ़ैक्टरी में घुस जाता है और खुद को एक जानलेवा सुरक्षा ड्रॉइड के सामने पाता है।',
+      ),
+      id(
+        'Di dunia suram yang kekurangan tenaga, seorang pria tua menyusup ke pabrik baterai dan mendapati dirinya berhadapan dengan droid keamanan yang mematikan.',
+      ),
+      it(
+        "In un mondo desolato dove l'energia scarseggia, un vecchio si introduce in una fabbrica di batterie e si ritrova a fronteggiare un letale droide di sicurezza.",
+      ),
+      ja(
+        '電力が乏しい荒涼とした世界で、ひとりの老人がバッテリー工場に忍び込み、命を狙う警備ドロイドと対峙することになる。',
+      ),
+      pt(
+        'Em um mundo desolado onde a energia é escassa, um velho invade uma fábrica de baterias e se vê diante de um letal androide de segurança.',
+      ),
+      ru(
+        'В безрадостном мире, где не хватает энергии, старик проникает на фабрику аккумуляторов и оказывается лицом к лицу со смертоносным охранным дроидом.',
+      ),
+      tr(
+        'Enerjinin kıt olduğu kasvetli bir dünyada yaşlı bir adam bir pil fabrikasına gizlice girer ve ölümcül bir güvenlik droidiyle karşı karşıya kalır.',
+      ),
+      zh('在一个能源匮乏的荒凉世界里,一位老人潜入电池工厂,却发现自己要面对一台致命的安保机器人。'),
     ],
     year: 2022,
     runtimeMinutes: 4,
@@ -871,6 +1175,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Un ingeniero muy estricto recibe la visita inoportuna de un entusiasta aspirante a piloto, y ambos acaban lanzados en un vuelo para el que ninguno está preparado.',
+      ),
+      ar(
+        'يتلقى مهندس صارم زيارة غير مرحّب بها من طيار طموح متحمّس، فينطلق الاثنان في رحلة جوية لا يكون أي منهما مستعدًا لها.',
+      ),
+      bn(
+        'কড়া মেজাজের এক প্রকৌশলীর কাছে অনাকাঙ্ক্ষিতভাবে হাজির হয় উৎসাহী এক পাইলট-হতে-চাওয়া মানুষ, আর দুজনেই এমন এক উড়ানে ছিটকে পড়ে, যার জন্য কেউই প্রস্তুত নয়।',
+      ),
+      ca(
+        "Un enginyer molt estricte rep la visita inoportuna d'un entusiasta aspirant a pilot, i tots dos acaben llançats en un vol per al qual cap dels dos no està preparat.",
+      ),
+      de(
+        'Ein verbissener Ingenieur bekommt unerwünschten Besuch von einem begeisterten Möchtegern-Piloten, und beide starten zu einem Flug, auf den keiner von ihnen vorbereitet ist.',
+      ),
+      fr(
+        "Un ingénieur très strict reçoit la visite importune d'un apprenti pilote plein d'enthousiasme, et les deux se retrouvent lancés dans un vol auquel ni l'un ni l'autre n'est préparé.",
+      ),
+      hi(
+        'एक सख़्त मिज़ाज इंजीनियर के यहाँ एक उत्साही, पायलट बनने के ख़्वाहिशमंद शख़्स का बिन बुलाया आगमन होता है, और दोनों एक ऐसी उड़ान पर निकल पड़ते हैं जिसके लिए कोई भी तैयार नहीं है।',
+      ),
+      id(
+        'Seorang insinyur yang kaku kedatangan tamu tak diundang, seorang calon pilot yang penuh semangat, dan keduanya terlempar ke dalam penerbangan yang tak siap dihadapi keduanya.',
+      ),
+      it(
+        'Un ingegnere pignolo riceve la visita sgradita di un entusiasta aspirante pilota, e i due si ritrovano lanciati in un volo per cui nessuno dei due è pronto.',
+      ),
+      ja(
+        '神経質なまでに几帳面なエンジニアのもとに、パイロットを夢見る熱心な男が突然やって来る。二人は、どちらも心の準備ができていない空の旅へと飛び立つことになる。',
+      ),
+      pt(
+        'Um engenheiro rígido recebe a visita inconveniente de um entusiasmado aspirante a piloto, e os dois acabam lançados em um voo para o qual nenhum deles está preparado.',
+      ),
+      ru(
+        'К педантичному инженеру без приглашения заявляется восторженный начинающий пилот, и оба оказываются в полёте, к которому ни один из них не готов.',
+      ),
+      tr(
+        'Aşırı titiz bir mühendis, hevesli bir pilot adayının istenmeyen ziyaretine uğrar ve ikisi de hazır olmadıkları bir uçuşa fırlatılır.',
+      ),
+      zh(
+        '一位循规蹈矩、过分拘谨的工程师,迎来了一位满腔热情、梦想当飞行员的不速之客,两人随即被卷入一场谁都没有准备好的飞行。',
       ),
     ],
     year: 2023,
@@ -902,6 +1245,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Un retrato de Calafou, la colonia ecoindustrial poscapitalista de la Cooperativa Integral Catalana: un antiguo pueblo fabril con más de 30 viviendas y espacio productivo donde sus integrantes construyen alternativas económicas y tecnológicas en formas cooperativas, pacíficas y sostenibles.',
+      ),
+      ar(
+        'نظرة على Calafou، المستعمرة الإيكولوجية الصناعية ما بعد الرأسمالية التابعة لـ Cooperativa Integral Catalana: قرية مصانع قديمة تضم أكثر من 30 منزلًا ومساحة للإنتاج، يبني فيها أعضاؤها بدائل اقتصادية وتكنولوجية بطرق تعاونية وسلمية ومستدامة. بالإسبانية.',
+      ),
+      bn(
+        'Calafou-র একটি পর্যবেক্ষণ — Cooperativa Integral Catalana-র পুঁজিবাদোত্তর পরিবেশবান্ধব শিল্প-উপনিবেশ: 30টির বেশি বাসস্থান ও উৎপাদনের জায়গাসহ একটি পুরোনো কারখানা-গ্রাম, যেখানে এর সদস্যরা সমবায়ী, শান্তিপূর্ণ ও টেকসই উপায়ে অর্থনৈতিক ও প্রযুক্তিগত বিকল্প গড়ে তোলেন। স্প্যানিশ ভাষায়।',
+      ),
+      ca(
+        'Una mirada a Calafou, la colònia ecoindustrial postcapitalista de la Cooperativa Integral Catalana: un antic poble fabril amb més de 30 habitatges i espai productiu on els seus membres construeixen alternatives econòmiques i tecnològiques de manera cooperativa, pacífica i sostenible. En castellà.',
+      ),
+      de(
+        'Ein Blick auf Calafou, die postkapitalistische öko-industrielle Kolonie der Cooperativa Integral Catalana: ein altes Fabrikdorf mit mehr als 30 Wohnungen und Raum für Produktion, in dem seine Mitglieder auf kooperative, friedliche und nachhaltige Weise wirtschaftliche und technologische Alternativen aufbauen. Auf Spanisch.',
+      ),
+      fr(
+        'Un regard sur Calafou, la colonie écoindustrielle postcapitaliste de la Cooperativa Integral Catalana : un ancien village industriel de plus de 30 logements, avec des espaces de production, où ses membres construisent des alternatives économiques et technologiques de manière coopérative, pacifique et durable. En espagnol.',
+      ),
+      hi(
+        'Calafou पर एक नज़र, जो Cooperativa Integral Catalana की पूँजीवाद-पश्चात इको-औद्योगिक बस्ती है: 30 से अधिक घरों और उत्पादन के लिए जगह वाला एक पुराना कारखाना-गाँव, जहाँ इसके सदस्य सहकारी, शांतिपूर्ण और टिकाऊ तरीक़ों से आर्थिक और तकनीकी विकल्प गढ़ते हैं। स्पेनिश भाषा में।',
+      ),
+      id(
+        'Sekilas tentang Calafou, koloni ekoindustri pascakapitalis milik Cooperativa Integral Catalana: bekas desa pabrik dengan lebih dari 30 rumah dan ruang produksi, tempat para anggotanya membangun alternatif ekonomi dan teknologi dengan cara yang kooperatif, damai, dan berkelanjutan. Dalam bahasa Spanyol.',
+      ),
+      it(
+        'Uno sguardo su Calafou, la colonia ecoindustriale postcapitalista della Cooperativa Integral Catalana: un antico villaggio industriale con più di 30 abitazioni e spazi per la produzione, dove i suoi membri costruiscono alternative economiche e tecnologiche in modo cooperativo, pacifico e sostenibile. In spagnolo.',
+      ),
+      ja(
+        'カタルーニャの Cooperativa Integral Catalana がつくったポスト資本主義のエコ産業コロニー、Calafou を紹介する。30戸以上の住居と生産スペースを備えた旧工場の村で、メンバーたちが協同的で平和的、持続可能な方法で経済的・技術的なオルタナティブを築いている。スペイン語。',
+      ),
+      pt(
+        'Um olhar sobre Calafou, a colônia ecoindustrial pós-capitalista da Cooperativa Integral Catalana: uma antiga vila fabril com mais de 30 moradias e espaço para produção, onde seus membros constroem alternativas econômicas e tecnológicas de forma cooperativa, pacífica e sustentável. Em espanhol.',
+      ),
+      ru(
+        'Взгляд на Калафу — посткапиталистическую эко-индустриальную колонию Cooperativa Integral Catalana: бывший фабричный посёлок с более чем 30 жилищами и пространством для производства, где его участники кооперативными, мирными и устойчивыми способами создают экономические и технологические альтернативы. На испанском языке.',
+      ),
+      tr(
+        "Cooperativa Integral Catalana'nın kapitalizm sonrası eko-endüstriyel kolonisi Calafou'ya bir bakış: 30'dan fazla konutu ve üretim alanı olan eski bir fabrika köyü; üyeleri burada kooperatif, barışçıl ve sürdürülebilir yollarla ekonomik ve teknolojik alternatifler inşa ediyor. İspanyolca.",
+      ),
+      zh(
+        '走进 Cooperativa Integral Catalana 的后资本主义生态工业聚居地 Calafou:这是一座旧工厂村落,拥有30多套住房和生产空间,成员们在这里以合作、和平和可持续的方式构建经济与技术上的替代方案。西班牙语。',
       ),
     ],
     year: 2011,
@@ -939,6 +1321,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'En un sistema en crisis, hay personas que trazan caminos nuevos. Este documental se adentra en las vidas de quienes han decidido desconectarse del capitalismo y elegir otras formas de relacionarse, vivir, consumir y usar su tiempo, contadas desde la Cooperativa Integral Catalana, una red descentralizada de proyectos de vivienda, trabajo, alimentación, salud, educación y energía.',
+      ),
+      ar(
+        'في نظام يمرّ بأزمة، يشقّ بعض الناس دروبًا جديدة. يدخل هذا الوثائقي حياة أولئك الذين قرروا الانفصال عن الرأسمالية واختيار طرق أخرى للتواصل والعيش والاستهلاك واستثمار وقتهم، ويرويها من داخل Cooperativa Integral Catalana، وهي شبكة لامركزية من المشاريع تشمل السكن والعمل والغذاء والصحة والتعليم والطاقة.',
+      ),
+      bn(
+        'সংকটে থাকা এক ব্যবস্থায় কিছু মানুষ নতুন পথ কেটে চলেন। এই প্রামাণ্যচিত্র সেইসব মানুষের জীবনে প্রবেশ করে, যাঁরা পুঁজিবাদ থেকে বিচ্ছিন্ন হয়ে সম্পর্ক গড়ার, বাঁচার, ভোগ করার ও সময় কাটানোর ভিন্ন পথ বেছে নিয়েছেন; কাহিনিটি বলা হয়েছে Cooperativa Integral Catalana-র ভেতর থেকে, যা আবাসন, কাজ, খাদ্য, স্বাস্থ্য, শিক্ষা ও জ্বালানি জুড়ে ছড়িয়ে থাকা প্রকল্পগুলোর একটি বিকেন্দ্রীভূত নেটওয়ার্ক।',
+      ),
+      ca(
+        "En un sistema en crisi, hi ha persones que tracen camins nous. Aquest documental s'endinsa en la vida de qui ha decidit desconnectar-se del capitalisme i triar altres maneres de relacionar-se, viure, consumir i fer servir el seu temps, explicades des de la Cooperativa Integral Catalana, una xarxa descentralitzada de projectes d'habitatge, treball, alimentació, salut, educació i energia.",
+      ),
+      de(
+        'In einem System in der Krise bahnen sich manche Menschen neue Wege. Diese Dokumentation taucht in das Leben derer ein, die sich vom Kapitalismus abgekoppelt haben und andere Formen gewählt haben, miteinander umzugehen, zu leben, zu konsumieren und ihre Zeit zu nutzen – erzählt aus dem Inneren der Cooperativa Integral Catalana, eines dezentralen Netzwerks von Projekten rund um Wohnen, Arbeit, Ernährung, Gesundheit, Bildung und Energie.',
+      ),
+      fr(
+        "Dans un système en crise, certaines personnes tracent de nouveaux chemins. Ce documentaire plonge dans la vie de celles et ceux qui ont décidé de se déconnecter du capitalisme et de choisir d'autres façons de se relier aux autres, de vivre, de consommer et d'utiliser leur temps, raconté depuis l'intérieur de la Cooperativa Integral Catalana, un réseau décentralisé de projets de logement, de travail, d'alimentation, de santé, d'éducation et d'énergie.",
+      ),
+      hi(
+        'संकट से गुज़रती व्यवस्था में कुछ लोग नए रास्ते बना रहे हैं। यह वृत्तचित्र उन लोगों की ज़िंदगियों में उतरता है जिन्होंने पूँजीवाद से नाता तोड़ने और रिश्ते निभाने, जीने, उपभोग करने और अपना समय बिताने के दूसरे तरीक़े चुनने का फ़ैसला किया है। यह कहानी Cooperativa Integral Catalana के भीतर से कही गई है, जो आवास, काम, भोजन, स्वास्थ्य, शिक्षा और ऊर्जा से जुड़ी परियोजनाओं का एक विकेंद्रीकृत नेटवर्क है।',
+      ),
+      id(
+        'Dalam sistem yang sedang krisis, sebagian orang membuka jalan baru. Dokumenter ini menyelami kehidupan mereka yang memutuskan melepaskan diri dari kapitalisme dan memilih cara lain dalam menjalin hubungan, hidup, berkonsumsi, dan memanfaatkan waktu, dituturkan dari dalam Cooperativa Integral Catalana, jaringan proyek terdesentralisasi yang mencakup perumahan, pekerjaan, pangan, kesehatan, pendidikan, dan energi.',
+      ),
+      it(
+        "In un sistema in crisi, c'è chi traccia nuove strade. Questo documentario entra nella vita di chi ha deciso di staccarsi dal capitalismo e di scegliere altri modi di relazionarsi, vivere, consumare e usare il proprio tempo, raccontati dall'interno della Cooperativa Integral Catalana, una rete decentralizzata di progetti che riguardano abitazione, lavoro, alimentazione, salute, istruzione ed energia.",
+      ),
+      ja(
+        '危機に瀕したシステムの中で、新しい道を切り開く人々がいる。このドキュメンタリーは、資本主義から離脱し、人との関わり方、暮らし方、消費の仕方、時間の使い方に別の選択をした人々の生活に分け入っていく。語りは、住まい、仕事、食、健康、教育、エネルギーに及ぶ分散型のプロジェクト・ネットワーク、Cooperativa Integral Catalana の内側から。',
+      ),
+      pt(
+        'Em um sistema em crise, algumas pessoas traçam novos caminhos. Este documentário entra na vida de quem decidiu se desconectar do capitalismo e escolher outras formas de se relacionar, viver, consumir e usar o próprio tempo, contadas de dentro da Cooperativa Integral Catalana, uma rede descentralizada de projetos de moradia, trabalho, alimentação, saúde, educação e energia.',
+      ),
+      ru(
+        'В системе, переживающей кризис, одни люди прокладывают новые пути. Этот документальный фильм погружает в жизнь тех, кто решил отключиться от капитализма и выбрать другие способы общаться, жить, потреблять и распоряжаться своим временем; история рассказана изнутри Cooperativa Integral Catalana — децентрализованной сети проектов в сфере жилья, труда, питания, здравоохранения, образования и энергетики.',
+      ),
+      tr(
+        "Krizdeki bir sistemin içinde bazı insanlar yeni yollar açıyor. Bu belgesel, kapitalizmle bağını koparmaya ve ilişki kurmanın, yaşamanın, tüketmenin ve zamanını kullanmanın başka yollarını seçmeye karar verenlerin hayatlarına giriyor; hikâyeyi barınma, iş, gıda, sağlık, eğitim ve enerji alanlarını kapsayan merkezsiz bir proje ağı olan Cooperativa Integral Catalana'nın içinden anlatıyor.",
+      ),
+      zh(
+        '在一个陷入危机的体系中,有些人开辟出新的道路。这部纪录片走进那些决定与资本主义脱钩、选择以另一种方式相处、生活、消费并安排时间的人们的生活,讲述视角来自 Cooperativa Integral Catalana 内部,这是一个涵盖住房、工作、食物、健康、教育和能源的去中心化项目网络。',
       ),
     ],
     year: 2014,
@@ -1018,6 +1439,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'Siete astronautas de la NASA, en activo y retirados, entre ellos Victor Glover, Stephanie Wilson, Jeanette Epps, Leland Melvin, Bernard Harris, Robert Curbeam y Bobby Satcher, cuentan cómo fueron seleccionados, cómo se entrenaron para ir al espacio y qué los movió, en una conversación presentada por Vanessa Wyche, directora del Centro Espacial Johnson.',
       ),
+      ar(
+        'سبعة من رواد فضاء ناسا الحاليين والسابقين، من بينهم فيكتور غلوفر وستيفاني ويلسون وجينيت إبس وليلاند ملفين وبرنارد هاريس وروبرت كوربيم وبوبي ساتشر، يروون قصصهم بأنفسهم عن اختيارهم وتدريبهم للسفر إلى الفضاء وما الذي دفعهم، في حوار تديره فانيسا وايش، مديرة مركز جونسون للفضاء.',
+      ),
+      bn(
+        'নাসার সাতজন বর্তমান ও সাবেক নভোচারী — ভিক্টর গ্লোভার, স্টেফানি উইলসন, জিনেট এপস, লেল্যান্ড মেলভিন, বার্নার্ড হ্যারিস, রবার্ট কার্বিম ও ববি স্যাচার-সহ — জনসন স্পেস সেন্টারের পরিচালক ভেনেসা ওয়াইচ-এর সঞ্চালনায় এক আলাপচারিতায় নিজেদের মুখে বলেন কীভাবে তাঁরা নির্বাচিত হয়েছিলেন, কীভাবে মহাকাশের জন্য প্রশিক্ষণ নিয়েছিলেন এবং কী তাঁদের অনুপ্রাণিত করেছিল।',
+      ),
+      ca(
+        "Set astronautes de la NASA, en actiu i retirats, entre ells Victor Glover, Stephanie Wilson, Jeanette Epps, Leland Melvin, Bernard Harris, Robert Curbeam i Bobby Satcher, expliquen les seves pròpies històries: com van ser seleccionats, com es van entrenar per anar a l'espai i què els va moure, en una conversa presentada per Vanessa Wyche, directora del Centre Espacial Johnson.",
+      ),
+      de(
+        'Sieben aktuelle und ehemalige NASA-Astronauten, darunter Victor Glover, Stephanie Wilson, Jeanette Epps, Leland Melvin, Bernard Harris, Robert Curbeam und Bobby Satcher, erzählen in einem Gespräch, das von Vanessa Wyche, der Direktorin des Johnson Space Center, moderiert wird, ihre eigenen Geschichten: wie sie ausgewählt wurden, wie sie sich auf den Weltraum vorbereitet haben und was sie angetrieben hat.',
+      ),
+      fr(
+        "Sept astronautes de la NASA, en activité et à la retraite, parmi lesquels Victor Glover, Stephanie Wilson, Jeanette Epps, Leland Melvin, Bernard Harris, Robert Curbeam et Bobby Satcher, racontent leur propre parcours : comment ils ont été sélectionnés, comment ils se sont entraînés pour l'espace et ce qui les a animés, lors d'une conversation animée par Vanessa Wyche, directrice du Johnson Space Center.",
+      ),
+      hi(
+        'नासा के सात मौजूदा और पूर्व अंतरिक्ष यात्री, जिनमें विक्टर ग्लोवर, स्टेफ़नी विल्सन, जेनेट एप्स, लेलैंड मेल्विन, बर्नार्ड हैरिस, रॉबर्ट कर्बीम और बॉबी सैचर शामिल हैं, जॉनसन स्पेस सेंटर की निदेशक वैनेसा वाइच की मेज़बानी में हुई बातचीत में चयन, अंतरिक्ष के लिए प्रशिक्षण और अपनी प्रेरणा की कहानियाँ ख़ुद सुनाते हैं।',
+      ),
+      id(
+        'Tujuh astronaut NASA, aktif maupun purnatugas, di antaranya Victor Glover, Stephanie Wilson, Jeanette Epps, Leland Melvin, Bernard Harris, Robert Curbeam, dan Bobby Satcher, menuturkan sendiri kisah mereka tentang proses seleksi, pelatihan menuju antariksa, dan hal yang mendorong mereka, dalam percakapan yang dipandu direktur Johnson Space Center, Vanessa Wyche.',
+      ),
+      it(
+        'Sette astronauti della NASA, in servizio e in pensione, tra cui Victor Glover, Stephanie Wilson, Jeanette Epps, Leland Melvin, Bernard Harris, Robert Curbeam e Bobby Satcher, raccontano in prima persona come sono stati selezionati, come si sono addestrati per andare nello spazio e che cosa li ha spinti, in una conversazione condotta da Vanessa Wyche, direttrice del Johnson Space Center.',
+      ),
+      ja(
+        'NASAの現役および元宇宙飛行士7人(ヴィクター・グローヴァー、ステファニー・ウィルソン、ジャネット・エップス、リーランド・メルヴィン、バーナード・ハリス、ロバート・カービーム、ボビー・サッチャーら)が、宇宙飛行士に選ばれたいきさつ、宇宙に向けた訓練、そして自らを突き動かしたものを、それぞれの言葉で語る。進行役はジョンソン宇宙センター所長のヴァネッサ・ワイチ。',
+      ),
+      pt(
+        'Sete astronautas da NASA, atuais e aposentados, entre eles Victor Glover, Stephanie Wilson, Jeanette Epps, Leland Melvin, Bernard Harris, Robert Curbeam e Bobby Satcher, contam suas próprias histórias de como foram selecionados, como se prepararam para ir ao espaço e o que os motivou, em uma conversa apresentada por Vanessa Wyche, diretora do Johnson Space Center.',
+      ),
+      ru(
+        'Семь нынешних и бывших астронавтов НАСА, среди них Виктор Гловер, Стефани Уилсон, Жанетт Эппс, Леланд Мелвин, Бернард Харрис, Роберт Кербим и Бобби Сатчер, рассказывают собственные истории: как их отбирали, как они готовились к полёту в космос и что ими двигало. Беседу ведёт Ванесса Уайш, директор Космического центра имени Джонсона.',
+      ),
+      tr(
+        "Aralarında Victor Glover, Stephanie Wilson, Jeanette Epps, Leland Melvin, Bernard Harris, Robert Curbeam ve Bobby Satcher'ın da bulunduğu yedi görevdeki ve emekli NASA astronotu; Johnson Uzay Merkezi direktörü Vanessa Wyche'nin sunduğu bir sohbette seçilme süreçlerini, uzay için aldıkları eğitimi ve onları harekete geçiren şeyi kendi ağızlarından anlatıyor.",
+      ),
+      zh(
+        '七位现役和已退役的NASA宇航员,其中包括维克多·格洛弗、斯蒂芬妮·威尔逊、珍妮特·埃普斯、利兰·梅尔文、伯纳德·哈里斯、罗伯特·柯比姆和鲍比·萨彻,在约翰逊航天中心主任瓦妮莎·怀什主持的一场对话中,亲口讲述自己如何入选、如何接受太空训练,以及是什么驱使着他们。',
+      ),
     ],
     year: 2022,
     runtimeMinutes: 50,
@@ -1075,6 +1535,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'Una joven guerrera se enfrenta a los elementos en un mundo pintado. Sol Levante es un corto de anime experimental de Netflix y Production I.G, el primero hecho en 4K HDR con sonido envolvente, publicado junto con sus materiales de producción como contenido abierto.',
       ),
+      ar(
+        'محاربة شابة تواجه عناصر الطبيعة في عالم مرسوم. Sol Levante فيلم أنمي تجريبي قصير من إنتاج نتفليكس وProduction I.G، وهو الأول المنجز بتقنية 4K HDR مع صوت محيطي، وقد أُطلق مع مواد إنتاجه كمحتوى مفتوح.',
+      ),
+      bn(
+        'এক তরুণ যোদ্ধা তুলিতে আঁকা এক জগতে প্রকৃতির শক্তির মুখোমুখি হয়। Sol Levante নেটফ্লিক্স ও Production I.G-র একটি পরীক্ষামূলক অ্যানিমে শর্টফিল্ম, যা 4K HDR ও ইমারসিভ সাউন্ডে নির্মিত প্রথম কাজ, এবং এর প্রযোজনা-সামগ্রীসহ উন্মুক্ত কনটেন্ট হিসেবে প্রকাশ করা হয়েছে।',
+      ),
+      ca(
+        "Una jove guerrera s'enfronta als elements en un món pintat. Sol Levante és un curt d'anime experimental de Netflix i Production I.G, el primer fet en 4K HDR amb so immersiu, i publicat amb els seus materials de producció com a contingut obert.",
+      ),
+      de(
+        'Eine junge Kriegerin stellt sich in einer gemalten Welt den Elementen. Sol Levante ist ein experimenteller Anime-Kurzfilm von Netflix und Production I.G, der erste in 4K HDR mit Surround-Sound, veröffentlicht samt seinen Produktionsmaterialien als offener Inhalt.',
+      ),
+      fr(
+        "Une jeune guerrière affronte les éléments dans un monde peint. Sol Levante est un court métrage d'animation japonaise expérimental de Netflix et Production I.G, le premier réalisé en 4K HDR avec un son immersif, publié avec ses matériaux de production en tant que contenu ouvert.",
+      ),
+      hi(
+        'एक युवा योद्धा चित्रित दुनिया में प्रकृति के तत्वों का सामना करती है। Sol Levante नेटफ़्लिक्स और Production I.G की एक प्रयोगात्मक एनीमे लघु फ़िल्म है, जो 4K HDR और इमर्सिव साउंड में बनी पहली फ़िल्म है और जिसे इसकी निर्माण सामग्री के साथ खुली सामग्री के रूप में जारी किया गया है।',
+      ),
+      id(
+        'Seorang pejuang muda menghadapi unsur-unsur alam di dunia yang dilukis. Sol Levante adalah film pendek anime eksperimental dari Netflix dan Production I.G, yang pertama dibuat dalam 4K HDR dengan suara imersif, dan dirilis bersama materi produksinya sebagai konten terbuka.',
+      ),
+      it(
+        'Una giovane guerriera affronta gli elementi in un mondo dipinto. Sol Levante è un cortometraggio anime sperimentale di Netflix e Production I.G, il primo realizzato in 4K HDR con audio immersivo, e pubblicato insieme ai suoi materiali di produzione come contenuto aperto.',
+      ),
+      ja(
+        '絵画のような世界で、若き女戦士が自然の力に立ち向かう。Sol Levante は、NetflixとProduction I.Gによる実験的なアニメ短編で、4K HDRとイマーシブサウンドで制作された初の作品。制作素材とともに、オープンコンテンツとして公開された。',
+      ),
+      pt(
+        'Uma jovem guerreira enfrenta os elementos em um mundo pintado. Sol Levante é um curta de animê experimental da Netflix e da Production I.G, o primeiro feito em 4K HDR com som imersivo, e lançado com seus materiais de produção como conteúdo aberto.',
+      ),
+      ru(
+        'Юная воительница противостоит стихиям в нарисованном мире. Sol Levante — экспериментальный аниме-короткометражный фильм от Netflix и Production I.G, первый, снятый в 4K HDR с объёмным звуком, и выпущенный вместе с производственными материалами как открытый контент.',
+      ),
+      tr(
+        "Resim gibi bir dünyada genç bir kadın savaşçı doğanın güçleriyle yüzleşir. Sol Levante, Netflix ve Production I.G'nin deneysel bir anime kısa filmi; 4K HDR ve sürükleyici sesle yapılan ilk film olan yapım, üretim materyalleriyle birlikte açık içerik olarak yayımlandı.",
+      ),
+      zh(
+        '在一个彩绘般的世界里,一名年轻的女战士直面自然元素的考验。Sol Levante 是Netflix与Production I.G合作的实验性动画短片,也是首部以4K HDR和沉浸式音效制作的作品,并连同制作素材一起作为开放内容发布。',
+      ),
     ],
     year: 2020,
     runtimeMinutes: 4,
@@ -1115,6 +1614,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Con cámaras ocultas y de mano, Lucent documenta lo que ocurre dentro de las granjas de cerdos y los mataderos de Australia. Contiene imágenes explícitas de crueldad contra animales.',
+      ),
+      ar(
+        'بكاميرات خفية ومحمولة باليد، يوثّق Lucent ما يحدث داخل مزارع الخنازير والمسالخ في أستراليا. يحتوي على لقطات صريحة لقسوة ضد الحيوانات.',
+      ),
+      bn(
+        'লুকানো ও হাতে ধরা ক্যামেরা ব্যবহার করে Lucent অস্ট্রেলিয়ার শূকরের খামার ও কসাইখানার ভেতরে কী ঘটে তা নথিবদ্ধ করে। এতে পশুর প্রতি নিষ্ঠুরতার বীভৎস দৃশ্য রয়েছে।',
+      ),
+      ca(
+        "Amb càmeres amagades i de mà, Lucent documenta què passa dins de les granges de porcs i els escorxadors d'Austràlia. Conté imatges explícites de crueltat envers els animals.",
+      ),
+      de(
+        'Mit versteckten Kameras und Handkameras dokumentiert Lucent, was in Australiens Schweinefarmen und Schlachthöfen geschieht. Enthält explizite Aufnahmen von Tierquälerei.',
+      ),
+      fr(
+        "À l'aide de caméras cachées et de caméras à main, Lucent documente ce qui se passe dans les élevages de porcs et les abattoirs d'Australie. Contient des images explicites de cruauté envers les animaux.",
+      ),
+      hi(
+        'छिपे हुए और हाथ में पकड़े जाने वाले कैमरों से Lucent ऑस्ट्रेलिया के सुअर फ़ार्मों और बूचड़खानों के भीतर होने वाली घटनाओं को दर्ज करता है। इसमें पशु क्रूरता के विचलित करने वाले दृश्य हैं।',
+      ),
+      id(
+        'Dengan kamera tersembunyi dan kamera genggam, Lucent mendokumentasikan apa yang terjadi di dalam peternakan babi dan rumah potong hewan di Australia. Berisi cuplikan eksplisit kekejaman terhadap hewan.',
+      ),
+      it(
+        "Con telecamere nascoste e portatili, Lucent documenta ciò che accade all'interno degli allevamenti di maiali e dei macelli australiani. Contiene immagini esplicite di crudeltà sugli animali.",
+      ),
+      ja(
+        '隠しカメラと手持ちカメラを使い、Lucent はオーストラリアの養豚場と食肉処理場の内部で起きていることを記録する。動物への残酷な行為を生々しく映した映像を含みます。',
+      ),
+      pt(
+        'Com câmeras escondidas e portáteis, Lucent documenta o que acontece dentro das granjas de porcos e dos matadouros da Austrália. Contém imagens explícitas de crueldade contra animais.',
+      ),
+      ru(
+        'С помощью скрытых и ручных камер Lucent документирует, что происходит на австралийских свинофермах и скотобойнях. Содержит откровенные кадры жестокого обращения с животными.',
+      ),
+      tr(
+        "Gizli ve el kameralarıyla Lucent, Avustralya'daki domuz çiftliklerinin ve mezbahaların içinde yaşananları belgeliyor. Hayvanlara yönelik zulme dair çarpıcı görüntüler içerir.",
+      ),
+      zh(
+        'Lucent 借助隐藏摄像机和手持摄像机,记录了澳大利亚养猪场和屠宰场内部发生的一切。含有虐待动物的血腥画面。',
       ),
     ],
     year: 2014,
@@ -1160,6 +1698,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'El Agente 327, el agente secreto neerlandés de los cómics de Martin Lodewijk, entra en una barbería en misión encubierta y se encuentra con muchos más problemas que un corte de pelo.',
       ),
+      ar(
+        'العميل 327، الجاسوس الهولندي من قصص مارتن لوديفيك المصوّرة، يدخل صالون حلاقة في مهمة سرية فيجد متاعب أكثر بكثير من قصّة شعر.',
+      ),
+      bn(
+        'এজেন্ট 327, মার্টিন লোডেভিকের কমিকসের ডাচ গুপ্তচর, গোপন মিশনে এক নাপিতের দোকানে ঢুকে চুল কাটার চেয়ে ঢের বড় ঝামেলায় জড়িয়ে পড়ে।',
+      ),
+      ca(
+        "L'Agent 327, l'agent secret neerlandès dels còmics de Martin Lodewijk, entra en una barberia en una missió encoberta i s'hi troba molts més problemes que un tall de cabells.",
+      ),
+      de(
+        'Agent 327, der niederländische Geheimagent aus Martin Lodewijks Comics, betritt in verdeckter Mission einen Barbershop und gerät in weit mehr Schwierigkeiten als nur einen Haarschnitt.',
+      ),
+      fr(
+        "Agent 327, l'agent secret néerlandais des bandes dessinées de Martin Lodewijk, entre dans un salon de barbier en mission d'infiltration et y trouve bien plus d'ennuis qu'une simple coupe de cheveux.",
+      ),
+      hi(
+        'एजेंट 327, मार्टिन लोडेविक की कॉमिक्स का डच गुप्त एजेंट, एक खुफ़िया मिशन पर नाई की दुकान में कदम रखता है और हेयरकट से कहीं बड़ी मुसीबत में फँस जाता है।',
+      ),
+      id(
+        'Agen 327, agen rahasia Belanda dari komik karya Martin Lodewijk, memasuki sebuah barbershop dalam misi penyamaran dan mendapati masalah yang jauh lebih besar daripada sekadar potong rambut.',
+      ),
+      it(
+        "L'Agente 327, l'agente segreto olandese dei fumetti di Martin Lodewijk, entra in una barberia per una missione sotto copertura e trova molti più guai di un semplice taglio di capelli.",
+      ),
+      ja(
+        'マルティン・ロデウェイクの漫画に登場するオランダの秘密諜報員、エージェント327が、潜入任務で理髪店に足を踏み入れ、散髪どころではない大騒動に巻き込まれる。',
+      ),
+      pt(
+        'O Agente 327, o agente secreto holandês dos quadrinhos de Martin Lodewijk, entra em uma barbearia em uma missão disfarçada e encontra muito mais problemas do que um corte de cabelo.',
+      ),
+      ru(
+        'Агент 327, голландский секретный агент из комиксов Мартина Лодевейка, заходит в барбершоп с тайным заданием и сталкивается с куда большими неприятностями, чем стрижка.',
+      ),
+      tr(
+        "Martin Lodewijk'in çizgi romanlarının Hollandalı gizli ajanı Ajan 327, gizli bir görev için bir berber dükkânına girer ve saç kesiminden çok daha fazla belayla karşılaşır.",
+      ),
+      zh(
+        '马丁·洛德韦克漫画中的荷兰特工327号,为执行卧底任务走进一家理发店,结果遇上的麻烦远不止一次理发那么简单。',
+      ),
     ],
     year: 2017,
     runtimeMinutes: 4,
@@ -1202,6 +1779,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'En una isla desolada, Franck, una oveja deprimida, solo ve una salida, hasta que un vendedor le ofrece todas las vidas que siempre quiso. La película trata el suicidio.',
+      ),
+      ar(
+        'على جزيرة مقفرة، لا يرى فرانك، الخروف المكتئب، سوى مخرج واحد، إلى أن يعرض عليه بائع كل الحيوات التي تمنّاها يومًا. يتناول الفيلم موضوع الانتحار.',
+      ),
+      bn(
+        'এক নির্জন দ্বীপে বিষণ্ণ এক ভেড়া ফ্রাঙ্ক শুধু একটাই বেরোনোর পথ দেখতে পায়, যতক্ষণ না এক বিক্রেতা তাকে সেই সবকটি জীবন দেওয়ার প্রস্তাব দেয়, যা সে কখনো চেয়েছিল। ছবিটিতে আত্মহত্যার প্রসঙ্গ রয়েছে।',
+      ),
+      ca(
+        'En una illa desolada, Franck, una ovella deprimida, només veu una sortida, fins que un venedor li ofereix totes les vides que sempre va voler. La pel·lícula tracta el suïcidi.',
+      ),
+      de(
+        'Auf einer trostlosen Insel sieht Franck, ein depressives Schaf, nur einen einzigen Ausweg – bis ihm ein Verkäufer all die Leben anbietet, die er sich je gewünscht hat. Der Film behandelt das Thema Suizid.',
+      ),
+      fr(
+        "Sur une île désolée, Franck, un mouton dépressif, ne voit qu'une seule issue, jusqu'à ce qu'un vendeur lui propose toutes les vies dont il a toujours rêvé. Le film aborde le suicide.",
+      ),
+      hi(
+        'एक वीरान द्वीप पर अवसाद से घिरे भेड़ फ़्रैंक को बाहर निकलने का बस एक ही रास्ता दिखता है, तभी एक सेल्समैन उसे वे सारी ज़िंदगियाँ देने की पेशकश करता है जो उसने कभी चाही थीं। फ़िल्म में आत्महत्या का विषय है।',
+      ),
+      id(
+        'Di sebuah pulau yang sunyi, Franck, seekor domba yang depresi, hanya melihat satu jalan keluar, sampai seorang penjual menawarinya semua kehidupan yang pernah ia dambakan. Film ini mengangkat tema bunuh diri.',
+      ),
+      it(
+        "In un'isola desolata, Franck, una pecora depressa, vede una sola via d'uscita, finché un venditore non gli offre tutte le vite che ha sempre desiderato. Il film affronta il tema del suicidio.",
+      ),
+      ja(
+        '荒涼とした島で、うつ状態の羊フランクには、たったひとつの出口しか見えていなかった。そこへ、彼がずっと望んできたあらゆる人生を差し出すセールスマンが現れる。この作品は自殺を扱っています。',
+      ),
+      pt(
+        'Em uma ilha desolada, Franck, uma ovelha deprimida, vê apenas uma saída, até que um vendedor lhe oferece todas as vidas que ele sempre quis. O filme trata do suicídio.',
+      ),
+      ru(
+        'На безлюдном острове Франк, подавленная овца, видит лишь один выход — пока торговец не предлагает ему все жизни, о которых он когда-либо мечтал. В фильме затрагивается тема самоубийства.',
+      ),
+      tr(
+        'Kasvetli bir adada, depresyondaki koyun Franck tek bir çıkış yolu görür; ta ki bir satıcı ona hep istediği tüm hayatları sunana kadar. Film intiharı konu alır.',
+      ),
+      zh(
+        '在一座荒凉的小岛上,抑郁的绵羊弗兰克只看得到一条出路,直到一位推销员向他提出可以给他一切他曾向往的人生。影片涉及自杀。',
       ),
     ],
     year: 2015,
@@ -1254,6 +1870,43 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'Es invierno en la Patagonia y escasea la comida. Koro la llama y un pingüino fastidioso se pelean por la última baya sabrosa.',
       ),
+      ar(
+        'إنه الشتاء في باتاغونيا والطعام شحيح. يتشاجر كورو اللاما وبطريق مزعج على آخر ثمرة توت لذيذة.',
+      ),
+      bn(
+        'প্যাটাগোনিয়ায় শীতকাল, খাবারের টান। লামা কোরো আর এক জ্বালাতনকারী পেঙ্গুইন শেষ সুস্বাদু বেরিটির জন্য ঝগড়ায় জড়িয়ে পড়ে।',
+      ),
+      ca(
+        "És hivern a la Patagònia i escasseja el menjar. Koro la llama i un pingüí empipador es barallen per l'última baia saborosa.",
+      ),
+      de(
+        'In Patagonien ist Winter, und das Futter ist knapp. Das Lama Koro und ein lästiger Pinguin streiten sich um die letzte leckere Beere.',
+      ),
+      fr(
+        "C'est l'hiver en Patagonie et la nourriture se fait rare. Koro le lama et un manchot agaçant se disputent la dernière baie savoureuse.",
+      ),
+      hi(
+        'पैटागोनिया में सर्दी का मौसम है और खाने की कमी है। लामा कोरो और एक तंग करने वाला पेंगुइन आख़िरी स्वादिष्ट बेरी के लिए आपस में भिड़ जाते हैं।',
+      ),
+      id(
+        'Musim dingin di Patagonia dan makanan sulit didapat. Koro si llama dan seekor penguin yang menyebalkan berebut buah beri lezat yang terakhir.',
+      ),
+      it(
+        "È inverno in Patagonia e il cibo scarseggia. Koro il lama e un fastidioso pinguino si contendono l'ultima gustosa bacca.",
+      ),
+      ja(
+        'パタゴニアは冬で、食べ物が乏しい。ラマのコロと、うるさいペンギンが、最後のおいしいベリーをめぐって争う。',
+      ),
+      pt(
+        'É inverno na Patagônia e a comida é escassa. Koro, a lhama, e um pinguim chato disputam a última frutinha saborosa.',
+      ),
+      ru(
+        'В Патагонии зима, и еды мало. Лама Коро и надоедливый пингвин сражаются за последнюю вкусную ягоду.',
+      ),
+      tr(
+        "Patagonya'da kış; yiyecek kıt. Lama Koro ile sinir bozucu bir penguen, son lezzetli yemiş için kapışır.",
+      ),
+      zh('巴塔哥尼亚的冬天,食物稀少。羊驼科罗和一只讨人厌的企鹅,为了最后一颗美味的浆果争执不休。'),
     ],
     year: 2016,
     runtimeMinutes: 3,
@@ -1293,10 +1946,49 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     title: 'Pepper & Carrot – Episode 6: The Potion Contest',
     synopsis: [
       en(
-        "Pepper goes to Komona island to take part in the Potion Contest. She has put a great deal of effort into preparing the best potion ever and is ready to meet the strongest rivals. What could go wrong? An animation of David Revoy's open-source webcomic, by Morevna Project.",
+        "Pepper goes to Komona island to take part in the Potion Contest. She has put a great deal of effort into preparing the best potion ever and is ready to meet the strongest rivals. What could go wrong? An animation by Morevna Project of David Revoy's webcomic, published under a free license.",
       ),
       es(
-        'Pepper viaja a la isla de Komona para participar en el Concurso de Pociones. Se ha esforzado muchísimo en preparar la mejor poción de todos los tiempos y está lista para enfrentarse a los rivales más fuertes. ¿Qué podría salir mal? Una animación del webcómic de código abierto de David Revoy, a cargo de Morevna Project.',
+        'Pepper viaja a la isla de Komona para participar en el Concurso de Pociones. Se ha esforzado muchísimo en preparar la mejor poción de todos los tiempos y está lista para enfrentarse a los rivales más fuertes. ¿Qué podría salir mal? Una animación del webcómic de David Revoy, publicado con una licencia libre, a cargo de Morevna Project.',
+      ),
+      ar(
+        'تتوجه بيبر إلى جزيرة كومونا للمشاركة في مسابقة الجرعات. بذلت جهدًا كبيرًا في تحضير أفضل جرعة على الإطلاق وهي مستعدة لمواجهة أقوى المنافسين. ما الذي قد يسوء؟ رسوم متحركة أنتجها Morevna Project عن القصة المصوّرة الإلكترونية لديفيد ريفوا، المنشورة برخصة حرة.',
+      ),
+      bn(
+        'পেপার কোমোনা দ্বীপে যায় পোশন কনটেস্টে অংশ নিতে। সেরা পোশনটি তৈরি করতে সে প্রচণ্ড পরিশ্রম করেছে এবং সবচেয়ে শক্তিশালী প্রতিদ্বন্দ্বীদের মোকাবিলায় প্রস্তুত। কী-ই বা ভুল হতে পারে? ডেভিড রেভয়ের ওয়েবকমিকের এই অ্যানিমেশনটি Morevna Project-এর তৈরি, যা মুক্ত লাইসেন্সে প্রকাশিত।',
+      ),
+      ca(
+        "Pepper viatja a l'illa de Komona per participar en el Concurs de Pocions. S'ha esforçat moltíssim a preparar la millor poció de tots els temps i està a punt per enfrontar-se als rivals més forts. Què podria sortir malament? Una animació del Morevna Project del webcòmic de David Revoy, publicat amb una llicència lliure.",
+      ),
+      de(
+        'Pepper reist zur Insel Komona, um am Zaubertrank-Wettbewerb teilzunehmen. Sie hat sich enorm angestrengt, den besten Trank aller Zeiten zu brauen, und ist bereit, den stärksten Rivalen zu begegnen. Was könnte schon schiefgehen? Eine Animation des Morevna Project nach David Revoys Webcomic, veröffentlicht unter einer freien Lizenz.',
+      ),
+      fr(
+        "Pepper se rend sur l'île de Komona pour participer au Concours de potions. Elle s'est donné beaucoup de mal pour préparer la meilleure potion de tous les temps et se sent prête à affronter les rivaux les plus redoutables. Qu'est-ce qui pourrait mal tourner ? Une animation du Morevna Project, adaptée du webcomic de David Revoy, publié sous licence libre.",
+      ),
+      hi(
+        'पेपर पोशन प्रतियोगिता में हिस्सा लेने के लिए कोमोना द्वीप जाती है। उसने अब तक की सबसे बेहतरीन पोशन तैयार करने में बहुत मेहनत की है और सबसे ताक़तवर प्रतिद्वंद्वियों से भिड़ने को तैयार है। भला क्या ग़लत हो सकता है? डेविड रेवॉय के वेबकॉमिक पर आधारित यह एनिमेशन Morevna Project ने बनाया है, जिसे मुक्त लाइसेंस के तहत प्रकाशित किया गया है।',
+      ),
+      id(
+        'Pepper pergi ke Pulau Komona untuk mengikuti Kontes Ramuan. Ia sudah berusaha keras menyiapkan ramuan terbaik sepanjang masa dan siap menghadapi para pesaing terkuat. Apa yang bisa salah? Animasi dari Morevna Project berdasarkan webkomik karya David Revoy, yang diterbitkan dengan lisensi bebas.',
+      ),
+      it(
+        "Pepper va sull'isola di Komona per partecipare al Concorso delle Pozioni. Ha messo moltissimo impegno nel preparare la miglior pozione di sempre ed è pronta ad affrontare i rivali più forti. Cosa potrebbe andare storto? Un'animazione del Morevna Project tratta dal webcomic di David Revoy, pubblicato con una licenza libera.",
+      ),
+      ja(
+        'ペッパーは魔法薬コンテストに出場するため、コモナ島へやって来る。史上最高の魔法薬を作るために大変な努力を重ね、最強のライバルたちとの対決に備えている。うまくいかないことなんてあるだろうか? フリーライセンスで公開されているダヴィッド・ルヴォワのウェブコミックを、Morevna Projectがアニメ化した作品。',
+      ),
+      pt(
+        'Pepper vai à ilha de Komona para participar do Concurso de Poções. Ela se esforçou muito para preparar a melhor poção de todos os tempos e está pronta para enfrentar os rivais mais fortes. O que poderia dar errado? Uma animação do Morevna Project baseada na webcomic de David Revoy, publicada sob uma licença livre.',
+      ),
+      ru(
+        'Пеппер отправляется на остров Комона, чтобы принять участие в Конкурсе зелий. Она вложила массу усилий в приготовление лучшего зелья на свете и готова встретиться с самыми сильными соперниками. Что может пойти не так? Анимация Morevna Project по вебкомиксу Давида Ревуа, опубликованному под свободной лицензией.',
+      ),
+      tr(
+        "Pepper, İksir Yarışması'na katılmak için Komona Adası'na gider. Gelmiş geçmiş en iyi iksiri hazırlamak için büyük emek vermiştir ve en güçlü rakipleriyle karşılaşmaya hazırdır. Ters gidebilecek ne olabilir ki? David Revoy'nin özgür bir lisansla yayımlanan web çizgi romanının Morevna Project tarafından yapılmış bir animasyonu.",
+      ),
+      zh(
+        '佩珀前往科莫纳岛参加魔药大赛。为了调制出史上最棒的魔药,她倾注了大量心血,也已做好迎战最强对手的准备。还能出什么岔子呢?本片是Morevna Project根据大卫·雷沃伊(David Revoy)以自由许可发布的网络漫画改编的动画。',
       ),
     ],
     year: 2017,
@@ -1364,6 +2056,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Una fábula animada y surrealista de la Free Software Foundation: Zara, en busca de libertad, descubre el valor del software libre mientras recorre el laberinto de desafíos de una sociedad digital que cambia derechos importantes por comodidad.',
+      ),
+      ar(
+        'حكاية مصوّرة بالرسوم المتحركة وسريالية من مؤسسة البرمجيات الحرة: زارا، وهي تبحث عن الحرية، تتعلّم قيمة البرمجيات الحرة وهي تشقّ طريقها عبر متاهة من التحديات في مجتمع رقمي يستبدل حقوقًا مهمة بالراحة.',
+      ),
+      bn(
+        'ফ্রি সফটওয়্যার ফাউন্ডেশনের একটি পরাবাস্তব অ্যানিমেটেড রূপকথা: স্বাধীনতার খোঁজে থাকা জারা এমন এক ডিজিটাল সমাজের চ্যালেঞ্জের গোলকধাঁধায় পথ খুঁজতে খুঁজতে শেখে ফ্রি সফটওয়্যারের মূল্য কতখানি, যে সমাজ সুবিধার বিনিময়ে গুরুত্বপূর্ণ অধিকার বিকিয়ে দেয়।',
+      ),
+      ca(
+        "Una faula animada i surrealista de la Free Software Foundation: la Zara, a la recerca de llibertat, descobreix què val el programari lliure mentre troba el seu camí pel laberint de reptes d'una societat digital que canvia drets importants per comoditat.",
+      ),
+      de(
+        'Eine surreale Animationsfabel der Free Software Foundation: Auf der Suche nach Freiheit lernt Zara, was freie Software wert ist, während sie sich durch das Labyrinth der Herausforderungen einer digitalen Gesellschaft kämpft, die wichtige Rechte gegen Bequemlichkeit eintauscht.',
+      ),
+      fr(
+        "Une fable animée surréaliste de la Free Software Foundation : en quête de liberté, Zara découvre ce que vaut le logiciel libre en se frayant un chemin dans le labyrinthe des défis d'une société numérique qui échange des droits essentiels contre du confort.",
+      ),
+      hi(
+        'फ़्री सॉफ़्टवेयर फ़ाउंडेशन की एक अतियथार्थवादी एनिमेटेड कथा: आज़ादी की तलाश में ज़ारा एक ऐसे डिजिटल समाज की चुनौतियों की भूलभुलैया से गुज़रते हुए जानती है कि फ़्री सॉफ़्टवेयर की क्या क़ीमत है, जो सुविधा के बदले अहम अधिकार दे देता है।',
+      ),
+      id(
+        'Fabel animasi surealis dari Free Software Foundation: Zara, yang mencari kebebasan, belajar betapa berharganya perangkat lunak bebas saat menempuh labirin tantangan masyarakat digital yang menukar hak-hak penting demi kenyamanan.',
+      ),
+      it(
+        'Una favola animata e surreale della Free Software Foundation: Zara, in cerca di libertà, scopre quanto vale il software libero mentre si fa strada nel labirinto di sfide di una società digitale che scambia diritti importanti con la comodità.',
+      ),
+      ja(
+        'フリーソフトウェア財団によるシュールなアニメの寓話。自由を求めるザラは、利便性と引き換えに大切な権利を手放してしまうデジタル社会の難題が待つ迷路を進みながら、フリーソフトウェアの価値を知っていく。',
+      ),
+      pt(
+        'Uma fábula animada e surreal da Free Software Foundation: Zara, em busca de liberdade, descobre quanto vale o software livre ao abrir caminho pelo labirinto de desafios de uma sociedade digital que troca direitos importantes por conveniência.',
+      ),
+      ru(
+        'Сюрреалистическая анимационная басня от Free Software Foundation: в поисках свободы Зара узнаёт, чего стоит свободное ПО, пробираясь по лабиринту испытаний цифрового общества, которое меняет важные права на удобство.',
+      ),
+      tr(
+        "Free Software Foundation'ın gerçeküstü animasyonlu bir masalı: Özgürlük arayışındaki Zara, önemli hakların kolaylık karşılığında takas edildiği dijital bir toplumun zorluklarla dolu labirentinde yolunu bulurken özgür yazılımın değerini öğrenir.",
+      ),
+      zh(
+        '自由软件基金会出品的超现实动画寓言:追寻自由的扎拉在数字社会布满挑战的迷宫中摸索前行,明白了自由软件的价值,而这个社会为了图方便,不惜拿重要的权利作交换。',
       ),
     ],
     year: 2022,
@@ -1433,6 +2164,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'Dos especialistas en software libre corren contra el reloj para arreglar un fallo que pone vidas en peligro en el código del piloto automático de un vehículo, y se enfrentan a una corporación de software privativo en una persecución en moto a toda velocidad. Un vídeo animado de la Free Software Foundation sobre el derecho a reparar.',
       ),
+      ar(
+        'مهندسان في البرمجيات الحرة يسابقان الزمن لإصلاح خلل يهدد الأرواح في شيفرة القيادة الآلية لمركبة، ويواجهان شركة برمجيات احتكارية خبيثة في مطاردة بالدراجات النارية بسرعة فائقة. فيديو رسوم متحركة من مؤسسة البرمجيات الحرة عن الحق في الإصلاح.',
+      ),
+      bn(
+        'ফ্রি সফটওয়্যারের দুই প্রকৌশলী একটি গাড়ির অটোপাইলট কোডের প্রাণঘাতী বাগ ঠিক করতে সময়ের সঙ্গে পাল্লা দেয়, আর দ্রুতগতির মোটরসাইকেল ধাওয়ায় মুখোমুখি হয় এক বিদ্বেষপরায়ণ মালিকানাধীন সফটওয়্যার কর্পোরেশনের। মেরামতের অধিকার নিয়ে ফ্রি সফটওয়্যার ফাউন্ডেশনের একটি অ্যানিমেটেড ভিডিও।',
+      ),
+      ca(
+        "Dos enginyers de programari lliure corren contra el rellotge per arreglar un error que posa vides en perill al codi del pilot automàtic d'un vehicle, i s'enfronten a una corporació de programari privatiu malintencionada en una persecució en moto a tota velocitat. Un vídeo animat de la Free Software Foundation sobre el dret a reparar.",
+      ),
+      de(
+        'Zwei Ingenieure für freie Software kämpfen gegen die Zeit, um einen lebensgefährlichen Fehler im Autopilot-Code eines Fahrzeugs zu beheben, und legen sich in einer rasanten Motorradverfolgungsjagd mit einem skrupellosen Konzern für proprietäre Software an. Ein animiertes Video der Free Software Foundation über das Recht auf Reparatur.',
+      ),
+      fr(
+        "Deux ingénieurs en logiciel libre courent contre la montre pour corriger un bogue mortel dans le code du pilote automatique d'un véhicule, et affrontent une société de logiciels propriétaires malveillante lors d'une course-poursuite en moto à toute vitesse. Une vidéo animée de la Free Software Foundation sur le droit à la réparation.",
+      ),
+      hi(
+        'फ़्री सॉफ़्टवेयर के दो इंजीनियर किसी वाहन के ऑटोपायलट कोड में जानलेवा बग ठीक करने के लिए समय से होड़ लगाते हैं, और तेज़ रफ़्तार मोटरसाइकिल पीछा करते हुए एक दुर्भावनापूर्ण प्रोप्राइटरी सॉफ़्टवेयर कॉर्पोरेशन का सामना करते हैं। मरम्मत के अधिकार पर फ़्री सॉफ़्टवेयर फ़ाउंडेशन का एक एनिमेटेड वीडियो।',
+      ),
+      id(
+        'Dua insinyur perangkat lunak bebas berpacu dengan waktu untuk memperbaiki bug yang mengancam nyawa pada kode autopilot sebuah kendaraan, dan menghadapi korporasi perangkat lunak proprietari yang jahat dalam kejar-kejaran sepeda motor berkecepatan tinggi. Video animasi dari Free Software Foundation tentang hak untuk memperbaiki.',
+      ),
+      it(
+        'Due ingegneri del software libero corrono contro il tempo per risolvere un bug che mette a rischio delle vite nel codice del pilota automatico di un veicolo, e affrontano una società di software proprietario senza scrupoli in un inseguimento in moto ad alta velocità. Un video animato della Free Software Foundation sul diritto alla riparazione.',
+      ),
+      ja(
+        '二人のフリーソフトウェア・エンジニアが、車両の自動操縦プログラムに潜む命にかかわるバグを修正しようと時間と競い、悪意あるプロプライエタリソフトウェア企業と猛スピードのバイクチェイスを繰り広げる。修理する権利を題材にした、フリーソフトウェア財団のアニメーション動画。',
+      ),
+      pt(
+        'Dois engenheiros de software livre correm contra o tempo para corrigir um bug que ameaça vidas no código do piloto automático de um veículo, e enfrentam uma corporação de software proprietário mal-intencionada em uma perseguição de moto em alta velocidade. Um vídeo animado da Free Software Foundation sobre o direito ao reparo.',
+      ),
+      ru(
+        'Два инженера по свободному ПО спешат исправить угрожающую жизни ошибку в коде автопилота транспортного средства и сталкиваются со злонамеренной корпорацией, выпускающей проприетарное ПО, в стремительной погоне на мотоциклах. Анимационный ролик Free Software Foundation о праве на ремонт.',
+      ),
+      tr(
+        "İki özgür yazılım mühendisi, bir aracın otopilot kodundaki hayati tehlike taşıyan bir hatayı düzeltmek için zamanla yarışır ve yüksek hızlı bir motosiklet kovalamacasında kötü niyetli bir tescilli yazılım şirketiyle karşı karşıya gelir. Free Software Foundation'ın onarım hakkı üzerine hazırladığı animasyonlu bir video.",
+      ),
+      zh(
+        '两名自由软件工程师争分夺秒,要修复某车辆自动驾驶代码中一个危及生命的漏洞,并在一场高速摩托追逐中对抗一家心怀恶意的专有软件公司。这是自由软件基金会制作的一部关于维修权的动画视频。',
+      ),
     ],
     year: 2021,
     runtimeMinutes: 3,
@@ -1474,6 +2244,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'En una realidad distópica, una científica modifica el código de un programa y logra un descubrimiento revolucionario. Pero en un mundo dominado por el software privativo, ¿tendría la libertad que necesita para marcar la diferencia? Un vídeo animado hecho para la Free Software Foundation.',
+      ),
+      ar(
+        'عالمة في واقع ديستوبي تعدّل شيفرة برنامج وتتوصل إلى اكتشاف رائد. لكن في عالم تهيمن عليه البرمجيات الاحتكارية، هل ستتوفر لها الحرية التي تحتاجها لإحداث فرق؟ فيديو رسوم متحركة أُنجز لصالح مؤسسة البرمجيات الحرة.',
+      ),
+      bn(
+        'এক ডিস্টোপিয়ান বাস্তবতায় এক বিজ্ঞানী একটি প্রোগ্রামের কোড পরিবর্তন করে যুগান্তকারী এক আবিষ্কার করে ফেলেন। কিন্তু মালিকানাধীন সফটওয়্যারের দাপটে চলা পৃথিবীতে পরিবর্তন আনার জন্য যে স্বাধীনতা দরকার, তা কি তাঁর থাকবে? ফ্রি সফটওয়্যার ফাউন্ডেশনের জন্য বানানো একটি অ্যানিমেটেড ভিডিও।',
+      ),
+      ca(
+        "Una científica en una realitat distòpica modifica el codi d'un programa i fa un descobriment revolucionari. Però en un món dominat pel programari privatiu, tindria la llibertat que necessita per marcar la diferència? Un vídeo animat fet per a la Free Software Foundation.",
+      ),
+      de(
+        'Eine Wissenschaftlerin in einer dystopischen Realität verändert den Code eines Programms und macht eine bahnbrechende Entdeckung. Doch hätte sie in einer Welt, die von proprietärer Software beherrscht wird, die Freiheit, die sie braucht, um etwas zu bewegen? Ein animiertes Video, produziert für die Free Software Foundation.',
+      ),
+      fr(
+        "Dans une réalité dystopique, une scientifique modifie le code d'un programme et fait une découverte révolutionnaire. Mais dans un monde dominé par les logiciels propriétaires, aurait-elle la liberté dont elle a besoin pour changer les choses ? Une vidéo animée réalisée pour la Free Software Foundation.",
+      ),
+      hi(
+        'एक डिस्टोपियाई हक़ीक़त में एक वैज्ञानिक एक प्रोग्राम का कोड बदलती है और एक क्रांतिकारी खोज कर बैठती है। लेकिन प्रोप्राइटरी सॉफ़्टवेयर के दबदबे वाली दुनिया में क्या उसके पास वह आज़ादी होगी जो बदलाव लाने के लिए ज़रूरी है? फ़्री सॉफ़्टवेयर फ़ाउंडेशन के लिए बना एक एनिमेटेड वीडियो।',
+      ),
+      id(
+        'Seorang ilmuwan di realitas distopia mengubah kode sebuah program dan membuat penemuan yang revolusioner. Namun di dunia yang dikuasai perangkat lunak proprietari, akankah ia memiliki kebebasan yang ia butuhkan untuk membuat perbedaan? Video animasi yang dibuat untuk Free Software Foundation.',
+      ),
+      it(
+        'In una realtà distopica, una scienziata modifica il codice di un programma e fa una scoperta rivoluzionaria. Ma in un mondo dominato dal software proprietario, avrebbe la libertà di cui ha bisogno per fare la differenza? Un video animato realizzato per la Free Software Foundation.',
+      ),
+      ja(
+        'ディストピアの現実を生きる科学者がプログラムのコードを改変し、画期的な発見をする。しかし、プロプライエタリソフトウェアに支配された世界で、彼女は変化をもたらすために必要な自由を手にできるのだろうか。フリーソフトウェア財団のために制作されたアニメーション動画。',
+      ),
+      pt(
+        'Em uma realidade distópica, uma cientista modifica o código de um programa e faz uma descoberta revolucionária. Mas, em um mundo dominado pelo software proprietário, ela teria a liberdade de que precisa para fazer a diferença? Um vídeo animado feito para a Free Software Foundation.',
+      ),
+      ru(
+        'Учёная в антиутопической реальности изменяет код программы и совершает революционное открытие. Но обладала бы она в мире, где господствует проприетарное ПО, той свободой, которая нужна ей, чтобы изменить ход вещей? Анимационный ролик, созданный для Free Software Foundation.',
+      ),
+      tr(
+        'Distopik bir gerçeklikte yaşayan bir bilim insanı bir programın kodunu değiştirir ve çığır açan bir keşif yapar. Ama tescilli yazılımın egemen olduğu bir dünyada, fark yaratmak için ihtiyaç duyduğu özgürlüğe sahip olabilir mi? Free Software Foundation için hazırlanmış animasyonlu bir video.',
+      ),
+      zh(
+        '在一个反乌托邦的现实中,一位科学家修改了某个程序的代码,取得了突破性的发现。但在一个由专有软件主导的世界里,她能拥有做出改变所需的自由吗?这是为自由软件基金会制作的动画视频。',
       ),
     ],
     year: 2020,
@@ -1517,6 +2326,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'Un grupo de héroes cae presa del poder del software privativo en la educación: la junta de la universidad adquiere un software de enseñanza a distancia de última generación para seguir online, pero podría sembrar su perdición. Un vídeo animado de la Free Software Foundation.',
       ),
+      ar(
+        'مجموعة من الأبطال تقع فريسة لسطوة البرمجيات الاحتكارية في التعليم: يشتري مجلس الجامعة برنامجًا متطورًا للتعلّم عن بُعد ليواصلوا عملهم عبر الإنترنت، لكنه قد يزرع بذور سقوطهم. فيديو رسوم متحركة من مؤسسة البرمجيات الحرة.',
+      ),
+      bn(
+        'একদল নায়ক শিক্ষাক্ষেত্রে মালিকানাধীন সফটওয়্যারের ক্ষমতার শিকার হয়: বিশ্ববিদ্যালয়ের পরিচালনা পর্ষদ অনলাইনে কার্যক্রম চালিয়ে যেতে সর্বাধুনিক দূরশিক্ষণ সফটওয়্যার কেনে, কিন্তু সেটিই হয়তো তাদের পতনের বীজ বুনে দিচ্ছে। ফ্রি সফটওয়্যার ফাউন্ডেশনের একটি অ্যানিমেটেড ভিডিও।',
+      ),
+      ca(
+        "Un grup d'herois cau víctima del poder del programari privatiu a l'educació: la junta de la universitat adquireix un programari d'ensenyament a distància d'última generació per continuar en línia, però podria sembrar la llavor de la seva perdició. Un vídeo animat de la Free Software Foundation.",
+      ),
+      de(
+        'Eine Gruppe von Helden fällt der Macht proprietärer Software im Bildungswesen zum Opfer: Die Universitätsleitung erwirbt hochmoderne Fernlehre-Software, um online weiterzumachen, doch sie könnte den Keim ihres Untergangs säen. Ein animiertes Video der Free Software Foundation.',
+      ),
+      fr(
+        "Un groupe de héros devient la proie du pouvoir des logiciels propriétaires dans l'éducation : le conseil de l'université acquiert un logiciel d'enseignement à distance dernier cri pour poursuivre en ligne, mais il pourrait semer les graines de leur perte. Une vidéo animée de la Free Software Foundation.",
+      ),
+      hi(
+        'नायकों का एक समूह शिक्षा में प्रोप्राइटरी सॉफ़्टवेयर की ताक़त का शिकार बन जाता है: विश्वविद्यालय का बोर्ड ऑनलाइन काम जारी रखने के लिए अत्याधुनिक दूरस्थ शिक्षा सॉफ़्टवेयर ख़रीदता है, लेकिन यही उनके पतन के बीज बो सकता है। फ़्री सॉफ़्टवेयर फ़ाउंडेशन का एक एनिमेटेड वीडियो।',
+      ),
+      id(
+        'Sekelompok pahlawan menjadi korban kekuatan perangkat lunak proprietari di dunia pendidikan: dewan universitas membeli perangkat lunak pembelajaran jarak jauh mutakhir agar tetap berjalan secara daring, tetapi itu bisa menjadi awal kejatuhan mereka. Video animasi dari Free Software Foundation.',
+      ),
+      it(
+        "Un gruppo di eroi cade vittima del potere del software proprietario nell'istruzione: il consiglio dell'università acquista un software di didattica a distanza all'avanguardia per continuare online, ma potrebbe gettare i semi della loro rovina. Un video animato della Free Software Foundation.",
+      ),
+      ja(
+        'ヒーローたちが、教育現場におけるプロプライエタリソフトウェアの力の餌食になる。大学の理事会はオンラインで授業を続けるため最先端の遠隔学習ソフトを導入するが、それが彼らの破滅の種をまくことになるかもしれない。フリーソフトウェア財団のアニメーション動画。',
+      ),
+      pt(
+        'Um grupo de heróis é vítima do poder do software proprietário na educação: o conselho da universidade adquire um software de ensino a distância de última geração para continuar online, mas ele pode plantar as sementes da queda deles. Um vídeo animado da Free Software Foundation.',
+      ),
+      ru(
+        'Группа героев становится жертвой власти проприетарного ПО в образовании: совет университета приобретает новейшую программу для дистанционного обучения, чтобы продолжить работу онлайн, но она может посеять зёрна их гибели. Анимационный ролик Free Software Foundation.',
+      ),
+      tr(
+        "Bir grup kahraman, eğitimdeki tescilli yazılımın gücüne kurban gider: üniversite yönetim kurulu çevrim içi devam edebilmek için son teknoloji bir uzaktan öğrenme yazılımı satın alır, ama bu yazılım onların çöküşünün tohumlarını ekebilir. Free Software Foundation'ın animasyonlu bir videosu.",
+      ),
+      zh(
+        '一群英雄成了教育领域专有软件威力下的猎物:大学董事会为了继续线上授课,采购了最先进的远程教学软件,但它也许会埋下他们覆灭的种子。这是自由软件基金会制作的动画视频。',
+      ),
     ],
     year: 2020,
     runtimeMinutes: 3,
@@ -1558,6 +2406,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Un cuento de hadas animado sobre un zapatero elfo que cree comprar una máquina para ayudarle a hacer zapatos y descubre que su compra viene con condiciones ocultas. Un vídeo de la Free Software Foundation.',
+      ),
+      ar(
+        'حكاية خرافية مصوّرة بالرسوم المتحركة عن إسكافي من الجان يظن أنه يشتري آلة تساعده على صنع الأحذية، ليكتشف أن شراءه يأتي مع شروط خفية. فيديو من مؤسسة البرمجيات الحرة.',
+      ),
+      bn(
+        'এক এলফ মুচিকে নিয়ে অ্যানিমেটেড রূপকথা, যে ভাবে সে জুতো বানানোর কাজে সাহায্য করার একটি যন্ত্র কিনছে, কিন্তু পরে টের পায় তার কেনাকাটার সঙ্গে জুড়ে আছে নানা শর্ত। ফ্রি সফটওয়্যার ফাউন্ডেশনের একটি ভিডিও।',
+      ),
+      ca(
+        'Un conte de fades animat sobre un sabater follet que creu que compra una màquina per ajudar-lo a fer sabates i descobreix que la compra amaga condicions. Un vídeo de la Free Software Foundation.',
+      ),
+      de(
+        'Ein animiertes Märchen über einen Elfen-Schuhmacher, der glaubt, eine Maschine zu kaufen, die ihm beim Schuhemachen hilft, und dann feststellt, dass an seinem Kauf ein Haken hängt. Ein Video der Free Software Foundation.',
+      ),
+      fr(
+        "Un conte de fées animé sur un elfe cordonnier qui croit acheter une machine pour l'aider à fabriquer des chaussures, mais découvre que son achat est assorti de conditions cachées. Une vidéo de la Free Software Foundation.",
+      ),
+      hi(
+        'एक एल्फ़ मोची की एनिमेटेड परी-कथा, जो सोचता है कि वह जूते बनाने में मदद करने वाली मशीन ख़रीद रहा है, पर पाता है कि उसकी ख़रीद के साथ कई शर्तें बंधी हैं। फ़्री सॉफ़्टवेयर फ़ाउंडेशन का एक वीडियो।',
+      ),
+      id(
+        'Dongeng animasi tentang seorang pembuat sepatu elf yang mengira ia membeli mesin untuk membantunya membuat sepatu, tetapi ternyata ada syarat tersembunyi di balik pembeliannya. Video dari Free Software Foundation.',
+      ),
+      it(
+        'Una fiaba animata su un elfo calzolaio che crede di comprare una macchina per aiutarlo a fare le scarpe e scopre che il suo acquisto nasconde dei vincoli. Un video della Free Software Foundation.',
+      ),
+      ja(
+        '靴づくりを助ける機械を買ったつもりのエルフの靴職人が、その購入には裏があったと知る、アニメーションのおとぎ話。フリーソフトウェア財団の動画。',
+      ),
+      pt(
+        'Um conto de fadas animado sobre um elfo sapateiro que acha que está comprando uma máquina para ajudá-lo a fazer sapatos, mas descobre que sua compra vem com condições escondidas. Um vídeo da Free Software Foundation.',
+      ),
+      ru(
+        'Анимационная сказка об эльфе-сапожнике, который думает, что покупает машину, помогающую ему шить обувь, и обнаруживает, что у его покупки есть подвох. Ролик Free Software Foundation.',
+      ),
+      tr(
+        'Ayakkabı yapmasına yardımcı olacak bir makine aldığını sanan ve satın almasının gizli koşullarla geldiğini fark eden bir elf ayakkabıcısı hakkında animasyonlu bir peri masalı. Bir Free Software Foundation videosu.',
+      ),
+      zh(
+        '一则动画童话,讲的是一位精灵鞋匠,他以为自己买下了一台帮他做鞋的机器,却发现这笔买卖附带着种种条件。自由软件基金会制作的视频。',
       ),
     ],
     year: 2019,
@@ -1602,6 +2489,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Una introducción animada al software libre que facilita a todo el mundo entender por qué los programas que usamos cada día deberían respetar nuestra libertad. Realizada por Urchin para la Free Software Foundation.',
+      ),
+      ar(
+        'مقدمة مصوّرة بالرسوم المتحركة عن البرمجيات الحرة تسهّل على الجميع فهم سبب وجوب أن تحترم البرامج التي يستخدمها الناس كل يوم حريتهم. من إنتاج Urchin لصالح مؤسسة البرمجيات الحرة.',
+      ),
+      bn(
+        'ফ্রি সফটওয়্যারের একটি অ্যানিমেটেড পরিচিতি, যা সবার পক্ষে বোঝা সহজ করে দেয় কেন মানুষ প্রতিদিন যেসব প্রোগ্রাম ব্যবহার করে সেগুলোর উচিত তাদের স্বাধীনতাকে সম্মান করা। ফ্রি সফটওয়্যার ফাউন্ডেশনের জন্য Urchin-এর তৈরি।',
+      ),
+      ca(
+        'Una introducció animada al programari lliure que facilita a tothom entendre per què els programes que la gent fa servir cada dia haurien de respectar la seva llibertat. Feta per Urchin per a la Free Software Foundation.',
+      ),
+      de(
+        'Eine animierte Einführung in freie Software, die es allen leicht macht zu verstehen, warum die Programme, die wir jeden Tag benutzen, unsere Freiheit respektieren sollten. Produziert von Urchin für die Free Software Foundation.',
+      ),
+      fr(
+        "Une introduction animée au logiciel libre qui permet à chacun de comprendre facilement pourquoi les programmes que l'on utilise chaque jour devraient respecter notre liberté. Réalisée par Urchin pour la Free Software Foundation.",
+      ),
+      hi(
+        'फ़्री सॉफ़्टवेयर से एक एनिमेटेड परिचय, जो हर किसी के लिए यह समझना आसान बनाता है कि लोग रोज़ जिन प्रोग्रामों का इस्तेमाल करते हैं, उन्हें उनकी आज़ादी का सम्मान क्यों करना चाहिए। Urchin ने इसे फ़्री सॉफ़्टवेयर फ़ाउंडेशन के लिए बनाया है।',
+      ),
+      id(
+        'Pengantar animasi tentang perangkat lunak bebas yang memudahkan siapa saja memahami mengapa program yang dipakai orang setiap hari seharusnya menghormati kebebasan mereka. Dibuat oleh Urchin untuk Free Software Foundation.',
+      ),
+      it(
+        "Un'introduzione animata al software libero che permette a tutti di capire facilmente perché i programmi che usiamo ogni giorno dovrebbero rispettare la nostra libertà. Realizzato da Urchin per la Free Software Foundation.",
+      ),
+      ja(
+        '人々が毎日使うプログラムはなぜ自由を尊重すべきなのかを、誰にでも分かりやすく伝える、フリーソフトウェアのアニメーション入門。Urchinがフリーソフトウェア財団のために制作。',
+      ),
+      pt(
+        'Uma introdução animada ao software livre que facilita para todos entenderem por que os programas que as pessoas usam todos os dias deveriam respeitar a liberdade delas. Feita pela Urchin para a Free Software Foundation.',
+      ),
+      ru(
+        'Анимационное введение в свободное ПО, которое помогает каждому понять, почему программы, которыми мы пользуемся каждый день, должны уважать нашу свободу. Создано Urchin для Free Software Foundation.',
+      ),
+      tr(
+        'Herkesin her gün kullandığı programların neden özgürlüklerine saygı göstermesi gerektiğini herkesin kolayca anlamasını sağlayan, özgür yazılıma animasyonlu bir giriş. Urchin tarafından Free Software Foundation için hazırlandı.',
+      ),
+      zh(
+        '一部自由软件动画入门片,让每个人都能轻松明白,为什么人们每天使用的程序应当尊重他们的自由。由Urchin为自由软件基金会制作。',
       ),
     ],
     year: 2014,
@@ -1651,6 +2577,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Treinta años de KDE, la comunidad de software libre que construyó un escritorio abierto para Linux: la disputa por la licencia de Qt, KHTML convirtiéndose en la base de WebKit y Chrome, y las personas que le dedicaron su tiempo libre.',
+      ),
+      ar(
+        'ثلاثون عامًا من KDE، مجتمع البرمجيات الحرة الذي بنى سطح مكتب مفتوحًا لنظام لينكس: نزاع ترخيص Qt، وتحوّل KHTML إلى أساس WebKit وكروم، والأشخاص الذين منحوه وقتهم الحر.',
+      ),
+      bn(
+        'KDE-র ত্রিশ বছর — যে ফ্রি সফটওয়্যার কমিউনিটি লিনাক্সের জন্য একটি উন্মুক্ত ডেস্কটপ গড়ে তুলেছিল: Qt লাইসেন্স নিয়ে বিরোধ, KHTML-এর WebKit ও ক্রোমের ভিত্তি হয়ে ওঠা, আর যাঁরা এর পেছনে নিজেদের অবসর সময় দিয়েছেন তাঁদের গল্প।',
+      ),
+      ca(
+        'Trenta anys de KDE, la comunitat de programari lliure que va construir un escriptori obert per a Linux: la disputa per la llicència de Qt, KHTML convertint-se en la base de WebKit i Chrome, i les persones que hi van dedicar el seu temps lliure.',
+      ),
+      de(
+        'Dreißig Jahre KDE, die Community für freie Software, die einen offenen Desktop für Linux geschaffen hat: der Streit um die Qt-Lizenz, KHTML als Grundlage von WebKit und Chrome und die Menschen, die ihre Freizeit dafür eingesetzt haben.',
+      ),
+      fr(
+        'Trente ans de KDE, la communauté du logiciel libre qui a construit un environnement de bureau ouvert pour Linux : la bataille autour de la licence de Qt, KHTML devenu la base de WebKit et de Chrome, et les personnes qui y ont consacré leur temps libre.',
+      ),
+      hi(
+        'KDE के तीस साल, उस फ़्री सॉफ़्टवेयर समुदाय की कहानी जिसने लिनक्स के लिए एक खुला डेस्कटॉप बनाया: Qt लाइसेंस की लड़ाई, KHTML का WebKit और क्रोम की बुनियाद बनना, और वे लोग जिन्होंने इसे अपना खाली समय दिया।',
+      ),
+      id(
+        'Tiga puluh tahun KDE, komunitas perangkat lunak bebas yang membangun desktop terbuka untuk Linux: perseteruan soal lisensi Qt, KHTML yang menjadi dasar WebKit dan Chrome, serta orang-orang yang mencurahkan waktu luang mereka untuknya.',
+      ),
+      it(
+        "Trent'anni di KDE, la comunità del software libero che ha costruito un desktop aperto per Linux: la battaglia sulla licenza di Qt, KHTML che diventa la base di WebKit e Chrome, e le persone che vi hanno dedicato il proprio tempo libero.",
+      ),
+      ja(
+        'KDEの30年。Linux向けのオープンなデスクトップを築いたフリーソフトウェアのコミュニティが歩んだ道のりを、Qtのライセンスをめぐる争い、KHTMLがWebKitとChromeの基盤となった経緯、そして自分たちの自由な時間を注いだ人々の姿とともにたどる。',
+      ),
+      pt(
+        'Trinta anos de KDE, a comunidade de software livre que construiu um desktop aberto para Linux: a disputa pela licença do Qt, o KHTML se tornando a base do WebKit e do Chrome, e as pessoas que dedicaram seu tempo livre a ele.',
+      ),
+      ru(
+        'Тридцать лет KDE — сообщества свободного ПО, создавшего открытый рабочий стол для Linux: борьба за лицензию Qt, превращение KHTML в основу WebKit и Chrome и люди, посвятившие этому своё свободное время.',
+      ),
+      tr(
+        "KDE'nin otuz yılı: Linux için açık bir masaüstü kuran özgür yazılım topluluğunun hikâyesi; Qt lisans kavgası, KHTML'nin WebKit ve Chrome'un temeline dönüşmesi ve boş zamanlarını bu işe adayan insanlar.",
+      ),
+      zh(
+        'KDE的三十年。这个自由软件社区为Linux打造了一个开放的桌面环境:Qt的许可证之争,KHTML成为WebKit和Chrome的基础,以及那些把业余时间都奉献给它的人们。',
       ),
     ],
     year: 2026,
@@ -1702,6 +2667,41 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'Koji, la última esperanza de su difunto Maestro, debe derrotar a un mal ancestral y devolver el equilibrio a su mundo.',
       ),
+      ar('Koji، آخر أمل لمعلّمه الراحل، عليه أن يهزم شرًّا قديمًا ويعيد التوازن إلى عالمه.'),
+      bn(
+        'Koji, তার প্রয়াত গুরুর শেষ ভরসা, এক প্রাচীন অশুভ শক্তিকে পরাস্ত করে নিজের জগতে ভারসাম্য ফিরিয়ে আনতে হবে।',
+      ),
+      ca(
+        "Koji, l'última esperança del seu difunt Mestre, ha de derrotar un mal ancestral i retornar l'equilibri al seu món.",
+      ),
+      de(
+        'Koji, die letzte Hoffnung seines verstorbenen Meisters, muss ein uraltes Böses besiegen und das Gleichgewicht in seiner Welt wiederherstellen.',
+      ),
+      fr(
+        "Koji, dernier espoir de son défunt Maître, doit vaincre un mal ancestral et rétablir l'équilibre dans son monde.",
+      ),
+      hi(
+        'Koji, अपने दिवंगत गुरु की आख़िरी उम्मीद, को एक प्राचीन बुराई को हराकर अपनी दुनिया में संतुलन बहाल करना होगा।',
+      ),
+      id(
+        'Koji, harapan terakhir mendiang Gurunya, harus mengalahkan kejahatan kuno dan memulihkan keseimbangan di dunianya.',
+      ),
+      it(
+        "Koji, ultima speranza del suo defunto Maestro, deve sconfiggere un'antica forza del male e ripristinare l'equilibrio nel suo mondo.",
+      ),
+      ja(
+        '亡き師匠の最後の希望であるコウジは、太古の悪を倒し、自らの世界に均衡を取り戻さなければならない。',
+      ),
+      pt(
+        'Koji, a última esperança de seu falecido Mestre, precisa derrotar um mal ancestral e restaurar o equilíbrio de seu mundo.',
+      ),
+      ru(
+        'Кодзи, последняя надежда своего покойного Учителя, должен победить древнее зло и восстановить равновесие в своём мире.',
+      ),
+      tr(
+        "Merhum Üstadı'nın son umudu olan Koji, kadim bir kötülüğü yenmeli ve dünyasının dengesini yeniden kurmalıdır.",
+      ),
+      zh('作为已故师父最后的希望,Koji 必须击败一股远古邪恶,恢复自己世界的平衡。'),
     ],
     year: 2024,
     runtimeMinutes: 5,
@@ -1747,6 +2747,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'Cómo la NASA y Lockheed Martin diseñaron y construyeron el X-59, la aeronave experimental pensada para convertir el estampido sónico en un suave «golpeteo sónico».',
       ),
+      ar(
+        'كيف صمّمت ناسا ولوكهيد مارتن الطائرة X-59 وبنتاها، وهي الطائرة التجريبية التي يُراد لها أن تحوّل الدوي الصوتي إلى «دقّة صوتية» هادئة.',
+      ),
+      bn(
+        'নাসা ও লকহিড মার্টিন কীভাবে X-59 নকশা ও নির্মাণ করেছিল, সেই পরীক্ষামূলক বিমান, যেটির লক্ষ্য সনিক বুমকে একটি মৃদু ‘সনিক থাম্প’-এ বদলে দেওয়া।',
+      ),
+      ca(
+        "Com la NASA i Lockheed Martin van dissenyar i construir l'X-59, l'aeronau experimental pensada per convertir l'estampit sònic en un suau «copet sònic».",
+      ),
+      de(
+        'Wie die NASA und Lockheed Martin die X-59 entworfen und gebaut haben, das Experimentalflugzeug, das den Überschallknall in ein leises „Überschallpochen“ verwandeln soll.',
+      ),
+      fr(
+        "Comment la NASA et Lockheed Martin ont conçu et construit le X-59, l'avion expérimental destiné à transformer le bang sonique en un doux « thump sonique ».",
+      ),
+      hi(
+        'नासा और लॉकहीड मार्टिन ने X-59 को कैसे डिज़ाइन और तैयार किया, वह प्रायोगिक विमान जिसका मक़सद सोनिक बूम को एक धीमी “सोनिक थंप” में बदलना है।',
+      ),
+      id(
+        'Bagaimana NASA dan Lockheed Martin merancang dan membangun X-59, pesawat eksperimental yang dimaksudkan untuk mengubah dentuman sonik menjadi “ketukan sonik” yang pelan.',
+      ),
+      it(
+        "Come la NASA e Lockheed Martin hanno progettato e costruito l'X-59, l'aereo sperimentale pensato per trasformare il bang sonico in un silenzioso «tonfo sonico».",
+      ),
+      ja(
+        'NASAとロッキード・マーティンは、ソニックブームを静かな「ソニックサンプ(穏やかな衝撃音)」に変えることを目指す実験機X-59を、どのように設計し製造したのか。',
+      ),
+      pt(
+        'Como a NASA e a Lockheed Martin projetaram e construíram o X-59, a aeronave experimental criada para transformar o estrondo sônico em um suave «baque sônico».',
+      ),
+      ru(
+        'Как НАСА и «Локхид Мартин» проектировали и строили X-59 — экспериментальный самолёт, призванный превратить звуковой удар в тихий «звуковой хлопок».',
+      ),
+      tr(
+        "NASA ile Lockheed Martin'in, ses patlamasını sessiz bir “sonik tok ses”e dönüştürmesi amaçlanan deneysel uçak X-59'u nasıl tasarlayıp inşa ettiğinin hikâyesi.",
+      ),
+      zh(
+        'NASA与洛克希德·马丁公司如何设计并制造X-59,这架实验性飞机旨在把音爆变成轻柔的“音爆闷响”。',
+      ),
     ],
     year: 2024,
     runtimeMinutes: 24,
@@ -1784,6 +2823,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Una pandilla de niños de dibujos animados convierte la ciudad en su lienzo con grafitis, hasta que la policía atrapa a uno de ellos y el Tag Team tiene que rescatar a su amigo.',
+      ),
+      ar(
+        'مجموعة من الأطفال الكرتونيين تحوّل المدينة إلى لوحتها بالغرافيتي، إلى أن تقبض الشرطة على أحدهم فيتعيّن على Tag Team إنقاذ صديقهم.',
+      ),
+      bn(
+        'কার্টুন চরিত্রের একদল বাচ্চা গ্রাফিতি এঁকে শহরটাকেই নিজেদের ক্যানভাস বানিয়ে ফেলে, যতক্ষণ না পুলিশ তাদের একজনকে ধরে ফেলে এবং Tag Team-কে বন্ধুকে উদ্ধার করতে নামতে হয়।',
+      ),
+      ca(
+        "Una colla de nens de dibuixos animats converteix la ciutat en el seu llenç amb grafits, fins que la policia atrapa un d'ells i el Tag Team ha de rescatar el seu amic.",
+      ),
+      de(
+        'Eine Crew von Cartoon-Kids verwandelt die Stadt mit Graffiti in ihre Leinwand, bis die Polizei eines von ihnen schnappt und das Tag Team seinen Freund retten muss.',
+      ),
+      fr(
+        "Une bande d'enfants de dessin animé fait de la ville sa toile à coups de graffitis, jusqu'à ce que la police attrape l'un d'eux et que la Tag Team doive sauver leur ami.",
+      ),
+      hi(
+        'कार्टून बच्चों की एक टोली ग्रैफ़िटी से शहर को अपना कैनवास बना लेती है, जब तक कि पुलिस उनमें से एक को पकड़ नहीं लेती और Tag Team को अपने दोस्त को छुड़ाना पड़ता है।',
+      ),
+      id(
+        'Sekelompok anak kartun mengubah kota menjadi kanvas mereka lewat grafiti, hingga polisi menangkap salah satunya dan Tag Team harus menyelamatkan teman mereka.',
+      ),
+      it(
+        'Una banda di ragazzini dei cartoni animati trasforma la città nella propria tela con i graffiti, finché la polizia ne cattura uno e la Tag Team deve salvare il proprio amico.',
+      ),
+      ja(
+        '漫画のキャラクターのような子どもたちのグループが、グラフィティで街をキャンバスに変えていく。しかしある日、仲間のひとりが警察に捕まり、Tag Team は友だちを救い出さなければならなくなる。',
+      ),
+      pt(
+        'Uma turma de crianças de desenho animado transforma a cidade em sua tela com grafites, até que a polícia pega uma delas e a Tag Team precisa resgatar o amigo.',
+      ),
+      ru(
+        'Компания мультяшных детей превращает город в свой холст с помощью граффити — пока полиция не ловит одного из них, и команде Tag Team приходится спасать друга.',
+      ),
+      tr(
+        'Çizgi film çocuklarından oluşan bir ekip, graffitiyle şehri tuvaline çevirir; ta ki polis içlerinden birini yakalayana ve Tag Team arkadaşlarını kurtarmak zorunda kalana kadar.',
+      ),
+      zh(
+        '一群卡通小孩用涂鸦把城市变成自己的画布,直到警察抓住了其中一人,Tag Team 不得不去营救他们的朋友。',
       ),
     ],
     year: 2024,
@@ -1830,6 +2908,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       es(
         'Los astronautas del Apolo 13 Jim Lovell y Fred Haise y los directores de vuelo Gene Kranz y Glynn Lunney recuerdan la misión de 1970 que estuvo a punto de acabar en desastre y el trabajo en equipo que devolvió a la tripulación a casa.',
       ),
+      ar(
+        'يستعيد رائدا فضاء أبولو 13 جيم لوفل وفريد هيس ومديرا الرحلة جين كرانز وغلين لوني ذكرى مهمة عام 1970 التي كادت تنتهي بكارثة، والعمل الجماعي الذي أعاد الطاقم إلى الديار.',
+      ),
+      bn(
+        'অ্যাপোলো 13-এর নভোচারী জিম লাভেল ও ফ্রেড হেইজ এবং ফ্লাইট ডিরেক্টর জিন ক্রানজ ও গ্লিন লুনি 1970 সালের সেই অভিযানের কথা স্মরণ করেন, যা প্রায় বিপর্যয়ে শেষ হতে চলেছিল, এবং যে দলগত প্রচেষ্টা ক্রুদের নিরাপদে ঘরে ফিরিয়ে এনেছিল।',
+      ),
+      ca(
+        "Els astronautes de l'Apol·lo 13 Jim Lovell i Fred Haise i els directors de vol Gene Kranz i Glynn Lunney recorden la missió de 1970 que va estar a punt d'acabar en desastre i el treball en equip que va tornar la tripulació a casa.",
+      ),
+      de(
+        'Die Apollo-13-Astronauten Jim Lovell und Fred Haise sowie die Flugdirektoren Gene Kranz und Glynn Lunney erinnern sich an die Mission von 1970, die beinahe in einer Katastrophe endete, und an die Teamarbeit, die die Besatzung nach Hause brachte.',
+      ),
+      fr(
+        "Les astronautes d'Apollo 13 Jim Lovell et Fred Haise et les directeurs de vol Gene Kranz et Glynn Lunney se souviennent de la mission de 1970, qui a failli tourner à la catastrophe, et du travail d'équipe qui a ramené l'équipage chez lui.",
+      ),
+      hi(
+        'अपोलो 13 के अंतरिक्ष यात्री जिम लवेल और फ्रेड हेज़ तथा फ़्लाइट डायरेक्टर जीन क्रांज़ और ग्लिन लुनी 1970 के उस अभियान को याद करते हैं जो लगभग तबाही में ख़त्म होने वाला था, और उस टीमवर्क को जिसने पूरे दल को घर लौटाया।',
+      ),
+      id(
+        'Astronaut Apollo 13 Jim Lovell dan Fred Haise serta direktur penerbangan Gene Kranz dan Glynn Lunney mengenang misi tahun 1970 yang nyaris berakhir bencana dan kerja sama tim yang membawa pulang para awak.',
+      ),
+      it(
+        "Gli astronauti dell'Apollo 13 Jim Lovell e Fred Haise e i direttori di volo Gene Kranz e Glynn Lunney ricordano la missione del 1970 che rischiò di finire in tragedia e il lavoro di squadra che riportò a casa l'equipaggio.",
+      ),
+      ja(
+        'アポロ13号の宇宙飛行士ジム・ラベルとフレッド・ヘイズ、そして飛行管制官のジーン・クランツとグリン・ラニーが、あわや大惨事となりかけた1970年のミッションと、乗組員を無事帰還させたチームワークを振り返る。',
+      ),
+      pt(
+        'Os astronautas da Apollo 13 Jim Lovell e Fred Haise e os diretores de voo Gene Kranz e Glynn Lunney relembram a missão de 1970 que quase terminou em desastre e o trabalho em equipe que levou a tripulação de volta para casa.',
+      ),
+      ru(
+        'Астронавты «Аполлона-13» Джим Ловелл и Фред Хейз и руководители полётов Джин Кранц и Глинн Лани вспоминают миссию 1970 года, которая едва не закончилась катастрофой, и командную работу, благодаря которой экипаж вернулся домой.',
+      ),
+      tr(
+        'Apollo 13 astronotları Jim Lovell ve Fred Haise ile uçuş direktörleri Gene Kranz ve Glynn Lunney, neredeyse felaketle sonuçlanan 1970 görevini ve mürettebatı eve getiren ekip çalışmasını anlatıyor.',
+      ),
+      zh(
+        '阿波罗13号宇航员吉姆·洛弗尔和弗雷德·海斯,以及飞行指挥官吉恩·克兰茨和格林·伦尼,回顾了1970年那次险些以灾难收场的任务,以及将机组人员平安带回家的团队协作。',
+      ),
     ],
     year: 2020,
     runtimeMinutes: 30,
@@ -1862,6 +2979,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Tras la fuga de una criatura mortal de la Fundación SCP, un inspector interroga a la doctora responsable de contenerla, y el interrogatorio se convierte en una disputa sobre quién tiene la culpa.',
+      ),
+      ar(
+        'بعد هروب مخلوق قاتل من مؤسسة SCP، يستجوب مفتش الطبيبة المسؤولة عن احتوائه، ويتحوّل الاستجواب إلى صراع حول من يتحمّل اللوم.',
+      ),
+      bn(
+        'SCP ফাউন্ডেশন থেকে এক প্রাণঘাতী প্রাণী পালিয়ে যাওয়ার পর একজন পরিদর্শক সেটিকে আটকে রাখার দায়িত্বে থাকা চিকিৎসকের জিজ্ঞাসাবাদ করেন, আর সেই জিজ্ঞাসাবাদ রূপ নেয় কে দায়ী তা নিয়ে এক লড়াইয়ে।',
+      ),
+      ca(
+        "Després de la fugida d'una criatura mortal de la Fundació SCP, un inspector interroga la doctora responsable de contenir-la, i l'interrogatori es converteix en una disputa sobre de qui és la culpa.",
+      ),
+      de(
+        'Nachdem ein tödliches Wesen aus der SCP Foundation entkommen ist, befragt ein Inspektor die Ärztin, die für seine Eindämmung verantwortlich war, und das Verhör wird zu einem Streit darüber, wer die Schuld trägt.',
+      ),
+      fr(
+        "Après l'évasion d'une créature mortelle de la Fondation SCP, un inspecteur interroge la docteure chargée de la confiner, et l'entretien tourne à l'affrontement sur la question de savoir qui est responsable.",
+      ),
+      hi(
+        'SCP फ़ाउंडेशन से एक जानलेवा जीव के भाग निकलने के बाद एक इंस्पेक्टर उस डॉक्टर से पूछताछ करता है जिस पर उसे क़ाबू में रखने की ज़िम्मेदारी थी, और यह पूछताछ इस झगड़े में बदल जाती है कि दोष किसका है।',
+      ),
+      id(
+        'Setelah makhluk mematikan lolos dari SCP Foundation, seorang inspektur mewawancarai dokter yang bertanggung jawab menahannya, dan wawancara itu berubah menjadi pertengkaran soal siapa yang harus disalahkan.',
+      ),
+      it(
+        "Dopo la fuga di una creatura mortale dalla Fondazione SCP, un ispettore interroga la dottoressa responsabile del suo contenimento, e l'interrogatorio si trasforma in una lite su chi abbia la colpa.",
+      ),
+      ja(
+        'SCP財団から致命的な生物が脱走した後、調査官が収容の責任者である博士に事情聴取を行うが、その聴取は誰に責任があるのかをめぐる争いへと変わっていく。',
+      ),
+      pt(
+        'Depois que uma criatura mortal escapa da Fundação SCP, um inspetor interroga a médica responsável por contê-la, e o interrogatório se transforma em uma briga sobre quem tem a culpa.',
+      ),
+      ru(
+        'После побега смертельно опасного существа из Фонда SCP инспектор допрашивает ответственную за его содержание женщину-врача, и допрос превращается в спор о том, кто виноват.',
+      ),
+      tr(
+        "Ölümcül bir yaratık SCP Vakfı'ndan kaçtıktan sonra bir müfettiş, onu tutmaktan sorumlu doktoru sorguya çeker ve görüşme, kabahatin kimde olduğu konusunda bir kavgaya dönüşür.",
+      ),
+      zh(
+        '一头致命生物从SCP基金会逃脱后,一名调查员询问负责收容它的博士,这场问询逐渐演变成一场关于该由谁担责的争执。',
       ),
     ],
     year: 2020,
@@ -1911,6 +3067,45 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       ),
       es(
         'Los Ángeles, 1947. Tres hombres han desaparecido del mismo tramo de la carretera de la costa, sobre la playa de El Matador, y dos detectives repasan el caso en la comisaría antes de que uno de ellos salga a ver la carretera con sus propios ojos. Un misterio noir rodado en 4K HDR por Virgin Soil Pictures y publicado por Netflix como contenido abierto, junto con sus materiales de producción.',
+      ),
+      ar(
+        'لوس أنجلوس، 1947. اختفى ثلاثة رجال من المقطع نفسه من طريق الساحل المطلّ على شاطئ إل ماتادور، ويراجع محققان القضية في مركز الشرطة قبل أن يخرج أحدهما ليرى الطريق بنفسه. لغز نوار مصوَّر بتقنية 4K HDR من Virgin Soil Pictures، وأطلقته نتفليكس كمحتوى مفتوح مع مواد إنتاجه.',
+      ),
+      bn(
+        'লস অ্যাঞ্জেলেস, 1947। এল ম্যাটাডোর সৈকতের ওপরের উপকূলীয় সড়কের একই অংশ থেকে তিন ব্যক্তি নিখোঁজ হয়েছেন, আর দুই গোয়েন্দা থানায় বসে মামলাটি খতিয়ে দেখেন, তারপর তাঁদের একজন নিজের চোখে সড়কটি দেখতে বেরিয়ে পড়েন। Virgin Soil Pictures-এর 4K HDR-এ ধারণ করা একটি নোয়ার রহস্য, যা নেটফ্লিক্স তার প্রযোজনা-সামগ্রীসহ উন্মুক্ত কনটেন্ট হিসেবে প্রকাশ করেছে।',
+      ),
+      ca(
+        "Los Angeles, 1947. Tres homes han desaparegut del mateix tram de la carretera de la costa, sobre la platja d'El Matador, i dos detectius repassen el cas a la comissaria abans que un d'ells surti a veure la carretera amb els seus propis ulls. Un misteri noir rodat en 4K HDR per Virgin Soil Pictures i publicat per Netflix com a contingut obert, juntament amb els seus materials de producció.",
+      ),
+      de(
+        'Los Angeles, 1947. Drei Männer sind von demselben Abschnitt der Küstenstraße oberhalb des El Matador Beach verschwunden, und zwei Detectives gehen den Fall im Revier durch, bevor einer von ihnen losfährt, um sich die Straße selbst anzusehen. Ein Noir-Mystery-Film, gedreht in 4K HDR von Virgin Soil Pictures und von Netflix samt seinen Produktionsmaterialien als offener Inhalt veröffentlicht.',
+      ),
+      fr(
+        "Los Angeles, 1947. Trois hommes ont disparu du même tronçon de la route côtière qui surplombe la plage d'El Matador, et deux détectives reprennent l'affaire dans la salle de brigade avant que l'un d'eux n'aille voir la route de ses propres yeux. Un mystère noir tourné en 4K HDR par Virgin Soil Pictures et publié par Netflix en tant que contenu ouvert, avec ses matériaux de production.",
+      ),
+      hi(
+        'लॉस एंजिल्स, 1947। एल मैटाडोर बीच के ऊपर तटीय सड़क के एक ही हिस्से से तीन आदमी लापता हो गए हैं, और दो जासूस थाने में मामले की पड़ताल करते हैं, फिर उनमें से एक सड़क को अपनी आँखों से देखने निकल पड़ता है। Virgin Soil Pictures द्वारा 4K HDR में फ़िल्माया गया एक नॉयर रहस्य, जिसे नेटफ़्लिक्स ने इसकी निर्माण सामग्री के साथ खुली सामग्री के रूप में जारी किया है।',
+      ),
+      id(
+        'Los Angeles, 1947. Tiga pria menghilang dari ruas jalan pesisir yang sama di atas Pantai El Matador, dan dua detektif membahas kasus itu di kantor polisi sebelum salah satunya pergi melihat sendiri jalan tersebut. Misteri noir yang difilmkan dalam 4K HDR oleh Virgin Soil Pictures dan dirilis Netflix sebagai konten terbuka, beserta materi produksinya.',
+      ),
+      it(
+        'Los Angeles, 1947. Tre uomini sono scomparsi dallo stesso tratto della strada costiera sopra la spiaggia di El Matador, e due detective ripassano il caso nella sala della squadra prima che uno dei due esca a vedere la strada con i propri occhi. Un giallo noir girato in 4K HDR da Virgin Soil Pictures e pubblicato da Netflix come contenuto aperto, insieme ai suoi materiali di produzione.',
+      ),
+      ja(
+        '1947年、ロサンゼルス。エル・マタドール・ビーチを見下ろす海岸沿いの道の同じ区間で、三人の男が姿を消した。二人の刑事が署の部屋で事件を検討し、やがてそのうちの一人が自分の目で道を確かめに出かける。ヴァージン・ソイル・ピクチャーズが4K HDRで撮影したノワール・ミステリーで、Netflixが制作素材とともにオープンコンテンツとして公開した。',
+      ),
+      pt(
+        'Los Angeles, 1947. Três homens desapareceram do mesmo trecho da estrada costeira acima da praia de El Matador, e dois detetives analisam o caso na sala da delegacia antes que um deles saia para ver a estrada com os próprios olhos. Um mistério noir filmado em 4K HDR pela Virgin Soil Pictures e lançado pela Netflix como conteúdo aberto, com seus materiais de produção.',
+      ),
+      ru(
+        'Лос-Анджелес, 1947 год. Трое мужчин пропали на одном и том же участке прибрежной дороги над пляжем Эль-Матадор, и двое детективов разбирают дело в полицейском участке, прежде чем один из них отправляется посмотреть на дорогу собственными глазами. Детективная загадка в стиле нуар, снятая в 4K HDR студией Virgin Soil Pictures и выпущенная Netflix как открытый контент вместе с производственными материалами.',
+      ),
+      tr(
+        "Los Angeles, 1947. Üç adam, El Matador Plajı'nın üzerindeki sahil yolunun aynı kesiminden kayboldu; iki dedektif, içlerinden biri yolu kendi gözleriyle görmeye çıkmadan önce davayı karakolda gözden geçirir. Virgin Soil Pictures tarafından 4K HDR olarak çekilen ve Netflix tarafından üretim materyalleriyle birlikte açık içerik olarak yayımlanan bir kara film gizemi.",
+      ),
+      zh(
+        '1947年的洛杉矶。三名男子相继在俯瞰埃尔马塔多海滩的同一段海岸公路上离奇失踪,两名侦探在警局办公室里梳理案情,随后其中一人亲自出门去查看那条公路。这是一部由Virgin Soil Pictures以4K HDR拍摄的黑色悬疑短片,由Netflix连同制作素材一起作为开放内容发布。',
       ),
     ],
     year: 2016,

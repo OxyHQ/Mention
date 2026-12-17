@@ -15,7 +15,7 @@ configuration) with:
   referenced, transcoded (Oxy's HLS ladder, stamped by the media-metadata job) and withheld exactly as
   any video post's media;
 - a **film block**, one `post_films` row (`packages/backend/src/db/schema/films.ts`): the slug, kind
-  (`movie` | `short`), title, synopsis per language (English and Spanish at least), year, runtime,
+  (`movie` | `short`), title, synopsis per language (one for every language of the app, i.e. every file in `packages/frontend/locales`; a test holds it), year, runtime,
   director, genres, which media file plays which role, the license (name, URL), the attribution shown
   beside the player, the rights record (the original file's address, the licensor, the license, notes),
   `allowed_countries` (null: worldwide), `federate` (always false: a CHECK holds it), `catalog_status`
