@@ -17,6 +17,11 @@ vi.mock('../../services/posts/PostHydrationService', () => ({
   isFallbackUserSummary: (user: { username?: string }) => !user.username,
   postHydrationService: { hydratePosts: hydrate, authorizeAnonymousRecords: authorize },
 }));
+const cachedCards = vi.hoisted(() => vi.fn());
+vi.mock('../../utils/clarityDocuments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/clarityDocuments')>()),
+  cachedClarityDocuments: cachedCards,
+}));
 import { UNRATED_MATERIAL_ITEM } from '../../services/moderation/contentAccessBatcher';
 import { postRevision } from '../../services/posts/hydrationRevisions';
 import {
@@ -186,4 +191,55 @@ describe('hasUnresolvedAuthor', () => {
     const quoting = { ...by('c', 'cy'), quotedPost: by('q', '') } as HydratedPost;
     expect(hasUnresolvedAuthor(pageOf(quoting))).toBe(true);
   });
+});
+
+it('fills pending cards in flat and sliced copies after authorization in one cache read', async () => {
+  const link = 'https://example.org/article';
+  const quote = 'https://example.org/quote';
+  const second = 'https://example.org/second';
+  const text = [link, quote, second].join(' ');
+  const post = cached('one', text);
+  post.documentsPending = true;
+  post.quotedPostUrls = [quote];
+  post.documents = [
+    { requestedUrl: second, title: 'Existing' } as NonNullable<HydratedPost['documents']>[number],
+  ];
+  const copy = structuredClone(post);
+  const page = {
+    items: [post],
+    slices: [{ items: [{ post: copy }] }],
+    totalCount: 1,
+    hasMore: false,
+  } as SlicedFeedResponse;
+  records.mockResolvedValue([row('one', text)]);
+  authorize.mockResolvedValue(allow('one'));
+  cachedCards.mockResolvedValueOnce(
+    new Map([[link, { title: 'Ready', requestedUrl: 'https://example.org/alias' }]]),
+  );
+  await revalidateAnonymousFeed({
+    page,
+    revisions: { one: postRevision(row('one', text)) },
+    unratedMaterialAllowed: true,
+  });
+  expect(cachedCards).toHaveBeenCalledExactlyOnceWith([link]);
+  for (const item of [post, copy]) {
+    expect(item.documents?.map((d) => d.requestedUrl)).toEqual([link, second]);
+    expect(item.documentsPending).toBeUndefined();
+  }
+  expect(hydrate).not.toHaveBeenCalled();
+});
+it('never refreshes a pending card for a revoked post', async () => {
+  const text = 'https://example.org/article';
+  const post = cached('one', text);
+  post.documentsPending = true;
+  records.mockResolvedValue([row('one', text)]);
+  authorize.mockResolvedValue(allow());
+  hydrate.mockResolvedValue([]);
+  const result = await revalidateAnonymousFeed({
+    page: { items: [post], totalCount: 1, hasMore: false },
+    revisions: { one: postRevision(row('one', text)) },
+    unratedMaterialAllowed: true,
+  });
+  expect(result.items).toEqual([]);
+  expect(cachedCards).not.toHaveBeenCalled();
 });

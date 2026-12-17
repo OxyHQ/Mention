@@ -94,7 +94,8 @@ export interface HydrationOptions {
   viewerId?: string;
   oxyClient?: OxyClient; // Per-request OxyServices instance with user's auth token
   maxDepth?: number;
-  includeLinkMetadata?: boolean;
+  /** 'feed' promotes missing cards for the rendered page, never the candidate pool. */
+  includeLinkMetadata?: boolean | 'feed';
   includeFullArticleBody?: boolean; // For feed, skip full article bodies
   includeFullMetadata?: boolean; // For feed, skip some metadata fields
   /**
