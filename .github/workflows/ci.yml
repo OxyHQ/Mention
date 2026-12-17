@@ -239,11 +239,9 @@ jobs:
         run: |
           bun scripts/test-check-secret-scan.mjs
           bun scripts/check-secret-scan.mjs
-      # scripts/ship.sh is Bloom's canonical copy, and every shell script runs under any locale (a bare `$name` before non-ASCII text broke it).
-      - name: ship.sh is Bloom's copy; shell scripts brace a variable before text
-        run: |
-          bash scripts/check-ship-copy.sh
-          node --test scripts/test-ship.mjs
+      # Every shell script runs under any locale (a bare `$name` before non-ASCII text broke it).
+      - name: Shell scripts brace a variable before text
+        run: node --test scripts/test-shell-scripts.mjs
       # The pre-push hook's own fixtures: which checks a push wakes, and that only exit code 0 passes (a signal or a timeout fails).
       - name: Pre-push hook fixtures
         run: bun scripts/test-pre-push.mjs

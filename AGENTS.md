@@ -65,7 +65,7 @@ Setup and local services: [README](./README.md) and [docs/development.md](./docs
 ## Pull requests
 
 - Branch from `origin/main`; use a worktree rather than switching a shared checkout.
-- `main` takes changes only through the merge queue: `scripts/ship.sh` (push a branch, open the PR, enqueue it; `--wait` waits for the merge), or a bare `gh pr merge <n> --squash`; never pass `--delete-branch` (it closes the PR unmerged). Never push to `main`.
+- `main` takes changes only through the merge queue: `bun run ship` (oxy-queue from @oxy.so/doctor: push a branch, open the PR, enqueue it once its required checks pass; `--wait` waits for the merge), or a bare `gh pr merge <n> --squash`; never pass `--delete-branch` (it closes the PR unmerged). Never push to `main`.
 
 ## Secrets
 
