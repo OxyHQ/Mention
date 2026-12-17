@@ -1632,7 +1632,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     licenseId: 'CC-BY-4.0',
     ageRating: '0',
     attribution:
-      '"KDE: The Documentary — The Story of Free Software Underdogs" by CultRepo / KDE, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://www.youtube.com/watch?v=1Vyzla9mx4g Title logo cut out by Mention from the film\'s official thumbnail (CultRepo / KDE, CC BY 4.0).',
+      '"KDE: The Documentary — The Story of Free Software Underdogs" by CultRepo / KDE, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://www.youtube.com/watch?v=1Vyzla9mx4g. Title logo cut out by Mention from the film\'s official thumbnail (CultRepo / KDE, CC BY 4.0).',
     rights: {
       sourceUrl:
         'https://commons.wikimedia.org/wiki/File:KDE-_The_Documentary_%E2%80%94_The_Story_of_Free_Software_Underdogs.webm',
