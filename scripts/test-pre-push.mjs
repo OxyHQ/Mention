@@ -4,7 +4,10 @@
  */
 
 import assert from 'node:assert/strict';
-import { buildChecks, pushedRefs, reachesAndroid } from './pre-push.mjs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildChecks, pushedRefs, reachesAndroid, runStep, verdict } from './pre-push.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -95,3 +98,54 @@ const gofmt = buildChecks({}).find((c) => c.name.startsWith('gofmt'));
 assert.equal(gofmt.failOnOutput, true);
 
 console.log('pre-push: all fixture tests passed');
+
+// How a command ends decides the check: only exit code 0 passes. A tool killed by a signal, a hung one and a non-zero exit fail,
+// whatever they printed (in Bloom's hook a rustfmt that hung and was killed once counted as passed).
+const ended = (o) => ({
+  status: 0,
+  signal: null,
+  timedOut: false,
+  error: null,
+  stdout: '',
+  stderr: '',
+  ...o,
+});
+assert.equal(verdict(ended({})).outcome, 'ok');
+assert.equal(verdict(ended({ status: null, signal: 'SIGKILL' })).outcome, 'fail');
+assert.equal(verdict(ended({ status: null, signal: 'SIGTERM', timedOut: true })).outcome, 'fail');
+assert.match(
+  verdict(ended({ timedOut: true }), { timeoutMs: 5 * 60_000 }).why,
+  /timed out after 5 min/,
+);
+assert.equal(verdict(ended({ status: 1 })).outcome, 'fail');
+assert.equal(verdict(ended({ status: 2, stderr: 'x: not found' })).outcome, 'fail');
+assert.equal(verdict(ended({ status: 127, stderr: 'sh: 1: x: not found' })).outcome, 'fail');
+assert.equal(verdict(ended({ status: null, error: { code: 'ENOENT' } })).outcome, 'skip');
+
+// Real processes: a signal, a hang (stopped with what it started), a pass, a failure, a missing tool.
+{
+  const killed = await runStep('sh', ['-c', 'kill -KILL $$']);
+  assert.equal(killed.signal, 'SIGKILL');
+  assert.equal(verdict(killed).outcome, 'fail');
+  const tmp = mkdtempSync(join(tmpdir(), 'pre-push-test-'));
+  try {
+    const pidFile = join(tmp, 'grandchild.pid');
+    const started = Date.now();
+    const hung = await runStep('sh', ['-c', `sleep 300 & echo $! > ${pidFile}; wait`], {
+      timeoutMs: 300,
+      graceMs: 200,
+    });
+    assert.ok(Date.now() - started < 10_000, 'a hung check is stopped at its time limit');
+    assert.equal(hung.timedOut, true);
+    assert.equal(verdict(hung).outcome, 'fail');
+    const grandchild = Number(readFileSync(pidFile, 'utf8').trim());
+    assert.ok(grandchild > 0);
+    assert.throws(() => process.kill(grandchild, 0), 'what the hung check started is stopped too');
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  assert.equal(verdict(await runStep('sh', ['-c', 'echo fine'])).outcome, 'ok');
+  assert.equal(verdict(await runStep('sh', ['-c', 'exit 3'])).outcome, 'fail');
+  assert.equal(verdict(await runStep('no-such-tool-for-pre-push', [])).outcome, 'skip');
+  console.log('pre-push: how a check ends (signal, timeout, exit code) fixtures passed');
+}
