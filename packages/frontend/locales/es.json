@@ -901,7 +901,7 @@
       "quote": "citó tu publicación",
       "follow": "comenzó a seguirte",
       "post": "publicó una nueva actualización",
-      "poke": "te hizo un poke",
+      "poke": "te dio un toque",
       "default": "interactuó con tu contenido",
       "privateMention": "te envió una mención privada",
       "chatRequest": "te envió un mensaje",
@@ -940,8 +940,8 @@
         "title": "Todavía no hay menciones"
       },
       "pokes": {
-        "subtitle": "Cuando alguien te haga un poke, aparecerá aquí. ¡Haz un poke a tus seguidores para empezar!",
-        "title": "Todavía no hay pokes"
+        "subtitle": "Cuando alguien te dé un toque, aparecerá aquí. ¡Da un toque a tus seguidores para empezar!",
+        "title": "Todavía no hay toques"
       },
       "posts": {
         "subtitle": "Cuando las personas que sigues publiquen algo nuevo, aparecerá aquí.",
@@ -2839,7 +2839,7 @@
         "subscribeError": "No se pudo suscribir a este feed"
       },
       "starterPacks": {
-        "title": "Starter packs para ti",
+        "title": "Packs de inicio para ti",
         "dismiss": "Descartar {{name}}",
         "followAll": "Seguir a todos",
         "followingAll": "Siguiendo a todos"
@@ -2959,7 +2959,7 @@
   },
   "notifications": {
     "tabs": {
-      "pokes": "Pokes",
+      "pokes": "Toques",
       "all": "Todo",
       "mentions": "Menciones",
       "follows": "Seguimientos",
@@ -2971,35 +2971,35 @@
   "poke": {
     "action": "Dar un toque",
     "undoAction": "Retirar el toque",
-    "error": "No se pudo hacer el poke",
-    "undoError": "No se pudo deshacer el poke",
-    "sent": "¡Poke enviado!",
-    "undone": "Poke deshecho"
+    "error": "No se pudo dar el toque",
+    "undoError": "No se pudo deshacer el toque",
+    "sent": "¡Toque enviado!",
+    "undone": "Toque deshecho"
   },
   "pokes": {
-    "count": "pokes",
+    "count": "toques",
     "empty": {
-      "subtitle": "Cuando alguien te haga un poke, aparecerá aquí. ¡Haz un poke a tus seguidores para empezar!",
-      "title": "Todavía no hay pokes"
+      "subtitle": "Cuando alguien te dé un toque, aparecerá aquí. ¡Da un toque a tus seguidores para empezar!",
+      "title": "Todavía no hay toques"
     },
     "error": {
-      "load": "No se pudieron cargar los pokes",
-      "message": "No se pudieron cargar tus pokes. Inténtalo de nuevo."
+      "load": "No se pudieron cargar los toques",
+      "message": "No se pudieron cargar tus toques. Inténtalo de nuevo."
     },
     "peopleToFollow": "Personas que quizá conozcas",
-    "receivedTitle": "Seguidores que te hicieron un poke",
+    "receivedTitle": "Seguidores que te dieron un toque",
     "seeAll": "Ver todo",
-    "seeAllPokes": "Devuelve pokes y descubre gente",
-    "seeAllPokesSubtitle": "Sugerencias para seguir, historial de pokes y más",
-    "sentTitle": "Seguidores a los que hiciste un poke",
+    "seeAllPokes": "Devuelve toques y descubre gente",
+    "seeAllPokesSubtitle": "Sugerencias para seguir, historial de toques y más",
+    "sentTitle": "Seguidores a los que diste un toque",
     "seo": {
-      "description": "Mira quién te ha hecho un poke y devuélveselo",
-      "title": "Pokes"
+      "description": "Mira quién te ha dado un toque y devuélveselo",
+      "title": "Toques"
     },
     "showLess": "Mostrar menos",
-    "signIn": "Inicia sesión para ver tus pokes",
+    "signIn": "Inicia sesión para ver tus toques",
     "suggestedTitle": "Sugeridos",
-    "title": "Pokes"
+    "title": "Toques"
   },
   "postActions": {
     "title": "Opciones de la publicación",
@@ -3162,7 +3162,7 @@
       "anonymousBody": "Nadie puede ver quién escribió o valoró una nota, ni siquiera la autora o el autor del post."
     },
     "submitted": {
-      "title": "Has enviado tu community note",
+      "title": "Has enviado tu nota de la comunidad",
       "subtitle": "Esto es lo que pasa ahora",
       "ratedTitle": "Tu nota se puede valorar",
       "ratedBody": "Otras personas colaboradoras pueden ver tu nota y decidir si es útil.",
@@ -3174,7 +3174,7 @@
       "manage": "Gestionar notas"
     },
     "hub": {
-      "rateIntro": "Decide si las community notes de estos posts son útiles. Las valoraciones son anónimas.",
+      "rateIntro": "Decide si las notas de la comunidad de estos posts son útiles. Las valoraciones son anónimas.",
       "ratingsIntro": "Notas que has valorado. Las valoraciones no se pueden cambiar.",
       "notesIntro": "Notas que has escrito y si ya se muestran.",
       "rateEmpty": "Ahora mismo no hay notas que valorar",
@@ -3204,7 +3204,7 @@
       "sources": "Fuentes"
     },
     "write": {
-      "title": "Escribir community note",
+      "title": "Escribir nota de la comunidad",
       "noteLabel": "Nota",
       "notePlaceholder": "Añade contexto útil",
       "noteHint": "Información de fondo, una aclaración o un dato que ayude a entender el post.",
@@ -3212,11 +3212,11 @@
       "sourceInvalid": "Escribe un enlace completo, que empiece por https://",
       "sourceHint": "Enlazar a una página concreta aumenta las posibilidades de que la valoren como útil.",
       "submit": "Enviar",
-      "footer": "Las community notes son anónimas. No podrás editar la nota después de enviarla."
+      "footer": "Las notas de la comunidad son anónimas. No podrás editar la nota después de enviarla."
     },
     "rate": {
-      "helpfulTitle": "¿Por qué es útil la community note?",
-      "notHelpfulTitle": "¿Por qué no es útil la community note?",
+      "helpfulTitle": "¿Por qué es útil la nota de la comunidad?",
+      "notHelpfulTitle": "¿Por qué no es útil la nota de la comunidad?",
       "submit": "Valorar",
       "final": "No podrás cambiar ni eliminar tu valoración.",
       "reason": {
@@ -3235,16 +3235,16 @@
       }
     },
     "tips": {
-      "title": "Escribe una community note útil",
+      "title": "Escribe una nota de la comunidad útil",
       "context": "Añade contexto a posts que puedan inducir a error o generar confusión.",
       "neutral": "Usa un lenguaje neutral, imparcial y fácil de entender.",
       "source": "Respalda lo que escribes con un enlace a una fuente fiable.",
-      "anonymous": "Las community notes son anónimas. Nadie puede ver quién escribió o valoró una nota.",
+      "anonymous": "Las notas de la comunidad son anónimas. Nadie puede ver quién escribió o valoró una nota.",
       "continue": "Continuar"
     },
     "learnMore": "Más información",
     "menu": {
-      "add": "Añadir community note"
+      "add": "Añadir nota de la comunidad"
     }
   },
   "alia": {
@@ -4362,7 +4362,7 @@
     },
     "people": {
       "title": "Encuentra gente a quien seguir",
-      "description": "Sigue un starter pack con un toque, o elige a las personas una a una.",
+      "description": "Sigue un pack de inicio con un toque, o elige a las personas una a una.",
       "packsTitle": "Packs de inicio",
       "suggestionsTitle": "Personas que te pueden gustar",
       "packsDescription": "Sigue a un grupo entero de una vez.",

@@ -1016,7 +1016,7 @@
       "writers": "Autoren",
       "feeds": "Feeds",
       "lists": "Listen",
-      "starter_packs": "Starter-Packs",
+      "starter_packs": "Starterpakete",
       "jobs": "Jobs",
       "experience": "Berufserfahrung",
       "playlists": "Playlists"
@@ -1151,7 +1151,7 @@
     },
     "reportUser": "Melden",
     "starterPacks": {
-      "empty": "Noch keine Starter-Packs",
+      "empty": "Noch keine Starterpakete",
       "emptyDescription": "Hier erscheinen Starterpakete, die dieses Konto teilt."
     },
     "signInRequired": "Melde dich an, um dein Profil zu sehen",
@@ -1302,8 +1302,8 @@
     "aboutMention": {
       "legal": "Rechtliches",
       "version": "Version {{version}}",
-      "build": "Build",
-      "buildVersion": "Build-Infos nicht verfügbar",
+      "build": "Kompilierung",
+      "buildVersion": "Kompilierungsinfos nicht verfügbar",
       "platform": "Plattform",
       "oxySDK": "Oxy SDK",
       "apiUrl": "API-URL",
@@ -1652,7 +1652,7 @@
       "autoplayWifi": "Nur im WLAN",
       "autoplayNever": "Nie"
     },
-    "debug": "Debug",
+    "debug": "Fehlersuche",
     "interests": {
       "signInRequired": "Melde dich an, um deine Interessen zu wählen",
       "signInRequiredDesc": "Wähle Themen aus, damit wir deinen Feed darauf abstimmen können.",
@@ -2310,8 +2310,8 @@
         "description": "Beiträge, die einen Beitrag oder Autor zitieren."
       },
       "starterPack": {
-        "label": "Starter-Pack",
-        "description": "Beiträge von den Mitgliedern eines Starter-Packs."
+        "label": "Starterpaket",
+        "description": "Beiträge von den Mitgliedern eines Starterpakets."
       },
       "questions": {
         "label": "Fragen",
@@ -2480,23 +2480,23 @@
     "likeCount_other": "{{count}} Likes"
   },
   "starterPacks": {
-    "title": "Starter-Packs",
-    "create": "Starter-Pack erstellen",
+    "title": "Starterpakete",
+    "create": "Starterpaket erstellen",
     "createFailed": "Das Starterpaket konnte nicht erstellt werden",
     "signInRequired": "Melde dich an, um Starterpakete zu nutzen",
     "signInRequiredDesc": "Ein Starterpaket ist eine Auswahl von Konten, denen man zusammen folgen sollte.",
     "descriptionPlaceholder": "Worum geht es in diesem Pack?",
     "searchUsersPlaceholder": "Nach Nutzern suchen …",
     "addTo": {
-      "menuItem": "Zu Starter-Packs hinzufügen/entfernen",
-      "title": "{{user}} zu einem Starter-Pack hinzufügen",
+      "menuItem": "Zu Starterpaketen hinzufügen/entfernen",
+      "title": "{{user}} zu einem Starterpaket hinzufügen",
       "thisUser": "diesen Nutzer",
       "untitled": "Pack ohne Titel",
       "added": "Zu {{pack}} hinzugefügt",
       "removed": "Aus {{pack}} entfernt",
-      "empty": "Du hast noch keine Starter-Packs",
-      "newPack": "Neues Starter-Pack",
-      "loadError": "Deine Starter-Packs konnten nicht geladen werden",
+      "empty": "Du hast noch keine Starterpakete",
+      "newPack": "Neues Starterpaket",
+      "loadError": "Deine Starterpakete konnten nicht geladen werden",
       "toggleFailed": "Da ist etwas schiefgelaufen"
     },
     "form": {
@@ -2505,39 +2505,39 @@
       "addAccountsCount": "Konten hinzufügen ({{added}}/{{max}})"
     },
     "edit": {
-      "title": "Starter-Pack bearbeiten",
-      "loadError": "Dieses Starter-Pack konnte nicht geladen werden",
-      "notOwner": "Du kannst nur deine eigenen Starter-Packs bearbeiten",
-      "limit": "Ein Starter-Pack kann bis zu {{max}} Konten enthalten",
-      "updated": "Starter-Pack aktualisiert",
-      "updateFailed": "Starter-Pack konnte nicht aktualisiert werden",
-      "deleteTitle": "Starter-Pack löschen?",
+      "title": "Starterpaket bearbeiten",
+      "loadError": "Dieses Starterpaket konnte nicht geladen werden",
+      "notOwner": "Du kannst nur deine eigenen Starterpakete bearbeiten",
+      "limit": "Ein Starterpaket kann bis zu {{max}} Konten enthalten",
+      "updated": "Starterpaket aktualisiert",
+      "updateFailed": "Starterpaket konnte nicht aktualisiert werden",
+      "deleteTitle": "Starterpaket löschen?",
       "deleteMessage": "Dadurch wird das Paket dauerhaft entfernt. Das kann nicht rückgängig gemacht werden.",
-      "deleteFailed": "Starter-Pack konnte nicht gelöscht werden",
+      "deleteFailed": "Starterpaket konnte nicht gelöscht werden",
       "added": "Hinzugefügt",
       "memberAdded": "{{name}} hinzugefügt",
       "addMember": "{{name}} hinzufügen",
       "alreadyAdded": "{{name}} bereits hinzugefügt",
       "removeMember": "{{name}} entfernen",
-      "descriptionPlaceholder": "Worum geht es in diesem Starter-Pack?",
-      "full": "Dieses Starter-Pack ist voll. Entferne ein Konto, um ein anderes hinzuzufügen.",
+      "descriptionPlaceholder": "Worum geht es in diesem Starterpaket?",
+      "full": "Dieses Starterpaket ist voll. Entferne ein Konto, um ein anderes hinzuzufügen.",
       "membersCount": "Mitglieder ({{count}})",
-      "emptyMembers": "Suche oben, um Personen zu diesem Starter-Pack hinzuzufügen",
-      "delete": "Starter-Pack löschen"
+      "emptyMembers": "Suche oben, um Personen zu diesem Starterpaket hinzuzufügen",
+      "delete": "Starterpaket löschen"
     },
     "detail": {
-      "title": "Starter-Pack",
+      "title": "Starterpaket",
       "accounts": "Konten in diesem Paket",
-      "loadError": "Starter-Pack konnte nicht geladen werden",
+      "loadError": "Starterpaket konnte nicht geladen werden",
       "joined_one": "{{count}} beigetreten",
       "joined_other": "{{count}} beigetreten"
     },
     "new": "Neu",
-    "emptyDescription": "Erstelle ein Starter-Pack, damit andere großartige Konten entdecken",
-    "emptyExplore": "Erstelle als Erste*r ein Starter-Pack und hilf anderen, großartige Konten zu entdecken",
+    "emptyDescription": "Erstelle ein Starterpaket, damit andere großartige Konten entdecken",
+    "emptyExplore": "Erstelle als Erste*r ein Starterpaket und hilf anderen, großartige Konten zu entdecken",
     "card": {
-      "byYou": "Starter-Pack von dir",
-      "by": "Starter-Pack von @{{user}}"
+      "byYou": "Starterpaket von dir",
+      "by": "Starterpaket von @{{user}}"
     },
     "accountCount_one": "{{count}} Konto",
     "accountCount_other": "{{count}} Konten",
@@ -2803,7 +2803,7 @@
         "subscribeError": "Dieser Feed konnte nicht abonniert werden"
       },
       "starterPacks": {
-        "title": "Starter-Packs für dich",
+        "title": "Starterpakete für dich",
         "dismiss": "{{name}} ausblenden",
         "followAll": "Allen folgen",
         "followingAll": "Folgt allen"
@@ -3117,37 +3117,37 @@
   },
   "communityNotes": {
     "about": {
-      "title": "Über diese Note",
+      "title": "Über diese Notiz",
       "writtenTitle": "Von Menschen auf Mention geschrieben",
-      "writtenBody": "Mitwirkende ergänzen Kontext zu Beiträgen, die irreführend sein könnten. Mention schreibt oder bearbeitet keine Notes.",
+      "writtenBody": "Mitwirkende ergänzen Kontext zu Beiträgen, die irreführend sein könnten. Mention schreibt oder bearbeitet keine Notizen.",
       "shownTitle": "Angezeigt, wenn verschiedene Leute zustimmen",
-      "shownBody": "Eine Note erscheint erst, wenn Leute, die sonst unterschiedlich bewerten, sie beide hilfreich finden.",
+      "shownBody": "Eine Notiz erscheint erst, wenn Leute, die sonst unterschiedlich bewerten, sie beide hilfreich finden.",
       "anonymousTitle": "Anonym",
-      "anonymousBody": "Niemand kann sehen, wer eine Note geschrieben oder bewertet hat – auch nicht die Person, die den Beitrag verfasst hat."
+      "anonymousBody": "Niemand kann sehen, wer eine Notiz geschrieben oder bewertet hat – auch nicht die Person, die den Beitrag verfasst hat."
     },
     "submitted": {
-      "title": "Deine Community Note wurde eingereicht",
+      "title": "Deine Community-Notiz wurde eingereicht",
       "subtitle": "So geht es weiter",
-      "ratedTitle": "Deine Note kann bewertet werden",
-      "ratedBody": "Andere Mitwirkende sehen deine Note und entscheiden, ob sie hilfreich ist.",
+      "ratedTitle": "Deine Notiz kann bewertet werden",
+      "ratedBody": "Andere Mitwirkende sehen deine Notiz und entscheiden, ob sie hilfreich ist.",
       "shownTitle": "Bewertungen entscheiden über die Anzeige",
       "shownBody": "Wenn Leute, die sonst unterschiedlicher Meinung sind, sie beide hilfreich finden, wird sie dem Beitrag hinzugefügt und du erhältst eine Benachrichtigung.",
-      "manageTitle": "Deine Notes verwalten",
-      "manageBody": "Sieh dir deine Notes an, lösche sie und bewerte Notes von anderen.",
+      "manageTitle": "Deine Notizen verwalten",
+      "manageBody": "Sieh dir deine Notizen an, lösche sie und bewerte Notizen von anderen.",
       "done": "Fertig",
-      "manage": "Notes verwalten"
+      "manage": "Notizen verwalten"
     },
     "hub": {
-      "rateIntro": "Entscheide, ob die Community Notes zu diesen Beiträgen hilfreich sind. Bewertungen sind anonym.",
-      "ratingsIntro": "Notes, die du bewertet hast. Bewertungen können nicht geändert werden.",
-      "notesIntro": "Notes, die du geschrieben hast, und ob sie schon angezeigt werden.",
-      "rateEmpty": "Gerade gibt es keine Notes, die du bewerten kannst",
-      "ratingsEmpty": "Du hast noch keine Notes bewertet",
-      "notesEmpty": "Du hast noch keine Notes geschrieben",
-      "title": "Community Notes",
-      "tabRate": "Notes bewerten",
+      "rateIntro": "Entscheide, ob die Community-Notizen zu diesen Beiträgen hilfreich sind. Bewertungen sind anonym.",
+      "ratingsIntro": "Notizen, die du bewertet hast. Bewertungen können nicht geändert werden.",
+      "notesIntro": "Notizen, die du geschrieben hast, und ob sie schon angezeigt werden.",
+      "rateEmpty": "Gerade gibt es keine Notizen, die du bewerten kannst",
+      "ratingsEmpty": "Du hast noch keine Notizen bewertet",
+      "notesEmpty": "Du hast noch keine Notizen geschrieben",
+      "title": "Community-Notizen",
+      "tabRate": "Notizen bewerten",
       "tabRatings": "Deine Bewertungen",
-      "tabNotes": "Deine Notes",
+      "tabNotes": "Deine Notizen",
       "statusShown": "Wird beim Beitrag angezeigt",
       "statusNeedsRatings": "Braucht mehr Bewertungen",
       "statusNotShown": "Wird nicht angezeigt – Bewertende fanden sie nicht hilfreich",
@@ -3155,32 +3155,32 @@
     },
     "card": {
       "needsRatings": "Mehr Leute müssen bewerten",
-      "title": "Community Note",
+      "title": "Community-Notiz",
       "byline": "Von Menschen auf Mention geschrieben",
       "more": "Mehr anzeigen",
-      "ratedHelpful": "Du hast diese Note als hilfreich bewertet",
-      "ratedNotHelpful": "Du hast diese Note als nicht hilfreich bewertet",
+      "ratedHelpful": "Du hast diese Notiz als hilfreich bewertet",
+      "ratedNotHelpful": "Du hast diese Notiz als nicht hilfreich bewertet",
       "notHelpful": "Nicht hilfreich",
       "helpful": "Hilfreich",
       "sourcesCount": "Quellen ({{count}})",
       "source": "Quelle",
-      "about": "Über diese Note",
+      "about": "Über diese Notiz",
       "sources": "Quellen"
     },
     "write": {
-      "title": "Community Note schreiben",
-      "noteLabel": "Note",
+      "title": "Community-Notiz schreiben",
+      "noteLabel": "Notiz",
       "notePlaceholder": "Hilfreichen Kontext hinzufügen",
       "noteHint": "Hintergrund, eine Klarstellung oder ein Fakt, der hilft, den Beitrag zu verstehen.",
       "sourceLabel": "Quelle",
       "sourceInvalid": "Gib einen vollständigen Link ein, beginnend mit https://",
       "sourceHint": "Ein Link zu einer bestimmten Seite macht eine Bewertung als hilfreich wahrscheinlicher.",
       "submit": "Einreichen",
-      "footer": "Community Notes sind anonym. Nach dem Einreichen kannst du eine Note nicht mehr bearbeiten."
+      "footer": "Community-Notizen sind anonym. Nach dem Einreichen kannst du eine Notiz nicht mehr bearbeiten."
     },
     "rate": {
-      "helpfulTitle": "Warum ist die Community Note hilfreich?",
-      "notHelpfulTitle": "Warum ist die Community Note nicht hilfreich?",
+      "helpfulTitle": "Warum ist die Community-Notiz hilfreich?",
+      "notHelpfulTitle": "Warum ist die Community-Notiz nicht hilfreich?",
       "submit": "Bewerten",
       "final": "Du kannst deine Bewertung danach nicht mehr ändern oder löschen.",
       "reason": {
@@ -3194,21 +3194,21 @@
         "missing_key_points": "Lässt wichtige Punkte aus",
         "opinion_or_biased": "Meinung oder voreingenommene Sprache",
         "hard_to_understand": "Schwer verständlich",
-        "not_needed": "Der Beitrag braucht keine Note",
+        "not_needed": "Der Beitrag braucht keine Notiz",
         "other": "Etwas anderes"
       }
     },
     "tips": {
-      "title": "Schreib eine hilfreiche Community Note",
+      "title": "Schreib eine hilfreiche Community-Notiz",
       "context": "Ergänze Hintergrund zu Beiträgen, die irreführend oder verwirrend sein könnten.",
       "neutral": "Verwende neutrale, unvoreingenommene und leicht verständliche Sprache.",
       "source": "Belege, was du schreibst, mit einem Link zu einer verlässlichen Quelle.",
-      "anonymous": "Community Notes sind anonym. Niemand kann sehen, wer eine Note geschrieben oder bewertet hat.",
+      "anonymous": "Community-Notizen sind anonym. Niemand kann sehen, wer eine Notiz geschrieben oder bewertet hat.",
       "continue": "Weiter"
     },
     "learnMore": "Mehr erfahren",
     "menu": {
-      "add": "Community Note hinzufügen"
+      "add": "Community-Notiz hinzufügen"
     }
   },
   "alia": {
@@ -3226,7 +3226,7 @@
     "signInRequiredDesc": "Eine Community ist ein Forum: Leute treten bei und posten darin, und du moderierst sie.",
     "createTitle": "Community erstellen",
     "createSubtitle": "Jeder kann beitreten und darin posten, hier und aus dem Fediverse. Du und die Moderatoren, die du einlädst, halten sie beim Thema.",
-    "handleLabel": "Community-Handle",
+    "handleLabel": "Benutzername der Community",
     "titleLabel": "Name der Community",
     "create": "Community erstellen",
     "yours": "Communities, die du moderierst",
@@ -3601,7 +3601,7 @@
       "hashtags": "Hashtags",
       "lists": "Listen",
       "saved": "Gespeichert",
-      "starterPacks": "Starter-Packs",
+      "starterPacks": "Starterpakete",
       "videos": "Videos"
     },
     "sections": {
@@ -3611,7 +3611,7 @@
       "hashtags": "Hashtags",
       "lists": "Listen",
       "saved": "Gespeichert",
-      "starterPacks": "Starter-Packs",
+      "starterPacks": "Starterpakete",
       "videos": "Videos"
     },
     "external": {
@@ -4258,7 +4258,7 @@
     "tabs": {
       "all": "Alle",
       "media": "Medien",
-      "starterPacks": "Starter-Packs"
+      "starterPacks": "Starterpakete"
     },
     "trending": {
       "title": "Gerade im Trend",
@@ -4320,8 +4320,8 @@
       "suggestionsTitle": "Leute, die dir gefallen könnten",
       "packsDescription": "Folge einer ganzen Gruppe auf einmal.",
       "suggestionsDescription": "Konten, die zu deinen Interessen passen.",
-      "loadError": "Starter-Packs konnten nicht geladen werden.",
-      "signInToFollow": "Melde dich an, um einem Starter-Pack zu folgen.",
+      "loadError": "Starterpakete konnten nicht geladen werden.",
+      "signInToFollow": "Melde dich an, um einem Starterpaket zu folgen.",
       "followAll": "Allen folgen",
       "followingAll": "Du folgst allen",
       "followNamed": "{{name}} folgen",

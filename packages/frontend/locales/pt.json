@@ -4362,7 +4362,7 @@
     },
     "people": {
       "title": "Encontre pessoas para seguir",
-      "description": "Siga um starter pack com um toque, ou escolha as pessoas uma a uma.",
+      "description": "Siga um pacote inicial com um toque, ou escolha as pessoas uma a uma.",
       "packsTitle": "Kits iniciais",
       "suggestionsTitle": "Pessoas de que você pode gostar",
       "packsDescription": "Siga um grupo inteiro de uma vez.",
@@ -4933,7 +4933,7 @@
       "volume": "Volume",
       "exitFullscreen": "Sair da tela cheia",
       "pictureInPicture": "Imagem em imagem",
-      "exitPictureInPicture": "Sair do picture-in-picture",
+      "exitPictureInPicture": "Sair de imagem em imagem",
       "playbackSpeed": "Velocidade de reprodução",
       "settings": "Configurações",
       "captions": "Legendas",
