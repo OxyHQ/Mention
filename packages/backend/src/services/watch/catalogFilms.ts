@@ -1291,6 +1291,22 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       url: 'https://archive.org/download/peppercarrot-ep6/pepper-en-hq.mp4',
       mime: 'video/mp4',
     },
+    // The film's own sound, then Morevna Project's own Russian dub. Its picture runs 0.625 s (to 0.75 s from about 190 s) ahead of the English one
+    // (the scene cuts of both files, matched pair by pair), so its sound starts 0.7 s later; its 1.3 s of tail past the feature is cut.
+    audioTracks: [
+      { language: 'en', label: 'English', kind: 'original' },
+      {
+        language: 'ru',
+        label: 'Русский',
+        kind: 'dub',
+        url: 'https://archive.org/download/peppercarrot-ep6/pepper-ru-hq.mp4',
+        offsetSec: 0.7,
+        official: true,
+        credit: 'Russian dub: official, Morevna Project',
+        creditUrl: 'https://morevnaproject.org/pepper-and-carrot/episode-6/',
+        license: CC_BY_SA_4_0,
+      },
+    ],
     subtitles: publisherCaptions(
       PEPPER_SUBTITLES,
       'srt',
@@ -1342,6 +1358,32 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       url: 'https://static.fsf.org/nosvn/videos/escape-to-freedom/videos/escape-to-freedom-1080p.webm',
       mime: 'video/webm',
     },
+    // The film's own sound, then the FSF's Spanish and Mandarin voice-overs (the same picture, 3 ms apart in length: no offset).
+    audioTracks: [
+      { language: 'en', label: 'English', kind: 'original' },
+      {
+        language: 'es',
+        label: 'Español',
+        kind: 'dub',
+        url: 'https://static.fsf.org/nosvn/videos/escape-to-freedom/videos/escape-to-freedom-720p-spanish.webm',
+        credit:
+          'Spanish voice-over: translator iShareFreedom (ISF), published by the Free Software Foundation',
+        creditUrl:
+          'https://www.fsf.org/blogs/community/escape-to-freedom-now-also-available-in-mandarin-and-spanish',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'zh',
+        label: '中文（普通话）',
+        kind: 'dub',
+        url: 'https://static.fsf.org/nosvn/videos/escape-to-freedom/videos/escape-to-freedom-720p-mandarin.webm',
+        credit:
+          'Mandarin voice-over: translator Anonymous, published by the Free Software Foundation',
+        creditUrl:
+          'https://www.fsf.org/blogs/community/escape-to-freedom-now-also-available-in-mandarin-and-spanish',
+        license: CC_BY_SA_4_0,
+      },
+    ],
     subtitles: fsfCaptions(
       'https://www.fsf.org/blogs/community/help-others-find-free-software-watch-and-share-escape-to-freedom',
       'https://static.fsf.org/nosvn/videos/escape-to-freedom/captions/',

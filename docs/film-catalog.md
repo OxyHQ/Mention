@@ -159,7 +159,7 @@ two or more; then `post_films.audio_tracks` (jsonb, `StoredFilmAudioTrack`, `pos
 lists them in the order of the feature's audio streams, the film's own sound first (`original: true`,
 `kind: 'original'`): its BCP 47 `language`, its `label` in its own language, its `kind` (`original`,
 `dub`, `audio-description`), and the `credit`, `creditUrl`, `licenseName` and `licenseUrl` of its source.
-Null: one track, nothing to choose. No film of the catalog has any yet.
+Null: one track, nothing to choose. Two films have dubs: Pepper & Carrot episode 6 (Morevna Project's own Russian dub, started 0.7 s later: its picture runs 0.625 to 0.75 s ahead of the English file, measured on the scene cuts of both) and Escape to Freedom (the FSF's Spanish and Mandarin voice-overs, the same picture to 3 ms).
 
 **Encoding.** The seed encodes the film's own sound and each extra track (an official audio file, or the
 audio of a video file, by https address, with its `stream` and an `offsetSec` against the feature) as AAC

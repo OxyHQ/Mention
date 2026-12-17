@@ -130,7 +130,12 @@ describe('a film’s audio tracks', () => {
     expect(() => iso6392('xx')).toThrow(/no ISO 639-2/);
   });
 
-  it('exist for no film of the catalog yet: every definition still has its one audio track', () => {
-    expect(CATALOG_FILMS.filter((film) => film.audioTracks)).toEqual([]);
+  it('are stated by the films that have dubs, and every one of them is shippable', () => {
+    const withTracks = CATALOG_FILMS.filter((film) => film.audioTracks);
+    expect(withTracks.map((film) => film.slug)).toEqual([
+      'pepper-and-carrot-ep6',
+      'escape-to-freedom',
+    ]);
+    for (const film of withTracks) expect(() => assertFilmAudioTracks(film)).not.toThrow();
   });
 });
