@@ -149,7 +149,9 @@ assert.equal(verdict(ended({ status: null, error: { code: 'ENOENT' } })).outcome
         return true;
       }
       try {
-        return readFileSync(`/proc/${grandchild}/stat`, 'utf8').split(') ')[1]?.startsWith('Z') ?? false;
+        return (
+          readFileSync(`/proc/${grandchild}/stat`, 'utf8').split(') ')[1]?.startsWith('Z') ?? false
+        );
       } catch {
         return true;
       }
