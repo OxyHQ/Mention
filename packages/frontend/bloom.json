@@ -192,7 +192,9 @@
       "webAssembly": true,
       "trustedTypes": true,
       "embeds": ["/embed/[id]"],
-      "connect": ["https:", "wss:"],
+      // Bloom reads picked files and cropped images with fetch(blobURL) before upload.
+      // Allowing previews in images/media alone leaves the avatar cropper unable to measure the photo.
+      "connect": ["https:", "wss:", "blob:"],
       "images": ["https:", "data:", "blob:"],
       "media": ["https:", "data:", "blob:"],
       "frames": ["https:"],
