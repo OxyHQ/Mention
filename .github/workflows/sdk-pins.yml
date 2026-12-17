@@ -1,0 +1,57 @@
+name: SDK pins
+
+# Moves the commits the app builds the repositories it reads by path at (packages/frontend/pins/<Repo>.pin, read by
+# .github/scripts/sdk-pins.sh) through one pull request per repository, `pin-<Repo>/main` (OxyHQ/oxy dep-pin.yml; oxy
+# docs/engineering/build-and-deploy.md#the-sdk-pins): oxy, Allo and Clarity follow their `main`, Gemies its `bloom`. CI and the
+# Android check run on each pull request against the new commit, a migration it needs is pushed to its branch, and mention.org
+# changes only when it merges (deploy-web-dependencies.sh sees the moved pin). Why: Mention built Allo at its `main` as it moved,
+# and AlloSDK making a parameter required broke Mention's main with no Mention change (OxyHQ/Allo#458, OxyHQ/Mention#3052).
+#
+# Same schedule, triggers, permissions and credentials as bloom-pin.yml (Bloom's release update), for the same reason: GitHub
+# runs this organisation's schedules hours late or not at all, so each pull request is also moved after every CI run of main.
+
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  bump:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repo: oxy
+            line: main
+          - repo: Gemies
+            line: bloom
+          - repo: Allo
+            line: main
+          - repo: Clarity
+            line: main
+    # Everything the called jobs ask for, `merge`'s checks and statuses included (as bloom-pin.yml grants).
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+      statuses: read
+    uses: OxyHQ/oxy/.github/workflows/dep-pin.yml@main
+    with:
+      repo: ${{ matrix.repo }}
+      line: ${{ matrix.line }}
+      pin-file: packages/frontend/pins/${{ matrix.repo }}.pin
+      merge-queue: true
+      # Without the App, a pull request opened with GITHUB_TOKEN starts no workflow: CI and the required Android check are
+      # dispatched on its branch, and a person enqueues it (a GITHUB_TOKEN queue entry starts no merge_group run).
+      ci-workflows: ci.yml android-kotlin-bloom.yml
+    secrets:
+      BUN_BOT_CLIENT_ID: ${{ secrets.BUN_BOT_CLIENT_ID }}
+      BUN_BOT_PRIVATE_KEY: ${{ secrets.BUN_BOT_PRIVATE_KEY }}
