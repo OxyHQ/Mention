@@ -1014,7 +1014,7 @@
       "writers": "Chi scrive",
       "feeds": "Feed",
       "lists": "Liste",
-      "starter_packs": "Starter pack",
+      "starter_packs": "Pacchetti iniziali",
       "jobs": "Lavoro",
       "experience": "Esperienza",
       "playlists": "Playlist"
@@ -1153,7 +1153,7 @@
     },
     "reportUser": "Segnala",
     "starterPacks": {
-      "empty": "Ancora nessuno starter pack",
+      "empty": "Ancora nessun pacchetto iniziale",
       "emptyDescription": "Qui compariranno i pacchetti iniziali condivisi da questo account."
     },
     "signInRequired": "Accedi per vedere il tuo profilo",
@@ -2320,7 +2320,7 @@
       },
       "starterPack": {
         "label": "Pacchetto iniziale",
-        "description": "Post dai membri di uno starter pack."
+        "description": "Post dai membri di un pacchetto iniziale."
       },
       "questions": {
         "label": "Domande",
@@ -2494,23 +2494,23 @@
     "likeCount_other": "{{count}} mi piace"
   },
   "starterPacks": {
-    "title": "Starter pack",
-    "create": "Crea starter pack",
-    "createFailed": "Impossibile creare lo starter pack",
-    "signInRequired": "Accedi per usare gli starter pack",
-    "signInRequiredDesc": "Uno starter pack è un insieme di account che consigli di seguire insieme.",
-    "descriptionPlaceholder": "Di cosa tratta questo starter pack?",
+    "title": "Pacchetti iniziali",
+    "create": "Crea pacchetto iniziale",
+    "createFailed": "Impossibile creare il pacchetto iniziale",
+    "signInRequired": "Accedi per usare i pacchetti iniziali",
+    "signInRequiredDesc": "Un pacchetto iniziale è un insieme di account che consigli di seguire insieme.",
+    "descriptionPlaceholder": "Di cosa tratta questo pacchetto iniziale?",
     "searchUsersPlaceholder": "Cerca utenti...",
     "addTo": {
-      "menuItem": "Aggiungi/rimuovi dagli starter pack",
-      "title": "Aggiungi {{user}} a uno starter pack",
+      "menuItem": "Aggiungi/rimuovi dai pacchetti iniziali",
+      "title": "Aggiungi {{user}} a un pacchetto iniziale",
       "thisUser": "questo utente",
-      "untitled": "Starter pack senza titolo",
+      "untitled": "Pacchetto iniziale senza titolo",
       "added": "Aggiunto a {{pack}}",
       "removed": "Rimosso da {{pack}}",
-      "empty": "Non hai ancora starter pack",
-      "newPack": "Nuovo starter pack",
-      "loadError": "Impossibile caricare i tuoi starter pack",
+      "empty": "Non hai ancora pacchetti iniziali",
+      "newPack": "Nuovo pacchetto iniziale",
+      "loadError": "Impossibile caricare i tuoi pacchetti iniziali",
       "toggleFailed": "Qualcosa è andato storto"
     },
     "form": {
@@ -2519,40 +2519,40 @@
       "addAccountsCount": "Aggiungi account ({{added}}/{{max}})"
     },
     "edit": {
-      "title": "Modifica starter pack",
-      "loadError": "Impossibile caricare questo starter pack",
-      "notOwner": "Puoi modificare solo i tuoi starter pack",
-      "limit": "Uno starter pack può contenere fino a {{max}} account",
-      "updated": "Starter pack aggiornato",
-      "updateFailed": "Impossibile aggiornare lo starter pack",
-      "deleteTitle": "Eliminare lo starter pack?",
+      "title": "Modifica pacchetto iniziale",
+      "loadError": "Impossibile caricare questo pacchetto iniziale",
+      "notOwner": "Puoi modificare solo i tuoi pacchetti iniziali",
+      "limit": "Un pacchetto iniziale può contenere fino a {{max}} account",
+      "updated": "Pacchetto iniziale aggiornato",
+      "updateFailed": "Impossibile aggiornare il pacchetto iniziale",
+      "deleteTitle": "Eliminare il pacchetto iniziale?",
       "deleteMessage": "Il pack verrà rimosso definitivamente. L'azione non può essere annullata.",
-      "deleteFailed": "Impossibile eliminare lo starter pack",
+      "deleteFailed": "Impossibile eliminare il pacchetto iniziale",
       "added": "Aggiunto",
       "memberAdded": "{{name}} aggiunto",
       "addMember": "Aggiungi {{name}}",
       "alreadyAdded": "{{name}} è già stato aggiunto",
       "removeMember": "Rimuovi {{name}}",
-      "descriptionPlaceholder": "Di cosa parla questo starter pack?",
-      "full": "Questo starter pack è pieno. Rimuovi un account per aggiungerne un altro.",
+      "descriptionPlaceholder": "Di cosa parla questo pacchetto iniziale?",
+      "full": "Questo pacchetto iniziale è pieno. Rimuovi un account per aggiungerne un altro.",
       "membersCount": "Membri ({{count}})",
-      "emptyMembers": "Cerca qui sopra per aggiungere persone a questo starter pack",
-      "delete": "Elimina starter pack"
+      "emptyMembers": "Cerca qui sopra per aggiungere persone a questo pacchetto iniziale",
+      "delete": "Elimina pacchetto iniziale"
     },
     "detail": {
-      "title": "Starter pack",
+      "title": "Pacchetto iniziale",
       "accounts": "Account in questo pack",
-      "loadError": "Impossibile caricare lo starter pack",
+      "loadError": "Impossibile caricare il pacchetto iniziale",
       "joined_one": "{{count}} iscritto",
       "joined_many": "{{count}} di iscritti",
       "joined_other": "{{count}} iscritti"
     },
     "new": "Nuovo",
-    "emptyDescription": "Crea uno starter pack per aiutare gli altri a scoprire account interessanti",
-    "emptyExplore": "Crea per primo uno starter pack e aiuta gli altri a scoprire account interessanti",
+    "emptyDescription": "Crea un pacchetto iniziale per aiutare gli altri a scoprire account interessanti",
+    "emptyExplore": "Crea per primo un pacchetto iniziale e aiuta gli altri a scoprire account interessanti",
     "card": {
-      "byYou": "Starter pack creato da te",
-      "by": "Starter pack di @{{user}}"
+      "byYou": "Pacchetto iniziale creato da te",
+      "by": "Pacchetto iniziale di @{{user}}"
     },
     "accountCount_one": "{{count}} account",
     "accountCount_many": "{{count}} di account",
@@ -2822,7 +2822,7 @@
         "subscribeError": "Impossibile iscriversi a questo feed"
       },
       "starterPacks": {
-        "title": "Starter pack per te",
+        "title": "Pacchetti iniziali per te",
         "dismiss": "Ignora {{name}}",
         "followAll": "Segui tutti",
         "followingAll": "Segui già tutti"
@@ -3624,7 +3624,7 @@
       "hashtags": "Hashtag",
       "lists": "Liste",
       "saved": "Salvati",
-      "starterPacks": "Starter pack",
+      "starterPacks": "Pacchetti iniziali",
       "videos": "Video"
     },
     "sections": {
@@ -3634,7 +3634,7 @@
       "hashtags": "Hashtag",
       "lists": "Liste",
       "saved": "Salvati",
-      "starterPacks": "Starter pack",
+      "starterPacks": "Pacchetti iniziali",
       "videos": "Video"
     },
     "external": {
@@ -4287,7 +4287,7 @@
     "tabs": {
       "all": "Tutti",
       "media": "Media",
-      "starterPacks": "Starter pack"
+      "starterPacks": "Pacchetti iniziali"
     },
     "trending": {
       "title": "Di tendenza ora",
@@ -4345,13 +4345,13 @@
     },
     "people": {
       "title": "Trova persone da seguire",
-      "description": "Segui uno starter pack con un tocco, o scegli le persone una per una.",
-      "packsTitle": "Starter pack",
+      "description": "Segui un pacchetto iniziale con un tocco, o scegli le persone una per una.",
+      "packsTitle": "Pacchetti iniziali",
       "suggestionsTitle": "Persone che potrebbero piacerti",
       "packsDescription": "Segui un intero gruppo in una volta.",
       "suggestionsDescription": "Account scelti in base ai tuoi interessi.",
-      "loadError": "Impossibile caricare i pacchetti di partenza.",
-      "signInToFollow": "Accedi per seguire un pacchetto di partenza.",
+      "loadError": "Impossibile caricare i pacchetti iniziali.",
+      "signInToFollow": "Accedi per seguire un pacchetto iniziale.",
       "followAll": "Segui tutti",
       "followingAll": "Segui tutti",
       "followNamed": "Segui {{name}}",
