@@ -630,7 +630,7 @@ bloom dev web        # la web en local, recompila al guardar; habla con api.ment
 - **Sin compilar nada:**
   - la web está en https://mention.org;
   - el resumen de cada deploy (Actions → «Deploy Web (Bloom)») dice qué commit de cada repo se usó.
-- **Ramas:** Mention trabaja solo en `main` (por la cola: `scripts/ship.sh`).
+- **Ramas:** Mention trabaja solo en `main` (por la cola: `bun run ship`).
 
 ## Estado de CI (2026-12-10)
 
