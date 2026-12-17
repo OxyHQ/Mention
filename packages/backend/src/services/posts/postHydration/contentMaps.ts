@@ -305,7 +305,7 @@ export function buildResolvedVariantMap(
 export async function buildClarityDocumentMap(
   nodes: HydratedGraphNode[],
   resolvedMap: Map<string, ResolvedVariant>,
-  visibleRootsOnly = false,
+  surface: 'background' | 'feed' | 'visibleRoots' = 'background',
 ): Promise<ClarityDocumentMap> {
   const result: ClarityDocumentMap = { documents: new Map(), pending: new Set() };
 
@@ -319,7 +319,7 @@ export async function buildClarityDocumentMap(
   }
 
   for (const { post, depth } of nodes) {
-    if (visibleRootsOnly && depth !== 0) continue;
+    if (surface === 'visibleRoots' && depth !== 0) continue;
     const postId = resolveId(post);
     if (!postId) continue;
 
@@ -339,7 +339,9 @@ export async function buildClarityDocumentMap(
 
   if (uniqueUrls.size === 0) return result;
 
-  const resolved = await resolveClarityDocuments([...uniqueUrls], { visible: visibleRootsOnly });
+  const resolved = await resolveClarityDocuments([...uniqueUrls], {
+    visible: surface !== 'background',
+  });
 
   // The card a federated post ARRIVED with (FEP-8967) stands in for a link
   // Clarity has no document for — pending, or given up on — so the reader sees

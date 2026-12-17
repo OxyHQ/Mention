@@ -4,6 +4,11 @@ import type {
   HydratedPostSummary,
   SlicedFeedResponse,
 } from '@mention/shared-types';
+import {
+  cachedClarityDocuments,
+  postPreviewableUrls,
+  quotedPostUrlMatcher,
+} from '../../utils/clarityDocuments';
 import { showsSensitivePost } from '../../mtn/feed/feedSafety';
 import { loadPostRecords } from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
@@ -47,7 +52,7 @@ export async function revalidateAnonymousFeed<T extends FeedResponse | SlicedFee
   country?: string | null,
 ): Promise<T> {
   const { page } = snapshot;
-  const topLevel = topLevelPosts(page);
+  const topLevel = pageRoots(page);
   if (topLevel.length === 0) return page;
   const rendered = renderedSummaries(topLevel);
   const graphIds = [
@@ -68,16 +73,21 @@ export async function revalidateAnonymousFeed<T extends FeedResponse | SlicedFee
     (await whyStale(snapshot, graphIds, records)) ?? (restricted.size > 0 ? 'geo' : null);
   if (!stale) {
     // A Boost bought or spent since the page was kept changes what it must show.
-    await Promise.all([hydratePostMedia(rendered, ANONYMOUS), discloseBoosts(rendered)]);
+    await Promise.all([
+      hydratePostMedia(rendered, ANONYMOUS),
+      discloseBoosts(rendered),
+      snapshot.unratedMaterialAllowed && refreshPendingCards(rendered),
+    ]);
     return page;
   }
   // Expected after an edit, a delete or a revocation. If it is most hits, the
   // reason says which check keeps failing (no identifiers are logged).
   logger.info('Anonymous feed cache hit re-hydrated', { reason: stale, posts: graphIds.length });
   const byId = new Map(records.map((record) => [record.id, record]));
+  const uniqueIds = [...new Set(topLevel.map((post) => post.id))];
   return rehydrate(
     page,
-    topLevel.flatMap((post) => byId.get(post.id) ?? []),
+    uniqueIds.flatMap((id) => byId.get(id) ?? []),
     requestLanguages,
     country,
   );
@@ -89,9 +99,7 @@ export async function revalidateAnonymousFeed<T extends FeedResponse | SlicedFee
  * hand every reader "Unknown user" for the whole TTL, long after Oxy recovered.
  */
 export function hasUnresolvedAuthor(page: FeedResponse | SlicedFeedResponse): boolean {
-  return renderedSummaries(topLevelPosts(page)).some((summary) =>
-    isFallbackUserSummary(summary.user),
-  );
+  return renderedSummaries(pageRoots(page)).some((summary) => isFallbackUserSummary(summary.user));
 }
 
 /** Why the cached rendering cannot be served as is, or `null` when it can. */
@@ -117,21 +125,63 @@ async function whyStale(
   return unrated === snapshot.unratedMaterialAllowed ? null : 'unrated';
 }
 
-/** Every top-level post the page renders, once each. */
-function topLevelPosts(page: FeedResponse | SlicedFeedResponse): HydratedPost[] {
-  const byId = new Map<string, HydratedPost>();
-  for (const post of page.items) byId.set(post.id, post);
+// Redis deserializes items, slices and nested originals as separate objects.
+// Update each copy, preserving the selected language and any per-post card.
+async function refreshPendingCards(rendered: HydratedPostSummary[]): Promise<void> {
+  const pending = new Map<HydratedPostSummary, string[]>();
+  const missing = new Set<string>();
+  for (const post of rendered) {
+    if (!post.documentsPending) continue;
+    const quoted = (post as HydratedPost).quotedPostUrls;
+    const urls = postPreviewableUrls(
+      post.content,
+      post.content.text,
+      quoted && quotedPostUrlMatcher(quoted),
+    );
+    if (!urls.length) continue;
+    pending.set(post, urls);
+    for (const url of urls)
+      if (!post.documents?.some((doc) => doc.requestedUrl === url)) missing.add(url);
+  }
+  if (!missing.size) return;
+  const hits = await cachedClarityDocuments([...missing]);
+  for (const [post, urls] of pending) {
+    const cards = new Map(post.documents?.map((doc) => [doc.requestedUrl, doc]));
+    let complete = true;
+    const documents = [];
+    for (const url of urls) {
+      const current = cards.get(url);
+      const hit = hits.get(url);
+      if (current) documents.push(current);
+      else if (!hit) complete = false;
+      else if (hit !== 'absent') documents.push({ ...hit, requestedUrl: url });
+    }
+    // Preserve legacy cards whose source URL cannot be reconstructed.
+    if (post.documents?.some((doc) => !doc.requestedUrl || !urls.includes(doc.requestedUrl)))
+      continue;
+    post.documents = documents;
+    if (complete) delete post.documentsPending;
+  }
+}
+
+function pageRoots(page: FeedResponse | SlicedFeedResponse): HydratedPost[] {
+  const roots = [...page.items];
   if ('slices' in page)
-    for (const slice of page.slices)
-      for (const item of slice.items) byId.set(item.post.id, item.post);
-  return [...byId.values()];
+    for (const slice of page.slices) for (const item of slice.items) roots.push(item.post);
+  return roots;
 }
 
 /** Every summary object the page renders, nested ones included. */
 function renderedSummaries(posts: readonly HydratedPost[]): HydratedPostSummary[] {
   const seen = new Set<HydratedPostSummary>();
   for (const post of posts) {
-    for (const summary of [post, post.quotedPost, post.originalPost, post.repost?.originalPost])
+    for (const summary of [
+      post,
+      post.quotedPost,
+      post.originalPost,
+      post.repost?.originalPost,
+      post.boost?.originalPost,
+    ])
       if (summary) seen.add(summary);
   }
   return [...seen];

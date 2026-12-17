@@ -132,12 +132,12 @@ describe('PostHydrationService — documents sourced from Clarity', () => {
     service = new PostHydrationService();
   });
 
-  async function hydrate(text?: string) {
+  async function hydrate(text?: string, includeLinkMetadata: true | 'feed' = true) {
     const [hydrated] = await service.hydratePosts([postRow(text)], {
       safetyRequester: { accessToken: 'test-viewer-session' },
       viewerId: undefined,
       maxDepth: 0,
-      includeLinkMetadata: true,
+      includeLinkMetadata,
       includeFullMetadata: false,
     });
     return hydrated;
@@ -191,6 +191,17 @@ describe('PostHydrationService — documents sourced from Clarity', () => {
     expect(resolveDocuments).toHaveBeenCalledTimes(1);
     expect(resolveDocuments).toHaveBeenCalledWith({ includeContent: false, urls: [POST_URL] });
     expect(hydrated.documents).toEqual([{ ...resolved, requestedUrl: POST_URL }]);
+  });
+
+  it('promotes missing cards on the rendered feed without waiting for a crawl', async () => {
+    resolveDocuments.mockResolvedValue({ data: [{ url: POST_URL, status: 'queued' }] });
+    const post = await hydrate(POST_URL, 'feed');
+    expect(resolveDocuments).toHaveBeenCalledExactlyOnceWith({
+      urls: [POST_URL],
+      visible: true,
+      includeContent: false,
+    });
+    expect(post.documentsPending).toBe(true);
   });
 
   it('binds an already indexed alias to the current post source URL without mutating Clarity metadata', async () => {

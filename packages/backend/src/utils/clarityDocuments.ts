@@ -297,6 +297,25 @@ async function resolveBatch(
 }
 
 /**
+ * Overlay completed cards on an already authorized cached page. A cache miss
+ * stays pending. The reader's follow-up handles it, so a hot page never waits
+ * on the crawler or enqueues work on every cache hit.
+ */
+export async function cachedClarityDocuments(
+  urls: readonly string[],
+): Promise<Map<string, CachedCard>> {
+  const unique = [...new Set(urls)];
+  const hits = new Map<string, CachedCard>();
+  if (!unique.length) return hits;
+  const cached = await documentCache.getMany<CachedCard>(unique.map(documentCacheKey));
+  unique.forEach((url, i) => {
+    const card = cached[i];
+    if (card === 'absent' || (card && hasCard(card))) hits.set(url, card);
+  });
+  return hits;
+}
+
+/**
  * Resolve a deduped URL set against Clarity, in calls of at most
  * {@link CLARITY_RESOLVE_BATCH} URLs run side by side. Without the split, a page
  * carrying more than 50 distinct links lost EVERY card on it to one 400.
@@ -327,13 +346,13 @@ export async function resolveClarityDocuments(
   );
   if (unique.length === 0) return { documents, pending };
 
-  const cached = await documentCache.getMany<CachedCard>(unique.map(documentCacheKey));
+  const cached = await cachedClarityDocuments(unique);
   const unresolved: string[] = [];
   // An in-flight background read cannot promote the crawl for a visible card.
   const inflight = options.visible ? visibleReads : resolving;
   const reads = new Map<string, Promise<CardResult>>();
-  unique.forEach((url, index) => {
-    const hit = cached[index];
+  unique.forEach((url) => {
+    const hit = cached.get(url);
     // The composer can ask for a fresh read even during a refusal cooldown.
     const existing = options.waitMs === undefined && inflight.get(url);
     if (hit === 'absent' && options.waitMs === undefined) return;
@@ -341,7 +360,7 @@ export async function resolveClarityDocuments(
     const refresh =
       options.waitMs !== undefined &&
       (document?.status === 'failed' || document?.status === 'removed');
-    if (document && !refresh && hasCard(document)) documents.set(url, document);
+    if (document && !refresh) documents.set(url, document);
     else if (existing) reads.set(url, existing);
     else unresolved.push(url);
   });

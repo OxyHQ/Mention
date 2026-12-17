@@ -636,3 +636,35 @@ it('fills a localized session from two weeks before widening to a month, preserv
   const stateless = await popularSource.gather({ ...ctx, paginationSession: false }, {}, 2);
   expect(stateless.map((row) => row.id)).toEqual([older, twoWeeks]);
 });
+
+it('fills a sparse fortnight with readable zero scores before negative scores, including translations', async () => {
+  const content = { postClassification: { languages: ['ga'] } } as Partial<PostRecordInput>;
+  const recent = await create(3, RECENT, content);
+  const old = new Date(NOW - 11 * 86400000);
+  const translated = await create(0, old, {
+    postClassification: { languages: ['nl'] },
+  } as Partial<PostRecordInput>);
+  await db
+    .update(posts)
+    .set({ translatedLanguages: ['ga'] })
+    .where(inArray(posts.id, [translated]));
+  const zero = await create(0, OLDER, content);
+  const seen = await create(0, RECENT, content);
+  const hidden = await create(0, RECENT, content);
+  await db
+    .update(posts)
+    .set({ classificationSensitive: true })
+    .where(inArray(posts.id, [hidden]));
+  const negative = await create(-1, RECENT, content);
+  await create(-2, old, content);
+  await create(300, new Date(NOW - 16 * 86400000), content);
+  const ctx = {
+    viewerBaseLanguages: ['ga'],
+    rankingAsOf: NOW,
+    paginationSession: true,
+    seenPostIds: [seen],
+  } as FeedEngineContext;
+  const rows = await popularSource.gather(ctx, {}, 4);
+  expect(rows.map((p) => p.id)).toEqual([recent, zero, translated, negative]);
+  expect(rows.map((p) => p.engagementScore)).toEqual([3, 0, 0, -1]);
+});

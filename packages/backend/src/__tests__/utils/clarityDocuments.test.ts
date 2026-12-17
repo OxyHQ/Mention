@@ -32,6 +32,7 @@ vi.mock('../../utils/clarityClient', () => ({
 
 import {
   CLARITY_RESOLVE_BATCH,
+  cachedClarityDocuments,
   previewableUrls,
   clarityHostedDocument,
   resolveClarityDocuments,
@@ -64,6 +65,15 @@ describe('resolveClarityDocuments', () => {
     resolve.mockReset();
     cacheEntries.clear();
     cacheWrite.mockClear();
+  });
+
+  it('reads only finished cards on a feed hit without scheduling more crawls', async () => {
+    const url = 'https://example.org/card';
+    answerEveryUrl();
+    await resolveClarityDocuments([url]);
+    const hits = await cachedClarityDocuments([url, url, 'https://example.org/unknown']);
+    expect([...hits.keys()]).toEqual([url]);
+    expect(resolve).toHaveBeenCalledTimes(1);
   });
 
   it('shares overlapping reads without sharing unrelated results or waits', async () => {

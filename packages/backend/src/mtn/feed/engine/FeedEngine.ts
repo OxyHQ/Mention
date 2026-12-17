@@ -1332,7 +1332,7 @@ export class FeedEngine {
       safetyRequester: ctx.safetyRequester,
       catalogReader: ctx.catalogReader,
       maxDepth: exec.hydrateMaxDepth ?? 0,
-      includeLinkMetadata: true,
+      includeLinkMetadata: 'feed',
       viewerGraph: this.viewerGraphOption(ctx),
       viewerPrivacy: this.viewerPrivacyOption(ctx),
       viewerLanguages: ctx.viewerLanguages,
@@ -1821,7 +1821,7 @@ export class FeedEngine {
       safetyRequester: ctx.safetyRequester,
       catalogReader: ctx.catalogReader,
       maxDepth: exec.hydrateMaxDepth ?? 0,
-      includeLinkMetadata: true,
+      includeLinkMetadata: 'feed',
       viewerGraph: this.viewerGraphOption(ctx),
       viewerPrivacy: this.viewerPrivacyOption(ctx),
       // The viewer's Oxy account locales, resolved ONCE by `loadViewerFeedContext`
@@ -1996,7 +1996,7 @@ export class FeedEngine {
       safetyRequester: ctx.safetyRequester,
       catalogReader: ctx.catalogReader,
       maxDepth: exec.hydrateMaxDepth ?? 0,
-      includeLinkMetadata: true,
+      includeLinkMetadata: 'feed',
       viewerGraph: this.viewerGraphOption(ctx),
       viewerPrivacy: this.viewerPrivacyOption(ctx),
       viewerLanguages: ctx.viewerLanguages,
@@ -2046,7 +2046,7 @@ export class FeedEngine {
       safetyRequester: ctx.safetyRequester,
       catalogReader: ctx.catalogReader,
       maxDepth: exec.hydrateMaxDepth ?? 0,
-      includeLinkMetadata: true,
+      includeLinkMetadata: 'feed',
       viewerGraph: this.viewerGraphOption(ctx),
       viewerPrivacy: this.viewerPrivacyOption(ctx),
       viewerLanguages: ctx.viewerLanguages,
@@ -2286,7 +2286,7 @@ export class FeedEngine {
       safetyRequester: ctx.safetyRequester,
       catalogReader: ctx.catalogReader,
       maxDepth: exec.hydrateMaxDepth ?? 0,
-      includeLinkMetadata: true,
+      includeLinkMetadata: 'feed',
       // Thread the graph `loadViewerFeedContext` already resolved, exactly as the
       // four other hydration sites in this file do. Without it the authenticated
       // never-blank path — a reader deep enough into For You to exhaust the unseen

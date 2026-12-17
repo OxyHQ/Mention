@@ -463,14 +463,15 @@ async function selectBanded(
       return page;
     }
     const start = performance.now();
-    const rows =
+    const localized =
       selection === 'post' &&
       scan.lane === 'popular' &&
       scan.languages &&
       !scan.after &&
-      scan.tiebreak === 'createdAt'
-        ? await localizedPositiveRun(scan)
-        : await sideRunQuery(scan, selectionFields(selection), 'positive', scan.limit);
+      scan.tiebreak === 'createdAt';
+    const rows = localized
+      ? await localizedPositiveRun(scan)
+      : await sideRunQuery(scan, selectionFields(selection), 'positive', scan.limit);
     // Re-evaluate the ordinary path next time if the extra join did not pay
     // for itself, or if this reader's exclusions exhausted the positive run.
     if (
@@ -486,6 +487,10 @@ async function selectBanded(
       // statement cost the video lane's rare pages (Finnish and square) its
       // whole duration again, plus a zero run under a LIMIT the planner could not
       // see (`greatest(0, n - count(...))`), which it planned as a parallel sort.
+      if (localized && shortRankWindow(scan.window)) {
+        const rest = await localizedRemainder(scan, scan.limit - rows.length);
+        return [...rows, ...rest];
+      }
       const rest = await selectRunsTogether(
         { ...scan, limit: scan.limit - rows.length },
         selection,
@@ -607,9 +612,7 @@ function localizedPositiveRun(scan: EngagementRankScan) {
   // lets Postgres choose the recent-roots range instead of walking the
   // all-time rank index. All three keys are non-null. Keep the rank-first
   // order for long or open windows where a full sort is expensive.
-  const { since, until } = scan.window ?? {};
-  const recent = since && until && until.getTime() - since.getTime() <= LOCALIZED_RANK_WINDOW_MS;
-  const order = recent
+  const order = shortRankWindow(scan.window)
     ? [desc(ranks.engagementRank), desc(ranks.createdAt), desc(ranks.postId)]
     : rankOrder();
   const ordered = db
@@ -642,6 +645,49 @@ function localizedPositiveRun(scan: EngagementRankScan) {
     .innerJoinLateral(eligible, sql`true`)
     .orderBy(...order)
     .limit(scan.limit);
+}
+
+function shortRankWindow(window: EngagementRankWindow | undefined): boolean {
+  const { since, until } = window ?? {};
+  return !!since && !!until && until.getTime() - since.getTime() <= LOCALIZED_RANK_WINDOW_MS;
+}
+
+/**
+ * The positive run was exhausted in the same snapshot. A sparse language
+ * may have only a dozen unranked originals in a week. Walking the chrono
+ * index until LIMIT is satisfied can read tens of thousands of unrelated
+ * posts. Keep the order outside the filter (OFFSET 0 prevents flattening)
+ * so Postgres can intersect the language and date indexes. Sort only keys,
+ * including negative scores, then fetch the selected posts once.
+ */
+function localizedRemainder(scan: EngagementRankScan, limit: number) {
+  const db = scan.db ?? getDb();
+  const score = postRankSql();
+  const matching = db
+    .select({ id: posts.id, createdAt: posts.createdAt, score: score.as('rest_score') })
+    .from(posts)
+    .where(
+      and(
+        sql`${score} <= 0`,
+        listedSql(),
+        ...postsPredicates(scan),
+        ...windowSql(posts.createdAt, scan.window),
+      ),
+    )
+    // Drizzle omits a numeric zero. Keep the literal in the generated SQL.
+    .offset(sql`0` as unknown as number)
+    .as('matching');
+  const page = db
+    .select()
+    .from(matching)
+    .orderBy(desc(matching.score), desc(matching.createdAt), desc(matching.id))
+    .limit(limit)
+    .as('rest_page');
+  return db
+    .select({ ...getTableColumns(posts), engagementScore: page.score })
+    .from(page)
+    .innerJoin(posts, eq(posts.id, page.id))
+    .orderBy(desc(page.score), desc(page.createdAt), desc(page.id));
 }
 
 function rankOrder() {
