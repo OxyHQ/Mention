@@ -13,8 +13,10 @@ import Activity
 import AlloChats
 import AppShell
 import Deck
-// The Deck's views load only in Deck mode (and once the page has settled): a page with no Deck never carries them; the state and the sync stay.
+// The Deck's views load only in Deck mode (and once the page has settled): a page with no Deck never carries them; the state stays, and the sync loads
+// once the page is idle (`DeckSyncHost`).
 import lazy { Deck } from "Deck"
+import lazy { DeckSyncHost } from "./DeckSyncHost"
 import Core
 import Feed
 import Home
@@ -608,16 +610,6 @@ public struct MentionShell: View {
     return "anonymous"
   }
 
-  /// The account's copy of the workspace is kept for a signed-in viewer once the session has said who is in front (`useDeckSync`: `isAuthResolved && canUsePrivateApi && user?.id`).
-  func updateSync() {
-    if session.resolving { return }
-    if let id = session.accountId, session.signedIn {
-      DeckSync.shared.start(viewer: "user:\(id)", deck: deck, client: session.client(language: ""))
-    } else {
-      DeckSync.shared.stop()
-    }
-  }
-
   /// The shell, in its two modes by what the window and the switch say, one tree: the group of sidebar, main (620) and context (350) with the document scrolling, or (Deck mode,
   /// from `lg`) the sidebar and the Deck, whose first panel is the same `main`.
   var body: some View {
@@ -706,10 +698,8 @@ public struct MentionShell: View {
     .onChange(of: viewer()) { _, now in
       if shell.activate(now) { deck.use("mention.deck.\(now)") }
     }
-    // The workspace in the account (`useDeckSync`): mounted once in the shell, so the settings sync also while Deck is closed. Every save of the Deck tells the sync; a signed-in viewer's
-    // account is read and kept, nobody's otherwise. The sync switch and the home screen are the workspace's own fields.
-    .task { deck.onSave = { _ in DeckSync.shared.changed() } }
-    .task(id: "\(viewer())|\(session.signedIn)|\(session.resolving)") { updateSync() }
-    .onChange(of: "\(shell.syncEnabled)|\(shell.homeScreen)") { before, now in DeckSync.shared.changed() }
+    // The workspace in the account (`useDeckSync`), kept by a host that draws nothing and loads once the page is idle (`DeckSyncHost`), so the settings
+    // sync also while Deck is closed and the sync never loads with the first page.
+    .overlay(Deferred { DeckSyncHost(deck: deck, viewer: viewer()) }, .bottom)
   }
 }
