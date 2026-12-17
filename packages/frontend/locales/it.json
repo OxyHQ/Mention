@@ -884,7 +884,7 @@
       "quote": "ha citato il tuo post",
       "follow": "ha iniziato a seguirti",
       "post": "ha pubblicato un nuovo aggiornamento",
-      "poke": "ti ha fatto un poke",
+      "poke": "ti ha dato un tocco",
       "default": "ha interagito con i tuoi contenuti",
       "privateMention": "ti ha inviato una menzione privata",
       "chatRequest": "ti ha inviato un messaggio",
@@ -923,8 +923,8 @@
         "title": "Ancora nessuna menzione"
       },
       "pokes": {
-        "subtitle": "Quando qualcuno ti farà un poke, comparirà qui. Fai un poke ai tuoi follower per iniziare!",
-        "title": "Ancora nessun poke"
+        "subtitle": "Quando qualcuno ti darà un tocco, comparirà qui. Dai un tocco ai tuoi follower per iniziare!",
+        "title": "Ancora nessun tocco"
       },
       "posts": {
         "subtitle": "Quando le persone che segui pubblicheranno qualcosa di nuovo, comparirà qui.",
@@ -1306,8 +1306,8 @@
     "aboutMention": {
       "legal": "Informazioni legali",
       "version": "Versione {{version}}",
-      "build": "Build",
-      "buildVersion": "Informazioni di build non disponibili",
+      "build": "Compilazione",
+      "buildVersion": "Informazioni di compilazione non disponibili",
       "platform": "Piattaforma",
       "oxySDK": "SDK Oxy",
       "apiUrl": "URL API",
@@ -1656,7 +1656,7 @@
       "autoplayWifi": "Solo con Wi-Fi",
       "autoplayNever": "Mai"
     },
-    "debug": "Debug",
+    "debug": "Diagnostica",
     "interests": {
       "signInRequired": "Accedi per scegliere i tuoi interessi",
       "signInRequiredDesc": "Scegli gli argomenti per adattare il tuo feed.",
@@ -2942,7 +2942,7 @@
   },
   "notifications": {
     "tabs": {
-      "pokes": "Poke",
+      "pokes": "Tocchi",
       "all": "Tutto",
       "mentions": "Menzioni",
       "follows": "Follower",
@@ -2954,35 +2954,35 @@
   "poke": {
     "action": "Dai un colpetto",
     "undoAction": "Annulla il colpetto",
-    "error": "Impossibile inviare il poke",
-    "undoError": "Impossibile annullare il poke",
-    "sent": "Poke inviato!",
-    "undone": "Poke annullato"
+    "error": "Impossibile inviare il tocco",
+    "undoError": "Impossibile annullare il tocco",
+    "sent": "Tocco inviato!",
+    "undone": "Tocco annullato"
   },
   "pokes": {
-    "count": "poke",
+    "count": "tocchi",
     "empty": {
-      "subtitle": "Quando qualcuno ti farà un poke, comparirà qui. Fai un poke ai tuoi follower per iniziare!",
-      "title": "Ancora nessun poke"
+      "subtitle": "Quando qualcuno ti darà un tocco, comparirà qui. Dai un tocco ai tuoi follower per iniziare!",
+      "title": "Ancora nessun tocco"
     },
     "error": {
-      "load": "Impossibile caricare i poke",
-      "message": "Impossibile recuperare i tuoi poke. Riprova."
+      "load": "Impossibile caricare i tocchi",
+      "message": "Impossibile recuperare i tuoi tocchi. Riprova."
     },
     "peopleToFollow": "Persone che potresti conoscere",
-    "receivedTitle": "Follower che ti hanno fatto un poke",
+    "receivedTitle": "Follower che ti hanno dato un tocco",
     "seeAll": "Vedi tutti",
-    "seeAllPokes": "Ricambia il poke e scopri persone",
-    "seeAllPokesSubtitle": "Profili suggeriti, cronologia dei poke e altro",
-    "sentTitle": "Follower a cui hai fatto un poke",
+    "seeAllPokes": "Ricambia il tocco e scopri persone",
+    "seeAllPokesSubtitle": "Profili suggeriti, cronologia dei tocchi e altro",
+    "sentTitle": "Follower a cui hai dato un tocco",
     "seo": {
-      "description": "Scopri chi ti ha fatto un poke e ricambia",
-      "title": "Poke"
+      "description": "Scopri chi ti ha dato un tocco e ricambia",
+      "title": "Tocchi"
     },
     "showLess": "Mostra meno",
-    "signIn": "Accedi per vedere i tuoi poke",
+    "signIn": "Accedi per vedere i tuoi tocchi",
     "suggestedTitle": "Suggeriti",
-    "title": "Poke"
+    "title": "Tocchi"
   },
   "postActions": {
     "title": "Opzioni del post",
@@ -3245,7 +3245,7 @@
     "signInRequiredDesc": "Una community è un forum: le persone si uniscono e ci pubblicano, e tu la moderi.",
     "createTitle": "Crea una community",
     "createSubtitle": "Chiunque può unirsi e pubblicarci, qui e dal fediverso. Tu e i moderatori che inviti la mantenete in tema.",
-    "handleLabel": "Handle della community",
+    "handleLabel": "Identificativo della community",
     "titleLabel": "Nome della community",
     "create": "Crea community",
     "yours": "Community che moderi",
@@ -4916,7 +4916,7 @@
       "volume": "Volume",
       "exitFullscreen": "Esci da schermo intero",
       "pictureInPicture": "Immagine nell'immagine",
-      "exitPictureInPicture": "Esci da picture in picture",
+      "exitPictureInPicture": "Esci dall'immagine nell'immagine",
       "playbackSpeed": "Velocità di riproduzione",
       "settings": "Impostazioni",
       "captions": "Sottotitoli",

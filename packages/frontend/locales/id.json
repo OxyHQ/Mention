@@ -1285,8 +1285,8 @@
     "aboutMention": {
       "legal": "Informasi Hukum",
       "version": "Versi {{version}}",
-      "build": "Build",
-      "buildVersion": "Info build tidak tersedia",
+      "build": "Kompilasi",
+      "buildVersion": "Info kompilasi tidak tersedia",
       "platform": "Platform",
       "oxySDK": "Oxy SDK",
       "apiUrl": "URL API",
@@ -1635,7 +1635,7 @@
       "autoplayWifi": "Hanya di Wi-Fi",
       "autoplayNever": "Tidak pernah"
     },
-    "debug": "Debug",
+    "debug": "Pengawakutuan",
     "interests": {
       "signInRequired": "Masuk untuk memilih minatmu",
       "signInRequiredDesc": "Pilih topik agar kami bisa menyesuaikan feed-mu.",
@@ -3209,7 +3209,7 @@
     "signInRequiredDesc": "Komunitas adalah forum: orang bergabung dan memposting di dalamnya, dan kamu memoderasinya.",
     "createTitle": "Buat komunitas",
     "createSubtitle": "Siapa pun bisa bergabung dan memposting di sini maupun dari fediverse. Kamu dan moderator yang kamu undang menjaga topiknya.",
-    "handleLabel": "Handle komunitas",
+    "handleLabel": "Handel komunitas",
     "titleLabel": "Nama komunitas",
     "create": "Buat komunitas",
     "yours": "Komunitas yang kamu moderasi",
@@ -4298,8 +4298,8 @@
     },
     "people": {
       "title": "Temukan orang untuk diikuti",
-      "description": "Ikuti starter pack dengan satu ketukan, atau pilih orang satu per satu.",
-      "packsTitle": "Starter pack",
+      "description": "Ikuti paket awal dengan satu ketukan, atau pilih orang satu per satu.",
+      "packsTitle": "Paket awal",
       "suggestionsTitle": "Orang yang mungkin kamu sukai",
       "packsDescription": "Ikuti satu kelompok sekaligus.",
       "suggestionsDescription": "Akun yang dipilih sesuai minatmu.",
@@ -4863,7 +4863,7 @@
       "volume": "Volume",
       "exitFullscreen": "Keluar dari layar penuh",
       "pictureInPicture": "Gambar dalam gambar",
-      "exitPictureInPicture": "Keluar dari picture-in-picture",
+      "exitPictureInPicture": "Keluar dari gambar dalam gambar",
       "playbackSpeed": "Kecepatan pemutaran",
       "settings": "Setelan",
       "captions": "Teks",
@@ -5175,7 +5175,7 @@
       "account": "Akun",
       "playback": "Pemutaran",
       "signOutBody": "Akunmu tetap seperti semula; kamu bisa masuk lagi kapan saja.",
-      "screensaver": "Screensaver",
+      "screensaver": "Penghemat layar",
       "screensaverBody": "Setelah beberapa menit tanpa ada yang memakai remote, Mention menampilkan foto dari orang yang kamu ikuti dan dari seluruh Mention."
     },
     "exploreMore": "Jelajahi lainnya",

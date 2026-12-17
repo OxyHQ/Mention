@@ -1306,8 +1306,8 @@
     "aboutMention": {
       "legal": "Informations légales",
       "version": "Version {{version}}",
-      "build": "Build",
-      "buildVersion": "Infos de build indisponibles",
+      "build": "Compilation",
+      "buildVersion": "Infos de compilation indisponibles",
       "platform": "Plateforme",
       "oxySDK": "Oxy SDK",
       "apiUrl": "URL de l'API",
@@ -4345,7 +4345,7 @@
     },
     "people": {
       "title": "Trouvez des personnes à suivre",
-      "description": "Suivez un starter pack en un geste, ou choisissez les personnes une par une.",
+      "description": "Suivez un pack de démarrage en un geste, ou choisissez les personnes une par une.",
       "packsTitle": "Packs de démarrage",
       "suggestionsTitle": "Des personnes qui pourraient vous plaire",
       "packsDescription": "Suivez un groupe entier d'un coup.",
@@ -4916,7 +4916,7 @@
       "volume": "Volume",
       "exitFullscreen": "Quitter le plein écran",
       "pictureInPicture": "Image dans l'image",
-      "exitPictureInPicture": "Quitter le picture-in-picture",
+      "exitPictureInPicture": "Quitter l'image dans l'image",
       "playbackSpeed": "Vitesse de lecture",
       "settings": "Paramètres",
       "captions": "Sous-titres",
