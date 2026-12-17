@@ -81,6 +81,7 @@ import {
 import { type AnyPgColumn, unionAll } from 'drizzle-orm/pg-core';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { engagementRankSql, postEngagementRanks, posts } from '../schema/posts';
+import { LOCALIZED_RANK_WINDOW_MS } from '../../utils/feedUtils';
 import { readableInLanguagesSql } from '../../mtn/feed/feedLanguage';
 
 /** The callers of the engagement scan; the switch is per lane. */
@@ -602,6 +603,31 @@ function sideCallerPredicate(scan: EngagementRankScan): SQL {
 function localizedPositiveRun(scan: EngagementRankScan) {
   const ranks = postEngagementRanks;
   const db = scan.db ?? getDb();
+  // Sort just the index keys for a short window. DESC (nulls first)
+  // lets Postgres choose the recent-roots range instead of walking the
+  // all-time rank index. All three keys are non-null. Keep the rank-first
+  // order for long or open windows where a full sort is expensive.
+  const { since, until } = scan.window ?? {};
+  const recent = since && until && until.getTime() - since.getTime() <= LOCALIZED_RANK_WINDOW_MS;
+  const order = recent
+    ? [desc(ranks.engagementRank), desc(ranks.createdAt), desc(ranks.postId)]
+    : rankOrder();
+  const ordered = db
+    .select({
+      postId: ranks.postId,
+      engagementRank: ranks.engagementRank,
+      createdAt: ranks.createdAt,
+    })
+    .from(ranks)
+    .where(
+      and(
+        gt(ranks.engagementRank, 0),
+        ...windowSql(ranks.createdAt, scan.window),
+        ...sidePrefilters(scan),
+      ),
+    )
+    .orderBy(...order)
+    .as(getTableName(ranks));
   const eligible = db
     .select()
     .from(posts)
@@ -612,16 +638,9 @@ function localizedPositiveRun(scan: EngagementRankScan) {
   // which is absent from the general covering index.
   return db
     .select({ ...getTableColumns(posts), engagementScore: postRankSql() })
-    .from(ranks)
+    .from(ordered)
     .innerJoinLateral(eligible, sql`true`)
-    .where(
-      and(
-        gt(ranks.engagementRank, 0),
-        ...windowSql(ranks.createdAt, scan.window),
-        ...sidePrefilters(scan),
-      ),
-    )
-    .orderBy(...rankOrder())
+    .orderBy(...order)
     .limit(scan.limit);
 }
 

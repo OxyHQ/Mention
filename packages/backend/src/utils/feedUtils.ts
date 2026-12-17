@@ -29,12 +29,21 @@ export const FEED_RECENCY_WINDOWS_MS: readonly number[] = [
   30 * 24 * 60 * 60 * 1000, // 30 days
 ];
 
+// A sparse language can run out of recent roots on the first refill.
+// Give the date-first rank index another week before trying a full month.
+export const LOCALIZED_RANK_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+export const LOCALIZED_RECENCY_WINDOWS_MS = [
+  FEED_RECENCY_WINDOWS_MS[0],
+  LOCALIZED_RANK_WINDOW_MS,
+  ...FEED_RECENCY_WINDOWS_MS.slice(1),
+];
+
 /**
  * Run an engagement/popular query under progressively wider recency windows,
  * returning the first window whose result fills the requested page. The cutoff
  * is computed per-call (never at module scope) and passed to `runWithCutoff`;
  * the final pass receives `undefined` (no time bound) as the never-blank
- * fallback, so the result is at most `FEED_RECENCY_WINDOWS_MS.length + 1`
+ * fallback, so the result is at most `windows.length + 1`
  * queries and is only more than one when the narrower windows underfill.
  *
  * @param desiredCount minimum rows for a window to be accepted (typically the
@@ -49,8 +58,9 @@ export async function fetchWithRecencyFallback<T>(
   desiredCount: number,
   runWithCutoff: (cutoff: Date | undefined) => Promise<T[]>,
   anchorMs: number = Date.now(),
+  windows: readonly number[] = FEED_RECENCY_WINDOWS_MS,
 ): Promise<T[]> {
-  for (const windowMs of FEED_RECENCY_WINDOWS_MS) {
+  for (const windowMs of windows) {
     const result = await runWithCutoff(new Date(anchorMs - windowMs));
     if (result.length >= desiredCount) {
       return result;

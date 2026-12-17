@@ -617,3 +617,22 @@ it('reads past ineligible localized leaders and merges the positive and zero run
     expect(rows.map((p) => p.engagementScore)).toEqual([30, 30, 30, 0, 0, 0].slice(0, limit));
   }
 });
+
+it('fills a localized session from two weeks before widening to a month, preserving older leaders', async () => {
+  const language = 'is';
+  const content = { postClassification: { languages: [language] } } as Partial<PostRecordInput>;
+  const fresh = await create(3, RECENT, content);
+  const twoWeeks = await create(4, new Date(NOW - 14 * 86400000), content);
+  const older = await create(500, new Date(NOW - 20 * 86400000), content);
+  const ctx = {
+    viewerBaseLanguages: [language],
+    rankingAsOf: NOW,
+    paginationSession: true,
+  } as FeedEngineContext;
+  const first = await popularSource.gather(ctx, {}, 2);
+  expect(first.map((row) => row.id)).toEqual([twoWeeks, fresh]);
+  const next = await popularSource.gather({ ...ctx, seenPostIds: [twoWeeks, fresh] }, {}, 2);
+  expect(next.map((row) => row.id)).toEqual([older]);
+  const stateless = await popularSource.gather({ ...ctx, paginationSession: false }, {}, 2);
+  expect(stateless.map((row) => row.id)).toEqual([older, twoWeeks]);
+});
