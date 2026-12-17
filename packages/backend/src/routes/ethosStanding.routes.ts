@@ -22,11 +22,14 @@ router.get('/standing', async (req: AuthRequest, res: Response) => {
   if (!ethosBinds(standing)) {
     return res.json({ scoringEnabled: false, canPost: true, features: featureNotices(standing) });
   }
-  const appealUrl = standing.canPost ? null : appealUrlOf(standing);
+  const features = featureNotices(standing);
+  // The appeal goes with every refusal the app can explain: posting closed, or an extra locked.
+  const restricted = !standing.canPost || features.some((notice) => notice.state === 'locked');
+  const appealUrl = restricted ? appealUrlOf(standing) : null;
   return res.json({
     scoringEnabled: true,
     canPost: standing.canPost,
-    features: featureNotices(standing),
+    features,
     ...(appealUrl ? { appealUrl } : {}),
   });
 });

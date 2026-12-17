@@ -1,0 +1,35 @@
+// What Ethos by Oxy does not let an account do on Mention, as the server says it, in one shape for every screen that has to explain it.
+//
+// Mention's server refuses with a stable code (`ETHOS_POSTING_RESTRICTED`, `ETHOS_FEATURE_LOCKED`, `services/ethos/gates.ts`) and the
+// signed-in standing (`GET /ethos/standing`) lists the extras that are locked. Both are read here into an `EthosRestriction`, which
+// `EthosNotice` and `presentEthosRestriction` turn into words and the appeal. This file knows nothing of any screen: the composer, the
+// first-message path and the create-community form all read it, so no screen keeps a copy of the server's vocabulary.
+
+
+/// An extra whose minimum Ethos is a dynamic threshold (`ETHOS_FEATURES`, `services/ethos/standing.ts`).
+public enum EthosFeature: String, Equatable {
+  /// Links in a post.
+  case links
+  /// A first message to someone who does not follow the sender and is not followed by them.
+  case dmStrangers
+  /// Creating a community.
+  case createCommunity
+}
+
+/// Something an account may not do now: the extra it needs more Ethos for, or none for posting itself (an Ethos below zero).
+public struct EthosRestriction: Equatable {
+  /// The locked extra; none when posting itself is closed.
+  public var feature: EthosFeature? = none
+  /// The minimum Ethos now, when the server said.
+  public var requiredEthos: Int? = none
+  /// The raised minimum waiting out its notice, and the day it starts (ISO 8601), when the server said.
+  public var pendingEthos: Int? = none
+  public var pendingFrom: String? = none
+  /// Where the account appeals, as the server gave it.
+  public var appealUrl: String? = none
+}
+
+/// The code of a refusal to post (an Ethos below zero).
+public let ETHOS_POSTING_RESTRICTED = "ETHOS_POSTING_RESTRICTED"
+/// The code of a refusal of an extra (the Ethos is below its minimum).
+public let ETHOS_FEATURE_LOCKED = "ETHOS_FEATURE_LOCKED"

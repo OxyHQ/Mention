@@ -728,10 +728,27 @@
     "pending": {
       "sending": "Publicando…",
       "failed": "No se envió tu publicación."
-    },
-    "ethos": {
-      "closedTitle": "No puedes publicar ahora mismo",
-      "closedDesc": "Tu Ethos está por debajo de cero, así que publicar está cerrado por ahora. Si crees que es un error, puedes apelar.",
+    }
+  },
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "No puedes publicar ahora mismo",
+        "links": "Los enlaces están bloqueados por ahora",
+        "dmStrangers": "Las conversaciones nuevas están bloqueadas por ahora",
+        "createCommunity": "Crear comunidades está bloqueado por ahora"
+      },
+      "reason": {
+        "posting": "Tu Ethos de Oxy está por debajo de cero, así que publicar está cerrado por ahora.",
+        "links": "Añadir enlaces a una publicación requiere al menos {minimum} en Ethos de Oxy, y tu puntuación es inferior. Las publicaciones sin enlaces siguen funcionando.",
+        "linksNoMinimum": "Añadir enlaces a una publicación requiere una puntuación mínima en Ethos de Oxy, y la tuya es inferior. Las publicaciones sin enlaces siguen funcionando.",
+        "dmStrangers": "Iniciar una conversación con alguien a quien no conoces requiere al menos {minimum} en Ethos de Oxy, y tu puntuación es inferior, así que no se le avisó de tu mensaje. Las personas que te siguen, o a las que sigues, no se ven afectadas.",
+        "dmStrangersNoMinimum": "Iniciar una conversación con alguien a quien no conoces requiere una puntuación mínima en Ethos de Oxy, y la tuya es inferior, así que no se le avisó de tu mensaje. Las personas que te siguen, o a las que sigues, no se ven afectadas.",
+        "createCommunity": "Crear una comunidad requiere al menos {minimum} en Ethos de Oxy, y tu puntuación es inferior.",
+        "createCommunityNoMinimum": "Crear una comunidad requiere una puntuación mínima en Ethos de Oxy, y la tuya es inferior."
+      },
+      "pending": "El mínimo subirá a {minimum} el {date}.",
+      "appealHint": "Si crees que es un error, puedes apelar.",
       "appeal": "Apelar"
     }
   },

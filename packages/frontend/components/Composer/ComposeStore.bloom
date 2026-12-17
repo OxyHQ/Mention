@@ -3,6 +3,7 @@
 // composer screen; the boxes, the settings and what publishing sends are `ComposeDraft`'s pure values.
 
 import Core
+import Ethos
 import Post
 import Profile
 import Session
@@ -939,7 +940,16 @@ public final class ComposeStore {
         let local = pending.add(
           copy,
           parentId: context.replyId,
-          send: { try await composeSend(client, sending, copy) },
+          // A post the server refuses for the author's Ethos (a link below its minimum, posting closed) is told by its notice, with the appeal,
+          // here and again on every retry; the post stays drawn failed, as for any other refusal.
+          send: {
+            do {
+              return try await composeSend(client, sending, copy)
+            } catch {
+              let _ = showEthosRefusal(failure: HTTPError.cast(error))
+              throw error
+            }
+          },
           onSent: { _ in if let id = spent { ComposeDraftShelf.shared.delete(viewer, id) } },
         )
         handedOff = fingerprint
@@ -971,6 +981,8 @@ public final class ComposeStore {
       discardDraft(viewer)
       return true
     } catch let failure as HTTPError {
+      // The server refused for the author's Ethos (a link below its minimum, or posting closed): the notice says why and offers the appeal.
+      if showEthosRefusal(failure: failure) { return false }
       let answer = try? JSON.parse(failure.body)
       let code = answer?["code"]?.string ?? answer?["error"]?["code"]?.string ?? ""
       let detail = answer?["message"]?.string ?? answer?["error"]?["message"]?.string ?? ""

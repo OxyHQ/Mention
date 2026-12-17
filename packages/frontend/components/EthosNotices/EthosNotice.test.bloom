@@ -1,0 +1,55 @@
+// The notice's words: why, what is coming and the appeal, for each thing Ethos can close, from what the server gave and nothing more.
+
+import Ethos
+import EthosNotices
+
+let APPEAL = "https://mention.org/moderation/appeals"
+
+func noticeCopy(_ restriction: EthosRestriction) -> EthosNoticeCopy {
+  ethosNoticeCopy(restriction, locale: "en-US", timeZone: "UTC")
+}
+
+test("posting closed says the Ethos is below zero and offers the appeal") {
+  let copy = noticeCopy(EthosRestriction(appealUrl: APPEAL))
+  #expect(copy.title == "You can't post right now")
+  #expect(copy.paragraphs == ["Your Ethos by Oxy is below zero, so posting is closed for now.", "If you think this is a mistake, you can appeal."])
+}
+
+test("a locked extra names the minimum, the day a raised one starts and the appeal") {
+  let copy = noticeCopy(EthosRestriction(feature: EthosFeature.links, requiredEthos: 3, pendingEthos: 6, pendingFrom: "2026-12-21T03:00:00.000Z", appealUrl: APPEAL))
+  #expect(copy.title == "Links are locked for now")
+  #expect(copy.paragraphs.count == 3)
+  #expect(copy.paragraphs[0] == "Adding links to a post needs at least 3 in Ethos by Oxy, and yours is lower. Posts without links still work.")
+  #expect(copy.paragraphs[1] == "The minimum goes up to 6 on December 21, 2026.")
+  #expect(copy.paragraphs[2] == "If you think this is a mistake, you can appeal.")
+  #expect(copy.message == copy.paragraphs.joined(separator: "\n\n"))
+}
+
+test("each extra has its own title and reason, with or without a minimum") {
+  let dm = noticeCopy(EthosRestriction(feature: EthosFeature.dmStrangers, requiredEthos: 2))
+  #expect(dm.title == "New conversations are locked for now")
+  #expect(dm.paragraphs[0].contains("at least 2 in Ethos by Oxy"))
+  let community = noticeCopy(EthosRestriction(feature: EthosFeature.createCommunity))
+  #expect(community.title == "Creating communities is locked for now")
+  #expect(community.paragraphs == ["Creating a community needs a minimum score in Ethos by Oxy, and yours is lower."])
+  #expect(noticeCopy(EthosRestriction(feature: EthosFeature.links)).paragraphs[0].contains("a minimum score"))
+}
+
+test("what the server did not say is not said: no raise without a day, no appeal without an address") {
+  let noDay = noticeCopy(EthosRestriction(feature: EthosFeature.links, requiredEthos: 3, pendingEthos: 6))
+  #expect(noDay.paragraphs.count == 1)
+  let badDay = noticeCopy(EthosRestriction(feature: EthosFeature.links, requiredEthos: 3, pendingEthos: 6, pendingFrom: "soon"))
+  #expect(badDay.paragraphs.count == 1)
+  let noRaise = noticeCopy(EthosRestriction(feature: EthosFeature.links, requiredEthos: 3, pendingFrom: "2026-12-21T03:00:00.000Z"))
+  #expect(noRaise.paragraphs.count == 1)
+}
+
+test("the appeal is offered only at a web address, as the server gave it") {
+  #expect(ethosAppealAddress(EthosRestriction(appealUrl: APPEAL)) == APPEAL)
+  #expect(ethosAppealAddress(EthosRestriction(appealUrl: " http://mention.org/appeal ")) == "http://mention.org/appeal")
+  #expect(ethosAppealAddress(EthosRestriction(appealUrl: "javascript:alert(1)")) == none)
+  #expect(ethosAppealAddress(EthosRestriction(appealUrl: "mention://moderation/appeals")) == none)
+  #expect(ethosAppealAddress(EthosRestriction(appealUrl: "")) == none)
+  #expect(ethosAppealAddress(EthosRestriction()) == none)
+  #expect(noticeCopy(EthosRestriction(appealUrl: "javascript:alert(1)")).paragraphs.count == 1)
+}

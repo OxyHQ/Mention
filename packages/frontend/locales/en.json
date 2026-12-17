@@ -721,10 +721,27 @@
     "pending": {
       "sending": "Posting…",
       "failed": "Your post wasn't sent."
-    },
-    "ethos": {
-      "closedTitle": "You can't post right now",
-      "closedDesc": "Your Ethos is below zero, so posting is closed for now. If you think this is a mistake, you can appeal.",
+    }
+  },
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "You can't post right now",
+        "links": "Links are locked for now",
+        "dmStrangers": "New conversations are locked for now",
+        "createCommunity": "Creating communities is locked for now"
+      },
+      "reason": {
+        "posting": "Your Ethos by Oxy is below zero, so posting is closed for now.",
+        "links": "Adding links to a post needs at least {minimum} in Ethos by Oxy, and yours is lower. Posts without links still work.",
+        "linksNoMinimum": "Adding links to a post needs a minimum score in Ethos by Oxy, and yours is lower. Posts without links still work.",
+        "dmStrangers": "Starting a conversation with someone you don't know needs at least {minimum} in Ethos by Oxy, and yours is lower, so they weren't notified of your message. People who follow you, or whom you follow, aren't affected.",
+        "dmStrangersNoMinimum": "Starting a conversation with someone you don't know needs a minimum score in Ethos by Oxy, and yours is lower, so they weren't notified of your message. People who follow you, or whom you follow, aren't affected.",
+        "createCommunity": "Creating a community needs at least {minimum} in Ethos by Oxy, and yours is lower.",
+        "createCommunityNoMinimum": "Creating a community needs a minimum score in Ethos by Oxy, and yours is lower."
+      },
+      "pending": "The minimum goes up to {minimum} on {date}.",
+      "appealHint": "If you think this is a mistake, you can appeal.",
       "appeal": "Appeal"
     }
   },

@@ -728,10 +728,27 @@
     "pending": {
       "sending": "Publicando…",
       "failed": "Sua publicação não foi enviada."
-    },
-    "ethos": {
-      "closedTitle": "Não pode publicar agora",
-      "closedDesc": "O seu Ethos está abaixo de zero, por isso a publicação está fechada por agora. Se acha que é um engano, pode recorrer.",
+    }
+  },
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "Não pode publicar agora",
+        "links": "Os links estão bloqueados por agora",
+        "dmStrangers": "As novas conversas estão bloqueadas por agora",
+        "createCommunity": "A criação de comunidades está bloqueada por agora"
+      },
+      "reason": {
+        "posting": "O seu Ethos da Oxy está abaixo de zero, por isso a publicação está fechada por agora.",
+        "links": "Adicionar links a uma publicação exige pelo menos {minimum} no Ethos da Oxy, e a sua pontuação é inferior. As publicações sem links continuam a funcionar.",
+        "linksNoMinimum": "Adicionar links a uma publicação exige uma pontuação mínima no Ethos da Oxy, e a sua é inferior. As publicações sem links continuam a funcionar.",
+        "dmStrangers": "Iniciar uma conversa com alguém que não conhece exige pelo menos {minimum} no Ethos da Oxy, e a sua pontuação é inferior, por isso a pessoa não foi avisada da sua mensagem. As pessoas que o seguem, ou que segue, não são afetadas.",
+        "dmStrangersNoMinimum": "Iniciar uma conversa com alguém que não conhece exige uma pontuação mínima no Ethos da Oxy, e a sua é inferior, por isso a pessoa não foi avisada da sua mensagem. As pessoas que o seguem, ou que segue, não são afetadas.",
+        "createCommunity": "Criar uma comunidade exige pelo menos {minimum} no Ethos da Oxy, e a sua pontuação é inferior.",
+        "createCommunityNoMinimum": "Criar uma comunidade exige uma pontuação mínima no Ethos da Oxy, e a sua é inferior."
+      },
+      "pending": "O mínimo sobe para {minimum} em {date}.",
+      "appealHint": "Se acha que é um engano, pode recorrer.",
       "appeal": "Recorrer"
     }
   },

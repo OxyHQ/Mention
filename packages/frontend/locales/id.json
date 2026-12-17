@@ -721,10 +721,27 @@
     "pending": {
       "sending": "Memposting…",
       "failed": "Postinganmu tidak terkirim."
-    },
-    "ethos": {
-      "closedTitle": "Saat ini kamu tidak bisa memposting",
-      "closedDesc": "Ethos kamu di bawah nol, jadi memposting ditutup untuk sementara. Jika menurutmu ini keliru, kamu bisa mengajukan banding.",
+    }
+  },
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "Saat ini kamu tidak bisa memposting",
+        "links": "Tautan dikunci untuk sementara",
+        "dmStrangers": "Percakapan baru dikunci untuk sementara",
+        "createCommunity": "Membuat komunitas dikunci untuk sementara"
+      },
+      "reason": {
+        "posting": "Ethos Oxy kamu di bawah nol, jadi memposting ditutup untuk sementara.",
+        "links": "Menambahkan tautan ke postingan membutuhkan minimal {minimum} di Ethos Oxy, dan skormu lebih rendah. Postingan tanpa tautan tetap bisa dibuat.",
+        "linksNoMinimum": "Menambahkan tautan ke postingan membutuhkan skor minimum di Ethos Oxy, dan skormu lebih rendah. Postingan tanpa tautan tetap bisa dibuat.",
+        "dmStrangers": "Memulai percakapan dengan orang yang tidak kamu kenal membutuhkan minimal {minimum} di Ethos Oxy, dan skormu lebih rendah, jadi mereka tidak diberi tahu tentang pesanmu. Orang yang mengikutimu atau yang kamu ikuti tidak terpengaruh.",
+        "dmStrangersNoMinimum": "Memulai percakapan dengan orang yang tidak kamu kenal membutuhkan skor minimum di Ethos Oxy, dan skormu lebih rendah, jadi mereka tidak diberi tahu tentang pesanmu. Orang yang mengikutimu atau yang kamu ikuti tidak terpengaruh.",
+        "createCommunity": "Membuat komunitas membutuhkan minimal {minimum} di Ethos Oxy, dan skormu lebih rendah.",
+        "createCommunityNoMinimum": "Membuat komunitas membutuhkan skor minimum di Ethos Oxy, dan skormu lebih rendah."
+      },
+      "pending": "Batas minimum akan naik menjadi {minimum} pada {date}.",
+      "appealHint": "Jika menurutmu ini keliru, kamu bisa mengajukan banding.",
       "appeal": "Ajukan banding"
     }
   },

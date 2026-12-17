@@ -9,6 +9,7 @@
 import Api
 import AskAlia
 import ChatKit
+import EthosNotices
 import OxyCore
 import OxyHost
 import Session
@@ -39,10 +40,11 @@ public func mentionAlia(signIn: () -> Void) -> AskAliaHost {
 /// Nothing drawn: Alia's one sheet for the whole app, presented while `AskAlia.shared.presented`, and her configuration
 /// (`AskAlia.shared.configure`), which the launchers (the toolbar's "Ask Alia", a profile's sparkle, a video's) wait for. Anything
 /// opens the sheet with `AskAlia.shared.ask()`; signed out, asking opens the sign-in instead. The root draws this lazily, so the
-/// chat kit never loads with Mention's first frame.
+/// chat kit never loads with Mention's first frame. It also draws the notice of what the reader's Ethos refused (`EthosNoticeHost`): the
+/// root's one lazy overlay for the app-wide sheets, so that notice adds nothing to a first load.
 public struct MentionAliaHost: View {
   public var body: some View {
-    VStack {}
+    VStack { EthosNoticeHost() }
       .sheet(AskAlia.shared.presented, { Deferred { AskAliaSheet() } placeholder: { ListSkeleton() } }, { onDismiss: { AskAlia.shared.dismiss() } })
       .task { AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() })) }
   }

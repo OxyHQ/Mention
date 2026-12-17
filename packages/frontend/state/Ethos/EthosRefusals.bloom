@@ -1,0 +1,23 @@
+// A refusal for the reader's Ethos waiting to be told. What a request that was refused raises here is all the first load holds of the
+// notice: the root draws the sheet that says it (`EthosNoticeHost`, in `EthosNotices`) while one waits, and that module, which reads
+// the refusal and holds every word of it, is loaded only then. Closing the sheet sets `pending` to none.
+
+/// The refusal waiting to be told, one sheet at a time: another raised while one is shown (several messages sent in a row) takes its place.
+@MainActor
+@Observable
+public final class EthosRefusals {
+  public static let shared = EthosRefusals()
+
+  /// The body of the refusal the sheet in front is telling, none when there is none.
+  public var pending: String? = none
+}
+
+/// Tells the reader what a refused request was refused for, when the server refused it for their Ethos (a 403 whose body carries one of its
+/// codes, `"ETHOS_…"`): true when it did (the notice is on its way and the caller has nothing more to say about this failure), false for
+/// every other failure, and for none (the caller handles it as before). Reading the refusal is the notice's, in `EthosNotices`.
+@MainActor
+public func showEthosRefusal(failure: HTTPError?) -> Bool {
+  guard let refused = failure, refused.status == 403, refused.body.contains("\"ETHOS_") else { return false }
+  EthosRefusals.shared.pending = refused.body
+  return true
+}

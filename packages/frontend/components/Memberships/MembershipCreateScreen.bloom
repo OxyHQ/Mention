@@ -4,6 +4,8 @@
 // sign-in prompt (`SessionGate`). One source for the web and Android.
 
 import Core
+import Ethos
+import EthosNotices
 import Home
 import OxyCore
 import OxyHost
@@ -49,12 +51,20 @@ struct MembershipCreateForm: View {
   @State private var visibility: String = "public"
   @State private var pending: Bool = false
   @State private var failure: String? = none
+  /// What keeps the reader from creating a community (their Ethos), from their standing: none while they may.
+  @State private var locked: EthosRestriction? = none
 
   /// `oxyServices.accounts.list()`: the accounts the reader operates, of the kinds that may own a community.
   func readAccounts() async {
     guard let payload = try? authPayload(await session.account.send(.get, "/accounts")) else { return }
     let me = session.accountId ?? ""
     accounts = operatedAccounts(payload).filter { $0.accountId != me && MEMBERSHIP_OWNER_KINDS.contains($0.kind) }
+  }
+
+  /// The reader's standing (`GET /ethos/standing`): whether their Ethos locks creating a community, said before the form is filled in.
+  func readLock() async {
+    guard session.accountId != none, let response = try? await client.send(.get, "/ethos/standing") else { return }
+    locked = ethosLockedExtra(try? response.json(), EthosFeature.createCommunity)
   }
 
   /// `membershipsService.create`, then the new community in this screen's place.
@@ -67,7 +77,12 @@ struct MembershipCreateForm: View {
       let community = try await membershipSend(client, request)
       if let id = community["id"]?.string { replace(href: "/memberships/\(percentEncoded(id))") }
     } catch {
-      failure = membershipErrorMessage(error)
+      // An Ethos refusal is told by its notice, and the form then shows it where the reader fills it in; any other failure is the line.
+      if showEthosRefusal(failure: HTTPError.cast(error)) {
+        await readLock()
+      } else {
+        failure = membershipErrorMessage(error)
+      }
     }
     pending = false
   }
@@ -79,6 +94,10 @@ struct MembershipCreateForm: View {
   func form() -> View {
     let me = session.accountId
     VStack(alignment: .leading, spacing: .lg) {
+      // Locked by the reader's Ethos: said before the form is filled in, not only when Create is refused.
+      if let locked {
+        EthosNotice(restriction: locked)
+      }
       Text(
         String(
           localized: "memberships.createDescription",
@@ -119,7 +138,7 @@ struct MembershipCreateForm: View {
       }
       Button(String(localized: "memberships.createDraft", defaultValue: "Create draft"))
       .frame(width: .full)
-      .disabled(name.trimmed().isEmpty || !membershipSlugValid(slug))
+      .disabled(name.trimmed().isEmpty || !membershipSlugValid(slug) || locked != none)
       .loading(pending)
       .onPress { Task { await create() } }
     }
@@ -129,5 +148,6 @@ struct MembershipCreateForm: View {
   var body: some View {
     membershipsPage(membershipCreateTitle(), form())
     .task(id: session.accountId ?? "") { await readAccounts() }
+    .task(id: session.accountId ?? "") { await readLock() }
   }
 }

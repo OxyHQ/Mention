@@ -124,6 +124,21 @@ describe('extras (dynamic thresholds)', () => {
     await expect(assertFeatureAllowed('low', 'dmStrangers')).resolves.toBeUndefined();
   });
 
+  it('offers the appeal beside the reason, as Oxy names it', async () => {
+    standings.set(
+      'low',
+      standing({
+        features: { links: false, dmStrangers: true, createCommunity: true },
+        appealUrl: 'https://mention.org/moderation/appeals',
+      }),
+    );
+    const error = await assertFeatureAllowed('low', 'links').catch((e) => e);
+    expect(error.details).toMatchObject({
+      feature: 'links',
+      appealUrl: 'https://mention.org/moderation/appeals',
+    });
+  });
+
   it('leaves posting alone: a locked extra never stops a post without it', async () => {
     standings.set(
       'low',

@@ -728,10 +728,27 @@
     "pending": {
       "sending": "Publicant…",
       "failed": "No s'ha enviat la teva publicació."
-    },
-    "ethos": {
-      "closedTitle": "Ara no pots publicar",
-      "closedDesc": "El teu Ethos és per sota de zero, així que la publicació està tancada de moment. Si creus que és un error, pots apel·lar.",
+    }
+  },
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "Ara no pots publicar",
+        "links": "Els enllaços estan bloquejats de moment",
+        "dmStrangers": "Les converses noves estan bloquejades de moment",
+        "createCommunity": "Crear comunitats està bloquejat de moment"
+      },
+      "reason": {
+        "posting": "El teu Ethos d'Oxy és per sota de zero, així que la publicació està tancada de moment.",
+        "links": "Afegir enllaços a una publicació requereix almenys {minimum} a Ethos d'Oxy, i la teva puntuació és inferior. Les publicacions sense enllaços continuen funcionant.",
+        "linksNoMinimum": "Afegir enllaços a una publicació requereix una puntuació mínima a Ethos d'Oxy, i la teva és inferior. Les publicacions sense enllaços continuen funcionant.",
+        "dmStrangers": "Iniciar una conversa amb algú que no coneixes requereix almenys {minimum} a Ethos d'Oxy, i la teva puntuació és inferior, així que no se l'ha avisat del teu missatge. Les persones que et segueixen, o que segueixes, no es veuen afectades.",
+        "dmStrangersNoMinimum": "Iniciar una conversa amb algú que no coneixes requereix una puntuació mínima a Ethos d'Oxy, i la teva és inferior, així que no se l'ha avisat del teu missatge. Les persones que et segueixen, o que segueixes, no es veuen afectades.",
+        "createCommunity": "Crear una comunitat requereix almenys {minimum} a Ethos d'Oxy, i la teva puntuació és inferior.",
+        "createCommunityNoMinimum": "Crear una comunitat requereix una puntuació mínima a Ethos d'Oxy, i la teva és inferior."
+      },
+      "pending": "El mínim pujarà a {minimum} el {date}.",
+      "appealHint": "Si creus que és un error, pots apel·lar.",
       "appeal": "Apel·lar"
     }
   },

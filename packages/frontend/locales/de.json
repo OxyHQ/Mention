@@ -721,10 +721,27 @@
     "pending": {
       "sending": "Wird gepostet…",
       "failed": "Dein Beitrag wurde nicht gesendet."
-    },
-    "ethos": {
-      "closedTitle": "Du kannst gerade nichts posten",
-      "closedDesc": "Dein Ethos liegt unter null, deshalb ist das Posten vorerst gesperrt. Wenn du glaubst, dass das ein Fehler ist, kannst du Einspruch einlegen.",
+    }
+  },
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "Du kannst gerade nichts posten",
+        "links": "Links sind vorerst gesperrt",
+        "dmStrangers": "Neue Unterhaltungen sind vorerst gesperrt",
+        "createCommunity": "Das Erstellen von Communities ist vorerst gesperrt"
+      },
+      "reason": {
+        "posting": "Dein Ethos von Oxy liegt unter null, deshalb ist das Posten vorerst gesperrt.",
+        "links": "Für Links in einem Post brauchst du mindestens {minimum} bei Ethos von Oxy, und dein Wert liegt darunter. Posts ohne Links funktionieren weiterhin.",
+        "linksNoMinimum": "Für Links in einem Post brauchst du einen Mindestwert bei Ethos von Oxy, und dein Wert liegt darunter. Posts ohne Links funktionieren weiterhin.",
+        "dmStrangers": "Um eine Unterhaltung mit jemandem zu beginnen, den du nicht kennst, brauchst du mindestens {minimum} bei Ethos von Oxy, und dein Wert liegt darunter. Deshalb wurde die Person nicht über deine Nachricht informiert. Wer dir folgt oder wem du folgst, ist nicht betroffen.",
+        "dmStrangersNoMinimum": "Um eine Unterhaltung mit jemandem zu beginnen, den du nicht kennst, brauchst du einen Mindestwert bei Ethos von Oxy, und dein Wert liegt darunter. Deshalb wurde die Person nicht über deine Nachricht informiert. Wer dir folgt oder wem du folgst, ist nicht betroffen.",
+        "createCommunity": "Für das Erstellen einer Community brauchst du mindestens {minimum} bei Ethos von Oxy, und dein Wert liegt darunter.",
+        "createCommunityNoMinimum": "Für das Erstellen einer Community brauchst du einen Mindestwert bei Ethos von Oxy, und dein Wert liegt darunter."
+      },
+      "pending": "Der Mindestwert steigt am {date} auf {minimum}.",
+      "appealHint": "Wenn du glaubst, dass das ein Fehler ist, kannst du Einspruch einlegen.",
       "appeal": "Einspruch einlegen"
     }
   },

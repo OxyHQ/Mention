@@ -721,10 +721,27 @@
     "pending": {
       "sending": "正在发布…",
       "failed": "你的帖子未发送。"
-    },
-    "ethos": {
-      "closedTitle": "你目前无法发帖",
-      "closedDesc": "你的 Ethos 低于零，因此发帖暂时关闭。如果你认为这是误判，可以申诉。",
+    }
+  },
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "你目前无法发帖",
+        "links": "链接暂时被锁定",
+        "dmStrangers": "新对话暂时被锁定",
+        "createCommunity": "创建社区暂时被锁定"
+      },
+      "reason": {
+        "posting": "你的 Oxy Ethos 低于零，因此发帖暂时关闭。",
+        "links": "在帖子中添加链接需要 Oxy Ethos 至少达到 {minimum}，而你的分数低于该值。不含链接的帖子仍可发布。",
+        "linksNoMinimum": "在帖子中添加链接需要 Oxy Ethos 达到最低分数，而你的分数低于该值。不含链接的帖子仍可发布。",
+        "dmStrangers": "与不认识的人开始对话需要 Oxy Ethos 至少达到 {minimum}，而你的分数低于该值，因此对方没有收到你的消息通知。关注你的人和你关注的人不受影响。",
+        "dmStrangersNoMinimum": "与不认识的人开始对话需要 Oxy Ethos 达到最低分数，而你的分数低于该值，因此对方没有收到你的消息通知。关注你的人和你关注的人不受影响。",
+        "createCommunity": "创建社区需要 Oxy Ethos 至少达到 {minimum}，而你的分数低于该值。",
+        "createCommunityNoMinimum": "创建社区需要 Oxy Ethos 达到最低分数，而你的分数低于该值。"
+      },
+      "pending": "最低分数将于 {date} 提高到 {minimum}。",
+      "appealHint": "如果你认为这是误判，可以申诉。",
       "appeal": "申诉"
     }
   },

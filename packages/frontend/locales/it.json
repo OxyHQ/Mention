@@ -728,10 +728,27 @@
     "pending": {
       "sending": "Pubblicazione…",
       "failed": "Il tuo post non è stato inviato."
-    },
-    "ethos": {
-      "closedTitle": "Per ora non puoi pubblicare",
-      "closedDesc": "Il tuo Ethos è sotto zero, quindi la pubblicazione è chiusa per ora. Se pensi sia un errore, puoi fare ricorso.",
+    }
+  },
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "Per ora non puoi pubblicare",
+        "links": "I link sono bloccati per ora",
+        "dmStrangers": "Le nuove conversazioni sono bloccate per ora",
+        "createCommunity": "La creazione di community è bloccata per ora"
+      },
+      "reason": {
+        "posting": "Il tuo Ethos di Oxy è sotto zero, quindi la pubblicazione è chiusa per ora.",
+        "links": "Aggiungere link a un post richiede almeno {minimum} in Ethos di Oxy, e il tuo punteggio è inferiore. I post senza link funzionano comunque.",
+        "linksNoMinimum": "Aggiungere link a un post richiede un punteggio minimo in Ethos di Oxy, e il tuo è inferiore. I post senza link funzionano comunque.",
+        "dmStrangers": "Iniziare una conversazione con qualcuno che non conosci richiede almeno {minimum} in Ethos di Oxy, e il tuo punteggio è inferiore, quindi la persona non è stata avvisata del tuo messaggio. Chi ti segue o chi segui non è interessato.",
+        "dmStrangersNoMinimum": "Iniziare una conversazione con qualcuno che non conosci richiede un punteggio minimo in Ethos di Oxy, e il tuo è inferiore, quindi la persona non è stata avvisata del tuo messaggio. Chi ti segue o chi segui non è interessato.",
+        "createCommunity": "Creare una community richiede almeno {minimum} in Ethos di Oxy, e il tuo punteggio è inferiore.",
+        "createCommunityNoMinimum": "Creare una community richiede un punteggio minimo in Ethos di Oxy, e il tuo è inferiore."
+      },
+      "pending": "Il minimo salirà a {minimum} il {date}.",
+      "appealHint": "Se pensi sia un errore, puoi fare ricorso.",
       "appeal": "Fai ricorso"
     }
   },
