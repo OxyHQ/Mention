@@ -690,6 +690,7 @@ for (const workflowName of workflowNames) {
     'deploy-web.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
     'oxy-autobump.yml': BOT_APP,
     'bloom-pin.yml': BOT_APP,
+    'sdk-pins.yml': BOT_APP,
     // The backend releases give the production Bloom Worker the edge key they write to SSM
     // (sync-bloom-edge-key.sh), and the zones' Transform Rules the country proof
     // (sync-origin-country-key.sh): Cloudflare credentials CI spends, not an app secret.
