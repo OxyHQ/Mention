@@ -3,6 +3,7 @@ import {
   type EngagementRankedPost,
   selectPostsByEngagementRank,
   selectRecentTrendingPosts,
+  shortRankWindow,
 } from '../../../db/posts/engagementRankScan';
 import { LocalTtlCache } from '../../../utils/localTtlCache';
 import { isStatementTimeout, withStatementTimeout } from '../../../utils/withStatementTimeout';
@@ -24,7 +25,14 @@ export async function localizedEngagement(
     languages: readonly string[];
   },
 ): Promise<EngagementRankedPost[]> {
-  const key = JSON.stringify([scan.lane, scan.limit, ...scan.languages]);
+  // A slow month uses a different plan. Do not divert subsequent
+  // week-long first pages away from the fast covering index.
+  const key = JSON.stringify([
+    scan.lane,
+    scan.limit,
+    scan.lane === 'popular' && shortRankWindow(scan.window),
+    ...scan.languages,
+  ]);
   if (!slowScans.get(key)) {
     try {
       return await withStatementTimeout(
