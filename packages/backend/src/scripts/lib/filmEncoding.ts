@@ -9,15 +9,16 @@
  * Oxy turns into HLS audio renditions.
  */
 
-import type { FilmAudioTrackDefinition } from '../../services/watch/catalogFilms';
+import type { FilmAudioTrackDefinition, FilmHdrSource } from '../../services/watch/catalogFilms';
 import { isExtraAudio, iso6392 } from '../../services/watch/filmAudio';
 
-/** An input the encoder reads: a local path, or an https address it reconnects to. */
-function inputArgs(from: string): string[] {
+/** An input the encoder reads: a local path, or an https address it reconnects to; `layout` names its channels when its file's name is one the AAC encoder refuses. */
+function inputArgs(from: string, layout?: 'stereo'): string[] {
   return [
     ...(from.startsWith('https:')
       ? ['-reconnect', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '30']
       : []),
+    ...(layout ? ['-ch_layout', layout] : []),
     '-i',
     from,
   ];
@@ -39,8 +40,15 @@ export interface StreamingEncode {
   size?: { width: number; height: number };
   /** The sound of a master that keeps it in a file of its own (its first audio stream). */
   audio?: string;
+  /**
+   * The channels of `audio` are two and read as stereo: a DCP's Lt/Rt mix is tagged with the
+   * "downmix" layout (DL, DR), which the AAC encoder refuses.
+   */
+  audioLayout?: 'stereo';
   /** Which audio stream of the feature is its own sound (default 0). */
   stream?: number;
+  /** The file is HDR it does not tag: the picture is tone mapped to an SDR BT.709 master of `hdr.height` (never with `copyVideo`). */
+  hdr?: FilmHdrSource;
   /** The H.264 video stream is kept as it is (the source is H.264, 8-bit, with square pixels). */
   copyVideo?: boolean;
   /** The feature's length: the muxed file never runs past it. */
@@ -63,16 +71,56 @@ const REENCODE_VIDEO = [
   'yuv420p',
 ];
 
+/**
+ * The video options that tone map an untagged HDR file to an SDR BT.709 master. The file's colour is
+ * stated first (setparams: it carries none), then each frame is resized to `height` and taken to
+ * linear light (zscale, with 100 nits as SDR's white), its primaries to BT.709, its highlights
+ * compressed (tonemap), and the result coded as BT.709 limited range, 8-bit 4:2:0 and tagged as
+ * such: a plain decode of PQ looks washed out, and a tagged one is what a player and Oxy's
+ * transcoder both read right. The frame rate is untouched.
+ */
+export function hdrToSdrArgs(hdr: FilmHdrSource): string[] {
+  const filters = [
+    `setparams=color_primaries=${hdr.primaries}:color_trc=${hdr.transfer}:colorspace=${hdr.matrix}:range=tv`,
+    `zscale=w=-2:h=${hdr.height}:t=linear:npl=100`,
+    'format=gbrpf32le',
+    'zscale=p=bt709',
+    `tonemap=tonemap=${hdr.tonemap}:desat=0`,
+    'zscale=t=bt709:m=bt709:r=tv',
+    'format=yuv420p',
+    'setsar=1',
+  ];
+  return [
+    '-vf',
+    filters.join(','),
+    '-colorspace',
+    'bt709',
+    '-color_primaries',
+    'bt709',
+    '-color_trc',
+    'bt709',
+    '-color_range',
+    'tv',
+  ];
+}
+
 /** The ffmpeg arguments of the encode. */
 export function streamingEncodeArgs(encode: StreamingEncode): string[] {
-  const { video, out, size, audio, tracks, copyVideo } = encode;
+  const { video, out, size, audio, audioLayout, tracks, copyVideo, hdr } = encode;
+  if (hdr && copyVideo) throw new Error('an HDR picture is tone mapped, never copied');
   const base = ['-nostdin', '-loglevel', 'error', '-xerror', ...inputArgs(video)];
   const picture = copyVideo ? ['-c:v', 'copy'] : REENCODE_VIDEO;
-  const scale = size && !copyVideo ? ['-vf', `scale=${size.width}:${size.height},setsar=1`] : [];
+  const scale = copyVideo
+    ? []
+    : hdr
+      ? hdrToSdrArgs(hdr)
+      : size
+        ? ['-vf', `scale=${size.width}:${size.height},setsar=1`]
+        : [];
   if (!tracks) {
     return [
       ...base,
-      ...(audio ? inputArgs(audio) : []),
+      ...(audio ? inputArgs(audio, audioLayout) : []),
       '-map',
       '0:v:0',
       '-map',
@@ -96,7 +144,7 @@ export function streamingEncodeArgs(encode: StreamingEncode): string[] {
   const ownInput = audio ? 1 : 0;
   const firstExtra = audio ? 2 : 1;
   const inputs = [
-    ...(audio ? inputArgs(audio) : []),
+    ...(audio ? inputArgs(audio, audioLayout) : []),
     // A track that starts later is delayed by its input timestamps; one that starts earlier loses its head.
     ...extras.flatMap(({ from, offsetSec }) => [
       ...(offsetSec > 0 ? ['-itsoffset', String(offsetSec)] : []),

@@ -53,9 +53,16 @@ export interface CatalogFilmDefinition {
   /** The file Mention downloads and stores in the official account's Oxy Files. */
   /**
    * `master`: an editing master (ProRes), read where it is and re-encoded whole for streaming,
-   * with `audioUrl` when the master keeps its sound in a file of its own.
+   * with `audioUrl` when the master keeps its sound in a file of its own (`audioLayout: 'stereo'`
+   * when that file tags its two channels as a layout the AAC encoder refuses: a DCP's Lt/Rt "downmix").
    */
-  download: { url: string; mime: string; master?: true; audioUrl?: string };
+  download: { url: string; mime: string; master?: true; audioUrl?: string; audioLayout?: 'stereo' };
+  /**
+   * Its file is HDR the file does not say so itself (untagged): how it is coded. The seed then makes
+   * the SDR BT.709 master of it (tone mapped, tagged) that every later step reads, and
+   * `scripts/lib/filmEncoding.ts` holds the chain. None: the file is SDR already.
+   */
+  hdr?: FilmHdrSource;
   /** The 16:9 backdrop and the 2:3 poster, cut from these frames. */
   backdrop: FilmFrame;
   poster: FilmFrame;
@@ -94,6 +101,17 @@ export interface CatalogFilmDefinition {
    * them), measured on the file itself; none: not known, and nothing is offered.
    */
   intro?: { startSec: number; endSec: number };
+}
+
+/** How an untagged HDR file is coded (PQ, the primaries and matrix it was mastered in) and the SDR master made of it. */
+export interface FilmHdrSource {
+  transfer: 'smpte2084';
+  primaries: 'smpte432' | 'bt2020';
+  matrix: 'bt2020nc' | 'bt709';
+  /** The SDR master's height: its width follows. A one-shot seed run is bound to 55 minutes, which a 4K HDR encode cannot keep. */
+  height: number;
+  /** The operator that compresses the highlights; Hable's keeps their contrast. */
+  tonemap: 'hable' | 'mobius';
 }
 
 /**
@@ -247,6 +265,16 @@ const translatedTracks = (
     credit: `Translated by Mention (machine translation) from ${from}`,
     license,
   }));
+
+/** Netflix's EBU STL subtitles of Meridian, converted to WebVTT and kept with the code (`subtitles/meridianNetflix.json`). */
+const meridianCaptions = (language: string, label: string): FilmSubtitleDefinition => ({
+  language,
+  label,
+  source: 'producer',
+  credit: 'Netflix, Inc., CC BY 4.0',
+  creditUrl: 'https://sites.google.com/netflix.com/opencontent',
+  license: { name: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+});
 
 /** Commons' TimedText tracks of a file, by their page codes (their tag is the code's BCP 47 form). */
 const commonsTracks = (file: string, codes: string): FilmSubtitleDefinition[] =>
@@ -1869,5 +1897,59 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     poster: { at: 1200, centerX: 0.45 },
     trailer: { at: 103, seconds: 14 },
     intro: { startSec: 0, endSec: 96.24 },
+  },
+  {
+    slug: 'meridian',
+    // Its title logo: the MERIDIAN title card at 23.5–27 s (cream lettering over the archival street shot), keyed by Mention to a transparent ink of its own colour from a clean plate of the same static shot (CC BY 4.0, as the film). The film's end titles carry a Netflix wordmark, which no cover, preview or logo of Mention's shows.
+    logoInk: 'light',
+    titleLogos: titleLogo('meridian.png', 'Meridian', 'Meridian', 'adapted'),
+    kind: 'short',
+    title: 'Meridian',
+    synopsis: [
+      en(
+        'Los Angeles, 1947. Three men have vanished from the same stretch of coast road above El Matador Beach, and two detectives go over the case in the squad room before one of them goes out to see the road for himself. A noir mystery shot in 4K HDR by Virgin Soil Pictures and released by Netflix as open content, with its production materials.',
+      ),
+      es(
+        'Los Ángeles, 1947. Tres hombres han desaparecido del mismo tramo de la carretera de la costa, sobre la playa de El Matador, y dos detectives repasan el caso en la comisaría antes de que uno de ellos salga a ver la carretera con sus propios ojos. Un misterio noir rodado en 4K HDR por Virgin Soil Pictures y publicado por Netflix como contenido abierto, junto con sus materiales de producción.',
+      ),
+    ],
+    year: 2016,
+    runtimeMinutes: 12,
+    director: 'Curtis Clark',
+    genres: ['mystery', 'drama'],
+    licenseId: 'CC-BY-4.0',
+    ageRating: '13',
+    attribution: `Meridian (2016) © Netflix, Inc., CC BY 4.0. Converted to SDR by Oxy. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://sites.google.com/netflix.com/opencontent',
+      licensor: 'Netflix, Inc.',
+      notes:
+        'CC BY 4.0: Netflix Open Content ("Our open source content is available under the Creative Commons Attribution 4.0 International Public License") and the license file beside the masters (https://s3.amazonaws.com/download.opencontent.netflix.com/Meridian/). Produced by Virgin Soil Pictures, directed by Curtis Clark (end titles; © 2016 Virgin Soil Pictures, Inc.). Attribution: "Meridian (2016) © Netflix, Inc., CC BY 4.0" linked to https://creativecommons.org/licenses/by/4.0/, with the note "Converted to SDR by Oxy". File: the 4K HDR MP4 (https://s3.amazonaws.com/download.opencontent.netflix.com/Meridian/Meridian_UHD4k5994_HDR_P3PQ.mp4: H.264, 3840x2160, 59.94 fps, no audio stream, untagged but PQ / P3), tone mapped by the seed to an SDR BT.709 master at 1920x1080 and the same frame rate (the one-shot seed run is bound to 55 minutes, which a 4K HDR encode cannot keep). Sound: the official English stereo (Lt/Rt) mix of the DCP, 24-bit 48 kHz PCM, 718.94 s as the picture (MER_SHR_C_EN-XX_US-NR_51_LTRT_UHD_20160913_OV_01_EN_20_B.mxf); no other language is published as a separate track. Subtitles: Netflix\'s EBU STL files (https://s3.amazonaws.com/download.opencontent.netflix.com/Meridian/subtitles/STL/) converted to WebVTT (ISO 6937 text, 25 fps time codes): English SDH (Meridian_en_CC.stl), Danish (Meridian_da_SUBS.stl) and Swahili (Meridian_sv_SUBS.stl: named "sv", its text is Kiswahili). Artwork: frames of the film (backdrop 388 s, poster 448 s, preview 196 s), no AI imagery; its logo is the film\'s own title card, cut out by Mention. The end titles show Netflix, Sony, RED, FotoKem, Dolby and Rohde & Schwarz marks: no frame, preview or logo of Mention\'s shows them, and nothing implies Netflix endorses Mention. Age 13+: a noir mystery with menace, smoking and a drawn gun, no gore (Oxy editorial).',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://s3.amazonaws.com/download.opencontent.netflix.com/Meridian/Meridian_UHD4k5994_HDR_P3PQ.mp4',
+      mime: 'video/mp4',
+      master: true,
+      audioLayout: 'stereo',
+      audioUrl:
+        'https://s3.amazonaws.com/download.opencontent.netflix.com/Meridian/MER_SHR_C_EN-XX_US-NR_51_LTRT_UHD_20160913_OV/MER_SHR_C_EN-XX_US-NR_51_LTRT_UHD_20160913_OV/MER_SHR_C_EN-XX_US-NR_51_LTRT_UHD_20160913_OV_01_EN_20_B.mxf',
+    },
+    hdr: {
+      transfer: 'smpte2084',
+      primaries: 'smpte432',
+      matrix: 'bt2020nc',
+      height: 1080,
+      tonemap: 'hable',
+    },
+    subtitles: [
+      meridianCaptions('en', 'English (SDH)'),
+      meridianCaptions('da', languageName('da')),
+      meridianCaptions('sw', languageName('sw')),
+    ],
+    backdrop: { at: 388 },
+    poster: { at: 448 },
+    trailer: { at: 196, seconds: 14 },
   },
 ];

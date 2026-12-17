@@ -58,6 +58,7 @@ import {
   CATALOG_FILMS,
   COMMONS_TEXT_LICENSE,
   type CatalogFilmDefinition,
+  type FilmHdrSource,
   type FilmTitleLogoDefinition,
 } from '../services/watch/catalogFilms';
 import {
@@ -69,6 +70,7 @@ import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
 import { srtToVtt, subtitleToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
 import apollo13HomeSafeNasa from '../services/watch/subtitles/apollo13HomeSafeNasa.json';
 import kdeDocumentaryKde from '../services/watch/subtitles/kdeDocumentaryKde.json';
+import meridianNetflix from '../services/watch/subtitles/meridianNetflix.json';
 import pendatangKuman from '../services/watch/subtitles/pendatangKuman.json';
 import scp096Klay from '../services/watch/subtitles/scp096Klay.json';
 import pendatangMention from '../services/watch/subtitles/pendatangMention.json';
@@ -235,15 +237,19 @@ async function encodeForStreaming(
   {
     size,
     audio,
+    audioLayout,
     tracks,
     copyVideo,
     durationSec,
+    hdr,
   }: {
     size?: { width: number; height: number };
     audio?: string;
+    audioLayout?: 'stereo';
     tracks?: { film: CatalogFilmDefinition; extras: ExtraAudioInput[] };
     copyVideo?: boolean;
     durationSec?: number;
+    hdr?: FilmHdrSource;
   } = {},
 ): Promise<void> {
   const definitions = tracks?.film.audioTracks;
@@ -256,8 +262,10 @@ async function encodeForStreaming(
       out,
       size,
       audio,
+      audioLayout,
       copyVideo,
       durationSec,
+      hdr,
       originalIsAac,
       ...(definitions && tracks ? { tracks: { definitions, extras: tracks.extras } } : {}),
     }),
@@ -309,7 +317,7 @@ async function filmSource(
   film: CatalogFilmDefinition,
   dir: string,
 ): Promise<{ path: string; mime: string; facts: Probe }> {
-  const { url, mime, master, audioUrl } = film.download;
+  const { url, mime, master, audioUrl, audioLayout } = film.download;
   const encoded = join(dir, `${film.slug}-streaming.mp4`);
   // Refused before anything is downloaded.
   assertFilmAudioTracks(film);
@@ -320,8 +328,10 @@ async function filmSource(
     const expected = (await probe(url)).durationSec;
     await encodeForStreaming(url, encoded, {
       audio: audioUrl,
+      audioLayout,
       tracks: await withAudio?.(),
       durationSec: film.audioTracks ? expected : undefined,
+      hdr: film.hdr,
     });
     const facts = await probe(encoded);
     if (facts.durationSec < expected - 1) {
@@ -334,14 +344,19 @@ async function filmSource(
   logger.info(`[${SCRIPT_NAME}] downloaded`, { slug: film.slug, bytes });
   const facts = await probe(original);
   const size = squarePixelSize(facts);
-  if (!size && !film.audioTracks) return { path: original, mime, facts };
+  if (!size && !film.audioTracks && !film.hdr) return { path: original, mime, facts };
   await encodeForStreaming(original, encoded, {
     size: size ?? undefined,
     tracks: await withAudio?.(),
-    // The picture is kept when nothing asks to change it: H.264, 8-bit, square pixels.
+    // The picture is kept when nothing asks to change it: H.264, 8-bit, square pixels, SDR.
     copyVideo:
-      !!film.audioTracks && !size && facts.videoCodec === 'h264' && facts.pixelFormat === 'yuv420p',
+      !!film.audioTracks &&
+      !size &&
+      !film.hdr &&
+      facts.videoCodec === 'h264' &&
+      facts.pixelFormat === 'yuv420p',
     durationSec: film.audioTracks ? facts.durationSec : undefined,
+    hdr: film.hdr,
   });
   const encodedFacts = await probe(encoded);
   if (film.audioTracks && encodedFacts.durationSec < facts.durationSec - 1) {
@@ -500,6 +515,7 @@ export const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, st
   'apollo-13-home-safe': apollo13HomeSafeNasa,
   '096-scp-short-film': scp096Klay,
   'kde-the-documentary': kdeDocumentaryKde,
+  meridian: meridianNetflix,
   'sprite-fright': spriteFrightBlender,
 };
 
