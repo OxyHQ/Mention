@@ -123,7 +123,7 @@ export const postFilms = pgTable(
     slug: text().notNull(),
     kind: text({ enum: FILM_KINDS }).notNull(),
     title: text().notNull(),
-    /** The synopsis per language (ISO 639-1), English and Spanish at least. */
+    /** The synopsis per language (ISO 639-1): every language of the app (`packages/frontend/locales`). */
     synopsis: jsonb().$type<FilmLocalizedText[]>().notNull(),
     year: integer().notNull(),
     runtimeMinutes: integer().notNull(),

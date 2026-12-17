@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   PostType,
@@ -675,6 +675,33 @@ describe('the catalog definitions', () => {
       expect(film.synopsis.map((text) => text.language).sort(), film.slug).toEqual(
         expect.arrayContaining(['en', 'es']),
       );
+    }
+  });
+
+  it('state a synopsis in every language the app ships, which each reader language resolves to', () => {
+    // The app's languages are its locale files (packages/frontend/locales/<language>.json).
+    const locales = readdirSync(join(__dirname, '../../../../../frontend/locales'))
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => file.slice(0, -'.json'.length))
+      .sort();
+    expect(locales).toEqual(expect.arrayContaining(['en', 'es', 'ca', 'zh', 'pt']));
+    for (const film of CATALOG_FILMS) {
+      const english = film.synopsis.find((text) => text.language === 'en')?.text;
+      const languages = film.synopsis.map((text) => text.language);
+      expect(new Set(languages).size, film.slug).toBe(languages.length);
+      for (const locale of locales) {
+        const text = film.synopsis.find((entry) => entry.language === locale)?.text;
+        expect(text?.trim(), `${film.slug} ${locale}`).toBeTruthy();
+        if (locale !== 'en') expect(text, `${film.slug} ${locale} is English`).not.toBe(english);
+        // The reader's language as the app sends it, bare or with a region.
+        for (const tag of [locale, locale.toUpperCase(), `${locale}-XX`, `${locale}_XX`]) {
+          expect(synopsisIn(film.synopsis, tag), `${film.slug} ${tag}`).toBe(text as string);
+        }
+      }
+      for (const { text, language } of film.synopsis)
+        expect(text, `${film.slug} ${language}`).not.toMatch(
+          /open[- ]source|ad-free|no ads|sin anuncios|sense anuncis/i,
+        );
     }
   });
 
