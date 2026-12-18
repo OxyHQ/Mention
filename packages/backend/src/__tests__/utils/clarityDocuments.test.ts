@@ -230,6 +230,50 @@ describe('resolveClarityDocuments', () => {
     expect(resolve).toHaveBeenCalledTimes(3);
   });
 
+  it('honours the remaining crawl cooldown, with a one-minute bound and composer bypass', async () => {
+    const urls = [
+      'https://site.example/first-story',
+      'https://site.example/later-story',
+      'https://site.example/456',
+    ];
+    vi.useFakeTimers();
+    try {
+      resolve.mockResolvedValueOnce({
+        data: urls.map((url, i) => ({
+          status: 'failed',
+          error: {
+            code: 'fetch_unavailable',
+            retryable: true,
+            retryAfterSeconds: i === 0 ? 5 : 1800,
+          },
+          document: i < 2 ? { ...document(url), id: 'url:' + url, status: 'failed' } : undefined,
+        })),
+      });
+      await resolveClarityDocuments(urls);
+      const again = await resolveClarityDocuments(urls, { visible: true });
+      expect(again.documents.size).toBe(2);
+      expect(again.pending.size).toBe(0);
+      expect(resolve).toHaveBeenCalledTimes(1);
+      expect(cacheWrite).toHaveBeenCalledWith({ ttlSeconds: 60 });
+      answerEveryUrl();
+      await vi.advanceTimersByTimeAsync(5100);
+      await resolveClarityDocuments(urls);
+      expect(resolve).toHaveBeenLastCalledWith({ includeContent: false, urls: [urls[0]] });
+      await vi.advanceTimersByTimeAsync(55000);
+      expect((await cachedClarityDocuments(urls)).get(urls[1])).toMatchObject({
+        status: 'discovered',
+      });
+      await resolveClarityDocuments(urls, { waitMs: 200 });
+      expect(resolve).toHaveBeenLastCalledWith({
+        includeContent: false,
+        urls: urls.slice(1),
+        waitMs: 200,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rechecks retryable and unconfirmed failures on the next read', async () => {
     const urls = ['https://example.com/timeout', 'https://example.com/uncertain'];
     resolve.mockResolvedValueOnce({

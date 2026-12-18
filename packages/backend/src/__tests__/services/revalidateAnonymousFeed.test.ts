@@ -258,6 +258,46 @@ it.each(['discovered', 'failed'])(
   },
 );
 
+it('upgrades a federated preview when Clarity finishes without replacing it with a guess', async () => {
+  const text = 'https://example.org/federated';
+  const post = cached('one', text);
+  const remote = {
+    id: 'remote-card:' + text,
+    requestedUrl: text,
+    status: 'indexed',
+    title: 'Remote',
+    description: 'Original',
+  };
+  post.documents = [remote as NonNullable<HydratedPost['documents']>[number]];
+  records.mockResolvedValue([row('one', text)]);
+  authorize.mockResolvedValue(allow('one'));
+  const check = () =>
+    revalidateAnonymousFeed({
+      page: { items: [post], totalCount: 1, hasMore: false },
+      revisions: { one: postRevision(row('one', text)) },
+      unratedMaterialAllowed: true,
+    });
+  for (const hit of [
+    undefined,
+    'absent',
+    { status: 'discovered', title: 'Guess' },
+    { status: 'indexed', title: 'Title only' },
+  ]) {
+    cachedCards.mockResolvedValueOnce(new Map([[text, hit]]));
+    await check();
+    expect(post.documents).toEqual([remote]);
+    expect(post.documentsPending).toBeUndefined();
+  }
+  const rich = {
+    status: 'indexed',
+    title: 'Published',
+    imageUrl: 'https://api.clarity.surf/images/card',
+  };
+  cachedCards.mockResolvedValueOnce(new Map([[text, rich]]));
+  await check();
+  expect(post.documents).toEqual([{ ...rich, requestedUrl: text }]);
+});
+
 it('never refreshes a pending card for a revoked post', async () => {
   const text = 'https://example.org/article';
   const post = cached('one', text);
