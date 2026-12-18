@@ -154,6 +154,40 @@ export async function sliceTopWindow(
   }
 }
 
+// Trending reads two distinct orders of public roots. Only skip a speculative
+// window when a whole page can pass the variety rules without relaxing them.
+// Keep room for rendering refusals and don't count posts seen in another tab.
+async function hasTrendingReserve(
+  candidates: readonly CandidatePost[],
+  ctx: FeedEngineContext,
+  limit: number,
+  firstPage: boolean,
+): Promise<boolean> {
+  const minimum = limit + Math.ceil(limit / 4);
+  if (candidates.length < minimum) return false;
+  const seen = new Set(firstPage ? await ctx.seenPostIdsPrefetch : undefined);
+  const allow = ctx.readerInterests?.pageFilter();
+  const variety = new PageVariety(limit, !ctx.currentUserId);
+  const chosen = viewerChoicePredicate(ctx);
+  const authors = new Set<string>();
+  let available = 0;
+  let accepted = 0;
+  for (const post of candidates) {
+    if (seen.has(post.id) || (allow && !allow(post))) continue;
+    available++;
+    if (post.oxyUserId) authors.add(post.oxyUserId);
+    if (accepted < limit) {
+      const unit = { ...varietyUnitOf([post], post, chosen), source: originOf(post) };
+      if (variety.judge(unit) === 'accept') {
+        variety.add(unit);
+        accepted++;
+      }
+    }
+    if (available >= minimum && accepted >= limit && authors.size >= limit) return true;
+  }
+  return false;
+}
+
 function compareChronological(a: ChronoAnchor, b: ChronoAnchor): number {
   const delta = new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime();
   return delta || b.id.localeCompare(a.id);
@@ -1088,6 +1122,13 @@ export class FeedEngine {
     // the same authors. Give it another page of alternatives in this read.
     const pages = firstPage && ctx.viewerBaseLanguages?.length && ctx.seenPostIdsPrefetch ? 3 : 2;
     for (let scan = 0; scan < 2 && candidates.length < target; scan += 1) {
+      if (
+        scan > 0 &&
+        definition.id === 'trending' &&
+        state.phase === 'ranked' &&
+        (await hasTrendingReserve(candidates, ctx, Math.max(limit, take), firstPage))
+      )
+        break;
       // A video session can carry a full screening reserve from its
       // previous page. Skip only speculative refills, leaving the source
       // cursor intact so older videos stay reachable on the next page.

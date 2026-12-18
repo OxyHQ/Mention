@@ -1321,6 +1321,45 @@ describe('FeedEngine — persistent ranked windows', () => {
     };
   }
 
+  it.each(['diverse', 'same author', 'same network', 'overlap'])(
+    'keeps Trending cursors while avoiding only redundant windows (%s)',
+    async (scenario) => {
+      sessionMemory.enabled = true;
+      const pool = Array.from({ length: 40 }, (_, n) =>
+        scored(n + 1, 200 - n, {
+          oxyUserId: scenario === 'same author' ? 'writer' : 'writer-' + n,
+          federation:
+            n % 2 && scenario !== 'same network' ? { actorUri: 'did:plc:writer' } : undefined,
+        }),
+      );
+      registerPool(
+        'recent',
+        pool.filter((_, n) => n % 2 === 0),
+      );
+      registerPool(
+        'popular',
+        pool.filter((_, n) => n % 2 !== 0),
+      );
+      const def = { ...definition(['recent', 'popular']), id: 'trending' };
+      const recent = registry.getSource('recent');
+      if (!recent) throw new Error('Missing source');
+      const gather = vi.spyOn(recent, 'gather');
+      const overlap = scenario === 'overlap' ? pool.slice(0, 10).map((p) => p.id) : [];
+      const ctx = { seenPostIdsPrefetch: Promise.resolve(overlap) };
+      const first = await engine.run(def, ctx, { limit: 10 });
+      expect(gather).toHaveBeenCalledTimes(scenario === 'diverse' ? 1 : 2);
+      expect(first.items).toHaveLength(10);
+      const served = [...first.items];
+      let cursor = first.nextCursor;
+      for (let i = 0; i < 5 && cursor; i++) {
+        const next = await engine.run(def, ctx, { limit: 10, cursor });
+        served.push(...next.items);
+        cursor = next.nextCursor;
+      }
+      expect(served.map((row) => row.id).sort()).toEqual(pool.map((p) => p.id).sort());
+    },
+  );
+
   it('skips speculative video refills with a diverse reserve and still reaches the tail', async () => {
     sessionMemory.enabled = true;
     const pool = Array.from({ length: 38 }, (_, n) => scored(n + 1, 200 - n));
