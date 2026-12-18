@@ -4494,4 +4494,268 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     poster: { at: 402, centerX: 0.36 },
     trailer: { at: 42, seconds: 10 },
   },
+  // ─── Public domain batch PD-A1 (silent films) ────────────────────────────
+  {
+    slug: 'le-voyage-dans-la-lune',
+    // Its title logo: white "LE VOYAGE DANS LA LUNE" cut from the film's own title card; the Star Film line is excluded.
+    logoInk: 'light',
+    titleLogos: [
+      {
+        language: 'fr',
+        title: 'Le Voyage dans la Lune',
+        alt: 'Le Voyage dans la Lune',
+        source: 'adapted',
+        original: true,
+        asset: 'le-voyage-dans-la-lune.png',
+      },
+    ],
+    kind: 'short',
+    title: 'Le Voyage dans la Lune',
+    synopsis: [
+      en(
+        "Professor Barbenfouillis and his fellow astronomers build a cannon and a capsule to travel to the Moon. On arrival they meet the strange Selenites, are captured and manage to escape, falling back to Earth and splashing down in the ocean. Georges Méliès's 1902 silent fantasy, a landmark of early cinema famous for its hand-painted sets and camera tricks.",
+      ),
+      es(
+        'El profesor Barbenfouillis y sus colegas astrónomos construyen un cañón y una cápsula para viajar a la Luna. Al llegar conocen a los extraños selenitas, son capturados y logran escapar, cayendo de vuelta a la Tierra y amerizando en el océano. La fantasía muda de Georges Méliès de 1902, un hito del primer cine, famosa por sus decorados pintados a mano y sus trucos de cámara.',
+      ),
+      ar(
+        'يبني البروفيسور باربنفوي وزملاؤه الفلكيون مدفعًا وكبسولة للسفر إلى القمر. وعند وصولهم يلتقون بالسيلينيت الغريبين، فيُؤسرون ثم ينجحون في الفرار، ويسقطون عائدين إلى الأرض ويهبطون في المحيط. فيلم الخيال الصامت لجورج ميلييس عام 1902، وهو علامة فارقة في بدايات السينما، اشتهر بديكوراته المرسومة يدويًا وحيله السينمائية.',
+      ),
+      bn(
+        'অধ্যাপক বারবেনফুই ও তাঁর জ্যোতির্বিজ্ঞানী সহকর্মীরা চাঁদে যাওয়ার জন্য একটি কামান ও একটি ক্যাপসুল তৈরি করেন। সেখানে পৌঁছে তাঁরা অদ্ভুত সেলেনীয়দের দেখা পান, বন্দি হন এবং পালাতে সক্ষম হন; তারপর পৃথিবীতে ফিরে এসে মহাসাগরে নামেন। জর্জ মেলিয়েসের ১৯০২ সালের নির্বাক কল্পকাহিনি, প্রারম্ভিক চলচ্চিত্রের এক মাইলফলক, যা হাতে আঁকা সেট ও ক্যামেরার কৌশলের জন্য বিখ্যাত।',
+      ),
+      ca(
+        "El professor Barbenfouillis i els seus col·legues astrònoms construeixen un canó i una càpsula per viatjar a la Lluna. En arribar coneixen els estranys selenites, són capturats i aconsegueixen escapar, caient de nou a la Terra i ameritzant a l'oceà. La fantasia muda de Georges Méliès de 1902, una fita del primer cinema, famosa pels seus decorats pintats a mà i els seus trucs de càmera.",
+      ),
+      de(
+        "Professor Barbenfouillis und seine Astronomenkollegen bauen eine Kanone und eine Kapsel, um zum Mond zu reisen. Dort begegnen sie den seltsamen Seleniten, werden gefangen genommen und können fliehen; sie fallen zur Erde zurück und landen im Ozean. Georges Méliès' Stummfilm-Fantasie von 1902, ein Meilenstein des frühen Kinos, berühmt für ihre handgemalten Kulissen und Kameratricks.",
+      ),
+      fr(
+        "Le professeur Barbenfouillis et ses collègues astronomes construisent un canon et un obus pour voyager jusqu'à la Lune. À leur arrivée, ils rencontrent les étranges Sélénites, sont capturés et parviennent à s'échapper, retombant sur Terre et amerrissant dans l'océan. La féerie muette de Georges Méliès (1902), un jalon des débuts du cinéma, célèbre pour ses décors peints à la main et ses trucages.",
+      ),
+      hi(
+        'प्रोफ़ेसर बार्बेनफ़ुई और उनके खगोलशास्त्री साथी चाँद तक जाने के लिए एक तोप और एक कैप्सूल बनाते हैं। वहाँ पहुँचकर उनकी मुलाक़ात अजीब सेलेनाइट्स से होती है, वे बंदी बना लिए जाते हैं और भाग निकलते हैं, फिर पृथ्वी पर लौटकर महासागर में उतरते हैं। जॉर्ज मेलिएस की 1902 की मूक फ़ैंटेसी, शुरुआती सिनेमा का एक मील का पत्थर, जो हाथ से रंगे सेट और कैमरा ट्रिक्स के लिए मशहूर है।',
+      ),
+      id(
+        'Profesor Barbenfouillis dan rekan-rekan astronomnya membangun meriam dan kapsul untuk pergi ke Bulan. Setibanya di sana mereka bertemu para Selenite yang aneh, ditawan, lalu berhasil melarikan diri, jatuh kembali ke Bumi dan mendarat di lautan. Film fantasi bisu Georges Méliès tahun 1902, tonggak awal perfilman, yang terkenal karena dekorasi yang dilukis tangan dan trik kameranya.',
+      ),
+      it(
+        "Il professor Barbenfouillis e i suoi colleghi astronomi costruiscono un cannone e una capsula per viaggiare fino alla Luna. All'arrivo incontrano gli strani Seleniti, vengono catturati e riescono a fuggire, ricadendo sulla Terra e ammarando nell'oceano. La fantasia muta di Georges Méliès del 1902, una pietra miliare del primo cinema, celebre per le scenografie dipinte a mano e i trucchi di macchina.",
+      ),
+      ja(
+        'バルベンフーイ教授と天文学者の仲間たちは、月へ行くために大砲とカプセルを作る。月に着いた一行は奇妙な月世界の住人セレナイトたちに出会い、捕らえられるが脱出に成功し、地球へ落ちて海に着水する。手描きのセットとカメラトリックで知られる、ジョルジュ・メリエスによる1902年のサイレント・ファンタジー。映画草創期の画期的な作品。',
+      ),
+      pt(
+        'O professor Barbenfouillis e seus colegas astrônomos constroem um canhão e uma cápsula para viajar até a Lua. Ao chegar, encontram os estranhos selenitas, são capturados e conseguem escapar, caindo de volta à Terra e amerissando no oceano. A fantasia muda de Georges Méliès de 1902, um marco do cinema pioneiro, famosa por seus cenários pintados à mão e seus truques de câmera.',
+      ),
+      ru(
+        'Профессор Барбенфуй и его коллеги-астрономы строят пушку и капсулу, чтобы отправиться на Луну. Там они встречают странных селенитов, попадают в плен, но сбегают, падают обратно на Землю и приводняются в океане. Немая фантазия Жоржа Мельеса 1902 года — веха раннего кино, знаменитая расписанными вручную декорациями и трюками с камерой.',
+      ),
+      tr(
+        "Profesör Barbenfouillis ve astronom arkadaşları Ay'a gitmek için bir top ve bir kapsül yapar. Oraya vardıklarında tuhaf Selenitlerle karşılaşır, esir düşer ve kaçmayı başarırlar; Dünya'ya geri düşüp okyanusa inerler. Georges Méliès'nin 1902 tarihli sessiz fantastik filmi, erken sinemanın dönüm noktalarından biri; elle boyanmış dekorları ve kamera hileleriyle ünlüdür.",
+      ),
+      zh(
+        '巴比弗耶教授和他的天文学家同伴们造了一门大炮和一个太空舱，准备前往月球。到达后，他们遇到了奇异的月球人，被俘后又成功逃脱，最后落回地球并坠入大海。乔治·梅里爱1902年的这部默片幻想片是早期电影的里程碑，以手绘布景和摄影特技闻名。',
+      ),
+    ],
+    year: 1902,
+    runtimeMinutes: 13,
+    director: 'Georges Méliès',
+    genres: ['fantasy', 'science-fiction'],
+    licenseId: 'PDM',
+    ageRating: '0',
+    attribution:
+      "Le Voyage dans la Lune (1902), directed by Georges Méliès. Public domain. Title logo cut out by Mention from the film's own title card.",
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Le_Voyage_dans_la_Lune_(1902).webm',
+      licensor: 'Public domain',
+      notes:
+        'Public domain worldwide: Georges Méliès died in 1938 (more than 80 years p.m.a.; Commons PD-old-80-expired). Approved by Legal for worldwide release (2026-12-18, A1-1). Only the original black-and-white version is used: the 2011 hand-coloured restoration (A1-1b) is excluded because of possible restoration/derivative rights. Silent, no audio stream. Artwork: frames of the film, no AI imagery. All ages: content-based (Oxy editorial).',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/6/6d/Le_Voyage_dans_la_Lune_%281902%29.webm',
+      mime: 'video/webm',
+    },
+    backdrop: { at: 330 },
+    poster: { at: 420, centerX: 0.5 },
+    trailer: { at: 326, seconds: 12 },
+  },
+  {
+    slug: 'the-great-train-robbery',
+    // Its title logo: the film's own title lettering "THE GREAT TRAIN ROBBERY" cut from its title card; the small trade mark above it is excluded.
+    logoInk: 'light',
+    titleLogos: [
+      {
+        language: 'en',
+        title: 'The Great Train Robbery',
+        alt: 'The Great Train Robbery',
+        source: 'adapted',
+        original: true,
+        asset: 'the-great-train-robbery.png',
+      },
+    ],
+    kind: 'short',
+    title: 'The Great Train Robbery',
+    synopsis: [
+      en(
+        "A gang of outlaws overpowers a telegraph operator, holds up a train, robs its passengers and escapes with the loot. A posse sets out in pursuit, and the chase ends in a shootout in the woods. Edwin S. Porter's 1903 silent Western, a pioneering narrative film of early American cinema.",
+      ),
+      es(
+        'Una banda de forajidos reduce a un telegrafista, asalta un tren, roba a sus pasajeros y huye con el botín. Un grupo de hombres sale en su persecución y la caza termina en un tiroteo en el bosque. El wéstern mudo de Edwin S. Porter de 1903, una película narrativa pionera del primer cine estadounidense.',
+      ),
+      ar(
+        'تتغلّب عصابة من الخارجين عن القانون على عامل التلغراف، وتسطو على قطار وتسرق ركابه ثم تفر بالغنائم. تنطلق مجموعة من الرجال في مطاردتهم، وينتهي المطارد بإطلاق نار في الغابة. فيلم الغرب الأمريكي الصامت لإدوين بورتر عام 1903، وهو فيلم سردي رائد في بدايات السينما الأمريكية.',
+      ),
+      bn(
+        'একদল দস্যু একজন টেলিগ্রাফ কর্মীকে কাবু করে, একটি ট্রেনে ডাকাতি করে, যাত্রীদের সর্বস্ব লুট করে এবং লুটের মাল নিয়ে পালিয়ে যায়। একদল মানুষ তাদের পিছু ধাওয়া করে, আর সেই ধাওয়া বনের মধ্যে গোলাগুলিতে শেষ হয়। এডউইন এস. পোর্টারের ১৯০৩ সালের নির্বাক ওয়েস্টার্ন, প্রারম্ভিক আমেরিকান চলচ্চিত্রের একটি পথিকৃৎ কাহিনিচিত্র।',
+      ),
+      ca(
+        "Una banda de bandits redueix un telegrafista, assalta un tren, roba els passatgers i fuig amb el botí. Un grup d'homes surt a perseguir-los i la cacera acaba en un tiroteig al bosc. El western mut d'Edwin S. Porter de 1903, una pel·lícula narrativa pionera del primer cinema nord-americà.",
+      ),
+      de(
+        'Eine Bande von Gesetzlosen überwältigt einen Telegrafisten, überfällt einen Zug, beraubt die Fahrgäste und flieht mit der Beute. Ein Aufgebot nimmt die Verfolgung auf, und die Jagd endet in einer Schießerei im Wald. Edwin S. Porters Stummfilm-Western von 1903, ein bahnbrechender Erzählfilm des frühen amerikanischen Kinos.',
+      ),
+      fr(
+        "Une bande de hors-la-loi maîtrise un télégraphiste, attaque un train, dépouille ses passagers et s'enfuit avec le butin. Un groupe d'hommes se lance à leur poursuite, et la chasse s'achève par une fusillade dans les bois. Le western muet d'Edwin S. Porter (1903), un film narratif pionnier des débuts du cinéma américain.",
+      ),
+      hi(
+        'डाकुओं का एक गिरोह एक टेलीग्राफ़ कर्मचारी को काबू करता है, एक ट्रेन को लूटता है, यात्रियों से सामान छीनता है और लूट लेकर भाग जाता है। लोगों का एक दल उनका पीछा करता है और यह पीछा जंगल में गोलीबारी के साथ खत्म होता है। एडविन एस. पोर्टर की 1903 की मूक वेस्टर्न फ़िल्म, शुरुआती अमेरिकी सिनेमा की एक अग्रणी कथा-फ़िल्म।',
+      ),
+      id(
+        'Sekelompok penjahat melumpuhkan seorang petugas telegraf, merampok sebuah kereta, merampas barang para penumpang, dan kabur membawa hasil rampokan. Sekelompok orang mengejar mereka, dan pengejaran itu berakhir dengan baku tembak di hutan. Film koboi bisu Edwin S. Porter tahun 1903, film naratif perintis dari awal perfilman Amerika.',
+      ),
+      it(
+        "Una banda di fuorilegge sopraffà un telegrafista, assalta un treno, rapina i passeggeri e fugge con il bottino. Un gruppo di uomini si lancia all'inseguimento e la caccia si conclude con una sparatoria nel bosco. Il western muto di Edwin S. Porter del 1903, un film narrativo pionieristico del primo cinema americano.",
+      ),
+      ja(
+        'ならず者の一味が電信係を取り押さえ、列車を襲って乗客から金品を奪い、戦利品を持って逃走する。追跡隊が彼らを追い、追撃は森の中の銃撃戦で終わる。エドウィン・S・ポーターによる1903年のサイレント西部劇。初期アメリカ映画を代表する先駆的な物語映画。',
+      ),
+      pt(
+        'Um bando de fora da lei rende um telegrafista, assalta um trem, rouba os passageiros e foge com o produto do roubo. Um grupo de homens sai em perseguição, e a caçada termina em um tiroteio no bosque. O faroeste mudo de Edwin S. Porter de 1903, um filme narrativo pioneiro do cinema americano dos primeiros tempos.',
+      ),
+      ru(
+        'Банда преступников одолевает телеграфиста, нападает на поезд, грабит пассажиров и скрывается с добычей. Отряд мужчин бросается в погоню, и преследование заканчивается перестрелкой в лесу. Немой вестерн Эдвина Портера 1903 года — новаторский сюжетный фильм раннего американского кино.',
+      ),
+      tr(
+        "Bir haydut çetesi telgraf memurunu etkisiz hâle getirir, bir treni basar, yolcuları soyar ve ganimetle kaçar. Bir grup adam peşlerine düşer ve takip ormanda bir silahlı çatışmayla sona erer. Edwin S. Porter'ın 1903 tarihli sessiz western filmi, erken dönem Amerikan sinemasının öncü anlatılı filmlerinden biri.",
+      ),
+      zh(
+        '一伙歹徒制服了电报员，抢劫了一列火车，抢走乘客的财物后带着赃物逃走。一队人马展开追捕，追逐最终在树林中的枪战里结束。埃德温·S·鲍特1903年的这部默片西部片，是美国早期电影中具有开创意义的叙事影片。',
+      ),
+    ],
+    year: 1903,
+    runtimeMinutes: 13,
+    director: 'Edwin S. Porter',
+    genres: ['drama'],
+    licenseId: 'PDM',
+    ageRating: '0',
+    attribution:
+      "The Great Train Robbery (1903), directed by Edwin S. Porter. Public domain. Title logo cut out by Mention from the film's own title card.",
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:The_Great_Train_Robbery_(1903),_Original_version.webm',
+      licensor: 'Public domain',
+      notes:
+        'Public domain worldwide: Edwin S. Porter died in 1941 (more than 80 years p.m.a.; Commons PD-old + PD-US-expired). Approved by Legal for worldwide release (2026-12-18, A1-2). Original version, silent, no audio stream. Artwork: frames of the film, no AI imagery. All ages: a Western shootout without gore, content-based (Oxy editorial).',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/4/49/The_Great_Train_Robbery_%281903%29%2C_Original_version.webm',
+      mime: 'video/webm',
+    },
+    backdrop: { at: 437 },
+    poster: { at: 262, centerX: 0.569 },
+    trailer: { at: 430, seconds: 12 },
+  },
+  {
+    slug: 'symphonie-bizarre',
+    // Its title logo: yellow "SYMPHONIE BIZARRE" cut from the film's own title card.
+    logoInk: 'light',
+    titleLogos: [
+      {
+        language: 'fr',
+        title: 'Symphonie bizarre',
+        alt: 'Symphonie bizarre',
+        source: 'adapted',
+        original: true,
+        asset: 'symphonie-bizarre.png',
+      },
+    ],
+    kind: 'short',
+    title: 'Symphonie bizarre',
+    synopsis: [
+      en(
+        "A street band in eccentric costumes marches and plays, then vanishes into the ground one musician at a time. Parasols open and close on their own, and a troupe of costumed performers gathers for a strange musical spectacle. Segundo de Chomón's 1909 silent trick film, full of playful early special effects and colour tinting.",
+      ),
+      es(
+        'Una banda callejera con trajes excéntricos desfila y toca, y luego desaparece bajo tierra músico a músico. Las sombrillas se abren y se cierran solas, y una troupe de artistas disfrazados se reúne para un extraño espectáculo musical. El film de trucos mudo de Segundo de Chomón de 1909, lleno de juguetones efectos especiales primitivos y virajes de color.',
+      ),
+      ar(
+        'تعزف فرقة شارع ترتدي أزياء غريبة الأطوار وتسير في موكب، ثم يختفي موسيقيوها تحت الأرض واحدًا تلو الآخر. تنفتح المظلات وتنغلق من تلقاء نفسها، وتجتمع فرقة من المؤدين بأزياء تنكرية لتقدّم عرضًا موسيقيًا عجيبًا. فيلم الحيل الصامت لسيغوندو دي شومون عام 1909، المليء بالمؤثرات الخاصة المبكرة المرحة وبالتلوين.',
+      ),
+      bn(
+        'উদ্ভট পোশাক পরা একটি পথের বাদকদল বাজাতে বাজাতে এগোয়, তারপর একে একে মাটির নিচে অদৃশ্য হয়ে যায়। ছাতাগুলো নিজে থেকেই খোলে ও বন্ধ হয়, আর ছদ্মবেশী শিল্পীদের একটি দল এক অদ্ভুত সঙ্গীতানুষ্ঠানের জন্য জড়ো হয়। সেগুন্দো দে চোমোনের ১৯০৯ সালের নির্বাক কৌশল-চিত্র, যা কৌতুকপূর্ণ প্রারম্ভিক বিশেষ প্রভাব ও রঙের টোনে ভরা।',
+      ),
+      ca(
+        "Una banda de carrer amb vestits excèntrics desfila i toca, i després desapareix sota terra músic a músic. Les ombrel·les s'obren i es tanquen soles, i una troupe d'artistes disfressats es reuneix per a un estrany espectacle musical. El film de trucs mut de Segundo de Chomón de 1909, ple d'efectes especials primitius juganers i viratges de color.",
+      ),
+      de(
+        'Eine Straßenkapelle in exzentrischen Kostümen marschiert und spielt, dann verschwindet ein Musiker nach dem anderen im Boden. Sonnenschirme öffnen und schließen sich von selbst, und eine Truppe kostümierter Darsteller versammelt sich zu einem seltsamen musikalischen Spektakel. Segundo de Chomóns Stummfilm-Trickfilm von 1909, voller verspielter früher Spezialeffekte und Farbviragen.',
+      ),
+      fr(
+        "Une fanfare de rue aux costumes excentriques défile et joue, puis disparaît sous terre, musicien après musicien. Des ombrelles s'ouvrent et se ferment toutes seules, et une troupe d'artistes costumés se réunit pour un étrange spectacle musical. Le film à trucs muet de Segundo de Chomón (1909), plein d'effets spéciaux primitifs pleins de fantaisie et de virages colorés.",
+      ),
+      hi(
+        'अजीबोगरीब पोशाकें पहने सड़क का एक बैंड बजता हुआ आगे बढ़ता है, फिर एक-एक करके संगीतकार ज़मीन में गायब हो जाते हैं। छाते अपने आप खुलते और बंद होते हैं, और वेशभूषा पहने कलाकारों की एक टोली एक अजीब संगीत तमाशे के लिए इकट्ठा होती है। सेगुंदो दे चोमोन की 1909 की मूक ट्रिक फ़िल्म, जो चंचल शुरुआती विशेष प्रभावों और रंगों की टिंटिंग से भरी है।',
+      ),
+      id(
+        'Sebuah grup musik jalanan dengan kostum nyentrik berbaris sambil bermain musik, lalu lenyap ke dalam tanah satu per satu. Payung-payung terbuka dan tertutup sendiri, dan sekelompok pemain berkostum berkumpul untuk pertunjukan musik yang aneh. Film trik bisu Segundo de Chomón tahun 1909, penuh efek khusus awal yang jenaka dan pewarnaan gambar.',
+      ),
+      it(
+        'Una banda di strada in costumi eccentrici sfila e suona, poi scompare sottoterra un musicista alla volta. Gli ombrellini si aprono e si chiudono da soli, e una troupe di artisti in costume si riunisce per uno strano spettacolo musicale. Il film a trucchi muto di Segundo de Chomón del 1909, ricco di giocosi effetti speciali primitivi e viraggi di colore.',
+      ),
+      ja(
+        '風変わりな衣装の街頭楽団が演奏しながら行進し、やがて楽士が一人ずつ地面の中へ消えていく。日傘はひとりでに開いたり閉じたりし、仮装した芸人たちが奇妙な音楽の見世物のために集まる。遊び心あふれる初期の特殊効果と色調の着色に満ちた、セグンド・デ・チョモンによる1909年のサイレント・トリック映画。',
+      ),
+      pt(
+        'Uma banda de rua com trajes excêntricos desfila e toca, depois desaparece sob o chão, músico por músico. Sombrinhas se abrem e fecham sozinhas, e uma trupe de artistas fantasiados se reúne para um estranho espetáculo musical. O filme de truques mudo de Segundo de Chomón de 1909, cheio de divertidos efeitos especiais primitivos e viragens de cor.',
+      ),
+      ru(
+        'Уличный оркестр в эксцентричных костюмах марширует и играет, а затем музыканты один за другим исчезают под землёй. Зонтики сами раскрываются и закрываются, и труппа ряженых артистов собирается на странное музыкальное представление. Немая трюковая картина Сегундо де Чомона 1909 года, полная игривых ранних спецэффектов и цветного тонирования.',
+      ),
+      tr(
+        "Tuhaf kostümler giymiş bir sokak bandosu çalarak yürür, sonra müzisyenler birer birer yerin altına kaybolur. Şemsiyeler kendiliğinden açılıp kapanır ve kostümlü oyunculardan oluşan bir topluluk tuhaf bir müzik gösterisi için bir araya gelir. Segundo de Chomón'un 1909 tarihli sessiz hile filmi; oyuncu erken dönem özel efektler ve renk tonlamalarıyla doludur.",
+      ),
+      zh(
+        '一支穿着古怪服装的街头乐队边走边演奏，随后乐手们一个接一个地消失在地下。阳伞自己张开又合上，一群装扮奇特的表演者聚在一起，呈现一场奇异的音乐表演。塞贡多·德·乔蒙1909年的这部默片特技片充满了俏皮的早期特效和染色画面。',
+      ),
+    ],
+    year: 1909,
+    runtimeMinutes: 4,
+    director: 'Segundo de Chomón',
+    genres: ['fantasy', 'comedy'],
+    licenseId: 'PDM',
+    ageRating: '0',
+    attribution:
+      "Symphonie bizarre (1909), directed by Segundo de Chomón. Public domain. Title logo cut out by Mention from the film's own title card.",
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Segundo_de_Chomon-Symphonie_bizarre-1909.webm',
+      licensor: 'Public domain',
+      notes:
+        'Public domain worldwide: Segundo de Chomón died in 1929 (more than 80 years p.m.a.; Commons PD-old-70-1923). Approved by Legal for worldwide release (2026-12-18, A1-5). Silent, no audio stream; hand-tinted print. Artwork: frames of the film, no AI imagery. All ages: content-based (Oxy editorial).',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/2/2e/Segundo_de_Chomon-Symphonie_bizarre-1909.webm',
+      mime: 'video/webm',
+    },
+    backdrop: { at: 252 },
+    poster: { at: 166, centerX: 0.5 },
+    trailer: { at: 160, seconds: 12 },
+  },
 ];
