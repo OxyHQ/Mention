@@ -8,6 +8,7 @@ Oxy's own source-available license. See [License](#license) for usage terms.
 
 <p align="center">
   <a href="https://mention.org"><img alt="mention.org" src="https://img.shields.io/badge/mention.org-440151?style=flat-square"></a>
+  <a href="https://play.google.com/store/apps/details?id=org.mention.app"><img alt="Get it on Google Play" src="https://img.shields.io/badge/Get_it_on_Google_Play-34A853?style=flat-square&logo=google-play&logoColor=white"></a>
   <a href="./LICENSE"><img alt="License Breathe 1.0" src="https://img.shields.io/badge/license-Breathe%201.0-informational?style=flat-square"></a>
   <img alt="TypeScript 6" src="https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Bun 1.4.5" src="https://img.shields.io/badge/Bun-1.4.5-000000?style=flat-square&logo=bun&logoColor=white">
