@@ -228,6 +228,33 @@ it('fills pending cards in flat and sliced copies after authorization in one cac
   }
   expect(hydrate).not.toHaveBeenCalled();
 });
+it('retains a provisional card on a cache miss and upgrades it on the next authorized hit', async () => {
+  const text = 'https://example.org/a-link-with-words';
+  const post = cached('one', text);
+  post.documentsPending = true;
+  post.documents = [
+    { requestedUrl: text, status: 'discovered', title: 'Provisional' } as NonNullable<
+      HydratedPost['documents']
+    >[number],
+  ];
+  records.mockResolvedValue([row('one', text)]);
+  authorize.mockResolvedValue(allow('one'));
+  const check = () =>
+    revalidateAnonymousFeed({
+      page: { items: [post], totalCount: 1, hasMore: false },
+      revisions: { one: postRevision(row('one', text)) },
+      unratedMaterialAllowed: true,
+    });
+  cachedCards.mockResolvedValueOnce(new Map());
+  await check();
+  expect(post.documentsPending).toBe(true);
+  expect(post.documents[0].title).toBe('Provisional');
+  cachedCards.mockResolvedValueOnce(new Map([[text, { status: 'indexed', title: 'Published' }]]));
+  await check();
+  expect(post.documentsPending).toBeUndefined();
+  expect(post.documents.map((d) => d.title)).toEqual(['Published']);
+});
+
 it('never refreshes a pending card for a revoked post', async () => {
   const text = 'https://example.org/article';
   const post = cached('one', text);

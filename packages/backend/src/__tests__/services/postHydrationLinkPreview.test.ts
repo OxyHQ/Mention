@@ -321,6 +321,30 @@ describe('PostHydrationService — documents sourced from Clarity', () => {
     },
   );
 
+  it('keeps URL titles visible while refreshing, then replaces them without a cache delay', async () => {
+    resolveDocuments.mockResolvedValueOnce({
+      data: [
+        {
+          url: POST_URL,
+          status: 'queued',
+          document: {
+            ...resolvedPreview(POST_URL, 'Provisional'),
+            status: 'discovered',
+            description: undefined,
+            imageUrl: undefined,
+          },
+        },
+      ],
+    });
+    const waiting = await hydrate();
+    expect(waiting.documents?.[0]?.title).toBe('Provisional');
+    expect(waiting.documentsPending).toBe(true);
+    mockDocuments({ [POST_URL]: resolvedPreview(POST_URL, 'From publisher') });
+    const ready = await hydrate();
+    expect(ready.documents?.[0]?.title).toBe('From publisher');
+    expect(ready.documentsPending).toBeUndefined();
+  });
+
   it('carries no pending flag once every card is resolved', async () => {
     mockDocuments({ [POST_URL]: resolvedPreview(POST_URL, 'First') });
 

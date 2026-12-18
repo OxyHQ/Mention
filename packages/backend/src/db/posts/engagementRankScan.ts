@@ -126,10 +126,11 @@ export interface EngagementRankKeyset {
   id: string;
 }
 
-/** An inclusive `created_at` window. */
+/** Inclusive by default. Adjacent slices exclude their shared upper edge. */
 export interface EngagementRankWindow {
   since?: Date;
   until?: Date;
+  untilExclusive?: boolean;
 }
 
 export interface EngagementRankScan {
@@ -303,7 +304,8 @@ function keysetSql(
 function windowSql(createdAt: AnyPgColumn, window: EngagementRankWindow | undefined): SQL[] {
   const bounds: SQL[] = [];
   if (window?.since) bounds.push(gte(createdAt, window.since));
-  if (window?.until) bounds.push(lte(createdAt, window.until));
+  if (window?.until)
+    bounds.push(window.untilExclusive ? lt(createdAt, window.until) : lte(createdAt, window.until));
   return bounds;
 }
 

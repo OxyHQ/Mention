@@ -141,7 +141,8 @@ async function refreshPendingCards(rendered: HydratedPostSummary[]): Promise<voi
     if (!urls.length) continue;
     pending.set(post, urls);
     for (const url of urls)
-      if (!post.documents?.some((doc) => doc.requestedUrl === url)) missing.add(url);
+      if (!post.documents?.some((doc) => doc.requestedUrl === url && doc.status !== 'discovered'))
+        missing.add(url);
   }
   if (!missing.size) return;
   const hits = await cachedClarityDocuments([...missing]);
@@ -152,9 +153,14 @@ async function refreshPendingCards(rendered: HydratedPostSummary[]): Promise<voi
     for (const url of urls) {
       const current = cards.get(url);
       const hit = hits.get(url);
-      if (current) documents.push(current);
-      else if (!hit) complete = false;
-      else if (hit !== 'absent') documents.push({ ...hit, requestedUrl: url });
+      if (current && current.status !== 'discovered') documents.push(current);
+      else if (!hit) {
+        if (current) documents.push(current);
+        complete = false;
+      } else if (hit !== 'absent') {
+        documents.push({ ...hit, requestedUrl: url });
+        if (hit.status === 'discovered') complete = false;
+      }
     }
     // Preserve legacy cards whose source URL cannot be reconstructed.
     if (post.documents?.some((doc) => !doc.requestedUrl || !urls.includes(doc.requestedUrl)))
