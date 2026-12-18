@@ -119,6 +119,8 @@ export class PageVariety {
 export interface VariedSelection<T> {
   /** At most `limit` items: those that fit, then deferred ones if the page was short. */
   page: T[];
+  /** A replacement satisfying every cap. Never part of the selected page. */
+  reserve?: T;
   /** Copies of something already on the page. Never used as filler. */
   duplicates: T[];
   /** Over a cap and not used as filler. */
@@ -133,6 +135,7 @@ export function selectVaried<T>(
   unitOf: (item: T) => VarietyUnit,
   limit: number,
   anonymous = false,
+  prepareReplacement = false,
 ): VariedSelection<T> {
   const variety = new PageVariety(limit, anonymous);
   const page: T[] = [];
@@ -175,5 +178,22 @@ export function selectVaried<T>(
     }
     overflow = deferred;
   }
-  return { page, duplicates, deferred: overflow.map((entry) => entry.item), held };
+  const selection: VariedSelection<T> = {
+    page,
+    duplicates,
+    deferred: overflow.map((entry) => entry.item),
+    held,
+  };
+  if (prepareReplacement && page.length === limit) {
+    // All items before this point were either accepted or held. Do not spend
+    // or collapse any further items when looking for a single spare.
+    for (let i = page.length + held.length; i < items.length; i++) {
+      const item = items[i];
+      if (variety.judge(unitOf(item)) === 'accept') {
+        selection.reserve = item;
+        break;
+      }
+    }
+  }
+  return selection;
 }

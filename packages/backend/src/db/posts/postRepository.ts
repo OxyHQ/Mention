@@ -353,7 +353,11 @@ function childRowsJson(
   columns: ChildColumns,
   where: SQL,
   orderBy: SQL,
+  include = true,
 ): SQL {
+  // A gate only consumes the text and media projection. An omitted
+  // relation must not appear in the statement, even as a filtered join.
+  if (!include) return sql`null`;
   const aliased = Object.fromEntries(
     Object.entries(columns).map(([key, column]) => [key, sql`${column}`.as(key)]),
   );
@@ -409,6 +413,8 @@ const variantMediaColumns = getTableColumns(postVariantMedia);
 const variantAltColumns = getTableColumns(postVariantAltTexts);
 const captionColumns = getTableColumns(oxyFileCaptions);
 
+type GateProjection = { sources?: boolean; variantAlt?: boolean };
+
 /**
  * Every child table's rows for a set of post ids, in ONE statement — never one
  * per post, and no longer one per table.
@@ -431,7 +437,11 @@ const captionColumns = getTableColumns(oxyFileCaptions);
  * Exported for the equivalence suite (`postChildRowsSingleStatement.test.ts`),
  * which compares it, table by table, with the per-table reads it replaced.
  */
-export async function readPostChildTables(db: DatabaseOrTransaction, postIds: readonly string[]) {
+export async function readPostChildTables(
+  db: DatabaseOrTransaction,
+  postIds: readonly string[],
+  gate?: GateProjection,
+) {
   const ids = [...postIds];
   // The ids bind as ONE array per filter. As an `IN` list, ten filters over one
   // statement would pass Postgres' 65,535-parameter ceiling at about 6,500
@@ -458,6 +468,7 @@ export async function readPostChildTables(db: DatabaseOrTransaction, postIds: re
       // (an id never changes); if true insertion order ever matters, it needs a
       // `position` column and a migration, not a different sort.
       sql`case ${childColumn('role')} when 'owner' then 0 else 1 end, ${childColumn('id')} asc`,
+      !gate,
     )} as authorships,
     ${childRowsJson(
       db,
@@ -486,6 +497,7 @@ export async function readPostChildTables(db: DatabaseOrTransaction, postIds: re
       sourceColumns,
       ofPosts(postSources.postId),
       sql`${childColumn('position')} asc`,
+      !gate || gate.sources === true,
     )} as sources,
     ${childRowsJson(
       db,
@@ -493,6 +505,7 @@ export async function readPostChildTables(db: DatabaseOrTransaction, postIds: re
       mentionColumns,
       ofPosts(postMentions.postId),
       sql`${childColumn('id')} asc`,
+      !gate,
     )} as mentions,
     ${childRowsJson(
       db,
@@ -500,6 +513,7 @@ export async function readPostChildTables(db: DatabaseOrTransaction, postIds: re
       recipientColumns,
       ofPosts(postRecipients.postId),
       sql`${childColumn('oxyUserId')} asc`,
+      !gate,
     )} as recipients,
     ${childRowsJson(
       db,
@@ -512,6 +526,7 @@ export async function readPostChildTables(db: DatabaseOrTransaction, postIds: re
       // page never reshuffles between reads. If true insertion order ever
       // matters, it needs a `position` column and a migration.
       sql`${childColumn('relevance')} desc nulls last, ${childColumn('name')} asc`,
+      !gate,
     )} as topic_refs,
     ${childRowsJson(
       db,
@@ -526,6 +541,7 @@ export async function readPostChildTables(db: DatabaseOrTransaction, postIds: re
       variantAltColumns,
       inArray(postVariantAltTexts.variantId, variantIdsOfPosts),
       sql`${childColumn('mediaId')} asc`,
+      !gate || gate.variantAlt === true,
     )} as variant_alt_texts,
     ${childRowsJson(
       db,
@@ -554,6 +570,7 @@ export async function readPostChildTables(db: DatabaseOrTransaction, postIds: re
         ),
       ) as SQL,
       sql`${childColumn('fileId')} asc, ${childColumn('lang')} asc`,
+      !gate,
     )} as captions`);
   return {
     authorships: decodeChildRows(authorshipColumns, row?.authorships),
@@ -574,6 +591,7 @@ export async function readPostChildTables(db: DatabaseOrTransaction, postIds: re
 async function loadChildRows(
   db: DatabaseOrTransaction,
   postIds: readonly string[],
+  gate?: GateProjection,
 ): Promise<PostChildRows> {
   const {
     authorships: authorshipRows,
@@ -587,7 +605,7 @@ async function loadChildRows(
     variantMedia: variantMediaRows,
     variantAltTexts: variantAltRows,
     captions: captionRows,
-  } = await readPostChildTables(db, postIds);
+  } = await readPostChildTables(db, postIds, gate);
 
   return {
     authorships: groupBy(
@@ -956,103 +974,27 @@ const NO_CHILD_ROWS: PostChildRows = {
 };
 
 /**
- * Text/media evidence for gates evaluating bounded shell candidates. Four batched
- * reads, plus optional source/variant-alt batches only for filters needing them.
+ * Text/media evidence for gates evaluating bounded shell candidates. One statement
+ * and snapshot, with sources and variant alt text only when requested.
  * Query count is independent of post count; no author, network or full-record hydration.
  * This is a partial content projection, never a replacement for public hydration.
  */
 export async function loadPostGateContent(
   postIds: readonly string[],
   db: DatabaseOrTransaction = getDb(),
-  options: { sources?: boolean; variantAlt?: boolean } = {},
+  options: GateProjection = {},
 ): Promise<Map<string, Pick<StoredPostContent, 'variants' | 'media' | 'attachments' | 'sources'>>> {
   const ids = [...new Set(postIds)];
   if (!ids.length) return new Map();
-  const variantIds = db
-    .select({ id: postContentVariants.id })
-    .from(postContentVariants)
-    .where(inArray(postContentVariants.postId, ids));
-  const [variants, media, variantMedia, attachments, sources, variantAlt] = await Promise.all([
-    db
-      .select(variantReadColumns)
-      .from(postContentVariants)
-      .where(inArray(postContentVariants.postId, ids))
-      .orderBy(asc(postContentVariants.position)),
-    db
-      .select()
-      .from(postMedia)
-      .where(inArray(postMedia.postId, ids))
-      .orderBy(asc(postMedia.position)),
-    db
-      .select()
-      .from(postVariantMedia)
-      .where(inArray(postVariantMedia.variantId, variantIds))
-      .orderBy(asc(postVariantMedia.position)),
-    db
-      .select()
-      .from(postAttachments)
-      .where(inArray(postAttachments.postId, ids))
-      .orderBy(asc(postAttachments.position)),
-    options.sources
-      ? db
-          .select()
-          .from(postSources)
-          .where(inArray(postSources.postId, ids))
-          .orderBy(asc(postSources.position))
-      : Promise.resolve([]),
-    options.variantAlt
-      ? db
-          .select()
-          .from(postVariantAltTexts)
-          .where(inArray(postVariantAltTexts.variantId, variantIds))
-      : Promise.resolve([]),
-  ]);
-  const children: PostChildRows = {
-    ...NO_CHILD_ROWS,
-    variantMedia: groupBy(
-      variantMedia,
-      (row) => row.variantId,
-      (row) => row,
-    ),
-    variantAltTexts: groupBy(
-      variantAlt,
-      (row) => row.variantId,
-      (row) => ({ mediaId: row.mediaId, description: row.description }),
-    ),
-  };
-  const variantsByPost = groupBy(
-    variants,
-    (row) => row.postId,
-    (row) => row,
-  );
-  const mediaByPost = groupBy(
-    media,
-    (row) => row.postId,
-    (row) => toMediaItem(row),
-  );
-  const sourcesByPost = groupBy(
-    sources,
-    (row) => row.postId,
-    (row): PostSourceLink => compact({ url: row.url, title: optional(row.title) }),
-  );
-  const attachmentsByPost = groupBy(
-    attachments,
-    (row) => row.postId,
-    (row): PostAttachmentDescriptor =>
-      compact({
-        type: row.type,
-        id: optional(row.attachmentId),
-        mediaType: optional(row.mediaType),
-      }),
-  );
+  const children = await loadChildRows(db, ids, options);
   return new Map(
     ids.map((id) => [
       id,
       {
-        variants: assembleVariants(variantsByPost.get(id) ?? [], children),
-        media: mediaByPost.get(id),
-        attachments: attachmentsByPost.get(id),
-        ...(options.sources ? { sources: sourcesByPost.get(id) } : {}),
+        variants: assembleVariants(children.variants.get(id) ?? [], children),
+        media: children.media.get(id)?.map((row) => toMediaItem(row)),
+        attachments: children.attachments.get(id),
+        ...(options.sources ? { sources: children.sources.get(id) } : {}),
       },
     ]),
   );

@@ -1360,6 +1360,71 @@ describe('FeedEngine — persistent ranked windows', () => {
     },
   );
 
+  it.each([true, false])(
+    'keeps the two-window budget when sources overlap (localized %s)',
+    async (localized) => {
+      sessionMemory.enabled = true;
+      const posts = Array.from({ length: 80 }, (_, n) =>
+        scored(n + 1, 200 - n, { oxyUserId: 'writer' }),
+      );
+      registerPool('recent', posts);
+      registerPool('popular', posts);
+      const def = { ...definition(['recent', 'popular']), id: 'trending' };
+      const source = registry.getSource('recent');
+      if (!source) throw new Error('Missing source');
+      const gather = vi.spyOn(source, 'gather');
+      await engine.run(def, localized ? { viewerBaseLanguages: ['ca'] } : {}, { limit: 20 });
+      expect(gather.mock.calls.map(([, , cap]) => cap)).toEqual(localized ? [25, 15] : [20, 20]);
+    },
+  );
+
+  it.each([true, false])(
+    'keeps a Catalan page intact with a screened replacement (refusal %s)',
+    async (refusal) => {
+      sessionMemory.enabled = true;
+      const posts = Array.from({ length: 80 }, (_, n) =>
+        scored(n + 1, 200 - n, {
+          federation: n % 2 ? { actorUri: 'did:plc:writer' } : undefined,
+        }),
+      );
+      registerPool(
+        'recent',
+        posts.filter((_, n) => n % 2 === 0),
+      );
+      registerPool(
+        'popular',
+        posts.filter((_, n) => n % 2 !== 0),
+      );
+      const def = { ...definition(['recent', 'popular']), id: 'trending' };
+      def.execution = {
+        ...def.execution,
+        mixWindow: true,
+        recommendation: { variedForEveryone: true },
+      };
+      const ctx = { viewerBaseLanguages: ['ca'] };
+      const hydrate = vi.mocked(postHydrationService.hydrateSlices);
+      if (refusal) hydrate.mockImplementationOnce(async (slices) => slices.slice(1));
+      const first = await engine.run(def, ctx, { limit: 20 });
+      expect(hydrate).toHaveBeenCalledTimes(1);
+      expect(hydrate.mock.calls[0][0]).toHaveLength(21);
+      expect(first.items).toHaveLength(20);
+      const served = [...first.items];
+      let cursor = first.nextCursor;
+      for (let i = 0; i < 6 && cursor; i++) {
+        const page = await engine.run(def, ctx, { limit: 20, cursor });
+        served.push(...page.items);
+        cursor = page.nextCursor;
+      }
+      const withheld = hydrate.mock.calls[0][0][0].items[0].post.id;
+      expect(served.map((row) => row.id).sort()).toEqual(
+        posts
+          .filter((p) => !refusal || p.id !== withheld)
+          .map((p) => p.id)
+          .sort(),
+      );
+    },
+  );
+
   it('skips speculative video refills with a diverse reserve and still reaches the tail', async () => {
     sessionMemory.enabled = true;
     const pool = Array.from({ length: 38 }, (_, n) => scored(n + 1, 200 - n));

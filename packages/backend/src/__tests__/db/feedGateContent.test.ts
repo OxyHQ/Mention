@@ -59,7 +59,7 @@ describe('bounded content evidence for shell gates', () => {
       },
     });
     const content = await loadPostGateContent(ids, observed, { sources: true, variantAlt: true });
-    expect(queries).toHaveLength(6);
+    expect(queries).toHaveLength(1);
     const views = shells.map((shell) => ({
       ...shell,
       content: { ...shell.content, ...content.get(shell.id) },
@@ -84,11 +84,11 @@ describe('bounded content evidence for shell gates', () => {
     });
     queries.length = 0;
     await loadPostGateContent(ids, observed, { sources: true });
-    expect(queries).toHaveLength(5);
+    expect(queries).toHaveLength(1);
     expect(queries.some((query) => query.includes('post_variant_alt_texts'))).toBe(false);
   });
 
-  it('reads four batches for text, shared media, variant media, scalar polls and genuinely empty content', async () => {
+  it('reads a single projection for text, shared media, variant media, scalar polls and genuinely empty content', async () => {
     const text = await seedPost(scope, {
       content: {
         variants: [
@@ -137,8 +137,11 @@ describe('bounded content evidence for shell gates', () => {
       },
     });
     const evidence = await loadPostGateContent([...ids, ...ids], observed);
-    expect(queries).toHaveLength(4);
-    expect(queries.every((query) => query.startsWith('select '))).toBe(true);
+    expect(queries).toHaveLength(1);
+    expect(queries[0]).toMatch(/^select\s/);
+    expect(queries[0]).not.toMatch(
+      /post_authorships|post_mentions|post_recipients|post_classification_topic_refs|post_sources|post_variant_alt_texts|oxy_file_captions/,
+    );
     const views = shells.map((post) => ({
       ...post,
       content: { ...post.content, ...evidence.get(post.id) },
@@ -159,7 +162,7 @@ describe('bounded content evidence for shell gates', () => {
     expect(evidence.get(text.id)).not.toHaveProperty('authorship');
     queries.length = 0;
     await loadPostGateContent([text.id], observed);
-    expect(queries).toHaveLength(4);
+    expect(queries).toHaveLength(1);
     queries.length = 0;
     expect(await loadPostGateContent([], observed)).toEqual(new Map());
     expect(queries).toHaveLength(0);
