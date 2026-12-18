@@ -34,9 +34,9 @@ export const FEED_RECENCY_WINDOWS_MS: readonly number[] = [
 // 14 days to a month took the originals scan from 47k to 1.74M entries.
 const WEEK_MS = FEED_RECENCY_WINDOWS_MS[0];
 export const LOCALIZED_RANK_WINDOW_MS = 3 * WEEK_MS;
+// The short ranges share one snapshot and are read in disjoint slices.
+export const LOCALIZED_WEEKLY_WINDOWS_MS = [WEEK_MS, 2 * WEEK_MS, LOCALIZED_RANK_WINDOW_MS];
 export const LOCALIZED_RECENCY_WINDOWS_MS = [
-  WEEK_MS,
-  2 * WEEK_MS,
   LOCALIZED_RANK_WINDOW_MS,
   ...FEED_RECENCY_WINDOWS_MS.slice(1),
 ];

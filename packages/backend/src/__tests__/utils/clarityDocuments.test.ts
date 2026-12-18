@@ -152,6 +152,36 @@ describe('resolveClarityDocuments', () => {
     expect(refreshed.documents.get(refused)?.status).toBe('indexed');
   });
 
+  it('keeps only a Clarity URL title through a retry, then replaces it or drops a removal', async () => {
+    const [ready, gone] = ['https://site.example/an-article', 'https://site.example/another-story'];
+    const urls = [ready, gone];
+    resolve.mockResolvedValueOnce({
+      data: urls.map((url) => ({
+        url,
+        status: 'failed',
+        error: { retryable: true },
+        document: { ...document(url), id: 'url:' + url, status: 'failed', title: 'From URL' },
+      })),
+    });
+    await resolveClarityDocuments(urls);
+    resolve.mockResolvedValueOnce({ data: urls.map((url) => ({ url, status: 'queued' })) });
+    const waiting = await resolveClarityDocuments(urls, { visible: true });
+    expect([...waiting.pending]).toEqual(urls);
+    expect(waiting.documents.get(ready)).toMatchObject({ title: 'From URL', status: 'discovered' });
+    resolve.mockResolvedValueOnce({
+      data: [
+        { status: 'indexed', document: document(ready) },
+        { status: 'removed', error: { retryable: false } },
+      ],
+    });
+    const final = await resolveClarityDocuments(urls, { visible: true });
+    expect(final.documents.get(ready)?.title).toEqual('An article');
+    expect(final.documents.has(gone)).toBe(false);
+    expect(final.pending.size).toBe(0);
+    expect((await cachedClarityDocuments(urls)).get(gone)).toBe('absent');
+    expect(resolve).toHaveBeenCalledTimes(3);
+  });
+
   it('rechecks retryable and unconfirmed failures on the next read', async () => {
     const urls = ['https://example.com/timeout', 'https://example.com/uncertain'];
     resolve.mockResolvedValueOnce({

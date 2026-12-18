@@ -690,6 +690,41 @@ it('widens an exhausted fortnight by one week and keeps older hits for the next 
   ).toEqual([month, thirdWeek]);
 });
 
+it('reads adjacent weeks in one snapshot, keeping exact ties, exclusions and boundary leaders', async () => {
+  const language = 'sl';
+  const content = { postClassification: { languages: [language] } } as Partial<PostRecordInput>;
+  const day = 86400000;
+  const createAt = (score: number, days: number) =>
+    create(score, new Date(NOW - days * day), content);
+  const recent = await createAt(5, 0);
+  const boundary = await createAt(5, 7);
+  const previous = await createAt(5, 14);
+  const leader = await createAt(100, 21);
+  const runnerUp = await createAt(99, 17);
+  const seen = await createAt(200, 19);
+  await createAt(1, 16);
+  await createAt(300, 22);
+  const transaction = vi.spyOn(deadlines, 'withStatementTimeout');
+  try {
+    const ctx = {
+      viewerBaseLanguages: [language],
+      rankingAsOf: NOW,
+      paginationSession: true,
+      seenPostIds: [seen],
+    } as FeedEngineContext;
+    expect((await popularSource.gather(ctx, {}, 5)).map((p) => p.id)).toEqual([
+      leader,
+      runnerUp,
+      recent,
+      boundary,
+      previous,
+    ]);
+    expect(transaction).toHaveBeenCalledTimes(1);
+  } finally {
+    transaction.mockRestore();
+  }
+});
+
 it('does not send a new short window down the timeout path after a month times out', async () => {
   const content = { postClassification: { languages: ['lt'] } } as Partial<PostRecordInput>;
   const ctx = {
@@ -701,14 +736,12 @@ it('does not send a new short window down the timeout path after a month times o
   const timeout = vi
     .spyOn(deadlines, 'withStatementTimeout')
     .mockResolvedValueOnce([])
-    .mockResolvedValueOnce([])
-    .mockResolvedValueOnce([])
     .mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: '57014' }));
   try {
     expect((await popularSource.gather(ctx, {}, 1)).map((p) => p.id)).toEqual([month]);
     const fresh = await create(5, RECENT, content);
     expect((await popularSource.gather(ctx, {}, 1)).map((p) => p.id)).toEqual([fresh]);
-    expect(timeout).toHaveBeenCalledTimes(5);
+    expect(timeout).toHaveBeenCalledTimes(3);
   } finally {
     timeout.mockRestore();
   }

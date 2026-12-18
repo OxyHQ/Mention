@@ -31,7 +31,12 @@ import { extractReferenceIds, resolveId } from './graph';
 // A failed fetch can still carry a title inferred from the URL. The
 // publisher did not supply it. Prefer the post's own card when available.
 function needsRemoteCard(document: ClarityDocument | undefined): boolean {
-  return !document || (document.status === 'failed' && !document.imageUrl && !document.description);
+  return (
+    !document ||
+    ((document.status === 'failed' || document.status === 'discovered') &&
+      !document.imageUrl &&
+      !document.description)
+  );
 }
 
 /**
@@ -379,7 +384,8 @@ export async function buildClarityDocumentMap(
         // Bind the document to this post's source URL, even when Clarity
         // originally fetched the same article through another alias.
         documents.push({ ...document, requestedUrl: url });
-      } else if (resolved.pending.has(url)) result.pending.add(postId);
+      }
+      if (resolved.pending.has(url)) result.pending.add(postId);
     }
     if (documents.length > 0) result.documents.set(postId, documents);
   }

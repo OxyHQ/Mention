@@ -154,7 +154,7 @@ const IN_PROGRESS_STATUSES: ReadonlySet<string> = new Set([
 export interface ResolvedClarityDocuments {
   /** Requested URL → its document, for every URL Clarity has one for. */
   documents: Map<string, ClarityDocument>;
-  /** Requested URLs Clarity is still indexing, with no document yet. */
+  /** URLs still indexing, including any with a provisional URL-only title. */
   pending: Set<string>;
 }
 
@@ -200,12 +200,17 @@ function isClarityAssetUrl(value: string | undefined): value is string {
  * Clarity again for a document it had already resolved; a resolved card does not
  * change within minutes, so it is served from here for that long. A confirmed
  * refusal or removal is shared for only one minute of Clarity's cooldown.
- * Never cache a pending URL, retryable error or post-specific fallback.
+ * A URL-derived title can outlive that minute as display evidence only.
+ * Never cache a pending operation, retryable error or post-specific fallback.
  */
 const documentCache = createCache({ name: 'ClarityDocumentCache', ttlSeconds: 10 * 60 });
 
 const REFUSAL_TTL_SECONDS = 60;
 type CachedCard = ClarityDocument | 'absent';
+// Cover Clarity's 30-minute transient cooldown without extending the
+// refusal TTL or storing a second key. After refreshAt always ask again.
+type CachedTitle = { urlTitle: ClarityDocument; refreshAt: number };
+const TITLE_RETENTION_SECONDS = 45 * 60;
 
 function documentCacheKey(url: string): string {
   return `clarity-doc:v1:${createHash('sha256').update(url).digest('hex')}`;
@@ -270,20 +275,41 @@ async function resolveBatch(
     const response = await client.indexing.resolve(request);
     const fresh: [string, ClarityDocument][] = [];
     const refusals: [string, CachedCard][] = [];
+    const titles: [string, CachedTitle][] = [];
     const results = batch.map((url, index): CardResult => {
       const resolution = response.data[index];
       const pending = !resolution || IN_PROGRESS_STATUSES.has(resolution.status);
       const card = resolution?.document && clarityHostedDocument(resolution.document);
       const document = card && hasCard(card) ? card : undefined;
       if (resolution?.status === 'failed' || resolution?.status === 'removed') {
-        // The URL may spell a title even when no page was fetched.
-        if (resolution.error?.retryable === false)
-          refusals.push([documentCacheKey(url), document ?? 'absent']);
+        if (
+          resolution.status === 'failed' &&
+          document?.id.startsWith('url:') &&
+          document.title &&
+          !document.imageUrl &&
+          !document.description
+        ) {
+          titles.push([
+            documentCacheKey(url),
+            {
+              urlTitle: document,
+              refreshAt:
+                resolution.error?.retryable === false ? Date.now() + REFUSAL_TTL_SECONDS * 1000 : 0,
+            },
+          ]);
+        } else if (resolution.error?.retryable === false) {
+          refusals.push([
+            documentCacheKey(url),
+            resolution.status === 'removed' ? 'absent' : (document ?? 'absent'),
+          ]);
+        }
+        if (resolution.status === 'removed') return undefined;
       } else if (document && !pending) {
         fresh.push([documentCacheKey(url), document]);
       }
       return document ?? (pending ? 'pending' : undefined);
     });
+    if (titles.length) void documentCache.setMany(titles, { ttlSeconds: TITLE_RETENTION_SECONDS });
     if (fresh.length) void documentCache.setMany(fresh);
     if (refusals.length) void documentCache.setMany(refusals, { ttlSeconds: REFUSAL_TTL_SECONDS });
     return results;
@@ -307,10 +333,17 @@ export async function cachedClarityDocuments(
   const unique = [...new Set(urls)];
   const hits = new Map<string, CachedCard>();
   if (!unique.length) return hits;
-  const cached = await documentCache.getMany<CachedCard>(unique.map(documentCacheKey));
+  const cached = await documentCache.getMany<CachedCard | CachedTitle>(
+    unique.map(documentCacheKey),
+  );
   unique.forEach((url, i) => {
     const card = cached[i];
-    if (card === 'absent' || (card && hasCard(card))) hits.set(url, card);
+    if (card && card !== 'absent' && 'urlTitle' in card) {
+      hits.set(
+        url,
+        card.refreshAt > Date.now() ? card.urlTitle : { ...card.urlTitle, status: 'discovered' },
+      );
+    } else if (card === 'absent' || (card && hasCard(card))) hits.set(url, card);
   });
   return hits;
 }
@@ -358,8 +391,9 @@ export async function resolveClarityDocuments(
     if (hit === 'absent' && options.waitMs === undefined) return;
     const document = hit === 'absent' ? undefined : hit;
     const refresh =
-      options.waitMs !== undefined &&
-      (document?.status === 'failed' || document?.status === 'removed');
+      document?.status === 'discovered' ||
+      (options.waitMs !== undefined &&
+        (document?.status === 'failed' || document?.status === 'removed'));
     if (document && !refresh) documents.set(url, document);
     else if (existing) reads.set(url, existing);
     else unresolved.push(url);
@@ -379,8 +413,15 @@ export async function resolveClarityDocuments(
   await Promise.all(
     [...reads].map(async ([url, read]) => {
       const result = await read;
-      if (result === 'pending') pending.add(url);
-      else if (result) documents.set(url, result);
+      if (result === 'pending') {
+        pending.add(url);
+        const title = cached.get(url);
+        if (options.visible && title && title !== 'absent' && title.status === 'discovered')
+          documents.set(url, title);
+      } else if (result) {
+        documents.set(url, result);
+        if (IN_PROGRESS_STATUSES.has(result.status)) pending.add(url);
+      }
     }),
   );
   return { documents, pending };

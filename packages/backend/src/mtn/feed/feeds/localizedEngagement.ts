@@ -5,6 +5,7 @@ import {
   selectRecentTrendingPosts,
   shortRankWindow,
 } from '../../../db/posts/engagementRankScan';
+import { LOCALIZED_RANK_WINDOW_MS, LOCALIZED_WEEKLY_WINDOWS_MS } from '../../../utils/feedUtils';
 import { LocalTtlCache } from '../../../utils/localTtlCache';
 import { isStatementTimeout, withStatementTimeout } from '../../../utils/withStatementTimeout';
 
@@ -33,18 +34,49 @@ export async function localizedEngagement(
     scan.lane === 'popular' && shortRankWindow(scan.window),
     ...scan.languages,
   ]);
+  const { since, until } = scan.window ?? {};
+  const anchor =
+    scan.lane === 'popular' &&
+    since &&
+    until &&
+    until.getTime() - since.getTime() === LOCALIZED_RANK_WINDOW_MS
+      ? until.getTime()
+      : undefined;
+  const windows =
+    anchor === undefined
+      ? [scan.window]
+      : LOCALIZED_WEEKLY_WINDOWS_MS.map((ms) => ({ since: new Date(anchor - ms), until }));
   if (!slowScans.get(key)) {
     try {
       return await withStatementTimeout(
         750,
-        (db) =>
-          selectPostsByEngagementRank({
-            ...scan,
-            db,
-            oneSnapshot: true,
-            // Only Trending uses the adaptive plan. Popular starts on the rank index.
-            costKey: scan.lane === 'trending' ? key : undefined,
-          }),
+        async (db) => {
+          const rows: EngagementRankedPost[] = [];
+          let boundary: Date | undefined;
+          for (const window of windows) {
+            // A short slice is exhausted. Read only the next older week, in
+            // this same snapshot. Its leaders can displace even the top row
+            // already seen, so each slice needs the entire limit.
+            const slice = await selectPostsByEngagementRank({
+              ...scan,
+              db,
+              oneSnapshot: true,
+              window: boundary ? { ...window, until: boundary, untilExclusive: true } : window,
+              costKey: scan.lane === 'trending' ? key : undefined,
+            });
+            if (!boundary && slice.length >= scan.limit) return slice;
+            rows.push(...slice);
+            if (rows.length >= scan.limit) {
+              // Stable ties retain SQL order within each slice and place
+              // newer weeks first without rounding PostgreSQL timestamps.
+              return rows
+                .sort((a, b) => b.engagementScore - a.engagementScore)
+                .slice(0, scan.limit);
+            }
+            boundary = window?.since;
+          }
+          return rows;
+        },
         { isolationLevel: 'repeatable read', accessMode: 'read only' },
       );
     } catch (error) {
@@ -52,5 +84,11 @@ export async function localizedEngagement(
       slowScans.set(key, true);
     }
   }
-  return selectRecentTrendingPosts(scan);
+  // A timeout rolls back the whole snapshot. Retry the original cumulative
+  // ranges: the bounded recent pool cannot be merged like exact rank slices.
+  for (const window of windows) {
+    const rows = await selectRecentTrendingPosts({ ...scan, window });
+    if (rows.length >= scan.limit || window === windows.at(-1)) return rows;
+  }
+  return [];
 }
