@@ -43,6 +43,7 @@ import {
   type EngagementRankScan,
   forgetPositiveRuns,
   selectPostIdsByEngagementRank,
+  selectRecentEngagedRoots,
   selectPostsByEngagementRank,
   setEngagementRankTableLanesForTests,
 } from '../../db/posts/engagementRankScan';
@@ -234,7 +235,7 @@ beforeAll(async () => {
     { classificationLanguages: ['es'], translatedLanguages: null },
     { classificationLanguages: ['en'], translatedLanguages: null },
     { classificationLanguages: [], translatedLanguages: null },
-    { classificationLanguages: ['de'], translatedLanguages: ['es', 'fr'] },
+    { classificationLanguages: ['de'], translatedLanguages: ['es', 'fr', 'ca'] },
     { classificationLanguages: null, translatedLanguages: null },
     { classificationLanguages: ['es', 'en'], translatedLanguages: [] },
   ];
@@ -495,6 +496,76 @@ describe('every source that reads through it: banded equals single', () => {
     const [single, banded] = await bothModes(() => topRepliesSource.gather(ctx, {}, 500));
     expect(single.length).toBeGreaterThan(0);
     expect(banded).toEqual(single);
+  });
+});
+
+describe('recent localized Trending', () => {
+  for (const language of ['es', 'ca'])
+    it('reads recent Trending from rank keys on the first attempt in ' + language, async () => {
+      await getDb()
+        .transaction(
+          async (tx) => {
+            const scan = {
+              lane: 'trending' as const,
+              db: tx,
+              oneSnapshot: true as const,
+              where: scoped(),
+              isReply: false,
+              languages: [language],
+              window: { since: at(72), until: at(0) },
+              tiebreak: 'createdAt' as const,
+              limit: 500,
+              costKey: 'cold-' + language,
+            };
+            const expected = await selectPostsByEngagementRank({ ...scan, readSingle: true });
+            expect(expected.length).toBeGreaterThan(0);
+            const first = await selectPostsByEngagementRank(scan);
+            expect(first.map((row) => row.id)).toEqual(expected.map((row) => row.id));
+            const top = expected[0];
+            expect(top.engagementScore).toBeGreaterThan(0);
+            // A missing side row in this rolled-back fixture distinguishes the
+            // indexed read from a wide probe even when their answers agree.
+            await tx.delete(postEngagementRanks).where(eq(postEngagementRanks.postId, top.id));
+            const page = await selectPostsByEngagementRank({
+              ...scan,
+              limit: 1,
+              costKey: 'unseen-' + language,
+            });
+            expect(page[0]?.id).toBe(expected[1]?.id);
+            tx.rollback();
+          },
+          { isolationLevel: 'repeatable read' },
+        )
+        .catch((error: unknown) => {
+          if (!(error instanceof TransactionRollbackError)) throw error;
+        });
+    });
+
+  it('orders recent engaged roots by time after applying Spanish and Catalan eligibility', async () => {
+    for (const language of ['es', 'ca']) {
+      const scan = {
+        languages: [language],
+        where: scoped(),
+        limit: 500,
+        window: { since: at(72), until: at(0) },
+      };
+      const expected = (
+        await selectPostsByEngagementRank({
+          ...scan,
+          readSingle: true,
+          lane: 'trending',
+          isReply: false,
+          tiebreak: 'createdAt',
+        })
+      )
+        .filter((row) => row.engagementScore > 0)
+        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id));
+      expect(expected.length).toBeGreaterThan(0);
+      for (const limit of [1, 500]) {
+        const rows = await selectRecentEngagedRoots({ ...scan, limit });
+        expect(rows.map((row) => row.id)).toEqual(expected.slice(0, limit).map((row) => row.id));
+      }
+    }
   });
 });
 

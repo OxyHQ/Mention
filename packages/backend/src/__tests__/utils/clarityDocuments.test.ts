@@ -105,6 +105,38 @@ describe('resolveClarityDocuments', () => {
     expect((await resolveClarityDocuments([url])).documents.get(url)?.title).toBe('An article');
   });
 
+  it('returns cached cards when a feed read stalls and lets the follow-up join the same request', async () => {
+    const ready = 'https://example.com/already-ready';
+    const slow = 'https://example.com/still-working';
+    answerEveryUrl();
+    await resolveClarityDocuments([ready]);
+    const deferred = Promise.withResolvers<unknown>();
+    const started = Promise.withResolvers<void>();
+    resolve.mockImplementationOnce(() => {
+      started.resolve();
+      return deferred.promise;
+    });
+    vi.useFakeTimers();
+    try {
+      const first = resolveClarityDocuments([ready, slow], { visible: true, feedRead: true });
+      await started.promise;
+      await vi.advanceTimersByTimeAsync(201);
+      const page = await first;
+      expect([...page.documents.keys()]).toEqual([ready]);
+      expect([...page.pending]).toEqual([slow]);
+      const refresh = resolveClarityDocuments([slow], { visible: true });
+      await vi.advanceTimersByTimeAsync(250);
+      deferred.resolve({ data: [{ status: 'indexed', document: document(slow) }] });
+      expect((await refresh).documents.get(slow)).toMatchObject({ title: 'An article' });
+      expect((await cachedClarityDocuments([slow])).has(slow)).toBe(true);
+      expect(page.documents.has(slow)).toBe(false);
+      expect(resolve).toHaveBeenCalledTimes(2);
+    } finally {
+      deferred.resolve({ data: [] });
+      vi.useRealTimers();
+    }
+  });
+
   it('lets warm-up share a visible read without starting a second request', async () => {
     const url = 'https://example.com/already-promoted';
     resolve.mockResolvedValue({ data: [{ status: 'indexed', document: document(url) }] });

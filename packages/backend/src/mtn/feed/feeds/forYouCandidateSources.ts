@@ -104,6 +104,7 @@ import {
 } from '../../../utils/feedQueryBuilder';
 import {
   type EngagementRankWindow,
+  selectRecentEngagedRoots,
   selectPostsByEngagementRank,
 } from '../../../db/posts/engagementRankScan';
 import { chronoCursorSql, chronoOrderBy } from '../CursorBuilder';
@@ -836,11 +837,29 @@ export async function gatherGlobalLane(
   params: PublicDiscoveryParams,
   engagedOnly = false,
 ): Promise<CandidatePost[]> {
-  const conditions = buildBaseConditions(
-    params.seenPostIds,
-    recencyStart(params.rankingAsOf),
-    params.candidateLimit === undefined ? undefined : params.rankingAsOf,
-  );
+  const since = recencyStart(params.rankingAsOf);
+  const ceiling = params.candidateLimit === undefined ? undefined : params.rankingAsOf;
+  const languages = engagedOnly && viewerLanguageFilter(params.viewerLanguages);
+  if (
+    languages &&
+    ceiling !== undefined &&
+    params.candidateLimit !== undefined &&
+    !params.chronologicalCursor
+  ) {
+    // The rank table carries root, time, language and positive-score checks.
+    // Keep every remaining guard inside the lateral lookup before LIMIT.
+    const rows = await selectRecentEngagedRoots({
+      where: and(
+        ...buildBaseConditionsOutsideScan(params.seenPostIds),
+        sensitiveExcludeSql(),
+      ) as SQL,
+      window: { since, until: new Date(ceiling) },
+      languages,
+      limit: params.candidateLimit,
+    });
+    return toUnassembledCandidates(rows.map(({ engagementScore: _score, ...post }) => post));
+  }
+  const conditions = buildBaseConditions(params.seenPostIds, since, ceiling);
   // Trending's second lane looks for rising public roots, not every new post.
   if (engagedOnly) conditions.push(gt(engagementRankSql(posts), 0));
   const boundary = await chronoCursorSql(params.chronologicalCursor);
