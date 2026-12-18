@@ -64,6 +64,7 @@ const ISO_639_2: Readonly<Record<string, string>> = {
   ur: 'urd',
   vi: 'vie',
   zh: 'zho',
+  zxx: 'zxx',
 };
 
 /** A BCP 47 language tag: a primary language, then subtags (`es`, `es-419`, `zh-Hans`). */
