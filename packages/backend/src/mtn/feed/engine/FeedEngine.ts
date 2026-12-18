@@ -1121,6 +1121,16 @@ export class FeedEngine {
     // A localized first page may be competing with two other tabs for
     // the same authors. Give it another page of alternatives in this read.
     const pages = firstPage && ctx.viewerBaseLanguages?.length && ctx.seenPostIdsPrefetch ? 3 : 2;
+    const localizedHead =
+      definition.id === 'trending' &&
+      state.phase === 'ranked' &&
+      firstPage &&
+      need === limit &&
+      !!ctx.viewerBaseLanguages?.length;
+    // In a narrow language both orders often return the very same roots.
+    // Move the screening reserve into the first window without increasing
+    // the two-window budget or going below the source minimum of ten.
+    const advance = localizedHead ? Math.max(0, Math.min(limit - 10, Math.ceil(limit / 4))) : 0;
     for (let scan = 0; scan < 2 && candidates.length < target; scan += 1) {
       // After a rendering refusal we only need the replacements, not
       // another full page. Pending rows have just been reloaded and
@@ -1170,7 +1180,7 @@ export class FeedEngine {
           activeDefinition(),
           ctx,
           exec,
-          exec.preScored ? pages * limit : limit,
+          exec.preScored ? pages * limit : limit + (scan === 0 ? advance : -advance),
           measureOnly,
           state,
         );
@@ -1294,6 +1304,7 @@ export class FeedEngine {
       : byOriginal;
     let selected: FeedPostSlice[];
     let collapsed: FeedPostSlice[] = [];
+    let reserve: FeedPostSlice | undefined;
     const variedPage = isVariedPage(definition, ctx, state.phase === 'popular');
     if (chosen && (variedPage || shouldMix)) {
       const varied = selectVaried(
@@ -1307,7 +1318,9 @@ export class FeedEngine {
         },
         take,
         !ctx.currentUserId,
+        localizedHead && variedPage && limit >= 10,
       );
+      reserve = varied.reserve;
       for (const reason of varied.held) recordRecommendationHeld(reason, definition.id);
       // Signed-in Home still reserves its followed share. Keep alternatives
       // beyond the inspected prefix available for the trusted floor.
@@ -1340,20 +1353,12 @@ export class FeedEngine {
         maxConsecutive,
       );
     }
-    if (shouldMix) {
-      state.previousMix = [
-        ...(state.previousMix ?? []),
-        ...selected.slice(-MIX_HISTORY).map(keyOf),
-      ].slice(-MIX_HISTORY);
-    }
-    if (vary) {
-      state.previousOriginalIds = selected.flatMap((slice) => {
-        const post = anchorOf(slice);
-        return post ? [originalId(post)] : [];
-      });
-    }
+    // A single late refusal would otherwise reopen the pending pool, reload
+    // all its contents and repeat hydration. The spare goes through exactly
+    // the same access checks. An unused one is released below, like overfill.
+    const toRender = reserve ? [...selected, reserve] : selected;
     const selectedIds = new Set(
-      selected.flatMap((slice) => slice.items.map((item) => item.post.id)),
+      toRender.flatMap((slice) => slice.items.map((item) => item.post.id)),
     );
     // A collapsed copy is spent, like a delivered post: the next page must not
     // serve the text this one already showed under another author.
@@ -1370,7 +1375,7 @@ export class FeedEngine {
         discovery: post._discovery === true,
         socialOnly: post._socialOnly === true,
       }));
-    const rendered = await postHydrationService.hydrateSlices(selected, {
+    const rendered = await postHydrationService.hydrateSlices(toRender, {
       viewerId: ctx.currentUserId,
       oxyClient: ctx.oxyClient,
       safetyRequester: ctx.safetyRequester,
@@ -1387,6 +1392,19 @@ export class FeedEngine {
     // expects some of it to be refused. What survives beyond that goes back to
     // the session, unspent and in the order it was chosen.
     const hydrated = visible.slice(0, need);
+    const history = reserve ? hydrated : selected;
+    if (shouldMix) {
+      state.previousMix = [
+        ...(state.previousMix ?? []),
+        ...history.slice(-MIX_HISTORY).map(keyOf),
+      ].slice(-MIX_HISTORY);
+    }
+    if (vary) {
+      state.previousOriginalIds = history.flatMap((slice) => {
+        const post = anchorOf(slice);
+        return post ? [originalId(post)] : [];
+      });
+    }
     const released = new Set(
       visible.slice(need).flatMap((slice) => slice.items.map((item) => item.post.id)),
     );

@@ -30,6 +30,20 @@ const choose = (items: Item[], limit = 10) => selectVaried(items, unitOf, limit)
 const LONG =
   'the library opens a new reading room on the second floor with tables lamps and quiet corners for everyone';
 
+it('keeps the original selection and skips duplicates when preparing one replacement', () => {
+  const posts = [
+    { id: 'first', text: LONG },
+    { id: 'second' },
+    { id: 'copy', text: LONG },
+    { id: 'spare' },
+  ];
+  const normal = selectVaried(posts, unitOf, 2, true);
+  const { reserve, ...primary } = selectVaried(posts, unitOf, 2, true, true);
+  expect(primary).toEqual(normal);
+  expect(reserve?.id).toBe('spare');
+  expect(selectVaried(posts.slice(0, 3), unitOf, 2, true, true).reserve).toBeUndefined();
+});
+
 describe('near-identical text', () => {
   it('appears once per page across different authors', () => {
     const result = choose([
