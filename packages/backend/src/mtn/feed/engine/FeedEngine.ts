@@ -1122,11 +1122,14 @@ export class FeedEngine {
     // the same authors. Give it another page of alternatives in this read.
     const pages = firstPage && ctx.viewerBaseLanguages?.length && ctx.seenPostIdsPrefetch ? 3 : 2;
     for (let scan = 0; scan < 2 && candidates.length < target; scan += 1) {
+      // After a rendering refusal we only need the replacements, not
+      // another full page. Pending rows have just been reloaded and
+      // screened. Check them before opening either source again.
       if (
-        scan > 0 &&
         definition.id === 'trending' &&
         state.phase === 'ranked' &&
-        (await hasTrendingReserve(candidates, ctx, Math.max(limit, take), firstPage))
+        (scan > 0 || take < limit) &&
+        (await hasTrendingReserve(candidates, ctx, take, firstPage))
       )
         break;
       // A video session can carry a full screening reserve from its
