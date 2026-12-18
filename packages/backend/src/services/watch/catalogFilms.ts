@@ -3328,4 +3328,609 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     poster: { at: 66, centerX: 0.5 },
     trailer: { at: 64, seconds: 14 },
   },
+  // ─── International batch 1 ───────────────────────────────────────────────
+  {
+    slug: 'ada-and-zangemann',
+    // Its title logo: yellow hand-drawn "ADA & ZANGEMANN" cut from the opening title card at 5.0 s,
+    // NO FSFE logo. WCAG contrast on white = 1.32, on dark = 13.26 → light.
+    logoInk: 'light',
+    titleLogos: [
+      {
+        language: 'de',
+        title: 'Ada & Zangemann',
+        alt: 'Ada & Zangemann',
+        source: 'adapted',
+        original: true,
+        asset: 'ada-and-zangemann.png',
+      },
+    ],
+    kind: 'short',
+    title: 'Ada & Zangemann',
+    synopsis: [
+      en(
+        'Curious young Ada loves tinkering with gadgets. When famous inventor Zangemann remotely locks down every device he sold — from skateboards to ice cream machines — Ada and her friends team up to learn how software works and reclaim control over their tools.',
+      ),
+      es(
+        'Ada es una niña curiosa a la que le encanta trastear con aparatos. Cuando el famoso inventor Zangemann bloquea a distancia todos los dispositivos que vendió —desde monopatines hasta máquinas de helado—, Ada y sus amigos aprenden cómo funciona el software para recuperar el control de sus herramientas.',
+      ),
+      ar(
+        'تحب الطفلة الفضولية آدا استكشاف الأجهزة وإصلاحها. وعندما يقوم المخترع الشهير زانغمان بقفل جميع الأجهزة التي باعها عن بُعد — من ألواح التزلج إلى آلات المثلجات — تتعاون آدا وأصدقاؤها لتعلّم كيفية عمل البرمجيات واستعادة السيطرة على أدواتهم.',
+      ),
+      bn(
+        'কৌতূহলী ছোট্ট আদা নানা যন্ত্রপাতি নিয়ে পরীক্ষা-নিরীক্ষা করতে ভালোবাসে। বিখ্যাত উদ্ভাবক জাঙ্গেমান যখন দূর থেকে তার বিক্রি করা সব যন্ত্র—স্কেটবোর্ড থেকে আইসক্রিম মেশিন পর্যন্ত—বন্ধ করে দেয়, তখন আদা ও তার বন্ধুরা মিলে সফটওয়্যার কীভাবে কাজ করে তা শেখে এবং নিজেদের যন্ত্রের নিয়ন্ত্রণ ফিরিয়ে আনে।',
+      ),
+      ca(
+        "L'Ada és una nena curiosa a qui encanta remenar aparells. Quan el famós inventor Zangemann bloqueja a distància tots els dispositius que va vendre —des de monopatins fins a màquines de gelat—, l'Ada i els seus amics aprenen com funciona el programari per recuperar el control de les seves eines.",
+      ),
+      de(
+        'Die neugierige Ada tüftelt gern an Geräten herum. Als der berühmte Erfinder Zangemann alle verkauften Geräte aus der Ferne sperrt — vom Skateboard bis zur Eismaschine —, lernen Ada und ihre Freunde gemeinsam, wie Software funktioniert, und holen sich die Kontrolle über ihre Technik zurück.',
+      ),
+      fr(
+        "Ada, une petite fille curieuse, adore bricoler des appareils. Lorsque le célèbre inventeur Zangemann verrouille à distance tous les objets qu'il a vendus — des skateboards aux machines à glace —, Ada et ses amis apprennent comment fonctionnent les logiciels pour reprendre le contrôle de leurs outils.",
+      ),
+      hi(
+        'जिज्ञासु नन्ही एडा को तरह-तरह के उपकरणों से प्रयोग करना पसंद है। जब मशहूर आविष्कारक ज़ांगेमान दूर से अपने बेचे हुए हर उपकरण—स्केटबोर्ड से लेकर आइसक्रीम मशीन तक—को बंद कर देता है, तो एडा और उसके दोस्त मिलकर सॉफ्टवेयर की कार्यप्रणाली सीखते हैं और अपने उपकरणों पर नियंत्रण वापस पाते हैं।',
+      ),
+      id(
+        'Ada yang penuh rasa ingin tahu gemar mengutak-atik berbagai perangkat. Ketika penemu terkenal Zangemann mengunci dari jarak jauh semua benda yang ia jual — mulai dari papan luncur hingga mesin es krim — Ada dan teman-temannya bekerja sama mempelajari cara kerja perangkat lunak untuk merebut kembali kendali atas alat mereka.',
+      ),
+      it(
+        'La curiosa Ada ama smontare e riparare ogni genere di apparecchi. Quando il celebre inventore Zangemann blocca a distanza tutti i dispositivi che ha venduto — dagli skateboard alle macchine per il gelato —, Ada e i suoi amici imparano come funziona il software per riprendere il controllo dei propri strumenti.',
+      ),
+      ja(
+        '好奇心旺盛な少女アダは、機械をいじるのが大好き。有名な発明家ツァンゲマンが、スケートボードからアイスクリーム製造機まで自分の売った機器をすべて遠隔ロックしてしまったとき、アダと仲間たちはソフトウェアの仕組みを学び、自分たちの道具の自由を取り戻そうと立ち上がる。',
+      ),
+      pt(
+        'A curiosa Ada adora mexer e consertar aparelhos. Quando o famoso inventor Zangemann bloqueia à distância todos os dispositivos que vendeu — de skates a máquinas de sorvete —, Ada e seus amigos se unem para aprender como o software funciona e retomar o controle de suas ferramentas.',
+      ),
+      ru(
+        'Любознательная девочка Ада обожает разбираться в устройствах. Когда знаменитый изобретатель Цангеманн удалённо блокирует всё, что продал — от скейтбордов до автоматов с мороженым, — Ада и её друзья вместе изучают, как устроены программы, чтобы вернуть контроль над своими вещами.',
+      ),
+      tr(
+        'Meraklı küçük Ada, aletlerle uğraşmayı çok sever. Ünlü mucit Zangemann sattığı her cihazı — kaykaylardan dondurma makinelerine kadar — uzaktan kilitlediğinde, Ada ve arkadaşları yazılımların nasıl çalıştığını öğrenip kendi eşyalarının kontrolünü geri almak için bir araya gelir.',
+      ),
+      zh(
+        '充满好奇心的女孩阿达热爱摆弄各种机器。当著名发明家赞格曼远程锁死他售出的所有设备——从滑板到冰淇淋机——阿达和朋友们团结起来学习软件的工作原理，重新夺回对自己工具的掌控权。',
+      ),
+    ],
+    year: 2024,
+    runtimeMinutes: 32,
+    director: 'Matthias Kirschner, Studio monströös',
+    genres: ['animation', 'fantasy'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      '«Ada & Zangemann» © Free Software Foundation Europe (FSFE), Matthias Kirschner, Sandra Brandstätter and Studio monströös, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).',
+    rights: {
+      sourceUrl: 'https://fsfe.org/activities/ada-zangemann/movie.en.html',
+      licensor: 'Free Software Foundation Europe (FSFE)',
+      notes:
+        'Official German original and French dub uploaded by FSFE to Wikimedia Commons under CC BY-SA 4.0; official Italian dub (Dec 2025) published by FSFE on media.fsfe.org under CC BY-SA 4.0. Spanish and Danish dubs are strictly excluded due to conflicting BY-NC-SA tags on FSFE PeerTube.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/2/26/Ada-zangemann-ein-maerchen-ueber-software-skateboards-und-himbeereis.webm',
+      mime: 'video/webm',
+    },
+    // The film's own sound, then the FSFE's official French and Italian dubs.
+    // Scene cuts at 77.85 s and 933.21 s match within 14 ms across all 3 tracks (no offset).
+    // ada-it.mp4 has 4.74 s of extra end-credit tail past the feature, which ffmpeg trims automatically.
+    audioTracks: [
+      { language: 'de', label: 'Deutsch', kind: 'original' },
+      {
+        language: 'fr',
+        label: 'Français',
+        kind: 'dub',
+        url: 'https://upload.wikimedia.org/wikipedia/commons/0/00/Ada-zangemann-un-conte-sur-les-logiciels-le-skateboard-et-la-glace-%C3%A0-la-framboise.webm',
+        official: true,
+        credit: 'French dub: official, Free Software Foundation Europe (FSFE)',
+        creditUrl:
+          'https://commons.wikimedia.org/wiki/File:Ada-zangemann-un-conte-sur-les-logiciels-le-skateboard-et-la-glace-%C3%A0-la-framboise.webm',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'it',
+        label: 'Italiano',
+        kind: 'dub',
+        url: 'https://media.fsfe.org/static/streaming-playlists/hls/de35f573-7628-4cbd-8031-c09d2dc5155d/ef157caa-aae0-42cd-a7e0-ab4980087166-1080-fragmented.mp4',
+        official: true,
+        credit: 'Italian dub (Dec 2025): official, Free Software Foundation Europe (FSFE)',
+        creditUrl: 'https://media.fsfe.org/w/truAn16kstE9qiv6sKJGDt',
+        license: CC_BY_SA_4_0,
+      },
+    ],
+    subtitles: [
+      // 25 clean WebVTT tracks from official FSFE PeerTube DE upload, CC BY-SA 4.0.
+      // tr and hu excluded ( >50% untranslated English).
+      {
+        language: 'de',
+        label: 'Deutsch',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/aec83750-a354-41a3-8b74-44781e64152c-de.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'fr',
+        label: 'Français',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/19245bfa-d6f6-4919-95f6-a3461cde3bd6-fr.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'it',
+        label: 'Italiano',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/cbe1a1e6-4eb1-41f6-bc9c-638cfbacb651-it.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'en',
+        label: 'English',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/95b7a711-f937-4e4e-978e-e9b1ba7c41d6-en.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'es',
+        label: 'Español',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/d19b9d8b-3afc-488b-91e6-09d99f209e80-es.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'ca',
+        label: 'Català',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/c69a16e1-626a-461e-977c-544f518a6166-ca.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'pt',
+        label: 'Português',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/01f687e3-a543-4953-9458-26a3021a1c1a-pt.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'ar',
+        label: 'العربية',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/742b3fe3-2bff-4336-bb39-e4ede2e0fbac-ar.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'hi',
+        label: 'हिनदी',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/656d7325-9dc5-4bf6-8095-1396e9ca1e97-hi.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'id',
+        label: 'Bahasa Indonesia',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/792f50ab-73c8-47be-b8c0-931ab7078d36-id.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'ja',
+        label: '日本語',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/2703d7a5-626f-451a-9505-f1d8c3f5b848-ja.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'ru',
+        label: 'Русский',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/8ce43f69-56d5-4603-a32c-e7a4f75a47df-ru.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'zh-Hans',
+        label: '简体中文',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/45960054-61e0-4b1c-aeeb-84ddc7b402f1-zh-Hans.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'nl',
+        label: 'Nederlands',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/15be338c-8773-4ca3-a070-3b055e25bfdb-nl.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'pl',
+        label: 'Polski',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/ab438780-7aa6-43a4-8fab-14e59b97a98b-pl.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'uk',
+        label: 'Українська',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/3760a780-218a-4d8f-a07c-2f076089f863-uk.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'ko',
+        label: '한국어',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/b2a1b7db-6c73-4f18-9c0c-27d46b2eb348-ko.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'sv',
+        label: 'Svenska',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/cfb339e5-c7ff-4792-a2dc-2c1251779534-sv.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'el',
+        label: 'Ελληνικά',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/8d9b3044-7fe2-4228-bad8-ba4de82e807f-el.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'cs',
+        label: 'Čeština',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/1e3e1e07-b480-4053-8535-7e5da6bb903b-cs.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'da',
+        label: 'Dansk',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/3304eb8c-a5a4-44e2-a8bd-58056ba2d061-da.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'fi',
+        label: 'Suomi',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/d165159a-fd20-4f63-a3e0-7b21b62790fb-fi.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'ro',
+        label: 'Română',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/77ac9937-6878-401c-adce-75c8e8d80009-ro.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'fa',
+        label: 'فارسی',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/b09bab29-ec74-45e1-b269-9fa1ab138e40-fa.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+      {
+        language: 'he',
+        label: 'עברית',
+        source: 'url',
+        url: 'https://media.fsfe.org/lazy-static/video-captions/cac53cda-c1c6-455c-bfb6-6272e51c94ad-he.vtt',
+        credit: 'Free Software Foundation Europe (FSFE) translators',
+        creditUrl: 'https://media.fsfe.org/w/aw4EHJYVBSQGHPS22xXBG2',
+        license: CC_BY_SA_4_0,
+      },
+    ],
+    backdrop: { at: 1210 },
+    poster: { at: 860, centerX: 0.5 },
+    trailer: { at: 26, seconds: 14 },
+  },
+  {
+    slug: 'because-of-him',
+    // Title logos: crisp white Arabic "بسببه" from 20.0 s title card, and white "Because of him"
+    // from the same card. light ink.
+    logoInk: 'light',
+    titleLogos: [
+      {
+        language: 'ar',
+        title: 'بسببه',
+        alt: 'Because of Him',
+        source: 'adapted',
+        original: true,
+        asset: 'because-of-him-ar.png',
+      },
+      {
+        language: 'en',
+        title: 'Because of Him',
+        alt: 'Because of Him',
+        source: 'adapted',
+        asset: 'because-of-him-en.png',
+      },
+    ],
+    kind: 'short',
+    title: 'Because of Him',
+    synopsis: [
+      en(
+        "During a group therapy session, twenty-two-year-old Omar reads aloud a letter addressed to his father, confronting the lasting emotional scars left by discovering his father's betrayal as a child.",
+      ),
+      es(
+        'Durante una sesión de terapia de grupo, Omar, de veintidós años, lee en voz alta una carta dirigida a su padre y se enfrenta a las heridas emocionales que le dejó descubrir su infidelidad de niño.',
+      ),
+      ar(
+        'خلال جلسة علاج جماعي، يقرأ عمر البالغ من العمر اثنتين وعشرين سنة رسالة موجّهة إلى والده بصوت عالٍ، مواجهاً الجراح النفسية العميقة التي خلّفها اكتشافه لخيانة أبيه في طفولته.',
+      ),
+      bn(
+        'একটি দলগত থেরাপি সেশনে বাইশ বছর বয়সী ওমর তার বাবাকে লেখা একটি চিঠি উচ্চৈঃস্বরে পড়ে এবং শৈশবে বাবার বিশ্বাসঘাতকতা জানার পর থেকে বয়ে চলা গভীর মানসিক ক্ষতের মুখোমুখি হয়।',
+      ),
+      ca(
+        "Durant una sessió de teràpia de grup, l'Omar, de vint-i-dos anys, llegeix en veu alta una carta adreçada al seu pare i s'enfronta a les ferides emocionals que li va deixar descobrir la seva infidelitat de petit.",
+      ),
+      de(
+        'In einer Gruppentherapie liest der zweiundzwanzigjährige Omar einen Brief an seinen Vater vor und stellt sich den tiefen seelischen Wunden, die ihm die Entdeckung von dessen Untreue in seiner Kindheit hinterließ.',
+      ),
+      fr(
+        "Lors d'une séance de thérapie de groupe, Omar, vingt-deux ans, lit à voix haute une lettre adressée à son père et affronte les blessures profondes laissées par la découverte de son infidélité dans son enfance.",
+      ),
+      hi(
+        'एक समूह थेरेपी सत्र के दौरान, बाईस वर्षीय उमर अपने पिता को लिखा एक पत्र ज़ोर से पढ़ता है और बचपन में पिता के विश्वासघात का पता चलने से मिले गहरे भावनात्मक घावों का सामना करता है।',
+      ),
+      id(
+        'Dalam sesi terapi kelompok, Omar yang berusia dua puluh dua tahun membacakan surat yang ditujukan kepada ayahnya, menghadapi luka batin mendalam yang tersisa sejak ia mengetahui pengkhianatan sang ayah saat kecil.',
+      ),
+      it(
+        'Durante una seduta di terapia di gruppo, il ventiduenne Omar legge ad alta voce una lettera indirizzata al padre, affrontando le ferite emotive rimaste dalla scoperta del suo tradimento da bambino.',
+      ),
+      ja(
+        'グループセラピーの場で、22歳のオマルは父に宛てた手紙を声に出して読み上げ、幼い頃に父の裏切りを知って以来抱え続けてきた心の傷と向き合う。',
+      ),
+      pt(
+        'Durante uma sessão de terapia em grupo, Omar, de vinte e dois anos, lê em voz alta uma carta dirigida ao pai e enfrenta as marcas emocionais deixadas ao descobrir a traição dele na infância.',
+      ),
+      ru(
+        'Во время сеанса групповой терапии двадцатидвухлетний Омар вслух читает письмо, адресованное отцу, и лицом к лицу сталкивается с душевными ранами, оставшимися после того, как в детстве он узнал о его предательстве.',
+      ),
+      tr(
+        'Bir grup terapisi seansında yirmi iki yaşındaki Ömer, babasına yazdığı mektubu yüksek sesle okuyarak çocukken babasının ihanetini öğrendiğinde ruhunda açılan derin yaralarla yüzleşir.',
+      ),
+      zh(
+        '在一次团体心理治疗中，二十二岁的奥马尔大声朗读了一封写给父亲的信，直面童年时发现父亲背叛后留下的深重情感创伤。',
+      ),
+    ],
+    year: 2021,
+    runtimeMinutes: 6,
+    director: 'Ali Ayman',
+    genres: ['drama'],
+    licenseId: 'CC-BY-3.0',
+    attribution:
+      'Because of Him (2021), Ali Ayman, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).',
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Ali_Ayman_-_Because_of_Him_(2021).webm',
+      licensor: 'Ali Ayman',
+      notes:
+        'Published by author Ali Ayman on Vimeo (https://vimeo.com/581170953) under CC BY 3.0; Wikimedia Commons LicenceReview approved 2022-07-08. End credits verified: original cast and crew only, no third-party music or archival footage.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/0/0a/Ali_Ayman_-_Because_of_Him_%282021%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'ar',
+    },
+    backdrop: { at: 63 },
+    poster: { at: 273, centerX: 0.5 },
+    trailer: { at: 58, seconds: 12 },
+  },
+  {
+    slug: 'memoires',
+    // Its title logo: hand-drawn white "Memoires" from the opening card at 3.0 s. light ink.
+    logoInk: 'light',
+    titleLogos: [
+      {
+        language: 'fr',
+        title: 'Mémoires',
+        alt: 'Mémoires',
+        source: 'adapted',
+        original: true,
+        asset: 'memoires.png',
+      },
+    ],
+    kind: 'short',
+    title: 'Mémoires',
+    synopsis: [
+      en(
+        'Aboard a cramped submarine filled with vintage gauges and keepsakes, a young captain surfaces above a flooded ocean to photograph submerged world landmarks with an instant camera and pin each memory to a wall map.',
+      ),
+      es(
+        'A bordo de un pequeño submarino lleno de viejos manómetros y recuerdos, una joven capitana sale a la superficie de un océano inundado para fotografiar monumentos sumergidos con una cámara instantánea y clavar cada memoria en un mapa.',
+      ),
+      ar(
+        'على متن غواصة ضيقة مليئة بالعدادات القديمة والتذكارات، تصعد قبطانة شابة إلى سطح محيط غارق لتصوير معالم العالم المغمورة بكاميرا فورية وتثبيت كل ذكرى على خريطة معلّقة.',
+      ),
+      bn(
+        'পুরোনো যন্ত্রপাতি ও স্মৃতিচিহ্নে ভরা এক ছোট্ট ডুবোজাহাজে চড়ে এক তরুণী ক্যাপ্টেন ডুবে যাওয়া সাগরের বুকে ভেসে ওঠে, ইনস্ট্যান্ট ক্যামেরায় জলমগ্ন বিখ্যাত স্থাপনার ছবি তোলে এবং প্রতিটি স্মৃতি দেয়ালের মানচিত্রে গেঁথে রাখে।',
+      ),
+      ca(
+        "A bord d'un petit submarí ple de vells manòmetres i records, una jove capitana surt a la superfície d'un oceà inundat per fotografiar monuments submergits amb una càmera instantània i clavar cada memòria en un mapa.",
+      ),
+      de(
+        'An Bord eines engen U-Boots voller alter Messgeräte und Andenken taucht eine junge Kapitänin über einem überfluteten Ozean auf, fotografiert versunkene Wahrzeichen mit einer Sofortbildkamera und heftet jede Erinnerung an eine Weltkarte.',
+      ),
+      fr(
+        "À bord d'un sous-marin exigu rempli de vieux cadrans et de souvenirs, une jeune capitaine fait surface sur un océan englouti pour photographier des monuments submergés à l'appareil instantané et épingler chaque cliché sur une carte du monde.",
+      ),
+      hi(
+        'पुराने मीटरों और यादगार चीज़ों से भरी एक छोटी पनडुब्बी में सवार एक युवा कप्तान जलमग्न महासागर की सतह पर आती है, इंस्टेंट कैमरे से डूबे हुए विश्व स्मारकों की तस्वीरें खींचती है और हर याद को दीवार के नक्शे पर पिन करती है।',
+      ),
+      id(
+        'Di dalam kapal selam sempit yang dipenuhi pengukur tua dan kenang-kenangan, seorang kapten muda muncul ke permukaan samudra yang tenggelam untuk memotret monumen dunia di bawah air dengan kamera instan lalu menempelkan tiap kenangan di peta dinding.',
+      ),
+      it(
+        'A bordo di un angusto sottomarino pieno di vecchi quadranti e ricordi, una giovane capitana riemerge su un oceano sommerso per fotografare monumenti affondati con una fotocamera istantanea e appuntare ogni scatto su una mappa del mondo.',
+      ),
+      ja(
+        '古い計器と思い出の品が詰まった小さな潜水艦に乗る若き船長が、水没した海面へと浮上し、沈んだ世界の建造物をインスタントカメラで撮影して壁の地図に一枚ずつ留めていく。',
+      ),
+      pt(
+        'A bordo de um pequeno submarino repleto de antigos medidores e lembranças, uma jovem capitã emerge sobre um oceano inundado para fotografar monumentos submersos com uma câmera instantânea e fixar cada recordação em um mapa-múndi.',
+      ),
+      ru(
+        'На борту тесной подводной лодки, полной старинных приборов и памятных вещей, юная капитан всплывает над затопленным океаном, снимает на моментальную камеру ушедшие под воду памятники мира и прикалывает каждый снимок к карте на стене.',
+      ),
+      tr(
+        'Eski göstergeler ve hatıralarla dolu dar bir denizaltıda yaşayan genç bir kaptan, sular altında kalmış bir okyanusun yüzeyine çıkar; batık dünya anıtlarını şipşak kamerayla fotoğraflayıp her anıyı duvar haritasına iğneler.',
+      ),
+      zh(
+        '在一艘装满老式仪表和旧物纪念品的狭小潜艇里，年轻的船长浮出被洪水淹没的海面，用拍立得相机拍下沉入水底的世界地标，并将每一张记忆钉在墙上的地图上。',
+      ),
+    ],
+    year: 2019,
+    runtimeMinutes: 2,
+    director: 'Solal Girardin',
+    genres: ['animation', 'science-fiction'],
+    licenseId: 'CC-BY-3.0',
+    attribution:
+      'Mémoires (2019), Solal Girardin (sound: Adrien Gaudin; voice: Aliénor Doublet), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).',
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Solal_Girardin_-_Memories_%282019%29.webm',
+      licensor: 'Solal Girardin',
+      notes:
+        'DMA Animation graduation short (Lycée René Descartes), published by Solal Girardin on YouTube under CC BY 3.0; Wikimedia Commons LicenceReview approved 2022-04-29. End credits verified: original student crew including Adrien Gaudin (sound) and Aliénor Doublet (voice), no third-party stock music. Dialogue-free.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/5/5f/Solal_Girardin_-_Memories_%282019%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 68 },
+    poster: { at: 59.5, centerX: 0.55 },
+    trailer: { at: 56, seconds: 14 },
+  },
+  {
+    slug: 'jol',
+    // No title logo: end card is the L'Art Libre collective logo, which must never be used.
+    kind: 'short',
+    title: 'JOL',
+    synopsis: [
+      en(
+        'A tiny alien probe pieced together from everyday recycled objects lands on Earth and sets out across sunlit rocks, grass, and tree branches to observe life on our planet in a dialogue-free stop-motion sci-fi short.',
+      ),
+      es(
+        'Una diminuta sonda extraterrestre construida con objetos reciclados aterriza en la Tierra y recorre rocas, hierba y ramas al sol para observar la vida en nuestro planeta en este corto de ciencia ficción en stop-motion sin diálogos.',
+      ),
+      ar(
+        'تهبط مسبار فضائي صغير مصنوع من أغراض مُعاد تدويرها على كوكب الأرض، وينطلق بين الصخور والعشب وأغصان الأشجار المشمسة لمراقبة الحياة على كوكبنا في فيلم خيال علمي قصير بتقنية إيقاف الحركة دون حوار.',
+      ),
+      bn(
+        'পুনর্ব্যবহৃত দৈনন্দিন জিনিস দিয়ে তৈরি এক ক্ষুদ্র ভিনগ্রহী অনুসন্ধানী যন্ত্র পৃথিবীতে নেমে আসে এবং রৌদ্রোজ্জ্বল পাথর, ঘাস ও গাছের ডাল পেরিয়ে আমাদের গ্রহের প্রাণ পর্যবেক্ষণ করে—সংলাপহীন এক স্টপ-মোশন কল্পবিজ্ঞান স্বল্পদৈর্ঘ্য চলচ্চিত্রে।',
+      ),
+      ca(
+        'Una diminuta sonda extraterrestre construïda amb objectes reciclats aterra a la Terra i recorre roques, herba i branques al sol per observar la vida al nostre planeta en aquest curt de ciència-ficció en stop-motion sense diàlegs.',
+      ),
+      de(
+        'Eine winzige außerirdische Sonde aus recycelten Alltagsgegenständen landet auf der Erde und erkundet sonnige Felsen, Gras und Äste, um das Leben auf unserem Planeten zu beobachten — ein dialogfreier Stop-Motion-Science-Fiction-Kurzfilm.',
+      ),
+      fr(
+        "Une minuscule sonde extraterrestre assemblée à partir d'objets recyclés atterrit sur Terre et explore rochers, herbes et branches ensoleillées pour observer la vie sur notre planète dans ce court-métrage de science-fiction en stop-motion sans dialogue.",
+      ),
+      hi(
+        'पुनर्चक्रित रोज़मर्रा की चीज़ों से बना एक नन्हा परग्रही यान पृथ्वी पर उतरता है और धूप से भरी चट्टानों, घास और पेड़ों की शाखाओं के बीच हमारे ग्रह के जीवन का अवलोकन करता है—एक संवाद-रहित स्टॉप-मोशन साइंस-फिक्शन लघु फिल्म।',
+      ),
+      id(
+        'Sebuah wahana antariksa mini yang dirakit dari benda-benda daur ulang mendarat di Bumi lalu menjelajahi bebatuan, rerumputan, dan dahan pohon yang bermandikan cahaya matahari untuk mengamati kehidupan di planet kita dalam film pendek fiksi ilmiah stop-motion tanpa dialog.',
+      ),
+      it(
+        'Una minuscola sonda extraterrestre assemblata con oggetti riciclati atterra sulla Terra e si avventura tra rocce, erba e rami soleggiati per osservare la vita sul nostro pianeta in un cortometraggio di fantascienza in stop-motion senza dialoghi.',
+      ),
+      ja(
+        '身近なリサイクル素材で組み立てられた小さな宇宙探査機が地球に降り立ち、陽の差す岩場や草むら、木の枝を巡ってこの星の生命を観察する、セリフのないストップモーションSF短編。',
+      ),
+      pt(
+        'Uma minúscula sonda extraterrestre montada com objetos reciclados pousa na Terra e percorre rochas, grama e galhos sob o sol para observar a vida em nosso planeta neste curta de ficção científica em stop-motion sem diálogos.',
+      ),
+      ru(
+        'Крошечный инопланетный зонд, собранный из переработанных предметов, приземляется на Землю и отправляется по залитым солнцем камням, траве и ветвям наблюдать за жизнью на нашей планете — научно-фантастическая кукольная короткометражка без диалогов.',
+      ),
+      tr(
+        "Geri dönüştürülmüş gündelik nesnelerden yapılmış minik bir uzay sondası Dünya'ya iner ve güneşli kayalar, otlar ve ağaç dalları arasında gezegenimizdeki yaşamı gözlemler; diyalogsuz bir stop-motion bilim kurgu kısa filmi.",
+      ),
+      zh(
+        '一艘由回收日常物品拼装而成的微型外星探测器降落在地球上，穿越阳光照耀的岩石、草丛与树枝，观察这颗星球上的生命——一部无对白的定格动画科幻短片。',
+      ),
+    ],
+    year: 2018,
+    runtimeMinutes: 13,
+    director: 'Xénoïde',
+    genres: ['animation', 'science-fiction'],
+    licenseId: 'CC-BY-3.0',
+    attribution:
+      "JOL (2018), Xénoïde / L'Atelier L'Art Libre (music: Thomas Weirich), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).",
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:JOL_(animation_stop-motion_par_X%C3%A9no%C3%AFde).webm',
+      licensor: "Xénoïde / L'Atelier L'Art Libre",
+      notes:
+        'Published by author on YouTube (https://www.youtube.com/watch?v=CmWOSaJOHHw) under CC BY 3.0; Wikimedia Commons LicenceReview approved 2019-01-22. Original collective work with original score by collaborator Thomas Weirich covered under the CC BY 3.0 release. Dialogue-free.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/a/a3/JOL_%28animation_stop-motion_par_X%C3%A9no%C3%AFde%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 340 },
+    poster: { at: 195, centerX: 0.45 },
+    trailer: { at: 190, seconds: 14 },
+  },
 ];

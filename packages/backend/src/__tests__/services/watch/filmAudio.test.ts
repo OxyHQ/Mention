@@ -135,6 +135,7 @@ describe('a film’s audio tracks', () => {
     expect(withTracks.map((film) => film.slug)).toEqual([
       'pepper-and-carrot-ep6',
       'escape-to-freedom',
+      'ada-and-zangemann',
     ]);
     for (const film of withTracks) expect(() => assertFilmAudioTracks(film)).not.toThrow();
   });
