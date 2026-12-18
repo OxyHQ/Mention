@@ -1505,6 +1505,38 @@ describe('FeedEngine — persistent ranked windows', () => {
       return pages;
     }
 
+    it('fills one refused Trending slot from screened pending posts before scanning again', async () => {
+      sessionMemory.enabled = true;
+      const posts = Array.from({ length: 60 }, (_, n) =>
+        scored(n + 1, 200 - n, { federation: n % 2 ? { actorUri: 'did:plc:writer' } : undefined }),
+      );
+      registerPool(
+        'recent',
+        posts.filter((_, n) => n % 2 === 0),
+      );
+      registerPool(
+        'popular',
+        posts.filter((_, n) => n % 2 !== 0),
+      );
+      const def = { ...definition(['recent', 'popular']), id: 'trending' };
+      const recent = registry.getSource('recent');
+      if (!recent) throw new Error('Missing source');
+      const gather = vi.spyOn(recent, 'gather');
+      const hydrate = vi.mocked(postHydrationService.hydrateSlices);
+      hydrate.mockImplementationOnce(async (slices) => slices.slice(1));
+      const page = await engine.run(def, {}, { limit: 10 });
+      expect(page.slices).toHaveLength(10);
+      expect(hydrate).toHaveBeenCalledTimes(2);
+      expect(gather).toHaveBeenCalledTimes(1);
+      expect(page.items.map((row) => row.id)).not.toContain(id(1));
+      expect(page.nextCursor).toBeTruthy();
+      const next = await engine.run(def, {}, { limit: 10, cursor: page.nextCursor });
+      expect(gather.mock.calls.length).toBeGreaterThan(1);
+      const ids = [...page.items, ...next.items].map((row) => row.id);
+      expect(new Set(ids).size).toBe(20);
+      expect(ids).not.toContain(id(1));
+    });
+
     it.each([1, 5, 10, 20])(
       'serves full pages of %i when hydration refuses some selected posts',
       async (LIMIT) => {
