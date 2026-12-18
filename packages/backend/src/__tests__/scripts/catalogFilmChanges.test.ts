@@ -190,6 +190,25 @@ describe('the scope', () => {
   });
 });
 
+describe('the spoken audio languages', () => {
+  const wanted = definedFilmFields(film, { creating: false });
+
+  it('are written in details on a film stored without them or with another list', () => {
+    for (const from of [[], ['en']]) {
+      const stored = { ...storedAsWritten(), spokenAudioLanguages: from };
+      expect(filmChanges(wanted, stored, parseOnlyArg('details'))).toEqual([
+        { group: 'details', field: 'spokenAudioLanguages', from, to: film.spokenAudioLanguages },
+      ]);
+    }
+  });
+
+  it('are left alone when stored as the definition lists them, or outside details', () => {
+    expect(filmChanges(wanted, storedAsWritten(), parseOnlyArg('details'))).toEqual([]);
+    const stored = { ...storedAsWritten(), spokenAudioLanguages: [] };
+    expect(filmChanges(wanted, stored, parseOnlyArg('subtitles'))).toEqual([]);
+  });
+});
+
 describe('the audio group', () => {
   const tracks = [
     {

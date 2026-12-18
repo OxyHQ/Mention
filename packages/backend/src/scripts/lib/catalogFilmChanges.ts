@@ -28,6 +28,7 @@ export const FILM_FIELD_GROUPS = {
     'genres',
     'ageRating',
     'sensitiveContent',
+    'spokenAudioLanguages',
   ],
   credits: ['director', 'attribution', 'attributionText'],
   rights: [
