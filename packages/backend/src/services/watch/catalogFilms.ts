@@ -56,7 +56,14 @@ export interface CatalogFilmDefinition {
    * with `audioUrl` when the master keeps its sound in a file of its own (`audioLayout: 'stereo'`
    * when that file tags its two channels as a layout the AAC encoder refuses: a DCP's Lt/Rt "downmix").
    */
-  download: { url: string; mime: string; master?: true; audioUrl?: string; audioLayout?: 'stereo' };
+  download: {
+    url: string;
+    mime: string;
+    master?: true;
+    audioUrl?: string;
+    audioLayout?: 'stereo';
+    audioLanguage?: string;
+  };
   /**
    * Its file is HDR the file does not say so itself (untagged): how it is coded. The seed then makes
    * the SDR BT.709 master of it (tone mapped, tagged) that every later step reads, and
@@ -3146,5 +3153,179 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 388 },
     poster: { at: 448 },
     trailer: { at: 196, seconds: 14 },
+  },
+  {
+    // Its title logo: the film's own opening title card (0:03.5, white lettering on black, no logo of any organisation), keyed by luminance to a transparent white ink. White ink -> logoInk 'light'.
+    slug: 'historias-de-conocimiento-libre',
+    logoInk: 'light',
+    kind: 'short',
+    title: 'Historias de conocimiento libre',
+    synopsis: [
+      es(
+        'Un microdocumental sobre la comunidad de Wikimedia Chile, que celebra sus 15 años junto a los 25 de Wikipedia. Voluntarios, editores y aliados cuentan cómo construyen y comparten el conocimiento libre desde Chile y el resto de Latinoamérica.',
+      ),
+      en(
+        "A short documentary about the Wikimedia Chile community, celebrating its 15 years alongside Wikipedia's 25. Volunteers, editors and partners tell how they build and share free knowledge from Chile and across Latin America.",
+      ),
+      ca(
+        "Un microdocumental sobre la comunitat de Wikimedia Xile, que celebra els seus 15 anys juntament amb els 25 de la Viquipèdia. Voluntaris, editors i aliats expliquen com construeixen i comparteixen el coneixement lliure des de Xile i la resta de l'Amèrica Llatina.",
+      ),
+      fr(
+        "Un court documentaire sur la communauté de Wikimedia Chili, qui fête ses 15 ans en même temps que les 25 ans de Wikipédia. Bénévoles, contributeurs et partenaires racontent comment ils construisent et partagent le savoir libre depuis le Chili et toute l'Amérique latine.",
+      ),
+      de(
+        'Ein kurzer Dokumentarfilm über die Community von Wikimedia Chile, die ihr 15-jähriges Bestehen zusammen mit dem 25. Geburtstag von Wikipedia feiert. Freiwillige, Autorinnen, Autoren und Partner erzählen, wie sie freies Wissen in Chile und ganz Lateinamerika aufbauen und teilen.',
+      ),
+      it(
+        "Un breve documentario sulla comunità di Wikimedia Cile, che festeggia i suoi 15 anni insieme ai 25 di Wikipedia. Volontari, contributori e partner raccontano come costruiscono e condividono la conoscenza libera dal Cile e da tutta l'America Latina.",
+      ),
+      pt(
+        'Um microdocumentário sobre a comunidade da Wikimedia Chile, que celebra os seus 15 anos junto com os 25 da Wikipédia. Voluntários, editores e parceiros contam como constroem e partilham o conhecimento livre a partir do Chile e de toda a América Latina.',
+      ),
+      id(
+        'Film dokumenter pendek tentang komunitas Wikimedia Chile, yang merayakan ulang tahunnya ke-15 bersamaan dengan ulang tahun ke-25 Wikipedia. Para relawan, penyunting, dan mitra bercerita bagaimana mereka membangun dan berbagi pengetahuan bebas dari Chile dan seluruh Amerika Latin.',
+      ),
+      tr(
+        "Wikimedia Şili topluluğunu anlatan kısa bir belgesel: topluluk, Wikipedia'nın 25. yılıyla birlikte kendi 15. yılını kutluyor. Gönüllüler, editörler ve paydaşlar, Şili'den ve tüm Latin Amerika'dan özgür bilgiyi nasıl inşa edip paylaştıklarını anlatıyor.",
+      ),
+      ru(
+        'Короткий документальный фильм о сообществе «Викимедиа Чили», которое отмечает своё 15-летие вместе с 25-летием Википедии. Волонтёры, редакторы и партнёры рассказывают, как они создают и распространяют свободные знания в Чили и по всей Латинской Америке.',
+      ),
+      ar(
+        'فيلم وثائقي قصير عن مجتمع ويكيميديا تشيلي، الذي يحتفل بمرور 15 عامًا على تأسيسه بالتزامن مع مرور 25 عامًا على ويكيبيديا. يروي المتطوعون والمحررون والشركاء كيف يبنون المعرفة الحرة ويتشاركونها من تشيلي وسائر أنحاء أمريكا اللاتينية.',
+      ),
+      hi(
+        'विकिमीडियಾ चिली समुदाय पर एक लघु वृत्तचित्र, जो विकिपीडिया के 25 साल के साथ अपनी 15वीं वर्षगांठ मन रहा है। स्वयंसेवक, संपादक और सहयोगी बताते हैं कि वे चिली और पूरे लैटिन अमेरिका से मुक्त ज्ञान को कैसे बनाते और साझा करते हैं।',
+      ),
+      bn(
+        'উইকিমিডিয়া চিলি সম্প্রদায় নিয়ে একটি স্বল্পদৈর্ঘ্য তথ্যচিত্র, যারা উইকিপিডিয়ার ২৫ বছরের সাথে নিজীদের ১৫ বছর পূর্তি উৎসব করছে। স্বেচ্ছাসেবক, সম্পাদক ও সহযোগীরা বলেন, চিলি ও গোটা লাতিন আমেরিকາ থেকে তাঁরা কিভাবে মুক্ত জ্ঞান গড়ে তোলেন ও ছড়িয়ে দেন।',
+      ),
+      ja(
+        'ウィキペディアの25周年とともに設立15周年を迎えるウィキメディア・チリのコミュニティを描いた短編ドキュメンタリー。ボランティアや編集者、協力団体が、チリとラテンアメリカ各地から自由な知識を育て、分かち合ってきた歩みを語る。',
+      ),
+      zh(
+        '一部关于维基媒体智利社群的微型纪录片,在维基百科25周年之际庆祝该社群成立15周年。志愿者、编辑和合作伙伴讲述他们如何从智利乃至整个拉丁美洲建设并分享自由知识。',
+      ),
+    ],
+    year: 2026,
+    runtimeMinutes: 13,
+    director: 'Carlos Valdés, Michelle Collipal y Katherine Bahamondes',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-SA-4.0',
+    attribution:
+      'Historias de conocimiento libre (2026), Carlos Valdés, Michelle Collipal y Katherine Bahamondes para Wikimedia Chile, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Re-encoded for streaming, with frames and a preview cut by Mention.',
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Historias_de_conocimiento_libre_(sin_m%C3%BAsica_ni_subt%C3%ADtulos).webm',
+      licensor: 'Wikimedia Chile',
+      notes:
+        "CC BY-SA 4.0: Wikimedia Commons file https://commons.wikimedia.org/wiki/File:Historias_de_conocimiento_libre_(sin_música_ni_subtítulos).webm (Wikimedia Chile, 2026). Source file: the official Commons version without third-party music or burned-in subtitles. File: Wikimedia's 1080p VP9 transcode (video/webm) as with other catalog films. Audio stream has no language tag; the seed remuxes it losslessly to an MP4 with language=spa. Spoken in Spanish. Artwork: poster at 90 s (man reading a newspaper in a library), backdrop at 52 s (national library reading room), preview from 50 s, 14 s. Legal approved 2026-12-18.",
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: `https://upload.wikimedia.org/wikipedia/commons/transcoded/4/4a/Historias_de_conocimiento_libre_%28sin_m%C3%BAsica_ni_subt%C3%ADtulos%29.webm/Historias_de_conocimiento_libre_%28sin_m%C3%BAsica_ni_subt%C3%ADtulos%29.webm.1080p.vp9.webm`,
+      mime: 'video/webm',
+      audioLanguage: 'es',
+    },
+    titleLogos: [
+      {
+        language: 'es',
+        asset: 'historias-de-conocimiento-libre.png',
+        title: 'Historias de conocimiento libre',
+        alt: 'Historias de conocimiento libre',
+        source: 'adapted',
+        original: true,
+      },
+    ],
+    backdrop: { at: 52 },
+    poster: { at: 90, centerX: 0.35 },
+    trailer: { at: 50, seconds: 14 },
+  },
+  {
+    slug: 'atormentados',
+    kind: 'short',
+    title: 'Atormentados',
+    synopsis: [
+      es(
+        'Tres amigos hambrientos se quedan atrapados en plena tormenta a medianoche. Un corto animado mexicano que combina animación 2D y 3D, con mucho humor y un ambiente de noche lluviosa.',
+      ),
+      en(
+        'Three hungry friends find themselves stranded in the middle of a storm at midnight. A Mexican animated short that mixes 2D and 3D animation, full of humour and rainy-night atmosphere.',
+      ),
+      ca(
+        "Tres amics afamats es queden atrapats en plena tempesta a mitjanit. Un curt animat mexicà que combina animació 2D i 3D, amb molt d'humor i un ambient de nit plujosa.",
+      ),
+      fr(
+        "Trois amis affamés se retrouvent coincés en pleine tempête à minuit. Un court métrage d'animation mexicain mêlant 2D et 3D, plein d'humour et d'une atmosphère de nuit pluvieuse.",
+      ),
+      de(
+        'Drei hungrige Freunde sitzen um Mitternacht mitten in einem Gewitter fest. Ein mexikanischer animierter Kurzfilm, der 2D- und 3D-Animation verbindet, voller Humor und Regen-Nacht-Stimmung.',
+      ),
+      it(
+        "Tre amici affamati restano bloccati in piena tempesta a mezzanotte. Un cortometraggio d'animazione messicano che mescola animazione 2D e 3D, ricco di umorismo e atmosfere di notte piovosa.",
+      ),
+      pt(
+        'Três amigos esfomeados ficam presos no meio de uma tempestade à meia-noite. Uma curta-metragem de animação mexicana que mistura animação 2D e 3D, cheia de humor e com um ambiente de noite chuvosa.',
+      ),
+      id(
+        'Tiga sahabat yang kelaparan terjebak di tengah badai pada tengah malam. Film pendek animasi Meksiko yang memadukan animasi 2D dan 3D, penuh humor dengan suasana malam berhujan.',
+      ),
+      tr(
+        'Karnı aç üç arkadaş, gece yarısı bir fırtınanın ortasında mahsur kalır. 2D ve 3D animasyonu birleştiren, mizah dolu ve yağmurlu gece atmosferine sahip Meksika yapımı bir kısa animasyon filmi.',
+      ),
+      ru(
+        'Трое голодных друзей застревают посреди грозы в полночь. Мексиканский анимационный короткометражный фильм, сочетающий 2D- и 3D-анимацию, полный юмора и атмосферы дождливой ночи.',
+      ),
+      ar(
+        'ثلاثة أصدقاء جائعين يجدون أنفسهم عالقين وسط عاصفة في منتصف الليل. فيلم رسوم متحركة قصير مكسيكي يمزج بين التحريك ثنائي وثلاثي الأبعاد، مليء بالفكاهة وأجواء الليل الماطر.',
+      ),
+      hi(
+        'तीन भूखे दोस्त आधी रात को तूफ़ान के बीच फँस जाते हैं। 2D और 3D एनिमेशन को मिलाने वाली एक मैक्सिकन एनिमेटेड लघु फ़िल्म, जो हास्य और बरसाती रात के माहौल से भरी है।',
+      ),
+      bn(
+        'ক্ষুধার্ত তিন বন্ধু মাঝরাত্‌ে ঝড়ের মধ্‌্যে আটকা পড়ে। 2D ও 3D অ্যানিমেশনের মেলবন্ধনে তৈরি একটিক্সিকান অ্যানিমেটেড স্বল্পদৈর্ঘ্য চলচ্চিত্র, যা হাস্যরস আর বৃষ্টিবেজা রাতের আবহে ভরপুর।',
+      ),
+      ja(
+        'お腹をすかせた三人の仲間が、真夜中の嵐の中で立ち往生してしまう。2Dと3Dのアニメーションを融合させたメキシコの短編アニメーションで、ユーモアと雨の夜の雰囲気にあふれている。',
+      ),
+      zh(
+        '三个饥肠辘辘的朋友在午夜的暴风雨中被困住。一部融合2D与3D动画的墨西哥动画短片,充满幽默和雨夜氛围。',
+      ),
+    ],
+    year: 2025,
+    runtimeMinutes: 4,
+    director: 'Renato Rodriguez (Charter)',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    attribution:
+      'Atormentados (2025), Renato Rodriguez (Charter), música original de Mario Hernández Elías (Teruteru Soundtrack Studio), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Re-encoded for streaming, with frames and a preview cut by Mention.',
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Renato_Rodriguez_-_Atormentados_(2025).ogv',
+      licensor: 'Renato Rodriguez (Charter)',
+      notes:
+        'CC BY 3.0: Wikimedia Commons file https://commons.wikimedia.org/wiki/File:Renato_Rodriguez_-_Atormentados_(2025).ogv (Renato Rodriguez / Charter, 2025). Source: the 1080p VP9/Opus transcode (video/webm, 69 MB); the original .ogv has audio tagged `eng` (wrong) which the seed remuxes losslessly to an MP4 with language=spa. Music: original score by Mario Hernández Elías (Teruteru Soundtrack Studio). Spoken in Spanish. Artwork: poster at 66 s (three friends with umbrellas), backdrop at 150 s (convenience store), preview from 64 s, 14 s. Legal approved 2026-12-18.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: `https://upload.wikimedia.org/wikipedia/commons/transcoded/a/ac/Renato_Rodriguez_-_Atormentados_%282025%29.ogv/Renato_Rodriguez_-_Atormentados_%282025%29.ogv.1080p.vp9.webm`,
+      mime: 'video/webm',
+      audioLanguage: 'es',
+    },
+    titleLogos: [
+      {
+        language: 'es',
+        asset: 'atormentados.png',
+        title: 'Atormentados',
+        alt: 'Atormentados',
+        source: 'adapted',
+        original: true,
+      },
+    ],
+    backdrop: { at: 150 },
+    poster: { at: 66, centerX: 0.5 },
+    trailer: { at: 64, seconds: 14 },
   },
 ];
