@@ -64,6 +64,7 @@ import {
 import {
   assertFilmAudioTracks,
   isExtraAudio,
+  iso6392,
   storedAudioTracks,
 } from '../services/watch/filmAudio';
 import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
@@ -317,7 +318,7 @@ async function filmSource(
   film: CatalogFilmDefinition,
   dir: string,
 ): Promise<{ path: string; mime: string; facts: Probe }> {
-  const { url, mime, master, audioUrl, audioLayout } = film.download;
+  const { url, mime, master, audioUrl, audioLayout, audioLanguage } = film.download;
   const encoded = join(dir, `${film.slug}-streaming.mp4`);
   // Refused before anything is downloaded.
   assertFilmAudioTracks(film);
@@ -344,8 +345,13 @@ async function filmSource(
   logger.info(`[${SCRIPT_NAME}] downloaded`, { slug: film.slug, bytes });
   const facts = await probe(original);
   const size = squarePixelSize(facts);
-  if (!size && !film.audioTracks && !film.hdr) return { path: original, mime, facts };
-  await encodeForStreaming(original, encoded, {
+  const hasAudioTag =
+    !film.audioTracks && audioLanguage
+      ? await remuxAudioLanguage(original, `${film.slug}-remux.webm`, audioLanguage, dir)
+      : false;
+  const source = hasAudioTag ? join(dir, `${film.slug}-remux.webm`) : original;
+  if (!size && !film.audioTracks && !film.hdr && !hasAudioTag) return { path: source, mime, facts };
+  await encodeForStreaming(source, encoded, {
     size: size ?? undefined,
     tracks: await withAudio?.(),
     // The picture is kept when nothing asks to change it: H.264, 8-bit, square pixels, SDR.
@@ -365,6 +371,59 @@ async function filmSource(
     );
   }
   return { path: encoded, mime: 'video/mp4', facts: encodedFacts };
+}
+
+/**
+ * Remux losslessly to set the audio stream's language tag; verified with ffprobe.
+ * Keeps the WebM container (verified: language tag survives in WebM, audio+video bitstream
+ * MD5 unchanged). The tag value is the ISO 639-2 code (e.g. `spa` for `es`).
+ * Returns true when the tag was set (and `remuxed` is the result).
+ */
+async function remuxAudioLanguage(
+  input: string,
+  remuxed: string,
+  language: string,
+  dir: string,
+): Promise<boolean> {
+  const remuxedPath = join(dir, remuxed);
+  // Convert BCP 47 to ISO 639-2 (e.g. `es` → `spa`).
+  const iso = iso6392(language);
+  await run('ffmpeg', [
+    '-nostdin',
+    '-loglevel',
+    'error',
+    '-i',
+    input,
+    '-map',
+    '0',
+    '-c',
+    'copy',
+    '-metadata:s:a:0',
+    `language=${iso}`,
+    '-y',
+    remuxedPath,
+  ]);
+  // Verify the tag took: ffprobe must return the ISO 639-2 code.
+  const json = JSON.parse(
+    await run('ffprobe', [
+      '-v',
+      'error',
+      '-select_streams',
+      'a:0',
+      '-show_entries',
+      'stream_tags=language',
+      '-of',
+      'json',
+      remuxedPath,
+    ]),
+  ) as { streams?: { tags?: { language?: string } }[] };
+  const tag = json.streams?.[0]?.tags?.language;
+  if (tag !== iso) {
+    throw new Error(
+      `${input}: remux audioLanguage expected ISO 639-2 ${iso}, got ${tag ?? 'none'}`,
+    );
+  }
+  return true;
 }
 
 /** The ffmpeg crop of a frame to `ratio` (width / height), centred on `centerX` (0–1). */
