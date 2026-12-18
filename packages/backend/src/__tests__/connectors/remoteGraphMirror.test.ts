@@ -3,7 +3,10 @@ import { eq, inArray, like, or, sql } from 'drizzle-orm';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { likes } from '../../db/schema/engagement';
 import { remoteActorRefs, remoteFollowEdges, remoteGraphCrawls } from '../../db/schema/federation';
-import { upsertRemoteFollowEdges } from '../../db/federation/remoteGraphRepository';
+import {
+  upsertRemoteFollowEdges,
+  expireUnknownRemoteFollowEdges,
+} from '../../db/federation/remoteGraphRepository';
 import {
   clearFederationScope,
   federationScope,
@@ -145,6 +148,31 @@ describe('remote follow-graph mirror', () => {
 });
 
 describe('remote follow-graph bounds', () => {
+  it('advances past retained pairs and equal timestamps without skipping unknown endpoints', async () => {
+    await seedBlueskyAccount(ALICE, 'alice');
+    await seedBlueskyAccount(BOB, 'bob');
+    const old = new Date('2001-01-01T00:00:00Z');
+    const cutoff = new Date('2002-01-01T00:00:00Z');
+    await upsertRemoteFollowEdges([{ sourceUri: ALICE, targetUri: BOB }], old);
+    await upsertRemoteFollowEdges(
+      [
+        { sourceUri: ALICE, targetUri: CAROL },
+        { sourceUri: BOB, targetUri: CAROL },
+      ],
+      old,
+    );
+    const first = await expireUnknownRemoteFollowEdges(cutoff, 1);
+    expect(first.deleted).toBe(0);
+    expect(first.next).toBeDefined();
+    const second = await expireUnknownRemoteFollowEdges(cutoff, 1, first.next);
+    expect(second.deleted).toBe(1);
+    expect(second.next).toBeDefined();
+    const third = await expireUnknownRemoteFollowEdges(cutoff, 2, second.next);
+    expect(third).toEqual({ deleted: 1, next: undefined });
+    expect(await edgeCount()).toBe(1);
+    expect((await edgeRow(ALICE, BOB)).lastSeenAt).toEqual(old);
+  });
+
   it('expires an edge whose end stayed unknown, and keeps one between known accounts', async () => {
     await seedBlueskyAccount(ALICE, 'alice');
     await seedBlueskyAccount(BOB, 'bob');

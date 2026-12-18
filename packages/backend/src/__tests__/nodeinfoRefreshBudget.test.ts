@@ -9,6 +9,11 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const tryAcquire = vi.hoisted(() =>
+  vi.fn(async (): Promise<import('../utils/redisLock').LockAttempt> => ({ status: 'unavailable' })),
+);
+vi.mock('../utils/redisLock', () => ({ createRedisLock: () => ({ tryAcquire }) }));
+
 const { budgets, outcome } = vi.hoisted(() => ({
   budgets: [] as number[],
   outcome: { fail: false },
@@ -47,6 +52,30 @@ afterEach(() => {
 describe('nodeinfo statistics refresh', () => {
   it('measures under a 120 s statement budget, not the request pool 15 s', async () => {
     await expect(nodeinfoStatisticsCached()).resolves.toMatchObject({ combined: { total: 3 } });
+    expect(budgets).toEqual([120_000]);
+  });
+
+  it('does not duplicate a different replica’s count or back off when it holds the lock', async () => {
+    tryAcquire.mockResolvedValueOnce({ status: 'held' });
+    await expect(nodeinfoStatisticsCached()).rejects.toThrow(/refreshing/);
+    expect(budgets).toEqual([]);
+    const release = vi.fn(async () => {});
+    tryAcquire.mockResolvedValueOnce({ status: 'acquired', release });
+    await expect(nodeinfoStatisticsCached()).resolves.toMatchObject({ combined: { total: 3 } });
+    expect(budgets).toEqual([120_000]);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops waiting for a cold count without cancelling it or issuing another', async () => {
+    vi.useFakeTimers();
+    const gate = Promise.withResolvers<import('../utils/redisLock').LockAttempt>();
+    tryAcquire.mockReturnValueOnce(gate.promise);
+    const check = expect(nodeinfoStatisticsCached()).rejects.toThrow(/refreshing/);
+    await vi.advanceTimersByTimeAsync(1001);
+    await check;
+    const second = nodeinfoStatisticsCached();
+    gate.resolve({ status: 'unavailable' });
+    await expect(second).resolves.toMatchObject({ combined: { total: 3 } });
     expect(budgets).toEqual([120_000]);
   });
 
