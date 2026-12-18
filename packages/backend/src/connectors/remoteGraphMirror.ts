@@ -44,10 +44,12 @@ import {
   pruneRemoteFollowEdges,
   REMOTE_EDGE_RESTAMP_INTERVAL_MS,
   upsertRemoteFollowEdges,
+  type EdgeExpiryCursor,
   type RemoteFollowEdgeInput,
   type RemoteGraphCollectionState,
   type RemoteGraphCrawlSubject,
 } from '../db/federation/remoteGraphRepository';
+import { createCache } from '../utils/cache';
 import { warnOnFailure } from '../utils/error';
 import { logger } from '../utils/logger';
 import { readFollowCollection, type FollowCollectionRead } from './activitypub/followCollections';
@@ -74,9 +76,12 @@ export function unknownEdgeExpiryCutoff(now: Date, ttlMs: number): Date {
   return new Date(now.getTime() - ttlMs - REMOTE_EDGE_RESTAMP_INTERVAL_MS);
 }
 
-/** Edges deleted per expiry statement, and statements per sweep run. */
+/** Edges inspected per expiry statement, and statements per sweep run. */
 const EXPIRY_BATCH = 5_000;
 const EXPIRY_BATCHES_PER_RUN = 20;
+// Both workers resume the same scan. Losing this hint only repeats work.
+const expiryCache = createCache({ name: 'RemoteEdgeExpiry', ttlSeconds: 24 * 60 * 60 });
+const EXPIRY_KEY = 'remote-graph:expiry:v1';
 
 /** One crawl per account per day. */
 const CRAWL_COOLDOWN_MS = 24 * 60 * 60 * 1000;
@@ -292,11 +297,15 @@ export async function syncRemoteGraphMirror(now = new Date()): Promise<{
   for (const subject of subjects) await crawlRemoteGraph(subject);
 
   const cutoff = unknownEdgeExpiryCutoff(now, UNKNOWN_EDGE_TTL_MS);
+  let after = await expiryCache.get<EdgeExpiryCursor>(EXPIRY_KEY);
   let expired = 0;
   for (let batch = 0; batch < EXPIRY_BATCHES_PER_RUN; batch += 1) {
-    const deleted = await expireUnknownRemoteFollowEdges(cutoff, EXPIRY_BATCH);
-    expired += deleted;
-    if (deleted < EXPIRY_BATCH) break;
+    const page = await expireUnknownRemoteFollowEdges(cutoff, EXPIRY_BATCH, after);
+    expired += page.deleted;
+    after = page.next;
+    if (!after) break;
   }
+  if (after) await expiryCache.set(EXPIRY_KEY, after);
+  else await expiryCache.delete([EXPIRY_KEY]);
   return { crawled: subjects.length, expired };
 }

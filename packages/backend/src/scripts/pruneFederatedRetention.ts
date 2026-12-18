@@ -120,7 +120,10 @@ import {
   lockCountedTargets,
 } from '../db/posts/postCounters';
 import { posts } from '../db/schema/posts';
-import { expireUnknownRemoteFollowEdges } from '../db/federation/remoteGraphRepository';
+import {
+  type EdgeExpiryCursor,
+  expireUnknownRemoteFollowEdges,
+} from '../db/federation/remoteGraphRepository';
 import { unknownEdgeExpiryCutoff } from '../connectors/remoteGraphMirror';
 import { BRIDGY_BSKY_ACTOR_PREFIX } from '../connectors/shared/bridgyActor';
 import { POST_REFERENCES_REMOVED_BY_DATABASE } from '../services/posts/PostDeletionCascade';
@@ -853,12 +856,16 @@ export async function pruneFollowEdges(
   };
   if (opts.dryRun) return report;
 
+  let after: EdgeExpiryCursor | undefined;
+  let scanned = 0;
   try {
     for (;;) {
-      await gate.beforeBatch({ scope: 'follow-edges', scanned: report.deleted });
-      const deleted = await expireUnknownRemoteFollowEdges(cutoff, batchSize);
-      report.deleted += deleted;
-      if (deleted < batchSize) break;
+      await gate.beforeBatch({ scope: 'follow-edges', scanned });
+      const page = await expireUnknownRemoteFollowEdges(cutoff, batchSize, after);
+      report.deleted += page.deleted;
+      after = page.next;
+      if (!after) break;
+      scanned += batchSize;
     }
   } catch (error) {
     if (!(error instanceof RetentionStoppedError)) throw error;

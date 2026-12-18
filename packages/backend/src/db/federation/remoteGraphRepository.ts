@@ -306,28 +306,58 @@ export async function pruneRemoteFollowEdges(
   );
 }
 
+/** Preserve the timestamp at PostgreSQL precision, including ties across batches. */
+export interface EdgeExpiryCursor {
+  seen: string;
+  source: number;
+  target: number;
+}
+
 /**
- * One batch of the expiry: edges last seen before `cutoff` with an end that is
- * still not an account here. Edges between two known accounts never expire.
- *
- * @returns how many were deleted; fewer than `batchSize` means the sweep is done.
+ * Bound the number of edges inspected, including known pairs that must stay.
+ * Limiting only the DELETE made every batch walk the entire retained prefix.
+ * Check each distinct endpoint once. The DELETE rechecks the stamp so a
+ * concurrent re-crawl cannot lose an edge it just refreshed.
  */
 export async function expireUnknownRemoteFollowEdges(
   cutoff: Date,
   batchSize: number,
+  after?: EdgeExpiryCursor,
   db: DatabaseOrTransaction = getDb(),
-): Promise<number> {
-  const source = sql`(select ${remoteActorRefs.uri} from ${remoteActorRefs} where ${remoteActorRefs.id} = e.source_id)`;
-  const target = sql`(select ${remoteActorRefs.uri} from ${remoteActorRefs} where ${remoteActorRefs.id} = e.target_id)`;
-  return deleteEdgesWhere(
-    sql`(${remoteFollowEdges.sourceId}, ${remoteFollowEdges.targetId}) in (
-      select e.source_id, e.target_id from ${remoteFollowEdges} e
-      where e.last_seen_at < ${cutoff.toISOString()}::timestamptz
-        and not (${knownNodeSql(source)} and ${knownNodeSql(target)})
-      order by e.last_seen_at
-      limit ${batchSize})`,
-    db,
-  );
+): Promise<{ deleted: number; next?: EdgeExpiryCursor }> {
+  const before = cutoff.toISOString();
+  const resume = after
+    ? sql`and (last_seen_at, source_id, target_id) > (${after.seen}::timestamptz, ${after.source}, ${after.target})`
+    : sql``;
+  const rows = await db.execute<{ source: number; target: number; seen: string | null }>(sql`
+    with candidates as materialized (
+      select source_id, target_id, last_seen_at from ${remoteFollowEdges}
+      where last_seen_at < ${before}::timestamptz ${resume}
+      order by last_seen_at, source_id, target_id limit ${batchSize}
+    ), known as materialized (
+      select r.id from ${remoteActorRefs} r
+      where r.id = any(array(select source_id from candidates union select target_id from candidates))
+        and ${knownNodeSql(sql`r.uri`)}
+    ), removed as (
+      delete from ${remoteFollowEdges} e using candidates c
+      where e.source_id = c.source_id and e.target_id = c.target_id
+        and e.last_seen_at = c.last_seen_at
+        and (c.source_id not in (select id from known) or c.target_id not in (select id from known))
+      returning e.source_id, e.target_id
+    )
+    select source_id as source, target_id as target, null::text as seen from removed
+    union all
+    (select source_id, target_id, last_seen_at::text from candidates
+      order by last_seen_at, source_id, target_id offset ${batchSize - 1} limit 1)
+  `);
+  const refs: number[] = [];
+  let next: EdgeExpiryCursor | undefined;
+  for (const { source, target, seen } of rows) {
+    if (seen !== null) next = { source, target, seen };
+    else refs.push(source, target);
+  }
+  if (refs.length) await deleteOrphanRefs(refs, db);
+  return { deleted: refs.length / 2, next };
 }
 
 /**
