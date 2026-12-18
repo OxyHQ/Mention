@@ -143,6 +143,7 @@ vi.mock('../../db/posts/postRepository', () => ({
 }));
 
 vi.mock('../../db/federation/actorRepository', () => ({
+  findFederatedVisibilityOptOuts: async () => new Map(),
   findActorsByOxyUserIds: async () => [],
   findActorsByUris: async () => [],
 }));
@@ -317,8 +318,19 @@ describe('PostHydrationService — the channel writer byline', () => {
     expect(requestedIds()).not.toContain(WRITER_ID);
   });
 
+  it('stops before rendering if author visibility cannot be checked', async () => {
+    userSettingsSelect.mockImplementationOnce(() => {
+      throw new Error('privacy unavailable');
+    });
+    await expect(
+      service.hydratePosts([postRow(CHANNEL_ID, WRITER_ID)], { maxDepth: 0 }),
+    ).rejects.toThrow('privacy unavailable');
+    expect(requestedIds()).not.toContain(WRITER_ID);
+  });
+
   it('discloses NOBODY when the settings lookup fails — it fails CLOSED', async () => {
-    userSettingsSelect.mockImplementation(() => {
+    // The visibility read succeeds. The separate signature lookup fails.
+    userSettingsSelect.mockReturnValueOnce([]).mockImplementation(() => {
       throw new Error('postgres is down');
     });
 

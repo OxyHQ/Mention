@@ -49,6 +49,8 @@ import {
 } from './postHydration/graph';
 import {
   buildViewerContext,
+  buildViewerRelations,
+  loadGraphPrivacy,
   populateViewerInteractions,
   resolveGeoRestrictedPosts,
   resolveReadableCatalogFilms,
@@ -197,9 +199,9 @@ export class PostHydrationService {
       : Promise.resolve<RawPost[]>([]);
     // Awaited below; until then a rejection must not surface as unhandled.
     earlyParents.catch(() => undefined);
-    const contextRead = buildViewerContext(rawPosts, options.viewerId, options);
+    const contextRead = buildViewerRelations(options.viewerId, options);
     // Anonymous viewers have no block list. Their reference reads can overlap
-    // author privacy and language reads. Both must finish before authorization.
+    // language reads. Author visibility is checked on the complete graph below.
     const blockedIds = options.viewerId ? (await contextRead).blockedIds : new Set<string>();
 
     const initialPosts = normalizedPosts.filter((post) => {
@@ -240,20 +242,28 @@ export class PostHydrationService {
     const earlyParentIdSet = new Set(earlyParentIds);
     const lateParentIds = parentIds.filter((id) => !earlyParentIdSet.has(id));
     const wantedParentIds = new Set(parentIds);
-    const [earlyParentRows, lateParentRows, assessments] = await Promise.all([
+    const parents = Promise.all([
       earlyParents,
       lateParentIds.length ? loadReplyParents(lateParentIds) : Promise.resolve<RawPost[]>([]),
+    ]);
+    // Author privacy and safety assessments are independent. Wait for the
+    // parents only on the branch that needs to know who wrote them.
+    const [access, assessments] = await Promise.all([
+      parents.then(async ([early, late]) => {
+        const preloadedReplyParents = [...early, ...late].filter((post) =>
+          wantedParentIds.has(resolveId(post)),
+        );
+        const policyPosts = [
+          ...Array.from(graph, ([id, { post }]) => ({ ...post, id })),
+          ...preloadedReplyParents.map((post) => ({ ...post, id: resolveId(post) })),
+        ];
+        const privacy = await loadGraphPrivacy(policyPosts, options.viewerId);
+        return { preloadedReplyParents, policyPosts, privacy };
+      }),
       loadPostSafetyAssessments([...graph.keys(), ...parentIds]),
     ]);
-    // A parent the walk pulled into the graph itself is a graph node, not a
-    // parent to preload — exactly the set `parentIds` excludes.
-    const preloadedReplyParents = [...earlyParentRows, ...lateParentRows].filter((post) =>
-      wantedParentIds.has(resolveId(post)),
-    );
-    const policyPosts = [
-      ...Array.from(graph, ([id, { post }]) => ({ ...post, id })),
-      ...preloadedReplyParents.map((post) => ({ ...post, id: resolveId(post) })),
-    ];
+    const { policyPosts, preloadedReplyParents, privacy } = access;
+    Object.assign(viewerContext, privacy);
     const managementIds = new Set(options.manageOwnPostIds ?? []);
     const safetyRequester = options.safetyRequester ?? { accessToken: null };
     const safetyDecisions = await decideGraphAccess(policyPosts, viewerContext, options, {

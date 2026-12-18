@@ -48,6 +48,61 @@ export async function buildViewerContext(
   options?: HydrationOptions,
   accessDb?: DatabaseOrTransaction,
 ): Promise<ExtendedViewerContext> {
+  const [context, privacy] = await Promise.all([
+    buildViewerRelations(viewerId, options, accessDb),
+    loadGraphPrivacy(posts, viewerId, accessDb),
+  ]);
+  Object.assign(context, privacy);
+  if (viewerId) await resolveCurrentChannelAuthority(posts, context, options);
+  return context;
+}
+
+/**
+ * Read privacy once for the complete set of authors. A quote, boost or
+ * reply parent can belong to someone absent from the requested posts.
+ * Missing settings use public defaults. A failed read cannot grant access.
+ */
+export async function loadGraphPrivacy(
+  posts: readonly object[],
+  viewerId?: string,
+  db?: DatabaseOrTransaction,
+): Promise<Pick<ExtendedViewerContext, 'privateProfileIds' | '_authorPrivacyCache'>> {
+  // Collect unique author IDs for profile visibility check
+  const authorIds = Array.from(
+    new Set(
+      posts
+        .map((p) => (p as RawPost)?.oxyUserId)
+        .filter(Boolean)
+        .map((id) => String(id)),
+    ),
+  );
+
+  const privateProfileIds = new Set<string>();
+  const authorPrivacy = new Map<string, typeof DEFAULT_PRIVACY>();
+  if (authorIds.length) {
+    const [settings, optOuts] = await Promise.all([
+      loadPrivacySettings(authorIds, db),
+      viewerId ? undefined : findFederatedVisibilityOptOuts(authorIds, db),
+    ]);
+    for (const row of settings) {
+      if (row.profileVisibility === 'private' || row.profileVisibility === 'followers_only')
+        privateProfileIds.add(row.oxyUserId);
+      authorPrivacy.set(row.oxyUserId, readEngagementCountPrivacy(row));
+    }
+    for (const id of authorIds) {
+      if (optOuts?.get(id)?.requiresSignIn) privateProfileIds.add(id);
+      if (!authorPrivacy.has(id)) authorPrivacy.set(id, { ...DEFAULT_PRIVACY });
+    }
+  }
+  return { privateProfileIds, _authorPrivacyCache: authorPrivacy };
+}
+
+/** Viewer-only work can start before walking the post references. */
+export async function buildViewerRelations(
+  viewerId?: string,
+  options?: HydrationOptions,
+  accessDb?: DatabaseOrTransaction,
+): Promise<ExtendedViewerContext> {
   const context: ExtendedViewerContext = {
     viewerId,
     languageCandidates: [],
@@ -66,16 +121,6 @@ export async function buildViewerContext(
     includeFullMetadata: options?.includeFullMetadata ?? true,
   };
 
-  // Collect unique author IDs for profile visibility check
-  const authorIds = Array.from(
-    new Set(
-      posts
-        .map((p) => (p as RawPost)?.oxyUserId)
-        .filter(Boolean)
-        .map((id) => String(id)),
-    ),
-  );
-
   const client = options?.oxyClient;
   const viewerRelations = viewerId && !accessDb ? options?.loadViewerRelations?.() : undefined;
   // These reads share no inputs beyond the request. Await them together so
@@ -85,74 +130,6 @@ export async function buildViewerContext(
     (async () => {
       // Access checks do not render translations or need identity-summary DB reads.
       if (!accessDb) context.languageCandidates = await buildLanguageCandidates(viewerId, options);
-    })(),
-    (async () => {
-      // Load ALL author settings in one query (profile visibility + engagement privacy)
-      // This avoids a separate query in buildAuthorPrivacyMap.
-      //
-      // It is also the ONLY `user_settings` read a hydration makes. There used to
-      // be a second one, a few hundred lines below, that loaded the VIEWER's own
-      // four counter flags into the context — per-statement instrumentation put
-      // `user_settings` at two of the eight round trips one hydration costs. It
-      // went, rather than being folded into this batch, because the value it
-      // loaded was never read by anything and could not have been correct if it
-      // were: the four flags belong to a post's AUTHOR and hide a counter from
-      // everyone (see `engagementCountPrivacy.ts`), so the viewer's own copy of
-      // them says what the viewer discloses on THEIR posts — not what they may be
-      // shown on someone else's.
-      if (authorIds.length > 0) {
-        try {
-          const allAuthorSettings = await loadPrivacySettings(authorIds, accessDb);
-
-          // Pre-populate author privacy map for reuse in buildAuthorPrivacyMap
-          const authorPrivacyCache = new Map<string, typeof DEFAULT_PRIVACY>();
-          for (const row of allAuthorSettings) {
-            const authorId = row.oxyUserId;
-
-            // Track private profiles
-            if (row.profileVisibility === 'private' || row.profileVisibility === 'followers_only') {
-              context.privateProfileIds.add(authorId);
-            }
-
-            // Cache engagement privacy for buildAuthorPrivacyMap
-            // The columns are flat and `NOT NULL`, so the row IS a
-            // `CountPrivacySource`. Read through the shared helper anyway: the
-            // realtime broadcaster hides exactly what this DTO hides, and a fifth
-            // counter must not be able to land in one surface only.
-            authorPrivacyCache.set(authorId, readEngagementCountPrivacy(row));
-          }
-
-          // Set defaults for authors without settings
-          for (const authorId of authorIds) {
-            if (!authorPrivacyCache.has(authorId)) {
-              authorPrivacyCache.set(authorId, { ...DEFAULT_PRIVACY });
-            }
-          }
-
-          context._authorPrivacyCache = authorPrivacyCache;
-        } catch (error) {
-          // Authorization must fail closed if local privacy cannot be read.
-          if (accessDb) throw error;
-          logger.warn('[PostHydration] Failed to load author settings:', error);
-        }
-      }
-    })(),
-    (async () => {
-      // A signed-out viewer, and a federated author who hides from signed-out
-      // readers at their origin (Bluesky's `!no-unauthenticated`). Joining
-      // the private-profile set is exactly right: that gate admits followers
-      // and owners, and a signed-out viewer is neither.
-      if (viewerId || authorIds.length === 0) return;
-      try {
-        const optOuts = await findFederatedVisibilityOptOuts(authorIds, accessDb);
-        for (const [authorId, optOut] of optOuts) {
-          if (optOut.requiresSignIn) context.privateProfileIds.add(authorId);
-        }
-      } catch (error) {
-        // The same failure policy as the author settings read above.
-        if (accessDb) throw error;
-        logger.warn('[PostHydration] Failed to load federated visibility opt-outs:', error);
-      }
     })(),
     (async () => {
       if (!viewerId) return;
@@ -209,13 +186,6 @@ export async function buildViewerContext(
       }
     })(),
   ]);
-
-  if (!viewerId) return context;
-
-  // LAST, because it reads the follow graph and the restriction/private-profile
-  // sets built above: whether a post is withheld from this viewer at all is
-  // what decides if the round trip is worth making.
-  await resolveCurrentChannelAuthority(posts, context, options);
 
   return context;
 }
