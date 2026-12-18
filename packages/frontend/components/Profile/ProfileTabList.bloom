@@ -1,0 +1,156 @@
+import Cards
+import Core
+import Feed
+import Session
+
+/// The tabs outside the post feed keep the same profile header and pinned tab strip.
+struct ProfileTabList: View {
+  let rows: [ProfileRow]
+  let head: View
+  let strip: View
+  let showSignIn: Bool
+  let onOpen: (String) -> Void
+  let onWeb: (String) -> Void
+  let onPlace: (String) -> Void
+  let onMore: () -> Void
+  let onSort: (String) -> Void
+  let onEnd: () -> Void
+
+  var body: some View {
+    VirtualList(
+      rows,
+      {
+        r in
+        ProfileListCell(
+          item: r.item,
+          strip: strip,
+          onOpen: onOpen,
+          onWeb: onWeb,
+          onPlace: onPlace,
+          onMore: onMore,
+          onSort: onSort,
+        )
+      },
+    )
+    .headerContent(head)
+    .stickyIndices([0])
+    .onEndReached(onEnd, 2)
+    .footerContent(SignedOutListEnd(shown: showSignIn))
+  }
+}
+
+/// A row of a tab that is not a feed of posts: the tab strip, a media row, a card, a writer, or a line.
+struct ProfileListCell: View {
+  let item: ProfileRow
+  /// The strip, the first row (pinned).
+  let strip: View
+  let onOpen: (String) -> Void
+  let onWeb: (String) -> Void
+  let onPlace: (String) -> Void
+  /// The Writers tab's "Load more".
+  var onMore: () -> Void = {}
+  /// The Watch tab's order chosen.
+  var onSort: (String) -> Void = { _ in }
+
+  var body: some View {
+    if let row = item.playlists {
+      // The Playlists tab: two cards to a row, 12 under the strip on the first.
+      PlaylistRow(playlists: row, onPlace: onPlace, columns: PROFILE_VIDEO_COLUMNS, owned: item.playlistsOwned)
+      .padding(.top, item.id == "playlists:0" ? .md : .none)
+    } else if let order = item.sorts {
+      // The Watch tab's orders (YouTube's chips), 12 under what is above them.
+      FilterChips(
+        chips: PROFILE_VIDEO_SORTS.map { sort in FilterChip(id: sort, label: profileVideoSortLabel(sort), isOn: sort == order) },
+        onToggle: { sort in onSort(sort) },
+        label: String(localized: "profile.videoSort.label", defaultValue: "Sort videos"),
+      )
+      .padding(.top, .md)
+    } else if let featured = item.featured {
+      // The featured video across the column (YouTube's channel trailer), 12 under the strip.
+      ProfileVideoRow(videos: [featured], onPlace: onPlace, columns: 1, kind: .watch)
+      .padding(.top, .md)
+    } else if let entry = item.writer {
+      ProfileWriterRow(
+        entry: entry,
+        showDivider: item.divider,
+        onOpen: { person in if let path = profileWriterPath(person) { onPlace(path) } },
+      )
+    } else if let caption = item.caption {
+      Text(caption)
+      .font("14")
+      .leading("20px")
+      .foregroundStyle(.muted)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .md)
+    } else if item.more {
+      VStack(spacing: .none) {
+        Button(String(localized: "common.loadMore", defaultValue: "Load more"))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { onMore() }
+      }
+      .padding(.all, .lg)
+    } else if item.id == "\u{0}writers-loading" {
+      ProfileCardSkeletonList(count: 5, showFollowButton: true)
+    } else if let card = item.card {
+      ProfileCollectionRow(card: card, onPlace: onPlace)
+    } else if let tab = item.skeleton {
+      if profileGridTabs.contains(tab) {
+        ProfileGridSkeleton(tab: tab)
+      } else if tab == "playlists" {
+        PlaylistGridSkeleton(columns: PROFILE_VIDEO_COLUMNS, rows: 2).padding(.top, .md)
+      } else {
+        ProfileCollectionSkeleton(tab: tab)
+      }
+    } else if let cells = item.cells {
+      ProfileMediaRow(cells: cells, onOpen: onOpen, onPlace: onPlace)
+    } else if let videos = item.videos {
+      if item.clips {
+        // Watch's clip cards (9:16, the title and the views), three to a row, 12 under the strip as the Watch tab's.
+        ProfileVideoRow(
+          videos: videos,
+          onPlace: onPlace,
+          columns: PROFILE_CLIP_COLUMNS,
+          kind: .clip,
+        )
+        .padding(.top, item.id == "clips:0" ? .md : .none)
+      } else {
+        // The first row keeps the 12 above the cards (VideosGrid's `h-3` header) as its own room.
+        ProfileVideoRow(videos: videos, onPlace: onPlace)
+        .padding(.top, item.id == "videos:0" ? .md : .none)
+      }
+    } else if item.upload {
+      // VideosGrid's `gridHeader` on the reader's own profile: Upload video at the end, 12 above it (the first row keeps the 12 under).
+      HStack(alignment: .center, spacing: .none) {
+        Button(String(localized: "videos.upload", defaultValue: "Upload video"))
+          .style(.outline)
+          .tint(.neutral)
+          .size(.compact)
+          .testID("profile-upload-video")
+          .onPress { onPlace("/video-upload") }
+      }
+      .justify(.end)
+      .frame(width: .full)
+      .padding(.horizontal, .md)
+      .padding(.top, .md)
+    } else if let empty = item.empty {
+      // React's `EmptyState` (VideosGrid, MediaGrid, ProfileTabs): the art, the title centred, the line under it.
+      ProfileEmptyState(empty: empty)
+    } else if let note = item.note {
+      VStack(alignment: .leading, spacing: .md) {
+        Text(note).font(.md).foregroundStyle(.muted)
+        if let href = item.web {
+          // The host's own fallback for a place still to come (its ComingScreen).
+          Button(String(localized: "common.openOnWeb", defaultValue: "Open on mention.org")).style(.subtle).tint(.neutral).onPress { onWeb(href) }
+        }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .xl)
+    } else if item.id == "\u{0}loading" {
+      // A tab's first page paints its rows' skeleton (the feed's), never a spinner the list then replaces.
+      SkeletonGroup { FeedSkeleton(count: PROFILE_SKELETON_ROWS) }.frame(width: .full)
+    } else {
+      strip
+    }
+  }
+}

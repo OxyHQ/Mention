@@ -135,27 +135,6 @@ public struct PlaylistRow: View, Equatable {
   }
 }
 
-/// Playlist cards while they are read, in their rows' own measures: `rows` rows of `columns` covers and their two lines.
-public struct PlaylistGridSkeleton: View {
-  var columns: Int = 2
-  var rows: Int = 1
-
-  var body: some View {
-    SkeletonGroup {
-      VStack(spacing: .xs) {
-        for row in 0..<rows {
-          HStack(alignment: .top, spacing: "2xs") {
-            for card in 0..<columns { VideoCardSkeleton(kind: .watch).flex("1").id(card) }
-          }
-          .padding(.horizontal, .md)
-          .id(row)
-        }
-      }
-    }
-    .frame(width: .full)
-  }
-}
-
 /// The Playlists tab's empty state: the account has no public playlist.
 public func profilePlaylistsEmpty() -> ProfileEmpty {
   ProfileEmpty(
