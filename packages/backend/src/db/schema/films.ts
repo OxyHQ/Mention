@@ -205,6 +205,12 @@ export const postFilms = pgTable(
      */
     audioTracks: jsonb().$type<StoredFilmAudioTrack[]>(),
     /**
+     * ISO 639-1 base tags of the spoken audio language(s) of the film's original audio.
+     * Available audio = spokenAudioLanguages + languages of extra audioTracks.
+     * Nullable on the wire; never null in the seed (each film must declare one).
+     */
+    spokenAudioLanguages: text().array().notNull().default(sql`'{}'::text[]`),
+    /**
      * Its opening titles, in seconds into the feature: the player offers Skip intro while the
      * playhead is between them and seeks to the end. Both set or both null (not known).
      */

@@ -55,6 +55,27 @@ public func mentionInterfaceLanguage(resolving: Bool, signedIn: Bool, read: Bool
   return guest.compactMap { normalizedLocale($0) }.first ?? asked ?? ""
 }
 
+/// The languages the reader understands, most preferred first, each once: signed in, the account's (`languages`, once `GET /users/me`
+/// answered); signed out, the ones chosen on this device (Oxy's guest list); else the device's (`device`), else none. A tag is kept as
+/// written when it is not an interface language (`normalizedLocale`): a reader may understand a language the app is not shown in. What
+/// Watch lists its titles by (`?langs=`) and plays a film's audio in.
+public func mentionReaderLanguages(signedIn: Bool, languages: [String], guest: [String], device: String) -> [String] {
+  let chosen = readerLanguageTags(signedIn ? languages : guest)
+  return chosen.isEmpty ? readerLanguageTags([device]) : chosen
+}
+
+/// Language tags as written, each once and in order, in their interface form where they have one; empty ones left out.
+func readerLanguageTags(_ written: [String]) -> [String] {
+  var tags: [String] = []
+  for entry in written {
+    let raw = entry.trimmed()
+    if raw.isEmpty { continue }
+    let tag = normalizedLocale(raw) ?? raw
+    if !tags.contains(tag) { tags.append(tag) }
+  }
+  return tags
+}
+
 /// Who the signed-in account is: `profile` as Mention shows them (its own profile override over the account's values,
 /// `OxyAccount.appProfile`), `accountProfile` as the Oxy account holds it (`GET /users/me`, what Oxy's editors read).
 public struct SessionProfile: Equatable {
@@ -161,6 +182,17 @@ public final class MentionSession {
       last: language.string("tag"),
       asked: askedLanguage,
       remembered: Browser.remembersSignedIn,
+    )
+  }
+
+  /// The languages the reader understands (`mentionReaderLanguages`), the device's being `device` (the screen's `locale.identifier`):
+  /// every one the account declares, an interface language or not.
+  public func readerLanguages(device: String) -> [String] {
+    mentionReaderLanguages(
+      signedIn: signedIn,
+      languages: account.user?.languages ?? [],
+      guest: (RawLocalStorage.string(GUEST_LANGUAGES_KEY) ?? "").components(separatedBy: ","),
+      device: device,
     )
   }
 

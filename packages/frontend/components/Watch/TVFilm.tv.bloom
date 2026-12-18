@@ -88,7 +88,7 @@ public struct TVFilmScreen: View {
     }
     read = result
     focusButtons = true
-    catalog = await readFilmCatalog(client, language: locale.identifier)
+    catalog = await readFilmCatalog(client, language: locale.identifier, languages: session.readerLanguages(device: locale.identifier))
   }
 
   /// How far the reader got: the resume bar and the time left.
@@ -251,7 +251,9 @@ public struct TVFilmPlayer: View {
   }
 
   func player(_ film: CatalogFilmDetail) -> View {
-    guard let source = filmVideoSource(film) else { return tvFilmUnavailable(.missing, retry: { Task { await load() } }) }
+    guard let source = filmVideoSource(film, languages: MentionSession.shared.readerLanguages(device: locale.identifier)) else {
+      return tvFilmUnavailable(.missing, retry: { Task { await load() } })
+    }
     return HStack(alignment: .center, spacing: .none) {
       WatchPlayer(
         video: source,

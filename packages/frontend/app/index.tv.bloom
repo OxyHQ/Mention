@@ -83,7 +83,7 @@ struct Home: View {
 
   func readCatalog() async {
     catalogLoading = true
-    let read = await readFilmCatalog(client, language: locale.identifier)
+    let read = await readFilmCatalog(client, language: locale.identifier, languages: session.readerLanguages(device: locale.identifier))
     catalog = read
     if heroSlug.isEmpty { heroSlug = read?.featured?.slug ?? filmCatalogFilms(read).first?.slug ?? "" }
     catalogLoading = false
@@ -150,9 +150,10 @@ struct Home: View {
     .task {
       Task { await readForYou() }
       Task { await readClips() }
-      Task { await readCatalog() }
       topics = await watchTopics(client, language: locale.identifier)
     }
+    // The catalog, read again when the languages the reader understands change (their account read, another account in front).
+    .task(id: session.readerLanguages(device: locale.identifier).joined(separator: ",")) { await readCatalog() }
     // The reader's own shelves: read again when the session says who it is, and when the page comes back in front (a video watched since
     // moves to the front of Continue watching).
     .task(id: "\(session.signedIn)|\(session.accountId ?? "")") {

@@ -78,6 +78,7 @@ import pendatangMention from '../services/watch/subtitles/pendatangMention.json'
 import spriteFrightBlender from '../services/watch/subtitles/spriteFrightBlender.json';
 import theColorOfSpaceMention from '../services/watch/subtitles/theColorOfSpaceMention.json';
 import x59Nasa from '../services/watch/subtitles/x59Nasa.json';
+import laJovenTierraEn from '../services/watch/subtitles/la-joven-tierra.en.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
 import { createLargeUploadOxyClient } from '../runtime/oxyClient';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
@@ -591,6 +592,7 @@ export const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, st
   'kde-the-documentary': kdeDocumentaryKde,
   meridian: meridianNetflix,
   'sprite-fright': spriteFrightBlender,
+  'la-joven-tierra': laJovenTierraEn,
 };
 
 /** Mention's translated WebVTT tracks, by film slug and language. */

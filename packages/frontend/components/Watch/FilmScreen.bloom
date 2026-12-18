@@ -10,6 +10,7 @@ import MediaParts
 import MentionTypes
 import Post
 import Profile
+import Session
 
 public struct FilmScreen: View {
   let slug: String
@@ -166,7 +167,7 @@ public struct FilmScreen: View {
     // The player stays at the top, across the column, while the film's details and replies scroll under it (a phone player's watch
     // page): the content's scroll is the page's.
     VStack(spacing: .none) {
-      if let film = shownFilm(), !showFeature(film), let source = filmVideoSource(film) {
+      if let film = shownFilm(), !showFeature(film), let source = filmVideoSource(film, languages: MentionSession.shared.readerLanguages(device: locale.identifier)) {
         WatchPlayer(
           video: source,
           concealed: concealed(film),
@@ -365,9 +366,23 @@ public struct FilmAbout: View {
   }
 }
 
-/// A film's feature as the player plays it: its HLS playlist, its subtitle tracks and its
-/// intro to skip. The phone's and the web's page and a TV's player (`TVFilm.tv.bloom`) play it.
-public func filmVideoSource(_ film: CatalogFilmDetail) -> WatchVideoSource? {
+/// The audio a film starts in for a reader who understands `languages` (most preferred first): the first of them one of its tracks is
+/// in, its full tag first, then its primary subtag (`es-ES` finds `es`, `pt` finds `pt-BR`), as that track names it. Never an audio
+/// description, which the reader picks for themselves; none with one audio track, or none in their languages (the film's own sound).
+public func filmAudioLanguage(_ tracks: [FilmAudioTrack]?, _ languages: [String]) -> String? {
+  let heard = (tracks ?? []).filter { $0.kind != FilmAudioKind.audioDescription }
+  if heard.count < 2 { return none }
+  func base(_ tag: String) -> String { tag.lowercased().components(separatedBy: "-").first ?? "" }
+  for wanted in languages {
+    if let track = heard.first(where: { $0.language.lowercased() == wanted.lowercased() }) { return track.language }
+    if let track = heard.first(where: { base($0.language) == base(wanted) }) { return track.language }
+  }
+  return none
+}
+
+/// A film's feature as the player plays it: its HLS playlist, its subtitle tracks, its intro to skip and the audio it starts in for a
+/// reader who understands `languages` (`filmAudioLanguage`). The phone's and the web's page and a TV's player (`TVFilm.tv.bloom`) play it.
+public func filmVideoSource(_ film: CatalogFilmDetail, languages: [String] = []) -> WatchVideoSource? {
   guard let stream = filmStream(film.video) else { return none }
   return WatchVideoSource(
     postId: film.id,
@@ -379,6 +394,7 @@ public func filmVideoSource(_ film: CatalogFilmDetail) -> WatchVideoSource? {
     captions: film.subtitles.map { track in VideoCaption(url: track.url, lang: track.language, label: track.label) },
     // Its opening titles, when both ends are known: Bloom's player offers Skip intro while they play and seeks to their end.
     skipRanges: filmSkipRanges(film.intro),
+    audioLanguage: filmAudioLanguage(film.audioTracks, languages),
   )
 }
 

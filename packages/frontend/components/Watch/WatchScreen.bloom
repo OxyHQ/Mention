@@ -242,7 +242,7 @@ public struct WatchScreen: View {
 
   func readCatalog() async {
     catalogLoading = true
-    catalog = await readFilmCatalog(client, language: locale.identifier)
+    catalog = await readFilmCatalog(client, language: locale.identifier, languages: session.readerLanguages(device: locale.identifier))
     catalogLoading = false
   }
 
@@ -573,7 +573,7 @@ public struct WatchScreen: View {
     .documentMeta("robots", head().robots)
     .documentLink("canonical", head().canonical)
     .documentStructuredData(head().structuredData)
-    .task(id: "\(tab)|\(locale.identifier)|\(session.accountId ?? "")") {
+    .task(id: "\(tab)|\(locale.identifier)|\(session.accountId ?? "")|\(session.readerLanguages(device: locale.identifier).joined(separator: ","))") {
       if watchTabSection(tab) != none || tab == "all" { Task { await readCatalog() } }
       if tab == "all" { Task { await readClips() } }
       if tab == "videos" { Task { topics = await watchTopics(client, language: locale.identifier) } }

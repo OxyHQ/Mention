@@ -15,6 +15,11 @@
  * their age (`filmRatingAllowed`); an unrated title never. Everyone else sees every title, an
  * adults-only one behind its 18+ cover. A reader is either shown a title everywhere (the rows, its
  * page, their history) or nowhere ({@link filmShownTo}).
+ *
+ * Audio language: browse and search list only the titles a reader can follow, one whose audio
+ * (its own or a dub) is in a language they understand, or one with no dialogue (`zxx`)
+ * ({@link filmListedFor}). It decides what is listed, never what may be opened: a film's page, its
+ * post and the reader's history ignore it, so a shared link always opens.
  */
 
 import { and, eq, getTableColumns, inArray, type SQL, sql } from 'drizzle-orm';
@@ -53,6 +58,39 @@ import { oxyCdnUrlClient } from '../../utils/oxyCdnUrlClient';
 import { resolveMediaItems, resolveMediaRef } from '../../utils/mediaResolver';
 import { readerCountry } from '../../utils/readerCountry';
 
+/** The ISO 639-2 tag of a film with no dialogue: every reader understands it. */
+export const NO_DIALOGUE = 'zxx';
+
+/**
+ * Every language a film can be heard in, as base tags (`es` of `es-419`): its own audio's
+ * (`spokenAudioLanguages`) and its dubs' (`audioTracks`), in that order, without repeats.
+ */
+export function filmAudioLanguages(
+  film: Pick<PostFilmRow, 'spokenAudioLanguages' | 'audioTracks'>,
+): string[] {
+  const tags = [
+    ...(film.spokenAudioLanguages ?? []),
+    ...(film.audioTracks ?? []).map((track) => track.language),
+  ];
+  return [...new Set(tags.flatMap((tag) => languageBase(tag) || []))];
+}
+
+/**
+ * Whether browse and search list a film for a reader who understands `languages` (any tags, most
+ * preferred first): one of its audio languages is one of theirs, or it has no dialogue. A reader
+ * whose languages are not known (none) is listed every film. This is a listing rule only: a film's
+ * page, its post and the reader's history never ask it, so a shared link always opens.
+ */
+export function filmAudioShownTo(
+  film: Pick<PostFilmRow, 'spokenAudioLanguages' | 'audioTracks'>,
+  languages: readonly string[] | undefined,
+): boolean {
+  const understood = new Set((languages ?? []).flatMap((tag) => languageBase(tag) || []));
+  if (understood.size === 0) return true;
+  const audio = filmAudioLanguages(film);
+  return audio.includes(NO_DIALOGUE) || audio.some((tag) => understood.has(tag));
+}
+
 export type PostFilmRow = typeof postFilms.$inferSelect;
 
 /** An episode's series, as its card and page name it. */
@@ -72,6 +110,11 @@ export interface CatalogEntry {
 export interface CatalogReader {
   country: string | null;
   ageBand?: string;
+  /**
+   * The languages they understand, most preferred first; only browse and search read them
+   * ({@link filmAudioShownTo}). None: not known, every title is listed.
+   */
+  audioLanguages?: readonly string[];
 }
 
 /** Who a request is: Cloudflare's `CF-IPCountry` and, signed in, the Oxy age band of its user. */
@@ -83,7 +126,10 @@ export function catalogReader(req: {
   return { country: readerCountry(req.headers?.['cf-ipcountry']), ...(ageBand ? { ageBand } : {}) };
 }
 
-/** Whether a title may be shown to a reader at all: its countries and its age rating. */
+/**
+ * Whether a title may be shown to a reader at all: its countries and its age rating. Its audio
+ * languages never decide it ({@link filmListedFor} adds them for browse and search).
+ */
 export function filmShownTo(
   film: Pick<PostFilmRow, 'allowedCountries' | 'ageRating'>,
   reader: CatalogReader,
@@ -92,6 +138,11 @@ export function filmShownTo(
     filmAllowedIn(film.allowedCountries, reader.country) &&
     filmRatingAllowed(film.ageRating, reader.ageBand)
   );
+}
+
+/** Whether browse and search list a title for a reader: shown to them, in a language they understand. */
+export function filmListedFor(film: PostFilmRow, reader: CatalogReader): boolean {
+  return filmShownTo(film, reader) && filmAudioShownTo(film, reader.audioLanguages);
 }
 
 /** Whether a film may be shown to a reader in `country` (null: unknown, worldwide films only). */
@@ -394,6 +445,7 @@ export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFi
     ...(trailer ? { trailer } : {}),
     ...(cardLandscape ? { cardLandscape } : {}),
     ...(cardPortrait ? { cardPortrait } : {}),
+    spokenAudioLanguages: filmAudioLanguages(film),
     url: filmPageUrl(film.slug),
   };
 }
@@ -524,16 +576,19 @@ export function catalogSections(
 /**
  * The browse page for `reader`: the hero (the first featured film they may watch), a row per
  * kind (movies, then shorts), a row per genre (the fullest first) and the catalog's sections. Only
- * the titles their country and age allow ({@link filmShownTo}).
+ * the titles their country and age allow, in a language they understand ({@link filmListedFor});
+ * when none is, every title their country and age allow, rather than an empty page.
  */
 export function buildCatalog(
   entries: readonly CatalogEntry[],
   reader: CatalogReader,
   language?: string,
 ): FilmCatalogResponse {
-  const shown = entries
-    .filter((entry) => filmShownTo(entry.film, reader))
-    .sort((a, b) => catalogOrder(a.film, b.film));
+  const allowed = entries.filter((entry) => filmShownTo(entry.film, reader));
+  const understood = allowed.filter((entry) => filmAudioShownTo(entry.film, reader.audioLanguages));
+  const shown = (understood.length ? understood : allowed).sort((a, b) =>
+    catalogOrder(a.film, b.film),
+  );
   const featured = shown.find((entry) => entry.film.featuredRank !== null);
   const rows: FilmCatalogRow[] = [];
   for (const kind of ['movie', 'short'] as const) {
@@ -642,7 +697,7 @@ function matchesAll(typed: readonly string[], words: readonly string[]): boolean
 }
 
 /**
- * The titles `reader` may watch ({@link filmShownTo}: their country and age) that match `query`,
+ * The titles `reader` may watch in a language they understand ({@link filmListedFor}) that match `query`,
  * in their language: every word typed begins a word of the title, director, kind, genres or its
  * synopsis in any language it is written in. A series' episodes are left out (the series stands in
  * the catalog's sections). The titles whose title matches come first, then the rest; each group
@@ -658,7 +713,7 @@ export function searchCatalog(
   const typed = filmSearchWords(query);
   if (!typed.length) return { films: [] };
   const shown = entries
-    .filter((entry) => entry.film.kind !== 'episode' && filmShownTo(entry.film, reader))
+    .filter((entry) => entry.film.kind !== 'episode' && filmListedFor(entry.film, reader))
     .sort((a, b) => catalogOrder(a.film, b.film));
   const byTitle: CatalogEntry[] = [];
   const byRest: CatalogEntry[] = [];

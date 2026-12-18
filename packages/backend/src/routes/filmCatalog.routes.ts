@@ -2,18 +2,20 @@
  * `/watch/films` (public): Mention Watch's film catalog (docs/film-catalog.md; the rules are in
  * `services/watch/filmCatalog.ts`).
  *
- *   GET /watch/films?lang=es        the browse page for the reader's country and age
+ *   GET /watch/films?lang=es&langs=es,en  the browse page for the reader's country and age,
+ *                                   listing the titles they can follow in one of their languages
  *   GET /watch/films/:slug?lang=es  a film's page, with its post's counts (`engagement`); 451 when
  *                                   the reader's country may not show it, 404 when it is not rated
  *                                   for a signed-in minor's age
  *   POST /watch/films/:slug/artwork-events  counts a card opened or the film played, by the backdrop
  *                                   variant the reader was shown (no reader is named)
- *   GET /search/films?q=…&lang=es   the films that match what was typed, for the same reader
- *                                   (`filmSearchRoutes`)
+ *   GET /search/films?q=…&lang=es&langs=es,en  the films that match what was typed, for the same
+ *                                   reader (`filmSearchRoutes`)
  *
  * The reader's country is Cloudflare's `CF-IPCountry` and their age band Oxy's (optional auth);
  * the answers differ by both, so they are the reader's own (`private`) and never kept by a shared
- * cache.
+ * cache. `lang` is the language the page is written in (synopsis, title logo); browse and search
+ * list only the titles the reader can follow ({@link audioLanguages}), a film's page every title.
  */
 
 import { type Request, type Response, Router } from 'express';
@@ -32,12 +34,20 @@ import {
   recordFilmArtworkEvent,
   searchCatalog,
   toCatalogFilmDetail,
+  type CatalogReader,
 } from '../services/watch/filmCatalog';
 import { filmRatingAllowed } from '@mention/shared-types/film';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { filmEngagement } from '../services/watch/filmEngagement';
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
+import { createScopedOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
+import {
+  languageLadder,
+  loadViewerLanguages,
+  requestLanguageCandidates,
+  requestLanguageList,
+} from '../utils/viewerLanguage';
 import { queryString } from '../utils/queryParams';
 
 const router = Router();
@@ -45,16 +55,37 @@ const router = Router();
 /** The reader's copy only, for a minute: the answer depends on where they are and who they are. */
 const CATALOG_CACHE = 'private, max-age=60';
 const CATALOG_VARY = 'CF-IPCountry, Authorization';
+/** Browse and search also follow `Accept-Language` when the app names no languages. */
+const LISTING_VARY = `${CATALOG_VARY}, Accept-Language`;
 
 function language(req: Request): string | undefined {
   const lang = queryString(req.query.lang)?.trim();
   return lang && /^[a-zA-Z]{2,3}(?:[-_][a-zA-Z0-9]{2,8})*$/.test(lang) ? lang : undefined;
 }
 
-router.get('/', async (req: Request, res: Response) => {
+/**
+ * The languages a browse or search lists titles for, most preferred first: the ones the app names
+ * (`?langs=`, the reader's own list), else `?lang`, the signed-in reader's Oxy account languages
+ * and `Accept-Language` ({@link languageLadder}).
+ */
+async function audioLanguages(req: AuthRequest): Promise<string[]> {
+  const listed = requestLanguageList(req);
+  if (listed.length) return listed;
+  const account = req.user?.id
+    ? await loadViewerLanguages(req.user.id, createScopedOxyClient(req))
+    : [];
+  return languageLadder(requestLanguageCandidates(req), account);
+}
+
+/** The reader of a browse or search: who they are, and the languages they can follow. */
+async function listingReader(req: AuthRequest): Promise<CatalogReader> {
+  return { ...catalogReader(req), audioLanguages: await audioLanguages(req) };
+}
+
+router.get('/', async (req: AuthRequest, res: Response) => {
   try {
-    const catalog = buildCatalog(await publishedCatalog(), catalogReader(req), language(req));
-    res.set('Cache-Control', CATALOG_CACHE).set('Vary', CATALOG_VARY).json(catalog);
+    const catalog = buildCatalog(await publishedCatalog(), await listingReader(req), language(req));
+    res.set('Cache-Control', CATALOG_CACHE).set('Vary', LISTING_VARY).json(catalog);
   } catch (error) {
     logger.error('[filmCatalog] catalog read failed', { error });
     res.set('Cache-Control', 'no-store').status(503).json({ error: 'Catalog unavailable' });
@@ -70,6 +101,7 @@ router.get('/:slug', async (req: AuthRequest, res: Response) => {
   try {
     const entry = await publishedFilm(slug);
     const detail = entry ? toCatalogFilmDetail(entry, language(req)) : null;
+    // Its audio languages never close a film's page: a shared link opens for every reader.
     const reader = catalogReader(req);
     // A title not rated for a minor's age is, for them, a title that is not there.
     if (!entry || !detail || !filmRatingAllowed(entry.film.ageRating, reader.ageBand)) {
@@ -140,11 +172,16 @@ const FILM_SEARCH_MAX_LENGTH = 200;
 /** `/search/films`: the catalog's films that match `q`, for the reader's country and age, in their language. */
 export const filmSearchRoutes = Router();
 
-filmSearchRoutes.get('/', async (req: Request, res: Response) => {
+filmSearchRoutes.get('/', async (req: AuthRequest, res: Response) => {
   const query = (queryString(req.query.q) ?? '').trim().slice(0, FILM_SEARCH_MAX_LENGTH);
   try {
-    const found = searchCatalog(await publishedCatalog(), query, catalogReader(req), language(req));
-    res.set('Cache-Control', CATALOG_CACHE).set('Vary', CATALOG_VARY).json(found);
+    const found = searchCatalog(
+      await publishedCatalog(),
+      query,
+      await listingReader(req),
+      language(req),
+    );
+    res.set('Cache-Control', CATALOG_CACHE).set('Vary', LISTING_VARY).json(found);
   } catch (error) {
     logger.error('[filmCatalog] film search failed', { error });
     res.set('Cache-Control', 'no-store').status(503).json({ error: 'Catalog unavailable' });

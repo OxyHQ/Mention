@@ -107,3 +107,21 @@ test("a film's About credits its dubs and audio descriptions apart, never its ow
   #expect(filmExtraAudio(none).isEmpty)
   #expect(filmExtraAudio([track("en", FilmAudioKind.original, true)]).isEmpty)
 }
+
+test("a film with dubs starts in the first of the reader's languages it has, never an audio description; else its own sound") {
+  func track(_ language: String, _ kind: FilmAudioKind) -> FilmAudioTrack {
+    FilmAudioTrack(language: language, label: language, kind: kind, original: kind == FilmAudioKind.original, credit: "", creditUrl: "", license: FilmAudioTrackLicense(name: "", url: ""))
+  }
+  let tracks = [track("en", FilmAudioKind.original), track("es-419", FilmAudioKind.dub), track("pt-BR", FilmAudioKind.dub), track("fr", FilmAudioKind.audioDescription)]
+  #expect(filmAudioLanguage(tracks, ["ca", "es-ES", "en"]) == "es-419")
+  #expect(filmAudioLanguage(tracks, ["en", "es"]) == "en")
+  #expect(filmAudioLanguage(tracks, ["pt"]) == "pt-BR")
+  #expect(filmAudioLanguage(tracks, ["fr", "ru"]) == none)
+  #expect(filmAudioLanguage(tracks, []) == none)
+  #expect(filmAudioLanguage([track("en", FilmAudioKind.original)], ["en"]) == none)
+}
+
+test("a browse or search names every language the reader understands, in order, and none when it knows none") {
+  #expect(filmListingQuery(language: "es", languages: ["es", "en", "fr"]) == ["lang": "es", "langs": "es,en,fr"])
+  #expect(filmListingQuery(language: "en", languages: []) == ["lang": "en"])
+}

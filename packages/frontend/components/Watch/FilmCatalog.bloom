@@ -53,10 +53,18 @@ public func readFilm(_ client: HTTPClient, _ slug: String, language: String) asy
   }
 }
 
-/// `GET /watch/films` in the reader's language: the hero and the rows; none when it cannot be read.
-public func readFilmCatalog(_ client: HTTPClient, language: String) async -> FilmCatalogResponse? {
+/// A browse's or a search's query: the page in the reader's language (`lang`) and every language they understand (`langs`, most
+/// preferred first, `MentionSession.readerLanguages`), which the catalog lists only the titles heard in, or with no dialogue.
+public func filmListingQuery(language: String, languages: [String]) -> [String: String] {
+  var query = ["lang": language]
+  if !languages.isEmpty { query["langs"] = languages.joined(separator: ",") }
+  return query
+}
+
+/// `GET /watch/films` in the reader's language, for the languages they understand: the hero and the rows; none when it cannot be read.
+public func readFilmCatalog(_ client: HTTPClient, language: String, languages: [String]) async -> FilmCatalogResponse? {
   do {
-    let response = try await client.send(.get, "/watch/films", query: ["lang": language])
+    let response = try await client.send(.get, "/watch/films", query: filmListingQuery(language: language, languages: languages))
     return try FilmCatalogResponse.decode(try response.json(), "FilmCatalogResponse")
   } catch { return none }
 }
@@ -495,16 +503,17 @@ public func filmCatalogRow(_ catalog: FilmCatalogResponse?, _ id: String) -> [Ca
 }
 
 /// `GET /search/films?q=` in the reader's language: the catalog's films that match the words (those whose title does first), for the
-/// reader's country.
-public func searchFilms(_ client: HTTPClient, _ words: String, language: String) async throws -> [CatalogFilm] {
-  let response = try await client.send(.get, "/search/films", query: ["q": words, "lang": language])
+/// reader's country and the languages they understand.
+public func searchFilms(_ client: HTTPClient, _ words: String, language: String, languages: [String]) async throws -> [CatalogFilm] {
+  var query = filmListingQuery(language: language, languages: languages)
+  query["q"] = words
+  let response = try await client.send(.get, "/search/films", query: query)
   return try FilmSearchResponse.decode(try response.json(), "FilmSearchResponse").films
 }
 
 /// A film playing from `seconds` (`/watch/<slug>?t=<seconds>`, a time as YouTube's: the TV's player, the page's Play and Resume).
 public func filmPlayAddress(_ slug: String, from seconds: Double) -> String { "\(filmAddress(slug))?t=\(Int(max(0, seconds)))" }
 
-/// A film's page read as the catalog's card of it (the same fields), for the pieces both draw: its art, its title over it.
 /// A film's page read as the catalog's card of it (the same fields), for the pieces both draw: its art, its title over it.
 public func catalogFilm(_ film: CatalogFilmDetail) -> CatalogFilm {
   CatalogFilm(
@@ -532,6 +541,7 @@ public func catalogFilm(_ film: CatalogFilmDetail) -> CatalogFilm {
     logoScale: film.logoScale,
     logoInk: film.logoInk,
     trailer: film.trailer,
+    spokenAudioLanguages: film.spokenAudioLanguages,
     url: film.url,
   )
 }

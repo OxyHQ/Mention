@@ -257,6 +257,11 @@ export interface CatalogFilm {
   logoInk?: FilmLogoInk;
   /** A short muted preview, played while a card is hovered or focused. */
   trailer?: FilmVideo;
+  /**
+   * Every language it can be heard in, as base tags (`es` of `es-419`): its own audio's and its
+   * dubs'. `zxx`: it has no dialogue. Browse and search list a title only to readers of one of them.
+   */
+  spokenAudioLanguages: string[];
   /** `https://mention.org/watch/<slug>`. */
   url: string;
 }

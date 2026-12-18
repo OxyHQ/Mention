@@ -20,8 +20,9 @@ public func watchLineCount(_ text: String) -> Int {
 /// The video the watch page plays (`watchVideo`): the post's media at `mediaIndex`, where it plays from (`url`: the HLS rendition,
 /// else the original; `fallback`: the original when `url` is the rendition, `VideoPreview.fallbackSource`, tried once if the
 /// rendition fails, as one still transcoding does), its poster, its length, the chapters its description writes and its caption
-/// tracks (`MediaItem.captions`, Oxy's WebVTT files: uploaded by the owner, or written by speech-to-text), and the stretches the player
-/// offers to skip (a catalog film's opening titles, Skip intro).
+/// tracks (`MediaItem.captions`, Oxy's WebVTT files: uploaded by the owner, or written by speech-to-text), the stretches the player
+/// offers to skip (a catalog film's opening titles, Skip intro), and the language heard first where its stream has two or more audio
+/// renditions (a catalog film's, `filmAudioLanguage`; none: the stream's own default).
 public struct WatchVideoSource: Equatable {
   public let postId: String
   public let mediaIndex: Int
@@ -32,6 +33,7 @@ public struct WatchVideoSource: Equatable {
   public var chapters: [VideoChapter] = []
   public var captions: [VideoCaption] = []
   public var skipRanges: [VideoSkipRange] = []
+  public var audioLanguage: String? = none
 }
 
 

@@ -95,6 +95,9 @@ public struct WatchPlayer: View {
         .captions(video.captions)
         // A catalog film's opening titles: Skip intro while the playhead is in them, on the web, the phone and the TV.
         .skipRanges(video.skipRanges)
+        // A catalog film with dubs starts in the first of the reader's languages it has; the Audio menu's choice, kept on the device,
+        // wins over it.
+        .audioLanguage(video.audioLanguage)
         .labels({
           play: String(localized: "videos.play", defaultValue: "Play"),
           pause: String(localized: "videos.pause", defaultValue: "Pause"),
