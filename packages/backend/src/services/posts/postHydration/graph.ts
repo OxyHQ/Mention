@@ -162,6 +162,8 @@ export async function collectPostsWithDepth(
       const id = resolveId(entry.post);
       if (!id || visited.has(id)) continue;
       visited.add(id);
+      // A boost/quote earlier in this batch may have scheduled this row.
+      nextIdMap.delete(id);
 
       const authorId = entry.post?.oxyUserId ? String(entry.post.oxyUserId) : undefined;
       if (authorId && blockedIds.has(authorId)) {
@@ -227,10 +229,15 @@ export async function collectPostsWithDepth(
         orderBy: CHRONO_DESC,
       });
 
-      currentLevel = fetched.map((post) => ({
-        post: post as unknown as RawPost,
-        depth: nextIdMap.get(resolveId(post as unknown as RawPost)!) ?? depth + 1,
-      }));
+      currentLevel = fetched.map((record) => {
+        const post = record as unknown as RawPost;
+        const id = resolveId(post);
+        const childDepth = nextIdMap.get(id) ?? depth + 1;
+        nextIdMap.delete(id);
+        return { post, depth: childDepth };
+      });
+      // A missing or out-of-scope reference stays missing for this walk.
+      for (const id of nextIdMap.keys()) visited.add(id);
     } catch (error) {
       logger.error('[PostHydration] Failed to fetch referenced posts:', error);
       break;

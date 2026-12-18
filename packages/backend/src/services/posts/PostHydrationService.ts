@@ -197,12 +197,15 @@ export class PostHydrationService {
       : Promise.resolve<RawPost[]>([]);
     // Awaited below; until then a rejection must not surface as unhandled.
     earlyParents.catch(() => undefined);
-    const viewerContext = await buildViewerContext(rawPosts, options.viewerId, options);
+    const contextRead = buildViewerContext(rawPosts, options.viewerId, options);
+    // Anonymous viewers have no block list. Their reference reads can overlap
+    // author privacy and language reads. Both must finish before authorization.
+    const blockedIds = options.viewerId ? (await contextRead).blockedIds : new Set<string>();
 
     const initialPosts = normalizedPosts.filter((post) => {
       if (!post) return false;
       const authorId = post.oxyUserId ? String(post.oxyUserId) : undefined;
-      if (authorId) return !viewerContext.blockedIds.has(authorId);
+      if (authorId) return !blockedIds.has(authorId);
       // A FEDERATED post whose Oxy author link is missing (a legacy "orphan",
       // ingested before the federated-actor → Oxy-user link was enforced) is
       // NOT a data error — it still renders in a degraded form (see
@@ -211,16 +214,16 @@ export class PostHydrationService {
       return Boolean(post.federation?.activityId);
     });
 
-    if (initialPosts.length === 0) {
-      return null;
-    }
-
-    const graph = await collectPostsWithDepth(
-      initialPosts,
-      maxDepth,
-      viewerContext.blockedIds,
-      options.publicReferencesOnly === true,
-    );
+    const [viewerContext, graph] = await Promise.all([
+      contextRead,
+      collectPostsWithDepth(
+        initialPosts,
+        maxDepth,
+        blockedIds,
+        options.publicReferencesOnly === true,
+      ),
+    ]);
+    if (initialPosts.length === 0) return null;
 
     const postIds = Array.from(graph.keys());
     const collectedPosts = Array.from(graph.values());

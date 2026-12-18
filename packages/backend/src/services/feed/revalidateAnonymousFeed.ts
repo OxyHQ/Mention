@@ -125,13 +125,25 @@ async function whyStale(
   return unrated === snapshot.unratedMaterialAllowed ? null : 'unrated';
 }
 
+function provisionalCard(doc: NonNullable<HydratedPostSummary['documents']>[number]): boolean {
+  return (
+    doc.status === 'discovered' ||
+    (doc.status === 'failed' &&
+      doc.id?.startsWith('url:') === true &&
+      !doc.description &&
+      !doc.imageUrl)
+  );
+}
+
 // Redis deserializes items, slices and nested originals as separate objects.
 // Update each copy, preserving the selected language and any per-post card.
 async function refreshPendingCards(rendered: HydratedPostSummary[]): Promise<void> {
   const pending = new Map<HydratedPostSummary, string[]>();
   const missing = new Set<string>();
   for (const post of rendered) {
-    if (!post.documentsPending) continue;
+    // A cached feed may outlive Clarity's refusal cooldown. Check just
+    // provisional titles, leaving real and publisher-supplied cards alone.
+    if (!post.documentsPending && !post.documents?.some(provisionalCard)) continue;
     const quoted = (post as HydratedPost).quotedPostUrls;
     const urls = postPreviewableUrls(
       post.content,
@@ -141,7 +153,7 @@ async function refreshPendingCards(rendered: HydratedPostSummary[]): Promise<voi
     if (!urls.length) continue;
     pending.set(post, urls);
     for (const url of urls)
-      if (!post.documents?.some((doc) => doc.requestedUrl === url && doc.status !== 'discovered'))
+      if (!post.documents?.some((doc) => doc.requestedUrl === url && !provisionalCard(doc)))
         missing.add(url);
   }
   if (!missing.size) return;
@@ -153,7 +165,7 @@ async function refreshPendingCards(rendered: HydratedPostSummary[]): Promise<voi
     for (const url of urls) {
       const current = cards.get(url);
       const hit = hits.get(url);
-      if (current && current.status !== 'discovered') documents.push(current);
+      if (current && !provisionalCard(current)) documents.push(current);
       else if (!hit) {
         if (current) documents.push(current);
         complete = false;
@@ -167,6 +179,7 @@ async function refreshPendingCards(rendered: HydratedPostSummary[]): Promise<voi
       continue;
     post.documents = documents;
     if (complete) delete post.documentsPending;
+    else post.documentsPending = true;
   }
 }
 

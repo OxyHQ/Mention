@@ -387,7 +387,9 @@ export async function resolveClarityDocuments(
   unique.forEach((url) => {
     const hit = cached.get(url);
     // The composer can ask for a fresh read even during a refusal cooldown.
-    const existing = options.waitMs === undefined && inflight.get(url);
+    // A warm-up may join an already promoted read. The reverse would
+    // silently lose the visible card's priority.
+    const existing = options.waitMs === undefined && (visibleReads.get(url) ?? inflight.get(url));
     if (hit === 'absent' && options.waitMs === undefined) return;
     const document = hit === 'absent' ? undefined : hit;
     const refresh =
