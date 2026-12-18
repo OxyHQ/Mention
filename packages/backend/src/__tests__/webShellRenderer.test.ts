@@ -426,6 +426,197 @@ describe('mapProfileOg', () => {
   });
 });
 
+describe('mapProfileOg localized titles', () => {
+  const ALL_LANGUAGES = [
+    'ar' as const,
+    'bn' as const,
+    'ca' as const,
+    'de' as const,
+    'en' as const,
+    'es' as const,
+    'fr' as const,
+    'hi' as const,
+    'id' as const,
+    'it' as const,
+    'ja' as const,
+    'pt' as const,
+    'ru' as const,
+    'tr' as const,
+    'zh' as const,
+  ];
+
+  const expectedWithDisplayName: Record<string, string> = {
+    ar: 'Nate (@nate) على Mention',
+    bn: 'Mention-এ Nate (@nate)',
+    ca: 'Nate (@nate) a Mention',
+    de: 'Nate (@nate) auf Mention',
+    en: 'Nate (@nate) on Mention',
+    es: 'Nate (@nate) en Mention',
+    fr: 'Nate (@nate) sur Mention',
+    hi: 'Mention पर Nate (@nate)',
+    id: 'Nate (@nate) di Mention',
+    it: 'Nate (@nate) su Mention',
+    ja: 'Nate (@nate) - Mention',
+    pt: 'Nate (@nate) no Mention',
+    ru: 'Nate (@nate) в Mention',
+    tr: 'Nate (@nate) - Mention',
+    zh: 'Nate (@nate) - Mention',
+  };
+
+  const expectedNoDisplayName: Record<string, string> = {
+    ar: '@nate على Mention',
+    bn: 'Mention-এ @nate',
+    ca: '@nate a Mention',
+    de: '@nate auf Mention',
+    en: '@nate on Mention',
+    es: '@nate en Mention',
+    fr: '@nate sur Mention',
+    hi: 'Mention पर @nate',
+    id: '@nate di Mention',
+    it: '@nate su Mention',
+    ja: '@nate - Mention',
+    pt: '@nate no Mention',
+    ru: '@nate в Mention',
+    tr: '@nate - Mention',
+    zh: '@nate - Mention',
+  };
+
+  it('localizes the title for all 15 interface languages with display name', () => {
+    for (const lang of ALL_LANGUAGES) {
+      const og = mapProfileOg(
+        { username: 'nate', name: { displayName: 'Nate' }, bio: 'bio' },
+        {},
+        { interfaceLanguage: lang },
+      );
+      expect(og?.title).toBe(expectedWithDisplayName[lang]);
+    }
+  });
+
+  it('localizes the title for all 15 interface languages without display name', () => {
+    for (const lang of ALL_LANGUAGES) {
+      const og = mapProfileOg({ username: 'nate' }, {}, { interfaceLanguage: lang });
+      expect(og?.title).toBe(expectedNoDisplayName[lang]);
+    }
+  });
+
+  it('keeps the English title when no hl is provided', () => {
+    const og = mapProfileOg(
+      { username: 'nate', name: { displayName: 'Nate' } },
+      {},
+      { interfaceLanguage: undefined },
+    );
+    expect(og?.title).toBe('Nate (@nate) on Mention');
+    const noDisplayName = mapProfileOg({ username: 'nate' }, {}, { interfaceLanguage: undefined });
+    expect(noDisplayName?.title).toBe('@nate on Mention');
+  });
+
+  it('keeps the English title when an unknown hl is provided', () => {
+    const og = mapProfileOg(
+      { username: 'nate', name: { displayName: 'Nate' } },
+      {},
+      { interfaceLanguage: 'xx' },
+    );
+    expect(og?.title).toBe('Nate (@nate) on Mention');
+    const noDisplayName = mapProfileOg({ username: 'nate' }, {}, { interfaceLanguage: 'xx' });
+    expect(noDisplayName?.title).toBe('@nate on Mention');
+  });
+
+  it('descriptions stay in English regardless of hl', () => {
+    const og = mapProfileOg(
+      { username: 'nate', name: { displayName: 'Nate' }, bio: 'bio' },
+      {},
+      { interfaceLanguage: 'fr' },
+    );
+    expect(og?.description).toBe('bio');
+
+    const noBio = mapProfileOg(
+      { username: 'nate', name: { displayName: 'Nate' } },
+      {},
+      { interfaceLanguage: 'ja' },
+    );
+    expect(noBio?.description).toBe(
+      'Nate (@nate) is on Mention. See their posts, replies and media.',
+    );
+
+    const noDisplayName = mapProfileOg({ username: 'nate' }, {}, { interfaceLanguage: 'de' });
+    expect(noDisplayName?.description).toBe(
+      '@nate is on Mention. See their posts, replies and media.',
+    );
+  });
+
+  it('adult profiles localize the title but keep the English description', () => {
+    const og = mapProfileOg(
+      { username: 'adult_user', name: { displayName: 'Adult User' } },
+      {},
+      { adult: true, interfaceLanguage: 'fr' },
+    );
+    expect(og?.title).toBe('Adult User (@adult_user) sur Mention');
+    expect(og?.description).toBe('@adult_user on Mention.');
+  });
+
+  it('localized title matches og:title and twitter:title in the rendered meta block', () => {
+    const og = mapProfileOg(
+      { username: 'nate', name: { displayName: 'Nate' } },
+      {},
+      { interfaceLanguage: 'es' },
+    );
+    expect(og).not.toBeNull();
+    expect(og?.title).toBe('Nate (@nate) en Mention');
+    const html = buildOgMetaHtml(og as OgData);
+    expect(html).toContain(
+      '<meta data-mention-seo="true" property="og:title" content="Nate (@nate) en Mention">',
+    );
+    expect(html).toContain(
+      '<meta data-mention-seo="true" name="twitter:title" content="Nate (@nate) en Mention">',
+    );
+  });
+
+  it('localized title reaches the HTML document title tag', () => {
+    const og = mapProfileOg(
+      { username: 'nate', name: { displayName: 'Nate' } },
+      {},
+      { interfaceLanguage: 'de' },
+    );
+    expect(og).not.toBeNull();
+    const html = renderShellWithOg(SHELL, og);
+    expect(html).toContain('<title data-mention-seo="true">Nate (@nate) auf Mention</title>');
+    expect(html).not.toContain('<title>Mention</title>');
+  });
+
+  it('localized title reaches the Bloom document head', () => {
+    const og = mapProfileOg(
+      { username: 'nate', name: { displayName: 'Nate' } },
+      {},
+      { interfaceLanguage: 'pt' },
+    );
+    expect(og).not.toBeNull();
+    const head = buildDocumentHeadHtml(og as OgData);
+    expect(head).toContain(
+      '<title data-mention-seo="true" data-bloom-head="server">Nate (@nate) no Mention</title>',
+    );
+  });
+
+  it('handles a regional tag by its base language', () => {
+    const og = mapProfileOg({ username: 'nate' }, {}, { interfaceLanguage: 'pt-BR' });
+    // pt-BR → pt
+    expect(og?.title).toBe('@nate no Mention');
+  });
+
+  it('handles a federated profile with localized title', () => {
+    const og = mapProfileOg(
+      {
+        username: 'gargron@mastodon.social',
+        name: { displayName: 'Eugen Rochko' },
+        type: 'federated',
+        isFederated: true,
+      },
+      {},
+      { interfaceLanguage: 'ja' },
+    );
+    expect(og?.title).toBe('Eugen Rochko (@gargron@mastodon.social) - Mention');
+  });
+});
+
 describe('mapPostOg', () => {
   /** A post carrying no sensitivity signal — the ordinary unfurl path. */
   const SAFE: PostOgSafety = { requiresWarning: false };
