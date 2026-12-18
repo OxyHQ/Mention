@@ -3933,4 +3933,565 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     poster: { at: 195, centerX: 0.45 },
     trailer: { at: 190, seconds: 14 },
   },
+
+  {
+    slug: 'semafors-acustics',
+    // Its title logo: the opening title card at 3.0 s (white lettering on a lime-green background, no institutional logos),
+    // cut out by Mention to a transparent ink of its own dark charcoal (CC BY-SA 4.0, as the film).
+    logoInk: 'dark',
+    titleLogos: [
+      {
+        language: 'ca',
+        asset: 'semafors-acustics.png',
+        title: 'Semàfors Acústics – El reportatge',
+        alt: 'Semàfors Acústics – El reportatge',
+        source: 'adapted',
+        original: true,
+      },
+    ],
+    kind: 'short',
+    title: 'Semàfors Acústics – El reportatge',
+    synopsis: [
+      en(
+        "Residents of Barcelona's Trinitat Vella neighborhood team up with acoustics researchers to build a citizen-run network of noise sensors and acoustic traffic lights, turning daily sound measurements into collective action for healthier streets.",
+      ),
+      es(
+        'Vecinos y vecinas de Trinitat Vella, en Barcelona, colaboran con investigadores en acústica para desplegar una red ciudadana de sensores de ruido y semáforos acústicos, convirtiendo la medición del sonido urbano en acción colectiva.',
+      ),
+      ca(
+        'Veïns i veïnes de Trinitat Vella, a Barcelona, col·laboren amb investigadors en acústica per desplegar una xarxa ciutadana de sensors de soroll i semàfors acústics, transformant la mesura del so urbà en acció col·lectiva.',
+      ),
+      fr(
+        "Des habitants du quartier de Trinitat Vella à Barcelone s'associent à des chercheurs en acoustique pour créer un réseau citoyen de capteurs de bruit et de feux acoustiques, transformant la mesure sonore en action collective.",
+      ),
+      de(
+        'Bewohnerinnen und Bewohner des Viertels Trinitat Vella in Barcelona entwickeln gemeinsam mit Akustikforschenden ein bürgergetragenes Netz aus Lärmsensoren und akustischen Ampeln, um urbanen Lärm messbar und verhandelbar zu machen.',
+      ),
+      it(
+        'Gli abitanti del quartiere Trinitat Vella di Barcellona collaborano con ricercatori in acustica per creare una rete civica di sensori di rumore e semafori acustici, trasformando i dati sul suono urbano in azione collettiva.',
+      ),
+      pt(
+        'Moradores do bairro de Trinitat Vella, em Barcelona, unem-se a pesquisadores de acústica para criar uma rede cidadã de sensores de ruído e semáforos acústicos, transformando a medição do som urbano em ação coletiva.',
+      ),
+      ar(
+        'يتعاون سكان حي ترينيتات فيلا في برشلونة مع باحثين في علم الصوتيات لبناء شبكة مجتمعية من مستشعرات الضوضاء والإشارات الصوتية، محوّلين قياس الضجيج اليومي إلى عمل جماعي من أجل شوارع أكثر صحة.',
+      ),
+      hi(
+        'बार्सिलोना के त्रिनितात वेला मोहल्ले के निवासी ध्वनि शोधकर्ताओं के साथ मिलकर शोर सेंसर और ध्वनि ट्रैफिक लाइट का नागरिक नेटवर्क बनाते हैं, ताकि शहरी शोर के आंकड़ों से बेहतर सामुदायिक जीवन गढ़ा जा सके।',
+      ),
+      bn(
+        'বার্সেলোনার ত্রিনিতাত ভেলা পাড়ার বাসিন্দারা শব্দবিজ্ঞান গবেষকদের সঙ্গে মিলে শব্দ সেন্সর ও অ্যাকুস্টিক ট্রাফিক লাইটের এক নাগরিক নেটওয়ার্ক গড়ে তোলেন, যা শহরের শব্দদূষণ মোকাবিলায় সম্মিলিত উদ্যোগে পরিণত হয়।',
+      ),
+      ja(
+        'バルセロナのトリニタット・ベリャ地区の住民が音響研究者と協力し、市民主体の騒音センサーと音響信号機ネットワークを構築。街の音を可視化し、暮らしやすい環境づくりへつなげる記録。',
+      ),
+      zh(
+        '巴塞罗那特里尼塔特维拉社区的居民与声学研究者携手搭建市民噪声传感器和声学信号灯网络，将日常城市噪声监测转化为改善社区环境的集体行动。',
+      ),
+      id(
+        'Warga lingkungan Trinitat Vella di Barcelona bekerja sama dengan peneliti akustik membangun jaringan sensor kebisingan dan lampu lalu lintas akustik berbasis warga untuk mendorong aksi bersama menghadapi polusi suara kota.',
+      ),
+      ru(
+        'Жители барселонского района Тринитат-Велья вместе с исследователями акустики создают гражданскую сеть датчиков шума и акустических светофоров, превращая замеры городского шума в коллективные действия.',
+      ),
+      tr(
+        "Barselona'nın Trinitat Vella mahallesi sakinleri, akustik araştırmacılarıyla bir araya gelerek yurttaş odaklı bir gürültü sensörü ve akustik trafik ışığı ağı kuruyor; kentsel ses verilerini ortak eyleme dönüştürüyor.",
+      ),
+    ],
+    year: 2025,
+    runtimeMinutes: 18,
+    director: 'Bit Lab Cultural SCCL',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      'Semàfors Acústics – El reportatge (2025), Bit Lab Cultural SCCL y UPF Music Technology Group, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Re-encoded for streaming, with frames and a preview cut by Mention.',
+    rights: {
+      sourceUrl:
+        'https://peertube.plataformess.org/videos/watch/686e5852-89f8-4f99-aa94-d3cc3e8af745',
+      licensor: 'Bit Lab Cultural SCCL',
+      notes:
+        'CC BY-SA 4.0: uploaded directly by producer bit_lab_cooperativa on PeerTube under CC BY-SA 4.0. End credits inspected by Legan: community acknowledgements + Bit Lab / UPF Music Technology Group / Ajuntament de Barcelona, no third-party stock music or broadcast footage. No institutional logos (Ajuntament/UPF/Bit Lab) used as titleLogo. Bilingual Catalan and Spanish spoken audio verified by faster-whisper (5 Catalan segments, 2 Spanish segments). File: the PeerTube HLS download (1920x1080 H.264/AAC MP4). Audio remux: untagged → cat. Artwork: poster at 42 s (resident with headphones), backdrop at 620 s (acoustic traffic-light installation), preview from 35 s, 10 s. Legal approved 2026-12-18.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://peertube.plataformess.org/download/streaming-playlists/hls/videos/686e5852-89f8-4f99-aa94-d3cc3e8af745-1080-fragmented.mp4',
+      mime: 'video/mp4',
+      audioLanguage: 'ca',
+    },
+    backdrop: { at: 620 },
+    poster: { at: 42, centerX: 0.55 },
+    trailer: { at: 35, seconds: 10 },
+  },
+  {
+    slug: 'nuestras-maestras',
+    // Its title logo: the opening title card (white lettering on its black title card, zero institutional logos),
+    // cut out by Mention to a transparent ink of its own light (CC BY-SA 4.0, as the film).
+    logoInk: 'light',
+    titleLogos: [
+      {
+        language: 'es',
+        asset: 'nuestras-maestras.png',
+        title: 'Nuestras maestras',
+        alt: 'Nuestras maestras',
+        source: 'adapted',
+        original: true,
+      },
+    ],
+    kind: 'short',
+    title: 'Nuestras maestras',
+    synopsis: [
+      en(
+        'Weaving street scenes, archival fragments and intimate portraits, this film essay pays tribute to the women teachers defending public education and community dignity across Mexico.',
+      ),
+      es(
+        'Entrelazando escenas callejeras, fragmentos de archivo y retratos cotidianos, este ensayo fílmico rinde homenaje a las maestras que defienden la educación pública y la dignidad comunitaria en México.',
+      ),
+      ca(
+        "Entrellaçant escenes de carrer, fragments d'arxiu i retrats quotidians, aquest assaig fílmic ret homenatge a les mestres que defensen l'educació pública i la dignitat comunitària a Mèxic.",
+      ),
+      fr(
+        "Mêlant scènes de rue, fragments d'archives et portraits intimes, cet essai filmique rend hommage aux enseignantes qui défendent l'éducation publique et la dignité des communautés au Mexique.",
+      ),
+      de(
+        'Aus Straßenszenen, Archivfragmenten und nahen Porträts webt dieser Filmessay eine Hommage an die Lehrerinnen, die in Mexiko die öffentliche Bildung und den Zusammenhalt ihrer Gemeinden verteidigen.',
+      ),
+      it(
+        "Intrecciando scene di strada, frammenti d'archivio e ritratti intimi, questo saggio cinematografico rende omaggio alle insegnanti che difendono l'istruzione pubblica e la dignità delle comunità in Messico.",
+      ),
+      pt(
+        'Entrelaçando cenas de rua, fragmentos de arquivo e retratos íntimos, este ensaio fílmico presta homenagem às professoras que defendem a educação pública e a dignidade comunitária no México.',
+      ),
+      ar(
+        'عبر مزج مشاهد الشارع ومقتطفات الأرشيف والصور الحميمة، يوجّه هذا المقال السينمائي تحية إلى المعلمات اللواتي يدافعن عن التعليم العام وكرامة المجتمع في المكسيك.',
+      ),
+      hi(
+        'सड़कों के दृश्यों, अभिलेखीय अंशों और आत्मीय चित्रों को पिरोते हुए यह फिल्म निबंध मेक्सिको भर में सार्वजनिक शिक्षा और सामुदायिक सम्मान की रक्षा करने वाली महिला शिक्षिकाओं को श्रद्धांजलि देता है।',
+      ),
+      bn(
+        'পথের দৃশ্য, আর্কাইভের টুকরো আর অন্তরঙ্গ প্রতিকৃতির বুননে এই প্রামাণ্যচিত্রটি মেক্সিকোজুড়ে সরকারি শিক্ষা ও সমাজের মর্যাদা রক্ষায় নিয়োজিত নারী শিক্ষকদের প্রতি শ্রদ্ধা জানায়।',
+      ),
+      ja(
+        '街角の風景やアーカイブ映像、親密な肖像を織り交ぜながら、メキシコ各地で公教育と地域の尊厳を守り続ける女性教師たちに敬意を捧げるフィルム・エッセイ。',
+      ),
+      zh(
+        '这部影像随笔交织街头实景、历史档案片段与细腻肖像，向在墨西哥各地捍卫公共教育与社区尊严的女教师们致敬。',
+      ),
+      id(
+        'Memadukan potret jalanan, potongan arsip, dan gambaran keseharian yang hangat, esai film ini memberi penghormatan kepada para guru perempuan yang membela pendidikan publik dan martabat komunitas di Meksiko.',
+      ),
+      ru(
+        'Соединяя уличные сцены, архивные фрагменты и живые портреты, это киноэссе отдаёт дань уважения учительницам, отстаивающим государственное образование и достоинство общин в Мексике.',
+      ),
+      tr(
+        'Sokak sahnelerini, arşiv parçalarını ve samimi portreleri bir araya getiren bu film denemesi, Meksika genelinde kamusal eğitimi ve toplumsal onuru savunan kadın öğretmenlere saygı duruşunda bulunuyor.',
+      ),
+    ],
+    year: 2018,
+    runtimeMinutes: 20,
+    director: 'Ehécatl Cabrera',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      'Nuestras maestras (2018), Ehécatl Cabrera, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Re-encoded for streaming, with frames and a preview cut by Mention.',
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Nuestras_maestras.webm',
+      licensor: 'Ehécatl Cabrera',
+      notes:
+        'CC BY-SA 4.0: uploaded directly by author Ehecatl-c on Wikimedia Commons under CC BY-SA 4.0. Approved by Legan. File: the Commons original (640x360 VP9/Opus). Audio remux: untagged → spa. Artwork: poster at 42 s (cobblestone alley), backdrop at 835 s (pink-tinted horizon), preview from 40 s, 10 s. Legal approved 2026-12-18.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/c/cb/Nuestras_maestras.webm',
+      mime: 'video/webm',
+      audioLanguage: 'es',
+    },
+    backdrop: { at: 835 },
+    poster: { at: 42, centerX: 0.68 },
+    trailer: { at: 40, seconds: 10 },
+  },
+  {
+    slug: 'pasion-oriental',
+    kind: 'short',
+    title: 'Pasión Oriental',
+    synopsis: [
+      en(
+        'A couple checks into an Asian-themed love hotel in Buenos Aires for a passionate night, only for awkward missteps, clashing expectations and stubborn pride to turn intimacy into a sharp comedy of errors.',
+      ),
+      es(
+        'Una pareja llega a un hotel alojamiento de temática oriental en Buenos Aires buscando una noche apasionada, pero los malentendidos, las expectativas cruzadas y el orgullo convierten el encuentro en una afilada comedia de enredos.',
+      ),
+      ca(
+        "Una parella arriba a un hotel per hores de temàtica oriental a Buenos Aires buscant una nit apassionada, però els malentesos, les expectatives creuades i l'orgull converteixen la trobada en una comèdia d'embolics.",
+      ),
+      fr(
+        "Un couple s'installe dans un hôtel de charme à thème asiatique à Buenos Aires pour une nuit passionnée, mais maladresses, attentes contrariées et fierté transforment l'intimité en une comédie de quiproquos.",
+      ),
+      de(
+        'Ein Paar checkt für eine leidenschaftliche Nacht in ein asiatisch eingerichtetes Stundenhotel in Buenos Aires ein, doch Missverständnisse, falsche Erwartungen und verletzter Stolz machen den Abend zur bissigen Komödie.',
+      ),
+      it(
+        "Una coppia entra in un motel a tema orientale a Buenos Aires per una notte di passione, ma goffaggini, aspettative diverse e orgoglio trasformano l'incontro in una brillante commedia degli equivoci.",
+      ),
+      pt(
+        'Um casal chega a um motel de temática oriental em Buenos Aires em busca de uma noite apaixonada, mas desencontros, expectativas trocadas e orgulho transformam o encontro numa afiada comédia de erros.',
+      ),
+      ar(
+        'يصل ثنائي إلى فندق ذي طابع آسيوي في بوينس آيرس لقضاء ليلة رومانسية، لكن سوء الفهم وتباين التوقعات والعناد يحوّل اللحظة الحميمة إلى كوميديا ساخرة مليئة بالمفارقات.',
+      ),
+      hi(
+        'ब्यूनस आयर्स के एक एशियाई थीम वाले होटल में एक जोड़ा रोमांटिक रात बिताने पहुंचता है, लेकिन गलतफहमियां, अलग उम्मीदें और अहंकार इस मुलाकात को एक तीखी कॉमेडी में बदल देते हैं।',
+      ),
+      bn(
+        'বুয়েনস আইরেসের এক এশীয় থিমের হোটেলে আবেগঘন রাত কাটাতে আসে এক যুগল, কিন্তু ভুল বোঝাবুঝি, ভিন্ন প্রত্যাশা আর অহংকার সেই সন্ধ্যাকে এক তীক্ষ্ণ হাস্যরসের গল্পে পরিণত করে।',
+      ),
+      ja(
+        '情熱的な夜を過ごすためブエノスアイレスのアジア風ラブホテルを訪れたカップル。しかしぎこちなさやすれ違い、意地の張り合いが重なり、二人の夜は辛辣なコメディへと転じていく。',
+      ),
+      zh(
+        '一对情侣入住布宜诺斯艾利斯一家亚洲主题情趣酒店，期待度过激情之夜，却因尴尬失误、期待落差与固执自尊，让这场约会演变成一出犀利的误会喜剧。',
+      ),
+      id(
+        'Sepasang kekasih mendatangi hotel bertema Asia di Buenos Aires untuk malam yang romantis, tetapi kecanggungan, harapan yang bertolak belakang, dan gengsi mengubah pertemuan itu menjadi komedi salah paham yang tajam.',
+      ),
+      ru(
+        'Пара приезжает в тематический отель в Буэнос-Айресе ради страстной ночи, но неловкость, разные ожидания и уязвлённая гордость превращают свидание в остроумную комедию положений.',
+      ),
+      tr(
+        "Buenos Aires'te Asya temalı bir otele tutkulu bir gece için gelen bir çiftin buluşması, sakarlıklar, çatışan beklentiler ve inat yüzünden keskin bir yanlış anlamalar komedisine dönüşür.",
+      ),
+    ],
+    year: 2017,
+    runtimeMinutes: 13,
+    director: 'Santiago Korovsky',
+    genres: ['comedy', 'drama'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '13',
+    attribution:
+      '«Pasión Oriental» (2017), Santiago Korovsky, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Re-encoded for streaming, with frames and a preview cut by Mention.',
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Pasi%C3%B3n_Oriental.webm',
+      licensor: 'Santiago Korovsky',
+      notes:
+        'CC BY 3.0: verified on Santiago Korovsky official YouTube channel (8dKAOpqSDJ0) and Wikimedia Commons. End credits inspected by Legan: cast and crew only, no third-party stock music or archival footage. Age rating 13: romantic comedy themes. File: the Commons original (3840x2160 VP9/Opus). Audio remux: tagged eng → spa. Artwork: poster at 654 s (couple in white robes), backdrop at 8 s (red-lit hotel room), preview from 22 s, 10 s. Legal approved 2026-12-18.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/d/da/Pasi%C3%B3n_Oriental.webm',
+      mime: 'video/webm',
+      audioLanguage: 'es',
+    },
+    backdrop: { at: 8 },
+    poster: { at: 654, centerX: 0.52 },
+    trailer: { at: 22, seconds: 10 },
+  },
+  {
+    slug: 'inundados',
+    kind: 'short',
+    title: 'Inundados – Identidad que emerge con el agua',
+    synopsis: [
+      en(
+        'Following the devastating 2003 flood of the Salado River in Santa Fe, Argentina, survivors recount how disaster gave rise to the March of the Torches, forging a lasting civic identity grounded in memory and the demand for justice.',
+      ),
+      es(
+        'Tras la devastadora inundación del río Salado en Santa Fe en 2003, sobrevivientes relatan cómo la tragedia dio origen a la Marcha de las Antorchas y forjó una identidad colectiva basada en la memoria y el reclamo de justicia.',
+      ),
+      ca(
+        'Després de la devastadora inundació del riu Salado a Santa Fe el 2003, supervivents relaten com la tragèdia va originar la Marxa de les Torxes i va forjar una identitat col·lectiva arrelada en la memòria i el reclam de justícia.',
+      ),
+      fr(
+        "Après l'inondation dévastatrice du río Salado à Santa Fe en 2003, des survivants racontent comment la catastrophe a donné naissance à la Marche des flambeaux, forgeant une identité citoyenne fondée sur la mémoire et la justice.",
+      ),
+      de(
+        'Nach der verheerenden Überschwemmung des Río Salado in Santa Fe im Jahr 2003 schildern Überlebende, wie aus der Katastrophe der Fackelmarsch entstand und eine kollektive Identität für Erinnerung und Gerechtigkeit formte.',
+      ),
+      it(
+        "Dopo la devastante alluvione del fiume Salado a Santa Fe nel 2003, i sopravvissuti raccontano come la tragedia abbia dato vita alla Marcia delle Torce, forgiando un'identità civica fondata sulla memoria e sulla richiesta di giustizia.",
+      ),
+      pt(
+        'Após a devastadora enchente do rio Salado em Santa Fe, em 2003, sobreviventes relatam como a tragédia deu origem à Marcha das Tochas, forjando uma identidade coletiva baseada na memória e na busca por justiça.',
+      ),
+      ar(
+        'عقب الفيضان المدمر لنهر سالادو في سانتا في بالأرجنتين عام 2003، يروي الناجون كيف ولدت «مسيرة المشاعل» من رحم الكارثة لتصنع هوية مدنية راسخة قائمة على الذاكرة والمطالبة بالعدالة.',
+      ),
+      hi(
+        '2003 में अर्जेंटीना के सांता फे में सालादो नदी की विनाशकारी बाढ़ के बाद बचे लोग बताते हैं कि कैसे इस त्रासदी ने ‘मशाल मार्च’ को जन्म दिया और स्मृति व न्याय की मांग पर आधारित एक सामूहिक पहचान गढ़ी।',
+      ),
+      bn(
+        '২০০৩ সালে আর্জেন্টিনার সান্তা ফে শহরে সালাদো নদীর ভয়াবহ বন্যার পর বেঁচে থাকা মানুষেরা জানান কীভাবে সেই বিপর্যয় থেকে ‘মার্চ অব দ্য টর্চেস’ আন্দোলনের জন্ম হয় এবং স্মৃতি ও ন্যায়বিচারের দাবিতে নতুন নাগরিক পরিচয় গড়ে ওঠে।',
+      ),
+      ja(
+        '2003年にアルゼンチンのサンタフェを襲ったサラド川の大洪水。被災者たちは、惨事の中から生まれた「たいまつ行進」がいかにして記憶と正義を求める市民の連帯を築いたかを証言する。',
+      ),
+      zh(
+        '2003年阿根廷圣菲省萨拉多河发生毁灭性洪灾后，幸存者讲述了灾难如何催生“火炬游行”，并凝聚起植根于记忆与正义诉求的公民认同。',
+      ),
+      id(
+        'Menyusul banjir dahsyat Sungai Salado di Santa Fe, Argentina pada 2003, para penyintas menuturkan bagaimana tragedi itu melahirkan Pawai Obor dan membentuk identitas warga yang berakar pada ingatan serta tuntutan keadilan.',
+      ),
+      ru(
+        'После разрушительного наводнения реки Саладо в аргентинском Санта-Фе в 2003 году пережившие трагедию рассказывают, как из беды родился Марш факелов, сплотивший горожан вокруг памяти и требования справедливости.',
+      ),
+      tr(
+        "2003'te Arjantin'in Santa Fe kentindeki yıkıcı Salado Nehri selinin ardından hayatta kalanlar, felaketin Meşale Yürüyüşü'nü nasıl doğurduğunu ve hafıza ile adalet talebine dayanan bir kent kimliğini nasıl kurduğunu anlatıyor.",
+      ),
+    ],
+    year: 2005,
+    runtimeMinutes: 14,
+    director: 'Pilar Guala',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      '«Inundados – Identidad que emerge con el agua» (2005), Pilar Guala (música: The Marian Circle Drum Brigade, CC BY; Nuno Adelaida y Jean Toba, CC BY-SA), CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Re-encoded for streaming, with frames and a preview cut by Mention.',
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Inundados_-_Identidad_que_emerge_con_el_agua_%28documental%29.webm',
+      licensor: 'Pilar Guala',
+      notes:
+        'CC BY-SA 4.0: Wikimedia Commons lists CC BY 4.0, but per legal review two credited music tracks (Nuno Adelaida and Jean Toba) are CC BY-SA, so ShareAlike applies to the derivative film and Mention Watch publishes under CC BY-SA 4.0 with full music credits (The Marian Circle Drum Brigade, CC BY; Nuno Adelaida y Jean Toba, CC BY-SA). File: the Commons original (1816x1080 VP9/Vorbis). Audio remux: tagged eng → spa. Artwork: poster at 505 s (woman at vigil), backdrop at 747 s (flooded pier), preview from 550 s, 10 s. Legal approved 2026-12-18.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/3/38/Inundados_-_Identidad_que_emerge_con_el_agua_%28documental%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'es',
+    },
+    backdrop: { at: 747 },
+    poster: { at: 505, centerX: 0.52 },
+    trailer: { at: 550, seconds: 10 },
+  },
+  {
+    slug: 'la-joven-tierra',
+    kind: 'short',
+    title: 'La joven tierra',
+    synopsis: [
+      en(
+        "In the wake of Mexico's turbulent 2012 election, this documentary essay follows a young teacher in the Sierra Norte of Puebla, contrasting urban unrest with rural rhythms of collective labor and quiet resilience.",
+      ),
+      es(
+        'Tras las convulsas elecciones mexicanas de 2012, este ensayo documental acompaña a una joven maestra en la Sierra Norte de Puebla, contrastando el bullicio urbano con la cultura del trabajo colectivo y la resistencia cotidiana en el campo.',
+      ),
+      ca(
+        'Després de les convulses eleccions mexicanes del 2012, aquest assaig documental acompanya una jove mestra a la Sierra Norte de Puebla, contrastant el neguit urbà amb la cultura del treball col·lectiu i la resistència quotidiana al camp.',
+      ),
+      fr(
+        'Au lendemain des élections mexicaines agitées de 2012, cet essai documentaire suit une jeune enseignante dans la Sierra Norte de Puebla, opposant la tension urbaine aux rythmes ruraux du travail collectif.',
+      ),
+      de(
+        'Nach den unruhigen mexikanischen Wahlen von 2012 begleitet dieser dokumentarische Essay eine junge Lehrerin in der Sierra Norte von Puebla und stellt städtische Unruhe der ländlichen Kultur gemeinsamer Arbeit gegenüber.',
+      ),
+      it(
+        "All'indomani delle turbolente elezioni messicane del 2012, questo saggio documentario segue una giovane insegnante nella Sierra Norte di Puebla, mettendo a confronto la tensione urbana con i ritmi rurali del lavoro collettivo.",
+      ),
+      pt(
+        'Após as conturbadas eleições mexicanas de 2012, este ensaio documental acompanha uma jovem professora na Sierra Norte de Puebla, contrastando a agitação urbana com a cultura do trabalho coletivo no campo.',
+      ),
+      ar(
+        'في أعقاب الانتخابات المكسيكية المضطربة عام 2012، يرافق هذا المقال الوثائقي معلمة شابة في مرتفعات سييرا نورتي بولاية بويبلا، مقارناً بين صخب المدن وإيقاع العمل الجماعي والصمود اليومي في الريف.',
+      ),
+      hi(
+        '2012 के उथल-पुथल भरे मैक्सिकन चुनावों के बाद यह वृत्तचित्र निबंध पुएब्ला की सिएरा नोर्ते में एक युवा शिक्षिका के जीवन को दर्शाता है, जहां शहरी बेचैनी के सामने ग्रामीण सामूहिक श्रम और शांत जीवट उभरता है।',
+      ),
+      bn(
+        '২০১২ সালের উত্তাল মেক্সিকান নির্বাচনের পর এই প্রামাণ্যচিত্রটি পুয়েবলার সিয়েরা নর্তের এক তরুণী শিক্ষিকার জীবন অনুসরণ করে, যেখানে শহরের অস্থিরতার বিপরীতে গ্রামীণ সমবেত শ্রম ও নীরব দৃঢ়তার ছবি ফুটে ওঠে।',
+      ),
+      ja(
+        '2012年の波乱のメキシコ大統領選の直後、プエブラ州シエラ・ノルテに暮らす若い女性教師を追ったドキュメンタリー・エッセイ。都市の喧騒と農村の共同労働、静かな強さを対比して描く。',
+      ),
+      zh(
+        '在2012年动荡的墨西哥大选之后，这部纪录片随笔跟随普埃布拉州北部山区的年轻女教师，将城市的躁动与乡村集体劳作及沉静韧性并置呈现。',
+      ),
+      id(
+        'Usai pemilu Meksiko yang bergejolak pada 2012, esai dokumenter ini mengikuti seorang guru muda di Sierra Norte, Puebla, membandingkan kegelisahan kota dengan ritme kerja kolektif dan ketangguhan masyarakat desa.',
+      ),
+      ru(
+        'После бурных выборов 2012 года в Мексике этот документальный очерк следует за молодой учительницей в горах Сьерра-Норте в Пуэбле, сопоставляя городскую тревогу с сельским укладом коллективного труда.',
+      ),
+      tr(
+        "Meksika'nın çalkantılı 2012 seçimlerinin ardından bu belgesel deneme, Puebla'daki Sierra Norte'de yaşayan genç bir öğretmeni izleyerek kentteki huzursuzluğu kırsaldaki imece kültürü ve sessiz dirençle karşılaştırıyor.",
+      ),
+    ],
+    year: 2012,
+    runtimeMinutes: 12,
+    director: 'Ehécatl Cabrera',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      '«La joven tierra» (2012), Ehécatl Cabrera, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Re-encoded for streaming, with frames and a preview cut by Mention.',
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:La_joven_tierra.webm',
+      licensor: 'Ehécatl Cabrera',
+      notes:
+        'CC BY-SA 4.0: self-published work uploaded by author Ehécatl Cabrera on Wikimedia Commons under CC BY-SA 4.0 ({{self|cc-by-sa-4.0}}). Source WebM includes an embedded English WebVTT subtitle track. File: the Commons original (1920x1080 VP9/Opus). Audio remux: untagged → spa. Artwork: poster at 446 s (tall green cornstalks), backdrop at 407 s (misty green valley), preview from 405 s, 10 s. Legal approved 2026-12-18.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/5/5e/La_joven_tierra.webm',
+      mime: 'video/webm',
+      audioLanguage: 'es',
+    },
+    backdrop: { at: 407 },
+    poster: { at: 446, centerX: 0.65 },
+    trailer: { at: 405, seconds: 10 },
+  },
+  {
+    slug: 'wayuu-sol-sal-sed',
+    kind: 'short',
+    title: 'WAYUU – Sol Sal Sed',
+    synopsis: [
+      en(
+        "In Colombia's arid La Guajira peninsula, Wayuu families share firsthand testimonies of chronic water scarcity, food insecurity and child malnutrition, while defending their ancestral territory and dignity.",
+      ),
+      es(
+        'En la árida península de La Guajira, en Colombia, familias wayuu relatan en primera persona la falta crónica de agua, el hambre y la desnutrición infantil mientras defienden su territorio ancestral y su dignidad.',
+      ),
+      ca(
+        "A l'àrida península de La Guajira, a Colòmbia, famílies wayuu relaten en primera persona la manca crònica d'aigua, la fam i la desnutrició infantil mentre defensen el seu territori ancestral i la seva dignitat.",
+      ),
+      fr(
+        "Dans la péninsule aride de La Guajira, en Colombie, des familles wayuu témoignent du manque chronique d'eau, de la faim et de la malnutrition infantile tout en défendant leur territoire ancestral et leur dignité.",
+      ),
+      de(
+        'Auf der trockenen Halbinsel La Guajira in Kolumbien berichten Wayuu-Familien aus erster Hand von chronischem Wassermangel, Hunger und Kinderunterernährung, während sie ihr angestammtes Land und ihre Würde verteidigen.',
+      ),
+      it(
+        "Nell'arida penisola de La Guajira, in Colombia, le famiglie wayuu raccontano in prima persona la cronica scarsità d'acqua, la fame e la malnutrizione infantile mentre difendono il proprio territorio ancestrale e la propria dignità.",
+      ),
+      pt(
+        'Na árida península de La Guajira, na Colômbia, famílias wayuu relatam em primeira pessoa a falta crônica de água, a fome e a desnutrição infantil enquanto defendem seu território ancestral e sua dignidade.',
+      ),
+      ar(
+        'في شبه جزيرة لا غواخيرا القاحلة في كولومبيا، تروي عائلات الوايو شهاداتها المباشرة حول شح المياه المزمن والجوع وسوء تغذية الأطفال، بينما تدافع عن أرضها التاريخية وكرامتها.',
+      ),
+      hi(
+        'कोलंबिया के शुष्क ला गुआजिरा प्रायद्वीप में वायू परिवार पानी की भारी कमी, भुखमरी और बाल कुपोषण की आपबीती साझा करते हैं, साथ ही अपनी पैतृक भूमि और सम्मान की रक्षा की आवाज उठाते हैं।',
+      ),
+      bn(
+        'কলম্বিয়ার শুষ্ক লা গুয়াজিরা উপদ্বীপে ওয়াইউ পরিবারগুলো তীব্র পানিসংকট, ক্ষুধা ও শিশু অপুষ্টির প্রত্যক্ষ অভিজ্ঞতা তুলে ধরে এবং তাদের পৈতৃক ভূমি ও মর্যাদা রক্ষার সংগ্রাম জানায়।',
+      ),
+      ja(
+        'コロンビアの乾燥地帯ラ・グアヒラ半島で、ワユー族の家族が深刻な水不足や飢え、子どもの栄養失調を自らの言葉で語り、先祖伝来の土地と尊厳を守る闘いを伝える短編ドキュメンタリー。',
+      ),
+      zh(
+        '在哥伦比亚干旱的拉瓜希拉半岛，瓦尤族家庭亲口讲述长期缺水、饥饿与儿童营养不良的困境，同时坚守祖先的土地与尊严。',
+      ),
+      id(
+        'Di semenanjung kering La Guajira, Kolombia, keluarga-keluarga Wayuu menuturkan langsung krisis air berkepanjangan, kelaparan, dan gizi buruk anak sambil mempertahankan tanah leluhur serta martabat mereka.',
+      ),
+      ru(
+        'На засушливом полуострове Ла-Гуахира в Колумбии семьи народа вайю рассказывают о хронической нехватке воды, голоде и недоедании детей, отстаивая свои исконные земли и человеческое достоинство.',
+      ),
+      tr(
+        "Kolombiya'nın kurak La Guajira yarımadasında Wayuu aileleri, kronik su kıtlığı, açlık ve çocuklarda yetersiz beslenmeye dair tanıklıklarını paylaşırken atalarının topraklarını ve onurlarını savunuyor.",
+      ),
+    ],
+    year: 2020,
+    runtimeMinutes: 7,
+    director: 'Comisión Interamericana de Derechos Humanos (CIDH)',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution:
+      '«WAYUU – Sol Sal Sed» (2020), Comisión Interamericana de Derechos Humanos (CIDH), CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Re-encoded for streaming, with frames and a preview cut by Mention.',
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:WAYUU_-_Sol_Sal_Sed.webm',
+      licensor: 'Comisión Interamericana de Derechos Humanos (CIDH)',
+      notes:
+        'CC BY 3.0: verified on CIDH official YouTube channel and Wikimedia Commons. End credits inspected by Legan: CIDH end card only, no third-party music or archival footage. No institutional CIDH/OEA logo used as titleLogo. Spanish narration with Wayuunaiki testimonies (burned-in Spanish subtitles in film). File: the Commons original (1920x1080 VP9/Opus). Audio remux: tagged eng → spa. Artwork: poster at 30 s (Wayuu elder and child), backdrop at 206 s (salt flats), preview from 10 s, 10 s. Legal approved 2026-12-18.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/1/16/WAYUU_-_Sol_Sal_Sed.webm',
+      mime: 'video/webm',
+      audioLanguage: 'es',
+    },
+    backdrop: { at: 206 },
+    poster: { at: 30, centerX: 0.62 },
+    trailer: { at: 10, seconds: 10 },
+  },
+  {
+    slug: 'buscando-lugar',
+    kind: 'short',
+    title: 'Buscando lugar',
+    synopsis: [
+      en(
+        'In the sugarcane town of Atencingo, Puebla, three rural theater performers reflect on work, land and survival as they search for a place of their own in an unequal world.',
+      ),
+      es(
+        'En el pueblo cañero de Atencingo, en Puebla, tres actores rurales reflexionan sobre el trabajo, la tierra y la supervivencia mientras buscan su propio lugar en un mundo desigual.',
+      ),
+      ca(
+        "Al poble canyer d'Atencingo, a Puebla, tres actors rurals reflexionen sobre la feina, la terra i la supervivència mentre busquen el seu propi lloc en un món desigual.",
+      ),
+      fr(
+        "Dans la ville sucrière d'Atencingo, dans l'État de Puebla, trois comédiens ruraux s'interrogent sur le travail, la terre et la survie en cherchant leur place dans un monde inégal.",
+      ),
+      de(
+        'In der Zuckerrohrstadt Atencingo im mexikanischen Bundesstaat Puebla denken drei ländliche Schauspieler über Arbeit, Land und Überleben nach, auf der Suche nach einem eigenen Platz in einer ungleichen Welt.',
+      ),
+      it(
+        'Nella cittadina della canna da zucchero di Atencingo, a Puebla, tre attori rurali riflettono sul lavoro, sulla terra e sulla sopravvivenza mentre cercano il proprio posto in un mondo diseguale.',
+      ),
+      pt(
+        'Na cidade canavieira de Atencingo, em Puebla, três atores rurais refletem sobre o trabalho, a terra e a sobrevivência enquanto buscam seu próprio lugar em um mundo desigual.',
+      ),
+      ar(
+        'في بلدة أتينسينغو الزراعية بولاية بويبلا المكسيكية، يتأمل ثلاثة ممثلين ريفيين في العمل والأرض والبقاء بينما يبحثون عن مكان لهم في عالم غير متكافئ.',
+      ),
+      hi(
+        'पुएब्ला के गन्ना उत्पादक कस्बे अतेंसिंगो में तीन ग्रामीण रंगकर्मी काम, जमीन और जीवन संघर्ष पर विचार करते हैं, जब वे एक असमान दुनिया में अपनी जगह तलाशते हैं।',
+      ),
+      bn(
+        'মেক্সিকোর পুয়েবলার আখচাষি শহর আতেনসিঙ্গোতে তিনজন গ্রামীণ মঞ্চশিল্পী শ্রম, জমি ও টিকে থাকার সংগ্রাম নিয়ে ভাবেন এবং এক অসম পৃথিবীতে নিজেদের স্থান খুঁজে ফেরেন।',
+      ),
+      ja(
+        'メキシコ・プエブラ州のサトウキビの町アテンシンゴで、農村の3人の劇団員が労働と土地、暮らしを見つめながら、不平等な社会の中で自分たちの居場所を探し求める記録。',
+      ),
+      zh(
+        '在墨西哥普埃布拉州的甘蔗小镇阿滕辛戈，三位乡村戏剧演员在思考劳动、土地与生计的同时，在一个不平等的世界里寻找属于自己的位置。',
+      ),
+      id(
+        'Di kota perkebunan tebu Atencingo, Puebla, tiga pemain teater pedesaan merenungkan kerja, tanah, dan perjuangan bertahan hidup saat mereka mencari tempat sendiri di dunia yang timpang.',
+      ),
+      ru(
+        'В сахарном посёлке Атенсинго в штате Пуэбла трое сельских актёров размышляют о труде, земле и выживании, пытаясь найти своё место в несправедливом мире.',
+      ),
+      tr(
+        "Puebla'nın şeker kamışı kasabası Atencingo'da üç kırsal tiyatro oyuncusu, eşitsiz bir dünyada kendilerine ait bir yer ararken emek, toprak ve hayatta kalma üzerine düşünüyor.",
+      ),
+    ],
+    year: 2010,
+    runtimeMinutes: 16,
+    director: 'Ehécatl Cabrera',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      '«Buscando lugar» (2010), Ehécatl Cabrera, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). Re-encoded for streaming, with frames and a preview cut by Mention.',
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Buscando_lugar.webm',
+      licensor: 'Ehécatl Cabrera',
+      notes:
+        'CC BY-SA 4.0: uploaded directly by author Ehecatl-c on Wikimedia Commons under CC BY-SA 4.0. Approved by Legan. Film carries burned-in English subtitles on dialogue segments. File: the Commons original (640x360 VP9/Opus). Audio remux: untagged → spa. Artwork: poster at 402 s (campesino in hat), backdrop at 42 s (sugarcane field sunset), preview from 42 s, 10 s. Legal approved 2026-12-18.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/e/e5/Buscando_lugar.webm',
+      mime: 'video/webm',
+      audioLanguage: 'es',
+    },
+    backdrop: { at: 42 },
+    poster: { at: 402, centerX: 0.36 },
+    trailer: { at: 42, seconds: 10 },
+  },
 ];
