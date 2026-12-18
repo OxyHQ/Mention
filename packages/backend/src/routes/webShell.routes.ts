@@ -1394,6 +1394,7 @@ router.get(
     const handle = req.params[0];
     const isLocalProfileUrl = LOCAL_PROFILE_RE.test(req.path);
     const isProfileRoot = PROFILE_ROOT_RE.test(req.path);
+    const interfaceLanguage = requestedInterfaceLanguage(req.query.hl);
 
     // AP content negotiation — only for a LOCAL single-segment profile URL, and
     // FIRST: an ActivityPub consumer must reach the actor in one hop. Mastodon's
@@ -1521,7 +1522,7 @@ router.get(
 
     const facts = await profileSeoFacts(profile.id);
     const { adult, thin } = content;
-    const mapped = mapProfileOg(profile, facts, { adult });
+    const mapped = mapProfileOg(profile, facts, { adult, interfaceLanguage });
     // A sub-tab repeats the profile, so only the root is indexed. A federated
     // profile's root is indexed like a local one, self-canonical, unless its
     // origin keeps it out of search engines (`originAllowsIndexing`, inside

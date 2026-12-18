@@ -20,11 +20,12 @@ import type { HydratedPost } from '@mention/shared-types';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
 import {
   HOME_PAGE_VARIANTS,
-  interfaceLanguageOf,
   homePageVariant,
   isMentionOrigin,
   schemaOrgProfileType,
   siteStructuredData,
+  interfaceLanguageOf,
+  INTERFACE_LANGUAGES,
 } from '@mention/shared-types/seo';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { isAbsoluteHttpUrl, resolveMediaRef } from '../../utils/mediaResolver';
@@ -651,10 +652,57 @@ export function interactionCounter(action: InteractionAction, count: number | nu
  * totals therefore come from the origin ({@link ProfileSeoFacts.remote}), and
  * are left out — not zeroed — when the origin did not report them.
  */
+/**
+ * Title templates per interface language: the exact order and punctuation the
+ * request mandates, keyed by language so a missing entry fails typecheck.
+ * Placeholders: `{name}` = display-name or @handle, `{brand}` = deployment
+ * brand (always "Mention" on the public site).
+ */
+interface ProfileTitleTemplate {
+  withName: string;
+}
+
+const PROFILE_TITLE_TEMPLATES: Readonly<
+  Record<(typeof INTERFACE_LANGUAGES)[number], ProfileTitleTemplate>
+> = {
+  ar: { withName: `{name} على ${'{brand}'}` },
+  bn: { withName: `${'{brand}'}-এ {name}` },
+  ca: { withName: `{name} a ${'{brand}'}` },
+  de: { withName: `{name} auf ${'{brand}'}` },
+  en: { withName: `{name} on ${'{brand}'}` },
+  es: { withName: `{name} en ${'{brand}'}` },
+  fr: { withName: `{name} sur ${'{brand}'}` },
+  hi: { withName: `${'{brand}'} पर {name}` },
+  id: { withName: `{name} di ${'{brand}'}` },
+  it: { withName: `{name} su ${'{brand}'}` },
+  ja: { withName: `{name} - ${'{brand}'}` },
+  pt: { withName: `{name} no ${'{brand}'}` },
+  ru: { withName: `{name} в ${'{brand}'}` },
+  tr: { withName: `{name} - ${'{brand}'}` },
+  zh: { withName: `{name} - ${'{brand}'}` },
+};
+
+/**
+ * Build the localized profile page title from the name part (`<N>` = display
+ * name or `@username`), brand, and the resolved interface language.  Unknown or
+ * absent languages fall back to the original English title.
+ */
+export function localizedProfileTitle(
+  name: string,
+  brand: string,
+  rawLanguage: string | undefined,
+): string {
+  const lang = interfaceLanguageOf(rawLanguage);
+  const template = lang ? PROFILE_TITLE_TEMPLATES[lang] : undefined;
+  // Fallback to English template for unknown languages.
+  const t = template ?? PROFILE_TITLE_TEMPLATES.en;
+  return t.withName.replace('{name}', name).replace('{brand}', brand);
+}
+
 export function mapProfileOg(
   data: OxyProfileData | null | undefined,
   facts: ProfileSeoFacts = {},
-  options: { adult?: boolean } = {},
+  options: { adult?: boolean; interfaceLanguage?: string } = {},
 ): OgData | null {
   if (!data?.username) return null;
 
@@ -664,11 +712,14 @@ export function mapProfileOg(
   const url = `${WEB_ORIGIN}${canonicalProfilePath(data)}`;
   const name = displayName || `@${username}`;
   const brand = config.deployment?.branding.name ?? 'Mention';
-  const title = displayName
-    ? `${displayName} (@${username}) on ${brand}`
-    : `@${username} on ${brand}`;
+  // <N> for the title: display name with handle, or bare handle.
+  const titleNamePart = displayName ? `${displayName} (@${username})` : `@${username}`;
+
+  // Localized title — <title>, og:title and twitter:title only.
+  const title = localizedProfileTitle(titleNamePart, brand, options.interfaceLanguage);
+
   // An adult account (`indexability.ts`): who it is and where, nothing it wrote
-  // or uploaded.
+  // or uploaded.  Description stays English.
   if (options.adult) {
     return {
       title,
@@ -682,6 +733,7 @@ export function mapProfileOg(
   const bio = (data.bio || data.description || '').trim();
   // A profile with no bio still gets a real description: an empty one leaves
   // the search snippet to whatever the crawler scrapes from the app chrome.
+  // Description stays English — only the title is localized.
   const description =
     bio ||
     (displayName
