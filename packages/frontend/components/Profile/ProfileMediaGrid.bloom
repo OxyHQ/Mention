@@ -1,0 +1,422 @@
+// Keep the grid and its video cards in the tabs that draw them. The profile feed only needs the media data.
+
+import Media
+import MediaParts
+
+/// The grid's gap as a token, for a stack's spacing: a hairline between cells is the grid's geometry, not a step of the scale.
+private let profileGridTokens = defineTokens({ space: { gap: 1 } })
+
+/// A video's foot (`VideoPosterCell`'s metadata row): the play mark with the play count, the length at the other end, in
+/// white with a shadow over whatever the poster is. The media grid's cells and a profile's video cards draw it alike.
+public struct VideoPosterFoot: View, Equatable {
+  var views: Double? = none
+  var durationSec: Double? = none
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .xs) {
+      HStack(alignment: .center, spacing: "2xs") {
+        Icon(.playFill).size(.xs).foregroundStyle(.white)
+        if let count = views {
+          if count > 0 {
+            Text(count.compact(rounding: .towardZero, locale: "en"))
+            .font(.xs)
+            .leading("16px")
+            .weight(.semibold)
+            .foregroundStyle(.white)
+            .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+          }
+        }
+      }
+      .grow()
+      if let length = durationSec {
+        if length > 0 {
+          Text(Duration(seconds: length).clockText)
+          .font(.xs)
+          .leading("16px")
+          .weight(.semibold)
+          .foregroundStyle(.white)
+          .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+        }
+      }
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .xs)
+    .padding(.bottom, .xs)
+  }
+}
+
+/// One cell (`MediaGrid`'s `renderCell`): the picture, or the video's poster (`VideoPosterCell` with its scrim: darkened, the
+/// play count and the length along its foot), the covered tile for a warned post, and the stack chip at the top corner on a
+/// post of several. A picture that does not load leaves the muted square; a poster that does not, the film mark. A press
+/// opens the post, a video's where its shape says (`videoAddress`), a GIF-like video's the post. Its row gives it a third.
+public struct ProfileMediaTile: View, Equatable {
+  let cell: ProfileMediaCell
+  let onOpen: (String) -> Void
+  var onPlace: (String) -> Void = { _ in }
+  @State private var failed = false
+
+  var body: some View {
+    Card {
+      ZStack {
+        if cell.concealed {
+          Icon(.eyeOff).size(.xl).foregroundStyle(.muted)
+        } else if let uri = cell.uri, !failed {
+          Image(uri)
+          .contentFit(.cover)
+          .onError { _ in failed = true }
+          .frame(width: .full, height: .full)
+        } else if cell.isVideo {
+          Icon(.film).size(.xl).foregroundStyle(.muted)
+        }
+        if cell.isVideo {
+          ZStack { VideoPosterFoot(views: cell.views, durationSec: cell.durationSec) }
+          .alignment(.bottom)
+          .frame(width: .full, height: .full)
+          .background("black/20")
+        }
+        if cell.isCarousel {
+          ZStack {
+            Icon(.stack)
+            .size(.xs)
+            .foregroundStyle(.white)
+            .padding(.all, "2xs")
+            .background("black/half")
+            .corner(.xs)
+          }
+          .alignment(.topTrailing)
+          .frame(width: .full, height: .full)
+          .padding(.all, .xs)
+        }
+      }
+      .frame(width: .full)
+      .aspectRatio(1.0)
+      .background(.mutedFill)
+      .clipped()
+    }
+    .style(.plain)
+    .frame(width: .full)
+    .onPress {
+      if let address = cell.videoAddress { onPlace(address) } else { onOpen(cell.postId) }
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.cell == b.cell }
+}
+
+/// A row of the grid (`ProfileGridList`, `defaultProfileGridLayout`): three equal square cells, 1 apart, and 1 under the row;
+/// a short last row keeps its cells a third wide, its empty cells drawn as nothing.
+public struct ProfileMediaRow: View, Equatable {
+  let cells: [ProfileMediaCell]
+  let onOpen: (String) -> Void
+  var onPlace: (String) -> Void = { _ in }
+
+  var body: some View {
+    HStack(alignment: .top, spacing: profileGridTokens.space.gap) {
+      // Equal shares (`.flex("1")`: no basis of its own, Compose's weight): a picture's own width never widens its cell.
+      for cell in cells {
+        ProfileMediaTile(cell: cell, onOpen: onOpen, onPlace: onPlace)
+        .flex("1")
+        .id("\(cell.postId):\(cell.index)")
+      }
+      if cells.count < PROFILE_GRID_COLUMNS {
+        for i in cells.count..<PROFILE_GRID_COLUMNS {
+          VStack(spacing: .none) {}.flex("1").id("empty:\(i)")
+        }
+      }
+    }
+    .padding(.bottom, PROFILE_GRID_GAP)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.cells == b.cells }
+}
+
+/// What a video's poster carries at its foot: its length on a dark tab at the corner (Watch's cards, the suggestions), the play
+/// count and the length along it (a profile's), or nothing (`bare`: a clip's).
+public enum VideoThumbnailFoot: Equatable {
+  case length
+  case stats
+  case bare
+}
+
+/// How round a poster's corners are: a row's small one (`sm`), a profile's or a panel's (`md`), a card's (`lg`).
+public enum VideoThumbnailRound: Equatable {
+  case small
+  case medium
+  case large
+}
+
+/// A video's poster, as every card draws it (Watch's grid and shelves, a profile's tabs, the suggestions and a
+/// playlist): the picture in the video's box (16:9, a clip's 9:16), the eye for a warned post, the film mark with no picture; its
+/// foot (`VideoThumbnailFoot`); how far the reader got along its very foot (BloomUI's `ResumeBar`, YouTube's red line, read
+/// through `WatchProgress`); and "Processing…" over a video just uploaded. The caller gives it its width.
+public struct VideoThumbnail: View, Equatable {
+  let video: ProfileVideoEntry
+  var tall: Bool = false
+  var foot: VideoThumbnailFoot = .length
+  var round: VideoThumbnailRound = .large
+  var placeholder: Glyph = .video
+  /// Its shape, width over height, where a screen cuts the poster to its own (a TV's clip, 2:3); none: 9:16 tall, else 16:9.
+  var ratio: Double? = none
+
+  var body: some View {
+    let shape = ratio ?? (tall ? 9.0 / 16.0 : 16.0 / 9.0)
+    ZStack {
+      if video.concealed {
+        ZStack { Icon(.eyeOff).size(foot == .stats ? .lg : .md).foregroundStyle(.muted) }
+        .frame(width: .full, height: .full)
+      } else if let uri = video.posterUri {
+        // The picture takes the box's shape itself: a poster taller than the box never stretches it.
+        Image(uri)
+        .contentFit(.cover)
+        .frame(width: .full)
+        .aspectRatio(shape)
+      } else {
+        ZStack { Icon(placeholder).size(foot == .stats ? .lg : .md).foregroundStyle(.muted) }
+        .frame(width: .full, height: .full)
+      }
+      if foot == .stats {
+        ZStack { VideoPosterFoot(views: video.views, durationSec: video.durationSec) }
+        .alignment(.bottom)
+        .frame(width: .full, height: .full)
+      } else if foot == .length, let length = video.durationSec {
+        // The length on its dark tab at the bottom corner (BloomUI's `DurationBadge`), clear of the red line under it.
+        ZStack { DurationBadge(seconds: length) }
+        .alignment(.bottomTrailing)
+        .frame(width: .full, height: .full)
+        .padding(.all, .xs)
+      }
+      if let length = video.durationSec, let watched = WatchProgress.shared.resumeSeconds(video.postId, mediaIndex: video.index, hydrated: video.resume) {
+        // How far the reader got (YouTube's red line), along the poster's foot.
+        ZStack { ResumeBar(position: watched, duration: length) }
+        .alignment(.bottom)
+        .frame(width: .full, height: .full)
+      }
+      if video.processing {
+        // Just uploaded: "Processing…" on a dimmed poster until the adaptive stream is ready.
+        ZStack {
+          Text(String(localized: "videoUpload.processing", defaultValue: "Processing…"))
+          .font(.xs)
+          .weight(.semibold)
+          .foregroundStyle(.white)
+          .padding(.horizontal, .sm)
+          .padding(.vertical, "2xs")
+          .background("black/80")
+          .corner(.full)
+        }
+        .alignment(.center)
+        .frame(width: .full, height: .full)
+        .background("black/40")
+        .testID("video-card-processing")
+      }
+    }
+    // `aspect-video w-full` (a clip's `aspect-[9/16]`): the height is the width's, whatever the poster's own shape.
+    .frame(width: .full)
+    .aspectRatio(shape)
+    .background(.mutedFill)
+    .corner(round == .small ? .sm : round == .medium ? .md : .lg)
+    .clipped()
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.video == b.video && a.tall == b.tall && a.foot == b.foot && a.round == b.round && a.ratio == b.ratio
+  }
+}
+
+/// A video's card. A profile's (`ProfileVideoCard`): the 16:9 poster with the play mark, the views and the length along its
+/// foot, then the title on up to two lines and "views · when". Watch's (`VideoPreviewCard`): the poster with the length at its
+/// corner, then the avatar beside the title, the author and "views · when"; a clip is 9:16 with the title and views alone. A
+/// press opens it.
+public struct ProfileVideoCard: View, Equatable {
+  let video: ProfileVideoEntry
+  let onPlace: (String) -> Void
+  var kind: VideoCardKind = .profile
+
+  /// The title: Watch's falls back to the author before "Video" (`videoCardText`).
+  func title() -> String {
+    let fallback = String(localized: "videos.reel", defaultValue: "Video")
+    if kind == .profile { return video.title ?? fallback }
+    return video.title ?? video.author ?? fallback
+  }
+
+  /// What a screen reader says: Watch's card names the author too, when it is not the title.
+  func accessibleLabel(_ heading: String) -> String {
+    if kind != .profile, let author = video.author, author != heading {
+      return "\(heading), \(author)"
+    }
+    return heading
+  }
+
+  func poster() -> View {
+    VideoThumbnail(
+      video: video,
+      tall: kind == .clip,
+      foot: kind == .profile ? .stats : kind == .watch ? .length : .bare,
+      round: kind == .profile ? .medium : .large,
+      placeholder: kind == .profile ? .film : .video,
+    )
+  }
+
+  var body: some View {
+    let heading = title()
+    let meta = profileVideoMeta(video, withDate: kind != .clip)
+    // Watch's and a clip's card (`VideoPreviewCard`): the poster, then the text 10 under it (`gap-2.5`); a profile's, 8.
+    let gap: Space = kind == .profile ? .sm : "10"
+    VStack(alignment: .leading, spacing: gap) {
+      poster()
+      if kind == .profile {
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(heading)
+          .font("14")
+          .weight(.semibold)
+          .leading("20px")
+          .foregroundStyle(.foreground)
+          .lineLimit(2)
+          if !meta.isEmpty {
+            Text(meta).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+          }
+        }
+        .padding(.horizontal, .xs)
+      } else {
+        HStack(alignment: .top, spacing: .sm) {
+          if kind == .watch { Avatar(video.avatar ?? "", { name: video.author ?? "" }).size(.md) }
+          VStack(alignment: .leading, spacing: .xs) {
+            // `text-base` (16 on 24) on Watch, `text-sm` (14 on 20) on a clip; the author `text-sm`, the line under it `text-xs` (12 on 16).
+            Text(heading)
+            .font(kind == .watch ? "16" : "14")
+            .leading(kind == .watch ? "24px" : "20px")
+            .weight(.semibold)
+            .foregroundStyle(.foreground)
+            .lineLimit(2)
+            if kind == .watch, let author = video.author, author != heading {
+              Text(author).font("14").leading("20px").foregroundStyle(.muted).lineLimit(1)
+            }
+            if !meta.isEmpty {
+              Text(meta).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+            }
+          }
+          .grow()
+        }
+        .padding(.horizontal, "2xs")
+      }
+    }
+    // A card keeps no room round itself: the row or the shelf that holds it spaces it, on the page's inset.
+    .padding(.bottom, kind == .profile ? .sm : .none)
+    .onPress { onPlace(profileVideoPath(video)) }
+    .role(.link)
+    .label(accessibleLabel(heading))
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.video == b.video && a.kind == b.kind }
+}
+
+/// A row of video cards: `columns` of them, `md` apart, on the page's inset (`md`), the rows `md` apart. A short last row keeps its cards'
+/// width.
+public struct ProfileVideoRow: View, Equatable {
+  let videos: [ProfileVideoEntry]
+  let onPlace: (String) -> Void
+  var columns: Int = PROFILE_VIDEO_COLUMNS
+  var kind: VideoCardKind = .profile
+  /// A row alone (Watch's first row above the clips): no room under it, the rows' gap being between rows.
+  var alone: Bool = false
+
+  var body: some View {
+    HStack(alignment: .top, spacing: .md) {
+      for video in videos {
+        // `min-w-0 flex-1`: every card the same width, whatever its words.
+        ProfileVideoCard(video: video, onPlace: onPlace, kind: kind).flex("1").id(video.postId)
+      }
+      if videos.count < columns {
+        for i in videos.count..<columns { VStack(spacing: .none) {}.flex("1").id("pad:\(i)") }
+      }
+    }
+    .padding(.horizontal, .md)
+    .padding(.bottom, alone ? .none : .md)
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.videos == b.videos && a.columns == b.columns && a.kind == b.kind && a.alone == b.alone
+  }
+}
+
+/// A video card's skeleton bars: the title's and the line's heights (`VideoPreviewSkeleton`).
+public let VIDEO_SKELETON_TITLE = 16.0
+public let VIDEO_SKELETON_META = 12.0
+
+/// A video card while it is read (`VideoPreviewSkeleton`): the poster in the card's shape (16:9, a clip's 9:16), then the
+/// title's and the line's bars. Watch's grid and shelf and a profile's Watch and Clips tabs draw it in their rows' place.
+public struct VideoCardSkeleton: View {
+  var kind: VideoCardKind = .watch
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Skeleton("box")
+      .frame(width: .full)
+      .aspectRatio(kind == .clip ? 9.0 / 16.0 : 16.0 / 9.0)
+      .corner(kind == .profile ? .md : .lg)
+      Skeleton("box").frame(width: "4/5", height: VIDEO_SKELETON_TITLE)
+      Skeleton("box").frame(width: "1/2", height: VIDEO_SKELETON_META)
+    }
+
+  }
+}
+
+/// A grid tab's first page while it is read, in its rows' own measures so nothing moves when they land: Media's square
+/// cells (`MediaGridSkeleton`: six, three to a row, 1 apart as `ProfileMediaRow`'s), Watch's cards (two rows of two, as
+/// `ProfileVideoRow`'s) and Clips' (two rows of three).
+public struct ProfileGridSkeleton: View {
+  let tab: String
+
+  var body: some View {
+    SkeletonGroup {
+      if tab == "media" {
+        VStack(spacing: .none) {
+          for row in 0..<2 {
+            HStack(alignment: .top, spacing: profileGridTokens.space.gap) {
+              for cell in 0..<PROFILE_GRID_COLUMNS {
+                Skeleton("box").frame(width: .full).aspectRatio(1.0).corner(.none).flex("1").id(cell)
+              }
+            }
+            .padding(.bottom, PROFILE_GRID_GAP)
+            .id(row)
+          }
+        }
+      } else {
+        VStack(spacing: .none) {
+          for row in 0..<2 {
+            HStack(alignment: .top, spacing: tab == "clips" ? "2xs" : .md) {
+              for card in 0..<(tab == "clips" ? PROFILE_CLIP_COLUMNS : PROFILE_VIDEO_COLUMNS) {
+                VideoCardSkeleton(kind: tab == "clips" ? .clip : .profile).flex("1").id(card)
+              }
+            }
+            .padding(.horizontal, .md)
+            .padding(.bottom, tab == "clips" ? .xs : .md)
+            .id(row)
+          }
+        }
+        .padding(.top, .md)
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// Playlist cards while they are read, in their rows' own measures: `rows` rows of `columns` covers and their two lines.
+public struct PlaylistGridSkeleton: View {
+  var columns: Int = 2
+  var rows: Int = 1
+
+  var body: some View {
+    SkeletonGroup {
+      VStack(spacing: .xs) {
+        for row in 0..<rows {
+          HStack(alignment: .top, spacing: "2xs") {
+            for card in 0..<columns { VideoCardSkeleton(kind: .watch).flex("1").id(card) }
+          }
+          .padding(.horizontal, .md)
+          .id(row)
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+}
