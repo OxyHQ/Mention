@@ -95,6 +95,7 @@ vi.mock('../../db/posts/postRepository', () => ({
 }));
 
 vi.mock('../../db/federation/actorRepository', () => ({
+  findFederatedVisibilityOptOuts: async () => new Map(),
   findActorsByOxyUserIds: async () => [],
   findActorsByUris: async () => [],
 }));

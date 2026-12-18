@@ -101,7 +101,7 @@ import { PostType } from '@mention/shared-types';
 import { config } from '../../config';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { bookmarks, likes } from '../../db/schema/engagement';
-import { userSettings } from '../../db/schema/userProfile';
+import { userSettings, federatedActors } from '../../db/schema';
 import { clearPostScope, postScope, seedPost, seedPosts } from '../helpers/postFixtures';
 import { PostHydrationService } from '../../services/posts/PostHydrationService';
 import { metrics } from '../../utils/metrics';
@@ -339,6 +339,74 @@ describe('the statement budget for one cold hydration', () => {
 });
 
 describe('the statement budget for an anonymous feed cache hit', () => {
+  it('checks private authors reached through quotes before building and reusing a public page', async () => {
+    await getDb()
+      .insert(userSettings)
+      .values({ oxyUserId: VIEWER_ID, privacyProfileVisibility: 'private' });
+    const original = await seedPost(scope, { oxyUserId: VIEWER_ID });
+    const quote = await seedPost(scope, {
+      oxyUserId: AUTHOR_ID,
+      type: PostType.QUOTE,
+      quoteOf: original.id,
+    });
+    metrics.reset();
+    const built = await captureHydrationRevisions(() =>
+      new PostHydrationService().hydratePosts([quote], {
+        safetyRequester: { accessToken: null },
+        maxDepth: 0,
+      }),
+    );
+    expect(built.result).toHaveLength(1);
+    expect(built.result[0].quotedPost).toBeFalsy();
+    expect(built.result[0].originalPost).toBeFalsy();
+    expect(built.result[0].quotedPostUnavailable).toBe(true);
+    const statements = await statementsByTable();
+    expect(statements.get('user_settings')).toBe(1);
+    expect(statements.get('federated_actors')).toBe(1);
+    const page = { items: built.result, totalCount: 1, hasMore: false };
+    expect(await revalidateAnonymousFeed({ ...built, page })).toBe(page);
+  });
+
+  it('honors a new origin sign-in requirement on an already cached quote and its replacement', async () => {
+    const original = await seedPost(scope, { oxyUserId: VIEWER_ID });
+    const quote = await seedPost(scope, {
+      oxyUserId: AUTHOR_ID,
+      type: PostType.QUOTE,
+      quoteOf: original.id,
+    });
+    const load = () =>
+      new PostHydrationService().hydratePosts([quote], {
+        safetyRequester: { accessToken: null },
+        maxDepth: 0,
+      });
+    const built = await captureHydrationRevisions(load);
+    expect(built.result[0].quotedPost?.id).toBe(original.id);
+    const page = { items: built.result, totalCount: 1, hasMore: false };
+    const domain = scope.name + '.remote.example';
+    const uri = 'https://' + domain + '/users/hidden';
+    await getDb()
+      .insert(federatedActors)
+      .values({
+        uri,
+        username: 'hidden',
+        domain,
+        acct: 'hidden@' + domain,
+        networkAcct: 'hidden@' + domain,
+        oxyUserId: VIEWER_ID,
+        requiresSignIn: true,
+        lastFetchedAt: new Date(),
+      });
+    try {
+      const current = await revalidateAnonymousFeed({ ...built, page });
+      expect(current.items).toHaveLength(1);
+      expect(current.items[0].quotedPostUnavailable).toBe(true);
+      expect(current.items[0].originalPost).toBeFalsy();
+      expect((await load())[0].quotedPostUnavailable).toBe(true);
+    } finally {
+      await getDb().delete(federatedActors).where(eq(federatedActors.uri, uri));
+    }
+  });
+
   it('re-authorizes an unchanged page from current records without hydrating it again', async () => {
     /**
      * A hit loads the current records of the page's graph (posts, and its ten

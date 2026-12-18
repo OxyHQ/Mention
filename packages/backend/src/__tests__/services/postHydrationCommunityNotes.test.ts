@@ -78,6 +78,7 @@ vi.mock('../../services/accounts/userSummaryCache', () => ({
 
 import { randomUUID } from 'node:crypto';
 
+import '../helpers/mockPublicAuthors';
 import { PostHydrationService } from '../../services/posts/PostHydrationService';
 
 const note = {

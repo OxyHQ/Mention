@@ -81,6 +81,7 @@ vi.mock('../../services/accounts/userSummaryCache', () => ({
   }),
 }));
 
+import '../helpers/mockPublicAuthors';
 import { PostHydrationService } from '../../services/posts/PostHydrationService';
 
 function scheduledRow() {

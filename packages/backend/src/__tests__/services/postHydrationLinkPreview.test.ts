@@ -94,6 +94,7 @@ vi.mock('../../services/accounts/userSummaryCache', () => ({
   }),
 }));
 
+import '../helpers/mockPublicAuthors';
 import { PostHydrationService } from '../../services/posts/PostHydrationService';
 import { FEDERATION_DOMAIN } from '../../connectors/activitypub/constants';
 
