@@ -346,6 +346,7 @@ export async function buildClarityDocumentMap(
 
   const resolved = await resolveClarityDocuments([...uniqueUrls], {
     visible: surface !== 'background',
+    feedRead: surface === 'feed',
   });
 
   // The card a federated post ARRIVED with (FEP-8967) stands in for a link

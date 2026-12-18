@@ -11,8 +11,8 @@
  * The single query reads posts in composite order. The banded query reads
  * post_engagement_ranks, which carries language and reply predicates beside
  * the rank. Popular and popularMedia switched in #2119 after a production
- * comparison. Localized Trending tries it only after observing a slow, full
- * positive page. The extra join can cost more for common languages.
+ * comparison. A bounded localized Trending read uses the recent-roots index
+ * immediately. Wider scans still learn whether the extra join pays for itself.
  *
  * The order is `(rank desc, created_at desc, id desc)` (or `(rank desc, id
  * desc)` for `topReplies`), a total order because `id` is unique. Split the
@@ -448,7 +448,18 @@ async function selectBanded(
     // without the side table).
     // First pages only: a later page of a well-populated scan can find the
     // positive run nearly spent, and that says nothing about its first page.
-    const costKey = scan.after || selection !== 'post' ? undefined : scan.costKey;
+    // The three-day localized pool has a covering date-first index. The
+    // old probe read whole posts until it filled the limit, often timing out
+    // before it could learn that the rank table was cheaper.
+    const recentTrending =
+      scan.lane === 'trending' &&
+      scan.oneSnapshot &&
+      scan.db &&
+      scan.isReply === false &&
+      scan.languages?.length &&
+      scan.tiebreak === 'createdAt' &&
+      shortRankWindow(scan.window);
+    const costKey = scan.after || selection !== 'post' || recentTrending ? undefined : scan.costKey;
     const known = costKey ? positiveRunFills.get(costKey) : undefined;
     const adaptive = scan.lane === 'trending';
     if (costKey && (!known || known.until <= Date.now())) {
@@ -467,7 +478,7 @@ async function selectBanded(
     const start = performance.now();
     const localized =
       selection === 'post' &&
-      scan.lane === 'popular' &&
+      (scan.lane === 'popular' || recentTrending) &&
       scan.languages &&
       !scan.after &&
       scan.tiebreak === 'createdAt';
@@ -609,7 +620,6 @@ function sideCallerPredicate(scan: EngagementRankScan): SQL {
  */
 function localizedPositiveRun(scan: EngagementRankScan) {
   const ranks = postEngagementRanks;
-  const db = scan.db ?? getDb();
   // Sort just the index keys for a short window. DESC (nulls first)
   // lets Postgres choose the recent-roots range instead of walking the
   // all-time rank index. All three keys are non-null. Keep the rank-first
@@ -617,6 +627,30 @@ function localizedPositiveRun(scan: EngagementRankScan) {
   const order = shortRankWindow(scan.window)
     ? [desc(ranks.engagementRank), desc(ranks.createdAt), desc(ranks.postId)]
     : rankOrder();
+  return orderedPositiveRoots(scan, order);
+}
+
+/**
+ * Trending also mixes in recent posts with engagement. The same index
+ * already excludes zero-score rows and carries the languages and date.
+ * Chronological ties are broken by post id, never engagement.
+ */
+export function selectRecentEngagedRoots(
+  scan: Pick<EngagementRankScan, 'where' | 'limit'> & {
+    window: { since: Date; until: Date };
+    languages: readonly string[];
+  },
+) {
+  const ranks = postEngagementRanks;
+  return orderedPositiveRoots(
+    { ...scan, lane: 'trending', isReply: false, tiebreak: 'createdAt' },
+    [sql`${ranks.createdAt} desc nulls last`, sql`${ranks.postId} desc nulls last`],
+  );
+}
+
+function orderedPositiveRoots(scan: EngagementRankScan, order: SQL[]) {
+  const ranks = postEngagementRanks;
+  const db = scan.db ?? getDb();
   const ordered = db
     .select({
       postId: ranks.postId,
@@ -674,7 +708,10 @@ function recentKeys(scan: EngagementRankScan, band: 'all' | 'nonPositive') {
         ...windowSql(posts.createdAt, scan.window),
       ),
     );
-  const filterFirst = scan.lane === 'popular' && scan.languages && shortRankWindow(scan.window);
+  const filterFirst =
+    (scan.lane === 'popular' || band === 'nonPositive') &&
+    scan.languages &&
+    shortRankWindow(scan.window);
   // OFFSET 0 prevents flattening. Drizzle omits a numeric zero.
   return (filterFirst ? keys.offset(sql`0` as unknown as number) : keys).as('matching');
 }

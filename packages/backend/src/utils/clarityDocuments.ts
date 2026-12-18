@@ -256,6 +256,8 @@ const resolving = new Map<string, Promise<CardResult>>();
 const visibleReads = new Map<string, Promise<CardResult>>();
 
 interface CardOptions {
+  /** Limit this feed reader's wait for uncached metadata, not the shared request. */
+  feedRead?: boolean;
   waitMs?: number;
   visible?: boolean;
 }
@@ -412,19 +414,33 @@ export async function resolveClarityDocuments(
       }
     });
   }
-  await Promise.all(
-    [...reads].map(async ([url, read]) => {
-      const result = await read;
-      if (result === 'pending') {
-        pending.add(url);
-        const title = cached.get(url);
-        if (options.visible && title && title !== 'absent' && title.status === 'discovered')
-          documents.set(url, title);
-      } else if (result) {
-        documents.set(url, result);
-        if (IN_PROGRESS_STATUSES.has(result.status)) pending.add(url);
-      }
-    }),
-  );
+  // A slow origin must not hold up an entire feed. Give all batches one
+  // shared budget. The in-flight reads still populate the cache and a card
+  // refresh can join them. Composer and follow-up reads keep their deadlines.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline =
+    options.feedRead && reads.size > 0
+      ? new Promise<'pending'>((done) => {
+          timer = setTimeout(() => done('pending'), 200);
+        })
+      : undefined;
+  try {
+    await Promise.all(
+      [...reads].map(async ([url, read]) => {
+        const result = await (deadline ? Promise.race([read, deadline]) : read);
+        if (result === 'pending') {
+          pending.add(url);
+          const title = cached.get(url);
+          if (options.visible && title && title !== 'absent' && title.status === 'discovered')
+            documents.set(url, title);
+        } else if (result) {
+          documents.set(url, result);
+          if (IN_PROGRESS_STATUSES.has(result.status)) pending.add(url);
+        }
+      }),
+    );
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   return { documents, pending };
 }
