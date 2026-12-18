@@ -347,9 +347,16 @@ async function filmSource(
   const size = squarePixelSize(facts);
   const hasAudioTag =
     !film.audioTracks && audioLanguage
-      ? await remuxAudioLanguage(original, `${film.slug}-remux.webm`, audioLanguage, dir)
+      ? await remuxAudioLanguage(
+          original,
+          mime === 'video/mp4' ? 'mp4' : 'webm',
+          audioLanguage,
+          dir,
+        )
       : false;
-  const source = hasAudioTag ? join(dir, `${film.slug}-remux.webm`) : original;
+  const source = hasAudioTag
+    ? join(dir, `${film.slug}-remux.${mime === 'video/mp4' ? 'mp4' : 'webm'}`)
+    : original;
   if (!size && !film.audioTracks && !film.hdr && !hasAudioTag) return { path: source, mime, facts };
   await encodeForStreaming(source, encoded, {
     size: size ?? undefined,
@@ -375,19 +382,26 @@ async function filmSource(
 
 /**
  * Remux losslessly to set the audio stream's language tag; verified with ffprobe.
- * Keeps the WebM container (verified: language tag survives in WebM, audio+video bitstream
- * MD5 unchanged). The tag value is the ISO 639-2 code (e.g. `spa` for `es`).
+ * Keeps the same container as the input (WebM → WebM, MP4 → MP4). The tag value
+ * is the ISO 639-2 code (e.g. `spa` for `es`, `cat` for `ca`).
  * Returns true when the tag was set (and `remuxed` is the result).
  */
 async function remuxAudioLanguage(
   input: string,
-  remuxed: string,
+  ext: 'webm' | 'mp4',
   language: string,
   dir: string,
 ): Promise<boolean> {
-  const remuxedPath = join(dir, remuxed);
-  // Convert BCP 47 to ISO 639-2 (e.g. `es` → `spa`).
+  const remuxedPath = join(
+    dir,
+    `${input
+      .split('/')
+      .pop()!
+      .replace(/\.\w+$/, '')}-remux.${ext}`,
+  );
+  // Convert BCP 47 to ISO 639-2 (e.g. `es` → `spa`, `ca` → `cat`).
   const iso = iso6392(language);
+  // For MP4 we add `-movflags +faststart` so the file can be streamed before fully downloaded.
   await run('ffmpeg', [
     '-nostdin',
     '-loglevel',
@@ -398,6 +412,7 @@ async function remuxAudioLanguage(
     '0',
     '-c',
     'copy',
+    ...(ext === 'mp4' ? ['-movflags', '+faststart'] : []),
     '-metadata:s:a:0',
     `language=${iso}`,
     '-y',
