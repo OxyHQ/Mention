@@ -127,6 +127,7 @@ async function whyStale(
 
 function provisionalCard(doc: NonNullable<HydratedPostSummary['documents']>[number]): boolean {
   return (
+    doc.id?.startsWith('remote-card:') === true ||
     doc.status === 'discovered' ||
     (doc.status === 'failed' &&
       doc.id?.startsWith('url:') === true &&
@@ -141,8 +142,8 @@ async function refreshPendingCards(rendered: HydratedPostSummary[]): Promise<voi
   const pending = new Map<HydratedPostSummary, string[]>();
   const missing = new Set<string>();
   for (const post of rendered) {
-    // A cached feed may outlive Clarity's refusal cooldown. Check just
-    // provisional titles, leaving real and publisher-supplied cards alone.
+    // A cached feed may outlive Clarity's refusal cooldown or the crawl
+    // that a post's own federated preview filled in for.
     if (!post.documentsPending && !post.documents?.some(provisionalCard)) continue;
     const quoted = (post as HydratedPost).quotedPostUrls;
     const urls = postPreviewableUrls(
@@ -165,7 +166,19 @@ async function refreshPendingCards(rendered: HydratedPostSummary[]): Promise<voi
     for (const url of urls) {
       const current = cards.get(url);
       const hit = hits.get(url);
-      if (current && !provisionalCard(current)) documents.push(current);
+      // Never discard a post-specific preview for a guess, a missing
+      // image or a cache miss. This upgrade never schedules another crawl.
+      if (current?.id?.startsWith('remote-card:')) {
+        if (
+          hit &&
+          hit !== 'absent' &&
+          hit.status === 'indexed' &&
+          hit.title &&
+          (!current.description || hit.description || hit.imageUrl)
+        ) {
+          documents.push({ ...hit, requestedUrl: url });
+        } else documents.push(current);
+      } else if (current && !provisionalCard(current)) documents.push(current);
       else if (!hit) {
         if (current) documents.push(current);
         complete = false;

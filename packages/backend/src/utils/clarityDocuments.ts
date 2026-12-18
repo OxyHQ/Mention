@@ -201,7 +201,7 @@ function isClarityAssetUrl(value: string | undefined): value is string {
  * change within minutes, so it is served from here for that long. A confirmed
  * refusal or removal is shared for only one minute of Clarity's cooldown.
  * A URL-derived title can outlive that minute as display evidence only.
- * Never cache a pending operation, retryable error or post-specific fallback.
+ * Never cache pending work, unconfirmed failures or post-specific fallbacks.
  */
 const documentCache = createCache({ name: 'ClarityDocumentCache', ttlSeconds: 10 * 60 });
 
@@ -274,6 +274,7 @@ async function resolveBatch(
       ...(visible ? { visible: true } : {}),
       ...(waitMs !== undefined ? { waitMs } : {}),
     };
+    const started = Date.now();
     const response = await client.indexing.resolve(request);
     const fresh: [string, ClarityDocument][] = [];
     const refusals: [string, CachedCard][] = [];
@@ -284,6 +285,18 @@ async function resolveBatch(
       const card = resolution?.document && clarityHostedDocument(resolution.document);
       const document = card && hasCard(card) ? card : undefined;
       if (resolution?.status === 'failed' || resolution?.status === 'removed') {
+        // Clarity may confirm a transient failure is still in its crawl
+        // cooldown. Older servers provide no hint. Never infer one from a
+        // network error, and recheck within a minute for out-of-band updates.
+        const error = resolution.error;
+        const seconds =
+          resolution.status === 'failed' && error?.retryable && 'retryAfterSeconds' in error
+            ? error.retryAfterSeconds
+            : undefined;
+        const cooldown =
+          typeof seconds === 'number' && Number.isSafeInteger(seconds) && seconds > 0
+            ? Math.min(seconds, REFUSAL_TTL_SECONDS)
+            : 0;
         if (
           resolution.status === 'failed' &&
           document?.id.startsWith('url:') &&
@@ -296,10 +309,12 @@ async function resolveBatch(
             {
               urlTitle: document,
               refreshAt:
-                resolution.error?.retryable === false ? Date.now() + REFUSAL_TTL_SECONDS * 1000 : 0,
+                error?.retryable === false
+                  ? Date.now() + REFUSAL_TTL_SECONDS * 1000
+                  : started + cooldown * 1000,
             },
           ]);
-        } else if (resolution.error?.retryable === false) {
+        } else if (error?.retryable === false || (!document && cooldown === REFUSAL_TTL_SECONDS)) {
           refusals.push([
             documentCacheKey(url),
             resolution.status === 'removed' ? 'absent' : (document ?? 'absent'),
