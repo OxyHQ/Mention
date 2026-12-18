@@ -1361,7 +1361,7 @@ describe('FeedEngine — persistent ranked windows', () => {
   );
 
   it.each([true, false])(
-    'keeps the two-window budget when sources overlap (localized %s)',
+    'screens both allocations together only on localized Trending heads when sources overlap (localized %s)',
     async (localized) => {
       sessionMemory.enabled = true;
       const posts = Array.from({ length: 80 }, (_, n) =>
@@ -1374,9 +1374,43 @@ describe('FeedEngine — persistent ranked windows', () => {
       if (!source) throw new Error('Missing source');
       const gather = vi.spyOn(source, 'gather');
       await engine.run(def, localized ? { viewerBaseLanguages: ['ca'] } : {}, { limit: 20 });
-      expect(gather.mock.calls.map(([, , cap]) => cap)).toEqual(localized ? [25, 15] : [20, 20]);
+      expect(gather.mock.calls.map(([, , cap]) => cap)).toEqual(localized ? [40] : [20, 20]);
     },
   );
+
+  it('uses the second half for source variety and leaves older Catalan posts reachable', async () => {
+    sessionMemory.enabled = true;
+    const posts = Array.from({ length: 96 }, (_, n) =>
+      scored(n + 1, 200 - n, {
+        federation: n >= 30 ? { actorUri: 'did:plc:writer' } : undefined,
+      }),
+    );
+    registerPool('recent', posts);
+    registerPool('popular', posts);
+    const def = { ...definition(['recent', 'popular']), id: 'trending' };
+    def.execution = {
+      ...def.execution,
+      mixWindow: true,
+      recommendation: { variedForEveryone: true },
+    };
+    const source = registry.getSource('popular');
+    if (!source) throw new Error('Missing source');
+    const gather = vi.spyOn(source, 'gather');
+    const ctx = { viewerBaseLanguages: ['ca'] };
+    const first = await engine.run(def, ctx, { limit: 24 });
+    expect(gather.mock.calls.map(([, , cap]) => cap)).toEqual([48]);
+    expect(first.items).toHaveLength(24);
+    const dominant = new Set(posts.slice(0, 30).map((p) => p.id));
+    expect(first.items.filter((p) => dominant.has(p.id)).length).toBeLessThanOrEqual(15);
+    const served = [...first.items];
+    let cursor = first.nextCursor;
+    for (let i = 0; i < 6 && cursor; i++) {
+      const page = await engine.run(def, ctx, { limit: 24, cursor });
+      served.push(...page.items);
+      cursor = page.nextCursor;
+    }
+    expect(served.map((row) => row.id).sort()).toEqual(posts.map((p) => p.id).sort());
+  });
 
   it.each([true, false])(
     'keeps a Catalan page intact with a screened replacement (refusal %s)',

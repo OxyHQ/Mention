@@ -1127,11 +1127,14 @@ export class FeedEngine {
       firstPage &&
       need === limit &&
       !!ctx.viewerBaseLanguages?.length;
-    // In a narrow language both orders often return the very same roots.
-    // Move the screening reserve into the first window without increasing
-    // the two-window budget or going below the source minimum of ten.
-    const advance = localizedHead ? Math.max(0, Math.min(limit - 10, Math.ceil(limit / 4))) : 0;
-    for (let scan = 0; scan < 2 && candidates.length < target; scan += 1) {
+    // When one network dominates a language, a larger reserve from that
+    // network still cannot satisfy the diversity cap. Read both allocations
+    // together, deduplicate once and screen the union. A short render can
+    // still refill from the resulting cursors, as on subsequent pages.
+    const combined = localizedHead && limit >= 10;
+    const windows = combined ? 1 : 2;
+    const sourceLimit = exec.preScored ? pages * limit : combined ? 2 * limit : limit;
+    for (let scan = 0; scan < windows && candidates.length < target; scan += 1) {
       // After a rendering refusal we only need the replacements, not
       // another full page. Pending rows have just been reloaded and
       // screened. Check them before opening either source again.
@@ -1180,7 +1183,7 @@ export class FeedEngine {
           activeDefinition(),
           ctx,
           exec,
-          exec.preScored ? pages * limit : limit + (scan === 0 ? advance : -advance),
+          sourceLimit,
           measureOnly,
           state,
         );
@@ -1318,7 +1321,7 @@ export class FeedEngine {
         },
         take,
         !ctx.currentUserId,
-        localizedHead && variedPage && limit >= 10,
+        combined && variedPage,
       );
       reserve = varied.reserve;
       for (const reason of varied.held) recordRecommendationHeld(reason, definition.id);
