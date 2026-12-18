@@ -92,6 +92,11 @@ export interface CatalogFilmDefinition {
    */
   audioTracks?: FilmAudioTrackDefinition[];
   /**
+   * ISO 639-1 base tags of the spoken audio language(s) available for this film (its original audio
+   * languages + extra audio track languages). A zxx entry means dialogue-free.
+   */
+  spokenAudioLanguages: string[];
+  /**
    * Its title logos per language, files already in @mention's Oxy Files: the producer's own
    * (`official`, as published) or Mention's adaptation (`adapted`, only when its license allows
    * derivatives). The `original` one is its title logo; the others are shown in their language.
@@ -634,6 +639,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
         COMMONS_TEXT_LICENSE,
       ),
     ],
+    spokenAudioLanguages: ['zh', 'ms'],
   },
   {
     slug: 'singularity',
@@ -713,6 +719,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 40 },
     poster: { at: 160, centerX: 0.4 },
     trailer: { at: 125, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
   },
   {
     slug: 'dominion',
@@ -793,6 +800,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     // presents, the credits over farm footage with no narration, DOMINION, black; Pigs fades in at 252.7 s.
     intro: { startSec: 154.3, endSec: 252.7 },
     subtitles: DOMINION_TRACKS,
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'paywall',
@@ -893,6 +901,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     // Utopian Turtletop Productions' animated logo from the opening black, until it whites out at 18.4 s,
     // where the radio cold open begins (its voice from 19.1 s).
     intro: { startSec: 0, endSec: 18.4 },
+    spokenAudioLanguages: ['en'],
   },
   blender({
     slug: 'spring',
@@ -957,6 +966,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 232, centerX: 0.55 },
     poster: { at: 324, centerX: 0.62 },
     trailer: { at: 228, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
   }),
   blender({
     slug: 'coffee-run',
@@ -1014,6 +1024,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 48 },
     poster: { at: 77, centerX: 0.34 },
     trailer: { at: 36, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
   }),
   blender({
     slug: 'sprite-fright',
@@ -1094,6 +1105,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
         'bn de en es fa hu id it pt ru su',
       ),
     ],
+    spokenAudioLanguages: ['en'],
   }),
   blender({
     slug: 'charge',
@@ -1169,6 +1181,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       'Charge_-_Blender_Open_Movie-full_movie.webm',
       'az bg de el en es fi fr hi hu id is it ja nl pl ro ru sk sr ta te tr uk ur',
     ),
+    spokenAudioLanguages: ['zxx'],
   }),
   blender({
     slug: 'wing-it',
@@ -1233,6 +1246,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 90 },
     poster: { at: 80, centerX: 0.45 },
     trailer: { at: 88, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
   }),
   {
     slug: 'calafou',
@@ -1315,6 +1329,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 6 },
     poster: { at: 92, centerX: 0.25 },
     trailer: { at: 72, seconds: 15 },
+    spokenAudioLanguages: ['es'],
   },
   {
     slug: 'dreceres',
@@ -1426,6 +1441,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       // The producers' still of the bridge (640x360): small cards only.
       { key: 'bridge', fileId: '01a26f3b-5f0f-72fc-8c22-46ab1aea0595' },
     ],
+    spokenAudioLanguages: ['ca', 'es'],
   },
   {
     slug: 'the-color-of-space',
@@ -1528,6 +1544,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 1030 },
     poster: { at: 1263 },
     trailer: { at: 1018, seconds: 15 },
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'sol-levante',
@@ -1607,6 +1624,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 28 },
     poster: { at: 178 },
     trailer: { at: 74, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
   },
   {
     slug: 'lucent',
@@ -1685,6 +1703,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 128 },
     poster: { at: 4224, centerX: 0.3 },
     trailer: { at: 120, seconds: 12 },
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'agent-327',
@@ -1767,6 +1786,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     },
     backdrop: { at: 13 },
     poster: { at: 78, centerX: 0.55 },
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'cosmos-laundromat',
@@ -1857,6 +1877,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       'Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm',
       'apc cs da de en en-gb es fi fr he hu id it ja nb nl pl pt pt-br ru sk sr sv th tr zh-cn zh-hk zh-tw',
     ),
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'caminandes-llamigos',
@@ -1938,6 +1959,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 81 },
     poster: { at: 105, centerX: 0.42 },
     trailer: { at: 33, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
   },
   {
     slug: 'pepper-and-carrot-ep6',
@@ -2045,6 +2067,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 78 },
     poster: { at: 66.5, centerX: 0.38 },
     trailer: { at: 60, seconds: 15 },
+    spokenAudioLanguages: ['en', 'ru'],
   },
   {
     slug: 'escape-to-freedom',
@@ -2158,6 +2181,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 157 },
     poster: { at: 110, centerX: 0.74 },
     trailer: { at: 152, seconds: 12 },
+    spokenAudioLanguages: ['en', 'es', 'zh'],
   },
   {
     slug: 'fight-to-repair',
@@ -2239,6 +2263,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 126 },
     poster: { at: 171, centerX: 0.5 },
     trailer: { at: 66, seconds: 8 },
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'rewind',
@@ -2320,6 +2345,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 20 },
     poster: { at: 6, centerX: 0.72 },
     trailer: { at: 3, seconds: 9 },
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'the-university-of-costumed-heroes',
@@ -2401,6 +2427,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 88 },
     poster: { at: 126, centerX: 0.42 },
     trailer: { at: 40, seconds: 12 },
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'shoetool',
@@ -2482,6 +2509,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 9 },
     poster: { at: 80, centerX: 0.36 },
     trailer: { at: 0.5, seconds: 12 },
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'user-liberation',
@@ -2565,6 +2593,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 92 },
     poster: { at: 124, centerX: 0.55 },
     trailer: { at: 88.7, seconds: 12 },
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'kde-the-documentary',
@@ -2655,6 +2684,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 1915 },
     poster: { at: 1904, centerX: 0.42 },
     trailer: { at: 1903, seconds: 14 },
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'koji',
@@ -2734,6 +2764,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 165.5 },
     poster: { at: 33.2, centerX: 0.47 },
     trailer: { at: 25, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
   },
   nasa({
     slug: 'x-59-quesst',
@@ -2812,6 +2843,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 926 },
     poster: { at: 940, centerX: 0.3 },
     trailer: { at: 922, seconds: 12 },
+    spokenAudioLanguages: ['en'],
   }),
   {
     slug: 'tag-team',
@@ -2895,6 +2927,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 292 },
     poster: { at: 48, centerX: 0.78 },
     trailer: { at: 20, seconds: 14 },
+    spokenAudioLanguages: ['en'],
   },
   nasa({
     slug: 'apollo-13-home-safe',
@@ -2972,6 +3005,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 1337 },
     poster: { at: 447, centerX: 0.3 },
     trailer: { at: 1327, seconds: 12 },
+    spokenAudioLanguages: ['en'],
   }),
   {
     slug: '096-scp-short-film',
@@ -3060,6 +3094,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     poster: { at: 1200, centerX: 0.45 },
     trailer: { at: 103, seconds: 14 },
     intro: { startSec: 0, endSec: 96.24 },
+    spokenAudioLanguages: ['en'],
   },
   {
     slug: 'meridian',
@@ -3153,6 +3188,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 388 },
     poster: { at: 448 },
     trailer: { at: 196, seconds: 14 },
+    spokenAudioLanguages: ['en'],
   },
   {
     // Its title logo: the film's own opening title card (0:03.5, white lettering on black, no logo of any organisation), keyed by luminance to a transparent white ink. White ink -> logoInk 'light'.
@@ -3198,7 +3234,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
         'विकिमीडियಾ चिली समुदाय पर एक लघु वृत्तचित्र, जो विकिपीडिया के 25 साल के साथ अपनी 15वीं वर्षगांठ मन रहा है। स्वयंसेवक, संपादक और सहयोगी बताते हैं कि वे चिली और पूरे लैटिन अमेरिका से मुक्त ज्ञान को कैसे बनाते और साझा करते हैं।',
       ),
       bn(
-        'উইকিমিডিয়া চিলি সম্প্রদায় নিয়ে একটি স্বল্পদৈর্ঘ্য তথ্যচিত্র, যারা উইকিপিডিয়ার ২৫ বছরের সাথে নিজীদের ১৫ বছর পূর্তি উৎসব করছে। স্বেচ্ছাসেবক, সম্পাদক ও সহযোগীরা বলেন, চিলি ও গোটা লাতিন আমেরিকາ থেকে তাঁরা কিভাবে মুক্ত জ্ঞান গড়ে তোলেন ও ছড়িয়ে দেন।',
+        'উইকিমিডিয়া চিলি সম্প্রদায় নিয়ে একটি স্বল্পদৈর্ঘ্য তথ্যচিত্র, যারা উইকিপিডিয়ার ২৫ বছরের সঙ্গে নিজেদের ১৫ বছর পূর্তি উদ্‌যাপন করছে। স্বেচ্ছাসেবক, সম্পাদক ও সহযোগীরা বলেন, চিলি ও গোটা লাতিন আমেরিকা থেকে তাঁরা কীভাবে মুক্ত জ্ঞান গড়ে তোলেন ও ছড়িয়ে দেন।',
       ),
       ja(
         'ウィキペディアの25周年とともに設立15周年を迎えるウィキメディア・チリのコミュニティを描いた短編ドキュメンタリー。ボランティアや編集者、協力団体が、チリとラテンアメリカ各地から自由な知識を育て、分かち合ってきた歩みを語る。',
@@ -3241,6 +3277,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 52 },
     poster: { at: 90, centerX: 0.35 },
     trailer: { at: 50, seconds: 14 },
+    spokenAudioLanguages: ['es'],
   },
   {
     slug: 'atormentados',
@@ -3284,7 +3321,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
         'तीन भूखे दोस्त आधी रात को तूफ़ान के बीच फँस जाते हैं। 2D और 3D एनिमेशन को मिलाने वाली एक मैक्सिकन एनिमेटेड लघु फ़िल्म, जो हास्य और बरसाती रात के माहौल से भरी है।',
       ),
       bn(
-        'ক্ষুধার্ত তিন বন্ধু মাঝরাত্‌ে ঝড়ের মধ্‌্যে আটকা পড়ে। 2D ও 3D অ্যানিমেশনের মেলবন্ধনে তৈরি একটিক্সিকান অ্যানিমেটেড স্বল্পদৈর্ঘ্য চলচ্চিত্র, যা হাস্যরস আর বৃষ্টিবেজা রাতের আবহে ভরপুর।',
+        'ক্ষুধার্ত তিন বন্ধু মাঝরাতে ঝড়ের মধ্যে আটকা পড়ে। 2D ও 3D অ্যানিমেশনের মেলবন্ধনে তৈরি একটি মেক্সিকান অ্যানিমেটেড স্বল্পদৈর্ঘ্য চলচ্চিত্র, যা হাস্যরস আর বৃষ্টিভেজা রাতের আবহে ভরপুর।',
       ),
       ja(
         'お腹をすかせた三人の仲間が、真夜中の嵐の中で立ち往生してしまう。2Dと3Dのアニメーションを融合させたメキシコの短編アニメーションで、ユーモアと雨の夜の雰囲気にあふれている。',
@@ -3327,6 +3364,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 150 },
     poster: { at: 66, centerX: 0.5 },
     trailer: { at: 64, seconds: 14 },
+    spokenAudioLanguages: ['es'],
   },
   // ─── International batch 1 ───────────────────────────────────────────────
   {
@@ -3672,6 +3710,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 1210 },
     poster: { at: 860, centerX: 0.5 },
     trailer: { at: 26, seconds: 14 },
+    spokenAudioLanguages: ['de', 'fr', 'it'],
   },
   {
     slug: 'because-of-him',
@@ -3767,6 +3806,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 63 },
     poster: { at: 273, centerX: 0.5 },
     trailer: { at: 58, seconds: 12 },
+    spokenAudioLanguages: ['ar'],
   },
   {
     slug: 'memoires',
@@ -3855,6 +3895,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 68 },
     poster: { at: 59.5, centerX: 0.55 },
     trailer: { at: 56, seconds: 14 },
+    spokenAudioLanguages: ['zxx'],
   },
   {
     slug: 'jol',
@@ -3932,6 +3973,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 340 },
     poster: { at: 195, centerX: 0.45 },
     trailer: { at: 190, seconds: 14 },
+    spokenAudioLanguages: ['zxx'],
   },
 
   {
@@ -4023,6 +4065,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 620 },
     poster: { at: 42, centerX: 0.55 },
     trailer: { at: 35, seconds: 10 },
+    spokenAudioLanguages: ['ca', 'es'],
   },
   {
     slug: 'nuestras-maestras',
@@ -4112,6 +4155,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 835 },
     poster: { at: 42, centerX: 0.68 },
     trailer: { at: 40, seconds: 10 },
+    spokenAudioLanguages: ['es'],
   },
   {
     slug: 'pasion-oriental',
@@ -4188,6 +4232,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 8 },
     poster: { at: 654, centerX: 0.52 },
     trailer: { at: 22, seconds: 10 },
+    spokenAudioLanguages: ['es'],
   },
   {
     slug: 'inundados',
@@ -4265,6 +4310,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 747 },
     poster: { at: 505, centerX: 0.52 },
     trailer: { at: 550, seconds: 10 },
+    spokenAudioLanguages: ['es'],
   },
   {
     slug: 'la-joven-tierra',
@@ -4341,6 +4387,17 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 407 },
     poster: { at: 446, centerX: 0.65 },
     trailer: { at: 405, seconds: 10 },
+    spokenAudioLanguages: ['es'],
+    subtitles: [
+      {
+        language: 'en',
+        label: 'English',
+        source: 'producer',
+        credit: 'Ehécatl Cabrera',
+        creditUrl: 'https://commons.wikimedia.org/wiki/File:La_joven_tierra.webm',
+        license: { name: 'CC BY-SA 4.0', url: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+      },
+    ],
   },
   {
     slug: 'wayuu-sol-sal-sed',
@@ -4417,6 +4474,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 206 },
     poster: { at: 30, centerX: 0.62 },
     trailer: { at: 10, seconds: 10 },
+    spokenAudioLanguages: ['es'],
   },
   {
     slug: 'buscando-lugar',
@@ -4493,6 +4551,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 42 },
     poster: { at: 402, centerX: 0.36 },
     trailer: { at: 42, seconds: 10 },
+    spokenAudioLanguages: ['es'],
   },
   // ─── Public domain batch PD-A1 (silent films) ────────────────────────────
   {
@@ -4581,6 +4640,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 330 },
     poster: { at: 420, centerX: 0.5 },
     trailer: { at: 326, seconds: 12 },
+    spokenAudioLanguages: ['zxx'],
   },
   {
     slug: 'the-great-train-robbery',
@@ -4669,6 +4729,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 437 },
     poster: { at: 262, centerX: 0.569 },
     trailer: { at: 430, seconds: 12 },
+    spokenAudioLanguages: ['zxx'],
   },
   {
     slug: 'symphonie-bizarre',
@@ -4757,5 +4818,6 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     backdrop: { at: 252 },
     poster: { at: 166, centerX: 0.5 },
     trailer: { at: 160, seconds: 12 },
+    spokenAudioLanguages: ['zxx'],
   },
 ];

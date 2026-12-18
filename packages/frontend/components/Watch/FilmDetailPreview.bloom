@@ -4,6 +4,7 @@ import Core
 import MediaParts
 import MentionTypes
 import Profile
+import Session
 
 public func filmDetailsRequested(_ mode: String?, time: Int?) -> Bool {
   mode == "details" && time == none
@@ -123,8 +124,8 @@ struct FilmDetailPreview: View {
     .frame(width: .full)
     .onLayout { size in if size.width > 0 && panelWidth != size.width { panelWidth = size.width } }
     .testID("watch-film-detail-preview")
-    .task(id: locale.identifier) {
-      catalog = await readFilmCatalog(client, language: locale.identifier)
+    .task(id: "\(locale.identifier)|\(MentionSession.shared.readerLanguages(device: locale.identifier).joined(separator: ","))") {
+      catalog = await readFilmCatalog(client, language: locale.identifier, languages: MentionSession.shared.readerLanguages(device: locale.identifier))
     }
   }
 }

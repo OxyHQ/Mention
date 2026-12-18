@@ -85,6 +85,9 @@ public struct CatalogFilmDetail: Codable {
     public var logoInk: FilmLogoInk? = none
   /// A short muted preview, played while a card is hovered or focused.
     public var trailer: FilmVideo? = none
+  /// Every language it can be heard in, as base tags (`es` of `es-419`): its own audio's and its
+  /// dubs'. `zxx`: it has no dialogue. Browse and search list a title only to readers of one of them.
+    public var spokenAudioLanguages: [String]
   /// `https://mention.org/watch/<slug>`.
     public var url: String
 }
@@ -181,6 +184,9 @@ public struct CatalogFilm: Codable {
     public var logoInk: FilmLogoInk? = none
   /// A short muted preview, played while a card is hovered or focused.
     public var trailer: FilmVideo? = none
+  /// Every language it can be heard in, as base tags (`es` of `es-419`): its own audio's and its
+  /// dubs'. `zxx`: it has no dialogue. Browse and search list a title only to readers of one of them.
+    public var spokenAudioLanguages: [String]
   /// `https://mention.org/watch/<slug>`.
     public var url: String
 }

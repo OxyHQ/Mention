@@ -141,6 +141,7 @@ export function definedFilmFields(
     ...(creating ? { federate: false } : {}),
     ...(status ? { catalogStatus: status } : {}),
     featuredRank: film.featuredRank,
+    spokenAudioLanguages: film.spokenAudioLanguages,
   } satisfies Partial<FilmInsert>;
 }
 

@@ -60,6 +60,21 @@ export function requestLanguageCandidates(req: Request): RequestLanguages {
 }
 
 /**
+ * `?langs=es,en,fr`: every language the reader set in the app (their account's, or a signed-out
+ * reader's own list), most preferred first. Canonical, without repeats, malformed entries dropped,
+ * bounded like `Accept-Language`. Empty when the request names none.
+ */
+export function requestLanguageList(req: Pick<Request, 'query'>): string[] {
+  const listed: string[] = [];
+  for (const raw of (queryString(req.query?.langs) ?? '').split(',')) {
+    const tag = canonicalizeLanguageTag(raw.trim());
+    if (tag && !listed.includes(tag)) listed.push(tag);
+    if (listed.length === MAX_ACCEPT_LANGUAGE_TAGS) break;
+  }
+  return listed;
+}
+
+/**
  * The full variant-resolution ladder, most-preferred first: an explicit `?lang`,
  * then the viewer's Oxy account locales (primary first — what they DECLARED),
  * then `Accept-Language` (what their device happens to say). Without account

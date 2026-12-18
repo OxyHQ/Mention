@@ -35,3 +35,10 @@ test("a signed-in reader's language is the account's, whatever language the page
   #expect(mentionInterfaceLanguage(resolving: false, signedIn: true, read: false, languages: [], guest: [], last: "fr-FR", asked: "es", remembered: true) == "fr-FR")
   #expect(mentionInterfaceLanguage(resolving: false, signedIn: true, read: true, languages: [], guest: [], last: "fr-FR", asked: "es", remembered: true) == "")
 }
+
+test("Watch reads the reader's languages: the account's in order, a signed-out reader's own list, else the device's") {
+  #expect(mentionReaderLanguages(signedIn: true, languages: ["es-es", "en", "fr", "en"], guest: ["de"], device: "it") == ["es-ES", "en", "fr"])
+  #expect(mentionReaderLanguages(signedIn: true, languages: [], guest: ["de"], device: "pt-BR") == ["pt-BR"])
+  #expect(mentionReaderLanguages(signedIn: false, languages: [], guest: ["", "zh-CN", "zh-CN", "ru"], device: "en") == ["zh-CN", "ru"])
+  #expect(mentionReaderLanguages(signedIn: false, languages: [], guest: [""], device: "") == [])
+}

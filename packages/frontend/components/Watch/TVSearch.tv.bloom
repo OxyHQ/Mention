@@ -68,7 +68,7 @@ public struct TVSearch: View {
   /// The catalog's films that match: none when their search fails, which leaves their shelf out, never the videos.
   func catalogFilms(_ words: String) async -> [CatalogFilm] {
     do {
-      return try await searchFilms(client, words, language: locale.identifier)
+      return try await searchFilms(client, words, language: locale.identifier, languages: MentionSession.shared.readerLanguages(device: locale.identifier))
     } catch { return [] }
   }
 

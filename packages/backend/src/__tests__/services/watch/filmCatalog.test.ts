@@ -14,8 +14,10 @@ import {
   buildCatalog,
   type CatalogEntry,
   filmAllowedIn,
+  filmAudioShownTo,
   filmIntro,
   filmSearchWords,
+  filmShownTo,
   filmStreamReady,
   type PostFilmRow,
   artworkEventOf,
@@ -88,6 +90,8 @@ function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
       featuredRank: null,
       createdAt: new Date(),
       updatedAt: new Date(),
+      spokenAudioLanguages: [],
+      audioTracks: null,
       ...film,
     },
     post: { id: `post-${slug}`, content: {} } as PostRecord,
@@ -223,6 +227,70 @@ describe('the film catalog', () => {
     // Watch's own pages are never a title's slug.
     expect(isFilmSlug('films')).toBe(false);
     expect(isFilmSlug('peliculas')).toBe(false);
+  });
+});
+
+describe('a film’s audio languages', () => {
+  const dub = (language: string): NonNullable<PostFilmRow['audioTracks']>[number] => ({
+    language,
+    label: language,
+    kind: 'dub',
+    original: false,
+    credit: '',
+    creditUrl: '',
+    licenseName: '',
+    licenseUrl: '',
+  });
+  const english = entry('english', { spokenAudioLanguages: ['en'] });
+  const spanish = entry('spanish', { spokenAudioLanguages: ['es-ES'] });
+  const frenchDubbed = entry('french-dubbed', {
+    spokenAudioLanguages: ['en'],
+    audioTracks: [dub('fr-CA')],
+  });
+  const films = [
+    english,
+    spanish,
+    frenchDubbed,
+    entry('brazilian', { spokenAudioLanguages: ['pt-BR'] }),
+    entry('chinese', { spokenAudioLanguages: ['zh'] }),
+    entry('silent', { kind: 'short', spokenAudioLanguages: ['zxx'] }),
+  ];
+  const listed = (audioLanguages: string[]) =>
+    films.filter(({ film }) => filmAudioShownTo(film, audioLanguages)).map(({ film }) => film.slug);
+
+  it('lists a title heard in one of the reader’s languages, by base tag, and every title with no dialogue', () => {
+    expect(listed(['es', 'en', 'fr'])).toEqual(['english', 'spanish', 'french-dubbed', 'silent']);
+    expect(listed(['es'])).toEqual(['spanish', 'silent']);
+    expect(listed(['fr'])).toEqual(['french-dubbed', 'silent']);
+    expect(listed(['ru'])).toEqual(['silent']);
+    expect(listed(['es-ES', 'pt-BR', 'zh-CN'])).toEqual([
+      'spanish',
+      'brazilian',
+      'chinese',
+      'silent',
+    ]);
+    expect(listed([])).toHaveLength(films.length);
+    expect(toCatalogFilm(frenchDubbed).spokenAudioLanguages).toEqual(['en', 'fr']);
+  });
+
+  it('filters browse and search, falls back to every allowed title, and never closes a title', () => {
+    const slugs = (catalog: ReturnType<typeof buildCatalog>) =>
+      [...new Set(catalog.rows.flatMap((row) => row.films.map((film) => film.slug)))].sort();
+    expect(slugs(buildCatalog(films, { country: null, audioLanguages: ['es'] }))).toEqual([
+      'silent',
+      'spanish',
+    ]);
+    const unheard = [english, spanish];
+    expect(slugs(buildCatalog(unheard, { country: null, audioLanguages: ['ru'] }))).toEqual([
+      'english',
+      'spanish',
+    ]);
+    const search = (query: string, audioLanguages: string[]) =>
+      searchCatalog(films, query, { country: null, audioLanguages }).films.map((f) => f.slug);
+    expect(search('brazilian', ['es'])).toEqual([]);
+    expect(search('brazilian', ['pt'])).toEqual(['brazilian']);
+    // The page, the post and the history ask only country and age.
+    expect(filmShownTo(english.film, { country: null, audioLanguages: ['ru'] })).toBe(true);
   });
 });
 

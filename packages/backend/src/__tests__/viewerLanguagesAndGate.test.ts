@@ -24,6 +24,7 @@ import {
   languageLadder,
   loadViewerLanguages,
   requestLanguageCandidates,
+  requestLanguageList,
 } from '../utils/viewerLanguage';
 
 describe('loadViewerLanguages', () => {
@@ -193,6 +194,17 @@ describe('languageLadder', () => {
     expect(languageLadder(request(), ['es-ES', 'ca-ES'])).toEqual(['es-ES', 'ca-ES']);
     expect(languageLadder(request('en'), ['es-ES'])).toEqual(['en', 'es-ES', 'ca-ES']);
     expect(languageLadder(request(), [])).toEqual(['ca-ES', 'es-ES']);
+  });
+});
+
+describe('requestLanguageList', () => {
+  it('reads ?langs= in order, canonical, without repeats or malformed entries', () => {
+    expect(requestLanguageList({ query: { langs: 'es-es, en,fr,en,*,' } } as never)).toEqual([
+      'es-ES',
+      'en',
+      'fr',
+    ]);
+    expect(requestLanguageList({ query: {} } as never)).toEqual([]);
   });
 });
 
