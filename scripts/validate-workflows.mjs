@@ -696,6 +696,8 @@ for (const workflowName of workflowNames) {
     // (sync-origin-country-key.sh): Cloudflare credentials CI spends, not an app secret.
     'deploy-aws.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
     'deploy-backend-config.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
+    // The test account's password: the Android release signs it in for its signed-in smoke on an emulator (oxy#2785).
+    'android-release.yml': ['OXY_TEST_ACCOUNT_PASSWORD'],
   };
   let secretReads = 0;
   for (const workflowName of workflowNames) {
