@@ -79,6 +79,7 @@ import spriteFrightBlender from '../services/watch/subtitles/spriteFrightBlender
 import theColorOfSpaceMention from '../services/watch/subtitles/theColorOfSpaceMention.json';
 import x59Nasa from '../services/watch/subtitles/x59Nasa.json';
 import laJovenTierraEn from '../services/watch/subtitles/la-joven-tierra.en.json';
+import valkaamaValkaama from '../services/watch/subtitles/valkaamaValkaama.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
 import { createLargeUploadOxyClient } from '../runtime/oxyClient';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
@@ -593,6 +594,7 @@ export const PRODUCER_TRACKS: Readonly<Record<string, Readonly<Record<string, st
   meridian: meridianNetflix,
   'sprite-fright': spriteFrightBlender,
   'la-joven-tierra': laJovenTierraEn,
+  valkaama: valkaamaValkaama,
 };
 
 /** Mention's translated WebVTT tracks, by film slug and language. */
