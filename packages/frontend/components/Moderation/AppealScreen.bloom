@@ -29,7 +29,6 @@ func appealSection(_ heading: String, _ content: View) -> View {
     .frame(width: .full)
   }
   .style(.subtle)
-  .tint(.neutral)
   .frame(width: .full)
 }
 
