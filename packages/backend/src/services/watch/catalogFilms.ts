@@ -4820,4 +4820,730 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     trailer: { at: 160, seconds: 12 },
     spokenAudioLanguages: ['zxx'],
   },
+  {
+    slug: 'valkaama',
+    kind: 'movie',
+    title: 'Valkaama',
+    synopsis: [
+      en(
+        'Lasse, a wandering Swedish poet, sets out with his friend Ari on a final road trip through northern Finland in search of Valkaama, a half-remembered refuge from his childhood.',
+      ),
+      es(
+        'Lasse, un poeta sueco nómada, emprende junto a su amigo Ari un último viaje por carretera hacia el norte de Finlandia en busca de Valkaama, un refugio casi olvidado de su infancia.',
+      ),
+      ar(
+        'ينطلق لاسه، وهو شاعر سويدي متجوّل، برفقة صديقه آري في رحلة أخيرة عبر شمال فنلندا بحثًا عن «فالكاما»، ملاذ شبه منسي من طفولته.',
+      ),
+      bn(
+        'ভবঘুরে সুইডিশ কবি লাসে তাঁর বন্ধু আরিকে নিয়ে উত্তর ফিনল্যান্ডের পথে শেষ যাত্রায় বের হন, শৈশবের আধো-মনে থাকা আশ্রয়স্থল ভালকামার খোঁজে।',
+      ),
+      ca(
+        'En Lasse, un poeta suec nòmada, emprèn amb el seu amic Ari un últim viatge per carretera cap al nord de Finlàndia a la recerca de Valkaama, un refugi mig recordat de la seva infància.',
+      ),
+      de(
+        'Der ruhelose schwedische Dichter Lasse bricht mit seinem Freund Ari zu einer letzten Reise in den Norden Finnlands auf – auf der Suche nach Valkaama, einem halb vergessenen Zufluchtsort aus seiner Kindheit.',
+      ),
+      fr(
+        'Lasse, un poète suédois nomade, entreprend avec son ami Ari un dernier voyage à travers le nord de la Finlande à la recherche de Valkaama, un refuge presque oublié de son enfance.',
+      ),
+      hi(
+        'भटकता हुआ स्वीडिश कवि लासे अपने दोस्त आरी के साथ उत्तरी फ़िनलैंड की एक आख़िरी सड़क यात्रा पर निकलता है, ताकि अपने बचपन की धुंधली यादों में बसे आश्रयस्थल वाल्कामा को खोज सके।',
+      ),
+      id(
+        'Lasse, seorang penyair pengembara asal Swedia, melakukan perjalanan darat terakhir bersama sahabatnya Ari ke Finlandia utara demi mencari Valkaama, tempat perlindungan yang samar diingatnya dari masa kecil.',
+      ),
+      it(
+        "Lasse, un poeta svedese nomade, parte con l'amico Ari per un ultimo viaggio attraverso il nord della Finlandia alla ricerca di Valkaama, un rifugio quasi dimenticato della sua infanzia.",
+      ),
+      ja(
+        '放浪のスウェーデン人詩人ラッセは、友人アリとともにフィンランド北部への最後の旅に出る。幼少期の記憶の片隅に残る安息の地、ヴァルカーマを探して。',
+      ),
+      pt(
+        'Lasse, um poeta sueco nômade, parte com o amigo Ari em uma última viagem pelo norte da Finlândia em busca de Valkaama, um refúgio quase esquecido de sua infância.',
+      ),
+      ru(
+        'Бродячий шведский поэт Лассе вместе со своим другом Ари отправляется в последнее путешествие по северу Финляндии в поисках Валкаамы — полузабытого убежища из своего детства.',
+      ),
+      tr(
+        "Gezgin İsveçli şair Lasse, çocukluğundan hayal meyal hatırladığı sığınak Valkaama'yı bulmak için arkadaşı Ari ile kuzey Finlandiya'ya doğru son bir yolculuğa çıkar.",
+      ),
+      zh(
+        '漂泊的瑞典诗人拉塞与好友阿里踏上前往芬兰北部的最后旅程，去寻找童年记忆中若隐若现的避风港——瓦尔卡马。',
+      ),
+    ],
+    year: 2010,
+    runtimeMinutes: 93,
+    director: 'Tim Baumann',
+    genres: ['drama'],
+    licenseId: 'CC-BY-SA-3.0',
+    attribution:
+      'Valkaama (2010), Tim Baumann (direction/script) & Hendrik Behnisch (story); music: Michael Georgi, Matthias Blazejak, audioscapist, Abandoned in August, and Lars P. Bordiehn / Meander — CC BY-SA 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl: 'https://www.valkaama.com/index.php?page=about&id=30&l=en',
+      licensor: 'Tim Baumann / Valkaama',
+      notes:
+        'CC BY-SA 3.0 verified on valkaama.com About & Music pages and end-credit card (official Music page requires CC BY or CC BY-SA 3.0 for all soundtrack contributions). Approved by Legal (2026-12-19). File: Archive.org Valkaama_1080p.mp4 (854x480 H.264/AAC, untagged audio remuxed to en). Subtitles (en, es, de, fr, it, pl) converted from Archive.org SRTs to clean UTF-8 WebVTT. Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/valkaama/Valkaama_1080p.mp4',
+      mime: 'video/mp4',
+      audioLanguage: 'en',
+    },
+    backdrop: { at: 1500 },
+    poster: { at: 3600, centerX: 0.45 },
+    trailer: { at: 1495, seconds: 15 },
+    subtitles: ['en', 'es', 'de', 'fr', 'it', 'pl'].map((language) => ({
+      language,
+      label: languageName(language),
+      source: 'producer' as const,
+      credit: 'Tim Baumann / Valkaama volunteer translators, CC BY-SA 3.0',
+      creditUrl: 'https://archive.org/details/valkaama',
+      license: { name: 'CC BY-SA 3.0', url: 'https://creativecommons.org/licenses/by-sa/3.0/' },
+    })),
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'caminandes-llama-drama',
+    kind: 'short',
+    title: 'Caminandes 1: Llama Drama',
+    synopsis: [
+      en(
+        'Koro, a Patagonian llama, tries to cross a lonely desert highway only to discover that the laws of physics and passing traffic are not on his side.',
+      ),
+      es(
+        'Koro, una llama patagónica, intenta cruzar una carretera desierta y descubre que las leyes de la física y el tráfico no están de su lado.',
+      ),
+      ar(
+        'يحاول اللاما الباتاغوني كورو عبور طريق صحراوي مقفر، ليكتشف أن قوانين الفيزياء وحركة المرور ليستا في صفه.',
+      ),
+      bn(
+        'প্যাটাগোনিয়ার লামা কোরো একটি নির্জন মরু-মহাসড়ক পেরোতে গিয়ে বুঝতে পারে, পদার্থবিজ্ঞানের নিয়ম আর রাস্তার গাড়িঘোড়া মোটেও তার পক্ষে নয়।',
+      ),
+      ca(
+        'En Koro, una llama patagona, intenta travessar una carretera deserta i descobreix que les lleis de la física i el trànsit no juguen a favor seu.',
+      ),
+      de(
+        'Das patagonische Lama Koro versucht, eine einsame Wüstenstraße zu überqueren, und muss feststellen, dass weder die Physik noch der Verkehr auf seiner Seite sind.',
+      ),
+      fr(
+        'Koro, un lama de Patagonie, tente de traverser une route déserte et découvre à ses dépens que les lois de la physique et la circulation ne jouent pas en sa faveur.',
+      ),
+      hi(
+        'पैटागोनिया का लामा कोरो एक सुनसान रेगिस्तानी सड़क पार करने की कोशिश करता है, लेकिन जल्द ही समझ जाता है कि भौतिकी के नियम और गुज़रती गाड़ियाँ उसके साथ नहीं हैं।',
+      ),
+      id(
+        'Koro, seekor llama Patagonia, berusaha menyeberangi jalan raya gurun yang sepi dan menyadari bahwa hukum fisika serta lalu lintas sama sekali tidak berpihak padanya.',
+      ),
+      it(
+        'Koro, un lama della Patagonia, tenta di attraversare una strada deserta scoprendo che le leggi della fisica e il traffico non sono affatto dalla sua parte.',
+      ),
+      ja(
+        'パタゴニアのラマ・コロが人気のない砂漠のハイウェイを渡ろうとするが、物理法則も行き交う車も味方してくれない。',
+      ),
+      pt(
+        'Koro, uma lhama patagônica, tenta atravessar uma estrada deserta e descobre que as leis da física e o trânsito não estão do seu lado.',
+      ),
+      ru(
+        'Патагонская лама Коро пытается перейти пустынную дорогу и убеждается, что законы физики и проезжающие машины совсем не на его стороне.',
+      ),
+      tr(
+        'Patagonyalı lama Koro, ıssız bir çöl yolundan karşıya geçmeye çalışır ancak fizik kuralları da trafik de hiç ondan yana değildir.',
+      ),
+      zh(
+        '巴塔哥尼亚的羊驼科罗试图穿过一条荒凉的沙漠公路，却发现物理定律和过往车辆全都不站在他这边。',
+      ),
+    ],
+    year: 2013,
+    runtimeMinutes: 2,
+    director: 'Pablo Vazquez',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution:
+      '(CC) Blender Foundation | caminandes.com — Caminandes 1: Llama Drama (2013), directed by Pablo Vazquez (music: Jan Morgenstern). Licensed under CC BY 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Caminandes-_Llama_Drama_-_Short_Movie.ogv',
+      licensor: 'Blender Foundation',
+      notes:
+        'CC BY 3.0 (Blender Foundation; original music by Jan Morgenstern). Approved by Legal (2026-12-19). No dialogue; untagged audio remuxed to zxx. All ages: content-based (Oxy editorial). File: Wikimedia 1080p VP9 transcode. ' +
+        BLENDER_EXCLUSIONS,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      ...commons1080p('d/d0', 'Caminandes-_Llama_Drama_-_Short_Movie.ogv'),
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 70 },
+    poster: { at: 46, centerX: 0.5 },
+    trailer: { at: 15, seconds: 12 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'caminandes-gran-dillama',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/fe/da/fedad13fdb4918e53c24922d08f22998.png, published on https://studio.blender.org/projects/caminandes-2/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'caminandes-gran-dillama.png',
+      'Caminandes',
+      'Caminandes 2: Gran Dillama',
+      'official',
+    ),
+    kind: 'short',
+    title: 'Caminandes 2: Gran Dillama',
+    synopsis: [
+      en(
+        'Out on the Patagonian steppe, Koro spots a bush of tempting berries just beyond an electric fence and tries every scheme he can think of to reach them.',
+      ),
+      es(
+        'En la estepa patagónica, Koro divisa unas apetitosas bayas al otro lado de una valla electrificada e intenta de todo para alcanzarlas.',
+      ),
+      ar(
+        'في سهوب باتاغونيا، يلمح كورو شجيرة توت شهية خلف سياج كهربائي، فيجرّب كل حيلة تخطر بباله للوصول إليها.',
+      ),
+      bn(
+        'প্যাটাগোনিয়ার প্রান্তরে কোরো একটি বৈদ্যুতিক বেড়ার ওপারে লোভনীয় বেরি দেখতে পায় এবং সেগুলো নাগালে পেতে একের পর এক ফন্দি আঁটে।',
+      ),
+      ca(
+        "A l'estepa patagona, en Koro veu unes baies ben temptadores a l'altra banda d'una tanca electrificada i prova tota mena d'invents per arribar-hi.",
+      ),
+      de(
+        'In der patagonischen Steppe entdeckt Koro verlockende Beeren hinter einem Elektrozaun und lässt nichts unversucht, um an sie heranzukommen.',
+      ),
+      fr(
+        'Dans la steppe patagonienne, Koro aperçoit un buisson de baies appétissantes derrière une clôture électrique et multiplie les ruses pour les atteindre.',
+      ),
+      hi(
+        'पैटागोनिया के मैदान में कोरो को बिजली के बाड़ के उस पार ललचाने वाली बेरियाँ दिखती हैं, और वह उन तक पहुँचने के लिए हर जुगत आज़माता है।',
+      ),
+      id(
+        'Di padang stepa Patagonia, Koro melihat semak buah beri yang menggoda tepat di balik pagar listrik dan mencoba segala akal untuk meraihnya.',
+      ),
+      it(
+        'Nella steppa patagonica, Koro avvista un cespuglio di bacche invitanti oltre una recinzione elettrica e tenta ogni espediente per raggiungerle.',
+      ),
+      ja(
+        'パタゴニアの草原で電気柵の向こうにおいしそうな木の実を見つけたコロは、ありとあらゆる手段で手に入れようと奮闘する。',
+      ),
+      pt(
+        'Na estepe patagônica, Koro avista um arbusto de frutinhas tentadoras além de uma cerca elétrica e tenta de tudo para alcançá-las.',
+      ),
+      ru(
+        'В патагонской степи Коро замечает куст аппетитных ягод за электрической изгородью и пускается на всевозможные ухищрения, чтобы до них добраться.',
+      ),
+      tr(
+        'Patagonya bozkırında elektrikli bir çitin hemen ötesinde iştah açıcı meyveler gören Koro, onlara ulaşmak için aklına gelen her yolu dener.',
+      ),
+      zh(
+        '在巴塔哥尼亚的草原上，科罗发现电网另一边有一丛诱人的浆果，于是绞尽脑汁想尽办法去够到它们。',
+      ),
+    ],
+    year: 2013,
+    runtimeMinutes: 2,
+    director: 'Pablo Vazquez',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-SA-3.0',
+    ageRating: '0',
+    attribution:
+      '(CC) Blender Institute | caminandes.com — Caminandes 2: Gran Dillama (2013), directed by Pablo Vazquez (music: Jan Morgenstern). Licensed under CC BY-SA 3.0. ' +
+      RE_ENCODED +
+      ' ' +
+      BLENDER_LOGO_CREDIT,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Caminandes,_Gran_Dillama_-_Blender_Foundation.webm',
+      licensor: 'Blender Institute',
+      notes:
+        'CC BY-SA 3.0 (Blender Institute; original music by Jan Morgenstern). Approved by Legal (2026-12-19). No dialogue; untagged audio remuxed to zxx. All ages: content-based (Oxy editorial). File: Commons 1080p WebM. ' +
+        BLENDER_EXCLUSIONS,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/8/8b/Caminandes%2C_Gran_Dillama_-_Blender_Foundation.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 50 },
+    poster: { at: 20, centerX: 0.65 },
+    trailer: { at: 45, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'big-buck-bunny',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/fe/58/fe5874a710ec08e1cb5fab880cda06a7.png, published on https://studio.blender.org/projects/big-buck-bunny/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo('big-buck-bunny.png', 'Big Buck Bunny', 'Big Buck Bunny', 'official'),
+    kind: 'short',
+    title: 'Big Buck Bunny',
+    synopsis: [
+      en(
+        "A gentle giant rabbit's peaceful morning in the forest is ruined by three bullying rodents, prompting him to devise an elaborate woodland comeback.",
+      ),
+      es(
+        'La tranquila mañana en el bosque de un enorme y apacible conejo se ve arruinada por tres roedores abusones, lo que lo lleva a prepararles una elaborada lección.',
+      ),
+      ar(
+        'يفسد ثلاثة قوارض متنمرين صباح أرنب عملاق مسالم في الغابة، فيقرّر إعداد ردّ بارع ومتقن ليلقّنهم درسًا لا يُنسى.',
+      ),
+      bn(
+        'বনের শান্ত সকালটা তিন দুষ্টু তীক্ষ্ণদন্তী প্রাণীর উৎপাতে নষ্ট হয়ে যাওয়ায় এক বিশাল, শান্তস্বভাব খরগোশ তাদের উচিত শিক্ষা দিতে চমৎকার ফন্দি আঁটে।',
+      ),
+      ca(
+        "El matí plàcid al bosc d'un conill gegant i pacífic queda espatllat per tres rosegadors buscabregues, cosa que el porta a preparar-los una lliçó ben enginyosa.",
+      ),
+      de(
+        'Ein riesiger, sanftmütiger Hase lässt sich seinen ruhigen Morgen im Wald von drei fiesen Nagetieren verderben – bis er einen ausgeklügelten Gegenschlag plant.',
+      ),
+      fr(
+        "La matinée paisible d'un énorme lapin débonnaire est gâchée par trois rongeurs malveillants, le poussant à leur préparer une revanche aussi ingénieuse qu'implacable.",
+      ),
+      hi(
+        'जंगल में एक विशाल और शांत खरगोश की सुहानी सुबह तीन शरारती कृंतक बिगाड़ देते हैं, जिसके बाद वह उन्हें सबक़ सिखाने के लिए एक चतुर योजना बनाता है।',
+      ),
+      id(
+        'Pagi damai seekor kelinci raksasa yang lembut di hutan dirusak oleh tiga pengerat pengganggu, membuatnya merancang balasan cerdik di tengah rimba.',
+      ),
+      it(
+        'La tranquilla mattina nel bosco di un gigantesco coniglio pacifico viene rovinata da tre roditori prepotenti, spingendolo a escogitare una rivincita ingegnosa.',
+      ),
+      ja(
+        '森で穏やかな朝を過ごしていた心優しい巨大なウサギが、いじめっ子の3匹の小動物に邪魔をされ、手の込んだ反撃を仕掛ける。',
+      ),
+      pt(
+        'A manhã tranquila de um coelho gigante e pacífico na floresta é estragada por três roedores valentões, levando-o a planejar uma vingança elaborada.',
+      ),
+      ru(
+        'Мирное утро огромного добродушного кролика в лесу портят трое наглых грызунов, и он решает проучить их с помощью хитроумного плана.',
+      ),
+      tr(
+        'Ormanda huzurlu bir sabah geçiren uysal ve dev bir tavşanın keyfi üç zorba kemirgen tarafından kaçırılınca, onlara unutamayacakları akıllıca bir ders hazırlamaya koyulur.',
+      ),
+      zh(
+        '一只性格温和的巨型兔子原本在森林里享受宁静的清晨，却遭到三只霸道啮齿动物的捉弄，于是决定布下巧妙机关反击它们。',
+      ),
+    ],
+    year: 2008,
+    runtimeMinutes: 11,
+    director: 'Sacha Goedegebure',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution:
+      '(CC) Blender Foundation | peach.blender.org — Big Buck Bunny (2008), directed by Sacha Goedegebure (music: Jan Morgenstern). Licensed under CC BY 3.0. ' +
+      RE_ENCODED +
+      ' ' +
+      BLENDER_LOGO_CREDIT,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm',
+      licensor: 'Blender Foundation',
+      notes:
+        'CC BY 3.0 (Blender Foundation; original music by Jan Morgenstern). Approved by Legal (2026-12-19). No dialogue; untagged audio remuxed to zxx. All ages: content-based (Oxy editorial). File: Wikimedia 1080p VP9 transcode of Big_Buck_Bunny_4K.webm. ' +
+        BLENDER_EXCLUSIONS,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      ...commons1080p('c/c0', 'Big_Buck_Bunny_4K.webm'),
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 380 },
+    poster: { at: 240, centerX: 0.5 },
+    trailer: { at: 105, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'sintel',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/53/cc/53cc6b8be42ff3d41aef6194fabe6f23.png, published on https://studio.blender.org/projects/sintel/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo('sintel.png', 'SINTEL', 'Sintel', 'official'),
+    kind: 'short',
+    title: 'Sintel',
+    synopsis: [
+      en(
+        'A lonely young woman journeys across harsh lands in search of Scales, the baby dragon she once rescued and lost, until her quest leads to a devastating truth.',
+      ),
+      es(
+        'Una joven solitaria recorre tierras inhóspitas en busca de Scales, la cría de dragón a la que cuidó y perdió, hasta enfrentarse a una verdad devastadora.',
+      ),
+      ar(
+        'تقطع شابة وحيدة أراضي قاسية بحثًا عن «سكيلز»، التنين الصغير الذي أنقذته ذات يوم ثم فقدته، قبل أن تقودها رحلتها إلى حقيقة مفجعة.',
+      ),
+      bn(
+        'একাকী এক তরুণী তার উদ্ধার করা ও হারিয়ে ফেলা বাচ্চা ড্রাগন স্কেলসের খোঁজে দুর্গম প্রান্তর পাড়ি দেয়, আর সেই যাত্রা তাকে এক মর্মন্তুদ সত্যের মুখোমুখি দাঁড় করায়।',
+      ),
+      ca(
+        'Una jove solitària travessa terres inhòspites a la recerca de Scales, la cria de drac que va rescatar i perdre, fins que el seu viatge la mena a una veritat devastadora.',
+      ),
+      de(
+        'Eine einsame junge Frau durchquert lebensfeindliche Lande auf der Suche nach Scales, dem jungen Drachen, den sie einst rettete und verlor – bis sie einer erschütternden Wahrheit begegnet.',
+      ),
+      fr(
+        "Une jeune femme solitaire parcourt des terres hostiles à la recherche de Scales, le jeune dragon qu'elle avait recueilli puis perdu, jusqu'à affronter une vérité bouleversante.",
+      ),
+      hi(
+        'एक अकेली युवती अपने बचाए और खोए हुए नन्हे ड्रैगन स्केल्स की तलाश में दुर्गम इलाक़ों की यात्रा करती है, जहाँ उसका सफ़र एक दिल दहला देने वाले सच तक पहुँचता है।',
+      ),
+      id(
+        'Seorang perempuan muda yang kesepian melintasi negeri-negeri keras demi mencari Scales, anak naga yang pernah ia selamatkan lalu hilang, hingga perjalanannya mengungkap kebenaran yang memilukan.',
+      ),
+      it(
+        'Una giovane solitaria attraversa terre ostili alla ricerca di Scales, il cucciolo di drago che aveva salvato e perduto, fino a imbattersi in una verità straziante.',
+      ),
+      ja(
+        '孤独な少女が、かつて助けて失った子ドラゴン「スケールズ」を探して過酷な地を旅し、やがて衝撃の真実と向き合うことになる。',
+      ),
+      pt(
+        'Uma jovem solitária atravessa terras inóspitas em busca de Scales, o filhote de dragão que ela resgatou e perdeu, até encarar uma verdade devastadora.',
+      ),
+      ru(
+        'Одинокая девушка странствует по суровым землям в поисках Скейлса — детёныша дракона, которого она когда-то спасла и потеряла, — пока поиски не приводят её к сокрушительной правде.',
+      ),
+      tr(
+        "Yalnız bir genç kadın, bir zamanlar kurtarıp kaybettiği yavru ejderha Scales'i bulmak için çetin diyarları aşar; ancak arayışı onu yıkıcı bir gerçekle yüzleştirir.",
+      ),
+      zh(
+        '一名孤独的少女穿越险恶之地，寻找她曾救下却又失散的幼龙“鳞片”，最终却面对一个令人心碎的真相。',
+      ),
+    ],
+    year: 2010,
+    runtimeMinutes: 15,
+    director: 'Colin Levy',
+    genres: ['animation', 'fantasy'],
+    licenseId: 'CC-BY-3.0',
+    attribution:
+      '(CC) Blender Foundation | durian.blender.org — Sintel (2010), directed by Colin Levy (music: Jan Morgenstern). Licensed under CC BY 3.0. ' +
+      RE_ENCODED +
+      ' ' +
+      BLENDER_LOGO_CREDIT,
+    rights: {
+      sourceUrl: 'https://archive.org/details/Sintel',
+      licensor: 'Blender Foundation',
+      notes:
+        'CC BY 3.0 (Blender Foundation; original music by Jan Morgenstern). Approved by Legal (2026-12-19). File: Archive.org sintel-2048-stereo.mp4 (2048x872 H.264/AAC, audio tagged eng). Subtitles from Commons TimedText (CC BY-SA 4.0). ' +
+        BLENDER_EXCLUSIONS,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/Sintel/sintel-2048-stereo.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 720 },
+    poster: { at: 60, centerX: 0.42 },
+    trailer: { at: 325, seconds: 15 },
+    subtitles: commonsTracks(
+      'Sintel_movie_4K.webm',
+      'ar bn cs da de el en es es-419 fi fr gl he hi hr hu id it ja mr nl no pa pl pt ro ru sk sq sv th tr uk zh-hans',
+    ),
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'tears-of-steel',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/d9/10/d910023b9c2157ebcc1416026f2b1a03.png, published on https://studio.blender.org/projects/tears-of-steel/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo('tears-of-steel.png', 'TEARS OF STEEL', 'Tears of Steel', 'official'),
+    kind: 'short',
+    title: 'Tears of Steel',
+    synopsis: [
+      en(
+        'In a future Amsterdam besieged by destructive robots, a band of warriors and scientists attempts to recreate a crucial memory from the past to save the world.',
+      ),
+      es(
+        'En una Ámsterdam futurista asediada por robots destructivos, un grupo de guerreros y científicos intenta recrear un recuerdo decisivo del pasado para salvar el mundo.',
+      ),
+      ar(
+        'في أمستردام مستقبلية تحاصرها روبوتات مدمّرة، تحاول مجموعة من المحاربين والعلماء إعادة تمثيل ذكرى حاسمة من الماضي لإنقاذ العالم.',
+      ),
+      bn(
+        'ধ্বংসাত্মক রোবটে ঘেরা ভবিষ্যতের আমস্টারডামে একদল যোদ্ধা ও বিজ্ঞানী পৃথিবীকে বাঁচাতে অতীতের একটি গুরুত্বপূর্ণ স্মৃতি নতুন করে ফিরিয়ে আনার চেষ্টা করে।',
+      ),
+      ca(
+        'En una Amsterdam futurista assetjada per robots destructius, un grup de guerrers i científics intenta recrear un record decisiu del passat per salvar el món.',
+      ),
+      de(
+        'In einem futuristischen Amsterdam, das von zerstörerischen Robotern belagert wird, versucht eine Gruppe aus Kämpfern und Wissenschaftlern, eine entscheidende Erinnerung nachzustellen, um die Welt zu retten.',
+      ),
+      fr(
+        'Dans un Amsterdam futuriste assiégé par des robots destructeurs, un groupe de combattants et de scientifiques tente de recréer un souvenir décisif du passé pour sauver le monde.',
+      ),
+      hi(
+        'विनाशकारी रोबोटों से घिरे भविष्य के एम्स्टर्डम में, योद्धाओं और वैज्ञानिकों का एक दल दुनिया को बचाने के लिए अतीत की एक निर्णायक याद को फिर से जीवंत करने की कोशिश करता है।',
+      ),
+      id(
+        'Di Amsterdam masa depan yang dikepung robot-robot perusak, sekelompok pejuang dan ilmuwan berusaha menciptakan kembali satu kenangan penting dari masa lalu demi menyelamatkan dunia.',
+      ),
+      it(
+        "In un'Amsterdam futuristica assediata da robot distruttivi, un gruppo di guerrieri e scienziati tenta di ricreare un ricordo decisivo del passato per salvare il mondo.",
+      ),
+      ja(
+        '破壊的なロボットに包囲された未来のアムステルダムで、戦士と科学者の一団が世界を救うため、過去の決定的な記憶を再現しようとする。',
+      ),
+      pt(
+        'Em uma Amsterdã futurista cercada por robôs destrutivos, um grupo de guerreiros e cientistas tenta recriar uma lembrança decisiva do passado para salvar o mundo.',
+      ),
+      ru(
+        'В футуристическом Амстердаме, осаждённом разрушительными роботами, группа бойцов и учёных пытается воссоздать решающее воспоминание прошлого, чтобы спасти мир.',
+      ),
+      tr(
+        "Yıkıcı robotların kuşattığı gelecekteki Amsterdam'da bir grup savaşçı ve bilim insanı, dünyayı kurtarmak için geçmişten kritik bir anıyı yeniden canlandırmaya çalışır.",
+      ),
+      zh(
+        '在饱受毁灭性机器人围攻的未来阿姆斯特丹，一群战士和科学家试图重现一段关键的往昔记忆，以拯救世界。',
+      ),
+    ],
+    year: 2012,
+    runtimeMinutes: 12,
+    director: 'Ian Hubert',
+    genres: ['science-fiction'],
+    licenseId: 'CC-BY-3.0',
+    attribution:
+      '(CC) Blender Foundation | mango.blender.org — Tears of Steel (2012), directed by Ian Hubert (music: Joram Letwory). Licensed under CC BY 3.0. ' +
+      RE_ENCODED +
+      ' ' +
+      BLENDER_LOGO_CREDIT,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm',
+      licensor: 'Blender Foundation',
+      notes:
+        'CC BY 3.0 (Blender Foundation; original music by Joram Letwory). Approved by Legal (2026-12-19). Untagged audio remuxed to en. File: Wikimedia 1080p VP9 transcode. Subtitles from Commons TimedText (CC BY-SA 4.0). ' +
+        BLENDER_EXCLUSIONS,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      ...commons1080p('1/10', 'Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm'),
+      audioLanguage: 'en',
+    },
+    backdrop: { at: 550 },
+    poster: { at: 200, centerX: 0.5 },
+    trailer: { at: 195, seconds: 15 },
+    subtitles: commonsTracks(
+      'Tears_of_Steel_in_4k_-_Official_Blender_Foundation_release.webm',
+      'ar de en fr pt-br',
+    ),
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'elephants-dream',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/b0/be/b0bee0f09fac84df04fab4f91b9458cd.png, published on https://studio.blender.org/projects/elephants-dream/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo('elephants-dream.png', 'elephants dream', 'Elephants Dream', 'official'),
+    kind: 'short',
+    title: 'Elephants Dream',
+    synopsis: [
+      en(
+        'Proog and Emo journey through the surreal interior of a vast, living machine as their conflicting visions of reality collide.',
+      ),
+      es(
+        'Proog y Emo recorren el interior surrealista de una gigantesca máquina viviente mientras sus percepciones enfrentadas de la realidad chocan sin remedio.',
+      ),
+      ar(
+        'يجوب بروغ وإيمو أعماق آلة عملاقة نابضة بالحياة في عالم سريالي، بينما تتصادم رؤيتاهما المتناقضتان للواقع.',
+      ),
+      bn(
+        'প্রুগ ও ইমো এক বিশাল জীবন্ত যন্ত্রের পরাবাস্তব অন্দরমহল ঘুরে বেড়ায়, আর বাস্তবতা নিয়ে তাদের পরস্পরবিরোধী দৃষ্টিভঙ্গির তীব্র সংঘাত ঘটে।',
+      ),
+      ca(
+        "En Proog i l'Emo recorren l'interior surrealista d'una màquina gegantina i viva mentre les seves visions oposades de la realitat topen frontalment.",
+      ),
+      de(
+        'Proog und Emo durchwandern das surreale Innere einer gewaltigen, lebendigen Maschine, während ihre gegensätzlichen Vorstellungen von der Wirklichkeit aufeinanderprallen.',
+      ),
+      fr(
+        "Proog et Emo arpentent l'intérieur surréaliste d'une gigantesque machine vivante tandis que leurs visions opposées de la réalité entrent en collision.",
+      ),
+      hi(
+        'प्रूग और ईमो एक विशाल, सजीव मशीन के अवास्तविक भीतर घूमते हैं, जहाँ वास्तविकता को लेकर उनके विरोधी दृष्टिकोण आपस में टकरा जाते हैं।',
+      ),
+      id(
+        'Proog dan Emo menyusuri bagian dalam surealis dari sebuah mesin raksasa yang hidup, saat pandangan mereka yang bertolak belakang tentang kenyataan saling berbenturan.',
+      ),
+      it(
+        "Proog ed Emo attraversano l'interno surreale di una gigantesca macchina vivente mentre le loro visioni opposte della realtà si scontrano.",
+      ),
+      ja(
+        'プローグとエモは巨大な生きている機械のシュールな内部を進みながら、食い違う現実認識を激しくぶつけ合う。',
+      ),
+      pt(
+        'Proog e Emo percorrem o interior surreal de uma gigantesca máquina viva enquanto suas visões conflitantes da realidade entram em choque.',
+      ),
+      ru(
+        'Прог и Эмо бродят по сюрреалистическому нутру гигантской живой машины, пока их противоположные представления о реальности не сталкиваются лицом к лицу.',
+      ),
+      tr(
+        'Proog ve Emo, devasa ve canlı bir makinenin gerçeküstü derinliklerinde ilerlerken gerçekliğe dair çatışan algıları karşı karşıya gelir.',
+      ),
+      zh('普鲁格与埃莫穿行在一台巨大活体机器的超现实内部，他们截然不同的现实认知随之激烈碰撞。'),
+    ],
+    year: 2006,
+    runtimeMinutes: 11,
+    director: 'Bassam Kurdali',
+    genres: ['animation', 'science-fiction'],
+    licenseId: 'CC-BY-2.5',
+    attribution:
+      '(CC) Blender Foundation | orange.blender.org — Elephants Dream (2006), directed by Bassam Kurdali (music: Jan Morgenstern). Licensed under CC BY 2.5. ' +
+      RE_ENCODED +
+      ' ' +
+      BLENDER_LOGO_CREDIT,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Elephants_Dream_(2006)_1080p24.webm',
+      licensor: 'Blender Foundation',
+      notes:
+        'CC BY 2.5 (Blender Foundation; original music by Jan Morgenstern). Approved by Legal (2026-12-19). Audio tagged eng. File: Wikimedia 1080p VP9 transcode. ' +
+        BLENDER_EXCLUSIONS,
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: commons1080p('2/28', 'Elephants_Dream_(2006)_1080p24.webm'),
+    backdrop: { at: 45 },
+    poster: { at: 495, centerX: 0.48 },
+    trailer: { at: 40, seconds: 15 },
+    spokenAudioLanguages: ['en'],
+  },
+  blender({
+    slug: 'hero',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/83/5f/835f5a09dffa13f60eb73185703bf29f.png, published on https://studio.blender.org/projects/hero/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo('hero.png', 'HERO', 'HERO', 'official'),
+    title: 'HERO',
+    synopsis: [
+      en(
+        'In a hand-drawn 2D animated adventure, a young pilot confronts a relentless rival and flies into a raging storm to protect his people.',
+      ),
+      es(
+        'En una aventura de animación 2D dibujada a mano, un joven piloto se enfrenta a un rival implacable y se lanza a una tormenta feroz para proteger a los suyos.',
+      ),
+      ar(
+        'في مغامرة رسوم متحركة ثنائية الأبعاد مرسومة يدويًا، يواجه طيّار شاب خصمًا لا يرحم ويقتحم عاصفة عاتية لحماية قومه.',
+      ),
+      bn(
+        'হাতে আঁকা ২ডি অ্যানিমেটেড এই অভিযানে এক তরুণ বৈমানিক এক নাছোড়বান্দা প্রতিদ্বন্দ্বীর মুখোমুখি হয় এবং নিজের মানুষদের বাঁচাতে প্রবল ঝড়ের মধ্যে উড়ে যায়।',
+      ),
+      ca(
+        "En una aventura d'animació 2D dibuixada a mà, un jove pilot s'enfronta a un rival implacable i s'endinsa en una tempesta furiosa per protegir la seva gent.",
+      ),
+      de(
+        'In einem handgezeichneten 2D-Animationsabenteuer stellt sich ein junger Pilot einem gnadenlosen Rivalen und fliegt in einen tobenden Sturm, um sein Volk zu schützen.',
+      ),
+      fr(
+        "Dans une aventure d'animation 2D dessinée à la main, un jeune pilote affronte un rival impitoyable et s'élance dans une tempête déchaînée pour protéger les siens.",
+      ),
+      hi(
+        'हाथ से बने इस 2डी एनिमेटेड रोमांच में एक युवा पायलट एक निर्मम प्रतिद्वंद्वी का सामना करता है और अपने लोगों की रक्षा के लिए भीषण तूफ़ान में उड़ान भरता है।',
+      ),
+      id(
+        'Dalam petualangan animasi 2D gambar tangan ini, seorang pilot muda menghadapi rival yang tak kenal ampun dan terbang menerjang badai dahsyat demi melindungi rakyatnya.',
+      ),
+      it(
+        "In un'avventura d'animazione 2D disegnata a mano, un giovane pilota affronta un rivale spietato e vola nel cuore di una tempesta furiosa per proteggere la sua gente.",
+      ),
+      ja(
+        '手描き2Dアニメーションの冒険活劇。若きパイロットが冷酷なライバルに立ち向かい、仲間を守るため激しい嵐の中へ飛び立つ。',
+      ),
+      pt(
+        'Em uma aventura de animação 2D desenhada à mão, um jovem piloto enfrenta um rival implacável e voa rumo a uma tempestade feroz para proteger seu povo.',
+      ),
+      ru(
+        'В рисованном 2D-приключении юный пилот бросает вызов безжалостному сопернику и устремляется в бушующий шторм, чтобы защитить свой народ.',
+      ),
+      tr(
+        'El çizimi 2B animasyon macerasında genç bir pilot, acımasız bir rakiple yüzleşir ve halkını korumak için şiddetli bir fırtınanın içine uçar.',
+      ),
+      zh(
+        '在这部手绘2D动画冒险短片中，一名年轻飞行员直面冷酷对手，冲入狂风暴雨之中守护自己的族人。',
+      ),
+    ],
+    year: 2018,
+    runtimeMinutes: 4,
+    director: 'Daniel Martínez Lara',
+    genres: ['animation', 'science-fiction'],
+    notes:
+      'CC BY 4.0 (Daniel Martínez Lara / Blender Studio). Approved by Legal (2026-12-19). No dialogue; audio wrongly tagged eng remuxed to zxx. File: Commons 2K WebM.',
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/a/a9/HERO_-_Blender_Open_Movie-full_movie.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 20 },
+    poster: { at: 120, centerX: 0.55 },
+    trailer: { at: 18, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  }),
+  blender({
+    slug: 'glass-half',
+    // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/e4/ba/e4ba6b3e42c0904b59a06d20324016bd.png, published on https://studio.blender.org/projects/glass-half/), stored as published. A trademark, outside the film's license.
+    logoInk: 'light',
+    titleLogos: titleLogo('glass-half.png', 'GLASS HALF', 'Glass Half', 'official'),
+    title: 'Glass Half',
+    synopsis: [
+      en(
+        'Two opinionated art critics touring a modern gallery clash over every painting they see, turning a quiet exhibition into a duel of wildly opposite interpretations.',
+      ),
+      es(
+        'Dos críticos de arte muy seguros de sí mismos recorren una galería moderna y chocan ante cada cuadro, convirtiendo una tranquila exposición en un duelo de interpretaciones opuestas.',
+      ),
+      ar(
+        'يتصادم ناقدان فنيان متشبثان برأيهما أثناء تجوّلهما في معرض حديث حول كل لوحة يشاهدانها، فيحوّلان المعرض الهادئ إلى مبارزة من التأويلات المتناقضة.',
+      ),
+      bn(
+        'একটি আধুনিক গ্যালারি ঘুরে দেখার সময় দুজন জেদি শিল্প-সমালোচক প্রতিটি চিত্রকর্ম নিয়ে তর্কে জড়িয়ে পড়েন, আর শান্ত প্রদর্শনীটি রূপ নেয় বিপরীত ব্যাখ্যার মজার দ্বন্দ্বে।',
+      ),
+      ca(
+        "Dos crítics d'art ben tossuts recorren una galeria moderna i xoquen davant de cada quadre, convertint una exposició tranquil·la en un duel d'interpretacions radicalment oposades.",
+      ),
+      de(
+        'Zwei meinungsstarke Kunstkritiker streifen durch eine moderne Galerie und geraten über jedes Gemälde aneinander, sodass die ruhige Ausstellung zu einem Duell gegensätzlicher Deutungen wird.',
+      ),
+      fr(
+        "Deux critiques d'art sûrs d'eux parcourent une galerie moderne et s'opposent devant chaque tableau, transformant une exposition paisible en duel d'interprétations contraires.",
+      ),
+      hi(
+        'आधुनिक कला दीर्घा में घूमते दो अड़ियल कला समीक्षक हर पेंटिंग पर आपस में भिड़ जाते हैं, और शांत प्रदर्शनी बिल्कुल विपरीत व्याख्याओं के मुकाबले में बदल जाती है।',
+      ),
+      id(
+        'Dua kritikus seni yang keras kepala berkeliling galeri modern dan berselisih soal setiap lukisan yang mereka lihat, mengubah pameran tenang menjadi adu tafsir yang bertolak belakang.',
+      ),
+      it(
+        "Due critici d'arte ostinati visitano una galleria moderna e si scontrano su ogni dipinto, trasformando una mostra tranquilla in un duello di interpretazioni opposte.",
+      ),
+      ja(
+        '現代美術館を巡る頑固な2人の美術評論家が、目にする絵画ごとに激しく対立し、静かな展覧会が正反対の解釈合戦へと変わっていく。',
+      ),
+      pt(
+        'Dois críticos de arte cheios de certezas percorrem uma galeria moderna e discordam diante de cada quadro, transformando uma exposição tranquila em um duelo de interpretações opostas.',
+      ),
+      ru(
+        'Два самоуверенных арт-критика прогуливаются по современной галерее и спорят у каждой картины, превращая тихую выставку в поединок противоположных трактовок.',
+      ),
+      tr(
+        'Modern bir galeriyi gezen iddialı iki sanat eleştirmeni, gördükleri her tablo üzerinde çatışarak sakin sergiyi taban tabana zıt yorumların düellosuna çevirir.',
+      ),
+      zh(
+        '两位固执己见的艺术评论家在现代画廊参观时对每幅画都争论不休，将安静的展览变成了一场截然相反的解读对决。',
+      ),
+    ],
+    year: 2015,
+    runtimeMinutes: 3,
+    director: 'Beorn Leonard',
+    genres: ['animation', 'comedy'],
+    ageRating: '0',
+    notes:
+      'CC BY 4.0 (Beorn Leonard / Blender Institute). Approved by Legal (2026-12-19). No dialogue; audio wrongly tagged eng remuxed to zxx. All ages: content-based (Oxy editorial). File: Commons 4K WebM.',
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/0/02/Glass_Half_-_Blender_Open_Movie-full_movie.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 135 },
+    poster: { at: 18, centerX: 0.45 },
+    trailer: { at: 30, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  }),
 ];

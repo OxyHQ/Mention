@@ -12,6 +12,13 @@ export const FILM_LICENSES = {
     allowsDerivatives: true,
     shareAlike: false,
   },
+  'CC-BY-2.5': {
+    name: 'CC BY 2.5',
+    url: 'https://creativecommons.org/licenses/by/2.5/',
+    allowsCommercial: true,
+    allowsDerivatives: true,
+    shareAlike: false,
+  },
   'CC-BY-3.0': {
     name: 'CC BY 3.0',
     url: 'https://creativecommons.org/licenses/by/3.0/',
