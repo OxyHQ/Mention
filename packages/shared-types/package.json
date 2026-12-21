@@ -231,7 +231,7 @@
   "dependencies": {
     "@clarity.surf/sdk": "0.14.0",
     "@oxy.so/contracts": "catalog:",
-    "@oxy.so/federation": "^3.5.0",
+    "@oxy.so/federation": "^3.5.1",
     "@oxy.so/utils": "catalog:",
     "zod": "catalog:",
     "@oxy.so/homiio-contracts": "0.2.2",
@@ -241,7 +241,7 @@
   "devDependencies": {
     "typescript": "catalog:",
     "@types/node": "catalog:",
-    "regexpu-core": "^6.5.5"
+    "regexpu-core": "^6.6.0"
   },
   "files": [
     "dist/**/*"
