@@ -127,6 +127,8 @@ const OXY_RUNTIME_SINGLETONS = [
 const ACCEPTED_OVERRIDE_RANGE_VIOLATIONS = {
   'vite -> lightningcss@^1.33.0':
     'lightningcss is pinned to 1.30.1, which keeps its linux-x64 gnu/musl native binaries on a single version through the image build.',
+  'react-native-svg -> css-select@^5.1.0':
+    "Security bump: css-select 5.2.2 pulls domutils 3.2.2, which carries GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr with no 3.x fix; css-select 7.0.0 uses the patched domutils 4.1.x. react-native-svg only calls css-select's query functions through its own adapter (checked: 21 selectors give identical results on 5.2.2 and 7.0.0), and css-select 7 keeps its CommonJS default-export interop on Node and Bun.",
 };
 
 /**
