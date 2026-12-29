@@ -7907,4 +7907,230 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     trailer: { at: 320, seconds: 15 },
     spokenAudioLanguages: ['kgg', 'ne'],
   },
+  {
+    slug: 'raccoon-and-the-light',
+    kind: 'short',
+    title: 'Raccoon and the Light',
+    synopsis: [
+      en(
+        'A curious raccoon finds an abandoned flashlight in the woods and explores the dark forest with it, discovering the wonders hidden in the night.',
+      ),
+      es(
+        'Un mapache curioso encuentra una linterna abandonada en el bosque y explora con ella la espesura a oscuras, descubriendo las maravillas que esconde la noche.',
+      ),
+      ar(
+        'يعثر راكون فضولي على مصباح يدوي مهجور في الغابة، فيستكشف به الغابة المظلمة ويكتشف العجائب التي يخفيها الليل.',
+      ),
+      bn(
+        'এক কৌতূহলী র‍্যাকুন বনের মধ্যে একটি পরিত্যক্ত টর্চ খুঁজে পায় এবং সেটি নিয়ে অন্ধকার অরণ্য ঘুরে দেখে, রাতের লুকিয়ে থাকা বিস্ময়গুলো আবিষ্কার করে।',
+      ),
+      ca(
+        'Un ós rentador curiós troba una llanterna abandonada al bosc i hi explora la forest a les fosques, descobrint les meravelles que amaga la nit.',
+      ),
+      de(
+        'Ein neugieriger Waschbär findet im Wald eine zurückgelassene Taschenlampe und erkundet damit den dunklen Forst, wobei er die Wunder entdeckt, die die Nacht verbirgt.',
+      ),
+      fr(
+        'Un raton laveur curieux trouve une lampe de poche abandonnée dans les bois et explore avec elle la forêt obscure, découvrant les merveilles que cache la nuit.',
+      ),
+      hi(
+        'एक जिज्ञासु रैकून को जंगल में एक छूटी हुई टॉर्च मिलती है और वह उसके साथ अंधेरे वन की खोज करता है, रात में छिपे अजूबों को खोजते हुए।',
+      ),
+      id(
+        'Seekor rakun yang penasaran menemukan senter yang tertinggal di hutan dan menjelajahi rimba yang gelap dengannya, menemukan keajaiban yang tersembunyi di malam hari.',
+      ),
+      it(
+        'Un procione curioso trova una torcia abbandonata nel bosco e con essa esplora la foresta buia, scoprendo le meraviglie nascoste nella notte.',
+      ),
+      ja(
+        '好奇心旺盛なアライグマが森に置き去りにされた懐中電灯を見つけ、それを手に暗い森を探検しながら、夜に隠された不思議を発見していく。',
+      ),
+      pt(
+        'Um guaxinim curioso encontra uma lanterna abandonada no bosque e explora com ela a floresta escura, descobrindo as maravilhas escondidas na noite.',
+      ),
+      ru(
+        'Любопытный енот находит в лесу брошенный фонарик и отправляется с ним исследовать тёмную чащу, открывая чудеса, скрытые в ночи.',
+      ),
+      tr(
+        'Meraklı bir rakun, ormanda bırakılmış bir el feneri bulur ve onunla karanlık ormanı keşfederek gecenin sakladığı harikaları ortaya çıkarır.',
+      ),
+      zh(
+        '一只好奇的浣熊在树林里发现了一支被丢弃的手电筒，便带着它探索漆黑的森林，发现隐藏在夜里的奇妙景象。',
+      ),
+    ],
+    year: 2018,
+    runtimeMinutes: 4,
+    director: 'Hanna Kim',
+    genres: ['animation', 'fantasy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution:
+      '"Raccoon and the Light" by Hanna Kim, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Sound design by Florian Calmer; re-recording mix by Ben Huff. Source: https://www.youtube.com/watch?v=UNbeYOUOS9A. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl: 'https://www.youtube.com/watch?v=UNbeYOUOS9A',
+      licensor: 'Hanna Kim',
+      notes:
+        'CC BY 3.0: the director\'s own YouTube upload (channel Hanna Kim, UCuddSUa844m1Qe5YAHNGuDQ), whose license field reads "Creative Commons Attribution license (reuse allowed)"; the same film is on her Vimeo https://vimeo.com/266613969 (2018). Approved by Legal (2026-12-29). Credits from the description: sound design by Florian Calmer, re-recording mix by Ben Huff. Gold medalist, 45th Student Academy Awards. Original audio only; no dubs or subtitles. No dialogue (music and sound design only; faster-whisper VAD found no speech); audio tagged eng remuxed to zxx. File: the 1080p H.264/AAC copy of the YouTube upload (1920x1080), stored in @mention\'s Oxy Files. Artwork: zero-text frames of the film (at 104s backdrop, 68s poster), no AI imagery. titleLogos omitted.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://cloud.oxy.so/01a2c133-5e59-747d-9a7c-efe0d690c0b7',
+      mime: 'video/mp4',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 104 },
+    poster: { at: 68, centerX: 0.63 },
+    trailer: { at: 60, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'after-school',
+    kind: 'short',
+    title: 'After School',
+    synopsis: [
+      en(
+        "On her walk home from the bus stop, a girl meets a classmate who is lost. Loosely based on the director's own experience of walking home alone for the first time on the first day of school.",
+      ),
+      es(
+        'Volviendo a casa desde la parada del autobús, una niña se encuentra con un compañero de clase que está perdido. Libremente basada en la propia experiencia de la directora al volver sola a casa por primera vez el primer día de colegio.',
+      ),
+      ar(
+        'في طريق عودتها إلى المنزل من موقف الحافلة، تلتقي فتاة بزميل لها في الصف وقد ضل طريقه. مستوحى بشكل حر من تجربة المخرجة نفسها عندما عادت إلى المنزل وحدها لأول مرة في اليوم الأول من الدراسة.',
+      ),
+      bn(
+        'বাসস্টপ থেকে বাড়ি ফেরার পথে একটি মেয়ের দেখা হয় পথ হারিয়ে ফেলা তার এক সহপাঠীর সঙ্গে। স্কুলের প্রথম দিনে প্রথমবার একা বাড়ি ফেরার পরিচালকের নিজের অভিজ্ঞতা থেকে অনুপ্রাণিত।',
+      ),
+      ca(
+        "Tornant cap a casa des de la parada de l'autobús, una nena es troba un company de classe que s'ha perdut. Lliurement basada en l'experiència de la mateixa directora quan va tornar sola a casa per primera vegada el primer dia d'escola.",
+      ),
+      de(
+        'Auf dem Heimweg von der Bushaltestelle trifft ein Mädchen einen Mitschüler, der sich verlaufen hat. Frei inspiriert von der eigenen Erfahrung der Regisseurin, die am ersten Schultag zum ersten Mal allein nach Hause ging.',
+      ),
+      fr(
+        "En rentrant chez elle depuis l'arrêt de bus, une petite fille rencontre un camarade de classe qui s'est perdu. Librement inspiré de l'expérience de la réalisatrice, rentrée seule chez elle pour la première fois le jour de la rentrée.",
+      ),
+      hi(
+        'बस स्टॉप से घर लौटते हुए एक लड़की की मुलाकात अपने एक सहपाठी से होती है जो रास्ता भटक गया है। स्कूल के पहले दिन पहली बार अकेले घर लौटने के निर्देशक के अपने अनुभव पर आधारित।',
+      ),
+      id(
+        'Dalam perjalanan pulang dari halte bus, seorang anak perempuan bertemu teman sekelasnya yang tersesat. Terinspirasi secara bebas dari pengalaman sang sutradara saat pertama kali berjalan pulang sendirian pada hari pertama sekolah.',
+      ),
+      it(
+        "Tornando a casa dalla fermata dell'autobus, una bambina incontra un compagno di classe che si è perso. Liberamente ispirato all'esperienza della stessa regista, tornata a casa da sola per la prima volta il primo giorno di scuola.",
+      ),
+      ja(
+        'バス停から家に帰る途中、少女は迷子になったクラスメートに出会う。新学期の初日に初めて一人で歩いて帰った、監督自身の体験をもとにしている。',
+      ),
+      pt(
+        'No caminho de casa desde a paragem do autocarro, uma menina encontra um colega de turma que está perdido. Livremente baseado na experiência da própria realizadora, que voltou sozinha para casa pela primeira vez no primeiro dia de aulas.',
+      ),
+      ru(
+        'По дороге домой от автобусной остановки девочка встречает одноклассника, который потерялся. Фильм основан на собственном опыте режиссёра, впервые возвращавшейся домой одной в первый школьный день.',
+      ),
+      tr(
+        'Otobüs durağından eve dönerken bir kız, yolunu kaybetmiş bir sınıf arkadaşıyla karşılaşır. Yönetmenin okulun ilk günü ilk kez tek başına eve yürüdüğü kendi deneyiminden esinlenilmiştir.',
+      ),
+      zh(
+        '一个小女孩从公交站步行回家时，遇到了一位迷路的同班同学。故事大致取材于导演自己在开学第一天第一次独自走路回家的经历。',
+      ),
+    ],
+    year: 2019,
+    runtimeMinutes: 3,
+    director: 'Hanna Kim',
+    genres: ['animation', 'drama'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution:
+      '"After School" by Hanna Kim, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Sound design by Florian Calmer; re-recording mix by Ben Huff. Source: https://www.youtube.com/watch?v=VH3b4MS-6io. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl: 'https://www.youtube.com/watch?v=VH3b4MS-6io',
+      licensor: 'Hanna Kim',
+      notes:
+        'CC BY 3.0: the director\'s own YouTube upload (channel Hanna Kim, UCuddSUa844m1Qe5YAHNGuDQ), whose license field reads "Creative Commons Attribution license (reuse allowed)"; the same film is on her Vimeo https://vimeo.com/334545833 (2019). Approved by Legal (2026-12-29). Credits from the description: sound design by Florian Calmer, re-recording mix by Ben Huff. Original audio only; no dubs or subtitles. No dialogue (music and sound design only; faster-whisper VAD found no speech); audio tagged eng remuxed to zxx. File: the 1080p H.264/AAC copy of the YouTube upload (1920x1080), stored in @mention\'s Oxy Files. Artwork: zero-text frames of the film (at 112s backdrop and poster), no AI imagery. titleLogos omitted.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://cloud.oxy.so/01a2c131-d207-7cc1-a495-9ebb8ba6fa4f',
+      mime: 'video/mp4',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 112 },
+    poster: { at: 112, centerX: 0.5 },
+    trailer: { at: 100, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'homesick',
+    kind: 'short',
+    title: 'Homesick',
+    synopsis: [
+      en("A girl revisits her ill grandfather. Hanna Kim's second-year film at CalArts (2017)."),
+      es(
+        'Una niña vuelve a visitar a su abuelo enfermo. Película de segundo año de Hanna Kim en CalArts (2017).',
+      ),
+      ar(
+        'تعود فتاة لزيارة جدها المريض. فيلم السنة الثانية لهانا كيم في معهد كاليفورنيا للفنون (2017).',
+      ),
+      bn('একটি মেয়ে তার অসুস্থ দাদুকে আবার দেখতে যায়। ক্যালআর্টসে হানা কিমের দ্বিতীয় বর্ষের চলচ্চিত্র (২০১৭)।'),
+      ca(
+        'Una nena torna a visitar el seu avi malalt. Pel·lícula de segon any de Hanna Kim a CalArts (2017).',
+      ),
+      de(
+        'Ein Mädchen besucht erneut ihren kranken Großvater. Hanna Kims Film aus dem zweiten Studienjahr am CalArts (2017).',
+      ),
+      fr(
+        'Une petite fille retourne voir son grand-père malade. Film de deuxième année de Hanna Kim à CalArts (2017).',
+      ),
+      hi(
+        'एक लड़की अपने बीमार दादाजी से फिर मिलने जाती है। कैलआर्ट्स में हन्ना किम की दूसरे वर्ष की फ़िल्म (2017)।',
+      ),
+      id(
+        'Seorang anak perempuan kembali mengunjungi kakeknya yang sakit. Film tahun kedua Hanna Kim di CalArts (2017).',
+      ),
+      it(
+        'Una bambina torna a trovare il nonno malato. Film del secondo anno di Hanna Kim al CalArts (2017).',
+      ),
+      ja('少女が病気の祖父を再び訪ねる。カルアーツにおけるハンナ・キムの2年次作品（2017年）。'),
+      pt(
+        'Uma menina volta a visitar o avô doente. Filme do segundo ano de Hanna Kim na CalArts (2017).',
+      ),
+      ru(
+        'Девочка снова навещает своего больного дедушку. Фильм Ханны Ким второго года обучения в CalArts (2017).',
+      ),
+      tr(
+        "Bir kız, hasta olan büyükbabasını yeniden ziyaret eder. Hanna Kim'in CalArts'taki ikinci yıl filmi (2017).",
+      ),
+      zh('一个小女孩再次去探望生病的祖父。这是Hanna Kim在加州艺术学院的二年级作品（2017年）。'),
+    ],
+    year: 2017,
+    runtimeMinutes: 3,
+    director: 'Hanna Kim',
+    genres: ['animation', 'drama'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution:
+      '"Homesick" by Hanna Kim, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Score by Shirley Song; voices by Emilina Walker and Dale Baer. Source: https://www.youtube.com/watch?v=vvNud-zyVeo. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl: 'https://www.youtube.com/watch?v=vvNud-zyVeo',
+      licensor: 'Hanna Kim',
+      notes:
+        "CC BY 3.0: the director's own YouTube upload (channel Hanna Kim, UCuddSUa844m1Qe5YAHNGuDQ), whose license field reads \"Creative Commons Attribution license (reuse allowed)\"; the same film is on her Vimeo https://vimeo.com/214431557 (2017). Approved by Legal (2026-12-29). Credits from the description: score by Shirley Song, voices by Emilina Walker and Dale Baer. Original audio only; no dubs or subtitles (YouTube offers only auto-generated English captions, which are not used). No intelligible words: faster-whisper VAD finds no speech (threshold 0.3 and 0.5), transcription is non-lexical, and YouTube's auto-captions hold only [Music] plus fragments (for, he); the credited voices are vocalizations. Dialogue-free; audio tagged eng remuxed to zxx. File: the 1080p H.264/AAC copy of the YouTube upload (1920x1080), stored in @mention's Oxy Files. Artwork: zero-text frames of the film (at 46s backdrop, 128s poster), no AI imagery. titleLogos omitted.",
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://cloud.oxy.so/01a2c132-c849-7a8e-a1a1-79005204d8cc',
+      mime: 'video/mp4',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 46 },
+    poster: { at: 128, centerX: 0.5 },
+    trailer: { at: 40, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
 ];
