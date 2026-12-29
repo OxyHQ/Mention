@@ -7894,14 +7894,13 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       sourceUrl: 'https://archive.org/details/gyani-maiya_dvd',
       licensor: 'Subhashish Panigrahi / O Foundation',
       notes:
-        "CC BY-SA 4.0: the director's own Internet Archive upload gyani-maiya_dvd (licenseurl by-sa/4.0); the separate item gyani-maiya states no license and is not used. https://theofdn.org/film/gyani-maiya/ states CC BY-SA 4.0. End credits clear every external audio and text asset under CC0 1.0, CC BY 3.0 or CC BY-SA 3.0/4.0 (including the Global Voices article by Sanjib Chaudhary, CC BY 3.0); no NC/ND or commercial music. Approved by Legal (2026-12-28). Audio in Kusunda and Nepali; spokenAudioLanguages kgg, ne; the file's audio stream is tagged kgg (its main language). File: the Internet Archive H.264 852x480 derivative of the DVD version (GyaniMaiya.mp4), letterboxed 2.35:1 picture, with burned-in English subtitles through most of the film; the artwork frames at 910s and the preview from 320s carry none. No separate subtitle file is published. Artwork: zero-text frames of the film (at 910s backdrop, 910s poster), no AI imagery; National Geographic Society, O Foundation and OpenSpeaks logos excluded.",
+        "CC BY-SA 4.0: the director's own Internet Archive upload gyani-maiya_dvd (licenseurl by-sa/4.0); the separate item gyani-maiya states no license and is not used. https://theofdn.org/film/gyani-maiya/ states CC BY-SA 4.0. End credits clear every external audio and text asset under CC0 1.0, CC BY 3.0 or CC BY-SA 3.0/4.0 (including the Global Voices article by Sanjib Chaudhary, CC BY 3.0); no NC/ND or commercial music. Approved by Legal (2026-12-28). Audio in Kusunda and Nepali; spokenAudioLanguages kgg, ne. audioLanguage omitted: Kusunda (kgg) has no ISO 639-2 code, which the MP4 language tag requires. File: the Internet Archive H.264 852x480 derivative of the DVD version (GyaniMaiya.mp4), letterboxed 2.35:1 picture, with burned-in English subtitles through most of the film; the artwork frames at 910s and the preview from 320s carry none. No separate subtitle file is published. Artwork: zero-text frames of the film (at 910s backdrop, 910s poster), no AI imagery; National Geographic Society, O Foundation and OpenSpeaks logos excluded.",
     },
     allowedCountries: null,
     featuredRank: null,
     download: {
       url: 'https://archive.org/download/gyani-maiya_dvd/GyaniMaiya.mp4',
       mime: 'video/mp4',
-      audioLanguage: 'kgg',
     },
     backdrop: { at: 910 },
     poster: { at: 910, centerX: 0.5 },

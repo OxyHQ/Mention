@@ -42,7 +42,6 @@ const ISO_639_2: Readonly<Record<string, string>> = {
   id: 'ind',
   it: 'ita',
   ja: 'jpn',
-  kgg: 'kgg',
   ko: 'kor',
   lt: 'lit',
   lv: 'lav',

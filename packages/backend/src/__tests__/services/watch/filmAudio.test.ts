@@ -129,7 +129,7 @@ describe('a film’s audio tracks', () => {
     expect(primaryLanguage('ES-419')).toBe('es');
     expect(iso6392('or')).toBe('ori');
     expect(iso6392('sat')).toBe('sat');
-    expect(iso6392('kgg')).toBe('kgg');
+    expect(() => iso6392('kgg')).toThrow(/no ISO 639-2/);
     expect(iso6392('ne')).toBe('nep');
     expect(() => iso6392('xx')).toThrow(/no ISO 639-2/);
   });
