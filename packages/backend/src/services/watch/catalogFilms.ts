@@ -406,6 +406,11 @@ const blender = (
   };
 };
 
+const CC_BY_3_0 = {
+  name: 'CC BY 3.0',
+  url: 'https://creativecommons.org/licenses/by/3.0/',
+};
+
 const CC_BY_SA_4_0 = {
   name: 'CC BY-SA 4.0',
   url: 'https://creativecommons.org/licenses/by-sa/4.0/',
@@ -5546,4 +5551,2361 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     trailer: { at: 30, seconds: 15 },
     spokenAudioLanguages: ['zxx'],
   }),
+  {
+    slug: 'wikiemakumeok-donk',
+    kind: 'movie',
+    title: 'WikiEmakumeOK DOnK',
+    synopsis: [
+      en(
+        'Through a collective song and voices from across the Basque Country, this documentary traces the history and weekly gatherings of WikiEmakumeok, a grassroots group of editors working to close the gender gap on Wikipedia.',
+      ),
+      es(
+        'A través de una canción colectiva y testimonios en distintas localidades de Euskadi, este documental recorre la historia y el trabajo semanal de WikiEmakumeok, el colectivo que lucha por reducir la brecha de género en Wikipedia.',
+      ),
+      ar(
+        'من خلال أغنية جماعية وشهادات من مختلف أنحاء إقليم الباسك، يوثّق هذا الفيلم تاريخ مجموعة ويكي-إماكوميوك واجتماعاتها الأسبوعية لتقليص الفجوة بين الجنسين على ويكيبيديا.',
+      ),
+      bn(
+        'একটি সম্মিলিত গান ও বাস্ক অঞ্চলের নানা প্রান্তের কণ্ঠস্বরের মধ্য দিয়ে এই প্রামাণ্যচিত্রটি উইকিমাকুমেওক দলের ইতিহাস ও উইকিপিডিয়ায় লিঙ্গবৈষম্য কমাতে তাদের সাপ্তাহিক প্রচেষ্টা তুলে ধরে।',
+      ),
+      ca(
+        "A través d'una cançó col·lectiva i testimonis d'arreu d'Euskadi, aquest documental recorre la història i les trobades setmanals de WikiEmakumeok, un col·lectiu d'editores que treballa per reduir la bretxa de gènere a la Viquipèdia.",
+      ),
+      de(
+        'Anhand eines gemeinsamen Liedes und Stimmen aus dem gesamten Baskenland zeichnet dieser Dokumentarfilm die Geschichte und die wöchentlichen Treffen von WikiEmakumeok nach, einem Kollektiv gegen den Gender-Gap in der Wikipedia.',
+      ),
+      fr(
+        "À travers une chanson collective et des témoignages venus de tout le Pays basque, ce documentaire retrace l'histoire et les rencontres hebdomadaires de WikiEmakumeok, un collectif qui œuvre à réduire l'écart entre les genres sur Wikipédia.",
+      ),
+      hi(
+        'एक सामूहिक गीत और बास्क क्षेत्र की विविध आवाज़ों के ज़रिये यह वृत्तचित्र विकीएमाकुमेओक के इतिहास और विकिपीडिया पर लैंगिक अंतर को पाटने के उनके साप्ताहिक अभियान को दर्शाता है।',
+      ),
+      id(
+        'Melalui lagu bersama dan kesaksian dari berbagai penjuru Negeri Basque, dokumenter ini menelusuri sejarah dan pertemuan mingguan WikiEmakumeok dalam upaya menutup kesenjangan gender di Wikipedia.',
+      ),
+      it(
+        'Attraverso una canzone collettiva e testimonianze da tutto il Paese Basco, questo documentario racconta la storia e gli incontri settimanali di WikiEmakumeok, il collettivo impegnato a ridurre il divario di genere su Wikipedia.',
+      ),
+      ja(
+        '共同制作の歌とバスク各地の証言を通して、ウィキペディアのジェンダーギャップ解消に毎週取り組む編集者グループ「WikiEmakumeok」の歩みを追うドキュメンタリー。',
+      ),
+      pt(
+        'Por meio de uma canção coletiva e depoimentos de todo o País Basco, este documentário acompanha a história e os encontros semanais do WikiEmakumeok, coletivo que atua para reduzir a disparidade de gênero na Wikipédia.',
+      ),
+      ru(
+        'Через общую песню и голоса участниц со всей Страны Басков этот документальный фильм рассказывает об истории и еженедельных встречах коллектива WikiEmakumeok, сокращающего гендерный разрыв в Википедии.',
+      ),
+      tr(
+        "Ortak bir şarkı ve Bask Bölgesi'nin dört bir yanından tanıklıklar aracılığıyla bu belgesel, Vikipedi'deki cinsiyet uçurumunu kapatmak için her hafta buluşan WikiEmakumeok topluluğunun hikâyesini anlatıyor.",
+      ),
+      zh(
+        '这部纪录片借由一首集体创作的歌曲与巴斯克各地的访谈，记录了维基编辑团体 WikiEmakumeok 每周相聚、努力缩小维基百科性别差距的历程。',
+      ),
+    ],
+    year: 2023,
+    runtimeMinutes: 53,
+    director:
+      'Mentxu Ramilo Araujo, Marisa Barrena Larruzea, Marta Macho Stadler, Make Irigoyen Perurena, Nerea Uriarte Goitia',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      'WikiEmakumeOK DOnK (2023) — Josi Sierra Orrantia (production/editing) & co-directors Mentxu Ramilo Araujo, Marisa Barrena Larruzea, Marta Macho Stadler, Make Irigoyen Perurena, and Nerea Uriarte Goitia; original collaborative music — CC BY-SA 4.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:WikiEmakumeOK_DOnK_ZINEBI65.webm',
+      licensor: 'Josi Sierra Orrantia / WikiEmakumeok',
+      notes:
+        'CC BY-SA 4.0 (uploaded directly by producer/editor Josi Sierra Orrantia under {{self|cc-by-sa-4.0}}; original collaborative music and illustrations verified in end credits). Approved by Legal (2026-12-21). Basque and Spanish dialogue; untagged audio remuxed to eu. All ages: content-based (Oxy editorial). File: Wikimedia 1080p VP9 transcode. No Wikipedia/Wikimedia institutional logos used as titleLogo. Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      ...commons1080p('7/77', 'WikiEmakumeOK_DOnK_ZINEBI65.webm'),
+      audioLanguage: 'eu',
+    },
+    backdrop: { at: 2900 },
+    poster: { at: 2100, centerX: 0.42 },
+    trailer: { at: 2895, seconds: 15 },
+    spokenAudioLanguages: ['eu', 'es'],
+  },
+  {
+    slug: 'notre-jeu-the-cave-flower',
+    kind: 'short',
+    title: 'Notre Jeu: The Cave Flower',
+    synopsis: [
+      en(
+        'After tumbling into a glowing underground cavern, Wayfinder teams up with a shy mushroom creature named Mushy to find a clever way back to the surface in this handcrafted stop-motion short.',
+      ),
+      es(
+        'Tras caer por accidente en una cueva subterránea luminosa, Wayfinder se une a Mushy, una tímida criatura seta, para ingeniárselas y encontrar el camino de vuelta a la superficie en este corto artesanal de stop-motion.',
+      ),
+      ar(
+        'بعد سقوطه في كهف جوفي متوهج، يتعاون وايفايندر مع مخلوق فطري خجول يُدعى ماشي لإيجاد طريقة ذكية للعودة إلى السطح في هذا الفيلم القصير المصنوع يدويًا بتقنية إيقاف الحركة.',
+      ),
+      bn(
+        'একটি আলোকিত ভূগর্ভস্থ গুহায় পড়ে যাওয়ার পর ওয়েফাইন্ডার লাজুক মাশরুম প্রাণী মাশির সঙ্গে মিলে ভূপৃষ্ঠে ফেরার বুদ্ধিদীপ্ত উপায় খোঁজে এই হাতে তৈরি স্টপ-মোশন স্বল্পদৈর্ঘ্য চলচ্চিত্রে।',
+      ),
+      ca(
+        "Després de caure per accident en una cova subterrània lluminosa, Wayfinder s'alia amb en Mushy, una tímida criatura bolet, per trobar una manera enginyosa de tornar a la superfície en aquest curt artesanal d'stop-motion.",
+      ),
+      de(
+        'Nachdem Wayfinder in eine leuchtende unterirdische Höhle gestürzt ist, schließt er sich mit dem schüchternen Pilzwesen Mushy zusammen, um in diesem handgefertigten Stop-Motion-Kurzfilm zurück an die Oberfläche zu gelangen.',
+      ),
+      fr(
+        'Après être tombé dans une caverne souterraine lumineuse, Wayfinder fait équipe avec Mushy, une timide créature champignon, pour trouver comment regagner la surface dans ce court-métrage artisanal en stop-motion.',
+      ),
+      hi(
+        'एक चमकती भूमिगत गुफा में गिरने के बाद, वेफाइंडर शर्मीले मशरूम जीव मशी के साथ मिलकर सतह पर लौटने का चतुराई भरा रास्ता खोजता है—हाथ से बनी इस स्टॉप-मोशन लघु फिल्म में।',
+      ),
+      id(
+        'Setelah terjatuh ke dalam gua bawah tanah yang berpendar, Wayfinder bekerja sama dengan makhluk jamur pemalu bernama Mushy untuk mencari cara kembali ke permukaan dalam film pendek stop-motion buatan tangan ini.',
+      ),
+      it(
+        'Dopo essere caduto in una caverna sotterranea luminosa, Wayfinder fa squadra con Mushy, una timida creatura fungo, per trovare un modo ingegnoso di tornare in superficie in questo corto artigianale in stop-motion.',
+      ),
+      ja(
+        '光る地下洞窟へ落ちたウェイファインダーが、内気なキノコの生き物マッシーと力を合わせ、地上へ戻る方法を模索する手作りのストップモーション短編アニメーション。',
+      ),
+      pt(
+        'Depois de cair em uma caverna subterrânea luminosa, Wayfinder se une a Mushy, uma tímida criatura cogumelo, para encontrar uma forma criativa de voltar à superfície neste curta artesanal em stop-motion.',
+      ),
+      ru(
+        'Провалившись в светящуюся подземную пещеру, Уэйфайндер объединяется с застенчивым грибным созданием Маши, чтобы найти остроумный способ вернуться на поверхность в этом рукотворном кукольном мультфильме.',
+      ),
+      tr(
+        'Parıldayan bir yeraltı mağarasına düştükten sonra Wayfinder, utangaç mantar yaratık Mushy ile güçlerini birleştirerek yüzeye dönmenin zekice bir yolunu arıyor; el yapımı bir stop-motion kısa film.',
+      ),
+      zh(
+        '意外坠入发光的地下洞穴后，探路者与害羞的蘑菇生物马西携手合作，在这部手工定格动画短片中想方设法重返地面。',
+      ),
+    ],
+    year: 2024,
+    runtimeMinutes: 3,
+    director: 'Emma Rose Marshall',
+    genres: ['animation', 'fantasy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution:
+      'Notre Jeu: The Cave Flower (2024) — Emma Rose Marshall & Leroux van Diemen (Spunkyrose Studio) — CC BY 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Emma_Rose_Marshall_-_Notre_Jeu_-_Cave_Flower,_The_(2024).webm',
+      licensor: 'Emma Rose Marshall & Leroux van Diemen / Spunkyrose Studio',
+      notes:
+        'CC BY 3.0 (Commons LicenseReview by GRuban on 2024-02-06 from YouTube IAddN9QnjJ4; 100% original Spunkyrose Studio production — Emma Rose Marshall and Leroux van Diemen). Approved by Legal (2026-12-21). All ages: content-based (Oxy editorial). File: Commons 4K UHD WebM (audio tagged eng). Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/2/20/Emma_Rose_Marshall_-_Notre_Jeu_-_Cave_Flower%2C_The_%282024%29.webm',
+      mime: 'video/webm',
+    },
+    backdrop: { at: 95 },
+    poster: { at: 150, centerX: 0.6 },
+    trailer: { at: 90, seconds: 15 },
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'terrarium',
+    kind: 'short',
+    title: 'Terrarium',
+    synopsis: [
+      en(
+        'Kiwi, a tiny succulent determined to save her kingdom inside an abandoned apartment, braves a perilous journey across the towering kitchen to bring back water from the sink.',
+      ),
+      es(
+        'Kiwi, una pequeña planta suculenta decidida a salvar su reino en un apartamento abandonado, emprende una peligrosa travesía por la inmensa cocina hasta el fregadero para conseguir agua.',
+      ),
+      ar(
+        'كيوي، نبتة عصارية صغيرة عازمة على إنقاذ مملكتها داخل شقة مهجورة، تخوض رحلة محفوفة بالمخاطر عبر المطبخ الشاهق لجلب الماء من الحوض.',
+      ),
+      bn(
+        'পরিত্যক্ত একটি অ্যাপার্টমেন্টের ভেতর নিজের রাজ্য বাঁচাতে দৃঢ়প্রতিজ্ঞ ছোট্ট সাকুলেন্ট গাছ কিউই বিশাল রান্নাঘর পেরিয়ে সিঙ্ক থেকে পানি আনার বিপদসঙ্কুল অভিযানে নামে।',
+      ),
+      ca(
+        "La Kiwi, una petita planta suculenta decidida a salvar el seu regne dins d'un apartament abandonat, emprèn una travessia perillosa per una cuina gegantina fins a l'aigüera per portar-hi aigua.",
+      ),
+      de(
+        'Kiwi, eine winzige Sukkulente, die ihr Königreich in einer verlassenen Wohnung retten will, wagt eine gefährliche Reise durch die riesige Küche bis zur Spüle, um Wasser zu holen.',
+      ),
+      fr(
+        "Kiwi, une minuscule plante succulente déterminée à sauver son royaume dans un appartement abandonné, entreprend une périlleuse expédition à travers la cuisine jusqu'à l'évier pour rapporter de l'eau.",
+      ),
+      hi(
+        'एक वीरान अपार्टमेंट में अपने राज्य को बचाने के लिए दृढ़संकल्प नन्हा सक्यूलेंट पौधा कीवी, सिंक से पानी लाने के लिए विशाल रसोई के पार एक जोखिम भरी यात्रा पर निकल पड़ता है।',
+      ),
+      id(
+        'Kiwi, tanaman sukulen mungil yang bertekad menyelamatkan kerajaannya di dalam apartemen terbengkalai, menempuh perjalanan berbahaya melintasi dapur raksasa demi mengambil air dari wastafel.',
+      ),
+      it(
+        "Kiwi, una minuscola pianta grassa decisa a salvare il suo regno in un appartamento abbandonato, affronta un viaggio pericoloso attraverso la gigantesca cucina fino al lavello per recuperare dell'acqua.",
+      ),
+      ja(
+        '廃墟のアパートにある自分の王国を救うため、小さな多肉植物のキウイが巨大なキッチンを横断し、シンクから水を持ち帰る危険な冒険に挑む2D短編アニメ。',
+      ),
+      pt(
+        'Kiwi, uma pequena suculenta determinada a salvar seu reino em um apartamento abandonado, encara uma jornada perigosa pela cozinha gigantesca até a pia para buscar água.',
+      ),
+      ru(
+        'Крошечный суккулент Киви, решивший спасти своё королевство в заброшенной квартире, отправляется в опасное путешествие через огромную кухню к раковине за водой.',
+      ),
+      tr(
+        'Terk edilmiş bir dairedeki krallığını kurtarmaya kararlı minik sukulent Kiwi, lavabodan su getirmek için dev mutfak boyunca tehlikeli bir yolculuğa çıkar.',
+      ),
+      zh(
+        '为了拯救废弃公寓里的植物王国，小小的多肉植物奇异果踏上穿越巨型厨房的惊险旅程，只为从水槽取回救命之水。',
+      ),
+    ],
+    year: 2023,
+    runtimeMinutes: 3,
+    director: 'Max Richey',
+    genres: ['animation', 'fantasy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution: `Terrarium (2023) — Max Richey (SCAD) & crew — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Max_Richey_-_Terrarium_(2023).webm',
+      licensor: 'Max Richey',
+      notes:
+        'CC BY 3.0 (Commons LicenseReview by GRuban on 2023-07-16 from YouTube h7s3edIw_Rk; SCAD student production by Max Richey and crew, no third-party commercial music or clips). Approved by Legal (2026-12-21). All ages: content-based (Oxy editorial). File: Commons 1080p WebM (audio tagged eng; artwork frames verified text-free). No SCAD logo used as titleLogo. Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/d/d9/Max_Richey_-_Terrarium_%282023%29.webm',
+      mime: 'video/webm',
+    },
+    backdrop: { at: 75 },
+    poster: { at: 35, centerX: 0.44 },
+    trailer: { at: 70, seconds: 15 },
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'no-need-to-rush-life',
+    kind: 'short',
+    title: 'No Need to Rush Life',
+    synopsis: [
+      en(
+        'A reckless driver tears along winding Austrian Alpine roads, ignoring every warning sign along the way until his impatience finally catches up with him in this dialogue-free 3D animated short.',
+      ),
+      es(
+        'Un conductor imprudente acelera sin freno por las sinuosas carreteras alpinas de Austria, ignorando cada señal de advertencia hasta que la prisa le pasa factura en este corto de animación 3D sin diálogos.',
+      ),
+      ar(
+        'ينطلق سائق متهور بسرعة جنونية على طرق جبال الألب النمساوية المتعرجة، متجاهلًا كل إشارات التحذير حتى يدركه ثمن عجلته في هذا الفيلم الكرتوني ثلاثي الأبعاد الصامت.',
+      ),
+      bn(
+        'অস্ট্রিয়ার আল্পস পর্বতমালার আঁকাবাঁকা রাস্তায় বেপরোয়া এক চালক প্রতিটি সতর্কসংকেত উপেক্ষা করে ছুটে চলে, যতক্ষণ না তাড়াহুড়োর চরম মূল্য দিতে হয়—সংলাপহীন এক থ্রিডি অ্যানিমেটেড স্বল্পদৈর্ঘ্য চলচ্চিত্র।',
+      ),
+      ca(
+        "Un conductor temerari corre a tota velocitat per les sinuoses carreteres alpines d'Àustria, ignorant cada senyal d'avís fins que la impaciència li passa factura en aquest curt d'animació 3D sense diàlegs.",
+      ),
+      de(
+        'Ein rücksichtsloser Fahrer rast über kurvenreiche österreichische Alpenstraßen und ignoriert jedes Warnschild, bis ihn seine Ungeduld schließlich einholt – ein dialogfreier 3D-Animationskurzfilm.',
+      ),
+      fr(
+        "Un conducteur imprudent file à toute allure sur les routes sinueuses des Alpes autrichiennes, ignorant chaque panneau d'avertissement jusqu'à ce que sa précipitation le rattrape, dans ce court-métrage d'animation 3D sans dialogues.",
+      ),
+      hi(
+        'एक लापरवाह ड्राइवर ऑस्ट्रिया के आल्प्स की घुमावदार पहाड़ी सड़कों पर हर चेतावनी संकेत को अनदेखा करते हुए तेज़ रफ़्तार से दौड़ता है, जब तक उसकी जल्दबाज़ी उस पर भारी न पड़ जाए—एक संवादरहित 3D एनिमेटेड लघु फिल्म।',
+      ),
+      id(
+        'Seorang pengemudi nekat melaju kencang di jalanan berkelok Pegunungan Alpen Austria, mengabaikan setiap rambu peringatan hingga ketidaksabarannya berujung petaka dalam film animasi 3D tanpa dialog ini.',
+      ),
+      it(
+        "Un automobilista spericolato sfreccia sulle tortuose strade alpine austriache ignorando ogni segnale di pericolo finché la fretta non gli presenta il conto, in questo corto d'animazione 3D senza dialoghi.",
+      ),
+      ja(
+        'オーストリア・アルプスの曲がりくねった山道を猛スピードで飛ばし、すべての標識を無視し続ける無謀なドライバーがやがて報いを受ける、セリフなしの3D短編アニメ。',
+      ),
+      pt(
+        'Um motorista imprudente acelera pelas sinuosas estradas alpinas da Áustria ignorando cada placa de aviso até que a pressa finalmente cobra seu preço neste curta de animação 3D sem diálogos.',
+      ),
+      ru(
+        'Лихой водитель мчится по извилистым дорогам австрийских Альп, игнорируя все предупреждающие знаки, пока спешка не оборачивается расплатой — в этом 3D-мультфильме без диалогов.',
+      ),
+      tr(
+        "Pervasız bir sürücü, Avusturya Alpleri'nin virajlı yollarında her uyarı levhasını hiçe sayarak hızla ilerler; ta ki aceleciliği sonunda bedelini ödetene kadar—diyalogsuz bir 3D animasyon kısa film.",
+      ),
+      zh(
+        '一名鲁莽的司机在蜿蜒的奥地利阿尔卑斯山路上飞驰，无视沿途所有警示标志，最终在这部无对白3D动画短片中为急躁付出代价。',
+      ),
+    ],
+    year: 2022,
+    runtimeMinutes: 4,
+    director: 'Jona Melvin Grobe',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution:
+      'No Need to Rush Life (2022) — Jona Melvin Grobe; original music & sound design: Kilian Konz — CC BY 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Jona_Melvin_Grobe_-_No_Need_to_Rush_Life_(2022).webm',
+      licensor: 'Jona Melvin Grobe',
+      notes:
+        'CC BY 3.0 (Commons LicenseReview by GRuban on 2022-07-06 from Vimeo 726482334; original music and sound design by Kilian Konz and Jona Melvin Grobe). Approved by Legal (2026-12-21). No dialogue; untagged audio remuxed to zxx. All ages: content-based (Oxy editorial). File: Commons 2K CinemaScope WebM (2048x870). Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/2/29/Jona_Melvin_Grobe_-_No_Need_to_Rush_Life_%282022%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 108 },
+    poster: { at: 100, centerX: 0.72 },
+    trailer: { at: 98, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'the-minos-paradox',
+    kind: 'short',
+    title: 'The Minos Paradox',
+    synopsis: [
+      en(
+        'In a sunlit labyrinth spanning dimensions, a lone sci-fi warrior confronts a reimagined Minotaur in this dialogue-free Unreal Engine 5 short.',
+      ),
+      es(
+        'En un laberinto soleado entre dimensiones, un guerrero solitario de ciencia ficción se enfrenta a un Minotauro reinventado en este corto mudo en Unreal Engine 5.',
+      ),
+      ar(
+        'في متاهة مشمسة تمتد عبر الأبعاد، يواجه محارب خيال علمي وحيد مينوتورًا أُعيد تصوره في هذا الفيلم القصير الصامت المصنوع بمحرك Unreal Engine 5.',
+      ),
+      bn(
+        'বিভিন্ন মাত্রাজুড়ে বিস্তৃত এক রৌদ্রোজ্জ্বল গোলকধাঁধায় একাকী কল্পবিজ্ঞান যোদ্ধা নতুন রূপের মিনোটরের মুখোমুখি হয় এই সংলাপহীন আনরিয়েল ইঞ্জিন ৫ স্বল্পদৈর্ঘ্য চলচ্চিত্রে।',
+      ),
+      ca(
+        "En un laberint assolellat entre dimensions, un guerrer solitari de ciència-ficció s'enfronta a un Minotaure reinventat en aquest curt mut en Unreal Engine 5.",
+      ),
+      de(
+        'In einem sonnendurchfluteten Labyrinth zwischen den Dimensionen stellt sich ein einsamer Sci-Fi-Krieger einem neu interpretierten Minotaurus in diesem dialoglosen Unreal-Engine-5-Kurzfilm.',
+      ),
+      fr(
+        'Dans un labyrinthe baigné de soleil entre les dimensions, un guerrier de science-fiction solitaire affronte un Minotaure réinventé dans ce court-métrage muet réalisé sous Unreal Engine 5.',
+      ),
+      hi(
+        'कई आयामों में फैली धूप भरी भूलभुलैया में एक अकेला साइंस-फिक्शन योद्धा नए रूप के मिनोटौर से भिड़ता है—अनरियल इंजन 5 में बनी यह संवादरहित लघु फिल्म है।',
+      ),
+      id(
+        'Di dalam labirin bermandikan cahaya matahari lintas dimensi, seorang prajurit fiksi ilmiah tunggal menghadapi Minotaur versi baru dalam film pendek tanpa dialog berteknologi Unreal Engine 5 ini.',
+      ),
+      it(
+        'In un labirinto assolato sospeso tra le dimensioni, un guerriero fantascientifico solitario affronta un Minotauro reinventato in questo cortometraggio muto realizzato in Unreal Engine 5.',
+      ),
+      ja(
+        '次元をまたぐ陽光の迷宮で、孤独なSF戦士が再構築されたミノタウロスに立ち向かう、Unreal Engine 5制作のセリフなし短編映画。',
+      ),
+      pt(
+        'Em um labirinto ensolarado entre dimensões, um guerreiro solitário de ficção científica enfrenta um Minotauro reinventado neste curta mudo feito na Unreal Engine 5.',
+      ),
+      ru(
+        'В залитом солнцем лабиринте между измерениями одинокий научно-фантастический воин сталкивается с переосмысленным Минотавром в этой короткометражке без диалогов на Unreal Engine 5.',
+      ),
+      tr(
+        'Boyutlar arasında uzanan güneşli bir labirentte, yalnız bir bilimkurgu savaşçısı Unreal Engine 5 ile yapılmış bu diyalogsuz kısa filmde yeniden yorumlanan bir Minotaur ile yüzleşir.',
+      ),
+      zh(
+        '在一座跨越维度的阳光迷宫中，一名孤独的科幻战士与重新构想的牛头怪正面交锋——这是一部采用虚幻引擎5制作的无对白短片。',
+      ),
+    ],
+    year: 2025,
+    runtimeMinutes: 5,
+    director: 'Bruno Cailloux',
+    genres: ['science-fiction', 'fantasy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '13',
+    attribution:
+      'The Minos Paradox (2025) — Bruno Cailloux; original music & sound design: Tiernan Piroué — CC BY 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:The_Minos_Paradox_-_A_Sci-Fi_Mythological_Short_Film,_Cinematic_Unreal_Engine_5.webm',
+      licensor: 'Bruno Cailloux',
+      notes:
+        'CC BY 3.0 (live YouTube OtRCsl2oloo CC BY active; Commons LicenseReview by Dyolf77 on 2025-12-10; original music and sound effects by Tiernan Piroué; standard Unreal Engine / Marketplace licenses permit linear rendered video output). Approved by Legal (2026-12-22). Dialogue-free (verified via Whisper); untagged audio remuxed to zxx. Age 13+: mild sci-fi combat, content-based (Oxy editorial). File: Commons 1080p AV1 WebM (canonical /8/8c/ URL). Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/8/8c/The_Minos_Paradox_-_A_Sci-Fi_Mythological_Short_Film%2C_Cinematic_Unreal_Engine_5.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 235 },
+    poster: { at: 65, centerX: 0.49 },
+    trailer: { at: 60, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'bun-hunting-overture',
+    kind: 'short',
+    title: 'Bun Hunting: Overture',
+    synopsis: [
+      en(
+        'In peaceful Fudge Forest, boastful wolf Hank Howell sets out to catch the clever rabbit Billy Buns, kicking off a frantic 2D animated slapstick chase.',
+      ),
+      es(
+        'En el apacible bosque Fudge, el fanfarrón lobo Hank Howell intenta atrapar al astuto conejo Billy Buns, desatando una frenética comedia de animación 2D.',
+      ),
+      ar(
+        'في غابة فادج الهادئة، ينطلق الذئب المتباهي هانك هاول لمطاردة الأرنب الذكي بيلي بانز، في مطاردة كرتونية ثنائية الأبعاد حافلة بالكوميديا والحركة.',
+      ),
+      bn(
+        'শান্ত ফাজ অরণ্যে দাম্ভিক নেকড়ে হ্যাঙ্ক হাওয়েল চতুর খরগোশ বিলি বানসকে ধরতে বেরোয়, আর শুরু হয় জমজমাট ২ডি অ্যানিমেটেড হাস্যরসাত্মক ধাওয়া।',
+      ),
+      ca(
+        "Al tranquil bosc Fudge, el llop fanfarró Hank Howell intenta atrapar l'astut conill Billy Buns, desencadenant una frenètica comèdia d'animació 2D.",
+      ),
+      de(
+        'Im friedlichen Fudge-Wald will der prahlerische Wolf Hank Howell den schlauen Hasen Billy Buns fangen und löst eine rasante 2D-Slapstick-Verfolgungsjagd aus.',
+      ),
+      fr(
+        "Dans la paisible forêt de Fudge, le loup vantard Hank Howell tente d'attraper le malicieux lapin Billy Buns, lançant une poursuite burlesque effrénée en animation 2D.",
+      ),
+      hi(
+        'शांत फज जंगल में घमंडी भेड़िया हैंक हॉवेल चतुर खरगोश बिली बन्स को पकड़ने निकलता है, जिससे एक तेज़-तर्रार 2डी एनिमेटेड कॉमेडी पीछा शुरू हो जाता है।',
+      ),
+      id(
+        'Di Hutan Fudge yang damai, serigala sombong Hank Howell berusaha menangkap kelinci cerdik Billy Buns, memicu kejar-kejaran komedi animasi 2D yang penuh aksi.',
+      ),
+      it(
+        "Nella pacifica Foresta di Fudge, il lupo spaccone Hank Howell cerca di catturare l'astuto coniglio Billy Buns, dando il via a un frenetico inseguimento comico in animazione 2D.",
+      ),
+      ja(
+        '穏やかなファッジの森で、自慢屋のオオカミ・ハンク・ハウエルが賢いウサギのビリー・バンズを捕まえようとし、ドタバタ2Dアニメの追いかけっこが始まる。',
+      ),
+      pt(
+        'Na pacata Floresta Fudge, o lobo exibido Hank Howell tenta capturar o esperto coelho Billy Buns, dando início a uma frenética comédia de animação 2D.',
+      ),
+      ru(
+        'В тихом лесу Фадж хвастливый волк Хэнк Хауэлл пытается поймать хитрого кролика Билли Банса, начиная стремительную комедийную погоню в 2D-анимации.',
+      ),
+      tr(
+        "Huzurlu Fudge Ormanı'nda böbürlenen kurt Hank Howell, kurnaz tavşan Billy Buns'ı yakalamaya çalışır ve çılgın bir 2D animasyon kovalamaca başlar.",
+      ),
+      zh(
+        '在宁静的软糖森林里，爱吹牛的大灰狼汉克·豪厄尔企图抓住机灵的兔子比利·邦斯，引发了一场节奏飞快的2D滑稽动画追逐战。',
+      ),
+    ],
+    year: 2024,
+    runtimeMinutes: 3,
+    director: 'Piti Yindee',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC0-1.0',
+    ageRating: '0',
+    attribution:
+      'Bun Hunting: Overture (2024) — Piti Yindee; script: Piti Yindee & Leonard Kirke; original music: @JDM_Score (CC0 1.0); Spanish (ES) dub: David Flores Pérez; French dub: Piti Yindee; Thai dub: Maina Studio (dubs CC BY 3.0). ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Piti_Yindee_-_Hank_Howell_-_Bun_Hunting_-_Overture_(2024).webm',
+      licensor: 'Piti Yindee',
+      notes:
+        "CC0 1.0 (visually confirmed on end card at 2:51; Commons LicenseReview by GRuban on 2024-10-04; YouTube pFHd10nhaLY also carries active CC BY; original music by @JDM_Score). Approved by Legal (2026-12-22). English dialogue (Commons 4K UHD WebM audio tagged eng; the official manual dubs es-ES (David Flores Pérez), fr (Piti Yindee) and th (Maina Studio), CC BY 3.0, are published on YouTube pFHd10nhaLY and stored in the @mention account's Oxy Files for audioTracks). All ages: content-based (Oxy editorial). Artwork: frames of the film, no AI imagery.",
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/c/c8/Piti_Yindee_-_Hank_Howell_-_Bun_Hunting_-_Overture_%282024%29.webm',
+      mime: 'video/webm',
+    },
+    // The film's own sound, then the official manual dubs published with it (CC BY 3.0), stored in @mention's Oxy Files.
+    audioTracks: [
+      { language: 'en', label: 'English', kind: 'original' },
+      {
+        language: 'es-ES',
+        label: 'Español (España)',
+        kind: 'dub',
+        url: 'https://cloud.oxy.so/01a2c017-fe40-7372-912f-f9b20b6558ae',
+        official: true,
+        credit: 'Spanish (ES) dub: official, David Flores Pérez',
+        creditUrl: 'https://locutordavid.es/',
+        license: CC_BY_3_0,
+      },
+      {
+        language: 'fr',
+        label: 'Français',
+        kind: 'dub',
+        url: 'https://cloud.oxy.so/01a2c018-329f-726b-8f53-5998094f6acb',
+        official: true,
+        credit: 'French dub: official, Piti Yindee',
+        creditUrl: 'https://www.youtube.com/watch?v=pFHd10nhaLY',
+        license: CC_BY_3_0,
+      },
+      {
+        language: 'th',
+        label: 'ไทย',
+        kind: 'dub',
+        url: 'https://cloud.oxy.so/01a2c018-324a-77b0-a05d-79bdf80d3d2a',
+        official: true,
+        credit: 'Thai dub: official, Maina Studio',
+        creditUrl: 'https://sites.google.com/view/mainastudio',
+        license: CC_BY_3_0,
+      },
+    ],
+    backdrop: { at: 80 },
+    poster: { at: 80, centerX: 0.37 },
+    trailer: { at: 78, seconds: 15 },
+    spokenAudioLanguages: ['en', 'es', 'fr', 'th'],
+  },
+  {
+    slug: 'breakfast-at-the-bodega',
+    kind: 'short',
+    title: 'Breakfast at the Bodega',
+    synopsis: [
+      en(
+        "In this Brooklyn fairy tale, a young man working in his family's corner bodega fights to pursue his dream of becoming a French pastry chef against his father's wishes.",
+      ),
+      es(
+        'En este cuento de hadas en Brooklyn, un joven que trabaja en la bodega familiar lucha por cumplir su sueño de ser pastelero francés pese a la oposición de su padre.',
+      ),
+      ar(
+        'في هذه الحكاية الخيالية في بروكلين، يكافح شاب يعمل في بقالة عائلته لتحقيق حلمه في أن يصبح طاهي حلويات فرنسيًا رغم معارضة والده.',
+      ),
+      bn(
+        'ব্রুকলিনের এই রূপকথার গল্পে পারিবারিক দোকানে কাজ করা এক তরুণ তার বাবার আপত্তি সত্ত্বেও ফরাসি পেস্ট্রি শেফ হওয়ার স্বপ্ন পূরণের জন্য লড়াই করে।',
+      ),
+      ca(
+        "En aquest conte de fades a Brooklyn, un jove que treballa a la botiga familiar lluita per complir el somni de ser pastisser francès malgrat l'oposició del seu pare.",
+      ),
+      de(
+        'In diesem Märchen aus Brooklyn kämpft ein junger Mann, der in der Familien-Bodega arbeitet, gegen den Willen seines Vaters für seinen Traum, französischer Konditor zu werden.',
+      ),
+      fr(
+        "Dans ce conte de fées à Brooklyn, un jeune homme travaillant dans l'épicerie familiale se bat pour réaliser son rêve de devenir pâtissier français malgré l'opposition de son père.",
+      ),
+      hi(
+        'ब्रुकलिन की इस आधुनिक परीकथा में परिवार की दुकान में काम करने वाला एक युवक अपने पिता की मर्ज़ी के खिलाफ फ्रेंच पेस्ट्री शेफ बनने के अपने सपने के लिए लड़ता है।',
+      ),
+      id(
+        'Dalam kisah dongeng berlatar Brooklyn ini, seorang pemuda yang bekerja di toko kelontong keluarganya berjuang mengejar mimpinya menjadi koki pastri Prancis meski ditentang sang ayah.',
+      ),
+      it(
+        'In questa fiaba ambientata a Brooklyn, un giovane che lavora nella bodega di famiglia lotta per inseguire il sogno di diventare pasticciere francese contro il volere del padre.',
+      ),
+      ja(
+        'ブルックリンを舞台にした現代のおとぎ話。家業のボデガで働く青年が、父の反対を押し切ってフランス菓子職人になる夢を追いかける。',
+      ),
+      pt(
+        'Neste conto de fadas no Brooklyn, um jovem que trabalha na mercearia da família luta para realizar o sonho de se tornar confeiteiro francês contra a vontade do pai.',
+      ),
+      ru(
+        'В этой бруклинской сказке юноша, работающий в семейной лавке, борется за мечту стать французским кондитером вопреки воле отца.',
+      ),
+      tr(
+        "Brooklyn'de geçen bu modern masalda, ailesinin bakkalında çalışan genç bir adam, babasının itirazlarına rağmen Fransız pasta şefi olma hayalinin peşinden gider.",
+      ),
+      zh(
+        '在这个布鲁克林童话故事中，一名在家族杂货店工作的年轻人顶着父亲的反对，努力追寻成为法国甜点师的梦想。',
+      ),
+    ],
+    year: 2022,
+    runtimeMinutes: 14,
+    director: 'Marina Elise Barham',
+    genres: ['drama', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '13',
+    attribution:
+      'Breakfast at the Bodega (2022) — Marina Elise Barham; script: Cameron Strittmatter & Marina Elise Barham; original music: Bradley Thomas Turner — CC BY 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Breakfast_at_the_Bodega.webm',
+      licensor: 'Marina Elise Barham',
+      notes:
+        'CC BY 3.0 (Commons LicenseReview by King of Hearts on 2025-08-09 verifying Vimeo 763150738; original score by Bradley Thomas Turner, no third-party commercial music or archival clips). Approved by Legal (2026-12-22). English dialogue; untagged audio remuxed to en. Age 13+: brief cigarette smoking, content-based (Oxy editorial). File: Wikimedia 1080p VP9 transcode of 4K DCI master. Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      ...commons1080p('0/02', 'Breakfast_at_the_Bodega.webm'),
+      audioLanguage: 'en',
+    },
+    backdrop: { at: 760 },
+    poster: { at: 180, centerX: 0.58 },
+    trailer: { at: 175, seconds: 15 },
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'afternoon-class',
+    kind: 'short',
+    title: 'Afternoon Class',
+    synopsis: [
+      en(
+        'A drowsy student wages a surreal, escalating battle against sleep during a languid afternoon lecture as his heavy head takes on a wild life of its own.',
+      ),
+      es(
+        'Un estudiante adormilado libra una batalla surrealista y desternillante contra el sueño en plena clase de tarde mientras el peso de su cabeza cobra vida propia.',
+      ),
+      ar(
+        'يخوض طالب يغلبه النعاس معركة سريالية متصاعدة ضد النوم خلال محاضرة بعد الظهر، بينما يتحول ثقل رأسه إلى كابوس هزلي جامح.',
+      ),
+      bn(
+        'বিকেলের অলস ক্লাসে এক ঘুমকাতুরে ছাত্র ঘুমের বিরুদ্ধে এক অদ্ভুত ও হাস্যকর লড়াই চালায়, যখন তার ভারী মাথা যেন নিজের মতোই আচরণ করতে শুরু করে।',
+      ),
+      ca(
+        'Un estudiant adormit lliura una batalla surrealista i divertidíssima contra la son en plena classe de tarda mentre el pes del cap cobra vida pròpia.',
+      ),
+      de(
+        'Ein schläfriger Student kämpft in einer trägen Nachmittagsvorlesung einen surrealen, eskalierenden Kampf gegen die Müdigkeit, während sein schwerer Kopf ein Eigenleben entwickelt.',
+      ),
+      fr(
+        "Un étudiant assoupi mène un combat surréaliste et hilarant contre le sommeil pendant un cours d'après-midi, alors que sa tête trop lourde semble prendre vie.",
+      ),
+      hi(
+        'दोपहर की सुस्त क्लास में नींद से झूमता एक छात्र जगे रहने की अजीबोगरीब और मज़ेदार जंग लड़ता है, जब उसका भारी सिर मानो अपनी ही मर्ज़ी से चलने लगता है।',
+      ),
+      id(
+        'Seorang siswa yang mengantuk menjalani pertarungan surealis nan kocak melawan kantuk di kelas sore saat kepalanya yang berat seolah hidup sendiri.',
+      ),
+      it(
+        'Uno studente assonnato combatte una battaglia surreale ed esilarante contro il sonno durante una lezione pomeridiana, mentre la sua testa pesante prende vita propria.',
+      ),
+      ja(
+        '午後の退屈な授業中、眠気に襲われた学生が重たい頭と格闘しながら繰り広げる、シュールでユーモラスな睡魔との戦い。',
+      ),
+      pt(
+        'Um estudante sonolento trava uma batalha surreal e hilária contra o sono durante uma aula à tarde, enquanto sua cabeça pesada ganha vida própria.',
+      ),
+      ru(
+        'Сонный студент ведёт сюрреалистическую и уморительную битву со сном на дневной лекции, пока его тяжёлая голова начинает жить собственной жизнью.',
+      ),
+      tr(
+        'Uykulu bir öğrenci, öğleden sonra dersinde ağırlaşan başı adeta kendi hayatını yaşarken uykuya karşı gerçeküstü ve komik bir mücadele verir.',
+      ),
+      zh(
+        '在慵懒的午后课堂上，一名昏昏欲睡的学生与睡意展开了一场荒诞爆笑的拉锯战，沉重的脑袋仿佛有了自己的生命。',
+      ),
+    ],
+    year: 2014,
+    runtimeMinutes: 4,
+    director: 'Seoro Oh',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution:
+      'Afternoon Class (2014) — Seoro Oh; original music: Hyeji Jung; sound: Bluecap — CC BY 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Afternoon_Class_-_Animation_Short_Film_(2014).webm',
+      licensor: 'Seoro Oh',
+      notes:
+        'CC BY 3.0 (live YouTube CAYDRIbXFAc CC BY active; end credits verified: Seoro Oh, music by Hyeji Jung, sound by Bluecap). Approved by Legal (2026-12-22). Dialogue-free (verified via Whisper); source audio tagged eng remuxed to zxx. All ages: content-based (Oxy editorial). File: Commons 1080p AV1 WebM. No ChungKang College institutional logo used as titleLogo. Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/0/08/Afternoon_Class_-_Animation_Short_Film_%282014%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 195 },
+    poster: { at: 50, centerX: 0.44 },
+    trailer: { at: 45, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'oo',
+    kind: 'short',
+    title: '(OO)',
+    synopsis: [
+      en(
+        "A kinetic, wildly inventive 2D animated fantasy plunging inside a person's nostrils to reveal the chaotic micro-world triggered by every sniff, itch, and sneeze.",
+      ),
+      es(
+        'Una fantasía animada en 2D frenética y rebosante de ingenio que se adentra en las fosas nasales para revelar el caótico micromundo que desatan cada picor y estornudo.',
+      ),
+      ar(
+        'خيال رسوم متحركة ثنائي الأبعاد مفعم بالحيوية والابتكار يغوص داخل فتحتي الأنف ليكشف العالم الصغير الفوضوي الذي يثيره كل عطاس وحكة.',
+      ),
+      bn(
+        'প্রাণবন্ত ও দারুণ কল্পনাপ্রসূত এক ২ডি অ্যানিমেটেড ফ্যান্টাসি, যা মানুষের নাকের ভেতর ঢুকে প্রতিটি হাঁচি ও চুলকানির পেছনের অদ্ভুত জগৎ তুলে ধরে।',
+      ),
+      ca(
+        "Una fantasia animada en 2D frenètica i enginyosa que s'endinsa a les fosses nasals per revelar el caòtic micromón que desfermen cada picor i esternut.",
+      ),
+      de(
+        'Eine rasante, höchst einfallsreiche 2D-Animationsfantasie, die tief in die Nasenlöcher eines Menschen eintaucht und die chaotische Mikrowelt hinter jedem Niesen enthüllt.',
+      ),
+      fr(
+        "Une fantaisie animée en 2D frénétique et pleine d'invention qui plonge dans les narines d'un homme pour révéler le micromonde chaotique déclenché par chaque éternuement.",
+      ),
+      hi(
+        'तेज़ रफ्तार और बेहद कल्पनाशील 2डी एनिमेटेड फैंटेसी, जो इंसान की नाक के भीतर झांककर हर छींक और खुजली से पैदा होने वाली अजीबोगरीब दुनिया दिखाती है।',
+      ),
+      id(
+        'Fantasi animasi 2D yang enerjik dan penuh imajinasi, menyelami lubang hidung seseorang untuk mengungkap dunia mikro kacau di balik setiap rasa gatal dan bersin.',
+      ),
+      it(
+        'Una fantasia animata in 2D frenetica e geniale che si tuffa dentro le narici di una persona per svelare il caotico micromondo scatenato da ogni prurito e starnuto.',
+      ),
+      ja(
+        'くしゃみやむず痒さのたびに引き起こされる混沌としたミクロの世界を描く、人の鼻の穴の中へ飛び込む疾走感あふれる2Dアニメファンタジー。',
+      ),
+      pt(
+        'Uma fantasia de animação 2D frenética e inventiva que mergulha dentro das narinas de uma pessoa para revelar o micromundo caótico provocado por cada espirro e coceira.',
+      ),
+      ru(
+        'Стремительная и невероятно изобретательная 2D-анимационная фантазия, заглядывающая внутрь ноздрей человека, чтобы показать хаотичный микромир каждого чихания.',
+      ),
+      tr(
+        'Her kaşıntı ve hapşırıkla harekete geçen kaotik mikro dünyayı keşfetmek için insanın burun deliklerinin içine dalan tempolu ve yaratıcı bir 2D animasyon fantezisi.',
+      ),
+      zh(
+        '一部节奏飞快、极具创意的2D奇幻动画，深入人的鼻孔内部，展现每一次发痒、吸鼻和打喷嚏背后的疯狂微观世界。',
+      ),
+    ],
+    year: 2017,
+    runtimeMinutes: 6,
+    director: 'Seoro Oh',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution: `(OO) (2017) — Seoro Oh — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:(OO)_-_Animation_Short_Film_(2017).webm',
+      licensor: 'Seoro Oh',
+      notes:
+        'CC BY 3.0 (live YouTube cHJprFGzH0k CC BY active; end credits and YouTube description verified: by Seoro Oh, no third-party commercial music). Approved by Legal (2026-12-22). Dialogue-free (verified via Whisper); source audio tagged eng remuxed to zxx. All ages: content-based (Oxy editorial). File: Commons 1080p AV1 WebM. Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/1/10/%28OO%29_-_Animation_Short_Film_%282017%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 275 },
+    poster: { at: 75, centerX: 0.52 },
+    trailer: { at: 265, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'popo-carnaval',
+    kind: 'short',
+    title: 'Popo Carnaval, les coulisses de l’héritage',
+    synopsis: [
+      en(
+        "Behind the scenes of the 45th Popo Carnival in Bonoua, Côte d'Ivoire, elders dress the youth in ceremonial cloth and beads, passing down Abouré heritage through quiet gestures before the grand parade.",
+      ),
+      es(
+        'Entre bastidores de la 45.ª edición del Carnaval Popo en Bonoua (Costa de Marfil), los mayores visten a los jóvenes con telas y cuentas ceremoniales, transmitiendo la herencia abouré antes del gran desfile.',
+      ),
+      ar(
+        'خلف كواليس الدورة الخامسة والأربعين لكرنفال بوبو في بونوا بساحل العاج، يزيّن الكبار الشباب بالأقمشة والخرز الاحتفالي لنقل تراث شعب أبوريه عبر إيماءات هادئة قبل العرض الكبير.',
+      ),
+      bn(
+        'কোত দিভোয়ারের বনুয়ায় ৪৫তম পোপো কার্নিভালের নেপথ্যে প্রবীণরা তরুণদের ঐতিহ্যবাহী কাপড় ও পুঁতিতে সাজিয়ে গ্র্যান্ড প্যারেডের আগে আবুরে ঐতিহ্য হস্তান্তর করেন।',
+      ),
+      ca(
+        "Entre bastidors de la 45a edició del Carnaval Popo a Bonoua (Costa d'Ivori), els grans vesteixen els joves amb teles i grans cerimonials, transmetent el llegat abouré abans de la gran desfilada.",
+      ),
+      de(
+        'Hinter den Kulissen des 45. Popo-Karnevals in Bonoua an der Elfenbeinküste kleiden Älteste die Jugend in festliche Stoffe und Perlen und geben das Erbe der Abouré vor der großen Parade weiter.',
+      ),
+      fr(
+        "Dans les coulisses de la 45e édition du Popo Carnaval de Bonoua, en Côte d'Ivoire, les aînés parent les jeunes de tissus et de perles rituels, transmettant l'héritage abouré avant la grande parade.",
+      ),
+      hi(
+        'कोत दिव्वार के बोनौआ में 45वें पोपो कार्निवल के पर्दे के पीछे, बड़े-बुजुर्ग युवाओं को पारंपरिक वस्त्रों और मनकों से सजाकर भव्य परेड से पहले अबौरे विरासत को अगली पीढ़ी तक पहुँचाते हैं।',
+      ),
+      id(
+        'Di balik layar Karnaval Popo ke-45 di Bonoua, Pantai Gading, para tetua memakaikan kain dan manik-manik upacara kepada kaum muda, mewariskan tradisi Abouré sebelum parade akbar dimulai.',
+      ),
+      it(
+        "Dietro le quinte della 45ª edizione del Popo Carnaval a Bonoua, in Costa d'Avorio, gli anziani vestono i giovani con tessuti e perle cerimoniali, tramandando l'eredità abouré prima della grande sfilata.",
+      ),
+      ja(
+        'コートジボワール・ボヌアで開催された第45回ポポ・カーニバルの舞台裏。華やかなパレードを前に、長老たちが若者に伝統衣装とビーズをまとわせ、アブレの文化を静かに受け継いでいく。',
+      ),
+      pt(
+        'Nos bastidores da 45.ª edição do Popo Carnaval em Bonoua, na Costa do Marfim, os mais velhos vestem os jovens com tecidos e contas cerimoniais, transmitindo a herança abouré antes do grande desfile.',
+      ),
+      ru(
+        "За кулисами 45-го Попо-карнавала в Бонуа (Кот-д'Ивуар) старейшины облачают молодежь в обрядовые ткани и бусы, передавая наследие народа абуре перед началом большого шествия.",
+      ),
+      tr(
+        "Fildişi Sahili'nin Bonoua kentindeki 45. Popo Karnavalı'nın perde arkasında büyükler, görkemli geçit öncesinde gençleri törensel kumaşlar ve boncuklarla giydirerek Abouré mirasını aktarıyor.",
+      ),
+      zh(
+        '在科特迪瓦博努阿第45届波波狂欢节的幕后，长辈们为年轻人穿戴上传统织布与珠饰，在盛大游行开始前以静谧的仪式传承阿布雷族的文化遗产。',
+      ),
+    ],
+    year: 2026,
+    runtimeMinutes: 4,
+    director: "Juste Fabrice N'ZIMA",
+    genres: ['documentary'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      "Popo Carnaval, les coulisses de l’héritage (2026) — Juste Fabrice N'ZIMA / Ecran bleu (Wiki Loves Africa 2026) — CC BY-SA 4.0. " +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Popo_Carnaval,_les_coulisses_de_l%E2%80%99h%C3%A9ritage.webm',
+      licensor: "Juste Fabrice N'ZIMA / Ecran bleu",
+      notes:
+        "CC BY-SA 4.0 (self-uploaded by Ecran bleu for Wiki Loves Africa 2026; end credits verified: Directed By Juste Fabrice N'ZIMA, no third-party commercial music or broadcast archival footage). Approved by Legal (2026-12-23). French narration verified via Whisper; container audio wrongly tagged eng remuxed to fr. All ages: cultural documentary, content-based (Oxy editorial). File: Commons canonical 1080p VP9 WebM. Artwork: frames of the film, no AI imagery; Wikimedia / Wiki Loves Africa logos excluded.",
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/3/37/Popo_Carnaval%2C_les_coulisses_de_l%E2%80%99h%C3%A9ritage.webm',
+      mime: 'video/webm',
+      audioLanguage: 'fr',
+    },
+    backdrop: { at: 218 },
+    poster: { at: 135, centerX: 0.44 },
+    trailer: { at: 22, seconds: 15 },
+    spokenAudioLanguages: ['fr'],
+  },
+  {
+    slug: 'understories',
+    kind: 'short',
+    title: 'Understories',
+    synopsis: [
+      en(
+        'In a pastel fantasy world, two companions, Kallen and Wulf, journey across mist-filled valleys and ancient stone ruins by lantern light in an intimate, dialogue-free 2D animated tale.',
+      ),
+      es(
+        'En un mundo fantástico de tonos pastel, dos compañeros, Kallen y Wulf, recorren valles brumosos y antiguas ruinas de piedra a la luz de una linterna en un íntimo relato animado en 2D sin diálogos.',
+      ),
+      ar(
+        'في عالم خيالي بألوان الباستيل، يرتحل رفيقان هما كالين وولف عبر وديان ضبابية وأطلال حجرية قديمة على ضوء فانوس في حكاية رسوم متحركة ثنائية الأبعاد حميمة بلا حوار.',
+      ),
+      bn(
+        'প্যাস্টেল রঙের এক কাল্পনিক জগতে ক্যালেন ও উলফ নামের দুই সঙ্গী লণ্ঠনের আলোয় কুয়াশাচ্ছন্ন উপত্যকা ও প্রাচীন পাথরের ধ্বংসাবশেষ পেরিয়ে এগিয়ে যায় সংলাপহীন এই ২ডি অ্যানিমেটেড গল্পে।',
+      ),
+      ca(
+        "En un món fantàstic de tons pastel, dos companys, Kallen i Wulf, recorren valls boiroses i antigues ruïnes de pedra a la llum d'una llanterna en un relat animat en 2D íntim i sense diàlegs.",
+      ),
+      de(
+        'In einer pastellfarbenen Fantasiewelt wandern die beiden Gefährten Kallen und Wulf im Schein einer Laterne durch neblige Täler und alte Steinruinen — eine stille, dialogfreie 2D-Animation.',
+      ),
+      fr(
+        "Dans un monde fantastique aux teintes pastel, deux compagnons, Kallen et Wulf, traversent des vallées brumeuses et d'anciennes ruines de pierre à la lueur d'une lanterne dans un récit animé 2D sans dialogue.",
+      ),
+      hi(
+        'पेस्टल रंगों की एक काल्पनिक दुनिया में दो साथी, कैलेन और वुल्फ, लालटेन की रोशनी में धुंध भरी घाटियों और प्राचीन पत्थर के खंडहरों से गुजरते हैं—यह एक शांत, संवादरहित 2डी एनिमेटेड कहानी है।',
+      ),
+      id(
+        'Di dunia fantasi bernuansa pastel, dua sahabat, Kallen dan Wulf, melintasi lembah berkabut dan reruntuhan batu kuno bermandikan cahaya lentera dalam kisah animasi 2D intim tanpa dialog.',
+      ),
+      it(
+        'In un mondo fantastico dai toni pastello, due compagni, Kallen e Wulf, attraversano valli nebbiose e antiche rovine di pietra alla luce di una lanterna in un intimo racconto animato 2D senza dialoghi.',
+      ),
+      ja(
+        'パステル調の幻想世界を舞台に、カレンとウルフの二人がランタンの灯りを頼りに霧深い谷と古い石の遺跡を旅する、セリフのない静謐な2Dアニメーション短編。',
+      ),
+      pt(
+        'Em um mundo fantástico em tons pastel, dois companheiros, Kallen e Wulf, atravessam vales enevoados e antigas ruínas de pedra à luz de uma lanterna em um conto animado em 2D íntimo e sem diálogos.',
+      ),
+      ru(
+        'В пастельном фэнтезийном мире двое спутников, Каллен и Вульф, идут при свете фонаря через туманные долины и древние каменные руины в камерной 2D-анимации без слов.',
+      ),
+      tr(
+        'Pastel tonlu bir fantastik dünyada Kallen ve Wulf adlı iki yol arkadaşı, fener ışığında sisli vadileri ve kadim taş harabeleri aşan diyalogsuz ve samimi bir 2D animasyon yolculuğuna çıkıyor.',
+      ),
+      zh(
+        '在柔和粉彩色调的奇幻世界中，卡伦与伍尔夫两位同伴提着灯笼穿越迷雾山谷与古老石砌遗迹，展开一段静谧而动人的无对白2D动画旅程。',
+      ),
+    ],
+    year: 2025,
+    runtimeMinutes: 4,
+    director: 'ravenRugosa',
+    genres: ['animation', 'fantasy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution: `Understories (2025) — ravenRugosa (theCorvidHive) — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:RavenRugosa_-_Understories_(2025).ogv',
+      licensor: 'ravenRugosa (theCorvidHive)',
+      notes:
+        'CC BY 3.0 (live YouTube -DO4rtwHBCY CC BY active; Commons LicenseReview by GRuban on 2025-05-22; end card verified: @theCorvidHive only, no third-party music or clips). Approved by Legal (2026-12-23). Dialogue-free (verified via Whisper: 0 segments with no_speech_prob < 0.8); container audio wrongly tagged eng remuxed to zxx. All ages: atmospheric fantasy animation, content-based (Oxy editorial). File: Wikimedia 1080p VP9 WebM transcode of canonical OGV. Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      ...commons1080p('a/a9', 'RavenRugosa_-_Understories_%282025%29.ogv'),
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 230 },
+    poster: { at: 201, centerX: 0.5 },
+    trailer: { at: 195, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'the-gem-of-alukar',
+    kind: 'short',
+    title: 'The Gem of Alukar',
+    synopsis: [
+      en(
+        'Three bickering animal adventurers trek through an enchanted forest to confront a glowing dragon and reclaim a stolen crystal, only to meet an unexpected twist in this widescreen 3D/2D hybrid animated short.',
+      ),
+      es(
+        'Tres animales aventureros que no paran de discutir cruzan un bosque encantado para enfrentarse a un dragón luminoso y recuperar un cristal robado, topándose con un giro inesperado en este corto híbrido 3D y 2D.',
+      ),
+      ar(
+        'يقطع ثلاثة مغامرين من الحيوانات كثيري الجدال غابة مسحورة لمواجهة تنين متوهج واستعادة بلورة مسروقة، ليفاجؤوا بمنعطف غير متوقع في هذا الفيلم القصير الذي يمزج بين الرسوم ثلاثية وثنائية الأبعاد.',
+      ),
+      bn(
+        'তিন ঝগড়াটে পশু অভিযাত্রী এক জাদুকরী বন পেরিয়ে এক উজ্জ্বল ড্রাগনের মুখোমুখি হয় চুরি যাওয়া স্ফটিক উদ্ধারের জন্য, কিন্তু এই ৩ডি/২ডি হাইব্রিড অ্যানিমেটেড শর্টে অপেক্ষা করে এক অপ্রত্যাশিত মোড়।',
+      ),
+      ca(
+        'Tres animals aventurers que no paren de discutir travessen un bosc encantat per enfrontar-se a un drac lluminós i recuperar un cristall robat, però es troben amb un gir inesperat en aquest curt híbrid 3D i 2D.',
+      ),
+      de(
+        'Drei streitlustige Tier-Abenteurer ziehen durch einen verzauberten Wald, um einem leuchtenden Drachen einen gestohlenen Kristall abzuringen — mit einer überraschenden Wendung in diesem 3D/2D-Animationskurzfilm.',
+      ),
+      fr(
+        'Trois animaux aventuriers querelleurs traversent une forêt enchantée pour affronter un dragon lumineux et récupérer un cristal volé, avant un retournement inattendu dans ce court métrage hybride 3D et 2D.',
+      ),
+      hi(
+        'तीन आपस में नोकझोंक करने वाले पशु साहसी एक जादुई जंगल से गुजरते हुए चोरी हुआ क्रिस्टल वापस पाने के लिए एक चमकते ड्रैगन का सामना करते हैं, जहाँ इस 3डी/2डी एनिमेटेड शॉर्ट में एक अनोखा मोड़ आता है।',
+      ),
+      id(
+        'Tiga hewan petualang yang gemar bertengkar menyusuri hutan ajaib demi menghadapi naga bercahaya dan merebut kembali kristal curian, sebelum kejutan tak terduga muncul dalam film pendek animasi hibrida 3D/2D ini.',
+      ),
+      it(
+        'Tre animali avventurieri sempre in lite attraversano una foresta incantata per sfidare un drago luminoso e recuperare un cristallo rubato, fino a un colpo di scena inatteso in questo corto ibrido 3D e 2D.',
+      ),
+      ja(
+        '言い争いの絶えない3匹の動物冒険者が、盗まれた水晶を取り戻すため魔法の森で光るドラゴンに挑むが、意外な結末が待ち受けるシネスコ3D・2Dハイブリッド短編アニメ。',
+      ),
+      pt(
+        'Três animais aventureiros que não param de discutir cruzam uma floresta encantada para enfrentar um dragão luminoso e recuperar um cristal roubado, encontrando uma reviravolta inesperada neste curta híbrido 3D e 2D.',
+      ),
+      ru(
+        'Трое вечно спорящих зверей-искателей приключений идут через волшебный лес, чтобы отнять у светящегося дракона похищенный кристалл, но в этой гибридной 3D/2D-анимации их ждет неожиданный поворот.',
+      ),
+      tr(
+        'Sürekli atışan üç hayvan maceracı, çalınan bir kristali geri almak için büyülü ormanda parlayan bir ejderhayla yüzleşir; ancak bu 3D/2D hibrit kısa animasyonda onları beklenmedik bir sürpriz bekler.',
+      ),
+      zh(
+        '三位一路斗嘴的动物冒险者穿越魔法森林，准备挑战发光巨龙以夺回被盗的水晶，却在这部宽银幕3D与2D融合的动画短片中迎来了意想不到的反转。',
+      ),
+    ],
+    year: 2024,
+    runtimeMinutes: 2,
+    director: 'Jacob Snow',
+    genres: ['animation', 'fantasy', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '8',
+    attribution: `The Gem of Alukar (2024) — Jacob Snow / Destrin Productions — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Gem_of_Alukar,_The_(2024).ogv',
+      licensor: 'Jacob Snow / Destrin Productions',
+      notes:
+        'CC BY 3.0 (live YouTube Yfqn0jrlPEQ CC BY active; Commons LicenseReview by GRuban on 2025-05-22; solo student project by Destrin Productions, no third-party music or clips). Approved by Legal (2026-12-23). Original English audio only (verified via Whisper; YouTube dubbed-auto tracks strictly excluded). Age 8+: mild cartoon fantasy dragon action, content-based (Oxy editorial). File: Wikimedia 1080p VP9 WebM transcode of canonical CinemaScope OGV. Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      ...commons1080p('5/56', 'Gem_of_Alukar%2C_The_%282024%29.ogv'),
+      audioLanguage: 'en',
+    },
+    backdrop: { at: 64 },
+    poster: { at: 91, centerX: 0.36 },
+    trailer: { at: 58, seconds: 15 },
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'seaside',
+    kind: 'short',
+    title: 'Seaside',
+    synopsis: [
+      en(
+        'Following a quiet journey from a sleepy town onto a train bound for the coast, Soleil reaches the ocean shore in a hand-drawn 2D animated short scored with original chiptune music.',
+      ),
+      es(
+        'Tras un tranquilo recorrido desde un pueblo silencioso hasta un tren rumbo a la costa, Soleil llega a la orilla del mar en un corto animado en 2D dibujado a mano con música chiptune original.',
+      ),
+      ar(
+        'بعد رحلة هادئة من بلدة نائمة إلى قطار متجه نحو الساحل، تصل سولاي إلى شاطئ البحر في فيلم رسوم متحركة ثنائي الأبعاد مرسوم يدويًا بموسيقى إلكترونية أصلية.',
+      ),
+      bn(
+        'এক শান্ত শহর থেকে উপকূলমুখী ট্রেনের নীরব যাত্রা শেষে সোলেই সাগরতীরে পৌঁছে যায়—মৌলিক চিপটিউন সংগীতে সাজানো হাতে আঁকা এই ২ডি অ্যানিমেটেড স্বল্পদৈর্ঘ্য চলচ্চিত্রে।',
+      ),
+      ca(
+        "Després d'un recorregut tranquil des d'un poble adormit fins a un tren cap a la costa, Soleil arriba a la vora del mar en un curt animat en 2D dibuixat a mà amb música chiptune original.",
+      ),
+      de(
+        'Nach einer stillen Reise aus einer verschlafenen Stadt im Zug Richtung Küste erreicht Soleil das Meeresufer — ein handgezeichneter 2D-Animationskurzfilm mit originaler Chiptune-Musik.',
+      ),
+      fr(
+        "Au terme d'un voyage paisible d'une ville endormie jusqu'à un train en direction de la côte, Soleil rejoint le rivage dans un court métrage d'animation 2D dessiné à la main, rythmé par une musique chiptune originale.",
+      ),
+      hi(
+        'एक शांत कस्बे से तट की ओर जाने वाली ट्रेन की खामोश यात्रा के बाद सोलेइल समुद्र के किनारे पहुँचती है—मौलिक चिपट्यून संगीत से सजी हाथ से बनी इस 2डी एनिमेटेड लघु फिल्म में।',
+      ),
+      id(
+        'Menyusuri perjalanan sunyi dari kota kecil menuju kereta ke arah pesisir, Soleil akhirnya tiba di tepi laut dalam film pendek animasi 2D gambar tangan dengan musik chiptune orisinal.',
+      ),
+      it(
+        'Dopo un viaggio silenzioso da una cittadina assopita fino a un treno diretto verso la costa, Soleil raggiunge la riva del mare in un corto animato 2D disegnato a mano con musica chiptune originale.',
+      ),
+      ja(
+        '静かな町から海辺へ向かう列車に乗り、ソレイユが穏やかな波打ち際へとたどり着く。作者オリジナルのチップチューン音楽が彩る手描き2Dアニメーション短編。',
+      ),
+      pt(
+        'Após uma jornada silenciosa de uma cidade pacata até um trem rumo ao litoral, Soleil chega à beira-mar em um curta animado em 2D desenhado à mão com trilha chiptune original.',
+      ),
+      ru(
+        'Пройдя тихий путь из сонного городка на поезде к побережью, Солей выходит к самому берегу моря в нарисованной от руки 2D-анимации с оригинальной чиптюн-музыкой.',
+      ),
+      tr(
+        'Sessiz bir kasabadan sahile giden bir trene uzanan dingin yolculuğun ardından Soleil deniz kıyısına ulaşır; özgün chiptune müzikle bezenmiş el çizimi bir 2D kısa animasyon.',
+      ),
+      zh(
+        '从宁静的小镇出发，乘上驶向海岸的列车，索莱伊最终来到海滨——这是一部配以原创芯片音乐的手绘2D动画短片。',
+      ),
+    ],
+    year: 2024,
+    runtimeMinutes: 2,
+    director: 'Rensaven',
+    genres: ['animation'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution: `Seaside (2024) — Rensaven — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Rensaven_-_Seaside_(2024).webm',
+      licensor: 'Rensaven',
+      notes:
+        'CC BY 3.0 (live YouTube oP4hBzLLBik CC BY active; Commons LicenseReview by GRuban on 2024-06-18; 100% solo Rensaven animation and original Beepbox/piconica music). Approved by Legal (2026-12-23). Dialogue-free (verified via Whisper); untagged audio remuxed to zxx. All ages: poetic 2D animation, content-based (Oxy editorial). File: Commons canonical 1080p VP9 WebM. Artwork: zero-text frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/1/10/Rensaven_-_Seaside_%282024%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 79 },
+    poster: { at: 92, centerX: 0.58 },
+    trailer: { at: 75, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'requiem',
+    kind: 'short',
+    title: 'Requiem',
+    synopsis: [
+      en(
+        'Told in a single unbroken 3D tracking shot, a lone figure walks through a fog-drenched dystopian street as silhouettes and unrest unfold around them between reality and virtuality.',
+      ),
+      es(
+        'Rodado en un único plano secuencia 3D sin cortes, una figura solitaria avanza por una calle distópica cubierta de niebla mientras el conflicto estalla a su alrededor entre realidad y virtualidad.',
+      ),
+      ar(
+        'في لقطة تتبع ثلاثية الأبعاد متواصلة دون قطع، يسير شخص وحيد عبر شارع ديستوبي غارق في الضباب بينما تتصاعد الاضطرابات والظلال من حوله بين الواقع والافتراض.',
+      ),
+      bn(
+        'একটি অবিচ্ছিন্ন ৩ডি ট্র্যাকিং শটে এক একাকী মানুষ কুয়াশাচ্ছন্ন ডিস্টোপিয়ান রাস্তা ধরে হাঁটতে থাকে, যখন তার চারপাশে বাস্তব ও ভার্চুয়াল জগতের মাঝে অস্থিরতা ঘনিয়ে ওঠে।',
+      ),
+      ca(
+        'Rodat en un únic pla seqüència 3D sense talls, una figura solitària camina per un carrer distòpic cobert de boira mentre el conflicte esclata al seu voltant entre realitat i virtualitat.',
+      ),
+      de(
+        'In einer einzigen ungeschnittenen 3D-Kamerafahrt schreitet eine einsame Gestalt durch eine nebelverhangene dystopische Straße, während ringsum Unruhen zwischen Realität und Virtualität ausbrechen.',
+      ),
+      fr(
+        "Réalisé en un unique plan-séquence 3D sans coupe, un personnage solitaire traverse une rue dystopique noyée dans le brouillard tandis que le chaos s'éveille autour de lui entre réel et virtuel.",
+      ),
+      hi(
+        'बिना किसी कट वाले एक ही 3डी ट्रैकिंग शॉट में एक अकेला व्यक्ति कोहरे से भरी डिस्टोपियन सड़क पर आगे बढ़ता है, जबकि उसके चारों ओर वास्तविकता और आभासी दुनिया के बीच अशांति फैलती जाती है।',
+      ),
+      id(
+        'Direkam dalam satu bidikan 3D panjang tanpa potongan, sosok penyendiri melangkah menyusuri jalanan distopia berkabut saat kekacauan dan bayangan bermunculan di antara realitas dan dunia virtual.',
+      ),
+      it(
+        'Girato in un unico piano sequenza 3D senza stacchi, una figura solitaria attraversa una strada distopica avvolta nella nebbia mentre intorno esplode il conflitto tra realtà e virtualità.',
+      ),
+      ja(
+        'ワンカットの3D長回しで描かれるディストピア短編。霧に包まれた通りを孤独な人物が歩み進むなか、現実と仮想の狭間で周囲に不穏な衝突が浮かび上がる。',
+      ),
+      pt(
+        'Filmado em um único plano-sequência 3D sem cortes, uma figura solitária caminha por uma rua distópica coberta de névoa enquanto o conflito se desenrola ao seu redor entre realidade e virtualidade.',
+      ),
+      ru(
+        'Снятый одним непрерывным 3D-планом, фильм следует за одинокой фигурой по окутанной туманом антиутопической улице, где вокруг разворачивается столкновение на грани реального и виртуального.',
+      ),
+      tr(
+        'Kesintisiz tek bir 3D plan sekansta anlatılan filmde, yalnız bir figür sisle kaplı distopik bir caddede yürürken gerçeklik ile sanallık arasındaki kargaşa etrafını sarar.',
+      ),
+      zh(
+        '全片采用一镜到底的3D长镜头，一位孤独的身影穿行在迷雾笼罩的反乌托邦街头，周围在现实与虚拟的边界上不断涌动着骚乱与剪影。',
+      ),
+    ],
+    year: 2023,
+    runtimeMinutes: 3,
+    director: 'Joshua Why',
+    genres: ['animation', 'science-fiction', 'drama'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '13',
+    attribution: `Requiem (2023) — Joshua Why (prod. YEAZER) — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Joshua_Why_-_Requiem_(2023).webm',
+      licensor: 'Joshua Why (prod. YEAZER)',
+      notes:
+        'CC BY 3.0 (Vimeo 877810008 + Commons LicenseReview by GRuban on 2024-02-22; end credits and Vimeo description verified: Written, Directed, Music, Sound Design, Color Grading & 3D by Joshua Why, produced by YEAZER). Approved by Legal (2026-12-23). Dialogue-free ambient sound design (verified via Whisper); untagged audio remuxed to zxx. Age 13+: dystopian street conflict atmosphere, content-based (Oxy editorial). File: Commons canonical 1536x1440 VP9 WebM (1080p transcode unavailable). Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/a/aa/Joshua_Why_-_Requiem_%282023%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 73 },
+    poster: { at: 111, centerX: 0.5 },
+    trailer: { at: 65, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'loop',
+    kind: 'short',
+    title: 'Loop',
+    synopsis: [
+      en(
+        'In this 4K hand-painted 2D animated suspense short, a small glowing traveler wanders through moonlit forests and dark corridors searching for answers, only to discover where every path leads.',
+      ),
+      es(
+        'En este corto de suspense animado en 2D pintado a mano en 4K, un pequeño viajero luminoso recorre bosques iluminados por la luna y oscuros pasillos en busca de respuestas, descubriendo adónde lleva cada camino.',
+      ),
+      ar(
+        'في هذا الفيلم القصير المشوّق من الرسوم المتحركة ثنائية الأبعاد المرسومة يدويًا بدقة 4K، يتجوّل مسافر صغير متوهج عبر غابات مقمرة وممرات مظلمة بحثًا عن إجابات، ليكتشف إلى أين تقود كل الدروب.',
+      ),
+      bn(
+        '৪কে হাতে আঁকা ২ডি অ্যানিমেটেড এই সাসপেন্স স্বল্পদৈর্ঘ্যে এক ছোট্ট আলোকিত পথিক উত্তরের খোঁজে জ্যোৎস্নাভরা বন ও অন্ধকার করিডোর পেরিয়ে অবশেষে আবিষ্কার করে সব পথ কোথায় গিয়ে মেশে।',
+      ),
+      ca(
+        'En aquest curt de suspens animat en 2D pintat a mà en 4K, un petit viatger lluminós recorre boscos il·luminats per la lluna i passadissos foscos buscant respostes, descobrint on mena cada camí.',
+      ),
+      de(
+        'In diesem handgemalten 4K-2D-Animationskurzfilm voller Spannung wandert ein kleiner leuchtender Reisender durch mondhelle Wälder und dunkle Gänge auf der Suche nach Antworten — bis sich der Kreis schließt.',
+      ),
+      fr(
+        "Dans ce court métrage d'animation 2D à suspense peint à la main en 4K, un petit voyageur lumineux erre entre forêts baignées de lune et couloirs obscurs en quête de réponses, avant de découvrir où mène chaque chemin.",
+      ),
+      hi(
+        '4के हाथ से बनी इस 2डी एनिमेटेड सस्पेंस शॉर्ट फिल्म में एक छोटा चमकता मुसाफिर जवाबों की तलाश में चाँदनी जंगलों और अंधेरे गलियारों से गुजरता है, और अंततः जानता है कि हर रास्ता कहाँ ले जाता है।',
+      ),
+      id(
+        'Dalam film pendek animasi 2D 4K bergenre suspens yang dilukis tangan ini, seorang pengelana kecil bercahaya menyusuri hutan bermandikan cahaya bulan dan lorong gelap demi mencari jawaban, hingga menemukan ke mana setiap jalan bermuara.',
+      ),
+      it(
+        'In questo corto animato 2D di suspense dipinto a mano in 4K, un piccolo viaggiatore luminoso vaga tra foreste illuminate dalla luna e corridoi bui in cerca di risposte, scoprendo dove conduce ogni sentiero.',
+      ),
+      ja(
+        '手描き背景の4K 2Dサスペンス短編アニメ。光を放つ小さな旅人が答えを求めて月夜の森と暗い回廊をさまよい、すべての道がたどり着く場所を目撃する。',
+      ),
+      pt(
+        'Neste curta de suspense animado em 2D pintado à mão em 4K, um pequeno viajante luminoso percorre florestas ao luar e corredores sombrios em busca de respostas, descobrindo aonde cada caminho leva.',
+      ),
+      ru(
+        'В этом нарисованном от руки 4K 2D-анимационном триллере маленький светящийся путник блуждает по лунным лесам и темным коридорам в поисках ответов, пока не узнает, куда ведет каждая дорога.',
+      ),
+      tr(
+        'Elle boyanmış bu 4K 2D gerilim kısa animasyonunda küçük ve parlayan bir gezgin, yanıtlar ararken ay ışıklı ormanlardan ve karanlık koridorlardan geçip her yolun nereye çıktığını keşfeder.',
+      ),
+      zh(
+        '在这部手绘4K 2D悬疑动画短片中，一位微小的发光旅人为了寻找答案穿过月光森林与幽暗走廊，最终发现每条道路究竟通向何方。',
+      ),
+    ],
+    year: 2022,
+    runtimeMinutes: 1,
+    director: 'Jeremy Rech',
+    genres: ['animation', 'mystery'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '8',
+    attribution: `Loop (2022) — Jeremy Rech — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Jeremy_Rech_-_Loop_(2022).webm',
+      licensor: 'Jeremy Rech',
+      notes:
+        'CC BY 3.0 (Commons LicenseReview by GRuban on 2022-10-17 verifying Vimeo 692632031; Vimeo URL currently 404/private, irrevocable CC BY 3.0 grant verified on Commons; end credits verified: personal animation and sound design by Jeremy Rech). Approved by Legal (2026-12-23). Dialogue-free (verified via Whisper); untagged audio remuxed to zxx. Age 8+: mild atmospheric suspense, content-based (Oxy editorial). File: Commons canonical 4K UHD (3840x2160) VP9 WebM (1080p transcode unavailable). Artwork: frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/a/af/Jeremy_Rech_-_Loop_%282022%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 27 },
+    poster: { at: 8, centerX: 0.54 },
+    trailer: { at: 22, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'luz-y-libertad',
+    kind: 'short',
+    title: 'Luz y Libertad (Light and Freedom)',
+    synopsis: [
+      en(
+        'In a hybrid 2D/3D thesis short, a long-banished angel confronts his creator over rebellion, exile, and the price of free will.',
+      ),
+      es(
+        'En este corto de tesis en animación híbrida 2D/3D, un ángel desterrado confronta a su creador por la rebelión, el exilio y el precio del libre albedrío.',
+      ),
+      ar(
+        'في فيلم تخرج قصير يمزج بين الرسوم المتحركة ثنائية وثلاثية الأبعاد، يواجه ملاك منفي خالقه حول التمرد والمنفى وثمن الإرادة الحرة.',
+      ),
+      bn(
+        'হাইব্রিড ২ডি ও ৩ডি অ্যানিমেশনের এই থিসিস স্বল্পদৈর্ঘ্য চলচ্চিত্রে এক নির্বাসিত দেবদূত বিদ্রোহ, নির্বাসন ও স্বাধীন ইচ্ছার মূল্য নিয়ে তার স্রষ্টার মুখোমুখি হয়।',
+      ),
+      ca(
+        "En aquest curt de tesi d'animació híbrida 2D/3D, un àngel desterrat confronta el seu creador per la rebel·lió, l'exili i el preu del lliure albir.",
+      ),
+      de(
+        'In diesem hybriden 2D/3D-Abschlussfilm konfrontiert ein verbannter Engel seinen Schöpfer wegen Rebellion, Exil und dem Preis des freien Willens.',
+      ),
+      fr(
+        "Dans ce court métrage de fin d'études mêlant 2D et 3D, un ange banni confronte son créateur au sujet de la rébellion, de l'exil et du prix du libre arbitre.",
+      ),
+      hi(
+        'हाइब्रिड 2D/3D एनीमेशन की इस थीसिस शॉर्ट फिल्म में एक निर्वासित देवदूत विद्रोह, निर्वासन और स्वतंत्र इच्छा की कीमत को लेकर अपने सृष्टिकर्ता का सामना करता है।',
+      ),
+      id(
+        'Dalam film pendek tugas akhir animasi hibrida 2D/3D ini, seorang malaikat yang lama diasingkan menghadapi penciptanya tentang pemberontakan, pengasingan, dan harga kehendak bebas.',
+      ),
+      it(
+        'In questo cortometraggio di tesi in animazione ibrida 2D/3D, un angelo bandito affronta il suo creatore parlando di ribellione, esilio e del prezzo del libero arbitrio.',
+      ),
+      ja(
+        '2Dと3Dを融合した卒業制作アニメ短編。追放された天使が創造主と向き合い、反逆と追放、そして自由意志の代償を問いかける。',
+      ),
+      pt(
+        'Neste curta de tese em animação híbrida 2D/3D, um anjo banido confronta seu criador sobre rebelião, exílio e o preço do livre-arbítrio.',
+      ),
+      ru(
+        'В дипломной короткометражке в гибридной 2D/3D-анимации изгнанный ангел предстаёт перед своим создателем, споря о мятеже, изгнании и цене свободы воли.',
+      ),
+      tr(
+        'Hibrit 2D/3D animasyonlu bu bitirme kısa filminde, sürgün edilmiş bir melek isyan, sürgün ve özgür iradenin bedeli üzerine yaratıcısıyla yüzleşir.',
+      ),
+      zh(
+        '这部融合2D与3D动画的毕业短片中，一位被流放的天使直面造物主，质问反叛、放逐与自由意志的代价。',
+      ),
+    ],
+    year: 2024,
+    runtimeMinutes: 2,
+    director: 'William Margallo Espada',
+    genres: ['animation', 'fantasy', 'drama'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '8',
+    attribution:
+      'Luz y Libertad (Light and Freedom) (2024) — William Margallo Espada (Cihznat), sound by Fer José Vera Vives — CC BY 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:William_Espada_-_Light_and_Freedom_(2024).webm',
+      licensor: 'William Margallo Espada (Cihznat)',
+      notes:
+        'CC BY 3.0 (live YouTube 1mQv3-fOFwg CC BY active; Commons LicenseReview by GRuban on 2024-10-04; end credits verified: Director/Animation/Editing William Margallo Espada (Cihznat), Sound Fer José Vera Vives, Dubbing William Margallo Espada & Fer José Vera Vives; no third-party commercial music or clips). Approved by Legal (2026-12-24). Spanish spoken audio verified via Whisper (burned-in English subtitles; container audio wrongly tagged eng remuxed to es). Age 8+: mild angelic/demonic thematic confrontation, content-based (Oxy editorial). File: Commons canonical 1080p VP9 WebM. Artwork: zero-subtitle frame (at 4s; poster centerX 0.50 crops out subtle top-left creator signature), no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/b/be/William_Espada_-_Light_and_Freedom_%282024%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'es',
+    },
+    backdrop: { at: 4 },
+    poster: { at: 4, centerX: 0.5 },
+    trailer: { at: 4, seconds: 15 },
+    spokenAudioLanguages: ['es'],
+  },
+  {
+    slug: 'et-si',
+    kind: 'short',
+    title: 'Et si...',
+    synopsis: [
+      en(
+        'A handmade 4K paper-cutout stop-motion music short bringing to life an original French song about emotional distance and inner demons.',
+      ),
+      es(
+        'Cortometraje musical artesanal en stop-motion 4K de papel recortado que da vida a una canción original en francés sobre la distancia emocional y los demonios internos.',
+      ),
+      ar(
+        'فيلم موسيقي قصير مصنوع يدوياً بتقنية إيقاف الحركة بالورق المقصوص بدقة 4K، يجسد أغنية فرنسية أصلية عن المسافة العاطفية والشياطين الداخلية.',
+      ),
+      bn(
+        'হাতে তৈরি ৪কে পেপার কাট-আউট স্টপ-মোশন মিউজিক শর্ট, যেখানে মানসিক দূরত্ব ও অন্তরের দ্বন্দ্ব নিয়ে একটি মৌলিক ফরাসি গান জীবন্ত হয়ে ওঠে।',
+      ),
+      ca(
+        'Curtmetratge musical artesanal en stop-motion 4K de paper retallat que dona vida a una cançó original en francès sobre la distància emocional i els dimonis interiors.',
+      ),
+      de(
+        'Ein handgefertigter 4K-Stop-Motion-Musikfilm aus Scherenschnittpapier, der einen französischen Originalsong über emotionale Distanz und innere Dämonen zum Leben erweckt.',
+      ),
+      fr(
+        "Un court métrage musical artisanal en stop-motion 4K de papier découpé donnant vie à une chanson originale sur l'éloignement affectif et les démons intérieurs.",
+      ),
+      hi(
+        'हाथ से बने पेपर कट-आउट स्टॉप-मोशन 4K म्यूजिक शॉर्ट में भावनात्मक दूरी और भीतर के द्वंद्व पर आधारित एक मौलिक फ्रेंच गीत सजीव हो उठता है।',
+      ),
+      id(
+        'Film pendek musik stop-motion potongan kertas buatan tangan dalam 4K yang menghidupkan lagu Prancis orisinal tentang jarak emosional dan pergulatan batin.',
+      ),
+      it(
+        'Un cortometraggio musicale artigianale in stop-motion 4K di carta ritagliata che dà vita a una canzone originale francese sulla distanza emotiva e i demoni interiori.',
+      ),
+      ja(
+        '手作りの切り絵ストップモーション4K音楽短編。心の距離と内なる葛藤を歌うオリジナルのフランス語楽曲を鮮やかに描き出す。',
+      ),
+      pt(
+        'Curta musical artesanal em stop-motion 4K de papel recortado que dá vida a uma canção original em francês sobre distância emocional e demônios interiores.',
+      ),
+      ru(
+        'Рукодельный музыкальный короткометражный фильм в технике бумажной покадровой анимации 4K на оригинальную французскую песню об эмоциональной отчуждённости и внутренних демонах.',
+      ),
+      tr(
+        'El yapımı kağıt kesme tekniğiyle çekilmiş 4K stop-motion müzik kısa filmi, duygusal mesafe ve içsel karanlık üzerine özgün bir Fransızca şarkıya hayat veriyor.',
+      ),
+      zh('一部手工剪纸定格动画4K音乐短片，以一首原创法语歌曲诉说情感疏离与内心的煎熬。'),
+    ],
+    year: 2024,
+    runtimeMinutes: 3,
+    director: 'Eris Nihilis',
+    genres: ['animation', 'drama'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '8',
+    attribution: `Et si... (2024) — Eris Nihilis / Chercoeur (vocals: Apo) — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Eris_Nihilis_-_Et_si..._(2024).webm',
+      licensor: 'Eris Nihilis / Chercoeur (vocals: Apo)',
+      notes:
+        'CC BY 3.0 (live YouTube WolA7STYgSM CC BY active; Commons LicenseReview by GRuban on 2024-10-04; 100% original song composition, lyrics, and audio by Eris Nihilis with collaborative vocals by Apo; no ContentID claims or third-party music). Approved by Legal (2026-12-24). French song vocals verified via Whisper; container audio wrongly tagged eng remuxed to fr. Age 8+: melancholic emotional lyrics, content-based (Oxy editorial). File: Commons canonical 4K UHD 4:3 (2880x2160) VP9 WebM. Artwork: zero-text frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/4/46/Eris_Nihilis_-_Et_si..._%282024%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'fr',
+    },
+    backdrop: { at: 105 },
+    poster: { at: 125, centerX: 0.44 },
+    trailer: { at: 90, seconds: 15 },
+    spokenAudioLanguages: ['fr'],
+  },
+  {
+    slug: 'jeremy',
+    kind: 'short',
+    title: 'Jeremy',
+    synopsis: [
+      en(
+        "A paper cut-out stop-motion folk horror short inspired by the Slavic Bubak legend, following a young man's eerie trip to an abandoned farm.",
+      ),
+      es(
+        'Corto de terror folclórico en stop-motion de papel recortado inspirado en la leyenda eslava del Bubak, que sigue el inquietante viaje de un joven a una granja abandonada.',
+      ),
+      ar(
+        'فيلم رعب فلكلوري قصير بتقنية إيقاف الحركة بالورق المقصوص مستوحى من أسطورة بوباك السلافية، يتابع رحلة شاب غريبة إلى مزرعة مهجورة.',
+      ),
+      bn(
+        'স্লাভিক বুবাক কিংবদন্তি থেকে অনুপ্রাণিত পেপার কাট-আউট স্টপ-মোশন ফোক হরর স্বল্পদৈর্ঘ্য, যেখানে এক যুবকের পরিত্যক্ত খামারে ভুতুড়ে যাত্রা তুলে ধরা হয়েছে।',
+      ),
+      ca(
+        "Curt de terror folklòric en stop-motion de paper retallat inspirat en la llegenda eslava del Bubak, que segueix l'inquietant viatge d'un jove a una granja abandonada.",
+      ),
+      de(
+        'Ein Folk-Horror-Kurzfilm in Scherenschnitt-Stop-Motion, inspiriert von der slawischen Bubak-Legende, über den unheimlichen Ausflug eines jungen Mannes zu einer verlassenen Farm.',
+      ),
+      fr(
+        "Un court métrage d'horreur folklorique en stop-motion de papier découpé inspiré de la légende slave du Bubak, suivant le périple inquiétant d'un jeune homme vers une ferme abandonnée.",
+      ),
+      hi(
+        'स्लाविक बुबाक लोककथा से प्रेरित पेपर कट-आउट स्टॉप-मोशन फोक हॉरर शॉर्ट, जो एक सुनसान खेत की ओर एक युवक की डरावनी यात्रा को दिखाता है।',
+      ),
+      id(
+        'Film pendek horor rakyat stop-motion potongan kertas yang terinspirasi legenda Slavia Bubak, mengikuti perjalanan mencekam seorang pemuda ke peternakan terbengkalai.',
+      ),
+      it(
+        "Un cortometraggio folk horror in stop-motion di carta ritagliata ispirato alla leggenda slava del Bubak, che segue l'inquietante viaggio di un giovane verso una fattoria abbandonata.",
+      ),
+      ja(
+        'スラヴの伝承「ブバク」に着想を得た切り絵ストップモーション・フォークホラー短編。廃農場を訪れた青年の不気味な体験を描く。',
+      ),
+      pt(
+        'Curta de terror folclórico em stop-motion de papel recortado inspirado na lenda eslava do Bubak, acompanhando a viagem sombria de um jovem a uma fazenda abandonada.',
+      ),
+      ru(
+        'Фолк-хоррор короткометражка в технике бумажной покадровой анимации по мотивам славянской легенды о Бубаке — о жуткой поездке юноши на заброшенную ферму.',
+      ),
+      tr(
+        'Slav Bubak efsanesinden esinlenen kağıt kesme stop-motion halk korkusu kısa filmi, genç bir adamın terk edilmiş bir çiftliğe yaptığı ürpertici yolculuğu konu alıyor.',
+      ),
+      zh(
+        '一部受斯拉夫布巴克传说启发的剪纸定格民俗恐怖短片，讲述一名年轻人前往废弃农场的诡异之旅。',
+      ),
+    ],
+    year: 2024,
+    runtimeMinutes: 3,
+    director: 'Destiny Zukevich, Angelica Gallegos & Brianna Vela',
+    genres: ['animation', 'horror'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '13',
+    attribution:
+      'Jeremy (2024) — Destiny Zukevich, Angelica Gallegos & Brianna Vela — CC BY 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Destiny_Zukevich_et_al._-_Jeremy_(2024).webm',
+      licensor: 'Destiny Zukevich, Angelica Gallegos & Brianna Vela',
+      notes:
+        'CC BY 3.0 (live YouTube ybQ0IFn4_7g CC BY active; Commons LicenseReview by GRuban on 2024-03-24; opening/end credits verified: Destiny Zukevich, Angelica Gallegos & Brianna Vela; no third-party music or clips). Approved by Legal (2026-12-24). Dialogue-free ambient horror sound design (verified via Whisper auto & forced EN); container audio wrongly tagged eng remuxed to zxx. Age 13+: folk horror atmosphere inspired by the Slavic Bubak legend, content-based (Oxy editorial). File: Commons canonical 720p VP9 WebM. Artwork: zero-text frames of the film, no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/e/ef/Destiny_Zukevich_et_al._-_Jeremy_%282024%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 30 },
+    poster: { at: 65, centerX: 0.58 },
+    trailer: { at: 65, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'a-deal-in-magdurus',
+    kind: 'short',
+    title: 'A Deal in Magdurus',
+    synopsis: [
+      en(
+        "When a cheeky desert fox tries to swipe a sharpshooter's loot in a fantasy canyon, their standoff turns into a high-stakes wager.",
+      ),
+      es(
+        'Cuando una astuta zorra del desierto intenta robar el botín de un francotirador en un cañón de fantasía, su enfrentamiento se convierte en una apuesta de alto riesgo.',
+      ),
+      ar(
+        'عندما تحاول ثعلبة صحراوية جريئة سرقة غنيمة قناص في وادٍ خيالي، تتحول مواجهتهما إلى رهان عالي المخاطر.',
+      ),
+      bn(
+        'এক কল্পরাজ্যের গিরিখাতে এক ধূর্ত মরুশিয়াল যখন এক দক্ষ নিশানাবাজের মালামাল চুরি করতে যায়, তখন তাদের মুখোমুখি অবস্থান রোমাঞ্চকর বাজিতে রূপ নেয়।',
+      ),
+      ca(
+        "Quan una astuta guineu del desert intenta robar el botí d'un franctirador en un canyó de fantasia, el seu enfrontament es converteix en una aposta d'alt risc.",
+      ),
+      de(
+        'Als ein frecher Wüstenfuchs in einer Fantasy-Schlucht die Beute eines Scharfschützen stehlen will, wird aus der Konfrontation eine riskante Wette.',
+      ),
+      fr(
+        "Lorsqu'un renard du désert effronté tente de dérober le butin d'un tireur d'élite dans un canyon fantastique, leur face-à-face se transforme en un pari risqué.",
+      ),
+      hi(
+        'जब एक चालाक रेगिस्तानी लोमड़ी फैंटेसी घाटी में एक निशानेबाज़ का सामान चुराने की कोशिश करती है, तो उनका टकराव एक रोमांचक शर्त में बदल जाता है।',
+      ),
+      id(
+        'Saat seekor rubah gurun yang nekat mencoba mencuri barang rampasan seorang penembak jitu di ngarai fantasi, konfrontasi mereka berubah menjadi taruhan berisiko tinggi.',
+      ),
+      it(
+        'Quando una sfacciata volpe del deserto tenta di rubare il bottino di un cecchino in un canyon fantasy, il loro faccia a faccia si trasforma in una scommessa rischiosa.',
+      ),
+      ja(
+        'ファンタジー世界の渓谷で、大胆な砂漠のキツネが狙撃手の荷物を盗もうとしたことから、二人の対峙は命運を懸けた賭けへと発展する。',
+      ),
+      pt(
+        'Quando uma raposa astuta do deserto tenta roubar o saque de um atirador em um cânion de fantasia, o confronto se transforma em uma aposta arriscada.',
+      ),
+      ru(
+        'Когда дерзкая пустынная лисица пытается стащить добычу снайпера в фэнтезийном каньоне, их противостояние перерастает в опасное пари.',
+      ),
+      tr(
+        'Fantastik bir kanyonda kurnaz bir çöl tilkisi keskin nişancının ganimetini çalmaya kalkışınca, aralarındaki gerilim yüksek riskli bir iddiaya dönüşür.',
+      ),
+      zh(
+        '在奇幻峡谷中，一只狡黠的沙漠狐试图偷走狙击手的战利品，双方的对峙随即演变成一场高风险的赌约。',
+      ),
+    ],
+    year: 2023,
+    runtimeMinutes: 2,
+    director: 'NotSoProish',
+    genres: ['animation', 'fantasy', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '8',
+    attribution:
+      'A Deal in Magdurus (2023) — NotSoProish (Glo character by @Cyprimm) — CC BY 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:NotSoProish_-_Deal_in_Magdurus,_A_(2023).webm',
+      licensor: 'NotSoProish (Glo character by @Cyprimm)',
+      notes:
+        "CC BY 3.0 (live YouTube 95PVhJx81Yw CC BY active; Commons LicenseReview by GRuban on 2023-11-24; end card verified: Kitsumi Fox by NotSoProish, Glo by @Cyprimm; Hyun's Dojo collaborative duelist OC format, no commercial IP or third-party music). Approved by Legal (2026-12-24). Dialogue-free audio (English comic speech bubbles only, verified via Whisper auto & forced EN); untagged audio remuxed to zxx. Age 8+: mild cartoon fantasy standoff, content-based (Oxy editorial). File: Commons canonical 720p VP9 WebM. Artwork: zero-text frames of the film, no AI imagery.",
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/a/a8/NotSoProish_-_Deal_in_Magdurus%2C_A_%282023%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 34 },
+    poster: { at: 42, centerX: 0.36 },
+    trailer: { at: 34, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'little-hope',
+    kind: 'short',
+    title: 'Little Hope (Malá naděje)',
+    synopsis: [
+      en(
+        'A poetic Czech 2D graduation short that meditates on life, suffering, and quiet resilience through the solitary journey of a wolf.',
+      ),
+      es(
+        'Poético corto checo de graduación en animación 2D que reflexiona sobre la vida, el sufrimiento y la resistencia silenciosa a través del viaje solitario de un lobo.',
+      ),
+      ar(
+        'فيلم تخرج تشيكي شاعري قصير بالرسوم المتحركة ثنائية الأبعاد يتأمل الحياة والمعاناة والصمود الهادئ عبر رحلة ذئب وحيد.',
+      ),
+      bn(
+        'চেক ২ডি অ্যানিমেশনের এক কাব্যিক স্নাতক স্বল্পদৈর্ঘ্য, যা এক একাকী নেকড়ের যাত্রার মধ্য দিয়ে জীবন, যন্ত্রণা ও নীরব সহনশীলতাকে তুলে ধরে।',
+      ),
+      ca(
+        "Poètic curt txec de graduació en animació 2D que reflexiona sobre la vida, el patiment i la resistència silenciosa a través del viatge solitari d'un llop.",
+      ),
+      de(
+        'Ein poetischer tschechischer 2D-Abschlussfilm, der durch die einsame Reise eines Wolfes über Leben, Leid und stille Widerstandskraft sinniert.',
+      ),
+      fr(
+        "Un court métrage tchèque de fin d'études en animation 2D, poétique et contemplatif, qui médite sur la vie, la douleur et la résilience à travers le parcours d'un loup.",
+      ),
+      hi(
+        'एक काव्यात्मक चेक 2D ग्रेजुएशन शॉर्ट फिल्म, जो एक अकेले भेड़िये की यात्रा के माध्यम से जीवन, पीड़ा और शांत जीवटता पर चिंतन करती है।',
+      ),
+      id(
+        'Film pendek kelulusan animasi 2D Ceko yang puitis, merenungkan kehidupan, penderitaan, dan keteguhan hati melalui perjalanan sunyi seekor serigala.',
+      ),
+      it(
+        'Un poetico cortometraggio ceco di diploma in animazione 2D che medita sulla vita, sulla sofferenza e sulla quieta resilienza attraverso il viaggio solitario di un lupo.',
+      ),
+      ja(
+        'チェコの美術学校卒業制作による詩的な2Dアニメ短編。孤独な狼の旅を通して、生と苦しみ、そして静かな強さを見つめる。',
+      ),
+      pt(
+        'Poético curta tcheco de graduação em animação 2D que reflete sobre a vida, o sofrimento e a resiliência silenciosa por meio da jornada solitária de um lobo.',
+      ),
+      ru(
+        'Поэтичная чешская дипломная 2D-короткометражка, размышляющая о жизни, страдании и тихой стойкости через одинокий путь волка.',
+      ),
+      tr(
+        'Yalnız bir kurdun yolculuğu üzerinden yaşam, acı ve sessiz direnç üzerine düşündüren şiirsel bir Çek 2D mezuniyet animasyon kısası.',
+      ),
+      zh('一部诗意的捷克2D毕业动画短片，借一匹孤狼的旅程沉思生命、苦痛与静默的坚韧。'),
+    ],
+    year: 2022,
+    runtimeMinutes: 3,
+    director: 'Vanda Šellenbergová',
+    genres: ['animation', 'drama'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '8',
+    attribution:
+      'Little Hope (Malá naděje) (2022) — Vanda Šellenbergová (SoraShi676) — CC BY 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Vanda_%C5%A0ellenbergov%C3%A1_-_Little_Hope_(2022).webm',
+      licensor: 'Vanda Šellenbergová (SoraShi676)',
+      notes:
+        'CC BY 3.0 (live YouTube H2vKG1YtGLM CC BY active; Commons LicenseReview by GRuban on 2023-11-24; end credits verified: Vanda Šellenbergová graduation film, no third-party commercial music). Approved by Legal (2026-12-24). Dialogue-free instrumental score (verified via Whisper: music-only across 161s); container audio wrongly tagged eng remuxed to zxx. Age 8+: poetic themes of injury and mortality, content-based (Oxy editorial). File: Commons canonical 1080p VP9 WebM. Artwork: zero-text frames of the film, no AI imagery; institutional school logo excluded.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/7/7c/Vanda_%C5%A0ellenbergov%C3%A1_-_Little_Hope_%282022%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 85 },
+    poster: { at: 45, centerX: 0.5 },
+    trailer: { at: 40, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'game-day-super-volley-ultra',
+    kind: 'short',
+    title: 'Game Day: SUPER VOLLEY ULTRA!',
+    synopsis: [
+      en(
+        'An explosive 21:9 anime-inspired 2D short where a high-stakes volleyball match erupts into over-the-top sakuga action and visual comedy.',
+      ),
+      es(
+        'Explosivo corto 2D panorámico 21:9 de inspiración anime en el que un intenso partido de voleibol estalla en pura acción sakuga y humor visual.',
+      ),
+      ar(
+        'فيلم رسوم متحركة قصير ثنائي الأبعاد بنسبة 21:9 مستوحى من الأنمي، تتحول فيه مباراة كرة طائرة حماسية إلى حركة مذهلة وكوميديا بصرية جامحة.',
+      ),
+      bn(
+        '২১:৯ ওয়াইডস্ক্রিন অ্যানিমে-অনুপ্রাণিত দুরন্ত ২ডি স্বল্পদৈর্ঘ্য, যেখানে টানটান উত্তেজনার এক ভলিবল ম্যাচ রূপ নেয় জমজমাট অ্যাকশন ও দৃশ্যমান হাস্যরসে।',
+      ),
+      ca(
+        "Explosiu curt 2D panoràmic 21:9 d'inspiració anime en què un intens partit de voleibol esclata en pura acció sakuga i humor visual.",
+      ),
+      de(
+        'Ein explosiver 21:9-Kurzfilm im Anime-Stil, in dem ein Volleyballspiel voller Energie in spektakuläre Sakuga-Action und visuelle Comedy ausbricht.',
+      ),
+      fr(
+        "Un court métrage 2D explosif en 21:9 inspiré de l'anime, où un match de volley survolté bascule dans une action sakuga déchaînée et un humour visuel percutant.",
+      ),
+      hi(
+        'एनीमे शैली से प्रेरित यह दमदार 21:9 वाइडस्क्रीन 2D शॉर्ट फिल्म एक रोमांचक वॉलीबॉल मुकाबले को ज़बरदस्त एक्शन और विज़ुअल कॉमेडी में बदल देती है।',
+      ),
+      id(
+        'Film pendek animasi 2D 21:9 bergaya anime yang meledak-ledak, mengubah pertandingan bola voli penuh gengsi menjadi aksi sakuga dan komedi visual yang seru.',
+      ),
+      it(
+        'Un esplosivo cortometraggio 2D in 21:9 ispirato agli anime, in cui una partita di pallavolo ad alta tensione esplode in pura azione sakuga e comicità visiva.',
+      ),
+      ja(
+        '21:9ワイドスクリーンで描くアニメ調2D短編。白熱のバレーボール試合が圧巻の作画アクションとビジュアルコメディへと炸裂する。',
+      ),
+      pt(
+        'Explosivo curta 2D em 21:9 inspirado em anime, no qual uma partida de vôlei eletrizante explode em ação sakuga frenética e humor visual.',
+      ),
+      ru(
+        'Динамичная 2D-короткометражка в формате 21:9 в духе аниме, где напряжённый волейбольный матч превращается в взрывной экшен и яркую визуальную комедию.',
+      ),
+      tr(
+        'Anime esintili dinamik 21:9 2D kısa filmde, kıyasıya bir voleybol maçı coşkulu aksiyon ve görsel komediye dönüşüyor.',
+      ),
+      zh(
+        '一部充满张力的21:9宽银幕动漫风2D短片，将激烈的排球对决引爆为畅快淋漓的作画动作与视觉喜剧。',
+      ),
+    ],
+    year: 2022,
+    runtimeMinutes: 2,
+    director: 'Max Jayzeh',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution: `Game Day: SUPER VOLLEY ULTRA! (2022) — Max Jayzeh — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Max_Jayzeh_-_Game_Day_(2022).webm',
+      licensor: 'Max Jayzeh',
+      notes:
+        'CC BY 3.0 (live YouTube YeWOf8eW6Gg CC BY active; Commons LicenseReview by GRuban on 2024-02-06; opening/end cards verified, no ContentID claims or third-party music credits). Approved by Legal (2026-12-24). Dialogue-free energetic sound design (verified via Whisper auto & forced EN: empty transcript); container audio wrongly tagged eng remuxed to zxx. All ages: exuberant sports animation comedy, content-based (Oxy editorial). File: Commons canonical 2520x1080 (21:9) VP9 WebM. Artwork: zero-text frames of the film, no AI imagery; Sheridan College institutional logo excluded.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/8/86/Max_Jayzeh_-_Game_Day_%282022%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 38 },
+    poster: { at: 96, centerX: 0.52 },
+    trailer: { at: 5, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'miras-journal',
+    kind: 'short',
+    title: "Mira's Journal",
+    synopsis: [
+      en(
+        'While flipping through her childhood diaries, a young woman revisits old crushes, awkward milestones, and warm memories with her grandfather—discovering with tender humor how much she has grown.',
+      ),
+      es(
+        'Al releer sus diarios de la infancia, una joven revive antiguos amores platónicos, momentos incómodos y recuerdos entrañables con su abuelo, descubriendo con humor y ternura cuánto ha crecido.',
+      ),
+      ar(
+        'بينما تتصفح شابة يوميات طفولتها، تستعيد مشاعرها القديمة ومواقفها المحرجة وذكرياتها الدافئة مع جدها، لتكتشف بخفة ظل وحنان كم كبرت وتغيرت.',
+      ),
+      bn(
+        'শৈশবের ডায়েরির পাতা উল্টাতে উল্টাতে এক তরুণী তার পুরোনো ভালো লাগা, অপ্রস্তুত মুহূর্ত আর দাদুর সঙ্গে মধুর স্মৃতিগুলো ফিরে দেখে, আর হাস্যরস ও মমতায় বুঝতে পারে সে কতটা বড় হয়েছে।',
+      ),
+      ca(
+        "Mentre rellegeix els seus diaris d'infància, una jove reviu antics amors platònics, moments incòmodes i records entranyables amb el seu avi, descobrint amb humor i tendresa quant ha crescut.",
+      ),
+      de(
+        'Beim Durchblättern ihrer Kindheitstagebücher erlebt eine junge Frau alte Schwärmereien, peinliche Momente und liebevolle Erinnerungen an ihren Großvater wieder und erkennt mit warmem Humor, wie sehr sie gewachsen ist.',
+      ),
+      fr(
+        "En feuilletant ses journaux d'enfance, une jeune femme revisite ses anciens coups de cœur, ses maladresses et de tendres souvenirs avec son grand-père, découvrant avec humour combien elle a grandi.",
+      ),
+      hi(
+        'अपने बचपन की डायरियों के पन्ने पलटते हुए एक युवती अपने पुराने आकर्षण, अजीब पलों और दादाजी के साथ बिताई प्यारी यादों को फिर से जीती है, और हल्के-फुल्के अंदाज़ में महसूस करती है कि वह कितनी बड़ी हो गई है।',
+      ),
+      id(
+        'Saat membuka kembali buku harian masa kecilnya, seorang perempuan muda mengenang cinta monyet, momen canggung, dan kenangan hangat bersama kakeknya—lalu menyadari dengan jenaka betapa ia telah bertumbuh.',
+      ),
+      it(
+        "Sfogliando i suoi diari d'infanzia, una giovane donna rivive vecchie cotte, momenti imbarazzanti e teneri ricordi con il nonno, scoprendo con dolce ironia quanto sia cresciuta.",
+      ),
+      ja(
+        '子どもの頃の日記を読み返すうち、若い女性は昔の淡い恋心や気恥ずかしい思い出、祖父との温かい記憶をたどり、自分がどれほど成長したかをユーモラスに実感する。',
+      ),
+      pt(
+        'Ao folhear seus diários de infância, uma jovem revisita antigas paixões, momentos constrangedores e memórias afetuosas com o avô, descobrindo com humor e ternura o quanto cresceu.',
+      ),
+      ru(
+        'Перелистывая детские дневники, молодая женщина вспоминает старые влюблённости, неловкие моменты и тёплые дни с дедушкой — и с добрым юмором осознаёт, как сильно повзрослела.',
+      ),
+      tr(
+        'Çocukluk günlüklerini karıştıran genç bir kadın, eski hoşlantılarını, tuhaf anılarını ve dedesiyle paylaştığı sıcak hatıraları yeniden hatırlayarak ne kadar büyüdüğünü ince bir mizahla fark eder.',
+      ),
+      zh(
+        '翻阅童年日记时，一位年轻女孩重温了青涩暗恋、尴尬瞬间以及与祖父的温暖回忆，在温柔幽默中发现自己已悄然成长。',
+      ),
+    ],
+    year: 2022,
+    runtimeMinutes: 1,
+    director: 'Rachel Huang',
+    genres: ['animation', 'comedy', 'drama'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution:
+      'Mira\'s Journal (2022) — Rachel Huang (Fireia) — CC BY 3.0; music "Ambiment" by Kevin MacLeod (incompetech.com) — CC BY 4.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Rachel_Huang_-_Mira%27s_Journal_(2022).webm',
+      licensor: 'Rachel Huang (Fireia); music: Kevin MacLeod (incompetech.com)',
+      notes:
+        'CC BY 3.0 video (live YouTube EPYTdISgUNk CC BY active; Commons LicenseReview by GRuban on 2024-02-06) + music "Ambiment" by Kevin MacLeod (incompetech.com) under CC BY 4.0 (credited in official YouTube description; 0 ContentID claims). Approved by Legal (2026-12-25). English spoken narration verified via Whisper (19 segments; container audio tagged eng). All ages: lighthearted coming-of-age animated short, content-based (Oxy editorial). File: Commons canonical 1080p VP9 WebM. Artwork: zero-text frames of the film (at 5s backdrop, 62s poster), no AI imagery; RMIT University institutional logo excluded.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/4/40/Rachel_Huang_-_Mira%27s_Journal_%282022%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'en',
+    },
+    backdrop: { at: 5 },
+    poster: { at: 62, centerX: 0.56 },
+    trailer: { at: 2, seconds: 15 },
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'wormdog',
+    kind: 'short',
+    title: 'Wormdog',
+    synopsis: [
+      en(
+        'An endearing, surreal 3D introduction to Wormdog, a curious pink creature wandering a colorful world in search of a new best friend.',
+      ),
+      es(
+        'Una entrañable y surrealista presentación en 3D de Wormdog, una curiosa criatura rosa que recorre un mundo colorido en busca de su nuevo mejor amigo.',
+      ),
+      ar(
+        'تقديم ثلاثي الأبعاد ساحر وسريالي لكائن وردي غريب ولطيف يُدعى وورمدوغ، يتجول في عالم مليء بالألوان بحثًا عن أفضل صديق جديد.',
+      ),
+      bn(
+        'ওয়ার্মডগের সঙ্গে এক মিষ্টি ও পরাবাস্তব ৩ডি পরিচয়—রঙিন জগতে ঘুরে বেড়ানো এক কৌতূহলী গোলাপি প্রাণী, যে তার নতুন সেরা বন্ধু খুঁজছে।',
+      ),
+      ca(
+        'Una entranyable i surrealista presentació en 3D de Wormdog, una curiosa criatura rosa que recorre un món ple de color a la recerca del seu nou millor amic.',
+      ),
+      de(
+        'Eine liebenswerte, surreale 3D-Vorstellung von Wormdog, einer neugierigen rosa Kreatur, die eine farbenfrohe Welt auf der Suche nach einem neuen besten Freund durchstreift.',
+      ),
+      fr(
+        "Une présentation 3D attendrissante et surréaliste de Wormdog, une curieuse créature rose qui parcourt un monde coloré à la recherche d'un nouveau meilleur ami.",
+      ),
+      hi(
+        'वर्मडॉग का एक प्यारा और अनूठा 3D परिचय—एक जिज्ञासु गुलाबी जीव जो एक नए सबसे अच्छे दोस्त की तलाश में रंगीन दुनिया में घूमता है।',
+      ),
+      id(
+        'Perkenalan 3D yang menggemaskan dan surealis tentang Wormdog, makhluk merah muda yang penasaran dan menjelajahi dunia penuh warna demi mencari sahabat baru.',
+      ),
+      it(
+        'Una presentazione 3D tenera e surreale di Wormdog, una curiosa creatura rosa che esplora un mondo colorato alla ricerca di un nuovo migliore amico.',
+      ),
+      ja(
+        'カラフルな世界を歩き回り、新しい親友を探す不思議なピンクの生き物「ワームドッグ」を愛らしくシュールに描いた3Dアニメーション。',
+      ),
+      pt(
+        'Uma apresentação 3D cativante e surreal de Wormdog, uma curiosa criatura rosa que percorre um mundo colorido em busca de um novo melhor amigo.',
+      ),
+      ru(
+        'Трогательное и сюрреалистичное 3D-знакомство с Вормдогом — любопытным розовым существом, которое бродит по яркому миру в поисках нового лучшего друга.',
+      ),
+      tr(
+        'Renkli bir dünyada kendine yeni bir en iyi arkadaş arayan meraklı pembe yaratık Wormdog ile sevimli ve gerçeküstü bir 3D tanışma.',
+      ),
+      zh(
+        '一部可爱而超现实的3D短片，介绍了好奇的粉色生物“虫虫狗”在色彩斑斓的世界里漫游、寻找新挚友的故事。',
+      ),
+    ],
+    year: 2019,
+    runtimeMinutes: 2,
+    director: 'Simone Kousol Graham',
+    genres: ['animation', 'comedy', 'fantasy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution: `Wormdog (2019) — Simone Kousol Graham (music: Tomáš Andel) — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl:
+        'https://commons.wikimedia.org/wiki/File:Simone_Kousol_Graham_-_Wormdog_(2019).webm',
+      licensor: 'Simone Kousol Graham (music: Tomáš Andel)',
+      notes:
+        'CC BY 3.0 (Vimeo 355319864 irrevocable grant verified by Commons LicenseReview by GRuban on 2022-07-08; end credits verified: Created by Simone Kousol Graham, Music composed by Tomáš Andel; original score, no third-party commercial music). Approved by Legal (2026-12-25). Dialogue-free audio verified via Whisper auto & forced EN (0 speech segments); untagged audio remuxed to zxx. All ages: whimsical 3D creature short, content-based (Oxy editorial). File: Commons canonical 1080p VP9 WebM. Artwork: zero-text frame of the film (at 77s), no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/3/32/Simone_Kousol_Graham_-_Wormdog_%282019%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 77 },
+    poster: { at: 77, centerX: 0.46 },
+    trailer: { at: 16, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'butterflies',
+    kind: 'short',
+    title: 'Butterflies',
+    synopsis: [
+      en(
+        'Shy and lovestruck, Peter tries to gather the courage to talk to the barista at the coffee cart—while literally battling a swarm of glowing blue butterflies bursting from his stomach.',
+      ),
+      es(
+        'Tímido y enamorado, Peter intenta reunir valor para hablar con la chica del carrito de café mientras lucha literalmente contra un enjambre de mariposas azules brillantes que brotan de su estómago.',
+      ),
+      ar(
+        'يحاول بيتر الخجول والواقع في الحب جمع شجاعته للتحدث إلى صانعة القهوة، بينما يصارع حرفيًا سربًا من الفراشات الزرقاء المتوهجة التي تنطلق من معدته.',
+      ),
+      bn(
+        'লাজুক ও প্রেমে পড়া পিটার কফি কার্টের তরুণীর সঙ্গে কথা বলার সাহস জোগাড় করার চেষ্টা করে—আর সেই সঙ্গে আক্ষরিক অর্থেই তার পেট থেকে বেরিয়ে আসা উজ্জ্বল নীল প্রজাপতির ঝাঁকের সঙ্গে লড়াই করে।',
+      ),
+      ca(
+        "Tímid i enamorat, en Peter intenta reunir valor per parlar amb la noia del carretó de cafè mentre lluita literalment contra un eixam de papallones blaves brillants que li surten de l'estómac.",
+      ),
+      de(
+        'Schüchtern und verliebt versucht Peter, den Mut aufzubringen, die Barista am Kaffeestand anzusprechen – während er buchstäblich gegen einen Schwarm leuchtend blauer Schmetterlinge in seinem Bauch kämpft.',
+      ),
+      fr(
+        "Timide et amoureux, Peter tente de rassembler son courage pour parler à la barista du kiosque à café, tout en affrontant littéralement une nuée de papillons bleus lumineux qui s'échappent de son ventre.",
+      ),
+      hi(
+        'शर्मीला और प्यार में पड़ा पीटर कॉफ़ी कार्ट की लड़की से बात करने की हिम्मत जुटाने की कोशिश करता है—जबकि उसके पेट से सचमुच चमकती नीली तितलियों का झुंड निकल पड़ता है।',
+      ),
+      id(
+        'Pemalu dan sedang jatuh cinta, Peter mencoba mengumpulkan keberanian untuk menyapa barista di gerobak kopi—sambil benar-benar bergulat dengan kawanan kupu-kupu biru bercahaya yang beterbangan dari perutnya.',
+      ),
+      it(
+        'Timido e innamorato, Peter cerca di trovare il coraggio di parlare con la ragazza del chiosco del caffè, lottando letteralmente contro uno sciame di farfalle blu luminose che gli esplodono nello stomaco.',
+      ),
+      ja(
+        'シャイで恋に落ちたピーターは、コーヒーカートの店員に話しかける勇気を振り絞ろうとするが、お腹から文字通りあふれ出す光る青い蝶の群れと格闘する羽目になる。',
+      ),
+      pt(
+        'Tímido e apaixonado, Peter tenta reunir coragem para conversar com a barista do carrinho de café, enquanto luta literalmente contra um enxame de borboletas azuis brilhantes que saem de seu estômago.',
+      ),
+      ru(
+        'Застенчивый и влюблённый Питер пытается набраться смелости, чтобы заговорить с девушкой из кофейного киоска, буквально сражаясь со стаей светящихся синих бабочек, вырывающихся из его живота.',
+      ),
+      tr(
+        'Utangaç ve âşık Peter, kahve arabasındaki baristayla konuşmak için cesaretini toplamaya çalışırken karnından kelimenin tam anlamıyla fışkıran parlak mavi kelebek sürüsüyle mücadele eder.',
+      ),
+      zh(
+        '害羞又陷入爱河的彼得鼓起勇气想和咖啡车女孩搭话，却不得不与从胃里真正涌出的发光蓝蝴蝶群展开一场手忙脚乱的较量。',
+      ),
+    ],
+    year: 2018,
+    runtimeMinutes: 2,
+    director: 'Abby Boyce',
+    genres: ['animation', 'comedy'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '0',
+    attribution: `Butterflies (2018) — Abby Boyce (music: Ben van de Water) — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Abby_Boyce_-_Butterflies_(2018).webm',
+      licensor: 'Abby Boyce (music: Ben van de Water)',
+      notes:
+        'CC BY 3.0 (Vimeo 268219865 irrevocable grant verified by Commons LicenseReview by GRuban on 2022-07-17; end credits verified: A film by Abby Boyce, Music: Ben van de Water, Produced at Ringling College of Art + Design; original student-thesis score, no third-party commercial music). Approved by Legal (2026-12-25). Dialogue-free instrumental score verified via Whisper (music-only across 134s); untagged audio remuxed to zxx. All ages: charming romantic comedy short, content-based (Oxy editorial). File: Commons canonical 1080p VP9 WebM. Artwork: zero-text frames of the film (at 78s backdrop, 69s poster), no AI imagery; Ringling College institutional logo excluded.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/5/58/Abby_Boyce_-_Butterflies_%282018%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 78 },
+    poster: { at: 69, centerX: 0.55 },
+    trailer: { at: 65, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'blight',
+    kind: 'short',
+    title: 'Blight',
+    synopsis: [
+      en(
+        'In the year 2087, a neon-lit abandoned city inhabited only by rats has its fragile routine shattered when a mysterious mechanical arrival begins to warp reality itself.',
+      ),
+      es(
+        'En el año 2087, una ciudad abandonada iluminada por neones y habitada solo por ratas ve quebrada su rutina cuando la llegada de un misterioso ente mecánico empieza a distorsionar la realidad.',
+      ),
+      ar(
+        'في عام 2087، تنقلب الرتابة الهشة لمدينة مهجورة مضاءة بالنيون لا يسكنها سوى الجرذان، حين يصل كائن ميكانيكي غامض يبدأ بتشويه الواقع نفسه.',
+      ),
+      bn(
+        '২০৮৭ সালে, কেবল ইঁদুরদের বসবাস থাকা নিয়ন-আলোয় ভরা এক পরিত্যক্ত শহরের ভঙ্গুর দৈনন্দিন ছন্দ ভেঙে পড়ে, যখন এক রহস্যময় যান্ত্রিক আগন্তুক বাস্তবতাকেই বদলে দিতে শুরু করে।',
+      ),
+      ca(
+        "L'any 2087, una ciutat abandonada il·luminada per neons i habitada només per rates veu trencada la seva fràgil rutina quan l'arribada d'un misteriós ésser mecànic comença a distorsionar la realitat.",
+      ),
+      de(
+        'Im Jahr 2087 wird der zerbrechliche Alltag einer verlassenen, neonbeleuchteten Stadt voller Ratten erschüttert, als eine geheimnisvolle mechanische Erscheinung beginnt, die Realität selbst zu verzerren.',
+      ),
+      fr(
+        "En 2087, une ville abandonnée baignée de néons et peuplée uniquement de rats voit sa fragile routine brisée lorsqu'une mystérieuse présence mécanique commence à déformer la réalité.",
+      ),
+      hi(
+        'वर्ष 2087 में, नीयन रोशनी से जगमगाते और केवल चूहों से बसे एक वीरान शहर की शांत दिनचर्या तब टूट जाती है, जब एक रहस्यमयी यांत्रिक आगंतुक वास्तविकता को ही मोड़ने लगता है।',
+      ),
+      id(
+        'Pada tahun 2087, rutinitas rapuh sebuah kota terbengkalai berhiaskan neon yang hanya dihuni tikus pecah ketika kedatangan sosok mekanis misterius mulai membengkokkan kenyataan.',
+      ),
+      it(
+        "Nell'anno 2087, la fragile routine di una città abbandonata illuminata al neon e abitata solo da ratti viene spezzata dall'arrivo di una misteriosa entità meccanica che inizia a distorcere la realtà.",
+      ),
+      ja(
+        '2087年、ネオンに照らされネズミだけが暮らす廃墟の都市。謎めいた機械の存在が現実そのものを歪め始めたとき、彼らのささやかな日常は一変する。',
+      ),
+      pt(
+        'No ano de 2087, uma cidade abandonada iluminada por néons e habitada apenas por ratos tem sua frágil rotina abalada quando a chegada de uma misteriosa entidade mecânica começa a distorcer a realidade.',
+      ),
+      ru(
+        'В 2087 году хрупкий уклад заброшенного неонового города, населённого одними крысами, рушится, когда загадочный механический пришелец начинает искажать саму реальность.',
+      ),
+      tr(
+        '2087 yılında, yalnızca farelerin yaşadığı neon ışıklı terk edilmiş bir şehrin kırılgan düzeni, gizemli bir mekanik varlığın gerçekliği bükmeye başlamasıyla altüst olur.',
+      ),
+      zh(
+        '公元2087年，一座霓虹闪烁、唯有老鼠栖息的废弃城市平静不再——一个神秘机械存在的降临，开始扭曲现实本身。',
+      ),
+    ],
+    year: 2018,
+    runtimeMinutes: 4,
+    director: 'Victoria Kociman',
+    genres: ['animation', 'science-fiction', 'mystery'],
+    licenseId: 'CC-BY-SA-3.0',
+    ageRating: '8',
+    attribution:
+      'Blight (2018) — Victoria Kociman (with Juan Meneses, Francisco Caselli & Junior Pajuelo) — CC BY-SA 3.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Victoria_Kociman_-_Blight_(2018).webm',
+      licensor: 'Victoria Kociman (with Juan Meneses, Francisco Caselli & Junior Pajuelo)',
+      notes:
+        'CC BY-SA 3.0 (Vimeo 269107584 irrevocable grant verified by Commons LicenseReview by GRuban on 2022-06-12; end credits & Vimeo description verified: Direction/Modeling/Editing Victoria Kociman, Animation/Sound editor Juan Meneses & Victoria Kociman, Collaborators Francisco Caselli & Junior Pajuelo; original sound, no third-party commercial music). Approved by Legal (2026-12-25). Dialogue-free atmospheric score verified via Whisper auto & forced EN (music-only across 235s); untagged audio remuxed to zxx. Age 8+: mild eerie post-apocalyptic sci-fi tension, content-based (Oxy editorial). File: Commons canonical 1080p VP9 WebM. Artwork: zero-text frames of the film (at 18s backdrop, 87s poster), no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/f/f5/Victoria_Kociman_-_Blight_%282018%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 18 },
+    poster: { at: 87, centerX: 0.5 },
+    trailer: { at: 15, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'aki',
+    kind: 'short',
+    title: 'Aki',
+    synopsis: [
+      en(
+        'In Edo-period Kyoto, a hardworking young servant girl and a stray Shiba Inu form an unbreakable bond—until a tense encounter with ruthless samurai changes their fate forever.',
+      ),
+      es(
+        'En el Kioto del periodo Edo, una joven sirvienta y un perro callejero forjan un vínculo inquebrantable, hasta que un tenso encuentro con unos samuráis despiadados cambia su destino para siempre.',
+      ),
+      ar(
+        'في كيوتو خلال فترة إيدو، تنشأ صداقة لا تنفصم بين خادمة شابة وكلب شارد، إلى أن يقلب لقاء متوتر مع ساموراي قساة مصيرهما إلى الأبد.',
+      ),
+      bn(
+        'এদো যুগের কিয়োটোতে এক পরিশ্রমী তরুণী ভৃত্য ও একটি পথকুকুরের মধ্যে অটুট বন্ধন গড়ে ওঠে—যতক্ষণ না নির্দয় সামুরাইদের সঙ্গে এক উত্তেজনাপূর্ণ মুখোমুখি হওয়া তাদের ভাগ্য চিরতরে বদলে দেয়।',
+      ),
+      ca(
+        'Al Kyoto del període Edo, una jove serventa i un gos de carrer forgen un vincle indestructible, fins que un tens enfrontament amb uns samurais despietats canvia el seu destí per sempre.',
+      ),
+      de(
+        'Im Kyoto der Edo-Zeit schließen eine fleißige junge Dienerin und ein streunender Shiba Inu eine unzertrennliche Freundschaft – bis eine dramatische Begegnung mit skrupellosen Samurai ihr Schicksal für immer verändert.',
+      ),
+      fr(
+        "Dans le Kyoto de l'époque d'Edo, une jeune servante et un chien errant nouent une amitié indéfectible, jusqu'à ce qu'une rencontre tendue avec des samouraïs impitoyables bouleverse leur destin à jamais.",
+      ),
+      hi(
+        'एडो काल के क्योटो में एक मेहनती युवा सेविका और एक आवारा कुत्ते के बीच अटूट दोस्ती हो जाती है—जब तक कि निर्दयी समुराइयों से एक तनावपूर्ण टकराव उनकी किस्मत हमेशा के लिए बदल नहीं देता।',
+      ),
+      id(
+        'Di Kyoto pada zaman Edo, seorang pelayan muda yang pekerja keras dan seekor anjing liar menjalin ikatan tak terpisahkan—hingga pertemuan menegangkan dengan samurai kejam mengubah nasib mereka selamanya.',
+      ),
+      it(
+        'Nella Kyoto del periodo Edo, una giovane serva e un cane randagio stringono un legame indissolubile, finché un teso scontro con spietati samurai non cambia per sempre il loro destino.',
+      ),
+      ja(
+        '江戸時代の京都。奉公に励む少女キヨと野良犬アキはかけがえのない絆を結ぶが、非情な侍たちとの緊迫した遭遇が二人の運命を大きく変えてしまう。',
+      ),
+      pt(
+        'Na Quioto do período Edo, uma jovem criada e um cão vira-lata constroem um laço inquebrável, até que um tenso encontro com samurais implacáveis muda o destino dos dois para sempre.',
+      ),
+      ru(
+        'В Киото эпохи Эдо трудолюбивая юная служанка и бездомный пёс становятся неразлучными друзьями, пока напряжённая встреча с безжалостными самураями навсегда не меняет их судьбу.',
+      ),
+      tr(
+        "Edo dönemi Kyoto'sunda çalışkan genç bir hizmetçi ile sahipsiz bir köpek arasında kopmaz bir bağ kurulur; ta ki acımasız samuraylarla yaşanan gergin bir karşılaşma kaderlerini sonsuza dek değiştirene kadar.",
+      ),
+      zh(
+        '在江户时代的京都，一名勤劳的年轻女仆与一只流浪柴犬结下深厚羁绊，直到与冷酷武士的紧张遭遇彻底改变了他们的命运。',
+      ),
+    ],
+    year: 2017,
+    runtimeMinutes: 9,
+    director: 'Taylor Reynolds',
+    genres: ['animation', 'drama'],
+    licenseId: 'CC-BY-3.0',
+    ageRating: '8',
+    attribution: `Aki (2017) — Taylor Reynolds (music: Karin Okada) — CC BY 3.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Taylor_Reynolds_-_Aki_(2017).webm',
+      licensor: 'Taylor Reynolds (music: Karin Okada)',
+      notes:
+        'CC BY 3.0 (Vimeo 217272461 irrevocable grant verified by Commons LicenseReview by GRuban on 2024-03-07; end credits verified: Story/Animation Taylor Reynolds, Produced by Aidan Wood, Music by Karin Okada, Sound design by Helena McGill; original score, no third-party commercial music). Approved by Legal (2026-12-25). Japanese spoken dialogue verified via Whisper (61 segments, 100% Japanese with burned-in English subtitles); untagged audio remuxed to ja. Age 8+: emotional historical drama with mild peril and loss, content-based (Oxy editorial). File: Commons canonical 1080p VP9 WebM. Artwork: zero-subtitle frames of the film (at 81s backdrop, 428s poster), no AI imagery; Chapman University / Dodge College institutional logo excluded.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/0/06/Taylor_Reynolds_-_Aki_%282017%29.webm',
+      mime: 'video/webm',
+      audioLanguage: 'ja',
+    },
+    backdrop: { at: 81 },
+    poster: { at: 428, centerX: 0.45 },
+    trailer: { at: 35, seconds: 15 },
+    spokenAudioLanguages: ['ja'],
+  },
+  {
+    slug: 'my-moon',
+    kind: 'short',
+    title: 'My Moon',
+    synopsis: [
+      en(
+        'A dialogue-free 3D space adventure created entirely in Blender, following a lone primate cosmonaut facing a sudden crisis aboard an orbital craft—and an unexpected rescue in the void.',
+      ),
+      es(
+        'Una aventura espacial en 3D sin diálogos creada íntegramente en Blender, que sigue a un solitario cosmonauta primate ante una repentina crisis en órbita y un rescate inesperado en el vacío.',
+      ),
+      ar(
+        'مغامرة فضائية ثلاثية الأبعاد صامتة صُنعت بالكامل ببرنامج بلندر، تتابع رائد فضاء وحيدًا يواجه أزمة مفاجئة على متن مركبته المدارية ثم إنقاذًا غير متوقع في الفضاء.',
+      ),
+      bn(
+        'সম্পূর্ণ ব্লেন্ডারে নির্মিত সংলাপহীন এক ৩ডি মহাকাশ অভিযান, যেখানে কক্ষপথের মহাকাশযানে হঠাৎ সংকটে পড়া এক একাকী মহাকাশচারী প্রাইমেট ও মহাশূন্যে তার অপ্রত্যাশিত উদ্ধারের গল্প ফুটে উঠেছে।',
+      ),
+      ca(
+        "Una aventura espacial en 3D sense diàlegs creada íntegrament amb Blender, que segueix un solitari cosmonauta primat davant d'una crisi sobtada en òrbita i un rescat inesperat al buit.",
+      ),
+      de(
+        'Ein dialogfreies 3D-Weltraumabenteuer, vollständig in Blender entstanden: Ein einsamer Primaten-Kosmonaut gerät an Bord seines Raumschiffs in eine plötzliche Krise – bis unerwartete Rettung naht.',
+      ),
+      fr(
+        'Une aventure spatiale 3D sans dialogue entièrement réalisée sous Blender, suivant un cosmonaute primate solitaire confronté à une crise soudaine en orbite et à un sauvetage inattendu dans le vide.',
+      ),
+      hi(
+        'पूरी तरह ब्लेंडर में बनी एक संवाद-रहित 3D अंतरिक्ष यात्रा, जिसमें कक्षा में एक अकेले प्राइमेट अंतरिक्ष यात्री को अचानक संकट का सामना करना पड़ता है—और अंतरिक्ष के सन्नाटे में अप्रत्याशित मदद मिलती है।',
+      ),
+      id(
+        'Petualangan luar angkasa 3D tanpa dialog yang dibuat sepenuhnya dengan Blender, mengikuti seorang kosmonaut primata yang menghadapi krisis mendadak di orbit—dan penyelamatan tak terduga di ruang hampa.',
+      ),
+      it(
+        "Un'avventura spaziale 3D senza dialoghi realizzata interamente in Blender, che segue un solitario cosmonauta primate alle prese con una crisi improvvisa in orbita e un salvataggio inatteso nel vuoto.",
+      ),
+      ja(
+        '全編Blenderで制作されたセリフなしの3D宇宙アドベンチャー。軌道上の宇宙船で突然の危機に陥った孤独な霊長類宇宙飛行士と、漆黒の宇宙での思いがけない救出劇を描く。',
+      ),
+      pt(
+        'Uma aventura espacial 3D sem diálogos criada inteiramente no Blender, acompanhando um cosmonauta primata solitário diante de uma crise súbita em órbita e de um resgate inesperado no vácuo.',
+      ),
+      ru(
+        'Бессловесное 3D-космическое приключение, полностью созданное в Blender: одинокий космонавт-примат сталкивается с внезапной аварией на орбите и неожиданной помощью в открытом космосе.',
+      ),
+      tr(
+        'Tamamen Blender ile üretilmiş diyalogsuz bir 3D uzay macerası: yörüngedeki aracında ani bir krizle yüzleşen yalnız bir primat kozmonot ve uzay boşluğunda beklenmedik bir kurtarma.',
+      ),
+      zh(
+        '一部完全使用 Blender 制作的无对白3D太空冒险短片，讲述一名孤独的灵长类宇航员在轨道飞船突发危机后，在浩瀚太空中迎来意外救援的故事。',
+      ),
+    ],
+    year: 2017,
+    runtimeMinutes: 4,
+    director: 'Nikolay Prodanov',
+    genres: ['animation', 'science-fiction'],
+    licenseId: 'CC-BY-4.0',
+    ageRating: '8',
+    attribution: `My Moon (2017) — Nikolay Prodanov — CC BY 4.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Nikolay_Prodanov_-_My_Moon.webm',
+      licensor: 'Nikolay Prodanov',
+      notes:
+        'CC BY 4.0 (live YouTube oLBkLZD6phs CC BY active; Commons LicenseReview by Clpo13 on 2019-01-17; explicit CC BY 4.0 badge rendered in end credits; 100% open-source pipeline with Blender, Krita, Inkscape, and original OpenMPT music; no third-party commercial music). Approved by Legal (2026-12-25). Dialogue-free musical score verified via Whisper (music-only across 225s); container audio wrongly tagged eng remuxed to zxx. Age 8+: mild sci-fi space emergency peril, content-based (Oxy editorial). File: Commons canonical 1080p VP9 WebM. Artwork: zero-text frame of the film (at 132s), no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://upload.wikimedia.org/wikipedia/commons/1/13/Nikolay_Prodanov_-_My_Moon.webm',
+      mime: 'video/webm',
+      audioLanguage: 'zxx',
+    },
+    backdrop: { at: 132 },
+    poster: { at: 132, centerX: 0.55 },
+    trailer: { at: 125, seconds: 15 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'nani-ma',
+    kind: 'movie',
+    title: 'Nani Ma',
+    synopsis: [
+      en(
+        'Musamoni Panigrahi, a 95-year-old grandmother in Odisha, shares the songs and stories she has carried since the 1920s, in Baleswari Odia and Santali, before they are lost forever. The first documentary made in this dialect.',
+      ),
+      es(
+        'Musamoni Panigrahi, una abuela de 95 años de Odisha, comparte las canciones e historias que guarda desde los años veinte, en odia baleswari y santali, antes de que se pierdan para siempre. El primer documental rodado en este dialecto.',
+      ),
+      ar(
+        'موساموني بانيغراهي، جدة تبلغ 95 عامًا من أوديشا، تشارك الأغاني والحكايات التي تحملها منذ عشرينيات القرن الماضي، باللهجة الباليسوارية من الأوديا وبالسنتالية، قبل أن تضيع إلى الأبد. أول فيلم وثائقي يُصوَّر بهذه اللهجة.',
+      ),
+      bn(
+        'ওড়িশার ৯৫ বছর বয়সী ঠাকুরমা মুসামনি পানিগ্রাহী ১৯২০-এর দশক থেকে বয়ে আনা তাঁর গান ও গল্পগুলো বালেশ্বরী ওড়িয়া ও সাঁওতালিতে শোনান, সেগুলো চিরতরে হারিয়ে যাওয়ার আগে। এই উপভাষায় নির্মিত প্রথম তথ্যচিত্র।',
+      ),
+      ca(
+        "Musamoni Panigrahi, una àvia de 95 anys d'Odisha, comparteix les cançons i històries que guarda des dels anys vint, en odia baleswari i santali, abans que es perdin per sempre. El primer documental rodat en aquest dialecte.",
+      ),
+      de(
+        'Musamoni Panigrahi, eine 95-jährige Großmutter aus Odisha, teilt die Lieder und Geschichten, die sie seit den 1920er-Jahren bewahrt, auf Baleswari-Odia und Santali, bevor sie für immer verloren gehen. Der erste Dokumentarfilm in diesem Dialekt.',
+      ),
+      fr(
+        "Musamoni Panigrahi, une grand-mère de 95 ans de l'Odisha, partage les chansons et les histoires qu'elle porte depuis les années 1920, en odia baleswari et en santali, avant qu'elles ne disparaissent à jamais. Le premier documentaire tourné dans ce dialecte.",
+      ),
+      hi(
+        'ओडिशा की 95 वर्षीय दादी मुसामनी पानीग्रही 1920 के दशक से संजोए अपने गीत और किस्से बालेश्वरी ओड़िया और संताली में सुनाती हैं, इससे पहले कि वे हमेशा के लिए खो जाएँ। इस बोली में बना पहला वृत्तचित्र।',
+      ),
+      id(
+        'Musamoni Panigrahi, seorang nenek berusia 95 tahun dari Odisha, membagikan lagu dan kisah yang ia simpan sejak tahun 1920-an, dalam bahasa Odia Baleswari dan Santali, sebelum semuanya hilang selamanya. Film dokumenter pertama yang dibuat dalam dialek ini.',
+      ),
+      it(
+        "Musamoni Panigrahi, una nonna di 95 anni dell'Odisha, condivide le canzoni e le storie che custodisce dagli anni Venti, in odia baleswari e santali, prima che vadano perdute per sempre. Il primo documentario girato in questo dialetto.",
+      ),
+      ja(
+        'オディシャに暮らす95歳の祖母ムサモニ・パニグラヒが、1920年代から受け継いできた歌や物語を、失われる前にバレシュワリ・オディア語とサンタル語で語り継ぐ。この方言で制作された初のドキュメンタリー。',
+      ),
+      pt(
+        'Musamoni Panigrahi, uma avó de 95 anos de Odisha, compartilha as canções e histórias que guarda desde os anos 1920, em odia baleswari e santali, antes que se percam para sempre. O primeiro documentário feito neste dialeto.',
+      ),
+      ru(
+        'Мусамони Паниграхи, 95-летняя бабушка из Одиши, делится песнями и историями, которые хранит с 1920-х годов, на балешварском диалекте ория и на сантали, пока они не исчезли навсегда. Первый документальный фильм, снятый на этом диалекте.',
+      ),
+      tr(
+        "Odisha'lı 95 yaşındaki büyükanne Musamoni Panigrahi, 1920'lerden beri sakladığı şarkıları ve hikâyeleri, sonsuza dek kaybolmadan önce Baleswari Odia ve Santali dillerinde paylaşıyor. Bu lehçede çekilen ilk belgesel.",
+      ),
+      zh(
+        '奥里萨邦95岁的祖母穆萨莫尼·帕尼格拉希用巴莱什瓦尔奥里亚语和桑塔利语，讲述她自20世纪20年代以来一直珍藏的歌谣与故事，以免它们永远失传。这是第一部以该方言拍摄的纪录片。',
+      ),
+    ],
+    year: 2022,
+    runtimeMinutes: 36,
+    director: 'Subhashish Panigrahi',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution: `Nani Ma (2022) — Subhashish Panigrahi / O Foundation — CC BY-SA 4.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://archive.org/details/nani-ma-dvd-2022',
+      licensor: 'Subhashish Panigrahi / O Foundation',
+      notes:
+        'CC BY-SA 4.0: the director\'s own Internet Archive upload (nani-ma-dvd-2022, licenseurl by-sa/4.0, rights "(c) 2022. Subhashish Panigrahi. CC BY-SA 4.0.") and the end-credit grant; https://theofdn.org/film/nanima/ states CC BY-SA 4.0. End credits list third-party sound effects under CC BY 3.0 and CC BY 4.0 only; no NC/ND or commercial music. Approved by Legal (2026-12-28). Audio in Baleswari Odia and Santali (Internet Archive language ori); spokenAudioLanguages or, sat; the file\'s audio stream is tagged or (its main language). File: the Internet Archive H.264 854x480 derivative of the 1080p ProRes master (nani-ma-prores422HQ.mp4, letterboxed 2.35:1 picture, no burned-in subtitles). The other 480p derivative (NaniMa2022.mp4) has burned-in English subtitles and is not used. The 1080p ProRes master is 43.8 GB and is not used. No separate subtitle file is published. Artwork: zero-text frames of the film (at 720s backdrop, 720s poster), no AI imagery; O Foundation and OpenSpeaks logos excluded.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/nani-ma-dvd-2022/nani-ma-prores422HQ.mp4',
+      mime: 'video/mp4',
+      audioLanguage: 'or',
+    },
+    backdrop: { at: 720 },
+    poster: { at: 720, centerX: 0.42 },
+    trailer: { at: 700, seconds: 15 },
+    spokenAudioLanguages: ['or', 'sat'],
+  },
+  {
+    slug: 'the-volunteer-archivists',
+    kind: 'movie',
+    title: 'The Volunteer Archivists',
+    synopsis: [
+      en(
+        'A collective of volunteers in Odisha rescues and digitizes more than 11,000 books, newspapers and periodicals from the past 200 years, pressing on despite legal battles over the archives.',
+      ),
+      es(
+        'Un colectivo de voluntarios de Odisha rescata y digitaliza más de 11.000 libros, periódicos y publicaciones de los últimos 200 años, y sigue adelante pese a las batallas legales por los archivos.',
+      ),
+      ar(
+        'مجموعة من المتطوعين في أوديشا تنقذ وترقمن أكثر من 11,000 كتاب وصحيفة ودورية من آخر مئتي عام، وتواصل عملها رغم المعارك القانونية حول الأرشيفات.',
+      ),
+      bn(
+        'ওড়িশার একদল স্বেচ্ছাসেবক গত ২০০ বছরের ১১,০০০-এর বেশি বই, সংবাদপত্র ও সাময়িকী উদ্ধার করে ডিজিটাইজ করেন, আর আর্কাইভ নিয়ে আইনি লড়াই সত্ত্বেও কাজ চালিয়ে যান।',
+      ),
+      ca(
+        "Un col·lectiu de voluntaris d'Odisha rescata i digitalitza més d'11.000 llibres, diaris i publicacions dels últims 200 anys, i continua endavant malgrat les batalles legals pels arxius.",
+      ),
+      de(
+        'Ein Kollektiv von Freiwilligen in Odisha rettet und digitalisiert mehr als 11.000 Bücher, Zeitungen und Zeitschriften aus den letzten 200 Jahren und macht trotz rechtlicher Auseinandersetzungen um die Archive weiter.',
+      ),
+      fr(
+        "Un collectif de bénévoles de l'Odisha sauve et numérise plus de 11 000 livres, journaux et périodiques des 200 dernières années, et poursuit son travail malgré des batailles juridiques autour des archives.",
+      ),
+      hi(
+        'ओडिशा के स्वयंसेवकों का एक समूह पिछले 200 वर्षों की 11,000 से अधिक किताबें, अख़बार और पत्रिकाएँ बचाकर डिजिटल बनाता है, और अभिलेखों को लेकर कानूनी लड़ाइयों के बावजूद काम जारी रखता है।',
+      ),
+      id(
+        'Sebuah kolektif relawan di Odisha menyelamatkan dan mendigitalkan lebih dari 11.000 buku, surat kabar, dan terbitan berkala dari 200 tahun terakhir, dan terus bekerja meski menghadapi pertarungan hukum atas arsip tersebut.',
+      ),
+      it(
+        "Un collettivo di volontari dell'Odisha recupera e digitalizza più di 11.000 libri, giornali e periodici degli ultimi 200 anni, andando avanti nonostante le battaglie legali sugli archivi.",
+      ),
+      ja(
+        'オディシャのボランティアの集団が、過去200年の書籍、新聞、定期刊行物1万1000点以上を救出してデジタル化し、アーカイブをめぐる法廷闘争にもかかわらず活動を続ける。',
+      ),
+      pt(
+        'Um coletivo de voluntários de Odisha resgata e digitaliza mais de 11.000 livros, jornais e periódicos dos últimos 200 anos, seguindo em frente apesar das batalhas judiciais pelos arquivos.',
+      ),
+      ru(
+        'Коллектив волонтёров из Одиши спасает и оцифровывает более 11 000 книг, газет и периодических изданий за последние 200 лет, продолжая работу несмотря на судебные споры вокруг архивов.',
+      ),
+      tr(
+        "Odisha'daki bir gönüllü topluluğu, son 200 yılın 11.000'den fazla kitabını, gazetesini ve süreli yayınını kurtarıp dijitalleştiriyor ve arşivler üzerine yaşanan hukuki mücadelelere rağmen çalışmayı sürdürüyor.",
+      ),
+      zh(
+        '奥里萨邦的一个志愿者团体抢救并数字化了过去200年间的11000多本书籍、报纸和期刊，尽管围绕这些档案陷入法律纠纷，他们仍坚持不懈。',
+      ),
+    ],
+    year: 2023,
+    runtimeMinutes: 19,
+    director: 'Subhashish Panigrahi',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution:
+      'The Volunteer Archivists (2023) — Subhashish Panigrahi / O Foundation — CC BY-SA 4.0. ' +
+      RE_ENCODED,
+    rights: {
+      sourceUrl: 'https://archive.org/details/the-volunteer-archivists-2023',
+      licensor: 'Subhashish Panigrahi / O Foundation',
+      notes:
+        "CC BY-SA 4.0: the director's own Internet Archive upload of the 2023 version (the-volunteer-archivists-2023, licenseurl by-sa/4.0) and the end-credit grant; https://theofdn.org/film/tva/ states CC BY-SA 4.0. End credits: no third-party commercial music or archival clips. Approved by Legal (2026-12-28). English spoken audio verified with sampled Whisper (clips at 120s and 600s). File: the Internet Archive H.264 854x480 derivative (letterboxed 2.35:1 picture); the 1080p MOV original is 2.55 GB and is not used. Subtitles: the official English SRT in the same CC BY-SA 4.0 item (283 cues, UTF-8, valid timestamps). Artwork: zero-text frames of the film (at 510s backdrop, 510s poster), no AI imagery; O Foundation logo excluded.",
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/the-volunteer-archivists-2023/1-the-volunteer-archivists-2023-cc.mp4',
+      mime: 'video/mp4',
+      audioLanguage: 'en',
+    },
+    subtitles: [
+      {
+        language: 'en',
+        label: 'English',
+        source: 'url',
+        url: 'https://archive.org/download/the-volunteer-archivists-2023/1-the-volunteer-archivists-2023-cc-en.srt',
+        credit: 'Subhashish Panigrahi / O Foundation, CC BY-SA 4.0',
+        creditUrl: 'https://archive.org/details/the-volunteer-archivists-2023',
+        license: { name: 'CC BY-SA 4.0', url: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+      },
+    ],
+    backdrop: { at: 510 },
+    poster: { at: 510, centerX: 0.52 },
+    trailer: { at: 500, seconds: 15 },
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'gyani-maiya',
+    kind: 'movie',
+    title: 'Gyani Maiya',
+    synopsis: [
+      en(
+        'A portrait of Gyani Maiya Sen-Kusunda, one of the last speakers of Kusunda, a nearly extinct language isolate of Nepal, and of the struggle to keep her language and memory alive.',
+      ),
+      es(
+        'Retrato de Gyani Maiya Sen-Kusunda, una de las últimas hablantes del kusunda, una lengua aislada de Nepal casi extinta, y de la lucha por mantener vivas su lengua y su memoria.',
+      ),
+      ar(
+        'بورتريه لغياني مايا سين-كوسوندا، إحدى آخر المتحدثات بلغة الكوسوندا، وهي لغة معزولة في نيبال تكاد تنقرض، وللنضال من أجل إبقاء لغتها وذاكرتها حيتين.',
+      ),
+      bn(
+        'নেপালের প্রায় বিলুপ্ত বিচ্ছিন্ন ভাষা কুসুন্ডার শেষ ভাষীদের একজন জ্ঞানী মায়া সেন-কুসুন্ডার প্রতিকৃতি, আর তাঁর ভাষা ও স্মৃতিকে বাঁচিয়ে রাখার সংগ্রাম।',
+      ),
+      ca(
+        'Retrat de Gyani Maiya Sen-Kusunda, una de les últimes parlants del kusunda, una llengua aïllada del Nepal gairebé extingida, i de la lluita per mantenir vives la seva llengua i la seva memòria.',
+      ),
+      de(
+        'Ein Porträt von Gyani Maiya Sen-Kusunda, einer der letzten Sprecherinnen des Kusunda, einer fast ausgestorbenen isolierten Sprache Nepals, und vom Kampf, ihre Sprache und ihr Gedächtnis lebendig zu halten.',
+      ),
+      fr(
+        "Portrait de Gyani Maiya Sen-Kusunda, l'une des dernières locutrices du kusunda, une langue isolée du Népal presque éteinte, et du combat pour garder vivantes sa langue et sa mémoire.",
+      ),
+      hi(
+        'नेपाल की लगभग विलुप्त एकाकी भाषा कुसुंडा की अंतिम वक्ताओं में से एक ज्ञानी मैया सेन-कुसुंडा का चित्रण, और उनकी भाषा व स्मृति को जीवित रखने के संघर्ष की कहानी।',
+      ),
+      id(
+        'Potret Gyani Maiya Sen-Kusunda, salah satu penutur terakhir bahasa Kusunda, bahasa isolat Nepal yang hampir punah, serta perjuangan menjaga bahasa dan ingatannya tetap hidup.',
+      ),
+      it(
+        'Ritratto di Gyani Maiya Sen-Kusunda, una delle ultime parlanti del kusunda, una lingua isolata del Nepal quasi estinta, e della lotta per mantenere vive la sua lingua e la sua memoria.',
+      ),
+      ja(
+        'ネパールのほぼ消滅した孤立言語クスンダ語を話す最後の一人、ギャニ・マイヤ・セン＝クスンダの肖像と、その言語と記憶を守り続けようとする闘いを描く。',
+      ),
+      pt(
+        'Retrato de Gyani Maiya Sen-Kusunda, uma das últimas falantes do kusunda, uma língua isolada do Nepal quase extinta, e da luta para manter vivas sua língua e sua memória.',
+      ),
+      ru(
+        'Портрет Гьяни Майи Сен-Кусунда, одной из последних носительниц кусунда — почти исчезнувшего изолированного языка Непала, и борьбы за то, чтобы сохранить её язык и память.',
+      ),
+      tr(
+        "Nepal'in neredeyse yok olmuş yalıtık dili Kusunda'nın son konuşurlarından Gyani Maiya Sen-Kusunda'nın portresi ve onun dilini ve hatırasını yaşatma mücadelesi.",
+      ),
+      zh(
+        '本片描绘库孙达语最后的使用者之一吉亚尼·迈亚·森-库孙达。库孙达语是尼泊尔一种几乎灭绝的孤立语言。影片也讲述了让她的语言与记忆延续下去的努力。',
+      ),
+    ],
+    year: 2019,
+    runtimeMinutes: 21,
+    director: 'Subhashish Panigrahi',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-SA-4.0',
+    ageRating: '0',
+    attribution: `Gyani Maiya (2019) — Subhashish Panigrahi / O Foundation — CC BY-SA 4.0. ${RE_ENCODED}`,
+    rights: {
+      sourceUrl: 'https://archive.org/details/gyani-maiya_dvd',
+      licensor: 'Subhashish Panigrahi / O Foundation',
+      notes:
+        "CC BY-SA 4.0: the director's own Internet Archive upload gyani-maiya_dvd (licenseurl by-sa/4.0); the separate item gyani-maiya states no license and is not used. https://theofdn.org/film/gyani-maiya/ states CC BY-SA 4.0. End credits clear every external audio and text asset under CC0 1.0, CC BY 3.0 or CC BY-SA 3.0/4.0 (including the Global Voices article by Sanjib Chaudhary, CC BY 3.0); no NC/ND or commercial music. Approved by Legal (2026-12-28). Audio in Kusunda and Nepali; spokenAudioLanguages kgg, ne; the file's audio stream is tagged kgg (its main language). File: the Internet Archive H.264 852x480 derivative of the DVD version (GyaniMaiya.mp4), letterboxed 2.35:1 picture, with burned-in English subtitles through most of the film; the artwork frames at 910s and the preview from 320s carry none. No separate subtitle file is published. Artwork: zero-text frames of the film (at 910s backdrop, 910s poster), no AI imagery; National Geographic Society, O Foundation and OpenSpeaks logos excluded.",
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/gyani-maiya_dvd/GyaniMaiya.mp4',
+      mime: 'video/mp4',
+      audioLanguage: 'kgg',
+    },
+    backdrop: { at: 910 },
+    poster: { at: 910, centerX: 0.5 },
+    trailer: { at: 320, seconds: 15 },
+    spokenAudioLanguages: ['kgg', 'ne'],
+  },
 ];
