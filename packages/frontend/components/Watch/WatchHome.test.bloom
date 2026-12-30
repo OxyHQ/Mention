@@ -1,6 +1,7 @@
 // Mention Watch's home and share (`WatchScreen`, `FilmCatalog`, `WatchShare`): what never reads as a title, how an episode is named, and
 // what Post to Mention hands the composer.
 
+import Media
 import MentionTypes
 import Watch
 
@@ -51,6 +52,23 @@ test("only post players reserve a recommendations rail inside the wide Watch lay
   for path in ["/", "/watch", "/watch/films", "/watch/videos", "/watch/clips", "/watch/pendatang", "/watch/peliculas", "/watch/history", "/watchlist/1"] {
     #expect(!watchPlayerHasRail(path))
   }
+}
+
+test("a film's page, at its id, has no video rail once the app has met the film") {
+  let id = "01a26ed0-7a94-7156-87de-bf5746534894"
+  #expect(watchPlayerHasRail("/watch/\(id)"))
+  #expect(!isFilmAddress(id))
+  WatchFilms.shared.remember(id)
+  #expect(isFilmAddress(id))
+  #expect(!watchPlayerHasRail("/watch/\(id)"))
+  #expect(!watchPlayerHasRail("/watch/\(id)/1"))
+  #expect(watchPlayerHasRail("/watch/01a275e5-72ba-7aa5-b1ef-73a2da146de7"))
+}
+
+test("an address is a film's page by its slug (an old link) or the id of a film the app has met") {
+  #expect(isFilmAddress("pendatang"))
+  #expect(!isFilmAddress("films"))
+  #expect(!isFilmAddress("64b7f0c2a1d3e4f5a6b7c8d9"))
 }
 
 test("Watch follows an empty or filtered page until the grid gets a card, even away from topics") {

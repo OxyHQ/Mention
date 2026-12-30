@@ -201,7 +201,7 @@ public func missingPostHead() -> DocumentHead {
   DocumentHead(title: "Post not found", robots: "noindex,nofollow")
 }
 
-/// A catalog film's page (`/watch/<slug>`, the backend's `mapFilmPageOg`) where the reader's country may show it: `<title> (<year>) —
+/// A catalog film's page (`/watch/<id>`, the backend's `mapFilmPageOg`) where the reader's country may show it: `<title> (<year>) —
 /// Watch on Mention`, its synopsis, `index,follow` and its one official address as the canonical. Its `Movie` and `VideoObject` are the
 /// backend's, on the address the page was served for.
 public func filmPageHead(title: String, year: Int, synopsis: String, url: String) -> DocumentHead {

@@ -19,10 +19,11 @@ struct WatchVideo: View {
   let mode: String?
 
   var body: some View {
-    // A catalog film's page: its address is its slug, never shaped like a post id (`isFilmSlug`).
-    if isFilmSlug(id) {
+    // A catalog film's page: its address is its id (its post's), or its slug, which the page moves to the id (`isFilmAddress`). A film
+    // not met yet opens as a video's page, whose post says it is a film (`WatchVideoScreen`), and this draws the film's page in its place.
+    if isFilmAddress(id) {
       FilmScreen(
-        slug: id,
+        key: id,
         showDetails: filmDetailsRequested(mode, time: t),
         startAt: t,
         onPlace: { path in push(href: path) },

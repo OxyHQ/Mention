@@ -1,9 +1,10 @@
 /**
- * A catalog film's page as the web shows it outside the app (`/watch/<slug>`, docs/film-catalog.md).
+ * A catalog film's page as the web shows it outside the app (`/watch/<id>`, docs/film-catalog.md).
  *
  * PURE, like `videoPage.ts`: the route reads the film and the reader's country; this maps them.
  *
- * The film has ONE official page, `/watch/<slug>`, its canonical. Where its rights allow it to
+ * The film has ONE official page, `/watch/<id>` (its id never changes; the address under its slug is a
+ * permanent redirect to it), its canonical. Where its rights allow it to
  * be shown (the reader's country, `filmAllowedIn`) the page is indexed, with the film as a
  * `Movie` and its feature as a `VideoObject` (JSON-LD); where they do not, the page is
  * `noindex` and names no canonical and no file, as every page that may not be indexed.
@@ -107,7 +108,7 @@ export function mapFilmPageOg(
   return {
     title: pageTitle(film),
     description,
-    // The drawn share image (`/watch/<slug>/share.jpg`), or the original artwork of a film whose
+    // The drawn share image (`/watch/<id>/share.jpg`), or the original artwork of a film whose
     // license allows no derivatives. A title with graphic content never has its artwork in its card
     // (it unfurls with the brand image), as its page shows none before its cover.
     ...(film.sensitiveContent

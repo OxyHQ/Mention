@@ -66,8 +66,8 @@ struct WatchSpotlight: View {
 
   func play(_ film: CatalogFilm) {
     details = false
-    recordFilmArtwork(client, slug: film.slug, filmId: film.id, backdrops: film.backdrops, event: .click, surface: .hero)
-    onOpen(filmAddress(film.slug))
+    recordFilmArtwork(client, filmId: film.id, backdrops: film.backdrops, event: .click, surface: .hero)
+    onOpen(filmAddress(film.id))
   }
 
   func playButton(_ film: CatalogFilm) -> View {

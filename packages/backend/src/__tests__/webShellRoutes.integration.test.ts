@@ -67,6 +67,12 @@ const { authorVisibilityStore } = vi.hoisted(() => ({
 
 // The suite has no Redis; the author-visibility cache gets a memory store so a
 // warm page is observable. Every other cache keeps its Redis-less behaviour.
+// A film whose license allows no derivatives names its original artwork's type, which its host states: not asked here.
+vi.mock('../services/webshell/shareImage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/webshell/shareImage')>()),
+  originalImageType: async () => 'image/png',
+}));
+
 vi.mock('../utils/cache', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils/cache')>();
   const { createMemoryCache } = await import('./helpers/memoryCache');
@@ -1847,6 +1853,7 @@ describe('webShell routes (integration)', () => {
   });
 
   it("sends a published catalog film's post to its page, and answers a draft's as no post at all", async () => {
+    stubPublicAuthor();
     const postId = await seedOgPost({
       type: PostType.FILM,
       visibility: PostVisibility.CATALOG,
@@ -1882,6 +1889,8 @@ describe('webShell routes (integration)', () => {
       `/clips/${postId}`,
       `/@mention/posts/${postId}`,
     ];
+    // Its page is its id's (`/watch/<id>`), so the others are sent there and it needs no redirect.
+    const redirected = addresses.filter((path) => path !== `/watch/${postId}`);
     const get = (path: string) =>
       request(makeApp())
         .get(path)
@@ -1903,11 +1912,180 @@ describe('webShell routes (integration)', () => {
       .update(postFilms)
       .set({ catalogStatus: 'published' })
       .where(eq(postFilms.postId, postId));
-    for (const path of addresses) {
+    for (const path of redirected) {
       const published = await get(path);
       expect(published.status, path).toBe(301);
-      expect(published.headers.location).toBe(`${config.web.origin}/watch/${slug}`);
+      expect(published.headers.location).toBe(`/watch/${postId}`);
     }
+    // Its page does not show without a stream, and never sends to itself: the film is not there yet.
+    const unplayable = await get(`/watch/${postId}`);
+    expect(unplayable.status).toBe(404);
+    expect(unplayable.headers.location).toBeUndefined();
+    // Its slug is sent to its id whatever its stream: the id's page then answers.
+    expect((await get(`/watch/${slug}`)).headers.location).toBe(`/watch/${postId}`);
+  });
+
+  describe("a catalog film's pages", () => {
+    const FILM_VIDEO = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5b';
+    const FILM_STILL = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5c';
+    const slug = `id-film-${ABSENT_POST_ID.slice(-4)}`;
+    let filmId = '';
+    const host = new URL(config.web.origin).hostname;
+    const get = (path: string) =>
+      request(makeApp())
+        .get(path)
+        .set('Host', host)
+        .set('User-Agent', 'Slackbot-LinkExpanding 1.0');
+
+    beforeEach(async () => {
+      stubPublicAuthor();
+      filmId = await seedOgPost({
+        type: PostType.FILM,
+        visibility: PostVisibility.CATALOG,
+        status: 'published',
+        content: {
+          variants: [{ tag: 'en', source: 'author', text: 'An id film' }],
+          media: [
+            {
+              id: FILM_VIDEO,
+              type: 'video',
+              hlsReadyAt: '2026-12-01T12:00:00.000Z',
+              width: 1920,
+              height: 1080,
+              durationSec: 600,
+            },
+            { id: FILM_STILL, type: 'image', width: 1672, height: 941 },
+          ],
+        },
+      });
+      await getDb()
+        .insert(postFilms)
+        .values({
+          postId: filmId,
+          backdropFileId: FILM_STILL,
+          slug,
+          kind: 'short',
+          title: 'An id film',
+          synopsis: [{ language: 'en', text: 'A film named by its id.' }],
+          year: 2026,
+          runtimeMinutes: 10,
+          director: 'Someone',
+          videoFileId: FILM_VIDEO,
+          licenseName: 'CC BY 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+          attribution: 'Credit',
+          rightsSourceUrl: 'https://example.org/film',
+          rightsLicensor: 'Licensor',
+          rightsLicense: 'CC BY 4.0',
+          catalogStatus: 'published',
+          allowsDerivatives: true,
+          subtitles: [
+            {
+              language: 'en',
+              label: 'English',
+              vtt: 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello\n',
+              credit: 'Someone',
+              creditUrl: 'https://example.org/subtitles',
+              licenseName: 'CC BY 4.0',
+              licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+            },
+          ],
+        });
+    });
+
+    it('is served at its id with the id as its canonical, og:url and JSON-LD address', async () => {
+      const page = `${config.web.origin}/watch/${filmId}`;
+      const res = await get(`/watch/${filmId}`);
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(`rel="canonical" href="${page}"`);
+      expect(res.text).toContain(`property="og:url" content="${page}"`);
+      expect(res.text).toContain(`"@id":"${page}#movie"`);
+      expect(res.text).toContain('content="index,follow"');
+      // Nothing of the page names its slug: its address is its id's alone.
+      expect(res.text).not.toContain(slug);
+    });
+
+    it('sends every address under its slug to the same one under its id, the query kept', async () => {
+      const cases: [string, string][] = [
+        [`/watch/${slug}`, `/watch/${filmId}`],
+        [`/watch/${slug}?hl=es`, `/watch/${filmId}?hl=es`],
+        [`/watch/${slug}?t=192&list=abc`, `/watch/${filmId}?t=192&list=abc`],
+        [`/watch/${slug}/share.jpg`, `/watch/${filmId}/share.jpg`],
+        [`/watch/${slug}/share.jpg?v=2`, `/watch/${filmId}/share.jpg?v=2`],
+        [`/watch/${slug}/subtitles/en.vtt`, `/watch/${filmId}/subtitles/en.vtt`],
+        [`/watch/${slug}/anything/else`, `/watch/${filmId}/anything/else`],
+      ];
+      for (const [from, to] of cases) {
+        const res = await get(from);
+        expect(res.status, from).toBe(301);
+        expect(res.headers.location, from).toBe(to);
+      }
+    });
+
+    it('serves its subtitles at its id, and answers a slug that names no film as it always did', async () => {
+      const vtt = await get(`/watch/${filmId}/subtitles/en.vtt`);
+      expect(vtt.status).toBe(200);
+      expect(vtt.headers['content-type']).toContain('text/vtt');
+      expect(vtt.text).toContain('Hello');
+      expect((await get(`/watch/${filmId}/subtitles/fr.vtt`)).status).toBe(404);
+      for (const path of [
+        '/watch/no-such-film',
+        '/watch/no-such-film/share.jpg',
+        '/watch/no-such-film/subtitles/en.vtt',
+      ]) {
+        const res = await get(path);
+        expect(res.status, path).toBe(404);
+        expect(res.headers.location, path).toBeUndefined();
+      }
+    });
+
+    it('keeps a NoDerivatives film’s original artwork at its id’s share address, and at its slug’s through the id', async () => {
+      await getDb()
+        .update(postFilms)
+        .set({
+          licenseName: 'CC BY-ND 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by-nd/4.0/',
+          allowsDerivatives: false,
+        })
+        .where(eq(postFilms.postId, filmId));
+      const share = await get(`/watch/${filmId}/share.jpg`);
+      expect(share.status).toBe(302);
+      expect(share.headers.location).toContain(FILM_STILL);
+      // The page names that file, not a drawn card.
+      const page = await get(`/watch/${filmId}`);
+      expect(page.text).toContain(FILM_STILL);
+      expect(page.text).not.toContain(`/watch/${filmId}/share.jpg`);
+      // The old address: one permanent hop to the id's, which answers as above.
+      const old = await get(`/watch/${slug}/share.jpg`);
+      expect(old.status).toBe(301);
+      expect(old.headers.location).toBe(`/watch/${filmId}/share.jpg`);
+    });
+
+    it('is listed in the sitemap at its id, never at its slug', async () => {
+      const res = await get('/sitemaps/static.xml');
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(`<loc>${config.web.origin}/watch/${filmId}</loc>`);
+      expect(res.text).not.toContain(slug);
+    });
+
+    it('names no page for a draft, at its id or its slug', async () => {
+      await getDb()
+        .update(postFilms)
+        .set({ catalogStatus: 'draft' })
+        .where(eq(postFilms.postId, filmId));
+      try {
+        for (const path of [`/watch/${filmId}`, `/watch/${slug}`, `/watch/${slug}/share.jpg`]) {
+          const res = await get(path);
+          expect(res.status, path).toBe(404);
+          expect(res.headers.location, path).toBeUndefined();
+        }
+      } finally {
+        await getDb()
+          .update(postFilms)
+          .set({ catalogStatus: 'published' })
+          .where(eq(postFilms.postId, filmId));
+      }
+    });
   });
 
   it("leaves a post that is no film to its author's profile, and answers a missing one there as a 404", async () => {

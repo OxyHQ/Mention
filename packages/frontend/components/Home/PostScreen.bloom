@@ -8,6 +8,7 @@
 import Core
 import Feed
 import LiveUpdates
+import Media
 import Post
 import Profile
 import Session
@@ -142,9 +143,10 @@ public struct PostScreen: View {
     continuations = []
     positions = [:]
     let found = await postByID(client, id)
-    // A catalog film's post is its film's page (`/watch/<slug>`), as its address answers on the web.
-    if let film = found?.post.film {
-      replace(href: filmPageAddress(film.slug))
+    // A catalog film's post is its film's page (`/watch/<id>`, its post's id), as its address answers on the web.
+    if let film = found, film.post.film != none {
+      WatchFilms.shared.remember(film.post.id)
+      replace(href: filmPageAddress(film.post.id))
       return
     }
     focal = found

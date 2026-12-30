@@ -110,11 +110,11 @@ struct Home: View {
         .style(.subtle)
         .tint(.neutral)
         .defaultFocus()
-        .onPress { open(filmPlayAddress(film.slug, from: heroStart(film))) }
+        .onPress { open(filmPlayAddress(film.id, from: heroStart(film))) }
         Button(Icon(.information), Text(String(localized: "watch.films.moreInfo", defaultValue: "More info")))
         .style(.subtle)
         .tint(.neutral)
-        .onPress { open(filmAddress(film.slug)) }
+        .onPress { open(filmAddress(film.id)) }
       }
       .focusSection()
       .defaultFocus()

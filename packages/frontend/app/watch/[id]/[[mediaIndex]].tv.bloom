@@ -10,7 +10,7 @@
 // As a TV app's player (Bloom's docs/tv.mdx §4 has the key map): the row it plays from (`TVQueue.source`) sits at the chrome's top; the
 // caption, focused, opens into the whole text and its age; up from it, the author opens their card (`TVAuthorCard`: Watch clips plays
 // their clips here, Go to channel, Follow, which signed out shows the device sign-in). The blurred poster fades in behind the picture.
-// A catalog film's address (its slug, `isFilmSlug`) is its TV page (`TVFilmScreen`), and with a time (`?t=`, its Play and Resume) its
+// A catalog film's address (its id, or its slug, `isFilmAddress`) is its TV page (`TVFilmScreen`), and with a time (`?t=`, its Play and Resume) its
 // player (`TVFilmPlayer`), which Back leaves for the page.
 
 import Core
@@ -65,12 +65,12 @@ struct WatchVideo: View {
   let mode: String?
 
   var body: some View {
-    // A catalog film (its address is its slug, `isFilmSlug`): its page, and with a time its player.
-    if isFilmSlug(id) {
+    // A catalog film (its address is its id, or its slug, `isFilmAddress`): its page, and with a time its player.
+    if isFilmAddress(id) {
       if let start = t {
-        TVFilmPlayer(slug: id, from: start, onBack: { dismiss() })
+        TVFilmPlayer(key: id, from: start, onBack: { dismiss() })
       } else {
-        TVFilmScreen(slug: id, onPlace: { path in push(href: path) })
+        TVFilmScreen(key: id, onPlace: { path in push(href: path) })
       }
     } else {
       TVPostVideo(id: id, mediaIndex: mediaIndex, t: t)
@@ -106,6 +106,11 @@ private struct TVPostVideo: View {
     panel = none
     var read = ahead[id]
     if read == none { read = (await postByID(client, id))?.post }
+    // A film's post is a film's page, never a video's: remembered as one, the route draws its page in this one's place.
+    if let shown = read, shown.film != none {
+      WatchFilms.shared.remember(shown.id)
+      return
+    }
     if let shown = read, let source = watchVideoSource(shown, index: mediaIndex) {
       let stopped = WatchProgress.shared.resumeSeconds(
         shown.id,
