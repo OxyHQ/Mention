@@ -100,15 +100,13 @@ export function definedCountries(film: {
 
 /**
  * Whether a limited title's FILES are restricted by country where they are served, not only
- * Mention's pages and API (docs/film-catalog.md "What it does not cover"). They are not: a film's
- * files are public on Oxy's CDN (`cloud.oxy.so`), whose Worker blocks a country only for a file Oxy's
- * legal-order flow marked, and Oxy offers an application no way to mark its own, to read a private file
- * as itself, or to mint a time-limited address (Mention's registered scopes are `files:read` and
- * `files:write`). Until it does, and the seed stores a limited title's files that way, this stays
- * false and the seed refuses a title with a country list: an address once named to a reader inside
- * would play anywhere.
+ * Mention's pages and API (docs/film-catalog.md "Geo-blocking"). They are: the seed limits every file of a
+ * title with a country list at Oxy (`setUserMediaCountries`, OxyHQ/oxy docs/engineering/file-country-restriction.md),
+ * before the title is written, and `cloud.oxy.so` answers `451` for any other country, an unknown one
+ * included (`scripts/lib/filmFileCountries.ts`). Were it false, the seed would refuse a title with a country
+ * list, in a plan as in a run: an address once named to a reader inside would play anywhere.
  */
-export const FILES_ARE_COUNTRY_RESTRICTED = false;
+export const FILES_ARE_COUNTRY_RESTRICTED = true;
 
 /**
  * A definition's countries ({@link definedCountries}), refused when the title would be limited while
@@ -122,7 +120,7 @@ export function publishableCountries(
   if (countries && !filesRestricted) {
     throw new FilmAvailabilityError(
       `${film.slug}: limited to ${countries.join(', ')}, but its files would stay publicly playable from Oxy's CDN in every country; ` +
-        `a title with a country list is not written until Oxy can restrict a file by country (docs/film-catalog.md "What it does not cover")`,
+        `a title with a country list is not written unless its files are limited at Oxy (docs/film-catalog.md "The files themselves")`,
     );
   }
   return countries;

@@ -149,24 +149,29 @@ describe('a title’s country list as it is written', () => {
   });
 });
 
-describe('a title limited to some countries whose files are not', () => {
-  it('is not written by the seed while Oxy cannot restrict a file by country', () => {
-    expect(FILES_ARE_COUNTRY_RESTRICTED).toBe(false);
-    expect(() => publishableCountries({ slug: 'us-only', allowedCountries: ['us'] })).toThrow(
-      /us-only: limited to US, but its files would stay publicly playable/,
-    );
-    expect(() =>
-      publishableCountries({ slug: 'trio', allowedCountries: ['ES', 'FR', 'DE'] }),
-    ).toThrow(FilmAvailabilityError);
+describe('a title limited to some countries', () => {
+  it('is written, its files being limited at Oxy by the seed', () => {
+    expect(FILES_ARE_COUNTRY_RESTRICTED).toBe(true);
+    expect(publishableCountries({ slug: 'us-only', allowedCountries: ['us'] })).toEqual(['US']);
+    expect(publishableCountries({ slug: 'trio', allowedCountries: ['ES', 'FR', 'DE'] })).toEqual([
+      'DE',
+      'ES',
+      'FR',
+    ]);
   });
 
-  it('leaves a worldwide title alone, and takes a limited one once its files are restricted', () => {
+  it('is refused while its files are not limited, and a worldwide one never is', () => {
+    expect(() =>
+      publishableCountries({ slug: 'us-only', allowedCountries: ['us'] }, false),
+    ).toThrow(/us-only: limited to US, but its files would stay publicly playable/);
+    expect(() => publishableCountries({ slug: 'trio', allowedCountries: ['ES'] }, false)).toThrow(
+      FilmAvailabilityError,
+    );
     for (const countries of [undefined, null, []]) {
-      expect(publishableCountries({ slug: 'worldwide', allowedCountries: countries })).toBeNull();
+      expect(
+        publishableCountries({ slug: 'worldwide', allowedCountries: countries }, false),
+      ).toBeNull();
     }
-    expect(publishableCountries({ slug: 'us-only', allowedCountries: ['us'] }, true)).toEqual([
-      'US',
-    ]);
     // A code that is not a country is refused whatever the files.
     expect(() => publishableCountries({ slug: 'typo', allowedCountries: ['UK'] }, true)).toThrow(
       'typo:',

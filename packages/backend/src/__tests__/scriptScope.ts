@@ -365,6 +365,11 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     reason:
       "Compares a catalog film's definition with a row the caller read and formats the changes; issues no query.",
   },
+  'lib/filmFileCountries': {
+    scope: 'caller-scoped',
+    reason:
+      "Limits a catalog film's files to its countries through Oxy, one file at a time, over the ids the caller hands it; issues no query.",
+  },
   'lib/filmEncoding': {
     scope: 'caller-scoped',
     reason:
