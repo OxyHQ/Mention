@@ -85,11 +85,17 @@ import x59Nasa from '../services/watch/subtitles/x59Nasa.json';
 import laJovenTierraEn from '../services/watch/subtitles/la-joven-tierra.en.json';
 import valkaamaValkaama from '../services/watch/subtitles/valkaamaValkaama.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
-import { publishableCountries } from '../services/watch/filmAvailability';
+import { isCountryLimited, publishableCountries } from '../services/watch/filmAvailability';
 import { createLargeUploadOxyClient } from '../runtime/oxyClient';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import {
+  applyFileCountries,
+  type FileCountriesAction,
+  fileCountriesAction,
+  filmFileIds,
+} from './lib/filmFileCountries';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import {
   artFields,
@@ -592,6 +598,30 @@ async function store(
   return result.file.id;
 }
 
+/**
+ * Limits a film's files to its countries, or lifts the limit (`lib/filmFileCountries.ts`), as @mention
+ * on the operator's request, the way {@link store} stores them. It runs BEFORE the film's block says
+ * the film is limited (or worldwide again) and throws when Oxy refuses or does not finish, so a film is
+ * never written while its files are playable outside its countries.
+ */
+async function limitFiles(
+  accountId: string,
+  operatorId: string | undefined,
+  fileIds: readonly string[],
+  action: FileCountriesAction,
+): Promise<void> {
+  if (action.kind === 'none') return;
+  const assets = getServiceOxyClient().assets.actingFor({
+    accountId,
+    ...(operatorId ? { requesterAccountId: operatorId } : {}),
+  });
+  await applyFileCountries(assets, accountId, fileIds, action, { run: whenAllowed });
+  logger.info(`[${SCRIPT_NAME}] files ${action.kind === 'restrict' ? 'limited' : 'released'}`, {
+    files: fileIds.length,
+    ...(action.kind === 'restrict' ? { countries: action.countries } : {}),
+  });
+}
+
 /** One of a film's files in @mention's Oxy Files, as its post's media states it. */
 interface FilmFile {
   id: string;
@@ -701,7 +731,23 @@ async function writeFilmPost(
   film: CatalogFilmDefinition,
   accountId: string,
   files: FilmFiles,
+  operatorId?: string,
 ): Promise<string> {
+  // The film is not written (so not shown) until its files are limited to its countries.
+  await limitFiles(
+    accountId,
+    operatorId,
+    filmFileIds({
+      videoFileId: files.video.id,
+      posterFileId: files.poster?.id,
+      backdropFileId: files.backdrop?.id,
+      trailerFileId: files.trailer?.id,
+      titleLogoFileId: files.logo?.id,
+      cardLandscapeFileId: files.cardLandscape?.id,
+      cardPortraitFileId: files.cardPortrait?.id,
+    }),
+    fileCountriesAction(null, publishableCountries(film)),
+  );
   const image = (file: FilmFile | undefined, alt: string): MediaItem[] =>
     file
       ? [
@@ -813,7 +859,7 @@ async function createFilm(
           }
         : {}),
     };
-    return await writeFilmPost(film, accountId, files);
+    return await writeFilmPost(film, accountId, files, operatorId);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -1176,6 +1222,32 @@ async function resolveArt(
   return { film: resolved, artwork: (await definedArtwork(accountId, resolved)) ?? artwork };
 }
 
+/**
+ * Every file of the film once `plan` is applied: the ones its block names (with the plan's changes laid
+ * over them) and the ones its post lists, the files the plan adds to the post and the feature it
+ * replaces included. What a limit on the film's countries has to cover.
+ */
+async function filmFilesAfter(stored: StoredFilm, plan: FilmPlan): Promise<string[]> {
+  const changed = Object.fromEntries(plan.changes.map((change) => [change.field, change.to]));
+  const content = plan.content ?? (await loadPostRecord(stored.postId))?.content ?? null;
+  return filmFileIds({ ...stored, ...changed }, [
+    ...(content?.media ?? []),
+    ...plan.newMedia,
+    ...(plan.replacedMedia ? [plan.replacedMedia.to] : []),
+  ]);
+}
+
+/** A plan's line for the files (`count`: how many, once the film's files are known), or none when they are not touched. */
+function fileLines(action: FileCountriesAction, count?: number): string[] {
+  const files = count === undefined ? 'its files' : `${count} file(s)`;
+  if (action.kind === 'restrict') {
+    return [`files: ${files} limited to ${action.countries.join(', ')} before the film is written`];
+  }
+  return action.kind === 'release'
+    ? [`files: ${files} released from their country limit before the film is written`]
+    : [];
+}
+
 /** A plan's lines: `group.field: old → new`, and each file added to the post's media. */
 function planLines(plan: FilmPlan): string[] {
   return [
@@ -1325,7 +1397,15 @@ async function main(): Promise<void> {
     );
     // Existing files are checked in a plan as in a run: the plan says whether they would be taken.
     const files = withFiles ? await existingFilmFiles(accountId, fileIds) : undefined;
-    const tally = { created: 0, changed: 0, fields: 0, unchanged: 0, skipped: 0, media: 0 };
+    const tally = {
+      created: 0,
+      changed: 0,
+      fields: 0,
+      unchanged: 0,
+      skipped: 0,
+      media: 0,
+      files: 0,
+    };
     for (const film of films) {
       // The artwork the definition names, checked in a plan as in a run.
       const artwork = inScope(scope, 'art') ? await definedArtwork(accountId, film) : null;
@@ -1350,6 +1430,21 @@ async function main(): Promise<void> {
       assertFilmAudioTracks(film);
       const countries = filmCountries(film, scope);
       if (countries) say(`${film.slug}: shown only in ${countries.join(', ')}`);
+      // Its files follow its countries (docs/film-catalog.md "Geo-blocking"): the definition's when the run
+      // writes `rights`, else the stored ones. Checked in a plan as in a run, before anything is uploaded.
+      const action = fileCountriesAction(
+        stored?.allowedCountries,
+        inScope(scope, 'rights')
+          ? countries
+          : isCountryLimited(stored?.allowedCountries)
+            ? stored.allowedCountries
+            : null,
+      );
+      if (action.kind !== 'none' && !operatorId) {
+        throw new Error(
+          `${film.slug}: its files are limited to its countries on the operator's request (ADR 0066): pass --operator-oxy-user-id`,
+        );
+      }
       if (!stored) {
         if (scope) {
           // A new film needs every field: --only changes films already written.
@@ -1358,6 +1453,7 @@ async function main(): Promise<void> {
           continue;
         }
         say(`${film.slug}: create, ${film.catalogStatus ?? 'published'}`);
+        for (const line of fileLines(action)) say(`  ${line}`);
         tally.created += 1;
         if (!apply) continue;
         let postId: string;
@@ -1365,7 +1461,7 @@ async function main(): Promise<void> {
           if (!files.video) {
             throw new Error('--video-file-id is required to write a new film from existing files');
           }
-          postId = await writeFilmPost(film, accountId, files);
+          postId = await writeFilmPost(film, accountId, files, operatorId);
         } else {
           postId = await createFilm(film, accountId, operatorId);
         }
@@ -1377,7 +1473,15 @@ async function main(): Promise<void> {
           .limit(1);
         if (written && inScope(scope, 'art')) {
           const art = await resolveArt(accountId, film, null, { apply, operatorId, artwork });
-          await applyPlan(await planFilm(art.film, written, new Set(['art']), art.artwork, files));
+          const artPlan = await planFilm(art.film, written, new Set(['art']), art.artwork, files);
+          // The artwork added to the film is limited like the rest before the post lists it.
+          await limitFiles(
+            accountId,
+            operatorId,
+            await filmFilesAfter(written, artPlan),
+            fileCountriesAction(null, written.allowedCountries),
+          );
+          await applyPlan(artPlan);
         }
         const media = await refreshMedia(postId);
         logger.info(`[${SCRIPT_NAME}] done`, {
@@ -1406,6 +1510,16 @@ async function main(): Promise<void> {
         say(`${film.slug}: no changes`);
         tally.unchanged += 1;
       }
+      // Its files first, then its block: a film is never written limited (or worldwide) while its files
+      // say otherwise, and a failure of Oxy stops the run before the block changes (a rerun marks again).
+      if (action.kind !== 'none') {
+        const fileIds = await filmFilesAfter(stored, plan);
+        for (const line of fileLines(action, fileIds.length)) say(`  ${line}`);
+        if (apply) {
+          await limitFiles(accountId, operatorId, fileIds, action);
+          tally.files += 1;
+        }
+      }
       if (apply) await applyPlan(plan);
       if (!inScope(scope, 'media')) continue;
       if (!apply) {
@@ -1422,9 +1536,13 @@ async function main(): Promise<void> {
     }
     const counts = `${tally.changed} film(s) with ${tally.fields} change(s), ${tally.created} to create, ${tally.unchanged} unchanged, ${tally.skipped} skipped`;
     if (!apply) say(`[${SCRIPT_NAME}] dry run, nothing written: ${counts}`);
-    else if (!tally.changed && !tally.created && !tally.media) {
+    else if (!tally.changed && !tally.created && !tally.media && !tally.files) {
       say(`[${SCRIPT_NAME}] nothing to write: every film matches its definition (${counts})`);
-    } else say(`[${SCRIPT_NAME}] written: ${counts}; media facts updated on ${tally.media}`);
+    } else {
+      say(
+        `[${SCRIPT_NAME}] written: ${counts}; media facts updated on ${tally.media}; files of ${tally.files} film(s) marked or released`,
+      );
+    }
   } finally {
     await closeAdminScriptResources().catch(() => undefined);
   }

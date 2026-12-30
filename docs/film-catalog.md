@@ -108,10 +108,10 @@ Who knows the country: the app's and the browser's API calls go straight to the 
 so they know it only once the zone's proof exists there (the release's CI token needs Zone → Transform
 Rules: Edit; without it `sync-origin-country-key.sh` warns and the backend logs `ORIGIN_COUNTRY_KEY is
 not set`). A page or file asked of `mention.org` passes the web Worker (`mention-web-production`, Bloom
-ADR 0013), which forwards `X-Bloom-Edge-Key`, `X-Bloom-Client-IP` and `X-Bloom-Verified-Bot` but, as of
-Bloom compiler 2.8.0, no `X-Bloom-Client-Country`, so the backend's reading of it (above) has nothing to
-read until the Worker sends `request.cf.country` there. Where the country is unknown a limited film's
-page says only that it is not available (`noindex`), and its API answer is `451`.
+ADR 0013), which forwards `X-Bloom-Edge-Key`, `X-Bloom-Client-IP`, `X-Bloom-Verified-Bot` and, since Bloom
+compiler 2.9.0, `X-Bloom-Client-Country` (Cloudflare's `request.cf.country`), which the backend reads
+(above) only with the edge key. Where the country is unknown a limited film's page says only that it is
+not available (`noindex`), and its API answer is `451`.
 
 What the countries decide, for a reader outside them or of unknown country:
 
@@ -136,32 +136,59 @@ start, or its `/watch/<id>` addresses are purged from the zone when the list is 
 are the same: a build made while it was worldwide (every 6 hours, `oxy-mention-sitemaps`) keeps naming it
 until the next one.
 
-**What it does not cover: the files themselves.** A film's files (the feature's HLS ladder, its
-preview, its artwork) are public files of `@mention` on Oxy's CDN (`cloud.oxy.so`, a Cloudflare Worker
-over R2 that serves any public file by its address). Mention names those addresses only in answers it
-gives to readers inside the film's countries, but an address already known plays anywhere. Mention
-cannot close that itself:
+**The files themselves.** A film's files (the feature's HLS ladder, its preview, its artwork) are public
+files of `@mention` on Oxy's CDN (`cloud.oxy.so`, a Cloudflare Worker over R2 that serves any public file
+by its address). Mention names those addresses only in answers it gives to readers inside the film's
+countries, but an address, once known, plays anywhere unless the file itself is limited. So the seed limits
+them: an Oxy application that declares `oxy:files` write and lists the account in its `contentAccountIds`
+(`@mention` for Mention Watch) may limit its own files to some countries (OxyHQ/oxy
+`docs/engineering/file-country-restriction.md`). It is the call the seed already makes to store them, acting
+for `@mention` with the person who operates it as requester (ADR 0066): no new scope, key, flag or credential.
 
-- **Serving the bytes itself** (a country-checked proxy or Worker) leaves the public file where it is, and
-  Mention may not read a private one: Oxy reads `@mention`'s private files only for a person who
-  operates the account (ADR 0066 `actingFor` with a `requesterAccountId`), which a signed-out reader is
-  not, and a service read or a time-limited address (`assets.linkedDownloadUrls`, a play session) needs
-  `files:linked:read` or `files:app:write`, which Mention's registration (`files:read`, `files:write`)
-  does not hold and AGENTS.md ("Never add an inter-product call that uses app scopes, consent…") does not
-  let it ask for.
-- **Oxy's per-file territorial block** (`file_geo_restrictions`, the Worker's `geo-block` marker answering
-  `451` for a listed country, cached copies included) is written only by Oxy's legal-order flow and has no
-  application API; it blocks listed countries and serves an unknown one.
+```
+PUT    /api/assets/service/user-media/:fileId/countries   { "allowedCountries": ["US", "CA"] }
+GET    /api/assets/service/user-media/:fileId/countries
+DELETE /api/assets/service/user-media/:fileId/countries
+```
 
-The minimal change is Oxy's (OxyHQ/oxy, not this repository): an application declared for `oxy:files`
-may mark the files of its own content account (`contentAccountIds`) with the countries they are
-shown in, written as the same marker the Worker already reads, as the list of countries that are NOT
-allowed plus `XX` and `T1` so an unknown reader is blocked too (or one `allow` form of the marker that
-fails closed), and the sweep that re-marks new renditions already exists. Then the seed marks a limited
-title's files when it writes the list. Until then **the seed refuses a title with a country list**
-(`publishableCountries`, `FILES_ARE_COUNTRY_RESTRICTED`), in a plan as in a run, so no title can be
-limited while its files stay playable; the rest of this page is what Mention's own surfaces do once it
-may.
+`cloud.oxy.so` then serves the file, every rendition and every HLS segment only to a viewer in those
+countries and answers `451` (`private, no-store`) to any other, **one whose country is unknown or Tor
+included**: the same fail-closed rule as Mention's own surfaces. What the seed does
+(`scripts/lib/filmFileCountries.ts`, wired into `seedCatalogFilms.ts`):
+
+- **A film with a list: every file is limited before the film exists.** A new film's files are stored,
+  then limited to the list (the feature, poster, backdrop, preview and logo, then any artwork its
+  definition adds), and only then is its post and film block written. A film already there has its files
+  limited **before** its block changes (`allowedCountries`, or a file added to it), on every run that
+  reads it: a file added to the film, or one that drifted, is limited again (Oxy writes nothing for the
+  same list). What counts as the film's files: the ones its block names (feature, poster, backdrop, preview,
+  title logos, covers, the backdrop pool) and every one its post lists as media.
+- **Each file is checked, not only sent.** Oxy marks a file inline for up to 20 seconds and a large ladder
+  in its sweep; the seed reads `applied` until it is true for every file, and stops after three minutes. A
+  rendition made later (a video's ladder arrives rung by rung) is marked by Oxy's sweep within a minute. The
+  film is withheld until its stream is ready, and Mention names a rendition's address only then, but that
+  rendition is public until the sweep has marked it, so the `rights` run repeated once the stream is ready
+  (below) is what confirms the whole ladder.
+- **Oxy failing stops the run (fail closed).** Any refusal, rate limit that does not clear or a file left
+  unmarked ends the run **before** the film's block is written, so a film is never limited in Mention while its
+  files are open, or the other way round, and nothing is half-written: the run is idempotent and is run again.
+- **A film that stops being limited has its files released first** (`DELETE`), then its block says
+  worldwide. An authority's order on the same bytes stays (Oxy's legal-order flow is separate). If the
+  release fails, the block still says it is limited and the run is repeated.
+- **A worldwide film is not touched**: no Oxy call, as before.
+- **The operator.** Marking and releasing act on the operator's request, as storing does: a run that has to
+  touch a film's files needs `operator_oxy_user_id` (also for a film already written), and a plan or run
+  without it stops before anything is uploaded or written.
+- A plan (dry run) prints `files: … limited to US before the film is written` (or `released`) and calls
+  Oxy for nothing.
+
+Objects on Oxy are content-addressed and shared by every file with the same bytes, and an object carries what
+all the limits on those bytes say together (the lists of countries intersected). A limit on one file therefore
+limits every other file with the same bytes: a limited film never reuses the file of a worldwide one.
+
+`FILES_ARE_COUNTRY_RESTRICTED` (`services/watch/filmAvailability.ts`) records that the seed marks the files
+and Oxy enforces it at the CDN; it is the guard (`publishableCountries`) that kept a title with a list from
+being written while that was not so. Remove neither the list check nor the marking when changing it.
 
 ## Playback and downloads
 
@@ -508,10 +535,11 @@ write `null` or `[]`) and the film is worldwide again:
 Then run the "Run catalog-films seed" workflow on `main` with `slug` set to the film and `only` set
 to `rights`, first as a `dry_run`, which prints `rights.allowedCountries: null → ["US"]` and says the
 film is shown only there; then as an `apply`. A new film is written with its list. A code that is not
-a country (`UK`, `USA`) stops the run before anything is written. **Today the run is refused for any
-title with a list**, because its files would stay playable from every country (see "What it does not
-cover" above): the snippet is what works once Oxy can restrict a file by country and
-`FILES_ARE_COUNTRY_RESTRICTED` is turned on with the seed's marking.
+a country (`UK`, `USA`) stops the run before anything is written. The run limits each of the film's files
+to its countries first (see "The files themselves": it needs `operator_oxy_user_id`, and Oxy must answer),
+then writes the list. Removing the list does the reverse: the files are released first, then the film is
+worldwide. After the film's stream is ready, repeat the `rights` run once as an `apply`: it reads `applied`
+for every file, so the ladder's last renditions are known to be limited too.
 
 **Field groups.** `--only=<group>,…` limits a run to some groups of films already written: nothing
 outside them is read, fetched or written (no subtitle fetch without `subtitles`, no media refresh
