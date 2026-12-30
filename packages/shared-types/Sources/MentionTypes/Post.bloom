@@ -512,7 +512,7 @@ public struct PromotionBalance: Codable {
     public var amount: Double
 }
 
-/// A catalog film's post's film: the slug of its one page (`/watch/<slug>`).
+/// A catalog film's post's film: the slug it is named by (its page is `/watch/<post id>`).
 public struct HydratedPostFilm: Codable {
     public var slug: String
 }

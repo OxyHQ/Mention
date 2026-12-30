@@ -1,7 +1,17 @@
 # Mention Watch's film catalog
 
 Platform films, with Oxy as their editor, shown by Mention Watch. Each has one official page,
-`https://mention.org/watch/<slug>`, and a rights record of its own.
+`https://mention.org/watch/<id>`, and a rights record of its own.
+
+**A film's address is its id.** `<id>` is the film's post id (a UUID v7, `post_films.post_id`), which the API
+already calls `id`: the seed (`seedCatalogFilms.ts`) looks a film up by its slug and, when it exists, updates
+it in place, so a reseed never mints a new one. The slug (`post_films.slug`) names the film for people and
+for older links: every address under `/watch/<slug>` (the page, `/share.jpg`, `/subtitles/<lang>.vtt`, any
+other path, its query kept) answers `301` to the same one under `/watch/<id>`, a slug with no published
+film still answers `404`, and `GET /watch/films/<slug>` keeps answering for apps that ask for it. The seed
+finds a film by its slug, so a slug changed in the definitions would write a second film with a new id:
+change `post_films.slug` in the database first, and the id (and every link to it) stays. A slug has a
+letter past `f` and an id never does (`isFilmSlug`, `isFilmId`), so one string names at most one film.
 
 ## What a catalog film is
 
@@ -36,22 +46,22 @@ and the normal reporting; it has no film block.
   public post by every reader its countries and age rating allow (`readableCatalogFilmIds`, asked by
   the read gate in `postHydration/readability.ts` and `canRequestReadPost`); a repost or quote of it
   is a public post like any other, and a reply under it keeps its author's audience. A draft, and a
-  film the reader may not be shown, is its owner's alone. `GET /watch/films/:slug` carries the post's
+  film the reader may not be shown, is its owner's alone. `GET /watch/films/:id` carries the post's
   counts as `engagement`, and the page states them (`interactionStatistic` and its first frame).
 - **Never federated.** `isCatalogPost` refuses it in `filterFederatablePosts` (outbox, featured, note
   dereference, community relay), in `authorizeFederationDelivery` (every queued activity, at send time),
   in `ConnectorRegistry.deliverToEnabledConnectors` and in `FollowService.federationTargetOf` (nothing
   federated may name it as `inReplyTo` or a quote).
-- **Its post's address sends to its page.** A published film's `/p/<id>` answers `301` to
-  `/watch/<slug>`; a draft's answers `404`, as no post at all, and names no slug.
+- **Its post's address is its page.** A published film's `/watch/<id>` is its page; its `/p/<id>`,
+  `/clips/<id>` and `/@handle/posts/<id>` answer `301` to it. A draft's answers `404`, as no post at all.
 
 ## Reading it
 
-|                                  |                                                                                                                                                                                                                                                    |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /watch/films?lang=es`       | The browse page: `featured` (the hero, the first featured film the reader may watch), `rows` (a row per kind, then per genre) and `sections` (Films, Documentaries, Series, Kids: `WATCH_CATALOG_CATEGORIES`, a series once by its first episode). |
-| `GET /watch/films/:slug?lang=es` | A film's page. `404` when there is none (or it is a draft, or not rated for a signed-in minor's age); `451` `{ error: 'unavailable_in_country', slug, title }` where the reader's country may not show it.                                         |
-| `GET /search/films?q=…&lang=es`  | `{ films }`: the titles the reader may be shown (country and age; no episodes) where every word typed begins a word of the title, director, kind, genres or a synopsis in any language; title matches first, at most 30.                           |
+|                                 |                                                                                                                                                                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /watch/films?lang=es`      | The browse page: `featured` (the hero, the first featured film the reader may watch), `rows` (a row per kind, then per genre) and `sections` (Films, Documentaries, Series, Kids: `WATCH_CATALOG_CATEGORIES`, a series once by its first episode).            |
+| `GET /watch/films/:id?lang=es`  | A film's page, by its id (or its slug, for older links and apps). `404` when there is none (or it is a draft, or not rated for a signed-in minor's age); `451` `{ error: 'unavailable_in_country', slug, title }` where the reader's country may not show it. |
+| `GET /search/films?q=…&lang=es` | `{ films }`: the titles the reader may be shown (country and age; no episodes) where every word typed begins a word of the title, director, kind, genres or a synopsis in any language; title matches first, at most 30.                                      |
 
 All three are public with optional auth, `Cache-Control: private, max-age=60`, `Vary: CF-IPCountry, Authorization`.
 
@@ -68,7 +78,7 @@ their watch history and the actions on its post.
 
 **Series.** A series is a `film_series` row (its title and synopsis). Each episode is a `post_films`
 row of kind `episode` naming it (`series_id`), with its `season_number` and `episode_number`
-(`post_films_episode_check`), played and shared at its own `/watch/<slug>`.
+(`post_films_episode_check`), played and shared at its own `/watch/<id>`.
 
 **Watch history.** A film's position is recorded as any video's (`PUT /watch/history/:postId`, its
 post id), allowed when the reader may be shown it, and `GET /watch/history` returns the entry with
@@ -92,7 +102,7 @@ request's country is unknown, so a country-limited film's server-rendered page i
 
 The catalog API and the page metadata expose only a ready HLS playlist for a feature or trailer.
 While a title is transcoding, the catalog withholds the title itself: it is not listed, searched, in the
-sitemap or served at `/watch/<slug>` (a 404) until its stream is ready, so a card never opens a missing page. The app credits the licensor and
+sitemap or served at `/watch/<id>` (a 404) until its stream is ready, so a card never opens a missing page. The app credits the licensor and
 links to the source page. The Plus download service excludes catalog posts and their files.
 
 HLS delivery is separate from rights management. The open catalog uses public media. A title
@@ -101,10 +111,12 @@ compatible players before it can be published. Do not ingest a restricted master
 
 ## Its page
 
-`/watch/<slug>` (`services/webshell/filmPage.ts`, `routes/webShell.routes.ts`): a slug is never shaped
-like a post id (`isFilmSlug`: words with a letter past `f`), so `/watch/<id>` stays a post's video page.
+`/watch/<id>` (`services/webshell/filmPage.ts`, `routes/webShell.routes.ts`): the route asks whether the
+id is a published film's before it takes it for a post's video page; a slug (`isFilmSlug`: words with a
+letter past `f`) is sent to the film's id. The app cannot tell the two by the address, so it remembers the
+films it has met (`WatchFilms`) and a post that says it is a film (`film`) moves the page to the film's.
 
-- Allowed in the reader's country: `index,follow`, canonical `/watch/<slug>`, `og:type=video.movie`,
+- Allowed in the reader's country: `index,follow`, canonical `/watch/<id>`, `og:type=video.movie`,
   and JSON-LD with the film as a `Movie` (name, description, year, duration, director, genre, image,
   license, credit) and its feature as a `VideoObject` (thumbnail, upload date, ISO 8601 duration,
   `contentUrl`, license, credit). A worldwide film caches as any entity page; a country-limited one is
@@ -119,9 +131,9 @@ focused, its backdrop until it starts.
 On a TV (`components/Watch/TVFilm.tv.bloom`, docs/tv.mdx) Home has a Films shelf and a Documentaries
 shelf of landscape tiles (`TVFilmTile`: the phone's `FilmArt` in BloomUI's `MediaCard`, the focus
 ring, the muted preview after a rest), Search a Films shelf over its videos (`GET /search/films`), and
-`/watch/<slug>` is a page of its own: the art across the screen with the title logo, the credit line,
+`/watch/<id>` is a page of its own: the art across the screen with the title logo, the credit line,
 the synopsis, Resume (where the reader stopped), Play and About (the phone's sheet). Play opens
-`/watch/<slug>?t=<seconds>`, the film in Bloom's TV player, whose Captions menu offers its subtitles;
+`/watch/<id>?t=<seconds>`, the film in Bloom's TV player, whose Captions menu offers its subtitles;
 a film with graphic content asks first, and Back returns to the page.
 
 ## Subtitles
@@ -134,7 +146,7 @@ publisher's own SRT are fetched and converted (a cue giving a person's email add
 producer's tracks may be kept with the code (`services/watch/subtitles/`, a JSON of WebVTT by language per film, for
 captions that exist only on a YouTube or PeerTube upload or in a repository). A NoDerivatives film takes
 only tracks its rights holders publish. Mention serves each at
-`https://mention.org/watch/<slug>/subtitles/<lang>.vtt` (`text/vtt`, same origin as the player), and
+`https://mention.org/watch/<id>/subtitles/<lang>.vtt` (`text/vtt`, same origin as the player), and
 the app hands them to Bloom's player (`Video.captions`: the CC button and the Captions menu). The
 catalog's reads leave the tracks' text out. Beside the player each source is credited once with its
 languages and a link: a Commons file's page ("Wikimedia Commons contributors, CC BY-SA 4.0", with the contributors a definition names), the
@@ -191,7 +203,7 @@ refreshes the media's facts (Oxy transcodes the new file; the old one stays unti
 pruned). A plan prints the change and says the feature is rebuilt on apply. A film with `audioTracks`
 cannot be written from existing files (`--video-file-id`): its encode is what is checked.
 
-**Reading it.** `GET /watch/films/:slug` returns `audioTracks` (`FilmAudioTrack`: `language`, `label`,
+**Reading it.** `GET /watch/films/:id` returns `audioTracks` (`FilmAudioTrack`: `language`, `label`,
 `kind`, `original`, `credit`, `creditUrl`, `license`) only when the film has two or more; the playlist
 itself (`video.hlsUrl`) carries the renditions, so the player needs no list from the API. The page's
 JSON-LD states `inLanguage` (the languages in the film's order) on the `Movie` and its `VideoObject` for
@@ -209,7 +221,7 @@ with any audio.
 A film's opening titles are `post_films.intro_start` and `intro_end`, in seconds into its feature as
 stored (numeric, both set or both null: `post_films_intro_check` holds it, and the end comes after the
 start). The definition's `intro` (`{ startSec, endSec }`) is what the seed writes; a film without one
-is written with both null. `GET /watch/films/:slug` returns them as `intro: { startSec, endSec }`
+is written with both null. `GET /watch/films/:id` returns them as `intro: { startSec, endSec }`
 (`CatalogFilmDetail`) only when both are known. The film player hands the window to Bloom's player
 (`Video.skipRanges([VideoSkipRange(start:end:label:)])`), which offers Skip intro while the playhead
 is inside it, on the web, the phone and the TV (where the button takes the focus, so the remote's
@@ -253,7 +265,7 @@ the newest of the video sitemap's videos, written by its build (`readWatchPageLi
 
 ## Share images
 
-`/watch/<slug>/share.jpg` and `/clips/<id>/share.jpg` (`/watch/<id>/share.jpg` for a wide video) are
+`/watch/<id>/share.jpg` (a film's id, or a post's wide video) and `/clips/<id>/share.jpg` are
 1200×630 JPEGs drawn from the artwork by the ffmpeg in the runtime image
 (`services/webshell/shareImage.ts`): the artwork over a blurred fill, the title logo at its foot. They
 are the pages' `og:image`. A title with graphic content (`sensitive_content`) has none, and its page unfurls with
@@ -320,7 +332,7 @@ Every film takes the same artwork set, filled as its official assets arrive:
   small still is never enlarged. The backdrop (`backdrop_file_id`) stays what the page, its preview
   image and the sitemap show.
 - **Its stats** (`film_artwork_stats`): per film, UTC day, variant, surface and event (a card opened, the
-  film played past 30 s), a count, `POST /watch/films/:slug/artwork-events`. Nothing names the reader.
+  film played past 30 s), a count, `POST /watch/films/:id/artwork-events`. Nothing names the reader.
   Kept 400 days.
 
 The definition (`titleLogos`, `backdropPool`) names them, or, for one film, the seed's flags, which

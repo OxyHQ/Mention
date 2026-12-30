@@ -650,7 +650,7 @@ export async function videoSitemap(): Promise<SitemapShardLookup> {
 
 /**
  * The child sitemap of the pages that exist whatever the posts hold: home, explore, Watch and its tabs, and each catalog
- * film's page (`/watch/<slug>`) that is published and shown everywhere (the file is the same for
+ * film's page (`/watch/<id>`) that is published and shown everywhere (the file is the same for
  * every country; a film limited to some is in the video sitemap with its countries).
  */
 export async function staticSitemap(): Promise<string> {
@@ -660,7 +660,7 @@ export async function staticSitemap(): Promise<string> {
 async function staticSitemapUrls(): Promise<SitemapUrl[]> {
   const films = (await publishedCatalog())
     .filter((entry) => entry.film.allowedCountries === null)
-    .map((entry) => ({ loc: filmPageUrl(entry.film.slug), lastModified: entry.film.updatedAt }));
+    .map((entry) => ({ loc: filmPageUrl(entry.film.postId), lastModified: entry.film.updatedAt }));
   // The homepage in each language it is served in; another deployment's is one page.
   const home = isMentionOrigin(config.web.origin)
     ? HOME_PAGE_VARIANTS.map((variant) => variant.path)
@@ -1211,7 +1211,7 @@ export function filmSitemapThumbnail(film: CatalogFilmDetail): string | undefine
 }
 
 /**
- * The catalog's published films as the video sitemap lists them: the page `/watch/<slug>`, its
+ * The catalog's published films as the video sitemap lists them: the page `/watch/<id>`, its
  * thumbnail ({@link filmSitemapThumbnail}), the HLS stream as the content, whether it is
  * family friendly from its age rating and content (an adults-only or graphic film is not), and, for a film shown only in
  * some countries, Google's `restriction` naming them. No `player_loc`: a film has no embeddable

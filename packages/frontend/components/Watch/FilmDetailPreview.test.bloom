@@ -6,12 +6,12 @@ test("the catalog detail preview is opt-in and never catches a playback link") {
   #expect(!filmDetailsRequested("other", time: none))
   #expect(!filmDetailsRequested("details", time: 0))
   #expect(!filmDetailsRequested("details", time: 192))
-  #expect(filmDetailAddress(filmAddress("pendatang")) == "/watch/pendatang?mode=details")
-  #expect(filmAddress("pendatang") == "/watch/pendatang")
+  #expect(filmDetailAddress(filmAddress("01a26ed0-7a94-7156-87de-bf5746534894")) == "/watch/01a26ed0-7a94-7156-87de-bf5746534894?mode=details")
+  #expect(filmAddress("01a26ed0-7a94-7156-87de-bf5746534894") == "/watch/01a26ed0-7a94-7156-87de-bf5746534894")
 }
 
 test("a reply's time opens the regular film player at that time, including the start") {
-  #expect(filmPlayAddress("pendatang", from: 192.8) == "/watch/pendatang?t=192")
+  #expect(filmPlayAddress("01a26ed0-7a94-7156-87de-bf5746534894", from: 192.8) == "/watch/01a26ed0-7a94-7156-87de-bf5746534894?t=192")
   #expect(filmStartTime(192) == 192)
   #expect(filmStartTime(0) > 0 && filmStartTime(0) < 0.01)
   #expect(filmStartTime(none) == 0)

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   PostType,
   PostVisibility,
+  isFilmId,
   isFilmSlug,
   type StoredPostContent,
 } from '@mention/shared-types';
@@ -18,6 +19,7 @@ import {
   filmIntro,
   filmSearchWords,
   filmShownTo,
+  filmPageUrl,
   filmStreamReady,
   type PostFilmRow,
   artworkEventOf,
@@ -236,6 +238,20 @@ describe('the film catalog', () => {
     // Watch's own pages are never a title's slug.
     expect(isFilmSlug('films')).toBe(false);
     expect(isFilmSlug('peliculas')).toBe(false);
+  });
+
+  it('tells a film’s id (its post’s UUID) from its slug, so one address names one film', () => {
+    expect(isFilmId('01a26ed0-7a94-7156-87de-bf5746534894')).toBe(true);
+    expect(isFilmId('01A26ED0-7A94-7156-87DE-BF5746534894')).toBe(true);
+    expect(isFilmId('pendatang')).toBe(false);
+    expect(isFilmId('64b7f0c2a1d3e4f5a6b7c8d9')).toBe(false);
+    expect(isFilmId('01a26ed0-7a94-7156-87de-bf574653489')).toBe(false);
+    expect(isFilmId('01a26ed0-7a94-7156-87de-bf574653489g')).toBe(false);
+    expect(isFilmId('')).toBe(false);
+    // Neither is ever the other: the router and the app tell them apart by this alone.
+    for (const value of ['pendatang', 'the-big-film-2', '01a26ed0-7a94-7156-87de-bf5746534894']) {
+      expect(isFilmId(value) && isFilmSlug(value), value).toBe(false);
+    }
   });
 });
 
@@ -730,9 +746,46 @@ describe('a film’s license', () => {
   });
 });
 
+describe('a film’s addresses', () => {
+  const playableEntry = (film: Partial<PostFilmRow>) => ({
+    ...entry('pendatang', film),
+    post: {
+      id: 'post-pendatang',
+      content: {
+        media: [{ id: 'video', type: 'video', hlsReadyAt: '2026-12-01T12:00:00.000Z' }],
+      },
+    } as unknown as PostRecord,
+  });
+
+  it('names its page and its subtitle tracks by its id, never its slug, and keeps its own credit page current', () => {
+    const base = playableEntry({
+      subtitles: [
+        {
+          language: 'es',
+          label: 'Español',
+          vtt: 'WEBVTT\n',
+          credit: 'Mention',
+          creditUrl: filmPageUrl('pendatang'),
+          licenseName: 'CC BY 3.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
+          translated: true,
+        },
+      ],
+    });
+    const detail = toCatalogFilmDetail(base);
+    const page = filmPageUrl('post-pendatang');
+    expect(page).toMatch(/\/watch\/post-pendatang$/);
+    expect(toCatalogFilm(base).url).toBe(page);
+    expect(detail?.url).toBe(page);
+    expect(detail?.subtitles[0]?.url).toBe(`${page}/subtitles/es.vtt`);
+    // The translation credits the film's page, stored under the address it had before ids.
+    expect(detail?.subtitles[0]?.creditUrl).toBe(page);
+  });
+});
+
 describe('a film’s page', () => {
   const detail = {
-    id: 'post-pendatang',
+    id: '01a26ed0-7a94-7156-87de-bf5746534894',
     slug: 'pendatang',
     kind: 'movie' as const,
     title: 'Pendatang',
@@ -743,7 +796,7 @@ describe('a film’s page', () => {
     director: 'Ken Kin',
     genres: ['drama'],
     poster: { url: 'https://cdn.example/poster.jpg' },
-    url: 'https://mention.org/watch/pendatang',
+    url: 'https://mention.org/watch/01a26ed0-7a94-7156-87de-bf5746534894',
     video: { url: 'https://cdn.example/film.webm', durationSec: 5902 },
     license: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
     attribution: 'Kuman Pictures',
@@ -760,8 +813,10 @@ describe('a film’s page', () => {
     });
     expect(og.robots).toBe('index,follow');
     expect(og.omitCanonical).toBeUndefined();
-    expect(og.url).toBe('https://mention.org/watch/pendatang');
-    expect(og.image).toBe('https://mention.org/watch/pendatang/share.jpg');
+    expect(og.url).toBe('https://mention.org/watch/01a26ed0-7a94-7156-87de-bf5746534894');
+    expect(og.image).toBe(
+      'https://mention.org/watch/01a26ed0-7a94-7156-87de-bf5746534894/share.jpg',
+    );
     // A title with graphic content unfurls with the brand image, never its artwork.
     expect(
       mapFilmPageOg(

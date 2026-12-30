@@ -4,10 +4,12 @@
  *
  *   GET /watch/films?lang=es&langs=es,en  the browse page for the reader's country and age,
  *                                   listing the titles they can follow in one of their languages
- *   GET /watch/films/:slug?lang=es  a film's page, with its post's counts (`engagement`); 451 when
+ *   GET /watch/films/:id?lang=es    a film's page, with its post's counts (`engagement`); 451 when
  *                                   the reader's country may not show it, 404 when it is not rated
- *                                   for a signed-in minor's age
- *   POST /watch/films/:slug/artwork-events  counts a card opened or the film played, by the backdrop
+ *                                   for a signed-in minor's age. `:id` is the film's id (its
+ *                                   `/watch/<id>` address); its slug answers too, for the links
+ *                                   and apps that name it
+ *   POST /watch/films/:id/artwork-events  counts a card opened or the film played, by the backdrop
  *                                   variant the reader was shown (no reader is named)
  *   GET /search/films?q=…&lang=es&langs=es,en  the films that match what was typed, for the same
  *                                   reader (`filmSearchRoutes`)
@@ -21,7 +23,7 @@
 import { type Request, type Response, Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import type { FilmBlockedResponse } from '@mention/shared-types';
-import { isFilmSlug } from '@mention/shared-types/film';
+import { isFilmId, isFilmSlug } from '@mention/shared-types/film';
 import { RedisStore } from '../middleware/rateLimitStore';
 import { hashedIpKey } from '../utils/ipKey';
 import {
@@ -92,14 +94,17 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.get('/:slug', async (req: AuthRequest, res: Response) => {
-  const slug = String(req.params.slug ?? '');
-  if (!isFilmSlug(slug)) {
+/** A film named by its id or by its slug (`publishedFilm` takes either). */
+const isFilmKey = (key: string): boolean => isFilmId(key) || isFilmSlug(key);
+
+router.get('/:key', async (req: AuthRequest, res: Response) => {
+  const key = String(req.params.key ?? '');
+  if (!isFilmKey(key)) {
     res.set('Cache-Control', 'no-store').status(404).json({ error: 'Not found' });
     return;
   }
   try {
-    const entry = await publishedFilm(slug);
+    const entry = await publishedFilm(key);
     const detail = entry ? toCatalogFilmDetail(entry, language(req)) : null;
     // Its audio languages never close a film's page: a shared link opens for every reader.
     const reader = catalogReader(req);
@@ -112,7 +117,7 @@ router.get('/:slug', async (req: AuthRequest, res: Response) => {
     if (!filmAllowedIn(entry.film.allowedCountries, reader.country)) {
       const blocked: FilmBlockedResponse = {
         error: 'unavailable_in_country',
-        slug,
+        slug: entry.film.slug,
         title: entry.film.title,
       };
       res.set('Cache-Control', CATALOG_CACHE).status(451).json(blocked);
@@ -122,7 +127,7 @@ router.get('/:slug', async (req: AuthRequest, res: Response) => {
     const engagement = await filmEngagement(entry.post, hydrationOptionsFor(req));
     res.set('Cache-Control', CATALOG_CACHE).json(engagement ? { ...detail, engagement } : detail);
   } catch (error) {
-    logger.error('[filmCatalog] film read failed', { slug, error });
+    logger.error('[filmCatalog] film read failed', { key, error });
     res.set('Cache-Control', 'no-store').status(503).json({ error: 'Catalog unavailable' });
   }
 });
@@ -142,25 +147,25 @@ const artworkEventsRateLimiter = rateLimit({
 });
 
 router.post(
-  '/:slug/artwork-events',
+  '/:key/artwork-events',
   artworkEventsRateLimiter,
   async (req: Request, res: Response) => {
-    const slug = String(req.params.slug ?? '');
+    const key = String(req.params.key ?? '');
     const event = artworkEventOf(req.body);
     res.set('Cache-Control', 'no-store');
-    if (!isFilmSlug(slug) || !event) {
+    if (!isFilmKey(key) || !event) {
       res.status(400).json({ error: 'Invalid event' });
       return;
     }
     try {
-      const counted = await recordFilmArtworkEvent(slug, event);
+      const counted = await recordFilmArtworkEvent(key, event);
       if (!counted) {
         res.status(404).json({ error: 'Not found' });
         return;
       }
       res.status(204).end();
     } catch (error) {
-      logger.error('[filmCatalog] artwork event failed', { slug, error });
+      logger.error('[filmCatalog] artwork event failed', { key, error });
       res.status(503).json({ error: 'Unavailable' });
     }
   },

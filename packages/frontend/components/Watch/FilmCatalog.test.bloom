@@ -1,3 +1,4 @@
+import Core
 import Watch
 import Core
 import MentionTypes
@@ -16,8 +17,17 @@ func catalogTestFilm(_ slug: String, genres: [String], rating: String? = none) -
     genres: genres,
     ageRating: rating,
     spokenAudioLanguages: [],
-    url: "https://mention.org/watch/\(slug)",
+    url: "https://mention.org/watch/post-\(slug)",
   )
+}
+
+test("a film is shared at its page and its share image, both under its id") {
+  let film = catalogTestFilm("pendatang", genres: [])
+  let item = filmShareItem(film)
+  #expect(item.url == "https://mention.org/watch/post-pendatang")
+  #expect(item.image?.hasSuffix("/watch/post-pendatang/share.jpg") ?? false)
+  #expect(filmAddress(film.id) == "/watch/post-pendatang")
+  #expect(filmPageAddress(film.id) == "/watch/post-pendatang")
 }
 
 test("a focused tile and a film page say the year, the length, the age rating and every genre") {

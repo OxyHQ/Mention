@@ -12,7 +12,8 @@ import { contentTypeFamily, MEDIA_IMAGE_TYPE_PREFIX } from '../media/mediaCache/
 /**
  * The share image ("OG image") of a Mention Watch title or a post's video: a 1200x630 JPEG drawn
  * from its artwork (a title whose license allows no derivatives shares its original artwork
- * instead, untouched: {@link filmShareImage}), served at `/watch/<slug>/share.jpg`, `/watch/<id>/share.jpg` and
+ * instead, untouched: {@link filmShareImage}), served at `/watch/<id>/share.jpg` (a catalog film's id,
+ * or a post's wide video) and
  * `/clips/<id>/share.jpg` and named by the page's `og:image`.
  *
  * Drawn by the ffmpeg the runtime image already ships: the artwork, cover-scaled, blurred and

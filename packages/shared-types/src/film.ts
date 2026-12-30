@@ -1,9 +1,9 @@
 /**
- * Mention Watch's film catalog (`GET /watch/films`, `GET /watch/films/:slug`; docs/film-catalog.md).
+ * Mention Watch's film catalog (`GET /watch/films`, `GET /watch/films/:id`; docs/film-catalog.md).
  *
  * A catalog film is a post of the official account (type `film`, visibility `catalog`) with a
  * film block: a platform title with Oxy as its editor and a rights record of its own, shown
- * only by Mention Watch at its one official page, `/watch/<slug>`, in the countries its rights
+ * only by Mention Watch at its one official page, `/watch/<id>`, in the countries its rights
  * allow. It is never federated and never listed as a post, but once published it is a post like
  * any other to act on: liked, reposted, quoted, replied to and saved through the post API.
  */
@@ -262,7 +262,7 @@ export interface CatalogFilm {
    * dubs'. `zxx`: it has no dialogue. Browse and search list a title only to readers of one of them.
    */
   spokenAudioLanguages: string[];
-  /** `https://mention.org/watch/<slug>`. */
+  /** `https://mention.org/watch/<id>`: the film's id, never its slug. */
   url: string;
   /**
    * Its license allows no derivatives (CC BY-ND, CC BY-NC-ND): its artwork is shown whole and as
@@ -273,7 +273,7 @@ export interface CatalogFilm {
 }
 
 /**
- * A subtitle track of a film: WebVTT served by Mention at `url` (`/watch/<slug>/subtitles/<lang>.vtt`),
+ * A subtitle track of a film: WebVTT served by Mention at `url` (`/watch/<id>/subtitles/<lang>.vtt`),
  * with the credit and license its source asks for, shown beside the player.
  */
 export interface FilmSubtitle {
@@ -332,7 +332,7 @@ export interface FilmIntro {
   endSec: number;
 }
 
-/** A film's page (`GET /watch/films/:slug`). */
+/** A film's page (`GET /watch/films/:id`, or the slug of an older link). */
 export interface CatalogFilmDetail extends CatalogFilm {
   video: FilmVideo;
   /** Every language the synopsis is written in. */
@@ -399,7 +399,7 @@ export interface FilmSearchResponse {
   films: CatalogFilm[];
 }
 
-/** `GET /watch/films/:slug` answered 451: the film exists, and the reader's country may not show it. */
+/** `GET /watch/films/:id` (or `:slug`) answered 451: the film exists, and the reader's country may not show it. */
 export interface FilmBlockedResponse {
   error: 'unavailable_in_country';
   slug: string;
@@ -407,9 +407,10 @@ export interface FilmBlockedResponse {
 }
 
 /**
- * Whether a `/watch/<id>` address names a film rather than a post: a film's slug is lowercase
- * words joined by hyphens with at least one letter past `f` (`post_films_slug_check` holds it), so
- * it never reads as a post's id, whatever spelling Oxy's ids take, and never one of Watch's own pages
+ * Whether a `/watch/<key>` address is a film's slug (the address a link shared before ids carries)
+ * rather than a post's id, which is a film's id too (`isFilmId`): a film's slug is lowercase words
+ * joined by hyphens with at least one letter past `f` (`post_films_slug_check` holds it), so it never
+ * reads as a post's id, whatever spelling Oxy's ids take, and never one of Watch's own pages
  * ({@link RESERVED_WATCH_SLUGS}).
  */
 export function isFilmSlug(value: string): boolean {
@@ -419,4 +420,13 @@ export function isFilmSlug(value: string): boolean {
     /[g-z]/.test(value) &&
     !(RESERVED_WATCH_SLUGS as readonly string[]).includes(value)
   );
+}
+
+/**
+ * Whether `value` has the shape of a film's id: its post's UUID, the one public address of the film
+ * (`/watch/<id>`), which never changes however its slug or its files do. Never a slug
+ * (`isFilmSlug`: a UUID has no letter past `f`).
+ */
+export function isFilmId(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }

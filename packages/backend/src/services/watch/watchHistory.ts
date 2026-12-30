@@ -282,7 +282,7 @@ export function attachHistoryPosts(
     ...page,
     items: page.items.map((item) => {
       // A catalog film is its film card, never its post: it is readable as a post (for its actions),
-      // but drawn and opened as the catalog's title (its page, `/watch/<slug>`), with no uploader.
+      // but drawn and opened as the catalog's title (its page, `/watch/<id>`), with no uploader.
       const film = filmsById.get(item.postId);
       if (film) return { ...item, film };
       const post = postsById.get(item.postId);

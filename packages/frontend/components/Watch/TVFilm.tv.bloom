@@ -1,5 +1,5 @@
 // A catalog film on a TV (docs/film-catalog.md, Bloom's docs/tv.mdx §6), the TV bundle's alone (`.tv.bloom`): its page at
-// `/watch/<slug>` and its player at `/watch/<slug>?t=<seconds>`, from the catalog's read (`readFilm`) and the pieces the phone's page
+// `/watch/<id>` and its player at `/watch/<id>?t=<seconds>`, from the catalog's read (`readFilm`) and the pieces the phone's page
 // and cards draw (`FilmBillboard`, `filmVideoSource`, `filmWarning`, `FilmAbout`, `WatchPlayer`).
 //
 // The page: the film's art across the screen under its shades, and at its foot, inside the TV's safe area, the title logo (else the
@@ -63,7 +63,7 @@ func tvFilmUnavailable(_ read: FilmRead, retry: () -> Void) -> View {
 
 /// A film's page on a TV. `onPlace` opens an address (Play, Resume).
 public struct TVFilmScreen: View {
-  public let slug: String
+  public let key: String
   public let onPlace: (String) -> Void
 
   @Environment(\.profileClient) private var client
@@ -82,7 +82,7 @@ public struct TVFilmScreen: View {
   func load() async {
     read = none
     kept = none
-    let result = await readFilm(client, slug, language: locale.identifier)
+    let result = await readFilm(client, key, language: locale.identifier)
     if case let .film(film) = result {
       if session.signedIn { kept = await readWatchSpot(client, film.id) }
     }
@@ -127,13 +127,13 @@ public struct TVFilmScreen: View {
           .style(.subtle)
           .tint(.neutral)
           .defaultFocus()
-          .onPress { onPlace(filmPlayAddress(film.slug, from: from)) }
+          .onPress { onPlace(filmPlayAddress(film.id, from: from)) }
         }
         Button(Icon(.play), Text(String(localized: "watch.films.play", defaultValue: "Play")))
         .style(.subtle)
         .tint(.neutral)
         .defaultFocus(resume == none)
-        .onPress { onPlace(filmPlayAddress(film.slug, from: 0)) }
+        .onPress { onPlace(filmPlayAddress(film.id, from: 0)) }
         Button(
           Icon(.information),
           Text(String(localized: "watch.films.about", defaultValue: "About")),
@@ -177,13 +177,13 @@ public struct TVFilmScreen: View {
     }
     .frame(width: .full, height: .full)
     .colorScope(.dark)
-    .task(id: "\(slug)|\(locale.identifier)") { await load() }
+    .task(id: "\(key)|\(locale.identifier)") { await load() }
   }
 }
 
 /// A film playing on a TV, from `from` seconds. `onBack` leaves (Cancel at its warning).
 public struct TVFilmPlayer: View {
-  public let slug: String
+  public let key: String
   public let from: Int
   public let onBack: () -> Void
 
@@ -198,7 +198,7 @@ public struct TVFilmPlayer: View {
 
   func load() async {
     read = none
-    let result = await readFilm(client, slug, language: locale.identifier)
+    let result = await readFilm(client, key, language: locale.identifier)
     if case let .film(film) = result { state.begin(film.id, at: Double(from)) }
     read = result
     focusPlay = true
@@ -284,6 +284,6 @@ public struct TVFilmPlayer: View {
     .frame(width: .full, height: .full)
     .background(.black)
     .colorScope(.dark)
-    .task(id: "\(slug)|\(from)|\(locale.identifier)") { await load() }
+    .task(id: "\(key)|\(from)|\(locale.identifier)") { await load() }
   }
 }

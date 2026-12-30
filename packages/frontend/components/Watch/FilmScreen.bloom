@@ -1,4 +1,4 @@
-// A catalog film's page (`/watch/<slug>`, docs/film-catalog.md), Netflix's: the player across the column from its top, pinned there
+// A catalog film's page (`/watch/<id>`, docs/film-catalog.md), Netflix's: the player across the column from its top, pinned there
 // while the rest scrolls under it, then the film's title (its official logo, else its words), the one credit line its license asks for
 // (who holds its rights, the license linked), its year, length and genres, its age rating, its synopsis in the reader's language and
 // its director; About keeps the full credit, the subtitles' sources and the source page. Then its post's action bar and replies, as any video post's. Where the reader's country
@@ -13,7 +13,8 @@ import Profile
 import Session
 
 public struct FilmScreen: View {
-  let slug: String
+  /// The film's id, the address of its page; a slug is an old link's (the page then moves to the id).
+  let key: String
   var showDetails: Bool = false
   var startAt: Int? = none
   /// An address the page links to inside the app.
@@ -47,17 +48,29 @@ public struct FilmScreen: View {
   }
 
   func load() async {
-    let requested = slug
+    let requested = key
     read = none
     post = none
     repliesOpen = false
     let result = await readFilm(client, requested, language: locale.identifier)
-    if requested != slug { return }
-    if case .film(let film) = result { beginPlayback(film) }
+    if requested != key { return }
+    if case .film(let film) = result {
+      WatchFilms.shared.remember(film.id)
+      // A link shared before film ids names its slug: the film's page is its id's, with the time and the details it was opened with.
+      if film.id != requested {
+        if let at = startAt {
+          replace(href: filmPlayAddress(film.id, from: Double(at)))
+        } else {
+          replace(href: filmAddress(film.id))
+        }
+        return
+      }
+      beginPlayback(film)
+    }
     read = result
     if case .film(let film) = result {
       let item = await postByID(client, film.id)
-      if requested == slug { post = item?.post }
+      if requested == key { post = item?.post }
     }
   }
 
@@ -78,7 +91,7 @@ public struct FilmScreen: View {
   func timed(_ film: CatalogFilmDetail, _ seconds: Double) {
     if seconds < PLAY_COUNTED_AT || played == film.id { return }
     played = film.id
-    recordFilmArtwork(client, slug: film.slug, filmId: film.id, backdrops: film.backdrops, event: .play, surface: .page)
+    recordFilmArtwork(client, filmId: film.id, backdrops: film.backdrops, event: .play, surface: .page)
   }
 
   /// Whether a film with graphic content is still behind its warning: nothing of it is requested until the reader reveals it.
@@ -156,7 +169,7 @@ public struct FilmScreen: View {
           state.seek(shown.id, to: seconds)
         } else {
           repliesOpen = false
-          onPlace(filmPlayAddress(film.slug, from: seconds))
+          onPlace(filmPlayAddress(film.id, from: seconds))
         }
       },
       duration: film.video.durationSec ?? 0,
@@ -175,7 +188,7 @@ public struct FilmScreen: View {
           onReveal: { revealed = film.id },
           rounded: false,
           // A film behind a warning does not play on away from its page, as no video behind one does.
-          dock: film.sensitiveContent == true ? none : WatchDockInfo(title: film.title, author: film.director, address: filmAddress(film.slug)),
+          dock: film.sensitiveContent == true ? none : WatchDockInfo(title: film.title, author: film.director, address: filmAddress(film.id)),
           onTime: { seconds in timed(film, seconds) },
         )
       }
@@ -264,13 +277,13 @@ public struct FilmScreen: View {
     )
     .onChange(of: "\(showDetails)|\(startAt ?? -1)") { before, now in
       repliesOpen = false
-      if let film = shownFilm(), film.slug == slug { beginPlayback(film) }
+      if let film = shownFilm(), film.id == key { beginPlayback(film) }
     }
     .documentTitle(head().title)
     .documentMeta("description", head().description)
     .documentMeta("robots", head().robots)
     .documentLink("canonical", head().canonical)
-    .task(id: "\(slug)|\(locale.identifier)") { await load() }
+    .task(id: "\(key)|\(locale.identifier)") { await load() }
   }
 }
 

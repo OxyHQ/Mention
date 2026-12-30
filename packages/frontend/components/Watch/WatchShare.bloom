@@ -1,6 +1,6 @@
 // Share for everything Mention Watch shows (a film, an episode, a clip, a video): one menu, the same on the home, a tab, a row, the
 // clips reel and a title's page. It copies the title's link, opens the composer with the link already in it ("Post to Mention", the
-// composer's link intent: `/compose?text=&url=`, docs/INTENT_URL.md), and opens the title's share image (`/watch/<slug>/share.jpg`,
+// composer's link intent: `/compose?text=&url=`, docs/INTENT_URL.md), and opens the title's share image (`/watch/<id>/share.jpg`,
 // `/clips/<id>/share.jpg`), the same picture a link to it unfurls with elsewhere: the 1200×630 card Mention renders from the artwork
 // on its own servers, or, for a film whose license allows no derivatives, a redirect to its original artwork, unaltered at its own
 // size and type.
@@ -13,7 +13,7 @@ import Session
 /// What Share hands out: the title's words, its page and its share image.
 public struct WatchShareItem: Equatable {
   public let title: String
-  /// The title's page, absolute (`https://mention.org/watch/<slug>`).
+  /// The title's page, absolute (`https://mention.org/watch/<id>`).
   public let url: String
   /// The card Mention renders for it, absolute; none: the page's own unfurl only.
   public var image: String? = none
@@ -24,7 +24,7 @@ public func filmShareItem(_ film: CatalogFilm) -> WatchShareItem {
   let title = film.series.map { "\($0.title) · \(film.title)" } ?? film.title
   // A film whose license allows no derivatives: its original artwork itself, never a card drawn from it.
   let original = film.noDerivatives == true ? (film.backdrop ?? film.poster)?.url : none
-  return WatchShareItem(title: title, url: film.url, image: original ?? "\(mentionWebBase)/watch/\(percentEncoded(film.slug))/share.jpg")
+  return WatchShareItem(title: title, url: film.url, image: original ?? "\(mentionWebBase)/watch/\(percentEncoded(film.id))/share.jpg")
 }
 
 /// A post's video share (a clip or a wide video): its canonical page and its rendered card.

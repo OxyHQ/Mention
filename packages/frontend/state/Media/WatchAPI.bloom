@@ -119,7 +119,9 @@ func watchPost(_ value: JSONValue?) -> HydratedPost? {
 /// A catalog title of a page, decoded on its own: none when absent or when the types do not read it.
 func watchFilm(_ value: JSONValue?) -> CatalogFilm? {
   guard let item = value, item.object != none else { return none }
-  return try? CatalogFilm.decode(item, "CatalogFilm")
+  let film = try? CatalogFilm.decode(item, "CatalogFilm")
+  if let found = film { WatchFilms.shared.remember(found.id) }
+  return film
 }
 
 /// `GET /watch/history`'s answer, each entry's post (or film) decoded on its own.

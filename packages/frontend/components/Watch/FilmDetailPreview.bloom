@@ -90,7 +90,7 @@ struct FilmDetailPreview: View {
       }
       ButtonGroup {
         Button(Icon(.playFill), Text(String(localized: "watch.films.play", defaultValue: "Play")))
-        .onPress { onPlace(filmAddress(film.slug)) }
+        .onPress { onPlace(filmAddress(film.id)) }
         .testID("film-detail-play")
         Button(Icon(.information), Text(String(localized: "watch.films.about", defaultValue: "About")))
         .style(.glass)

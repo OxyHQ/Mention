@@ -1,9 +1,13 @@
+import Media
+
 /// Only post videos publish suggestions in the secondary panel. Both legacy IDs
-/// and UUIDs use hex digits. A catalog slug must contain a letter beyond f.
-/// Classify the path without loading the film catalog into every page's shell.
+/// and UUIDs use hex digits. A catalog slug must contain a letter beyond f, and a film's id
+/// is a UUID too: the films the app has met (`WatchFilms`) are the ones this tells apart, without
+/// loading the film catalog into every page's shell.
 public func watchPlayerHasRail(_ path: String) -> Bool {
   guard path.hasPrefix("/watch/") else { return false }
   let parts = path.components(separatedBy: "/")
   guard parts.count >= 3 else { return false }
+  if WatchFilms.shared.isFilm(parts[2]) { return false }
   return (try? Regex.compile("^[a-fA-F0-9]+(-[a-fA-F0-9]+)*$"))?.isMatch(parts[2]) ?? false
 }

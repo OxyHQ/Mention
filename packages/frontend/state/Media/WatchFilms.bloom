@@ -1,0 +1,24 @@
+// The catalog films the app has met, by id. A film's page and a video's page share one address, `/watch/<id>` (a film's id is its post's:
+// the web names a film by it, never by its slug), so the router and the layout cannot tell them apart by the address alone. Every place the
+// app reads a film (the browse, a search, a history, a film's page) and every post it finds to be a film remembers its id here, and the
+// router sends a remembered id straight to the film's page, never through a video's. An id not met yet is a video's page until its post is
+// read and says it is a film (`remember`, and the router changes the page).
+
+@Observable
+public final class WatchFilms {
+  public static let shared = WatchFilms()
+
+  /// The ids of the films met so far.
+  public private(set) var ids: Set<String> = Set()
+
+  /// Whether `id` is a film's id the app has met.
+  public func isFilm(_ id: String) -> Bool { ids.contains(id) }
+
+  /// Remembers a film's id. Observers hear of it only when it is new.
+  public func remember(_ id: String) {
+    if id.isEmpty || ids.contains(id) { return }
+    var next = ids
+    next.insert(id)
+    ids = next
+  }
+}

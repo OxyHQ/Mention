@@ -1,22 +1,28 @@
 // Mention Watch's film catalog (docs/film-catalog.md): platform films with Oxy as their editor, each a post of the official account
-// that no feed lists, shown here alone, at its one official page `/watch/<slug>`, where its rights allow. What the browse page and a
-// film's page read (`GET /watch/films`, `GET /watch/films/:slug`, both by the reader's country and in their language), the words a
+// that no feed lists, shown here alone, at its one official page `/watch/<id>`, where its rights allow. What the browse page and a
+// film's page read (`GET /watch/films`, `GET /watch/films/:id`, both by the reader's country and in their language), the words a
 // card and a page say of a film, and the pieces both draw: a poster card that plays the film's muted preview while it is hovered or
 // focused (its backdrop until then), and the hero. One source for the web, Android and the TV.
 
 import Core
+import Media
 import MediaParts
 import MentionTypes
 import Profile
 
-/// Whether `/watch/<id>` names a film rather than a post (shared-types' `isFilmSlug`): a film's slug is lowercase words joined by
-/// hyphens with at least one letter past `f`, so it never reads as a post's id, and never one of Watch's own pages (`/watch/films`…).
+/// Whether `/watch/<key>` is a film's slug (shared-types' `isFilmSlug`), the address a link shared before film ids carries: lowercase
+/// words joined by hyphens with at least one letter past `f`, so it never reads as a post's or a film's id, and never one of Watch's own
+/// pages (`/watch/films`…).
 public func isFilmSlug(_ value: String) -> Bool {
   if value.isEmpty || value.count > 80 || RESERVED_WATCH_SLUGS.contains(value) { return false }
   let words = (try? Regex.compile("^[a-z0-9]+(-[a-z0-9]+)*$"))?.isMatch(value) ?? false
   let lettered = (try? Regex.compile("[g-z]"))?.isMatch(value) ?? false
   return words && lettered
 }
+
+/// Whether `/watch/<key>` is a film's page: a slug (an old link, sent on to the film's id) or the id of a film the app has met
+/// (`WatchFilms`). Any other id is a video's page until its post says it is a film (`WatchVideoScreen`).
+public func isFilmAddress(_ key: String) -> Bool { isFilmSlug(key) || WatchFilms.shared.isFilm(key) }
 
 /// A whole number of the wire's (a year, minutes).
 public func filmWhole(_ value: Double) -> Int { Int(value) }
@@ -35,10 +41,10 @@ public func filmStream(_ video: FilmVideo) -> String? {
   return stream
 }
 
-/// `GET /watch/films/:slug` in the reader's language.
-public func readFilm(_ client: HTTPClient, _ slug: String, language: String) async -> FilmRead {
+/// `GET /watch/films/:key` in the reader's language: `key` is the film's id, or its slug (an old link's).
+public func readFilm(_ client: HTTPClient, _ key: String, language: String) async -> FilmRead {
   do {
-    let response = try await client.send(.get, "/watch/films/\(percentEncoded(slug))", query: ["lang": language])
+    let response = try await client.send(.get, "/watch/films/\(percentEncoded(key))", query: ["lang": language])
     let film = try CatalogFilmDetail.decode(try response.json(), "CatalogFilmDetail")
     guard filmStream(film.video) != none else { return .missing }
     return .film(film)
@@ -65,7 +71,9 @@ public func filmListingQuery(language: String, languages: [String]) -> [String: 
 public func readFilmCatalog(_ client: HTTPClient, language: String, languages: [String]) async -> FilmCatalogResponse? {
   do {
     let response = try await client.send(.get, "/watch/films", query: filmListingQuery(language: language, languages: languages))
-    return try FilmCatalogResponse.decode(try response.json(), "FilmCatalogResponse")
+    let catalog = try FilmCatalogResponse.decode(try response.json(), "FilmCatalogResponse")
+    for film in filmCatalogFilms(catalog) { WatchFilms.shared.remember(film.id) }
+    return catalog
   } catch { return none }
 }
 
@@ -137,11 +145,10 @@ public func filmArtwork(_ film: CatalogFilm, _ surface: FilmSurface) -> FilmBack
   filmArtworkOf(film.backdrops, filmId: film.id, surface)
 }
 
-/// `POST /watch/films/:slug/artwork-events`: a card opened or the film played, counted by the backdrop variant the reader was shown on
+/// `POST /watch/films/:id/artwork-events`: a card opened or the film played, counted by the backdrop variant the reader was shown on
 /// `surface` (a play is counted by the landscape card's). Nothing when the film has no variant there; a failure is nobody's concern.
 public func recordFilmArtwork(
   _ client: HTTPClient,
-  slug: String,
   filmId: String,
   backdrops: [FilmBackdropVariant]?,
   event: FilmArtworkEvent,
@@ -150,7 +157,7 @@ public func recordFilmArtwork(
   let shown: FilmSurface = surface == .hero ? .hero : .landscape
   guard let variant = filmArtworkOf(backdrops, filmId: filmId, shown) else { return }
   let body = FilmArtworkEventRequest(event: event, surface: surface, artwork: variant.key)
-  Task { _ = try? await client.send(.post, "/watch/films/\(percentEncoded(slug))/artwork-events", json: FilmArtworkEventRequest.encode(body)) }
+  Task { _ = try? await client.send(.post, "/watch/films/\(percentEncoded(filmId))/artwork-events", json: FilmArtworkEventRequest.encode(body)) }
 }
 
 /// Every film of the catalog once, the hero first, in the rows' order.
@@ -164,8 +171,8 @@ public func filmCatalogFilms(_ catalog: FilmCatalogResponse?) -> [CatalogFilm] {
   return out
 }
 
-/// A film's page in the app (`/watch/<slug>`).
-public func filmAddress(_ slug: String) -> String { filmPageAddress(slug) }
+/// A film's page in the app (`/watch/<id>`).
+public func filmAddress(_ id: String) -> String { filmPageAddress(id) }
 
 /// "2023 · 1 h 38 min · Drama": the year, the length and the first genre.
 public func filmMeta(_ film: CatalogFilm) -> String {
@@ -301,8 +308,8 @@ public struct FilmCard: View, Equatable {
     .onFocusChange { focused in previewing = focused }
     .focusable()
     .onPress {
-      if !portrait() { recordFilmArtwork(client, slug: film.slug, filmId: film.id, backdrops: film.backdrops, event: .click, surface: .landscape) }
-      onOpen(filmAddress(film.slug))
+      if !portrait() { recordFilmArtwork(client, filmId: film.id, backdrops: film.backdrops, event: .click, surface: .landscape) }
+      onOpen(filmAddress(film.id))
     }
     .role(.link)
     .label("\(filmCardTitle(film)), \(filmMeta(film))")
@@ -510,11 +517,13 @@ public func searchFilms(_ client: HTTPClient, _ words: String, language: String,
   var query = filmListingQuery(language: language, languages: languages)
   query["q"] = words
   let response = try await client.send(.get, "/search/films", query: query)
-  return try FilmSearchResponse.decode(try response.json(), "FilmSearchResponse").films
+  let films = try FilmSearchResponse.decode(try response.json(), "FilmSearchResponse").films
+  for film in films { WatchFilms.shared.remember(film.id) }
+  return films
 }
 
-/// A film playing from `seconds` (`/watch/<slug>?t=<seconds>`, a time as YouTube's: the TV's player, the page's Play and Resume).
-public func filmPlayAddress(_ slug: String, from seconds: Double) -> String { "\(filmAddress(slug))?t=\(Int(max(0, seconds)))" }
+/// A film playing from `seconds` (`/watch/<id>?t=<seconds>`, a time as YouTube's: the TV's player, the page's Play and Resume).
+public func filmPlayAddress(_ id: String, from seconds: Double) -> String { "\(filmAddress(id))?t=\(Int(max(0, seconds)))" }
 
 /// A film's page read as the catalog's card of it (the same fields), for the pieces both draw: its art, its title over it.
 public func catalogFilm(_ film: CatalogFilmDetail) -> CatalogFilm {

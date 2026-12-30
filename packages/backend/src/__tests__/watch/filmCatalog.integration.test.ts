@@ -2,12 +2,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PostType, PostVisibility } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { deletePostRecord, insertPostRecord } from '../../db/posts/postRepository';
+import { config } from '../../config';
 import { postFilms } from '../../db/schema/films';
 import { eq } from 'drizzle-orm';
 import {
   filmSubtitle,
+  isPublishedFilmPost,
   publishedFilm,
-  publishedFilmSlugOfPost,
+  publishedFilmIdOfSlug,
   readableCatalogFilmIds,
   readableCatalogFilms,
   toCatalogFilmDetail,
@@ -80,6 +82,23 @@ afterAll(async () => {
 });
 
 describe('a catalog film, stored', () => {
+  it('is read by its id or by its slug, and its page is named by its id', async () => {
+    expect((await publishedFilm(postId))?.film.postId).toBe(postId);
+    expect((await publishedFilm('test-film'))?.film.postId).toBe(postId);
+    expect(await publishedFilm('another-film')).toBeNull();
+    expect(await publishedFilm('0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b')).toBeNull();
+    expect(await publishedFilmIdOfSlug('test-film')).toBe(postId);
+    expect(await publishedFilmIdOfSlug('another-film')).toBeNull();
+    const entry = await publishedFilm(postId);
+    const detail = entry ? toCatalogFilmDetail(entry) : null;
+    expect(detail?.id).toBe(postId);
+    expect(detail?.url).toBe(`${config.web.origin}/watch/${postId}`);
+    expect(detail?.subtitles?.map((track) => track.url)).toEqual([
+      `${config.web.origin}/watch/${postId}/subtitles/en.vtt`,
+      `${config.web.origin}/watch/${postId}/subtitles/zh-Hans.vtt`,
+    ]);
+  });
+
   it('is read by the catalog with its feature, in the reader’s language', async () => {
     const entry = await publishedFilm('test-film');
     expect(entry?.film.postId).toBe(postId);
@@ -88,18 +107,21 @@ describe('a catalog film, stored', () => {
     expect(detail?.video.durationSec).toBe(600);
     expect(detail?.video.hlsUrl).toBeTruthy();
     expect(detail?.video.url).toBe(detail?.video.hlsUrl);
-    expect(detail?.url).toMatch(/\/watch\/test-film$/);
+    expect(detail?.url).toMatch(new RegExp(`/watch/${postId}$`));
   });
 
   it("names its page from its post only once published: a draft's post address names nothing", async () => {
-    expect(await publishedFilmSlugOfPost(postId)).toBe('test-film');
+    expect(await isPublishedFilmPost(postId)).toBe(true);
+    expect(await isPublishedFilmPost('0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b')).toBe(false);
     await getDb()
       .update(postFilms)
       .set({ catalogStatus: 'draft' })
       .where(eq(postFilms.postId, postId));
     try {
-      expect(await publishedFilmSlugOfPost(postId)).toBeNull();
+      expect(await isPublishedFilmPost(postId)).toBe(false);
       expect(await publishedFilm('test-film')).toBeNull();
+      expect(await publishedFilm(postId)).toBeNull();
+      expect(await publishedFilmIdOfSlug('test-film')).toBeNull();
     } finally {
       await getDb()
         .update(postFilms)
@@ -112,8 +134,10 @@ describe('a catalog film, stored', () => {
     const entry = await publishedFilm('test-film');
     expect(entry?.film.subtitles?.map((track) => track.language)).toEqual(['en', 'zh-Hans']);
     expect(entry?.film.subtitles?.[0]).not.toHaveProperty('vtt');
-    expect(await filmSubtitle('test-film', 'ZH-HANS')).toContain('zh-Hans');
-    expect(await filmSubtitle('test-film', 'fr')).toBeNull();
+    expect(await filmSubtitle(postId, 'ZH-HANS')).toContain('zh-Hans');
+    expect(await filmSubtitle(postId, 'fr')).toBeNull();
+    // Its slug is no address of a track: the web route sends it to the id's.
+    expect(await filmSubtitle('test-film', 'en')).toBeNull();
   });
 
   it('is a post to read and act on once published, for the readers its rating allows; a draft is not', async () => {

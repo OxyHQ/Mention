@@ -1704,7 +1704,7 @@ export interface PostImportProvenance {
   sourceUrl: string;
 }
 
-/** A catalog film's post's film: the slug of its one page (`/watch/<slug>`). */
+/** A catalog film's post's film: the slug it is named by (its page is `/watch/<post id>`). */
 export interface HydratedPostFilm {
   slug: string;
 }

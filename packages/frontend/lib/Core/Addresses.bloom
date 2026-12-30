@@ -17,9 +17,9 @@ public func watchAddress(_ postId: String, index: Int? = none) -> String {
   return "/watch/\(percentEncoded(postId))/\(at)"
 }
 
-/// A catalog film's one page (`/watch/<slug>`, its post's `film`): where a film opens from anywhere in the app, never as an uploaded
-/// video's watch page.
-public func filmPageAddress(_ slug: String) -> String { "/watch/\(percentEncoded(slug))" }
+/// A catalog film's one page (`/watch/<id>`, its post's id, which never changes: a film's slug names it for people and is no address, and
+/// an old link carrying it is sent to the id): where a film opens from anywhere in the app, never as an uploaded video's watch page.
+public func filmPageAddress(_ id: String) -> String { "/watch/\(percentEncoded(id))" }
 
 /// A profile's path, `/@<handle>`, without the handle's leading `@`s. A federated handle's own `@` stays literal
 /// (`/@user@host`): it is a legal path character, and `%40` is a second URL for the same page (the backend's

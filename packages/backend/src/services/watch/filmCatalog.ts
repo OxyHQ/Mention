@@ -43,6 +43,7 @@ import type {
 import {
   filmCategories,
   filmRatingAllowed,
+  isFilmSlug,
   FILM_ARTWORK_EVENTS,
   FILM_ARTWORK_SURFACES,
   WATCH_CATALOG_CATEGORIES,
@@ -253,9 +254,9 @@ export async function readableCatalogFilmFacts(
   );
 }
 
-/** The films of the catalog ({@link publishedFilmSql}), by slug or by post id when asked. */
+/** The films of the catalog ({@link publishedFilmSql}), by slug, by id or by post id when asked. */
 async function readPublishedEntries(
-  filter: { slug?: string; postIds?: readonly string[] } = {},
+  filter: { slug?: string; id?: string; postIds?: readonly string[] } = {},
 ): Promise<CatalogEntry[]> {
   const rows = await getDb()
     .select({ film: FILM_COLUMNS, seriesTitle: filmSeries.title })
@@ -266,6 +267,7 @@ async function readPublishedEntries(
       and(
         publishedFilmSql(),
         ...(filter.slug ? [eq(postFilms.slug, filter.slug)] : []),
+        ...(filter.id ? [eq(postFilms.postId, filter.id)] : []),
         ...(filter.postIds ? [inArray(postFilms.postId, [...filter.postIds])] : []),
       ),
     );
@@ -304,9 +306,13 @@ export function publishedCatalog(now = Date.now()): Promise<CatalogEntry[]> {
   return memo.entries;
 }
 
-/** One published film by its slug, read fresh. */
-export async function publishedFilm(slug: string): Promise<CatalogEntry | null> {
-  const [entry] = await readPublishedEntries({ slug });
+/**
+ * One published film by its id (its public address, `/watch/<id>`) or by its slug (the address
+ * links shared before the id carry, and older apps still ask for), read fresh. A slug has a letter
+ * past `f` and an id never does (`isFilmSlug`), so one string names at most one film.
+ */
+export async function publishedFilm(key: string): Promise<CatalogEntry | null> {
+  const [entry] = await readPublishedEntries(isFilmSlug(key) ? { slug: key } : { id: key });
   return entry ?? null;
 }
 
@@ -326,22 +332,36 @@ export async function catalogFilmsForReader(
 }
 
 /**
- * The slug of a PUBLISHED film's page ({@link publishedFilmSql}); null for a draft and for any
- * other post, so nothing names a film before it is published.
+ * The id of the PUBLISHED film at `slug` ({@link publishedFilmSql}): where the address a link was
+ * shared with goes. Null for a draft and for a slug no film has.
  */
-export async function publishedFilmSlugOfPost(postId: string): Promise<string | null> {
+export async function publishedFilmIdOfSlug(slug: string): Promise<string | null> {
   const [row] = await getDb()
-    .select({ slug: postFilms.slug })
+    .select({ id: postFilms.postId })
+    .from(postFilms)
+    .innerJoin(posts, eq(posts.id, postFilms.postId))
+    .where(and(eq(postFilms.slug, slug), publishedFilmSql()))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+/** Whether `postId` is a PUBLISHED catalog film's post: false for a draft and for any other post. */
+export async function isPublishedFilmPost(postId: string): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ id: postFilms.postId })
     .from(postFilms)
     .innerJoin(posts, eq(posts.id, postFilms.postId))
     .where(and(eq(postFilms.postId, postId), publishedFilmSql()))
     .limit(1);
-  return row?.slug ?? null;
+  return row !== undefined;
 }
 
-/** A film's page, `https://mention.org/watch/<slug>`. */
-export function filmPageUrl(slug: string): string {
-  return `${config.web.origin}/watch/${encodeURIComponent(slug)}`;
+/**
+ * A film's page, `https://mention.org/watch/<id>`. Its id is its post's, a UUID that never changes
+ * (the seed writes a film once and updates it in place), unlike its slug, which names it for people.
+ */
+export function filmPageUrl(id: string): string {
+  return `${config.web.origin}/watch/${encodeURIComponent(id)}`;
 }
 
 /** A language tag's base, lowercase: `es` of `es-ES`. */
@@ -488,7 +508,7 @@ export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFi
     ...(cardLandscape ? { cardLandscape } : {}),
     ...(cardPortrait ? { cardPortrait } : {}),
     spokenAudioLanguages: filmAudioLanguages(film),
-    url: filmPageUrl(film.slug),
+    url: filmPageUrl(film.postId),
     ...(noDerivatives ? { noDerivatives: true } : {}),
   };
 }
@@ -512,9 +532,11 @@ export function toCatalogFilmDetail(
     subtitles: (film.subtitles ?? []).map((track) => ({
       language: track.language,
       label: track.label,
-      url: filmSubtitleUrl(film.slug, track.language),
+      url: filmSubtitleUrl(film.postId, track.language),
       credit: track.credit,
-      creditUrl: track.creditUrl,
+      // A translation Mention made credits its own page, stored with the address it had under its slug.
+      creditUrl:
+        track.creditUrl === filmPageUrl(film.slug) ? filmPageUrl(film.postId) : track.creditUrl,
       license: { name: track.licenseName, url: track.licenseUrl },
       ...(track.translated ? { translated: true } : {}),
     })),
@@ -552,12 +574,12 @@ export function filmIntro(
 }
 
 /** Where Mention serves a film's subtitle track: on the web origin, so the player reads it as its own. */
-export function filmSubtitleUrl(slug: string, language: string): string {
-  return `${config.web.origin}/watch/${encodeURIComponent(slug)}/subtitles/${encodeURIComponent(language)}.vtt`;
+export function filmSubtitleUrl(id: string, language: string): string {
+  return `${filmPageUrl(id)}/subtitles/${encodeURIComponent(language)}.vtt`;
 }
 
 /** A published film's subtitle track in `language` (its BCP 47 tag, any case), or null. */
-export async function filmSubtitle(slug: string, language: string): Promise<string | null> {
+export async function filmSubtitle(id: string, language: string): Promise<string | null> {
   const wanted = language.toLowerCase();
   const [row] = await getDb()
     .select({
@@ -567,7 +589,7 @@ export async function filmSubtitle(slug: string, language: string): Promise<stri
     })
     .from(postFilms)
     .innerJoin(posts, eq(posts.id, postFilms.postId))
-    .where(and(publishedFilmSql(), eq(postFilms.slug, slug)))
+    .where(and(publishedFilmSql(), eq(postFilms.postId, id)))
     .limit(1);
   return row?.vtt ?? null;
 }
@@ -682,12 +704,12 @@ function utcDay(now: Date): string {
 }
 
 /**
- * Counts one artwork event of a published film: its backdrop variant, where it was shown, and
- * whether the card was opened or the film played. False when no published film has that slug or
- * its pool has no such variant (nothing is counted).
+ * Counts one artwork event of a published film (named by its id or its slug): its backdrop variant,
+ * where it was shown, and whether the card was opened or the film played. False when no published
+ * film has that id or slug or its pool has no such variant (nothing is counted).
  */
 export async function recordFilmArtworkEvent(
-  slug: string,
+  key: string,
   event: FilmArtworkEventRequest,
   now = new Date(),
 ): Promise<boolean> {
@@ -695,7 +717,7 @@ export async function recordFilmArtworkEvent(
     .select({ postId: postFilms.postId, backdropPool: postFilms.backdropPool })
     .from(postFilms)
     .innerJoin(posts, eq(posts.id, postFilms.postId))
-    .where(and(eq(postFilms.slug, slug), publishedFilmSql()))
+    .where(and(eq(isFilmSlug(key) ? postFilms.slug : postFilms.postId, key), publishedFilmSql()))
     .limit(1);
   if (!film?.backdropPool?.some((variant) => variant.key === event.artwork)) return false;
   await getDb()

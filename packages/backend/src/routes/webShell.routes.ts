@@ -89,6 +89,7 @@ import {
   videoPagePath,
 } from '../services/webshell/videoPage';
 import {
+  isFilmId,
   isFilmSlug,
   WATCH_TAB_SLUGS,
   type WatchCatalogCategory,
@@ -101,12 +102,12 @@ import { isCatalogPost } from '../services/watch/catalogPost';
 import {
   buildCatalog,
   filmAllowedIn,
-  filmPageUrl,
   filmSubtitle,
   languageBase,
   publishedCatalog,
-  publishedFilmSlugOfPost,
+  isPublishedFilmPost,
   publishedFilm,
+  publishedFilmIdOfSlug,
   toCatalogFilm,
   toCatalogFilmDetail,
 } from '../services/watch/filmCatalog';
@@ -1432,7 +1433,7 @@ router.get(
     const segments = req.path.split('/').filter(Boolean);
     if (segments.length === 3 && segments[1] === 'posts') {
       try {
-        const address = await resolvePostAddress(res, segments[2]);
+        const address = await resolvePostAddress(req, res, segments[2]);
         if (address.kind === 'film') return;
         if (address.kind === 'missing') {
           await servePostNotFound(req, res);
@@ -1763,20 +1764,53 @@ async function postActivityPubObject(id: string): Promise<string | null> {
 type PostAddress = { kind: 'missing' } | { kind: 'film' } | { kind: 'post'; post: PostRecord };
 
 /**
+ * A film's page as a path on the host asked (`/watch/<id>`, then `rest`: `/share.jpg`), the
+ * request's query kept: where a permanent redirect to a film's page goes.
+ */
+function filmPagePath(id: string, req: Request, rest = ''): string {
+  const query = req.originalUrl.indexOf('?');
+  return `/watch/${encodeURIComponent(id)}${rest}${query >= 0 ? req.originalUrl.slice(query) : ''}`;
+}
+
+/**
+ * A catalog film's address under its slug (`/watch/<slug>`, `/share.jpg`, `/subtitles/<lang>.vtt`),
+ * the only one a link shared before film ids carries: answered once, permanently, with the same
+ * address under the film's id, the query kept. False when no published film has that slug (the
+ * address is then answered as any `/watch/<id>` naming nothing: a 404).
+ */
+async function redirectFilmSlug(req: Request, res: Response, slug: string): Promise<boolean> {
+  const id = await publishedFilmIdOfSlug(slug);
+  if (!id) return false;
+  // What follows the slug in the address, as written (`/share.jpg`), goes on after the id.
+  const path = req.originalUrl.split('?')[0];
+  res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+  res.redirect(301, filmPagePath(id, req, path.slice(`/watch/${slug}`.length)));
+  return true;
+}
+
+/**
  * A post named by its id in a page's address (`/p/<id>`, `/watch/<id>`, `/clips/<id>`,
  * `/@<handle>/posts/<id>`), read through the record cache every post page shares. A PUBLISHED
- * catalog film's one page is its film page (`/watch/<slug>`), so its post's address sends there
- * permanently, answered here (`film`); a film not published (a draft), like no post at all, is not
- * there and names nothing (`missing`). Any other post is the address's own (`post`).
+ * catalog film's one page is its film page (`/watch/<id>`, its post's id), so any other address
+ * of its post sends there permanently, answered here (`film`); a film not published (a draft), like
+ * no post at all, is not there and names nothing (`missing`), and neither is a film at its own
+ * page that the page did not show (`filmPageAnswered`: its stream is not ready, so redirecting
+ * would only loop). Any other post is the address's own (`post`).
  */
-async function resolvePostAddress(res: Response, id: string): Promise<PostAddress> {
+async function resolvePostAddress(
+  req: Request,
+  res: Response,
+  id: string,
+  options: { filmPageAnswered?: boolean } = {},
+): Promise<PostAddress> {
   const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
   if (!post) return { kind: 'missing' };
   if (!isCatalogPost(post)) return { kind: 'post', post };
-  const slug = await publishedFilmSlugOfPost(post.id);
-  if (!slug) return { kind: 'missing' };
+  if (options.filmPageAnswered || !(await isPublishedFilmPost(post.id))) {
+    return { kind: 'missing' };
+  }
   res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
-  res.redirect(301, filmPageUrl(slug));
+  res.redirect(301, filmPagePath(post.id, req));
   return { kind: 'film' };
 }
 
@@ -1823,7 +1857,7 @@ router.get(
       // Through the record cache `/feed/item/:id` shares, which every write that
       // changes a post's visibility, status, authorship or text invalidates — so
       // the decisions below still read the current row.
-      const address = await resolvePostAddress(res, id);
+      const address = await resolvePostAddress(req, res, id);
       if (address.kind === 'film') return;
       if (address.kind === 'missing') {
         await servePostNotFound(req, res);
@@ -2049,13 +2083,13 @@ async function resolveVideoPost(id: string, req: Request): Promise<VideoResoluti
 
 const GATED_VIDEO = 'This video is marked sensitive. Open it on Mention to view it.';
 
-// A catalog film's subtitle track (`/watch/<slug>/subtitles/<lang>.vtt`): WebVTT served on the web
+// A catalog film's subtitle track (`/watch/<id>/subtitles/<lang>.vtt`): WebVTT served on the web
 // origin, so the player's caption track is same-origin. The text is the source's own (its credit and
-// license are on the film's page beside the player).
+// license are on the film's page beside the player). Under the film's slug it is sent to its id.
 router.get(
   namedRoutePattern(
     /^\/watch\/([a-z0-9-]+)\/subtitles\/([A-Za-z0-9-]{2,16})\.vtt$/,
-    '/watch/:slug/subtitles/:lang.vtt',
+    '/watch/:id/subtitles/:lang.vtt',
   ),
   webShellRateLimiter,
   async (req: Request, res: Response, next) => {
@@ -2064,11 +2098,10 @@ router.get(
       return;
     }
     try {
-      const vtt = isFilmSlug(req.params[0])
-        ? await filmSubtitle(req.params[0], req.params[1])
-        : null;
       res.setHeader('X-Robots-Tag', 'noindex');
       res.setHeader('Access-Control-Allow-Origin', '*');
+      if (isFilmSlug(req.params[0]) && (await redirectFilmSlug(req, res, req.params[0]))) return;
+      const vtt = isFilmId(req.params[0]) ? await filmSubtitle(req.params[0], req.params[1]) : null;
       if (!vtt) {
         res.setHeader('Cache-Control', 'no-store');
         res.status(404).type('text/plain').send('Not found');
@@ -2088,7 +2121,7 @@ router.get(
 );
 
 /**
- * A catalog film's page (`/watch/<slug>`, `services/webshell/filmPage.ts`): indexed with its
+ * A catalog film's page (`/watch/<id>`, `services/webshell/filmPage.ts`): indexed with its
  * `Movie` and `VideoObject` where the reader's country may show it, `noindex` where it may not.
  * A film shown worldwide is the same page everywhere and caches as any entity page; a film with
  * a country list is the reader's own page (`private`), never kept by the edge for another country.
@@ -2099,15 +2132,19 @@ function filmFrame(detail: Parameters<typeof filmContent>[0]): FirstFrame {
   return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
 }
 
-async function serveFilmPage(req: Request, res: Response, slug: string): Promise<boolean> {
+async function serveFilmPage(req: Request, res: Response, key: string): Promise<boolean> {
   try {
-    const entry = await publishedFilm(slug);
+    // A slug is the address links shared before ids carry: sent permanently to the film's id.
+    if (isFilmSlug(key)) return await redirectFilmSlug(req, res, key);
+    // Every other address is a post's id, a film's or a video's: only the film's has a page here.
+    if (!isFilmId(key)) return false;
+    const entry = await publishedFilm(key);
     // A film whose title logo is drawn in several languages is the reader's language's page
     // (`Accept-Language`): its logo, the logo's alt and its synopsis. Every other film is one page.
     const localized = (entry?.film.titleLogos?.length ?? 0) > 1;
     const language = localized ? requestLanguageCandidates(req).accepted[0] : undefined;
     const detail = entry ? toCatalogFilmDetail(entry, language) : null;
-    // No film there: the address is answered as any `/watch/<id>` naming no video.
+    // No film there: the address is answered as any `/watch/<id>` naming no film.
     if (!entry || !detail) return false;
     if (localized) {
       res.vary('Accept-Language');
@@ -2313,14 +2350,14 @@ function filmShareImageAnswer(
   const { artworkUrl, logoUrl } = image.source;
   return {
     kind: 'drawn',
-    key: `film:${film.slug}:${artworkUrl}:${logoUrl ?? ''}`,
+    key: `film:${film.id}:${artworkUrl}:${logoUrl ?? ''}`,
     source: image.source,
     cache,
   };
 }
 
-/** The catalog film a post is, or reposts: its slug, else null. */
-async function filmSlugBehindPost(id: string): Promise<string | null> {
+/** The published catalog film a post is, or reposts: its id, else null. */
+async function filmIdBehindPost(id: string): Promise<string | null> {
   const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
   if (!post) return null;
   const originalId = post.boostOf ? String(post.boostOf) : undefined;
@@ -2328,7 +2365,7 @@ async function filmSlugBehindPost(id: string): Promise<string | null> {
     ? await getOrLoadPostRecord(originalId, () => loadPostRecord(originalId))
     : null;
   const film = isCatalogPost(post) ? post : original && isCatalogPost(original) ? original : null;
-  return film ? publishedFilmSlugOfPost(String(film.id)) : null;
+  return film && (await isPublishedFilmPost(String(film.id))) ? String(film.id) : null;
 }
 
 async function shareImageSource(
@@ -2336,14 +2373,14 @@ async function shareImageSource(
   id: string,
   req: Request,
 ): Promise<ShareImageAnswer | null> {
-  if (kind === 'watch' && isFilmSlug(id)) {
+  if (kind === 'watch' && isFilmId(id)) {
     const entry = await publishedFilm(id);
     if (entry) return filmShareImageAnswer(entry, req);
   }
   // A catalog film's post, or a repost of it: the film's own share image, under its license's rule.
-  const filmSlug = await filmSlugBehindPost(id);
-  if (filmSlug) {
-    const entry = await publishedFilm(filmSlug);
+  const filmId = await filmIdBehindPost(id);
+  if (filmId) {
+    const entry = await publishedFilm(filmId);
     return entry ? filmShareImageAnswer(entry, req) : null;
   }
   // A post's video: shown exactly when its pages may show it.
@@ -2357,11 +2394,11 @@ async function shareImageSource(
   };
 }
 
-// Share images: `/watch/<slug>/share.jpg` (a catalog title), `/watch/<id>/share.jpg` and
-// `/clips/<id>/share.jpg` (a post's video), the 1200x630 `og:image` of their pages, drawn from the
-// artwork (`services/webshell/shareImage.ts`). A title whose license allows no derivatives is never
-// drawn: its address sends to its original artwork, the file as published (a link shared before
-// its page named that file follows). Nothing that may not be shown is drawn: 404.
+// Share images: `/watch/<id>/share.jpg` (a catalog title by its id, or a post's wide video) and
+// `/clips/<id>/share.jpg` (a post's tall video), the 1200x630 `og:image` of their pages, drawn from
+// the artwork (`services/webshell/shareImage.ts`). A title whose license allows no derivatives is never
+// drawn: its address sends to its original artwork, the file as published. A catalog title's old
+// address, under its slug, is sent to its id first. Nothing that may not be shown is drawn: 404.
 router.get(
   namedRoutePattern(/^\/(watch|clips)\/([^/]+)\/share\.jpg$/, '/:kind/:id/share.jpg'),
   webShellRateLimiter,
@@ -2372,7 +2409,11 @@ router.get(
     }
     res.setHeader('X-Robots-Tag', 'noindex');
     try {
-      const found = await shareImageSource(req.params[0] as 'watch' | 'clips', req.params[1], req);
+      const [kind, id] = [req.params[0] as 'watch' | 'clips', req.params[1]];
+      if (kind === 'watch' && isFilmSlug(id) && (await redirectFilmSlug(req, res, id))) {
+        return;
+      }
+      const found = await shareImageSource(kind, id, req);
       if (!found) {
         res.setHeader('Cache-Control', 'no-store');
         res.status(404).type('text/plain').send('Not found');
@@ -2405,8 +2446,29 @@ router.get(
   },
 );
 
-// Watch and Clips: `/watch/<id>` and `/clips/<id>` play a post's video in the
-// app. A video's canonical page is `/clips/<id>` when it is tall and
+// Any other address under a catalog film's slug (`/watch/<slug>/<anything>`) goes to the same one
+// under its id, the query kept, as the share image and the subtitles do (their routes are above).
+router.get(
+  namedRoutePattern(/^\/watch\/([a-z0-9-]+)\/(.+)$/, '/watch/:slug/*rest'),
+  webShellRateLimiter,
+  async (req: Request, res: Response, next) => {
+    const slug = req.params[0];
+    if (!isApexHost(req) || !isFilmSlug(slug)) {
+      next();
+      return;
+    }
+    try {
+      if (await redirectFilmSlug(req, res, slug)) return;
+      next();
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// Watch and Clips: `/watch/<id>` and `/clips/<id>` play a post's video in the app, and `/watch/<id>`
+// is a catalog film's page when `<id>` is a film's (its slug is sent to it). A video's canonical
+// page is `/clips/<id>` when it is tall and
 // `/watch/<id>` otherwise (`canonicalVideoKind`); indexed, either page names it
 // as its canonical. Not indexed, a page is `noindex` and names no canonical:
 // never both `noindex` and a canonical elsewhere, two signals that disagree.
@@ -2422,12 +2484,14 @@ for (const kind of ['watch', 'clips'] as const) {
       warmShell(req);
       const id = req.params[0];
       const path = videoPagePath(kind, id);
-      // A catalog film's page: its address is its slug, never shaped like a post id.
-      if (kind === 'watch' && isFilmSlug(id) && (await serveFilmPage(req, res, id))) return;
+      // A catalog film's page: its address is its id (its post's), or its slug, sent to its id.
+      if (kind === 'watch' && (await serveFilmPage(req, res, id))) return;
       try {
-        // A published catalog film's post plays at its film page only (`/watch/<slug>`), as its
-        // post's page sends there: a link naming its post id (a share of a repost of it) follows.
-        const address = await resolvePostAddress(res, id);
+        // A published catalog film's post plays at its film page only (`/watch/<id>`): a link naming
+        // it at `/clips/<id>` (a share of a repost of it) follows. Its own page is answered above.
+        const address = await resolvePostAddress(req, res, id, {
+          filmPageAnswered: kind === 'watch',
+        });
         if (address.kind === 'film') return;
         if (address.kind === 'missing') {
           await servePostNotFound(req, res, 'Video not found');

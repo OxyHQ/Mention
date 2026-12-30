@@ -229,7 +229,7 @@ public struct TVFilmShelf: View {
     } else if !films.isEmpty {
       TVShelfRow(title: title) {
         for film in films {
-          TVFilmTile(film: film, onFocus: onFocus, onPress: { onPlace(filmAddress(film.slug)) }).id(film.slug)
+          TVFilmTile(film: film, onFocus: onFocus, onPress: { onPlace(filmAddress(film.id)) }).id(film.slug)
         }
       }
     }

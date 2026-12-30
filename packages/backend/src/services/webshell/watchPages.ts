@@ -19,7 +19,7 @@ import { breadcrumbList, escapeHtml, homeCrumb, type OgData } from './webShellRe
 
 /** One title or video a Watch page lists. */
 export interface WatchListEntry {
-  /** Its page (`/watch/<slug>`, `/watch/<id>`, `/clips/<id>`), absolute. */
+  /** Its page (`/watch/<id>`, `/clips/<id>`), absolute. */
   url: string;
   name: string;
   image?: string;
@@ -70,7 +70,7 @@ export const WATCH_PAGE_LIST_LIMIT = 30;
 
 const brand = (): string => config.deployment?.branding.name ?? 'Mention';
 
-/** A tab's page, absolute: `/watch` for All, `/watch/<slug>` for the others. */
+/** A tab's page, absolute: `/watch` for All, `/watch/<tab>` for the others. */
 export function watchTabUrl(tab: WatchTab): string {
   return `${config.web.origin}/watch${tab === 'all' ? '' : `/${WATCH_TAB_SLUGS[tab]}`}`;
 }
