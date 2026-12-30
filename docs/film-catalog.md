@@ -132,7 +132,9 @@ cache keeps one country's answer for another. A title that was worldwide first i
 while: its page and subtitles made before the change stay in Cloudflare's cache for up to about an
 hour (`s-maxage=300`, `stale-while-revalidate=3600`) and its share image for up to a week
 (`s-maxage=604800`), so a title that must never show elsewhere is written with its list from the
-start, or its `/watch/<id>` addresses are purged from the zone when the list is added.
+start, or its `/watch/<id>` addresses are purged from the zone when the list is added. The sitemaps
+are the same: a build made while it was worldwide (every 6 hours, `oxy-mention-sitemaps`) keeps naming it
+until the next one.
 
 **What it does not cover: the files themselves.** A film's files (the feature's HLS ladder, its
 preview, its artwork) are public files of `@mention` on Oxy's CDN (`cloud.oxy.so`, a Cloudflare Worker

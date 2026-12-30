@@ -1052,13 +1052,13 @@ function say(line: string): void {
 }
 
 /**
- * Refused in a plan as in a run: a country that is not one would show the film to nobody, and a country
- * list is not written while the film's files could still be played from any country
- * (`publishableCountries`, docs/film-catalog.md "Geo-blocking").
+ * A film's countries as a run that writes `rights` takes them: refused when a code is not a country (it
+ * would show the film to nobody) or while the film's files could still be played from any country
+ * (`publishableCountries`, docs/film-catalog.md "Geo-blocking"). A run that does not write `rights` never
+ * reads them.
  */
-function assertFilmAvailability(film: CatalogFilmDefinition): void {
-  const countries = publishableCountries(film);
-  if (countries) say(`${film.slug}: shown only in ${countries.join(', ')}`);
+function filmCountries(film: CatalogFilmDefinition, scope: FilmFieldScope): string[] | null {
+  return inScope(scope, 'rights') ? publishableCountries(film) : null;
 }
 
 /**
@@ -1084,7 +1084,7 @@ async function planFilm(
       }
     : {};
   const wanted = {
-    ...definedFilmFields(film, { creating: false }),
+    ...definedFilmFields(film, { creating: false, scope }),
     ...artFields(film, files),
     ...(subtitles ? { subtitles } : {}),
     ...audio,
@@ -1298,6 +1298,9 @@ async function main(): Promise<void> {
     }),
   );
   if (!films.length) throw new Error(`no film with slug ${args.slug}`);
+  // Before anything is written: an error in one film's countries must not stop a run that has already
+  // changed the films before it.
+  for (const film of films) filmCountries(film, scope);
   if ((withFiles || flagLogos || flagPool) && (!args.slug || films.length !== 1)) {
     throw new Error('existing file ids and artwork name one film: pass --slug as well');
   }
@@ -1345,7 +1348,8 @@ async function main(): Promise<void> {
       }
       // Refused in a plan as in a run, before anything is downloaded or encoded.
       assertFilmAudioTracks(film);
-      assertFilmAvailability(film);
+      const countries = filmCountries(film, scope);
+      if (countries) say(`${film.slug}: shown only in ${countries.join(', ')}`);
       if (!stored) {
         if (scope) {
           // A new film needs every field: --only changes films already written.

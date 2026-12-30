@@ -127,6 +127,21 @@ describe('a title’s country list as it is written', () => {
     ).toThrow(FilmAvailabilityError);
   });
 
+  it('is read only by a run that writes the rights group', () => {
+    const film = { ...CATALOG_FILMS[0]!, allowedCountries: ['UK'] };
+    const intro = new Set(['intro' as const]);
+    // An intro-only run neither validates nor writes the countries, so it cannot be stopped by them.
+    expect(definedFilmFields(film, { creating: false, scope: intro })).not.toHaveProperty(
+      'allowedCountries',
+    );
+    expect(() =>
+      definedFilmFields(film, { creating: false, scope: new Set(['rights' as const]) }),
+    ).toThrow(FilmAvailabilityError);
+    expect(() => definedFilmFields(film, { creating: false, scope: null })).toThrow(
+      FilmAvailabilityError,
+    );
+  });
+
   it('holds for every film of the catalog as it is defined', () => {
     for (const film of CATALOG_FILMS) {
       expect(() => definedCountries(film), film.slug).not.toThrow();
