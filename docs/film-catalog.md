@@ -172,6 +172,10 @@ included**: the same fail-closed rule as Mention's own surfaces. What the seed d
 - **Oxy failing stops the run (fail closed).** Any refusal, rate limit that does not clear or a file left
   unmarked ends the run **before** the film's block is written, so a film is never limited in Mention while its
   files are open, or the other way round, and nothing is half-written: the run is idempotent and is run again.
+  The seed reads what Oxy holds for each file before it changes any, and when a file fails, or the film's block
+  cannot be written after the files, it puts every file back as it was (a list it held, or none), so no file
+  stays limited under a block that says worldwide, which no later run would look for. (A process killed in the
+  middle cannot put them back: check the film's files with Oxy's `GET …/countries` before running it again.)
 - **A film that stops being limited has its files released first** (`DELETE`), then its block says
   worldwide. An authority's order on the same bytes stays (Oxy's legal-order flow is separate). If the
   release fails, the block still says it is limited and the run is repeated.

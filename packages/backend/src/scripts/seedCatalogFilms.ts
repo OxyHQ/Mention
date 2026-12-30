@@ -93,6 +93,7 @@ import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
 import {
   applyFileCountries,
   type FileCountriesAction,
+  type FileCountriesRestore,
   fileCountriesAction,
   filmFileIds,
 } from './lib/filmFileCountries';
@@ -609,17 +610,39 @@ async function limitFiles(
   operatorId: string | undefined,
   fileIds: readonly string[],
   action: FileCountriesAction,
-): Promise<void> {
-  if (action.kind === 'none') return;
+): Promise<FileCountriesRestore> {
+  if (action.kind === 'none') return async () => undefined;
   const assets = getServiceOxyClient().assets.actingFor({
     accountId,
     ...(operatorId ? { requesterAccountId: operatorId } : {}),
   });
-  await applyFileCountries(assets, accountId, fileIds, action, { run: whenAllowed });
+  const restore = await applyFileCountries(assets, accountId, fileIds, action, {
+    run: whenAllowed,
+  });
   logger.info(`[${SCRIPT_NAME}] files ${action.kind === 'restrict' ? 'limited' : 'released'}`, {
     files: fileIds.length,
     ...(action.kind === 'restrict' ? { countries: action.countries } : {}),
   });
+  return restore;
+}
+
+/**
+ * Runs the write that follows a change of the film's files; when it fails the files are put back as
+ * they were (the block, unwritten, still says what they said), so no run is left to find files limited
+ * under a block that is not.
+ */
+async function writtenOrRestored<T>(
+  restore: FileCountriesRestore,
+  write: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    await restore().catch((restoreError) =>
+      logger.error(`[${SCRIPT_NAME}] could not put the files back`, restoreError),
+    );
+    throw error;
+  }
 }
 
 /** One of a film's files in @mention's Oxy Files, as its post's media states it. */
@@ -733,21 +756,6 @@ async function writeFilmPost(
   files: FilmFiles,
   operatorId?: string,
 ): Promise<string> {
-  // The film is not written (so not shown) until its files are limited to its countries.
-  await limitFiles(
-    accountId,
-    operatorId,
-    filmFileIds({
-      videoFileId: files.video.id,
-      posterFileId: files.poster?.id,
-      backdropFileId: files.backdrop?.id,
-      trailerFileId: files.trailer?.id,
-      titleLogoFileId: files.logo?.id,
-      cardLandscapeFileId: files.cardLandscape?.id,
-      cardPortraitFileId: files.cardPortrait?.id,
-    }),
-    fileCountriesAction(null, publishableCountries(film)),
-  );
   const image = (file: FilmFile | undefined, alt: string): MediaItem[] =>
     file
       ? [
@@ -783,40 +791,57 @@ async function writeFilmPost(
   ];
   const english = film.synopsis.find((text) => text.language === 'en')?.text ?? '';
   const subtitles = await buildSubtitles(film);
-  return getDb().transaction(async (tx) => {
-    const post = await insertPostRecord(
-      {
-        oxyUserId: accountId,
-        authorship: [{ oxyUserId: accountId, role: 'owner', status: 'accepted' }],
-        type: PostType.FILM,
-        visibility: PostVisibility.CATALOG,
-        status: 'published',
-        language: 'en',
-        replyPermission: ['nobody'],
-        quotesDisabled: true,
-        content: {
-          variants: [{ tag: 'en', source: 'author', text: `${film.title}\n\n${english}` }],
-          media,
-        },
-      },
-      tx,
-    );
-    await tx.insert(postFilms).values({
-      postId: post.id,
-      slug: film.slug,
+  // The film is not written (so not shown) until its files are limited to its countries.
+  const restore = await limitFiles(
+    accountId,
+    operatorId,
+    filmFileIds({
       videoFileId: files.video.id,
-      posterFileId: files.poster?.id ?? null,
-      backdropFileId: files.backdrop?.id ?? null,
-      trailerFileId: files.trailer?.id ?? null,
-      titleLogoFileId: files.logo?.id ?? null,
-      cardLandscapeFileId: files.cardLandscape?.id ?? null,
-      cardPortraitFileId: files.cardPortrait?.id ?? null,
-      subtitles,
-      audioTracks: storedAudioTracks(film),
-      ...definedFilmFields(film, { creating: true }),
-    });
-    return post.id;
-  });
+      posterFileId: files.poster?.id,
+      backdropFileId: files.backdrop?.id,
+      trailerFileId: files.trailer?.id,
+      titleLogoFileId: files.logo?.id,
+      cardLandscapeFileId: files.cardLandscape?.id,
+      cardPortraitFileId: files.cardPortrait?.id,
+    }),
+    fileCountriesAction(null, publishableCountries(film)),
+  );
+  return writtenOrRestored(restore, () =>
+    getDb().transaction(async (tx) => {
+      const post = await insertPostRecord(
+        {
+          oxyUserId: accountId,
+          authorship: [{ oxyUserId: accountId, role: 'owner', status: 'accepted' }],
+          type: PostType.FILM,
+          visibility: PostVisibility.CATALOG,
+          status: 'published',
+          language: 'en',
+          replyPermission: ['nobody'],
+          quotesDisabled: true,
+          content: {
+            variants: [{ tag: 'en', source: 'author', text: `${film.title}\n\n${english}` }],
+            media,
+          },
+        },
+        tx,
+      );
+      await tx.insert(postFilms).values({
+        postId: post.id,
+        slug: film.slug,
+        videoFileId: files.video.id,
+        posterFileId: files.poster?.id ?? null,
+        backdropFileId: files.backdrop?.id ?? null,
+        trailerFileId: files.trailer?.id ?? null,
+        titleLogoFileId: files.logo?.id ?? null,
+        cardLandscapeFileId: files.cardLandscape?.id ?? null,
+        cardPortraitFileId: files.cardPortrait?.id ?? null,
+        subtitles,
+        audioTracks: storedAudioTracks(film),
+        ...definedFilmFields(film, { creating: true }),
+      });
+      return post.id;
+    }),
+  );
 }
 
 /** Downloads a film, cuts its artwork, stores the files in @mention's Oxy Files and writes its post. */
@@ -1440,7 +1465,7 @@ async function main(): Promise<void> {
             ? stored.allowedCountries
             : null,
       );
-      if (action.kind !== 'none' && !operatorId) {
+      if (action.kind !== 'none' && !operatorId && (stored || !scope)) {
         throw new Error(
           `${film.slug}: its files are limited to its countries on the operator's request (ADR 0066): pass --operator-oxy-user-id`,
         );
@@ -1475,13 +1500,13 @@ async function main(): Promise<void> {
           const art = await resolveArt(accountId, film, null, { apply, operatorId, artwork });
           const artPlan = await planFilm(art.film, written, new Set(['art']), art.artwork, files);
           // The artwork added to the film is limited like the rest before the post lists it.
-          await limitFiles(
+          const restore = await limitFiles(
             accountId,
             operatorId,
             await filmFilesAfter(written, artPlan),
             fileCountriesAction(null, written.allowedCountries),
           );
-          await applyPlan(artPlan);
+          await writtenOrRestored(restore, () => applyPlan(artPlan));
         }
         const media = await refreshMedia(postId);
         logger.info(`[${SCRIPT_NAME}] done`, {
@@ -1512,15 +1537,16 @@ async function main(): Promise<void> {
       }
       // Its files first, then its block: a film is never written limited (or worldwide) while its files
       // say otherwise, and a failure of Oxy stops the run before the block changes (a rerun marks again).
+      let restore: FileCountriesRestore = async () => undefined;
       if (action.kind !== 'none') {
         const fileIds = await filmFilesAfter(stored, plan);
         for (const line of fileLines(action, fileIds.length)) say(`  ${line}`);
         if (apply) {
-          await limitFiles(accountId, operatorId, fileIds, action);
+          restore = await limitFiles(accountId, operatorId, fileIds, action);
           tally.files += 1;
         }
       }
-      if (apply) await applyPlan(plan);
+      if (apply) await writtenOrRestored(restore, () => applyPlan(plan));
       if (!inScope(scope, 'media')) continue;
       if (!apply) {
         say("  media: Oxy's facts of its files are read on apply, written only where they changed");

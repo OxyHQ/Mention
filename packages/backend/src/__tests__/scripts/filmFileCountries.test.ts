@@ -12,11 +12,22 @@ import {
 
 const ACCOUNT = 'mention-account';
 
-/** Oxy as the seed sees it: what it was asked, and a file's `applied` as a script says it becomes true. */
-function fakeOxy(options: { appliedAfterReads?: Record<string, number>; failOn?: string } = {}) {
+/**
+ * Oxy as the seed sees it: what it was asked, the list each file holds, and a file's `applied` as a script says
+ * it becomes true (after that many reads following the file's PUT).
+ */
+function fakeOxy(
+  options: {
+    appliedAfterReads?: Record<string, number>;
+    failOn?: string;
+    failClear?: string;
+    start?: Record<string, string[]>;
+  } = {},
+) {
   const calls: string[] = [];
   const reads = new Map<string, number>();
-  const limits = new Map<string, string[] | null>();
+  const limits = new Map<string, string[] | null>(Object.entries(options.start ?? {}));
+  const written = new Set<string>();
   const answer = (id: string, applied: boolean): FileCountries => ({
     id,
     allowedCountries: limits.get(id) ?? null,
@@ -26,13 +37,18 @@ function fakeOxy(options: { appliedAfterReads?: Record<string, number>; failOn?:
     async setUserMediaCountries(account, id, countries) {
       expect(account).toBe(ACCOUNT);
       calls.push(`PUT ${id} ${countries.join(',')}`);
-      if (options.failOn === id) throw new Error('Oxy answered 500');
+      if (options.failOn === id && !written.has(`${id}:restore`)) {
+        written.add(`${id}:restore`);
+        throw new Error('Oxy answered 500');
+      }
       limits.set(id, [...countries]);
+      written.add(id);
       return answer(id, (options.appliedAfterReads?.[id] ?? 0) === 0);
     },
     async userMediaCountries(account, id) {
       expect(account).toBe(ACCOUNT);
       calls.push(`GET ${id}`);
+      if (!written.has(id)) return answer(id, true);
       const count = (reads.get(id) ?? 0) + 1;
       reads.set(id, count);
       return answer(id, count >= (options.appliedAfterReads?.[id] ?? 0));
@@ -40,6 +56,7 @@ function fakeOxy(options: { appliedAfterReads?: Record<string, number>; failOn?:
     async clearUserMediaCountries(account, id) {
       expect(account).toBe(ACCOUNT);
       calls.push(`DELETE ${id}`);
+      if (options.failClear === id) throw new Error('Oxy answered 500');
       limits.set(id, null);
       return answer(id, true);
     },
@@ -84,37 +101,59 @@ describe("a film's files", () => {
 });
 
 describe('limiting a film’s files to its countries', () => {
-  it('limits every file, each to the whole list', async () => {
+  it('reads what each file holds, then limits every file to the whole list', async () => {
     const oxy = fakeOxy();
     await restrictFilmFiles(oxy.client, ACCOUNT, ['video', 'poster'], ['CA', 'US'], noWait);
-    expect(oxy.calls).toEqual(['PUT video CA,US', 'PUT poster CA,US']);
+    expect(oxy.calls).toEqual(['GET video', 'GET poster', 'PUT video CA,US', 'PUT poster CA,US']);
   });
 
   it('waits until Oxy has marked every object of a file whose ladder is still being made', async () => {
     const oxy = fakeOxy({ appliedAfterReads: { video: 3 } });
     await restrictFilmFiles(oxy.client, ACCOUNT, ['video', 'poster'], ['US'], noWait);
-    expect(oxy.calls).toEqual([
-      'PUT video US',
-      'PUT poster US',
-      'GET video',
-      'GET video',
-      'GET video',
-    ]);
+    expect(oxy.calls.filter((call) => call === 'GET video')).toHaveLength(1 + 3);
   });
 
-  it('stops, writing nothing, when Oxy does not finish in time (fail closed)', async () => {
+  it('stops, writing nothing and putting the files back, when Oxy does not finish in time (fail closed)', async () => {
     const oxy = fakeOxy({ appliedAfterReads: { video: 1_000_000 } });
     await expect(
       restrictFilmFiles(oxy.client, ACCOUNT, ['video'], ['US'], { ...noWait, timeoutMs: 20 }),
     ).rejects.toThrow(FilmFileCountriesError);
+    expect(oxy.limits.get('video')).toBeNull();
   });
 
-  it('stops at the first file Oxy refuses, and marks none after it', async () => {
+  it('stops at the first file Oxy refuses, marks none after it and lifts the ones it marked', async () => {
     const oxy = fakeOxy({ failOn: 'poster' });
     await expect(
       restrictFilmFiles(oxy.client, ACCOUNT, ['video', 'poster', 'backdrop'], ['US'], noWait),
     ).rejects.toThrow('Oxy answered 500');
-    expect(oxy.calls).toEqual(['PUT video US', 'PUT poster US']);
+    expect(oxy.calls).not.toContain('PUT backdrop US');
+    // The feature was marked before the poster failed: a film left worldwide must not keep a limited feature.
+    expect(oxy.limits.get('video')).toBeNull();
+    expect(oxy.limits.get('poster')).toBeNull();
+  });
+
+  it('puts a file back to the list it held, not to none, when the change fails', async () => {
+    const oxy = fakeOxy({ failOn: 'poster', start: { video: ['US'], poster: ['US'] } });
+    await expect(
+      restrictFilmFiles(oxy.client, ACCOUNT, ['video', 'poster'], ['CA', 'US'], noWait),
+    ).rejects.toThrow('Oxy answered 500');
+    expect(oxy.limits.get('video')).toEqual(['US']);
+    expect(oxy.limits.get('poster')).toEqual(['US']);
+  });
+
+  it('hands back the way to undo it, for a film block that cannot be written afterwards', async () => {
+    const oxy = fakeOxy({ start: { video: ['US'] } });
+    const restore = await restrictFilmFiles(
+      oxy.client,
+      ACCOUNT,
+      ['video', 'poster'],
+      ['CA'],
+      noWait,
+    );
+    expect(oxy.limits.get('video')).toEqual(['CA']);
+    await restore();
+    expect(oxy.limits.get('video')).toEqual(['US']);
+    expect(oxy.limits.get('poster')).toBeNull();
   });
 
   it('refuses an empty list: hiding a file from everyone is not a country limit', async () => {
@@ -135,15 +174,32 @@ describe('limiting a film’s files to its countries', () => {
         return call();
       },
     });
-    expect(wrapped).toBe(2);
+    expect(wrapped).toBe(4);
   });
 });
 
 describe('lifting a film’s limit', () => {
   it('clears each file, and leaves what an authority ordered to Oxy', async () => {
-    const oxy = fakeOxy();
+    const oxy = fakeOxy({ start: { video: ['US'], poster: ['US'] } });
     await releaseFilmFiles(oxy.client, ACCOUNT, ['video', 'poster']);
-    expect(oxy.calls).toEqual(['DELETE video', 'DELETE poster']);
+    expect(oxy.calls.filter((call) => call.startsWith('DELETE'))).toEqual([
+      'DELETE video',
+      'DELETE poster',
+    ]);
+    expect(oxy.limits.get('video')).toBeNull();
+  });
+
+  it('puts the limits back when a file cannot be released, and can be undone', async () => {
+    const failing = fakeOxy({ failClear: 'poster', start: { video: ['US'], poster: ['US'] } });
+    await expect(releaseFilmFiles(failing.client, ACCOUNT, ['video', 'poster'])).rejects.toThrow(
+      'Oxy answered 500',
+    );
+    expect(failing.limits.get('video')).toEqual(['US']);
+
+    const oxy = fakeOxy({ start: { video: ['US'] } });
+    const restore = await releaseFilmFiles(oxy.client, ACCOUNT, ['video']);
+    await restore();
+    expect(oxy.limits.get('video')).toEqual(['US']);
   });
 });
 
@@ -169,38 +225,38 @@ describe("what a run does to a film's files", () => {
       expect(fileCountriesAction(before, null)).toEqual({ kind: 'none' });
     }
     const oxy = fakeOxy();
-    const touched = await applyFileCountries(
+    const restore = await applyFileCountries(
       oxy.client,
       ACCOUNT,
       ['video', 'poster'],
       fileCountriesAction(null, null),
       noWait,
     );
-    expect(touched).toBe(false);
+    await restore();
     expect(oxy.calls).toEqual([]);
   });
 
-  it('carries out the limit and the release', async () => {
+  it('carries out the limit and the release, each undoable', async () => {
     const oxy = fakeOxy();
-    expect(
-      await applyFileCountries(
-        oxy.client,
-        ACCOUNT,
-        ['video'],
-        fileCountriesAction(null, ['US']),
-        noWait,
-      ),
-    ).toBe(true);
+    const undoLimit = await applyFileCountries(
+      oxy.client,
+      ACCOUNT,
+      ['video'],
+      fileCountriesAction(null, ['US']),
+      noWait,
+    );
     expect(oxy.limits.get('video')).toEqual(['US']);
-    expect(
-      await applyFileCountries(
-        oxy.client,
-        ACCOUNT,
-        ['video'],
-        fileCountriesAction(['US'], null),
-        noWait,
-      ),
-    ).toBe(true);
+    const undoRelease = await applyFileCountries(
+      oxy.client,
+      ACCOUNT,
+      ['video'],
+      fileCountriesAction(['US'], null),
+      noWait,
+    );
+    expect(oxy.limits.get('video')).toBeNull();
+    await undoRelease();
+    expect(oxy.limits.get('video')).toEqual(['US']);
+    await undoLimit();
     expect(oxy.limits.get('video')).toBeNull();
   });
 });
