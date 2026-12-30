@@ -116,8 +116,11 @@ import {
   watchPageLanguage,
   watchTabContent,
 } from '../services/webshell/watchPages';
+import { filmArtworkMayBeAltered } from '../services/watch/filmLicense';
 import {
-  filmShareArtwork,
+  filmOriginalArtwork,
+  filmShareImage,
+  originalImageType,
   renderShareImage,
   type ShareImageSource,
 } from '../services/webshell/shareImage';
@@ -2113,6 +2116,13 @@ async function serveFilmPage(req: Request, res: Response, slug: string): Promise
     const country = readerCountry(req.headers['cf-ipcountry']);
     const allowed = filmAllowedIn(entry.film.allowedCountries, country);
     const worldwide = entry.film.allowedCountries === null;
+    // A film whose license allows no derivatives shares its original artwork, at its own type.
+    const artworkMayBeAltered = filmArtworkMayBeAltered(entry.film);
+    const original = artworkMayBeAltered ? undefined : filmOriginalArtwork(detail);
+    const originalArtworkType =
+      allowed && original && !detail.sensitiveContent
+        ? await originalImageType(original.url)
+        : undefined;
     // The counts a signed-out reader is shown: the page is the same for everyone it is cached for.
     const engagement = allowed
       ? await filmEngagement(entry.post, {
@@ -2126,6 +2136,8 @@ async function serveFilmPage(req: Request, res: Response, slug: string): Promise
         allowed,
         uploadDate: entry.post.createdAt?.toISOString(),
         engagement,
+        artworkMayBeAltered,
+        ...(originalArtworkType ? { originalArtworkType } : {}),
       }),
       200,
       undefined,
@@ -2275,33 +2287,70 @@ const SHARE_IMAGE_PUBLIC_CACHE = 'public, max-age=86400, s-maxage=604800';
 /** A title shown only in some countries: the reader's own, never kept by the edge for another country. */
 const SHARE_IMAGE_PRIVATE_CACHE = 'private, max-age=3600';
 
-/** What a share image is drawn from, and how it may be cached; null when there is none to show. */
+/**
+ * What a share image is drawn from (`drawn`), or the original artwork it sends to (`original`: a
+ * title whose license allows no derivatives), and how the answer may be cached; null when there is
+ * none to show.
+ */
+type ShareImageAnswer =
+  | { kind: 'drawn'; key: string; source: ShareImageSource; cache: string }
+  | { kind: 'original'; url: string; cache: string };
+
+/** A catalog title's share image (`filmShareImage`); null when it may not be shown here. */
+function filmShareImageAnswer(
+  entry: NonNullable<Awaited<ReturnType<typeof publishedFilm>>>,
+  req: Request,
+): ShareImageAnswer | null {
+  const film = toCatalogFilm(entry);
+  // An adults-only title's artwork is never shown where anyone may see it.
+  if (film.sensitiveContent) return null;
+  const countries = entry.film.allowedCountries;
+  if (!filmAllowedIn(countries, readerCountry(req.headers['cf-ipcountry']))) return null;
+  const cache = countries === null ? SHARE_IMAGE_PUBLIC_CACHE : SHARE_IMAGE_PRIVATE_CACHE;
+  const image = filmShareImage(film, filmArtworkMayBeAltered(entry.film));
+  if (!image) return null;
+  if (image.kind === 'original') return { kind: 'original', url: image.artwork.url, cache };
+  const { artworkUrl, logoUrl } = image.source;
+  return {
+    kind: 'drawn',
+    key: `film:${film.slug}:${artworkUrl}:${logoUrl ?? ''}`,
+    source: image.source,
+    cache,
+  };
+}
+
+/** The catalog film a post is, or reposts: its slug, else null. */
+async function filmSlugBehindPost(id: string): Promise<string | null> {
+  const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
+  if (!post) return null;
+  const originalId = post.boostOf ? String(post.boostOf) : undefined;
+  const original = originalId
+    ? await getOrLoadPostRecord(originalId, () => loadPostRecord(originalId))
+    : null;
+  const film = isCatalogPost(post) ? post : original && isCatalogPost(original) ? original : null;
+  return film ? publishedFilmSlugOfPost(String(film.id)) : null;
+}
+
 async function shareImageSource(
   kind: 'watch' | 'clips',
   id: string,
   req: Request,
-): Promise<{ key: string; source: ShareImageSource; cache: string } | null> {
+): Promise<ShareImageAnswer | null> {
   if (kind === 'watch' && isFilmSlug(id)) {
     const entry = await publishedFilm(id);
-    if (entry) {
-      const film = toCatalogFilm(entry);
-      const artworkUrl = filmShareArtwork(film);
-      // An adults-only title's artwork is never drawn where anyone may see it.
-      if (film.sensitiveContent || !artworkUrl) return null;
-      const countries = entry.film.allowedCountries;
-      if (!filmAllowedIn(countries, readerCountry(req.headers['cf-ipcountry']))) return null;
-      const logoUrl = film.titleLogo?.url;
-      return {
-        key: `film:${film.slug}:${artworkUrl}:${logoUrl ?? ''}`,
-        source: { artworkUrl, ...(logoUrl ? { logoUrl } : {}) },
-        cache: countries === null ? SHARE_IMAGE_PUBLIC_CACHE : SHARE_IMAGE_PRIVATE_CACHE,
-      };
-    }
+    if (entry) return filmShareImageAnswer(entry, req);
+  }
+  // A catalog film's post, or a repost of it: the film's own share image, under its license's rule.
+  const filmSlug = await filmSlugBehindPost(id);
+  if (filmSlug) {
+    const entry = await publishedFilm(filmSlug);
+    return entry ? filmShareImageAnswer(entry, req) : null;
   }
   // A post's video: shown exactly when its pages may show it.
   const video = await resolveVideoPost(id, req);
   if (video.status !== 'ok' || !video.facts) return null;
   return {
+    kind: 'drawn',
     key: `post:${video.facts.postId}:${video.facts.poster}`,
     source: { artworkUrl: video.facts.poster },
     cache: video.territorial ? SHARE_IMAGE_PRIVATE_CACHE : SHARE_IMAGE_PUBLIC_CACHE,
@@ -2310,7 +2359,9 @@ async function shareImageSource(
 
 // Share images: `/watch/<slug>/share.jpg` (a catalog title), `/watch/<id>/share.jpg` and
 // `/clips/<id>/share.jpg` (a post's video), the 1200x630 `og:image` of their pages, drawn from the
-// artwork (`services/webshell/shareImage.ts`). Nothing that may not be shown is drawn: 404.
+// artwork (`services/webshell/shareImage.ts`). A title whose license allows no derivatives is never
+// drawn: its address sends to its original artwork, the file as published (a link shared before
+// its page named that file follows). Nothing that may not be shown is drawn: 404.
 router.get(
   namedRoutePattern(/^\/(watch|clips)\/([^/]+)\/share\.jpg$/, '/:kind/:id/share.jpg'),
   webShellRateLimiter,
@@ -2325,6 +2376,11 @@ router.get(
       if (!found) {
         res.setHeader('Cache-Control', 'no-store');
         res.status(404).type('text/plain').send('Not found');
+        return;
+      }
+      if (found.kind === 'original') {
+        res.setHeader('Cache-Control', found.cache);
+        res.redirect(302, found.url);
         return;
       }
       const image = await renderShareImage(found.key, found.source);

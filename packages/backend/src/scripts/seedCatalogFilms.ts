@@ -67,7 +67,11 @@ import {
   iso6392,
   storedAudioTracks,
 } from '../services/watch/filmAudio';
-import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
+import {
+  FILM_LICENSES,
+  filmArtworkMayBeAltered,
+  mayPublishFilm,
+} from '../services/watch/filmLicense';
 import { srtToVtt, subtitleToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
 import apollo13HomeSafeNasa from '../services/watch/subtitles/apollo13HomeSafeNasa.json';
 import kdeDocumentaryKde from '../services/watch/subtitles/kdeDocumentaryKde.json';
@@ -455,10 +459,36 @@ export function cropFilter(ratio: number, centerX = 0.5): string {
 /** Frames scaled to the catalog's width, never above the film's own. */
 const scaleTo = (width: number) => `scale=min(${width}\\,iw):-2`;
 
-/** The film's artwork and preview, cut from its file into `dir`. A film with no `trailer` gets no preview. */
+/** The type of a frame {@link cutArtwork} wrote, by its extension. */
+const imageMime = (path: string): string => (path.endsWith('.png') ? 'image/png' : 'image/jpeg');
+
+/** Whether the seed may crop and scale a film's frames into its artwork (`filmArtworkMayBeAltered`). */
+export function framesMayBeCut(film: Pick<CatalogFilmDefinition, 'licenseId'>): boolean {
+  const license = FILM_LICENSES[film.licenseId];
+  return filmArtworkMayBeAltered({
+    licenseId: film.licenseId,
+    licenseName: license.name,
+    licenseUrl: license.url,
+    allowsDerivatives: license.allowsDerivatives,
+  });
+}
+
+/**
+ * The film's artwork and preview, cut from its file into `dir`. A film with no `trailer` gets no
+ * preview. A film whose license allows no derivatives gets its frames whole, at the film's own size
+ * and losslessly (PNG): never cropped to a card's shape or scaled (its poster too is a whole frame,
+ * at its own `at`; no `centerX` is read), and never a preview cut from it.
+ */
 async function cutArtwork(source: string, dir: string, film: CatalogFilmDefinition) {
-  const backdrop = join(dir, `${film.slug}-backdrop.jpg`);
-  const poster = join(dir, `${film.slug}-poster.jpg`);
+  const whole = !framesMayBeCut(film);
+  const ext = whole ? 'png' : 'jpg';
+  const backdrop = join(dir, `${film.slug}-backdrop.${ext}`);
+  const poster = join(dir, `${film.slug}-poster.${ext}`);
+  if (whole && film.trailer) {
+    throw new Error(
+      `${film.slug}: its license allows no derivatives, so no preview is cut from it`,
+    );
+  }
   const trailer = film.trailer ? join(dir, `${film.slug}-preview.mp4`) : undefined;
   const frame = (at: number, filter: string, out: string) =>
     run('ffmpeg', [
@@ -471,10 +501,7 @@ async function cutArtwork(source: string, dir: string, film: CatalogFilmDefiniti
       source,
       '-frames:v',
       '1',
-      '-vf',
-      filter,
-      '-q:v',
-      '3',
+      ...(whole ? [] : ['-vf', filter, '-q:v', '3']),
       '-strict',
       'unofficial',
       '-y',
@@ -767,9 +794,12 @@ async function createFilm(
         ...facts,
         mime,
       },
-      poster: { id: await store(accountId, art.poster, 'image/jpeg', operatorId), ...posterFacts },
+      poster: {
+        id: await store(accountId, art.poster, imageMime(art.poster), operatorId),
+        ...posterFacts,
+      },
       backdrop: {
-        id: await store(accountId, art.backdrop, 'image/jpeg', operatorId),
+        id: await store(accountId, art.backdrop, imageMime(art.backdrop), operatorId),
         ...backdropFacts,
       },
       ...(art.trailer

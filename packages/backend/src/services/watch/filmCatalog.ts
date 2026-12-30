@@ -57,6 +57,7 @@ import { ageBandOf } from '../../utils/ageBand';
 import { oxyCdnUrlClient } from '../../utils/oxyCdnUrlClient';
 import { resolveMediaItems, resolveMediaRef } from '../../utils/mediaResolver';
 import { readerCountry } from '../../utils/readerCountry';
+import { filmArtworkMayBeAltered } from './filmLicense';
 
 /** The ISO 639-2 tag of a film with no dialogue: every reader understands it. */
 export const NO_DIALOGUE = 'zxx';
@@ -377,7 +378,7 @@ function filmVideo(post: PostRecord, fileId: string | null): FilmVideo | undefin
  */
 function filmTitleLogos({ film, post }: CatalogEntry): (FilmTitleLogo & { fileId: string })[] {
   const logos = (film.titleLogos ?? []).flatMap((logo) => {
-    if (logo.source === 'adapted' && !film.allowsDerivatives) return [];
+    if (logo.source === 'adapted' && !filmArtworkMayBeAltered(film)) return [];
     const image = filmImage(post, logo.fileId);
     if (!image) return [];
     const { fileId, language, title, alt, source } = logo;

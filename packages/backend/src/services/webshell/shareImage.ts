@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { CatalogFilm } from '@mention/shared-types';
+import type { CatalogFilm, FilmImage } from '@mention/shared-types';
 import { safeFetch } from '@oxy.so/core/server';
 import { config } from '../../config';
 import { logger } from '../../utils/logger';
@@ -11,7 +11,8 @@ import { contentTypeFamily, MEDIA_IMAGE_TYPE_PREFIX } from '../media/mediaCache/
 
 /**
  * The share image ("OG image") of a Mention Watch title or a post's video: a 1200x630 JPEG drawn
- * from its artwork, served at `/watch/<slug>/share.jpg`, `/watch/<id>/share.jpg` and
+ * from its artwork (a title whose license allows no derivatives shares its original artwork
+ * instead, untouched: {@link filmShareImage}), served at `/watch/<slug>/share.jpg`, `/watch/<id>/share.jpg` and
  * `/clips/<id>/share.jpg` and named by the page's `og:image`.
  *
  * Drawn by the ffmpeg the runtime image already ships: the artwork, cover-scaled, blurred and
@@ -58,6 +59,96 @@ export function filmShareArtwork(
   film: Pick<CatalogFilm, 'cardLandscape' | 'backdrop' | 'poster'>,
 ): string | undefined {
   return (film.cardLandscape ?? film.backdrop ?? film.poster)?.url;
+}
+
+/**
+ * The artwork a title whose imagery may not be altered (a NoDerivatives license,
+ * `filmArtworkMayBeAltered`) shares, AS PUBLISHED: its backdrop (a whole frame of the film or the
+ * producers' own still, nothing added), else its poster. Never its card art, which may be a design.
+ * Its file at its own size (`url`, never a rendition), so no share image is drawn for it.
+ */
+export function filmOriginalArtwork(
+  film: Pick<CatalogFilm, 'backdrop' | 'poster'>,
+): FilmImage | undefined {
+  return film.backdrop ?? film.poster;
+}
+
+/**
+ * The `og:image` fields of a title shared with its original artwork: the file itself, at its own
+ * address, size and type (known only once its host has said it, {@link originalImageType}).
+ */
+export function originalArtworkOg(
+  artwork: FilmImage,
+  type?: string,
+): { image: string; imageWidth?: number; imageHeight?: number; imageType?: string } {
+  return {
+    image: artwork.url,
+    ...(artwork.width && artwork.height
+      ? { imageWidth: artwork.width, imageHeight: artwork.height }
+      : {}),
+    ...(type ? { imageType: type } : {}),
+  };
+}
+
+/** What `/watch/<slug>/share.jpg` answers for a title: the drawn image, or its original artwork. */
+export type FilmShareImage =
+  { kind: 'drawn'; source: ShareImageSource } | { kind: 'original'; artwork: FilmImage } | null;
+
+/**
+ * A title's share image: drawn from its artwork and title logo where its license lets Mention alter
+ * its imagery, else its original artwork as published (sent to the file itself, never redrawn,
+ * resized, cropped or letterboxed). Null: nothing to show.
+ */
+export function filmShareImage(
+  film: Pick<CatalogFilm, 'cardLandscape' | 'backdrop' | 'poster' | 'titleLogo'>,
+  artworkMayBeAltered: boolean,
+): FilmShareImage {
+  if (!artworkMayBeAltered) {
+    const artwork = filmOriginalArtwork(film);
+    return artwork ? { kind: 'original', artwork } : null;
+  }
+  const artworkUrl = filmShareArtwork(film);
+  if (!artworkUrl) return null;
+  const logoUrl = film.titleLogo?.url;
+  return { kind: 'drawn', source: { artworkUrl, ...(logoUrl ? { logoUrl } : {}) } };
+}
+
+/** The image types an original artwork is stated as (`og:image:type`); any other is left unsaid. */
+const ORIGINAL_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+/** Original artworks whose type is remembered: a file's address names one file, its type never changes. */
+const MAX_REMEMBERED_TYPES = 512;
+const ORIGINAL_TYPE_TIMEOUT_MS = 3_000;
+const originalTypes = new Map<string, string | null>();
+
+/**
+ * The content type an original artwork's host serves it with (a `HEAD`, through the SSRF-guarded
+ * fetcher, redirects followed), remembered per address; undefined when it cannot be told, and
+ * the page then states no `og:image:type` rather than a wrong one.
+ */
+export async function originalImageType(url: string): Promise<string | undefined> {
+  const known = originalTypes.get(url);
+  if (known !== undefined) return known ?? undefined;
+  let type: string | null = null;
+  try {
+    const options = mediaFetchOptions(AbortSignal.timeout(ORIGINAL_TYPE_TIMEOUT_MS));
+    const { response } = await safeFetch(url, {
+      ...options,
+      method: 'HEAD',
+      headers: { ...options.headers, Accept: IMAGE_ACCEPT },
+    });
+    response.destroy();
+    const family = contentTypeFamily(response.headers);
+    if (response.statusCode === 200 && ORIGINAL_IMAGE_TYPES.has(family)) type = family;
+  } catch (error) {
+    logger.warn('[ShareImage] Original artwork type unknown', {
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+    // Not remembered: the next page asks again.
+    return undefined;
+  }
+  if (originalTypes.size >= MAX_REMEMBERED_TYPES) originalTypes.clear();
+  originalTypes.set(url, type);
+  return type ?? undefined;
 }
 
 /** Renders the process runs at once. */
