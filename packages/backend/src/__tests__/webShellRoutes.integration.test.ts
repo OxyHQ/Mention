@@ -2068,6 +2068,60 @@ describe('webShell routes (integration)', () => {
       expect(res.text).not.toContain(slug);
     });
 
+    describe('shown in some countries only', () => {
+      beforeEach(async () => {
+        await getDb()
+          .update(postFilms)
+          .set({ allowedCountries: ['US', 'CA'] })
+          .where(eq(postFilms.postId, filmId));
+      });
+
+      const inCountry = (path: string, country?: string) => {
+        const call = get(path);
+        return country ? call.set('CF-IPCountry', country) : call;
+      };
+
+      it('serves its subtitles only where it is shown, never from a cache another country shares, and names nothing elsewhere', async () => {
+        for (const country of ['US', 'ca']) {
+          const res = await inCountry(`/watch/${filmId}/subtitles/en.vtt`, country);
+          expect(res.status, country).toBe(200);
+          expect(res.text).toContain('Hello');
+          expect(res.headers['cache-control']).toBe('private, no-store');
+        }
+        // Another country, an unknown one (no header, `XX`, Tor's `T1`): the answer of a film with no such track.
+        for (const country of ['ES', 'XX', 'T1', undefined]) {
+          const res = await inCountry(`/watch/${filmId}/subtitles/en.vtt`, country);
+          expect(res.status, String(country)).toBe(404);
+          expect(res.text, String(country)).not.toContain('Hello');
+          expect(res.headers['cache-control'], String(country)).toBe('no-store');
+        }
+      });
+
+      it('is a page of its own to each reader, indexed only where it is shown, naming no film elsewhere', async () => {
+        const shown = await inCountry(`/watch/${filmId}`, 'US');
+        expect(shown.status).toBe(200);
+        expect(shown.text).toContain('content="index,follow"');
+        expect(shown.headers['cache-control']).toBe('private, no-store');
+        for (const country of ['ES', 'XX', undefined]) {
+          const hidden = await inCountry(`/watch/${filmId}`, country);
+          expect(hidden.text, String(country)).toContain('content="noindex,follow"');
+          expect(hidden.text, String(country)).not.toContain('A film named by its id.');
+          expect(hidden.text, String(country)).not.toContain('VideoObject');
+          expect(hidden.headers['cache-control'], String(country)).toBe('private, no-store');
+        }
+      });
+    });
+
+    it('treats an empty list of countries as worldwide', async () => {
+      await getDb()
+        .update(postFilms)
+        .set({ allowedCountries: [] })
+        .where(eq(postFilms.postId, filmId));
+      const res = await get(`/watch/${filmId}/subtitles/en.vtt`);
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).not.toBe('private, no-store');
+    });
+
     it('names no page for a draft, at its id or its slug', async () => {
       await getDb()
         .update(postFilms)

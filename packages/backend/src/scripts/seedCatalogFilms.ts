@@ -85,6 +85,7 @@ import x59Nasa from '../services/watch/subtitles/x59Nasa.json';
 import laJovenTierraEn from '../services/watch/subtitles/la-joven-tierra.en.json';
 import valkaamaValkaama from '../services/watch/subtitles/valkaamaValkaama.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
+import { publishableCountries } from '../services/watch/filmAvailability';
 import { createLargeUploadOxyClient } from '../runtime/oxyClient';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
@@ -1051,6 +1052,16 @@ function say(line: string): void {
 }
 
 /**
+ * A film's countries as a run that writes `rights` takes them: refused when a code is not a country (it
+ * would show the film to nobody) or while the film's files could still be played from any country
+ * (`publishableCountries`, docs/film-catalog.md "Geo-blocking"). A run that does not write `rights` never
+ * reads them.
+ */
+function filmCountries(film: CatalogFilmDefinition, scope: FilmFieldScope): string[] | null {
+  return inScope(scope, 'rights') ? publishableCountries(film) : null;
+}
+
+/**
  * Compares a film's definition (and the files and artwork named for it) with what is stored, in the
  * field groups of `scope`: only a group in scope is read, so subtitles are fetched only for
  * `subtitles`, and the post is read only for `art`.
@@ -1073,7 +1084,7 @@ async function planFilm(
       }
     : {};
   const wanted = {
-    ...definedFilmFields(film, { creating: false }),
+    ...definedFilmFields(film, { creating: false, scope }),
     ...artFields(film, files),
     ...(subtitles ? { subtitles } : {}),
     ...audio,
@@ -1287,6 +1298,9 @@ async function main(): Promise<void> {
     }),
   );
   if (!films.length) throw new Error(`no film with slug ${args.slug}`);
+  // Before anything is written: an error in one film's countries must not stop a run that has already
+  // changed the films before it.
+  for (const film of films) filmCountries(film, scope);
   if ((withFiles || flagLogos || flagPool) && (!args.slug || films.length !== 1)) {
     throw new Error('existing file ids and artwork name one film: pass --slug as well');
   }
@@ -1334,6 +1348,8 @@ async function main(): Promise<void> {
       }
       // Refused in a plan as in a run, before anything is downloaded or encoded.
       assertFilmAudioTracks(film);
+      const countries = filmCountries(film, scope);
+      if (countries) say(`${film.slug}: shown only in ${countries.join(', ')}`);
       if (!stored) {
         if (scope) {
           // A new film needs every field: --only changes films already written.

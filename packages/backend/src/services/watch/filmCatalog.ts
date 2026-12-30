@@ -7,9 +7,10 @@
  * through the same resolver every post's media goes through (`resolveMediaItems`). Watch
  * serves only finished HLS streams for catalog video.
  *
- * Geo-blocking: a film with `allowed_countries` null is shown worldwide; otherwise only where
- * the reader's country (Cloudflare's `CF-IPCountry`, `readerCountry`) is one of them. A reader
- * whose country is unknown (no header, `XX`, Tor) is shown the worldwide films only.
+ * Geo-blocking (`filmAvailability.ts`): a film with no `allowed_countries` (null or empty) is shown
+ * worldwide; otherwise only where the reader's country (Cloudflare's `CF-IPCountry`, `readerCountry`)
+ * is one of them. A reader whose country is unknown (no proof, `XX`, Tor) is shown the worldwide
+ * films only.
  *
  * Age: a signed-in minor (their Oxy age band, oxy ADR 0067) is shown only the titles rated for
  * their age (`filmRatingAllowed`); an unrated title never. Everyone else sees every title, an
@@ -58,6 +59,7 @@ import { ageBandOf } from '../../utils/ageBand';
 import { oxyCdnUrlClient } from '../../utils/oxyCdnUrlClient';
 import { resolveMediaItems, resolveMediaRef } from '../../utils/mediaResolver';
 import { readerCountry } from '../../utils/readerCountry';
+import { filmAllowedIn, isCountryLimited } from './filmAvailability';
 import { filmArtworkMayBeAltered } from './filmLicense';
 
 /** The ISO 639-2 tag of a film with no dialogue: every reader understands it. */
@@ -145,16 +147,6 @@ export function filmShownTo(
 /** Whether browse and search list a title for a reader: shown to them, in a language they understand. */
 export function filmListedFor(film: PostFilmRow, reader: CatalogReader): boolean {
   return filmShownTo(film, reader) && filmAudioShownTo(film, reader.audioLanguages);
-}
-
-/** Whether a film may be shown to a reader in `country` (null: unknown, worldwide films only). */
-export function filmAllowedIn(
-  allowedCountries: readonly string[] | null,
-  country: string | null,
-): boolean {
-  if (allowedCountries === null) return true;
-  if (!country) return false;
-  return allowedCountries.includes(country.toUpperCase());
 }
 
 /** A published film: its block published, on a published `film` post of visibility `catalog`. */
@@ -578,11 +570,28 @@ export function filmSubtitleUrl(id: string, language: string): string {
   return `${filmPageUrl(id)}/subtitles/${encodeURIComponent(language)}.vtt`;
 }
 
-/** A published film's subtitle track in `language` (its BCP 47 tag, any case), or null. */
-export async function filmSubtitle(id: string, language: string): Promise<string | null> {
+/** A film's subtitle track as a reader is given it: its WebVTT and whether the film is shown in some countries only. */
+export interface FilmSubtitleTrack {
+  vtt: string;
+  /** The answer is this reader's own: no cache shared with another country may keep it. */
+  countryLimited: boolean;
+}
+
+/**
+ * A published film's subtitle track in `language` (its BCP 47 tag, any case) for a reader in
+ * `country` (a proven one, `readerCountry`; null: unknown), or null: no such film or track, and a
+ * film the reader's country may not be shown answers exactly as one with no such track, so the
+ * address names nothing. The text is the film's dialogue, so it is held to the film's countries.
+ */
+export async function filmSubtitle(
+  id: string,
+  language: string,
+  country: string | null,
+): Promise<FilmSubtitleTrack | null> {
   const wanted = language.toLowerCase();
   const [row] = await getDb()
     .select({
+      allowedCountries: postFilms.allowedCountries,
       vtt: sql<
         string | null
       >`(select track ->> 'vtt' from jsonb_array_elements(${postFilms.subtitles}) as track where lower(track ->> 'language') = ${wanted} limit 1)`,
@@ -591,7 +600,8 @@ export async function filmSubtitle(id: string, language: string): Promise<string
     .innerJoin(posts, eq(posts.id, postFilms.postId))
     .where(and(publishedFilmSql(), eq(postFilms.postId, id)))
     .limit(1);
-  return row?.vtt ?? null;
+  if (!row?.vtt || !filmAllowedIn(row.allowedCountries, country)) return null;
+  return { vtt: row.vtt, countryLimited: isCountryLimited(row.allowedCountries) };
 }
 
 /** The hero first, then by year (newest first), then by title. */

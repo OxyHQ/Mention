@@ -93,6 +93,14 @@ export function bloomEdgeIdentity(
   originCountryKey?: string,
 ): RequestHandler {
   const crawlerHeader = crawlerSignalHeader.toLowerCase();
+  if (!originCountryKey) {
+    // Without the zones' proof no API request names a country, so a title shown in some countries only is
+    // shown to no one (and a `geo_restrict` directive restricts no one): loud, because the release that makes
+    // the key only warns when the Cloudflare token cannot write the zones' rules (docs/AWS_DEPLOYMENT.md).
+    logger.warn(
+      '[bloomEdgeIdentity] ORIGIN_COUNTRY_KEY is not set: the reader’s country is unknown on every API request',
+    );
+  }
   return (req: Request, _res: Response, next: NextFunction) => {
     const presented = single(req.headers[BLOOM_EDGE_KEY_HEADER]);
     const carries = IDENTITY_HEADERS.some((name) => req.headers[name] !== undefined);

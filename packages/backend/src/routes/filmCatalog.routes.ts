@@ -30,7 +30,6 @@ import {
   artworkEventOf,
   buildCatalog,
   catalogReader,
-  filmAllowedIn,
   publishedCatalog,
   publishedFilm,
   recordFilmArtworkEvent,
@@ -39,6 +38,7 @@ import {
   type CatalogReader,
 } from '../services/watch/filmCatalog';
 import { filmRatingAllowed } from '@mention/shared-types/film';
+import { filmAllowedIn } from '../services/watch/filmAvailability';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { filmEngagement } from '../services/watch/filmEngagement';
 import { hydrationOptionsFor } from '../utils/hydrationOptions';

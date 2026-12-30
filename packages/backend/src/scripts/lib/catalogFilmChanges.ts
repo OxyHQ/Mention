@@ -7,6 +7,7 @@
 
 import type { postFilms, StoredFilmTitleLogo } from '../../db/schema/films';
 import type { CatalogFilmDefinition } from '../../services/watch/catalogFilms';
+import { normalizeAllowedCountries } from '../../services/watch/filmAvailability';
 import { FILM_LICENSES } from '../../services/watch/filmLicense';
 
 type FilmInsert = typeof postFilms.$inferInsert;
@@ -104,7 +105,7 @@ export function parseOnlyArg(value: string | undefined): FilmFieldScope {
  */
 export function definedFilmFields(
   film: CatalogFilmDefinition,
-  { creating }: { creating: boolean },
+  { creating, scope = null }: { creating: boolean; scope?: FilmFieldScope },
 ) {
   const license = FILM_LICENSES[film.licenseId];
   const status = film.catalogStatus ?? (creating ? ('published' as const) : undefined);
@@ -138,7 +139,11 @@ export function definedFilmFields(
     rightsLicensor: film.rights.licensor,
     rightsLicense: license.name,
     rightsNotes: film.rights.notes,
-    allowedCountries: film.allowedCountries,
+    // Upper-cased, checked and sorted; none or an empty list is null (worldwide). Throws on a code that is not a
+    // country, so only for a run that writes the `rights` group: a run limited to other groups never reads it.
+    ...(inScope(scope, 'rights')
+      ? { allowedCountries: normalizeAllowedCountries(film.allowedCountries) }
+      : {}),
     ...(creating ? { federate: false } : {}),
     ...(status ? { catalogStatus: status } : {}),
     featuredRank: film.featuredRank,
