@@ -195,7 +195,7 @@ export async function readableCatalogFilmIds(
 
 /**
  * {@link readableCatalogFilmIds} with each film's slug, by post id: what a post of a film is called
- * by in the app (`HydratedPostSummary.film`), so it opens at its one page, `/watch/<slug>`.
+ * by in the app (`HydratedPostSummary.film`), so it opens at its one page, `/watch/<id>`.
  */
 export async function readableCatalogFilms(
   postIds: readonly string[],

@@ -948,7 +948,7 @@ describe('a film’s page', () => {
     ).toBeUndefined();
     // The same film where its license allows derivatives: the drawn share image.
     expect(mapFilmPageOg(nd, { allowed: true, artworkMayBeAltered: true })).toMatchObject({
-      image: 'https://mention.org/watch/pendatang/share.jpg',
+      image: 'https://mention.org/watch/01a26ed0-7a94-7156-87de-bf5746534894/share.jpg',
       imageWidth: 1200,
       imageHeight: 630,
       imageType: 'image/jpeg',

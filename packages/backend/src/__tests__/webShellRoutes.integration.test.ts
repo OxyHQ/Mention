@@ -67,6 +67,12 @@ const { authorVisibilityStore } = vi.hoisted(() => ({
 
 // The suite has no Redis; the author-visibility cache gets a memory store so a
 // warm page is observable. Every other cache keeps its Redis-less behaviour.
+// A film whose license allows no derivatives names its original artwork's type, which its host states: not asked here.
+vi.mock('../services/webshell/shareImage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/webshell/shareImage')>()),
+  originalImageType: async () => 'image/png',
+}));
+
 vi.mock('../utils/cache', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../utils/cache')>();
   const { createMemoryCache } = await import('./helpers/memoryCache');
@@ -1921,6 +1927,7 @@ describe('webShell routes (integration)', () => {
 
   describe("a catalog film's pages", () => {
     const FILM_VIDEO = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5b';
+    const FILM_STILL = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5c';
     const slug = `id-film-${ABSENT_POST_ID.slice(-4)}`;
     let filmId = '';
     const host = new URL(config.web.origin).hostname;
@@ -1947,6 +1954,7 @@ describe('webShell routes (integration)', () => {
               height: 1080,
               durationSec: 600,
             },
+            { id: FILM_STILL, type: 'image', width: 1672, height: 941 },
           ],
         },
       });
@@ -1954,6 +1962,7 @@ describe('webShell routes (integration)', () => {
         .insert(postFilms)
         .values({
           postId: filmId,
+          backdropFileId: FILM_STILL,
           slug,
           kind: 'short',
           title: 'An id film',
@@ -1969,6 +1978,7 @@ describe('webShell routes (integration)', () => {
           rightsLicensor: 'Licensor',
           rightsLicense: 'CC BY 4.0',
           catalogStatus: 'published',
+          allowsDerivatives: true,
           subtitles: [
             {
               language: 'en',
@@ -2027,6 +2037,28 @@ describe('webShell routes (integration)', () => {
         expect(res.status, path).toBe(404);
         expect(res.headers.location, path).toBeUndefined();
       }
+    });
+
+    it('keeps a NoDerivatives film’s original artwork at its id’s share address, and at its slug’s through the id', async () => {
+      await getDb()
+        .update(postFilms)
+        .set({
+          licenseName: 'CC BY-ND 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by-nd/4.0/',
+          allowsDerivatives: false,
+        })
+        .where(eq(postFilms.postId, filmId));
+      const share = await get(`/watch/${filmId}/share.jpg`);
+      expect(share.status).toBe(302);
+      expect(share.headers.location).toContain(FILM_STILL);
+      // The page names that file, not a drawn card.
+      const page = await get(`/watch/${filmId}`);
+      expect(page.text).toContain(FILM_STILL);
+      expect(page.text).not.toContain(`/watch/${filmId}/share.jpg`);
+      // The old address: one permanent hop to the id's, which answers as above.
+      const old = await get(`/watch/${slug}/share.jpg`);
+      expect(old.status).toBe(301);
+      expect(old.headers.location).toBe(`/watch/${filmId}/share.jpg`);
     });
 
     it('is listed in the sitemap at its id, never at its slug', async () => {

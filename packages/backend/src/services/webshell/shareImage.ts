@@ -91,7 +91,7 @@ export function originalArtworkOg(
   };
 }
 
-/** What `/watch/<slug>/share.jpg` answers for a title: the drawn image, or its original artwork. */
+/** What `/watch/<id>/share.jpg` answers for a title: the drawn image, or its original artwork. */
 export type FilmShareImage =
   { kind: 'drawn'; source: ShareImageSource } | { kind: 'original'; artwork: FilmImage } | null;
 
