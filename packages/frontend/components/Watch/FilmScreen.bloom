@@ -60,6 +60,8 @@ public struct FilmScreen: View {
       if film.id != requested {
         if let at = startAt {
           replace(href: filmPlayAddress(film.id, from: Double(at)))
+        } else if showDetails {
+          replace(href: filmDetailAddress(filmAddress(film.id)))
         } else {
           replace(href: filmAddress(film.id))
         }
