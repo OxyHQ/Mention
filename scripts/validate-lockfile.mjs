@@ -129,6 +129,8 @@ const ACCEPTED_OVERRIDE_RANGE_VIOLATIONS = {
     'lightningcss is pinned to 1.30.1, which keeps its linux-x64 gnu/musl native binaries on a single version through the image build.',
   'react-native-svg -> css-select@^5.1.0':
     "Security bump: css-select 5.2.2 pulls domutils 3.2.2, which carries GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr with no 3.x fix; css-select 7.0.0 uses the patched domutils 4.1.x. react-native-svg only calls css-select's query functions through its own adapter (checked: 21 selectors give identical results on 5.2.2 and 7.0.0), and css-select 7 keeps its CommonJS default-export interop on Node and Bun.",
+  '@gemies/sdk -> @oxy.so/services@>=15.0.0 <16':
+    "Mention installs @oxy.so/services 17.4.1 (oxy-doctor's upgrade window for 15.x closed 2026-12-29) while every @gemies/sdk release, 10.22.0 and Gemies main included, still declares <16. Mention imports only @gemies/sdk/csp (backend app.ts), whose import closure is a type from @oxy.so/core/server and two import-free modules (lib/origins, lib/voice-protocol): none reaches @oxy.so/services. The services peer serves the SDK's React Native runtime (src/runtime/*), which Mention never loads; the app's Gemies UI is the Bloom package at the pinned Gemies commit, which depends only on Bloom and BloomUI. Drop this entry when @gemies/sdk accepts services 17.",
 };
 
 /**
