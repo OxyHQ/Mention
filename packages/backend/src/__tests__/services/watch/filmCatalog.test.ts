@@ -46,6 +46,7 @@ import {
 } from '../../../services/watch/filmLicense';
 import { framesMayBeCut } from '../../../scripts/seedCatalogFilms';
 import { filmShareImage } from '../../../services/webshell/shareImage';
+import { noDerivativeFilmMedia } from '../../../services/posts/postHydration/dto';
 import { srtToVtt, subtitleToVtt } from '../../../services/watch/filmSubtitles';
 import { attachHistoryPosts } from '../../../services/watch/watchHistory';
 import { PRODUCER_TRACKS, TRANSLATED_TRACKS } from '../../../scripts/seedCatalogFilms';
@@ -399,6 +400,32 @@ describe('a film’s artwork', () => {
     expect(noDerivatives.titleLogos?.map((logo) => logo.language)).toEqual(['ca', 'es']);
   });
 
+  it('shows a NoDerivatives film’s original artwork as its poster, with no card art, and says so', () => {
+    const film = dreceres(true);
+    film.film = {
+      ...film.film,
+      backdropFileId: 'frame',
+      posterFileId: 'bridge',
+      cardLandscapeFileId: 'frame',
+    };
+    const altered = toCatalogFilm(film);
+    expect(altered.poster?.url).toContain('bridge');
+    expect(altered.noDerivatives).toBeUndefined();
+    const nd = toCatalogFilm({
+      ...film,
+      film: {
+        ...film.film,
+        licenseId: 'CC-BY-NC-ND-3.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/3.0/',
+        allowsDerivatives: false,
+      },
+    });
+    expect(nd.noDerivatives).toBe(true);
+    expect(nd.poster?.url).toContain('frame');
+    expect(nd.backdrop?.url).toContain('frame');
+    expect(nd.cardLandscape).toBeUndefined();
+  });
+
   it('offers the backdrop pool whose files are the post’s, with their sizes', () => {
     const film = toCatalogFilm(dreceres(true));
     expect(film.backdrops?.map((variant) => [variant.key, variant.image.width])).toEqual([
@@ -620,6 +647,27 @@ describe('a film’s license', () => {
         expect(definition.trailer, definition.slug).toBeUndefined();
       }
     }
+  });
+
+  it('shows a NoDerivatives film’s post (a repost’s card, a feed) over its original artwork only', () => {
+    const media = [
+      { id: 'video', type: 'video', url: 'v.m3u8', posterUrl: 'frame?variant=w1280' },
+      { id: 'poster', type: 'image', url: 'poster-crop' },
+      { id: 'still', type: 'image', url: 'still', thumbUrl: 'still?variant=w640' },
+      { id: 'logo', type: 'image', url: 'logo' },
+    ];
+    expect(noDerivativeFilmMedia(media, 'still')).toEqual([
+      {
+        id: 'video',
+        type: 'video',
+        url: 'v.m3u8',
+        posterUrl: 'still',
+        thumbUrl: 'still?variant=w640',
+      },
+      { id: 'still', type: 'image', url: 'still', thumbUrl: 'still?variant=w640' },
+    ]);
+    // No such file among its media: its videos alone, as they are.
+    expect(noDerivativeFilmMedia(media, 'gone')).toEqual([media[0]]);
   });
 
   it('shares the original artwork of a film that may not be altered, and draws every other', () => {

@@ -264,6 +264,12 @@ export interface CatalogFilm {
   spokenAudioLanguages: string[];
   /** `https://mention.org/watch/<slug>`. */
   url: string;
+  /**
+   * Its license allows no derivatives (CC BY-ND, CC BY-NC-ND): its artwork is shown whole and as
+   * published, never cropped, zoomed, shaded or with its title logo over it; its title is set as
+   * text beside it. Its `poster` is then its original artwork too, and it has no card art.
+   */
+  noDerivatives?: boolean;
 }
 
 /**

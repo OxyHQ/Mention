@@ -122,6 +122,8 @@ public func filmArtworkOf(
 /// `filmArtworkMinWidth(.hero)` wide (its stored width): a smaller image is never enlarged to fill the hero, which then draws its
 /// words on black. An image of unknown width does not qualify.
 public func filmHeroArt(_ film: CatalogFilm) -> FilmImage? {
+  // A hero spreads its art under its words and shades: never a film whose artwork may not be altered.
+  if filmArtUnaltered(film) { return none }
   if let variant = filmArtwork(film, .hero) { return variant.image }
   let wide = filmArtworkMinWidth(.hero)
   for image in [film.cardLandscape, film.backdrop] {
@@ -211,6 +213,10 @@ public func filmSection(_ catalog: FilmCatalogResponse?, _ category: WatchCatalo
 /// Whether a title has graphic content: it never previews on a card, its card says its age, and its page plays it behind its cover.
 public func filmGraphicContent(_ film: CatalogFilm) -> Bool { film.sensitiveContent == true }
 
+/// A film whose license allows no derivatives (`noDerivatives`, from its license on the server): its artwork is shown whole, as
+/// published: never cropped, zoomed or shaded, and never with its title logo over it; its title is set as text beside it.
+public func filmArtUnaltered(_ film: CatalogFilm) -> Bool { film.noDerivatives == true }
+
 /// What a card names a title by: an episode by its series ("The Show · S1 E2"), anything else by its own title.
 public func filmCardTitle(_ film: CatalogFilm) -> String {
   guard let series = film.series else { return film.title }
@@ -283,7 +289,7 @@ public struct FilmCard: View, Equatable {
   public var body: some View {
     VStack(alignment: .leading, spacing: .sm) {
       picture()
-      if film.titleLogo == none || film.series != none || progress != none {
+      if film.titleLogo == none || filmArtUnaltered(film) || film.series != none || progress != none {
         VStack(alignment: .leading, spacing: "2xs") {
           Text(filmCardTitle(film)).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(1)
           Text(filmMeta(film)).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
@@ -338,7 +344,7 @@ func filmCoverDirection(_ slug: String, portrait: Bool, shape: Double, variant: 
     case "singularity": return FilmCoverLayout(alignment: .top, scale: 1.12)
     case "sol-levante": return FilmCoverLayout(alignment: .top, scale: 0.82)
     case "paywall": return FilmCoverLayout(alignment: .top, scale: 0.98)
-    case "pendatang", "agent-327", "dominion": return FilmCoverLayout(scale: 1.18)
+    case "pendatang", "dominion": return FilmCoverLayout(scale: 1.18)
     case "coffee-run", "wing-it", "sprite-fright": return FilmCoverLayout(scale: 0.81)
     default: return FilmCoverLayout(scale: shape >= 4.0 ? 1.1 : 1.0)
     }
@@ -358,11 +364,7 @@ func filmCoverDirection(_ slug: String, portrait: Bool, shape: Double, variant: 
   case "the-color-of-space": return FilmCoverLayout(alignment: .bottomTrailing, scale: 0.52)
   case "sol-levante", "sprite-fright": return FilmCoverLayout(alignment: .bottomLeading, scale: 0.61)
   case "spring": return FilmCoverLayout(alignment: .bottomLeading, scale: 0.76)
-  case "agent-327": return FilmCoverLayout(alignment: .bottomLeading, scale: 1.0, zoom: 1.08)
   case "lucent", "calafou": return FilmCoverLayout(alignment: .bottomLeading, scale: 0.83)
-  case "dreceres":
-    // The bridge and tree converge at the centre. The group portrait has open ground on the left.
-    return variant == "frame" ? FilmCoverLayout(alignment: .bottomLeading, scale: 0.81) : FilmCoverLayout(scale: 1.24)
   default:
     // Long lettering needs the whole lower edge. A stacked mark can use a corner.
     return shape >= 3.5 ? FilmCoverLayout(scale: 1.2) : FilmCoverLayout(alignment: .bottomLeading, scale: 0.86)
@@ -543,6 +545,7 @@ public func catalogFilm(_ film: CatalogFilmDetail) -> CatalogFilm {
     trailer: film.trailer,
     spokenAudioLanguages: film.spokenAudioLanguages,
     url: film.url,
+    noDerivatives: film.noDerivatives,
   )
 }
 
@@ -575,9 +578,17 @@ public struct FilmArt: View {
   public var surface: FilmSurface = .landscape
 
   public var body: some View {
+    if filmArtUnaltered(film) {
+      FilmOriginalArt(film: film, surface: surface)
+    } else {
+      composed()
+    }
+  }
+
+  func composed() -> View {
     let variant = filmArtwork(film, surface)
     let composition = filmCoverLayout(film, surface, variant: variant?.key)
-    ZStack {
+    return ZStack {
       if let picture = variant?.image ?? filmCardArtOf(film, surface) {
         Image(picture.thumbUrl ?? picture.url).contentFit(.cover).frame(width: .full, height: .full)
         .scale(composition.zoom)
@@ -590,6 +601,33 @@ public struct FilmArt: View {
     .background(.mutedFill)
     .clipped()
   }
+}
+
+/// A card's art of a film whose artwork may not be altered (`filmArtUnaltered`): its original artwork whole in the card's shape, on
+/// the card's ground, with nothing over it (its title is the card's text). No crop, zoom, shade or logo.
+public struct FilmOriginalArt: View {
+  public let film: CatalogFilm
+  public var surface: FilmSurface = .landscape
+
+  public var body: some View {
+    ZStack {
+      if let picture = filmOriginalArtOf(film) {
+        Image(picture.thumbUrl ?? picture.url).contentFit(.contain).frame(width: .full, height: .full).label(film.title)
+      }
+    }
+    .frame(width: .full)
+    .aspectRatio(surface == .portrait ? 2.0 / 3.0 : 16.0 / 9.0)
+    .background(.mutedFill)
+  }
+}
+
+/// The original artwork of a film whose artwork may not be altered: its backdrop (a whole frame or the producers' still), else its poster.
+public func filmOriginalArtOf(_ film: CatalogFilm) -> FilmImage? { film.backdrop ?? film.poster }
+
+/// An image's width over its height, from its stored size; 16:9 when it is not known.
+public func filmArtAspect(_ image: FilmImage?) -> Double {
+  guard let file = image, let w = file.width, let h = file.height, w > 0 && h > 0 else { return 16.0 / 9.0 }
+  return w / h
 }
 
 /// A film's short preview in a card's shape, muted and looping, its backdrop until it starts; none for a film with none.
@@ -650,7 +688,12 @@ public struct FilmHeroTitle: View {
   public let film: CatalogFilm
 
   public var body: some View {
-    FilmLogo(logo: film.titleLogo, title: film.title, scale: film.logoScale, surface: .hero).headingLevel(1)
+    if filmArtUnaltered(film) {
+      // Its title in type: its logo is never set over a hero's art.
+      Text(film.title).font(.title1).weight(.bold).foregroundStyle(.white).headingLevel(1)
+    } else {
+      FilmLogo(logo: film.titleLogo, title: film.title, scale: film.logoScale, surface: .hero).headingLevel(1)
+    }
   }
 }
 
