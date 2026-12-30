@@ -13,6 +13,11 @@
  * (old → new), and an apply with nothing changed writes nothing and says so. Its files stay, and its
  * catalog status stays as an operator set it unless the definition names one.
  *
+ * A film is retired, never removed from the list: dropping it from `CATALOG_FILMS` leaves its stored row
+ * published, as the seed reads only the films defined. Set its `catalogStatus: 'draft'` (run the
+ * `catalog` group); its license stays as truthful as before, and a published film under a license
+ * outside Oxy's policy (`assertFilmLicensePolicy`) stops the seed before anything is written.
+ *
  * A film that defines `audioTracks` (the film's own sound and official dubs or audio descriptions, each
  * with its source, credit and license) is encoded with every track as an AAC stream of one MP4, tagged
  * with its language and name, which Oxy serves as HLS audio renditions (docs/film-catalog.md "Audio
@@ -67,7 +72,11 @@ import {
   iso6392,
   storedAudioTracks,
 } from '../services/watch/filmAudio';
-import { FILM_LICENSES, mayPublishFilm } from '../services/watch/filmLicense';
+import {
+  assertFilmLicensePolicy,
+  FILM_LICENSES,
+  mayPublishFilm,
+} from '../services/watch/filmLicense';
 import { srtToVtt, subtitleToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
 import apollo13HomeSafeNasa from '../services/watch/subtitles/apollo13HomeSafeNasa.json';
 import kdeDocumentaryKde from '../services/watch/subtitles/kdeDocumentaryKde.json';
@@ -1217,6 +1226,10 @@ async function rebuildFeature(
 }
 
 async function main(): Promise<void> {
+  // Oxy's license policy over the whole catalog, in a plan as in a run and before anything is read,
+  // downloaded or written (not just the films this run names): a published film under a NonCommercial
+  // or NoDerivatives license stops it. A retired film is `catalogStatus: 'draft'`.
+  assertFilmLicensePolicy(CATALOG_FILMS);
   const args = parseScriptArgs([
     'apply',
     'slug',

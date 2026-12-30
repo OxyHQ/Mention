@@ -223,21 +223,45 @@ title over the story's own shots, a lone studio logo or title card of a few seco
 the end are no intro, and the film has none.
 
 Pendatang (0–25.8 s), Dominion (154.3–252.7 s, after its narrated prologue), Paywall (0–18.4 s),
-Dreceres (0–118.3 s) and Cosmos Laundromat (0–17.3 s) have one; the other films have none.
+Dreceres (retired, 0–118.3 s) and Cosmos Laundromat (0–17.3 s) have one; the other films have none.
 
 ## Licences
 
 A film states its `licenseId` (`services/watch/filmLicense.ts`: `CC-BY-4.0`, `CC-BY-3.0`,
-`CC-BY-SA-3.0`, `CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `CC-BY-NC-ND-3.0`, `CC-BY-ND-2.0`, `CC0-1.0`, `PDM`, `custom`); the block's `license_name`,
+`CC-BY-SA-3.0`, `CC-BY-SA-4.0`, `CC0-1.0`, `PDM` for a published film; `CC-BY-NC-SA-4.0`, `CC-BY-NC-ND-3.0`, `CC-BY-ND-2.0` and `custom` only for a retired one); the block's `license_name`,
 `license_url`, `allows_commercial`, `allows_derivatives` and `share_alike` come from that one table,
 with `source_url`, `attribution_text`, `rights_holder` and `age_rating`. A written permission
 (`permission_doc_url`, `permission_scope`: `ads`, `paid`, `derivatives`) is set on the row itself,
 never in code, and is never served by the API, the page or its JSON-LD.
 
+- **Oxy's policy: a published film is CC BY, CC BY-SA, CC0 or worldwide public domain, never
+  NonCommercial and never NoDerivatives** (Mention has ads). `PUBLISHABLE_FILM_LICENSE_IDS`
+  (`filmLicense.ts`) lists the allowed `licenseId`s (`CC-BY-2.5`, `CC-BY-3.0`, `CC-BY-4.0`,
+  `CC-BY-SA-3.0`, `CC-BY-SA-4.0`, `CC0-1.0`, `PDM`); the others stay in the table so a retired film
+  can state its license truthfully. `assertFilmLicensePolicy` checks the whole catalog first thing in
+  every seed run, a plan as an apply, before the database is read or anything written, and the
+  tests hold it in CI: a definition that is not `draft` fails on a license outside the list, and on
+  a subtitle or audio track whose license is named or linked as NonCommercial or NoDerivatives. A
+  written permission or the lock never makes such a film publishable.
 - A film is `published` only when its license allows commercial use, it has a written permission, or
   it has `non_monetized_lock` (which a noncommercial film needs). The seed refuses otherwise.
 - `canMonetize(film, 'ads' | 'paid')` is the gate for ads, paywalls and paid promotion: never for a
   locked film; else commercial use, or a written permission whose scope names that kind.
+
+### Retiring a film
+
+A film leaves Watch by being a **draft**, never by being removed from `CATALOG_FILMS`: the seed
+reads only the films the list defines, so a film dropped from it keeps its stored row published,
+live everywhere. Set `catalogStatus: 'draft'` on its definition (keeping its `licenseId` and rights
+record as they truly are, and a note saying why in `rights.notes`) and run the seed for it with the
+`catalog` group (and `rights`, for the note). `catalog_status = 'draft'` is what every public read
+checks (`publishedFilmSql`, `services/watch/filmCatalog.ts`): the browse page, the film's API and
+page (`404`), its subtitles, share image and artwork events, search, both sitemaps, its post's
+`/p/<id>` (`404`), the post API (its owner's alone) and watch history. Pages cached at the edge and
+the sitemaps (rebuilt within 6 hours) catch up on their own. Its files stay in `@mention`'s Oxy
+Files, untouched: nothing in a retirement deletes media. Retired for license: Dreceres (CC BY-NC-ND
+3.0) and Agent 327 (CC BY-ND 2.0), 2026-12-30. A retired film is published again only by setting
+`catalogStatus: 'published'`, which the policy above allows only under an allowed license.
 
 ## Watch's pages
 
@@ -438,7 +462,8 @@ only through the database, and the film's post through the post API as any post 
 its media's alt text, its reply and quote settings, its deletion). The seed never overrides these:
 
 - `catalog_status`: written when a film is created, and on a film already there only when its
-  definition names a `catalogStatus`. A film an operator set to `draft` stays a draft.
+  definition names a `catalogStatus` (how a film is retired: `draft`). A film an operator set to
+  `draft` stays a draft.
 - the written permission (`permission_doc_url`, `permission_scope`) and the series fields (`series_id`,
   `season_number`, `episode_number`): never written.
 - `non_monetized_lock`: only turned on, never off.

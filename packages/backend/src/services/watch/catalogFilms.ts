@@ -547,6 +547,15 @@ const ru = localized('ru');
 const tr = localized('tr');
 const zh = localized('zh');
 
+/**
+ * Why a film under a NonCommercial or NoDerivatives license is retired: Oxy's license policy
+ * (`PUBLISHABLE_FILM_LICENSE_IDS` in `filmLicense.ts`) never publishes one, and the seed refuses a
+ * published film outside it. A retired film is `catalogStatus: 'draft'` with its license still
+ * stated as it truly is; its files stay where they are.
+ */
+const RETIRED_LICENSE_NOTE =
+  'Retired 2026-12-30 (a draft, shown nowhere): Oxy publishes only CC BY, CC BY-SA, CC0 or worldwide public domain, never NonCommercial or NoDerivatives, as Mention has ads.';
+
 export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   {
     slug: 'pendatang',
@@ -1338,6 +1347,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'dreceres',
+    catalogStatus: 'draft',
     // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
     logoInk: 'light',
     kind: 'movie',
@@ -1401,6 +1411,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       sourceUrl: 'https://archive.org/details/Dreceres',
       licensor: 'Gloria Matamala & Irene C. Matamala',
       notes:
+        `${RETIRED_LICENSE_NOTE} ` +
         "CC BY-NC-ND 3.0, the Internet Archive item's licenseurl (http://creativecommons.org/licenses/by-nc-nd/3.0/); publication cleared by Oxy's legal team. NoDerivatives: the whole film, at its own resolution, with no cuts, preview clip, adapted logo or subtitles of Mention's; the item publishes no subtitle files. NonCommercial: never monetized. File: the item's original Dreceres.m4v (H.264, 720x576 stored at SAR 64:45, DAR 16:9, 4747 s), converted whole to square pixels (1024x576) for streaming. Poster and backdrop are frames of the film with nothing added. The title logos (Catalan original DRECERES, Spanish ATAJOS, English SHORTCUTS) and the tree and bridge stills are the producers' official artwork, used as published: not re-encoded, cropped or enlarged.",
     },
     allowedCountries: null,
@@ -1712,6 +1723,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'agent-327',
+    catalogStatus: 'draft',
     // Its title logo: Blender Studio's own (https://studio.blender.org/files/public/logo/dc/18/dc18d546a633047b3407cde0df70b0b1.png, published on https://studio.blender.org/projects/agent-327/), stored as published. A trademark, outside the film's license.
     logoInk: 'light',
     titleLogos: titleLogo(
@@ -1781,6 +1793,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       sourceUrl: 'https://studio.blender.org/projects/agent-327/',
       licensor: 'Blender Studio',
       notes:
+        `${RETIRED_LICENSE_NOTE} ` +
         'CC BY-ND, https://studio.blender.org/projects/agent-327/pages/about/ (linking by-nd/2.0). NoDerivatives: the whole film with no preview clip, subtitles or logo of Mention’s (its title logo is Blender Studio’s own, unmodified); Blender publishes no subtitle files for it. File: Blender’s own 1920x804 on https://video.blender.org/w/264ff760-803e-430e-8d81-15648e904183. Poster and backdrop are frames with nothing added.',
     },
     allowedCountries: null,
