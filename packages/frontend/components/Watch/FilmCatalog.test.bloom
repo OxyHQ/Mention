@@ -1,4 +1,5 @@
 import Watch
+import Core
 import MentionTypes
 
 /// A film of the catalog with what these tests read.
@@ -92,9 +93,25 @@ test("Watch covers leave room for the subject on each frame and on the phone pos
   let film = catalogTestFilm("singularity", genres: [])
   #expect(filmCoverLayout(film, .landscape).zoom > 1.0)
   #expect(filmCoverLayout(film, .portrait).zoom == 1.0)
-  let variants = catalogTestFilm("dreceres", genres: [])
-  #expect(filmCoverLayout(variants, .landscape, variant: "frame").alignment == "bottom-leading")
-  #expect(filmCoverLayout(variants, .landscape, variant: "bridge").alignment == "bottom")
+}
+
+test("a film whose license allows no derivatives shows its original artwork whole, never under a hero's words, and shares that file") {
+  var film = catalogTestFilm("any-nd-film", genres: [])
+  let still = FilmImage(url: "https://cloud.example/still", width: 1672, height: 941)
+  film.backdrop = still
+  film.poster = FilmImage(url: "https://cloud.example/poster-crop", width: 384, height: 576)
+  film.titleLogo = FilmImage(url: "logo", width: 860, height: 146)
+  // The same film under a license that allows derivatives: the composed hero and the drawn share card.
+  #expect(!filmArtUnaltered(film))
+  #expect(filmHeroArt(film) == still)
+  #expect(filmShareItem(film).image == "\(mentionWebBase)/watch/any-nd-film/share.jpg")
+  film.noDerivatives = true
+  #expect(filmArtUnaltered(film))
+  #expect(filmHeroArt(film) == none)
+  #expect(filmOriginalArtOf(film) == still)
+  #expect(filmArtAspect(still) == 1672.0 / 941.0)
+  #expect(filmArtAspect(none) == 16.0 / 9.0)
+  #expect(filmShareItem(film).image == "https://cloud.example/still")
 }
 
 test("Watch cover art direction yields to each supplied catalog override independently") {

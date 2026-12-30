@@ -22,7 +22,7 @@ import { languageLadder, loadViewerLanguages } from '../../../utils/viewerLangua
 import type { ExtendedViewerContext, HydrationOptions, RawPost, ViewerContext } from './types';
 import { mayNeedCurrentChannelAuthority } from './readability';
 import { resolveId } from './postId';
-import { readableCatalogFilms } from '../../watch/filmCatalog';
+import { readableCatalogFilmFacts } from '../../watch/filmCatalog';
 import { geoRestrictedPostIds } from '../../moderation/directives/postGeoRestrictions';
 import { PostVisibility } from '@mention/shared-types';
 
@@ -283,12 +283,18 @@ export async function resolveReadableCatalogFilms(
   ];
   if (!ids.length) return;
   try {
-    const readable = await readableCatalogFilms(
+    const readable = await readableCatalogFilmFacts(
       ids,
       options?.catalogReader ?? { country: null },
       accessDb,
     );
-    for (const [id, slug] of readable) context.readableCatalogPostIds.set(id, slug);
+    for (const [id, film] of readable) {
+      context.readableCatalogPostIds.set(id, film.slug);
+      if (film.originalArtworkFileId) {
+        context.unalteredCatalogArtwork ??= new Map();
+        context.unalteredCatalogArtwork.set(id, film.originalArtworkFileId);
+      }
+    }
     for (const id of ids) resolved.add(id);
   } catch (error) {
     if (accessDb) throw error;

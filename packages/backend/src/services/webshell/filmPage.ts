@@ -11,7 +11,12 @@
 
 import type { CatalogFilmDetail, PostEngagementSummary } from '@mention/shared-types';
 import { config } from '../../config';
-import { filmShareArtwork, shareImageOg } from './shareImage';
+import {
+  filmOriginalArtwork,
+  filmShareArtwork,
+  originalArtworkOg,
+  shareImageOg,
+} from './shareImage';
 import { isoDuration } from './videoPage';
 import { cutAtWord, interactionCounter, type OgData } from './webShellRenderer';
 
@@ -29,11 +34,20 @@ function pageTitle(film: Pick<CatalogFilmDetail, 'title' | 'year'>): string {
  *
  * `allowed`: whether the reader's country may show the film. Not allowed, the page is
  * `noindex,follow` and states only the film's title. `engagement`: its post's counts, stated as
- * the `Movie`'s `interactionStatistic`.
+ * the `Movie`'s `interactionStatistic`. `artworkMayBeAltered` (`filmArtworkMayBeAltered`): false
+ * for a film whose license allows no derivatives, whose page then names its original artwork
+ * as published (`filmOriginalArtwork`: the file at its own size, `originalArtworkType` its type
+ * when known) wherever it names an image, never a drawn share image, a crop or a rendition.
  */
 export function mapFilmPageOg(
   film: CatalogFilmDetail,
-  options: { allowed: boolean; uploadDate?: string; engagement?: PostEngagementSummary },
+  options: {
+    allowed: boolean;
+    uploadDate?: string;
+    engagement?: PostEngagementSummary;
+    artworkMayBeAltered: boolean;
+    originalArtworkType?: string;
+  },
 ): OgData {
   if (!options.allowed) {
     return {
@@ -48,10 +62,18 @@ export function mapFilmPageOg(
   const description = cutAtWord(film.synopsis, DESCRIPTION_LENGTH);
   const durationSec = film.video.durationSec ?? film.runtimeMinutes * 60;
   const duration = isoDuration(durationSec);
-  const image = film.backdrop?.url ?? film.poster?.url ?? film.video.posterUrl;
-  const thumbnails = [film.backdrop?.url, film.poster?.url, film.video.posterUrl].filter(
-    (url): url is string => Boolean(url),
-  );
+  const original = options.artworkMayBeAltered ? undefined : filmOriginalArtwork(film);
+  // A film that may not be altered names only its original artwork: not its poster (a crop of a
+  // frame) nor its video's poster (a rendition).
+  const image = options.artworkMayBeAltered
+    ? (film.backdrop?.url ?? film.poster?.url ?? film.video.posterUrl)
+    : original?.url;
+  const thumbnails = (
+    options.artworkMayBeAltered
+      ? [film.backdrop?.url, film.poster?.url, film.video.posterUrl]
+      : [original?.url]
+  ).filter((url): url is string => Boolean(url));
+  const movieImage = options.artworkMayBeAltered ? (film.poster?.url ?? image) : image;
   const director = { '@type': 'Person', name: film.director };
   // The film's post's counts, as a post page states them; a count its owner hides stays unsaid.
   const interactionStatistic = [
@@ -85,15 +107,18 @@ export function mapFilmPageOg(
   return {
     title: pageTitle(film),
     description,
-    // The drawn share image (`/watch/<slug>/share.jpg`). A title with graphic content never has its
-    // artwork in its card (it unfurls with the brand image), as its page shows none before its cover.
+    // The drawn share image (`/watch/<slug>/share.jpg`), or the original artwork of a film whose
+    // license allows no derivatives. A title with graphic content never has its artwork in its card
+    // (it unfurls with the brand image), as its page shows none before its cover.
     ...(film.sensitiveContent
       ? {}
-      : filmShareArtwork(film)
-        ? shareImageOg(film.url)
-        : image
-          ? { image }
-          : {}),
+      : original
+        ? originalArtworkOg(original, options.originalArtworkType)
+        : options.artworkMayBeAltered && filmShareArtwork(film)
+          ? shareImageOg(film.url)
+          : image
+            ? { image }
+            : {}),
     url: film.url,
     type: 'video.movie',
     robots: 'index,follow',
@@ -120,7 +145,7 @@ export function mapFilmPageOg(
           director,
           ...(film.genres.length ? { genre: film.genres } : {}),
           ...(inLanguage ? { inLanguage } : {}),
-          ...(film.poster?.url ? { image: film.poster.url } : image ? { image } : {}),
+          ...(movieImage ? { image: movieImage } : {}),
           license: film.license.url,
           creditText: film.attribution,
           video: { '@id': `${film.url}#video` },

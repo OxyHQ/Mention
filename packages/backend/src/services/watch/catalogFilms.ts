@@ -1410,7 +1410,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       mime: 'video/mp4',
     },
     backdrop: { at: 4082 },
-    poster: { at: 4272, centerX: 0.45 },
+    poster: { at: 4272 },
     // The opening credits over stills of the colony, then DRECERES / ATAJOS / SHORTCUTS on black; the
     // story's first shot fades in at 118.3 s.
     intro: { startSec: 0, endSec: 118.3 },
@@ -1790,7 +1790,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       mime: 'video/mp4',
     },
     backdrop: { at: 13 },
-    poster: { at: 78, centerX: 0.55 },
+    poster: { at: 78 },
     spokenAudioLanguages: ['en'],
   },
   {

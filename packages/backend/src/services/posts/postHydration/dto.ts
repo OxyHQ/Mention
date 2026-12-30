@@ -226,6 +226,16 @@ export async function buildPostSummary(params: {
   );
   const content = buildContent(post, pollMap, viewerContext, resolved, inlineVariants);
   const attachments = buildAttachments(post, pollMap, resolved);
+  // A catalog film whose license allows no derivatives shows its original artwork as published.
+  const originalArtwork = viewerContext.unalteredCatalogArtwork?.get(postId);
+  if (originalArtwork) {
+    if (content && Array.isArray(content.media)) {
+      content.media = noDerivativeFilmMedia(content.media, originalArtwork);
+    }
+    if (attachments.media) {
+      attachments.media = noDerivativeFilmMedia(attachments.media, originalArtwork);
+    }
+  }
   const documents = linkPreviewMap.documents.get(postId) ?? [];
   const documentsPending = linkPreviewMap.pending.has(postId);
   const viewerState = buildViewerState(post, postId, viewerContext, authorship);
@@ -509,6 +519,28 @@ export async function buildInlineVariants(
     });
   }
   return inline;
+}
+
+/**
+ * The media of a catalog film's post whose license allows no derivatives
+ * (`filmArtworkMayBeAltered`): its videos, each shown over its original artwork
+ * (`originalFileId`, the file as published) rather than a frame drawn from it,
+ * and that artwork; never a crop (its poster), a title logo or other art. Where
+ * the post has no such file, its videos alone.
+ */
+export function noDerivativeFilmMedia<
+  T extends { id?: string; type?: string; url?: string; thumbUrl?: string; posterUrl?: string },
+>(media: T[], originalFileId: string): T[] {
+  const original = media.find((item) => item.id === originalFileId && item.type === 'image');
+  return media.flatMap((item) => {
+    if (item === original) return [item];
+    if (item.type !== 'video') return [];
+    return [
+      original?.url
+        ? { ...item, posterUrl: original.url, thumbUrl: original.thumbUrl ?? original.url }
+        : item,
+    ];
+  });
 }
 
 export function buildContent(

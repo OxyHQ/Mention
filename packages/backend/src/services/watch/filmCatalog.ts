@@ -57,6 +57,7 @@ import { ageBandOf } from '../../utils/ageBand';
 import { oxyCdnUrlClient } from '../../utils/oxyCdnUrlClient';
 import { resolveMediaItems, resolveMediaRef } from '../../utils/mediaResolver';
 import { readerCountry } from '../../utils/readerCountry';
+import { filmArtworkMayBeAltered } from './filmLicense';
 
 /** The ISO 639-2 tag of a film with no dialogue: every reader understands it. */
 export const NO_DIALOGUE = 'zxx';
@@ -200,6 +201,26 @@ export async function readableCatalogFilms(
   reader: CatalogReader,
   db: DatabaseOrTransaction = getDb(),
 ): Promise<Map<string, string>> {
+  const facts = await readableCatalogFilmFacts(postIds, reader, db);
+  return new Map([...facts].map(([postId, film]) => [postId, film.slug]));
+}
+
+/** What a hydrated post of a readable catalog film carries: its slug and, under a NoDerivatives license, its original artwork. */
+export interface ReadableCatalogFilm {
+  slug: string;
+  /**
+   * Its original artwork's file id (its backdrop, else its poster: `filmOriginalArtwork`) when its
+   * imagery may not be altered (`filmArtworkMayBeAltered`); null for every other film.
+   */
+  originalArtworkFileId: string | null;
+}
+
+/** {@link readableCatalogFilms} with each film's {@link ReadableCatalogFilm} facts. */
+export async function readableCatalogFilmFacts(
+  postIds: readonly string[],
+  reader: CatalogReader,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<Map<string, ReadableCatalogFilm>> {
   if (!postIds.length) return new Map();
   const rows = await db
     .select({
@@ -207,12 +228,28 @@ export async function readableCatalogFilms(
       slug: postFilms.slug,
       allowedCountries: postFilms.allowedCountries,
       ageRating: postFilms.ageRating,
+      licenseId: postFilms.licenseId,
+      licenseName: postFilms.licenseName,
+      licenseUrl: postFilms.licenseUrl,
+      allowsDerivatives: postFilms.allowsDerivatives,
+      backdropFileId: postFilms.backdropFileId,
+      posterFileId: postFilms.posterFileId,
     })
     .from(postFilms)
     .innerJoin(posts, eq(posts.id, postFilms.postId))
     .where(and(publishedFilmSql(), inArray(postFilms.postId, [...postIds])));
   return new Map(
-    rows.filter((row) => filmShownTo(row, reader)).map((row) => [row.postId, row.slug]),
+    rows
+      .filter((row) => filmShownTo(row, reader))
+      .map((row) => [
+        row.postId,
+        {
+          slug: row.slug,
+          originalArtworkFileId: filmArtworkMayBeAltered(row)
+            ? null
+            : (row.backdropFileId ?? row.posterFileId),
+        },
+      ]),
   );
 }
 
@@ -377,7 +414,7 @@ function filmVideo(post: PostRecord, fileId: string | null): FilmVideo | undefin
  */
 function filmTitleLogos({ film, post }: CatalogEntry): (FilmTitleLogo & { fileId: string })[] {
   const logos = (film.titleLogos ?? []).flatMap((logo) => {
-    if (logo.source === 'adapted' && !film.allowsDerivatives) return [];
+    if (logo.source === 'adapted' && !filmArtworkMayBeAltered(film)) return [];
     const image = filmImage(post, logo.fileId);
     if (!image) return [];
     const { fileId, language, title, alt, source } = logo;
@@ -399,8 +436,13 @@ function filmBackdrops({ film, post }: CatalogEntry): FilmBackdropVariant[] {
 /** A film as a card or the hero draws it. */
 export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFilm {
   const { film, post, series } = entry;
-  const poster = filmImage(post, film.posterFileId);
+  // A film whose license allows no derivatives shows its original artwork everywhere: its backdrop (a
+  // whole frame or the producers' still) stands in for its poster (a crop) and its card art.
+  const noDerivatives = !filmArtworkMayBeAltered(film);
   const backdrop = filmImage(post, film.backdropFileId);
+  const poster = noDerivatives
+    ? (backdrop ?? filmImage(post, film.posterFileId))
+    : filmImage(post, film.posterFileId);
   const logos = filmTitleLogos(entry);
   // The reader's language's logo, else the original's.
   const logo =
@@ -409,8 +451,8 @@ export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFi
   const titleLogo = logo?.image ?? filmImage(post, film.titleLogoFileId);
   const backdrops = filmBackdrops(entry);
   const trailer = filmVideo(post, film.trailerFileId);
-  const cardLandscape = filmImage(post, film.cardLandscapeFileId);
-  const cardPortrait = filmImage(post, film.cardPortraitFileId);
+  const cardLandscape = noDerivatives ? undefined : filmImage(post, film.cardLandscapeFileId);
+  const cardPortrait = noDerivatives ? undefined : filmImage(post, film.cardPortraitFileId);
   return {
     id: film.postId,
     slug: film.slug,
@@ -447,6 +489,7 @@ export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFi
     ...(cardPortrait ? { cardPortrait } : {}),
     spokenAudioLanguages: filmAudioLanguages(film),
     url: filmPageUrl(film.slug),
+    ...(noDerivatives ? { noDerivatives: true } : {}),
   };
 }
 

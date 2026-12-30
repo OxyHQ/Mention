@@ -37,7 +37,16 @@ import { resolveVariant } from '../../../services/posts/postVariants';
 import { canViewerReadPost } from '../../../services/posts/postHydration/readability';
 import type { ViewerContext } from '../../../services/posts/postHydration/types';
 import { CATALOG_FILMS } from '../../../services/watch/catalogFilms';
-import { canMonetize, FILM_LICENSES, mayPublishFilm } from '../../../services/watch/filmLicense';
+import {
+  canMonetize,
+  FILM_LICENSES,
+  filmArtworkMayBeAltered,
+  licenseForbidsDerivatives,
+  mayPublishFilm,
+} from '../../../services/watch/filmLicense';
+import { framesMayBeCut } from '../../../scripts/seedCatalogFilms';
+import { filmShareImage } from '../../../services/webshell/shareImage';
+import { noDerivativeFilmMedia } from '../../../services/posts/postHydration/dto';
 import { srtToVtt, subtitleToVtt } from '../../../services/watch/filmSubtitles';
 import { attachHistoryPosts } from '../../../services/watch/watchHistory';
 import { PRODUCER_TRACKS, TRANSLATED_TRACKS } from '../../../scripts/seedCatalogFilms';
@@ -391,6 +400,32 @@ describe('a film’s artwork', () => {
     expect(noDerivatives.titleLogos?.map((logo) => logo.language)).toEqual(['ca', 'es']);
   });
 
+  it('shows a NoDerivatives film’s original artwork as its poster, with no card art, and says so', () => {
+    const film = dreceres(true);
+    film.film = {
+      ...film.film,
+      backdropFileId: 'frame',
+      posterFileId: 'bridge',
+      cardLandscapeFileId: 'frame',
+    };
+    const altered = toCatalogFilm(film);
+    expect(altered.poster?.url).toContain('bridge');
+    expect(altered.noDerivatives).toBeUndefined();
+    const nd = toCatalogFilm({
+      ...film,
+      film: {
+        ...film.film,
+        licenseId: 'CC-BY-NC-ND-3.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/3.0/',
+        allowsDerivatives: false,
+      },
+    });
+    expect(nd.noDerivatives).toBe(true);
+    expect(nd.poster?.url).toContain('frame');
+    expect(nd.backdrop?.url).toContain('frame');
+    expect(nd.cardLandscape).toBeUndefined();
+  });
+
   it('offers the backdrop pool whose files are the post’s, with their sizes', () => {
     const film = toCatalogFilm(dreceres(true));
     expect(film.backdrops?.map((variant) => [variant.key, variant.image.width])).toEqual([
@@ -549,6 +584,114 @@ describe('a film’s license', () => {
     expect(canMonetize({ ...rights, allowsCommercial: true }, 'paid')).toBe(true);
   });
 
+  it('tells a NoDerivatives license by its code, name or Creative Commons address, and no other', () => {
+    for (const license of [
+      { id: 'CC-BY-ND-2.0' },
+      { id: 'CC-BY-NC-ND-3.0' },
+      { id: 'cc_by_nc_nd_4.0' },
+      { name: 'CC BY-ND 4.0' },
+      { name: 'CC BY-NC-ND 3.0' },
+      { name: 'CC BY-ND-NC 1.0' },
+      { url: 'https://creativecommons.org/licenses/by-nd/2.0/' },
+      { url: 'http://creativecommons.org/licenses/by-nc-nd/3.0/deed.es' },
+      { url: 'https://creativecommons.org/licenses/by-nd-nc/1.0' },
+      // One of them is enough.
+      { id: 'CC-BY-3.0', url: 'https://creativecommons.org/licenses/by-nd/2.0/' },
+    ]) {
+      expect(licenseForbidsDerivatives(license), JSON.stringify(license)).toBe(true);
+    }
+    for (const license of [
+      { id: 'CC-BY-4.0', url: 'https://creativecommons.org/licenses/by/4.0/' },
+      { id: 'CC-BY-SA-4.0', name: 'CC BY-SA 4.0' },
+      { id: 'CC-BY-NC-SA-4.0', url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/' },
+      { id: 'CC0-1.0', url: 'https://creativecommons.org/publicdomain/zero/1.0/' },
+      { id: 'PDM' },
+      { id: 'custom', url: '' },
+      { name: 'ND Films license' },
+      { url: 'https://example.org/licenses/by-nd/2.0/' },
+      {},
+    ]) {
+      expect(licenseForbidsDerivatives(license), JSON.stringify(license)).toBe(false);
+    }
+  });
+
+  it('alters a film’s imagery only where its license allows derivatives and is no ND one', () => {
+    const film = {
+      licenseId: 'CC-BY-3.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
+      allowsDerivatives: true,
+    };
+    expect(filmArtworkMayBeAltered(film)).toBe(true);
+    expect(filmArtworkMayBeAltered({ ...film, allowsDerivatives: false })).toBe(false);
+    // A flag the seed got wrong is overruled by the license itself.
+    expect(
+      filmArtworkMayBeAltered({
+        ...film,
+        licenseUrl: 'https://creativecommons.org/licenses/by-nc-nd/3.0/',
+      }),
+    ).toBe(false);
+    for (const slug of ['dreceres', 'agent-327']) {
+      const definition = CATALOG_FILMS.find((item) => item.slug === slug);
+      expect(definition && framesMayBeCut(definition), slug).toBe(false);
+    }
+    for (const definition of CATALOG_FILMS) {
+      const license = FILM_LICENSES[definition.licenseId];
+      // Every license the catalog names agrees with its own flag.
+      expect(licenseForbidsDerivatives({ id: definition.licenseId, url: license.url })).toBe(
+        definition.licenseId !== 'custom' && !license.allowsDerivatives,
+      );
+      if (!framesMayBeCut(definition)) {
+        // Its frames are whole: no crop is named for them, no preview is cut.
+        expect(definition.poster.centerX, definition.slug).toBeUndefined();
+        expect(definition.backdrop.centerX, definition.slug).toBeUndefined();
+        expect(definition.trailer, definition.slug).toBeUndefined();
+      }
+    }
+  });
+
+  it('shows a NoDerivatives film’s post (a repost’s card, a feed) over its original artwork only', () => {
+    const media = [
+      { id: 'video', type: 'video', url: 'v.m3u8', posterUrl: 'frame?variant=w1280' },
+      { id: 'poster', type: 'image', url: 'poster-crop' },
+      { id: 'still', type: 'image', url: 'still', thumbUrl: 'still?variant=w640' },
+      { id: 'logo', type: 'image', url: 'logo' },
+    ];
+    expect(noDerivativeFilmMedia(media, 'still')).toEqual([
+      {
+        id: 'video',
+        type: 'video',
+        url: 'v.m3u8',
+        posterUrl: 'still',
+        thumbUrl: 'still?variant=w640',
+      },
+      { id: 'still', type: 'image', url: 'still', thumbUrl: 'still?variant=w640' },
+    ]);
+    // No such file among its media: its videos alone, as they are.
+    expect(noDerivativeFilmMedia(media, 'gone')).toEqual([media[0]]);
+  });
+
+  it('shares the original artwork of a film that may not be altered, and draws every other', () => {
+    const art = {
+      cardLandscape: { url: 'https://cdn.example/card.jpg' },
+      backdrop: { url: 'https://cdn.example/frame.png', width: 1920, height: 804 },
+      poster: { url: 'https://cdn.example/poster.jpg' },
+      titleLogo: { url: 'https://cdn.example/logo.png' },
+    };
+    expect(filmShareImage(art, false)).toEqual({ kind: 'original', artwork: art.backdrop });
+    expect(filmShareImage({ poster: art.poster }, false)).toEqual({
+      kind: 'original',
+      artwork: art.poster,
+    });
+    expect(filmShareImage({}, false)).toBeNull();
+    expect(filmShareImage(art, true)).toEqual({
+      kind: 'drawn',
+      source: {
+        artworkUrl: 'https://cdn.example/card.jpg',
+        logoUrl: 'https://cdn.example/logo.png',
+      },
+    });
+  });
+
   it("names each title logo of the catalog's by a transparent PNG it ships, adapted only where its license allows", () => {
     for (const film of CATALOG_FILMS) {
       for (const logo of film.titleLogos ?? []) {
@@ -610,15 +753,21 @@ describe('a film’s page', () => {
   };
 
   it('is indexed with its Movie and VideoObject where it may be shown', () => {
-    const og = mapFilmPageOg(detail, { allowed: true, uploadDate: '2026-12-13T00:00:00.000Z' });
+    const og = mapFilmPageOg(detail, {
+      allowed: true,
+      uploadDate: '2026-12-13T00:00:00.000Z',
+      artworkMayBeAltered: true,
+    });
     expect(og.robots).toBe('index,follow');
     expect(og.omitCanonical).toBeUndefined();
     expect(og.url).toBe('https://mention.org/watch/pendatang');
     expect(og.image).toBe('https://mention.org/watch/pendatang/share.jpg');
     // A title with graphic content unfurls with the brand image, never its artwork.
     expect(
-      mapFilmPageOg({ ...detail, ageRating: '18', sensitiveContent: true }, { allowed: true })
-        .image,
+      mapFilmPageOg(
+        { ...detail, ageRating: '18', sensitiveContent: true },
+        { allowed: true, artworkMayBeAltered: true },
+      ).image,
     ).toBeUndefined();
     const graph = (og.jsonLd?.['@graph'] ?? []) as Record<string, unknown>[];
     const movie = graph.find((node) => node['@type'] === 'Movie');
@@ -647,7 +796,7 @@ describe('a film’s page', () => {
           },
         ],
       },
-      { allowed: true },
+      { allowed: true, artworkMayBeAltered: true },
     );
     const named = ((localized.jsonLd?.['@graph'] ?? []) as Record<string, unknown>[])[0];
     expect(named?.alternateName).toEqual(['Outsiders']);
@@ -655,7 +804,7 @@ describe('a film’s page', () => {
 
   it('states its post’s counts in the Movie and in its first frame, never a hidden one', () => {
     const engagement = { likes: 12, reposts: 1, replies: null, quotes: 2 };
-    const og = mapFilmPageOg(detail, { allowed: true, engagement });
+    const og = mapFilmPageOg(detail, { allowed: true, engagement, artworkMayBeAltered: true });
     const graph = (og.jsonLd?.['@graph'] ?? []) as Record<string, unknown>[];
     const movie = graph.find((node) => node['@type'] === 'Movie');
     expect(movie?.interactionStatistic).toEqual([
@@ -682,7 +831,7 @@ describe('a film’s page', () => {
   it('states the languages it can be heard in only when it has several audio tracks', () => {
     const graph = (og: ReturnType<typeof mapFilmPageOg>) =>
       (og.jsonLd?.['@graph'] ?? []) as Record<string, unknown>[];
-    const plain = graph(mapFilmPageOg(detail, { allowed: true }));
+    const plain = graph(mapFilmPageOg(detail, { allowed: true, artworkMayBeAltered: true }));
     expect(plain.some((node) => 'inLanguage' in node)).toBe(false);
     const audioTracks = ['ms', 'es', 'en'].map((language, index) => ({
       language,
@@ -693,7 +842,9 @@ describe('a film’s page', () => {
       creditUrl: 'https://example.org',
       license: { name: 'CC BY 3.0', url: 'https://creativecommons.org/licenses/by/3.0/' },
     }));
-    const several = graph(mapFilmPageOg({ ...detail, audioTracks }, { allowed: true }));
+    const several = graph(
+      mapFilmPageOg({ ...detail, audioTracks }, { allowed: true, artworkMayBeAltered: true }),
+    );
     expect(several.find((node) => node['@type'] === 'Movie')?.inLanguage).toEqual([
       'ms',
       'es',
@@ -706,8 +857,51 @@ describe('a film’s page', () => {
     ]);
   });
 
+  it('names its original artwork, unaltered and at its own size, when its license allows no derivatives', () => {
+    const nd = {
+      ...detail,
+      backdrop: { url: 'https://cdn.example/still.png', width: 1672, height: 941 },
+      poster: { url: 'https://cdn.example/poster-crop.jpg', width: 384, height: 576 },
+      video: { ...detail.video, posterUrl: 'https://cdn.example/poster?variant=w1280' },
+      license: {
+        name: 'CC BY-NC-ND 3.0',
+        url: 'https://creativecommons.org/licenses/by-nc-nd/3.0/',
+      },
+    };
+    const og = mapFilmPageOg(nd, {
+      allowed: true,
+      artworkMayBeAltered: false,
+      originalArtworkType: 'image/png',
+    });
+    expect(og).toMatchObject({
+      title: 'Pendatang (2023) — Watch on Mention',
+      image: 'https://cdn.example/still.png',
+      imageWidth: 1672,
+      imageHeight: 941,
+      imageType: 'image/png',
+    });
+    const graph = (og.jsonLd?.['@graph'] ?? []) as Record<string, unknown>[];
+    expect(graph.find((node) => node['@type'] === 'Movie')?.image).toBe(
+      'https://cdn.example/still.png',
+    );
+    expect(graph.find((node) => node['@type'] === 'VideoObject')?.thumbnailUrl).toEqual([
+      'https://cdn.example/still.png',
+    ]);
+    // A type its host did not state is left unsaid, never guessed.
+    expect(
+      mapFilmPageOg(nd, { allowed: true, artworkMayBeAltered: false }).imageType,
+    ).toBeUndefined();
+    // The same film where its license allows derivatives: the drawn share image.
+    expect(mapFilmPageOg(nd, { allowed: true, artworkMayBeAltered: true })).toMatchObject({
+      image: 'https://mention.org/watch/pendatang/share.jpg',
+      imageWidth: 1200,
+      imageHeight: 630,
+      imageType: 'image/jpeg',
+    });
+  });
+
   it('is noindex, with no canonical and no file, where it may not', () => {
-    const og = mapFilmPageOg(detail, { allowed: false });
+    const og = mapFilmPageOg(detail, { allowed: false, artworkMayBeAltered: true });
     expect(og.robots).toBe('noindex,follow');
     expect(og.omitCanonical).toBe(true);
     expect(og.jsonLd).toBeUndefined();

@@ -112,3 +112,52 @@ export function canMonetize(film: FilmRights, kind: 'ads' | 'paid'): boolean {
 export function mayPublishFilm(film: FilmRights): boolean {
   return film.allowsCommercial || !!film.permissionDocUrl || film.nonMonetizedLock;
 }
+
+/**
+ * A license that allows NO derivatives (NoDerivatives, "ND"): CC BY-ND and CC BY-NC-ND (and the
+ * 1.0-era CC BY-ND-NC) of any version, named by its code (`CC-BY-ND-2.0`, `CC BY-NC-ND 3.0`) or by
+ * its Creative Commons address (`https://creativecommons.org/licenses/by-nc-nd/3.0/`). Any one of
+ * them naming an ND license is enough: they are read from different places (the license id, the
+ * name shown beside the player, the URL) and a typo in one must not open the film to adaptation.
+ */
+export function licenseForbidsDerivatives(license: {
+  id?: string | null;
+  name?: string | null;
+  url?: string | null;
+}): boolean {
+  const ndCode = (code: string | null | undefined): boolean =>
+    !!code &&
+    /^CC-BY-(?:NC-)?ND(?:-NC)?(?:-|$)/.test(
+      code
+        .trim()
+        .toUpperCase()
+        .replace(/[\s_]+/g, '-'),
+    );
+  const ndUrl =
+    !!license.url &&
+    /^https?:\/\/(?:www\.)?creativecommons\.org\/licenses\/by-(?:nc-)?nd(?:-nc)?(?:\/|$)/i.test(
+      license.url.trim(),
+    );
+  return ndCode(license.id) || ndCode(license.name) || ndUrl;
+}
+
+/** What a film block states about its license, as {@link filmArtworkMayBeAltered} reads it. */
+export interface FilmDerivativeRights {
+  licenseId: string | null;
+  licenseName?: string | null;
+  licenseUrl: string | null;
+  allowsDerivatives: boolean;
+}
+
+/**
+ * Whether Mention may alter a film's imagery: crop, resize, blur, composite it into a share card,
+ * adapt its title logo. Only when its license allows derivatives (`allowsDerivatives`, written by
+ * the seed from {@link FILM_LICENSES}) AND is no NoDerivatives license by its code, name or URL. A
+ * film that may not shows its artwork as published (`filmOriginalArtwork`).
+ */
+export function filmArtworkMayBeAltered(film: FilmDerivativeRights): boolean {
+  return (
+    film.allowsDerivatives &&
+    !licenseForbidsDerivatives({ id: film.licenseId, name: film.licenseName, url: film.licenseUrl })
+  );
+}

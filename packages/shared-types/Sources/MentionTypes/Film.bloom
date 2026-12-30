@@ -90,6 +90,10 @@ public struct CatalogFilmDetail: Codable {
     public var spokenAudioLanguages: [String]
   /// `https://mention.org/watch/<slug>`.
     public var url: String
+  /// Its license allows no derivatives (CC BY-ND, CC BY-NC-ND): its artwork is shown whole and as
+  /// published, never cropped, zoomed, shaded or with its title logo over it; its title is set as
+  /// text beside it. Its `poster` is then its original artwork too, and it has no card art.
+    public var noDerivatives: Bool? = none
 }
 
 public struct CatalogFilmDetailLicense: Codable {
@@ -189,6 +193,10 @@ public struct CatalogFilm: Codable {
     public var spokenAudioLanguages: [String]
   /// `https://mention.org/watch/<slug>`.
     public var url: String
+  /// Its license allows no derivatives (CC BY-ND, CC BY-NC-ND): its artwork is shown whole and as
+  /// published, never cropped, zoomed, shaded or with its title logo over it; its title is set as
+  /// text beside it. Its `poster` is then its original artwork too, and it has no card art.
+    public var noDerivatives: Bool? = none
 }
 
 public struct FilmCatalogRow: Codable {

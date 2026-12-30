@@ -29,6 +29,19 @@ struct FilmDetailPreview: View {
 
   func wide() -> Bool { panelWidth > 0 ? panelWidth >= 620 : Viewport.shared.wide || Viewport.shared.regular }
 
+  /// A film whose artwork may not be altered: that artwork whole, as published, nothing over it.
+  func originalArtwork() -> View {
+    ZStack {
+      if let image = filmOriginalArtOf(film) {
+        Image(image.url).contentFit(.contain).frame(width: .full, height: .full).label(film.title)
+      }
+    }
+    .frame(width: .full, maxHeight: wide() ? "560" : "380")
+    .aspectRatio(filmArtAspect(filmOriginalArtOf(film)))
+    .background(.black)
+    .allowsHitTesting(false)
+  }
+
   func artwork() -> View {
     ZStack {
       if let image = filmHeroArt(film) ?? filmCardArtOf(film, .landscape) {
@@ -54,7 +67,7 @@ struct FilmDetailPreview: View {
   }
 
   func heading() -> View {
-    if let logo = film.titleLogo, !logo.url.isEmpty && film.logoInk != .dark {
+    if !filmArtUnaltered(film), let logo = film.titleLogo, !logo.url.isEmpty && film.logoInk != .dark {
       FilmLogo(logo: logo, title: film.titleLogoAlt ?? film.title, scale: (film.logoScale ?? 1.0) * 1.5, surface: .landscape)
       .label(film.title)
       .headingLevel(1)
@@ -65,7 +78,7 @@ struct FilmDetailPreview: View {
 
   func information() -> View {
     VStack(alignment: .leading, spacing: .md) {
-      if wide() { heading() }
+      if wide() && !filmArtUnaltered(film) { heading() }
       Text(filmDetailsLine(film)).font(.sm).weight(.semibold).foregroundStyle(.white).testID("film-facts")
       Text(film.synopsis).font(.md).leading("24px").foregroundStyle(.white).testID("film-synopsis")
       VStack(alignment: .leading, spacing: .none) {
@@ -94,6 +107,17 @@ struct FilmDetailPreview: View {
   var body: some View {
     let related = filmsLike(catalog, film)
     VStack(alignment: .leading, spacing: .xl) {
+      if filmArtUnaltered(film) {
+        // Its artwork whole above, its title and words under it: nothing is set over the art.
+        VStack(alignment: .leading, spacing: .md) {
+          originalArtwork()
+          VStack(alignment: .leading, spacing: .md) { heading() }
+          .frame(width: .full)
+          .padding(.horizontal, watchCatalogInset(wide: wide()))
+          information()
+        }
+        .frame(width: .full)
+      } else {
       VStack(alignment: .leading, spacing: .md) {
         ZStack {
           artwork()
@@ -110,6 +134,7 @@ struct FilmDetailPreview: View {
         if !wide() { information() }
       }
       .frame(width: .full)
+      }
       actions
       if !related.isEmpty {
         FilmShelf(

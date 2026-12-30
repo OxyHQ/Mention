@@ -293,6 +293,11 @@ export interface ViewerContext {
    */
   readableCatalogPostIds: Map<string, string>;
   /**
+   * Of {@link readableCatalogPostIds}, the films whose license allows no derivatives, each with its
+   * original artwork's file id: their posts show that file as published (`noDerivativeFilmMedia`).
+   */
+  unalteredCatalogArtwork?: Map<string, string>;
+  /**
    * The posts among those asked about that are restricted in THIS reader's country by a
    * `geo_restrict` directive (`resolveGeoRestrictedPosts`): refused to everyone there, their owner
    * included. Empty for a reader whose country is not proven (a restriction is territorial).
