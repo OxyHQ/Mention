@@ -44,6 +44,7 @@ jobs:
           sparse-checkout: |
             .github/
             packages/frontend/toolchain/package.json
+            packages/frontend/pins/
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Release main when a repository it builds with moved
