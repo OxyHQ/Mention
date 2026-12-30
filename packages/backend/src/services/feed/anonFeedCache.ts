@@ -66,6 +66,14 @@ interface AnonFeedCacheKeyInput {
   cursor?: string;
   /** Canonical request locales in preference order. The cached page contains localized bodies. */
   languages?: readonly string[];
+  /**
+   * The reader's own language list (`?langs=`), when the request sends one: it
+   * decides which languages the page was filtered for (a targeted post's
+   * audience, the discovery language predicate), apart from the bodies'
+   * locales above. Absent from the key when absent, so a request without it
+   * keeps the key it always had.
+   */
+  readerLanguages?: readonly string[];
   /** Fully-resolved feed filters (authors, keywords, …). */
   filters?: Record<string, unknown>;
 }
@@ -126,6 +134,9 @@ class AnonFeedCache {
       : 'none';
     const namespacedType = input.namespace ? `${input.namespace}:${input.type}` : input.type;
     const languageKey = input.languages?.join(',') || 'any';
+    const readerKey = input.readerLanguages?.length
+      ? [`langs=${input.readerLanguages.join(',')}`]
+      : [];
     return [
       this.KEY_PREFIX + namespacedType,
       input.sort ?? 'default',
@@ -133,6 +144,7 @@ class AnonFeedCache {
       input.cursor ?? 'first',
       filtersFingerprint,
       languageKey,
+      ...readerKey,
     ].join(':');
   }
 

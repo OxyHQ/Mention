@@ -110,8 +110,16 @@ const LISTED = sql`p.visibility = 'public' and p.status = 'published'
 const RANK = sql`post_engagement_rank(p.stats_likes_count, p.stats_reposts_count,
   p.stats_federated_reposts_count, p.stats_comments_count)`;
 
-/** The trigger's `languages`: the two arrays concatenated, NULL as empty. */
-const LANGUAGES = sql`coalesce(p.classification_languages, '{}') || coalesce(p.translated_languages, '{}')`;
+/**
+ * The trigger's `languages` (0241): an untargeted post's two arrays concatenated,
+ * NULL as empty; a targeted post's audience, or `{*}` when it names `zxx`/`und`.
+ */
+const LANGUAGES = sql`case
+  when p.audience_languages is null
+    then coalesce(p.classification_languages, '{}') || coalesce(p.translated_languages, '{}')
+  when p.audience_languages && array['zxx', 'und']::text[] then array['*']::text[]
+  else p.audience_languages
+end`;
 
 /** The triggers' `has_video` (0163): the post has a `post_media` row of type video. */
 const HAS_VIDEO = sql`exists (select 1 from post_media m where m.post_id = p.id and m.type = 'video')`;

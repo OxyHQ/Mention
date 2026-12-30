@@ -1,5 +1,6 @@
 import { refreshTopicRelations } from '../../../services/topics/topicSuggestions';
 import { discoverySafeSql } from '../feedSafety';
+import { languageKeysAdmit, readableLanguageKeys } from '../feedLanguage';
 import { and, desc, eq, gte } from 'drizzle-orm';
 import { MtnConfig } from '@mention/shared-types';
 import { postClassificationTopicRefs as refs, engagementRankSql, posts } from '../../../db/schema';
@@ -44,6 +45,7 @@ function loadWindows(older = false): Promise<Entry[][]> {
             author: posts.oxyUserId,
             original: posts.classificationLanguages,
             translated: posts.translatedLanguages,
+            audience: posts.audienceLanguages,
             score: engagementRankSql(posts).as('score'),
           })
           .from(posts)
@@ -67,6 +69,7 @@ function loadWindows(older = false): Promise<Entry[][]> {
             author: recent.author,
             original: recent.original,
             translated: recent.translated,
+            audience: recent.audience,
             score: recent.score,
             name: refs.name,
             topicId: refs.topicId,
@@ -83,7 +86,11 @@ function loadWindows(older = false): Promise<Entry[][]> {
             id: row.id,
             author: row.author,
             score: row.score,
-            languages: [...(row.original ?? []), ...(row.translated ?? [])],
+            languages: readableLanguageKeys({
+              classificationLanguages: row.original,
+              translatedLanguages: row.translated,
+              audienceLanguages: row.audience,
+            }),
             tags: new Set(row.tags),
             registryIds: new Set(),
           };
@@ -127,8 +134,7 @@ export async function topicCandidateIds(
         if (seen.has(entry.id) || matches.has(entry.id)) continue;
         // Apply readability before spending either quota. SQL still checks
         // current languages, including newly available translations.
-        if (languages?.length && !entry.languages.some((language) => languages.includes(language)))
-          continue;
+        if (languages?.length && !languageKeysAdmit(entry.languages, languages)) continue;
         if (
           names.some((name) => entry.tags.has(name)) ||
           ids.some((id) => entry.registryIds.has(id))

@@ -1,0 +1,17 @@
+-- oxy:deploy-phase=pre
+-- oxy:statement-timeout=180s
+-- Statistics for `posts.audience_languages` (0239).
+--
+-- ANALYZE of the new column only: without statistics the planner prices
+-- `audience_languages IS NULL` at 0.5% of the rows, where the truth is ~100%,
+-- and every feed lane states that test (CONVENTIONS.md, "a new column a query
+-- filters on is analyzed in the migration that adds it" — here the one after
+-- it, so the ADD COLUMN's lock is not held while it samples). It samples 30k
+-- rows under SHARE UPDATE EXCLUSIVE, which blocks no read or write.
+--
+-- Its index, `posts_audience_languages_gin`, is NOT built here: a migration runs
+-- in a transaction, where it would hold SHARE on `posts` for the whole heap read,
+-- and it cannot be prebuilt before 0239 exists. `db/migrate.ts` builds it
+-- CONCURRENTLY right after the migrations, on the same deploy task, before the
+-- new image serves (`src/db/concurrentIndexes.ts`).
+ANALYZE "posts" ("audience_languages");

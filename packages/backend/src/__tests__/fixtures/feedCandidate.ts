@@ -80,6 +80,7 @@ export function feedCandidate(overrides: Partial<CandidatePost> = {}): Candidate
     quotesDisabled: false,
     boostOf: null,
     quoteOf: null,
+    audienceLanguages: null,
     parentPostId: null,
     threadId: null,
     scheduledFor: null,

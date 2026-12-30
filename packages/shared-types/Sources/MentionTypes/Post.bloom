@@ -107,6 +107,7 @@ public struct HydratedPost: Codable, Identifiable {
   /// Anything re-adding a channel field is re-introducing a second identity for a
   /// post, and the renderer would once again have to choose between them.
     public var parentPostId: String? = none
+    public var audienceLanguages: [String]? = none
     public var replyContext: PostReplyContext? = none
   /// The community note CrowdSource shows under this post, when it has one.
   /// Absent for almost every post. See `communityNotes.ts` for who owns it.
@@ -169,6 +170,7 @@ public struct HydratedPostSummary: Codable, Identifiable {
   /// Anything re-adding a channel field is re-introducing a second identity for a
   /// post, and the renderer would once again have to choose between them.
     public var parentPostId: String? = none
+    public var audienceLanguages: [String]? = none
     public var replyContext: PostReplyContext? = none
   /// The community note CrowdSource shows under this post, when it has one.
   /// Absent for almost every post. See `communityNotes.ts` for who owns it.
@@ -471,6 +473,7 @@ public struct ReplyFeedItem: Codable, Identifiable {
   /// Anything re-adding a channel field is re-introducing a second identity for a
   /// post, and the renderer would once again have to choose between them.
     public var parentPostId: String? = none
+    public var audienceLanguages: [String]? = none
     public var replyContext: PostReplyContext? = none
   /// The community note CrowdSource shows under this post, when it has one.
   /// Absent for almost every post. See `communityNotes.ts` for who owns it.

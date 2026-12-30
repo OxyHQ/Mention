@@ -217,6 +217,12 @@ export interface CreatePostParams {
   replyPermission?: string[];
   reviewReplies?: boolean;
   quotesDisabled?: boolean;
+  /**
+   * The languages the post is targeted at, already normalized
+   * (`resolvePostAudience`); `null`/absent is untargeted. Never federated: it
+   * decides who is SHOWN the post here, not who receives it.
+   */
+  audienceLanguages?: string[] | null;
   metadata?: PostMetadata;
   // Federation fields — only for incoming federated posts
   federation?: PostRecordFederation;
@@ -643,6 +649,7 @@ class PostCreationService {
       hashtags: params.hashtags ?? [],
       reviewReplies: params.reviewReplies ?? false,
       quotesDisabled: params.quotesDisabled ?? false,
+      audienceLanguages: params.audienceLanguages ?? null,
       quoteOf: params.quoteOf ?? null,
       boostOf: params.boostOf ?? null,
       parentPostId: params.parentPostId ?? null,

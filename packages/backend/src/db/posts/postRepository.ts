@@ -844,6 +844,7 @@ function assembleRecord(row: PostRow, children: PostChildRows): PostRecord {
     isEdited: row.isEdited,
     language: optional(row.language),
     translatedLanguages: row.translatedLanguages ?? [],
+    audienceLanguages: row.audienceLanguages ?? null,
     curated: optional(row.curated),
     hashtags: row.hashtags ?? [],
     editHistory: row.editHistory ?? [],
@@ -1288,6 +1289,7 @@ function toPostInsert(input: PostRecordInput, id: string): PostInsert {
     // many URLs it contained, and `filter:links` matched none of them.
     hasLinks: postTextHasLink(content.variants),
     translatedLanguages: translatedBaseLanguages(content.variants),
+    audienceLanguages: input.audienceLanguages ?? null,
     isEdited: false,
     language: input.language ?? null,
     hashtags: input.hashtags ?? [],
@@ -1921,6 +1923,8 @@ export interface PostRecordPatch {
   replyPermission?: ReplyPermission[];
   reviewReplies?: boolean;
   quotesDisabled?: boolean;
+  /** Retarget the post; `null` makes it untargeted. Already normalized. */
+  audienceLanguages?: string[] | null;
   metadata?: Partial<PostRecord['metadata']>;
   postClassification?: Partial<PostRecordClassification>;
   location?: PostRecord['location'] | null;
@@ -1947,6 +1951,7 @@ export async function updatePostRecord(
   const values: Partial<PostInsert> = compact({
     status: patch.status,
     visibility: patch.visibility,
+    audienceLanguages: patch.audienceLanguages,
     language: patch.language,
     hashtags: patch.hashtags,
     isEdited: patch.isEdited,

@@ -631,6 +631,17 @@ export const posts = pgTable(
      * passes the feed's language gate. `null` when it has no translation.
      */
     translatedLanguages: text().array(),
+    /**
+     * The languages the AUTHOR targeted this post at, as base subtags, plus
+     * `zxx` (no linguistic content) or `und` (everyone). NULL — almost every
+     * post — is untargeted, read exactly as before this column existed.
+     *
+     * Set, it REPLACES the text-language test for a reader whose languages are
+     * known: shown when it overlaps theirs or names `zxx`/`und`, never because
+     * of what the caption is written in or translated into. The predicate is
+     * `feedLanguage.ts`; `post_engagement_ranks.languages` carries it too.
+     */
+    audienceLanguages: text().array(),
     /** Coarse region/country code. Best-effort, frequently absent. */
     classificationRegion: text(),
     /** Canonical hashtags in the classification's own normalization. */
@@ -1064,6 +1075,14 @@ export const posts = pgTable(
     index('posts_translated_languages_gin')
       .using('gin', t.translatedLanguages)
       .where(sql`${t.translatedLanguages} is not null`),
+    // Partial for the same reason: only targeted posts carry it. The discovery
+    // language predicate is a disjunction over the three arrays, and Postgres
+    // can serve a disjunction with a BitmapOr only when every arm has an index.
+    // Built CONCURRENTLY by the migrator, not by a migration: its column is new
+    // in the same release (`db/concurrentIndexes.ts`).
+    index('posts_audience_languages_gin')
+      .using('gin', t.audienceLanguages)
+      .where(sql`${t.audienceLanguages} is not null`),
     index('posts_classification_trend_terms_gin').using('gin', t.classificationTrendTerms),
     /**
      * TRIGRAM, not membership — `GET /hashtags/search` (`routes/hashtags.ts`)
@@ -1257,10 +1276,15 @@ export const postEngagementRanks = pgTable(
     /** The post's `is_reply`: the roots-only lanes skip replies inside the index. */
     isReply: boolean().notNull(),
     /**
-     * The post's `classification_languages` followed by its
-     * `translated_languages` (NULL read as empty): `languages && $reader` holds
-     * exactly when the reader-language predicate (`feedLanguage.ts`) does, so a
-     * reader-language lane skips unreadable posts inside the index.
+     * What the reader-language predicate (`feedLanguage.ts`) tests, so a
+     * reader-language lane skips unreadable posts inside the index:
+     *  - an untargeted post: its `classification_languages` followed by its
+     *    `translated_languages` (NULL read as empty);
+     *  - a targeted post (`audience_languages` set): that audience, or `{*}`
+     *    when it names `zxx` or `und`. `*` is no language tag, so only the
+     *    reader list `readerLanguageKeys` builds ever matches it.
+     * `languages && readerLanguageKeys($reader)` holds exactly when the
+     * predicate does over `posts` (`drizzle/0241`).
      */
     languages: text().array().notNull(),
     /**

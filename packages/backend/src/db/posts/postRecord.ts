@@ -189,6 +189,12 @@ export interface PostRecord {
    * of what the author declared — see `translatedBaseLanguages`.
    */
   translatedLanguages: string[];
+  /**
+   * The languages the author targeted the post at (`posts.audience_languages`):
+   * base subtags plus `zxx`/`und`. `null` — almost every post — is untargeted.
+   * The feed and search predicates are `mtn/feed/feedLanguage.ts`.
+   */
+  audienceLanguages: string[] | null;
   curated?: boolean;
   hashtags: string[];
   editHistory: string[];
@@ -286,6 +292,8 @@ export interface PostRecordInput {
   visibility: PostVisibility;
   status: PostPublicationStatus;
   language?: string;
+  /** Already normalized (`normalizeAudienceLanguages`); absent or `null` is untargeted. */
+  audienceLanguages?: string[] | null;
   hashtags?: string[];
   replyPermission?: ReplyPermission[];
   reviewReplies?: boolean;

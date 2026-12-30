@@ -510,6 +510,8 @@ class MtnFeedController {
           limit,
           cursor,
           languages: requestLanguageTags,
+          // `?langs=`: the languages the page is filtered for, when the app names them.
+          readerLanguages: requestLanguages.listed,
           ...(videoFilters || authorVideoSort
             ? {
                 filters: {

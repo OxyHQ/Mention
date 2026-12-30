@@ -423,6 +423,14 @@ a query needs.
 
 Do not add an index speculatively.
 
+**An index on a large existing table over a column the same release adds** is
+declared in `db/concurrentIndexes.ts`, not in a migration: a migration runs in a
+transaction, where it would hold SHARE on the table for the whole heap read,
+and the prebuilt-index guard's "build it out of band first" is impossible
+before the column exists. `db/migrate.ts` builds it `CONCURRENTLY` right after
+the migrations, on the deploy's migration task, before the new image serves.
+The schema still declares it, so drizzle-kit never emits it.
+
 **A new column a query filters on is analyzed in the migration that adds it.**
 Until the table's next autoanalyze (10% of its rows changed) the column has no
 statistics, and the planner prices `IS NULL` on it at 0.5% of the rows whatever

@@ -409,6 +409,10 @@ export async function buildPostSummary(params: {
       : {}),
     // Include parentPostId for thread hierarchy in replies
     ...(post.parentPostId ? { parentPostId: String(post.parentPostId) } : {}),
+    // Who the author targeted the post at; absent when untargeted.
+    ...(Array.isArray(post.audienceLanguages) && post.audienceLanguages.length
+      ? { audienceLanguages: post.audienceLanguages.map(String) }
+      : {}),
     // The reply marker rides on the POST, so every surface that renders one —
     // sliced feed, flat feed, search, saved, thread view — can say "Replying
     // to @…" from the DTO alone. The stored `is_reply` column is the single

@@ -7,7 +7,9 @@ import { buildPostContentPayload, resolveMediaInputs } from '../lib/resolve-medi
 import {
   articleInputSchema,
   attachmentDescriptorSchema,
+  audienceLanguagesSchema,
   eventInputSchema,
+  filmSlugSchema,
   laneIdSchema,
   languageVariantsSchema,
   locationInputSchema,
@@ -58,7 +60,16 @@ const createPostFields = {
     .optional()
     .describe('Mention @handles of local collaborators to invite (max 5 total with IDs)'),
   metadata: postMetadataSchema.optional(),
+  audienceLanguages: audienceLanguagesSchema,
+  filmSlug: filmSlugSchema,
 };
+
+/** Language targeting: one of the two ways, never both (the API refuses both with a 400 too). */
+const AUDIENCE_AND_FILM_ERROR = 'Send either audienceLanguages or filmSlug, not both.';
+
+function sendsAudienceAndFilm(entry: { audienceLanguages?: unknown; filmSlug?: unknown }): boolean {
+  return entry.audienceLanguages != null && entry.filmSlug != null;
+}
 
 /** `variants[0]` IS the primary body, so a second body in `text` would be silently dropped. */
 const TEXT_AND_VARIANTS_ERROR =
@@ -76,12 +87,18 @@ const collaboratorFields = {
 export function registerPostsTools(server: MentionToolRegistrar): void {
   server.tool(
     'create-post',
-    'Create a new post on Mention with optional media, poll, article, event, room, podcast, location, sources, and collaborators (requires authorization). Invite up to 5 local users via collaboratorIds or collaboratorHandles; invitees accept through their own authorized account connection. To publish the same post in several languages, pass variants (e.g. [{tag:"es",text:"…"},{tag:"en",text:"…"}]) instead of text; the first is the primary. File it into one of your lanes with laneId.',
+    'Create a new post on Mention with optional media, poll, article, event, room, podcast, location, sources, and collaborators (requires authorization). Invite up to 5 local users via collaboratorIds or collaboratorHandles; invitees accept through their own authorized account connection. To publish the same post in several languages, pass variants (e.g. [{tag:"es",text:"…"},{tag:"en",text:"…"}]) instead of text; the first is the primary. File it into one of your lanes with laneId. To show the post in feeds and search only to readers of certain languages, pass audienceLanguages (e.g. ["es"]; ["zxx"] for a wordless video or photo, shown to everyone) or filmSlug (a Mention Watch film\'s audience); it still federates as usual.',
     createPostFields,
     withAuthGuard(async (args) => {
       if (sendsTextAndVariants(args)) {
         return {
           content: [{ type: 'text' as const, text: TEXT_AND_VARIANTS_ERROR }],
+          isError: true,
+        };
+      }
+      if (sendsAudienceAndFilm(args)) {
+        return {
+          content: [{ type: 'text' as const, text: AUDIENCE_AND_FILM_ERROR }],
           isError: true,
         };
       }
@@ -115,6 +132,8 @@ export function registerPostsTools(server: MentionToolRegistrar): void {
         if (args.collaboratorIds) body.collaboratorIds = args.collaboratorIds;
         if (args.collaboratorHandles) body.collaboratorHandles = args.collaboratorHandles;
         if (args.metadata) body.metadata = args.metadata;
+        if (args.audienceLanguages) body.audienceLanguages = args.audienceLanguages;
+        if (args.filmSlug) body.filmSlug = args.filmSlug;
 
         const result = await api.post('/posts', body);
         const post = unwrapApiResponse(result);
@@ -131,7 +150,7 @@ export function registerPostsTools(server: MentionToolRegistrar): void {
 
   server.tool(
     'create-thread',
-    'Create a multi-post thread with full attachment support per post (requires authorization). Collaborators are not supported on threads.',
+    "Create a multi-post thread with full attachment support per post (requires authorization). Collaborators are not supported on threads. Each post can be targeted at readers of certain languages with audienceLanguages (or a Mention Watch film's audience with filmSlug), exactly as in create-post.",
     {
       posts: z.array(threadPostSchema).min(2),
       mode: z
@@ -143,6 +162,12 @@ export function registerPostsTools(server: MentionToolRegistrar): void {
       if (posts.some((post) => sendsTextAndVariants(post.content))) {
         return {
           content: [{ type: 'text' as const, text: TEXT_AND_VARIANTS_ERROR }],
+          isError: true,
+        };
+      }
+      if (posts.some(sendsAudienceAndFilm)) {
+        return {
+          content: [{ type: 'text' as const, text: AUDIENCE_AND_FILM_ERROR }],
           isError: true,
         };
       }
@@ -160,6 +185,8 @@ export function registerPostsTools(server: MentionToolRegistrar): void {
             if (post.reviewReplies !== undefined) entry.reviewReplies = post.reviewReplies;
             if (post.quotesDisabled !== undefined) entry.quotesDisabled = post.quotesDisabled;
             if (post.metadata) entry.metadata = post.metadata;
+            if (post.audienceLanguages) entry.audienceLanguages = post.audienceLanguages;
+            if (post.filmSlug) entry.filmSlug = post.filmSlug;
             return entry;
           }),
         );
@@ -205,7 +232,7 @@ export function registerPostsTools(server: MentionToolRegistrar): void {
 
   server.tool(
     'update-post',
-    'Update an existing post including media, sources, language variants, and collaborators within the 30-minute edit window (requires authorization). To change or add language versions send variants (replaces all author variants; the first is the primary) instead of text; editing the primary body drops machine translations.',
+    'Update an existing post including media, sources, language variants, audience languages and collaborators within the 30-minute edit window (requires authorization). To change or add language versions send variants (replaces all author variants; the first is the primary) instead of text; editing the primary body drops machine translations. Retarget who feeds and search show the post to with audienceLanguages (an empty list clears it, making the post shown to everyone again) or filmSlug.',
     {
       id: z.string(),
       text: z.string().optional(),
@@ -214,6 +241,15 @@ export function registerPostsTools(server: MentionToolRegistrar): void {
       sources: z.array(sourceLinkSchema).max(5).optional(),
       visibility: visibilitySchema,
       hashtags: z.array(z.string()).optional(),
+      audienceLanguages: z
+        .array(z.string().min(1).max(35))
+        .max(10)
+        .optional()
+        .describe(
+          'Retarget the post at readers of these languages (BCP-47; "zxx" or "und" for everyone). ' +
+            'An empty list clears the targeting. Send this or filmSlug, not both.',
+        ),
+      filmSlug: filmSlugSchema,
       ...collaboratorFields,
     },
     withAuthGuard(
@@ -225,12 +261,20 @@ export function registerPostsTools(server: MentionToolRegistrar): void {
         sources,
         visibility,
         hashtags,
+        audienceLanguages,
+        filmSlug,
         collaboratorIds,
         collaboratorHandles,
       }) => {
         if (text !== undefined && variants !== undefined) {
           return {
             content: [{ type: 'text' as const, text: TEXT_AND_VARIANTS_ERROR }],
+            isError: true,
+          };
+        }
+        if (sendsAudienceAndFilm({ audienceLanguages, filmSlug })) {
+          return {
+            content: [{ type: 'text' as const, text: AUDIENCE_AND_FILM_ERROR }],
             isError: true,
           };
         }
@@ -248,6 +292,9 @@ export function registerPostsTools(server: MentionToolRegistrar): void {
           const vis = normalizeVisibility(visibility);
           if (vis) body.visibility = vis;
           if (hashtags) body.hashtags = hashtags;
+          // `[]` is sent as-is: it clears the targeting.
+          if (audienceLanguages !== undefined) body.audienceLanguages = audienceLanguages;
+          if (filmSlug) body.filmSlug = filmSlug;
 
           if (collaboratorIds) body.collaboratorIds = collaboratorIds;
           if (collaboratorHandles) body.collaboratorHandles = collaboratorHandles;

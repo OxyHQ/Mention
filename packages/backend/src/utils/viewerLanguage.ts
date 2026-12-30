@@ -34,6 +34,12 @@ const MAX_ACCEPT_LANGUAGE_TAGS = 10;
 export interface RequestLanguages {
   explicit?: string;
   accepted: string[];
+  /**
+   * `?langs=` ({@link requestLanguageList}): the reader's own language list as
+   * the app sends it, signed out included. Only the reader-language set reads it
+   * (`resolveViewerBaseLanguages`, whole); body-variant resolution keeps the ladder.
+   */
+  listed?: string[];
 }
 
 /** Read {@link RequestLanguages} off a request. */
@@ -56,7 +62,12 @@ export function requestLanguageCandidates(req: Request): RequestLanguages {
     }
   }
 
-  return explicit ? { explicit, accepted } : { accepted };
+  const listed = req.query ? requestLanguageList(req) : [];
+  return {
+    ...(explicit ? { explicit } : {}),
+    accepted,
+    ...(listed.length ? { listed } : {}),
+  };
 }
 
 /**

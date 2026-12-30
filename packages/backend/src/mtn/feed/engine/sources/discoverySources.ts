@@ -74,7 +74,12 @@ import { buildPreferredTopicWeights } from '../../../../services/feed/ranking/si
 import { ScoreCursor, chronoOrderBy, type ScoreCursorData } from '../../CursorBuilder';
 import { recordFeedSourceFailed } from '../../feedMetrics';
 import { discoverySafeSql, filterDiscoverable } from '../../feedSafety';
-import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
+import {
+  audienceWithoutLanguageFilterSql,
+  discoveryLanguageSql,
+  viewerLanguageFilter,
+  viewerLanguageSql,
+} from '../../feedLanguage';
 import {
   newestVideoWindowSql,
   videoWindowHint,
@@ -180,7 +185,7 @@ async function selectCandidates(
 function discoveryGuardsSql(ctx: FeedEngineContext): SQL {
   return and(
     discoverySafeSql(),
-    viewerLanguageSql(ctx.viewerBaseLanguages),
+    discoveryLanguageSql(ctx),
     ctx.paginationSession && ctx.rankingAsOf
       ? lte(posts.createdAt, new Date(ctx.rankingAsOf))
       : undefined,
@@ -1169,8 +1174,9 @@ export const exploreSource: SourceModule = {
     // measurement that decided it. `discoverySafeSql()` is already in
     // `conditions` above, so this adds the language half on its own rather than
     // going through `discoveryGuardsSql`.
-    const language = viewerLanguageSql(ctx.viewerBaseLanguages);
-    if (language) conditions.push(language);
+    const language = viewerLanguageSql(ctx.viewerBaseLanguages, ctx.currentUserId);
+    const readable = language ?? discoveryLanguageSql(ctx);
+    if (readable) conditions.push(readable);
 
     const cursorExcluded = excludeSeenSql(parsedCursor?.excludeIds ?? []);
     if (cursorExcluded) conditions.push(cursorExcluded);
@@ -1271,6 +1277,9 @@ export const popularSource: SourceModule = {
     // transition, where there is no keyset yet, that had nothing to exclude on.
     const seen = excludeSeenSql(ctx.seenPostIds ?? []);
     if (seen) baseConditions.push(seen);
+    // The scan states the audience with its `languages`; without them, here.
+    const audience = audienceWithoutLanguageFilterSql(ctx);
+    if (audience) baseConditions.push(audience);
 
     // This source is BOTH For You anonymous and the authenticated never-blank
     // fallback, so it is handed whatever cursor the ranked feed last emitted —
@@ -1428,6 +1437,9 @@ function popularContinuation(
   const conditions: SQL[] = [contentPredicate, discoverySafeSql()];
   const cursorExcluded = excludeSeenSql(parsed?.excludeIds ?? []);
   if (cursorExcluded) conditions.push(cursorExcluded);
+  // The scan states the audience with its `languages`; without them, here.
+  const audience = audienceWithoutLanguageFilterSql(ctx);
+  if (audience) conditions.push(audience);
   return {
     where: and(...conditions) as SQL,
     scope: {

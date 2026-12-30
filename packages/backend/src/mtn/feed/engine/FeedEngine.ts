@@ -106,6 +106,12 @@ import { ApiError } from '../../../utils/error';
 import { runWithFeedSource } from '../../../db/queryMetrics';
 import { loadPostGateContent, loadPostRecords } from '../../../db/posts/postRepository';
 import {
+  findAcceptedCollaborations,
+  findReferencesOutsideAudience,
+} from '../../../db/posts/audienceReferences';
+import { postAudienceAdmits } from '../feedLanguage';
+import { isViewersStoredPost } from '../feedSafety';
+import {
   rankedFeedSessionStore,
   rankedSessionBinding,
   isRankedSessionCursor,
@@ -281,6 +287,52 @@ function buildMutedLanePredicate(
   return (post) => {
     const laneId = post.laneId;
     return typeof laneId !== 'string' || !muted.has(laneId);
+  };
+}
+
+/**
+ * The reader's AUDIENCE predicate (`feedLanguage.ts`), or `undefined` when it
+ * filters nothing: the reader's languages are unknown, or every source of the
+ * definition is one the reader opened on purpose (`SourceModule.audienceExempt`:
+ * a profile, saved posts).
+ *
+ * Every source states the same rule in SQL inside its LIMIT; this is the
+ * always-on second line, for the same reason {@link buildMutedLanePredicate}
+ * lives here: the engine is the one place every definition passes through, a
+ * custom feed's sources and a ranked session's reloaded records included.
+ *
+ * A candidate passes when its own audience admits the reader (or the reader
+ * wrote it) AND it is not a repost/quote of a post targeted away from them. The
+ * second half needs the referenced posts' audiences, which a candidate does not
+ * carry: one primary-key read for the candidates' referenced ids, and only for a
+ * reader with known languages.
+ */
+async function buildAudiencePredicate(
+  exempt: boolean,
+  ctx: FeedEngineContext,
+  candidates: readonly CandidatePost[],
+): Promise<((post: CandidatePost) => boolean) | undefined> {
+  if (exempt || !ctx.viewerBaseLanguages?.length) return undefined;
+  const references = new Set<string>();
+  // Targeted posts this reader is outside of: theirs only if they collaborate on
+  // one, which a shell record (no authorship rows) cannot say by itself.
+  const outsideOwn: string[] = [];
+  for (const post of candidates) {
+    if (post.boostOf) references.add(post.boostOf);
+    if (post.quoteOf) references.add(post.quoteOf);
+    if (!postAudienceAdmits(post, ctx)) outsideOwn.push(post.id);
+  }
+  const [outside, collaborated] = await Promise.all([
+    findReferencesOutsideAudience(references, ctx),
+    findAcceptedCollaborations(outsideOwn, ctx.currentUserId),
+  ]);
+  return (post) => {
+    if (isViewersStoredPost(post, ctx.currentUserId) || collaborated.has(post.id)) return true;
+    if (!postAudienceAdmits(post, ctx)) return false;
+    return !(
+      (post.boostOf && outside.has(post.boostOf)) ||
+      (post.quoteOf && outside.has(post.quoteOf))
+    );
   };
 }
 
@@ -547,7 +599,7 @@ export class FeedEngine {
           parsedScoreCursor,
           measureOnly,
         )
-      : this.finalizeChronological(ctx, exec, pool, cursor, limit);
+      : this.finalizeChronological(ctx, exec, pool, cursor, limit, undefined, definition);
   }
 
   /**
@@ -728,39 +780,41 @@ export class FeedEngine {
     // Independent reads over the same raw window: one wave of round trips.
     const primary =
       definition.id === 'for_you' || definition.id === 'explore' ? primaryBodies(raw) : undefined;
-    const [bellMatches, gateViews, numberIds, screen, preference, bodies] = await Promise.all([
-      definition.id === 'for_you'
-        ? activitySubscriptionMatches(raw, ctx)
-        : new Map<string, string[]>(),
-      this.prepareTextMediaViews(
-        sourceResults.flatMap((rows, index) =>
-          poolNeedsTextMedia ||
-          (gateNeedsTextMedia && !this.registry.getSource(enabledSources[index].module)?.trusted)
-            ? rows
-            : [],
+    const [bellMatches, gateViews, numberIds, screen, preference, bodies, audienceKeep] =
+      await Promise.all([
+        definition.id === 'for_you'
+          ? activitySubscriptionMatches(raw, ctx)
+          : new Map<string, string[]>(),
+        this.prepareTextMediaViews(
+          sourceResults.flatMap((rows, index) =>
+            poolNeedsTextMedia ||
+            (gateNeedsTextMedia && !this.registry.getSource(enabledSources[index].module)?.trusted)
+              ? rows
+              : [],
+          ),
+          [
+            ...definition.filters,
+            ...(sourceResults.some(
+              (rows, index) =>
+                rows.length && !this.registry.getSource(enabledSources[index].module)?.trusted,
+            )
+              ? (definition.discoveryFilters ?? [])
+              : []),
+          ],
         ),
-        [
-          ...definition.filters,
-          ...(sourceResults.some(
-            (rows, index) =>
-              rows.length && !this.registry.getSource(enabledSources[index].module)?.trusted,
-          )
-            ? (definition.discoveryFilters ?? [])
-            : []),
-        ],
-      ),
-      primary ? standaloneNumberIds(raw, primary) : new Set<string>(),
-      screensRecommendations(definition)
-        ? screenRecommendations(
-            this.screenableCandidates(enabledSources, sourceResults, previouslyScanned),
-            ctx,
-            definition.id,
-            primary,
-          )
-        : EMPTY_SCREEN,
-      viewerPreferenceFor(definition, ctx),
-      primary,
-    ]);
+        primary ? standaloneNumberIds(raw, primary) : new Set<string>(),
+        screensRecommendations(definition)
+          ? screenRecommendations(
+              this.screenableCandidates(enabledSources, sourceResults, previouslyScanned),
+              ctx,
+              definition.id,
+              primary,
+            )
+          : EMPTY_SCREEN,
+        viewerPreferenceFor(definition, ctx),
+        primary,
+        buildAudiencePredicate(this.audienceExempt(enabledSources), ctx, raw),
+      ]);
     const chronological = definition.mode === 'chronological' && !exec.ordered;
     // A merge can only consume the range every source has finished.
     // The usual overfetch takes precedence if it ends that range earlier.
@@ -782,6 +836,8 @@ export class FeedEngine {
     // and `/feeds/:id/timeline`). `undefined` for a reader who muted nothing.
     const mutedLaneKeep = buildMutedLanePredicate(ctx);
     if (mutedLaneKeep) poolKeeps.push(mutedLaneKeep);
+    // The reader's audience check, beside it for the same reason.
+    if (audienceKeep) poolKeeps.push(audienceKeep);
     const gateKeeps = this.resolveGateKeeps(definition.discoveryFilters ?? [], ctx);
     const hasGate = gateKeeps.authorFree.length + gateKeeps.authorAware.length > 0;
 
@@ -1083,6 +1139,13 @@ export class FeedEngine {
     const poolKeeps = this.resolveKeepPredicates(definition.filters, ctx);
     const mutedLaneKeep = buildMutedLanePredicate(ctx);
     if (mutedLaneKeep) poolKeeps.push(mutedLaneKeep);
+    // Reloaded records: an audience changed since the page was ranked applies now.
+    const audienceKeep = await buildAudiencePredicate(
+      this.audienceExempt(definition.sources.filter((ref) => ref.enabled)),
+      ctx,
+      candidates,
+    );
+    if (audienceKeep) poolKeeps.push(audienceKeep);
     const gates = this.resolveGateKeeps(definition.discoveryFilters ?? [], ctx);
     if (gates.authorAware.length && candidates.length)
       ctx.authorSummaries = await resolveAuthorQuality(candidates, (post) => post.oxyUserId);
@@ -1278,6 +1341,7 @@ export class FeedEngine {
       maxSliceSize: MtnConfig.feed.maxSliceSize,
       viewerId: ctx.currentUserId,
       excludeFetched: excluded,
+      audience: this.sliceAudience(definition, ctx),
     });
     const maxConsecutive = ctx.feedSettings?.diversity?.maxConsecutiveSameAuthor ?? 1;
     // Rank whole slices so that a fetched reply parent never defines the original.
@@ -1545,6 +1609,30 @@ export class FeedEngine {
   }
 
   /** Resolve the in-memory `keep()` predicates of a set of enabled filter refs. */
+  /**
+   * Who the posts thread slicing FETCHES (continuations, reply parents) are
+   * gated for: the reader, unless the feed is one they opened on purpose
+   * (`audienceExempt`), or their languages are unknown.
+   */
+  private sliceAudience(
+    definition: FeedDefinition,
+    ctx: FeedEngineContext,
+  ): FeedEngineContext | undefined {
+    if (!ctx.viewerBaseLanguages?.length) return undefined;
+    return this.audienceExempt(definition.sources.filter((ref) => ref.enabled)) ? undefined : ctx;
+  }
+
+  /**
+   * Whether the audience check is skipped for these sources: only when EVERY one
+   * is a page the reader opened on purpose (`SourceModule.audienceExempt`).
+   */
+  private audienceExempt(sources: readonly ModuleRef[]): boolean {
+    return (
+      sources.length > 0 &&
+      sources.every((ref) => this.registry.getSource(ref.module)?.audienceExempt === true)
+    );
+  }
+
   private resolveKeepPredicates(
     refs: ModuleRef[],
     ctx: FeedEngineContext,
@@ -1819,6 +1907,7 @@ export class FeedEngine {
       maxSliceSize: MtnConfig.feed.maxSliceSize,
       viewerId: ctx.currentUserId,
       excludeFetched: await recommendationExclusion(definition, ctx),
+      audience: this.sliceAudience(definition, ctx),
     });
 
     // EVERY ranked page — pre-scored or ranked right here — continues under a
@@ -2005,10 +2094,15 @@ export class FeedEngine {
       scanCursor = next;
       if (result.scanLimit || !hasMore || accepted.length >= limit) break;
     }
-    return this.finalizeChronological(ctx, exec, accepted, cursor, limit, {
-      hasMore,
-      nextCursor: hasMore ? scanCursor : undefined,
-    });
+    return this.finalizeChronological(
+      ctx,
+      exec,
+      accepted,
+      cursor,
+      limit,
+      { hasMore, nextCursor: hasMore ? scanCursor : undefined },
+      definition,
+    );
   }
 
   /**
@@ -2025,6 +2119,7 @@ export class FeedEngine {
     cursor: string | undefined,
     limit: number,
     scan?: { hasMore: boolean; nextCursor: string | undefined },
+    definition?: FeedDefinition,
   ): Promise<SlicedFeedResponse> {
     if (exec.ordered) {
       return this.finalizeOrdered(ctx, exec, pool, limit);
@@ -2043,6 +2138,7 @@ export class FeedEngine {
       enableReplyContext: exec.replyContext === true,
       maxSliceSize: MtnConfig.feed.maxSliceSize,
       viewerId: ctx.currentUserId,
+      audience: definition ? this.sliceAudience(definition, ctx) : undefined,
     });
 
     // Social discovery timelines page by the unmodified chronological watermark.
@@ -2224,18 +2320,21 @@ export class FeedEngine {
         definition.id === 'for_you' || definition.id === 'explore'
           ? primaryBodies(candidates)
           : undefined;
-      const [gateViews, authorSummaries, numberIds, screen, bodies] = await Promise.all([
-        this.prepareTextMediaViews(
-          this.needsTextMedia(definition.discoveryFilters ?? [], ctx) ? candidates : [],
-          definition.discoveryFilters ?? [],
-        ),
-        needsAuthors ? resolveAuthorQuality(candidates, (post) => post.oxyUserId) : undefined,
-        primary ? standaloneNumberIds(candidates, primary) : new Set<string>(),
-        screens ? screenRecommendations(candidates, ctx, definition.id, primary) : EMPTY_SCREEN,
-        primary,
-      ]);
+      const [gateViews, authorSummaries, numberIds, screen, bodies, audienceKeep] =
+        await Promise.all([
+          this.prepareTextMediaViews(
+            this.needsTextMedia(definition.discoveryFilters ?? [], ctx) ? candidates : [],
+            definition.discoveryFilters ?? [],
+          ),
+          needsAuthors ? resolveAuthorQuality(candidates, (post) => post.oxyUserId) : undefined,
+          primary ? standaloneNumberIds(candidates, primary) : new Set<string>(),
+          screens ? screenRecommendations(candidates, ctx, definition.id, primary) : EMPTY_SCREEN,
+          primary,
+          // The popular source states the audience in SQL; this is the same second line.
+          buildAudiencePredicate(false, ctx, candidates),
+        ]);
       if (needsAuthors) ctx.authorSummaries = authorSummaries;
-      return { candidates, gateViews, numberIds, screen, bodies };
+      return { candidates, gateViews, numberIds, screen, bodies, audienceKeep };
     };
 
     for (let window = 0; window < maxWindows; window += 1) {
@@ -2253,7 +2352,7 @@ export class FeedEngine {
         });
         break;
       }
-      const { candidates, gateViews, numberIds, screen, bodies } = read;
+      const { candidates, gateViews, numberIds, screen, bodies, audienceKeep } = read;
 
       let scanned = 0;
       for (const post of candidates) {
@@ -2261,6 +2360,7 @@ export class FeedEngine {
         scanned += 1;
         if (numberIds.has(post.id)) continue;
         if (mutedLaneKeep && !mutedLaneKeep(post)) continue;
+        if (audienceKeep && !audienceKeep(post)) continue;
         if (preference.excludes(post)) continue;
         const rejection = screen.rejected.get(post.id);
         if (rejection) {

@@ -28,6 +28,7 @@ import { authorFollowerSnapshots, posts } from '../../../../db/schema';
 import { assemblePostRecords } from '../../../../db/posts/postRepository';
 import { chronoCursorSql, chronoOrderBy } from '../../CursorBuilder';
 import { discoverySafeSql } from '../../feedSafety';
+import { audienceSql } from '../../feedLanguage';
 import { FOLLOWER_SNAPSHOT_INTERVAL_MS } from '../../../../services/accounts/followerSnapshotJob';
 import { clamp } from '@oxy.so/utils/text';
 import { logger } from '../../../../utils/logger';
@@ -217,6 +218,8 @@ export const moreLikeThisSource: SourceModule = {
       notARepostSql(),
     ];
     if (seed.excludeId) conditions.push(ne(posts.id, seed.excludeId));
+    const audience = audienceSql(ctx);
+    if (audience) conditions.push(audience);
 
     const poolSize = Math.min(cap * MORE_LIKE_THIS_POOL_MULTIPLIER, MORE_LIKE_THIS_MAX_POOL);
     const db = getDb();
@@ -321,6 +324,7 @@ export const nearbySource: SourceModule = {
             discoverySafeSql(),
             notARepostSql(),
             sql`ST_DWithin(${posts.geo}, ${point}, ${radiusKm * METRES_PER_KM})`,
+            audienceSql(ctx),
           ),
         )
         .orderBy(sql`${posts.geo} <-> ${point}`)
@@ -341,6 +345,8 @@ export const nearbySource: SourceModule = {
       discoverySafeSql(),
     ];
     if (keyset) conditions.push(keyset);
+    const audience = audienceSql(ctx);
+    if (audience) conditions.push(audience);
 
     const rows = await db
       .select()
@@ -524,7 +530,7 @@ export const risingCreatorsSource: SourceModule = {
   id: 'risingCreators',
   kind: 'source',
   userComposable: true,
-  gather: async (_ctx, _params, cap) => {
+  gather: async (ctx, _params, cap) => {
     const now = Date.now();
     const windowStart = new Date(now - RISING_CREATORS_WINDOW_MS);
     const db = getDb();
@@ -560,6 +566,7 @@ export const risingCreatorsSource: SourceModule = {
           discoverySafeSql(),
           eq(posts.isReply, false),
           notARepostSql(),
+          audienceSql(ctx),
         ),
       )
       .orderBy(...chronoOrderBy())

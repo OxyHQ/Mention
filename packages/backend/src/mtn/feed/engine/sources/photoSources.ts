@@ -30,6 +30,7 @@ import { logger } from '../../../../utils/logger';
 import { followedAuthorsSql } from '../../../../utils/postAuthorship';
 import { chronoOrderBy } from '../../CursorBuilder';
 import { discoverySafeSql } from '../../feedSafety';
+import { audienceSql } from '../../feedLanguage';
 import {
   PHOTO_ORIENTATIONS,
   carriesPhotoSql,
@@ -56,6 +57,12 @@ export interface TrendingPhoto {
   id: string;
   authorId: string | null;
   orientation: PhotoOrientation;
+  /**
+   * The post is targeted at languages or quotes another post, so a reader's
+   * audience gate may drop it (`audienceSql`). Only these entries are checked per
+   * reader before the pick, so the cap is spent on photos this reader is shown.
+   */
+  audienced?: boolean;
 }
 
 /** What every photo source reads, whatever else it narrows by. */
@@ -97,7 +104,12 @@ async function readTrendingPhotos(orientation: PhotoOrientation): Promise<Trendi
       limit: TRENDING_PHOTOS_PER_ORIENTATION,
     }),
   );
-  return rows.map((row) => ({ id: row.id, authorId: row.oxyUserId ?? null, orientation }));
+  return rows.map((row) => ({
+    id: row.id,
+    authorId: row.oxyUserId ?? null,
+    orientation,
+    audienced: row.audienceLanguages != null || row.quoteOf != null,
+  }));
 }
 
 /** Both orientations' trending photos, alternating, each in engagement order. */
@@ -187,9 +199,27 @@ export const trendingPhotosSource: SourceModule = {
   kind: 'source',
   userComposable: false,
   gather: async (ctx, _params, cap) => {
-    const picked = pickTrendingPhotos(await loadTrendingPhotoPool(), ctx, cap);
-    if (picked.length === 0) return [];
     const db = getDb();
+    const pool = await loadTrendingPhotoPool();
+    // The pool is shared by every reader; the audience is this reader's, and it
+    // is applied BEFORE the pick so a hidden photo never takes one of `cap` slots.
+    // Only the targeted entries and quotes are asked about: one primary-key read,
+    // none when the pool holds none or the reader's languages are unknown.
+    const audience = audienceSql(ctx);
+    const asked = audience ? pool.filter((photo) => photo.audienced).map((photo) => photo.id) : [];
+    const shown = asked.length
+      ? new Set(
+          (
+            await db
+              .select({ id: posts.id })
+              .from(posts)
+              .where(and(inArray(posts.id, asked), audience))
+          ).map((row) => row.id),
+        )
+      : undefined;
+    const readable = shown ? pool.filter((photo) => !photo.audienced || shown.has(photo.id)) : pool;
+    const picked = pickTrendingPhotos(readable, ctx, cap);
+    if (picked.length === 0) return [];
     const rows = await db
       .select()
       .from(posts)
@@ -201,6 +231,8 @@ export const trendingPhotosSource: SourceModule = {
           ),
           ...photoPostConditions(),
           carriesPhotoSql(),
+          // Rechecked with the current rows: an audience changed since the pool.
+          audience,
         ),
       );
     const records = await assemblePostRecords(rows, db);
@@ -243,6 +275,7 @@ export const followedPhotosSource: SourceModule = {
           excludeSeenSql(ctx.seenPostIds ?? []),
           authorNotInSql([...excludedPhotoAuthors(ctx)]),
           carriesPhotoSql(),
+          audienceSql(ctx),
         ),
       )
       .orderBy(...chronoOrderBy())

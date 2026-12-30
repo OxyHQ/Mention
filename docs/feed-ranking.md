@@ -713,6 +713,54 @@ The language filter describes the post text, not speech or text embedded inside
 video frames. Mention does not transcribe audio or OCR video as part of feed
 selection.
 
+### Audience languages
+
+An author can target a post at languages (`posts.audience_languages`: base
+subtags, plus `zxx` for no linguistic content and `und` for everyone), through
+`audienceLanguages` or a Mention Watch film's audio (`filmSlug`) on create,
+thread and update, and through the MCP tools. An untargeted post (NULL, almost
+every post) is read exactly as above. A targeted one is shown by its audience
+alone, on every lane, chosen or discovered, and in search:
+
+- a reader whose languages are unknown sees it, like Watch's listing rule;
+- its author always sees it (the author, a channel post's writer, or an
+  accepted collaborator; a pending invitee is not one), discovery lanes included, except the engagement
+  scans (popular, trending, the popular video and media lanes, top replies),
+  whose side table holds no author (see below);
+- `zxx` or `und` shows it to everyone, whatever its caption is written in;
+- otherwise only a reader with a listed language sees it. A machine
+  translation into the reader's language does not admit it.
+
+A repost or quote of a post targeted away from the reader is hidden with it,
+and so is the context thread slicing fetches (a reply's parent, a reposted
+reply's parent, a thread's continuations), as on `GET /lists/:id/timeline`.
+The discovery-language switch does not turn an audience off: with it off,
+`discoveryLanguageSql` and `audienceWithoutLanguageFilterSql` still state the
+audience. Every source states this in SQL inside its LIMIT (`audienceSql` on chosen
+lanes, `viewerLanguageSql` on discovery lanes, `readerLanguageKeys` over
+`post_engagement_ranks.languages`, which the trigger fills with the audience,
+or `*` for everyone, `drizzle/0241`), and the engine applies the same rule to
+every candidate of every definition. Saved posts, a profile and a direct link
+never hide a targeted post. Signed out, the app sends the reader's languages as
+`?langs=`, which also keys the anonymous feed cache; that list applies whole, as
+on Watch, where the `Accept-Language` fallback keeps its three-language cap. Targeting changes who is
+shown a post here, never who receives it: it federates as before.
+
+The engagement scans keep no author exception because the banded read rejects
+a candidate inside `post_engagement_ranks`' covering index, before any join to
+`posts`, and that table carries no author: the exception would need an author
+key in both of its indexes (a rebuild of a multi-million-row table) or a
+per-request list of the reader's own targeted posts (an unbounded owner scan on
+the hottest lanes), and stating it on one read only would break the
+single/banded equivalence `popularEngagementBands.test.ts` holds. The shared
+candidate windows (topic and video hints) hold no reader either, so a reader's
+own targeted post reaches those lanes only through their exact queries. The
+author still sees it on their profile, in Following and through its link.
+
+`posts_audience_languages_gin` is built `CONCURRENTLY` by the migrator right
+after the migrations (`packages/backend/src/db/concurrentIndexes.ts`), not by a migration: its column
+is new in the same release, so it could not be built out of band first.
+
 ### Watch and Clips
 
 The Watch shelf uses the open post's classified topics, hashtags, and author

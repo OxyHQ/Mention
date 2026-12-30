@@ -45,6 +45,7 @@ const RENDERED_FIELDS: Record<keyof PostRecord, boolean> = {
   isEdited: true,
   language: true,
   translatedLanguages: true,
+  audienceLanguages: true,
   curated: true,
   hashtags: true,
   editHistory: true,

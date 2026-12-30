@@ -20,6 +20,15 @@ import { anonFeedCache } from '../../services/feed/anonFeedCache';
 const base = { namespace: 'mtn', type: 'for_you', limit: 30 } as const;
 
 describe('anonFeedCache.buildKey', () => {
+  it('separates a reader-language list (`?langs=`) and keeps the old key without one', () => {
+    const plain = anonFeedCache.buildKey({ ...base, languages: ['en'] });
+    expect(anonFeedCache.buildKey({ ...base, languages: ['en'], readerLanguages: [] })).toBe(plain);
+    const spanish = anonFeedCache.buildKey({ ...base, languages: ['en'], readerLanguages: ['es'] });
+    const french = anonFeedCache.buildKey({ ...base, languages: ['en'], readerLanguages: ['fr'] });
+    expect(spanish).not.toBe(plain);
+    expect(spanish).not.toBe(french);
+  });
+
   it('gives two different language sets two different keys', () => {
     expect(anonFeedCache.buildKey({ ...base, languages: ['es'] })).not.toBe(
       anonFeedCache.buildKey({ ...base, languages: ['de'] }),

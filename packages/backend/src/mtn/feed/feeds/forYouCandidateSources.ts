@@ -89,7 +89,11 @@ import { withoutExcludedTopicPreferences } from '../../../services/topics/exclud
 import { isTopicSlug } from '../../../services/moderation/contentClassification/taxonomy';
 import { localizedSubjectPosts } from '../localizedSubjectPosts';
 import { sensitiveExcludeSql, isSensitivePost } from '../feedSafety';
-import { viewerLanguageFilter, viewerLanguageSql } from '../feedLanguage';
+import {
+  audienceWithoutLanguageFilterSql,
+  discoveryLanguageSql,
+  viewerLanguageFilter,
+} from '../feedLanguage';
 import { isAffinityRelationship } from '../recommendation/viewerChoice';
 import { wantsPolitics } from '../recommendation/interests';
 import { topicCandidateIds } from './topicCandidateWindow';
@@ -163,7 +167,11 @@ export interface GatherForYouCandidatesParams {
 export type PublicDiscoveryParams = Pick<
   GatherForYouCandidatesParams,
   'candidateLimit' | 'rankingAsOf' | 'viewerLanguages' | 'seenPostIds'
-> & { chronologicalCursor?: string };
+> & {
+  chronologicalCursor?: string;
+  /** The signed-in reader: always shown their own targeted posts. */
+  viewerId?: string;
+};
 
 /** Candidate post — same shape the feed engine sources return. */
 export type CandidatePost = EngineCandidatePost;
@@ -251,7 +259,7 @@ function baseWindow(since: Date, asOf?: number): EngagementRankWindow {
  * query-level safety filter at all) and operates on an already-bounded pool.
  */
 function withDiscoveryGuards(conditions: SQL[], params: PublicDiscoveryParams): SQL[] {
-  return withViewerLanguage([...conditions, sensitiveExcludeSql()], params.viewerLanguages);
+  return withViewerLanguage([...conditions, sensitiveExcludeSql()], params);
 }
 
 /**
@@ -279,9 +287,13 @@ function withDiscoveryGuards(conditions: SQL[], params: PublicDiscoveryParams): 
  */
 function withViewerLanguage(
   conditions: SQL[],
-  viewerLanguages: readonly string[] | undefined,
+  params: Pick<PublicDiscoveryParams, 'viewerLanguages' | 'viewerId'>,
 ): SQL[] {
-  const language = viewerLanguageSql(viewerLanguages);
+  // `discoveryLanguageSql`, so an audience applies even with the switch off.
+  const language = discoveryLanguageSql({
+    viewerBaseLanguages: params.viewerLanguages,
+    currentUserId: params.viewerId,
+  });
   return language ? [...conditions, language] : conditions;
 }
 
@@ -530,7 +542,7 @@ export async function gatherActivitySubscriptionsLane(
         ...buildBaseConditions(params.seenPostIds, since, params.rankingAsOf),
         inArray(posts.id, matchedPosts),
       ],
-      params.viewerLanguages,
+      params,
     ),
     params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.following,
     params.candidateLimit !== undefined,
@@ -572,7 +584,7 @@ export async function gatherFollowingLane(
         ),
         followed,
       ],
-      params.viewerLanguages,
+      params,
     ),
     params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.following,
     params.candidateLimit !== undefined,
@@ -597,7 +609,7 @@ export async function gatherSubscribedListsLane(
         ),
         followedAuthorsSql(subscribedListMemberIds, since),
       ],
-      params.viewerLanguages,
+      params,
     ),
     params.candidateLimit ?? MtnConfig.feed.candidateSources.perSource.following,
     params.candidateLimit !== undefined,
@@ -627,7 +639,7 @@ export async function gatherAffinityLane(
       ),
       followedAuthorsSql(affinityAuthorIds, since),
     ],
-    params.viewerLanguages,
+    params,
   );
   return blendedSource('affinity', conditions, cap, failOnError);
 }
@@ -804,6 +816,11 @@ export async function gatherTrendingLane(params: PublicDiscoveryParams): Promise
         ...buildBaseConditionsOutsideScan(params.seenPostIds),
         await chronoCursorSql(params.chronologicalCursor),
         sensitiveExcludeSql(),
+        // The scan states the audience with its `languages`; without them, here.
+        audienceWithoutLanguageFilterSql({
+          viewerBaseLanguages: params.viewerLanguages,
+          currentUserId: params.viewerId,
+        }),
       ) as SQL,
       window: baseWindow(
         recencyStart(params.rankingAsOf),
