@@ -141,8 +141,7 @@ files of `@mention` on Oxy's CDN (`cloud.oxy.so`, a Cloudflare Worker over R2 th
 by its address). Mention names those addresses only in answers it gives to readers inside the film's
 countries, but an address, once known, plays anywhere unless the file itself is limited. So the seed limits
 them: an Oxy application that declares `oxy:files` write and lists the account in its `contentAccountIds`
-(`@mention` for Mention Watch) may limit its own files to some countries (OxyHQ/oxy
-`docs/engineering/file-country-restriction.md`). It is the call the seed already makes to store them, acting
+(`@mention` for Mention Watch) may limit its own files to some countries ([file-country-restriction](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/file-country-restriction.md)). It is the call the seed already makes to store them, acting
 for `@mention` with the person who operates it as requester (ADR 0066): no new scope, key, flag or credential.
 
 ```
