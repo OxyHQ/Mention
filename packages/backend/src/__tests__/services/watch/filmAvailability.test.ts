@@ -10,8 +10,10 @@ import {
   filmAllowedIn,
   FilmAvailabilityError,
   isCountryLimited,
+  FILES_ARE_COUNTRY_RESTRICTED,
   isFilmCountry,
   normalizeAllowedCountries,
+  publishableCountries,
 } from '../../../services/watch/filmAvailability';
 import {
   buildCatalog,
@@ -128,6 +130,37 @@ describe('a title’s country list as it is written', () => {
   it('holds for every film of the catalog as it is defined', () => {
     for (const film of CATALOG_FILMS) {
       expect(() => definedCountries(film), film.slug).not.toThrow();
+    }
+  });
+});
+
+describe('a title limited to some countries whose files are not', () => {
+  it('is not written by the seed while Oxy cannot restrict a file by country', () => {
+    expect(FILES_ARE_COUNTRY_RESTRICTED).toBe(false);
+    expect(() => publishableCountries({ slug: 'us-only', allowedCountries: ['us'] })).toThrow(
+      /us-only: limited to US, but its files would stay publicly playable/,
+    );
+    expect(() =>
+      publishableCountries({ slug: 'trio', allowedCountries: ['ES', 'FR', 'DE'] }),
+    ).toThrow(FilmAvailabilityError);
+  });
+
+  it('leaves a worldwide title alone, and takes a limited one once its files are restricted', () => {
+    for (const countries of [undefined, null, []]) {
+      expect(publishableCountries({ slug: 'worldwide', allowedCountries: countries })).toBeNull();
+    }
+    expect(publishableCountries({ slug: 'us-only', allowedCountries: ['us'] }, true)).toEqual([
+      'US',
+    ]);
+    // A code that is not a country is refused whatever the files.
+    expect(() => publishableCountries({ slug: 'typo', allowedCountries: ['UK'] }, true)).toThrow(
+      'typo:',
+    );
+  });
+
+  it('holds for every film of the catalog as it is defined', () => {
+    for (const film of CATALOG_FILMS) {
+      expect(() => publishableCountries(film), film.slug).not.toThrow();
     }
   });
 });

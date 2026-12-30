@@ -97,3 +97,33 @@ export function definedCountries(film: {
     throw error;
   }
 }
+
+/**
+ * Whether a limited title's FILES are restricted by country where they are served, not only
+ * Mention's pages and API (docs/film-catalog.md "What it does not cover"). They are not: a film's
+ * files are public on Oxy's CDN (`cloud.oxy.so`), whose Worker blocks a country only for a file Oxy's
+ * legal-order flow marked, and Oxy offers an application no way to mark its own, to read a private file
+ * as itself, or to mint a time-limited address (Mention's registered scopes are `files:read` and
+ * `files:write`). Until it does, and the seed stores a limited title's files that way, this stays
+ * false and the seed refuses a title with a country list: an address once named to a reader inside
+ * would play anywhere.
+ */
+export const FILES_ARE_COUNTRY_RESTRICTED = false;
+
+/**
+ * A definition's countries ({@link definedCountries}), refused when the title would be limited while
+ * its files are not ({@link FILES_ARE_COUNTRY_RESTRICTED}). What the seed checks, in a plan as in a run.
+ */
+export function publishableCountries(
+  film: { slug: string; allowedCountries?: readonly string[] | null },
+  filesRestricted: boolean = FILES_ARE_COUNTRY_RESTRICTED,
+): string[] | null {
+  const countries = definedCountries(film);
+  if (countries && !filesRestricted) {
+    throw new FilmAvailabilityError(
+      `${film.slug}: limited to ${countries.join(', ')}, but its files would stay publicly playable from Oxy's CDN in every country; ` +
+        `a title with a country list is not written until Oxy can restrict a file by country (docs/film-catalog.md "What it does not cover")`,
+    );
+  }
+  return countries;
+}

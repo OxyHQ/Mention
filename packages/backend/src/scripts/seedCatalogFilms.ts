@@ -85,7 +85,7 @@ import x59Nasa from '../services/watch/subtitles/x59Nasa.json';
 import laJovenTierraEn from '../services/watch/subtitles/la-joven-tierra.en.json';
 import valkaamaValkaama from '../services/watch/subtitles/valkaamaValkaama.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
-import { definedCountries } from '../services/watch/filmAvailability';
+import { publishableCountries } from '../services/watch/filmAvailability';
 import { createLargeUploadOxyClient } from '../runtime/oxyClient';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
@@ -1052,16 +1052,13 @@ function say(line: string): void {
 }
 
 /**
- * Refused in a plan as in a run: a country that is not one would show the film to nobody. A film
- * limited to some countries says so, and what that does and does not cover (docs/film-catalog.md
- * "Geo-blocking"): Mention's own surfaces refuse everyone else, but its files are public on Oxy's CDN.
+ * Refused in a plan as in a run: a country that is not one would show the film to nobody, and a country
+ * list is not written while the film's files could still be played from any country
+ * (`publishableCountries`, docs/film-catalog.md "Geo-blocking").
  */
 function assertFilmAvailability(film: CatalogFilmDefinition): void {
-  const countries = definedCountries(film);
-  if (!countries) return;
-  say(
-    `${film.slug}: shown only in ${countries.join(', ')}; Mention's pages, API, search and subtitles refuse every other reader (and one whose country is unknown), but its files stay public on Oxy's CDN`,
-  );
+  const countries = publishableCountries(film);
+  if (countries) say(`${film.slug}: shown only in ${countries.join(', ')}`);
 }
 
 /**
