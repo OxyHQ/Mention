@@ -114,7 +114,7 @@ test("a film whose license allows no derivatives shows its original artwork whol
   // The same film under a license that allows derivatives: the composed hero and the drawn share card.
   #expect(!filmArtUnaltered(film))
   #expect(filmHeroArt(film) == still)
-  #expect(filmShareItem(film).image == "\(mentionWebBase)/watch/any-nd-film/share.jpg")
+  #expect(filmShareItem(film).image == "\(mentionWebBase)/watch/post-any-nd-film/share.jpg")
   film.noDerivatives = true
   #expect(filmArtUnaltered(film))
   #expect(filmHeroArt(film) == none)
