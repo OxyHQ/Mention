@@ -26,8 +26,8 @@ import { loadMutedLaneIds } from '../../services/moderation/safety/viewerSafety'
 import type { UserBehaviorRecord } from '../../db/userProfile/userBehaviorRecord';
 import { logger } from '../../utils/logger';
 import {
+  languageLadder,
   loadViewerLanguages,
-  readerLanguageTags,
   type RequestLanguages,
 } from '../../utils/viewerLanguage';
 import type { FeedEngineContext } from './engine/types';
@@ -63,11 +63,37 @@ const MAX_VIEWER_LANGUAGES = MtnConfig.feed.discoveryLanguage.maxViewerLanguages
  */
 export function resolveViewerBaseLanguages(
   accountLanguages: readonly string[],
-  requestLanguages: readonly string[],
+  requestLanguages: RequestLanguages | readonly string[] | undefined,
 ): string[] {
   const account = toBaseLanguages(accountLanguages);
   if (account.length > 0) return account;
-  return toBaseLanguages(requestLanguages).slice(0, MAX_VIEWER_LANGUAGES);
+  // The app's own list (`?langs=`, the languages the reader chose, signed out
+  // included) applies whole, as Mention Watch reads it: it is already bounded
+  // (`requestLanguageList`), and it is a declaration rather than a device
+  // default. Only the header/query fallbacks are capped.
+  if (requestLanguages && !Array.isArray(requestLanguages)) {
+    const request = requestLanguages as RequestLanguages;
+    if (request.listed?.length) return toBaseLanguages(request.listed);
+    return toBaseLanguages(languageLadder(request)).slice(0, MAX_VIEWER_LANGUAGES);
+  }
+  return toBaseLanguages((requestLanguages as readonly string[] | undefined) ?? []).slice(
+    0,
+    MAX_VIEWER_LANGUAGES,
+  );
+}
+
+/**
+ * {@link resolveViewerBaseLanguages} for one request, outside a feed: the
+ * signed-in reader's account locales (`loadViewerLanguages`, cached), else the
+ * request's. Fails soft to the request's languages, and to `[]` (unknown).
+ */
+export async function loadRequestViewerBaseLanguages(
+  userId: string | undefined,
+  oxyClient: OxyClient | undefined,
+  requestLanguages: RequestLanguages,
+): Promise<string[]> {
+  const account = await loadViewerLanguages(userId, oxyClient);
+  return resolveViewerBaseLanguages(account, requestLanguages);
 }
 
 /**
@@ -286,10 +312,7 @@ export async function loadViewerFeedContext(
     // base form. Resolved for an ANONYMOUS reader too — they have no account, but
     // they do have a request, and a signed-out For You was the surface with no
     // language signal at all (measured 48% `de` on a 6.8%-`de` corpus).
-    viewerBaseLanguages: resolveViewerBaseLanguages(
-      viewerLanguages,
-      readerLanguageTags(requestLanguages),
-    ),
+    viewerBaseLanguages: resolveViewerBaseLanguages(viewerLanguages, requestLanguages),
     // Lanes this reader silenced. Applied by `FeedEngine` as an in-memory
     // predicate — EMPTY for almost everybody, in which case it costs nothing.
     mutedLaneIds,

@@ -39,6 +39,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../controllers/feed.controller', () => ({
   feedController: { transformPostsWithProfiles: mocks.transformPostsWithProfiles },
 }));
+// The reader's account locales are an Oxy owner read (`viewerLanguagesAndGate`
+// owns it); here the reader declares none, so `?langs=` decides.
+vi.mock('../../utils/viewerLanguage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/viewerLanguage')>()),
+  loadViewerLanguages: vi.fn(async () => []),
+}));
 // The endorsement outbox is a fire-and-forget Oxy signal with its own queries.
 vi.mock('../../services/feed/EndorsementSignalService', () => ({
   endorsementSignalService: {
@@ -900,6 +906,29 @@ describe('GET /lists/:id/timeline', () => {
         .from(posts)
         .where(inArray(posts.id, [shown.id, hidden.id])),
     ).toHaveLength(2);
+  });
+
+  it("drops a post targeted away from the reader's languages, inside the page", async () => {
+    const listId = await seedList({ isPublic: true, members: [MEMBER_A] });
+    const open = await seedMemberPost(MEMBER_A, { createdAt: new Date(Date.now() + 3_000) });
+    const spanish = await seedMemberPost(MEMBER_A, {
+      audienceLanguages: ['es'],
+      createdAt: new Date(Date.now() + 2_000),
+    });
+    const wordless = await seedMemberPost(MEMBER_A, {
+      audienceLanguages: ['zxx'],
+      createdAt: new Date(Date.now() + 1_000),
+    });
+
+    // `?langs=en`: the Spanish post never takes one of the two slots.
+    const english = await timeline(listId, { limit: 2, langs: 'en' });
+    expect(english.items.map((item) => item.id)).toEqual([open.id, wordless.id]);
+    const spanishReader = await timeline(listId, { limit: 50, langs: 'es' });
+    expect(spanishReader.items.map((item) => item.id)).toContain(spanish.id);
+    // A reader whose languages are unknown is filtered by nothing.
+    expect((await timeline(listId, { limit: 50 })).items.map((item) => item.id)).toContain(
+      spanish.id,
+    );
   });
 
   it('returns an empty page for a list with no members, without querying posts', async () => {

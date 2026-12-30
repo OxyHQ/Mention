@@ -18,7 +18,17 @@ import {
   selectPostsByEngagementRank,
   setEngagementRankTableLanesForTests,
 } from '../db/posts/engagementRankScan';
-import { findReferencesOutsideAudience } from '../db/posts/audienceReferences';
+import {
+  findAcceptedCollaborations,
+  findReferencesOutsideAudience,
+} from '../db/posts/audienceReferences';
+import { uuidv7 } from '@oxy.so/db';
+import { threadSlicingService } from '../services/posts/ThreadSlicingService';
+import {
+  resetTrendingPhotoPool,
+  trendingPhotosSource,
+} from '../mtn/feed/engine/sources/photoSources';
+import { newVoicesSource } from '../mtn/feed/engine/sources/socialSources';
 import { audienceSql, readableInLanguagesSql, viewerLanguageSql } from '../mtn/feed/feedLanguage';
 import { followingSource, globalDiscoverySource } from '../mtn/feed/engine/sources/forYouSources';
 import { authoredSource, keywordsSource } from '../mtn/feed/engine/sources/userSources';
@@ -309,5 +319,132 @@ describe('the repository round trip', () => {
 
     const untargeted = await seed();
     expect((await loadPostRecord(untargeted))?.audienceLanguages).toBeNull();
+  });
+});
+
+describe('accepted collaborators count as authors, pending invitees do not', () => {
+  it('in the discovery and chosen-lane SQL and in the reference lookup', async () => {
+    const coWritten = await seed({
+      audienceLanguages: ['es'],
+      authorship: [
+        { oxyUserId: AUTHOR, role: 'owner', status: 'accepted' },
+        { oxyUserId: VIEWER, role: 'collaborator', status: 'accepted' },
+      ],
+    });
+    const invited = await seed({
+      audienceLanguages: ['es'],
+      authorship: [
+        { oxyUserId: AUTHOR, role: 'owner', status: 'accepted' },
+        { oxyUserId: VIEWER, role: 'collaborator', status: 'pending' },
+      ],
+    });
+    const viewer = { viewerBaseLanguages: ['en'], currentUserId: VIEWER };
+
+    for (const where of [viewerLanguageSql(['en'], VIEWER), audienceSql(viewer)]) {
+      const ids = await idsWhere(where);
+      expect(ids).toContain(coWritten);
+      expect(ids).not.toContain(invited);
+    }
+    expect([...(await findReferencesOutsideAudience([coWritten, invited], viewer))]).toEqual([
+      invited,
+    ]);
+    expect([...(await findAcceptedCollaborations([coWritten, invited], VIEWER))]).toEqual([
+      coWritten,
+    ]);
+  });
+});
+
+describe('thread slicing fetches only what the reader may be shown', () => {
+  it('drops a targeted reply parent, reposted reply parent and continuation', async () => {
+    const parent = await seed({ oxyUserId: OTHER, audienceLanguages: ['es'] });
+    const reply = await seed({ written: ['en'], parentPostId: parent });
+    const repost = await seed({
+      oxyUserId: OTHER,
+      type: PostType.REPOST,
+      boostOf: reply,
+      content: { variants: [] },
+    });
+    const rootId = uuidv7();
+    const root = await seed({ id: rootId, threadId: rootId, written: ['en'] });
+    const continuation = await seed({
+      threadId: root,
+      parentPostId: root,
+      audienceLanguages: ['es'],
+    });
+    const records = await Promise.all([reply, repost, root].map((id) => loadPostRecord(id)));
+    const page = records.filter((record) => record !== null);
+    const fetched = async (audience?: { viewerBaseLanguages: string[] }) => {
+      const { additionalPostIds } = await threadSlicingService.sliceFeed(page as never, {
+        enableReplyContext: true,
+        enableBoostedReplyContext: true,
+        enableThreadGrouping: true,
+        audience,
+      });
+      return additionalPostIds;
+    };
+
+    // A feed the reader opened on purpose (no audience) keeps the context.
+    const open = await fetched();
+    expect(open).toContain(parent);
+    expect(open).toContain(continuation);
+
+    const english = await fetched({ viewerBaseLanguages: ['en'] });
+    expect(english).not.toContain(parent);
+    expect(english).not.toContain(continuation);
+  });
+});
+
+describe('caps are spent after the audience gate', () => {
+  it('trendingPhotos picks a photo the reader is shown, not one the recheck drops', async () => {
+    resetTrendingPhotoPool();
+    const image = () => ({
+      id: `file-${randomUUID()}`,
+      type: 'image' as const,
+      width: 4000,
+      height: 3000,
+    });
+    const targeted = await seed({
+      type: PostType.IMAGE,
+      written: ['es'],
+      audienceLanguages: ['es'],
+      likes: 90_000_000,
+      content: { variants: [{ source: 'author', text: 'foto', tag: 'es' }], media: [image()] },
+    });
+    const shown = await seed({
+      type: PostType.IMAGE,
+      written: ['en'],
+      likes: 80_000_000,
+      content: { variants: [{ source: 'author', text: 'photo', tag: 'en' }], media: [image()] },
+    });
+    const page = await trendingPhotosSource.gather(
+      { currentUserId: VIEWER, viewerBaseLanguages: ['en'] },
+      {},
+      1,
+    );
+    expect(page.map((post) => String(post.id))).toEqual([shown]);
+    void targeted;
+    resetTrendingPhotoPool();
+  });
+
+  it("newVoices serves the author's newest post the reader is shown", async () => {
+    const voice = scope.user(`voice-${randomUUID().slice(0, 8)}`);
+    const older = await seed({ oxyUserId: voice, written: ['en'], createdAt: at(10_000) });
+    const newer = await seed({
+      oxyUserId: voice,
+      audienceLanguages: ['es'],
+      createdAt: at(20_000),
+    });
+    const hiddenOnly = scope.user(`hidden-${randomUUID().slice(0, 8)}`);
+    const onlyTargeted = await seed({
+      oxyUserId: hiddenOnly,
+      audienceLanguages: ['es'],
+      createdAt: at(30_000),
+    });
+    const page = idsOf(
+      await newVoicesSource.gather({ currentUserId: VIEWER, viewerBaseLanguages: ['en'] }, {}, 50),
+    );
+    expect(page).toContain(older);
+    expect(page).not.toContain(newer);
+    expect(page).not.toContain(onlyTargeted);
   });
 });

@@ -37,11 +37,7 @@ import { isAbsoluteHttpUrl } from '../connectors/shared/url';
 import { discoverySafeSql, showsSensitivePost, viewersPostSql } from '../mtn/feed/feedSafety';
 import { audienceSql } from '../mtn/feed/feedLanguage';
 import { resolveViewerBaseLanguages } from '../mtn/feed/feedContext';
-import {
-  loadViewerLanguages,
-  readerLanguageTags,
-  requestLanguageCandidates,
-} from '../utils/viewerLanguage';
+import { loadViewerLanguages, requestLanguageCandidates } from '../utils/viewerLanguage';
 import { notCollapsedCrosspostSql } from '../utils/feedQueryBuilder';
 import {
   loadMuteWords,
@@ -310,7 +306,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         ]);
       const viewerBaseLanguages = resolveViewerBaseLanguages(
         accountLanguages,
-        readerLanguageTags(requestLanguageCandidates(req)),
+        requestLanguageCandidates(req),
       );
       const compiledMuteWords = compileMuteWords(muteWords);
 

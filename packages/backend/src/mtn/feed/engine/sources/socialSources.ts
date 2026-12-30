@@ -581,13 +581,17 @@ export const newVoicesSource: SourceModule = {
   kind: 'source',
   userComposable: true,
   gather: async (ctx, _params, cap) => {
+    const audience = audienceSql(ctx);
     const windowStart = new Date(Date.now() - MtnConfig.feed.candidateSources.recencyWindowMs);
     const db = getDb();
 
     const groups = await db
       .select({
         oxyUserId: posts.oxyUserId,
-        latestPostId: sql<string>`(array_agg(${posts.id} order by ${posts.createdAt} desc, ${posts.id} desc))[1]`,
+        // The author's newest post THIS reader is shown (their audience gate,
+        // before the LIMIT), while `count(*)` still measures how much the author
+        // posts at all: an author is not made "new" by posts hidden from one reader.
+        latestPostId: sql<string>`(array_agg(${posts.id} order by ${posts.createdAt} desc, ${posts.id} desc) filter (where ${audience ?? sql`true`}))[1]`,
       })
       .from(posts)
       .where(
@@ -603,7 +607,12 @@ export const newVoicesSource: SourceModule = {
         ),
       )
       .groupBy(posts.oxyUserId)
-      .having(sql`count(*) <= ${NEW_VOICE_MAX_RECENT_POSTS}`)
+      .having(
+        and(
+          sql`count(*) <= ${NEW_VOICE_MAX_RECENT_POSTS}`,
+          audience ? sql`bool_or(${audience})` : undefined,
+        ) as SQL,
+      )
       .orderBy(desc(sql`min(${posts.createdAt})`))
       .limit(cap);
 

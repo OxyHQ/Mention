@@ -723,14 +723,17 @@ every post) is read exactly as above. A targeted one is shown by its audience
 alone, on every lane, chosen or discovered, and in search:
 
 - a reader whose languages are unknown sees it, like Watch's listing rule;
-- its author always sees it, discovery lanes included, except the engagement
+- its author always sees it (the author, a channel post's writer, or an
+  accepted collaborator; a pending invitee is not one), discovery lanes included, except the engagement
   scans (popular, trending, the popular video and media lanes, top replies),
   whose side table holds no author (see below);
 - `zxx` or `und` shows it to everyone, whatever its caption is written in;
 - otherwise only a reader with a listed language sees it. A machine
   translation into the reader's language does not admit it.
 
-A repost or quote of a post targeted away from the reader is hidden with it.
+A repost or quote of a post targeted away from the reader is hidden with it,
+and so is the context thread slicing fetches (a reply's parent, a reposted
+reply's parent, a thread's continuations), as on `GET /lists/:id/timeline`.
 The discovery-language switch does not turn an audience off: with it off,
 `discoveryLanguageSql` and `audienceWithoutLanguageFilterSql` still state the
 audience. Every source states this in SQL inside its LIMIT (`audienceSql` on chosen
@@ -739,7 +742,8 @@ lanes, `viewerLanguageSql` on discovery lanes, `readerLanguageKeys` over
 or `*` for everyone, `drizzle/0241`), and the engine applies the same rule to
 every candidate of every definition. Saved posts, a profile and a direct link
 never hide a targeted post. Signed out, the app sends the reader's languages as
-`?langs=`, which also keys the anonymous feed cache. Targeting changes who is
+`?langs=`, which also keys the anonymous feed cache; that list applies whole, as
+on Watch, where the `Accept-Language` fallback keeps its three-language cap. Targeting changes who is
 shown a post here, never who receives it: it federates as before.
 
 The engagement scans keep no author exception because the banded read rejects

@@ -11,7 +11,11 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
  */
 
 const outsideAudience = vi.hoisted(() => new Set<string>());
+const collaborations = vi.hoisted(() => new Set<string>());
 vi.mock('../db/posts/audienceReferences', () => ({
+  findAcceptedCollaborations: vi.fn(async (ids: Iterable<string>, viewerId?: string) =>
+    viewerId ? new Set([...ids].filter((id) => collaborations.has(id))) : new Set<string>(),
+  ),
   findReferencesOutsideAudience: vi.fn(
     async (ids: Iterable<string>, viewer: { viewerBaseLanguages?: readonly string[] }) =>
       viewer.viewerBaseLanguages?.length
@@ -181,6 +185,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   outsideAudience.clear();
   outsideAudience.add('targeted-original');
+  collaborations.clear();
   registry = new FeedModuleRegistry();
   engine = new FeedEngine(registry);
 });
@@ -212,6 +217,33 @@ describe('FeedEngine — audience languages', () => {
     expect(ids(result.items)).toEqual(
       ids([untargeted, spanish, wordless, everyone, ownSpanish, repostOfOpen]),
     );
+  });
+
+  it('keeps a targeted post the reader co-wrote, accepted, and drops one they were only invited to', async () => {
+    // A shell record carries no authorship rows: the engine looks collaborations up.
+    const coWrittenShell = makePost(9, { audienceLanguages: ['es'], authorship: [] });
+    const accepted = makePost(10, {
+      audienceLanguages: ['es'],
+      authorship: [
+        { oxyUserId: 'author-10', role: 'owner', status: 'accepted' },
+        { oxyUserId: 'viewer', role: 'collaborator', status: 'accepted' },
+      ],
+    });
+    const pending = makePost(11, {
+      audienceLanguages: ['es'],
+      authorship: [
+        { oxyUserId: 'author-11', role: 'owner', status: 'accepted' },
+        { oxyUserId: 'viewer', role: 'collaborator', status: 'pending' },
+      ],
+    });
+    collaborations.add(coWrittenShell.id);
+    registry.register(sourceReturning('keywords', [coWrittenShell, accepted, pending]));
+    const result = await engine.run(
+      customDefinition,
+      { currentUserId: 'viewer', viewerBaseLanguages: ['en'] },
+      { limit: 20 },
+    );
+    expect(ids(result.items)).toEqual(ids([coWrittenShell, accepted]));
   });
 
   it('filters nothing for a reader whose languages are unknown', async () => {

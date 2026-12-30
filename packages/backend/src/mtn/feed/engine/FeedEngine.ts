@@ -105,8 +105,12 @@ import type {
 import { ApiError } from '../../../utils/error';
 import { runWithFeedSource } from '../../../db/queryMetrics';
 import { loadPostGateContent, loadPostRecords } from '../../../db/posts/postRepository';
-import { findReferencesOutsideAudience } from '../../../db/posts/audienceReferences';
+import {
+  findAcceptedCollaborations,
+  findReferencesOutsideAudience,
+} from '../../../db/posts/audienceReferences';
 import { postAudienceAdmits } from '../feedLanguage';
+import { isViewersStoredPost } from '../feedSafety';
 import {
   rankedFeedSessionStore,
   rankedSessionBinding,
@@ -310,13 +314,20 @@ async function buildAudiencePredicate(
 ): Promise<((post: CandidatePost) => boolean) | undefined> {
   if (exempt || !ctx.viewerBaseLanguages?.length) return undefined;
   const references = new Set<string>();
+  // Targeted posts this reader is outside of: theirs only if they collaborate on
+  // one, which a shell record (no authorship rows) cannot say by itself.
+  const outsideOwn: string[] = [];
   for (const post of candidates) {
     if (post.boostOf) references.add(post.boostOf);
     if (post.quoteOf) references.add(post.quoteOf);
+    if (!postAudienceAdmits(post, ctx)) outsideOwn.push(post.id);
   }
-  const outside = await findReferencesOutsideAudience(references, ctx);
+  const [outside, collaborated] = await Promise.all([
+    findReferencesOutsideAudience(references, ctx),
+    findAcceptedCollaborations(outsideOwn, ctx.currentUserId),
+  ]);
   return (post) => {
-    if (ctx.currentUserId && post.oxyUserId === ctx.currentUserId) return true;
+    if (isViewersStoredPost(post, ctx.currentUserId) || collaborated.has(post.id)) return true;
     if (!postAudienceAdmits(post, ctx)) return false;
     return !(
       (post.boostOf && outside.has(post.boostOf)) ||
@@ -588,7 +599,7 @@ export class FeedEngine {
           parsedScoreCursor,
           measureOnly,
         )
-      : this.finalizeChronological(ctx, exec, pool, cursor, limit);
+      : this.finalizeChronological(ctx, exec, pool, cursor, limit, undefined, definition);
   }
 
   /**
@@ -1330,6 +1341,7 @@ export class FeedEngine {
       maxSliceSize: MtnConfig.feed.maxSliceSize,
       viewerId: ctx.currentUserId,
       excludeFetched: excluded,
+      audience: this.sliceAudience(definition, ctx),
     });
     const maxConsecutive = ctx.feedSettings?.diversity?.maxConsecutiveSameAuthor ?? 1;
     // Rank whole slices so that a fetched reply parent never defines the original.
@@ -1597,6 +1609,19 @@ export class FeedEngine {
   }
 
   /** Resolve the in-memory `keep()` predicates of a set of enabled filter refs. */
+  /**
+   * Who the posts thread slicing FETCHES (continuations, reply parents) are
+   * gated for: the reader, unless the feed is one they opened on purpose
+   * (`audienceExempt`), or their languages are unknown.
+   */
+  private sliceAudience(
+    definition: FeedDefinition,
+    ctx: FeedEngineContext,
+  ): FeedEngineContext | undefined {
+    if (!ctx.viewerBaseLanguages?.length) return undefined;
+    return this.audienceExempt(definition.sources.filter((ref) => ref.enabled)) ? undefined : ctx;
+  }
+
   /**
    * Whether the audience check is skipped for these sources: only when EVERY one
    * is a page the reader opened on purpose (`SourceModule.audienceExempt`).
@@ -1882,6 +1907,7 @@ export class FeedEngine {
       maxSliceSize: MtnConfig.feed.maxSliceSize,
       viewerId: ctx.currentUserId,
       excludeFetched: await recommendationExclusion(definition, ctx),
+      audience: this.sliceAudience(definition, ctx),
     });
 
     // EVERY ranked page — pre-scored or ranked right here — continues under a
@@ -2068,10 +2094,15 @@ export class FeedEngine {
       scanCursor = next;
       if (result.scanLimit || !hasMore || accepted.length >= limit) break;
     }
-    return this.finalizeChronological(ctx, exec, accepted, cursor, limit, {
-      hasMore,
-      nextCursor: hasMore ? scanCursor : undefined,
-    });
+    return this.finalizeChronological(
+      ctx,
+      exec,
+      accepted,
+      cursor,
+      limit,
+      { hasMore, nextCursor: hasMore ? scanCursor : undefined },
+      definition,
+    );
   }
 
   /**
@@ -2088,6 +2119,7 @@ export class FeedEngine {
     cursor: string | undefined,
     limit: number,
     scan?: { hasMore: boolean; nextCursor: string | undefined },
+    definition?: FeedDefinition,
   ): Promise<SlicedFeedResponse> {
     if (exec.ordered) {
       return this.finalizeOrdered(ctx, exec, pool, limit);
@@ -2106,6 +2138,7 @@ export class FeedEngine {
       enableReplyContext: exec.replyContext === true,
       maxSliceSize: MtnConfig.feed.maxSliceSize,
       viewerId: ctx.currentUserId,
+      audience: definition ? this.sliceAudience(definition, ctx) : undefined,
     });
 
     // Social discovery timelines page by the unmodified chronological watermark.

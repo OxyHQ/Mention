@@ -27,6 +27,7 @@ import {
 } from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
 import { logger } from '../../utils/logger';
+import { audienceSql, type AudienceViewer } from '../../mtn/feed/feedLanguage';
 
 export interface ThreadSlicingOptions {
   enableThreadGrouping: boolean;
@@ -48,6 +49,14 @@ export interface ThreadSlicingOptions {
    * already judged and are not asked about.
    */
   excludeFetched?: (post: PostRecord) => boolean;
+  /**
+   * The reader whose audience gate (`audienceSql`) every post fetched here must
+   * pass: a thread continuation or a reply parent targeted at languages they do
+   * not read, or a repost/quote of one, is not given to them as context. Set by
+   * the engine for every feed but the ones the reader opened on purpose (saved, a
+   * profile); absent, nothing is filtered.
+   */
+  audience?: AudienceViewer;
 }
 
 interface RawPost {
@@ -117,13 +126,13 @@ class ThreadSlicingService {
     // Gather thread children and parent posts in parallel
     const [threadChildrenMap, parentPostMap, repostedReplyParents] = await Promise.all([
       opts.enableThreadGrouping
-        ? this.fetchThreadChildren(posts, opts.maxSliceSize, opts.excludeFetched)
+        ? this.fetchThreadChildren(posts, opts.maxSliceSize, opts.excludeFetched, opts.audience)
         : Promise.resolve(new Map<string, RawPost[]>()),
       opts.enableReplyContext
-        ? this.fetchParentPosts(posts, postById, opts.excludeFetched)
+        ? this.fetchParentPosts(posts, postById, opts.excludeFetched, opts.audience)
         : Promise.resolve(new Map<string, RawPost>()),
       opts.enableBoostedReplyContext
-        ? this.fetchRepostedReplyParents(posts, postById, opts.excludeFetched)
+        ? this.fetchRepostedReplyParents(posts, postById, opts.excludeFetched, opts.audience)
         : Promise.resolve(new Map<string, RawPost>()),
     ]);
 
@@ -250,6 +259,7 @@ class ThreadSlicingService {
     posts: RawPost[],
     maxSliceSize: number,
     exclude: ThreadSlicingOptions['excludeFetched'],
+    audience?: AudienceViewer,
   ): Promise<Map<string, RawPost[]>> {
     const result = new Map<string, RawPost[]>();
 
@@ -283,6 +293,8 @@ class ThreadSlicingService {
           eq(postsTable.visibility, PostVisibility.PUBLIC),
           eq(postsTable.status, 'published'),
           or(...threadConditions),
+          // Inside the LIMIT, so a hidden continuation never takes a slot.
+          audience ? audienceSql(audience) : undefined,
         ),
         {
           orderBy: [asc(postsTable.createdAt), asc(postsTable.id)],
@@ -319,6 +331,7 @@ class ThreadSlicingService {
     posts: Iterable<Pick<RawPost, 'parentPostId'>>,
     postById: Map<string, RawPost>,
     exclude: ThreadSlicingOptions['excludeFetched'],
+    audience?: AudienceViewer,
   ): Promise<Map<string, RawPost>> {
     const result = new Map<string, RawPost>();
 
@@ -346,6 +359,7 @@ class ThreadSlicingService {
           // post ACL per viewer, and a followers-only parent that a follower IS
           // entitled to see must still reach them.
           eq(postsTable.status, 'published'),
+          audience ? audienceSql(audience) : undefined,
         ),
         // Re-keyed by id below, so the order is required by the signature rather
         // than observed by anything.
@@ -373,6 +387,7 @@ class ThreadSlicingService {
     posts: RawPost[],
     postById: Map<string, RawPost>,
     exclude: ThreadSlicingOptions['excludeFetched'],
+    audience?: AudienceViewer,
   ): Promise<Map<string, RawPost>> {
     const result = new Map<string, RawPost>();
     const reposts = posts.filter(isRepost);
@@ -396,7 +411,7 @@ class ThreadSlicingService {
         }
       }
 
-      const parents = await this.fetchParentPosts(originals.values(), postById, exclude);
+      const parents = await this.fetchParentPosts(originals.values(), postById, exclude, audience);
 
       for (const repost of reposts) {
         const parentId = originals.get(repost.boostOf)?.parentPostId;

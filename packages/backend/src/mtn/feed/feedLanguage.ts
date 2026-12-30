@@ -69,6 +69,8 @@ import {
 import { qualified } from '@oxy.so/db';
 import { and, arrayOverlaps, or, sql, type SQL } from 'drizzle-orm';
 import { posts } from '../../db/schema';
+import { postAuthorships } from '../../db/schema/postContent';
+import { isViewersStoredPost, type AuthoredPostShape, viewersPostSql } from './feedSafety';
 
 /**
  * The reader-language predicate for a DISCOVERY query, or `undefined` when no
@@ -171,12 +173,13 @@ export function viewerLanguageFilter(
 export function readableInLanguagesSql(languages: readonly string[], viewerId?: string): SQL {
   const list = [...languages];
   const audience = audienceMatchList(list);
-  // The author always sees their own TARGETED post. Untargeted posts keep the
-  // rule above for their author too, so the first conjunct's author arm is
-  // limited to targeted posts; `posts_owner_chrono_idx` leads with the author,
-  // so the arm keeps the disjunction BitmapOr-able. Omitted by the shared
-  // caches and the engagement scans, which hold no reader (see `EngagementRankScan`).
-  const own = viewerId ? sql`${qualified(posts.oxyUserId)} = ${viewerId}` : undefined;
+  // The author always sees their own TARGETED post: its author, a channel
+  // post's writer, or an accepted collaborator (`viewersPostSql`; a pending
+  // invitee is not one). Untargeted posts keep the rule above for them too, so
+  // the first conjunct's author arms are limited to targeted posts, and each arm
+  // has an index (`viewerTargetedPostArms`), so the disjunction stays
+  // BitmapOr-able. Omitted by the shared caches and the engagement scans, which
+  // hold no reader (see `EngagementRankScan`).
   // Two conjuncts rather than `untargeted and readable or targeted and admitted`,
   // so the first stays a plain disjunction of three GIN-indexed overlaps that a
   // BitmapOr can serve (`posts_audience_languages_gin` is the third arm). The
@@ -189,14 +192,38 @@ export function readableInLanguagesSql(languages: readonly string[], viewerId?: 
       arrayOverlaps(posts.classificationLanguages, list),
       arrayOverlaps(posts.translatedLanguages, list),
       arrayOverlaps(posts.audienceLanguages, audience),
-      own && sql`(${own} and ${qualified(posts.audienceLanguages)} is not null)`,
+      ...(viewerId ? viewerTargetedPostArms(viewerId) : []),
     ),
     or(
       sql`${qualified(posts.audienceLanguages)} is null`,
       arrayOverlaps(posts.audienceLanguages, audience),
-      own,
+      viewerId ? viewersPostSql(viewerId) : undefined,
     ),
   ) as SQL;
+}
+
+/**
+ * The reader's own TARGETED posts, as disjunction arms that each have an index:
+ * authored (`posts_owner_chrono_idx`), written as a channel's
+ * (`posts_written_by_oxy_user_id_idx`), and collaborated on, through the
+ * primary key over the reader's accepted collaborator rows
+ * (`post_authorships_author_chrono_idx`; collaborations are few, where owner rows
+ * are one per post an author ever wrote). The same set {@link viewersPostSql}
+ * names, restricted to targeted posts.
+ */
+function viewerTargetedPostArms(viewerId: string): SQL[] {
+  const targeted = sql`${qualified(posts.audienceLanguages)} is not null`;
+  const collaborations = sql`array(
+    select ${qualified(postAuthorships.postId)} from ${postAuthorships}
+    where ${qualified(postAuthorships.oxyUserId)} = ${viewerId}
+      and ${qualified(postAuthorships.role)} = 'collaborator'
+      and ${qualified(postAuthorships.status)} = 'accepted'
+  )`;
+  return [
+    sql`(${qualified(posts.oxyUserId)} = ${viewerId} and ${targeted})`,
+    sql`(${qualified(posts.writtenByOxyUserId)} = ${viewerId} and ${targeted})`,
+    sql`(${qualified(posts.id)} = any(${collaborations}) and ${targeted})`,
+  ];
 }
 
 /** The base languages that admit a reader of `languages` to a targeted post: theirs, `zxx`, `und`. */
@@ -265,7 +292,7 @@ function ownAudienceSql(languages: readonly string[], viewerId: string | undefin
   return or(
     sql`${qualified(posts.audienceLanguages)} is null`,
     arrayOverlaps(posts.audienceLanguages, audience),
-    viewerId ? sql`${qualified(posts.oxyUserId)} = ${viewerId}` : undefined,
+    viewerId ? viewersPostSql(viewerId) : undefined,
   ) as SQL;
 }
 
@@ -286,7 +313,20 @@ export function audienceReferencesSql(languages: readonly string[], viewerId?: s
       where "audience_ref"."id" in (${repostOf}, ${quoteOf})
         and "audience_ref"."audience_languages" is not null
         and not ("audience_ref"."audience_languages" && ${sql.param(audience)}::text[])
-        ${viewerId ? sql`and "audience_ref"."oxy_user_id" is distinct from ${viewerId}` : sql``}
+        ${
+          viewerId
+            ? sql`and not (
+                "audience_ref"."oxy_user_id" is not distinct from ${viewerId}
+                or "audience_ref"."written_by_oxy_user_id" is not distinct from ${viewerId}
+                or exists (
+                  select 1 from ${postAuthorships}
+                  where ${qualified(postAuthorships.postId)} = "audience_ref"."id"
+                    and ${qualified(postAuthorships.oxyUserId)} = ${viewerId}
+                    and ${qualified(postAuthorships.status)} = 'accepted'
+                )
+              )`
+            : sql``
+        }
     )
   )`;
 }
@@ -306,12 +346,18 @@ export function audienceAdmits(
   return audience.some((language) => viewerBaseLanguages.includes(language));
 }
 
-/** Whether `viewer` may see this stored post by its own audience: admitted, or its author. */
+/**
+ * Whether `viewer` may see this stored post by its own audience: admitted, or
+ * theirs — author, channel writer or ACCEPTED collaborator (`isViewersStoredPost`;
+ * a pending invitee is not one). Reads `authorship`, which a shell record
+ * (`assembleShellRecords`) does not carry: the engine looks collaborations up for
+ * those (`findAcceptedCollaborations`).
+ */
 export function postAudienceAdmits(
-  post: { audienceLanguages?: readonly string[] | null; oxyUserId?: string | null },
+  post: AuthoredPostShape & { audienceLanguages?: readonly string[] | null },
   viewer: AudienceViewer,
 ): boolean {
-  if (viewer.currentUserId && post.oxyUserId === viewer.currentUserId) return true;
+  if (isViewersStoredPost(post, viewer.currentUserId)) return true;
   return audienceAdmits(post.audienceLanguages, viewer.viewerBaseLanguages);
 }
 

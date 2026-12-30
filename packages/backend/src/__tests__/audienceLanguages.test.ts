@@ -25,7 +25,7 @@ import {
   readableLanguageKeys,
 } from '../mtn/feed/feedLanguage';
 import { resolvePostAudience } from '../services/posts/postAudienceLanguages';
-import { readerLanguageTags, requestLanguageCandidates } from '../utils/viewerLanguage';
+import { requestLanguageCandidates } from '../utils/viewerLanguage';
 import { resolveViewerBaseLanguages } from '../mtn/feed/feedContext';
 
 beforeEach(() => {
@@ -155,17 +155,17 @@ describe("a request's ?langs=", () => {
   const request = (query: Record<string, string>, accepted: string[] = []) =>
     requestLanguageCandidates({ query, acceptsLanguages: () => accepted } as never);
 
-  it('is the reader-language set over Accept-Language, and the account still wins', () => {
-    const guest = request({ langs: 'fr-FR,es' }, ['de-DE']);
-    expect(guest.listed).toEqual(['fr-FR', 'es']);
-    expect(readerLanguageTags(guest)).toEqual(['fr-FR', 'es']);
-    expect(resolveViewerBaseLanguages([], readerLanguageTags(guest))).toEqual(['fr', 'es']);
-    expect(resolveViewerBaseLanguages(['en-GB'], readerLanguageTags(guest))).toEqual(['en']);
+  it('is the reader-language set over Accept-Language, whole, and the account still wins', () => {
+    const guest = request({ langs: 'fr-FR,es,de,it,pt' }, ['ja-JP']);
+    expect(guest.listed).toEqual(['fr-FR', 'es', 'de', 'it', 'pt']);
+    // The app's own list is not cut to the three-language fallback cap, as on Watch.
+    expect(resolveViewerBaseLanguages([], guest)).toEqual(['fr', 'es', 'de', 'it', 'pt']);
+    expect(resolveViewerBaseLanguages(['en-GB'], guest)).toEqual(['en']);
   });
 
-  it('leaves the ladder as it was without one', () => {
-    const plain = request({ lang: 'it' }, ['de-DE']);
+  it('caps the header and ?lang fallbacks as before', () => {
+    const plain = request({ lang: 'it' }, ['de-DE', 'fr-FR', 'es-ES', 'pt-PT']);
     expect(plain.listed).toBeUndefined();
-    expect(readerLanguageTags(plain)).toEqual(['it', 'de-DE']);
+    expect(resolveViewerBaseLanguages([], plain)).toEqual(['it', 'de', 'fr']);
   });
 });

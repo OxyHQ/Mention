@@ -30,6 +30,8 @@ import { canViewList } from '../services/accounts/listAccess';
 import { logger } from '../utils/logger';
 import { queryString } from '../utils/queryParams';
 import { requestLanguageCandidates } from '../utils/viewerLanguage';
+import { audienceSql } from '../mtn/feed/feedLanguage';
+import { loadRequestViewerBaseLanguages } from '../mtn/feed/feedContext';
 import { resolvePageLimit, resolvePageOffset } from '@oxy.so/utils/paging';
 import { notCollapsedCrosspostSql } from '../utils/feedQueryBuilder';
 import { feedIPRateLimiter, feedRateLimiter } from '../middleware/security';
@@ -827,10 +829,25 @@ router.get('/:id/timeline', ...timelineRateLimiters, async (req: AuthRequest, re
     // ObjectId encoded its creation time — and stopped agreeing the moment ids
     // became uuid v7.
     const keyset = await chronoCursorSql(cursor);
+    const requestLanguages = requestLanguageCandidates(req);
+    const scopedOxyClient = createScopedOxyClient(req);
+    // The reader's audience gate (`feedLanguage.ts`), inside the LIMIT like the
+    // list lane of the feed engine: a post targeted at languages they do not read,
+    // or a repost/quote of one, never takes a slot. The cursor is the last row
+    // served, so paging is unchanged.
+    const audience = audienceSql({
+      viewerBaseLanguages: await loadRequestViewerBaseLanguages(
+        userId,
+        scopedOxyClient,
+        requestLanguages,
+      ),
+      currentUserId: userId,
+    });
     const scope = and(
       inArray(posts.oxyUserId, memberIds),
       eq(posts.visibility, 'public'),
       notCollapsedCrosspostSql(),
+      audience,
     ) as SQL;
     const docs =
       memberIds.length === 0
@@ -844,17 +861,12 @@ router.get('/:id/timeline', ...timelineRateLimiters, async (req: AuthRequest, re
     const anchor = hasMore ? toReturn[limit - 1] : undefined;
     const nextCursor = anchor ? encodeChronoCursor(anchor.createdAt, anchor.id) : undefined;
     const transformed = await withholdSensitivePosts(
-      await feedController.transformPostsWithProfiles(
-        toReturn,
-        userId,
-        createScopedOxyClient(req),
-        {
-          safetyRequester: safetyRequesterFor(req),
-          catalogReader: catalogReader(req),
-          requestLanguages: requestLanguageCandidates(req),
-          rethrow: true,
-        },
-      ),
+      await feedController.transformPostsWithProfiles(toReturn, userId, scopedOxyClient, {
+        safetyRequester: safetyRequesterFor(req),
+        catalogReader: catalogReader(req),
+        requestLanguages,
+        rethrow: true,
+      }),
       { viewerId: userId },
     );
     // Date lives on the hydrated post's `metadata` (HydratedPost has no top-level
