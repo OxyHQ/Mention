@@ -78,6 +78,7 @@ import { resolveMcpAutoAcceptIds } from '../../mcp/utils/resolveMcpAutoAcceptIds
 import { federateAsResolvedActor } from '../../connectors/outboundFederation';
 import { toFederationPostPayload } from '../../services/serviceRegistry';
 import { loadScheduledChain } from '../../services/scheduling/scheduledChain';
+import { resolvePostAudience } from '../../services/posts/postAudienceLanguages';
 import {
   MAX_TEXT_LENGTH,
   buildOrderedAttachments,
@@ -244,6 +245,23 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
       }
       patch.scheduledFor = nextScheduledFor;
       rescheduledTo = nextScheduledFor;
+    }
+
+    // Retargeting (`feedLanguage.ts`): `audienceLanguages` (null or [] clears
+    // it) or a film's audience by `filmSlug`. Absent from the body, the stored
+    // audience stands. A boost takes none, as on create.
+    if (req.body.audienceLanguages !== undefined || req.body.filmSlug != null) {
+      if (post.boostOf) {
+        return res.status(400).json({ message: 'A boost cannot be targeted at languages' });
+      }
+      const audience = await resolvePostAudience(
+        { audienceLanguages: req.body.audienceLanguages, filmSlug: req.body.filmSlug },
+        'update',
+      );
+      if (!audience.ok) return res.status(audience.status).json({ message: audience.message });
+      if (audience.audienceLanguages !== undefined) {
+        patch.audienceLanguages = audience.audienceLanguages;
+      }
     }
 
     // Support both flat body fields and nested content object from frontend
@@ -719,6 +737,9 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
         ? { postClassification: { ...post.postClassification, ...patch.postClassification } }
         : {}),
       ...(patch.location !== undefined ? { location: patch.location ?? undefined } : {}),
+      ...(patch.audienceLanguages !== undefined
+        ? { audienceLanguages: patch.audienceLanguages }
+        : {}),
       // Carried onto the in-memory record so the response this request hydrates
       // already shows the correction it just made. Without it the marker appears
       // only on the NEXT read of the post.

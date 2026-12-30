@@ -230,6 +230,14 @@ export interface SourceModule {
    * viewer chose their author.
    */
   recommendsUnchosen?: boolean;
+  /**
+   * The source serves a page the reader opened on purpose — an author's own
+   * profile tabs (`authored`) or their saved posts (`saved`) — where a post's
+   * audience languages never hide it, as a direct link never does. A feed made
+   * only of such sources skips the engine's audience check; every other feed
+   * applies it to every candidate (`feedLanguage.ts`).
+   */
+  audienceExempt?: boolean;
   gather(
     ctx: FeedEngineContext,
     params: Record<string, unknown>,

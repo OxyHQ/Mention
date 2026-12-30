@@ -35,6 +35,13 @@ import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../utils/c
 import { scanTextEntities } from '@mention/shared-types/textEntities';
 import { isAbsoluteHttpUrl } from '../connectors/shared/url';
 import { discoverySafeSql, showsSensitivePost, viewersPostSql } from '../mtn/feed/feedSafety';
+import { audienceSql } from '../mtn/feed/feedLanguage';
+import { resolveViewerBaseLanguages } from '../mtn/feed/feedContext';
+import {
+  loadViewerLanguages,
+  readerLanguageTags,
+  requestLanguageCandidates,
+} from '../utils/viewerLanguage';
 import { notCollapsedCrosspostSql } from '../utils/feedQueryBuilder';
 import {
   loadMuteWords,
@@ -291,12 +298,20 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       // (no opt-in, no mutes) and soft-fail to their safe default.
       // The `from:`/`to:` operator lookups need nothing from the rules, so all
       // four reads share one round trip.
-      const [showSensitiveContent, muteWords, authorId, mentionedId] = await Promise.all([
-        loadShowSensitiveContent(currentUserId),
-        loadMuteWords(currentUserId),
-        operators.from ? resolveOperatorUserId(operators.from, currentUserId) : undefined,
-        operators.to ? resolveOperatorUserId(operators.to, currentUserId) : undefined,
-      ]);
+      const [showSensitiveContent, muteWords, authorId, mentionedId, accountLanguages] =
+        await Promise.all([
+          loadShowSensitiveContent(currentUserId),
+          loadMuteWords(currentUserId),
+          operators.from ? resolveOperatorUserId(operators.from, currentUserId) : undefined,
+          operators.to ? resolveOperatorUserId(operators.to, currentUserId) : undefined,
+          // The reader's languages, on the feed's rungs: account locales, else
+          // `?langs=`, `?lang=`, `Accept-Language`. Soft-fails to `[]` (unknown).
+          loadViewerLanguages(currentUserId, createScopedOxyClient(req)),
+        ]);
+      const viewerBaseLanguages = resolveViewerBaseLanguages(
+        accountLanguages,
+        readerLanguageTags(requestLanguageCandidates(req)),
+      );
       const compiledMuteWords = compileMuteWords(muteWords);
 
       // Build query with filters
@@ -314,6 +329,11 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         const safe = discoverySafeSql();
         conditions.push(currentUserId ? sql`(${safe} or ${viewersPostSql(currentUserId)})` : safe);
       }
+      // A post targeted at languages the reader does not read, or a repost or
+      // quote of one, is not a search result for them (`feedLanguage.ts`).
+      // Inside the LIMIT, like the safety gate above. Unknown languages: none.
+      const audience = audienceSql({ viewerBaseLanguages, currentUserId });
+      if (audience) conditions.push(audience);
 
       // --- Operator-based filters ---
 

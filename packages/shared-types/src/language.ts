@@ -125,3 +125,56 @@ export function toBaseLanguages(tags: readonly unknown[]): string[] {
   }
   return [...seen];
 }
+
+/**
+ * ISO 639-2 `zxx`: no linguistic content (a wordless video, a photo, music).
+ * ISO 639-2 `und`: undetermined, which an audience reads as "everyone".
+ *
+ * A post whose audience names either one is shown to every reader, whatever
+ * language its caption is in.
+ */
+export const AUDIENCE_LANGUAGES_FOR_EVERYONE = ['zxx', 'und'] as const;
+
+/** How many languages a post may be targeted at. */
+export const MAX_AUDIENCE_LANGUAGES = 10;
+
+/** Whether an audience list is shown to every reader (`zxx` or `und`). */
+export function audienceIsEveryone(audience: readonly string[]): boolean {
+  return audience.some((tag) =>
+    (AUDIENCE_LANGUAGES_FOR_EVERYONE as readonly string[]).includes(tag),
+  );
+}
+
+export type AudienceLanguagesResult =
+  { ok: true; languages: string[] } | { ok: false; error: string };
+
+/**
+ * Validate and normalize the languages a post is targeted at: every entry a
+ * BCP-47 tag (`zxx` and `und` included), reduced to its base subtag (`es-ES` →
+ * `es`), lowercased and deduplicated in order. An empty list, a non-array, an
+ * invalid tag or more than {@link MAX_AUDIENCE_LANGUAGES} languages is refused;
+ * whether an empty list means "clear" is the caller's decision, not this one's.
+ */
+export function normalizeAudienceLanguages(input: unknown): AudienceLanguagesResult {
+  if (!Array.isArray(input)) {
+    return { ok: false, error: 'audienceLanguages must be an array of language tags' };
+  }
+  if (input.length === 0) {
+    return { ok: false, error: 'audienceLanguages must name at least one language' };
+  }
+  const languages: string[] = [];
+  for (const tag of input) {
+    const base = toBaseLanguage(tag);
+    if (base === null) {
+      return { ok: false, error: `Invalid audience language: ${String(tag).slice(0, 40)}` };
+    }
+    if (!languages.includes(base)) languages.push(base);
+  }
+  if (languages.length > MAX_AUDIENCE_LANGUAGES) {
+    return {
+      ok: false,
+      error: `audienceLanguages may name at most ${MAX_AUDIENCE_LANGUAGES} languages`,
+    };
+  }
+  return { ok: true, languages };
+}

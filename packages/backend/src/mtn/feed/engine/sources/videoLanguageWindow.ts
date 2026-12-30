@@ -1,6 +1,6 @@
 import { createCache } from '../../../../utils/cache';
 import { LocalTtlCache } from '../../../../utils/localTtlCache';
-import { viewerLanguageFilter } from '../../feedLanguage';
+import { languageKeysAdmit, readableLanguageKeys, viewerLanguageFilter } from '../../feedLanguage';
 /**
  * The Videos lanes for a reader with a declared language, and why they cannot be
  * left to one statement.
@@ -132,6 +132,7 @@ async function recentInventory(ctx: FeedEngineContext) {
         id: posts.id,
         languages: posts.classificationLanguages,
         translated: posts.translatedLanguages,
+        audience: posts.audienceLanguages,
       })
       .from(media)
       .leftJoin(
@@ -140,9 +141,13 @@ async function recentInventory(ctx: FeedEngineContext) {
       )
       .orderBy(sql`${media.createdAt} desc nulls last`, sql`${media.postId} desc nulls last`);
 
-    return rows.map(({ id, languages, translated }) => [
+    return rows.map(({ id, languages, translated, audience }) => [
       id,
-      [...(languages ?? []), ...(translated ?? [])],
+      readableLanguageKeys({
+        classificationLanguages: languages,
+        translatedLanguages: translated,
+        audienceLanguages: audience,
+      }),
     ]);
   };
   return inventory.getOrLoad(
@@ -154,7 +159,7 @@ async function recentInventory(ctx: FeedEngineContext) {
       // background refresh must wait for fresh data to avoid stacking TTLs.
       if (minDurationSec !== videoDurationFloor() || !VIDEO_FEED_ORIENTATIONS.includes(orientation))
         return load();
-      const sharedKey = `video:languages:v1:${key}`;
+      const sharedKey = `video:languages:v2:${key}`;
       const options = {
         ttlSecondsFor: (rows: VideoHint[]) => (rows.length ? inventoryRetentionSeconds : null),
       };
@@ -184,7 +189,7 @@ export async function videoWindowHint(
   let slots = 0;
   for (const [id, readable] of rows) {
     if (id && seen.has(id)) continue;
-    if (id && languages.some((lang) => readable.includes(lang))) ids.add(id);
+    if (id && languageKeysAdmit(readable, languages)) ids.add(id);
     if (++slots === VIDEO_WINDOW_MEDIA_ROWS) break;
   }
   if (slots < VIDEO_WINDOW_MEDIA_ROWS && rows.length === VIDEO_WINDOW_MEDIA_ROWS + overflow)

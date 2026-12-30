@@ -72,6 +72,7 @@ import {
   sanitizeRoomData,
   sanitizeSources,
 } from './composeInput';
+import { resolvePostAudience } from '../../services/posts/postAudienceLanguages';
 
 // Create a new post
 export const createPost = async (req: AuthRequest, res: Response) => {
@@ -102,7 +103,18 @@ export const createPost = async (req: AuthRequest, res: Response) => {
       laneId,
       publishAsOxyUserId,
       communityOxyUserId,
+      audienceLanguages,
+      filmSlug,
     } = req.body;
+
+    // The languages the post is for (`feedLanguage.ts`), named or taken from a
+    // film. A boost has no body of its own: it shows its original to whoever
+    // that original's audience admits, so it takes none.
+    if (repost_of && (audienceLanguages != null || filmSlug != null)) {
+      return res.status(400).json({ message: 'A boost cannot be targeted at languages' });
+    }
+    const audience = await resolvePostAudience({ audienceLanguages, filmSlug }, 'create');
+    if (!audience.ok) return res.status(audience.status).json({ message: audience.message });
 
     let postStatus: 'draft' | 'published' | 'scheduled' = 'published';
     let scheduledForDate: Date | null = null;
@@ -578,6 +590,9 @@ export const createPost = async (req: AuthRequest, res: Response) => {
       scheduledFor: scheduledForDate || undefined,
       metadata: postMetadata,
       senderUsername: req.user?.username,
+      // Stored on the row whatever the status, so a draft or a scheduled post
+      // keeps it when it is published (`publishScheduledPost` flips the status).
+      audienceLanguages: audience.audienceLanguages ?? null,
     });
 
     await persistPreparedArticle(preparedArticle, post.id, 'Failed to save article content');

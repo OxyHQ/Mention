@@ -26,8 +26,8 @@ import { loadMutedLaneIds } from '../../services/moderation/safety/viewerSafety'
 import type { UserBehaviorRecord } from '../../db/userProfile/userBehaviorRecord';
 import { logger } from '../../utils/logger';
 import {
-  languageLadder,
   loadViewerLanguages,
+  readerLanguageTags,
   type RequestLanguages,
 } from '../../utils/viewerLanguage';
 import type { FeedEngineContext } from './engine/types';
@@ -288,7 +288,7 @@ export async function loadViewerFeedContext(
     // language signal at all (measured 48% `de` on a 6.8%-`de` corpus).
     viewerBaseLanguages: resolveViewerBaseLanguages(
       viewerLanguages,
-      languageLadder(requestLanguages),
+      readerLanguageTags(requestLanguages),
     ),
     // Lanes this reader silenced. Applied by `FeedEngine` as an in-memory
     // predicate — EMPTY for almost everybody, in which case it costs nothing.

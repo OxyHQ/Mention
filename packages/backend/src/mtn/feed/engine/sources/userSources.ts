@@ -51,6 +51,7 @@ import { trendTermMatchSql } from '../../../../services/trending/termSpace';
 import { resolveTrendStory } from '../../../../services/trending/trendStoryCache';
 import type { AuthorFeedFilter } from '@mention/shared-types';
 import type { CandidatePost, FeedEngineContext, SourceModule } from '../types';
+import { audienceSql } from '../../feedLanguage';
 import { escapeRegExp } from '@oxy.so/utils/text';
 
 /**
@@ -156,13 +157,20 @@ export async function fetchAuthored(
 }
 
 /** Run a chronological post scan with the shared keyset + order. */
+/**
+ * The chronological read behind `keywords`, `trendTerms`, `accounts`, `lane`,
+ * `mutuals` and a profile's mentions tab. `audience` is the reader's audience
+ * gate (`audienceSql`), inside the LIMIT; the mentions tab passes none, as the
+ * rest of a profile does.
+ */
 async function fetchChrono(
   conditions: SQL[],
   cursor: string | undefined,
   cap: number,
+  audience?: SQL,
 ): Promise<CandidatePost[]> {
   const keyset = await chronoCursorSql(cursor);
-  const where = keyset ? [...conditions, keyset] : conditions;
+  const where = [...conditions, ...(keyset ? [keyset] : []), ...(audience ? [audience] : [])];
 
   const db = getDb();
   const rows = await db
@@ -229,7 +237,7 @@ export const keywordsSource: SourceModule = {
 
     conditions.push(or(...alternatives) as SQL);
 
-    return fetchChrono(conditions, ctx.cursor, cap);
+    return fetchChrono(conditions, ctx.cursor, cap, audienceSql(ctx));
   },
 };
 
@@ -305,6 +313,7 @@ export const trendTermsSource: SourceModule = {
       ],
       ctx.cursor,
       cap,
+      audienceSql(ctx),
     );
   },
 };
@@ -327,6 +336,7 @@ export const accountsSource: SourceModule = {
       ],
       ctx.cursor,
       cap,
+      audienceSql(ctx),
     );
   },
 };
@@ -746,6 +756,8 @@ export const authoredSource: SourceModule = {
   id: 'authored',
   kind: 'source',
   userComposable: false,
+  // A profile is opened on purpose: a targeted post stays on it, as on a direct link.
+  audienceExempt: true,
   gather: async (ctx, params, cap) => {
     const authorId = typeof params.authorId === 'string' ? params.authorId : '';
     if (!authorId) return [];
@@ -864,6 +876,7 @@ export const laneSource: SourceModule = {
       ],
       ctx.cursor,
       cap,
+      audienceSql(ctx),
     );
   },
 };
@@ -878,6 +891,8 @@ export const savedSource: SourceModule = {
   id: 'saved',
   kind: 'source',
   userComposable: false,
+  // The reader saved these themselves; an audience never takes one away.
+  audienceExempt: true,
   gather: async (ctx, params) => {
     if (!ctx.currentUserId) return [];
     return gatherRelationshipPosts(
@@ -917,6 +932,7 @@ export const mutualsSource: SourceModule = {
       ],
       ctx.cursor,
       cap,
+      audienceSql(ctx),
     );
   },
 };

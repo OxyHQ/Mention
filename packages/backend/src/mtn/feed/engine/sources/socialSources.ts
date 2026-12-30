@@ -3,7 +3,7 @@ import {
   networkEngagementExistsSql,
 } from '../../../../services/feed/socialFeedEvidence';
 import { getNetworkEngagerCounts } from '../../../../services/engagement/networkEngagement';
-import { viewerLanguageSql } from '../../feedLanguage';
+import { audienceSql, viewerLanguageSql } from '../../feedLanguage';
 /**
  * Social-graph + content source modules.
  *
@@ -49,7 +49,7 @@ import {
   notARepostSql,
   notCollapsedCrosspostSql,
 } from '../../../../utils/feedQueryBuilder';
-import type { CandidatePost, SourceModule } from '../types';
+import type { CandidatePost, FeedEngineContext, SourceModule } from '../types';
 import { escapeRegExp } from '@oxy.so/utils/text';
 import { typeIsRepost } from '../../../../utils/repostType';
 
@@ -60,14 +60,20 @@ import { typeIsRepost } from '../../../../utils/repostType';
  */
 const NEW_VOICE_MAX_RECENT_POSTS = 20;
 
-/** Chronological fetch shared by the timeline-style social sources. */
+/**
+ * Chronological fetch shared by the timeline-style social sources. Every one of
+ * them takes the reader's audience gate (`audienceSql`) inside its LIMIT: a post
+ * targeted at languages the reader does not read, or a repost/quote of one,
+ * never spends a slot.
+ */
 async function fetchChrono(
   conditions: SQL[],
-  cursor: string | undefined,
+  ctx: FeedEngineContext,
   cap: number,
 ): Promise<CandidatePost[]> {
-  const keyset = await chronoCursorSql(cursor);
-  const where = keyset ? [...conditions, keyset] : conditions;
+  const keyset = await chronoCursorSql(ctx.cursor);
+  const audience = audienceSql(ctx);
+  const where = [...conditions, ...(keyset ? [keyset] : []), ...(audience ? [audience] : [])];
 
   const db = getDb();
   const rows = await db
@@ -79,11 +85,17 @@ async function fetchChrono(
   return assemblePostRecords(rows, db);
 }
 
-/** Fetch posts by id, preserving the given id order (used by the pre-ranked sources). */
-async function fetchPostsByIds(ids: string[]): Promise<CandidatePost[]> {
+/**
+ * Fetch posts by id, preserving the given id order (used by the pre-ranked
+ * sources), without the ones the reader's audience gate drops.
+ */
+async function fetchPostsByIds(ids: string[], ctx: FeedEngineContext): Promise<CandidatePost[]> {
   if (ids.length === 0) return [];
   const db = getDb();
-  const rows = await db.select().from(posts).where(inArray(posts.id, ids));
+  const rows = await db
+    .select()
+    .from(posts)
+    .where(and(inArray(posts.id, ids), audienceSql(ctx)));
   const loaded: CandidatePost[] = await assemblePostRecords(rows, db);
   const order = new Map(ids.map((id, i) => [id, i]));
   return loaded.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
@@ -122,6 +134,9 @@ export const friendsEngagedSource: SourceModule = {
       conditions.push(eq(posts.isReply, false), discoverySafeSql());
       const language = viewerLanguageSql(ctx.viewerBaseLanguages);
       if (language) conditions.push(language);
+    } else {
+      const audience = audienceSql(ctx);
+      if (audience) conditions.push(audience);
     }
     const unseen = excludeSeenSql(ctx.seenPostIds ?? []);
     if (unseen) conditions.push(unseen);
@@ -186,7 +201,7 @@ export const quotesSource: SourceModule = {
         notCollapsedCrosspostSql(),
         or(...alternatives) as SQL,
       ],
-      ctx.cursor,
+      ctx,
       cap,
     );
   },
@@ -209,7 +224,7 @@ export const repliesFromFollowsSource: SourceModule = {
         notCollapsedCrosspostSql(),
         eq(posts.isReply, true),
       ],
-      ctx.cursor,
+      ctx,
       cap,
     );
   },
@@ -236,7 +251,7 @@ export const repostsFromFollowsSource: SourceModule = {
         eq(posts.status, 'published'),
         notCollapsedCrosspostSql(),
       ],
-      ctx.cursor,
+      ctx,
       cap,
     );
   },
@@ -266,7 +281,7 @@ export const mentionsOfMeSource: SourceModule = {
         eq(posts.status, 'published'),
         notCollapsedCrosspostSql(),
       ],
-      ctx.cursor,
+      ctx,
       cap,
     );
   },
@@ -318,7 +333,7 @@ export const hashtagFollowsSource: SourceModule = {
         eq(posts.status, 'published'),
         notCollapsedCrosspostSql(),
       ],
-      ctx.cursor,
+      ctx,
       cap,
     );
   },
@@ -358,7 +373,7 @@ export const starterPackSource: SourceModule = {
         eq(posts.status, 'published'),
         notCollapsedCrosspostSql(),
       ],
-      ctx.cursor,
+      ctx,
       cap,
     );
   },
@@ -401,7 +416,7 @@ export const onThisDaySource: SourceModule = {
         sql`extract(day from ${utc}) = ${now.getUTCDate()}`,
         sql`extract(year from ${utc}) < ${now.getUTCFullYear()}`,
       ],
-      ctx.cursor,
+      ctx,
       cap,
     );
   },
@@ -420,7 +435,7 @@ export const questionsSource: SourceModule = {
         eq(posts.status, 'published'),
         notCollapsedCrosspostSql(),
       ],
-      ctx.cursor,
+      ctx,
       cap,
     ),
 };
@@ -441,7 +456,7 @@ export const newsSource: SourceModule = {
           sql`coalesce(${posts.classificationTopics} @> array['news']::text[], false)`,
         ) as SQL,
       ],
-      ctx.cursor,
+      ctx,
       cap,
     ),
 };
@@ -483,7 +498,7 @@ export const instanceSource: SourceModule = {
       conditions.push(sql`${posts.federationActorUri} ~* ${pattern}`);
     }
 
-    return fetchChrono(conditions, ctx.cursor, cap);
+    return fetchChrono(conditions, ctx, cap);
   },
 };
 
@@ -529,7 +544,7 @@ export const linksSource: SourceModule = {
         notCollapsedCrosspostSql(),
         or(inSources, inBody) as SQL,
       ],
-      ctx.cursor,
+      ctx,
       cap,
     );
   },
@@ -565,7 +580,7 @@ export const newVoicesSource: SourceModule = {
   id: 'newVoices',
   kind: 'source',
   userComposable: true,
-  gather: async (_ctx, _params, cap) => {
+  gather: async (ctx, _params, cap) => {
     const windowStart = new Date(Date.now() - MtnConfig.feed.candidateSources.recencyWindowMs);
     const db = getDb();
 
@@ -592,7 +607,7 @@ export const newVoicesSource: SourceModule = {
       .orderBy(desc(sql`min(${posts.createdAt})`))
       .limit(cap);
 
-    return fetchPostsByIds(groups.map((group) => group.latestPostId).filter(Boolean));
+    return fetchPostsByIds(groups.map((group) => group.latestPostId).filter(Boolean), ctx);
   },
 };
 
@@ -624,7 +639,7 @@ export const topRepliesSource: SourceModule = {
   id: 'topReplies',
   kind: 'source',
   userComposable: true,
-  gather: async (_ctx, _params, cap) => {
+  gather: async (ctx, _params, cap) => {
     const windowStart = new Date(Date.now() - MtnConfig.feed.candidateSources.recencyWindowMs);
 
     const ranked = await selectPostIdsByEngagementRank({
@@ -634,6 +649,7 @@ export const topRepliesSource: SourceModule = {
         eq(posts.status, 'published'),
         notCollapsedCrosspostSql(),
         discoverySafeSql(),
+        audienceSql(ctx),
       ) as SQL,
       window: { since: windowStart },
       isReply: true,
@@ -641,7 +657,10 @@ export const topRepliesSource: SourceModule = {
       limit: cap,
     });
 
-    return fetchPostsByIds(ranked.map((row) => row.id));
+    return fetchPostsByIds(
+      ranked.map((row) => row.id),
+      ctx,
+    );
   },
 };
 
@@ -667,7 +686,7 @@ export const friendsOfFriendsSource: SourceModule = {
         eq(posts.status, 'published'),
         notCollapsedCrosspostSql(),
       ],
-      ctx.cursor,
+      ctx,
       cap,
     );
   },
@@ -690,7 +709,7 @@ export const curatedSource: SourceModule = {
         eq(posts.status, 'published'),
         notCollapsedCrosspostSql(),
       ],
-      ctx.cursor,
+      ctx,
       cap,
     ),
 };

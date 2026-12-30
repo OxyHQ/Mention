@@ -30,6 +30,7 @@ import { logger } from '../../../../utils/logger';
 import { followedAuthorsSql } from '../../../../utils/postAuthorship';
 import { chronoOrderBy } from '../../CursorBuilder';
 import { discoverySafeSql } from '../../feedSafety';
+import { audienceSql } from '../../feedLanguage';
 import {
   PHOTO_ORIENTATIONS,
   carriesPhotoSql,
@@ -201,6 +202,8 @@ export const trendingPhotosSource: SourceModule = {
           ),
           ...photoPostConditions(),
           carriesPhotoSql(),
+          // The pool is shared by every reader; the audience is this reader's.
+          audienceSql(ctx),
         ),
       );
     const records = await assemblePostRecords(rows, db);
@@ -243,6 +246,7 @@ export const followedPhotosSource: SourceModule = {
           excludeSeenSql(ctx.seenPostIds ?? []),
           authorNotInSql([...excludedPhotoAuthors(ctx)]),
           carriesPhotoSql(),
+          audienceSql(ctx),
         ),
       )
       .orderBy(...chronoOrderBy())

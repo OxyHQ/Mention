@@ -70,6 +70,7 @@ import {
   sanitizeRoomData,
   sanitizeSources,
 } from './composeInput';
+import { resolvePostAudience } from '../../services/posts/postAudienceLanguages';
 
 // Create a thread of posts
 export const createThread = async (req: AuthRequest, res: Response) => {
@@ -452,6 +453,18 @@ export const createThread = async (req: AuthRequest, res: Response) => {
      * there is no live document beside it for federation to stamp — it re-reads
      * and returns the updated record instead.
      */
+    // Each entry's audience languages (`audienceLanguages` or `filmSlug`), all
+    // validated before any entry is written, like every refusal above.
+    const entryAudience: Array<string[] | null> = [];
+    for (const postData of posts) {
+      const audience = await resolvePostAudience(
+        { audienceLanguages: postData?.audienceLanguages, filmSlug: postData?.filmSlug },
+        'create',
+      );
+      if (!audience.ok) return res.status(audience.status).json({ message: audience.message });
+      entryAudience.push(audience.audienceLanguages ?? null);
+    }
+
     const createdPostObjects: PostRecord[] = [];
     let mainPostId: string | null = null;
     let previousPostId: string | null = null;
@@ -641,6 +654,7 @@ export const createThread = async (req: AuthRequest, res: Response) => {
         reviewReplies: reviewReplies || false,
         quotesDisabled: quotesDisabled || false,
         metadata: buildPostMetadata(metadata),
+        audienceLanguages: entryAudience[i],
         // Already validated for the whole batch above; a continuation never
         // reaches here carrying one.
         laneId: typeof postData.laneId === 'string' ? postData.laneId : null,

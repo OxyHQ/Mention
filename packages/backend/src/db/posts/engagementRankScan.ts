@@ -82,7 +82,11 @@ import { type AnyPgColumn, unionAll } from 'drizzle-orm/pg-core';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { engagementRankSql, postEngagementRanks, posts } from '../schema/posts';
 import { LOCALIZED_RANK_WINDOW_MS } from '../../utils/feedUtils';
-import { readableInLanguagesSql } from '../../mtn/feed/feedLanguage';
+import {
+  audienceReferencesSql,
+  readableInLanguagesSql,
+  readerLanguageKeys,
+} from '../../mtn/feed/feedLanguage';
 
 /** The callers of the engagement scan; the switch is per lane. */
 export type EngagementRankLane =
@@ -149,7 +153,10 @@ export interface EngagementRankScan {
   isReply?: boolean;
   /**
    * The reader-language predicate (`readableInLanguagesSql`) for this list, when
-   * the lane applies one (`viewerLanguageFilter`).
+   * the lane applies one (`viewerLanguageFilter`). It covers targeted posts (an
+   * audience replaces the text languages), and a repost or quote of a post
+   * targeted away from the reader is dropped with it (`audienceReferencesSql`,
+   * stated over `posts` in both reads: see {@link withAudienceReferences}).
    */
   languages?: readonly string[];
   /**
@@ -268,7 +275,10 @@ function sidePrefilters(scan: EngagementRankScan): SQL[] {
   const conditions: SQL[] = [];
   if (scan.isReply !== undefined) conditions.push(eq(postEngagementRanks.isReply, scan.isReply));
   if (scan.languages) {
-    conditions.push(arrayOverlaps(postEngagementRanks.languages, [...scan.languages]));
+    // `readerLanguageKeys` adds `*`, the key a post targeted at everyone holds.
+    conditions.push(
+      arrayOverlaps(postEngagementRanks.languages, readerLanguageKeys(scan.languages)),
+    );
   }
   // Bare, so it matches the partial index's `WHERE has_video` and the planner can use it.
   if (scan.hasVideo) conditions.push(sql`${postEngagementRanks.hasVideo}`);
@@ -325,10 +335,25 @@ export function selectPostIdsByEngagementRank(scan: EngagementRankScan): Promise
   return selectByEngagementRank(scan, 'id') as Promise<{ id: string }[]>;
 }
 
+/**
+ * The scan with the audience reference test (a repost or quote of a post
+ * targeted away from the reader) added to its caller predicate, when it filters
+ * by reader language. In `where` rather than beside the language prefilter,
+ * because it reads the referenced post: it runs over `posts` in the single
+ * query and in every banded run alike, so both reads still return the same rows.
+ */
+function withAudienceReferences<T extends Pick<EngagementRankScan, 'where' | 'languages'>>(
+  scan: T,
+): T {
+  if (!scan.languages) return scan;
+  return { ...scan, where: and(scan.where, audienceReferencesSql(scan.languages)) as SQL };
+}
+
 async function selectByEngagementRank(
-  scan: EngagementRankScan,
+  unreferenced: EngagementRankScan,
   selection: Selection,
 ): Promise<Record<string, unknown>[]> {
+  const scan = withAudienceReferences(unreferenced);
   if (scan.after && scan.tiebreak !== 'createdAt') {
     throw new Error('An engagement keyset needs the created_at tiebreak');
   }
@@ -352,8 +377,13 @@ function recentOriginalsOrder() {
  * excluding previously scanned ids, never by a rank keyset into this subset.
  */
 export async function selectRecentTrendingPosts(
-  scan: EngagementRankScan & { lane: 'trending' | 'popular'; tiebreak: 'createdAt'; after?: never },
+  unreferenced: EngagementRankScan & {
+    lane: 'trending' | 'popular';
+    tiebreak: 'createdAt';
+    after?: never;
+  },
 ): Promise<EngagementRankedPost[]> {
+  const scan = withAudienceReferences(unreferenced);
   const db = scan.db ?? getDb();
   const matching = recentKeys(scan, 'all');
   const recent = db
@@ -643,7 +673,7 @@ export function selectRecentEngagedRoots(
 ) {
   const ranks = postEngagementRanks;
   return orderedPositiveRoots(
-    { ...scan, lane: 'trending', isReply: false, tiebreak: 'createdAt' },
+    withAudienceReferences({ ...scan, lane: 'trending', isReply: false, tiebreak: 'createdAt' }),
     [sql`${ranks.createdAt} desc nulls last`, sql`${ranks.postId} desc nulls last`],
   );
 }

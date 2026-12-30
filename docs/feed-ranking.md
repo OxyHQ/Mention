@@ -713,6 +713,31 @@ The language filter describes the post text, not speech or text embedded inside
 video frames. Mention does not transcribe audio or OCR video as part of feed
 selection.
 
+### Audience languages
+
+An author can target a post at languages (`posts.audience_languages`: base
+subtags, plus `zxx` for no linguistic content and `und` for everyone), through
+`audienceLanguages` or a Mention Watch film's audio (`filmSlug`) on create,
+thread and update, and through the MCP tools. An untargeted post (NULL, almost
+every post) is read exactly as above. A targeted one is shown by its audience
+alone, on every lane, chosen or discovered, and in search:
+
+- a reader whose languages are unknown sees it, like Watch's listing rule;
+- its author always sees it;
+- `zxx` or `und` shows it to everyone, whatever its caption is written in;
+- otherwise only a reader with a listed language sees it. A machine
+  translation into the reader's language does not admit it.
+
+A repost or quote of a post targeted away from the reader is hidden with it.
+Every source states this in SQL inside its LIMIT (`audienceSql` on chosen
+lanes, `viewerLanguageSql` on discovery lanes, `readerLanguageKeys` over
+`post_engagement_ranks.languages`, which the trigger fills with the audience,
+or `*` for everyone, `drizzle/0241`), and the engine applies the same rule to
+every candidate of every definition. Saved posts, a profile and a direct link
+never hide a targeted post. Signed out, the app sends the reader's languages as
+`?langs=`, which also keys the anonymous feed cache. Targeting changes who is
+shown a post here, never who receives it: it federates as before.
+
 ### Watch and Clips
 
 The Watch shelf uses the open post's classified topics, hashtags, and author

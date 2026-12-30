@@ -120,6 +120,34 @@ export const laneIdSchema = z
   .optional()
   .describe("Id of one of the author's lanes (see list-lanes). Not allowed on replies.");
 
+/**
+ * Language targeting: who the post is SHOWN to in feeds and search. It still
+ * federates as before; a direct link, the author and readers whose languages are
+ * unknown always see it.
+ */
+export const audienceLanguagesSchema = z
+  .array(z.string().min(1).max(35))
+  .min(1)
+  .max(10)
+  .optional()
+  .describe(
+    'Target the post at readers of these languages (BCP-47 tags such as "es", "en-GB"; stored as base ' +
+      'codes). Feeds and search then show it only to readers who read one of them. Use "zxx" for a post ' +
+      'with no linguistic content (a wordless video or photo) or "und" for everyone: either shows it to ' +
+      'every reader whatever its caption is written in. Send this or filmSlug, not both.',
+  );
+
+export const filmSlugSchema = z
+  .string()
+  .min(1)
+  .max(200)
+  .optional()
+  .describe(
+    'Target the post at the audience of a published Mention Watch film (the slug in /watch/<slug>): ' +
+      'its spoken and dubbed languages, or everyone for a film with no dialogue. Send this or ' +
+      'audienceLanguages, not both.',
+  );
+
 export const postContentSchema = z.object({
   text: z.string().optional().describe('Post body text'),
   media: z.array(mediaInputSchema).max(10).optional().describe('Images/videos/gifs'),
@@ -148,6 +176,8 @@ export const threadPostSchema = z.object({
   reviewReplies: z.boolean().optional(),
   quotesDisabled: z.boolean().optional(),
   metadata: postMetadataSchema.optional(),
+  audienceLanguages: audienceLanguagesSchema,
+  filmSlug: filmSlugSchema,
 });
 
 export type LanguageVariantInput = z.infer<typeof languageVariantSchema>;

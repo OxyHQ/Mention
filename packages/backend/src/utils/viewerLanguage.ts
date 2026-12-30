@@ -34,6 +34,12 @@ const MAX_ACCEPT_LANGUAGE_TAGS = 10;
 export interface RequestLanguages {
   explicit?: string;
   accepted: string[];
+  /**
+   * `?langs=` ({@link requestLanguageList}): the reader's own language list as
+   * the app sends it, signed out included. Only the reader-language set reads it
+   * ({@link readerLanguageTags}); body-variant resolution keeps the ladder.
+   */
+  listed?: string[];
 }
 
 /** Read {@link RequestLanguages} off a request. */
@@ -56,7 +62,21 @@ export function requestLanguageCandidates(req: Request): RequestLanguages {
     }
   }
 
-  return explicit ? { explicit, accepted } : { accepted };
+  const listed = req.query ? requestLanguageList(req) : [];
+  return {
+    ...(explicit ? { explicit } : {}),
+    accepted,
+    ...(listed.length ? { listed } : {}),
+  };
+}
+
+/**
+ * The languages a request says its reader reads, without an account: the app's
+ * own list (`?langs=`) when it sends one, else `?lang=` then `Accept-Language`
+ * ({@link languageLadder}). The same order Mention Watch reads them in.
+ */
+export function readerLanguageTags(request: RequestLanguages | undefined): string[] {
+  return request?.listed?.length ? [...request.listed] : languageLadder(request);
 }
 
 /**

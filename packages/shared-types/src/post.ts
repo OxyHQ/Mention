@@ -885,6 +885,14 @@ export interface Post {
   replyPermission?: ReplyPermission[]; // Who can reply and quote this post
   reviewReplies?: boolean; // Whether to review and approve replies before they're visible
   quotesDisabled?: boolean; // Whether quote posts are disabled
+  /**
+   * The languages this post is targeted at, as base subtags (`es`, never
+   * `es-ES`), plus `zxx` (no linguistic content) or `und` (everyone). Absent:
+   * untargeted. A reader whose languages are known sees a targeted post in a feed
+   * or search only when one of theirs is listed, or `zxx`/`und` is; its author,
+   * a direct link and a reader whose languages are unknown always see it.
+   */
+  audienceLanguages?: string[];
   stats: PostStats;
   metadata: PostMetadata;
   location?: GeoJSONPoint; // Post creation location metadata
@@ -973,6 +981,18 @@ export interface CreatePostRequest {
   scheduledFor?: string;
   metadata?: CreatePostMetadata;
   /**
+   * Target the post at readers of these languages (BCP-47 tags, stored as base
+   * subtags; `zxx` for no linguistic content, `und` for everyone). Refused (400)
+   * when empty, invalid, on a boost, or together with {@link filmSlug}.
+   */
+  audienceLanguages?: string[];
+  /**
+   * Target the post at the audience of a published Mention Watch film: its
+   * spoken and dubbed languages, or `zxx` for a wordless film. Refused (400)
+   * together with {@link audienceLanguages}; an unknown film is a 404.
+   */
+  filmSlug?: string;
+  /**
    * The author's own lane for this post — an editorial decision about original
    * content, so the server refuses it on a reply or a boost (400). A quote takes
    * one: it is an original post with its own body and its own profile row.
@@ -1034,6 +1054,18 @@ export interface CreateThreadPostRequest {
   reviewReplies?: boolean;
   quotesDisabled?: boolean;
   metadata?: CreatePostMetadata;
+  /**
+   * Target the post at readers of these languages (BCP-47 tags, stored as base
+   * subtags; `zxx` for no linguistic content, `und` for everyone). Refused (400)
+   * when empty, invalid, on a boost, or together with {@link filmSlug}.
+   */
+  audienceLanguages?: string[];
+  /**
+   * Target the post at the audience of a published Mention Watch film: its
+   * spoken and dubbed languages, or `zxx` for a wordless film. Refused (400)
+   * together with {@link audienceLanguages}; an unknown film is a 404.
+   */
+  filmSlug?: string;
   /**
    * The lane for a thread post. A thread's continuations are REPLIES, which
    * carry no lane, so this is honored on the thread's ROOT only — the feed
@@ -1129,6 +1161,13 @@ export interface UpdatePostRequest {
    * see that handler for why.
    */
   laneId?: string | null;
+  /**
+   * Retarget the post ({@link CreatePostRequest.audienceLanguages}); `null` or
+   * `[]` clears it, making the post untargeted again.
+   */
+  audienceLanguages?: string[] | null;
+  /** Retarget the post at a published film's audience ({@link CreatePostRequest.filmSlug}). */
+  filmSlug?: string;
 }
 
 export interface PostFeed {
@@ -1806,6 +1845,11 @@ export interface HydratedPostSummary {
    * post, and the renderer would once again have to choose between them.
    */
   parentPostId?: string;
+  /**
+   * The languages the post is targeted at ({@link Post.audienceLanguages});
+   * absent when it is untargeted.
+   */
+  audienceLanguages?: string[];
   /**
    * Set on every post that IS a reply, on every surface, whatever the feed did
    * with slicing. Its PRESENCE is the reply marker — which `parentPostId` alone

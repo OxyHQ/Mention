@@ -105,6 +105,8 @@ import type {
 import { ApiError } from '../../../utils/error';
 import { runWithFeedSource } from '../../../db/queryMetrics';
 import { loadPostGateContent, loadPostRecords } from '../../../db/posts/postRepository';
+import { findReferencesOutsideAudience } from '../../../db/posts/audienceReferences';
+import { postAudienceAdmits } from '../feedLanguage';
 import {
   rankedFeedSessionStore,
   rankedSessionBinding,
@@ -281,6 +283,45 @@ function buildMutedLanePredicate(
   return (post) => {
     const laneId = post.laneId;
     return typeof laneId !== 'string' || !muted.has(laneId);
+  };
+}
+
+/**
+ * The reader's AUDIENCE predicate (`feedLanguage.ts`), or `undefined` when it
+ * filters nothing: the reader's languages are unknown, or every source of the
+ * definition is one the reader opened on purpose (`SourceModule.audienceExempt`:
+ * a profile, saved posts).
+ *
+ * Every source states the same rule in SQL inside its LIMIT; this is the
+ * always-on second line, for the same reason {@link buildMutedLanePredicate}
+ * lives here: the engine is the one place every definition passes through, a
+ * custom feed's sources and a ranked session's reloaded records included.
+ *
+ * A candidate passes when its own audience admits the reader (or the reader
+ * wrote it) AND it is not a repost/quote of a post targeted away from them. The
+ * second half needs the referenced posts' audiences, which a candidate does not
+ * carry: one primary-key read for the candidates' referenced ids, and only for a
+ * reader with known languages.
+ */
+async function buildAudiencePredicate(
+  exempt: boolean,
+  ctx: FeedEngineContext,
+  candidates: readonly CandidatePost[],
+): Promise<((post: CandidatePost) => boolean) | undefined> {
+  if (exempt || !ctx.viewerBaseLanguages?.length) return undefined;
+  const references = new Set<string>();
+  for (const post of candidates) {
+    if (post.boostOf) references.add(post.boostOf);
+    if (post.quoteOf) references.add(post.quoteOf);
+  }
+  const outside = await findReferencesOutsideAudience(references, ctx);
+  return (post) => {
+    if (ctx.currentUserId && post.oxyUserId === ctx.currentUserId) return true;
+    if (!postAudienceAdmits(post, ctx)) return false;
+    return !(
+      (post.boostOf && outside.has(post.boostOf)) ||
+      (post.quoteOf && outside.has(post.quoteOf))
+    );
   };
 }
 
@@ -728,39 +769,41 @@ export class FeedEngine {
     // Independent reads over the same raw window: one wave of round trips.
     const primary =
       definition.id === 'for_you' || definition.id === 'explore' ? primaryBodies(raw) : undefined;
-    const [bellMatches, gateViews, numberIds, screen, preference, bodies] = await Promise.all([
-      definition.id === 'for_you'
-        ? activitySubscriptionMatches(raw, ctx)
-        : new Map<string, string[]>(),
-      this.prepareTextMediaViews(
-        sourceResults.flatMap((rows, index) =>
-          poolNeedsTextMedia ||
-          (gateNeedsTextMedia && !this.registry.getSource(enabledSources[index].module)?.trusted)
-            ? rows
-            : [],
+    const [bellMatches, gateViews, numberIds, screen, preference, bodies, audienceKeep] =
+      await Promise.all([
+        definition.id === 'for_you'
+          ? activitySubscriptionMatches(raw, ctx)
+          : new Map<string, string[]>(),
+        this.prepareTextMediaViews(
+          sourceResults.flatMap((rows, index) =>
+            poolNeedsTextMedia ||
+            (gateNeedsTextMedia && !this.registry.getSource(enabledSources[index].module)?.trusted)
+              ? rows
+              : [],
+          ),
+          [
+            ...definition.filters,
+            ...(sourceResults.some(
+              (rows, index) =>
+                rows.length && !this.registry.getSource(enabledSources[index].module)?.trusted,
+            )
+              ? (definition.discoveryFilters ?? [])
+              : []),
+          ],
         ),
-        [
-          ...definition.filters,
-          ...(sourceResults.some(
-            (rows, index) =>
-              rows.length && !this.registry.getSource(enabledSources[index].module)?.trusted,
-          )
-            ? (definition.discoveryFilters ?? [])
-            : []),
-        ],
-      ),
-      primary ? standaloneNumberIds(raw, primary) : new Set<string>(),
-      screensRecommendations(definition)
-        ? screenRecommendations(
-            this.screenableCandidates(enabledSources, sourceResults, previouslyScanned),
-            ctx,
-            definition.id,
-            primary,
-          )
-        : EMPTY_SCREEN,
-      viewerPreferenceFor(definition, ctx),
-      primary,
-    ]);
+        primary ? standaloneNumberIds(raw, primary) : new Set<string>(),
+        screensRecommendations(definition)
+          ? screenRecommendations(
+              this.screenableCandidates(enabledSources, sourceResults, previouslyScanned),
+              ctx,
+              definition.id,
+              primary,
+            )
+          : EMPTY_SCREEN,
+        viewerPreferenceFor(definition, ctx),
+        primary,
+        buildAudiencePredicate(this.audienceExempt(enabledSources), ctx, raw),
+      ]);
     const chronological = definition.mode === 'chronological' && !exec.ordered;
     // A merge can only consume the range every source has finished.
     // The usual overfetch takes precedence if it ends that range earlier.
@@ -782,6 +825,8 @@ export class FeedEngine {
     // and `/feeds/:id/timeline`). `undefined` for a reader who muted nothing.
     const mutedLaneKeep = buildMutedLanePredicate(ctx);
     if (mutedLaneKeep) poolKeeps.push(mutedLaneKeep);
+    // The reader's audience check, beside it for the same reason.
+    if (audienceKeep) poolKeeps.push(audienceKeep);
     const gateKeeps = this.resolveGateKeeps(definition.discoveryFilters ?? [], ctx);
     const hasGate = gateKeeps.authorFree.length + gateKeeps.authorAware.length > 0;
 
@@ -1083,6 +1128,13 @@ export class FeedEngine {
     const poolKeeps = this.resolveKeepPredicates(definition.filters, ctx);
     const mutedLaneKeep = buildMutedLanePredicate(ctx);
     if (mutedLaneKeep) poolKeeps.push(mutedLaneKeep);
+    // Reloaded records: an audience changed since the page was ranked applies now.
+    const audienceKeep = await buildAudiencePredicate(
+      this.audienceExempt(definition.sources.filter((ref) => ref.enabled)),
+      ctx,
+      candidates,
+    );
+    if (audienceKeep) poolKeeps.push(audienceKeep);
     const gates = this.resolveGateKeeps(definition.discoveryFilters ?? [], ctx);
     if (gates.authorAware.length && candidates.length)
       ctx.authorSummaries = await resolveAuthorQuality(candidates, (post) => post.oxyUserId);
@@ -1545,6 +1597,17 @@ export class FeedEngine {
   }
 
   /** Resolve the in-memory `keep()` predicates of a set of enabled filter refs. */
+  /**
+   * Whether the audience check is skipped for these sources: only when EVERY one
+   * is a page the reader opened on purpose (`SourceModule.audienceExempt`).
+   */
+  private audienceExempt(sources: readonly ModuleRef[]): boolean {
+    return (
+      sources.length > 0 &&
+      sources.every((ref) => this.registry.getSource(ref.module)?.audienceExempt === true)
+    );
+  }
+
   private resolveKeepPredicates(
     refs: ModuleRef[],
     ctx: FeedEngineContext,
@@ -2224,18 +2287,21 @@ export class FeedEngine {
         definition.id === 'for_you' || definition.id === 'explore'
           ? primaryBodies(candidates)
           : undefined;
-      const [gateViews, authorSummaries, numberIds, screen, bodies] = await Promise.all([
-        this.prepareTextMediaViews(
-          this.needsTextMedia(definition.discoveryFilters ?? [], ctx) ? candidates : [],
-          definition.discoveryFilters ?? [],
-        ),
-        needsAuthors ? resolveAuthorQuality(candidates, (post) => post.oxyUserId) : undefined,
-        primary ? standaloneNumberIds(candidates, primary) : new Set<string>(),
-        screens ? screenRecommendations(candidates, ctx, definition.id, primary) : EMPTY_SCREEN,
-        primary,
-      ]);
+      const [gateViews, authorSummaries, numberIds, screen, bodies, audienceKeep] =
+        await Promise.all([
+          this.prepareTextMediaViews(
+            this.needsTextMedia(definition.discoveryFilters ?? [], ctx) ? candidates : [],
+            definition.discoveryFilters ?? [],
+          ),
+          needsAuthors ? resolveAuthorQuality(candidates, (post) => post.oxyUserId) : undefined,
+          primary ? standaloneNumberIds(candidates, primary) : new Set<string>(),
+          screens ? screenRecommendations(candidates, ctx, definition.id, primary) : EMPTY_SCREEN,
+          primary,
+          // The popular source states the audience in SQL; this is the same second line.
+          buildAudiencePredicate(false, ctx, candidates),
+        ]);
       if (needsAuthors) ctx.authorSummaries = authorSummaries;
-      return { candidates, gateViews, numberIds, screen, bodies };
+      return { candidates, gateViews, numberIds, screen, bodies, audienceKeep };
     };
 
     for (let window = 0; window < maxWindows; window += 1) {
@@ -2253,7 +2319,7 @@ export class FeedEngine {
         });
         break;
       }
-      const { candidates, gateViews, numberIds, screen, bodies } = read;
+      const { candidates, gateViews, numberIds, screen, bodies, audienceKeep } = read;
 
       let scanned = 0;
       for (const post of candidates) {
@@ -2261,6 +2327,7 @@ export class FeedEngine {
         scanned += 1;
         if (numberIds.has(post.id)) continue;
         if (mutedLaneKeep && !mutedLaneKeep(post)) continue;
+        if (audienceKeep && !audienceKeep(post)) continue;
         if (preference.excludes(post)) continue;
         const rejection = screen.rejected.get(post.id);
         if (rejection) {

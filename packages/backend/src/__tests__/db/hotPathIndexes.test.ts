@@ -405,6 +405,17 @@ const POSTS_INDEXES: readonly ClassifiedIndex[] = [
       'WHERE (translated_languages IS NOT NULL)',
   },
   {
+    name: 'posts_audience_languages_gin',
+    table: 'posts',
+    serves:
+      "the third arm of the reader-language gate's disjunction, a targeted post's audience " +
+      '(`readableInLanguagesSql`, 0240): without it no BitmapOr can serve the discovery lanes; ' +
+      'partial, so it holds targeted posts only',
+    definition:
+      'CREATE INDEX posts_audience_languages_gin ON public.posts USING gin (audience_languages) ' +
+      'WHERE (audience_languages IS NOT NULL)',
+  },
+  {
     name: 'posts_classification_trend_terms_gin',
     table: 'posts',
     serves: '`trendTermMatchSql` — trend detection, trend feeds and excerpt lookup',

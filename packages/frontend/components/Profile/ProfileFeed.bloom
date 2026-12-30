@@ -2,6 +2,7 @@
 // a time, each item MentionTypes' `HydratedPost`. The same file on the web and on Android.
 
 import Feed
+import Session
 import MentionTypes
 
 /// A post of a profile's list. VirtualList's rows are Identifiable, and `HydratedPost` is not
@@ -53,6 +54,14 @@ public struct ProfileFeedPage: Equatable {
 /// How many posts a page asks for (the feed's `limit`).
 public let PROFILE_FEED_PAGE = FEED_PAGE_SIZE
 
+/// A signed-out reader's languages on a feed request (`?langs=`, most preferred first, as Watch sends them: the ones chosen on this
+/// device, else the device's), which the feed shows posts targeted at languages by. Signed in, the account's languages decide on the
+/// server, so none is sent.
+public func feedReaderLanguagesQuery(_ query: [String: String], signedIn: Bool, languages: [String]) -> [String: String] {
+  if signedIn || languages.isEmpty { return query }
+  return query.setting("langs", languages.joined(separator: ","))
+}
+
 /// A page of the feed `descriptor` after `cursor` (none: the first): `GET /feed/mtn`, each item a
 /// `HydratedPost`, decoded on its own: an item the types don't read yet (a value the wire grew) is
 /// skipped and counted, never the whole page lost. The profile's tabs, Home and Watch read the same endpoint.
@@ -73,6 +82,10 @@ public func descriptorFeedPage(
   if let related = relatedTo { query = query.setting("relatedTo", related) }
   // A channel's Watch tab in another order (`author|<id>|videos&sort=popular|oldest`; `recent` is the feed's own).
   if let order = sort { query = query.setting("sort", order) }
+  // The session is the main actor's: read once, before the request.
+  let signedIn = await MentionSession.shared.signedIn
+  let languages = await MentionSession.shared.readerLanguages(device: Locale.current.identifier)
+  query = feedReaderLanguagesQuery(query, signedIn: signedIn, languages: languages)
   let response = try await client.send(.get, "/feed/mtn", query: query)
   let body = try response.json()
   let data = body.object?["data"]?.object
