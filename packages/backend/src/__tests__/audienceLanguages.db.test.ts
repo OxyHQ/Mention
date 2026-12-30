@@ -231,6 +231,25 @@ describe('post_engagement_ranks', () => {
   );
 });
 
+describe('the author exception on discovery lanes', () => {
+  it('admits the reader own TARGETED post, and leaves their untargeted posts to the language rule', async () => {
+    const ownTargeted = await seed({
+      oxyUserId: VIEWER,
+      written: ['es'],
+      audienceLanguages: ['es'],
+    });
+    const ownUntargeted = await seed({ oxyUserId: VIEWER, written: ['es'] });
+    const othersTargeted = await seed({ written: ['es'], audienceLanguages: ['es'] });
+
+    const forViewer = await idsWhere(viewerLanguageSql(['en'], VIEWER));
+    expect(forViewer).toContain(ownTargeted);
+    expect(forViewer).not.toContain(ownUntargeted);
+    expect(forViewer).not.toContain(othersTargeted);
+    // Without a reader (the shared windows, the engagement scans) no exception.
+    expect(await idsWhere(readableInLanguagesSql(['en']))).not.toContain(ownTargeted);
+  });
+});
+
 describe('feed sources take the gate inside their LIMIT', () => {
   it('Following, keywords and discovery drop out-of-audience posts; the profile keeps them', async () => {
     const open = await seed({ written: ['en'] });
@@ -248,6 +267,8 @@ describe('feed sources take the gate inside their LIMIT', () => {
     const discovery = await globalDiscoverySource.gather(ctx, {}, 200);
     expect(idsOf(discovery)).not.toContain(targetedEs);
     expect(idsOf(discovery)).toContain(wordless);
+    // The author always sees their own targeted post, in discovery too.
+    expect(idsOf(discovery)).toContain(own);
 
     // A profile is opened on purpose: every post stays on it.
     const profile = await authoredSource.gather(ctx, { authorId: AUTHOR }, 31);

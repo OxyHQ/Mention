@@ -1078,6 +1078,8 @@ export const posts = pgTable(
     // Partial for the same reason: only targeted posts carry it. The discovery
     // language predicate is a disjunction over the three arrays, and Postgres
     // can serve a disjunction with a BitmapOr only when every arm has an index.
+    // Built CONCURRENTLY by the migrator, not by a migration: its column is new
+    // in the same release (`db/concurrentIndexes.ts`).
     index('posts_audience_languages_gin')
       .using('gin', t.audienceLanguages)
       .where(sql`${t.audienceLanguages} is not null`),

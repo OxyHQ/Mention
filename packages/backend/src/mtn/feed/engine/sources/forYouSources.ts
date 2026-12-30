@@ -2,7 +2,7 @@ import { topicName } from '../../../../services/topics/topicNames';
 import { topicLanguageMatches } from './topicLanguageWindow';
 import { isTopicSlug } from '../../../../services/moderation/contentClassification/taxonomy';
 import { discoverySafeSql } from '../../feedSafety';
-import { audienceSql, viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
+import { audienceSql, discoveryLanguageSql, viewerLanguageFilter } from '../../feedLanguage';
 import { belongsInSubject, timelineSubjects, selectedTopics } from '../../recommendation/interests';
 import { eligibleActivitySubscriptionAuthors } from '../../../../services/notifications/activitySubscriptionInterest';
 /**
@@ -104,6 +104,7 @@ function publicDiscoveryParams(ctx: FeedEngineContext, cap?: number): PublicDisc
     candidateLimit: ctx.paginationSession || ctx.chronological ? cap : undefined,
     chronologicalCursor: ctx.chronological ? ctx.cursor : undefined,
     viewerLanguages: ctx.viewerBaseLanguages,
+    viewerId: ctx.currentUserId,
     seenPostIds: ctx.seenPostIds ?? [],
   };
 }
@@ -272,7 +273,7 @@ async function gatherTopicTimeline(
   // readability to the bounded set before limiting its matches and
   // never resume one audience at another audience's history boundary.
   const languages = viewerLanguageFilter(ctx.viewerBaseLanguages);
-  const readable = viewerLanguageSql(languages);
+  const readable = discoveryLanguageSql(ctx);
   const key = JSON.stringify([normalizeTopicSlug(slug), languages?.sort()]);
   const history = ctx.cursor ? undefined : topicHistory.get(key);
   const match = and(readable, topicInWindowSql(slug, posts.id, posts.classificationTopics));

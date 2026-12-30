@@ -49,7 +49,8 @@
  * REPLACES the text-language test, on every lane, chosen or discovered:
  *   - a reader whose languages are unknown sees it (the same fail-soft rule, and
  *     Mention Watch's `filmAudioShownTo`);
- *   - its author always sees it;
+ *   - its author always sees it (not in the engagement scans, whose side table
+ *     holds no author: see `readableInLanguagesSql`);
  *   - `zxx` or `und` shows it to everyone, whatever its caption is written in;
  *   - otherwise only a reader with a listed language sees it. A translation into
  *     the reader's language does NOT admit it: the author said who it is for.
@@ -94,11 +95,39 @@ import { posts } from '../../db/schema';
  * @param viewerLanguages ISO 639-1 base subtags, primary first. Already
  *   normalized by `loadViewerFeedContext`.
  */
-export function viewerLanguageSql(viewerLanguages: readonly string[] | undefined): SQL | undefined {
+export function viewerLanguageSql(
+  viewerLanguages: readonly string[] | undefined,
+  viewerId?: string,
+): SQL | undefined {
   const languages = viewerLanguageFilter(viewerLanguages);
   return languages
-    ? (and(readableInLanguagesSql(languages), audienceReferencesSql(languages)) as SQL)
+    ? (and(
+        readableInLanguagesSql(languages, viewerId),
+        audienceReferencesSql(languages, viewerId),
+      ) as SQL)
     : undefined;
+}
+
+/**
+ * The audience gate an ENGAGEMENT scan's caller adds to its `where` when the scan
+ * itself gets no reader languages (`EngagementRankScan.languages` is the
+ * {@link viewerLanguageFilter} list, and the scan states the audience with it):
+ * `undefined` whenever that list exists, or the reader's languages are unknown.
+ */
+export function audienceWithoutLanguageFilterSql(viewer: AudienceViewer): SQL | undefined {
+  return viewerLanguageFilter(viewer.viewerBaseLanguages) ? undefined : audienceSql(viewer);
+}
+
+/**
+ * What a DISCOVERY lane states about language as a condition: the reader-language
+ * predicate ({@link viewerLanguageSql}), and when that filters nothing for a
+ * reader whose languages ARE known — the discovery-language switch off — still
+ * the audience gate ({@link audienceSql}). An audience is the author's choice
+ * about who is shown the post, not a ranking lever, so no switch turns it off.
+ * `undefined` only for a reader whose languages are unknown.
+ */
+export function discoveryLanguageSql(viewer: AudienceViewer): SQL | undefined {
+  return viewerLanguageSql(viewer.viewerBaseLanguages, viewer.currentUserId) ?? audienceSql(viewer);
 }
 
 /**
@@ -139,9 +168,15 @@ export function viewerLanguageFilter(
  * holds for exactly the rows this does; a change to this rule is a change to
  * that trigger.
  */
-export function readableInLanguagesSql(languages: readonly string[]): SQL {
+export function readableInLanguagesSql(languages: readonly string[], viewerId?: string): SQL {
   const list = [...languages];
   const audience = audienceMatchList(list);
+  // The author always sees their own TARGETED post. Untargeted posts keep the
+  // rule above for their author too, so the first conjunct's author arm is
+  // limited to targeted posts; `posts_owner_chrono_idx` leads with the author,
+  // so the arm keeps the disjunction BitmapOr-able. Omitted by the shared
+  // caches and the engagement scans, which hold no reader (see `EngagementRankScan`).
+  const own = viewerId ? sql`${qualified(posts.oxyUserId)} = ${viewerId}` : undefined;
   // Two conjuncts rather than `untargeted and readable or targeted and admitted`,
   // so the first stays a plain disjunction of three GIN-indexed overlaps that a
   // BitmapOr can serve (`posts_audience_languages_gin` is the third arm). The
@@ -154,10 +189,12 @@ export function readableInLanguagesSql(languages: readonly string[]): SQL {
       arrayOverlaps(posts.classificationLanguages, list),
       arrayOverlaps(posts.translatedLanguages, list),
       arrayOverlaps(posts.audienceLanguages, audience),
+      own && sql`(${own} and ${qualified(posts.audienceLanguages)} is not null)`,
     ),
     or(
       sql`${qualified(posts.audienceLanguages)} is null`,
       arrayOverlaps(posts.audienceLanguages, audience),
+      own,
     ),
   ) as SQL;
 }

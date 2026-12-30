@@ -3,7 +3,7 @@ import {
   networkEngagementExistsSql,
 } from '../../../../services/feed/socialFeedEvidence';
 import { getNetworkEngagerCounts } from '../../../../services/engagement/networkEngagement';
-import { audienceSql, viewerLanguageSql } from '../../feedLanguage';
+import { audienceSql, discoveryLanguageSql } from '../../feedLanguage';
 /**
  * Social-graph + content source modules.
  *
@@ -132,7 +132,7 @@ export const friendsEngagedSource: SourceModule = {
       );
     if (params.discovery === true) {
       conditions.push(eq(posts.isReply, false), discoverySafeSql());
-      const language = viewerLanguageSql(ctx.viewerBaseLanguages);
+      const language = discoveryLanguageSql(ctx);
       if (language) conditions.push(language);
     } else {
       const audience = audienceSql(ctx);

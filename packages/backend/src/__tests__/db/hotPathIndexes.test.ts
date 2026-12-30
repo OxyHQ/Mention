@@ -409,7 +409,8 @@ const POSTS_INDEXES: readonly ClassifiedIndex[] = [
     table: 'posts',
     serves:
       "the third arm of the reader-language gate's disjunction, a targeted post's audience " +
-      '(`readableInLanguagesSql`, 0240): without it no BitmapOr can serve the discovery lanes; ' +
+      '(`readableInLanguagesSql`; built CONCURRENTLY by `concurrentIndexes.ts`): without it no BitmapOr ' +
+      'can serve the discovery lanes; ' +
       'partial, so it holds targeted posts only',
     definition:
       'CREATE INDEX posts_audience_languages_gin ON public.posts USING gin (audience_languages) ' +

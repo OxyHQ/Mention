@@ -74,6 +74,7 @@ import { readTargetDatabase, runMigrations } from '@oxy.so/db/migrate';
 import { logger } from '../utils/logger';
 import { resolveDatabaseUrl } from './databaseUrl';
 import { REQUIRED_EXTENSIONS } from './extensions';
+import { ensureConcurrentIndexes } from './concurrentIndexes';
 import { MIGRATIONS_FOLDER } from './migrationsFolder';
 
 /** Whether `--dry-run` asks for a report instead of an apply. */
@@ -102,17 +103,28 @@ async function main(): Promise<void> {
   // `runMigrations` takes only a url, so it gets the canonical one: identity
   // and TLS rebuilt by `databaseUrl.ts`, nothing left for the driver to read
   // differently between postgres.js 3 and 4.
+  const dryRun = isDryRun();
   await runMigrations({
     databaseUrl: resolveDatabaseUrl(databaseUrl).url,
     migrationsFolder: MIGRATIONS_FOLDER,
     extensions: REQUIRED_EXTENSIONS,
     run: 'all',
     expectedDatabase,
-    dryRun: isDryRun(),
+    dryRun,
     logger: {
       info: (message) => logger.info(message),
       debug: (message) => logger.debug(message),
     },
+  });
+
+  // Indexes a migration cannot build: on a large table, over a column this
+  // release adds, so they are built CONCURRENTLY here, outside any transaction,
+  // once the migrations have created what they index — still on the deploy's
+  // migration task, so before the new image serves (`concurrentIndexes.ts`).
+  await ensureConcurrentIndexes({
+    databaseUrl,
+    dryRun,
+    logger: { info: (message) => logger.info(message) },
   });
 }
 
