@@ -82,7 +82,13 @@ import { logger } from '../../utils/logger';
 import { indexNowPostUrl, isIndexNowEnabled, queueIndexNow } from './indexNow';
 import { canonicalProfilePath, cutAtWord, isFederatedProfile } from './webShellRenderer';
 import { embedUrl, videoPagePath } from './videoPage';
-import { filmPageUrl, publishedCatalog, toCatalogFilmDetail } from '../watch/filmCatalog';
+import { isCountryLimited } from '../watch/filmAvailability';
+import {
+  type CatalogEntry,
+  filmPageUrl,
+  publishedCatalog,
+  toCatalogFilmDetail,
+} from '../watch/filmCatalog';
 import { type CatalogFilmDetail, CLIPS_MIN_HEIGHT_TO_WIDTH } from '@mention/shared-types';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { HOME_PAGE_VARIANTS, isMentionOrigin } from '@mention/shared-types/seo';
@@ -146,7 +152,7 @@ const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
  * Bumped when what may be listed changes: a catalog built under another one is
  * due at once, hashtags included, while it keeps serving until then.
  */
-export const SITEMAP_POLICY = 13;
+export const SITEMAP_POLICY = 14;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the hashtags may get before every post is walked again. */
@@ -537,8 +543,6 @@ export interface SitemapVideo {
   player?: string;
   durationSec?: number;
   publishedAt?: Date | string;
-  /** The only countries it may be shown in (ISO 3166-1 alpha-2); absent: everywhere. */
-  allowedCountries?: readonly string[];
   /** Whether SafeSearch may show it; absent: Google's default (yes). */
   familyFriendly?: boolean;
 }
@@ -576,9 +580,6 @@ export function renderVideoUrlSet(videos: readonly SitemapVideo[]): string {
         (video.familyFriendly === undefined
           ? ''
           : `<video:family_friendly>${video.familyFriendly ? 'yes' : 'no'}</video:family_friendly>`) +
-        (video.allowedCountries
-          ? `<video:restriction relationship="allow">${xmlEscape(video.allowedCountries.join(' '))}</video:restriction>`
-          : '') +
         '</video:video></url>'
       );
     })
@@ -650,17 +651,22 @@ export async function videoSitemap(): Promise<SitemapShardLookup> {
 
 /**
  * The child sitemap of the pages that exist whatever the posts hold: home, explore, Watch and its tabs, and each catalog
- * film's page (`/watch/<id>`) that is published and shown everywhere (the file is the same for
- * every country; a film limited to some is in the video sitemap with its countries).
+ * film's page (`/watch/<id>`) that is published and shown everywhere (a film limited to some
+ * countries is in no sitemap: the document is the same for every reader).
  */
 export async function staticSitemap(): Promise<string> {
   return renderUrlSet(await staticSitemapUrls());
 }
 
-async function staticSitemapUrls(): Promise<SitemapUrl[]> {
-  const films = (await publishedCatalog())
-    .filter((entry) => entry.film.allowedCountries === null)
+/** The page of each film shown worldwide, as the static sitemap lists them: a film shown in some countries only is in no sitemap. */
+export function filmSitemapUrls(entries: readonly CatalogEntry[]): SitemapUrl[] {
+  return entries
+    .filter((entry) => !isCountryLimited(entry.film.allowedCountries))
     .map((entry) => ({ loc: filmPageUrl(entry.film.postId), lastModified: entry.film.updatedAt }));
+}
+
+async function staticSitemapUrls(): Promise<SitemapUrl[]> {
+  const films = filmSitemapUrls(await publishedCatalog());
   // The homepage in each language it is served in; another deployment's is one page.
   const home = isMentionOrigin(config.web.origin)
     ? HOME_PAGE_VARIANTS.map((variant) => variant.path)
@@ -1213,13 +1219,22 @@ export function filmSitemapThumbnail(film: CatalogFilmDetail): string | undefine
 /**
  * The catalog's published films as the video sitemap lists them: the page `/watch/<id>`, its
  * thumbnail ({@link filmSitemapThumbnail}), the HLS stream as the content, whether it is
- * family friendly from its age rating and content (an adults-only or graphic film is not), and, for a film shown only in
- * some countries, Google's `restriction` naming them. No `player_loc`: a film has no embeddable
- * player, and Google refuses one equal to the page.
+ * family friendly from its age rating and content (an adults-only or graphic film is not). No
+ * `player_loc`: a film has no embeddable player, and Google refuses one equal to the page.
+ *
+ * Only the films shown worldwide. A sitemap is one document for every reader and names the
+ * stream, the thumbnail and the words of each title, so a film shown in some countries only is
+ * left out of it entirely (as of `staticSitemap`): Google's `restriction` would only ask the
+ * crawler not to show it, after the file had already been named to everyone.
  */
 export async function catalogSitemapVideos(): Promise<SitemapVideo[]> {
-  const entries = await publishedCatalog();
+  return sitemapVideosOf(await publishedCatalog());
+}
+
+/** {@link catalogSitemapVideos} of the films given. */
+export function sitemapVideosOf(entries: readonly CatalogEntry[]): SitemapVideo[] {
   return entries.flatMap((entry): SitemapVideo[] => {
+    if (isCountryLimited(entry.film.allowedCountries)) return [];
     const film = toCatalogFilmDetail(entry, 'en');
     const thumbnail = film ? filmSitemapThumbnail(film) : undefined;
     if (!film || !thumbnail || !/^https?:\/\//i.test(film.video.url)) return [];
@@ -1234,7 +1249,6 @@ export async function catalogSitemapVideos(): Promise<SitemapVideo[]> {
         durationSec: film.video.durationSec ?? film.runtimeMinutes * 60,
         publishedAt: entry.post.createdAt,
         familyFriendly: !film.sensitiveContent && film.ageRating !== '18',
-        ...(entry.film.allowedCountries ? { allowedCountries: entry.film.allowedCountries } : {}),
       },
     ];
   });

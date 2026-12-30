@@ -41,8 +41,12 @@ export interface CatalogFilmDefinition {
   /** The credit shown beside the player. */
   attribution: string;
   rights: { sourceUrl: string; licensor: string; notes: string };
-  /** ISO 3166-1 alpha-2 codes; null: worldwide. */
-  allowedCountries: string[] | null;
+  /**
+   * The only countries it is shown in, ISO 3166-1 alpha-2 codes in any case (`['US']`, `['ES', 'FR', 'DE']`);
+   * none, null or an empty list: worldwide. Checked and stored upper-case by the seed
+   * (`services/watch/filmAvailability.ts`); written with the `rights` group (docs/film-catalog.md "Geo-blocking").
+   */
+  allowedCountries?: string[] | null;
   /** The hero's order (lowest first); null: never the hero. */
   featuredRank: number | null;
   /**

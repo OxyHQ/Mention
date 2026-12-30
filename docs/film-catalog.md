@@ -85,18 +85,59 @@ post id), allowed when the reader may be shown it, and `GET /watch/history` retu
 the film's card (`film`) in place of a post, which is what Watch's Continue watching row draws.
 `GET /watch/history/positions` gives a page its place back (Resume on the TV's film page).
 
-**Geo-blocking.** The reader's country is Cloudflare's `CF-IPCountry` (`utils/readerCountry.ts`; `XX`
-and `T1` are no country), and it counts only when the request proves it crossed Mention's own zone
+**Geo-blocking.** A film may carry an allowlist of countries (`post_films.allowed_countries`; in a
+definition `allowedCountries`, ISO 3166-1 alpha-2 codes in any case: `['US']`, `['US', 'CA']`,
+`['ES', 'FR', 'DE']`). No list, or an empty one, is a film shown worldwide; a list is the only
+countries it is shown in (`services/watch/filmAvailability.ts` holds the one predicate and the
+checks: a code that is not a country, such as `UK`, stops a seed run, and Cloudflare's `XK` is
+Kosovo).
+
+The reader's country is Cloudflare's `CF-IPCountry` (`utils/readerCountry.ts`; `XX` and `T1`, Tor,
+are no country), and it counts only when the request proves it crossed Mention's own zone
 (`middleware/bloomEdgeIdentity.ts`): the origin admits only Cloudflare's addresses, but those are every
 Cloudflare customer's, so a request-header Transform Rule of each zone sets `X-Cloudflare-Origin-Key`
 on the API hosts to `ORIGIN_COUNTRY_KEY` (its own key, never the Worker's; made once with the rules
 by `.github/scripts/sync-origin-country-key.sh`, docs/AWS_DEPLOYMENT.md), and without it
-`CF-IPCountry` is removed. A film with
-`allowed_countries` null is shown everywhere; otherwise only to a reader whose country is listed.
-**A reader whose country is unknown sees the worldwide films only.** A page the Bloom web's edge
-Worker asks for carries the reader's country as `X-Bloom-Client-Country`,
-trusted only with the edge key (`middleware/bloomEdgeIdentity.ts`); until the Worker sends it, such a
-request's country is unknown, so a country-limited film's server-rendered page is `noindex` there.
+`CF-IPCountry` is removed. A page the Bloom web's edge Worker asks for carries the reader's country as
+`X-Bloom-Client-Country`, trusted only with the edge key (`middleware/bloomEdgeIdentity.ts`). A header
+a client sends, or a Worker of someone else's, therefore never counts. **A reader whose country is
+unknown sees the worldwide films only** (fail closed), and until the proof exists on an API host
+(the CI token needs Zone → Transform Rules: Edit) every reader of that host is unknown, so a limited
+film shows to no one there.
+
+What the countries decide, for a reader outside them or of unknown country:
+
+| Surface                                                           | Answer                                                                                                          |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Browse, rows, hero, sections, search, Continue watching           | The film is not there.                                                                                          |
+| `GET /watch/films/:id` (by id or slug)                            | `451 unavailable_in_country` with its slug and title only; no stream, files, synopsis or credits.               |
+| The film's post by id, and a repost, quote or reply of it         | The post is not readable (`readableCatalogFilmIds`), as a draft is not.                                         |
+| `/watch/<id>` page                                                | `noindex,follow`, no canonical, its title and "not available in your country" only; `private, no-store`.        |
+| `/watch/<id>/share.jpg`, `og:image`                               | None; the brand image.                                                                                          |
+| `/watch/<id>/subtitles/<lang>.vtt`                                | `404`, as for a film with no such track; for a reader inside, `private, no-store`.                              |
+| `/sitemaps/static.xml`, `/sitemaps/videos.xml`, Watch's tab pages | The film is in none of them: a sitemap is one document for every reader and names its stream and thumbnail.     |
+| ActivityPub, the outbox, relays                                   | Never: a catalog post is never federated (`federate` is false by a CHECK, `isCatalogPost`). Mention has no RSS. |
+| Mention MCP                                                       | Reads go through the same hydration with no proven country, so a limited film is never read through it.         |
+
+Every answer that differs by country is `private` or `no-store` and `Vary: CF-IPCountry`, so no shared
+cache keeps one country's answer for another. A title that was worldwide first is the exception for a
+while: its page and subtitles made before the change stay in Cloudflare's cache for up to about an
+hour (`s-maxage=300`, `stale-while-revalidate=3600`) and its share image for up to a week
+(`s-maxage=604800`), so a title that must never show elsewhere is written with its list from the
+start, or its `/watch/<id>` addresses are purged from the zone when the list is added.
+
+**What it does not cover: the files themselves.** A film's files (the feature's HLS ladder, its
+preview, its artwork) are public files of `@mention` on Oxy's CDN (`cloud.oxy.so`, a Cloudflare Worker
+over R2 that serves any public file by its address). Mention names those addresses only in answers it
+gives to readers inside the film's countries, but an address already known plays anywhere. Oxy's own
+per-file territorial block (`file_geo_restrictions`, the Worker's `geo-block` marker and its 451) is
+written only by Oxy's legal-order flow, answers a country listed and serves an unknown one, and has no
+application API; Oxy's play sessions (short-lived, encrypted HLS) need an application scope Mention's
+first-party calls may not use, and a signed-out reader has no account to act for
+(docs/first-party-platform.md). Marking a title limited is therefore a rule of Mention's surfaces, not
+yet of the file: a title whose rights forbid the file being fetched outside a country needs Oxy to give
+an application a way to restrict its own files by country (it can state the countries allowed as the
+list of those that are not, and answer a country that is unknown) before it is published here.
 
 ## Playback and downloads
 
@@ -275,10 +316,10 @@ intent), Copy link and the image; a post's share sheet offers Post to Mention to
 
 ## Sitemaps
 
-Each published film's page is in `/sitemaps/videos.xml` (Google's video extension: title, synopsis,
+Each film shown worldwide has its page in `/sitemaps/videos.xml` (Google's video extension: title, synopsis,
 the stored feature as content, duration, `family_friendly` from the age rating (an `18` film is
-not), and `<video:restriction>` naming its countries when it is limited) and, when it is shown
-everywhere, in `/sitemaps/static.xml`, beside Watch's pages. Its thumbnail is the original landscape card or backdrop,
+not)) and in `/sitemaps/static.xml`, beside Watch's pages. A film limited to some countries is in
+neither: the sitemap is one document for every reader and would name its stream, thumbnail and words. Its thumbnail is the original landscape card or backdrop,
 the first at least 1280 px wide, else the first there is; never a card rendition. It has no
 `player_loc`: a film has no embeddable player, and Google refuses one equal to the page.
 
@@ -425,6 +466,26 @@ pendatang: 3 change(s)
 A long text is shown around the first character where the two sides differ, with its length; a list
 by language or key (synopsis, subtitles, title logos, backdrop pool) item by item (`+` added, `-`
 removed, `~` changed).
+
+**Limiting a film to some countries.** In the film's definition (`catalogFilms.ts`), add
+`allowedCountries` with the codes of the only countries it is shown in, in any case; remove it (or
+write `null` or `[]`) and the film is worldwide again:
+
+```ts
+{
+  slug: 'some-film',
+  // …
+  allowedCountries: ['US'],            // the United States only
+  // allowedCountries: ['US', 'CA'],   // two countries
+  // allowedCountries: ['ES', 'FR', 'DE'],
+}
+```
+
+Then run the "Run catalog-films seed" workflow on `main` with `slug` set to the film and `only` set
+to `rights`, first as a `dry_run`, which prints `rights.allowedCountries: null → ["US"]` and says the
+film is shown only there; then as an `apply`. A new film is written with its list. A code that is not
+a country (`UK`, `USA`) stops the run before anything is written. Read "What it does not cover" above
+before publishing a title whose rights depend on it.
 
 **Field groups.** `--only=<group>,…` limits a run to some groups of films already written: nothing
 outside them is read, fetched or written (no subtitle fetch without `subtitles`, no media refresh

@@ -134,10 +134,39 @@ describe('a catalog film, stored', () => {
     const entry = await publishedFilm('test-film');
     expect(entry?.film.subtitles?.map((track) => track.language)).toEqual(['en', 'zh-Hans']);
     expect(entry?.film.subtitles?.[0]).not.toHaveProperty('vtt');
-    expect(await filmSubtitle(postId, 'ZH-HANS')).toContain('zh-Hans');
-    expect(await filmSubtitle(postId, 'fr')).toBeNull();
+    expect((await filmSubtitle(postId, 'ZH-HANS', null))?.vtt).toContain('zh-Hans');
+    expect((await filmSubtitle(postId, 'ZH-HANS', null))?.countryLimited).toBe(false);
+    expect(await filmSubtitle(postId, 'fr', null)).toBeNull();
     // Its slug is no address of a track: the web route sends it to the id's.
-    expect(await filmSubtitle('test-film', 'en')).toBeNull();
+    expect(await filmSubtitle('test-film', 'en', null)).toBeNull();
+  });
+
+  it('serves a track of a film shown in some countries only to those countries, and to nobody whose country is unknown', async () => {
+    await getDb()
+      .update(postFilms)
+      .set({ allowedCountries: ['US', 'CA'] })
+      .where(eq(postFilms.postId, postId));
+    try {
+      expect(await filmSubtitle(postId, 'en', 'US')).toMatchObject({ countryLimited: true });
+      expect(await filmSubtitle(postId, 'en', 'ca')).toMatchObject({ countryLimited: true });
+      expect(await filmSubtitle(postId, 'en', 'ES')).toBeNull();
+      expect(await filmSubtitle(postId, 'en', null)).toBeNull();
+      expect(await readableCatalogFilmIds([postId], { country: 'ES' })).toEqual([]);
+      expect(await readableCatalogFilmIds([postId], { country: null })).toEqual([]);
+      expect(await readableCatalogFilmIds([postId], { country: 'US' })).toEqual([postId]);
+      // An empty list is no list: the film is shown worldwide.
+      await getDb()
+        .update(postFilms)
+        .set({ allowedCountries: [] })
+        .where(eq(postFilms.postId, postId));
+      expect(await filmSubtitle(postId, 'en', null)).toMatchObject({ countryLimited: false });
+      expect(await readableCatalogFilmIds([postId], { country: null })).toEqual([postId]);
+    } finally {
+      await getDb()
+        .update(postFilms)
+        .set({ allowedCountries: null })
+        .where(eq(postFilms.postId, postId));
+    }
   });
 
   it('is a post to read and act on once published, for the readers its rating allows; a draft is not', async () => {

@@ -14,7 +14,6 @@ import { isCatalogPost } from '../../../services/watch/catalogPost';
 import {
   buildCatalog,
   type CatalogEntry,
-  filmAllowedIn,
   filmAudioShownTo,
   filmIntro,
   filmSearchWords,
@@ -28,6 +27,7 @@ import {
   toCatalogFilm,
   toCatalogFilmDetail,
 } from '../../../services/watch/filmCatalog';
+import { filmAllowedIn } from '../../../services/watch/filmAvailability';
 import { mapFilmPageOg } from '../../../services/webshell/filmPage';
 import { filmContent } from '../../../services/webshell/prerenderPages';
 import {

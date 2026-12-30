@@ -147,7 +147,7 @@ describe('the video sitemap', () => {
     );
   });
 
-  it('lists a catalog film at its page, with no player and the countries it may be shown in', () => {
+  it('lists a catalog film at its page, with no player', () => {
     const xml = renderVideoUrlSet([
       {
         loc: 'https://mention.earth/watch/pendatang',
@@ -155,12 +155,11 @@ describe('the video sitemap', () => {
         description: 'A family.',
         thumbnail: 'https://cloud.oxy.so/backdrop',
         content: 'https://cloud.oxy.so/film',
-        allowedCountries: ['ES', 'PT'],
         familyFriendly: false,
       },
     ]);
     expect(xml).not.toContain('<video:player_loc>');
-    expect(xml).toContain('<video:restriction relationship="allow">ES PT</video:restriction>');
+    expect(xml).not.toContain('<video:restriction');
     expect(xml).toContain('<video:family_friendly>no</video:family_friendly>');
   });
 

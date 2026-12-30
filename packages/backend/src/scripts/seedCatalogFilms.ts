@@ -85,6 +85,7 @@ import x59Nasa from '../services/watch/subtitles/x59Nasa.json';
 import laJovenTierraEn from '../services/watch/subtitles/la-joven-tierra.en.json';
 import valkaamaValkaama from '../services/watch/subtitles/valkaamaValkaama.json';
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
+import { definedCountries } from '../services/watch/filmAvailability';
 import { createLargeUploadOxyClient } from '../runtime/oxyClient';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
@@ -1051,6 +1052,19 @@ function say(line: string): void {
 }
 
 /**
+ * Refused in a plan as in a run: a country that is not one would show the film to nobody. A film
+ * limited to some countries says so, and what that does and does not cover (docs/film-catalog.md
+ * "Geo-blocking"): Mention's own surfaces refuse everyone else, but its files are public on Oxy's CDN.
+ */
+function assertFilmAvailability(film: CatalogFilmDefinition): void {
+  const countries = definedCountries(film);
+  if (!countries) return;
+  say(
+    `${film.slug}: shown only in ${countries.join(', ')}; Mention's pages, API, search and subtitles refuse every other reader (and one whose country is unknown), but its files stay public on Oxy's CDN`,
+  );
+}
+
+/**
  * Compares a film's definition (and the files and artwork named for it) with what is stored, in the
  * field groups of `scope`: only a group in scope is read, so subtitles are fetched only for
  * `subtitles`, and the post is read only for `art`.
@@ -1334,6 +1348,7 @@ async function main(): Promise<void> {
       }
       // Refused in a plan as in a run, before anything is downloaded or encoded.
       assertFilmAudioTracks(film);
+      assertFilmAvailability(film);
       if (!stored) {
         if (scope) {
           // A new film needs every field: --only changes films already written.

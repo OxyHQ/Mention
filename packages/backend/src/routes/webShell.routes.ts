@@ -96,12 +96,12 @@ import {
   type WatchTab,
   watchTabOfSegment,
 } from '@mention/shared-types/film';
+import { filmAllowedIn, isCountryLimited } from '../services/watch/filmAvailability';
 import { mapFilmPageOg } from '../services/webshell/filmPage';
 import { filmEngagement } from '../services/watch/filmEngagement';
 import { isCatalogPost } from '../services/watch/catalogPost';
 import {
   buildCatalog,
-  filmAllowedIn,
   filmSubtitle,
   languageBase,
   publishedCatalog,
@@ -2101,14 +2101,21 @@ router.get(
       res.setHeader('X-Robots-Tag', 'noindex');
       res.setHeader('Access-Control-Allow-Origin', '*');
       if (isFilmSlug(req.params[0]) && (await redirectFilmSlug(req, res, req.params[0]))) return;
-      const vtt = isFilmId(req.params[0]) ? await filmSubtitle(req.params[0], req.params[1]) : null;
-      if (!vtt) {
+      const country = readerCountry(req.headers['cf-ipcountry']);
+      const track = isFilmId(req.params[0])
+        ? await filmSubtitle(req.params[0], req.params[1], country)
+        : null;
+      if (!track) {
         res.setHeader('Cache-Control', 'no-store');
         res.status(404).type('text/plain').send('Not found');
         return;
       }
-      res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
-      res.status(200).type('text/vtt; charset=utf-8').send(vtt);
+      // A film shown in some countries only is the reader's own text: never kept by the edge for another country.
+      res.setHeader(
+        'Cache-Control',
+        track.countryLimited ? 'private, no-store' : ENTITY_PREVIEW_CACHE,
+      );
+      res.status(200).type('text/vtt; charset=utf-8').send(track.vtt);
     } catch (error) {
       logger.warn('[webShell] Film subtitles failed', {
         path: req.path,
@@ -2152,7 +2159,7 @@ async function serveFilmPage(req: Request, res: Response, key: string): Promise<
     }
     const country = readerCountry(req.headers['cf-ipcountry']);
     const allowed = filmAllowedIn(entry.film.allowedCountries, country);
-    const worldwide = entry.film.allowedCountries === null;
+    const worldwide = !isCountryLimited(entry.film.allowedCountries);
     // A film whose license allows no derivatives shares its original artwork, at its own type.
     const artworkMayBeAltered = filmArtworkMayBeAltered(entry.film);
     const original = artworkMayBeAltered ? undefined : filmOriginalArtwork(detail);
@@ -2343,7 +2350,7 @@ function filmShareImageAnswer(
   if (film.sensitiveContent) return null;
   const countries = entry.film.allowedCountries;
   if (!filmAllowedIn(countries, readerCountry(req.headers['cf-ipcountry']))) return null;
-  const cache = countries === null ? SHARE_IMAGE_PUBLIC_CACHE : SHARE_IMAGE_PRIVATE_CACHE;
+  const cache = isCountryLimited(countries) ? SHARE_IMAGE_PRIVATE_CACHE : SHARE_IMAGE_PUBLIC_CACHE;
   const image = filmShareImage(film, filmArtworkMayBeAltered(entry.film));
   if (!image) return null;
   if (image.kind === 'original') return { kind: 'original', url: image.artwork.url, cache };
