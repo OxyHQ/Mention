@@ -130,9 +130,10 @@ import type { PostRecordInput } from '../db/posts/postRecord';
 import { SUBSTANTIAL_TEXT, clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
 // The ladder check asks the CDN (the suite is hermetic); `filmLadder.test.ts` covers it.
+const ladder = vi.hoisted(() => ({ finished: true }));
 vi.mock('../services/watch/filmLadder', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/watch/filmLadder')>()),
-  hlsLadderFinished: async () => true,
+  hlsLadderFinished: async () => ladder.finished,
 }));
 
 const scope = postScope('web-shell');
@@ -1864,6 +1865,19 @@ describe('webShell routes (integration)', () => {
       type: PostType.FILM,
       visibility: PostVisibility.CATALOG,
       status: 'published',
+      content: {
+        variants: [{ tag: 'en', source: 'author', text: 'A test film' }],
+        media: [
+          {
+            id: '0193a1b2c3d47e5f8a9b0c1d2e3f4a5b',
+            type: 'video',
+            hlsReadyAt: '2026-12-01T12:00:00.000Z',
+            width: 1920,
+            height: 1080,
+            durationSec: 600,
+          },
+        ],
+      },
     });
     const slug = `test-film-${ABSENT_POST_ID.slice(-4)}`;
     await getDb()
@@ -1918,15 +1932,23 @@ describe('webShell routes (integration)', () => {
       .update(postFilms)
       .set({ catalogStatus: 'published' })
       .where(eq(postFilms.postId, postId));
+    // Published, but its ladder is only partly stored: its page does not show, so no address sends there
+    // (a redirect would only lead to a 404), and none of them is a page of its own.
+    ladder.finished = false;
+    try {
+      for (const path of addresses) {
+        const encoding = await get(path);
+        expect(encoding.status, path).toBe(404);
+        expect(encoding.headers.location).toBeUndefined();
+      }
+    } finally {
+      ladder.finished = true;
+    }
     for (const path of redirected) {
       const published = await get(path);
       expect(published.status, path).toBe(301);
       expect(published.headers.location).toBe(`/watch/${postId}`);
     }
-    // Its page does not show without a stream, and never sends to itself: the film is not there yet.
-    const unplayable = await get(`/watch/${postId}`);
-    expect(unplayable.status).toBe(404);
-    expect(unplayable.headers.location).toBeUndefined();
     // Its slug is sent to its id whatever its stream: the id's page then answers.
     expect((await get(`/watch/${slug}`)).headers.location).toBe(`/watch/${postId}`);
   });

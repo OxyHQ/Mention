@@ -42,6 +42,14 @@ describe('masterRenditions', () => {
     ]);
   });
 
+  it("lists a dub's audio playlist with the video renditions", () => {
+    const master = `${MASTER(['hls_360p'])}#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Русский",LANGUAGE="ru",URI="hls_audio_1.m3u8"\n#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="none"\n`;
+    expect(masterRenditions(master, `${DIR}/hls_master.m3u8`)).toEqual([
+      `${DIR}/hls_360p.m3u8`,
+      `${DIR}/hls_audio_1.m3u8`,
+    ]);
+  });
+
   it('is null for a playlist that is not a master or lists nothing', () => {
     expect(masterRenditions('<html>', `${DIR}/m.m3u8`)).toBeNull();
     expect(masterRenditions('#EXTM3U\n', `${DIR}/m.m3u8`)).toBeNull();
@@ -74,6 +82,29 @@ describe('hlsLadderFinished', () => {
       'hls_360p.m3u8': '#EXTM3U',
     });
     expect(await hlsLadderFinished(HLS_URL, fetchImpl)).toBe(false);
+  });
+
+  it("is false when a dub's audio playlist is missing though the video renditions answer", async () => {
+    const master = `${MASTER(['hls_360p'])}#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Dub",LANGUAGE="ru",URI="hls_audio_1.m3u8"\n`;
+    const { fetchImpl } = cdn('hls_master.m3u8', {
+      'hls_master.m3u8': master,
+      'hls_360p.m3u8': '#EXTM3U',
+    });
+    expect(await hlsLadderFinished(HLS_URL, fetchImpl)).toBe(false);
+  });
+
+  it("judges a country-limited film by its master's name when the CDN answers 451 to the backend", async () => {
+    const limited =
+      (landing: string): FetchLike =>
+      async (url) => ({
+        ok: false,
+        status: 451,
+        url: url === HLS_URL ? `${DIR}/${landing}` : url,
+        text: async () => '',
+      });
+    expect(await hlsLadderFinished(HLS_URL, limited('hls_master_360p.m3u8'))).toBe(false);
+    forgetHlsLadderVerdicts();
+    expect(await hlsLadderFinished(HLS_URL, limited('hls_master.m3u8'))).toBe(true);
   });
 
   it('is false when the master is missing or is not a master playlist', async () => {

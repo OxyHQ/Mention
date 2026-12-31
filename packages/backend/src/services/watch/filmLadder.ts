@@ -11,8 +11,8 @@
  * ladder counts as finished when
  *   - the address resolves to a master that is not a partial one (the file it lands on is not
  *     `hls_master_<rung>.m3u8`),
- *   - that master is a master playlist that lists at least one rendition, and
- *   - every rendition it lists answers (a ladder that names a playlist the CDN does not have is not one).
+ *   - that master is a master playlist that lists at least one video rendition, and
+ *   - every rendition it lists (video, and a dub's audio) answers (a ladder that names a playlist the CDN does not have is not one).
  *
  * The answer for an address (it holds the stamp, so a new stamp is a new question) is kept in this
  * process: a finished ladder stays finished, so that is asked once; one that is not is asked again after
@@ -52,17 +52,26 @@ interface Verdict {
 const verdicts = new Map<string, Verdict>();
 const inFlight = new Map<string, Promise<boolean>>();
 
-/** The renditions a master playlist lists, resolved against the master's own address (RFC 8216 §4.3.4.2). */
+/**
+ * The playlists a master lists, resolved against the master's own address (RFC 8216 §4.3.4.2): its video
+ * renditions (the line after each `EXT-X-STREAM-INF`) and its alternate renditions (`EXT-X-MEDIA` with a
+ * `URI`: a dub's audio). Null when it is not a master or lists no video rendition.
+ */
 export function masterRenditions(master: string, masterUrl: string): string[] | null {
   const lines = master.split(/\r?\n/).map((line) => line.trim());
   if (lines[0] !== '#EXTM3U') return null;
-  const renditions: string[] = [];
+  const videos: string[] = [];
+  const alternates: string[] = [];
   lines.forEach((line, index) => {
-    if (!line.startsWith('#EXT-X-STREAM-INF')) return;
-    const uri = lines.slice(index + 1).find((next) => next.length > 0 && !next.startsWith('#'));
-    if (uri) renditions.push(new URL(uri, masterUrl).toString());
+    if (line.startsWith('#EXT-X-STREAM-INF')) {
+      const uri = lines.slice(index + 1).find((next) => next.length > 0 && !next.startsWith('#'));
+      if (uri) videos.push(new URL(uri, masterUrl).toString());
+    } else if (line.startsWith('#EXT-X-MEDIA')) {
+      const uri = /(?:^|[:,])URI="([^"]+)"/.exec(line)?.[1];
+      if (uri) alternates.push(new URL(uri, masterUrl).toString());
+    }
   });
-  return renditions.length > 0 ? renditions : null;
+  return videos.length > 0 ? [...new Set([...videos, ...alternates])] : null;
 }
 
 async function request(
@@ -77,15 +86,26 @@ async function request(
   });
 }
 
+/**
+ * Oxy answers 451 for a file limited to some countries when the asker is elsewhere (docs/film-catalog.md
+ * "Geo-blocking"), and the asker here is the backend, not the reader. The file is then there but cannot be
+ * read from here: that answer counts as present, and only the file's name (partial master or not) is judged.
+ */
+const NOT_READABLE_FROM_HERE = 451;
+
+const answers = (response: { ok: boolean; status: number }): boolean =>
+  response.ok || response.status === NOT_READABLE_FROM_HERE;
+
 /** One check, uncached: see the file's comment. Throws when the CDN could not be asked. */
 async function ladderFinished(hlsUrl: string, fetchImpl: FetchLike): Promise<boolean> {
   const master = await request(fetchImpl, hlsUrl, 'GET');
-  if (!master.ok) return false;
+  if (!answers(master)) return false;
   if (PARTIAL_MASTER_FILE.test(new URL(master.url).pathname)) return false;
+  if (!master.ok) return true;
   const renditions = masterRenditions(await master.text(), master.url);
   if (!renditions) return false;
-  const answers = await Promise.all(renditions.map((url) => request(fetchImpl, url, 'HEAD')));
-  return answers.every((answer) => answer.ok);
+  const found = await Promise.all(renditions.map((url) => request(fetchImpl, url, 'HEAD')));
+  return found.every(answers);
 }
 
 /**

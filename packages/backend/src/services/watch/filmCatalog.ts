@@ -238,9 +238,19 @@ export async function readableCatalogFilmFacts(
     .from(postFilms)
     .innerJoin(posts, eq(posts.id, postFilms.postId))
     .where(and(publishedFilmSql(), inArray(postFilms.postId, [...postIds])));
+  const shown = rows.filter((row) => filmShownTo(row, reader));
+  // A post that opens at the film's page is a film only once that page is served: a film whose ladder is
+  // still partly stored is a post nobody can open yet, not a redirect to a page that answers 404.
+  const ready = shown.length
+    ? new Set(
+        (await readPublishedEntries({ postIds: shown.map((row) => row.postId) })).map(
+          (entry) => entry.film.postId,
+        ),
+      )
+    : new Set<string>();
   return new Map(
-    rows
-      .filter((row) => filmShownTo(row, reader))
+    shown
+      .filter((row) => ready.has(row.postId))
       .map((row) => [
         row.postId,
         {
@@ -361,15 +371,12 @@ export async function publishedFilmIdOfSlug(slug: string): Promise<string | null
   return row?.id ?? null;
 }
 
-/** Whether `postId` is a PUBLISHED catalog film's post: false for a draft and for any other post. */
+/**
+ * Whether `postId` is a PUBLISHED catalog film's post whose page is served (its stream is whole,
+ * {@link readPublishedEntries}): false for a draft, for a film still encoding and for any other post.
+ */
 export async function isPublishedFilmPost(postId: string): Promise<boolean> {
-  const [row] = await getDb()
-    .select({ id: postFilms.postId })
-    .from(postFilms)
-    .innerJoin(posts, eq(posts.id, postFilms.postId))
-    .where(and(eq(postFilms.postId, postId), publishedFilmSql()))
-    .limit(1);
-  return row !== undefined;
+  return (await readPublishedEntries({ id: postId })).length > 0;
 }
 
 /**

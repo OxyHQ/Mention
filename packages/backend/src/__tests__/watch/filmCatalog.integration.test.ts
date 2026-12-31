@@ -93,10 +93,15 @@ describe('a catalog film, stored', () => {
     ladder.finished = false;
     try {
       expect(await publishedFilm('test-film')).toBeNull();
+      // Its post is not marked a film either: nothing opens the page that would answer 404.
+      expect([...(await readableCatalogFilms([postId], { country: null })).keys()]).toEqual([]);
+      expect(await isPublishedFilmPost(postId)).toBe(false);
     } finally {
       ladder.finished = true;
     }
     expect(await publishedFilm('test-film')).not.toBeNull();
+    expect([...(await readableCatalogFilms([postId], { country: null })).keys()]).toEqual([postId]);
+    expect(await isPublishedFilmPost(postId)).toBe(true);
   });
 
   it('is read by its id or by its slug, and its page is named by its id', async () => {
