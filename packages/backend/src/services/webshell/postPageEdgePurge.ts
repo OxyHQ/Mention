@@ -56,7 +56,11 @@ import {
   POST_PAGE_EDGE_PURGE_PRIORITY_AUTHOR,
   POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP,
 } from '../../queue/constants';
-import type { MediaEdgePurgeReason, PostPagePurgeReason } from '../../queue/types';
+import type {
+  MediaEdgePurgeReason,
+  PostPagePurgeReason,
+  ProfilePagePurgeReason,
+} from '../../queue/types';
 import { invalidateMany as invalidatePostDetails } from '../posts/postDetailCache';
 import { invalidatePostOgCards } from './webShellOgCache';
 import { CLOUDFLARE_PURGE_MAX_URLS, purgeCloudflarePrefixes } from './cloudflarePurgeClient';
@@ -170,7 +174,7 @@ async function evictOriginCaches(postIds: readonly string[]): Promise<void> {
  * failure path here ends in.
  */
 export function recordPostPagePurgeFailure(
-  reason: PostPagePurgeReason | MediaEdgePurgeReason | 'author_check',
+  reason: PostPagePurgeReason | MediaEdgePurgeReason | ProfilePagePurgeReason | 'author_check',
   stage: 'enqueue' | 'purge' | 'inline',
   posts: number,
   error: unknown,

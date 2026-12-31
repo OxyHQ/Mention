@@ -74,8 +74,11 @@ import {
   getShellCached,
   hasShellCached,
   postOgCacheKey,
+  profileFactsCacheKey,
+  profileOgCacheKey,
   videoFactsCacheKey,
 } from '../services/webshell/webShellOgCache';
+import { rememberHandleOf } from '../services/accounts/profileByHandle';
 import { withAccountType } from '../services/webshell/profileAccountType';
 import {
   EMBED_CSP,
@@ -288,11 +291,13 @@ async function cachedProfile(
   // the page's own Oxy queue, not the one every other Oxy call of this process
   // waits in. A spent budget is a failure like an outage: 503, nothing cached.
   const profile = await getShellCached(
-    `profile:${handle}`,
+    profileOgCacheKey(handle),
     async () => {
       // A crawler the edge verified may take the budget's reserve (`profileReadBudget.ts`).
       if (!(await drawProfileRead(Date.now(), options))) throw new ProfileReadBudgetSpentError();
       const profile = await fetchProfile(handle, getWebShellProfileClient());
+      // The page remembers whose address it was, so a rename or an erasure can find and purge it (`profile-page-edge-purge`).
+      if (profile?.id) void rememberHandleOf(profile.id, handleKey(handle)).catch(() => undefined);
       return profile ? withAccountType(profile) : null;
     },
     { rethrow: true },
@@ -319,7 +324,7 @@ async function cachedProfile(
  */
 async function profileSeoFacts(oxyUserId: string | undefined): Promise<ProfileSeoFacts> {
   if (!oxyUserId) return {};
-  const facts = await getShellCached<ProfileSeoFacts>(`profile-facts:v3:${oxyUserId}`, async () => {
+  const facts = await getShellCached<ProfileSeoFacts>(profileFactsCacheKey(oxyUserId), async () => {
     const [{ counts, remote }, profileLayout] = await Promise.all([
       loadPublicProfileFacts(oxyUserId),
       loadPublicProfileLayout(oxyUserId),

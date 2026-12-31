@@ -111,6 +111,12 @@ export type PostPagePurgeReason =
 export type MediaEdgePurgeReason = 'media_moderation' | 'media_domain_block' | 'media_erasure';
 
 /**
+ * Why a profile page is purged from the edge; a metric and log label only. An account erased, or one
+ * whose profile changed (a rename, a new bio: the old handle's page must stop saying what it said).
+ */
+export type ProfilePagePurgeReason = 'account_erased' | 'profile_changed';
+
+/**
  * One edge-purge job: the pages of up to 30 posts (one prefix each), one author
  * whose public pages are swept if Mention no longer shows the author
  * (`services/webshell/authorPostPagePurge.ts`), or up to 100 federated-media
@@ -119,6 +125,7 @@ export type MediaEdgePurgeReason = 'media_moderation' | 'media_domain_block' | '
 export type PostPageEdgePurgeJobData =
   | { kind: 'posts'; postIds: string[]; reason: PostPagePurgeReason }
   | { kind: 'author'; oxyUserId: string }
+  | { kind: 'profiles'; handles: string[]; reason: ProfilePagePurgeReason }
   | { kind: 'media'; zoneId: string; tags: string[]; reason: MediaEdgePurgeReason };
 
 /**
