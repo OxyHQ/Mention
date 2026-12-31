@@ -42,6 +42,18 @@ describe('blueskyHandleHost', () => {
     expect(res.text).toBe(DID);
   });
 
+  it("answers the official account's DID on mention.mention.earth", async () => {
+    const { app } = appWith({
+      'mention.mention.earth': { did: DID, username: 'mention', status: 'active' },
+    });
+    const res = await request(app)
+      .get('/.well-known/atproto-did')
+      .set('Host', 'mention.mention.earth')
+      .expect(200);
+    expect(res.text).toBe(DID);
+    expect(res.headers['content-type']).toMatch(/^text\/plain/);
+  });
+
   it('answers 404 without a DID or while deactivated', async () => {
     const { app } = appWith({
       'p.mention.earth': { did: null, username: 'p', status: 'provisioning' },

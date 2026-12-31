@@ -40,6 +40,11 @@ describe('handleLabelCandidate', () => {
     expect(handleLabelCandidate('auth', 1)).toBe('auth-2');
   });
 
+  it('gives the official account its own name as the label', () => {
+    expect(handleLabelCandidate('mention', 1)).toBe('mention');
+    expect(handleLabelCandidate('Mention', 2)).toBe('mention-2');
+  });
+
   it('keeps a numbered label within 63 characters', () => {
     const long = `${'a'.repeat(61)}-b`;
     const candidate = handleLabelCandidate(long, 12);
@@ -60,6 +65,10 @@ describe('handleOfHost', () => {
     expect(handleOfHost('Nate.Mention.Earth:443')).toBe('nate.mention.earth');
     expect(handleOfHost('nate.mention.earth.')).toBe('nate.mention.earth');
     expect(handleForLabel('nate')).toBe('nate.mention.earth');
+  });
+
+  it('reads the official account host, which is not a reserved name', () => {
+    expect(handleOfHost('mention.mention.earth')).toBe('mention.mention.earth');
   });
 
   it('leaves every other host alone', () => {
