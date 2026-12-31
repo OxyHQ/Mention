@@ -38,6 +38,11 @@ vi.mock('@oxy.so/core/server', async (importOriginal) => ({
 
 vi.mock('../../connectors/activitypub/constants', () => ({
   FEDERATION_ENABLED: true,
+  // No old identity in these suites (`LEGACY_FEDERATION_DOMAIN`, read by `delivery.service.ts`).
+  LEGACY_FEDERATION_DOMAIN: undefined,
+  legacyFederationUrls: undefined,
+  isLegacyActorUri: () => false,
+  legacyTwinActivity: () => undefined,
   isBlockedDomain,
   FEDERATION_DOMAIN: 'mention.earth',
   AP_CONTENT_TYPE: 'application/activity+json',

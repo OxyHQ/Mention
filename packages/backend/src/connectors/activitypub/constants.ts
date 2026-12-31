@@ -116,10 +116,49 @@ const domainPolicy = createDomainPolicy({
   identityApex: OXY_IDENTITY_APEX,
   blockedDomains: FEDERATION_BLOCKED_DOMAINS,
 });
+
+/**
+ * The OLD identity's domain on the NEW one (`FEDERATION_ALSO_KNOWN_AS_DOMAIN`:
+ * mention.earth on the main service since the Move, docs/mention-org-vacate-earth.md),
+ * or undefined. Its actors and objects are still ours: remote servers keep the ids
+ * they were sent before the Move, so a reply to, a like of or a boost of a
+ * `https://mention.earth/ap/users/<u>/posts/<id>` must still find the local post,
+ * and a mention.earth actor must never be fetched as a remote account.
+ */
+export const LEGACY_FEDERATION_DOMAIN: string | undefined =
+  config.federation.alsoKnownAsDomain &&
+  canonicalFederationHost(config.federation.alsoKnownAsDomain) !==
+    canonicalFederationHost(FEDERATION_DOMAIN)
+    ? config.federation.alsoKnownAsDomain
+    : undefined;
+const legacyDomainPolicy = LEGACY_FEDERATION_DOMAIN
+  ? createDomainPolicy({ domain: LEGACY_FEDERATION_DOMAIN })
+  : undefined;
+/** The old identity's URL builders (its actor ids, keys and inboxes), or undefined. */
+export const legacyFederationUrls = LEGACY_FEDERATION_DOMAIN
+  ? createUrlBuilders(LEGACY_FEDERATION_DOMAIN)
+  : undefined;
+
 /** Judged by the host `domain` reaches, however it is spelled (`canonicalHost`). */
-export const isBlockedDomain = (domain: string): boolean =>
-  domainPolicy.isBlockedDomain(canonicalHost(domain));
-export const extractLocalPostIdFromApUri = domainPolicy.extractLocalPostId;
+export const isBlockedDomain = (domain: string): boolean => {
+  const host = canonicalHost(domain);
+  return domainPolicy.isBlockedDomain(host) || (legacyDomainPolicy?.isBlockedDomain(host) ?? false);
+};
+/** The local post id of one of our AP post URIs, on the federation domain or the old one. */
+export const extractLocalPostIdFromApUri = (objectUri: string): string | null =>
+  domainPolicy.extractLocalPostId(objectUri) ??
+  legacyDomainPolicy?.extractLocalPostId(objectUri) ??
+  null;
+
+/** Whether `uri` is the id of one of the OLD identity's actors (`https://<old domain>/ap/users/<u>`). */
+export function isLegacyActorUri(uri: unknown): boolean {
+  if (typeof uri !== 'string' || !legacyFederationUrls) return false;
+  const prefix = legacyFederationUrls.actor('');
+  return (
+    uri.toLowerCase().startsWith(prefix.toLowerCase()) &&
+    /^[A-Za-z0-9_.-]{1,64}$/.test(uri.slice(prefix.length))
+  );
+}
 
 export const USER_AGENT = `Mention/${FEDERATION_DOMAIN} (ActivityPub)`;
 
@@ -150,4 +189,22 @@ export async function resolveOxyUser(rawUsername: string): Promise<User | null> 
       return null;
     }
   }
+}
+
+/**
+ * The same activity as the OLD identity would have sent it: every id of ours on the federation
+ * domain (`https://<domain>/ap/…`: the actor, its followers, the object and the activity) moved to
+ * the old domain, or undefined when this deployment has no old identity or the activity is not one
+ * of ours. Remote servers hold what was federated before the Move under the old ids, so a retraction
+ * or an edit of it is only matched in this form; one they hold under the new ids ignores it. The
+ * twin's actor is an old actor, so it is signed with that actor's key (`deliverSignedActivity`).
+ */
+export function legacyTwinActivity(
+  activity: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  if (!LEGACY_FEDERATION_DOMAIN) return undefined;
+  const ours = `https://${FEDERATION_DOMAIN}/ap/`;
+  if (typeof activity.actor !== 'string' || !activity.actor.startsWith(ours)) return undefined;
+  const legacy = `https://${LEGACY_FEDERATION_DOMAIN}/ap/`;
+  return JSON.parse(JSON.stringify(activity).split(ours).join(legacy)) as Record<string, unknown>;
 }

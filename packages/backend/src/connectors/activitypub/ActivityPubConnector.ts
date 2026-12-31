@@ -15,7 +15,7 @@ import { findActorByUri, findActorByUriOrAcct } from '../../db/federation/actorR
 import { observeOxySource } from '../oxyIdentity';
 import { isAbsoluteHttpUrl } from '../shared/url';
 import { actorService } from './actor.service';
-import { deliveryService } from './delivery.service';
+import { deliverSignedActivity, deliveryService } from './delivery.service';
 import {
   communityPostObjectId,
   federateCommunityBan,
@@ -533,7 +533,7 @@ class ActivityPubConnector implements NetworkConnector<PostContent> {
     senderOxyUserId: string,
     senderUsername: string,
   ): Promise<boolean> {
-    return deliveryService.deliverActivity(activity, targetInbox, senderOxyUserId, senderUsername);
+    return deliverSignedActivity(activity, targetInbox, senderOxyUserId, senderUsername);
   }
 
   queueDelivery(

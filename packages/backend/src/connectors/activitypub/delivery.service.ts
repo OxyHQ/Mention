@@ -20,8 +20,11 @@ import {
   AP_CONTENT_TYPE,
   FEDERATION_ENABLED,
   USER_AGENT,
+  LEGACY_FEDERATION_DOMAIN,
   federationUrls,
   isBlockedDomain,
+  isLegacyActorUri,
+  legacyFederationUrls,
   resolveOxyUser,
 } from './constants';
 import { actorService } from './actor.service';
@@ -129,5 +132,41 @@ const deliveryConfig: DeliveryServiceConfig<EngineFederatedActorRecord> = {
 };
 
 export const deliveryService: DeliveryService = createDeliveryService(deliveryConfig);
+
+/**
+ * The same delivery, signed as the OLD identity's actor (`https://mention.earth/ap/users/<u>#main-key`
+ * since the Move). An activity whose `actor` is an old actor can only be verified with that actor's
+ * key: a `Move` (`scripts/moveFederationAccounts.ts`, which runs on the old identity and is delivered
+ * by this service's workers), and a job queued before the cutover and delivered after it. Undefined
+ * when this deployment has no old identity.
+ */
+const legacyDeliveryService: DeliveryService | undefined =
+  LEGACY_FEDERATION_DOMAIN && legacyFederationUrls
+    ? createDeliveryService({
+        ...deliveryConfig,
+        keys: {
+          getPublicKey: (username) => getPublicKey(username, LEGACY_FEDERATION_DOMAIN),
+          sign: (keyId, signingString) => signViaOxy(keyId, signingString),
+        },
+        urls: legacyFederationUrls,
+      })
+    : undefined;
+
+/**
+ * Deliver one signed activity to one inbox, signed with the key of the actor it names: the old
+ * identity's for an old actor, this deployment's otherwise.
+ */
+export function deliverSignedActivity(
+  activity: Record<string, unknown>,
+  targetInbox: string,
+  senderOxyUserId: string,
+  senderUsername: string,
+): Promise<boolean> {
+  const service =
+    legacyDeliveryService && isLegacyActorUri(activity.actor)
+      ? legacyDeliveryService
+      : deliveryService;
+  return service.deliverActivity(activity, targetInbox, senderOxyUserId, senderUsername);
+}
 
 export default deliveryService;

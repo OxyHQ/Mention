@@ -349,7 +349,7 @@ export const RUNTIME_ENVIRONMENT_KEYS: readonly string[] = Object.keys(environme
 
 /** Production's own instance: what an unset origin or domain means there. */
 const PRODUCTION_INSTANCE = {
-  /** mention.org is the primary web domain; mention.earth stays the federation identity. */
+  /** mention.org is the web domain and the fediverse identity; mention.earth keeps only the moved actors and Bluesky handles. */
   webOrigin: 'https://mention.org',
   webAliasOrigins: 'https://mention.earth',
   /**
@@ -358,7 +358,12 @@ const PRODUCTION_INSTANCE = {
    * resolved on every read, never stored, so nothing written before needs rewriting.
    */
   publicApiUrl: 'https://api.mention.org',
-  /** The old identity that has Moved to the new one: only it publishes `movedTo`. */
+  /**
+   * The ActivityPub Move (docs/mention-org-vacate-earth.md). The service that names
+   * no `FEDERATION_DOMAIN` (the main service) is the NEW identity, mention.org,
+   * and lists the old actors in `alsoKnownAs`. The old identity (the service that
+   * names `FEDERATION_DOMAIN=mention.earth`, read-only) publishes `movedTo`.
+   */
   movedFromDomain: 'mention.earth',
   movedToDomain: 'mention.org',
 } as const;
@@ -553,9 +558,10 @@ function withoutPublicAliasDefaults(source: EnvironmentSource): EnvironmentSourc
 /**
  * Production's own origins and its Move, for whatever the task did not name.
  * Only a production process that is not a managed deployment takes them, so
- * development, tests and a tenant keep the neutral defaults, and the mention.org
- * identity service (which names its own domains) is never given the old
- * identity's `movedTo`.
+ * development, tests and a tenant keep the neutral defaults. The main service
+ * names no domain and is the NEW identity (mention.org, `alsoKnownAs` the old
+ * actors); the read-only old identity names `FEDERATION_DOMAIN=mention.earth`
+ * and is the one given `movedTo`.
  */
 function withProductionInstance(source: EnvironmentSource): EnvironmentSource {
   if (source.NODE_ENV !== 'production' || readManagedDeployment(source)) return source;
@@ -566,8 +572,11 @@ function withProductionInstance(source: EnvironmentSource): EnvironmentSource {
   fill('MENTION_WEB_ORIGIN', PRODUCTION_INSTANCE.webOrigin);
   fill('MENTION_WEB_ALIAS_ORIGINS', PRODUCTION_INSTANCE.webAliasOrigins);
   fill('MENTION_PUBLIC_API_URL', PRODUCTION_INSTANCE.publicApiUrl);
-  const domain = resolved.FEDERATION_DOMAIN?.trim() || undefined;
-  if (!domain || domain === PRODUCTION_INSTANCE.movedFromDomain) {
+  fill('FEDERATION_DOMAIN', PRODUCTION_INSTANCE.movedToDomain);
+  const domain = resolved.FEDERATION_DOMAIN?.trim().toLowerCase();
+  if (domain === PRODUCTION_INSTANCE.movedToDomain) {
+    fill('FEDERATION_ALSO_KNOWN_AS_DOMAIN', PRODUCTION_INSTANCE.movedFromDomain);
+  } else if (domain === PRODUCTION_INSTANCE.movedFromDomain) {
     fill('FEDERATION_MOVED_TO_DOMAIN', PRODUCTION_INSTANCE.movedToDomain);
     fill('FEDERATION_MOVED_TO_ACCOUNTS', ALL_HANDLE_DOMAIN_ACCOUNTS);
   }

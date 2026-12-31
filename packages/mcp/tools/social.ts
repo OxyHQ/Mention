@@ -6,7 +6,7 @@ import type { MentionToolRegistrar } from '../lib/tool-registry.js';
 export function registerSocialTools(server: MentionToolRegistrar): void {
   server.tool(
     'follow-user',
-    'Follow a Mention user or a federated actor (requires authorization). Pass actorUri: a Mention username (`nate`, `@nate`, `nate@mention.earth`), an Oxy user ID, or a remote ActivityPub URI / acct handle (user@domain.com) / atproto handle.',
+    'Follow a Mention user or a federated actor (requires authorization). Pass actorUri: a Mention username (`nate`, `@nate`, `nate@mention.org`), an Oxy user ID, or a remote ActivityPub URI / acct handle (user@domain.com) / atproto handle.',
     {
       actorUri: z
         .string()

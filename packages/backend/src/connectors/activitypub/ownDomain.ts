@@ -84,6 +84,8 @@ export const OWN_DOMAINS: readonly string[] = [
   ...new Set([
     config.federation.domain,
     config.federation.actorDomain,
+    // The old identity's domain since the Move: its actor and object ids are still ours.
+    ...(config.federation.alsoKnownAsDomain ? [config.federation.alsoKnownAsDomain] : []),
     ...config.web.hosts,
     OXY_IDENTITY_APEX,
   ]),

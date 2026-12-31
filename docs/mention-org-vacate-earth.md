@@ -12,6 +12,35 @@ disappear, so the Move can be rehearsed and run without hurry.
 
 Last measured: 2026-12-13.
 
+## The ActivityPub cutover (2026-12-31)
+
+Mention's fediverse identity is **mention.org**. What holds since the cutover:
+
+- **The main service is the mention.org identity.** Its production defaults
+  (`withProductionInstance`, `config/index.ts`) are `FEDERATION_DOMAIN=mention.org` and
+  `FEDERATION_ALSO_KNOWN_AS_DOMAIN=mention.earth`: actor ids, keys, inboxes, outgoing activities,
+  WebFinger subjects and host-meta on mention.org, each actor listing its old one in `alsoKnownAs`.
+  The app's handle is `@<user>@mention.org` (`FediverseAPI.bloom`).
+- **The old actors stay ours.** The main service recognises `https://mention.earth/ap/...` posts and
+  actors as local (`LEGACY_FEDERATION_DOMAIN`, `constants.ts`), takes deliveries to the old inboxes
+  (they reach it through `mention.earth`'s ALB rule), signs every activity whose actor is an old
+  actor with that actor's key (`deliverSignedActivity`: a `Move`, a job queued before the cutover),
+  and sends every Delete, Update and Undo once more as the old identity's twin
+  (`legacyTwinActivity`), since a remote server holds what was federated before the Move under the
+  old ids.
+- **mention.earth serves the old actors, read-only**: oxy-infra's identity service with
+  `FEDERATION_DOMAIN=mention.earth` answers `GET /ap/*`, WebFinger and host-meta on mention.earth.
+  Each old actor keeps its own id and publishes `movedTo: https://mention.org/ap/users/<u>`.
+  WebFinger for `acct:<u>@mention.earth` keeps answering the old actor: Mastodon resolves an actor
+  by WebFinger on its id's host and only accepts the document (and its `movedTo`) when that answer's
+  `self` is the actor id it holds; pointing it at mention.org would freeze its copy of the old
+  account instead of moving it.
+- **NodeInfo**: mention.earth's `/.well-known/nodeinfo` and `/nodeinfo/*` answer 301 to mention.org,
+  so mention.earth is not listed as a separate server.
+- **Moves.** Run `moveFederationAccounts` on the old identity (its task definition, as a one-shot).
+  It claims each Move in Redis (`ap:federation-move:sent`), so a rerun never resends one; the main
+  service's workers deliver it signed as the old actor.
+
 ## What mention.earth does on 2028-01-01
 
 | Host                        | Answer                                                                                  |
@@ -35,7 +64,7 @@ records of what happened.
 - **API.** `api.mention.org` is primary. `api.mention.earth` is the same service and is still the
   default of the MCP server (`packages/mcp/lib/config.ts`), of the publishing SDK's API client,
   of Oxy Move (`oxy-infra app-move.tf`) and of Oxy's account-events webhook.
-- **ActivityPub identity: still mention.earth.** Actor ids `https://mention.earth/ap/users/<u>`,
+- **ActivityPub identity (until the cutover above): mention.earth.** Actor ids `https://mention.earth/ap/users/<u>`,
   WebFinger subject `acct:<u>@mention.earth` on both hosts (the Phase 3 handle on mention.org was
   rolled back on 2026-11-30, #2245), host-meta's template on mention.earth.
 - **A half-done Move, worth fixing first.** Production fills `FEDERATION_MOVED_TO_DOMAIN=mention.org`

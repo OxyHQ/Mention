@@ -258,9 +258,18 @@ export class InboxProcessingService {
     activity: Record<string, unknown>,
     verifiedActorUri: string,
   ): Promise<void> {
-    if (config.federation.actorDomain === MENTION_MOVE_SOURCE) {
+    // The old actors' inboxes: on the old identity itself, and on the new one, which takes
+    // their deliveries since the cutover (`FEDERATION_ALSO_KNOWN_AS_DOMAIN`).
+    if (
+      config.federation.actorDomain === MENTION_MOVE_SOURCE ||
+      config.federation.alsoKnownAsDomain === MENTION_MOVE_SOURCE
+    ) {
       const follow = readMoveFollow(activity, verifiedActorUri);
-      if (follow?.domain === MENTION_MOVE_DESTINATION) return;
+      if (
+        config.federation.actorDomain === MENTION_MOVE_SOURCE &&
+        follow?.domain === MENTION_MOVE_DESTINATION
+      )
+        return;
       if (config.redis.configured && follow?.domain === MENTION_MOVE_SOURCE) {
         const account = await resolveOxyUser(follow.username);
         const accountId = String(account?._id || account?.id || '');

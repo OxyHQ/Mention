@@ -153,8 +153,9 @@ function describeServiceError(err: unknown): string {
 /**
  * Fetch an actor's public key from Oxy's federation API.
  *
- * Oxy owns all federation key material. This returns the mention.earth-scoped
- * keyId (`https://<FEDERATION_DOMAIN>/ap/users/<username>#main-key`) and the
+ * Oxy owns all federation key material. This returns the domain-scoped keyId
+ * (`https://<domain>/ap/users/<username>#main-key`, `FEDERATION_DOMAIN` unless
+ * the old identity's domain is asked for to sign as a moved actor) and the
  * matching public key PEM, used to build the actor's `publicKey` block. The
  * private key is never returned. Requires a valid service token with the
  * appropriate federation permission; the OxyServices client
@@ -166,8 +167,11 @@ function describeServiceError(err: unknown): string {
  * of that binding. A copy kept here went on publishing the replaced key in the
  * actor document, so remote servers refused what Oxy signed for that actor.
  */
-export async function getPublicKey(username: string): Promise<FederationPublicKey> {
-  const path = `/federation/public-key/${encodeURIComponent(username)}?domain=${encodeURIComponent(FEDERATION_DOMAIN)}`;
+export async function getPublicKey(
+  username: string,
+  domain: string = FEDERATION_DOMAIN,
+): Promise<FederationPublicKey> {
+  const path = `/federation/public-key/${encodeURIComponent(username)}?domain=${encodeURIComponent(domain)}`;
   let response: OxyPublicKeyResponse;
   try {
     response = await getServiceOxyClient().serviceRequest<OxyPublicKeyResponse>('GET', path);
