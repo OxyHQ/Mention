@@ -179,6 +179,9 @@ struct ComposeEditor: View {
   @State private var describing: ComposeMediaRef? = none
   /// The drafts and scheduled posts sheet (`UnpublishedSheet`).
   @State private var unpublished: Bool = false
+  /// What the composer was last given by a draft it opened (a reply to its post, a quote, a new post): the title and the post above
+  /// the words say it from the first frame, as the route's own context does until then.
+  @State private var restored: ComposeContext? = none
   /// The box the emoji and GIF pickers add to while one is open.
   @State private var emojiFor: String? = none
   @State private var gifFor: String? = none
@@ -207,6 +210,9 @@ struct ComposeEditor: View {
   private let uploadQuality = MentionUploadQuality.shared
 
   func viewerId() -> String { session.accountId ?? "" }
+
+  /// What this composer is for now: the one a draft opened in it set, else the route's.
+  func shown() -> ComposeContext { context.editId != none ? context : restored ?? context }
 
   /// `/write` left (`composeTabExit`): popped off the stack, or Home in its place when nothing is under it.
   func closeTab() {
@@ -291,7 +297,9 @@ struct ComposeEditor: View {
       toast(String(localized: "compose.draftMissing", defaultValue: "This draft is no longer available."), type: "error")
       return
     }
-    store.loadDraft(fresh)
+    // The draft's own context comes back with it (the post it answers or quotes), read behind it; the words are in at once.
+    restored = fresh.context
+    Task { await store.loadDraft(fresh, client) }
   }
 
   /// Clear all (`clearAllControl`): asked first, then a toast.
@@ -378,7 +386,7 @@ struct ComposeEditor: View {
     if presentation == .tab {
       // The tab is a place, so it closes (✕), the way "done" leaves every tabbed composer: a Back arrow would be a lie
       // on a root place. Nothing is discarded (`leave`).
-      TopToolbar(composeToolbarTitle(composeTitle(context)))
+      TopToolbar(composeToolbarTitle(composeTitle(shown())))
         .presentation(.floating)
         .titleAlign(.center)
         .onBack(none)
@@ -394,7 +402,7 @@ struct ComposeEditor: View {
         .toolbar(modesControl(), draftsControl(), clearControl())
         .inPage()
     } else {
-      TopToolbar(composeToolbarTitle(composeTitle(context)))
+      TopToolbar(composeToolbarTitle(composeTitle(shown())))
         .presentation(.floating)
         .titleAlign(.center)
         .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
@@ -410,11 +418,19 @@ struct ComposeEditor: View {
         if context.editId != none { ComposeEditNotice(store: store) }
         if store.showModes { ComposeModeRow(store: store) }
         // The post a reply answers, as the feed draws it (`PostItem`), under a rule; the row's skeleton while it is read.
-        if context.replyId != none {
+        if shown().replyId != none {
           if store.parentLoading {
             FeedSkeleton(count: 1)
           } else if let parent = store.parent {
             PostItem(post: parent, onOpen: { _ in }, onProfile: { _ in }).border(.border, .hairline, .bottom)
+          } else if store.parentUnavailable {
+            // The post this reply answers is gone or not readable: said, with the words still here, and nothing sent as a post of its own.
+            Text(String(localized: "post.notFound", defaultValue: "Post not found"))
+              .font(.sm)
+              .foregroundStyle(.muted)
+              .padding(.horizontal, .md)
+              .padding(.vertical, .sm)
+              .border(.border, .hairline, .bottom)
           }
         }
         for (index, box) in store.boxes.enumerated() {
@@ -478,7 +494,7 @@ struct ComposeEditor: View {
       }
       .frame(width: .full)
     }
-    .documentTitle(composeTitle(context))
+    .documentTitle(composeTitle(shown()))
     .topToolbar(toolbar())
     .bottomToolbar(
       ComposeFooter(

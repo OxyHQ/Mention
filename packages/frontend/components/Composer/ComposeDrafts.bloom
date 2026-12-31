@@ -17,10 +17,21 @@ public struct ComposeSavedDraft: Equatable {
   public var scheduledAt: Date? = none
   /// The post's languages and renditions (`languages`), none in a draft older than them.
   public var languages: JSONValue? = none
+  /// The post a reply draft answers and the post a quote draft quotes (`replyToPostId`, `quotePostId`, the composer's own link
+  /// parameters): none in a plain draft, and in one an older build wrote, which opens as a new post with its text.
+  public var replyToPostId: String? = none
+  public var quotePostId: String? = none
   public var createdAt: Double = 0.0
   public var updatedAt: Double = 0.0
 
   public var root: ComposeBox { boxes.first ?? ComposeBox(id: COMPOSE_MAIN_ID) }
+
+  /// What the draft was written for: the reply it answers (first, a composer answers one post), the quote, else a new post.
+  public var context: ComposeContext {
+    if let id = replyToPostId { return .reply(id) }
+    if let id = quotePostId { return .quote(id) }
+    return .fresh
+  }
 }
 
 /// A new draft's id (`createDraftId`): `draft_<ms>_<nine letters>`.
@@ -105,6 +116,9 @@ public func composeDraftJSON(_ draft: ComposeSavedDraft) -> JSONValue {
   out["postingMode"] = String.encode(draft.mode.rawValue)
   out["scheduledAt"] = draft.scheduledAt.map { String.encode($0.iso8601) } ?? JSONValue.null
   if let languages = draft.languages { out["languages"] = languages }
+  // The post it answers or quotes, written only when there is one: a plain draft is stored as it always was.
+  if let id = draft.replyToPostId { out["replyToPostId"] = String.encode(id) }
+  if let id = draft.quotePostId { out["quotePostId"] = String.encode(id) }
   out["createdAt"] = Double.encode(draft.createdAt)
   out["updatedAt"] = Double.encode(draft.updatedAt)
   return jsonObject(out)
@@ -184,6 +198,9 @@ public func composeDraftFrom(_ json: JSONValue) -> ComposeSavedDraft? {
     updatedAt: json["updatedAt"]?.number ?? 0.0,
   )
   if let languages = json["languages"], languages.object != none { draft.languages = languages }
+  // A target that does not read is no target: the draft opens as a new post with its text rather than not at all.
+  if let id = json["replyToPostId"]?.string?.trimmed(), !id.isEmpty { draft.replyToPostId = id }
+  if let id = json["quotePostId"]?.string?.trimmed(), !id.isEmpty { draft.quotePostId = id }
   return draft
 }
 
