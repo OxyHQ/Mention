@@ -82,6 +82,7 @@ const DELIVERY_DRAIN_BUDGET_BYTES = Math.floor(
 const EDGE_PURGE_JOB_NAMES: Record<PostPageEdgePurgeJobData['kind'], string> = {
   posts: 'post-pages',
   author: 'author-pages',
+  profiles: 'profile-pages',
   media: 'media-tags',
 };
 

@@ -22,10 +22,17 @@ import { clearRecentTopics } from '../../feed/viewerRecentTopics';
 import { invalidateViewerLanguages } from '../../../utils/viewerLanguage';
 import { invalidateOxyAuthorVisibility } from '../oxyAuthorVisibilityCache';
 import { forgetViewerVideoSignals } from '../../watch/videoSignals';
+import { purgeProfilePages } from '../../webshell/profilePageEdgePurge';
 
 /** Drop every cache entry keyed by the account. Returns how many helpers ran. */
-export async function dropAccountCaches(oxyUserId: string): Promise<number> {
+export async function dropAccountCaches(
+  oxyUserId: string,
+  username: string | null = null,
+): Promise<number> {
   const operations: Array<() => Promise<unknown>> = [
+    // The erased account's profile page, in the origin's caches and at the edge: Oxy answers 404 for it at once, and the edge went on
+    // serving the page for over an hour.
+    () => purgeProfilePages({ oxyUserId, usernames: [username] }, 'account_erased'),
     () => invalidateUserSummary([oxyUserId]),
     () => invalidateFediverseSharing(oxyUserId),
     () => invalidateViewerRelations(oxyUserId),

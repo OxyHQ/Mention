@@ -20,6 +20,7 @@ import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { invalidateViewerLanguages } from '../../utils/viewerLanguage';
 import { queueProfileForIndexNow } from '../webshell/indexNow';
 import { scheduleAuthorPostPagePurge } from '../webshell/postPageEdgePurge';
+import { purgeProfilePages } from '../webshell/profilePageEdgePurge';
 import { invalidateOxyAuthorVisibility } from './oxyAuthorVisibilityCache';
 import { invalidateProfilesByHandle } from './profileByHandle';
 import { invalidate as invalidateUserSummaries } from './userSummaryCache';
@@ -51,6 +52,9 @@ export function bothOxyClients(): { readonly http: OxyIdentityCacheEvictor } {
  * callers' own handling: a failed eviction costs a TTL, never a response.
  */
 export async function evictCachedUser(userId: string, purgeKey: string): Promise<void> {
+  // The profile's page first: it reads the handles the person was looked up by, which the eviction below forgets, and a renamed
+  // account's old address must stop showing the profile it showed.
+  await purgeProfilePages({ oxyUserId: userId }, 'profile_changed', { dedupeKey: purgeKey });
   await Promise.all([
     invalidateUserSummaries([userId]),
     invalidateProfilesByHandle([userId]),

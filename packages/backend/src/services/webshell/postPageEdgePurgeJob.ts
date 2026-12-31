@@ -27,13 +27,14 @@ import {
 } from './postPageEdgePurge';
 import { isFreePlanZone, reserveFreePlanPurges } from './freePlanPurgeBudget';
 import { runAuthorPostPagePurge } from './authorPostPagePurge';
+import { runProfilePagePurge } from './profilePageEdgePurge';
 import { runMediaEdgePurge } from '../media/mediaEdgePurge';
 import { logger } from '../../utils/logger';
 
 /** How many of this job's Cloudflare calls go to a Free-plan zone. */
 function freePlanCalls(data: PostPageEdgePurgeJobData): number {
   if (data.kind === 'media') return isFreePlanZone(data.zoneId) ? 1 : 0;
-  if (data.kind === 'posts') {
+  if (data.kind === 'posts' || data.kind === 'profiles') {
     return postPagePurgeTargets().filter((target) => isFreePlanZone(target.zoneId)).length;
   }
   return 0; // An author check queues `posts` jobs; it calls Cloudflare itself never.
@@ -58,6 +59,10 @@ export async function processPostPageEdgePurgeJob(
       await runPostPagePurge(data.postIds, data.reason);
       return;
     }
+    if (data.kind === 'profiles') {
+      await runProfilePagePurge(data.handles, data.reason);
+      return;
+    }
     if (data.kind === 'media') {
       await runMediaEdgePurge(data.zoneId, data.tags, data.reason);
       return;
@@ -72,7 +77,11 @@ export async function processPostPageEdgePurgeJob(
       recordPostPagePurgeFailure(
         data.kind === 'author' ? 'author_check' : data.reason,
         'purge',
-        data.kind === 'posts' ? data.postIds.length : 0,
+        data.kind === 'posts'
+          ? data.postIds.length
+          : data.kind === 'profiles'
+            ? data.handles.length
+            : 0,
         error,
         data.kind === 'media' ? { tags: data.tags.length } : {},
       );

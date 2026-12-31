@@ -193,10 +193,26 @@ export function overlayAppProfile(profile: OxyUser, resolved: ResolvedAppProfile
  */
 const handlesKey = (userId: string) => `${CACHE_PREFIX}id:${userId}`;
 
-async function rememberHandleOf(userId: string, handle: string): Promise<void> {
+/**
+ * Note that `handle` named this Oxy user, from any reader of the profile (the API's, the web shell's page): a rename or an erasure
+ * must find every address that showed the person, which only the people who were looked up by it can tell (`knownHandlesOf`).
+ */
+export async function rememberHandleOf(userId: string, handle: string): Promise<void> {
   const known = (await profileByHandleCache.get<string[]>(handlesKey(userId))) ?? [];
   if (known.includes(handle)) return;
   await profileByHandleCache.set(handlesKey(userId), [...known, handle].slice(-8));
+}
+
+/** The handles these Oxy users were read by (up to eight each), as remembered by `rememberHandleOf`. Never throws. */
+export async function knownHandlesOf(userIds: readonly string[]): Promise<string[]> {
+  const ids = [...new Set(userIds.filter(Boolean))];
+  if (ids.length === 0) return [];
+  try {
+    const lists = await profileByHandleCache.getMany<string[]>(ids.map(handlesKey));
+    return [...new Set(lists.flatMap((handles) => handles ?? []))];
+  } catch {
+    return [];
+  }
 }
 
 /**

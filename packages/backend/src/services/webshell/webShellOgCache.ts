@@ -93,6 +93,32 @@ export function postOgCacheKey(postId: string): string {
   return `post:semantic-v4:${postId}`;
 }
 
+/** The cache key of a profile page's card, by handle (case does not name another person: `/@Nate` and `/@nate` are one entry). */
+export function profileOgCacheKey(handle: string): string {
+  return `profile:${handle.trim().toLowerCase()}`;
+}
+
+/** The cache key of a profile's facts (its counts and layout), by Oxy id. */
+export function profileFactsCacheKey(oxyUserId: string): string {
+  return `profile-facts:v3:${oxyUserId}`;
+}
+
+/**
+ * Forget these profile pages' cards and facts. An erased account, a renamed handle or an edited bio changes what the page says; the
+ * card outlives the edge's copy (5 minutes fresh, an hour stale), so purging the edge alone would refill it from the OLD card.
+ */
+export async function invalidateProfileOgCards(
+  handles: readonly string[],
+  oxyUserIds: readonly string[] = [],
+): Promise<void> {
+  const keys = [
+    ...handles.map((handle) => OG_CACHE_PREFIX + profileOgCacheKey(handle)),
+    ...oxyUserIds.map((id) => OG_CACHE_PREFIX + profileFactsCacheKey(id)),
+  ];
+  if (keys.length === 0) return;
+  await cache.delete(keys);
+}
+
 /**
  * The cache key of a post's video facts (`videoPage.ts`), which its watch,
  * clips and player pages and its oEmbed document are drawn from. Evicted with

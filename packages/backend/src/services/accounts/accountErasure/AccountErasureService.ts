@@ -188,7 +188,7 @@ export async function eraseOxyUser(
   await runPhase('federation', account, counts);
 
   counts['caches.dropped'] = await runStep('caches.dropped', account, () =>
-    dropAccountCaches(oxyUserId),
+    dropAccountCaches(oxyUserId, username),
   );
 
   logger.info(`${LOG_PREFIX} erasure completed`, { eventId: options.eventId, counts });
