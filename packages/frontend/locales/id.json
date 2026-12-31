@@ -1308,8 +1308,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "URL API",
       "systemInfo": "Informasi sistem",
-      "title": "Tentang",
-      "name": "Mention™"
+      "title": "Tentang"
     },
     "sections": {
       "supportFeedback": "Dukungan & Masukan"
@@ -1922,7 +1921,8 @@
     "invalidDate": "Tanggal tidak valid",
     "openOnWeb": "Buka di mention.org",
     "comingToApp": "Layar ini akan segera hadir di aplikasi.",
-    "undo": "Urungkan"
+    "undo": "Urungkan",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {
@@ -4278,7 +4278,7 @@
     "title": "Disarankan untukmu"
   },
   "searchBar": {
-    "placeholder": "Cari di Mention™"
+    "placeholder": "Cari di Mention"
   },
   "auth": {
     "signup": {
@@ -4299,7 +4299,7 @@
       "createAccount": "Buat akun",
       "signIn": "Masuk",
       "title": "Jangan lewatkan apa yang sedang terjadi",
-      "subtitle": "Orang-orang di Mention™ yang pertama tahu.",
+      "subtitle": "Orang-orang di Mention yang pertama tahu.",
       "listEnd": "Masuk untuk melihat lebih banyak"
     }
   },

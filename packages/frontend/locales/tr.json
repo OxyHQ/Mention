@@ -1308,8 +1308,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API adresi",
       "systemInfo": "Sistem bilgileri",
-      "title": "Hakkında",
-      "name": "Mention™"
+      "title": "Hakkında"
     },
     "sections": {
       "supportFeedback": "Destek ve geri bildirim"
@@ -1922,7 +1921,8 @@
     "invalidDate": "Geçersiz tarih",
     "openOnWeb": "mention.org’da aç",
     "comingToApp": "Bu ekran yakında uygulamaya gelecek.",
-    "undo": "Geri al"
+    "undo": "Geri al",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {
@@ -4278,7 +4278,7 @@
     "title": "Sana önerilenler"
   },
   "searchBar": {
-    "placeholder": "Mention™'da ara"
+    "placeholder": "Mention'da ara"
   },
   "auth": {
     "signup": {
@@ -4299,7 +4299,7 @@
       "createAccount": "Hesap oluştur",
       "signIn": "Giriş yap",
       "title": "Neler olduğunu kaçırma",
-      "subtitle": "Mention™'daki insanlar her şeyi ilk öğrenenlerdir.",
+      "subtitle": "Mention'daki insanlar her şeyi ilk öğrenenlerdir.",
       "listEnd": "Daha fazlasını görmek için giriş yap"
     }
   },

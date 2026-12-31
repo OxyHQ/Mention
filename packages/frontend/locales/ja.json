@@ -1308,8 +1308,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API URL",
       "systemInfo": "システム情報",
-      "title": "概要",
-      "name": "Mention™"
+      "title": "概要"
     },
     "sections": {
       "supportFeedback": "サポートとフィードバック"
@@ -1922,7 +1921,8 @@
     "invalidDate": "無効な日付",
     "openOnWeb": "mention.orgで開く",
     "comingToApp": "この画面はまもなくアプリに登場します。",
-    "undo": "元に戻す"
+    "undo": "元に戻す",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {
@@ -4278,7 +4278,7 @@
     "title": "あなたへのおすすめ"
   },
   "searchBar": {
-    "placeholder": "Mention™を検索"
+    "placeholder": "Mentionを検索"
   },
   "auth": {
     "signup": {
@@ -4299,7 +4299,7 @@
       "createAccount": "アカウントを作成",
       "signIn": "ログイン",
       "title": "いま起きていることを見逃さない",
-      "subtitle": "Mention™のみんなが、いちばん早く知っています。",
+      "subtitle": "Mentionのみんなが、いちばん早く知っています。",
       "listEnd": "ログインしてもっと見る"
     }
   },

@@ -1308,8 +1308,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API 地址",
       "systemInfo": "系统信息",
-      "title": "关于",
-      "name": "Mention™"
+      "title": "关于"
     },
     "sections": {
       "supportFeedback": "支持与反馈"
@@ -1922,7 +1921,8 @@
     "invalidDate": "无效日期",
     "openOnWeb": "在 mention.org 上打开",
     "comingToApp": "此页面即将在应用中推出。",
-    "undo": "撤销"
+    "undo": "撤销",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {
@@ -4278,7 +4278,7 @@
     "title": "为你推荐"
   },
   "searchBar": {
-    "placeholder": "搜索 Mention™"
+    "placeholder": "搜索 Mention"
   },
   "auth": {
     "signup": {
@@ -4299,7 +4299,7 @@
       "createAccount": "创建帐户",
       "signIn": "登录",
       "title": "不错过正在发生的一切",
-      "subtitle": "Mention™ 上的用户总是第一时间知晓。",
+      "subtitle": "Mention 上的用户总是第一时间知晓。",
       "listEnd": "登录以查看更多"
     }
   },

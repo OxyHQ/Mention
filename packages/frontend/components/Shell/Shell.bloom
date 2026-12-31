@@ -469,7 +469,13 @@ public struct MentionSidebar: View {
       onNavigate: onGo,
       size: .md,
       contentAlignment: .top,
-      logo: SidebarLogo(icon: { MentionMark(size: 28.0) }, label: "Mention", onPress: { onGo("index") }),
+      // The mark and, beside it, the name (`logo.wordmark`, as Allo's, Gemies' and Inbox's sidebars draw theirs): shown while the panel is expanded (docked from `lg`, and the reveal drawer), folded away in the rail.
+      logo: SidebarLogo(
+        icon: { MentionMark(size: 28.0) },
+        label: "Mention",
+        onPress: { onGo("index") },
+        wordmark: String(localized: "common.brandName", defaultValue: "Mention™"),
+      ),
       modes: [
         SidebarMode(id: "standard", label: String(localized: "deck.mode.standard", defaultValue: "Standard"), icon: { size in Icon(.home5).size(size) }),
         SidebarMode(id: "deck", label: String(localized: "deck.workspace.title", defaultValue: "Deck"), icon: { size in Icon(.dashboard).size(size) }),

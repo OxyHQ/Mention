@@ -1350,8 +1350,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "Адрес API",
       "systemInfo": "Системная информация",
-      "title": "О приложении",
-      "name": "Mention™"
+      "title": "О приложении"
     },
     "sections": {
       "supportFeedback": "Поддержка и отзывы"
@@ -1972,7 +1971,8 @@
     "invalidDate": "Недопустимая дата",
     "openOnWeb": "Открыть на mention.org",
     "comingToApp": "Этот экран скоро появится в приложении.",
-    "undo": "Отменить"
+    "undo": "Отменить",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {
@@ -4372,7 +4372,7 @@
     "title": "Рекомендуем вам"
   },
   "searchBar": {
-    "placeholder": "Поиск по Mention™"
+    "placeholder": "Поиск по Mention"
   },
   "auth": {
     "signup": {
@@ -4393,7 +4393,7 @@
       "createAccount": "Создать аккаунт",
       "signIn": "Вход",
       "title": "Не пропустите, что происходит",
-      "subtitle": "В Mention™ узнают первыми.",
+      "subtitle": "В Mention узнают первыми.",
       "listEnd": "Войдите, чтобы увидеть больше"
     }
   },

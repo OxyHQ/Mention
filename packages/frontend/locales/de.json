@@ -1308,8 +1308,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API-URL",
       "systemInfo": "Systeminformationen",
-      "title": "Über",
-      "name": "Mention™"
+      "title": "Über"
     },
     "sections": {
       "supportFeedback": "Hilfe & Feedback"
@@ -1922,7 +1921,8 @@
     "invalidDate": "Ungültiges Datum",
     "openOnWeb": "Auf mention.org öffnen",
     "comingToApp": "Dieser Bildschirm kommt bald in die App.",
-    "undo": "Rückgängig"
+    "undo": "Rückgängig",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {
@@ -4278,7 +4278,7 @@
     "title": "Für dich vorgeschlagen"
   },
   "searchBar": {
-    "placeholder": "Mention™ durchsuchen"
+    "placeholder": "Mention durchsuchen"
   },
   "auth": {
     "signup": {
@@ -4299,7 +4299,7 @@
       "createAccount": "Konto erstellen",
       "signIn": "Anmelden",
       "title": "Verpasse nicht, was gerade passiert",
-      "subtitle": "Menschen auf Mention™ wissen es zuerst.",
+      "subtitle": "Menschen auf Mention wissen es zuerst.",
       "listEnd": "Melde dich an, um mehr zu sehen"
     }
   },

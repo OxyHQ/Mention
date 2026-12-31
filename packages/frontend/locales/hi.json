@@ -1308,8 +1308,7 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API URL",
       "systemInfo": "सिस्टम जानकारी",
-      "title": "परिचय",
-      "name": "Mention™"
+      "title": "परिचय"
     },
     "sections": {
       "supportFeedback": "समर्थन और फ़ीडबैक"
@@ -1922,7 +1921,8 @@
     "invalidDate": "अमान्य तारीख",
     "openOnWeb": "mention.org पर खोलें",
     "comingToApp": "यह स्क्रीन जल्द ही ऐप में आ रही है।",
-    "undo": "पूर्ववत करें"
+    "undo": "पूर्ववत करें",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {
@@ -4278,7 +4278,7 @@
     "title": "आपके लिए सुझाए गए"
   },
   "searchBar": {
-    "placeholder": "Mention™ में खोजें"
+    "placeholder": "Mention में खोजें"
   },
   "auth": {
     "signup": {
@@ -4299,7 +4299,7 @@
       "createAccount": "खाता बनाएँ",
       "signIn": "साइन इन",
       "title": "जो हो रहा है उसे मिस न करें",
-      "subtitle": "Mention™ के लोगों को सबसे पहले पता चलता है।",
+      "subtitle": "Mention के लोगों को सबसे पहले पता चलता है।",
       "listEnd": "और देखने के लिए साइन इन करें"
     }
   },
