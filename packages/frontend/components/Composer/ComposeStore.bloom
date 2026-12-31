@@ -775,6 +775,9 @@ public final class ComposeStore {
     context = next
     switch next {
     case let .reply(id):
+      // The words a post's quick reply handed over with Expand (`ReplyHandoff`), in the box before the post this answers is read: the
+      // first thing the composer does, so the reader finds them there, and what they have typed since goes after them, never over them.
+      if let words = ReplyHandoff.shared.take(id) { setText(COMPOSE_MAIN_ID, replyWithHandedWords(words, root.text)) }
       parentLoading = true
       parent = (await postByID(client, id))?.post
       parentLoading = false
