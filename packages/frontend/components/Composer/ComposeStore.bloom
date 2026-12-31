@@ -62,6 +62,8 @@ public final class ComposeStore {
   /// The post a reply answers, drawn above the composer (`replyToPost`), and while it is read.
   public private(set) var parent: HydratedPost? = none
   public private(set) var parentLoading: Bool = false
+  /// The read of the post a reply answers ended (found or not): until then the composer says nothing of it.
+  public private(set) var parentRead: Bool = false
   /// The quoted post's card (`useQuoteManager`), and while it is read.
   public private(set) var quoted: HydratedPost? = none
   public private(set) var quoteLoading: Bool = false
@@ -668,12 +670,28 @@ public final class ComposeStore {
 
   /// The work as a device draft (`draftSnapshot`), under its id once it has one.
   public func snapshot(now: Date = Date.now) -> ComposeSavedDraft {
-    ComposeSavedDraft(id: draftId ?? composeDraftId(now: now), boxes: boxes, mode: mode, scheduledAt: scheduledAt, languages: composeVariantsJSON(variants))
+    ComposeSavedDraft(
+      id: draftId ?? composeDraftId(now: now),
+      boxes: boxes,
+      mode: mode,
+      scheduledAt: scheduledAt,
+      languages: composeVariantsJSON(variants),
+      replyToPostId: context.replyId,
+      quotePostId: context.quoteId,
+    )
   }
 
   /// What autosave compares (`draftSnapshot` as a value): a change of it arms the two-second save.
   public var draftFingerprint: String {
-    JSON.stringify(composeDraftJSON(ComposeSavedDraft(id: draftId ?? "", boxes: boxes, mode: mode, scheduledAt: scheduledAt, languages: composeVariantsJSON(variants))))
+    JSON.stringify(composeDraftJSON(ComposeSavedDraft(
+      id: draftId ?? "",
+      boxes: boxes,
+      mode: mode,
+      scheduledAt: scheduledAt,
+      languages: composeVariantsJSON(variants),
+      replyToPostId: context.replyId,
+      quotePostId: context.quoteId,
+    )))
   }
 
   /// Keeps the work as a draft now (`saveNow`): created on its first save, replaced after.
@@ -706,8 +724,11 @@ public final class ComposeStore {
     draftId = none
   }
 
-  /// Opens a draft (`onDraftLoad`): its boxes, mode and schedule replace the work, which was saved first.
-  public func loadDraft(_ draft: ComposeSavedDraft) {
+  /// Opens a draft (`onDraftLoad`): its boxes, mode and schedule replace the work, which was saved first, and so does what it was
+  /// written for: a reply draft is a reply to its post again, a quote draft a quote of it, a plain one a new post (an edit is not
+  /// a draft, so a composer editing keeps its post). The post it points at is read after the draft is in, and one that cannot be read
+  /// leaves the words where they are and the draft still a reply (`parentUnavailable`), never a new post by silence.
+  public func loadDraft(_ draft: ComposeSavedDraft, _ client: HTTPClient) async {
     boxes = draft.boxes.isEmpty ? [ComposeBox(id: COMPOSE_MAIN_ID)] : draft.boxes
     variants = composeVariantsFrom(draft.languages, fallback: variants.primaryTag)
     focused = COMPOSE_MAIN_ID
@@ -715,7 +736,18 @@ public final class ComposeStore {
     scheduledAt = draft.scheduledAt
     draftId = draft.id
     recipientsError = false
+    if context.editId != none || context == draft.context { return }
+    parent = none
+    parentLoading = false
+    parentRead = false
+    quoted = none
+    quoteLoading = false
+    context = draft.context
+    await readContext(client)
   }
+
+  /// A reply whose post is not there to answer: read, and not found or not readable (deleted, or the reader may not see it).
+  public var parentUnavailable: Bool { context.replyId != none && parentRead && parent == none }
 
   // MARK: A link's intent
 
@@ -773,14 +805,21 @@ public final class ComposeStore {
   public func open(_ next: ComposeContext, _ client: HTTPClient) async {
     if context == next { return }
     context = next
-    switch next {
+    await readContext(client)
+  }
+
+  /// Reads what the context points at: the post a reply answers or a quote quotes, the post an edit changes.
+  func readContext(_ client: HTTPClient) async {
+    switch context {
     case let .reply(id):
       // The words a post's quick reply handed over with Expand (`ReplyHandoff`), in the box before the post this answers is read: the
       // first thing the composer does, so the reader finds them there, and what they have typed since goes after them, never over them.
       if let words = ReplyHandoff.shared.take(id) { setText(COMPOSE_MAIN_ID, replyWithHandedWords(words, root.text)) }
+      parentRead = false
       parentLoading = true
       parent = (await postByID(client, id))?.post
       parentLoading = false
+      parentRead = true
     case let .quote(id):
       quoteLoading = true
       quoted = (await postByID(client, id))?.post
@@ -930,6 +969,16 @@ public final class ComposeStore {
       recipientsError = true
       return false
     }
+    // A reply goes to the post it answers or to nobody: one that is not there (deleted, or not readable by the reader) is not sent as a
+    // post of its own, and the words stay. It is read once more first, for a read that failed only for a moment.
+    if let id = context.replyId, parent == none, !parentLoading {
+      parent = (await postByID(client, id))?.post
+      parentRead = true
+      if parent == none {
+        toast(String(localized: "post.notFound", defaultValue: "Post not found"), type: "error")
+        return false
+      }
+    }
     guard let sending = request() else { return false }
     if publishesInPlace, let me = author {
       let fingerprint = "\(sending.path) \(JSON.stringify(sending.body))"
@@ -1041,6 +1090,12 @@ extension ComposeContext {
   /// The post a reply answers, none otherwise.
   public var replyId: String? {
     if case let .reply(id) = self { return id }
+    return none
+  }
+
+  /// The post a quote quotes, none otherwise.
+  public var quoteId: String? {
+    if case let .quote(id) = self { return id }
     return none
   }
 }
