@@ -124,12 +124,6 @@ const ACCEPTED_OVERRIDE_RANGE_VIOLATIONS = {
     'lightningcss is pinned to 1.30.1, which keeps its linux-x64 gnu/musl native binaries on a single version through the image build.',
 };
 
-/**
- * Vacuity floor: a parser that silently produced an empty package map would
- * otherwise pass every assertion below. Current tree resolves 798 entries.
- */
-const MINIMUM_PACKAGES = 640;
-
 const failures = [];
 
 /**
@@ -266,10 +260,28 @@ if (!packages || typeof packages !== 'object') {
   process.exit(1);
 }
 
-const packageCount = Object.keys(packages).length;
-if (packageCount < MINIMUM_PACKAGES) {
+// Vacuity: a parser that silently produced an empty or partial package map would
+// otherwise pass every assertion below. Every dependency a recorded workspace
+// declares must have its resolution in the map (at the top, or nested under that
+// workspace when bun keeps a second version for it). This proves the map was
+// read in whole without a count to keep in step with the tree, which a fixed
+// floor had to be every time a dependency left (it stood at 798, then 640).
+const recordedForVacuity = lockfile.workspaces ?? {};
+let declaredCount = 0;
+for (const [path, workspace] of Object.entries(recordedForVacuity)) {
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+    for (const dependency of Object.keys(workspace?.[field] ?? {})) {
+      declaredCount += 1;
+      if (packages[dependency] || packages[`${workspace?.name}/${dependency}`]) continue;
+      failures.push(
+        `${path || 'the root'} declares ${dependency} (${field}) but bun.lock resolves no package for it — the lockfile parser is probably broken, or the lockfile is stale`,
+      );
+    }
+  }
+}
+if (declaredCount === 0) {
   failures.push(
-    `only ${packageCount} resolutions found, below the ${MINIMUM_PACKAGES} floor — the lockfile parser is probably broken`,
+    'no workspace in bun.lock declares a dependency — the lockfile parser is probably broken',
   );
 }
 
@@ -634,7 +646,7 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `Validated ${packageCount} workspace and ${Object.keys(toolchainLock.packages).length} toolchain resolutions (registry-only, https, integrity-pinned, no aliases), ` +
+  `Validated ${Object.keys(packages).length} workspace and ${Object.keys(toolchainLock.packages).length} toolchain resolutions (registry-only, https, integrity-pinned, no aliases), ` +
     `${workspacePaths.length} workspace records against their manifests, ` +
     `${auditedInstalls} frozen installs across ${dockerfileNames.length} Dockerfiles, and ` +
     `${auditedOverrideEdges} edges against the ${overriddenPackages.size} overridden packages ` +
