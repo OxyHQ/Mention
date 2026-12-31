@@ -1597,7 +1597,7 @@ describe('webShell routes (integration)', () => {
     const res = await request(makeApp()).get('/@nate').set('Accept', 'application/activity+json');
 
     expect(res.status).toBe(302);
-    expect(res.headers.location).toBe('https://api.mention.earth/ap/users/nate');
+    expect(res.headers.location).toBe(`${config.web.origin}/ap/users/nate`);
   });
 
   it('does NOT AP-redirect a federated handle (@user@domain), serving the shell instead', async () => {
