@@ -77,7 +77,9 @@ describe('waiting for a ladder', () => {
     let now = 0;
     let looks = 0;
     const wait: LadderWait = {
-      hlsUrl: async () => (states[Math.min(looks, states.length - 1)] === 'none' ? null : 'hls'),
+      read: async () => ({
+        hlsUrl: states[Math.min(looks, states.length - 1)] === 'none' ? null : 'hls',
+      }),
       inspect: async () => {
         const state = states[Math.min(looks++, states.length - 1)];
         return state === 'whole'
@@ -112,10 +114,22 @@ describe('waiting for a ladder', () => {
     expect(result).toEqual({ ready: false, heights: [360] });
   });
 
+  it('judges the ladder by the height Oxy reports once it has probed the file, not the one the caller knew', async () => {
+    const wait: LadderWait = {
+      read: async () => ({ hlsUrl: 'hls', height: 1080 }),
+      inspect: async () => ({ finished: true, heights: [360, 720] }),
+      sleep: async () => undefined,
+      now: () => 0,
+    };
+    expect(await awaitLadder(wait, { height: undefined, deadline: 100, intervalMs: 1000 })).toEqual(
+      { ready: false, heights: [360, 720] },
+    );
+  });
+
   it('counts a look that fails to run as not ready and looks again', async () => {
     let calls = 0;
     const wait: LadderWait = {
-      hlsUrl: async () => 'hls',
+      read: async () => ({ hlsUrl: 'hls' }),
       inspect: async () => {
         if (calls++ === 0) throw new Error('socket hang up');
         return { finished: true, heights: [1080] };
