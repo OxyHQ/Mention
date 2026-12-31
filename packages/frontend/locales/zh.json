@@ -1308,7 +1308,8 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API 地址",
       "systemInfo": "系统信息",
-      "title": "关于"
+      "title": "关于",
+      "name": "Mention™"
     },
     "sections": {
       "supportFeedback": "支持与反馈"
@@ -1881,7 +1882,8 @@
     "legal": {
       "terms": "服务条款",
       "privacy": "隐私政策",
-      "healthPrivacy": "消费者健康数据隐私"
+      "healthPrivacy": "消费者健康数据隐私",
+      "trademark": "Mention 和 Oxy 是 Oxy Platforms, Inc. 的商标。"
     },
     "tryAgain": "重试",
     "loadMore": "加载更多",
@@ -4276,7 +4278,7 @@
     "title": "为你推荐"
   },
   "searchBar": {
-    "placeholder": "搜索 Mention"
+    "placeholder": "搜索 Mention™"
   },
   "auth": {
     "signup": {
@@ -4297,7 +4299,7 @@
       "createAccount": "创建帐户",
       "signIn": "登录",
       "title": "不错过正在发生的一切",
-      "subtitle": "Mention 上的用户总是第一时间知晓。",
+      "subtitle": "Mention™ 上的用户总是第一时间知晓。",
       "listEnd": "登录以查看更多"
     }
   },

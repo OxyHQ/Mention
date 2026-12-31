@@ -1350,7 +1350,8 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "Адрес API",
       "systemInfo": "Системная информация",
-      "title": "О приложении"
+      "title": "О приложении",
+      "name": "Mention™"
     },
     "sections": {
       "supportFeedback": "Поддержка и отзывы"
@@ -1931,7 +1932,8 @@
     "legal": {
       "terms": "Условия использования",
       "privacy": "Политика конфиденциальности",
-      "healthPrivacy": "Конфиденциальность потребительских данных о здоровье"
+      "healthPrivacy": "Конфиденциальность потребительских данных о здоровье",
+      "trademark": "Mention и Oxy являются товарными знаками компании Oxy Platforms, Inc."
     },
     "tryAgain": "Попробовать снова",
     "loadMore": "Загрузить ещё",
@@ -4370,7 +4372,7 @@
     "title": "Рекомендуем вам"
   },
   "searchBar": {
-    "placeholder": "Поиск по Mention"
+    "placeholder": "Поиск по Mention™"
   },
   "auth": {
     "signup": {
@@ -4391,7 +4393,7 @@
       "createAccount": "Создать аккаунт",
       "signIn": "Вход",
       "title": "Не пропустите, что происходит",
-      "subtitle": "В Mention узнают первыми.",
+      "subtitle": "В Mention™ узнают первыми.",
       "listEnd": "Войдите, чтобы увидеть больше"
     }
   },

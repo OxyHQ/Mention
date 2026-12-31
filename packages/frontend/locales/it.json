@@ -1329,7 +1329,8 @@
       "oxySDK": "SDK Oxy",
       "apiUrl": "URL API",
       "systemInfo": "Informazioni di sistema",
-      "title": "Informazioni"
+      "title": "Informazioni",
+      "name": "Mention™"
     },
     "sections": {
       "supportFeedback": "Supporto e feedback"
@@ -1906,7 +1907,8 @@
     "legal": {
       "terms": "Termini di servizio",
       "privacy": "Informativa sulla privacy",
-      "healthPrivacy": "Privacy dei dati sanitari dei consumatori"
+      "healthPrivacy": "Privacy dei dati sanitari dei consumatori",
+      "trademark": "Mention e Oxy sono marchi di Oxy Platforms, Inc."
     },
     "tryAgain": "Riprova",
     "loadMore": "Carica altro",
@@ -4323,7 +4325,7 @@
     "title": "Suggeriti per te"
   },
   "searchBar": {
-    "placeholder": "Cerca su Mention"
+    "placeholder": "Cerca su Mention™"
   },
   "auth": {
     "signup": {
@@ -4344,7 +4346,7 @@
       "createAccount": "Crea un account",
       "signIn": "Accedi",
       "title": "Non perderti quello che succede",
-      "subtitle": "Chi è su Mention lo scopre per primo.",
+      "subtitle": "Chi è su Mention™ lo scopre per primo.",
       "listEnd": "Accedi per vedere di più"
     }
   },

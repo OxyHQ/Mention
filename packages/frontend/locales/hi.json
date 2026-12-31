@@ -1308,7 +1308,8 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API URL",
       "systemInfo": "सिस्टम जानकारी",
-      "title": "परिचय"
+      "title": "परिचय",
+      "name": "Mention™"
     },
     "sections": {
       "supportFeedback": "समर्थन और फ़ीडबैक"
@@ -1881,7 +1882,8 @@
     "legal": {
       "terms": "सेवा की शर्तें",
       "privacy": "गोपनीयता नीति",
-      "healthPrivacy": "उपभोक्ता स्वास्थ्य डेटा निजता"
+      "healthPrivacy": "उपभोक्ता स्वास्थ्य डेटा निजता",
+      "trademark": "Mention और Oxy, Oxy Platforms, Inc. के ट्रेडमार्क हैं।"
     },
     "tryAgain": "फिर कोशिश करें",
     "loadMore": "और लोड करें",
@@ -4276,7 +4278,7 @@
     "title": "आपके लिए सुझाए गए"
   },
   "searchBar": {
-    "placeholder": "Mention में खोजें"
+    "placeholder": "Mention™ में खोजें"
   },
   "auth": {
     "signup": {
@@ -4297,7 +4299,7 @@
       "createAccount": "खाता बनाएँ",
       "signIn": "साइन इन",
       "title": "जो हो रहा है उसे मिस न करें",
-      "subtitle": "Mention के लोगों को सबसे पहले पता चलता है।",
+      "subtitle": "Mention™ के लोगों को सबसे पहले पता चलता है।",
       "listEnd": "और देखने के लिए साइन इन करें"
     }
   },

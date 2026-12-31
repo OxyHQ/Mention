@@ -1308,7 +1308,8 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "API URL",
       "systemInfo": "システム情報",
-      "title": "概要"
+      "title": "概要",
+      "name": "Mention™"
     },
     "sections": {
       "supportFeedback": "サポートとフィードバック"
@@ -1881,7 +1882,8 @@
     "legal": {
       "terms": "利用規約",
       "privacy": "プライバシーポリシー",
-      "healthPrivacy": "消費者の健康データに関するプライバシー"
+      "healthPrivacy": "消費者の健康データに関するプライバシー",
+      "trademark": "MentionおよびOxyは、Oxy Platforms, Inc.の商標です。"
     },
     "tryAgain": "再試行",
     "loadMore": "さらに読み込む",
@@ -4276,7 +4278,7 @@
     "title": "あなたへのおすすめ"
   },
   "searchBar": {
-    "placeholder": "Mentionを検索"
+    "placeholder": "Mention™を検索"
   },
   "auth": {
     "signup": {
@@ -4297,7 +4299,7 @@
       "createAccount": "アカウントを作成",
       "signIn": "ログイン",
       "title": "いま起きていることを見逃さない",
-      "subtitle": "Mentionのみんなが、いちばん早く知っています。",
+      "subtitle": "Mention™のみんなが、いちばん早く知っています。",
       "listEnd": "ログインしてもっと見る"
     }
   },

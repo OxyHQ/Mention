@@ -1329,7 +1329,8 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "URL de l'API",
       "systemInfo": "Informació del sistema",
-      "title": "Quant a"
+      "title": "Quant a",
+      "name": "Mention™"
     },
     "sections": {
       "supportFeedback": "Assistència i comentaris"
@@ -1906,7 +1907,8 @@
     "legal": {
       "terms": "Condicions del servei",
       "privacy": "Política de privadesa",
-      "healthPrivacy": "Privacitat de dades de salut del consumidor"
+      "healthPrivacy": "Privacitat de dades de salut del consumidor",
+      "trademark": "Mention i Oxy són marques comercials d’Oxy Platforms, Inc."
     },
     "tryAgain": "Torna-ho a provar",
     "loadMore": "Carrega'n més",
@@ -4323,7 +4325,7 @@
     "title": "Suggerits per a tu"
   },
   "searchBar": {
-    "placeholder": "Cerca a Mention"
+    "placeholder": "Cerca a Mention™"
   },
   "auth": {
     "signup": {
@@ -4344,7 +4346,7 @@
       "createAccount": "Crea un compte",
       "signIn": "Inicia la sessió",
       "title": "No et perdis el que està passant",
-      "subtitle": "La gent de Mention és la primera a assabentar-se'n.",
+      "subtitle": "La gent de Mention™ és la primera a assabentar-se'n.",
       "listEnd": "Inicia la sessió per veure’n més"
     }
   },

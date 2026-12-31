@@ -1308,7 +1308,8 @@
       "oxySDK": "Oxy SDK",
       "apiUrl": "URL API",
       "systemInfo": "Informasi sistem",
-      "title": "Tentang"
+      "title": "Tentang",
+      "name": "Mention™"
     },
     "sections": {
       "supportFeedback": "Dukungan & Masukan"
@@ -1881,7 +1882,8 @@
     "legal": {
       "terms": "Ketentuan Layanan",
       "privacy": "Kebijakan Privasi",
-      "healthPrivacy": "Privasi Data Kesehatan Konsumen"
+      "healthPrivacy": "Privasi Data Kesehatan Konsumen",
+      "trademark": "Mention dan Oxy adalah merek dagang Oxy Platforms, Inc."
     },
     "tryAgain": "Coba lagi",
     "loadMore": "Muat lebih banyak",
@@ -4276,7 +4278,7 @@
     "title": "Disarankan untukmu"
   },
   "searchBar": {
-    "placeholder": "Cari di Mention"
+    "placeholder": "Cari di Mention™"
   },
   "auth": {
     "signup": {
@@ -4297,7 +4299,7 @@
       "createAccount": "Buat akun",
       "signIn": "Masuk",
       "title": "Jangan lewatkan apa yang sedang terjadi",
-      "subtitle": "Orang-orang di Mention yang pertama tahu.",
+      "subtitle": "Orang-orang di Mention™ yang pertama tahu.",
       "listEnd": "Masuk untuk melihat lebih banyak"
     }
   },
