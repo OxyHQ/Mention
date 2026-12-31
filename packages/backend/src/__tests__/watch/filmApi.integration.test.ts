@@ -12,6 +12,12 @@ vi.mock('../../services/watch/filmEngagement', () => ({ filmEngagement: async ()
 
 import filmCatalogRoutes from '../../routes/filmCatalog.routes';
 
+// The ladder check asks the CDN (the suite is hermetic); `filmLadder.test.ts` covers it.
+vi.mock('../../services/watch/filmLadder', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/watch/filmLadder')>()),
+  hlsLadderFinished: async () => true,
+}));
+
 const OWNER = 'official-account';
 const VIDEO = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5b';
 const SLUG = 'api-test-film';
