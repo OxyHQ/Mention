@@ -32,3 +32,9 @@ public final class ReplyHandoff {
     return wanted && !left.isEmpty ? left : none
   }
 }
+
+/// The reply box's text once the handed words are in it: the words first, then what the box already holds (typed while the post it
+/// answers was read), a blank line apart. Neither is dropped; either alone when the other is blank.
+public func replyWithHandedWords(_ handed: String, _ existing: String) -> String {
+  existing.trimmed().isEmpty ? handed : "\(handed)\n\n\(existing)"
+}

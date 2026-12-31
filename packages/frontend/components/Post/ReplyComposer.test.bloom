@@ -64,3 +64,9 @@ test("words left for one post never reach the composer of another, and blank wor
   await handoff.hand("p3", "second")
   #expect(await handoff.take("p1") == none)
 }
+
+test("the handed words and what the box already holds both stay, the words first") {
+  #expect(replyWithHandedWords("handed", "") == "handed")
+  #expect(replyWithHandedWords("handed", "  \n ") == "handed")
+  #expect(replyWithHandedWords("handed", "typed since") == "handed\n\ntyped since")
+}

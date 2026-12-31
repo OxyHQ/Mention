@@ -751,10 +751,6 @@ struct ComposeEditor: View {
         let handed = ComposePendingMedia.shared.take()
         if !handed.isEmpty { store.addMedia(COMPOSE_MAIN_ID, handed) }
       }
-      // The words a post's quick reply handed over with Expand (`ReplyHandoff`), as typed, for the reply to that post.
-      if let id = context.replyId, let words = ReplyHandoff.shared.take(id), store.root.text.isEmpty {
-        store.setText(COMPOSE_MAIN_ID, words)
-      }
       await applyIntent()
     }
     // The link cards, half a second after the addresses change (`useLinkDetection`).
