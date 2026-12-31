@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   warn: vi.fn(),
   publishAliasChange: vi.fn(),
   scheduleAuthorPostPagePurge: vi.fn(),
+  purgeProfilePages: vi.fn(),
 }));
 
 vi.mock('../utils/redis', () => ({
@@ -88,6 +89,10 @@ vi.mock('../services/webshell/postPageEdgePurge', () => ({
   scheduleAuthorPostPagePurge: mocks.scheduleAuthorPostPagePurge,
 }));
 
+vi.mock('../services/webshell/profilePageEdgePurge', () => ({
+  purgeProfilePages: mocks.purgeProfilePages,
+}));
+
 vi.mock('../utils/logger', () => ({
   logger: { info: mocks.info, warn: mocks.warn, error: vi.fn(), debug: vi.fn() },
 }));
@@ -127,7 +132,18 @@ describe('startUserInvalidationSubscriber', () => {
     await startUserInvalidationSubscriber();
     deliver(VALID);
 
-    expect(mocks.invalidateUserSummaries).toHaveBeenCalledWith(['user-1']);
+    // The profile's page is purged first (it reads the handles the by-handle eviction below forgets), so the evictions follow it.
+    await vi.waitFor(() => expect(mocks.invalidateUserSummaries).toHaveBeenCalledWith(['user-1']));
+    expect(mocks.purgeProfilePages).toHaveBeenCalledWith(
+      { oxyUserId: 'user-1' },
+      'profile_changed',
+      {
+        dedupeKey: 'oxy|1',
+      },
+    );
+    expect(mocks.purgeProfilePages.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.invalidateProfilesByHandle.mock.invocationCallOrder[0],
+    );
     // The profile header reads it: kept, it named a replaced avatar copy Oxy had deleted.
     expect(mocks.invalidateProfilesByHandle).toHaveBeenCalledWith(['user-1']);
     expect(mocks.invalidateViewerLanguages).toHaveBeenCalledWith(['user-1']);

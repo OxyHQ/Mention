@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../services/webshell/profilePageEdgePurge', () => ({
   purgeProfilePages: mocks.purgeProfilePages,
 }));
-vi.mock('../../services/userSummaryCache', () => ({ invalidate: vi.fn(async () => undefined) }));
 vi.mock('../../services/accounts/userSummaryCache', () => ({
   invalidate: vi.fn(async () => {
     mocks.order.push('userSummary');
