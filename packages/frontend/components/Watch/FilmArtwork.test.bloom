@@ -42,5 +42,6 @@ func filmFixture() -> CatalogFilm {
     genres: [],
     spokenAudioLanguages: [],
     url: "https://mention.org/watch/a-film",
+    permissions: FilmPermissions(allowsAds: true, allowsPaywall: true, allowsPromotion: true, allowsDerivatives: true, requiresShareAlike: false, requiresAttribution: true),
   )
 }

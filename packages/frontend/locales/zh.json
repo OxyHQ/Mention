@@ -4964,7 +4964,13 @@
       "graphicContentAsk": "本片含有令人不适的画面。是否继续观看？",
       "moreInfo": "更多信息",
       "moreLikeThis": "更多类似内容",
-      "left": "剩余 {{time}}"
+      "left": "剩余 {{time}}",
+      "termsHeading": "许可条款",
+      "termNoAds": "Mention 不会在这部影片上或其周围展示广告。",
+      "termNoPaywall": "可免费观看，绝不会设置付费墙。",
+      "termNoPromotion": "不属于任何活动、推广或 Boost。",
+      "termWhole": "完整发布，未作任何改动。",
+      "termShareAlike": "衍生作品必须以相同的许可协议共享。"
     },
     "title": "观看",
     "tabs": {

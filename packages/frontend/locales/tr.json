@@ -4964,7 +4964,13 @@
       "graphicContentAsk": "Bu film rahatsız edici içerik gösteriyor. İzlemek istiyor musun?",
       "moreInfo": "Daha fazla bilgi",
       "moreLikeThis": "Benzerleri",
-      "left": "{{time}} kaldı"
+      "left": "{{time}} kaldı",
+      "termsHeading": "Lisans koşulları",
+      "termNoAds": "Mention bu filmde veya çevresinde reklam göstermez.",
+      "termNoPaywall": "İzlemesi ücretsizdir ve asla ödeme duvarının arkasına konmaz.",
+      "termNoPromotion": "Hiçbir kampanyanın, tanıtımın veya Boost'un parçası değildir.",
+      "termWhole": "Bütün olarak ve değiştirilmeden yayımlanır.",
+      "termShareAlike": "Türev bir eser aynı lisansla paylaşılmalıdır."
     },
     "title": "İzle",
     "tabs": {

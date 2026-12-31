@@ -5017,7 +5017,13 @@
       "graphicContentAsk": "Questo film mostra contenuti espliciti. Vuoi guardarlo?",
       "moreInfo": "Altre info",
       "moreLikeThis": "Titoli simili",
-      "left": "Mancano {{time}}"
+      "left": "Mancano {{time}}",
+      "termsHeading": "Termini della licenza",
+      "termNoAds": "Mention non mostra pubblicità su questo film né intorno ad esso.",
+      "termNoPaywall": "Si guarda gratis e non è mai dietro un paywall.",
+      "termNoPromotion": "Non fa parte di nessuna campagna, promozione o Boost.",
+      "termWhole": "È pubblicato per intero e senza modifiche.",
+      "termShareAlike": "Un'opera derivata deve essere condivisa con la stessa licenza."
     },
     "title": "Guarda",
     "tabs": {

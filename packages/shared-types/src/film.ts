@@ -210,6 +210,27 @@ export interface FilmVideo {
   mime?: string;
 }
 
+/**
+ * What a film's license, its written permission and its lock allow, derived on the server
+ * (`services/watch/filmLicense.ts`, docs/film-catalog.md "Licenses") and stored on its film block.
+ * A surface asks this before it draws or serves anything the license may forbid; where a field is
+ * `false` the film never has it, whatever a client asks.
+ */
+export interface FilmPermissions {
+  /** Display ads on or around the film and its page. NoCommercial licenses: never. */
+  allowsAds: boolean;
+  /** Behind a paywall, a payment gateway or any paid access. NoCommercial licenses: never. */
+  allowsPaywall: boolean;
+  /** In campaigns, promotions, Boost and promoted posts. NoCommercial licenses: never. */
+  allowsPromotion: boolean;
+  /** Mention may make derivatives of it: subtitles, dubs, edits, altered artwork. NoDerivatives: never. */
+  allowsDerivatives: boolean;
+  /** A derivative must carry the same license (ShareAlike). */
+  requiresShareAlike: boolean;
+  /** The credit and license beside the player are owed (every license but CC0 and the public domain). */
+  requiresAttribution: boolean;
+}
+
 /** A film as a row of the catalog draws it. */
 export interface CatalogFilm {
   /** The film's post. */
@@ -270,6 +291,8 @@ export interface CatalogFilm {
    * text beside it. Its `poster` is then its original artwork too, and it has no card art.
    */
   noDerivatives?: boolean;
+  /** What its license allows; a surface that would show an ad, a paywall or a Boost asks this first. */
+  permissions: FilmPermissions;
 }
 
 /**

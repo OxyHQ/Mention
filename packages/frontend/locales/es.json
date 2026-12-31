@@ -5017,7 +5017,13 @@
       "graphicContentAsk": "Esta película muestra contenido explícito. ¿Quieres verla?",
       "moreInfo": "Más información",
       "moreLikeThis": "Más títulos similares",
-      "left": "Quedan {{time}}"
+      "left": "Quedan {{time}}",
+      "termsHeading": "Términos de la licencia",
+      "termNoAds": "Mention no muestra anuncios en esta película ni a su alrededor.",
+      "termNoPaywall": "Se ve gratis y nunca se pone detrás de un muro de pago.",
+      "termNoPromotion": "No forma parte de ninguna campaña, promoción ni Boost.",
+      "termWhole": "Se publica completa y sin alterar.",
+      "termShareAlike": "Una obra derivada debe compartirse con la misma licencia."
     },
     "title": "Watch",
     "tabs": {

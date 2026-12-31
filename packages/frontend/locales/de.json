@@ -4964,7 +4964,13 @@
       "graphicContentAsk": "Dieser Film zeigt drastische Inhalte. Möchtest du ihn ansehen?",
       "moreInfo": "Mehr Infos",
       "moreLikeThis": "Ähnliche Titel",
-      "left": "Noch {{time}}"
+      "left": "Noch {{time}}",
+      "termsHeading": "Lizenzbedingungen",
+      "termNoAds": "Mention zeigt auf oder neben diesem Film keine Werbung.",
+      "termNoPaywall": "Er ist kostenlos zu sehen und steht nie hinter einer Bezahlschranke.",
+      "termNoPromotion": "Er ist nicht Teil einer Kampagne, Promotion oder eines Boosts.",
+      "termWhole": "Er wird vollständig und unverändert veröffentlicht.",
+      "termShareAlike": "Eine Bearbeitung muss unter derselben Lizenz weitergegeben werden."
     },
     "title": "Watch",
     "tabs": {

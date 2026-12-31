@@ -338,21 +338,93 @@ Dreceres (0–118.3 s) and Cosmos Laundromat (0–17.3 s) have one; the other fi
 
 ## Licences
 
-A film states its `licenseId` (`services/watch/filmLicense.ts`: `CC-BY-4.0`, `CC-BY-3.0`,
-`CC-BY-SA-3.0`, `CC-BY-SA-4.0`, `CC-BY-NC-SA-3.0`, `CC-BY-NC-SA-4.0`, `CC-BY-NC-ND-3.0`, `CC-BY-ND-2.0`, `CC0-1.0`, `PDM`, `custom`); the block's `license_name`,
-`license_url`, `allows_commercial`, `allows_derivatives` and `share_alike` come from that one table,
-with `source_url`, `attribution_text`, `rights_holder` and `age_rating`. A written permission
-(`permission_doc_url`, `permission_scope`: `ads`, `paid`, `derivatives`) is set on the row itself,
-never in code, and is never served by the API, the page or its JSON-LD.
+A film states its `licenseId` (`services/watch/filmLicense.ts`: `CC-BY-4.0`, `CC-BY-3.0`, `CC-BY-2.5`,
+`CC-BY-SA-3.0`, `CC-BY-SA-4.0`, `CC-BY-NC-SA-3.0`, `CC-BY-NC-SA-4.0`, `CC-BY-NC-ND-3.0`, `CC-BY-ND-2.0`, `CC0-1.0`, `PDM`,
+`custom`); the block's `license_name`, `license_url`, `allows_commercial`, `allows_derivatives`, `share_alike`
+and `requires_attribution` come from that one table, with `source_url`, `attribution_text`, `rights_holder` and
+`age_rating`. A written permission (`permission_doc_url`, `permission_scope`) is set on the row itself, never in
+code, and is never served by the API, the page or its JSON-LD.
 
 - A film is `published` only when its license allows commercial use, it has a written permission, or
   it has `non_monetized_lock` (which a noncommercial film needs). The seed refuses otherwise.
-- `canMonetize(film, 'ads' | 'paid')` is the gate for ads, paywalls and paid promotion: never for a
-  locked film; else commercial use, or a written permission whose scope names that kind.
-  What enforces it today: a catalog post has visibility `catalog`, and a Boost needs a `public` post
-  (`postRestrictions`: `not-public`), so a film is refused at purchase, in the pot and in delivery whatever its
-  license. Mention has no ad placement, and no film is behind a paywall or a membership. `canMonetize` itself
-  has no caller yet: a feature that adds ads or paid access must ask it.
+
+### What a film allows (its permissions)
+
+Every film stores what its license allows, derived from its license, its written permission and its lock, so
+the platform enforces it and no title has to be removed to keep a license. The API states it on every film
+(`permissions`, `FilmPermissions` in `shared-types/src/film.ts`) and every surface asks it before it draws or
+serves anything the license may forbid.
+
+| Permission            | Means                                                                                | Stored as                                         |
+| --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `allowsAds`           | Display ads on or around the film and its page.                                      | `post_films.allows_ads` (derived by the database) |
+| `allowsPaywall`       | Behind a paywall, a payment gateway or any paid access.                              | `post_films.allows_paywall` (derived)             |
+| `allowsPromotion`     | In campaigns, promotions, Boost and promoted posts.                                  | `post_films.allows_promotion` (derived)           |
+| `allowsDerivatives`   | Mention may make derivatives: subtitles, dubs, edits, altered artwork, a share card. | `allows_derivatives`, from the license table      |
+| `requiresShareAlike`  | A derivative must carry the same license (ShareAlike).                               | `share_alike`, from the license table             |
+| `requiresAttribution` | The credit and license beside the player are owed (every license but CC0 and `PDM`). | `requires_attribution`, from the license table    |
+
+**The rule, one for all three monetization permissions.** The use is never allowed for a film with
+`non_monetized_lock`; else it is allowed when its license allows commercial use (`allows_commercial`); else only
+when a written permission is on the row (`permission_doc_url`) and its `permission_scope` names that use:
+`ads`, `paid` (a paywall or any paid access), `promotion` (campaigns, Boost, promoted posts). `derivatives` is
+recorded in a permission but never loosens a NoDerivatives license. So:
+
+| License                                     | Ads, paywall, promotion      | Derivatives | ShareAlike |
+| ------------------------------------------- | ---------------------------- | ----------- | ---------- |
+| CC BY, CC0, `PDM` (unlocked)                | allowed                      | allowed     | no         |
+| CC BY-SA                                    | allowed                      | allowed     | yes        |
+| CC BY-ND                                    | allowed                      | never       | no         |
+| CC BY-NC-SA (any version), locked           | never                        | allowed     | yes        |
+| CC BY-NC-ND (any version), locked           | never                        | never       | no         |
+| Any film with `non_monetized_lock` (NASA's) | never                        | by license  | by license |
+| `custom`                                    | only what a permission names | never       | no         |
+
+A NonCommercial title therefore has no ads on or around it, is never behind a paywall or any payment gateway,
+and is excluded from campaigns, promotions, Boost and promoted posts, without anyone curating it. **La
+Educación Prohibida** (CC BY-NC-SA 3.0) is exactly that: no ads, no paywall, and excluded from Boost and any
+campaign for the film. A written permission is the only way a NonCommercial film gains a use, and the lock
+removes it again; the catalog's NonCommercial films carry the lock and no permission.
+
+**Derived by the database, so it cannot drift.** `allows_ads`, `allows_paywall` and `allows_promotion` are stored
+generated columns (`db/schema/filmMonetization.ts`, migration `0242_film_license_permissions`): Postgres computes
+them from `non_monetized_lock`, `allows_commercial`, `permission_doc_url` and `permission_scope`, so a title has
+them as soon as the migration applies (that was the backfill of every title already stored; `requires_attribution`
+was backfilled in the same migration) and an operator who sets or removes a written permission, or the lock, on
+the row changes them at once, with no seed run. They cannot be written. `deriveFilmPermissions`
+(`filmLicense.ts`) is the same rule in code: a test holds it equal to the SQL over every license, lock and
+permission, and the seed reads each film block back after writing it (`verifyStoredFilmPermissions`) and rolls
+the write back when any stored permission, or any column the license table decides, disagrees. ND for
+derivatives stays what it was (`filmArtworkMayBeAltered`, by the license's code, name or address); the seed
+and the audio and subtitle checks ask the same rule (`licenseAllowsDerivatives`), so a Mention-made subtitle,
+dub, edit or adapted logo is refused for a NoDerivatives title and its artwork is shown as published.
+
+**Where it is enforced** (a film whose permission is `false` never has it, whatever a client asks):
+
+- **Boost, promoted posts and campaigns.** `activePost` in `db/promotions/potRepository.ts` is the one SQL
+  condition every Boost purchase, payment application, ranking weight, delivery, impression, balance and sweep reads,
+  and it excludes a film with `allows_promotion = false`; a funded Boost on such a post is paused by the
+  sweep. `inspectBoost` refuses the purchase with the stable reason `film-license` (first among the reasons, `422`
+  with `code: "film-license"`), so the app says the post cannot be boosted. Catalog posts are also never public posts,
+  so they were not boostable before; this holds if that ever changes.
+- **Ads, paywalls and paid access.** Mention shows no display ad and puts no film behind a paywall today; the one
+  commercial placement a film post could take is a product card (`content.commerce`), and `updatePost` refuses it
+  for a film with `allows_ads = false` (`403`, `code: "film-license"`). Any future surface asks
+  `assertFilmMayBeUsed(postId, 'ads' | 'paywall' | 'promotion')` or `filmPostsBarredFrom(use, ids)`
+  (`services/watch/filmPermissions.ts`) before it serves, and its client asks the film's `permissions`.
+- **The API.** `GET /watch/films`, `/watch/films/:id` and `/search/films` carry `permissions` on every film
+  (the card and the page), the one field the clients ask.
+- **The app (Bloom).** `filmShowsAds`, `filmMayBePaywalled` and `filmMayBePromoted` (`components/Watch/FilmCatalog.bloom`)
+  are what a surface asks before it draws an ad slot around a film, an upsell or paywall, or a Boost or promote
+  action; the film page's action bar drops the Boost balance of a film that may not be promoted (`filmActionPost`),
+  and its About sheet lists the terms its license puts on Mention (`filmTerms`: no ads, no paywall, no promotion,
+  published whole, ShareAlike).
+
+**Adding a film.** Pick its `licenseId`; the seed writes the license's columns, the database derives the
+permissions, and a noncommercial license needs `nonMonetizedLock: true` to be published. A license that is not in the
+table is added there first (its name, address, `allowsCommercial`, `allowsDerivatives`, `shareAlike`,
+`requiresAttribution`). To check what a film has: `select slug, allows_ads, allows_paywall, allows_promotion,
+allows_derivatives, share_alike, requires_attribution from post_films`.
 
 ## Watch's pages
 

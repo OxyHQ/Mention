@@ -18,6 +18,7 @@ func catalogTestFilm(_ slug: String, genres: [String], rating: String? = none) -
     ageRating: rating,
     spokenAudioLanguages: [],
     url: "https://mention.org/watch/post-\(slug)",
+    permissions: FilmPermissions(allowsAds: true, allowsPaywall: true, allowsPromotion: true, allowsDerivatives: true, requiresShareAlike: false, requiresAttribution: true),
   )
 }
 
@@ -153,4 +154,53 @@ test("Watch cover widths follow the localized logo shape and stay bounded on bot
   #expect(filmLogoWidth(stacked, scale: 1.5, .portrait) == "45%")
   #expect(filmLogoAspect(FilmImage(url: "missing", width: 0, height: 5)) == 4.0)
   #expect(filmLogoAspect(none) == 4.0)
+}
+
+/// A film's post as the API sends it, carrying the Boost balance a funded post has.
+func boostedFilmPost() -> HydratedPost {
+  let json = """
+  {"id": "post-film", "content": {"text": "Film"}, "attachments": {},
+   "user": {"id": "u1", "username": "mention", "name": {"displayName": "Mention"}, "kind": "personal"},
+   "authors": [], "engagement": {"likes": 0, "reposts": 0, "replies": 0},
+   "viewerState": {"isOwner": false, "isCollaborator": false, "isLiked": false, "isReposted": false, "isSaved": false},
+   "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
+   "promotionBalance": {"currency": "EUR", "amount": 5},
+   "metadata": {"visibility": "public", "createdAt": "2026-12-01T10:00:00.000Z", "updatedAt": "2026-12-01T10:00:00.000Z"}}
+  """
+  do {
+    return try HydratedPost.decode(try JSON.parse(json), "HydratedPost")
+  } catch {
+    return fatal("fixture: \(error.message)")
+  }
+}
+
+let FILM_OPEN = FilmPermissions(allowsAds: true, allowsPaywall: true, allowsPromotion: true, allowsDerivatives: true, requiresShareAlike: false, requiresAttribution: true)
+let FILM_NONCOMMERCIAL = FilmPermissions(allowsAds: false, allowsPaywall: false, allowsPromotion: false, allowsDerivatives: true, requiresShareAlike: true, requiresAttribution: true)
+
+test("a title's license decides ads, a paywall and promotion") {
+  var film = catalogTestFilm("open-film", genres: [])
+  #expect(filmShowsAds(film))
+  #expect(filmMayBePaywalled(film))
+  #expect(filmMayBePromoted(film))
+  film.permissions = FILM_NONCOMMERCIAL
+  #expect(!filmShowsAds(film))
+  #expect(!filmMayBePaywalled(film))
+  #expect(!filmMayBePromoted(film))
+}
+
+test("a NonCommercial title's action bar carries no Boost, a title that allows promotion keeps it") {
+  let post = boostedFilmPost()
+  #expect(post.promotionBalance != none)
+  #expect(filmActionPost(post, FILM_OPEN).promotionBalance != none)
+  let plain = filmActionPost(post, FILM_NONCOMMERCIAL)
+  #expect(plain.promotionBalance == none)
+  #expect(plain.paidPromotion == none)
+  #expect(plain.id == post.id)
+}
+
+test("a title's About sheet says what its license rules out, and nothing for a title that rules out nothing") {
+  #expect(filmTerms(FILM_OPEN).isEmpty)
+  #expect(filmTerms(FILM_NONCOMMERCIAL).count == 4)
+  let whole = FilmPermissions(allowsAds: true, allowsPaywall: true, allowsPromotion: true, allowsDerivatives: false, requiresShareAlike: false, requiresAttribution: true)
+  #expect(filmTerms(whole) == ["It is published whole and unaltered."])
 }

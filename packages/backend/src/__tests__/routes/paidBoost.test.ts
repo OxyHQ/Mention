@@ -60,6 +60,9 @@ import {
 } from '../../db/schema/promotions';
 import { reports } from '../../db/schema/moderation';
 import { posts } from '../../db/schema/posts';
+import { postFilms } from '../../db/schema/films';
+import { listPromotableRecords } from '../../db/promotions/potRepository';
+import { filmBlock } from '../helpers/filmFixtures';
 import { userSettings } from '../../db/schema/userProfile';
 import { createPostBoostRouter, transparencyBoostRoutes } from '../../routes/postBoost.routes';
 import {
@@ -238,6 +241,36 @@ describe('Paid Boost enabled', () => {
     const unavailable = await client().post(purchase).send(checkout);
     expect(unavailable.status, JSON.stringify(unavailable.body)).toBe(503);
     expect(unavailable.body.code).toBe('payment_unavailable');
+  });
+
+  it('never boosts a film whose license allows no promotion, whatever the client asks, and still takes one that does', async () => {
+    const [nc, ncLocked, open] = await Promise.all(
+      ['nc-sa-3.0', 'pdm-locked', 'by-4.0'].map(() =>
+        seedPost(scope, { postClassification: { status: 'baseline' } }),
+      ),
+    );
+    await getDb()
+      .insert(postFilms)
+      .values([
+        filmBlock(nc.id, 'boost-nc-film', 'CC-BY-NC-SA-3.0', { nonMonetizedLock: true }),
+        filmBlock(ncLocked.id, 'boost-locked-film', 'PDM', { nonMonetizedLock: true }),
+        filmBlock(open.id, 'boost-open-film', 'CC-BY-4.0'),
+      ]);
+    for (const film of [nc, ncLocked]) {
+      const refused = await client().post(`/posts/${film.id}/boost/contributions`).send(checkout);
+      expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+      expect(refused.body.code).toBe('film-license');
+      expect(refused.body.details.reasons[0]).toBe('film-license');
+      const status = await client().get(`/posts/${film.id}/boost`);
+      expect(status.body).toMatchObject({ eligible: false });
+      expect(status.body.ineligibleReasons[0]).toBe('film-license');
+    }
+    // The rule is in the SQL every ranking, delivery and sweep reads, not only in the purchase route.
+    expect([...(await listPromotableRecords([nc.id, ncLocked.id, open.id]))]).toEqual([open.id]);
+    // A film that allows it passes the eligibility rules and reaches the payment gateway (unavailable here).
+    const allowed = await client().post(`/posts/${open.id}/boost/contributions`).send(checkout);
+    expect(allowed.body.code).toBe('payment_unavailable');
+    expect((await client().get(`/posts/${open.id}/boost`)).body).toMatchObject({ eligible: true });
   });
 
   it('returns the unified Boost terms and admits only the payer’s direct session to checkout', async () => {

@@ -87,6 +87,10 @@ function entry(slug: string, film: Partial<PostFilmRow> = {}): CatalogEntry {
       allowsCommercial: true,
       allowsDerivatives: true,
       shareAlike: false,
+      requiresAttribution: true,
+      allowsAds: true,
+      allowsPaywall: true,
+      allowsPromotion: true,
       ageRating: null,
       sensitiveContent: false,
       seriesId: null,
@@ -440,6 +444,47 @@ describe('a film’s artwork', () => {
     expect(nd.poster?.url).toContain('frame');
     expect(nd.backdrop?.url).toContain('frame');
     expect(nd.cardLandscape).toBeUndefined();
+  });
+
+  it('states what its license allows on its card and its page, with no ads, paywall or promotion for a NonCommercial one', () => {
+    const open = entry('open-film');
+    expect(toCatalogFilm(open).permissions).toEqual({
+      allowsAds: true,
+      allowsPaywall: true,
+      allowsPromotion: true,
+      allowsDerivatives: true,
+      requiresShareAlike: false,
+      requiresAttribution: true,
+    });
+    const nonCommercial = entry('nc-film', {
+      licenseId: 'CC-BY-NC-SA-3.0',
+      licenseName: 'CC BY-NC-SA 3.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/3.0/',
+      allowsCommercial: false,
+      shareAlike: true,
+      nonMonetizedLock: true,
+      allowsAds: false,
+      allowsPaywall: false,
+      allowsPromotion: false,
+    });
+    expect(toCatalogFilm(nonCommercial).permissions).toEqual({
+      allowsAds: false,
+      allowsPaywall: false,
+      allowsPromotion: false,
+      allowsDerivatives: true,
+      requiresShareAlike: true,
+      requiresAttribution: true,
+    });
+    const playable = {
+      ...nonCommercial,
+      post: {
+        id: 'post-nc-film',
+        content: {
+          media: [{ id: 'video', type: 'video', hlsReadyAt: '2026-12-01T12:00:00.000Z' }],
+        },
+      } as unknown as PostRecord,
+    };
+    expect(toCatalogFilmDetail(playable)?.permissions).toMatchObject({ allowsAds: false });
   });
 
   it('offers the backdrop pool whose files are the post’s, with their sizes', () => {
@@ -1018,6 +1063,7 @@ describe('La Educación Prohibida', () => {
       allowsCommercial: false,
       allowsDerivatives: true,
       shareAlike: true,
+      requiresAttribution: true,
     });
     expect(film.nonMonetizedLock).toBe(true);
     expect(film.attribution).toBe('La Educación Prohibida, German Doin, CC BY-NC-SA 3.0');

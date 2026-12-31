@@ -144,11 +144,11 @@ public struct FilmScreen: View {
     return none
   }
 
-  func featureActions() -> View {
+  func featureActions(_ film: CatalogFilmDetail) -> View {
     WatchActionsRow(scrolls: false) {
       if let shown = post {
         PostActionsBar(
-          post: shown,
+          post: filmActionPost(shown, film.permissions),
           onReply: { repliesOpen = !repliesOpen },
           browsesReplies: true,
           feedDescriptor: "watch",
@@ -203,7 +203,7 @@ public struct FilmScreen: View {
                 FilmDetailPreview(
                   film: catalogFilm(film),
                   credit: creditLine(film),
-                  actions: featureActions(),
+                  actions: featureActions(film),
                   onAbout: { about = true },
                   onPlace: onPlace,
                 )
@@ -211,7 +211,7 @@ public struct FilmScreen: View {
                 details(film)
                 if let shown = post {
                   WatchActionsRow(scrolls: false) {
-                    PostActionsBar(post: shown, onReply: { if !postRequireSession() { return } }, feedDescriptor: "watch").grow()
+                    PostActionsBar(post: filmActionPost(shown, film.permissions), onReply: { if !postRequireSession() { return } }, feedDescriptor: "watch").grow()
                   }
                   comments(shown, film, inline: true)
                 }
@@ -352,6 +352,15 @@ public struct FilmAbout: View {
           heading(String(localized: "watch.films.credit", defaultValue: "Credit"))
           Text(film.attribution).font(.sm).foregroundStyle(.foreground)
           link(String(localized: "watch.films.license", args: ["name": film.license.name], defaultValue: "License: {name}"), film.license.url)
+        }
+        if !filmTerms(film.permissions).isEmpty {
+          VStack(alignment: .leading, spacing: .xs) {
+            heading(String(localized: "watch.films.termsHeading", defaultValue: "License terms"))
+            for (index, term) in filmTerms(film.permissions).enumerated() {
+              Text(term).font(.sm).foregroundStyle(.foreground).id(index)
+            }
+          }
+          .testID("film-terms")
         }
         if !filmExtraAudio(film.audioTracks).isEmpty {
           VStack(alignment: .leading, spacing: .xs) {

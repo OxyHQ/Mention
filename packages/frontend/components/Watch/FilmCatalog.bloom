@@ -224,6 +224,46 @@ public func filmGraphicContent(_ film: CatalogFilm) -> Bool { film.sensitiveCont
 /// published: never cropped, zoomed or shaded, and never with its title logo over it; its title is set as text beside it.
 public func filmArtUnaltered(_ film: CatalogFilm) -> Bool { film.noDerivatives == true }
 
+/// What a title's license allows, as the server states it (`permissions`, derived from its license, its written permission and its
+/// lock). The one place a surface asks before it draws an ad slot around a film, puts it behind a paywall or an upsell, or offers to
+/// Boost or promote it. A NonCommercial title answers no to all three.
+public func filmShowsAds(_ film: CatalogFilm) -> Bool { film.permissions.allowsAds }
+public func filmMayBePaywalled(_ film: CatalogFilm) -> Bool { film.permissions.allowsPaywall }
+public func filmMayBePromoted(_ film: CatalogFilm) -> Bool { film.permissions.allowsPromotion }
+
+/// A film's post as its action bar draws it: carrying its Boost balance and paid-promotion disclosure only where the film's license
+/// allows promotion, so no Boost or promote affordance is ever drawn for a title that may not have one.
+public func filmActionPost(_ post: HydratedPost, _ permissions: FilmPermissions) -> HydratedPost {
+  if permissions.allowsPromotion { return post }
+  var plain = post
+  plain.promotionBalance = none
+  plain.paidPromotion = none
+  return plain
+}
+
+/// The terms of a title's license that limit what Mention does with it, one sentence each, in the order its About sheet lists them:
+/// no ads, no paywall, no promotion (a NonCommercial license), no edits, subtitles or dubs of its own (NoDerivatives) and the license
+/// a derivative must keep (ShareAlike). A title with none returns none.
+public func filmTerms(_ permissions: FilmPermissions) -> [String] {
+  var terms: [String] = []
+  if !permissions.allowsAds {
+    terms.append(String(localized: "watch.films.termNoAds", defaultValue: "Mention shows no ads on or around this film."))
+  }
+  if !permissions.allowsPaywall {
+    terms.append(String(localized: "watch.films.termNoPaywall", defaultValue: "It is free to watch and is never put behind a paywall."))
+  }
+  if !permissions.allowsPromotion {
+    terms.append(String(localized: "watch.films.termNoPromotion", defaultValue: "It is not part of any campaign, promotion or Boost."))
+  }
+  if !permissions.allowsDerivatives {
+    terms.append(String(localized: "watch.films.termWhole", defaultValue: "It is published whole and unaltered."))
+  }
+  if permissions.requiresShareAlike {
+    terms.append(String(localized: "watch.films.termShareAlike", defaultValue: "A derivative must be shared under the same license."))
+  }
+  return terms
+}
+
 /// What a card names a title by: an episode by its series ("The Show · S1 E2"), anything else by its own title.
 public func filmCardTitle(_ film: CatalogFilm) -> String {
   guard let series = film.series else { return film.title }
@@ -555,6 +595,7 @@ public func catalogFilm(_ film: CatalogFilmDetail) -> CatalogFilm {
     spokenAudioLanguages: film.spokenAudioLanguages,
     url: film.url,
     noDerivatives: film.noDerivatives,
+    permissions: film.permissions,
   )
 }
 

@@ -97,6 +97,7 @@ export interface StoredFilmBackdrop {
   fileId: string;
 }
 import { posts } from './posts';
+import { FILM_MONETIZATION_SQL } from './filmMonetization';
 
 /**
  * A series of the catalog: its title and synopsis. Its episodes are `post_films` rows of kind
@@ -180,6 +181,20 @@ export const postFilms = pgTable(
     allowsCommercial: boolean().notNull().default(false),
     allowsDerivatives: boolean().notNull().default(false),
     shareAlike: boolean().notNull().default(false),
+    /** The credit and license beside the player are owed: every license but CC0 and the public domain. Written by the seed. */
+    requiresAttribution: boolean().notNull().default(true),
+    /**
+     * What the license, the written permission and the lock allow of monetization, DERIVED by the
+     * database from the columns that decide it (`FILM_MONETIZATION_SQL`, mirrored by
+     * `deriveFilmPermissions`), so they cannot drift and need no write: a film whose license is
+     * noncommercial, or which is locked, has no ads, no paywall and no promotion unless its written
+     * permission names them (docs/film-catalog.md "Licenses").
+     */
+    allowsAds: boolean().notNull().generatedAlwaysAs(sql.raw(FILM_MONETIZATION_SQL.ads)),
+    allowsPaywall: boolean().notNull().generatedAlwaysAs(sql.raw(FILM_MONETIZATION_SQL.paywall)),
+    allowsPromotion: boolean()
+      .notNull()
+      .generatedAlwaysAs(sql.raw(FILM_MONETIZATION_SQL.promotion)),
     /**
      * The minimum age it is rated for, in years (`0`: all ages; `18`: adults only); null: not rated,
      * never shown to a minor (`filmRatingAllowed`).

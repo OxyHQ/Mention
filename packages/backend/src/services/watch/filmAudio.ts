@@ -10,7 +10,7 @@
 
 import type { StoredFilmAudioTrack } from '../../db/schema/films';
 import type { CatalogFilmDefinition, FilmAudioTrackDefinition } from './catalogFilms';
-import { FILM_LICENSES } from './filmLicense';
+import { FILM_LICENSES, licenseAllowsDerivatives } from './filmLicense';
 
 /**
  * ISO 639-1 → ISO 639-2/T, the three-letter code an MP4 audio stream's `language` tag holds (it has
@@ -140,7 +140,7 @@ export function assertFilmAudioTracks(film: CatalogFilmDefinition): void {
       fail(`${track.language}: offsetSec is within ${MAX_AUDIO_OFFSET_SEC} seconds`);
     }
     const license = FILM_LICENSES[film.licenseId];
-    if (!license.allowsDerivatives && !track.official) {
+    if (!licenseAllowsDerivatives(film.licenseId) && !track.official) {
       fail(
         `${track.language}: ${license.name} allows no derivatives, so a ${track.kind === 'dub' ? 'dub' : 'audio description'} is the licensor's own or none (official: true)`,
       );

@@ -4964,7 +4964,13 @@
       "graphicContentAsk": "この映画には刺激の強い映像が含まれます。視聴しますか？",
       "moreInfo": "詳細情報",
       "moreLikeThis": "似た作品",
-      "left": "残り{{time}}"
+      "left": "残り{{time}}",
+      "termsHeading": "ライセンス条件",
+      "termNoAds": "Mention はこの映画の上や周囲に広告を表示しません。",
+      "termNoPaywall": "無料で視聴でき、有料の壁の向こうに置かれることはありません。",
+      "termNoPromotion": "キャンペーン、プロモーション、Boost の対象にはなりません。",
+      "termWhole": "全編をそのまま、改変せずに公開しています。",
+      "termShareAlike": "二次的著作物は同じライセンスで共有する必要があります。"
     },
     "title": "Watch",
     "tabs": {

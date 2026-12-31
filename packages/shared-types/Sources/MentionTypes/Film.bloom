@@ -94,6 +94,8 @@ public struct CatalogFilmDetail: Codable {
   /// published, never cropped, zoomed, shaded or with its title logo over it; its title is set as
   /// text beside it. Its `poster` is then its original artwork too, and it has no card art.
     public var noDerivatives: Bool? = none
+  /// What its license allows; a surface that would show an ad, a paywall or a Boost asks this first.
+    public var permissions: FilmPermissions
 }
 
 public struct CatalogFilmDetailLicense: Codable {
@@ -197,6 +199,8 @@ public struct CatalogFilm: Codable {
   /// published, never cropped, zoomed, shaded or with its title logo over it; its title is set as
   /// text beside it. Its `poster` is then its original artwork too, and it has no card art.
     public var noDerivatives: Bool? = none
+  /// What its license allows; a surface that would show an ad, a paywall or a Boost asks this first.
+    public var permissions: FilmPermissions
 }
 
 public struct FilmCatalogRow: Codable {
@@ -317,6 +321,25 @@ public struct FilmBackdropVariant: Codable {
   case light
   case dark
   case other
+}
+
+/// What a film's license, its written permission and its lock allow, derived on the server
+/// (`services/watch/filmLicense.ts`, docs/film-catalog.md "Licenses") and stored on its film block.
+/// A surface asks this before it draws or serves anything the license may forbid; where a field is
+/// `false` the film never has it, whatever a client asks.
+public struct FilmPermissions: Codable {
+  /// Display ads on or around the film and its page. NoCommercial licenses: never.
+    public var allowsAds: Bool
+  /// Behind a paywall, a payment gateway or any paid access. NoCommercial licenses: never.
+    public var allowsPaywall: Bool
+  /// In campaigns, promotions, Boost and promoted posts. NoCommercial licenses: never.
+    public var allowsPromotion: Bool
+  /// Mention may make derivatives of it: subtitles, dubs, edits, altered artwork. NoDerivatives: never.
+    public var allowsDerivatives: Bool
+  /// A derivative must carry the same license (ShareAlike).
+    public var requiresShareAlike: Bool
+  /// The credit and license beside the player are owed (every license but CC0 and the public domain).
+    public var requiresAttribution: Bool
 }
 
 @unknownCase(other) public enum FilmArtworkEvent: String, Codable, CaseIterable {
