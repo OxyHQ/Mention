@@ -1070,9 +1070,28 @@ describe('La Educación Prohibida', () => {
     expect(film.rights.sourceUrl).toBe('https://educacionprohibida.com/?p=legales');
     expect(film.allowedCountries).toBeNull();
     expect(film.titleLogos).toBeUndefined();
-    expect(film.audioTracks).toBeUndefined();
-    expect(film.download.audioLanguage).toBe('es');
-    expect(film.spokenAudioLanguages).toEqual(['es']);
+    expect(film.spokenAudioLanguages).toEqual(['es', 'pt']);
+  });
+
+  it('plays its own Spanish sound first and the producers’ official Portuguese dub, trimmed to the film', () => {
+    const [own, dub, ...rest] = film?.audioTracks ?? [];
+    expect(rest).toEqual([]);
+    expect(own).toEqual({ language: 'es', label: 'Español', kind: 'original' });
+    expect(dub).toMatchObject({
+      language: 'pt-BR',
+      kind: 'dub',
+      official: true,
+      url: 'https://www.youtube.com/watch?v=OTerSwwxR9Y',
+      credit: 'La Educación Prohibida',
+      creditUrl: 'https://www.youtube.com/watch?v=OTerSwwxR9Y',
+      license: {
+        name: 'CC BY-NC-SA 3.0',
+        url: 'https://creativecommons.org/licenses/by-nc-sa/3.0/',
+      },
+    });
+    // Its upload carries extra material before the film, which the seed trims (a negative offset).
+    expect((dub as { offsetSec?: number }).offsetSec).toBeLessThan(0);
+    expect(film?.download.url).toBe('https://www.youtube.com/watch?v=-1Y9OqSJKCc');
   });
 
   it('has the producers’ 13 official subtitle tracks, each under the film’s license, decoded as they were saved', () => {

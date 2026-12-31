@@ -96,20 +96,39 @@ const NOT_READABLE_FROM_HERE = 451;
 const answers = (response: { ok: boolean; status: number }): boolean =>
   response.ok || response.status === NOT_READABLE_FROM_HERE;
 
-/** One check, uncached: see the file's comment. Throws when the CDN could not be asked. */
-async function ladderFinished(hlsUrl: string, fetchImpl: FetchLike): Promise<boolean> {
+/** What one look at a ladder found: whether it is finished, and the heights of the video renditions its master lists. */
+export interface LadderState {
+  finished: boolean;
+  /** The pixel heights of the master's `RESOLUTION`s; empty when the master could not be read from here. */
+  heights: number[];
+}
+
+const NOT_FINISHED: LadderState = { finished: false, heights: [] };
+
+/** The pixel heights a master's video renditions declare (`RESOLUTION=1920x1080`: 1080). */
+export function masterHeights(master: string): number[] {
+  return master.split(/\r?\n/).flatMap((line) => {
+    if (!line.startsWith('#EXT-X-STREAM-INF')) return [];
+    const height = /RESOLUTION=\d+x(\d+)/.exec(line)?.[1];
+    return height ? [Number(height)] : [];
+  });
+}
+
+/** One look at a ladder, uncached: see the file's comment. Throws when the CDN could not be asked. */
+export async function inspectLadder(hlsUrl: string, fetchImpl: FetchLike): Promise<LadderState> {
   const master = await request(fetchImpl, hlsUrl, 'GET');
-  if (!answers(master)) return false;
-  if (PARTIAL_MASTER_FILE.test(new URL(master.url).pathname)) return false;
-  if (!master.ok) return true;
-  const renditions = masterRenditions(await master.text(), master.url);
-  if (!renditions) return false;
+  if (!answers(master)) return NOT_FINISHED;
+  if (PARTIAL_MASTER_FILE.test(new URL(master.url).pathname)) return NOT_FINISHED;
+  if (!master.ok) return { finished: true, heights: [] };
+  const text = await master.text();
+  const renditions = masterRenditions(text, master.url);
+  if (!renditions) return NOT_FINISHED;
   const found = await Promise.all(renditions.map((url) => request(fetchImpl, url, 'HEAD')));
-  return found.every(answers);
+  return { finished: found.every(answers), heights: masterHeights(text) };
 }
 
 /**
- * Whether the ladder behind `hlsUrl` is finished ({@link ladderFinished}), remembered as the file's
+ * Whether the ladder behind `hlsUrl` is finished ({@link inspectLadder}), remembered as the file's
  * comment says. Never throws: a check that cannot run says "not finished" and is asked again next time.
  */
 export function hlsLadderFinished(
@@ -125,8 +144,9 @@ export function hlsLadderFinished(
   if (running) return running;
   // A request that fails to run (a reset, a timeout) is tried once more before the film waits: the check
   // runs once per address, so a blip must not hide a finished film for a recheck interval.
-  const check = ladderFinished(hlsUrl, fetchImpl)
-    .catch(() => ladderFinished(hlsUrl, fetchImpl))
+  const check = inspectLadder(hlsUrl, fetchImpl)
+    .catch(() => inspectLadder(hlsUrl, fetchImpl))
+    .then(({ finished }) => finished)
     .catch(() => false)
     .then((finished) => {
       if (verdicts.size >= MAX_REMEMBERED) verdicts.delete(verdicts.keys().next().value as string);

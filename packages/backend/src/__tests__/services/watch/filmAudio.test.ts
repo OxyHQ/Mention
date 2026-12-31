@@ -141,6 +141,7 @@ describe('a film’s audio tracks', () => {
       'escape-to-freedom',
       'ada-and-zangemann',
       'bun-hunting-overture',
+      'la-educacion-prohibida',
     ]);
     for (const film of withTracks) expect(() => assertFilmAudioTracks(film)).not.toThrow();
   });

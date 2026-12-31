@@ -17,7 +17,8 @@
  * with its source, credit and license) is encoded with every track as an AAC stream of one MP4, tagged
  * with its language and name, which Oxy serves as HLS audio renditions (docs/film-catalog.md "Audio
  * tracks"). A film already in the catalog takes them only when `--only` names `audio`, which rebuilds
- * and stores its feature again.
+ * and stores its feature again and names it only once its whole ladder is stored: the film keeps
+ * playing (and stays listed) until then (docs/film-catalog.md "Replacing a feature").
  *
  * Runnable as a one-off task of the live service (it needs the database and Oxy):
  *   bun packages/backend/dist/src/scripts/seedCatalogFilms.js                       # plan: what it would change
@@ -94,6 +95,8 @@ import valkaamaValkaama from '../services/watch/subtitles/valkaamaValkaama.json'
 import { OFFICIAL_CATALOG_ACCOUNT } from '../services/watch/catalogPost';
 import { isCountryLimited, publishableCountries } from '../services/watch/filmAvailability';
 import { createLargeUploadOxyClient } from '../runtime/oxyClient';
+import { oxyCdnUrlClient } from '../utils/oxyCdnUrlClient';
+import { inspectLadder, type FetchLike } from '../services/watch/filmLadder';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
@@ -127,6 +130,13 @@ import {
   streamingEncodeArgs,
 } from './lib/filmEncoding';
 import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
+import {
+  awaitLadder,
+  type FeatureFile,
+  replacedFeatureMedia,
+  stagedFeatureId,
+  stagedFeatureName,
+} from './lib/featureSwap';
 
 const SCRIPT_NAME = 'seedCatalogFilms';
 /** Wikimedia asks automated clients to name themselves. */
@@ -157,6 +167,13 @@ function run(command: string, args: readonly string[]): Promise<string> {
 async function download(url: string, path: string): Promise<number> {
   const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, redirect: 'follow' });
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+  // A web page is not a file: a source that lives behind one (YouTube) is stored by an operator under the
+  // name the seed looks for (`stagedFeatureName`), not fetched.
+  if (response.headers.get('content-type')?.startsWith('text/html')) {
+    throw new Error(
+      `${url} answered a web page, not a file: store the file made from it under its staged name (docs/film-catalog.md "Replacing a feature")`,
+    );
+  }
   await Bun.write(path, response);
   return (await stat(path)).size;
 }
@@ -589,6 +606,7 @@ async function store(
   path: string,
   mime: string,
   operatorId?: string,
+  filename = path.split('/').pop(),
 ): Promise<string> {
   const assets = createLargeUploadOxyClient().assets.actingFor({
     accountId,
@@ -597,13 +615,13 @@ async function store(
   const result = await whenAllowed(() =>
     assets.uploadUserMediaLarge(accountId, path, {
       mime,
-      filename: path.split('/').pop(),
+      filename,
       visibility: 'public',
     }),
   );
   logger.info(`[${SCRIPT_NAME}] stored`, {
     file: result.file.id,
-    path: path.split('/').pop(),
+    path: filename,
     deduplicated: result.deduplicated,
   });
   return result.file.id;
@@ -656,13 +674,7 @@ async function writtenOrRestored<T>(
 }
 
 /** One of a film's files in @mention's Oxy Files, as its post's media states it. */
-interface FilmFile {
-  id: string;
-  width?: number;
-  height?: number;
-  durationSec?: number;
-  mime?: string;
-}
+type FilmFile = FeatureFile;
 
 /** The film's files: the feature, and the artwork it has. */
 interface FilmFiles {
@@ -1180,7 +1192,7 @@ async function planFilm(
     !feature &&
     changes.some((change) => change.field === 'audioTracks')
       ? [
-          'audio.videoFileId: the feature is encoded with its audio tracks and stored again on apply',
+          "audio.videoFileId: the feature is encoded with its audio tracks and stored again on apply; the film keeps its current one until the new one's whole ladder is stored, then names it",
         ]
       : [];
   if (!inScope(scope, 'art') && !feature) {
@@ -1191,20 +1203,7 @@ async function planFilm(
   const listedMedia = record.content.media ?? [];
   const old = feature ? listedMedia.find((media) => media.id === stored.videoFileId) : undefined;
   const replacedMedia =
-    feature && old
-      ? {
-          from: old.id,
-          to: {
-            ...old,
-            id: feature.id,
-            ...(feature.width && feature.height
-              ? { width: feature.width, height: feature.height }
-              : {}),
-            ...(feature.durationSec ? { durationSec: feature.durationSec } : {}),
-            ...(feature.mime ? { mime: feature.mime } : {}),
-          },
-        }
-      : undefined;
+    feature && old ? { from: old.id, to: replacedFeatureMedia(old, feature) } : undefined;
   const item = (file: FilmFile, type: 'image' | 'video'): MediaItem => ({
     id: file.id,
     type,
@@ -1350,23 +1349,103 @@ async function refreshMedia(postId: string): Promise<{ pending: boolean; written
   return result;
 }
 
+/** The one-shot task's own bound (`run-catalog-films-seed.yml`: `timeout 3300`), which a wait for a ladder keeps inside. */
+const ONE_SHOT_BOUND_MS = 3_300_000;
+/** What a run keeps for writing the swap and reporting after its last look at the ladder. */
+const SWAP_MARGIN_MS = 240_000;
+const LADDER_POLL_MS = 60_000;
+
+/** The files of @mention's Oxy library (not the trash), as Oxy lists them. */
+async function libraryFiles(accountId: string, operatorId?: string) {
+  const assets = getServiceOxyClient().assets.actingFor({
+    accountId,
+    ...(operatorId ? { requesterAccountId: operatorId } : {}),
+  });
+  const files: { id: string; status: string; originalName?: string | null; createdAt?: string }[] =
+    [];
+  for (let offset = 0; ; offset += 100) {
+    const page = await assets.listUserMedia(accountId, { limit: 100, offset });
+    files.push(...(page.files as unknown as typeof files));
+    if (!page.hasMore) return files;
+  }
+}
+
+/** A file's facts as Oxy holds them now. */
+async function featureFacts(id: string): Promise<FilmFile | undefined> {
+  const [file] = await getServiceOxyClient().assets.metadataByIds([id]);
+  if (!file) return undefined;
+  return {
+    id,
+    ...(file.width ? { width: file.width } : {}),
+    ...(file.height ? { height: file.height } : {}),
+    ...(file.durationSec ? { durationSec: file.durationSec } : {}),
+    mime: file.mime,
+    ...(file.hlsReadyAt ? { hlsReadyAt: file.hlsReadyAt } : {}),
+  };
+}
+
+/** The feature an earlier run stored for this definition and no film names yet: Oxy has probed it whole. */
+async function stagedFeature(
+  film: CatalogFilmDefinition,
+  accountId: string,
+  operatorId?: string,
+): Promise<FilmFile | undefined> {
+  const id = stagedFeatureId(await libraryFiles(accountId, operatorId), stagedFeatureName(film));
+  const facts = id ? await featureFacts(id) : undefined;
+  return facts?.durationSec && facts.height ? facts : undefined;
+}
+
 /**
  * The feature of a film already in the catalog, encoded again from its definition (its audio tracks, or
- * none) and stored: a new file, which the film's block and post then name in place of the old one.
+ * none) and stored: a new file. It is NOT named here: the film keeps playing its old file until this
+ * one's whole ladder is stored (`ready`), because the catalog shows a film only with its whole ladder
+ * and Oxy publishes it rung by rung. A run that ends before the ladder does leaves the file in the
+ * library under a name that states what it is made of ({@link stagedFeatureName}), and the next run
+ * takes it from there with nothing downloaded, encoded or sent again.
  */
 async function rebuildFeature(
   film: CatalogFilmDefinition,
   accountId: string,
   operatorId?: string,
-): Promise<FilmFile> {
-  const dir = await mkdtemp(join(tmpdir(), `catalog-${film.slug}-audio-`));
-  try {
-    const { path, mime, facts } = await filmSource(film, dir);
-    // One upload at a time: the feature is gigabytes.
-    return { id: await store(accountId, path, mime, operatorId), ...facts, mime };
-  } finally {
-    await rm(dir, { recursive: true, force: true });
+): Promise<{ file: FilmFile; ready: boolean; heights: number[] }> {
+  let file = await stagedFeature(film, accountId, operatorId);
+  if (file) {
+    logger.info(`[${SCRIPT_NAME}] feature already stored`, { slug: film.slug, file: file.id });
+  } else {
+    const dir = await mkdtemp(join(tmpdir(), `catalog-${film.slug}-audio-`));
+    try {
+      const { path, mime, facts } = await filmSource(film, dir);
+      // One upload at a time: the feature is gigabytes.
+      const id = await store(accountId, path, mime, operatorId, stagedFeatureName(film));
+      file = { id, ...facts, mime };
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   }
+  const stored = file;
+  const started = Date.now() - process.uptime() * 1000;
+  const { ready, heights } = await awaitLadder(
+    {
+      hlsUrl: async () => {
+        const stamp = (await featureFacts(stored.id))?.hlsReadyAt;
+        return stamp
+          ? oxyCdnUrlClient.assets.publicUrl(stored.id, 'hls_master', undefined, {
+              revision: stamp,
+            })
+          : null;
+      },
+      inspect: (url) => inspectLadder(url, fetch as unknown as FetchLike),
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      now: Date.now,
+    },
+    {
+      height: stored.height,
+      deadline: started + ONE_SHOT_BOUND_MS - SWAP_MARGIN_MS,
+      intervalMs: LADDER_POLL_MS,
+    },
+    (line) => say(`  ${film.slug}: ${line}`),
+  );
+  return { file: { ...stored, ...(await featureFacts(stored.id)) }, ready, heights };
 }
 
 async function main(): Promise<void> {
@@ -1445,6 +1524,7 @@ async function main(): Promise<void> {
       skipped: 0,
       media: 0,
       files: 0,
+      staged: 0,
     };
     for (const film of films) {
       // The artwork the definition names, checked in a plan as in a run.
@@ -1534,12 +1614,36 @@ async function main(): Promise<void> {
       const art = inScope(scope, 'art')
         ? await resolveArt(accountId, film, stored.titleLogos, { apply, operatorId, artwork })
         : { film, artwork };
-      // The audio group, named, rebuilds the feature when its tracks differ from the stored ones.
+      // The audio group, named, rebuilds the feature when its tracks differ from the stored ones. The film keeps
+      // its old feature until the new one's whole ladder is stored: then, and only then, the swap is written.
       const audioChanges =
         namedScope(scope, 'audio') && !sameValue(stored.audioTracks, storedAudioTracks(film));
-      const feature =
+      const rebuilt =
         apply && audioChanges ? await rebuildFeature(film, accountId, operatorId) : undefined;
-      const plan = await planFilm(art.film, stored, scope, art.artwork, files, feature);
+      const feature = rebuilt?.ready ? rebuilt.file : undefined;
+      let filmScope = scope;
+      if (rebuilt && !rebuilt.ready) {
+        say(
+          `${film.slug}: the new feature ${rebuilt.file.id} is stored but its ladder is not whole yet (renditions ${
+            rebuilt.heights.join(', ') || 'none'
+          }): the film keeps playing its current one; run again to swap`,
+        );
+        tally.staged += 1;
+        // The other groups of the run are written; the audio tracks wait with the feature that carries them.
+        filmScope = new Set([...(scope ?? [])].filter((group) => group !== 'audio'));
+        if (!filmScope.size) continue;
+      }
+      const plan = await planFilm(art.film, stored, filmScope, art.artwork, files, feature);
+      if (!apply && audioChanges && operatorId) {
+        const staged = await stagedFeature(film, accountId, operatorId);
+        say(
+          `${film.slug}: ${
+            staged
+              ? `the new feature is stored already (${staged.id}, ${staged.width}x${staged.height}); apply waits for its whole ladder, then swaps`
+              : 'the new feature is not stored yet; apply encodes and stores it, waits for its whole ladder, then swaps'
+          }`,
+        );
+      }
       const lines = planLines(plan);
       if (lines.length) {
         say(`${film.slug}: ${lines.length} change(s)`);
@@ -1562,7 +1666,8 @@ async function main(): Promise<void> {
         }
       }
       if (apply) await writtenOrRestored(restore, () => applyPlan(plan));
-      if (!inScope(scope, 'media')) continue;
+      // A feature just swapped in has its facts refreshed whatever the run's groups: the post names a new file.
+      if (!inScope(scope, 'media') && !feature) continue;
       if (!apply) {
         say("  media: Oxy's facts of its files are read on apply, written only where they changed");
         continue;
@@ -1577,11 +1682,11 @@ async function main(): Promise<void> {
     }
     const counts = `${tally.changed} film(s) with ${tally.fields} change(s), ${tally.created} to create, ${tally.unchanged} unchanged, ${tally.skipped} skipped`;
     if (!apply) say(`[${SCRIPT_NAME}] dry run, nothing written: ${counts}`);
-    else if (!tally.changed && !tally.created && !tally.media && !tally.files) {
+    else if (!tally.changed && !tally.created && !tally.media && !tally.files && !tally.staged) {
       say(`[${SCRIPT_NAME}] nothing to write: every film matches its definition (${counts})`);
     } else {
       say(
-        `[${SCRIPT_NAME}] written: ${counts}; media facts updated on ${tally.media}; files of ${tally.files} film(s) marked or released`,
+        `[${SCRIPT_NAME}] written: ${counts}; media facts updated on ${tally.media}; files of ${tally.files} film(s) marked or released; ${tally.staged} feature(s) stored and waiting for their ladder`,
       );
     }
   } finally {
