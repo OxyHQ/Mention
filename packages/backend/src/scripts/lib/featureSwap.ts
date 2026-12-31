@@ -76,17 +76,20 @@ export function ladderReady(state: LadderState, height: number | undefined): boo
 
 /** What {@link awaitLadder} reads and waits with (replaced in tests). */
 export interface LadderWait {
-  /** The address of the file's master playlist, null while Oxy has not stamped its first rung. */
-  hlsUrl(): Promise<string | null>;
+  /**
+   * What Oxy holds of the file now: the address of its master playlist (null while Oxy has not stamped its
+   * first rung) and its height (unknown until Oxy has probed the file, which it does before the first rung).
+   */
+  read(): Promise<{ hlsUrl: string | null; height?: number }>;
   inspect(hlsUrl: string): Promise<LadderState>;
   sleep(ms: number): Promise<void>;
   now(): number;
 }
 
 /**
- * Waits until the ladder of a feature of `height` pixels is ready ({@link ladderReady}), or until
- * `deadline` (a time from `now()`): the answer is whether it is, and the last heights seen. A look
- * that fails to run counts as not ready and is repeated.
+ * Waits until the ladder of the file is ready ({@link ladderReady}, for the height Oxy reports, else the
+ * `height` the caller knows), or until `deadline` (a time from `now()`): the answer is whether it is, and
+ * the last heights seen. A look that fails to run counts as not ready and is repeated.
  */
 export async function awaitLadder(
   wait: LadderWait,
@@ -99,17 +102,19 @@ export async function awaitLadder(
 ): Promise<{ ready: boolean; heights: number[] }> {
   let heights: number[] = [];
   for (;;) {
-    const url = await wait.hlsUrl().catch(() => null);
-    const state = url
-      ? await wait.inspect(url).catch(() => ({ finished: false, heights: [] }))
+    const facts = await wait.read().catch(() => ({ hlsUrl: null }) as const);
+    const state = facts.hlsUrl
+      ? await wait.inspect(facts.hlsUrl).catch(() => ({ finished: false, heights: [] }))
       : { finished: false, heights: [] };
     if (state.heights.length > 0) heights = state.heights;
     report(
-      !url
+      !facts.hlsUrl
         ? 'ladder: no rung stored yet'
         : `ladder: ${state.finished ? 'whole' : 'partial'}, renditions ${state.heights.join(', ') || 'unknown'}`,
     );
-    if (ladderReady(state, height)) return { ready: true, heights };
+    if (ladderReady(state, ('height' in facts ? facts.height : undefined) ?? height)) {
+      return { ready: true, heights };
+    }
     if (wait.now() + intervalMs >= deadline) return { ready: false, heights };
     await wait.sleep(intervalMs);
   }

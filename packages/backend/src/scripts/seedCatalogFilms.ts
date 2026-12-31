@@ -1384,15 +1384,18 @@ async function featureFacts(id: string): Promise<FilmFile | undefined> {
   };
 }
 
-/** The feature an earlier run stored for this definition and no film names yet: Oxy has probed it whole. */
+/**
+ * The feature an earlier run stored for this definition and no film names yet. Oxy knows its size, height
+ * and length only once it has probed the file, which it does when it starts the ladder: a file stored
+ * moments ago has none of them yet, and is the same file.
+ */
 async function stagedFeature(
   film: CatalogFilmDefinition,
   accountId: string,
   operatorId?: string,
 ): Promise<FilmFile | undefined> {
   const id = stagedFeatureId(await libraryFiles(accountId, operatorId), stagedFeatureName(film));
-  const facts = id ? await featureFacts(id) : undefined;
-  return facts?.durationSec && facts.height ? facts : undefined;
+  return id ? await featureFacts(id) : undefined;
 }
 
 /**
@@ -1426,13 +1429,16 @@ async function rebuildFeature(
   const started = Date.now() - process.uptime() * 1000;
   const { ready, heights } = await awaitLadder(
     {
-      hlsUrl: async () => {
-        const stamp = (await featureFacts(stored.id))?.hlsReadyAt;
-        return stamp
-          ? oxyCdnUrlClient.assets.publicUrl(stored.id, 'hls_master', undefined, {
-              revision: stamp,
-            })
-          : null;
+      read: async () => {
+        const facts = await featureFacts(stored.id);
+        return {
+          hlsUrl: facts?.hlsReadyAt
+            ? oxyCdnUrlClient.assets.publicUrl(stored.id, 'hls_master', undefined, {
+                revision: facts.hlsReadyAt,
+              })
+            : null,
+          height: facts?.height,
+        };
       },
       inspect: (url) => inspectLadder(url, fetch as unknown as FetchLike),
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -1639,7 +1645,7 @@ async function main(): Promise<void> {
         say(
           `${film.slug}: ${
             staged
-              ? `the new feature is stored already (${staged.id}, ${staged.width}x${staged.height}); apply waits for its whole ladder, then swaps`
+              ? `the new feature is stored already (${staged.id}${staged.height ? `, ${staged.width}x${staged.height}` : ', not probed by Oxy yet'}); apply waits for its whole ladder, then swaps`
               : 'the new feature is not stored yet; apply encodes and stores it, waits for its whole ladder, then swaps'
           }`,
         );
