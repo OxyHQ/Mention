@@ -165,6 +165,26 @@ const { actor: actorUrl } = createUrlBuilders(
   config.federation.domain,
   config.federation.actorDomain,
 );
+/**
+ * The old identity's domain since the Move (`FEDERATION_ALSO_KNOWN_AS_DOMAIN`), whose actor and
+ * object ids are still ours: a job queued as the old actor before the cutover is delivered after it,
+ * signed as that actor (`deliverSignedActivity`), and must be judged exactly as it was when queued.
+ */
+const legacyDomain = config.federation.alsoKnownAsDomain;
+const legacyActorUrl = legacyDomain ? createUrlBuilders(legacyDomain).actor : undefined;
+
+/** Whether `host` is one of our ActivityPub id hosts: the federation domain or the old identity's. */
+function isOwnIdHost(host: string): boolean {
+  return host === config.federation.domain || (legacyDomain !== undefined && host === legacyDomain);
+}
+
+/** Whether `actor` is the actor id `username` has here or had on the old identity. */
+function isOwnActorId(actor: unknown, username: string): boolean {
+  return (
+    actor === actorUrl(username) ||
+    (legacyActorUrl !== undefined && actor === legacyActorUrl(username))
+  );
+}
 
 /** The post a Note id names: a local post by its id, a federated one by its object id. */
 async function postForObjectId(objectId: string): Promise<PostRecord | null> {
@@ -174,7 +194,7 @@ async function postForObjectId(objectId: string): Promise<PostRecord | null> {
   } catch {
     return null;
   }
-  if (url.hostname === config.federation.domain) {
+  if (isOwnIdHost(url.hostname)) {
     const match = /^\/ap\/users\/[^/]+\/posts\/([^/]+)$/.exec(url.pathname);
     return match ? loadPostRecord(decodeURIComponent(match[1])) : null;
   }
@@ -199,7 +219,7 @@ async function authorizeCommunityRelay(
   senderAccountId: string,
 ): Promise<boolean> {
   const community = await resolveMentionCommunity(senderAccountId);
-  if (!community?.username || activity.actor !== actorUrl(community.username)) return false;
+  if (!community?.username || !isOwnActorId(activity.actor, community.username)) return false;
   if (inner.type === 'Delete') return relayedDelete.safeParse(inner).success;
   if (inner.type !== 'Create' && inner.type !== 'Update') return false;
   const note = inner.object;
@@ -252,7 +272,9 @@ export async function authorizeFederationDelivery({
     return (
       actor === object &&
       source.protocol === 'https:' &&
-      source.host === config.federation.actorDomain &&
+      // The old identity runs the Move; this service's workers deliver it, signed as the old actor.
+      (source.host === config.federation.actorDomain ||
+        source.host === config.federation.alsoKnownAsDomain) &&
       /^\/ap\/users\/[^/]+$/.test(source.pathname) &&
       actor === `https://${source.host}${source.pathname}` &&
       destination.host !== source.host &&
@@ -266,7 +288,7 @@ export async function authorizeFederationDelivery({
     const community = await resolveMentionCommunity(senderAccountId);
     return (
       Boolean(community?.username) &&
-      activity.actor === actorUrl(String(community?.username)) &&
+      isOwnActorId(activity.actor, String(community?.username)) &&
       activity.target === activity.actor &&
       communityBlock.safeParse(activity).success
     );
@@ -323,7 +345,7 @@ export async function authorizeFederationDelivery({
     return false;
   }
   const isPostWrite = activity.type === 'Create' || activity.type === 'Update';
-  if (url.hostname !== config.federation.domain) return !isPostWrite;
+  if (!isOwnIdHost(url.hostname)) return !isPostWrite;
   const match = /^\/ap\/users\/[^/]+\/posts\/([^/]+)$/.exec(url.pathname);
   if (!match) return false;
   const post = await loadPostRecord(decodeURIComponent(match[1]));

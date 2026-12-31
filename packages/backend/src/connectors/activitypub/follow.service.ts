@@ -22,6 +22,7 @@ import {
   AP_CONTENT_TYPE,
   actorUrl,
   hashtagUrl,
+  legacyTwinActivity,
 } from './constants';
 import {
   PostVisibility,
@@ -1476,7 +1477,7 @@ export class FollowService {
         target.objectUri,
         target.authorActorUri,
       );
-      await deliveryService.deliverToFollowers(activity, reposterOxyUserId, reposterUsername, {
+      await this.deliverToFollowersWithLegacyTwin(activity, reposterOxyUserId, reposterUsername, {
         extraInboxes: target.authorInbox ? [target.authorInbox] : [],
       });
     } catch (err) {
@@ -1515,6 +1516,24 @@ export class FollowService {
    * username + post id, so nothing needs the row. Gated identically to
    * {@link federateNewPost}; best-effort.
    */
+  /**
+   * {@link DeliveryService.deliverToFollowers}, then the same activity as the old identity's
+   * ({@link legacyTwinActivity}) while there is one: a retraction or an edit of what was federated
+   * before the Move only matches its old ids. Used for Delete, Update and Undo, never for a new
+   * Create, which is only ever the new identity's.
+   */
+  private async deliverToFollowersWithLegacyTwin(
+    activity: Record<string, unknown>,
+    senderOxyUserId: string,
+    senderUsername: string,
+    options: { extraInboxes?: string[] },
+  ): Promise<void> {
+    await deliveryService.deliverToFollowers(activity, senderOxyUserId, senderUsername, options);
+    const twin = legacyTwinActivity(activity);
+    if (twin)
+      await deliveryService.deliverToFollowers(twin, senderOxyUserId, senderUsername, options);
+  }
+
   async federateDelete(
     post: { id: string; communityOxyUserId?: string | null; directRecipients?: string[] },
     deleterOxyUserId: string,
@@ -1535,7 +1554,7 @@ export class FollowService {
       // The community the post was written in takes its deletion too: a remote
       // one at its inbox (it announces it), one hosted here by relaying it.
       const community = await resolveCommunityAudience(post.communityOxyUserId);
-      await deliveryService.deliverToFollowers(activity, deleterOxyUserId, deleterUsername, {
+      await this.deliverToFollowersWithLegacyTwin(activity, deleterOxyUserId, deleterUsername, {
         extraInboxes: community?.inbox ? [community.inbox] : [],
       });
       if (community?.local) await relayToCommunityFollowers(community.local, activity);
@@ -1638,7 +1657,7 @@ export class FollowService {
         community ?? undefined,
         (await commerceLinksByPost([post])).get(post.id),
       );
-      await deliveryService.deliverToFollowers(activity, editorOxyUserId, editorUsername, {
+      await this.deliverToFollowersWithLegacyTwin(activity, editorOxyUserId, editorUsername, {
         extraInboxes: [
           ...(reply?.parentAuthorInbox ? [reply.parentAuthorInbox] : []),
           ...(mentions?.inboxes ?? []),
@@ -1838,6 +1857,9 @@ export class FollowService {
     if (!target?.authorInbox) return;
     const activity = this.buildUndoLikeActivity(likerUsername, String(like._id), target.objectUri);
     await deliveryService.queueDelivery(activity, target.authorInbox, likerOxyUserId);
+    // A like sent before the Move is held under the old ids.
+    const twin = legacyTwinActivity(activity);
+    if (twin) await deliveryService.queueDelivery(twin, target.authorInbox, likerOxyUserId);
   }
 }
 

@@ -223,6 +223,8 @@ const engineActorRouter = createActorRouter({
       expectedHosts: [
         config.federation.domain,
         config.federation.actorDomain,
+        // The old identity's inboxes, which this service takes since the Move.
+        ...(config.federation.alsoKnownAsDomain ? [config.federation.alsoKnownAsDomain] : []),
         new URL(config.web.apiOrigin).host,
       ],
     }),

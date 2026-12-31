@@ -62,9 +62,10 @@ describe('the environment the backend reads', () => {
       MENTION_WEB_ALIAS_ORIGINS: ['https://mention.earth'],
       // The media URLs it writes are on mention.org's API host: api.mention.earth is retired on 2027-01-01.
       MENTION_PUBLIC_API_URL: 'https://api.mention.org',
-      FEDERATION_DOMAIN: 'mention.earth',
-      FEDERATION_MOVED_TO_DOMAIN: 'mention.org',
-      FEDERATION_MOVED_TO_ACCOUNTS: 'all',
+      // The main service is the canonical fediverse identity: mention.org, listing the moved mention.earth actors.
+      FEDERATION_DOMAIN: 'mention.org',
+      FEDERATION_ALSO_KNOWN_AS_DOMAIN: 'mention.earth',
+      FEDERATION_MOVED_TO_ACCOUNTS: [],
       OXY_API_URL: 'https://api.oxy.so',
       WEB_SHELL_ORIGIN: 'https://shell.mention.earth',
       EDGE_CACHE_PURGE_ENABLED: true,
@@ -111,6 +112,24 @@ describe('the environment the backend reads', () => {
     expect(parsed.BOOST_PEABLE_RETURN_URL).toBeUndefined();
     expect(parsed.BOOST_PEABLE_TAX_CODE).toBeUndefined();
     expect(parsed.BOOST_TERMS_VERSION).toBeUndefined();
+  });
+
+  it('gives no movedTo to the main service', () => {
+    expect(
+      parseRuntimeEnvironment({ NODE_ENV: 'production' }).FEDERATION_MOVED_TO_DOMAIN,
+    ).toBeUndefined();
+  });
+
+  it('gives the read-only mention.earth identity the Move to mention.org and no alias', () => {
+    const old = parseRuntimeEnvironment({
+      NODE_ENV: 'production',
+      FEDERATION_DOMAIN: 'mention.earth',
+      ACTOR_DOMAIN: 'mention.earth',
+    });
+    expect(old.FEDERATION_DOMAIN).toBe('mention.earth');
+    expect(old.FEDERATION_MOVED_TO_DOMAIN).toBe('mention.org');
+    expect(old.FEDERATION_MOVED_TO_ACCOUNTS).toBe('all');
+    expect(old.FEDERATION_ALSO_KNOWN_AS_DOMAIN).toBeUndefined();
   });
 
   it('gives the mention.org identity its own domains and not the old identity’s Move', () => {

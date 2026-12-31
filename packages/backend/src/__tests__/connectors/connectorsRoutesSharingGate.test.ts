@@ -43,6 +43,11 @@ vi.mock('@oxy.so/core/server', async (importOriginal) => ({
 
 vi.mock('../../connectors/activitypub/constants', () => ({
   FEDERATION_ENABLED: true,
+  // No old identity in these suites (`LEGACY_FEDERATION_DOMAIN`, read by `delivery.service.ts`).
+  LEGACY_FEDERATION_DOMAIN: undefined,
+  legacyFederationUrls: undefined,
+  isLegacyActorUri: () => false,
+  legacyTwinActivity: () => undefined,
   // `actorObject.ts` / `actor.service.ts` / `delivery.service.ts` bind the shared
   // engine at module load, so they read these from constants when this module graph
   // is imported (connectors.routes → sharingCleanup.service → delivery.service).
