@@ -66,6 +66,15 @@ describe('boostIneligibility applies it', () => {
     authorAudienceClosed: false,
   };
 
+  it("never takes a catalog film's post (a noncommercial film is never boosted): its visibility is not public", () => {
+    const film = post({
+      type: 'film',
+      visibility: 'catalog',
+      postClassification: { status: 'baseline', topics: ['education'] },
+    });
+    expect(boostIneligibility(film, context)).toEqual(['not-public']);
+  });
+
   it('refuses an excluded category and an unclassified post, and accepts a classified clean one', () => {
     const clean = post({ postClassification: { status: 'baseline', topics: ['tech'] } });
     expect(boostIneligibility(clean, context)).toEqual([]);

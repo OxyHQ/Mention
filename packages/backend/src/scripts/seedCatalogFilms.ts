@@ -72,7 +72,12 @@ import {
   filmArtworkMayBeAltered,
   mayPublishFilm,
 } from '../services/watch/filmLicense';
-import { srtToVtt, subtitleToVtt, withoutContactCues } from '../services/watch/filmSubtitles';
+import {
+  decodeSubtitleFile,
+  srtToVtt,
+  subtitleToVtt,
+  withoutContactCues,
+} from '../services/watch/filmSubtitles';
 import apollo13HomeSafeNasa from '../services/watch/subtitles/apollo13HomeSafeNasa.json';
 import kdeDocumentaryKde from '../services/watch/subtitles/kdeDocumentaryKde.json';
 import meridianNetflix from '../services/watch/subtitles/meridianNetflix.json';
@@ -371,7 +376,10 @@ async function filmSource(
   const source = hasAudioTag
     ? join(dir, `${film.slug}-remux.${mime === 'video/mp4' ? 'mp4' : 'webm'}`)
     : original;
-  if (!size && !film.audioTracks && !film.hdr && !hasAudioTag) return { path: source, mime, facts };
+  // An MP4 with nothing else to change: its lossless remux (only the audio tag differs) is the stored file, the picture untouched.
+  if (!size && !film.audioTracks && !film.hdr && (!hasAudioTag || mime === 'video/mp4')) {
+    return { path: source, mime, facts: hasAudioTag ? await probe(source) : facts };
+  }
   await encodeForStreaming(source, encoded, {
     size: size ?? undefined,
     tracks: await withAudio?.(),
@@ -684,11 +692,16 @@ export const TRANSLATED_TRACKS: Readonly<Record<string, Readonly<Record<string, 
   'the-color-of-space': theColorOfSpaceMention,
 };
 
-/** A publisher's subtitle file (SRT or WebVTT), asked again while its server says to wait. */
-async function fetchSubtitleFile(url: string): Promise<string> {
+/**
+ * A publisher's subtitle file (SRT or WebVTT), asked again while its server says to wait; `encoding` is
+ * the character encoding it was saved in when that is not UTF-8.
+ */
+async function fetchSubtitleFile(url: string, encoding?: string): Promise<string> {
   for (let attempt = 1; ; attempt += 1) {
     const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-    const srt = response.ok ? await response.text() : '';
+    const srt = response.ok
+      ? decodeSubtitleFile(new Uint8Array(await response.arrayBuffer()), encoding)
+      : '';
     if (srt.includes('-->')) return withoutContactCues(srt);
     if (response.status !== 429 || attempt >= 6)
       throw new Error(`${url} answered ${response.status}`);
@@ -730,7 +743,7 @@ async function buildSubtitles(film: CatalogFilmDefinition): Promise<StoredFilmSu
     const stored = track.source === 'translation' ? TRANSLATED_TRACKS : PRODUCER_TRACKS;
     const vtt =
       track.source === 'url'
-        ? subtitleToVtt(await fetchSubtitleFile(track.url))
+        ? subtitleToVtt(await fetchSubtitleFile(track.url, track.encoding))
         : stored[film.slug]?.[language];
     if (!vtt?.startsWith('WEBVTT')) throw new Error(`no stored track ${film.slug}/${language}`);
     tracks.push({
