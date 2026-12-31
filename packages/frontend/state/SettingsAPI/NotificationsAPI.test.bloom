@@ -82,7 +82,7 @@ test("sharing is on unless the account says off; the handle is on the federation
   #expect(fediverseSharingOf(try JSON.parse("{\"id\":\"u\"}")))
   #expect(fediverseSharingOf(try JSON.parse("{\"fediverseSharing\":true}")))
   #expect(!fediverseSharingOf(try JSON.parse("{\"fediverseSharing\":false}")))
-  #expect(localFederatedHandle("ada") == "@ada@mention.earth")
+  #expect(localFederatedHandle("ada") == "@ada@mention.org")
 }
 
 test("connected AI lists only the connectors bound to Mention's MCP server") {

@@ -5,11 +5,11 @@
 
 import Core
 
-/// The fediverse handles' domain (`FEDERATION_HANDLE_DOMAIN`, `FEDERATION_DOMAIN`'s default): never the web host, so the handle
-/// stays `@user@mention.earth` when the web moves to mention.org.
-public let mentionFederationHandleDomain = "mention.earth"
+/// The fediverse handles' domain, the backend's production `FEDERATION_DOMAIN`: mention.org since the ActivityPub Move
+/// (docs/mention-org-vacate-earth.md). mention.earth keeps only the moved actors and Bluesky handles.
+public let mentionFederationHandleDomain = "mention.org"
 
-/// One of this instance's accounts on the fediverse (`localFederatedHandle`): `@<username>@mention.earth`.
+/// One of this instance's accounts on the fediverse (`localFederatedHandle`): `@<username>@mention.org`.
 public func localFederatedHandle(_ username: String) -> String {
   "@\(username)@\(mentionFederationHandleDomain)"
 }
