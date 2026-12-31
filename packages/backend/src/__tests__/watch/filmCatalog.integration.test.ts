@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PostType, PostVisibility } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { deletePostRecord, insertPostRecord } from '../../db/posts/postRepository';
@@ -14,6 +14,13 @@ import {
   readableCatalogFilms,
   toCatalogFilmDetail,
 } from '../../services/watch/filmCatalog';
+
+// The ladder check asks the CDN (the suite is hermetic); `filmLadder.test.ts` covers it.
+const ladder = vi.hoisted(() => ({ finished: true }));
+vi.mock('../../services/watch/filmLadder', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/watch/filmLadder')>()),
+  hlsLadderFinished: async () => ladder.finished,
+}));
 
 const OWNER = 'official-account';
 const VIDEO = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5b';
@@ -82,6 +89,16 @@ afterAll(async () => {
 });
 
 describe('a catalog film, stored', () => {
+  it('is not the catalog’s while its ladder is only partly stored, and is once it is whole', async () => {
+    ladder.finished = false;
+    try {
+      expect(await publishedFilm('test-film')).toBeNull();
+    } finally {
+      ladder.finished = true;
+    }
+    expect(await publishedFilm('test-film')).not.toBeNull();
+  });
+
   it('is read by its id or by its slug, and its page is named by its id', async () => {
     expect((await publishedFilm(postId))?.film.postId).toBe(postId);
     expect((await publishedFilm('test-film'))?.film.postId).toBe(postId);

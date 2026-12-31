@@ -61,6 +61,7 @@ import { resolveMediaItems, resolveMediaRef } from '../../utils/mediaResolver';
 import { readerCountry } from '../../utils/readerCountry';
 import { filmAllowedIn, isCountryLimited } from './filmAvailability';
 import { filmArtworkMayBeAltered } from './filmLicense';
+import { hlsLadderFinished } from './filmLadder';
 import { filmPermissionsOf } from './filmPermissions';
 
 /** The ISO 639-2 tag of a film with no dialogue: every reader understands it. */
@@ -109,6 +110,11 @@ export interface CatalogEntry {
   film: PostFilmRow;
   post: PostRecord;
   series?: CatalogSeries | null;
+  /**
+   * Whether the trailer's ladder is finished (`filmLadder.ts`); false: the card and the page carry no
+   * trailer yet. Absent (an entry built by hand): as the stamp says.
+   */
+  trailerFinished?: boolean;
 }
 
 /** Who is asking: their country (null: unknown) and their Oxy age band (undefined: unknown). */
@@ -267,7 +273,7 @@ async function readPublishedEntries(
   if (!rows.length) return [];
   const records = await loadPostRecords(rows.map((row) => row.film.postId));
   const byId = new Map(records.map((record) => [record.id, record]));
-  return rows.flatMap(({ film, seriesTitle }) => {
+  const stamped = rows.flatMap(({ film, seriesTitle }) => {
     const post = byId.get(film.postId);
     if (!post) return [];
     const series = film.seriesId && seriesTitle ? { id: film.seriesId, title: seriesTitle } : null;
@@ -276,9 +282,26 @@ async function readPublishedEntries(
     // sitemap and its page then agree (before, a seeded film was listed while its page answered 404).
     return filmStreamReady(entry) ? [entry] : [];
   });
+  // Ready is the whole ladder, not the first rung Oxy stamps (`filmLadder.ts`): asked of the CDN, once
+  // per address and in parallel, so a film joins the catalog when its last rung is stored.
+  const finished = await Promise.all(
+    stamped.map(async (entry): Promise<CatalogEntry | null> => {
+      const feature = filmVideo(entry.post, entry.film.videoFileId);
+      if (!feature?.hlsUrl || !(await hlsLadderFinished(feature.hlsUrl))) return null;
+      const trailer = filmVideo(entry.post, entry.film.trailerFileId);
+      return {
+        ...entry,
+        trailerFinished: !trailer?.hlsUrl || (await hlsLadderFinished(trailer.hlsUrl)),
+      };
+    }),
+  );
+  return finished.filter((entry): entry is CatalogEntry => entry !== null);
 }
 
-/** Whether a film's finished stream exists (its page is served only then, see {@link toCatalogFilmDetail}). */
+/**
+ * Whether a film's stream is stamped (its page is served only then, see {@link toCatalogFilmDetail}).
+ * A stamp is the first rung: {@link readPublishedEntries} also asks that the ladder be whole.
+ */
 export function filmStreamReady(entry: Pick<CatalogEntry, 'film' | 'post'>): boolean {
   return filmVideo(entry.post, entry.film.videoFileId) !== undefined;
 }
@@ -464,7 +487,7 @@ export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFi
     logos.find((item) => item.fileId === film.titleLogoFileId);
   const titleLogo = logo?.image ?? filmImage(post, film.titleLogoFileId);
   const backdrops = filmBackdrops(entry);
-  const trailer = filmVideo(post, film.trailerFileId);
+  const trailer = entry.trailerFinished === false ? undefined : filmVideo(post, film.trailerFileId);
   const cardLandscape = noDerivatives ? undefined : filmImage(post, film.cardLandscapeFileId);
   const cardPortrait = noDerivatives ? undefined : filmImage(post, film.cardPortraitFileId);
   return {

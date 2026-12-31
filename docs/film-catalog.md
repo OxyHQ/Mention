@@ -197,7 +197,19 @@ being written while that was not so. Remove neither the list check nor the marki
 
 The catalog API and the page metadata expose only a ready HLS playlist for a feature or trailer.
 While a title is transcoding, the catalog withholds the title itself: it is not listed, searched, in the
-sitemap or served at `/watch/<id>` (a 404) until its stream is ready, so a card never opens a missing page. The app credits the licensor and
+sitemap or served at `/watch/<id>` (a 404) until its stream is ready, so a card never opens a missing page.
+
+**Ready means the whole ladder.** Oxy publishes a video's first ladder rung by rung (oxy#2639): the smallest
+rendition is stamped (`hlsReadyAt`) and plays under a partial master (`hls_master_<rung>.m3u8`) while the rest
+encode, and the whole master (`hls_master.m3u8`) is stored last. The stamp alone therefore means "plays", and
+Oxy's asset metadata carries nothing that separates the two. La Educación Prohibida (2026-12-31) was listed
+with its 360p rung only while its second rung was still encoding. A film is the catalog's only when the
+address Mention hands out (`video.hlsUrl`) resolves to a master that is not partial, that lists at least one
+rendition, and whose every rendition answers (`services/watch/filmLadder.ts`). The CDN is asked once per
+address and the process remembers a finished ladder; one that is not is asked again after 30 seconds, so the
+film joins the catalog within a minute or two of its last rung, and nothing is stored or migrated. A trailer
+is offered on the same terms (the film itself waits for its feature only). A check that cannot run counts as
+not finished. The app credits the licensor and
 links to the source page. The Plus download service excludes catalog posts and their files.
 
 HLS delivery is separate from rights management. The open catalog uses public media. A title

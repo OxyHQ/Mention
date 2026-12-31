@@ -129,6 +129,12 @@ import { PostVisibility } from '@mention/shared-types';
 import type { PostRecordInput } from '../db/posts/postRecord';
 import { SUBSTANTIAL_TEXT, clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
+// The ladder check asks the CDN (the suite is hermetic); `filmLadder.test.ts` covers it.
+vi.mock('../services/watch/filmLadder', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/watch/filmLadder')>()),
+  hlsLadderFinished: async () => true,
+}));
+
 const scope = postScope('web-shell');
 const AUTHOR = scope.user('author');
 

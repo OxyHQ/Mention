@@ -1,0 +1,128 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  type FetchLike,
+  PENDING_RECHECK_MS,
+  forgetHlsLadderVerdicts,
+  hlsLadderFinished,
+  masterRenditions,
+} from '../../../services/watch/filmLadder';
+
+const DIR = 'https://cloud.oxy.so/variants/2026/12/e1/abc/video-v2/p1';
+const HLS_URL =
+  'https://cloud.oxy.so/file?variant=hls_master&revision=2026-12-31T10%3A48%3A35.117Z';
+const MASTER = (rungs: string[]) =>
+  `#EXTM3U\n#EXT-X-VERSION:3\n${rungs
+    .map((rung) => `#EXT-X-STREAM-INF:BANDWIDTH=1000,RESOLUTION=640x360\n${rung}.m3u8`)
+    .join('\n')}\n`;
+
+/** A CDN with `files` (path to body); the address's redirect lands on `landing`. */
+function cdn(landing: string, files: Record<string, string>) {
+  const calls: string[] = [];
+  const fetchImpl: FetchLike = async (url, init) => {
+    calls.push(`${init?.method ?? 'GET'} ${url}`);
+    const target = url === HLS_URL ? `${DIR}/${landing}` : url;
+    const body = files[target.slice(DIR.length + 1)];
+    return {
+      ok: body !== undefined,
+      status: body === undefined ? 404 : 200,
+      url: target,
+      text: async () => body ?? '',
+    };
+  };
+  return { fetchImpl, calls };
+}
+
+beforeEach(() => forgetHlsLadderVerdicts());
+
+describe('masterRenditions', () => {
+  it('resolves each listed rendition against the master', () => {
+    expect(masterRenditions(MASTER(['hls_360p', 'hls_720p']), `${DIR}/hls_master.m3u8`)).toEqual([
+      `${DIR}/hls_360p.m3u8`,
+      `${DIR}/hls_720p.m3u8`,
+    ]);
+  });
+
+  it('is null for a playlist that is not a master or lists nothing', () => {
+    expect(masterRenditions('<html>', `${DIR}/m.m3u8`)).toBeNull();
+    expect(masterRenditions('#EXTM3U\n', `${DIR}/m.m3u8`)).toBeNull();
+  });
+});
+
+describe('hlsLadderFinished', () => {
+  it('is false for a partial master (the first rung stamped, the rest still encoding)', async () => {
+    const { fetchImpl } = cdn('hls_master_360p.m3u8', {
+      'hls_master_360p.m3u8': MASTER(['hls_360p']),
+      'hls_360p.m3u8': '#EXTM3U',
+    });
+    expect(await hlsLadderFinished(HLS_URL, fetchImpl)).toBe(false);
+  });
+
+  it('is true for the whole master whose renditions all answer, and is asked once', async () => {
+    const { fetchImpl, calls } = cdn('hls_master.m3u8', {
+      'hls_master.m3u8': MASTER(['hls_360p', 'hls_720p']),
+      'hls_360p.m3u8': '#EXTM3U',
+      'hls_720p.m3u8': '#EXTM3U',
+    });
+    expect(await hlsLadderFinished(HLS_URL, fetchImpl)).toBe(true);
+    expect(await hlsLadderFinished(HLS_URL, fetchImpl)).toBe(true);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('is false when the master names a rendition the CDN does not have', async () => {
+    const { fetchImpl } = cdn('hls_master.m3u8', {
+      'hls_master.m3u8': MASTER(['hls_360p', 'hls_720p']),
+      'hls_360p.m3u8': '#EXTM3U',
+    });
+    expect(await hlsLadderFinished(HLS_URL, fetchImpl)).toBe(false);
+  });
+
+  it('is false when the master is missing or is not a master playlist', async () => {
+    expect(await hlsLadderFinished(HLS_URL, cdn('hls_master.m3u8', {}).fetchImpl)).toBe(false);
+    forgetHlsLadderVerdicts();
+    const html = cdn('hls_master.m3u8', { 'hls_master.m3u8': '<html></html>' });
+    expect(await hlsLadderFinished(HLS_URL, html.fetchImpl)).toBe(false);
+  });
+
+  it('tries once more when a request fails to run, so a blip does not hide a finished film', async () => {
+    const { fetchImpl: ok } = cdn('hls_master.m3u8', {
+      'hls_master.m3u8': MASTER(['hls_360p']),
+      'hls_360p.m3u8': '#EXTM3U',
+    });
+    let failures = 1;
+    const flaky: FetchLike = async (url, init) => {
+      if (failures-- > 0) throw new Error('socket hang up');
+      return ok(url, init);
+    };
+    expect(await hlsLadderFinished(HLS_URL, flaky)).toBe(true);
+  });
+
+  it('is false, never thrown, when the CDN cannot be reached, and is asked again next time', async () => {
+    const down: FetchLike = async () => {
+      throw new Error('connect ETIMEDOUT');
+    };
+    expect(await hlsLadderFinished(HLS_URL, down, 0)).toBe(false);
+    const whole = cdn('hls_master.m3u8', {
+      'hls_master.m3u8': MASTER(['hls_360p']),
+      'hls_360p.m3u8': '#EXTM3U',
+    });
+    // The failed check is remembered as "not finished" for the recheck interval only.
+    expect(await hlsLadderFinished(HLS_URL, whole.fetchImpl, 1)).toBe(false);
+    expect(whole.calls).toHaveLength(0);
+    expect(await hlsLadderFinished(HLS_URL, whole.fetchImpl, PENDING_RECHECK_MS + 1)).toBe(true);
+  });
+
+  it('asks again after the recheck interval, so the film appears when its last rung is stored', async () => {
+    const files: Record<string, string> = {
+      'hls_master_360p.m3u8': MASTER(['hls_360p']),
+      'hls_master.m3u8': MASTER(['hls_360p', 'hls_720p']),
+      'hls_360p.m3u8': '#EXTM3U',
+    };
+    let landing = 'hls_master_360p.m3u8';
+    const fetchImpl: FetchLike = (url, init) => cdn(landing, files).fetchImpl(url, init);
+    expect(await hlsLadderFinished(HLS_URL, fetchImpl, 0)).toBe(false);
+    landing = 'hls_master.m3u8';
+    files['hls_720p.m3u8'] = '#EXTM3U';
+    expect(await hlsLadderFinished(HLS_URL, fetchImpl, PENDING_RECHECK_MS - 1)).toBe(false);
+    expect(await hlsLadderFinished(HLS_URL, fetchImpl, PENDING_RECHECK_MS + 1)).toBe(true);
+  });
+});

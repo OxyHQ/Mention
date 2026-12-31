@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq, sql } from 'drizzle-orm';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { FILM_MONETIZATION_SQL } from '../../db/schema/filmMonetization';
@@ -19,6 +19,12 @@ import {
 import { PostType, PostVisibility } from '@mention/shared-types';
 import { clearPostScope, postScope, seedPost, seedPosts } from '../helpers/postFixtures';
 import { filmBlock } from '../helpers/filmFixtures';
+
+// The ladder check asks the CDN (the suite is hermetic); `filmLadder.test.ts` covers it.
+vi.mock('../../services/watch/filmLadder', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/watch/filmLadder')>()),
+  hlsLadderFinished: async () => true,
+}));
 
 const scope = postScope('film-permissions');
 
