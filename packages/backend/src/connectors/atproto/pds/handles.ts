@@ -23,6 +23,11 @@ export const HANDLE_DOMAIN = 'mention.earth';
  * handle there could never resolve), and names a reader would take for the
  * service itself. A reserved host is also never answered by the handle-host
  * middleware, so `api.mention.earth` keeps reaching the API.
+ *
+ * `mention` is not reserved: no host of that name exists (no DNS record, no ALB
+ * rule), and the official `@mention` account IS the service, so
+ * `mention.mention.earth` is its handle. Usernames are unique, so nobody else can
+ * reach that label.
  */
 export const RESERVED_HANDLE_LABELS: ReadonlySet<string> = new Set([
   'www',
@@ -38,7 +43,6 @@ export const RESERVED_HANDLE_LABELS: ReadonlySet<string> = new Set([
   'help',
   'status',
   'about',
-  'mention',
   'bsky',
   'atproto',
 ]);

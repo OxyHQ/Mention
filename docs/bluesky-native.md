@@ -251,7 +251,9 @@ key, sealed rotation private key, status, timestamps).
    label (at most 63 characters, checked).
 2. Reserved labels are never given out: the hosts mention.earth already uses
    (`www`, `api`, `mcp`, `cloud`, `shell`) and a short list (`pds`, `admin`,
-   `mail`, `support`, `help`, `status`, `about`, `mention`, `bsky`, `atproto`).
+   `mail`, `support`, `help`, `status`, `about`, `bsky`, `atproto`). `mention`
+   is not reserved: the official `@mention` account is the service, no host
+   of that name exists, and `mention.mention.earth` is its handle.
 3. Collisions: `a_b` and `a-b`, or two usernames that differ only by case,
    reach the same label. The first account to claim it keeps it; the next gets
    `<label>-2`, then `-3`. `atproto_accounts.handle` is unique, so two racing
