@@ -14,6 +14,7 @@
 // banner, a publication's tabs and its Writers).
 
 import AskAlia
+import lazy { AskAliaButton } from "AskAlia"
 import Core
 import CoverHeader
 import Explainers
@@ -966,18 +967,21 @@ public struct ProfileScreen: View {
               // A publication's toolbar carries the host's own actions only (the bell): no Ask Alia.
               if !publication() {
                 // Alia's launcher, only her mark here, sending the question about the account as her sheet opens.
-                AskAliaButton(
-                  label: String(
-                    localized: "profile.actions.askAlia",
-                    args: ["handle": account.username],
-                    defaultValue: "Ask Alia about @{handle}",
-                  ),
-                  prompt: String(
-                    localized: "profile.askAlia.prompt",
-                    args: ["handle": account.username],
-                  ),
-                  compact: true,
-                )
+                // Loaded with its chat engine only once the account is shown: a profile's first frame draws no launcher.
+                Deferred {
+                  AskAliaButton(
+                    label: String(
+                      localized: "profile.actions.askAlia",
+                      args: ["handle": account.username],
+                      defaultValue: "Ask Alia about @{handle}",
+                    ),
+                    prompt: String(
+                      localized: "profile.askAlia.prompt",
+                      args: ["handle": account.username],
+                    ),
+                    compact: true,
+                  )
+                }
               }
               if let actions = headerActions { actions(account) }
             }
