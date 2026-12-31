@@ -199,22 +199,25 @@ public struct PostScreen: View {
     return String(localized: "compose.replyTo", args: ["author": postHandle(shown.post.user)], defaultValue: "Reply to @{author}")
   }
 
-  /// Expand (↗): the full composer as a reply to the post (`/compose?replyToPostId=`), with the words so far, which it now holds.
+  /// Expand (↗): the full composer as a reply to the post (`/compose/reply/<id>`), with the words so far, which it now holds
+  /// (`ReplyHandoff`, as typed: it writes them in its box, which keeps them as a draft). The box here is clear once it has them.
   func expandReply(_ words: String) {
     guard let shown = focal else { return }
-    push(href: replyComposerAddress(replyTarget(shown.post), words))
+    let target = replyTarget(shown.post)
+    ReplyHandoff.shared.hand(target, words)
+    push(href: replyComposerAddress(target))
     draft = ""
   }
 
-  /// Send: the reply is in the replies at once (`PendingPosts`), nothing read again, and the field is clear for the next. Longer than a
-  /// quick reply takes (`REPLY_TEXT_LIMIT`), the words go to the full composer instead.
+  /// Send: the reply is in the replies at once (`PendingPosts`), nothing read again, and the field is clear for the next. Words past
+  /// what any post takes (`MAX_POST_TEXT_LENGTH`) cannot be sent from here: they go to the full composer, which counts them.
   func sendReply(_ words: String) {
     guard let shown = focal else { return }
-    if replyOverLimit(words) {
+    if replyOverLimit(words, limit: MAX_POST_TEXT_LENGTH) {
       expandReply(words)
       return
     }
-    if sendPendingReply(client, to: replyTarget(shown.post), words, onPosted: { _ in }) { draft = "" }
+    if sendPendingReply(client, to: replyTarget(shown.post), words, limit: MAX_POST_TEXT_LENGTH, onPosted: { _ in }) { draft = "" }
   }
 
   func loadMore() {

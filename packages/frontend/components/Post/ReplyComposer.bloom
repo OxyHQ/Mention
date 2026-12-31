@@ -3,10 +3,12 @@
 // chose ("Replying to @name" over the field, with a way back), and writes it with `POST /feed/reply` through `PendingPosts`: the reply
 // is in the thread the moment it is sent and the field is clear, the server's reply takes its place, and one the server refused stays
 // in the thread with Retry and Discard. A reel's replies and a video's use it; Post detail's reply is the app's bottom toolbar as a reply
-// composer (`PostScreen`), which sends through the same `sendPendingReply`.
+// composer (`PostScreen`), which sends through the same `sendPendingReply` and takes its words to the full composer on Expand
+// (`ReplyHandoff`).
 //
-// Text only, as the original's first inline composer was: pictures and GIFs stay the full composer's. A reply is at most
-// `REPLY_TEXT_LIMIT` characters (`COMPACT_REPLY_TEXT_LIMIT`, counted as Compose and the backend count them).
+// Text only, as the original's first inline composer was: pictures and GIFs stay the full composer's. A comment under a reel or a video
+// is at most `REPLY_TEXT_LIMIT` characters (`COMPACT_REPLY_TEXT_LIMIT`, counted as Compose and the backend count them); a post's reply
+// takes what any post takes (`MAX_POST_TEXT_LENGTH`), its `limit`.
 
 import ChatComposer
 import Core
@@ -14,7 +16,7 @@ import Session
 import MentionTypes
 import PendingPosts
 
-/// The longest compact reply (`COMPACT_REPLY_TEXT_LIMIT`).
+/// The longest compact reply, a comment under a reel or a video (`COMPACT_REPLY_TEXT_LIMIT`).
 public let REPLY_TEXT_LIMIT = 250
 
 /// What `POST /feed/reply` takes (`feedService.createReply`'s `backendRequest`).
@@ -29,24 +31,22 @@ struct ReplyInput: Codable {
   var hashtags: [String] = []
 }
 
-/// The text a reply sends: trimmed, none when empty or over the limit.
-public func replySendableText(_ draft: String) -> String? {
+/// The text a reply sends: trimmed, none when empty or longer than `limit` characters.
+public func replySendableText(_ draft: String, limit: Int = REPLY_TEXT_LIMIT) -> String? {
   let text = draft.trimmingStart().trimmingEnd()
-  if text.isEmpty || text.characters.count > REPLY_TEXT_LIMIT { return none }
+  if text.isEmpty || text.characters.count > limit { return none }
   return text
 }
 
-/// Words longer than a quick reply takes (`REPLY_TEXT_LIMIT`, trimmed): they go to the full composer instead.
-public func replyOverLimit(_ draft: String) -> Bool {
-  draft.trimmingStart().trimmingEnd().characters.count > REPLY_TEXT_LIMIT
+/// Words longer than `limit` (trimmed): more than this reply can send, so the full composer, which counts them, is where they go.
+public func replyOverLimit(_ draft: String, limit: Int = REPLY_TEXT_LIMIT) -> Bool {
+  draft.trimmingStart().trimmingEnd().characters.count > limit
 }
 
-/// Where a quick reply's Expand (↗) goes: the full composer as a reply to `target` (`/compose/reply/<id>`), and with words its text
-/// filled in too (`/compose?replyToPostId=<id>&text=…`, the link intent the composer reads, `ComposeIntent`).
-public func replyComposerAddress(_ target: String, _ words: String) -> String {
-  let text = words.trimmingStart().trimmingEnd()
-  let id = percentEncoded(target)
-  return text.isEmpty ? "/compose/reply/\(id)" : "/compose?replyToPostId=\(id)&text=\(percentEncoded(text))"
+/// Where a quick reply's Expand (↗) goes: the full composer as a reply to `target` (`/compose/reply/<id>`). The words go with it
+/// through `ReplyHandoff`, not through the address.
+public func replyComposerAddress(_ target: String) -> String {
+  "/compose/reply/\(percentEncoded(target))"
 }
 
 /// Writes a reply to `postId` (`POST /feed/reply`) and returns the reply as the server hydrated it for the reader, or none when it
@@ -65,11 +65,17 @@ public func postCreateReply(_ client: HTTPClient, _ postId: String, _ text: Stri
 
 /// Sends `text` as a reply to `target` through `PendingPosts`: the reply is in the thread at once, the server's reply takes its place
 /// (`onPosted` hears it), and one the server refused stays in the thread with Retry and Discard. False, and nothing sent, when there is
-/// nothing to send (no words, over `REPLY_TEXT_LIMIT`) or the reader's account is not read yet. The one way a quick reply is sent: this
+/// nothing to send (no words, over `limit`) or the reader's account is not read yet. The one way a quick reply is sent: this
 /// composer's, and a post's reply in the app's bottom toolbar (`PostScreen`).
 @MainActor
-public func sendPendingReply(_ client: HTTPClient, to target: String, _ text: String, onPosted: (HydratedPost?) -> Void) -> Bool {
-  guard let body = replySendableText(text), let me = MentionSession.shared.profile else { return false }
+public func sendPendingReply(
+  _ client: HTTPClient,
+  to target: String,
+  _ text: String,
+  limit: Int = REPLY_TEXT_LIMIT,
+  onPosted: (HydratedPost?) -> Void,
+) -> Bool {
+  guard let body = replySendableText(text, limit: limit), let me = MentionSession.shared.profile else { return false }
   guard let author = pendingAuthor(id: me.id, username: me.username, displayName: me.displayName, avatar: me.avatar) else { return false }
   let pending = PendingPosts.shared
   guard let copy = pendingPostCopy(
