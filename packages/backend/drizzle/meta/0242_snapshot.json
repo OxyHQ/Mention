@@ -23904,7 +23904,7 @@
           "primaryKey": false,
           "notNull": true,
           "generated": {
-            "as": "non_monetized_lock = false AND (allows_commercial OR (permission_doc_url IS NOT NULL AND 'ads' = ANY(permission_scope)))",
+            "as": "non_monetized_lock = false AND (allows_commercial OR (NULLIF(BTRIM(permission_doc_url), '') IS NOT NULL AND 'ads' = ANY(permission_scope)))",
             "type": "stored"
           }
         },
@@ -23914,7 +23914,7 @@
           "primaryKey": false,
           "notNull": true,
           "generated": {
-            "as": "non_monetized_lock = false AND (allows_commercial OR (permission_doc_url IS NOT NULL AND 'paid' = ANY(permission_scope)))",
+            "as": "non_monetized_lock = false AND (allows_commercial OR (NULLIF(BTRIM(permission_doc_url), '') IS NOT NULL AND 'paid' = ANY(permission_scope)))",
             "type": "stored"
           }
         },
@@ -23924,7 +23924,7 @@
           "primaryKey": false,
           "notNull": true,
           "generated": {
-            "as": "non_monetized_lock = false AND (allows_commercial OR (permission_doc_url IS NOT NULL AND 'promotion' = ANY(permission_scope)))",
+            "as": "non_monetized_lock = false AND (allows_commercial OR (NULLIF(BTRIM(permission_doc_url), '') IS NOT NULL AND 'promotion' = ANY(permission_scope)))",
             "type": "stored"
           }
         },

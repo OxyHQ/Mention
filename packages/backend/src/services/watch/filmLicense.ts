@@ -133,7 +133,7 @@ export function filmMayBeUsed(film: FilmRights, use: FilmUse): boolean {
   if (film.nonMonetizedLock) return false;
   return (
     film.allowsCommercial ||
-    (!!film.permissionDocUrl && film.permissionScope.includes(FILM_USE_SCOPES[use]))
+    (!!film.permissionDocUrl?.trim() && film.permissionScope.includes(FILM_USE_SCOPES[use]))
   );
 }
 

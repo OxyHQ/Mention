@@ -17,7 +17,7 @@
 export const FILM_USE_SCOPES = { ads: 'ads', paywall: 'paid', promotion: 'promotion' } as const;
 
 const permitted = (scope: string): string =>
-  `non_monetized_lock = false AND (allows_commercial OR (permission_doc_url IS NOT NULL AND '${scope}' = ANY(permission_scope)))`;
+  `non_monetized_lock = false AND (allows_commercial OR (NULLIF(BTRIM(permission_doc_url), '') IS NOT NULL AND '${scope}' = ANY(permission_scope)))`;
 
 export const FILM_MONETIZATION_SQL = {
   ads: permitted(FILM_USE_SCOPES.ads),

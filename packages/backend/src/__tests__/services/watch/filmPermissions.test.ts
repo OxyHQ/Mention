@@ -127,6 +127,9 @@ describe('what a film’s license allows', () => {
     // A scope with no document is nothing; a document with no scope is nothing.
     expect(withScope(['ads', 'paid', 'promotion'], null)).toMatchObject(NOTHING_MONETIZED);
     expect(withScope([])).toMatchObject(NOTHING_MONETIZED);
+    // A cleared (blank) document is no document.
+    expect(withScope(['ads', 'paid', 'promotion'], '')).toMatchObject(NOTHING_MONETIZED);
+    expect(withScope(['ads', 'paid', 'promotion'], '  ')).toMatchObject(NOTHING_MONETIZED);
     // `derivatives` never loosens NoDerivatives.
     const nd = deriveFilmPermissions({
       ...inputs('CC-BY-NC-ND-3.0'),

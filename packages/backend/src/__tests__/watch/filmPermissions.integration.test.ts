@@ -48,7 +48,7 @@ describe('the database’s derivation of what a film allows', () => {
     const scopes = [[], ['ads'], ['paid'], ['promotion'], ['ads', 'paid', 'promotion']];
     const cases = (Object.keys(FILM_LICENSES) as FilmLicenseId[]).flatMap((licenseId) =>
       [false, true].flatMap((nonMonetizedLock) =>
-        [null, 'private://permission'].flatMap((permissionDocUrl) =>
+        [null, '', '  ', 'private://permission'].flatMap((permissionDocUrl) =>
           scopes.map((permissionScope) => ({
             licenseId,
             nonMonetizedLock,
@@ -62,7 +62,7 @@ describe('the database’s derivation of what a film allows', () => {
     // The column expressions themselves, evaluated over every case (constants, so inlined).
     const literal = (c: (typeof cases)[number], index: number) =>
       `(${index}, ${c.allowsCommercial}, ${c.nonMonetizedLock}, ${
-        c.permissionDocUrl ? `'${c.permissionDocUrl}'` : 'NULL'
+        c.permissionDocUrl === null ? 'NULL' : `'${c.permissionDocUrl}'`
       }::text, ARRAY[${c.permissionScope.map((s) => `'${s}'`).join(',')}]::text[])`;
     const rows = (await getDb().execute(
       sql.raw(`
