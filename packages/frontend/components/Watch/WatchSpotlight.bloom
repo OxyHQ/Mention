@@ -34,10 +34,13 @@ public func watchSpotlightPage(_ page: Int, step: Int, count: Int) -> Int {
 }
 
 /// Keep controls in place while the pictures slide underneath.
-struct WatchSpotlight: View {
-  let titles: [CatalogFilm]
-  let compact: Bool
-  let onOpen: (String) -> Void
+public struct WatchSpotlight: View {
+  public let titles: [CatalogFilm]
+  public let compact: Bool
+  public let onOpen: (String) -> Void
+  /// Short-form catalogs can supply exact durations and their own library action.
+  public var facts: ((CatalogFilm) -> String)? = none
+  public var accessory: ((CatalogFilm) -> View)? = none
   @Environment(\.profileClient) private var client
   @State private var turn = 0
   @State private var paused = false
@@ -82,9 +85,16 @@ struct WatchSpotlight: View {
       Button(Icon(.information), Text(String(localized: "watch.films.moreInfo", defaultValue: "More info")))
       .style(.glass)
       .onPress { details = true }
-      WatchShareButton(item: filmShareItem(film), onPlace: onOpen, compact: true)
+      if let accessory { accessory(film) } else {
+        WatchShareButton(item: filmShareItem(film), onPlace: onOpen, compact: true)
+      }
     }
     .separated()
+  }
+
+  func detailsLine(_ film: CatalogFilm) -> String {
+    if let facts { return facts(film) }
+    return filmDetailsLine(film)
   }
 
   func information(_ film: CatalogFilm) -> View {
@@ -92,7 +102,7 @@ struct WatchSpotlight: View {
     VStack(alignment: .leading, spacing: .md) {
       FilmArt(film: film).corner(.lg).clipped()
       Text(film.title).font(.title2).weight(.bold).headingLevel(2)
-      Text(filmDetailsLine(film)).font(.sm).foregroundStyle(.muted)
+      Text(detailsLine(film)).font(.sm).foregroundStyle(.muted)
       Text(film.synopsis).font(.md).leading("24px")
       if !film.director.isEmpty {
         Text(String(localized: "watch.films.directedBy", args: ["name": film.director], defaultValue: "Directed by {name}"))
@@ -100,7 +110,9 @@ struct WatchSpotlight: View {
       }
       ButtonGroup {
         playButton(film)
-        WatchShareButton(item: filmShareItem(film), onPlace: onOpen)
+        if let accessory { accessory(film) } else {
+          WatchShareButton(item: filmShareItem(film), onPlace: onOpen)
+        }
       }
       .separated()
     }
@@ -109,8 +121,13 @@ struct WatchSpotlight: View {
 
   func caption(_ film: CatalogFilm) -> View {
     VStack(alignment: .leading, spacing: .lg) {
-      FilmLogo(logo: film.titleLogo, title: film.titleLogoAlt ?? film.title, scale: (film.logoScale ?? 1.0) * (compact ? 2.1 : 1.2), surface: .hero)
-      Text(filmDetailsLine(film)).font(.sm).weight(.semibold).foregroundStyle(.white).lineLimit(2)
+      if film.titleLogo != none {
+        FilmLogo(logo: film.titleLogo, title: film.titleLogoAlt ?? film.title, scale: (film.logoScale ?? 1.0) * (compact ? 2.1 : 1.2), surface: .hero)
+      } else {
+        Text(film.title).font(compact ? "display-4" : "display-3").weight(.bold)
+        .headingLevel(1).foregroundStyle(.white).lines(2)
+      }
+      Text(detailsLine(film)).font(.sm).weight(.semibold).foregroundStyle(.white).lineLimit(2)
       if !compact && !film.synopsis.isEmpty {
         Text(film.synopsis).font(.md).leading("22px").foregroundStyle(.white).lineLimit(3)
         .frame(width: .full, maxWidth: "480")
@@ -126,7 +143,7 @@ struct WatchSpotlight: View {
       let film = titles[page]
       ZStack {
         ParallaxCarousel(ids: titles.map { $0.slug }, turn: $turn, autoplay: 7000.0, paused: paused || details) { i in
-          Image(filmHeroArt(titles[i])?.url ?? "").contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden(true)
+          Image(filmHeroArt(titles[i])?.url ?? titles[i].backdrop?.url ?? "").contentFit(.cover).frame(width: .full, height: .full).accessibilityHidden(true)
         }
         // Keep the keyed caption beside the moving artwork. Only the
         // actions depend on the selected film, so neither plane remounts.

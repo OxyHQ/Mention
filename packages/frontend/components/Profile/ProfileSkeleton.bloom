@@ -39,12 +39,12 @@ let profileSkeletonSizes = defineTokens(
   { space: { name: "55%", handle: "32%", bioA: "92%", bioB: "78%" } },
 )
 
-/// The counts: each a label bar over a figure bar, wrapping 24 apart (`ProfileStatsSkeleton`).
+/// Keep the column widths and gaps of the loaded counts.
 struct ProfileStatsSkeleton: View {
   let widths: [Double]
 
   var body: some View {
-    HStack(alignment: .top, spacing: .xl) {
+    ProfileStatsGrid {
       for (index, width) in widths.enumerated() {
         VStack(alignment: .leading, spacing: "2xs") {
           Skeleton("box").frame(width: width, height: SK_STAT_LABEL_H).corner(.xsPlus)
@@ -53,8 +53,6 @@ struct ProfileStatsSkeleton: View {
         .id(index)
       }
     }
-    .wrap()
-    .verticalSpacing(.sm)
   }
 }
 

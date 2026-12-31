@@ -1,5 +1,5 @@
 // A person's profile header (`components/Profile/ProfileHeader.tsx`), as a pure view: the same file
-// on the web and on Android. The 90 avatar overlaps the banner on the left, its 4 gap cut out of the
+// on the web and on Android. The avatar overlaps the banner on the left, its 4 gap cut out of the
 // banner (`profileAvatarCutout`, the banner's `CoverHeader` cutout: what is under the banner shows
 // through, never a ring painted in a fill), and it shrinks as the profile scrolls, the cutout with it.
 // The controls sit on the right: Edit profile, Analytics, Settings and the "…" menu on the reader's
@@ -13,17 +13,13 @@ import CoverHeader
 
 /// The banner band's height (`PROFILE_BANNER_HEIGHT`).
 public let PROFILE_BANNER_HEIGHT = 170.0
-/// How far the summary rises into the banner: half the avatar (`PROFILE_AVATAR_OVERLAP`).
-public let PROFILE_AVATAR_OVERLAP = 45.0
-/// The gap round the avatar, cut out of the banner (`PROFILE_AVATAR_RING`).
+/// One box for the plain, story and live avatars, with the same gap in the cover.
 public let PROFILE_AVATAR_RING = 4.0
-/// The avatar's box, gap included.
-public let PROFILE_AVATAR_SIZE = 90.0
-/// The picture inside a story ring: the plain avatar's 4 gap, then the ring's 2.5 stroke and 2.5 gap, on each side, make the
-/// same 90 box (`storyRingBox(72, outer: 4)`), so nothing moves when stories come and go.
-public let PROFILE_STORY_AVATAR = 72.0
-/// The live avatar's box: the live avatar's 90 and the 4 gap round it (`LiveAvatar size={90}` in its ring).
-public let PROFILE_LIVE_AVATAR_BOX = 98.0
+public let PROFILE_AVATAR_SIZE = 98.0
+public let PROFILE_AVATAR_OVERLAP = PROFILE_AVATAR_SIZE / 2.0
+/// The story adds a 2.5 stroke and a 2.5 gap on each side.
+public let PROFILE_STORY_AVATAR = PROFILE_AVATAR_SIZE - 2.0 * PROFILE_AVATAR_RING - 10.0
+public let PROFILE_LIVE_AVATAR_BOX = PROFILE_AVATAR_SIZE
 /// How far the header row starts from the column's leading edge: its `.lg` padding, where the avatar's box starts.
 public let PROFILE_HEADER_INSET = 16.0
 /// How far the profile scrolls before the avatar is fully collapsed
@@ -34,7 +30,7 @@ public let PROFILE_AVATAR_COLLAPSE_TRANSLATE_Y = 16.0
 
 /// The avatar's box cut out of the banner with its gap (`CoverHeader`'s cutout), where the header row puts it: `PROFILE_HEADER_INSET`
 /// in, its top where the summary starts, collapsing as the avatar does (`.scrollLinked` below), so the hole follows the avatar.
-/// `live`: the live avatar's larger box.
+/// All three variants share the same outer box, including the live avatar.
 public func profileAvatarCutout(live: Bool = false) -> CoverCutout {
   CoverCutout(
     diameter: live ? PROFILE_LIVE_AVATAR_BOX : PROFILE_AVATAR_SIZE,
@@ -55,7 +51,7 @@ public func profileTabsOffset(_ summaryHeight: Double) -> Double {
 let profileAvatarSizes = defineTokens({ avatarSize: { live: 90 } })
 
 /// The avatar in its gap: Bloom's `Avatar` drawn from the person's `PersonFace`, as their posts, the hover card and every
-/// list draw them (their picture, or their letter when they have none), centred in its `size` box (90 on a person's profile,
+/// list draw them (their picture, or their letter when they have none), centred in its `size` box (98 on a person's profile,
 /// a channel's 96) with `ring` of room round it, drawn in nothing: over a banner the banner's cutout makes the gap.
 struct ProfileAvatarDisc: View {
   var face: PersonFace = PersonFace()
@@ -128,6 +124,9 @@ public struct ProfileHeader: View {
   /// The "…" button with the profile's menu (`moreAction`): last in the owner's group, after the
   /// follow on another's profile.
   var moreMenu: View? = none
+  /// A host may own the actions and menu together. Keep them in the same
+  /// trailing column as the built-in account controls.
+  var actions: View? = none
   /// Another's profile: the account the reader's controls act on (`ProfileViewerControls`); the menu follows them.
   var account: ProfileUser? = none
   /// The live presence dot at the avatar's corner (`PresenceIndicator`), another's profile only.
@@ -135,7 +134,7 @@ public struct ProfileHeader: View {
   /// While the account is live, its live avatar (`LiveAvatar`, 90 inside its ring) in place of the
   /// picture, collapsing the same way.
   var liveAvatar: View? = none
-  /// While the account has stories up, its avatar in its story ring (`ProfileStoryRing`, 90 across), opening them; the live
+  /// While the account has stories up, its avatar in its story ring (`ProfileStoryRing`, 98 across), opening them; the live
   /// avatar wins when both are there.
   var storyAvatar: View? = none
 
@@ -180,19 +179,23 @@ public struct ProfileHeader: View {
       }
       .alignment(.bottomTrailing)
       VStack {
-        ProfileHeaderControls(
-          isOwnProfile: isOwnProfile,
-          isSelf: isSelf,
-          hasAccount: hasAccount,
-          account: account,
-          moreMenu: moreMenu,
-          onEditProfile: onEditProfile,
-          onInsights: onInsights,
-          onSettings: onSettings,
-        )
-        // The column's width, so `.end` reaches its edge: a stack's row is as wide as its content on
-        // Android (the "…" sat beside the avatar, 628 px left of React Native's).
-        .frame(width: .full)
+        if let actions {
+          actions
+        } else {
+          ProfileHeaderControls(
+            isOwnProfile: isOwnProfile,
+            isSelf: isSelf,
+            hasAccount: hasAccount,
+            account: account,
+            moreMenu: moreMenu,
+            onEditProfile: onEditProfile,
+            onInsights: onInsights,
+            onSettings: onSettings,
+          )
+          // The column's width, so `.end` reaches its edge: a stack's row is as wide as its content on
+          // Android (the "…" sat beside the avatar, 628 px left of React Native's).
+          .frame(width: .full)
+        }
       }
       .grow()
     }

@@ -1,6 +1,5 @@
-// A profile's counts (`components/Profile/ProfileStats.tsx`), as pure views: the same file on the web
-// and on Android. One row under the name: Followers, Following, Posts, Replies, Reposts, Ethos
-// and the join year (#2325 folded the activity row into it).
+// The six counts share column tracks with the loading state. The join date
+// belongs with the account's other metadata (ProfileMeta).
 
 import Cards
 import Core
@@ -20,17 +19,23 @@ public func profileStatFigure(_ value: Int?) -> String {
   value.map { $0.compact(rounding: .towardZero, locale: "en") } ?? PROFILE_STAT_UNAVAILABLE
 }
 
-/// The summary's counts (`ProfileStats`), in a row that wraps 20 apart: Followers (Members for a
-/// community), Following, Posts, Replies, Reposts, Ethos and the year it joined. Every category is drawn even when the
-/// account has no figure for it ("Keep the categories visible even when an account has missing data"): its figure is "—".
+/// Use equal tracks for both rows. A narrow panel gives the labels two
+/// columns instead of pushing the last figure into a row of its own.
+struct ProfileStatsGrid: View {
+  let content: View
+
+  var body: some View {
+    Grid { content }.columns(3).minCellWidth("120").spacing(.sm).frame(width: .full)
+  }
+}
+
+/// An account's counts. A missing figure is still shown as "—".
 public struct ProfileStats: View {
   var followingCount: Int? = none
   var followerCount: Int? = none
   /// `community` names its followers Members.
   var accountKind: String? = none
   var postsCount: Int? = none
-  /// ISO 8601: when the account joined.
-  var createdAt: String? = none
   /// Open the connections screen (the host's route); none leaves the count unpressable.
   var onFollowingPress: (() -> Void)? = none
   var onFollowersPress: (() -> Void)? = none
@@ -42,11 +47,9 @@ public struct ProfileStats: View {
   var showReplies: Bool = true
   var onRepostsPress: () -> Void = {}
   var onRepliesPress: () -> Void = {}
-  /// Open About from the join year; none leaves it unpressable.
-  var onJoinedPress: (() -> Void)? = none
 
   var body: some View {
-    HStack(alignment: .top) {
+    ProfileStatsGrid {
       StatItem(
         figure: profileStatFigure(followerCount),
         label: accountKind == "community" ? String(
@@ -101,18 +104,7 @@ public struct ProfileStats: View {
         figure: profileStatFigure(ethosTotal),
         label: String(localized: "profile.stats.ethos", defaultValue: "Ethos"),
       )
-      StatItem(
-        figure: profileJoinedYear(createdAt).map { "\($0)" } ?? PROFILE_STAT_UNAVAILABLE,
-        label: String(localized: "profile.joined", defaultValue: "Joined"),
-        pressable: onJoinedPress != none,
-      )
-      .onPress { if let open = onJoinedPress { open() } }
-      .disabled(onJoinedPress == none)
-      .role(.link)
     }
-    .wrap()
-    .horizontalSpacing(.xl)
-    .verticalSpacing(.sm)
     .testID("profile-stats")
   }
 }

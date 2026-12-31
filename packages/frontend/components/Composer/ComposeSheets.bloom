@@ -172,15 +172,15 @@ struct ComposeScheduleSheet: View {
 }
 
 /// "Alt text" (`AltTextSheet`): what the description is for, the image, the description (2000 at most, its count), Done.
-struct ComposeAltSheet: View {
-  let imageURL: String
-  let alt: String
-  let onSave: (String) -> Void
+public struct ComposeAltSheet: View {
+  public let imageURL: String
+  public let alt: String
+  public let onSave: (String) -> Void
 
   @State private var text: String = ""
   @State private var started: Bool = false
 
-  var body: some View {
+  public var body: some View {
     VStack(alignment: .leading, spacing: .md) {
       Text(
         String(
@@ -199,7 +199,6 @@ struct ComposeAltSheet: View {
         .rows(5)
         .autoResize(12)
         .autoFocus()
-      Button(Text(String.common(.done))).size(.large).onPress { onSave(text.trimmed()) }
     }
     .padding(.horizontal, .lg)
     .padding(.bottom, .xxl)
@@ -209,6 +208,12 @@ struct ComposeAltSheet: View {
         text = alt
       }
     }
-    .topToolbar(TopToolbar(String(localized: "compose.altText.heading", defaultValue: "Alt text")).titleAlign(.center))
+    .topToolbar(
+      TopToolbar(String(localized: "compose.altText.heading", defaultValue: "Alt text"))
+      .titleAlign(.center)
+      .toolbar {
+        Button(Text(String.common(.done))).onPress { onSave(text.trimmed()) }
+      },
+    )
   }
 }

@@ -1073,13 +1073,13 @@ struct ProfileSummary: View {
 
   var body: some View {
     // ProfileShell's `CoverHeader` (Bloom's): the banner band across the column (its picture, or the popover fill) and the
-    // summary rising 45 into it, the skeleton's same header, so nothing moves when the account lands.
+    // summary rising half the avatar's height into it, the skeleton's same header, so nothing moves when the account lands.
     CoverHeader(
       image: design?.profileHeaderImageDark == none ? profileImageURL(design?.profileHeaderImage, variant: "w1280") : none,
       cover: profileBannerCover(design, variant: "w1280"),
       height: PROFILE_BANNER_HEIGHT,
       overlap: PROFILE_AVATAR_OVERLAP,
-      // The avatar's gap cut out of the banner, round the live avatar's larger box while it is live.
+      // The avatar's gap cut out of the banner, the same size for every state.
       cutout: profileAvatarCutout(live: live.roomId(user.id) != none),
     ) {
       // The header and the summary, 6 apart (the TS header's `mb-1.5`).

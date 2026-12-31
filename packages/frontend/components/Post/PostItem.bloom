@@ -158,6 +158,7 @@ public func postQuoteAddress(_ id: String) -> String { "/compose/quote/\(percent
 
 public struct PostItem: View, Equatable {
   let post: HydratedPost
+  var commands: PostCommands? = none
   var thread: PostThread = PostThread()
   /// The clock the age is written against; none: now.
   var now: Date? = none
@@ -296,13 +297,13 @@ public struct PostItem: View, Equatable {
   /// A person opened from this post (its author, its reposter, its community, the parent's author): the profile is drawn in the colour
   /// the post knows them by from its first frame (`PersonLooks`), never in the app's until it is read.
   func openPerson(_ user: PostUser) {
-    PersonLooks.shared.note(handle: user.username, color: user.color)
+    if commands == none { PersonLooks.shared.note(handle: user.username, color: user.color) }
     onProfile(user)
   }
 
   /// The author opened from this post (its avatar or its name): the profile's anonymous visit credits the post (`noteProfileVisitOrigin`).
   func visitAuthor(_ row: ItemData) {
-    TrafficReports.shared.noteProfileVisitOrigin(row.user.id, postId: row.id)
+    if commands == none { TrafficReports.shared.noteProfileVisitOrigin(row.user.id, postId: row.id) }
     openPerson(row.user)
   }
 
@@ -321,7 +322,7 @@ public struct PostItem: View, Equatable {
           glyph: "repost",
           text: "\(String(localized: "post.repostedBy", defaultValue: "Reposted by")) \(postAuthorName(by))",
           onPress: { openPerson(by) },
-          preview: by.username,
+          preview: commands == none ? by.username : none,
         )
       }
       if let label = head.socialLabel {
@@ -342,7 +343,7 @@ public struct PostItem: View, Equatable {
             defaultValue: "in !{handle}",
           ),
           onPress: { openPerson(community) },
-          preview: community.username,
+          preview: commands == none ? community.username : none,
         )
       }
       if row.crosspost.count >= 2 {
@@ -353,7 +354,7 @@ public struct PostItem: View, Equatable {
           glyph: "reply",
           text: "\(String(localized: "post.replyingTo", defaultValue: "Replying to")) @\(parent.username ?? postUserName(parent))",
           onPress: { openPerson(parent) },
-          preview: parent.username,
+          preview: commands == none ? parent.username : none,
         )
       } else if row.replyUnknown {
         PostContextLine(
@@ -383,15 +384,24 @@ public struct PostItem: View, Equatable {
       byline: row.byline,
       bylineWriter: row.bylineWriter,
       onAuthor: { u in openPerson(u) },
-      preview: row.author.handle,
+      preview: commands == none ? row.author.handle : none,
     )
   }
 
   /// The ⋯ (PostHeader's `menu`): the post's own menu.
   func menu() -> View {
-    Deferred {
-      PostMenuButton(post: acting(), feedDescriptor: feedDescriptor, onArticle: { id in openArticle(id) }, onLink: onLink)
-    } placeholder: { PostMenuTrigger() }
+    if let commands {
+      PostCommandMenu(
+        label: String(localized: "postActions.title", defaultValue: "Post options"),
+        commands: commands.options,
+        secondary: commands.moderation,
+        trigger: PostMenuTrigger(),
+      )
+    } else {
+      Deferred {
+        PostMenuButton(post: acting(), feedDescriptor: feedDescriptor, onArticle: { id in openArticle(id) }, onLink: onLink)
+      } placeholder: { PostMenuTrigger() }
+    }
   }
 
   /// The body as PostHeader's children: the title, the text and the correction notice in one block, no gap between them,
@@ -410,7 +420,7 @@ public struct PostItem: View, Equatable {
               highlights.onTime?(Double(r.href) ?? 0)
             } else {
               // A web link in the text is counted (anonymously, with the device's consent) without delaying the open.
-              if r.kind == "url" { TrafficReports.shared.reportLinkClick(row.id) }
+              if commands == none && r.kind == "url" { TrafficReports.shared.reportLinkClick(row.id) }
               onLink(r.href)
             }
           },
@@ -450,7 +460,7 @@ public struct PostItem: View, Equatable {
           face: row.author.face,
           cluster: head.cluster,
           collaborative: row.byline.count > 1,
-          preview: row.author.handle,
+          preview: commands == none ? row.author.handle : none,
           onPress: { pressAvatar(row) },
         ),
         continues: continues,
@@ -564,6 +574,7 @@ public struct PostItem: View, Equatable {
                 renderNestedPost: { quote in
                   PostItem(
                     post: itemPostOf(quote),
+                    commands: commands,
                     nested: true,
                     now: now,
                     onOpen: onOpen,
@@ -594,21 +605,27 @@ public struct PostItem: View, Equatable {
             if let note = subject.communityNote ?? post.communityNote {
               if note.status == .shown {
                 PostNoteCard(note: note, onSource: onLink, onAbout: { if let about = noteAbout.open { about(note) } else { onNoteAbout() } })
-                    .padding(.trailing, .md)
                 .alignSelf(.stretch)
               }
             }
             PostActionRow(
               shown: postEngagementShown(subject),
+              commands: commands,
               canReply: postAcceptsReplies(subject.metadata),
-              onLike: { postToggleLike(subject, source: feedDescriptor) },
-              onReply: { if postRequireSession() { if let reply = onReply { reply() } else { push(href: postReplyAddress(subject.id)) } } },
+              onLike: { if let commands { commands.like() } else { postToggleLike(subject, source: feedDescriptor) } },
+              onReply: {
+                if commands != none {
+                  if let reply = onReply { reply() }
+                } else if postRequireSession() {
+                  if let reply = onReply { reply() } else { push(href: postReplyAddress(subject.id)) }
+                }
+              },
               onRepost: { postOpenRepostMenu(subject, source: feedDescriptor) },
               onSend: { postSend(subject) { if let url = URL(string: postAlloShareLink(subject.id)) { openURL(url) } } },
               onShare: { postShare(subject) },
-              onSave: { postToggleSave(subject, source: feedDescriptor) },
-              boost: postBoost(subject),
-              canTranslate: language.canTranslate,
+              onSave: { if let commands { commands.save() } else { postToggleSave(subject, source: feedDescriptor) } },
+              boost: commands == none ? postBoost(subject) : none,
+              canTranslate: commands == none && language.canTranslate,
               isTranslated: language.isTranslated,
               translating: language.translating,
               // Translating is the session's (`POST /posts/:id/translate`): a signed-out reader is asked to sign in first.
@@ -620,7 +637,7 @@ public struct PostItem: View, Equatable {
               },
               onTranslateHold: { languagesOpen = true },
               // The owner's focal post: its Insights (`onInsightsPress`), the host's own or the app's sheet.
-              onInsights: detail && subject.viewerState.isOwner ? (onInsights ?? { PostMenuState.shared.openInsights(subject) }) : none,
+              onInsights: commands == none && detail && subject.viewerState.isOwner ? (onInsights ?? { PostMenuState.shared.openInsights(subject) }) : none,
             )
             .sheet(
               languagesOpen,
@@ -643,9 +660,11 @@ public struct PostItem: View, Equatable {
               },
               { onDismiss: { languagesOpen = false } },
             )
-            .padding(.trailing, .md)
             .alignSelf(.stretch)
           }
+          // Give the column its inset before the action bar extends its
+          // targets. Otherwise focusing a photo can scroll the whole pane sideways.
+          .padding(.trailing, .md)
           .padding(.top, before || media ? POST_VPAD : top)
           .padding(.bottom, bottom)
           .frame(width: .full),
@@ -682,7 +701,7 @@ public struct PostItem: View, Equatable {
         record: detail,
       )
     // The reader's own post names them as their account is now.
-    let me = MentionSession.shared.profile
+    let me = commands == none ? MentionSession.shared.profile : none
     read.author = itemOwnAuthor(read.author, ownId: me?.id, name: me?.displayName, handle: me?.username, avatar: me?.avatar)
     let row = read
     // The reader's translation, in place of the drawn post's own body.
@@ -742,7 +761,7 @@ public struct PostItem: View, Equatable {
           // warning and the body, `HEADER_CONTENT_GAP` apart.
           VStack(alignment: .leading, spacing: .xs) {
             HStack(alignment: .center, spacing: .sm) {
-              ProfileHoverCard(username: row.author.handle) {
+              ProfileHoverCard(username: commands == none ? row.author.handle : none) {
                 Avatar(row.author.face.source ?? "", { name: row.author.face.name }).size(.xs)
               }
               nameLine(row, head, compact: true).grow()
@@ -823,7 +842,9 @@ public struct PostItem: View, Equatable {
   /// state and the counts (the closures are the caller's and never compared).
   static func == (a: Self, b: Self) -> Bool {
     a.post.id == b.post.id &&
+      a.commands?.presentation == b.commands?.presentation &&
       a.post.metadata.updatedAt == b.post.metadata.updatedAt &&
+      a.post.content.media?.count == b.post.content.media?.count &&
       linkRevision(a.post) == linkRevision(b.post) &&
       a.post.viewerState.isLiked == b.post.viewerState.isLiked &&
       a.post.viewerState.isReposted == b.post.viewerState.isReposted &&

@@ -19,6 +19,7 @@ struct PostActionRow: View, Equatable {
   /// The counts and the reader's state the bar draws, of the post its writes act on (`postEngagementShown`: a repost's original,
   /// on Post detail too, where the row draws the repost itself): what a press changes is what the bar shows.
   let shown: PostEngagementShown
+  var commands: PostCommands? = none
   /// That post takes replies (`postAcceptsReplies`).
   var canReply: Bool = true
   /// A count can open the thread for reading, independently of permission to write.
@@ -61,19 +62,24 @@ struct PostActionRow: View, Equatable {
         Action(.reply, String(localized: "videos.replies", defaultValue: "Replies"))
         .count(replies)
         .onPress { onReply() }
-      } else if canReply && EthosStanding.shared.canPost {
+      } else if canReply && (commands != none || EthosStanding.shared.canPost) {
         Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
         .count(replies)
         .onPress { onReply() }
       }
-      Action(.repost, String(localized: "post.repostOptions", defaultValue: "Repost options"))
-      .count(reposts)
-      .active(reposted)
-      .tint(.success)
-      .onPress { onRepost() }
-      Action(.sendPlane, String(localized: "videos.sendInAllo", defaultValue: "Send in Allo"))
-      .onPress { onSend() }
-      Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { onShare() }
+      let repostLabel = String(localized: "post.repostOptions", defaultValue: "Repost options")
+      let sendLabel = String(localized: "videos.sendInAllo", defaultValue: "Send in Allo")
+      let shareLabel = String(localized: "videos.share", defaultValue: "Share")
+      let repost = Action(.repost, repostLabel).count(reposts).active(reposted).tint(.success)
+      if let commands {
+        PostCommandMenu(label: repostLabel, commands: commands.repost, trigger: repost)
+        // A hosted feed supplies one sharing menu, including its chat targets.
+        PostCommandMenu(label: shareLabel, commands: commands.share, trigger: Action(.share, shareLabel))
+      } else {
+        repost.onPress { onRepost() }
+        Action(.sendPlane, sendLabel).onPress { onSend() }
+        Action(.share, shareLabel).onPress { onShare() }
+      }
     }
     .trailing {
       Action(.bookmark, String(localized: "postActions.save", defaultValue: "Save"))
@@ -100,10 +106,10 @@ struct PostActionRow: View, Equatable {
     // EngagementBar spans the column (it is stretched, its own -6 margins outside it): the save
     // and translate sit at its end.
     .alignSelf(.stretch)
-    .onVisible { visible in onScreen = visible }
+    .onVisible { visible in onScreen = commands == none && visible }
     // The post's room while the bar is on screen (its counters' events), left when it goes or the row draws another post.
     .task(id: onScreen ? shown.id : "") {
-      if !onScreen { return }
+      if !onScreen || commands != none { return }
       let stop = live.watchPost(shown.id)
       defer { stop() }
       await Task.cancellation
@@ -112,6 +118,7 @@ struct PostActionRow: View, Equatable {
 
   static func == (a: Self, b: Self) -> Bool {
     a.shown == b.shown &&
+      a.commands?.presentation == b.commands?.presentation &&
       a.canReply == b.canReply &&
       a.browsesReplies == b.browsesReplies &&
       a.canTranslate == b.canTranslate &&

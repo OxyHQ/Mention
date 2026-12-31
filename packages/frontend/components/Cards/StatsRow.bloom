@@ -12,7 +12,7 @@ public struct StatItem: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: "2xs") {
-      Text(label).font("14").leading("18px").foregroundStyle(.muted)
+      Text(label).font(.sm).leading("18px").foregroundStyle(.muted)
       if pressable && hovered {
         Text(figure)
         .font(.lg)
