@@ -5,7 +5,7 @@
     "": {
       "name": "@mention/frontend-toolchain",
       "dependencies": {
-        "@oxy.so/bloom-language-compiler": "2.11.0",
+        "@oxy.so/bloom-language-compiler": "2.12.0",
       },
     },
   },
@@ -18,19 +18,19 @@
 
     "@napi-rs/wasm-runtime": ["@napi-rs/wasm-runtime@1.2.7", "", { "dependencies": { "@tybys/wasm-util": "^0.10.3" }, "peerDependencies": { "@emnapi/core": "^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3", "@emnapi/runtime": "^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3" } }, "sha512-zJccwplOAbgfZju95IUHazLnx9RAPtPN2YGJXI6UbrgeaR9QfPjGrQL6ERkSAtnVCA4Q+83ApGyaX5zdpCaKkQ=="],
 
-    "@oxy.so/bloom-language-compiler": ["@oxy.so/bloom-language-compiler@2.11.0", "", { "optionalDependencies": { "@oxy.so/bloom-language-compiler-darwin-arm64": "2.11.0", "@oxy.so/bloom-language-compiler-darwin-x64": "2.11.0", "@oxy.so/bloom-language-compiler-linux-arm64-gnu": "2.11.0", "@oxy.so/bloom-language-compiler-linux-x64-gnu": "2.11.0", "@oxy.so/bloom-language-compiler-wasm32-wasi": "2.11.0", "@oxy.so/bloom-language-compiler-win32-x64-msvc": "2.11.0" }, "bin": { "bloom": "js/bloomc.js", "bloomc": "js/bloomc.js", "bloom-lang-dts": "js/dts.js", "bloom-lang-check": "js/check.js" } }, "sha512-ltR+nEd5oCIR/+mVBor6Ijk6pvhLzmSHs0qvZcVhzNY3llYTGu5anURJb9lo3mnY7/XpOiH2ZRcaK6Mo2xahVA=="],
+    "@oxy.so/bloom-language-compiler": ["@oxy.so/bloom-language-compiler@2.12.0", "", { "optionalDependencies": { "@oxy.so/bloom-language-compiler-darwin-arm64": "2.12.0", "@oxy.so/bloom-language-compiler-darwin-x64": "2.12.0", "@oxy.so/bloom-language-compiler-linux-arm64-gnu": "2.12.0", "@oxy.so/bloom-language-compiler-linux-x64-gnu": "2.12.0", "@oxy.so/bloom-language-compiler-wasm32-wasi": "2.12.0", "@oxy.so/bloom-language-compiler-win32-x64-msvc": "2.12.0" }, "bin": { "bloom": "js/bloomc.js", "bloomc": "js/bloomc.js", "bloom-lang-dts": "js/dts.js", "bloom-lang-check": "js/check.js" } }, "sha512-jPyPX1+PO3biHGGyq3MmLDT8fukl7GItytQiObarOVnUhKUaTmikEYRTec7+5KirpUThIqmZoX4237vKF3ZEhg=="],
 
-    "@oxy.so/bloom-language-compiler-darwin-arm64": ["@oxy.so/bloom-language-compiler-darwin-arm64@2.11.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-gE8HQ+LUk3BjqcXyiub2P5KXHWp7VWvdhPrvu3RCSroUsDuuot7QrVq4xQJzLL1KXi9cpBUCNzcj3uJTRrQp1g=="],
+    "@oxy.so/bloom-language-compiler-darwin-arm64": ["@oxy.so/bloom-language-compiler-darwin-arm64@2.12.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-mhZJfxc4cmgGUz71WYvQQqakbZs6cAf1psgt4qb0mLJO6OnzSSN1haQbiszaetzStQNU6UZb4x5wq0FvtQC8vQ=="],
 
-    "@oxy.so/bloom-language-compiler-darwin-x64": ["@oxy.so/bloom-language-compiler-darwin-x64@2.11.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-Htnr30Sai84tSKagrhHc8FsjYv1ECmVpLBEQ7hdASthXXPg+fcz652IILMotzeXq/9ARW3EgymhRw2z+Z9r+Aw=="],
+    "@oxy.so/bloom-language-compiler-darwin-x64": ["@oxy.so/bloom-language-compiler-darwin-x64@2.12.0", "", { "os": "darwin", "cpu": "x64" }, "sha512-Wnu+xxhMF9duKT/z4gt/zshfbCeLzAymdBndO9j9CkUXJ+8Tnkj5T94guT3BAPYMwawlfK05Pl0kBnlf1J0BYQ=="],
 
-    "@oxy.so/bloom-language-compiler-linux-arm64-gnu": ["@oxy.so/bloom-language-compiler-linux-arm64-gnu@2.11.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-2jIau+l89P0811qM3gw21xUzRllxNgi24iMjn1JQVTc7x4bidO9KQmeGFw6PQgt6C1ApL9W86WPWxXD5HjtMqQ=="],
+    "@oxy.so/bloom-language-compiler-linux-arm64-gnu": ["@oxy.so/bloom-language-compiler-linux-arm64-gnu@2.12.0", "", { "os": "linux", "cpu": "arm64", "libc": "glibc" }, "sha512-Yp8kyyDahDHDCEHywVWZYldBYHSY4FbY+hJjXvYh0h24aBObkOdrKb4l9mLEdwhtiX1v9wjNoXRI8aKWQrBmMg=="],
 
-    "@oxy.so/bloom-language-compiler-linux-x64-gnu": ["@oxy.so/bloom-language-compiler-linux-x64-gnu@2.11.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-KSxMP6kR4BurrrTQPVX78laOrsEgJBbbO6LZ2lFmdY5qv5I6oEVwS45q9AhPpOd4mLN7601sBdZjS+1YrAEedQ=="],
+    "@oxy.so/bloom-language-compiler-linux-x64-gnu": ["@oxy.so/bloom-language-compiler-linux-x64-gnu@2.12.0", "", { "os": "linux", "cpu": "x64", "libc": "glibc" }, "sha512-5dbZIn039RmWcN676HIwmpxS6zQdZ6pbOju3yH7Wzl/qS2e5kCm24v0Xgo3r9OpZaBAPjk2k9G/s4uDp8GD16Q=="],
 
-    "@oxy.so/bloom-language-compiler-wasm32-wasi": ["@oxy.so/bloom-language-compiler-wasm32-wasi@2.11.0", "", { "dependencies": { "@emnapi/core": "2.0.0-beta.3", "@emnapi/runtime": "2.0.0-beta.3", "@napi-rs/wasm-runtime": "~1.2.7" }, "cpu": "none" }, "sha512-ocdO1BRZrH9/S8NXleu6kfxCukF+uWIXoVxSFG1tqgYK6+e2bVij1n0r1ZqITR3Qg7d2EDQz+Vnh5ZvYEURuqw=="],
+    "@oxy.so/bloom-language-compiler-wasm32-wasi": ["@oxy.so/bloom-language-compiler-wasm32-wasi@2.12.0", "", { "dependencies": { "@emnapi/core": "2.0.0-beta.3", "@emnapi/runtime": "2.0.0-beta.3", "@napi-rs/wasm-runtime": "~1.2.7" }, "cpu": "none" }, "sha512-wJSFZM9W56iyNncHS5Z97CY79n1w6tLr5s79Erasavc+/0meLO4Mb9YmEt2tW/tjPUWKIakb5tL9hsr4ZrrZHg=="],
 
-    "@oxy.so/bloom-language-compiler-win32-x64-msvc": ["@oxy.so/bloom-language-compiler-win32-x64-msvc@2.11.0", "", { "os": "win32", "cpu": "x64" }, "sha512-3ocSwCZPGyGM5VTwgaGDjV41vp7fztHodMjYwvl5jFsMSb1hZGcpJ7oEbEfXVJfB6Bh+y5oruG5oNjMZ3cW1Gw=="],
+    "@oxy.so/bloom-language-compiler-win32-x64-msvc": ["@oxy.so/bloom-language-compiler-win32-x64-msvc@2.12.0", "", { "os": "win32", "cpu": "x64" }, "sha512-UhrM/25XLTYexizPe9XrttvA6GV5DA3D6EA/s8ggaFZMvJGlBOUsC2M7NqpG9dIhCm591BR2LsZAWyzL0Wx8xg=="],
 
     "@tybys/wasm-util": ["@tybys/wasm-util@0.10.5", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-dOGOPxlaNV+G046mZzN+9C0dAcQZeSKcXiVaM0TYy/LM4ttTmgSBDxYfovcYI8Em3+eAbiAYpvWLOv8+ZVRJKA=="],
 
