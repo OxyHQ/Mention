@@ -41,6 +41,15 @@ public func viewerNeedsWelcome(_ document: [String: JSONValue]) -> Bool {
   return jsonIsAbsentOrNull(value)
 }
 
+/// `document` with the welcome recorded as done now, unless it already says so: what this session holds while the write to the server is
+/// still on its way.
+public func viewerWelcomeMarked(_ document: [String: JSONValue], now: String) -> [String: JSONValue] {
+  var next = document
+  if let held = next["welcomeCompletedAt"], !jsonIsAbsentOrNull(held) { return next }
+  next["welcomeCompletedAt"] = String.encode(now)
+  return next
+}
+
 /// The document an answer carries: the API's `{ data }` envelope or the document itself; none when it holds no object.
 public func viewerSettingsDocument(_ body: JSONValue) -> [String: JSONValue]? {
   if let data = body.object?["data"]?.object { return data }
@@ -197,9 +206,16 @@ public final class ViewerSettings {
     MentionSession.shared.signedIn && loaded && viewerNeedsWelcome(document)
   }
 
+  /// This session treats the welcome as done at once, before the write is answered. The gate runs at the next screen, and a flow left while
+  /// the write was still on its way was sent back to the welcome, at its first step: the first "Not now" seemed to do nothing.
+  public func markWelcomeCompleted() {
+    document = viewerWelcomeMarked(document, now: Date.now.iso8601)
+  }
+
   /// Records that the viewer finished or skipped `/welcome` (`useCompleteWelcome`). A failed write does not trap the person in the
   /// flow either: this session treats it as done, and the server asks again the next time it is read.
   public func completeWelcome() async {
+    markWelcomeCompleted()
     let session = MentionSession.shared
     let request = viewerWelcomeRequest()
     var completedAt: JSONValue? = none

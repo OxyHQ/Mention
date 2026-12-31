@@ -142,10 +142,27 @@ public func profileUserShown(_ held: ProfileUser?, record: JSONValue?, appProfil
   // while the app profile is loading. A resolved empty photo is a removal.
   if let app = appProfile, app.userId == base.id {
     shown.avatar = app.avatar
+    profileAppOverrides(&shown, app)
   } else if !profileIsOlder(base.updatedAt, than: own.updatedAt) {
     shown.avatar = base.avatar
   }
   return shown
+}
+
+/// What Mention shows of the reader instead of the Oxy account's name, bio and links, laid over `shown` while the reader holds an override
+/// here (`OxyAppProfile.version` above 0). The public read already carries them, but the account laid over it just before (`PROFILE_OWN_FIELDS`)
+/// is Oxy's own record, so the reader saw their own links, bio and name as the Oxy account has them and not as everyone else sees them: a link
+/// saved in Edit profile's "On Mention" section was on the public page and missing from their own.
+func profileAppOverrides(_ shown: inout ProfileUser, _ app: OxyAppProfile) {
+  if app.version <= 0 { return }
+  if let name = app.displayName {
+    var named = shown.name ?? ProfileName()
+    named.displayName = name
+    shown.name = named
+  }
+  shown.bio = app.bio
+  shown.links = app.links.map { $0.url }
+  shown.linksMetadata = app.links.map { link in ProfileLinkMetadata(url: link.url, title: link.title.isEmpty ? none : link.title) }
 }
 
 /// The reader's own design as shown: the design read (`held`) with the settings document laid over the fields it keeps (the banners,

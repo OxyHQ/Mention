@@ -352,7 +352,7 @@ struct SignedOutSidebarAccount: View {
           .tint(.accent)
           .size(.compact)
           .label(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
-          .onPress { onSignIn() }
+          .onPress { MentionSession.shared.signUp() }
         Button(Icon(.loginBox))
           .shape(.circle)
           .style(.plain)
@@ -367,7 +367,7 @@ struct SignedOutSidebarAccount: View {
         Button(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
           .tint(.accent)
           .frame(width: .full)
-          .onPress { onSignIn() }
+          .onPress { MentionSession.shared.signUp() }
         Button(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
           .style(.plain)
           .tint(.neutral)

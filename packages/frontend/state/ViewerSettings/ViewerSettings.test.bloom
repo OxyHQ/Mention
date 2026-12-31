@@ -64,3 +64,14 @@ test("the gate sends an unfinished account to the welcome, with where it was goi
   #expect(routePath("/") == "/")
   #expect(welcomeGatePath("/explore", needsWelcome: false) == none)
 }
+
+test("a welcome left is done for this session before the server answers, and the gate does not send it back") {
+  let held = viewerSettingsDocument(try JSON.parse("{\"welcomeCompletedAt\":null}")) ?? [:]
+  #expect(viewerNeedsWelcome(held))
+  let marked = viewerWelcomeMarked(held, now: "2026-12-31T10:00:00Z")
+  #expect(!viewerNeedsWelcome(marked))
+  #expect(welcomeGatePath("/", needsWelcome: viewerNeedsWelcome(marked)) == none)
+  // What the server already recorded is kept, never replaced by this session's clock.
+  let recorded = viewerSettingsDocument(try JSON.parse("{\"welcomeCompletedAt\":\"2026-12-01T00:00:00Z\"}")) ?? [:]
+  #expect(viewerWelcomeMarked(recorded, now: "2026-12-31T10:00:00Z")["welcomeCompletedAt"]?.string == "2026-12-01T00:00:00Z")
+}

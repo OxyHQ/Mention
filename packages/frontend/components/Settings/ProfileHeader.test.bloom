@@ -15,3 +15,8 @@ test("profile header: the light and dark banners are two fields of the settings 
   #expect(profileHeaderField("light") == "profileHeaderImage")
   #expect(profileHeaderField("dark") == "profileHeaderImageDark")
 }
+
+test("profile header: the preview asks Oxy for a rendition it has (w1280, as the profile does), none while no banner is set") {
+  #expect(profileHeaderPreviewURL("abc") == "https://cloud.oxy.so/abc?variant=w1280")
+  #expect(profileHeaderPreviewURL("") == none)
+}

@@ -101,7 +101,7 @@ public struct SignedOutListEnd: View {
         Button(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
         .tint(.accent)
         .size(.compact)
-        .onPress { MentionSession.shared.signIn() }
+        .onPress { MentionSession.shared.signUp() }
       }
     }
   }
