@@ -312,3 +312,18 @@ test("a layout an operator chooses for a channel is drawn on the channel's page 
   #expect(back == none)
   #expect(unknown)
 }
+
+test("the reader's own profile shows what Mention shows of them: its own links, bio and name over the Oxy account's, and the account's where Mention holds no override") {
+  let stamp = "2026-12-12T10:00:00.000Z"
+  let read = storeProfile("me", "nate", bio: "on mention", updatedAt: stamp)
+  let account = storeAccount(bio: "on oxy", updatedAt: stamp)
+  let app = readAppProfile(try! JSON.parse("{\"userId\":\"me\",\"version\":1,\"profile\":{\"displayName\":\"Nate on Mention\",\"avatar\":\"new-avatar\",\"bio\":\"on mention\",\"links\":[{\"url\":\"https://a.example\",\"title\":\"A\"},{\"url\":\"https://b.example\",\"title\":\"\"}]}}"))
+  let shown = profileUserShown(read, record: account, appProfile: app)
+  #expect(shown?.bio == "on mention")
+  #expect(shown?.name?.displayName == "Nate on Mention")
+  #expect(shown?.links == ["https://a.example", "https://b.example"])
+  #expect(shown?.linksMetadata?.map { $0.title } == ["A", none])
+  // No override (version 0): the Oxy account's own record, fresh from its editor, as before.
+  let plain = readAppProfile(try! JSON.parse("{\"userId\":\"me\",\"version\":0,\"profile\":{\"bio\":\"on mention\",\"links\":[]}}"))
+  #expect(profileUserShown(read, record: account, appProfile: plain)?.bio == "on oxy")
+}

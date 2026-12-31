@@ -115,8 +115,14 @@ public func profileHeaderField(_ theme: String) -> String {
   theme == "dark" ? "profileHeaderImageDark" : "profileHeaderImage"
 }
 
+/// The row's banner preview: Oxy's `w1280` rendition of the picked file, the one the profile draws (Oxy has no `banner` rendition: asking for
+/// it answered 404 and the preview was a broken image); none while no banner is set.
+public func profileHeaderPreviewURL(_ ref: String) -> String? {
+  oxyImageURL(ref, variant: "w1280")
+}
+
 /// The profile header (`BannerSection.bloom`), drawn as Settings draws a picture it sets: a "Profile header" section whose row says the
-/// recommended size and wears the banner at its end (Bloom's `SettingsImagePreview`, Oxy's `banner` rendition), as the profile photo's
+/// recommended size and wears the banner at its end (Bloom's `SettingsImagePreview`, Oxy's `w1280` rendition, the one the profile draws), as the profile photo's
 /// row wears the avatar. With no banner the row is "Upload header image"; with one it is Edit, and a Remove row follows it (its
 /// danger button, as Account's Sign out). The Upload or Edit row opens Oxy's file picker in a sheet (`FileManagementScreen`, `selectMode`, `defaultVisibility: "public"`).
 /// A Color mode row (Light, Dark) chooses which of the account's two banners the rows below set: the light one (`profileHeaderImage`, the one
@@ -188,7 +194,7 @@ struct ProfileHeaderSection: View {
         GroupedSectionItem(image.isEmpty ? upload : String.common(.edit))
         .wrapControl()
         .description(hint)
-        .trailing(SettingsImagePreview(image: oxyImageURL(shown, variant: "banner"), aspectRatio: 3.0))
+        .trailing(SettingsImagePreview(image: profileHeaderPreviewURL(shown), aspectRatio: 3.0))
         .chevron(false)
         .disabled(saving)
         .onPress { openPicker() }

@@ -125,6 +125,15 @@ public func welcomeComplete(preview: Bool, customize: Bool) async {
   await ViewerSettings.shared.completeWelcome()
 }
 
+/// The flow is done as far as this session is concerned, at once and without waiting for the server (`welcomeComplete` writes it): what
+/// leaving the flow paints before the next screen's gate looks at the account.
+@MainActor
+public func welcomeCompletedHere(preview: Bool, customize: Bool) {
+  if !shouldCompleteWelcome(preview: preview, customize: customize) { return }
+  if !MentionSession.shared.signedIn { return }
+  ViewerSettings.shared.markWelcomeCompleted()
+}
+
 /// New chips extend the grid. Keep selections even when older suggestions rotate out.
 public func welcomeProfileChoices(_ current: [RecommendedProfile], _ fresh: [RecommendedProfile], chosen: [String], me: String?) -> [RecommendedProfile] {
   var shown = current

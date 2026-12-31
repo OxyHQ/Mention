@@ -131,6 +131,8 @@ public struct WelcomeScreen: View {
   func finish() {
     let dry = preview
     let editing = customize
+    // Painted before the screen is left: the gate that runs at the next screen sends back an account it still sees as unfinished.
+    welcomeCompletedHere(preview: dry, customize: editing)
     Task { await welcomeComplete(preview: dry, customize: editing) }
   }
 

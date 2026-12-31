@@ -275,6 +275,11 @@ public struct MentionRoot: View {
     .task(id: "\(session.resolving)|\(session.signedIn)") {
       if !session.resolving { Browser.rememberSignedIn(session.signedIn) }
     }
+    // The account left the device by any way (Sign out, or Delete Account in Oxy's center, which signs out once the account is gone): Settings,
+    // whose pages are the account's, closes, and what is in front is a signed-out page, never the account's own settings.
+    .onChange(of: session.signedIn) { was, now in
+      if was && !now { mentionSettings.close() }
+    }
     // Another account in front leaves the other reader's live room (`resetViewerState`).
     .onChange(of: session.accountId ?? "") { _, now in LiveRoomSession.shared.viewerChanged(now) }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.
