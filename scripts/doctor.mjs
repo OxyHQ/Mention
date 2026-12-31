@@ -17,7 +17,6 @@ const failures = [];
 // equality-gated below, so taking a new release still starts with this catalog.
 const catalog = (!Array.isArray(rootManifest.workspaces) && rootManifest.workspaces?.catalog) || {};
 const CATALOG_REFERENCE = 'catalog:';
-const expectedBloomVersion = String(catalog['@oxy.so/bloom'] ?? '').replace(/^\^/, '');
 
 if (!expectedBunVersion) {
   failures.push('package.json must declare packageManager as bun@<version>.');
@@ -88,15 +87,6 @@ if (Object.keys(rootManifest.dependencies || {}).length > 0) {
   );
 }
 
-// Bloom's npm package is a peer of the first-party SDKs the backend uses; the
-// root override pins it to the catalog.
-const installedBloom = await readJson('node_modules/@oxy.so/bloom/package.json');
-if (installedBloom.version !== expectedBloomVersion) {
-  failures.push(
-    `Bloom must be installed at the catalogued ${expectedBloomVersion} (found ${String(installedBloom.version)}).`,
-  );
-}
-
 // A catalogued package that a manifest re-pins to a literal range silently
 // escapes the catalog: the version still resolves, so nothing else here notices,
 // and the workspace is back to carrying the same number in several places. Every
@@ -104,12 +94,12 @@ if (installedBloom.version !== expectedBloomVersion) {
 // overrides alike — must therefore be the reference itself.
 //
 // Bun 1.3.14 does not apply a `catalog:` override to incompatible auto-installed
-// peers. Alia/Syra would therefore receive Services 28 (and Core 20) beside the
-// app's Services 30 / Core 23 even though both packages are overridden. These two literal
-// overrides are the narrow workaround; equality with the catalog keeps the
+// peers. A first-party SDK whose Core range trails would therefore receive an
+// older Core beside the app's even though Core is overridden. This literal
+// override is the narrow workaround; equality with the catalog keeps the
 // catalog authoritative, and validate-lockfile additionally proves one resolved
 // runtime copy.
-const literalCatalogPeerOverridePins = new Set(['@oxy.so/core', '@oxy.so/services']);
+const literalCatalogPeerOverridePins = new Set(['@oxy.so/core']);
 const workspaceManifestPaths = ['package.json'];
 for (const entry of await readdir(resolve(repositoryRoot, 'packages'), { withFileTypes: true })) {
   if (!entry.isDirectory()) continue;
@@ -172,7 +162,7 @@ if (failures.length > 0) {
 
 console.log(
   `Mention workspace is reproducible: Bun ${Bun.version}, Node ${actualNodeVersion}, ` +
-    `Bloom ${installedBloom.version}, workspace dependencies and TypeScript references are aligned.`,
+    'workspace dependencies and TypeScript references are aligned.',
 );
 
 async function readJson(relativePath) {
