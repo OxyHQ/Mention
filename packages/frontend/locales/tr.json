@@ -1881,7 +1881,8 @@
     "legal": {
       "terms": "Hizmet Koşulları",
       "privacy": "Gizlilik Politikası",
-      "healthPrivacy": "Tüketici Sağlığı Verileri Gizliliği"
+      "healthPrivacy": "Tüketici Sağlığı Verileri Gizliliği",
+      "trademark": "Mention ve Oxy, Oxy Platforms, Inc. şirketinin ticari markalarıdır."
     },
     "tryAgain": "Tekrar dene",
     "loadMore": "Daha fazla yükle",
@@ -1920,7 +1921,8 @@
     "invalidDate": "Geçersiz tarih",
     "openOnWeb": "mention.org’da aç",
     "comingToApp": "Bu ekran yakında uygulamaya gelecek.",
-    "undo": "Geri al"
+    "undo": "Geri al",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {

@@ -1906,7 +1906,8 @@
     "legal": {
       "terms": "Condicions del servei",
       "privacy": "Política de privadesa",
-      "healthPrivacy": "Privacitat de dades de salut del consumidor"
+      "healthPrivacy": "Privacitat de dades de salut del consumidor",
+      "trademark": "Mention i Oxy són marques comercials d’Oxy Platforms, Inc."
     },
     "tryAgain": "Torna-ho a provar",
     "loadMore": "Carrega'n més",
@@ -1945,7 +1946,8 @@
     "invalidDate": "Data no vàlida",
     "openOnWeb": "Obre a mention.org",
     "comingToApp": "Aquesta pantalla arribarà aviat a l’app.",
-    "undo": "Desfés"
+    "undo": "Desfés",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {

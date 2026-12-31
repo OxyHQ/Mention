@@ -1881,7 +1881,8 @@
     "legal": {
       "terms": "Nutzungsbedingungen",
       "privacy": "Datenschutzerklärung",
-      "healthPrivacy": "Datenschutz für Verbrauchergesundheitsdaten"
+      "healthPrivacy": "Datenschutz für Verbrauchergesundheitsdaten",
+      "trademark": "Mention und Oxy sind Marken von Oxy Platforms, Inc."
     },
     "tryAgain": "Erneut versuchen",
     "loadMore": "Mehr laden",
@@ -1920,7 +1921,8 @@
     "invalidDate": "Ungültiges Datum",
     "openOnWeb": "Auf mention.org öffnen",
     "comingToApp": "Dieser Bildschirm kommt bald in die App.",
-    "undo": "Rückgängig"
+    "undo": "Rückgängig",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {

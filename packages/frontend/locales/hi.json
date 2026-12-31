@@ -1881,7 +1881,8 @@
     "legal": {
       "terms": "सेवा की शर्तें",
       "privacy": "गोपनीयता नीति",
-      "healthPrivacy": "उपभोक्ता स्वास्थ्य डेटा निजता"
+      "healthPrivacy": "उपभोक्ता स्वास्थ्य डेटा निजता",
+      "trademark": "Mention और Oxy, Oxy Platforms, Inc. के ट्रेडमार्क हैं।"
     },
     "tryAgain": "फिर कोशिश करें",
     "loadMore": "और लोड करें",
@@ -1920,7 +1921,8 @@
     "invalidDate": "अमान्य तारीख",
     "openOnWeb": "mention.org पर खोलें",
     "comingToApp": "यह स्क्रीन जल्द ही ऐप में आ रही है।",
-    "undo": "पूर्ववत करें"
+    "undo": "पूर्ववत करें",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {

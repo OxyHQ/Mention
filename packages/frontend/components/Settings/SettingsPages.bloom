@@ -568,7 +568,7 @@ public struct AboutSettingsPage: View {
         .background("primary/10")
         .corner(.lg)
         .padding(.bottom, .sm)
-        Text("Mention").font(.xl).leading("28px").weight(.bold)
+        Text(String(localized: "common.brandName", defaultValue: "Mention™")).font(.xl).leading("28px").weight(.bold)
         Text(
           String(
             localized: "settings.aboutMention.version",
@@ -597,6 +597,7 @@ public struct AboutSettingsPage: View {
           .onPress { open(mentionHealthPrivacyURL) }
         }
       }
+      .description(String(localized: "common.legal.trademark", defaultValue: "Mention and Oxy are trademarks of Oxy Platforms, Inc."))
       SettingsSection(String(localized: "settings.aboutMention.systemInfo", defaultValue: "System information")) {
         GroupedSection {
           GroupedSectionItem(String(localized: "settings.aboutMention.build", defaultValue: "Build"))

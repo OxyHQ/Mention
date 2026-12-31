@@ -1881,7 +1881,8 @@
     "legal": {
       "terms": "Ketentuan Layanan",
       "privacy": "Kebijakan Privasi",
-      "healthPrivacy": "Privasi Data Kesehatan Konsumen"
+      "healthPrivacy": "Privasi Data Kesehatan Konsumen",
+      "trademark": "Mention dan Oxy adalah merek dagang Oxy Platforms, Inc."
     },
     "tryAgain": "Coba lagi",
     "loadMore": "Muat lebih banyak",
@@ -1920,7 +1921,8 @@
     "invalidDate": "Tanggal tidak valid",
     "openOnWeb": "Buka di mention.org",
     "comingToApp": "Layar ini akan segera hadir di aplikasi.",
-    "undo": "Urungkan"
+    "undo": "Urungkan",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {

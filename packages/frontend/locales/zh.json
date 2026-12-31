@@ -1881,7 +1881,8 @@
     "legal": {
       "terms": "服务条款",
       "privacy": "隐私政策",
-      "healthPrivacy": "消费者健康数据隐私"
+      "healthPrivacy": "消费者健康数据隐私",
+      "trademark": "Mention 和 Oxy 是 Oxy Platforms, Inc. 的商标。"
     },
     "tryAgain": "重试",
     "loadMore": "加载更多",
@@ -1920,7 +1921,8 @@
     "invalidDate": "无效日期",
     "openOnWeb": "在 mention.org 上打开",
     "comingToApp": "此页面即将在应用中推出。",
-    "undo": "撤销"
+    "undo": "撤销",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {

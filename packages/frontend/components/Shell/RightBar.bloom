@@ -61,6 +61,7 @@ struct RailFooter: View {
       }
       .wrap()
       Text(String(localized: "rightBar.madeWith", defaultValue: "Made with ❤️ in the 🌎 by Oxy™.")).font("12.5").foreground(.muted).padding(.top, "2xs")
+      Text(String(localized: "common.legal.trademark", defaultValue: "Mention and Oxy are trademarks of Oxy Platforms, Inc.")).font("12.5").foreground(.muted).padding(.top, "2xs")
     }
     .padding(.bottom, .md)
   }

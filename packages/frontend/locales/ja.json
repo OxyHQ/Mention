@@ -1881,7 +1881,8 @@
     "legal": {
       "terms": "利用規約",
       "privacy": "プライバシーポリシー",
-      "healthPrivacy": "消費者の健康データに関するプライバシー"
+      "healthPrivacy": "消費者の健康データに関するプライバシー",
+      "trademark": "MentionおよびOxyは、Oxy Platforms, Inc.の商標です。"
     },
     "tryAgain": "再試行",
     "loadMore": "さらに読み込む",
@@ -1920,7 +1921,8 @@
     "invalidDate": "無効な日付",
     "openOnWeb": "mention.orgで開く",
     "comingToApp": "この画面はまもなくアプリに登場します。",
-    "undo": "元に戻す"
+    "undo": "元に戻す",
+    "brandName": "Mention™"
   },
   "fediverse": {
     "sheet": {
