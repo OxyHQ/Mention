@@ -9,6 +9,7 @@ import Search
 import Session
 import SettingsDialog
 // A topic's widgets load when a topic page is in front (and once the first page has settled), never with the first page.
+import lazy { LiveRoomsWidget } from "./LiveRoomsWidget"
 import lazy { TopicRailWidgets } from "Search"
 import lazy { FaircoinPriceWidget } from "Search"
 
@@ -80,7 +81,7 @@ public struct RightBar: View {
 
   var body: some View {
     VStack(spacing: .lg) {
-      LiveRoomsWidget(onOpen: onOpen, divider: true)
+      Deferred { LiveRoomsWidget(onOpen: onOpen, divider: true) }
       if railWidgets.faircoinPrice { Deferred { FaircoinPriceWidget(onOpen: onOpen, divider: true) } placeholder: { ListSkeleton() } }
       // The topic page's own widgets while it is in front, above the shared ones (`WidgetManager`'s `topicTerm`): read from the address, never
       // published by the screen, so a covered or closed topic page leaves none behind.
