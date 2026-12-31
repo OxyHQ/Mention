@@ -61,6 +61,7 @@ import { resolveMediaItems, resolveMediaRef } from '../../utils/mediaResolver';
 import { readerCountry } from '../../utils/readerCountry';
 import { filmAllowedIn, isCountryLimited } from './filmAvailability';
 import { filmArtworkMayBeAltered } from './filmLicense';
+import { filmPermissionsOf } from './filmPermissions';
 
 /** The ISO 639-2 tag of a film with no dialogue: every reader understands it. */
 export const NO_DIALOGUE = 'zxx';
@@ -450,7 +451,8 @@ export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFi
   const { film, post, series } = entry;
   // A film whose license allows no derivatives shows its original artwork everywhere: its backdrop (a
   // whole frame or the producers' still) stands in for its poster (a crop) and its card art.
-  const noDerivatives = !filmArtworkMayBeAltered(film);
+  const permissions = filmPermissionsOf(film);
+  const noDerivatives = !permissions.allowsDerivatives;
   const backdrop = filmImage(post, film.backdropFileId);
   const poster = noDerivatives
     ? (backdrop ?? filmImage(post, film.posterFileId))
@@ -502,6 +504,7 @@ export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFi
     spokenAudioLanguages: filmAudioLanguages(film),
     url: filmPageUrl(film.postId),
     ...(noDerivatives ? { noDerivatives: true } : {}),
+    permissions,
   };
 }
 

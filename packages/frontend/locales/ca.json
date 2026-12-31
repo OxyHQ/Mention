@@ -5017,7 +5017,13 @@
       "graphicContentAsk": "Aquesta pel·lícula mostra contingut explícit. Vols veure-la?",
       "moreInfo": "Més informació",
       "moreLikeThis": "Més com aquesta",
-      "left": "Queden {{time}}"
+      "left": "Queden {{time}}",
+      "termsHeading": "Termes de la llicència",
+      "termNoAds": "Mention no mostra anuncis en aquesta pel·lícula ni al seu voltant.",
+      "termNoPaywall": "Es veu gratis i mai es posa darrere d'un mur de pagament.",
+      "termNoPromotion": "No forma part de cap campanya, promoció ni Boost.",
+      "termWhole": "Es publica sencera i sense alterar.",
+      "termShareAlike": "Una obra derivada s'ha de compartir amb la mateixa llicència."
     },
     "title": "Watch",
     "tabs": {

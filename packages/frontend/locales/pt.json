@@ -5017,7 +5017,13 @@
       "graphicContentAsk": "Este filme mostra conteúdo explícito. Quer assistir?",
       "moreInfo": "Mais informações",
       "moreLikeThis": "Títulos semelhantes",
-      "left": "Faltam {{time}}"
+      "left": "Faltam {{time}}",
+      "termsHeading": "Termos da licença",
+      "termNoAds": "O Mention não mostra anúncios neste filme nem ao redor dele.",
+      "termNoPaywall": "É gratuito para assistir e nunca fica atrás de um paywall.",
+      "termNoPromotion": "Não faz parte de nenhuma campanha, promoção ou Boost.",
+      "termWhole": "É publicado inteiro e sem alterações.",
+      "termShareAlike": "Uma obra derivada deve ser compartilhada sob a mesma licença."
     },
     "title": "Watch",
     "tabs": {

@@ -22,6 +22,7 @@ import {
 } from '../../../db/promotions/potRepository';
 import { loadUserSettings } from '../../../db/userProfile/userSettingsRepository';
 import { accountsWithClosedAudience } from '../../../db/userProfile/profileAudience';
+import { filmPostBarredFrom } from '../../watch/filmPermissions';
 import { boostIneligibility, postRestrictions } from './eligibility';
 
 export {
@@ -34,15 +35,18 @@ export {
 export async function inspectBoost(postId: string, buyer: string, buyerIsProtected: boolean) {
   const post = await loadPostRecord(postId);
   if (!post) return null;
-  const [closed, reported, authorSettings] = await Promise.all([
+  const [closed, reported, authorSettings, filmBarred] = await Promise.all([
     accountsWithClosedAudience(post.oxyUserId ? [post.oxyUserId] : []),
     hasBoostBlockingReport(postId),
     post.oxyUserId && post.oxyUserId !== buyer ? loadUserSettings(post.oxyUserId) : undefined,
+    filmPostBarredFrom('promotion', postId),
   ]);
   const reasons = boostIneligibility(post, {
     buyerIsProtected,
     authorAudienceClosed: closed.has(post.oxyUserId ?? ''),
   });
+  // A film whose license allows no promotion says so first, whatever else is wrong with the post.
+  if (filmBarred) reasons.unshift('film-license');
   if (reported) reasons.push('reported');
   if (authorSettings?.privacy.allowBoostsFromOthers === false)
     reasons.push('others-boost-disabled');

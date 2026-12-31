@@ -1,8 +1,13 @@
 /**
- * What each license of a catalog film permits (docs/film-catalog.md "Licences"). The one place the
+ * What each license of a catalog film permits (docs/film-catalog.md "Licenses"). The one place the
  * permissions come from: the seed writes them on the film block from the film's `licenseId`, and only
- * a written permission (`permissionDocUrl`, private) adds to them.
+ * a written permission (`permissionDocUrl`, private) adds to them. {@link deriveFilmPermissions} turns
+ * them, the written permission and the lock into what a surface may do with the film; the database
+ * derives the monetization part the same way (`db/schema/filmMonetization.ts`).
  */
+
+import type { FilmPermissions } from '@mention/shared-types/film';
+import { FILM_USE_SCOPES } from '../../db/schema/filmMonetization';
 
 export const FILM_LICENSES = {
   'CC-BY-4.0': {
@@ -11,6 +16,7 @@ export const FILM_LICENSES = {
     allowsCommercial: true,
     allowsDerivatives: true,
     shareAlike: false,
+    requiresAttribution: true,
   },
   'CC-BY-2.5': {
     name: 'CC BY 2.5',
@@ -18,6 +24,7 @@ export const FILM_LICENSES = {
     allowsCommercial: true,
     allowsDerivatives: true,
     shareAlike: false,
+    requiresAttribution: true,
   },
   'CC-BY-3.0': {
     name: 'CC BY 3.0',
@@ -25,6 +32,7 @@ export const FILM_LICENSES = {
     allowsCommercial: true,
     allowsDerivatives: true,
     shareAlike: false,
+    requiresAttribution: true,
   },
   'CC-BY-ND-2.0': {
     name: 'CC BY-ND 2.0',
@@ -32,6 +40,7 @@ export const FILM_LICENSES = {
     allowsCommercial: true,
     allowsDerivatives: false,
     shareAlike: false,
+    requiresAttribution: true,
   },
   'CC-BY-SA-3.0': {
     name: 'CC BY-SA 3.0',
@@ -39,6 +48,7 @@ export const FILM_LICENSES = {
     allowsCommercial: true,
     allowsDerivatives: true,
     shareAlike: true,
+    requiresAttribution: true,
   },
   'CC-BY-SA-4.0': {
     name: 'CC BY-SA 4.0',
@@ -46,6 +56,7 @@ export const FILM_LICENSES = {
     allowsCommercial: true,
     allowsDerivatives: true,
     shareAlike: true,
+    requiresAttribution: true,
   },
   'CC-BY-NC-ND-3.0': {
     name: 'CC BY-NC-ND 3.0',
@@ -53,6 +64,7 @@ export const FILM_LICENSES = {
     allowsCommercial: false,
     allowsDerivatives: false,
     shareAlike: false,
+    requiresAttribution: true,
   },
   'CC-BY-NC-SA-3.0': {
     name: 'CC BY-NC-SA 3.0',
@@ -60,6 +72,7 @@ export const FILM_LICENSES = {
     allowsCommercial: false,
     allowsDerivatives: true,
     shareAlike: true,
+    requiresAttribution: true,
   },
   'CC-BY-NC-SA-4.0': {
     name: 'CC BY-NC-SA 4.0',
@@ -67,6 +80,7 @@ export const FILM_LICENSES = {
     allowsCommercial: false,
     allowsDerivatives: true,
     shareAlike: true,
+    requiresAttribution: true,
   },
   'CC0-1.0': {
     name: 'CC0 1.0',
@@ -74,6 +88,7 @@ export const FILM_LICENSES = {
     allowsCommercial: true,
     allowsDerivatives: true,
     shareAlike: false,
+    requiresAttribution: false,
   },
   PDM: {
     name: 'Public Domain Mark 1.0',
@@ -81,6 +96,7 @@ export const FILM_LICENSES = {
     allowsCommercial: true,
     allowsDerivatives: true,
     shareAlike: false,
+    requiresAttribution: false,
   },
   /** Terms of their own: nothing is permitted without a written permission. */
   custom: {
@@ -89,13 +105,15 @@ export const FILM_LICENSES = {
     allowsCommercial: false,
     allowsDerivatives: false,
     shareAlike: false,
+    requiresAttribution: true,
   },
 } as const;
 
 export type FilmLicenseId = keyof typeof FILM_LICENSES;
 
-export const FILM_MONETIZATION_KINDS = ['ads', 'paid', 'derivatives'] as const;
-export type FilmPermission = (typeof FILM_MONETIZATION_KINDS)[number];
+/** The uses of a film that monetize it: each needs the license's commercial rights or a written permission. */
+export const FILM_USES = ['ads', 'paywall', 'promotion'] as const;
+export type FilmUse = (typeof FILM_USES)[number];
 
 /** What a film block states about its rights, as the rules below read it. */
 export interface FilmRights {
@@ -106,10 +124,22 @@ export interface FilmRights {
   nonMonetizedLock: boolean;
 }
 
-/** Whether the film may carry ads, or sit behind a paywall or a paid promotion. */
-export function canMonetize(film: FilmRights, kind: 'ads' | 'paid'): boolean {
+/**
+ * Whether the film may be used for `use`: never when it is locked; else when its license allows
+ * commercial use; else only when a written permission names that use. The same rule the database
+ * derives `allows_ads`, `allows_paywall` and `allows_promotion` with (`db/schema/filmMonetization.ts`).
+ */
+export function filmMayBeUsed(film: FilmRights, use: FilmUse): boolean {
   if (film.nonMonetizedLock) return false;
-  return film.allowsCommercial || (!!film.permissionDocUrl && film.permissionScope.includes(kind));
+  return (
+    film.allowsCommercial ||
+    (!!film.permissionDocUrl && film.permissionScope.includes(FILM_USE_SCOPES[use]))
+  );
+}
+
+/** Whether the film may carry ads (`'ads'`), or sit behind a paywall or paid access (`'paid'`). */
+export function canMonetize(film: FilmRights, kind: 'ads' | 'paid'): boolean {
+  return filmMayBeUsed(film, kind === 'ads' ? 'ads' : 'paywall');
 }
 
 /**
@@ -164,7 +194,41 @@ export interface FilmDerivativeRights {
  */
 export function filmArtworkMayBeAltered(film: FilmDerivativeRights): boolean {
   return (
-    film.allowsDerivatives &&
+    film.allowsDerivatives === true &&
     !licenseForbidsDerivatives({ id: film.licenseId, name: film.licenseName, url: film.licenseUrl })
   );
+}
+
+/** What a film block states, as {@link deriveFilmPermissions} reads it. */
+export interface FilmPermissionInputs extends FilmRights, FilmDerivativeRights {
+  shareAlike: boolean;
+  requiresAttribution: boolean;
+}
+
+/**
+ * What a film allows, from its license, its written permission and its lock: the one rule the
+ * stored `post_films` columns are held to (the seed checks the row it wrote against it, a test
+ * holds it equal to the database's own derivation). `allowsDerivatives` is
+ * {@link filmArtworkMayBeAltered}: a NoDerivatives license is never loosened, by a written permission
+ * either.
+ */
+export function deriveFilmPermissions(film: FilmPermissionInputs): FilmPermissions {
+  return {
+    allowsAds: filmMayBeUsed(film, 'ads'),
+    allowsPaywall: filmMayBeUsed(film, 'paywall'),
+    allowsPromotion: filmMayBeUsed(film, 'promotion'),
+    allowsDerivatives: filmArtworkMayBeAltered(film),
+    requiresShareAlike: film.shareAlike,
+    requiresAttribution: film.requiresAttribution,
+  };
+}
+
+/**
+ * Whether a license, by its id alone, lets Mention make derivatives (translated subtitles, dubs, an
+ * adapted title logo): its table says so and it is no NoDerivatives license. What the seed and the
+ * track checks ask before they write one.
+ */
+export function licenseAllowsDerivatives(licenseId: string): boolean {
+  const license = FILM_LICENSES[licenseId as FilmLicenseId];
+  return !!license && license.allowsDerivatives && !licenseForbidsDerivatives({ id: licenseId });
 }

@@ -4964,7 +4964,13 @@
       "graphicContentAsk": "Film ini menampilkan konten grafis. Apakah Anda ingin menontonnya?",
       "moreInfo": "Info selengkapnya",
       "moreLikeThis": "Serupa dengan ini",
-      "left": "Sisa {{time}}"
+      "left": "Sisa {{time}}",
+      "termsHeading": "Ketentuan lisensi",
+      "termNoAds": "Mention tidak menampilkan iklan di film ini maupun di sekitarnya.",
+      "termNoPaywall": "Gratis ditonton dan tidak pernah ditaruh di balik paywall.",
+      "termNoPromotion": "Tidak menjadi bagian dari kampanye, promosi, atau Boost apa pun.",
+      "termWhole": "Diterbitkan utuh dan tanpa perubahan.",
+      "termShareAlike": "Karya turunan harus dibagikan dengan lisensi yang sama."
     },
     "title": "Tonton",
     "tabs": {

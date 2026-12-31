@@ -4964,7 +4964,13 @@
       "graphicContentAsk": "This film shows graphic content. Do you want to watch it?",
       "moreInfo": "More info",
       "moreLikeThis": "More like this",
-      "left": "{{time}} left"
+      "left": "{{time}} left",
+      "termsHeading": "License terms",
+      "termNoAds": "Mention shows no ads on or around this film.",
+      "termNoPaywall": "It is free to watch and is never put behind a paywall.",
+      "termNoPromotion": "It is not part of any campaign, promotion or Boost.",
+      "termWhole": "It is published whole and unaltered.",
+      "termShareAlike": "A derivative must be shared under the same license."
     },
     "title": "Watch",
     "tabs": {

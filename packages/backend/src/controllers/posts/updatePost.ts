@@ -1,4 +1,5 @@
 import { parseCommerceReferences } from '../../utils/commerceReferences';
+import { filmPostBarredFrom } from '../../services/watch/filmPermissions';
 import { respondWithApiError } from '../../utils/error';
 import { requireMentionScheduling } from '../../services/accounts/mentionPlusFeatures';
 import { postEditWindowMinutes } from '../../services/posts/access/postEditWindow';
@@ -223,6 +224,13 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
     const content: StoredPostContent = { ...post.content };
     const commerce = parseCommerceReferences(req.body.content?.commerce);
     if (commerce.error) return res.status(400).json({ message: commerce.error });
+    // A product card is a commercial placement on the post: a film whose license allows no ads carries none.
+    if (commerce.refs?.length && (await filmPostBarredFrom('ads', loaded.id))) {
+      return res.status(403).json({
+        message: 'This film’s license allows no commercial placement',
+        code: 'film-license',
+      });
+    }
     if (commerce.refs !== undefined) content.commerce = commerce.refs;
     const patch: PostRecordPatch = {};
 

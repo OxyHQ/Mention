@@ -5017,7 +5017,13 @@
       "graphicContentAsk": "Ce film montre des images choquantes. Voulez-vous le regarder ?",
       "moreInfo": "Plus d’infos",
       "moreLikeThis": "Titres similaires",
-      "left": "{{time}} restantes"
+      "left": "{{time}} restantes",
+      "termsHeading": "Conditions de la licence",
+      "termNoAds": "Mention n’affiche aucune publicité sur ce film ni autour de lui.",
+      "termNoPaywall": "Il se regarde gratuitement et n’est jamais derrière un accès payant.",
+      "termNoPromotion": "Il ne fait partie d’aucune campagne, promotion ni Boost.",
+      "termWhole": "Il est publié en entier et sans modification.",
+      "termShareAlike": "Une œuvre dérivée doit être partagée sous la même licence."
     },
     "title": "À regarder",
     "tabs": {

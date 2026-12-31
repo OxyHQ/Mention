@@ -70,8 +70,10 @@ import {
 import {
   FILM_LICENSES,
   filmArtworkMayBeAltered,
+  licenseAllowsDerivatives,
   mayPublishFilm,
 } from '../services/watch/filmLicense';
+import { verifyStoredFilmPermissions } from '../services/watch/filmPermissions';
 import {
   decodeSubtitleFile,
   srtToVtt,
@@ -737,7 +739,7 @@ async function buildSubtitles(film: CatalogFilmDefinition): Promise<StoredFilmSu
       });
       continue;
     }
-    if (track.source === 'translation' && !FILM_LICENSES[film.licenseId].allowsDerivatives) {
+    if (track.source === 'translation' && !licenseAllowsDerivatives(film.licenseId)) {
       throw new Error(`${film.slug}: its license allows no translation`);
     }
     const stored = track.source === 'translation' ? TRANSLATED_TRACKS : PRODUCER_TRACKS;
@@ -852,6 +854,8 @@ async function writeFilmPost(
         audioTracks: storedAudioTracks(film),
         ...definedFilmFields(film, { creating: true }),
       });
+      // What it was written with allows exactly what its license, permission and lock say, or none of it is kept.
+      await verifyStoredFilmPermissions(post.id, tx);
       return post.id;
     }),
   );
@@ -1029,10 +1033,7 @@ async function definedArtwork(
   if (logos.filter((logo) => logo.original).length !== (logos.length ? 1 : 0)) {
     throw new Error(`${film.slug}: name exactly one original title logo`);
   }
-  if (
-    !FILM_LICENSES[film.licenseId]?.allowsDerivatives &&
-    logos.some((l) => l.source === 'adapted')
-  ) {
+  if (!licenseAllowsDerivatives(film.licenseId) && logos.some((l) => l.source === 'adapted')) {
     throw new Error(`${film.slug}: its license allows no adapted title logo`);
   }
   for (const logo of logos) if ('asset' in logo) filmLogoAsset(logo.asset);
@@ -1322,6 +1323,7 @@ async function applyPlan(plan: FilmPlan): Promise<void> {
           updatedAt: new Date(),
         })
         .where(eq(postFilms.postId, plan.postId));
+      await verifyStoredFilmPermissions(plan.postId, tx);
     }
     if ((plan.newMedia.length || plan.sizedMedia.length || plan.replacedMedia) && plan.content) {
       const sizes = new Map(plan.sizedMedia.map((media) => [media.id, media]));
