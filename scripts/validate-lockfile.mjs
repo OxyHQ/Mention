@@ -94,22 +94,17 @@ const ALLOWED_PACKAGE_NAME_ALIASES = [
   '@jest/react-is-19:react-is',
 ];
 
-// Bloom, Services, Core, Contracts and Protocol are one compatibility unit.
-// Bun can auto-install an older peer under Syra when its declared range trails
-// the Oxy release cadence, even though the root override is authoritative. That
-// leaves the bundle able to reach Services code importing removed Bloom APIs.
+// Core, Contracts and Protocol are one compatibility unit. Bun can auto-install
+// an older Core peer under a first-party SDK when its declared range trails the
+// Oxy release cadence, even though the root override is authoritative.
 // Contracts and Protocol are dependencies rather than peers, which is the same
 // risk from the other side: Core pins Contracts EXACTLY, so a catalog that trails
 // it installs Core its own nested Contracts with nothing failing, and the app
 // then validates against one schema set while Core speaks another.
 // Keep this a lockfile property rather than trusting the hoisted package only.
-const OXY_RUNTIME_SINGLETONS = [
-  '@oxy.so/bloom',
-  '@oxy.so/contracts',
-  '@oxy.so/core',
-  '@oxy.so/protocol',
-  '@oxy.so/services',
-];
+// (Bloom and Services left the list with the React Native SDKs that peered them:
+// the workspace installs neither.)
+const OXY_RUNTIME_SINGLETONS = ['@oxy.so/contracts', '@oxy.so/core', '@oxy.so/protocol'];
 
 /**
  * Override-masked range violations that are deliberate, keyed
@@ -127,17 +122,13 @@ const OXY_RUNTIME_SINGLETONS = [
 const ACCEPTED_OVERRIDE_RANGE_VIOLATIONS = {
   'vite -> lightningcss@^1.33.0':
     'lightningcss is pinned to 1.30.1, which keeps its linux-x64 gnu/musl native binaries on a single version through the image build.',
-  'react-native-svg -> css-select@^5.1.0':
-    "Security bump: css-select 5.2.2 pulls domutils 3.2.2, which carries GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr with no 3.x fix; css-select 7.0.0 uses the patched domutils 4.1.x. react-native-svg only calls css-select's query functions through its own adapter (checked: 21 selectors give identical results on 5.2.2 and 7.0.0), and css-select 7 keeps its CommonJS default-export interop on Node and Bun.",
-  '@gemies/sdk -> @oxy.so/services@>=15.0.0 <16':
-    "Mention installs @oxy.so/services 17.4.1 (oxy-doctor's upgrade window for 15.x closed 2026-12-29) while every @gemies/sdk release, 10.22.0 and Gemies main included, still declares <16. Mention imports only @gemies/sdk/csp (backend app.ts), whose import closure is a type from @oxy.so/core/server and two import-free modules (lib/origins, lib/voice-protocol): none reaches @oxy.so/services. The services peer serves the SDK's React Native runtime (src/runtime/*), which Mention never loads; the app's Gemies UI is the Bloom package at the pinned Gemies commit, which depends only on Bloom and BloomUI. Drop this entry when @gemies/sdk accepts services 17.",
 };
 
 /**
  * Vacuity floor: a parser that silently produced an empty package map would
- * otherwise pass every assertion below. Current tree resolves 1134 entries.
+ * otherwise pass every assertion below. Current tree resolves 798 entries.
  */
-const MINIMUM_PACKAGES = 900;
+const MINIMUM_PACKAGES = 640;
 
 const failures = [];
 
@@ -353,7 +344,7 @@ for (const packageName of OXY_RUNTIME_SINGLETONS) {
   auditedOxyRuntimeSingletons += 1;
   if (resolutions.length !== 1) {
     failures.push(
-      `${packageName}: expected one Oxy runtime resolution, found ${resolutions.length} (${resolutions.map(([key]) => key).join(', ') || 'none'}) — Bloom, Services, Core, Contracts and Protocol must move as one compatibility unit`,
+      `${packageName}: expected one Oxy runtime resolution, found ${resolutions.length} (${resolutions.map(([key]) => key).join(', ') || 'none'}) — Core, Contracts and Protocol must move as one compatibility unit`,
     );
     continue;
   }
@@ -367,7 +358,7 @@ for (const packageName of OXY_RUNTIME_SINGLETONS) {
     );
   }
 
-  if (['@oxy.so/core', '@oxy.so/services'].includes(packageName)) {
+  if (packageName === '@oxy.so/core') {
     const overrideRange = rootManifest.overrides?.[packageName];
     if (overrideRange !== catalogRange) {
       failures.push(
