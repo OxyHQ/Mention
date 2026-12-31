@@ -85,7 +85,7 @@ public struct HomeStories: View {
     // the viewer it holds open would go with it.
     VStack(spacing: .none) {
       if reader == none && holding() {
-        StoriesTray(users: [], own: none, loading: true)
+        StoriesTray(users: [], size: .xl, own: none, loading: true)
       } else if shown() {
         tray()
       }
@@ -129,6 +129,7 @@ public struct HomeStories: View {
       content: StoryViewersHost(
         content: StoriesTray(
           users: store.following(),
+          size: .xl,
           own: ownStories(),
           rooms: shownRooms(),
           roomColors: StoryRoomColors(

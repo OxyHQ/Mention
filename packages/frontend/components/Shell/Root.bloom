@@ -189,6 +189,9 @@ public struct MentionRoot: View {
           { onDismiss: { StoryShare.shared.close() } },
         )
     }
+    // Match input and window size once for the whole shell, including shared post and profile views.
+    .environment(adaptiveControls, true)
+    .environment(adaptiveGalleries, true)
     // What the post menu's rows do, as the app binds them: Save, and "Add community note" while notes are available here.
     .environment(postMenuHandlers, communityNoteMenuHandlers(postMenuEngagementHandlers()))
     // "About this note" under a post opens the community-note sheet.

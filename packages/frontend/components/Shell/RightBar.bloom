@@ -8,7 +8,8 @@ import Core
 import Search
 import Session
 import SettingsDialog
-// A topic's widgets load when a topic page is in front (and once the first page has settled), never with the first page.
+// The rail keeps search ready. Its widgets load only once the panel is shown.
+import lazy { TrendsWidget, WhoToFollowWidget } from "Search"
 import lazy { LiveRoomsWidget } from "./LiveRoomsWidget"
 import lazy { TopicRailWidgets } from "Search"
 import lazy { FaircoinPriceWidget } from "Search"
@@ -86,8 +87,8 @@ public struct RightBar: View {
       // The topic page's own widgets while it is in front, above the shared ones (`WidgetManager`'s `topicTerm`): read from the address, never
       // published by the screen, so a covered or closed topic page leaves none behind.
       if let term = topicRailTerm(pathname) { Deferred { TopicRailWidgets(term: term, onOpen: onOpen) } placeholder: { ListSkeleton() } }
-      TrendsWidget(onOpen: onOpen, divider: true)
-      WhoToFollowWidget(onOpen: onOpen)
+      Deferred { TrendsWidget(onOpen: onOpen, divider: true) } placeholder: { ListSkeleton() }
+      Deferred { WhoToFollowWidget(onOpen: onOpen) } placeholder: { ListSkeleton() }
       if footer { RailFooter() }
     }
     .padding(.horizontal, .mdPlus)

@@ -1,0 +1,112 @@
+// Notifications and other plain text use the same mention parser as rich links. They need neither the URL scanner nor its domain table.
+
+/// A run of text: plain (`kind` empty), an address (`url`, `href` the address to open), a place of
+/// the app (`route`, `href` its path: `/@name`, `/@name@host`, `/hashtag/tag`, `/search/%24TAG`), or a
+/// caller's own kind (`more`, a "Read more" at the end).
+public struct LinkRun: Equatable {
+  public let text: String
+  public var kind: String = ""
+  public var href: String = ""
+  /// A link's address, openable (`https://` added to a bare one), whatever it opens as: an address outside, a place here or a
+  /// profile's mention. Empty for every other run.
+  public var address: String = ""
+  /// What the run says to a screen reader when it draws a mark in place of what is written (`⊜FAIR` says `$FAIR`); empty: its text.
+  public var label: String = ""
+}
+
+/// What a run says to a screen reader: its label, else its text.
+public func linkRunLabel(_ run: LinkRun) -> String { run.label.isEmpty ? run.text : run.label }
+
+/// The characters `from..<to` as text.
+func linkSpan(_ chars: [Character], _ from: Int, _ to: Int) -> String {
+  var out = ""
+  var i = from
+  while i < to {
+    out = out + chars[i]
+    i = i + 1
+  }
+  return out
+}
+
+/// Whether `chars` spell `word` from `at`.
+func linkHas(_ chars: [Character], _ at: Int, _ word: String) -> Bool {
+  var i = at
+  for c in word.characters {
+    if i >= chars.count || chars[i] != c { return false }
+    i = i + 1
+  }
+  return true
+}
+
+/// The first `target` at or after `from`, or -1.
+func linkFind(_ chars: [Character], _ from: Int, _ target: Character) -> Int {
+  var i = from
+  while i < chars.count {
+    if chars[i] == target { return i }
+    i = i + 1
+  }
+  return -1
+}
+
+/// A handle as a profile route reads it (`getNormalizedUserHandle({ username })`): trimmed, its
+/// leading `@`s dropped; none when empty or when it holds `/`, `?` or `#`.
+func linkHandle(_ value: String) -> String? {
+  var handle = value.trimmed()
+  while handle.hasPrefix("@") { handle = handle.dropFirst() }
+  if handle.isEmpty || handle.contains("/") || handle.contains("?") || handle.contains("#") {
+    return none
+  }
+  return handle
+}
+
+/// A match: the characters `start..<end` it took, as runs (an entity and the plain around it).
+struct LinkMatch: Equatable {
+  let end: Int
+  let runs: [LinkRun]
+}
+
+/// `[@Label](target)` at `at` (`mentionDisplay`): the label, opening the handle's profile (`/@name`,
+/// `/@name@host`). The API serves an imported mention it holds no account for pointed at the handle its
+/// source link names (`[@@bots@x.com](bots@x.com)`); one whose link names none keeps the link
+/// (`[@@x](https://…)`) and is its label, unlinked: a reader is never sent to an address carrying a link
+/// in its query. The label is drawn without its `@`, in a bio and in a post's body alike:
+/// `parsePostInlineMarkdown` swaps the link's text for the entity's `label`.
+func linkMentionDisplay(_ chars: [Character], _ at: Int) -> LinkMatch? {
+  if !linkHas(chars, at, "[@") { return none }
+  let close = linkFind(chars, at + 2, "]")
+  if close <= at + 2 || close + 1 >= chars.count || chars[close + 1] != "(" { return none }
+  let targetEnd = linkFind(chars, close + 2, ")")
+  if targetEnd <= close + 2 { return none }
+  let label = linkSpan(chars, at + 2, close)
+  let target = linkSpan(chars, close + 2, targetEnd)
+  if let handle = linkHandle(target) {
+    return LinkMatch(
+      end: targetEnd + 1,
+      runs: [LinkRun(text: label, kind: "route", href: "/@\(handle)")],
+    )
+  }
+  return LinkMatch(end: targetEnd + 1, runs: [LinkRun(text: label)])
+}
+
+/// A post's body as plain text (the backend's `toReaderText`): each `[@Label](target)` mention is its label, exactly what
+/// `linkifyRuns` draws for it, and everything else stays as written. The one plain renderer, for every surface that draws
+/// no links (a home-screen widget, a notification, a share, a page's head, a story's card, an excerpt); `linkifyRuns` is
+/// the rich one, over the same scan. Printed as stored, a reader sees the markup (`[@Nate](nate@mention.org)`) instead.
+public func linkPlainText(_ text: String) -> String {
+  if !text.contains("[@") { return text }
+  let chars = text.characters
+  var out = ""
+  var plainFrom = 0
+  var p = 0
+  while p < chars.count {
+    if let m = linkMentionDisplay(chars, p) {
+      out = out + linkSpan(chars, plainFrom, p)
+      for r in m.runs { out = out + r.text }
+      p = m.end
+      plainFrom = p
+    } else {
+      p = p + 1
+    }
+  }
+  return out + linkSpan(chars, plainFrom, chars.count)
+}

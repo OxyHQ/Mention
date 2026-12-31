@@ -3,50 +3,43 @@
 public struct ProfileMeta: View {
   var location: String? = none
   var createdAt: String? = none
+  var yearOnly: Bool = false
   /// Open the about screen (`/@handle/about`, `/c/handle/about`): the caller's push. None draws no
   /// chevron and no press.
   var onAboutPress: (() -> Void)? = none
 
-  let hasLocation = (location != none && !location.isEmpty)
-  let hasJoinDate = (createdAt != none && !createdAt.isEmpty)
-
-  let formatJoinDate = {
-    date: String in
-    ((try? Date(date, strategy: .iso8601))?.formatted(
+  private func joined() -> String? {
+    if yearOnly { return profileJoinedYear(createdAt).map { "\($0)" } ?? PROFILE_STAT_UNAVAILABLE }
+    guard let date = createdAt, !date.isEmpty else { return none }
+    return (try? Date(date, strategy: .iso8601))?.formatted(
       .dateTime.month(.wide).year(),
       locale: "en-US",
     ) ??
-      String(localized: "common.invalidDate", defaultValue: "Invalid Date"))
+      String(localized: "common.invalidDate", defaultValue: "Invalid Date")
   }
 
   var body: some View {
-    if !(!hasLocation && !hasJoinDate) {
-      HStack {
-        if hasLocation {
-          HStack(alignment: .center) {
+    let date = joined()
+    if !(location ?? "").isEmpty || date != none {
+      HStack(alignment: .center) {
+        if let location, !location.isEmpty {
+          HStack(alignment: .center, spacing: .xs) {
             Icon(.mapPin).size(.sm).foreground(.muted)
-            RawText(location ?? "").foreground(.muted).font(.md)
+            RawText(location).foreground(.muted).font(.md)
           }
-          .spacing(.xs)
         }
-        if let createdAt = createdAt {
-          if !createdAt.isEmpty {
-            HStack(alignment: .center) {
-              Icon(.flower).size(.sm).foreground(.muted)
-              RawText(
-                String(localized: "profile.joined", defaultValue: "Joined"),
-                " ",
-                formatJoinDate(createdAt),
-              )
-              .foreground(.muted)
-              .font(.md)
-              if onAboutPress != none { Icon(.arrowRightS).size(.sm).foreground(.muted) }
-            }
-            .spacing(.xs)
-            .onPress { if let open = onAboutPress { open() } }
-            .disabled(onAboutPress == none)
-            .pressFade("70")
+        if let date {
+          HStack(alignment: .center, spacing: .xs) {
+            Icon(.calendar).size(.sm).foreground(.muted)
+            RawText(String(localized: "profile.joined", defaultValue: "Joined"), " ", date)
+            .foreground(.muted)
+            .font(.md)
+            if onAboutPress != none { Icon(.arrowRightS).size(.sm).foreground(.muted) }
           }
+          .onPress { if let open = onAboutPress { open() } }
+          .disabled(onAboutPress == none)
+          .role(.link)
+          .pressFade("70")
         }
       }
       .wrap()

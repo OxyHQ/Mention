@@ -138,6 +138,7 @@ struct PostAttachmentsRow: View {
           .alignSelf(.stretch)
         } else {
           PostMediaBox(media: row.media[i], concealed: covered, onReveal: { onReveal(i) })
+          .label(covered || row.media[i].alt.isEmpty ? String.common(.photo) : row.media[i].alt)
           .onPress { press(i) }
           // The press wraps the box: across the column, so the box's own cap is what narrows it.
           .alignSelf(.stretch)
@@ -168,6 +169,7 @@ struct PostAttachmentsRow: View {
           .corner(.lg)
         }
         .style(.plain)
+        .label(row.media[i].alt.isEmpty ? String.common(.photoOfCount, args: ["index": "\(i + 1)", "count": "\(row.media.count)"]) : row.media[i].alt)
         .onPress { press(i) }
       }
     } else if cell.kind == "link" {

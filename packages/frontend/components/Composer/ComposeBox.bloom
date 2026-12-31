@@ -8,6 +8,7 @@
 // avatar's column, by flow.
 
 import Core
+import MediaParts
 import Post
 import Session
 import MentionTypes
@@ -526,34 +527,34 @@ struct ComposeToolbar: View {
 }
 
 /// The box's files, in the author's order, in a row that scrolls sideways (`attachmentOrder.map`).
-struct ComposeMediaRow: View {
-  let store: ComposeStore
-  let box: ComposeBox
-  let onDescribe: (ComposeMedia) -> Void
+public struct ComposeMediaRow: View {
+  public let store: ComposeStore
+  public let box: ComposeBox
+  public let onDescribe: (ComposeMedia) -> Void
 
-  var body: some View {
+  /// In a column the host supplies the gutters. A full-width strip takes them inside its scroller.
+  public var inset: Double = 0.0
+  public var trailing: Double = 0.0
+  public var preview: ((String) -> String)? = none
+
+  public var body: some View {
     let keys = composeOrder(box).filter { $0.hasPrefix("media:") }
-    ScrollArea {
-      HStack(alignment: .top, spacing: .md) {
-        for (index, key) in keys.enumerated() {
-          if let media = box.media.first(where: { composeMediaKey($0.id) == key }) {
-            ComposeMediaCard(
-              media: media,
-              url: store.mediaURLs[media.id] ?? "",
-              index: index,
-              total: keys.count,
-              onMove: { left in store.moveCard(box.id, key, left: left) },
-              onRemove: { store.removeMedia(box.id, media.id) },
-              onDescribe: { onDescribe(media) },
-            )
-            .id(key)
-          }
+    MediaStrip(inset: inset, trailing: trailing, gap: .md) {
+      for (index, key) in keys.enumerated() {
+        if let media = box.media.first(where: { composeMediaKey($0.id) == key }) {
+          ComposeMediaCard(
+            media: media,
+            url: preview?(media.id) ?? store.mediaURLs[media.id] ?? "",
+            index: index,
+            total: keys.count,
+            onMove: { left in store.moveCard(box.id, key, left: left) },
+            onRemove: { store.removeMedia(box.id, media.id) },
+            onDescribe: { onDescribe(media) },
+          )
+          .id(key)
         }
       }
     }
-    .axis(.horizontal)
-    .scrollbar(.never)
-    .alignSelf(.stretch)
   }
 }
 

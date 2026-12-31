@@ -230,7 +230,6 @@ public struct ProfileContent: View {
           followerCount: facts.followersCount,
           accountKind: user.kind,
           postsCount: facts.postsCount ?? 0,
-          createdAt: facts.createdAt,
           onFollowingPress: onFollowingPress,
           onFollowersPress: onFollowersPress,
           onPostsPress: onPostsPress,
@@ -240,17 +239,17 @@ public struct ProfileContent: View {
           showReplies: showReplies,
           onRepostsPress: onRepostsPress,
           onRepliesPress: onRepliesPress,
-          onJoinedPress: onAboutPress,
         )
       }
       if let bio = user.bio {
         if !bio.isEmpty { ProfileBio(bio: bio, collapse: collapseLongBio, onLink: onLink) }
       }
       ProfileLinkChips(links: profileLinks(user), onOpen: onLink)
-      // A private profile keeps its public join date in the meta line; else it is the stats' year.
+      // With the counts hidden, keep the more detailed date on private profiles.
       ProfileMeta(
         location: user.primaryLocation,
-        createdAt: (!isPrivate || isOwnProfile) ? none : facts.createdAt,
+        createdAt: facts.createdAt,
+        yearOnly: !isPrivate || isOwnProfile,
         onAboutPress: onAboutPress,
       )
       if !isPrivate || isOwnProfile {

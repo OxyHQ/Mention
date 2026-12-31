@@ -1,0 +1,20 @@
+// The actions a route supplies do not require a list or any rendered posts.
+import MentionTypes
+import Post
+
+/// What the reader's presses do, by post (the post a row draws: a repost's original).
+public struct FeedActions {
+  /// A post opened, by id: a thread's row opens its thread's subject.
+  public var onOpen: (String) -> Void = { _ in }
+  public var onProfile: (PostUser) -> Void = { _ in }
+  public var onLink: (String) -> Void = { _ in }
+  /// A picture or a video pressed: the post and the media's index.
+  public var onMedia: (HydratedPost, Int) -> Void = { _, _ in }
+  /// Reply, once the reader is signed in. The other actions and the ⋯ menu are PostItem's own (`PostInteractions`,
+  /// `PostMenu`).
+  public var onReply: (HydratedPost) -> Void = { post in push(href: postReplyAddress(post.id)) }
+  /// The "Liked by" / "Reposted by" line pressed: the post's likes or reposts.
+  public var onSocial: (HydratedPost, FeedPostSliceSocialContext) -> Void = { _, _ in }
+  /// A row held down (500 ms; a right click on the web), by its post's id: Saved's "Move to folder". None: a hold does nothing of the list's.
+  public var onLongPress: ((String) -> Void)? = none
+}

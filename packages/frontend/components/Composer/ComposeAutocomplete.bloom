@@ -10,15 +10,15 @@ import Profile
 import Search
 
 /// One row of the list (`ChatComposerSuggestion`): an account, or a tag with how many posts use it.
-struct ComposeSuggestion: Equatable, Identifiable {
-  let id: String
-  let label: String
-  var handle: String? = none
-  var description: String? = none
-  var avatar: String? = none
+public struct ComposeSuggestion: Equatable, Identifiable {
+  public let id: String
+  public let label: String
+  public var handle: String? = none
+  public var description: String? = none
+  public var avatar: String? = none
   /// What choosing it writes: the account's handle or the tag.
-  let value: String
-  var displayName: String = ""
+  public let value: String
+  public var displayName: String = ""
 }
 
 /// The mention picker's rows (`MentionPicker`): the name, else the handle, with the handle under a name.
@@ -51,12 +51,14 @@ func composeTagRows(_ tags: [SearchHashtag]) -> [ComposeSuggestion] {
 }
 
 /// A box's text field.
-struct ComposeTextInput: View {
-  let store: ComposeStore
-  let box: ComposeBox
-  let placeholder: String
-  let rows: Int
-  let testID: String
+public struct ComposeTextInput: View {
+  public let store: ComposeStore
+  public let box: ComposeBox
+  public let placeholder: String
+  public let rows: Int
+  public let testID: String
+  /// Use an in-memory directory when the host supplies one. No client lookup in that case.
+  public var suggestions: ((ComposeToken) -> [ComposeSuggestion])? = none
 
   /// Where the caret is, in UTF-16 units (the field's own measure).
   @State private var caret: Int = 0
@@ -121,7 +123,7 @@ struct ComposeTextInput: View {
     }
   }
 
-  var body: some View {
+  public var body: some View {
     let mention = token()?.kind == .mention
     let shown = answered == tokenKey() ? rowsFound : []
     TextEditor(
@@ -172,6 +174,12 @@ struct ComposeTextInput: View {
       let keyNow = tokenKey()
       guard let t = token() else { return }
       active = 0
+      if let suggestions {
+        rowsFound = suggestions(t)
+        answered = keyNow
+        searching = false
+        return
+      }
       searching = true
       do { try await sleep(for: .milliseconds(t.kind == .mention ? 300.0 : 200.0)) } catch { return }
       if t.kind == .mention {
