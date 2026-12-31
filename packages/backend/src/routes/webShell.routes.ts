@@ -233,9 +233,14 @@ import {
 import { INDEXNOW_KEY } from '../services/webshell/indexNow';
 import { LLMS_FULL_TXT, LLMS_TXT } from '../services/webshell/llmsTxt';
 
-/** Backend origin that serves the canonical ActivityPub actor. */
-const API_ORIGIN = config.web.apiOrigin;
-const AP_ACTOR_BASE = `${config.deployment?.publicBaseUrl ?? API_ORIGIN}/ap/users/`;
+/**
+ * Where a profile URL asked for ActivityPub sends the consumer: the actor on the
+ * canonical web origin (`https://mention.org/ap/users/<u>` on the public
+ * instance), the canonical fediverse identity, never the API host. On
+ * mention.org `/ap/*` is the mention.org identity (oxy-infra#614); the API
+ * host's `/ap/*` is the mention.earth one, whose actor is moved.
+ */
+const AP_ACTOR_BASE = `${config.deployment?.publicBaseUrl ?? config.web.origin}/ap/users/`;
 /** Oxy file/media CDN origin — canonical avatars/media are served from here (see CSP `cloud.oxy.so`). */
 const OXY_MEDIA_CDN_ORIGIN = config.web.oxyMediaCdnOrigin;
 
@@ -247,7 +252,7 @@ const OXY_MEDIA_CDN_ORIGIN = config.web.oxyMediaCdnOrigin;
  * round trip.
  */
 const HEAD_HINTS =
-  `<link rel="preconnect" href="${API_ORIGIN}" crossorigin>` +
+  `<link rel="preconnect" href="${config.publicApiUrl}" crossorigin>` +
   `<link rel="preconnect" href="${OXY_MEDIA_CDN_ORIGIN}" crossorigin>`;
 
 /** A LOCAL profile path: a single `@handle` segment with no second `@` and no sub-tab. */
