@@ -3,12 +3,17 @@
  * the WebVTT Mention serves.
  */
 
-/** An SRT as WebVTT: the header, and its times' decimal comma as a point. */
+/**
+ * An SRT as WebVTT: the header, its times' decimal comma as a point, and a blank line before every cue
+ * (a cue number followed by its timing line) that a publisher's file ran into the previous cue without
+ * one, as the Hungarian and Bulgarian tracks of La Educación Prohibida do.
+ */
 export function srtToVtt(srt: string): string {
   const body = srt
     .replace(/^\uFEFF/, '')
     .replace(/\r/g, '')
-    .trim();
+    .trim()
+    .replace(/([^\n])\n(?=\d+\n\d{2}:\d{2}:\d{2}[,.]\d{3} -->)/g, '$1\n\n');
   return `WEBVTT\n\n${body.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')}\n`;
 }
 

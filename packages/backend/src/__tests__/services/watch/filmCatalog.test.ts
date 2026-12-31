@@ -972,6 +972,18 @@ describe("a film's subtitles", () => {
   });
 });
 
+describe('an SRT whose cues run together', () => {
+  it('gets the blank line between them back, each cue keeping its own text and times', () => {
+    expect(
+      srtToVtt(
+        '1\r\n00:00:01,506 --> 00:00:07,890\r\nFirst  \r\n2\r\n00:00:07,890 --> 00:00:13,980\r\nSecond\r\n\r\n3\r\n00:00:14,000 --> 00:00:15,000\r\nThird\r\n',
+      ),
+    ).toBe(
+      'WEBVTT\n\n1\n00:00:01.506 --> 00:00:07.890\nFirst  \n\n2\n00:00:07.890 --> 00:00:13.980\nSecond\n\n3\n00:00:14.000 --> 00:00:15.000\nThird\n',
+    );
+  });
+});
+
 describe("a publisher's subtitle file", () => {
   it('is an SRT converted, or a WebVTT file kept without its byte order mark and carriage returns', () => {
     expect(subtitleToVtt('1\r\n00:00:01,166 --> 00:00:03,875\r\nHello\r\n')).toBe(
