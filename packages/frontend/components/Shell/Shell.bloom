@@ -474,7 +474,7 @@ public struct MentionSidebar: View {
         icon: { MentionMark(size: 28.0) },
         label: "Mention",
         onPress: { onGo("index") },
-        wordmark: String(localized: "common.brandName", defaultValue: "Mention™"),
+        wordmark: "Mention",
       ),
       modes: [
         SidebarMode(id: "standard", label: String(localized: "deck.mode.standard", defaultValue: "Standard"), icon: { size in Icon(.home5).size(size) }),
