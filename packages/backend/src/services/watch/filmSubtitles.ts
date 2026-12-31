@@ -29,3 +29,12 @@ export function withoutContactCues(srt: string): string {
     .filter((cue) => !/\S+@\S+\.\S+/.test(cue))
     .join('\n\n');
 }
+
+/**
+ * A publisher's subtitle file as text: UTF-8 unless its definition names the encoding it was saved in (a WHATWG
+ * label: `windows-1252`, `windows-1251`). Strict: a file that is not what its label says stops the run, since
+ * a wrongly decoded track would ship wrong characters.
+ */
+export function decodeSubtitleFile(bytes: Uint8Array, encoding = 'utf-8'): string {
+  return new TextDecoder(encoding, { fatal: true }).decode(bytes);
+}

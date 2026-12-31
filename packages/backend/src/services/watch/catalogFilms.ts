@@ -188,6 +188,8 @@ export type FilmSubtitleDefinition = { language: string; label: string } & (
       /** An SRT or WebVTT file the publisher serves at its own address. */
       source: 'url';
       url: string;
+      /** The file's character encoding when it is not UTF-8 (a WHATWG label, `windows-1252`). */
+      encoding?: string;
       credit: string;
       creditUrl: string;
       license: { name: string; url: string };
@@ -527,6 +529,32 @@ const scp096Captions = (language: string): FilmSubtitleDefinition => ({
   creditUrl: 'https://www.youtube.com/watch?v=MEOZkf4imaM',
   license: { name: 'CC BY-SA 3.0', url: 'https://creativecommons.org/licenses/by-sa/3.0/' },
 });
+
+/** La Educación Prohibida's licence, on the film, its versions and its promotional pieces (https://educacionprohibida.com/?p=legales). */
+const CC_BY_NC_SA_3_0 = {
+  name: 'CC BY-NC-SA 3.0',
+  url: 'https://creativecommons.org/licenses/by-nc-sa/3.0/',
+};
+
+/**
+ * The producers' official subtitles of La Educación Prohibida's full version, SRT files they serve at
+ * https://educacionprohibida.com/?p=descargas: `entries` are `<BCP 47 tag>:<their code>[:<encoding>]`.
+ * Three are not saved as UTF-8 (es_ES and pt_BR as Windows-1252, bg_BG as Windows-1251).
+ */
+const educacionProhibidaCaptions = (entries: string): FilmSubtitleDefinition[] =>
+  entries.split(' ').map((entry) => {
+    const [language = '', code = '', encoding] = entry.split(':');
+    return {
+      language,
+      label: languageName(language),
+      source: 'url',
+      url: `https://educacionprohibida.com/datos/pelicula/completa/subtitulos/subtitulos.php?v=${code}`,
+      ...(encoding ? { encoding } : {}),
+      credit: 'La Educación Prohibida, CC BY-NC-SA 3.0',
+      creditUrl: 'https://educacionprohibida.com/?p=descargas',
+      license: CC_BY_NC_SA_3_0,
+    };
+  });
 
 /**
  * A synopsis in one language (ISO 639-1). Every film states one in each language of the app
@@ -8136,5 +8164,84 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     poster: { at: 128, centerX: 0.5 },
     trailer: { at: 40, seconds: 15 },
     spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'la-educacion-prohibida',
+    kind: 'movie',
+    title: 'La Educación Prohibida',
+    synopsis: [
+      en(
+        'An Argentine documentary that questions the logic of modern schooling and the way education is understood. Across eight Ibero-American countries, it gathers alternative educational experiences and the voices of educators, families, students and specialists. In Spanish.',
+      ),
+      es(
+        'Documental argentino que cuestiona las lógicas de la escolarización moderna y la forma de entender la educación. A lo largo de ocho países iberoamericanos, reúne experiencias educativas alternativas y las voces de educadores, familias, estudiantes y especialistas.',
+      ),
+      ar(
+        'فيلم وثائقي أرجنتيني يتساءل عن منطق التعليم المدرسي الحديث وعن الطريقة التي يُفهَم بها التعليم. وفي ثماني دول من أمريكا الإيبيرية، يجمع تجارب تعليمية بديلة وأصوات المعلمين والأسر والطلاب والمتخصصين. بالإسبانية.',
+      ),
+      bn(
+        'একটি আর্জেন্টিনীয় প্রামাণ্যচিত্র, যা আধুনিক স্কুলশিক্ষার যুক্তি এবং শিক্ষাকে বোঝার ধরন নিয়ে প্রশ্ন তোলে। আইবেরো-আমেরিকার আটটি দেশ জুড়ে এটি বিকল্প শিক্ষার অভিজ্ঞতা এবং শিক্ষক, পরিবার, শিক্ষার্থী ও বিশেষজ্ঞদের কণ্ঠ একত্র করে। স্পেনীয় ভাষায়।',
+      ),
+      ca(
+        "Documental argentí que qüestiona les lògiques de l'escolarització moderna i la manera d'entendre l'educació. A través de vuit països iberoamericans, reuneix experiències educatives alternatives i les veus d'educadors, famílies, estudiants i especialistes. En castellà.",
+      ),
+      de(
+        'Ein argentinischer Dokumentarfilm, der die Logik der modernen Schulbildung und das Verständnis von Bildung hinterfragt. In acht iberoamerikanischen Ländern versammelt er alternative Bildungserfahrungen und die Stimmen von Lehrkräften, Familien, Lernenden und Fachleuten. Auf Spanisch.',
+      ),
+      fr(
+        "Un documentaire argentin qui interroge la logique de la scolarisation moderne et la manière de concevoir l'éducation. À travers huit pays ibéro-américains, il rassemble des expériences éducatives alternatives et la parole d'éducateurs, de familles, d'élèves et de spécialistes. En espagnol.",
+      ),
+      hi(
+        'एक अर्जेंटीनी वृत्तचित्र जो आधुनिक स्कूली शिक्षा के तर्क और शिक्षा को समझने के तरीके पर सवाल उठाता है। आठ इबेरो-अमेरिकी देशों में यह वैकल्पिक शैक्षिक अनुभवों और शिक्षकों, परिवारों, विद्यार्थियों तथा विशेषज्ञों की आवाज़ों को एक साथ लाता है। स्पेनिश भाषा में।',
+      ),
+      id(
+        'Dokumenter Argentina yang mempertanyakan logika persekolahan modern dan cara pendidikan dipahami. Di delapan negara Ibero-Amerika, film ini menghimpun pengalaman pendidikan alternatif beserta suara para pendidik, keluarga, pelajar, dan pakar. Dalam bahasa Spanyol.',
+      ),
+      it(
+        "Un documentario argentino che mette in discussione le logiche della scolarizzazione moderna e il modo di intendere l'educazione. In otto paesi iberoamericani, raccoglie esperienze educative alternative e le voci di educatori, famiglie, studenti e specialisti. In spagnolo.",
+      ),
+      ja(
+        '近代的な学校教育の論理と、教育のとらえ方そのものを問い直すアルゼンチンのドキュメンタリー。イベロアメリカの8か国で、オルタナティブな教育の実践と、教育者、家族、生徒、専門家たちの声を集める。スペイン語。',
+      ),
+      pt(
+        'Documentário argentino que questiona as lógicas da escolarização moderna e a forma de entender a educação. Em oito países ibero-americanos, reúne experiências educativas alternativas e as vozes de educadores, famílias, estudantes e especialistas. Em espanhol.',
+      ),
+      ru(
+        'Аргентинский документальный фильм, который ставит под сомнение логику современной школы и само понимание образования. В восьми ибероамериканских странах он собирает альтернативные образовательные практики и голоса педагогов, семей, учащихся и специалистов. На испанском языке.',
+      ),
+      tr(
+        'Modern okullaşmanın mantığını ve eğitimin nasıl anlaşıldığını sorgulayan bir Arjantin belgeseli. Sekiz İbero-Amerikan ülkesinde alternatif eğitim deneyimlerini; eğitimcilerin, ailelerin, öğrencilerin ve uzmanların seslerini bir araya getiriyor. İspanyolca.',
+      ),
+      zh(
+        '一部阿根廷纪录片,对现代学校教育的逻辑以及人们理解教育的方式提出质疑。影片走访八个伊比利亚美洲国家,汇集了各种另类教育实践,以及教育工作者、家庭、学生和专家的声音。西班牙语。',
+      ),
+    ],
+    year: 2012,
+    runtimeMinutes: 145,
+    director: 'German Doin',
+    genres: ['documentary'],
+    licenseId: 'CC-BY-NC-SA-3.0',
+    nonMonetizedLock: true,
+    attribution: 'La Educación Prohibida, German Doin, CC BY-NC-SA 3.0',
+    rights: {
+      sourceUrl: 'https://educacionprohibida.com/?p=legales',
+      licensor: 'La Educación Prohibida',
+      notes:
+        'CC BY-NC-SA 3.0 Unported: https://educacionprohibida.com/?p=legales states that the film, its versions and its promotional audiovisual pieces (trailers and others) are licensed so; the commercialization rights are reserved by the producers. Published by Oxy only as Legal approved it: no ads, no paywall, and excluded from Boost and from any campaign for the film (non_monetized_lock; a catalog post is never boostable). Credit as Legal asked: "La Educación Prohibida, German Doin, CC BY-NC-SA 3.0", linking the licence and the legal page. Credits: https://educacionprohibida.com/?p=creditos. Research and script German Doin and Verónica Guzzo, integral realization German Doin; production Asociación Civil Redes de Pares and Reevo; international co-production Maria Farinha Producciones; original music and sound design Juan Mac Lean and Javier Ruiz; the songs used are stated there to be published under Creative Commons licenses. Spoken in Spanish; the file\'s audio stream is tagged English by the producers, and the seed remuxes it losslessly with the Spanish tag (download.audioLanguage). File: the producers\' official full version, SD 480p MP4 (854x480 H.264, AAC stereo, 8718.7 s, 1,496,618,065 bytes) from https://www.educacionprohibida.educatecnia.com/completa/la_educacion_prohibida-completa-480p.mp4, the mirror their download page names; their 1080p downloads (educatecnia, iccbroadcast, reevo mirrors and the torrent) answered 404, 502, an expired certificate and a redirect loop on 2026-12-31, and copies on other sites are third-party uploads. Subtitles: the 13 official SRT tracks of the full version from https://educacionprohibida.com/?p=descargas (es, en, pt-BR, ca, fr, it, de, hy, sr in Latin script, hu, ro, he, bg), es and pt-BR decoded from Windows-1252 and bg from Windows-1251, converted to WebVTT; no machine translation. No Portuguese dub: the official Portuguese-audio version (https://www.youtube.com/watch?v=OTerSwwxR9Y) is published on YouTube only, which refused a download from our box (bot check, DRM; not circumvented), and no official non-YouTube file was found; any dub or subtitle track Mention packages keeps this license. Artwork: frames of the film with no text (backdrop at 842 s, poster at 8042 s, preview from 830 s); no title logo (the film publishes none usable as is), no AI imagery.',
+    },
+    allowedCountries: null,
+    featuredRank: null,
+    download: {
+      url: 'https://www.educacionprohibida.educatecnia.com/completa/la_educacion_prohibida-completa-480p.mp4',
+      mime: 'video/mp4',
+      audioLanguage: 'es',
+    },
+    backdrop: { at: 842 },
+    poster: { at: 8042, centerX: 0.72 },
+    trailer: { at: 830, seconds: 15 },
+    subtitles: educacionProhibidaCaptions(
+      'es:es_ES:windows-1252 en:en_EN pt-BR:pt_BR:windows-1252 ca:ca_CA fr:fr_FR it:it_IT de:de_DE hy:hy_HY sr-Latn:sr_SR hu:hu_HU ro:ro_RO he:he_HE bg:bg_BG:windows-1251',
+    ),
+    spokenAudioLanguages: ['es'],
   },
 ];

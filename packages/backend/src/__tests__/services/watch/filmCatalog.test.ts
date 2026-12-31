@@ -49,7 +49,7 @@ import {
 import { framesMayBeCut } from '../../../scripts/seedCatalogFilms';
 import { filmShareImage } from '../../../services/webshell/shareImage';
 import { noDerivativeFilmMedia } from '../../../services/posts/postHydration/dto';
-import { srtToVtt, subtitleToVtt } from '../../../services/watch/filmSubtitles';
+import { decodeSubtitleFile, srtToVtt, subtitleToVtt } from '../../../services/watch/filmSubtitles';
 import { attachHistoryPosts } from '../../../services/watch/watchHistory';
 import { PRODUCER_TRACKS, TRANSLATED_TRACKS } from '../../../scripts/seedCatalogFilms';
 
@@ -980,6 +980,78 @@ describe("a publisher's subtitle file", () => {
     expect(
       subtitleToVtt('\uFEFFWEBVTT\r\n\r\nCue-1\r\n00:00:05.000 --> 00:00:12.000\r\nHi\r\n'),
     ).toBe('WEBVTT\n\nCue-1\n00:00:05.000 --> 00:00:12.000\nHi\n');
+  });
+});
+
+describe("a publisher's subtitle file's encoding", () => {
+  it('is UTF-8 unless its definition names another, and a file that is not what its label says stops the run', () => {
+    expect(decodeSubtitleFile(new TextEncoder().encode('Educación'))).toBe('Educación');
+    // "ó" is one byte (0xF3) in Windows-1252 and Cyrillic "Р" is 0xD0 in Windows-1251.
+    expect(decodeSubtitleFile(new Uint8Array([0x45, 0x64, 0xf3]), 'windows-1252')).toBe('Edó');
+    expect(decodeSubtitleFile(new Uint8Array([0xd0, 0xe0]), 'windows-1251')).toBe('Ра');
+    expect(() => decodeSubtitleFile(new Uint8Array([0x45, 0xf3]))).toThrow();
+  });
+});
+
+describe('La Educación Prohibida', () => {
+  const film = CATALOG_FILMS.find((item) => item.slug === 'la-educacion-prohibida');
+
+  it("is CC BY-NC-SA 3.0, never monetized, credited and linked as its licensor's legal page asks", () => {
+    expect(film).toBeDefined();
+    if (!film) return;
+    expect(film.licenseId).toBe('CC-BY-NC-SA-3.0');
+    expect(FILM_LICENSES[film.licenseId]).toEqual({
+      name: 'CC BY-NC-SA 3.0',
+      url: 'https://creativecommons.org/licenses/by-nc-sa/3.0/',
+      allowsCommercial: false,
+      allowsDerivatives: true,
+      shareAlike: true,
+    });
+    expect(film.nonMonetizedLock).toBe(true);
+    expect(film.attribution).toBe('La Educación Prohibida, German Doin, CC BY-NC-SA 3.0');
+    expect(film.rights.sourceUrl).toBe('https://educacionprohibida.com/?p=legales');
+    expect(film.allowedCountries).toBeNull();
+    expect(film.titleLogos).toBeUndefined();
+    expect(film.audioTracks).toBeUndefined();
+    expect(film.download.audioLanguage).toBe('es');
+    expect(film.spokenAudioLanguages).toEqual(['es']);
+  });
+
+  it('has the producers’ 13 official subtitle tracks, each under the film’s license, decoded as they were saved', () => {
+    const tracks = film?.subtitles ?? [];
+    expect(tracks.map((track) => track.language)).toEqual([
+      'es',
+      'en',
+      'pt-BR',
+      'ca',
+      'fr',
+      'it',
+      'de',
+      'hy',
+      'sr-Latn',
+      'hu',
+      'ro',
+      'he',
+      'bg',
+    ]);
+    const encodings: Record<string, string> = {};
+    for (const track of tracks) {
+      if (track.source !== 'url') throw new Error(`${track.language} is not an official file`);
+      expect(track.url).toStartWith(
+        'https://educacionprohibida.com/datos/pelicula/completa/subtitulos/subtitulos.php?v=',
+      );
+      expect(track.license).toEqual({
+        name: 'CC BY-NC-SA 3.0',
+        url: 'https://creativecommons.org/licenses/by-nc-sa/3.0/',
+      });
+      expect(track.creditUrl).toBe('https://educacionprohibida.com/?p=descargas');
+      if (track.encoding) encodings[track.language] = track.encoding;
+    }
+    expect(encodings).toEqual({
+      es: 'windows-1252',
+      'pt-BR': 'windows-1252',
+      bg: 'windows-1251',
+    });
   });
 });
 

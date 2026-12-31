@@ -262,6 +262,10 @@ byte; the code page number in the file is not its encoding) and the italics and 
 code table than Latin is refused. Meridian's en (SDH), da and sw tracks are kept in `packages/backend/src/services/watch/subtitles/meridianNetflix.json`
 (`sw`: the file Netflix names `sv` holds Kiswahili).
 
+A publisher's SRT that is not saved as UTF-8 names its `encoding` (a WHATWG label, `windows-1252`) in the track's definition; it is
+decoded strictly, so a file that is not what its label says stops the run. La Educación Prohibida: the producers' 13 SRT tracks of the
+full version (es, en, pt-BR, ca, fr, it, de, hy, sr-Latn, hu, ro, he, bg; es and pt-BR are Windows-1252, bg is Windows-1251), CC BY-NC-SA 3.0.
+
 Pendatang: en, ms, zh-Hans, zh-Hant, it, yue from Commons; es, ta, id, ja from Kuman Pictures'
 official YouTube upload (CC BY 3.0, recorded in the film's rights notes).
 
@@ -335,7 +339,7 @@ Dreceres (0–118.3 s) and Cosmos Laundromat (0–17.3 s) have one; the other fi
 ## Licences
 
 A film states its `licenseId` (`services/watch/filmLicense.ts`: `CC-BY-4.0`, `CC-BY-3.0`,
-`CC-BY-SA-3.0`, `CC-BY-SA-4.0`, `CC-BY-NC-SA-4.0`, `CC-BY-NC-ND-3.0`, `CC-BY-ND-2.0`, `CC0-1.0`, `PDM`, `custom`); the block's `license_name`,
+`CC-BY-SA-3.0`, `CC-BY-SA-4.0`, `CC-BY-NC-SA-3.0`, `CC-BY-NC-SA-4.0`, `CC-BY-NC-ND-3.0`, `CC-BY-ND-2.0`, `CC0-1.0`, `PDM`, `custom`); the block's `license_name`,
 `license_url`, `allows_commercial`, `allows_derivatives` and `share_alike` come from that one table,
 with `source_url`, `attribution_text`, `rights_holder` and `age_rating`. A written permission
 (`permission_doc_url`, `permission_scope`: `ads`, `paid`, `derivatives`) is set on the row itself,
@@ -345,6 +349,10 @@ never in code, and is never served by the API, the page or its JSON-LD.
   it has `non_monetized_lock` (which a noncommercial film needs). The seed refuses otherwise.
 - `canMonetize(film, 'ads' | 'paid')` is the gate for ads, paywalls and paid promotion: never for a
   locked film; else commercial use, or a written permission whose scope names that kind.
+  What enforces it today: a catalog post has visibility `catalog`, and a Boost needs a `public` post
+  (`postRestrictions`: `not-public`), so a film is refused at purchase, in the pot and in delivery whatever its
+  license. Mention has no ad placement, and no film is behind a paywall or a membership. `canMonetize` itself
+  has no caller yet: a feature that adds ads or paid access must ask it.
 
 ## Watch's pages
 
