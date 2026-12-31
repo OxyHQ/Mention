@@ -21,6 +21,7 @@
 // a signed-in reader's is their pinned feeds (`GET /feed/preferences`), read when the session names them.
 
 import AskAlia
+import lazy { AskAliaButton } from "AskAlia"
 import Core
 import Feed
 import Interstitials
@@ -258,7 +259,9 @@ public struct HomeScreen: View {
         .toolbar(
           // Alia's launcher (the Gemies SDK's `AskAliaButton`): its own glass pill lit by her spectrum, reading her suggestions,
           // beside the group, never a segment of it. It opens her sheet out of its glass; signed out, the sign-in.
-          AskAliaButton(label: String(localized: "header.askAlia", defaultValue: "Ask Alia")),
+          Deferred {
+            AskAliaButton(label: String(localized: "header.askAlia", defaultValue: "Ask Alia"))
+          },
           Button(Icon(.notification3))
             .shape(.circle)
             .style(.glass)

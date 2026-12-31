@@ -14,22 +14,6 @@
 import Core
 import MentionTypes
 
-/// The client the profile is read with: Mention's API (`mentionAPIBase`), signed out. A host with a
-/// session provides its own (`.environment(\.profileClient, client)`), the viewer's bearer on every
-/// request. The screens add the reader's language to either (`withReaderLanguage`), as React
-/// Native's do, so a post reads in the same language on both.
-public let profileClient = EnvironmentKey(
-  "profileClient",
-  default: mentionPublicClient(language: ""),
-)
-
-/// The client Oxy's own API is read with (the reader's mutual followers): Oxy's API (`oxyAPIBase`),
-/// signed out. A host with a session provides its own, the reader's bearer on every request.
-public let profileOxyClient = EnvironmentKey(
-  "profileOxyClient",
-  default: oxyPublicClient(language: ""),
-)
-
 /// `UserNameResponse`: the structured name. `displayName` is what a reader sees.
 public struct ProfileName: Codable, Equatable {
   public var first: String? = none

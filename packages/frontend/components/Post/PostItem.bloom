@@ -152,10 +152,6 @@ public func postVideoAddress(_ post: HydratedPost, _ mediaId: String) -> String?
   return videoAddress(shown.id, media, index: index)
 }
 
-/// The composer answering a post (the original's `/compose?replyToPostId=`), and quoting one (`/compose?quotePostId=`).
-public func postReplyAddress(_ id: String) -> String { "/compose/reply/\(percentEncoded(id))" }
-public func postQuoteAddress(_ id: String) -> String { "/compose/quote/\(percentEncoded(id))" }
-
 public struct PostItem: View, Equatable {
   let post: HydratedPost
   var commands: PostCommands? = none

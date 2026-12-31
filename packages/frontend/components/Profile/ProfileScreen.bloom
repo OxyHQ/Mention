@@ -19,6 +19,7 @@ import Core
 import CoverHeader
 import Explainers
 import Feed
+import lazy { Feed } from "Feed"
 import Live
 import LiveUpdates
 import Media
@@ -852,23 +853,36 @@ public struct ProfileScreen: View {
     ProfileTabStrip(tabs: tabs(), active: active(), onSelect: { key in select(key) })
   }
 
+  /// Keep the loaded profile and its tabs in place while the selected list loads.
+  func loadingTab(_ head: View, _ strip: View) -> View {
+    VStack(spacing: .none) {
+      head
+      strip
+      FeedSkeleton(count: PROFILE_SKELETON_ROWS)
+    }
+  }
+
   /// The list of tab `key` under `head` and `strip`, or what the profile is while it has no account to show (loading, missing,
   /// failed). A tab opens at the top with the summary showing, as a tab's own route does on the web (`app/(app)/[username]/<tab>`).
   func tabList(_ key: String, _ head: View, _ strip: View) -> View {
     if let account = user(), isFeedTab(key) && !withholds(account, design()?.privacy) {
       // A tab of posts: the feed every list of posts is, under the summary and the strip.
-      Feed(
-        feedKey: "profile:\(account.id):\(key)",
-        type: FeedType(rawValue: profileTabSurface(key)) ?? FeedType.posts,
-        read: profileFeedRead(reader(), account.id, key),
-        actions: actions,
-        header: head,
-        strip: strip,
-        // A profile offers no "N new posts" pill (the original's), its own or another's.
-        offersNewPosts: false,
-      )
-      .frame(width: .full)
-      .id("list:\(key)")
+      Deferred {
+        Feed(
+          feedKey: "profile:\(account.id):\(key)",
+          type: FeedType(rawValue: profileTabSurface(key)) ?? FeedType.posts,
+          read: profileFeedRead(reader(), account.id, key),
+          actions: actions,
+          header: head,
+          strip: strip,
+          // A profile offers no "N new posts" pill (the original's), its own or another's.
+          offersNewPosts: false,
+        )
+        .frame(width: .full)
+        .id("list:\(key)")
+      } placeholder: {
+        loadingTab(head, strip)
+      }
     } else if let account = user(), let host = hostedTab, profileHostedTabs.contains(key) && !withholds(account, design()?.privacy) {
       // A tab another module draws (Jobs, the Shop), under the same summary and strip.
       host(ProfileHostedTab(key: key, account: account, owns: isOwn(), head: head, strip: strip)).frame(width: .full).id("list:\(key)")
@@ -889,11 +903,7 @@ public struct ProfileScreen: View {
         .frame(width: .full)
         .id("list:\(key)")
       } placeholder: {
-        VStack(spacing: .none) {
-          head
-          strip
-          FeedSkeleton(count: PROFILE_SKELETON_ROWS)
-        }
+        loadingTab(head, strip)
       }
     } else if load == .notFound {
       ProfileUnavailable(
