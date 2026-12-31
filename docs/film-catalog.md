@@ -308,11 +308,21 @@ license allows no derivatives (`CC-BY-ND-2.0`, `CC-BY-NC-ND-3.0`) takes only a t
 published itself, marked `official: true` and recorded in the film's rights notes.**
 
 **Existing films.** `--only=audio` (never part of a run that names no group) compares the definition's
-tracks with the stored ones and, when they differ, encodes the feature again from `download`, stores it
-as a new file and writes `audio_tracks`, `video_file_id` and the post's media in one transaction, then
-refreshes the media's facts (Oxy transcodes the new file; the old one stays until the account's files are
-pruned). A plan prints the change and says the feature is rebuilt on apply. A film with `audioTracks`
-cannot be written from existing files (`--video-file-id`): its encode is what is checked.
+tracks with the stored ones and, when they differ, encodes the feature again from `download` and stores it
+as a new file, named by what it is made of (`stagedFeatureName`: the source and each track's file and
+offset). **The film keeps its current feature until the new one's whole ladder is stored.** Oxy publishes a
+ladder rung by rung and the catalog shows a film only with its whole ladder (above), so naming the new
+file at once would take the film off the page for as long as the ladder takes (an hour or more for a
+feature-length 1080p). The run waits for the file's master to be the whole one, with every rendition
+answering and one as tall as the file, up to the one-shot's bound (55 minutes less a margin); only then
+does it write `audio_tracks`, `video_file_id` and the post's media in one transaction (the new item carries
+the new file's own `hlsReadyAt`, so the page streams it from the first request), then refreshes the media's
+facts (the old file stays until the account's files are pruned). A run that ends first says so (`stored but
+its ladder is not whole yet`), leaves the file in the library and writes nothing else of the audio group;
+the next `--only=audio` run finds the file by its name and goes straight to the wait, with nothing
+downloaded, encoded or sent again. A plan prints the change and says the feature is rebuilt on apply. A
+film with `audioTracks` cannot be written from existing files (`--video-file-id`): its encode is what is
+checked.
 
 **Reading it.** `GET /watch/films/:id` returns `audioTracks` (`FilmAudioTrack`: `language`, `label`,
 `kind`, `original`, `credit`, `creditUrl`, `license`) only when the film has two or more; the playlist
@@ -635,6 +645,29 @@ to its countries first (see "The files themselves": it needs `operator_oxy_user_
 then writes the list. Removing the list does the reverse: the files are released first, then the film is
 worldwide. After the film's stream is ready, repeat the `rights` run once as an `apply`: it reads `applied`
 for every file, so the ladder's last renditions are known to be limited too.
+
+**Replacing a feature (the film stays up).** A film already written takes a new feature through the `audio`
+group ("Audio tracks", Existing films): the new file is stored first, the film keeps playing its current
+one, and the swap is written only when the new file's whole ladder is stored. That is the only way a film is
+re-encoded without leaving the page; naming the new file before its ladder is whole would hide the film
+(`filmLadder.ts`). A source the one-shot cannot fetch (a YouTube upload: its bot check is not bypassed, so
+the definition's `url` is the source of record and not an address the seed reads) is made on an operator's
+machine and stored for the run to find:
+
+1. Take the official files without cookies, and build the feature with the seed's own arguments
+   (`streamingEncodeArgs`: the picture copied untouched, each track an AAC stream tagged with its language
+   and name, an extra track trimmed by its `offsetSec`). Measure each extra track against the film's own
+   sound (cross-correlation at several points: a constant offset, no drift) before it is named in the
+   definition.
+2. Store it in @mention's Oxy Files, public, on the operator's request, under `stagedFeatureName(film)` (the
+   name states the source and each track's file, stream and offset, so a changed definition is a new name
+   and the stored file is never taken for another). Oxy starts the ladder when the file is uploaded.
+3. Run the seed with `only=audio`, first as a `dry_run` (it says whether the file is stored), then as an
+   `apply`. A run that ends before the ladder is whole says so and changes nothing else of the group; the next
+   one takes the file from the library and goes straight to the wait.
+
+The old file stays in Oxy until the account's files are pruned (`pruneCatalogAccountFiles`), which keeps
+whatever a film or post names.
 
 **Field groups.** `--only=<group>,…` limits a run to some groups of films already written: nothing
 outside them is read, fetched or written (no subtitle fetch without `subtitles`, no media refresh

@@ -4,6 +4,8 @@ import {
   PENDING_RECHECK_MS,
   forgetHlsLadderVerdicts,
   hlsLadderFinished,
+  inspectLadder,
+  masterHeights,
   masterRenditions,
 } from '../../../services/watch/filmLadder';
 
@@ -155,5 +157,61 @@ describe('hlsLadderFinished', () => {
     files['hls_720p.m3u8'] = '#EXTM3U';
     expect(await hlsLadderFinished(HLS_URL, fetchImpl, PENDING_RECHECK_MS - 1)).toBe(false);
     expect(await hlsLadderFinished(HLS_URL, fetchImpl, PENDING_RECHECK_MS + 1)).toBe(true);
+  });
+});
+
+describe('masterHeights', () => {
+  it("reads each video rendition's pixel height and nothing else", () => {
+    const master = `#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio",NAME="Português",LANGUAGE="por",URI="hls_audio_1.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080
+hls_1080p.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360
+hls_360p.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=900000
+hls_unsized.m3u8
+`;
+    expect(masterHeights(master)).toEqual([1080, 360]);
+  });
+});
+
+describe('inspectLadder', () => {
+  const master = (heights: number[]) =>
+    `#EXTM3U\n${heights
+      .map(
+        (height) =>
+          `#EXT-X-STREAM-INF:BANDWIDTH=1000,RESOLUTION=${Math.round((height * 16) / 9)}x${height}\nhls_${height}p.m3u8`,
+      )
+      .join('\n')}\n`;
+
+  it('says which heights a whole ladder offers', async () => {
+    const { fetchImpl } = cdn('hls_master.m3u8', {
+      'hls_master.m3u8': master([360, 1080]),
+      'hls_360p.m3u8': '#EXTM3U',
+      'hls_1080p.m3u8': '#EXTM3U',
+    });
+    expect(await inspectLadder(HLS_URL, fetchImpl)).toEqual({
+      finished: true,
+      heights: [360, 1080],
+    });
+  });
+
+  it('is not finished while a rung it lists is still missing, and still reports the heights', async () => {
+    const { fetchImpl } = cdn('hls_master.m3u8', {
+      'hls_master.m3u8': master([360, 1080]),
+      'hls_360p.m3u8': '#EXTM3U',
+    });
+    expect(await inspectLadder(HLS_URL, fetchImpl)).toEqual({
+      finished: false,
+      heights: [360, 1080],
+    });
+  });
+
+  it('is not finished under a partial master', async () => {
+    const { fetchImpl } = cdn('hls_master_360p.m3u8', {
+      'hls_master_360p.m3u8': master([360]),
+      'hls_360p.m3u8': '#EXTM3U',
+    });
+    expect(await inspectLadder(HLS_URL, fetchImpl)).toEqual({ finished: false, heights: [] });
   });
 });
