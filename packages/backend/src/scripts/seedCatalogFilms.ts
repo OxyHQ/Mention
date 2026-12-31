@@ -1666,7 +1666,8 @@ async function main(): Promise<void> {
         }
       }
       if (apply) await writtenOrRestored(restore, () => applyPlan(plan));
-      if (!inScope(scope, 'media')) continue;
+      // A feature just swapped in has its facts refreshed whatever the run's groups: the post names a new file.
+      if (!inScope(scope, 'media') && !feature) continue;
       if (!apply) {
         say("  media: Oxy's facts of its files are read on apply, written only where they changed");
         continue;
