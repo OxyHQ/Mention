@@ -1,4 +1,4 @@
-import { withGemiesSdkCsp } from '@gemies/sdk/csp';
+import { withGemiesSdkCsp } from '@gemies/server/csp';
 import type { PublicDeploymentInfo } from '@mention/shared-types/deployment';
 import { EXPECTED_VIEWER_HEADER } from '@mention/shared-types/common';
 import {

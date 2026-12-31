@@ -27,7 +27,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@gemies/sdk": "catalog:",
+    "@gemies/server": "catalog:",
     "@aws-sdk/credential-provider-node": "3.972.102",
     "@clarity.surf/sdk": "0.14.0",
     "@crowdsource.you/contracts": "1.7.0",

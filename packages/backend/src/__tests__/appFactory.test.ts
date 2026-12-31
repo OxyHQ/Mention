@@ -1,4 +1,4 @@
-import { GEMIES_SDK_CSP } from '@gemies/sdk/csp';
+import { GEMIES_SDK_CSP } from '@gemies/server/csp';
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
 import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -810,7 +810,7 @@ describe('createApp', () => {
       .slice(1);
 
     // Exact tokens, never substrings: everything the embedded Alia SDK declares
-    // (`@gemies/sdk/csp`) — its API, the voice call's socket, the avatar runtime.
+    // (`@gemies/server/csp`) — its API, the voice call's socket, the avatar runtime.
     // The hosts are the SDK's own, never restated here.
     for (const source of GEMIES_SDK_CSP.connectSrc) expect(connectSources).toContain(source);
     expect(connectSources).not.toContain('https:');

@@ -9,13 +9,6 @@ and typecheck gates before merging.
 current and that the lockfile has no duplicate Oxy versions; CI never rewrites
 the manifest, installs `latest`, or updates dependencies at application startup.
 
-`@oxy.so/services` depends on `@peable.to/sdk` at an exact version (it imports
-`@peable.to/sdk/display`), so the catalog's `@peable.to/sdk` moves only with a
-services release that pins the same version, and both are bumped together.
-There is no root override for it: one would either force services outside the
-version it declares, which `validate-lockfile` refuses, or the app would ship a
-second SDK copy.
-
 ## Expo-managed versions
 
 Native modules the Expo SDK pins (its bundled native-module list) move with
@@ -49,10 +42,6 @@ move it when the reason goes away.
   peers `typescript <6.1.0`, and TypeScript 7.0's package exports no compiler
   API for it to load.
 - `postgres` stays on 3.4: `@oxy.so/db` peers `postgres ^3.4.9`.
-- `@react-native-async-storage/async-storage` stays on 2.x: `@gemies/sdk`
-  peers `^2.2.0` (`@oxy.so/core`, `@oxy.so/services` and `@oxy.so/protocol`
-  already accept 3).
-- `react-native-audio-api` stays on 0.13: `@gemies/sdk` peers `^0.13.6`.
 - `nativewind` 5.0.0-rc.0 and `react-native-css` 3.1.0-rc.0: `@oxy.so/bloom`
   depends on `react-native-css` 3.1.0-rc.0 exactly and peers `nativewind`
   `>=5.0.0 || 5.0.0-rc.0`.
