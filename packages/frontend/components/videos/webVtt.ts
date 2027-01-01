@@ -1,3 +1,5 @@
+import { textOutsideTags } from '@/utils/plainText';
+
 /** Plain-text WebVTT sidecars. Expo can select a manifest stream directly but
  * cannot add a loose subtitle file to an already attached native video. */
 export interface WatchCue {
@@ -29,10 +31,7 @@ export function watchCues(source: string): WatchCue[] {
     const start = seconds(timing[1]),
       end = seconds(timing[2]);
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) continue;
-    const text = lines
-      .slice(index + 1)
-      .join('\n')
-      .replace(/<[^>]*>/g, '')
+    const text = textOutsideTags(lines.slice(index + 1).join('\n'), 'vtt')
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>')
       .replaceAll('&nbsp;', ' ')

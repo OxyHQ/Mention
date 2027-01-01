@@ -89,3 +89,10 @@ it('selects only active WebVTT cue text and ignores metadata, styling and malfor
   expect(watchCueAt(cues, 3602.003)).toBe('Final');
   expect(watchCueAt(cues, 3604)).toBeUndefined();
 });
+
+it('keeps comparisons and escaped text in cues, without voice or timing annotations', () => {
+  const [cue] = watchCues(
+    "00:01.000 --> 00:06.000\n<v Ana's voice>2 < 3 and 4 > 2 <00:02.000><b>yes</b> &lt;ok&gt; <",
+  );
+  expect(cue.text).toBe('2 < 3 and 4 > 2 yes <ok> <');
+});

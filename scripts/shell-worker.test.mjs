@@ -6,7 +6,12 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { carryAssets } from '../deploy/web/carry-assets.mjs';
-import { checkExport, inlineHashes, routePatterns } from '../deploy/web/check-first-load.mjs';
+import {
+  checkExport,
+  inlineHashes,
+  inlineScripts,
+  routePatterns,
+} from '../deploy/web/check-first-load.mjs';
 import { createWorker } from '../packages/frontend/worker/index.mjs';
 
 const shell = readFileSync(
@@ -513,8 +518,21 @@ test('malformed, blocked or offline origins cannot turn failures into indexable 
   assert.equal(cache.size, 0);
 });
 
+test('inline script hashes follow HTML parsing, including attributes and line endings', () => {
+  const markup = [
+    '<!-- <script>comment()</script> -->',
+    '<script src=external.js>external()</script>',
+    '<script type="application/ld+json">{}</script>',
+    '<script type=application/json>{}</script>',
+    '<SCRIPT data-src="a > b">first()\r\nsecond()</SCRIPT >',
+    '<script>first()\nsecond()</script>',
+  ].join('');
+  assert.deepEqual(inlineHashes(markup), inlineHashes('<script>first()\nsecond()</script>'));
+});
+
 test('Trusted Types admits Metro chunks and inert structured data, and the boot guard reloads once', () => {
-  const source = shell.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const [source] = inlineScripts(shell);
+  assert.ok(source);
   let policy;
   let onError;
   let reloads = 0;
@@ -637,6 +655,13 @@ test('static gate detects a broken entry, wrong API host, budget regression and 
   assert.throws(() => checkExport(root, {}), /Missing script/);
   put(chunk, 'fetch("http://localhost:4110")');
   assert.throws(() => checkExport(root, {}), /Unexpected API host/);
+  for (const wrong of [
+    'https://api.mention.org.example',
+    'https://other.test/?u=https://api.mention.org',
+  ]) {
+    put(chunk, `fetch("${wrong}")`);
+    assert.throws(() => checkExport(root, {}), /Missing production Mention API/);
+  }
   put(chunk, script);
   assert.equal(checkExport(root, {}).hashes.length, 1);
   assert.throws(() => checkExport(root, { initialJavascriptBytes: 1 }), /release budget/);

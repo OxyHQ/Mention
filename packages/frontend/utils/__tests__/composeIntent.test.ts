@@ -91,6 +91,16 @@ describe('parseComposeIntent — text', () => {
     });
   });
 
+  it('keeps comparisons and removes markup even when an attribute contains a greater-than sign', () => {
+    expect(parseComposeIntent({ text: '2 < 3 and 6 > 4 <a title="x > y">link</a> <3' })).toEqual({
+      text: '2 < 3 and 6 > 4 link <3',
+    });
+    expect(parseComposeIntent({ text: 'A <b>line</b> and <i' })).toEqual({ text: 'A line and' });
+    expect(parseComposeIntent({ text: "Hello <i title='A > B'>World</i>" })).toEqual({
+      text: 'Hello World',
+    });
+  });
+
   it('drops empty text', () => {
     expect(parseComposeIntent({ text: '   ' })).toEqual({});
   });

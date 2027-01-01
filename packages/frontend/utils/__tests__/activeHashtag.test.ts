@@ -1,6 +1,9 @@
 import { activeHashtag } from '../activeHashtag';
 
-const at = (text: string) => activeHashtag(text.replace('|', ''), text.indexOf('|'));
+function at(text: string) {
+  const [before, after] = text.split('|');
+  return activeHashtag(before + after, before.length);
+}
 
 it.each([
   ['#bar|', { start: 0, query: 'bar' }],

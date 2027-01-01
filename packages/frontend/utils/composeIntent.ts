@@ -1,3 +1,4 @@
+import { textOutsideTags } from './plainText';
 import { stripHandlePrefix } from '@mention/shared-types/handle';
 import { sanitizeHomiioCase, getHomiioCaseUrl } from '@mention/shared-types/homiio';
 /**
@@ -120,7 +121,6 @@ export interface ComposeIntent {
 export type ComposeIntentRawParams = Record<string, string | string[] | undefined>;
 
 const TRUTHY_VALUES: ReadonlySet<string> = new Set(['1', 'true', 'yes', 'on']);
-const HTML_TAG_REGEX = /<[^>]*>/g;
 
 /**
  * Returns the first string for a possibly-array param.
@@ -133,16 +133,13 @@ const firstString = (value: string | string[] | undefined): string | undefined =
   return value;
 };
 
-/** Strip HTML tags from text. Conservative regex — backend re-sanitizes. */
-const stripHtml = (value: string): string => value.replace(HTML_TAG_REGEX, '');
-
 /**
  * Sanitize a free-form text field: trim, strip HTML.
  * Returns `undefined` for empty results so callers can skip the field.
  */
 const sanitizeText = (raw: string | undefined): string | undefined => {
   if (typeof raw !== 'string') return undefined;
-  const cleaned = stripHtml(raw).trim();
+  const cleaned = textOutsideTags(raw, 'html').trim();
   return cleaned.length > 0 ? cleaned : undefined;
 };
 
@@ -375,7 +372,7 @@ export const parseComposeIntent = (raw: ComposeIntentRawParams): ComposeIntent =
   const pollOptionsRaw = parsePipeList(firstString(raw.pollOptions));
   if (pollOptionsRaw.length >= MIN_POLL_OPTIONS) {
     const cleaned = pollOptionsRaw
-      .map((opt) => stripHtml(opt).trim())
+      .map((opt) => textOutsideTags(opt, 'html').trim())
       .filter((opt) => opt.length > 0)
       .slice(0, MAX_POLL_OPTIONS);
     if (cleaned.length >= MIN_POLL_OPTIONS) {

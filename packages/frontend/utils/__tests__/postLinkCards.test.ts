@@ -24,7 +24,7 @@ describe('postLinkCards / withoutCardLinks', () => {
     expect(postLinkCards(text, [document], [quoted]).map((card) => card.url)).toEqual(
       others.slice(0, 4),
     );
-    expect(withoutCardLinks(text, [], aliases).startsWith('https://b.example')).toBe(true);
+    expect(withoutCardLinks(text, [], aliases).split(/\s+/)).toEqual(others);
   });
 
   it('draws no card for a document whose source link is the quoted post, even if it redirects', () => {

@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { parse } from 'parse5';
 import { startupScripts } from '../../packages/frontend/scripts/web-font-preload.mjs';
 import { routePatterns } from './expo-routes.mjs';
 
@@ -14,14 +15,33 @@ export { routePatterns };
 const here = dirname(fileURLToPath(import.meta.url));
 const frontend = resolve(here, '../../packages/frontend');
 
-export function inlineHashes(html) {
-  const hashes = new Set();
-  for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
-    if (/\bsrc\s*=|\btype\s*=\s*["']application\/(?:ld\+)?json/i.test(attrs)) continue;
-    const digest = createHash('sha256').update(body.replace(/\r\n?/g, '\n')).digest('base64');
-    hashes.add(`'sha256-${digest}'`);
+// Hash exactly the text the HTML parser gives an inline script. A selector
+// over the parsed document also skips comments and inert template contents.
+export function inlineScripts(html) {
+  const sources = [];
+  function visit(node) {
+    if (node.tagName === 'script') {
+      const attrs = new Map(node.attrs.map(({ name, value }) => [name, value]));
+      const type = attrs.get('type')?.trim().toLowerCase();
+      if (attrs.has('src') || type === 'application/json' || type === 'application/ld+json') return;
+      sources.push(node.childNodes.map((child) => child.value).join(''));
+      return;
+    }
+    node.childNodes?.forEach(visit);
   }
-  return [...hashes];
+  visit(parse(html));
+  return sources;
+}
+
+export function inlineHashes(html) {
+  return [
+    ...new Set(
+      inlineScripts(html).map((body) => {
+        const digest = createHash('sha256').update(body).digest('base64');
+        return `'sha256-${digest}'`;
+      }),
+    ),
+  ];
 }
 
 export function checkExport(dist, budgets) {
@@ -95,7 +115,11 @@ export function checkExport(dist, budgets) {
       !bytes.includes('localhost:4110') && !bytes.includes('api.mention.earth'),
       `Unexpected API host in ${file}`,
     );
-    if (bytes.includes('https://api.mention.org')) production = true;
+    // The API base is a complete URL literal in the Expo bundle. A path,
+    // query or hostname containing that text is not a deployment target.
+    if (!production && /(["'`])https:\/\/api\.mention\.org\/?\1/.test(bytes.toString('utf8'))) {
+      production = true;
+    }
     if (scripts.has(`/${file}`)) {
       metrics.initialJavascriptBytes += size;
       metrics.initialJavascriptGzipBytes += gzipSync(bytes, { level: 9 }).byteLength;
