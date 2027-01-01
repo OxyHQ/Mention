@@ -1,0 +1,22 @@
+name: SDK listed
+
+# Keep the SDK registry guard for any cross-repository sources. Expo installs
+# the published packages from the lockfile without an adjacent SDK checkout.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-listed-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  listed:
+    uses: OxyHQ/oxy/.github/workflows/sdk-listed.yml@main
