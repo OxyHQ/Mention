@@ -620,6 +620,11 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'story-highlights', author] as const,
   storyHighlight: (viewerId: ViewerId, author: string, id: string) =>
     [...viewerQueryKeys.storyHighlights(viewerId, author), id] as const,
+  profileStories: (viewerId: ViewerId, userId: string) =>
+    [...viewerQueryKeys.all(viewerId), 'profile-stories', userId] as const,
+  // Each link opens a reel, so the same item may be visible at several URLs.
+  storyLink: (viewerId: ViewerId, id?: string) =>
+    [...viewerQueryKeys.all(viewerId), 'story-link', ...(id ? [id] : [])] as const,
   feedPreferences: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'feed-preferences'] as const,
   feedTuning: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'feed-tuning'] as const,

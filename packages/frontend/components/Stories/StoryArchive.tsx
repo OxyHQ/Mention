@@ -32,7 +32,7 @@ function Archive({ user }: { user: PostUser }) {
       <ArchiveGrid query={query} onSelect={(item) => select({ author: user.id, item: item.id })} />
       {position && (
         <Suspense fallback={null}>
-          <StoryDialog position={position} select={select} />
+          <StoryDialog archive position={position} select={select} />
         </Suspense>
       )}
     </>
