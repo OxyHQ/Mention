@@ -54,6 +54,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ user: mockUser, isAuthResolved: mockAuthResolved }),
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({ useScreenInsets: () => null }));
+jest.mock('@oxy.so/bloom/video-controls', () => ({ VideoFullscreen: 'VideoFullscreen' }));
 jest.mock('@oxy.so/bloom/dropdown-menu', () => ({
   DropdownMenu: 'DropdownMenu',
   DropdownMenuContent: 'DropdownMenuContent',

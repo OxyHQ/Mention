@@ -3,6 +3,7 @@ import { useEventListener } from 'expo';
 import { useTranslation } from 'react-i18next';
 import {
   VideoControls,
+  type VideoControlsProps,
   type VideoTrackSelection,
   type VideoSuggestion,
 } from '@oxy.so/bloom/video-controls';
@@ -16,6 +17,7 @@ import type { WatchProgressCallback } from './useWatchProgress';
 
 interface Props {
   state: PlaybackControls;
+  renderSurface: VideoControlsProps['renderSurface'];
   stage: WatchStage;
   media?: WatchMedia;
   claim: (pause: () => void) => void;
@@ -32,6 +34,7 @@ interface Props {
 
 export function WatchControls({
   state,
+  renderSurface,
   stage,
   media,
   claim,
@@ -179,6 +182,7 @@ export function WatchControls({
       caption={
         selected && <WatchCaptions key={selected.url} time={currentTime} url={selected.url} />
       }
+      renderSurface={renderSurface}
       fullscreen={stage.fullscreen}
       onFullscreenChange={changeFullscreen}
       autoplay={autoplay}

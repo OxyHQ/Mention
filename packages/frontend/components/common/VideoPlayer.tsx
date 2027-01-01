@@ -49,7 +49,10 @@ export interface PlaybackControls {
 interface VideoPlayerProps {
   src: string;
   /** The Watch screen supplies its controls. Previews never mount that tree. */
-  renderControls?: (state: PlaybackControls) => React.ReactNode;
+  renderControls?: (
+    state: PlaybackControls,
+    renderSurface: (overlay: React.ReactElement) => React.ReactElement,
+  ) => React.ReactElement;
   /** A different presentation of the same decoder, e.g. a native full-screen dialog. */
   present?: (surface: React.ReactElement) => React.ReactElement;
   /** Deep links and Continue watching seek once, after the stream has a duration. */
@@ -592,14 +595,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const MuteIcon = isMuted ? OxyVolumeMute : RiVolumeUpLine;
 
-  const surface = (
-    <View
-      ref={containerRef}
-      style={[styles.container, style]}
-      {...(Platform.OS === 'web' && (gif || isPreviewMode)
-        ? { dataSet: { videoPreview: 'true' } }
-        : undefined)}
-    >
+  const picture = (
+    <>
       {flightHostId === undefined ? (
         <PlaybackVideoView
           ref={videoViewRef}
@@ -645,67 +642,88 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       )}
 
       {hasError && !renderControls && <VideoUnavailable />}
+    </>
+  );
+  // Render the frame from the controls. Moving the picture between its
+  // inline parent and the native portal never replaces the playback session.
+  function renderSurface(overlay: React.ReactElement | null) {
+    const surface = (
+      <View
+        ref={containerRef}
+        style={[styles.container, style]}
+        {...(Platform.OS === 'web' && (gif || isPreviewMode)
+          ? { dataSet: { videoPreview: 'true' } }
+          : undefined)}
+      >
+        {picture}
+        {overlay}
+      </View>
+    );
+    return present ? present(surface) : surface;
+  }
+  if (gif) return renderSurface(null);
+  if (renderControls && !isPreviewMode) {
+    return renderControls(
+      {
+        player,
+        playing: isPlaying,
+        muted: isMuted,
+        currentTime,
+        duration,
+        failed: hasError,
+        onPlayingChange: requestPlayback,
+        onMutedChange: (next) => {
+          if (isMuted !== next) handleMuteToggle();
+        },
+        onSeek: seek,
+        getContainer: () => resolveDomElement(containerRef.current),
+        onSystemFullscreen: handleFullscreen,
+      },
+      renderSurface,
+    );
+  }
+  return renderSurface(
+    isPreviewMode ? (
+      <>
+        {/* Whole-surface tap opens the immersive viewer (Instagram Reels style) */}
+        <Pressable style={styles.tapArea} onPress={onPress} />
 
-      {!gif &&
-        (isPreviewMode ? (
-          <>
-            {/* Whole-surface tap opens the immersive viewer (Instagram Reels style) */}
-            <Pressable style={styles.tapArea} onPress={onPress} />
-
-            {/* The browser refused to start this video — Safari does without a
+        {/* The browser refused to start this video — Safari does without a
                 tap, always in Low Power Mode — so offer the tap that starts it
                 here, rather than a still frame that looks like the video. */}
-            {mayPlay && !isPlaying && !hasError && (
-              <VideoPlayPauseButton playing={false} onPress={handlePlayPause} />
-            )}
+        {mayPlay && !isPlaying && !hasError && (
+          <VideoPlayPauseButton playing={false} onPress={handlePlayPause} />
+        )}
 
-            {/* Mute/unmute stays available without leaving the feed; sits above the tap surface */}
-            <Pressable
-              onPress={handlePreviewMuteToggle}
-              hitSlop={tokens.hitSlop.md}
-              style={styles.previewMuteButton}
-            >
-              <View style={styles.previewMuteButtonInner}>
-                <MuteIcon width={18} height={18} fill="white" />
-              </View>
-            </Pressable>
-          </>
-        ) : renderControls ? (
-          renderControls({
-            player,
-            playing: isPlaying,
-            muted: isMuted,
-            currentTime,
-            duration,
-            failed: hasError,
-            onPlayingChange: requestPlayback,
-            onMutedChange: (next) => {
-              if (isMuted !== next) handleMuteToggle();
-            },
-            onSeek: seek,
-            getContainer: () => resolveDomElement(containerRef.current),
-            onSystemFullscreen: handleFullscreen,
-          })
-        ) : (
-          <Pressable style={styles.tapArea} onPress={handleTap}>
-            {showControls && (
-              <VideoControls
-                isPlaying={isPlaying}
-                isMuted={isMuted}
-                currentTime={currentTime}
-                duration={duration}
-                onPlayPause={handlePlayPause}
-                onMuteToggle={handleMuteToggle}
-                onFullscreen={handleFullscreen}
-                onScrub={handleProgressBarPress}
-                onSkip={skip}
-              />
-            )}
-          </Pressable>
-        ))}
-    </View>
+        {/* Mute/unmute stays available without leaving the feed; sits above the tap surface */}
+        <Pressable
+          onPress={handlePreviewMuteToggle}
+          hitSlop={tokens.hitSlop.md}
+          style={styles.previewMuteButton}
+        >
+          <View style={styles.previewMuteButtonInner}>
+            <MuteIcon width={18} height={18} fill="white" />
+          </View>
+        </Pressable>
+      </>
+    ) : (
+      <Pressable style={styles.tapArea} onPress={handleTap}>
+        {showControls && (
+          <VideoControls
+            isPlaying={isPlaying}
+            isMuted={isMuted}
+            currentTime={currentTime}
+            duration={duration}
+            onPlayPause={handlePlayPause}
+            onMuteToggle={handleMuteToggle}
+            onFullscreen={handleFullscreen}
+            onScrub={handleProgressBarPress}
+            onSkip={skip}
+          />
+        )}
+      </Pressable>
+    ),
   );
-  return present ? present(surface) : surface;
 };
 
 function VideoUnavailable() {
