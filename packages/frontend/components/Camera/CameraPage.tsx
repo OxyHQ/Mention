@@ -3,7 +3,9 @@ import { useRouter, useIsFocused } from '@/lib/navigation/router';
 import { logger } from '@oxy.so/core/logger';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@oxy.so/bloom/toast';
+import { useAuth } from '@oxy.so/services/ui/client';
 
+import { useAccountEntry } from '@/components/auth/useAccountEntry';
 import { CameraCapture } from '@/components/Camera/CameraCapture';
 import { CaptureReview } from '@/components/Camera/CaptureReview';
 import { useCaptureUpload, type LocalCapture } from '@/components/Camera/useCaptureUpload';
@@ -65,6 +67,11 @@ function CapturePage() {
   const { t } = useTranslation();
   const router = useRouter();
   const isFocused = useIsFocused();
+  const { isAuthResolved, isPrivateApiPending, canUsePrivateApi } = useAuth();
+  const { signInAccount } = useAccountEntry();
+  const sessionPending = !isAuthResolved || isPrivateApiPending;
+  // Capture, review and retake are local. Both exits transfer private media.
+  const canUpload = isFocused && !sessionPending && canUsePrivateApi;
   const [capture, setCapture] = useState<LocalCapture | null>(null);
   const {
     upload,
@@ -72,7 +79,7 @@ function CapturePage() {
     failed: uploadFailed,
     progress,
     reset,
-  } = useCaptureUpload(isFocused);
+  } = useCaptureUpload(canUpload);
   const [publishing, setPublishing] = useState(false);
   const [publishFailed, setPublishFailed] = useState(false);
   // The synchronous half of `publishing`; see the note above on why both.
@@ -98,9 +105,9 @@ function CapturePage() {
     clearCapture();
   }, [clearCapture]);
 
-  const publishNow = useCallback(async () => {
+  async function finishCapture(destination: 'publish' | 'compose') {
+    if (!canUpload || !capture || working.current) return;
     const isCurrentOwner = capturePublication();
-    if (!capture || working.current) return;
     if (!isCurrentOwner) {
       toast(t('common.error', { defaultValue: 'Something went wrong' }), { type: 'error' });
       return;
@@ -113,8 +120,14 @@ function CapturePage() {
       // `upload` reports its own failure through `uploadFailed`, which the review
       // screen is showing. Leaving the reader on their capture is the only
       // outcome that does not lose it.
-      if (!uploaded) return;
-      if (!isCurrentOwner()) return;
+      if (!uploaded || !isCurrentOwner()) return;
+
+      if (destination === 'compose') {
+        setPendingShareMedia([{ id: uploaded.media.id, contentType: uploaded.contentType }]);
+        clearCapture();
+        router.push('/compose');
+        return;
+      }
 
       await createPost(buildCapturePost(uploaded.media));
       if (!isCurrentOwner()) {
@@ -129,24 +142,7 @@ function CapturePage() {
       working.current = false;
       if (isPublicationMounted()) setPublishing(false);
     }
-  }, [capture, upload, createPost, leaveToFeed, capturePublication, isPublicationMounted, t]);
-
-  const addText = useCallback(async () => {
-    if (!capture || working.current) return;
-    working.current = true;
-    setPublishing(true);
-    setPublishFailed(false);
-    try {
-      const uploaded = await upload(capture);
-      if (!uploaded) return;
-      setPendingShareMedia([{ id: uploaded.media.id, contentType: uploaded.contentType }]);
-      clearCapture();
-      router.push('/compose');
-    } finally {
-      working.current = false;
-      setPublishing(false);
-    }
-  }, [capture, upload, clearCapture, router]);
+  }
 
   // A dark surface, so Bloom gives it light status-bar content while it is the
   // page in front. Black even before the camera mounts: the pager brings this
@@ -157,8 +153,10 @@ function CapturePage() {
         {capture ? (
           <CaptureReview
             capture={capture}
-            onPublish={publishNow}
-            onAddText={addText}
+            sessionPending={sessionPending}
+            onSignIn={!sessionPending && !canUsePrivateApi ? signInAccount : undefined}
+            onPublish={() => finishCapture('publish')}
+            onAddText={() => finishCapture('compose')}
             onRetake={retake}
             busy={uploading || publishing}
             uploadFailed={uploadFailed}

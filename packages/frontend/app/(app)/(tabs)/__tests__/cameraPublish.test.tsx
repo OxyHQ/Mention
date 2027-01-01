@@ -26,6 +26,10 @@ const mockCreatePost = jest.fn();
 const mockSelectTab = jest.fn();
 let mockSessionEpoch = 1;
 let mockViewerId: string | null = 'a';
+let mockAuthResolved = true;
+let mockPrivatePending = false;
+const mockSignIn = jest.fn();
+const mockPush = jest.fn();
 /** The rendered viewer (`useAuth`) and the signed-in account, moved together as on device. */
 function setViewer(id: string | null) {
   mockViewerId = id;
@@ -37,7 +41,7 @@ let mockResolveUpload: ((value: unknown) => void) | undefined;
 
 jest.mock('expo-router', () => ({
   useRouter: () => jest.requireMock('expo-router').router,
-  router: { push: jest.fn() },
+  router: { push: (...args: unknown[]) => mockPush(...args) },
   useIsFocused: () => true,
 }));
 
@@ -58,7 +62,10 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   useOxy: () => ({ sessionClient: null, sessionMode: 'account' }),
   useAuth: () => ({
     user: mockViewerId ? { id: mockViewerId } : null,
-    canUsePrivateApi: true,
+    isAuthResolved: mockAuthResolved,
+    isPrivateApiPending: mockPrivatePending,
+    canUsePrivateApi: !!mockViewerId && !mockPrivatePending && mockAuthResolved,
+    signIn: mockSignIn,
     oxyServices: {
       http: { getSessionEpoch: () => mockSessionEpoch },
       session: { userId: 'a', isAuthenticated: true },
@@ -159,7 +166,7 @@ const flushMicrotasks = async () => {
 /**
  * Press "post" and let the whole exit run to a stop.
  *
- * The press cannot be awaited directly: `publishNow` awaits the upload, and the
+ * The press cannot be awaited directly: `finishCapture` awaits the upload, and the
  * mocked `assets.upload` only settles when this helper says so — which is the
  * point, since the window between the two awaits is where the duplicate-post bug
  * lived.
@@ -177,6 +184,10 @@ beforeEach(() => {
   viewfinderProps = {};
   mockResolveUpload = undefined;
   mockSessionEpoch = 1;
+  mockAuthResolved = true;
+  mockPrivatePending = false;
+  mockSignIn.mockReset().mockResolvedValue(undefined);
+  mockPush.mockReset();
   setViewer('a');
   mockToast.mockReset();
   mockSelectTab.mockReset();
@@ -185,9 +196,68 @@ beforeEach(() => {
 });
 
 describe('posting a capture', () => {
-  it('reports an unavailable session without starting an upload', async () => {
+  it('keeps a guest capture local, even when the sign-in dialog is dismissed', async () => {
     setViewer(null);
+    mockSignIn.mockRejectedValueOnce(new Error('cancelled'));
+    const renderer = mountWithCapture();
+    const capture = capturedProps.capture;
+    expect(capture).toBeTruthy();
+    expect(capturedProps.sessionPending).toBe(false);
+    await act(async () => {
+      (capturedProps.onSignIn as () => void)();
+      void (capturedProps.onPublish as () => Promise<void>)();
+      void (capturedProps.onAddText as () => Promise<void>)();
+    });
+    expect(mockSignIn).toHaveBeenCalledTimes(1);
+    expect(capturedProps.capture).toBe(capture);
+    expect(mockToast).not.toHaveBeenCalled();
+    expect(mockSetPendingShareMedia).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockCreatePost).not.toHaveBeenCalled();
+    expect(mockResolveUpload).toBeUndefined();
+    setViewer('b');
+    act(() => renderer.update(<CameraPage />));
+    expect(capturedProps.onSignIn).toBeUndefined();
+    expect(mockResolveUpload).toBeUndefined();
+  });
+
+  it.each(['SSO', 'private API'])('waits for %s before offering either exit', async (phase) => {
+    mockAuthResolved = phase !== 'SSO';
+    mockPrivatePending = phase === 'private API';
     mountWithCapture();
+    expect(capturedProps.sessionPending).toBe(true);
+    expect(capturedProps.onSignIn).toBeUndefined();
+    await act(async () => {
+      void (capturedProps.onPublish as () => Promise<void>)();
+      void (capturedProps.onAddText as () => Promise<void>)();
+    });
+    expect(mockSignIn).not.toHaveBeenCalled();
+    expect(mockResolveUpload).toBeUndefined();
+    expect(capturedProps.busy).toBe(false);
+  });
+
+  it('cancels a private transfer if the session becomes unavailable during upload', async () => {
+    const renderer = mountWithCapture();
+    act(() => {
+      void (capturedProps.onAddText as () => Promise<void>)();
+    });
+    const { oxyServices } = jest.requireMock('@/lib/oxyServices') as {
+      oxyServices: { assets: { upload: jest.Mock } };
+    };
+    const signal = oxyServices.assets.upload.mock.calls.at(-1)?.[1].signal;
+    expect(signal.aborted).toBe(false);
+    mockPrivatePending = true;
+    act(() => renderer.update(<CameraPage />));
+    expect(signal.aborted).toBe(true);
+    await settleUpload();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockSetPendingShareMedia).not.toHaveBeenCalled();
+    expect(capturedProps.busy).toBe(false);
+  });
+
+  it('reports a stale account projection without starting an upload', async () => {
+    mountWithCapture();
+    signInAs(null);
     await act(async () => {
       await (capturedProps.onPublish as () => Promise<void>)();
     });
@@ -195,6 +265,31 @@ describe('posting a capture', () => {
     expect(mockCreatePost).not.toHaveBeenCalled();
     expect(mockResolveUpload).toBeUndefined();
     expect(capturedProps.capture).toBeTruthy();
+  });
+
+  it('hands the private upload to the pushed composer for the original viewer only', async () => {
+    mountWithCapture();
+    act(() => {
+      void (capturedProps.onAddText as () => Promise<void>)();
+    });
+    await settleUpload();
+    expect(mockSetPendingShareMedia).toHaveBeenCalledWith([
+      { id: 'file_1', contentType: 'image/jpeg' },
+    ]);
+    expect(mockPush).toHaveBeenCalledWith('/compose');
+    expect(mockCreatePost).not.toHaveBeenCalled();
+  });
+
+  it('never attaches an upload to the composer after a session change', async () => {
+    mountWithCapture();
+    act(() => {
+      void (capturedProps.onAddText as () => Promise<void>)();
+    });
+    mockSessionEpoch += 1;
+    await settleUpload();
+    expect(mockSetPendingShareMedia).not.toHaveBeenCalled();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(capturedProps.busy).toBe(false);
   });
   it('creates ONE post however many times the button is pressed', async () => {
     // `createPost` never settles, which is exactly the window the bug lived in.

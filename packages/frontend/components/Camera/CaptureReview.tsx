@@ -25,6 +25,10 @@ const useTextStyles = createTokenStyles(() => ({
 
 interface CaptureReviewProps {
   capture: LocalCapture;
+  /** Wait for SSO without interrupting local playback or retakes. */
+  sessionPending: boolean;
+  /** A guest can sign in, but a sign-in must never trigger an upload. */
+  onSignIn?: () => void;
   /** Publish it as it is. */
   onPublish: () => void;
   /** Open the composer with it attached. */
@@ -54,6 +58,8 @@ interface CaptureReviewProps {
  */
 export function CaptureReview({
   capture,
+  sessionPending,
+  onSignIn,
   onPublish,
   onAddText,
   onRetake,
@@ -147,12 +153,28 @@ export function CaptureReview({
             </Text>
           </View>
         ) : null}
-        <Button onPress={onAddText} disabled={busy} appearance="subtle" tone="neutral" size="lg">
-          {t('camera.addText', { defaultValue: 'Add text' })}
-        </Button>
-        <Button onPress={onPublish} disabled={busy} size="lg">
-          {t('camera.publish', { defaultValue: 'Post' })}
-        </Button>
+        {sessionPending ? (
+          <Loading color="#ffffff" size="sm" />
+        ) : onSignIn ? (
+          <Button onPress={onSignIn} disabled={busy} size="lg">
+            {t('auth.banner.signIn')}
+          </Button>
+        ) : (
+          <>
+            <Button
+              onPress={onAddText}
+              disabled={busy}
+              appearance="subtle"
+              tone="neutral"
+              size="lg"
+            >
+              {t('camera.addText', { defaultValue: 'Add text' })}
+            </Button>
+            <Button onPress={onPublish} disabled={busy} size="lg">
+              {t('camera.publish', { defaultValue: 'Post' })}
+            </Button>
+          </>
+        )}
       </View>
     </View>
   );

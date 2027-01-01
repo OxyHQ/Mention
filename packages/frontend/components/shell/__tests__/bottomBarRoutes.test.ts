@@ -77,6 +77,18 @@ describe('bottomBarContent', () => {
     expect(bottomBarContent(base)).toBe('sign-in');
   });
 
+  it.each(['/camera', '/you'])(
+    'keeps the pager in charge of %s across session changes',
+    (pathname) => {
+      for (const promoFits of [true, false]) {
+        const route = { ...base, pathname, promoFits };
+        expect(bottomBarContent({ ...route, isAuthResolved: false })).toBe('tabs');
+        expect(bottomBarContent(route)).toBe('tabs');
+        expect(bottomBarContent({ ...route, isAuthenticated: true })).toBe('tabs');
+      }
+    },
+  );
+
   it.each(['/watch/post/0', '/watch', '/', '/search'])(
     'keeps navigation usable in a short %s window',
     (pathname) => {

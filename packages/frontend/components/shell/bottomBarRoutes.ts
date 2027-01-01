@@ -42,9 +42,15 @@ export function bottomBarContent({
   promoFits: boolean;
 }): BottomBarContent {
   if (hidesBottomBar(pathname)) return null;
-  // Public immersive video keeps navigation available instead of covering the reel
-  // with a large invitation. Account-only actions retain their existing auth gates.
-  if (pathname === '/write' || pathname === '/clips' || pathname?.startsWith('/clips/'))
+  // The pager fades navigation over camera and write. Keep it available on Clips
+  // and /you, where the profile screen already offers its own sign-in action.
+  if (
+    pathname === '/camera' ||
+    pathname === '/write' ||
+    pathname === '/you' ||
+    pathname === '/clips' ||
+    pathname?.startsWith('/clips/')
+  )
     return 'tabs';
   if (isAuthenticated) return 'tabs';
   if (!isAuthResolved) return null;
