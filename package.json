@@ -10,7 +10,7 @@
       "packages/*"
     ],
     "catalog": {
-      "@oxy.so/bloom": "24.6.0",
+      "@oxy.so/bloom": "24.7.0",
       "@oxy.so/bloom-data": "0.6.1",
       "@oxy.so/contracts": "7.31.1",
       "@oxy.so/core": "7.95.4",
