@@ -14,7 +14,7 @@ function links(path: string): AlloLinks {
 
 export const alloInbox = links('');
 
-function validId(value: string) {
+export function validAlloId(value: string) {
   return /^[A-Za-z0-9_-]+$/.test(value);
 }
 
@@ -29,7 +29,7 @@ function draft(text: string | undefined) {
 
 export function alloDirectLinks(id?: string | null, text?: string) {
   const account = typeof id === 'string' ? id.trim() : '';
-  if (!validId(account)) return null;
+  if (!validAlloId(account)) return null;
   const message = draft(text);
   return links(`c/${account}${message ? `?text=${message}` : ''}`);
 }
@@ -42,7 +42,7 @@ export function alloChannelLinks(handle?: string) {
 export function alloShareLinks(text: string, ids: readonly string[] = []) {
   const message = draft(text);
   if (!message) return null;
-  const recipients = [...new Set(ids.map((id) => id.trim()).filter(validId))].slice(0, 20);
+  const recipients = [...new Set(ids.map((id) => id.trim()).filter(validAlloId))].slice(0, 20);
   return links(`share?text=${message}${recipients.length ? `&to=${recipients.join(',')}` : ''}`);
 }
 

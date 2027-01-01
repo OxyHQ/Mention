@@ -1016,6 +1016,8 @@ const VideoItem = memo<VideoItemProps>(
               onRepost={() => onRepost(item.id, item.viewerState.isReposted)}
               onSave={() => onSave(item.id, item.viewerState.isSaved)}
               onShare={() => onShare(item)}
+              postId={item.id}
+              clipIndex={item.mediaIndex}
               onSendInAllo={() => onSendInAllo(item, item.mediaIndex)}
             />
           </View>

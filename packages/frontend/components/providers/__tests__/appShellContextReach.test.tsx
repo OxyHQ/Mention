@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect } from 'react';
+import { useContext, useEffect } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient } from '@tanstack/react-query';
 import type { OxyServices } from '@oxy.so/core';
@@ -8,6 +8,7 @@ import { AppProviders } from '../AppProviders';
 import { presentSheet } from '@/utils/sheet';
 import { useVideoPlayback } from '@oxy.so/bloom/video-playback';
 import { usePostInteractions, type PostInteractions } from '@/components/Feed/postInteractions';
+import { PostQuickSend } from '@/components/Post/postQuickSend';
 import { signOutForTests } from '@/test-support/accountScope';
 
 (globalThis as { __DEV__?: boolean }).__DEV__ = false;
@@ -90,12 +91,18 @@ jest.mock('expo-router', () => ({
   router: { canDismiss: () => false, dismissAll: () => {}, navigate: () => {}, prefetch: () => {} },
 }));
 
+let mockMember = false;
 jest.mock('@oxy.so/services/ui/client', () => ({
   OxyProvider: ({ children }: { children: React.ReactNode }) => children,
   // `TabPagerProvider` needs the viewer's handle to recognise `/@<own handle>`
   // as the profile tab (on web `/you` redirects there). Signed out is the
   // simplest true state for a shell-shape test.
-  useAuth: () => ({ user: undefined, isAuthResolved: true, canUsePrivateApi: false }),
+  useAuth: () => ({
+    user: mockMember ? { id: 'member', username: 'member' } : undefined,
+    isAuthResolved: true,
+    isAuthenticated: mockMember,
+    canUsePrivateApi: mockMember,
+  }),
   useOxy: () => ({ activeSessionId: null }),
 }));
 
@@ -134,6 +141,10 @@ jest.mock('@/context/LiveRoomContext', () => ({
 
 // The binder resolves the session SDK and the menu's services; the controller it
 // binds INTO is the real one, and that is what the reach case below pins.
+jest.mock('@/hooks/useSupervisionState', () => ({
+  useSupervisionState: () => ({ ready: true, isError: false, supervised: false }),
+}));
+jest.mock('@/hooks/usePostInAllo', () => ({ usePostInAllo: () => jest.fn() }));
 jest.mock('@/components/Feed/PostInteractionsBinder', () => ({
   PostInteractionsBinder: () => null,
 }));
@@ -207,6 +218,7 @@ afterEach(() => {
     for (const renderer of mounted.splice(0)) renderer.unmount();
   });
   jest.requireMock<{ __reset: () => void }>('@oxy.so/bloom/surfaces').__reset();
+  mockMember = false;
   signOutForTests();
 });
 
@@ -262,35 +274,39 @@ describe('app-shell contexts reach hoisted content', () => {
     // renders its content at the surface host's depth, so a post shown
     // in a sheet only reaches the controller if its provider sits above that —
     // below it, the row would silently get the unbound fallback.
-    let fromTree: PostInteractions | undefined;
-    let fromSheet: PostInteractions | undefined;
-    let outsideApp: PostInteractions | undefined;
-
-    const TreeProbe = () => {
-      fromTree = usePostInteractions();
-      return null;
+    mockMember = true;
+    type Commands = {
+      interactions: PostInteractions;
+      recipients: React.ContextType<typeof PostQuickSend>;
     };
-    const SheetProbe = () => {
-      fromSheet = usePostInteractions();
+    const sources = new Map<string, Commands>();
+    function Probe({ slot }: { slot: string }) {
+      const interactions = usePostInteractions();
+      const recipients = useContext(PostQuickSend);
+      useEffect(() => {
+        sources.set(slot, { interactions, recipients });
+      }, [slot, interactions, recipients]);
       return null;
-    };
-    const OutsideProbe = () => {
-      outsideApp = usePostInteractions();
-      return null;
-    };
+    }
 
     renderApp(
       <>
-        <TreeProbe />
-        <SheetPusher content={<SheetProbe />} />
+        <Probe slot="tree" />
+        <SheetPusher content={<Probe slot="sheet" />} />
       </>,
     );
     act(() => {
-      TestRenderer.create(<OutsideProbe />);
+      mounted.push(TestRenderer.create(<Probe slot="outside" />));
     });
 
-    expect(fromSheet).toBeDefined();
-    expect(fromSheet).toBe(fromTree);
-    expect(fromSheet).not.toBe(outsideApp);
+    const fromTree = sources.get('tree');
+    const fromSheet = sources.get('sheet');
+    const outsideApp = sources.get('outside');
+    expect(fromSheet?.interactions).toBeDefined();
+    expect(fromSheet?.recipients).toBeDefined();
+    expect(fromSheet?.interactions).toBe(fromTree?.interactions);
+    expect(fromSheet?.recipients).toBe(fromTree?.recipients);
+    expect(outsideApp?.recipients).toBeUndefined();
+    expect(fromSheet?.interactions).not.toBe(outsideApp?.interactions);
   });
 });

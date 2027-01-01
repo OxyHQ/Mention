@@ -325,6 +325,16 @@ test('video replies follow their host across desktop, mobile and Deck without re
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByTestId('video-replies-screen')).toHaveCount(1);
+  // The outer dialog may occupy the entire viewport for dismissal. Its
+  // content must still leave the upper 30% of the clip visible.
+  await expect
+    .poll(() =>
+      dialog.getByTestId('video-replies-screen').evaluate((node) => {
+        const { top, height } = node.getBoundingClientRect();
+        return top >= window.innerHeight * 0.3 - 1 && height > window.innerHeight / 2;
+      }),
+    )
+    .toBe(true);
   await expect(dialog.getByRole('textbox')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toBeHidden();

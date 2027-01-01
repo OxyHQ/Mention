@@ -10,12 +10,9 @@ import { useCommunityNoteHandlerContext } from '@/context/CommunityNoteHandlersC
 import { createCommunityNoteSheets } from '@/components/CommunityNotes/useCommunityNoteSheets';
 import { prefetchFeed } from '@/hooks/useFeedQuery';
 import { pinnedPostQueryOptions } from '@/components/Profile/pinnedPostQuery';
-import { useOpenInAllo } from '@/hooks/useOpenInAllo';
+import { usePostInAllo } from '@/hooks/usePostInAllo';
 import { storyCreation } from '@/components/Stories/storyCreation';
 import { useCanPost } from '@/hooks/useCanPost';
-import { postPermalink } from '@/utils/postPermalink';
-import { alloShareLinks } from '@/lib/alloLinks';
-import { webUrl } from '@/utils/webUrl';
 import {
   currentPost,
   usePostInteractionsBinding,
@@ -37,7 +34,7 @@ export function PostInteractionsBinder() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const noteHandlers = useCommunityNoteHandlerContext();
-  const openInAllo = useOpenInAllo();
+  const postInAllo = usePostInAllo();
   const canPost = useCanPost();
   const viewerId = user?.id;
 
@@ -60,18 +57,7 @@ export function PostInteractionsBinder() {
       requireSession,
       sendInAllo: (rendered, clipIndex) => {
         const post = currentPost(rendered);
-        const send = () =>
-          openInAllo(
-            alloShareLinks(
-              clipIndex === undefined
-                ? postPermalink(post.id)
-                : webUrl(`/clips/${encodeURIComponent(post.id)}/${clipIndex}`),
-            ),
-            t('postActions.allo.notInstalled', {
-              defaultValue:
-                'Allo is not installed. Get Allo to send this post, or continue on the web.',
-            }),
-          );
+        const send = () => postInAllo(post.id, clipIndex);
         if (
           storyCreation &&
           canUsePrivateApi &&
@@ -112,7 +98,7 @@ export function PostInteractionsBinder() {
     router,
     queryClient,
     noteHandlers,
-    openInAllo,
+    postInAllo,
     canPost,
   ]);
 

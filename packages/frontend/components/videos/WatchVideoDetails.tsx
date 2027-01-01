@@ -175,6 +175,7 @@ export function WatchVideoDetails({
               <WatchShareMenu key={clock.mediaIndex} postId={post.id} title={title} clock={clock} />
             )
           }
+          postId={current.id}
           onSendInAllo={() => interactions.sendInAllo(current)}
           extraAction={
             !actionsOnly && !concealed ? (

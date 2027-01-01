@@ -98,6 +98,12 @@
       "functions": [2, 2],
       "lines": [6, 6]
     },
+    "components/providers/PostSendProvider.tsx": {
+      "statements": [47, 47],
+      "branches": [38, 38],
+      "functions": [10, 10],
+      "lines": [38, 38]
+    },
     "components/providers/PostingAccessProvider.tsx": {
       "statements": [8, 8],
       "branches": [16, 16],
@@ -571,6 +577,12 @@
       "branches": [0, 4],
       "functions": [0, 2],
       "lines": [0, 7]
+    },
+    "hooks/usePostInAllo.ts": {
+      "statements": [5, 5],
+      "branches": [4, 4],
+      "functions": [2, 2],
+      "lines": [5, 5]
     },
     "hooks/usePostLanguage.ts": {
       "statements": [55, 55],

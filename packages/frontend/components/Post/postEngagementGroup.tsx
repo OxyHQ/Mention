@@ -94,6 +94,7 @@ export function postEngagementGroup(
               }
             },
             placement: 'bottom',
+            maxHeightRatio: videoRoute && destination?.kind === 'replies' ? 0.7 : undefined,
             label,
           },
           content: destination ? (
