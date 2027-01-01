@@ -53,6 +53,9 @@ async function measureHeader(background: Locator, search: Locator, tabs: Locator
     tabs.boundingBox(),
   ]);
   if (!bar || !field || !strip) throw new Error('Missing search header geometry');
+  expect(Math.abs(strip.x - bar.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(strip.width - bar.width)).toBeLessThanOrEqual(1);
+  expect(field.x).toBeGreaterThan(bar.x);
   expect(bar.y).toBeGreaterThanOrEqual(0);
   expect(bar.y).toBeLessThan(100);
   expect(field.y).toBeGreaterThanOrEqual(bar.y);

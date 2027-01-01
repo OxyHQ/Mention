@@ -1481,20 +1481,19 @@ function SearchIndex() {
             border="none"
             testID="search-page-header"
             accessory={
+              <Search
+                ref={searchInputRef}
+                label={t('search.placeholder', 'Search...')}
+                value={query}
+                onChangeText={handleQueryChange}
+                onSelectionChange={handleSelectionChange}
+                onSubmitEditing={handleSubmit}
+                onClearText={clearSearch}
+                autoFocus
+              />
+            }
+            tabs={
               <View testID="search-sticky-tabs">
-                <View className="mb-2">
-                  <Search
-                    ref={searchInputRef}
-                    label={t('search.placeholder', 'Search...')}
-                    value={query}
-                    onChangeText={handleQueryChange}
-                    onSelectionChange={handleSelectionChange}
-                    onSubmitEditing={handleSubmit}
-                    onClearText={clearSearch}
-                    autoFocus
-                  />
-                </View>
-
                 <Tabs value={activeTab} onValueChange={handleTabPress} variant="underline">
                   {tabs.map((tab: { id: string; label: string; count?: number }) => (
                     <TabsTrigger key={tab.id} value={tab.id} label={tab.label} count={tab.count} />

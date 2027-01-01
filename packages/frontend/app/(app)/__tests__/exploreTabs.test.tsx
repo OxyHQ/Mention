@@ -41,7 +41,7 @@ jest.mock('@oxy.so/bloom/tabs', () => ({
 jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ isDark: false }) }));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
 jest.mock('@oxy.so/bloom/page-header', () => ({
-  PageHeader: ({ accessory }: { accessory?: React.ReactNode }) => <>{accessory}</>,
+  PageHeader: ({ tabs }: { tabs?: React.ReactNode }) => <>{tabs}</>,
 }));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 
@@ -61,6 +61,8 @@ function renderAt(pathname: string): TabsProps {
   const header = renderer.root.findByType(PageHeader);
   expect(renderer.root.findAllByType(Tabs)).toHaveLength(1);
   expect(header.props.presentation).toBe('bar');
+  expect(header.props.tabs.type).toBe(Tabs);
+  expect(header.props.accessory).toBeUndefined();
   const { value, onValueChange, pressOpenTab } = header.findByType(Tabs).props;
   return { value, onValueChange, pressOpenTab };
 }

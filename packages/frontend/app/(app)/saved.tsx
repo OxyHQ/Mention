@@ -319,26 +319,24 @@ const SavedPostsScreen: React.FC = () => {
             presentation="bar"
             border="none"
             accessory={
-              <>
-                <View className="mb-2">
-                  <Search
-                    label={t('saved.searchPlaceholder', 'Search saved posts')}
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                    onClearText={() => setSearchQuery('')}
-                  />
-                </View>
-                <Tabs
-                  value={selectedFolder === null ? ALL_FOLDERS_TAB_ID : folderTabId(selectedFolder)}
-                  onValueChange={handleFolderTabPress}
-                  pressOpenTab="reselect"
-                  variant="underline"
-                >
-                  {folderTabs.map((tab) => (
-                    <TabsTrigger key={tab.id} value={tab.id} label={tab.label} />
-                  ))}
-                </Tabs>
-              </>
+              <Search
+                label={t('saved.searchPlaceholder', 'Search saved posts')}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                onClearText={() => setSearchQuery('')}
+              />
+            }
+            tabs={
+              <Tabs
+                value={selectedFolder === null ? ALL_FOLDERS_TAB_ID : folderTabId(selectedFolder)}
+                onValueChange={handleFolderTabPress}
+                pressOpenTab="reselect"
+                variant="underline"
+              >
+                {folderTabs.map((tab) => (
+                  <TabsTrigger key={tab.id} value={tab.id} label={tab.label} />
+                ))}
+              </Tabs>
             }
           />
         }

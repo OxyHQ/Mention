@@ -118,7 +118,12 @@ function mockStub(name: string) {
 }
 
 jest.mock('@oxy.so/bloom/page-header', () => ({
-  PageHeader: ({ accessory }: { accessory?: import('react').ReactNode }) => accessory ?? null,
+  PageHeader: ({ accessory, tabs }: { accessory?: React.ReactNode; tabs?: React.ReactNode }) => (
+    <>
+      {accessory}
+      {tabs}
+    </>
+  ),
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({
   ...jest.requireActual('@oxy.so/bloom/screen'),

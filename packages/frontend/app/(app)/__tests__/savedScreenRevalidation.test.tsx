@@ -193,13 +193,16 @@ jest.mock('@oxy.so/bloom/page-header', () => {
     PageHeader: ({
       title,
       accessory,
+      tabs,
     }: {
       title?: React.ReactNode;
       accessory?: React.ReactNode;
+      tabs?: React.ReactNode;
     }) => (
       <>
         <Text>{title}</Text>
         {accessory}
+        {tabs}
       </>
     ),
   };
