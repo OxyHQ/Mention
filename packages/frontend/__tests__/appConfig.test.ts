@@ -1,6 +1,8 @@
 type ExpoConfigResult = {
   expo: {
-    android?: {
+    ios: { bundleIdentifier: string };
+    android: {
+      package: string;
       intentFilters?: {
         data?: ({ scheme?: string; host?: string; port?: string } | false)[];
       }[];
@@ -15,10 +17,13 @@ type ExpoConfigResult = {
 
 const buildConfig = jest.requireActual('../app.config.js') as (config: object) => ExpoConfigResult;
 
+const originalVariant = process.env.APP_VARIANT;
 const originalPublicEnv = process.env.EXPO_PUBLIC_ENV;
 const originalDevHost = process.env.EXPO_PUBLIC_DEV_HOST;
 
 afterEach(() => {
+  if (originalVariant === undefined) delete process.env.APP_VARIANT;
+  else process.env.APP_VARIANT = originalVariant;
   if (originalPublicEnv === undefined) {
     delete process.env.EXPO_PUBLIC_ENV;
   } else {
@@ -40,6 +45,20 @@ function intentEntries(
 }
 
 describe('app config environment matrix', () => {
+  it.each([
+    [undefined, ''],
+    ['production', ''],
+    ['development', '.dev'],
+    ['preview', '.preview'],
+  ])('keeps the app-link identity separate from test installs for %s', (variant, suffix) => {
+    if (variant === undefined) delete process.env.APP_VARIANT;
+    else process.env.APP_VARIANT = variant;
+    const { expo } = buildConfig({});
+    const { app } = jest.requireActual<{ app: { id: string } }>('../bloom.json');
+    expect(expo.android.package).toBe(app.id + suffix);
+    expect(expo.ios.bundleIdentifier).toBe(app.id + suffix);
+  });
+
   it.each(['production', 'testflight'])(
     'does not ship local Android intent hosts in %s',
     (environment) => {

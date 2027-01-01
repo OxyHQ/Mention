@@ -6,6 +6,10 @@ React Native, React Query, Zustand, Bloom, Socket.IO, and the shared
 
 ## Runtime boundaries
 
+- `app.config.js` configures Expo. Its production package ID comes from
+  `bloom.json`, the identity record also checked by the App Links and `/app`
+  integration tests. Preview and development use distinct suffixes. This file
+  contains only the ID and needs no compiler or build tool.
 - Oxy owns authentication and canonical user identity.
 - React Query owns server-state fetching and request cancellation.
 - `stores/` contains client state; private stores and persisted queries are

@@ -1,4 +1,6 @@
 const pkg = require('./package.json');
+// The App Links and /app contracts read this same production identity.
+const { id: applicationId } = require('./bloom.json').app;
 
 module.exports = (_config) => {
   /**
@@ -55,12 +57,7 @@ module.exports = (_config) => {
   const variant = process.env.APP_VARIANT;
   const preview = variant === 'preview';
   const IS_DEV_VARIANT = preview || variant === 'development';
-  const APP_ID = preview
-    ? 'org.mention.app.preview'
-    : IS_DEV_VARIANT
-      ? 'org.mention.app.dev'
-      : 'org.mention.app';
-  const IOS_ID = APP_ID;
+  const APP_ID = applicationId + (preview ? '.preview' : IS_DEV_VARIANT ? '.dev' : '');
   const APP_NAME = preview ? 'Mention (Expo)' : IS_DEV_VARIANT ? 'Mention (Dev)' : 'Mention';
 
   return {
@@ -79,7 +76,7 @@ module.exports = (_config) => {
       },
       ios: {
         supportsTablet: true,
-        bundleIdentifier: IOS_ID,
+        bundleIdentifier: APP_ID,
         // Universal Links. iOS fetches the AASA from this domain; the backend
         // serves it (`packages/backend/src/routes/appAssociation.routes.ts`).
         associatedDomains: ['applinks:mention.org'],
