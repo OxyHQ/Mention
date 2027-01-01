@@ -22,7 +22,7 @@ Oxy's own source-available license. See [License](#license) for usage terms.
 
 ### What is in this repository
 
-One Bun workspace holding the whole product: a client written in Bloom's own language that compiles to the web and Android from a single codebase, an Express API that also serves the web shell and the federation endpoints, the shared type contracts both sides compile against, and a remote MCP server so an AI assistant can read and post with your permission.
+One Bun workspace hosts an Expo Router client for Android, iOS and web, the Express API and federation endpoints, the shared type contracts and a remote MCP server. The web front end ships as a Cloudflare Worker.
 
 Mention owns posts, feeds, engagement, notifications, its own mutes and its federation state. It does not own you.
 
@@ -31,7 +31,7 @@ Mention owns posts, feeds, engagement, notifications, its own mutes and its fede
 
 ### How it fits the Oxy platform
 
-Identity, sessions and the social graph come from [**oxy**](https://github.com/OxyHQ/oxy), the platform every Oxy app stands on. The client reads one `OxyAccount` from oxy's Bloom packages, the backend verifies requests with `@oxy.so/core/server`, and neither side hand rolls a token parser.
+[Oxy](https://github.com/OxyHQ/oxy) supplies identity, sessions and the social graph. The client reads the current account through `@oxy.so/services` and the backend verifies requests with `@oxy.so/core/server`.
 
 The interface is built with [**Bloom**](https://github.com/OxyHQ/Bloom).
 
@@ -43,14 +43,14 @@ The interface is built with [**Bloom**](https://github.com/OxyHQ/Bloom).
 
 | Package                 | Path                                               | What it holds                                                                                                                   |
 | ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `@mention/frontend`     | [`packages/frontend`](./packages/frontend)         | The app in Bloom's own language (`bloom.json`, `app/`, `components/`), compiled to the web and Android                          |
+| `@mention/frontend`     | [`packages/frontend`](./packages/frontend)         | Expo Router, React Native, Bloom, NativeWind and the web build                                                                  |
 | `@mention/backend`      | [`packages/backend`](./packages/backend)           | Express 5 API over PostgreSQL (Drizzle ORM) and Valkey, Socket.IO, background workers, ActivityPub federation and the web shell |
 | `@mention/shared-types` | [`packages/shared-types`](./packages/shared-types) | The request and response contracts that both sides compile against                                                              |
 | `@mention/mcp`          | [`packages/mcp`](./packages/mcp)                   | Model Context Protocol server, remote over HTTP and local over stdio                                                            |
 
 ## Quick start
 
-You need [Bun](https://bun.sh) 1.4.5, Node.js 24.21.0 for the test runners, and Docker with Compose for the local data plane. The [frontend](./packages/frontend) installs its published Bloom compiler and UI with Bun.
+You need [Bun](https://bun.sh) 1.4.5, Node.js 24.21.0 for the test runners, and Docker with Compose for the local data plane. The [frontend](./packages/frontend) uses the Bloom React package installed by the root workspace.
 
 ```bash
 bun install --frozen-lockfile
@@ -70,8 +70,7 @@ Run the app from the frontend workspace:
 
 ```bash
 cd packages/frontend
-bun install --cwd toolchain --frozen-lockfile --ignore-scripts
-bun run bloom dev web
+bun run web
 ```
 
 <details>
@@ -107,8 +106,8 @@ Outside production the backend runs its own migrations before it reports ready.
 bun run lint             # Biome (format + lint), read-only
 bun run format           # format with Biome
 bun run lint:fix         # apply Biome's safe fixes and formatting
-bun run typecheck        # tsc in shared-types, backend, MCP; the app's `bloom check` against its locked Bloom release
-bun run test             # shared-types, backend, MCP suites; the app's `bloom test` against its locked Bloom release
+bun run typecheck        # TypeScript, including the Expo app
+bun run test             # package suites, including frontend Jest
 bun run check            # what CI runs: doctor, lint, validators, build, typecheck, test
 bun run build            # shared-types, backend, MCP
 ```

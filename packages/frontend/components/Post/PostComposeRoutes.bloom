@@ -1,3 +1,0 @@
-/// The composer answering a post (the original's `/compose?replyToPostId=`), and quoting one (`/compose?quotePostId=`).
-public func postReplyAddress(_ id: String) -> String { "/compose/reply/\(percentEncoded(id))" }
-public func postQuoteAddress(_ id: String) -> String { "/compose/quote/\(percentEncoded(id))" }

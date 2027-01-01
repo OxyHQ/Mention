@@ -1,181 +1,214 @@
 #!/usr/bin/env bun
 
 /**
- * Holds the Bloom app (`packages/frontend`) to its one session.
- *
- * Several screens once told a signed-in reader to sign in: they drew the
- * signed-out prompt and nothing else, never asking the session. The rule since
- * is that whether someone is signed in has ONE source, `MentionSession` over the
- * Oxy account (`state/Session/Session.bloom`), and ONE gate, `SessionGate` /
- * `SessionGateContent` (`components/Home/SessionGate.bloom`): resolving draws a
- * skeleton, signed out the prompt with Oxy's sign-in, signed in the content.
- * And every call to Mention's, Oxy's or Syra's API carries the session's bearer:
- * the clients come from the session (`\.profileClient`, `\.profileOxyClient`,
- * `MentionSession.syraClient`), never a public client a screen builds itself.
- *
- * Rules (each names the files allowed to break it):
- *
- * - `prompt-outside-gate`: `SignedOutPage(` is drawn only by the gate, and
- *   `SignInEmptyState(` only by the gate and `SignedOutPage`.
- * - `second-account`: `OxyAccount(` is built only by the session.
- * - `raw-session-state`: the account's own phase (`account.phase`,
- *   `isSignedIn`, `OxyAccountPhase`) is read only by the session.
- * - `anonymous-client`: `mentionPublicClient(`, `oxyPublicClient(` and
- *   `syraPublicClient(` are called only where the clients are defined or wrapped
- *   (the session, `lib/Core/MentionAPI.bloom`, the environment keys' defaults in
- *   `components/Profile/ProfileSource.bloom`), by the home-screen widgets' public reads (`widgets/`) and in tests; an `HTTPClient` on
- *   Mention's, Oxy's or Syra's base URL is built only in `MentionAPI.bloom`.
- * - `gate-unused`: the gate exists and screens use it (a floor, so deleting the
- *   gate and its callers does not pass as clean).
- *
- * Comments are stripped before matching, so the places that explain a rule never
- * trip it. `test-validate-frontend-session.mjs` mutation-tests every rule.
+ * The SDK owns the account and the restore phase. Check real application code
+ * without executing the router or requiring a running session.
  */
-
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stripComments } from './lib/bloom-source.mjs';
+import ts from 'typescript';
+import { frontendFiles } from './lib/frontend-sources.mjs';
 
-const repositoryRoot = process.env.FRONTEND_SESSION_ROOT
+const root = process.env.FRONTEND_SESSION_ROOT
   ? resolve(process.env.FRONTEND_SESSION_ROOT)
   : resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const FRONTEND = 'packages/frontend';
-const SKIP_DIRS = new Set([
-  'node_modules',
-  'build',
-  'dist',
-  '.bloom',
-  'public',
-  'assets',
-  'locales',
-]);
-
-const GATE = `${FRONTEND}/components/Home/SessionGate.bloom`;
-const SIGNED_OUT_PAGE = `${FRONTEND}/components/Home/SignedOutPage.bloom`;
-const SESSION = `${FRONTEND}/state/Session/Session.bloom`;
-const SESSION_DIR = `${FRONTEND}/state/Session/`;
-const API = `${FRONTEND}/lib/Core/MentionAPI.bloom`;
-const PROFILE_SOURCE = `${FRONTEND}/components/Profile/ProfileSource.bloom`;
-
-const MINIMUM_FILES = 200;
-const MINIMUM_GATE_CALLERS = 8;
-
-const isTest = (path) => path.endsWith('.test.bloom');
-// The home-screen widgets' public reads (Explore's posts, the trends): a widget draws outside the app, from data
-// anyone may read, with no session to ask.
-const WIDGETS = `${FRONTEND}/widgets/`;
-
-const RULES = [
-  {
-    id: 'prompt-outside-gate',
-    pattern: /\bSignedOutPage\(/g,
-    allowed: (path) => path === GATE,
-    message: 'SignedOutPage drawn outside SessionGate: route the screen through SessionGate',
-  },
-  {
-    id: 'prompt-outside-gate',
-    pattern: /\bSignInEmptyState\(/g,
-    allowed: (path) => path === GATE || path === SIGNED_OUT_PAGE,
-    message:
-      'SignInEmptyState drawn outside the gate: use SessionGate (a page) or SessionGateContent (inside a host)',
-  },
-  {
-    id: 'second-account',
-    pattern: /\bOxyAccount\(/g,
-    allowed: (path) => path === SESSION,
-    message: 'a second OxyAccount: read MentionSession.shared',
-  },
-  {
-    id: 'raw-session-state',
-    pattern: /\baccount\.phase\b|\bisSignedIn\b|\bOxyAccountPhase\b/g,
-    allowed: (path) => path.startsWith(SESSION_DIR),
-    message:
-      "the account's raw phase read outside the session: read MentionSession.shared (signedIn, resolving, accountId)",
-  },
-  {
-    id: 'anonymous-client',
-    pattern: /\b(?:mention|oxy|syra)PublicClient\(/g,
-    allowed: (path) =>
-      path === SESSION ||
-      path === API ||
-      path === PROFILE_SOURCE ||
-      path.startsWith(WIDGETS) ||
-      isTest(path),
-    message:
-      "a public client: use the session's (\\.profileClient, \\.profileOxyClient, MentionSession.syraClient)",
-  },
-  {
-    id: 'anonymous-client',
-    pattern:
-      /HTTPClient\(\s*baseURL:\s*URL\.parse\(\s*(?:mentionAPIBase|oxyAPIBase|syraAPIBase)\b/g,
-    allowed: (path) => path === API,
-    message:
-      "an HTTPClient on Mention's, Oxy's or Syra's API built by hand: use the session's clients",
-  },
-];
-
-async function bloomFiles(dir) {
-  const found = [];
-  let entries;
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch {
-    return found;
-  }
-  for (const entry of entries) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith('.'))
-        found.push(...(await bloomFiles(full)));
-    } else if (entry.name.endsWith('.bloom')) {
-      found.push(full);
-    }
-  }
-  return found;
-}
-
-const files = await bloomFiles(join(repositoryRoot, FRONTEND));
+const frontend = join(root, 'packages/frontend');
+const files = await frontendFiles(frontend);
+const gate = 'components/common/SignInRequired.tsx';
+const client = 'utils/api.ts';
 const problems = [];
-let gateCallers = 0;
-let gateDefined = false;
+const guarded = new Set();
+let sessions = 0;
+let providers = 0;
+let linked = false;
 
-for (const file of files) {
-  const path = relative(repositoryRoot, file).split('\\').join('/');
-  const source = stripComments(await readFile(file, 'utf8'));
-  if (path === GATE) {
-    gateDefined = /struct SessionGate\b/.test(source) && /struct SessionGateContent\b/.test(source);
-  } else if (/\bSessionGate(?:Content)?\(/.test(source)) {
-    gateCallers += 1;
-  }
-  for (const rule of RULES) {
-    if (rule.allowed(path)) continue;
-    for (const match of source.matchAll(rule.pattern)) {
-      const line = source.slice(0, match.index).split('\n').length;
-      problems.push(`${path}:${line}: [${rule.id}] ${rule.message}`);
+function importsOf(source) {
+  const names = new Map();
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || statement.importClause?.isTypeOnly) continue;
+    const module = statement.moduleSpecifier.text;
+    const clause = statement.importClause;
+    const bindings = clause?.namedBindings;
+    if (clause?.name) names.set(clause.name.text, { module, name: 'default' });
+    if (bindings && ts.isNamespaceImport(bindings))
+      names.set(bindings.name.text, { module, name: '*' });
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const item of bindings.elements) {
+        if (!item.isTypeOnly)
+          names.set(item.name.text, { module, name: (item.propertyName ?? item.name).text });
+      }
     }
   }
+  return (node) => {
+    if (ts.isIdentifier(node)) return names.get(node.text) ?? { name: node.text };
+    if (ts.isPropertyAccessExpression(node)) {
+      return { module: names.get(node.expression.text)?.module, name: node.name.text };
+    }
+    return {};
+  };
 }
 
-if (files.length < MINIMUM_FILES) {
-  problems.push(
-    `[vacuity] only ${files.length} .bloom files under ${FRONTEND} (expected at least ${MINIMUM_FILES})`,
-  );
-}
-if (!gateDefined) {
-  problems.push(`[gate-unused] ${GATE} must define SessionGate and SessionGateContent`);
-}
-if (gateCallers < MINIMUM_GATE_CALLERS) {
-  problems.push(
-    `[gate-unused] only ${gateCallers} files use SessionGate (expected at least ${MINIMUM_GATE_CALLERS})`,
-  );
+// Only a guard in the owning component counts. Comments, imports, sibling
+// functions and effects cannot stand in for the actual pending and denied paths.
+function hasGuard(node, identify) {
+  let owner = node;
+  while (owner && !ts.isFunctionLike(owner)) owner = owner.parent;
+  if (!owner?.body || !ts.isBlock(owner.body)) return false;
+  const keys = new Map();
+  // A rendering callback can close over its screen's useAuth() result.
+  for (let scope = owner.body; scope; scope = scope.parent) {
+    if (!ts.isBlock(scope)) continue;
+    for (const statement of scope.statements) {
+      if (statement.pos >= node.pos || !ts.isVariableStatement(statement)) continue;
+      for (const item of statement.declarationList.declarations) {
+        if (
+          !ts.isObjectBindingPattern(item.name) ||
+          !item.initializer ||
+          !ts.isCallExpression(item.initializer)
+        )
+          continue;
+        const hook = identify(item.initializer.expression);
+        if (hook.name !== 'useAuth' || hook.module !== '@oxy.so/services/ui/client') continue;
+        for (const binding of item.name.elements) {
+          const key = (binding.propertyName ?? binding.name).text;
+          if (!keys.has(key)) keys.set(key, binding.name.text);
+        }
+      }
+    }
+  }
+  function checks(expr, key, negative = false) {
+    if (!expr) return false;
+    if (ts.isParenthesizedExpression(expr)) return checks(expr.expression, key, negative);
+    if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+      return checks(expr.left, key, negative) || checks(expr.right, key, negative);
+    if (negative)
+      return (
+        ts.isPrefixUnaryExpression(expr) &&
+        expr.operator === ts.SyntaxKind.ExclamationToken &&
+        checks(expr.operand, key)
+      );
+    return ts.isIdentifier(expr) && expr.text === keys.get(key);
+  }
+  let denied = false;
+  for (let child = node; child.parent !== owner; child = child.parent) {
+    const parent = child.parent;
+    const isIf = ts.isIfStatement(parent);
+    if (isIf || ts.isConditionalExpression(parent)) {
+      const condition = isIf ? parent.expression : parent.condition;
+      if (child === (isIf ? parent.thenStatement : parent.whenTrue)) {
+        if (checks(condition, 'canUsePrivateApi', true)) denied = true;
+      } else if (denied && checks(condition, 'isPrivateApiPending')) return true;
+    }
+    if (!denied || !ts.isBlock(parent)) continue;
+    for (const earlier of parent.statements) {
+      if (earlier === child) break;
+      if (!ts.isIfStatement(earlier) || !checks(earlier.expression, 'isPrivateApiPending'))
+        continue;
+      const body = earlier.thenStatement;
+      const last = ts.isBlock(body) ? body.statements.at(-1) : body;
+      if (last && ts.isReturnStatement(last)) return true;
+    }
+  }
+  return false;
 }
 
-if (problems.length > 0) {
-  console.error(`validate-frontend-session: ${problems.length} problem(s)`);
-  for (const problem of problems) console.error(`  ${problem}`);
-  process.exit(1);
+function inspect(file, text) {
+  if (
+    !/OxyServices|OxyProvider|OxyAuthPrompt|SignInRequired|getSession|isAuthenticated|axios|createLinkedClient|\bfetch\b/.test(
+      text,
+    )
+  )
+    return;
+  const path = relative(frontend, file).replaceAll('\\', '/');
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const identify = importsOf(source);
+  function error(node, rule, detail) {
+    const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
+    problems.push(`[${rule}] ${path}:${line + 1} ${detail}`);
+  }
+  function visit(node) {
+    if (ts.isNewExpression(node) && identify(node.expression).name === 'OxyServices') {
+      if (path !== 'lib/oxyServices.ts' || identify(node.expression).module !== '@oxy.so/core')
+        error(node, 'second-account', 'Use the shared Oxy services instance.');
+      sessions++;
+    }
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = identify(node.tagName);
+      if (tag.name === 'OxyProvider') {
+        const prop = node.attributes.properties.find((p) => p.name?.text === 'oxyServices');
+        if (
+          path !== 'components/providers/AppProviders.tsx' ||
+          tag.module !== '@oxy.so/services/ui/client' ||
+          prop?.initializer?.expression?.text !== 'oxyServices'
+        )
+          error(
+            node,
+            'second-account',
+            'OxyProvider belongs in AppProviders and receives oxyServices.',
+          );
+        providers++;
+      }
+      if (tag.name === 'OxyAuthPrompt') {
+        if (tag.module !== '@oxy.so/services/ui/client' || !hasGuard(node, identify))
+          error(
+            node,
+            'prompt-outside-gate',
+            'Wait for isPrivateApiPending before checking !canUsePrivateApi.',
+          );
+        else guarded.add(path);
+      }
+      if (tag.name === 'SignInRequired' && tag.module?.endsWith('/SignInRequired'))
+        guarded.add(path);
+    }
+    if (ts.isCallExpression(node)) {
+      const callee = identify(node.expression);
+      if (
+        (ts.isPropertyAccessExpression(node.expression) || callee.module?.startsWith('@oxy.so/')) &&
+        ['getSession', 'isAuthenticated'].includes(callee.name)
+      )
+        error(node, 'raw-session-state', 'Use useAuth() from Oxy Services.');
+      if (
+        callee.module === 'axios' &&
+        ['create', 'default'].includes(callee.name) &&
+        path !== client
+      )
+        error(node, 'anonymous-client', 'Use the shared Mention client.');
+      if (callee.name === 'fetch' && node.arguments[0]) {
+        const first = node.arguments[0];
+        const value = ts.isTemplateExpression(first) ? first.head.text : first.text;
+        const base = ts.isTemplateExpression(first) ? first.templateSpans[0]?.expression : first;
+        if (
+          /^https?:\/\/(?:api\.)?(?:mention\.org|oxy\.so|syra\.fm)(?:[/?#]|$)/i.test(value) ||
+          ['API_URL', 'OXY_BASE_URL', 'SYRA_API_URL'].includes(identify(base).name)
+        )
+          error(node, 'anonymous-client', 'Use the shared API client for first-party requests.');
+      }
+      if (
+        path === client &&
+        callee.name === 'createLinkedClient' &&
+        node.expression.expression?.text === 'oxyServices'
+      )
+        linked = true;
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
 }
-console.log(
-  `validate-frontend-session: ${files.length} files, ${gateCallers} use the session gate, one session`,
-);
+
+for (const path of files) inspect(path, await readFile(path, 'utf8'));
+if (files.length < 200) problems.push('[vacuity] Expected at least 200 frontend sources.');
+if (sessions !== 1 || providers !== 1)
+  problems.push('[second-account] Expected one OxyServices and one OxyProvider.');
+if (!linked)
+  problems.push('[anonymous-client] Mention API must use oxyServices.createLinkedClient().');
+if (!guarded.delete(gate) || guarded.size < 8)
+  problems.push('[gate-unused] Expected SignInRequired and at least eight gated screens.');
+if (problems.length) {
+  for (const problem of problems) console.error(problem);
+  process.exitCode = 1;
+} else {
+  console.log(
+    `validate-frontend-session: ${files.length} sources, ${guarded.size} gated screens, one session`,
+  );
+}

@@ -1,0 +1,317 @@
+import TestRenderer, { act } from 'react-test-renderer';
+import { Button } from '@oxy.so/bloom/button';
+import { useDialogHeader } from '@oxy.so/bloom/dialog';
+import { Textarea } from '@oxy.so/bloom/textarea';
+import { toast } from '@oxy.so/bloom/toast';
+import { launchImageLibraryAsync } from 'expo-image-picker';
+import type { HydratedPost } from '@mention/shared-types/post';
+import { CameraCapture } from '@/components/Camera/CameraCapture';
+import { PostingRestricted } from '@/components/Trust/PostingRestricted';
+import { PostingAccessContext } from '@/hooks/useCanPost';
+import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { signInAs, signOutForTests } from '@/test-support/accountScope';
+import { authenticatedClient } from '@/utils/api';
+import { confirmDialog } from '@/utils/alerts';
+import StoryComposer from '../StoryComposer';
+import { StoryMedia } from '../StoryMedia';
+
+const mockUpload = jest.fn();
+const mockInvalidate = jest.fn();
+let mockEpoch = 1;
+let mockSignedIn = true;
+jest.mock('@oxy.so/services/ui/client', () => ({
+  useAuth: () => ({
+    user: { id: 'me' },
+    canUsePrivateApi: mockSignedIn,
+    oxyServices: { http: { getSessionEpoch: () => mockEpoch } },
+  }),
+}));
+jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('@tanstack/react-query', () => ({
+  useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
+}));
+jest.mock('@oxy.so/bloom/hooks', () => ({ useAppForeground: () => true }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
+}));
+jest.mock('@oxy.so/bloom/typography', () => ({ Text: () => null }));
+jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
+jest.mock('@oxy.so/bloom/dialog', () => ({ useDialogHeader: jest.fn() }));
+jest.mock('@oxy.so/bloom/textarea', () => ({ Textarea: () => null }));
+jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/icons/OxyCamera', () => ({ OxyCamera: () => null }));
+jest.mock('@oxy.so/bloom/icons/OxyImage', () => ({ OxyImage: () => null }));
+jest.mock('@oxy.so/bloom/icons/OxyClose', () => ({ OxyClose: () => null }));
+jest.mock('@oxy.so/bloom/icons/RiPaletteLine', () => ({ RiPaletteLine: () => null }));
+jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
+jest.mock('@/components/Camera/CameraCapture', () => ({ CameraCapture: () => null }));
+jest.mock('@/components/Camera/useCaptureUpload', () => ({
+  useCaptureUpload: () => ({ upload: mockUpload, reset: jest.fn() }),
+}));
+jest.mock('@/components/Trust/PostingRestricted', () => ({ PostingRestricted: () => null }));
+jest.mock('@/utils/api', () => ({ authenticatedClient: { post: jest.fn() } }));
+jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
+jest.mock('../StoryMedia', () => ({ StoryMedia: () => null }));
+
+const request = authenticatedClient.post as jest.Mock;
+const picker = launchImageLibraryAsync as jest.Mock;
+const close = jest.fn();
+let controller: AbortController;
+let tree: TestRenderer.ReactTestRenderer;
+function render(post?: HydratedPost, canPost = true) {
+  act(() => {
+    tree = TestRenderer.create(
+      <PostingAccessContext.Provider value={{ canPost, appealUrl: null }}>
+        <StoryComposer viewer="me" signal={controller.signal} onClose={close} post={post} />
+      </PostingAccessContext.Provider>,
+    );
+  });
+}
+function button(id: string) {
+  const match = tree.root
+    .findAllByType(Button)
+    .find((node) => node.props.testID === id || node.props.accessibilityLabel === id);
+  if (!match) throw new Error(`Missing button ${id}`);
+  return match.props;
+}
+function type(words: string) {
+  act(() => tree.root.findByType(Textarea).props.onValueChange(words));
+}
+function header() {
+  return jest.mocked(useDialogHeader).mock.calls.at(-1)?.[0];
+}
+async function back() {
+  const action = header()?.onBack;
+  if (!action) throw new Error('Expected the story editor to own Back');
+  await act(async () => {
+    await action();
+  });
+}
+async function press(id: string) {
+  await act(async () => {
+    await button(id).onPress();
+  });
+}
+function takePhoto() {
+  act(() => button('stories.create.camera').onPress());
+  act(() =>
+    tree.root.findByType(CameraCapture).props.onCaptured({
+      kind: 'image',
+      uri: 'file:///photo.jpg',
+      mimeType: 'image/jpeg',
+    }),
+  );
+}
+beforeEach(() => {
+  jest.clearAllMocks();
+  signInAs('me');
+  controller = new AbortController();
+  mockSignedIn = true;
+  mockEpoch = 1;
+  mockUpload.mockResolvedValue({ media: { id: 'media-id' } });
+  request.mockResolvedValue({ data: { story: { id: 'created' } } });
+});
+afterEach(() => {
+  act(() => tree.unmount());
+  signOutForTests();
+});
+
+it('previews words, locks both audiences on the first tap and invalidates just this tray', async () => {
+  render();
+  expect(button('story-share').disabled).toBe(true);
+  type('   ');
+  await press('story-share');
+  expect(request).not.toHaveBeenCalled();
+  type('  Hola  ');
+  await press('stories.create.ground');
+  expect(tree.root.findByType(StoryMedia).props.item).toMatchObject({
+    text: 'Hola',
+    background: '#0ea5e9',
+  });
+  await act(async () => {
+    const first = button('story-share').onPress();
+    await button('story-close-friends').onPress();
+    await first;
+  });
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(request).toHaveBeenCalledWith(
+    '/stories',
+    {
+      kind: 'text',
+      text: 'Hola',
+      background: '#0ea5e9',
+      backgroundEnd: '#6d28d9',
+      audience: 'everyone',
+    },
+    { signal: controller.signal },
+  );
+  expect(mockUpload).not.toHaveBeenCalled();
+  expect(mockInvalidate).toHaveBeenCalledWith({
+    queryKey: viewerQueryKeys.storyTray('me'),
+    exact: true,
+  });
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(button('story-share').disabled).toBe(true);
+});
+
+it('keeps gallery movies local until sharing, converts milliseconds, and never posts a local URI', async () => {
+  picker.mockResolvedValue({
+    canceled: false,
+    assets: [
+      {
+        uri: 'file:///clip.mov',
+        type: 'video',
+        mimeType: 'video/quicktime',
+        width: 640,
+        height: 480,
+        duration: 5250,
+      },
+    ],
+  });
+  render();
+  await press('stories.create.gallery');
+  expect(tree.root.findByType(StoryMedia).props.item).toMatchObject({
+    kind: 'video',
+    url: 'file:///clip.mov',
+  });
+  expect(mockUpload).not.toHaveBeenCalled();
+  type('Our day');
+  await press('story-close-friends');
+  expect(mockUpload).toHaveBeenCalledWith(
+    expect.objectContaining({ uri: 'file:///clip.mov', mimeType: 'video/quicktime' }),
+  );
+  expect(request).toHaveBeenCalledWith(
+    '/stories',
+    {
+      kind: 'video',
+      mediaId: 'media-id',
+      fit: 'contain',
+      width: 640,
+      height: 480,
+      duration: 5.25,
+      text: 'Our day',
+      audience: 'close_friends',
+    },
+    { signal: controller.signal },
+  );
+});
+
+it('posts a camera capture only with its Oxy id and allows a manual retry of a failed upload', async () => {
+  render();
+  takePhoto();
+  mockUpload.mockResolvedValueOnce(null);
+  await press('story-share');
+  expect(request).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  expect(button('story-share').disabled).toBe(false);
+  await press('story-share');
+  expect(request.mock.calls[0][1]).toEqual({
+    kind: 'image',
+    mediaId: 'media-id',
+    fit: 'cover',
+    audience: 'everyone',
+  });
+});
+
+it('references the public post id without copying text or file URLs into a new audience', async () => {
+  render({
+    id: 'public-post',
+    content: { text: 'Public words' },
+    metadata: { visibility: 'public' },
+  } as HydratedPost);
+  expect(tree.root.findAllByType(Textarea)).toHaveLength(0);
+  expect(tree.root.findByType(StoryMedia).props.item.sharedPost.text).toBe('Public words');
+  await press('story-close-friends');
+  expect(request.mock.calls[0][1]).toEqual({
+    kind: 'post',
+    sharedPostId: 'public-post',
+    audience: 'close_friends',
+    background: '#6d28d9',
+    backgroundEnd: '#db2777',
+  });
+  expect(mockUpload).not.toHaveBeenCalled();
+});
+
+it.each(['switch', 're-auth', 'cancel'])(
+  'stops between upload and publication on %s',
+  async (mode) => {
+    render();
+    takePhoto();
+    mockUpload.mockImplementationOnce(async () => {
+      if (mode === 'switch') signInAs('other');
+      if (mode === 're-auth') mockEpoch++;
+      if (mode === 'cancel') controller.abort();
+      return { media: { id: 'another' } };
+    });
+    await press('story-share');
+    expect(request).not.toHaveBeenCalled();
+    expect(mockInvalidate).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+  },
+);
+
+it('keeps an unconfirmed story editable with no background retry and confirms before discard', async () => {
+  request.mockRejectedValueOnce(new Error('unconfirmed'));
+  render();
+  type('draft');
+  await press('story-share');
+  expect(toast).toHaveBeenCalledWith('stories.create.failed', { type: 'error' });
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(close).not.toHaveBeenCalled();
+  expect(tree.root.findByType(Textarea).props.value).toBe('draft');
+  jest.mocked(confirmDialog).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  await back();
+  expect(close).not.toHaveBeenCalled();
+  await back();
+  expect(close).toHaveBeenCalledTimes(1);
+});
+
+it('uses one header Back for the nested camera and keeps the draft when returning', async () => {
+  render();
+  type('draft');
+  await press('stories.create.camera');
+  expect(header()).toMatchObject({ title: 'stories.create.camera', showClose: false });
+  expect(tree.root.findByType(CameraCapture).props.showClose).toBe(false);
+  await back();
+  expect(tree.root.findAllByType(CameraCapture)).toHaveLength(0);
+  expect(header()).toMatchObject({ title: 'stories.create.title', showClose: false });
+  expect(tree.root.findByType(Textarea).props.value).toBe('draft');
+  expect(confirmDialog).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+});
+
+it('keeps Back disabled during upload and restores it after failure', async () => {
+  render();
+  takePhoto();
+  let finish!: () => void;
+  mockUpload.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  let sharing!: Promise<void>;
+  act(() => {
+    sharing = button('story-share').onPress();
+  });
+  expect(header()?.showClose).toBe(false);
+  expect(header()?.onBack).toBeUndefined();
+  await act(async () => {
+    finish();
+    await sharing;
+  });
+  expect(header()?.onBack).toEqual(expect.any(Function));
+  expect(request).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+});
+
+it.each(['restricted', 'signedOut'])('has no publication controls when %s', (mode) => {
+  mockSignedIn = mode !== 'signedOut';
+  render(undefined, mode !== 'restricted');
+  expect(tree.root.findAllByType(PostingRestricted)).toHaveLength(mode === 'restricted' ? 1 : 0);
+  expect(tree.root.findAllByType(Button).map((node) => node.props.testID)).not.toContain(
+    'story-share',
+  );
+  expect(request).not.toHaveBeenCalled();
+});

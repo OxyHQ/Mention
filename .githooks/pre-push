@@ -1,8 +1,7 @@
 #!/bin/sh
 # Runs the fast CI guards before a push leaves this machine.
-# What it checks, and how to skip one push: docs/engineering/pre-push-verify.md
-# bun runs it: from PATH, else its own install (~/.bun/bin). Without bun no check runs (the Bloom app's and its Android
-# Kotlin included), so the push stops: a check that silently skipped let a push break main's Android build (2026-12-12).
+# scripts/pre-push.mjs selects checks for the changed workspaces.
+# The checks require Bun, including the frontend type check.
 # The checks run under the Bun this repository pins (packageManager), never whatever `bun` is
 # first on PATH: oxy-pinned-bun (@oxy.so/doctor) finds or fetches that exact version, and fails
 # with the command that fixes it rather than fall back to another.

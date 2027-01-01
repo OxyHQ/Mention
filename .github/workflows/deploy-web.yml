@@ -1,23 +1,8 @@
-name: Deploy Web (Bloom)
+name: Deploy Web (Expo)
 
-# Releases the Mention web app, pure Bloom (`packages/frontend`, `bloom build web --renderer dom --release`), to
-# https://mention.org: the Worker `mention-web-production` of `deploy/web/wrangler.production.toml`, a zone route in
-# front of the apex's DNS record. (The beta, beta.mention.org, was retired once mention.org ran this app.)
-#
-# Admission as every production release here: CI green on main for this exact commit (a `workflow_run` of CI, or a
-# manual run that names the SHA and its CI run), and the commit still on main. The API is production's.
-#
-# The app locks its published Bloom compiler, UI and platform runtimes together in packages/frontend/toolchain.
-# The SDK repositories use the lines below. The job records the exact compiler version and SDK commits.
-# The Worker target checks, app checks, tests and production build all run before the upload.
-#
-# Rollback (the launch pull request says it in full): take the Worker's route off mention.org (Cloudflare dashboard,
-# Workers Routes, or `wrangler delete --name mention-web-production`) and mention.org is answered again by its DNS
-# record, the backend's `apexFrontendProxy` and the Expo shell Worker `mention-frontend`, which stay deployed for that.
-#
-# `vars.BLOOM_WEB_DEPLOY` is the switch: nothing releases until that repository variable is `true`, so merging this
-# file cannot deploy by itself. `vars.OXY_1519_ROLLOUT_HOLD` holds it like every other frontend rollout.
-
+# Keep the existing production switch and the exact-main CI admission check.
+# The Worker, its Expo HTML and its assets are one version. Roll back by
+# selecting the previous version of mention-web-production in Cloudflare.
 on:
   workflow_dispatch:
     inputs:
@@ -29,11 +14,6 @@ on:
         description: Successful push CI run for this exact main SHA
         required: true
         type: string
-      dependencies:
-        description: Release main as it is because a repository it builds with moved (deploy-web-dependencies.yml)
-        required: false
-        type: boolean
-        default: false
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -42,13 +22,16 @@ on:
 permissions:
   contents: read
 
+# Serialize the marker update as well as the upload. The next build uses the
+# preceding release's own immutable assets for tabs open across the switch.
+concurrency:
+  group: deploy-mention-web-production
+  cancel-in-progress: false
+  queue: max
+
 env:
   DEPLOY_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
-  # Allo's chat engine's toolchain (Allo's engine.yml), for the wasm the web build bundles.
-  ALLO_ENGINE_TOOLCHAIN: 1.100.1
   WRANGLER_VERSION: '4.130.0'
-  # The other repositories `bloom.json` reads by path (oxy, Gemies, Allo, Clarity's `ClaritySDK`) are built at the commits
-  # packages/frontend/pins/ names (.github/scripts/sdk-pins.sh), never at a branch head.
 
 jobs:
   scope:
@@ -68,17 +51,14 @@ jobs:
       actions: read
     outputs:
       deploy: ${{ steps.filter.outputs.deploy }}
+      previous: ${{ steps.filter.outputs.previous }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 1
-          # The scripts, the Bloom version and the pins deploy-web-dependencies.sh --moved compares with the last release.
-          sparse-checkout: |
-            .github/scripts/
-            packages/frontend/toolchain/package.json
-            packages/frontend/pins/
-          sparse-checkout-cone-mode: false
+          fetch-depth: 0
+          fetch-tags: true
+          sparse-checkout: .github/scripts/
       - name: Verify manual release source and CI
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -88,236 +68,135 @@ jobs:
           EXPECTED_CI_WORKFLOW: .github/workflows/ci.yml
           OXY_1519_ROLLOUT_HOLD: ${{ vars.OXY_1519_ROLLOUT_HOLD }}
         run: python3 .github/scripts/verify-manual-frontend.py
-      # A commit is released while it is ON main, not only while it is main's head: production only ever serves a
-      # commit CI passed, and a newer one replaces it.
       - name: Skip a commit that is not on main
         id: current
         env:
           STALE_RELEASE: on-main
         run: bash .github/scripts/require-current-main.sh
-      # The scope diff runs from the `deployed/web` marker to the candidate, so it needs the tags and the history
-      # that connects them.
-      - name: Fetch the history and markers the scope diff needs
-        if: steps.current.outputs.current == 'true'
-        run: |
-          if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
-            git fetch --unshallow --tags --no-recurse-submodules origin
-          else
-            git fetch --tags --no-recurse-submodules origin
-          fi
-      # A release asked for because the locked compiler version, oxy, Gemies, Allo or Clarity moved (deploy-web-dependencies.yml) rebuilds main as it is:
-      # nothing of Mention's changed, the app's code from those repositories did. So does any run whose own web paths did not
-      # change while one of those heads moved since the last release (`deployed/web-deps`): GitHub runs this repository's
-      # schedules hours late, so every CI pass of main is also the check (deploy-web-dependencies.sh says why).
       - name: Detect web deployment scope
         id: filter
         if: steps.current.outputs.current == 'true'
-        env:
-          DEPENDENCIES: ${{ github.event_name == 'workflow_dispatch' && inputs.dependencies }}
-          GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$DEPENDENCIES" == true ]]; then
-            echo "Released because a repository the app builds with moved."
-            echo "deploy=true" >>"$GITHUB_OUTPUT"
+          set -euo pipefail
+          previous="$(git rev-parse --verify --quiet 'refs/tags/deployed/web^{commit}' || true)"
+          echo "previous=$previous" >>"$GITHUB_OUTPUT"
+          if [[ -n "$previous" ]] && ! git merge-base --is-ancestor "$previous" "$DEPLOY_SHA"; then
+            echo "::notice::This build predates the deployed revision."
+            echo "deploy=false" >>"$GITHUB_OUTPUT"
           else
-            scoped="$(mktemp)"
-            GITHUB_OUTPUT="$scoped" bash .github/scripts/deployment-scope.sh web
-            if grep -q '^deploy=true$' "$scoped" || bash .github/scripts/deploy-web-dependencies.sh --moved; then
-              echo "deploy=true" >>"$GITHUB_OUTPUT"
-            else
-              echo "deploy=false" >>"$GITHUB_OUTPUT"
-            fi
+            bash .github/scripts/deployment-scope.sh web
           fi
 
   deploy-web:
     needs: scope
     if: needs.scope.outputs.deploy == 'true'
-    # One upload to the production Worker at a time; never cancelled mid-upload, a later release queues behind it.
-    concurrency:
-      group: deploy-mention-web-production
-      cancel-in-progress: false
-      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
+      actions: read
     outputs:
-      # 'true' only when the LAST stale-release guard passed, i.e. this job went on to deploy.
       released: ${{ steps.current.outputs.current }}
-      # The Bloom version and SDK revisions used, recorded once released (`deployed/web-deps`).
-      dependencies: ${{ steps.sources.outputs.dependencies }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ env.DEPLOY_SHA }}
-          path: Mention/.worktrees/app
           persist-credentials: false
-      - name: The commits the app pins for the repositories it reads by path
-        id: pins
-        run: bash Mention/.worktrees/app/.github/scripts/sdk-pins.sh Mention/.worktrees/app >>"$GITHUB_OUTPUT"
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          repository: OxyHQ/oxy
-          ref: ${{ steps.pins.outputs.oxy }}
-          path: oxy
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: OxyHQ/Gemies
-          ref: ${{ steps.pins.outputs.Gemies }}
-          path: Gemies
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: OxyHQ/Allo
-          ref: ${{ steps.pins.outputs.Allo }}
-          path: Allo
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: OxyHQ/Clarity
-          ref: ${{ steps.pins.outputs.Clarity }}
-          path: Clarity
-          persist-credentials: false
-      - name: Lay out the owner's tree and record what is built
-        id: sources
-        run: |
-          set -euo pipefail
-          ln -s ../../oxy Mention/.worktrees/oxy
-          bloom="$(jq -er '.dependencies["@oxy.so/bloom-language-compiler"]' Mention/.worktrees/app/packages/frontend/toolchain/package.json)"
-          [[ "$bloom" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Bloom must be an exact release version"; exit 1; }
-          echo "dependencies=Bloom=$bloom oxy=$(git -C oxy rev-parse HEAD) Gemies=$(git -C Gemies rev-parse HEAD) Allo=$(git -C Allo rev-parse HEAD) Clarity=$(git -C Clarity rev-parse HEAD)" >>"$GITHUB_OUTPUT"
-          {
-            echo "### Mention web (mention.org)"
-            echo
-            echo "| dependency | source | revision |"
-            echo "| --- | --- | --- |"
-            echo "| OxyHQ/Mention | main | \`$DEPLOY_SHA\` |"
-            echo "| @oxy.so/bloom-language-compiler | packages/frontend/toolchain/package.json | \`$bloom\` |"
-            echo "| OxyHQ/oxy | pins/oxy.pin | \`$(git -C oxy rev-parse HEAD)\` |"
-            echo "| OxyHQ/Gemies | pins/Gemies.pin | \`$(git -C Gemies rev-parse HEAD)\` |"
-            echo "| OxyHQ/Allo | pins/Allo.pin | \`$(git -C Allo rev-parse HEAD)\` |"
-            echo "| OxyHQ/Clarity | pins/Clarity.pin | \`$(git -C Clarity rev-parse HEAD)\` |"
-          } >>"$GITHUB_STEP_SUMMARY"
+          node-version: '24.21.0'
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version-file: Mention/.worktrees/app/package.json
-      - name: Install the published Bloom toolchain
-        working-directory: Mention/.worktrees/app/packages/frontend
-        run: bun install --cwd toolchain --frozen-lockfile --ignore-scripts
-      # Allo's chat engine (OpenMLS, as wasm): Mention's web is a device of the reader's chats (Allo's ADR 0003), so the build
-      # bundles the engine, a chunk of its own that loads only when the chats open or a post is sent, never with the first
-      # page. It is built from the Allo checkout above (`build-wasm.sh` writes its glue and bytes beside AlloEngine's loader;
-      # neither is committed), with the engine's own toolchain; cargo's cache keeps a rebuild to the engine's crate.
-      - name: Restore the chat engine's cargo cache
-        id: engine-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          bun-version-file: package.json
+      - name: Install the reviewed workspaces and build shared packages
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun run build:shared-types
+          bun run build:publishing
+      - name: Check the Worker and app
+        run: |
+          node .github/scripts/check-web-worker-targets.mjs
+          node --test scripts/shell-worker.test.mjs
+          bun run typecheck:frontend
+          bun run test:frontend
+      - name: Export Expo web and build the Worker
+        env:
+          EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID }}
+          EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY }}
+          EXPO_PUBLIC_MENTION_PLUS_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_ID }}
+          EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION }}
+          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID }}
+          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION }}
+        run: deploy/web/build.sh
+      # Take this snapshot before adding anything from the previous release.
+      # Only this job, on main, can provide the snapshot for the next deploy.
+      - name: Save this release's own hashed assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: expo-web-assets-${{ env.DEPLOY_SHA }}
           path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            Allo/packages/engine/target
-          key: allo-engine-wasm-${{ runner.os }}-${{ env.ALLO_ENGINE_TOOLCHAIN }}-${{ hashFiles('Allo/packages/engine/Cargo.lock') }}
-          restore-keys: allo-engine-wasm-${{ runner.os }}-${{ env.ALLO_ENGINE_TOOLCHAIN }}-
-      - name: Build Allo's chat engine for the web
-        working-directory: Allo/packages/engine
+            packages/frontend/dist/_expo/static
+            packages/frontend/dist/assets
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+      - name: Carry one previous Expo release for open tabs
+        if: needs.scope.outputs.previous != ''
+        env:
+          PREVIOUS: ${{ needs.scope.outputs.previous }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          rustup toolchain install "$ALLO_ENGINE_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
-          RUSTUP_TOOLCHAIN="$ALLO_ENGINE_TOOLCHAIN" ./scripts/build-wasm.sh
-          test -s bloom/bindings/AlloEngineWeb/web/allo_engine_wasm.js
-      - name: Save the chat engine's cargo cache
-        if: steps.engine-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            Allo/packages/engine/target
-          key: allo-engine-wasm-${{ runner.os }}-${{ env.ALLO_ENGINE_TOOLCHAIN }}-${{ hashFiles('Allo/packages/engine/Cargo.lock') }}
-      # The gate: nothing is uploaded unless the targets are Mention's own Workers and the app checks, passes its
-      # tests and builds.
-      - name: Check the Worker targets
-        working-directory: Mention/.worktrees/app
-        run: node .github/scripts/check-web-worker-targets.mjs
-      - name: Check the app for the web
-        working-directory: Mention/.worktrees/app/packages/frontend
-        run: bun run bloom check --platform web
-      - name: Test the app
-        working-directory: Mention/.worktrees/app/packages/frontend
-        run: bun run bloom test
-      - name: Build the web app
-        working-directory: Mention/.worktrees/app
-        run: deploy/web/build.sh
+          name="expo-web-assets-$PREVIOUS"
+          # Scope the artifact to a successful run of THIS workflow on the
+          # marked commit. Never take executable assets from a PR or the web.
+          runs="$(gh run list --workflow deploy-web.yml --branch main --commit "$PREVIOUS" --status success \
+            --limit 10 --json databaseId,event --jq '.[] | select(.event=="workflow_run" or .event=="workflow_dispatch") | .databaseId')"
+          for run in $runs; do
+            id="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?name=$name" \
+              --jq '[.artifacts[] | select(.expired == false)][0].id // empty')"
+            if [[ -n "$id" ]]; then
+              gh run download "$run" --name "$name" --dir "$RUNNER_TEMP/previous-web"
+              node deploy/web/carry-assets.mjs "$RUNNER_TEMP/previous-web" packages/frontend/dist
+              exit 0
+            fi
+          done
+          echo "::notice::No retained Expo export for $PREVIOUS. Older tabs have a one-shot recovery reload."
       - name: Verify current main before production changes
         id: current
-        working-directory: Mention/.worktrees/app
         env:
           STALE_RELEASE: on-main
         run: bash .github/scripts/require-current-main.sh
-      # wrangler from npm at a pinned version, never `cloudflare/wrangler-action` (forbidden fleet-wide), run from an
-      # empty directory with `--config` so npm reads no workspace manifest.
+      # The existing BLOOM_EDGE_KEY Worker secret stays on the Worker. No
+      # backend configuration, secret provisioning or DNS change is needed.
       - name: Deploy the Worker
         if: steps.current.outputs.current == 'true'
         working-directory: ${{ runner.temp }}
         run: |
           npm exec --yes --package="wrangler@$WRANGLER_VERSION" -- wrangler deploy \
-            --config "$GITHUB_WORKSPACE/Mention/.worktrees/app/deploy/web/wrangler.production.toml" \
+            --config "$GITHUB_WORKSPACE/deploy/web/wrangler.production.toml" \
             --tag "$DEPLOY_SHA" --message "Mention web $DEPLOY_SHA"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
-      # The Worker's secret BLOOM_EDGE_KEY is not this workflow's: the backend's deploy writes it with the backend's copy
-      # (sync-bloom-edge-key.sh), and a Worker keeps its secrets across deploys.
-      # The `mention.org` zone puts Cloudflare's managed challenge (`cf-mitigated: challenge`, 403) in front of a
-      # client like curl; a browser passes it. A challenged answer is reported, not failed: the challenge answers
-      # before the Worker runs. Otherwise the page must be the app's (its entry script) and come from the Bloom
-      # Worker, and a missing chunk must not answer the app.
-      - name: Smoke the deployment
+      - name: Smoke the production entry and deep links
         if: steps.current.outputs.current == 'true'
         run: |
-          set -euo pipefail
-          host=mention.org
-          ua='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
-          for path in / /explore; do
-            headers="$(curl --silent --max-time 20 -A "$ua" --output "$RUNNER_TEMP/page.html" --dump-header - "https://$host$path" || true)"
-            if grep -qi '^cf-mitigated: challenge' <<<"$headers"; then
-              echo "::notice::https://$host$path meets Cloudflare's managed challenge (zone security); left to a browser."
-              continue
-            fi
-            grep -q -E '^HTTP/[0-9.]* 200' <<<"$headers" || { echo "::error::https://$host$path did not answer 200"; exit 1; }
-            grep -q '/entry.js' "$RUNNER_TEMP/page.html" || { echo "::error::https://$host$path is not the Bloom app"; exit 1; }
-          done
-          missing="$(curl --silent --max-time 20 -A "$ua" --output /dev/null --write-out '%{http_code}' "https://$host/chunk-notthere.js")"
-          [[ "$missing" == 404 || "$missing" == 403 ]] || { echo "::error::a missing chunk answered $missing"; exit 1; }
-          echo "Deployed to https://$host" >>"$GITHUB_STEP_SUMMARY"
+          deploy/web/verify.sh mention.org packages/frontend/dist
+          echo "Deployed Mention web $DEPLOY_SHA to https://mention.org" >>"$GITHUB_STEP_SUMMARY"
 
   record-deployment:
-    # Runs only after a deploy that actually happened, so a failed release stays inside the next candidate's scope.
     needs: deploy-web
     if: needs.deploy-web.outputs.released == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # The only job in this workflow that may move the marker.
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.DEPLOY_SHA }}
           fetch-depth: 1
       - name: Record the deployed web revision
         run: bash .github/scripts/record-deployment.sh web
-      # What deploy-web-dependencies.yml compares the repositories' heads with: the annotated tag `deployed/web-deps` on the
-      # released commit, its message the commit of each repository the release built with.
-      - name: Record the compiler version and SDK revisions
-        env:
-          DEPENDENCIES: ${{ needs.deploy-web.outputs.dependencies }}
-        run: |
-          set -euo pipefail
-          [[ "$DEPENDENCIES" =~ ^Bloom=[0-9]+\.[0-9]+\.[0-9]+\ oxy=[0-9a-f]{40}\ Gemies=[0-9a-f]{40}\ Allo=[0-9a-f]{40}\ Clarity=[0-9a-f]{40}$ ]] || { echo "::error::unexpected dependencies: $DEPENDENCIES"; exit 1; }
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com tag -f -a deployed/web-deps -m "$DEPENDENCIES" "$DEPLOY_SHA"
-          git push --force origin refs/tags/deployed/web-deps

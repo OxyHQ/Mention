@@ -102,9 +102,13 @@ const ALLOWED_PACKAGE_NAME_ALIASES = [
 // it installs Core its own nested Contracts with nothing failing, and the app
 // then validates against one schema set while Core speaks another.
 // Keep this a lockfile property rather than trusting the hoisted package only.
-// (Bloom and Services left the list with the React Native SDKs that peered them:
-// the workspace installs neither.)
-const OXY_RUNTIME_SINGLETONS = ['@oxy.so/contracts', '@oxy.so/core', '@oxy.so/protocol'];
+const OXY_RUNTIME_SINGLETONS = [
+  '@oxy.so/bloom',
+  '@oxy.so/contracts',
+  '@oxy.so/core',
+  '@oxy.so/protocol',
+  '@oxy.so/services',
+];
 
 /**
  * Override-masked range violations that are deliberate, keyed
@@ -120,8 +124,17 @@ const OXY_RUNTIME_SINGLETONS = ['@oxy.so/contracts', '@oxy.so/core', '@oxy.so/pr
  * too, so this cannot rot into a list of claims nothing tests.
  */
 const ACCEPTED_OVERRIDE_RANGE_VIOLATIONS = {
-  'vite -> lightningcss@^1.33.0':
-    'lightningcss is pinned to 1.30.1, which keeps its linux-x64 gnu/musl native binaries on a single version through the image build.',
+  '@tailwindcss/node -> lightningcss@1.33.0':
+    'lightningcss is pinned to 1.30.1: react-native-css 3.1.0-rc.1 still fails native bundling on 1.33.0 ("failed to deserialize ... Specifier"), and the pin keeps its linux-x64 gnu/musl native binaries on a single version through the image build.',
+  'vite -> lightningcss@^1.33.0': 'Same single-copy native-binary pin as @tailwindcss/node.',
+  // Expo SDK 58.1 pins the Metro family to 0.88.2 in @expo/metro.
+  // RN 0.88.2 still lists the old Metro minor. Keep one set of globals,
+  // transforms and source maps for the native dev client and web refresh.
+  '@react-native/community-cli-plugin -> metro@^0.87.1': 'Use the Expo CLI bundler version.',
+  '@react-native/metro-config -> metro-config@^0.87.1': 'Match the Expo transformer config.',
+  '@react-native/metro-config -> metro-runtime@^0.87.1': 'Share the Expo module registry.',
+  'react-native -> metro-runtime@^0.87.1': 'Share the Expo module registry.',
+  'react-native -> metro-source-map@^0.87.1': 'Match the Expo bundler source map format.',
 };
 
 const failures = [];
@@ -197,47 +210,6 @@ function splitDescriptor(descriptor) {
   return { name: descriptor.slice(0, separator), spec: descriptor.slice(separator + 1) };
 }
 
-// The compiler has an isolated, platform-aware lock. A local tarball or mismatched native
-// binary in this tree would make the same app revision mean different things on each runner.
-const toolchainDirectory = resolve(packagesDirectory, 'frontend/toolchain');
-const compiler = '@oxy.so/bloom-language-compiler';
-const toolchainManifest = JSON.parse(
-  await readFile(resolve(toolchainDirectory, 'package.json'), 'utf8'),
-);
-const toolchainSource = await readFile(resolve(toolchainDirectory, 'bun.lock'), 'utf8');
-const toolchainLock = JSON.parse(stripTrailingCommas(toolchainSource));
-const version = toolchainManifest.dependencies?.[compiler];
-const nativePackages = toolchainLock.packages?.[compiler]?.[2]?.optionalDependencies ?? {};
-if (
-  !/^\d+\.\d+\.\d+$/.test(version) ||
-  toolchainManifest.overrides ||
-  toolchainLock.workspaces?.['']?.dependencies?.[compiler] !== version ||
-  toolchainLock.packages?.[compiler]?.[0] !== `${compiler}@${version}`
-) {
-  failures.push(
-    'frontend/toolchain must lock the exact published Bloom compiler version without overrides',
-  );
-}
-// Bun can run the Linux CLI even if a platform silently disappeared from the
-// registry manifest. Verify the complete cross-platform distribution on every runner.
-const requiredPlatforms = [
-  'darwin-arm64',
-  'darwin-x64',
-  'linux-arm64-gnu',
-  'linux-x64-gnu',
-  'win32-x64-msvc',
-  'wasm32-wasi',
-].map((platform) => `${compiler}-${platform}`);
-for (const name of new Set([...requiredPlatforms, ...Object.keys(nativePackages)])) {
-  if (!name.startsWith(`${compiler}-`)) continue;
-  const expected = nativePackages[name];
-  if (expected !== version || toolchainLock.packages?.[name]?.[0] !== `${name}@${version}`) {
-    failures.push(
-      `frontend/toolchain: ${name} must match the published compiler version ${version}`,
-    );
-  }
-}
-
 const source = await readFile(lockfilePath, 'utf8');
 
 let lockfile;
@@ -250,7 +222,7 @@ try {
 
 // The equivalent of lockfile-lint's `allowedSchemes: ["https:"]`, applied to the
 // whole file so a plaintext URL is caught wherever bun decided to record it.
-for (const match of (source + toolchainSource).matchAll(/\bhttp:\/\/[^\s"']+/g)) {
+for (const match of source.matchAll(/\bhttp:\/\/[^\s"']+/g)) {
   failures.push(`plaintext URL ${match[0]} — every resolution must use https`);
 }
 
@@ -289,10 +261,7 @@ const rootManifest = JSON.parse(await readFile(resolve(repositoryRoot, 'package.
 
 const allowedAliases = new Set(ALLOWED_PACKAGE_NAME_ALIASES);
 
-for (const [key, entry] of [
-  ...Object.entries(packages),
-  ...Object.entries(toolchainLock.packages),
-]) {
+for (const [key, entry] of Object.entries(packages)) {
   if (!Array.isArray(entry) || typeof entry[0] !== 'string') {
     failures.push(`${key}: resolution is not a bun lockfile entry`);
     continue;
@@ -646,7 +615,7 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `Validated ${Object.keys(packages).length} workspace and ${Object.keys(toolchainLock.packages).length} toolchain resolutions (registry-only, https, integrity-pinned, no aliases), ` +
+  `Validated ${Object.keys(packages).length} workspace resolutions (registry-only, https, integrity-pinned, no aliases), ` +
     `${workspacePaths.length} workspace records against their manifests, ` +
     `${auditedInstalls} frozen installs across ${dockerfileNames.length} Dockerfiles, and ` +
     `${auditedOverrideEdges} edges against the ${overriddenPackages.size} overridden packages ` +

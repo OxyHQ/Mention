@@ -1,210 +1,177 @@
 {
-  "emptyStates": {
-    "tryAgain": "Periksa koneksi lalu coba lagi.",
-    "feedProfiles": {
-      "title": "Tidak ada profil di feed ini",
-      "body": "Profil akan muncul di sini setelah ditambahkan oleh pembuat feed."
-    },
-    "feedTopics": {
-      "title": "Tidak ada topik di feed ini",
-      "body": "Topik yang ditambahkan pembuat feed akan muncul di sini."
-    },
-    "feedReviews": {
-      "title": "Belum ada ulasan",
-      "body": "Sudah mencoba feed ini? Ceritakan hal yang menurutmu bermanfaat.",
-      "failed": "Ulasan tidak dapat dimuat",
-      "write": "Tulis ulasan"
-    },
-    "trending": {
-      "title": "Tidak ada topik tren dalam periode ini",
-      "body": "Pilih rentang waktu lain atau cek kembali nanti.",
-      "failed": "Topik tren tidak dapat dimuat"
-    },
-    "gifSearch": "Coba kata, reaksi, atau frasa lain.",
-    "podcastSearch": "Coba nama acara, nama pembawa acara, atau kata kunci yang lebih pendek.",
-    "notesToRate": "Cek kembali saat ada lebih banyak catatan yang siap ditinjau komunitas.",
-    "notesRated": "Catatan yang kamu nilai akan muncul di sini.",
-    "notesWritten": "Catatan yang kamu kirim dari sebuah postingan akan muncul di sini.",
-    "accountsSearch": "Coba nama lain atau nama pengguna yang persis.",
-    "noBlocked": "Akun yang kamu blokir akan muncul di sini. Kamu bisa membuka blokirnya dari daftar ini.",
-    "noMuted": "Akun yang kamu senyapkan akan muncul di sini. Kamu bisa membatalkan pembisuan dari daftar ini.",
-    "shopSearch": "Coba pencarian yang lebih singkat atau hapus filter untuk melihat seluruh isi toko.",
-    "shopProducts": "Produk akan muncul di sini saat toko menambahkannya.",
-    "shopCollections": "Koleksi akan muncul di sini saat toko menerbitkannya.",
-    "shopShelf": "Produk akan muncul dalam koleksi ini setelah penjual menambahkannya.",
-    "noReports": "Laporan konten baru akan muncul di sini untuk ditinjau."
-  },
   "plus": {
     "checkout": {
-      "soundOn": "Suara pratinjau aktif",
-      "soundOff": "Suara pratinjau nonaktif",
-      "payMerchant": "Bayar {{merchant}}",
-      "quantity": "Jml {{count}}",
-      "tax": "Pajak",
-      "included": "Termasuk",
-      "recurring": "Pembayaran berulang",
-      "starts": "Pembayaran pertama",
-      "month": "bulan",
-      "year": "tahun",
-      "payAmount": "Bayar {{amount}}",
-      "continue": "Lanjutkan",
-      "previewNotice": "Pratinjau lokal · Tidak ada pembayaran nyata atau perubahan akses",
-      "addContact": "Tambahkan alamat email",
-      "addShipping": "Tambahkan alamat pengiriman",
-      "chooseDelivery": "Pilih pengiriman",
-      "addPayment": "Tambahkan metode pembayaran",
+      "soundOn": "Preview sounds on",
+      "soundOff": "Preview sounds off",
+      "payMerchant": "Pay {{merchant}}",
+      "dueToday": "Total due today",
+      "quantity": "Qty {{count}}",
+      "tax": "Tax",
+      "included": "Included",
+      "recurring": "Recurring payment",
+      "starts": "First payment",
+      "month": "month",
+      "year": "year",
+      "payAmount": "Pay {{amount}}",
+      "continue": "Continue",
+      "previewNotice": "Local preview · No real payment or access change",
+      "addContact": "Add email address",
+      "addShipping": "Add shipping address",
+      "chooseDelivery": "Choose delivery",
+      "addPayment": "Add payment method",
       "section": {
-        "contact": "Kontak",
-        "shipping": "Kirim ke",
-        "delivery": "Pengiriman",
-        "payment": "Pembayaran"
+        "contact": "Contact",
+        "shipping": "Ship to",
+        "delivery": "Delivery",
+        "payment": "Payment"
       },
       "step": {
-        "contact": "Kontak",
-        "shipping": "Alamat pengiriman",
-        "delivery": "Pengiriman",
-        "payment": "Metode pembayaran",
-        "card": "Tambahkan kartu",
+        "contact": "Contact",
+        "shipping": "Shipping address",
+        "delivery": "Delivery",
+        "payment": "Payment method",
+        "card": "Add a card",
         "processing": "Peable",
         "success": "Peable",
         "failure": "Peable"
       },
-      "contactHint": "Masukkan email untuk menerima bukti pembayaran dan kabar terbaru tentang pembayaran.",
-      "email": "Alamat email",
-      "save": "Simpan dan kembali",
-      "shippingHint": "Gunakan alamat contoh untuk menjelajahi checkout lokal ini.",
+      "contactHint": "Enter the email for your receipt and payment updates.",
+      "email": "Email address",
+      "save": "Save and return",
+      "shippingHint": "Use a sample address to explore this local checkout.",
       "field": {
-        "name": "Nama lengkap",
-        "address": "Alamat jalan",
-        "city": "Kota",
-        "postalCode": "Kode pos",
-        "country": "Negara"
+        "name": "Full name",
+        "address": "Street address",
+        "city": "City",
+        "postalCode": "Postal code",
+        "country": "Country"
       },
-      "deliveryHint": "Opsi pengiriman untuk pesanan contoh ini.",
+      "deliveryHint": "Delivery options for this sample order.",
       "delivery": {
-        "standard": "Pengiriman standar",
-        "express": "Pengiriman ekspres",
-        "standardHint": "3–5 hari kerja · Gratis",
-        "expressHint": "1–2 hari kerja · Gratis"
+        "standard": "Standard delivery",
+        "express": "Express delivery",
+        "standardHint": "3–5 business days · Free",
+        "expressHint": "1–2 business days · Free"
       },
-      "paymentHint": "Pilih kartu tersimpan atau tambahkan kartu lain.",
-      "savedCard": "Kartu tersimpan",
-      "addCard": "Tambahkan kartu lain",
+      "paymentHint": "Choose a saved card or add another card.",
+      "savedCard": "Saved card",
+      "addCard": "Add another card",
       "acceptedCards": "Visa · Mastercard",
-      "secureFields": "Detail kartu",
-      "cardPlaceholder": "Pilih kartu untuk pembayaran ini.",
-      "cardNumber": "Nomor kartu",
-      "testCardOnly": "Kartu debit atau kredit",
-      "saveCard": "Simpan kartu untuk lain kali",
-      "saveCardHint": "Opsional",
-      "useCard": "Gunakan kartu ini",
+      "secureFields": "Card details",
+      "cardPlaceholder": "Choose a card for this payment.",
+      "cardNumber": "Card number",
+      "testCardOnly": "Debit or credit card",
+      "saveCard": "Save card for next time",
+      "saveCardHint": "Optional",
+      "useCard": "Use this card",
       "result": {
-        "processing": "Mengonfirmasi pembayaranmu",
-        "processingHint": "Biasanya hanya butuh sebentar.",
-        "success": "Pembayaran selesai",
-        "successHint": "Pembayaranmu sudah dikonfirmasi.",
-        "failure": "Pembayaran tidak selesai",
-        "failureHint": "Pilih metode pembayaran lain atau coba lagi."
+        "processing": "Confirming your payment",
+        "processingHint": "This usually takes a moment.",
+        "success": "Payment complete",
+        "successHint": "Your payment is confirmed.",
+        "failure": "Payment not completed",
+        "failureHint": "Choose another payment method or try again."
       },
-      "done": "Selesai",
-      "tryAgain": "Tinjau pembayaran",
+      "done": "Done",
+      "tryAgain": "Review payment",
       "demoMerchant": "Mention",
-      "demoItem": "Paket stiker Mention",
-      "demoItemDetail": "Doff · 12 stiker",
+      "demoItem": "Mention sticker pack",
+      "demoItemDetail": "Matte · 12 stickers",
       "demoTrialMerchant": "Studio",
       "demoTrialItem": "Studio Plus",
-      "trialDetail": "Uji coba gratis 7 hari",
+      "trialDetail": "7-day free trial",
       "scenario": {
-        "subscription": "Langganan",
-        "physical": "Pesanan fisik",
-        "trial": "Demo uji coba"
+        "subscription": "Subscription",
+        "physical": "Physical order",
+        "trial": "Trial demo"
       },
-      "confirmSubscription": "Konfirmasi langganan",
-      "demoRenewal": "Langgananmu diperpanjang setiap bulan setelah masa uji coba.",
-      "demoCancellation": "Batalkan sebelum masa uji coba berakhir agar tidak dikenai pembayaran pertama.",
+      "confirmSubscription": "Confirm subscription",
+      "demoRenewal": "Your subscription renews monthly after the trial.",
+      "demoCancellation": "Cancel before the trial ends to avoid the first payment.",
       "subtotal": "Subtotal",
       "customerMode": {
-        "automatic": "Sesi saat ini",
-        "guest": "Tamu",
-        "account-preview": "Pratinjau akun"
+        "automatic": "Current session",
+        "guest": "Guest",
+        "account-preview": "Account preview"
       },
       "customer": {
-        "guest": "Lanjutkan sebagai tamu. Emailmu dipakai untuk bukti pembayaran dan kabar terbaru tentang pembayaran.",
-        "account": "Kamu membayar dengan akunmu.",
-        "demo": "Pratinjau akun · Contoh kartu tertaut, tidak ada akun atau kartu nyata yang terhubung.",
-        "demoName": "Akun demo",
-        "accountLabel": "Akun Oxy"
+        "guest": "Continue as a guest. Your email is for the receipt and payment updates.",
+        "account": "You are paying with your account.",
+        "demo": "Account preview · Example linked cards, no real account or cards connected.",
+        "demoName": "Demo account",
+        "accountLabel": "Oxy account"
       },
       "rail": {
-        "bank": "Rekening bank",
-        "other": "Metode pembayaran lain",
-        "faircoin": "Saldo Peable atau dompet lain",
-        "demoBank": "Rekening giro ···· 6789",
-        "providerPreview": "Bayar dengan aman dari rekening bankmu.",
-        "useExample": "Gunakan metode contoh",
-        "demoQuote": "Setiap pembayaran memerlukan persetujuanmu.",
-        "demoBalance": "Contoh saldo: 25 FAIR · Tidak ada dompet nyata yang terhubung",
+        "bank": "Bank account",
+        "other": "Other payment method",
+        "faircoin": "Peable balance or another wallet",
+        "demoBank": "Checking account ···· 6789",
+        "providerPreview": "Pay securely from your bank account.",
+        "useExample": "Use example method",
+        "demoQuote": "Each payment requires your approval.",
+        "demoBalance": "Example balance: 25 FAIR · No real wallet connected",
         "nonpayable": "•••• •••• 9A41",
-        "wallet": "Saldo Peable",
+        "wallet": "Peable balance",
         "external": "FAIRWallet",
         "topupPreview": "•••• •••• 7C2D",
-        "simulateArrival": "Simulasikan dana masuk · Hanya lokal",
-        "arrivalSimulated": "Contoh saldo diperbarui",
-        "balanceUnavailable": "Saldo tidak tersedia",
-        "payFaircoin": "Bayar dengan FairCoin",
-        "addFunds": "Tambah dana"
+        "simulateArrival": "Simulate incoming funds · Local only",
+        "arrivalSimulated": "Example balance updated",
+        "balanceUnavailable": "Balance unavailable",
+        "payFaircoin": "Pay with FairCoin",
+        "addFunds": "Add funds"
       },
       "installments": {
-        "title": "Bayar dengan cicilan",
-        "today": "Hari ini",
-        "two": "Dalam 2 minggu",
-        "four": "Dalam 4 minggu",
-        "six": "Dalam 6 minggu",
-        "preview": "Tinjau jadwal pembayaran dan ketentuannya sebelum melanjutkan.",
-        "summary": "4 × $7.00 · Total $28.00 · Biaya $0.00"
+        "title": "Pay in installments",
+        "today": "Today",
+        "two": "In 2 weeks",
+        "four": "In 4 weeks",
+        "six": "In 6 weeks",
+        "preview": "Review the payment schedule and terms before continuing.",
+        "summary": "4 × $7.00 · Total $28.00 · Fees $0.00"
       },
-      "localPreview": "Pratinjau lokal",
-      "incomingOn": "Dana masuk: aktif",
-      "incomingOff": "Dana masuk: nonaktif",
+      "localPreview": "Local preview",
+      "incomingOn": "Incoming funds: on",
+      "incomingOff": "Incoming funds: off",
       "installmentPlan": {
-        "noInterest": "Tanpa bunga atau biaya"
+        "noInterest": "No interest or fees"
       },
       "card": {
-        "expiry": "Tanggal kedaluwarsa",
-        "securityCode": "Kode keamanan",
-        "country": "Negara penagihan",
-        "postcode": "Kode pos",
-        "countryUS": "Amerika Serikat",
-        "countryCA": "Kanada",
-        "countryES": "Spanyol",
-        "generic": "Kartu",
+        "expiry": "Expiry date",
+        "securityCode": "Security code",
+        "country": "Billing country",
+        "postcode": "Postal code",
+        "countryUS": "United States",
+        "countryCA": "Canada",
+        "countryES": "Spain",
+        "generic": "Card",
+        "hint": "Kamu akan memasukkan kartu di halaman pembayaran aman Peable.",
         "open": "Lanjut ke pembayaran kartu"
       },
-      "taxPending": "Dihitung saat checkout",
+      "taxPending": "Calculated at checkout",
       "transfer": {
-        "detected": "Transfer terdeteksi",
-        "confirming": "Mengonfirmasi pembayaran"
+        "detected": "Transfer detected",
+        "confirming": "Confirming payment"
       },
       "providerTest": {
-        "badge": "Peable · mode uji",
+        "badge": "Peable · test mode",
         "title": "Peable",
-        "oneTime": "Pembayaran uji sekali bayar",
-        "noAccess": "Tidak mengaktifkan langganan",
-        "loading": "Menyiapkan pembayaran aman…",
-        "invalid": "Pembayaran ini tidak tersedia.",
-        "connection": "Detail pembayaran tidak dapat dimuat. Coba lagi.",
-        "declined": "Pembayaran ditolak. Coba kartu lain.",
-        "confirming": "Mengonfirmasi…",
-        "pay": "Bayar {{amount}} · uji",
-        "paymentDetails": "Detail pembayaran",
-        "mode": "Mode uji",
-        "visualPreview": "Pratinjau UI",
-        "entryDescription": "Pembayaran uji sekali bayar sebesar $5.99 USD dengan Peable. Ini tidak mengaktifkan Mention Plus atau langganan.",
-        "bootstrapFailed": "Pembayaran tidak dapat dimulai. Coba lagi.",
-        "bankUnavailable": "Pembayaran bank belum tersedia untuk langganan ini.",
-        "installmentsUnavailable": "Langganan ini tidak menawarkan pembayaran cicilan.",
-        "faircoinUnavailable": "Merchant belum mengaktifkan FairCoin untuk pembayaran ini.",
-        "methodUnavailable": "Tidak tersedia untuk pembayaran ini."
+        "oneTime": "One-time test payment",
+        "noAccess": "Does not activate a subscription",
+        "loading": "Preparing secure payment…",
+        "invalid": "This payment is unavailable.",
+        "connection": "Could not load payment details. Try again.",
+        "declined": "Payment declined. Try another card.",
+        "confirming": "Confirming…",
+        "pay": "Pay {{amount}} · test",
+        "paymentDetails": "Payment details",
+        "mode": "Test mode",
+        "visualPreview": "UI preview",
+        "entryDescription": "One-time $5.99 USD test payment with Peable. This does not activate Mention Plus or a subscription.",
+        "bootstrapFailed": "Could not start payment. Try again.",
+        "bankUnavailable": "Bank payments are not available for this subscription yet.",
+        "installmentsUnavailable": "This subscription does not offer installment payments.",
+        "faircoinUnavailable": "The merchant has not enabled FairCoin for this payment yet.",
+        "methodUnavailable": "Not available for this payment."
       },
       "choosePayment": "Pilih cara membayar.",
       "faircoin": {
@@ -236,86 +203,109 @@
     },
     "payment": {
       "displayEstimate": "{{estimate}} · Ditagih dalam USD.",
-      "description": "Berlangganan Mention Plus. Tinjau harganya sebelum melanjutkan ke pembayaran.",
-      "loading": "Memuat langganan…",
-      "blocked": "Jendela pembayaran diblokir atau ditutup. Lanjutkan lagi untuk membuka kembali checkout yang sama.",
-      "oneIncluded": "Mention Plus juga termasuk dalam Oxy One.",
+      "cadenceLabel": "Periode penagihan",
+      "cadenceMonth": "Bulanan",
+      "cadenceYear": "Tahunan · hemat 20%",
+      "title": "Pay with Peable",
+      "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
+      "monthlyPrice": "{{price}} / month, tax included",
+      "loading": "Loading subscription…",
+      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
+      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
+      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
+      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
+      "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
+      "signIn": "Sign in to continue",
+      "continue": "Continue to payment",
+      "checkStatus": "Check payment status",
+      "pricingUnavailable": "Pricing unavailable",
+      "oneIncluded": "Mention Plus is also included with Oxy One.",
+      "included": "You already have Mention Plus.",
+      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
+      "yearlyPrice": "{{price}} / year, tax included",
       "priceSuffix": {
-        "month": "/ bulan",
-        "year": "/ tahun"
+        "month": "/ month",
+        "year": "/ year"
       },
-      "comingSoon": "Segera hadir",
-      "previewLabel": "Pratinjau UI · tidak ada tagihan nyata",
-      "previewPay": "Simulasikan pembayaran",
+      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "comingSoon": "Coming soon",
+      "previewLabel": "UI preview · no real charges",
+      "previewPay": "Simulate payment",
       "preview": {
-        "review": "Tinjau",
-        "loading": "Konfirmasi lambat",
-        "success": "Berhasil",
-        "failure": "Gagal"
+        "review": "Review",
+        "loading": "Slow confirmation",
+        "success": "Success",
+        "failure": "Failure"
       },
       "previewState": {
-        "pending": "Pratinjau: memproses pembayaran…",
-        "fulfilled": "Pratinjau: pembayaran selesai. Tidak ada tagihan atau perubahan akses.",
-        "failed": "Pratinjau: pembayaran gagal. Coba status pratinjau lain."
+        "pending": "Preview: processing payment…",
+        "fulfilled": "Preview: payment complete. No charge or access change was made.",
+        "failed": "Preview: payment failed. Try another preview state."
       },
+      "cadenceYearShort": "Annual",
+      "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Buka pembayaran"
     },
+    "planFree": "Gratis",
+    "selectorLabel": "Pilih paket",
+    "freeSubtitle": "Semua yang kamu butuhkan untuk ikut dalam percakapan.",
     "freeBenefitSocial": "Posting, ikuti, dan mengobrol di seluruh fediverse",
-    "plusSubtitle": "Berlangganan Plus secara terpisah, atau akses lewat Oxy One.",
+    "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
+    "exploreOxyOne": "Jelajahi Oxy One",
+    "subscribe": "Subscribe",
     "merchantInstallments": {
-      "open": "Pengaturan cicilan merchant",
-      "title": "Pengaturan cicilan",
-      "enabled": "Aktifkan pembayaran cicilan",
-      "providerBoundary": "Preferensimu mempersempit rencana pembayaran yang ditawarkan penyedia. Ketersediaan dari penyedia dan persetujuan pelanggan tetap berlaku.",
-      "families": "Rencana pembayaran",
-      "pay_in_4": "Bayar dalam 4 kali",
-      "pay_in_3": "Bayar dalam 3 kali",
-      "pay_later": "Bayar nanti",
-      "financing": "Pembiayaan bulanan",
-      "providerUnavailable": "Tidak tersedia dari penyedia yang terhubung",
-      "limits": "Batas pesanan · USD",
-      "minimum": "Jumlah pesanan minimum (USD)",
-      "maximum": "Jumlah pesanan maksimum (USD)",
-      "invalidLimits": "Masukkan jumlah yang valid, dengan maksimum minimal sama dengan minimum.",
-      "countries": "Negara pelanggan",
-      "US": "Amerika Serikat",
-      "CA": "Kanada",
-      "currencies": "Mata uang",
-      "purchaseKinds": "Pesanan yang memenuhi syarat",
-      "one_time": "Pembelian sekali bayar",
-      "subscription": "Langganan",
-      "capabilityPerPlan": "Pembayaran berulang hanya tersedia jika didukung oleh paket penyedia tertentu.",
-      "message": "Pesan checkout (opsional)",
-      "terms": "Ketentuan merchant tambahan (opsional)",
-      "termsBoundary": "Ketentuan merchant tidak menggantikan pengungkapan dari penyedia, tidak mengubah suku bunga pembiayaan, dan tidak menjamin persetujuan.",
-      "save": "Simpan pengaturan cicilan",
+      "open": "Merchant installment settings",
+      "title": "Installment settings",
+      "enabled": "Enable installment payments",
+      "providerBoundary": "Your preferences narrow the payment plans offered by your provider. Provider availability and customer approval still apply.",
+      "families": "Payment plans",
+      "pay_in_4": "Pay in 4",
+      "pay_in_3": "Pay in 3",
+      "pay_later": "Pay later",
+      "financing": "Monthly financing",
+      "providerUnavailable": "Not available from the connected provider",
+      "limits": "Order limits · USD",
+      "minimum": "Minimum order amount (USD)",
+      "maximum": "Maximum order amount (USD)",
+      "invalidLimits": "Enter valid amounts, with the maximum at least equal to the minimum.",
+      "countries": "Customer countries",
+      "US": "United States",
+      "CA": "Canada",
+      "currencies": "Currencies",
+      "purchaseKinds": "Eligible orders",
+      "one_time": "One-time purchases",
+      "subscription": "Subscriptions",
+      "capabilityPerPlan": "Recurring payments are available only when supported by the specific provider plan.",
+      "message": "Checkout message (optional)",
+      "terms": "Additional merchant terms (optional)",
+      "termsBoundary": "Merchant terms do not replace provider disclosures, change financing rates or guarantee approval.",
+      "save": "Save installment settings",
       "offer": {
-        "pay_in_4": "Tawarkan Bayar dalam 4 kali",
-        "pay_in_3": "Tawarkan Bayar dalam 3 kali",
-        "pay_later": "Tawarkan Bayar nanti",
-        "financing": "Tawarkan pembiayaan bulanan"
+        "pay_in_4": "Offer Pay in 4",
+        "pay_in_3": "Offer Pay in 3",
+        "pay_later": "Offer Pay later",
+        "financing": "Offer monthly financing"
       },
       "allow": {
-        "US": "Izinkan pelanggan di Amerika Serikat",
-        "CA": "Izinkan pelanggan di Kanada",
-        "USD": "Izinkan pembayaran cicilan dalam USD",
-        "EUR": "Izinkan pembayaran cicilan dalam EUR",
-        "one_time": "Izinkan pembelian sekali bayar",
-        "subscription": "Izinkan langganan"
+        "US": "Allow customers in the United States",
+        "CA": "Allow customers in Canada",
+        "USD": "Allow USD installment payments",
+        "EUR": "Allow EUR installment payments",
+        "one_time": "Allow one-time purchases",
+        "subscription": "Allow subscriptions"
       },
       "decision": {
-        "available": "Rencana tersedia",
-        "pending": "Menunggu peninjauan",
-        "rejected": "Tidak disetujui",
-        "unavailable": "Penyedia tidak tersedia",
-        "title": "Keputusan cicilan"
+        "available": "Plans available",
+        "pending": "Review pending",
+        "rejected": "Not approved",
+        "unavailable": "Provider unavailable",
+        "title": "Installment decision"
       }
     },
-    "viewPlan": "Lihat Mention Plus",
-    "benefitSchedule": "Jadwalkan postingan",
-    "benefitEdit": "Edit postingan dalam 24 jam",
-    "benefitVideo": "Unggah video hingga 20 menit dan 1080p",
-    "benefitInsights": "Statistik lanjutan untuk postingan dan audiens"
+    "benefitMono": "Monochrome theme",
+    "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
     "hashtagSuggestions": "Saran tagar",
@@ -361,7 +351,6 @@
     "draftPreviewEdit": "Lanjut menulis",
     "draftPreviewThread": "Postingan pertama dari {{count}} lainnya di utas ini",
     "schedule": {
-      "requiresPlus": "Penjadwalan postingan memerlukan Mention Plus.",
       "a11y": "Jadwalkan postingan ini",
       "now": "Sekarang",
       "chipA11y": "Dijadwalkan untuk {{time}}. Ketuk untuk mengubah.",
@@ -403,19 +392,6 @@
       "a11y": "Hapus semua konten"
     },
     "languages": {
-      "changeMain": "Ubah bahasa utama",
-      "addVersion": "Tambah versi",
-      "addVersionHint": "Tulis versi lain. Versi asli tetap dalam {{language}}.",
-      "editing": "Pilih versi yang ingin kamu edit",
-      "alternative": "Versi tambahan",
-      "versionChip": "Versi · {{language}}",
-      "manage": "Kelola versi {{language}}",
-      "manageHint": "Ubah bahasa atau hapus versi ini.",
-      "keepText": "Pertahankan teks asli",
-      "swapTitle": "Jadikan {{language}} bahasa utama?",
-      "swapHint": "Versi ini akan menjadi versi asli. Tulisanmu dalam {{language}} akan disimpan sebagai versi terpisah.",
-      "removeTitle": "Hapus versi {{language}}?",
-      "removeHint": "Hanya teks dan lampiran dalam versi ini yang akan dihapus.",
       "add": "Tambah bahasa",
       "makeMain": "Jadikan bahasa utama",
       "missingText": "Tulis postingan ini dalam {{language}}, atau hapus bahasa itu.",
@@ -480,7 +456,6 @@
     "draftWithThread_other": "Utas ({{count}} postingan)",
     "emptyDraft": "Draf kosong",
     "replyPlaceholder": "Tulis balasanmu",
-    "replyTo": "Balas @{{author}}",
     "commentPlaceholder": "Tambahkan komentar...",
     "podcast": {
       "title": "Tambah podcast",
@@ -608,10 +583,10 @@
       "editingNotice": "Mengedit postingan yang sudah terbit. Tidak ada batas waktu, dan perubahanmu tercatat di riwayat koreksi publik postingan ini."
     },
     "job": {
-      "add": "Lampirkan lowongan",
-      "title": "Lampirkan lowongan",
-      "loadError": "Tidak dapat memuat lowonganmu",
-      "empty": "{{employer}} belum punya lowongan. Buat dulu dari dasbor Pekerjaan."
+      "add": "Attach a job",
+      "title": "Attach a job",
+      "loadError": "Could not load your jobs",
+      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
     },
     "errors": {
       "publishFailedDetail": "Postingan kamu tidak bisa diterbitkan. {{detail}}",
@@ -632,7 +607,6 @@
       "title": "Edit postingan",
       "loading": "Memuat postingan...",
       "loadFailed": "Gagal memuat postingan",
-      "plusEditingNotice": "Anda sedang mengedit postingan. Simpan perubahan dalam 24 jam sejak postingan dibuat.",
       "loadForEditFailed": "Gagal memuat postingan untuk diedit",
       "notFound": "Postingan tidak ditemukan"
     },
@@ -648,8 +622,7 @@
       "addMoreOptions": "Tambahkan hingga 2 opsi lagi",
       "create": "Buat polling",
       "minOptions": "Minimal 2 opsi diperlukan",
-      "question": "Pertanyaan polling",
-      "option": "Opsi {{index}}"
+      "question": "Pertanyaan polling"
     },
     "media": {
       "imageAttached": "Gambar dilampirkan",
@@ -676,10 +649,7 @@
       "nobody": "Tidak seorang pun",
       "allowQuotes": "Izinkan postingan kutipan",
       "anyoneCanInteract": "Siapa pun bisa berinteraksi",
-      "limited": "Interaksi dibatasi",
-      "followers": "Pengikut Anda",
-      "following": "Orang yang Anda ikuti",
-      "mentioned": "Orang yang Anda sebut"
+      "limited": "Interaksi dibatasi"
     },
     "audience": {
       "title": "Siapa yang dapat melihat postingan ini",
@@ -690,68 +660,12 @@
     "compactLimitHint": "Balasan ringkas dibatasi hingga {{max}} karakter. Perluas editor untuk menulis lebih banyak.",
     "characterCountLabel": "Karakter",
     "characterCountValue": "{{count}} dari {{max}} karakter",
-    "expand": "Buka editor lengkap",
-    "mentionSuggestions": "Orang",
-    "room": {
-      "title": "Buat ruang",
-      "type": "Jenis ruang",
-      "talk": "Obrolan",
-      "talkDesc": "Percakapan terbuka",
-      "stage": "Panggung",
-      "stageDesc": "Diskusi panel",
-      "broadcast": "Siaran",
-      "broadcastDesc": "Satu ke banyak",
-      "titleLabel": "Judul *",
-      "titlePlaceholder": "Ruangmu tentang apa?",
-      "topic": "Topik",
-      "description": "Deskripsi",
-      "descriptionPlaceholder": "Ceritakan apa yang bisa diharapkan...",
-      "speakers": "Siapa yang boleh bicara?",
-      "speakersEveryone": "Semua orang",
-      "speakersFollowing": "Orang yang kamu ikuti",
-      "speakersInvited": "Hanya pembicara undangan",
-      "record": "Rekam otomatis",
-      "recordHint": "Rekam audio saat ruang siaran langsung (maks. 1 jam, kedaluwarsa dalam 6 bulan)",
-      "create": "Buat ruang",
-      "creating": "Membuat...",
-      "createFailed": "Ruang tidak dapat dibuat. Periksa koneksi dan pastikan kamu sudah masuk, lalu coba lagi."
-    },
-    "sent": "Postinganmu terkirim",
-    "replySent": "Balasanmu terkirim",
-    "pending": {
-      "sending": "Memposting…",
-      "failed": "Postinganmu tidak terkirim."
-    }
-  },
-  "ethos": {
-    "notice": {
-      "title": {
-        "posting": "Saat ini kamu tidak bisa memposting",
-        "links": "Tautan dikunci untuk sementara",
-        "dmStrangers": "Percakapan baru dikunci untuk sementara",
-        "createCommunity": "Membuat komunitas dikunci untuk sementara"
-      },
-      "reason": {
-        "posting": "Ethos Oxy kamu di bawah nol, jadi memposting ditutup untuk sementara.",
-        "links": "Menambahkan tautan ke postingan membutuhkan minimal {minimum} di Ethos Oxy, dan skormu lebih rendah. Postingan tanpa tautan tetap bisa dibuat.",
-        "linksNoMinimum": "Menambahkan tautan ke postingan membutuhkan skor minimum di Ethos Oxy, dan skormu lebih rendah. Postingan tanpa tautan tetap bisa dibuat.",
-        "dmStrangers": "Memulai percakapan dengan orang yang tidak kamu kenal membutuhkan minimal {minimum} di Ethos Oxy, dan skormu lebih rendah, jadi mereka tidak diberi tahu tentang pesanmu. Orang yang mengikutimu atau yang kamu ikuti tidak terpengaruh.",
-        "dmStrangersNoMinimum": "Memulai percakapan dengan orang yang tidak kamu kenal membutuhkan skor minimum di Ethos Oxy, dan skormu lebih rendah, jadi mereka tidak diberi tahu tentang pesanmu. Orang yang mengikutimu atau yang kamu ikuti tidak terpengaruh.",
-        "createCommunity": "Membuat komunitas membutuhkan minimal {minimum} di Ethos Oxy, dan skormu lebih rendah.",
-        "createCommunityNoMinimum": "Membuat komunitas membutuhkan skor minimum di Ethos Oxy, dan skormu lebih rendah."
-      },
-      "pending": "Batas minimum akan naik menjadi {minimum} pada {date}.",
-      "appealHint": "Jika menurutmu ini keliru, kamu bisa mengajukan banding.",
-      "appeal": "Ajukan banding"
-    }
+    "expand": "Buka editor lengkap"
   },
   "post": {
-    "loadFailed": "Postingan gagal dimuat",
-    "notFound": "Postingan tidak ditemukan",
     "restrictedNotice": "Postingan ini dibatasi oleh moderasi. Orang lain tidak dapat melihatnya.",
     "threadPosition": "Postingan {{index}} dari {{total}} dalam utas",
     "viewConversation": "Lihat percakapan",
-    "showThisThread": "Tampilkan utas ini",
     "threadContinuation": "Lanjutan utas ({{count}})",
     "repostOptions": "Opsi repost",
     "repost": "Repost",
@@ -799,14 +713,7 @@
       "loadError": "Daftar tidak dapat dimuat",
       "loadErrorMessage": "Periksa koneksi Anda dan coba lagi.",
       "noReposts": "Belum ada posting ulang",
-      "noLikes": "Belum ada suka",
-      "originPartial": "Jaringan ini tidak membagikan daftar lengkap, jadi mungkin ada orang yang tidak tampil.",
-      "originUnavailable": "Tidak dapat memuat orang dari jaringan lain.",
-      "originTruncated": "Hanya sebagian orang yang ditampilkan.",
-      "originNotShared": "Daftar tidak tersedia",
-      "openFailed": "Tidak dapat membuka profil ini",
-      "originNoneShown": "Tidak ada yang dapat ditampilkan",
-      "originFiltered": "Sebagian orang tidak ditampilkan kepada Anda."
+      "noLikes": "Belum ada suka"
     },
     "pinned": "Disematkan",
     "replyingTo": "Membalas",
@@ -841,32 +748,18 @@
       "retry": "Coba lagi"
     },
     "job": {
-      "label": "Lowongan"
+      "label": "Job"
     },
     "inCommunity": "di !{{handle}}",
     "sources": "Sumber",
-    "imageWithoutAlt": "Gambar",
-    "openPost": "Buka postingan",
-    "poll": {
-      "ended": "Berakhir",
-      "active": "Aktif",
-      "votes_one": "{{count}} suara",
-      "votes_other": "{{count}} suara"
-    },
-    "share": {
-      "sharedPost": "{{who}} membagikan postingan"
-    },
-    "showMoreReplies": "Tampilkan balasan lainnya"
+    "imageWithoutAlt": "Gambar"
   },
   "navigation": {
     "menu": "Menu navigasi",
-    "close": "Tutup navigasi",
     "profile": "Profil"
   },
   "error": {
     "boundary": {
-      "copyDetails": "Salin detail kesalahan",
-      "exhausted": "Kesalahan terus terjadi. Tutup lalu buka kembali aplikasi.",
       "title": "Ups! Terjadi kesalahan",
       "message": "Maaf atas ketidaknyamanannya. Silakan coba lagi.",
       "retry": "Coba lagi"
@@ -888,15 +781,7 @@
       "post": "memposting pembaruan baru",
       "poke": "mencolekmu",
       "default": "berinteraksi dengan kontenmu",
-      "privateMention": "mengirimi Anda sebutan pribadi",
-      "chatRequest": "mengirimi Anda pesan",
-      "storyLike": "menyukai cerita Anda",
-      "storyReaction": "bereaksi pada cerita Anda",
-      "storyReply": "membalas cerita Anda",
-      "storyAnswer": "menjawab cerita Anda",
-      "storyMention": "menyebut Anda di ceritanya",
-      "storyAddYours": "ikut dalam Tambahkan Punyamu Anda",
-      "storyCountdown": "punya hitung mundur yang baru saja selesai"
+      "privateMention": "mengirimi Anda sebutan pribadi"
     },
     "forChannel": "Untuk {{channel}}",
     "someone": "Seseorang",
@@ -910,7 +795,7 @@
     "mark_read": "Tandai sudah dibaca",
     "delete": "Hapus notifikasi",
     "empty": {
-      "title": "Belum ada notifikasi",
+      "title": "Belum ada aktivitas",
       "subtitle": "Saat seseorang berinteraksi dengan postinganmu, kamu akan melihatnya di sini.",
       "follows": {
         "subtitle": "Saat seseorang mengikutimu, itu akan muncul di sini.",
@@ -934,8 +819,8 @@
       }
     },
     "error": {
-      "load": "Tidak bisa memuat notifikasi",
-      "message": "Tidak bisa mengambil notifikasimu. Coba lagi."
+      "load": "Aktivitas tidak dapat dimuat",
+      "message": "Aktivitasmu tidak dapat ditampilkan. Coba lagi."
     },
     "mark_all_read_success": "Semua notifikasi ditandai sudah dibaca",
     "mark_all_read_error": "Gagal menandai semua notifikasi sudah dibaca",
@@ -950,17 +835,8 @@
     "delete_error": "Gagal menghapus notifikasi",
     "deleted": "Notifikasi dihapus",
     "settings": "Pengaturan notifikasi",
-    "signInRequired": "Masuk untuk melihat notifikasimu",
-    "signInRequiredDesc": "Sebutan, pengikut, suka, dan lainnya akan muncul di sini setelah kamu masuk.",
-    "moderation": {
-      "decided_inconclusive": "Bandingmu diputuskan tanpa hasil yang jelas",
-      "decided_overturned": "Bandingmu berhasil: pembatasan pada kontenmu dibatalkan",
-      "decided_upheld": "Bandingmu diputuskan: pembatasan pada kontenmu tetap berlaku",
-      "lifted": "Pembatasan pada kontenmu dicabut",
-      "restricted": "Kontenmu dibatasi",
-      "title": "Moderasi",
-      "updated": "Ada pembaruan tentang keputusan moderasi atas kontenmu"
-    }
+    "signInRequired": "Masuk untuk melihat aktivitasmu",
+    "signInRequiredDesc": "Sebutan, pengikut, suka, dan lainnya akan muncul di sini setelah kamu masuk."
   },
   "collab": {
     "inviteCollaborators": "Undang kolaborator",
@@ -999,17 +875,14 @@
     "processing": "Memproses..."
   },
   "profile": {
-    "ethosCheck": {
-      "plusLabel": "Terverifikasi berdasarkan Ethos · pelanggan Plus"
-    },
     "editProfile": "Edit Profil",
     "followsYou": "Mengikutimu",
+    "movedTo": "Akun ini telah pindah ke @{{handle}}",
     "tabs": {
       "posts": "Postingan",
       "replies": "Balasan",
       "media": "Media",
-      "watch": "Tonton",
-      "clips": "Klip",
+      "videos": "Video",
       "likes": "Suka",
       "reposts": "Posting ulang",
       "mentions": "Sebutan",
@@ -1017,8 +890,10 @@
       "feeds": "Feed",
       "lists": "Daftar",
       "starter_packs": "Paket Awal",
-      "jobs": "Pekerjaan",
+      "jobs": "Jobs",
       "experience": "Pengalaman",
+      "watch": "Tonton",
+      "clips": "Klip",
       "playlists": "Playlist"
     },
     "stats": {
@@ -1076,6 +951,9 @@
     "communityLabel": "Komunitas",
     "memorial": "Dalam kenangan",
     "locked": "Menyetujui pengikut",
+    "fields": {
+      "verified": "Terverifikasi"
+    },
     "activity": "Aktivitas",
     "followedBy": {
       "one": "Diikuti oleh {{name1}}",
@@ -1095,15 +973,10 @@
       "subscribe": "Beri tahu aku tentang postingan baru dari @{{handle}}",
       "unsubscribe": "Berhenti memberi tahu aku tentang postingan baru dari @{{handle}}",
       "messageInAllo": "Kirim pesan ke @{{handle}} di Allo",
-      "openOnInstance": "Lihat di {{domain}}",
-      "share": "Bagikan…",
-      "copyLinkFailed": "Tautan tidak dapat disalin",
+      "openOnInstance": "Buka @{{handle}} di instans asalnya",
+      "share": "Bagikan profil @{{handle}}",
       "more": "Opsi lain untuk @{{handle}}",
-      "askAlia": "Tanya Alia tentang @{{handle}}",
-      "analytics": "Analitik",
-      "storyArchive": "Arsip cerita",
-      "chat": "Ngobrol dengan @{{handle}}",
-      "chatClosed": "@{{handle}} tidak menerima obrolan darimu"
+      "askAlia": "Tanya Gemies tentang @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo belum terpasang. Dapatkan Allo untuk mengirim pesan ke @{{handle}}, atau lanjutkan di web."
@@ -1114,14 +987,7 @@
     },
     "videos": {
       "empty": {
-        "title": "Belum ada video",
-        "subtitle": "Video yang dibagikan oleh akun ini akan muncul di sini."
-      }
-    },
-    "clips": {
-      "empty": {
-        "title": "Belum ada klip",
-        "subtitle": "Video vertikal yang dibagikan akun ini akan muncul di sini."
+        "title": "Belum ada video"
       }
     },
     "bio": {
@@ -1133,13 +999,10 @@
     "blockUser": "Blokir @{{username}}",
     "blocked": "@{{username}} telah diblokir",
     "feeds": {
-      "empty": "Belum ada feed",
-      "emptyDescription": "Umpan yang diterbitkan oleh akun ini akan muncul di sini.",
-      "untitled": "Tanpa judul"
+      "empty": "Belum ada feed"
     },
     "lists": {
-      "empty": "Belum ada daftar",
-      "emptyDescription": "Daftar publik yang dibuat oleh akun ini akan muncul di sini."
+      "empty": "Belum ada daftar"
     },
     "moreOptions": "Opsi untuk @{{username}}",
     "muteFailed": "Gagal membisukan pengguna",
@@ -1151,8 +1014,7 @@
     },
     "reportUser": "Laporkan",
     "starterPacks": {
-      "empty": "Belum ada paket awal",
-      "emptyDescription": "Paket awal yang dibagikan oleh akun ini akan muncul di sini."
+      "empty": "Belum ada paket awal"
     },
     "signInRequired": "Masuk untuk melihat profilmu",
     "signInRequiredDesc": "Postingan, balasan, dan item tersimpanmu akan muncul di sini setelah kamu masuk.",
@@ -1161,12 +1023,10 @@
       "prompt": "Ceritakan tentang @{{handle}} di Mention: siapa mereka, apa yang mereka posting, dan dikenal karena apa."
     },
     "jobs": {
-      "manage": "Kelola lowongan",
-      "empty": "Belum ada lowongan",
-      "emptyDescription": "Lowongan dari organisasi ini akan muncul di sini."
+      "manage": "Manage jobs",
+      "empty": "No jobs yet"
     },
     "experience": {
-      "noOrganizations": "Tidak ada organisasi yang cocok",
       "add": "Tambah pengalaman",
       "edit": "Edit pengalaman",
       "editRole": "Edit {{title}}",
@@ -1174,7 +1034,6 @@
       "emptyOwner": "Tambahkan jabatan dan bagikan perjalanan profesional Anda.",
       "emptyVisitor": "Orang ini belum menambahkan pengalaman.",
       "loadError": "Pengalaman tidak dapat dimuat. Coba lagi.",
-      "loadErrorTitle": "Pengalaman tidak tersedia",
       "saveError": "Perubahan tidak dapat disimpan. Coba lagi.",
       "deleteError": "Pengalaman ini tidak dapat dihapus. Coba lagi.",
       "present": "Sekarang",
@@ -1246,39 +1105,33 @@
       "details": "Detail akun",
       "connectedVia": "Terhubung melalui",
       "dateJoined": "Tanggal bergabung",
+      "since": "Sejak {{date}}",
       "usernameChanges": "Perubahan nama pengguna",
+      "verification": "Verifikasi",
+      "verifiedAccount": "Akun terverifikasi",
       "website": "Situs web",
       "trust": "Kepercayaan",
       "trustScore": "Persentase kepercayaan",
-      "trustScoreValue": "{{score}}%",
-      "pronoun": {
-        "he_him": "Dia (laki-laki)",
-        "she_her": "Dia (perempuan)",
-        "they_them": "Mereka",
-        "he_they": "Dia (laki-laki)/mereka",
-        "she_they": "Dia (perempuan)/mereka",
-        "it_its": "Itu"
-      }
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Mungkin Kamu Kenal"
+    },
+    "ethosCheck": {
+      "plusLabel": "Terverifikasi berdasarkan Ethos · pelanggan Plus"
+    },
+    "clips": {
+      "empty": {
+        "title": "Belum ada klip",
+        "subtitle": "Video vertikal yang dibagikan akun ini akan muncul di sini."
+      }
     },
     "playlists": {
       "empty": {
         "title": "Belum ada playlist",
         "subtitle": "Playlist publik dari akun ini akan muncul di sini."
       }
-    },
-    "videoSort": {
-      "label": "Urutkan video",
-      "recent": "Terbaru",
-      "popular": "Populer",
-      "oldest": "Terlama"
-    },
-    "mutedBadge": "Dibisukan",
-    "unmuteFailed": "Gagal membatalkan bisukan pengguna",
-    "unmuteUser": "Batal bisukan @{{username}}",
-    "unmuted": "Bisukan @{{username}} dibatalkan"
+    }
   },
   "podcast": {
     "card": {
@@ -1288,10 +1141,11 @@
       "unsaveError": "Tidak dapat menghapus podcast",
       "saved": "Disimpan ke pustaka Syra kamu"
     },
-    "loading": "Memuat podcast…",
-    "unavailable": "Podcast tidak tersedia"
+    "loading": "Loading podcast…",
+    "unavailable": "Podcast unavailable"
   },
   "allo": {
+    "open": "Buka Allo",
     "getApp": "Dapatkan Allo",
     "openWeb": "Buka Allo di web"
   },
@@ -1300,12 +1154,12 @@
     "signOut": "Keluar",
     "signOutMessage": "Yakin ingin keluar?",
     "aboutMention": {
-      "legal": "Informasi Hukum",
       "version": "Versi {{version}}",
-      "build": "Kompilasi",
-      "buildVersion": "Info kompilasi tidak tersedia",
+      "build": "Build",
+      "buildVersion": "Info build tidak tersedia",
       "platform": "Platform",
       "oxySDK": "Oxy SDK",
+      "expoSDK": "Expo SDK",
       "apiUrl": "URL API",
       "systemInfo": "Informasi sistem",
       "title": "Tentang"
@@ -1330,9 +1184,6 @@
       "inviteTitle": "Gabung ke Mention"
     },
     "privacy": {
-      "hideBoostedPosts": "Sembunyikan rekomendasi yang di-Boost",
-      "hideBoostedPostsDesc": "Postingan yang memiliki saldo Boost tidak akan mendapat bobot tambahan di Untuk Kamu, tren, dan pencarianmu. Tombol dan saldo Boost tetap terlihat.",
-      "allowBoostsFromOthers": "Izinkan orang lain me-Boost postinganku",
       "mutedAccounts": {
         "title": "Akun yang dibisukan",
         "entry": "Orang yang postingannya Anda sembunyikan",
@@ -1374,18 +1225,10 @@
       "content": "Konten",
       "showSensitiveContent": "Tampilkan konten sensitif",
       "showSensitiveContentDesc": "Postingan sensitif dan NSFW tidak pernah muncul di feed-mu. Postingan itu tetap terlihat di profil penulisnya.",
-      "showFediverse": "Akun fediverse dalam saran",
-      "showFediverseDesc": "Tampilkan akun dari Mastodon dan instans fediverse lainnya",
-      "showAgents": "Agen AI dalam saran",
-      "showAgentsDesc": "Tampilkan akun bot bertenaga AI",
-      "showAutomated": "Akun otomatis dalam saran",
-      "showAutomatedDesc": "Tampilkan akun terjadwal dan berbasis feed",
       "searchEngines": "Tampilkan di mesin pencari",
       "searchEnginesDesc": "Izinkan mesin pencari seperti Google menampilkan profil dan postinganmu di hasil pencariannya. Jika dimatikan, semuanya tetap publik di Mention.",
       "showLikes": "Tampilkan suka saya di profil",
       "showLikesDesc": "Tampilkan kiriman yang Anda sukai di tab Suka pada profil Anda. Suka Anda tetap terlihat di setiap kiriman.",
-      "showInTrends": "Muncul di tren",
-      "showInTrendsDesc": "Izinkan akun Anda muncul di tren saat banyak orang menyebutnya. Akun privat dan akun di bawah 18 tahun tidak pernah muncul.",
       "allowTags": "Izinkan tag",
       "allowTagsDesc": "Izinkan orang lain menandaimu di postingan",
       "allowMentions": "Izinkan sebutan",
@@ -1467,17 +1310,7 @@
       "tagsMentions": {
         "signInRequired": "Masuk untuk mengelola tag dan sebutan",
         "signInRequiredDesc": "Atur siapa yang bisa menandai atau menyebutmu di postingan."
-      },
-      "analytics": {
-        "section": "Statistik penggunaan",
-        "title": "Bagikan statistik penggunaan anonim",
-        "description": "Hitung kunjungan profil dan klik tautan dari perangkat ini secara anonim. Hanya total harian yang disimpan, tidak pernah siapa Anda. Nonaktif kecuali Anda menyalakannya."
-      },
-      "watchHistory": "Riwayat tontonan",
-      "watchHistoryDesc": "Lihat, jeda, atau hapus video yang kamu tonton",
-      "closeFriendsDesc": "Pilih siapa yang melihat cerita Teman dekat Anda",
-      "chat": "Obrolan",
-      "chatDesc": "Siapa yang bisa mengirimimu pesan, dan permintaan pesan"
+      }
     },
     "livePresence": {
       "title": "Kehadiran live",
@@ -1504,10 +1337,6 @@
       "title": "Mode warna"
     },
     "appearance": {
-      "goldEthosCheck": {
-        "title": "Centang verifikasi emas",
-        "description": "Tampilkan centang Ethos dalam warna emas selama Anda memiliki Mention Plus."
-      },
       "postTextLength": {
         "default": "Bawaan",
         "more": "Lebih banyak",
@@ -1525,12 +1354,7 @@
         "openPost": "Buka postingan",
         "title": "Saat \"Baca selengkapnya\" diketuk"
       },
-      "title": "Tampilan",
-      "rail": {
-        "title": "Bilah samping",
-        "faircoinPrice": "Harga FairCoin",
-        "faircoinPriceDescription": "Tampilkan harga FAIR di samping linimasa pada layar lebar."
-      }
+      "title": "Tampilan"
     },
     "account": {
       "exportData": "Ekspor data Anda",
@@ -1580,8 +1404,6 @@
       "signInRequiredDesc": "Pilih pemutar media pihak ketiga mana yang boleh dimuat inline."
     },
     "feed": {
-      "customize": "Sesuaikan feed saya",
-      "customizeDescription": "Pilih topik dan temukan orang untuk diikuti.",
       "following": {
         "title": "Mengikuti",
         "order": "Urutan",
@@ -1619,11 +1441,7 @@
         "mostRecentDesc": "Prioritaskan postingan terbaru",
         "mostEngagedDesc": "Tampilkan postingan dengan interaksi tertinggi",
         "balancedDesc": "Campuran seimbang antara konten terbaru dan menarik",
-        "diverseDesc": "Keberagaman maksimum dari berbagai penulis dan topik",
-        "mostRecent": "Terbaru",
-        "mostEngaged": "Paling Banyak Interaksi",
-        "balanced": "Seimbang",
-        "diverse": "Beragam"
+        "diverseDesc": "Keberagaman maksimum dari berbagai penulis dan topik"
       },
       "resetToDefaults": "Kembalikan ke Bawaan",
       "resetToDefaultsMessage": "Kembalikan semua pengaturan feed ke nilai bawaannya?",
@@ -1642,17 +1460,9 @@
     "accessibility": {
       "interaction": "Interaksi",
       "title": "Aksesibilitas",
-      "media": "Media",
-      "haptics": "Umpan balik haptik",
-      "hapticsDescription": "Getaran saat berinteraksi",
-      "hapticsUnavailable": "Tersedia di aplikasi seluler.",
-      "videoAutoplay": "Putar video otomatis",
-      "videoAutoplayDescription": "Video yang kamu mulai sendiri selalu diputar.",
-      "autoplayAlways": "Selalu",
-      "autoplayWifi": "Hanya di Wi-Fi",
-      "autoplayNever": "Tidak pernah"
+      "media": "Media"
     },
-    "debug": "Pengawakutuan",
+    "debug": "Debug",
     "interests": {
       "signInRequired": "Masuk untuk memilih minatmu",
       "signInRequiredDesc": "Pilih topik agar kami bisa menyesuaikan feed-mu.",
@@ -1703,190 +1513,21 @@
     },
     "uploadHeader": "Unggah gambar header",
     "uploadHeaderHint": "Disarankan: 1500x500px",
-    "profileHeaderThemeHint": "Pilih header yang dilihat orang di mode terang dan mode gelap.",
-    "uploadHeaderDark": "Unggah gambar header mode gelap",
-    "uploadHeaderDarkHint": "Mode gelap menampilkan header mode terang Anda sampai Anda menambahkannya.",
     "preferences": {
       "title": "Preferensi"
     },
-    "saveFailed": "Tidak dapat menyimpan pengaturan. Silakan coba lagi.",
-    "uploadQuality": {
-      "title": "Kualitas unggahan",
-      "signInRequired": "Masuk untuk memilih kualitas unggahan",
-      "signInRequiredDesc": "Pilih kualitas foto dan video yang kamu bagikan di postingan."
-    },
-    "appProfile": {
-      "title": "Di Mention",
-      "description": "Tampilkan sesuatu yang berbeda di sini dari akun Oxy Anda. Apa pun yang tidak Anda ubah mengikuti akun Oxy Anda.",
-      "displayName": "Nama tampilan",
-      "photo": "Foto profil",
-      "bio": "Bio",
-      "links": "Tautan",
-      "fromOxy": "Dari akun Oxy Anda",
-      "forMention": "Diatur untuk Mention",
-      "notSet": "Belum diatur",
-      "useOxy": "Gunakan yang dari akun Oxy Anda",
-      "useOxyPhoto": "Gunakan foto akun Oxy Anda",
-      "useOxyShort": "Gunakan milik Oxy",
-      "displayNameHelp": "Ditampilkan di profil Mention dan di samping postingan Anda sebagai ganti nama Oxy Anda. Biarkan kosong untuk memakai yang dari akun Oxy Anda.",
-      "bioHelp": "Ditampilkan di profil Mention Anda. Biarkan kosong untuk memakai yang dari akun Oxy Anda.",
-      "linksHelp": "Satu tautan per baris, dengan judul setelah alamat jika mau. Biarkan kosong untuk memakai yang dari akun Oxy Anda.",
-      "conflict": "Profil Anda berubah di tempat lain. Profil dimuat ulang: periksa lalu simpan lagi.",
-      "nameLocked": "Nama Anda sudah terverifikasi, jadi hanya bisa diubah dari akun Oxy Anda.",
-      "notAllowed": "Mention tidak dapat mengubah bagian profil Anda itu.",
-      "notFound": "Mention tidak menemukan profil Anda. Coba lagi sebentar lagi.",
-      "invalid": "Sepertinya ada yang salah. Periksa lalu coba lagi.",
-      "saveFailed": "Profil Anda tidak dapat disimpan. Silakan coba lagi.",
-      "linkInvalid": "Setiap tautan harus diawali https:// atau http://.",
-      "tooManyLinks": "Anda dapat menambahkan hingga {{count}} tautan."
-    }
+    "saveFailed": "Tidak dapat menyimpan pengaturan. Silakan coba lagi."
   },
   "liveRooms": {
-    "liveBadge": "LIVE",
-    "topics": {
-      "gaming": "Gim",
-      "art": "Seni",
-      "education": "Pendidikan",
-      "health": "Kesehatan",
-      "culture": "Budaya",
-      "crypto": "Kripto",
-      "ai": "Kecerdasan Buatan"
-    },
-    "create": {
-      "hostOnly": "Hanya host",
-      "noTopic": "Tanpa topik",
-      "scheduleMissing": "Masukkan waktu mulai untuk menjadwalkan ruang.",
-      "startFailed": "Ruang dibuat, tetapi gagal dimulai",
-      "schedule": "Jadwal (opsional)",
-      "schedulePlaceholder": "mis., 2024-03-20 14:00",
-      "startNow": "Mulai sekarang",
-      "scheduleRoom": "Jadwalkan ruang"
-    },
-    "insights": {
-      "current": "Saat ini",
-      "peak": "Puncak",
-      "totalJoined": "Total bergabung",
-      "breakdown": "Rincian",
-      "tags": "Tag",
-      "details": "Detail",
-      "started": "Dimulai"
-    },
-    "speakers": "Pembicara",
-    "listeners": "Pendengar",
-    "stream": {
-      "copy": "Salin {{label}}",
-      "copied": "{{label}} disalin",
-      "started": "Siaran dimulai",
-      "startFailed": "Gagal memulai siaran",
-      "keyFailed": "Gagal membuat kunci siaran",
-      "urlRequired": "URL siaran wajib diisi",
-      "infoUpdated": "Info siaran diperbarui",
-      "infoUpdateFailed": "Gagal memperbarui info siaran",
-      "uploadFailed": "Gagal mengunggah gambar",
-      "urlPlaceholder": "URL siaran (m3u8, Icecast, dll.)",
-      "rtmpUrl": "URL RTMP",
-      "keyLabel": "Kunci siaran",
-      "rtmpHint": "Gunakan ini di OBS atau aplikasi siaran Anda. Audio akan diputar di ruang begitu Anda mulai bersiaran.",
-      "regenerate": "Buat ulang kunci",
-      "generating": "Membuat kunci siaran...",
-      "infoSection": "Info siaran (opsional)",
-      "cover": "Gambar sampul",
-      "save": "Simpan info siaran",
-      "start": "Mulai siaran",
-      "title": "Pengaturan siaran",
-      "urlTab": "URL siaran",
-      "externalTab": "Aplikasi eksternal",
-      "stopped": "Siaran dihentikan",
-      "stopFailed": "Gagal menghentikan siaran",
-      "queueFinished": "Antrean podcast selesai",
-      "skipped": "Beralih ke episode berikutnya",
-      "skipFailed": "Tidak dapat beralih ke episode berikutnya",
-      "untitled": "Siaran langsung",
-      "skip": "Lewati ke episode berikutnya",
-      "stop": "Hentikan siaran"
-    },
-    "startFailed": "Gagal memulai ruang",
-    "cannotStart": "Ruang tidak dapat dimulai",
-    "settings": {
-      "recordingStarted": "Perekaman dimulai",
-      "recordingSaved": "Rekaman disimpan",
-      "startRecordingFailed": "Gagal memulai perekaman",
-      "stopRecordingFailed": "Gagal menghentikan perekaman",
-      "deleted": "Ruang dihapus",
-      "deleteFailed": "Gagal menghapus ruang",
-      "title": "Pengaturan ruang",
-      "recording": "Perekaman",
-      "recordingNow": "Sedang merekam (maks. 1 jam)",
-      "recordingHint": "Rekam audio ruang untuk diputar ulang",
-      "stop": "Hentikan",
-      "start": "Mulai",
-      "delete": "Hapus ruang",
-      "deleteHint": "Hapus ruang ini secara permanen"
-    },
-    "host": "Pembawa acara",
-    "speaker": "Pembicara",
-    "stopFailed": "Gagal menghentikan sesi",
-    "nowLive": "Ruang kini sedang tayang langsung!",
-    "collapse": "Ciutkan",
-    "scheduledBadge": "TERJADWAL",
-    "recBadge": "REK",
-    "endedBadge": "SELESAI",
-    "end": "Akhiri",
-    "starting": "Memulai...",
-    "goLive": "Mulai siaran langsung",
-    "micDenied": "Akses mikrofon ditolak. Izinkan mikrofon di pengaturan browser untuk berbicara.",
-    "listenersCount": "Pendengar ({{count}})",
-    "participantsCount": "Peserta ({{count}})",
-    "requests": "Permintaan berbicara",
-    "approve": "Setujui",
-    "deny": "Tolak",
-    "controls": {
-      "mute": "Bisukan",
-      "unmute": "Bunyikan",
-      "request": "Minta",
-      "stream": "Siaran",
-      "leave": "Keluar"
-    },
-    "joinLive": "Gabung siaran langsung",
-    "startRoom": "Mulai ruang",
-    "notStarted": "Ruang belum dimulai",
-    "endRoom": "Akhiri ruang",
-    "hasEnded": "Ruang ini telah berakhir",
-    "endFailed": "Gagal mengakhiri ruang",
-    "peakListeners": "Puncak pendengar",
-    "totalJoined": "Total bergabung",
-    "roomEnded": "Ruang berakhir",
-    "inRoom_one": "{{count}} di ruang",
-    "inRoom_other": "{{count}} di ruang",
-    "speakingCount_one": "{{count}} berbicara",
-    "speakingCount_other": "{{count}} berbicara",
-    "listeningCount_one": "{{count}} mendengarkan",
-    "listeningCount_other": "{{count}} mendengarkan",
-    "listeningWithHost_one": "{{count}} mendengarkan · {{host}}",
-    "listeningWithHost_other": "{{count}} mendengarkan · {{host}}",
-    "list": {
-      "hostTitle": "Mulai percakapan",
-      "hostHint": "Pilih format untuk siaran langsung sekarang atau jadwalkan ruang untuk nanti.",
-      "create": "Buat",
-      "empty": "Tidak ada ruang",
-      "emptyDescription": "Buat ruang untuk memulai percakapan audio langsung atau jadwalkan untuk nanti",
-      "liveSubtitle": "Ikuti percakapan",
-      "scheduledSubtitle": "Ruang terjadwal"
-    },
-    "scheduled": "Terjadwal",
-    "ended": "Berakhir"
+    "liveBadge": "LIVE"
   },
   "common": {
-    "copied": "Disalin",
-    "legal": {
-      "terms": "Ketentuan Layanan",
-      "privacy": "Kebijakan Privasi",
-      "healthPrivacy": "Privasi Data Kesehatan Konsumen",
-      "trademark": "Mention dan Oxy adalah merek dagang Oxy Platforms, Inc."
-    },
+    "remove": "Hapus",
     "tryAgain": "Coba lagi",
     "loadMore": "Muat lebih banyak",
     "saving": "Menyimpan...",
+    "cancel": "Batal",
+    "save": "Simpan",
     "clear": "Hapus",
     "reset": "Setel ulang",
     "success": "Berhasil",
@@ -1894,10 +1535,15 @@
     "options": "Opsi",
     "clearAll": "Hapus semua",
     "cleared": "Dihapus",
+    "edit": "Edit",
+    "back": "Kembali",
+    "retry": "Coba lagi",
+    "delete": "Hapus",
     "sendFeedback": "Kirim",
     "goBack": "Kembali",
     "create": "Buat",
     "discard": "Buang",
+    "done": "Selesai",
     "follow": "Ikuti",
     "following": "Mengikuti",
     "send": "Kirim",
@@ -1905,7 +1551,9 @@
     "unknown": "tidak diketahui",
     "someone": "Seseorang",
     "close": "Tutup",
-    "view": "Lihat",
+    "add": "Add",
+    "loading": "Loading…",
+    "view": "View",
     "actions": "Tindakan",
     "manage": "Kelola",
     "open": "Buka",
@@ -1913,16 +1561,12 @@
       "offline": "Tidak ada koneksi. Periksa jaringanmu lalu coba lagi."
     },
     "reply": "Balas",
+    "search": "Cari",
     "showMore": "Tampilkan lebih banyak",
-    "moveLeft": "Geser ke kiri",
-    "moveRight": "Geser ke kanan",
-    "searching": "Mencari…",
-    "noResults": "Tidak ada hasil",
-    "invalidDate": "Tanggal tidak valid",
-    "openOnWeb": "Buka di mention.org",
-    "comingToApp": "Layar ini akan segera hadir di aplikasi.",
-    "undo": "Urungkan",
-    "brandName": "Mention™"
+    "legal": {
+      "terms": "Ketentuan Layanan",
+      "privacy": "Kebijakan Privasi"
+    }
   },
   "fediverse": {
     "sheet": {
@@ -1970,7 +1614,7 @@
       "networkActivityPub": "ActivityPub",
       "networkBluesky": "Bluesky",
       "homeServer": "Server asal",
-      "handle": "Nama pengguna",
+      "handle": "Handel",
       "viewOriginal": "Lihat profil asli",
       "learnMore": "Pelajari lebih lanjut tentang Fediverse",
       "descriptionActivityPub": "Akun ini berada di server lain di Fediverse ({{instance}}). Kamu bisa mengikuti dan membalasnya dari Mention seperti akun asli.",
@@ -2031,6 +1675,7 @@
     }
   },
   "sidebar": {
+    "chat": "Obrolan",
     "watch": "Tonton",
     "home": "Beranda",
     "profile": "Profil",
@@ -2047,23 +1692,49 @@
       "plus": "Mention Plus"
     },
     "compose": "Postingan Baru",
-    "communities": "Komunitas",
-    "chat": "Obrolan"
+    "communities": "Komunitas"
+  },
+  "stories": {
+    "loading": "Memuat cerita",
+    "tray": "Story",
+    "viewer": "Story",
+    "viewPost": "Lihat postingan",
+    "sharedUnavailable": "Klip ini tidak tersedia",
+    "notFound": "Cerita tidak ditemukan",
+    "reveal": "Ungkap",
+    "addToStory": "Tambahkan ke story kamu",
+    "create": {
+      "title": "Story baru",
+      "wordsPlaceholder": "Mulai mengetik…",
+      "ground": "Ganti warna",
+      "gallery": "Galeri",
+      "camera": "Kamera",
+      "yourStory": "Cerita Anda",
+      "closeFriendsShort": "Teman dekat",
+      "closeFriendsDetail": "Hanya orang di daftar teman dekat Anda",
+      "yourStoryDetail": "Semua orang yang melihat cerita Anda",
+      "discardTitle": "Buang cerita ini?",
+      "discard": "Buang",
+      "keepEditing": "Lanjut mengedit",
+      "failed": "Story kamu tidak dapat dibagikan. Coba lagi.",
+      "shared": "Story kamu sudah tayang",
+      "sharing": "Membagikan…",
+      "addCaption": "Tambahkan keterangan…"
+    }
   },
   "header": {
-    "askAlia": "Tanya Alia",
+    "askAlia": "Tanya Gemies",
     "hideTabs": "Sembunyikan tab",
     "showTabs": "Tampilkan tab",
     "refresh": "Muat ulang"
   },
   "rightBar": {
     "about": "Tentang",
-    "oxyTerms": "Ketentuan Oxy",
-    "cookies": "Cookie",
-    "madeWith": "Dibuat dengan ❤️ di 🌎 oleh Oxy™."
+    "privacy": "Privasi",
+    "terms": "Ketentuan",
+    "cookies": "Cookie"
   },
   "agora": {
-    "noParticipants": "Belum ada peserta",
     "title": "Ruang Live",
     "createRoom": "Buat Ruang",
     "signInRequired": "Masuk untuk bergabung ke ruang langsung",
@@ -2083,9 +1754,7 @@
     "leftRoom": "Kamu telah keluar dari ruang",
     "leaveRoomFailed": "Gagal keluar dari ruang",
     "reportThankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman.",
-    "reportFailed": "Gagal mengirim laporan.",
-    "seoDescription": "Bergabunglah dalam percakapan audio langsung",
-    "roomSeoDescription": "Bergabung ke ruang ini"
+    "reportFailed": "Gagal mengirim laporan."
   },
   "screens": {
     "saved": {
@@ -2097,9 +1766,7 @@
   },
   "lists": {
     "detail": {
-      "title": "Daftar",
-      "loadError": "Gagal memuat daftar",
-      "notFound": "Daftar tidak ditemukan"
+      "title": "Daftar"
     },
     "tabs": {
       "posts": "Postingan",
@@ -2166,16 +1833,14 @@
       "followed": "Daftar yang diikuti"
     },
     "signInRequired": "Masuk untuk memakai daftar",
-    "signInRequiredDesc": "Daftar mengelompokkan akun yang ingin Anda baca bersama. Daftar yang Anda buat atau ikuti akan muncul di sini.",
-    "untitled": "Daftar tanpa judul",
-    "card": {
-      "by": "Daftar oleh @{{user}}",
-      "moderationBy": "Daftar moderasi oleh @{{user}}"
-    },
-    "byName": "Daftar oleh {{name}}",
-    "shareTitle": "Lihat daftar ini"
+    "signInRequiredDesc": "Daftar mengelompokkan akun yang ingin Anda baca bersama. Daftar yang Anda buat atau ikuti akan muncul di sini."
   },
   "feeds": {
+    "marketplace": {
+      "trending": "Tren",
+      "topRated": "Nilai Tertinggi",
+      "newest": "Terbaru"
+    },
     "detail": {
       "tabs": {
         "recent": "Terkini",
@@ -2183,22 +1848,7 @@
         "topics": "Topik",
         "reviews": "Ulasan"
       },
-      "reviewPlaceholder": "Bagikan pendapatmu tentang feed ini (opsional)",
-      "starsOutOfFive": "{{rating}} dari 5 bintang",
-      "rating": "Penilaian",
-      "shareMessage": "Lihat \"{{title}}\" di Mention!",
-      "reviewSubmitted": "Ulasan terkirim",
-      "reviewFailed": "Gagal mengirim ulasan",
-      "openInfo": "Buka info feed",
-      "pin": "Sematkan feed",
-      "unpin": "Lepas sematan feed",
-      "loadMoreReviews": "Muat ulasan lainnya",
-      "by": "Oleh",
-      "reportPrompt": "Ada yang salah? Beri tahu kami.",
-      "report": "Laporkan feed",
-      "reportSubmitted": "Laporan terkirim",
-      "stars_one": "{{count}} bintang",
-      "stars_other": "{{count}} bintang"
+      "reviewPlaceholder": "Bagikan pendapatmu tentang feed ini (opsional)"
     },
     "builder": {
       "notAllowed": "Kamu tidak bisa mengedit feed ini.",
@@ -2234,8 +1884,7 @@
       "saved": "Feed disimpan",
       "saveFailed": "Tidak bisa menyimpan feed",
       "signInRequired": "Masuk untuk membuat feed",
-      "signInRequiredDesc": "Feed khusus disimpan di akun Anda, sehingga Anda dapat menyematkan dan membagikannya.",
-      "removeAccount": "Hapus {{user}}"
+      "signInRequiredDesc": "Feed khusus disimpan di akun Anda, sehingga Anda dapat menyematkan dan membagikannya."
     },
     "untitled": "Feed",
     "title": "Feed",
@@ -2249,6 +1898,10 @@
         "subtitle": "Feed ini dipersonalisasi untuk akunmu."
       }
     },
+    "discoverNew": {
+      "title": "Temukan Feed Baru"
+    },
+    "searchPlaceholder": "Cari feed",
     "yourFeeds": {
       "title": "Feed Kamu"
     },
@@ -2468,18 +2121,7 @@
       "subtitle": "Percakapan yang sedang berlangsung",
       "people_one": "{{count}} orang memposting",
       "people_other": "{{count}} orang memposting"
-    },
-    "card": {
-      "by": "Feed oleh @{{user}}",
-      "pinnedBy_one": "Disematkan oleh {{count}} pengguna",
-      "pinnedBy_other": "Disematkan oleh {{count}} pengguna"
-    },
-    "pinNamed": "Sematkan {{name}}",
-    "unpinNamed": "Lepas sematan {{name}}",
-    "memberCount_one": "{{count}} anggota",
-    "memberCount_other": "{{count}} anggota",
-    "likeCount_one": "{{count}} suka",
-    "likeCount_other": "{{count}} suka"
+    }
   },
   "starterPacks": {
     "title": "Paket Awal",
@@ -2500,187 +2142,13 @@
       "newPack": "Paket awal baru",
       "loadError": "Tidak bisa memuat paket awalmu",
       "toggleFailed": "Terjadi kesalahan"
-    },
-    "form": {
-      "name": "Nama",
-      "namePlaceholder": "mis. Orang teknologi untuk diikuti",
-      "addAccountsCount": "Tambahkan akun ({{added}}/{{max}})"
-    },
-    "edit": {
-      "title": "Edit paket awal",
-      "loadError": "Tidak dapat memuat paket awal ini",
-      "notOwner": "Kamu hanya bisa mengedit paket awal milikmu sendiri",
-      "limit": "Paket awal bisa berisi hingga {{max}} akun",
-      "updated": "Paket awal diperbarui",
-      "updateFailed": "Gagal memperbarui paket awal",
-      "deleteTitle": "Hapus paket awal?",
-      "deleteMessage": "Ini akan menghapus paket secara permanen. Tindakan ini tidak dapat dibatalkan.",
-      "deleteFailed": "Gagal menghapus paket awal",
-      "added": "Ditambahkan",
-      "memberAdded": "{{name}} ditambahkan",
-      "addMember": "Tambahkan {{name}}",
-      "alreadyAdded": "{{name}} sudah ditambahkan",
-      "removeMember": "Hapus {{name}}",
-      "descriptionPlaceholder": "Tentang apa paket awal ini?",
-      "full": "Paket awal ini sudah penuh. Hapus satu akun untuk menambahkan yang lain.",
-      "membersCount": "Anggota ({{count}})",
-      "emptyMembers": "Cari di atas untuk menambahkan orang ke paket awal ini",
-      "delete": "Hapus paket awal"
-    },
-    "detail": {
-      "title": "Paket Awal",
-      "accounts": "Akun dalam paket ini",
-      "loadError": "Gagal memuat paket awal",
-      "joined_one": "{{count}} bergabung",
-      "joined_other": "{{count}} bergabung"
-    },
-    "new": "Baru",
-    "emptyDescription": "Buat paket awal untuk membantu orang lain menemukan akun-akun keren",
-    "emptyExplore": "Jadilah yang pertama membuat paket awal dan bantu orang lain menemukan akun-akun keren",
-    "card": {
-      "byYou": "Paket awal buatanmu",
-      "by": "Paket awal oleh @{{user}}"
-    },
-    "accountCount_one": "{{count}} akun",
-    "accountCount_other": "{{count}} akun",
-    "usedBy_one": "Dipakai {{count}} orang",
-    "usedBy_other": "Dipakai {{count}} orang",
-    "spotsLeft_one": "Sisa {{count}} tempat",
-    "spotsLeft_other": "Sisa {{count}} tempat"
+    }
   },
   "moderation": {
     "show": "Tampilkan",
     "warn": "Peringatkan",
     "blur": "Buramkan",
-    "hide": "Sembunyikan",
-    "appeal": {
-      "counter": {
-        "address": "Alamat pos",
-        "claim": "Klaim {{reference}}",
-        "description": "Apa yang dihapus",
-        "email": "Email",
-        "error": {
-          "description": "Jelaskan dengan minimal 10 karakter.",
-          "email": "Masukkan alamat email yang valid.",
-          "explanation": "Jelaskan dengan minimal 20 karakter.",
-          "generic": "Kontra-pemberitahuanmu tidak dapat diajukan. Coba lagi.",
-          "invalid": "Beberapa kolom perlu dicek lagi.",
-          "phone": "Masukkan nomor telepon dengan angka, spasi, dan + ( ) . - saja.",
-          "required": "Isi kolom ini.",
-          "statement": "Konfirmasi pernyataan ini untuk melanjutkan."
-        },
-        "explanation": "Mengapa kamu yakin ini sebuah kesalahan?",
-        "intro": "Ini dihapus setelah klaim hak cipta (17 U.S.C. § 512). Jika kamu yakin ini dihapus karena kesalahan atau salah identifikasi, kamu bisa mengajukan kontra-pemberitahuan.",
-        "location": "Di mana konten itu muncul (tautan, atau tempat di aplikasi)",
-        "name": "Namamu",
-        "phone": "Telepon",
-        "scheduled": "Dijadwalkan kembali pada {{date}}.",
-        "send": "Ajukan kontra-pemberitahuan",
-        "sent": "Kontra-pemberitahuan diajukan",
-        "signature": "Tanda tangan: nama hukum lengkapmu",
-        "state": {
-          "filed": "Kontra-pemberitahuanmu diajukan dan dikirim ke orang yang membuat klaim.",
-          "reinstated": "Konten telah dipulihkan.",
-          "suit": "Pembuat klaim mengajukan gugatan, sehingga konten tetap dihapus."
-        },
-        "statusTitle": "Kontra-pemberitahuanmu",
-        "timing": "Konten dijadwalkan kembali 10 sampai 14 hari kerja setelah kamu mengajukan, kecuali pembuat klaim mengajukan gugatan.",
-        "title": "Ajukan kontra-pemberitahuan"
-      },
-      "decision": {
-        "authority": "Diperintahkan oleh otoritas publik",
-        "automated": "Diputuskan secara otomatis",
-        "jury": "Diputuskan oleh juri peninjau komunitas",
-        "staff": "Diputuskan oleh anggota staf"
-      },
-      "decisionAutomated": "Sistem otomatis mengambil keputusan ini.",
-      "detectionAutomated": "Sistem otomatis menemukan konten ini.",
-      "error": {
-        "closed": "Batas waktu untuk mengajukan banding atas keputusan ini telah lewat.",
-        "exists": "Kamu sudah mengajukan banding atas keputusan ini.",
-        "generic": "Bandingmu tidak dapat dikirim. Coba lagi.",
-        "notAppealable": "Keputusan ini tidak dapat diajukan banding di sini.",
-        "unavailable": "Layanan juri tidak dapat dijangkau. Tidak ada yang terkirim: coba lagi sebentar lagi."
-      },
-      "filedOn": "Diajukan pada {{date}}",
-      "form": {
-        "deadline": "Kamu dapat mengajukan banding sampai {{date}}.",
-        "intro": "Juri peninjau komunitas memeriksa bandingmu. Banding tidak sampai ke staf Oxy.",
-        "more": "Ceritakan lebih banyak kepada peninjau (opsional)",
-        "reason": "Mengapa kamu tidak setuju?",
-        "send": "Kirim banding",
-        "title": "Ajukan banding atas keputusan ini"
-      },
-      "ground": {
-        "illegal": "Konten ilegal",
-        "terms": "Pelanggaran ketentuan"
-      },
-      "how": "Bagaimana diputuskan",
-      "loadFailed": "Keputusan ini tidak dapat dimuat",
-      "noEnd": "Tidak ada tanggal berakhir.",
-      "notAppealable": "Keputusan ini tidak dapat diajukan banding di sini",
-      "notFound": "Keputusan tidak ditemukan",
-      "notFoundDesc": "Mungkin milik akun lain. Masuk dengan akun yang bersangkutan.",
-      "openLink": "Buka",
-      "otherWays": "Cara lain untuk menggugatnya",
-      "reason": {
-        "context_missing": "Konteks hilang",
-        "exception_applies": "Ada pengecualian yang berlaku",
-        "finding_incorrect": "Temuannya tidak benar",
-        "not_responsible": "Saya tidak bertanggung jawab atas ini",
-        "policy_misapplied": "Aturan diterapkan secara keliru",
-        "procedural_error": "Ada kesalahan prosedur"
-      },
-      "redressOnly": "Diperintahkan oleh {{authority}}. Perintah otoritas publik tidak ditinjau oleh juri komunitas, jadi kamu tidak dapat mengajukan banding di sini.",
-      "redressOnlyState": "Diperintahkan oleh {{authority}} ({{state}}). Perintah otoritas publik tidak ditinjau oleh juri komunitas, jadi kamu tidak dapat mengajukan banding di sini.",
-      "redressTitle": "Ke mana mencari upaya hukum",
-      "redressWhere": "Untuk menggugatnya, cari upaya hukum di hadapan otoritas itu atau pengadilan. Pilihannya tercantum di bawah.",
-      "reference": "Referensi {{reference}}",
-      "restriction": {
-        "account_limited": "Akun dibatasi",
-        "account_suspended": "Akun ditangguhkan",
-        "account_terminated": "Akun ditutup",
-        "content_demoted": "Konten lebih jarang ditampilkan",
-        "content_disabled": "Konten dinonaktifkan",
-        "content_geo_restricted": "Konten disembunyikan di beberapa negara",
-        "content_removed": "Konten dihapus",
-        "other": "Pembatasan"
-      },
-      "scope": {
-        "countries": "Di {{countries}}",
-        "worldwide": "Di mana saja"
-      },
-      "scopeTitle": "Di mana dan berapa lama",
-      "sent": "Banding terkirim",
-      "signInRequired": "Masuk untuk melihat keputusan ini",
-      "signInRequiredDesc": "Keputusan tentang kontenmu hanya ditampilkan kepada orang yang bersangkutan.",
-      "since": "Sejak {{date}}",
-      "status": {
-        "inconclusive": "Diputuskan: tidak ada hasil yang jelas",
-        "open": "Terbuka: peninjau komunitas sedang memeriksanya",
-        "overturned": "Diputuskan: pembatasan dibatalkan",
-        "upheld": "Diputuskan: pembatasan dipertahankan"
-      },
-      "statusTitle": "Bandingmu",
-      "theAuthority": "otoritas yang menerbitkannya",
-      "timeline": {
-        "appealOpened": "Banding diajukan",
-        "counterNoticeFiled": "Kontra-pemberitahuan diajukan",
-        "inconclusive": "Banding diputuskan: tidak ada hasil yang jelas",
-        "lifted": "Pembatasan dicabut",
-        "noticeReleased": "Pemberitahuan ini telah disampaikan kepadamu",
-        "overturned": "Banding diputuskan: pembatasan dibatalkan",
-        "reinstated": "Konten dipulihkan",
-        "restricted": "Dibatasi",
-        "scheduled": "Dijadwalkan kembali pada {{date}}",
-        "suitFiled": "Pembuat klaim mengajukan gugatan: konten tetap dihapus",
-        "upheld": "Banding diputuskan: pembatasan dipertahankan"
-      },
-      "timelineTitle": "Apa yang terjadi",
-      "title": "Keputusan moderasi",
-      "until": "Sampai {{date}}.",
-      "why": "Mengapa"
-    }
+    "hide": "Sembunyikan"
   },
   "feed": {
     "caughtUp": "Kamu sudah melihat semuanya.",
@@ -2712,16 +2180,6 @@
       "thread": {
         "title": "Belum ada balasan",
         "subtitle": "Jadilah yang pertama membalas!"
-      },
-      "origin": {
-        "importing": {
-          "title": "Memuat balasan dari Bluesky",
-          "subtitle": "Balasan akan muncul di sini sebentar lagi."
-        },
-        "failed": {
-          "title": "Tidak dapat memuat balasan dari Bluesky",
-          "subtitle": "Balasannya ada di Bluesky. Coba lagi sebentar lagi."
-        }
       },
       "likes": {
         "title": "Belum ada suka",
@@ -2758,11 +2216,6 @@
       "threshold": "Ambang batas",
       "signInRequired": "Masuk untuk mengatur feed Untuk Kamu",
       "signInRequiredDesc": "Atur filter kualitas, interaksi, dan konten mana yang membentuk feed penemuanmu.",
-      "lessLikeThis": {
-        "title": "Postingan yang ingin Anda lihat lebih sedikit",
-        "unavailable": "Postingan ini sudah tidak tersedia",
-        "loadFailed": "Tidak dapat memuatnya"
-      },
       "categories": {
         "quality": "Kualitas",
         "engagement": "Interaksi",
@@ -2817,43 +2270,14 @@
       "trends": {
         "title": "Sedang tren"
       }
-    },
-    "rowError": {
-      "title": "Postingan ini tidak dapat ditampilkan.",
-      "retry": "Ketuk untuk mencoba lagi"
     }
   },
   "report": {
     "contextPlaceholder": "Berikan konteks tambahan...",
     "failed": "Gagal mengirim laporan.",
-    "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman.",
-    "chooseReason": "Pilih setidaknya satu alasan pelaporan:",
-    "details": "Detail tambahan (opsional)",
-    "submit": "Kirim laporan",
-    "categories": {
-      "spam": "Spam",
-      "hate_speech": "Ujaran kebencian",
-      "harassment": "Pelecehan atau perundungan",
-      "misinformation": "Misinformasi",
-      "explicit_content": "Konten eksplisit",
-      "child_safety": "Keselamatan anak",
-      "other": "Lainnya",
-      "copyright": "Hak cipta"
-    },
-    "title": {
-      "account": "Laporkan akun",
-      "topic": "Laporkan topik",
-      "listing": "Laporkan lowongan",
-      "story": "Laporkan cerita"
-    },
-    "copyright": {
-      "explanation": "Klaim hak cipta tidak ditinjau oleh komunitas. Ajukan pemberitahuan lewat formulir hak cipta Oxy, yang menanganinya sesuai hukum.",
-      "open": "Buka formulir hak cipta"
-    }
+    "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman."
   },
   "widgets": {
-    "emptyTrends": "Belum ada topik yang sedang tren",
-    "emptyRooms": "Belum ada ruang siaran langsung",
     "notifications": "Widget Notifikasi",
     "savedPosts": "Widget Postingan Tersimpan",
     "profileStats": "Widget Statistik Profil",
@@ -2866,9 +2290,6 @@
     "rateLimited": "Terlalu banyak permintaan terjemahan. Mohon tunggu."
   },
   "channels": {
-    "creating": "Membuat…",
-    "handleInvalid": "3–30 karakter: huruf kecil, angka, _ atau -",
-    "handlePlaceholder": "handel",
     "badge": {
       "a11yLabel": "Akun ini adalah kanal"
     },
@@ -2877,10 +2298,10 @@
       "scheduledNoRepost": "Dijadwalkan. Posting ulang ke profilmu sendiri setelah terbit."
     },
     "writers": {
-      "caption": "Orang-orang yang namanya dicantumkan publikasi ini di postingannya.",
+      "caption": "Orang-orang yang namanya dicantumkan kanal ini di postingannya.",
       "lastWrote": "Terakhir menulis {{time}}",
       "empty": "Belum ada penulis",
-      "emptyDetail": "Publikasi ini menyebutkan orang yang menulis setiap postingan. Belum ada yang diterbitkan."
+      "emptyDetail": "Kanal ini menyebutkan orang yang menulis setiap postingan. Belum ada yang diterbitkan."
     },
     "explainer": {
       "title": "Tentang kanal",
@@ -2923,6 +2344,14 @@
     "unsubscribe": "Berhenti berlangganan",
     "unsubscribed": "Berhenti berlangganan"
   },
+  "marketplace": {
+    "emptySearchSubtitle": "Coba kata pencarian atau kategori lain",
+    "emptySubtitle": "Jadilah yang pertama membuat feed di kategori ini",
+    "emptyTitle": "Feed tidak ditemukan",
+    "searchPlaceholder": "Cari feed...",
+    "subscribeError": "Aksi gagal",
+    "title": "Pasar Feed"
+  },
   "notifications": {
     "tabs": {
       "pokes": "Colekan",
@@ -2963,7 +2392,6 @@
       "title": "Colekan"
     },
     "showLess": "Tampilkan lebih sedikit",
-    "signIn": "Masuk untuk melihat colekan Anda",
     "suggestedTitle": "Disarankan",
     "title": "Colekan"
   },
@@ -2987,12 +2415,6 @@
     "deletePost": "Hapus postingan",
     "deleteConfirmMessage": "Yakin ingin menghapus postingan ini? Tindakan ini tidak bisa dibatalkan.",
     "cancel": "Batal",
-    "lessLikeThis": "Tampilkan lebih sedikit yang seperti ini",
-    "lessLikeThisDone": "Dimengerti. Terima kasih sudah memberi tahu kami.",
-    "lessLikeThisUndo": "Urungkan",
-    "lessLikeThisUndone": "Diurungkan. Postingan kembali saat feed disegarkan.",
-    "lessLikeThisFailed": "Tidak dapat menyimpan. Coba lagi.",
-    "lessLikeThisUndoFailed": "Tidak dapat mengurungkan. Coba lagi.",
     "reportPost": "Laporkan postingan",
     "copyLink": "Salin tautan",
     "muteUser": "Bisukan @{{username}}",
@@ -3014,9 +2436,6 @@
   "replyPreferences": {
     "linear": "Linear",
     "replySorting": "Urutan balasan",
-    "sortTop": "Balasan teratas lebih dulu",
-    "sortOldest": "Balasan terlama lebih dulu",
-    "sortNewest": "Balasan terbaru lebih dulu",
     "showRepliesAs": "Tampilkan balasan sebagai",
     "threaded": "Berutas"
   },
@@ -3053,10 +2472,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: jejaring sosial yang terhubung ke Fediverse",
-    "defaultDescription": "Mention adalah jejaring sosial di web. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse.",
+    "defaultDescription": "Mention adalah jejaring sosial untuk iOS, Android, dan web. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse.",
     "home": {
       "title": "Mention: jejaring sosial yang terhubung ke Fediverse",
-      "description": "Mention adalah jejaring sosial di web. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse."
+      "description": "Mention adalah jejaring sosial untuk iOS, Android, dan web. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse."
     },
     "explore": {
       "title": "Jelajahi - Mention",
@@ -3111,10 +2530,6 @@
     "trendGraph": {
       "title": "Relasi tren - Mention",
       "description": "Bagaimana istilah-istilah di balik tren Mention saling berkaitan."
-    },
-    "watch": {
-      "title": "Mention Watch: film, serial, video, dan klip",
-      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -3166,8 +2581,7 @@
       "helpful": "Membantu",
       "sourcesCount": "Sumber ({{count}})",
       "source": "Sumber",
-      "about": "Tentang catatan ini",
-      "sources": "Sumber"
+      "about": "Tentang catatan ini"
     },
     "write": {
       "title": "Tulis catatan komunitas",
@@ -3228,7 +2642,7 @@
     "signInRequiredDesc": "Komunitas adalah forum: orang bergabung dan memposting di dalamnya, dan kamu memoderasinya.",
     "createTitle": "Buat komunitas",
     "createSubtitle": "Siapa pun bisa bergabung dan memposting di sini maupun dari fediverse. Kamu dan moderator yang kamu undang menjaga topiknya.",
-    "handleLabel": "Nama pengguna komunitas",
+    "handleLabel": "Handle komunitas",
     "titleLabel": "Nama komunitas",
     "create": "Buat komunitas",
     "yours": "Komunitas yang kamu moderasi",
@@ -3264,7 +2678,10 @@
       "banConfirm": "Larang",
       "banned": "Dilarang dari komunitas",
       "banFailed": "Tidak dapat melarang"
-    }
+    },
+    "handleInvalid": "3–30 karakter: huruf, angka, _ atau -",
+    "creating": "Membuat…",
+    "handlePlaceholder": "handel"
   },
   "commerce": {
     "shop": "Toko",
@@ -3274,7 +2691,6 @@
     "collections": "Koleksi",
     "search": "Cari produk Mercaria",
     "empty": "Tidak ada barang ditemukan",
-    "profileEmptyDescription": "Produk dan koleksi yang ditambahkan toko ini akan muncul di sini.",
     "more": "Muat lagi",
     "visitStore": "Kunjungi toko di Mercaria",
     "shopUnavailable": "Toko ini tidak tersedia",
@@ -3305,7 +2721,6 @@
     "moreCollectionProducts": "Muat lagi · {{title}}"
   },
   "memberships": {
-    "noReports": "Belum ada laporan",
     "benefitRead": "Baca konten anggota",
     "benefitDiscuss": "Ikut berdiskusi",
     "benefitVote": "Berikan suara dalam jajak pendapat",
@@ -3399,8 +2814,6 @@
     "openClips": "Buka klip",
     "reel": "Video",
     "upload": "Unggah video",
-    "freeUploadLimits": "Unggah video hingga 3 menit dan 720p.",
-    "plusUploadLimits": "Unggah video hingga 20 menit dan 1080p.",
     "uploadTitle": "Judul video",
     "uploadDescription": "Deskripsi",
     "chooseFile": "Pilih berkas video",
@@ -3420,16 +2833,12 @@
     "addThought": "Tambahkan pemikiran…",
     "unavailable": "Video tidak tersedia",
     "shared_a_post": "membagikan sebuah postingan",
-    "download": "Unduh",
-    "downloadFailed": "Video ini tidak dapat diunduh.",
     "link_copied": "Tautan disalin",
     "sharing_not_available": "Berbagi tidak tersedia",
     "share_failed": "Gagal membagikan postingan",
     "load_failed": "Video tidak dapat dimuat",
     "load_failed_description": "Periksa koneksi Anda dan coba lagi.",
     "empty_description": "Video akan muncul di sini saat ada konten untuk ditonton. Kembali lagi nanti.",
-    "following_empty": "Belum ada video dari orang yang kamu ikuti",
-    "following_empty_description": "Saat orang yang kamu ikuti memposting video, videonya akan muncul di sini.",
     "no_video_posts_yet": "Belum ada postingan video",
     "on_mention": "di Mention",
     "play": "Putar",
@@ -3450,18 +2859,12 @@
     "unsave": "Hapus dari tersimpan",
     "share": "Bagikan",
     "sendInAllo": "Kirim lewat Allo",
-    "askAlia": "Tanya Alia tentang video ini",
-    "askAliaPrompt": "Ceritakan tentang video ini di Mention: “{{title}}” ({{link}})",
-    "fromAuthor": "Dari {{name}}",
-    "related": "Terkait",
-    "followerCount_one": "{{formattedCount}} pengikut",
-    "followerCount_other": "{{formattedCount}} pengikut",
-    "boostCount_one": "{{formattedCount}} Boost",
-    "boostCount_other": "{{formattedCount}} Boost",
     "tabs": {
       "forYou": "Untuk Kamu",
       "following": "Mengikuti"
-    }
+    },
+    "askAlia": "Tanya Gemies tentang video ini",
+    "askAliaPrompt": "Ceritakan tentang video ini di Mention: “{{title}}” ({{link}})"
   },
   "insights": {
     "activeDaysShort": "Hari aktif",
@@ -3563,7 +2966,6 @@
     }
   },
   "search": {
-    "seeAll": "Lihat semua",
     "filters": {
       "label": "Saring postingan",
       "media": "Dengan media",
@@ -3603,8 +3005,7 @@
       "hashtags": "Tagar",
       "lists": "Daftar",
       "saved": "Tersimpan",
-      "starterPacks": "Paket Awal",
-      "videos": "Video"
+      "starterPacks": "Paket Awal"
     },
     "sections": {
       "posts": "Postingan",
@@ -3613,12 +3014,12 @@
       "hashtags": "Tagar",
       "lists": "Daftar",
       "saved": "Tersimpan",
-      "starterPacks": "Paket Awal",
-      "videos": "Video"
+      "starterPacks": "Paket Awal"
     },
     "external": {
       "follow": "Ikuti",
       "following": "Mengikuti",
+      "requested": "Diminta",
       "followFailed": "Tidak bisa mengikuti akun ini"
     },
     "error": {
@@ -3630,33 +3031,6 @@
     "suggestions": {
       "goToProfile": "Buka @{{handle}}",
       "completeOperator": "Lengkapi {{prefix}}:"
-    },
-    "videoFilters": {
-      "title": "Filter",
-      "active": "Filter aktif",
-      "uploadDate": "Tanggal upload",
-      "duration": "Durasi",
-      "orientation": "Orientasi",
-      "sortBy": "Urutkan menurut",
-      "anyTime": "Kapan saja",
-      "anyDuration": "Durasi apa pun",
-      "anyOrientation": "Orientasi apa pun",
-      "short": "Kurang dari 4 menit",
-      "medium": "4–20 menit",
-      "long": "Lebih dari 20 menit",
-      "hour": "Satu jam terakhir",
-      "today": "Hari ini",
-      "week": "Minggu ini",
-      "month": "Bulan ini",
-      "year": "Tahun ini",
-      "relevance": "Relevansi",
-      "date": "Tanggal upload",
-      "views": "Jumlah penayangan",
-      "landscape": "Horizontal",
-      "vertical": "Vertikal"
-    },
-    "videos": {
-      "placeholder": "Cari video"
     }
   },
   "connections": {
@@ -3683,8 +3057,7 @@
     "trendHidden": "Tren disembunyikan",
     "roomHidden": "Ruang disembunyikan",
     "linkCopied": "Tautan disalin ke papan klip",
-    "shareFailed": "Tidak bisa membagikan. Coba lagi.",
-    "moreOptions": "Opsi lainnya"
+    "shareFailed": "Tidak bisa membagikan. Coba lagi."
   },
   "user": {
     "unknown": "Pengguna tidak dikenal"
@@ -3715,10 +3088,6 @@
       "daysAgo": "{{count}}h"
     },
     "peopleCount": "{{formatted}} orang",
-    "person": {
-      "kind": "Orang",
-      "mentionedBy": "Disebut oleh {{formatted}} orang"
-    },
     "postCount": "{{formatted}} postingan",
     "category": {
       "news": "Berita",
@@ -3728,9 +3097,6 @@
       "video-games": "Gim Video",
       "science": "Sains",
       "other": ""
-    },
-    "cashtag": {
-      "change24h": "{{change}} dalam 24 jam"
     }
   },
   "transparency": {
@@ -3864,159 +3230,107 @@
     "title": "Kategori",
     "primary": "Utama"
   },
-  "accounts": {
-    "accountCategory": {
-      "news": "Berita",
-      "politics": "Politik & kebijakan",
-      "business": "Bisnis",
-      "startup": "Startup & kewirausahaan",
-      "finance": "Keuangan & investasi",
-      "crypto": "Kripto & web3",
-      "marketplace": "Marketplace & iklan baris",
-      "retail": "Ritel & e-commerce",
-      "real_estate": "Properti",
-      "agency": "Agen properti",
-      "landlord": "Pemilik & pengelola properti",
-      "cooperative": "Koperasi perumahan",
-      "architecture": "Arsitektur & konstruksi",
-      "technology": "Teknologi",
-      "software": "Perangkat lunak & pengembangan",
-      "ai": "AI & pembelajaran mesin",
-      "security": "Keamanan & privasi",
-      "automation": "Otomatisasi & alat",
-      "science": "Sains & riset",
-      "education": "Pendidikan & pelatihan",
-      "books": "Buku & menulis",
-      "health": "Kesehatan & kedokteran",
-      "fitness": "Kebugaran & kesejahteraan",
-      "sports": "Olahraga",
-      "gaming": "Gaming & esports",
-      "music": "Musik",
-      "film": "Film & TV",
-      "podcast": "Podcast & audio",
-      "art": "Seni & desain",
-      "photography": "Fotografi",
-      "comedy": "Komedi",
-      "food": "Makanan & minuman",
-      "travel": "Perjalanan & tempat",
-      "fashion": "Fashion & kecantikan",
-      "home_garden": "Rumah & taman",
-      "diy": "DIY & kerajinan",
-      "automotive": "Mobil & otomotif",
-      "animals": "Hewan & peliharaan",
-      "family": "Keluarga & pengasuhan",
-      "nonprofit": "Nirlaba & amal",
-      "government": "Pemerintahan & sektor publik",
-      "community": "Komunitas lokal",
-      "activism": "Aktivisme & advokasi",
-      "environment": "Lingkungan & keberlanjutan",
-      "religion": "Agama & spiritualitas",
-      "other": "Lainnya"
-    }
-  },
   "camera": {
-    "permissionTitle": "Izinkan Mention memakai kamera",
-    "permissionBody": "Foto dan video yang kamu ambil di sini hanya diposting jika kamu memilihnya.",
-    "permissionAllow": "Izinkan kamera",
-    "shutter": "Ambil foto",
-    "shutterHint": "Tahan untuk merekam video, dan seret ke atas untuk zoom",
-    "shutterHintVideo": "Ketuk lagi untuk berhenti",
-    "record": "Mulai merekam",
-    "stop": "Berhenti merekam",
-    "modePhoto": "Foto",
+    "permissionTitle": "Let Mention use the camera",
+    "permissionBody": "Photos and videos you take here are only posted when you choose to.",
+    "permissionAllow": "Allow camera",
+    "shutter": "Take a photo",
+    "shutterHint": "Hold to record a video, and drag up to zoom",
+    "shutterHintVideo": "Tap again to stop",
+    "record": "Start recording",
+    "stop": "Stop recording",
+    "modePhoto": "Photo",
     "modeVideo": "Video",
     "flash": "Flash",
-    "flashOff": "Mati",
-    "flashAuto": "Otomatis",
-    "flashOn": "Nyala",
+    "flashOff": "Off",
+    "flashAuto": "Auto",
+    "flashOn": "On",
     "timer": "Timer",
-    "timerOff": "Mati",
-    "zoomTo": "Zoom ke {{amount}}",
-    "flip": "Ganti kamera",
-    "retake": "Ambil ulang",
-    "addText": "Tambahkan teks",
-    "publish": "Posting",
-    "uploadFailed": "Gagal diunggah. Periksa koneksimu dan coba lagi.",
+    "timerOff": "Off",
+    "zoomTo": "Zoom to {{amount}}",
+    "flip": "Switch camera",
+    "retake": "Retake",
+    "addText": "Add text",
+    "publish": "Post",
+    "uploadFailed": "That didn't upload. Check your connection and try again.",
     "publishFailed": "Publikasi belum dapat dipastikan. Periksa postingan Anda sebelum mencoba lagi. Hasil tangkapan Anda masih ada.",
     "preparing": "Menyiapkan…",
     "recordingFailed": "Perekaman gagal. Silakan coba lagi.",
-    "open": "Buka kamera",
-    "stopRecording": "Berhenti merekam",
-    "shutterVideo": "Ketuk untuk foto, tahan untuk video"
+    "open": "Buka kamera"
   },
   "jobs": {
     "detail": {
-      "linkCopied": "Tautan disalin",
-      "shareFailed": "Lowongan ini tidak dapat dibagikan",
-      "reportSubmitted": "Terima kasih — lowongan ini sudah dilaporkan",
-      "reportFailed": "Laporan ini tidak dapat dikirim",
-      "title": "Lowongan",
-      "notFound": "Lowongan ini tidak ditemukan",
-      "skills": "Keahlian",
-      "apply": "Lamar",
-      "applyOnMention": "Lamar lewat Mention",
-      "share": "Bagikan",
-      "report": "Laporkan lowongan ini"
+      "linkCopied": "Link copied",
+      "shareFailed": "Could not share this job",
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "title": "Job",
+      "notFound": "This job could not be found",
+      "skills": "Skills",
+      "apply": "Apply",
+      "applyOnMention": "Apply on Mention",
+      "share": "Share",
+      "report": "Report this listing"
     },
     "mine": {
-      "actionFailed": "Tindakan itu gagal",
-      "discardTitle": "Buang draf ini?",
-      "discardMessage": "Draf akan ditutup dan tidak lagi muncul sebagai aktif.",
-      "title": "Lowonganku",
-      "create": "Buat lowongan",
-      "loadFailed": "Lowonganmu tidak dapat dimuat",
-      "emptyTitle": "Belum ada lowongan",
-      "emptySubtitle": "Buat lowongan untuk akun organisasi atau proyek yang kamu kelola.",
-      "publishedAgo": "Dipublikasikan {{time}}",
-      "createdAgo": "Dibuat {{time}}",
-      "applications": "{{count}} lamaran",
-      "publish": "Publikasikan",
-      "discard": "Buang",
-      "pause": "Jeda",
-      "close": "Tutup",
-      "duplicate": "Duplikat",
-      "viewApplications": "Lihat lamaran"
+      "actionFailed": "That action failed",
+      "discardTitle": "Discard this draft?",
+      "discardMessage": "This closes the draft. It will no longer appear as active.",
+      "title": "My jobs",
+      "create": "Create job",
+      "loadFailed": "Could not load your jobs",
+      "emptyTitle": "No jobs yet",
+      "emptySubtitle": "Create a job listing for an organization or project account you operate.",
+      "publishedAgo": "Published {{time}}",
+      "createdAgo": "Created {{time}}",
+      "applications": "{{count}} applications",
+      "publish": "Publish",
+      "discard": "Discard",
+      "pause": "Pause",
+      "close": "Close",
+      "duplicate": "Duplicate",
+      "viewApplications": "View applications"
     },
     "discovery": {
-      "reportSubmitted": "Terima kasih — lowongan ini sudah dilaporkan",
-      "reportFailed": "Laporan ini tidak dapat dikirim",
-      "reportTitle": "Laporkan lowongan ini",
-      "reportSubtitle": "Lowongan ini diindeks dari situs lain. Laporanmu dikirim ke sumbernya, lewat Clarity.",
-      "unsave": "Hapus dari tersimpan",
-      "save": "Simpan lowongan",
-      "onMention": "Di Mention",
-      "viaSource": "{{domain}} · lewat Clarity",
-      "report": "Laporkan",
-      "saved": "Lowongan disimpan",
-      "unsaved": "Dihapus dari tersimpan",
-      "searchPlaceholder": "Cari lowongan",
-      "location": "Lokasi",
-      "hideFilters": "Sembunyikan filter",
-      "moreFilters": "Filter lainnya",
-      "datePosted": "Tanggal diposting",
-      "anyTime": "Kapan saja",
-      "past24h": "24 jam terakhir",
-      "pastWeek": "Seminggu terakhir",
-      "pastMonth": "Sebulan terakhir",
-      "errorTitle": "Lowongan tidak dapat dimuat",
-      "errorMessage": "Periksa koneksimu dan coba lagi.",
-      "emptyTitle": "Tidak ada lowongan ditemukan",
-      "emptySubtitle": "Coba pencarian lain atau hapus salah satu filter.",
-      "title": "Pekerjaan"
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "reportTitle": "Report this listing",
+      "reportSubtitle": "This job is indexed from another site. Your report goes to its source, via Clarity.",
+      "unsave": "Remove from saved",
+      "save": "Save job",
+      "onMention": "On Mention",
+      "viaSource": "{{domain}} · via Clarity",
+      "report": "Report",
+      "saved": "Job saved",
+      "unsaved": "Removed from saved",
+      "searchPlaceholder": "Search jobs",
+      "location": "Location",
+      "hideFilters": "Hide filters",
+      "moreFilters": "More filters",
+      "datePosted": "Date posted",
+      "anyTime": "Any time",
+      "past24h": "Past 24h",
+      "pastWeek": "Past week",
+      "pastMonth": "Past month",
+      "errorTitle": "Could not load jobs",
+      "errorMessage": "Check your connection and try again.",
+      "emptyTitle": "No jobs found",
+      "emptySubtitle": "Try a different search or clear a filter.",
+      "title": "Jobs"
     },
     "create": {
-      "employerPickerTitle": "Publikasikan sebagai",
-      "noEmployers": "Kamu belum mengelola akun organisasi atau proyek. Buat satu untuk mempublikasikan lowongan.",
-      "published": "Lowongan dipublikasikan",
-      "savedDraft": "Draf disimpan",
-      "entitlementFailed": "Akun ini tidak dapat mempublikasikan lowongan saat ini",
-      "failed": "Lowongan ini tidak dapat disimpan",
-      "title": "Buat lowongan",
-      "employer": "Publikasikan sebagai",
-      "selectEmployer": "Pilih organisasi atau proyek",
-      "jobTitle": "Judul lowongan",
-      "description": "Deskripsi",
-      "location": "Lokasi",
+      "employerPickerTitle": "Publish as",
+      "noEmployers": "You do not operate an organization or project account yet. Create one to publish a job.",
+      "published": "Job published",
+      "savedDraft": "Draft saved",
+      "entitlementFailed": "This account cannot publish a job right now",
+      "failed": "Could not save this job",
+      "title": "Create job",
+      "employer": "Publish as",
+      "selectEmployer": "Select an organization or project",
+      "jobTitle": "Job title",
+      "description": "Description",
+      "location": "Location",
       "locationNone": "Tidak ada",
       "locationPlace": "Kota atau wilayah",
       "locationCountry": "Hanya negara",
@@ -4031,121 +3345,81 @@
       "selectCurrency": "Pilih mata uang",
       "currencySearchLabel": "Cari mata uang",
       "noMatches": "Tidak ada yang cocok",
-      "workplaceType": "Jenis tempat kerja",
-      "notSpecified": "Tidak ditentukan",
-      "employmentType": "Jenis pekerjaan",
-      "salary": "Gaji (opsional)",
+      "workplaceType": "Workplace type",
+      "notSpecified": "Not specified",
+      "employmentType": "Employment type",
+      "salary": "Salary (optional)",
       "salaryMin": "Min",
-      "salaryMax": "Maks",
-      "currency": "Mata uang",
+      "salaryMax": "Max",
+      "currency": "Currency",
       "salaryInterval": "Per",
-      "skills": "Keahlian",
-      "addSkill": "Tambahkan keahlian",
-      "applicationMode": "Bagaimana orang melamar?",
-      "applyViaMention": "Lewat Mention",
-      "applyExternally": "Tautan eksternal",
-      "externalApplyUrl": "URL lamaran",
-      "applyViaMentionHint": "Pelamar melamar lewat Mention, dan kamu meninjau lamaran dari dasbormu.",
-      "saveDraft": "Simpan draf",
-      "publish": "Publikasikan"
+      "skills": "Skills",
+      "addSkill": "Add a skill",
+      "applicationMode": "How do people apply?",
+      "applyViaMention": "On Mention",
+      "applyExternally": "External link",
+      "externalApplyUrl": "Application URL",
+      "applyViaMentionHint": "Applicants apply through Mention, and you’ll review applications from your dashboard.",
+      "saveDraft": "Save draft",
+      "publish": "Publish"
     },
     "edit": {
-      "saved": "Lowongan diperbarui",
-      "failed": "Perubahan ini tidak dapat disimpan",
-      "title": "Edit lowongan",
-      "loadFailed": "Lowongan ini tidak dapat dimuat",
-      "save": "Simpan perubahan",
-      "metricsViews": "Dilihat",
-      "metricsApplyStarts": "Lamaran dimulai",
-      "metricsExternalClicks": "Klik eksternal",
-      "metricsCompleted": "Lamaran selesai"
+      "saved": "Job updated",
+      "failed": "Could not save these changes",
+      "title": "Edit job",
+      "loadFailed": "Could not load this job",
+      "save": "Save changes",
+      "metricsViews": "Views",
+      "metricsApplyStarts": "Apply starts",
+      "metricsExternalClicks": "External clicks",
+      "metricsCompleted": "Completed applications"
     },
     "apply": {
-      "thisEmployer": "pemberi kerja ini",
-      "resumeAttached": "CV terlampir",
-      "submitted": "Lamaran terkirim",
-      "failed": "Lamaranmu tidak dapat dikirim",
-      "title": "Lamar",
-      "unavailable": "Lowongan ini tidak dapat dilamar lewat Mention",
-      "notAccepting": "Lowongan ini sedang tidak menerima lamaran",
-      "reviewTitle": "Tinjau yang kamu bagikan",
-      "reviewSubtitle": "Inilah yang akan dilihat {{employer}}. Tidak ada hal lain dari akun Mention-mu yang dibagikan.",
-      "displayName": "Nama",
-      "notProvided": "Tidak diberikan",
-      "contactMethod": "Cara menghubungi (email, dll.)",
-      "coverNote": "Surat lamaran (opsional)",
-      "portfolio": "Tautan portofolio (opsional)",
-      "resume": "CV",
+      "thisEmployer": "this employer",
+      "resumeAttached": "Resume attached",
+      "submitted": "Application sent",
+      "failed": "Could not submit your application",
+      "title": "Apply",
+      "unavailable": "This job cannot be applied to on Mention",
+      "notAccepting": "This job is not currently accepting applications",
+      "reviewTitle": "Review what you are sharing",
+      "reviewSubtitle": "This is exactly what {{employer}} will see. Nothing else about your Mention account is shared.",
+      "displayName": "Name",
+      "notProvided": "Not provided",
+      "contactMethod": "Contact method (email, etc.)",
+      "coverNote": "Cover note (optional)",
+      "portfolio": "Portfolio links (optional)",
+      "resume": "Resume",
       "backToEdit": "Edit",
-      "submit": "Kirim lamaran",
-      "privacyNote": "Hanya kolom yang kamu isi di sini yang dibagikan kepada pemberi kerja — tidak pernah postingan, daftar yang kamu ikuti, suka, atau DM-mu.",
-      "signInRequired": "Masuk untuk melamar",
-      "addLink": "Tambahkan tautan",
-      "attachResume": "Lampirkan CV",
-      "review": "Tinjau dan kirim"
+      "submit": "Submit application",
+      "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+      "addLink": "Add a link",
+      "attachResume": "Attach a resume",
+      "review": "Review and submit"
     },
     "applications": {
-      "title": "Lamaran",
-      "all": "Semua",
-      "forbidden": "Hanya pengelola lowongan ini yang dapat melihat lamaran",
-      "errorTitle": "Lamaran tidak dapat dimuat",
-      "emptyTitle": "Belum ada lamaran",
-      "unnamed": "Pelamar",
-      "viewDetails": "Lihat detail",
-      "statusUpdated": "Status diperbarui",
-      "statusFailed": "Status tidak dapat diperbarui",
-      "noteFailed": "Catatan ini tidak dapat ditambahkan",
-      "appliedAgo": "Melamar {{time}}",
-      "contact": "Kontak",
-      "coverNote": "Surat lamaran",
-      "portfolio": "Tautan portofolio",
-      "viewResume": "Lihat CV",
-      "changeStatus": "Ubah status",
-      "internalNotes": "Catatan internal (tidak pernah ditampilkan kepada pelamar)",
-      "noNotes": "Belum ada catatan",
-      "addNote": "Tambahkan catatan"
+      "title": "Applications",
+      "all": "All",
+      "forbidden": "Only this job’s operators can view applications",
+      "errorTitle": "Could not load applications",
+      "emptyTitle": "No applications yet",
+      "unnamed": "Applicant",
+      "viewDetails": "View details",
+      "statusUpdated": "Status updated",
+      "statusFailed": "Could not update status",
+      "noteFailed": "Could not add this note",
+      "appliedAgo": "Applied {{time}}",
+      "contact": "Contact",
+      "coverNote": "Cover note",
+      "portfolio": "Portfolio links",
+      "viewResume": "View resume",
+      "changeStatus": "Change status",
+      "internalNotes": "Internal notes (never shown to the applicant)",
+      "noNotes": "No notes yet",
+      "addNote": "Add a note"
     },
     "signInRequired": "Masuk untuk memublikasikan lowongan",
-    "signInRequiredDesc": "Lowongan dipublikasikan oleh akun organisasi atau proyek yang Anda kelola.",
-    "workplace": {
-      "onsite": "Di kantor",
-      "hybrid": "Hibrida",
-      "remote": "Jarak jauh"
-    },
-    "employment": {
-      "fullTime": "Penuh waktu",
-      "partTime": "Paruh waktu",
-      "contract": "Kontrak",
-      "temporary": "Sementara",
-      "internship": "Magang",
-      "volunteer": "Sukarelawan",
-      "perDiem": "Harian",
-      "other": "Lainnya"
-    },
-    "interval": {
-      "hour": "Jam",
-      "day": "Hari",
-      "week": "Minggu",
-      "month": "Bulan",
-      "year": "Tahun"
-    },
-    "salary": {
-      "upTo": "Hingga {{amount}}"
-    },
-    "reportReason": {
-      "scam": "Penipuan",
-      "discriminatory": "Diskriminatif",
-      "alreadyFilled": "Posisi sudah terisi",
-      "duplicate": "Lowongan duplikat",
-      "misleading": "Informasi menyesatkan",
-      "other": "Lainnya"
-    },
-    "status": {
-      "paused": "Dijeda",
-      "closed": "Ditutup",
-      "expired": "Kedaluwarsa",
-      "draft": "Draf"
-    }
+    "signInRequiredDesc": "Lowongan dipublikasikan oleh akun organisasi atau proyek yang Anda kelola."
   },
   "notFound": {
     "title": "Halaman ini tidak ada",
@@ -4173,37 +3447,37 @@
     "free": "Gratis"
   },
   "events": {
-    "title": "Acara",
-    "loading": "Memuat acara…",
-    "unavailable": "Acara ini tidak tersedia.",
-    "retry": "Coba lagi",
-    "cancelled": "Acara ini telah dibatalkan.",
-    "signIn": "Masuk untuk mendaftar",
-    "privacy": "Kehadiran bersifat pribadi secara default. Penyelenggara dapat melihat daftar peserta lengkap.",
-    "public": "Tampilkan saya secara publik",
-    "visible": "Kehadiran Anda bersifat publik.",
-    "private": "Kehadiran Anda bersifat pribadi.",
-    "saveVisibility": "Simpan pilihan visibilitas",
-    "register": "Daftar",
-    "withdraw": "Batalkan kehadiran saya",
-    "fullRoster": "Lihat semua peserta (khusus penyelenggara)",
-    "publicRoster": "Lihat peserta publik",
-    "rosterFailed": "Tidak dapat memuat peserta.",
-    "attendee": "Peserta",
-    "privateLabel": "Pribadi",
-    "more": "Muat lebih banyak",
-    "edit": "Edit acara",
-    "cancel": "Batalkan acara",
-    "cancelWarning": "Pembatalan bersifat permanen. Peserta akan diberi tahu.",
-    "confirmCancel": "Konfirmasi pembatalan",
-    "keep": "Pertahankan acara",
-    "failed": "Tidak dapat menyimpan. Acara mungkin penuh, ditutup, atau berubah. Muat ulang dan coba lagi.",
-    "noticeUpdated": "memperbarui acara yang Anda hadiri",
-    "noticeCancelled": "membatalkan acara yang Anda hadiri",
-    "capacity": "Kapasitas (kosongkan untuk tanpa batas)",
-    "manage": "Kelola detail dan kehadiran acara",
-    "attendance_one": "{{count}} peserta",
-    "attendance_other": "{{count}} peserta"
+    "title": "Event",
+    "loading": "Loading event…",
+    "unavailable": "This event is unavailable.",
+    "retry": "Try again",
+    "cancelled": "This event has been cancelled.",
+    "signIn": "Sign in to register",
+    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
+    "public": "Show me publicly",
+    "visible": "Your attendance is public.",
+    "private": "Your attendance is private.",
+    "saveVisibility": "Save visibility choice",
+    "register": "Register",
+    "withdraw": "Cancel my attendance",
+    "fullRoster": "View all attendees (organizers only)",
+    "publicRoster": "View public attendees",
+    "rosterFailed": "Could not load attendees.",
+    "attendee": "Attendee",
+    "privateLabel": "Private",
+    "more": "Load more",
+    "edit": "Edit event",
+    "cancel": "Cancel event",
+    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
+    "confirmCancel": "Confirm cancellation",
+    "keep": "Keep event",
+    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
+    "noticeUpdated": "updated an event you are attending",
+    "noticeCancelled": "cancelled an event you are attending",
+    "capacity": "Capacity (leave empty for unlimited)",
+    "manage": "Manage event details and attendance",
+    "attendance_one": "{{count}} attending",
+    "attendance_other": "{{count}} attending"
   },
   "safety": {
     "contentUnavailable": "Konten ini tidak tersedia",
@@ -4263,11 +3537,7 @@
       "starterPacks": "Paket Awal"
     },
     "trending": {
-      "title": "Sedang tren",
-      "empty": "Tidak ada topik trending yang tersedia",
-      "yesterday": "Kemarin",
-      "dayTrends_one": "{{date}} · {{count}} tren",
-      "dayTrends_other": "{{date}} · {{count}} tren"
+      "title": "Sedang tren"
     }
   },
   "discovery": {
@@ -4281,26 +3551,25 @@
     "placeholder": "Cari di Mention"
   },
   "auth": {
-    "signup": {
-      "legalNotice": "Dengan mendaftar, Anda menyetujui {{terms}} dan {{privacy}} Mention."
-    },
     "signIn": {
       "createAccount": "Buat akun",
       "valueProp": "Ikuti orang di Mention dan di seluruh fediverse dengan satu akun.",
       "subtitle": "Lihat apa yang sedang terjadi di dunia sekarang.",
       "title": "Masuk ke Mention",
-      "withOxy": "Masuk dengan Oxy",
-      "commonsMissing": "Belum punya Commons? Dapatkan aplikasinya untuk masuk dengan Oxy ID Anda.",
-      "failed": "Kami tidak bisa memasukkan Anda. Coba lagi.",
-      "signOutFailed": "Kami tidak bisa mengeluarkan Anda. Coba lagi."
+      "withOxy": "Masuk dengan Oxy"
     },
     "banner": {
-      "continueWithOxy": "Lanjutkan dengan Oxy",
       "createAccount": "Buat akun",
       "signIn": "Masuk",
       "title": "Jangan lewatkan apa yang sedang terjadi",
       "subtitle": "Orang-orang di Mention yang pertama tahu.",
-      "listEnd": "Masuk untuk melihat lebih banyak"
+      "continueWithOxy": "Lanjutkan dengan Oxy"
+    },
+    "gate": {
+      "title": "Buat akun gratis untuk melihat lebih banyak"
+    },
+    "signup": {
+      "legalNotice": "Dengan mendaftar, Anda menyetujui {{terms}} dan {{privacy}} Mention."
     }
   },
   "welcome": {
@@ -4311,47 +3580,26 @@
     "finish": "Selesai",
     "interests": {
       "title": "Apa yang kamu sukai?",
-      "friends": "Teman dan keluarga",
-      "friendsHint": "Anda akan melihat lebih banyak postingan dari orang yang Anda ikuti di Untuk Anda.",
-      "description": "Pilih topik untuk menemukan topik lain dan orang baru. Ketuk nama untuk mengikuti orang tersebut."
+      "description": "Pilih beberapa topik. Topik membentuk feed-mu dan ikut bersamamu di setiap aplikasi Oxy."
     },
     "people": {
       "title": "Temukan orang untuk diikuti",
-      "description": "Ikuti paket awal dengan satu ketukan, atau pilih orang satu per satu.",
-      "packsTitle": "Paket awal",
+      "description": "Ikuti starter pack dengan satu ketukan, atau pilih orang satu per satu.",
+      "packsTitle": "Starter pack",
       "suggestionsTitle": "Orang yang mungkin kamu sukai",
       "packsDescription": "Ikuti satu kelompok sekaligus.",
       "suggestionsDescription": "Akun yang dipilih sesuai minatmu.",
       "loadError": "Paket awal tidak dapat dimuat.",
       "signInToFollow": "Masuk untuk mengikuti paket awal.",
       "followAll": "Ikuti semua",
-      "followingAll": "Mengikuti semua",
-      "followNamed": "Ikuti {{name}}",
-      "peopleError": "Saran tidak dapat dimuat.",
-      "packMembers_other": "{{count}} akun",
-      "selected_other": "{{count}} akan diikuti",
-      "packMembers_one": "{{count}} akun",
-      "selected_one": "{{count}} akan diikuti"
+      "followingAll": "Mengikuti semua"
     },
     "profile": {
       "title": "Jadikan milikmu",
       "description": "Tambahkan foto dan bio agar orang tahu siapa yang mereka ikuti.",
       "heading": "Profilmu",
       "body": "Foto dan bio singkat membantu orang untuk mengikutimu balik. Kamu bisa mengubahnya kapan saja di Pengaturan.",
-      "edit": "Edit profil",
-      "bioPlaceholder": "Bio kamu akan tampil di sini.",
-      "photoSet": "Ditambahkan"
-    },
-    "notNow": "Nanti saja",
-    "preview": "Pratinjau",
-    "done": {
-      "title": "Semua siap",
-      "body": "Feed kamu sudah siap. Kamu bisa mengubah minat dan siapa yang kamu ikuti kapan saja.",
-      "cta": "Ke feed saya",
-      "topics_other": "{{count}} topik",
-      "people_other": "{{count}} orang",
-      "topics_one": "{{count}} topik",
-      "people_one": "{{count}} orang"
+      "edit": "Edit profil"
     }
   },
   "privateMentions": {
@@ -4375,464 +3623,7 @@
       "subtitle": "Postingan yang hanya bisa dilihat Anda dan orang yang disebut akan muncul di sini. Mulai dari editor dengan memilih \"Sebutan pribadi\"."
     }
   },
-  "trust": {
-    "explainer": {
-      "title": "Lencana kepercayaan",
-      "thisAccount": "Akun ini telah memperoleh kepercayaan {{score}}%.",
-      "meaning": "Lencana ini menunjukkan Ethos Oxy yang diperoleh sebuah akun: karena didukung oleh orang tepercaya, karena merupakan orang nyata yang terverifikasi, dan karena membantu moderasi.",
-      "scale": "Lencana menampilkan persentase dari 1% hingga 100% yang diperoleh lewat Ethos Oxy. Semakin tinggi, semakin biru lencananya.",
-      "notForSale": "Tidak ada yang bisa membeli lencana ini atau diberi lencana ini. Lencana ini tidak dijual dan staf tidak dapat memberikannya. Lencana hanya mencerminkan Ethos yang diperoleh.",
-      "noBadge": "Tanpa lencana berarti belum ada Ethos. Itu bukan tanda reputasi buruk.",
-      "yourScore": "Untuk melihat persentasemu sendiri, lihat lencana di samping namamu di profil, atau buka Kepercayaan di Tentang. Persentasenya naik seiring Ethos Oxy yang kamu peroleh.",
-      "earnTitle": "Yang menambah Ethos",
-      "done": "Mengerti"
-    }
-  },
-  "promotion": {
-    "title": "Boost",
-    "balance": "Boost, saldo {{balance}}",
-    "loadFailed": "Detail Boost tidak dapat dimuat.",
-    "boostedBy": "Di-Boost oleh",
-    "noBoosters": "Tidak ada pengguna Boost untuk ditampilkan.",
-    "moreBoosters": "Tampilkan lebih banyak pengguna Boost",
-    "boostersLoadFailed": "Pengguna Boost lainnya tidak dapat dimuat.",
-    "topUp": "Isi saldo Boost",
-    "amount": "Jumlah ({{currency}})",
-    "minimum": "Minimum {{amount}}",
-    "declaration": "Postingan ini bukan iklan politik atau iklan isu. Iklan politik dan iklan isu tidak dapat di-Boost di Mention.",
-    "recipient": "Pembelianmu dilakukan dari Oxy Platforms, Inc. Penulis postingan tidak menerima pembayaran.",
-    "continue": "Lanjutkan ke pembayaran",
-    "checkoutFailed": "Pembayaran tidak dapat dimulai. Coba lagi.",
-    "checkoutUnavailable": "Pembayaran Boost sedang tidak tersedia.",
-    "paymentSubmitted": "Pembayaran terkirim. Saldo diperbarui setelah Oxy mengonfirmasinya.",
-    "ineligible": {
-      "political": "Konten politik tidak dapat di-Boost.",
-      "protected": "Hanya akun dengan usia dewasa yang sudah dikonfirmasi yang dapat melakukan Boost.",
-      "original": "Hanya postingan asli yang dapat di-Boost.",
-      "public": "Hanya postingan publik yang dapat di-Boost.",
-      "published": "Hanya postingan yang sudah dipublikasikan yang dapat di-Boost.",
-      "audience": "Penulis membatasi siapa yang dapat melihat postingannya.",
-      "restricted": "Postingan dengan konten terbatas tidak dapat di-Boost.",
-      "category": "Konten dalam kategori ini tidak dapat di-Boost.",
-      "pending": "Postingan ini masih ditinjau kelayakannya.",
-      "reported": "Postingan ini telah dilaporkan dan tidak dapat di-Boost.",
-      "unavailable": "Postingan ini tidak dapat di-Boost.",
-      "othersDisabled": "Penulis telah menonaktifkan Boost dari akun lain."
-    },
-    "commercialNotice": "Jika kamu me-Boost postingan ini untuk mempromosikan produk, layanan, atau bisnis, kamu sendiri wajib menyatakannya dengan jelas pada postingan. Mention tidak akan menambahkan label iklan untukmu.",
-    "immediateStart": "Saya menerima {{terms}} dan ingin boost dimulai sekarang; saya memahami bahwa setelah diterapkan, saya kehilangan hak untuk menarik diri.",
-    "termsLink": "Ketentuan",
-    "remove": "Hapus Boost dari postingan ini",
-    "removeDescription": "Postingan tidak akan lagi mendapat bobot rekomendasi tambahan. Pembayaran tidak akan dikembalikan secara otomatis.",
-    "removed": "Boost dihapus dari postingan ini.",
-    "removeFailed": "Boost tidak dapat dihapus. Coba lagi.",
-    "withdraw": "Tarik diri dari kontrak di sini",
-    "confirmWithdrawal": "Konfirmasi penarikan",
-    "withdrawn": "Oxy telah menerima permintaan penarikanmu. Kamu akan menerima konfirmasi lewat email.",
-    "withdrawFailed": "Penarikanmu tidak dapat dikirim. Coba lagi.",
-    "withdrawUnavailable": "Penarikan sedang tidak tersedia.",
-    "decisionReference": "Referensi keputusan {{reference}}",
-    "amountRange": "Minimum {{minimum}} · Maksimum {{maximum}}",
-    "reviewChanged": "Ketentuan checkout berubah. Tinjau kembali dan konfirmasi lagi bahwa layanan dimulai segera.",
-    "withdrawalsTitle": "Penarikan Boost",
-    "withdrawalsLoadFailed": "Boost lainnya yang memenuhi syarat penarikan tidak dapat dimuat.",
-    "moreWithdrawals": "Tampilkan lebih banyak Boost",
-    "totalWithTax": "Total termasuk PPN dan pajak lain yang berlaku · {{amount}}",
-    "postInfo": "Info postingan",
-    "boosted": "Postingan ini memiliki Boost.",
-    "paidBy": "Boost dibayar oleh {{payer}}",
-    "donation": "Penulis postingan ini tidak membayar Boost ini.",
-    "whyRanking": "Boost adalah uang yang dibayarkan agar sebuah postingan diberi bobot lebih dalam rekomendasi berperingkat Untuk Anda; itu mungkin alasan Anda melihatnya. Postingan harus sudah layak direkomendasikan, dan bobotnya bergantung pada sisa uang serta laju penayangan.",
-    "whyTargeting": "Boost tidak memakai penargetan pribadi atau data sensitif. Bobot tambahannya hanya berlaku bagi orang dewasa dengan usia terkonfirmasi.",
-    "whyOptOut": "Anda dapat menyembunyikan rekomendasi dengan Boost di pengaturan privasi.",
-    "privacySettings": "Pengaturan privasi",
-    "transparency": "Catatan transparansi Boost"
-  },
-  "topicContext": {
-    "label": "Konteks dari Mention",
-    "asOf": "Per {{date}}",
-    "stat": {
-      "source": "Sumber",
-      "accounts": "Akun resmi sumber",
-      "posts": "Kiriman dari akun sumber",
-      "noPosts": "Kiriman dari akun sumber belum tersedia di sini.",
-      "reports": "Laporan terbaru",
-      "reportsEmpty": "Tidak ada laporan untuk ditampilkan saat ini.",
-      "reportsError": "Laporan tidak dapat dimuat saat ini.",
-      "unavailable": "Informasi ini tidak tersedia."
-    }
-  },
-  "stories": {
-    "actionFailed": "Gagal. Coba lagi.",
-    "close": "Tutup",
-    "create": {
-      "add": "Tambah",
-      "badLink": "Itu sepertinya bukan tautan",
-      "change": "Ganti",
-      "closeFriends": "Hanya teman dekat",
-      "failed": "Story kamu tidak dapat dibagikan. Coba lagi.",
-      "gallery": "Galeri",
-      "link": "Tambah tautan",
-      "linkField": "contoh.com",
-      "mention": "Sebut seseorang",
-      "mentionSearch": "Cari orang",
-      "preview": "Story kamu",
-      "removeHint": "Ketuk sebutan atau tautan untuk menghapusnya",
-      "share": "Bagikan",
-      "shared": "Story kamu sudah tayang",
-      "sharing": "Membagikan…",
-      "text": "Teks",
-      "title": "Story baru",
-      "words": "Kata-katamu",
-      "wordsPlaceholder": "Mulai mengetik…",
-      "cardHint": "Seret untuk memindahkan, cubit untuk mengubah ukuran",
-      "face": {
-        "modern": "Modern",
-        "strong": "Tegas",
-        "serif": "Serif",
-        "typewriter": "Mesin tik",
-        "neon": "Neon",
-        "classic": "Klasik"
-      },
-      "plateSolid": "Latar penuh",
-      "plateTranslucent": "Latar tembus pandang",
-      "plateNone": "Tanpa latar",
-      "alignStart": "Rata awal",
-      "alignEnd": "Rata akhir",
-      "alignCenter": "Rata tengah",
-      "done": "Selesai",
-      "textSize": "Ukuran",
-      "sticker": {
-        "location": "Lokasi",
-        "mention": "@sebutan",
-        "music": "Musik",
-        "photo": "Foto",
-        "gif": "GIF",
-        "addYours": "Giliranmu",
-        "frames": "Bingkai",
-        "reveal": "Ungkap",
-        "addYoursMusic": "Giliranmu dengan musik",
-        "questions": "Pertanyaan",
-        "avatar": "Avatar",
-        "addYoursTemplates": "Template Giliranmu",
-        "emoji": "Reaksi emoji",
-        "poll": "Polling",
-        "link": "Tautan",
-        "slider": "Penggeser emoji",
-        "hashtag": "#tagar",
-        "countdown": "Hitung mundur",
-        "sticker": "Stiker"
-      },
-      "oneOfEach": "Satu cerita hanya bisa memuat satu ini",
-      "noAvatar": "Tambahkan foto profil dulu",
-      "gifs": "GIF",
-      "stickers": "Stiker",
-      "traySearch": "Cari",
-      "pollOptions": "Beri polling dua sampai empat pilihan",
-      "countdownWhen": "Beri nama dan pilih waktu di masa depan",
-      "placeSearch": "Cari tempat",
-      "noPlaces": "Tempat tidak ditemukan",
-      "noPeople": "Tidak ada yang ditemukan",
-      "prompt": "Ajakan",
-      "addYoursMusicPlaceholder": "Tambahkan lagu musim panasmu",
-      "songStart": "Mulai dari",
-      "otherSong": "Pilih lagu lain",
-      "songSearch": "Cari musik",
-      "noSongs": "Lagu tidak ditemukan",
-      "stopSnippet": "Berhenti",
-      "playSnippet": "Putar",
-      "pollQuestion": "Pertanyaan",
-      "pollQuestionPlaceholder": "Ajukan pertanyaan…",
-      "pollOption": "Pilihan {n}",
-      "pollAdd": "Tambah pilihan",
-      "sliderQuestion": "Pertanyaan",
-      "sliderPlaceholder": "Ajukan pertanyaan…",
-      "countdownName": "Nama hitung mundur",
-      "countdownPlaceholder": "Hari peluncuran",
-      "countdownDay": "Hari",
-      "camera": "Kamera",
-      "frameCaption": "Keterangan",
-      "frameCaptionPlaceholder": "Tulis keterangan",
-      "hashtagPlaceholder": "#tagar",
-      "questionPrompt": "Pertanyaan",
-      "questionPlaceholder": "Tanya aku apa saja",
-      "addYoursPlaceholder": "Tunjukkan apa yang kamu lihat sekarang",
-      "templatePlaceholder": "Buat versimu",
-      "templateHint": "Yang ikut akan mulai dari tata letak cerita ini",
-      "revealPrompt": "Ajakan",
-      "revealPlaceholder": "Tebak ini apa 👀",
-      "revealHint": "Cerita Anda tetap buram sampai seseorang mengirimi Anda pesan",
-      "full": "Cerita ini tidak bisa memuat lebih banyak lagi",
-      "draftSaved": "Draf disimpan",
-      "discardTitle": "Buang cerita ini?",
-      "discardMessage": "Simpan sebagai draf untuk diselesaikan nanti.",
-      "discard": "Buang",
-      "keepEditing": "Lanjut mengedit",
-      "ground": "Ganti warna",
-      "removeMedia": "Hapus gambar",
-      "draw": "Gambar",
-      "saveDraft": "Simpan draf",
-      "yourStory": "Cerita Anda",
-      "draftRestored": "Draf Anda kembali",
-      "brush": {
-        "marker": "Spidol",
-        "highlighter": "Stabilo",
-        "neon": "Neon",
-        "eraser": "Penghapus",
-        "pen": "Pena"
-      },
-      "drawSurface": "Gambar di cerita Anda",
-      "undo": "Urungkan",
-      "brushWidth": "Ukuran kuas",
-      "allStickers": "Semua stiker",
-      "faces": "Font",
-      "colours": "Warna",
-      "shareTitle": "Bagikan ke",
-      "yourStoryDetail": "Semua orang yang melihat cerita Anda",
-      "closeFriendsDetail": "Hanya orang di daftar teman dekat Anda",
-      "save": "Simpan",
-      "more": "Lainnya",
-      "fewerTools": "Tampilkan lebih sedikit alat",
-      "moreTools": "Tampilkan lebih banyak alat",
-      "mentionShort": "Sebut",
-      "closeFriendsShort": "Teman dekat",
-      "dropOnlyMedia": "Lepaskan foto atau video",
-      "effects": "Efek",
-      "saveToPhotos": "Simpan",
-      "saveFailed": "Story kamu tidak bisa disimpan",
-      "savedToPhotos": "Disimpan ke foto kamu",
-      "addCaption": "Tambahkan keterangan…"
-    },
-    "delete": {
-      "message": "Story ini akan dihapus untuk semua orang.",
-      "title": "Hapus story ini?"
-    },
-    "highlight": {
-      "archiveEmpty": "Belum ada cerita",
-      "archiveEmptyDesc": "Cerita yang kamu bagikan tetap di sini setelah berakhir, siap disimpan sebagai sorotan.",
-      "cover": "Sampul",
-      "coverUpload": "Pilih gambar",
-      "delete": "Hapus sorotan",
-      "deleteLastMessage": "Ini satu-satunya cerita di sorotan, jadi sorotannya ikut dihapus. Ceritanya tetap ada di arsipmu.",
-      "deleteMessage": "Ceritanya tetap ada di arsipmu.",
-      "deleteTitle": "Hapus sorotan ini?",
-      "edit": "Edit sorotan",
-      "newTitle": "Sorotan baru",
-      "next": "Berikutnya",
-      "remove": "Hapus dari sorotan",
-      "removeMessage": "Cerita ini tetap ada di arsipmu.",
-      "removeTitle": "Hapus cerita ini dari sorotan?",
-      "saveFailed": "Sorotan tidak dapat disimpan. Coba lagi.",
-      "selected": "{count} dipilih",
-      "titleLabel": "Judul",
-      "addTitle": "Tambahkan ke sorotan",
-      "added": "Ditambahkan ke {title}",
-      "alreadyIn": "Sudah ada di {title}"
-    },
-    "highlightLabel": "{title}, sorotan",
-    "highlightNew": "Baru",
-    "highlightNewLabel": "Sorotan baru",
-    "highlights": "Sorotan",
-    "like": "Suka",
-    "liked": "Disukai",
-    "live": "LIVE",
-    "loading": "Memuat cerita",
-    "menu": {
-      "delete": "Hapus story",
-      "mute": "Bisukan story",
-      "addToHighlight": "Tambahkan ke sorotan",
-      "report": "Laporkan cerita"
-    },
-    "more": "Lainnya",
-    "mute": "Matikan suara",
-    "muted": "Kamu tidak akan melihat story mereka di baki",
-    "next": "Story berikutnya",
-    "noViewers": "Belum ada yang melihat story ini",
-    "now": "sekarang",
-    "pick": "Cerita",
-    "position": "Story {index} dari {count}",
-    "previous": "Story sebelumnya",
-    "react": "Beri reaksi",
-    "reactionSent": "Reaksi terkirim",
-    "replySent": "Balasan dikirim secara pribadi",
-    "seenBy": "Dilihat oleh {count}",
-    "send": "Kirim",
-    "sendMessage": "Kirim pesan",
-    "share": "Bagikan",
-    "story": "Cerita",
-    "tileLabel": "Story {name}",
-    "tray": "Story",
-    "unlike": "Batal suka",
-    "unmute": "Nyalakan suara",
-    "unseenLabel": "Story {name}, belum dilihat",
-    "viewer": "Story",
-    "yours": "Story kamu",
-    "addToStory": "Tambahkan ke story kamu",
-    "watchFullClip": "Tonton klip lengkap",
-    "viewPost": "Lihat postingan",
-    "sharedUnavailable": "Klip ini tidak tersedia",
-    "openShared": "Buka klip",
-    "camera": {
-      "explainTitle": "Bagikan momen di cerita Anda",
-      "explainMessage": "Mention memakai kamera Anda untuk mengambil foto bagi cerita Anda. Tidak ada yang direkam sampai Anda menekan tombol rana.",
-      "allow": "Izinkan kamera",
-      "gallery": "Pilih dari galeri",
-      "blockedTitle": "Akses kamera nonaktif",
-      "blockedMessage": "Izinkan Mention memakai kamera di pengaturan ponsel Anda, atau pilih foto dari galeri.",
-      "openSettings": "Buka pengaturan",
-      "signInTitle": "Masuk untuk berbagi cerita",
-      "signInMessage": "Cerita Anda sampai ke orang yang mengikuti Anda.",
-      "signIn": "Masuk",
-      "title": "Kamera cerita",
-      "close": "Tutup kamera",
-      "torch": "Senter",
-      "shutter": "Ambil foto",
-      "flip": "Ganti kamera",
-      "flashOn": "Flash nyala",
-      "flashAuto": "Flash otomatis",
-      "flashOff": "Flash mati",
-      "settings": "Pengaturan kamera",
-      "create": "Buat",
-      "layout": "Tata letak",
-      "handsFree": "Bebas genggam",
-      "railLess": "Lebih sedikit alat",
-      "railMore": "Alat lainnya",
-      "layoutCount": "{count} foto",
-      "modeClip": "KLIP",
-      "modeLive": "LIVE",
-      "modeStory": "CERITA",
-      "frontFirst": "Mulai dengan kamera depan",
-      "frontFirstDetail": "Kamera terbuka menghadap Anda",
-      "recordSound": "Rekam suara",
-      "recordSoundDetail": "Video yang Anda rekam dengan menahan rana tetap bersuara",
-      "haptics": "Getaran",
-      "hapticsDetail": "Getaran ringan saat stiker pas di tempatnya",
-      "backToCamera": "Kamera",
-      "addToStory": "Tambahkan ke cerita",
-      "recents": "Terbaru",
-      "boomerang": "Boomerang",
-      "loopFailed": "Boomerang-mu tidak bisa dibuat. Coba lagi."
-    },
-    "sticker": {
-      "reveal": "Ungkap",
-      "frames": "Bingkai",
-      "addYours": "Giliranmu",
-      "poll": "Polling",
-      "questions": "Pertanyaan",
-      "slider": "Penggeser emoji",
-      "countdown": "Hitung mundur",
-      "askMe": "Tanya aku apa saja"
-    },
-    "attribution": "{sticker} oleh Mention",
-    "addYoursApp": "Ikut dari aplikasi Mention",
-    "answer": {
-      "field": "Jawaban Anda",
-      "placeholder": "Tulis sesuatu…",
-      "private": "Hanya dia yang melihat jawaban Anda, kecuali dia membagikannya."
-    },
-    "responses": {
-      "title": "Tanggapan · {count}",
-      "share": "Bagikan",
-      "hide": "Sembunyikan",
-      "none": "Belum ada tanggapan"
-    },
-    "addYours": {
-      "count": "{count} orang ikut · dimulai oleh {name}",
-      "none": "Jadilah yang pertama ikut"
-    },
-    "answerSent": "Jawaban terkirim",
-    "reminderSet": "Kami akan mengingatkan Anda saat selesai",
-    "liveSetup": {
-      "titleNeeded": "Tambahkan judul untuk siaran langsung",
-      "everyone": "Semua orang",
-      "followers": "Orang yang kamu ikuti",
-      "invited": "Yang diundang",
-      "addTitle": "Tambahkan judul…",
-      "whoSpeaks": "Siapa yang bisa berbicara",
-      "goLive": "Siaran langsung",
-      "audioRoom": "Siaran langsungmu adalah ruang audio"
-    },
-    "closeFriends": {
-      "add": "Tambah",
-      "addLabel": "Tambahkan {name} ke teman dekat",
-      "removeLabel": "Hapus {name} dari teman dekat",
-      "search": "Cari orang untuk ditambahkan",
-      "description": "Hanya orang di daftar ini yang melihat cerita yang Anda bagikan ke Teman dekat. Tidak ada yang diberi tahu saat Anda menambah atau menghapus seseorang.",
-      "listTitle": "Daftar Anda ({count})",
-      "empty": "Belum ada teman dekat",
-      "emptyDesc": "Cari orang di atas untuk menambahkannya. Cerita Teman dekat Anda hanya untuk mereka.",
-      "edit": "Edit teman dekat"
-    },
-    "archive": "Arsip",
-    "archiveSignIn": "Masuk untuk melihat arsip cerita Anda",
-    "room": {
-      "two": "{first} + {second}",
-      "more": "{first} +{count}",
-      "label_one": "{name}, siaran langsung bersama {count} orang",
-      "label_other": "{name}, siaran langsung bersama {count} orang"
-    },
-    "notFound": "Cerita tidak ditemukan",
-    "notFoundDetail": "Cerita ini mungkin sudah kedaluwarsa atau tidak dibagikan kepada Anda."
-  },
-  "videoUpload": {
-    "signIn": "Masuk untuk mengunggah video",
-    "signInDesc": "Kamu harus masuk untuk mengunggah dan menerbitkan video.",
-    "pickTitle": "Unggah video",
-    "pickDescription": "Video vertikal muncul di Klip, video lebar di Tonton. Videomu tetap privat sampai kamu menerbitkannya.",
-    "pickFailed": "Tidak dapat membuka pemilih file",
-    "notVideo": "Pilih file video",
-    "preview": "Videomu",
-    "preparing": "Menyiapkan… {{percent}}",
-    "sending": "Mengunggah… {{percent}}",
-    "checking": "Memeriksa unggahan…",
-    "done": "Unggahan selesai",
-    "progress": "Progres unggahan",
-    "cancel": "Batalkan unggahan",
-    "retry": "Coba lagi",
-    "failed": "Unggahan terhenti. Coba lagi untuk melanjutkannya.",
-    "quotaExceeded": "Penyimpanan Oxy-mu penuh. Kosongkan sebagian ruang lalu coba lagi.",
-    "tooLarge": "Video ini terlalu besar untuk diunggah.",
-    "blocked": "Video ini tidak dapat diunggah.",
-    "unreadable": "File ini tidak dapat dibaca. Pilih video lain.",
-    "titlePlaceholder": "Tambahkan judul yang menggambarkan videomu",
-    "descriptionPlaceholder": "Ceritakan tentang videomu kepada penonton",
-    "chaptersHint": "Tambahkan stempel waktu di baris tersendiri, mulai dari 0:00 (“0:00 Intro”), untuk membagi video menjadi beberapa bab.",
-    "toClips": "Video vertikal: akan muncul di Klip.",
-    "toWatch": "Video lebar: akan muncul di Tonton.",
-    "visibility": "Siapa yang bisa menonton",
-    "followers": "Pengikut",
-    "onlyMe": "Hanya saya",
-    "thumbnail": "Thumbnail adalah bingkai yang diambil Oxy dari videomu.",
-    "discardTitle": "Buang video ini?",
-    "discardMessage": "Unggahan akan berhenti dan yang sudah kamu tulis akan hilang.",
-    "keepEditing": "Lanjut mengedit",
-    "published": "Video diterbitkan. Video sedang diproses dan sebentar lagi bisa diputar dalam kualitas penuh.",
-    "processing": "Memproses…",
-    "processingNotice": "Memproses… Untuk sementara diputar seperti saat diunggah, dan dalam kualitas penuh setelah siap.",
-    "coverFailed": "Sampul tidak bisa diatur: video tetap memakai sampul otomatis",
-    "cover": "Sampul",
-    "coverFrame": "Bingkai sampul",
-    "coverAutomatic": "Otomatis sampai kamu memilih bingkai",
-    "coverChosen": "Bingkai ini adalah sampul"
-  },
   "watch": {
-    "watchLater": "Tonton nanti",
-    "playlists": {
-      "public": "Publik",
-      "unlisted": "Tidak publik",
-      "private": "Pribadi",
-      "noVideos": "Tidak ada video",
-      "videoCount_one": "{{count}} video",
-      "videoCount_other": "{{count}} video"
-    },
-    "bell": {
-      "failed": "Tidak dapat mengubah notifikasi. Coba lagi.",
-      "on": "Anda akan diberi tahu tentang postingan baru dari {{name}}",
-      "off": "Notifikasi dari {{name}} dimatikan",
-      "turnOff": "Matikan notifikasi postingan baru",
-      "turnOn": "Dapatkan notifikasi postingan baru"
-    },
-    "copyLinkAt": "Salin tautan di {{time}}",
     "replies": {
       "pinnedBy": "Disematkan oleh {{name}}",
       "heartedBy": "Diberi hati oleh {{name}}",
@@ -4843,99 +3634,35 @@
       "pinFailed": "Tidak dapat menyematkan balasan. Coba lagi.",
       "heartFailed": "Tidak dapat mengubah hati. Coba lagi."
     },
-    "save": {
-      "title": "Simpan video ke…",
-      "added": "Disimpan ke {{name}}",
-      "removed": "Dihapus dari {{name}}",
-      "failed": "Tidak dapat menyimpan video. Coba lagi.",
-      "loadFailed": "Tidak dapat memuat playlist Anda",
-      "newPlaylist": "Playlist baru",
-      "create": "Buat",
-      "createFailed": "Tidak dapat membuat playlist. Coba lagi."
+    "title": "Tonton",
+    "tabs": {
+      "all": "Semua",
+      "films": "Film",
+      "documentaries": "Dokumenter",
+      "series": "Serial",
+      "videos": "Video",
+      "clips": "Klip"
     },
-    "queue": {
-      "next": "Berikutnya: {{title}}"
-    },
-    "playlist": {
-      "title": "Playlist",
-      "playAll": "Putar semua",
-      "shuffle": "Acak",
-      "edit": "Edit playlist",
-      "delete": "Hapus playlist",
-      "deleteTitle": "Hapus playlist ini?",
-      "deleteMessage": "Playlist dihapus untuk semua orang. Videonya tetap ada.",
-      "empty": "Belum ada video di playlist ini",
-      "failed": "Tidak dapat mengubah playlist ini. Coba lagi.",
-      "moveUp": "Pindahkan ke atas",
-      "moveDown": "Pindahkan ke bawah",
-      "remove": "Hapus dari {{name}}",
-      "titleField": "Judul",
-      "visibility": "Visibilitas",
-      "unavailable": "Playlist ini tidak tersedia",
-      "unavailableDetail": "Mungkin bersifat pribadi, atau sudah dihapus."
+    "sections": {
+      "kids": "Anak"
     },
     "home": {
       "continue": "Lanjutkan menonton",
       "forYou": "Untuk Anda"
     },
-    "player": {
-      "volume": "Volume",
-      "exitFullscreen": "Keluar dari layar penuh",
-      "pictureInPicture": "Gambar dalam gambar",
-      "exitPictureInPicture": "Keluar dari gambar dalam gambar",
-      "playbackSpeed": "Kecepatan pemutaran",
-      "settings": "Setelan",
-      "captions": "Teks",
-      "off": "Nonaktif",
-      "chapters": "Bab",
-      "autoplay": "Putar otomatis",
-      "upNext": "Berikutnya",
-      "replay": "Tonton lagi",
-      "playNow": "Putar sekarang",
-      "quality": "Kualitas",
-      "auto": "Otomatis",
-      "loop": "Ulangi",
-      "sleepTimer": "Timer tidur",
-      "endOfVideo": "Akhir video",
-      "skipIntro": "Lewati intro",
-      "audio": "Audio"
+    "seeAll": "Lihat semua",
+    "empty": "Belum ada tontonan di sini",
+    "intro": {
+      "all": "Tonton gratis film, dokumenter, dan serial berlisensi untuk Mention, serta video dan klip yang diposting orang, semuanya dari server Mention sendiri.",
+      "films": "Film gratis di Mention: film panjang dan pendek berlisensi untuk katalog, diputar dari server Mention sendiri.",
+      "documentaries": "Dokumenter gratis di Mention, berlisensi untuk katalog dan diputar dari server Mention sendiri.",
+      "series": "Serial di Mention, episode demi episode, berlisensi untuk katalog dan diputar dari server Mention sendiri.",
+      "videos": "Video terbaru yang diposting di Mention: tonton, ikuti kanal favoritmu, dan ikut berdiskusi.",
+      "clips": "Klip vertikal pendek di Mention, satu demi satu: geser ke berikutnya."
     },
-    "transcript": {
-      "title": "Transkrip",
-      "language": "Bahasa transkrip",
-      "failed": "Tidak dapat memuat transkrip",
-      "noMatches": "Tidak ada baris yang cocok dengan penelusuran Anda",
-      "search": "Telusuri transkrip",
-      "seek": "Putar dari {{time}}"
-    },
-    "embed": {
-      "sensitive": "Video ini ditandai sensitif.",
-      "unavailable": "Video ini tidak tersedia.",
-      "watchOnMention": "Tonton di Mention",
-      "openOnMention": "Buka di Mention"
-    },
-    "captions": {
-      "auto": "{{language}} (otomatis)"
-    },
-    "library": {
-      "failed": "Tidak dapat mengubah histori. Coba lagi.",
-      "pausedNote": "Histori tontonan dijeda. Video yang ditonton tidak ditambahkan dan tidak dilanjutkan dari posisi terakhir.",
-      "resume": "Aktifkan histori tontonan",
-      "pause": "Jeda histori tontonan",
-      "clearAll": "Hapus semua histori tontonan",
-      "historyEmptyTitle": "Belum ada histori tontonan",
-      "historyEmpty": "Video yang kamu tonton akan muncul di sini.",
-      "remove": "Hapus dari histori tontonan",
-      "history": "Histori",
-      "clearMessage": "Semua video yang kamu tonton dihapus, dan tidak ada yang dilanjutkan dari posisi terakhir.",
-      "clear": "Hapus",
-      "clearTitle": "Hapus semua histori tontonan?",
-      "pauseMessage": "Video yang ditonton saat dijeda tidak ditambahkan ke histori dan tidak dilanjutkan dari posisi terakhir.",
-      "pauseConfirm": "Jeda",
-      "signedOut": "Pantau apa yang kamu tonton",
-      "pauseTitle": "Jeda histori tontonan?"
-    },
+    "emptySeries": "Belum ada serial di katalog",
     "films": {
+      "skipIntro": "Lewati intro",
       "graphicContent": "{{age}}+ · Konten eksplisit",
       "title": "Film",
       "movies": "Film",
@@ -4946,6 +3673,7 @@
       "license": "Lisensi: {{name}}",
       "source": "Sumber",
       "directedBy": "Disutradarai oleh {{name}}",
+      "titleLogoCredit": "Logo judul: {{credit}}",
       "blocked": "Film ini tidak tersedia di negaramu",
       "missing": "Film tidak tersedia",
       "genres": {
@@ -4974,266 +3702,62 @@
       "termWhole": "Diterbitkan utuh dan tanpa perubahan.",
       "termShareAlike": "Karya turunan harus dibagikan dengan lisensi yang sama."
     },
-    "title": "Tonton",
-    "tabs": {
-      "all": "Semua",
-      "films": "Film",
-      "documentaries": "Dokumenter",
-      "series": "Serial",
-      "videos": "Video",
-      "clips": "Klip"
+    "watchLater": "Tonton nanti",
+    "playlists": {
+      "public": "Publik",
+      "unlisted": "Tidak publik",
+      "private": "Pribadi",
+      "noVideos": "Tidak ada video",
+      "videoCount_one": "{{count}} video",
+      "videoCount_other": "{{count}} video"
     },
-    "sections": {
-      "kids": "Anak"
+    "playlist": {
+      "title": "Playlist",
+      "playAll": "Putar semua",
+      "shuffle": "Acak",
+      "empty": "Belum ada video di playlist ini",
+      "unavailable": "Playlist ini tidak tersedia",
+      "unavailableDetail": "Mungkin bersifat pribadi, atau sudah dihapus."
     },
-    "seeAll": "Lihat semua",
-    "empty": "Belum ada tontonan di sini",
-    "share": {
-      "post": "Posting ke Mention",
-      "image": "Gambar untuk dibagikan"
-    },
-    "intro": {
-      "all": "Tonton gratis film, dokumenter, dan serial berlisensi untuk Mention, serta video dan klip yang diposting orang, semuanya dari server Mention sendiri.",
-      "films": "Film gratis di Mention: film panjang dan pendek berlisensi untuk katalog, diputar dari server Mention sendiri.",
-      "documentaries": "Dokumenter gratis di Mention, berlisensi untuk katalog dan diputar dari server Mention sendiri.",
-      "series": "Serial di Mention, episode demi episode, berlisensi untuk katalog dan diputar dari server Mention sendiri.",
-      "videos": "Video terbaru yang diposting di Mention: tonton, ikuti kanal favoritmu, dan ikut berdiskusi.",
-      "clips": "Klip vertikal pendek di Mention, satu demi satu: geser ke berikutnya."
-    },
-    "emptySeries": "Belum ada serial di katalog"
+    "copyLinkAt": "Salin tautan di {{time}}"
   },
-  "colorPreset": {
-    "teal": "Hijau toska",
-    "blue": "Biru",
-    "green": "Hijau",
-    "yellow": "Kuning",
-    "red": "Merah",
-    "purple": "Ungu",
-    "pink": "Merah muda",
-    "sky": "Biru langit",
-    "orange": "Oranye",
-    "mint": "Mint",
-    "oxy": "Oxy",
-    "faircoin": "FairCoin",
-    "pumpkin": "Labu",
-    "gray": "Batu tulis",
-    "brown": "Cokelat",
-    "peach": "Persik",
-    "rose": "Mawar",
-    "mono": "Monokrom",
-    "grove": "Rimba + Marigold",
-    "ember": "Terakota + Kunyit",
-    "merlot": "Merah darah + Koral",
-    "cobalt": "Kobalt + Kuning sinyal",
-    "jade": "Giok + Jeruk keprok",
-    "pine": "Pinus + Mawar",
-    "olive": "Zaitun + Lila",
-    "lagoon": "Hijau toska + Koral",
-    "navy": "Biru dongker + Aprikot",
-    "azure": "Biru langit + Merah terang",
-    "violet": "Violet + Limau",
-    "lavender": "Lavender + Kuningan",
-    "plum": "Prem + Aqua",
-    "cherry": "Ceri + Biru pucat",
-    "chocolate": "Cokelat tua + Sian",
-    "graphite": "Grafit + Asam",
-    "forest-fire": "Hutan + Merah tua + Marigold",
-    "malachite-rush": "Malakit + Tembaga + Kobalt",
-    "moss-voltage": "Lumut + Petrol + Ungu listrik",
-    "viridian-orbit": "Viridian + Ungu + Oranye keselamatan",
-    "acid-canopy": "Kanopi asam + Kobalt + Magenta",
-    "pacific-flare": "Pasifik + Oker + Biru violet",
-    "reef-pulse": "Karang + Oranye bakar + Raspberi",
-    "electric-tide": "Biru listrik + Violet + Limau asam",
-    "arctic-signal": "Sian arktik + Biru dongker + Fuchsia",
-    "ultramarine-gold": "Ultramarin + Karat + Emas",
-    "midnight-citrus": "Indigo tengah malam + Hijau toska + Sitrus",
-    "persimmon-wave": "Kesemek + Laut + Kuning matahari",
-    "solar-flux": "Oranye surya + Magenta + Sian tua",
-    "paprika-current": "Paprika + Zaitun + Pirus",
-    "crimson-spark": "Merah tua + Hijau toska + Limau listrik",
-    "flamenco-sun": "Merah flamenco + Zamrud + Sinar mentari",
-    "saffron-depth": "Kunyit + Terong + Biru royal",
-    "clay-current": "Tanah liat + Emas + Fuchsia",
-    "bronze-neon": "Perunggu + Zamrud + Beri neon",
-    "copper-field": "Tembaga + Zamrud + Biru royal",
-    "umber-signal": "Umber + Sian samudra + Emas sinyal",
-    "amethyst-current": "Kecubung + Oker + Zamrud",
-    "ruby-current": "Rubi + Violet + Pirus",
-    "orchid-flare": "Anggrek + Oranye bakar + Sian",
-    "garnet-acid": "Garnet + Nila + Limau asam",
-    "indigo-ember": "Nila + Bara + Pirus",
-    "raspberry-gold": "Raspberi + Emas antik + Kobalt",
-    "ink-orange": "Tinta + Ungu + Oranye keselamatan",
-    "charcoal-lime": "Arang + Kobalt + Limau listrik",
-    "pewter-current": "Timah + Ungu + Pirus",
-    "gemies": "Gemies"
-  },
-  "homeWidgets": {
-    "trendsList": {
-      "label": "Daftar tren",
-      "description": "Topik dan tagar yang sedang naik di Mention saat ini, berurutan."
-    },
-    "trendsChips": {
-      "label": "Tagar tren",
-      "description": "Topik dan tagar yang sedang tren sebagai chip yang bisa diketuk."
-    },
-    "trendsCard": {
-      "label": "Tren teratas",
-      "description": "Topik yang paling cepat naik di Mention, dengan volume terbarunya."
-    },
-    "posts": {
-      "label": "Postingan tren",
-      "description": "Satu postingan tren setiap kali, dari feed Jelajahi Mention.",
-      "eyebrow": "TREN",
-      "empty": "Belum ada postingan"
-    },
-    "following": {
-      "label": "Mengikuti",
-      "description": "Satu postingan setiap kali dari akun yang kamu ikuti. Kamu harus masuk.",
-      "eyebrow": "MENGIKUTI",
-      "empty": "Belum ada apa-apa di sini"
-    },
-    "trends": {
-      "title": "Tren",
-      "seeAll": "Lihat semua tren",
-      "eyebrow": "TREN",
-      "itemHashtag": "Tren · {count} postingan",
-      "itemTopic": "Topik tren",
-      "itemGeneric": "Tren",
-      "empty": "Belum ada tren"
-    },
-    "feed": {
-      "signedOut": "Masuk untuk melihat akun yang kamu ikuti",
-      "noText": "Postingan tanpa teks",
-      "cardDescription": "{text}. Diposting oleh {author}."
-    },
-    "openApp": "Buka Mention"
-  },
-  "shortcuts": {
-    "nextPost": "Postingan berikutnya",
-    "previousPost": "Postingan sebelumnya",
-    "goHome": "Ke beranda",
-    "goActivity": "Ke Aktivitas",
-    "goExplore": "Ke Jelajahi",
-    "goSaved": "Ke Tersimpan",
-    "goProfile": "Ke profil",
-    "showHelp": "Tampilkan pintasan keyboard",
-    "closeModal": "Tutup dialog",
-    "title": "Pintasan Keyboard",
-    "label": "Pintasan keyboard"
-  },
-  "termsNotice": {
-    "message": "Kami memperbarui Ketentuan dan Kebijakan Privasi kami. Perubahan berlaku mulai {{date}}.",
-    "terms": "Ketentuan",
-    "privacy": "Kebijakan Privasi",
-    "dismiss": "Tutup"
-  },
-  "clips": {
-    "camera": {
-      "discardPartTitle": "Buang klip terakhir?",
-      "discardPartMessage": "Bagian terakhir yang kamu rekam akan dihapus.",
-      "joinFailed": "Klipmu tidak bisa dibuat. Coba lagi.",
-      "length": "Durasi",
-      "speed": "Kecepatan",
-      "timer": "Timer",
-      "undo": "Buang klip terakhir",
-      "next": "Berikutnya",
-      "gallery": "Tambahkan video dari galeri",
-      "audio": "Audio"
-    },
-    "review": {
-      "part": "Klip",
-      "title": "Edit klip",
-      "making": "Membuat klipmu…",
-      "start": "Mulai pada",
-      "end": "Berakhir pada",
-      "earlier": "Pindahkan lebih awal",
-      "later": "Pindahkan lebih akhir",
-      "delete": "Hapus"
+  "trust": {
+    "explainer": {
+      "title": "Lencana kepercayaan",
+      "thisAccount": "Akun ini telah memperoleh kepercayaan {{score}}%.",
+      "meaning": "Lencana ini menunjukkan Ethos Oxy yang diperoleh sebuah akun: karena didukung oleh orang tepercaya, karena merupakan orang nyata yang terverifikasi, dan karena membantu moderasi.",
+      "scale": "Lencana menampilkan persentase dari 1% hingga 100% yang diperoleh lewat Ethos Oxy. Semakin tinggi, semakin biru lencananya.",
+      "notForSale": "Tidak ada yang bisa membeli lencana ini atau diberi lencana ini. Lencana ini tidak dijual dan staf tidak dapat memberikannya. Lencana hanya mencerminkan Ethos yang diperoleh.",
+      "noBadge": "Tanpa lencana berarti belum ada Ethos. Itu bukan tanda reputasi buruk.",
+      "yourScore": "Untuk melihat persentasemu sendiri, lihat lencana di samping namamu di profil, atau buka Kepercayaan di Tentang. Persentasenya naik seiring Ethos Oxy yang kamu peroleh.",
+      "earnTitle": "Yang menambah Ethos",
+      "done": "Mengerti"
     }
-  },
-  "chat": {
-    "title": "Obrolan",
-    "signIn": "Masuk untuk menggunakan Chat",
-    "signInDesc": "Chat Anda dengan orang-orang di Mention dan Allo, terenkripsi end-to-end."
-  },
-  "faircoin": {
-    "marketCap": "Kapitalisasi pasar {{amount}}",
-    "marketCapLabel": "Kapitalisasi pasar",
-    "supply": "Pasokan beredar",
-    "liquidity": "Likuiditas",
-    "volume24h": "Volume 24 jam",
-    "source": "Data dari penjelajah FairCoin",
-    "getFair": "Dapatkan FAIR",
-    "chartLabel": "Grafik harga FairCoin",
-    "range": {
-      "day": "1H",
-      "week": "1M",
-      "month": "1B",
-      "year": "1T",
-      "all": "SEMUA"
-    }
-  },
-  "chartCards": {
-    "changePeriod": "Ubah periode"
-  },
-  "tv": {
-    "signIn": {
-      "title": "Masuk ke Mention"
-    },
-    "signOut": {
-      "title": "Keluar dari Mention di TV ini?"
-    },
-    "author": "Kanal",
-    "channelLatest": "Terbaru",
-    "channelPopular": "Populer",
-    "channelVideos": "Video",
-    "feedEmpty": "Belum ada apa-apa di sini",
-    "following": "Mengikuti",
-    "saved": "Tersimpan",
-    "fromFollowing": "Dari orang yang Anda ikuti",
-    "storyChannel": "Kanal {name}",
-    "folders": "Folder",
-    "private": "Privat",
-    "savedVideos": "Video dan klip",
-    "settings": {
-      "account": "Akun",
-      "playback": "Pemutaran",
-      "signOutBody": "Akunmu tetap seperti semula; kamu bisa masuk lagi kapan saja.",
-      "screensaver": "Penghemat layar",
-      "screensaverBody": "Setelah beberapa menit tanpa ada yang memakai remote, Mention menampilkan foto dari orang yang kamu ikuti dan dari seluruh Mention."
-    },
-    "exploreMore": "Jelajahi lainnya",
-    "openChannel": "Buka saluran",
-    "share": {
-      "scan": "Pindai dengan ponsel untuk membuka video ini"
-    },
-    "watchClips": "Tonton klip",
-    "goToChannel": "Buka kanal",
-    "followers_one": "{{count}} pengikut",
-    "followers_other": "{{count}} pengikut"
-  },
-  "tvKeyboard": {
-    "clear": "Hapus",
-    "letters": "Huruf",
-    "digits": "Angka dan simbol",
-    "accents": "Huruf beraksen",
-    "space": "Spasi"
   },
   "getTheApp": {
-    "scan": "Pindai untuk mendapatkan aplikasinya",
+    "scan": "Pindai dan unduh aplikasi",
     "title": "Dapatkan aplikasinya"
   },
-  "time": {
-    "ago": {
-      "now": "sekarang",
-      "seconds": "{{count}} dtk",
-      "minutes": "{{count}} mnt",
-      "hours": "{{count}} j",
-      "days": "{{count}} h",
-      "months_one": "{{count}} bln",
-      "months_other": "{{count}} bln"
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "Saat ini kamu tidak bisa memposting",
+        "links": "Tautan dikunci untuk sementara",
+        "dmStrangers": "Percakapan baru dikunci untuk sementara",
+        "createCommunity": "Membuat komunitas dikunci untuk sementara"
+      },
+      "reason": {
+        "posting": "Ethos Oxy kamu di bawah nol, jadi memposting ditutup untuk sementara.",
+        "links": "Menambahkan tautan ke postingan membutuhkan minimal {minimum} di Ethos Oxy, dan skormu lebih rendah. Postingan tanpa tautan tetap bisa dibuat.",
+        "linksNoMinimum": "Menambahkan tautan ke postingan membutuhkan skor minimum di Ethos Oxy, dan skormu lebih rendah. Postingan tanpa tautan tetap bisa dibuat.",
+        "dmStrangers": "Memulai percakapan dengan orang yang tidak kamu kenal membutuhkan minimal {minimum} di Ethos Oxy, dan skormu lebih rendah, jadi mereka tidak diberi tahu tentang pesanmu. Orang yang mengikutimu atau yang kamu ikuti tidak terpengaruh.",
+        "dmStrangersNoMinimum": "Memulai percakapan dengan orang yang tidak kamu kenal membutuhkan skor minimum di Ethos Oxy, dan skormu lebih rendah, jadi mereka tidak diberi tahu tentang pesanmu. Orang yang mengikutimu atau yang kamu ikuti tidak terpengaruh.",
+        "createCommunity": "Membuat komunitas membutuhkan minimal {minimum} di Ethos Oxy, dan skormu lebih rendah.",
+        "createCommunityNoMinimum": "Membuat komunitas membutuhkan skor minimum di Ethos Oxy, dan skormu lebih rendah."
+      },
+      "pending": "Batas minimum akan naik menjadi {minimum} pada {date}.",
+      "appealHint": "Jika menurutmu ini keliru, kamu bisa mengajukan banding.",
+      "appeal": "Ajukan banding"
     }
   }
 }

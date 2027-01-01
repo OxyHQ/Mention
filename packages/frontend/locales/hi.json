@@ -1,210 +1,177 @@
 {
-  "emptyStates": {
-    "tryAgain": "अपना कनेक्शन जाँचें और फिर कोशिश करें।",
-    "feedProfiles": {
-      "title": "इस फ़ीड में कोई प्रोफ़ाइल नहीं है",
-      "body": "फ़ीड बनाने वाला जब प्रोफ़ाइल जोड़ेगा, तो वे यहाँ दिखेंगी।"
-    },
-    "feedTopics": {
-      "title": "इस फ़ीड में कोई विषय नहीं है",
-      "body": "फ़ीड बनाने वाला जो विषय जोड़ेगा, वे यहाँ दिखेंगे।"
-    },
-    "feedReviews": {
-      "title": "अभी तक कोई समीक्षा नहीं है",
-      "body": "क्या आपने यह फ़ीड इस्तेमाल की है? बताएँ कि आपको क्या उपयोगी लगा।",
-      "failed": "समीक्षाएँ लोड नहीं हो सकीं",
-      "write": "समीक्षा लिखें"
-    },
-    "trending": {
-      "title": "इस अवधि में कोई विषय ट्रेंड नहीं कर रहा",
-      "body": "कोई दूसरी अवधि चुनें या बाद में फिर देखें।",
-      "failed": "ट्रेंडिंग विषय लोड नहीं हो सके"
-    },
-    "gifSearch": "कोई दूसरा शब्द, प्रतिक्रिया या वाक्यांश आज़माएँ।",
-    "podcastSearch": "शो का नाम, होस्ट का नाम या कोई छोटा कीवर्ड आज़माएँ।",
-    "notesToRate": "समुदाय की समीक्षा के लिए और नोट उपलब्ध होने पर यहाँ फिर देखें।",
-    "notesRated": "आप जिन नोट की रेटिंग करेंगे, वे यहाँ दिखेंगे।",
-    "notesWritten": "आप किसी पोस्ट से जो नोट भेजेंगे, वे यहाँ दिखेंगे।",
-    "accountsSearch": "कोई दूसरा नाम या सटीक यूज़रनेम आज़माएँ।",
-    "noBlocked": "जिन खातों को आप ब्लॉक करेंगे, वे यहाँ दिखेंगे। आप इसी सूची से उन्हें अनब्लॉक कर सकते हैं।",
-    "noMuted": "जिन खातों को आप म्यूट करेंगे, वे यहाँ दिखेंगे। आप इसी सूची से उन्हें अनम्यूट कर सकते हैं।",
-    "shopSearch": "दुकान की सभी चीज़ें देखने के लिए कम शब्दों में खोजें या फ़िल्टर हटाएँ।",
-    "shopProducts": "दुकान जब उत्पाद जोड़ेगी, तो वे यहाँ दिखेंगे।",
-    "shopCollections": "दुकान जब संग्रह प्रकाशित करेगी, तो वे यहाँ दिखेंगे।",
-    "shopShelf": "विक्रेता जब उत्पाद जोड़ेगा, तो वे इस संग्रह में दिखेंगे।",
-    "noReports": "समीक्षा के लिए सामग्री की नई रिपोर्ट यहाँ दिखेंगी।"
-  },
   "plus": {
     "checkout": {
-      "soundOn": "पूर्वावलोकन की आवाज़ें चालू",
-      "soundOff": "पूर्वावलोकन की आवाज़ें बंद",
-      "payMerchant": "{{merchant}} को भुगतान करें",
-      "quantity": "मात्रा {{count}}",
-      "tax": "कर",
-      "included": "शामिल",
-      "recurring": "आवर्ती भुगतान",
-      "starts": "पहला भुगतान",
-      "month": "महीना",
-      "year": "साल",
-      "payAmount": "{{amount}} का भुगतान करें",
-      "continue": "जारी रखें",
-      "previewNotice": "स्थानीय पूर्वावलोकन · कोई वास्तविक भुगतान या एक्सेस बदलाव नहीं",
-      "addContact": "ईमेल पता जोड़ें",
-      "addShipping": "शिपिंग पता जोड़ें",
-      "chooseDelivery": "डिलीवरी चुनें",
-      "addPayment": "भुगतान का तरीका जोड़ें",
+      "soundOn": "Preview sounds on",
+      "soundOff": "Preview sounds off",
+      "payMerchant": "Pay {{merchant}}",
+      "dueToday": "Total due today",
+      "quantity": "Qty {{count}}",
+      "tax": "Tax",
+      "included": "Included",
+      "recurring": "Recurring payment",
+      "starts": "First payment",
+      "month": "month",
+      "year": "year",
+      "payAmount": "Pay {{amount}}",
+      "continue": "Continue",
+      "previewNotice": "Local preview · No real payment or access change",
+      "addContact": "Add email address",
+      "addShipping": "Add shipping address",
+      "chooseDelivery": "Choose delivery",
+      "addPayment": "Add payment method",
       "section": {
-        "contact": "संपर्क",
-        "shipping": "यहाँ भेजें",
-        "delivery": "डिलीवरी",
-        "payment": "भुगतान"
+        "contact": "Contact",
+        "shipping": "Ship to",
+        "delivery": "Delivery",
+        "payment": "Payment"
       },
       "step": {
-        "contact": "संपर्क",
-        "shipping": "शिपिंग पता",
-        "delivery": "डिलीवरी",
-        "payment": "भुगतान का तरीका",
-        "card": "कार्ड जोड़ें",
+        "contact": "Contact",
+        "shipping": "Shipping address",
+        "delivery": "Delivery",
+        "payment": "Payment method",
+        "card": "Add a card",
         "processing": "Peable",
         "success": "Peable",
         "failure": "Peable"
       },
-      "contactHint": "अपनी रसीद और भुगतान अपडेट के लिए ईमेल दर्ज करें।",
-      "email": "ईमेल पता",
-      "save": "सहेजें और वापस जाएँ",
-      "shippingHint": "इस स्थानीय चेकआउट को आज़माने के लिए नमूना पता इस्तेमाल करें।",
+      "contactHint": "Enter the email for your receipt and payment updates.",
+      "email": "Email address",
+      "save": "Save and return",
+      "shippingHint": "Use a sample address to explore this local checkout.",
       "field": {
-        "name": "पूरा नाम",
-        "address": "सड़क का पता",
-        "city": "शहर",
-        "postalCode": "पोस्टल कोड",
-        "country": "देश"
+        "name": "Full name",
+        "address": "Street address",
+        "city": "City",
+        "postalCode": "Postal code",
+        "country": "Country"
       },
-      "deliveryHint": "इस नमूना ऑर्डर के लिए डिलीवरी विकल्प।",
+      "deliveryHint": "Delivery options for this sample order.",
       "delivery": {
-        "standard": "सामान्य डिलीवरी",
-        "express": "एक्सप्रेस डिलीवरी",
-        "standardHint": "3–5 कार्य दिवस · मुफ़्त",
-        "expressHint": "1–2 कार्य दिवस · मुफ़्त"
+        "standard": "Standard delivery",
+        "express": "Express delivery",
+        "standardHint": "3–5 business days · Free",
+        "expressHint": "1–2 business days · Free"
       },
-      "paymentHint": "सहेजा हुआ कार्ड चुनें या दूसरा कार्ड जोड़ें।",
-      "savedCard": "सहेजा हुआ कार्ड",
-      "addCard": "दूसरा कार्ड जोड़ें",
+      "paymentHint": "Choose a saved card or add another card.",
+      "savedCard": "Saved card",
+      "addCard": "Add another card",
       "acceptedCards": "Visa · Mastercard",
-      "secureFields": "कार्ड का विवरण",
-      "cardPlaceholder": "इस भुगतान के लिए कोई कार्ड चुनें।",
-      "cardNumber": "कार्ड नंबर",
-      "testCardOnly": "डेबिट या क्रेडिट कार्ड",
-      "saveCard": "अगली बार के लिए कार्ड सहेजें",
-      "saveCardHint": "वैकल्पिक",
-      "useCard": "यह कार्ड इस्तेमाल करें",
+      "secureFields": "Card details",
+      "cardPlaceholder": "Choose a card for this payment.",
+      "cardNumber": "Card number",
+      "testCardOnly": "Debit or credit card",
+      "saveCard": "Save card for next time",
+      "saveCardHint": "Optional",
+      "useCard": "Use this card",
       "result": {
-        "processing": "आपके भुगतान की पुष्टि हो रही है",
-        "processingHint": "इसमें आमतौर पर थोड़ा समय लगता है।",
-        "success": "भुगतान पूरा हुआ",
-        "successHint": "आपके भुगतान की पुष्टि हो गई है।",
-        "failure": "भुगतान पूरा नहीं हुआ",
-        "failureHint": "कोई दूसरा भुगतान तरीका चुनें या फिर कोशिश करें।"
+        "processing": "Confirming your payment",
+        "processingHint": "This usually takes a moment.",
+        "success": "Payment complete",
+        "successHint": "Your payment is confirmed.",
+        "failure": "Payment not completed",
+        "failureHint": "Choose another payment method or try again."
       },
-      "done": "हो गया",
-      "tryAgain": "भुगतान की समीक्षा करें",
+      "done": "Done",
+      "tryAgain": "Review payment",
       "demoMerchant": "Mention",
-      "demoItem": "Mention स्टिकर पैक",
-      "demoItemDetail": "मैट · 12 स्टिकर",
+      "demoItem": "Mention sticker pack",
+      "demoItemDetail": "Matte · 12 stickers",
       "demoTrialMerchant": "Studio",
       "demoTrialItem": "Studio Plus",
-      "trialDetail": "7 दिन का मुफ़्त ट्रायल",
+      "trialDetail": "7-day free trial",
       "scenario": {
-        "subscription": "सदस्यता",
-        "physical": "भौतिक ऑर्डर",
-        "trial": "ट्रायल डेमो"
+        "subscription": "Subscription",
+        "physical": "Physical order",
+        "trial": "Trial demo"
       },
-      "confirmSubscription": "सदस्यता की पुष्टि करें",
-      "demoRenewal": "ट्रायल के बाद आपकी सदस्यता हर महीने रिन्यू होती है।",
-      "demoCancellation": "पहला भुगतान टालने के लिए ट्रायल खत्म होने से पहले रद्द करें।",
-      "subtotal": "उप-योग",
+      "confirmSubscription": "Confirm subscription",
+      "demoRenewal": "Your subscription renews monthly after the trial.",
+      "demoCancellation": "Cancel before the trial ends to avoid the first payment.",
+      "subtotal": "Subtotal",
       "customerMode": {
-        "automatic": "मौजूदा सत्र",
-        "guest": "अतिथि",
-        "account-preview": "खाता पूर्वावलोकन"
+        "automatic": "Current session",
+        "guest": "Guest",
+        "account-preview": "Account preview"
       },
       "customer": {
-        "guest": "अतिथि के रूप में जारी रखें। आपका ईमेल रसीद और भुगतान अपडेट के लिए है।",
-        "account": "आप अपने खाते से भुगतान कर रहे हैं।",
-        "demo": "खाता पूर्वावलोकन · उदाहरण के लिंक किए गए कार्ड; कोई वास्तविक खाता या कार्ड जुड़ा नहीं है।",
-        "demoName": "डेमो खाता",
-        "accountLabel": "Oxy खाता"
+        "guest": "Continue as a guest. Your email is for the receipt and payment updates.",
+        "account": "You are paying with your account.",
+        "demo": "Account preview · Example linked cards, no real account or cards connected.",
+        "demoName": "Demo account",
+        "accountLabel": "Oxy account"
       },
       "rail": {
-        "bank": "बैंक खाता",
-        "other": "अन्य भुगतान तरीका",
-        "faircoin": "Peable बैलेंस या कोई अन्य वॉलेट",
-        "demoBank": "चेकिंग खाता ···· 6789",
-        "providerPreview": "अपने बैंक खाते से सुरक्षित रूप से भुगतान करें।",
-        "useExample": "उदाहरण तरीका इस्तेमाल करें",
-        "demoQuote": "हर भुगतान के लिए आपकी मंज़ूरी ज़रूरी है।",
-        "demoBalance": "उदाहरण बैलेंस: 25 FAIR · कोई वास्तविक वॉलेट जुड़ा नहीं है",
+        "bank": "Bank account",
+        "other": "Other payment method",
+        "faircoin": "Peable balance or another wallet",
+        "demoBank": "Checking account ···· 6789",
+        "providerPreview": "Pay securely from your bank account.",
+        "useExample": "Use example method",
+        "demoQuote": "Each payment requires your approval.",
+        "demoBalance": "Example balance: 25 FAIR · No real wallet connected",
         "nonpayable": "•••• •••• 9A41",
-        "wallet": "Peable बैलेंस",
+        "wallet": "Peable balance",
         "external": "FAIRWallet",
         "topupPreview": "•••• •••• 7C2D",
-        "simulateArrival": "आने वाली राशि का अनुकरण करें · केवल स्थानीय",
-        "arrivalSimulated": "उदाहरण बैलेंस अपडेट हुआ",
-        "balanceUnavailable": "बैलेंस उपलब्ध नहीं है",
-        "payFaircoin": "FairCoin से भुगतान करें",
-        "addFunds": "राशि जोड़ें"
+        "simulateArrival": "Simulate incoming funds · Local only",
+        "arrivalSimulated": "Example balance updated",
+        "balanceUnavailable": "Balance unavailable",
+        "payFaircoin": "Pay with FairCoin",
+        "addFunds": "Add funds"
       },
       "installments": {
-        "title": "किस्तों में भुगतान करें",
-        "today": "आज",
-        "two": "2 हफ़्तों में",
-        "four": "4 हफ़्तों में",
-        "six": "6 हफ़्तों में",
-        "preview": "जारी रखने से पहले भुगतान की समय-सारणी और शर्तें देखें।",
-        "summary": "4 × $7.00 · कुल $28.00 · शुल्क $0.00"
+        "title": "Pay in installments",
+        "today": "Today",
+        "two": "In 2 weeks",
+        "four": "In 4 weeks",
+        "six": "In 6 weeks",
+        "preview": "Review the payment schedule and terms before continuing.",
+        "summary": "4 × $7.00 · Total $28.00 · Fees $0.00"
       },
-      "localPreview": "स्थानीय पूर्वावलोकन",
-      "incomingOn": "आने वाली राशि: चालू",
-      "incomingOff": "आने वाली राशि: बंद",
+      "localPreview": "Local preview",
+      "incomingOn": "Incoming funds: on",
+      "incomingOff": "Incoming funds: off",
       "installmentPlan": {
-        "noInterest": "कोई ब्याज या शुल्क नहीं"
+        "noInterest": "No interest or fees"
       },
       "card": {
-        "expiry": "समाप्ति तिथि",
-        "securityCode": "सुरक्षा कोड",
-        "country": "बिलिंग देश",
-        "postcode": "पोस्टल कोड",
-        "countryUS": "संयुक्त राज्य अमेरिका",
-        "countryCA": "कनाडा",
-        "countryES": "स्पेन",
-        "generic": "कार्ड",
+        "expiry": "Expiry date",
+        "securityCode": "Security code",
+        "country": "Billing country",
+        "postcode": "Postal code",
+        "countryUS": "United States",
+        "countryCA": "Canada",
+        "countryES": "Spain",
+        "generic": "Card",
+        "hint": "आप अपना कार्ड Peable के सुरक्षित भुगतान पेज पर डालेंगे।",
         "open": "कार्ड भुगतान पर जाएँ"
       },
-      "taxPending": "चेकआउट पर गणना की जाएगी",
+      "taxPending": "Calculated at checkout",
       "transfer": {
-        "detected": "ट्रांसफ़र मिला",
-        "confirming": "भुगतान की पुष्टि हो रही है"
+        "detected": "Transfer detected",
+        "confirming": "Confirming payment"
       },
       "providerTest": {
-        "badge": "Peable · टेस्ट मोड",
+        "badge": "Peable · test mode",
         "title": "Peable",
-        "oneTime": "एकमुश्त टेस्ट भुगतान",
-        "noAccess": "इससे सदस्यता सक्रिय नहीं होती",
-        "loading": "सुरक्षित भुगतान तैयार हो रहा है…",
-        "invalid": "यह भुगतान उपलब्ध नहीं है।",
-        "connection": "भुगतान विवरण लोड नहीं हो सका। फिर कोशिश करें।",
-        "declined": "भुगतान अस्वीकृत हुआ। कोई दूसरा कार्ड आज़माएँ।",
-        "confirming": "पुष्टि हो रही है…",
-        "pay": "{{amount}} का भुगतान करें · टेस्ट",
-        "paymentDetails": "भुगतान विवरण",
-        "mode": "टेस्ट मोड",
-        "visualPreview": "UI पूर्वावलोकन",
-        "entryDescription": "Peable के साथ $5.99 USD का एकमुश्त टेस्ट भुगतान। इससे Mention Plus या कोई सदस्यता सक्रिय नहीं होती।",
-        "bootstrapFailed": "भुगतान शुरू नहीं हो सका। फिर कोशिश करें।",
-        "bankUnavailable": "इस सदस्यता के लिए बैंक भुगतान अभी उपलब्ध नहीं हैं।",
-        "installmentsUnavailable": "इस सदस्यता में किस्तों में भुगतान की सुविधा नहीं है।",
-        "faircoinUnavailable": "व्यापारी ने इस भुगतान के लिए अभी FairCoin चालू नहीं किया है।",
-        "methodUnavailable": "इस भुगतान के लिए उपलब्ध नहीं है।"
+        "oneTime": "One-time test payment",
+        "noAccess": "Does not activate a subscription",
+        "loading": "Preparing secure payment…",
+        "invalid": "This payment is unavailable.",
+        "connection": "Could not load payment details. Try again.",
+        "declined": "Payment declined. Try another card.",
+        "confirming": "Confirming…",
+        "pay": "Pay {{amount}} · test",
+        "paymentDetails": "Payment details",
+        "mode": "Test mode",
+        "visualPreview": "UI preview",
+        "entryDescription": "One-time $5.99 USD test payment with Peable. This does not activate Mention Plus or a subscription.",
+        "bootstrapFailed": "Could not start payment. Try again.",
+        "bankUnavailable": "Bank payments are not available for this subscription yet.",
+        "installmentsUnavailable": "This subscription does not offer installment payments.",
+        "faircoinUnavailable": "The merchant has not enabled FairCoin for this payment yet.",
+        "methodUnavailable": "Not available for this payment."
       },
       "choosePayment": "चुनें कि भुगतान कैसे करना है।",
       "faircoin": {
@@ -236,86 +203,109 @@
     },
     "payment": {
       "displayEstimate": "{{estimate}} · शुल्क USD में लिया जाएगा।",
-      "description": "Mention Plus की सदस्यता लें। भुगतान पर जाने से पहले कीमत देख लें।",
-      "loading": "सदस्यता लोड हो रही है…",
-      "blocked": "भुगतान विंडो ब्लॉक हो गई या बंद कर दी गई। वही चेकआउट फिर से खोलने के लिए दोबारा जारी रखें।",
-      "oneIncluded": "Mention Plus, Oxy One में भी शामिल है।",
+      "cadenceLabel": "बिलिंग अवधि",
+      "cadenceMonth": "मासिक",
+      "cadenceYear": "वार्षिक · 20% बचाएं",
+      "title": "Pay with Peable",
+      "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
+      "monthlyPrice": "{{price}} / month, tax included",
+      "loading": "Loading subscription…",
+      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
+      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
+      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
+      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
+      "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
+      "signIn": "Sign in to continue",
+      "continue": "Continue to payment",
+      "checkStatus": "Check payment status",
+      "pricingUnavailable": "Pricing unavailable",
+      "oneIncluded": "Mention Plus is also included with Oxy One.",
+      "included": "You already have Mention Plus.",
+      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
+      "yearlyPrice": "{{price}} / year, tax included",
       "priceSuffix": {
-        "month": "/ महीना",
-        "year": "/ साल"
+        "month": "/ month",
+        "year": "/ year"
       },
-      "comingSoon": "जल्द आ रहा है",
-      "previewLabel": "UI पूर्वावलोकन · कोई वास्तविक शुल्क नहीं",
-      "previewPay": "भुगतान का अनुकरण करें",
+      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "comingSoon": "Coming soon",
+      "previewLabel": "UI preview · no real charges",
+      "previewPay": "Simulate payment",
       "preview": {
-        "review": "समीक्षा",
-        "loading": "धीमी पुष्टि",
-        "success": "सफल",
-        "failure": "विफल"
+        "review": "Review",
+        "loading": "Slow confirmation",
+        "success": "Success",
+        "failure": "Failure"
       },
       "previewState": {
-        "pending": "पूर्वावलोकन: भुगतान प्रोसेस हो रहा है…",
-        "fulfilled": "पूर्वावलोकन: भुगतान पूरा हुआ। कोई शुल्क नहीं लगा और एक्सेस में कोई बदलाव नहीं हुआ।",
-        "failed": "पूर्वावलोकन: भुगतान विफल रहा। कोई दूसरी पूर्वावलोकन स्थिति आज़माएँ।"
+        "pending": "Preview: processing payment…",
+        "fulfilled": "Preview: payment complete. No charge or access change was made.",
+        "failed": "Preview: payment failed. Try another preview state."
       },
+      "cadenceYearShort": "Annual",
+      "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "भुगतान खोलें"
     },
+    "planFree": "मुफ़्त",
+    "selectorLabel": "प्लान चुनें",
+    "freeSubtitle": "बातचीत में शामिल होने के लिए आपको जो कुछ चाहिए।",
     "freeBenefitSocial": "पूरे फ़ेडिवर्स में पोस्ट करें, फ़ॉलो करें और बात करें",
-    "plusSubtitle": "Plus की सदस्यता अलग से लें, या Oxy One के साथ इसका एक्सेस पाएँ।",
+    "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
+    "exploreOxyOne": "Oxy One देखें",
+    "subscribe": "Subscribe",
     "merchantInstallments": {
-      "open": "व्यापारी की किस्त सेटिंग",
-      "title": "किस्त सेटिंग",
-      "enabled": "किस्तों में भुगतान चालू करें",
-      "providerBoundary": "आपकी पसंद आपके प्रदाता द्वारा दी जाने वाली भुगतान योजनाओं को सीमित करती है। प्रदाता की उपलब्धता और ग्राहक की मंज़ूरी फिर भी लागू होती है।",
-      "families": "भुगतान योजनाएँ",
-      "pay_in_4": "4 किस्तों में भुगतान",
-      "pay_in_3": "3 किस्तों में भुगतान",
-      "pay_later": "बाद में भुगतान",
-      "financing": "मासिक फ़ाइनेंसिंग",
-      "providerUnavailable": "जुड़े हुए प्रदाता से उपलब्ध नहीं",
-      "limits": "ऑर्डर सीमाएँ · USD",
-      "minimum": "न्यूनतम ऑर्डर राशि (USD)",
-      "maximum": "अधिकतम ऑर्डर राशि (USD)",
-      "invalidLimits": "मान्य राशियाँ दर्ज करें; अधिकतम राशि कम से कम न्यूनतम राशि के बराबर होनी चाहिए।",
-      "countries": "ग्राहकों के देश",
-      "US": "संयुक्त राज्य अमेरिका",
-      "CA": "कनाडा",
-      "currencies": "मुद्राएँ",
-      "purchaseKinds": "पात्र ऑर्डर",
-      "one_time": "एकमुश्त खरीदारी",
-      "subscription": "सदस्यताएँ",
-      "capabilityPerPlan": "आवर्ती भुगतान केवल तभी उपलब्ध हैं जब संबंधित प्रदाता योजना उन्हें समर्थन दे।",
-      "message": "चेकआउट संदेश (वैकल्पिक)",
-      "terms": "व्यापारी की अतिरिक्त शर्तें (वैकल्पिक)",
-      "termsBoundary": "व्यापारी की शर्तें प्रदाता के प्रकटीकरण की जगह नहीं लेतीं, फ़ाइनेंसिंग दरें नहीं बदलतीं और मंज़ूरी की गारंटी नहीं देतीं।",
-      "save": "किस्त सेटिंग सहेजें",
+      "open": "Merchant installment settings",
+      "title": "Installment settings",
+      "enabled": "Enable installment payments",
+      "providerBoundary": "Your preferences narrow the payment plans offered by your provider. Provider availability and customer approval still apply.",
+      "families": "Payment plans",
+      "pay_in_4": "Pay in 4",
+      "pay_in_3": "Pay in 3",
+      "pay_later": "Pay later",
+      "financing": "Monthly financing",
+      "providerUnavailable": "Not available from the connected provider",
+      "limits": "Order limits · USD",
+      "minimum": "Minimum order amount (USD)",
+      "maximum": "Maximum order amount (USD)",
+      "invalidLimits": "Enter valid amounts, with the maximum at least equal to the minimum.",
+      "countries": "Customer countries",
+      "US": "United States",
+      "CA": "Canada",
+      "currencies": "Currencies",
+      "purchaseKinds": "Eligible orders",
+      "one_time": "One-time purchases",
+      "subscription": "Subscriptions",
+      "capabilityPerPlan": "Recurring payments are available only when supported by the specific provider plan.",
+      "message": "Checkout message (optional)",
+      "terms": "Additional merchant terms (optional)",
+      "termsBoundary": "Merchant terms do not replace provider disclosures, change financing rates or guarantee approval.",
+      "save": "Save installment settings",
       "offer": {
-        "pay_in_4": "4 किस्तों में भुगतान की सुविधा दें",
-        "pay_in_3": "3 किस्तों में भुगतान की सुविधा दें",
-        "pay_later": "बाद में भुगतान की सुविधा दें",
-        "financing": "मासिक फ़ाइनेंसिंग की सुविधा दें"
+        "pay_in_4": "Offer Pay in 4",
+        "pay_in_3": "Offer Pay in 3",
+        "pay_later": "Offer Pay later",
+        "financing": "Offer monthly financing"
       },
       "allow": {
-        "US": "संयुक्त राज्य अमेरिका के ग्राहकों को अनुमति दें",
-        "CA": "कनाडा के ग्राहकों को अनुमति दें",
-        "USD": "USD में किस्त भुगतान की अनुमति दें",
-        "EUR": "EUR में किस्त भुगतान की अनुमति दें",
-        "one_time": "एकमुश्त खरीदारी की अनुमति दें",
-        "subscription": "सदस्यताओं की अनुमति दें"
+        "US": "Allow customers in the United States",
+        "CA": "Allow customers in Canada",
+        "USD": "Allow USD installment payments",
+        "EUR": "Allow EUR installment payments",
+        "one_time": "Allow one-time purchases",
+        "subscription": "Allow subscriptions"
       },
       "decision": {
-        "available": "योजनाएँ उपलब्ध हैं",
-        "pending": "समीक्षा लंबित",
-        "rejected": "मंज़ूर नहीं हुआ",
-        "unavailable": "प्रदाता उपलब्ध नहीं है",
-        "title": "किस्त का निर्णय"
+        "available": "Plans available",
+        "pending": "Review pending",
+        "rejected": "Not approved",
+        "unavailable": "Provider unavailable",
+        "title": "Installment decision"
       }
     },
-    "viewPlan": "Mention Plus देखें",
-    "benefitSchedule": "पोस्ट शेड्यूल करें",
-    "benefitEdit": "24 घंटे के भीतर पोस्ट संपादित करें",
-    "benefitVideo": "20 मिनट और 1080p तक के वीडियो अपलोड करें",
-    "benefitInsights": "पोस्ट और दर्शकों के उन्नत आँकड़े"
+    "benefitMono": "Monochrome theme",
+    "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
     "hashtagSuggestions": "हैशटैग सुझाव",
@@ -361,7 +351,6 @@
     "draftPreviewEdit": "लिखना जारी रखें",
     "draftPreviewThread": "इस थ्रेड में {{count}} और पोस्ट में से पहली",
     "schedule": {
-      "requiresPlus": "पोस्ट शेड्यूल करने के लिए Mention Plus चाहिए।",
       "a11y": "इस पोस्ट को शेड्यूल करें",
       "now": "अभी",
       "chipA11y": "{{time}} के लिए शेड्यूल किया गया। बदलने के लिए टैप करें।",
@@ -403,19 +392,6 @@
       "a11y": "सारी सामग्री साफ़ करें"
     },
     "languages": {
-      "changeMain": "मुख्य भाषा बदलें",
-      "addVersion": "एक संस्करण जोड़ें",
-      "addVersionHint": "एक और संस्करण लिखें। मूल संस्करण {{language}} में ही रहेगा।",
-      "editing": "संपादन के लिए कोई संस्करण चुनें",
-      "alternative": "अतिरिक्त संस्करण",
-      "versionChip": "संस्करण · {{language}}",
-      "manage": "{{language}} के संस्करण को प्रबंधित करें",
-      "manageHint": "भाषा बदलें या यह संस्करण हटाएँ।",
-      "keepText": "मूल टेक्स्ट रखें",
-      "swapTitle": "{{language}} को मुख्य भाषा बनाएँ?",
-      "swapHint": "यह संस्करण मूल संस्करण बन जाएगा। आपने {{language}} में जो लिखा है, वह अलग संस्करण के रूप में सुरक्षित रहेगा।",
-      "removeTitle": "{{language}} का संस्करण हटाएँ?",
-      "removeHint": "सिर्फ़ इस संस्करण का टेक्स्ट और इससे जुड़ी फ़ाइलें हटेंगी।",
       "add": "कोई भाषा जोड़ें",
       "makeMain": "मुख्य भाषा बनाएँ",
       "missingText": "पोस्ट {{language}} में लिखें, या वह भाषा हटा दें।",
@@ -480,7 +456,6 @@
     "draftWithThread_other": "थ्रेड ({{count}} पोस्ट)",
     "emptyDraft": "ख़ाली ड्राफ़्ट",
     "replyPlaceholder": "अपना जवाब पोस्ट करें",
-    "replyTo": "@{{author}} को जवाब दें",
     "commentPlaceholder": "टिप्पणी जोड़ें...",
     "podcast": {
       "title": "कोई पॉडकास्ट जोड़ें",
@@ -608,10 +583,10 @@
       "editingNotice": "आप एक प्रकाशित पोस्ट संपादित कर रहे हैं। कोई समय-सीमा नहीं है, और आपका बदलाव इस पोस्ट के सार्वजनिक सुधार इतिहास में दर्ज होगा।"
     },
     "job": {
-      "add": "नौकरी जोड़ें",
-      "title": "नौकरी जोड़ें",
-      "loadError": "आपकी नौकरियां लोड नहीं हो सकीं",
-      "empty": "{{employer}} के पास अभी कोई नौकरी नहीं है। पहले अपने जॉब्स डैशबोर्ड से एक बनाएं।"
+      "add": "Attach a job",
+      "title": "Attach a job",
+      "loadError": "Could not load your jobs",
+      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
     },
     "errors": {
       "publishFailedDetail": "आपकी पोस्ट प्रकाशित नहीं हो सकी। {{detail}}",
@@ -632,7 +607,6 @@
       "title": "पोस्ट संपादित करें",
       "loading": "पोस्ट लोड हो रही है...",
       "loadFailed": "पोस्ट लोड करने में विफल",
-      "plusEditingNotice": "आप पोस्ट संपादित कर रहे हैं। पोस्ट बनाने के 24 घंटे के भीतर बदलाव सहेजें।",
       "loadForEditFailed": "संपादन के लिए पोस्ट लोड करने में विफल",
       "notFound": "पोस्ट नहीं मिली"
     },
@@ -648,8 +622,7 @@
       "addMoreOptions": "2 और विकल्प तक जोड़ सकते हैं",
       "create": "पोल बनाएँ",
       "minOptions": "कम से कम 2 विकल्प ज़रूरी हैं",
-      "question": "पोल का सवाल",
-      "option": "विकल्प {{index}}"
+      "question": "पोल का सवाल"
     },
     "media": {
       "imageAttached": "इमेज अटैच हुई",
@@ -676,10 +649,7 @@
       "nobody": "कोई नहीं",
       "allowQuotes": "कोट पोस्ट की अनुमति दें",
       "anyoneCanInteract": "कोई भी इंटरैक्ट कर सकता है",
-      "limited": "बातचीत सीमित",
-      "followers": "आपके फ़ॉलोअर",
-      "following": "जिन्हें आप फ़ॉलो करते हैं",
-      "mentioned": "जिनका आप उल्लेख करते हैं"
+      "limited": "बातचीत सीमित"
     },
     "audience": {
       "title": "यह पोस्ट कौन देख सकता है",
@@ -690,68 +660,12 @@
     "compactLimitHint": "संक्षिप्त जवाबों में अधिकतम {{max}} अक्षर हो सकते हैं। अधिक लिखने के लिए पूरा संपादक खोलें।",
     "characterCountLabel": "अक्षर",
     "characterCountValue": "{{max}} में से {{count}} अक्षर",
-    "expand": "पूरा कंपोज़र खोलें",
-    "mentionSuggestions": "लोग",
-    "room": {
-      "title": "रूम बनाएं",
-      "type": "रूम का प्रकार",
-      "talk": "बातचीत",
-      "talkDesc": "खुली बातचीत",
-      "stage": "मंच",
-      "stageDesc": "पैनल चर्चा",
-      "broadcast": "प्रसारण",
-      "broadcastDesc": "एक से अनेक",
-      "titleLabel": "शीर्षक *",
-      "titlePlaceholder": "आपका रूम किस बारे में है?",
-      "topic": "विषय",
-      "description": "विवरण",
-      "descriptionPlaceholder": "बताएं कि क्या उम्मीद करें...",
-      "speakers": "कौन बोल सकता है?",
-      "speakersEveryone": "सभी",
-      "speakersFollowing": "जिन्हें आप फ़ॉलो करते हैं",
-      "speakersInvited": "केवल आमंत्रित वक्ता",
-      "record": "स्वतः रिकॉर्ड",
-      "recordHint": "रूम लाइव होने पर ऑडियो रिकॉर्ड करें (अधिकतम 1 घंटा, 6 महीने में समाप्त)",
-      "create": "रूम बनाएं",
-      "creating": "बनाया जा रहा है...",
-      "createFailed": "रूम नहीं बन सका। अपना कनेक्शन और साइन इन जांचें, फिर दोबारा कोशिश करें।"
-    },
-    "sent": "आपकी पोस्ट भेज दी गई",
-    "replySent": "आपका जवाब भेज दिया गया",
-    "pending": {
-      "sending": "पोस्ट हो रहा है…",
-      "failed": "आपकी पोस्ट नहीं भेजी गई।"
-    }
-  },
-  "ethos": {
-    "notice": {
-      "title": {
-        "posting": "अभी आप पोस्ट नहीं कर सकते",
-        "links": "लिंक फ़िलहाल बंद हैं",
-        "dmStrangers": "नई बातचीत फ़िलहाल बंद है",
-        "createCommunity": "कम्युनिटी बनाना फ़िलहाल बंद है"
-      },
-      "reason": {
-        "posting": "आपका Oxy Ethos शून्य से नीचे है, इसलिए फ़िलहाल पोस्ट करना बंद है।",
-        "links": "पोस्ट में लिंक जोड़ने के लिए Oxy Ethos में कम से कम {minimum} चाहिए, और आपका स्कोर उससे कम है। बिना लिंक वाली पोस्ट पहले की तरह काम करती हैं।",
-        "linksNoMinimum": "पोस्ट में लिंक जोड़ने के लिए Oxy Ethos में न्यूनतम स्कोर चाहिए, और आपका स्कोर उससे कम है। बिना लिंक वाली पोस्ट पहले की तरह काम करती हैं।",
-        "dmStrangers": "जिसे आप नहीं जानते उससे बातचीत शुरू करने के लिए Oxy Ethos में कम से कम {minimum} चाहिए, और आपका स्कोर उससे कम है, इसलिए उन्हें आपके संदेश की सूचना नहीं मिली। जो लोग आपको फ़ॉलो करते हैं या जिन्हें आप फ़ॉलो करते हैं, उन पर इसका असर नहीं पड़ता।",
-        "dmStrangersNoMinimum": "जिसे आप नहीं जानते उससे बातचीत शुरू करने के लिए Oxy Ethos में न्यूनतम स्कोर चाहिए, और आपका स्कोर उससे कम है, इसलिए उन्हें आपके संदेश की सूचना नहीं मिली। जो लोग आपको फ़ॉलो करते हैं या जिन्हें आप फ़ॉलो करते हैं, उन पर इसका असर नहीं पड़ता।",
-        "createCommunity": "कम्युनिटी बनाने के लिए Oxy Ethos में कम से कम {minimum} चाहिए, और आपका स्कोर उससे कम है।",
-        "createCommunityNoMinimum": "कम्युनिटी बनाने के लिए Oxy Ethos में न्यूनतम स्कोर चाहिए, और आपका स्कोर उससे कम है।"
-      },
-      "pending": "न्यूनतम स्कोर {date} को बढ़कर {minimum} हो जाएगा।",
-      "appealHint": "अगर आपको लगता है कि यह गलती है, तो आप अपील कर सकते हैं।",
-      "appeal": "अपील करें"
-    }
+    "expand": "पूरा कंपोज़र खोलें"
   },
   "post": {
-    "loadFailed": "पोस्ट लोड नहीं हो सकी",
-    "notFound": "पोस्ट नहीं मिली",
     "restrictedNotice": "मॉडरेशन ने इस पोस्ट को प्रतिबंधित किया है। दूसरे लोग इसे नहीं देख सकते।",
     "threadPosition": "थ्रेड की {{total}} में से {{index}} पोस्ट",
     "viewConversation": "बातचीत देखें",
-    "showThisThread": "यह थ्रेड दिखाएँ",
     "threadContinuation": "थ्रेड का अगला भाग ({{count}})",
     "repostOptions": "रीपोस्ट विकल्प",
     "repost": "रीपोस्ट करें",
@@ -799,14 +713,7 @@
       "loadError": "सूची लोड नहीं हो सकी",
       "loadErrorMessage": "अपना कनेक्शन जाँचें और फिर कोशिश करें।",
       "noReposts": "अभी तक कोई रीपोस्ट नहीं",
-      "noLikes": "अभी तक कोई पसंद नहीं",
-      "originPartial": "यह नेटवर्क पूरी सूची साझा नहीं करता, इसलिए कुछ लोग छूट सकते हैं।",
-      "originUnavailable": "दूसरे नेटवर्क के लोगों को लोड नहीं किया जा सका।",
-      "originTruncated": "केवल कुछ लोग दिखाए गए हैं।",
-      "originNotShared": "सूची उपलब्ध नहीं है",
-      "openFailed": "यह प्रोफ़ाइल नहीं खोली जा सकी",
-      "originNoneShown": "दिखाने के लिए कोई नहीं",
-      "originFiltered": "कुछ लोग आपको नहीं दिखाए जाते।"
+      "noLikes": "अभी तक कोई पसंद नहीं"
     },
     "pinned": "पिन किया गया",
     "replyingTo": "जवाब दे रहे हैं",
@@ -841,32 +748,18 @@
       "retry": "फिर कोशिश करें"
     },
     "job": {
-      "label": "नौकरी"
+      "label": "Job"
     },
     "inCommunity": "!{{handle}} में",
     "sources": "स्रोत",
-    "imageWithoutAlt": "छवि",
-    "openPost": "पोस्ट खोलें",
-    "poll": {
-      "ended": "समाप्त हुआ",
-      "active": "सक्रिय",
-      "votes_one": "{{count}} वोट",
-      "votes_other": "{{count}} वोट"
-    },
-    "share": {
-      "sharedPost": "{{who}} ने एक पोस्ट शेयर की"
-    },
-    "showMoreReplies": "और जवाब दिखाएँ"
+    "imageWithoutAlt": "छवि"
   },
   "navigation": {
     "menu": "नेविगेशन मेन्यू",
-    "close": "नेविगेशन बंद करें",
     "profile": "प्रोफ़ाइल"
   },
   "error": {
     "boundary": {
-      "copyDetails": "त्रुटि का विवरण कॉपी करें",
-      "exhausted": "यह समस्या बनी हुई है। ऐप बंद करके दोबारा खोलें।",
       "title": "ओह! कुछ गड़बड़ हो गई",
       "message": "असुविधा के लिए खेद है। कृपया फिर कोशिश करें।",
       "retry": "फिर कोशिश करें"
@@ -888,15 +781,7 @@
       "post": "ने एक नई पोस्ट की",
       "poke": "ने आपको पोक किया",
       "default": "ने आपकी सामग्री से इंटरैक्ट किया",
-      "privateMention": "ने आपको एक निजी उल्लेख भेजा",
-      "chatRequest": "ने आपको एक संदेश भेजा",
-      "storyLike": "ने आपकी स्टोरी पसंद की",
-      "storyReaction": "ने आपकी स्टोरी पर प्रतिक्रिया दी",
-      "storyReply": "ने आपकी स्टोरी का जवाब दिया",
-      "storyAnswer": "ने आपकी स्टोरी का उत्तर दिया",
-      "storyMention": "ने अपनी स्टोरी में आपका ज़िक्र किया",
-      "storyAddYours": "ने आपके «अपना जोड़ें» में हिस्सा लिया",
-      "storyCountdown": "का काउंटडाउन अभी खत्म हुआ"
+      "privateMention": "ने आपको एक निजी उल्लेख भेजा"
     },
     "forChannel": "{{channel}} के लिए",
     "someone": "कोई",
@@ -910,7 +795,7 @@
     "mark_read": "पढ़ा हुआ चिह्नित करें",
     "delete": "सूचना हटाएँ",
     "empty": {
-      "title": "अभी कोई सूचना नहीं",
+      "title": "अभी तक कोई गतिविधि नहीं है",
       "subtitle": "जब कोई आपकी पोस्ट से इंटरैक्ट करेगा, वे यहाँ दिखेंगी।",
       "follows": {
         "subtitle": "जब कोई आपको फ़ॉलो करेगा, वह यहाँ दिखेगा।",
@@ -934,8 +819,8 @@
       }
     },
     "error": {
-      "load": "सूचनाएँ लोड नहीं हो सकीं",
-      "message": "आपकी सूचनाएँ नहीं लाई जा सकीं। कृपया फिर कोशिश करें।"
+      "load": "गतिविधि लोड नहीं हो सकी",
+      "message": "आपकी गतिविधि नहीं दिखाई जा सकी। फिर से कोशिश करें।"
     },
     "mark_all_read_success": "सभी सूचनाएँ पढ़ी हुई चिह्नित की गईं",
     "mark_all_read_error": "सभी सूचनाओं को पढ़ा हुआ चिह्नित करने में विफल",
@@ -950,17 +835,8 @@
     "delete_error": "सूचना हटाने में विफल",
     "deleted": "सूचना हटाई गई",
     "settings": "सूचना सेटिंग्स",
-    "signInRequired": "अपनी सूचनाएँ देखने के लिए साइन इन करें",
-    "signInRequiredDesc": "साइन इन करते ही ज़िक्र, फ़ॉलो, पसंद और बाक़ी सब यहाँ दिखेगा।",
-    "moderation": {
-      "decided_inconclusive": "आपकी अपील का निर्णय बिना स्पष्ट परिणाम के हुआ",
-      "decided_overturned": "आपकी अपील सफल रही: आपकी सामग्री पर प्रतिबंध रद्द किया गया",
-      "decided_upheld": "आपकी अपील का निर्णय हुआ: आपकी सामग्री पर प्रतिबंध बना रहेगा",
-      "lifted": "आपकी सामग्री पर से प्रतिबंध हटा दिया गया",
-      "restricted": "आपकी सामग्री को प्रतिबंधित किया गया",
-      "title": "मॉडरेशन",
-      "updated": "आपकी सामग्री के बारे में एक मॉडरेशन निर्णय पर अपडेट है"
-    }
+    "signInRequired": "अपनी गतिविधि देखने के लिए साइन इन करें",
+    "signInRequiredDesc": "साइन इन करते ही ज़िक्र, फ़ॉलो, पसंद और बाक़ी सब यहाँ दिखेगा।"
   },
   "collab": {
     "inviteCollaborators": "सहयोगियों को आमंत्रित करें",
@@ -999,17 +875,14 @@
     "processing": "प्रोसेस हो रहा है..."
   },
   "profile": {
-    "ethosCheck": {
-      "plusLabel": "Ethos के आधार पर सत्यापित · Plus सदस्य"
-    },
     "editProfile": "प्रोफ़ाइल संपादित करें",
     "followsYou": "आपको फ़ॉलो करते हैं",
+    "movedTo": "यह खाता @{{handle}} पर चला गया है",
     "tabs": {
       "posts": "पोस्ट",
       "replies": "जवाब",
       "media": "मीडिया",
-      "watch": "देखें",
-      "clips": "छोटे वीडियो",
+      "videos": "वीडियो",
       "likes": "पसंद",
       "reposts": "रीपोस्ट",
       "mentions": "उल्लेख",
@@ -1017,8 +890,10 @@
       "feeds": "फ़ीड",
       "lists": "सूचियाँ",
       "starter_packs": "स्टार्टर पैक",
-      "jobs": "नौकरियाँ",
+      "jobs": "Jobs",
       "experience": "अनुभव",
+      "watch": "देखें",
+      "clips": "छोटे वीडियो",
       "playlists": "प्लेलिस्ट"
     },
     "stats": {
@@ -1076,6 +951,9 @@
     "communityLabel": "समुदाय",
     "memorial": "स्मृति में",
     "locked": "फ़ॉलोअर्स को मंज़ूरी देते हैं",
+    "fields": {
+      "verified": "सत्यापित"
+    },
     "activity": "गतिविधि",
     "followedBy": {
       "one": "{{name1}} फ़ॉलो करते हैं",
@@ -1095,15 +973,10 @@
       "subscribe": "@{{handle}} की नई पोस्ट के बारे में मुझे सूचित करें",
       "unsubscribe": "@{{handle}} की नई पोस्ट के बारे में सूचित करना बंद करें",
       "messageInAllo": "Allo पर @{{handle}} को संदेश भेजें",
-      "openOnInstance": "{{domain}} पर देखें",
-      "share": "शेयर करें…",
-      "copyLinkFailed": "लिंक कॉपी नहीं हो सका",
+      "openOnInstance": "@{{handle}} को उनके होम इंस्टेंस पर खोलें",
+      "share": "@{{handle}} की प्रोफ़ाइल साझा करें",
       "more": "@{{handle}} के लिए और विकल्प",
-      "askAlia": "@{{handle}} के बारे में Alia से पूछें",
-      "analytics": "एनालिटिक्स",
-      "storyArchive": "स्टोरी आर्काइव",
-      "chat": "@{{handle}} से चैट करें",
-      "chatClosed": "@{{handle}} आपसे चैट स्वीकार नहीं करते"
+      "askAlia": "@{{handle}} के बारे में Gemies से पूछें"
     },
     "allo": {
       "notInstalled": "Allo इंस्टॉल नहीं है। @{{handle}} को संदेश भेजने के लिए Allo पाएं, या वेब पर जारी रखें।"
@@ -1114,14 +987,7 @@
     },
     "videos": {
       "empty": {
-        "title": "अभी कोई वीडियो नहीं",
-        "subtitle": "इस खाते के शेयर किए गए वीडियो यहाँ दिखेंगे।"
-      }
-    },
-    "clips": {
-      "empty": {
-        "title": "अभी कोई छोटा वीडियो नहीं",
-        "subtitle": "इस खाते के साझा किए गए वर्टिकल वीडियो यहाँ दिखेंगे।"
+        "title": "अभी कोई वीडियो नहीं"
       }
     },
     "bio": {
@@ -1133,13 +999,10 @@
     "blockUser": "@{{username}} को ब्लॉक करें",
     "blocked": "@{{username}} को ब्लॉक कर दिया गया है",
     "feeds": {
-      "empty": "अभी कोई फ़ीड नहीं",
-      "emptyDescription": "इस खाते की प्रकाशित फ़ीड यहाँ दिखेंगी।",
-      "untitled": "शीर्षकहीन"
+      "empty": "अभी कोई फ़ीड नहीं"
     },
     "lists": {
-      "empty": "अभी कोई सूची नहीं",
-      "emptyDescription": "इस खाते की बनाई सार्वजनिक सूचियाँ यहाँ दिखेंगी।"
+      "empty": "अभी कोई सूची नहीं"
     },
     "moreOptions": "@{{username}} के लिए विकल्प",
     "muteFailed": "उपयोगकर्ता को म्यूट करने में विफल",
@@ -1151,8 +1014,7 @@
     },
     "reportUser": "रिपोर्ट करें",
     "starterPacks": {
-      "empty": "अभी कोई स्टार्टर पैक नहीं",
-      "emptyDescription": "इस खाते के शेयर किए गए स्टार्टर पैक यहाँ दिखेंगे।"
+      "empty": "अभी कोई स्टार्टर पैक नहीं"
     },
     "signInRequired": "अपनी प्रोफ़ाइल देखने के लिए साइन इन करें",
     "signInRequiredDesc": "साइन इन करने पर आपकी पोस्ट, जवाब और सहेजे गए आइटम यहाँ दिखेंगे।",
@@ -1161,12 +1023,10 @@
       "prompt": "Mention पर @{{handle}} के बारे में बताओ: वे कौन हैं, क्या पोस्ट करते हैं और किसके लिए जाने जाते हैं।"
     },
     "jobs": {
-      "manage": "नौकरियाँ प्रबंधित करें",
-      "empty": "अभी कोई नौकरी नहीं",
-      "emptyDescription": "इस संगठन में उपलब्ध पद यहाँ दिखेंगे।"
+      "manage": "Manage jobs",
+      "empty": "No jobs yet"
     },
     "experience": {
-      "noOrganizations": "कोई मेल खाता संगठन नहीं मिला",
       "add": "अनुभव जोड़ें",
       "edit": "अनुभव संपादित करें",
       "editRole": "{{title}} संपादित करें",
@@ -1174,7 +1034,6 @@
       "emptyOwner": "अपने पद जोड़ें और अपना पेशेवर सफ़र साझा करें।",
       "emptyVisitor": "इस व्यक्ति ने अभी कोई अनुभव नहीं जोड़ा है।",
       "loadError": "अनुभव लोड नहीं हो सका। फिर से कोशिश करें।",
-      "loadErrorTitle": "अनुभव उपलब्ध नहीं है",
       "saveError": "अनुभव सहेजा नहीं जा सका। फिर से कोशिश करें।",
       "deleteError": "अनुभव हटाया नहीं जा सका। फिर से कोशिश करें।",
       "present": "वर्तमान",
@@ -1246,39 +1105,33 @@
       "details": "खाते का विवरण",
       "connectedVia": "इसके ज़रिए जुड़ा",
       "dateJoined": "जुड़ने की तारीख़",
+      "since": "{{date}} से",
       "usernameChanges": "उपयोगकर्ता नाम में बदलाव",
+      "verification": "सत्यापन",
+      "verifiedAccount": "सत्यापित खाता",
       "website": "वेबसाइट",
       "trust": "भरोसा",
       "trustScore": "भरोसे का प्रतिशत",
-      "trustScoreValue": "{{score}}%",
-      "pronoun": {
-        "he_him": "वह/उसे (पुरुष)",
-        "she_her": "वह/उसे (स्त्री)",
-        "they_them": "वे/उन्हें",
-        "he_they": "वह (पुरुष)/वे",
-        "she_they": "वह (स्त्री)/वे",
-        "it_its": "यह/इसका"
-      }
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "जिन्हें आप जानते होंगे"
+    },
+    "ethosCheck": {
+      "plusLabel": "Ethos के आधार पर सत्यापित · Plus सदस्य"
+    },
+    "clips": {
+      "empty": {
+        "title": "अभी कोई छोटा वीडियो नहीं",
+        "subtitle": "इस खाते के साझा किए गए वर्टिकल वीडियो यहाँ दिखेंगे।"
+      }
     },
     "playlists": {
       "empty": {
         "title": "अभी कोई प्लेलिस्ट नहीं",
         "subtitle": "इस खाते की सार्वजनिक प्लेलिस्ट यहाँ दिखेंगी।"
       }
-    },
-    "videoSort": {
-      "label": "वीडियो क्रमित करें",
-      "recent": "नवीनतम",
-      "popular": "लोकप्रिय",
-      "oldest": "सबसे पुराने"
-    },
-    "mutedBadge": "म्यूट किया गया",
-    "unmuteFailed": "उपयोगकर्ता को अनम्यूट नहीं किया जा सका",
-    "unmuteUser": "@{{username}} को अनम्यूट करें",
-    "unmuted": "@{{username}} को अनम्यूट कर दिया गया"
+    }
   },
   "podcast": {
     "card": {
@@ -1288,10 +1141,11 @@
       "unsaveError": "पॉडकास्ट हटाया नहीं जा सका",
       "saved": "आपकी Syra लाइब्रेरी में सहेजा गया"
     },
-    "loading": "पॉडकास्ट लोड हो रहा है…",
-    "unavailable": "पॉडकास्ट उपलब्ध नहीं है"
+    "loading": "Loading podcast…",
+    "unavailable": "Podcast unavailable"
   },
   "allo": {
+    "open": "Allo खोलें",
     "getApp": "Allo पाएं",
     "openWeb": "वेब पर Allo खोलें"
   },
@@ -1300,12 +1154,12 @@
     "signOut": "साइन आउट",
     "signOutMessage": "क्या आप वाकई साइन आउट करना चाहते हैं?",
     "aboutMention": {
-      "legal": "कानूनी जानकारी",
       "version": "वर्शन {{version}}",
       "build": "बिल्ड",
       "buildVersion": "बिल्ड जानकारी उपलब्ध नहीं",
       "platform": "प्लेटफ़ॉर्म",
       "oxySDK": "Oxy SDK",
+      "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "सिस्टम जानकारी",
       "title": "परिचय"
@@ -1330,9 +1184,6 @@
       "inviteTitle": "Mention से जुड़ें"
     },
     "privacy": {
-      "hideBoostedPosts": "Boost वाली सिफ़ारिशें छिपाएँ",
-      "hideBoostedPostsDesc": "जिन पोस्ट पर Boost बैलेंस है, उन्हें आपके \"आपके लिए\" फ़ीड, ट्रेंड और खोज में अतिरिक्त महत्व नहीं मिलेगा। आपको Boost बटन और बैलेंस फिर भी दिखते रहेंगे।",
-      "allowBoostsFromOthers": "दूसरों को मेरी पोस्ट Boost करने की अनुमति दें",
       "mutedAccounts": {
         "title": "म्यूट किए गए खाते",
         "entry": "जिन लोगों की पोस्ट आपने छिपाई हैं",
@@ -1374,18 +1225,10 @@
       "content": "सामग्री",
       "showSensitiveContent": "संवेदनशील सामग्री दिखाएँ",
       "showSensitiveContentDesc": "संवेदनशील और NSFW पोस्ट आपकी फ़ीड में कभी नहीं दिखतीं। वे लेखक की प्रोफ़ाइल पर दिखती रहती हैं।",
-      "showFediverse": "सुझावों में फ़ेडिवर्स खाते",
-      "showFediverseDesc": "Mastodon और अन्य फ़ेडिवर्स इंस्टेंस के खाते दिखाएँ",
-      "showAgents": "सुझावों में AI एजेंट",
-      "showAgentsDesc": "AI-संचालित बॉट खाते दिखाएँ",
-      "showAutomated": "सुझावों में स्वचालित खाते",
-      "showAutomatedDesc": "शेड्यूल किए गए और फ़ीड-आधारित खाते दिखाएँ",
       "searchEngines": "सर्च इंजन में दिखाएँ",
       "searchEnginesDesc": "Google जैसे सर्च इंजन को अपनी प्रोफ़ाइल और पोस्ट उनके नतीजों में दिखाने दें। इसे बंद करने पर भी वे Mention पर सार्वजनिक रहती हैं।",
       "showLikes": "मेरी प्रोफ़ाइल पर मेरे लाइक दिखाएँ",
       "showLikesDesc": "आपकी लाइक की हुई पोस्ट अपनी प्रोफ़ाइल के लाइक टैब में दिखाएँ। हर पोस्ट पर आपका लाइक फिर भी दिखता है।",
-      "showInTrends": "ट्रेंड में दिखें",
-      "showInTrendsDesc": "जब बहुत से लोग आपके खाते का उल्लेख करें, तो उसे ट्रेंड में दिखने दें। निजी खाते और 18 वर्ष से कम उम्र वालों के खाते कभी नहीं दिखते।",
       "allowTags": "टैग की अनुमति दें",
       "allowTagsDesc": "दूसरों को पोस्ट में आपको टैग करने दें",
       "allowMentions": "ज़िक्र की अनुमति दें",
@@ -1467,17 +1310,7 @@
       "tagsMentions": {
         "signInRequired": "टैग और ज़िक्र प्रबंधित करने के लिए साइन इन करें",
         "signInRequiredDesc": "नियंत्रित करें कि पोस्ट में आपको कौन टैग कर सकता है या आपका ज़िक्र कर सकता है।"
-      },
-      "analytics": {
-        "section": "उपयोग के आँकड़े",
-        "title": "गुमनाम उपयोग आँकड़े साझा करें",
-        "description": "इस डिवाइस से प्रोफ़ाइल विज़िट और लिंक क्लिक गुमनाम रूप से गिने जाते हैं। केवल दैनिक कुल रखे जाते हैं, आप कौन हैं यह कभी नहीं। जब तक आप इसे चालू न करें, यह बंद रहता है।"
-      },
-      "watchHistory": "देखने का इतिहास",
-      "watchHistoryDesc": "देखे गए वीडियो देखें, इतिहास रोकें या साफ़ करें",
-      "closeFriendsDesc": "चुनें कि आपकी करीबी दोस्तों वाली स्टोरी कौन देखे",
-      "chat": "चैट",
-      "chatDesc": "आपको कौन मैसेज कर सकता है, और मैसेज अनुरोध"
+      }
     },
     "livePresence": {
       "title": "लाइव उपस्थिति",
@@ -1504,10 +1337,6 @@
       "title": "कलर मोड"
     },
     "appearance": {
-      "goldEthosCheck": {
-        "title": "सुनहरा सत्यापन चिह्न",
-        "description": "जब तक आपका Mention Plus सक्रिय है, अपना Ethos सत्यापन चिह्न सुनहरे रंग में दिखाएँ।"
-      },
       "postTextLength": {
         "default": "डिफ़ॉल्ट",
         "more": "अधिक",
@@ -1525,12 +1354,7 @@
         "openPost": "पोस्ट खोलें",
         "title": "\"और पढ़ें\" पर टैप करने पर"
       },
-      "title": "दिखावट",
-      "rail": {
-        "title": "साइडबार",
-        "faircoinPrice": "FairCoin की कीमत",
-        "faircoinPriceDescription": "चौड़ी स्क्रीन पर टाइमलाइन के पास FAIR की कीमत दिखाएँ।"
-      }
+      "title": "दिखावट"
     },
     "account": {
       "exportData": "अपना डेटा निर्यात करें",
@@ -1580,8 +1404,6 @@
       "signInRequiredDesc": "चुनें कि कौन-से थर्ड-पार्टी मीडिया प्लेयर इनलाइन लोड हो सकते हैं।"
     },
     "feed": {
-      "customize": "मेरा फ़ीड कस्टमाइज़ करें",
-      "customizeDescription": "विषय चुनें और फ़ॉलो करने के लिए लोगों को खोजें।",
       "following": {
         "title": "फ़ॉलो किए गए",
         "order": "क्रम",
@@ -1619,11 +1441,7 @@
         "mostRecentDesc": "सबसे नई पोस्ट को प्राथमिकता दें",
         "mostEngagedDesc": "सबसे ज़्यादा एंगेजमेंट वाली पोस्ट दिखाएँ",
         "balancedDesc": "नई और दिलचस्प सामग्री का संतुलित मिश्रण",
-        "diverseDesc": "अलग-अलग लेखकों और विषयों से अधिकतम विविधता",
-        "mostRecent": "सबसे हाल का",
-        "mostEngaged": "सबसे ज़्यादा जुड़ाव",
-        "balanced": "संतुलित",
-        "diverse": "विविध"
+        "diverseDesc": "अलग-अलग लेखकों और विषयों से अधिकतम विविधता"
       },
       "resetToDefaults": "डिफ़ॉल्ट पर रीसेट करें",
       "resetToDefaultsMessage": "सभी फ़ीड सेटिंग्स उनके डिफ़ॉल्ट मानों पर रीसेट करें?",
@@ -1642,15 +1460,7 @@
     "accessibility": {
       "interaction": "इंटरैक्शन",
       "title": "सुगम्यता",
-      "media": "मीडिया",
-      "haptics": "हैप्टिक फ़ीडबैक",
-      "hapticsDescription": "इंटरैक्शन पर कंपन",
-      "hapticsUnavailable": "मोबाइल ऐप में उपलब्ध।",
-      "videoAutoplay": "वीडियो अपने-आप चलाएँ",
-      "videoAutoplayDescription": "आप जो वीडियो खुद शुरू करते हैं वे हमेशा चलते हैं।",
-      "autoplayAlways": "हमेशा",
-      "autoplayWifi": "केवल Wi-Fi पर",
-      "autoplayNever": "कभी नहीं"
+      "media": "मीडिया"
     },
     "debug": "डिबग",
     "interests": {
@@ -1703,190 +1513,21 @@
     },
     "uploadHeader": "हेडर इमेज अपलोड करें",
     "uploadHeaderHint": "अनुशंसित: 1500x500px",
-    "profileHeaderThemeHint": "चुनें कि लोग लाइट और डार्क मोड में कौन-सा हेडर देखें।",
-    "uploadHeaderDark": "डार्क मोड की हेडर इमेज अपलोड करें",
-    "uploadHeaderDarkHint": "जब तक आप जोड़ते नहीं, डार्क मोड में आपका लाइट हेडर दिखता है।",
     "preferences": {
       "title": "प्राथमिकताएँ"
     },
-    "saveFailed": "सेटिंग्स सहेजी नहीं जा सकीं। कृपया फिर से प्रयास करें।",
-    "uploadQuality": {
-      "title": "अपलोड क्वालिटी",
-      "signInRequired": "अपलोड क्वालिटी चुनने के लिए साइन इन करें",
-      "signInRequiredDesc": "पोस्ट में शेयर की जाने वाली फ़ोटो और वीडियो की क्वालिटी चुनें।"
-    },
-    "appProfile": {
-      "title": "Mention पर",
-      "description": "यहाँ अपने Oxy खाते से अलग कुछ दिखाएँ। जिसे आप नहीं बदलते, वह आपके Oxy खाते के अनुसार रहता है।",
-      "displayName": "प्रदर्शित नाम",
-      "photo": "प्रोफ़ाइल फ़ोटो",
-      "bio": "बायो",
-      "links": "लिंक",
-      "fromOxy": "आपके Oxy खाते से",
-      "forMention": "Mention के लिए सेट",
-      "notSet": "सेट नहीं है",
-      "useOxy": "अपने Oxy खाते वाला उपयोग करें",
-      "useOxyPhoto": "अपने Oxy खाते की फ़ोटो उपयोग करें",
-      "useOxyShort": "Oxy वाला उपयोग करें",
-      "displayNameHelp": "आपके Oxy नाम की जगह यह आपकी Mention प्रोफ़ाइल पर और आपकी पोस्ट के साथ दिखेगा। अपने Oxy खाते वाला उपयोग करने के लिए इसे खाली छोड़ें।",
-      "bioHelp": "यह आपकी Mention प्रोफ़ाइल पर दिखेगा। अपने Oxy खाते वाला उपयोग करने के लिए इसे खाली छोड़ें।",
-      "linksHelp": "हर पंक्ति में एक लिंक, चाहें तो पते के बाद शीर्षक जोड़ें। अपने Oxy खाते वाले उपयोग करने के लिए इसे खाली छोड़ें।",
-      "conflict": "आपकी प्रोफ़ाइल कहीं और बदल गई। इसे फिर से लोड किया गया है: जाँचें और दोबारा सहेजें।",
-      "nameLocked": "आपका नाम सत्यापित है, इसलिए इसे केवल आपके Oxy खाते से बदला जा सकता है।",
-      "notAllowed": "Mention आपकी प्रोफ़ाइल का यह हिस्सा नहीं बदल सकता।",
-      "notFound": "Mention को आपकी प्रोफ़ाइल नहीं मिली। थोड़ी देर में फिर कोशिश करें।",
-      "invalid": "यह सही नहीं लग रहा। जाँचें और फिर कोशिश करें।",
-      "saveFailed": "आपकी प्रोफ़ाइल सहेजी नहीं जा सकी। कृपया फिर कोशिश करें।",
-      "linkInvalid": "हर लिंक https:// या http:// से शुरू होना चाहिए।",
-      "tooManyLinks": "आप अधिकतम {{count}} लिंक जोड़ सकते हैं।"
-    }
+    "saveFailed": "सेटिंग्स सहेजी नहीं जा सकीं। कृपया फिर से प्रयास करें।"
   },
   "liveRooms": {
-    "liveBadge": "लाइव",
-    "topics": {
-      "gaming": "गेमिंग",
-      "art": "कला",
-      "education": "शिक्षा",
-      "health": "स्वास्थ्य",
-      "culture": "संस्कृति",
-      "crypto": "क्रिप्टो",
-      "ai": "एआई"
-    },
-    "create": {
-      "hostOnly": "सिर्फ़ होस्ट",
-      "noTopic": "कोई विषय नहीं",
-      "scheduleMissing": "रूम शेड्यूल करने के लिए शुरू होने का समय दर्ज करें।",
-      "startFailed": "रूम बन गया, लेकिन शुरू नहीं हो सका",
-      "schedule": "शेड्यूल (वैकल्पिक)",
-      "schedulePlaceholder": "जैसे, 2024-03-20 14:00",
-      "startNow": "अभी शुरू करें",
-      "scheduleRoom": "रूम शेड्यूल करें"
-    },
-    "insights": {
-      "current": "वर्तमान",
-      "peak": "शिखर",
-      "totalJoined": "कुल शामिल",
-      "breakdown": "विवरण",
-      "tags": "टैग",
-      "details": "विवरण",
-      "started": "शुरू हुआ"
-    },
-    "speakers": "वक्ता",
-    "listeners": "श्रोता",
-    "stream": {
-      "copy": "{{label}} कॉपी करें",
-      "copied": "{{label}} कॉपी हो गया",
-      "started": "स्ट्रीम शुरू हुई",
-      "startFailed": "स्ट्रीम शुरू नहीं हो सकी",
-      "keyFailed": "स्ट्रीम कुंजी नहीं बन सकी",
-      "urlRequired": "स्ट्रीम URL आवश्यक है",
-      "infoUpdated": "स्ट्रीम की जानकारी अपडेट हुई",
-      "infoUpdateFailed": "स्ट्रीम की जानकारी अपडेट नहीं हो सकी",
-      "uploadFailed": "छवि अपलोड नहीं हो सकी",
-      "urlPlaceholder": "स्ट्रीम URL (m3u8, Icecast आदि)",
-      "rtmpUrl": "RTMP यूआरएल",
-      "keyLabel": "स्ट्रीम कुंजी",
-      "rtmpHint": "इन्हें OBS या अपने स्ट्रीमिंग ऐप में इस्तेमाल करें। स्ट्रीमिंग शुरू करते ही रूम में ऑडियो चलेगा।",
-      "regenerate": "कुंजी फिर से बनाएं",
-      "generating": "स्ट्रीम कुंजी बन रही है...",
-      "infoSection": "स्ट्रीम की जानकारी (वैकल्पिक)",
-      "cover": "कवर छवि",
-      "save": "स्ट्रीम की जानकारी सहेजें",
-      "start": "स्ट्रीम शुरू करें",
-      "title": "स्ट्रीम सेटअप",
-      "urlTab": "स्ट्रीम URL",
-      "externalTab": "बाहरी ऐप",
-      "stopped": "स्ट्रीम रुक गई",
-      "stopFailed": "स्ट्रीम रोकी नहीं जा सकी",
-      "queueFinished": "पॉडकास्ट कतार खत्म हुई",
-      "skipped": "अगले एपिसोड पर पहुंचे",
-      "skipFailed": "अगले एपिसोड पर नहीं जा सके",
-      "untitled": "लाइव स्ट्रीम",
-      "skip": "अगले एपिसोड पर जाएं",
-      "stop": "स्ट्रीम रोकें"
-    },
-    "startFailed": "रूम शुरू नहीं हो सका",
-    "cannotStart": "रूम शुरू नहीं किया जा सकता",
-    "settings": {
-      "recordingStarted": "रिकॉर्डिंग शुरू हुई",
-      "recordingSaved": "रिकॉर्डिंग सहेजी गई",
-      "startRecordingFailed": "रिकॉर्डिंग शुरू नहीं हो सकी",
-      "stopRecordingFailed": "रिकॉर्डिंग रोकी नहीं जा सकी",
-      "deleted": "रूम हटा दिया गया",
-      "deleteFailed": "रूम हटाया नहीं जा सका",
-      "title": "रूम सेटिंग्स",
-      "recording": "रिकॉर्डिंग",
-      "recordingNow": "अभी रिकॉर्ड हो रहा है (अधिकतम 1 घंटा)",
-      "recordingHint": "रीप्ले के लिए रूम का ऑडियो रिकॉर्ड करें",
-      "stop": "रोकें",
-      "start": "शुरू करें",
-      "delete": "रूम हटाएं",
-      "deleteHint": "इस रूम को स्थायी रूप से हटाएं"
-    },
-    "host": "होस्ट",
-    "speaker": "वक्ता",
-    "stopFailed": "सत्र रोका नहीं जा सका",
-    "nowLive": "रूम अब लाइव है!",
-    "collapse": "छोटा करें",
-    "scheduledBadge": "शेड्यूल्ड",
-    "recBadge": "रिकॉर्ड",
-    "endedBadge": "समाप्त",
-    "end": "समाप्त करें",
-    "starting": "शुरू हो रहा है...",
-    "goLive": "लाइव जाएं",
-    "micDenied": "माइक्रोफ़ोन की अनुमति नहीं मिली। बोलने के लिए ब्राउज़र सेटिंग में माइक की अनुमति दें।",
-    "listenersCount": "श्रोता ({{count}})",
-    "participantsCount": "प्रतिभागी ({{count}})",
-    "requests": "बोलने के अनुरोध",
-    "approve": "स्वीकार करें",
-    "deny": "अस्वीकार करें",
-    "controls": {
-      "mute": "म्यूट",
-      "unmute": "अनम्यूट",
-      "request": "अनुरोध",
-      "stream": "स्ट्रीम",
-      "leave": "छोड़ें"
-    },
-    "joinLive": "लाइव में शामिल हों",
-    "startRoom": "रूम शुरू करें",
-    "notStarted": "रूम अभी शुरू नहीं हुआ",
-    "endRoom": "रूम समाप्त करें",
-    "hasEnded": "यह रूम समाप्त हो गया है",
-    "endFailed": "रूम समाप्त नहीं हो सका",
-    "peakListeners": "अधिकतम श्रोता",
-    "totalJoined": "कुल शामिल",
-    "roomEnded": "रूम समाप्त हुआ",
-    "inRoom_one": "रूम में {{count}}",
-    "inRoom_other": "रूम में {{count}}",
-    "speakingCount_one": "{{count}} बोल रहे हैं",
-    "speakingCount_other": "{{count}} बोल रहे हैं",
-    "listeningCount_one": "{{count}} सुन रहे हैं",
-    "listeningCount_other": "{{count}} सुन रहे हैं",
-    "listeningWithHost_one": "{{count}} सुन रहे हैं · {{host}}",
-    "listeningWithHost_other": "{{count}} सुन रहे हैं · {{host}}",
-    "list": {
-      "hostTitle": "बातचीत शुरू करें",
-      "hostHint": "अभी लाइव जाने या बाद के लिए रूम शेड्यूल करने के लिए फ़ॉर्मैट चुनें।",
-      "create": "बनाएँ",
-      "empty": "कोई रूम उपलब्ध नहीं",
-      "emptyDescription": "लाइव ऑडियो बातचीत शुरू करने के लिए रूम बनाएँ या बाद के लिए शेड्यूल करें",
-      "liveSubtitle": "बातचीत में शामिल हों",
-      "scheduledSubtitle": "शेड्यूल किए गए रूम"
-    },
-    "scheduled": "निर्धारित",
-    "ended": "समाप्त"
+    "liveBadge": "लाइव"
   },
   "common": {
-    "copied": "कॉपी किया गया",
-    "legal": {
-      "terms": "सेवा की शर्तें",
-      "privacy": "गोपनीयता नीति",
-      "healthPrivacy": "उपभोक्ता स्वास्थ्य डेटा निजता",
-      "trademark": "Mention और Oxy, Oxy Platforms, Inc. के ट्रेडमार्क हैं।"
-    },
+    "remove": "हटाएँ",
     "tryAgain": "फिर कोशिश करें",
     "loadMore": "और लोड करें",
     "saving": "सहेजा जा रहा है...",
+    "cancel": "रद्द करें",
+    "save": "सहेजें",
     "clear": "साफ़ करें",
     "reset": "रीसेट करें",
     "success": "सफल",
@@ -1894,10 +1535,15 @@
     "options": "विकल्प",
     "clearAll": "सब साफ़ करें",
     "cleared": "साफ़ कर दिया",
+    "edit": "संपादित करें",
+    "back": "पीछे",
+    "retry": "फिर कोशिश करें",
+    "delete": "हटाएँ",
     "sendFeedback": "भेजें",
     "goBack": "वापस जाएँ",
     "create": "बनाएँ",
     "discard": "छोड़ दें",
+    "done": "हो गया",
     "follow": "फ़ॉलो करें",
     "following": "फ़ॉलो कर रहे हैं",
     "send": "भेजें",
@@ -1905,7 +1551,9 @@
     "unknown": "अज्ञात",
     "someone": "कोई",
     "close": "बंद करें",
-    "view": "देखें",
+    "add": "Add",
+    "loading": "Loading…",
+    "view": "View",
     "actions": "कार्रवाइयाँ",
     "manage": "प्रबंधित करें",
     "open": "खोलें",
@@ -1913,16 +1561,12 @@
       "offline": "कोई कनेक्शन नहीं। अपना नेटवर्क जाँचें और फिर कोशिश करें।"
     },
     "reply": "जवाब दें",
+    "search": "खोजें",
     "showMore": "और दिखाएँ",
-    "moveLeft": "बाएँ खिसकाएँ",
-    "moveRight": "दाएँ खिसकाएँ",
-    "searching": "खोज रहे हैं…",
-    "noResults": "कोई परिणाम नहीं",
-    "invalidDate": "अमान्य तारीख",
-    "openOnWeb": "mention.org पर खोलें",
-    "comingToApp": "यह स्क्रीन जल्द ही ऐप में आ रही है।",
-    "undo": "पूर्ववत करें",
-    "brandName": "Mention™"
+    "legal": {
+      "terms": "सेवा की शर्तें",
+      "privacy": "गोपनीयता नीति"
+    }
   },
   "fediverse": {
     "sheet": {
@@ -2031,6 +1675,7 @@
     }
   },
   "sidebar": {
+    "chat": "चैट",
     "watch": "देखें",
     "home": "होम",
     "profile": "प्रोफ़ाइल",
@@ -2047,23 +1692,49 @@
       "plus": "Mention Plus"
     },
     "compose": "नई पोस्ट",
-    "communities": "समुदाय",
-    "chat": "चैट"
+    "communities": "समुदाय"
+  },
+  "stories": {
+    "loading": "स्टोरीज़ लोड हो रही हैं",
+    "tray": "स्टोरी",
+    "viewer": "स्टोरी",
+    "viewPost": "पोस्ट देखें",
+    "sharedUnavailable": "यह क्लिप उपलब्ध नहीं है",
+    "notFound": "स्टोरी नहीं मिली",
+    "reveal": "रिवील",
+    "addToStory": "अपनी स्टोरी में जोड़ें",
+    "create": {
+      "title": "नई स्टोरी",
+      "wordsPlaceholder": "लिखना शुरू करें…",
+      "ground": "रंग बदलें",
+      "gallery": "गैलरी",
+      "camera": "कैमरा",
+      "yourStory": "आपकी स्टोरी",
+      "closeFriendsShort": "करीबी दोस्त",
+      "closeFriendsDetail": "सिर्फ़ आपकी क्लोज़ फ़्रेंड्स सूची के लोग",
+      "yourStoryDetail": "आपकी स्टोरी देखने वाले सभी लोग",
+      "discardTitle": "यह स्टोरी हटाएँ?",
+      "discard": "हटाएँ",
+      "keepEditing": "एडिट करते रहें",
+      "failed": "आपकी स्टोरी शेयर नहीं हो सकी। फिर से कोशिश करें।",
+      "shared": "आपकी स्टोरी पोस्ट हो गई",
+      "sharing": "शेयर हो रहा है…",
+      "addCaption": "कैप्शन जोड़ें…"
+    }
   },
   "header": {
-    "askAlia": "Alia से पूछें",
+    "askAlia": "Gemies से पूछें",
     "hideTabs": "टैब छिपाएँ",
     "showTabs": "टैब दिखाएँ",
     "refresh": "रीफ़्रेश करें"
   },
   "rightBar": {
     "about": "परिचय",
-    "oxyTerms": "Oxy की शर्तें",
-    "cookies": "कुकीज़",
-    "madeWith": "Oxy™ द्वारा 🌎 में ❤️ से बनाया गया।"
+    "privacy": "गोपनीयता",
+    "terms": "शर्तें",
+    "cookies": "कुकीज़"
   },
   "agora": {
-    "noParticipants": "अभी कोई प्रतिभागी नहीं है",
     "title": "लाइव रूम",
     "createRoom": "रूम बनाएँ",
     "signInRequired": "लाइव रूम में शामिल होने के लिए साइन इन करें",
@@ -2083,9 +1754,7 @@
     "leftRoom": "आपने रूम छोड़ दिया है",
     "leaveRoomFailed": "रूम छोड़ने में विफल",
     "reportThankYou": "हमारे समुदाय को सुरक्षित रखने में मदद के लिए धन्यवाद।",
-    "reportFailed": "रिपोर्ट भेजने में विफल।",
-    "seoDescription": "लाइव ऑडियो बातचीत में शामिल हों",
-    "roomSeoDescription": "इस रूम में शामिल हों"
+    "reportFailed": "रिपोर्ट भेजने में विफल।"
   },
   "screens": {
     "saved": {
@@ -2097,9 +1766,7 @@
   },
   "lists": {
     "detail": {
-      "title": "सूची",
-      "loadError": "सूची लोड नहीं हो सकी",
-      "notFound": "सूची नहीं मिली"
+      "title": "सूची"
     },
     "tabs": {
       "posts": "पोस्ट",
@@ -2166,16 +1833,14 @@
       "followed": "फ़ॉलो की गई सूचियाँ"
     },
     "signInRequired": "सूचियाँ इस्तेमाल करने के लिए साइन इन करें",
-    "signInRequiredDesc": "सूचियाँ उन खातों को एक साथ रखती हैं जिन्हें आप साथ में पढ़ना चाहते हैं। आपकी बनाई या फ़ॉलो की गई सूचियाँ यहाँ दिखेंगी।",
-    "untitled": "बिना शीर्षक की सूची",
-    "card": {
-      "by": "@{{user}} की सूची",
-      "moderationBy": "@{{user}} की मॉडरेशन सूची"
-    },
-    "byName": "{{name}} की सूची",
-    "shareTitle": "यह सूची देखें"
+    "signInRequiredDesc": "सूचियाँ उन खातों को एक साथ रखती हैं जिन्हें आप साथ में पढ़ना चाहते हैं। आपकी बनाई या फ़ॉलो की गई सूचियाँ यहाँ दिखेंगी।"
   },
   "feeds": {
+    "marketplace": {
+      "trending": "ट्रेंडिंग",
+      "topRated": "सर्वाधिक रेटेड",
+      "newest": "सबसे नई"
+    },
     "detail": {
       "tabs": {
         "recent": "हाल की",
@@ -2183,22 +1848,7 @@
         "topics": "विषय",
         "reviews": "समीक्षाएँ"
       },
-      "reviewPlaceholder": "इस फ़ीड के बारे में अपनी राय बताएँ (वैकल्पिक)",
-      "starsOutOfFive": "5 में से {{rating}} स्टार",
-      "rating": "रेटिंग",
-      "shareMessage": "Mention पर \"{{title}}\" देखें!",
-      "reviewSubmitted": "समीक्षा सबमिट हो गई",
-      "reviewFailed": "समीक्षा सबमिट नहीं हो सकी",
-      "openInfo": "फ़ीड की जानकारी खोलें",
-      "pin": "फ़ीड पिन करें",
-      "unpin": "फ़ीड अनपिन करें",
-      "loadMoreReviews": "और समीक्षाएँ लोड करें",
-      "by": "द्वारा",
-      "reportPrompt": "कुछ गलत है? हमें बताएँ।",
-      "report": "फ़ीड की रिपोर्ट करें",
-      "reportSubmitted": "रिपोर्ट सबमिट हो गई",
-      "stars_one": "{{count}} स्टार",
-      "stars_other": "{{count}} स्टार"
+      "reviewPlaceholder": "इस फ़ीड के बारे में अपनी राय बताएँ (वैकल्पिक)"
     },
     "builder": {
       "notAllowed": "आप यह फ़ीड संपादित नहीं कर सकते।",
@@ -2234,8 +1884,7 @@
       "saved": "फ़ीड सहेजी गई",
       "saveFailed": "फ़ीड सहेजी नहीं जा सकी",
       "signInRequired": "फ़ीड बनाने के लिए साइन इन करें",
-      "signInRequiredDesc": "कस्टम फ़ीड आपके खाते में सहेजी जाती हैं, ताकि आप उन्हें पिन और शेयर कर सकें।",
-      "removeAccount": "{{user}} हटाएँ"
+      "signInRequiredDesc": "कस्टम फ़ीड आपके खाते में सहेजी जाती हैं, ताकि आप उन्हें पिन और शेयर कर सकें।"
     },
     "untitled": "फ़ीड",
     "title": "फ़ीड",
@@ -2249,6 +1898,10 @@
         "subtitle": "यह फ़ीड आपके खाते के अनुसार वैयक्तिकृत है।"
       }
     },
+    "discoverNew": {
+      "title": "नई फ़ीड खोजें"
+    },
+    "searchPlaceholder": "फ़ीड खोजें",
     "yourFeeds": {
       "title": "आपकी फ़ीड"
     },
@@ -2468,18 +2121,7 @@
       "subtitle": "एक जीवंत बातचीत",
       "people_one": "{{count}} व्यक्ति पोस्ट कर रहा है",
       "people_other": "{{count}} लोग पोस्ट कर रहे हैं"
-    },
-    "card": {
-      "by": "@{{user}} की फ़ीड",
-      "pinnedBy_one": "{{count}} उपयोगकर्ता ने पिन किया",
-      "pinnedBy_other": "{{count}} उपयोगकर्ताओं ने पिन किया"
-    },
-    "pinNamed": "{{name}} पिन करें",
-    "unpinNamed": "{{name}} अनपिन करें",
-    "memberCount_one": "{{count}} सदस्य",
-    "memberCount_other": "{{count}} सदस्य",
-    "likeCount_one": "{{count}} लाइक",
-    "likeCount_other": "{{count}} लाइक"
+    }
   },
   "starterPacks": {
     "title": "स्टार्टर पैक",
@@ -2500,187 +2142,13 @@
       "newPack": "नया स्टार्टर पैक",
       "loadError": "आपके स्टार्टर पैक लोड नहीं हो सके",
       "toggleFailed": "कुछ गड़बड़ हो गई"
-    },
-    "form": {
-      "name": "नाम",
-      "namePlaceholder": "जैसे: फ़ॉलो करने लायक टेक लोग",
-      "addAccountsCount": "खाते जोड़ें ({{added}}/{{max}})"
-    },
-    "edit": {
-      "title": "स्टार्टर पैक संपादित करें",
-      "loadError": "यह स्टार्टर पैक लोड नहीं हो सका",
-      "notOwner": "आप केवल अपने स्टार्टर पैक संपादित कर सकते हैं",
-      "limit": "एक स्टार्टर पैक में अधिकतम {{max}} खाते हो सकते हैं",
-      "updated": "स्टार्टर पैक अपडेट हो गया",
-      "updateFailed": "स्टार्टर पैक अपडेट नहीं हो सका",
-      "deleteTitle": "स्टार्टर पैक हटाएँ?",
-      "deleteMessage": "इससे पैक स्थायी रूप से हट जाएगा। इसे पूर्ववत नहीं किया जा सकता।",
-      "deleteFailed": "स्टार्टर पैक हटाया नहीं जा सका",
-      "added": "जोड़ा गया",
-      "memberAdded": "{{name}} जोड़ा गया",
-      "addMember": "{{name}} जोड़ें",
-      "alreadyAdded": "{{name}} पहले ही जोड़ा जा चुका है",
-      "removeMember": "{{name}} हटाएँ",
-      "descriptionPlaceholder": "यह स्टार्टर पैक किस बारे में है?",
-      "full": "यह स्टार्टर पैक भर गया है। दूसरा जोड़ने के लिए कोई खाता हटाएँ।",
-      "membersCount": "सदस्य ({{count}})",
-      "emptyMembers": "इस स्टार्टर पैक में लोगों को जोड़ने के लिए ऊपर खोजें",
-      "delete": "स्टार्टर पैक हटाएँ"
-    },
-    "detail": {
-      "title": "स्टार्टर पैक",
-      "accounts": "इस पैक के खाते",
-      "loadError": "स्टार्टर पैक लोड नहीं हो सका",
-      "joined_one": "{{count}} व्यक्ति जुड़ा",
-      "joined_other": "{{count}} लोग जुड़े"
-    },
-    "new": "नया",
-    "emptyDescription": "दूसरों को बेहतरीन खाते खोजने में मदद के लिए एक स्टार्टर पैक बनाएँ",
-    "emptyExplore": "सबसे पहले स्टार्टर पैक बनाएँ और दूसरों को बेहतरीन खाते खोजने में मदद करें",
-    "card": {
-      "byYou": "आपका स्टार्टर पैक",
-      "by": "@{{user}} का स्टार्टर पैक"
-    },
-    "accountCount_one": "{{count}} खाता",
-    "accountCount_other": "{{count}} खाते",
-    "usedBy_one": "{{count}} व्यक्ति ने इस्तेमाल किया",
-    "usedBy_other": "{{count}} लोगों ने इस्तेमाल किया",
-    "spotsLeft_one": "{{count}} जगह बाकी",
-    "spotsLeft_other": "{{count}} जगहें बाकी"
+    }
   },
   "moderation": {
     "show": "दिखाएँ",
     "warn": "चेतावनी दें",
     "blur": "धुँधला करें",
-    "hide": "छिपाएँ",
-    "appeal": {
-      "counter": {
-        "address": "डाक का पता",
-        "claim": "दावा {{reference}}",
-        "description": "क्या हटाया गया",
-        "email": "ईमेल",
-        "error": {
-          "description": "इसे कम से कम 10 अक्षरों में बताएँ।",
-          "email": "मान्य ईमेल पता दर्ज करें।",
-          "explanation": "इसे कम से कम 20 अक्षरों में समझाएँ।",
-          "generic": "आपका प्रति-नोटिस दाखिल नहीं हो सका। फिर से कोशिश करें।",
-          "invalid": "कुछ फ़ील्ड को एक बार फिर देखना होगा।",
-          "phone": "फ़ोन नंबर में केवल अंक, स्पेस और + ( ) . - दर्ज करें।",
-          "required": "यह फ़ील्ड भरें।",
-          "statement": "आगे बढ़ने के लिए इस घोषणा की पुष्टि करें।"
-        },
-        "explanation": "आपको क्यों लगता है कि यह गलती थी?",
-        "intro": "यह एक कॉपीराइट दावे (17 U.S.C. § 512) के बाद हटाया गया। अगर आपको लगता है कि यह गलती से या गलत पहचान के कारण हटाया गया, तो आप प्रति-नोटिस दाखिल कर सकते हैं।",
-        "location": "यह कहाँ दिखता था (लिंक, या ऐप में जगह)",
-        "name": "आपका नाम",
-        "phone": "फ़ोन",
-        "scheduled": "इसे {{date}} को लौटाने की योजना है।",
-        "send": "प्रति-नोटिस दाखिल करें",
-        "sent": "प्रति-नोटिस दाखिल हुआ",
-        "signature": "हस्ताक्षर: आपका पूरा कानूनी नाम",
-        "state": {
-          "filed": "आपका प्रति-नोटिस दाखिल हो गया और दावा करने वाले व्यक्ति को भेज दिया गया।",
-          "reinstated": "सामग्री बहाल कर दी गई है।",
-          "suit": "दावा करने वाले ने मुकदमा दायर किया है, इसलिए सामग्री हटी रहेगी।"
-        },
-        "statusTitle": "आपका प्रति-नोटिस",
-        "timing": "जब तक दावा करने वाला मुकदमा दायर न करे, सामग्री आपके दाखिल करने के 10 से 14 कार्यदिवस बाद लौटाई जानी है।",
-        "title": "प्रति-नोटिस दाखिल करें"
-      },
-      "decision": {
-        "authority": "किसी सार्वजनिक प्राधिकरण का आदेश",
-        "automated": "अपने आप तय हुआ",
-        "jury": "समुदाय के समीक्षकों की जूरी ने तय किया",
-        "staff": "स्टाफ़ के एक सदस्य ने तय किया"
-      },
-      "decisionAutomated": "इस निर्णय को एक स्वचालित सिस्टम ने लिया।",
-      "detectionAutomated": "इस सामग्री को एक स्वचालित सिस्टम ने पाया।",
-      "error": {
-        "closed": "इस निर्णय की अपील का समय बीत चुका है।",
-        "exists": "आप इस निर्णय की अपील पहले ही कर चुके हैं।",
-        "generic": "आपकी अपील भेजी नहीं जा सकी। फिर से कोशिश करें।",
-        "notAppealable": "इस निर्णय की अपील यहाँ नहीं की जा सकती।",
-        "unavailable": "जूरी सेवा तक पहुँचा नहीं जा सका। कुछ नहीं भेजा गया: थोड़ी देर में फिर कोशिश करें।"
-      },
-      "filedOn": "{{date}} को दाखिल",
-      "form": {
-        "deadline": "आप {{date}} तक अपील कर सकते हैं।",
-        "intro": "समुदाय के समीक्षकों की जूरी आपकी अपील देखती है। यह Oxy के स्टाफ़ तक नहीं जाती।",
-        "more": "समीक्षकों को और बताएँ (वैकल्पिक)",
-        "reason": "आप असहमत क्यों हैं?",
-        "send": "अपील भेजें",
-        "title": "इस निर्णय की अपील करें"
-      },
-      "ground": {
-        "illegal": "अवैध सामग्री",
-        "terms": "शर्तों का उल्लंघन"
-      },
-      "how": "यह कैसे तय हुआ",
-      "loadFailed": "यह निर्णय लोड नहीं हो सका",
-      "noEnd": "इसकी कोई समाप्ति तिथि नहीं है।",
-      "notAppealable": "इस निर्णय की अपील यहाँ नहीं की जा सकती",
-      "notFound": "निर्णय नहीं मिला",
-      "notFoundDesc": "यह किसी दूसरे खाते का हो सकता है। जिस खाते से यह जुड़ा है उससे साइन इन करें।",
-      "openLink": "खोलें",
-      "otherWays": "इसे चुनौती देने के अन्य तरीके",
-      "reason": {
-        "context_missing": "संदर्भ गायब है",
-        "exception_applies": "एक अपवाद लागू होता है",
-        "finding_incorrect": "निष्कर्ष गलत है",
-        "not_responsible": "इसके लिए मैं ज़िम्मेदार नहीं हूँ",
-        "policy_misapplied": "नियम गलत तरीके से लागू किए गए",
-        "procedural_error": "प्रक्रिया में गलती हुई"
-      },
-      "redressOnly": "{{authority}} का आदेश। किसी सार्वजनिक प्राधिकरण के आदेश की समीक्षा समुदाय की जूरी नहीं करती, इसलिए आप इसकी अपील यहाँ नहीं कर सकते।",
-      "redressOnlyState": "{{authority}} ({{state}}) का आदेश। किसी सार्वजनिक प्राधिकरण के आदेश की समीक्षा समुदाय की जूरी नहीं करती, इसलिए आप इसकी अपील यहाँ नहीं कर सकते।",
-      "redressTitle": "निवारण कहाँ माँगें",
-      "redressWhere": "इसे चुनौती देने के लिए उस प्राधिकरण या किसी न्यायालय के सामने निवारण माँगें। विकल्प नीचे दिए हैं।",
-      "reference": "संदर्भ {{reference}}",
-      "restriction": {
-        "account_limited": "खाता सीमित किया गया",
-        "account_suspended": "खाता निलंबित किया गया",
-        "account_terminated": "खाता बंद किया गया",
-        "content_demoted": "सामग्री कम दिखाई जाती है",
-        "content_disabled": "सामग्री अक्षम की गई",
-        "content_geo_restricted": "कुछ देशों में सामग्री छिपाई गई",
-        "content_removed": "सामग्री हटाई गई",
-        "other": "प्रतिबंध"
-      },
-      "scope": {
-        "countries": "{{countries}} में",
-        "worldwide": "हर जगह"
-      },
-      "scopeTitle": "कहाँ और कितने समय के लिए",
-      "sent": "अपील भेजी गई",
-      "signInRequired": "यह निर्णय देखने के लिए साइन इन करें",
-      "signInRequiredDesc": "आपकी सामग्री के बारे में निर्णय केवल उसी व्यक्ति को दिखाया जाता है जिससे वह जुड़ा है।",
-      "since": "{{date}} से",
-      "status": {
-        "inconclusive": "तय हुआ: कोई स्पष्ट परिणाम नहीं",
-        "open": "खुली: समुदाय के समीक्षक इसे देख रहे हैं",
-        "overturned": "तय हुआ: प्रतिबंध रद्द किया गया",
-        "upheld": "तय हुआ: प्रतिबंध बना रहेगा"
-      },
-      "statusTitle": "आपकी अपील",
-      "theAuthority": "इसे जारी करने वाला प्राधिकरण",
-      "timeline": {
-        "appealOpened": "अपील दाखिल हुई",
-        "counterNoticeFiled": "प्रति-नोटिस दाखिल हुआ",
-        "inconclusive": "अपील का निर्णय: कोई स्पष्ट परिणाम नहीं",
-        "lifted": "प्रतिबंध हटाया गया",
-        "noticeReleased": "यह नोटिस आपको सौंपा गया",
-        "overturned": "अपील का निर्णय: प्रतिबंध रद्द किया गया",
-        "reinstated": "सामग्री बहाल की गई",
-        "restricted": "प्रतिबंधित",
-        "scheduled": "इसे {{date}} को लौटाने की योजना है",
-        "suitFiled": "दावा करने वाले ने मुकदमा दायर किया है: सामग्री हटी रहेगी",
-        "upheld": "अपील का निर्णय: प्रतिबंध बना रहेगा"
-      },
-      "timelineTitle": "क्या हुआ",
-      "title": "मॉडरेशन निर्णय",
-      "until": "{{date}} तक।",
-      "why": "क्यों"
-    }
+    "hide": "छिपाएँ"
   },
   "feed": {
     "caughtUp": "आपने सब कुछ देख लिया है।",
@@ -2712,16 +2180,6 @@
       "thread": {
         "title": "अभी तक कोई जवाब नहीं",
         "subtitle": "सबसे पहले जवाब दें!"
-      },
-      "origin": {
-        "importing": {
-          "title": "Bluesky से जवाब लोड हो रहे हैं",
-          "subtitle": "वे कुछ ही पलों में यहाँ दिखेंगे।"
-        },
-        "failed": {
-          "title": "Bluesky से जवाब लोड नहीं हो सके",
-          "subtitle": "इसके जवाब Bluesky पर हैं। थोड़ी देर में फिर कोशिश करें।"
-        }
       },
       "likes": {
         "title": "अभी तक कोई लाइक नहीं",
@@ -2758,11 +2216,6 @@
       "threshold": "सीमा",
       "signInRequired": "अपनी \"आपके लिए\" फ़ीड समायोजित करने के लिए साइन इन करें",
       "signInRequiredDesc": "तय करें कि कौन-से गुणवत्ता, एंगेजमेंट और सामग्री फ़िल्टर आपकी खोज फ़ीड को आकार दें।",
-      "lessLikeThis": {
-        "title": "वे पोस्ट जिन्हें आपने कम देखने को कहा",
-        "unavailable": "यह पोस्ट अब उपलब्ध नहीं है",
-        "loadFailed": "इन्हें लोड नहीं किया जा सका"
-      },
       "categories": {
         "quality": "गुणवत्ता",
         "engagement": "एंगेजमेंट",
@@ -2817,43 +2270,14 @@
       "trends": {
         "title": "अभी ट्रेंडिंग"
       }
-    },
-    "rowError": {
-      "title": "यह पोस्ट दिखाई नहीं जा सकी।",
-      "retry": "फिर से कोशिश करने के लिए टैप करें"
     }
   },
   "report": {
     "contextPlaceholder": "और जानकारी दें...",
     "failed": "रिपोर्ट भेजने में विफल।",
-    "thankYou": "हमारे समुदाय को सुरक्षित रखने में मदद के लिए धन्यवाद।",
-    "chooseReason": "रिपोर्ट करने का कम से कम एक कारण चुनें:",
-    "details": "अतिरिक्त जानकारी (वैकल्पिक)",
-    "submit": "रिपोर्ट भेजें",
-    "categories": {
-      "spam": "स्पैम",
-      "hate_speech": "नफ़रत भरा भाषण",
-      "harassment": "उत्पीड़न या बुलिंग",
-      "misinformation": "गलत जानकारी",
-      "explicit_content": "अश्लील सामग्री",
-      "child_safety": "बाल सुरक्षा",
-      "other": "अन्य",
-      "copyright": "कॉपीराइट"
-    },
-    "title": {
-      "account": "खाते की रिपोर्ट करें",
-      "topic": "विषय की रिपोर्ट करें",
-      "listing": "लिस्टिंग की रिपोर्ट करें",
-      "story": "स्टोरी की रिपोर्ट करें"
-    },
-    "copyright": {
-      "explanation": "कॉपीराइट दावों की समीक्षा समुदाय नहीं करता। Oxy के कॉपीराइट फ़ॉर्म में नोटिस दाखिल करें, जो इसे कानून के अनुसार संभालता है।",
-      "open": "कॉपीराइट फ़ॉर्म खोलें"
-    }
+    "thankYou": "हमारे समुदाय को सुरक्षित रखने में मदद के लिए धन्यवाद।"
   },
   "widgets": {
-    "emptyTrends": "अभी कोई विषय ट्रेंड में नहीं है",
-    "emptyRooms": "अभी कोई लाइव रूम नहीं है",
     "notifications": "सूचनाएँ विजेट",
     "savedPosts": "सहेजी गई पोस्ट विजेट",
     "profileStats": "प्रोफ़ाइल आँकड़े विजेट",
@@ -2866,9 +2290,6 @@
     "rateLimited": "बहुत ज़्यादा अनुवाद अनुरोध। कृपया प्रतीक्षा करें।"
   },
   "channels": {
-    "creating": "बनाया जा रहा है…",
-    "handleInvalid": "3–30 अक्षर: छोटे अक्षर, अंक, _ या -",
-    "handlePlaceholder": "हैंडल",
     "badge": {
       "a11yLabel": "यह खाता एक चैनल है"
     },
@@ -2877,10 +2298,10 @@
       "scheduledNoRepost": "शेड्यूल हो गई। प्रकाशित होने के बाद इसे अपनी प्रोफ़ाइल पर दोबारा पोस्ट करें।"
     },
     "writers": {
-      "caption": "इस प्रकाशन ने अपनी पोस्ट पर जिन लोगों का नाम दिया है।",
+      "caption": "इस चैनल ने अपनी पोस्ट पर जिन लोगों का नाम दिया है।",
       "lastWrote": "अंतिम बार {{time}} लिखा",
       "empty": "अभी कोई लेखक नहीं",
-      "emptyDetail": "यह प्रकाशन हर पोस्ट लिखने वाले का नाम देता है। अभी कोई पोस्ट प्रकाशित नहीं हुई है।"
+      "emptyDetail": "यह चैनल हर पोस्ट लिखने वाले का नाम देता है। अभी कोई पोस्ट प्रकाशित नहीं हुई है।"
     },
     "explainer": {
       "title": "चैनल के बारे में",
@@ -2923,6 +2344,14 @@
     "unsubscribe": "सदस्यता हटाएँ",
     "unsubscribed": "सदस्यता हटाई गई"
   },
+  "marketplace": {
+    "emptySearchSubtitle": "कोई और खोज शब्द या श्रेणी आज़माएँ",
+    "emptySubtitle": "इस श्रेणी में फ़ीड बनाने वाले पहले व्यक्ति बनें",
+    "emptyTitle": "कोई फ़ीड नहीं मिली",
+    "searchPlaceholder": "फ़ीड खोजें...",
+    "subscribeError": "कार्रवाई विफल",
+    "title": "फ़ीड मार्केटप्लेस"
+  },
   "notifications": {
     "tabs": {
       "pokes": "पोक",
@@ -2963,7 +2392,6 @@
       "title": "पोक"
     },
     "showLess": "कम दिखाएँ",
-    "signIn": "अपने पोक देखने के लिए साइन इन करें",
     "suggestedTitle": "सुझाए गए",
     "title": "पोक"
   },
@@ -2987,12 +2415,6 @@
     "deletePost": "पोस्ट हटाएँ",
     "deleteConfirmMessage": "क्या आप वाकई यह पोस्ट हटाना चाहते हैं? यह कार्रवाई पूर्ववत नहीं की जा सकती।",
     "cancel": "रद्द करें",
-    "lessLikeThis": "इस तरह की पोस्ट कम दिखाएँ",
-    "lessLikeThisDone": "समझ गए। बताने के लिए धन्यवाद।",
-    "lessLikeThisUndo": "पूर्ववत करें",
-    "lessLikeThisUndone": "पूर्ववत किया गया। फ़ीड रीफ़्रेश होने पर पोस्ट वापस आएगी।",
-    "lessLikeThisFailed": "सहेजा नहीं जा सका। फिर कोशिश करें।",
-    "lessLikeThisUndoFailed": "पूर्ववत नहीं किया जा सका। फिर कोशिश करें।",
     "reportPost": "पोस्ट की रिपोर्ट करें",
     "copyLink": "लिंक कॉपी करें",
     "muteUser": "@{{username}} को म्यूट करें",
@@ -3014,9 +2436,6 @@
   "replyPreferences": {
     "linear": "सीधी",
     "replySorting": "जवाबों का क्रम",
-    "sortTop": "शीर्ष जवाब पहले",
-    "sortOldest": "सबसे पुराने जवाब पहले",
-    "sortNewest": "सबसे नए जवाब पहले",
     "showRepliesAs": "जवाब ऐसे दिखाएँ",
     "threaded": "थ्रेड में"
   },
@@ -3053,10 +2472,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: Fediverse से जुड़ा एक सोशल नेटवर्क",
-    "defaultDescription": "Mention वेब पर एक सोशल नेटवर्क है। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।",
+    "defaultDescription": "Mention iOS, Android और वेब के लिए एक सोशल नेटवर्क है। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।",
     "home": {
       "title": "Mention: Fediverse से जुड़ा एक सोशल नेटवर्क",
-      "description": "Mention वेब पर एक सोशल नेटवर्क है। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।"
+      "description": "Mention iOS, Android और वेब के लिए एक सोशल नेटवर्क है। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।"
     },
     "explore": {
       "title": "एक्सप्लोर - Mention",
@@ -3111,10 +2530,6 @@
     "trendGraph": {
       "title": "ट्रेंड संबंध - Mention",
       "description": "Mention के ट्रेंड्स के पीछे के शब्द आपस में कैसे जुड़े हैं।"
-    },
-    "watch": {
-      "title": "Mention Watch: फ़िल्में, सीरीज़, वीडियो और क्लिप",
-      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -3166,8 +2581,7 @@
       "helpful": "मददगार",
       "sourcesCount": "स्रोत ({{count}})",
       "source": "स्रोत",
-      "about": "इस नोट के बारे में",
-      "sources": "स्रोत"
+      "about": "इस नोट के बारे में"
     },
     "write": {
       "title": "कम्युनिटी नोट लिखें",
@@ -3264,7 +2678,10 @@
       "banConfirm": "प्रतिबंधित करें",
       "banned": "समुदाय से प्रतिबंधित",
       "banFailed": "प्रतिबंधित नहीं किया जा सका"
-    }
+    },
+    "handleInvalid": "3–30 अक्षर: अक्षर, अंक, _ या -",
+    "creating": "बनाया जा रहा है…",
+    "handlePlaceholder": "हैंडल"
   },
   "commerce": {
     "shop": "दुकान",
@@ -3274,7 +2691,6 @@
     "collections": "संग्रह",
     "search": "Mercaria के उत्पाद खोजें",
     "empty": "कोई वस्तु नहीं मिली",
-    "profileEmptyDescription": "इस दुकान के जोड़े गए उत्पाद और संग्रह यहाँ दिखेंगे।",
     "more": "और लोड करें",
     "visitStore": "Mercaria पर दुकान देखें",
     "shopUnavailable": "यह दुकान उपलब्ध नहीं है",
@@ -3305,7 +2721,6 @@
     "moreCollectionProducts": "और लोड करें · {{title}}"
   },
   "memberships": {
-    "noReports": "अभी कोई रिपोर्ट नहीं है",
     "benefitRead": "सदस्यों की सामग्री पढ़ें",
     "benefitDiscuss": "चर्चाओं में भाग लें",
     "benefitVote": "मतदान में वोट दें",
@@ -3399,8 +2814,6 @@
     "openClips": "छोटे वीडियो खोलें",
     "reel": "वीडियो",
     "upload": "वीडियो अपलोड करें",
-    "freeUploadLimits": "3 मिनट और 720p तक के वीडियो अपलोड करें।",
-    "plusUploadLimits": "20 मिनट और 1080p तक के वीडियो अपलोड करें।",
     "uploadTitle": "वीडियो का शीर्षक",
     "uploadDescription": "विवरण",
     "chooseFile": "वीडियो फ़ाइल चुनें",
@@ -3420,16 +2833,12 @@
     "addThought": "एक विचार जोड़ें…",
     "unavailable": "वीडियो उपलब्ध नहीं",
     "shared_a_post": "ने एक पोस्ट साझा की",
-    "download": "डाउनलोड करें",
-    "downloadFailed": "यह वीडियो डाउनलोड नहीं हो सका।",
     "link_copied": "लिंक कॉपी हुआ",
     "sharing_not_available": "साझा करना उपलब्ध नहीं",
     "share_failed": "पोस्ट साझा करने में विफल",
     "load_failed": "वीडियो लोड नहीं हो सके",
     "load_failed_description": "अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
     "empty_description": "देखने के लिए सामग्री उपलब्ध होने पर वीडियो यहाँ दिखाई देंगे। जल्द ही फिर देखें।",
-    "following_empty": "आप जिन्हें फ़ॉलो करते हैं उनके कोई वीडियो नहीं",
-    "following_empty_description": "जब आपके फ़ॉलो किए गए लोग वीडियो पोस्ट करेंगे, तो वे यहाँ दिखेंगे।",
     "no_video_posts_yet": "अभी कोई वीडियो पोस्ट नहीं",
     "on_mention": "Mention पर",
     "play": "चलाएँ",
@@ -3450,18 +2859,12 @@
     "unsave": "सहेजे गए से हटाएँ",
     "share": "साझा करें",
     "sendInAllo": "Allo में भेजें",
-    "askAlia": "इस वीडियो के बारे में Alia से पूछें",
-    "askAliaPrompt": "Mention पर इस वीडियो के बारे में बताओ: “{{title}}” ({{link}})",
-    "fromAuthor": "{{name}} से",
-    "related": "संबंधित",
-    "followerCount_one": "{{formattedCount}} फ़ॉलोअर",
-    "followerCount_other": "{{formattedCount}} फ़ॉलोअर्स",
-    "boostCount_one": "{{formattedCount}} Boost",
-    "boostCount_other": "{{formattedCount}} Boost",
     "tabs": {
       "forYou": "आपके लिए",
       "following": "फ़ॉलो कर रहे हैं"
-    }
+    },
+    "askAlia": "इस वीडियो के बारे में Gemies से पूछें",
+    "askAliaPrompt": "Mention पर इस वीडियो के बारे में बताओ: “{{title}}” ({{link}})"
   },
   "insights": {
     "activeDaysShort": "सक्रिय दिन",
@@ -3563,7 +2966,6 @@
     }
   },
   "search": {
-    "seeAll": "सभी देखें",
     "filters": {
       "label": "पोस्ट फ़िल्टर करें",
       "media": "मीडिया वाली",
@@ -3603,8 +3005,7 @@
       "hashtags": "हैशटैग",
       "lists": "सूचियाँ",
       "saved": "सहेजे गए",
-      "starterPacks": "स्टार्टर पैक",
-      "videos": "वीडियो"
+      "starterPacks": "स्टार्टर पैक"
     },
     "sections": {
       "posts": "पोस्ट",
@@ -3613,12 +3014,12 @@
       "hashtags": "हैशटैग",
       "lists": "सूचियाँ",
       "saved": "सहेजे गए",
-      "starterPacks": "स्टार्टर पैक",
-      "videos": "वीडियो"
+      "starterPacks": "स्टार्टर पैक"
     },
     "external": {
       "follow": "फ़ॉलो करें",
       "following": "फ़ॉलो कर रहे हैं",
+      "requested": "अनुरोध भेजा",
       "followFailed": "इस खाते को फ़ॉलो नहीं किया जा सका"
     },
     "error": {
@@ -3630,33 +3031,6 @@
     "suggestions": {
       "goToProfile": "@{{handle}} पर जाएँ",
       "completeOperator": "{{prefix}}: पूरा करें"
-    },
-    "videoFilters": {
-      "title": "फ़िल्टर",
-      "active": "लागू फ़िल्टर",
-      "uploadDate": "अपलोड की तारीख",
-      "duration": "अवधि",
-      "orientation": "ओरिएंटेशन",
-      "sortBy": "इसके अनुसार क्रमबद्ध करें",
-      "anyTime": "कभी भी",
-      "anyDuration": "कोई भी अवधि",
-      "anyOrientation": "कोई भी ओरिएंटेशन",
-      "short": "4 मिनट से कम",
-      "medium": "4–20 मिनट",
-      "long": "20 मिनट से ज़्यादा",
-      "hour": "पिछला एक घंटा",
-      "today": "आज",
-      "week": "इस हफ़्ते",
-      "month": "इस महीने",
-      "year": "इस साल",
-      "relevance": "प्रासंगिकता",
-      "date": "अपलोड की तारीख",
-      "views": "व्यू की संख्या",
-      "landscape": "हॉरिज़ॉन्टल",
-      "vertical": "वर्टिकल"
-    },
-    "videos": {
-      "placeholder": "वीडियो खोजें"
     }
   },
   "connections": {
@@ -3683,8 +3057,7 @@
     "trendHidden": "ट्रेंड छिपाया गया",
     "roomHidden": "रूम छिपाया गया",
     "linkCopied": "लिंक क्लिपबोर्ड पर कॉपी हुआ",
-    "shareFailed": "साझा नहीं किया जा सका। कृपया फिर कोशिश करें।",
-    "moreOptions": "और विकल्प"
+    "shareFailed": "साझा नहीं किया जा सका। कृपया फिर कोशिश करें।"
   },
   "user": {
     "unknown": "अज्ञात उपयोगकर्ता"
@@ -3715,10 +3088,6 @@
       "daysAgo": "{{count}} दि."
     },
     "peopleCount": "{{formatted}} लोग",
-    "person": {
-      "kind": "व्यक्ति",
-      "mentionedBy": "{{formatted}} लोगों ने उल्लेख किया"
-    },
     "postCount": "{{formatted}} पोस्ट",
     "category": {
       "news": "समाचार",
@@ -3728,9 +3097,6 @@
       "video-games": "वीडियो गेम",
       "science": "विज्ञान",
       "other": ""
-    },
-    "cashtag": {
-      "change24h": "24 घंटे में {{change}}"
     }
   },
   "transparency": {
@@ -3864,159 +3230,107 @@
     "title": "श्रेणियाँ",
     "primary": "प्राथमिक"
   },
-  "accounts": {
-    "accountCategory": {
-      "news": "समाचार",
-      "politics": "राजनीति और नीति",
-      "business": "व्यापार",
-      "startup": "स्टार्टअप और उद्यमिता",
-      "finance": "वित्त और निवेश",
-      "crypto": "क्रिप्टो और web3",
-      "marketplace": "मार्केटप्लेस और क्लासिफ़ाइड",
-      "retail": "रिटेल और ई-कॉमर्स",
-      "real_estate": "रियल एस्टेट",
-      "agency": "रियल एस्टेट एजेंसी",
-      "landlord": "मकान मालिक और प्रॉपर्टी मैनेजमेंट",
-      "cooperative": "हाउसिंग सोसाइटी",
-      "architecture": "आर्किटेक्चर और निर्माण",
-      "technology": "टेक्नोलॉजी",
-      "software": "सॉफ़्टवेयर और डेवलपमेंट",
-      "ai": "AI और मशीन लर्निंग",
-      "security": "सुरक्षा और निजता",
-      "automation": "ऑटोमेशन और टूल",
-      "science": "विज्ञान और रिसर्च",
-      "education": "शिक्षा और प्रशिक्षण",
-      "books": "किताबें और लेखन",
-      "health": "स्वास्थ्य और चिकित्सा",
-      "fitness": "फ़िटनेस और सेहत",
-      "sports": "खेल",
-      "gaming": "गेमिंग और ई-स्पोर्ट्स",
-      "music": "संगीत",
-      "film": "फ़िल्म और टीवी",
-      "podcast": "पॉडकास्ट और ऑडियो",
-      "art": "कला और डिज़ाइन",
-      "photography": "फ़ोटोग्राफ़ी",
-      "comedy": "कॉमेडी",
-      "food": "खाना-पीना",
-      "travel": "यात्रा और जगहें",
-      "fashion": "फ़ैशन और ब्यूटी",
-      "home_garden": "घर और बगीचा",
-      "diy": "DIY और मेकिंग",
-      "automotive": "कार और मोटरिंग",
-      "animals": "जानवर और पालतू",
-      "family": "परिवार और पेरेंटिंग",
-      "nonprofit": "गैर-लाभकारी और चैरिटी",
-      "government": "सरकार और सार्वजनिक क्षेत्र",
-      "community": "स्थानीय समुदाय",
-      "activism": "सक्रियता और पैरवी",
-      "environment": "पर्यावरण और स्थिरता",
-      "religion": "धर्म और आध्यात्म",
-      "other": "अन्य"
-    }
-  },
   "camera": {
-    "permissionTitle": "Mention को कैमरा इस्तेमाल करने दें",
-    "permissionBody": "यहाँ लिए गए फ़ोटो और वीडियो तभी पोस्ट होते हैं जब आप चुनते हैं।",
-    "permissionAllow": "कैमरे की अनुमति दें",
-    "shutter": "फ़ोटो लें",
-    "shutterHint": "वीडियो रिकॉर्ड करने के लिए दबाए रखें, और ज़ूम करने के लिए ऊपर खींचें",
-    "shutterHintVideo": "रोकने के लिए फिर से टैप करें",
-    "record": "रिकॉर्डिंग शुरू करें",
-    "stop": "रिकॉर्डिंग रोकें",
-    "modePhoto": "फ़ोटो",
-    "modeVideo": "वीडियो",
-    "flash": "फ़्लैश",
-    "flashOff": "बंद",
-    "flashAuto": "ऑटो",
-    "flashOn": "चालू",
-    "timer": "टाइमर",
-    "timerOff": "बंद",
-    "zoomTo": "{{amount}} पर ज़ूम करें",
-    "flip": "कैमरा बदलें",
-    "retake": "दोबारा लें",
-    "addText": "टेक्स्ट जोड़ें",
-    "publish": "पोस्ट करें",
-    "uploadFailed": "वह अपलोड नहीं हुआ। अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+    "permissionTitle": "Let Mention use the camera",
+    "permissionBody": "Photos and videos you take here are only posted when you choose to.",
+    "permissionAllow": "Allow camera",
+    "shutter": "Take a photo",
+    "shutterHint": "Hold to record a video, and drag up to zoom",
+    "shutterHintVideo": "Tap again to stop",
+    "record": "Start recording",
+    "stop": "Stop recording",
+    "modePhoto": "Photo",
+    "modeVideo": "Video",
+    "flash": "Flash",
+    "flashOff": "Off",
+    "flashAuto": "Auto",
+    "flashOn": "On",
+    "timer": "Timer",
+    "timerOff": "Off",
+    "zoomTo": "Zoom to {{amount}}",
+    "flip": "Switch camera",
+    "retake": "Retake",
+    "addText": "Add text",
+    "publish": "Post",
+    "uploadFailed": "That didn't upload. Check your connection and try again.",
     "publishFailed": "प्रकाशन की पुष्टि नहीं हो सकी। दोबारा कोशिश करने से पहले अपनी पोस्ट जाँचें। आपका कैप्चर अभी यहीं है।",
     "preparing": "तैयारी हो रही है…",
     "recordingFailed": "रिकॉर्डिंग विफल रही। कृपया फिर से कोशिश करें।",
-    "open": "कैमरा खोलें",
-    "stopRecording": "रिकॉर्डिंग रोकें",
-    "shutterVideo": "फ़ोटो के लिए टैप करें, वीडियो के लिए दबाए रखें"
+    "open": "कैमरा खोलें"
   },
   "jobs": {
     "detail": {
-      "linkCopied": "लिंक कॉपी हुआ",
-      "shareFailed": "यह नौकरी शेयर नहीं की जा सकी",
-      "reportSubmitted": "धन्यवाद — इस लिस्टिंग की रिपोर्ट कर दी गई है",
-      "reportFailed": "यह रिपोर्ट भेजी नहीं जा सकी",
-      "title": "नौकरी",
-      "notFound": "यह नौकरी नहीं मिली",
-      "skills": "कौशल",
-      "apply": "आवेदन करें",
-      "applyOnMention": "Mention पर आवेदन करें",
-      "share": "शेयर करें",
-      "report": "इस लिस्टिंग की रिपोर्ट करें"
+      "linkCopied": "Link copied",
+      "shareFailed": "Could not share this job",
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "title": "Job",
+      "notFound": "This job could not be found",
+      "skills": "Skills",
+      "apply": "Apply",
+      "applyOnMention": "Apply on Mention",
+      "share": "Share",
+      "report": "Report this listing"
     },
     "mine": {
-      "actionFailed": "वह कार्रवाई विफल रही",
-      "discardTitle": "यह ड्राफ़्ट छोड़ दें?",
-      "discardMessage": "इससे ड्राफ़्ट बंद हो जाएगा। यह अब सक्रिय के रूप में नहीं दिखेगा।",
-      "title": "मेरी नौकरियाँ",
-      "create": "नौकरी बनाएँ",
-      "loadFailed": "आपकी नौकरियाँ लोड नहीं हो सकीं",
-      "emptyTitle": "अभी कोई नौकरी नहीं",
-      "emptySubtitle": "अपने द्वारा संचालित किसी संगठन या प्रोजेक्ट खाते के लिए नौकरी की लिस्टिंग बनाएँ।",
-      "publishedAgo": "{{time}} प्रकाशित",
-      "createdAgo": "{{time}} बनाई गई",
-      "applications": "{{count}} आवेदन",
-      "publish": "प्रकाशित करें",
-      "discard": "छोड़ दें",
-      "pause": "रोकें",
-      "close": "बंद करें",
-      "duplicate": "डुप्लिकेट करें",
-      "viewApplications": "आवेदन देखें"
+      "actionFailed": "That action failed",
+      "discardTitle": "Discard this draft?",
+      "discardMessage": "This closes the draft. It will no longer appear as active.",
+      "title": "My jobs",
+      "create": "Create job",
+      "loadFailed": "Could not load your jobs",
+      "emptyTitle": "No jobs yet",
+      "emptySubtitle": "Create a job listing for an organization or project account you operate.",
+      "publishedAgo": "Published {{time}}",
+      "createdAgo": "Created {{time}}",
+      "applications": "{{count}} applications",
+      "publish": "Publish",
+      "discard": "Discard",
+      "pause": "Pause",
+      "close": "Close",
+      "duplicate": "Duplicate",
+      "viewApplications": "View applications"
     },
     "discovery": {
-      "reportSubmitted": "धन्यवाद — इस लिस्टिंग की रिपोर्ट कर दी गई है",
-      "reportFailed": "यह रिपोर्ट भेजी नहीं जा सकी",
-      "reportTitle": "इस लिस्टिंग की रिपोर्ट करें",
-      "reportSubtitle": "यह नौकरी किसी दूसरी साइट से इंडेक्स की गई है। आपकी रिपोर्ट Clarity के ज़रिए उसके स्रोत को भेजी जाती है।",
-      "unsave": "सहेजे गए से हटाएँ",
-      "save": "नौकरी सहेजें",
-      "onMention": "Mention पर",
-      "viaSource": "{{domain}} · Clarity के ज़रिए",
-      "report": "रिपोर्ट करें",
-      "saved": "नौकरी सहेजी गई",
-      "unsaved": "सहेजे गए से हटाई गई",
-      "searchPlaceholder": "नौकरियाँ खोजें",
-      "location": "स्थान",
-      "hideFilters": "फ़िल्टर छिपाएँ",
-      "moreFilters": "और फ़िल्टर",
-      "datePosted": "पोस्ट की तारीख़",
-      "anyTime": "कभी भी",
-      "past24h": "पिछले 24 घंटे",
-      "pastWeek": "पिछला हफ़्ता",
-      "pastMonth": "पिछला महीना",
-      "errorTitle": "नौकरियाँ लोड नहीं हो सकीं",
-      "errorMessage": "अपना कनेक्शन जाँचें और फिर कोशिश करें।",
-      "emptyTitle": "कोई नौकरी नहीं मिली",
-      "emptySubtitle": "कोई दूसरी खोज आज़माएँ या कोई फ़िल्टर हटाएँ।",
-      "title": "नौकरियाँ"
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "reportTitle": "Report this listing",
+      "reportSubtitle": "This job is indexed from another site. Your report goes to its source, via Clarity.",
+      "unsave": "Remove from saved",
+      "save": "Save job",
+      "onMention": "On Mention",
+      "viaSource": "{{domain}} · via Clarity",
+      "report": "Report",
+      "saved": "Job saved",
+      "unsaved": "Removed from saved",
+      "searchPlaceholder": "Search jobs",
+      "location": "Location",
+      "hideFilters": "Hide filters",
+      "moreFilters": "More filters",
+      "datePosted": "Date posted",
+      "anyTime": "Any time",
+      "past24h": "Past 24h",
+      "pastWeek": "Past week",
+      "pastMonth": "Past month",
+      "errorTitle": "Could not load jobs",
+      "errorMessage": "Check your connection and try again.",
+      "emptyTitle": "No jobs found",
+      "emptySubtitle": "Try a different search or clear a filter.",
+      "title": "Jobs"
     },
     "create": {
-      "employerPickerTitle": "इस रूप में प्रकाशित करें",
-      "noEmployers": "आप अभी किसी संगठन या प्रोजेक्ट खाते का संचालन नहीं करते। नौकरी प्रकाशित करने के लिए एक बनाएँ।",
-      "published": "नौकरी प्रकाशित हुई",
-      "savedDraft": "ड्राफ़्ट सहेजा गया",
-      "entitlementFailed": "यह खाता अभी नौकरी प्रकाशित नहीं कर सकता",
-      "failed": "यह नौकरी सहेजी नहीं जा सकी",
-      "title": "नौकरी बनाएँ",
-      "employer": "इस रूप में प्रकाशित करें",
-      "selectEmployer": "कोई संगठन या प्रोजेक्ट चुनें",
-      "jobTitle": "नौकरी का शीर्षक",
-      "description": "विवरण",
-      "location": "स्थान",
+      "employerPickerTitle": "Publish as",
+      "noEmployers": "You do not operate an organization or project account yet. Create one to publish a job.",
+      "published": "Job published",
+      "savedDraft": "Draft saved",
+      "entitlementFailed": "This account cannot publish a job right now",
+      "failed": "Could not save this job",
+      "title": "Create job",
+      "employer": "Publish as",
+      "selectEmployer": "Select an organization or project",
+      "jobTitle": "Job title",
+      "description": "Description",
+      "location": "Location",
       "locationNone": "कोई नहीं",
       "locationPlace": "शहर या क्षेत्र",
       "locationCountry": "केवल देश",
@@ -4031,121 +3345,81 @@
       "selectCurrency": "कोई मुद्रा चुनें",
       "currencySearchLabel": "मुद्राएँ खोजें",
       "noMatches": "कोई मेल नहीं मिला",
-      "workplaceType": "कार्यस्थल का प्रकार",
-      "notSpecified": "निर्दिष्ट नहीं",
-      "employmentType": "रोज़गार का प्रकार",
-      "salary": "वेतन (वैकल्पिक)",
-      "salaryMin": "न्यूनतम",
-      "salaryMax": "अधिकतम",
-      "currency": "मुद्रा",
-      "salaryInterval": "प्रति",
-      "skills": "कौशल",
-      "addSkill": "कौशल जोड़ें",
-      "applicationMode": "लोग आवेदन कैसे करें?",
-      "applyViaMention": "Mention पर",
-      "applyExternally": "बाहरी लिंक",
-      "externalApplyUrl": "आवेदन URL",
-      "applyViaMentionHint": "आवेदक Mention के ज़रिए आवेदन करते हैं, और आप अपने डैशबोर्ड से आवेदनों की समीक्षा करेंगे।",
-      "saveDraft": "ड्राफ़्ट सहेजें",
-      "publish": "प्रकाशित करें"
+      "workplaceType": "Workplace type",
+      "notSpecified": "Not specified",
+      "employmentType": "Employment type",
+      "salary": "Salary (optional)",
+      "salaryMin": "Min",
+      "salaryMax": "Max",
+      "currency": "Currency",
+      "salaryInterval": "Per",
+      "skills": "Skills",
+      "addSkill": "Add a skill",
+      "applicationMode": "How do people apply?",
+      "applyViaMention": "On Mention",
+      "applyExternally": "External link",
+      "externalApplyUrl": "Application URL",
+      "applyViaMentionHint": "Applicants apply through Mention, and you’ll review applications from your dashboard.",
+      "saveDraft": "Save draft",
+      "publish": "Publish"
     },
     "edit": {
-      "saved": "नौकरी अपडेट हुई",
-      "failed": "ये बदलाव सहेजे नहीं जा सके",
-      "title": "नौकरी संपादित करें",
-      "loadFailed": "यह नौकरी लोड नहीं हो सकी",
-      "save": "बदलाव सहेजें",
-      "metricsViews": "व्यू",
-      "metricsApplyStarts": "आवेदन शुरू किए गए",
-      "metricsExternalClicks": "बाहरी क्लिक",
-      "metricsCompleted": "पूरे हुए आवेदन"
+      "saved": "Job updated",
+      "failed": "Could not save these changes",
+      "title": "Edit job",
+      "loadFailed": "Could not load this job",
+      "save": "Save changes",
+      "metricsViews": "Views",
+      "metricsApplyStarts": "Apply starts",
+      "metricsExternalClicks": "External clicks",
+      "metricsCompleted": "Completed applications"
     },
     "apply": {
-      "thisEmployer": "यह नियोक्ता",
-      "resumeAttached": "रिज़्यूमे संलग्न है",
-      "submitted": "आवेदन भेजा गया",
-      "failed": "आपका आवेदन भेजा नहीं जा सका",
-      "title": "आवेदन करें",
-      "unavailable": "इस नौकरी के लिए Mention पर आवेदन नहीं किया जा सकता",
-      "notAccepting": "यह नौकरी अभी आवेदन स्वीकार नहीं कर रही है",
-      "reviewTitle": "जो साझा कर रहे हैं उसकी समीक्षा करें",
-      "reviewSubtitle": "{{employer}} को ठीक यही दिखेगा। आपके Mention खाते की और कोई जानकारी साझा नहीं की जाती।",
-      "displayName": "नाम",
-      "notProvided": "उपलब्ध नहीं कराया गया",
-      "contactMethod": "संपर्क का तरीका (ईमेल आदि)",
-      "coverNote": "कवर नोट (वैकल्पिक)",
-      "portfolio": "पोर्टफ़ोलियो लिंक (वैकल्पिक)",
-      "resume": "रिज़्यूमे",
-      "backToEdit": "संपादित करें",
-      "submit": "आवेदन जमा करें",
-      "privacyNote": "नियोक्ता के साथ केवल वही फ़ील्ड साझा किए जाते हैं जो आप यहाँ भरते हैं — आपकी पोस्ट, फ़ॉलो, लाइक या DM कभी नहीं।",
-      "signInRequired": "आवेदन करने के लिए साइन इन करें",
-      "addLink": "लिंक जोड़ें",
-      "attachResume": "रिज़्यूमे संलग्न करें",
-      "review": "समीक्षा करें और जमा करें"
+      "thisEmployer": "this employer",
+      "resumeAttached": "Resume attached",
+      "submitted": "Application sent",
+      "failed": "Could not submit your application",
+      "title": "Apply",
+      "unavailable": "This job cannot be applied to on Mention",
+      "notAccepting": "This job is not currently accepting applications",
+      "reviewTitle": "Review what you are sharing",
+      "reviewSubtitle": "This is exactly what {{employer}} will see. Nothing else about your Mention account is shared.",
+      "displayName": "Name",
+      "notProvided": "Not provided",
+      "contactMethod": "Contact method (email, etc.)",
+      "coverNote": "Cover note (optional)",
+      "portfolio": "Portfolio links (optional)",
+      "resume": "Resume",
+      "backToEdit": "Edit",
+      "submit": "Submit application",
+      "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+      "addLink": "Add a link",
+      "attachResume": "Attach a resume",
+      "review": "Review and submit"
     },
     "applications": {
-      "title": "आवेदन",
-      "all": "सभी",
-      "forbidden": "केवल इस नौकरी के संचालक ही आवेदन देख सकते हैं",
-      "errorTitle": "आवेदन लोड नहीं हो सके",
-      "emptyTitle": "अभी कोई आवेदन नहीं",
-      "unnamed": "आवेदक",
-      "viewDetails": "विवरण देखें",
-      "statusUpdated": "स्थिति अपडेट हुई",
-      "statusFailed": "स्थिति अपडेट नहीं हो सकी",
-      "noteFailed": "यह नोट जोड़ा नहीं जा सका",
-      "appliedAgo": "{{time}} आवेदन किया",
-      "contact": "संपर्क",
-      "coverNote": "कवर नोट",
-      "portfolio": "पोर्टफ़ोलियो लिंक",
-      "viewResume": "रिज़्यूमे देखें",
-      "changeStatus": "स्थिति बदलें",
-      "internalNotes": "आंतरिक नोट (आवेदक को कभी नहीं दिखते)",
-      "noNotes": "अभी कोई नोट नहीं",
-      "addNote": "नोट जोड़ें"
+      "title": "Applications",
+      "all": "All",
+      "forbidden": "Only this job’s operators can view applications",
+      "errorTitle": "Could not load applications",
+      "emptyTitle": "No applications yet",
+      "unnamed": "Applicant",
+      "viewDetails": "View details",
+      "statusUpdated": "Status updated",
+      "statusFailed": "Could not update status",
+      "noteFailed": "Could not add this note",
+      "appliedAgo": "Applied {{time}}",
+      "contact": "Contact",
+      "coverNote": "Cover note",
+      "portfolio": "Portfolio links",
+      "viewResume": "View resume",
+      "changeStatus": "Change status",
+      "internalNotes": "Internal notes (never shown to the applicant)",
+      "noNotes": "No notes yet",
+      "addNote": "Add a note"
     },
     "signInRequired": "नौकरियाँ प्रकाशित करने के लिए साइन इन करें",
-    "signInRequiredDesc": "नौकरियाँ आपके द्वारा संचालित किसी संगठन या प्रोजेक्ट खाते से प्रकाशित की जाती हैं।",
-    "workplace": {
-      "onsite": "ऑफ़िस से",
-      "hybrid": "हाइब्रिड",
-      "remote": "रिमोट"
-    },
-    "employment": {
-      "fullTime": "पूर्णकालिक",
-      "partTime": "अंशकालिक",
-      "contract": "अनुबंध",
-      "temporary": "अस्थायी",
-      "internship": "इंटर्नशिप",
-      "volunteer": "स्वयंसेवा",
-      "perDiem": "दैनिक आधार पर",
-      "other": "अन्य"
-    },
-    "interval": {
-      "hour": "घंटा",
-      "day": "दिन",
-      "week": "सप्ताह",
-      "month": "महीना",
-      "year": "वर्ष"
-    },
-    "salary": {
-      "upTo": "{{amount}} तक"
-    },
-    "reportReason": {
-      "scam": "घोटाला या धोखाधड़ी",
-      "discriminatory": "भेदभावपूर्ण",
-      "alreadyFilled": "पद पहले ही भर चुका है",
-      "duplicate": "डुप्लिकेट लिस्टिंग",
-      "misleading": "भ्रामक जानकारी",
-      "other": "अन्य"
-    },
-    "status": {
-      "paused": "रोका गया",
-      "closed": "बंद",
-      "expired": "समाप्त",
-      "draft": "ड्राफ़्ट"
-    }
+    "signInRequiredDesc": "नौकरियाँ आपके द्वारा संचालित किसी संगठन या प्रोजेक्ट खाते से प्रकाशित की जाती हैं।"
   },
   "notFound": {
     "title": "यह पेज मौजूद नहीं है",
@@ -4173,37 +3447,37 @@
     "free": "निःशुल्क"
   },
   "events": {
-    "title": "इवेंट",
-    "loading": "इवेंट लोड हो रहा है…",
-    "unavailable": "यह इवेंट उपलब्ध नहीं है।",
-    "retry": "फिर से कोशिश करें",
-    "cancelled": "यह इवेंट रद्द कर दिया गया है।",
-    "signIn": "रजिस्टर करने के लिए साइन इन करें",
-    "privacy": "उपस्थिति डिफ़ॉल्ट रूप से निजी है। आयोजक पूरी उपस्थित लोगों की सूची देख सकते हैं।",
-    "public": "मुझे सार्वजनिक रूप से दिखाएँ",
-    "visible": "आपकी उपस्थिति सार्वजनिक है।",
-    "private": "आपकी उपस्थिति निजी है।",
-    "saveVisibility": "दृश्यता का चयन सहेजें",
-    "register": "रजिस्टर करें",
-    "withdraw": "मेरी उपस्थिति रद्द करें",
-    "fullRoster": "सभी उपस्थित लोग देखें (केवल आयोजक)",
-    "publicRoster": "सार्वजनिक उपस्थित लोग देखें",
-    "rosterFailed": "उपस्थित लोगों को लोड नहीं किया जा सका।",
-    "attendee": "उपस्थित व्यक्ति",
-    "privateLabel": "निजी",
-    "more": "और लोड करें",
-    "edit": "इवेंट संपादित करें",
-    "cancel": "इवेंट रद्द करें",
-    "cancelWarning": "रद्द करना स्थायी है। उपस्थित लोगों को सूचित किया जाएगा।",
-    "confirmCancel": "रद्द करने की पुष्टि करें",
-    "keep": "इवेंट रखें",
-    "failed": "सहेजा नहीं जा सका। इवेंट भर गया, बंद या बदल गया हो सकता है। रीफ़्रेश करके फिर से कोशिश करें।",
-    "noticeUpdated": "ने आपके द्वारा शामिल होने वाला इवेंट अपडेट किया",
-    "noticeCancelled": "ने आपके द्वारा शामिल होने वाला इवेंट रद्द किया",
-    "capacity": "क्षमता (असीमित के लिए खाली छोड़ें)",
-    "manage": "इवेंट का विवरण और उपस्थिति प्रबंधित करें",
-    "attendance_one": "{{count}} व्यक्ति शामिल",
-    "attendance_other": "{{count}} लोग शामिल"
+    "title": "Event",
+    "loading": "Loading event…",
+    "unavailable": "This event is unavailable.",
+    "retry": "Try again",
+    "cancelled": "This event has been cancelled.",
+    "signIn": "Sign in to register",
+    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
+    "public": "Show me publicly",
+    "visible": "Your attendance is public.",
+    "private": "Your attendance is private.",
+    "saveVisibility": "Save visibility choice",
+    "register": "Register",
+    "withdraw": "Cancel my attendance",
+    "fullRoster": "View all attendees (organizers only)",
+    "publicRoster": "View public attendees",
+    "rosterFailed": "Could not load attendees.",
+    "attendee": "Attendee",
+    "privateLabel": "Private",
+    "more": "Load more",
+    "edit": "Edit event",
+    "cancel": "Cancel event",
+    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
+    "confirmCancel": "Confirm cancellation",
+    "keep": "Keep event",
+    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
+    "noticeUpdated": "updated an event you are attending",
+    "noticeCancelled": "cancelled an event you are attending",
+    "capacity": "Capacity (leave empty for unlimited)",
+    "manage": "Manage event details and attendance",
+    "attendance_one": "{{count}} attending",
+    "attendance_other": "{{count}} attending"
   },
   "safety": {
     "contentUnavailable": "यह सामग्री उपलब्ध नहीं है",
@@ -4263,11 +3537,7 @@
       "starterPacks": "स्टार्टर पैक"
     },
     "trending": {
-      "title": "अभी ट्रेंडिंग",
-      "empty": "कोई ट्रेंडिंग विषय उपलब्ध नहीं है",
-      "yesterday": "कल",
-      "dayTrends_one": "{{date}} · {{count}} ट्रेंड",
-      "dayTrends_other": "{{date}} · {{count}} ट्रेंड"
+      "title": "अभी ट्रेंडिंग"
     }
   },
   "discovery": {
@@ -4281,26 +3551,25 @@
     "placeholder": "Mention में खोजें"
   },
   "auth": {
-    "signup": {
-      "legalNotice": "साइन अप करके आप Mention की {{terms}} और {{privacy}} से सहमत होते हैं।"
-    },
     "signIn": {
       "createAccount": "खाता बनाएँ",
       "valueProp": "एक ही खाते से Mention और पूरे फ़ेडिवर्स के लोगों को फ़ॉलो करें।",
       "subtitle": "देखें अभी दुनिया में क्या हो रहा है।",
       "title": "Mention में लॉग इन करें",
-      "withOxy": "Oxy से साइन इन करें",
-      "commonsMissing": "आपके पास Commons नहीं है? अपनी Oxy ID से साइन इन करने के लिए ऐप पाएँ।",
-      "failed": "हम आपको साइन इन नहीं कर सके। फिर से कोशिश करें।",
-      "signOutFailed": "हम आपको साइन आउट नहीं कर सके। फिर से कोशिश करें।"
+      "withOxy": "Oxy से साइन इन करें"
     },
     "banner": {
-      "continueWithOxy": "Oxy के साथ जारी रखें",
       "createAccount": "खाता बनाएँ",
       "signIn": "साइन इन",
       "title": "जो हो रहा है उसे मिस न करें",
       "subtitle": "Mention के लोगों को सबसे पहले पता चलता है।",
-      "listEnd": "और देखने के लिए साइन इन करें"
+      "continueWithOxy": "Oxy के साथ जारी रखें"
+    },
+    "gate": {
+      "title": "और देखने के लिए मुफ़्त खाता बनाएँ"
+    },
+    "signup": {
+      "legalNotice": "साइन अप करके आप Mention की {{terms}} और {{privacy}} से सहमत होते हैं।"
     }
   },
   "welcome": {
@@ -4311,9 +3580,7 @@
     "finish": "हो गया",
     "interests": {
       "title": "आपकी रुचि किसमें है?",
-      "friends": "दोस्त और परिवार",
-      "friendsHint": "«आपके लिए» में आपको उन लोगों की ज़्यादा पोस्ट दिखेंगी जिन्हें आप फ़ॉलो करते हैं।",
-      "description": "और विषय और लोग खोजने के लिए कोई विषय चुनें। किसी को फ़ॉलो करने के लिए उसके नाम पर टैप करें।"
+      "description": "कुछ विषय चुनें। ये आपकी फ़ीड को आकार देते हैं और हर Oxy ऐप में आपके साथ रहते हैं।"
     },
     "people": {
       "title": "फ़ॉलो करने के लिए लोग खोजें",
@@ -4325,33 +3592,14 @@
       "loadError": "स्टार्टर पैक लोड नहीं हो सके।",
       "signInToFollow": "स्टार्टर पैक फ़ॉलो करने के लिए साइन इन करें।",
       "followAll": "सभी को फ़ॉलो करें",
-      "followingAll": "सभी को फ़ॉलो कर रहे हैं",
-      "followNamed": "{{name}} को फ़ॉलो करें",
-      "peopleError": "सुझाव लोड नहीं हो सके।",
-      "packMembers_one": "{{count}} खाता",
-      "packMembers_other": "{{count}} खाते",
-      "selected_one": "फ़ॉलो करने के लिए {{count}}",
-      "selected_other": "फ़ॉलो करने के लिए {{count}}"
+      "followingAll": "सभी को फ़ॉलो कर रहे हैं"
     },
     "profile": {
       "title": "इसे अपना बनाएँ",
       "description": "फ़ोटो और बायो जोड़ें ताकि लोग जानें कि वे किसे फ़ॉलो कर रहे हैं।",
       "heading": "आपकी प्रोफ़ाइल",
       "body": "फ़ोटो और छोटा बायो लोगों को आपको वापस फ़ॉलो करने में मदद करते हैं। आप इन्हें कभी भी सेटिंग्स में बदल सकते हैं।",
-      "edit": "प्रोफ़ाइल संपादित करें",
-      "bioPlaceholder": "आपका बायो यहाँ दिखेगा।",
-      "photoSet": "जोड़ी गई"
-    },
-    "notNow": "अभी नहीं",
-    "preview": "पूर्वावलोकन",
-    "done": {
-      "title": "सब तैयार है",
-      "body": "आपकी फ़ीड तैयार है। आप अपनी रुचियाँ और जिन्हें फ़ॉलो करते हैं, उन्हें कभी भी बदल सकते हैं।",
-      "cta": "मेरी फ़ीड पर जाएँ",
-      "topics_one": "{{count}} विषय",
-      "topics_other": "{{count}} विषय",
-      "people_one": "{{count}} व्यक्ति",
-      "people_other": "{{count}} लोग"
+      "edit": "प्रोफ़ाइल संपादित करें"
     }
   },
   "privateMentions": {
@@ -4375,464 +3623,7 @@
       "subtitle": "जो पोस्ट केवल आप और उल्लिखित लोग देख सकते हैं, वे यहां दिखेंगी। कंपोज़र में \"निजी उल्लेख\" चुनकर शुरू करें।"
     }
   },
-  "trust": {
-    "explainer": {
-      "title": "भरोसे का बैज",
-      "thisAccount": "इस खाते ने {{score}}% भरोसा कमाया है।",
-      "meaning": "यह बैज उस Oxy Ethos को दिखाता है जो किसी खाते ने कमाया है: भरोसेमंद लोगों से समर्थन पाकर, सत्यापित असली व्यक्ति होकर और मॉडरेशन में मदद करके।",
-      "scale": "बैज 1% से 100% तक का प्रतिशत दिखाता है, जो Oxy Ethos से कमाया जाता है। प्रतिशत जितना ज़्यादा, बैज उतना नीला।",
-      "notForSale": "इस बैज को कोई खरीद नहीं सकता और न ही उपहार में पा सकता है। यह बिक्री के लिए नहीं है और स्टाफ़ इसे नहीं दे सकता। यह केवल कमाया गया Ethos दर्शाता है।",
-      "noBadge": "बैज न होने का मतलब है कि अभी तक कोई Ethos नहीं है। यह ख़राब साख का संकेत नहीं है।",
-      "yourScore": "अपना प्रतिशत जानने के लिए प्रोफ़ाइल में अपने नाम के बगल का बैज देखें, या परिचय में भरोसा खोलें। Oxy Ethos कमाने पर यह बढ़ता है।",
-      "earnTitle": "Ethos किससे मिलता है",
-      "done": "समझ गया"
-    }
-  },
-  "promotion": {
-    "title": "Boost",
-    "balance": "Boost, बैलेंस {{balance}}",
-    "loadFailed": "Boost का विवरण लोड नहीं हो सका।",
-    "boostedBy": "Boost करने वाले",
-    "noBoosters": "दिखाने के लिए Boost करने वाले कोई नहीं।",
-    "moreBoosters": "और Boost करने वाले दिखाएँ",
-    "boostersLoadFailed": "और Boost करने वाले लोड नहीं हो सके।",
-    "topUp": "Boost बैलेंस टॉप अप करें",
-    "amount": "राशि ({{currency}})",
-    "minimum": "न्यूनतम {{amount}}",
-    "declaration": "यह पोस्ट राजनीतिक या मुद्दा-आधारित विज्ञापन नहीं है। राजनीतिक और मुद्दा-आधारित विज्ञापन Mention पर Boost नहीं किए जा सकते।",
-    "recipient": "आपकी खरीदारी Oxy Platforms, Inc. से है। पोस्ट के लेखक को कोई भुगतान नहीं मिलता।",
-    "continue": "भुगतान पर जाएँ",
-    "checkoutFailed": "भुगतान शुरू नहीं हो सका। फिर कोशिश करें।",
-    "checkoutUnavailable": "Boost भुगतान अभी उपलब्ध नहीं हैं।",
-    "paymentSubmitted": "भुगतान भेज दिया गया। Oxy के पुष्टि करने के बाद बैलेंस अपडेट होगा।",
-    "ineligible": {
-      "political": "राजनीतिक सामग्री को Boost नहीं किया जा सकता।",
-      "protected": "केवल पुष्ट वयस्क उम्र वाले खाते ही पोस्ट Boost कर सकते हैं।",
-      "original": "केवल मूल पोस्ट को Boost किया जा सकता है।",
-      "public": "केवल सार्वजनिक पोस्ट को Boost किया जा सकता है।",
-      "published": "केवल प्रकाशित पोस्ट को Boost किया जा सकता है।",
-      "audience": "लेखक सीमित करते हैं कि उनकी पोस्ट कौन देख सकता है।",
-      "restricted": "प्रतिबंधित सामग्री वाली पोस्ट को Boost नहीं किया जा सकता।",
-      "category": "इस श्रेणी की सामग्री को Boost नहीं किया जा सकता।",
-      "pending": "इस पोस्ट की पात्रता की समीक्षा अभी चल रही है।",
-      "reported": "इस पोस्ट की रिपोर्ट की गई है और इसे Boost नहीं किया जा सकता।",
-      "unavailable": "इस पोस्ट को Boost नहीं किया जा सकता।",
-      "othersDisabled": "लेखक ने दूसरे खातों से Boost बंद कर रखे हैं।"
-    },
-    "commercialNotice": "अगर आप किसी उत्पाद, सेवा या व्यवसाय को प्रचारित करने के लिए यह पोस्ट Boost कर रहे हैं, तो यह बात पोस्ट पर आपको खुद साफ़ करनी होगी। Mention आपके लिए विज्ञापन लेबल नहीं जोड़ेगा।",
-    "immediateStart": "मैं {{terms}} स्वीकार करता/करती हूँ और चाहता/चाहती हूँ कि बूस्ट अभी शुरू हो; मैं समझता/समझती हूँ कि एक बार लागू हो जाने के बाद मैं अनुबंध से हटने का अधिकार खो देता/देती हूँ।",
-    "termsLink": "शर्तें",
-    "remove": "इस पोस्ट से Boost हटाएँ",
-    "removeDescription": "पोस्ट को सिफ़ारिशों में अतिरिक्त महत्व मिलना बंद हो जाएगा। भुगतान अपने आप वापस नहीं किए जाएँगे।",
-    "removed": "इस पोस्ट से Boost हटा दिया गया।",
-    "removeFailed": "Boost हटाया नहीं जा सका। फिर कोशिश करें।",
-    "withdraw": "अनुबंध से यहाँ हटें",
-    "confirmWithdrawal": "वापसी की पुष्टि करें",
-    "withdrawn": "Oxy को आपका वापसी अनुरोध मिल गया। आपको ईमेल से पावती मिलेगी।",
-    "withdrawFailed": "आपका वापसी अनुरोध भेजा नहीं जा सका। फिर कोशिश करें।",
-    "withdrawUnavailable": "वापसी अभी उपलब्ध नहीं है।",
-    "decisionReference": "निर्णय संदर्भ {{reference}}",
-    "amountRange": "न्यूनतम {{minimum}} · अधिकतम {{maximum}}",
-    "reviewChanged": "चेकआउट की शर्तें बदल गई हैं। उन्हें देखें और तुरंत शुरू करने की पुष्टि फिर से करें।",
-    "withdrawalsTitle": "Boost वापसी",
-    "withdrawalsLoadFailed": "वापसी के योग्य और Boost लोड नहीं हो सके।",
-    "moreWithdrawals": "और Boost दिखाएँ",
-    "totalWithTax": "VAT और अन्य लागू करों सहित कुल · {{amount}}",
-    "postInfo": "पोस्ट की जानकारी",
-    "boosted": "इस पोस्ट पर Boost है।",
-    "paidBy": "Boost का भुगतान: {{payer}}",
-    "donation": "इस पोस्ट के लेखक ने इस Boost का भुगतान नहीं किया है।",
-    "whyRanking": "Boost वह राशि है जो आपके लिए की क्रमबद्ध सिफ़ारिशों में किसी पोस्ट को ज़्यादा महत्व देने के लिए दी जाती है; हो सकता है आप इसे इसी वजह से देख रहे हों। पोस्ट पहले से सुझाए जाने के योग्य होनी चाहिए, और महत्व बची हुई राशि और वितरण की गति पर निर्भर करता है।",
-    "whyTargeting": "Boost कोई निजी टारगेटिंग या संवेदनशील डेटा इस्तेमाल नहीं करता। इसका अतिरिक्त महत्व केवल पुष्ट उम्र वाले वयस्कों पर लागू होता है।",
-    "whyOptOut": "आप निजता सेटिंग में Boost वाली सिफ़ारिशें छिपा सकते हैं।",
-    "privacySettings": "निजता सेटिंग",
-    "transparency": "Boost पारदर्शिता रिकॉर्ड"
-  },
-  "topicContext": {
-    "label": "Mention की ओर से संदर्भ",
-    "asOf": "{{date}} तक",
-    "stat": {
-      "source": "स्रोत",
-      "accounts": "स्रोतों के आधिकारिक खाते",
-      "posts": "स्रोत खातों की पोस्ट",
-      "noPosts": "स्रोत खातों की पोस्ट अभी यहाँ उपलब्ध नहीं हैं।",
-      "reports": "नवीनतम रिपोर्ट",
-      "reportsEmpty": "अभी दिखाने के लिए कोई रिपोर्ट नहीं है।",
-      "reportsError": "अभी रिपोर्ट लोड नहीं हो सकीं।",
-      "unavailable": "यह जानकारी उपलब्ध नहीं है।"
-    }
-  },
-  "stories": {
-    "actionFailed": "यह नहीं हो पाया। फिर से कोशिश करें।",
-    "close": "बंद करें",
-    "create": {
-      "add": "जोड़ें",
-      "badLink": "यह लिंक जैसा नहीं लगता",
-      "change": "बदलें",
-      "closeFriends": "सिर्फ़ करीबी दोस्त",
-      "failed": "आपकी स्टोरी शेयर नहीं हो सकी। फिर से कोशिश करें।",
-      "gallery": "गैलरी",
-      "link": "लिंक जोड़ें",
-      "linkField": "example.com",
-      "mention": "किसी का उल्लेख करें",
-      "mentionSearch": "लोग खोजें",
-      "preview": "आपकी स्टोरी",
-      "removeHint": "हटाने के लिए किसी उल्लेख या लिंक पर टैप करें",
-      "share": "शेयर करें",
-      "shared": "आपकी स्टोरी पोस्ट हो गई",
-      "sharing": "शेयर हो रहा है…",
-      "text": "टेक्स्ट",
-      "title": "नई स्टोरी",
-      "words": "आपके शब्द",
-      "wordsPlaceholder": "लिखना शुरू करें…",
-      "cardHint": "हिलाने के लिए खींचें, आकार बदलने के लिए पिंच करें",
-      "face": {
-        "modern": "मॉडर्न",
-        "strong": "बोल्ड",
-        "serif": "सेरिफ़",
-        "typewriter": "टाइपराइटर",
-        "neon": "नियॉन",
-        "classic": "क्लासिक"
-      },
-      "plateSolid": "ठोस बैकग्राउंड",
-      "plateTranslucent": "पारदर्शी बैकग्राउंड",
-      "plateNone": "कोई बैकग्राउंड नहीं",
-      "alignStart": "शुरुआत से संरेखित",
-      "alignEnd": "अंत से संरेखित",
-      "alignCenter": "बीच में",
-      "done": "हो गया",
-      "textSize": "आकार",
-      "sticker": {
-        "location": "जगह",
-        "mention": "@मेंशन",
-        "music": "संगीत",
-        "photo": "फ़ोटो",
-        "gif": "GIF",
-        "addYours": "आपकी बारी",
-        "frames": "फ़्रेम",
-        "reveal": "रिवील",
-        "addYoursMusic": "संगीत के साथ आपकी बारी",
-        "questions": "सवाल",
-        "avatar": "अवतार",
-        "addYoursTemplates": "आपकी बारी टेम्पलेट",
-        "emoji": "इमोजी रिएक्शन",
-        "poll": "पोल",
-        "link": "लिंक",
-        "slider": "इमोजी स्लाइडर",
-        "hashtag": "#हैशटैग",
-        "countdown": "काउंटडाउन",
-        "sticker": "स्टिकर"
-      },
-      "oneOfEach": "एक स्टोरी में इनमें से सिर्फ़ एक हो सकता है",
-      "noAvatar": "पहले प्रोफ़ाइल फ़ोटो जोड़ें",
-      "gifs": "GIF",
-      "stickers": "स्टिकर",
-      "traySearch": "खोजें",
-      "pollOptions": "पोल में दो से चार विकल्प दें",
-      "countdownWhen": "नाम दें और आगे का कोई समय चुनें",
-      "placeSearch": "जगहें खोजें",
-      "noPlaces": "कोई जगह नहीं मिली",
-      "noPeople": "कोई नहीं मिला",
-      "prompt": "न्योता",
-      "addYoursMusicPlaceholder": "अपना गर्मियों का गाना जोड़ें",
-      "songStart": "यहाँ से शुरू",
-      "otherSong": "दूसरा गाना चुनें",
-      "songSearch": "संगीत खोजें",
-      "noSongs": "कोई गाना नहीं मिला",
-      "stopSnippet": "रोकें",
-      "playSnippet": "चलाएँ",
-      "pollQuestion": "सवाल",
-      "pollQuestionPlaceholder": "कोई सवाल पूछें…",
-      "pollOption": "विकल्प {n}",
-      "pollAdd": "विकल्प जोड़ें",
-      "sliderQuestion": "सवाल",
-      "sliderPlaceholder": "कोई सवाल पूछें…",
-      "countdownName": "काउंटडाउन का नाम",
-      "countdownPlaceholder": "लॉन्च का दिन",
-      "countdownDay": "दिन",
-      "camera": "कैमरा",
-      "frameCaption": "कैप्शन",
-      "frameCaptionPlaceholder": "कैप्शन लिखें",
-      "hashtagPlaceholder": "#हैशटैग",
-      "questionPrompt": "सवाल",
-      "questionPlaceholder": "मुझसे सवाल पूछें",
-      "addYoursPlaceholder": "दिखाएँ कि आप अभी क्या देख रहे हैं",
-      "templatePlaceholder": "इसे अपना बनाएँ",
-      "templateHint": "जुड़ने वाले इस स्टोरी के लेआउट से शुरू करेंगे",
-      "revealPrompt": "न्योता",
-      "revealPlaceholder": "बताओ यह क्या है 👀",
-      "revealHint": "जब तक कोई आपको मैसेज नहीं भेजता, आपकी स्टोरी धुंधली रहेगी",
-      "full": "इस स्टोरी में इनमें से और नहीं जुड़ सकते",
-      "draftSaved": "ड्राफ़्ट सेव हुआ",
-      "discardTitle": "यह स्टोरी हटाएँ?",
-      "discardMessage": "बाद में पूरा करने के लिए इसे ड्राफ़्ट में सेव करें।",
-      "discard": "हटाएँ",
-      "keepEditing": "एडिट करते रहें",
-      "ground": "रंग बदलें",
-      "removeMedia": "तस्वीर हटाएँ",
-      "draw": "ड्रॉ करें",
-      "saveDraft": "ड्राफ़्ट सेव करें",
-      "yourStory": "आपकी स्टोरी",
-      "draftRestored": "आपका ड्राफ़्ट वापस आ गया",
-      "brush": {
-        "marker": "मार्कर",
-        "highlighter": "हाइलाइटर",
-        "neon": "नियॉन",
-        "eraser": "इरेज़र",
-        "pen": "पेन"
-      },
-      "drawSurface": "अपनी स्टोरी पर ड्रॉ करें",
-      "undo": "पहले जैसा करें",
-      "brushWidth": "ब्रश का आकार",
-      "allStickers": "सभी स्टिकर",
-      "faces": "फ़ॉन्ट",
-      "colours": "रंग",
-      "shareTitle": "यहाँ शेयर करें",
-      "yourStoryDetail": "आपकी स्टोरी देखने वाले सभी लोग",
-      "closeFriendsDetail": "सिर्फ़ आपकी क्लोज़ फ़्रेंड्स सूची के लोग",
-      "save": "सेव करें",
-      "more": "और",
-      "fewerTools": "कम टूल दिखाएँ",
-      "moreTools": "और टूल दिखाएँ",
-      "mentionShort": "उल्लेख करें",
-      "closeFriendsShort": "करीबी दोस्त",
-      "dropOnlyMedia": "कोई फ़ोटो या वीडियो छोड़ें",
-      "effects": "इफ़ेक्ट",
-      "saveToPhotos": "सेव करें",
-      "saveFailed": "आपकी स्टोरी सेव नहीं हो सकी",
-      "savedToPhotos": "आपकी फ़ोटो में सेव किया गया",
-      "addCaption": "कैप्शन जोड़ें…"
-    },
-    "delete": {
-      "message": "इसे सभी के लिए हटा दिया जाएगा।",
-      "title": "यह स्टोरी हटाएँ?"
-    },
-    "highlight": {
-      "archiveEmpty": "अभी कोई स्टोरी नहीं",
-      "archiveEmptyDesc": "आपकी शेयर की गई स्टोरीज़ खत्म होने के बाद भी यहाँ रहती हैं, हाइलाइट बनाने के लिए तैयार।",
-      "cover": "कवर",
-      "coverUpload": "कोई इमेज चुनें",
-      "delete": "हाइलाइट हटाएँ",
-      "deleteLastMessage": "यह हाइलाइट की इकलौती स्टोरी है, इसलिए हाइलाइट हट जाएगा। स्टोरी आपके आर्काइव में रहेगी।",
-      "deleteMessage": "इसकी स्टोरीज़ आपके आर्काइव में रहेंगी।",
-      "deleteTitle": "यह हाइलाइट हटाएँ?",
-      "edit": "हाइलाइट संपादित करें",
-      "newTitle": "नया हाइलाइट",
-      "next": "आगे",
-      "remove": "हाइलाइट से हटाएँ",
-      "removeMessage": "यह आपके आर्काइव में रहेगी।",
-      "removeTitle": "इस स्टोरी को हाइलाइट से हटाएँ?",
-      "saveFailed": "हाइलाइट सेव नहीं हो सका। फिर से कोशिश करें।",
-      "selected": "{count} चुनी गईं",
-      "titleLabel": "शीर्षक",
-      "addTitle": "हाइलाइट में जोड़ें",
-      "added": "{title} में जोड़ी गई",
-      "alreadyIn": "पहले से {title} में है"
-    },
-    "highlightLabel": "{title}, हाइलाइट",
-    "highlightNew": "नया",
-    "highlightNewLabel": "नया हाइलाइट",
-    "highlights": "हाइलाइट्स",
-    "like": "पसंद करें",
-    "liked": "पसंद किया",
-    "live": "लाइव",
-    "loading": "स्टोरीज़ लोड हो रही हैं",
-    "menu": {
-      "delete": "स्टोरी हटाएँ",
-      "mute": "स्टोरी म्यूट करें",
-      "addToHighlight": "हाइलाइट में जोड़ें",
-      "report": "स्टोरी की रिपोर्ट करें"
-    },
-    "more": "और",
-    "mute": "आवाज़ बंद करें",
-    "muted": "अब आपको अपनी ट्रे में उनकी स्टोरी नहीं दिखेंगी",
-    "next": "अगली स्टोरी",
-    "noViewers": "अभी तक किसी ने यह स्टोरी नहीं देखी",
-    "now": "अभी",
-    "pick": "स्टोरीज़",
-    "position": "स्टोरी {index} / {count}",
-    "previous": "पिछली स्टोरी",
-    "react": "प्रतिक्रिया दें",
-    "reactionSent": "प्रतिक्रिया भेजी गई",
-    "replySent": "जवाब निजी रूप से भेजा गया",
-    "seenBy": "{count} ने देखा",
-    "send": "भेजें",
-    "sendMessage": "संदेश भेजें",
-    "share": "शेयर करें",
-    "story": "स्टोरी",
-    "tileLabel": "{name} की स्टोरी",
-    "tray": "स्टोरी",
-    "unlike": "नापसंद करें",
-    "unmute": "आवाज़ चालू करें",
-    "unseenLabel": "{name} की स्टोरी, नहीं देखी",
-    "viewer": "स्टोरी",
-    "yours": "आपकी स्टोरी",
-    "addToStory": "अपनी स्टोरी में जोड़ें",
-    "watchFullClip": "पूरी क्लिप देखें",
-    "viewPost": "पोस्ट देखें",
-    "sharedUnavailable": "यह क्लिप उपलब्ध नहीं है",
-    "openShared": "क्लिप खोलें",
-    "camera": {
-      "explainTitle": "अपनी स्टोरी में एक पल शेयर करें",
-      "explainMessage": "Mention आपकी स्टोरी के लिए फ़ोटो लेने को आपका कैमरा इस्तेमाल करता है। शटर दबाने तक कुछ भी रिकॉर्ड नहीं होता।",
-      "allow": "कैमरा की अनुमति दें",
-      "gallery": "गैलरी से चुनें",
-      "blockedTitle": "कैमरा एक्सेस बंद है",
-      "blockedMessage": "फ़ोन की सेटिंग में Mention को कैमरा इस्तेमाल करने दें, या गैलरी से कोई फ़ोटो चुनें।",
-      "openSettings": "सेटिंग खोलें",
-      "signInTitle": "स्टोरी शेयर करने के लिए साइन इन करें",
-      "signInMessage": "आपकी स्टोरी आपको फ़ॉलो करने वालों तक पहुँचती है।",
-      "signIn": "साइन इन करें",
-      "title": "स्टोरी कैमरा",
-      "close": "कैमरा बंद करें",
-      "torch": "टॉर्च",
-      "shutter": "फ़ोटो लें",
-      "flip": "कैमरा बदलें",
-      "flashOn": "फ़्लैश चालू",
-      "flashAuto": "फ़्लैश ऑटो",
-      "flashOff": "फ़्लैश बंद",
-      "settings": "कैमरा सेटिंग",
-      "create": "बनाएँ",
-      "layout": "लेआउट",
-      "handsFree": "हैंड्स-फ़्री",
-      "railLess": "कम टूल",
-      "railMore": "और टूल",
-      "layoutCount": "{count} फ़ोटो",
-      "modeClip": "क्लिप",
-      "modeLive": "लाइव",
-      "modeStory": "स्टोरी",
-      "frontFirst": "फ़्रंट कैमरे से शुरू करें",
-      "frontFirstDetail": "कैमरा आपकी ओर खुलता है",
-      "recordSound": "आवाज़ रिकॉर्ड करें",
-      "recordSoundDetail": "शटर दबाए रखकर बनाए गए वीडियो में आवाज़ रहती है",
-      "haptics": "वाइब्रेशन",
-      "hapticsDetail": "स्टिकर के जगह पर बैठने पर हल्का टैप",
-      "backToCamera": "कैमरा",
-      "addToStory": "स्टोरी में जोड़ें",
-      "recents": "हाल के",
-      "boomerang": "बूमरैंग",
-      "loopFailed": "आपका बूमरैंग नहीं बन सका। फिर से कोशिश करें।"
-    },
-    "sticker": {
-      "reveal": "रिवील",
-      "frames": "फ़्रेम",
-      "addYours": "आपकी बारी",
-      "poll": "पोल",
-      "questions": "सवाल",
-      "slider": "इमोजी स्लाइडर",
-      "countdown": "काउंटडाउन",
-      "askMe": "मुझसे सवाल पूछें"
-    },
-    "attribution": "Mention का {sticker}",
-    "addYoursApp": "Mention ऐप से जुड़ें",
-    "answer": {
-      "field": "आपका जवाब",
-      "placeholder": "कुछ लिखें…",
-      "private": "आपका जवाब सिर्फ़ वही देखेंगे, जब तक वे इसे शेयर न करें।"
-    },
-    "responses": {
-      "title": "जवाब · {count}",
-      "share": "शेयर करें",
-      "hide": "छिपाएँ",
-      "none": "अभी कोई जवाब नहीं"
-    },
-    "addYours": {
-      "count": "{count} लोग जुड़े · {name} ने शुरू किया",
-      "none": "सबसे पहले जुड़ें"
-    },
-    "answerSent": "जवाब भेजा गया",
-    "reminderSet": "खत्म होने पर हम आपको याद दिलाएँगे",
-    "liveSetup": {
-      "titleNeeded": "लाइव जाने के लिए शीर्षक जोड़ें",
-      "everyone": "सभी",
-      "followers": "जिन्हें आप फ़ॉलो करते हैं",
-      "invited": "आमंत्रित लोग",
-      "addTitle": "शीर्षक जोड़ें…",
-      "whoSpeaks": "कौन बोल सकता है",
-      "goLive": "लाइव जाएँ",
-      "audioRoom": "आपका लाइव एक ऑडियो रूम है"
-    },
-    "closeFriends": {
-      "add": "जोड़ें",
-      "addLabel": "{name} को करीबी दोस्तों में जोड़ें",
-      "removeLabel": "{name} को करीबी दोस्तों से हटाएँ",
-      "search": "जोड़ने के लिए लोग खोजें",
-      "description": "करीबी दोस्तों के साथ शेयर की गई स्टोरी सिर्फ़ इस सूची के लोग देखते हैं। किसी को जोड़ने या हटाने पर किसी को नहीं बताया जाता।",
-      "listTitle": "आपकी सूची ({count})",
-      "empty": "अभी कोई करीबी दोस्त नहीं",
-      "emptyDesc": "जोड़ने के लिए ऊपर लोग खोजें। आपकी करीबी दोस्तों वाली स्टोरी सिर्फ़ उनके लिए है।",
-      "edit": "करीबी दोस्त संपादित करें"
-    },
-    "archive": "आर्काइव",
-    "archiveSignIn": "अपना स्टोरी आर्काइव देखने के लिए साइन इन करें",
-    "room": {
-      "two": "{first} + {second}",
-      "more": "{first} +{count}",
-      "label_one": "{name}, {count} व्यक्ति के साथ लाइव",
-      "label_other": "{name}, {count} लोगों के साथ लाइव"
-    },
-    "notFound": "स्टोरी नहीं मिली",
-    "notFoundDetail": "यह समाप्त हो चुकी हो सकती है, या आपके साथ साझा नहीं की गई है।"
-  },
-  "videoUpload": {
-    "signIn": "वीडियो अपलोड करने के लिए साइन इन करें",
-    "signInDesc": "वीडियो अपलोड और प्रकाशित करने के लिए आपको साइन इन करना होगा।",
-    "pickTitle": "वीडियो अपलोड करें",
-    "pickDescription": "लंबवत वीडियो “छोटे वीडियो” में और चौड़े वीडियो “देखें” में दिखते हैं। जब तक आप प्रकाशित नहीं करते, आपका वीडियो निजी रहता है।",
-    "pickFailed": "फ़ाइल पिकर नहीं खुल सका",
-    "notVideo": "कोई वीडियो फ़ाइल चुनें",
-    "preview": "आपका वीडियो",
-    "preparing": "तैयार हो रहा है… {{percent}}",
-    "sending": "अपलोड हो रहा है… {{percent}}",
-    "checking": "अपलोड की जाँच हो रही है…",
-    "done": "अपलोड पूरा हुआ",
-    "progress": "अपलोड की प्रगति",
-    "cancel": "अपलोड रद्द करें",
-    "retry": "फिर कोशिश करें",
-    "failed": "अपलोड रुक गया। इसे फिर से शुरू करने के लिए फिर कोशिश करें।",
-    "quotaExceeded": "आपका Oxy स्टोरेज भर गया है। कुछ जगह खाली करें और फिर कोशिश करें।",
-    "tooLarge": "यह वीडियो अपलोड करने के लिए बहुत बड़ा है।",
-    "blocked": "यह वीडियो अपलोड नहीं किया जा सकता।",
-    "unreadable": "यह फ़ाइल पढ़ी नहीं जा सकती। कोई दूसरा वीडियो चुनें।",
-    "titlePlaceholder": "अपने वीडियो के बारे में बताने वाला शीर्षक जोड़ें",
-    "descriptionPlaceholder": "दर्शकों को अपने वीडियो के बारे में बताएँ",
-    "chaptersHint": "वीडियो को चैप्टर में बाँटने के लिए 0:00 से शुरू करके (“0:00 परिचय”) हर टाइमस्टैम्प अलग लाइन में जोड़ें।",
-    "toClips": "लंबवत वीडियो: यह “छोटे वीडियो” में दिखेगा।",
-    "toWatch": "चौड़ा वीडियो: यह “देखें” में दिखेगा।",
-    "visibility": "कौन देख सकता है",
-    "followers": "फ़ॉलोअर्स",
-    "onlyMe": "सिर्फ़ मैं",
-    "thumbnail": "थंबनेल आपके वीडियो से Oxy द्वारा लिया गया एक फ़्रेम है।",
-    "discardTitle": "यह वीडियो छोड़ दें?",
-    "discardMessage": "अपलोड रुक जाएगा और आपने जो लिखा है वह मिट जाएगा।",
-    "keepEditing": "संपादन जारी रखें",
-    "published": "वीडियो प्रकाशित हो गया। यह प्रोसेस हो रहा है और जल्द ही पूरी क्वालिटी में चलेगा।",
-    "processing": "प्रोसेस हो रहा है…",
-    "processingNotice": "प्रोसेस हो रहा है… अभी यह अपलोड किए गए रूप में चलता है और तैयार होने पर पूरी क्वालिटी में चलेगा।",
-    "coverFailed": "कवर सेट नहीं हो सका: वीडियो का स्वचालित कवर बना रहेगा",
-    "cover": "कवर",
-    "coverFrame": "कवर फ़्रेम",
-    "coverAutomatic": "फ़्रेम चुनने तक स्वचालित",
-    "coverChosen": "यह फ़्रेम कवर है"
-  },
   "watch": {
-    "watchLater": "बाद में देखें",
-    "playlists": {
-      "public": "सार्वजनिक",
-      "unlisted": "असूचीबद्ध",
-      "private": "निजी",
-      "noVideos": "कोई वीडियो नहीं",
-      "videoCount_one": "{{count}} वीडियो",
-      "videoCount_other": "{{count}} वीडियो"
-    },
-    "bell": {
-      "failed": "सूचनाएँ नहीं बदली जा सकीं। फिर से कोशिश करें।",
-      "on": "{{name}} की नई पोस्ट की सूचना मिलेगी",
-      "off": "{{name}} की सूचनाएँ बंद हैं",
-      "turnOff": "नई पोस्ट की सूचनाएँ बंद करें",
-      "turnOn": "नई पोस्ट की सूचना पाएँ"
-    },
-    "copyLinkAt": "{{time}} पर लिंक कॉपी करें",
     "replies": {
       "pinnedBy": "{{name}} द्वारा पिन किया गया",
       "heartedBy": "{{name}} ने दिल दिया",
@@ -4843,99 +3634,35 @@
       "pinFailed": "जवाब पिन नहीं हो सका। फिर से कोशिश करें।",
       "heartFailed": "दिल नहीं बदला जा सका। फिर से कोशिश करें।"
     },
-    "save": {
-      "title": "वीडियो सेव करें…",
-      "added": "{{name}} में सेव किया गया",
-      "removed": "{{name}} से हटाया गया",
-      "failed": "वीडियो सेव नहीं हो सका। फिर से कोशिश करें।",
-      "loadFailed": "आपकी प्लेलिस्ट लोड नहीं हो सकीं",
-      "newPlaylist": "नई प्लेलिस्ट",
-      "create": "बनाएँ",
-      "createFailed": "प्लेलिस्ट नहीं बन सकी। फिर से कोशिश करें।"
+    "title": "देखें",
+    "tabs": {
+      "all": "सभी",
+      "films": "फ़िल्में",
+      "documentaries": "डॉक्यूमेंट्री",
+      "series": "सीरीज़",
+      "videos": "वीडियो",
+      "clips": "क्लिप"
     },
-    "queue": {
-      "next": "अगला: {{title}}"
-    },
-    "playlist": {
-      "title": "प्लेलिस्ट",
-      "playAll": "सभी चलाएँ",
-      "shuffle": "शफ़ल",
-      "edit": "प्लेलिस्ट संपादित करें",
-      "delete": "प्लेलिस्ट हटाएँ",
-      "deleteTitle": "यह प्लेलिस्ट हटाएँ?",
-      "deleteMessage": "प्लेलिस्ट सबके लिए हट जाएगी। वीडियो बने रहेंगे।",
-      "empty": "इस प्लेलिस्ट में अभी कोई वीडियो नहीं",
-      "failed": "यह प्लेलिस्ट बदली नहीं जा सकी। फिर से कोशिश करें।",
-      "moveUp": "ऊपर ले जाएँ",
-      "moveDown": "नीचे ले जाएँ",
-      "remove": "{{name}} से हटाएँ",
-      "titleField": "शीर्षक",
-      "visibility": "दृश्यता",
-      "unavailable": "यह प्लेलिस्ट उपलब्ध नहीं है",
-      "unavailableDetail": "यह निजी हो सकती है, या हटा दी गई है।"
+    "sections": {
+      "kids": "बच्चे"
     },
     "home": {
       "continue": "देखना जारी रखें",
       "forYou": "आपके लिए"
     },
-    "player": {
-      "volume": "आवाज़",
-      "exitFullscreen": "फ़ुल स्क्रीन से बाहर निकलें",
-      "pictureInPicture": "पिक्चर-इन-पिक्चर",
-      "exitPictureInPicture": "पिक्चर-इन-पिक्चर से बाहर निकलें",
-      "playbackSpeed": "प्लेबैक स्पीड",
-      "settings": "सेटिंग",
-      "captions": "कैप्शन",
-      "off": "बंद",
-      "chapters": "चैप्टर",
-      "autoplay": "ऑटोप्ले",
-      "upNext": "आगे चलने वाला",
-      "replay": "फिर से देखें",
-      "playNow": "अभी चलाएं",
-      "quality": "क्वालिटी",
-      "auto": "ऑटो",
-      "loop": "लूप",
-      "sleepTimer": "स्लीप टाइमर",
-      "endOfVideo": "वीडियो के आखिर में",
-      "skipIntro": "इंट्रो छोड़ें",
-      "audio": "ऑडियो"
+    "seeAll": "सभी देखें",
+    "empty": "यहाँ अभी देखने को कुछ नहीं है",
+    "intro": {
+      "all": "Mention के लिए लाइसेंस की गई मुफ़्त फ़िल्में, डॉक्यूमेंट्री और सीरीज़, और लोगों के पोस्ट किए वीडियो और क्लिप — सब Mention के अपने सर्वर से।",
+      "films": "Mention पर मुफ़्त फ़िल्में: कैटलॉग के लिए लाइसेंस की गई फ़ीचर और शॉर्ट फ़िल्में, Mention के अपने सर्वर से।",
+      "documentaries": "Mention पर मुफ़्त डॉक्यूमेंट्री, कैटलॉग के लिए लाइसेंस की गई और Mention के अपने सर्वर से।",
+      "series": "Mention पर सीरीज़, एपिसोड दर एपिसोड, कैटलॉग के लिए लाइसेंस की गई और Mention के अपने सर्वर से।",
+      "videos": "Mention पर लोगों के नए वीडियो: देखें, पसंदीदा चैनल फ़ॉलो करें और बातचीत में शामिल हों।",
+      "clips": "Mention पर पोस्ट की गई छोटी वर्टिकल क्लिप, एक के बाद एक: अगली के लिए स्वाइप करें।"
     },
-    "transcript": {
-      "title": "ट्रांसक्रिप्ट",
-      "language": "ट्रांसक्रिप्ट की भाषा",
-      "failed": "ट्रांसक्रिप्ट लोड नहीं हो सका",
-      "noMatches": "आपकी खोज से मेल खाने वाली कोई पंक्ति नहीं है",
-      "search": "ट्रांसक्रिप्ट में खोजें",
-      "seek": "{{time}} से चलाएं"
-    },
-    "embed": {
-      "sensitive": "यह वीडियो संवेदनशील के रूप में चिह्नित है।",
-      "unavailable": "यह वीडियो उपलब्ध नहीं है।",
-      "watchOnMention": "Mention पर देखें",
-      "openOnMention": "Mention पर खोलें"
-    },
-    "captions": {
-      "auto": "{{language}} (स्वचालित)"
-    },
-    "library": {
-      "failed": "आपका इतिहास बदला नहीं जा सका। फिर से कोशिश करें।",
-      "pausedNote": "आपका देखने का इतिहास रुका है। देखे गए वीडियो नहीं जुड़ते और वहीं से शुरू नहीं होते।",
-      "resume": "देखने का इतिहास चालू करें",
-      "pause": "देखने का इतिहास रोकें",
-      "clearAll": "पूरा देखने का इतिहास साफ़ करें",
-      "historyEmptyTitle": "अभी कोई देखने का इतिहास नहीं",
-      "historyEmpty": "आप जो वीडियो देखेंगे वे यहाँ दिखेंगे।",
-      "remove": "देखने के इतिहास से हटाएँ",
-      "history": "इतिहास",
-      "clearMessage": "आपके देखे सभी वीडियो हट जाएँगे, और कोई भी वहीं से शुरू नहीं होगा जहाँ आपने छोड़ा था।",
-      "clear": "साफ़ करें",
-      "clearTitle": "पूरा देखने का इतिहास साफ़ करें?",
-      "pauseMessage": "रुके रहने के दौरान देखे गए वीडियो इतिहास में नहीं जुड़ते और वहीं से शुरू नहीं होते जहाँ आपने छोड़ा था।",
-      "pauseConfirm": "रोकें",
-      "signedOut": "जो देखते हैं उसका हिसाब रखें",
-      "pauseTitle": "देखने का इतिहास रोकें?"
-    },
+    "emptySeries": "कैटलॉग में अभी कोई सीरीज़ नहीं है",
     "films": {
+      "skipIntro": "इंट्रो छोड़ें",
       "graphicContent": "{{age}}+ · विचलित करने वाली सामग्री",
       "title": "फ़िल्में",
       "movies": "फ़िल्में",
@@ -4946,6 +3673,7 @@
       "license": "लाइसेंस: {{name}}",
       "source": "स्रोत",
       "directedBy": "निर्देशक: {{name}}",
+      "titleLogoCredit": "शीर्षक लोगो: {{credit}}",
       "blocked": "यह फ़िल्म आपके देश में उपलब्ध नहीं है",
       "missing": "फ़िल्म उपलब्ध नहीं है",
       "genres": {
@@ -4974,266 +3702,62 @@
       "termWhole": "इसे पूरा और बिना बदलाव के प्रकाशित किया जाता है।",
       "termShareAlike": "इससे बनी किसी भी रचना को उसी लाइसेंस के तहत साझा करना होगा।"
     },
-    "title": "देखें",
-    "tabs": {
-      "all": "सभी",
-      "films": "फ़िल्में",
-      "documentaries": "डॉक्यूमेंट्री",
-      "series": "सीरीज़",
-      "videos": "वीडियो",
-      "clips": "क्लिप"
+    "watchLater": "बाद में देखें",
+    "playlists": {
+      "public": "सार्वजनिक",
+      "unlisted": "असूचीबद्ध",
+      "private": "निजी",
+      "noVideos": "कोई वीडियो नहीं",
+      "videoCount_one": "{{count}} वीडियो",
+      "videoCount_other": "{{count}} वीडियो"
     },
-    "sections": {
-      "kids": "बच्चे"
+    "playlist": {
+      "title": "प्लेलिस्ट",
+      "playAll": "सभी चलाएँ",
+      "shuffle": "शफ़ल",
+      "empty": "इस प्लेलिस्ट में अभी कोई वीडियो नहीं",
+      "unavailable": "यह प्लेलिस्ट उपलब्ध नहीं है",
+      "unavailableDetail": "यह निजी हो सकती है, या हटा दी गई है।"
     },
-    "seeAll": "सभी देखें",
-    "empty": "यहाँ अभी देखने को कुछ नहीं है",
-    "share": {
-      "post": "Mention पर पोस्ट करें",
-      "image": "शेयर इमेज"
-    },
-    "intro": {
-      "all": "Mention के लिए लाइसेंस की गई मुफ़्त फ़िल्में, डॉक्यूमेंट्री और सीरीज़, और लोगों के पोस्ट किए वीडियो और क्लिप — सब Mention के अपने सर्वर से।",
-      "films": "Mention पर मुफ़्त फ़िल्में: कैटलॉग के लिए लाइसेंस की गई फ़ीचर और शॉर्ट फ़िल्में, Mention के अपने सर्वर से।",
-      "documentaries": "Mention पर मुफ़्त डॉक्यूमेंट्री, कैटलॉग के लिए लाइसेंस की गई और Mention के अपने सर्वर से।",
-      "series": "Mention पर सीरीज़, एपिसोड दर एपिसोड, कैटलॉग के लिए लाइसेंस की गई और Mention के अपने सर्वर से।",
-      "videos": "Mention पर लोगों के नए वीडियो: देखें, पसंदीदा चैनल फ़ॉलो करें और बातचीत में शामिल हों।",
-      "clips": "Mention पर पोस्ट की गई छोटी वर्टिकल क्लिप, एक के बाद एक: अगली के लिए स्वाइप करें।"
-    },
-    "emptySeries": "कैटलॉग में अभी कोई सीरीज़ नहीं है"
+    "copyLinkAt": "{{time}} पर लिंक कॉपी करें"
   },
-  "colorPreset": {
-    "teal": "नीला-हरा",
-    "blue": "नीला",
-    "green": "हरा",
-    "yellow": "पीला",
-    "red": "लाल",
-    "purple": "बैंगनी",
-    "pink": "गुलाबी",
-    "sky": "आसमानी",
-    "orange": "नारंगी",
-    "mint": "पुदीना",
-    "oxy": "Oxy",
-    "faircoin": "FairCoin",
-    "pumpkin": "कद्दू",
-    "gray": "स्लेटी",
-    "brown": "भूरा",
-    "peach": "आड़ू",
-    "rose": "गुलाबी पाउडर",
-    "mono": "एकवर्णी",
-    "grove": "उपवन + गेंदा",
-    "ember": "टेराकोटा + केसरिया",
-    "merlot": "गहरा लाल + मूंगा",
-    "cobalt": "कोबाल्ट + सिग्नल पीला",
-    "jade": "जेड + संतरी",
-    "pine": "चीड़ + गुलाबी पाउडर",
-    "olive": "जैतूनी + बकाइनी",
-    "lagoon": "नीला-हरा + मूंगा",
-    "navy": "गहरा नीला + खुबानी",
-    "azure": "आसमानी + सिंदूरी",
-    "violet": "बैंगनी फूल + नीबू हरा",
-    "lavender": "लैवेंडर + पीतल",
-    "plum": "बेर + हल्का फिरोज़ी",
-    "cherry": "चेरी + हल्का नीला",
-    "chocolate": "चॉकलेटी + सियान",
-    "graphite": "ग्रेफाइट + अम्लीय",
-    "forest-fire": "वन + किरमिजी + गेंदा",
-    "malachite-rush": "मैलाकाइट + तांबा + कोबाल्ट",
-    "moss-voltage": "काई + पेट्रोल नीला + बिजली बैंगनी",
-    "viridian-orbit": "विरिडियन + बैंगनी + सुरक्षा नारंगी",
-    "acid-canopy": "अम्लीय वितान + कोबाल्ट + मैजेंटा",
-    "pacific-flare": "प्रशांत + गेरुआ + नीला बैंगनी",
-    "reef-pulse": "प्रवाल भित्ति + जला नारंगी + रसभरी",
-    "electric-tide": "बिजली नीला + बैंगनी फूल + अम्लीय नीबू",
-    "arctic-signal": "आर्कटिक सियान + गहरा नीला + फ़ुशिया",
-    "ultramarine-gold": "अल्ट्रामरीन + जंग + सुनहरा",
-    "midnight-citrus": "आधी रात नील + नीला-हरा + खट्टा पीला",
-    "persimmon-wave": "तेंदू + समुद्री + सूरज पीला",
-    "solar-flux": "सौर नारंगी + मैजेंटा + गहरा सियान",
-    "paprika-current": "पपरिका + जैतूनी + फ़िरोज़ी",
-    "crimson-spark": "किरमिजी + नीला-हरा + बिजली नीबू",
-    "flamenco-sun": "फ्लामेंको लाल + पन्ना + सूर्य किरण",
-    "saffron-depth": "केसरिया + बैंगनी गहरा + शाही नीला",
-    "clay-current": "मिट्टी + सुनहरा + फ़ुशिया",
-    "bronze-neon": "कांस्य + पन्ना + नियॉन बेरी",
-    "copper-field": "तांबा + पन्ना + शाही नीला",
-    "umber-signal": "अम्बर भूरा + सागर सियान + सिग्नल सुनहरा",
-    "amethyst-current": "जामुनी + गेरुआ + पन्ना",
-    "ruby-current": "माणिक + बैंगनी फूल + फ़िरोज़ी",
-    "orchid-flare": "ऑर्किड + जला नारंगी + सियान",
-    "garnet-acid": "गार्नेट + नील + अम्लीय नीबू",
-    "indigo-ember": "नील + अंगारा + फ़िरोज़ी",
-    "raspberry-gold": "रसभरी + पुराना सुनहरा + कोबाल्ट",
-    "ink-orange": "स्याही + बैंगनी + सुरक्षा नारंगी",
-    "charcoal-lime": "कोयला + कोबाल्ट + बिजली नीबू",
-    "pewter-current": "जस्ता + बैंगनी + फ़िरोज़ी",
-    "gemies": "Gemies"
-  },
-  "homeWidgets": {
-    "trendsList": {
-      "label": "ट्रेंडिंग सूची",
-      "description": "Mention पर अभी चल रहे विषय और हैशटैग, क्रम से।"
-    },
-    "trendsChips": {
-      "label": "ट्रेंडिंग टैग",
-      "description": "ट्रेंडिंग विषय और हैशटैग, टैप करने लायक चिप के रूप में।"
-    },
-    "trendsCard": {
-      "label": "टॉप ट्रेंड",
-      "description": "Mention पर सबसे तेज़ी से बढ़ता विषय, उसकी हाल की मात्रा के साथ।"
-    },
-    "posts": {
-      "label": "ट्रेंडिंग पोस्ट",
-      "description": "Mention की एक्सप्लोर फ़ीड से एक बार में एक ट्रेंडिंग पोस्ट।",
-      "eyebrow": "ट्रेंडिंग",
-      "empty": "अभी कोई पोस्ट नहीं"
-    },
-    "following": {
-      "label": "फ़ॉलो किए गए",
-      "description": "आपके फ़ॉलो किए गए खातों से एक बार में एक पोस्ट। साइन इन होना ज़रूरी है।",
-      "eyebrow": "फ़ॉलो किए गए",
-      "empty": "यहाँ अभी कुछ नहीं है"
-    },
-    "trends": {
-      "title": "ट्रेंडिंग",
-      "seeAll": "सभी ट्रेंड देखें",
-      "eyebrow": "ट्रेंडिंग",
-      "itemHashtag": "ट्रेंडिंग · {count} पोस्ट",
-      "itemTopic": "ट्रेंडिंग विषय",
-      "itemGeneric": "ट्रेंडिंग",
-      "empty": "अभी कोई ट्रेंड नहीं"
-    },
-    "feed": {
-      "signedOut": "फ़ॉलो किए गए खाते देखने के लिए साइन इन करें",
-      "noText": "बिना टेक्स्ट की पोस्ट",
-      "cardDescription": "{text}। {author} ने पोस्ट किया।"
-    },
-    "openApp": "Mention खोलें"
-  },
-  "shortcuts": {
-    "nextPost": "अगली पोस्ट",
-    "previousPost": "पिछली पोस्ट",
-    "goHome": "होम पर जाएं",
-    "goActivity": "गतिविधि पर जाएं",
-    "goExplore": "एक्सप्लोर पर जाएं",
-    "goSaved": "सहेजे गए पर जाएं",
-    "goProfile": "प्रोफ़ाइल पर जाएं",
-    "showHelp": "कीबोर्ड शॉर्टकट दिखाएं",
-    "closeModal": "डायलॉग बंद करें",
-    "title": "कीबोर्ड शॉर्टकट",
-    "label": "कीबोर्ड शॉर्टकट"
-  },
-  "termsNotice": {
-    "message": "हम अपनी शर्तें और गोपनीयता नीति अपडेट कर रहे हैं। बदलाव {{date}} से लागू होंगे।",
-    "terms": "शर्तें",
-    "privacy": "गोपनीयता नीति",
-    "dismiss": "बंद करें"
-  },
-  "clips": {
-    "camera": {
-      "discardPartTitle": "आख़िरी क्लिप हटाएँ?",
-      "discardPartMessage": "आपका आख़िरी रिकॉर्ड किया गया हिस्सा हटा दिया जाएगा।",
-      "joinFailed": "आपकी क्लिप नहीं बन सकी। फिर से कोशिश करें।",
-      "length": "अवधि",
-      "speed": "गति",
-      "timer": "टाइमर",
-      "undo": "आख़िरी क्लिप हटाएँ",
-      "next": "आगे",
-      "gallery": "गैलरी से वीडियो जोड़ें",
-      "audio": "ऑडियो"
-    },
-    "review": {
-      "part": "क्लिप",
-      "title": "क्लिप संपादित करें",
-      "making": "आपकी क्लिप बन रही है…",
-      "start": "शुरुआत",
-      "end": "अंत",
-      "earlier": "पहले ले जाएँ",
-      "later": "बाद में ले जाएँ",
-      "delete": "हटाएँ"
+  "trust": {
+    "explainer": {
+      "title": "भरोसे का बैज",
+      "thisAccount": "इस खाते ने {{score}}% भरोसा कमाया है।",
+      "meaning": "यह बैज उस Oxy Ethos को दिखाता है जो किसी खाते ने कमाया है: भरोसेमंद लोगों से समर्थन पाकर, सत्यापित असली व्यक्ति होकर और मॉडरेशन में मदद करके।",
+      "scale": "बैज 1% से 100% तक का प्रतिशत दिखाता है, जो Oxy Ethos से कमाया जाता है। प्रतिशत जितना ज़्यादा, बैज उतना नीला।",
+      "notForSale": "इस बैज को कोई खरीद नहीं सकता और न ही उपहार में पा सकता है। यह बिक्री के लिए नहीं है और स्टाफ़ इसे नहीं दे सकता। यह केवल कमाया गया Ethos दर्शाता है।",
+      "noBadge": "बैज न होने का मतलब है कि अभी तक कोई Ethos नहीं है। यह ख़राब साख का संकेत नहीं है।",
+      "yourScore": "अपना प्रतिशत जानने के लिए प्रोफ़ाइल में अपने नाम के बगल का बैज देखें, या परिचय में भरोसा खोलें। Oxy Ethos कमाने पर यह बढ़ता है।",
+      "earnTitle": "Ethos किससे मिलता है",
+      "done": "समझ गया"
     }
-  },
-  "chat": {
-    "title": "चैट",
-    "signIn": "चैट इस्तेमाल करने के लिए साइन इन करें",
-    "signInDesc": "Mention और Allo पर लोगों के साथ आपकी चैट, एंड-टू-एंड एन्क्रिप्टेड।"
-  },
-  "faircoin": {
-    "marketCap": "मार्केट कैप {{amount}}",
-    "marketCapLabel": "मार्केट कैप",
-    "supply": "परिसंचारी आपूर्ति",
-    "liquidity": "तरलता",
-    "volume24h": "24 घंटे का वॉल्यूम",
-    "source": "FairCoin एक्सप्लोरर से डेटा",
-    "getFair": "FAIR पाएं",
-    "chartLabel": "FairCoin मूल्य चार्ट",
-    "range": {
-      "day": "1दि",
-      "week": "1स",
-      "month": "1म",
-      "year": "1व",
-      "all": "सभी"
-    }
-  },
-  "chartCards": {
-    "changePeriod": "अवधि बदलें"
-  },
-  "tv": {
-    "signIn": {
-      "title": "Mention में साइन इन करें"
-    },
-    "signOut": {
-      "title": "इस टीवी पर Mention से साइन आउट करें?"
-    },
-    "author": "चैनल",
-    "channelLatest": "नवीनतम",
-    "channelPopular": "लोकप्रिय",
-    "channelVideos": "वीडियो",
-    "feedEmpty": "यहाँ अभी कुछ नहीं है",
-    "following": "फ़ॉलो कर रहे हैं",
-    "saved": "सहेजे गए",
-    "fromFollowing": "जिन्हें आप फ़ॉलो करते हैं, उनसे",
-    "storyChannel": "{name} का चैनल",
-    "folders": "फ़ोल्डर",
-    "private": "निजी",
-    "savedVideos": "वीडियो और छोटे वीडियो",
-    "settings": {
-      "account": "खाता",
-      "playback": "प्लेबैक",
-      "signOutBody": "आपका खाता जैसा है वैसा ही रहेगा; आप कभी भी फिर से साइन इन कर सकते हैं।",
-      "screensaver": "स्क्रीनसेवर",
-      "screensaverBody": "कुछ मिनट तक रिमोट का इस्तेमाल न होने पर Mention आपके फ़ॉलो किए लोगों और पूरे Mention की तस्वीरें दिखाता है।"
-    },
-    "exploreMore": "और देखें",
-    "openChannel": "चैनल खोलें",
-    "share": {
-      "scan": "यह वीडियो खोलने के लिए अपने फ़ोन से स्कैन करें"
-    },
-    "watchClips": "क्लिप देखें",
-    "goToChannel": "चैनल पर जाएं",
-    "followers_one": "{{count}} फ़ॉलोअर",
-    "followers_other": "{{count}} फ़ॉलोअर"
-  },
-  "tvKeyboard": {
-    "clear": "साफ़ करें",
-    "letters": "अक्षर",
-    "digits": "संख्याएँ और चिह्न",
-    "accents": "विशेष चिह्न वाले अक्षर",
-    "space": "स्पेस"
   },
   "getTheApp": {
     "scan": "ऐप पाने के लिए स्कैन करें",
     "title": "ऐप पाएं"
   },
-  "time": {
-    "ago": {
-      "now": "अभी",
-      "seconds": "{{count}} से.",
-      "minutes": "{{count}} मि.",
-      "hours": "{{count}} घं.",
-      "days": "{{count}} दि.",
-      "months_one": "{{count}} माह",
-      "months_other": "{{count}} माह"
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "अभी आप पोस्ट नहीं कर सकते",
+        "links": "लिंक फ़िलहाल बंद हैं",
+        "dmStrangers": "नई बातचीत फ़िलहाल बंद है",
+        "createCommunity": "कम्युनिटी बनाना फ़िलहाल बंद है"
+      },
+      "reason": {
+        "posting": "आपका Oxy Ethos शून्य से नीचे है, इसलिए फ़िलहाल पोस्ट करना बंद है।",
+        "links": "पोस्ट में लिंक जोड़ने के लिए Oxy Ethos में कम से कम {minimum} चाहिए, और आपका स्कोर उससे कम है। बिना लिंक वाली पोस्ट पहले की तरह काम करती हैं।",
+        "linksNoMinimum": "पोस्ट में लिंक जोड़ने के लिए Oxy Ethos में न्यूनतम स्कोर चाहिए, और आपका स्कोर उससे कम है। बिना लिंक वाली पोस्ट पहले की तरह काम करती हैं।",
+        "dmStrangers": "जिसे आप नहीं जानते उससे बातचीत शुरू करने के लिए Oxy Ethos में कम से कम {minimum} चाहिए, और आपका स्कोर उससे कम है, इसलिए उन्हें आपके संदेश की सूचना नहीं मिली। जो लोग आपको फ़ॉलो करते हैं या जिन्हें आप फ़ॉलो करते हैं, उन पर इसका असर नहीं पड़ता।",
+        "dmStrangersNoMinimum": "जिसे आप नहीं जानते उससे बातचीत शुरू करने के लिए Oxy Ethos में न्यूनतम स्कोर चाहिए, और आपका स्कोर उससे कम है, इसलिए उन्हें आपके संदेश की सूचना नहीं मिली। जो लोग आपको फ़ॉलो करते हैं या जिन्हें आप फ़ॉलो करते हैं, उन पर इसका असर नहीं पड़ता।",
+        "createCommunity": "कम्युनिटी बनाने के लिए Oxy Ethos में कम से कम {minimum} चाहिए, और आपका स्कोर उससे कम है।",
+        "createCommunityNoMinimum": "कम्युनिटी बनाने के लिए Oxy Ethos में न्यूनतम स्कोर चाहिए, और आपका स्कोर उससे कम है।"
+      },
+      "pending": "न्यूनतम स्कोर {date} को बढ़कर {minimum} हो जाएगा।",
+      "appealHint": "अगर आपको लगता है कि यह गलती है, तो आप अपील कर सकते हैं।",
+      "appeal": "अपील करें"
     }
   }
 }

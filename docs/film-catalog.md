@@ -98,18 +98,17 @@ are no country), and it counts only when the request proves it crossed Mention's
 Cloudflare customer's, so a request-header Transform Rule of each zone sets `X-Cloudflare-Origin-Key`
 on the API hosts to `ORIGIN_COUNTRY_KEY` (its own key, never the Worker's; made once with the rules
 by `.github/scripts/sync-origin-country-key.sh`, docs/AWS_DEPLOYMENT.md), and without it
-`CF-IPCountry` is removed. A page the Bloom web's edge Worker asks for carries the reader's country as
+`CF-IPCountry` is removed. A page the web edge Worker asks for carries the reader's country as
 `X-Bloom-Client-Country`, trusted only with the edge key (`middleware/bloomEdgeIdentity.ts`). A header
 a client sends, or a Worker of someone else's, therefore never counts. **A reader whose country is
 unknown sees the worldwide films only** (fail closed).
 
 Who knows the country: the app's and the browser's API calls go straight to the API hosts
-(`api.mention.org`, `api.mention.earth`, `mentionApi` in `bloom.json`), never through the web Worker,
+(`api.mention.org`, `api.mention.earth`, `EXPO_PUBLIC_API_URL` in the Expo client), never through the web Worker,
 so they know it only once the zone's proof exists there (the release's CI token needs Zone → Transform
 Rules: Edit; without it `sync-origin-country-key.sh` warns and the backend logs `ORIGIN_COUNTRY_KEY is
-not set`). A page or file asked of `mention.org` passes the web Worker (`mention-web-production`, Bloom
-ADR 0013), which forwards `X-Bloom-Edge-Key`, `X-Bloom-Client-IP`, `X-Bloom-Verified-Bot` and, since Bloom
-compiler 2.9.0, `X-Bloom-Client-Country` (Cloudflare's `request.cf.country`), which the backend reads
+not set`). A page or file asked of `mention.org` passes the web Worker (`mention-web-production`), which forwards `X-Bloom-Edge-Key`, `X-Bloom-Client-IP`,
+`X-Bloom-Verified-Bot` and `X-Bloom-Client-Country` (Cloudflare's `request.cf.country`), which the backend reads
 (above) only with the edge key. Where the country is unknown a limited film's page says only that it is
 not available (`noindex`), and its API answer is `451`.
 
@@ -230,18 +229,10 @@ films it has met (`WatchFilms`) and a post that says it is a film (`film`) moves
   `private, no-store`.
 - Not allowed: `noindex,follow`, no canonical, no file named.
 
-The app (`packages/frontend/components/Watch/FilmScreen.bloom`) draws the player with the credit, the
-license link and the link to the source page beside it, and no account or profile. Watch's home shows
-the catalog as a Films shelf (`FilmCatalog.bloom`); a card plays its muted preview while hovered or
-focused, its backdrop until it starts.
-
-On a TV (`components/Watch/TVFilm.tv.bloom`, docs/tv.mdx) Home has a Films shelf and a Documentaries
-shelf of landscape tiles (`TVFilmTile`: the phone's `FilmArt` in BloomUI's `MediaCard`, the focus
-ring, the muted preview after a rest), Search a Films shelf over its videos (`GET /search/films`), and
-`/watch/<id>` is a page of its own: the art across the screen with the title logo, the credit line,
-the synopsis, Resume (where the reader stopped), Play and About (the phone's sheet). Play opens
-`/watch/<id>?t=<seconds>`, the film in Bloom's TV player, whose Captions menu offers its subtitles;
-a film with graphic content asks first, and Back returns to the page.
+The Expo client renders the page with `packages/frontend/components/watch/WatchFilm.tsx`.
+The route uses the canonical film ID, respects availability restrictions, waits for a reveal
+on sensitive material and displays license and track credits. Browse data lives in the shared
+Watch catalog. Earlier TV behavior is documented in [the TV reference](./tv.mdx).
 
 ## Subtitles
 
@@ -436,11 +427,8 @@ dub, edit or adapted logo is refused for a NoDerivatives title and its artwork i
   (`services/watch/filmPermissions.ts`) before it serves, and its client asks the film's `permissions`.
 - **The API.** `GET /watch/films`, `/watch/films/:id` and `/search/films` carry `permissions` on every film
   (the card and the page), the one field the clients ask.
-- **The app (Bloom).** `filmShowsAds`, `filmMayBePaywalled` and `filmMayBePromoted` (`components/Watch/FilmCatalog.bloom`)
-  are what a surface asks before it draws an ad slot around a film, an upsell or paywall, or a Boost or promote
-  action; the film page's action bar drops the Boost balance of a film that may not be promoted (`filmActionPost`),
-  and its About sheet lists the terms its license puts on Mention (`filmTerms`: no ads, no paywall, no promotion,
-  published whole, ShareAlike).
+- **The Expo app** shows the film's license and restrictions in the About sheet. Rights
+  and availability come from the existing API. A client change must preserve its restrictions.
 
 **Adding a film.** Pick its `licenseId`; the seed writes the license's columns, the database derives the
 permissions, and a noncommercial license needs `nonMonetizedLock: true` to be published. A license that is not in the
@@ -467,8 +455,8 @@ the newest of the video sitemap's videos, written by its build (`readWatchPageLi
 (`services/webshell/shareImage.ts`): the artwork over a blurred fill, the title logo at its foot. They
 are the pages' `og:image`. A title with graphic content (`sensitive_content`) has none, and its page unfurls with
 the brand image; its card never previews and says its age.
-Watch's Share menu (`components/Watch/WatchShare.bloom`) offers Post to Mention (the composer's link
-intent), Copy link and the image; a post's share sheet offers Post to Mention too.
+Watch uses `FilmShare` from `packages/frontend/components/watch/WatchSpotlight.tsx`.
+The shared link helper handles the system share action and the copy fallback.
 
 ## Sitemaps
 

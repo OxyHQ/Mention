@@ -1,2 +1,0 @@
-// Home's compose prompt has no camera on the web (the original's `if !isWeb`).
-let feedComposerCamera = false

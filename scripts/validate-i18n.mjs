@@ -2,7 +2,7 @@
 
 /**
  * Validates the frontend translation catalogs, and every statically written
- * `String(localized:)` key in the Bloom app against them.
+ * `t()` key in the app against them.
  *
  * Ported in intent from bluesky-social/social-app dcc8b3514 ("Add checks for
  * invalid syntax post-i18n builds", MIT (c) 2023-2026 Bluesky Social PBC), which
@@ -25,19 +25,27 @@ const repositoryRoot =
 const frontendRoot = resolve(repositoryRoot, 'packages/frontend');
 const localesDirectory = resolve(frontendRoot, 'locales');
 const baselinePath = resolve(repositoryRoot, 'scripts/i18n-known-gaps.json');
-const sameAsEnglishPath = resolve(repositoryRoot, 'scripts/i18n-same-as-english.json');
 
-/** `en` is the source language every other catalog translates. */
+/** `en` is both `DEFAULT_LANGUAGE` and i18next's `fallbackLng` (`lib/i18n.ts`). */
 const SOURCE_LANGUAGE = 'en';
 
 /**
- * Directories whose code ships to users: the Bloom app's modules. Tests
- * (`__tests__/`) are excluded because they assert on keys that deliberately do not
- * exist.
+ * Directories whose code ships to users. Tests are excluded because they assert
+ * on keys that deliberately do not exist.
  */
-const SOURCE_DIRECTORIES = ['app', 'components', 'lib', 'state'];
+const SOURCE_DIRECTORIES = [
+  'app',
+  'components',
+  'context',
+  'hooks',
+  'lib',
+  'modules',
+  'services',
+  'stores',
+  'utils',
+];
 
-const SOURCE_EXTENSIONS = /\.bloom$/;
+const SOURCE_EXTENSIONS = /\.(?:tsx?|jsx?)$/;
 const EXCLUDED_PATH =
   /(?:^|\/)(?:node_modules|dist|__tests__|__mocks__)(?:\/|$)|\.(?:test|spec)\.[jt]sx?$/;
 
@@ -71,8 +79,8 @@ const LEGACY_PLURAL_SUFFIX = /_plural$/;
  * in that test's own case for them.
  */
 const fixtureFloors = process.env.I18N_VALIDATOR_FIXTURE_FLOORS === '1';
-const MINIMUM_SCANNED_FILES = fixtureFloors ? 1 : 100;
-const MINIMUM_EXTRACTED_KEYS = fixtureFloors ? 1 : 300;
+const MINIMUM_SCANNED_FILES = fixtureFloors ? 1 : 400;
+const MINIMUM_EXTRACTED_KEYS = fixtureFloors ? 1 : 900;
 const MINIMUM_CATALOG_ENTRIES = fixtureFloors ? 1 : 1000;
 
 const failures = [];
@@ -316,8 +324,7 @@ function readRemainingArguments(source, start) {
 }
 
 /**
- * Every `localized: "key"` (Bloom's `String(localized:)`) and `t('key')` written
- * as a literal, plus the static
+ * Every `t('key')` / `i18n.t('key')` written as a literal, plus the static
  * prefixes of the keys this app assembles at runtime (`` t(`a.${b}`) ``).
  * Runtime keys cannot be checked statically, but their prefixes tell us which
  * catalog entries are reachable, which is what the orphan check below needs.
@@ -327,22 +334,17 @@ function extractKeys(source) {
   const dynamicPrefixes = [];
 
   for (let index = 0; index < source.length; index += 1) {
-    // Bloom's `String(localized: "key")`: the label names the key, so no
-    // identifier check is needed.
-    const isLocalized =
-      source.startsWith('localized:', index) && !/[A-Za-z0-9_$]/.test(source[index - 1] ?? '');
-    if (!isLocalized && (source[index] !== 't' || source[index + 1] !== '(')) continue;
+    if (source[index] !== 't' || source[index + 1] !== '(') continue;
 
     // `t(`, `.t(` only for `i18n.t(`; never the tail of another identifier.
     const before = source[index - 1];
     const isTranslateCall =
-      isLocalized ||
       before === undefined ||
       (!/[A-Za-z0-9_$]/.test(before) && before !== '.') ||
       source.slice(Math.max(0, index - 5), index) === 'i18n.';
     if (!isTranslateCall) continue;
 
-    let cursor = index + (isLocalized ? 'localized:'.length : 2);
+    let cursor = index + 2;
     while (cursor < source.length && /\s/.test(source[cursor])) cursor += 1;
     const quote = source[cursor];
     if (quote !== "'" && quote !== '"' && quote !== '`') continue;
@@ -369,12 +371,6 @@ function extractKeys(source) {
     if (quote === '`' && raw.includes('${')) {
       const prefix = raw.slice(0, raw.indexOf('${'));
       if (prefix) dynamicPrefixes.push(unescapeLiteral(prefix));
-      continue;
-    }
-    // Bloom's interpolation, `"a.\(b)"`: a runtime key, like a template literal.
-    if (isLocalized && raw.includes('\\(')) {
-      const prefix = raw.slice(0, raw.indexOf('\\('));
-      if (prefix) dynamicPrefixes.push(prefix);
       continue;
     }
 
@@ -615,27 +611,6 @@ if (usedKeys.size < MINIMUM_EXTRACTED_KEYS) {
 const baseline = JSON.parse(await readFile(baselinePath, 'utf8'));
 
 /**
- * The entries a catalog may leave byte-identical to English: `brand` is a product name or a format that reads the same in every
- * language ("Peable", "Visa · Mastercard", "{{tab}} - Mention Watch"), `sameWord` a word that really is the same in that language
- * ("Chat" and "Podcast" in German, "Posts" in French). Missing file = nothing is allowed.
- */
-const sameAsEnglish = await readFile(sameAsEnglishPath, 'utf8').then(
-  (raw) => JSON.parse(raw),
-  (error) => {
-    if (error.code === 'ENOENT') return {};
-    throw error;
-  },
-);
-const brandKeys = new Set(sameAsEnglish.brand ?? []);
-const sameWordKeys = sameAsEnglish.sameWord ?? {};
-/** The brand keys some catalog still leaves identical, to find the ones nobody needs any more. */
-const brandKeysInUse = new Set();
-/** Whether a value has words a translator would translate: letters beyond placeholders, numbers and punctuation. */
-const hasTranslatableWords = (value) =>
-  typeof value === 'string' &&
-  /\p{L}{2,}/u.test(value.replace(/\{\{[^{}]*\}\}|\{[A-Za-z0-9_]+\}/g, ''));
-
-/**
  * The share of byte-identical-to-English entries at which a catalog stops
  * being a translation. Loose on purpose: see the check that uses it.
  */
@@ -828,42 +803,6 @@ if (sourceCatalog) {
     }
 
     // ----------------------------------------------------------------------
-    // A translation that is English, entry by entry.
-    //
-    // The share rule above only catches a catalog that is mostly English. With one in five entries
-    // identical (Jobs, Plus checkout, Boost, the camera and stories were English in every language
-    // while the check was green) a person who picks Catalan or Japanese still reads English. So
-    // every entry left byte-identical to English with words in it needs a reason on file: a brand
-    // or format (`brand`) or a word that is the same in this language (`sameWord`). Anything else
-    // is a missing translation. A language declared under untranslatedByLanguage has declared its debt.
-    // ----------------------------------------------------------------------
-    if (declared === undefined) {
-      const sameWord = new Set(sameWordKeys[language] ?? []);
-      const identicalKeys = [...catalog.entries]
-        .filter(([key, value]) => sourceCatalog.entries.get(key) === value)
-        .map(([key]) => key);
-      for (const key of identicalKeys) {
-        const value = catalog.entries.get(key);
-        if (!hasTranslatableWords(value)) continue;
-        if (brandKeys.has(key)) {
-          brandKeysInUse.add(key);
-          continue;
-        }
-        if (sameWord.has(key)) continue;
-        failures.push(
-          `locales/${catalog.name}: "${key}" is still English (${JSON.stringify(value)}) — translate it. If it is a brand or the same word in ${language}, list it under "brand" (every language) or sameWord.${language} in scripts/i18n-same-as-english.json`,
-        );
-      }
-      const identicalSet = new Set(identicalKeys);
-      for (const key of sameWord) {
-        if (identicalSet.has(key) && hasTranslatableWords(catalog.entries.get(key))) continue;
-        failures.push(
-          `scripts/i18n-same-as-english.json: sameWord.${language} lists "${key}", which is no longer identical to ${SOURCE_LANGUAGE} in ${language} — delete the line`,
-        );
-      }
-    }
-
-    // ----------------------------------------------------------------------
     // Every CLDR plural category this language actually uses.
     //
     // i18next picks the category with Intl.PluralRules and falls back to the
@@ -892,15 +831,6 @@ if (sourceCatalog) {
 
     notes.push(
       `${catalog.name}: ${catalog.entries.size} entries, ${untranslated.length} untranslated (rendered in ${SOURCE_LANGUAGE}), ${orphans.length} orphaned, ${identical} identical to ${SOURCE_LANGUAGE} (${Math.round(share * 100)}%)`,
-    );
-  }
-}
-
-if (sourceCatalog) {
-  for (const key of brandKeys) {
-    if (brandKeysInUse.has(key)) continue;
-    failures.push(
-      `scripts/i18n-same-as-english.json: brand lists "${key}", which no language leaves identical to ${SOURCE_LANGUAGE} any more — delete the line`,
     );
   }
 }

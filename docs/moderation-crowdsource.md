@@ -222,12 +222,12 @@ anything stored per account. Federated accounts have no Ethos and are never read
 
 **Still read from Oxy** until scoring is active:
 
-| Read                                                                                 | Used for                          |
-| ------------------------------------------------------------------------------------ | --------------------------------- |
-| `trustScore` in `services/accounts/goldEthosCheck.ts`                                | The Plus gold check               |
-| `ethosTotal` in `services/accounts/publicEthosTotal.ts`                              | The profile's Ethos figure        |
-| `trustScore`, `ethosTier` in `services/posts/postHydration/userSummaries.ts`         | Badges beside names; feed ranking |
-| `GET /ethos/rules` in `packages/frontend/components/Explainers/TrustInfoSteps.bloom` | The "what earns Ethos" explainer  |
+| Read                                                                                           | Used for                          |
+| ---------------------------------------------------------------------------------------------- | --------------------------------- |
+| `trustScore` in `services/accounts/goldEthosCheck.ts`                                          | The Plus gold check               |
+| `ethosTotal` in `services/accounts/publicEthosTotal.ts`                                        | The profile's Ethos figure        |
+| `trustScore`, `ethosTier` in `services/posts/postHydration/userSummaries.ts`                   | Badges beside names; feed ranking |
+| `oxyServices.ethos.rules()` in `packages/frontend/components/Trust/TrustInfoDialogContent.tsx` | The "what earns Ethos" explainer  |
 
 ## Known gaps (deliberate, not oversights)
 

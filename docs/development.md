@@ -1,8 +1,6 @@
 # Development
 
-Commands, dependency management, worktrees, and build/test gotchas for
-working in this repository day to day. The app is Bloom (`packages/frontend`,
-see its README).
+Mention uses Expo Router for the [frontend](../packages/frontend/README.md) and Bun for its workspace commands. Run these from the repository root unless the command changes directory.
 
 ## Commands
 
@@ -21,32 +19,34 @@ bun run lint:fix            # Biome's safe fixes
 - **The backend and MCP run on Bun, not Node**, typed `["node","bun"]`; `@types/bun` is catalogued at an exact version on `packageManager`'s major.minor, no newer than it (DefinitelyTyped trails Bun releases), and doctor fails on drift. Every `setup-bun` step reads `packageManager` through `bun-version-file`, and every `FROM oven/bun:<tag>` names one exact bun on `packageManager`'s major.minor, no newer than it (the images move in their own deploy change; `validate:bun-pins`). The frontend stays Node-typed.
 - **Do not try to replace a dependency with a Bun built-in here.** `Bun.YAML` loses duplicate-key detection (breaks `scripts/validate-workflows.mjs`). `Bun.redis` has no `multi`/`exec`/`watch`. `bun test` does not replace Jest (frontend); the backend's move off Vitest is above. The global virtual store is unreachable under `linker = "hoisted"`, which Metro requires.
 
-## Using a Bloom release
+## Running the Expo client
 
-The frontend has its own Bun project in `packages/frontend/toolchain`. Its exact dependency
-`@oxy.so/bloom-language-compiler` supplies the CLI, BloomUI, BloomSocial and the platform runtimes.
-That lock is independent of the root Bun workspace. The catalogued `@oxy.so/bloom` JavaScript
-package has a different purpose and version. The SDK paths in `bloom.json` still require their
-sibling checkouts.
+Use the Bun and Node versions pinned by the repository. Install from the root once, then start Metro from the frontend. A URL in the browser can point at a static preview or a different checkout. Check `/status` for `packager-status:running` and confirm the listener's working directory before debugging Fast Refresh.
 
-```bash
+```sh
+bun install --frozen-lockfile
+bun run typecheck:frontend
+bun run test:frontend
 cd packages/frontend
-bun install --cwd toolchain --frozen-lockfile --ignore-scripts
-bun run bloom check --platform web
-bun run bloom test
-bun run bloom build android --check-only
+bunx expo start --localhost --port 4350
 ```
 
-The Bloom release update workflow proposes the new version and lock together. To reproduce an
-update locally, set the dependency in `toolchain/package.json` to the exact published version and
-run `bun install --cwd toolchain --ignore-scripts` from the frontend. Verify the locked install,
-the app tests, the web build and the Android checks before merging. To roll back, restore both
-files from the last good release in one change.
+Press `w` for web. For a physical Android development build, run `adb -s <serial> reverse tcp:4350 tcp:4350` and open `http://127.0.0.1:4350` in the **development client**. The production app and an exported website cannot subscribe to this server. Rebuild the development client when a native dependency changes.
 
-The shared server on 4350 uses the published CLI with `--release` and hot reload. Its updater
-prepares the locked install before restarting and records the active version in `dev4350.stamp`
-beside the server log. For a local preview on your own port run `bun run bloom dev web --release`.
-This connects to real production data.
+### Editing Bloom and Mention together
+
+The default resolver uses published packages. To exercise a local change to a shared component, set the following in the frontend directory **before** starting Metro. Use an available port and an absolute path to the worktree with its own dependencies installed.
+
+```sh
+export OXY_LOCAL_CHECKOUT_SOURCES=1
+export OXY_LOCAL_CHECKOUT_ORIGIN=http://localhost:4350
+export OXY_LOCAL_BLOOM_SOURCE=/absolute/path/to/Bloom
+bunx expo start --localhost --port 4350
+```
+
+The optional `OXY_LOCAL_SERVICES_SOURCE` and `OXY_LOCAL_CORE_SOURCE` point to package directories. Rebuild Core's ESM output after editing Core. Hot changes to an existing React component should arrive without navigation. Restart Metro for a new package export or a dependency change. The opt-in resolver rejects CI, production and non-loopback origins. Never commit checkout paths or publish an export that uses them.
+
+Test the sidebar expanded, collapsed and at the automatic breakpoint. Open Watch, inspect the active glyph and background, then leave it and check the original theme, panel selection and scroll position. Also check profile trust details, a signed-out CTA, stories and the desktop download QR. Use the normal resolver for the release checks.
 
 ## Bumping an Oxy SDK package (`bun add` reports success and changes nothing)
 

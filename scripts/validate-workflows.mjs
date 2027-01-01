@@ -686,18 +686,14 @@ for (const workflowName of workflowNames) {
   // nothing done with GITHUB_TOKEN starts a workflow, merge_group included.
   const BOT_APP = ['BUN_BOT_CLIENT_ID', 'BUN_BOT_PRIVATE_KEY'];
   const CI_SECRET_ALLOWLIST = {
-    // The Bloom web app's Worker (public static files: no access key).
+    // The Expo web app's Worker (public static files: no access key).
     'deploy-web.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
     'oxy-autobump.yml': BOT_APP,
-    'bloom-pin.yml': BOT_APP,
-    'sdk-pins.yml': BOT_APP,
     // The backend releases give the production Bloom Worker the edge key they write to SSM
     // (sync-bloom-edge-key.sh), and the zones' Transform Rules the country proof
     // (sync-origin-country-key.sh): Cloudflare credentials CI spends, not an app secret.
     'deploy-aws.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
     'deploy-backend-config.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
-    // The test account's password: the Android release signs it in for its signed-in smoke on an emulator (oxy#2785).
-    'android-release.yml': ['OXY_TEST_ACCOUNT_PASSWORD'],
   };
   let secretReads = 0;
   for (const workflowName of workflowNames) {

@@ -135,18 +135,6 @@ function packageScripts() {
   }
 }
 
-/**
- * Whether a changed file reaches the Android app's build: the app's sources (not a web-only
- * alternative, `X.web.bloom`, nor a test), its manifest, its assets and the shared wire types.
- */
-export function reachesAndroid(file) {
-  if (file.startsWith('packages/shared-types/')) return true;
-  if (!file.startsWith('packages/frontend/')) return false;
-  if (/\.(web|test)\.bloom$/.test(file)) return false;
-  if (/\.mdx?$/.test(file)) return false;
-  return true;
-}
-
 /** The checks, each with the changed files that make it relevant. */
 export function buildChecks(scripts, hasFile = existsSync) {
   const checks = [
@@ -180,22 +168,15 @@ export function buildChecks(scripts, hasFile = existsSync) {
       command: () => ['bun', ['scripts/check-secret-scan.mjs']],
     });
   }
-  // Check the app against the same locked compiler package and SDK revisions as the build workflows.
-  // A change to either toolchain file reaches Android too.
-  if (hasFile('scripts/check-bloom-against-origin.sh') && hasFile('packages/frontend/bloom.json')) {
+  if (scripts['typecheck:frontend']) {
     checks.push({
-      name: 'Bloom app against its locked compiler and SDKs from origin',
-      // With --android it may first wait up to 45 minutes for the machine's one Android compile lock (ANDROID_CHECK_LOCK_WAIT).
-      timeoutMs: 75 * MINUTE,
-      when: (files) => files.some((f) => f.startsWith('packages/frontend/')),
-      command: (files) => [
-        'bash',
-        [
-          'scripts/check-bloom-against-origin.sh',
-          '--hook',
-          ...(files.some(reachesAndroid) ? ['--android'] : []),
-        ],
-      ],
+      name: 'Expo client types',
+      timeoutMs: 10 * MINUTE,
+      when: (files) =>
+        files.some((file) =>
+          /^(packages\/(frontend|shared-types)\/|patches\/|bun\.lock$|package\.json$)/.test(file),
+        ),
+      command: () => ['bun', ['run', 'typecheck:frontend']],
     });
   }
   const only = (re) => (files) => files.filter((f) => re.test(f));

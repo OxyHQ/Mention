@@ -1,0 +1,88 @@
+import { bottomBarContent, hidesBottomBar } from '../bottomBarRoutes';
+
+describe('hidesBottomBar', () => {
+  // The pushed composer: the tab bar and the FAB sat on its footer (#1140).
+  it('hides the bar over the pushed composer', () => {
+    expect(hidesBottomBar('/compose')).toBe(true);
+  });
+
+  // The first-run flow owns its own Back/Next footer: the tab bar and the
+  // sign-in invitation stacked under it (the wizard's footer was covered).
+  it('hides the invitation over the shareable signup page', () => {
+    expect(hidesBottomBar('/signup')).toBe(true);
+    expect(
+      bottomBarContent({ pathname: '/signup', isAuthenticated: false, isAuthResolved: true }),
+    ).toBeNull();
+  });
+
+  it('hides the bar over the first-run welcome flow', () => {
+    expect(hidesBottomBar('/welcome')).toBe(true);
+    expect(
+      bottomBarContent({ pathname: '/welcome', isAuthenticated: true, isAuthResolved: true }),
+    ).toBeNull();
+    expect(
+      bottomBarContent({ pathname: '/welcome', isAuthenticated: false, isAuthResolved: true }),
+    ).toBeNull();
+  });
+
+  it.each([
+    '/',
+    '/clips',
+    '/activity',
+    '/you',
+    '/aid',
+    '/@ai',
+    '/write',
+    '/composer',
+    undefined,
+    null,
+    '',
+  ])('keeps the bar on %p', (pathname) => {
+    expect(hidesBottomBar(pathname)).toBe(false);
+  });
+});
+
+/**
+ * The anonymous sign-in invitation is a shell bottom bar too (#1216): inline
+ * after the route it rode every change in the page's height down the viewport.
+ */
+describe('bottomBarContent', () => {
+  const base = {
+    pathname: '/@nate',
+    isAuthenticated: false,
+    isAuthResolved: true,
+  };
+
+  it('pins the tab bar for a signed-in reader', () => {
+    expect(bottomBarContent({ ...base, isAuthenticated: true })).toBe('tabs');
+  });
+
+  it('pins the sign-in invitation for a resolved anonymous reader', () => {
+    expect(bottomBarContent(base)).toBe('sign-in');
+  });
+
+  it('shows no invitation while the session is still resolving', () => {
+    expect(bottomBarContent({ ...base, isAuthResolved: false })).toBeNull();
+  });
+
+  it('draws nothing on the full-screen composer, signed in or not', () => {
+    expect(bottomBarContent({ ...base, pathname: '/compose' })).toBeNull();
+    expect(bottomBarContent({ ...base, pathname: '/compose', isAuthenticated: true })).toBeNull();
+  });
+});
+
+it.each([true, false])(
+  'keeps immersive Videos navigation while anonymous auth is resolved=%s',
+  (isAuthResolved) => {
+    expect(bottomBarContent({ pathname: '/clips', isAuthenticated: false, isAuthResolved })).toBe(
+      'tabs',
+    );
+  },
+);
+
+it.each(['/write', '/clips/abc', '/clips/abc/0'])('lets the immersive pager own %s', (pathname) => {
+  expect(bottomBarContent({ pathname, isAuthenticated: false, isAuthResolved: true })).toBe('tabs');
+});
+it('keeps the upload screen free of additional navigation and sign-in controls', () => {
+  expect(hidesBottomBar('/video-upload')).toBe(true);
+});

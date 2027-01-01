@@ -1,210 +1,177 @@
 {
-  "emptyStates": {
-    "tryAgain": "请检查网络连接后重试。",
-    "feedProfiles": {
-      "title": "此信息流暂无个人主页",
-      "body": "创建者添加个人主页后，它们就会显示在这里。"
-    },
-    "feedTopics": {
-      "title": "此信息流暂无话题",
-      "body": "创建者添加的话题会显示在这里。"
-    },
-    "feedReviews": {
-      "title": "暂无评价",
-      "body": "试过这个信息流吗？欢迎分享对你有帮助的地方。",
-      "failed": "无法加载评价",
-      "write": "撰写评价"
-    },
-    "trending": {
-      "title": "所选时段暂无热门话题",
-      "body": "请选择其他时间范围，或稍后再来看看。",
-      "failed": "无法加载热门话题"
-    },
-    "gifSearch": "试试其他词语、反应或短语。",
-    "podcastSearch": "试试节目名称、主持人姓名或更短的关键词。",
-    "notesToRate": "有更多笔记可供社区审核时，请再来看看。",
-    "notesRated": "你评过分的笔记会显示在这里。",
-    "notesWritten": "你从帖子提交的笔记会显示在这里。",
-    "accountsSearch": "试试其他名称或完整的用户名。",
-    "noBlocked": "你屏蔽的账号会显示在这里。你可以在此列表中解除屏蔽。",
-    "noMuted": "你设为静音的账号会显示在这里。你可以在此列表中取消静音。",
-    "shopSearch": "试试更简短的搜索词，或清除筛选条件来查看店铺的全部商品。",
-    "shopProducts": "店铺添加商品后，商品会显示在这里。",
-    "shopCollections": "店铺发布合集后，合集会显示在这里。",
-    "shopShelf": "卖家添加商品后，商品会显示在此合集。",
-    "noReports": "新的内容举报会显示在这里，供你审核。"
-  },
   "plus": {
     "checkout": {
-      "soundOn": "预览音效已开启",
-      "soundOff": "预览音效已关闭",
-      "payMerchant": "向 {{merchant}} 付款",
-      "quantity": "数量 {{count}}",
-      "tax": "税费",
-      "included": "已包含",
-      "recurring": "定期付款",
-      "starts": "首次付款",
-      "month": "月",
-      "year": "年",
-      "payAmount": "支付 {{amount}}",
-      "continue": "继续",
-      "previewNotice": "本地预览 · 不会产生真实付款或更改访问权限",
-      "addContact": "添加邮箱地址",
-      "addShipping": "添加收货地址",
-      "chooseDelivery": "选择配送方式",
-      "addPayment": "添加付款方式",
+      "soundOn": "Preview sounds on",
+      "soundOff": "Preview sounds off",
+      "payMerchant": "Pay {{merchant}}",
+      "dueToday": "Total due today",
+      "quantity": "Qty {{count}}",
+      "tax": "Tax",
+      "included": "Included",
+      "recurring": "Recurring payment",
+      "starts": "First payment",
+      "month": "month",
+      "year": "year",
+      "payAmount": "Pay {{amount}}",
+      "continue": "Continue",
+      "previewNotice": "Local preview · No real payment or access change",
+      "addContact": "Add email address",
+      "addShipping": "Add shipping address",
+      "chooseDelivery": "Choose delivery",
+      "addPayment": "Add payment method",
       "section": {
-        "contact": "联系方式",
-        "shipping": "收货至",
-        "delivery": "配送",
-        "payment": "付款"
+        "contact": "Contact",
+        "shipping": "Ship to",
+        "delivery": "Delivery",
+        "payment": "Payment"
       },
       "step": {
-        "contact": "联系方式",
-        "shipping": "收货地址",
-        "delivery": "配送",
-        "payment": "付款方式",
-        "card": "添加银行卡",
+        "contact": "Contact",
+        "shipping": "Shipping address",
+        "delivery": "Delivery",
+        "payment": "Payment method",
+        "card": "Add a card",
         "processing": "Peable",
         "success": "Peable",
         "failure": "Peable"
       },
-      "contactHint": "请输入用于接收收据和付款通知的邮箱。",
-      "email": "邮箱地址",
-      "save": "保存并返回",
-      "shippingHint": "使用示例地址来体验此本地结账流程。",
+      "contactHint": "Enter the email for your receipt and payment updates.",
+      "email": "Email address",
+      "save": "Save and return",
+      "shippingHint": "Use a sample address to explore this local checkout.",
       "field": {
-        "name": "姓名",
-        "address": "街道地址",
-        "city": "城市",
-        "postalCode": "邮政编码",
-        "country": "国家或地区"
+        "name": "Full name",
+        "address": "Street address",
+        "city": "City",
+        "postalCode": "Postal code",
+        "country": "Country"
       },
-      "deliveryHint": "此示例订单的配送选项。",
+      "deliveryHint": "Delivery options for this sample order.",
       "delivery": {
-        "standard": "标准配送",
-        "express": "加急配送",
-        "standardHint": "3–5 个工作日 · 免费",
-        "expressHint": "1–2 个工作日 · 免费"
+        "standard": "Standard delivery",
+        "express": "Express delivery",
+        "standardHint": "3–5 business days · Free",
+        "expressHint": "1–2 business days · Free"
       },
-      "paymentHint": "选择已保存的银行卡，或添加另一张银行卡。",
-      "savedCard": "已保存的银行卡",
-      "addCard": "添加另一张银行卡",
+      "paymentHint": "Choose a saved card or add another card.",
+      "savedCard": "Saved card",
+      "addCard": "Add another card",
       "acceptedCards": "Visa · Mastercard",
-      "secureFields": "银行卡信息",
-      "cardPlaceholder": "请选择用于此次付款的银行卡。",
-      "cardNumber": "卡号",
-      "testCardOnly": "借记卡或信用卡",
-      "saveCard": "保存银行卡，方便下次使用",
-      "saveCardHint": "可选",
-      "useCard": "使用这张卡",
+      "secureFields": "Card details",
+      "cardPlaceholder": "Choose a card for this payment.",
+      "cardNumber": "Card number",
+      "testCardOnly": "Debit or credit card",
+      "saveCard": "Save card for next time",
+      "saveCardHint": "Optional",
+      "useCard": "Use this card",
       "result": {
-        "processing": "正在确认你的付款",
-        "processingHint": "通常只需片刻。",
-        "success": "付款完成",
-        "successHint": "你的付款已确认。",
-        "failure": "付款未完成",
-        "failureHint": "请选择其他付款方式或重试。"
+        "processing": "Confirming your payment",
+        "processingHint": "This usually takes a moment.",
+        "success": "Payment complete",
+        "successHint": "Your payment is confirmed.",
+        "failure": "Payment not completed",
+        "failureHint": "Choose another payment method or try again."
       },
-      "done": "完成",
-      "tryAgain": "查看付款",
+      "done": "Done",
+      "tryAgain": "Review payment",
       "demoMerchant": "Mention",
-      "demoItem": "Mention 贴纸包",
-      "demoItemDetail": "哑光 · 12 张贴纸",
+      "demoItem": "Mention sticker pack",
+      "demoItemDetail": "Matte · 12 stickers",
       "demoTrialMerchant": "Studio",
       "demoTrialItem": "Studio Plus",
-      "trialDetail": "7 天免费试用",
+      "trialDetail": "7-day free trial",
       "scenario": {
-        "subscription": "订阅",
-        "physical": "实物订单",
-        "trial": "试用演示"
+        "subscription": "Subscription",
+        "physical": "Physical order",
+        "trial": "Trial demo"
       },
-      "confirmSubscription": "确认订阅",
-      "demoRenewal": "试用结束后，你的订阅将按月续订。",
-      "demoCancellation": "请在试用结束前取消，以免产生首次付款。",
-      "subtotal": "小计",
+      "confirmSubscription": "Confirm subscription",
+      "demoRenewal": "Your subscription renews monthly after the trial.",
+      "demoCancellation": "Cancel before the trial ends to avoid the first payment.",
+      "subtotal": "Subtotal",
       "customerMode": {
-        "automatic": "当前会话",
-        "guest": "访客",
-        "account-preview": "账户预览"
+        "automatic": "Current session",
+        "guest": "Guest",
+        "account-preview": "Account preview"
       },
       "customer": {
-        "guest": "以访客身份继续。你的邮箱仅用于接收收据和付款通知。",
-        "account": "你正在使用你的账户付款。",
-        "demo": "账户预览 · 示例关联银行卡，未连接真实账户或银行卡。",
-        "demoName": "演示账户",
-        "accountLabel": "Oxy 账户"
+        "guest": "Continue as a guest. Your email is for the receipt and payment updates.",
+        "account": "You are paying with your account.",
+        "demo": "Account preview · Example linked cards, no real account or cards connected.",
+        "demoName": "Demo account",
+        "accountLabel": "Oxy account"
       },
       "rail": {
-        "bank": "银行账户",
-        "other": "其他付款方式",
-        "faircoin": "Peable 余额或其他钱包",
-        "demoBank": "支票账户 ···· 6789",
-        "providerPreview": "通过你的银行账户安全付款。",
-        "useExample": "使用示例方式",
-        "demoQuote": "每笔付款都需要你的批准。",
-        "demoBalance": "示例余额：25 FAIR · 未连接真实钱包",
+        "bank": "Bank account",
+        "other": "Other payment method",
+        "faircoin": "Peable balance or another wallet",
+        "demoBank": "Checking account ···· 6789",
+        "providerPreview": "Pay securely from your bank account.",
+        "useExample": "Use example method",
+        "demoQuote": "Each payment requires your approval.",
+        "demoBalance": "Example balance: 25 FAIR · No real wallet connected",
         "nonpayable": "•••• •••• 9A41",
-        "wallet": "Peable 余额",
+        "wallet": "Peable balance",
         "external": "FAIRWallet",
         "topupPreview": "•••• •••• 7C2D",
-        "simulateArrival": "模拟资金到账 · 仅限本地",
-        "arrivalSimulated": "示例余额已更新",
-        "balanceUnavailable": "余额不可用",
-        "payFaircoin": "用 FairCoin 付款",
-        "addFunds": "充值"
+        "simulateArrival": "Simulate incoming funds · Local only",
+        "arrivalSimulated": "Example balance updated",
+        "balanceUnavailable": "Balance unavailable",
+        "payFaircoin": "Pay with FairCoin",
+        "addFunds": "Add funds"
       },
       "installments": {
-        "title": "分期付款",
-        "today": "今天",
-        "two": "2 周后",
-        "four": "4 周后",
-        "six": "6 周后",
-        "preview": "继续之前，请查看付款计划和条款。",
-        "summary": "4 × $7.00 · 总计 $28.00 · 费用 $0.00"
+        "title": "Pay in installments",
+        "today": "Today",
+        "two": "In 2 weeks",
+        "four": "In 4 weeks",
+        "six": "In 6 weeks",
+        "preview": "Review the payment schedule and terms before continuing.",
+        "summary": "4 × $7.00 · Total $28.00 · Fees $0.00"
       },
-      "localPreview": "本地预览",
-      "incomingOn": "资金到账：开启",
-      "incomingOff": "资金到账：关闭",
+      "localPreview": "Local preview",
+      "incomingOn": "Incoming funds: on",
+      "incomingOff": "Incoming funds: off",
       "installmentPlan": {
-        "noInterest": "无利息或费用"
+        "noInterest": "No interest or fees"
       },
       "card": {
-        "expiry": "有效期",
-        "securityCode": "安全码",
-        "country": "账单国家或地区",
-        "postcode": "邮政编码",
-        "countryUS": "美国",
-        "countryCA": "加拿大",
-        "countryES": "西班牙",
-        "generic": "银行卡",
+        "expiry": "Expiry date",
+        "securityCode": "Security code",
+        "country": "Billing country",
+        "postcode": "Postal code",
+        "countryUS": "United States",
+        "countryCA": "Canada",
+        "countryES": "Spain",
+        "generic": "Card",
+        "hint": "你将在 Peable 的安全付款页面输入银行卡。",
         "open": "继续用银行卡付款"
       },
-      "taxPending": "结账时计算",
+      "taxPending": "Calculated at checkout",
       "transfer": {
-        "detected": "已检测到转账",
-        "confirming": "正在确认付款"
+        "detected": "Transfer detected",
+        "confirming": "Confirming payment"
       },
       "providerTest": {
-        "badge": "Peable · 测试模式",
+        "badge": "Peable · test mode",
         "title": "Peable",
-        "oneTime": "一次性测试付款",
-        "noAccess": "不会激活订阅",
-        "loading": "正在准备安全付款…",
-        "invalid": "此付款不可用。",
-        "connection": "无法加载付款详情。请重试。",
-        "declined": "付款被拒绝。请换一张银行卡试试。",
-        "confirming": "正在确认…",
-        "pay": "支付 {{amount}} · 测试",
-        "paymentDetails": "付款详情",
-        "mode": "测试模式",
-        "visualPreview": "界面预览",
-        "entryDescription": "通过 Peable 进行的一次性 $5.99 USD 测试付款。这不会激活 Mention Plus 或订阅。",
-        "bootstrapFailed": "无法开始付款。请重试。",
-        "bankUnavailable": "此订阅暂不支持银行付款。",
-        "installmentsUnavailable": "此订阅不提供分期付款。",
-        "faircoinUnavailable": "商家尚未为此付款启用 FairCoin。",
-        "methodUnavailable": "此付款不支持该方式。"
+        "oneTime": "One-time test payment",
+        "noAccess": "Does not activate a subscription",
+        "loading": "Preparing secure payment…",
+        "invalid": "This payment is unavailable.",
+        "connection": "Could not load payment details. Try again.",
+        "declined": "Payment declined. Try another card.",
+        "confirming": "Confirming…",
+        "pay": "Pay {{amount}} · test",
+        "paymentDetails": "Payment details",
+        "mode": "Test mode",
+        "visualPreview": "UI preview",
+        "entryDescription": "One-time $5.99 USD test payment with Peable. This does not activate Mention Plus or a subscription.",
+        "bootstrapFailed": "Could not start payment. Try again.",
+        "bankUnavailable": "Bank payments are not available for this subscription yet.",
+        "installmentsUnavailable": "This subscription does not offer installment payments.",
+        "faircoinUnavailable": "The merchant has not enabled FairCoin for this payment yet.",
+        "methodUnavailable": "Not available for this payment."
       },
       "choosePayment": "选择付款方式。",
       "faircoin": {
@@ -236,86 +203,109 @@
     },
     "payment": {
       "displayEstimate": "{{estimate}} · 以美元收费。",
-      "description": "订阅 Mention Plus。继续付款之前，请先查看价格。",
-      "loading": "正在加载订阅…",
-      "blocked": "付款窗口被拦截或已关闭。再次点击继续即可重新打开同一个结账页面。",
-      "oneIncluded": "Oxy One 也包含 Mention Plus。",
+      "cadenceLabel": "计费周期",
+      "cadenceMonth": "每月",
+      "cadenceYear": "每年 · 省 20%",
+      "title": "Pay with Peable",
+      "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
+      "monthlyPrice": "{{price}} / month, tax included",
+      "loading": "Loading subscription…",
+      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
+      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
+      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
+      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
+      "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
+      "signIn": "Sign in to continue",
+      "continue": "Continue to payment",
+      "checkStatus": "Check payment status",
+      "pricingUnavailable": "Pricing unavailable",
+      "oneIncluded": "Mention Plus is also included with Oxy One.",
+      "included": "You already have Mention Plus.",
+      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
+      "yearlyPrice": "{{price}} / year, tax included",
       "priceSuffix": {
-        "month": "/ 月",
-        "year": "/ 年"
+        "month": "/ month",
+        "year": "/ year"
       },
-      "comingSoon": "即将推出",
-      "previewLabel": "界面预览 · 不会产生真实扣款",
-      "previewPay": "模拟付款",
+      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "comingSoon": "Coming soon",
+      "previewLabel": "UI preview · no real charges",
+      "previewPay": "Simulate payment",
       "preview": {
-        "review": "查看",
-        "loading": "确认较慢",
-        "success": "成功",
-        "failure": "失败"
+        "review": "Review",
+        "loading": "Slow confirmation",
+        "success": "Success",
+        "failure": "Failure"
       },
       "previewState": {
-        "pending": "预览：正在处理付款…",
-        "fulfilled": "预览：付款完成。未产生扣款，也未更改访问权限。",
-        "failed": "预览：付款失败。请尝试其他预览状态。"
+        "pending": "Preview: processing payment…",
+        "fulfilled": "Preview: payment complete. No charge or access change was made.",
+        "failed": "Preview: payment failed. Try another preview state."
       },
+      "cadenceYearShort": "Annual",
+      "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "打开付款页面"
     },
+    "planFree": "免费",
+    "selectorLabel": "选择方案",
+    "freeSubtitle": "加入对话所需的一切。",
     "freeBenefitSocial": "在整个联邦宇宙中发帖、关注和交流",
-    "plusSubtitle": "可单独订阅 Plus，也可通过 Oxy One 使用。",
+    "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
+    "exploreOxyOne": "了解 Oxy One",
+    "subscribe": "Subscribe",
     "merchantInstallments": {
-      "open": "商家分期设置",
-      "title": "分期设置",
-      "enabled": "启用分期付款",
-      "providerBoundary": "你的偏好会缩小服务提供方所提供的付款方案范围。仍须以服务提供方的可用性和客户的批准为准。",
-      "families": "付款方案",
-      "pay_in_4": "分 4 期付款",
-      "pay_in_3": "分 3 期付款",
-      "pay_later": "先买后付",
-      "financing": "按月分期融资",
-      "providerUnavailable": "已连接的服务提供方不支持",
-      "limits": "订单限额 · USD",
-      "minimum": "最低订单金额（USD）",
-      "maximum": "最高订单金额（USD）",
-      "invalidLimits": "请输入有效金额，且最高金额不得低于最低金额。",
-      "countries": "客户所在国家或地区",
-      "US": "美国",
-      "CA": "加拿大",
-      "currencies": "币种",
-      "purchaseKinds": "符合条件的订单",
-      "one_time": "一次性购买",
-      "subscription": "订阅",
-      "capabilityPerPlan": "只有具体的服务提供方方案支持时，才可使用定期付款。",
-      "message": "结账提示信息（可选）",
-      "terms": "商家附加条款（可选）",
-      "termsBoundary": "商家条款不能取代服务提供方的披露内容，不会改变融资利率，也不保证获批。",
-      "save": "保存分期设置",
+      "open": "Merchant installment settings",
+      "title": "Installment settings",
+      "enabled": "Enable installment payments",
+      "providerBoundary": "Your preferences narrow the payment plans offered by your provider. Provider availability and customer approval still apply.",
+      "families": "Payment plans",
+      "pay_in_4": "Pay in 4",
+      "pay_in_3": "Pay in 3",
+      "pay_later": "Pay later",
+      "financing": "Monthly financing",
+      "providerUnavailable": "Not available from the connected provider",
+      "limits": "Order limits · USD",
+      "minimum": "Minimum order amount (USD)",
+      "maximum": "Maximum order amount (USD)",
+      "invalidLimits": "Enter valid amounts, with the maximum at least equal to the minimum.",
+      "countries": "Customer countries",
+      "US": "United States",
+      "CA": "Canada",
+      "currencies": "Currencies",
+      "purchaseKinds": "Eligible orders",
+      "one_time": "One-time purchases",
+      "subscription": "Subscriptions",
+      "capabilityPerPlan": "Recurring payments are available only when supported by the specific provider plan.",
+      "message": "Checkout message (optional)",
+      "terms": "Additional merchant terms (optional)",
+      "termsBoundary": "Merchant terms do not replace provider disclosures, change financing rates or guarantee approval.",
+      "save": "Save installment settings",
       "offer": {
-        "pay_in_4": "提供分 4 期付款",
-        "pay_in_3": "提供分 3 期付款",
-        "pay_later": "提供先买后付",
-        "financing": "提供按月分期融资"
+        "pay_in_4": "Offer Pay in 4",
+        "pay_in_3": "Offer Pay in 3",
+        "pay_later": "Offer Pay later",
+        "financing": "Offer monthly financing"
       },
       "allow": {
-        "US": "允许美国客户",
-        "CA": "允许加拿大客户",
-        "USD": "允许 USD 分期付款",
-        "EUR": "允许 EUR 分期付款",
-        "one_time": "允许一次性购买",
-        "subscription": "允许订阅"
+        "US": "Allow customers in the United States",
+        "CA": "Allow customers in Canada",
+        "USD": "Allow USD installment payments",
+        "EUR": "Allow EUR installment payments",
+        "one_time": "Allow one-time purchases",
+        "subscription": "Allow subscriptions"
       },
       "decision": {
-        "available": "方案可用",
-        "pending": "待审核",
-        "rejected": "未获批准",
-        "unavailable": "服务提供方不可用",
-        "title": "分期审核结果"
+        "available": "Plans available",
+        "pending": "Review pending",
+        "rejected": "Not approved",
+        "unavailable": "Provider unavailable",
+        "title": "Installment decision"
       }
     },
-    "viewPlan": "查看 Mention Plus",
-    "benefitSchedule": "定时发布帖子",
-    "benefitEdit": "在 24 小时内编辑帖子",
-    "benefitVideo": "上传最长 20 分钟、最高 1080p 的视频",
-    "benefitInsights": "高级帖子和受众分析"
+    "benefitMono": "Monochrome theme",
+    "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
     "hashtagSuggestions": "话题标签建议",
@@ -361,7 +351,6 @@
     "draftPreviewEdit": "继续撰写",
     "draftPreviewThread": "此串文中还有 {{count}} 条，这是第一条",
     "schedule": {
-      "requiresPlus": "定时发布帖子需要 Mention Plus。",
       "a11y": "为这条帖子设置定时",
       "now": "现在",
       "chipA11y": "已定时于 {{time}} 发布，点按可修改。",
@@ -403,19 +392,6 @@
       "a11y": "清除全部内容"
     },
     "languages": {
-      "changeMain": "更改主要语言",
-      "addVersion": "添加版本",
-      "addVersionHint": "撰写另一个版本。原文仍会保留为{{language}}。",
-      "editing": "选择要编辑的版本",
-      "alternative": "其他版本",
-      "versionChip": "版本 · {{language}}",
-      "manage": "管理{{language}}版",
-      "manageHint": "更改语言或移除此版本。",
-      "keepText": "保留原文",
-      "swapTitle": "将{{language}}设为主要语言？",
-      "swapHint": "此版本将成为原文。你用{{language}}撰写的内容将单独保留为另一个版本。",
-      "removeTitle": "移除{{language}}版？",
-      "removeHint": "只会删除此版本的文字和附件。",
       "add": "添加语言",
       "makeMain": "设为主要语言",
       "missingText": "请用{{language}}撰写这条帖子，或移除该语言。",
@@ -480,7 +456,6 @@
     "draftWithThread_other": "串文（{{count}} 条帖子）",
     "emptyDraft": "空草稿",
     "replyPlaceholder": "发布你的回复",
-    "replyTo": "回复 @{{author}}",
     "commentPlaceholder": "添加评论…",
     "podcast": {
       "title": "添加播客",
@@ -608,10 +583,10 @@
       "editingNotice": "正在编辑已发布的帖子。没有时间限制，你的更改会记入这条帖子的公开更正记录。"
     },
     "job": {
-      "add": "附加职位",
-      "title": "附加职位",
-      "loadError": "无法加载你的职位",
-      "empty": "{{employer}} 还没有职位。请先在职位面板中创建一个。"
+      "add": "Attach a job",
+      "title": "Attach a job",
+      "loadError": "Could not load your jobs",
+      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
     },
     "errors": {
       "publishFailedDetail": "你的帖子未能发布。{{detail}}",
@@ -632,7 +607,6 @@
       "title": "编辑帖子",
       "loading": "正在加载帖子…",
       "loadFailed": "加载帖子失败",
-      "plusEditingNotice": "你正在编辑帖子。请在创建帖子后的 24 小时内保存更改。",
       "loadForEditFailed": "加载待编辑的帖子失败",
       "notFound": "未找到帖子"
     },
@@ -648,8 +622,7 @@
       "addMoreOptions": "最多还可添加 2 个选项",
       "create": "创建投票",
       "minOptions": "至少需要 2 个选项",
-      "question": "投票问题",
-      "option": "选项 {{index}}"
+      "question": "投票问题"
     },
     "media": {
       "imageAttached": "已附加图片",
@@ -676,10 +649,7 @@
       "nobody": "任何人都不可以",
       "allowQuotes": "允许引用发帖",
       "anyoneCanInteract": "任何人都可以互动",
-      "limited": "互动受限",
-      "followers": "你的关注者",
-      "following": "你关注的人",
-      "mentioned": "你提及的人"
+      "limited": "互动受限"
     },
     "audience": {
       "title": "谁可以看到这条帖子",
@@ -690,68 +660,12 @@
     "compactLimitHint": "简短回复最多可输入 {{max}} 个字符。展开编辑器以输入更多内容。",
     "characterCountLabel": "字符数",
     "characterCountValue": "{{max}} 个字符中的 {{count}} 个",
-    "expand": "打开完整编辑器",
-    "mentionSuggestions": "用户",
-    "room": {
-      "title": "创建房间",
-      "type": "房间类型",
-      "talk": "闲聊",
-      "talkDesc": "开放式对话",
-      "stage": "舞台",
-      "stageDesc": "小组讨论",
-      "broadcast": "广播",
-      "broadcastDesc": "一对多直播",
-      "titleLabel": "标题 *",
-      "titlePlaceholder": "你的房间是关于什么的？",
-      "topic": "话题",
-      "description": "描述",
-      "descriptionPlaceholder": "告诉大家可以期待什么...",
-      "speakers": "谁可以发言？",
-      "speakersEveryone": "所有人",
-      "speakersFollowing": "你关注的人",
-      "speakersInvited": "仅受邀发言人",
-      "record": "自动录音",
-      "recordHint": "房间直播时录制音频（最长 1 小时，6 个月后过期）",
-      "create": "创建房间",
-      "creating": "正在创建...",
-      "createFailed": "无法创建房间。请检查网络连接并确认已登录，然后重试。"
-    },
-    "sent": "你的帖子已发送",
-    "replySent": "你的回复已发送",
-    "pending": {
-      "sending": "正在发布…",
-      "failed": "你的帖子未发送。"
-    }
-  },
-  "ethos": {
-    "notice": {
-      "title": {
-        "posting": "你目前无法发帖",
-        "links": "链接暂时被锁定",
-        "dmStrangers": "新对话暂时被锁定",
-        "createCommunity": "创建社区暂时被锁定"
-      },
-      "reason": {
-        "posting": "你的 Oxy Ethos 低于零，因此发帖暂时关闭。",
-        "links": "在帖子中添加链接需要 Oxy Ethos 至少达到 {minimum}，而你的分数低于该值。不含链接的帖子仍可发布。",
-        "linksNoMinimum": "在帖子中添加链接需要 Oxy Ethos 达到最低分数，而你的分数低于该值。不含链接的帖子仍可发布。",
-        "dmStrangers": "与不认识的人开始对话需要 Oxy Ethos 至少达到 {minimum}，而你的分数低于该值，因此对方没有收到你的消息通知。关注你的人和你关注的人不受影响。",
-        "dmStrangersNoMinimum": "与不认识的人开始对话需要 Oxy Ethos 达到最低分数，而你的分数低于该值，因此对方没有收到你的消息通知。关注你的人和你关注的人不受影响。",
-        "createCommunity": "创建社区需要 Oxy Ethos 至少达到 {minimum}，而你的分数低于该值。",
-        "createCommunityNoMinimum": "创建社区需要 Oxy Ethos 达到最低分数，而你的分数低于该值。"
-      },
-      "pending": "最低分数将于 {date} 提高到 {minimum}。",
-      "appealHint": "如果你认为这是误判，可以申诉。",
-      "appeal": "申诉"
-    }
+    "expand": "打开完整编辑器"
   },
   "post": {
-    "loadFailed": "无法加载帖子",
-    "notFound": "找不到帖子",
     "restrictedNotice": "此帖子已被审核限制，其他人无法看到。",
     "threadPosition": "帖子串中的第 {{index}} / {{total}} 条帖子",
     "viewConversation": "查看对话",
-    "showThisThread": "显示此帖子串",
     "threadContinuation": "帖子串后续（{{count}}）",
     "repostOptions": "转发选项",
     "repost": "转发",
@@ -799,14 +713,7 @@
       "loadError": "无法加载列表",
       "loadErrorMessage": "请检查网络连接后重试。",
       "noReposts": "还没有转发",
-      "noLikes": "还没有点赞",
-      "originPartial": "该网络未公开完整列表，因此可能缺少部分用户。",
-      "originUnavailable": "无法加载其他网络的用户。",
-      "originTruncated": "仅显示部分用户。",
-      "originNotShared": "列表不可用",
-      "openFailed": "无法打开此个人资料",
-      "originNoneShown": "没有可显示的用户",
-      "originFiltered": "部分用户不会向你显示。"
+      "noLikes": "还没有点赞"
     },
     "pinned": "已置顶",
     "replyingTo": "回复",
@@ -841,32 +748,18 @@
       "retry": "重试"
     },
     "job": {
-      "label": "职位"
+      "label": "Job"
     },
     "inCommunity": "发布于 !{{handle}}",
     "sources": "来源",
-    "imageWithoutAlt": "图片",
-    "openPost": "打开帖子",
-    "poll": {
-      "ended": "已结束",
-      "active": "进行中",
-      "votes_one": "{{count}} 票",
-      "votes_other": "{{count}} 票"
-    },
-    "share": {
-      "sharedPost": "{{who}} 分享了一条帖子"
-    },
-    "showMoreReplies": "显示更多回复"
+    "imageWithoutAlt": "图片"
   },
   "navigation": {
     "menu": "导航菜单",
-    "close": "关闭导航",
     "profile": "个人资料"
   },
   "error": {
     "boundary": {
-      "copyDetails": "复制错误详情",
-      "exhausted": "错误持续发生。请关闭应用后重新打开。",
       "title": "糟糕！出了点问题",
       "message": "给你带来不便，敬请谅解。请重试。",
       "retry": "重试"
@@ -888,15 +781,7 @@
       "post": "发布了新动态",
       "poke": "戳了你一下",
       "default": "与你的内容进行了互动",
-      "privateMention": "向你发送了私密提及",
-      "chatRequest": "向你发送了一条消息",
-      "storyLike": "赞了你的快拍",
-      "storyReaction": "回应了你的快拍",
-      "storyReply": "回复了你的快拍",
-      "storyAnswer": "回答了你的快拍",
-      "storyMention": "在快拍中提到了你",
-      "storyAddYours": "参与了你的“轮到你了”",
-      "storyCountdown": "的倒计时刚刚结束"
+      "privateMention": "向你发送了私密提及"
     },
     "forChannel": "{{channel}} 的通知",
     "someone": "某人",
@@ -910,7 +795,7 @@
     "mark_read": "标为已读",
     "delete": "删除通知",
     "empty": {
-      "title": "暂无通知",
+      "title": "暂无动态",
       "subtitle": "当有人与你的帖子互动时，你会在这里看到。",
       "follows": {
         "subtitle": "当有人关注你时，会显示在这里。",
@@ -934,8 +819,8 @@
       }
     },
     "error": {
-      "load": "无法加载通知",
-      "message": "无法获取你的通知，请重试。"
+      "load": "无法加载动态",
+      "message": "无法显示你的动态，请重试。"
     },
     "mark_all_read_success": "已将所有通知标为已读",
     "mark_all_read_error": "全部标为已读失败",
@@ -950,17 +835,8 @@
     "delete_error": "删除通知失败",
     "deleted": "通知已删除",
     "settings": "通知设置",
-    "signInRequired": "登录后即可查看你的通知",
-    "signInRequiredDesc": "登录后，提及、关注、点赞等消息会显示在这里。",
-    "moderation": {
-      "decided_inconclusive": "你的申诉已决定，但没有明确结果",
-      "decided_overturned": "你的申诉成功：对你内容的限制已被撤销",
-      "decided_upheld": "你的申诉已决定：对你内容的限制予以维持",
-      "lifted": "对你内容的限制已解除",
-      "restricted": "你的内容已被限制",
-      "title": "审核",
-      "updated": "关于你内容的审核决定有更新"
-    }
+    "signInRequired": "登录后查看你的动态",
+    "signInRequiredDesc": "登录后，提及、关注、点赞等消息会显示在这里。"
   },
   "collab": {
     "inviteCollaborators": "邀请协作者",
@@ -999,17 +875,14 @@
     "processing": "处理中…"
   },
   "profile": {
-    "ethosCheck": {
-      "plusLabel": "凭 Ethos 获得认证 · Plus 订阅者"
-    },
     "editProfile": "编辑资料",
     "followsYou": "关注了你",
+    "movedTo": "此账号已迁移至 @{{handle}}",
     "tabs": {
       "posts": "帖子",
       "replies": "回复",
       "media": "媒体",
-      "watch": "观看",
-      "clips": "短片",
+      "videos": "视频",
       "likes": "喜欢",
       "reposts": "转发",
       "mentions": "提及",
@@ -1017,8 +890,10 @@
       "feeds": "信息流",
       "lists": "列表",
       "starter_packs": "入门合集",
-      "jobs": "职位",
+      "jobs": "Jobs",
       "experience": "工作经历",
+      "watch": "观看",
+      "clips": "短片",
       "playlists": "播放列表"
     },
     "stats": {
@@ -1076,6 +951,9 @@
     "communityLabel": "社区",
     "memorial": "纪念账号",
     "locked": "需批准关注者",
+    "fields": {
+      "verified": "已验证"
+    },
     "activity": "动态",
     "followedBy": {
       "one": "被 {{name1}} 关注",
@@ -1095,15 +973,10 @@
       "subscribe": "@{{handle}} 发新帖时通知我",
       "unsubscribe": "@{{handle}} 发新帖时不再通知我",
       "messageInAllo": "在 Allo 中给 @{{handle}} 发消息",
-      "openOnInstance": "在 {{domain}} 上查看",
-      "share": "分享…",
-      "copyLinkFailed": "无法复制链接",
+      "openOnInstance": "在 @{{handle}} 所属的实例上打开",
+      "share": "分享 @{{handle}} 的主页",
       "more": "@{{handle}} 的更多选项",
-      "askAlia": "向 Alia 询问 @{{handle}}",
-      "analytics": "数据分析",
-      "storyArchive": "快拍归档",
-      "chat": "与 @{{handle}} 聊天",
-      "chatClosed": "@{{handle}} 不接受你的聊天"
+      "askAlia": "向 Gemies 询问 @{{handle}}"
     },
     "allo": {
       "notInstalled": "未安装 Allo。获取 Allo 以给 @{{handle}} 发消息，或在网页上继续。"
@@ -1114,14 +987,7 @@
     },
     "videos": {
       "empty": {
-        "title": "暂无视频",
-        "subtitle": "此账号分享的视频将显示在这里。"
-      }
-    },
-    "clips": {
-      "empty": {
-        "title": "暂无短片",
-        "subtitle": "此账号分享的竖版视频将显示在这里。"
+        "title": "暂无视频"
       }
     },
     "bio": {
@@ -1133,13 +999,10 @@
     "blockUser": "屏蔽 @{{username}}",
     "blocked": "已屏蔽 @{{username}}",
     "feeds": {
-      "empty": "暂无信息流",
-      "emptyDescription": "此账号发布的信息流将显示在这里。",
-      "untitled": "无标题"
+      "empty": "暂无信息流"
     },
     "lists": {
-      "empty": "暂无列表",
-      "emptyDescription": "此账号创建的公开列表将显示在这里。"
+      "empty": "暂无列表"
     },
     "moreOptions": "@{{username}} 的选项",
     "muteFailed": "屏蔽用户失败",
@@ -1151,8 +1014,7 @@
     },
     "reportUser": "举报",
     "starterPacks": {
-      "empty": "暂无入门合集",
-      "emptyDescription": "此账号分享的入门包将显示在这里。"
+      "empty": "暂无入门合集"
     },
     "signInRequired": "登录以查看你的个人资料",
     "signInRequiredDesc": "登录后，你的帖子、回复和收藏会显示在这里。",
@@ -1161,12 +1023,10 @@
       "prompt": "介绍一下 Mention 上的 @{{handle}}：他们是谁、发布什么内容、以什么闻名。"
     },
     "jobs": {
-      "manage": "管理职位",
-      "empty": "暂无职位",
-      "emptyDescription": "此组织的空缺职位将显示在这里。"
+      "manage": "Manage jobs",
+      "empty": "No jobs yet"
     },
     "experience": {
-      "noOrganizations": "未找到匹配的组织",
       "add": "添加工作经历",
       "edit": "编辑工作经历",
       "editRole": "编辑{{title}}",
@@ -1174,7 +1034,6 @@
       "emptyOwner": "添加职位，分享你的职业历程。",
       "emptyVisitor": "此用户尚未添加工作经历。",
       "loadError": "无法加载工作经历，请重试。",
-      "loadErrorTitle": "工作经历不可用",
       "saveError": "无法保存更改，请重试。",
       "deleteError": "无法删除此工作经历，请重试。",
       "present": "至今",
@@ -1246,39 +1105,33 @@
       "details": "账号详情",
       "connectedVia": "连接方式",
       "dateJoined": "加入日期",
+      "since": "自 {{date}} 起",
       "usernameChanges": "用户名变更记录",
+      "verification": "认证",
+      "verifiedAccount": "已认证账号",
       "website": "网站",
       "trust": "信任",
       "trustScore": "信任分数",
-      "trustScoreValue": "{{score}}%",
-      "pronoun": {
-        "he_him": "他",
-        "she_her": "她",
-        "they_them": "他们",
-        "he_they": "他/他们",
-        "she_they": "她/他们",
-        "it_its": "它"
-      }
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "你可能认识的人"
+    },
+    "ethosCheck": {
+      "plusLabel": "凭 Ethos 获得认证 · Plus 订阅者"
+    },
+    "clips": {
+      "empty": {
+        "title": "暂无短片",
+        "subtitle": "此账号分享的竖版视频将显示在这里。"
+      }
     },
     "playlists": {
       "empty": {
         "title": "还没有播放列表",
         "subtitle": "此账号的公开播放列表会显示在这里。"
       }
-    },
-    "videoSort": {
-      "label": "视频排序",
-      "recent": "最新",
-      "popular": "热门",
-      "oldest": "最早"
-    },
-    "mutedBadge": "已静音",
-    "unmuteFailed": "无法取消静音该用户",
-    "unmuteUser": "取消静音 @{{username}}",
-    "unmuted": "已取消静音 @{{username}}"
+    }
   },
   "podcast": {
     "card": {
@@ -1288,10 +1141,11 @@
       "unsaveError": "无法取消收藏播客",
       "saved": "已保存到你的 Syra 资料库"
     },
-    "loading": "正在加载播客…",
-    "unavailable": "播客不可用"
+    "loading": "Loading podcast…",
+    "unavailable": "Podcast unavailable"
   },
   "allo": {
+    "open": "打开 Allo",
     "getApp": "获取 Allo",
     "openWeb": "在网页上打开 Allo"
   },
@@ -1300,12 +1154,12 @@
     "signOut": "退出登录",
     "signOutMessage": "确定要退出登录吗？",
     "aboutMention": {
-      "legal": "法律信息",
       "version": "版本 {{version}}",
       "build": "构建版本",
       "buildVersion": "构建信息不可用",
       "platform": "平台",
       "oxySDK": "Oxy SDK",
+      "expoSDK": "Expo SDK",
       "apiUrl": "API 地址",
       "systemInfo": "系统信息",
       "title": "关于"
@@ -1330,9 +1184,6 @@
       "inviteTitle": "加入 Mention"
     },
     "privacy": {
-      "hideBoostedPosts": "隐藏带 Boost 的推荐",
-      "hideBoostedPostsDesc": "带有 Boost 余额的帖子不会在你的“为你推荐”、趋势和搜索中获得额外权重。你仍会看到 Boost 按钮和余额。",
-      "allowBoostsFromOthers": "允许其他人为我的帖子 Boost",
       "mutedAccounts": {
         "title": "已静音的账号",
         "entry": "你已隐藏其帖子的用户",
@@ -1374,18 +1225,10 @@
       "content": "内容",
       "showSensitiveContent": "显示敏感内容",
       "showSensitiveContentDesc": "敏感内容和成人内容帖子不会出现在你的信息流中，但仍会显示在作者的个人主页上。",
-      "showFediverse": "在推荐中显示联邦宇宙账号",
-      "showFediverseDesc": "显示来自 Mastodon 和其他联邦宇宙实例的账号",
-      "showAgents": "在推荐中显示 AI 智能体",
-      "showAgentsDesc": "显示由 AI 驱动的机器人账号",
-      "showAutomated": "在推荐中显示自动化账号",
-      "showAutomatedDesc": "显示定时发布和基于订阅源的账号",
       "searchEngines": "在搜索引擎中显示",
       "searchEnginesDesc": "允许 Google 等搜索引擎在搜索结果中显示你的个人主页和帖子。关闭后，它们在 Mention 上仍然公开。",
       "showLikes": "在我的主页显示我的点赞",
       "showLikesDesc": "在你的个人资料“点赞”标签页中显示你点赞过的帖子。你在每条帖子上的点赞仍会显示在该帖子上。",
-      "showInTrends": "出现在趋势中",
-      "showInTrendsDesc": "当很多人提到你的账号时，允许它出现在趋势中。私密账号和未满 18 岁的账号永远不会出现。",
       "allowTags": "允许标记",
       "allowTagsDesc": "允许他人在帖子中标记你",
       "allowMentions": "允许提及",
@@ -1467,17 +1310,7 @@
       "tagsMentions": {
         "signInRequired": "登录后即可管理标记与提及",
         "signInRequiredDesc": "控制谁能在帖子中标记或提及你。"
-      },
-      "analytics": {
-        "section": "使用统计",
-        "title": "分享匿名使用统计",
-        "description": "以匿名方式统计此设备上的个人资料访问和链接点击。只保存每日总数，绝不保存你是谁。除非你开启，否则保持关闭。"
-      },
-      "watchHistory": "观看记录",
-      "watchHistoryDesc": "查看、暂停或清除你看过的视频",
-      "closeFriendsDesc": "选择谁能看到你的密友快拍",
-      "chat": "聊天",
-      "chatDesc": "谁可以给你发消息，以及消息请求"
+      }
     },
     "livePresence": {
       "title": "直播状态",
@@ -1504,10 +1337,6 @@
       "title": "配色模式"
     },
     "appearance": {
-      "goldEthosCheck": {
-        "title": "金色认证标记",
-        "description": "在订阅 Mention Plus 期间，以金色显示你的 Ethos 认证标记。"
-      },
       "postTextLength": {
         "default": "默认",
         "more": "更多",
@@ -1525,12 +1354,7 @@
         "openPost": "打开帖子",
         "title": "点按“阅读更多”时"
       },
-      "title": "外观",
-      "rail": {
-        "title": "侧边栏",
-        "faircoinPrice": "FairCoin 价格",
-        "faircoinPriceDescription": "在宽屏上于时间线旁显示 FAIR 的价格。"
-      }
+      "title": "外观"
     },
     "account": {
       "exportData": "导出你的数据",
@@ -1580,8 +1404,6 @@
       "signInRequiredDesc": "选择哪些第三方媒体播放器可以内嵌加载。"
     },
     "feed": {
-      "customize": "个性化我的动态",
-      "customizeDescription": "选择感兴趣的话题，发现值得关注的人。",
       "following": {
         "title": "正在关注",
         "order": "排序",
@@ -1619,11 +1441,7 @@
         "mostRecentDesc": "优先展示最新的帖子",
         "mostEngagedDesc": "展示互动最多的帖子",
         "balancedDesc": "在最新内容和热门内容之间取得平衡",
-        "diverseDesc": "最大化不同作者和话题的多样性",
-        "mostRecent": "最新",
-        "mostEngaged": "互动最多",
-        "balanced": "均衡",
-        "diverse": "多样"
+        "diverseDesc": "最大化不同作者和话题的多样性"
       },
       "resetToDefaults": "恢复默认设置",
       "resetToDefaultsMessage": "要将所有信息流设置恢复为默认值吗？",
@@ -1642,15 +1460,7 @@
     "accessibility": {
       "interaction": "交互",
       "title": "无障碍",
-      "media": "媒体",
-      "haptics": "触感反馈",
-      "hapticsDescription": "交互时振动",
-      "hapticsUnavailable": "可在移动应用中使用。",
-      "videoAutoplay": "自动播放视频",
-      "videoAutoplayDescription": "你自己开始播放的视频始终会播放。",
-      "autoplayAlways": "始终",
-      "autoplayWifi": "仅限 Wi-Fi",
-      "autoplayNever": "从不"
+      "media": "媒体"
     },
     "debug": "调试",
     "interests": {
@@ -1703,190 +1513,21 @@
     },
     "uploadHeader": "上传头图",
     "uploadHeaderHint": "建议尺寸：1500x500 像素",
-    "profileHeaderThemeHint": "选择人们在浅色和深色模式下看到的头图。",
-    "uploadHeaderDark": "上传深色模式头图",
-    "uploadHeaderDarkHint": "添加之前，深色模式会显示你的浅色模式头图。",
     "preferences": {
       "title": "偏好设置"
     },
-    "saveFailed": "无法保存设置。请重试。",
-    "uploadQuality": {
-      "title": "上传画质",
-      "signInRequired": "登录以选择上传画质",
-      "signInRequiredDesc": "选择你在帖子中分享的照片和视频的画质。"
-    },
-    "appProfile": {
-      "title": "在 Mention 上",
-      "description": "在这里显示与 Oxy 账户不同的内容。你没有改动的部分会沿用 Oxy 账户。",
-      "displayName": "显示名称",
-      "photo": "头像",
-      "bio": "简介",
-      "links": "链接",
-      "fromOxy": "来自你的 Oxy 账户",
-      "forMention": "已为 Mention 设置",
-      "notSet": "未设置",
-      "useOxy": "使用 Oxy 账户的内容",
-      "useOxyPhoto": "使用 Oxy 账户的头像",
-      "useOxyShort": "使用 Oxy 的",
-      "displayNameHelp": "显示在你的 Mention 主页和帖子旁，取代你的 Oxy 名称。留空则使用 Oxy 账户的名称。",
-      "bioHelp": "显示在你的 Mention 主页上。留空则使用 Oxy 账户的内容。",
-      "linksHelp": "每行一个链接，也可在地址后加标题。留空则使用 Oxy 账户的链接。",
-      "conflict": "你的资料在别处已更改，已重新加载：请检查后再保存。",
-      "nameLocked": "你的姓名已通过验证，只能在 Oxy 账户中更改。",
-      "notAllowed": "Mention 无法更改资料的这一部分。",
-      "notFound": "Mention 找不到你的资料，请稍后再试。",
-      "invalid": "内容似乎不正确，请检查后重试。",
-      "saveFailed": "无法保存你的资料，请重试。",
-      "linkInvalid": "每个链接必须以 https:// 或 http:// 开头。",
-      "tooManyLinks": "最多可添加 {{count}} 个链接。"
-    }
+    "saveFailed": "无法保存设置。请重试。"
   },
   "liveRooms": {
-    "liveBadge": "直播中",
-    "topics": {
-      "gaming": "游戏",
-      "art": "艺术",
-      "education": "教育",
-      "health": "健康",
-      "culture": "文化",
-      "crypto": "加密货币",
-      "ai": "人工智能"
-    },
-    "create": {
-      "hostOnly": "仅主持人",
-      "noTopic": "无话题",
-      "scheduleMissing": "请输入开始时间以安排房间。",
-      "startFailed": "房间已创建，但未能开始",
-      "schedule": "定时（可选）",
-      "schedulePlaceholder": "例如：2024-03-20 14:00",
-      "startNow": "立即开始",
-      "scheduleRoom": "安排房间"
-    },
-    "insights": {
-      "current": "当前",
-      "peak": "峰值",
-      "totalJoined": "累计加入",
-      "breakdown": "细分",
-      "tags": "标签",
-      "details": "详情",
-      "started": "开始时间"
-    },
-    "speakers": "发言人",
-    "listeners": "听众",
-    "stream": {
-      "copy": "复制{{label}}",
-      "copied": "已复制{{label}}",
-      "started": "直播已开始",
-      "startFailed": "无法开始直播",
-      "keyFailed": "无法生成推流密钥",
-      "urlRequired": "需要填写直播地址",
-      "infoUpdated": "直播信息已更新",
-      "infoUpdateFailed": "无法更新直播信息",
-      "uploadFailed": "无法上传图片",
-      "urlPlaceholder": "直播地址（m3u8、Icecast 等）",
-      "rtmpUrl": "RTMP 地址",
-      "keyLabel": "推流密钥",
-      "rtmpHint": "请在 OBS 或你的直播应用中使用这些信息。开始推流后，音频会在房间中播放。",
-      "regenerate": "重新生成密钥",
-      "generating": "正在生成推流密钥...",
-      "infoSection": "直播信息（可选）",
-      "cover": "封面图片",
-      "save": "保存直播信息",
-      "start": "开始直播",
-      "title": "直播设置",
-      "urlTab": "直播地址",
-      "externalTab": "外部应用",
-      "stopped": "直播已停止",
-      "stopFailed": "无法停止直播",
-      "queueFinished": "播客队列已播完",
-      "skipped": "已跳到下一集",
-      "skipFailed": "无法跳到下一集",
-      "untitled": "直播",
-      "skip": "跳到下一集",
-      "stop": "停止直播"
-    },
-    "startFailed": "无法开始房间",
-    "cannotStart": "无法开始此房间",
-    "settings": {
-      "recordingStarted": "已开始录制",
-      "recordingSaved": "录制已保存",
-      "startRecordingFailed": "无法开始录制",
-      "stopRecordingFailed": "无法停止录制",
-      "deleted": "房间已删除",
-      "deleteFailed": "无法删除房间",
-      "title": "房间设置",
-      "recording": "录制",
-      "recordingNow": "正在录制（最长 1 小时）",
-      "recordingHint": "录制房间音频以便回放",
-      "stop": "停止",
-      "start": "开始",
-      "delete": "删除房间",
-      "deleteHint": "永久删除此房间"
-    },
-    "host": "主持人",
-    "speaker": "发言人",
-    "stopFailed": "无法结束会话",
-    "nowLive": "房间已开播！",
-    "collapse": "收起",
-    "scheduledBadge": "已预约",
-    "recBadge": "录制中",
-    "endedBadge": "已结束",
-    "end": "结束",
-    "starting": "正在开始...",
-    "goLive": "开播",
-    "micDenied": "麦克风访问被拒绝。请在浏览器设置中允许使用麦克风后再发言。",
-    "listenersCount": "听众（{{count}}）",
-    "participantsCount": "参与者（{{count}}）",
-    "requests": "发言申请",
-    "approve": "批准",
-    "deny": "拒绝",
-    "controls": {
-      "mute": "静音",
-      "unmute": "取消静音",
-      "request": "申请",
-      "stream": "直播",
-      "leave": "离开"
-    },
-    "joinLive": "加入直播",
-    "startRoom": "开始房间",
-    "notStarted": "房间尚未开始",
-    "endRoom": "结束房间",
-    "hasEnded": "此房间已结束",
-    "endFailed": "无法结束房间",
-    "peakListeners": "听众峰值",
-    "totalJoined": "累计加入",
-    "roomEnded": "房间已结束",
-    "inRoom_one": "房间内 {{count}} 人",
-    "inRoom_other": "房间内 {{count}} 人",
-    "speakingCount_one": "{{count}} 人正在发言",
-    "speakingCount_other": "{{count}} 人正在发言",
-    "listeningCount_one": "{{count}} 人正在收听",
-    "listeningCount_other": "{{count}} 人正在收听",
-    "listeningWithHost_one": "{{count}} 人正在收听 · {{host}}",
-    "listeningWithHost_other": "{{count}} 人正在收听 · {{host}}",
-    "list": {
-      "hostTitle": "发起对话",
-      "hostHint": "选择一种形式，立即开播或预约稍后的房间。",
-      "create": "创建",
-      "empty": "暂无房间",
-      "emptyDescription": "创建房间开始实时语音对话，或安排在稍后进行",
-      "liveSubtitle": "加入对话",
-      "scheduledSubtitle": "已安排的房间"
-    },
-    "scheduled": "已安排",
-    "ended": "已结束"
+    "liveBadge": "直播中"
   },
   "common": {
-    "copied": "已复制",
-    "legal": {
-      "terms": "服务条款",
-      "privacy": "隐私政策",
-      "healthPrivacy": "消费者健康数据隐私",
-      "trademark": "Mention 和 Oxy 是 Oxy Platforms, Inc. 的商标。"
-    },
+    "remove": "移除",
     "tryAgain": "重试",
     "loadMore": "加载更多",
     "saving": "保存中…",
+    "cancel": "取消",
+    "save": "保存",
     "clear": "清除",
     "reset": "重置",
     "success": "成功",
@@ -1894,10 +1535,15 @@
     "options": "选项",
     "clearAll": "全部清除",
     "cleared": "已清除",
+    "edit": "编辑",
+    "back": "返回",
+    "retry": "重试",
+    "delete": "删除",
     "sendFeedback": "发送",
     "goBack": "返回",
     "create": "创建",
     "discard": "放弃",
+    "done": "完成",
     "follow": "关注",
     "following": "已关注",
     "send": "发送",
@@ -1905,7 +1551,9 @@
     "unknown": "未知",
     "someone": "某人",
     "close": "关闭",
-    "view": "查看",
+    "add": "Add",
+    "loading": "Loading…",
+    "view": "View",
     "actions": "操作",
     "manage": "管理",
     "open": "打开",
@@ -1913,16 +1561,12 @@
       "offline": "无网络连接，请检查网络后重试。"
     },
     "reply": "回复",
+    "search": "搜索",
     "showMore": "显示更多",
-    "moveLeft": "左移",
-    "moveRight": "右移",
-    "searching": "正在搜索…",
-    "noResults": "无结果",
-    "invalidDate": "无效日期",
-    "openOnWeb": "在 mention.org 上打开",
-    "comingToApp": "此页面即将在应用中推出。",
-    "undo": "撤销",
-    "brandName": "Mention™"
+    "legal": {
+      "terms": "服务条款",
+      "privacy": "隐私政策"
+    }
   },
   "fediverse": {
     "sheet": {
@@ -2031,6 +1675,7 @@
     }
   },
   "sidebar": {
+    "chat": "聊天",
     "watch": "观看",
     "home": "首页",
     "profile": "个人主页",
@@ -2047,23 +1692,49 @@
       "plus": "Mention Plus"
     },
     "compose": "发新帖",
-    "communities": "社区",
-    "chat": "聊天"
+    "communities": "社区"
+  },
+  "stories": {
+    "loading": "正在加载快拍",
+    "tray": "快拍",
+    "viewer": "快拍",
+    "viewPost": "查看帖子",
+    "sharedUnavailable": "此片段不可用",
+    "notFound": "找不到快拍",
+    "reveal": "揭晓",
+    "addToStory": "添加到你的快拍",
+    "create": {
+      "title": "新快拍",
+      "wordsPlaceholder": "开始输入…",
+      "ground": "更换颜色",
+      "gallery": "相册",
+      "camera": "相机",
+      "yourStory": "你的快拍",
+      "closeFriendsShort": "密友",
+      "closeFriendsDetail": "仅你的密友名单中的人",
+      "yourStoryDetail": "所有能看到你快拍的人",
+      "discardTitle": "要舍弃这条快拍吗？",
+      "discard": "舍弃",
+      "keepEditing": "继续编辑",
+      "failed": "无法分享你的快拍，请重试。",
+      "shared": "你的快拍已发布",
+      "sharing": "正在分享…",
+      "addCaption": "添加说明…"
+    }
   },
   "header": {
-    "askAlia": "问 Alia",
+    "askAlia": "问 Gemies",
     "hideTabs": "隐藏标签",
     "showTabs": "显示标签",
     "refresh": "刷新"
   },
   "rightBar": {
     "about": "关于",
-    "oxyTerms": "Oxy 条款",
-    "cookies": "Cookie",
-    "madeWith": "Oxy™ 在 🌎 用 ❤️ 打造。"
+    "privacy": "隐私",
+    "terms": "条款",
+    "cookies": "Cookie"
   },
   "agora": {
-    "noParticipants": "暂无参与者",
     "title": "直播房间",
     "createRoom": "创建房间",
     "signInRequired": "登录后即可加入直播间",
@@ -2083,9 +1754,7 @@
     "leftRoom": "你已离开房间",
     "leaveRoomFailed": "离开房间失败",
     "reportThankYou": "感谢你帮助维护社区安全。",
-    "reportFailed": "提交举报失败。",
-    "seoDescription": "加入实时语音对话",
-    "roomSeoDescription": "加入此房间"
+    "reportFailed": "提交举报失败。"
   },
   "screens": {
     "saved": {
@@ -2097,9 +1766,7 @@
   },
   "lists": {
     "detail": {
-      "title": "列表",
-      "loadError": "无法加载列表",
-      "notFound": "未找到列表"
+      "title": "列表"
     },
     "tabs": {
       "posts": "帖子",
@@ -2166,16 +1833,14 @@
       "followed": "已关注的列表"
     },
     "signInRequired": "登录后即可使用列表",
-    "signInRequiredDesc": "列表把你想一起阅读的账号归在一起。你创建或关注的列表会显示在这里。",
-    "untitled": "未命名列表",
-    "card": {
-      "by": "@{{user}} 的列表",
-      "moderationBy": "@{{user}} 的审核列表"
-    },
-    "byName": "{{name}} 的列表",
-    "shareTitle": "看看这个列表"
+    "signInRequiredDesc": "列表把你想一起阅读的账号归在一起。你创建或关注的列表会显示在这里。"
   },
   "feeds": {
+    "marketplace": {
+      "trending": "热门",
+      "topRated": "评分最高",
+      "newest": "最新"
+    },
     "detail": {
       "tabs": {
         "recent": "最近",
@@ -2183,22 +1848,7 @@
         "topics": "话题",
         "reviews": "评价"
       },
-      "reviewPlaceholder": "分享你对这个信息流的看法（可选）",
-      "starsOutOfFive": "{{rating}} 星（满分 5 星）",
-      "rating": "评分",
-      "shareMessage": "在 Mention 上看看“{{title}}”！",
-      "reviewSubmitted": "评价已提交",
-      "reviewFailed": "无法提交评价",
-      "openInfo": "打开信息流信息",
-      "pin": "置顶信息流",
-      "unpin": "取消置顶信息流",
-      "loadMoreReviews": "加载更多评价",
-      "by": "作者",
-      "reportPrompt": "有问题？请告诉我们。",
-      "report": "举报信息流",
-      "reportSubmitted": "举报已提交",
-      "stars_one": "{{count}} 星",
-      "stars_other": "{{count}} 星"
+      "reviewPlaceholder": "分享你对这个信息流的看法（可选）"
     },
     "builder": {
       "notAllowed": "你无法编辑此信息流。",
@@ -2234,8 +1884,7 @@
       "saved": "信息流已保存",
       "saveFailed": "无法保存该信息流",
       "signInRequired": "登录后即可创建信息流",
-      "signInRequiredDesc": "自定义信息流会保存到你的账号中，方便你置顶和分享。",
-      "removeAccount": "移除 {{user}}"
+      "signInRequiredDesc": "自定义信息流会保存到你的账号中，方便你置顶和分享。"
     },
     "untitled": "信息流",
     "title": "信息流",
@@ -2249,6 +1898,10 @@
         "subtitle": "此信息流会根据你的账号进行个性化。"
       }
     },
+    "discoverNew": {
+      "title": "发现新的信息流"
+    },
+    "searchPlaceholder": "搜索信息流",
     "yourFeeds": {
       "title": "你的信息流"
     },
@@ -2468,18 +2121,7 @@
       "subtitle": "实时进行的对话",
       "people_one": "{{count}} 人正在发帖",
       "people_other": "{{count}} 人正在发帖"
-    },
-    "card": {
-      "by": "@{{user}} 的信息流",
-      "pinnedBy_one": "{{count}} 位用户已置顶",
-      "pinnedBy_other": "{{count}} 位用户已置顶"
-    },
-    "pinNamed": "置顶 {{name}}",
-    "unpinNamed": "取消置顶 {{name}}",
-    "memberCount_one": "{{count}} 位成员",
-    "memberCount_other": "{{count}} 位成员",
-    "likeCount_one": "{{count}} 个赞",
-    "likeCount_other": "{{count}} 个赞"
+    }
   },
   "starterPacks": {
     "title": "入门合集",
@@ -2500,187 +2142,13 @@
       "newPack": "新建入门合集",
       "loadError": "无法加载你的入门合集",
       "toggleFailed": "出了点问题"
-    },
-    "form": {
-      "name": "名称",
-      "namePlaceholder": "例如：值得关注的科技人士",
-      "addAccountsCount": "添加账号（{{added}}/{{max}}）"
-    },
-    "edit": {
-      "title": "编辑入门合集",
-      "loadError": "无法加载此入门合集",
-      "notOwner": "你只能编辑自己的入门合集",
-      "limit": "一个入门合集最多可包含 {{max}} 个账号",
-      "updated": "入门合集已更新",
-      "updateFailed": "无法更新入门合集",
-      "deleteTitle": "删除入门合集？",
-      "deleteMessage": "这会永久删除该入门合集，且无法撤销。",
-      "deleteFailed": "无法删除入门合集",
-      "added": "已添加",
-      "memberAdded": "已添加 {{name}}",
-      "addMember": "添加 {{name}}",
-      "alreadyAdded": "{{name}} 已添加",
-      "removeMember": "移除 {{name}}",
-      "descriptionPlaceholder": "这个入门合集是关于什么的？",
-      "full": "此入门合集已满。请先移除一个账号再添加其他账号。",
-      "membersCount": "成员（{{count}}）",
-      "emptyMembers": "在上方搜索以将用户添加到此入门合集",
-      "delete": "删除入门合集"
-    },
-    "detail": {
-      "title": "入门合集",
-      "accounts": "此合集中的账号",
-      "loadError": "无法加载入门合集",
-      "joined_one": "{{count}} 人已加入",
-      "joined_other": "{{count}} 人已加入"
-    },
-    "new": "新建",
-    "emptyDescription": "创建一个入门合集，帮助他人发现优质账号",
-    "emptyExplore": "成为第一个创建入门合集的人，帮助他人发现优质账号",
-    "card": {
-      "byYou": "你创建的入门合集",
-      "by": "@{{user}} 创建的入门合集"
-    },
-    "accountCount_one": "{{count}} 个账号",
-    "accountCount_other": "{{count}} 个账号",
-    "usedBy_one": "{{count}} 人使用过",
-    "usedBy_other": "{{count}} 人使用过",
-    "spotsLeft_one": "还剩 {{count}} 个名额",
-    "spotsLeft_other": "还剩 {{count}} 个名额"
+    }
   },
   "moderation": {
     "show": "显示",
     "warn": "警示",
     "blur": "模糊处理",
-    "hide": "隐藏",
-    "appeal": {
-      "counter": {
-        "address": "邮寄地址",
-        "claim": "申诉 {{reference}}",
-        "description": "被删除的内容",
-        "email": "电子邮件",
-        "error": {
-          "description": "请至少用 10 个字符说明。",
-          "email": "请输入有效的电子邮件地址。",
-          "explanation": "请至少用 20 个字符说明。",
-          "generic": "无法提交你的反通知。请重试。",
-          "invalid": "有些字段需要再检查一下。",
-          "phone": "电话号码只能包含数字、空格以及 + ( ) . -",
-          "required": "请填写此字段。",
-          "statement": "请确认此声明以继续。"
-        },
-        "explanation": "你为什么认为这是错误？",
-        "intro": "这是在一项版权主张（17 U.S.C. § 512）之后被删除的。如果你认为它是被错误删除或被误认，可以提交反通知。",
-        "location": "它出现在哪里（链接，或应用中的位置）",
-        "name": "你的姓名",
-        "phone": "电话",
-        "scheduled": "计划于 {{date}} 恢复。",
-        "send": "提交反通知",
-        "sent": "反通知已提交",
-        "signature": "签名：你的法定全名",
-        "state": {
-          "filed": "你的反通知已提交，并已发送给提出主张的人。",
-          "reinstated": "内容已恢复。",
-          "suit": "提出主张的人已提起诉讼，因此内容保持删除状态。"
-        },
-        "statusTitle": "你的反通知",
-        "timing": "除非提出主张的人提起诉讼，内容计划在你提交后 10 到 14 个工作日恢复。",
-        "title": "提交反通知"
-      },
-      "decision": {
-        "authority": "由公共机构下令",
-        "automated": "自动决定",
-        "jury": "由社区审核员组成的陪审团决定",
-        "staff": "由工作人员决定"
-      },
-      "decisionAutomated": "此决定由自动化系统作出。",
-      "detectionAutomated": "此内容由自动化系统发现。",
-      "error": {
-        "closed": "对此决定提出申诉的期限已过。",
-        "exists": "你已经对此决定提出过申诉。",
-        "generic": "无法发送你的申诉。请重试。",
-        "notAppealable": "此决定无法在此申诉。",
-        "unavailable": "无法连接陪审团服务。没有发送任何内容：请稍后重试。"
-      },
-      "filedOn": "提交于 {{date}}",
-      "form": {
-        "deadline": "你可以在 {{date}} 之前提出申诉。",
-        "intro": "由社区审核员组成的陪审团会审阅你的申诉。它不会交给 Oxy 工作人员。",
-        "more": "向审核员补充更多说明（可选）",
-        "reason": "你为什么不同意？",
-        "send": "发送申诉",
-        "title": "对此决定提出申诉"
-      },
-      "ground": {
-        "illegal": "违法内容",
-        "terms": "违反条款"
-      },
-      "how": "决定是如何作出的",
-      "loadFailed": "无法加载此决定",
-      "noEnd": "没有结束日期。",
-      "notAppealable": "此决定无法在此申诉",
-      "notFound": "未找到决定",
-      "notFoundDesc": "它可能属于另一个账号。请使用与之相关的账号登录。",
-      "openLink": "打开",
-      "otherWays": "其他提出异议的方式",
-      "reason": {
-        "context_missing": "缺少背景信息",
-        "exception_applies": "适用例外情形",
-        "finding_incorrect": "认定有误",
-        "not_responsible": "我对此不负责",
-        "policy_misapplied": "规则被错误适用",
-        "procedural_error": "存在程序错误"
-      },
-      "redressOnly": "由 {{authority}} 下令。公共机构的命令不由社区陪审团审查，因此你无法在此申诉。",
-      "redressOnlyState": "由 {{authority}}（{{state}}）下令。公共机构的命令不由社区陪审团审查，因此你无法在此申诉。",
-      "redressTitle": "向哪里寻求救济",
-      "redressWhere": "要提出异议，请向该机构或法院寻求救济。选项列在下方。",
-      "reference": "编号 {{reference}}",
-      "restriction": {
-        "account_limited": "账号受限",
-        "account_suspended": "账号已暂停",
-        "account_terminated": "账号已关闭",
-        "content_demoted": "内容展示减少",
-        "content_disabled": "内容已停用",
-        "content_geo_restricted": "内容在部分国家/地区被隐藏",
-        "content_removed": "内容已删除",
-        "other": "限制"
-      },
-      "scope": {
-        "countries": "在 {{countries}}",
-        "worldwide": "所有地方"
-      },
-      "scopeTitle": "在哪里、持续多久",
-      "sent": "申诉已发送",
-      "signInRequired": "登录以查看此决定",
-      "signInRequiredDesc": "关于你内容的决定只会显示给相关的人。",
-      "since": "自 {{date}} 起",
-      "status": {
-        "inconclusive": "已决定：没有明确结果",
-        "open": "进行中：社区审核员正在审阅",
-        "overturned": "已决定：限制已被撤销",
-        "upheld": "已决定：限制予以维持"
-      },
-      "statusTitle": "你的申诉",
-      "theAuthority": "下令的机构",
-      "timeline": {
-        "appealOpened": "申诉已提交",
-        "counterNoticeFiled": "反通知已提交",
-        "inconclusive": "申诉已决定：没有明确结果",
-        "lifted": "限制已解除",
-        "noticeReleased": "此通知已送达给你",
-        "overturned": "申诉已决定：限制已被撤销",
-        "reinstated": "内容已恢复",
-        "restricted": "已受限",
-        "scheduled": "计划于 {{date}} 恢复",
-        "suitFiled": "提出主张的人已提起诉讼：内容保持删除状态",
-        "upheld": "申诉已决定：限制予以维持"
-      },
-      "timelineTitle": "发生了什么",
-      "title": "审核决定",
-      "until": "至 {{date}}。",
-      "why": "原因"
-    }
+    "hide": "隐藏"
   },
   "feed": {
     "caughtUp": "你已看完全部内容。",
@@ -2712,16 +2180,6 @@
       "thread": {
         "title": "还没有回复",
         "subtitle": "来第一个回复吧！"
-      },
-      "origin": {
-        "importing": {
-          "title": "正在从 Bluesky 加载回复",
-          "subtitle": "稍后会显示在这里。"
-        },
-        "failed": {
-          "title": "无法从 Bluesky 加载回复",
-          "subtitle": "回复在 Bluesky 上。请稍后重试。"
-        }
       },
       "likes": {
         "title": "还没有点赞",
@@ -2758,11 +2216,6 @@
       "threshold": "阈值",
       "signInRequired": "登录后即可调整“为你推荐”信息流",
       "signInRequiredDesc": "调整哪些质量、互动和内容筛选条件塑造你的发现型信息流。",
-      "lessLikeThis": {
-        "title": "你要求减少显示的帖子",
-        "unavailable": "该帖子已无法查看",
-        "loadFailed": "无法加载"
-      },
       "categories": {
         "quality": "质量",
         "engagement": "互动",
@@ -2817,43 +2270,14 @@
       "trends": {
         "title": "正在热议"
       }
-    },
-    "rowError": {
-      "title": "无法显示此帖子。",
-      "retry": "点按重试"
     }
   },
   "report": {
     "contextPlaceholder": "补充更多说明…",
     "failed": "提交举报失败。",
-    "thankYou": "感谢你帮助维护社区安全。",
-    "chooseReason": "请至少选择一个举报原因：",
-    "details": "补充说明（可选）",
-    "submit": "提交举报",
-    "categories": {
-      "spam": "垃圾内容",
-      "hate_speech": "仇恨言论",
-      "harassment": "骚扰或欺凌",
-      "misinformation": "虚假信息",
-      "explicit_content": "露骨内容",
-      "child_safety": "儿童安全",
-      "other": "其他",
-      "copyright": "版权"
-    },
-    "title": {
-      "account": "举报账号",
-      "topic": "举报话题",
-      "listing": "举报职位",
-      "story": "举报快拍"
-    },
-    "copyright": {
-      "explanation": "版权主张不由社区审核。请在 Oxy 的版权表单中提交通知，由其依法处理。",
-      "open": "打开版权表单"
-    }
+    "thankYou": "感谢你帮助维护社区安全。"
   },
   "widgets": {
-    "emptyTrends": "暂时没有热门话题",
-    "emptyRooms": "暂时没有直播房间",
     "notifications": "通知小组件",
     "savedPosts": "收藏帖子小组件",
     "profileStats": "主页数据小组件",
@@ -2866,9 +2290,6 @@
     "rateLimited": "翻译请求过于频繁，请稍候。"
   },
   "channels": {
-    "creating": "创建中…",
-    "handleInvalid": "3–30 个字符：小写字母、数字、_ 或 -",
-    "handlePlaceholder": "用户名",
     "badge": {
       "a11yLabel": "此账号是一个频道"
     },
@@ -2877,10 +2298,10 @@
       "scheduledNoRepost": "已设置定时发布。发出之后，记得把它转发到你自己的主页。"
     },
     "writers": {
-      "caption": "此刊物在帖子上标注过的撰稿人。",
+      "caption": "此频道在帖子上标注过的撰稿人。",
       "lastWrote": "最近撰稿于 {{time}}",
       "empty": "暂无撰稿人",
-      "emptyDetail": "此刊物会标注每条帖子的撰稿人。目前还没有发布过任何内容。"
+      "emptyDetail": "此频道会标注每条帖子的撰稿人。目前还没有发布过任何内容。"
     },
     "explainer": {
       "title": "关于频道",
@@ -2923,6 +2344,14 @@
     "unsubscribe": "取消订阅",
     "unsubscribed": "已取消订阅"
   },
+  "marketplace": {
+    "emptySearchSubtitle": "换个搜索关键词或分类试试",
+    "emptySubtitle": "成为第一个在此分类下创建信息流的人",
+    "emptyTitle": "未找到信息流",
+    "searchPlaceholder": "搜索信息流…",
+    "subscribeError": "操作失败",
+    "title": "信息流市场"
+  },
   "notifications": {
     "tabs": {
       "pokes": "戳一戳",
@@ -2963,7 +2392,6 @@
       "title": "戳一戳"
     },
     "showLess": "收起",
-    "signIn": "登录以查看你的戳一戳",
     "suggestedTitle": "推荐",
     "title": "戳一戳"
   },
@@ -2987,12 +2415,6 @@
     "deletePost": "删除帖子",
     "deleteConfirmMessage": "确定要删除这条帖子吗？此操作无法撤销。",
     "cancel": "取消",
-    "lessLikeThis": "减少此类内容",
-    "lessLikeThisDone": "好的，感谢你的反馈。",
-    "lessLikeThisUndo": "撤销",
-    "lessLikeThisUndone": "已撤销。刷新信息流后该帖子会重新出现。",
-    "lessLikeThisFailed": "保存失败，请重试。",
-    "lessLikeThisUndoFailed": "撤销失败，请重试。",
     "reportPost": "举报帖子",
     "copyLink": "复制链接",
     "muteUser": "屏蔽 @{{username}}",
@@ -3014,9 +2436,6 @@
   "replyPreferences": {
     "linear": "平铺",
     "replySorting": "回复排序",
-    "sortTop": "热门回复优先",
-    "sortOldest": "最早的回复优先",
-    "sortNewest": "最新的回复优先",
     "showRepliesAs": "回复显示方式",
     "threaded": "嵌套"
   },
@@ -3053,10 +2472,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention：连接 Fediverse 的社交网络",
-    "defaultDescription": "Mention 是一个网页端社交网络。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。",
+    "defaultDescription": "Mention 是一个适用于 iOS、Android 和网页的社交网络。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。",
     "home": {
       "title": "Mention：连接 Fediverse 的社交网络",
-      "description": "Mention 是一个网页端社交网络。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。"
+      "description": "Mention 是一个适用于 iOS、Android 和网页的社交网络。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。"
     },
     "explore": {
       "title": "探索 - Mention",
@@ -3111,10 +2530,6 @@
     "trendGraph": {
       "title": "趋势关联 - Mention",
       "description": "Mention 热门趋势背后的词条之间有何关联。"
-    },
-    "watch": {
-      "title": "Mention Watch：电影、剧集、视频和短片",
-      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -3166,8 +2581,7 @@
       "helpful": "有帮助",
       "sourcesCount": "来源（{{count}}）",
       "source": "来源",
-      "about": "关于此笔记",
-      "sources": "来源"
+      "about": "关于此笔记"
     },
     "write": {
       "title": "撰写社区笔记",
@@ -3264,7 +2678,10 @@
       "banConfirm": "封禁",
       "banned": "已从社区封禁",
       "banFailed": "无法封禁"
-    }
+    },
+    "handleInvalid": "3–30 个字符：字母、数字、_ 或 -",
+    "creating": "创建中…",
+    "handlePlaceholder": "用户名"
   },
   "commerce": {
     "shop": "商店",
@@ -3274,7 +2691,6 @@
     "collections": "系列",
     "search": "搜索 Mercaria 商品",
     "empty": "未找到商品",
-    "profileEmptyDescription": "此商店添加的商品和系列将显示在这里。",
     "more": "加载更多",
     "visitStore": "在 Mercaria 访问商店",
     "shopUnavailable": "此商店不可用",
@@ -3305,7 +2721,6 @@
     "moreCollectionProducts": "加载更多 · {{title}}"
   },
   "memberships": {
-    "noReports": "暂无举报",
     "benefitRead": "阅读会员内容",
     "benefitDiscuss": "参与讨论",
     "benefitVote": "参与投票",
@@ -3399,8 +2814,6 @@
     "openClips": "打开短片",
     "reel": "视频",
     "upload": "上传视频",
-    "freeUploadLimits": "上传最长 3 分钟、最高 720p 的视频。",
-    "plusUploadLimits": "上传最长 20 分钟、最高 1080p 的视频。",
     "uploadTitle": "视频标题",
     "uploadDescription": "描述",
     "chooseFile": "选择视频文件",
@@ -3420,16 +2833,12 @@
     "addThought": "添加想法…",
     "unavailable": "视频不可用",
     "shared_a_post": "分享了一条帖子",
-    "download": "下载",
-    "downloadFailed": "无法下载此视频。",
     "link_copied": "链接已复制",
     "sharing_not_available": "分享功能不可用",
     "share_failed": "分享帖子失败",
     "load_failed": "无法加载视频",
     "load_failed_description": "请检查网络连接，然后重试。",
     "empty_description": "有可观看的内容时，视频会显示在这里。请稍后再来看看。",
-    "following_empty": "你关注的人还没有视频",
-    "following_empty_description": "你关注的人发布视频后，会显示在这里。",
     "no_video_posts_yet": "暂无视频帖子",
     "on_mention": "在 Mention 上",
     "play": "播放",
@@ -3450,18 +2859,12 @@
     "unsave": "取消收藏",
     "share": "分享",
     "sendInAllo": "通过 Allo 发送",
-    "askAlia": "向 Alia 询问这个视频",
-    "askAliaPrompt": "跟我讲讲 Mention 上的这个视频：“{{title}}”（{{link}}）",
-    "fromAuthor": "来自 {{name}}",
-    "related": "相关",
-    "followerCount_one": "{{formattedCount}} 位粉丝",
-    "followerCount_other": "{{formattedCount}} 位粉丝",
-    "boostCount_one": "{{formattedCount}} 次 Boost",
-    "boostCount_other": "{{formattedCount}} 次 Boost",
     "tabs": {
       "forYou": "为你推荐",
       "following": "已关注"
-    }
+    },
+    "askAlia": "向 Gemies 询问这个视频",
+    "askAliaPrompt": "跟我讲讲 Mention 上的这个视频：“{{title}}”（{{link}}）"
   },
   "insights": {
     "activeDaysShort": "活跃天数",
@@ -3563,7 +2966,6 @@
     }
   },
   "search": {
-    "seeAll": "查看全部",
     "filters": {
       "label": "筛选帖子",
       "media": "含媒体",
@@ -3603,8 +3005,7 @@
       "hashtags": "话题标签",
       "lists": "列表",
       "saved": "收藏",
-      "starterPacks": "入门合集",
-      "videos": "视频"
+      "starterPacks": "入门合集"
     },
     "sections": {
       "posts": "帖子",
@@ -3613,12 +3014,12 @@
       "hashtags": "话题标签",
       "lists": "列表",
       "saved": "收藏",
-      "starterPacks": "入门合集",
-      "videos": "视频"
+      "starterPacks": "入门合集"
     },
     "external": {
       "follow": "关注",
       "following": "已关注",
+      "requested": "已申请",
       "followFailed": "无法关注此账号"
     },
     "error": {
@@ -3630,33 +3031,6 @@
     "suggestions": {
       "goToProfile": "前往 @{{handle}}",
       "completeOperator": "补全 {{prefix}}："
-    },
-    "videoFilters": {
-      "title": "筛选",
-      "active": "已应用的筛选",
-      "uploadDate": "上传日期",
-      "duration": "时长",
-      "orientation": "方向",
-      "sortBy": "排序方式",
-      "anyTime": "任何时间",
-      "anyDuration": "任何时长",
-      "anyOrientation": "任何方向",
-      "short": "4 分钟以下",
-      "medium": "4-20 分钟",
-      "long": "20 分钟以上",
-      "hour": "过去 1 小时",
-      "today": "今天",
-      "week": "本周",
-      "month": "本月",
-      "year": "今年",
-      "relevance": "相关度",
-      "date": "上传日期",
-      "views": "观看次数",
-      "landscape": "横屏",
-      "vertical": "竖屏"
-    },
-    "videos": {
-      "placeholder": "搜索视频"
     }
   },
   "connections": {
@@ -3683,8 +3057,7 @@
     "trendHidden": "已隐藏该趋势",
     "roomHidden": "已隐藏该房间",
     "linkCopied": "链接已复制到剪贴板",
-    "shareFailed": "无法分享，请重试。",
-    "moreOptions": "更多选项"
+    "shareFailed": "无法分享，请重试。"
   },
   "user": {
     "unknown": "未知用户"
@@ -3715,10 +3088,6 @@
       "daysAgo": "{{count}}天"
     },
     "peopleCount": "{{formatted}} 人",
-    "person": {
-      "kind": "人物",
-      "mentionedBy": "被 {{formatted}} 人提及"
-    },
     "postCount": "{{formatted}} 条帖子",
     "category": {
       "news": "新闻",
@@ -3728,9 +3097,6 @@
       "video-games": "电子游戏",
       "science": "科学",
       "other": ""
-    },
-    "cashtag": {
-      "change24h": "24小时 {{change}}"
     }
   },
   "transparency": {
@@ -3864,159 +3230,107 @@
     "title": "分类",
     "primary": "主分类"
   },
-  "accounts": {
-    "accountCategory": {
-      "news": "新闻",
-      "politics": "政治与政策",
-      "business": "商业",
-      "startup": "创业",
-      "finance": "金融与投资",
-      "crypto": "加密货币与 Web3",
-      "marketplace": "市集与分类信息",
-      "retail": "零售与电商",
-      "real_estate": "房地产",
-      "agency": "房产中介",
-      "landlord": "房东与物业管理",
-      "cooperative": "住房合作社",
-      "architecture": "建筑与施工",
-      "technology": "科技",
-      "software": "软件与开发",
-      "ai": "AI 与机器学习",
-      "security": "安全与隐私",
-      "automation": "自动化与工具",
-      "science": "科学与研究",
-      "education": "教育与培训",
-      "books": "图书与写作",
-      "health": "健康与医疗",
-      "fitness": "健身与身心健康",
-      "sports": "体育",
-      "gaming": "游戏与电竞",
-      "music": "音乐",
-      "film": "影视",
-      "podcast": "播客与音频",
-      "art": "艺术与设计",
-      "photography": "摄影",
-      "comedy": "喜剧",
-      "food": "美食与饮品",
-      "travel": "旅行与地点",
-      "fashion": "时尚与美妆",
-      "home_garden": "家居与园艺",
-      "diy": "DIY 与手作",
-      "automotive": "汽车",
-      "animals": "动物与宠物",
-      "family": "家庭与育儿",
-      "nonprofit": "非营利与慈善",
-      "government": "政府与公共部门",
-      "community": "本地社区",
-      "activism": "行动主义与倡导",
-      "environment": "环境与可持续发展",
-      "religion": "宗教与灵性",
-      "other": "其他"
-    }
-  },
   "camera": {
-    "permissionTitle": "允许 Mention 使用相机",
-    "permissionBody": "你在这里拍摄的照片和视频只有在你选择发布时才会发布。",
-    "permissionAllow": "允许使用相机",
-    "shutter": "拍照",
-    "shutterHint": "按住录制视频，向上拖动可缩放",
-    "shutterHintVideo": "再次轻点即可停止",
-    "record": "开始录制",
-    "stop": "停止录制",
-    "modePhoto": "照片",
-    "modeVideo": "视频",
-    "flash": "闪光灯",
-    "flashOff": "关闭",
-    "flashAuto": "自动",
-    "flashOn": "开启",
-    "timer": "定时器",
-    "timerOff": "关闭",
-    "zoomTo": "缩放至 {{amount}}",
-    "flip": "切换相机",
-    "retake": "重拍",
-    "addText": "添加文字",
-    "publish": "发布",
-    "uploadFailed": "上传失败。请检查网络连接后重试。",
+    "permissionTitle": "Let Mention use the camera",
+    "permissionBody": "Photos and videos you take here are only posted when you choose to.",
+    "permissionAllow": "Allow camera",
+    "shutter": "Take a photo",
+    "shutterHint": "Hold to record a video, and drag up to zoom",
+    "shutterHintVideo": "Tap again to stop",
+    "record": "Start recording",
+    "stop": "Stop recording",
+    "modePhoto": "Photo",
+    "modeVideo": "Video",
+    "flash": "Flash",
+    "flashOff": "Off",
+    "flashAuto": "Auto",
+    "flashOn": "On",
+    "timer": "Timer",
+    "timerOff": "Off",
+    "zoomTo": "Zoom to {{amount}}",
+    "flip": "Switch camera",
+    "retake": "Retake",
+    "addText": "Add text",
+    "publish": "Post",
+    "uploadFailed": "That didn't upload. Check your connection and try again.",
     "publishFailed": "无法确认是否发布。请先检查你的帖子，再重试。你的拍摄内容仍在这里。",
     "preparing": "正在准备…",
     "recordingFailed": "录制失败，请重试。",
-    "open": "打开相机",
-    "stopRecording": "停止录制",
-    "shutterVideo": "轻点拍照，按住录像"
+    "open": "打开相机"
   },
   "jobs": {
     "detail": {
-      "linkCopied": "链接已复制",
-      "shareFailed": "无法分享此职位",
-      "reportSubmitted": "谢谢，已举报此职位信息",
-      "reportFailed": "无法提交此举报",
-      "title": "职位",
-      "notFound": "找不到此职位",
-      "skills": "技能",
-      "apply": "申请",
-      "applyOnMention": "在 Mention 上申请",
-      "share": "分享",
-      "report": "举报此职位信息"
+      "linkCopied": "Link copied",
+      "shareFailed": "Could not share this job",
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "title": "Job",
+      "notFound": "This job could not be found",
+      "skills": "Skills",
+      "apply": "Apply",
+      "applyOnMention": "Apply on Mention",
+      "share": "Share",
+      "report": "Report this listing"
     },
     "mine": {
-      "actionFailed": "操作失败",
-      "discardTitle": "放弃此草稿？",
-      "discardMessage": "这会关闭草稿，它将不再显示为有效状态。",
-      "title": "我的职位",
-      "create": "创建职位",
-      "loadFailed": "无法加载你的职位",
-      "emptyTitle": "暂无职位",
-      "emptySubtitle": "为你管理的组织或项目账户创建职位信息。",
-      "publishedAgo": "{{time}}发布",
-      "createdAgo": "{{time}}创建",
-      "applications": "{{count}} 份申请",
-      "publish": "发布",
-      "discard": "放弃",
-      "pause": "暂停",
-      "close": "关闭",
-      "duplicate": "复制",
-      "viewApplications": "查看申请"
+      "actionFailed": "That action failed",
+      "discardTitle": "Discard this draft?",
+      "discardMessage": "This closes the draft. It will no longer appear as active.",
+      "title": "My jobs",
+      "create": "Create job",
+      "loadFailed": "Could not load your jobs",
+      "emptyTitle": "No jobs yet",
+      "emptySubtitle": "Create a job listing for an organization or project account you operate.",
+      "publishedAgo": "Published {{time}}",
+      "createdAgo": "Created {{time}}",
+      "applications": "{{count}} applications",
+      "publish": "Publish",
+      "discard": "Discard",
+      "pause": "Pause",
+      "close": "Close",
+      "duplicate": "Duplicate",
+      "viewApplications": "View applications"
     },
     "discovery": {
-      "reportSubmitted": "谢谢，已举报此职位信息",
-      "reportFailed": "无法提交此举报",
-      "reportTitle": "举报此职位信息",
-      "reportSubtitle": "此职位收录自其他网站。你的举报将通过 Clarity 发送给其来源。",
-      "unsave": "从已保存中移除",
-      "save": "保存职位",
-      "onMention": "在 Mention 上",
-      "viaSource": "{{domain}} · 通过 Clarity",
-      "report": "举报",
-      "saved": "职位已保存",
-      "unsaved": "已从已保存中移除",
-      "searchPlaceholder": "搜索职位",
-      "location": "地点",
-      "hideFilters": "隐藏筛选条件",
-      "moreFilters": "更多筛选条件",
-      "datePosted": "发布日期",
-      "anyTime": "不限时间",
-      "past24h": "过去 24 小时",
-      "pastWeek": "过去一周",
-      "pastMonth": "过去一个月",
-      "errorTitle": "无法加载职位",
-      "errorMessage": "请检查网络连接后重试。",
-      "emptyTitle": "未找到职位",
-      "emptySubtitle": "请尝试其他搜索词，或清除某个筛选条件。",
-      "title": "职位"
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "reportTitle": "Report this listing",
+      "reportSubtitle": "This job is indexed from another site. Your report goes to its source, via Clarity.",
+      "unsave": "Remove from saved",
+      "save": "Save job",
+      "onMention": "On Mention",
+      "viaSource": "{{domain}} · via Clarity",
+      "report": "Report",
+      "saved": "Job saved",
+      "unsaved": "Removed from saved",
+      "searchPlaceholder": "Search jobs",
+      "location": "Location",
+      "hideFilters": "Hide filters",
+      "moreFilters": "More filters",
+      "datePosted": "Date posted",
+      "anyTime": "Any time",
+      "past24h": "Past 24h",
+      "pastWeek": "Past week",
+      "pastMonth": "Past month",
+      "errorTitle": "Could not load jobs",
+      "errorMessage": "Check your connection and try again.",
+      "emptyTitle": "No jobs found",
+      "emptySubtitle": "Try a different search or clear a filter.",
+      "title": "Jobs"
     },
     "create": {
-      "employerPickerTitle": "发布身份",
-      "noEmployers": "你还没有管理任何组织或项目账户。请先创建一个，再发布职位。",
-      "published": "职位已发布",
-      "savedDraft": "草稿已保存",
-      "entitlementFailed": "此账户目前无法发布职位",
-      "failed": "无法保存此职位",
-      "title": "创建职位",
-      "employer": "发布身份",
-      "selectEmployer": "选择组织或项目",
-      "jobTitle": "职位名称",
-      "description": "描述",
-      "location": "地点",
+      "employerPickerTitle": "Publish as",
+      "noEmployers": "You do not operate an organization or project account yet. Create one to publish a job.",
+      "published": "Job published",
+      "savedDraft": "Draft saved",
+      "entitlementFailed": "This account cannot publish a job right now",
+      "failed": "Could not save this job",
+      "title": "Create job",
+      "employer": "Publish as",
+      "selectEmployer": "Select an organization or project",
+      "jobTitle": "Job title",
+      "description": "Description",
+      "location": "Location",
       "locationNone": "无",
       "locationPlace": "城市或地区",
       "locationCountry": "仅国家",
@@ -4031,121 +3345,81 @@
       "selectCurrency": "选择货币",
       "currencySearchLabel": "搜索货币",
       "noMatches": "没有匹配项",
-      "workplaceType": "工作方式",
-      "notSpecified": "未指定",
-      "employmentType": "雇佣类型",
-      "salary": "薪资（可选）",
-      "salaryMin": "最低",
-      "salaryMax": "最高",
-      "currency": "币种",
-      "salaryInterval": "周期",
-      "skills": "技能",
-      "addSkill": "添加技能",
-      "applicationMode": "如何申请？",
-      "applyViaMention": "在 Mention 上",
-      "applyExternally": "外部链接",
-      "externalApplyUrl": "申请网址",
-      "applyViaMentionHint": "申请人通过 Mention 申请，你可以在控制面板中查看申请。",
-      "saveDraft": "保存草稿",
-      "publish": "发布"
+      "workplaceType": "Workplace type",
+      "notSpecified": "Not specified",
+      "employmentType": "Employment type",
+      "salary": "Salary (optional)",
+      "salaryMin": "Min",
+      "salaryMax": "Max",
+      "currency": "Currency",
+      "salaryInterval": "Per",
+      "skills": "Skills",
+      "addSkill": "Add a skill",
+      "applicationMode": "How do people apply?",
+      "applyViaMention": "On Mention",
+      "applyExternally": "External link",
+      "externalApplyUrl": "Application URL",
+      "applyViaMentionHint": "Applicants apply through Mention, and you’ll review applications from your dashboard.",
+      "saveDraft": "Save draft",
+      "publish": "Publish"
     },
     "edit": {
-      "saved": "职位已更新",
-      "failed": "无法保存这些更改",
-      "title": "编辑职位",
-      "loadFailed": "无法加载此职位",
-      "save": "保存更改",
-      "metricsViews": "浏览量",
-      "metricsApplyStarts": "开始申请",
-      "metricsExternalClicks": "外部点击",
-      "metricsCompleted": "已完成的申请"
+      "saved": "Job updated",
+      "failed": "Could not save these changes",
+      "title": "Edit job",
+      "loadFailed": "Could not load this job",
+      "save": "Save changes",
+      "metricsViews": "Views",
+      "metricsApplyStarts": "Apply starts",
+      "metricsExternalClicks": "External clicks",
+      "metricsCompleted": "Completed applications"
     },
     "apply": {
-      "thisEmployer": "该雇主",
-      "resumeAttached": "已附上简历",
-      "submitted": "申请已发送",
-      "failed": "无法提交你的申请",
-      "title": "申请",
-      "unavailable": "此职位无法在 Mention 上申请",
-      "notAccepting": "此职位目前不接受申请",
-      "reviewTitle": "确认你要分享的内容",
-      "reviewSubtitle": "{{employer}}将看到的正是这些内容，不会分享你 Mention 账户的其他任何信息。",
-      "displayName": "姓名",
-      "notProvided": "未提供",
-      "contactMethod": "联系方式（邮箱等）",
-      "coverNote": "求职信（可选）",
-      "portfolio": "作品集链接（可选）",
-      "resume": "简历",
-      "backToEdit": "编辑",
-      "submit": "提交申请",
-      "privacyNote": "只有你在此填写的内容会分享给雇主，绝不会分享你的帖子、关注、点赞或私信。",
-      "signInRequired": "登录后即可申请",
-      "addLink": "添加链接",
-      "attachResume": "附上简历",
-      "review": "检查并提交"
+      "thisEmployer": "this employer",
+      "resumeAttached": "Resume attached",
+      "submitted": "Application sent",
+      "failed": "Could not submit your application",
+      "title": "Apply",
+      "unavailable": "This job cannot be applied to on Mention",
+      "notAccepting": "This job is not currently accepting applications",
+      "reviewTitle": "Review what you are sharing",
+      "reviewSubtitle": "This is exactly what {{employer}} will see. Nothing else about your Mention account is shared.",
+      "displayName": "Name",
+      "notProvided": "Not provided",
+      "contactMethod": "Contact method (email, etc.)",
+      "coverNote": "Cover note (optional)",
+      "portfolio": "Portfolio links (optional)",
+      "resume": "Resume",
+      "backToEdit": "Edit",
+      "submit": "Submit application",
+      "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+      "addLink": "Add a link",
+      "attachResume": "Attach a resume",
+      "review": "Review and submit"
     },
     "applications": {
-      "title": "申请",
-      "all": "全部",
-      "forbidden": "只有此职位的管理者可以查看申请",
-      "errorTitle": "无法加载申请",
-      "emptyTitle": "暂无申请",
-      "unnamed": "申请人",
-      "viewDetails": "查看详情",
-      "statusUpdated": "状态已更新",
-      "statusFailed": "无法更新状态",
-      "noteFailed": "无法添加此备注",
-      "appliedAgo": "{{time}}申请",
-      "contact": "联系方式",
-      "coverNote": "求职信",
-      "portfolio": "作品集链接",
-      "viewResume": "查看简历",
-      "changeStatus": "更改状态",
-      "internalNotes": "内部备注（申请人永远看不到）",
-      "noNotes": "暂无备注",
-      "addNote": "添加备注"
+      "title": "Applications",
+      "all": "All",
+      "forbidden": "Only this job’s operators can view applications",
+      "errorTitle": "Could not load applications",
+      "emptyTitle": "No applications yet",
+      "unnamed": "Applicant",
+      "viewDetails": "View details",
+      "statusUpdated": "Status updated",
+      "statusFailed": "Could not update status",
+      "noteFailed": "Could not add this note",
+      "appliedAgo": "Applied {{time}}",
+      "contact": "Contact",
+      "coverNote": "Cover note",
+      "portfolio": "Portfolio links",
+      "viewResume": "View resume",
+      "changeStatus": "Change status",
+      "internalNotes": "Internal notes (never shown to the applicant)",
+      "noNotes": "No notes yet",
+      "addNote": "Add a note"
     },
     "signInRequired": "登录后即可发布职位",
-    "signInRequiredDesc": "职位由你管理的组织或项目账号发布。",
-    "workplace": {
-      "onsite": "坐班",
-      "hybrid": "混合办公",
-      "remote": "远程"
-    },
-    "employment": {
-      "fullTime": "全职",
-      "partTime": "兼职",
-      "contract": "合同工",
-      "temporary": "临时",
-      "internship": "实习",
-      "volunteer": "志愿者",
-      "perDiem": "按日计酬",
-      "other": "其他"
-    },
-    "interval": {
-      "hour": "小时",
-      "day": "天",
-      "week": "周",
-      "month": "月",
-      "year": "年"
-    },
-    "salary": {
-      "upTo": "最高 {{amount}}"
-    },
-    "reportReason": {
-      "scam": "诈骗",
-      "discriminatory": "歧视性内容",
-      "alreadyFilled": "职位已招满",
-      "duplicate": "重复发布",
-      "misleading": "误导性信息",
-      "other": "其他"
-    },
-    "status": {
-      "paused": "已暂停",
-      "closed": "已关闭",
-      "expired": "已过期",
-      "draft": "草稿"
-    }
+    "signInRequiredDesc": "职位由你管理的组织或项目账号发布。"
   },
   "notFound": {
     "title": "此页面不存在",
@@ -4173,37 +3447,37 @@
     "free": "免费"
   },
   "events": {
-    "title": "活动",
-    "loading": "正在加载活动…",
-    "unavailable": "此活动不可用。",
-    "retry": "重试",
-    "cancelled": "此活动已取消。",
-    "signIn": "登录后报名",
-    "privacy": "参与情况默认不公开。组织者可以查看完整的参与者名单。",
-    "public": "公开显示我",
-    "visible": "你的参与是公开的。",
-    "private": "你的参与是不公开的。",
-    "saveVisibility": "保存可见性设置",
-    "register": "报名",
-    "withdraw": "取消我的报名",
-    "fullRoster": "查看所有参与者（仅限组织者）",
-    "publicRoster": "查看公开参与者",
-    "rosterFailed": "无法加载参与者。",
-    "attendee": "参与者",
-    "privateLabel": "不公开",
-    "more": "加载更多",
-    "edit": "编辑活动",
-    "cancel": "取消活动",
-    "cancelWarning": "取消后无法恢复，参与者会收到通知。",
-    "confirmCancel": "确认取消",
-    "keep": "保留活动",
-    "failed": "无法保存。活动可能已满、已关闭或已更改。请刷新后重试。",
-    "noticeUpdated": "更新了你将参加的活动",
-    "noticeCancelled": "取消了你将参加的活动",
-    "capacity": "人数上限（留空表示不限）",
-    "manage": "管理活动详情和参与者",
-    "attendance_one": "{{count}} 人参加",
-    "attendance_other": "{{count}} 人参加"
+    "title": "Event",
+    "loading": "Loading event…",
+    "unavailable": "This event is unavailable.",
+    "retry": "Try again",
+    "cancelled": "This event has been cancelled.",
+    "signIn": "Sign in to register",
+    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
+    "public": "Show me publicly",
+    "visible": "Your attendance is public.",
+    "private": "Your attendance is private.",
+    "saveVisibility": "Save visibility choice",
+    "register": "Register",
+    "withdraw": "Cancel my attendance",
+    "fullRoster": "View all attendees (organizers only)",
+    "publicRoster": "View public attendees",
+    "rosterFailed": "Could not load attendees.",
+    "attendee": "Attendee",
+    "privateLabel": "Private",
+    "more": "Load more",
+    "edit": "Edit event",
+    "cancel": "Cancel event",
+    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
+    "confirmCancel": "Confirm cancellation",
+    "keep": "Keep event",
+    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
+    "noticeUpdated": "updated an event you are attending",
+    "noticeCancelled": "cancelled an event you are attending",
+    "capacity": "Capacity (leave empty for unlimited)",
+    "manage": "Manage event details and attendance",
+    "attendance_one": "{{count}} attending",
+    "attendance_other": "{{count}} attending"
   },
   "safety": {
     "contentUnavailable": "此内容暂不可用",
@@ -4263,11 +3537,7 @@
       "starterPacks": "入门合集"
     },
     "trending": {
-      "title": "正在热议",
-      "empty": "暂无热门话题",
-      "yesterday": "昨天",
-      "dayTrends_one": "{{date}} · {{count}} 个趋势",
-      "dayTrends_other": "{{date}} · {{count}} 个趋势"
+      "title": "正在热议"
     }
   },
   "discovery": {
@@ -4281,26 +3551,25 @@
     "placeholder": "搜索 Mention"
   },
   "auth": {
-    "signup": {
-      "legalNotice": "注册即表示您同意 Mention 的《{{terms}}》和《{{privacy}}》。"
-    },
     "signIn": {
       "createAccount": "创建账号",
       "valueProp": "用一个账号关注 Mention 和整个联邦宇宙中的人。",
       "subtitle": "看看此刻世界正在发生什么。",
       "title": "登录 Mention",
-      "withOxy": "使用 Oxy 登录",
-      "commonsMissing": "没有 Commons？获取该应用，用你的 Oxy ID 登录。",
-      "failed": "我们无法让你登录。请重试。",
-      "signOutFailed": "我们无法让你退出登录。请重试。"
+      "withOxy": "使用 Oxy 登录"
     },
     "banner": {
-      "continueWithOxy": "使用 Oxy 继续",
       "createAccount": "创建帐户",
       "signIn": "登录",
       "title": "不错过正在发生的一切",
       "subtitle": "Mention 上的用户总是第一时间知晓。",
-      "listEnd": "登录以查看更多"
+      "continueWithOxy": "使用 Oxy 继续"
+    },
+    "gate": {
+      "title": "创建免费帐户以查看更多内容"
+    },
+    "signup": {
+      "legalNotice": "注册即表示您同意 Mention 的《{{terms}}》和《{{privacy}}》。"
     }
   },
   "welcome": {
@@ -4311,9 +3580,7 @@
     "finish": "完成",
     "interests": {
       "title": "你对什么感兴趣？",
-      "friends": "朋友和家人",
-      "friendsHint": "你将在“为你推荐”中看到更多你关注的人的帖子。",
-      "description": "选择话题以发现更多相关话题和用户。点按名字即可关注。"
+      "description": "选几个话题。它们会塑造你的信息流，并在每个 Oxy 应用中跟随你。"
     },
     "people": {
       "title": "找到想关注的人",
@@ -4325,33 +3592,14 @@
       "loadError": "无法加载入门合集。",
       "signInToFollow": "登录后即可关注入门合集。",
       "followAll": "全部关注",
-      "followingAll": "已全部关注",
-      "followNamed": "关注 {{name}}",
-      "peopleError": "无法加载推荐。",
-      "packMembers_other": "{{count}} 个账号",
-      "selected_other": "将关注 {{count}} 人",
-      "packMembers_one": "{{count}} 个账号",
-      "selected_one": "将关注 {{count}} 人"
+      "followingAll": "已全部关注"
     },
     "profile": {
       "title": "打造你的主页",
       "description": "添加头像和简介，让大家知道他们关注的是谁。",
       "heading": "你的个人资料",
       "body": "头像和简短的简介能让别人更愿意回关你。你可以随时在设置中修改。",
-      "edit": "编辑个人资料",
-      "bioPlaceholder": "你的简介会显示在这里。",
-      "photoSet": "已添加"
-    },
-    "notNow": "以后再说",
-    "preview": "预览",
-    "done": {
-      "title": "一切就绪",
-      "body": "你的动态已准备好。你可以随时更改兴趣和关注的人。",
-      "cta": "前往我的动态",
-      "topics_other": "{{count}} 个话题",
-      "people_other": "{{count}} 人",
-      "topics_one": "{{count}} 个话题",
-      "people_one": "{{count}} 人"
+      "edit": "编辑个人资料"
     }
   },
   "privateMentions": {
@@ -4375,464 +3623,7 @@
       "subtitle": "只有你和被提及的人能看到的帖子会显示在这里。在编辑器中选择“私密提及”即可开始。"
     }
   },
-  "trust": {
-    "explainer": {
-      "title": "信任徽章",
-      "thisAccount": "此账号已赢得 {{score}}% 的信任。",
-      "meaning": "徽章显示账号所赢得的 Oxy Ethos：来自受信任者的背书、经过验证的真实身份，以及协助审核。",
-      "scale": "徽章显示通过 Oxy Ethos 赢得的 1% 到 100% 的百分比。百分比越高，徽章越蓝。",
-      "notForSale": "任何人都无法购买或被赠予此徽章。它不出售，工作人员也无法授予。它只反映已赢得的 Ethos。",
-      "noBadge": "没有徽章表示尚无 Ethos，并不代表信誉不佳。",
-      "yourScore": "要查看自己的分数，请看个人资料中名字旁的徽章，或在“关于”中打开“信任”。随着你赢得 Oxy Ethos，分数会上升。",
-      "earnTitle": "哪些行为可赢得 Ethos",
-      "done": "知道了"
-    }
-  },
-  "promotion": {
-    "title": "Boost",
-    "balance": "Boost，余额 {{balance}}",
-    "loadFailed": "无法加载 Boost 详情。",
-    "boostedBy": "Boost 提供者",
-    "noBoosters": "没有可显示的 Boost 提供者。",
-    "moreBoosters": "显示更多 Boost 提供者",
-    "boostersLoadFailed": "无法加载更多 Boost 提供者。",
-    "topUp": "为 Boost 余额充值",
-    "amount": "金额（{{currency}}）",
-    "minimum": "最低 {{amount}}",
-    "declaration": "此帖不是政治或议题类广告。Mention 上不能对政治和议题类广告使用 Boost。",
-    "recipient": "你的购买对象是 Oxy Platforms, Inc.。帖子作者不会获得任何款项。",
-    "continue": "继续付款",
-    "checkoutFailed": "无法开始付款。请重试。",
-    "checkoutUnavailable": "Boost 付款目前不可用。",
-    "paymentSubmitted": "付款已提交。Oxy 确认后，余额会更新。",
-    "ineligible": {
-      "political": "政治内容不能使用 Boost。",
-      "protected": "只有已确认成年的账户才能对帖子使用 Boost。",
-      "original": "只有原创帖子可以使用 Boost。",
-      "public": "只有公开帖子可以使用 Boost。",
-      "published": "只有已发布的帖子可以使用 Boost。",
-      "audience": "作者限制了谁可以看到其帖子。",
-      "restricted": "含受限内容的帖子不能使用 Boost。",
-      "category": "此类别的内容不能使用 Boost。",
-      "pending": "此帖仍在进行资格审核。",
-      "reported": "此帖已被举报，无法使用 Boost。",
-      "unavailable": "此帖无法使用 Boost。",
-      "othersDisabled": "作者已关闭其他账户的 Boost。"
-    },
-    "commercialNotice": "如果你使用 Boost 是为了推广产品、服务或业务，你必须自行在帖子中明确说明。Mention 不会为你添加广告标签。",
-    "immediateStart": "我接受{{terms}}，并希望推广立即开始；我知道，推广一旦生效，我将失去撤回的权利。",
-    "termsLink": "条款",
-    "remove": "移除此帖的 Boost",
-    "removeDescription": "此帖将不再获得额外的推荐权重。已支付的款项不会自动退还。",
-    "removed": "已移除此帖的 Boost。",
-    "removeFailed": "无法移除 Boost。请重试。",
-    "withdraw": "在此撤回合同",
-    "confirmWithdrawal": "确认撤回",
-    "withdrawn": "Oxy 已收到你的撤回请求。你将通过电子邮件收到确认。",
-    "withdrawFailed": "无法提交你的撤回请求。请重试。",
-    "withdrawUnavailable": "撤回目前不可用。",
-    "decisionReference": "决定编号 {{reference}}",
-    "amountRange": "最低 {{minimum}} · 最高 {{maximum}}",
-    "reviewChanged": "结账条款已变更。请查看后再次确认立即开始。",
-    "withdrawalsTitle": "Boost 撤回",
-    "withdrawalsLoadFailed": "无法加载更多可撤回的 Boost。",
-    "moreWithdrawals": "显示更多 Boost",
-    "totalWithTax": "含增值税及其他适用税费的总计 · {{amount}}",
-    "postInfo": "帖子信息",
-    "boosted": "本帖带有 Boost。",
-    "paidBy": "Boost 付费方：{{payer}}",
-    "donation": "本帖作者并未支付此 Boost。",
-    "whyRanking": "Boost 是为提高帖子在“为你推荐”排序中的权重而支付的费用，这可能是你看到它的原因。帖子本身必须已经可以被推荐，权重取决于剩余金额和投放节奏。",
-    "whyTargeting": "Boost 不使用个人定向或敏感数据。其额外权重仅适用于已确认年龄的成年人。",
-    "whyOptOut": "你可以在隐私设置中隐藏带 Boost 的推荐。",
-    "privacySettings": "隐私设置",
-    "transparency": "Boost 透明度记录"
-  },
-  "topicContext": {
-    "label": "Mention 背景说明",
-    "asOf": "截至 {{date}}",
-    "stat": {
-      "source": "来源",
-      "accounts": "来源的官方账号",
-      "posts": "来源账号的帖子",
-      "noPosts": "此处暂时无法显示来源账号的帖子。",
-      "reports": "最新报告",
-      "reportsEmpty": "目前没有可显示的报告。",
-      "reportsError": "目前无法加载报告。",
-      "unavailable": "此信息不可用。"
-    }
-  },
-  "stories": {
-    "actionFailed": "操作未完成，请重试。",
-    "close": "关闭",
-    "create": {
-      "add": "添加",
-      "badLink": "这看起来不像链接",
-      "change": "更换",
-      "closeFriends": "仅密友",
-      "failed": "无法分享你的快拍，请重试。",
-      "gallery": "相册",
-      "link": "添加链接",
-      "linkField": "example.com",
-      "mention": "提及某人",
-      "mentionSearch": "搜索用户",
-      "preview": "你的快拍",
-      "removeHint": "点按提及或链接即可移除",
-      "share": "分享",
-      "shared": "你的快拍已发布",
-      "sharing": "正在分享…",
-      "text": "文字",
-      "title": "新快拍",
-      "words": "你的文字",
-      "wordsPlaceholder": "开始输入…",
-      "cardHint": "拖动以移动，双指缩放以调整大小",
-      "face": {
-        "modern": "现代",
-        "strong": "粗体",
-        "serif": "衬线",
-        "typewriter": "打字机",
-        "neon": "霓虹",
-        "classic": "经典"
-      },
-      "plateSolid": "实色背景",
-      "plateTranslucent": "半透明背景",
-      "plateNone": "无背景",
-      "alignStart": "起始对齐",
-      "alignEnd": "末尾对齐",
-      "alignCenter": "居中",
-      "done": "完成",
-      "textSize": "大小",
-      "sticker": {
-        "location": "位置",
-        "mention": "@提及",
-        "music": "音乐",
-        "photo": "照片",
-        "gif": "GIF",
-        "addYours": "轮到你了",
-        "frames": "相框",
-        "reveal": "揭晓",
-        "addYoursMusic": "轮到你了（音乐）",
-        "questions": "提问",
-        "avatar": "头像",
-        "addYoursTemplates": "轮到你了模板",
-        "emoji": "表情回应",
-        "poll": "投票",
-        "link": "链接",
-        "slider": "表情滑块",
-        "hashtag": "#话题",
-        "countdown": "倒计时",
-        "sticker": "贴纸"
-      },
-      "oneOfEach": "一条快拍只能添加一个",
-      "noAvatar": "请先添加头像",
-      "gifs": "GIF",
-      "stickers": "贴纸",
-      "traySearch": "搜索",
-      "pollOptions": "投票需要二到四个选项",
-      "countdownWhen": "起个名字并选择一个未来的时间",
-      "placeSearch": "搜索地点",
-      "noPlaces": "未找到地点",
-      "noPeople": "未找到任何人",
-      "prompt": "话题",
-      "addYoursMusicPlaceholder": "添加你的夏日之歌",
-      "songStart": "开始于",
-      "otherSong": "选择其他歌曲",
-      "songSearch": "搜索音乐",
-      "noSongs": "未找到歌曲",
-      "stopSnippet": "停止",
-      "playSnippet": "播放",
-      "pollQuestion": "问题",
-      "pollQuestionPlaceholder": "提个问题…",
-      "pollOption": "选项 {n}",
-      "pollAdd": "添加选项",
-      "sliderQuestion": "问题",
-      "sliderPlaceholder": "提个问题…",
-      "countdownName": "倒计时名称",
-      "countdownPlaceholder": "发布日",
-      "countdownDay": "日期",
-      "camera": "相机",
-      "frameCaption": "说明",
-      "frameCaptionPlaceholder": "写点说明",
-      "hashtagPlaceholder": "#话题",
-      "questionPrompt": "问题",
-      "questionPlaceholder": "向我提问",
-      "addYoursPlaceholder": "展示你此刻看到的",
-      "templatePlaceholder": "做出你的版本",
-      "templateHint": "参与者将从这条快拍的布局开始",
-      "revealPrompt": "话题",
-      "revealPlaceholder": "猜猜这是什么 👀",
-      "revealHint": "在有人给你发消息之前，你的快拍会保持模糊",
-      "full": "这条快拍无法再添加更多",
-      "draftSaved": "草稿已保存",
-      "discardTitle": "要舍弃这条快拍吗？",
-      "discardMessage": "存为草稿，稍后再完成。",
-      "discard": "舍弃",
-      "keepEditing": "继续编辑",
-      "ground": "更换颜色",
-      "removeMedia": "移除图片",
-      "draw": "画笔",
-      "saveDraft": "保存草稿",
-      "yourStory": "你的快拍",
-      "draftRestored": "草稿已恢复",
-      "brush": {
-        "marker": "马克笔",
-        "highlighter": "荧光笔",
-        "neon": "霓虹",
-        "eraser": "橡皮擦",
-        "pen": "钢笔"
-      },
-      "drawSurface": "在快拍上画画",
-      "undo": "撤销",
-      "brushWidth": "笔刷大小",
-      "allStickers": "所有贴纸",
-      "faces": "字体",
-      "colours": "颜色",
-      "shareTitle": "分享到",
-      "yourStoryDetail": "所有能看到你快拍的人",
-      "closeFriendsDetail": "仅你的密友名单中的人",
-      "save": "保存",
-      "more": "更多",
-      "fewerTools": "收起工具",
-      "moreTools": "显示更多工具",
-      "mentionShort": "提及",
-      "closeFriendsShort": "密友",
-      "dropOnlyMedia": "拖入照片或视频",
-      "effects": "特效",
-      "saveToPhotos": "保存",
-      "saveFailed": "无法保存你的快拍",
-      "savedToPhotos": "已保存到你的相册",
-      "addCaption": "添加说明…"
-    },
-    "delete": {
-      "message": "将对所有人删除。",
-      "title": "删除这条快拍？"
-    },
-    "highlight": {
-      "archiveEmpty": "还没有快拍",
-      "archiveEmptyDesc": "你分享的快拍到期后会保留在这里，可以随时加入精选。",
-      "cover": "封面",
-      "coverUpload": "选择图片",
-      "delete": "删除精选",
-      "deleteLastMessage": "这是该精选中唯一的快拍，因此精选将被删除。快拍会保留在你的存档中。",
-      "deleteMessage": "其中的快拍会保留在你的存档中。",
-      "deleteTitle": "要删除这个精选吗？",
-      "edit": "编辑精选",
-      "newTitle": "新建精选",
-      "next": "下一步",
-      "remove": "从精选中移除",
-      "removeMessage": "它会保留在你的存档中。",
-      "removeTitle": "要将这条快拍从精选中移除吗？",
-      "saveFailed": "无法保存精选，请重试。",
-      "selected": "已选择 {count} 个",
-      "titleLabel": "标题",
-      "addTitle": "添加到精选",
-      "added": "已添加到{title}",
-      "alreadyIn": "已在{title}中"
-    },
-    "highlightLabel": "{title}，精选",
-    "highlightNew": "新建",
-    "highlightNewLabel": "新建精选",
-    "highlights": "精选",
-    "like": "赞",
-    "liked": "已赞",
-    "live": "直播",
-    "loading": "正在加载快拍",
-    "menu": {
-      "delete": "删除快拍",
-      "mute": "隐藏快拍",
-      "addToHighlight": "添加到精选",
-      "report": "举报快拍"
-    },
-    "more": "更多",
-    "mute": "关闭声音",
-    "muted": "你将不会再在快拍栏中看到他们的快拍",
-    "next": "下一条快拍",
-    "noViewers": "还没有人看过这条快拍",
-    "now": "刚刚",
-    "pick": "快拍",
-    "position": "第 {index}/{count} 条快拍",
-    "previous": "上一条快拍",
-    "react": "回应",
-    "reactionSent": "已发送回应",
-    "replySent": "已私下发送回复",
-    "seenBy": "{count} 人看过",
-    "send": "发送",
-    "sendMessage": "发送消息",
-    "share": "分享",
-    "story": "快拍",
-    "tileLabel": "{name}的快拍",
-    "tray": "快拍",
-    "unlike": "取消赞",
-    "unmute": "打开声音",
-    "unseenLabel": "{name}的快拍，未看",
-    "viewer": "快拍",
-    "yours": "你的快拍",
-    "addToStory": "添加到你的快拍",
-    "watchFullClip": "观看完整片段",
-    "viewPost": "查看帖子",
-    "sharedUnavailable": "此片段不可用",
-    "openShared": "打开片段",
-    "camera": {
-      "explainTitle": "在快拍中分享此刻",
-      "explainMessage": "Mention 会使用你的相机为快拍拍照。在你按下快门之前不会记录任何内容。",
-      "allow": "允许使用相机",
-      "gallery": "从相册选择",
-      "blockedTitle": "相机权限已关闭",
-      "blockedMessage": "请在手机设置中允许 Mention 使用相机，或从相册中选择一张照片。",
-      "openSettings": "打开设置",
-      "signInTitle": "登录后分享快拍",
-      "signInMessage": "你的快拍会展示给关注你的人。",
-      "signIn": "登录",
-      "title": "快拍相机",
-      "close": "关闭相机",
-      "torch": "手电筒",
-      "shutter": "拍照",
-      "flip": "切换相机",
-      "flashOn": "闪光灯开",
-      "flashAuto": "闪光灯自动",
-      "flashOff": "闪光灯关",
-      "settings": "相机设置",
-      "create": "创建",
-      "layout": "布局",
-      "handsFree": "免手持",
-      "railLess": "收起工具",
-      "railMore": "更多工具",
-      "layoutCount": "{count} 张照片",
-      "modeClip": "短片",
-      "modeLive": "直播",
-      "modeStory": "快拍",
-      "frontFirst": "以前置摄像头开启",
-      "frontFirstDetail": "相机打开时朝向你",
-      "recordSound": "录制声音",
-      "recordSoundDetail": "按住快门拍摄的视频保留声音",
-      "haptics": "振动",
-      "hapticsDetail": "贴纸对齐时轻触反馈",
-      "backToCamera": "相机",
-      "addToStory": "添加到快拍",
-      "recents": "最近项目",
-      "boomerang": "回旋镖",
-      "loopFailed": "无法生成你的回旋镖，请重试。"
-    },
-    "sticker": {
-      "reveal": "揭晓",
-      "frames": "相框",
-      "addYours": "轮到你了",
-      "poll": "投票",
-      "questions": "提问",
-      "slider": "表情滑块",
-      "countdown": "倒计时",
-      "askMe": "向我提问"
-    },
-    "attribution": "Mention 的{sticker}",
-    "addYoursApp": "请在 Mention 应用中参与",
-    "answer": {
-      "field": "你的回答",
-      "placeholder": "写点什么…",
-      "private": "只有对方能看到你的回答，除非对方分享。"
-    },
-    "responses": {
-      "title": "回复 · {count}",
-      "share": "分享",
-      "hide": "隐藏",
-      "none": "暂无回复"
-    },
-    "addYours": {
-      "count": "{count} 人参与 · 由 {name} 发起",
-      "none": "成为第一个参与的人"
-    },
-    "answerSent": "回答已发送",
-    "reminderSet": "结束时我们会提醒你",
-    "liveSetup": {
-      "titleNeeded": "添加标题即可开始直播",
-      "everyone": "所有人",
-      "followers": "你关注的人",
-      "invited": "受邀者",
-      "addTitle": "添加标题…",
-      "whoSpeaks": "谁可以发言",
-      "goLive": "开始直播",
-      "audioRoom": "你的直播是语音房间"
-    },
-    "closeFriends": {
-      "add": "添加",
-      "addLabel": "将{name}添加到密友",
-      "removeLabel": "将{name}从密友中移除",
-      "search": "搜索要添加的人",
-      "description": "只有此名单中的人能看到你分享给密友的快拍。添加或移除某人时不会通知任何人。",
-      "listTitle": "你的名单（{count}）",
-      "empty": "还没有密友",
-      "emptyDesc": "在上方搜索并添加他们。你的密友快拍只给他们看。",
-      "edit": "编辑密友"
-    },
-    "archive": "归档",
-    "archiveSignIn": "登录以查看你的快拍归档",
-    "room": {
-      "two": "{first}、{second}",
-      "more": "{first} 等 {count} 人",
-      "label_one": "{name}，{count} 人正在直播中",
-      "label_other": "{name}，{count} 人正在直播中"
-    },
-    "notFound": "找不到快拍",
-    "notFoundDetail": "它可能已过期，或未与你分享。"
-  },
-  "videoUpload": {
-    "signIn": "登录后即可上传视频",
-    "signInDesc": "你需要登录才能上传和发布视频。",
-    "pickTitle": "上传视频",
-    "pickDescription": "竖屏视频会显示在“短片”中，横屏视频会显示在“观看”中。视频在你发布之前保持私密。",
-    "pickFailed": "无法打开文件选择器",
-    "notVideo": "请选择视频文件",
-    "preview": "你的视频",
-    "preparing": "正在准备… {{percent}}",
-    "sending": "正在上传… {{percent}}",
-    "checking": "正在检查上传…",
-    "done": "上传完成",
-    "progress": "上传进度",
-    "cancel": "取消上传",
-    "retry": "重试",
-    "failed": "上传已中断。请重试以继续上传。",
-    "quotaExceeded": "你的 Oxy 存储空间已满。请释放一些空间后重试。",
-    "tooLarge": "此视频太大，无法上传。",
-    "blocked": "此视频无法上传。",
-    "unreadable": "无法读取此文件。请选择其他视频。",
-    "titlePlaceholder": "添加一个描述视频内容的标题",
-    "descriptionPlaceholder": "向观众介绍你的视频",
-    "chaptersHint": "每行添加一个时间戳，从 0:00 开始（“0:00 开场”），即可将视频分成多个章节。",
-    "toClips": "竖屏视频：将显示在“短片”中。",
-    "toWatch": "横屏视频：将显示在“观看”中。",
-    "visibility": "谁可以观看",
-    "followers": "粉丝",
-    "onlyMe": "仅自己",
-    "thumbnail": "缩略图是 Oxy 从你的视频中截取的一帧画面。",
-    "discardTitle": "要放弃这个视频吗？",
-    "discardMessage": "上传将停止，你填写的内容也会丢失。",
-    "keepEditing": "继续编辑",
-    "published": "视频已发布。正在处理中，稍后即可以最高画质播放。",
-    "processing": "处理中…",
-    "processingNotice": "处理中… 目前按上传时的画质播放，处理完成后将以最高画质播放。",
-    "coverFailed": "无法设置封面：视频保留自动封面",
-    "cover": "封面",
-    "coverFrame": "封面画面",
-    "coverAutomatic": "选择画面前为自动",
-    "coverChosen": "此画面为封面"
-  },
   "watch": {
-    "watchLater": "稍后观看",
-    "playlists": {
-      "public": "公开",
-      "unlisted": "不公开列出",
-      "private": "私享",
-      "noVideos": "没有视频",
-      "videoCount_one": "{{count}} 个视频",
-      "videoCount_other": "{{count}} 个视频"
-    },
-    "bell": {
-      "failed": "无法更改通知。请重试。",
-      "on": "{{name}} 发布新帖子时会通知你",
-      "off": "已关闭 {{name}} 的通知",
-      "turnOff": "关闭新帖子通知",
-      "turnOn": "接收新帖子通知"
-    },
-    "copyLinkAt": "复制 {{time}} 处的链接",
     "replies": {
       "pinnedBy": "由 {{name}} 置顶",
       "heartedBy": "{{name}} 点了爱心",
@@ -4843,99 +3634,35 @@
       "pinFailed": "无法置顶回复。请重试。",
       "heartFailed": "无法更改爱心。请重试。"
     },
-    "save": {
-      "title": "将视频保存到…",
-      "added": "已保存到 {{name}}",
-      "removed": "已从 {{name}} 移除",
-      "failed": "无法保存视频。请重试。",
-      "loadFailed": "无法加载你的播放列表",
-      "newPlaylist": "新建播放列表",
-      "create": "创建",
-      "createFailed": "无法创建播放列表。请重试。"
+    "title": "观看",
+    "tabs": {
+      "all": "全部",
+      "films": "电影",
+      "documentaries": "纪录片",
+      "series": "剧集",
+      "videos": "视频",
+      "clips": "短片"
     },
-    "queue": {
-      "next": "下一个：{{title}}"
-    },
-    "playlist": {
-      "title": "播放列表",
-      "playAll": "全部播放",
-      "shuffle": "随机播放",
-      "edit": "编辑播放列表",
-      "delete": "删除播放列表",
-      "deleteTitle": "要删除此播放列表吗？",
-      "deleteMessage": "播放列表将对所有人删除，视频会保留。",
-      "empty": "此播放列表中还没有视频",
-      "failed": "无法更改此播放列表，请重试。",
-      "moveUp": "上移",
-      "moveDown": "下移",
-      "remove": "从 {{name}} 中移除",
-      "titleField": "标题",
-      "visibility": "可见性",
-      "unavailable": "此播放列表不可用",
-      "unavailableDetail": "它可能是私享的，或已被删除。"
+    "sections": {
+      "kids": "儿童"
     },
     "home": {
       "continue": "继续观看",
       "forYou": "为你推荐"
     },
-    "player": {
-      "volume": "音量",
-      "exitFullscreen": "退出全屏",
-      "pictureInPicture": "画中画",
-      "exitPictureInPicture": "退出画中画",
-      "playbackSpeed": "播放速度",
-      "settings": "设置",
-      "captions": "字幕",
-      "off": "关闭",
-      "chapters": "章节",
-      "autoplay": "自动播放",
-      "upNext": "接下来播放",
-      "replay": "重新播放",
-      "playNow": "立即播放",
-      "quality": "画质",
-      "auto": "自动",
-      "loop": "循环播放",
-      "sleepTimer": "睡眠定时器",
-      "endOfVideo": "视频结束时",
-      "skipIntro": "跳过片头",
-      "audio": "音频"
+    "seeAll": "查看全部",
+    "empty": "这里还没有可观看的内容",
+    "intro": {
+      "all": "免费观看为 Mention 授权的电影、纪录片和剧集，以及大家发布的视频和短片，全部由 Mention 自己的服务器播放。",
+      "films": "Mention 上的免费电影：为目录授权的长片和短片，由 Mention 自己的服务器播放。",
+      "documentaries": "Mention 上的免费纪录片，为目录授权，由 Mention 自己的服务器播放。",
+      "series": "Mention 上的剧集，逐集观看，为目录授权，由 Mention 自己的服务器播放。",
+      "videos": "Mention 上最新发布的视频：观看、关注你喜欢的频道并加入讨论。",
+      "clips": "Mention 上发布的竖屏短片，一个接一个：滑动看下一个。"
     },
-    "transcript": {
-      "title": "转写文稿",
-      "language": "转写文稿语言",
-      "failed": "无法加载转写文稿",
-      "noMatches": "没有与搜索匹配的内容",
-      "search": "搜索转写文稿",
-      "seek": "从 {{time}} 开始播放"
-    },
-    "embed": {
-      "sensitive": "此视频已被标记为敏感内容。",
-      "unavailable": "此视频不可用。",
-      "watchOnMention": "在 Mention 上观看",
-      "openOnMention": "在 Mention 上打开"
-    },
-    "captions": {
-      "auto": "{{language}}（自动）"
-    },
-    "library": {
-      "failed": "无法更改你的记录，请重试。",
-      "pausedNote": "你的观看记录已暂停。观看的视频不会被加入，也不会从上次停下的位置继续。",
-      "resume": "开启观看记录",
-      "pause": "暂停观看记录",
-      "clearAll": "清除所有观看记录",
-      "historyEmptyTitle": "还没有观看记录",
-      "historyEmpty": "你观看的视频会显示在这里。",
-      "remove": "从观看记录中移除",
-      "history": "历史记录",
-      "clearMessage": "你看过的所有视频都会被移除，也不会再从上次停下的位置继续播放。",
-      "clear": "清除",
-      "clearTitle": "要清除所有观看记录吗？",
-      "pauseMessage": "暂停期间观看的视频不会加入历史记录，也不会从上次停下的位置继续。",
-      "pauseConfirm": "暂停",
-      "signedOut": "记录你观看的内容",
-      "pauseTitle": "要暂停观看记录吗？"
-    },
+    "emptySeries": "目录中还没有剧集",
     "films": {
+      "skipIntro": "跳过片头",
       "graphicContent": "{{age}}+ · 含血腥画面",
       "title": "电影",
       "movies": "电影",
@@ -4946,6 +3673,7 @@
       "license": "许可：{{name}}",
       "source": "来源",
       "directedBy": "导演：{{name}}",
+      "titleLogoCredit": "片名标志：{{credit}}",
       "blocked": "此电影在你所在的国家/地区不可用",
       "missing": "电影不可用",
       "genres": {
@@ -4974,266 +3702,62 @@
       "termWhole": "完整发布，未作任何改动。",
       "termShareAlike": "衍生作品必须以相同的许可协议共享。"
     },
-    "title": "观看",
-    "tabs": {
-      "all": "全部",
-      "films": "电影",
-      "documentaries": "纪录片",
-      "series": "剧集",
-      "videos": "视频",
-      "clips": "短片"
+    "watchLater": "稍后观看",
+    "playlists": {
+      "public": "公开",
+      "unlisted": "不公开列出",
+      "private": "私享",
+      "noVideos": "没有视频",
+      "videoCount_one": "{{count}} 个视频",
+      "videoCount_other": "{{count}} 个视频"
     },
-    "sections": {
-      "kids": "儿童"
+    "playlist": {
+      "title": "播放列表",
+      "playAll": "全部播放",
+      "shuffle": "随机播放",
+      "empty": "此播放列表中还没有视频",
+      "unavailable": "此播放列表不可用",
+      "unavailableDetail": "它可能是私享的，或已被删除。"
     },
-    "seeAll": "查看全部",
-    "empty": "这里还没有可观看的内容",
-    "share": {
-      "post": "发布到 Mention",
-      "image": "分享图片"
-    },
-    "intro": {
-      "all": "免费观看为 Mention 授权的电影、纪录片和剧集，以及大家发布的视频和短片，全部由 Mention 自己的服务器播放。",
-      "films": "Mention 上的免费电影：为目录授权的长片和短片，由 Mention 自己的服务器播放。",
-      "documentaries": "Mention 上的免费纪录片，为目录授权，由 Mention 自己的服务器播放。",
-      "series": "Mention 上的剧集，逐集观看，为目录授权，由 Mention 自己的服务器播放。",
-      "videos": "Mention 上最新发布的视频：观看、关注你喜欢的频道并加入讨论。",
-      "clips": "Mention 上发布的竖屏短片，一个接一个：滑动看下一个。"
-    },
-    "emptySeries": "目录中还没有剧集"
+    "copyLinkAt": "复制 {{time}} 处的链接"
   },
-  "colorPreset": {
-    "teal": "蓝绿色",
-    "blue": "蓝色",
-    "green": "绿色",
-    "yellow": "黄色",
-    "red": "红色",
-    "purple": "紫色",
-    "pink": "粉色",
-    "sky": "天蓝色",
-    "orange": "橙色",
-    "mint": "薄荷绿",
-    "oxy": "Oxy",
-    "faircoin": "FairCoin",
-    "pumpkin": "南瓜色",
-    "gray": "石板灰",
-    "brown": "棕色",
-    "peach": "桃色",
-    "rose": "玫瑰色",
-    "mono": "单色",
-    "grove": "林荫绿 + 金盏花",
-    "ember": "赤陶色 + 藏红花",
-    "merlot": "牛血红 + 珊瑚色",
-    "cobalt": "钴蓝 + 信号黄",
-    "jade": "翡翠 + 橘色",
-    "pine": "松绿 + 玫瑰色",
-    "olive": "橄榄色 + 丁香紫",
-    "lagoon": "蓝绿色 + 珊瑚色",
-    "navy": "藏青色 + 杏色",
-    "azure": "天蓝色 + 朱红",
-    "violet": "紫罗兰 + 青柠色",
-    "lavender": "薰衣草紫 + 黄铜色",
-    "plum": "梅紫 + 水蓝",
-    "cherry": "樱桃红 + 粉蓝",
-    "chocolate": "巧克力色 + 青色",
-    "graphite": "石墨灰 + 酸性绿",
-    "forest-fire": "森林绿 + 绯红 + 金盏花",
-    "malachite-rush": "孔雀石绿 + 铜色 + 钴蓝",
-    "moss-voltage": "苔藓绿 + 石油蓝 + 电光紫",
-    "viridian-orbit": "铬绿 + 紫色 + 安全橙",
-    "acid-canopy": "酸性树冠 + 钴蓝 + 品红",
-    "pacific-flare": "太平洋蓝 + 赭石 + 蓝紫色",
-    "reef-pulse": "珊瑚礁 + 焦橙 + 覆盆子红",
-    "electric-tide": "电光蓝 + 紫罗兰 + 酸性青柠",
-    "arctic-signal": "极地青 + 藏青色 + 紫红",
-    "ultramarine-gold": "群青 + 铁锈红 + 金色",
-    "midnight-citrus": "午夜靛蓝 + 蓝绿色 + 柑橘色",
-    "persimmon-wave": "柿子橙 + 海军蓝 + 阳光黄",
-    "solar-flux": "太阳橙 + 品红 + 深青",
-    "paprika-current": "红椒色 + 橄榄色 + 绿松石",
-    "crimson-spark": "绯红 + 蓝绿色 + 电光青柠",
-    "flamenco-sun": "弗拉门戈红 + 祖母绿 + 阳光",
-    "saffron-depth": "藏红花 + 茄紫 + 宝蓝",
-    "clay-current": "陶土色 + 金色 + 紫红",
-    "bronze-neon": "青铜色 + 祖母绿 + 霓虹莓",
-    "copper-field": "铜色 + 祖母绿 + 宝蓝",
-    "umber-signal": "赭褐 + 海洋青 + 信号金",
-    "amethyst-current": "紫水晶 + 赭石 + 祖母绿",
-    "ruby-current": "红宝石 + 紫罗兰 + 绿松石",
-    "orchid-flare": "兰花紫 + 焦橙 + 青色",
-    "garnet-acid": "石榴红 + 靛蓝 + 酸性青柠",
-    "indigo-ember": "靛蓝 + 余烬红 + 绿松石",
-    "raspberry-gold": "覆盆子红 + 古金色 + 钴蓝",
-    "ink-orange": "墨色 + 紫色 + 安全橙",
-    "charcoal-lime": "炭灰 + 钴蓝 + 电光青柠",
-    "pewter-current": "锡灰 + 紫色 + 绿松石",
-    "gemies": "Gemies"
-  },
-  "homeWidgets": {
-    "trendsList": {
-      "label": "趋势列表",
-      "description": "Mention 上当前热门的话题和标签，按排名显示。"
-    },
-    "trendsChips": {
-      "label": "热门标签",
-      "description": "以可点按标签的形式显示热门话题和标签。"
-    },
-    "trendsCard": {
-      "label": "头号趋势",
-      "description": "Mention 上增长最快的话题及其近期热度。"
-    },
-    "posts": {
-      "label": "热门帖子",
-      "description": "每次显示一条来自 Mention “探索”动态的热门帖子。",
-      "eyebrow": "趋势",
-      "empty": "还没有帖子"
-    },
-    "following": {
-      "label": "关注中",
-      "description": "每次显示一条你关注的账号发布的帖子。需要登录。",
-      "eyebrow": "关注中",
-      "empty": "这里还没有内容"
-    },
-    "trends": {
-      "title": "趋势",
-      "seeAll": "查看全部趋势",
-      "eyebrow": "趋势",
-      "itemHashtag": "趋势 · {count} 条帖子",
-      "itemTopic": "热门话题",
-      "itemGeneric": "趋势",
-      "empty": "还没有趋势"
-    },
-    "feed": {
-      "signedOut": "登录后查看你关注的账号",
-      "noText": "没有文字的帖子",
-      "cardDescription": "{text}。由 {author} 发布。"
-    },
-    "openApp": "打开 Mention"
-  },
-  "shortcuts": {
-    "nextPost": "下一条帖子",
-    "previousPost": "上一条帖子",
-    "goHome": "前往首页",
-    "goActivity": "前往动态",
-    "goExplore": "前往探索",
-    "goSaved": "前往收藏",
-    "goProfile": "前往个人资料",
-    "showHelp": "显示键盘快捷键",
-    "closeModal": "关闭对话框",
-    "title": "键盘快捷键",
-    "label": "键盘快捷键"
-  },
-  "termsNotice": {
-    "message": "我们正在更新条款和隐私政策。变更将于 {{date}} 生效。",
-    "terms": "条款",
-    "privacy": "隐私政策",
-    "dismiss": "关闭"
-  },
-  "clips": {
-    "camera": {
-      "discardPartTitle": "要丢弃最后一个片段吗？",
-      "discardPartMessage": "你最后录制的部分将被删除。",
-      "joinFailed": "无法生成你的片段，请重试。",
-      "length": "时长",
-      "speed": "速度",
-      "timer": "定时器",
-      "undo": "丢弃最后一个片段",
-      "next": "下一步",
-      "gallery": "从相册添加视频",
-      "audio": "音频"
-    },
-    "review": {
-      "part": "片段",
-      "title": "编辑片段",
-      "making": "正在生成你的片段…",
-      "start": "开始于",
-      "end": "结束于",
-      "earlier": "向前移",
-      "later": "向后移",
-      "delete": "删除"
+  "trust": {
+    "explainer": {
+      "title": "信任徽章",
+      "thisAccount": "此账号已赢得 {{score}}% 的信任。",
+      "meaning": "徽章显示账号所赢得的 Oxy Ethos：来自受信任者的背书、经过验证的真实身份，以及协助审核。",
+      "scale": "徽章显示通过 Oxy Ethos 赢得的 1% 到 100% 的百分比。百分比越高，徽章越蓝。",
+      "notForSale": "任何人都无法购买或被赠予此徽章。它不出售，工作人员也无法授予。它只反映已赢得的 Ethos。",
+      "noBadge": "没有徽章表示尚无 Ethos，并不代表信誉不佳。",
+      "yourScore": "要查看自己的分数，请看个人资料中名字旁的徽章，或在“关于”中打开“信任”。随着你赢得 Oxy Ethos，分数会上升。",
+      "earnTitle": "哪些行为可赢得 Ethos",
+      "done": "知道了"
     }
-  },
-  "chat": {
-    "title": "聊天",
-    "signIn": "登录以使用聊天",
-    "signInDesc": "你在 Mention 和 Allo 上与他人的聊天，经过端到端加密。"
-  },
-  "faircoin": {
-    "marketCap": "市值 {{amount}}",
-    "marketCapLabel": "市值",
-    "supply": "流通供应量",
-    "liquidity": "流动性",
-    "volume24h": "24 小时交易量",
-    "source": "数据来自 FairCoin 浏览器",
-    "getFair": "获取 FAIR",
-    "chartLabel": "FairCoin 价格走势图",
-    "range": {
-      "day": "1天",
-      "week": "1周",
-      "month": "1月",
-      "year": "1年",
-      "all": "全部"
-    }
-  },
-  "chartCards": {
-    "changePeriod": "更改时间段"
-  },
-  "tv": {
-    "signIn": {
-      "title": "登录 Mention"
-    },
-    "signOut": {
-      "title": "要在这台电视上退出 Mention 吗？"
-    },
-    "author": "频道",
-    "channelLatest": "最新",
-    "channelPopular": "热门",
-    "channelVideos": "视频",
-    "feedEmpty": "这里还没有内容",
-    "following": "关注",
-    "saved": "已保存",
-    "fromFollowing": "来自你关注的人",
-    "storyChannel": "{name} 的频道",
-    "folders": "文件夹",
-    "private": "私密",
-    "savedVideos": "视频和短片",
-    "settings": {
-      "account": "账号",
-      "playback": "播放",
-      "signOutBody": "你的账号保持不变；你可以随时重新登录。",
-      "screensaver": "屏保",
-      "screensaverBody": "遥控器几分钟无人使用后，Mention 会展示你关注的人和整个 Mention 的照片。"
-    },
-    "exploreMore": "探索更多",
-    "openChannel": "打开频道",
-    "share": {
-      "scan": "用手机扫描以打开此视频"
-    },
-    "watchClips": "观看短片",
-    "goToChannel": "前往频道",
-    "followers_one": "{{count}} 位关注者",
-    "followers_other": "{{count}} 位关注者"
-  },
-  "tvKeyboard": {
-    "clear": "清除",
-    "letters": "字母",
-    "digits": "数字和符号",
-    "accents": "带重音的字母",
-    "space": "空格"
   },
   "getTheApp": {
     "scan": "扫码获取应用",
     "title": "获取应用"
   },
-  "time": {
-    "ago": {
-      "now": "刚刚",
-      "seconds": "{{count}}秒",
-      "minutes": "{{count}}分钟",
-      "hours": "{{count}}小时",
-      "days": "{{count}}天",
-      "months_one": "{{count}}个月",
-      "months_other": "{{count}}个月"
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "你目前无法发帖",
+        "links": "链接暂时被锁定",
+        "dmStrangers": "新对话暂时被锁定",
+        "createCommunity": "创建社区暂时被锁定"
+      },
+      "reason": {
+        "posting": "你的 Oxy Ethos 低于零，因此发帖暂时关闭。",
+        "links": "在帖子中添加链接需要 Oxy Ethos 至少达到 {minimum}，而你的分数低于该值。不含链接的帖子仍可发布。",
+        "linksNoMinimum": "在帖子中添加链接需要 Oxy Ethos 达到最低分数，而你的分数低于该值。不含链接的帖子仍可发布。",
+        "dmStrangers": "与不认识的人开始对话需要 Oxy Ethos 至少达到 {minimum}，而你的分数低于该值，因此对方没有收到你的消息通知。关注你的人和你关注的人不受影响。",
+        "dmStrangersNoMinimum": "与不认识的人开始对话需要 Oxy Ethos 达到最低分数，而你的分数低于该值，因此对方没有收到你的消息通知。关注你的人和你关注的人不受影响。",
+        "createCommunity": "创建社区需要 Oxy Ethos 至少达到 {minimum}，而你的分数低于该值。",
+        "createCommunityNoMinimum": "创建社区需要 Oxy Ethos 达到最低分数，而你的分数低于该值。"
+      },
+      "pending": "最低分数将于 {date} 提高到 {minimum}。",
+      "appealHint": "如果你认为这是误判，可以申诉。",
+      "appeal": "申诉"
     }
   }
 }

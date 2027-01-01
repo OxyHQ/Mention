@@ -164,6 +164,16 @@ export type FilmLogoInk = (typeof FILM_LOGO_INKS)[number];
 export const FILM_LOGO_SOURCES = ['official', 'adapted'] as const;
 export type FilmLogoSource = (typeof FILM_LOGO_SOURCES)[number];
 
+/**
+ * The credit a title logo carries when its license asks for one apart from the film's own credit line
+ * (which stays as the licensor approved it): who made it and the license it is under, linked.
+ */
+export interface FilmLogoCredit {
+  /** `La Educación Prohibida, German Doin`: the licensor's name for it, without the license. */
+  credit: string;
+  license: { name: string; url: string };
+}
+
 /** A film's title logo in one language: the original's, or the title it is released under there (`Atajos`). */
 export interface FilmTitleLogo {
   /** ISO 639-1 (`ca`, `es`). */
@@ -174,6 +184,8 @@ export interface FilmTitleLogo {
   alt: string;
   source: FilmLogoSource;
   image: FilmImage;
+  /** Its own credit, when its license asks for one beside the film's. */
+  credit?: FilmLogoCredit;
 }
 
 /** One image of a film's backdrop pool, by its key: what a card rotates through (`filmArtwork` in the app) and its stats count. */
@@ -363,6 +375,11 @@ export interface CatalogFilmDetail extends CatalogFilm {
   license: { name: string; url: string };
   /** The credit shown beside the player, as the licensor asks for it. */
   attribution: string;
+  /**
+   * The credit of the title logo the film shows, when it carries one of its own: shown under the credit
+   * line wherever the film's page is, beside the film's own credit and never instead of it.
+   */
+  titleLogoCredit?: FilmLogoCredit;
   /** Where the original file is published. */
   sourceUrl: string;
   /** Who holds its rights (the credit line under its title: `Kuman Pictures · CC BY 3.0`). */

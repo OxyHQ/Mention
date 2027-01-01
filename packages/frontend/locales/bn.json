@@ -1,210 +1,177 @@
 {
-  "emptyStates": {
-    "tryAgain": "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
-    "feedProfiles": {
-      "title": "এই ফিডে কোনো প্রোফাইল নেই",
-      "body": "ফিডের নির্মাতা প্রোফাইল যোগ করলে এখানে দেখা যাবে।"
-    },
-    "feedTopics": {
-      "title": "এই ফিডে কোনো বিষয় নেই",
-      "body": "ফিডের নির্মাতা যে বিষয়গুলো যোগ করবেন, সেগুলো এখানে দেখা যাবে।"
-    },
-    "feedReviews": {
-      "title": "এখনও কোনো পর্যালোচনা নেই",
-      "body": "এই ফিডটি ব্যবহার করেছেন? কী কাজে লেগেছে, জানান।",
-      "failed": "পর্যালোচনাগুলো লোড করা যায়নি",
-      "write": "একটি পর্যালোচনা লিখুন"
-    },
-    "trending": {
-      "title": "এই সময়সীমায় কোনো আলোচিত বিষয় নেই",
-      "body": "অন্য সময়সীমা বেছে নিন বা পরে আবার দেখুন।",
-      "failed": "আলোচিত বিষয়গুলো লোড করা যায়নি"
-    },
-    "gifSearch": "অন্য কোনো শব্দ, প্রতিক্রিয়া বা বাক্যাংশ দিয়ে চেষ্টা করুন।",
-    "podcastSearch": "অনুষ্ঠানের নাম, উপস্থাপকের নাম বা ছোট কোনো শব্দ দিয়ে চেষ্টা করুন।",
-    "notesToRate": "কমিউনিটির পর্যালোচনার জন্য আরও নোট এলে আবার দেখুন।",
-    "notesRated": "আপনি যে নোটগুলো মূল্যায়ন করবেন, সেগুলো এখানে দেখা যাবে।",
-    "notesWritten": "পোস্ট থেকে জমা দেওয়া আপনার নোটগুলো এখানে দেখা যাবে।",
-    "accountsSearch": "অন্য নাম বা সঠিক ইউজারনেম দিয়ে চেষ্টা করুন।",
-    "noBlocked": "ব্লক করা অ্যাকাউন্টগুলো এখানে দেখা যাবে। এই তালিকা থেকেই আনব্লক করতে পারবেন।",
-    "noMuted": "মিউট করা অ্যাকাউন্টগুলো এখানে দেখা যাবে। এই তালিকা থেকেই আনমিউট করতে পারবেন।",
-    "shopSearch": "ছোট করে খুঁজুন বা দোকানের সব কিছু দেখতে ফিল্টার সরান।",
-    "shopProducts": "দোকান পণ্য যোগ করলে সেগুলো এখানে দেখা যাবে।",
-    "shopCollections": "দোকান সংগ্রহ প্রকাশ করলে সেগুলো এখানে দেখা যাবে।",
-    "shopShelf": "বিক্রেতা পণ্য যোগ করলে এই সংগ্রহে দেখা যাবে।",
-    "noReports": "পর্যালোচনার জন্য নতুন কনটেন্ট রিপোর্ট এখানে দেখা যাবে।"
-  },
   "plus": {
     "checkout": {
-      "soundOn": "প্রিভিউয়ের শব্দ চালু",
-      "soundOff": "প্রিভিউয়ের শব্দ বন্ধ",
-      "payMerchant": "{{merchant}}-কে পেমেন্ট করুন",
-      "quantity": "পরিমাণ {{count}}",
-      "tax": "কর",
-      "included": "অন্তর্ভুক্ত",
-      "recurring": "পুনরাবৃত্ত পেমেন্ট",
-      "starts": "প্রথম পেমেন্ট",
-      "month": "মাস",
-      "year": "বছর",
-      "payAmount": "{{amount}} পেমেন্ট করুন",
-      "continue": "চালিয়ে যান",
-      "previewNotice": "লোকাল প্রিভিউ · কোনো প্রকৃত পেমেন্ট বা অ্যাক্সেস পরিবর্তন হবে না",
-      "addContact": "ইমেইল ঠিকানা যোগ করুন",
-      "addShipping": "শিপিং ঠিকানা যোগ করুন",
-      "chooseDelivery": "ডেলিভারি বেছে নিন",
-      "addPayment": "পেমেন্ট পদ্ধতি যোগ করুন",
+      "soundOn": "Preview sounds on",
+      "soundOff": "Preview sounds off",
+      "payMerchant": "Pay {{merchant}}",
+      "dueToday": "Total due today",
+      "quantity": "Qty {{count}}",
+      "tax": "Tax",
+      "included": "Included",
+      "recurring": "Recurring payment",
+      "starts": "First payment",
+      "month": "month",
+      "year": "year",
+      "payAmount": "Pay {{amount}}",
+      "continue": "Continue",
+      "previewNotice": "Local preview · No real payment or access change",
+      "addContact": "Add email address",
+      "addShipping": "Add shipping address",
+      "chooseDelivery": "Choose delivery",
+      "addPayment": "Add payment method",
       "section": {
-        "contact": "যোগাযোগ",
-        "shipping": "পাঠানোর ঠিকানা",
-        "delivery": "ডেলিভারি",
-        "payment": "পেমেন্ট"
+        "contact": "Contact",
+        "shipping": "Ship to",
+        "delivery": "Delivery",
+        "payment": "Payment"
       },
       "step": {
-        "contact": "যোগাযোগ",
-        "shipping": "শিপিং ঠিকানা",
-        "delivery": "ডেলিভারি",
-        "payment": "পেমেন্ট পদ্ধতি",
-        "card": "কার্ড যোগ করুন",
+        "contact": "Contact",
+        "shipping": "Shipping address",
+        "delivery": "Delivery",
+        "payment": "Payment method",
+        "card": "Add a card",
         "processing": "Peable",
         "success": "Peable",
         "failure": "Peable"
       },
-      "contactHint": "রসিদ ও পেমেন্টের আপডেটের জন্য ইমেইল ঠিকানা দিন।",
-      "email": "ইমেইল ঠিকানা",
-      "save": "সংরক্ষণ করে ফিরে যান",
-      "shippingHint": "এই লোকাল চেকআউট দেখার জন্য একটি নমুনা ঠিকানা ব্যবহার করুন।",
+      "contactHint": "Enter the email for your receipt and payment updates.",
+      "email": "Email address",
+      "save": "Save and return",
+      "shippingHint": "Use a sample address to explore this local checkout.",
       "field": {
-        "name": "পুরো নাম",
-        "address": "রাস্তার ঠিকানা",
-        "city": "শহর",
-        "postalCode": "পোস্টাল কোড",
-        "country": "দেশ"
+        "name": "Full name",
+        "address": "Street address",
+        "city": "City",
+        "postalCode": "Postal code",
+        "country": "Country"
       },
-      "deliveryHint": "এই নমুনা অর্ডারের ডেলিভারির বিকল্প।",
+      "deliveryHint": "Delivery options for this sample order.",
       "delivery": {
-        "standard": "সাধারণ ডেলিভারি",
-        "express": "এক্সপ্রেস ডেলিভারি",
-        "standardHint": "3–5 কার্যদিবস · বিনামূল্যে",
-        "expressHint": "1–2 কার্যদিবস · বিনামূল্যে"
+        "standard": "Standard delivery",
+        "express": "Express delivery",
+        "standardHint": "3–5 business days · Free",
+        "expressHint": "1–2 business days · Free"
       },
-      "paymentHint": "সংরক্ষিত কার্ড বেছে নিন বা আরেকটি কার্ড যোগ করুন।",
-      "savedCard": "সংরক্ষিত কার্ড",
-      "addCard": "আরেকটি কার্ড যোগ করুন",
+      "paymentHint": "Choose a saved card or add another card.",
+      "savedCard": "Saved card",
+      "addCard": "Add another card",
       "acceptedCards": "Visa · Mastercard",
-      "secureFields": "কার্ডের বিবরণ",
-      "cardPlaceholder": "এই পেমেন্টের জন্য একটি কার্ড বেছে নিন।",
-      "cardNumber": "কার্ড নম্বর",
-      "testCardOnly": "ডেবিট বা ক্রেডিট কার্ড",
-      "saveCard": "পরের বারের জন্য কার্ড সংরক্ষণ করুন",
-      "saveCardHint": "ঐচ্ছিক",
-      "useCard": "এই কার্ড ব্যবহার করুন",
+      "secureFields": "Card details",
+      "cardPlaceholder": "Choose a card for this payment.",
+      "cardNumber": "Card number",
+      "testCardOnly": "Debit or credit card",
+      "saveCard": "Save card for next time",
+      "saveCardHint": "Optional",
+      "useCard": "Use this card",
       "result": {
-        "processing": "আপনার পেমেন্ট নিশ্চিত করা হচ্ছে",
-        "processingHint": "সাধারণত এতে অল্প সময় লাগে।",
-        "success": "পেমেন্ট সম্পন্ন",
-        "successHint": "আপনার পেমেন্ট নিশ্চিত হয়েছে।",
-        "failure": "পেমেন্ট সম্পন্ন হয়নি",
-        "failureHint": "অন্য পেমেন্ট পদ্ধতি বেছে নিন বা আবার চেষ্টা করুন।"
+        "processing": "Confirming your payment",
+        "processingHint": "This usually takes a moment.",
+        "success": "Payment complete",
+        "successHint": "Your payment is confirmed.",
+        "failure": "Payment not completed",
+        "failureHint": "Choose another payment method or try again."
       },
-      "done": "সম্পন্ন",
-      "tryAgain": "পেমেন্ট পর্যালোচনা করুন",
+      "done": "Done",
+      "tryAgain": "Review payment",
       "demoMerchant": "Mention",
-      "demoItem": "Mention স্টিকার প্যাক",
-      "demoItemDetail": "ম্যাট · 12টি স্টিকার",
+      "demoItem": "Mention sticker pack",
+      "demoItemDetail": "Matte · 12 stickers",
       "demoTrialMerchant": "Studio",
       "demoTrialItem": "Studio Plus",
-      "trialDetail": "7 দিনের বিনামূল্যে ট্রায়াল",
+      "trialDetail": "7-day free trial",
       "scenario": {
-        "subscription": "সাবস্ক্রিপশন",
-        "physical": "বাস্তব পণ্যের অর্ডার",
-        "trial": "ট্রায়াল ডেমো"
+        "subscription": "Subscription",
+        "physical": "Physical order",
+        "trial": "Trial demo"
       },
-      "confirmSubscription": "সাবস্ক্রিপশন নিশ্চিত করুন",
-      "demoRenewal": "ট্রায়ালের পর আপনার সাবস্ক্রিপশন প্রতি মাসে নবায়ন হবে।",
-      "demoCancellation": "প্রথম পেমেন্ট এড়াতে ট্রায়াল শেষ হওয়ার আগে বাতিল করুন।",
-      "subtotal": "উপমোট",
+      "confirmSubscription": "Confirm subscription",
+      "demoRenewal": "Your subscription renews monthly after the trial.",
+      "demoCancellation": "Cancel before the trial ends to avoid the first payment.",
+      "subtotal": "Subtotal",
       "customerMode": {
-        "automatic": "বর্তমান সেশন",
-        "guest": "অতিথি",
-        "account-preview": "অ্যাকাউন্টের প্রিভিউ"
+        "automatic": "Current session",
+        "guest": "Guest",
+        "account-preview": "Account preview"
       },
       "customer": {
-        "guest": "অতিথি হিসেবে চালিয়ে যান। রসিদ ও পেমেন্টের আপডেটের জন্য আপনার ইমেইল দরকার।",
-        "account": "আপনি আপনার অ্যাকাউন্ট দিয়ে পেমেন্ট করছেন।",
-        "demo": "অ্যাকাউন্টের প্রিভিউ · উদাহরণ হিসেবে সংযুক্ত কার্ড; কোনো প্রকৃত অ্যাকাউন্ট বা কার্ড সংযুক্ত নেই।",
-        "demoName": "ডেমো অ্যাকাউন্ট",
-        "accountLabel": "Oxy অ্যাকাউন্ট"
+        "guest": "Continue as a guest. Your email is for the receipt and payment updates.",
+        "account": "You are paying with your account.",
+        "demo": "Account preview · Example linked cards, no real account or cards connected.",
+        "demoName": "Demo account",
+        "accountLabel": "Oxy account"
       },
       "rail": {
-        "bank": "ব্যাংক অ্যাকাউন্ট",
-        "other": "অন্য পেমেন্ট পদ্ধতি",
-        "faircoin": "Peable ব্যালান্স বা অন্য ওয়ালেট",
-        "demoBank": "চেকিং অ্যাকাউন্ট ···· 6789",
-        "providerPreview": "আপনার ব্যাংক অ্যাকাউন্ট থেকে নিরাপদে পেমেন্ট করুন।",
-        "useExample": "উদাহরণ পদ্ধতি ব্যবহার করুন",
-        "demoQuote": "প্রতিটি পেমেন্টে আপনার অনুমোদন লাগবে।",
-        "demoBalance": "উদাহরণ ব্যালান্স: 25 FAIR · কোনো প্রকৃত ওয়ালেট সংযুক্ত নেই",
+        "bank": "Bank account",
+        "other": "Other payment method",
+        "faircoin": "Peable balance or another wallet",
+        "demoBank": "Checking account ···· 6789",
+        "providerPreview": "Pay securely from your bank account.",
+        "useExample": "Use example method",
+        "demoQuote": "Each payment requires your approval.",
+        "demoBalance": "Example balance: 25 FAIR · No real wallet connected",
         "nonpayable": "•••• •••• 9A41",
-        "wallet": "Peable ব্যালান্স",
+        "wallet": "Peable balance",
         "external": "FAIRWallet",
         "topupPreview": "•••• •••• 7C2D",
-        "simulateArrival": "আসা অর্থের অনুকরণ করুন · শুধু লোকাল",
-        "arrivalSimulated": "উদাহরণ ব্যালান্স হালনাগাদ হয়েছে",
-        "balanceUnavailable": "ব্যালান্স অনুপলব্ধ",
-        "payFaircoin": "FairCoin দিয়ে পেমেন্ট করুন",
-        "addFunds": "অর্থ যোগ করুন"
+        "simulateArrival": "Simulate incoming funds · Local only",
+        "arrivalSimulated": "Example balance updated",
+        "balanceUnavailable": "Balance unavailable",
+        "payFaircoin": "Pay with FairCoin",
+        "addFunds": "Add funds"
       },
       "installments": {
-        "title": "কিস্তিতে পেমেন্ট করুন",
-        "today": "আজ",
-        "two": "2 সপ্তাহ পরে",
-        "four": "4 সপ্তাহ পরে",
-        "six": "6 সপ্তাহ পরে",
-        "preview": "চালিয়ে যাওয়ার আগে পেমেন্টের সময়সূচি ও শর্ত দেখে নিন।",
-        "summary": "4 × $7.00 · মোট $28.00 · ফি $0.00"
+        "title": "Pay in installments",
+        "today": "Today",
+        "two": "In 2 weeks",
+        "four": "In 4 weeks",
+        "six": "In 6 weeks",
+        "preview": "Review the payment schedule and terms before continuing.",
+        "summary": "4 × $7.00 · Total $28.00 · Fees $0.00"
       },
-      "localPreview": "লোকাল প্রিভিউ",
-      "incomingOn": "আসা অর্থ: চালু",
-      "incomingOff": "আসা অর্থ: বন্ধ",
+      "localPreview": "Local preview",
+      "incomingOn": "Incoming funds: on",
+      "incomingOff": "Incoming funds: off",
       "installmentPlan": {
-        "noInterest": "কোনো সুদ বা ফি নেই"
+        "noInterest": "No interest or fees"
       },
       "card": {
-        "expiry": "মেয়াদ শেষের তারিখ",
-        "securityCode": "নিরাপত্তা কোড",
-        "country": "বিলিংয়ের দেশ",
-        "postcode": "পোস্টাল কোড",
-        "countryUS": "যুক্তরাষ্ট্র",
-        "countryCA": "কানাডা",
-        "countryES": "স্পেন",
-        "generic": "কার্ড",
+        "expiry": "Expiry date",
+        "securityCode": "Security code",
+        "country": "Billing country",
+        "postcode": "Postal code",
+        "countryUS": "United States",
+        "countryCA": "Canada",
+        "countryES": "Spain",
+        "generic": "Card",
+        "hint": "আপনি Peable-এর সুরক্ষিত পেমেন্ট পেজে কার্ডের তথ্য দেবেন।",
         "open": "কার্ডে পেমেন্টে এগিয়ে যান"
       },
-      "taxPending": "চেকআউটের সময় হিসাব করা হবে",
+      "taxPending": "Calculated at checkout",
       "transfer": {
-        "detected": "ট্রান্সফার শনাক্ত হয়েছে",
-        "confirming": "পেমেন্ট নিশ্চিত করা হচ্ছে"
+        "detected": "Transfer detected",
+        "confirming": "Confirming payment"
       },
       "providerTest": {
-        "badge": "Peable · টেস্ট মোড",
+        "badge": "Peable · test mode",
         "title": "Peable",
-        "oneTime": "একবারের টেস্ট পেমেন্ট",
-        "noAccess": "কোনো সাবস্ক্রিপশন সক্রিয় করে না",
-        "loading": "নিরাপদ পেমেন্ট প্রস্তুত করা হচ্ছে…",
-        "invalid": "এই পেমেন্ট অনুপলব্ধ।",
-        "connection": "পেমেন্টের বিবরণ লোড করা যায়নি। আবার চেষ্টা করুন।",
-        "declined": "পেমেন্ট প্রত্যাখ্যাত হয়েছে। অন্য কার্ড ব্যবহার করে দেখুন।",
-        "confirming": "নিশ্চিত করা হচ্ছে…",
-        "pay": "{{amount}} পেমেন্ট করুন · টেস্ট",
-        "paymentDetails": "পেমেন্টের বিবরণ",
-        "mode": "টেস্ট মোড",
-        "visualPreview": "UI প্রিভিউ",
-        "entryDescription": "Peable দিয়ে একবারের $5.99 USD টেস্ট পেমেন্ট। এটি Mention Plus বা কোনো সাবস্ক্রিপশন সক্রিয় করে না।",
-        "bootstrapFailed": "পেমেন্ট শুরু করা যায়নি। আবার চেষ্টা করুন।",
-        "bankUnavailable": "এই সাবস্ক্রিপশনের জন্য ব্যাংক পেমেন্ট এখনও পাওয়া যায় না।",
-        "installmentsUnavailable": "এই সাবস্ক্রিপশনে কিস্তিতে পেমেন্টের সুবিধা নেই।",
-        "faircoinUnavailable": "এই পেমেন্টের জন্য মার্চেন্ট এখনও FairCoin চালু করেননি।",
-        "methodUnavailable": "এই পেমেন্টের জন্য পাওয়া যায় না।"
+        "oneTime": "One-time test payment",
+        "noAccess": "Does not activate a subscription",
+        "loading": "Preparing secure payment…",
+        "invalid": "This payment is unavailable.",
+        "connection": "Could not load payment details. Try again.",
+        "declined": "Payment declined. Try another card.",
+        "confirming": "Confirming…",
+        "pay": "Pay {{amount}} · test",
+        "paymentDetails": "Payment details",
+        "mode": "Test mode",
+        "visualPreview": "UI preview",
+        "entryDescription": "One-time $5.99 USD test payment with Peable. This does not activate Mention Plus or a subscription.",
+        "bootstrapFailed": "Could not start payment. Try again.",
+        "bankUnavailable": "Bank payments are not available for this subscription yet.",
+        "installmentsUnavailable": "This subscription does not offer installment payments.",
+        "faircoinUnavailable": "The merchant has not enabled FairCoin for this payment yet.",
+        "methodUnavailable": "Not available for this payment."
       },
       "choosePayment": "কীভাবে পেমেন্ট করবেন বেছে নিন।",
       "faircoin": {
@@ -236,86 +203,109 @@
     },
     "payment": {
       "displayEstimate": "{{estimate}} · USD-তে চার্জ করা হবে।",
-      "description": "Mention Plus-এর সাবস্ক্রিপশন নিন। পেমেন্টে যাওয়ার আগে মূল্য দেখে নিন।",
-      "loading": "সাবস্ক্রিপশন লোড হচ্ছে…",
-      "blocked": "পেমেন্ট উইন্ডো আটকে গেছে বা বন্ধ হয়েছে। একই চেকআউট আবার খুলতে চালিয়ে যান।",
-      "oneIncluded": "Mention Plus Oxy One-এর সঙ্গেও অন্তর্ভুক্ত।",
+      "cadenceLabel": "বিলিং সময়কাল",
+      "cadenceMonth": "মাসিক",
+      "cadenceYear": "বার্ষিক · ২০% সাশ্রয়",
+      "title": "Pay with Peable",
+      "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
+      "monthlyPrice": "{{price}} / month, tax included",
+      "loading": "Loading subscription…",
+      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
+      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
+      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
+      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
+      "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
+      "signIn": "Sign in to continue",
+      "continue": "Continue to payment",
+      "checkStatus": "Check payment status",
+      "pricingUnavailable": "Pricing unavailable",
+      "oneIncluded": "Mention Plus is also included with Oxy One.",
+      "included": "You already have Mention Plus.",
+      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
+      "yearlyPrice": "{{price}} / year, tax included",
       "priceSuffix": {
-        "month": "/ মাস",
-        "year": "/ বছর"
+        "month": "/ month",
+        "year": "/ year"
       },
-      "comingSoon": "শীঘ্রই আসছে",
-      "previewLabel": "UI প্রিভিউ · কোনো প্রকৃত চার্জ নেই",
-      "previewPay": "পেমেন্টের অনুকরণ করুন",
+      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "comingSoon": "Coming soon",
+      "previewLabel": "UI preview · no real charges",
+      "previewPay": "Simulate payment",
       "preview": {
-        "review": "পর্যালোচনা",
-        "loading": "ধীর নিশ্চিতকরণ",
-        "success": "সফল",
-        "failure": "ব্যর্থ"
+        "review": "Review",
+        "loading": "Slow confirmation",
+        "success": "Success",
+        "failure": "Failure"
       },
       "previewState": {
-        "pending": "প্রিভিউ: পেমেন্ট প্রক্রিয়া চলছে…",
-        "fulfilled": "প্রিভিউ: পেমেন্ট সম্পন্ন। কোনো চার্জ বা অ্যাক্সেস পরিবর্তন করা হয়নি।",
-        "failed": "প্রিভিউ: পেমেন্ট ব্যর্থ হয়েছে। অন্য একটি প্রিভিউ অবস্থা চেষ্টা করুন।"
+        "pending": "Preview: processing payment…",
+        "fulfilled": "Preview: payment complete. No charge or access change was made.",
+        "failed": "Preview: payment failed. Try another preview state."
       },
+      "cadenceYearShort": "Annual",
+      "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "পেমেন্ট খুলুন"
     },
+    "planFree": "বিনামূল্যে",
+    "selectorLabel": "একটি প্ল্যান বেছে নিন",
+    "freeSubtitle": "কথোপকথনে যোগ দিতে যা যা দরকার।",
     "freeBenefitSocial": "পুরো ফেডিভার্সে পোস্ট করুন, ফলো করুন ও কথা বলুন",
-    "plusSubtitle": "Plus আলাদাভাবে সাবস্ক্রাইব করুন, অথবা Oxy One-এর মাধ্যমে পান।",
+    "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
+    "exploreOxyOne": "Oxy One দেখুন",
+    "subscribe": "Subscribe",
     "merchantInstallments": {
-      "open": "মার্চেন্টের কিস্তি সেটিংস",
-      "title": "কিস্তি সেটিংস",
-      "enabled": "কিস্তিতে পেমেন্ট চালু করুন",
-      "providerBoundary": "আপনার পছন্দ আপনার প্রোভাইডারের দেওয়া পেমেন্ট প্ল্যানগুলোকে সীমিত করে। প্রোভাইডারের প্রাপ্যতা ও গ্রাহকের অনুমোদন তখনও প্রযোজ্য।",
-      "families": "পেমেন্ট প্ল্যান",
-      "pay_in_4": "4 কিস্তিতে পেমেন্ট",
-      "pay_in_3": "3 কিস্তিতে পেমেন্ট",
-      "pay_later": "পরে পেমেন্ট",
-      "financing": "মাসিক অর্থায়ন",
-      "providerUnavailable": "সংযুক্ত প্রোভাইডারের কাছে পাওয়া যায় না",
-      "limits": "অর্ডারের সীমা · USD",
-      "minimum": "সর্বনিম্ন অর্ডারের পরিমাণ (USD)",
-      "maximum": "সর্বোচ্চ অর্ডারের পরিমাণ (USD)",
-      "invalidLimits": "সঠিক পরিমাণ দিন; সর্বোচ্চ পরিমাণ অন্তত সর্বনিম্নের সমান হতে হবে।",
-      "countries": "গ্রাহকের দেশ",
-      "US": "যুক্তরাষ্ট্র",
-      "CA": "কানাডা",
-      "currencies": "মুদ্রা",
-      "purchaseKinds": "যোগ্য অর্ডার",
-      "one_time": "একবারের ক্রয়",
-      "subscription": "সাবস্ক্রিপশন",
-      "capabilityPerPlan": "পুনরাবৃত্ত পেমেন্ট শুধু তখনই পাওয়া যায়, যখন নির্দিষ্ট প্রোভাইডার প্ল্যান তা সমর্থন করে।",
-      "message": "চেকআউটের বার্তা (ঐচ্ছিক)",
-      "terms": "মার্চেন্টের অতিরিক্ত শর্ত (ঐচ্ছিক)",
-      "termsBoundary": "মার্চেন্টের শর্ত প্রোভাইডারের প্রকাশিত তথ্যের স্থলাভিষিক্ত হয় না, অর্থায়নের হার বদলায় না এবং অনুমোদনের নিশ্চয়তা দেয় না।",
-      "save": "কিস্তি সেটিংস সংরক্ষণ করুন",
+      "open": "Merchant installment settings",
+      "title": "Installment settings",
+      "enabled": "Enable installment payments",
+      "providerBoundary": "Your preferences narrow the payment plans offered by your provider. Provider availability and customer approval still apply.",
+      "families": "Payment plans",
+      "pay_in_4": "Pay in 4",
+      "pay_in_3": "Pay in 3",
+      "pay_later": "Pay later",
+      "financing": "Monthly financing",
+      "providerUnavailable": "Not available from the connected provider",
+      "limits": "Order limits · USD",
+      "minimum": "Minimum order amount (USD)",
+      "maximum": "Maximum order amount (USD)",
+      "invalidLimits": "Enter valid amounts, with the maximum at least equal to the minimum.",
+      "countries": "Customer countries",
+      "US": "United States",
+      "CA": "Canada",
+      "currencies": "Currencies",
+      "purchaseKinds": "Eligible orders",
+      "one_time": "One-time purchases",
+      "subscription": "Subscriptions",
+      "capabilityPerPlan": "Recurring payments are available only when supported by the specific provider plan.",
+      "message": "Checkout message (optional)",
+      "terms": "Additional merchant terms (optional)",
+      "termsBoundary": "Merchant terms do not replace provider disclosures, change financing rates or guarantee approval.",
+      "save": "Save installment settings",
       "offer": {
-        "pay_in_4": "4 কিস্তিতে পেমেন্ট দিন",
-        "pay_in_3": "3 কিস্তিতে পেমেন্ট দিন",
-        "pay_later": "পরে পেমেন্টের সুবিধা দিন",
-        "financing": "মাসিক অর্থায়নের সুবিধা দিন"
+        "pay_in_4": "Offer Pay in 4",
+        "pay_in_3": "Offer Pay in 3",
+        "pay_later": "Offer Pay later",
+        "financing": "Offer monthly financing"
       },
       "allow": {
-        "US": "যুক্তরাষ্ট্রের গ্রাহকদের অনুমতি দিন",
-        "CA": "কানাডার গ্রাহকদের অনুমতি দিন",
-        "USD": "USD-তে কিস্তিতে পেমেন্টের অনুমতি দিন",
-        "EUR": "EUR-এ কিস্তিতে পেমেন্টের অনুমতি দিন",
-        "one_time": "একবারের ক্রয়ের অনুমতি দিন",
-        "subscription": "সাবস্ক্রিপশনের অনুমতি দিন"
+        "US": "Allow customers in the United States",
+        "CA": "Allow customers in Canada",
+        "USD": "Allow USD installment payments",
+        "EUR": "Allow EUR installment payments",
+        "one_time": "Allow one-time purchases",
+        "subscription": "Allow subscriptions"
       },
       "decision": {
-        "available": "প্ল্যান পাওয়া যাচ্ছে",
-        "pending": "পর্যালোচনা বাকি",
-        "rejected": "অনুমোদিত হয়নি",
-        "unavailable": "প্রোভাইডার অনুপলব্ধ",
-        "title": "কিস্তির সিদ্ধান্ত"
+        "available": "Plans available",
+        "pending": "Review pending",
+        "rejected": "Not approved",
+        "unavailable": "Provider unavailable",
+        "title": "Installment decision"
       }
     },
-    "viewPlan": "Mention Plus দেখুন",
-    "benefitSchedule": "পোস্টের সময় নির্ধারণ করুন",
-    "benefitEdit": "২৪ ঘণ্টার মধ্যে পোস্ট সম্পাদনা করুন",
-    "benefitVideo": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন",
-    "benefitInsights": "পোস্ট ও দর্শকের বিস্তারিত পরিসংখ্যান"
+    "benefitMono": "Monochrome theme",
+    "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
     "hashtagSuggestions": "হ্যাশট্যাগ পরামর্শ",
@@ -361,7 +351,6 @@
     "draftPreviewEdit": "লেখা চালিয়ে যান",
     "draftPreviewThread": "এই থ্রেডের আরও {{count}}টির মধ্যে প্রথম পোস্ট",
     "schedule": {
-      "requiresPlus": "পোস্টের সময় নির্ধারণ করতে Mention Plus প্রয়োজন।",
       "a11y": "এই পোস্টের সময় নির্ধারণ করুন",
       "now": "এখন",
       "chipA11y": "{{time}}-এর জন্য নির্ধারিত। বদলাতে ট্যাপ করুন।",
@@ -403,19 +392,6 @@
       "a11y": "সব কনটেন্ট মুছুন"
     },
     "languages": {
-      "changeMain": "প্রধান ভাষা বদলান",
-      "addVersion": "একটি সংস্করণ যোগ করুন",
-      "addVersionHint": "আরেকটি সংস্করণ লিখুন। মূল লেখাটি {{language}} ভাষাতেই থাকবে।",
-      "editing": "কোন সংস্করণটি সম্পাদনা করবেন তা বেছে নিন",
-      "alternative": "অতিরিক্ত সংস্করণ",
-      "versionChip": "সংস্করণ · {{language}}",
-      "manage": "{{language}} সংস্করণটি পরিচালনা করুন",
-      "manageHint": "ভাষা বদলান বা এই সংস্করণটি সরিয়ে দিন।",
-      "keepText": "মূল লেখাটি রাখুন",
-      "swapTitle": "{{language}} ভাষাকে প্রধান ভাষা করবেন?",
-      "swapHint": "এই সংস্করণটিই মূল সংস্করণ হবে। {{language}} ভাষায় আপনার লেখা আলাদা সংস্করণ হিসেবে রাখা হবে।",
-      "removeTitle": "{{language}} ভাষার সংস্করণটি সরাবেন?",
-      "removeHint": "শুধু এই সংস্করণের লেখা ও সংযুক্ত ফাইলগুলো মুছে যাবে।",
       "add": "একটি ভাষা যোগ করুন",
       "makeMain": "প্রধান ভাষা করুন",
       "missingText": "পোস্টটি {{language}} ভাষায় লিখুন, অথবা ভাষাটি সরিয়ে দিন।",
@@ -480,7 +456,6 @@
     "draftWithThread_other": "থ্রেড ({{count}}টি পোস্ট)",
     "emptyDraft": "খালি ড্রাফট",
     "replyPlaceholder": "আপনার উত্তর লিখুন",
-    "replyTo": "@{{author}}-কে উত্তর দিন",
     "commentPlaceholder": "একটি মন্তব্য লিখুন...",
     "podcast": {
       "title": "একটি পডকাস্ট যোগ করুন",
@@ -608,10 +583,10 @@
       "editingNotice": "একটি প্রকাশিত পোস্ট সম্পাদনা করছেন। কোনো সময়সীমা নেই, এবং আপনার পরিবর্তন এই পোস্টের সর্বজনীন সংশোধন-ইতিহাসে নথিভুক্ত হবে।"
     },
     "job": {
-      "add": "চাকরি সংযুক্ত করুন",
-      "title": "চাকরি সংযুক্ত করুন",
-      "loadError": "আপনার চাকরিগুলো লোড করা যায়নি",
-      "empty": "{{employer}}-এর এখনো কোনো চাকরির বিজ্ঞপ্তি নেই। আগে আপনার জবস ড্যাশবোর্ড থেকে একটি তৈরি করুন।"
+      "add": "Attach a job",
+      "title": "Attach a job",
+      "loadError": "Could not load your jobs",
+      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
     },
     "errors": {
       "publishFailedDetail": "আপনার পোস্ট প্রকাশ করা যায়নি। {{detail}}",
@@ -632,7 +607,6 @@
       "title": "পোস্ট সম্পাদনা করুন",
       "loading": "পোস্ট লোড হচ্ছে...",
       "loadFailed": "পোস্ট লোড করা যায়নি",
-      "plusEditingNotice": "পোস্ট সম্পাদনা করছেন। পোস্ট তৈরির ২৪ ঘণ্টার মধ্যে পরিবর্তনগুলো সংরক্ষণ করুন।",
       "loadForEditFailed": "সম্পাদনার জন্য পোস্ট লোড করা যায়নি",
       "notFound": "পোস্ট পাওয়া যায়নি"
     },
@@ -648,8 +622,7 @@
       "addMoreOptions": "আরও সর্বোচ্চ ২টি অপশন যোগ করতে পারেন",
       "create": "একটি পোল তৈরি করুন",
       "minOptions": "অন্তত ২টি অপশন লাগবে",
-      "question": "পোলের প্রশ্ন",
-      "option": "বিকল্প {{index}}"
+      "question": "পোলের প্রশ্ন"
     },
     "media": {
       "imageAttached": "ছবি যুক্ত হয়েছে",
@@ -676,10 +649,7 @@
       "nobody": "কেউ নয়",
       "allowQuotes": "উদ্ধৃত পোস্টের অনুমতি দিন",
       "anyoneCanInteract": "যে কেউ যোগাযোগ করতে পারবেন",
-      "limited": "যোগাযোগ সীমিত",
-      "followers": "আপনার অনুসারীরা",
-      "following": "যাদের আপনি অনুসরণ করেন",
-      "mentioned": "যাদের আপনি উল্লেখ করেন"
+      "limited": "যোগাযোগ সীমিত"
     },
     "audience": {
       "title": "এই পোস্ট কে দেখতে পাবে",
@@ -690,68 +660,12 @@
     "compactLimitHint": "সংক্ষিপ্ত উত্তরে সর্বোচ্চ {{max}}টি অক্ষর লেখা যায়। আরও লিখতে পূর্ণ সম্পাদক খুলুন।",
     "characterCountLabel": "অক্ষর",
     "characterCountValue": "{{max}}টির মধ্যে {{count}}টি অক্ষর",
-    "expand": "সম্পূর্ণ সম্পাদক খুলুন",
-    "mentionSuggestions": "মানুষ",
-    "room": {
-      "title": "রুম তৈরি করুন",
-      "type": "রুমের ধরন",
-      "talk": "আলাপ",
-      "talkDesc": "খোলা আলোচনা",
-      "stage": "মঞ্চ",
-      "stageDesc": "প্যানেল আলোচনা",
-      "broadcast": "সম্প্রচার",
-      "broadcastDesc": "একজন থেকে অনেকজন",
-      "titleLabel": "শিরোনাম *",
-      "titlePlaceholder": "আপনার রুম কী নিয়ে?",
-      "topic": "বিষয়",
-      "description": "বিবরণ",
-      "descriptionPlaceholder": "কী আশা করা যায় তা জানান...",
-      "speakers": "কে কথা বলতে পারবে?",
-      "speakersEveryone": "সবাই",
-      "speakersFollowing": "আপনি যাদের অনুসরণ করেন",
-      "speakersInvited": "শুধু আমন্ত্রিত বক্তারা",
-      "record": "স্বয়ংক্রিয় রেকর্ড",
-      "recordHint": "রুম লাইভ হলে অডিও রেকর্ড করুন (সর্বোচ্চ ১ ঘণ্টা, ৬ মাসে মেয়াদ শেষ)",
-      "create": "রুম তৈরি করুন",
-      "creating": "তৈরি হচ্ছে...",
-      "createFailed": "রুম তৈরি করা যায়নি। সংযোগ এবং সাইন ইন করেছেন কিনা দেখে আবার চেষ্টা করুন।"
-    },
-    "sent": "আপনার পোস্ট পাঠানো হয়েছে",
-    "replySent": "আপনার উত্তর পাঠানো হয়েছে",
-    "pending": {
-      "sending": "পোস্ট হচ্ছে…",
-      "failed": "আপনার পোস্ট পাঠানো হয়নি।"
-    }
-  },
-  "ethos": {
-    "notice": {
-      "title": {
-        "posting": "এখন আপনি পোস্ট করতে পারবেন না",
-        "links": "লিংক আপাতত বন্ধ",
-        "dmStrangers": "নতুন কথোপকথন আপাতত বন্ধ",
-        "createCommunity": "কমিউনিটি তৈরি করা আপাতত বন্ধ"
-      },
-      "reason": {
-        "posting": "আপনার Oxy Ethos শূন্যের নিচে, তাই আপাতত পোস্ট করা বন্ধ।",
-        "links": "পোস্টে লিংক যোগ করতে Oxy Ethos-এ কমপক্ষে {minimum} লাগে, আর আপনার স্কোর তার চেয়ে কম। লিংক ছাড়া পোস্ট আগের মতোই করা যায়।",
-        "linksNoMinimum": "পোস্টে লিংক যোগ করতে Oxy Ethos-এ একটি ন্যূনতম স্কোর লাগে, আর আপনার স্কোর তার চেয়ে কম। লিংক ছাড়া পোস্ট আগের মতোই করা যায়।",
-        "dmStrangers": "যাকে আপনি চেনেন না তার সঙ্গে কথোপকথন শুরু করতে Oxy Ethos-এ কমপক্ষে {minimum} লাগে, আর আপনার স্কোর তার চেয়ে কম, তাই তাদের আপনার বার্তার বিজ্ঞপ্তি পাঠানো হয়নি। যারা আপনাকে ফলো করে বা যাদের আপনি ফলো করেন, তাদের ক্ষেত্রে এটি প্রযোজ্য নয়।",
-        "dmStrangersNoMinimum": "যাকে আপনি চেনেন না তার সঙ্গে কথোপকথন শুরু করতে Oxy Ethos-এ একটি ন্যূনতম স্কোর লাগে, আর আপনার স্কোর তার চেয়ে কম, তাই তাদের আপনার বার্তার বিজ্ঞপ্তি পাঠানো হয়নি। যারা আপনাকে ফলো করে বা যাদের আপনি ফলো করেন, তাদের ক্ষেত্রে এটি প্রযোজ্য নয়।",
-        "createCommunity": "কমিউনিটি তৈরি করতে Oxy Ethos-এ কমপক্ষে {minimum} লাগে, আর আপনার স্কোর তার চেয়ে কম।",
-        "createCommunityNoMinimum": "কমিউনিটি তৈরি করতে Oxy Ethos-এ একটি ন্যূনতম স্কোর লাগে, আর আপনার স্কোর তার চেয়ে কম।"
-      },
-      "pending": "ন্যূনতম স্কোর {date} তারিখে বেড়ে {minimum} হবে।",
-      "appealHint": "আপনি যদি মনে করেন এটি ভুল, তাহলে আপিল করতে পারেন।",
-      "appeal": "আপিল করুন"
-    }
+    "expand": "সম্পূর্ণ সম্পাদক খুলুন"
   },
   "post": {
-    "loadFailed": "পোস্ট লোড করা যায়নি",
-    "notFound": "পোস্ট পাওয়া যায়নি",
     "restrictedNotice": "মডারেশন এই পোস্টটি সীমাবদ্ধ করেছে। অন্যরা এটি দেখতে পায় না।",
     "threadPosition": "থ্রেডের {{total}}টির মধ্যে {{index}} নম্বর পোস্ট",
     "viewConversation": "কথোপকথন দেখুন",
-    "showThisThread": "এই থ্রেডটি দেখুন",
     "threadContinuation": "থ্রেডের পরবর্তী অংশ ({{count}})",
     "repostOptions": "রিপোস্টের বিকল্প",
     "repost": "রিপোস্ট",
@@ -799,14 +713,7 @@
       "loadError": "তালিকাটি লোড করা যায়নি",
       "loadErrorMessage": "আপনার সংযোগ দেখে আবার চেষ্টা করুন।",
       "noReposts": "এখনো কোনো রিপোস্ট নেই",
-      "noLikes": "এখনও কোনো লাইক নেই",
-      "originPartial": "এই নেটওয়ার্ক সম্পূর্ণ তালিকা শেয়ার করে না, তাই কিছু মানুষ বাদ পড়তে পারে।",
-      "originUnavailable": "অন্যান্য নেটওয়ার্কের মানুষদের লোড করা যায়নি।",
-      "originTruncated": "কেবল কিছু মানুষকে দেখানো হচ্ছে।",
-      "originNotShared": "তালিকা পাওয়া যাচ্ছে না",
-      "openFailed": "এই প্রোফাইলটি খোলা যায়নি",
-      "originNoneShown": "দেখানোর মতো কেউ নেই",
-      "originFiltered": "কিছু মানুষকে আপনাকে দেখানো হয় না।"
+      "noLikes": "এখনও কোনো লাইক নেই"
     },
     "pinned": "পিন করা",
     "replyingTo": "উত্তর দিচ্ছেন",
@@ -841,32 +748,18 @@
       "retry": "আবার চেষ্টা করুন"
     },
     "job": {
-      "label": "চাকরি"
+      "label": "Job"
     },
     "inCommunity": "!{{handle}}-এ",
     "sources": "সূত্র",
-    "imageWithoutAlt": "ছবি",
-    "openPost": "পোস্টটি খুলুন",
-    "poll": {
-      "ended": "শেষ",
-      "active": "চলমান",
-      "votes_one": "{{count}}টি ভোট",
-      "votes_other": "{{count}}টি ভোট"
-    },
-    "share": {
-      "sharedPost": "{{who}} একটি পোস্ট শেয়ার করেছেন"
-    },
-    "showMoreReplies": "আরও উত্তর দেখান"
+    "imageWithoutAlt": "ছবি"
   },
   "navigation": {
     "menu": "নেভিগেশন মেনু",
-    "close": "নেভিগেশন বন্ধ করুন",
     "profile": "প্রোফাইল"
   },
   "error": {
     "boundary": {
-      "copyDetails": "ত্রুটির বিবরণ কপি করুন",
-      "exhausted": "সমস্যাটি বারবার হচ্ছে। অ্যাপটি বন্ধ করে আবার খুলুন।",
       "title": "ওহো! কিছু একটা সমস্যা হয়েছে",
       "message": "অসুবিধার জন্য দুঃখিত। আবার চেষ্টা করুন।",
       "retry": "আবার চেষ্টা করুন"
@@ -888,15 +781,7 @@
       "post": "নতুন একটি পোস্ট করেছেন",
       "poke": "আপনাকে পোক করেছেন",
       "default": "আপনার কনটেন্টে সাড়া দিয়েছেন",
-      "privateMention": "আপনাকে একটি ব্যক্তিগত উল্লেখ পাঠিয়েছে",
-      "chatRequest": "আপনাকে একটি বার্তা পাঠিয়েছে",
-      "storyLike": "আপনার স্টোরি পছন্দ করেছেন",
-      "storyReaction": "আপনার স্টোরিতে প্রতিক্রিয়া জানিয়েছেন",
-      "storyReply": "আপনার স্টোরির উত্তর দিয়েছেন",
-      "storyAnswer": "আপনার স্টোরির জবাব দিয়েছেন",
-      "storyMention": "তাঁর স্টোরিতে আপনাকে উল্লেখ করেছেন",
-      "storyAddYours": "আপনার «আপনারটি যোগ করুন»-এ যোগ দিয়েছেন",
-      "storyCountdown": "এর কাউন্টডাউন এইমাত্র শেষ হয়েছে"
+      "privateMention": "আপনাকে একটি ব্যক্তিগত উল্লেখ পাঠিয়েছে"
     },
     "forChannel": "{{channel}}-এর জন্য",
     "someone": "কেউ একজন",
@@ -910,7 +795,7 @@
     "mark_read": "পঠিত হিসেবে চিহ্নিত করুন",
     "delete": "বিজ্ঞপ্তি মুছুন",
     "empty": {
-      "title": "এখনও কোনো বিজ্ঞপ্তি নেই",
+      "title": "এখনও কোনো কার্যকলাপ নেই",
       "subtitle": "কেউ আপনার পোস্টে সাড়া দিলে সেটি এখানে দেখতে পাবেন।",
       "follows": {
         "subtitle": "কেউ আপনাকে ফলো করলে সেটি এখানে দেখা যাবে।",
@@ -934,8 +819,8 @@
       }
     },
     "error": {
-      "load": "বিজ্ঞপ্তি লোড করা যায়নি",
-      "message": "আপনার বিজ্ঞপ্তি আনা যায়নি। আবার চেষ্টা করুন।"
+      "load": "কার্যকলাপ লোড করা যায়নি",
+      "message": "আপনার কার্যকলাপ দেখা যাচ্ছে না। আবার চেষ্টা করুন।"
     },
     "mark_all_read_success": "সব বিজ্ঞপ্তি পঠিত হিসেবে চিহ্নিত হয়েছে",
     "mark_all_read_error": "সব বিজ্ঞপ্তি পঠিত হিসেবে চিহ্নিত করা যায়নি",
@@ -950,17 +835,8 @@
     "delete_error": "বিজ্ঞপ্তি মুছে ফেলা যায়নি",
     "deleted": "বিজ্ঞপ্তি মুছে ফেলা হয়েছে",
     "settings": "বিজ্ঞপ্তির সেটিংস",
-    "signInRequired": "আপনার বিজ্ঞপ্তি দেখতে সাইন ইন করুন",
-    "signInRequiredDesc": "সাইন ইন করলেই উল্লেখ, ফলো, লাইক ও আরও অনেক কিছু এখানে দেখা যাবে।",
-    "moderation": {
-      "decided_inconclusive": "আপনার আপিলের সিদ্ধান্ত স্পষ্ট ফল ছাড়াই হয়েছে",
-      "decided_overturned": "আপনার আপিল সফল হয়েছে: আপনার কনটেন্টের বিধিনিষেধ বাতিল করা হয়েছে",
-      "decided_upheld": "আপনার আপিলের সিদ্ধান্ত হয়েছে: আপনার কনটেন্টের বিধিনিষেধ বহাল থাকবে",
-      "lifted": "আপনার কনটেন্টের বিধিনিষেধ তুলে নেওয়া হয়েছে",
-      "restricted": "আপনার কনটেন্ট সীমিত করা হয়েছে",
-      "title": "মডারেশন",
-      "updated": "আপনার কনটেন্ট সম্পর্কে একটি মডারেশন সিদ্ধান্তের হালনাগাদ আছে"
-    }
+    "signInRequired": "আপনার কার্যকলাপ দেখতে সাইন ইন করুন",
+    "signInRequiredDesc": "সাইন ইন করলেই উল্লেখ, ফলো, লাইক ও আরও অনেক কিছু এখানে দেখা যাবে।"
   },
   "collab": {
     "inviteCollaborators": "সহযোগীদের আমন্ত্রণ জানান",
@@ -999,17 +875,14 @@
     "processing": "প্রক্রিয়া করা হচ্ছে..."
   },
   "profile": {
-    "ethosCheck": {
-      "plusLabel": "Ethos-এর ভিত্তিতে যাচাইকৃত · Plus গ্রাহক"
-    },
     "editProfile": "প্রোফাইল সম্পাদনা",
     "followsYou": "আপনাকে ফলো করেন",
+    "movedTo": "এই অ্যাকাউন্টটি @{{handle}}-এ সরানো হয়েছে",
     "tabs": {
       "posts": "পোস্ট",
       "replies": "উত্তর",
       "media": "মিডিয়া",
-      "watch": "দেখুন",
-      "clips": "ছোট ভিডিও",
+      "videos": "ভিডিও",
       "likes": "লাইক",
       "reposts": "রিপোস্ট",
       "mentions": "উল্লেখ",
@@ -1017,8 +890,10 @@
       "feeds": "ফিড",
       "lists": "তালিকা",
       "starter_packs": "স্টার্টার প্যাক",
-      "jobs": "চাকরি",
+      "jobs": "Jobs",
       "experience": "অভিজ্ঞতা",
+      "watch": "দেখুন",
+      "clips": "ছোট ভিডিও",
       "playlists": "প্লেলিস্ট"
     },
     "stats": {
@@ -1076,6 +951,9 @@
     "communityLabel": "কমিউনিটি",
     "memorial": "স্মরণে",
     "locked": "অনুসরণকারীদের অনুমোদন করে",
+    "fields": {
+      "verified": "যাচাইকৃত"
+    },
     "activity": "কার্যকলাপ",
     "followedBy": {
       "one": "{{name1}} ফলো করেন",
@@ -1095,15 +973,10 @@
       "subscribe": "@{{handle}}-এর নতুন পোস্ট সম্পর্কে আমাকে জানান",
       "unsubscribe": "@{{handle}}-এর নতুন পোস্ট সম্পর্কে আমাকে জানানো বন্ধ করুন",
       "messageInAllo": "Allo-তে @{{handle}}-কে বার্তা পাঠান",
-      "openOnInstance": "{{domain}}-এ দেখুন",
-      "share": "শেয়ার করুন…",
-      "copyLinkFailed": "লিঙ্ক কপি করা যায়নি",
+      "openOnInstance": "@{{handle}}-কে তাদের নিজস্ব ইনস্ট্যান্সে খুলুন",
+      "share": "@{{handle}}-এর প্রোফাইল শেয়ার করুন",
       "more": "@{{handle}}-এর জন্য আরও অপশন",
-      "askAlia": "@{{handle}} সম্পর্কে Alia-কে জিজ্ঞাসা করুন",
-      "analytics": "বিশ্লেষণ",
-      "storyArchive": "স্টোরি আর্কাইভ",
-      "chat": "@{{handle}}-এর সঙ্গে চ্যাট করুন",
-      "chatClosed": "@{{handle}} আপনার কাছ থেকে চ্যাট নেন না"
+      "askAlia": "@{{handle}} সম্পর্কে Gemies-কে জিজ্ঞাসা করুন"
     },
     "allo": {
       "notInstalled": "Allo ইনস্টল করা নেই। @{{handle}}-কে বার্তা পাঠাতে Allo নিন, অথবা ওয়েবে চালিয়ে যান।"
@@ -1114,14 +987,7 @@
     },
     "videos": {
       "empty": {
-        "title": "এখনও কোনো ভিডিও নেই",
-        "subtitle": "এই অ্যাকাউন্টের শেয়ার করা ভিডিও এখানে দেখা যাবে।"
-      }
-    },
-    "clips": {
-      "empty": {
-        "title": "এখনও কোনো ছোট ভিডিও নেই",
-        "subtitle": "এই অ্যাকাউন্টের শেয়ার করা খাড়া ভিডিও এখানে দেখা যাবে।"
+        "title": "এখনও কোনো ভিডিও নেই"
       }
     },
     "bio": {
@@ -1133,13 +999,10 @@
     "blockUser": "@{{username}}-কে ব্লক করুন",
     "blocked": "@{{username}}-কে ব্লক করা হয়েছে",
     "feeds": {
-      "empty": "এখনও কোনো ফিড নেই",
-      "emptyDescription": "এই অ্যাকাউন্টের প্রকাশিত ফিড এখানে দেখা যাবে।",
-      "untitled": "শিরোনামহীন"
+      "empty": "এখনও কোনো ফিড নেই"
     },
     "lists": {
-      "empty": "এখনও কোনো তালিকা নেই",
-      "emptyDescription": "এই অ্যাকাউন্টের তৈরি পাবলিক তালিকা এখানে দেখা যাবে।"
+      "empty": "এখনও কোনো তালিকা নেই"
     },
     "moreOptions": "@{{username}}-এর জন্য অপশন",
     "muteFailed": "ব্যবহারকারীকে মিউট করা যায়নি",
@@ -1151,8 +1014,7 @@
     },
     "reportUser": "রিপোর্ট",
     "starterPacks": {
-      "empty": "এখনও কোনো স্টার্টার প্যাক নেই",
-      "emptyDescription": "এই অ্যাকাউন্টের শেয়ার করা স্টার্টার প্যাক এখানে দেখা যাবে।"
+      "empty": "এখনও কোনো স্টার্টার প্যাক নেই"
     },
     "signInRequired": "আপনার প্রোফাইল দেখতে সাইন ইন করুন",
     "signInRequiredDesc": "সাইন ইন করলে আপনার পোস্ট, উত্তর ও সংরক্ষিত আইটেম এখানে দেখা যাবে।",
@@ -1161,12 +1023,10 @@
       "prompt": "Mention-এ @{{handle}} সম্পর্কে বলো: তিনি কে, কী পোস্ট করেন এবং কীসের জন্য পরিচিত।"
     },
     "jobs": {
-      "manage": "চাকরি পরিচালনা করুন",
-      "empty": "এখনও কোনো চাকরি নেই",
-      "emptyDescription": "এই প্রতিষ্ঠানের শূন্যপদ এখানে দেখা যাবে।"
+      "manage": "Manage jobs",
+      "empty": "No jobs yet"
     },
     "experience": {
-      "noOrganizations": "কোনো প্রতিষ্ঠানের সঙ্গে মিল পাওয়া যায়নি",
       "add": "অভিজ্ঞতা যোগ করুন",
       "edit": "অভিজ্ঞতা সম্পাদনা করুন",
       "editRole": "{{title}} সম্পাদনা করুন",
@@ -1174,7 +1034,6 @@
       "emptyOwner": "আপনার পদগুলি যোগ করুন এবং পেশাগত যাত্রা তুলে ধরুন।",
       "emptyVisitor": "এই ব্যক্তি এখনও কোনো অভিজ্ঞতা যোগ করেননি।",
       "loadError": "অভিজ্ঞতা লোড করা যায়নি। আবার চেষ্টা করুন।",
-      "loadErrorTitle": "অভিজ্ঞতা পাওয়া যায়নি",
       "saveError": "অভিজ্ঞতা সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
       "deleteError": "অভিজ্ঞতা মুছে ফেলা যায়নি। আবার চেষ্টা করুন।",
       "present": "বর্তমান",
@@ -1246,39 +1105,33 @@
       "details": "অ্যাকাউন্টের বিবরণ",
       "connectedVia": "যার মাধ্যমে যুক্ত",
       "dateJoined": "যোগ দেওয়ার তারিখ",
+      "since": "{{date}} থেকে",
       "usernameChanges": "ইউজারনেমের পরিবর্তন",
+      "verification": "যাচাইকরণ",
+      "verifiedAccount": "যাচাইকৃত অ্যাকাউন্ট",
       "website": "ওয়েবসাইট",
       "trust": "বিশ্বাস",
       "trustScore": "বিশ্বাসের শতাংশ",
-      "trustScoreValue": "{{score}}%",
-      "pronoun": {
-        "he_him": "সে/তাকে (পুরুষ)",
-        "she_her": "সে/তাকে (নারী)",
-        "they_them": "তারা/তাদের",
-        "he_they": "সে (পুরুষ)/তারা",
-        "she_they": "সে (নারী)/তারা",
-        "it_its": "এটি/এর"
-      }
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "যাদের চিনতে পারেন"
+    },
+    "ethosCheck": {
+      "plusLabel": "Ethos-এর ভিত্তিতে যাচাইকৃত · Plus গ্রাহক"
+    },
+    "clips": {
+      "empty": {
+        "title": "এখনও কোনো ছোট ভিডিও নেই",
+        "subtitle": "এই অ্যাকাউন্টের শেয়ার করা খাড়া ভিডিও এখানে দেখা যাবে।"
+      }
     },
     "playlists": {
       "empty": {
         "title": "এখনও কোনো প্লেলিস্ট নেই",
         "subtitle": "এই অ্যাকাউন্টের তৈরি সর্বজনীন প্লেলিস্ট এখানে দেখা যাবে।"
       }
-    },
-    "videoSort": {
-      "label": "ভিডিও সাজান",
-      "recent": "সর্বশেষ",
-      "popular": "জনপ্রিয়",
-      "oldest": "পুরোনো"
-    },
-    "mutedBadge": "মিউট করা",
-    "unmuteFailed": "ব্যবহারকারীকে আনমিউট করা যায়নি",
-    "unmuteUser": "@{{username}}-কে আনমিউট করুন",
-    "unmuted": "@{{username}}-কে আনমিউট করা হয়েছে"
+    }
   },
   "podcast": {
     "card": {
@@ -1288,10 +1141,11 @@
       "unsaveError": "পডকাস্ট সরানো যায়নি",
       "saved": "আপনার Syra লাইব্রেরিতে সংরক্ষিত"
     },
-    "loading": "পডকাস্ট লোড হচ্ছে…",
-    "unavailable": "পডকাস্ট অনুপলব্ধ"
+    "loading": "Loading podcast…",
+    "unavailable": "Podcast unavailable"
   },
   "allo": {
+    "open": "Allo খুলুন",
     "getApp": "Allo নিন",
     "openWeb": "ওয়েবে Allo খুলুন"
   },
@@ -1300,12 +1154,12 @@
     "signOut": "সাইন আউট",
     "signOutMessage": "আপনি কি নিশ্চিতভাবে সাইন আউট করতে চান?",
     "aboutMention": {
-      "legal": "আইনি তথ্য",
       "version": "সংস্করণ {{version}}",
       "build": "বিল্ড",
       "buildVersion": "বিল্ড তথ্য পাওয়া যায়নি",
       "platform": "প্ল্যাটফর্ম",
       "oxySDK": "Oxy SDK",
+      "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "সিস্টেমের তথ্য",
       "title": "সম্পর্কে"
@@ -1330,9 +1184,6 @@
       "inviteTitle": "Mention-এ যোগ দিন"
     },
     "privacy": {
-      "hideBoostedPosts": "Boost থাকা সুপারিশ লুকান",
-      "hideBoostedPostsDesc": "যেসব পোস্টে Boost ব্যালান্স আছে, সেগুলো আপনার আপনার জন্য, ট্রেন্ড ও সার্চে বাড়তি গুরুত্ব পাবে না। Boost বোতাম ও ব্যালান্স আপনি তখনও দেখতে পাবেন।",
-      "allowBoostsFromOthers": "অন্যদের আমার পোস্টে Boost করার অনুমতি দিন",
       "mutedAccounts": {
         "title": "মিউট করা অ্যাকাউন্ট",
         "entry": "যাঁদের পোস্ট আপনি লুকিয়েছেন",
@@ -1374,18 +1225,10 @@
       "content": "কনটেন্ট",
       "showSensitiveContent": "সংবেদনশীল কনটেন্ট দেখান",
       "showSensitiveContentDesc": "সংবেদনশীল ও NSFW পোস্ট কখনোই আপনার ফিডে দেখা যায় না। লেখকের প্রোফাইলে সেগুলো দৃশ্যমান থাকে।",
-      "showFediverse": "সাজেশনে ফেডিভার্স অ্যাকাউন্ট",
-      "showFediverseDesc": "মাস্টোডন ও অন্যান্য ফেডিভার্স ইনস্ট্যান্সের অ্যাকাউন্ট দেখান",
-      "showAgents": "সাজেশনে এআই এজেন্ট",
-      "showAgentsDesc": "এআই-চালিত বট অ্যাকাউন্ট দেখান",
-      "showAutomated": "সাজেশনে স্বয়ংক্রিয় অ্যাকাউন্ট",
-      "showAutomatedDesc": "নির্ধারিত ও ফিড-ভিত্তিক অ্যাকাউন্ট দেখান",
       "searchEngines": "সার্চ ইঞ্জিনে দেখান",
       "searchEnginesDesc": "Google-এর মতো সার্চ ইঞ্জিনকে আপনার প্রোফাইল ও পোস্ট তাদের ফলাফলে দেখাতে দিন। এটি বন্ধ থাকলেও সেগুলো Mention-এ সবার জন্য দৃশ্যমান থাকে।",
       "showLikes": "আমার প্রোফাইলে আমার লাইক দেখান",
       "showLikesDesc": "আপনার লাইক করা পোস্টগুলো প্রোফাইলের লাইক ট্যাবে দেখান। প্রতিটি পোস্টে আপনার লাইক তবুও দেখা যাবে।",
-      "showInTrends": "ট্রেন্ডে দেখা দিন",
-      "showInTrendsDesc": "অনেক মানুষ আপনার অ্যাকাউন্টের কথা উল্লেখ করলে সেটি ট্রেন্ডে দেখানোর অনুমতি দিন। ব্যক্তিগত অ্যাকাউন্ট এবং ১৮ বছরের কম বয়সীদের অ্যাকাউন্ট কখনোই দেখানো হয় না।",
       "allowTags": "ট্যাগ করার অনুমতি দিন",
       "allowTagsDesc": "অন্যদের পোস্টে আপনাকে ট্যাগ করতে দিন",
       "allowMentions": "উল্লেখ করার অনুমতি দিন",
@@ -1467,17 +1310,7 @@
       "tagsMentions": {
         "signInRequired": "ট্যাগ ও উল্লেখ পরিচালনা করতে সাইন ইন করুন",
         "signInRequiredDesc": "কারা পোস্টে আপনাকে ট্যাগ বা উল্লেখ করতে পারবেন তা নিয়ন্ত্রণ করুন।"
-      },
-      "analytics": {
-        "section": "ব্যবহারের পরিসংখ্যান",
-        "title": "বেনামি ব্যবহারের পরিসংখ্যান শেয়ার করুন",
-        "description": "এই ডিভাইস থেকে প্রোফাইল ভিজিট ও লিংক ক্লিক বেনামে গণনা করা হয়। শুধু দৈনিক মোট সংখ্যা রাখা হয়, আপনি কে তা কখনও নয়। আপনি চালু না করলে এটি বন্ধ থাকে।"
-      },
-      "watchHistory": "দেখার ইতিহাস",
-      "watchHistoryDesc": "দেখা ভিডিওগুলো দেখুন, ইতিহাস বিরতি দিন বা মুছুন",
-      "closeFriendsDesc": "আপনার ঘনিষ্ঠ বন্ধুদের স্টোরি কে দেখবে তা বেছে নিন",
-      "chat": "চ্যাট",
-      "chatDesc": "কে আপনাকে মেসেজ করতে পারে, আর মেসেজের অনুরোধ"
+      }
     },
     "livePresence": {
       "title": "লাইভ উপস্থিতি",
@@ -1504,10 +1337,6 @@
       "title": "কালার মোড"
     },
     "appearance": {
-      "goldEthosCheck": {
-        "title": "সোনালি যাচাই চিহ্ন",
-        "description": "Mention Plus সাবস্ক্রিপশন সক্রিয় থাকা পর্যন্ত Ethos যাচাই চিহ্নটি সোনালি রঙে দেখান।"
-      },
       "postTextLength": {
         "default": "ডিফল্ট",
         "more": "আরও বেশি",
@@ -1525,12 +1354,7 @@
         "openPost": "পোস্ট খুলুন",
         "title": "\"আরও পড়ুন\" ট্যাপ করলে"
       },
-      "title": "চেহারা",
-      "rail": {
-        "title": "সাইডবার",
-        "faircoinPrice": "FairCoin-এর দাম",
-        "faircoinPriceDescription": "চওড়া স্ক্রিনে টাইমলাইনের পাশে FAIR-এর দাম দেখান।"
-      }
+      "title": "চেহারা"
     },
     "account": {
       "exportData": "আপনার ডেটা এক্সপোর্ট করুন",
@@ -1580,8 +1404,6 @@
       "signInRequiredDesc": "কোন তৃতীয় পক্ষের মিডিয়া প্লেয়ার ইনলাইনে লোড হবে তা বেছে নিন।"
     },
     "feed": {
-      "customize": "আমার ফিড সাজান",
-      "customizeDescription": "বিষয় বেছে নিন এবং কাদের ফলো করবেন খুঁজে দেখুন।",
       "following": {
         "title": "অনুসরণ করছেন",
         "order": "ক্রম",
@@ -1619,11 +1441,7 @@
         "mostRecentDesc": "সবচেয়ে নতুন পোস্টকে অগ্রাধিকার দিন",
         "mostEngagedDesc": "সবচেয়ে বেশি সাড়া পাওয়া পোস্ট দেখান",
         "balancedDesc": "সাম্প্রতিক ও আকর্ষণীয় কনটেন্টের ভারসাম্যপূর্ণ মিশ্রণ",
-        "diverseDesc": "বিভিন্ন লেখক ও বিষয় থেকে সর্বোচ্চ বৈচিত্র্য",
-        "mostRecent": "সবচেয়ে সাম্প্রতিক",
-        "mostEngaged": "সবচেয়ে বেশি সাড়া পাওয়া",
-        "balanced": "ভারসাম্যপূর্ণ",
-        "diverse": "বৈচিত্র্যময়"
+        "diverseDesc": "বিভিন্ন লেখক ও বিষয় থেকে সর্বোচ্চ বৈচিত্র্য"
       },
       "resetToDefaults": "ডিফল্টে ফিরিয়ে নিন",
       "resetToDefaultsMessage": "সব ফিড সেটিংস তাদের ডিফল্ট মানে ফিরিয়ে নেবেন?",
@@ -1642,15 +1460,7 @@
     "accessibility": {
       "interaction": "মিথস্ক্রিয়া",
       "title": "অ্যাক্সেসিবিলিটি",
-      "media": "মিডিয়া",
-      "haptics": "হ্যাপটিক ফিডব্যাক",
-      "hapticsDescription": "ইন্টারঅ্যাকশনে কম্পন",
-      "hapticsUnavailable": "মোবাইল অ্যাপে পাওয়া যায়।",
-      "videoAutoplay": "ভিডিও স্বয়ংক্রিয়ভাবে চালান",
-      "videoAutoplayDescription": "আপনি নিজে যে ভিডিও চালু করেন তা সবসময় চলে।",
-      "autoplayAlways": "সবসময়",
-      "autoplayWifi": "শুধু Wi-Fi-তে",
-      "autoplayNever": "কখনো না"
+      "media": "মিডিয়া"
     },
     "debug": "ডিবাগ",
     "interests": {
@@ -1703,190 +1513,21 @@
     },
     "uploadHeader": "হেডার ছবি আপলোড করুন",
     "uploadHeaderHint": "সুপারিশকৃত: 1500x500px",
-    "profileHeaderThemeHint": "হালকা ও গাঢ় মোডে মানুষ যে হেডার দেখবে তা বেছে নিন।",
-    "uploadHeaderDark": "গাঢ় মোডের হেডার ছবি আপলোড করুন",
-    "uploadHeaderDarkHint": "আপনি না যোগ করা পর্যন্ত গাঢ় মোডে হালকা মোডের হেডার দেখানো হবে।",
     "preferences": {
       "title": "পছন্দসমূহ"
     },
-    "saveFailed": "সেটিংস সংরক্ষণ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।",
-    "uploadQuality": {
-      "title": "আপলোডের মান",
-      "signInRequired": "আপলোডের মান বেছে নিতে সাইন ইন করুন",
-      "signInRequiredDesc": "পোস্টে আপনি যে ছবি ও ভিডিও শেয়ার করেন তার মান বেছে নিন।"
-    },
-    "appProfile": {
-      "title": "Mention-এ",
-      "description": "আপনার Oxy অ্যাকাউন্টের থেকে এখানে আলাদা কিছু দেখান। যা অপরিবর্তিত রাখবেন তা Oxy অ্যাকাউন্টের সঙ্গে মিলবে।",
-      "displayName": "প্রদর্শিত নাম",
-      "photo": "প্রোফাইল ছবি",
-      "bio": "বায়ো",
-      "links": "লিংক",
-      "fromOxy": "আপনার Oxy অ্যাকাউন্ট থেকে",
-      "forMention": "Mention-এর জন্য নির্ধারিত",
-      "notSet": "সেট করা নেই",
-      "useOxy": "আপনার Oxy অ্যাকাউন্টেরটি ব্যবহার করুন",
-      "useOxyPhoto": "আপনার Oxy অ্যাকাউন্টের ছবি ব্যবহার করুন",
-      "useOxyShort": "Oxy-এরটি ব্যবহার করুন",
-      "displayNameHelp": "আপনার Oxy নামের বদলে এটি Mention প্রোফাইলে ও আপনার পোস্টের পাশে দেখানো হবে। Oxy অ্যাকাউন্টেরটি ব্যবহার করতে খালি রাখুন।",
-      "bioHelp": "এটি আপনার Mention প্রোফাইলে দেখানো হবে। Oxy অ্যাকাউন্টেরটি ব্যবহার করতে খালি রাখুন।",
-      "linksHelp": "প্রতি লাইনে একটি লিংক, চাইলে ঠিকানার পরে একটি শিরোনাম দিন। Oxy অ্যাকাউন্টেরটি ব্যবহার করতে খালি রাখুন।",
-      "conflict": "আপনার প্রোফাইল অন্য কোথাও বদলে গেছে। এটি আবার লোড করা হয়েছে: দেখে নিয়ে আবার সংরক্ষণ করুন।",
-      "nameLocked": "আপনার নাম যাচাইকৃত, তাই এটি শুধু আপনার Oxy অ্যাকাউন্ট থেকেই বদলানো যাবে।",
-      "notAllowed": "Mention আপনার প্রোফাইলের এই অংশ বদলাতে পারে না।",
-      "notFound": "Mention আপনার প্রোফাইল খুঁজে পায়নি। একটু পরে আবার চেষ্টা করুন।",
-      "invalid": "এটি ঠিক মনে হচ্ছে না। যাচাই করে আবার চেষ্টা করুন।",
-      "saveFailed": "আপনার প্রোফাইল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
-      "linkInvalid": "প্রতিটি লিংক https:// বা http:// দিয়ে শুরু হতে হবে।",
-      "tooManyLinks": "আপনি সর্বোচ্চ {{count}}টি লিংক যোগ করতে পারেন।"
-    }
+    "saveFailed": "সেটিংস সংরক্ষণ করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
   },
   "liveRooms": {
-    "liveBadge": "লাইভ",
-    "topics": {
-      "gaming": "গেমিং",
-      "art": "শিল্প",
-      "education": "শিক্ষা",
-      "health": "স্বাস্থ্য",
-      "culture": "সংস্কৃতি",
-      "crypto": "ক্রিপ্টো",
-      "ai": "এআই"
-    },
-    "create": {
-      "hostOnly": "শুধু হোস্ট",
-      "noTopic": "বিষয় নেই",
-      "scheduleMissing": "রুমটি নির্ধারণ করতে একটি শুরুর সময় লিখুন।",
-      "startFailed": "রুম তৈরি হয়েছে, কিন্তু শুরু করা যায়নি",
-      "schedule": "সময়সূচি (ঐচ্ছিক)",
-      "schedulePlaceholder": "যেমন, 2024-03-20 14:00",
-      "startNow": "এখনই শুরু করুন",
-      "scheduleRoom": "রুম নির্ধারণ করুন"
-    },
-    "insights": {
-      "current": "বর্তমান",
-      "peak": "সর্বোচ্চ",
-      "totalJoined": "মোট যোগদান",
-      "breakdown": "বিভাজন",
-      "tags": "ট্যাগ",
-      "details": "বিস্তারিত",
-      "started": "শুরু হয়েছে"
-    },
-    "speakers": "বক্তা",
-    "listeners": "শ্রোতা",
-    "stream": {
-      "copy": "{{label}} কপি করুন",
-      "copied": "{{label}} কপি হয়েছে",
-      "started": "স্ট্রিম শুরু হয়েছে",
-      "startFailed": "স্ট্রিম শুরু করা যায়নি",
-      "keyFailed": "স্ট্রিম কী তৈরি করা যায়নি",
-      "urlRequired": "স্ট্রিম URL প্রয়োজন",
-      "infoUpdated": "স্ট্রিমের তথ্য হালনাগাদ হয়েছে",
-      "infoUpdateFailed": "স্ট্রিমের তথ্য হালনাগাদ করা যায়নি",
-      "uploadFailed": "ছবি আপলোড করা যায়নি",
-      "urlPlaceholder": "স্ট্রিম URL (m3u8, Icecast ইত্যাদি)",
-      "rtmpUrl": "RTMP ইউআরএল",
-      "keyLabel": "স্ট্রিম কী",
-      "rtmpHint": "এগুলো OBS বা আপনার স্ট্রিমিং অ্যাপে ব্যবহার করুন। স্ট্রিমিং শুরু করলেই রুমে অডিও চলবে।",
-      "regenerate": "কী আবার তৈরি করুন",
-      "generating": "স্ট্রিম কী তৈরি হচ্ছে...",
-      "infoSection": "স্ট্রিমের তথ্য (ঐচ্ছিক)",
-      "cover": "কভার ছবি",
-      "save": "স্ট্রিমের তথ্য সংরক্ষণ করুন",
-      "start": "স্ট্রিম শুরু করুন",
-      "title": "স্ট্রিম সেটআপ",
-      "urlTab": "স্ট্রিম URL",
-      "externalTab": "বাহ্যিক অ্যাপ",
-      "stopped": "স্ট্রিম বন্ধ হয়েছে",
-      "stopFailed": "স্ট্রিম বন্ধ করা যায়নি",
-      "queueFinished": "পডকাস্টের সারি শেষ হয়েছে",
-      "skipped": "পরের পর্বে যাওয়া হয়েছে",
-      "skipFailed": "পরের পর্বে যাওয়া যায়নি",
-      "untitled": "লাইভ স্ট্রিম",
-      "skip": "পরের পর্বে যান",
-      "stop": "স্ট্রিম বন্ধ করুন"
-    },
-    "startFailed": "রুম শুরু করা যায়নি",
-    "cannotStart": "রুমটি শুরু করা যাবে না",
-    "settings": {
-      "recordingStarted": "রেকর্ডিং শুরু হয়েছে",
-      "recordingSaved": "রেকর্ডিং সংরক্ষিত হয়েছে",
-      "startRecordingFailed": "রেকর্ডিং শুরু করা যায়নি",
-      "stopRecordingFailed": "রেকর্ডিং বন্ধ করা যায়নি",
-      "deleted": "রুম মুছে ফেলা হয়েছে",
-      "deleteFailed": "রুম মুছে ফেলা যায়নি",
-      "title": "রুমের সেটিংস",
-      "recording": "রেকর্ডিং",
-      "recordingNow": "এখন রেকর্ড হচ্ছে (সর্বোচ্চ ১ ঘণ্টা)",
-      "recordingHint": "রিপ্লের জন্য রুমের অডিও রেকর্ড করুন",
-      "stop": "বন্ধ করুন",
-      "start": "শুরু করুন",
-      "delete": "রুম মুছুন",
-      "deleteHint": "এই রুমটি স্থায়ীভাবে সরান"
-    },
-    "host": "হোস্ট",
-    "speaker": "বক্তা",
-    "stopFailed": "সেশন বন্ধ করা যায়নি",
-    "nowLive": "রুম এখন লাইভ!",
-    "collapse": "সংকুচিত করুন",
-    "scheduledBadge": "নির্ধারিত",
-    "recBadge": "রেকর্ড",
-    "endedBadge": "শেষ",
-    "end": "শেষ করুন",
-    "starting": "শুরু হচ্ছে...",
-    "goLive": "লাইভে যান",
-    "micDenied": "মাইক্রোফোনের অনুমতি দেওয়া হয়নি। কথা বলতে ব্রাউজারের সেটিংসে মাইকের অনুমতি দিন।",
-    "listenersCount": "শ্রোতা ({{count}})",
-    "participantsCount": "অংশগ্রহণকারী ({{count}})",
-    "requests": "কথা বলার অনুরোধ",
-    "approve": "অনুমোদন করুন",
-    "deny": "প্রত্যাখ্যান করুন",
-    "controls": {
-      "mute": "মিউট",
-      "unmute": "আনমিউট",
-      "request": "অনুরোধ",
-      "stream": "স্ট্রিম",
-      "leave": "ছেড়ে যান"
-    },
-    "joinLive": "লাইভে যোগ দিন",
-    "startRoom": "রুম শুরু করুন",
-    "notStarted": "রুম এখনও শুরু হয়নি",
-    "endRoom": "রুম শেষ করুন",
-    "hasEnded": "এই রুমটি শেষ হয়েছে",
-    "endFailed": "রুম শেষ করা যায়নি",
-    "peakListeners": "সর্বোচ্চ শ্রোতা",
-    "totalJoined": "মোট যোগদান",
-    "roomEnded": "রুম শেষ হয়েছে",
-    "inRoom_one": "রুমে {{count}} জন",
-    "inRoom_other": "রুমে {{count}} জন",
-    "speakingCount_one": "{{count}} জন কথা বলছেন",
-    "speakingCount_other": "{{count}} জন কথা বলছেন",
-    "listeningCount_one": "{{count}} জন শুনছেন",
-    "listeningCount_other": "{{count}} জন শুনছেন",
-    "listeningWithHost_one": "{{count}} জন শুনছেন · {{host}}",
-    "listeningWithHost_other": "{{count}} জন শুনছেন · {{host}}",
-    "list": {
-      "hostTitle": "কথোপকথন শুরু করুন",
-      "hostHint": "এখনই লাইভে যেতে বা পরে রুমের সময় নির্ধারণ করতে একটি ধরন বেছে নিন।",
-      "create": "তৈরি করুন",
-      "empty": "কোনো রুম নেই",
-      "emptyDescription": "লাইভ অডিও কথোপকথন শুরু করতে একটি রুম তৈরি করুন বা পরে করার জন্য সময় নির্ধারণ করুন",
-      "liveSubtitle": "কথোপকথনে যোগ দিন",
-      "scheduledSubtitle": "নির্ধারিত রুম"
-    },
-    "scheduled": "নির্ধারিত",
-    "ended": "শেষ"
+    "liveBadge": "লাইভ"
   },
   "common": {
-    "copied": "কপি হয়েছে",
-    "legal": {
-      "terms": "পরিষেবার শর্তাবলি",
-      "privacy": "গোপনীয়তা নীতি",
-      "healthPrivacy": "ভোক্তার স্বাস্থ্য তথ্যের গোপনীয়তা",
-      "trademark": "Mention এবং Oxy হলো Oxy Platforms, Inc.-এর ট্রেডমার্ক।"
-    },
+    "remove": "সরান",
     "tryAgain": "আবার চেষ্টা করুন",
     "loadMore": "আরও লোড করুন",
     "saving": "সংরক্ষণ করা হচ্ছে...",
+    "cancel": "বাতিল",
+    "save": "সংরক্ষণ",
     "clear": "মুছুন",
     "reset": "রিসেট",
     "success": "সফল",
@@ -1894,10 +1535,15 @@
     "options": "অপশন",
     "clearAll": "সব মুছুন",
     "cleared": "মুছে ফেলা হয়েছে",
+    "edit": "সম্পাদনা",
+    "back": "পূর্ববর্তী",
+    "retry": "আবার চেষ্টা করুন",
+    "delete": "মুছুন",
     "sendFeedback": "পাঠান",
     "goBack": "ফিরে যান",
     "create": "তৈরি করুন",
     "discard": "বাতিল করুন",
+    "done": "হয়ে গেছে",
     "follow": "ফলো",
     "following": "ফলো করছেন",
     "send": "পাঠান",
@@ -1905,7 +1551,9 @@
     "unknown": "অজানা",
     "someone": "কেউ একজন",
     "close": "বন্ধ করুন",
-    "view": "দেখুন",
+    "add": "Add",
+    "loading": "Loading…",
+    "view": "View",
     "actions": "কার্যক্রম",
     "manage": "পরিচালনা করুন",
     "open": "খুলুন",
@@ -1913,16 +1561,12 @@
       "offline": "সংযোগ নেই। আপনার নেটওয়ার্ক দেখে আবার চেষ্টা করুন।"
     },
     "reply": "উত্তর",
+    "search": "সার্চ",
     "showMore": "আরও দেখুন",
-    "moveLeft": "বাঁয়ে সরান",
-    "moveRight": "ডানে সরান",
-    "searching": "খোঁজা হচ্ছে…",
-    "noResults": "কোনো ফলাফল নেই",
-    "invalidDate": "অবৈধ তারিখ",
-    "openOnWeb": "mention.org-এ খুলুন",
-    "comingToApp": "এই স্ক্রিনটি শীঘ্রই অ্যাপে আসছে।",
-    "undo": "পূর্বাবস্থায় ফেরান",
-    "brandName": "Mention™"
+    "legal": {
+      "terms": "পরিষেবার শর্তাবলি",
+      "privacy": "গোপনীয়তা নীতি"
+    }
   },
   "fediverse": {
     "sheet": {
@@ -2031,6 +1675,7 @@
     }
   },
   "sidebar": {
+    "chat": "চ্যাট",
     "watch": "দেখুন",
     "home": "হোম",
     "profile": "প্রোফাইল",
@@ -2047,23 +1692,49 @@
       "plus": "Mention Plus"
     },
     "compose": "নতুন পোস্ট",
-    "communities": "কমিউনিটি",
-    "chat": "চ্যাট"
+    "communities": "কমিউনিটি"
+  },
+  "stories": {
+    "loading": "স্টোরি লোড হচ্ছে",
+    "tray": "স্টোরি",
+    "viewer": "স্টোরি",
+    "viewPost": "পোস্ট দেখুন",
+    "sharedUnavailable": "এই ক্লিপটি উপলব্ধ নেই",
+    "notFound": "স্টোরি পাওয়া যায়নি",
+    "reveal": "রিভিল",
+    "addToStory": "আপনার স্টোরিতে যোগ করুন",
+    "create": {
+      "title": "নতুন স্টোরি",
+      "wordsPlaceholder": "লেখা শুরু করুন…",
+      "ground": "রং বদলান",
+      "gallery": "গ্যালারি",
+      "camera": "ক্যামেরা",
+      "yourStory": "আপনার স্টোরি",
+      "closeFriendsShort": "ঘনিষ্ঠ বন্ধু",
+      "closeFriendsDetail": "শুধু আপনার ক্লোজ ফ্রেন্ডস তালিকার মানুষ",
+      "yourStoryDetail": "যাঁরা আপনার স্টোরি দেখেন সবাই",
+      "discardTitle": "এই স্টোরি বাদ দেবেন?",
+      "discard": "বাদ দিন",
+      "keepEditing": "সম্পাদনা চালিয়ে যান",
+      "failed": "আপনার স্টোরি শেয়ার করা যায়নি। আবার চেষ্টা করুন।",
+      "shared": "আপনার স্টোরি পোস্ট হয়েছে",
+      "sharing": "শেয়ার হচ্ছে…",
+      "addCaption": "ক্যাপশন যোগ করুন…"
+    }
   },
   "header": {
-    "askAlia": "Alia-কে জিজ্ঞাসা করুন",
+    "askAlia": "Gemies-কে জিজ্ঞাসা করুন",
     "hideTabs": "ট্যাব লুকান",
     "showTabs": "ট্যাব দেখান",
     "refresh": "রিফ্রেশ করুন"
   },
   "rightBar": {
     "about": "সম্পর্কে",
-    "oxyTerms": "Oxy-এর শর্তাবলি",
-    "cookies": "কুকি",
-    "madeWith": "Oxy™ দ্বারা 🌎-এ ❤️ দিয়ে তৈরি।"
+    "privacy": "গোপনীয়তা",
+    "terms": "শর্তাবলি",
+    "cookies": "কুকি"
   },
   "agora": {
-    "noParticipants": "এখনও কোনো অংশগ্রহণকারী নেই",
     "title": "লাইভ রুম",
     "createRoom": "রুম তৈরি করুন",
     "signInRequired": "লাইভ রুমে যোগ দিতে সাইন ইন করুন",
@@ -2083,9 +1754,7 @@
     "leftRoom": "আপনি রুমটি ছেড়ে গেছেন",
     "leaveRoomFailed": "রুম ছেড়ে যাওয়া যায়নি",
     "reportThankYou": "আমাদের কমিউনিটি নিরাপদ রাখতে সাহায্য করার জন্য ধন্যবাদ।",
-    "reportFailed": "রিপোর্ট জমা দেওয়া যায়নি।",
-    "seoDescription": "লাইভ অডিও কথোপকথনে যোগ দিন",
-    "roomSeoDescription": "এই রুমে যোগ দিন"
+    "reportFailed": "রিপোর্ট জমা দেওয়া যায়নি।"
   },
   "screens": {
     "saved": {
@@ -2097,9 +1766,7 @@
   },
   "lists": {
     "detail": {
-      "title": "তালিকা",
-      "loadError": "তালিকা লোড করা যায়নি",
-      "notFound": "তালিকা পাওয়া যায়নি"
+      "title": "তালিকা"
     },
     "tabs": {
       "posts": "পোস্ট",
@@ -2166,16 +1833,14 @@
       "followed": "ফলো করা তালিকা"
     },
     "signInRequired": "তালিকা ব্যবহার করতে সাইন ইন করুন",
-    "signInRequiredDesc": "তালিকা সেই অ্যাকাউন্টগুলোকে একসাথে রাখে যেগুলো আপনি একসাথে পড়তে চান। আপনার তৈরি বা ফলো করা তালিকাগুলো এখানে দেখা যাবে।",
-    "untitled": "শিরোনামহীন তালিকা",
-    "card": {
-      "by": "@{{user}}-এর তালিকা",
-      "moderationBy": "@{{user}}-এর মডারেশন তালিকা"
-    },
-    "byName": "{{name}}-এর তালিকা",
-    "shareTitle": "এই তালিকাটি দেখুন"
+    "signInRequiredDesc": "তালিকা সেই অ্যাকাউন্টগুলোকে একসাথে রাখে যেগুলো আপনি একসাথে পড়তে চান। আপনার তৈরি বা ফলো করা তালিকাগুলো এখানে দেখা যাবে।"
   },
   "feeds": {
+    "marketplace": {
+      "trending": "ট্রেন্ডিং",
+      "topRated": "সর্বোচ্চ রেটিং",
+      "newest": "নতুনতম"
+    },
     "detail": {
       "tabs": {
         "recent": "সাম্প্রতিক",
@@ -2183,22 +1848,7 @@
         "topics": "বিষয়",
         "reviews": "রিভিউ"
       },
-      "reviewPlaceholder": "এই ফিড সম্পর্কে আপনি কী ভাবেন জানান (ঐচ্ছিক)",
-      "starsOutOfFive": "৫টির মধ্যে {{rating}} তারা",
-      "rating": "রেটিং",
-      "shareMessage": "Mention-এ \"{{title}}\" দেখুন!",
-      "reviewSubmitted": "রিভিউ জমা দেওয়া হয়েছে",
-      "reviewFailed": "রিভিউ জমা দেওয়া যায়নি",
-      "openInfo": "ফিডের তথ্য খুলুন",
-      "pin": "ফিড পিন করুন",
-      "unpin": "ফিড আনপিন করুন",
-      "loadMoreReviews": "আরও রিভিউ লোড করুন",
-      "by": "নির্মাতা",
-      "reportPrompt": "কিছু ভুল হয়েছে? আমাদের জানান।",
-      "report": "ফিড রিপোর্ট করুন",
-      "reportSubmitted": "রিপোর্ট জমা দেওয়া হয়েছে",
-      "stars_one": "{{count}} তারা",
-      "stars_other": "{{count}} তারা"
+      "reviewPlaceholder": "এই ফিড সম্পর্কে আপনি কী ভাবেন জানান (ঐচ্ছিক)"
     },
     "builder": {
       "notAllowed": "আপনি এই ফিডটি সম্পাদনা করতে পারবেন না।",
@@ -2234,8 +1884,7 @@
       "saved": "ফিড সংরক্ষিত হয়েছে",
       "saveFailed": "ফিডটি সংরক্ষণ করা যায়নি",
       "signInRequired": "ফিড তৈরি করতে সাইন ইন করুন",
-      "signInRequiredDesc": "কাস্টম ফিড আপনার অ্যাকাউন্টে সংরক্ষিত হয়, যাতে আপনি সেগুলো পিন ও শেয়ার করতে পারেন।",
-      "removeAccount": "{{user}} সরান"
+      "signInRequiredDesc": "কাস্টম ফিড আপনার অ্যাকাউন্টে সংরক্ষিত হয়, যাতে আপনি সেগুলো পিন ও শেয়ার করতে পারেন।"
     },
     "untitled": "ফিড",
     "title": "ফিড",
@@ -2249,6 +1898,10 @@
         "subtitle": "এই ফিডটি আপনার অ্যাকাউন্টের জন্য সাজানো।"
       }
     },
+    "discoverNew": {
+      "title": "নতুন ফিড আবিষ্কার করুন"
+    },
+    "searchPlaceholder": "ফিড খুঁজুন",
     "yourFeeds": {
       "title": "আপনার ফিড"
     },
@@ -2468,18 +2121,7 @@
       "subtitle": "চলমান একটি আলোচনা",
       "people_one": "{{count}} জন পোস্ট করছেন",
       "people_other": "{{count}} জন পোস্ট করছেন"
-    },
-    "card": {
-      "by": "@{{user}}-এর ফিড",
-      "pinnedBy_one": "{{count}} জন ব্যবহারকারী পিন করেছেন",
-      "pinnedBy_other": "{{count}} জন ব্যবহারকারী পিন করেছেন"
-    },
-    "pinNamed": "{{name}} পিন করুন",
-    "unpinNamed": "{{name}} আনপিন করুন",
-    "memberCount_one": "{{count}} জন সদস্য",
-    "memberCount_other": "{{count}} জন সদস্য",
-    "likeCount_one": "{{count}}টি লাইক",
-    "likeCount_other": "{{count}}টি লাইক"
+    }
   },
   "starterPacks": {
     "title": "স্টার্টার প্যাক",
@@ -2500,187 +2142,13 @@
       "newPack": "নতুন স্টার্টার প্যাক",
       "loadError": "আপনার স্টার্টার প্যাকগুলো লোড করা যায়নি",
       "toggleFailed": "কিছু একটা সমস্যা হয়েছে"
-    },
-    "form": {
-      "name": "নাম",
-      "namePlaceholder": "যেমন: অনুসরণ করার মতো প্রযুক্তির মানুষ",
-      "addAccountsCount": "অ্যাকাউন্ট যোগ করুন ({{added}}/{{max}})"
-    },
-    "edit": {
-      "title": "স্টার্টার প্যাক সম্পাদনা করুন",
-      "loadError": "এই স্টার্টার প্যাকটি লোড করা যায়নি",
-      "notOwner": "আপনি কেবল নিজের স্টার্টার প্যাক সম্পাদনা করতে পারবেন",
-      "limit": "একটি স্টার্টার প্যাকে সর্বোচ্চ {{max}}টি অ্যাকাউন্ট রাখা যায়",
-      "updated": "স্টার্টার প্যাক আপডেট হয়েছে",
-      "updateFailed": "স্টার্টার প্যাক আপডেট করা যায়নি",
-      "deleteTitle": "স্টার্টার প্যাক মুছবেন?",
-      "deleteMessage": "এটি প্যাকটি স্থায়ীভাবে মুছে ফেলবে। এটি পূর্বাবস্থায় ফেরানো যাবে না।",
-      "deleteFailed": "স্টার্টার প্যাক মুছে ফেলা যায়নি",
-      "added": "যোগ করা হয়েছে",
-      "memberAdded": "{{name}} যোগ করা হয়েছে",
-      "addMember": "{{name}} যোগ করুন",
-      "alreadyAdded": "{{name}} আগেই যোগ করা হয়েছে",
-      "removeMember": "{{name}} সরান",
-      "descriptionPlaceholder": "এই স্টার্টার প্যাকটি কী নিয়ে?",
-      "full": "এই স্টার্টার প্যাকটি পূর্ণ। আরেকটি যোগ করতে একটি অ্যাকাউন্ট সরান।",
-      "membersCount": "সদস্য ({{count}})",
-      "emptyMembers": "এই স্টার্টার প্যাকে মানুষ যোগ করতে ওপরে খুঁজুন",
-      "delete": "স্টার্টার প্যাক মুছুন"
-    },
-    "detail": {
-      "title": "স্টার্টার প্যাক",
-      "accounts": "এই প্যাকের অ্যাকাউন্টগুলো",
-      "loadError": "স্টার্টার প্যাক লোড করা যায়নি",
-      "joined_one": "{{count}} জন যোগ দিয়েছেন",
-      "joined_other": "{{count}} জন যোগ দিয়েছেন"
-    },
-    "new": "নতুন",
-    "emptyDescription": "অন্যদের দারুণ অ্যাকাউন্ট খুঁজে পেতে সাহায্য করতে একটি স্টার্টার প্যাক তৈরি করুন",
-    "emptyExplore": "প্রথম স্টার্টার প্যাকটি তৈরি করুন এবং অন্যদের দারুণ অ্যাকাউন্ট খুঁজে পেতে সাহায্য করুন",
-    "card": {
-      "byYou": "আপনার তৈরি স্টার্টার প্যাক",
-      "by": "@{{user}}-এর স্টার্টার প্যাক"
-    },
-    "accountCount_one": "{{count}}টি অ্যাকাউন্ট",
-    "accountCount_other": "{{count}}টি অ্যাকাউন্ট",
-    "usedBy_one": "{{count}} জন ব্যবহার করেছেন",
-    "usedBy_other": "{{count}} জন ব্যবহার করেছেন",
-    "spotsLeft_one": "আর {{count}}টি জায়গা বাকি",
-    "spotsLeft_other": "আর {{count}}টি জায়গা বাকি"
+    }
   },
   "moderation": {
     "show": "দেখান",
     "warn": "সতর্ক করুন",
     "blur": "ঝাপসা করুন",
-    "hide": "লুকান",
-    "appeal": {
-      "counter": {
-        "address": "ডাক ঠিকানা",
-        "claim": "দাবি {{reference}}",
-        "description": "কী সরানো হয়েছে",
-        "email": "ইমেইল",
-        "error": {
-          "description": "অন্তত ১০টি অক্ষরে বর্ণনা করুন।",
-          "email": "একটি বৈধ ইমেইল ঠিকানা দিন।",
-          "explanation": "অন্তত ২০টি অক্ষরে ব্যাখ্যা করুন।",
-          "generic": "আপনার পাল্টা নোটিশ জমা দেওয়া যায়নি। আবার চেষ্টা করুন।",
-          "invalid": "কিছু ঘর আবার দেখা দরকার।",
-          "phone": "ফোন নম্বরে শুধু সংখ্যা, স্পেস এবং + ( ) . - দিন।",
-          "required": "এই ঘরটি পূরণ করুন।",
-          "statement": "চালিয়ে যেতে এই ঘোষণা নিশ্চিত করুন।"
-        },
-        "explanation": "আপনি কেন মনে করেন এটি ভুল ছিল?",
-        "intro": "এটি একটি কপিরাইট দাবির (17 U.S.C. § 512) পর সরানো হয়েছে। আপনি যদি মনে করেন এটি ভুলে বা ভুল শনাক্তকরণের কারণে সরানো হয়েছে, তাহলে আপনি পাল্টা নোটিশ জমা দিতে পারেন।",
-        "location": "এটি কোথায় ছিল (একটি লিংক, বা অ্যাপের কোনো জায়গা)",
-        "name": "আপনার নাম",
-        "phone": "ফোন",
-        "scheduled": "{{date}} তারিখে ফিরিয়ে আনার কথা আছে।",
-        "send": "পাল্টা নোটিশ জমা দিন",
-        "sent": "পাল্টা নোটিশ জমা হয়েছে",
-        "signature": "স্বাক্ষর: আপনার পূর্ণ আইনি নাম",
-        "state": {
-          "filed": "আপনার পাল্টা নোটিশ জমা হয়েছে এবং দাবিকারী ব্যক্তির কাছে পাঠানো হয়েছে।",
-          "reinstated": "কনটেন্ট পুনরুদ্ধার করা হয়েছে।",
-          "suit": "দাবিকারী মামলা করেছেন, তাই কনটেন্ট সরানোই থাকবে।"
-        },
-        "statusTitle": "আপনার পাল্টা নোটিশ",
-        "timing": "দাবিকারী মামলা না করলে, আপনি জমা দেওয়ার ১০ থেকে ১৪ কার্যদিবস পরে কনটেন্ট ফিরিয়ে আনার কথা।",
-        "title": "পাল্টা নোটিশ জমা দিন"
-      },
-      "decision": {
-        "authority": "একটি সরকারি কর্তৃপক্ষের আদেশে",
-        "automated": "স্বয়ংক্রিয়ভাবে সিদ্ধান্ত হয়েছে",
-        "jury": "কমিউনিটি পর্যালোচকদের একটি জুরি সিদ্ধান্ত নিয়েছে",
-        "staff": "স্টাফের একজন সদস্য সিদ্ধান্ত নিয়েছেন"
-      },
-      "decisionAutomated": "একটি স্বয়ংক্রিয় সিস্টেম এই সিদ্ধান্ত নিয়েছে।",
-      "detectionAutomated": "একটি স্বয়ংক্রিয় সিস্টেম এই কনটেন্ট খুঁজে পেয়েছে।",
-      "error": {
-        "closed": "এই সিদ্ধান্তের বিরুদ্ধে আপিলের সময় পার হয়ে গেছে।",
-        "exists": "আপনি এই সিদ্ধান্তের বিরুদ্ধে আগেই আপিল করেছেন।",
-        "generic": "আপনার আপিল পাঠানো যায়নি। আবার চেষ্টা করুন।",
-        "notAppealable": "এই সিদ্ধান্তের বিরুদ্ধে এখানে আপিল করা যায় না।",
-        "unavailable": "জুরি সেবায় পৌঁছানো যায়নি। কিছু পাঠানো হয়নি: একটু পরে আবার চেষ্টা করুন।"
-      },
-      "filedOn": "{{date}} তারিখে জমা হয়েছে",
-      "form": {
-        "deadline": "আপনি {{date}} পর্যন্ত আপিল করতে পারেন।",
-        "intro": "কমিউনিটি পর্যালোচকদের একটি জুরি আপনার আপিল দেখে। এটি Oxy স্টাফের কাছে যায় না।",
-        "more": "পর্যালোচকদের আরও জানান (ঐচ্ছিক)",
-        "reason": "আপনি কেন একমত নন?",
-        "send": "আপিল পাঠান",
-        "title": "এই সিদ্ধান্তের বিরুদ্ধে আপিল করুন"
-      },
-      "ground": {
-        "illegal": "বেআইনি কনটেন্ট",
-        "terms": "শর্ত লঙ্ঘন"
-      },
-      "how": "কীভাবে সিদ্ধান্ত হয়েছে",
-      "loadFailed": "এই সিদ্ধান্ত লোড করা যায়নি",
-      "noEnd": "এর কোনো শেষ তারিখ নেই।",
-      "notAppealable": "এই সিদ্ধান্তের বিরুদ্ধে এখানে আপিল করা যায় না",
-      "notFound": "সিদ্ধান্ত পাওয়া যায়নি",
-      "notFoundDesc": "এটি অন্য কোনো অ্যাকাউন্টের হতে পারে। যে অ্যাকাউন্টের সঙ্গে এটি সম্পর্কিত তা দিয়ে সাইন ইন করুন।",
-      "openLink": "খুলুন",
-      "otherWays": "এটি চ্যালেঞ্জ করার অন্যান্য উপায়",
-      "reason": {
-        "context_missing": "প্রসঙ্গ নেই",
-        "exception_applies": "একটি ব্যতিক্রম প্রযোজ্য",
-        "finding_incorrect": "সিদ্ধান্তটি ভুল",
-        "not_responsible": "এর জন্য আমি দায়ী নই",
-        "policy_misapplied": "নিয়ম ভুলভাবে প্রয়োগ করা হয়েছে",
-        "procedural_error": "প্রক্রিয়ায় একটি ভুল ছিল"
-      },
-      "redressOnly": "{{authority}}-এর আদেশ। কোনো সরকারি কর্তৃপক্ষের আদেশ কমিউনিটি জুরি পর্যালোচনা করে না, তাই আপনি এখানে আপিল করতে পারবেন না।",
-      "redressOnlyState": "{{authority}} ({{state}})-এর আদেশ। কোনো সরকারি কর্তৃপক্ষের আদেশ কমিউনিটি জুরি পর্যালোচনা করে না, তাই আপনি এখানে আপিল করতে পারবেন না।",
-      "redressTitle": "প্রতিকার কোথায় চাইবেন",
-      "redressWhere": "এটি চ্যালেঞ্জ করতে ওই কর্তৃপক্ষের কাছে বা আদালতে প্রতিকার চান। বিকল্পগুলো নিচে দেওয়া আছে।",
-      "reference": "রেফারেন্স {{reference}}",
-      "restriction": {
-        "account_limited": "অ্যাকাউন্ট সীমিত করা হয়েছে",
-        "account_suspended": "অ্যাকাউন্ট স্থগিত করা হয়েছে",
-        "account_terminated": "অ্যাকাউন্ট বন্ধ করা হয়েছে",
-        "content_demoted": "কনটেন্ট কম দেখানো হয়",
-        "content_disabled": "কনটেন্ট নিষ্ক্রিয় করা হয়েছে",
-        "content_geo_restricted": "কিছু দেশে কনটেন্ট লুকানো হয়েছে",
-        "content_removed": "কনটেন্ট সরানো হয়েছে",
-        "other": "বিধিনিষেধ"
-      },
-      "scope": {
-        "countries": "{{countries}}-এ",
-        "worldwide": "সব জায়গায়"
-      },
-      "scopeTitle": "কোথায় এবং কত সময়ের জন্য",
-      "sent": "আপিল পাঠানো হয়েছে",
-      "signInRequired": "এই সিদ্ধান্ত দেখতে সাইন ইন করুন",
-      "signInRequiredDesc": "আপনার কনটেন্ট সম্পর্কে সিদ্ধান্ত শুধু যাঁর সঙ্গে সম্পর্কিত তাঁকেই দেখানো হয়।",
-      "since": "{{date}} থেকে",
-      "status": {
-        "inconclusive": "সিদ্ধান্ত হয়েছে: স্পষ্ট ফল নেই",
-        "open": "খোলা: কমিউনিটি পর্যালোচকরা এটি দেখছেন",
-        "overturned": "সিদ্ধান্ত হয়েছে: বিধিনিষেধ বাতিল করা হয়েছে",
-        "upheld": "সিদ্ধান্ত হয়েছে: বিধিনিষেধ বহাল থাকবে"
-      },
-      "statusTitle": "আপনার আপিল",
-      "theAuthority": "যে কর্তৃপক্ষ এটি জারি করেছে",
-      "timeline": {
-        "appealOpened": "আপিল জমা হয়েছে",
-        "counterNoticeFiled": "পাল্টা নোটিশ জমা হয়েছে",
-        "inconclusive": "আপিলের সিদ্ধান্ত: স্পষ্ট ফল নেই",
-        "lifted": "বিধিনিষেধ তুলে নেওয়া হয়েছে",
-        "noticeReleased": "এই নোটিশ আপনাকে দেওয়া হয়েছে",
-        "overturned": "আপিলের সিদ্ধান্ত: বিধিনিষেধ বাতিল করা হয়েছে",
-        "reinstated": "কনটেন্ট পুনরুদ্ধার করা হয়েছে",
-        "restricted": "সীমিত",
-        "scheduled": "{{date}} তারিখে ফিরিয়ে আনার কথা আছে",
-        "suitFiled": "দাবিকারী মামলা করেছেন: কনটেন্ট সরানোই থাকবে",
-        "upheld": "আপিলের সিদ্ধান্ত: বিধিনিষেধ বহাল থাকবে"
-      },
-      "timelineTitle": "কী ঘটেছে",
-      "title": "মডারেশনের সিদ্ধান্ত",
-      "until": "{{date}} পর্যন্ত।",
-      "why": "কেন"
-    }
+    "hide": "লুকান"
   },
   "feed": {
     "caughtUp": "আপনি সবকিছু দেখে ফেলেছেন।",
@@ -2712,16 +2180,6 @@
       "thread": {
         "title": "এখনো কোনো উত্তর নেই",
         "subtitle": "প্রথম উত্তর দিন!"
-      },
-      "origin": {
-        "importing": {
-          "title": "Bluesky থেকে উত্তর লোড হচ্ছে",
-          "subtitle": "কিছুক্ষণের মধ্যেই এখানে দেখা যাবে।"
-        },
-        "failed": {
-          "title": "Bluesky থেকে উত্তর লোড করা যায়নি",
-          "subtitle": "এর উত্তরগুলো Bluesky-তে আছে। একটু পরে আবার চেষ্টা করুন।"
-        }
       },
       "likes": {
         "title": "এখনো কোনো লাইক নেই",
@@ -2758,11 +2216,6 @@
       "threshold": "সীমা",
       "signInRequired": "আপনার \"আপনার জন্য\" ফিড ঠিক করতে সাইন ইন করুন",
       "signInRequiredDesc": "গুণমান, সাড়া ও কনটেন্টের কোন ফিল্টারগুলো আপনার আবিষ্কার ফিড গড়ে দেবে তা ঠিক করুন।",
-      "lessLikeThis": {
-        "title": "যে পোস্টগুলো আপনি কম দেখতে চেয়েছেন",
-        "unavailable": "এই পোস্টটি আর পাওয়া যাচ্ছে না",
-        "loadFailed": "এগুলো লোড করা যায়নি"
-      },
       "categories": {
         "quality": "গুণমান",
         "engagement": "সাড়া",
@@ -2817,43 +2270,14 @@
       "trends": {
         "title": "এখন ট্রেন্ডিং"
       }
-    },
-    "rowError": {
-      "title": "এই পোস্টটি দেখানো যায়নি।",
-      "retry": "আবার চেষ্টা করতে ট্যাপ করুন"
     }
   },
   "report": {
     "contextPlaceholder": "আরও বিস্তারিত জানান...",
     "failed": "রিপোর্ট জমা দেওয়া যায়নি।",
-    "thankYou": "আমাদের কমিউনিটি নিরাপদ রাখতে সাহায্য করার জন্য ধন্যবাদ।",
-    "chooseReason": "রিপোর্ট করার অন্তত একটি কারণ বেছে নিন:",
-    "details": "অতিরিক্ত বিবরণ (ঐচ্ছিক)",
-    "submit": "রিপোর্ট জমা দিন",
-    "categories": {
-      "spam": "স্প্যাম",
-      "hate_speech": "বিদ্বেষমূলক বক্তব্য",
-      "harassment": "হয়রানি বা বুলিং",
-      "misinformation": "ভুল তথ্য",
-      "explicit_content": "অশ্লীল কনটেন্ট",
-      "child_safety": "শিশু নিরাপত্তা",
-      "other": "অন্যান্য",
-      "copyright": "কপিরাইট"
-    },
-    "title": {
-      "account": "অ্যাকাউন্ট রিপোর্ট করুন",
-      "topic": "বিষয় রিপোর্ট করুন",
-      "listing": "বিজ্ঞাপন রিপোর্ট করুন",
-      "story": "স্টোরি রিপোর্ট করুন"
-    },
-    "copyright": {
-      "explanation": "কপিরাইট দাবি কমিউনিটি পর্যালোচনা করে না। Oxy-র কপিরাইট ফর্মে একটি নোটিশ জমা দিন, যা আইন অনুযায়ী এটি সামলায়।",
-      "open": "কপিরাইট ফর্ম খুলুন"
-    }
+    "thankYou": "আমাদের কমিউনিটি নিরাপদ রাখতে সাহায্য করার জন্য ধন্যবাদ।"
   },
   "widgets": {
-    "emptyTrends": "এখন কোনো আলোচিত বিষয় নেই",
-    "emptyRooms": "এখন কোনো লাইভ রুম নেই",
     "notifications": "বিজ্ঞপ্তি উইজেট",
     "savedPosts": "সংরক্ষিত পোস্ট উইজেট",
     "profileStats": "প্রোফাইল পরিসংখ্যান উইজেট",
@@ -2866,9 +2290,6 @@
     "rateLimited": "অনেক বেশি অনুবাদের অনুরোধ। একটু অপেক্ষা করুন।"
   },
   "channels": {
-    "creating": "তৈরি করা হচ্ছে…",
-    "handleInvalid": "৩–৩০ অক্ষর: ছোট হাতের বর্ণ, সংখ্যা, _ বা -",
-    "handlePlaceholder": "হ্যান্ডল",
     "badge": {
       "a11yLabel": "এই অ্যাকাউন্টটি একটি চ্যানেল"
     },
@@ -2877,10 +2298,10 @@
       "scheduledNoRepost": "সময় নির্ধারিত হয়েছে। প্রকাশিত হওয়ার পর এটি নিজের প্রোফাইলে শেয়ার করে নেবেন।"
     },
     "writers": {
-      "caption": "এই প্রকাশনা তার পোস্টে যাদের নাম দিয়েছে।",
+      "caption": "এই চ্যানেল তার পোস্টে যাদের নাম দিয়েছে।",
       "lastWrote": "সর্বশেষ লিখেছেন {{time}}",
       "empty": "এখনও কোনো লেখক নেই",
-      "emptyDetail": "এই প্রকাশনা প্রতিটি পোস্ট কে লিখেছেন তার নাম দেয়। এখনও কিছু প্রকাশ করা হয়নি।"
+      "emptyDetail": "এই চ্যানেল প্রতিটি পোস্ট কে লিখেছেন তার নাম দেয়। এখনও কিছু প্রকাশ করা হয়নি।"
     },
     "explainer": {
       "title": "চ্যানেল সম্পর্কে",
@@ -2923,6 +2344,14 @@
     "unsubscribe": "আনসাবস্ক্রাইব",
     "unsubscribed": "আনসাবস্ক্রাইব করা হয়েছে"
   },
+  "marketplace": {
+    "emptySearchSubtitle": "অন্য কোনো শব্দ বা বিভাগ দিয়ে চেষ্টা করুন",
+    "emptySubtitle": "এই বিভাগে প্রথম ফিডটি আপনিই তৈরি করুন",
+    "emptyTitle": "কোনো ফিড পাওয়া যায়নি",
+    "searchPlaceholder": "ফিড খুঁজুন...",
+    "subscribeError": "কাজটি করা যায়নি",
+    "title": "ফিড মার্কেটপ্লেস"
+  },
   "notifications": {
     "tabs": {
       "pokes": "পোক",
@@ -2963,7 +2392,6 @@
       "title": "পোক"
     },
     "showLess": "কম দেখুন",
-    "signIn": "আপনার পোক দেখতে সাইন ইন করুন",
     "suggestedTitle": "প্রস্তাবিত",
     "title": "পোক"
   },
@@ -2987,12 +2415,6 @@
     "deletePost": "পোস্ট মুছুন",
     "deleteConfirmMessage": "আপনি কি নিশ্চিতভাবে এই পোস্টটি মুছতে চান? এই কাজটি ফেরানো যাবে না।",
     "cancel": "বাতিল",
-    "lessLikeThis": "এ রকম পোস্ট কম দেখান",
-    "lessLikeThisDone": "বুঝেছি। জানানোর জন্য ধন্যবাদ।",
-    "lessLikeThisUndo": "পূর্বাবস্থায় ফেরান",
-    "lessLikeThisUndone": "পূর্বাবস্থায় ফেরানো হয়েছে। ফিড রিফ্রেশ হলে পোস্টটি ফিরে আসবে।",
-    "lessLikeThisFailed": "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
-    "lessLikeThisUndoFailed": "পূর্বাবস্থায় ফেরানো যায়নি। আবার চেষ্টা করুন।",
     "reportPost": "পোস্ট রিপোর্ট করুন",
     "copyLink": "লিঙ্ক কপি করুন",
     "muteUser": "@{{username}}-কে মিউট করুন",
@@ -3014,9 +2436,6 @@
   "replyPreferences": {
     "linear": "সরলরৈখিক",
     "replySorting": "উত্তর সাজানোর ধরন",
-    "sortTop": "শীর্ষ উত্তর আগে",
-    "sortOldest": "পুরোনো উত্তর আগে",
-    "sortNewest": "নতুন উত্তর আগে",
     "showRepliesAs": "উত্তর যেভাবে দেখাবেন",
     "threaded": "থ্রেড আকারে"
   },
@@ -3053,10 +2472,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: Fediverse-এর সঙ্গে যুক্ত একটি সামাজিক নেটওয়ার্ক",
-    "defaultDescription": "Mention হলো ওয়েবে একটি সামাজিক নেটওয়ার্ক। মানুষকে ফলো করুন, পোস্ট শেয়ার করুন, আলোচনায় যোগ দিন, আর Mastodon ও বাকি Fediverse-এর সঙ্গে যুক্ত হন।",
+    "defaultDescription": "Mention হলো iOS, Android ও ওয়েবের জন্য একটি সামাজিক নেটওয়ার্ক। মানুষকে ফলো করুন, পোস্ট শেয়ার করুন, আলোচনায় যোগ দিন, আর Mastodon ও বাকি Fediverse-এর সঙ্গে যুক্ত হন।",
     "home": {
       "title": "Mention: Fediverse-এর সঙ্গে যুক্ত একটি সামাজিক নেটওয়ার্ক",
-      "description": "Mention হলো ওয়েবে একটি সামাজিক নেটওয়ার্ক। মানুষকে ফলো করুন, পোস্ট শেয়ার করুন, আলোচনায় যোগ দিন, আর Mastodon ও বাকি Fediverse-এর সঙ্গে যুক্ত হন।"
+      "description": "Mention হলো iOS, Android ও ওয়েবের জন্য একটি সামাজিক নেটওয়ার্ক। মানুষকে ফলো করুন, পোস্ট শেয়ার করুন, আলোচনায় যোগ দিন, আর Mastodon ও বাকি Fediverse-এর সঙ্গে যুক্ত হন।"
     },
     "explore": {
       "title": "এক্সপ্লোর - Mention",
@@ -3111,10 +2530,6 @@
     "trendGraph": {
       "title": "ট্রেন্ডের সম্পর্ক - Mention",
       "description": "Mention-এর ট্রেন্ডের পেছনের শব্দগুলো একে অপরের সাথে কীভাবে যুক্ত।"
-    },
-    "watch": {
-      "title": "Mention Watch: চলচ্চিত্র, সিরিজ, ভিডিও ও ক্লিপ",
-      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -3166,8 +2581,7 @@
       "helpful": "সহায়ক",
       "sourcesCount": "উৎস ({{count}})",
       "source": "উৎস",
-      "about": "এই নোট সম্পর্কে",
-      "sources": "সূত্র"
+      "about": "এই নোট সম্পর্কে"
     },
     "write": {
       "title": "কমিউনিটি নোট লিখুন",
@@ -3264,7 +2678,10 @@
       "banConfirm": "নিষিদ্ধ করো",
       "banned": "কমিউনিটি থেকে নিষিদ্ধ",
       "banFailed": "নিষিদ্ধ করা যায়নি"
-    }
+    },
+    "handleInvalid": "৩–৩০ অক্ষর: বর্ণ, সংখ্যা, _ বা -",
+    "creating": "তৈরি করা হচ্ছে…",
+    "handlePlaceholder": "হ্যান্ডল"
   },
   "commerce": {
     "shop": "দোকান",
@@ -3274,7 +2691,6 @@
     "collections": "সংগ্রহ",
     "search": "Mercaria-তে পণ্য খুঁজুন",
     "empty": "কোনো পণ্য পাওয়া যায়নি",
-    "profileEmptyDescription": "এই দোকানে যোগ করা পণ্য ও সংগ্রহ এখানে দেখা যাবে।",
     "more": "আরও লোড করুন",
     "visitStore": "Mercaria-তে দোকান দেখুন",
     "shopUnavailable": "এই দোকানটি উপলব্ধ নয়",
@@ -3305,7 +2721,6 @@
     "moreCollectionProducts": "আরও লোড করুন · {{title}}"
   },
   "memberships": {
-    "noReports": "এখনও কোনো প্রতিবেদন নেই",
     "benefitRead": "সদস্যদের কনটেন্ট পড়ুন",
     "benefitDiscuss": "আলোচনায় অংশ নিন",
     "benefitVote": "জরিপে ভোট দিন",
@@ -3399,8 +2814,6 @@
     "openClips": "ছোট ভিডিও খুলুন",
     "reel": "ভিডিও",
     "upload": "ভিডিও আপলোড করুন",
-    "freeUploadLimits": "৩ মিনিট ও ৭২০পি পর্যন্ত ভিডিও আপলোড করুন।",
-    "plusUploadLimits": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন।",
     "uploadTitle": "ভিডিওর শিরোনাম",
     "uploadDescription": "বিবরণ",
     "chooseFile": "ভিডিও ফাইল বেছে নিন",
@@ -3420,16 +2833,12 @@
     "addThought": "একটি ভাবনা যোগ করুন…",
     "unavailable": "ভিডিও অনুপলব্ধ",
     "shared_a_post": "একটি পোস্ট শেয়ার করেছেন",
-    "download": "ডাউনলোড করুন",
-    "downloadFailed": "এই ভিডিওটি ডাউনলোড করা যায়নি।",
     "link_copied": "লিঙ্ক কপি হয়েছে",
     "sharing_not_available": "শেয়ার করা যাচ্ছে না",
     "share_failed": "পোস্ট শেয়ার করা যায়নি",
     "load_failed": "ভিডিও লোড করা যায়নি",
     "load_failed_description": "আপনার সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
     "empty_description": "দেখার মতো কিছু থাকলে ভিডিও এখানে দেখা যাবে। শীঘ্রই আবার দেখুন।",
-    "following_empty": "আপনি যাঁদের অনুসরণ করেন তাঁদের কোনো ভিডিও নেই",
-    "following_empty_description": "আপনি যাঁদের অনুসরণ করেন তাঁরা ভিডিও পোস্ট করলে সেগুলো এখানে দেখা যাবে।",
     "no_video_posts_yet": "এখনও কোনো ভিডিও পোস্ট নেই",
     "on_mention": "Mention-এ",
     "play": "চালান",
@@ -3450,18 +2859,12 @@
     "unsave": "সংরক্ষিত থেকে সরান",
     "share": "শেয়ার",
     "sendInAllo": "Allo-তে পাঠান",
-    "askAlia": "এই ভিডিও সম্পর্কে Alia-কে জিজ্ঞাসা করুন",
-    "askAliaPrompt": "Mention-এর এই ভিডিওটি সম্পর্কে বলো: “{{title}}” ({{link}})",
-    "fromAuthor": "{{name}}-এর থেকে",
-    "related": "সম্পর্কিত",
-    "followerCount_one": "{{formattedCount}} জন ফলোয়ার",
-    "followerCount_other": "{{formattedCount}} জন ফলোয়ার",
-    "boostCount_one": "{{formattedCount}}টি Boost",
-    "boostCount_other": "{{formattedCount}}টি Boost",
     "tabs": {
       "forYou": "আপনার জন্য",
       "following": "ফলো করছেন"
-    }
+    },
+    "askAlia": "এই ভিডিও সম্পর্কে Gemies-কে জিজ্ঞাসা করুন",
+    "askAliaPrompt": "Mention-এর এই ভিডিওটি সম্পর্কে বলো: “{{title}}” ({{link}})"
   },
   "insights": {
     "activeDaysShort": "সক্রিয় দিন",
@@ -3563,7 +2966,6 @@
     }
   },
   "search": {
-    "seeAll": "সব দেখুন",
     "filters": {
       "label": "পোস্ট ফিল্টার করুন",
       "media": "মিডিয়াসহ",
@@ -3603,8 +3005,7 @@
       "hashtags": "হ্যাশট্যাগ",
       "lists": "তালিকা",
       "saved": "সংরক্ষিত",
-      "starterPacks": "স্টার্টার প্যাক",
-      "videos": "ভিডিও"
+      "starterPacks": "স্টার্টার প্যাক"
     },
     "sections": {
       "posts": "পোস্ট",
@@ -3613,12 +3014,12 @@
       "hashtags": "হ্যাশট্যাগ",
       "lists": "তালিকা",
       "saved": "সংরক্ষিত",
-      "starterPacks": "স্টার্টার প্যাক",
-      "videos": "ভিডিও"
+      "starterPacks": "স্টার্টার প্যাক"
     },
     "external": {
       "follow": "ফলো",
       "following": "ফলো করছেন",
+      "requested": "অনুরোধ পাঠানো হয়েছে",
       "followFailed": "এই অ্যাকাউন্টটি ফলো করা যায়নি"
     },
     "error": {
@@ -3630,33 +3031,6 @@
     "suggestions": {
       "goToProfile": "@{{handle}}-এ যান",
       "completeOperator": "{{prefix}}: সম্পূর্ণ করুন"
-    },
-    "videoFilters": {
-      "title": "ফিল্টার",
-      "active": "চালু থাকা ফিল্টার",
-      "uploadDate": "আপলোডের তারিখ",
-      "duration": "সময়কাল",
-      "orientation": "অভিমুখ",
-      "sortBy": "সাজানোর ক্রম",
-      "anyTime": "যেকোনো সময়",
-      "anyDuration": "যেকোনো সময়কাল",
-      "anyOrientation": "যেকোনো অভিমুখ",
-      "short": "৪ মিনিটের কম",
-      "medium": "৪–২০ মিনিট",
-      "long": "২০ মিনিটের বেশি",
-      "hour": "গত এক ঘণ্টা",
-      "today": "আজ",
-      "week": "এই সপ্তাহে",
-      "month": "এই মাসে",
-      "year": "এই বছরে",
-      "relevance": "প্রাসঙ্গিকতা",
-      "date": "আপলোডের তারিখ",
-      "views": "ভিউ সংখ্যা",
-      "landscape": "আনুভূমিক",
-      "vertical": "উল্লম্ব"
-    },
-    "videos": {
-      "placeholder": "ভিডিও খুঁজুন"
     }
   },
   "connections": {
@@ -3683,8 +3057,7 @@
     "trendHidden": "ট্রেন্ড লুকানো হয়েছে",
     "roomHidden": "রুম লুকানো হয়েছে",
     "linkCopied": "লিঙ্ক ক্লিপবোর্ডে কপি হয়েছে",
-    "shareFailed": "শেয়ার করা যায়নি। আবার চেষ্টা করুন।",
-    "moreOptions": "আরও বিকল্প"
+    "shareFailed": "শেয়ার করা যায়নি। আবার চেষ্টা করুন।"
   },
   "user": {
     "unknown": "অজানা ব্যবহারকারী"
@@ -3715,10 +3088,6 @@
       "daysAgo": "{{count}} দি"
     },
     "peopleCount": "{{formatted}} জন",
-    "person": {
-      "kind": "ব্যক্তি",
-      "mentionedBy": "{{formatted}} জন উল্লেখ করেছেন"
-    },
     "postCount": "{{formatted}}টি পোস্ট",
     "category": {
       "news": "সংবাদ",
@@ -3728,9 +3097,6 @@
       "video-games": "ভিডিও গেম",
       "science": "বিজ্ঞান",
       "other": ""
-    },
-    "cashtag": {
-      "change24h": "২৪ ঘণ্টায় {{change}}"
     }
   },
   "transparency": {
@@ -3864,159 +3230,107 @@
     "title": "বিভাগ",
     "primary": "প্রধান"
   },
-  "accounts": {
-    "accountCategory": {
-      "news": "সংবাদ",
-      "politics": "রাজনীতি ও নীতি",
-      "business": "ব্যবসা",
-      "startup": "স্টার্টআপ ও উদ্যোক্তা",
-      "finance": "অর্থ ও বিনিয়োগ",
-      "crypto": "ক্রিপ্টো ও ওয়েব৩",
-      "marketplace": "মার্কেটপ্লেস ও শ্রেণিবদ্ধ বিজ্ঞাপন",
-      "retail": "খুচরা ও ই-কমার্স",
-      "real_estate": "রিয়েল এস্টেট",
-      "agency": "রিয়েল এস্টেট এজেন্সি",
-      "landlord": "বাড়িওয়ালা ও সম্পত্তি ব্যবস্থাপনা",
-      "cooperative": "আবাসন সমবায়",
-      "architecture": "স্থাপত্য ও নির্মাণ",
-      "technology": "প্রযুক্তি",
-      "software": "সফটওয়্যার ও ডেভেলপমেন্ট",
-      "ai": "এআই ও মেশিন লার্নিং",
-      "security": "নিরাপত্তা ও গোপনীয়তা",
-      "automation": "অটোমেশন ও টুলস",
-      "science": "বিজ্ঞান ও গবেষণা",
-      "education": "শিক্ষা ও প্রশিক্ষণ",
-      "books": "বই ও লেখালেখি",
-      "health": "স্বাস্থ্য ও চিকিৎসা",
-      "fitness": "ফিটনেস ও সুস্থতা",
-      "sports": "খেলাধুলা",
-      "gaming": "গেমিং ও ই-স্পোর্টস",
-      "music": "সংগীত",
-      "film": "চলচ্চিত্র ও টিভি",
-      "podcast": "পডকাস্ট ও অডিও",
-      "art": "শিল্প ও ডিজাইন",
-      "photography": "ফটোগ্রাফি",
-      "comedy": "কমেডি",
-      "food": "খাবার ও পানীয়",
-      "travel": "ভ্রমণ ও স্থান",
-      "fashion": "ফ্যাশন ও সৌন্দর্য",
-      "home_garden": "বাড়ি ও বাগান",
-      "diy": "DIY ও হাতের কাজ",
-      "automotive": "গাড়ি ও মোটরিং",
-      "animals": "প্রাণী ও পোষা প্রাণী",
-      "family": "পরিবার ও প্যারেন্টিং",
-      "nonprofit": "অলাভজনক ও দাতব্য",
-      "government": "সরকার ও সরকারি খাত",
-      "community": "স্থানীয় কমিউনিটি",
-      "activism": "অ্যাক্টিভিজম ও অ্যাডভোকেসি",
-      "environment": "পরিবেশ ও টেকসই উন্নয়ন",
-      "religion": "ধর্ম ও আধ্যাত্মিকতা",
-      "other": "অন্যান্য"
-    }
-  },
   "camera": {
-    "permissionTitle": "Mention-কে ক্যামেরা ব্যবহার করতে দিন",
-    "permissionBody": "এখানে তোলা ছবি ও ভিডিও আপনি চাইলে তবেই পোস্ট করা হয়।",
-    "permissionAllow": "ক্যামেরার অনুমতি দিন",
-    "shutter": "ছবি তুলুন",
-    "shutterHint": "ভিডিও রেকর্ড করতে চেপে ধরে রাখুন এবং জুম করতে উপরে টানুন",
-    "shutterHintVideo": "থামাতে আবার ট্যাপ করুন",
-    "record": "রেকর্ডিং শুরু করুন",
-    "stop": "রেকর্ডিং থামান",
-    "modePhoto": "ছবি",
-    "modeVideo": "ভিডিও",
-    "flash": "ফ্ল্যাশ",
-    "flashOff": "বন্ধ",
-    "flashAuto": "অটো",
-    "flashOn": "চালু",
-    "timer": "টাইমার",
-    "timerOff": "বন্ধ",
-    "zoomTo": "{{amount}} জুম করুন",
-    "flip": "ক্যামেরা বদলান",
-    "retake": "আবার তুলুন",
-    "addText": "লেখা যোগ করুন",
-    "publish": "পোস্ট করুন",
-    "uploadFailed": "আপলোড হয়নি। আপনার সংযোগ দেখে আবার চেষ্টা করুন।",
+    "permissionTitle": "Let Mention use the camera",
+    "permissionBody": "Photos and videos you take here are only posted when you choose to.",
+    "permissionAllow": "Allow camera",
+    "shutter": "Take a photo",
+    "shutterHint": "Hold to record a video, and drag up to zoom",
+    "shutterHintVideo": "Tap again to stop",
+    "record": "Start recording",
+    "stop": "Stop recording",
+    "modePhoto": "Photo",
+    "modeVideo": "Video",
+    "flash": "Flash",
+    "flashOff": "Off",
+    "flashAuto": "Auto",
+    "flashOn": "On",
+    "timer": "Timer",
+    "timerOff": "Off",
+    "zoomTo": "Zoom to {{amount}}",
+    "flip": "Switch camera",
+    "retake": "Retake",
+    "addText": "Add text",
+    "publish": "Post",
+    "uploadFailed": "That didn't upload. Check your connection and try again.",
     "publishFailed": "প্রকাশ নিশ্চিত করা যায়নি। আবার চেষ্টা করার আগে আপনার পোস্টগুলি দেখুন। আপনার ক্যাপচারটি এখনও এখানে আছে।",
     "preparing": "প্রস্তুত করা হচ্ছে…",
     "recordingFailed": "রেকর্ডিং ব্যর্থ হয়েছে। আবার চেষ্টা করুন।",
-    "open": "ক্যামেরা খুলুন",
-    "stopRecording": "রেকর্ডিং থামান",
-    "shutterVideo": "ছবির জন্য ট্যাপ করুন, ভিডিওর জন্য ধরে রাখুন"
+    "open": "ক্যামেরা খুলুন"
   },
   "jobs": {
     "detail": {
-      "linkCopied": "লিঙ্ক কপি হয়েছে",
-      "shareFailed": "এই চাকরি শেয়ার করা যায়নি",
-      "reportSubmitted": "ধন্যবাদ — এই বিজ্ঞপ্তিটি রিপোর্ট করা হয়েছে",
-      "reportFailed": "এই রিপোর্ট জমা দেওয়া যায়নি",
-      "title": "চাকরি",
-      "notFound": "এই চাকরিটি খুঁজে পাওয়া যায়নি",
-      "skills": "দক্ষতা",
-      "apply": "আবেদন করুন",
-      "applyOnMention": "Mention-এ আবেদন করুন",
-      "share": "শেয়ার করুন",
-      "report": "এই বিজ্ঞপ্তি রিপোর্ট করুন"
+      "linkCopied": "Link copied",
+      "shareFailed": "Could not share this job",
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "title": "Job",
+      "notFound": "This job could not be found",
+      "skills": "Skills",
+      "apply": "Apply",
+      "applyOnMention": "Apply on Mention",
+      "share": "Share",
+      "report": "Report this listing"
     },
     "mine": {
-      "actionFailed": "কাজটি করা যায়নি",
-      "discardTitle": "এই খসড়া বাতিল করবেন?",
-      "discardMessage": "এতে খসড়াটি বন্ধ হয়ে যাবে। এটি আর সক্রিয় হিসেবে দেখা যাবে না।",
-      "title": "আমার চাকরি",
-      "create": "চাকরি তৈরি করুন",
-      "loadFailed": "আপনার চাকরিগুলো লোড করা যায়নি",
-      "emptyTitle": "এখনও কোনো চাকরি নেই",
-      "emptySubtitle": "আপনার পরিচালিত কোনো প্রতিষ্ঠান বা প্রকল্প অ্যাকাউন্টের জন্য চাকরির বিজ্ঞপ্তি তৈরি করুন।",
-      "publishedAgo": "প্রকাশিত {{time}}",
-      "createdAgo": "তৈরি হয়েছে {{time}}",
-      "applications": "{{count}}টি আবেদন",
-      "publish": "প্রকাশ করুন",
-      "discard": "বাতিল করুন",
-      "pause": "বিরতি দিন",
-      "close": "বন্ধ করুন",
-      "duplicate": "অনুলিপি করুন",
-      "viewApplications": "আবেদনগুলো দেখুন"
+      "actionFailed": "That action failed",
+      "discardTitle": "Discard this draft?",
+      "discardMessage": "This closes the draft. It will no longer appear as active.",
+      "title": "My jobs",
+      "create": "Create job",
+      "loadFailed": "Could not load your jobs",
+      "emptyTitle": "No jobs yet",
+      "emptySubtitle": "Create a job listing for an organization or project account you operate.",
+      "publishedAgo": "Published {{time}}",
+      "createdAgo": "Created {{time}}",
+      "applications": "{{count}} applications",
+      "publish": "Publish",
+      "discard": "Discard",
+      "pause": "Pause",
+      "close": "Close",
+      "duplicate": "Duplicate",
+      "viewApplications": "View applications"
     },
     "discovery": {
-      "reportSubmitted": "ধন্যবাদ — এই বিজ্ঞপ্তিটি রিপোর্ট করা হয়েছে",
-      "reportFailed": "এই রিপোর্ট জমা দেওয়া যায়নি",
-      "reportTitle": "এই বিজ্ঞপ্তি রিপোর্ট করুন",
-      "reportSubtitle": "এই চাকরিটি অন্য একটি সাইট থেকে সূচিবদ্ধ। আপনার রিপোর্ট Clarity-র মাধ্যমে এর উৎসে যায়।",
-      "unsave": "সংরক্ষিত থেকে সরান",
-      "save": "চাকরি সংরক্ষণ করুন",
-      "onMention": "Mention-এ",
-      "viaSource": "{{domain}} · Clarity-র মাধ্যমে",
-      "report": "রিপোর্ট করুন",
-      "saved": "চাকরি সংরক্ষিত হয়েছে",
-      "unsaved": "সংরক্ষিত থেকে সরানো হয়েছে",
-      "searchPlaceholder": "চাকরি খুঁজুন",
-      "location": "অবস্থান",
-      "hideFilters": "ফিল্টার লুকান",
-      "moreFilters": "আরও ফিল্টার",
-      "datePosted": "প্রকাশের তারিখ",
-      "anyTime": "যেকোনো সময়",
-      "past24h": "গত 24 ঘণ্টা",
-      "pastWeek": "গত সপ্তাহ",
-      "pastMonth": "গত মাস",
-      "errorTitle": "চাকরি লোড করা যায়নি",
-      "errorMessage": "আপনার সংযোগ দেখে আবার চেষ্টা করুন।",
-      "emptyTitle": "কোনো চাকরি পাওয়া যায়নি",
-      "emptySubtitle": "অন্যভাবে খুঁজে দেখুন বা কোনো ফিল্টার সরান।",
-      "title": "চাকরি"
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "reportTitle": "Report this listing",
+      "reportSubtitle": "This job is indexed from another site. Your report goes to its source, via Clarity.",
+      "unsave": "Remove from saved",
+      "save": "Save job",
+      "onMention": "On Mention",
+      "viaSource": "{{domain}} · via Clarity",
+      "report": "Report",
+      "saved": "Job saved",
+      "unsaved": "Removed from saved",
+      "searchPlaceholder": "Search jobs",
+      "location": "Location",
+      "hideFilters": "Hide filters",
+      "moreFilters": "More filters",
+      "datePosted": "Date posted",
+      "anyTime": "Any time",
+      "past24h": "Past 24h",
+      "pastWeek": "Past week",
+      "pastMonth": "Past month",
+      "errorTitle": "Could not load jobs",
+      "errorMessage": "Check your connection and try again.",
+      "emptyTitle": "No jobs found",
+      "emptySubtitle": "Try a different search or clear a filter.",
+      "title": "Jobs"
     },
     "create": {
-      "employerPickerTitle": "যাঁর হয়ে প্রকাশ করবেন",
-      "noEmployers": "আপনি এখনও কোনো প্রতিষ্ঠান বা প্রকল্প অ্যাকাউন্ট পরিচালনা করেন না। চাকরি প্রকাশ করতে একটি তৈরি করুন।",
-      "published": "চাকরি প্রকাশিত হয়েছে",
-      "savedDraft": "খসড়া সংরক্ষিত হয়েছে",
-      "entitlementFailed": "এই অ্যাকাউন্ট এখন চাকরি প্রকাশ করতে পারবে না",
-      "failed": "এই চাকরি সংরক্ষণ করা যায়নি",
-      "title": "চাকরি তৈরি করুন",
-      "employer": "যাঁর হয়ে প্রকাশ করবেন",
-      "selectEmployer": "একটি প্রতিষ্ঠান বা প্রকল্প বেছে নিন",
-      "jobTitle": "চাকরির পদ",
-      "description": "বিবরণ",
-      "location": "অবস্থান",
+      "employerPickerTitle": "Publish as",
+      "noEmployers": "You do not operate an organization or project account yet. Create one to publish a job.",
+      "published": "Job published",
+      "savedDraft": "Draft saved",
+      "entitlementFailed": "This account cannot publish a job right now",
+      "failed": "Could not save this job",
+      "title": "Create job",
+      "employer": "Publish as",
+      "selectEmployer": "Select an organization or project",
+      "jobTitle": "Job title",
+      "description": "Description",
+      "location": "Location",
       "locationNone": "কোনোটি নয়",
       "locationPlace": "শহর বা অঞ্চল",
       "locationCountry": "শুধু দেশ",
@@ -4031,121 +3345,81 @@
       "selectCurrency": "একটি মুদ্রা বেছে নিন",
       "currencySearchLabel": "মুদ্রা খুঁজুন",
       "noMatches": "কিছু মেলেনি",
-      "workplaceType": "কর্মস্থলের ধরন",
-      "notSpecified": "নির্দিষ্ট করা নেই",
-      "employmentType": "নিয়োগের ধরন",
-      "salary": "বেতন (ঐচ্ছিক)",
-      "salaryMin": "সর্বনিম্ন",
-      "salaryMax": "সর্বোচ্চ",
-      "currency": "মুদ্রা",
-      "salaryInterval": "প্রতি",
-      "skills": "দক্ষতা",
-      "addSkill": "একটি দক্ষতা যোগ করুন",
-      "applicationMode": "কীভাবে আবেদন করা যাবে?",
-      "applyViaMention": "Mention-এ",
-      "applyExternally": "বাইরের লিঙ্ক",
-      "externalApplyUrl": "আবেদনের URL",
-      "applyViaMentionHint": "আবেদনকারীরা Mention-এর মাধ্যমে আবেদন করবেন, আর আপনি আপনার ড্যাশবোর্ড থেকে আবেদনগুলো পর্যালোচনা করবেন।",
-      "saveDraft": "খসড়া সংরক্ষণ করুন",
-      "publish": "প্রকাশ করুন"
+      "workplaceType": "Workplace type",
+      "notSpecified": "Not specified",
+      "employmentType": "Employment type",
+      "salary": "Salary (optional)",
+      "salaryMin": "Min",
+      "salaryMax": "Max",
+      "currency": "Currency",
+      "salaryInterval": "Per",
+      "skills": "Skills",
+      "addSkill": "Add a skill",
+      "applicationMode": "How do people apply?",
+      "applyViaMention": "On Mention",
+      "applyExternally": "External link",
+      "externalApplyUrl": "Application URL",
+      "applyViaMentionHint": "Applicants apply through Mention, and you’ll review applications from your dashboard.",
+      "saveDraft": "Save draft",
+      "publish": "Publish"
     },
     "edit": {
-      "saved": "চাকরি হালনাগাদ হয়েছে",
-      "failed": "এই পরিবর্তনগুলো সংরক্ষণ করা যায়নি",
-      "title": "চাকরি সম্পাদনা করুন",
-      "loadFailed": "এই চাকরি লোড করা যায়নি",
-      "save": "পরিবর্তন সংরক্ষণ করুন",
-      "metricsViews": "ভিউ",
-      "metricsApplyStarts": "আবেদন শুরু",
-      "metricsExternalClicks": "বাইরের ক্লিক",
-      "metricsCompleted": "সম্পন্ন আবেদন"
+      "saved": "Job updated",
+      "failed": "Could not save these changes",
+      "title": "Edit job",
+      "loadFailed": "Could not load this job",
+      "save": "Save changes",
+      "metricsViews": "Views",
+      "metricsApplyStarts": "Apply starts",
+      "metricsExternalClicks": "External clicks",
+      "metricsCompleted": "Completed applications"
     },
     "apply": {
-      "thisEmployer": "এই নিয়োগকর্তা",
-      "resumeAttached": "জীবনবৃত্তান্ত সংযুক্ত",
-      "submitted": "আবেদন পাঠানো হয়েছে",
-      "failed": "আপনার আবেদন জমা দেওয়া যায়নি",
-      "title": "আবেদন করুন",
-      "unavailable": "Mention-এ এই চাকরির জন্য আবেদন করা যাবে না",
-      "notAccepting": "এই চাকরিতে এখন আবেদন নেওয়া হচ্ছে না",
-      "reviewTitle": "আপনি কী শেয়ার করছেন দেখে নিন",
-      "reviewSubtitle": "{{employer}} ঠিক এটুকুই দেখতে পাবেন। আপনার Mention অ্যাকাউন্টের আর কিছুই শেয়ার করা হয় না।",
-      "displayName": "নাম",
-      "notProvided": "দেওয়া হয়নি",
-      "contactMethod": "যোগাযোগের মাধ্যম (ইমেইল ইত্যাদি)",
-      "coverNote": "কভার নোট (ঐচ্ছিক)",
-      "portfolio": "পোর্টফোলিওর লিঙ্ক (ঐচ্ছিক)",
-      "resume": "জীবনবৃত্তান্ত",
-      "backToEdit": "সম্পাদনা করুন",
-      "submit": "আবেদন জমা দিন",
-      "privacyNote": "এখানে আপনি যে ঘরগুলো পূরণ করবেন শুধু সেগুলোই নিয়োগকর্তার সঙ্গে শেয়ার করা হয়; আপনার পোস্ট, ফলো, লাইক বা ডিএম কখনোই নয়।",
-      "signInRequired": "আবেদন করতে সাইন ইন করুন",
-      "addLink": "একটি লিঙ্ক যোগ করুন",
-      "attachResume": "জীবনবৃত্তান্ত সংযুক্ত করুন",
-      "review": "পর্যালোচনা করে জমা দিন"
+      "thisEmployer": "this employer",
+      "resumeAttached": "Resume attached",
+      "submitted": "Application sent",
+      "failed": "Could not submit your application",
+      "title": "Apply",
+      "unavailable": "This job cannot be applied to on Mention",
+      "notAccepting": "This job is not currently accepting applications",
+      "reviewTitle": "Review what you are sharing",
+      "reviewSubtitle": "This is exactly what {{employer}} will see. Nothing else about your Mention account is shared.",
+      "displayName": "Name",
+      "notProvided": "Not provided",
+      "contactMethod": "Contact method (email, etc.)",
+      "coverNote": "Cover note (optional)",
+      "portfolio": "Portfolio links (optional)",
+      "resume": "Resume",
+      "backToEdit": "Edit",
+      "submit": "Submit application",
+      "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+      "addLink": "Add a link",
+      "attachResume": "Attach a resume",
+      "review": "Review and submit"
     },
     "applications": {
-      "title": "আবেদন",
-      "all": "সব",
-      "forbidden": "শুধু এই চাকরির পরিচালকরাই আবেদন দেখতে পারেন",
-      "errorTitle": "আবেদনগুলো লোড করা যায়নি",
-      "emptyTitle": "এখনও কোনো আবেদন নেই",
-      "unnamed": "আবেদনকারী",
-      "viewDetails": "বিবরণ দেখুন",
-      "statusUpdated": "অবস্থা হালনাগাদ হয়েছে",
-      "statusFailed": "অবস্থা হালনাগাদ করা যায়নি",
-      "noteFailed": "এই নোট যোগ করা যায়নি",
-      "appliedAgo": "আবেদন করেছেন {{time}}",
-      "contact": "যোগাযোগ",
-      "coverNote": "কভার নোট",
-      "portfolio": "পোর্টফোলিওর লিঙ্ক",
-      "viewResume": "জীবনবৃত্তান্ত দেখুন",
-      "changeStatus": "অবস্থা বদলান",
-      "internalNotes": "অভ্যন্তরীণ নোট (আবেদনকারীকে কখনো দেখানো হয় না)",
-      "noNotes": "এখনও কোনো নোট নেই",
-      "addNote": "একটি নোট যোগ করুন"
+      "title": "Applications",
+      "all": "All",
+      "forbidden": "Only this job’s operators can view applications",
+      "errorTitle": "Could not load applications",
+      "emptyTitle": "No applications yet",
+      "unnamed": "Applicant",
+      "viewDetails": "View details",
+      "statusUpdated": "Status updated",
+      "statusFailed": "Could not update status",
+      "noteFailed": "Could not add this note",
+      "appliedAgo": "Applied {{time}}",
+      "contact": "Contact",
+      "coverNote": "Cover note",
+      "portfolio": "Portfolio links",
+      "viewResume": "View resume",
+      "changeStatus": "Change status",
+      "internalNotes": "Internal notes (never shown to the applicant)",
+      "noNotes": "No notes yet",
+      "addNote": "Add a note"
     },
     "signInRequired": "চাকরির বিজ্ঞাপন প্রকাশ করতে সাইন ইন করুন",
-    "signInRequiredDesc": "চাকরির বিজ্ঞাপন আপনার পরিচালিত কোনো প্রতিষ্ঠান বা প্রকল্প অ্যাকাউন্ট থেকে প্রকাশ করা হয়।",
-    "workplace": {
-      "onsite": "অফিসে",
-      "hybrid": "হাইব্রিড",
-      "remote": "দূর থেকে"
-    },
-    "employment": {
-      "fullTime": "পূর্ণকালীন",
-      "partTime": "খণ্ডকালীন",
-      "contract": "চুক্তিভিত্তিক",
-      "temporary": "অস্থায়ী",
-      "internship": "ইন্টার্নশিপ",
-      "volunteer": "স্বেচ্ছাসেবী",
-      "perDiem": "দৈনিক ভিত্তিতে",
-      "other": "অন্যান্য"
-    },
-    "interval": {
-      "hour": "ঘণ্টা",
-      "day": "দিন",
-      "week": "সপ্তাহ",
-      "month": "মাস",
-      "year": "বছর"
-    },
-    "salary": {
-      "upTo": "সর্বোচ্চ {{amount}}"
-    },
-    "reportReason": {
-      "scam": "প্রতারণা বা জালিয়াতি",
-      "discriminatory": "বৈষম্যমূলক",
-      "alreadyFilled": "পদটি ইতিমধ্যে পূরণ হয়েছে",
-      "duplicate": "ডুপ্লিকেট তালিকা",
-      "misleading": "বিভ্রান্তিকর তথ্য",
-      "other": "অন্যান্য"
-    },
-    "status": {
-      "paused": "বিরতিতে",
-      "closed": "বন্ধ",
-      "expired": "মেয়াদোত্তীর্ণ",
-      "draft": "খসড়া"
-    }
+    "signInRequiredDesc": "চাকরির বিজ্ঞাপন আপনার পরিচালিত কোনো প্রতিষ্ঠান বা প্রকল্প অ্যাকাউন্ট থেকে প্রকাশ করা হয়।"
   },
   "notFound": {
     "title": "এই পাতাটি নেই",
@@ -4173,37 +3447,37 @@
     "free": "বিনামূল্যে"
   },
   "events": {
-    "title": "ইভেন্ট",
-    "loading": "ইভেন্ট লোড হচ্ছে…",
-    "unavailable": "এই ইভেন্টটি পাওয়া যাচ্ছে না।",
-    "retry": "আবার চেষ্টা করুন",
-    "cancelled": "এই ইভেন্টটি বাতিল করা হয়েছে।",
-    "signIn": "নিবন্ধনের জন্য সাইন ইন করুন",
-    "privacy": "উপস্থিতি ডিফল্টভাবে ব্যক্তিগত। আয়োজকেরা সম্পূর্ণ অংশগ্রহণকারীর তালিকা দেখতে পারেন।",
-    "public": "আমাকে সর্বজনীনভাবে দেখান",
-    "visible": "আপনার উপস্থিতি সর্বজনীন।",
-    "private": "আপনার উপস্থিতি ব্যক্তিগত।",
-    "saveVisibility": "দৃশ্যমানতার পছন্দ সংরক্ষণ করুন",
-    "register": "নিবন্ধন করুন",
-    "withdraw": "আমার উপস্থিতি বাতিল করুন",
-    "fullRoster": "সব অংশগ্রহণকারী দেখুন (শুধু আয়োজকদের জন্য)",
-    "publicRoster": "সর্বজনীন অংশগ্রহণকারী দেখুন",
-    "rosterFailed": "অংশগ্রহণকারীদের লোড করা যায়নি।",
-    "attendee": "অংশগ্রহণকারী",
-    "privateLabel": "ব্যক্তিগত",
-    "more": "আরও লোড করুন",
-    "edit": "ইভেন্ট সম্পাদনা করুন",
-    "cancel": "ইভেন্ট বাতিল করুন",
-    "cancelWarning": "বাতিল স্থায়ী। অংশগ্রহণকারীদের জানানো হবে।",
-    "confirmCancel": "বাতিল নিশ্চিত করুন",
-    "keep": "ইভেন্ট রাখুন",
-    "failed": "সংরক্ষণ করা যায়নি। ইভেন্টটি পূর্ণ, বন্ধ বা পরিবর্তিত হতে পারে। রিফ্রেশ করে আবার চেষ্টা করুন।",
-    "noticeUpdated": "আপনি যে ইভেন্টে যাচ্ছেন সেটি হালনাগাদ করেছেন",
-    "noticeCancelled": "আপনি যে ইভেন্টে যাচ্ছেন সেটি বাতিল করেছেন",
-    "capacity": "ধারণক্ষমতা (সীমাহীনের জন্য খালি রাখুন)",
-    "manage": "ইভেন্টের বিবরণ ও উপস্থিতি পরিচালনা করুন",
-    "attendance_one": "{{count}} জন যাচ্ছেন",
-    "attendance_other": "{{count}} জন যাচ্ছেন"
+    "title": "Event",
+    "loading": "Loading event…",
+    "unavailable": "This event is unavailable.",
+    "retry": "Try again",
+    "cancelled": "This event has been cancelled.",
+    "signIn": "Sign in to register",
+    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
+    "public": "Show me publicly",
+    "visible": "Your attendance is public.",
+    "private": "Your attendance is private.",
+    "saveVisibility": "Save visibility choice",
+    "register": "Register",
+    "withdraw": "Cancel my attendance",
+    "fullRoster": "View all attendees (organizers only)",
+    "publicRoster": "View public attendees",
+    "rosterFailed": "Could not load attendees.",
+    "attendee": "Attendee",
+    "privateLabel": "Private",
+    "more": "Load more",
+    "edit": "Edit event",
+    "cancel": "Cancel event",
+    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
+    "confirmCancel": "Confirm cancellation",
+    "keep": "Keep event",
+    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
+    "noticeUpdated": "updated an event you are attending",
+    "noticeCancelled": "cancelled an event you are attending",
+    "capacity": "Capacity (leave empty for unlimited)",
+    "manage": "Manage event details and attendance",
+    "attendance_one": "{{count}} attending",
+    "attendance_other": "{{count}} attending"
   },
   "safety": {
     "contentUnavailable": "এই বিষয়বস্তু উপলভ্য নেই",
@@ -4263,11 +3537,7 @@
       "starterPacks": "স্টার্টার প্যাক"
     },
     "trending": {
-      "title": "এখন ট্রেন্ডিং",
-      "empty": "কোনো ট্রেন্ডিং বিষয় উপলব্ধ নেই",
-      "yesterday": "গতকাল",
-      "dayTrends_one": "{{date}} · {{count}}টি ট্রেন্ড",
-      "dayTrends_other": "{{date}} · {{count}}টি ট্রেন্ড"
+      "title": "এখন ট্রেন্ডিং"
     }
   },
   "discovery": {
@@ -4281,26 +3551,25 @@
     "placeholder": "Mention-এ খুঁজুন"
   },
   "auth": {
-    "signup": {
-      "legalNotice": "সাইন আপ করলে আপনি Mention-এর {{terms}} ও {{privacy}} মেনে নিচ্ছেন।"
-    },
     "signIn": {
       "createAccount": "অ্যাকাউন্ট তৈরি করুন",
       "valueProp": "একটি অ্যাকাউন্ট দিয়েই Mention ও পুরো ফেডিভার্সের মানুষদের অনুসরণ করুন।",
       "subtitle": "এই মুহূর্তে বিশ্বে যা ঘটছে দেখুন।",
       "title": "Mention-এ লগ ইন করুন",
-      "withOxy": "Oxy দিয়ে সাইন ইন করুন",
-      "commonsMissing": "Commons নেই? আপনার Oxy ID দিয়ে সাইন ইন করতে অ্যাপটি নিন।",
-      "failed": "আমরা আপনাকে সাইন ইন করতে পারিনি। আবার চেষ্টা করুন।",
-      "signOutFailed": "আমরা আপনাকে সাইন আউট করতে পারিনি। আবার চেষ্টা করুন।"
+      "withOxy": "Oxy দিয়ে সাইন ইন করুন"
     },
     "banner": {
-      "continueWithOxy": "Oxy দিয়ে চালিয়ে যান",
       "createAccount": "অ্যাকাউন্ট তৈরি করুন",
       "signIn": "সাইন ইন",
       "title": "যা ঘটছে তা মিস করবেন না",
       "subtitle": "Mention-এর মানুষই সবার আগে জানেন।",
-      "listEnd": "আরও দেখতে সাইন ইন করুন"
+      "continueWithOxy": "Oxy দিয়ে চালিয়ে যান"
+    },
+    "gate": {
+      "title": "আরও দেখতে একটি বিনামূল্যের অ্যাকাউন্ট তৈরি করুন"
+    },
+    "signup": {
+      "legalNotice": "সাইন আপ করলে আপনি Mention-এর {{terms}} ও {{privacy}} মেনে নিচ্ছেন।"
     }
   },
   "welcome": {
@@ -4311,9 +3580,7 @@
     "finish": "সম্পন্ন",
     "interests": {
       "title": "আপনার আগ্রহ কিসে?",
-      "friends": "বন্ধু ও পরিবার",
-      "friendsHint": "«আপনার জন্য» ফিডে আপনি যাদের অনুসরণ করেন তাদের আরও পোস্ট দেখবেন।",
-      "description": "আরও বিষয় ও মানুষ খুঁজে পেতে একটি বিষয় বেছে নিন। কাউকে অনুসরণ করতে তার নামে ট্যাপ করুন।"
+      "description": "কয়েকটি বিষয় বেছে নিন। এগুলো আপনার ফিড গড়ে তোলে এবং প্রতিটি Oxy অ্যাপে আপনার সাথে থাকে।"
     },
     "people": {
       "title": "অনুসরণ করার মতো মানুষ খুঁজুন",
@@ -4325,33 +3592,14 @@
       "loadError": "স্টার্টার প্যাক লোড করা যায়নি।",
       "signInToFollow": "একটি স্টার্টার প্যাক অনুসরণ করতে সাইন ইন করুন।",
       "followAll": "সবাইকে অনুসরণ করুন",
-      "followingAll": "সবাইকে অনুসরণ করছেন",
-      "followNamed": "{{name}}-কে ফলো করুন",
-      "peopleError": "পরামর্শ লোড করা যায়নি।",
-      "packMembers_one": "{{count}}টি অ্যাকাউন্ট",
-      "packMembers_other": "{{count}}টি অ্যাকাউন্ট",
-      "selected_one": "ফলো করার জন্য {{count}} জন",
-      "selected_other": "ফলো করার জন্য {{count}} জন"
+      "followingAll": "সবাইকে অনুসরণ করছেন"
     },
     "profile": {
       "title": "নিজের মতো করে নিন",
       "description": "একটি ছবি ও বায়ো যোগ করুন যাতে মানুষ জানে তারা কাকে অনুসরণ করছে।",
       "heading": "আপনার প্রোফাইল",
       "body": "একটি ছবি ও ছোট বায়ো মানুষকে আপনাকে ফিরে অনুসরণ করতে সাহায্য করে। সেটিংসে যেকোনো সময় এগুলো বদলাতে পারবেন।",
-      "edit": "প্রোফাইল সম্পাদনা",
-      "bioPlaceholder": "আপনার বায়ো এখানে দেখা যাবে।",
-      "photoSet": "যোগ করা হয়েছে"
-    },
-    "notNow": "এখন নয়",
-    "preview": "প্রিভিউ",
-    "done": {
-      "title": "সব প্রস্তুত",
-      "body": "আপনার ফিড প্রস্তুত। আপনার আগ্রহ এবং কাকে ফলো করবেন তা যেকোনো সময় বদলাতে পারবেন।",
-      "cta": "আমার ফিডে যান",
-      "topics_one": "{{count}}টি বিষয়",
-      "topics_other": "{{count}}টি বিষয়",
-      "people_one": "{{count}} জন",
-      "people_other": "{{count}} জন"
+      "edit": "প্রোফাইল সম্পাদনা"
     }
   },
   "privateMentions": {
@@ -4375,464 +3623,7 @@
       "subtitle": "যে পোস্ট শুধু আপনি ও উল্লিখিত ব্যক্তিরা দেখতে পান, সেগুলো এখানে দেখা যাবে। কম্পোজারে \"ব্যক্তিগত উল্লেখ\" বেছে একটি শুরু করুন।"
     }
   },
-  "trust": {
-    "explainer": {
-      "title": "বিশ্বাসের ব্যাজ",
-      "thisAccount": "এই অ্যাকাউন্ট {{score}}% বিশ্বাস অর্জন করেছে।",
-      "meaning": "ব্যাজটি একটি অ্যাকাউন্টের অর্জিত Oxy Ethos দেখায়: বিশ্বস্ত মানুষের সমর্থন পেয়ে, যাচাইকৃত প্রকৃত ব্যক্তি হয়ে এবং মডারেশনে সাহায্য করে।",
-      "scale": "ব্যাজটি Oxy Ethos-এর মাধ্যমে অর্জিত ১% থেকে ১০০% পর্যন্ত একটি শতাংশ দেখায়। শতাংশ যত বেশি, ব্যাজ তত নীল।",
-      "notForSale": "এই ব্যাজ কেউ কিনতে পারে না বা উপহার পেতে পারে না। এটি বিক্রির জন্য নয় এবং স্টাফ এটি দিতে পারে না। এটি শুধু অর্জিত Ethos প্রতিফলিত করে।",
-      "noBadge": "ব্যাজ না থাকার মানে এখনও Ethos নেই। এটি খারাপ অবস্থানের লক্ষণ নয়।",
-      "yourScore": "নিজের শতাংশ জানতে প্রোফাইলে নামের পাশের ব্যাজটি দেখুন, অথবা সম্পর্কে-র অধীনে বিশ্বাস খুলুন। Oxy Ethos অর্জনের সাথে সাথে এটি বাড়ে।",
-      "earnTitle": "কীভাবে Ethos অর্জিত হয়",
-      "done": "বুঝেছি"
-    }
-  },
-  "promotion": {
-    "title": "Boost",
-    "balance": "Boost, ব্যালান্স {{balance}}",
-    "loadFailed": "Boost-এর বিবরণ লোড করা যায়নি।",
-    "boostedBy": "যাঁরা Boost করেছেন",
-    "noBoosters": "দেখানোর মতো কোনো Boost-দাতা নেই।",
-    "moreBoosters": "আরও Boost-দাতা দেখুন",
-    "boostersLoadFailed": "আরও Boost-দাতা লোড করা যায়নি।",
-    "topUp": "Boost ব্যালান্সে অর্থ যোগ করুন",
-    "amount": "পরিমাণ ({{currency}})",
-    "minimum": "সর্বনিম্ন {{amount}}",
-    "declaration": "এই পোস্টটি রাজনৈতিক বা ইস্যুভিত্তিক বিজ্ঞাপন নয়। রাজনৈতিক ও ইস্যুভিত্তিক বিজ্ঞাপন Mention-এ Boost করা যায় না।",
-    "recipient": "আপনার ক্রয় Oxy Platforms, Inc.-এর কাছ থেকে। পোস্টের লেখক কোনো অর্থ পান না।",
-    "continue": "পেমেন্টে এগিয়ে যান",
-    "checkoutFailed": "পেমেন্ট শুরু করা যায়নি। আবার চেষ্টা করুন।",
-    "checkoutUnavailable": "Boost পেমেন্ট এখন অনুপলব্ধ।",
-    "paymentSubmitted": "পেমেন্ট জমা হয়েছে। Oxy নিশ্চিত করার পর ব্যালান্স হালনাগাদ হবে।",
-    "ineligible": {
-      "political": "রাজনৈতিক কনটেন্ট Boost করা যায় না।",
-      "protected": "শুধু বয়স নিশ্চিত হওয়া প্রাপ্তবয়স্ক অ্যাকাউন্টই পোস্ট Boost করতে পারে।",
-      "original": "শুধু মূল পোস্ট Boost করা যায়।",
-      "public": "শুধু সর্বজনীন পোস্ট Boost করা যায়।",
-      "published": "শুধু প্রকাশিত পোস্ট Boost করা যায়।",
-      "audience": "লেখক কারা তাঁর পোস্ট দেখতে পারবেন তা সীমিত করেছেন।",
-      "restricted": "সীমিত কনটেন্টের পোস্ট Boost করা যায় না।",
-      "category": "এই বিভাগের কনটেন্ট Boost করা যায় না।",
-      "pending": "যোগ্যতার জন্য এই পোস্টটি এখনও পর্যালোচনা করা হচ্ছে।",
-      "reported": "এই পোস্টটি রিপোর্ট করা হয়েছে, তাই Boost করা যাবে না।",
-      "unavailable": "এই পোস্ট Boost করা যায় না।",
-      "othersDisabled": "লেখক অন্য অ্যাকাউন্টের Boost বন্ধ করে রেখেছেন।"
-    },
-    "commercialNotice": "কোনো পণ্য, সেবা বা ব্যবসার প্রচারে এই পোস্ট Boost করলে সেটি পোস্টে আপনাকেই স্পষ্ট করে জানাতে হবে। Mention আপনার জন্য কোনো বিজ্ঞাপনের লেবেল যোগ করবে না।",
-    "immediateStart": "আমি {{terms}} মেনে নিচ্ছি এবং বুস্ট এখনই শুরু হোক চাই; আমি জানি, একবার প্রয়োগ হয়ে গেলে আমি চুক্তি থেকে সরে আসার অধিকার হারাই।",
-    "termsLink": "শর্তাবলি",
-    "remove": "এই পোস্ট থেকে Boost সরান",
-    "removeDescription": "পোস্টটি আর সুপারিশে বাড়তি গুরুত্ব পাবে না। পেমেন্ট স্বয়ংক্রিয়ভাবে ফেরত দেওয়া হবে না।",
-    "removed": "এই পোস্ট থেকে Boost সরানো হয়েছে।",
-    "removeFailed": "Boost সরানো যায়নি। আবার চেষ্টা করুন।",
-    "withdraw": "এখানে চুক্তি থেকে সরে আসুন",
-    "confirmWithdrawal": "প্রত্যাহার নিশ্চিত করুন",
-    "withdrawn": "Oxy আপনার প্রত্যাহারের অনুরোধ পেয়েছে। আপনি ইমেইলে একটি প্রাপ্তিস্বীকার পাবেন।",
-    "withdrawFailed": "আপনার প্রত্যাহার জমা দেওয়া যায়নি। আবার চেষ্টা করুন।",
-    "withdrawUnavailable": "প্রত্যাহার এখন অনুপলব্ধ।",
-    "decisionReference": "সিদ্ধান্তের রেফারেন্স {{reference}}",
-    "amountRange": "সর্বনিম্ন {{minimum}} · সর্বোচ্চ {{maximum}}",
-    "reviewChanged": "চেকআউটের শর্ত বদলে গেছে। সেগুলো দেখে নিন এবং তাৎক্ষণিক শুরু আবার নিশ্চিত করুন।",
-    "withdrawalsTitle": "Boost প্রত্যাহার",
-    "withdrawalsLoadFailed": "প্রত্যাহারের যোগ্য আরও Boost লোড করা যায়নি।",
-    "moreWithdrawals": "আরও Boost দেখুন",
-    "totalWithTax": "ভ্যাট ও অন্যান্য প্রযোজ্য কর সহ মোট · {{amount}}",
-    "postInfo": "পোস্টের তথ্য",
-    "boosted": "এই পোস্টে একটি Boost আছে।",
-    "paidBy": "Boost-এর অর্থ দিয়েছেন {{payer}}",
-    "donation": "এই পোস্টের লেখক এই Boost-এর অর্থ দেননি।",
-    "whyRanking": "Boost হলো আপনার জন্য-এর সাজানো সুপারিশে কোনো পোস্টকে বেশি গুরুত্ব দিতে দেওয়া অর্থ; হয়তো সেই কারণেই আপনি এটি দেখছেন। পোস্টটি আগে থেকেই সুপারিশযোগ্য হতে হয়েছে, আর গুরুত্ব নির্ভর করে অবশিষ্ট অর্থ ও বিতরণের গতির ওপর।",
-    "whyTargeting": "Boost কোনো ব্যক্তিগত টার্গেটিং বা সংবেদনশীল তথ্য ব্যবহার করে না। এর বাড়তি গুরুত্ব শুধু বয়স নিশ্চিত হওয়া প্রাপ্তবয়স্কদের ক্ষেত্রে প্রযোজ্য।",
-    "whyOptOut": "গোপনীয়তা সেটিংস থেকে আপনি Boost থাকা সুপারিশ লুকাতে পারেন।",
-    "privacySettings": "গোপনীয়তা সেটিংস",
-    "transparency": "Boost স্বচ্ছতার রেকর্ড"
-  },
-  "topicContext": {
-    "label": "Mention-এর পক্ষ থেকে প্রেক্ষাপট",
-    "asOf": "{{date}} অনুযায়ী",
-    "stat": {
-      "source": "সূত্র",
-      "accounts": "সূত্রগুলোর অফিসিয়াল অ্যাকাউন্ট",
-      "posts": "সূত্র অ্যাকাউন্টের পোস্ট",
-      "noPosts": "সূত্র অ্যাকাউন্টের পোস্ট এখনও এখানে পাওয়া যাচ্ছে না।",
-      "reports": "সর্বশেষ প্রতিবেদন",
-      "reportsEmpty": "এখন দেখানোর মতো কোনো প্রতিবেদন নেই।",
-      "reportsError": "এই মুহূর্তে প্রতিবেদন লোড করা যায়নি।",
-      "unavailable": "এই তথ্য পাওয়া যাচ্ছে না।"
-    }
-  },
-  "stories": {
-    "actionFailed": "এটি সম্পন্ন হয়নি। আবার চেষ্টা করুন।",
-    "close": "বন্ধ করুন",
-    "create": {
-      "add": "যোগ করুন",
-      "badLink": "এটি লিংকের মতো দেখাচ্ছে না",
-      "change": "পরিবর্তন করুন",
-      "closeFriends": "শুধু ঘনিষ্ঠ বন্ধুরা",
-      "failed": "আপনার স্টোরি শেয়ার করা যায়নি। আবার চেষ্টা করুন।",
-      "gallery": "গ্যালারি",
-      "link": "লিংক যোগ করুন",
-      "linkField": "example.com",
-      "mention": "কাউকে উল্লেখ করুন",
-      "mentionSearch": "লোক খুঁজুন",
-      "preview": "আপনার স্টোরি",
-      "removeHint": "সরাতে কোনো উল্লেখ বা লিংকে ট্যাপ করুন",
-      "share": "শেয়ার করুন",
-      "shared": "আপনার স্টোরি পোস্ট হয়েছে",
-      "sharing": "শেয়ার হচ্ছে…",
-      "text": "টেক্সট",
-      "title": "নতুন স্টোরি",
-      "words": "আপনার কথা",
-      "wordsPlaceholder": "লেখা শুরু করুন…",
-      "cardHint": "সরাতে টানুন, আকার বদলাতে চিমটি দিন",
-      "face": {
-        "modern": "মডার্ন",
-        "strong": "বোল্ড",
-        "serif": "সেরিফ",
-        "typewriter": "টাইপরাইটার",
-        "neon": "নিয়ন",
-        "classic": "ক্লাসিক"
-      },
-      "plateSolid": "গাঢ় ব্যাকগ্রাউন্ড",
-      "plateTranslucent": "স্বচ্ছ ব্যাকগ্রাউন্ড",
-      "plateNone": "ব্যাকগ্রাউন্ড নেই",
-      "alignStart": "শুরুর দিকে সারিবদ্ধ",
-      "alignEnd": "শেষের দিকে সারিবদ্ধ",
-      "alignCenter": "মাঝখানে",
-      "done": "সম্পন্ন",
-      "textSize": "আকার",
-      "sticker": {
-        "location": "অবস্থান",
-        "mention": "@মেনশন",
-        "music": "সংগীত",
-        "photo": "ছবি",
-        "gif": "GIF",
-        "addYours": "আপনার পালা",
-        "frames": "ফ্রেম",
-        "reveal": "রিভিল",
-        "addYoursMusic": "সংগীতে আপনার পালা",
-        "questions": "প্রশ্ন",
-        "avatar": "অবতার",
-        "addYoursTemplates": "আপনার পালা টেমপ্লেট",
-        "emoji": "ইমোজি রিঅ্যাকশন",
-        "poll": "পোল",
-        "link": "লিংক",
-        "slider": "ইমোজি স্লাইডার",
-        "hashtag": "#হ্যাশট্যাগ",
-        "countdown": "কাউন্টডাউন",
-        "sticker": "স্টিকার"
-      },
-      "oneOfEach": "একটি স্টোরিতে এর মধ্যে কেবল একটি থাকতে পারে",
-      "noAvatar": "আগে একটি প্রোফাইল ছবি যোগ করুন",
-      "gifs": "GIF",
-      "stickers": "স্টিকার",
-      "traySearch": "খুঁজুন",
-      "pollOptions": "পোলে দুই থেকে চারটি বিকল্প দিন",
-      "countdownWhen": "নাম দিন এবং ভবিষ্যতের একটি সময় বেছে নিন",
-      "placeSearch": "জায়গা খুঁজুন",
-      "noPlaces": "কোনো জায়গা পাওয়া যায়নি",
-      "noPeople": "কাউকে পাওয়া যায়নি",
-      "prompt": "আহ্বান",
-      "addYoursMusicPlaceholder": "আপনার গ্রীষ্মের গান যোগ করুন",
-      "songStart": "শুরু",
-      "otherSong": "অন্য গান বেছে নিন",
-      "songSearch": "সংগীত খুঁজুন",
-      "noSongs": "কোনো গান পাওয়া যায়নি",
-      "stopSnippet": "থামান",
-      "playSnippet": "চালান",
-      "pollQuestion": "প্রশ্ন",
-      "pollQuestionPlaceholder": "একটি প্রশ্ন করুন…",
-      "pollOption": "বিকল্প {n}",
-      "pollAdd": "বিকল্প যোগ করুন",
-      "sliderQuestion": "প্রশ্ন",
-      "sliderPlaceholder": "একটি প্রশ্ন করুন…",
-      "countdownName": "কাউন্টডাউনের নাম",
-      "countdownPlaceholder": "লঞ্চের দিন",
-      "countdownDay": "দিন",
-      "camera": "ক্যামেরা",
-      "frameCaption": "ক্যাপশন",
-      "frameCaptionPlaceholder": "ক্যাপশন লিখুন",
-      "hashtagPlaceholder": "#হ্যাশট্যাগ",
-      "questionPrompt": "প্রশ্ন",
-      "questionPlaceholder": "আমাকে প্রশ্ন করুন",
-      "addYoursPlaceholder": "এখন যা দেখছেন তা দেখান",
-      "templatePlaceholder": "নিজের মতো করে নিন",
-      "templateHint": "যারা যোগ দেবে তারা এই স্টোরির লেআউট থেকে শুরু করবে",
-      "revealPrompt": "আহ্বান",
-      "revealPlaceholder": "বলুন তো এটা কী 👀",
-      "revealHint": "কেউ আপনাকে মেসেজ না পাঠানো পর্যন্ত আপনার স্টোরি ঝাপসা থাকবে",
-      "full": "এই স্টোরিতে এগুলো আর যোগ করা যাবে না",
-      "draftSaved": "খসড়া সেভ হয়েছে",
-      "discardTitle": "এই স্টোরি বাদ দেবেন?",
-      "discardMessage": "পরে শেষ করতে খসড়া হিসেবে সেভ করুন।",
-      "discard": "বাদ দিন",
-      "keepEditing": "সম্পাদনা চালিয়ে যান",
-      "ground": "রং বদলান",
-      "removeMedia": "ছবি সরান",
-      "draw": "আঁকুন",
-      "saveDraft": "খসড়া সেভ করুন",
-      "yourStory": "আপনার স্টোরি",
-      "draftRestored": "আপনার খসড়া ফিরে এসেছে",
-      "brush": {
-        "marker": "মার্কার",
-        "highlighter": "হাইলাইটার",
-        "neon": "নিয়ন",
-        "eraser": "ইরেজার",
-        "pen": "কলম"
-      },
-      "drawSurface": "আপনার স্টোরিতে আঁকুন",
-      "undo": "পূর্বাবস্থায় ফেরান",
-      "brushWidth": "ব্রাশের আকার",
-      "allStickers": "সব স্টিকার",
-      "faces": "ফন্ট",
-      "colours": "রং",
-      "shareTitle": "এখানে শেয়ার করুন",
-      "yourStoryDetail": "যাঁরা আপনার স্টোরি দেখেন সবাই",
-      "closeFriendsDetail": "শুধু আপনার ক্লোজ ফ্রেন্ডস তালিকার মানুষ",
-      "save": "সেভ করুন",
-      "more": "আরও",
-      "fewerTools": "কম টুল দেখান",
-      "moreTools": "আরও টুল দেখান",
-      "mentionShort": "উল্লেখ করুন",
-      "closeFriendsShort": "ঘনিষ্ঠ বন্ধু",
-      "dropOnlyMedia": "একটি ছবি বা ভিডিও ছাড়ুন",
-      "effects": "ইফেক্ট",
-      "saveToPhotos": "সেভ করুন",
-      "saveFailed": "আপনার স্টোরি সেভ করা যায়নি",
-      "savedToPhotos": "আপনার ছবিতে সেভ হয়েছে",
-      "addCaption": "ক্যাপশন যোগ করুন…"
-    },
-    "delete": {
-      "message": "এটি সবার জন্য সরিয়ে দেওয়া হবে।",
-      "title": "এই স্টোরি মুছবেন?"
-    },
-    "highlight": {
-      "archiveEmpty": "এখনও কোনো স্টোরি নেই",
-      "archiveEmptyDesc": "আপনার শেয়ার করা স্টোরি শেষ হওয়ার পরও এখানে থাকে, হাইলাইট হিসেবে রাখার জন্য তৈরি।",
-      "cover": "কভার",
-      "coverUpload": "একটি ছবি বেছে নিন",
-      "delete": "হাইলাইট মুছুন",
-      "deleteLastMessage": "এটি হাইলাইটের একমাত্র স্টোরি, তাই হাইলাইটটি মুছে যাবে। স্টোরিটি আপনার আর্কাইভে থাকবে।",
-      "deleteMessage": "এর স্টোরিগুলো আপনার আর্কাইভে থাকবে।",
-      "deleteTitle": "এই হাইলাইট মুছবেন?",
-      "edit": "হাইলাইট সম্পাদনা করুন",
-      "newTitle": "নতুন হাইলাইট",
-      "next": "পরবর্তী",
-      "remove": "হাইলাইট থেকে সরান",
-      "removeMessage": "এটি আপনার আর্কাইভে থাকবে।",
-      "removeTitle": "এই স্টোরিটি হাইলাইট থেকে সরাবেন?",
-      "saveFailed": "হাইলাইট সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
-      "selected": "{count}টি নির্বাচিত",
-      "titleLabel": "শিরোনাম",
-      "addTitle": "হাইলাইটে যোগ করুন",
-      "added": "{title}-এ যোগ হয়েছে",
-      "alreadyIn": "আগে থেকেই {title}-এ আছে"
-    },
-    "highlightLabel": "{title}, হাইলাইট",
-    "highlightNew": "নতুন",
-    "highlightNewLabel": "নতুন হাইলাইট",
-    "highlights": "হাইলাইট",
-    "like": "পছন্দ",
-    "liked": "পছন্দ করেছেন",
-    "live": "লাইভ",
-    "loading": "স্টোরি লোড হচ্ছে",
-    "menu": {
-      "delete": "স্টোরি মুছুন",
-      "mute": "স্টোরি মিউট করুন",
-      "addToHighlight": "হাইলাইটে যোগ করুন",
-      "report": "স্টোরি রিপোর্ট করুন"
-    },
-    "more": "আরও",
-    "mute": "শব্দ বন্ধ করুন",
-    "muted": "আপনি আর আপনার ট্রেতে তাদের স্টোরি দেখবেন না",
-    "next": "পরের স্টোরি",
-    "noViewers": "এখনো কেউ এই স্টোরি দেখেনি",
-    "now": "এখন",
-    "pick": "স্টোরি",
-    "position": "স্টোরি {index} / {count}",
-    "previous": "আগের স্টোরি",
-    "react": "প্রতিক্রিয়া দিন",
-    "reactionSent": "প্রতিক্রিয়া পাঠানো হয়েছে",
-    "replySent": "উত্তর ব্যক্তিগতভাবে পাঠানো হয়েছে",
-    "seenBy": "{count} জন দেখেছেন",
-    "send": "পাঠান",
-    "sendMessage": "বার্তা পাঠান",
-    "share": "শেয়ার করুন",
-    "story": "স্টোরি",
-    "tileLabel": "{name}-এর স্টোরি",
-    "tray": "স্টোরি",
-    "unlike": "পছন্দ সরান",
-    "unmute": "শব্দ চালু করুন",
-    "unseenLabel": "{name}-এর স্টোরি, দেখা হয়নি",
-    "viewer": "স্টোরি",
-    "yours": "আপনার স্টোরি",
-    "addToStory": "আপনার স্টোরিতে যোগ করুন",
-    "watchFullClip": "পুরো ক্লিপ দেখুন",
-    "viewPost": "পোস্ট দেখুন",
-    "sharedUnavailable": "এই ক্লিপটি উপলব্ধ নেই",
-    "openShared": "ক্লিপটি খুলুন",
-    "camera": {
-      "explainTitle": "আপনার স্টোরিতে একটি মুহূর্ত শেয়ার করুন",
-      "explainMessage": "Mention আপনার স্টোরির জন্য ছবি তুলতে আপনার ক্যামেরা ব্যবহার করে। শাটার না চাপা পর্যন্ত কিছুই রেকর্ড হয় না।",
-      "allow": "ক্যামেরার অনুমতি দিন",
-      "gallery": "গ্যালারি থেকে বেছে নিন",
-      "blockedTitle": "ক্যামেরার অ্যাক্সেস বন্ধ",
-      "blockedMessage": "ফোনের সেটিংসে Mention-কে ক্যামেরা ব্যবহারের অনুমতি দিন, অথবা গ্যালারি থেকে একটি ছবি বেছে নিন।",
-      "openSettings": "সেটিংস খুলুন",
-      "signInTitle": "স্টোরি শেয়ার করতে সাইন ইন করুন",
-      "signInMessage": "আপনার স্টোরি আপনার ফলোয়ারদের কাছে পৌঁছায়।",
-      "signIn": "সাইন ইন করুন",
-      "title": "স্টোরি ক্যামেরা",
-      "close": "ক্যামেরা বন্ধ করুন",
-      "torch": "টর্চ",
-      "shutter": "ছবি তুলুন",
-      "flip": "ক্যামেরা বদলান",
-      "flashOn": "ফ্ল্যাশ চালু",
-      "flashAuto": "ফ্ল্যাশ অটো",
-      "flashOff": "ফ্ল্যাশ বন্ধ",
-      "settings": "ক্যামেরা সেটিংস",
-      "create": "তৈরি করুন",
-      "layout": "লেআউট",
-      "handsFree": "হ্যান্ডস-ফ্রি",
-      "railLess": "কম টুল",
-      "railMore": "আরও টুল",
-      "layoutCount": "{count}টি ছবি",
-      "modeClip": "ক্লিপ",
-      "modeLive": "লাইভ",
-      "modeStory": "স্টোরি",
-      "frontFirst": "সামনের ক্যামেরা দিয়ে শুরু করুন",
-      "frontFirstDetail": "ক্যামেরা আপনার দিকে মুখ করে খোলে",
-      "recordSound": "শব্দ রেকর্ড করুন",
-      "recordSoundDetail": "শাটার ধরে রেখে তোলা ভিডিওতে শব্দ থাকে",
-      "haptics": "ভাইব্রেশন",
-      "hapticsDetail": "স্টিকার জায়গামতো বসলে হালকা টোকা",
-      "backToCamera": "ক্যামেরা",
-      "addToStory": "স্টোরিতে যোগ করুন",
-      "recents": "সাম্প্রতিক",
-      "boomerang": "বুমেরাং",
-      "loopFailed": "আপনার বুমেরাং তৈরি করা যায়নি। আবার চেষ্টা করুন।"
-    },
-    "sticker": {
-      "reveal": "রিভিল",
-      "frames": "ফ্রেম",
-      "addYours": "আপনার পালা",
-      "poll": "পোল",
-      "questions": "প্রশ্ন",
-      "slider": "ইমোজি স্লাইডার",
-      "countdown": "কাউন্টডাউন",
-      "askMe": "আমাকে প্রশ্ন করুন"
-    },
-    "attribution": "Mention-এর {sticker}",
-    "addYoursApp": "Mention অ্যাপ থেকে যোগ দিন",
-    "answer": {
-      "field": "আপনার উত্তর",
-      "placeholder": "কিছু লিখুন…",
-      "private": "তারা শেয়ার না করলে আপনার উত্তর কেবল তারাই দেখবে।"
-    },
-    "responses": {
-      "title": "উত্তর · {count}",
-      "share": "শেয়ার করুন",
-      "hide": "লুকান",
-      "none": "এখনও কোনো উত্তর নেই"
-    },
-    "addYours": {
-      "count": "{count} জন যোগ দিয়েছে · শুরু করেছে {name}",
-      "none": "প্রথমে যোগ দিন"
-    },
-    "answerSent": "উত্তর পাঠানো হয়েছে",
-    "reminderSet": "শেষ হলে আমরা আপনাকে মনে করিয়ে দেব",
-    "liveSetup": {
-      "titleNeeded": "লাইভে যেতে একটি শিরোনাম যোগ করুন",
-      "everyone": "সবাই",
-      "followers": "আপনি যাদের অনুসরণ করেন",
-      "invited": "আমন্ত্রিতরা",
-      "addTitle": "শিরোনাম যোগ করুন…",
-      "whoSpeaks": "কে কথা বলতে পারবে",
-      "goLive": "লাইভে যান",
-      "audioRoom": "আপনার লাইভ একটি অডিও রুম"
-    },
-    "closeFriends": {
-      "add": "যোগ করুন",
-      "addLabel": "{name}-কে ঘনিষ্ঠ বন্ধুতে যোগ করুন",
-      "removeLabel": "{name}-কে ঘনিষ্ঠ বন্ধু থেকে সরান",
-      "search": "যোগ করার জন্য মানুষ খুঁজুন",
-      "description": "ঘনিষ্ঠ বন্ধুদের সঙ্গে শেয়ার করা স্টোরি শুধু এই তালিকার মানুষরাই দেখেন। কাউকে যোগ করলে বা সরালে কাউকে জানানো হয় না।",
-      "listTitle": "আপনার তালিকা ({count})",
-      "empty": "এখনও কোনো ঘনিষ্ঠ বন্ধু নেই",
-      "emptyDesc": "যোগ করতে উপরে মানুষ খুঁজুন। আপনার ঘনিষ্ঠ বন্ধুদের স্টোরি শুধু তাঁদের জন্য।",
-      "edit": "ঘনিষ্ঠ বন্ধু সম্পাদনা করুন"
-    },
-    "archive": "আর্কাইভ",
-    "archiveSignIn": "আপনার স্টোরি আর্কাইভ দেখতে সাইন ইন করুন",
-    "room": {
-      "two": "{first} + {second}",
-      "more": "{first} +{count}",
-      "label_one": "{name}, {count} জনের সঙ্গে লাইভ",
-      "label_other": "{name}, {count} জনের সঙ্গে লাইভ"
-    },
-    "notFound": "স্টোরি পাওয়া যায়নি",
-    "notFoundDetail": "এটির মেয়াদ শেষ হতে পারে, বা এটি আপনার সাথে শেয়ার করা হয়নি।"
-  },
-  "videoUpload": {
-    "signIn": "ভিডিও আপলোড করতে সাইন ইন করুন",
-    "signInDesc": "ভিডিও আপলোড ও প্রকাশ করতে আপনাকে সাইন ইন করতে হবে।",
-    "pickTitle": "একটি ভিডিও আপলোড করুন",
-    "pickDescription": "লম্বালম্বি ভিডিও “ছোট ভিডিও”-তে আর চওড়া ভিডিও “দেখুন”-এ দেখা যায়। প্রকাশ না করা পর্যন্ত আপনার ভিডিও ব্যক্তিগত থাকে।",
-    "pickFailed": "ফাইল বাছাইয়ের উইন্ডো খোলা যায়নি",
-    "notVideo": "একটি ভিডিও ফাইল বেছে নিন",
-    "preview": "আপনার ভিডিও",
-    "preparing": "প্রস্তুত হচ্ছে… {{percent}}",
-    "sending": "আপলোড হচ্ছে… {{percent}}",
-    "checking": "আপলোড যাচাই করা হচ্ছে…",
-    "done": "আপলোড সম্পূর্ণ হয়েছে",
-    "progress": "আপলোডের অগ্রগতি",
-    "cancel": "আপলোড বাতিল করুন",
-    "retry": "আবার চেষ্টা করুন",
-    "failed": "আপলোড থেমে গেছে। আবার শুরু করতে আবার চেষ্টা করুন।",
-    "quotaExceeded": "আপনার Oxy স্টোরেজ পূর্ণ। কিছু জায়গা খালি করে আবার চেষ্টা করুন।",
-    "tooLarge": "এই ভিডিওটি আপলোড করার জন্য খুব বড়।",
-    "blocked": "এই ভিডিওটি আপলোড করা যাবে না।",
-    "unreadable": "এই ফাইলটি পড়া যাচ্ছে না। অন্য একটি ভিডিও বেছে নিন।",
-    "titlePlaceholder": "আপনার ভিডিওর বর্ণনা দেয় এমন একটি শিরোনাম যোগ করুন",
-    "descriptionPlaceholder": "দর্শকদের আপনার ভিডিও সম্পর্কে জানান",
-    "chaptersHint": "ভিডিওটিকে অধ্যায়ে ভাগ করতে 0:00 থেকে শুরু করে প্রতিটি টাইমস্ট্যাম্প আলাদা লাইনে দিন (“0:00 ভূমিকা”)।",
-    "toClips": "লম্বালম্বি ভিডিও: এটি “ছোট ভিডিও”-তে দেখা যাবে।",
-    "toWatch": "চওড়া ভিডিও: এটি “দেখুন”-এ দেখা যাবে।",
-    "visibility": "কারা দেখতে পারবেন",
-    "followers": "ফলোয়ার",
-    "onlyMe": "শুধু আমি",
-    "thumbnail": "থাম্বনেইল হলো আপনার ভিডিও থেকে Oxy-এর নেওয়া একটি ফ্রেম।",
-    "discardTitle": "এই ভিডিওটি বাতিল করবেন?",
-    "discardMessage": "আপলোড থেমে যাবে এবং আপনি যা লিখেছেন তা হারিয়ে যাবে।",
-    "keepEditing": "সম্পাদনা চালিয়ে যান",
-    "published": "ভিডিও প্রকাশিত হয়েছে। এটি প্রক্রিয়া করা হচ্ছে এবং শীঘ্রই পূর্ণ মানে চলবে।",
-    "processing": "প্রক্রিয়া করা হচ্ছে…",
-    "processingNotice": "প্রক্রিয়া করা হচ্ছে… আপাতত এটি আপলোড করা অবস্থাতেই চলবে, প্রস্তুত হলে পূর্ণ মানে চলবে।",
-    "coverFailed": "কভার সেট করা যায়নি: ভিডিওর স্বয়ংক্রিয় কভারই থাকবে",
-    "cover": "কভার",
-    "coverFrame": "কভার ফ্রেম",
-    "coverAutomatic": "ফ্রেম বেছে নেওয়া পর্যন্ত স্বয়ংক্রিয়",
-    "coverChosen": "এই ফ্রেমটিই কভার"
-  },
   "watch": {
-    "watchLater": "পরে দেখুন",
-    "playlists": {
-      "public": "সর্বজনীন",
-      "unlisted": "তালিকাভুক্ত নয়",
-      "private": "ব্যক্তিগত",
-      "noVideos": "কোনো ভিডিও নেই",
-      "videoCount_one": "{{count}}টি ভিডিও",
-      "videoCount_other": "{{count}}টি ভিডিও"
-    },
-    "bell": {
-      "failed": "বিজ্ঞপ্তি পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।",
-      "on": "{{name}}-এর নতুন পোস্টের বিজ্ঞপ্তি পাবেন",
-      "off": "{{name}}-এর বিজ্ঞপ্তি বন্ধ",
-      "turnOff": "নতুন পোস্টের বিজ্ঞপ্তি বন্ধ করুন",
-      "turnOn": "নতুন পোস্টের বিজ্ঞপ্তি পান"
-    },
-    "copyLinkAt": "{{time}} থেকে লিঙ্ক কপি করুন",
     "replies": {
       "pinnedBy": "{{name}} পিন করেছেন",
       "heartedBy": "{{name}} হার্ট দিয়েছেন",
@@ -4843,99 +3634,35 @@
       "pinFailed": "উত্তরটি পিন করা যায়নি। আবার চেষ্টা করুন।",
       "heartFailed": "হার্ট পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।"
     },
-    "save": {
-      "title": "ভিডিও সেভ করুন…",
-      "added": "{{name}}-এ সেভ হয়েছে",
-      "removed": "{{name}} থেকে সরানো হয়েছে",
-      "failed": "ভিডিওটি সেভ করা যায়নি। আবার চেষ্টা করুন।",
-      "loadFailed": "আপনার প্লেলিস্ট লোড করা যায়নি",
-      "newPlaylist": "নতুন প্লেলিস্ট",
-      "create": "তৈরি করুন",
-      "createFailed": "প্লেলিস্ট তৈরি করা যায়নি। আবার চেষ্টা করুন।"
+    "title": "দেখুন",
+    "tabs": {
+      "all": "সব",
+      "films": "চলচ্চিত্র",
+      "documentaries": "ডকুমেন্টারি",
+      "series": "সিরিজ",
+      "videos": "ভিডিও",
+      "clips": "ক্লিপ"
     },
-    "queue": {
-      "next": "পরবর্তী: {{title}}"
-    },
-    "playlist": {
-      "title": "প্লেলিস্ট",
-      "playAll": "সব চালান",
-      "shuffle": "এলোমেলো",
-      "edit": "প্লেলিস্ট সম্পাদনা",
-      "delete": "প্লেলিস্ট মুছুন",
-      "deleteTitle": "এই প্লেলিস্ট মুছবেন?",
-      "deleteMessage": "প্লেলিস্টটি সবার জন্য মুছে যাবে। ভিডিওগুলো থাকবে।",
-      "empty": "এই প্লেলিস্টে এখনও কোনো ভিডিও নেই",
-      "failed": "এই প্লেলিস্ট পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।",
-      "moveUp": "উপরে সরান",
-      "moveDown": "নিচে সরান",
-      "remove": "{{name}} থেকে সরান",
-      "titleField": "শিরোনাম",
-      "visibility": "দৃশ্যমানতা",
-      "unavailable": "এই প্লেলিস্টটি উপলব্ধ নয়",
-      "unavailableDetail": "এটি ব্যক্তিগত হতে পারে, অথবা মুছে ফেলা হয়েছে।"
+    "sections": {
+      "kids": "শিশু"
     },
     "home": {
       "continue": "দেখা চালিয়ে যান",
       "forYou": "আপনার জন্য"
     },
-    "player": {
-      "volume": "ভলিউম",
-      "exitFullscreen": "ফুল স্ক্রিন থেকে বেরিয়ে আসুন",
-      "pictureInPicture": "পিকচার-ইন-পিকচার",
-      "exitPictureInPicture": "পিকচার-ইন-পিকচার থেকে বেরিয়ে আসুন",
-      "playbackSpeed": "প্লেব্যাকের গতি",
-      "settings": "সেটিংস",
-      "captions": "ক্যাপশন",
-      "off": "বন্ধ",
-      "chapters": "অধ্যায়",
-      "autoplay": "অটোপ্লে",
-      "upNext": "এরপর",
-      "replay": "আবার দেখুন",
-      "playNow": "এখনই চালান",
-      "quality": "কোয়ালিটি",
-      "auto": "অটো",
-      "loop": "লুপ",
-      "sleepTimer": "স্লিপ টাইমার",
-      "endOfVideo": "ভিডিওর শেষে",
-      "skipIntro": "ইন্ট্রো এড়িয়ে যান",
-      "audio": "অডিও"
+    "seeAll": "সব দেখুন",
+    "empty": "এখানে এখনও দেখার কিছু নেই",
+    "intro": {
+      "all": "Mention-এর জন্য লাইসেন্সকৃত বিনামূল্যের চলচ্চিত্র, ডকুমেন্টারি ও সিরিজ, আর মানুষের পোস্ট করা ভিডিও ও ক্লিপ — সবই Mention-এর নিজস্ব সার্ভার থেকে।",
+      "films": "Mention-এ বিনামূল্যের চলচ্চিত্র: ক্যাটালগের জন্য লাইসেন্সকৃত পূর্ণদৈর্ঘ্য ও স্বল্পদৈর্ঘ্য, Mention-এর নিজস্ব সার্ভার থেকে।",
+      "documentaries": "Mention-এ বিনামূল্যের ডকুমেন্টারি, ক্যাটালগের জন্য লাইসেন্সকৃত, Mention-এর নিজস্ব সার্ভার থেকে।",
+      "series": "Mention-এ সিরিজ, পর্ব ধরে ধরে, ক্যাটালগের জন্য লাইসেন্সকৃত, Mention-এর নিজস্ব সার্ভার থেকে।",
+      "videos": "Mention-এ মানুষের পোস্ট করা সর্বশেষ ভিডিও: দেখুন, পছন্দের চ্যানেল ফলো করুন এবং আলোচনায় যোগ দিন।",
+      "clips": "Mention-এ পোস্ট করা ছোট উল্লম্ব ক্লিপ, একের পর এক: পরেরটিতে সোয়াইপ করুন।"
     },
-    "transcript": {
-      "title": "ট্রান্সক্রিপ্ট",
-      "language": "ট্রান্সক্রিপ্টের ভাষা",
-      "failed": "ট্রান্সক্রিপ্ট লোড করা যায়নি",
-      "noMatches": "আপনার সার্চের সাথে কোনো লাইন মেলেনি",
-      "search": "ট্রান্সক্রিপ্টে সার্চ করুন",
-      "seek": "{{time}} থেকে চালান"
-    },
-    "embed": {
-      "sensitive": "এই ভিডিওটি সংবেদনশীল হিসেবে চিহ্নিত।",
-      "unavailable": "এই ভিডিওটি উপলব্ধ নয়।",
-      "watchOnMention": "Mention-এ দেখুন",
-      "openOnMention": "Mention-এ খুলুন"
-    },
-    "captions": {
-      "auto": "{{language}} (স্বয়ংক্রিয়)"
-    },
-    "library": {
-      "failed": "আপনার ইতিহাস পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।",
-      "pausedNote": "আপনার দেখার ইতিহাস বিরতিতে আছে। দেখা ভিডিও যোগ হয় না এবং যেখানে থেমেছিলেন সেখান থেকে চলে না।",
-      "resume": "দেখার ইতিহাস চালু করুন",
-      "pause": "দেখার ইতিহাস বিরতি দিন",
-      "clearAll": "সব দেখার ইতিহাস মুছুন",
-      "historyEmptyTitle": "এখনও কোনো দেখার ইতিহাস নেই",
-      "historyEmpty": "আপনি যে ভিডিও দেখেন তা এখানে দেখা যাবে।",
-      "remove": "দেখার ইতিহাস থেকে সরান",
-      "history": "ইতিহাস",
-      "clearMessage": "আপনার দেখা সব ভিডিও সরানো হবে, এবং কোনোটিই যেখানে থেমেছিলেন সেখান থেকে চলবে না।",
-      "clear": "মুছুন",
-      "clearTitle": "সব দেখার ইতিহাস মুছবেন?",
-      "pauseMessage": "বিরতির সময় দেখা ভিডিও ইতিহাসে যোগ হয় না এবং যেখানে থেমেছিলেন সেখান থেকে চলে না।",
-      "pauseConfirm": "বিরতি",
-      "signedOut": "আপনি কী দেখছেন তার হিসাব রাখুন",
-      "pauseTitle": "দেখার ইতিহাস বিরতি দেবেন?"
-    },
+    "emptySeries": "ক্যাটালগে এখনও কোনো সিরিজ নেই",
     "films": {
+      "skipIntro": "ইন্ট্রো এড়িয়ে যান",
       "graphicContent": "{{age}}+ · বিচলিত করার মতো দৃশ্য",
       "title": "চলচ্চিত্র",
       "movies": "চলচ্চিত্র",
@@ -4946,6 +3673,7 @@
       "license": "লাইসেন্স: {{name}}",
       "source": "উৎস",
       "directedBy": "পরিচালনা: {{name}}",
+      "titleLogoCredit": "শিরোনামের লোগো: {{credit}}",
       "blocked": "এই চলচ্চিত্রটি আপনার দেশে উপলব্ধ নয়",
       "missing": "চলচ্চিত্রটি উপলব্ধ নয়",
       "genres": {
@@ -4974,266 +3702,62 @@
       "termWhole": "এটি সম্পূর্ণ ও অপরিবর্তিত অবস্থায় প্রকাশিত হয়।",
       "termShareAlike": "এর থেকে তৈরি কোনো কাজ একই লাইসেন্সে শেয়ার করতে হবে।"
     },
-    "title": "দেখুন",
-    "tabs": {
-      "all": "সব",
-      "films": "চলচ্চিত্র",
-      "documentaries": "ডকুমেন্টারি",
-      "series": "সিরিজ",
-      "videos": "ভিডিও",
-      "clips": "ক্লিপ"
+    "watchLater": "পরে দেখুন",
+    "playlists": {
+      "public": "সর্বজনীন",
+      "unlisted": "তালিকাভুক্ত নয়",
+      "private": "ব্যক্তিগত",
+      "noVideos": "কোনো ভিডিও নেই",
+      "videoCount_one": "{{count}}টি ভিডিও",
+      "videoCount_other": "{{count}}টি ভিডিও"
     },
-    "sections": {
-      "kids": "শিশু"
+    "playlist": {
+      "title": "প্লেলিস্ট",
+      "playAll": "সব চালান",
+      "shuffle": "এলোমেলো",
+      "empty": "এই প্লেলিস্টে এখনও কোনো ভিডিও নেই",
+      "unavailable": "এই প্লেলিস্টটি উপলব্ধ নয়",
+      "unavailableDetail": "এটি ব্যক্তিগত হতে পারে, অথবা মুছে ফেলা হয়েছে।"
     },
-    "seeAll": "সব দেখুন",
-    "empty": "এখানে এখনও দেখার কিছু নেই",
-    "share": {
-      "post": "Mention-এ পোস্ট করুন",
-      "image": "শেয়ার ছবি"
-    },
-    "intro": {
-      "all": "Mention-এর জন্য লাইসেন্সকৃত বিনামূল্যের চলচ্চিত্র, ডকুমেন্টারি ও সিরিজ, আর মানুষের পোস্ট করা ভিডিও ও ক্লিপ — সবই Mention-এর নিজস্ব সার্ভার থেকে।",
-      "films": "Mention-এ বিনামূল্যের চলচ্চিত্র: ক্যাটালগের জন্য লাইসেন্সকৃত পূর্ণদৈর্ঘ্য ও স্বল্পদৈর্ঘ্য, Mention-এর নিজস্ব সার্ভার থেকে।",
-      "documentaries": "Mention-এ বিনামূল্যের ডকুমেন্টারি, ক্যাটালগের জন্য লাইসেন্সকৃত, Mention-এর নিজস্ব সার্ভার থেকে।",
-      "series": "Mention-এ সিরিজ, পর্ব ধরে ধরে, ক্যাটালগের জন্য লাইসেন্সকৃত, Mention-এর নিজস্ব সার্ভার থেকে।",
-      "videos": "Mention-এ মানুষের পোস্ট করা সর্বশেষ ভিডিও: দেখুন, পছন্দের চ্যানেল ফলো করুন এবং আলোচনায় যোগ দিন।",
-      "clips": "Mention-এ পোস্ট করা ছোট উল্লম্ব ক্লিপ, একের পর এক: পরেরটিতে সোয়াইপ করুন।"
-    },
-    "emptySeries": "ক্যাটালগে এখনও কোনো সিরিজ নেই"
+    "copyLinkAt": "{{time}} থেকে লিঙ্ক কপি করুন"
   },
-  "colorPreset": {
-    "teal": "নীলচে সবুজ",
-    "blue": "নীল",
-    "green": "সবুজ",
-    "yellow": "হলুদ",
-    "red": "লাল",
-    "purple": "বেগুনি",
-    "pink": "গোলাপি",
-    "sky": "আকাশি",
-    "orange": "কমলা",
-    "mint": "পুদিনা",
-    "oxy": "Oxy",
-    "faircoin": "FairCoin",
-    "pumpkin": "কুমড়া",
-    "gray": "স্লেট",
-    "brown": "বাদামি",
-    "peach": "পিচ",
-    "rose": "গোলাপ",
-    "mono": "একরঙা",
-    "grove": "কুঞ্জ + গাঁদা",
-    "ember": "টেরাকোটা + জাফরান",
-    "merlot": "রক্তলাল + প্রবাল",
-    "cobalt": "কোবাল্ট + সিগন্যাল হলুদ",
-    "jade": "জেড + ট্যানজারিন",
-    "pine": "পাইন + গোলাপ",
-    "olive": "জলপাই + লাইলাক",
-    "lagoon": "নীলচে সবুজ + প্রবাল",
-    "navy": "নেভি + এপ্রিকট",
-    "azure": "আকাশি + সিঁদুরে",
-    "violet": "বেগুনি ফুল + লেবু সবুজ",
-    "lavender": "ল্যাভেন্ডার + পিতল",
-    "plum": "বরই + জলরং",
-    "cherry": "চেরি + ফিকে নীল",
-    "chocolate": "চকলেট + সায়ান",
-    "graphite": "গ্রাফাইট + অম্লীয়",
-    "forest-fire": "বন + টকটকে লাল + গাঁদা",
-    "malachite-rush": "ম্যালাকাইট + তামা + কোবাল্ট",
-    "moss-voltage": "শ্যাওলা + পেট্রোল + বৈদ্যুতিক বেগুনি",
-    "viridian-orbit": "ভিরিডিয়ান + বেগুনি + সতর্কতা কমলা",
-    "acid-canopy": "অম্লীয় চাঁদোয়া + কোবাল্ট + ম্যাজেন্টা",
-    "pacific-flare": "প্রশান্ত + গেরুয়া + নীলচে বেগুনি",
-    "reef-pulse": "প্রবালপ্রাচীর + পোড়া কমলা + রাস্পবেরি",
-    "electric-tide": "বৈদ্যুতিক নীল + বেগুনি ফুল + অম্লীয় লেবু",
-    "arctic-signal": "আর্কটিক সায়ান + নেভি + ফুশিয়া",
-    "ultramarine-gold": "আল্ট্রামেরিন + মরচে + সোনালি",
-    "midnight-citrus": "মধ্যরাতের নীল + নীলচে সবুজ + লেবু হলুদ",
-    "persimmon-wave": "পার্সিমন + সামুদ্রিক + সূর্য হলুদ",
-    "solar-flux": "সৌর কমলা + ম্যাজেন্টা + গাঢ় সায়ান",
-    "paprika-current": "পাপরিকা + জলপাই + ফিরোজা",
-    "crimson-spark": "টকটকে লাল + নীলচে সবুজ + বৈদ্যুতিক লেবু",
-    "flamenco-sun": "ফ্লামেঙ্কো লাল + পান্না + সূর্যরশ্মি",
-    "saffron-depth": "জাফরান + বেগুনি গাঢ় + রাজকীয় নীল",
-    "clay-current": "মাটি + সোনালি + ফুশিয়া",
-    "bronze-neon": "ব্রোঞ্জ + পান্না + নিয়ন বেরি",
-    "copper-field": "তামা + পান্না + রাজকীয় নীল",
-    "umber-signal": "আম্বার + সমুদ্র সায়ান + সিগন্যাল সোনালি",
-    "amethyst-current": "অ্যামেথিস্ট + গেরুয়া + পান্না",
-    "ruby-current": "চুনি + বেগুনি ফুল + ফিরোজা",
-    "orchid-flare": "অর্কিড + পোড়া কমলা + সায়ান",
-    "garnet-acid": "গারনেট + নীল গাঢ় + অম্লীয় লেবু",
-    "indigo-ember": "নীল গাঢ় + অঙ্গার + ফিরোজা",
-    "raspberry-gold": "রাস্পবেরি + প্রাচীন সোনালি + কোবাল্ট",
-    "ink-orange": "কালি + বেগুনি + সতর্কতা কমলা",
-    "charcoal-lime": "কয়লা + কোবাল্ট + বৈদ্যুতিক লেবু",
-    "pewter-current": "দস্তা + বেগুনি + ফিরোজা",
-    "gemies": "Gemies"
-  },
-  "homeWidgets": {
-    "trendsList": {
-      "label": "ট্রেন্ডিং তালিকা",
-      "description": "Mention-এ এখন চলতি বিষয় আর হ্যাশট্যাগ, ক্রম অনুযায়ী।"
-    },
-    "trendsChips": {
-      "label": "ট্রেন্ডিং ট্যাগ",
-      "description": "ট্রেন্ডিং বিষয় আর হ্যাশট্যাগ, ট্যাপ করার মতো চিপ হিসেবে।"
-    },
-    "trendsCard": {
-      "label": "শীর্ষ ট্রেন্ড",
-      "description": "Mention-এ সবচেয়ে দ্রুত বাড়তে থাকা বিষয়, সাম্প্রতিক পরিমাণসহ।"
-    },
-    "posts": {
-      "label": "ট্রেন্ডিং পোস্ট",
-      "description": "Mention-এর এক্সপ্লোর ফিড থেকে একবারে একটি ট্রেন্ডিং পোস্ট।",
-      "eyebrow": "ট্রেন্ডিং",
-      "empty": "এখনও কোনো পোস্ট নেই"
-    },
-    "following": {
-      "label": "অনুসরণ করছেন",
-      "description": "আপনি যাদের অনুসরণ করেন তাদের একবারে একটি পোস্ট। সাইন ইন করা থাকতে হবে।",
-      "eyebrow": "অনুসরণ করছেন",
-      "empty": "এখানে এখনও কিছু নেই"
-    },
-    "trends": {
-      "title": "ট্রেন্ডিং",
-      "seeAll": "সব ট্রেন্ড দেখুন",
-      "eyebrow": "ট্রেন্ডিং",
-      "itemHashtag": "ট্রেন্ডিং · {count}টি পোস্ট",
-      "itemTopic": "ট্রেন্ডিং বিষয়",
-      "itemGeneric": "ট্রেন্ডিং",
-      "empty": "এখনও কোনো ট্রেন্ড নেই"
-    },
-    "feed": {
-      "signedOut": "যাদের অনুসরণ করেন তাদের দেখতে সাইন ইন করুন",
-      "noText": "লেখাহীন একটি পোস্ট",
-      "cardDescription": "{text}। পোস্ট করেছেন {author}।"
-    },
-    "openApp": "Mention খুলুন"
-  },
-  "shortcuts": {
-    "nextPost": "পরবর্তী পোস্ট",
-    "previousPost": "আগের পোস্ট",
-    "goHome": "হোমে যান",
-    "goActivity": "অ্যাক্টিভিটিতে যান",
-    "goExplore": "এক্সপ্লোরে যান",
-    "goSaved": "সংরক্ষিতে যান",
-    "goProfile": "প্রোফাইলে যান",
-    "showHelp": "কীবোর্ড শর্টকাট দেখান",
-    "closeModal": "ডায়ালগ বন্ধ করুন",
-    "title": "কীবোর্ড শর্টকাট",
-    "label": "কীবোর্ড শর্টকাট"
-  },
-  "termsNotice": {
-    "message": "আমরা আমাদের শর্তাবলি ও গোপনীয়তা নীতি হালনাগাদ করছি। পরিবর্তনগুলো {{date}} থেকে কার্যকর হবে।",
-    "terms": "শর্তাবলি",
-    "privacy": "গোপনীয়তা নীতি",
-    "dismiss": "বন্ধ করুন"
-  },
-  "clips": {
-    "camera": {
-      "discardPartTitle": "শেষ ক্লিপটি বাদ দেবেন?",
-      "discardPartMessage": "আপনার রেকর্ড করা শেষ অংশটি মুছে যাবে।",
-      "joinFailed": "আপনার ক্লিপ তৈরি করা যায়নি। আবার চেষ্টা করুন।",
-      "length": "দৈর্ঘ্য",
-      "speed": "গতি",
-      "timer": "টাইমার",
-      "undo": "শেষ ক্লিপটি বাদ দিন",
-      "next": "পরবর্তী",
-      "gallery": "গ্যালারি থেকে ভিডিও যোগ করুন",
-      "audio": "অডিও"
-    },
-    "review": {
-      "part": "ক্লিপ",
-      "title": "ক্লিপ সম্পাদনা",
-      "making": "আপনার ক্লিপ তৈরি হচ্ছে…",
-      "start": "শুরু",
-      "end": "শেষ",
-      "earlier": "আগে সরান",
-      "later": "পরে সরান",
-      "delete": "মুছুন"
+  "trust": {
+    "explainer": {
+      "title": "বিশ্বাসের ব্যাজ",
+      "thisAccount": "এই অ্যাকাউন্ট {{score}}% বিশ্বাস অর্জন করেছে।",
+      "meaning": "ব্যাজটি একটি অ্যাকাউন্টের অর্জিত Oxy Ethos দেখায়: বিশ্বস্ত মানুষের সমর্থন পেয়ে, যাচাইকৃত প্রকৃত ব্যক্তি হয়ে এবং মডারেশনে সাহায্য করে।",
+      "scale": "ব্যাজটি Oxy Ethos-এর মাধ্যমে অর্জিত ১% থেকে ১০০% পর্যন্ত একটি শতাংশ দেখায়। শতাংশ যত বেশি, ব্যাজ তত নীল।",
+      "notForSale": "এই ব্যাজ কেউ কিনতে পারে না বা উপহার পেতে পারে না। এটি বিক্রির জন্য নয় এবং স্টাফ এটি দিতে পারে না। এটি শুধু অর্জিত Ethos প্রতিফলিত করে।",
+      "noBadge": "ব্যাজ না থাকার মানে এখনও Ethos নেই। এটি খারাপ অবস্থানের লক্ষণ নয়।",
+      "yourScore": "নিজের শতাংশ জানতে প্রোফাইলে নামের পাশের ব্যাজটি দেখুন, অথবা সম্পর্কে-র অধীনে বিশ্বাস খুলুন। Oxy Ethos অর্জনের সাথে সাথে এটি বাড়ে।",
+      "earnTitle": "কীভাবে Ethos অর্জিত হয়",
+      "done": "বুঝেছি"
     }
-  },
-  "chat": {
-    "title": "চ্যাট",
-    "signIn": "চ্যাট ব্যবহার করতে সাইন ইন করুন",
-    "signInDesc": "Mention ও Allo-তে মানুষদের সঙ্গে আপনার চ্যাট, এন্ড-টু-এন্ড এনক্রিপ্টেড।"
-  },
-  "faircoin": {
-    "marketCap": "বাজার মূলধন {{amount}}",
-    "marketCapLabel": "বাজার মূলধন",
-    "supply": "প্রচলিত সরবরাহ",
-    "liquidity": "তারল্য",
-    "volume24h": "২৪ ঘণ্টার ভলিউম",
-    "source": "FairCoin এক্সপ্লোরার থেকে তথ্য",
-    "getFair": "FAIR নিন",
-    "chartLabel": "FairCoin মূল্যের চার্ট",
-    "range": {
-      "day": "১দি",
-      "week": "১স",
-      "month": "১মা",
-      "year": "১ব",
-      "all": "সব"
-    }
-  },
-  "chartCards": {
-    "changePeriod": "সময়কাল বদলান"
-  },
-  "tv": {
-    "signIn": {
-      "title": "Mention-এ সাইন ইন করুন"
-    },
-    "signOut": {
-      "title": "এই টিভিতে Mention থেকে সাইন আউট করবেন?"
-    },
-    "author": "চ্যানেল",
-    "channelLatest": "সর্বশেষ",
-    "channelPopular": "জনপ্রিয়",
-    "channelVideos": "ভিডিও",
-    "feedEmpty": "এখানে এখনও কিছু নেই",
-    "following": "অনুসরণ করছেন",
-    "saved": "সংরক্ষিত",
-    "fromFollowing": "যাদের আপনি অনুসরণ করেন তাদের থেকে",
-    "storyChannel": "{name}-এর চ্যানেল",
-    "folders": "ফোল্ডার",
-    "private": "ব্যক্তিগত",
-    "savedVideos": "ভিডিও ও ছোট ভিডিও",
-    "settings": {
-      "account": "অ্যাকাউন্ট",
-      "playback": "প্লেব্যাক",
-      "signOutBody": "আপনার অ্যাকাউন্ট যেমন আছে তেমনই থাকবে; যেকোনো সময় আবার সাইন ইন করতে পারবেন।",
-      "screensaver": "স্ক্রিনসেভার",
-      "screensaverBody": "রিমোটে কেউ না থাকলে কয়েক মিনিট পর Mention আপনি যাদের অনুসরণ করেন তাদের এবং পুরো Mention-এর ছবি দেখায়।"
-    },
-    "exploreMore": "আরও দেখুন",
-    "openChannel": "চ্যানেল খুলুন",
-    "share": {
-      "scan": "এই ভিডিওটি খুলতে আপনার ফোন দিয়ে স্ক্যান করুন"
-    },
-    "watchClips": "ক্লিপ দেখুন",
-    "goToChannel": "চ্যানেলে যান",
-    "followers_one": "{{count}} জন ফলোয়ার",
-    "followers_other": "{{count}} জন ফলোয়ার"
-  },
-  "tvKeyboard": {
-    "clear": "মুছুন",
-    "letters": "অক্ষর",
-    "digits": "সংখ্যা ও চিহ্ন",
-    "accents": "উচ্চারণচিহ্নযুক্ত অক্ষর",
-    "space": "স্পেস"
   },
   "getTheApp": {
     "scan": "অ্যাপ পেতে স্ক্যান করুন",
     "title": "অ্যাপটি নিন"
   },
-  "time": {
-    "ago": {
-      "now": "এখন",
-      "seconds": "{{count}} সে.",
-      "minutes": "{{count}} মি.",
-      "hours": "{{count}} ঘ.",
-      "days": "{{count}} দি.",
-      "months_one": "{{count}} মাস",
-      "months_other": "{{count}} মাস"
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "এখন আপনি পোস্ট করতে পারবেন না",
+        "links": "লিংক আপাতত বন্ধ",
+        "dmStrangers": "নতুন কথোপকথন আপাতত বন্ধ",
+        "createCommunity": "কমিউনিটি তৈরি করা আপাতত বন্ধ"
+      },
+      "reason": {
+        "posting": "আপনার Oxy Ethos শূন্যের নিচে, তাই আপাতত পোস্ট করা বন্ধ।",
+        "links": "পোস্টে লিংক যোগ করতে Oxy Ethos-এ কমপক্ষে {minimum} লাগে, আর আপনার স্কোর তার চেয়ে কম। লিংক ছাড়া পোস্ট আগের মতোই করা যায়।",
+        "linksNoMinimum": "পোস্টে লিংক যোগ করতে Oxy Ethos-এ একটি ন্যূনতম স্কোর লাগে, আর আপনার স্কোর তার চেয়ে কম। লিংক ছাড়া পোস্ট আগের মতোই করা যায়।",
+        "dmStrangers": "যাকে আপনি চেনেন না তার সঙ্গে কথোপকথন শুরু করতে Oxy Ethos-এ কমপক্ষে {minimum} লাগে, আর আপনার স্কোর তার চেয়ে কম, তাই তাদের আপনার বার্তার বিজ্ঞপ্তি পাঠানো হয়নি। যারা আপনাকে ফলো করে বা যাদের আপনি ফলো করেন, তাদের ক্ষেত্রে এটি প্রযোজ্য নয়।",
+        "dmStrangersNoMinimum": "যাকে আপনি চেনেন না তার সঙ্গে কথোপকথন শুরু করতে Oxy Ethos-এ একটি ন্যূনতম স্কোর লাগে, আর আপনার স্কোর তার চেয়ে কম, তাই তাদের আপনার বার্তার বিজ্ঞপ্তি পাঠানো হয়নি। যারা আপনাকে ফলো করে বা যাদের আপনি ফলো করেন, তাদের ক্ষেত্রে এটি প্রযোজ্য নয়।",
+        "createCommunity": "কমিউনিটি তৈরি করতে Oxy Ethos-এ কমপক্ষে {minimum} লাগে, আর আপনার স্কোর তার চেয়ে কম।",
+        "createCommunityNoMinimum": "কমিউনিটি তৈরি করতে Oxy Ethos-এ একটি ন্যূনতম স্কোর লাগে, আর আপনার স্কোর তার চেয়ে কম।"
+      },
+      "pending": "ন্যূনতম স্কোর {date} তারিখে বেড়ে {minimum} হবে।",
+      "appealHint": "আপনি যদি মনে করেন এটি ভুল, তাহলে আপিল করতে পারেন।",
+      "appeal": "আপিল করুন"
     }
   }
 }

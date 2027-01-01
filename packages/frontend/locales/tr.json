@@ -1,210 +1,177 @@
 {
-  "emptyStates": {
-    "tryAgain": "Bağlantını kontrol edip yeniden dene.",
-    "feedProfiles": {
-      "title": "Bu akışta profil yok",
-      "body": "Akışı oluşturan kişi profil eklediğinde burada görünür."
-    },
-    "feedTopics": {
-      "title": "Bu akışta konu yok",
-      "body": "Akışı oluşturan kişinin eklediği konular burada görünür."
-    },
-    "feedReviews": {
-      "title": "Henüz değerlendirme yok",
-      "body": "Bu akışı denedin mi? Neyi faydalı bulduğunu paylaş.",
-      "failed": "Değerlendirmeler yüklenemedi",
-      "write": "Değerlendirme yaz"
-    },
-    "trending": {
-      "title": "Bu dönemde popüler konu yok",
-      "body": "Başka bir tarih aralığı seç veya daha sonra tekrar bak.",
-      "failed": "Popüler konular yüklenemedi"
-    },
-    "gifSearch": "Başka bir kelime, tepki veya ifade dene.",
-    "podcastSearch": "Programın ya da sunucunun adını veya daha kısa bir anahtar kelimeyi dene.",
-    "notesToRate": "Topluluğun inceleyebileceği yeni notlar olduğunda tekrar bak.",
-    "notesRated": "Puanladığın notlar burada görünür.",
-    "notesWritten": "Bir gönderiden yolladığın notlar burada görünür.",
-    "accountsSearch": "Başka bir ad veya tam kullanıcı adını dene.",
-    "noBlocked": "Engellediğin hesaplar burada görünür. Engellerini bu listeden kaldırabilirsin.",
-    "noMuted": "Sessize aldığın hesaplar burada görünür. Bu listeden hesapların sesini açabilirsin.",
-    "shopSearch": "Mağazadaki her şeyi görmek için daha kısa bir arama yap veya filtreleri temizle.",
-    "shopProducts": "Mağaza ürün eklediğinde burada görünür.",
-    "shopCollections": "Mağaza koleksiyon yayımladığında burada görünür.",
-    "shopShelf": "Satıcı ürün eklediğinde ürünler bu koleksiyonda görünür.",
-    "noReports": "Yeni içerik bildirimleri incelenmek üzere burada görünür."
-  },
   "plus": {
     "checkout": {
-      "soundOn": "Önizleme sesleri açık",
-      "soundOff": "Önizleme sesleri kapalı",
-      "payMerchant": "{{merchant}} öde",
-      "quantity": "Adet {{count}}",
-      "tax": "Vergi",
-      "included": "Dahil",
-      "recurring": "Yinelenen ödeme",
-      "starts": "İlk ödeme",
-      "month": "ay",
-      "year": "yıl",
-      "payAmount": "{{amount}} öde",
-      "continue": "Devam",
-      "previewNotice": "Yerel önizleme · Gerçek ödeme veya erişim değişikliği yok",
-      "addContact": "E-posta adresi ekle",
-      "addShipping": "Kargo adresi ekle",
-      "chooseDelivery": "Teslimat seç",
-      "addPayment": "Ödeme yöntemi ekle",
+      "soundOn": "Preview sounds on",
+      "soundOff": "Preview sounds off",
+      "payMerchant": "Pay {{merchant}}",
+      "dueToday": "Total due today",
+      "quantity": "Qty {{count}}",
+      "tax": "Tax",
+      "included": "Included",
+      "recurring": "Recurring payment",
+      "starts": "First payment",
+      "month": "month",
+      "year": "year",
+      "payAmount": "Pay {{amount}}",
+      "continue": "Continue",
+      "previewNotice": "Local preview · No real payment or access change",
+      "addContact": "Add email address",
+      "addShipping": "Add shipping address",
+      "chooseDelivery": "Choose delivery",
+      "addPayment": "Add payment method",
       "section": {
-        "contact": "İletişim",
-        "shipping": "Teslim adresi",
-        "delivery": "Teslimat",
-        "payment": "Ödeme"
+        "contact": "Contact",
+        "shipping": "Ship to",
+        "delivery": "Delivery",
+        "payment": "Payment"
       },
       "step": {
-        "contact": "İletişim",
-        "shipping": "Kargo adresi",
-        "delivery": "Teslimat",
-        "payment": "Ödeme yöntemi",
-        "card": "Kart ekle",
+        "contact": "Contact",
+        "shipping": "Shipping address",
+        "delivery": "Delivery",
+        "payment": "Payment method",
+        "card": "Add a card",
         "processing": "Peable",
         "success": "Peable",
         "failure": "Peable"
       },
-      "contactHint": "Makbuzun ve ödeme güncellemelerin için e-postanı gir.",
-      "email": "E-posta adresi",
-      "save": "Kaydet ve dön",
-      "shippingHint": "Bu yerel ödemeyi denemek için örnek bir adres kullan.",
+      "contactHint": "Enter the email for your receipt and payment updates.",
+      "email": "Email address",
+      "save": "Save and return",
+      "shippingHint": "Use a sample address to explore this local checkout.",
       "field": {
-        "name": "Ad soyad",
-        "address": "Açık adres",
-        "city": "Şehir",
-        "postalCode": "Posta kodu",
-        "country": "Ülke"
+        "name": "Full name",
+        "address": "Street address",
+        "city": "City",
+        "postalCode": "Postal code",
+        "country": "Country"
       },
-      "deliveryHint": "Bu örnek sipariş için teslimat seçenekleri.",
+      "deliveryHint": "Delivery options for this sample order.",
       "delivery": {
-        "standard": "Standart teslimat",
-        "express": "Hızlı teslimat",
-        "standardHint": "3–5 iş günü · Ücretsiz",
-        "expressHint": "1–2 iş günü · Ücretsiz"
+        "standard": "Standard delivery",
+        "express": "Express delivery",
+        "standardHint": "3–5 business days · Free",
+        "expressHint": "1–2 business days · Free"
       },
-      "paymentHint": "Kayıtlı bir kart seç veya başka bir kart ekle.",
-      "savedCard": "Kayıtlı kart",
-      "addCard": "Başka bir kart ekle",
+      "paymentHint": "Choose a saved card or add another card.",
+      "savedCard": "Saved card",
+      "addCard": "Add another card",
       "acceptedCards": "Visa · Mastercard",
-      "secureFields": "Kart bilgileri",
-      "cardPlaceholder": "Bu ödeme için bir kart seç.",
-      "cardNumber": "Kart numarası",
-      "testCardOnly": "Banka veya kredi kartı",
-      "saveCard": "Kartı bir sonraki sefer için kaydet",
-      "saveCardHint": "İsteğe bağlı",
-      "useCard": "Bu kartı kullan",
+      "secureFields": "Card details",
+      "cardPlaceholder": "Choose a card for this payment.",
+      "cardNumber": "Card number",
+      "testCardOnly": "Debit or credit card",
+      "saveCard": "Save card for next time",
+      "saveCardHint": "Optional",
+      "useCard": "Use this card",
       "result": {
-        "processing": "Ödemen onaylanıyor",
-        "processingHint": "Bu genellikle kısa sürer.",
-        "success": "Ödeme tamamlandı",
-        "successHint": "Ödemen onaylandı.",
-        "failure": "Ödeme tamamlanamadı",
-        "failureHint": "Başka bir ödeme yöntemi seç veya tekrar dene."
+        "processing": "Confirming your payment",
+        "processingHint": "This usually takes a moment.",
+        "success": "Payment complete",
+        "successHint": "Your payment is confirmed.",
+        "failure": "Payment not completed",
+        "failureHint": "Choose another payment method or try again."
       },
-      "done": "Bitti",
-      "tryAgain": "Ödemeyi gözden geçir",
+      "done": "Done",
+      "tryAgain": "Review payment",
       "demoMerchant": "Mention",
-      "demoItem": "Mention çıkartma paketi",
-      "demoItemDetail": "Mat · 12 çıkartma",
+      "demoItem": "Mention sticker pack",
+      "demoItemDetail": "Matte · 12 stickers",
       "demoTrialMerchant": "Studio",
       "demoTrialItem": "Studio Plus",
-      "trialDetail": "7 günlük ücretsiz deneme",
+      "trialDetail": "7-day free trial",
       "scenario": {
-        "subscription": "Abonelik",
-        "physical": "Fiziksel sipariş",
-        "trial": "Deneme demosu"
+        "subscription": "Subscription",
+        "physical": "Physical order",
+        "trial": "Trial demo"
       },
-      "confirmSubscription": "Aboneliği onayla",
-      "demoRenewal": "Aboneliğin, deneme süresinden sonra aylık olarak yenilenir.",
-      "demoCancellation": "İlk ödemeden kaçınmak için deneme bitmeden iptal et.",
-      "subtotal": "Ara toplam",
+      "confirmSubscription": "Confirm subscription",
+      "demoRenewal": "Your subscription renews monthly after the trial.",
+      "demoCancellation": "Cancel before the trial ends to avoid the first payment.",
+      "subtotal": "Subtotal",
       "customerMode": {
-        "automatic": "Geçerli oturum",
-        "guest": "Misafir",
-        "account-preview": "Hesap önizlemesi"
+        "automatic": "Current session",
+        "guest": "Guest",
+        "account-preview": "Account preview"
       },
       "customer": {
-        "guest": "Misafir olarak devam et. E-postan makbuz ve ödeme güncellemeleri içindir.",
-        "account": "Hesabınla ödeme yapıyorsun.",
-        "demo": "Hesap önizlemesi · Örnek bağlı kartlar; gerçek hesap veya kart bağlı değil.",
-        "demoName": "Demo hesap",
-        "accountLabel": "Oxy hesabı"
+        "guest": "Continue as a guest. Your email is for the receipt and payment updates.",
+        "account": "You are paying with your account.",
+        "demo": "Account preview · Example linked cards, no real account or cards connected.",
+        "demoName": "Demo account",
+        "accountLabel": "Oxy account"
       },
       "rail": {
-        "bank": "Banka hesabı",
-        "other": "Başka ödeme yöntemi",
-        "faircoin": "Peable bakiyesi veya başka bir cüzdan",
-        "demoBank": "Vadesiz hesap ···· 6789",
-        "providerPreview": "Banka hesabından güvenle öde.",
-        "useExample": "Örnek yöntemi kullan",
-        "demoQuote": "Her ödeme için onayın gerekir.",
-        "demoBalance": "Örnek bakiye: 25 FAIR · Gerçek cüzdan bağlı değil",
+        "bank": "Bank account",
+        "other": "Other payment method",
+        "faircoin": "Peable balance or another wallet",
+        "demoBank": "Checking account ···· 6789",
+        "providerPreview": "Pay securely from your bank account.",
+        "useExample": "Use example method",
+        "demoQuote": "Each payment requires your approval.",
+        "demoBalance": "Example balance: 25 FAIR · No real wallet connected",
         "nonpayable": "•••• •••• 9A41",
-        "wallet": "Peable bakiyesi",
+        "wallet": "Peable balance",
         "external": "FAIRWallet",
         "topupPreview": "•••• •••• 7C2D",
-        "simulateArrival": "Gelen fonu simüle et · Yalnızca yerel",
-        "arrivalSimulated": "Örnek bakiye güncellendi",
-        "balanceUnavailable": "Bakiye kullanılamıyor",
-        "payFaircoin": "FairCoin ile öde",
-        "addFunds": "Para ekle"
+        "simulateArrival": "Simulate incoming funds · Local only",
+        "arrivalSimulated": "Example balance updated",
+        "balanceUnavailable": "Balance unavailable",
+        "payFaircoin": "Pay with FairCoin",
+        "addFunds": "Add funds"
       },
       "installments": {
-        "title": "Taksitle öde",
-        "today": "Bugün",
-        "two": "2 hafta sonra",
-        "four": "4 hafta sonra",
-        "six": "6 hafta sonra",
-        "preview": "Devam etmeden önce ödeme planını ve koşulları incele.",
-        "summary": "4 × $7.00 · Toplam $28.00 · Ücretler $0.00"
+        "title": "Pay in installments",
+        "today": "Today",
+        "two": "In 2 weeks",
+        "four": "In 4 weeks",
+        "six": "In 6 weeks",
+        "preview": "Review the payment schedule and terms before continuing.",
+        "summary": "4 × $7.00 · Total $28.00 · Fees $0.00"
       },
-      "localPreview": "Yerel önizleme",
-      "incomingOn": "Gelen fon: açık",
-      "incomingOff": "Gelen fon: kapalı",
+      "localPreview": "Local preview",
+      "incomingOn": "Incoming funds: on",
+      "incomingOff": "Incoming funds: off",
       "installmentPlan": {
-        "noInterest": "Faiz veya ücret yok"
+        "noInterest": "No interest or fees"
       },
       "card": {
-        "expiry": "Son kullanma tarihi",
-        "securityCode": "Güvenlik kodu",
-        "country": "Fatura ülkesi",
-        "postcode": "Posta kodu",
-        "countryUS": "Amerika Birleşik Devletleri",
-        "countryCA": "Kanada",
-        "countryES": "İspanya",
-        "generic": "Kart",
+        "expiry": "Expiry date",
+        "securityCode": "Security code",
+        "country": "Billing country",
+        "postcode": "Postal code",
+        "countryUS": "United States",
+        "countryCA": "Canada",
+        "countryES": "Spain",
+        "generic": "Card",
+        "hint": "Kartını Peable'ın güvenli ödeme sayfasında gireceksin.",
         "open": "Kartla ödemeye devam et"
       },
-      "taxPending": "Ödeme sırasında hesaplanır",
+      "taxPending": "Calculated at checkout",
       "transfer": {
-        "detected": "Transfer algılandı",
-        "confirming": "Ödeme onaylanıyor"
+        "detected": "Transfer detected",
+        "confirming": "Confirming payment"
       },
       "providerTest": {
-        "badge": "Peable · test modu",
+        "badge": "Peable · test mode",
         "title": "Peable",
-        "oneTime": "Tek seferlik test ödemesi",
-        "noAccess": "Abonelik etkinleştirmez",
-        "loading": "Güvenli ödeme hazırlanıyor…",
-        "invalid": "Bu ödeme kullanılamıyor.",
-        "connection": "Ödeme bilgileri yüklenemedi. Tekrar dene.",
-        "declined": "Ödeme reddedildi. Başka bir kart dene.",
-        "confirming": "Onaylanıyor…",
-        "pay": "{{amount}} öde · test",
-        "paymentDetails": "Ödeme bilgileri",
-        "mode": "Test modu",
-        "visualPreview": "Arayüz önizlemesi",
-        "entryDescription": "Peable ile tek seferlik $5.99 USD test ödemesi. Bu işlem Mention Plus’ı veya bir aboneliği etkinleştirmez.",
-        "bootstrapFailed": "Ödeme başlatılamadı. Tekrar dene.",
-        "bankUnavailable": "Banka ödemeleri bu abonelik için henüz kullanılamıyor.",
-        "installmentsUnavailable": "Bu abonelik taksitli ödeme sunmuyor.",
-        "faircoinUnavailable": "Satıcı bu ödeme için FairCoin'i henüz etkinleştirmedi.",
-        "methodUnavailable": "Bu ödeme için kullanılamıyor."
+        "oneTime": "One-time test payment",
+        "noAccess": "Does not activate a subscription",
+        "loading": "Preparing secure payment…",
+        "invalid": "This payment is unavailable.",
+        "connection": "Could not load payment details. Try again.",
+        "declined": "Payment declined. Try another card.",
+        "confirming": "Confirming…",
+        "pay": "Pay {{amount}} · test",
+        "paymentDetails": "Payment details",
+        "mode": "Test mode",
+        "visualPreview": "UI preview",
+        "entryDescription": "One-time $5.99 USD test payment with Peable. This does not activate Mention Plus or a subscription.",
+        "bootstrapFailed": "Could not start payment. Try again.",
+        "bankUnavailable": "Bank payments are not available for this subscription yet.",
+        "installmentsUnavailable": "This subscription does not offer installment payments.",
+        "faircoinUnavailable": "The merchant has not enabled FairCoin for this payment yet.",
+        "methodUnavailable": "Not available for this payment."
       },
       "choosePayment": "Nasıl ödeyeceğini seç.",
       "faircoin": {
@@ -236,86 +203,109 @@
     },
     "payment": {
       "displayEstimate": "{{estimate}} · USD olarak tahsil edilir.",
-      "description": "Mention Plus’a abone ol. Ödemeye geçmeden önce fiyatı incele.",
-      "loading": "Abonelik yükleniyor…",
-      "blocked": "Ödeme penceresi engellendi veya kapatıldı. Aynı ödemeyi yeniden açmak için tekrar devam et.",
-      "oneIncluded": "Mention Plus ayrıca Oxy One'a dahildir.",
+      "cadenceLabel": "Fatura dönemi",
+      "cadenceMonth": "Aylık",
+      "cadenceYear": "Yıllık · %20 tasarruf",
+      "title": "Pay with Peable",
+      "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
+      "monthlyPrice": "{{price}} / month, tax included",
+      "loading": "Loading subscription…",
+      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
+      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
+      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
+      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
+      "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
+      "signIn": "Sign in to continue",
+      "continue": "Continue to payment",
+      "checkStatus": "Check payment status",
+      "pricingUnavailable": "Pricing unavailable",
+      "oneIncluded": "Mention Plus is also included with Oxy One.",
+      "included": "You already have Mention Plus.",
+      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
+      "yearlyPrice": "{{price}} / year, tax included",
       "priceSuffix": {
-        "month": "/ ay",
-        "year": "/ yıl"
+        "month": "/ month",
+        "year": "/ year"
       },
-      "comingSoon": "Çok yakında",
-      "previewLabel": "Arayüz önizlemesi · gerçek tahsilat yok",
-      "previewPay": "Ödemeyi simüle et",
+      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "comingSoon": "Coming soon",
+      "previewLabel": "UI preview · no real charges",
+      "previewPay": "Simulate payment",
       "preview": {
-        "review": "İncele",
-        "loading": "Yavaş onay",
-        "success": "Başarılı",
-        "failure": "Başarısız"
+        "review": "Review",
+        "loading": "Slow confirmation",
+        "success": "Success",
+        "failure": "Failure"
       },
       "previewState": {
-        "pending": "Önizleme: ödeme işleniyor…",
-        "fulfilled": "Önizleme: ödeme tamamlandı. Tahsilat veya erişim değişikliği yapılmadı.",
-        "failed": "Önizleme: ödeme başarısız oldu. Başka bir önizleme durumu dene."
+        "pending": "Preview: processing payment…",
+        "fulfilled": "Preview: payment complete. No charge or access change was made.",
+        "failed": "Preview: payment failed. Try another preview state."
       },
+      "cadenceYearShort": "Annual",
+      "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Ödemeyi aç"
     },
+    "planFree": "Ücretsiz",
+    "selectorLabel": "Bir plan seç",
+    "freeSubtitle": "Sohbete katılmak için ihtiyacın olan her şey.",
     "freeBenefitSocial": "Fediverse genelinde paylaş, takip et ve sohbet et",
-    "plusSubtitle": "Plus'a tek başına abone ol veya Oxy One ile eriş.",
+    "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
+    "exploreOxyOne": "Oxy One’ı keşfet",
+    "subscribe": "Subscribe",
     "merchantInstallments": {
-      "open": "Satıcı taksit ayarları",
-      "title": "Taksit ayarları",
-      "enabled": "Taksitli ödemeleri etkinleştir",
-      "providerBoundary": "Tercihlerin, sağlayıcının sunduğu ödeme planlarını daraltır. Sağlayıcının kullanılabilirliği ve müşteri onayı yine geçerlidir.",
-      "families": "Ödeme planları",
-      "pay_in_4": "4 taksitle öde",
-      "pay_in_3": "3 taksitle öde",
-      "pay_later": "Sonra öde",
-      "financing": "Aylık finansman",
-      "providerUnavailable": "Bağlı sağlayıcıda kullanılamıyor",
-      "limits": "Sipariş limitleri · USD",
-      "minimum": "En düşük sipariş tutarı (USD)",
-      "maximum": "En yüksek sipariş tutarı (USD)",
-      "invalidLimits": "Geçerli tutarlar gir; en yüksek tutar en düşük tutara eşit veya ondan büyük olmalı.",
-      "countries": "Müşteri ülkeleri",
-      "US": "Amerika Birleşik Devletleri",
-      "CA": "Kanada",
-      "currencies": "Para birimleri",
-      "purchaseKinds": "Uygun siparişler",
-      "one_time": "Tek seferlik satın almalar",
-      "subscription": "Abonelikler",
-      "capabilityPerPlan": "Yinelenen ödemeler yalnızca ilgili sağlayıcı planı destekliyorsa kullanılabilir.",
-      "message": "Ödeme mesajı (isteğe bağlı)",
-      "terms": "Ek satıcı koşulları (isteğe bağlı)",
-      "termsBoundary": "Satıcı koşulları, sağlayıcının bildirimlerinin yerine geçmez, finansman oranlarını değiştirmez ve onayı garanti etmez.",
-      "save": "Taksit ayarlarını kaydet",
+      "open": "Merchant installment settings",
+      "title": "Installment settings",
+      "enabled": "Enable installment payments",
+      "providerBoundary": "Your preferences narrow the payment plans offered by your provider. Provider availability and customer approval still apply.",
+      "families": "Payment plans",
+      "pay_in_4": "Pay in 4",
+      "pay_in_3": "Pay in 3",
+      "pay_later": "Pay later",
+      "financing": "Monthly financing",
+      "providerUnavailable": "Not available from the connected provider",
+      "limits": "Order limits · USD",
+      "minimum": "Minimum order amount (USD)",
+      "maximum": "Maximum order amount (USD)",
+      "invalidLimits": "Enter valid amounts, with the maximum at least equal to the minimum.",
+      "countries": "Customer countries",
+      "US": "United States",
+      "CA": "Canada",
+      "currencies": "Currencies",
+      "purchaseKinds": "Eligible orders",
+      "one_time": "One-time purchases",
+      "subscription": "Subscriptions",
+      "capabilityPerPlan": "Recurring payments are available only when supported by the specific provider plan.",
+      "message": "Checkout message (optional)",
+      "terms": "Additional merchant terms (optional)",
+      "termsBoundary": "Merchant terms do not replace provider disclosures, change financing rates or guarantee approval.",
+      "save": "Save installment settings",
       "offer": {
-        "pay_in_4": "4 taksitle öde seçeneği sun",
-        "pay_in_3": "3 taksitle öde seçeneği sun",
-        "pay_later": "Sonra öde seçeneği sun",
-        "financing": "Aylık finansman sun"
+        "pay_in_4": "Offer Pay in 4",
+        "pay_in_3": "Offer Pay in 3",
+        "pay_later": "Offer Pay later",
+        "financing": "Offer monthly financing"
       },
       "allow": {
-        "US": "Amerika Birleşik Devletleri'ndeki müşterilere izin ver",
-        "CA": "Kanada'daki müşterilere izin ver",
-        "USD": "USD ile taksitli ödemelere izin ver",
-        "EUR": "EUR ile taksitli ödemelere izin ver",
-        "one_time": "Tek seferlik satın almalara izin ver",
-        "subscription": "Aboneliklere izin ver"
+        "US": "Allow customers in the United States",
+        "CA": "Allow customers in Canada",
+        "USD": "Allow USD installment payments",
+        "EUR": "Allow EUR installment payments",
+        "one_time": "Allow one-time purchases",
+        "subscription": "Allow subscriptions"
       },
       "decision": {
-        "available": "Planlar uygun",
-        "pending": "İnceleme bekliyor",
-        "rejected": "Onaylanmadı",
-        "unavailable": "Sağlayıcı kullanılamıyor",
-        "title": "Taksit kararı"
+        "available": "Plans available",
+        "pending": "Review pending",
+        "rejected": "Not approved",
+        "unavailable": "Provider unavailable",
+        "title": "Installment decision"
       }
     },
-    "viewPlan": "Mention Plus’ı Gör",
-    "benefitSchedule": "Gönderileri planla",
-    "benefitEdit": "Gönderileri 24 saat içinde düzenle",
-    "benefitVideo": "20 dakikaya ve 1080p’ye kadar video yükle",
-    "benefitInsights": "Gönderiler ve kitle için gelişmiş istatistikler"
+    "benefitMono": "Monochrome theme",
+    "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
     "hashtagSuggestions": "Etiket önerileri",
@@ -361,7 +351,6 @@
     "draftPreviewEdit": "Yazmaya devam et",
     "draftPreviewThread": "Bu konu dizisindeki ilk gönderi, {{count}} gönderi daha var",
     "schedule": {
-      "requiresPlus": "Gönderi planlamak için Mention Plus gerekir.",
       "a11y": "Bu gönderiyi zamanla",
       "now": "Şimdi",
       "chipA11y": "Zamanlandı: {{time}}. Değiştirmek için dokun.",
@@ -403,19 +392,6 @@
       "a11y": "Tüm içeriği temizle"
     },
     "languages": {
-      "changeMain": "Ana dili değiştir",
-      "addVersion": "Sürüm ekle",
-      "addVersionHint": "Başka bir sürüm yaz. Orijinal metin {{language}} dilinde kalır.",
-      "editing": "Düzenlemek istediğin sürümü seç",
-      "alternative": "Ek sürüm",
-      "versionChip": "Sürüm · {{language}}",
-      "manage": "{{language}} sürümünü yönet",
-      "manageHint": "Dili değiştir veya bu sürümü kaldır.",
-      "keepText": "Orijinal metni koru",
-      "swapTitle": "{{language}} ana dil olsun mu?",
-      "swapHint": "Bu sürüm orijinal olacak. {{language}} dilinde yazdıkların ayrı bir sürüm olarak saklanacak.",
-      "removeTitle": "{{language}} sürümü kaldırılsın mı?",
-      "removeHint": "Yalnızca bu sürümün metni ve ekleri silinecek.",
       "add": "Dil ekle",
       "makeMain": "Ana dil yap",
       "missingText": "Gönderiyi {{language}} dilinde yaz ya da o dili kaldır.",
@@ -480,7 +456,6 @@
     "draftWithThread_other": "Konu dizisi ({{count}} gönderi)",
     "emptyDraft": "Boş taslak",
     "replyPlaceholder": "Yanıtını yaz",
-    "replyTo": "@{{author}} kullanıcısına yanıt ver",
     "commentPlaceholder": "Yorum ekle...",
     "podcast": {
       "title": "Podcast ekle",
@@ -608,10 +583,10 @@
       "editingNotice": "Yayınlanmış bir gönderiyi düzenliyorsun. Süre sınırı yok ve değişikliğin bu gönderinin herkese açık düzeltme geçmişine kaydedilir."
     },
     "job": {
-      "add": "İş ilanı ekle",
-      "title": "İş ilanı ekle",
-      "loadError": "İş ilanların yüklenemedi",
-      "empty": "{{employer}} henüz iş ilanı yok. Önce İşler panelinden bir ilan oluştur."
+      "add": "Attach a job",
+      "title": "Attach a job",
+      "loadError": "Could not load your jobs",
+      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
     },
     "errors": {
       "publishFailedDetail": "Gönderin yayınlanamadı. {{detail}}",
@@ -632,7 +607,6 @@
       "title": "Gönderiyi düzenle",
       "loading": "Gönderi yükleniyor...",
       "loadFailed": "Gönderi yüklenemedi",
-      "plusEditingNotice": "Gönderiyi düzenliyorsun. Değişikliklerini gönderiyi oluşturduktan sonraki 24 saat içinde kaydet.",
       "loadForEditFailed": "Gönderi düzenlemek üzere yüklenemedi",
       "notFound": "Gönderi bulunamadı"
     },
@@ -648,8 +622,7 @@
       "addMoreOptions": "En fazla 2 seçenek daha ekleyebilirsin",
       "create": "Anket oluştur",
       "minOptions": "En az 2 seçenek gerekli",
-      "question": "Anket sorusu",
-      "option": "Seçenek {{index}}"
+      "question": "Anket sorusu"
     },
     "media": {
       "imageAttached": "Görsel eklendi",
@@ -676,10 +649,7 @@
       "nobody": "Hiç kimse",
       "allowQuotes": "Alıntı gönderilere izin ver",
       "anyoneCanInteract": "Herkes etkileşime geçebilir",
-      "limited": "Etkileşim sınırlı",
-      "followers": "Takipçilerin",
-      "following": "Takip ettiğin kişiler",
-      "mentioned": "Bahsettiğin kişiler"
+      "limited": "Etkileşim sınırlı"
     },
     "audience": {
       "title": "Bu gönderiyi kimler görebilir",
@@ -690,68 +660,12 @@
     "compactLimitHint": "Kısa yanıtlar en fazla {{max}} karakter olabilir. Daha fazla yazmak için düzenleyiciyi genişletin.",
     "characterCountLabel": "Karakter",
     "characterCountValue": "{{max}} karakterden {{count}} karakter",
-    "expand": "Tam düzenleyiciyi aç",
-    "mentionSuggestions": "Kişiler",
-    "room": {
-      "title": "Oda oluştur",
-      "type": "Oda türü",
-      "talk": "Sohbet",
-      "talkDesc": "Açık konuşma",
-      "stage": "Sahne",
-      "stageDesc": "Panel tartışması",
-      "broadcast": "Yayın",
-      "broadcastDesc": "Birden çoğa",
-      "titleLabel": "Başlık *",
-      "titlePlaceholder": "Odan ne hakkında?",
-      "topic": "Konu",
-      "description": "Açıklama",
-      "descriptionPlaceholder": "Neler bekleneceğini anlat...",
-      "speakers": "Kimler konuşabilir?",
-      "speakersEveryone": "Herkes",
-      "speakersFollowing": "Takip ettiğin kişiler",
-      "speakersInvited": "Yalnızca davetli konuşmacılar",
-      "record": "Otomatik kayıt",
-      "recordHint": "Oda canlı olduğunda sesi kaydet (en fazla 1 sa, 6 ayda sona erer)",
-      "create": "Oda oluştur",
-      "creating": "Oluşturuluyor...",
-      "createFailed": "Oda oluşturulamadı. Bağlantını ve oturum açtığını kontrol edip tekrar dene."
-    },
-    "sent": "Gönderin gönderildi",
-    "replySent": "Yanıtın gönderildi",
-    "pending": {
-      "sending": "Gönderiliyor…",
-      "failed": "Gönderin gönderilemedi."
-    }
-  },
-  "ethos": {
-    "notice": {
-      "title": {
-        "posting": "Şu anda paylaşım yapamazsın",
-        "links": "Bağlantılar şimdilik kilitli",
-        "dmStrangers": "Yeni sohbetler şimdilik kilitli",
-        "createCommunity": "Topluluk oluşturma şimdilik kilitli"
-      },
-      "reason": {
-        "posting": "Oxy Ethos değerin sıfırın altında, bu yüzden paylaşım şimdilik kapalı.",
-        "links": "Gönderiye bağlantı eklemek için Oxy Ethos'ta en az {minimum} gerekir, senin değerin ise daha düşük. Bağlantısız gönderiler çalışmaya devam eder.",
-        "linksNoMinimum": "Gönderiye bağlantı eklemek için Oxy Ethos'ta asgari bir değer gerekir, senin değerin ise daha düşük. Bağlantısız gönderiler çalışmaya devam eder.",
-        "dmStrangers": "Tanımadığın biriyle sohbet başlatmak için Oxy Ethos'ta en az {minimum} gerekir, senin değerin ise daha düşük; bu yüzden kişiye mesajından haber verilmedi. Seni takip edenler ve senin takip ettiklerin bundan etkilenmez.",
-        "dmStrangersNoMinimum": "Tanımadığın biriyle sohbet başlatmak için Oxy Ethos'ta asgari bir değer gerekir, senin değerin ise daha düşük; bu yüzden kişiye mesajından haber verilmedi. Seni takip edenler ve senin takip ettiklerin bundan etkilenmez.",
-        "createCommunity": "Topluluk oluşturmak için Oxy Ethos'ta en az {minimum} gerekir, senin değerin ise daha düşük.",
-        "createCommunityNoMinimum": "Topluluk oluşturmak için Oxy Ethos'ta asgari bir değer gerekir, senin değerin ise daha düşük."
-      },
-      "pending": "Asgari değer {date} tarihinde {minimum} olacak.",
-      "appealHint": "Bunun bir hata olduğunu düşünüyorsan itiraz edebilirsin.",
-      "appeal": "İtiraz et"
-    }
+    "expand": "Tam düzenleyiciyi aç"
   },
   "post": {
-    "loadFailed": "Gönderi yüklenemedi",
-    "notFound": "Gönderi bulunamadı",
     "restrictedNotice": "Bu gönderi moderasyon tarafından kısıtlandı. Diğer kişiler göremez.",
     "threadPosition": "Dizideki {{total}} gönderiden {{index}}. gönderi",
     "viewConversation": "Sohbeti görüntüle",
-    "showThisThread": "Bu diziyi göster",
     "threadContinuation": "Dizinin devamı ({{count}})",
     "repostOptions": "Yeniden paylaşım seçenekleri",
     "repost": "Yeniden paylaş",
@@ -799,14 +713,7 @@
       "loadError": "Liste yüklenemedi",
       "loadErrorMessage": "Bağlantını kontrol edip tekrar dene.",
       "noReposts": "Henüz yeniden paylaşım yok",
-      "noLikes": "Henüz beğeni yok",
-      "originPartial": "Bu ağ listenin tamamını paylaşmıyor, bu yüzden bazı kişiler eksik olabilir.",
-      "originUnavailable": "Diğer ağlardaki kişiler yüklenemedi.",
-      "originTruncated": "Kişilerin yalnızca bir kısmı gösteriliyor.",
-      "originNotShared": "Liste kullanılamıyor",
-      "openFailed": "Bu profil açılamadı",
-      "originNoneShown": "Gösterilecek kimse yok",
-      "originFiltered": "Bazı kişiler size gösterilmiyor."
+      "noLikes": "Henüz beğeni yok"
     },
     "pinned": "Sabitlenmiş",
     "replyingTo": "Yanıtlanan",
@@ -841,32 +748,18 @@
       "retry": "Tekrar dene"
     },
     "job": {
-      "label": "İş ilanı"
+      "label": "Job"
     },
     "inCommunity": "!{{handle}} topluluğunda",
     "sources": "Kaynaklar",
-    "imageWithoutAlt": "Görsel",
-    "openPost": "Gönderiyi aç",
-    "poll": {
-      "ended": "Sona erdi",
-      "active": "Devam ediyor",
-      "votes_one": "{{count}} oy",
-      "votes_other": "{{count}} oy"
-    },
-    "share": {
-      "sharedPost": "{{who}} bir gönderi paylaştı"
-    },
-    "showMoreReplies": "Daha fazla yanıt göster"
+    "imageWithoutAlt": "Görsel"
   },
   "navigation": {
     "menu": "Gezinme menüsü",
-    "close": "Gezinmeyi kapat",
     "profile": "Profil"
   },
   "error": {
     "boundary": {
-      "copyDetails": "Hata ayrıntılarını kopyala",
-      "exhausted": "Hata devam ediyor. Uygulamayı kapatıp yeniden aç.",
       "title": "Hay aksi! Bir şeyler ters gitti",
       "message": "Yaşanan sorun için özür dileriz. Lütfen tekrar dene.",
       "retry": "Tekrar dene"
@@ -888,15 +781,7 @@
       "post": "yeni bir gönderi paylaştı",
       "poke": "seni dürttü",
       "default": "içeriğinle etkileşime geçti",
-      "privateMention": "sana özel bir bahsetme gönderdi",
-      "chatRequest": "sana bir mesaj gönderdi",
-      "storyLike": "hikayeni beğendi",
-      "storyReaction": "hikayene tepki verdi",
-      "storyReply": "hikayeni yanıtladı",
-      "storyAnswer": "hikayeni cevapladı",
-      "storyMention": "hikayesinde senden bahsetti",
-      "storyAddYours": "«Seninkini ekle» paylaşımına katıldı",
-      "storyCountdown": "geri sayımı az önce bitti"
+      "privateMention": "sana özel bir bahsetme gönderdi"
     },
     "forChannel": "{{channel}} için",
     "someone": "Birisi",
@@ -910,7 +795,7 @@
     "mark_read": "Okundu işaretle",
     "delete": "Bildirimi sil",
     "empty": {
-      "title": "Henüz bildirim yok",
+      "title": "Henüz bir hareket yok",
       "subtitle": "Biri gönderilerinle etkileşime geçtiğinde burada göreceksin.",
       "follows": {
         "subtitle": "Biri seni takip ettiğinde burada görünür.",
@@ -934,8 +819,8 @@
       }
     },
     "error": {
-      "load": "Bildirimler yüklenemedi",
-      "message": "Bildirimlerin alınamadı. Lütfen tekrar dene."
+      "load": "Hareketler yüklenemedi",
+      "message": "Hareketlerin gösterilemedi. Lütfen tekrar dene."
     },
     "mark_all_read_success": "Tüm bildirimler okundu olarak işaretlendi",
     "mark_all_read_error": "Tüm bildirimler okundu olarak işaretlenemedi",
@@ -950,17 +835,8 @@
     "delete_error": "Bildirim silinemedi",
     "deleted": "Bildirim silindi",
     "settings": "Bildirim ayarları",
-    "signInRequired": "Bildirimlerini görmek için giriş yap",
-    "signInRequiredDesc": "Giriş yaptığında bahsetmeler, takipler, beğeniler ve daha fazlası burada görünür.",
-    "moderation": {
-      "decided_inconclusive": "İtirazın net bir sonuç olmadan karara bağlandı",
-      "decided_overturned": "İtirazın kabul edildi: içeriğindeki kısıtlama iptal edildi",
-      "decided_upheld": "İtirazın karara bağlandı: içeriğindeki kısıtlama sürüyor",
-      "lifted": "İçeriğindeki kısıtlama kaldırıldı",
-      "restricted": "İçeriğin kısıtlandı",
-      "title": "Moderasyon",
-      "updated": "İçeriğinle ilgili bir moderasyon kararında güncelleme var"
-    }
+    "signInRequired": "Hareketlerini görmek için giriş yap",
+    "signInRequiredDesc": "Giriş yaptığında bahsetmeler, takipler, beğeniler ve daha fazlası burada görünür."
   },
   "collab": {
     "inviteCollaborators": "Ortak yazar davet et",
@@ -999,17 +875,14 @@
     "processing": "İşleniyor..."
   },
   "profile": {
-    "ethosCheck": {
-      "plusLabel": "Ethos ile doğrulanmış · Plus abonesi"
-    },
     "editProfile": "Profili düzenle",
     "followsYou": "Seni takip ediyor",
+    "movedTo": "Bu hesap @{{handle}} adresine taşındı",
     "tabs": {
       "posts": "Gönderiler",
       "replies": "Yanıtlar",
       "media": "Medya",
-      "watch": "İzle",
-      "clips": "Klipler",
+      "videos": "Videolar",
       "likes": "Beğeniler",
       "reposts": "Yeniden paylaşımlar",
       "mentions": "Bahsetmeler",
@@ -1017,8 +890,10 @@
       "feeds": "Akışlar",
       "lists": "Listeler",
       "starter_packs": "Başlangıç paketleri",
-      "jobs": "İş ilanları",
+      "jobs": "Jobs",
       "experience": "Deneyim",
+      "watch": "İzle",
+      "clips": "Klipler",
       "playlists": "Oynatma listeleri"
     },
     "stats": {
@@ -1076,6 +951,9 @@
     "communityLabel": "Topluluk",
     "memorial": "Anısına",
     "locked": "Takipçileri onaylar",
+    "fields": {
+      "verified": "Doğrulandı"
+    },
     "activity": "Etkinlik",
     "followedBy": {
       "one": "{{name1}} takip ediyor",
@@ -1095,15 +973,10 @@
       "subscribe": "@{{handle}} yeni gönderi paylaştığında bana bildir",
       "unsubscribe": "@{{handle}} yeni gönderi paylaştığında bana bildirme",
       "messageInAllo": "Allo'da @{{handle}} kullanıcısına mesaj gönder",
-      "openOnInstance": "{{domain}} üzerinde görüntüle",
-      "share": "Paylaş…",
-      "copyLinkFailed": "Bağlantı kopyalanamadı",
+      "openOnInstance": "@{{handle}} profilini kendi sunucusunda aç",
+      "share": "@{{handle}} profilini paylaş",
       "more": "@{{handle}} için diğer seçenekler",
-      "askAlia": "Alia'ya @{{handle}} hakkında sor",
-      "analytics": "Analizler",
-      "storyArchive": "Hikaye arşivi",
-      "chat": "@{{handle}} ile sohbet et",
-      "chatClosed": "@{{handle}} senden sohbet kabul etmiyor"
+      "askAlia": "Gemies'e @{{handle}} hakkında sor"
     },
     "allo": {
       "notInstalled": "Allo yüklü değil. @{{handle}} kullanıcısına mesaj göndermek için Allo'yu edinin veya web'de devam edin."
@@ -1114,14 +987,7 @@
     },
     "videos": {
       "empty": {
-        "title": "Henüz video yok",
-        "subtitle": "Bu hesabın paylaştığı videolar burada görünür."
-      }
-    },
-    "clips": {
-      "empty": {
-        "title": "Henüz klip yok",
-        "subtitle": "Bu hesabın paylaştığı dikey videolar burada görünecek."
+        "title": "Henüz video yok"
       }
     },
     "bio": {
@@ -1133,13 +999,10 @@
     "blockUser": "@{{username}} kullanıcısını engelle",
     "blocked": "@{{username}} engellendi",
     "feeds": {
-      "empty": "Henüz akış yok",
-      "emptyDescription": "Bu hesabın yayımladığı akışlar burada görünür.",
-      "untitled": "Başlıksız"
+      "empty": "Henüz akış yok"
     },
     "lists": {
-      "empty": "Henüz liste yok",
-      "emptyDescription": "Bu hesabın oluşturduğu herkese açık listeler burada görünür."
+      "empty": "Henüz liste yok"
     },
     "moreOptions": "@{{username}} için seçenekler",
     "muteFailed": "Kullanıcı susturulamadı",
@@ -1151,8 +1014,7 @@
     },
     "reportUser": "Bildir",
     "starterPacks": {
-      "empty": "Henüz başlangıç paketi yok",
-      "emptyDescription": "Bu hesabın paylaştığı başlangıç paketleri burada görünür."
+      "empty": "Henüz başlangıç paketi yok"
     },
     "signInRequired": "Profilini görmek için giriş yap",
     "signInRequiredDesc": "Giriş yaptığında gönderilerin, yanıtların ve kaydettiklerin burada görünür.",
@@ -1161,12 +1023,10 @@
       "prompt": "Mention'da @{{handle}} hakkında bilgi ver: kim olduğunu, ne paylaştığını ve neyle tanındığını anlat."
     },
     "jobs": {
-      "manage": "İş ilanlarını yönet",
-      "empty": "Henüz iş ilanı yok",
-      "emptyDescription": "Bu kuruluşun açık pozisyonları burada görünür."
+      "manage": "Manage jobs",
+      "empty": "No jobs yet"
     },
     "experience": {
-      "noOrganizations": "Eşleşen kuruluş yok",
       "add": "Deneyim ekle",
       "edit": "Deneyimi düzenle",
       "editRole": "{{title}} görevini düzenle",
@@ -1174,7 +1034,6 @@
       "emptyOwner": "Görevlerinizi ekleyin ve mesleki geçmişinizi paylaşın.",
       "emptyVisitor": "Bu kişi henüz deneyim eklememiş.",
       "loadError": "Deneyim yüklenemedi. Tekrar deneyin.",
-      "loadErrorTitle": "Deneyim bilgisi kullanılamıyor",
       "saveError": "Değişiklikleriniz kaydedilemedi. Tekrar deneyin.",
       "deleteError": "Bu deneyim silinemedi. Tekrar deneyin.",
       "present": "Günümüz",
@@ -1246,39 +1105,33 @@
       "details": "Hesap ayrıntıları",
       "connectedVia": "Bağlantı yöntemi",
       "dateJoined": "Katılma tarihi",
+      "since": "{{date}} tarihinden beri",
       "usernameChanges": "Kullanıcı adı değişiklikleri",
+      "verification": "Doğrulama",
+      "verifiedAccount": "Doğrulanmış hesap",
       "website": "Web sitesi",
       "trust": "Güven",
       "trustScore": "Güven yüzdesi",
-      "trustScoreValue": "{{score}}%",
-      "pronoun": {
-        "he_him": "O (erkek)",
-        "she_her": "O (kadın)",
-        "they_them": "Onlar",
-        "he_they": "O (erkek)/onlar",
-        "she_they": "O (kadın)/onlar",
-        "it_its": "O (nesne)"
-      }
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Tanıyor olabileceğin kişiler"
+    },
+    "ethosCheck": {
+      "plusLabel": "Ethos ile doğrulanmış · Plus abonesi"
+    },
+    "clips": {
+      "empty": {
+        "title": "Henüz klip yok",
+        "subtitle": "Bu hesabın paylaştığı dikey videolar burada görünecek."
+      }
     },
     "playlists": {
       "empty": {
         "title": "Henüz oynatma listesi yok",
         "subtitle": "Bu hesabın herkese açık oynatma listeleri burada görünür."
       }
-    },
-    "videoSort": {
-      "label": "Videoları sırala",
-      "recent": "En yeni",
-      "popular": "Popüler",
-      "oldest": "En eski"
-    },
-    "mutedBadge": "Susturuldu",
-    "unmuteFailed": "Kullanıcının sesi açılamadı",
-    "unmuteUser": "@{{username}} kullanıcısının sesini aç",
-    "unmuted": "@{{username}} kullanıcısının sesi açıldı"
+    }
   },
   "podcast": {
     "card": {
@@ -1288,10 +1141,11 @@
       "unsaveError": "Podcast kaldırılamadı",
       "saved": "Syra kitaplığına kaydedildi"
     },
-    "loading": "Podcast yükleniyor…",
-    "unavailable": "Podcast kullanılamıyor"
+    "loading": "Loading podcast…",
+    "unavailable": "Podcast unavailable"
   },
   "allo": {
+    "open": "Allo’yu aç",
     "getApp": "Allo'yu edin",
     "openWeb": "Allo'yu web'de aç"
   },
@@ -1300,12 +1154,12 @@
     "signOut": "Çıkış yap",
     "signOutMessage": "Çıkış yapmak istediğine emin misin?",
     "aboutMention": {
-      "legal": "Yasal Bilgiler",
       "version": "Sürüm {{version}}",
       "build": "Derleme",
       "buildVersion": "Derleme bilgisi yok",
       "platform": "Platform",
       "oxySDK": "Oxy SDK",
+      "expoSDK": "Expo SDK",
       "apiUrl": "API adresi",
       "systemInfo": "Sistem bilgileri",
       "title": "Hakkında"
@@ -1330,9 +1184,6 @@
       "inviteTitle": "Mention'a katıl"
     },
     "privacy": {
-      "hideBoostedPosts": "Boost'lu önerileri gizle",
-      "hideBoostedPostsDesc": "Boost bakiyesi olan gönderiler Senin için, gündem ve aramada ek ağırlık kazanmaz. Boost düğmelerini ve bakiyeleri görmeye devam edersin.",
-      "allowBoostsFromOthers": "Başkalarının gönderilerime Boost vermesine izin ver",
       "mutedAccounts": {
         "title": "Sessize alınan hesaplar",
         "entry": "Gönderilerini gizlediğiniz kişiler",
@@ -1374,18 +1225,10 @@
       "content": "İçerik",
       "showSensitiveContent": "Hassas içeriği göster",
       "showSensitiveContentDesc": "Hassas ve müstehcen gönderiler akışlarında hiçbir zaman görünmez. Yazarın profilinde görünmeye devam eder.",
-      "showFediverse": "Önerilerde Fediverse hesapları",
-      "showFediverseDesc": "Mastodon ve diğer fediverse sunucularındaki hesapları göster",
-      "showAgents": "Önerilerde yapay zekâ ajanları",
-      "showAgentsDesc": "Yapay zekâ destekli bot hesaplarını göster",
-      "showAutomated": "Önerilerde otomatik hesaplar",
-      "showAutomatedDesc": "Zamanlanmış ve akış tabanlı hesapları göster",
       "searchEngines": "Arama motorlarında göster",
       "searchEnginesDesc": "Google gibi arama motorlarının profilini ve gönderilerini sonuçlarında göstermesine izin ver. Kapalıyken Mention'da herkese açık kalmaya devam eder.",
       "showLikes": "Beğenilerimi profilimde göster",
       "showLikesDesc": "Beğendiğin gönderileri profilindeki Beğeniler sekmesinde göster. Beğenin her gönderide görünmeye devam eder.",
-      "showInTrends": "Trendlerde görün",
-      "showInTrendsDesc": "Çok sayıda kişi hesabından bahsettiğinde hesabının trendlerde görünmesine izin ver. Gizli hesaplar ve 18 yaşından küçüklerin hesapları asla görünmez.",
       "allowTags": "Etiketlemeye izin ver",
       "allowTagsDesc": "Başkaları seni gönderilerde etiketleyebilsin",
       "allowMentions": "Bahsetmeye izin ver",
@@ -1467,17 +1310,7 @@
       "tagsMentions": {
         "signInRequired": "Etiketleri ve bahsetmeleri yönetmek için giriş yap",
         "signInRequiredDesc": "Gönderilerde seni kimlerin etiketleyebileceğini veya senden bahsedebileceğini belirle."
-      },
-      "analytics": {
-        "section": "Kullanım istatistikleri",
-        "title": "Anonim kullanım istatistiklerini paylaş",
-        "description": "Bu cihazdan yapılan profil ziyaretlerini ve bağlantı tıklamalarını anonim olarak sayar. Yalnızca günlük toplamlar tutulur, kim olduğunuz asla. Siz açmadıkça kapalıdır."
-      },
-      "watchHistory": "İzleme geçmişi",
-      "watchHistoryDesc": "İzlediğin videoları gör, duraklat veya temizle",
-      "closeFriendsDesc": "Yakın Arkadaşlar hikayelerini kimin göreceğini seç",
-      "chat": "Sohbet",
-      "chatDesc": "Sana kimler yazabilir ve mesaj istekleri"
+      }
     },
     "livePresence": {
       "title": "Canlı durumu",
@@ -1504,10 +1337,6 @@
       "title": "Renk modu"
     },
     "appearance": {
-      "goldEthosCheck": {
-        "title": "Altın doğrulama işareti",
-        "description": "Mention Plus aboneliğiniz sürdüğü sürece Ethos işaretinizi altın renginde gösterin."
-      },
       "postTextLength": {
         "default": "Varsayılan",
         "more": "Daha fazla",
@@ -1525,12 +1354,7 @@
         "openPost": "Gönderiyi aç",
         "title": "\"Daha fazla oku\"ya dokununca"
       },
-      "title": "Görünüm",
-      "rail": {
-        "title": "Kenar çubuğu",
-        "faircoinPrice": "FairCoin fiyatı",
-        "faircoinPriceDescription": "Geniş ekranlarda zaman akışının yanında FAIR fiyatını göster."
-      }
+      "title": "Görünüm"
     },
     "account": {
       "exportData": "Verilerini dışa aktar",
@@ -1580,8 +1404,6 @@
       "signInRequiredDesc": "Hangi üçüncü taraf oynatıcıların gömülü yüklenebileceğini seç."
     },
     "feed": {
-      "customize": "Akışımı kişiselleştir",
-      "customizeDescription": "Konu seç ve takip edecek kişileri keşfet.",
       "following": {
         "title": "Takip edilenler",
         "order": "Sıralama",
@@ -1619,11 +1441,7 @@
         "mostRecentDesc": "En yeni gönderilere öncelik ver",
         "mostEngagedDesc": "En çok etkileşim alan gönderileri göster",
         "balancedDesc": "Güncel ve ilgi çekici içeriğin dengeli karışımı",
-        "diverseDesc": "Farklı yazar ve konulardan en yüksek çeşitlilik",
-        "mostRecent": "En Yeni",
-        "mostEngaged": "En Çok Etkileşim",
-        "balanced": "Dengeli",
-        "diverse": "Çeşitli"
+        "diverseDesc": "Farklı yazar ve konulardan en yüksek çeşitlilik"
       },
       "resetToDefaults": "Varsayılanlara sıfırla",
       "resetToDefaultsMessage": "Tüm akış ayarları varsayılan değerlerine sıfırlansın mı?",
@@ -1642,15 +1460,7 @@
     "accessibility": {
       "interaction": "Etkileşim",
       "title": "Erişilebilirlik",
-      "media": "Medya",
-      "haptics": "Dokunsal geri bildirim",
-      "hapticsDescription": "Etkileşimlerde titreşim",
-      "hapticsUnavailable": "Mobil uygulamada kullanılabilir.",
-      "videoAutoplay": "Videoları otomatik oynat",
-      "videoAutoplayDescription": "Kendi başlattığın videolar her zaman oynar.",
-      "autoplayAlways": "Her zaman",
-      "autoplayWifi": "Yalnızca Wi-Fi'da",
-      "autoplayNever": "Asla"
+      "media": "Medya"
     },
     "debug": "Hata ayıklama",
     "interests": {
@@ -1703,190 +1513,21 @@
     },
     "uploadHeader": "Başlık görseli yükle",
     "uploadHeaderHint": "Önerilen: 1500x500 piksel",
-    "profileHeaderThemeHint": "İnsanların açık ve koyu modda göreceği başlığı seçin.",
-    "uploadHeaderDark": "Koyu mod başlık görseli yükle",
-    "uploadHeaderDarkHint": "Siz ekleyene kadar koyu modda açık mod başlığınız gösterilir.",
     "preferences": {
       "title": "Tercihler"
     },
-    "saveFailed": "Ayarlar kaydedilemedi. Lütfen tekrar deneyin.",
-    "uploadQuality": {
-      "title": "Yükleme kalitesi",
-      "signInRequired": "Yükleme kalitesini seçmek için giriş yap",
-      "signInRequiredDesc": "Gönderilerde paylaştığın fotoğraf ve videoların kalitesini seç."
-    },
-    "appProfile": {
-      "title": "Mention'da",
-      "description": "Burada Oxy hesabından farklı bir şey göster. Değiştirmediğin her şey Oxy hesabını izler.",
-      "displayName": "Görünen ad",
-      "photo": "Profil fotoğrafı",
-      "bio": "Biyografi",
-      "links": "Bağlantılar",
-      "fromOxy": "Oxy hesabından",
-      "forMention": "Mention için ayarlandı",
-      "notSet": "Ayarlanmadı",
-      "useOxy": "Oxy hesabındakini kullan",
-      "useOxyPhoto": "Oxy hesabının fotoğrafını kullan",
-      "useOxyShort": "Oxy'dekini kullan",
-      "displayNameHelp": "Oxy adın yerine Mention profilinde ve gönderilerinin yanında gösterilir. Oxy hesabındakini kullanmak için boş bırak.",
-      "bioHelp": "Mention profilinde gösterilir. Oxy hesabındakini kullanmak için boş bırak.",
-      "linksHelp": "Her satıra bir bağlantı; istersen adresten sonra bir başlık ekle. Oxy hesabındakileri kullanmak için boş bırak.",
-      "conflict": "Profilin başka bir yerde değişti. Yeniden yüklendi: kontrol edip tekrar kaydet.",
-      "nameLocked": "Adın doğrulanmış, bu yüzden yalnızca Oxy hesabından değiştirilebilir.",
-      "notAllowed": "Mention profilinin bu bölümünü değiştiremez.",
-      "notFound": "Mention profilini bulamadı. Birazdan tekrar dene.",
-      "invalid": "Bu doğru görünmüyor. Kontrol edip tekrar dene.",
-      "saveFailed": "Profilin kaydedilemedi. Lütfen tekrar dene.",
-      "linkInvalid": "Her bağlantı https:// veya http:// ile başlamalıdır.",
-      "tooManyLinks": "En fazla {{count}} bağlantı ekleyebilirsin."
-    }
+    "saveFailed": "Ayarlar kaydedilemedi. Lütfen tekrar deneyin."
   },
   "liveRooms": {
-    "liveBadge": "CANLI",
-    "topics": {
-      "gaming": "Oyun",
-      "art": "Sanat",
-      "education": "Eğitim",
-      "health": "Sağlık",
-      "culture": "Kültür",
-      "crypto": "Kripto",
-      "ai": "Yapay Zekâ"
-    },
-    "create": {
-      "hostOnly": "Yalnızca sunucu",
-      "noTopic": "Konu yok",
-      "scheduleMissing": "Odayı planlamak için bir başlangıç zamanı girin.",
-      "startFailed": "Oda oluşturuldu ancak başlatılamadı",
-      "schedule": "Planla (isteğe bağlı)",
-      "schedulePlaceholder": "ör. 2024-03-20 14:00",
-      "startNow": "Şimdi başlat",
-      "scheduleRoom": "Odayı planla"
-    },
-    "insights": {
-      "current": "Şu an",
-      "peak": "Zirve",
-      "totalJoined": "Toplam katılan",
-      "breakdown": "Dağılım",
-      "tags": "Etiketler",
-      "details": "Ayrıntılar",
-      "started": "Başlangıç"
-    },
-    "speakers": "Konuşmacılar",
-    "listeners": "Dinleyiciler",
-    "stream": {
-      "copy": "{{label}} kopyala",
-      "copied": "{{label}} kopyalandı",
-      "started": "Yayın başladı",
-      "startFailed": "Yayın başlatılamadı",
-      "keyFailed": "Yayın anahtarı oluşturulamadı",
-      "urlRequired": "Yayın URL'si gerekli",
-      "infoUpdated": "Yayın bilgileri güncellendi",
-      "infoUpdateFailed": "Yayın bilgileri güncellenemedi",
-      "uploadFailed": "Görsel yüklenemedi",
-      "urlPlaceholder": "Yayın URL'si (m3u8, Icecast vb.)",
-      "rtmpUrl": "RTMP URL'si",
-      "keyLabel": "Yayın anahtarı",
-      "rtmpHint": "Bunları OBS'de veya yayın uygulamanızda kullanın. Yayına başladığınızda ses odada çalınır.",
-      "regenerate": "Anahtarı yeniden oluştur",
-      "generating": "Yayın anahtarı oluşturuluyor...",
-      "infoSection": "Yayın bilgileri (isteğe bağlı)",
-      "cover": "Kapak görseli",
-      "save": "Yayın bilgilerini kaydet",
-      "start": "Yayını başlat",
-      "title": "Yayın kurulumu",
-      "urlTab": "Yayın URL'si",
-      "externalTab": "Harici uygulama",
-      "stopped": "Yayın durduruldu",
-      "stopFailed": "Yayın durdurulamadı",
-      "queueFinished": "Podcast kuyruğu bitti",
-      "skipped": "Sonraki bölüme geçildi",
-      "skipFailed": "Sonraki bölüme geçilemedi",
-      "untitled": "Canlı yayın",
-      "skip": "Sonraki bölüme geç",
-      "stop": "Yayını durdur"
-    },
-    "startFailed": "Oda başlatılamadı",
-    "cannotStart": "Oda başlatılamaz",
-    "settings": {
-      "recordingStarted": "Kayıt başladı",
-      "recordingSaved": "Kayıt kaydedildi",
-      "startRecordingFailed": "Kayıt başlatılamadı",
-      "stopRecordingFailed": "Kayıt durdurulamadı",
-      "deleted": "Oda silindi",
-      "deleteFailed": "Oda silinemedi",
-      "title": "Oda ayarları",
-      "recording": "Kayıt",
-      "recordingNow": "Kaydediliyor (en fazla 1 sa)",
-      "recordingHint": "Tekrar dinlemek için oda sesini kaydet",
-      "stop": "Durdur",
-      "start": "Başlat",
-      "delete": "Odayı sil",
-      "deleteHint": "Bu odayı kalıcı olarak kaldır"
-    },
-    "host": "Sunucu",
-    "speaker": "Konuşmacı",
-    "stopFailed": "Oturum durdurulamadı",
-    "nowLive": "Oda artık canlı!",
-    "collapse": "Daralt",
-    "scheduledBadge": "PLANLANDI",
-    "recBadge": "KAYIT",
-    "endedBadge": "SONA ERDİ",
-    "end": "Bitir",
-    "starting": "Başlatılıyor...",
-    "goLive": "Canlı yayına geç",
-    "micDenied": "Mikrofon erişimi reddedildi. Konuşmak için tarayıcı ayarlarından mikrofon iznini verin.",
-    "listenersCount": "Dinleyiciler ({{count}})",
-    "participantsCount": "Katılımcılar ({{count}})",
-    "requests": "Konuşma istekleri",
-    "approve": "Onayla",
-    "deny": "Reddet",
-    "controls": {
-      "mute": "Sessize al",
-      "unmute": "Sesi aç",
-      "request": "İste",
-      "stream": "Yayın",
-      "leave": "Ayrıl"
-    },
-    "joinLive": "Canlı yayına katıl",
-    "startRoom": "Odayı başlat",
-    "notStarted": "Oda henüz başlamadı",
-    "endRoom": "Odayı bitir",
-    "hasEnded": "Bu oda sona erdi",
-    "endFailed": "Oda bitirilemedi",
-    "peakListeners": "En yüksek dinleyici",
-    "totalJoined": "Toplam katılan",
-    "roomEnded": "Oda sona erdi",
-    "inRoom_one": "Odada {{count}} kişi",
-    "inRoom_other": "Odada {{count}} kişi",
-    "speakingCount_one": "{{count}} kişi konuşuyor",
-    "speakingCount_other": "{{count}} kişi konuşuyor",
-    "listeningCount_one": "{{count}} kişi dinliyor",
-    "listeningCount_other": "{{count}} kişi dinliyor",
-    "listeningWithHost_one": "{{count}} kişi dinliyor · {{host}}",
-    "listeningWithHost_other": "{{count}} kişi dinliyor · {{host}}",
-    "list": {
-      "hostTitle": "Sohbet başlat",
-      "hostHint": "Şimdi canlı yayına geçmek veya daha sonrası için bir oda planlamak üzere bir format seç.",
-      "create": "Oluştur",
-      "empty": "Kullanılabilir oda yok",
-      "emptyDescription": "Canlı bir sesli sohbet başlatmak için oda oluştur ya da sonrası için planla",
-      "liveSubtitle": "Sohbete katıl",
-      "scheduledSubtitle": "Planlanmış odalar"
-    },
-    "scheduled": "Planlandı",
-    "ended": "Sona erdi"
+    "liveBadge": "CANLI"
   },
   "common": {
-    "copied": "Kopyalandı",
-    "legal": {
-      "terms": "Hizmet Koşulları",
-      "privacy": "Gizlilik Politikası",
-      "healthPrivacy": "Tüketici Sağlığı Verileri Gizliliği",
-      "trademark": "Mention ve Oxy, Oxy Platforms, Inc. şirketinin ticari markalarıdır."
-    },
+    "remove": "Kaldır",
     "tryAgain": "Tekrar dene",
     "loadMore": "Daha fazla yükle",
     "saving": "Kaydediliyor...",
+    "cancel": "İptal",
+    "save": "Kaydet",
     "clear": "Temizle",
     "reset": "Sıfırla",
     "success": "Başarılı",
@@ -1894,10 +1535,15 @@
     "options": "Seçenekler",
     "clearAll": "Tümünü temizle",
     "cleared": "Temizlendi",
+    "edit": "Düzenle",
+    "back": "Geri",
+    "retry": "Tekrar dene",
+    "delete": "Sil",
     "sendFeedback": "Gönder",
     "goBack": "Geri dön",
     "create": "Oluştur",
     "discard": "Vazgeç",
+    "done": "Bitti",
     "follow": "Takip et",
     "following": "Takip ediliyor",
     "send": "Gönder",
@@ -1905,7 +1551,9 @@
     "unknown": "bilinmiyor",
     "someone": "Birisi",
     "close": "Kapat",
-    "view": "Görüntüle",
+    "add": "Add",
+    "loading": "Loading…",
+    "view": "View",
     "actions": "İşlemler",
     "manage": "Yönet",
     "open": "Aç",
@@ -1913,16 +1561,12 @@
       "offline": "Bağlantı yok. Ağını kontrol edip tekrar dene."
     },
     "reply": "Yanıtla",
+    "search": "Ara",
     "showMore": "Daha fazla göster",
-    "moveLeft": "Sola taşı",
-    "moveRight": "Sağa taşı",
-    "searching": "Aranıyor…",
-    "noResults": "Sonuç yok",
-    "invalidDate": "Geçersiz tarih",
-    "openOnWeb": "mention.org’da aç",
-    "comingToApp": "Bu ekran yakında uygulamaya gelecek.",
-    "undo": "Geri al",
-    "brandName": "Mention™"
+    "legal": {
+      "terms": "Hizmet Koşulları",
+      "privacy": "Gizlilik Politikası"
+    }
   },
   "fediverse": {
     "sheet": {
@@ -2031,6 +1675,7 @@
     }
   },
   "sidebar": {
+    "chat": "Sohbet",
     "watch": "İzle",
     "home": "Ana sayfa",
     "profile": "Profil",
@@ -2047,23 +1692,49 @@
       "plus": "Mention Plus"
     },
     "compose": "Yeni gönderi",
-    "communities": "Topluluklar",
-    "chat": "Sohbet"
+    "communities": "Topluluklar"
+  },
+  "stories": {
+    "loading": "Hikayeler yükleniyor",
+    "tray": "Hikayeler",
+    "viewer": "Hikayeler",
+    "viewPost": "Gönderiyi görüntüle",
+    "sharedUnavailable": "Bu klip kullanılamıyor",
+    "notFound": "Hikaye bulunamadı",
+    "reveal": "Göster",
+    "addToStory": "Hikayene ekle",
+    "create": {
+      "title": "Yeni hikaye",
+      "wordsPlaceholder": "Yazmaya başla…",
+      "ground": "Rengi değiştir",
+      "gallery": "Galeri",
+      "camera": "Kamera",
+      "yourStory": "Hikâyen",
+      "closeFriendsShort": "Yakın arkadaşlar",
+      "closeFriendsDetail": "Yalnızca Yakın Arkadaşlar listendeki kişiler",
+      "yourStoryDetail": "Hikayelerini gören herkes",
+      "discardTitle": "Bu hikâye silinsin mi?",
+      "discard": "Sil",
+      "keepEditing": "Düzenlemeye devam et",
+      "failed": "Hikayen paylaşılamadı. Tekrar dene.",
+      "shared": "Hikayen yayında",
+      "sharing": "Paylaşılıyor…",
+      "addCaption": "Açıklama ekle…"
+    }
   },
   "header": {
-    "askAlia": "Alia’ya sor",
+    "askAlia": "Gemies’e sor",
     "hideTabs": "Sekmeleri gizle",
     "showTabs": "Sekmeleri göster",
     "refresh": "Yenile"
   },
   "rightBar": {
     "about": "Hakkında",
-    "oxyTerms": "Oxy Koşulları",
-    "cookies": "Çerezler",
-    "madeWith": "Oxy™ tarafından 🌎’da ❤️ ile yapıldı."
+    "privacy": "Gizlilik",
+    "terms": "Koşullar",
+    "cookies": "Çerezler"
   },
   "agora": {
-    "noParticipants": "Henüz katılımcı yok",
     "title": "Canlı odalar",
     "createRoom": "Oda oluştur",
     "signInRequired": "Canlı odalara katılmak için giriş yapın",
@@ -2083,9 +1754,7 @@
     "leftRoom": "Odadan ayrıldın",
     "leaveRoomFailed": "Odadan ayrılınamadı",
     "reportThankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler.",
-    "reportFailed": "Bildirim gönderilemedi.",
-    "seoDescription": "Canlı sesli sohbetlere katıl",
-    "roomSeoDescription": "Bu odaya katıl"
+    "reportFailed": "Bildirim gönderilemedi."
   },
   "screens": {
     "saved": {
@@ -2097,9 +1766,7 @@
   },
   "lists": {
     "detail": {
-      "title": "Liste",
-      "loadError": "Liste yüklenemedi",
-      "notFound": "Liste bulunamadı"
+      "title": "Liste"
     },
     "tabs": {
       "posts": "Gönderiler",
@@ -2166,16 +1833,14 @@
       "followed": "Takip edilen listeler"
     },
     "signInRequired": "Listeleri kullanmak için giriş yapın",
-    "signInRequiredDesc": "Listeler, birlikte okumak istediğiniz hesapları bir araya getirir. Oluşturduğunuz veya takip ettiğiniz listeler burada görünür.",
-    "untitled": "Adsız liste",
-    "card": {
-      "by": "@{{user}} tarafından liste",
-      "moderationBy": "@{{user}} tarafından moderasyon listesi"
-    },
-    "byName": "{{name}} tarafından liste",
-    "shareTitle": "Bu listeye göz at"
+    "signInRequiredDesc": "Listeler, birlikte okumak istediğiniz hesapları bir araya getirir. Oluşturduğunuz veya takip ettiğiniz listeler burada görünür."
   },
   "feeds": {
+    "marketplace": {
+      "trending": "Gündemde",
+      "topRated": "En yüksek puanlı",
+      "newest": "En yeni"
+    },
     "detail": {
       "tabs": {
         "recent": "Son gönderiler",
@@ -2183,22 +1848,7 @@
         "topics": "Konular",
         "reviews": "Değerlendirmeler"
       },
-      "reviewPlaceholder": "Bu akış hakkında ne düşündüğünü paylaş (isteğe bağlı)",
-      "starsOutOfFive": "5 üzerinden {{rating}} yıldız",
-      "rating": "Puan",
-      "shareMessage": "Mention'da \"{{title}}\" akışına göz at!",
-      "reviewSubmitted": "Değerlendirme gönderildi",
-      "reviewFailed": "Değerlendirme gönderilemedi",
-      "openInfo": "Akış bilgisini aç",
-      "pin": "Akışı sabitle",
-      "unpin": "Akışın sabitlemesini kaldır",
-      "loadMoreReviews": "Daha fazla değerlendirme yükle",
-      "by": "Oluşturan",
-      "reportPrompt": "Bir sorun mu var? Bize bildir.",
-      "report": "Akışı bildir",
-      "reportSubmitted": "Bildirim gönderildi",
-      "stars_one": "{{count}} yıldız",
-      "stars_other": "{{count}} yıldız"
+      "reviewPlaceholder": "Bu akış hakkında ne düşündüğünü paylaş (isteğe bağlı)"
     },
     "builder": {
       "notAllowed": "Bu akışı düzenleyemezsin.",
@@ -2234,8 +1884,7 @@
       "saved": "Akış kaydedildi",
       "saveFailed": "Akış kaydedilemedi",
       "signInRequired": "Akış oluşturmak için giriş yapın",
-      "signInRequiredDesc": "Özel akışlar hesabınıza kaydedilir, böylece onları sabitleyebilir ve paylaşabilirsiniz.",
-      "removeAccount": "{{user}} kaldır"
+      "signInRequiredDesc": "Özel akışlar hesabınıza kaydedilir, böylece onları sabitleyebilir ve paylaşabilirsiniz."
     },
     "untitled": "Akış",
     "title": "Akışlar",
@@ -2249,6 +1898,10 @@
         "subtitle": "Bu akış hesabına göre kişiselleştirilir."
       }
     },
+    "discoverNew": {
+      "title": "Yeni akışlar keşfet"
+    },
+    "searchPlaceholder": "Akışlarda ara",
     "yourFeeds": {
       "title": "Akışların"
     },
@@ -2468,18 +2121,7 @@
       "subtitle": "Canlı bir sohbet",
       "people_one": "{{count}} kişi paylaşıyor",
       "people_other": "{{count}} kişi paylaşıyor"
-    },
-    "card": {
-      "by": "@{{user}} tarafından akış",
-      "pinnedBy_one": "{{count}} kullanıcı sabitledi",
-      "pinnedBy_other": "{{count}} kullanıcı sabitledi"
-    },
-    "pinNamed": "{{name}} öğesini sabitle",
-    "unpinNamed": "{{name}} öğesinin sabitlemesini kaldır",
-    "memberCount_one": "{{count}} üye",
-    "memberCount_other": "{{count}} üye",
-    "likeCount_one": "{{count}} beğeni",
-    "likeCount_other": "{{count}} beğeni"
+    }
   },
   "starterPacks": {
     "title": "Başlangıç paketleri",
@@ -2500,187 +2142,13 @@
       "newPack": "Yeni başlangıç paketi",
       "loadError": "Başlangıç paketlerin yüklenemedi",
       "toggleFailed": "Bir şeyler ters gitti"
-    },
-    "form": {
-      "name": "Ad",
-      "namePlaceholder": "ör. Takip edilecek teknoloji insanları",
-      "addAccountsCount": "Hesap ekle ({{added}}/{{max}})"
-    },
-    "edit": {
-      "title": "Başlangıç paketini düzenle",
-      "loadError": "Bu başlangıç paketi yüklenemedi",
-      "notOwner": "Yalnızca kendi başlangıç paketlerini düzenleyebilirsin",
-      "limit": "Bir başlangıç paketi en fazla {{max}} hesap içerebilir",
-      "updated": "Başlangıç paketi güncellendi",
-      "updateFailed": "Başlangıç paketi güncellenemedi",
-      "deleteTitle": "Başlangıç paketi silinsin mi?",
-      "deleteMessage": "Bu işlem paketi kalıcı olarak kaldırır. Geri alınamaz.",
-      "deleteFailed": "Başlangıç paketi silinemedi",
-      "added": "Eklendi",
-      "memberAdded": "{{name}} eklendi",
-      "addMember": "{{name}} ekle",
-      "alreadyAdded": "{{name}} zaten eklendi",
-      "removeMember": "{{name}} kaldır",
-      "descriptionPlaceholder": "Bu başlangıç paketi ne hakkında?",
-      "full": "Bu başlangıç paketi dolu. Başka bir hesap eklemek için birini kaldır.",
-      "membersCount": "Üyeler ({{count}})",
-      "emptyMembers": "Bu başlangıç paketine kişi eklemek için yukarıda ara",
-      "delete": "Başlangıç paketini sil"
-    },
-    "detail": {
-      "title": "Başlangıç Paketi",
-      "accounts": "Bu paketteki hesaplar",
-      "loadError": "Başlangıç paketi yüklenemedi",
-      "joined_one": "{{count}} kişi katıldı",
-      "joined_other": "{{count}} kişi katıldı"
-    },
-    "new": "Yeni",
-    "emptyDescription": "Başkalarının harika hesaplar keşfetmesine yardımcı olmak için bir başlangıç paketi oluştur",
-    "emptyExplore": "İlk başlangıç paketini oluştur ve başkalarının harika hesaplar keşfetmesine yardımcı ol",
-    "card": {
-      "byYou": "Senin başlangıç paketin",
-      "by": "@{{user}} tarafından başlangıç paketi"
-    },
-    "accountCount_one": "{{count}} hesap",
-    "accountCount_other": "{{count}} hesap",
-    "usedBy_one": "{{count}} kişi kullandı",
-    "usedBy_other": "{{count}} kişi kullandı",
-    "spotsLeft_one": "{{count}} yer kaldı",
-    "spotsLeft_other": "{{count}} yer kaldı"
+    }
   },
   "moderation": {
     "show": "Göster",
     "warn": "Uyar",
     "blur": "Bulanıklaştır",
-    "hide": "Gizle",
-    "appeal": {
-      "counter": {
-        "address": "Posta adresi",
-        "claim": "Talep {{reference}}",
-        "description": "Ne kaldırıldı",
-        "email": "E-posta",
-        "error": {
-          "description": "En az 10 karakterle açıkla.",
-          "email": "Geçerli bir e-posta adresi gir.",
-          "explanation": "En az 20 karakterle açıkla.",
-          "generic": "Karşı bildirimin gönderilemedi. Tekrar dene.",
-          "invalid": "Bazı alanlara yeniden bakmak gerekiyor.",
-          "phone": "Telefonu yalnızca rakam, boşluk ve + ( ) . - ile gir.",
-          "required": "Bu alanı doldur.",
-          "statement": "Devam etmek için bu beyanı onayla."
-        },
-        "explanation": "Bunun neden bir hata olduğunu düşünüyorsun?",
-        "intro": "Bu, bir telif hakkı talebi (17 U.S.C. § 512) üzerine kaldırıldı. Hata sonucu ya da yanlış tanımlandığı için kaldırıldığını düşünüyorsan karşı bildirim gönderebilirsin.",
-        "location": "Nerede yer alıyordu (bir bağlantı ya da uygulamadaki yeri)",
-        "name": "Adın",
-        "phone": "Telefon",
-        "scheduled": "{{date}} tarihinde geri gelmesi planlandı.",
-        "send": "Karşı bildirim gönder",
-        "sent": "Karşı bildirim gönderildi",
-        "signature": "İmza: tam yasal adın",
-        "state": {
-          "filed": "Karşı bildirimin gönderildi ve talepte bulunan kişiye iletildi.",
-          "reinstated": "İçerik geri getirildi.",
-          "suit": "Talepte bulunan kişi dava açtı, bu yüzden içerik kaldırılmış kalıyor."
-        },
-        "statusTitle": "Karşı bildirimin",
-        "timing": "Talepte bulunan kişi dava açmazsa içeriğin, gönderdikten 10 ila 14 iş günü sonra geri gelmesi planlanır.",
-        "title": "Karşı bildirim gönder"
-      },
-      "decision": {
-        "authority": "Bir kamu kurumu tarafından emredildi",
-        "automated": "Otomatik olarak karara bağlandı",
-        "jury": "Topluluk gözden geçirenlerinden oluşan bir jüri karara bağladı",
-        "staff": "Bir ekip üyesi karara bağladı"
-      },
-      "decisionAutomated": "Bu kararı otomatik bir sistem verdi.",
-      "detectionAutomated": "Bu içeriği otomatik bir sistem buldu.",
-      "error": {
-        "closed": "Bu karara itiraz süresi doldu.",
-        "exists": "Bu karara zaten itiraz ettin.",
-        "generic": "İtirazın gönderilemedi. Tekrar dene.",
-        "notAppealable": "Bu karara buradan itiraz edilemez.",
-        "unavailable": "Jüri hizmetine ulaşılamadı. Hiçbir şey gönderilmedi: biraz sonra tekrar dene."
-      },
-      "filedOn": "{{date}} tarihinde gönderildi",
-      "form": {
-        "deadline": "{{date}} tarihine kadar itiraz edebilirsin.",
-        "intro": "Topluluk gözden geçirenlerinden oluşan bir jüri itirazına bakar. Oxy ekibine gitmez.",
-        "more": "Gözden geçirenlere daha fazlasını anlat (isteğe bağlı)",
-        "reason": "Neden katılmıyorsun?",
-        "send": "İtirazı gönder",
-        "title": "Bu karara itiraz et"
-      },
-      "ground": {
-        "illegal": "Yasa dışı içerik",
-        "terms": "Şartların ihlali"
-      },
-      "how": "Nasıl karara bağlandı",
-      "loadFailed": "Bu karar yüklenemedi",
-      "noEnd": "Bitiş tarihi yok.",
-      "notAppealable": "Bu karara buradan itiraz edilemez",
-      "notFound": "Karar bulunamadı",
-      "notFoundDesc": "Başka bir hesaba ait olabilir. İlgili hesapla oturum aç.",
-      "openLink": "Aç",
-      "otherWays": "Bunu itiraz etmenin diğer yolları",
-      "reason": {
-        "context_missing": "Bağlam eksik",
-        "exception_applies": "Bir istisna uygulanıyor",
-        "finding_incorrect": "Tespit yanlış",
-        "not_responsible": "Bundan ben sorumlu değilim",
-        "policy_misapplied": "Kurallar yanlış uygulandı",
-        "procedural_error": "Bir usul hatası oldu"
-      },
-      "redressOnly": "{{authority}} tarafından emredildi. Bir kamu kurumunun emrini topluluk jürisi incelemez, bu yüzden buradan itiraz edemezsin.",
-      "redressOnlyState": "{{authority}} ({{state}}) tarafından emredildi. Bir kamu kurumunun emrini topluluk jürisi incelemez, bu yüzden buradan itiraz edemezsin.",
-      "redressTitle": "Hak araman gereken yer",
-      "redressWhere": "Buna itiraz etmek için o kuruma ya da bir mahkemeye başvur. Seçenekler aşağıda.",
-      "reference": "Referans {{reference}}",
-      "restriction": {
-        "account_limited": "Hesap sınırlandı",
-        "account_suspended": "Hesap askıya alındı",
-        "account_terminated": "Hesap kapatıldı",
-        "content_demoted": "İçerik daha az gösteriliyor",
-        "content_disabled": "İçerik devre dışı bırakıldı",
-        "content_geo_restricted": "İçerik bazı ülkelerde gizlendi",
-        "content_removed": "İçerik kaldırıldı",
-        "other": "Kısıtlama"
-      },
-      "scope": {
-        "countries": "{{countries}} içinde",
-        "worldwide": "Her yerde"
-      },
-      "scopeTitle": "Nerede ve ne kadar süreyle",
-      "sent": "İtiraz gönderildi",
-      "signInRequired": "Bu kararı görmek için oturum aç",
-      "signInRequiredDesc": "İçeriğinle ilgili bir karar yalnızca ilgili kişiye gösterilir.",
-      "since": "{{date}} tarihinden beri",
-      "status": {
-        "inconclusive": "Karara bağlandı: net bir sonuç yok",
-        "open": "Açık: topluluk gözden geçirenleri bakıyor",
-        "overturned": "Karara bağlandı: kısıtlama iptal edildi",
-        "upheld": "Karara bağlandı: kısıtlama onaylandı"
-      },
-      "statusTitle": "İtirazın",
-      "theAuthority": "onu veren kurum",
-      "timeline": {
-        "appealOpened": "İtiraz gönderildi",
-        "counterNoticeFiled": "Karşı bildirim gönderildi",
-        "inconclusive": "İtiraz karara bağlandı: net bir sonuç yok",
-        "lifted": "Kısıtlama kaldırıldı",
-        "noticeReleased": "Bu bildirim sana ulaştırıldı",
-        "overturned": "İtiraz karara bağlandı: kısıtlama iptal edildi",
-        "reinstated": "İçerik geri getirildi",
-        "restricted": "Kısıtlandı",
-        "scheduled": "{{date}} tarihinde geri gelmesi planlandı",
-        "suitFiled": "Talepte bulunan kişi dava açtı: içerik kaldırılmış kalıyor",
-        "upheld": "İtiraz karara bağlandı: kısıtlama onaylandı"
-      },
-      "timelineTitle": "Neler oldu",
-      "title": "Moderasyon kararı",
-      "until": "{{date}} tarihine kadar.",
-      "why": "Neden"
-    }
+    "hide": "Gizle"
   },
   "feed": {
     "caughtUp": "Hepsini gördün.",
@@ -2712,16 +2180,6 @@
       "thread": {
         "title": "Henüz yanıt yok",
         "subtitle": "İlk yanıtlayan sen ol!"
-      },
-      "origin": {
-        "importing": {
-          "title": "Bluesky'den yanıtlar yükleniyor",
-          "subtitle": "Birazdan burada görünecekler."
-        },
-        "failed": {
-          "title": "Bluesky'den yanıtlar yüklenemedi",
-          "subtitle": "Yanıtları Bluesky'de. Birazdan tekrar dene."
-        }
       },
       "likes": {
         "title": "Henüz beğeni yok",
@@ -2758,11 +2216,6 @@
       "threshold": "Eşik",
       "signInRequired": "Sana özel akışını ayarlamak için giriş yap",
       "signInRequiredDesc": "Keşif akışını hangi kalite, etkileşim ve içerik filtrelerinin şekillendireceğini ayarla.",
-      "lessLikeThis": {
-        "title": "Daha az görmek istediğin gönderiler",
-        "unavailable": "Bu gönderi artık kullanılamıyor",
-        "loadFailed": "Yüklenemediler"
-      },
       "categories": {
         "quality": "Kalite",
         "engagement": "Etkileşim",
@@ -2817,43 +2270,14 @@
       "trends": {
         "title": "Şu anda gündemde"
       }
-    },
-    "rowError": {
-      "title": "Bu gönderi görüntülenemedi.",
-      "retry": "Yeniden denemek için dokunun"
     }
   },
   "report": {
     "contextPlaceholder": "Daha fazla ayrıntı ekle...",
     "failed": "Bildirim gönderilemedi.",
-    "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler.",
-    "chooseReason": "Bildirmek için en az bir neden seç:",
-    "details": "Ek ayrıntılar (isteğe bağlı)",
-    "submit": "Bildirimi gönder",
-    "categories": {
-      "spam": "Spam",
-      "hate_speech": "Nefret söylemi",
-      "harassment": "Taciz veya zorbalık",
-      "misinformation": "Yanlış bilgi",
-      "explicit_content": "Müstehcen içerik",
-      "child_safety": "Çocuk güvenliği",
-      "other": "Diğer",
-      "copyright": "Telif hakkı"
-    },
-    "title": {
-      "account": "Hesabı bildir",
-      "topic": "Konuyu bildir",
-      "listing": "İlanı bildir",
-      "story": "Hikayeyi şikayet et"
-    },
-    "copyright": {
-      "explanation": "Telif hakkı talepleri topluluk tarafından incelenmez. Oxy'nin telif hakkı formundan bildirim gönder; form bunu yasaya göre işler.",
-      "open": "Telif hakkı formunu aç"
-    }
+    "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler."
   },
   "widgets": {
-    "emptyTrends": "Şu anda gündemde konu yok",
-    "emptyRooms": "Şu anda canlı oda yok",
     "notifications": "Bildirimler widget'ı",
     "savedPosts": "Kaydedilen gönderiler widget'ı",
     "profileStats": "Profil istatistikleri widget'ı",
@@ -2866,9 +2290,6 @@
     "rateLimited": "Çok fazla çeviri isteği gönderildi. Lütfen bekle."
   },
   "channels": {
-    "creating": "Oluşturuluyor…",
-    "handleInvalid": "3–30 karakter: küçük harf, rakam, _ veya -",
-    "handlePlaceholder": "kullaniciadi",
     "badge": {
       "a11yLabel": "Bu hesap bir kanaldır"
     },
@@ -2877,10 +2298,10 @@
       "scheduledNoRepost": "Zamanlandı. Yayına çıktığında kendi profilinde yeniden paylaş."
     },
     "writers": {
-      "caption": "Bu yayının gönderilerinde adını belirttiği kişiler.",
+      "caption": "Bu kanalın gönderilerinde adını belirttiği kişiler.",
       "lastWrote": "Son yazdığı: {{time}}",
       "empty": "Henüz yazar yok",
-      "emptyDetail": "Bu yayın, her gönderiyi yazan kişinin adını belirtir. Henüz hiçbir gönderi yayınlanmadı."
+      "emptyDetail": "Bu kanal, her gönderiyi yazan kişinin adını belirtir. Henüz hiçbir gönderi yayınlanmadı."
     },
     "explainer": {
       "title": "Kanallar hakkında",
@@ -2923,6 +2344,14 @@
     "unsubscribe": "Abonelikten çık",
     "unsubscribed": "Abonelikten çıkıldı"
   },
+  "marketplace": {
+    "emptySearchSubtitle": "Farklı bir arama terimi veya kategori dene",
+    "emptySubtitle": "Bu kategoride akış oluşturan ilk kişi ol",
+    "emptyTitle": "Akış bulunamadı",
+    "searchPlaceholder": "Akışlarda ara...",
+    "subscribeError": "İşlem başarısız oldu",
+    "title": "Akış pazarı"
+  },
   "notifications": {
     "tabs": {
       "pokes": "Dürtmeler",
@@ -2963,7 +2392,6 @@
       "title": "Dürtmeler"
     },
     "showLess": "Daha az göster",
-    "signIn": "Dürtmelerini görmek için giriş yap",
     "suggestedTitle": "Önerilenler",
     "title": "Dürtmeler"
   },
@@ -2987,12 +2415,6 @@
     "deletePost": "Gönderiyi sil",
     "deleteConfirmMessage": "Bu gönderiyi silmek istediğine emin misin? Bu işlem geri alınamaz.",
     "cancel": "İptal",
-    "lessLikeThis": "Bunun gibilerini daha az göster",
-    "lessLikeThisDone": "Anlaşıldı. Bildirdiğin için teşekkürler.",
-    "lessLikeThisUndo": "Geri al",
-    "lessLikeThisUndone": "Geri alındı. Akış yenilendiğinde gönderi geri gelir.",
-    "lessLikeThisFailed": "Kaydedilemedi. Tekrar dene.",
-    "lessLikeThisUndoFailed": "Geri alınamadı. Tekrar dene.",
     "reportPost": "Gönderiyi bildir",
     "copyLink": "Bağlantıyı kopyala",
     "muteUser": "@{{username}} kullanıcısını sustur",
@@ -3014,9 +2436,6 @@
   "replyPreferences": {
     "linear": "Düz",
     "replySorting": "Yanıt sıralaması",
-    "sortTop": "Önce öne çıkan yanıtlar",
-    "sortOldest": "Önce en eski yanıtlar",
-    "sortNewest": "Önce en yeni yanıtlar",
     "showRepliesAs": "Yanıtları şöyle göster",
     "threaded": "İç içe"
   },
@@ -3053,10 +2472,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: Fediverse'e bağlı bir sosyal ağ",
-    "defaultDescription": "Mention; web’de bir sosyal ağ. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur.",
+    "defaultDescription": "Mention; iOS, Android ve web için bir sosyal ağ. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur.",
     "home": {
       "title": "Mention: Fediverse'e bağlı bir sosyal ağ",
-      "description": "Mention; web’de bir sosyal ağ. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur."
+      "description": "Mention; iOS, Android ve web için bir sosyal ağ. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur."
     },
     "explore": {
       "title": "Keşfet - Mention",
@@ -3111,10 +2530,6 @@
     "trendGraph": {
       "title": "Gündem ilişkileri - Mention",
       "description": "Mention'ın gündemindeki terimlerin birbiriyle nasıl ilişkili olduğu."
-    },
-    "watch": {
-      "title": "Mention Watch: filmler, diziler, videolar ve klipler",
-      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -3166,8 +2581,7 @@
       "helpful": "Faydalı",
       "sourcesCount": "Kaynaklar ({{count}})",
       "source": "Kaynak",
-      "about": "Bu not hakkında",
-      "sources": "Kaynaklar"
+      "about": "Bu not hakkında"
     },
     "write": {
       "title": "Topluluk notu yaz",
@@ -3264,7 +2678,10 @@
       "banConfirm": "Yasakla",
       "banned": "Topluluktan yasaklandı",
       "banFailed": "Yasaklanamadı"
-    }
+    },
+    "handleInvalid": "3–30 karakter: harf, rakam, _ veya -",
+    "creating": "Oluşturuluyor…",
+    "handlePlaceholder": "kullaniciadi"
   },
   "commerce": {
     "shop": "Mağaza",
@@ -3274,7 +2691,6 @@
     "collections": "Koleksiyonlar",
     "search": "Mercaria ürünlerini ara",
     "empty": "Ürün bulunamadı",
-    "profileEmptyDescription": "Bu mağazanın eklediği ürünler ve koleksiyonlar burada görünür.",
     "more": "Daha fazla yükle",
     "visitStore": "Mağazayı Mercaria’da ziyaret et",
     "shopUnavailable": "Bu mağaza kullanılamıyor",
@@ -3305,7 +2721,6 @@
     "moreCollectionProducts": "Daha fazla yükle · {{title}}"
   },
   "memberships": {
-    "noReports": "Henüz bildirim yok",
     "benefitRead": "Üye içeriklerini oku",
     "benefitDiscuss": "Tartışmalara katıl",
     "benefitVote": "Anketlerde oy kullan",
@@ -3399,8 +2814,6 @@
     "openClips": "Klipleri aç",
     "reel": "Video",
     "upload": "Video yükle",
-    "freeUploadLimits": "3 dakikaya ve 720p’ye kadar video yükle.",
-    "plusUploadLimits": "20 dakikaya ve 1080p’ye kadar video yükle.",
     "uploadTitle": "Video başlığı",
     "uploadDescription": "Açıklama",
     "chooseFile": "Video dosyası seç",
@@ -3420,16 +2833,12 @@
     "addThought": "Bir düşünce ekle…",
     "unavailable": "Video kullanılamıyor",
     "shared_a_post": "bir gönderi paylaştı",
-    "download": "İndir",
-    "downloadFailed": "Bu video indirilemedi.",
     "link_copied": "Bağlantı kopyalandı",
     "sharing_not_available": "Paylaşım kullanılamıyor",
     "share_failed": "Gönderi paylaşılamadı",
     "load_failed": "Videolar yüklenemedi",
     "load_failed_description": "Bağlantınızı kontrol edip tekrar deneyin.",
     "empty_description": "İzlenecek içerik olduğunda videolar burada görünecek. Yakında tekrar bakın.",
-    "following_empty": "Takip ettiğin kişilerden video yok",
-    "following_empty_description": "Takip ettiğin kişiler video paylaştığında burada görünecek.",
     "no_video_posts_yet": "Henüz video gönderisi yok",
     "on_mention": "Mention'da",
     "play": "Oynat",
@@ -3450,18 +2859,12 @@
     "unsave": "Kaydedilenlerden çıkar",
     "share": "Paylaş",
     "sendInAllo": "Allo'da gönder",
-    "askAlia": "Alia'ya bu video hakkında sor",
-    "askAliaPrompt": "Mention'daki bu videoyu bana anlat: “{{title}}” ({{link}})",
-    "fromAuthor": "{{name}} tarafından",
-    "related": "İlgili",
-    "followerCount_one": "{{formattedCount}} takipçi",
-    "followerCount_other": "{{formattedCount}} takipçi",
-    "boostCount_one": "{{formattedCount}} Boost",
-    "boostCount_other": "{{formattedCount}} Boost",
     "tabs": {
       "forYou": "Sana özel",
       "following": "Takip ediliyor"
-    }
+    },
+    "askAlia": "Gemies'e bu video hakkında sor",
+    "askAliaPrompt": "Mention'daki bu videoyu bana anlat: “{{title}}” ({{link}})"
   },
   "insights": {
     "activeDaysShort": "Aktif günler",
@@ -3563,7 +2966,6 @@
     }
   },
   "search": {
-    "seeAll": "Tümünü gör",
     "filters": {
       "label": "Gönderileri filtrele",
       "media": "Medya içeren",
@@ -3603,8 +3005,7 @@
       "hashtags": "Etiketler",
       "lists": "Listeler",
       "saved": "Kaydedilenler",
-      "starterPacks": "Başlangıç paketleri",
-      "videos": "Videolar"
+      "starterPacks": "Başlangıç paketleri"
     },
     "sections": {
       "posts": "Gönderiler",
@@ -3613,12 +3014,12 @@
       "hashtags": "Etiketler",
       "lists": "Listeler",
       "saved": "Kaydedilenler",
-      "starterPacks": "Başlangıç paketleri",
-      "videos": "Videolar"
+      "starterPacks": "Başlangıç paketleri"
     },
     "external": {
       "follow": "Takip et",
       "following": "Takip ediliyor",
+      "requested": "İstek gönderildi",
       "followFailed": "Bu hesap takip edilemedi"
     },
     "error": {
@@ -3630,33 +3031,6 @@
     "suggestions": {
       "goToProfile": "@{{handle}} profiline git",
       "completeOperator": "{{prefix}}: işlecini tamamla"
-    },
-    "videoFilters": {
-      "title": "Filtreler",
-      "active": "Uygulanan filtreler",
-      "uploadDate": "Yükleme tarihi",
-      "duration": "Süre",
-      "orientation": "Yön",
-      "sortBy": "Sıralama ölçütü",
-      "anyTime": "Her zaman",
-      "anyDuration": "Her süre",
-      "anyOrientation": "Her yön",
-      "short": "4 dakikadan kısa",
-      "medium": "4-20 dakika",
-      "long": "20 dakikadan uzun",
-      "hour": "Son bir saat",
-      "today": "Bugün",
-      "week": "Bu hafta",
-      "month": "Bu ay",
-      "year": "Bu yıl",
-      "relevance": "Alaka düzeyi",
-      "date": "Yükleme tarihi",
-      "views": "Görüntülenme sayısı",
-      "landscape": "Yatay",
-      "vertical": "Dikey"
-    },
-    "videos": {
-      "placeholder": "Video ara"
     }
   },
   "connections": {
@@ -3683,8 +3057,7 @@
     "trendHidden": "Gündem gizlendi",
     "roomHidden": "Oda gizlendi",
     "linkCopied": "Bağlantı panoya kopyalandı",
-    "shareFailed": "Paylaşılamadı. Lütfen tekrar dene.",
-    "moreOptions": "Diğer seçenekler"
+    "shareFailed": "Paylaşılamadı. Lütfen tekrar dene."
   },
   "user": {
     "unknown": "Bilinmeyen kullanıcı"
@@ -3715,10 +3088,6 @@
       "daysAgo": "{{count}}g"
     },
     "peopleCount": "{{formatted}} kişi",
-    "person": {
-      "kind": "Kişi",
-      "mentionedBy": "{{formatted}} kişi tarafından anıldı"
-    },
     "postCount": "{{formatted}} gönderi",
     "category": {
       "news": "Haberler",
@@ -3728,9 +3097,6 @@
       "video-games": "Video oyunları",
       "science": "Bilim",
       "other": ""
-    },
-    "cashtag": {
-      "change24h": "24 saatte {{change}}"
     }
   },
   "transparency": {
@@ -3864,159 +3230,107 @@
     "title": "Kategoriler",
     "primary": "Birincil"
   },
-  "accounts": {
-    "accountCategory": {
-      "news": "Haberler",
-      "politics": "Siyaset ve politika",
-      "business": "İş dünyası",
-      "startup": "Girişimler ve girişimcilik",
-      "finance": "Finans ve yatırım",
-      "crypto": "Kripto ve web3",
-      "marketplace": "Pazar yeri ve ilanlar",
-      "retail": "Perakende ve e-ticaret",
-      "real_estate": "Gayrimenkul",
-      "agency": "Emlak ofisi",
-      "landlord": "Ev sahipliği ve mülk yönetimi",
-      "cooperative": "Konut kooperatifi",
-      "architecture": "Mimarlık ve inşaat",
-      "technology": "Teknoloji",
-      "software": "Yazılım ve geliştirme",
-      "ai": "Yapay zekâ ve makine öğrenimi",
-      "security": "Güvenlik ve gizlilik",
-      "automation": "Otomasyon ve araçlar",
-      "science": "Bilim ve araştırma",
-      "education": "Eğitim ve öğretim",
-      "books": "Kitaplar ve yazarlık",
-      "health": "Sağlık ve tıp",
-      "fitness": "Fitness ve sağlıklı yaşam",
-      "sports": "Spor",
-      "gaming": "Oyun ve e-spor",
-      "music": "Müzik",
-      "film": "Film ve TV",
-      "podcast": "Podcast ve ses",
-      "art": "Sanat ve tasarım",
-      "photography": "Fotoğrafçılık",
-      "comedy": "Komedi",
-      "food": "Yeme ve içme",
-      "travel": "Seyahat ve mekânlar",
-      "fashion": "Moda ve güzellik",
-      "home_garden": "Ev ve bahçe",
-      "diy": "Kendin yap ve üretim",
-      "automotive": "Otomobil ve sürüş",
-      "animals": "Hayvanlar ve evcil hayvanlar",
-      "family": "Aile ve ebeveynlik",
-      "nonprofit": "Kâr amacı gütmeyen ve yardım kuruluşları",
-      "government": "Devlet ve kamu sektörü",
-      "community": "Yerel topluluk",
-      "activism": "Aktivizm ve savunuculuk",
-      "environment": "Çevre ve sürdürülebilirlik",
-      "religion": "Din ve maneviyat",
-      "other": "Diğer"
-    }
-  },
   "camera": {
-    "permissionTitle": "Mention kamerayı kullansın",
-    "permissionBody": "Burada çektiğin fotoğraf ve videolar yalnızca sen seçtiğinde paylaşılır.",
-    "permissionAllow": "Kameraya izin ver",
-    "shutter": "Fotoğraf çek",
-    "shutterHint": "Video kaydetmek için basılı tut, yakınlaştırmak için yukarı sürükle",
-    "shutterHintVideo": "Durdurmak için tekrar dokun",
-    "record": "Kaydı başlat",
-    "stop": "Kaydı durdur",
-    "modePhoto": "Fotoğraf",
+    "permissionTitle": "Let Mention use the camera",
+    "permissionBody": "Photos and videos you take here are only posted when you choose to.",
+    "permissionAllow": "Allow camera",
+    "shutter": "Take a photo",
+    "shutterHint": "Hold to record a video, and drag up to zoom",
+    "shutterHintVideo": "Tap again to stop",
+    "record": "Start recording",
+    "stop": "Stop recording",
+    "modePhoto": "Photo",
     "modeVideo": "Video",
     "flash": "Flash",
-    "flashOff": "Kapalı",
-    "flashAuto": "Otomatik",
-    "flashOn": "Açık",
-    "timer": "Zamanlayıcı",
-    "timerOff": "Kapalı",
-    "zoomTo": "{{amount}} yakınlaştır",
-    "flip": "Kamerayı değiştir",
-    "retake": "Yeniden çek",
-    "addText": "Metin ekle",
-    "publish": "Paylaş",
-    "uploadFailed": "Yüklenemedi. Bağlantını kontrol edip tekrar dene.",
+    "flashOff": "Off",
+    "flashAuto": "Auto",
+    "flashOn": "On",
+    "timer": "Timer",
+    "timerOff": "Off",
+    "zoomTo": "Zoom to {{amount}}",
+    "flip": "Switch camera",
+    "retake": "Retake",
+    "addText": "Add text",
+    "publish": "Post",
+    "uploadFailed": "That didn't upload. Check your connection and try again.",
     "publishFailed": "Paylaşım doğrulanamadı. Tekrar denemeden önce gönderilerinizi kontrol edin. Çekiminiz hâlâ burada.",
     "preparing": "Hazırlanıyor…",
     "recordingFailed": "Kayıt başarısız oldu. Lütfen tekrar deneyin.",
-    "open": "Kamerayı aç",
-    "stopRecording": "Kaydı durdur",
-    "shutterVideo": "Fotoğraf için dokun, video için basılı tut"
+    "open": "Kamerayı aç"
   },
   "jobs": {
     "detail": {
-      "linkCopied": "Bağlantı kopyalandı",
-      "shareFailed": "Bu iş ilanı paylaşılamadı",
-      "reportSubmitted": "Teşekkürler — bu ilan bildirildi",
-      "reportFailed": "Bu bildirim gönderilemedi",
-      "title": "İş ilanı",
-      "notFound": "Bu iş ilanı bulunamadı",
-      "skills": "Beceriler",
-      "apply": "Başvur",
-      "applyOnMention": "Mention'da başvur",
-      "share": "Paylaş",
-      "report": "Bu ilanı bildir"
+      "linkCopied": "Link copied",
+      "shareFailed": "Could not share this job",
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "title": "Job",
+      "notFound": "This job could not be found",
+      "skills": "Skills",
+      "apply": "Apply",
+      "applyOnMention": "Apply on Mention",
+      "share": "Share",
+      "report": "Report this listing"
     },
     "mine": {
-      "actionFailed": "Bu işlem başarısız oldu",
-      "discardTitle": "Bu taslak silinsin mi?",
-      "discardMessage": "Bu işlem taslağı kapatır. Artık etkin olarak görünmez.",
-      "title": "İş ilanlarım",
-      "create": "İş ilanı oluştur",
-      "loadFailed": "İş ilanların yüklenemedi",
-      "emptyTitle": "Henüz iş ilanı yok",
-      "emptySubtitle": "Yönettiğin bir kuruluş veya proje hesabı için iş ilanı oluştur.",
-      "publishedAgo": "Yayınlanma: {{time}}",
-      "createdAgo": "Oluşturulma: {{time}}",
-      "applications": "{{count}} başvuru",
-      "publish": "Yayınla",
-      "discard": "Sil",
-      "pause": "Duraklat",
-      "close": "Kapat",
-      "duplicate": "Çoğalt",
-      "viewApplications": "Başvuruları gör"
+      "actionFailed": "That action failed",
+      "discardTitle": "Discard this draft?",
+      "discardMessage": "This closes the draft. It will no longer appear as active.",
+      "title": "My jobs",
+      "create": "Create job",
+      "loadFailed": "Could not load your jobs",
+      "emptyTitle": "No jobs yet",
+      "emptySubtitle": "Create a job listing for an organization or project account you operate.",
+      "publishedAgo": "Published {{time}}",
+      "createdAgo": "Created {{time}}",
+      "applications": "{{count}} applications",
+      "publish": "Publish",
+      "discard": "Discard",
+      "pause": "Pause",
+      "close": "Close",
+      "duplicate": "Duplicate",
+      "viewApplications": "View applications"
     },
     "discovery": {
-      "reportSubmitted": "Teşekkürler — bu ilan bildirildi",
-      "reportFailed": "Bu bildirim gönderilemedi",
-      "reportTitle": "Bu ilanı bildir",
-      "reportSubtitle": "Bu iş ilanı başka bir siteden dizinlendi. Bildirimin Clarity aracılığıyla kaynağına iletilir.",
-      "unsave": "Kaydedilenlerden kaldır",
-      "save": "İş ilanını kaydet",
-      "onMention": "Mention'da",
-      "viaSource": "{{domain}} · Clarity aracılığıyla",
-      "report": "Bildir",
-      "saved": "İş ilanı kaydedildi",
-      "unsaved": "Kaydedilenlerden kaldırıldı",
-      "searchPlaceholder": "İş ilanı ara",
-      "location": "Konum",
-      "hideFilters": "Filtreleri gizle",
-      "moreFilters": "Daha fazla filtre",
-      "datePosted": "Yayın tarihi",
-      "anyTime": "Her zaman",
-      "past24h": "Son 24 saat",
-      "pastWeek": "Son hafta",
-      "pastMonth": "Son ay",
-      "errorTitle": "İş ilanları yüklenemedi",
-      "errorMessage": "Bağlantını kontrol edip tekrar dene.",
-      "emptyTitle": "İş ilanı bulunamadı",
-      "emptySubtitle": "Farklı bir arama dene veya bir filtreyi temizle.",
-      "title": "İş ilanları"
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "reportTitle": "Report this listing",
+      "reportSubtitle": "This job is indexed from another site. Your report goes to its source, via Clarity.",
+      "unsave": "Remove from saved",
+      "save": "Save job",
+      "onMention": "On Mention",
+      "viaSource": "{{domain}} · via Clarity",
+      "report": "Report",
+      "saved": "Job saved",
+      "unsaved": "Removed from saved",
+      "searchPlaceholder": "Search jobs",
+      "location": "Location",
+      "hideFilters": "Hide filters",
+      "moreFilters": "More filters",
+      "datePosted": "Date posted",
+      "anyTime": "Any time",
+      "past24h": "Past 24h",
+      "pastWeek": "Past week",
+      "pastMonth": "Past month",
+      "errorTitle": "Could not load jobs",
+      "errorMessage": "Check your connection and try again.",
+      "emptyTitle": "No jobs found",
+      "emptySubtitle": "Try a different search or clear a filter.",
+      "title": "Jobs"
     },
     "create": {
-      "employerPickerTitle": "Şu adına yayınla",
-      "noEmployers": "Henüz yönettiğin bir kuruluş veya proje hesabı yok. İş ilanı yayınlamak için bir tane oluştur.",
-      "published": "İş ilanı yayınlandı",
-      "savedDraft": "Taslak kaydedildi",
-      "entitlementFailed": "Bu hesap şu anda iş ilanı yayınlayamıyor",
-      "failed": "Bu iş ilanı kaydedilemedi",
-      "title": "İş ilanı oluştur",
-      "employer": "Şu adına yayınla",
-      "selectEmployer": "Bir kuruluş veya proje seç",
-      "jobTitle": "İş unvanı",
-      "description": "Açıklama",
-      "location": "Konum",
+      "employerPickerTitle": "Publish as",
+      "noEmployers": "You do not operate an organization or project account yet. Create one to publish a job.",
+      "published": "Job published",
+      "savedDraft": "Draft saved",
+      "entitlementFailed": "This account cannot publish a job right now",
+      "failed": "Could not save this job",
+      "title": "Create job",
+      "employer": "Publish as",
+      "selectEmployer": "Select an organization or project",
+      "jobTitle": "Job title",
+      "description": "Description",
+      "location": "Location",
       "locationNone": "Yok",
       "locationPlace": "Şehir veya bölge",
       "locationCountry": "Yalnızca ülke",
@@ -4031,121 +3345,81 @@
       "selectCurrency": "Bir para birimi seçin",
       "currencySearchLabel": "Para birimi ara",
       "noMatches": "Eşleşme yok",
-      "workplaceType": "Çalışma şekli",
-      "notSpecified": "Belirtilmedi",
-      "employmentType": "İstihdam türü",
-      "salary": "Maaş (isteğe bağlı)",
-      "salaryMin": "En az",
-      "salaryMax": "En çok",
-      "currency": "Para birimi",
-      "salaryInterval": "Dönem",
-      "skills": "Beceriler",
-      "addSkill": "Beceri ekle",
-      "applicationMode": "İnsanlar nasıl başvurur?",
-      "applyViaMention": "Mention'da",
-      "applyExternally": "Harici bağlantı",
-      "externalApplyUrl": "Başvuru URL'si",
-      "applyViaMentionHint": "Adaylar Mention üzerinden başvurur; başvuruları panelinden incelersin.",
-      "saveDraft": "Taslağı kaydet",
-      "publish": "Yayınla"
+      "workplaceType": "Workplace type",
+      "notSpecified": "Not specified",
+      "employmentType": "Employment type",
+      "salary": "Salary (optional)",
+      "salaryMin": "Min",
+      "salaryMax": "Max",
+      "currency": "Currency",
+      "salaryInterval": "Per",
+      "skills": "Skills",
+      "addSkill": "Add a skill",
+      "applicationMode": "How do people apply?",
+      "applyViaMention": "On Mention",
+      "applyExternally": "External link",
+      "externalApplyUrl": "Application URL",
+      "applyViaMentionHint": "Applicants apply through Mention, and you’ll review applications from your dashboard.",
+      "saveDraft": "Save draft",
+      "publish": "Publish"
     },
     "edit": {
-      "saved": "İş ilanı güncellendi",
-      "failed": "Bu değişiklikler kaydedilemedi",
-      "title": "İş ilanını düzenle",
-      "loadFailed": "Bu iş ilanı yüklenemedi",
-      "save": "Değişiklikleri kaydet",
-      "metricsViews": "Görüntülenme",
-      "metricsApplyStarts": "Başlatılan başvurular",
-      "metricsExternalClicks": "Harici tıklamalar",
-      "metricsCompleted": "Tamamlanan başvurular"
+      "saved": "Job updated",
+      "failed": "Could not save these changes",
+      "title": "Edit job",
+      "loadFailed": "Could not load this job",
+      "save": "Save changes",
+      "metricsViews": "Views",
+      "metricsApplyStarts": "Apply starts",
+      "metricsExternalClicks": "External clicks",
+      "metricsCompleted": "Completed applications"
     },
     "apply": {
-      "thisEmployer": "bu işveren",
-      "resumeAttached": "Özgeçmiş eklendi",
-      "submitted": "Başvuru gönderildi",
-      "failed": "Başvurun gönderilemedi",
-      "title": "Başvur",
-      "unavailable": "Bu iş ilanına Mention'da başvurulamaz",
-      "notAccepting": "Bu iş ilanı şu anda başvuru kabul etmiyor",
-      "reviewTitle": "Paylaştığın bilgileri incele",
-      "reviewSubtitle": "{{employer}} tam olarak bunu görecek. Mention hesabınla ilgili başka hiçbir şey paylaşılmaz.",
-      "displayName": "Ad",
-      "notProvided": "Belirtilmedi",
-      "contactMethod": "İletişim yöntemi (e-posta vb.)",
-      "coverNote": "Ön yazı (isteğe bağlı)",
-      "portfolio": "Portfolyo bağlantıları (isteğe bağlı)",
-      "resume": "Özgeçmiş",
-      "backToEdit": "Düzenle",
-      "submit": "Başvuruyu gönder",
-      "privacyNote": "İşverenle yalnızca burada doldurduğun alanlar paylaşılır; gönderilerin, takiplerin, beğenilerin veya DM'lerin asla paylaşılmaz.",
-      "signInRequired": "Başvurmak için giriş yap",
-      "addLink": "Bağlantı ekle",
-      "attachResume": "Özgeçmiş ekle",
-      "review": "İncele ve gönder"
+      "thisEmployer": "this employer",
+      "resumeAttached": "Resume attached",
+      "submitted": "Application sent",
+      "failed": "Could not submit your application",
+      "title": "Apply",
+      "unavailable": "This job cannot be applied to on Mention",
+      "notAccepting": "This job is not currently accepting applications",
+      "reviewTitle": "Review what you are sharing",
+      "reviewSubtitle": "This is exactly what {{employer}} will see. Nothing else about your Mention account is shared.",
+      "displayName": "Name",
+      "notProvided": "Not provided",
+      "contactMethod": "Contact method (email, etc.)",
+      "coverNote": "Cover note (optional)",
+      "portfolio": "Portfolio links (optional)",
+      "resume": "Resume",
+      "backToEdit": "Edit",
+      "submit": "Submit application",
+      "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+      "addLink": "Add a link",
+      "attachResume": "Attach a resume",
+      "review": "Review and submit"
     },
     "applications": {
-      "title": "Başvurular",
-      "all": "Tümü",
-      "forbidden": "Başvuruları yalnızca bu iş ilanının yöneticileri görüntüleyebilir",
-      "errorTitle": "Başvurular yüklenemedi",
-      "emptyTitle": "Henüz başvuru yok",
-      "unnamed": "Aday",
-      "viewDetails": "Ayrıntıları gör",
-      "statusUpdated": "Durum güncellendi",
-      "statusFailed": "Durum güncellenemedi",
-      "noteFailed": "Bu not eklenemedi",
-      "appliedAgo": "Başvuru: {{time}}",
-      "contact": "İletişim",
-      "coverNote": "Ön yazı",
-      "portfolio": "Portfolyo bağlantıları",
-      "viewResume": "Özgeçmişi gör",
-      "changeStatus": "Durumu değiştir",
-      "internalNotes": "Dahili notlar (adaya asla gösterilmez)",
-      "noNotes": "Henüz not yok",
-      "addNote": "Not ekle"
+      "title": "Applications",
+      "all": "All",
+      "forbidden": "Only this job’s operators can view applications",
+      "errorTitle": "Could not load applications",
+      "emptyTitle": "No applications yet",
+      "unnamed": "Applicant",
+      "viewDetails": "View details",
+      "statusUpdated": "Status updated",
+      "statusFailed": "Could not update status",
+      "noteFailed": "Could not add this note",
+      "appliedAgo": "Applied {{time}}",
+      "contact": "Contact",
+      "coverNote": "Cover note",
+      "portfolio": "Portfolio links",
+      "viewResume": "View resume",
+      "changeStatus": "Change status",
+      "internalNotes": "Internal notes (never shown to the applicant)",
+      "noNotes": "No notes yet",
+      "addNote": "Add a note"
     },
     "signInRequired": "İş ilanı yayınlamak için giriş yapın",
-    "signInRequiredDesc": "İş ilanları, yönettiğiniz bir kuruluş veya proje hesabı tarafından yayınlanır.",
-    "workplace": {
-      "onsite": "Ofiste",
-      "hybrid": "Hibrit",
-      "remote": "Uzaktan"
-    },
-    "employment": {
-      "fullTime": "Tam zamanlı",
-      "partTime": "Yarı zamanlı",
-      "contract": "Sözleşmeli",
-      "temporary": "Geçici",
-      "internship": "Staj",
-      "volunteer": "Gönüllü",
-      "perDiem": "Günlük",
-      "other": "Diğer"
-    },
-    "interval": {
-      "hour": "Saat",
-      "day": "Gün",
-      "week": "Hafta",
-      "month": "Ay",
-      "year": "Yıl"
-    },
-    "salary": {
-      "upTo": "En fazla {{amount}}"
-    },
-    "reportReason": {
-      "scam": "Dolandırıcılık",
-      "discriminatory": "Ayrımcı",
-      "alreadyFilled": "Pozisyon zaten dolu",
-      "duplicate": "Yinelenen ilan",
-      "misleading": "Yanıltıcı bilgi",
-      "other": "Diğer"
-    },
-    "status": {
-      "paused": "Duraklatıldı",
-      "closed": "Kapalı",
-      "expired": "Süresi doldu",
-      "draft": "Taslak"
-    }
+    "signInRequiredDesc": "İş ilanları, yönettiğiniz bir kuruluş veya proje hesabı tarafından yayınlanır."
   },
   "notFound": {
     "title": "Bu sayfa mevcut değil",
@@ -4173,37 +3447,37 @@
     "free": "Ücretsiz"
   },
   "events": {
-    "title": "Etkinlik",
-    "loading": "Etkinlik yükleniyor…",
-    "unavailable": "Bu etkinlik kullanılamıyor.",
-    "retry": "Tekrar dene",
-    "cancelled": "Bu etkinlik iptal edildi.",
-    "signIn": "Kaydolmak için oturum aç",
-    "privacy": "Katılım varsayılan olarak gizlidir. Düzenleyenler katılımcı listesinin tamamını görebilir.",
-    "public": "Beni herkese açık göster",
-    "visible": "Katılımın herkese açık.",
-    "private": "Katılımın gizli.",
-    "saveVisibility": "Görünürlük tercihini kaydet",
-    "register": "Kaydol",
-    "withdraw": "Katılımımı iptal et",
-    "fullRoster": "Tüm katılımcıları gör (yalnızca düzenleyenler)",
-    "publicRoster": "Herkese açık katılımcıları gör",
-    "rosterFailed": "Katılımcılar yüklenemedi.",
-    "attendee": "Katılımcı",
-    "privateLabel": "Gizli",
-    "more": "Daha fazla yükle",
-    "edit": "Etkinliği düzenle",
-    "cancel": "Etkinliği iptal et",
-    "cancelWarning": "İptal kalıcıdır. Katılımcılara bildirilecek.",
-    "confirmCancel": "İptali onayla",
-    "keep": "Etkinliği koru",
-    "failed": "Kaydedilemedi. Etkinlik dolu, kapalı ya da değişmiş olabilir. Yenileyip tekrar dene.",
-    "noticeUpdated": "katıldığın bir etkinliği güncelledi",
-    "noticeCancelled": "katıldığın bir etkinliği iptal etti",
-    "capacity": "Kapasite (sınırsız için boş bırak)",
-    "manage": "Etkinlik ayrıntılarını ve katılımı yönet",
-    "attendance_one": "{{count}} katılımcı",
-    "attendance_other": "{{count}} katılımcı"
+    "title": "Event",
+    "loading": "Loading event…",
+    "unavailable": "This event is unavailable.",
+    "retry": "Try again",
+    "cancelled": "This event has been cancelled.",
+    "signIn": "Sign in to register",
+    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
+    "public": "Show me publicly",
+    "visible": "Your attendance is public.",
+    "private": "Your attendance is private.",
+    "saveVisibility": "Save visibility choice",
+    "register": "Register",
+    "withdraw": "Cancel my attendance",
+    "fullRoster": "View all attendees (organizers only)",
+    "publicRoster": "View public attendees",
+    "rosterFailed": "Could not load attendees.",
+    "attendee": "Attendee",
+    "privateLabel": "Private",
+    "more": "Load more",
+    "edit": "Edit event",
+    "cancel": "Cancel event",
+    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
+    "confirmCancel": "Confirm cancellation",
+    "keep": "Keep event",
+    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
+    "noticeUpdated": "updated an event you are attending",
+    "noticeCancelled": "cancelled an event you are attending",
+    "capacity": "Capacity (leave empty for unlimited)",
+    "manage": "Manage event details and attendance",
+    "attendance_one": "{{count}} attending",
+    "attendance_other": "{{count}} attending"
   },
   "safety": {
     "contentUnavailable": "Bu içerik kullanılamıyor",
@@ -4263,11 +3537,7 @@
       "starterPacks": "Başlangıç paketleri"
     },
     "trending": {
-      "title": "Şu anda gündemde",
-      "empty": "Gündemde konu yok",
-      "yesterday": "Dün",
-      "dayTrends_one": "{{date}} · {{count}} gündem",
-      "dayTrends_other": "{{date}} · {{count}} gündem"
+      "title": "Şu anda gündemde"
     }
   },
   "discovery": {
@@ -4281,26 +3551,25 @@
     "placeholder": "Mention'da ara"
   },
   "auth": {
-    "signup": {
-      "legalNotice": "Kaydolduğunuzda Mention’ın «{{terms}}» ve «{{privacy}}» belgelerini kabul etmiş olursunuz."
-    },
     "signIn": {
       "createAccount": "Hesap oluştur",
       "valueProp": "Tek hesapla Mention'daki ve tüm fediverse'teki kişileri takip edin.",
       "subtitle": "Dünyada şu anda neler olduğunu gör.",
       "title": "Mention'a giriş yap",
-      "withOxy": "Oxy ile giriş yap",
-      "commonsMissing": "Commons yok mu? Oxy kimliğinizle giriş yapmak için uygulamayı edinin.",
-      "failed": "Giriş yapamadık. Tekrar deneyin.",
-      "signOutFailed": "Çıkış yapamadık. Tekrar deneyin."
+      "withOxy": "Oxy ile giriş yap"
     },
     "banner": {
-      "continueWithOxy": "Oxy ile devam et",
       "createAccount": "Hesap oluştur",
       "signIn": "Giriş yap",
       "title": "Neler olduğunu kaçırma",
       "subtitle": "Mention'daki insanlar her şeyi ilk öğrenenlerdir.",
-      "listEnd": "Daha fazlasını görmek için giriş yap"
+      "continueWithOxy": "Oxy ile devam et"
+    },
+    "gate": {
+      "title": "Daha fazlasını görmek için ücretsiz bir hesap oluşturun"
+    },
+    "signup": {
+      "legalNotice": "Kaydolduğunuzda Mention’ın «{{terms}}» ve «{{privacy}}» belgelerini kabul etmiş olursunuz."
     }
   },
   "welcome": {
@@ -4311,9 +3580,7 @@
     "finish": "Bitti",
     "interests": {
       "title": "Nelerle ilgileniyorsun?",
-      "friends": "Arkadaşlar ve aile",
-      "friendsHint": "Sana özel akışında takip ettiğin kişilerin daha fazla gönderisini göreceksin.",
-      "description": "Başka konular ve kişiler keşfetmek için bir konu seç. Takip etmek için kişinin adına dokun."
+      "description": "Birkaç konu seç. Akışını şekillendirir ve her Oxy uygulamasında seninle olur."
     },
     "people": {
       "title": "Takip edecek kişiler bul",
@@ -4325,33 +3592,14 @@
       "loadError": "Başlangıç paketleri yüklenemedi.",
       "signInToFollow": "Bir başlangıç paketini takip etmek için giriş yap.",
       "followAll": "Tümünü takip et",
-      "followingAll": "Tümünü takip ediyorsun",
-      "followNamed": "{{name}} adlı kişiyi takip et",
-      "peopleError": "Öneriler yüklenemedi.",
-      "packMembers_one": "{{count}} hesap",
-      "packMembers_other": "{{count}} hesap",
-      "selected_one": "{{count}} kişi takip edilecek",
-      "selected_other": "{{count}} kişi takip edilecek"
+      "followingAll": "Tümünü takip ediyorsun"
     },
     "profile": {
       "title": "Sana özel yap",
       "description": "İnsanlar kimi takip ettiğini bilsin diye bir fotoğraf ve biyografi ekle.",
       "heading": "Profilin",
       "body": "Bir fotoğraf ve kısa bir biyografi, insanların seni geri takip etmesine yardımcı olur. İstediğin zaman Ayarlar'dan değiştirebilirsin.",
-      "edit": "Profili düzenle",
-      "bioPlaceholder": "Biyografin burada görünecek.",
-      "photoSet": "Eklendi"
-    },
-    "notNow": "Şimdi değil",
-    "preview": "Önizleme",
-    "done": {
-      "title": "Her şey hazır",
-      "body": "Akışın hazır. İlgi alanlarını ve kimi takip ettiğini istediğin zaman değiştirebilirsin.",
-      "cta": "Akışıma git",
-      "topics_one": "{{count}} konu",
-      "topics_other": "{{count}} konu",
-      "people_one": "{{count}} kişi",
-      "people_other": "{{count}} kişi"
+      "edit": "Profili düzenle"
     }
   },
   "privateMentions": {
@@ -4375,464 +3623,7 @@
       "subtitle": "Yalnızca senin ve bahsedilen kişilerin görebildiği gönderiler burada görünür. Düzenleyicide \"Özel bahsetme\"yi seçerek bir tane başlat."
     }
   },
-  "trust": {
-    "explainer": {
-      "title": "Güven rozeti",
-      "thisAccount": "Bu hesap %{{score}} güven kazandı.",
-      "meaning": "Rozet, bir hesabın kazandığı Oxy Ethos'u gösterir: güvenilen kişilerce onaylanarak, doğrulanmış gerçek bir kişi olarak ve moderasyona yardım ederek.",
-      "scale": "Rozet, Oxy Ethos ile kazanılan %1 ile %100 arasında bir yüzde gösterir. Ne kadar yüksekse rozet o kadar mavidir.",
-      "notForSale": "Bu rozeti kimse satın alamaz ya da hediye olarak alamaz. Satılık değildir ve ekip tarafından verilemez. Yalnızca kazanılmış Ethos'u yansıtır.",
-      "noBadge": "Rozet olmaması henüz Ethos olmadığı anlamına gelir. Kötü bir durumun işareti değildir.",
-      "yourScore": "Kendi yüzdeni görmek için profilindeki adının yanındaki rozete bak ya da Hakkında bölümünde Güven'i aç. Oxy Ethos kazandıkça yükselir.",
-      "earnTitle": "Ethos kazandıranlar",
-      "done": "Anladım"
-    }
-  },
-  "promotion": {
-    "title": "Boost",
-    "balance": "Boost, bakiye {{balance}}",
-    "loadFailed": "Boost ayrıntıları yüklenemedi.",
-    "boostedBy": "Boost verenler",
-    "noBoosters": "Gösterilecek Boost veren yok.",
-    "moreBoosters": "Daha fazla Boost veren göster",
-    "boostersLoadFailed": "Daha fazla Boost veren yüklenemedi.",
-    "topUp": "Boost bakiyesini yükle",
-    "amount": "Tutar ({{currency}})",
-    "minimum": "En az {{amount}}",
-    "declaration": "Bu gönderi siyasi veya toplumsal konu reklamı değildir. Siyasi ve toplumsal konu reklamlarına Mention'da Boost verilemez.",
-    "recipient": "Satın alma işlemin Oxy Platforms, Inc. ile yapılır. Gönderinin yazarına herhangi bir ödeme yapılmaz.",
-    "continue": "Ödemeye devam et",
-    "checkoutFailed": "Ödeme başlatılamadı. Tekrar dene.",
-    "checkoutUnavailable": "Boost ödemeleri şu anda kullanılamıyor.",
-    "paymentSubmitted": "Ödeme gönderildi. Bakiye, Oxy onayladıktan sonra güncellenir.",
-    "ineligible": {
-      "political": "Siyasi içeriğe Boost verilemez.",
-      "protected": "Yalnızca yetişkin yaşı doğrulanmış hesaplar gönderilere Boost verebilir.",
-      "original": "Yalnızca orijinal gönderilere Boost verilebilir.",
-      "public": "Yalnızca herkese açık gönderilere Boost verilebilir.",
-      "published": "Yalnızca yayınlanmış gönderilere Boost verilebilir.",
-      "audience": "Yazar, gönderilerini kimlerin görebileceğini sınırlıyor.",
-      "restricted": "Kısıtlı içerik barındıran gönderilere Boost verilemez.",
-      "category": "Bu kategorideki içeriğe Boost verilemez.",
-      "pending": "Bu gönderi uygunluk açısından hâlâ inceleniyor.",
-      "reported": "Bu gönderi bildirildi ve Boost verilemez.",
-      "unavailable": "Bu gönderiye Boost verilemez.",
-      "othersDisabled": "Yazar, diğer hesaplardan gelen Boost'ları kapattı."
-    },
-    "commercialNotice": "Bu gönderiye bir ürünü, hizmeti veya işletmeyi tanıtmak için Boost veriyorsan, bunu gönderide kendin açıkça belirtmelisin. Mention senin yerine reklam etiketi eklemez.",
-    "immediateStart": "{{terms}} kabul ediyorum ve boost'un hemen başlamasını istiyorum; uygulandıktan sonra cayma hakkımı kaybettiğimi biliyorum.",
-    "termsLink": "Koşulları",
-    "remove": "Bu gönderideki Boost'u kaldır",
-    "removeDescription": "Gönderi artık ek öneri ağırlığı almaz. Ödemeler otomatik olarak iade edilmez.",
-    "removed": "Boost bu gönderiden kaldırıldı.",
-    "removeFailed": "Boost kaldırılamadı. Tekrar dene.",
-    "withdraw": "Sözleşmeden buradan cay",
-    "confirmWithdrawal": "Cayma işlemini onayla",
-    "withdrawn": "Oxy cayma talebini aldı. E-posta ile bir onay alacaksın.",
-    "withdrawFailed": "Cayma talebin gönderilemedi. Tekrar dene.",
-    "withdrawUnavailable": "Cayma işlemleri şu anda kullanılamıyor.",
-    "decisionReference": "Karar referansı {{reference}}",
-    "amountRange": "En az {{minimum}} · En çok {{maximum}}",
-    "reviewChanged": "Ödeme koşulları değişti. Koşulları incele ve hemen başlamayı yeniden onayla.",
-    "withdrawalsTitle": "Boost cayma işlemleri",
-    "withdrawalsLoadFailed": "Cayma hakkı olan diğer Boost'lar yüklenemedi.",
-    "moreWithdrawals": "Daha fazla Boost göster",
-    "totalWithTax": "KDV ve diğer geçerli vergiler dahil toplam · {{amount}}",
-    "postInfo": "Gönderi bilgisi",
-    "boosted": "Bu gönderide Boost var.",
-    "paidBy": "Boost ödemesini yapan: {{payer}}",
-    "donation": "Bu gönderinin yazarı bu Boost için ödeme yapmadı.",
-    "whyRanking": "Boost, bir gönderiye Sizin İçin sıralı önerilerinde daha fazla ağırlık vermek için ödenen paradır; onu görmenizin nedeni bu olabilir. Gönderinin zaten önerilebilir olması gerekiyordu; ağırlık kalan paraya ve dağıtım hızına bağlıdır.",
-    "whyTargeting": "Boost kişisel hedefleme veya hassas veri kullanmaz. Ek ağırlığı yalnızca yaşı doğrulanmış yetişkinler için geçerlidir.",
-    "whyOptOut": "Boost bulunan önerileri gizlilik ayarlarından gizleyebilirsiniz.",
-    "privacySettings": "Gizlilik ayarları",
-    "transparency": "Boost şeffaflık kayıtları"
-  },
-  "topicContext": {
-    "label": "Mention'dan bağlam",
-    "asOf": "{{date}} itibarıyla",
-    "stat": {
-      "source": "Kaynak",
-      "accounts": "Kaynakların resmî hesapları",
-      "posts": "Kaynak hesapların gönderileri",
-      "noPosts": "Kaynak hesapların gönderileri henüz burada mevcut değil.",
-      "reports": "Son raporlar",
-      "reportsEmpty": "Şu anda gösterilecek rapor yok.",
-      "reportsError": "Raporlar şu anda yüklenemedi.",
-      "unavailable": "Bu bilgi mevcut değil."
-    }
-  },
-  "stories": {
-    "actionFailed": "Bu işlem tamamlanamadı. Tekrar dene.",
-    "close": "Kapat",
-    "create": {
-      "add": "Ekle",
-      "badLink": "Bu bir bağlantıya benzemiyor",
-      "change": "Değiştir",
-      "closeFriends": "Yalnızca yakın arkadaşlar",
-      "failed": "Hikayen paylaşılamadı. Tekrar dene.",
-      "gallery": "Galeri",
-      "link": "Bağlantı ekle",
-      "linkField": "ornek.com",
-      "mention": "Birinden bahset",
-      "mentionSearch": "Kişi ara",
-      "preview": "Hikayen",
-      "removeHint": "Kaldırmak için bir bahsetmeye veya bağlantıya dokun",
-      "share": "Paylaş",
-      "shared": "Hikayen yayında",
-      "sharing": "Paylaşılıyor…",
-      "text": "Metin",
-      "title": "Yeni hikaye",
-      "words": "Sözlerin",
-      "wordsPlaceholder": "Yazmaya başla…",
-      "cardHint": "Taşımak için sürükle, boyutlandırmak için sıkıştır",
-      "face": {
-        "modern": "Modern",
-        "strong": "Güçlü",
-        "serif": "Serif",
-        "typewriter": "Daktilo",
-        "neon": "Neon",
-        "classic": "Klasik"
-      },
-      "plateSolid": "Dolu arka plan",
-      "plateTranslucent": "Yarı saydam arka plan",
-      "plateNone": "Arka plan yok",
-      "alignStart": "Başa hizalı",
-      "alignEnd": "Sona hizalı",
-      "alignCenter": "Ortalı",
-      "done": "Bitti",
-      "textSize": "Boyut",
-      "sticker": {
-        "location": "Konum",
-        "mention": "@bahset",
-        "music": "Müzik",
-        "photo": "Fotoğraf",
-        "gif": "GIF",
-        "addYours": "Sıra sende",
-        "frames": "Çerçeveler",
-        "reveal": "Göster",
-        "addYoursMusic": "Müzikle sıra sende",
-        "questions": "Sorular",
-        "avatar": "Avatar",
-        "addYoursTemplates": "Sıra sende şablonları",
-        "emoji": "Emoji tepkisi",
-        "poll": "Anket",
-        "link": "Bağlantı",
-        "slider": "Emoji kaydırıcı",
-        "hashtag": "#etiket",
-        "countdown": "Geri sayım",
-        "sticker": "Çıkartma"
-      },
-      "oneOfEach": "Bir hikâyede bunlardan yalnızca biri olabilir",
-      "noAvatar": "Önce bir profil fotoğrafı ekle",
-      "gifs": "GIF'ler",
-      "stickers": "Çıkartmalar",
-      "traySearch": "Ara",
-      "pollOptions": "Ankete iki ile dört arasında seçenek ekle",
-      "countdownWhen": "Bir ad ver ve ileri bir zaman seç",
-      "placeSearch": "Yer ara",
-      "noPlaces": "Yer bulunamadı",
-      "noPeople": "Kimse bulunamadı",
-      "prompt": "Çağrı",
-      "addYoursMusicPlaceholder": "Yazın şarkısını ekle",
-      "songStart": "Başlangıç",
-      "otherSong": "Başka şarkı seç",
-      "songSearch": "Müzik ara",
-      "noSongs": "Şarkı bulunamadı",
-      "stopSnippet": "Durdur",
-      "playSnippet": "Çal",
-      "pollQuestion": "Soru",
-      "pollQuestionPlaceholder": "Bir soru sor…",
-      "pollOption": "Seçenek {n}",
-      "pollAdd": "Seçenek ekle",
-      "sliderQuestion": "Soru",
-      "sliderPlaceholder": "Bir soru sor…",
-      "countdownName": "Geri sayım adı",
-      "countdownPlaceholder": "Lansman günü",
-      "countdownDay": "Gün",
-      "camera": "Kamera",
-      "frameCaption": "Açıklama",
-      "frameCaptionPlaceholder": "Açıklama yaz",
-      "hashtagPlaceholder": "#etiket",
-      "questionPrompt": "Soru",
-      "questionPlaceholder": "Bana bir soru sor",
-      "addYoursPlaceholder": "Şu an ne gördüğünü göster",
-      "templatePlaceholder": "Kendine göre yap",
-      "templateHint": "Katılanlar bu hikâyenin düzeniyle başlar",
-      "revealPrompt": "Çağrı",
-      "revealPlaceholder": "Bil bakalım bu ne 👀",
-      "revealHint": "Biri sana mesaj gönderene kadar hikâyen bulanık kalır",
-      "full": "Bu hikâyeye bunlardan daha fazla eklenemez",
-      "draftSaved": "Taslak kaydedildi",
-      "discardTitle": "Bu hikâye silinsin mi?",
-      "discardMessage": "Sonra bitirmek için taslak olarak kaydet.",
-      "discard": "Sil",
-      "keepEditing": "Düzenlemeye devam et",
-      "ground": "Rengi değiştir",
-      "removeMedia": "Resmi kaldır",
-      "draw": "Çiz",
-      "saveDraft": "Taslağı kaydet",
-      "yourStory": "Hikâyen",
-      "draftRestored": "Taslağın geri geldi",
-      "brush": {
-        "marker": "Keçeli kalem",
-        "highlighter": "Fosforlu kalem",
-        "neon": "Neon",
-        "eraser": "Silgi",
-        "pen": "Kalem"
-      },
-      "drawSurface": "Hikâyene çiz",
-      "undo": "Geri al",
-      "brushWidth": "Fırça boyutu",
-      "allStickers": "Tüm çıkartmalar",
-      "faces": "Yazı tipleri",
-      "colours": "Renkler",
-      "shareTitle": "Şurada paylaş",
-      "yourStoryDetail": "Hikayelerini gören herkes",
-      "closeFriendsDetail": "Yalnızca Yakın Arkadaşlar listendeki kişiler",
-      "save": "Kaydet",
-      "more": "Diğer",
-      "fewerTools": "Daha az araç göster",
-      "moreTools": "Daha fazla araç göster",
-      "mentionShort": "Bahset",
-      "closeFriendsShort": "Yakın arkadaşlar",
-      "dropOnlyMedia": "Bir fotoğraf veya video bırak",
-      "effects": "Efektler",
-      "saveToPhotos": "Kaydet",
-      "saveFailed": "Hikayen kaydedilemedi",
-      "savedToPhotos": "Fotoğraflarına kaydedildi",
-      "addCaption": "Açıklama ekle…"
-    },
-    "delete": {
-      "message": "Herkes için kaldırılacak.",
-      "title": "Bu hikaye silinsin mi?"
-    },
-    "highlight": {
-      "archiveEmpty": "Henüz hikaye yok",
-      "archiveEmptyDesc": "Paylaştığın hikayeler süreleri dolduktan sonra burada kalır; öne çıkanlara eklemeye hazır.",
-      "cover": "Kapak",
-      "coverUpload": "Bir görsel seç",
-      "delete": "Öne çıkanı sil",
-      "deleteLastMessage": "Bu, öne çıkandaki tek hikaye; bu yüzden öne çıkan silinecek. Hikaye arşivinde kalır.",
-      "deleteMessage": "Hikayeleri arşivinde kalır.",
-      "deleteTitle": "Bu öne çıkan silinsin mi?",
-      "edit": "Öne çıkanı düzenle",
-      "newTitle": "Yeni öne çıkan",
-      "next": "İleri",
-      "remove": "Öne çıkandan kaldır",
-      "removeMessage": "Arşivinde kalır.",
-      "removeTitle": "Bu hikaye öne çıkandan kaldırılsın mı?",
-      "saveFailed": "Öne çıkan kaydedilemedi. Tekrar dene.",
-      "selected": "{count} seçildi",
-      "titleLabel": "Başlık",
-      "addTitle": "Öne çıkanlara ekle",
-      "added": "{title} öğesine eklendi",
-      "alreadyIn": "Zaten {title} içinde"
-    },
-    "highlightLabel": "{title}, öne çıkan",
-    "highlightNew": "Yeni",
-    "highlightNewLabel": "Yeni öne çıkan",
-    "highlights": "Öne Çıkanlar",
-    "like": "Beğen",
-    "liked": "Beğenildi",
-    "live": "CANLI",
-    "loading": "Hikayeler yükleniyor",
-    "menu": {
-      "delete": "Hikayeyi sil",
-      "mute": "Hikayeleri sessize al",
-      "addToHighlight": "Öne çıkanlara ekle",
-      "report": "Hikayeyi şikayet et"
-    },
-    "more": "Daha fazla",
-    "mute": "Sesi kapat",
-    "muted": "Bu kişinin hikayelerini artık tepside görmeyeceksin",
-    "next": "Sonraki hikaye",
-    "noViewers": "Bu hikayeyi henüz kimse görmedi",
-    "now": "şimdi",
-    "pick": "Hikayeler",
-    "position": "Hikaye {index}/{count}",
-    "previous": "Önceki hikaye",
-    "react": "Tepki ver",
-    "reactionSent": "Tepki gönderildi",
-    "replySent": "Yanıt özel olarak gönderildi",
-    "seenBy": "{count} kişi gördü",
-    "send": "Gönder",
-    "sendMessage": "Mesaj gönder",
-    "share": "Paylaş",
-    "story": "Hikaye",
-    "tileLabel": "{name} hikayesi",
-    "tray": "Hikayeler",
-    "unlike": "Beğenmekten vazgeç",
-    "unmute": "Sesi aç",
-    "unseenLabel": "{name} hikayesi, görülmedi",
-    "viewer": "Hikayeler",
-    "yours": "Hikayen",
-    "addToStory": "Hikayene ekle",
-    "watchFullClip": "Klibin tamamını izle",
-    "viewPost": "Gönderiyi görüntüle",
-    "sharedUnavailable": "Bu klip kullanılamıyor",
-    "openShared": "Klibi aç",
-    "camera": {
-      "explainTitle": "Hikâyende bir anı paylaş",
-      "explainMessage": "Mention, hikâyen için fotoğraf çekmek üzere kameranı kullanır. Deklanşöre basana kadar hiçbir şey kaydedilmez.",
-      "allow": "Kameraya izin ver",
-      "gallery": "Galeriden seç",
-      "blockedTitle": "Kamera erişimi kapalı",
-      "blockedMessage": "Telefonunun ayarlarından Mention'ın kamerayı kullanmasına izin ver ya da galeriden bir fotoğraf seç.",
-      "openSettings": "Ayarları aç",
-      "signInTitle": "Hikâye paylaşmak için giriş yap",
-      "signInMessage": "Hikâyelerin seni takip edenlere ulaşır.",
-      "signIn": "Giriş yap",
-      "title": "Hikâye kamerası",
-      "close": "Kamerayı kapat",
-      "torch": "Fener",
-      "shutter": "Fotoğraf çek",
-      "flip": "Kamerayı değiştir",
-      "flashOn": "Flaş açık",
-      "flashAuto": "Flaş otomatik",
-      "flashOff": "Flaş kapalı",
-      "settings": "Kamera ayarları",
-      "create": "Oluştur",
-      "layout": "Düzen",
-      "handsFree": "Eller serbest",
-      "railLess": "Daha az araç",
-      "railMore": "Daha fazla araç",
-      "layoutCount": "{count} fotoğraf",
-      "modeClip": "KLİP",
-      "modeLive": "CANLI",
-      "modeStory": "HİKAYE",
-      "frontFirst": "Ön kamerayla başla",
-      "frontFirstDetail": "Kamera sana dönük açılır",
-      "recordSound": "Ses kaydet",
-      "recordSoundDetail": "Deklanşöre basılı tutarak çektiğin videolar sesini korur",
-      "haptics": "Titreşim",
-      "hapticsDetail": "Bir çıkartma yerine oturduğunda hafif bir dokunuş",
-      "backToCamera": "Kamera",
-      "addToStory": "Hikayeye ekle",
-      "recents": "Son eklenenler",
-      "boomerang": "Bumerang",
-      "loopFailed": "Bumerangın oluşturulamadı. Tekrar dene."
-    },
-    "sticker": {
-      "reveal": "Göster",
-      "frames": "Çerçeveler",
-      "addYours": "Sıra sende",
-      "poll": "Anket",
-      "questions": "Sorular",
-      "slider": "Emoji kaydırıcı",
-      "countdown": "Geri sayım",
-      "askMe": "Bana bir soru sor"
-    },
-    "attribution": "Mention'dan {sticker}",
-    "addYoursApp": "Mention uygulamasından katıl",
-    "answer": {
-      "field": "Yanıtın",
-      "placeholder": "Bir şey yaz…",
-      "private": "Yanıtını yalnızca o kişi görür, paylaşmadıkça."
-    },
-    "responses": {
-      "title": "Yanıtlar · {count}",
-      "share": "Paylaş",
-      "hide": "Gizle",
-      "none": "Henüz yanıt yok"
-    },
-    "addYours": {
-      "count": "{count} kişi katıldı · başlatan {name}",
-      "none": "İlk katılan sen ol"
-    },
-    "answerSent": "Yanıt gönderildi",
-    "reminderSet": "Bittiğinde sana hatırlatacağız",
-    "liveSetup": {
-      "titleNeeded": "Canlı yayına geçmek için bir başlık ekle",
-      "everyone": "Herkes",
-      "followers": "Takip ettiğin kişiler",
-      "invited": "Davetliler",
-      "addTitle": "Başlık ekle…",
-      "whoSpeaks": "Kimler konuşabilir",
-      "goLive": "Canlı yayına geç",
-      "audioRoom": "Canlı yayının bir sesli oda"
-    },
-    "closeFriends": {
-      "add": "Ekle",
-      "addLabel": "{name} kişisini Yakın Arkadaşlara ekle",
-      "removeLabel": "{name} kişisini Yakın Arkadaşlardan çıkar",
-      "search": "Eklenecek kişileri ara",
-      "description": "Yakın Arkadaşlarla paylaştığın hikayeleri yalnızca bu listedeki kişiler görür. Birini eklediğinde ya da çıkardığında kimseye bildirilmez.",
-      "listTitle": "Listen ({count})",
-      "empty": "Henüz yakın arkadaş yok",
-      "emptyDesc": "Eklemek için yukarıda kişi ara. Yakın Arkadaşlar hikayelerin yalnızca onlar için.",
-      "edit": "Yakın Arkadaşları düzenle"
-    },
-    "archive": "Arşiv",
-    "archiveSignIn": "Hikaye arşivini görmek için giriş yap",
-    "room": {
-      "two": "{first} + {second}",
-      "more": "{first} +{count}",
-      "label_one": "{name}, {count} kişiyle canlı",
-      "label_other": "{name}, {count} kişiyle canlı"
-    },
-    "notFound": "Hikaye bulunamadı",
-    "notFoundDetail": "Süresi dolmuş ya da seninle paylaşılmamış olabilir."
-  },
-  "videoUpload": {
-    "signIn": "Video yüklemek için giriş yap",
-    "signInDesc": "Video yükleyip yayınlamak için giriş yapman gerekiyor.",
-    "pickTitle": "Video yükle",
-    "pickDescription": "Dikey videolar Klipler sekmesinde, yatay videolar İzle sekmesinde görünür. Videon, yayınlayana kadar gizli kalır.",
-    "pickFailed": "Dosya seçici açılamadı",
-    "notVideo": "Bir video dosyası seç",
-    "preview": "Videon",
-    "preparing": "Hazırlanıyor… {{percent}}",
-    "sending": "Yükleniyor… {{percent}}",
-    "checking": "Yükleme kontrol ediliyor…",
-    "done": "Yükleme tamamlandı",
-    "progress": "Yükleme ilerlemesi",
-    "cancel": "Yüklemeyi iptal et",
-    "retry": "Tekrar dene",
-    "failed": "Yükleme durdu. Devam ettirmek için tekrar dene.",
-    "quotaExceeded": "Oxy depolama alanın dolu. Biraz yer aç ve tekrar dene.",
-    "tooLarge": "Bu video yüklenemeyecek kadar büyük.",
-    "blocked": "Bu video yüklenemez.",
-    "unreadable": "Bu dosya okunamıyor. Başka bir video seç.",
-    "titlePlaceholder": "Videonu anlatan bir başlık ekle",
-    "descriptionPlaceholder": "İzleyicilere videonu anlat",
-    "chaptersHint": "Videoyu bölümlere ayırmak için zaman damgalarını 0:00’dan başlayarak (“0:00 Giriş”) her biri ayrı bir satırda olacak şekilde ekle.",
-    "toClips": "Dikey video: Klipler sekmesinde görünecek.",
-    "toWatch": "Yatay video: İzle sekmesinde görünecek.",
-    "visibility": "Kimler izleyebilir",
-    "followers": "Takipçiler",
-    "onlyMe": "Yalnızca ben",
-    "thumbnail": "Küçük resim, Oxy’nin videondan aldığı bir karedir.",
-    "discardTitle": "Bu videodan vazgeçilsin mi?",
-    "discardMessage": "Yükleme durur ve yazdıkların kaybolur.",
-    "keepEditing": "Düzenlemeye devam et",
-    "published": "Video yayınlandı. İşleniyor; kısa süre içinde tam kalitede oynatılacak.",
-    "processing": "İşleniyor…",
-    "processingNotice": "İşleniyor… Şimdilik yüklendiği gibi oynatılıyor, hazır olduğunda tam kalitede oynatılacak.",
-    "coverFailed": "Kapak ayarlanamadı: video otomatik kapağını korur",
-    "cover": "Kapak",
-    "coverFrame": "Kapak karesi",
-    "coverAutomatic": "Bir kare seçene kadar otomatik",
-    "coverChosen": "Bu kare kapak"
-  },
   "watch": {
-    "watchLater": "Daha sonra izle",
-    "playlists": {
-      "public": "Herkese açık",
-      "unlisted": "Liste dışı",
-      "private": "Gizli",
-      "noVideos": "Video yok",
-      "videoCount_one": "{{count}} video",
-      "videoCount_other": "{{count}} video"
-    },
-    "bell": {
-      "failed": "Bildirimler değiştirilemedi. Tekrar deneyin.",
-      "on": "{{name}} yeni gönderi paylaştığında bildirim alacaksınız",
-      "off": "{{name}} bildirimleri kapalı",
-      "turnOff": "Yeni gönderi bildirimlerini kapat",
-      "turnOn": "Yeni gönderilerden haberdar ol"
-    },
-    "copyLinkAt": "{{time}} anındaki bağlantıyı kopyala",
     "replies": {
       "pinnedBy": "{{name}} tarafından sabitlendi",
       "heartedBy": "{{name}} kalp verdi",
@@ -4843,99 +3634,35 @@
       "pinFailed": "Yanıt sabitlenemedi. Tekrar deneyin.",
       "heartFailed": "Kalp değiştirilemedi. Tekrar deneyin."
     },
-    "save": {
-      "title": "Videoyu şuraya kaydet…",
-      "added": "{{name}} listesine kaydedildi",
-      "removed": "{{name}} listesinden kaldırıldı",
-      "failed": "Video kaydedilemedi. Tekrar deneyin.",
-      "loadFailed": "Oynatma listeleriniz yüklenemedi",
-      "newPlaylist": "Yeni oynatma listesi",
-      "create": "Oluştur",
-      "createFailed": "Oynatma listesi oluşturulamadı. Tekrar deneyin."
+    "title": "İzle",
+    "tabs": {
+      "all": "Tümü",
+      "films": "Filmler",
+      "documentaries": "Belgeseller",
+      "series": "Diziler",
+      "videos": "Videolar",
+      "clips": "Klipler"
     },
-    "queue": {
-      "next": "Sıradaki: {{title}}"
-    },
-    "playlist": {
-      "title": "Oynatma listesi",
-      "playAll": "Tümünü oynat",
-      "shuffle": "Karıştır",
-      "edit": "Oynatma listesini düzenle",
-      "delete": "Oynatma listesini sil",
-      "deleteTitle": "Bu oynatma listesi silinsin mi?",
-      "deleteMessage": "Oynatma listesi herkes için silinir. Videolar kalır.",
-      "empty": "Bu oynatma listesinde henüz video yok",
-      "failed": "Bu oynatma listesi değiştirilemedi. Tekrar dene.",
-      "moveUp": "Yukarı taşı",
-      "moveDown": "Aşağı taşı",
-      "remove": "{{name}} listesinden kaldır",
-      "titleField": "Başlık",
-      "visibility": "Görünürlük",
-      "unavailable": "Bu oynatma listesi kullanılamıyor",
-      "unavailableDetail": "Gizli olabilir ya da silinmiş."
+    "sections": {
+      "kids": "Çocuklar"
     },
     "home": {
       "continue": "İzlemeye devam et",
       "forYou": "Senin için"
     },
-    "player": {
-      "volume": "Ses düzeyi",
-      "exitFullscreen": "Tam ekrandan çık",
-      "pictureInPicture": "Pencere içinde pencere",
-      "exitPictureInPicture": "Pencere içinde pencereden çık",
-      "playbackSpeed": "Oynatma hızı",
-      "settings": "Ayarlar",
-      "captions": "Altyazılar",
-      "off": "Kapalı",
-      "chapters": "Bölümler",
-      "autoplay": "Otomatik oynat",
-      "upNext": "Sıradaki",
-      "replay": "Tekrar izle",
-      "playNow": "Şimdi oynat",
-      "quality": "Kalite",
-      "auto": "Otomatik",
-      "loop": "Döngü",
-      "sleepTimer": "Uyku zamanlayıcısı",
-      "endOfVideo": "Videonun sonu",
-      "skipIntro": "Girişi atla",
-      "audio": "Ses"
+    "seeAll": "Tümünü gör",
+    "empty": "Burada henüz izlenecek bir şey yok",
+    "intro": {
+      "all": "Mention için lisanslı ücretsiz filmler, belgeseller ve diziler ile insanların paylaştığı videolar ve klipler; hepsi Mention'ın kendi sunucularından.",
+      "films": "Mention'da ücretsiz filmler: katalog için lisanslı uzun ve kısa filmler, Mention'ın kendi sunucularından.",
+      "documentaries": "Mention'da ücretsiz belgeseller, katalog için lisanslı ve Mention'ın kendi sunucularından.",
+      "series": "Mention'da diziler, bölüm bölüm, katalog için lisanslı ve Mention'ın kendi sunucularından.",
+      "videos": "Mention'da paylaşılan en yeni videolar: izle, sevdiğin kanalları takip et ve sohbete katıl.",
+      "clips": "Mention'da paylaşılan kısa dikey klipler, art arda: sonrakine kaydır."
     },
-    "transcript": {
-      "title": "Transkript",
-      "language": "Transkript dili",
-      "failed": "Transkript yüklenemedi",
-      "noMatches": "Aramanızla eşleşen satır yok",
-      "search": "Transkriptte ara",
-      "seek": "{{time}} itibarıyla oynat"
-    },
-    "embed": {
-      "sensitive": "Bu video hassas olarak işaretlendi.",
-      "unavailable": "Bu video kullanılamıyor.",
-      "watchOnMention": "Mention’da izle",
-      "openOnMention": "Mention’da aç"
-    },
-    "captions": {
-      "auto": "{{language}} (otomatik)"
-    },
-    "library": {
-      "failed": "Geçmişin değiştirilemedi. Tekrar dene.",
-      "pausedNote": "İzleme geçmişin duraklatıldı. İzlediğin videolar eklenmez ve kaldığın yerden devam etmez.",
-      "resume": "İzleme geçmişini aç",
-      "pause": "İzleme geçmişini duraklat",
-      "clearAll": "Tüm izleme geçmişini temizle",
-      "historyEmptyTitle": "Henüz izleme geçmişi yok",
-      "historyEmpty": "İzlediğin videolar burada görünür.",
-      "remove": "İzleme geçmişinden kaldır",
-      "history": "Geçmiş",
-      "clearMessage": "İzlediğin tüm videolar kaldırılır ve hiçbiri kaldığın yerden devam etmez.",
-      "clear": "Temizle",
-      "clearTitle": "Tüm izleme geçmişi temizlensin mi?",
-      "pauseMessage": "Duraklatılmışken izlediğin videolar geçmişe eklenmez ve kaldığın yerden devam etmez.",
-      "pauseConfirm": "Duraklat",
-      "signedOut": "İzlediklerini takip et",
-      "pauseTitle": "İzleme geçmişi duraklatılsın mı?"
-    },
+    "emptySeries": "Katalogda henüz dizi yok",
     "films": {
+      "skipIntro": "Girişi atla",
       "graphicContent": "{{age}}+ · Rahatsız edici içerik",
       "title": "Filmler",
       "movies": "Filmler",
@@ -4946,6 +3673,7 @@
       "license": "Lisans: {{name}}",
       "source": "Kaynak",
       "directedBy": "Yönetmen: {{name}}",
+      "titleLogoCredit": "Başlık logosu: {{credit}}",
       "blocked": "Bu film ülkende kullanılamıyor",
       "missing": "Film kullanılamıyor",
       "genres": {
@@ -4974,266 +3702,62 @@
       "termWhole": "Bütün olarak ve değiştirilmeden yayımlanır.",
       "termShareAlike": "Türev bir eser aynı lisansla paylaşılmalıdır."
     },
-    "title": "İzle",
-    "tabs": {
-      "all": "Tümü",
-      "films": "Filmler",
-      "documentaries": "Belgeseller",
-      "series": "Diziler",
-      "videos": "Videolar",
-      "clips": "Klipler"
+    "watchLater": "Daha sonra izle",
+    "playlists": {
+      "public": "Herkese açık",
+      "unlisted": "Liste dışı",
+      "private": "Gizli",
+      "noVideos": "Video yok",
+      "videoCount_one": "{{count}} video",
+      "videoCount_other": "{{count}} video"
     },
-    "sections": {
-      "kids": "Çocuklar"
+    "playlist": {
+      "title": "Oynatma listesi",
+      "playAll": "Tümünü oynat",
+      "shuffle": "Karıştır",
+      "empty": "Bu oynatma listesinde henüz video yok",
+      "unavailable": "Bu oynatma listesi kullanılamıyor",
+      "unavailableDetail": "Gizli olabilir ya da silinmiş."
     },
-    "seeAll": "Tümünü gör",
-    "empty": "Burada henüz izlenecek bir şey yok",
-    "share": {
-      "post": "Mention'da paylaş",
-      "image": "Paylaşım görseli"
-    },
-    "intro": {
-      "all": "Mention için lisanslı ücretsiz filmler, belgeseller ve diziler ile insanların paylaştığı videolar ve klipler; hepsi Mention'ın kendi sunucularından.",
-      "films": "Mention'da ücretsiz filmler: katalog için lisanslı uzun ve kısa filmler, Mention'ın kendi sunucularından.",
-      "documentaries": "Mention'da ücretsiz belgeseller, katalog için lisanslı ve Mention'ın kendi sunucularından.",
-      "series": "Mention'da diziler, bölüm bölüm, katalog için lisanslı ve Mention'ın kendi sunucularından.",
-      "videos": "Mention'da paylaşılan en yeni videolar: izle, sevdiğin kanalları takip et ve sohbete katıl.",
-      "clips": "Mention'da paylaşılan kısa dikey klipler, art arda: sonrakine kaydır."
-    },
-    "emptySeries": "Katalogda henüz dizi yok"
+    "copyLinkAt": "{{time}} anındaki bağlantıyı kopyala"
   },
-  "colorPreset": {
-    "teal": "Deniz yeşili",
-    "blue": "Mavi",
-    "green": "Yeşil",
-    "yellow": "Sarı",
-    "red": "Kırmızı",
-    "purple": "Mor",
-    "pink": "Pembe",
-    "sky": "Gök mavisi",
-    "orange": "Turuncu",
-    "mint": "Nane",
-    "oxy": "Oxy",
-    "faircoin": "FairCoin",
-    "pumpkin": "Bal kabağı",
-    "gray": "Arduvaz",
-    "brown": "Kahverengi",
-    "peach": "Şeftali",
-    "rose": "Gül",
-    "mono": "Tek renk",
-    "grove": "Koru + Kadife çiçeği",
-    "ember": "Terakota + Safran",
-    "merlot": "Bordo + Mercan",
-    "cobalt": "Kobalt + Sinyal sarısı",
-    "jade": "Yeşim + Mandalina",
-    "pine": "Çam + Gül",
-    "olive": "Zeytin + Leylak",
-    "lagoon": "Deniz yeşili + Mercan",
-    "navy": "Lacivert + Kayısı",
-    "azure": "Gök mavisi + Zinober",
-    "violet": "Menekşe + Misket limonu",
-    "lavender": "Lavanta + Pirinç",
-    "plum": "Erik + Su mavisi",
-    "cherry": "Kiraz + Pudra mavisi",
-    "chocolate": "Çikolata + Camgöbeği",
-    "graphite": "Grafit + Asit",
-    "forest-fire": "Orman + Koyu kırmızı + Kadife çiçeği",
-    "malachite-rush": "Malakit + Bakır + Kobalt",
-    "moss-voltage": "Yosun + Petrol mavisi + Elektrik moru",
-    "viridian-orbit": "Viridyan + Mor + Güvenlik turuncusu",
-    "acid-canopy": "Asit kanopi + Kobalt + Macenta",
-    "pacific-flare": "Pasifik + Toprak sarısı + Mavi menekşe",
-    "reef-pulse": "Resif + Yanık turuncu + Ahududu",
-    "electric-tide": "Elektrik mavisi + Menekşe + Asit limon",
-    "arctic-signal": "Arktik camgöbeği + Lacivert + Fuşya",
-    "ultramarine-gold": "Lahivert + Pas + Altın",
-    "midnight-citrus": "Gece indigosu + Deniz yeşili + Narenciye",
-    "persimmon-wave": "Trabzon hurması + Deniz + Güneş sarısı",
-    "solar-flux": "Güneş turuncusu + Macenta + Koyu camgöbeği",
-    "paprika-current": "Kırmızı biber + Zeytin + Turkuaz",
-    "crimson-spark": "Koyu kırmızı + Deniz yeşili + Elektrik limonu",
-    "flamenco-sun": "Flamenko kırmızısı + Zümrüt + Güneş ışını",
-    "saffron-depth": "Safran + Patlıcan + Kraliyet mavisi",
-    "clay-current": "Kil + Altın + Fuşya",
-    "bronze-neon": "Bronz + Zümrüt + Neon böğürtlen",
-    "copper-field": "Bakır + Zümrüt + Kraliyet mavisi",
-    "umber-signal": "Kahverengi toprak + Okyanus camgöbeği + Sinyal altını",
-    "amethyst-current": "Ametist + Toprak sarısı + Zümrüt",
-    "ruby-current": "Yakut + Menekşe + Turkuaz",
-    "orchid-flare": "Orkide + Yanık turuncu + Camgöbeği",
-    "garnet-acid": "Lal + Çivit + Asit limon",
-    "indigo-ember": "Çivit + Kor + Turkuaz",
-    "raspberry-gold": "Ahududu + Antik altın + Kobalt",
-    "ink-orange": "Mürekkep + Mor + Güvenlik turuncusu",
-    "charcoal-lime": "Kömür + Kobalt + Elektrik limonu",
-    "pewter-current": "Kalay + Mor + Turkuaz",
-    "gemies": "Gemies"
-  },
-  "homeWidgets": {
-    "trendsList": {
-      "label": "Gündem listesi",
-      "description": "Mention'da şu anda öne çıkan konular ve etiketler, sıralı."
-    },
-    "trendsChips": {
-      "label": "Gündemdeki etiketler",
-      "description": "Gündemdeki konular ve etiketler, dokunulabilir çipler olarak."
-    },
-    "trendsCard": {
-      "label": "Bir numaralı gündem",
-      "description": "Mention'da en hızlı yükselen konu ve son hacmi."
-    },
-    "posts": {
-      "label": "Gündemdeki gönderiler",
-      "description": "Mention'ın Keşfet akışından her seferinde bir gündem gönderisi.",
-      "eyebrow": "GÜNDEMDE",
-      "empty": "Henüz gönderi yok"
-    },
-    "following": {
-      "label": "Takip edilenler",
-      "description": "Takip ettiğin hesaplardan her seferinde bir gönderi. Oturum açmış olman gerekir.",
-      "eyebrow": "TAKİP EDİLENLER",
-      "empty": "Burada henüz bir şey yok"
-    },
-    "trends": {
-      "title": "Gündem",
-      "seeAll": "Tüm gündemi gör",
-      "eyebrow": "GÜNDEMDE",
-      "itemHashtag": "Gündemde · {count} gönderi",
-      "itemTopic": "Gündemdeki konu",
-      "itemGeneric": "Gündemde",
-      "empty": "Henüz gündem yok"
-    },
-    "feed": {
-      "signedOut": "Takip ettiğin hesapları görmek için oturum aç",
-      "noText": "Metni olmayan bir gönderi",
-      "cardDescription": "{text}. {author} paylaştı."
-    },
-    "openApp": "Mention'ı aç"
-  },
-  "shortcuts": {
-    "nextPost": "Sonraki gönderi",
-    "previousPost": "Önceki gönderi",
-    "goHome": "Ana sayfaya git",
-    "goActivity": "Etkinliğe git",
-    "goExplore": "Keşfet’e git",
-    "goSaved": "Kaydedilenlere git",
-    "goProfile": "Profil'e git",
-    "showHelp": "Klavye kısayollarını göster",
-    "closeModal": "Pencereyi kapat",
-    "title": "Klavye Kısayolları",
-    "label": "Klavye kısayolları"
-  },
-  "termsNotice": {
-    "message": "Koşullarımızı ve Gizlilik Politikamızı güncelliyoruz. Değişiklikler {{date}} tarihinde yürürlüğe girer.",
-    "terms": "Koşullar",
-    "privacy": "Gizlilik Politikası",
-    "dismiss": "Kapat"
-  },
-  "clips": {
-    "camera": {
-      "discardPartTitle": "Son klip silinsin mi?",
-      "discardPartMessage": "Kaydettiğin son bölüm silinir.",
-      "joinFailed": "Klibin oluşturulamadı. Tekrar dene.",
-      "length": "Uzunluk",
-      "speed": "Hız",
-      "timer": "Zamanlayıcı",
-      "undo": "Son klibi sil",
-      "next": "İleri",
-      "gallery": "Galerinden video ekle",
-      "audio": "Ses"
-    },
-    "review": {
-      "part": "Klip",
-      "title": "Klipleri düzenle",
-      "making": "Klibin oluşturuluyor…",
-      "start": "Başlangıç",
-      "end": "Bitiş",
-      "earlier": "Öne taşı",
-      "later": "Arkaya taşı",
-      "delete": "Sil"
+  "trust": {
+    "explainer": {
+      "title": "Güven rozeti",
+      "thisAccount": "Bu hesap %{{score}} güven kazandı.",
+      "meaning": "Rozet, bir hesabın kazandığı Oxy Ethos'u gösterir: güvenilen kişilerce onaylanarak, doğrulanmış gerçek bir kişi olarak ve moderasyona yardım ederek.",
+      "scale": "Rozet, Oxy Ethos ile kazanılan %1 ile %100 arasında bir yüzde gösterir. Ne kadar yüksekse rozet o kadar mavidir.",
+      "notForSale": "Bu rozeti kimse satın alamaz ya da hediye olarak alamaz. Satılık değildir ve ekip tarafından verilemez. Yalnızca kazanılmış Ethos'u yansıtır.",
+      "noBadge": "Rozet olmaması henüz Ethos olmadığı anlamına gelir. Kötü bir durumun işareti değildir.",
+      "yourScore": "Kendi yüzdeni görmek için profilindeki adının yanındaki rozete bak ya da Hakkında bölümünde Güven'i aç. Oxy Ethos kazandıkça yükselir.",
+      "earnTitle": "Ethos kazandıranlar",
+      "done": "Anladım"
     }
-  },
-  "chat": {
-    "title": "Sohbet",
-    "signIn": "Sohbet'i kullanmak için giriş yap",
-    "signInDesc": "Mention ve Allo'daki kişilerle sohbetlerin, uçtan uca şifreli."
-  },
-  "faircoin": {
-    "marketCap": "Piyasa değeri {{amount}}",
-    "marketCapLabel": "Piyasa değeri",
-    "supply": "Dolaşımdaki arz",
-    "liquidity": "Likidite",
-    "volume24h": "24 saatlik hacim",
-    "source": "Veriler FairCoin gezgininden",
-    "getFair": "FAIR al",
-    "chartLabel": "FairCoin fiyat grafiği",
-    "range": {
-      "day": "1G",
-      "week": "1H",
-      "month": "1A",
-      "year": "1Y",
-      "all": "TÜMÜ"
-    }
-  },
-  "chartCards": {
-    "changePeriod": "Dönemi değiştir"
-  },
-  "tv": {
-    "signIn": {
-      "title": "Mention'da oturum aç"
-    },
-    "signOut": {
-      "title": "Bu TV'de Mention oturumu kapatılsın mı?"
-    },
-    "author": "Kanal",
-    "channelLatest": "En yeni",
-    "channelPopular": "Popüler",
-    "channelVideos": "Videolar",
-    "feedEmpty": "Burada henüz bir şey yok",
-    "following": "Takip edilenler",
-    "saved": "Kaydedilenler",
-    "fromFollowing": "Takip ettiğin kişilerden",
-    "storyChannel": "{name} kanalı",
-    "folders": "Klasörler",
-    "private": "Gizli",
-    "savedVideos": "Videolar ve klipler",
-    "settings": {
-      "account": "Hesap",
-      "playback": "Oynatma",
-      "signOutBody": "Hesabın olduğu gibi kalır; istediğin zaman yeniden oturum açabilirsin.",
-      "screensaver": "Ekran koruyucu",
-      "screensaverBody": "Birkaç dakika kumandayı kimse kullanmazsa Mention, takip ettiğin kişilerden ve tüm Mention'dan fotoğraflar gösterir."
-    },
-    "exploreMore": "Daha fazlasını keşfet",
-    "openChannel": "Kanalı aç",
-    "share": {
-      "scan": "Bu videoyu açmak için telefonunla tara"
-    },
-    "watchClips": "Klipleri izle",
-    "goToChannel": "Kanala git",
-    "followers_one": "{{count}} takipçi",
-    "followers_other": "{{count}} takipçi"
-  },
-  "tvKeyboard": {
-    "clear": "Temizle",
-    "letters": "Harfler",
-    "digits": "Rakamlar ve simgeler",
-    "accents": "Aksanlı harfler",
-    "space": "Boşluk"
   },
   "getTheApp": {
     "scan": "Uygulamayı almak için tarayın",
     "title": "Uygulamayı edinin"
   },
-  "time": {
-    "ago": {
-      "now": "şimdi",
-      "seconds": "{{count}} sn",
-      "minutes": "{{count}} dk",
-      "hours": "{{count}} sa",
-      "days": "{{count}} g",
-      "months_one": "{{count}} ay",
-      "months_other": "{{count}} ay"
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "Şu anda paylaşım yapamazsın",
+        "links": "Bağlantılar şimdilik kilitli",
+        "dmStrangers": "Yeni sohbetler şimdilik kilitli",
+        "createCommunity": "Topluluk oluşturma şimdilik kilitli"
+      },
+      "reason": {
+        "posting": "Oxy Ethos değerin sıfırın altında, bu yüzden paylaşım şimdilik kapalı.",
+        "links": "Gönderiye bağlantı eklemek için Oxy Ethos'ta en az {minimum} gerekir, senin değerin ise daha düşük. Bağlantısız gönderiler çalışmaya devam eder.",
+        "linksNoMinimum": "Gönderiye bağlantı eklemek için Oxy Ethos'ta asgari bir değer gerekir, senin değerin ise daha düşük. Bağlantısız gönderiler çalışmaya devam eder.",
+        "dmStrangers": "Tanımadığın biriyle sohbet başlatmak için Oxy Ethos'ta en az {minimum} gerekir, senin değerin ise daha düşük; bu yüzden kişiye mesajından haber verilmedi. Seni takip edenler ve senin takip ettiklerin bundan etkilenmez.",
+        "dmStrangersNoMinimum": "Tanımadığın biriyle sohbet başlatmak için Oxy Ethos'ta asgari bir değer gerekir, senin değerin ise daha düşük; bu yüzden kişiye mesajından haber verilmedi. Seni takip edenler ve senin takip ettiklerin bundan etkilenmez.",
+        "createCommunity": "Topluluk oluşturmak için Oxy Ethos'ta en az {minimum} gerekir, senin değerin ise daha düşük.",
+        "createCommunityNoMinimum": "Topluluk oluşturmak için Oxy Ethos'ta asgari bir değer gerekir, senin değerin ise daha düşük."
+      },
+      "pending": "Asgari değer {date} tarihinde {minimum} olacak.",
+      "appealHint": "Bunun bir hata olduğunu düşünüyorsan itiraz edebilirsin.",
+      "appeal": "İtiraz et"
     }
   }
 }

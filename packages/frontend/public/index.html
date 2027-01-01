@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="mention-first-frame" content="1" />
+    <link rel="preconnect" href="https://api.mention.org" crossorigin />
+    <link rel="preconnect" href="https://api.oxy.so" crossorigin />
+    <link rel="dns-prefetch" href="https://api.mention.org" />
+    <link rel="dns-prefetch" href="https://api.oxy.so" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Mention</title>
+    <style id="expo-reset">
+      html, body { height: 100%; }
+      body { overflow: hidden; }
+      #root { display: flex; height: 100%; flex: 1; }
+    </style>
+    <script>
+      // Expo loads split routes by setting script.src. Under Trusted Types,
+      // permit only this origin's Metro chunks and the app's service worker.
+      if (window.trustedTypes) {
+        window.trustedTypes.createPolicy('default', {
+          createScriptURL(value, _type, sink) {
+            const url = new URL(value, location.href);
+            if (url.origin !== location.origin) throw new TypeError('External script URL');
+            if (url.protocol === 'blob:' && sink === 'Worker constructor') return url.href;
+            if (url.protocol === location.protocol && !url.search && !url.hash &&
+                (url.pathname === '/sw.js' ||
+                 /^\/_expo\/static\/js\/web\/[^/]+-[a-f0-9]{32}\.js$/.test(url.pathname))) {
+              return url.href;
+            }
+            throw new TypeError('Unexpected script URL');
+          },
+          createScript(value, type, sink) {
+            // Chromium also checks the text of inert scripts when Expo Head
+            // appends them. Leave JSON-LD in the DOM and supply no code to run.
+            if (type === 'TrustedScript' && sink === 'HTMLScriptElement text' &&
+                !value.includes('<') && JSON.parse(value)?.['@context'] === 'https://schema.org') {
+              return '';
+            }
+            throw new TypeError('Unexpected inline script');
+          },
+          createHTML(value) {
+            // React DOM creates an inert script. Expo Head writes JSON-LD
+            // with every less-than escaped, so it can never introduce markup.
+            if (/^<script><\/script>$/.test(value) || value === '') return value;
+            if (value.includes('<')) throw new TypeError('Unexpected markup');
+            JSON.parse(value);
+            return value;
+          }
+        });
+      }
+      // A stale entry can fail before the app's lazy-route handler registers.
+      // Both guards share one cooldown, including when a whole release is gone.
+      window.addEventListener('error', (event) => {
+        const node = event.target;
+        if (node?.tagName !== 'SCRIPT' || !node.src.startsWith(`${location.origin}/_expo/static/`)) return;
+        const root = document.getElementById('root');
+        if (root?.firstChild) return;
+        try {
+          const key = 'mention:chunkReloadAt';
+          if (Date.now() - Number(sessionStorage.getItem(key)) > 10000) {
+            sessionStorage.setItem(key, String(Date.now()));
+            location.reload();
+            return;
+          }
+        } catch {}
+        if (root) {
+          const message = document.createElement('p');
+          message.setAttribute('role', 'alert');
+          message.textContent = 'Mention could not start. Reload the page to try again.';
+          root.appendChild(message);
+        }
+      }, true);
+    </script>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

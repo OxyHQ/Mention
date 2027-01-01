@@ -217,6 +217,19 @@ workarounds.
   `channel` (a PeerTube channel: a `Group` with `postingRestrictedToMods`) is
   an ordinary remote profile at `/@<handle>@<instance>`, and its posts take
   replies.
+- **Changing a profile layout in the Expo app.** Edit profile reads the
+  viewer's `profileLayout` from `profile/settings`. A choice sends
+  `PUT /profile/settings` with just that field. The client updates the
+  viewer's cached design immediately and restores it if the save fails.
+  Other readers see the saved layout from `GET /profile/design/:id`.
+  A direct link waits for this data before deciding whether a tab is available.
+  Both layouts use the same links for sharing the profile or its avatar.
+  The publication header centers a 90 px photo inside a 96 px frame and
+  omits the banner. Its tab strip keeps Watch, Clips, Playlists and Media.
+  Organizations and projects also keep Jobs. Writers appears only after
+  `GET /channels/:id/writers` succeeds, including a successful empty page.
+  A refusal leaves no tab. This endpoint remains a read on a profile.
+  The app has no channel management screen.
 - **A notification addressed to a channel needs READ-TIME recipient
   expansion, because no session can ever BE the channel.**
   `isDelegatedActAsEligibleKind('channel') === false` refuses a channel as a session

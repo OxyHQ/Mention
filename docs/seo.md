@@ -102,7 +102,9 @@ handover is the flash #1211 removed. Change the post screen's layout, and change
 
 ## The Bloom document origin
 
-The Bloom web app is static files behind an edge Worker that Bloom generates.
+Mention serves the static Expo export through `packages/frontend/worker/index.mjs`.
+The existing document protocol keeps its `X-Bloom-` names. The Worker reads the
+protocol in `packages/frontend/worker/origin.mjs`.
 The Worker keeps the shell of its own release and asks this backend, for every
 page request that is no file of the build, for that page's document parts: it
 sends the request to the API host with `X-Bloom-Document: parts` and
@@ -114,10 +116,10 @@ policy stays here, because it reads signals the public API never exposes.
   `Retry-After`…), its own `Cache-Control` and `X-Robots-Tag`, `Vary:
 X-Bloom-Document`, and `application/vnd.bloom.document+json`:
   `{ "document": "page", "head", "body", "noscript"?, "lang"? }`. `head` is what
-  the HTML document gets before `</head>` plus its `<title>`; the title and every
-  tag marked `data-mention-seo` also carry `data-bloom-head="server"`, which
-  Bloom's runtime keeps authoritative until the first client-side navigation and
-  then retires. `body` is the first frame (hidden from a browser that runs
+  the HTML document gets before `</head>`. The Worker replaces the default title
+  when the API supplies one. `lib/seoHandoff.ts` keeps the server tags marked
+  `data-mention-seo` for the initial page and releases them on navigation.
+  `body` is the first frame (hidden from a browser that runs
   scripts by its own gate style), inserted ahead of the app's root.
 - Any other path (an app route) answers `{ "document": "app" }` without asking
   the shell origin, with `X-Robots-Tag: noindex` where `appRoutePolicy` says so.
@@ -180,9 +182,9 @@ The exported `index.html` starts with Bloom's theme bootstrap
 light and dark plus a 1.5 KB script that reads the saved theme), and the
 provider adopts it (`prepaintTheme={THEME_PREPAINT}`). `global.css` no longer
 paints a fixed `#0b0b0f`, and the web splash stays light on a light document.
-The script is inline; the backend authorizes exactly its bytes by a SHA-256 read
-from the document itself (`inlineScriptHashes`), so a Bloom upgrade needs no
-backend change, and a missing hash only leaves the OS preference to decide.
+The Worker includes the hashes of the exported inline scripts in its content
+security policy. Test the release HTML through the Worker whenever the bootstrap
+changes. See `scripts/shell-worker.test.mjs`.
 
 ## The LCP image
 
@@ -272,7 +274,7 @@ in the static sitemap. Any other `hl` is the English page. The section and foote
 under the heading are `HOME_PAGE_COPY` (the same module); that copy never says
 "open source", "ad-free" or "no ads".
 
-Bloom's edge Worker hides the server's HTML from every browser that runs scripts,
+The document's gate style hides the server's HTML from every browser that runs scripts,
 so a reader's first paint is the app's own: a signed-out reader sees the normal
 Home (the For You feed and the sign-in sheet), never this copy. The app draws none
 of it and does not touch the hidden frame; it is read from the raw response by
@@ -347,7 +349,7 @@ is a second URL for the same page. `canonicalProfilePath` is the one place a
 profile URL is spelled, for the canonical, the sitemap and the channel redirect.
 `handlePathSegment` (`@mention/shared-types/handle`) writes the segment for every
 server surface (the first frame, JSON-LD, sitemaps), and the app's links and share
-permalinks are built by `profileAddress` (`packages/frontend/lib/Core/Addresses.bloom`).
+permalinks use the matching profile route family (`packages/frontend/components/Profile/profileRoute.ts`).
 Never encode a handle with `encodeURIComponent` or `percentEncoded` alone: both turn
 the `@` into `%40` (starter pack pages did until 2026-12-13).
 

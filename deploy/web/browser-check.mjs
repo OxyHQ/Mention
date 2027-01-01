@@ -1,9 +1,9 @@
 /**
- * Opens a built Bloom web app in headless Chromium as if it were served from its real origin, and reports what a
+ * Opens the Expo web app in CI as if it were served from its real origin, and reports what a
  * person would hit: console errors, failed requests, fonts, and the answers of the API.
  *
- *   node browser-check.mjs --base http://127.0.0.1:4371 --origin https://beta.gemies.ai --api https://api.gemies.ai \
- *     [--out shots] [--width 1600] [--height 1000] / /@nate /agents
+ *   node browser-check.mjs --base http://127.0.0.1:4371 --origin https://mention.org --api https://api.mention.org \
+ *     [--out shots] [--width 1600] [--height 1000] / /explore /watch
  *
  * `--base` is where the build is served (`wrangler dev` of this directory). Requests for `--origin` are answered from it,
  * so the page runs under the origin the API's CORS list knows while nothing is deployed; requests for the API go to the
@@ -96,9 +96,10 @@ for (const path of paths) {
       .map((face) => face.family);
   });
   const title = await page.title();
-  const text = (await page.evaluate(() => document.body.innerText))
+  const text = (await page.evaluate(() => document.querySelector('#root')?.textContent ?? ''))
     .replace(/\s+/g, ' ')
     .slice(0, 160);
+  if (!text.trim()) problems.push('Expo did not render text in #root');
   const file = `${options.out}/${path.replace(/[^a-z0-9]+/gi, '_') || 'home'}-${options.width}.png`;
   await page.screenshot({ path: file });
   console.log(`\n${path}  document ${document?.status()}  title "${title}"`);

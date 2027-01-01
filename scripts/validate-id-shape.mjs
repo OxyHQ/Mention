@@ -121,6 +121,11 @@ const KNOWN_EXCEPTIONS = [
       'clause beside it is deliberately version-agnostic.',
   },
   {
+    file: 'packages/frontend/lib/logging/sanitize.ts',
+    rule: 'objectid-shape',
+    reason: 'Log redaction, the client half of the same rule and for the same reason.',
+  },
+  {
     file: 'packages/mcp/lib/logger.ts',
     rule: 'objectid-shape',
     reason:

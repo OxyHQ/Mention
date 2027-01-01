@@ -60,16 +60,8 @@ for path in "${changed_paths[@]}"; do
     mcp:.github/scripts/merge-queue-verified.sh | \
     mcp:.github/scripts/smoke-mcp.sh | \
     mcp:.github/scripts/mcp-expected-scopes.json | \
-    web:packages/frontend/app/* | \
-    web:packages/frontend/components/* | \
-    web:packages/frontend/lib/* | \
-    web:packages/frontend/state/* | \
-    web:packages/frontend/locales/* | \
-    web:packages/frontend/bloom.json | \
-    web:packages/frontend/toolchain/* | \
-    web:packages/frontend/package.json | \
-    web:packages/frontend/public/* | \
-    web:packages/frontend/assets/* | \
+    web:packages/frontend/* | \
+    web:package.json | web:bun.lock | web:bunfig.toml | web:tsconfig.json | web:patches/* | \
     web:packages/shared-types/* | \
     web:deploy/web/* | \
     web:.github/workflows/deploy-web.yml | \

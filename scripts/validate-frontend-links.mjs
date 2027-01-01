@@ -1,153 +1,250 @@
 #!/usr/bin/env bun
 
-/**
- * Every in-app link of the Bloom app (`packages/frontend`) leads to a screen.
- *
- * A link that names an address no file of `app/` routes to opens the not-found
- * page: the Bloom app once linked to `/memberships`, `/lists/<id>` and the like
- * before those screens existed. This reads the file routes (`app/`, Expo's
- * layout: `(group)` folders add no segment, `index` is the folder itself, `[x]`
- * is one segment, `[[x]]` an optional one, `@[username]` a handle) and checks
- * every address literal in a navigation call against them: `push(href:`,
- * `replace(href:`, `Redirect(to:`, `href:`, `onPlace(`, `onLink(`, `open(`,
- * `.place(path:`, `seeMorePath:`, `WireSource(…path:`, and a `return "/…"` of a
- * function that answers an address. An interpolation `\(…)` stands for one or
- * more segments; a query or fragment is dropped.
- *
- * Request builders (`path:` of an API request, `client.get("/…")`) are not
- * links and are not read. Comments are stripped first.
- * `test-validate-frontend-links.mjs` mutation-tests it.
- */
-
-import { readdir, readFile } from 'node:fs/promises';
+/** Check Expo links using the TypeScript syntax tree. Do not execute the app,
+ * read API request URLs as navigation or depend on a generated .expo folder. */
+import { frontendFiles } from './lib/frontend-sources.mjs';
+import { readFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stripComments } from './lib/bloom-source.mjs';
+import ts from 'typescript';
+import { routePattern } from '../deploy/web/expo-routes.mjs';
 
 const repositoryRoot = process.env.FRONTEND_LINKS_ROOT
   ? resolve(process.env.FRONTEND_LINKS_ROOT)
   : resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND = 'packages/frontend';
-const SKIP_DIRS = new Set(['node_modules', 'build', 'dist', 'public', 'assets', 'locales']);
 const MINIMUM_ROUTES = 40;
 const MINIMUM_LINKS = 30;
 
-/** Navigation calls whose string argument is an address of the app. */
-const LINK_CONTEXT =
-  /(?:\bpush\(href:|\breplace\(href:|\bRedirect\(to:|(?<![A-Za-z])href:|\bonPlace\(|\bonLink\(|(?<![A-Za-z.])open\(|\.place\(path:|\bseeMorePath:|\bWireSource\([^)]*path:|^\s*return)\s*$/;
+// Unknown pieces of a template can supply dynamic values, but never erase a
+// misspelled static part. A whole substitution may represent a nested subpath.
+const DYNAMIC = '\u0000';
 
-async function walk(dir) {
-  const found = [];
-  let entries;
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch {
-    return found;
-  }
-  for (const entry of entries) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name) && !entry.name.startsWith('.'))
-        found.push(...(await walk(full)));
-    } else if (entry.name.endsWith('.bloom') && !entry.name.endsWith('.test.bloom')) {
-      found.push(full);
-    }
-  }
-  return found;
-}
-
-/**
- * A file of `app/` as the segments of the addresses it routes, or none for a layout: each a `{ kind, text }` of
- * `static` (the text itself), `param` (any one segment), `optional` (any one segment, or none) or `handle` (`@…`).
- */
-export function routePattern(appRelative) {
-  const parts = appRelative.replace(/(?:\.web|\.native)?\.bloom$/, '').split('/');
-  const last = parts[parts.length - 1];
-  if (last.startsWith('_') || last.startsWith('+')) return null;
-  const segments = [];
-  for (const part of parts) {
-    if (/^\(.*\)$/.test(part) || part === 'index') continue;
-    if (/^\[\[.+\]\]$/.test(part)) segments.push({ kind: 'optional' });
-    else if (/^\[.+\]$/.test(part)) segments.push({ kind: 'param' });
-    else if (/^@\[.+\]$/.test(part)) segments.push({ kind: 'handle' });
-    else segments.push({ kind: 'static', text: part });
-  }
-  return segments;
-}
-
-/** Every string literal of `source` that starts with `/`, with the text before it on its line. */
-function addressLiterals(source) {
-  const found = [];
-  const lines = source.split('\n');
-  lines.forEach((line, index) => {
-    for (const match of line.matchAll(/"(\/(?:[^"\\]|\\\((?:[^()]|\([^()]*\))*\)|\\.)*)"/g)) {
-      found.push({ line: index + 1, before: line.slice(0, match.index), text: match[1] });
-    }
-  });
-  return found;
-}
-
-const INTERPOLATION = /\\\((?:[^()]|\([^()]*\))*\)/g;
-
-/** One segment of a link against one of a route: an interpolation stands for whatever the segment is. */
 function segmentMatches(segment, route) {
-  if (route.kind === 'param' || route.kind === 'optional') return segment.length > 0;
-  const wild = segment.split(INTERPOLATION);
-  if (wild.length === 1) {
-    return route.kind === 'handle'
-      ? segment.startsWith('@') && segment.length > 1
-      : segment === route.text;
+  if (/^\[.+\]$/.test(segment)) return segment === route.value;
+  if (route.kind === 'param' || route.kind === 'optional') return true;
+  if (route.kind === 'handle') return /^(?:@|%40).+/.test(segment) || segment.startsWith(DYNAMIC);
+  if (!segment.includes(DYNAMIC)) return segment === route.value;
+  const pattern = segment.split(DYNAMIC).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`^${pattern.join('.*')}$`).test(route.value);
+}
+
+function match(link, route, at = 0, depth = 0) {
+  const part = route[depth];
+  if (!part) return at === link.length;
+  const segment = link[at];
+  if (part.kind === 'group') {
+    if (segment === part.value) return match(link, route, at + 1, depth + 1);
+    return match(link, route, at, depth + 1);
   }
-  const pattern = new RegExp(
-    `^${wild.map((piece) => piece.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`,
+  if (part.kind === 'optional' && match(link, route, at, depth + 1)) return true;
+  if (!segment || /^\(.+\)$/.test(segment)) return false;
+  if (part.kind === 'rest') return !segment.startsWith('[') || segment === part.value;
+  if (!segmentMatches(segment, part)) return false;
+  return (
+    match(link, route, at + 1, depth + 1) ||
+    (segment === DYNAMIC && match(link, route, at, depth + 1))
   );
-  return route.kind === 'handle'
-    ? pattern.test('@x') || segment.startsWith('@')
-    : pattern.test(route.text);
 }
 
-/** Whether the link's segments reach the route's; a segment that is one whole interpolation may also stand for several. */
-function matchSegments(link, li, route, ri) {
-  if (li === link.length) return route.slice(ri).every((segment) => segment.kind === 'optional');
-  if (ri === route.length) return false;
-  const here = route[ri];
-  if (here.kind === 'optional' && matchSegments(link, li, route, ri + 1)) return true;
-  if (!segmentMatches(link[li], here)) return false;
-  if (matchSegments(link, li + 1, route, ri + 1)) return true;
-  const whole = link[li].replace(INTERPOLATION, '') === '';
-  return whole && matchSegments(link, li, route, ri + 1);
-}
-
-/** Whether an address literal reaches one of the routes (a query or fragment dropped). */
 export function resolves(text, routes) {
-  const bare = text.replace(/[?#].*$/, '');
-  const link = bare.split('/').filter((segment) => segment.length > 0);
-  return routes.some((route) => matchSegments(link, 0, route, 0));
+  const path = text.split(/[?#]/, 1)[0];
+  const link = path.split('/').filter(Boolean);
+  return routes.some((route) => match(link, route));
 }
 
-const appDir = join(repositoryRoot, FRONTEND, 'app');
-const routes = [];
-for (const file of await walk(appDir)) {
-  const pattern = routePattern(relative(appDir, file).split('\\').join('/'));
-  if (pattern) routes.push(pattern);
+const methods = new Set(['push', 'replace', 'navigate', 'dismissTo', 'prefetch']);
+const callbacks = new Set([
+  'onPlace',
+  'onLink',
+  'requestSettings',
+  'redirectSystemPath',
+  'navigate',
+]);
+const linkFields = new Set(['href', 'pathname', 'seeMorePath']);
+
+function unwrap(node) {
+  while (
+    node &&
+    (ts.isAsExpression(node) ||
+      ts.isTypeAssertionExpression(node) ||
+      ts.isNonNullExpression(node) ||
+      ts.isSatisfiesExpression(node) ||
+      ts.isParenthesizedExpression(node))
+  ) {
+    node = node.expression;
+  }
+  return node;
 }
 
+function isRouterHook(node) {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isIdentifier(node.expression) &&
+    /^(useRouter|useNavigation|usePanelRouter|useOptionalPanelRouter)$/.test(node.expression.text)
+  );
+}
+
+function returnsAddress(fn, source) {
+  if (fn.type && /\bHref\b/.test(fn.type.getText(source))) return true;
+  const name = fn.name?.text ?? fn.parent?.name?.text ?? '';
+  // A generic `path(id)` is a common service endpoint builder. Require a
+  // navigation-facing name or an Expo Href annotation for standalone returns.
+  return /(?:href|address|route|.+path|destination|target|link)$/i.test(name);
+}
+
+/** Settings opens a modal directly. Only requestSettings accepts these page
+ * IDs. A router.push or Link still has to resolve to an Expo file. */
+async function settingsRoutes(file) {
+  if (!file) return [];
+  const source = ts.createSourceFile(file, await readFile(file, 'utf8'), ts.ScriptTarget.Latest);
+  const routes = [];
+  for (const statement of source.statements) {
+    if (!ts.isVariableStatement(statement)) continue;
+    for (const decl of statement.declarationList.declarations) {
+      if (decl.name.text !== 'SETTINGS_PAGE_IDS') continue;
+      const pages = unwrap(decl.initializer);
+      if (!pages || !ts.isArrayLiteralExpression(pages)) continue;
+      for (const page of pages.elements) {
+        if (!ts.isStringLiteralLike(page)) continue;
+        routes.push(routePattern(`settings/${page.text}.tsx`));
+        if (page.text === 'account') routes.push(routePattern('settings/index.tsx'));
+        if (page.text === 'edit-profile') routes.push(routePattern('edit-profile.tsx'));
+      }
+    }
+  }
+  return routes;
+}
+
+function addressLiterals(file, text) {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const bindings = new Map();
+  const routers = new Set(['router', 'navigation', 'panelRouter']);
+  const actions = new Set(callbacks);
+  const found = new Map();
+
+  function collect(node) {
+    if (ts.isVariableDeclaration(node) && node.initializer) {
+      const value = unwrap(node.initializer);
+      if (ts.isIdentifier(node.name) && node.parent.flags & ts.NodeFlags.Const) {
+        const name = node.name.text;
+        // Ambiguous local names cannot safely be resolved across scopes.
+        bindings.set(name, bindings.has(name) ? null : value);
+      }
+      if (isRouterHook(value)) {
+        if (ts.isIdentifier(node.name)) routers.add(node.name.text);
+        else if (ts.isObjectBindingPattern(node.name)) {
+          for (const entry of node.name.elements) {
+            if (methods.has(entry.propertyName?.text ?? entry.name.text))
+              actions.add(entry.name.text);
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, collect);
+  }
+  collect(source);
+
+  function check(input, depth = 0, settings = false) {
+    const node = unwrap(input);
+    if (!node || depth > 12) return;
+    if (ts.isIdentifier(node)) return check(bindings.get(node.text), depth + 1, settings);
+    if (ts.isConditionalExpression(node)) {
+      check(node.whenTrue, depth + 1, settings);
+      check(node.whenFalse, depth + 1, settings);
+      return;
+    }
+    if (ts.isBinaryExpression(node)) {
+      const operator = node.operatorToken.kind;
+      if (
+        operator === ts.SyntaxKind.BarBarToken ||
+        operator === ts.SyntaxKind.QuestionQuestionToken
+      )
+        check(node.left, depth + 1, settings);
+      if (
+        [
+          ts.SyntaxKind.BarBarToken,
+          ts.SyntaxKind.QuestionQuestionToken,
+          ts.SyntaxKind.AmpersandAmpersandToken,
+        ].includes(operator)
+      )
+        check(node.right, depth + 1, settings);
+      if (operator !== ts.SyntaxKind.PlusToken) return;
+    }
+    const value = pathText(node);
+    if (!value.startsWith('/') || value.startsWith('//')) return;
+    const offset = node.getStart(source);
+    found.set(`${offset}:${settings}`, {
+      text: value,
+      settings,
+      line: source.getLineAndCharacterOfPosition(offset).line + 1,
+    });
+  }
+
+  function pathText(input) {
+    const node = unwrap(input);
+    if (ts.isStringLiteralLike(node)) return node.text;
+    if (ts.isTemplateExpression(node)) {
+      let path = node.head.text;
+      for (const span of node.templateSpans) path += pathText(span.expression) + span.literal.text;
+      return path;
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken)
+      return pathText(node.left) + pathText(node.right);
+    return DYNAMIC;
+  }
+
+  function visit(node, fn) {
+    const enclosing = ts.isFunctionLike(node) ? node : fn;
+    if (ts.isCallExpression(node)) {
+      const callee = unwrap(node.expression);
+      if (ts.isPropertyAccessExpression(callee) && methods.has(callee.name.text)) {
+        const target = unwrap(callee.expression);
+        if (routers.has(target.text) || routers.has(target.name?.text) || isRouterHook(target))
+          check(node.arguments[0]);
+      } else if (ts.isIdentifier(callee) && actions.has(callee.text))
+        check(node.arguments[0], 0, callee.text === 'requestSettings');
+    } else if (ts.isJsxAttribute(node) && linkFields.has(node.name.text)) {
+      const initial = node.initializer;
+      check(initial && ts.isJsxExpression(initial) ? initial.expression : initial);
+    } else if (ts.isPropertyAssignment(node) && linkFields.has(node.name.text)) {
+      check(node.initializer);
+    } else if (ts.isShorthandPropertyAssignment(node) && linkFields.has(node.name.text)) {
+      check(node.name);
+    } else if (ts.isReturnStatement(node) && fn && returnsAddress(fn, source)) {
+      check(node.expression);
+    } else if (ts.isArrowFunction(node) && !ts.isBlock(node.body) && returnsAddress(node, source)) {
+      check(node.body);
+    }
+    ts.forEachChild(node, (child) => visit(child, enclosing));
+  }
+  visit(source);
+  return found.values();
+}
+
+const frontend = join(repositoryRoot, FRONTEND);
+const appDir = join(frontend, 'app');
+const files = await frontendFiles(frontend);
+const settings = await settingsRoutes(
+  files.find((file) => file === join(frontend, 'components/settings/settingsRoutes.ts')),
+);
+const routes = files
+  .filter((file) => file.startsWith(join(appDir, '/')))
+  .map((file) => routePattern(relative(appDir, file)))
+  .filter(Boolean);
 const problems = [];
 let links = 0;
-for (const file of await walk(join(repositoryRoot, FRONTEND))) {
-  const path = relative(repositoryRoot, file).split('\\').join('/');
-  const source = stripComments(await readFile(file, 'utf8'));
-  for (const literal of addressLiterals(source)) {
-    if (!LINK_CONTEXT.test(literal.before)) continue;
+for (const file of files) {
+  const path = relative(repositoryRoot, file).replaceAll('\\', '/');
+  for (const literal of addressLiterals(file, await readFile(file, 'utf8'))) {
     links += 1;
-    if (!resolves(literal.text, routes)) {
-      problems.push(
-        `${path}:${literal.line}: "${literal.text}" leads to no file route of ${FRONTEND}/app`,
-      );
+    if (!resolves(literal.text, literal.settings ? settings : routes)) {
+      const display = literal.text.replaceAll(DYNAMIC, ':dynamic');
+      const missing = literal.settings ? 'Settings page' : `file route of ${FRONTEND}/app`;
+      problems.push(`${path}:${literal.line}: "${display}" leads to no ${missing}`);
     }
   }
 }
-
 if (routes.length < MINIMUM_ROUTES) {
   problems.push(
     `[vacuity] only ${routes.length} file routes (expected at least ${MINIMUM_ROUTES})`,

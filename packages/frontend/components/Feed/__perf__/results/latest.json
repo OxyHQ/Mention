@@ -1,0 +1,135 @@
+{
+  "meta": {
+    "runtime": "node v24.21.0, jest-expo (ios), React dev build",
+    "runs": 7,
+    "batch": 8,
+    "note": "ms are relative Jest timings on the recording machine, not device frame times"
+  },
+  "kinds": {
+    "text": {
+      "mountMsPerRow": 1.75,
+      "recycleMsPerRow": 1,
+      "hostNodesPerRow": 37.125,
+      "componentsPerRow": 133,
+      "hooksPerRow": 182,
+      "contextReadsPerRow": 25,
+      "rendersPerMount": 1,
+      "requestsPerRow": 0,
+      "queryObserversPerRow": 0
+    },
+    "textAvatar": {
+      "mountMsPerRow": 1.25,
+      "recycleMsPerRow": 0.75,
+      "hostNodesPerRow": 33.125,
+      "componentsPerRow": 124,
+      "hooksPerRow": 182,
+      "contextReadsPerRow": 25,
+      "rendersPerMount": 1,
+      "requestsPerRow": 0,
+      "queryObserversPerRow": 0
+    },
+    "image": {
+      "mountMsPerRow": 1.375,
+      "recycleMsPerRow": 0.875,
+      "hostNodesPerRow": 40.125,
+      "componentsPerRow": 147,
+      "hooksPerRow": 232,
+      "contextReadsPerRow": 27,
+      "rendersPerMount": 1,
+      "requestsPerRow": 0,
+      "queryObserversPerRow": 0
+    },
+    "multiImage": {
+      "mountMsPerRow": 1.75,
+      "recycleMsPerRow": 1.25,
+      "hostNodesPerRow": 56.125,
+      "componentsPerRow": 198,
+      "hooksPerRow": 277,
+      "contextReadsPerRow": 33,
+      "rendersPerMount": 1,
+      "requestsPerRow": 0,
+      "queryObserversPerRow": 0
+    },
+    "video": {
+      "mountMsPerRow": 2,
+      "recycleMsPerRow": 1.5,
+      "hostNodesPerRow": 45.125,
+      "componentsPerRow": 168,
+      "hooksPerRow": 325,
+      "contextReadsPerRow": 30,
+      "rendersPerMount": 1,
+      "requestsPerRow": 0,
+      "queryObserversPerRow": 0
+    },
+    "linkPreview": {
+      "mountMsPerRow": 1.5,
+      "recycleMsPerRow": 1,
+      "hostNodesPerRow": 43.125,
+      "componentsPerRow": 161,
+      "hooksPerRow": 248,
+      "contextReadsPerRow": 50,
+      "rendersPerMount": 1,
+      "requestsPerRow": 0,
+      "queryObserversPerRow": 0
+    },
+    "quote": {
+      "mountMsPerRow": 2,
+      "recycleMsPerRow": 1.125,
+      "hostNodesPerRow": 57.125,
+      "componentsPerRow": 208,
+      "hooksPerRow": 326,
+      "contextReadsPerRow": 40,
+      "rendersPerMount": 1,
+      "requestsPerRow": 0,
+      "queryObserversPerRow": 0
+    },
+    "repost": {
+      "mountMsPerRow": 1.25,
+      "recycleMsPerRow": 0.75,
+      "hostNodesPerRow": 36.125,
+      "componentsPerRow": 133,
+      "hooksPerRow": 182,
+      "contextReadsPerRow": 25,
+      "rendersPerMount": 1,
+      "requestsPerRow": 0,
+      "queryObserversPerRow": 0
+    },
+    "poll": {
+      "mountMsPerRow": 1.25,
+      "recycleMsPerRow": 0.75,
+      "hostNodesPerRow": 44.125,
+      "componentsPerRow": 149,
+      "hooksPerRow": 213,
+      "contextReadsPerRow": 25,
+      "rendersPerMount": 1,
+      "requestsPerRow": 0,
+      "queryObserversPerRow": 0
+    },
+    "communityNote": {
+      "mountMsPerRow": 1.25,
+      "recycleMsPerRow": 0.75,
+      "hostNodesPerRow": 45.125,
+      "componentsPerRow": 157,
+      "hooksPerRow": 227,
+      "contextReadsPerRow": 27,
+      "rendersPerMount": 1,
+      "requestsPerRow": 0,
+      "queryObserversPerRow": 0
+    }
+  },
+  "isolation": {
+    "rowsMounted": 10,
+    "rendersOnUnrelatedStoreWrite": 0,
+    "targetRendersOnLike": 1,
+    "otherRowRendersOnLike": 0,
+    "otherRowRendersOnViewCount": 0
+  },
+  "fling": {
+    "postsVisited": 200,
+    "window": 12,
+    "msTotal": 317,
+    "requests": 0,
+    "translationRequests": 0,
+    "maxQueryObservers": 0
+  }
+}
