@@ -2,10 +2,10 @@
   "$comment": "Machine-recorded by `bun run --cwd packages/frontend coverage:record`. Counts, never percentages: `total` and each pin are [covered, total] per metric, and `sizes` are every reported file's [statements, branches, functions, lines] totals, from which the check works out how much code was ADDED since. Added code may be uncovered at the recorded rate; nothing covered may become uncovered. Do not hand-edit: a looser number here is a looser gate, and the base-revision check refuses one that is not listed in allowedBaselineRelaxations.",
   "schemaVersion": 2,
   "total": {
-    "statements": [21314, 33920],
-    "branches": [16478, 27690],
-    "functions": [5184, 9066],
-    "lines": [19091, 29888]
+    "statements": [21416, 33987],
+    "branches": [16591, 27746],
+    "functions": [5208, 9080],
+    "lines": [19183, 29951]
   },
   "pins": {
     "components/Feed/PostInteractionsBinder.tsx": {
@@ -963,10 +963,10 @@
       "lines": [0, 0]
     },
     "lib/hlsPlayback.web.ts": {
-      "statements": [86, 87],
-      "branches": [43, 44],
-      "functions": [20, 20],
-      "lines": [74, 74]
+      "statements": [89, 89],
+      "branches": [43, 43],
+      "functions": [21, 21],
+      "lines": [76, 76]
     },
     "lib/i18n.ts": {
       "statements": [50, 65],
@@ -1604,6 +1604,12 @@
       "functions": [1, 1],
       "lines": [1, 1]
     },
+    "stores/homeFeedTabs.ts": {
+      "statements": [34, 34],
+      "branches": [24, 24],
+      "functions": [8, 8],
+      "lines": [29, 29]
+    },
     "stores/identityUpdates.ts": {
       "statements": [141, 142],
       "branches": [95, 96],
@@ -1863,10 +1869,10 @@
       "lines": [151, 153]
     },
     "utils/feedUtils.ts": {
-      "statements": [144, 155],
-      "branches": [149, 174],
+      "statements": [150, 155],
+      "branches": [161, 174],
       "functions": [17, 17],
-      "lines": [115, 120]
+      "lines": [120, 120]
     },
     "utils/focusAdjacentPost.ts": {
       "statements": [26, 26],
@@ -2241,7 +2247,7 @@
     "app/(app)/(tabs)/activity.tsx": [295, 213, 66, 254],
     "app/(app)/(tabs)/camera.tsx": [0, 0, 0, 0],
     "app/(app)/(tabs)/clips.tsx": [418, 361, 109, 361],
-    "app/(app)/(tabs)/index.tsx": [74, 72, 25, 64],
+    "app/(app)/(tabs)/index.tsx": [72, 72, 23, 63],
     "app/(app)/(tabs)/write.tsx": [1, 0, 1, 1],
     "app/(app)/(tabs)/you.tsx": [7, 8, 1, 7],
     "app/(app)/(tabs)/you.web.tsx": [7, 8, 1, 7],
@@ -2274,7 +2280,7 @@
     "app/(app)/[username]/watch.tsx": [2, 0, 1, 2],
     "app/(app)/[username]/who-may-know.tsx": [0, 0, 0, 0],
     "app/(app)/[username]/writers.tsx": [2, 0, 1, 2],
-    "app/(app)/_layout.tsx": [89, 145, 29, 79],
+    "app/(app)/_layout.tsx": [90, 145, 29, 80],
     "app/(app)/activity/pokes.tsx": [73, 62, 25, 70],
     "app/(app)/activity/private-mentions.tsx": [20, 17, 6, 19],
     "app/(app)/chat/[id].tsx": [2, 0, 1, 2],
@@ -2338,7 +2344,7 @@
     "app/(app)/plus.tsx": [57, 88, 13, 51],
     "app/(app)/saved.tsx": [117, 62, 39, 108],
     "app/(app)/search/[query].tsx": [6, 2, 2, 6],
-    "app/(app)/search/index.tsx": [403, 309, 94, 351],
+    "app/(app)/search/index.tsx": [400, 309, 93, 349],
     "app/(app)/settings/about.tsx": [0, 0, 0, 0],
     "app/(app)/settings/accessibility.tsx": [0, 0, 0, 0],
     "app/(app)/settings/appearance.tsx": [0, 0, 0, 0],
@@ -2482,7 +2488,7 @@
     "components/EntityFollowButton.tsx": [5, 5, 2, 5],
     "components/Error.tsx": [10, 13, 3, 10],
     "components/Fediverse/FediverseInfoDialog.tsx": [45, 19, 14, 42],
-    "components/Feed/Feed.native.tsx": [172, 110, 31, 153],
+    "components/Feed/Feed.native.tsx": [176, 109, 31, 158],
     "components/Feed/Feed.tsx": [0, 0, 0, 0],
     "components/Feed/Feed.web.tsx": [56, 21, 10, 51],
     "components/Feed/FeedEmptyState.tsx": [38, 45, 3, 38],
@@ -2867,7 +2873,7 @@
     "components/settings/settingsRoutes.ts": [30, 18, 5, 24],
     "components/settings/useOxyIdentityRows.tsx": [13, 16, 4, 12],
     "components/sharedRouteScreens.tsx": [33, 0, 24, 24],
-    "components/shell/bottomBarRoutes.ts": [12, 15, 3, 8],
+    "components/shell/bottomBarRoutes.ts": [14, 17, 3, 9],
     "components/shell/panelSurface.ts": [8, 6, 4, 7],
     "components/suggestions/SuggestedUserCard.tsx": [7, 9, 2, 7],
     "components/suggestions/SuggestedUsers.tsx": [47, 35, 9, 41],
@@ -2892,7 +2898,7 @@
     "components/videos/WatchPlaybackBoundary.web.tsx": [13, 2, 5, 11],
     "components/videos/WatchPlaybackVideo.tsx": [43, 16, 17, 38],
     "components/videos/WatchPlayerSurface.tsx": [7, 8, 4, 7],
-    "components/videos/WatchPlayerSurface.web.tsx": [113, 130, 29, 93],
+    "components/videos/WatchPlayerSurface.web.tsx": [138, 158, 34, 117],
     "components/videos/WatchShareMenu.tsx": [18, 6, 7, 18],
     "components/videos/WatchVideoDetails.tsx": [44, 88, 15, 39],
     "components/videos/resumePoint.ts": [13, 19, 2, 9],
@@ -2905,7 +2911,7 @@
     "components/videos/watchMedia.ts": [39, 44, 11, 34],
     "components/videos/watchQueue.ts": [17, 10, 7, 13],
     "components/videos/watchStage.tsx": [20, 13, 7, 16],
-    "components/videos/watchStage.web.ts": [21, 12, 6, 19],
+    "components/videos/watchStage.web.ts": [25, 16, 9, 23],
     "components/videos/watchVideo.ts": [18, 46, 4, 16],
     "components/videos/webVtt.ts": [32, 28, 4, 25],
     "components/watch/CatalogImage.tsx": [6, 10, 2, 4],
@@ -3086,7 +3092,7 @@
     "lib/documentBootstrap.web.ts": [24, 23, 3, 18],
     "lib/hlsPlayback.native.ts": [4, 0, 3, 4],
     "lib/hlsPlayback.ts": [0, 0, 0, 0],
-    "lib/hlsPlayback.web.ts": [87, 44, 20, 74],
+    "lib/hlsPlayback.web.ts": [89, 43, 21, 76],
     "lib/i18n.ts": [65, 35, 20, 60],
     "lib/i18nInstance.ts": [5, 0, 3, 5],
     "lib/jobPagination.ts": [2, 2, 2, 2],
@@ -3202,6 +3208,7 @@
     "stores/feedRuleSignal.ts": [11, 0, 6, 10],
     "stores/feedScrollStore.ts": [13, 2, 7, 13],
     "stores/feedStaleness.ts": [1, 5, 1, 1],
+    "stores/homeFeedTabs.ts": [34, 24, 8, 29],
     "stores/identityUpdates.ts": [142, 96, 23, 109],
     "stores/laneInvalidation.ts": [11, 7, 4, 9],
     "stores/linksStore.ts": [21, 10, 9, 14],
