@@ -6924,8 +6924,6 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'et-si',
-    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
-    titleLogos: titleLogo('et-si.png', 'Et si...', 'Et si...', 'adapted'),
     kind: 'short',
     title: 'Et si...',
     synopsis: [
@@ -8129,8 +8127,6 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'after-school',
-    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
-    titleLogos: titleLogo('after-school.png', 'After School', 'After School', 'adapted'),
     kind: 'short',
     title: 'After School',
     synopsis: [
