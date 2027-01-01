@@ -33,8 +33,11 @@ export interface RemoteSitemapSeeds {
 
 /** A handle that names an account on another server: `user@host`. */
 const REMOTE_HANDLE = /^[^@\s/]+@[^@\s/]+\.[^@\s/]+$/;
-/** A post id: the UUID every post has had since the cutover, or a legacy 24-digit hex id. */
-const POST_ID = /^(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{24})$/i;
+/**
+ * What a post id may be spelled with. Its shape is not asked: whether a post has this id
+ * is the database's answer, and a token that names none simply matches nothing.
+ */
+const POST_ID = /^[A-Za-z0-9_-]{8,64}$/;
 
 function decoded(segment: string): string {
   try {
@@ -66,12 +69,12 @@ function seedOfLine(line: string): { handle: string } | { postId: string } | und
   }
   // `/p/<id>`: only a post's own page.
   if (first === 'p' && segments.length === 2) {
-    return POST_ID.test(segments[1]) ? { postId: segments[1].toLowerCase() } : undefined;
+    return POST_ID.test(segments[1]) ? { postId: segments[1] } : undefined;
   }
   // A bare handle or id.
   if (segments.length === 1 && !/^https?:\/\//i.test(token)) {
-    const bare = decoded(first).replace(/^@/, '').toLowerCase();
-    if (REMOTE_HANDLE.test(bare)) return { handle: bare };
+    const bare = decoded(first).replace(/^@/, '');
+    if (REMOTE_HANDLE.test(bare.toLowerCase())) return { handle: bare.toLowerCase() };
     if (POST_ID.test(bare)) return { postId: bare };
   }
   return undefined;

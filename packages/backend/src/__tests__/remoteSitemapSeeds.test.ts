@@ -15,7 +15,7 @@ describe('parseRemoteSitemapSeeds', () => {
         'https://mention.org/@nymag.com@bsky.social/',
         'https://mention.earth/%40alice%40mastodon.example',
         `https://mention.earth/p/${POST_ID}`,
-        `https://mention.earth/p/${POST_ID.toUpperCase()}/`,
+        `https://mention.earth/p/${POST_ID}/`,
         `/p/${LEGACY_ID}`,
       ].join('\n'),
     );
@@ -49,7 +49,7 @@ describe('parseRemoteSitemapSeeds', () => {
         'https://mention.earth/@nate',
         'nate',
         '@nate',
-        'https://mention.earth/p/not-an-id',
+        'https://mention.earth/p/ab',
         'https://mention.earth/watch/abc',
         'a@b',
       ].join('\n'),
