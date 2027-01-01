@@ -322,31 +322,33 @@ const Feed = (props: FeedProps) => {
     return auxiliaryRows.length > 0 ? [...auxiliaryRows, ...feedRows] : feedRows;
   }, [feedRows, listContentHeaderComponent, leading, listStickyHeaderComponent]);
 
-  // Bloom intentionally delegates native restoration to the navigator, but a
-  // route/tab swap can genuinely unmount a feed. Restore the last feed-scoped
-  // offset once its retained rows are available; the imperative map avoids a
-  // Zustand publication on every scroll frame.
+  // Home's sticky tabs can be present before there are any posts to scroll.
+  // Readiness stays stable as more posts arrive. Pagination should keep the
+  // pending frame and leave a previously restored Activity in place.
+  const feedReady = isVisible && scrollEnabled !== false && feedRows.length > 0;
   const restoredFeedKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (scrollEnabled === false || !isVisible) {
+    if (!feedReady) {
       restoredFeedKeyRef.current = null;
       return;
     }
-    if (listRows.length === 0) return;
     const key = feedState.feedScrollKey;
     if (restoredFeedKeyRef.current === key) return;
-    restoredFeedKeyRef.current = key;
-
     const offset = getFeedScrollOffset(key);
-    if (offset <= 0) return;
+    if (offset <= 0) {
+      restoredFeedKeyRef.current = key;
+      return;
+    }
+    // A switch may cancel this frame and bring either feed back first.
+    restoredFeedKeyRef.current = null;
     const frame = requestAnimationFrame(() => {
-      flatListRef.current?.scrollToOffset({
-        offset,
-        animated: false,
-      });
+      const list = flatListRef.current;
+      if (!list) return;
+      list.scrollToOffset({ offset, animated: false });
+      restoredFeedKeyRef.current = key;
     });
     return () => cancelAnimationFrame(frame);
-  }, [feedState.feedScrollKey, isVisible, listRows.length, scrollEnabled]);
+  }, [feedState.feedScrollKey, feedReady]);
 
   // The viewer's own new post goes in at the head of this list, but FlashList
   // keeps the old first row still, so the post sat above it, cut off under the
@@ -358,7 +360,7 @@ const Feed = (props: FeedProps) => {
   }, [feedState.feedScrollKey]);
   useRevealOwnNewPost({
     feedKey: feedState.feedScrollKey,
-    enabled: scrollEnabled !== false && isVisible && listRows.length > 0 && receivesOwnNewPost,
+    enabled: feedReady && receivesOwnNewPost,
     scrollToTop: revealOwnNewPost,
   });
 
