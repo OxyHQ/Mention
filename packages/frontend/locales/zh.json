@@ -3772,13 +3772,26 @@
       "videoCount_one": "{{count}} 个视频",
       "videoCount_other": "{{count}} 个视频"
     },
+    "save": {
+      "title": "将视频保存到…",
+      "added": "已保存到 {{name}}",
+      "removed": "已从 {{name}} 移除",
+      "failed": "无法保存视频。请重试。",
+      "loadFailed": "无法加载你的播放列表",
+      "newPlaylist": "新建播放列表",
+      "create": "创建",
+      "createFailed": "无法创建播放列表。请重试。",
+      "createdNotSaved": "已创建“{{name}}”，但未保存视频。请选择该播放列表重试。"
+    },
     "playlist": {
       "title": "播放列表",
       "playAll": "全部播放",
       "shuffle": "随机播放",
       "empty": "此播放列表中还没有视频",
       "unavailable": "此播放列表不可用",
-      "unavailableDetail": "它可能是私享的，或已被删除。"
+      "unavailableDetail": "它可能是私享的，或已被删除。",
+      "titleField": "标题",
+      "visibility": "可见性"
     },
     "copyLinkAt": "复制 {{time}} 处的链接"
   },

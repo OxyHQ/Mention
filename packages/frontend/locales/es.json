@@ -3805,13 +3805,26 @@
       "videoCount_many": "{{count}} vídeos",
       "videoCount_other": "{{count}} vídeos"
     },
+    "save": {
+      "title": "Guardar vídeo en…",
+      "added": "Guardado en {{name}}",
+      "removed": "Quitado de {{name}}",
+      "failed": "No se pudo guardar el vídeo. Inténtalo de nuevo.",
+      "loadFailed": "No se pudieron cargar tus listas",
+      "newPlaylist": "Nueva lista",
+      "create": "Crear",
+      "createFailed": "No se pudo crear la lista. Inténtalo de nuevo.",
+      "createdNotSaved": "Se creó {{name}}, pero no se guardó el vídeo. Selecciona la lista para volver a intentarlo."
+    },
     "playlist": {
       "title": "Lista",
       "playAll": "Reproducir todo",
       "shuffle": "Aleatorio",
       "empty": "Aún no hay vídeos en esta lista",
       "unavailable": "Esta lista no está disponible",
-      "unavailableDetail": "Puede ser privada o se eliminó."
+      "unavailableDetail": "Puede ser privada o se eliminó.",
+      "titleField": "Título",
+      "visibility": "Visibilidad"
     },
     "copyLinkAt": "Copiar enlace en {{time}}"
   },

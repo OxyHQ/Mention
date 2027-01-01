@@ -3772,13 +3772,26 @@
       "videoCount_one": "{{count}} video",
       "videoCount_other": "{{count}} videos"
     },
+    "save": {
+      "title": "Save video to…",
+      "added": "Saved to {{name}}",
+      "removed": "Removed from {{name}}",
+      "failed": "Couldn’t save the video. Try again.",
+      "loadFailed": "Couldn’t load your playlists",
+      "newPlaylist": "New playlist",
+      "create": "Create",
+      "createFailed": "Couldn’t create the playlist. Try again.",
+      "createdNotSaved": "Created {{name}}, but the video wasn’t saved. Select the playlist to try again."
+    },
     "playlist": {
       "title": "Playlist",
       "playAll": "Play all",
       "shuffle": "Shuffle",
       "empty": "No videos in this playlist yet",
       "unavailable": "This playlist isn’t available",
-      "unavailableDetail": "It may be private, or it was deleted."
+      "unavailableDetail": "It may be private, or it was deleted.",
+      "titleField": "Title",
+      "visibility": "Visibility"
     },
     "copyLinkAt": "Copy link at {{time}}"
   },

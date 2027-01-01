@@ -167,6 +167,8 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'playlist-covers', postIds] as const,
   playlist: (viewerId: ViewerId, id: string) =>
     [...viewerQueryKeys.all(viewerId), 'playlist', id] as const,
+  playlistsContaining: (viewerId: ViewerId, postId: string) =>
+    [...viewerQueryKeys.all(viewerId), 'playlists-containing', postId] as const,
   playlistOrder: (viewerId: ViewerId, id: string) =>
     [...viewerQueryKeys.all(viewerId), 'playlist-order', id] as const,
   watchFollowing: (viewerId: ViewerId, language: string) =>

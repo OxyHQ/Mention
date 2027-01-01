@@ -3903,13 +3903,26 @@
       "videoCount_many": "{{count}} فيديو",
       "videoCount_other": "{{count}} فيديو"
     },
+    "save": {
+      "title": "حفظ الفيديو في…",
+      "added": "حُفظ في {{name}}",
+      "removed": "أُزيل من {{name}}",
+      "failed": "تعذّر حفظ الفيديو. حاول مرة أخرى.",
+      "loadFailed": "تعذّر تحميل قوائم التشغيل",
+      "newPlaylist": "قائمة تشغيل جديدة",
+      "create": "إنشاء",
+      "createFailed": "تعذّر إنشاء قائمة التشغيل. حاول مرة أخرى.",
+      "createdNotSaved": "أُنشئت قائمة التشغيل {{name}}، لكن لم يُحفظ الفيديو. اخترها مجددًا لإعادة المحاولة."
+    },
     "playlist": {
       "title": "قائمة تشغيل",
       "playAll": "تشغيل الكل",
       "shuffle": "ترتيب عشوائي",
       "empty": "لا توجد فيديوهات في قائمة التشغيل هذه بعد",
       "unavailable": "قائمة التشغيل هذه غير متاحة",
-      "unavailableDetail": "قد تكون خاصة، أو تم حذفها."
+      "unavailableDetail": "قد تكون خاصة، أو تم حذفها.",
+      "titleField": "العنوان",
+      "visibility": "الظهور"
     },
     "copyLinkAt": "نسخ الرابط عند {{time}}"
   },

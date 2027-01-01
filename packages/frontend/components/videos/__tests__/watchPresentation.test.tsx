@@ -31,6 +31,11 @@ const mockCommands = {
   sendInAllo: jest.fn(),
 };
 const mockPush = jest.fn();
+const mockSaveOpen = jest.fn();
+const mockWatchSave = jest.fn((_post: HydratedPost, _commands: unknown) => ({
+  saved: true,
+  open: mockSaveOpen,
+}));
 const mockAsk = jest.fn();
 const mockRepostMenu = jest.fn();
 const mockWrite = jest.fn();
@@ -106,6 +111,9 @@ jest.mock('react-i18next', () => ({
 jest.mock('@/stores/postsStore', () => ({ usePostSelector: () => mockCached }));
 jest.mock('@/services/feedService', () => ({
   feedService: { getMtnFeed: (...args: unknown[]) => mockGetVideos(...args) },
+}));
+jest.mock('@/components/watch/useWatchSave', () => ({
+  useWatchSave: (post: HydratedPost, commands: unknown) => mockWatchSave(post, commands),
 }));
 jest.mock('@/components/Feed/postInteractions', () => ({
   usePostInteractions: () => mockCommands,
@@ -367,7 +375,10 @@ it('connects Watch actions and opens replies only on demand', () => {
   onQuote();
   expect(mockCommands.toggleLike).toHaveBeenCalledWith(video, 'videos');
   expect(mockCommands.toggleRepost).toHaveBeenCalledWith(video, 'videos');
-  expect(mockCommands.toggleSave).toHaveBeenCalledWith(video, 'videos');
+  expect(mockWatchSave).toHaveBeenCalledWith(video, mockCommands);
+  expect(actions.isSaved).toBe(true);
+  expect(mockSaveOpen).toHaveBeenCalledTimes(1);
+  expect(mockCommands.toggleSave).not.toHaveBeenCalled();
   expect(mockCommands.share).toHaveBeenCalledWith(video);
   expect(mockCommands.sendInAllo).toHaveBeenCalledWith(video);
   expect(mockPush).toHaveBeenCalledWith({

@@ -3772,13 +3772,26 @@
       "videoCount_one": "{{count}} video",
       "videoCount_other": "{{count}} video"
     },
+    "save": {
+      "title": "Simpan video ke…",
+      "added": "Disimpan ke {{name}}",
+      "removed": "Dihapus dari {{name}}",
+      "failed": "Tidak dapat menyimpan video. Coba lagi.",
+      "loadFailed": "Tidak dapat memuat playlist Anda",
+      "newPlaylist": "Playlist baru",
+      "create": "Buat",
+      "createFailed": "Tidak dapat membuat playlist. Coba lagi.",
+      "createdNotSaved": "{{name}} dibuat, tetapi video belum tersimpan. Pilih playlist untuk mencoba lagi."
+    },
     "playlist": {
       "title": "Playlist",
       "playAll": "Putar semua",
       "shuffle": "Acak",
       "empty": "Belum ada video di playlist ini",
       "unavailable": "Playlist ini tidak tersedia",
-      "unavailableDetail": "Mungkin bersifat pribadi, atau sudah dihapus."
+      "unavailableDetail": "Mungkin bersifat pribadi, atau sudah dihapus.",
+      "titleField": "Judul",
+      "visibility": "Visibilitas"
     },
     "copyLinkAt": "Salin tautan di {{time}}"
   },

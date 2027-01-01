@@ -3772,13 +3772,26 @@
       "videoCount_one": "{{count}} Video",
       "videoCount_other": "{{count}} Videos"
     },
+    "save": {
+      "title": "Video speichern unter…",
+      "added": "In {{name}} gespeichert",
+      "removed": "Aus {{name}} entfernt",
+      "failed": "Das Video konnte nicht gespeichert werden. Versuche es erneut.",
+      "loadFailed": "Deine Playlists konnten nicht geladen werden",
+      "newPlaylist": "Neue Playlist",
+      "create": "Erstellen",
+      "createFailed": "Die Playlist konnte nicht erstellt werden. Versuche es erneut.",
+      "createdNotSaved": "{{name}} wurde erstellt, aber das Video konnte nicht gespeichert werden. Wähle die Playlist erneut aus."
+    },
     "playlist": {
       "title": "Playlist",
       "playAll": "Alle abspielen",
       "shuffle": "Zufällig",
       "empty": "Noch keine Videos in dieser Playlist",
       "unavailable": "Diese Playlist ist nicht verfügbar",
-      "unavailableDetail": "Sie ist vielleicht privat oder wurde gelöscht."
+      "unavailableDetail": "Sie ist vielleicht privat oder wurde gelöscht.",
+      "titleField": "Titel",
+      "visibility": "Sichtbarkeit"
     },
     "copyLinkAt": "Link bei {{time}} kopieren"
   },

@@ -95,6 +95,7 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.profilePlaylists(viewerId, 'author', false),
       viewerQueryKeys.playlistCovers(viewerId, ['movie']),
       viewerQueryKeys.playlist(viewerId, 'mix'),
+      viewerQueryKeys.playlistsContaining(viewerId, 'movie'),
       viewerQueryKeys.playlistOrder(viewerId, 'mix'),
       viewerQueryKeys.watchFollowing(viewerId, 'en'),
       viewerQueryKeys.watchVideos(viewerId, 'en', 'cinema'),

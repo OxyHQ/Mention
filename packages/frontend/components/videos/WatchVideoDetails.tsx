@@ -23,6 +23,7 @@ import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { Link, useRouter } from '@/lib/navigation/router';
 import { usePostSelector } from '@/stores/postsStore';
+import { useWatchSave } from '@/components/watch/useWatchSave';
 import {
   videoPublicationDate,
   watchVideoText,
@@ -60,6 +61,7 @@ export function WatchVideoDetails({
   const router = useRouter();
   const interactions = usePostInteractions();
   const current = usePostSelector(post.id) ?? post;
+  const save = useWatchSave(current, interactions);
   const { engagement, viewerState } = current;
   const [showReplies, setShowReplies] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -150,11 +152,10 @@ export function WatchVideoDetails({
             likes: engagement.likes,
             replies: engagement.replies,
             boosts: engagement.reposts,
-            saves: engagement.saves,
           }}
           isLiked={viewerState.isLiked}
           isBoosted={viewerState.isReposted}
-          isSaved={viewerState.isSaved}
+          isSaved={save.saved}
           onLike={() => {
             if (!interactions.requireSession()) return false;
             void interactions.toggleLike(current, 'videos');
@@ -176,7 +177,7 @@ export function WatchVideoDetails({
                 router.push({ pathname: '/compose', params: { quotePostId: post.id } }),
             });
           }}
-          onSave={() => void interactions.toggleSave(current, 'videos')}
+          onSave={save.open}
           onShare={() => interactions.share(current)}
           shareAction={
             clock && (

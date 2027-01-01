@@ -3772,13 +3772,26 @@
       "videoCount_one": "{{count}} video",
       "videoCount_other": "{{count}} video"
     },
+    "save": {
+      "title": "Videoyu şuraya kaydet…",
+      "added": "{{name}} listesine kaydedildi",
+      "removed": "{{name}} listesinden kaldırıldı",
+      "failed": "Video kaydedilemedi. Tekrar deneyin.",
+      "loadFailed": "Oynatma listeleriniz yüklenemedi",
+      "newPlaylist": "Yeni oynatma listesi",
+      "create": "Oluştur",
+      "createFailed": "Oynatma listesi oluşturulamadı. Tekrar deneyin.",
+      "createdNotSaved": "{{name}} oluşturuldu ancak video kaydedilemedi. Tekrar denemek için oynatma listesini seçin."
+    },
     "playlist": {
       "title": "Oynatma listesi",
       "playAll": "Tümünü oynat",
       "shuffle": "Karıştır",
       "empty": "Bu oynatma listesinde henüz video yok",
       "unavailable": "Bu oynatma listesi kullanılamıyor",
-      "unavailableDetail": "Gizli olabilir ya da silinmiş."
+      "unavailableDetail": "Gizli olabilir ya da silinmiş.",
+      "titleField": "Başlık",
+      "visibility": "Görünürlük"
     },
     "copyLinkAt": "{{time}} anındaki bağlantıyı kopyala"
   },

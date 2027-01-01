@@ -3805,13 +3805,26 @@
       "videoCount_many": "{{count}} vídeos",
       "videoCount_other": "{{count}} vídeos"
     },
+    "save": {
+      "title": "Desa el vídeo a…",
+      "added": "S’ha desat a {{name}}",
+      "removed": "S’ha tret de {{name}}",
+      "failed": "No s’ha pogut desar el vídeo. Torna-ho a provar.",
+      "loadFailed": "No s’han pogut carregar les teves llistes",
+      "newPlaylist": "Llista nova",
+      "create": "Crea",
+      "createFailed": "No s’ha pogut crear la llista. Torna-ho a provar.",
+      "createdNotSaved": "S’ha creat {{name}}, però no s’hi ha desat el vídeo. Torna a seleccionar la llista per provar-ho de nou."
+    },
     "playlist": {
       "title": "Llista",
       "playAll": "Reprodueix-ho tot",
       "shuffle": "Aleatori",
       "empty": "Encara no hi ha vídeos en aquesta llista",
       "unavailable": "Aquesta llista no està disponible",
-      "unavailableDetail": "Pot ser privada o s’ha suprimit."
+      "unavailableDetail": "Pot ser privada o s’ha suprimit.",
+      "titleField": "Títol",
+      "visibility": "Visibilitat"
     },
     "copyLinkAt": "Copia l’enllaç a {{time}}"
   },

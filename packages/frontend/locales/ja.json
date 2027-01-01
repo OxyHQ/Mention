@@ -3772,13 +3772,26 @@
       "videoCount_one": "{{count}} 本の動画",
       "videoCount_other": "{{count}} 本の動画"
     },
+    "save": {
+      "title": "動画の保存先…",
+      "added": "{{name}} に保存しました",
+      "removed": "{{name}} から削除しました",
+      "failed": "動画を保存できませんでした。もう一度お試しください。",
+      "loadFailed": "再生リストを読み込めませんでした",
+      "newPlaylist": "新しい再生リスト",
+      "create": "作成",
+      "createFailed": "再生リストを作成できませんでした。もう一度お試しください。",
+      "createdNotSaved": "{{name}} を作成しましたが、動画は保存されませんでした。再生リストを選択してもう一度お試しください。"
+    },
     "playlist": {
       "title": "再生リスト",
       "playAll": "すべて再生",
       "shuffle": "シャッフル",
       "empty": "この再生リストにはまだ動画がありません",
       "unavailable": "この再生リストは利用できません",
-      "unavailableDetail": "非公開か、削除された可能性があります。"
+      "unavailableDetail": "非公開か、削除された可能性があります。",
+      "titleField": "タイトル",
+      "visibility": "公開設定"
     },
     "copyLinkAt": "{{time}} からのリンクをコピー"
   },
