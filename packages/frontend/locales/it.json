@@ -1005,8 +1005,6 @@
       "gone": "Questo account non esiste o non è più disponibile."
     },
     "videos": {
-    "download": "Scarica",
-    "downloadFailed": "Impossibile scaricare questo video.",
       "empty": {
         "title": "Ancora nessun video"
       }
@@ -2868,6 +2866,8 @@
     "empty": "Non ci sono ancora community."
   },
   "videos": {
+    "download": "Scarica",
+    "downloadFailed": "Impossibile scaricare questo video.",
     "browse": "Esplora i video",
     "browseAll": "Tutti",
     "clips": "Clip",

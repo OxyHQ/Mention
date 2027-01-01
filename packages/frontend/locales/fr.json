@@ -1005,8 +1005,6 @@
       "gone": "Ce compte n'existe pas ou n'est plus disponible."
     },
     "videos": {
-    "download": "Télécharger",
-    "downloadFailed": "Impossible de télécharger cette vidéo.",
       "empty": {
         "title": "Aucune vidéo pour l'instant"
       }
@@ -2868,6 +2866,8 @@
     "empty": "Aucune communauté pour le moment."
   },
   "videos": {
+    "download": "Télécharger",
+    "downloadFailed": "Impossible de télécharger cette vidéo.",
     "browse": "Explorer les vidéos",
     "browseAll": "Tout",
     "clips": "Clips",

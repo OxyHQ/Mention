@@ -987,8 +987,6 @@
       "gone": "Akun ini tidak ada atau sudah tidak tersedia."
     },
     "videos": {
-    "download": "Unduh",
-    "downloadFailed": "Video ini tidak dapat diunduh.",
       "empty": {
         "title": "Belum ada video"
       }
@@ -2844,6 +2842,8 @@
     "empty": "Belum ada komunitas."
   },
   "videos": {
+    "download": "Unduh",
+    "downloadFailed": "Video ini tidak dapat diunduh.",
     "browse": "Jelajahi video",
     "browseAll": "Semua",
     "clips": "Klip",

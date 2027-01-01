@@ -987,8 +987,6 @@
       "gone": "此账号不存在或已不可用。"
     },
     "videos": {
-    "download": "下载",
-    "downloadFailed": "无法下载此视频。",
       "empty": {
         "title": "暂无视频"
       }
@@ -2844,6 +2842,8 @@
     "empty": "暂无社区。"
   },
   "videos": {
+    "download": "下载",
+    "downloadFailed": "无法下载此视频。",
     "browse": "探索视频",
     "browseAll": "全部",
     "clips": "短片",
