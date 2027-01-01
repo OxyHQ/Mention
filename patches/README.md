@@ -5,23 +5,18 @@ queue object, external links and the navigator's processed state. Keep the
 transaction and Back integration alongside those changes. A removed navigator's
 late route-name reconciliation remains a no-op.
 
-The experimental stack currently ignores `contentStyle` and hardcodes a white
-scene. Mention's Bloom AppShell owns the central surface, including its scoped
-profile color. The router patch removes that competing fill and keeps its
-existing `headerShown` correction. Transparency only affects the navigator
-wrapper: the stack's `screenLayout` (`components/navigation/StackScene.tsx`)
-paints every screen with the panel's own fill, so no screen shows the one under
-it through itself.
-The npm package ships the compiled implementation, not its TypeScript source.
-Remove this hunk when upstream supports transparent scene styling. Both hunks
-are still needed in 58.0.30 (it keeps `backgroundColor: 'white'` and renders
-`StackV5.HeaderConfig` unconditionally); the patch was re-made against it. The
-two 57.0.23 hunks for pending deep-link state (`useOnGetState`,
-`findMatchingState` in `fork/useLinking`) are gone: SDK 58 replaced that
-navigation core and neither function exists any more. The cold deep-link
-browser gate (`packages/e2e/tests/deep-link-boot.spec.ts`) still covers the
-behaviour. This does not claim physical-device validation: verify Android rendering
-after installation.
+Expo Router 58.1.2 uses its navigation theme for both the native stack host
+and each scene. The old transparent scene patch affected only the first
+style in the array. The theme overrode it, flashing the default light
+background before the first native screen mounted. `NativeThemeBridge` now
+passes Bloom's `useNavigationTheme()` to Expo Router. Bloom's `stackSceneLayout`
+then paints each mounted scene with the panel's own fill.
+
+The compiled `ExperimentalStackView` still needs the `headerShown` guard to
+avoid mounting a hidden native header. Remove that hunk once upstream honors
+`headerShown: false`. The pending deep-link hunks from 57.0.23 disappeared
+with its navigation core. The cold deep-link browser gate lives in
+`packages/e2e/tests/deep-link-boot.spec.ts`.
 
 The same patch carries the predictive Back ownership backport, the seeded-params
 forwarding and navigator-state retention (`docs/audits/2026-10-31-predictive-back`).
