@@ -8,7 +8,12 @@ import { Text } from '@oxy.so/bloom/typography';
 import { Slider } from '@oxy.so/bloom/slider';
 import { PollMessage } from '@oxy.so/bloom/message-media';
 import { toast } from '@oxy.so/bloom/toast';
-import { formatPercent, formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
+import {
+  formatInteger,
+  formatPercent,
+  formatRelativeTime,
+  useBloomLocale,
+} from '@oxy.so/bloom/locale';
 import { formatDuration } from '@/utils/formatDuration';
 import type { StoryLayerProps, StoryStickerDraft } from './StoryMedia';
 import {
@@ -30,6 +35,7 @@ export function useStoryStickers({
   disabled,
   open,
   onStickerState,
+  onReact,
   onHold,
   compose,
   canPost,
@@ -111,7 +117,17 @@ export function useStoryStickers({
             await compose(draft);
           })
       : undefined;
+  const canRespond = enabled && canPost && !own && Date.parse(item?.expiresAt ?? '') > openedAt;
+  const react =
+    onReact && canRespond
+      ? (emoji: string) =>
+          perform(async () => {
+            if (Date.parse(item?.expiresAt ?? '') > Date.now()) await onReact(emoji);
+          })
+      : undefined;
   return {
+    react,
+    hold,
     own,
     enabled,
     busy,
@@ -120,7 +136,7 @@ export function useStoryStickers({
     send,
     create,
     setSliding,
-    canRespond: enabled && canPost && !own && Date.parse(item?.expiresAt ?? '') > openedAt,
+    canRespond,
     dialog: panel && (
       <Suspense fallback={null}>
         <StickerDialog
@@ -274,6 +290,32 @@ function Poll({ layer, controls }: StickerProps) {
 export function StorySticker({ layer, controls }: StickerProps) {
   const { t } = useTranslation();
   const state = controls.stateFor(layer);
+  const locale = useBloomLocale();
+  if (layer.kind === 'emoji') {
+    const emoji = layer.text;
+    if (!emoji) return null;
+    const face = <Text style={{ fontSize: 48, lineHeight: 60 }}>{emoji}</Text>;
+    return controls.react ? (
+      <Button
+        testID="story-react"
+        size={88}
+        tone="neutral"
+        iconOnly
+        disabled={controls.busy}
+        accessibilityLabel={t('stories.sticker.react', { emoji })}
+        onPress={() => controls.react?.(emoji)}
+      >
+        {face}
+      </Button>
+    ) : (
+      <View
+        className="items-center justify-center rounded-full bg-background"
+        style={{ width: 88, height: 88 }}
+      >
+        {face}
+      </View>
+    );
+  }
   const chain = layer.kind === 'add_yours';
   const shared = layer.kind === 'question' && layer.question?.answer !== undefined;
   return (
@@ -309,8 +351,14 @@ export function StorySticker({ layer, controls }: StickerProps) {
       {chain && (
         <>
           <Text variant="body-semibold">{layer.text}</Text>
-          {layer.subtitle && <Text>{layer.subtitle}</Text>}
-          {controls.create && (
+          {layer.music ? (
+            <Text>
+              {layer.music.title} · {layer.music.artist}
+            </Text>
+          ) : (
+            layer.subtitle && <Text>{layer.subtitle}</Text>
+          )}
+          {controls.create && !controls.own && (
             <Button
               testID="story-add-yours"
               size="sm"
@@ -336,7 +384,9 @@ export function StorySticker({ layer, controls }: StickerProps) {
           disabled={controls.busy}
           onPress={() => controls.show(layer, chain ? 'chain' : 'responses')}
         >
-          {t('stories.sticker.responses')}
+          {state?.responders === undefined
+            ? t('stories.sticker.responses')
+            : `${t('stories.sticker.responses')} · ${formatInteger(state.responders, locale)}`}
         </Button>
       )}
     </Card>

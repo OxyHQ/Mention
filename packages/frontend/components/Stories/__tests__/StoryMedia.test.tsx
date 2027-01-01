@@ -4,7 +4,9 @@ import { toast } from '@oxy.so/bloom/toast';
 import { authenticatedClient } from '@/utils/api';
 import { PostingAccessContext } from '@/hooks/useCanPost';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Path, G } from 'react-native-svg';
+import { OXY_CLOUD_URL } from '@oxy.so/core';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Image } from 'expo-image';
 import type { HydratedStory, StoryLayer, StorySharedPost } from '@mention/shared-types/story';
@@ -12,6 +14,12 @@ import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { PlaybackVideoView } from '@/components/common/PlaybackVideoView';
 import { StoryLayers, StoryMedia } from '../StoryMedia';
 
+let mockReduced = false;
+jest.mock('@oxy.so/bloom/hooks', () => ({
+  ...jest.requireActual('@oxy.so/bloom/hooks'),
+  usePrefersReducedMotion: () => mockReduced,
+}));
+jest.mock('@/components/common/VideoPlayer', () => () => null);
 jest.mock('@oxy.so/bloom/dialog', () => ({ Dialog: 'Dialog' }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
 jest.mock('@/utils/api', () => ({
@@ -107,6 +115,7 @@ const has = (testID: string) => tree.root.findAllByProps({ testID }).length > 0;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockReduced = false;
   mockEvents.clear();
   mockAuth.canUsePrivateApi = true;
   signInAs('reader');
@@ -513,4 +522,180 @@ it('opens the native draft only when the caller supplies an editor', async () =>
     overlayId: 'sticker',
     prompt: chain.text,
   });
+});
+
+it('renders a reshared answer and prompt passively in an unsigned composer preview', () => {
+  render(
+    {
+      ...story,
+      kind: 'text',
+      overlays: [
+        { ...question, question: { answer: 'Public answer' } },
+        { ...chain, id: 'second' },
+      ],
+    },
+    { viewer: undefined, separateLayers: false },
+  );
+  const output = JSON.stringify(tree.toJSON());
+  expect(output).toContain(question.text);
+  expect(output).toContain('Public answer');
+  expect(output).toContain(chain.text);
+  expect(tree.root.findAllByType(Button)).toHaveLength(0);
+  expect(api.get).not.toHaveBeenCalled();
+});
+
+it('preserves the authored text styles and frame-relative geometry after resizing', () => {
+  renderSticker({
+    ...base,
+    x: 0.7,
+    y: 0.3,
+    rotation: 23,
+    scale: 1.5,
+    kind: 'text',
+    text: 'Today',
+    style: { font: 'strong', size: 28, color: '#FEFEFE', background: 'solid', align: 'end' },
+  });
+  const words = tree.root.findByType(Text);
+  expect(StyleSheet.flatten(words.props.style)).toMatchObject({
+    backgroundColor: '#FEFEFE',
+    color: 'black',
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    textAlign: 'right',
+  });
+  act(() => byId('story-layers').onLayout({ nativeEvent: { layout: { width: 240 } } }));
+  const canvas = tree.root
+    .findAllByType(View)
+    .map((node) => StyleSheet.flatten(node.props.style))
+    .find((style) => style?.left === '70%');
+  expect(canvas).toMatchObject({
+    top: '30%',
+    transform: [{ translateX: '-50%' }, { translateY: '-50%' }, { rotate: '23deg' }, { scale: 1 }],
+  });
+});
+
+it('layers the drawing over the whole canvas without stealing taps or darkening highlighter crossings', () => {
+  const line = { color: '#BC6654', width: 0.05, points: [0, 0, 0.5, 0.25, 1, 1] };
+  renderSticker({
+    ...base,
+    kind: 'drawing',
+    drawing: {
+      strokes: [
+        { ...line, tool: 'pen', points: [0.5, 0.5] },
+        { ...line, tool: 'highlighter' },
+        { ...line, tool: 'highlighter' },
+        { ...line, tool: 'neon' },
+      ],
+    },
+  });
+  expect(byId('story-drawing').pointerEvents).toBe('none');
+  expect(tree.root.findAllByType(G).filter((node) => node.props.opacity === 0.5)).toHaveLength(1);
+  const paths = tree.root.findAllByType(Path).map((node) => node.props);
+  expect(paths[0]).toMatchObject({ d: 'M180 320h0.1', strokeWidth: 18 });
+  expect(paths[1].d).toBe('M0 0Q180 160 270 400L360 640');
+  expect(paths.at(-1)).toMatchObject({ stroke: 'white', strokeWidth: 18 * 0.45 });
+});
+
+it('reveals a framed print locally with a keyboard-accessible press and keeps the actual capture date', () => {
+  renderSticker({
+    ...base,
+    kind: 'photo',
+    image: 'https://example.test/photo',
+    photo: { frame: 'polaroid', caption: 'The sea', takenAt: '2014-09-20T18:15:00Z' },
+  });
+  expect(byId('story-print').accessibilityLabel).toContain('2014');
+  expect(byId('story-print').accessibilityLabel).toContain('The sea');
+  expect(byId('story-print').accessibilityRole).toBe('button');
+  act(() => byId('story-print').onPress());
+  expect(byId('story-print').pointerEvents).toBe('none');
+  expect(JSON.stringify(tree.toJSON())).not.toContain('stories.reveal');
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it('shows the name of a place and the host of an unlabelled web destination', () => {
+  const link: StoryLayer = { ...base, kind: 'link', url: 'https://example.test/a?b=c#d' };
+  renderSticker(link, {
+    layers: [link, { ...base, id: 'where', kind: 'location', location: { name: 'New Town' } }],
+  });
+  const links = tree.root.findAll(
+    (node) => node.props.accessibilityRole === 'link' && node.props.onPress,
+  );
+  expect(links.map((node) => node.props.accessibilityLabel)).toEqual(['example.test', 'New Town']);
+  for (const node of links) node.props.onPress();
+  expect(viewer.open.mock.calls).toEqual([[{ url: link.url }], [{ href: '/search?q=New%20Town' }]]);
+});
+
+it('preserves the song, reply attribution and the author avatar without loading a track', () => {
+  const music: StoryLayer = {
+    ...base,
+    kind: 'music',
+    music: { trackId: 'one', title: 'Morning', artist: 'River', startSec: 0 },
+  };
+  renderSticker(music, {
+    layers: [
+      music,
+      { ...base, id: 'reply', kind: 'reply', text: 'Sunrise?', subtitle: 'Ari' },
+      { ...base, id: 'avatar', kind: 'avatar', image: 'https://example.test/avatar' },
+    ],
+  });
+  const json = JSON.stringify(tree.toJSON());
+  for (const word of ['Ari', 'Sunrise?', 'Morning', 'River']) expect(json).toContain(word);
+  expect(api.get).not.toHaveBeenCalled();
+});
+
+it('suspends a catalogue sticker with the viewer and keeps external animations as stills', () => {
+  const layer: StoryLayer = {
+    ...base,
+    kind: 'sticker',
+    image: 'https://example.test/still',
+    url: `${OXY_CLOUD_URL}/content/item.json`,
+  };
+  renderSticker(layer, { paused: true });
+  expect(byId('bloom-sticker')).toMatchObject({
+    paused: true,
+    animation: layer.url,
+    fallback: layer.image,
+  });
+  act(() => tree.update(stickerTree({ ...layer, url: `${OXY_CLOUD_URL}.example.test/item.json` })));
+  expect(byId('bloom-sticker').animation).toBeUndefined();
+});
+
+it('uses only a silent GIF player and keeps the poster when motion is reduced', async () => {
+  const layer: StoryLayer = {
+    ...base,
+    kind: 'gif',
+    image: 'https://example.test/still',
+    videoUrl: 'https://example.test/loop',
+  };
+  await act(async () => {
+    renderSticker(layer);
+  });
+  expect(tree.root.findByProps({ src: layer.videoUrl }).props).toMatchObject({
+    gif: true,
+    concealed: false,
+  });
+  act(() => tree.update(stickerTree(layer, { paused: true })));
+  expect(tree.root.findByProps({ src: layer.videoUrl }).props.concealed).toBe(true);
+  mockReduced = true;
+  act(() => tree.update(stickerTree(layer)));
+  expect(tree.root.findAllByProps({ src: layer.videoUrl })).toHaveLength(0);
+  expect(tree.root.findByType(Image).props.source).toEqual({ uri: layer.image });
+});
+
+it('sends a reaction through the active story only and drops stale presses', async () => {
+  const onReact = jest.fn();
+  renderSticker({ ...base, kind: 'emoji', text: '🌻' }, { onReact });
+  const stale = button('story-react').onPress;
+  await press('story-react');
+  expect(onReact).toHaveBeenCalledWith('🌻');
+  act(() => signInAs('other'));
+  await stale();
+  expect(onReact).toHaveBeenCalledTimes(1);
+});
+
+it('keeps an emoji passive when posting is unavailable', () => {
+  const onReact = jest.fn();
+  renderSticker({ ...base, kind: 'emoji', text: '🌻' }, { onReact }, false);
+  expect(has('story-react')).toBe(false);
+  expect(JSON.stringify(tree.toJSON())).toContain('🌻');
 });

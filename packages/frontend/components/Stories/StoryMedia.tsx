@@ -1,6 +1,12 @@
 import { type ComponentRef, useEffect, useId, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, Text } from 'react-native';
-import type { HydratedStory, StoryLayer, StoryLayerState } from '@mention/shared-types/story';
+import { StyleSheet, View, Text } from 'react-native';
+import {
+  STORY_LAYER_MIN_SCALE,
+  STORY_LAYER_MAX_SCALE,
+  type HydratedStory,
+  type StoryLayer,
+  type StoryLayerState,
+} from '@mention/shared-types/story';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEventListener } from 'expo';
@@ -12,7 +18,8 @@ import { PlaybackVideoView } from '@/components/common/PlaybackVideoView';
 import { needsJsHlsDecoder } from '@/lib/hlsPlayback';
 import { videoSourceFor } from '@/utils/videoSource';
 import { storyContent, type StoryFrame } from './tray';
-import { storyLink } from './storyLink';
+import { StoryVisual } from './StoryVisual';
+import { StoryDrawing, STORY_CANVAS_WIDTH } from './StoryDrawing';
 import { useCanPost } from '@/hooks/useCanPost';
 import { StorySticker, useStoryStickers } from './StoryStickers';
 import { SharedBackdrop, StorySharedCard } from './StorySharedCard';
@@ -171,7 +178,7 @@ export function StoryMedia(props: MediaProps) {
       ) : (
         picture
       )}
-      {!props.separateLayers && <StoryLayers layers={item.overlays} />}
+      {!props.separateLayers && <StoryLayers layers={item.overlays} paused={props.paused} />}
       {!post && content.kind !== 'text' && caption && (
         <View style={styles.footer}>
           <Text numberOfLines={4} style={styles.caption}>
@@ -193,6 +200,8 @@ export interface StoryLayerProps extends StoryAudienceProps {
   layers: StoryLayer[];
   item?: HydratedStory;
   owner?: string;
+  paused?: boolean;
+  onReact?: (emoji: string) => void | Promise<void>;
   onHold?: (held: boolean) => void;
   onStickerState?: (overlayId: string, state: StoryLayerState) => void;
   compose?: (draft: StoryStickerDraft) => Promise<void>;
@@ -221,30 +230,39 @@ export function StoryLayers(props: StoryLayerProps) {
 function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
   const { open, layers } = props;
   const controls = useStoryStickers(props);
+  const [width, setWidth] = useState(STORY_CANVAS_WIDTH);
+  const paused = !!(props.paused || props.disabled || controls.hold);
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+    <View
+      pointerEvents="box-none"
+      style={StyleSheet.absoluteFill}
+      testID="story-layers"
+      onLayout={({ nativeEvent }) => {
+        if (nativeEvent.layout.width > 0) setWidth(nativeEvent.layout.width);
+      }}
+    >
       {layers.map((layer) => {
-        const interactive = ['slider', 'poll', 'countdown', 'question', 'add_yours'].includes(
-          layer.kind,
-        );
-        const target = open && storyLink(layer);
-        const content = (
-          <>
-            {layer.image && (
-              <Image
-                source={{ uri: layer.image }}
-                contentFit="contain"
-                style={styles.sticker}
-                cachePolicy="memory"
-              />
-            )}
-            {layer.text && <Text style={styles.caption}>{layer.text}</Text>}
-          </>
+        if (layer.kind === 'drawing')
+          return layer.drawing && <StoryDrawing key={layer.id} strokes={layer.drawing.strokes} />;
+        const interactive = [
+          'slider',
+          'poll',
+          'countdown',
+          'question',
+          'add_yours',
+          'emoji',
+        ].includes(layer.kind);
+        const link = !!open && ['link', 'hashtag', 'mention', 'location'].includes(layer.kind);
+        const catchesPress =
+          link || (controls.enabled && (interactive || layer.photo?.frame === 'polaroid'));
+        const scale = Math.max(
+          STORY_LAYER_MIN_SCALE,
+          Math.min(STORY_LAYER_MAX_SCALE, layer.scale ?? 1),
         );
         return (
           <View
             key={layer.id}
-            pointerEvents={target || (interactive && controls.enabled) ? 'box-none' : 'none'}
+            pointerEvents={catchesPress ? 'box-none' : 'none'}
             style={[
               styles.layer,
               {
@@ -254,23 +272,21 @@ function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
                   { translateX: '-50%' },
                   { translateY: '-50%' },
                   { rotate: `${layer.rotation}deg` },
-                  { scale: layer.scale ?? 1 },
+                  { scale: (scale * width) / STORY_CANVAS_WIDTH },
                 ],
               },
             ]}
           >
             {interactive ? (
               <StorySticker layer={layer} controls={controls} />
-            ) : open && target ? (
-              <Pressable
-                accessibilityRole="link"
-                accessibilityLabel={layer.text || layer.url}
-                onPress={() => open(target)}
-              >
-                {content}
-              </Pressable>
             ) : (
-              content
+              <StoryVisual
+                layer={layer}
+                open={open}
+                createdAt={props.item?.createdAt}
+                interactive={controls.enabled}
+                paused={paused}
+              />
             )}
           </View>
         );
@@ -293,8 +309,7 @@ const styles = StyleSheet.create({
     textShadowColor: 'black',
     textShadowRadius: 4,
   },
-  layer: { position: 'absolute', maxWidth: '84%', alignItems: 'center' },
-  sticker: { width: 96, height: 96 },
+  layer: { position: 'absolute', width: STORY_CANVAS_WIDTH * 0.84, alignItems: 'center' },
   footer: { position: 'absolute', bottom: 84, left: 16, right: 16, alignItems: 'center' },
   caption: {
     color: 'white',
