@@ -11,7 +11,7 @@
     ],
     "catalog": {
       "@oxy.so/contracts": "7.31.0",
-      "@oxy.so/core": "7.95.2",
+      "@oxy.so/core": "7.95.3",
       "@oxy.so/mcp": "1.5.1",
       "@oxy.so/utils": "^1.5.2",
       "@peable.to/sdk": "8.0.0",
@@ -100,7 +100,7 @@
     "shell-quote": "1.12.0",
     "source-map-js": "1.2.2",
     "react": "19.3.1",
-    "@oxy.so/core": "7.95.2",
+    "@oxy.so/core": "7.95.3",
     "fast-uri": "3.1.9",
     "fast-xml-parser": "5.12.0",
     "ioredis": "6.0.0",
