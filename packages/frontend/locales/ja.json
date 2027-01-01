@@ -4946,6 +4946,7 @@
       "license": "ライセンス: {{name}}",
       "source": "出典",
       "directedBy": "監督: {{name}}",
+      "titleLogoCredit": "タイトルロゴ：{{credit}}",
       "blocked": "この映画はお住まいの国では視聴できません",
       "missing": "映画を利用できません",
       "genres": {

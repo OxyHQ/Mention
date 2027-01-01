@@ -370,6 +370,11 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     reason:
       "Limits a catalog film's files to its countries through Oxy, one file at a time, over the ids the caller hands it; issues no query.",
   },
+  'lib/filmCountryCheck': {
+    scope: 'caller-scoped',
+    reason:
+      "Follows a catalog film's public addresses over HTTP from the machine it runs on and judges the answers; touches no database.",
+  },
   'lib/featureSwap': {
     scope: 'caller-scoped',
     reason:

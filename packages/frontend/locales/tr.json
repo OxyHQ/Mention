@@ -4946,6 +4946,7 @@
       "license": "Lisans: {{name}}",
       "source": "Kaynak",
       "directedBy": "Yönetmen: {{name}}",
+      "titleLogoCredit": "Başlık logosu: {{credit}}",
       "blocked": "Bu film ülkende kullanılamıyor",
       "missing": "Film kullanılamıyor",
       "genres": {

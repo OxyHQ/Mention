@@ -1034,11 +1034,18 @@ function filmLogoAsset(name: string): string {
 /**
  * The definition with each title logo it names by `asset` stored in @mention's Oxy Files and named by
  * its file: the large upload deduplicates by content, so every run names the same file.
+ *
+ * `limitTo`: the countries the film is limited to. Oxy stores a file public (its upload takes no
+ * countries and no service call makes a private user-media file public afterwards), so each logo is
+ * limited in the very next call, before anything else of the run reads or writes, which keeps the
+ * time its address answers anyone to that one call; the run limits every file of the film again
+ * before the film's block is written.
  */
 async function withStoredLogos(
   accountId: string,
   film: CatalogFilmDefinition,
   operatorId?: string,
+  limitTo?: readonly string[],
 ): Promise<CatalogFilmDefinition> {
   if (!film.titleLogos?.some((logo) => 'asset' in logo)) return film;
   const titleLogos: FilmTitleLogoDefinition[] = [];
@@ -1049,6 +1056,12 @@ async function withStoredLogos(
     }
     const { asset, ...rest } = logo;
     const fileId = await store(accountId, filmLogoAsset(asset), 'image/png', operatorId);
+    if (limitTo?.length) {
+      await limitFiles(accountId, operatorId, [fileId], {
+        kind: 'restrict',
+        countries: [...limitTo],
+      });
+    }
     titleLogos.push({ ...rest, fileId });
   }
   return { ...film, titleLogos };
@@ -1274,11 +1287,18 @@ async function resolveArt(
     apply,
     operatorId,
     artwork,
-  }: { apply: boolean; operatorId?: string; artwork: Map<string, FilmFile> | null },
+    limitTo,
+  }: {
+    apply: boolean;
+    operatorId?: string;
+    artwork: Map<string, FilmFile> | null;
+    /** The countries the film's files are limited to, when it has a list. */
+    limitTo?: readonly string[];
+  },
 ): Promise<{ film: CatalogFilmDefinition; artwork: Map<string, FilmFile> | null }> {
   if (!film.titleLogos?.some((logo) => 'asset' in logo)) return { film, artwork };
   const resolved = apply
-    ? await withStoredLogos(accountId, film, operatorId)
+    ? await withStoredLogos(accountId, film, operatorId, limitTo)
     : plannedLogos(film, storedLogos);
   return { film: resolved, artwork: (await definedArtwork(accountId, resolved)) ?? artwork };
 }
@@ -1621,7 +1641,14 @@ async function main(): Promise<void> {
           .where(eq(postFilms.postId, postId))
           .limit(1);
         if (written && inScope(scope, 'art')) {
-          const art = await resolveArt(accountId, film, null, { apply, operatorId, artwork });
+          const art = await resolveArt(accountId, film, null, {
+            apply,
+            operatorId,
+            artwork,
+            ...(isCountryLimited(written.allowedCountries)
+              ? { limitTo: written.allowedCountries }
+              : {}),
+          });
           const artPlan = await planFilm(art.film, written, new Set(['art']), art.artwork, files);
           // The artwork added to the film is limited like the rest before the post lists it.
           const restore = await limitFiles(
@@ -1641,7 +1668,12 @@ async function main(): Promise<void> {
         continue;
       }
       const art = inScope(scope, 'art')
-        ? await resolveArt(accountId, film, stored.titleLogos, { apply, operatorId, artwork })
+        ? await resolveArt(accountId, film, stored.titleLogos, {
+            apply,
+            operatorId,
+            artwork,
+            ...(action.kind === 'restrict' ? { limitTo: action.countries } : {}),
+          })
         : { film, artwork };
       // The audio group, named, rebuilds the feature when its tracks differ from the stored ones. The film keeps
       // its old feature until the new one's whole ladder is stored: then, and only then, the swap is written.

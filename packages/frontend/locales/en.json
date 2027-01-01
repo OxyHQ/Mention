@@ -4946,6 +4946,7 @@
       "license": "License: {{name}}",
       "source": "Source",
       "directedBy": "Directed by {{name}}",
+      "titleLogoCredit": "Title logo: {{credit}}",
       "blocked": "This film isn’t available in your country",
       "missing": "Film unavailable",
       "genres": {

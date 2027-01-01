@@ -5157,6 +5157,7 @@
       "license": "الترخيص: {{name}}",
       "source": "المصدر",
       "directedBy": "إخراج {{name}}",
+      "titleLogoCredit": "شعار العنوان: {{credit}}",
       "blocked": "هذا الفيلم غير متاح في بلدك",
       "missing": "الفيلم غير متاح",
       "genres": {

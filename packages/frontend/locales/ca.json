@@ -4999,6 +4999,7 @@
       "license": "Llicència: {{name}}",
       "source": "Font",
       "directedBy": "Dirigida per {{name}}",
+      "titleLogoCredit": "Logotip del títol: {{credit}}",
       "blocked": "Aquesta pel·lícula no està disponible al teu país",
       "missing": "Pel·lícula no disponible",
       "genres": {

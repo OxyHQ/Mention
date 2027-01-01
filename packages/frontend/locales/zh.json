@@ -4946,6 +4946,7 @@
       "license": "许可：{{name}}",
       "source": "来源",
       "directedBy": "导演：{{name}}",
+      "titleLogoCredit": "片名标志：{{credit}}",
       "blocked": "此电影在你所在的国家/地区不可用",
       "missing": "电影不可用",
       "genres": {

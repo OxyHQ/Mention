@@ -460,8 +460,8 @@ function filmTitleLogos({ film, post }: CatalogEntry): (FilmTitleLogo & { fileId
     if (logo.source === 'adapted' && !filmArtworkMayBeAltered(film)) return [];
     const image = filmImage(post, logo.fileId);
     if (!image) return [];
-    const { fileId, language, title, alt, source } = logo;
-    return [{ fileId, language, title, alt, source, image }];
+    const { fileId, language, title, alt, source, credit } = logo;
+    return [{ fileId, language, title, alt, source, image, ...(credit ? { credit } : {}) }];
   });
   return logos.sort(
     (a, b) => Number(b.fileId === film.titleLogoFileId) - Number(a.fileId === film.titleLogoFileId),
@@ -474,6 +474,15 @@ function filmBackdrops({ film, post }: CatalogEntry): FilmBackdropVariant[] {
     const image = filmImage(post, variant.fileId);
     return image ? [{ key: variant.key, image }] : [];
   });
+}
+
+/** The title logo a reader is shown: their language's, else the original's. */
+function shownTitleLogo(entry: CatalogEntry, language?: string) {
+  const logos = filmTitleLogos(entry);
+  return (
+    logos.find((item) => item.language === languageBase(language)) ??
+    logos.find((item) => item.fileId === entry.film.titleLogoFileId)
+  );
 }
 
 /** A film as a card or the hero draws it. */
@@ -489,9 +498,7 @@ export function toCatalogFilm(entry: CatalogEntry, language?: string): CatalogFi
     : filmImage(post, film.posterFileId);
   const logos = filmTitleLogos(entry);
   // The reader's language's logo, else the original's.
-  const logo =
-    logos.find((item) => item.language === languageBase(language)) ??
-    logos.find((item) => item.fileId === film.titleLogoFileId);
+  const logo = shownTitleLogo(entry, language);
   const titleLogo = logo?.image ?? filmImage(post, film.titleLogoFileId);
   const backdrops = filmBackdrops(entry);
   const trailer = entry.trailerFinished === false ? undefined : filmVideo(post, film.trailerFileId);
@@ -546,12 +553,15 @@ export function toCatalogFilmDetail(
   const video = filmVideo(entry.post, entry.film.videoFileId);
   if (!video) return null;
   const { film } = entry;
+  // The credit of the logo the page shows (`FilmLogoCredit`), beside the film's own.
+  const logoCredit = shownTitleLogo(entry, language)?.credit;
   return {
     ...toCatalogFilm(entry, language),
     video,
     synopses: film.synopsis,
     license: { name: film.licenseName, url: film.licenseUrl },
     attribution: film.attribution,
+    ...(logoCredit ? { titleLogoCredit: logoCredit } : {}),
     sourceUrl: film.rightsSourceUrl,
     rightsHolder: film.rightsHolder ?? film.rightsLicensor,
     subtitles: (film.subtitles ?? []).map((track) => ({

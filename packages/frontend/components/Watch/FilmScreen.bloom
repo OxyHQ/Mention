@@ -99,18 +99,37 @@ public struct FilmScreen: View {
   /// Whether a film with graphic content is still behind its warning: nothing of it is requested until the reader reveals it.
   func concealed(_ film: CatalogFilmDetail) -> Bool { film.sensitiveContent == true && revealed != film.id }
 
-  /// The one line its license asks for under its title: who holds its rights, and the license, linked.
+  /// The one line its license asks for under its title: who holds its rights, and the license, linked. A film whose title logo carries
+  /// a credit of its own has it on the line below, never instead of the first.
   func creditLine(_ film: CatalogFilmDetail) -> View {
-    HStack(alignment: .center, spacing: .xs) {
-      Text(film.rightsHolder).font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.normal)
-      Text("·").font(.sm).foregroundStyle(.muted)
-      Button(film.license.name)
-      .size(.compact)
-      .style(.plain)
-      .onPress { if let url = URL(string: film.license.url) { openURL(url) } }
-      .testID("film-license")
+    VStack(alignment: .leading, spacing: .xs) {
+      HStack(alignment: .center, spacing: .xs) {
+        Text(film.rightsHolder).font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.normal)
+        Text("·").font(.sm).foregroundStyle(.muted)
+        Button(film.license.name)
+        .size(.compact)
+        .style(.plain)
+        .onPress { if let url = URL(string: film.license.url) { openURL(url) } }
+        .testID("film-license")
+      }
+      .testID("film-credit-line")
+      if let logo = film.titleLogoCredit {
+        HStack(alignment: .center, spacing: .xs) {
+          Text(filmLogoCreditText(logo))
+          .font(.sm)
+          .foregroundStyle(.muted)
+          .lineLimit(1)
+          .shrink(.normal)
+          Text("·").font(.sm).foregroundStyle(.muted)
+          Button(logo.license.name)
+          .size(.compact)
+          .style(.plain)
+          .onPress { if let url = URL(string: logo.license.url) { openURL(url) } }
+          .testID("film-logo-license")
+        }
+        .testID("film-logo-credit")
+      }
     }
-    .testID("film-credit-line")
   }
 
   /// The player is the artwork. Keep the translated heading and license together below it.
@@ -312,6 +331,11 @@ public func filmSkipRanges(_ intro: FilmIntro?) -> [VideoSkipRange] {
 /// section); a film with one audio track states none.
 public func filmExtraAudio(_ tracks: [FilmAudioTrack]?) -> [FilmAudioTrack] {
   (tracks ?? []).filter { track in !track.original }
+}
+
+/// The words of a title logo's own credit ("Title logo: La Educación Prohibida, German Doin"); its license is linked beside them.
+public func filmLogoCreditText(_ logo: FilmLogoCredit) -> String {
+  String(localized: "watch.films.titleLogoCredit", args: ["credit": logo.credit], defaultValue: "Title logo: {credit}")
 }
 
 /// The subtitles' credits, one per source page (tracks of one producer's upload share a credit; each Commons page has its own).
