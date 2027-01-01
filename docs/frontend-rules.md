@@ -122,11 +122,53 @@ refresh. Saved keeps its existing bookmark query synchronization. No panel creat
 its own transport or renders a post body from a broadcast. Feed uses the
 existing owner and keeps its ordinary virtualization and pagination.
 
+### Home, search and the sign-up banner
+
+Put tabs and search in the `PageHeader` accessory so Bloom can measure the full
+header. On Home the mark toggles the tab strip at the top of the active list.
+After scrolling, a single press returns to the top. A double press requests a
+refresh. `homeFeedTabs` stores the strip preference across launches and web tabs.
+With the strip visible the header owns a solid fill. With the strip folded the
+list runs underneath and Bloom paints its gradient as the offset increases.
+Keep the same scroll owner through both states.
+
+`SignInBanner` supplies copy and actions to `BottomPromo`. Its fade sits over the
+posts and lets the list receive gestures. The area under the text and button
+uses the active screen's fill, including black on Watch. The shell reserves
+space for the measured footer once. On short windows use Bloom's fit decision
+to keep navigation and video controls reachable. The policies in
+`SignupLegalNotice` are keyboard-operable links on web and use the in-app
+browser on native.
+
 Profiles declare `Screen.colorPreset`; Bloom scopes the surface, outer border,
 header and scrollbar to that panel and restores its recipe on exit. Do not
 reintroduce a global screen-color context or route-name checks. HeaderDock reads
 Bloom's owner metrics on web; a listener attached to a previous route's DOM node
 cannot drive the current header. Native lists supply their existing shared offset.
+
+### Watch and Clips
+
+`WatchStageProvider` owns presentation across queue changes. `WatchControls`
+connects the current player to Bloom's `VideoControls`. Keep the player,
+progress owner and track selection outside the surface that changes parent.
+The native `VideoFullscreen` stays mounted with `open` bound to the stage.
+Supply the decoded aspect ratio and Android orientation driver when available.
+Bloom handles Back, orientation restoration and the return to portrait while
+the window and safe area settle. The wide layout of a covered catalog must
+not be selected from the temporary player dimensions.
+
+On web the same video element moves between the page and its dock. Keep the
+dock eligible across a jump past the entire player, including Page Down and
+scroll restoration. Respect a deliberate pause. Caption cues and transcript
+seek the same playback clock. Quality and track options come from the active
+source. Use time-update events for buffer progress so a tick never has to
+wait for a synchronous native read.
+
+Private progress, downloads and playlist actions belong to the current viewer
+and media item. Resolve download eligibility after the item is visible and
+request a ticket on explicit activation. Clear local resume state together with
+server-backed history when the viewer removes an item. Test these flows with
+the fixtures in [video-playback.spec.ts](../packages/e2e/tests/video-playback.spec.ts).
 
 Videos uses Bloom `ScreenPager` for viewport-sized pages and CSS scroll snapping.
 The Screen owns available height and navigation clearance. Do not set document
