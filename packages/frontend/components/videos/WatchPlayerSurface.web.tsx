@@ -7,6 +7,9 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
+import { Button } from '@oxy.so/bloom/button';
+import { exitWatchFullscreen, useIsFullscreen, WatchFullscreenTarget } from './watchStage.web';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { useAppShellPanel } from '@oxy.so/bloom/app-shell';
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
@@ -144,6 +147,11 @@ function WatchPlaybackHost({
   const { session, started, inline, rail } = useStore(playback);
   const route = watchRoute(pathname);
   const watchDetail = route === 'detail';
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const fullscreen = useIsFullscreen(target);
+  useLayoutEffect(() => {
+    if (target) return () => exitWatchFullscreen(target);
+  }, [target]);
   useEffect(() => {
     if (watchDetail) void preloadWatchPlayback();
   }, [watchDetail]);
@@ -169,17 +177,57 @@ function WatchPlaybackHost({
     }
   }, [discard, playback, session]);
 
-  if (!session || discard) return null;
+  // The permission belongs to a connected DOM element. Keep that element
+  // across detail loads, but release the previous decoder as soon as we leave it.
+  // Another requestFullscreen during autoplay would require a new user gesture.
+  const active = discard ? undefined : session;
   return (
-    <WatchPlaybackMount
-      key={`${session.postId}:${session.mediaIndex}:${session.media?.history?.viewerId ?? ''}`}
-      session={session}
-      inline={watchDetail ? inline : undefined}
-      rail={rail?.postId === (browsing ? undefined : session.postId) ? rail?.node : undefined}
-      browsing={browsing}
-      playback={playback}
-    />
+    <>
+      {watchDetail && (
+        <div
+          ref={setTarget}
+          data-testid="watch-player-fullscreen"
+          hidden={!fullscreen}
+          className="h-full w-full bg-black"
+        >
+          {fullscreen && target && (!active || !inline) && <ExitFullscreen target={target} />}
+        </div>
+      )}
+      {active && (
+        <WatchFullscreenTarget.Provider value={watchDetail ? target : null}>
+          <WatchPlaybackMount
+            key={`${active.postId}:${active.mediaIndex}:${active.media?.history?.viewerId ?? ''}`}
+            session={active}
+            inline={watchDetail ? inline : undefined}
+            rail={rail?.postId === (browsing ? undefined : active.postId) ? rail?.node : undefined}
+            browsing={browsing}
+            playback={playback}
+            fullscreen={watchDetail && fullscreen ? target : null}
+          />
+        </WatchFullscreenTarget.Provider>
+      )}
+    </>
   );
+}
+
+/** The next source can still be loading, unavailable or waiting for consent. */
+function ExitFullscreen({ target }: { target: HTMLElement }) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex h-full items-center justify-center">
+      <Button onPress={() => exitWatchFullscreen(target)}>{t('common.close')}</Button>
+    </div>
+  );
+}
+
+function moveSurface(surface: HTMLDivElement, target: HTMLDivElement) {
+  if (surface.parentElement === target) return;
+  // Preserve playing media and keyboard focus on browsers with atomic moves.
+  if (surface.isConnected && target.isConnected && target.moveBefore) {
+    target.moveBefore(surface, null);
+  } else {
+    target.appendChild(surface);
+  }
 }
 
 function WatchPlaybackMount({
@@ -188,7 +236,9 @@ function WatchPlaybackMount({
   rail,
   browsing,
   playback,
+  fullscreen,
 }: {
+  fullscreen: HTMLDivElement | null;
   session: WatchSession;
   inline?: InlineTarget;
   rail?: HTMLDivElement;
@@ -200,8 +250,18 @@ function WatchPlaybackMount({
   useLayoutEffect(() => () => surface.remove(), [surface]);
 
   useLayoutEffect(() => {
+    if (fullscreen && inline) {
+      moveSurface(surface, fullscreen);
+      // The previous video's controls lost focus when its decoder was released.
+      if (!surface.contains(surface.ownerDocument.activeElement)) {
+        surface.querySelector<HTMLElement>('[data-testid="watch-player-controls"]')?.focus({
+          preventScroll: true,
+        });
+      }
+      return;
+    }
     if (browsing && rail) {
-      rail.appendChild(surface);
+      moveSurface(surface, rail);
       return;
     }
     const node = inline?.node;
@@ -209,7 +269,7 @@ function WatchPlaybackMount({
       surface.remove();
       return;
     }
-    node.appendChild(surface);
+    moveSurface(surface, node);
     if (!inline.dockable || !rail || typeof IntersectionObserver === 'undefined') return;
 
     // The sticky header occludes the bottom of the picture before it leaves the viewport.
@@ -217,20 +277,26 @@ function WatchPlaybackMount({
       .closest('[data-testid="watch-video-screen"]')
       ?.querySelector('[data-testid="watch-video-screen-header"]');
     const edge = Math.max(0, Math.ceil(header?.getBoundingClientRect().bottom ?? 0));
+    let observing = true;
     const observer = new IntersectionObserver(
       (entries) => {
+        // A queued callback can outlive the transition into fullscreen.
+        if (!observing) return;
         const entry = entries.at(-1);
         if (!entry) return;
         const passedHeader = entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? edge);
         const target = passedHeader && rail.isConnected ? rail : node;
         // Move the stable portal container without unmounting its player or decoder.
-        if (surface.parentElement !== target) target.appendChild(surface);
+        moveSurface(surface, target);
       },
       { rootMargin: `-${edge}px 0px 0px 0px` },
     );
     observer.observe(node);
-    return () => observer.disconnect();
-  }, [inline, rail, surface, browsing]);
+    return () => {
+      observing = false;
+      observer.disconnect();
+    };
+  }, [inline, rail, surface, browsing, fullscreen]);
 
   useEffect(() => {
     if (!browsing) return;

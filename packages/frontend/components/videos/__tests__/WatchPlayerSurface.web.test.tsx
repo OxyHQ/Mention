@@ -29,17 +29,49 @@ jest.mock('@oxy.so/bloom/panel-routing', () => ({
 }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 const mockPreload = jest.fn();
-jest.mock('../WatchPlaybackBoundary.web', () => ({
-  preloadWatchPlayback: () => mockPreload(),
-  LazyWatchPlaybackVideo: ({ onPlaybackStart }: { onPlaybackStart?: () => void }) => (
-    <>
-      <video onPlaying={onPlaybackStart}>
-        <track kind="captions" />
-      </video>
-      <button type="button" aria-label="Pause" />
-    </>
+const mockSystemFullscreen = jest.fn();
+jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('@oxy.so/bloom/button', () => ({
+  Button: ({ children, onPress }: { children: ReactNode; onPress: () => void }) => (
+    <button type="button" onClick={onPress}>
+      {children}
+    </button>
   ),
 }));
+jest.mock('../WatchPlaybackBoundary.web', () => {
+  const { useWatchStage } =
+    jest.requireActual<typeof import('../watchStage.web')>('../watchStage.web');
+  return {
+    preloadWatchPlayback: () => mockPreload(),
+    LazyWatchPlaybackVideo: ({ onPlaybackStart }: { onPlaybackStart?: () => void }) => {
+      const stage = useWatchStage();
+      return (
+        <>
+          <video
+            data-testid="watch-player-controls"
+            tabIndex={0}
+            onPlaying={onPlaybackStart}
+            data-fullscreen={stage.fullscreen}
+          >
+            <track kind="captions" />
+          </video>
+          <button type="button" aria-label="Pause" />
+          <button
+            type="button"
+            aria-label="Fullscreen"
+            onClick={(event) => {
+              const node = event.currentTarget.parentElement;
+              stage.change(!stage.fullscreen, {
+                getContainer: () => node,
+                onSystemFullscreen: mockSystemFullscreen,
+              });
+            }}
+          />
+        </>
+      );
+    },
+  };
+});
 
 const video = {
   post: { id: 'one' },
@@ -88,14 +120,14 @@ it('preloads controls only on the detail route, before the post has resolved', (
   expect(container.querySelector('video,img')).toBeNull();
 });
 
-function render(pathname = '/watch/one', canContinue = true) {
+function render(pathname = '/watch/one', canContinue = true, item = video) {
   act(() => {
     root.render(
       <WatchPlaybackProvider pathname={pathname}>
-        {pathname === '/watch/one' ? (
+        {pathname === `/watch/${item.post.id}` ? (
           <>
             <WatchPlayerSurface
-              video={video}
+              video={item}
               dockable
               focused
               concealed={false}
@@ -103,7 +135,7 @@ function render(pathname = '/watch/one', canContinue = true) {
             >
               {null}
             </WatchPlayerSurface>
-            <WatchVideoRailFrame postId="one">
+            <WatchVideoRailFrame postId={item.post.id}>
               <aside aria-label="Details" />
             </WatchVideoRailFrame>
           </>
@@ -270,4 +302,150 @@ it('draws its own player in a Deck column, whose history the shared host cannot 
 
   act(() => root.render(column(false)));
   expect(container.querySelector('video')).toBeNull();
+});
+
+describe('Watch fullscreen', () => {
+  const next = { ...video, post: { ...video.post, id: 'two' }, source: '/two.mp4' };
+  let fullscreen: Element | null;
+  function change(element: Element | null) {
+    fullscreen = element;
+    document.dispatchEvent(new Event('fullscreenchange'));
+  }
+  const enter = jest.fn(async function (this: Element) {
+    change(this);
+  });
+  const exit = jest.fn(async () => change(null));
+  beforeEach(() => {
+    fullscreen = null;
+    enter.mockClear();
+    exit.mockClear();
+    mockSystemFullscreen.mockClear();
+    Object.defineProperty(Element.prototype, 'requestFullscreen', {
+      configurable: true,
+      value: enter,
+    });
+    Object.defineProperties(document, {
+      fullscreenEnabled: { configurable: true, value: true },
+      fullscreenElement: { configurable: true, get: () => fullscreen },
+      exitFullscreen: { configurable: true, value: exit },
+    });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, 'requestFullscreen');
+    for (const name of ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen']) {
+      Reflect.deleteProperty(document, name);
+    }
+  });
+  function toggle() {
+    const button = container.querySelector<HTMLButtonElement>('[aria-label="Fullscreen"]');
+    if (!button) throw new Error('Missing fullscreen control');
+    act(() => button.click());
+  }
+
+  it('keeps the browser grant as the next detail loads and exits to the new inline player', () => {
+    render();
+    const first = at('inline', true);
+    toggle();
+    const target = document.fullscreenElement;
+    expect(target?.querySelector('video')).toBe(first);
+    expect(first?.getAttribute('data-fullscreen')).toBe('true');
+    render('/watch/two');
+    expect(target?.isConnected).toBe(true);
+    expect(first?.isConnected).toBe(false);
+    expect(target?.querySelector('video')).toBeNull();
+    render('/watch/two', true, next);
+    const second = target?.querySelector('video');
+    expect(second).toBeInstanceOf(HTMLVideoElement);
+    expect(second?.getAttribute('data-fullscreen')).toBe('true');
+    expect(document.activeElement).toBe(second);
+    expect(enter).toHaveBeenCalledTimes(1);
+    expect(exit).not.toHaveBeenCalled();
+    toggle();
+    expect(exit).toHaveBeenCalledTimes(1);
+    expect(at('inline', true)).toBe(second);
+    expect(second?.getAttribute('data-fullscreen')).toBe('false');
+  });
+
+  it('leaves fullscreen on navigation without replacing the playing video in the dock', () => {
+    render();
+    const player = at('inline', true) as HTMLVideoElement;
+    act(() => player.dispatchEvent(new Event('playing')));
+    toggle();
+    render('/');
+    expect(exit).toHaveBeenCalledTimes(1);
+    expect(document.fullscreenElement).toBeNull();
+    expect(container.querySelector('[data-testid="watch-browse-player-dock"] video')).toBe(player);
+    render();
+    expect(at('inline', true)).toBe(player);
+    expect(player.getAttribute('data-fullscreen')).toBe('false');
+  });
+
+  it('offers an exit while loading and never reopens a cancelled grant', () => {
+    render();
+    toggle();
+    render('/watch/two');
+    const close = at('fullscreen')?.querySelector('button');
+    expect(close?.textContent).toBe('common.close');
+    act(() => close?.click());
+    expect(document.fullscreenElement).toBeNull();
+    render('/watch/two', true, next);
+    expect(at('inline', true)?.getAttribute('data-fullscreen')).toBe('false');
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a pending dock callback when the user has gone fullscreen', () => {
+    render();
+    const player = at('inline', true);
+    const pending = report;
+    toggle();
+    act(() => {
+      pending(
+        [{ boundingClientRect: { bottom: -40 } } as IntersectionObserverEntry],
+        {} as IntersectionObserver,
+      );
+    });
+    expect(at('fullscreen', true)).toBe(player);
+    expect(at('dock', true)).toBeNull();
+  });
+
+  it('keeps the inline player and falls back to system fullscreen after a denial', async () => {
+    render();
+    const player = at('inline', true);
+    enter.mockRejectedValueOnce(new Error('Fullscreen denied'));
+    toggle();
+    await act(async () => {});
+    expect(mockSystemFullscreen).toHaveBeenCalledTimes(1);
+    expect(at('inline', true)).toBe(player);
+    expect(player?.getAttribute('data-fullscreen')).toBe('false');
+  });
+
+  it('does not close fullscreen owned by another surface', () => {
+    render();
+    act(() => change(document.body));
+    render('/');
+    expect(exit).not.toHaveBeenCalled();
+    expect(document.fullscreenElement).toBe(document.body);
+  });
+
+  it('keeps Deck playback local to its column', () => {
+    mockPanelRouter = { key: 'column' };
+    render();
+    const player = at('inline', true);
+    toggle();
+    expect(document.fullscreenElement).toBe(at('inline'));
+    expect(player?.getAttribute('data-fullscreen')).toBe('true');
+    toggle();
+    expect(document.fullscreenElement).toBeNull();
+  });
+
+  it('handles Escape without re-entering on a later video', () => {
+    render();
+    const first = at('inline', true);
+    toggle();
+    act(() => change(null));
+    expect(at('inline', true)).toBe(first);
+    render('/watch/two', true, next);
+    expect(at('inline', true)?.getAttribute('data-fullscreen')).toBe('false');
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
 });
