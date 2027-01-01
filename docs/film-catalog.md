@@ -578,6 +578,14 @@ and its credit on its page:
   Mention from their own title cards (CC BY-SA 4.0). Fight to Repair, Rewind, The University of Costumed
   Heroes and ShoeTool show no title card of their own (only an in-world sign or none), so they have no
   logo and their cover shows its art alone.
+- **Title graphics cut out by Mention** (`adapted`, CC BY and CC BY-SA films): After School, Breakfast at the
+  Bodega, Butterflies, Et si..., Game Day: SUPER VOLLEY ULTRA!, Gyani Maiya, Inundados, Jeremy, Little Hope,
+  Loop, Luz y Libertad, My Moon, Nani Ma, Pasión Oriental, Raccoon and the Light, Requiem, Terrarium, The Gem
+  of Alukar, The Minos Paradox and WAYUU – Sol Sal Sed. Each is the film's own title graphic with its
+  background removed and its lettering unchanged. Nani Ma's reads `nanima` (the Latin line; its script line is drawn
+  above it). Their `logoInk` is measured from the file: `light` for the white and pale inks (Game Day, Gyani
+  Maiya, Inundados, Little Hope, Loop, My Moon, Nani Ma, Pasión Oriental, Raccoon and the Light, Requiem, The Gem of
+  Alukar, The Minos Paradox, WAYUU), none for the inks that read on the light page.
 
 A logo Mention ships is a PNG of `packages/backend/assets/film-logos/` (the build copies it into `dist/assets/`) named by the definition
 (`titleLogo('<file>', …)`, `asset`); the seed stores it in @mention's Oxy Files on the operator's request
