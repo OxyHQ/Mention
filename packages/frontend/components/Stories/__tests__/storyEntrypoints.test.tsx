@@ -63,7 +63,10 @@ jest.mock('@oxy.so/bloom/styles', () => ({ useSurfaceFill: () => '#eee' }));
 jest.mock('@oxy.so/bloom/button', () => ({
   Button: Object.assign(() => null, { Group: () => null }),
 }));
-jest.mock('@oxy.so/bloom/chat-indicators', () => ({ StoryRing: () => null }));
+jest.mock('@oxy.so/bloom/chat-indicators', () => ({
+  StoryRing: () => null,
+  StoryCollection: ({ children }: React.PropsWithChildren) => children,
+}));
 jest.mock('@oxy.so/bloom/dialog', () => ({
   Dialog: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -73,7 +76,15 @@ jest.mock('@oxy.so/bloom/locale', () => ({
   formatRelativeTime: () => 'Now',
 }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
-jest.mock('@oxy.so/bloom/chat-people', () => ({ StoryViewer: () => null }));
+jest.mock('@oxy.so/bloom/chat-people', () => ({
+  StoryPresentation: ({
+    children,
+    onTurn,
+    onClose,
+  }: import('@oxy.so/bloom/chat-people').StoryPresentationProps) =>
+    children({ paused: false, turn: onTurn, close: onClose }),
+  StoryViewer: () => null,
+}));
 jest.mock('@oxy.so/bloom/icons/RiLineChartLine', () => ({ RiLineChartLine: () => null }));
 jest.mock('@oxy.so/bloom/icons/RiSettings3Line', () => ({ RiSettings3Line: () => null }));
 jest.mock('react-native-reanimated', () => ({

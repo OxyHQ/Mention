@@ -38,12 +38,6 @@ jest.mock('@/utils/api', () => ({
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
 jest.mock('../StoryMedia', () => ({ StoryMedia: () => null, StoryLayers: () => null }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('@oxy.so/bloom/dialog', () => ({
-  Dialog: ({ children }: { children: React.ReactNode }) => children,
-}));
-jest.mock('@oxy.so/bloom/layout', () => ({
-  HeaderDockProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
 jest.mock('@oxy.so/bloom/hooks', () => ({ useAppForeground: () => true }));
 jest.mock('@oxy.so/bloom/locale', () => ({
@@ -51,6 +45,12 @@ jest.mock('@oxy.so/bloom/locale', () => ({
   formatRelativeTime: () => 'Yesterday',
 }));
 jest.mock('@oxy.so/bloom/chat-people', () => ({
+  StoryPresentation: ({
+    children,
+    onTurn,
+    onClose,
+  }: import('@oxy.so/bloom/chat-people').StoryPresentationProps) =>
+    children({ paused: false, turn: onTurn, close: onClose }),
   StoryViewer: ({
     overlay,
     accessory,

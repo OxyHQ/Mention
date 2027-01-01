@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useQueryClient } from '@tanstack/react-query';
 import type { StoryTrayUser } from '@mention/shared-types/story';
+import { StoryCollection } from '@oxy.so/bloom/chat-indicators';
 import { StoriesRow, type StoryEntry, type StoryRoom } from '@oxy.so/bloom/chat-list';
 import { useScreenVisible } from '@oxy.so/bloom/screen';
 import { useLiveRoom } from '@/context/LiveRoomContext';
@@ -18,6 +19,7 @@ import {
   firstStory,
   markSeen,
   storyName,
+  adjacentStories,
   storyPosition,
   type StoryCursor,
 } from './tray';
@@ -111,7 +113,7 @@ function ReaderStories({ viewer }: { viewer: string }) {
   }
 
   return (
-    <>
+    <StoryCollection activeId={position?.group.user.id}>
       <StoriesRow
         size="xl"
         seenLast={false}
@@ -140,6 +142,7 @@ function ReaderStories({ viewer }: { viewer: string }) {
         <Suspense fallback={null}>
           <StoryDialog
             position={position}
+            {...adjacentStories(users, position.group)}
             select={select}
             onSeen={(item) => {
               if (!position.group.isOwn && !item.seen && item.id === selected?.item) {
@@ -149,6 +152,6 @@ function ReaderStories({ viewer }: { viewer: string }) {
           />
         </Suspense>
       )}
-    </>
+    </StoryCollection>
   );
 }

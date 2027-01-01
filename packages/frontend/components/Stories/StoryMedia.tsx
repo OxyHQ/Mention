@@ -1,4 +1,4 @@
-import { type ComponentRef, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { memo, type ComponentRef, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, Text } from 'react-native';
 import {
   STORY_LAYER_MIN_SCALE,
@@ -102,6 +102,51 @@ function StoryMovie({
   );
 }
 
+function StoryWords({ text, post }: { text?: string; post: boolean }) {
+  return (
+    <View style={[styles.center, post && styles.postWords]}>
+      <Text
+        adjustsFontSizeToFit
+        numberOfLines={post ? 8 : undefined}
+        style={[styles.words, post && styles.postText]}
+      >
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+/** Render the next face without a player, stickers, links or a receipt.
+ * Resolve visibility before consulting any media or shared post poster. */
+export const StoryStill = memo(function StoryStill({ item }: { item?: HydratedStory }) {
+  if (!item) return null;
+  const content = storyContent(item);
+  if (content.kind === 'hidden' || content.kind === 'unavailable') return null;
+  const background = item.background ?? '#1a1a1a';
+  const post = item.kind === 'post';
+  if (content.kind === 'text') {
+    return (
+      <LinearGradient colors={[background, item.backgroundEnd ?? background]} style={styles.frame}>
+        <StoryWords text={content.text} post={post} />
+      </LinearGradient>
+    );
+  }
+  const uri =
+    content.kind === 'video' ? (content.poster ?? item.sharedPost?.media?.thumbUrl) : content.url;
+  return (
+    <View style={[styles.frame, { backgroundColor: background }]}>
+      {uri && (
+        <Image
+          source={{ uri }}
+          cachePolicy="memory"
+          contentFit={post ? 'contain' : item.fit}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+    </View>
+  );
+});
+
 export function StoryMedia(props: MediaProps) {
   const { t } = useTranslation();
   const { item, onReady, onError, failed } = props;
@@ -141,15 +186,7 @@ export function StoryMedia(props: MediaProps) {
         : undefined;
   const picture =
     content.kind === 'text' ? (
-      <View style={[styles.center, post && styles.postWords]}>
-        <Text
-          adjustsFontSizeToFit
-          numberOfLines={post ? 8 : undefined}
-          style={[styles.words, post && styles.postText]}
-        >
-          {content.text}
-        </Text>
-      </View>
+      <StoryWords text={content.text} post={!!post} />
     ) : content.kind === 'image' ? (
       <Image
         source={{ uri: content.url }}

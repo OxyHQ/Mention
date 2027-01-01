@@ -13,6 +13,9 @@ import type { HighlightDraft } from '../openHighlightSheet';
 
 const mockAssets = { list: jest.fn(), access: jest.fn() };
 let mockEpoch = 0;
+jest.mock('@oxy.so/bloom/chat-indicators', () => ({
+  StoryRing: ({ children }: React.PropsWithChildren) => children,
+}));
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({
     user: { id: 'owner' },

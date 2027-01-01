@@ -26,6 +26,9 @@ const mockReleaseRooms = jest.fn();
 const mockWatchRooms = jest.fn((..._args: unknown[]) => mockReleaseRooms);
 const mockProfiles = new Map<string, object>();
 let mockVisible = true;
+jest.mock('@oxy.so/bloom/chat-indicators', () => ({
+  StoryCollection: ({ children }: React.PropsWithChildren) => children,
+}));
 jest.mock('@react-native-async-storage/async-storage', () => ({ removeItem: jest.fn() }));
 jest.mock('@/lib/syraApi', () => ({
   syraLinkedClient: { get: (...args: unknown[]) => mockGetRooms(...args) },

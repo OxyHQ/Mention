@@ -2,7 +2,7 @@ import { lazy, Suspense, type ReactNode, type ComponentProps } from 'react';
 import Animated from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { MEDIA_VARIANT_AVATAR_LG } from '@mention/shared-types/post';
-import { StoryRing } from '@oxy.so/bloom/chat-indicators';
+import { StoryCollection, StoryRing } from '@oxy.so/bloom/chat-indicators';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
 import type { ProfileHeaderBaseProps } from '@/components/Profile/types';
 import DefaultAvatar from '@/assets/images/default-avatar.jpg';
@@ -36,9 +36,10 @@ export default function ProfileStoryRing({
   if (!group) return children;
   const size = diameter - 2 * (STROKE + GAP);
   return (
-    <>
+    <StoryCollection activeId={dialog?.position.group.user.id}>
       <Animated.View style={frameStyle}>
         <StoryRing
+          storyId={author}
           size={size}
           state={group.allSeen ? 'seen' : group.closeFriends ? 'closeFriends' : 'unseen'}
           thickness={STROKE}
@@ -62,6 +63,6 @@ export default function ProfileStoryRing({
           <StoryDialog {...dialog} />
         </Suspense>
       )}
-    </>
+    </StoryCollection>
   );
 }
