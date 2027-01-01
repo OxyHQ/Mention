@@ -20,6 +20,37 @@ async function observeFrames(page: Page, index = 0) {
   return page.locator('video[data-playback-subject="true"]');
 }
 
+test('Guest Watch keeps the transport reachable when the window gets shorter', async ({
+  page,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 1480, height: 900 });
+  await arrangeVideoPost(page, 'mp4');
+  await page.goto(`/watch/${POST_ID}/0`);
+  const video = await observeFrames(page);
+  const invitation = page.getByTestId('sign-in-banner');
+  const player = page.getByTestId('watch-player-controls');
+  await expect(invitation).toBeVisible();
+  for (const [width, height] of [
+    [1480, 245],
+    [1480, 195],
+    [320, 245],
+    [390, 320],
+    [1480, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    if (height < 320) await expect(invitation).toHaveCount(0);
+    else await expect(invitation).toBeVisible();
+    await expect(video).toBeVisible();
+    await player.focus();
+    for (const name of [/^(?:Pause|Play)$/, 'Settings', 'Full screen']) {
+      // Check actual pointer targeting, not just a nonzero bounding box.
+      await player.getByRole('button', { name, exact: true }).click({ trial: true });
+    }
+  }
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
 test('Watch keeps its decoder in the right column while browsing the app', async ({
   page,
   candidate,
