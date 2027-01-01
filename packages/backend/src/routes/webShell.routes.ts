@@ -2409,23 +2409,29 @@ const SHARE_IMAGE_PRIVATE_CACHE = 'private, max-age=3600';
 
 /**
  * What a share image is drawn from (`drawn`), or the original artwork it sends to (`original`: a
- * title whose license allows no derivatives), and how the answer may be cached; null when there is
- * none to show.
+ * title whose license allows no derivatives), and how the answer may be cached; `barred`: a title
+ * this reader's country may not be shown (the answer is the film API's own, `451`); null when there
+ * is none to show.
  */
 type ShareImageAnswer =
   | { kind: 'drawn'; key: string; source: ShareImageSource; cache: string }
-  | { kind: 'original'; url: string; cache: string };
+  | { kind: 'original'; url: string; cache: string }
+  | { kind: 'barred' };
 
-/** A catalog title's share image (`filmShareImage`); null when it may not be shown here. */
+/** A catalog title's share image (`filmShareImage`); null when it has none to show. */
 function filmShareImageAnswer(
   entry: NonNullable<Awaited<ReturnType<typeof publishedFilm>>>,
   req: Request,
 ): ShareImageAnswer | null {
   const film = toCatalogFilm(entry);
+  const countries = entry.film.allowedCountries;
+  // Before any image is chosen, drawn or looked up: the title's artwork (its title logo among it) is
+  // never read for a reader outside its countries, or of unknown country.
+  if (!filmAllowedIn(countries, readerCountry(req.headers['cf-ipcountry']))) {
+    return { kind: 'barred' };
+  }
   // An adults-only title's artwork is never shown where anyone may see it.
   if (film.sensitiveContent) return null;
-  const countries = entry.film.allowedCountries;
-  if (!filmAllowedIn(countries, readerCountry(req.headers['cf-ipcountry']))) return null;
   const cache = isCountryLimited(countries) ? SHARE_IMAGE_PRIVATE_CACHE : SHARE_IMAGE_PUBLIC_CACHE;
   const image = filmShareImage(film, filmArtworkMayBeAltered(entry.film));
   if (!image) return null;
@@ -2500,6 +2506,14 @@ router.get(
       if (!found) {
         res.setHeader('Cache-Control', 'no-store');
         res.status(404).type('text/plain').send('Not found');
+        return;
+      }
+      if (found.kind === 'barred') {
+        // As the film's API answers a reader outside its countries (`GET /watch/films/:id`), and for
+        // the same reader: the answer is theirs alone, never kept for another country.
+        res.vary('CF-IPCountry');
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.status(451).json({ error: 'unavailable_in_country' });
         return;
       }
       if (found.kind === 'original') {

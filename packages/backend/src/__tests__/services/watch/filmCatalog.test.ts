@@ -27,7 +27,7 @@ import {
   toCatalogFilm,
   toCatalogFilmDetail,
 } from '../../../services/watch/filmCatalog';
-import { filmAllowedIn } from '../../../services/watch/filmAvailability';
+import { filmAllowedIn, isCountryLimited } from '../../../services/watch/filmAvailability';
 import { mapFilmPageOg } from '../../../services/webshell/filmPage';
 import { filmContent } from '../../../services/webshell/prerenderPages';
 import {
@@ -1050,6 +1050,79 @@ describe("a publisher's subtitle file's encoding", () => {
   });
 });
 
+describe('the 1931 films of the US public domain', () => {
+  const slugs = [
+    'dracula-1931',
+    'frankenstein-1931',
+    'city-lights-1931',
+    'the-public-enemy-1931',
+    'monkey-business-1931',
+  ];
+  const films = CATALOG_FILMS.filter((item) => slugs.includes(item.slug));
+
+  it('are the five, each public domain, never monetized, shown in the United States only and never the hero', () => {
+    expect(films.map((film) => film.slug).sort()).toEqual([...slugs].sort());
+    for (const film of films) {
+      expect(film.kind, film.slug).toBe('movie');
+      expect(film.year, film.slug).toBe(1931);
+      expect(film.licenseId, film.slug).toBe('PDM');
+      expect(film.nonMonetizedLock, film.slug).toBe(true);
+      expect(film.allowedCountries, film.slug).toEqual(['US']);
+      expect(film.featuredRank, film.slug).toBeNull();
+      // Legal cleared the title cards of City Lights and Monkey Business only (`adapted`, shown where the films are).
+      if (film.slug === 'city-lights-1931' || film.slug === 'monkey-business-1931') {
+        expect(
+          film.titleLogos?.map((logo) => logo.source),
+          film.slug,
+        ).toEqual(['adapted']);
+      } else {
+        expect(film.titleLogos, film.slug).toBeUndefined();
+      }
+      expect(film.download.url, film.slug).toStartWith('https://archive.org/download/');
+      expect(film.attribution, film.slug).toEndWith('Public domain in the United States.');
+      expect(film.rights.licensor, film.slug).toBe('Public domain (United States)');
+      // Shown to a reader in the United States, never to another country or to one whose country is unknown.
+      expect(filmAllowedIn(film.allowedCountries, 'US'), film.slug).toBe(true);
+      expect(filmAllowedIn(film.allowedCountries, 'ES'), film.slug).toBe(false);
+      expect(filmAllowedIn(film.allowedCountries, null), film.slug).toBe(false);
+      expect(isCountryLimited(film.allowedCountries), film.slug).toBe(true);
+    }
+  });
+
+  it('speak English, but City Lights, which is silent with synchronized music', () => {
+    for (const film of films) {
+      expect(film.spokenAudioLanguages, film.slug).toEqual(
+        film.slug === 'city-lights-1931' ? ['zxx'] : ['en'],
+      );
+    }
+  });
+
+  it('cut the modern logo off the head of Monkey Business only, and take its frames from the trimmed file', () => {
+    for (const film of films) {
+      expect(film.download.trimStartSec, film.slug).toBe(
+        film.slug === 'monkey-business-1931' ? 33 : undefined,
+      );
+      expect(film.download.master, film.slug).toBeUndefined();
+      // Every frame is a time of the stored feature, which is shorter than the file by the cut.
+      const kept = film.runtimeMinutes * 60 + 30;
+      expect(film.backdrop.at, film.slug).toBeLessThan(kept);
+      expect(film.poster.at, film.slug).toBeLessThan(kept);
+      if (film.trailer) {
+        expect(film.trailer.seconds, film.slug).toBe(10);
+        expect(film.trailer.at + film.trailer.seconds, film.slug).toBeLessThan(kept);
+      }
+    }
+  });
+
+  it('name no mark or studio in their words', () => {
+    for (const film of films) {
+      for (const { text, language } of film.synopsis) {
+        expect(text, `${film.slug} ${language}`).not.toMatch(/universal|paramount|warner|metro/i);
+      }
+    }
+  });
+});
+
 describe('La Educación Prohibida', () => {
   const film = CATALOG_FILMS.find((item) => item.slug === 'la-educacion-prohibida');
 
@@ -1069,7 +1142,8 @@ describe('La Educación Prohibida', () => {
     expect(film.attribution).toBe('La Educación Prohibida, German Doin, CC BY-NC-SA 3.0');
     expect(film.rights.sourceUrl).toBe('https://educacionprohibida.com/?p=legales');
     expect(film.allowedCountries).toBeNull();
-    expect(film.titleLogos).toBeUndefined();
+    // The producers' own logo as published, under the same credit line.
+    expect(film.titleLogos?.map((logo) => logo.source)).toEqual(['official']);
     expect(film.spokenAudioLanguages).toEqual(['es', 'pt']);
   });
 

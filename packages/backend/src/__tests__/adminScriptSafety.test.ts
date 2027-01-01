@@ -34,6 +34,8 @@ const READ_ONLY_SCRIPTS = new Set([
   // Reads posts and profiles; its only write is the sitemap cache in Redis, a
   // derived value every run replaces. Launched on a schedule, takes no input.
   'buildSitemaps.ts',
+  // Requests a film's public addresses from wherever it runs and prints the answers; no database, no write.
+  'checkFilmCountry.ts',
 ]);
 
 /**

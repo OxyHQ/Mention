@@ -202,6 +202,7 @@ export function artFields(
             title: logo.title,
             alt: logo.alt,
             source: logo.source,
+            ...(logo.credit ? { credit: logo.credit } : {}),
           })),
         }
       : {}),

@@ -1986,6 +1986,7 @@ describe('webShell routes (integration)', () => {
   describe("a catalog film's pages", () => {
     const FILM_VIDEO = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5b';
     const FILM_STILL = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5c';
+    const FILM_LOGO = '0193a1b2c3d47e5f8a9b0c1d2e3f4a5d';
     const slug = `id-film-${ABSENT_POST_ID.slice(-4)}`;
     let filmId = '';
     const host = new URL(config.web.origin).hostname;
@@ -2013,6 +2014,7 @@ describe('webShell routes (integration)', () => {
               durationSec: 600,
             },
             { id: FILM_STILL, type: 'image', width: 1672, height: 941 },
+            { id: FILM_LOGO, type: 'image', width: 600, height: 120 },
           ],
         },
       });
@@ -2021,6 +2023,16 @@ describe('webShell routes (integration)', () => {
         .values({
           postId: filmId,
           backdropFileId: FILM_STILL,
+          titleLogoFileId: FILM_LOGO,
+          titleLogos: [
+            {
+              language: 'en',
+              fileId: FILM_LOGO,
+              title: 'An id film',
+              alt: 'An id film',
+              source: 'adapted',
+            },
+          ],
           slug,
           kind: 'short',
           title: 'An id film',
@@ -2153,6 +2165,44 @@ describe('webShell routes (integration)', () => {
           expect(res.text, String(country)).not.toContain('Hello');
           expect(res.headers['cache-control'], String(country)).toBe('no-store');
         }
+      });
+
+      it('answers its share image 451 outside its countries, and names its title logo to no reader there', async () => {
+        // A film whose license allows no derivatives shares its original artwork: the answer inside is a redirect.
+        await getDb()
+          .update(postFilms)
+          .set({
+            licenseName: 'CC BY-ND 4.0',
+            licenseUrl: 'https://creativecommons.org/licenses/by-nd/4.0/',
+            allowsDerivatives: false,
+          })
+          .where(eq(postFilms.postId, filmId));
+        const shown = await inCountry(`/watch/${filmId}/share.jpg`, 'US');
+        expect(shown.status).toBe(302);
+        expect(shown.headers['cache-control']).toBe('private, max-age=3600');
+        for (const country of ['ES', 'XX', 'T1', undefined]) {
+          const res = await inCountry(`/watch/${filmId}/share.jpg`, country);
+          expect(res.status, String(country)).toBe(451);
+          expect(res.headers['cache-control'], String(country)).toBe('private, no-store');
+          expect(res.headers.vary ?? '', String(country)).toContain('CF-IPCountry');
+          expect(res.headers.location, String(country)).toBeUndefined();
+          expect(res.text, String(country)).not.toContain(FILM_STILL);
+          expect(res.text, String(country)).not.toContain(FILM_LOGO);
+        }
+        // Its old address under the slug is sent to the id's first, whatever the reader's country.
+        expect((await inCountry(`/watch/${slug}/share.jpg`, 'ES')).status).toBe(301);
+      });
+
+      it('names its artwork and title logo to nobody outside its countries, in its page or its head', async () => {
+        for (const country of ['ES', 'XX', undefined]) {
+          const hidden = await inCountry(`/watch/${filmId}`, country);
+          expect(hidden.text, String(country)).not.toContain(FILM_LOGO);
+          expect(hidden.text, String(country)).not.toContain(FILM_STILL);
+          expect(hidden.text, String(country)).not.toContain('share.jpg');
+          expect(hidden.text, String(country)).toContain('property="og:image" content="');
+        }
+        const shown = await inCountry(`/watch/${filmId}`, 'US');
+        expect(shown.text).toContain('share.jpg');
       });
 
       it('is a page of its own to each reader, indexed only where it is shown, naming no film elsewhere', async () => {

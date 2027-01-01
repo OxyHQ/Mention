@@ -89,6 +89,8 @@ export interface StoredFilmTitleLogo {
   alt: string;
   /** `adapted` only for a film whose license allows derivatives (the catalog drops it otherwise). */
   source: FilmLogoSource;
+  /** Its own credit, when its license asks for one beside the film's (shown on the film's page). */
+  credit?: { credit: string; license: { name: string; url: string } };
 }
 
 /** One image of a film's backdrop pool as stored: an image file of the film's post, by its key. */

@@ -264,7 +264,8 @@ async function probeAudio(path: string): Promise<ProbedAudio[]> {
 }
 
 /**
- * The whole film re-encoded for streaming (H.264, 8-bit), no cut: from `video`, which may be a
+ * The whole film re-encoded for streaming (H.264, 8-bit), cut only of the `trimStartSec` of its head
+ * (a distributor's logo; `artwork` is then cut from this trimmed file): from `video`, which may be a
  * master read where it is, with its sound from `audio` when the master keeps it apart, and to
  * square pixels of `size` when given. With `audioTracks` the feature's own sound and each extra
  * track are muxed as AAC streams tagged with their language and name (`lib/filmEncoding.ts`), and
@@ -281,6 +282,7 @@ async function encodeForStreaming(
     copyVideo,
     durationSec,
     hdr,
+    trimStartSec,
   }: {
     size?: { width: number; height: number };
     audio?: string;
@@ -289,6 +291,7 @@ async function encodeForStreaming(
     copyVideo?: boolean;
     durationSec?: number;
     hdr?: FilmHdrSource;
+    trimStartSec?: number;
   } = {},
 ): Promise<void> {
   const definitions = tracks?.film.audioTracks;
@@ -305,6 +308,7 @@ async function encodeForStreaming(
       copyVideo,
       durationSec,
       hdr,
+      trimStartSec,
       originalIsAac,
       ...(definitions && tracks ? { tracks: { definitions, extras: tracks.extras } } : {}),
     }),
@@ -356,10 +360,16 @@ async function filmSource(
   film: CatalogFilmDefinition,
   dir: string,
 ): Promise<{ path: string; mime: string; facts: Probe }> {
-  const { url, mime, master, audioUrl, audioLayout, audioLanguage } = film.download;
+  const { url, mime, master, audioUrl, audioLayout, audioLanguage, trimStartSec } = film.download;
   const encoded = join(dir, `${film.slug}-streaming.mp4`);
   // Refused before anything is downloaded.
   assertFilmAudioTracks(film);
+  if (trimStartSec !== undefined && (!Number.isFinite(trimStartSec) || trimStartSec < 0)) {
+    throw new Error(`${film.slug}: trimStartSec is a number of seconds, never negative`);
+  }
+  if (trimStartSec && master) {
+    throw new Error(`${film.slug}: trimStartSec is for a downloaded file, not a master`);
+  }
   const withAudio = film.audioTracks
     ? async () => ({ film, extras: await downloadExtraAudio(film, dir) })
     : undefined;
@@ -396,7 +406,13 @@ async function filmSource(
     ? join(dir, `${film.slug}-remux.${mime === 'video/mp4' ? 'mp4' : 'webm'}`)
     : original;
   // An MP4 with nothing else to change: its lossless remux (only the audio tag differs) is the stored file, the picture untouched.
-  if (!size && !film.audioTracks && !film.hdr && (!hasAudioTag || mime === 'video/mp4')) {
+  if (
+    !size &&
+    !film.audioTracks &&
+    !film.hdr &&
+    !trimStartSec &&
+    (!hasAudioTag || mime === 'video/mp4')
+  ) {
     return { path: source, mime, facts: hasAudioTag ? await probe(source) : facts };
   }
   await encodeForStreaming(source, encoded, {
@@ -405,17 +421,24 @@ async function filmSource(
     // The picture is kept when nothing asks to change it: H.264, 8-bit, square pixels, SDR.
     copyVideo:
       !!film.audioTracks &&
+      !trimStartSec &&
       !size &&
       !film.hdr &&
       facts.videoCodec === 'h264' &&
       facts.pixelFormat === 'yuv420p',
-    durationSec: film.audioTracks ? facts.durationSec : undefined,
+    durationSec: film.audioTracks ? facts.durationSec - (trimStartSec ?? 0) : undefined,
     hdr: film.hdr,
+    trimStartSec,
   });
   const encodedFacts = await probe(encoded);
-  if (film.audioTracks && encodedFacts.durationSec < facts.durationSec - 1) {
+  const keptSec = facts.durationSec - (trimStartSec ?? 0);
+  if (film.audioTracks && encodedFacts.durationSec < keptSec - 1) {
+    throw new Error(`${film.slug}: encoded ${encodedFacts.durationSec}s of a ${keptSec}s feature`);
+  }
+  // The stored file is the trimmed one: a cut that left nothing (or all of it) is a wrong offset.
+  if (trimStartSec && (keptSec <= 0 || encodedFacts.durationSec > keptSec + 1)) {
     throw new Error(
-      `${film.slug}: encoded ${encodedFacts.durationSec}s of a ${facts.durationSec}s feature`,
+      `${film.slug}: trimming ${trimStartSec}s of a ${facts.durationSec}s file left ${encodedFacts.durationSec}s`,
     );
   }
   return { path: encoded, mime: 'video/mp4', facts: encodedFacts };
@@ -1011,11 +1034,18 @@ function filmLogoAsset(name: string): string {
 /**
  * The definition with each title logo it names by `asset` stored in @mention's Oxy Files and named by
  * its file: the large upload deduplicates by content, so every run names the same file.
+ *
+ * `limitTo`: the countries the film is limited to. Oxy stores a file public (its upload takes no
+ * countries and no service call makes a private user-media file public afterwards), so each logo is
+ * limited in the very next call, before anything else of the run reads or writes, which keeps the
+ * time its address answers anyone to that one call; the run limits every file of the film again
+ * before the film's block is written.
  */
 async function withStoredLogos(
   accountId: string,
   film: CatalogFilmDefinition,
   operatorId?: string,
+  limitTo?: readonly string[],
 ): Promise<CatalogFilmDefinition> {
   if (!film.titleLogos?.some((logo) => 'asset' in logo)) return film;
   const titleLogos: FilmTitleLogoDefinition[] = [];
@@ -1026,6 +1056,12 @@ async function withStoredLogos(
     }
     const { asset, ...rest } = logo;
     const fileId = await store(accountId, filmLogoAsset(asset), 'image/png', operatorId);
+    if (limitTo?.length) {
+      await limitFiles(accountId, operatorId, [fileId], {
+        kind: 'restrict',
+        countries: [...limitTo],
+      });
+    }
     titleLogos.push({ ...rest, fileId });
   }
   return { ...film, titleLogos };
@@ -1251,11 +1287,18 @@ async function resolveArt(
     apply,
     operatorId,
     artwork,
-  }: { apply: boolean; operatorId?: string; artwork: Map<string, FilmFile> | null },
+    limitTo,
+  }: {
+    apply: boolean;
+    operatorId?: string;
+    artwork: Map<string, FilmFile> | null;
+    /** The countries the film's files are limited to, when it has a list. */
+    limitTo?: readonly string[];
+  },
 ): Promise<{ film: CatalogFilmDefinition; artwork: Map<string, FilmFile> | null }> {
   if (!film.titleLogos?.some((logo) => 'asset' in logo)) return { film, artwork };
   const resolved = apply
-    ? await withStoredLogos(accountId, film, operatorId)
+    ? await withStoredLogos(accountId, film, operatorId, limitTo)
     : plannedLogos(film, storedLogos);
   return { film: resolved, artwork: (await definedArtwork(accountId, resolved)) ?? artwork };
 }
@@ -1598,7 +1641,14 @@ async function main(): Promise<void> {
           .where(eq(postFilms.postId, postId))
           .limit(1);
         if (written && inScope(scope, 'art')) {
-          const art = await resolveArt(accountId, film, null, { apply, operatorId, artwork });
+          const art = await resolveArt(accountId, film, null, {
+            apply,
+            operatorId,
+            artwork,
+            ...(isCountryLimited(written.allowedCountries)
+              ? { limitTo: written.allowedCountries }
+              : {}),
+          });
           const artPlan = await planFilm(art.film, written, new Set(['art']), art.artwork, files);
           // The artwork added to the film is limited like the rest before the post lists it.
           const restore = await limitFiles(
@@ -1618,7 +1668,12 @@ async function main(): Promise<void> {
         continue;
       }
       const art = inScope(scope, 'art')
-        ? await resolveArt(accountId, film, stored.titleLogos, { apply, operatorId, artwork })
+        ? await resolveArt(accountId, film, stored.titleLogos, {
+            apply,
+            operatorId,
+            artwork,
+            ...(action.kind === 'restrict' ? { limitTo: action.countries } : {}),
+          })
         : { film, artwork };
       // The audio group, named, rebuilds the feature when its tracks differ from the stored ones. The film keeps
       // its old feature until the new one's whole ladder is stored: then, and only then, the swap is written.

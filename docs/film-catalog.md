@@ -114,17 +114,17 @@ not available (`noindex`), and its API answer is `451`.
 
 What the countries decide, for a reader outside them or of unknown country:
 
-| Surface                                                           | Answer                                                                                                          |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Browse, rows, hero, sections, search, Continue watching           | The film is not there.                                                                                          |
-| `GET /watch/films/:id` (by id or slug)                            | `451 unavailable_in_country` with its slug and title only; no stream, files, synopsis or credits.               |
-| The film's post by id, and a repost, quote or reply of it         | The post is not readable (`readableCatalogFilmIds`), as a draft is not.                                         |
-| `/watch/<id>` page                                                | `noindex,follow`, no canonical, its title and "not available in your country" only; `private, no-store`.        |
-| `/watch/<id>/share.jpg`, `og:image`                               | None; the brand image.                                                                                          |
-| `/watch/<id>/subtitles/<lang>.vtt`                                | `404`, as for a film with no such track; for a reader inside, `private, no-store`.                              |
-| `/sitemaps/static.xml`, `/sitemaps/videos.xml`, Watch's tab pages | The film is in none of them: a sitemap is one document for every reader and names its stream and thumbnail.     |
-| ActivityPub, the outbox, relays                                   | Never: a catalog post is never federated (`federate` is false by a CHECK, `isCatalogPost`). Mention has no RSS. |
-| Mention MCP                                                       | Reads go through the same hydration with no proven country, so a limited film is never read through it.         |
+| Surface                                                           | Answer                                                                                                                           |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Browse, rows, hero, sections, search, Continue watching           | The film is not there.                                                                                                           |
+| `GET /watch/films/:id` (by id or slug)                            | `451 unavailable_in_country` with its slug and title only; no stream, files, synopsis or credits.                                |
+| The film's post by id, and a repost, quote or reply of it         | The post is not readable (`readableCatalogFilmIds`), as a draft is not.                                                          |
+| `/watch/<id>` page                                                | `noindex,follow`, no canonical, its title and "not available in your country" only; `private, no-store`.                         |
+| `/watch/<id>/share.jpg`, `og:image`                               | `451 unavailable_in_country` (`private, no-store`, `Vary: CF-IPCountry`) and no image; the page's `og:image` is the brand image. |
+| `/watch/<id>/subtitles/<lang>.vtt`                                | `404`, as for a film with no such track; for a reader inside, `private, no-store`.                                               |
+| `/sitemaps/static.xml`, `/sitemaps/videos.xml`, Watch's tab pages | The film is in none of them: a sitemap is one document for every reader and names its stream and thumbnail.                      |
+| ActivityPub, the outbox, relays                                   | Never: a catalog post is never federated (`federate` is false by a CHECK, `isCatalogPost`). Mention has no RSS.                  |
+| Mention MCP                                                       | Reads go through the same hydration with no proven country, so a limited film is never read through it.                          |
 
 Every answer that differs by country is `private` or `no-store` and `Vary: CF-IPCountry`, so no shared
 cache keeps one country's answer for another. A title that was worldwide first is the exception for a
@@ -184,6 +184,17 @@ included**: the same fail-closed rule as Mention's own surfaces. What the seed d
 - A plan (dry run) prints `files: … limited to US before the film is written` (or `released`) and calls
   Oxy for nothing.
 
+**Is a file ever public before it is limited?** Briefly, and only its unnamed address. Oxy's uploads take no
+country list (the upload bodies are strict: `visibility` is the only access field), and no service call makes a
+private user-media file public afterwards (`PATCH /assets/:id/visibility` is the owner's own session; the service's
+`/service/app/:id/visibility` is for the application's own files, not @mention's), so "upload private, limit, then
+publish" is not available to the seed. A limit may be set on a private file (it is recorded and applied if the file
+becomes public), which does not help a file that never becomes public. What the seed does instead: a title logo is
+limited in the very next call after it is stored (`withStoredLogos`), before anything else of the run reads or writes,
+and every file is limited again before the film's block is written; Mention names a file's address to no reader
+until then. Oxy purges the edge copies of every object it marks. The address of an unmarked file is a UUIDv7 nobody
+has been told, so what is open in that one call is an address nobody can ask for.
+
 Objects on Oxy are content-addressed and shared by every file with the same bytes, and an object carries what
 all the limits on those bytes say together (the lists of countries intersected). A limit on one file therefore
 limits every other file with the same bytes: a limited film never reuses the file of a worldwide one.
@@ -191,6 +202,28 @@ limits every other file with the same bytes: a limited film never reuses the fil
 `FILES_ARE_COUNTRY_RESTRICTED` (`services/watch/filmAvailability.ts`) records that the seed marks the files
 and Oxy enforces it at the CDN; it is the guard (`publishableCountries`) that kept a title with a list from
 being written while that was not so. Remove neither the list check nor the marking when changing it.
+
+**Checking a limit from outside.** A limit is proved by asking from a country the film is not shown in, never by
+reading the code. `packages/backend/src/scripts/checkFilmCountry.ts` (read-only) follows the film's page, its share image, its API
+answer and every address the API names (artwork with its card renditions, every title logo, the preview, the
+stream's playlists down to their first segment, the subtitles) hop by hop: Oxy answers `/<file id>` with a
+redirect to the content-addressed object (`/content/…`, `/variants/…`), and the limit lives on that object, so
+the last hop is the answer. The first line says where the requests leave the network as Cloudflare sees it
+(country and data centre): report that line, not where the machine is believed to be.
+
+```bash
+# Inside (a country the film is shown in): learn the addresses, expect 2xx.
+bun packages/backend/src/scripts/checkFilmCountry.ts --film=city-lights-1931 --expect=allowed --save-addresses=city-lights.json
+# Outside: the API answers 451 and names nothing, so probe the saved addresses, expect 451 on every one.
+bun packages/backend/src/scripts/checkFilmCountry.ts --film=city-lights-1931 --expect=blocked --addresses=city-lights.json
+```
+
+It exits 1 when an address answers otherwise than expected, or when Cloudflare challenges it (a challenged
+address has no answer of its own and is never counted as blocked; nothing here answers a challenge or names a
+country the request did not come from). Run it for both films of the US-only batch after every seed run that
+stores or changes their files, and before trusting a new film's files: the seed stores a file as public and limits
+it at once, before the film's block names its address to any reader, but only a request from outside shows that
+the limit holds at the CDN, its redirects, variants and edge copies included.
 
 ## Playback and downloads
 
@@ -482,6 +515,14 @@ finer age than the band (under 13, teen, adult).
 
 An editing master (`download.master`) is read where it is and re-encoded whole for streaming.
 
+**Trimming a source's head.** A public-domain transfer may open with a modern distributor's logo or a
+reissue certificate that is not the film. `download.trimStartSec` cuts that many seconds off the start of
+the downloaded file: the seed (`streamingEncodeArgs`, `scripts/lib/filmEncoding.ts`) re-encodes the feature
+with the cut on the output, so it is frame-accurate and every stream loses the same head, and it never
+copies the picture when it cuts (a negative value, or one with `copyVideo`, stops the run). The frames of
+`backdrop`, `poster` and `trailer` (and `intro`) are read from the stored, trimmed file, so their `at` is
+against the feature as it is stored, not against the download. Not with `master`.
+
 **HDR sources.** A file that is HDR but does not say so (untagged PQ, as Netflix's Meridian MP4) names how it
 is coded in the definition's `hdr` (`transfer`, `primaries`, `matrix`, `tonemap`, and the `height` of the
 master). The seed (`hdrToSdrArgs`, `scripts/lib/filmEncoding.ts`) then states that colour (setparams), takes
@@ -558,6 +599,27 @@ and its credit on its page:
   Mention from their own title cards (CC BY-SA 4.0). Fight to Repair, Rewind, The University of Costumed
   Heroes and ShoeTool show no title card of their own (only an in-world sign or none), so they have no
   logo and their cover shows its art alone.
+- **Title graphics cut out by Mention** (`adapted`, CC BY and CC BY-SA films): Breakfast at the Bodega,
+  Butterflies, Game Day: SUPER VOLLEY ULTRA!, Gyani Maiya, Inundados, Little Hope, Loop, Luz y
+  Libertad, My Moon, Nani Ma, Pasión Oriental, Raccoon and the Light, Requiem, Terrarium, The Gem of
+  Alukar, The Minos Paradox and WAYUU – Sol Sal Sed. Each is the film's own title graphic with its
+  background removed and its lettering unchanged. Nani Ma's reads `nanima` (the Latin line; its script line is drawn
+  above it). Their `logoInk` is measured from the file: `light` for the white and pale inks (Game Day, Gyani
+  Maiya, Inundados, Little Hope, Loop, My Moon, Nani Ma, Pasión Oriental, Raccoon and the Light, Requiem, The Gem of
+  Alukar, The Minos Paradox, WAYUU), none for the inks that read on the light page.
+- **Title cards of City Lights and Monkey Business** (`adapted`, Public Domain Mark): each film's own title card
+  with its background removed and its lettering unchanged (Monkey Business's pale ink is `logoInk: 'light'`). Both
+  films are limited to the US (`allowedCountries`), and so is the logo: it is one of the film's files, limited
+  with the rest before the film's block names it (see "Geo-blocking" and "Checking a limit from outside").
+- **La Educación Prohibida** (`official`, CC BY-NC-SA 3.0): the producers' own transparent logo, as they published
+  it and unmodified (`logoInk: 'light'`: white lettering). Its credit line ("La Educación Prohibida, German
+  Doin, CC BY-NC-SA 3.0", the license linked) is the one Legal approved word for word and no logo changes it. The
+  logo has a line of its own under it, wherever the film's page is (the app's and the server-rendered one, outside
+  the collapsed About): "Title logo: La Educación Prohibida, German Doin · CC BY-NC-SA 3.0", the license linked.
+  That line is data, not code: a title logo may carry a `credit` (`{ credit, license }`, in the definition's
+  `titleLogo(…, credit)` and in the film block's `title_logos` JSON, so no migration), the film's detail answers it
+  as `titleLogoCredit` for the logo the reader is shown, and the page's label is `watch.films.titleLogoCredit`
+  (translated in every locale). The film stays without ads, payment or Boost (`non_monetized_lock`).
 
 A logo Mention ships is a PNG of `packages/backend/assets/film-logos/` (the build copies it into `dist/assets/`) named by the definition
 (`titleLogo('<file>', …)`, `asset`); the seed stores it in @mention's Oxy Files on the operator's request
