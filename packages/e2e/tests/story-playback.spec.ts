@@ -90,7 +90,12 @@ async function turning(page: Page) {
   );
 }
 
-async function swipe(page: Page, direction: 'next' | 'previous' | 'cancel', reduced = false) {
+async function swipe(
+  page: Page,
+  direction: 'next' | 'previous' | 'cancel' | 'down' | 'restore',
+  reduced = false,
+) {
+  const vertical = direction === 'down' || direction === 'restore';
   const active = page.getByTestId('story-dialog').getByTestId('story-viewer');
   await expect.poll(() => turning(page)).toBe(false);
   await active.getByTestId('story-viewer-next').tap({ trial: true });
@@ -105,15 +110,17 @@ async function swipe(page: Page, direction: 'next' | 'previous' | 'cancel', redu
           ? []
           : [
               {
-                x: rect.x + rect.width * (0.5 + move * (offset - 0.28)),
-                y: rect.y + rect.height * 0.46,
+                x: rect.x + rect.width * (vertical ? 0.69 : 0.5 + move * (offset - 0.28)),
+                y: rect.y + rect.height * (vertical ? 0.33 + offset : 0.46),
               },
             ],
     });
   try {
     await touch('touchStart');
     for (const delta of [0.04, 0.11, 0.18, 0.27, 0.35]) await touch('touchMove', delta);
-    if (reduced) {
+    if (vertical) {
+      await expect.poll(async () => (await box(active)).y).toBeGreaterThan(rect.y + 70);
+    } else if (reduced) {
       // Give the gesture a painted frame before sampling reduced motion.
       await page.evaluate(
         () =>
@@ -129,12 +136,16 @@ async function swipe(page: Page, direction: 'next' | 'previous' | 'cancel', redu
           timeout: 1600,
         })
         .toBe(true);
-    if (direction !== 'cancel') {
+    if (!vertical && direction !== 'cancel') {
       for (const delta of [0.42, 0.53, 0.62]) await touch('touchMove', delta);
     }
   } finally {
-    await touch(direction === 'cancel' ? 'touchCancel' : 'touchEnd');
+    await touch(direction === 'cancel' || direction === 'restore' ? 'touchCancel' : 'touchEnd');
     await client.detach();
+  }
+  if (direction === 'down') return;
+  if (direction === 'restore') {
+    await expect.poll(async () => Math.abs((await box(active)).y - rect.y)).toBeLessThan(1);
   }
   await expect
     .poll(() => turning(page), { message: 'The active face should settle flat' })
@@ -275,3 +286,77 @@ for (const reduced of [false, true]) {
     expect(candidate.scriptErrors).toEqual([]);
   });
 }
+
+test('a downward pull follows the finger, restores on cancel and dismisses on release', async ({
+  page,
+  candidate,
+}) => {
+  const seen = await installStories(page);
+  await page.goto('/');
+  await page.getByTestId(homeRing).tap();
+  await frame(page, firstAuthor.name.displayName);
+  await swipe(page, 'restore');
+  await frame(page, firstAuthor.name.displayName);
+  await swipe(page, 'down');
+  await expect(page.getByTestId('story-dialog')).toHaveCount(0);
+  await expect(page.getByTestId(homeRing)).toBeVisible();
+  await expect.poll(() => seen).toEqual([`story-${firstAuthor.id}`]);
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+test('a delayed neighboring highlight keeps the same reader until it is ready', async ({
+  page,
+  candidate,
+}) => {
+  const detail = gate();
+  await installStories(page, async (id) => {
+    if (id === secondHighlight.id) await detail.wait();
+  });
+  await page.goto(profile);
+  const strip = page.getByTestId('profile-highlights');
+  await expect(page.getByTestId(firstTile)).toBeVisible();
+  const layout = await box(strip);
+  try {
+    await page.getByTestId(firstTile).tap();
+    const first = await frame(page, firstHighlight.title);
+    const reader = await page.getByTestId('story-dialog').elementHandle();
+    await expect.poll(detail.requested).toBe(true);
+    await first.getByTestId('story-viewer-next').tap();
+    await expect.poll(() => turning(page), { intervals: [20, 32, 48] }).toBe(true);
+    await expect.poll(() => turning(page)).toBe(false);
+    expect(await reader.evaluate((node) => node.isConnected)).toBe(true);
+    expect((await box(strip)).height).toBe(layout.height);
+    detail.release();
+    await frame(page, secondHighlight.title);
+    expect(await reader.evaluate((node) => node.isConnected)).toBe(true);
+  } finally {
+    detail.release();
+  }
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+test('desktop fits the stage, keeps the background in place and supports arrows and Escape', async ({
+  page,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 1360, height: 860 });
+  await installStories(page);
+  await page.goto('/');
+  const ring = page.getByTestId(homeRing);
+  await ring.click();
+  const story = await frame(page, firstAuthor.name.displayName);
+  await expect(page.getByTestId('story-dialog-next')).toBeEnabled();
+  const rect = await box(story);
+  expect(rect.width).toBeLessThanOrEqual(481);
+  expect(rect.x + rect.width / 2).toBeCloseTo(680, 0);
+  expect(rect.y).toBeGreaterThanOrEqual(18);
+  expect(rect.y + rect.height).toBeLessThanOrEqual(842);
+  await page.getByTestId('story-dialog-next').click();
+  await frame(page, secondAuthor.name.displayName);
+  await page.keyboard.press('ArrowLeft');
+  await frame(page, firstAuthor.name.displayName);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('story-dialog')).toHaveCount(0);
+  await expect(ring).toBeVisible();
+  expect(candidate.scriptErrors).toEqual([]);
+});
