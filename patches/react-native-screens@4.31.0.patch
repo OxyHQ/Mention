@@ -317,9 +317,15 @@ index 12b506031ad4274800d731665831ec0cfb464f62..6f1b57c63ccecc9d891ff68f6848ba3d
  
              else -> {
 diff --git a/android/src/main/java/com/swmansion/rnscreens/gamma/stack/screen/StackScreenFragment.kt b/android/src/main/java/com/swmansion/rnscreens/gamma/stack/screen/StackScreenFragment.kt
-index 35e56db5eb2b2b842b201212b84c87b44f007e6a..eb91718cbd86e580e83a77d5334f2efb0cdd7418 100644
+index 35e56db5eb2b2b842b201212b84c87b44f007e6a..8b24fe54d5f3269b6794c25886317d29578398ba 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/gamma/stack/screen/StackScreenFragment.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/gamma/stack/screen/StackScreenFragment.kt
+@@ -38,4 +38,4 @@ internal class StackScreenFragment(
+-        enterTransition = Slide(Gravity.RIGHT)
++        enterTransition = if (canNavigateBack) Slide(Gravity.RIGHT) else null
+         exitTransition = Slide(Gravity.LEFT)
+         returnTransition = Slide(Gravity.RIGHT)
+         reenterTransition = Slide(Gravity.LEFT)
 @@ -99,7 +99,7 @@ internal class StackScreenFragment(
  
      private fun setupPreventNativeDismissCallback() {

@@ -89,6 +89,10 @@ detaches the covered screen, and the top fragment is resolved from the stack
 model. Popping the record (Back, predictive back, a JS pop) re-attaches it.
 Remove when Mention moves to react-native-screens 5.
 
+A new root has no previous route to slide over. Apply the native enter
+transition only to pushed screens. Keep the exit and re-entry transitions for
+a root covered and revealed by navigation.
+
 A Fabric host drop also has to release its Android stack. With Explore and
 Search open, reloading the development client could leave all three fragments
 and their back records in the activity. Back then tried to recreate a screen
