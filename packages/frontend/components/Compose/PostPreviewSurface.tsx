@@ -1,7 +1,6 @@
 import type React from 'react';
 import { View, ScrollView } from 'react-native';
-import { PageHeader } from '@oxy.so/bloom/page-header';
-import { useTranslation } from 'react-i18next';
+import { useDialogHeader } from '@oxy.so/bloom/dialog';
 import type { HydratedPost } from '@mention/shared-types';
 import PostItem from '@/components/Feed/PostItem';
 
@@ -20,11 +19,9 @@ export interface PostPreviewSurfaceProps {
 /**
  * How an unpublished post will look once it goes out.
  *
- * ONE surface for both unpublished things the composer holds — a scheduled post
- * (a server document) and a local draft — because "what will this look like" has
- * exactly one right answer, and two components answering it would drift. What
- * differs between them is the ACTIONS, so those are `children`; the rendering is
- * not negotiable and lives here.
+ * Local drafts, account drafts and scheduled posts share one preview. Its
+ * header belongs to the open dialog so Android Back, Escape and the visible
+ * arrow all return to the active tab. Unmounting restores the list header.
  *
  * It renders through `PostItem` — the SAME component the feed and post detail
  * render — deliberately: a preview built from its own markup would start telling
@@ -44,18 +41,11 @@ const PostPreviewSurface: React.FC<PostPreviewSurfaceProps> = ({
   onBack,
   children,
 }) => {
-  const { t } = useTranslation();
+  useDialogHeader({ title, onBack, showClose: false });
 
   return (
     <View className="flex-1">
-      <PageHeader
-        title={title}
-        subtitle={subtitle}
-        onBack={onBack}
-        backLabel={t('common.back', { defaultValue: 'Back' })}
-        safeArea={false}
-      />
-
+      {subtitle ? <View className="px-4 pb-2">{subtitle}</View> : null}
       {notice}
 
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>

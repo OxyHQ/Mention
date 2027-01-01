@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useDialogHeader } from '@oxy.so/bloom/dialog';
 import { Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { HydratedPost } from '@mention/shared-types';
@@ -60,30 +61,7 @@ jest.mock('@oxy.so/bloom/icons', () => ({
   RiSendPlaneLine: () => null,
 }));
 
-/** The header's back button and its title/subtitle, which the cases read. */
-jest.mock('@oxy.so/bloom/page-header', () => {
-  const react = jest.requireActual('react');
-  const { Text: RNText, TouchableOpacity, View: RNView } = jest.requireActual('react-native');
-  return {
-    PageHeader: (props: {
-      title: string;
-      subtitle?: React.ReactNode;
-      onBack: () => void;
-      backLabel: string;
-    }) =>
-      react.createElement(
-        RNView,
-        null,
-        react.createElement(TouchableOpacity, {
-          accessibilityRole: 'button',
-          accessibilityLabel: props.backLabel,
-          onPress: props.onBack,
-        }),
-        react.createElement(RNText, null, props.title),
-        props.subtitle,
-      ),
-  };
-});
+jest.mock('@oxy.so/bloom/dialog', () => ({ useDialogHeader: jest.fn() }));
 
 jest.mock('@oxy.so/bloom/button', () => {
   const react = jest.requireActual('react');
@@ -262,7 +240,9 @@ describe('ScheduledPostPreview', () => {
     const onCancel = jest.fn().mockResolvedValue(undefined);
     const tree = renderPreview({ onBack, onCancel });
 
-    press(tree, 'Back');
+    const header = jest.mocked(useDialogHeader).mock.lastCall?.[0];
+    expect(header).toMatchObject({ title: 'Preview', onBack, showClose: false });
+    act(() => header?.onBack?.());
 
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(onCancel).not.toHaveBeenCalled();

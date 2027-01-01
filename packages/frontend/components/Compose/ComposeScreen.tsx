@@ -89,6 +89,7 @@ import { RiGlobalLine } from '@oxy.so/bloom/icons/RiGlobalLine';
 import { OxyGroup } from '@oxy.so/bloom/icons/OxyGroup';
 import { OxyDotsHorizontal } from '@oxy.so/bloom/icons/OxyDotsHorizontal';
 import { PageHeader } from '@oxy.so/bloom/page-header';
+import type { SurfaceRenderFn } from '@oxy.so/bloom/surfaces';
 import { presentSheet } from '@/utils/sheet';
 import { Dialog, useDialogControl } from '@oxy.so/bloom/dialog';
 // Import types separately (not lazy loaded)
@@ -3144,7 +3145,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                   disabled={switchingDraft || isPosting}
                   onPress={() => {
                     let active = true;
-                    const opened = presentSheet((surface) => (
+                    const renderUnpublished: SurfaceRenderFn = (surface) => (
                       <Suspense fallback={null}>
                         <UnpublishedSheet
                           onClose={() => surface.dismiss()}
@@ -3212,7 +3213,13 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                           currentDraftId={currentDraftId}
                         />
                       </Suspense>
-                    ));
+                    );
+                    const title = t('compose.unpublished', { defaultValue: 'Unpublished' });
+                    const opened = presentSheet(renderUnpublished, {
+                      label: title,
+                      header: { title, largeTitle: false },
+                      scrollable: false,
+                    });
                     void opened.then(
                       () => {
                         active = false;
