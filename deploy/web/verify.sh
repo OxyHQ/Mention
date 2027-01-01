@@ -33,7 +33,19 @@ observed=''
 for path in / /explore; do
   if ! get "$path" 200 'text/html'; then continue; fi
   actual="$(entry "$work/body")" || fail "$path did not serve the Expo app"
-  if [[ -n "$expected" && "$actual" != "$expected" ]]; then fail "$path served a different release"; fi
+  # During rollout two successful requests can reach different Worker versions.
+  # Only retry a valid, older shell. Never accept that shell as the new release.
+  target="${expected:-$observed}"
+  if [[ -n "$target" && "$actual" != "$target" ]]; then
+    for wait_seconds in 2 4 8 16; do
+      echo "$path returned $actual, waiting ${wait_seconds}s for $target"
+      sleep "$wait_seconds"
+      get "$path" 200 'text/html' || fail "Could not confirm $path after a version mismatch"
+      actual="$(entry "$work/body")" || fail "$path did not serve the Expo app"
+      if [[ "$actual" == "$target" ]]; then break; fi
+    done
+    [[ "$actual" == "$target" ]] || fail "$path still served $actual, expected $target"
+  fi
   observed="$actual"
   grep -qi '^content-type: text/html' "$work/headers" || fail "$path is not HTML"
   grep -qi '^cache-control: .*no-\(cache\|store\)' "$work/headers" || fail "$path can retain a stale shell"
