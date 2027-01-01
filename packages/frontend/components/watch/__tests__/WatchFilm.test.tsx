@@ -318,7 +318,7 @@ it.each([true, false])(
 it('credits the displayed fallback logo and drops the credit on a film without one', () => {
   const titles = ['en', 'ca'].map((language) => ({
     language,
-    image: { url: language + '.png' },
+    image: { url: `${language}.png` },
     title: language,
     source: 'official',
     alt: language,

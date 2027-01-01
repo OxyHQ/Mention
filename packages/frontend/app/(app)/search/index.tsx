@@ -73,7 +73,7 @@ import { ExternalActorFollowButton } from '@/components/search/ExternalActorFoll
 import { useExternalActorResolve } from '@/hooks/useExternalActorResolve';
 import type { ExternalActorResolution } from '@/services/feedService';
 import { EmptyState } from '@/components/common/EmptyState';
-import { Error } from '@/components/Error';
+import { Error as ErrorState } from '@/components/Error';
 import { TrendItemRow } from '@/components/trending/TrendItemRow';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
@@ -131,7 +131,7 @@ const SEARCH_STALE_TIME = 5 * 60 * 1000;
 const SEARCH_GC_TIME = 30 * 60 * 1000;
 
 /** Placeholder rows painted while a tab that has a skeleton fetches its first page. */
-const SKELETON_ROW_COUNT = 8;
+const SKELETON_ROW_KEYS = Array.from({ length: 8 }, (_, index) => `skeleton-${index}`);
 
 /** Trending rows offered on the idle (no query) screen. */
 const MAX_IDLE_TRENDS = 5;
@@ -1302,13 +1302,13 @@ function SearchIndex() {
             // Match the first results to this tab's row anatomy. Existing
             // placeholderData retains populated results during refinement.
             if (activeTab === 'users') {
-              return <ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />;
+              return <ProfileCardSkeletonList count={SKELETON_ROW_KEYS.length} showFollowButton />;
             }
             if (activeTab === 'feeds') {
               return (
                 <View>
-                  {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
-                    <FeedCardSkeleton key={`feed-skeleton-${index}`} />
+                  {SKELETON_ROW_KEYS.map((key) => (
+                    <FeedCardSkeleton key={key} />
                   ))}
                 </View>
               );
@@ -1316,8 +1316,8 @@ function SearchIndex() {
             if (activeTab === 'starterPacks') {
               return (
                 <View>
-                  {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
-                    <View key={`pack-skeleton-${index}`} className="w-full px-3 py-2">
+                  {SKELETON_ROW_KEYS.map((key) => (
+                    <View key={key} className="w-full px-3 py-2">
                       <StarterPackCardSkeleton />
                     </View>
                   ))}
@@ -1336,7 +1336,7 @@ function SearchIndex() {
           }
           if (item.state === 'error') {
             return (
-              <Error
+              <ErrorState
                 title={t('search.error.title', 'Search failed')}
                 message={t(
                   'search.error.message',
@@ -1448,7 +1448,6 @@ function SearchIndex() {
       handleOpenList,
       handleOpenStarterPack,
       commitCurrentQuery,
-      tokens,
     ],
   );
 
