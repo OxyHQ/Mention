@@ -10,6 +10,8 @@ import { toast } from '@oxy.so/bloom/toast';
 import type { Href } from '@/lib/navigation/router';
 import { authenticatedClient } from '@/utils/api';
 import { ownStoryActions } from './highlightActions';
+import { storyCreation } from './storyCreation';
+import type { StoryStickerDraft } from './StoryMedia';
 import { storySession } from './storySession';
 import {
   type StoryAction,
@@ -21,7 +23,7 @@ import {
 import { showStoryMenu, showStoryViewers } from './storyMenus';
 
 const reactions = ['😂', '😮', '😍', '😢', '👏', '🔥'];
-type Operation = 'like' | 'reply' | 'reaction' | 'menu' | 'viewers';
+type Operation = 'like' | 'reply' | 'reaction' | 'menu' | 'viewers' | 'compose';
 
 interface Target {
   viewer?: string;
@@ -125,9 +127,36 @@ export function useStoryActions({
       await setStoryLiked(action, !item.liked);
     });
 
+  // Keep the page still even if opening the native picker backgrounds the
+  // viewer and unmounts the sticker that originally held playback.
+  const compose = (seed: StoryStickerDraft) =>
+    run('compose', async (action) => {
+      const available =
+        seed.kind === 'answer'
+          ? own &&
+            item.overlays.some(
+              (layer) =>
+                layer.kind === 'question' &&
+                !layer.question?.answer &&
+                layer.text === seed.question,
+            )
+          : item.overlays.some(
+              (layer) =>
+                layer.kind === 'add_yours' &&
+                layer.id === seed.overlayId &&
+                layer.text === seed.prompt,
+            );
+      if (available) await storyCreation.fromSticker(action.viewer, seed);
+    });
+
   const send = (emoji?: string) => {
     const text = draft.trim();
-    if (emoji ? !reactions.includes(emoji) : !text || text.length > MAX_STORY_TEXT_LENGTH) return;
+    if (emoji) {
+      const offered =
+        reactions.includes(emoji) ||
+        item.overlays.some((layer) => layer.kind === 'emoji' && layer.text === emoji);
+      if (!offered || !emoji.trim() || emoji.length > 16 || /[\p{L}\p{N}]/u.test(emoji)) return;
+    } else if (!text || text.length > MAX_STORY_TEXT_LENGTH) return;
     return run(emoji ? 'reaction' : 'reply', async (action) => {
       const path = storyPath(item.id);
       if (emoji) {
@@ -152,8 +181,10 @@ export function useStoryActions({
 
   const sending = pending === 'reply';
   return {
+    compose: viewer && canPost && live && storyCreation ? compose : undefined,
+    pending: !!pending,
     menu: pending === 'menu' || pending === 'viewers',
-    paused: Boolean(pending || focused || draft),
+    paused: Boolean(focused || draft),
     unsent,
     controls: {
       onMore: canManage || reader ? more : undefined,

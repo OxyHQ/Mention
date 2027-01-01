@@ -20,6 +20,13 @@ import StoryDialog from '../StoryDialog';
 
 const mockAuth = { user: { id: 'self' }, canUsePrivateApi: true };
 const mockPush = jest.fn();
+const mockFromSticker = jest.fn();
+let mockNative = true;
+jest.mock('../storyCreation', () => ({
+  get storyCreation() {
+    return mockNative ? { fromSticker: mockFromSticker } : null;
+  },
+}));
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/utils/openExternalLink', () => ({ openExternalLink: jest.fn() }));
@@ -89,7 +96,12 @@ function mount({
     expiresAt: new Date(Date.now() + (expired ? -1 : 1) * 86400000).toISOString(),
     viewerCount: own ? 7 : undefined,
     liked,
-    overlays: [{ id: 'layer', kind: 'poll' }],
+    overlays: [
+      { id: 'layer', kind: 'poll' },
+      { id: 'prompt', kind: 'add_yours', text: 'Favourite view' },
+      { id: 'question', kind: 'question', text: 'Where?' },
+      { id: 'emoji', kind: 'emoji', text: '😎' },
+    ],
     revealed,
   } as HydratedStory;
   const group = {
@@ -121,6 +133,7 @@ beforeEach(() => {
   signInAs('self');
   client = new QueryClient();
   mockAuth.canUsePrivateApi = true;
+  mockNative = true;
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -440,3 +453,84 @@ it('keeps web shortcuts out of fields and sliders and suspends them while a shee
     window.removeEventListener = remove;
   }
 });
+
+it('offers only the tapped story’s emoji alongside the quick reactions', async () => {
+  mount(other);
+  const layer = root.root.findByType(StoryLayers);
+  await act(async () => layer.props.onReact('💣'));
+  expect(api.post).not.toHaveBeenCalled();
+  await act(async () => layer.props.onReact('😎'));
+  expect(api.post).toHaveBeenCalledWith(
+    '/stories/entry/reactions',
+    { emoji: '😎' },
+    expect.anything(),
+  );
+  expect(api.post).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the story paused until the editor closes even after the sticker itself releases it', async () => {
+  const prompt = { kind: 'add_yours', overlayId: 'prompt', prompt: 'Favourite view' };
+  let finish!: () => void;
+  mockFromSticker.mockImplementation(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  mount(other);
+  const layer = root.root.findByType(StoryLayers);
+  await act(async () => layer.props.compose({ ...prompt, overlayId: 'another' }));
+  await act(async () =>
+    layer.props.compose({ kind: 'answer', question: 'Where?', answer: 'Here' }),
+  );
+  expect(mockFromSticker).not.toHaveBeenCalled();
+  let pending!: Promise<void>;
+  act(() => {
+    layer.props.onHold(true);
+    pending = layer.props.compose(prompt);
+    void layer.props.compose(prompt);
+  });
+  expect(mockFromSticker).toHaveBeenCalledTimes(1);
+  expect(mockFromSticker).toHaveBeenCalledWith('self', prompt);
+  act(() => layer.props.onHold(false));
+  expect(viewer().paused).toBe(true);
+  expect(layer.props.paused).toBe(true);
+  expect(viewer().onNext).toBeUndefined();
+  await act(async () => {
+    finish();
+    await pending;
+  });
+  expect(viewer().paused).toBe(false);
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it('allows the author to share an answer only from the open question and only before session turnover', async () => {
+  mount();
+  const compose = root.root.findByType(StoryLayers).props.compose;
+  const draft = { kind: 'answer', question: 'Where?', answer: 'Here' };
+  await act(async () => compose({ ...draft, question: 'Another question' }));
+  expect(mockFromSticker).not.toHaveBeenCalled();
+  await act(async () => compose(draft));
+  expect(mockFromSticker).toHaveBeenCalledWith('self', draft);
+  act(() => {
+    signInAs('next');
+    signInAs('self');
+  });
+  await compose(draft);
+  expect(mockFromSticker).toHaveBeenCalledTimes(1);
+});
+
+it.each(['web', 'restricted', 'guest', 'expired', 'archive', 'highlight'])(
+  'does not mount an authoring handler on %s',
+  (mode) => {
+    mockNative = mode !== 'web';
+    mockAuth.canUsePrivateApi = mode !== 'guest';
+    mount({
+      canPost: mode !== 'restricted',
+      expired: mode === 'expired',
+      archive: mode === 'archive',
+      highlight: mode === 'highlight',
+    });
+    expect(root.root.findByType(StoryLayers).props.compose).toBeUndefined();
+  },
+);

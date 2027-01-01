@@ -13,7 +13,7 @@ import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { authenticatedClient } from '@/utils/api';
 import { confirmDialog } from '@/utils/alerts';
 import StoryComposer from '../StoryComposer';
-import { StoryMedia } from '../StoryMedia';
+import { StoryMedia, type StoryStickerDraft } from '../StoryMedia';
 
 const mockUpload = jest.fn();
 const mockInvalidate = jest.fn();
@@ -59,11 +59,17 @@ const picker = launchImageLibraryAsync as jest.Mock;
 const close = jest.fn();
 let controller: AbortController;
 let tree: TestRenderer.ReactTestRenderer;
-function render(post?: HydratedPost, canPost = true) {
+function render(post?: HydratedPost, canPost = true, sticker?: StoryStickerDraft) {
   act(() => {
     tree = TestRenderer.create(
       <PostingAccessContext.Provider value={{ canPost, appealUrl: null }}>
-        <StoryComposer viewer="me" signal={controller.signal} onClose={close} post={post} />
+        <StoryComposer
+          viewer="me"
+          signal={controller.signal}
+          onClose={close}
+          post={post}
+          sticker={sticker}
+        />
       </PostingAccessContext.Provider>,
     );
   });
@@ -117,7 +123,7 @@ afterEach(() => {
   signOutForTests();
 });
 
-it('previews words, locks both audiences on the first tap and invalidates just this tray', async () => {
+it('previews words, locks both audiences on the first tap and refreshes only the reader’s tray and profile', async () => {
   render();
   expect(button('story-share').disabled).toBe(true);
   type('   ');
@@ -151,6 +157,11 @@ it('previews words, locks both audiences on the first tap and invalidates just t
     queryKey: viewerQueryKeys.storyTray('me'),
     exact: true,
   });
+  expect(mockInvalidate).toHaveBeenCalledWith({
+    queryKey: viewerQueryKeys.profileStories('me', 'me'),
+    exact: true,
+  });
+  expect(mockInvalidate).toHaveBeenCalledTimes(2);
   expect(mockSetQueryData).toHaveBeenCalledTimes(1);
   const [key, markAuthor] = mockSetQueryData.mock.calls[0];
   expect(key).toEqual(viewerQueryKeys.appearanceForUser('me', 'me'));
@@ -321,5 +332,103 @@ it.each(['restricted', 'signedOut'])('has no publication controls when %s', (mod
   expect(tree.root.findAllByType(Button).map((node) => node.props.testID)).not.toContain(
     'story-share',
   );
+  expect(request).not.toHaveBeenCalled();
+});
+
+const prompt = { kind: 'add_yours', overlayId: 'prompt-id', prompt: 'Your view' } as const;
+const sharedAnswer = { kind: 'answer', question: 'Where?', answer: 'Here' } as const;
+
+it('keeps the prompt local and requires an actual contribution before sharing a chain response', async () => {
+  render(undefined, true, prompt);
+  expect(tree.root.findByProps({ testID: 'story-prompt' }).props.children).toBe('Your view');
+  expect(button('story-share').disabled).toBe(true);
+  await press('story-share');
+  expect(request).not.toHaveBeenCalled();
+  type('Sunrise');
+  await press('story-close-friends');
+  expect(request.mock.calls[0][1]).toEqual({
+    kind: 'text',
+    text: 'Sunrise',
+    background: '#6d28d9',
+    backgroundEnd: '#db2777',
+    audience: 'close_friends',
+    respondsTo: { overlayId: 'prompt-id' },
+  });
+});
+
+it('publishes a standalone answer sticker without the responder or a text placeholder', async () => {
+  const privateRow = {
+    ...sharedAnswer,
+    id: 'private-id',
+    user: { id: 'private-user', username: 'private-name' },
+  };
+  render(undefined, true, privateRow);
+  const preview = tree.root.findByType(StoryMedia).props.item;
+  expect(preview.text).toBeUndefined();
+  expect(preview.overlays).toEqual([
+    {
+      id: 'answer',
+      rotation: 0,
+      kind: 'question',
+      x: 0.5,
+      y: 0.45,
+      text: 'Where?',
+      question: { answer: 'Here' },
+    },
+  ]);
+  expect(button('story-share').disabled).toBe(false);
+  await press('story-share');
+  expect(request.mock.calls[0][1]).toEqual({
+    kind: 'text',
+    audience: 'everyone',
+    background: '#6d28d9',
+    backgroundEnd: '#db2777',
+    overlays: [{ kind: 'question', x: 0.5, y: 0.45, text: 'Where?', question: { answer: 'Here' } }],
+  });
+  expect(mockUpload).not.toHaveBeenCalled();
+});
+
+it.each([prompt, sharedAnswer])(
+  'carries a $kind draft through the camera without copying private data',
+  async (seed) => {
+    render(undefined, true, seed);
+    takePhoto();
+    type('An afternoon');
+    await press('story-close-friends');
+    expect(request.mock.calls[0][1]).toEqual({
+      kind: 'image',
+      mediaId: 'media-id',
+      fit: 'cover',
+      audience: 'close_friends',
+      text: 'An afternoon',
+      ...(seed.kind === 'add_yours'
+        ? { respondsTo: { overlayId: 'prompt-id' } }
+        : {
+            overlays: [
+              { kind: 'question', x: 0.5, y: 0.45, text: 'Where?', question: { answer: 'Here' } },
+            ],
+          }),
+    });
+  },
+);
+
+it.each([prompt, sharedAnswer])(
+  'can close an untouched $kind editor without an upload or publication',
+  async (seed) => {
+    render(undefined, true, seed);
+    await back();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalled();
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(mockInvalidate).not.toHaveBeenCalled();
+  },
+);
+
+it('keeps invalid or empty answer content from creating a new question or starting a media upload', async () => {
+  render(undefined, true, { ...sharedAnswer, answer: ' ' });
+  takePhoto();
+  expect(button('story-share').disabled).toBe(true);
+  await press('story-share');
+  expect(mockUpload).not.toHaveBeenCalled();
   expect(request).not.toHaveBeenCalled();
 });

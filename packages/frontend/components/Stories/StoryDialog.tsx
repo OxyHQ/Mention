@@ -127,6 +127,8 @@ function StoryPage({
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState(false);
   const {
+    compose,
+    pending,
     menu,
     paused: editing,
     controls,
@@ -144,7 +146,7 @@ function StoryPage({
       router.push(href);
     },
   });
-  const blocked = menu || stickerHold || !foreground || controls.replySending;
+  const blocked = pending || stickerHold || !foreground;
   const stopped = paused || blocked || editing;
   const content = storyContent(item);
   const video = content.kind === 'video' && !failed;
@@ -273,6 +275,9 @@ function StoryPage({
                 open={open}
                 disabled={menu || !foreground}
                 onHold={setStickerHold}
+                compose={compose}
+                paused={stopped}
+                onReact={controls.onReact}
                 onStickerState={(id: string, state: StoryLayerState) => {
                   if (viewer)
                     updateStoryItem(client, viewer, owner, item.id, (story) => ({

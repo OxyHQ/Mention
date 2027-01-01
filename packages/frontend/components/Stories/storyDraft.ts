@@ -1,13 +1,16 @@
 import type { ImagePickerAsset } from 'expo-image-picker';
 import type { HydratedPost } from '@mention/shared-types/post';
 import {
+  MAX_STORY_ANSWER_LENGTH,
   MAX_STORY_TEXT_LENGTH,
+  type CreateStoryLayer,
   type CreateStoryRequest,
   type StoryMediaFit,
 } from '@mention/shared-types/story';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import type { LocalCapture } from '@/components/Camera/useCaptureUpload';
 import type { StoryFrame } from './tray';
+import type { StoryStickerDraft } from './StoryMedia';
 
 export const backgrounds = [
   ['#6d28d9', '#db2777'],
@@ -31,7 +34,41 @@ export interface StoryDraft {
   words: string;
   media?: StoryCapture;
   post?: HydratedPost;
+  sticker?: StoryStickerDraft;
   colors: readonly [string, string];
+}
+
+export function validStorySticker(sticker: StoryStickerDraft) {
+  if (sticker.kind === 'add_yours') {
+    return (
+      !!sticker.overlayId.trim() && !!sticker.prompt.trim() && sticker.prompt.trim().length <= 80
+    );
+  }
+  const answer = sticker.answer.trim();
+  const question = sticker.question.trim();
+  return (
+    !!answer && !!question && answer.length <= MAX_STORY_ANSWER_LENGTH && question.length <= 80
+  );
+}
+
+/** A shared answer is a read-only question sticker. The caption of a
+ * text-only story goes below the card, away from its centre. */
+function answerLayers(
+  sticker: StoryStickerDraft | undefined,
+  caption?: string,
+): CreateStoryLayer[] {
+  if (sticker?.kind !== 'answer' || !validStorySticker(sticker)) return [];
+  const layers: CreateStoryLayer[] = [
+    {
+      kind: 'question',
+      x: 0.5,
+      y: 0.45,
+      text: sticker.question.trim(),
+      question: { answer: sticker.answer.trim() },
+    },
+  ];
+  if (caption) layers.push({ kind: 'text', x: 0.5, y: 0.75, text: caption });
+  return layers;
 }
 
 export function galleryCapture(asset: ImagePickerAsset): StoryCapture | undefined {
@@ -51,9 +88,14 @@ export function galleryCapture(asset: ImagePickerAsset): StoryCapture | undefine
   };
 }
 
-export function storyPreview({ post, media, words, colors }: StoryDraft): StoryFrame {
+export function storyPreview({ post, media, words, colors, sticker }: StoryDraft): StoryFrame {
   const [background, backgroundEnd] = colors;
-  const base = { background, backgroundEnd, fit: 'cover' as const, overlays: [] };
+  const overlays = answerLayers(sticker, media ? undefined : words.trim()).map((layer) => ({
+    ...layer,
+    id: layer.kind === 'question' ? 'answer' : 'caption',
+    rotation: 0,
+  }));
+  const base = { background, backgroundEnd, fit: 'cover' as const, overlays };
   if (post) {
     const assets = post.content.media ?? [];
     const text = toReaderText(post.content.text ?? '').trim();
@@ -72,25 +114,32 @@ export function storyPreview({ post, media, words, colors }: StoryDraft): StoryF
     };
   }
   if (media) {
-    return { kind: media.kind, text: words.trim(), url: media.uri, fit: media.fit, overlays: [] };
+    return { kind: media.kind, text: words.trim(), url: media.uri, fit: media.fit, overlays };
   }
-  return { ...base, kind: 'text', text: words.trim() };
+  return { ...base, kind: 'text', text: overlays.length ? undefined : words.trim() };
 }
 
 /** Only the uploaded asset id or public post reference goes over the wire.
  * A caption belongs to a photo or movie. The shared post keeps its own text. */
 export function storyRequest(
-  { post, media, words, colors }: StoryDraft,
+  { post, media, words, colors, sticker }: StoryDraft,
   audience: 'everyone' | 'close_friends',
   mediaId?: string,
 ): CreateStoryRequest | undefined {
   const [background, backgroundEnd] = colors;
   if (post) {
-    if (!post.id || post.metadata?.visibility !== 'public' || media) return;
+    if (!post.id || post.metadata?.visibility !== 'public' || media || sticker) return;
     return { kind: 'post', sharedPostId: post.id, background, backgroundEnd, audience };
   }
   const text = words.trim();
   if (text.length > MAX_STORY_TEXT_LENGTH) return;
+  if (sticker && !validStorySticker(sticker)) return;
+  const attachment =
+    sticker?.kind === 'add_yours'
+      ? { respondsTo: { overlayId: sticker.overlayId } }
+      : sticker
+        ? { overlays: answerLayers(sticker, media ? undefined : text) }
+        : {};
   if (media) {
     if (!mediaId || mediaId.trim() !== mediaId || /^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(mediaId))
       return;
@@ -103,7 +152,17 @@ export function storyRequest(
       height: media.height,
       duration: media.duration,
       audience,
+      ...attachment,
     };
   }
-  if (text) return { kind: 'text', text, background, backgroundEnd, audience };
+  if (text || sticker?.kind === 'answer') {
+    return {
+      kind: 'text',
+      ...(sticker?.kind === 'answer' ? {} : { text }),
+      background,
+      backgroundEnd,
+      audience,
+      ...attachment,
+    };
+  }
 }

@@ -73,3 +73,45 @@ it('keeps the first video and the viewer’s withholding rules in the shared pre
   expect(preview.sharedPost?.media?.type).toBe('video');
   expect(storyContent(preview)).toEqual({ kind: 'unavailable' });
 });
+
+it('places text separately below a shared answer, with no identity or preview keys on the wire', () => {
+  const sticker = {
+    kind: 'answer',
+    question: ' Your day? ',
+    answer: ' Good! ',
+    profileId: 'private',
+  } as const;
+  const draft = { ...empty, sticker, words: ' Mine too ' };
+  const question = {
+    kind: 'question',
+    x: 0.5,
+    y: 0.45,
+    text: 'Your day?',
+    question: { answer: 'Good!' },
+  };
+  const caption = { kind: 'text', x: 0.5, y: 0.75, text: 'Mine too' };
+  expect(storyPreview(draft).overlays).toEqual([
+    { ...question, id: 'answer', rotation: 0 },
+    { ...caption, id: 'caption', rotation: 0 },
+  ]);
+  const body = storyRequest(draft, 'everyone');
+  expect(body?.overlays).toEqual([question, caption]);
+  expect(body?.text).toBeUndefined();
+  expect(body?.respondsTo).toBeUndefined();
+});
+
+it.each([
+  { kind: 'answer' as const, question: '', answer: 'ok' },
+  { kind: 'answer' as const, question: 'x'.repeat(81), answer: 'ok' },
+  { kind: 'answer' as const, question: 'why?', answer: 'x'.repeat(201) },
+  { kind: 'add_yours' as const, overlayId: ' ', prompt: 'Your view' },
+  { kind: 'add_yours' as const, overlayId: 'valid', prompt: '' },
+])('rejects malformed $kind payloads rather than dropping the original context', (sticker) => {
+  expect(storyRequest({ ...empty, sticker, words: 'A note' }, 'close_friends')).toBeUndefined();
+});
+
+it('cannot attach either sticker context to a shared post', () => {
+  const post = { id: 'post', metadata: { visibility: 'public' }, content: {} } as HydratedPost;
+  const sticker = { kind: 'answer', question: 'Where?', answer: 'Here' } as const;
+  expect(storyRequest({ ...empty, post, sticker }, 'everyone')).toBeUndefined();
+});

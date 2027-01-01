@@ -26,18 +26,20 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import type { UserAppearance } from '@/stores/appearanceStore';
 import { confirmDialog } from '@/utils/alerts';
 import { authenticatedClient } from '@/utils/api';
-import { StoryMedia } from './StoryMedia';
+import { StoryMedia, type StoryStickerDraft } from './StoryMedia';
 import {
   backgrounds,
   galleryCapture,
   storyPreview,
   storyRequest,
   type StoryCapture,
+  validStorySticker,
 } from './storyDraft';
 
 interface StoryComposerProps {
   viewer: string;
   post?: HydratedPost;
+  sticker?: StoryStickerDraft;
   signal: AbortSignal;
   onClose: () => void;
 }
@@ -58,7 +60,7 @@ export default function StoryComposer(props: StoryComposerProps) {
 
 const noop = () => {};
 
-function Editor({ viewer, post, signal, onClose }: StoryComposerProps) {
+function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
   const { width, height } = useWindowDimensions();
@@ -101,9 +103,14 @@ function Editor({ viewer, post, signal, onClose }: StoryComposerProps) {
     }
   };
 
-  const draft = { words, post, media, colors: backgrounds[color] };
+  const draft = { words, post, media, sticker, colors: backgrounds[color] };
+  const sharingAnswer = sticker?.kind === 'answer';
   const ready =
-    !failed && (post ? post.metadata?.visibility === 'public' : Boolean(media || words.trim()));
+    !failed &&
+    (!sticker || (!post && validStorySticker(sticker))) &&
+    (post
+      ? post.metadata?.visibility === 'public'
+      : Boolean(media || words.trim() || sharingAnswer));
   const publish = async (audience: 'everyone' | 'close_friends') => {
     const current = capture();
     if (!ready || !current || working.current || signal.aborted) return;
@@ -134,6 +141,10 @@ function Editor({ viewer, post, signal, onClose }: StoryComposerProps) {
         (design) => (design ? { ...design, hasStories: true } : undefined),
       );
       void client.invalidateQueries({ queryKey: viewerQueryKeys.storyTray(viewer), exact: true });
+      void client.invalidateQueries({
+        queryKey: viewerQueryKeys.profileStories(viewer, viewer),
+        exact: true,
+      });
       toast(t('stories.create.shared'), { type: 'success' });
       onClose();
     } catch {
@@ -190,7 +201,8 @@ function Editor({ viewer, post, signal, onClose }: StoryComposerProps) {
     );
   }
 
-  const placeholder = media ? t('stories.create.addCaption') : t('stories.create.wordsPlaceholder');
+  const placeholder =
+    media || sharingAnswer ? t('stories.create.addCaption') : t('stories.create.wordsPlaceholder');
   const preview = storyPreview(draft);
   const controlsHeight = post ? 258 : 384;
   const frameWidth = Math.min(
@@ -211,7 +223,9 @@ function Editor({ viewer, post, signal, onClose }: StoryComposerProps) {
       >
         <StoryMedia
           item={
-            preview.kind === 'text' && !preview.text ? { ...preview, text: placeholder } : preview
+            preview.kind === 'text' && !preview.text && !sharingAnswer
+              ? { ...preview, text: placeholder }
+              : preview
           }
           paused={!foreground || !!busy}
           muted
@@ -221,6 +235,21 @@ function Editor({ viewer, post, signal, onClose }: StoryComposerProps) {
           onProgress={noop}
           onEnd={noop}
         />
+        {sticker?.kind === 'add_yours' && (
+          <View
+            pointerEvents="none"
+            className="absolute top-3 self-center rounded-full bg-black/60 px-3 py-1 max-w-[90%]"
+          >
+            <Text
+              testID="story-prompt"
+              variant="body-semibold"
+              numberOfLines={1}
+              style={{ color: 'white' }}
+            >
+              {sticker.prompt}
+            </Text>
+          </View>
+        )}
       </View>
       <View className="flex-row justify-center gap-2">
         {!post && (
