@@ -14,11 +14,8 @@ import { useSurfaceFill } from '@oxy.so/bloom/styles';
  * syncs into its own state — so the rail seeds a search from any route, and
  * submitting again while already on `/search` re-runs it.
  *
- * WEB pins the bar with `web:sticky` (react-native-web resolves `position:
- * sticky`); on native the class is inert and the bar simply sits in flow. The
- * rail holds its children with margins rather than a column `gap`, so the bar
- * carries its own bottom margin — wrapping it in a spacing `View` instead would
- * make that wrapper the sticky containing block and leave it nothing to travel.
+ * Keep the top and bottom breathing room inside the sticky surface. The panel
+ * owns the scrollport, so widgets pass behind the whole row as it pins.
  */
 export const SearchBar = () => {
   const router = useRouter();
@@ -40,7 +37,7 @@ export const SearchBar = () => {
 
   return (
     <View
-      className="w-full mb-4 z-10 web:sticky web:top-0"
+      className="w-full py-4 z-10 web:sticky web:top-0"
       style={{ backgroundColor: surfaceFill }}
     >
       <Search
