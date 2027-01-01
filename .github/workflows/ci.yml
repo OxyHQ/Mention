@@ -227,9 +227,6 @@ jobs:
         run: bun run doctor:oxy
       - name: Verify translation keys (ADR 0055)
         run: bun run doctor:i18n
-      # Formatting and linting for every package (biome.jsonc).
-      - name: Biome format and lint
-        run: bun run lint
       # No issued credential material (provider keys, Atlas URIs with a password,
       # `whsec_` secrets, private keys) and no tracked `.env` in the tree:
       # scripts/check-secret-scan.mjs, a copy of OxyHQ/oxy's. The fixture tests run
@@ -245,16 +242,20 @@ jobs:
       # The pre-push hook's own fixtures: which checks a push wakes, and that only exit code 0 passes (a signal or a timeout fails).
       - name: Pre-push hook fixtures
         run: bun scripts/test-pre-push.mjs
-      # `bun run check` locally runs doctor:oxy, doctor:i18n, lint and these
-      # three, in this job's order, then `test`. CI splits `typecheck` and `test`
+      # CI splits `typecheck` and `test`
       # by what each part needs: `typecheck:packages` here, `test:packages` in the
       # tests and backend-test jobs, and `typecheck:frontend` / `test:frontend`
       # in the web-first-load job with the production export.
-      - name: Verify workspace, build and typecheck
+      - name: Verify workspace and build
         run: |
           bun run check:workspace
           bun run build
-          bun run typecheck:packages
+      # Lint runs the Playwright type check against the real SEO renderer.
+      # This clean install skips postinstall, so its contracts must be built first.
+      - name: Biome format and lint
+        run: bun run lint
+      - name: Typecheck packages
+        run: bun run typecheck:packages
       # The published contracts and SDK: what gates their npm release, which
       # runs no tests of its own. After `build`, which builds the contracts the
       # SDK imports.
