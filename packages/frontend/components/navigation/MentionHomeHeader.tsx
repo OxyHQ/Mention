@@ -1,4 +1,6 @@
+import { useContext } from 'react';
 import { useRouter } from '@/lib/navigation/router';
+import { CompactTabsContext } from '@/components/shell/CompactTabsContext';
 import { useTranslation } from 'react-i18next';
 import { useAskGemie } from '@gemies/sdk/ask/lean';
 import { GemieAvatarIcon } from '@gemies/sdk/avatar';
@@ -18,12 +20,10 @@ import { HomeMarkButton, type HomeMarkActions } from './HomeMarkButton';
 export function MentionHomeHeader({
   refreshing,
   progress,
-  activityInTabs,
   ...markActions
 }: HomeMarkActions & {
   refreshing: boolean;
   progress: SharedValue<number>;
-  activityInTabs: boolean;
 }) {
   const { colors, mode } = useTheme();
   const router = useRouter();
@@ -33,8 +33,9 @@ export function MentionHomeHeader({
   // (`MentionAskProvider`).
   const { ask } = useAskGemie();
   const askLabel = t('header.askAlia');
-  // The compact navigation bar already links to Activity for signed-in readers.
-  const showActivity = !shell.drawerAvailable || !activityInTabs;
+  // Short guest windows also show tabs. Wide layouts never draw the compact bar.
+  const compactTabs = useContext(CompactTabsContext);
+  const showActivity = !shell.drawerAvailable || !compactTabs;
   return (
     <PageHeader
       testID="mention-home-header"

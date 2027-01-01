@@ -64,7 +64,7 @@ const FOR_YOU_TAB: HomeTabModel = {
 const HomeScreen: React.FC = () => {
   const router = useRouter();
   const { t } = useTranslation();
-  const { isAuthResolved, isAuthenticated, canUsePrivateApi, user } = useAuth();
+  const { isAuthResolved, canUsePrivateApi, user } = useAuth();
   const canPost = useCanPost();
   const [requestedTab, setActiveTab] = useState<HomeTab>('for_you');
   const tabsOpen = useHomeFeedTabsOpen();
@@ -265,7 +265,6 @@ const HomeScreen: React.FC = () => {
           scroll="auto"
           header={
             <MentionHomeHeader
-              activityInTabs={isAuthenticated}
               refreshing={refreshing}
               progress={progress}
               tabsId={tabsId}

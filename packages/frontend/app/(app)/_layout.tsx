@@ -26,6 +26,7 @@ import { DeckColumn, DeckColumnHeaderActions } from '@/components/deck/DeckColum
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { registerPanelSurface } from '@/components/shell/panelSurface';
 import { bottomBarContent } from '@/components/shell/bottomBarRoutes';
+import { CompactTabsContext } from '@/components/shell/CompactTabsContext';
 
 import { stackSceneLayout } from '@oxy.so/bloom/panel-routing/expo-router';
 import KeyboardShortcutsModal from '@/components/KeyboardShortcutsModal';
@@ -244,6 +245,7 @@ export default function AppLayout() {
     appRoom > 0 && bottomContent === 'sign-in' && !wideWatch && !deckOpen && !onInsightsRoute;
   const ownsMainReplyNavigation =
     isAuthenticated && canPost && !deckOpen && /^\/p\/[^/]+$/.test(pathname);
+  const compactTabs = bottomContent === 'tabs' && !ownsMainReplyNavigation;
 
   const page = withEngagement(
     {
@@ -269,7 +271,9 @@ export default function AppLayout() {
             pointerEvents="box-none"
             ref={registerPanelSurface}
           />
-          {centerContent}
+          <CompactTabsContext.Provider value={compactTabs}>
+            {centerContent}
+          </CompactTabsContext.Provider>
         </>
       ),
     },
@@ -353,7 +357,7 @@ export default function AppLayout() {
           }
           header={null}
           gutter={8}
-          bottomBar={bottomContent === 'tabs' && !ownsMainReplyNavigation ? undefined : null}
+          bottomBar={compactTabs ? undefined : null}
           bottomBarVisibility="compact"
           // Native content scrolls under the floating bar (Bloom's scrollers pad
           // their end clear of it); the web document reserves it, except under
