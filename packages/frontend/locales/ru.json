@@ -5052,6 +5052,7 @@
       "license": "Лицензия: {{name}}",
       "source": "Источник",
       "directedBy": "Режиссёр: {{name}}",
+      "titleLogoCredit": "Логотип названия: {{credit}}",
       "blocked": "Этот фильм недоступен в вашей стране",
       "missing": "Фильм недоступен",
       "genres": {

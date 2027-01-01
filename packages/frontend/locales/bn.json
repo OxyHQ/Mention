@@ -4946,6 +4946,7 @@
       "license": "লাইসেন্স: {{name}}",
       "source": "উৎস",
       "directedBy": "পরিচালনা: {{name}}",
+      "titleLogoCredit": "শিরোনামের লোগো: {{credit}}",
       "blocked": "এই চলচ্চিত্রটি আপনার দেশে উপলব্ধ নয়",
       "missing": "চলচ্চিত্রটি উপলব্ধ নয়",
       "genres": {

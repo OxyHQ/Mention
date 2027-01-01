@@ -185,6 +185,17 @@ included**: the same fail-closed rule as Mention's own surfaces. What the seed d
 - A plan (dry run) prints `files: … limited to US before the film is written` (or `released`) and calls
   Oxy for nothing.
 
+**Is a file ever public before it is limited?** Briefly, and only its unnamed address. Oxy's uploads take no
+country list (the upload bodies are strict: `visibility` is the only access field), and no service call makes a
+private user-media file public afterwards (`PATCH /assets/:id/visibility` is the owner's own session; the service's
+`/service/app/:id/visibility` is for the application's own files, not @mention's), so "upload private, limit, then
+publish" is not available to the seed. A limit may be set on a private file (it is recorded and applied if the file
+becomes public), which does not help a file that never becomes public. What the seed does instead: a title logo is
+limited in the very next call after it is stored (`withStoredLogos`), before anything else of the run reads or writes,
+and every file is limited again before the film's block is written; Mention names a file's address to no reader
+until then. Oxy purges the edge copies of every object it marks. The address of an unmarked file is a UUIDv7 nobody
+has been told, so what is open in that one call is an address nobody can ask for.
+
 Objects on Oxy are content-addressed and shared by every file with the same bytes, and an object carries what
 all the limits on those bytes say together (the lists of countries intersected). A limit on one file therefore
 limits every other file with the same bytes: a limited film never reuses the file of a worldwide one.
@@ -613,9 +624,14 @@ and its credit on its page:
   films are limited to the US (`allowedCountries`), and so is the logo: it is one of the film's files, limited
   with the rest before the film's block names it (see "Geo-blocking" and "Checking a limit from outside").
 - **La Educación Prohibida** (`official`, CC BY-NC-SA 3.0): the producers' own transparent logo, as they published
-  it and unmodified (`logoInk: 'light'`: white lettering). It is covered by the credit line the page already
-  carries ("La Educación Prohibida, German Doin, CC BY-NC-SA 3.0", the license linked), which Legal approved word
-  for word and which no logo changes; the film stays without ads, payment or Boost (`non_monetized_lock`).
+  it and unmodified (`logoInk: 'light'`: white lettering). Its credit line ("La Educación Prohibida, German
+  Doin, CC BY-NC-SA 3.0", the license linked) is the one Legal approved word for word and no logo changes it. The
+  logo has a line of its own under it, wherever the film's page is (the app's and the server-rendered one, outside
+  the collapsed About): "Title logo: La Educación Prohibida, German Doin · CC BY-NC-SA 3.0", the license linked.
+  That line is data, not code: a title logo may carry a `credit` (`{ credit, license }`, in the definition's
+  `titleLogo(…, credit)` and in the film block's `title_logos` JSON, so no migration), the film's detail answers it
+  as `titleLogoCredit` for the logo the reader is shown, and the page's label is `watch.films.titleLogoCredit`
+  (translated in every locale). The film stays without ads, payment or Boost (`non_monetized_lock`).
 
 A logo Mention ships is a PNG of `packages/backend/assets/film-logos/` (the build copies it into `dist/assets/`) named by the definition
 (`titleLogo('<file>', …)`, `asset`); the seed stores it in @mention's Oxy Files on the operator's request

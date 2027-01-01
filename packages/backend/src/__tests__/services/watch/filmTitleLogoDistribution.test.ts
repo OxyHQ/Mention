@@ -6,6 +6,7 @@ import { PostType, PostVisibility } from '@mention/shared-types';
 import type { PostRecord } from '../../../db/posts/postRecord';
 import { filterFederatablePosts } from '../../../services/federation/publicationPolicy';
 import { CATALOG_FILMS, type CatalogFilmDefinition } from '../../../services/watch/catalogFilms';
+import { artFields } from '../../../scripts/lib/catalogFilmChanges';
 import { filmFileIds } from '../../../scripts/lib/filmFileCountries';
 import { isCountryLimited } from '../../../services/watch/filmAvailability';
 import {
@@ -338,5 +339,114 @@ describe('the credit and license of every Creative Commons film', () => {
         `<a href="${license.url}" rel="license">${license.name}</a>`,
       );
     }
+  });
+});
+
+describe("a title logo's own credit on the film's page", () => {
+  const definition = film('la-educacion-prohibida');
+  const credit = {
+    credit: 'La Educación Prohibida, German Doin',
+    license: {
+      name: 'CC BY-NC-SA 3.0',
+      url: 'https://creativecommons.org/licenses/by-nc-sa/3.0/',
+    },
+  };
+
+  /** The film as the catalog stores it, its logo carrying what the seed wrote (`artFields`). */
+  function entry(withCredit: boolean): CatalogEntry {
+    const written = artFields({
+      ...definition,
+      titleLogos: definition.titleLogos?.map((logo) => ({
+        ...logo,
+        ...(withCredit ? {} : { credit: undefined }),
+      })),
+    });
+    const logos = (written.titleLogos ?? []).map((logo) => ({ ...logo, fileId: 'logo-file' }));
+    return {
+      film: {
+        postId: 'post-la-educacion-prohibida',
+        slug: definition.slug,
+        kind: 'movie',
+        title: definition.title,
+        synopsis: [{ language: 'en', text: 'A documentary.' }],
+        year: definition.year,
+        runtimeMinutes: definition.runtimeMinutes,
+        director: definition.director,
+        genres: definition.genres,
+        videoFileId: 'video',
+        posterFileId: null,
+        backdropFileId: null,
+        trailerFileId: null,
+        titleLogoFileId: 'logo-file',
+        titleLogos: logos,
+        licenseId: definition.licenseId,
+        licenseName: credit.license.name,
+        licenseUrl: credit.license.url,
+        attribution: definition.attribution,
+        rightsSourceUrl: definition.rights.sourceUrl,
+        rightsLicensor: definition.rights.licensor,
+        rightsLicense: credit.license.name,
+        allowedCountries: null,
+        featuredRank: null,
+        catalogStatus: 'published',
+        allowsDerivatives: true,
+        updatedAt: new Date('2027-01-01T00:00:00.000Z'),
+        subtitles: null,
+        audioTracks: null,
+        spokenAudioLanguages: ['es'],
+      } as unknown as PostFilmRow,
+      post: {
+        id: 'post-la-educacion-prohibida',
+        content: {
+          media: [
+            { id: 'video', type: 'video', hlsReadyAt: '2027-01-01T12:00:00.000Z', durationSec: 60 },
+            { id: 'logo-file', type: 'image', width: 362, height: 109 },
+          ],
+        },
+        createdAt: new Date('2027-01-01T00:00:00.000Z'),
+      } as unknown as PostRecord,
+      series: null,
+    };
+  }
+
+  it('is written with the logo by the seed’s art group, and nowhere else', () => {
+    expect(artFields(definition).titleLogos).toEqual([
+      expect.objectContaining({ source: 'official', credit }),
+    ]);
+    // A film whose logo names no credit writes none: a key of `undefined` is left out.
+    expect(artFields(film('city-lights-1931')).titleLogos?.[0]).not.toHaveProperty('credit');
+  });
+
+  it('reaches the film’s page next to its credit line, which it leaves as Legal approved it', () => {
+    const detail = toCatalogFilmDetail(entry(true), 'en');
+    expect(detail?.titleLogoCredit).toEqual(credit);
+    expect(detail?.attribution).toBe('La Educación Prohibida, German Doin, CC BY-NC-SA 3.0');
+    expect(detail?.rightsHolder).toBe('La Educación Prohibida');
+    expect(detail?.license).toEqual(credit.license);
+    // A film whose logo carries no credit of its own states none.
+    expect(toCatalogFilmDetail(entry(false), 'en')?.titleLogoCredit).toBeUndefined();
+  });
+
+  it('is on the server-rendered page as a visible line naming the author and linking the license', () => {
+    const detail = toCatalogFilmDetail(entry(true), 'en');
+    if (!detail) throw new Error('the film has no detail');
+    const html = filmContent({ ...detail, subtitles: [] });
+    const license =
+      '<a href="https://creativecommons.org/licenses/by-nc-sa/3.0/" rel="license">CC BY-NC-SA 3.0</a>';
+    // The film's own credit line, as it was.
+    expect(html).toContain(`<p class="mp-lead">La Educación Prohibida · ${license}</p>`);
+    expect(html).toContain(
+      '<dt>Credit</dt><dd>La Educación Prohibida, German Doin, CC BY-NC-SA 3.0</dd>',
+    );
+    // And the logo's, visible (outside the collapsed About), right under it.
+    const line = `<p class="mp-meta">Title logo: La Educación Prohibida, German Doin · ${license}</p>`;
+    expect(html).toContain(line);
+    expect(html.indexOf(line)).toBeLessThan(html.indexOf('<details>'));
+    expect(html.indexOf(line)).toBeGreaterThan(html.indexOf('mp-lead'));
+    // No credit of its own: no such line.
+    const plain = toCatalogFilmDetail(entry(false), 'en');
+    expect(filmContent({ ...(plain as NonNullable<typeof plain>), subtitles: [] })).not.toContain(
+      'Title logo:',
+    );
   });
 });

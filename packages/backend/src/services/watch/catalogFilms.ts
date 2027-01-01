@@ -168,6 +168,11 @@ export type FilmTitleLogoDefinition = {
   source: 'official' | 'adapted';
   /** The film's own title logo (its original language's). */
   original?: true;
+  /**
+   * Its own credit, shown on the film's page under the film's credit line (which it never replaces):
+   * for a logo whose license asks for one, such as a producer's logo under a Creative Commons license.
+   */
+  credit?: { credit: string; license: { name: string; url: string } };
 } /** A file already in @mention's Oxy Files. */ & (
   | { fileId: string }
   /**
@@ -393,7 +398,10 @@ const titleLogo = (
   title: string,
   alt: string,
   source: 'official' | 'adapted',
-): FilmTitleLogoDefinition[] => [{ language: 'en', asset, title, alt, source, original: true }];
+  credit?: FilmTitleLogoDefinition['credit'],
+): FilmTitleLogoDefinition[] => [
+  { language: 'en', asset, title, alt, source, original: true, ...(credit ? { credit } : {}) },
+];
 
 /** A Blender Studio open movie, CC BY 4.0. */
 const blender = (
@@ -8276,11 +8284,13 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
     // Its title logo: the producers' own, a transparent PNG as they published it, unmodified. A white lettering with a dark
     // shadow and hatching (under 3:1 on the light page): a dark ground there.
     logoInk: 'light',
+    // Its own line on the page, beside the credit line Legal approved (which stays as it is).
     titleLogos: titleLogo(
       'la-educacion-prohibida.png',
       'La Educación Prohibida',
       'La Educación Prohibida',
       'official',
+      { credit: 'La Educación Prohibida, German Doin', license: CC_BY_NC_SA_3_0 },
     ),
     kind: 'movie',
     title: 'La Educación Prohibida',

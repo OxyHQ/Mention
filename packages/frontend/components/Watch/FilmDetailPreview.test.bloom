@@ -1,3 +1,4 @@
+import MentionTypes
 import Watch
 
 test("the catalog detail preview is opt-in and never catches a playback link") {
@@ -15,4 +16,12 @@ test("a reply's time opens the regular film player at that time, including the s
   #expect(filmStartTime(192) == 192)
   #expect(filmStartTime(0) > 0 && filmStartTime(0) < 0.01)
   #expect(filmStartTime(none) == 0)
+}
+
+test("a title logo's own credit names its author and is worded apart from the film's credit line") {
+  let credit = FilmLogoCredit(
+    credit: "La Educación Prohibida, German Doin",
+    license: FilmLogoCreditLicense(name: "CC BY-NC-SA 3.0", url: "https://creativecommons.org/licenses/by-nc-sa/3.0/"),
+  )
+  #expect(filmLogoCreditText(credit) == "Title logo: La Educación Prohibida, German Doin")
 }

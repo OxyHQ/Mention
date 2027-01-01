@@ -160,6 +160,8 @@ export function filmContent(film: {
   rightsHolder: string;
   attribution: string;
   license: { name: string; url: string };
+  /** The credit of the title logo it shows, when it carries one beside the film's own (`FilmLogoCredit`). */
+  titleLogoCredit?: { credit: string; license: { name: string; url: string } };
   sourceUrl: string;
   ageRating?: string;
   director: string;
@@ -211,6 +213,9 @@ export function filmContent(film: {
     renderCrumbs([watchStep(), { label: film.title }], language) +
     `<h1 class="mp-title">${escapeHtml(film.title)}</h1>` +
     `<p class="mp-lead">${escapeHtml(film.rightsHolder)} · ${link(film.license.url, film.license.name, 'license')}</p>` +
+    (film.titleLogoCredit
+      ? `<p class="mp-meta">Title logo: ${escapeHtml(film.titleLogoCredit.credit)} · ${link(film.titleLogoCredit.license.url, film.titleLogoCredit.license.name, 'license')}</p>`
+      : '') +
     `<p class="mp-meta">${escapeHtml(facts)}</p>` +
     (film.ageRating ? `<p class="mp-meta">Age rating: ${escapeHtml(film.ageRating)}+</p>` : '') +
     `<p>${escapeHtml(film.synopsis)}</p>` +

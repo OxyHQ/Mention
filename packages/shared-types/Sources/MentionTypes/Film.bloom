@@ -28,6 +28,9 @@ public struct CatalogFilmDetail: Codable {
     public var license: CatalogFilmDetailLicense
   /// The credit shown beside the player, as the licensor asks for it.
     public var attribution: String
+  /// The credit of the title logo the film shows, when it carries one of its own: shown under the credit
+  /// line wherever the film's page is, beside the film's own credit and never instead of it.
+    public var titleLogoCredit: FilmLogoCredit? = none
   /// Where the original file is published.
     public var sourceUrl: String
   /// Who holds its rights (the credit line under its title: `Kuman Pictures · CC BY 3.0`).
@@ -237,6 +240,19 @@ public struct FilmLocalizedText: Codable {
     public var text: String
 }
 
+/// The credit a title logo carries when its license asks for one apart from the film's own credit line
+/// (which stays as the licensor approved it): who made it and the license it is under, linked.
+public struct FilmLogoCredit: Codable {
+  /// `La Educación Prohibida, German Doin`: the licensor's name for it, without the license.
+    public var credit: String
+    public var license: FilmLogoCreditLicense
+}
+
+public struct FilmLogoCreditLicense: Codable {
+    public var name: String
+    public var url: String
+}
+
 /// An audio track of a film that has more than one: carried by its HLS playlist as an audio
 /// rendition (the player's Audio menu lists them), with the credit and license its source asks for,
 /// shown beside the player. A film with one audio track states none.
@@ -303,6 +319,8 @@ public struct FilmTitleLogo: Codable {
     public var alt: String
     public var source: FilmLogoSource
     public var image: FilmImage
+  /// Its own credit, when its license asks for one beside the film's.
+    public var credit: FilmLogoCredit? = none
 }
 
 /// One image of a film's backdrop pool, by its key: what a card rotates through (`filmArtwork` in the app) and its stats count.

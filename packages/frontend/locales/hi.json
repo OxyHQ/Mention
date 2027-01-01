@@ -4946,6 +4946,7 @@
       "license": "लाइसेंस: {{name}}",
       "source": "स्रोत",
       "directedBy": "निर्देशक: {{name}}",
+      "titleLogoCredit": "शीर्षक लोगो: {{credit}}",
       "blocked": "यह फ़िल्म आपके देश में उपलब्ध नहीं है",
       "missing": "फ़िल्म उपलब्ध नहीं है",
       "genres": {
