@@ -4,30 +4,15 @@ import { OxyAdd } from '@oxy.so/bloom/icons/OxyAdd';
 import { OxySendPlane } from '@oxy.so/bloom/icons/OxySendPlane';
 import { Loading } from '@oxy.so/bloom/loading';
 import { showCancelableActionMenu } from '@/components/common/ActionMenu';
-import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
+import { storySession } from './storySession';
 import i18n from '@/lib/i18n';
 import { presentCancelableSheet } from '@/utils/sheet';
 
 const StoryComposer = lazy(() => import('./StoryComposer'));
 
-/** A sheet outlives the row that opened it, but never its account. */
-function owner(viewer: string) {
-  if (currentAccountId() !== viewer) return null;
-  const controller = new AbortController();
-  const unsubscribe = subscribeAccount(() => {
-    if (currentAccountId() !== viewer) {
-      controller.abort();
-      unsubscribe();
-    }
-  });
-  // A menu closes before dispatching the tapped action, even when reduced
-  // motion makes the close immediate. Only a session change cancels it.
-  return { signal: controller.signal, onClosed: unsubscribe };
-}
-
 function open(viewer: string, post?: HydratedPost) {
   if (post && post.metadata?.visibility !== 'public') return;
-  const session = owner(viewer);
+  const session = storySession(viewer);
   if (!session) return;
   const title = i18n.t('stories.create.title');
   void presentCancelableSheet(
@@ -57,7 +42,7 @@ function open(viewer: string, post?: HydratedPost) {
 /** The paper plane offers the story beside Allo. System Share stays a separate action. */
 function offerShare(viewer: string, post: HydratedPost, sendInAllo: () => void) {
   if (post.metadata?.visibility !== 'public') return sendInAllo();
-  const session = owner(viewer);
+  const session = storySession(viewer);
   if (!session) return;
   void showCancelableActionMenu({
     ...session,

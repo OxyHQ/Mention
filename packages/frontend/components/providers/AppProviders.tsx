@@ -31,6 +31,7 @@ import { ChannelInfoDialogProvider } from '@/components/Channels/ChannelInfoDial
 import { LiveFeatureHost } from '@/components/providers/LiveFeatureProviders';
 import { LivePresencePoller } from '@/components/providers/LivePresencePoller';
 import { LiveRoomControllerProvider } from '@/context/LiveRoomContext';
+import { PostSendProvider } from './PostSendProvider';
 import { PostInteractionsProvider } from '@/components/Feed/postInteractions';
 import { PostInteractionsBinder } from '@/components/Feed/PostInteractionsBinder';
 import i18n, { setLanguage } from '@/lib/i18n';
@@ -161,38 +162,40 @@ export const AppProviders = memo(function AppProviders({
                       reaches it; its services are bound by
                       <PostInteractionsBinder />. */}
                     <PostInteractionsProvider>
-                      <AppRootErrorBoundary>
-                        <LiveRoomControllerProvider>
-                          {children}
-                          {/*
-                           * No <ToastOutlet /> here on purpose. Bloom's toast
-                           * stack must be mounted exactly once — every mount
-                           * subscribes to the same store and renders the same
-                           * rows, so a second outlet shows every toast twice.
-                           * OxyProvider above already mounts one at the app
-                           * root, and it carries Bloom's defaults.
-                           */}
-                          {/*
-                           * Bloom's imperative surface stack. OxyProvider mounts
-                           * the one <SurfaceProvider>, above these providers;
-                           * this host takes its stack over, so every sheet,
-                           * menu and confirm() (presentSheet, showActionMenu,
-                           * confirmDialog) renders inside the app's contexts.
-                           */}
-                          <SurfaceHost />
-                          <PostInteractionsBinder />
-                          <FediverseInfoDialogProvider />
-                          <ChannelInfoDialogProvider />
-                          <TrustInfoDialogProvider />
-                          <LiveFeatureHost />
-                          {/*
-                           * The one live-presence poll. Inside
-                           * AccountSwitchReset so it is viewer-scoped and
-                           * torn down with the previous identity.
-                           */}
-                          <LivePresencePoller />
-                        </LiveRoomControllerProvider>
-                      </AppRootErrorBoundary>
+                      <PostSendProvider>
+                        <AppRootErrorBoundary>
+                          <LiveRoomControllerProvider>
+                            {children}
+                            {/*
+                             * No <ToastOutlet /> here on purpose. Bloom's toast
+                             * stack must be mounted exactly once — every mount
+                             * subscribes to the same store and renders the same
+                             * rows, so a second outlet shows every toast twice.
+                             * OxyProvider above already mounts one at the app
+                             * root, and it carries Bloom's defaults.
+                             */}
+                            {/*
+                             * Bloom's imperative surface stack. OxyProvider mounts
+                             * the one <SurfaceProvider>, above these providers;
+                             * this host takes its stack over, so every sheet,
+                             * menu and confirm() (presentSheet, showActionMenu,
+                             * confirmDialog) renders inside the app's contexts.
+                             */}
+                            <SurfaceHost />
+                            <PostInteractionsBinder />
+                            <FediverseInfoDialogProvider />
+                            <ChannelInfoDialogProvider />
+                            <TrustInfoDialogProvider />
+                            <LiveFeatureHost />
+                            {/*
+                             * The one live-presence poll. Inside
+                             * AccountSwitchReset so it is viewer-scoped and
+                             * torn down with the previous identity.
+                             */}
+                            <LivePresencePoller />
+                          </LiveRoomControllerProvider>
+                        </AppRootErrorBoundary>
+                      </PostSendProvider>
                     </PostInteractionsProvider>
                   </AppShellProviders>
                 </I18nextProvider>

@@ -23,6 +23,7 @@ import { PostingRestricted } from '@/components/Trust/PostingRestricted';
 import { useCanPost } from '@/hooks/useCanPost';
 import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import type { UserAppearance } from '@/stores/appearanceStore';
 import { confirmDialog } from '@/utils/alerts';
 import { authenticatedClient } from '@/utils/api';
 import { StoryMedia } from './StoryMedia';
@@ -126,6 +127,12 @@ function Editor({ viewer, post, signal, onClose }: StoryComposerProps) {
         return;
       }
       published = true;
+      // The first story unlocks New on the author's profile. A warm design can
+      // outlive the home tray, which is discarded as soon as Home closes.
+      client.setQueryData<UserAppearance | null>(
+        viewerQueryKeys.appearanceForUser(viewer, viewer),
+        (design) => (design ? { ...design, hasStories: true } : undefined),
+      );
       void client.invalidateQueries({ queryKey: viewerQueryKeys.storyTray(viewer), exact: true });
       toast(t('stories.create.shared'), { type: 'success' });
       onClose();

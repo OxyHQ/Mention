@@ -33,3 +33,29 @@ it('keeps a fading footer on the scrolling panel when grouping a feed with its r
     expect(panel.bottomBarPlacement).toBeUndefined();
   }
 });
+
+it.each([
+  ['/clips', 'replies', true, 0.7],
+  ['/clips', 'likes', true, undefined],
+  ['/clips', 'insights', true, undefined],
+  ['/', 'replies', false, undefined],
+  ['/clips', 'replies', false, undefined],
+] as const)('sets the sheet height for %s %s (video route %s)', (route, kind, video, ratio) => {
+  const group = postEngagementGroup(
+    { id: 'main', role: 'main', content: <View /> },
+    { destination: { postId: 'one', route, kind, navigate: jest.fn() }, isOpen: true },
+    jest.fn(),
+    jest.fn(),
+    jest.fn(),
+    'Engagement',
+    jest.fn(),
+    false,
+    video,
+  );
+  const inspector = group.group?.panels[1];
+  expect(inspector?.floating?.maxHeightRatio).toBe(ratio);
+  if (video) {
+    expect(inspector?.floating?.below).toBe(990);
+    expect(inspector?.span).toBe(350);
+  }
+});

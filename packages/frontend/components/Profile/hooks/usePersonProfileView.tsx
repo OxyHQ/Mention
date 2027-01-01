@@ -3,7 +3,7 @@ import { Button } from '@oxy.so/bloom/button';
 import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
 import { ProfileChatButton } from '../ProfileChatButton';
 import type React from 'react';
-import { useCallback, useEffect, useMemo } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react';
 import { Text, View } from 'react-native';
 import type { Href } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
@@ -25,7 +25,7 @@ import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
 import { RiUpload2Line } from '@oxy.so/bloom/icons/RiUpload2Line';
 
-import { useAskGemie } from '@gemies/sdk/ask';
+import { useAskGemie } from '@gemies/sdk/ask/lean';
 import { usePostsStore } from '@/stores/postsStore';
 import { lanesService } from '@/services/lanesService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -66,6 +66,8 @@ import { useChannelWriters } from './useChannelWriters';
 import { useJustFollowed } from './useJustFollowed';
 import { useSubscription } from './useSubscription';
 import { schemaOrgEntityType } from '@/lib/profileSchemaOrg';
+
+const ProfileHighlights = lazy(() => import('@/components/Stories/ProfileHighlights'));
 
 /** Feed types cleared from the local store when a profile turns out to be private. */
 const FEED_TYPES: FeedType[] = ['posts', 'replies', 'media', 'likes', 'reposts', 'mentions'];
@@ -553,11 +555,25 @@ export function usePersonProfileView({
           onRepliesPress={handleRepliesPress}
           onLayout={chrome.setContentHeight}
         />
+        {canUsePrivateApi && currentUser?.id && profileData.id && !isFederated && (
+          <Suspense fallback={null}>
+            <ProfileHighlights
+              key={`${currentUser.id}:${profileData.id}`}
+              viewer={currentUser.id}
+              author={profileData.id}
+              expected={profileData.highlightsCount ?? 0}
+              hasStories={profileData.hasStories === true}
+            />
+          </Suspense>
+        )}
         {!isOwnProfile && <SuggestedUsers visible={justFollowed} sourceUserId={profileData.id} />}
       </View>
     );
   }, [
     chrome.setContentHeight,
+    canUsePrivateApi,
+    currentUser,
+    isFederated,
     followerCount,
     followingCount,
     handle,
@@ -609,7 +625,7 @@ export function usePersonProfileView({
             defaultValue: "Share @{{handle}}'s profile",
           })}
         />
-        {!isOwnProfile && canUsePrivateApi && (
+        {canUsePrivateApi && profileData && (
           <ProfileMoreMenu profileData={profileData} viewerOperatesAccount={operatesThisAccount}>
             <Button
               iconOnly

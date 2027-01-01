@@ -1,4 +1,6 @@
 import { Redirect, usePathname } from 'expo-router';
+import { Platform } from 'react-native';
+import { isWelcomePath, welcomeReturnPath } from '@/components/welcome/welcomeRoute';
 import { useWelcomeStatus } from '@/hooks/useWelcome';
 
 /**
@@ -9,8 +11,7 @@ import { useWelcomeStatus } from '@/hooks/useWelcome';
 export function WelcomeRedirectGate() {
   const { needsWelcome } = useWelcomeStatus();
   const pathname = usePathname();
-  if (!needsWelcome || pathname === '/welcome') return null;
-  return (
-    <Redirect href={{ pathname: '/welcome', params: pathname === '/' ? {} : { next: pathname } }} />
-  );
+  if (!needsWelcome || isWelcomePath(pathname)) return null;
+  const next = welcomeReturnPath(pathname, Platform.OS === 'web' ? globalThis.location : undefined);
+  return <Redirect href={{ pathname: '/welcome', params: next === '/' ? {} : { next } }} />;
 }

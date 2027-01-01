@@ -42,6 +42,8 @@ import { useWatchPlayerHasRail } from '@/components/watch/watchFilmIds';
 import { useMentionSidebar } from '@/components/navigation/useMentionSidebar';
 import { SignInBanner } from '@/components/SignInBanner';
 import { WelcomeRedirectGate } from '@/components/WelcomeRedirectGate';
+import { isWelcomePath } from '@/components/welcome/welcomeRoute';
+import { WELCOME_HOME, welcomePanels } from '@/components/welcome/welcomePanels';
 import { BootMilestone } from '@/components/BootMilestone';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import { usePostEngagementPanels } from '@/components/Post/postEngagementPanels';
@@ -72,6 +74,10 @@ export default function AppLayout() {
   const hasDefaultLeadingPanel = useDeckSettings(isDefaultLeadingDeckPanel);
   const canPost = useCanPost();
   const { user, isAuthenticated, isAuthResolved } = useAuth();
+  const pathname = usePathname();
+  const deckAvailable = useDeckAvailable();
+  const webWelcome = IS_WEB && isWelcomePath(pathname);
+  const splitWelcome = webWelcome && deckAvailable;
   const engagementViewer = user?.id ? `user:${user.id}` : 'anonymous';
   const engagementState = usePostEngagementPanels();
   useLayoutEffect(() => {
@@ -83,10 +89,18 @@ export default function AppLayout() {
         .getState()
         .retainHosts(engagementViewer, engagementState.generation, [
           'main',
+          ...(splitWelcome ? [WELCOME_HOME] : []),
           ...deckOrder.filter((id) => deckPanels[id]),
         ]);
     }
-  }, [engagementViewer, engagementState.generation, isAuthResolved, deckOrder, deckPanels]);
+  }, [
+    engagementViewer,
+    engagementState.generation,
+    isAuthResolved,
+    splitWelcome,
+    deckOrder,
+    deckPanels,
+  ]);
   useLayoutEffect(
     () => () => {
       usePostEngagementPanels
@@ -145,7 +159,6 @@ export default function AppLayout() {
       videoRoute,
     );
   };
-  const pathname = usePathname();
   const watch = watchRoute(pathname);
   const onVideosRoute = pathname === '/clips' || watch === 'clips';
   const onWatchRoute = watch === 'detail';
@@ -156,8 +169,7 @@ export default function AppLayout() {
       : undefined;
   const videoEngagementOpen =
     onVideosRoute && mainEngagement?.destination.route === '/clips' && mainEngagement.isOpen;
-  const deckAvailable = useDeckAvailable();
-  const deckOpen = (pathname === '/deck' || deckEnabled) && deckAvailable;
+  const deckOpen = !webWelcome && (pathname === '/deck' || deckEnabled) && deckAvailable;
   // Catalogues and films take every track. A posted video fills the same
   // window but keeps the suggestions column when there is room for it.
   const watchLayout = watchShell(watch, watchHasRail, deckOpen);
@@ -231,6 +243,63 @@ export default function AppLayout() {
   const ownsMainReplyNavigation =
     isAuthenticated && canPost && !deckOpen && /^\/p\/[^/]+$/.test(pathname);
 
+  const page = withEngagement(
+    {
+      id: 'main',
+      role: 'main',
+      visible: true,
+      // A screen that throws fails inside its panel, never the whole app;
+      // navigating to another route recovers it.
+      errorBoundary: { resetKey: pathname, onError: reportBoundaryError },
+      // The Expo child navigator keeps the same host across every layout mode,
+      // including the Deck entry link that opens the home route.
+      keepMounted: true,
+      bottomBar: bottomContent === 'sign-in' ? <SignInBanner /> : undefined,
+      bottomBarPlacement: 'overlay',
+      width: wideWatch ? undefined : deckOpen ? 390 : videoEngagementOpen ? 978 : 620,
+      minWidth: deckOpen ? 390 : 0,
+      maxWidth: deckOpen ? 390 : undefined,
+      resizable: false,
+      content: (
+        <>
+          <View
+            style={StyleSheet.absoluteFill}
+            pointerEvents="box-none"
+            ref={registerPanelSurface}
+          />
+          {centerContent}
+        </>
+      ),
+    },
+    IS_WEB && !deckOpen && !splitWelcome,
+    onVideosRoute,
+  );
+  const rail: AppShellPanelDefinition = {
+    id: 'context',
+    role: 'context',
+    visible: !deckOpen && !videoEngagementOpen,
+    keepMounted: onVideosRoute,
+    errorBoundary: { onError: reportBoundaryError },
+    sticky: true,
+    width: 350,
+    hideBelow: WATCH_RAIL_FROM,
+    appearance: 'plain',
+    chrome: 'none',
+    scroll: 'content',
+    content:
+      onWatchRoute || onVideosRoute ? (
+        <VideoSuggestions watch={onWatchRoute} />
+      ) : (
+        <WatchBrowseRail>
+          <RightBar />
+        </WatchBrowseRail>
+      ),
+  };
+
+  const pagePanels = webWelcome
+    ? welcomePanels(page, rail.width, splitWelcome, withEngagement)
+    : [page, rail];
+
   // The app-shell contexts this subtree reads (video playback,
   // navigation) are mounted by <AppShellProviders>
   // up in `components/providers/AppProviders.tsx`. They CANNOT live here: bottom
@@ -288,6 +357,7 @@ export default function AppLayout() {
           // the full-bleed camera.
           reserveBottomBarSpace={IS_WEB && pathname !== '/camera' && !ownsMainReplyNavigation}
           panelLayout={{
+            flow: splitWelcome ? 'bounded' : undefined,
             onPanelOrderChange: deckOpen
               ? (order) => {
                   const current = useDeckSettings.getState();
@@ -312,58 +382,7 @@ export default function AppLayout() {
                 : 'main',
             expandedPanel: !deckOpen && (onInsightsRoute || expandedWatch) ? 'main' : undefined,
             panels: [
-              withEngagement(
-                {
-                  id: 'main',
-                  role: 'main',
-                  visible: true,
-                  // A screen that throws fails inside its panel, never the whole app;
-                  // navigating to another route recovers it.
-                  errorBoundary: { resetKey: pathname, onError: reportBoundaryError },
-                  // The Expo child navigator keeps the same host across every layout mode,
-                  // including the Deck entry link that opens the home route.
-                  keepMounted: true,
-                  bottomBar: bottomContent === 'sign-in' ? <SignInBanner /> : undefined,
-                  bottomBarPlacement: 'overlay',
-                  width: wideWatch ? undefined : deckOpen ? 390 : videoEngagementOpen ? 978 : 620,
-                  minWidth: deckOpen ? 390 : 0,
-                  maxWidth: deckOpen ? 390 : undefined,
-                  resizable: false,
-                  content: (
-                    <>
-                      <View
-                        style={StyleSheet.absoluteFill}
-                        pointerEvents="box-none"
-                        ref={registerPanelSurface}
-                      />
-                      {centerContent}
-                    </>
-                  ),
-                },
-                IS_WEB && !deckOpen,
-                onVideosRoute,
-              ),
-              {
-                id: 'context',
-                role: 'context',
-                visible: !deckOpen && !videoEngagementOpen,
-                keepMounted: onVideosRoute,
-                errorBoundary: { onError: reportBoundaryError },
-                sticky: true,
-                width: 350,
-                hideBelow: WATCH_RAIL_FROM,
-                appearance: 'plain',
-                chrome: 'none',
-                scroll: 'content',
-                content:
-                  onWatchRoute || onVideosRoute ? (
-                    <VideoSuggestions watch={onWatchRoute} />
-                  ) : (
-                    <WatchBrowseRail>
-                      <RightBar />
-                    </WatchBrowseRail>
-                  ),
-              },
+              ...pagePanels,
               ...deckOrder
                 .filter((id) => deckPanels[id])
                 .map((id) => {

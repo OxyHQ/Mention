@@ -600,6 +600,14 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'appearance', 'user', userId] as const,
   muteWords: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'mute-words'] as const,
   storyTray: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'story-tray'] as const,
+  storyArchive: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.all(viewerId), 'story-archive'] as const,
+  storyCoverImages: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.all(viewerId), 'story-cover-images'] as const,
+  storyHighlights: (viewerId: ViewerId, author: string) =>
+    [...viewerQueryKeys.all(viewerId), 'story-highlights', author] as const,
+  storyHighlight: (viewerId: ViewerId, author: string, id: string) =>
+    [...viewerQueryKeys.storyHighlights(viewerId, author), id] as const,
   feedPreferences: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'feed-preferences'] as const,
   feedTuning: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'feed-tuning'] as const,

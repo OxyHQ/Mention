@@ -1,6 +1,7 @@
 type InvalidationPredicate = (query: { queryKey: readonly unknown[] }) => boolean;
 
 const mockGet = jest.fn();
+const mockPublicDesign = jest.fn();
 const mockPut = jest.fn();
 const mockInvalidateQueries = jest.fn();
 // The predicate the store hands to React Query, captured so a test can RUN it
@@ -14,7 +15,7 @@ jest.mock('@/utils/api', () => ({
     put: (...args: unknown[]) => mockPut(...args),
   },
   publicApi: {
-    get: jest.fn(),
+    get: (...args: unknown[]) => mockPublicDesign(...args),
   },
   isUnauthorizedError: () => false,
 }));
@@ -79,6 +80,20 @@ describe('appearanceStore optimistic banner echo', () => {
     mockCapturedPredicate = null;
     mockDesignCache.clear();
     useAppearanceStore.getState().resetViewerState();
+  });
+
+  it('reads the private archive flag only through the authenticated owner request', async () => {
+    const read = useAppearanceStore.getState().loadForUser;
+    mockGet.mockResolvedValueOnce({ data: { data: { hasStories: true, highlightsCount: 1 } } });
+    mockPublicDesign.mockResolvedValueOnce({ data: { data: { highlightsCount: 1 } } });
+    expect(await read('reader', true)).toEqual({ hasStories: true, highlightsCount: 1 });
+    expect(mockGet).toHaveBeenCalledWith('profile/design/reader');
+    expect(mockPublicDesign).not.toHaveBeenCalled();
+    expect(await read('other')).toEqual({ highlightsCount: 1 });
+    expect(mockPublicDesign).toHaveBeenCalledWith('profile/design/other');
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    mockGet.mockRejectedValueOnce(new Error('offline'));
+    expect(await read('reader', true)).toBeNull();
   });
 
   it('sends just the layout and restores both cached copies on rejection', async () => {

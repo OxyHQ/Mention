@@ -1,8 +1,9 @@
 import { oxyServices } from '@/lib/oxyServices';
 import type { LinkedHttpClient } from '@oxy.so/core';
-import { create as createAxiosClient } from 'axios';
+import { createPublicHttpClient } from '@/utils/publicHttp';
 import { API_URL } from '@/config';
 import i18n from '@/lib/i18n';
+import { DEFAULT_LANGUAGE } from '@/lib/constants';
 
 const API_TIMEOUT_MS = 15_000;
 
@@ -11,17 +12,11 @@ interface DataResponse<T> {
 }
 
 /**
- * The reader's language, as an `Accept-Language` header.
- *
- * The backend resolves a multilingual post to ONE body per viewer, and this
- * header is how it learns which one to serve. It is read at CALL time, never
- * captured at module load: changing the app language in Settings must take
- * effect on the very next request. Absent while i18n is still initializing —
- * the server then falls back to the account's languages and the post's primary.
+ * Oxy Services selects the app locale. Send the resolved catalog on every
+ * request, including guests and any reads started before localization boots.
  */
 function readerLanguageHeaders(): Record<string, string> {
-  const language = i18n.language;
-  return typeof language === 'string' && language.length > 0 ? { 'Accept-Language': language } : {};
+  return { 'Accept-Language': i18n.resolvedLanguage || DEFAULT_LANGUAGE };
 }
 
 function withReaderLanguage<C extends { headers?: Record<string, string> }>(config?: C): C {
@@ -39,7 +34,7 @@ function withReaderLanguage<C extends { headers?: Record<string, string> }>(conf
  * retry disabled here prevents stacking independent retry policies and replaying
  * a mutation without the owning feature's knowledge.
  *
- * `requestTimeout` matches `API_TIMEOUT_MS` on the axios client above. The two
+ * `requestTimeout` matches `API_TIMEOUT_MS` on the public client below. The two
  * clients in one app disagreeing 3x (5s vs 15s) was itself a bug report: 5s
  * sits below the p99 of several real endpoints, which turns a slow response
  * into a client-manufactured failure.
@@ -95,22 +90,14 @@ const authenticatedClient = {
   },
 };
 
-// Public API client (no authentication)
-const publicClient = createAxiosClient({
+// Public API client (no authentication), on fetch: see `utils/publicHttp`.
+const publicClient = createPublicHttpClient({
   baseURL: API_URL,
-  headers: { 'Content-Type': 'application/json' },
   timeout: API_TIMEOUT_MS,
+  requestHeaders: readerLanguageHeaders,
 });
 
-publicClient.interceptors.request.use((config) => {
-  const { 'Accept-Language': acceptLanguage } = readerLanguageHeaders();
-  if (acceptLanguage) {
-    config.headers.set('Accept-Language', acceptLanguage);
-  }
-  return config;
-});
-
-// Authenticated API helpers (unwrap axios response)
+// Authenticated API helpers (unwrap the client response)
 export const api = {
   async get<T = unknown>(endpoint: string, params?: Record<string, unknown>): Promise<{ data: T }> {
     const response = await authenticatedClient.get<T>(endpoint, { params });

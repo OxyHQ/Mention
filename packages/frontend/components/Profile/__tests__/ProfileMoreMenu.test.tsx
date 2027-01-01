@@ -1,5 +1,6 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
+import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import type { ProfileData } from '@/hooks/useProfileData';
 import { ProfileMoreMenu, type ProfileMoreMenuProps } from '../ProfileMoreMenu';
 
@@ -12,7 +13,13 @@ import { ProfileMoreMenu, type ProfileMoreMenuProps } from '../ProfileMoreMenu';
  * profile screen renders a "…" that opens an empty menu.
  */
 
-let mockAuth = { canUsePrivateApi: true, oxyServices: { blockUser: jest.fn() } };
+let mockAuth = {
+  canUsePrivateApi: true,
+  oxyServices: { blockUser: jest.fn() },
+  user: { id: 'reader' },
+};
+const mockPush = jest.fn();
+jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
 
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
@@ -57,10 +64,44 @@ async function render(
 
 beforeEach(() => {
   mockPoke.mockReset().mockReturnValue({ poked: false, loading: false, toggle: mockToggle });
-  mockAuth = { canUsePrivateApi: true, oxyServices: { blockUser: jest.fn() } };
+  mockAuth = {
+    canUsePrivateApi: true,
+    oxyServices: { blockUser: jest.fn() },
+    user: { id: 'reader' },
+  };
 });
 
 describe('ProfileMoreMenu', () => {
+  it('limits the archive to the signed-in owner, even with an open menu during account switch', async () => {
+    signInAs('u1');
+    mockAuth.user.id = 'u1';
+    let root!: TestRenderer.ReactTestRenderer;
+    try {
+      await act(async () => {
+        root = TestRenderer.create(
+          <ProfileMoreMenu profileData={profileData} viewerOperatesAccount>
+            <Text>more</Text>
+          </ProfileMoreMenu>,
+        );
+      });
+      const rows = root.root.findAll(
+        (node) => node.type === Text && node.props.accessibilityRole === 'menuitem',
+      );
+      expect(rows.map((item) => item.props.children)).toEqual(['profile.actions.storyArchive']);
+      rows[0].props.onPress();
+      expect(mockPush).toHaveBeenCalledWith('/stories/archive');
+      signInAs('other');
+      rows[0].props.onPress();
+      expect(mockPush).toHaveBeenCalledTimes(1);
+      expect(
+        await render({ viewerOperatesAccount: true }, { ...profileData, isFederated: true }),
+      ).not.toContain('profile.actions.storyArchive');
+    } finally {
+      act(() => root.unmount());
+      signOutForTests();
+    }
+  });
+
   it("offers a signed-in reader lists, starter packs, mute, block and report on someone else's profile", async () => {
     expect(await render({ viewerOperatesAccount: false })).toEqual([
       'poke.action',

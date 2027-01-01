@@ -1,14 +1,18 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
+import type { AppShellPanelDefinition } from '@oxy.so/bloom/app-shell';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 
 const mockReplace = jest.fn();
 const mockMutate = jest.fn((_: unknown, options: { onSettled: () => void }) => options.onSettled());
 let mockNext: string | undefined;
+let mockPanel: { params: { next?: string } } | null = null;
+jest.mock('expo-router', () => ({ useRoute: () => ({ params: { next: mockNext } }) }));
+jest.mock('@oxy.so/bloom/panel-routing', () => ({ useOptionalPanelRouter: () => mockPanel }));
+jest.mock('@/components/deck/DeckColumn', () => ({ DeckColumnContent: () => 'local home' }));
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@/lib/navigation/router', () => ({
   useRouter: () => ({ replace: mockReplace }),
-  useLocalSearchParams: () => ({ next: mockNext }),
 }));
 jest.mock('@/hooks/useWelcome', () => ({
   useCompleteWelcome: () => ({ mutate: mockMutate, isPending: false }),
@@ -77,6 +81,7 @@ jest.mock('@oxy.so/bloom/page-footer', () => ({
 }));
 
 import { WelcomeScreen } from '../WelcomeScreen';
+import { WELCOME_HOME, welcomePanels } from '../welcomePanels';
 
 function press(renderer: ReactTestRenderer, label: string) {
   const node = renderer.root.findAll(
@@ -100,7 +105,10 @@ function mount(next?: string) {
 }
 
 describe('WelcomeScreen', () => {
-  afterEach(() => jest.clearAllMocks());
+  afterEach(() => {
+    mockPanel = null;
+    jest.clearAllMocks();
+  });
 
   it('walks interests, people and profile, then records it and goes home', () => {
     const renderer = mount();
@@ -122,5 +130,73 @@ describe('WelcomeScreen', () => {
     expect(mockReplace).toHaveBeenLastCalledWith('/p/123');
     press(mount('//evil.example'), 'welcome.skip');
     expect(mockReplace).toHaveBeenLastCalledWith('/');
+  });
+
+  it('uses the normal context width without applying a second visibility breakpoint', () => {
+    const page: AppShellPanelDefinition = {
+      id: 'main',
+      role: 'main',
+      width: 620,
+      content: <WelcomeScreen />,
+    };
+    const panels = welcomePanels(page, 350, true, (home) => home);
+    expect(panels.map(({ role }) => role)).toEqual(['main', 'context']);
+    expect(panels[1]).toMatchObject({ id: page.id, width: 350, hideBelow: 0 });
+    expect(panels[1]?.content).toBe(page.content);
+    expect(welcomePanels(page, 350, false, (home) => home)).toEqual([page]);
+  });
+
+  it('keeps one keyed Expo route and the current step through compact and wide layouts', () => {
+    mockNext = '/explore?q=tea%20%26%20coffee&tab=people#top';
+    const home = jest.fn((panel: AppShellPanelDefinition) => panel);
+    function view(wide: boolean) {
+      const page = { id: 'main', width: 620, content: <WelcomeScreen /> };
+      return (
+        <>
+          {welcomePanels(page, 350, wide, home).map((panel) => (
+            <Fragment key={panel.id}>{panel.content}</Fragment>
+          ))}
+        </>
+      );
+    }
+    let renderer!: ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(view(false));
+    });
+    expect(home).not.toHaveBeenCalled();
+    const original = renderer.root.findByType(WelcomeScreen);
+    press(renderer, 'welcome.next');
+    for (const wide of [true, false, true]) {
+      act(() => renderer.update(view(wide)));
+      expect(renderer.root.findAllByType(WelcomeScreen)).toEqual([original]);
+      expect(text(renderer)).toContain('step-1');
+      expect(text(renderer)).toContain('people');
+    }
+    expect(home.mock.calls[0]?.[0]).toMatchObject({
+      id: WELCOME_HOME,
+      role: 'main',
+      width: 620,
+      navigation: { initialEntries: [{ key: 'home', name: '/' }] },
+    });
+    expect(mockMutate).not.toHaveBeenCalled();
+    press(renderer, 'welcome.next');
+    let settle!: () => void;
+    mockMutate.mockImplementationOnce((_, options) => {
+      settle = options.onSettled;
+    });
+    press(renderer, 'welcome.finish');
+    act(() => renderer.update(view(false)));
+    press(renderer, 'welcome.skip');
+    expect(mockMutate).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+    act(() => settle());
+    expect(mockReplace).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith(mockNext);
+  });
+
+  it('uses the local panel destination when a workspace owns the route', () => {
+    mockPanel = { params: { next: '/p/inside-panel' } };
+    press(mount('/p/other-page'), 'welcome.skip');
+    expect(mockReplace).toHaveBeenCalledWith('/p/inside-panel');
   });
 });

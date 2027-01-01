@@ -1,4 +1,5 @@
 import React from 'react';
+import { usePostQuickSend } from './postQuickSend';
 import { Button } from '@oxy.so/bloom/button';
 import {
   DropdownMenu,
@@ -81,6 +82,7 @@ interface Props {
   isTranslated?: boolean;
   isTranslating?: boolean;
   postId?: string;
+  clipIndex?: number;
 }
 
 const PostActions: React.FC<Props> = ({
@@ -97,6 +99,8 @@ const PostActions: React.FC<Props> = ({
   onShare,
   shareAction,
   onSendInAllo,
+  postId,
+  clipIndex,
   extraAction,
   onInsightsPress,
   onTranslate,
@@ -104,6 +108,8 @@ const PostActions: React.FC<Props> = ({
   isTranslated,
   isTranslating,
 }) => {
+  const sendLabel = t('videos.sendInAllo');
+  const quickSend = usePostQuickSend(onSendInAllo ? postId : undefined, sendLabel, clipIndex);
   const likes = engagement?.likes ?? 0;
   const video = presentation === 'video';
   const watch = presentation === 'watch';
@@ -215,7 +221,8 @@ const PostActions: React.FC<Props> = ({
       {onSendInAllo ? (
         <EngagementAction
           icon={OxySendPlane}
-          accessibilityLabel={t('videos.sendInAllo')}
+          accessibilityLabel={sendLabel}
+          quickSend={quickSend}
           onPress={onSendInAllo}
         />
       ) : null}

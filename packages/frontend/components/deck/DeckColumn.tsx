@@ -207,7 +207,8 @@ export function DeckColumn({ panelId }: { panelId: string }) {
   );
 }
 
-function DeckColumnContent() {
+/** An ordinary Mention route with its own Bloom panel history, independent of Deck settings. */
+export function DeckColumnContent() {
   const { t } = useTranslation();
   const navigation = usePanelNavigation();
   return (

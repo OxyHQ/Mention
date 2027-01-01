@@ -69,6 +69,7 @@ jest.mock('@oxy.so/services/ui/client', () => {
   return {
     useAuth: () => ({
       user: mockViewer.current,
+      canUsePrivateApi: !!mockViewer.current,
       oxyServices: {
         users: { byUsername: mockByUsername },
         safety: { people: mockPeople },
@@ -146,7 +147,7 @@ function Probe({ handle, sink }: { handle: string; sink: Snapshot[] }) {
   return null;
 }
 
-function RefreshTrigger({ onRefresh }: { onRefresh: () => Promise<void> }) {
+function RefreshTrigger(_props: { onRefresh: () => Promise<void> }) {
   return null;
 }
 
@@ -200,7 +201,41 @@ describe('useProfileData — the viewer’s own profile', () => {
     expect(sink[0]).toEqual({ loading: false, displayName: 'Nate Isern' });
 
     await settle();
+    expect(mockLoadAppearance).toHaveBeenCalledWith('viewer-1', true);
     act(() => renderer.unmount());
+  });
+
+  it('reads the private hasStories hint only in the owner’s design request', async () => {
+    mockViewer.current = user('owner', 'fixture', 'Fixture');
+    mockFetchProfile.mockResolvedValue(mockViewer.current);
+    mockLoadAppearance.mockResolvedValue({ hasStories: true, highlightsCount: 2 });
+    const client = new QueryClient();
+    const view = jest.fn();
+    function Stories() {
+      const { data } = useProfileData('fixture');
+      view(data?.hasStories, data?.highlightsCount);
+      return null;
+    }
+    let renderer!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        <QueryClientProvider client={client}>
+          <Stories />
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+    expect(mockLoadAppearance).toHaveBeenCalledWith('owner', true);
+    expect(view).toHaveBeenLastCalledWith(true, 2);
+    act(() => renderer.unmount());
+    client.clear();
+
+    mockViewer.current = user('other', 'visitor', 'Visitor');
+    mockLoadAppearance.mockResolvedValue({ highlightsCount: 1 });
+    const other = mountProbe('fixture', []);
+    await settle();
+    expect(mockLoadAppearance).toHaveBeenLastCalledWith('owner');
+    act(() => other.unmount());
   });
 
   it('still fetches, and the authoritative profile replaces the seed', async () => {

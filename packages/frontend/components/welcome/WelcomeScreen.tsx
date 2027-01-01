@@ -1,4 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useRoute } from 'expo-router';
+import type { RouteProp } from 'expo-router/react-navigation';
+import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@oxy.so/bloom/button';
 import { CardBody, CardDescription, CardHeader } from '@oxy.so/bloom/card';
@@ -12,17 +15,11 @@ import { TopicPicker } from '@/components/interests/LazyTopicPicker';
 import { requestSettings } from '@/components/settings/settingsRoutes';
 import { LazyWhoToFollowTab } from '@/components/sharedRouteScreens';
 import { useCompleteWelcome } from '@/hooks/useWelcome';
-import { useLocalSearchParams, useRouter, type Href } from '@/lib/navigation/router';
+import { useRouter, type Href } from '@/lib/navigation/router';
 import { WelcomeStarterPacks } from './WelcomeStarterPacks';
+import { welcomeDestination } from './welcomeRoute';
 
-/**
- * Where to go once the flow is done: the in-app path the person was opening
- * when `WelcomeRedirectGate` sent them here, or home. Only an app-relative path
- * is honoured, so `next` can never send anyone off-site.
- */
-function destination(next: string | undefined): Href {
-  return next?.startsWith('/') && !next.startsWith('//') ? (next as Href) : '/';
-}
+type WelcomeRoute = RouteProp<{ welcome: { next?: string | string[] } | undefined }>;
 
 /** A step's heading: its title, and the line under it, in Bloom's card header. */
 function StepHeading({ title, description }: { title: string; description?: string }) {
@@ -42,7 +39,12 @@ function StepHeading({ title, description }: { title: string; description?: stri
 export function WelcomeScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  // The route has parsed the query once. useLocalSearchParams would decode
+  // escapes a second time and turn an encoded ampersand into another parameter.
+  const { params } = useRoute<WelcomeRoute>();
+  const panel = useOptionalPanelRouter();
+  const next = (panel?.params ?? params)?.next;
+  const finishing = useRef(false);
   const complete = useCompleteWelcome();
   const [step, setStep] = useState(0);
 
@@ -66,8 +68,11 @@ export function WelcomeScreen() {
   const isLast = step === steps.length - 1;
 
   const finish = () => {
+    if (finishing.current) return;
+    finishing.current = true;
+    const target = welcomeDestination(next);
     complete.mutate(undefined, {
-      onSettled: () => router.replace(destination(next)),
+      onSettled: () => router.replace(target as Href),
     });
   };
 
@@ -90,7 +95,13 @@ export function WelcomeScreen() {
         <PageHeader
           onBack={null}
           actions={
-            <Button size="sm" appearance="subtle" tone="neutral" onPress={finish}>
+            <Button
+              size="sm"
+              appearance="subtle"
+              tone="neutral"
+              onPress={finish}
+              disabled={complete.isPending}
+            >
               {t('welcome.skip')}
             </Button>
           }
@@ -109,7 +120,9 @@ export function WelcomeScreen() {
           {/* Always present, so the primary action stays on the right on every step. */}
           <Button.Group separated>
             {step > 0 ? (
-              <Button onPress={() => setStep(step - 1)}>{t('welcome.back')}</Button>
+              <Button disabled={complete.isPending} onPress={() => setStep(step - 1)}>
+                {t('welcome.back')}
+              </Button>
             ) : null}
           </Button.Group>
         </PageFooter>
