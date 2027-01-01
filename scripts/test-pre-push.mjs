@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildChecks, pushedRefs, reachesAndroid, runStep, verdict } from './pre-push.mjs';
+import { buildChecks, pushedRefs, runStep, verdict } from './pre-push.mjs';
 
 const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
@@ -41,41 +41,22 @@ assert.deepEqual(names({}, ['scripts/check-secret-scan.mjs']), [
   'Secret scan',
 ]);
 
-// The Bloom app is checked against origin only where it exists, and only when the push touches it.
-const BLOOM_APP = ['scripts/check-bloom-against-origin.sh', 'packages/frontend/bloom.json'];
-assert.deepEqual(names({}, BLOOM_APP), [
-  'Biome (changed files)',
-  'Bloom app against its locked compiler and SDKs from origin',
-]);
-assert.deepEqual(names({}, BLOOM_APP.slice(0, 1)), ['Biome (changed files)']);
-const bloomApp = buildChecks({}, (f) => BLOOM_APP.includes(f)).find((c) =>
-  c.name.startsWith('Bloom app'),
+const expo = buildChecks({ 'typecheck:frontend': 'tsc' }, () => false).find(
+  (check) => check.name === 'Expo client types',
 );
-assert.ok(bloomApp.when(['packages/frontend/components/Feed/Feed.bloom']));
-assert.ok(!bloomApp.when(['packages/backend/src/index.ts']));
-// Its Kotlin is compiled too (`--android`) when the push changes what the Android app is built from.
-assert.deepEqual(bloomApp.command(['packages/frontend/components/Feed/Feed.bloom'])[1], [
-  'scripts/check-bloom-against-origin.sh',
-  '--hook',
-  '--android',
-]);
-assert.deepEqual(bloomApp.command(['packages/frontend/components/Feed/Feed.web.bloom'])[1], [
-  'scripts/check-bloom-against-origin.sh',
-  '--hook',
-]);
-for (const input of [
-  'packages/frontend/toolchain/package.json',
-  'packages/frontend/toolchain/bun.lock',
+assert.ok(expo);
+for (const file of [
+  'packages/frontend/components/Feed/Feed.tsx',
+  'packages/frontend/app/(app)/(tabs)/activity.tsx',
+  'packages/shared-types/src/post.ts',
+  'patches/expo-router.patch',
+  'bun.lock',
+  'package.json',
 ]) {
-  assert.ok(bloomApp.when([input]));
-  assert.ok(bloomApp.command([input])[1].includes('--android'));
+  assert.ok(expo.when([file]), file);
 }
-assert.ok(reachesAndroid('packages/frontend/bloom.json'));
-assert.ok(reachesAndroid('packages/frontend/components/Watch/WatchPlayer.native.bloom'));
-assert.ok(reachesAndroid('packages/shared-types/src/post.bloom'));
-assert.ok(!reachesAndroid('packages/frontend/components/Feed/Feed.test.bloom'));
-assert.ok(!reachesAndroid('deploy/web/worker.js'));
-assert.ok(!reachesAndroid('packages/backend/src/index.ts'));
+assert.ok(!expo.when(['packages/backend/src/index.ts']));
+assert.deepEqual(expo.command(), ['bun', ['run', 'typecheck:frontend']]);
 
 const biome = buildChecks({})[0];
 assert.ok(biome.when(['a.ts']));

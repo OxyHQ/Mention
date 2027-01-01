@@ -1,8 +1,0 @@
-import Lists
-
-/// A new list (`/lists/create`, `app/(app)/lists/create.tsx`).
-struct ListCreate: View {
-  var body: some View {
-    ListCreateScreen()
-  }
-}

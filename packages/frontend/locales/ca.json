@@ -1,210 +1,177 @@
 {
-  "emptyStates": {
-    "tryAgain": "Comprova la connexió i torna-ho a provar.",
-    "feedProfiles": {
-      "title": "Aquest feed no té cap perfil",
-      "body": "Els perfils apareixeran aquí quan la persona que ha creat el feed els afegeixi."
-    },
-    "feedTopics": {
-      "title": "Aquest feed no té cap tema",
-      "body": "Els temes que afegeixi la persona que ha creat el feed apareixeran aquí."
-    },
-    "feedReviews": {
-      "title": "Encara no hi ha ressenyes",
-      "body": "Has provat aquest feed? Explica què t'ha estat útil.",
-      "failed": "No s'han pogut carregar les ressenyes",
-      "write": "Escriu una ressenya"
-    },
-    "trending": {
-      "title": "No hi ha tendències durant aquest període",
-      "body": "Tria un altre interval o torna més tard.",
-      "failed": "No s'han pogut carregar les tendències"
-    },
-    "gifSearch": "Prova una altra paraula, reacció o frase.",
-    "podcastSearch": "Prova el nom del programa, de qui el presenta o una paraula més curta.",
-    "notesToRate": "Torna quan hi hagi més notes pendents de revisió de la comunitat.",
-    "notesRated": "Les notes que valoris apareixeran aquí.",
-    "notesWritten": "Les notes que enviïs des d'una publicació apareixeran aquí.",
-    "accountsSearch": "Prova un altre nom o el nom d'usuari exacte.",
-    "noBlocked": "Els comptes que bloquegis apareixeran aquí. Els pots desbloquejar des d'aquesta llista.",
-    "noMuted": "Els comptes que silenciïs apareixeran aquí. Pots deixar de silenciar-los des d'aquesta llista.",
-    "shopSearch": "Fes una cerca més curta o esborra els filtres per veure tota la botiga.",
-    "shopProducts": "Els productes apareixeran aquí quan la botiga els afegeixi.",
-    "shopCollections": "Les col·leccions apareixeran aquí quan la botiga les publiqui.",
-    "shopShelf": "Aquesta col·lecció mostrarà els productes quan el venedor els afegeixi.",
-    "noReports": "Les noves denúncies de contingut apareixeran aquí perquè es puguin revisar."
-  },
   "plus": {
     "checkout": {
-      "soundOn": "Sons de la previsualització activats",
-      "soundOff": "Sons de la previsualització desactivats",
-      "payMerchant": "Paga a {{merchant}}",
-      "quantity": "Quant. {{count}}",
-      "tax": "Impostos",
-      "included": "Inclòs",
-      "recurring": "Pagament recurrent",
-      "starts": "Primer pagament",
-      "month": "mes",
-      "year": "any",
-      "payAmount": "Paga {{amount}}",
-      "continue": "Continua",
-      "previewNotice": "Previsualització local · Cap pagament real ni canvi d’accés",
-      "addContact": "Afegeix una adreça electrònica",
-      "addShipping": "Afegeix una adreça d’enviament",
-      "chooseDelivery": "Tria l’enviament",
-      "addPayment": "Afegeix un mètode de pagament",
+      "soundOn": "Preview sounds on",
+      "soundOff": "Preview sounds off",
+      "payMerchant": "Pay {{merchant}}",
+      "dueToday": "Total due today",
+      "quantity": "Qty {{count}}",
+      "tax": "Tax",
+      "included": "Included",
+      "recurring": "Recurring payment",
+      "starts": "First payment",
+      "month": "month",
+      "year": "year",
+      "payAmount": "Pay {{amount}}",
+      "continue": "Continue",
+      "previewNotice": "Local preview · No real payment or access change",
+      "addContact": "Add email address",
+      "addShipping": "Add shipping address",
+      "chooseDelivery": "Choose delivery",
+      "addPayment": "Add payment method",
       "section": {
-        "contact": "Contacte",
-        "shipping": "Envia a",
-        "delivery": "Enviament",
-        "payment": "Pagament"
+        "contact": "Contact",
+        "shipping": "Ship to",
+        "delivery": "Delivery",
+        "payment": "Payment"
       },
       "step": {
-        "contact": "Contacte",
-        "shipping": "Adreça d’enviament",
-        "delivery": "Enviament",
-        "payment": "Mètode de pagament",
-        "card": "Afegeix una targeta",
+        "contact": "Contact",
+        "shipping": "Shipping address",
+        "delivery": "Delivery",
+        "payment": "Payment method",
+        "card": "Add a card",
         "processing": "Peable",
         "success": "Peable",
         "failure": "Peable"
       },
-      "contactHint": "Introdueix el correu electrònic per al rebut i les actualitzacions del pagament.",
-      "email": "Adreça electrònica",
-      "save": "Desa i torna",
-      "shippingHint": "Fes servir una adreça d’exemple per explorar aquesta compra local.",
+      "contactHint": "Enter the email for your receipt and payment updates.",
+      "email": "Email address",
+      "save": "Save and return",
+      "shippingHint": "Use a sample address to explore this local checkout.",
       "field": {
-        "name": "Nom complet",
-        "address": "Adreça postal",
-        "city": "Ciutat",
-        "postalCode": "Codi postal",
-        "country": "País"
+        "name": "Full name",
+        "address": "Street address",
+        "city": "City",
+        "postalCode": "Postal code",
+        "country": "Country"
       },
-      "deliveryHint": "Opcions d’enviament d’aquesta comanda d’exemple.",
+      "deliveryHint": "Delivery options for this sample order.",
       "delivery": {
-        "standard": "Enviament estàndard",
-        "express": "Enviament exprés",
-        "standardHint": "De 3 a 5 dies laborables · Gratuït",
-        "expressHint": "d’1 a 2 dies laborables · Gratuït"
+        "standard": "Standard delivery",
+        "express": "Express delivery",
+        "standardHint": "3–5 business days · Free",
+        "expressHint": "1–2 business days · Free"
       },
-      "paymentHint": "Tria una targeta desada o afegeix-ne una altra.",
-      "savedCard": "Targeta desada",
-      "addCard": "Afegeix una altra targeta",
+      "paymentHint": "Choose a saved card or add another card.",
+      "savedCard": "Saved card",
+      "addCard": "Add another card",
       "acceptedCards": "Visa · Mastercard",
-      "secureFields": "Dades de la targeta",
-      "cardPlaceholder": "Tria una targeta per a aquest pagament.",
-      "cardNumber": "Número de targeta",
-      "testCardOnly": "Targeta de dèbit o de crèdit",
-      "saveCard": "Desa la targeta per a la propera vegada",
-      "saveCardHint": "Opcional",
-      "useCard": "Fes servir aquesta targeta",
+      "secureFields": "Card details",
+      "cardPlaceholder": "Choose a card for this payment.",
+      "cardNumber": "Card number",
+      "testCardOnly": "Debit or credit card",
+      "saveCard": "Save card for next time",
+      "saveCardHint": "Optional",
+      "useCard": "Use this card",
       "result": {
-        "processing": "Confirmant el pagament",
-        "processingHint": "Normalment triga un moment.",
-        "success": "Pagament completat",
-        "successHint": "El pagament s’ha confirmat.",
-        "failure": "Pagament no completat",
-        "failureHint": "Tria un altre mètode de pagament o torna-ho a provar."
+        "processing": "Confirming your payment",
+        "processingHint": "This usually takes a moment.",
+        "success": "Payment complete",
+        "successHint": "Your payment is confirmed.",
+        "failure": "Payment not completed",
+        "failureHint": "Choose another payment method or try again."
       },
-      "done": "Fet",
-      "tryAgain": "Revisa el pagament",
+      "done": "Done",
+      "tryAgain": "Review payment",
       "demoMerchant": "Mention",
-      "demoItem": "Paquet d’adhesius de Mention",
-      "demoItemDetail": "Mat · 12 adhesius",
+      "demoItem": "Mention sticker pack",
+      "demoItemDetail": "Matte · 12 stickers",
       "demoTrialMerchant": "Studio",
       "demoTrialItem": "Studio Plus",
-      "trialDetail": "Prova gratuïta de 7 dies",
+      "trialDetail": "7-day free trial",
       "scenario": {
-        "subscription": "Subscripció",
-        "physical": "Comanda física",
-        "trial": "Demostració de prova"
+        "subscription": "Subscription",
+        "physical": "Physical order",
+        "trial": "Trial demo"
       },
-      "confirmSubscription": "Confirma la subscripció",
-      "demoRenewal": "La subscripció es renova cada mes després de la prova.",
-      "demoCancellation": "Cancel·la abans que acabi la prova per evitar el primer pagament.",
+      "confirmSubscription": "Confirm subscription",
+      "demoRenewal": "Your subscription renews monthly after the trial.",
+      "demoCancellation": "Cancel before the trial ends to avoid the first payment.",
       "subtotal": "Subtotal",
       "customerMode": {
-        "automatic": "Sessió actual",
-        "guest": "Convidat",
-        "account-preview": "Previsualització del compte"
+        "automatic": "Current session",
+        "guest": "Guest",
+        "account-preview": "Account preview"
       },
       "customer": {
-        "guest": "Continua com a convidat. El teu correu electrònic serveix per al rebut i les actualitzacions del pagament.",
-        "account": "Estàs pagant amb el teu compte.",
-        "demo": "Previsualització del compte · Targetes vinculades d’exemple, sense cap compte ni targeta reals connectats.",
-        "demoName": "Compte de demostració",
-        "accountLabel": "Compte d’Oxy"
+        "guest": "Continue as a guest. Your email is for the receipt and payment updates.",
+        "account": "You are paying with your account.",
+        "demo": "Account preview · Example linked cards, no real account or cards connected.",
+        "demoName": "Demo account",
+        "accountLabel": "Oxy account"
       },
       "rail": {
-        "bank": "Compte bancari",
-        "other": "Un altre mètode de pagament",
-        "faircoin": "Saldo de Peable o una altra cartera",
-        "demoBank": "Compte corrent ···· 6789",
-        "providerPreview": "Paga amb seguretat des del teu compte bancari.",
-        "useExample": "Fes servir el mètode d’exemple",
-        "demoQuote": "Cada pagament requereix la teva aprovació.",
-        "demoBalance": "Saldo d’exemple: 25 FAIR · Cap cartera real connectada",
+        "bank": "Bank account",
+        "other": "Other payment method",
+        "faircoin": "Peable balance or another wallet",
+        "demoBank": "Checking account ···· 6789",
+        "providerPreview": "Pay securely from your bank account.",
+        "useExample": "Use example method",
+        "demoQuote": "Each payment requires your approval.",
+        "demoBalance": "Example balance: 25 FAIR · No real wallet connected",
         "nonpayable": "•••• •••• 9A41",
-        "wallet": "Saldo de Peable",
+        "wallet": "Peable balance",
         "external": "FAIRWallet",
         "topupPreview": "•••• •••• 7C2D",
-        "simulateArrival": "Simula l’entrada de fons · Només en local",
-        "arrivalSimulated": "Saldo d’exemple actualitzat",
-        "balanceUnavailable": "Saldo no disponible",
-        "payFaircoin": "Paga amb FairCoin",
-        "addFunds": "Afegeix fons"
+        "simulateArrival": "Simulate incoming funds · Local only",
+        "arrivalSimulated": "Example balance updated",
+        "balanceUnavailable": "Balance unavailable",
+        "payFaircoin": "Pay with FairCoin",
+        "addFunds": "Add funds"
       },
       "installments": {
-        "title": "Paga a terminis",
-        "today": "Avui",
-        "two": "D’aquí a 2 setmanes",
-        "four": "D’aquí a 4 setmanes",
-        "six": "D’aquí a 6 setmanes",
-        "preview": "Revisa el calendari de pagaments i les condicions abans de continuar.",
-        "summary": "4 × 7,00 $ · Total 28,00 $ · Comissions 0,00 $"
+        "title": "Pay in installments",
+        "today": "Today",
+        "two": "In 2 weeks",
+        "four": "In 4 weeks",
+        "six": "In 6 weeks",
+        "preview": "Review the payment schedule and terms before continuing.",
+        "summary": "4 × $7.00 · Total $28.00 · Fees $0.00"
       },
-      "localPreview": "Previsualització local",
-      "incomingOn": "Fons entrants: activats",
-      "incomingOff": "Fons entrants: desactivats",
+      "localPreview": "Local preview",
+      "incomingOn": "Incoming funds: on",
+      "incomingOff": "Incoming funds: off",
       "installmentPlan": {
-        "noInterest": "Sense interessos ni comissions"
+        "noInterest": "No interest or fees"
       },
       "card": {
-        "expiry": "Data de caducitat",
-        "securityCode": "Codi de seguretat",
-        "country": "País de facturació",
-        "postcode": "Codi postal",
-        "countryUS": "Estats Units",
-        "countryCA": "Canadà",
-        "countryES": "Espanya",
-        "generic": "Targeta",
+        "expiry": "Expiry date",
+        "securityCode": "Security code",
+        "country": "Billing country",
+        "postcode": "Postal code",
+        "countryUS": "United States",
+        "countryCA": "Canada",
+        "countryES": "Spain",
+        "generic": "Card",
+        "hint": "Introduiràs la targeta a la pàgina de pagament segura de Peable.",
         "open": "Continua al pagament amb targeta"
       },
-      "taxPending": "Es calcula en finalitzar la compra",
+      "taxPending": "Calculated at checkout",
       "transfer": {
-        "detected": "Transferència detectada",
-        "confirming": "Confirmant el pagament"
+        "detected": "Transfer detected",
+        "confirming": "Confirming payment"
       },
       "providerTest": {
-        "badge": "Peable · mode de prova",
+        "badge": "Peable · test mode",
         "title": "Peable",
-        "oneTime": "Pagament de prova únic",
-        "noAccess": "No activa cap subscripció",
-        "loading": "Preparant el pagament segur…",
-        "invalid": "Aquest pagament no està disponible.",
-        "connection": "No s’han pogut carregar les dades del pagament. Torna-ho a provar.",
-        "declined": "Pagament rebutjat. Prova amb una altra targeta.",
-        "confirming": "Confirmant…",
-        "pay": "Paga {{amount}} · prova",
-        "paymentDetails": "Dades del pagament",
-        "mode": "Mode de prova",
-        "visualPreview": "Previsualització de la interfície",
-        "entryDescription": "Pagament de prova únic de 5,99 USD amb Peable. No activa Mention Plus ni cap subscripció.",
-        "bootstrapFailed": "No s’ha pogut iniciar el pagament. Torna-ho a provar.",
-        "bankUnavailable": "Els pagaments bancaris encara no estan disponibles per a aquesta subscripció.",
-        "installmentsUnavailable": "Aquesta subscripció no ofereix pagament a terminis.",
-        "faircoinUnavailable": "El comerciant encara no ha activat FairCoin per a aquest pagament.",
-        "methodUnavailable": "No disponible per a aquest pagament."
+        "oneTime": "One-time test payment",
+        "noAccess": "Does not activate a subscription",
+        "loading": "Preparing secure payment…",
+        "invalid": "This payment is unavailable.",
+        "connection": "Could not load payment details. Try again.",
+        "declined": "Payment declined. Try another card.",
+        "confirming": "Confirming…",
+        "pay": "Pay {{amount}} · test",
+        "paymentDetails": "Payment details",
+        "mode": "Test mode",
+        "visualPreview": "UI preview",
+        "entryDescription": "One-time $5.99 USD test payment with Peable. This does not activate Mention Plus or a subscription.",
+        "bootstrapFailed": "Could not start payment. Try again.",
+        "bankUnavailable": "Bank payments are not available for this subscription yet.",
+        "installmentsUnavailable": "This subscription does not offer installment payments.",
+        "faircoinUnavailable": "The merchant has not enabled FairCoin for this payment yet.",
+        "methodUnavailable": "Not available for this payment."
       },
       "choosePayment": "Tria com vols pagar.",
       "faircoin": {
@@ -236,86 +203,109 @@
     },
     "payment": {
       "displayEstimate": "{{estimate}} · Es cobra en USD.",
-      "description": "Subscriu-te a Mention Plus. Revisa el preu abans de continuar al pagament.",
-      "loading": "Carregant la subscripció…",
-      "blocked": "La finestra de pagament s’ha bloquejat o tancat. Continua de nou per tornar a obrir el mateix pagament.",
-      "oneIncluded": "Mention Plus també està inclòs amb Oxy One.",
+      "cadenceLabel": "Període de facturació",
+      "cadenceMonth": "Mensual",
+      "cadenceYear": "Anual · estalvia un 20 %",
+      "title": "Pay with Peable",
+      "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
+      "monthlyPrice": "{{price}} / month, tax included",
+      "loading": "Loading subscription…",
+      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
+      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
+      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
+      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
+      "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
+      "signIn": "Sign in to continue",
+      "continue": "Continue to payment",
+      "checkStatus": "Check payment status",
+      "pricingUnavailable": "Pricing unavailable",
+      "oneIncluded": "Mention Plus is also included with Oxy One.",
+      "included": "You already have Mention Plus.",
+      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
+      "yearlyPrice": "{{price}} / year, tax included",
       "priceSuffix": {
-        "month": "/ mes",
-        "year": "/ any"
+        "month": "/ month",
+        "year": "/ year"
       },
-      "comingSoon": "Aviat disponible",
-      "previewLabel": "Previsualització de la interfície · sense càrrecs reals",
-      "previewPay": "Simula el pagament",
+      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "comingSoon": "Coming soon",
+      "previewLabel": "UI preview · no real charges",
+      "previewPay": "Simulate payment",
       "preview": {
-        "review": "Revisió",
-        "loading": "Confirmació lenta",
-        "success": "Èxit",
-        "failure": "Error"
+        "review": "Review",
+        "loading": "Slow confirmation",
+        "success": "Success",
+        "failure": "Failure"
       },
       "previewState": {
-        "pending": "Previsualització: processant el pagament…",
-        "fulfilled": "Previsualització: pagament completat. No s’ha fet cap càrrec ni cap canvi d’accés.",
-        "failed": "Previsualització: el pagament ha fallat. Prova un altre estat de previsualització."
+        "pending": "Preview: processing payment…",
+        "fulfilled": "Preview: payment complete. No charge or access change was made.",
+        "failed": "Preview: payment failed. Try another preview state."
       },
+      "cadenceYearShort": "Annual",
+      "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Obre el pagament"
     },
+    "planFree": "Gratuït",
+    "selectorLabel": "Tria un pla",
+    "freeSubtitle": "Tot el que necessites per unir-te a la conversa.",
     "freeBenefitSocial": "Publica, segueix i conversa a tot el fedivers",
-    "plusSubtitle": "Subscriu-te a Plus per separat o accedeix-hi amb Oxy One.",
+    "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
+    "exploreOxyOne": "Descobreix Oxy One",
+    "subscribe": "Subscribe",
     "merchantInstallments": {
-      "open": "Configuració de pagament a terminis del comerciant",
-      "title": "Configuració de pagament a terminis",
-      "enabled": "Activa el pagament a terminis",
-      "providerBoundary": "Les teves preferències limiten els plans de pagament que ofereix el teu proveïdor. La disponibilitat del proveïdor i l’aprovació del client continuen aplicant-se.",
-      "families": "Plans de pagament",
-      "pay_in_4": "Paga en 4",
-      "pay_in_3": "Paga en 3",
-      "pay_later": "Paga més tard",
-      "financing": "Finançament mensual",
-      "providerUnavailable": "No disponible amb el proveïdor connectat",
-      "limits": "Límits de comanda · USD",
-      "minimum": "Import mínim de la comanda (USD)",
-      "maximum": "Import màxim de la comanda (USD)",
-      "invalidLimits": "Introdueix imports vàlids, amb un màxim igual o superior al mínim.",
-      "countries": "Països dels clients",
-      "US": "Estats Units",
-      "CA": "Canadà",
-      "currencies": "Monedes",
-      "purchaseKinds": "Comandes admeses",
-      "one_time": "Compres úniques",
-      "subscription": "Subscripcions",
-      "capabilityPerPlan": "Els pagaments recurrents només estan disponibles quan el pla concret del proveïdor els admet.",
-      "message": "Missatge a la pàgina de pagament (opcional)",
-      "terms": "Condicions addicionals del comerciant (opcional)",
-      "termsBoundary": "Les condicions del comerciant no substitueixen la informació del proveïdor, no canvien els tipus de finançament ni garanteixen l’aprovació.",
-      "save": "Desa la configuració de terminis",
+      "open": "Merchant installment settings",
+      "title": "Installment settings",
+      "enabled": "Enable installment payments",
+      "providerBoundary": "Your preferences narrow the payment plans offered by your provider. Provider availability and customer approval still apply.",
+      "families": "Payment plans",
+      "pay_in_4": "Pay in 4",
+      "pay_in_3": "Pay in 3",
+      "pay_later": "Pay later",
+      "financing": "Monthly financing",
+      "providerUnavailable": "Not available from the connected provider",
+      "limits": "Order limits · USD",
+      "minimum": "Minimum order amount (USD)",
+      "maximum": "Maximum order amount (USD)",
+      "invalidLimits": "Enter valid amounts, with the maximum at least equal to the minimum.",
+      "countries": "Customer countries",
+      "US": "United States",
+      "CA": "Canada",
+      "currencies": "Currencies",
+      "purchaseKinds": "Eligible orders",
+      "one_time": "One-time purchases",
+      "subscription": "Subscriptions",
+      "capabilityPerPlan": "Recurring payments are available only when supported by the specific provider plan.",
+      "message": "Checkout message (optional)",
+      "terms": "Additional merchant terms (optional)",
+      "termsBoundary": "Merchant terms do not replace provider disclosures, change financing rates or guarantee approval.",
+      "save": "Save installment settings",
       "offer": {
-        "pay_in_4": "Ofereix Paga en 4",
-        "pay_in_3": "Ofereix Paga en 3",
-        "pay_later": "Ofereix Paga més tard",
-        "financing": "Ofereix finançament mensual"
+        "pay_in_4": "Offer Pay in 4",
+        "pay_in_3": "Offer Pay in 3",
+        "pay_later": "Offer Pay later",
+        "financing": "Offer monthly financing"
       },
       "allow": {
-        "US": "Permet clients als Estats Units",
-        "CA": "Permet clients al Canadà",
-        "USD": "Permet pagaments a terminis en USD",
-        "EUR": "Permet pagaments a terminis en EUR",
-        "one_time": "Permet compres úniques",
-        "subscription": "Permet subscripcions"
+        "US": "Allow customers in the United States",
+        "CA": "Allow customers in Canada",
+        "USD": "Allow USD installment payments",
+        "EUR": "Allow EUR installment payments",
+        "one_time": "Allow one-time purchases",
+        "subscription": "Allow subscriptions"
       },
       "decision": {
-        "available": "Plans disponibles",
-        "pending": "Revisió pendent",
-        "rejected": "No aprovat",
-        "unavailable": "Proveïdor no disponible",
-        "title": "Decisió de terminis"
+        "available": "Plans available",
+        "pending": "Review pending",
+        "rejected": "Not approved",
+        "unavailable": "Provider unavailable",
+        "title": "Installment decision"
       }
     },
-    "viewPlan": "Mostra Mention Plus",
-    "benefitSchedule": "Programa publicacions",
-    "benefitEdit": "Edita publicacions durant 24 hores",
-    "benefitVideo": "Puja vídeos de fins a 20 minuts i 1080p",
-    "benefitInsights": "Estadístiques avançades de publicacions i audiència"
+    "benefitMono": "Monochrome theme",
+    "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
     "hashtagSuggestions": "Suggeriments d'etiquetes",
@@ -362,7 +352,6 @@
     "draftPreviewEdit": "Continua escrivint",
     "draftPreviewThread": "Primera publicació de {{count}} més en aquest fil",
     "schedule": {
-      "requiresPlus": "Per programar publicacions cal Mention Plus.",
       "a11y": "Programa aquesta publicació",
       "now": "Ara",
       "chipA11y": "Programada per a {{time}}. Toca-ho per canviar-ho.",
@@ -404,19 +393,6 @@
       "a11y": "Esborra tot el contingut"
     },
     "languages": {
-      "changeMain": "Canvia l'idioma principal",
-      "addVersion": "Afegeix una versió",
-      "addVersionHint": "Escriu una altra versió. L'original continuarà en {{language}}.",
-      "editing": "Tria la versió que vols editar",
-      "alternative": "Versió addicional",
-      "versionChip": "Versió · {{language}}",
-      "manage": "Gestiona la versió en {{language}}",
-      "manageHint": "Canvia l'idioma o elimina aquesta versió.",
-      "keepText": "Conserva el text original",
-      "swapTitle": "Vols que {{language}} sigui l'idioma principal?",
-      "swapHint": "Aquesta versió passarà a ser l'original. El que has escrit en {{language}} es conservarà com una versió a part.",
-      "removeTitle": "Vols eliminar la versió en {{language}}?",
-      "removeHint": "Només s'eliminaran el text i els fitxers adjunts d'aquesta versió.",
       "add": "Afegeix un idioma",
       "makeMain": "Fes-lo l'idioma principal",
       "missingText": "Escriu la publicació en {{language}} o treu aquest idioma.",
@@ -481,7 +457,6 @@
     "draftWithThread_other": "Fil ({{count}} publicacions)",
     "emptyDraft": "Esborrany buit",
     "replyPlaceholder": "Publica la teva resposta",
-    "replyTo": "Respon a @{{author}}",
     "commentPlaceholder": "Afegeix un comentari...",
     "podcast": {
       "title": "Afegeix un pòdcast",
@@ -609,10 +584,10 @@
       "editingNotice": "Estàs editant una publicació ja publicada. No hi ha límit de temps, i el teu canvi queda registrat a l'historial públic de correccions d'aquesta publicació."
     },
     "job": {
-      "add": "Adjunta una oferta de feina",
-      "title": "Adjunta una oferta de feina",
-      "loadError": "No s'han pogut carregar les teves ofertes",
-      "empty": "{{employer}} encara no té ofertes de feina. Crea'n una primer des del teu tauler de Feines."
+      "add": "Attach a job",
+      "title": "Attach a job",
+      "loadError": "Could not load your jobs",
+      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
     },
     "errors": {
       "publishFailedDetail": "No s'ha pogut publicar la teva publicació. {{detail}}",
@@ -633,7 +608,6 @@
       "title": "Edita la publicació",
       "loading": "S'està carregant la publicació...",
       "loadFailed": "No s'ha pogut carregar la publicació",
-      "plusEditingNotice": "Estàs editant una publicació. Desa els canvis en les 24 hores posteriors a la seva creació.",
       "loadForEditFailed": "No s'ha pogut carregar la publicació per editar-la",
       "notFound": "No s'ha trobat la publicació"
     },
@@ -650,8 +624,7 @@
       "addMoreOptions": "Pots afegir fins a 2 opcions més",
       "create": "Crea una enquesta",
       "minOptions": "Calen com a mínim 2 opcions",
-      "question": "Pregunta de l'enquesta",
-      "option": "Opció {{index}}"
+      "question": "Pregunta de l'enquesta"
     },
     "media": {
       "imageAttached": "Imatge adjuntada",
@@ -678,10 +651,7 @@
       "nobody": "Ningú",
       "allowQuotes": "Permet les publicacions citades",
       "anyoneCanInteract": "Qualsevol pot interaccionar",
-      "limited": "Interacció limitada",
-      "followers": "Els teus seguidors",
-      "following": "Persones que segueixes",
-      "mentioned": "Persones que mencionis"
+      "limited": "Interacció limitada"
     },
     "minutesAgo_many": "fa {{count}} de minuts",
     "hoursAgo_many": "fa {{count}} d'hores",
@@ -697,68 +667,12 @@
     "compactLimitHint": "Les respostes compactes permeten fins a {{max}} caràcters. Amplia l’editor per escriure’n més.",
     "characterCountLabel": "Caràcters",
     "characterCountValue": "{{count}} de {{max}} caràcters",
-    "expand": "Obre l’editor complet",
-    "mentionSuggestions": "Persones",
-    "room": {
-      "title": "Crea una sala",
-      "type": "Tipus de sala",
-      "talk": "Xerrada",
-      "talkDesc": "Conversa oberta",
-      "stage": "Escenari",
-      "stageDesc": "Taula rodona",
-      "broadcast": "Emissió",
-      "broadcastDesc": "D'un a molts",
-      "titleLabel": "Títol *",
-      "titlePlaceholder": "De què va la teva sala?",
-      "topic": "Tema",
-      "description": "Descripció",
-      "descriptionPlaceholder": "Explica què es pot esperar...",
-      "speakers": "Qui pot parlar?",
-      "speakersEveryone": "Tothom",
-      "speakersFollowing": "Persones que segueixes",
-      "speakersInvited": "Només ponents convidats",
-      "record": "Gravació automàtica",
-      "recordHint": "Grava l'àudio quan la sala sigui en directe (màx. 1 h, caduca en 6 mesos)",
-      "create": "Crea la sala",
-      "creating": "S'està creant...",
-      "createFailed": "No s'ha pogut crear la sala. Comprova la connexió i que has iniciat la sessió, i torna-ho a provar."
-    },
-    "sent": "S'ha enviat la teva publicació",
-    "replySent": "S'ha enviat la teva resposta",
-    "pending": {
-      "sending": "Publicant…",
-      "failed": "No s'ha enviat la teva publicació."
-    }
-  },
-  "ethos": {
-    "notice": {
-      "title": {
-        "posting": "Ara no pots publicar",
-        "links": "Els enllaços estan bloquejats de moment",
-        "dmStrangers": "Les converses noves estan bloquejades de moment",
-        "createCommunity": "Crear comunitats està bloquejat de moment"
-      },
-      "reason": {
-        "posting": "El teu Ethos d'Oxy és per sota de zero, així que la publicació està tancada de moment.",
-        "links": "Afegir enllaços a una publicació requereix almenys {minimum} a Ethos d'Oxy, i la teva puntuació és inferior. Les publicacions sense enllaços continuen funcionant.",
-        "linksNoMinimum": "Afegir enllaços a una publicació requereix una puntuació mínima a Ethos d'Oxy, i la teva és inferior. Les publicacions sense enllaços continuen funcionant.",
-        "dmStrangers": "Iniciar una conversa amb algú que no coneixes requereix almenys {minimum} a Ethos d'Oxy, i la teva puntuació és inferior, així que no se l'ha avisat del teu missatge. Les persones que et segueixen, o que segueixes, no es veuen afectades.",
-        "dmStrangersNoMinimum": "Iniciar una conversa amb algú que no coneixes requereix una puntuació mínima a Ethos d'Oxy, i la teva és inferior, així que no se l'ha avisat del teu missatge. Les persones que et segueixen, o que segueixes, no es veuen afectades.",
-        "createCommunity": "Crear una comunitat requereix almenys {minimum} a Ethos d'Oxy, i la teva puntuació és inferior.",
-        "createCommunityNoMinimum": "Crear una comunitat requereix una puntuació mínima a Ethos d'Oxy, i la teva és inferior."
-      },
-      "pending": "El mínim pujarà a {minimum} el {date}.",
-      "appealHint": "Si creus que és un error, pots apel·lar.",
-      "appeal": "Apel·lar"
-    }
+    "expand": "Obre l’editor complet"
   },
   "post": {
-    "loadFailed": "No s’ha pogut carregar la publicació",
-    "notFound": "No s’ha trobat la publicació",
     "restrictedNotice": "La moderació ha restringit aquesta publicació. Les altres persones no la poden veure.",
     "threadPosition": "Publicació {{index}} de {{total}} del fil",
     "viewConversation": "Mostra la conversa",
-    "showThisThread": "Mostra aquest fil",
     "threadContinuation": "Continuació del fil ({{count}})",
     "repostOptions": "Opcions de republicació",
     "repost": "Republicar",
@@ -811,14 +725,7 @@
       "loadError": "No s'ha pogut carregar la llista",
       "loadErrorMessage": "Comprova la connexió i torna-ho a provar.",
       "noReposts": "Encara no hi ha republicacions",
-      "noLikes": "Encara no hi ha m'agrada",
-      "originPartial": "Aquesta xarxa no comparteix la llista completa, així que hi poden faltar persones.",
-      "originUnavailable": "No s'han pogut carregar les persones d'altres xarxes.",
-      "originTruncated": "Només es mostren algunes de les persones.",
-      "originNotShared": "Llista no disponible",
-      "openFailed": "No s'ha pogut obrir aquest perfil",
-      "originNoneShown": "No hi ha ningú per mostrar",
-      "originFiltered": "Algunes persones no se't mostren."
+      "noLikes": "Encara no hi ha m'agrada"
     },
     "pinned": "Fixada",
     "replyingTo": "En resposta a",
@@ -855,33 +762,18 @@
       "truncated_many": "Hi ha {{count}} de versions intermèdies que ja no es conserven. Els números de versió de sota se les salten."
     },
     "job": {
-      "label": "Feina"
+      "label": "Job"
     },
     "inCommunity": "a !{{handle}}",
     "sources": "Fonts",
-    "imageWithoutAlt": "Imatge",
-    "openPost": "Obre la publicació",
-    "poll": {
-      "ended": "Finalitzada",
-      "active": "Activa",
-      "votes_one": "{{count}} vot",
-      "votes_many": "{{count}} de vots",
-      "votes_other": "{{count}} vots"
-    },
-    "share": {
-      "sharedPost": "{{who}} ha compartit una publicació"
-    },
-    "showMoreReplies": "Mostra més respostes"
+    "imageWithoutAlt": "Imatge"
   },
   "navigation": {
     "menu": "Menú de navegació",
-    "close": "Tanca la navegació",
     "profile": "Perfil"
   },
   "error": {
     "boundary": {
-      "copyDetails": "Copia els detalls de l’error",
-      "exhausted": "L’error persisteix. Tanca l’aplicació i torna-la a obrir.",
       "title": "Vaja! Alguna cosa ha anat malament",
       "message": "Disculpa les molèsties. Torna-ho a provar.",
       "retry": "Torna-ho a provar"
@@ -903,15 +795,7 @@
       "post": "ha publicat una novetat",
       "poke": "t'ha donat un toc",
       "default": "ha interaccionat amb el teu contingut",
-      "privateMention": "t'ha enviat una menció privada",
-      "chatRequest": "t'ha enviat un missatge",
-      "storyLike": "li ha agradat la teva història",
-      "storyReaction": "ha reaccionat a la teva història",
-      "storyReply": "ha respost a la teva història",
-      "storyAnswer": "ha contestat la teva història",
-      "storyMention": "t'ha esmentat a la seva història",
-      "storyAddYours": "s'ha afegit al teu Afegeix el teu",
-      "storyCountdown": "té un compte enrere que acaba d'acabar"
+      "privateMention": "t'ha enviat una menció privada"
     },
     "forChannel": "Per a {{channel}}",
     "someone": "Algú",
@@ -925,7 +809,7 @@
     "mark_read": "Marca com a llegit",
     "delete": "Suprimeix la notificació",
     "empty": {
-      "title": "Encara no tens notificacions",
+      "title": "Encara no hi ha activitat",
       "subtitle": "Quan algú interaccioni amb les teves publicacions, ho veuràs aquí.",
       "follows": {
         "subtitle": "Quan algú et segueixi, apareixerà aquí.",
@@ -949,8 +833,8 @@
       }
     },
     "error": {
-      "load": "No s'han pogut carregar les notificacions",
-      "message": "No s'han pogut obtenir les teves notificacions. Torna-ho a provar."
+      "load": "No s’ha pogut carregar l’activitat",
+      "message": "No s’ha pogut mostrar la teva activitat. Torna-ho a provar."
     },
     "mark_all_read_success": "S'han marcat totes les notificacions com a llegides",
     "mark_all_read_error": "No s'han pogut marcar totes les notificacions com a llegides",
@@ -965,17 +849,8 @@
     "delete_error": "No s'ha pogut suprimir la notificació",
     "deleted": "Notificació suprimida",
     "settings": "Configuració de notificacions",
-    "signInRequired": "Inicia la sessió per veure les teves notificacions",
-    "signInRequiredDesc": "Les mencions, els seguiments, els m'agrada i més apareixeran aquí quan iniciïs la sessió.",
-    "moderation": {
-      "decided_inconclusive": "La teva apel·lació s'ha decidit sense un resultat clar",
-      "decided_overturned": "La teva apel·lació ha prosperat: la restricció del teu contingut s'ha anul·lat",
-      "decided_upheld": "La teva apel·lació s'ha decidit: la restricció del teu contingut es manté",
-      "lifted": "S'ha aixecat la restricció del teu contingut",
-      "restricted": "El teu contingut s'ha restringit",
-      "title": "Moderació",
-      "updated": "Hi ha novetats sobre una decisió de moderació del teu contingut"
-    }
+    "signInRequired": "Inicia la sessió per veure la teva activitat",
+    "signInRequiredDesc": "Les mencions, els seguiments, els m'agrada i més apareixeran aquí quan iniciïs la sessió."
   },
   "collab": {
     "inviteCollaborators": "Convida col·laboradors",
@@ -1014,17 +889,14 @@
     "processing": "S'està processant..."
   },
   "profile": {
-    "ethosCheck": {
-      "plusLabel": "Verificat per Ethos · subscriptor de Plus"
-    },
     "editProfile": "Edita el perfil",
     "followsYou": "Et segueix",
+    "movedTo": "Aquest compte s'ha traslladat a @{{handle}}",
     "tabs": {
       "posts": "Publicacions",
       "replies": "Respostes",
       "media": "Multimèdia",
-      "watch": "Mira vídeos",
-      "clips": "Clips",
+      "videos": "Vídeos",
       "likes": "M'agrada",
       "reposts": "Republicacions",
       "mentions": "Mencions",
@@ -1032,8 +904,10 @@
       "feeds": "Fluxos",
       "lists": "Llistes",
       "starter_packs": "Paquets d'inici",
-      "jobs": "Feines",
+      "jobs": "Jobs",
       "experience": "Experiència",
+      "watch": "Mira vídeos",
+      "clips": "Clips",
       "playlists": "Llistes"
     },
     "stats": {
@@ -1043,10 +917,10 @@
       "reposts_other": "Republicacions",
       "replies_one": "Resposta",
       "replies_other": "Respostes",
-      "ethos": "Ethos",
       "posts_many": "Publicacions",
       "reposts_many": "Republicacions",
-      "replies_many": "Respostes"
+      "replies_many": "Respostes",
+      "ethos": "Ethos"
     },
     "joined": "S'hi va unir el",
     "links": {
@@ -1094,6 +968,9 @@
     "communityLabel": "Comunitat",
     "memorial": "In memoriam",
     "locked": "Aprova seguidors",
+    "fields": {
+      "verified": "Verificat"
+    },
     "activity": "Activitat",
     "followedBy": {
       "one": "Seguit per {{name1}}",
@@ -1114,15 +991,10 @@
       "subscribe": "Avisa'm de les publicacions noves de @{{handle}}",
       "unsubscribe": "Deixa d'avisar-me de les publicacions noves de @{{handle}}",
       "messageInAllo": "Envia un missatge a @{{handle}} a Allo",
-      "openOnInstance": "Mostra a {{domain}}",
-      "share": "Comparteix…",
-      "copyLinkFailed": "No s'ha pogut copiar l'enllaç",
+      "openOnInstance": "Obre @{{handle}} a la seva instància d'origen",
+      "share": "Comparteix el perfil de @{{handle}}",
       "more": "Més opcions per a @{{handle}}",
-      "askAlia": "Pregunta a Gemies sobre @{{handle}}",
-      "analytics": "Analítiques",
-      "storyArchive": "Arxiu de stories",
-      "chat": "Xateja amb @{{handle}}",
-      "chatClosed": "@{{handle}} no accepta xats teus"
+      "askAlia": "Pregunta a Gemies sobre @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo no està instal·lat. Obtén Allo per enviar un missatge a @{{handle}}, o continua al web."
@@ -1133,14 +1005,7 @@
     },
     "videos": {
       "empty": {
-        "title": "Encara no hi ha vídeos",
-        "subtitle": "Els vídeos que comparteixi aquest compte apareixeran aquí."
-      }
-    },
-    "clips": {
-      "empty": {
-        "title": "Encara no hi ha clips",
-        "subtitle": "Aquí apareixeran els vídeos verticals que comparteixi aquest compte."
+        "title": "Encara no hi ha vídeos"
       }
     },
     "bio": {
@@ -1152,13 +1017,10 @@
     "blockUser": "Bloqueja @{{username}}",
     "blocked": "S'ha bloquejat @{{username}}",
     "feeds": {
-      "empty": "Encara no hi ha fluxos",
-      "emptyDescription": "Els canals que publiqui aquest compte apareixeran aquí.",
-      "untitled": "Sense títol"
+      "empty": "Encara no hi ha fluxos"
     },
     "lists": {
-      "empty": "Encara no hi ha llistes",
-      "emptyDescription": "Les llistes públiques que creï aquest compte apareixeran aquí."
+      "empty": "Encara no hi ha llistes"
     },
     "moreOptions": "Opcions per a @{{username}}",
     "muteFailed": "No s'ha pogut silenciar l'usuari",
@@ -1170,8 +1032,7 @@
     },
     "reportUser": "Denuncia",
     "starterPacks": {
-      "empty": "Encara no hi ha paquets d'inici",
-      "emptyDescription": "Els paquets d’inici que comparteixi aquest compte apareixeran aquí."
+      "empty": "Encara no hi ha paquets d'inici"
     },
     "signInRequired": "Inicia la sessió per veure el teu perfil",
     "signInRequiredDesc": "Les teves publicacions, respostes i elements desats apareixen aquí quan inicies la sessió.",
@@ -1180,12 +1041,10 @@
       "prompt": "Explica'm qui és @{{handle}} a Mention: de què publica i per què és conegut."
     },
     "jobs": {
-      "manage": "Gestiona les feines",
-      "empty": "Encara no hi ha feines",
-      "emptyDescription": "Les ofertes de feina d’aquesta organització apareixeran aquí."
+      "manage": "Manage jobs",
+      "empty": "No jobs yet"
     },
     "experience": {
-      "noOrganizations": "No hi ha cap organització que coincideixi",
       "add": "Afegeix experiència",
       "edit": "Edita l’experiència",
       "editRole": "Edita {{title}}",
@@ -1193,7 +1052,6 @@
       "emptyOwner": "Afegeix els teus càrrecs i comparteix la teva trajectòria professional.",
       "emptyVisitor": "Aquesta persona encara no ha afegit cap experiència.",
       "loadError": "No s’ha pogut carregar l’experiència. Torna-ho a provar.",
-      "loadErrorTitle": "Experiència no disponible",
       "saveError": "No s’han pogut desar els canvis. Torna-ho a provar.",
       "deleteError": "No s’ha pogut eliminar aquesta experiència. Torna-ho a provar.",
       "present": "Actualitat",
@@ -1267,39 +1125,33 @@
       "details": "Detalls del compte",
       "connectedVia": "Connectat mitjançant",
       "dateJoined": "Data d'incorporació",
+      "since": "Des del {{date}}",
       "usernameChanges": "Canvis de nom d'usuari",
+      "verification": "Verificació",
+      "verifiedAccount": "Compte verificat",
       "website": "Lloc web",
       "trust": "Confiança",
       "trustScore": "Percentatge de confiança",
-      "trustScoreValue": "{{score}}%",
-      "pronoun": {
-        "he_him": "Ell",
-        "she_her": "Ella",
-        "they_them": "Elli",
-        "he_they": "Ell/elli",
-        "she_they": "Ella/elli",
-        "it_its": "Això"
-      }
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Qui potser coneixes"
+    },
+    "ethosCheck": {
+      "plusLabel": "Verificat per Ethos · subscriptor de Plus"
+    },
+    "clips": {
+      "empty": {
+        "title": "Encara no hi ha clips",
+        "subtitle": "Aquí apareixeran els vídeos verticals que comparteixi aquest compte."
+      }
     },
     "playlists": {
       "empty": {
         "title": "Encara no hi ha llistes",
         "subtitle": "Les llistes públiques d’aquest compte apareixeran aquí."
       }
-    },
-    "videoSort": {
-      "label": "Ordena els vídeos",
-      "recent": "Més recents",
-      "popular": "Populars",
-      "oldest": "Més antics"
-    },
-    "mutedBadge": "Silenciat",
-    "unmuteFailed": "No s'ha pogut deixar de silenciar l'usuari",
-    "unmuteUser": "Deixa de silenciar @{{username}}",
-    "unmuted": "Has deixat de silenciar @{{username}}"
+    }
   },
   "podcast": {
     "card": {
@@ -1309,10 +1161,11 @@
       "unsaveError": "No s'ha pogut treure el pòdcast",
       "saved": "Desat a la teva biblioteca de Syra"
     },
-    "loading": "S'està carregant el pòdcast…",
-    "unavailable": "Pòdcast no disponible"
+    "loading": "Loading podcast…",
+    "unavailable": "Podcast unavailable"
   },
   "allo": {
+    "open": "Obre Allo",
     "getApp": "Obtén Allo",
     "openWeb": "Obre Allo al web"
   },
@@ -1321,12 +1174,12 @@
     "signOut": "Tanca la sessió",
     "signOutMessage": "Segur que vols tancar la sessió?",
     "aboutMention": {
-      "legal": "Informació legal",
       "version": "Versió {{version}}",
       "build": "Compilació",
       "buildVersion": "Informació de compilació no disponible",
       "platform": "Plataforma",
       "oxySDK": "Oxy SDK",
+      "expoSDK": "Expo SDK",
       "apiUrl": "URL de l'API",
       "systemInfo": "Informació del sistema",
       "title": "Quant a"
@@ -1351,9 +1204,6 @@
       "inviteTitle": "Uneix-te a Mention"
     },
     "privacy": {
-      "hideBoostedPosts": "Amaga les recomanacions amb Boost",
-      "hideBoostedPostsDesc": "Les publicacions amb saldo de Boost no tindran pes addicional a Per a tu, les tendències ni la cerca. Continuaràs veient els botons i els saldos de Boost.",
-      "allowBoostsFromOthers": "Permet que altres facin Boost de les meves publicacions",
       "mutedAccounts": {
         "title": "Comptes silenciats",
         "entry": "Persones de qui has amagat les publicacions",
@@ -1395,18 +1245,10 @@
       "content": "Contingut",
       "showSensitiveContent": "Mostra el contingut sensible",
       "showSensitiveContentDesc": "Les publicacions sensibles i NSFW no apareixen mai als teus fluxos. Continuen sent visibles al perfil de l'autor.",
-      "showFediverse": "Comptes del fedivers als suggeriments",
-      "showFediverseDesc": "Mostra comptes de Mastodon i altres instàncies del fedivers",
-      "showAgents": "Agents d'IA als suggeriments",
-      "showAgentsDesc": "Mostra comptes de bots amb IA",
-      "showAutomated": "Comptes automatitzats als suggeriments",
-      "showAutomatedDesc": "Mostra comptes programats i basats en feeds",
       "searchEngines": "Mostra als cercadors",
       "searchEnginesDesc": "Permet que cercadors com Google mostrin el teu perfil i les teves publicacions als seus resultats. Si ho desactives, continuen sent públics a Mention.",
       "showLikes": "Mostra els meus m'agrada al perfil",
       "showLikesDesc": "Mostra en una pestanya del teu perfil les publicacions que t'han agradat. El teu m'agrada continua apareixent a cada publicació.",
-      "showInTrends": "Apareix a les tendències",
-      "showInTrendsDesc": "Permet que el teu compte aparegui a les tendències quan molta gent el mencioni. Els comptes privats i els de menors de 18 anys no hi apareixen mai.",
       "allowTags": "Permet les etiquetes",
       "allowTagsDesc": "Deixa que altra gent t'etiqueti a les publicacions",
       "allowMentions": "Permet les mencions",
@@ -1488,17 +1330,7 @@
       "tagsMentions": {
         "signInRequired": "Inicia la sessió per gestionar les etiquetes i les mencions",
         "signInRequiredDesc": "Controla qui et pot etiquetar o mencionar a les publicacions."
-      },
-      "analytics": {
-        "section": "Estadístiques d'ús",
-        "title": "Comparteix estadístiques d'ús anònimes",
-        "description": "Compta de manera anònima les visites a perfils i els clics en enllaços des d'aquest dispositiu. Només es desen totals diaris, mai qui ets. Desactivat tret que l'activis."
-      },
-      "watchHistory": "Historial de reproduccions",
-      "watchHistoryDesc": "Mira, posa en pausa o esborra els vídeos que has vist",
-      "closeFriendsDesc": "Tria qui veu les teves stories per a Millors amics",
-      "chat": "Xat",
-      "chatDesc": "Qui et pot escriure i les sol·licituds de missatges"
+      }
     },
     "livePresence": {
       "title": "Presència en directe",
@@ -1525,10 +1357,6 @@
       "title": "Mode de color"
     },
     "appearance": {
-      "goldEthosCheck": {
-        "title": "Marca de verificació daurada",
-        "description": "Mostra la teva marca de verificació Ethos en daurat mentre tinguis Mention Plus."
-      },
       "postTextLength": {
         "default": "Per defecte",
         "more": "Més",
@@ -1546,12 +1374,7 @@
         "openPost": "Obre la publicació",
         "title": "En tocar «Llegeix-ne més»"
       },
-      "title": "Aparença",
-      "rail": {
-        "title": "Barra lateral",
-        "faircoinPrice": "Preu de FairCoin",
-        "faircoinPriceDescription": "Mostra el preu de FAIR al costat de la cronologia en pantalles amples."
-      }
+      "title": "Aparença"
     },
     "account": {
       "exportData": "Exporta les teves dades",
@@ -1580,7 +1403,7 @@
       "layoutPublicationDescription": "El nom centrat, sense portada. La gent la segueix sense seguir qui hi escriu."
     },
     "profile": {
-      "bio": "Biografia",
+      "bio": "Bio",
       "location": "Ubicació",
       "links": "Enllaços",
       "name": "Nom",
@@ -1601,8 +1424,6 @@
       "signInRequiredDesc": "Tria quins reproductors de tercers es poden carregar de manera integrada."
     },
     "feed": {
-      "customize": "Personalitza el meu feed",
-      "customizeDescription": "Tria temes i descobreix a qui seguir.",
       "following": {
         "title": "Seguint",
         "order": "Ordre",
@@ -1640,11 +1461,7 @@
         "mostRecentDesc": "Prioritza les publicacions més noves",
         "mostEngagedDesc": "Mostra les publicacions amb més interacció",
         "balancedDesc": "Barreja equilibrada de contingut recent i atractiu",
-        "diverseDesc": "Diversitat màxima d'autors i temes diferents",
-        "mostRecent": "Més recents",
-        "mostEngaged": "Més interacció",
-        "balanced": "Equilibrat",
-        "diverse": "Divers"
+        "diverseDesc": "Diversitat màxima d'autors i temes diferents"
       },
       "resetToDefaults": "Restableix els valors per defecte",
       "resetToDefaultsMessage": "Vols restablir tota la configuració del flux als valors per defecte?",
@@ -1663,15 +1480,7 @@
     "accessibility": {
       "interaction": "Interacció",
       "title": "Accessibilitat",
-      "media": "Multimèdia",
-      "haptics": "Resposta hàptica",
-      "hapticsDescription": "Vibració en interactuar",
-      "hapticsUnavailable": "Disponible a l'app mòbil.",
-      "videoAutoplay": "Reprodueix vídeos automàticament",
-      "videoAutoplayDescription": "Els vídeos que inicies tu sempre es reprodueixen.",
-      "autoplayAlways": "Sempre",
-      "autoplayWifi": "Només amb Wi-Fi",
-      "autoplayNever": "Mai"
+      "media": "Multimèdia"
     },
     "debug": "Depuració",
     "interests": {
@@ -1724,194 +1533,21 @@
     },
     "uploadHeader": "Puja una imatge de capçalera",
     "uploadHeaderHint": "Recomanat: 1500x500 px",
-    "profileHeaderThemeHint": "Tria la capçalera que veu la gent en mode clar i en mode fosc.",
-    "uploadHeaderDark": "Puja una imatge de capçalera per al mode fosc",
-    "uploadHeaderDarkHint": "El mode fosc mostra la capçalera del mode clar fins que n'afegeixis una.",
     "preferences": {
       "title": "Preferències"
     },
-    "saveFailed": "No s’han pogut desar els ajustos. Torna-ho a provar.",
-    "uploadQuality": {
-      "title": "Qualitat de pujada",
-      "signInRequired": "Inicia la sessió per triar la qualitat de pujada",
-      "signInRequiredDesc": "Tria la qualitat de les fotos i els vídeos que comparteixes a les publicacions."
-    },
-    "appProfile": {
-      "title": "A Mention",
-      "description": "Mostra aquí alguna cosa diferent del teu compte d'Oxy. Tot el que no toquis segueix el teu compte d'Oxy.",
-      "displayName": "Nom visible",
-      "photo": "Foto de perfil",
-      "bio": "Biografia",
-      "links": "Enllaços",
-      "fromOxy": "Del teu compte d'Oxy",
-      "forMention": "Definit per a Mention",
-      "notSet": "Sense definir",
-      "useOxy": "Utilitza el del teu compte d'Oxy",
-      "useOxyPhoto": "Utilitza la foto del teu compte d'Oxy",
-      "useOxyShort": "Utilitza el d'Oxy",
-      "displayNameHelp": "Es mostra al teu perfil de Mention i al costat de les teves publicacions en lloc del teu nom d'Oxy. Deixa-ho buit per utilitzar el del teu compte d'Oxy.",
-      "bioHelp": "Es mostra al teu perfil de Mention. Deixa-ho buit per utilitzar el del teu compte d'Oxy.",
-      "linksHelp": "Un enllaç per línia, amb un títol després de l'adreça si vols. Deixa-ho buit per utilitzar el del teu compte d'Oxy.",
-      "conflict": "El teu perfil ha canviat en un altre lloc. S'ha tornat a carregar: revisa'l i desa de nou.",
-      "nameLocked": "El teu nom està verificat, de manera que només es pot canviar des del teu compte d'Oxy.",
-      "notAllowed": "Mention no pot canviar aquesta part del teu perfil.",
-      "notFound": "Mention no ha trobat el teu perfil. Torna-ho a provar d'aquí a un moment.",
-      "invalid": "Alguna cosa no quadra. Revisa-ho i torna-ho a provar.",
-      "saveFailed": "No s'ha pogut desar el teu perfil. Torna-ho a provar.",
-      "linkInvalid": "Cada enllaç ha de començar per https:// o http://.",
-      "tooManyLinks": "Pots afegir fins a {{count}} enllaços."
-    }
+    "saveFailed": "No s’han pogut desar els ajustos. Torna-ho a provar."
   },
   "liveRooms": {
-    "liveBadge": "EN DIRECTE",
-    "topics": {
-      "gaming": "Videojocs",
-      "art": "Art",
-      "education": "Educació",
-      "health": "Salut",
-      "culture": "Cultura",
-      "crypto": "Cripto",
-      "ai": "IA"
-    },
-    "create": {
-      "hostOnly": "Només l’amfitrió",
-      "noTopic": "Sense tema",
-      "scheduleMissing": "Introdueix una hora d'inici per programar la sala.",
-      "startFailed": "S'ha creat la sala, però no s'ha pogut iniciar",
-      "schedule": "Programació (opcional)",
-      "schedulePlaceholder": "p. ex., 2024-03-20 14:00",
-      "startNow": "Comença ara",
-      "scheduleRoom": "Programa la sala"
-    },
-    "insights": {
-      "current": "Ara",
-      "peak": "Màxim",
-      "totalJoined": "Total d'unions",
-      "breakdown": "Desglossament",
-      "tags": "Etiquetes",
-      "details": "Detalls",
-      "started": "Inici"
-    },
-    "speakers": "Ponents",
-    "listeners": "Oients",
-    "stream": {
-      "copy": "Copia {{label}}",
-      "copied": "S'ha copiat {{label}}",
-      "started": "S'ha iniciat la transmissió",
-      "startFailed": "No s'ha pogut iniciar la transmissió",
-      "keyFailed": "No s'ha pogut generar la clau de transmissió",
-      "urlRequired": "Cal l'URL de la transmissió",
-      "infoUpdated": "S'ha actualitzat la informació de la transmissió",
-      "infoUpdateFailed": "No s'ha pogut actualitzar la informació de la transmissió",
-      "uploadFailed": "No s'ha pogut pujar la imatge",
-      "urlPlaceholder": "URL de la transmissió (m3u8, Icecast, etc.)",
-      "rtmpUrl": "URL RTMP",
-      "keyLabel": "Clau de transmissió",
-      "rtmpHint": "Fes-les servir a OBS o a la teva aplicació de transmissió. L'àudio sonarà a la sala quan comencis a transmetre.",
-      "regenerate": "Torna a generar la clau",
-      "generating": "S'està generant la clau de transmissió...",
-      "infoSection": "Informació de la transmissió (opcional)",
-      "cover": "Imatge de portada",
-      "save": "Desa la informació de la transmissió",
-      "start": "Inicia la transmissió",
-      "title": "Configuració de la transmissió",
-      "urlTab": "URL de transmissió",
-      "externalTab": "Aplicació externa",
-      "stopped": "S'ha aturat la transmissió",
-      "stopFailed": "No s'ha pogut aturar la transmissió",
-      "queueFinished": "S'ha acabat la cua de pòdcasts",
-      "skipped": "S'ha passat al següent episodi",
-      "skipFailed": "No s'ha pogut passar al següent episodi",
-      "untitled": "Emissió en directe",
-      "skip": "Passa al següent episodi",
-      "stop": "Atura la transmissió"
-    },
-    "startFailed": "No s'ha pogut iniciar la sala",
-    "cannotStart": "La sala no es pot iniciar",
-    "settings": {
-      "recordingStarted": "S'ha iniciat l'enregistrament",
-      "recordingSaved": "S'ha desat l'enregistrament",
-      "startRecordingFailed": "No s'ha pogut iniciar l'enregistrament",
-      "stopRecordingFailed": "No s'ha pogut aturar l'enregistrament",
-      "deleted": "S'ha suprimit la sala",
-      "deleteFailed": "No s'ha pogut suprimir la sala",
-      "title": "Configuració de la sala",
-      "recording": "Enregistrament",
-      "recordingNow": "S'està enregistrant (màx. 1 h)",
-      "recordingHint": "Enregistra l'àudio de la sala per tornar-lo a escoltar",
-      "stop": "Atura",
-      "start": "Inicia",
-      "delete": "Suprimeix la sala",
-      "deleteHint": "Elimina aquesta sala per sempre"
-    },
-    "host": "Amfitrió",
-    "speaker": "Ponent",
-    "stopFailed": "No s'ha pogut aturar la sessió",
-    "nowLive": "La sala ja és en directe!",
-    "collapse": "Redueix",
-    "scheduledBadge": "PROGRAMADA",
-    "recBadge": "GRAV",
-    "endedBadge": "FINALITZADA",
-    "end": "Finalitza",
-    "starting": "S'està iniciant...",
-    "goLive": "Comença el directe",
-    "micDenied": "S'ha denegat l'accés al micròfon. Permet el micròfon a la configuració del navegador per parlar.",
-    "listenersCount": "Oients ({{count}})",
-    "participantsCount": "Participants ({{count}})",
-    "requests": "Sol·licituds per parlar",
-    "approve": "Aprova",
-    "deny": "Denega",
-    "controls": {
-      "mute": "Silencia",
-      "unmute": "Activa el micro",
-      "request": "Demana",
-      "stream": "Transmissió",
-      "leave": "Surt"
-    },
-    "joinLive": "Uneix-te al directe",
-    "startRoom": "Inicia la sala",
-    "notStarted": "La sala encara no ha començat",
-    "endRoom": "Finalitza la sala",
-    "hasEnded": "Aquesta sala ha acabat",
-    "endFailed": "No s'ha pogut finalitzar la sala",
-    "peakListeners": "Màxim d'oients",
-    "totalJoined": "Total d'unions",
-    "roomEnded": "La sala ha acabat",
-    "inRoom_one": "{{count}} a la sala",
-    "inRoom_many": "{{count}} a la sala",
-    "inRoom_other": "{{count}} a la sala",
-    "speakingCount_one": "{{count}} parlant",
-    "speakingCount_many": "{{count}} parlant",
-    "speakingCount_other": "{{count}} parlant",
-    "listeningCount_one": "{{count}} escoltant",
-    "listeningCount_many": "{{count}} escoltant",
-    "listeningCount_other": "{{count}} escoltant",
-    "listeningWithHost_one": "{{count}} escoltant · {{host}}",
-    "listeningWithHost_many": "{{count}} escoltant · {{host}}",
-    "listeningWithHost_other": "{{count}} escoltant · {{host}}",
-    "list": {
-      "hostTitle": "Inicia una conversa",
-      "hostHint": "Tria un format per començar ara o programar una sala per a més tard.",
-      "create": "Crea",
-      "empty": "No hi ha sales",
-      "emptyDescription": "Crea una sala per començar una conversa d'àudio en directe o programa-la per a més tard",
-      "liveSubtitle": "Uneix-te a la conversa",
-      "scheduledSubtitle": "Sales programades"
-    },
-    "scheduled": "Programada",
-    "ended": "Finalitzada"
+    "liveBadge": "EN DIRECTE"
   },
   "common": {
-    "copied": "Copiat",
-    "legal": {
-      "terms": "Condicions del servei",
-      "privacy": "Política de privadesa",
-      "healthPrivacy": "Privacitat de dades de salut del consumidor",
-      "trademark": "Mention i Oxy són marques comercials d’Oxy Platforms, Inc."
-    },
+    "remove": "Elimina",
     "tryAgain": "Torna-ho a provar",
     "loadMore": "Carrega'n més",
     "saving": "S'està desant...",
+    "cancel": "Cancel·la",
+    "save": "Desa",
     "clear": "Esborra",
     "reset": "Restableix",
     "success": "Fet",
@@ -1919,10 +1555,15 @@
     "options": "Opcions",
     "clearAll": "Esborra-ho tot",
     "cleared": "Esborrat",
+    "edit": "Edita",
+    "back": "Enrere",
+    "retry": "Torna-ho a provar",
+    "delete": "Suprimeix",
     "sendFeedback": "Envia",
     "goBack": "Enrere",
     "create": "Crea",
     "discard": "Descarta",
+    "done": "Fet",
     "follow": "Segueix",
     "following": "Seguint",
     "send": "Envia",
@@ -1930,7 +1571,9 @@
     "unknown": "desconegut",
     "someone": "Algú",
     "close": "Tanca",
-    "view": "Mostra",
+    "add": "Add",
+    "loading": "Loading…",
+    "view": "View",
     "actions": "Accions",
     "manage": "Gestiona",
     "open": "Obre",
@@ -1938,16 +1581,12 @@
       "offline": "Sense connexió. Comprova la xarxa i torna-ho a provar."
     },
     "reply": "Respon",
+    "search": "Cerca",
     "showMore": "Mostra'n més",
-    "moveLeft": "Mou a l’esquerra",
-    "moveRight": "Mou a la dreta",
-    "searching": "S’està cercant…",
-    "noResults": "Cap resultat",
-    "invalidDate": "Data no vàlida",
-    "openOnWeb": "Obre a mention.org",
-    "comingToApp": "Aquesta pantalla arribarà aviat a l’app.",
-    "undo": "Desfés",
-    "brandName": "Mention™"
+    "legal": {
+      "terms": "Condicions del servei",
+      "privacy": "Política de privadesa"
+    }
   },
   "fediverse": {
     "sheet": {
@@ -2056,6 +1695,7 @@
     }
   },
   "sidebar": {
+    "chat": "Xat",
     "watch": "Mira vídeos",
     "home": "Inici",
     "profile": "Perfil",
@@ -2072,8 +1712,35 @@
       "plus": "Mention Plus"
     },
     "compose": "Publicació nova",
-    "communities": "Comunitats",
-    "chat": "Xat"
+    "communities": "Comunitats"
+  },
+  "stories": {
+    "loading": "S'estan carregant les històries",
+    "tray": "Històries",
+    "viewer": "Històries",
+    "viewPost": "Mostra la publicació",
+    "sharedUnavailable": "Aquest clip no està disponible",
+    "notFound": "No s'ha trobat la història",
+    "reveal": "Revela",
+    "addToStory": "Afegeix a la teva història",
+    "create": {
+      "title": "Nova història",
+      "wordsPlaceholder": "Comença a escriure…",
+      "ground": "Canvia el color",
+      "gallery": "Galeria",
+      "camera": "Càmera",
+      "yourStory": "La teva història",
+      "closeFriendsShort": "Millors amics",
+      "closeFriendsDetail": "Només les persones de la teva llista d'amics íntims",
+      "yourStoryDetail": "Tothom qui veu les teves històries",
+      "discardTitle": "Vols descartar aquesta història?",
+      "discard": "Descarta",
+      "keepEditing": "Continua editant",
+      "failed": "No s'ha pogut compartir la teva història. Torna-ho a provar.",
+      "shared": "La teva història s'ha publicat",
+      "sharing": "Compartint…",
+      "addCaption": "Afegeix un peu de foto…"
+    }
   },
   "header": {
     "askAlia": "Pregunta a Gemies",
@@ -2083,12 +1750,11 @@
   },
   "rightBar": {
     "about": "Quant a",
-    "oxyTerms": "Condicions d’Oxy",
-    "cookies": "Galetes",
-    "madeWith": "Fet amb ❤️ al 🌎 per Oxy™."
+    "privacy": "Privadesa",
+    "terms": "Condicions",
+    "cookies": "Galetes"
   },
   "agora": {
-    "noParticipants": "Encara no hi ha participants",
     "title": "Sales en directe",
     "createRoom": "Crea una sala",
     "signInRequired": "Inicia la sessió per unir-te a les sales en directe",
@@ -2108,9 +1774,7 @@
     "leftRoom": "Has sortit de la sala",
     "leaveRoomFailed": "No s'ha pogut sortir de la sala",
     "reportThankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura.",
-    "reportFailed": "No s'ha pogut enviar la denúncia.",
-    "seoDescription": "Uneix-te a converses d'àudio en directe",
-    "roomSeoDescription": "Uneix-te a aquesta sala"
+    "reportFailed": "No s'ha pogut enviar la denúncia."
   },
   "screens": {
     "saved": {
@@ -2122,9 +1786,7 @@
   },
   "lists": {
     "detail": {
-      "title": "Llista",
-      "loadError": "No s'ha pogut carregar la llista",
-      "notFound": "No s'ha trobat la llista"
+      "title": "Llista"
     },
     "tabs": {
       "posts": "Publicacions",
@@ -2191,16 +1853,14 @@
       "followed": "Llistes que segueixes"
     },
     "signInRequired": "Inicia la sessió per fer servir les llistes",
-    "signInRequiredDesc": "Les llistes agrupen els comptes que vols llegir junts. Les que creïs o segueixis apareixeran aquí.",
-    "untitled": "Llista sense títol",
-    "card": {
-      "by": "Llista de @{{user}}",
-      "moderationBy": "Llista de moderació de @{{user}}"
-    },
-    "byName": "Llista de {{name}}",
-    "shareTitle": "Fes un cop d'ull a aquesta llista"
+    "signInRequiredDesc": "Les llistes agrupen els comptes que vols llegir junts. Les que creïs o segueixis apareixeran aquí."
   },
   "feeds": {
+    "marketplace": {
+      "trending": "Tendències",
+      "topRated": "Més ben valorats",
+      "newest": "Més nous"
+    },
     "detail": {
       "tabs": {
         "recent": "Recents",
@@ -2208,23 +1868,7 @@
         "topics": "Temes",
         "reviews": "Ressenyes"
       },
-      "reviewPlaceholder": "Comparteix què penses d'aquest flux (opcional)",
-      "starsOutOfFive": "{{rating}} de 5 estrelles",
-      "rating": "Valoració",
-      "shareMessage": "Fes un cop d'ull a «{{title}}» a Mention!",
-      "reviewSubmitted": "S'ha enviat la ressenya",
-      "reviewFailed": "No s'ha pogut enviar la ressenya",
-      "openInfo": "Obre la informació del flux",
-      "pin": "Fixa el flux",
-      "unpin": "Deixa de fixar el flux",
-      "loadMoreReviews": "Carrega més ressenyes",
-      "by": "De",
-      "reportPrompt": "Alguna cosa no va bé? Fes-nos-ho saber.",
-      "report": "Denuncia el flux",
-      "reportSubmitted": "S'ha enviat la denúncia",
-      "stars_one": "{{count}} estrella",
-      "stars_many": "{{count}} d'estrelles",
-      "stars_other": "{{count}} estrelles"
+      "reviewPlaceholder": "Comparteix què penses d'aquest flux (opcional)"
     },
     "builder": {
       "notAllowed": "No pots editar aquest flux.",
@@ -2260,8 +1904,7 @@
       "saved": "Flux desat",
       "saveFailed": "No s'ha pogut desar el flux",
       "signInRequired": "Inicia la sessió per crear un feed",
-      "signInRequiredDesc": "Els feeds personalitzats es desen al teu compte, perquè els puguis fixar i compartir.",
-      "removeAccount": "Elimina {{user}}"
+      "signInRequiredDesc": "Els feeds personalitzats es desen al teu compte, perquè els puguis fixar i compartir."
     },
     "untitled": "Flux",
     "title": "Fluxos",
@@ -2275,6 +1918,10 @@
         "subtitle": "Aquest flux està personalitzat per al teu compte."
       }
     },
+    "discoverNew": {
+      "title": "Descobreix fluxos nous"
+    },
+    "searchPlaceholder": "Cerca fluxos",
     "yourFeeds": {
       "title": "Els teus fluxos"
     },
@@ -2496,21 +2143,7 @@
       "people_other": "{{count}} persones hi publiquen",
       "people_many": "{{count}} de persones hi publiquen"
     },
-    "subscriberCount_many": "{{count}} de subscriptors",
-    "card": {
-      "by": "Flux de @{{user}}",
-      "pinnedBy_one": "Fixat per {{count}} usuari",
-      "pinnedBy_many": "Fixat per {{count}} d'usuaris",
-      "pinnedBy_other": "Fixat per {{count}} usuaris"
-    },
-    "pinNamed": "Fixa {{name}}",
-    "unpinNamed": "Deixa de fixar {{name}}",
-    "memberCount_one": "{{count}} membre",
-    "memberCount_many": "{{count}} de membres",
-    "memberCount_other": "{{count}} membres",
-    "likeCount_one": "{{count}} m'agrada",
-    "likeCount_many": "{{count}} de m'agrada",
-    "likeCount_other": "{{count}} m'agrada"
+    "subscriberCount_many": "{{count}} de subscriptors"
   },
   "starterPacks": {
     "title": "Paquets d'inici",
@@ -2531,191 +2164,13 @@
       "newPack": "Paquet d'inici nou",
       "loadError": "No s'han pogut carregar els teus paquets d'inici",
       "toggleFailed": "Alguna cosa ha anat malament"
-    },
-    "form": {
-      "name": "Nom",
-      "namePlaceholder": "p. ex. Gent de tecnologia per seguir",
-      "addAccountsCount": "Afegeix comptes ({{added}}/{{max}})"
-    },
-    "edit": {
-      "title": "Edita el paquet d'inici",
-      "loadError": "No s'ha pogut carregar aquest paquet d'inici",
-      "notOwner": "Només pots editar els teus propis paquets d'inici",
-      "limit": "Un paquet d'inici pot tenir fins a {{max}} comptes",
-      "updated": "S'ha actualitzat el paquet d'inici",
-      "updateFailed": "No s'ha pogut actualitzar el paquet d'inici",
-      "deleteTitle": "Vols suprimir el paquet d'inici?",
-      "deleteMessage": "Això elimina el paquet definitivament. No es pot desfer.",
-      "deleteFailed": "No s'ha pogut suprimir el paquet d'inici",
-      "added": "Afegit",
-      "memberAdded": "{{name}} afegit",
-      "addMember": "Afegeix {{name}}",
-      "alreadyAdded": "{{name}} ja s'ha afegit",
-      "removeMember": "Elimina {{name}}",
-      "descriptionPlaceholder": "De què tracta aquest paquet d'inici?",
-      "full": "Aquest paquet d'inici és ple. Treu un compte per afegir-ne un altre.",
-      "membersCount": "Membres ({{count}})",
-      "emptyMembers": "Cerca a dalt per afegir persones a aquest paquet d'inici",
-      "delete": "Suprimeix el paquet d'inici"
-    },
-    "detail": {
-      "title": "Paquet d'inici",
-      "accounts": "Comptes d'aquest paquet",
-      "loadError": "No s'ha pogut carregar el paquet d'inici",
-      "joined_one": "{{count}} s'hi ha unit",
-      "joined_many": "{{count}} de persones s'hi han unit",
-      "joined_other": "{{count}} s'hi han unit"
-    },
-    "new": "Nou",
-    "emptyDescription": "Crea un paquet d'inici per ajudar altres persones a descobrir comptes interessants",
-    "emptyExplore": "Sigues el primer a crear un paquet d'inici i ajuda altres persones a descobrir comptes interessants",
-    "card": {
-      "byYou": "Paquet d'inici teu",
-      "by": "Paquet d'inici de @{{user}}"
-    },
-    "accountCount_one": "{{count}} compte",
-    "accountCount_many": "{{count}} de comptes",
-    "accountCount_other": "{{count}} comptes",
-    "usedBy_one": "Utilitzat per {{count}} persona",
-    "usedBy_many": "Utilitzat per {{count}} de persones",
-    "usedBy_other": "Utilitzat per {{count}} persones",
-    "spotsLeft_one": "Queda {{count}} lloc",
-    "spotsLeft_many": "Queden {{count}} de llocs",
-    "spotsLeft_other": "Queden {{count}} llocs"
+    }
   },
   "moderation": {
     "show": "Mostra",
     "warn": "Avisa",
     "blur": "Difumina",
-    "hide": "Amaga",
-    "appeal": {
-      "counter": {
-        "address": "Adreça postal",
-        "claim": "Reclamació {{reference}}",
-        "description": "Què es va retirar",
-        "email": "Correu electrònic",
-        "error": {
-          "description": "Descriu-ho amb almenys 10 caràcters.",
-          "email": "Introdueix una adreça de correu vàlida.",
-          "explanation": "Explica-ho amb almenys 20 caràcters.",
-          "generic": "No s'ha pogut presentar la teva contranotificació. Torna-ho a provar.",
-          "invalid": "Alguns camps necessiten una altra revisió.",
-          "phone": "Introdueix un telèfon només amb dígits, espais i + ( ) . -",
-          "required": "Omple aquest camp.",
-          "statement": "Confirma aquesta declaració per continuar."
-        },
-        "explanation": "Per què creus que va ser un error?",
-        "intro": "Això es va retirar després d'una reclamació de drets d'autor (17 U.S.C. § 512). Si creus que es va retirar per error o per una identificació equivocada, pots presentar una contranotificació.",
-        "location": "On va aparèixer (un enllaç o el lloc a l'app)",
-        "name": "El teu nom",
-        "phone": "Telèfon",
-        "scheduled": "Està previst que torni el {{date}}.",
-        "send": "Presenta la contranotificació",
-        "sent": "Contranotificació presentada",
-        "signature": "Signatura: el teu nom legal complet",
-        "state": {
-          "filed": "La teva contranotificació s'ha presentat i enviat a la persona que va fer la reclamació.",
-          "reinstated": "El contingut s'ha restablert.",
-          "suit": "La persona reclamant ha presentat una demanda, així que el contingut continua retirat."
-        },
-        "statusTitle": "La teva contranotificació",
-        "timing": "Està previst que el contingut torni entre 10 i 14 dies hàbils després de presentar-la, tret que la persona reclamant presenti una demanda.",
-        "title": "Presenta una contranotificació"
-      },
-      "decision": {
-        "authority": "Ordenat per una autoritat pública",
-        "automated": "Decidit automàticament",
-        "jury": "Decidit per un jurat de revisors de la comunitat",
-        "staff": "Decidit per un membre de l'equip"
-      },
-      "decisionAutomated": "Un sistema automatitzat va prendre aquesta decisió.",
-      "detectionAutomated": "Un sistema automatitzat va trobar aquest contingut.",
-      "error": {
-        "closed": "Ha passat el termini per apel·lar aquesta decisió.",
-        "exists": "Ja has apel·lat aquesta decisió.",
-        "generic": "No s'ha pogut enviar la teva apel·lació. Torna-ho a provar.",
-        "notAppealable": "Aquesta decisió no es pot apel·lar aquí.",
-        "unavailable": "No s'ha pogut contactar amb el servei del jurat. No s'ha enviat res: torna-ho a provar d'aquí a un moment."
-      },
-      "filedOn": "Presentada el {{date}}",
-      "form": {
-        "deadline": "Pots apel·lar fins al {{date}}.",
-        "intro": "Un jurat de revisors de la comunitat examina la teva apel·lació. No va a l'equip d'Oxy.",
-        "more": "Explica més als revisors (opcional)",
-        "reason": "Per què no hi estàs d'acord?",
-        "send": "Envia l'apel·lació",
-        "title": "Apel·la aquesta decisió"
-      },
-      "ground": {
-        "illegal": "Contingut il·legal",
-        "terms": "Incompliment dels termes"
-      },
-      "how": "Com es va decidir",
-      "loadFailed": "No s'ha pogut carregar aquesta decisió",
-      "noEnd": "No té data de fi.",
-      "notAppealable": "Aquesta decisió no es pot apel·lar aquí",
-      "notFound": "Decisió no trobada",
-      "notFoundDesc": "Pot ser d'un altre compte. Inicia la sessió amb el compte al qual afecta.",
-      "openLink": "Obre",
-      "otherWays": "Altres maneres d'impugnar-ho",
-      "reason": {
-        "context_missing": "Falta context",
-        "exception_applies": "S'aplica una excepció",
-        "finding_incorrect": "La conclusió és incorrecta",
-        "not_responsible": "No en sóc responsable",
-        "policy_misapplied": "Les regles es van aplicar malament",
-        "procedural_error": "Hi va haver un error de procediment"
-      },
-      "redressOnly": "Ordenat per {{authority}}. L'ordre d'una autoritat pública no la revisa el jurat de la comunitat, així que no la pots apel·lar aquí.",
-      "redressOnlyState": "Ordenat per {{authority}} ({{state}}). L'ordre d'una autoritat pública no la revisa el jurat de la comunitat, així que no la pots apel·lar aquí.",
-      "redressTitle": "On reclamar",
-      "redressWhere": "Per impugnar-ho, reclama davant d'aquesta autoritat o davant d'un tribunal. Les opcions són a sota.",
-      "reference": "Referència {{reference}}",
-      "restriction": {
-        "account_limited": "Compte limitat",
-        "account_suspended": "Compte suspès",
-        "account_terminated": "Compte tancat",
-        "content_demoted": "Contingut que es mostra menys",
-        "content_disabled": "Contingut desactivat",
-        "content_geo_restricted": "Contingut amagat en alguns països",
-        "content_removed": "Contingut retirat",
-        "other": "Restricció"
-      },
-      "scope": {
-        "countries": "A {{countries}}",
-        "worldwide": "A tot arreu"
-      },
-      "scopeTitle": "On i durant quant de temps",
-      "sent": "Apel·lació enviada",
-      "signInRequired": "Inicia la sessió per veure aquesta decisió",
-      "signInRequiredDesc": "Una decisió sobre el teu contingut només es mostra a la persona a la qual afecta.",
-      "since": "Des del {{date}}",
-      "status": {
-        "inconclusive": "Decidit: sense un resultat clar",
-        "open": "Oberta: els revisors de la comunitat l'estan examinant",
-        "overturned": "Decidit: la restricció es va anul·lar",
-        "upheld": "Decidit: la restricció es manté"
-      },
-      "statusTitle": "La teva apel·lació",
-      "theAuthority": "l'autoritat que la va dictar",
-      "timeline": {
-        "appealOpened": "Apel·lació presentada",
-        "counterNoticeFiled": "Contranotificació presentada",
-        "inconclusive": "Apel·lació decidida: sense un resultat clar",
-        "lifted": "Restricció aixecada",
-        "noticeReleased": "Aquest avís se't va lliurar",
-        "overturned": "Apel·lació decidida: la restricció es va anul·lar",
-        "reinstated": "Contingut restablert",
-        "restricted": "Restringit",
-        "scheduled": "Està previst que torni el {{date}}",
-        "suitFiled": "La persona reclamant ha presentat una demanda: el contingut continua retirat",
-        "upheld": "Apel·lació decidida: la restricció es manté"
-      },
-      "timelineTitle": "Què ha passat",
-      "title": "Decisió de moderació",
-      "until": "Fins al {{date}}.",
-      "why": "Per què"
-    }
+    "hide": "Amaga"
   },
   "feed": {
     "caughtUp": "Ja estàs al dia.",
@@ -2748,16 +2203,6 @@
       "thread": {
         "title": "Encara no hi ha respostes",
         "subtitle": "Sigues el primer a respondre!"
-      },
-      "origin": {
-        "importing": {
-          "title": "Carregant respostes de Bluesky",
-          "subtitle": "Apareixeran aquí en un moment."
-        },
-        "failed": {
-          "title": "No s’han pogut carregar les respostes de Bluesky",
-          "subtitle": "Les respostes són a Bluesky. Torna-ho a provar d’aquí a un moment."
-        }
       },
       "likes": {
         "title": "Encara no hi ha m'agrada",
@@ -2794,11 +2239,6 @@
       "threshold": "Llindar",
       "signInRequired": "Inicia la sessió per ajustar el teu flux Per a tu",
       "signInRequiredDesc": "Ajusta quins filtres de qualitat, interacció i contingut donen forma al teu flux de descoberta.",
-      "lessLikeThis": {
-        "title": "Publicacions de les quals has demanat veure'n menys",
-        "unavailable": "Aquesta publicació ja no està disponible",
-        "loadFailed": "No s'han pogut carregar"
-      },
       "categories": {
         "quality": "Qualitat",
         "engagement": "Interacció",
@@ -2853,43 +2293,14 @@
       "trends": {
         "title": "Tendències ara"
       }
-    },
-    "rowError": {
-      "title": "No s'ha pogut mostrar aquesta publicació.",
-      "retry": "Toca per tornar-ho a provar"
     }
   },
   "report": {
     "contextPlaceholder": "Aporta més context...",
     "failed": "No s'ha pogut enviar la denúncia.",
-    "thankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura.",
-    "chooseReason": "Selecciona com a mínim un motiu per a la denúncia:",
-    "details": "Detalls addicionals (opcional)",
-    "submit": "Envia la denúncia",
-    "categories": {
-      "spam": "Spam",
-      "hate_speech": "Discurs d’odi",
-      "harassment": "Assetjament o intimidació",
-      "misinformation": "Desinformació",
-      "explicit_content": "Contingut explícit",
-      "child_safety": "Seguretat infantil",
-      "other": "Altres",
-      "copyright": "Drets d'autor"
-    },
-    "title": {
-      "account": "Denuncia el compte",
-      "topic": "Denuncia el tema",
-      "listing": "Denuncia l'oferta",
-      "story": "Denuncia la història"
-    },
-    "copyright": {
-      "explanation": "Les reclamacions de drets d'autor no les revisa la comunitat. Presenta un avís al formulari de drets d'autor d'Oxy, que el tramita d'acord amb la llei.",
-      "open": "Obre el formulari de drets d'autor"
-    }
+    "thankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura."
   },
   "widgets": {
-    "emptyTrends": "Ara no hi ha temes en tendència",
-    "emptyRooms": "Ara no hi ha sales en directe",
     "notifications": "Widget de notificacions",
     "savedPosts": "Widget de publicacions desades",
     "profileStats": "Widget d'estadístiques del perfil",
@@ -2902,9 +2313,6 @@
     "rateLimited": "Massa sol·licituds de traducció. Espera una mica."
   },
   "channels": {
-    "creating": "S'està creant…",
-    "handleInvalid": "De 3 a 30 caràcters: lletres minúscules, números, _ o -",
-    "handlePlaceholder": "àlies",
     "badge": {
       "a11yLabel": "Aquest compte és un canal"
     },
@@ -2913,10 +2321,10 @@
       "scheduledNoRepost": "Programada. Torna-la a publicar al teu propi perfil quan surti."
     },
     "writers": {
-      "caption": "Les persones que aquesta publicació ha indicat a les seves publicacions.",
+      "caption": "Les persones que aquest canal ha indicat a les seves publicacions.",
       "lastWrote": "Va escriure per última vegada {{time}}",
       "empty": "Encara no hi ha autors",
-      "emptyDetail": "Aquesta publicació indica qui ha escrit cada publicació. Encara no n'hi ha cap de publicada."
+      "emptyDetail": "Aquest canal indica qui ha escrit cada publicació. Encara no n'hi ha cap de publicada."
     },
     "explainer": {
       "title": "Quant als canals",
@@ -2959,6 +2367,14 @@
     "unsubscribe": "Cancel·la la subscripció",
     "unsubscribed": "Subscripció cancel·lada"
   },
+  "marketplace": {
+    "emptySearchSubtitle": "Prova un altre terme de cerca o una altra categoria",
+    "emptySubtitle": "Sigues el primer a crear un flux en aquesta categoria",
+    "emptyTitle": "No s'ha trobat cap flux",
+    "searchPlaceholder": "Cerca fluxos...",
+    "subscribeError": "L'acció ha fallat",
+    "title": "Mercat de fluxos"
+  },
   "notifications": {
     "tabs": {
       "pokes": "Tocs",
@@ -2999,7 +2415,6 @@
       "title": "Tocs"
     },
     "showLess": "Mostra'n menys",
-    "signIn": "Inicia la sessió per veure els teus tocs",
     "suggestedTitle": "Suggerits",
     "title": "Tocs"
   },
@@ -3023,12 +2438,6 @@
     "deletePost": "Suprimeix la publicació",
     "deleteConfirmMessage": "Segur que vols suprimir aquesta publicació? Aquesta acció no es pot desfer.",
     "cancel": "Cancel·la",
-    "lessLikeThis": "Mostra'n menys com aquesta",
-    "lessLikeThisDone": "Entesos. Gràcies per dir-nos-ho.",
-    "lessLikeThisUndo": "Desfés",
-    "lessLikeThisUndone": "Desfet. La publicació torna en actualitzar el canal.",
-    "lessLikeThisFailed": "No s'ha pogut desar. Torna-ho a provar.",
-    "lessLikeThisUndoFailed": "No s'ha pogut desfer. Torna-ho a provar.",
     "reportPost": "Denuncia la publicació",
     "copyLink": "Copia l'enllaç",
     "muteUser": "Silencia @{{username}}",
@@ -3050,9 +2459,6 @@
   "replyPreferences": {
     "linear": "Lineal",
     "replySorting": "Ordenació de les respostes",
-    "sortTop": "Primer les respostes destacades",
-    "sortOldest": "Primer les respostes més antigues",
-    "sortNewest": "Primer les respostes més noves",
     "showRepliesAs": "Mostra les respostes com a",
     "threaded": "Enfilades"
   },
@@ -3089,10 +2495,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: una xarxa social connectada al Fediverse",
-    "defaultDescription": "Mention és una xarxa social al web. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse.",
+    "defaultDescription": "Mention és una xarxa social per a iOS, Android i el web. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse.",
     "home": {
       "title": "Mention: una xarxa social connectada al Fediverse",
-      "description": "Mention és una xarxa social al web. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse."
+      "description": "Mention és una xarxa social per a iOS, Android i el web. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse."
     },
     "explore": {
       "title": "Explora - Mention",
@@ -3147,10 +2553,6 @@
     "trendGraph": {
       "title": "Relacions entre tendències - Mention",
       "description": "Com es relacionen entre si els termes que hi ha darrere de les tendències de Mention."
-    },
-    "watch": {
-      "title": "Mention Watch: pel·lícules, sèries, vídeos i clips",
-      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -3202,8 +2604,7 @@
       "helpful": "Útil",
       "sourcesCount": "Fonts ({{count}})",
       "source": "Font",
-      "about": "Sobre aquesta nota",
-      "sources": "Fonts"
+      "about": "Sobre aquesta nota"
     },
     "write": {
       "title": "Escriu una nota de la comunitat",
@@ -3300,7 +2701,10 @@
       "banConfirm": "Expulsa",
       "banned": "Expulsat de la comunitat",
       "banFailed": "No s’ha pogut expulsar"
-    }
+    },
+    "handleInvalid": "De 3 a 30 caràcters: lletres, números, _ o -",
+    "creating": "S'està creant…",
+    "handlePlaceholder": "àlies"
   },
   "commerce": {
     "shop": "Botiga",
@@ -3310,7 +2714,6 @@
     "collections": "Col·leccions",
     "search": "Cercar productes a Mercaria",
     "empty": "No s’han trobat articles",
-    "profileEmptyDescription": "Els productes i les col·leccions que afegeixi aquesta botiga apareixeran aquí.",
     "more": "Carregar-ne més",
     "visitStore": "Visitar la botiga a Mercaria",
     "shopUnavailable": "Aquesta botiga no està disponible",
@@ -3341,7 +2744,6 @@
     "moreCollectionProducts": "Carregar-ne més · {{title}}"
   },
   "memberships": {
-    "noReports": "Encara no hi ha denúncies",
     "benefitRead": "Llegir contingut per a membres",
     "benefitDiscuss": "Participar en converses",
     "benefitVote": "Votar en enquestes",
@@ -3435,8 +2837,6 @@
     "openClips": "Obre els clips",
     "reel": "Vídeo",
     "upload": "Puja un vídeo",
-    "freeUploadLimits": "Puja vídeos de fins a 3 minuts i 720p.",
-    "plusUploadLimits": "Puja vídeos de fins a 20 minuts i 1080p.",
     "uploadTitle": "Títol del vídeo",
     "uploadDescription": "Descripció",
     "chooseFile": "Tria un fitxer de vídeo",
@@ -3457,16 +2857,12 @@
     "addThought": "Afegeix una idea…",
     "unavailable": "Vídeo no disponible",
     "shared_a_post": "ha compartit una publicació",
-    "download": "Descarrega",
-    "downloadFailed": "No s’ha pogut descarregar aquest vídeo.",
     "link_copied": "Enllaç copiat",
     "sharing_not_available": "Compartició no disponible",
     "share_failed": "No s'ha pogut compartir la publicació",
     "load_failed": "No s’han pogut carregar els vídeos",
     "load_failed_description": "Comprova la connexió i torna-ho a provar.",
     "empty_description": "Els vídeos apareixeran aquí quan hi hagi contingut per veure. Torna aviat.",
-    "following_empty": "No hi ha vídeos de les persones que segueixes",
-    "following_empty_description": "Quan les persones que segueixes publiquin vídeos, apareixeran aquí.",
     "no_video_posts_yet": "Encara no hi ha publicacions amb vídeo",
     "on_mention": "a Mention",
     "play": "Reprodueix",
@@ -3487,20 +2883,12 @@
     "unsave": "Treu dels desats",
     "share": "Comparteix",
     "sendInAllo": "Envia per Allo",
-    "askAlia": "Pregunta a Gemies sobre aquest vídeo",
-    "askAliaPrompt": "Explica'm aquest vídeo de Mention: «{{title}}» ({{link}})",
-    "fromAuthor": "De {{name}}",
-    "related": "Relacionats",
-    "followerCount_one": "{{formattedCount}} seguidor",
-    "followerCount_other": "{{formattedCount}} seguidors",
-    "followerCount_many": "{{formattedCount}} de seguidors",
-    "boostCount_one": "{{formattedCount}} Boost",
-    "boostCount_other": "{{formattedCount}} Boosts",
-    "boostCount_many": "{{formattedCount}} de Boosts",
     "tabs": {
       "forYou": "Per a tu",
       "following": "Seguint"
-    }
+    },
+    "askAlia": "Pregunta a Gemies sobre aquest vídeo",
+    "askAliaPrompt": "Explica'm aquest vídeo de Mention: «{{title}}» ({{link}})"
   },
   "insights": {
     "activeDaysShort": "Dies actius",
@@ -3603,7 +2991,6 @@
     "dayCount_many": "{{count}} dies"
   },
   "search": {
-    "seeAll": "Mostra-ho tot",
     "filters": {
       "label": "Filtra publicacions",
       "media": "Amb multimèdia",
@@ -3643,8 +3030,7 @@
       "hashtags": "Etiquetes",
       "lists": "Llistes",
       "saved": "Desats",
-      "starterPacks": "Paquets d'inici",
-      "videos": "Vídeos"
+      "starterPacks": "Paquets d'inici"
     },
     "sections": {
       "posts": "Publicacions",
@@ -3653,12 +3039,12 @@
       "hashtags": "Etiquetes",
       "lists": "Llistes",
       "saved": "Desats",
-      "starterPacks": "Paquets d'inici",
-      "videos": "Vídeos"
+      "starterPacks": "Paquets d'inici"
     },
     "external": {
       "follow": "Segueix",
       "following": "Seguint",
+      "requested": "Sol·licitat",
       "followFailed": "No s'ha pogut seguir aquest compte"
     },
     "error": {
@@ -3670,33 +3056,6 @@
     "suggestions": {
       "goToProfile": "Ves a @{{handle}}",
       "completeOperator": "Completa {{prefix}}:"
-    },
-    "videoFilters": {
-      "title": "Filtres",
-      "active": "Filtres aplicats",
-      "uploadDate": "Data de pujada",
-      "duration": "Durada",
-      "orientation": "Orientació",
-      "sortBy": "Ordena per",
-      "anyTime": "Qualsevol moment",
-      "anyDuration": "Qualsevol durada",
-      "anyOrientation": "Qualsevol orientació",
-      "short": "Menys de 4 minuts",
-      "medium": "De 4 a 20 minuts",
-      "long": "Més de 20 minuts",
-      "hour": "Última hora",
-      "today": "Avui",
-      "week": "Aquesta setmana",
-      "month": "Aquest mes",
-      "year": "Aquest any",
-      "relevance": "Rellevància",
-      "date": "Data de pujada",
-      "views": "Nombre de visualitzacions",
-      "landscape": "Horitzontal",
-      "vertical": "Vertical"
-    },
-    "videos": {
-      "placeholder": "Cerca vídeos"
     }
   },
   "connections": {
@@ -3723,8 +3082,7 @@
     "trendHidden": "Tendència amagada",
     "roomHidden": "Sala amagada",
     "linkCopied": "Enllaç copiat al porta-retalls",
-    "shareFailed": "No s'ha pogut compartir. Torna-ho a provar.",
-    "moreOptions": "Més opcions"
+    "shareFailed": "No s'ha pogut compartir. Torna-ho a provar."
   },
   "user": {
     "unknown": "Usuari desconegut"
@@ -3736,7 +3094,7 @@
       "order": "Ordre",
       "more": "Més",
       "actions": "Accions",
-      "sortTop": "Destacats",
+      "sortTop": "Top",
       "sortLatest": "Recents",
       "updated": "Actualitzat {{time}}",
       "stats": "{{authors}} persones, {{posts}} publicacions en les últimes {{hours}} h",
@@ -3755,10 +3113,6 @@
       "daysAgo": "{{count}} d"
     },
     "peopleCount": "{{formatted}} persones",
-    "person": {
-      "kind": "Persona",
-      "mentionedBy": "Mencionat per {{formatted}} persones"
-    },
     "postCount": "{{formatted}} publicacions",
     "category": {
       "news": "Notícies",
@@ -3768,9 +3122,6 @@
       "video-games": "Videojocs",
       "science": "Ciència",
       "other": ""
-    },
-    "cashtag": {
-      "change24h": "{{change}} en 24 h"
     }
   },
   "transparency": {
@@ -3909,159 +3260,107 @@
     "title": "Categories",
     "primary": "Principal"
   },
-  "accounts": {
-    "accountCategory": {
-      "news": "Notícies",
-      "politics": "Política",
-      "business": "Negocis",
-      "startup": "Startups i emprenedoria",
-      "finance": "Finances i inversió",
-      "crypto": "Cripto i web3",
-      "marketplace": "Mercat i anuncis",
-      "retail": "Comerç i comerç electrònic",
-      "real_estate": "Immobiliari",
-      "agency": "Agència immobiliària",
-      "landlord": "Propietaris i gestió d'immobles",
-      "cooperative": "Cooperativa d'habitatge",
-      "architecture": "Arquitectura i construcció",
-      "technology": "Tecnologia",
-      "software": "Programari i desenvolupament",
-      "ai": "IA i aprenentatge automàtic",
-      "security": "Seguretat i privadesa",
-      "automation": "Automatització i eines",
-      "science": "Ciència i recerca",
-      "education": "Educació i formació",
-      "books": "Llibres i escriptura",
-      "health": "Salut i medicina",
-      "fitness": "Fitness i benestar",
-      "sports": "Esports",
-      "gaming": "Videojocs i esports electrònics",
-      "music": "Música",
-      "film": "Cinema i TV",
-      "podcast": "Pòdcasts i àudio",
-      "art": "Art i disseny",
-      "photography": "Fotografia",
-      "comedy": "Humor",
-      "food": "Menjar i beure",
-      "travel": "Viatges i llocs",
-      "fashion": "Moda i bellesa",
-      "home_garden": "Casa i jardí",
-      "diy": "Fes-ho tu mateix",
-      "automotive": "Motor",
-      "animals": "Animals",
-      "family": "Família i criança",
-      "nonprofit": "Sense ànim de lucre i solidaritat",
-      "government": "Administració i sector públic",
-      "community": "Comunitat local",
-      "activism": "Activisme i defensa de causes",
-      "environment": "Medi ambient i sostenibilitat",
-      "religion": "Religió i espiritualitat",
-      "other": "Altres"
-    }
-  },
   "camera": {
-    "permissionTitle": "Deixa que Mention faci servir la càmera",
-    "permissionBody": "Les fotos i els vídeos que facis aquí només es publiquen quan tu ho decideixis.",
-    "permissionAllow": "Permet la càmera",
-    "shutter": "Fes una foto",
-    "shutterHint": "Mantén premut per gravar un vídeo i arrossega cap amunt per ampliar",
-    "shutterHintVideo": "Torna a tocar per aturar",
-    "record": "Comença a gravar",
-    "stop": "Atura la gravació",
-    "modePhoto": "Foto",
-    "modeVideo": "Vídeo",
-    "flash": "Flaix",
-    "flashOff": "Desactivat",
-    "flashAuto": "Automàtic",
-    "flashOn": "Activat",
-    "timer": "Temporitzador",
-    "timerOff": "Desactivat",
-    "zoomTo": "Amplia a {{amount}}",
-    "flip": "Canvia de càmera",
-    "retake": "Torna a fer-la",
-    "addText": "Afegeix text",
-    "publish": "Publica",
-    "uploadFailed": "No s’ha pogut pujar. Comprova la connexió i torna-ho a provar.",
+    "permissionTitle": "Let Mention use the camera",
+    "permissionBody": "Photos and videos you take here are only posted when you choose to.",
+    "permissionAllow": "Allow camera",
+    "shutter": "Take a photo",
+    "shutterHint": "Hold to record a video, and drag up to zoom",
+    "shutterHintVideo": "Tap again to stop",
+    "record": "Start recording",
+    "stop": "Stop recording",
+    "modePhoto": "Photo",
+    "modeVideo": "Video",
+    "flash": "Flash",
+    "flashOff": "Off",
+    "flashAuto": "Auto",
+    "flashOn": "On",
+    "timer": "Timer",
+    "timerOff": "Off",
+    "zoomTo": "Zoom to {{amount}}",
+    "flip": "Switch camera",
+    "retake": "Retake",
+    "addText": "Add text",
+    "publish": "Post",
+    "uploadFailed": "That didn't upload. Check your connection and try again.",
     "publishFailed": "No s’ha pogut confirmar la publicació. Comprova les teves publicacions abans de tornar-ho a provar. La captura encara és aquí.",
     "preparing": "Preparant…",
     "recordingFailed": "No s’ha pogut gravar. Torna-ho a provar.",
-    "open": "Obre la càmera",
-    "stopRecording": "Atura l'enregistrament",
-    "shutterVideo": "Toca per a foto, mantén per a vídeo"
+    "open": "Obre la càmera"
   },
   "jobs": {
     "detail": {
-      "linkCopied": "Enllaç copiat",
-      "shareFailed": "No s'ha pogut compartir aquesta feina",
-      "reportSubmitted": "Gràcies: aquest anunci s'ha denunciat",
-      "reportFailed": "No s'ha pogut enviar aquesta denúncia",
-      "title": "Feina",
-      "notFound": "No s'ha trobat aquesta feina",
-      "skills": "Competències",
-      "apply": "Sol·licita",
-      "applyOnMention": "Sol·licita a Mention",
-      "share": "Comparteix",
-      "report": "Denuncia aquest anunci"
+      "linkCopied": "Link copied",
+      "shareFailed": "Could not share this job",
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "title": "Job",
+      "notFound": "This job could not be found",
+      "skills": "Skills",
+      "apply": "Apply",
+      "applyOnMention": "Apply on Mention",
+      "share": "Share",
+      "report": "Report this listing"
     },
     "mine": {
-      "actionFailed": "Aquesta acció ha fallat",
-      "discardTitle": "Vols descartar aquest esborrany?",
-      "discardMessage": "Això tanca l’esborrany. Ja no apareixerà com a actiu.",
-      "title": "Les meves feines",
-      "create": "Crea una feina",
-      "loadFailed": "No s’han pogut carregar les teves feines",
-      "emptyTitle": "Encara no hi ha cap feina",
-      "emptySubtitle": "Crea una oferta de feina per a un compte d’organització o de projecte que gestiones.",
-      "publishedAgo": "Publicada {{time}}",
-      "createdAgo": "Creada {{time}}",
-      "applications": "{{count}} candidatures",
-      "publish": "Publica",
-      "discard": "Descarta",
-      "pause": "Posa en pausa",
-      "close": "Tanca",
-      "duplicate": "Duplica",
-      "viewApplications": "Mostra les candidatures"
+      "actionFailed": "That action failed",
+      "discardTitle": "Discard this draft?",
+      "discardMessage": "This closes the draft. It will no longer appear as active.",
+      "title": "My jobs",
+      "create": "Create job",
+      "loadFailed": "Could not load your jobs",
+      "emptyTitle": "No jobs yet",
+      "emptySubtitle": "Create a job listing for an organization or project account you operate.",
+      "publishedAgo": "Published {{time}}",
+      "createdAgo": "Created {{time}}",
+      "applications": "{{count}} applications",
+      "publish": "Publish",
+      "discard": "Discard",
+      "pause": "Pause",
+      "close": "Close",
+      "duplicate": "Duplicate",
+      "viewApplications": "View applications"
     },
     "discovery": {
-      "reportSubmitted": "Gràcies: aquest anunci s'ha denunciat",
-      "reportFailed": "No s'ha pogut enviar aquesta denúncia",
-      "reportTitle": "Denuncia aquest anunci",
-      "reportSubtitle": "Aquesta feina està indexada des d'un altre lloc. La teva denúncia arribarà a la seva font a través de Clarity.",
-      "unsave": "Treu dels desats",
-      "save": "Desa la feina",
-      "onMention": "A Mention",
+      "reportSubmitted": "Thanks — this listing has been reported",
+      "reportFailed": "Could not submit this report",
+      "reportTitle": "Report this listing",
+      "reportSubtitle": "This job is indexed from another site. Your report goes to its source, via Clarity.",
+      "unsave": "Remove from saved",
+      "save": "Save job",
+      "onMention": "On Mention",
       "viaSource": "{{domain}} · via Clarity",
-      "report": "Denuncia",
-      "saved": "Feina desada",
-      "unsaved": "Eliminada dels desats",
-      "searchPlaceholder": "Cerca feines",
-      "location": "Ubicació",
-      "hideFilters": "Amaga els filtres",
-      "moreFilters": "Més filtres",
-      "datePosted": "Data de publicació",
-      "anyTime": "Qualsevol moment",
-      "past24h": "Últimes 24 h",
-      "pastWeek": "Darrera setmana",
-      "pastMonth": "Darrer mes",
-      "errorTitle": "No s'han pogut carregar les feines",
-      "errorMessage": "Comprova la connexió i torna-ho a provar.",
-      "emptyTitle": "No s'ha trobat cap feina",
-      "emptySubtitle": "Prova una altra cerca o treu un filtre.",
-      "title": "Feines"
+      "report": "Report",
+      "saved": "Job saved",
+      "unsaved": "Removed from saved",
+      "searchPlaceholder": "Search jobs",
+      "location": "Location",
+      "hideFilters": "Hide filters",
+      "moreFilters": "More filters",
+      "datePosted": "Date posted",
+      "anyTime": "Any time",
+      "past24h": "Past 24h",
+      "pastWeek": "Past week",
+      "pastMonth": "Past month",
+      "errorTitle": "Could not load jobs",
+      "errorMessage": "Check your connection and try again.",
+      "emptyTitle": "No jobs found",
+      "emptySubtitle": "Try a different search or clear a filter.",
+      "title": "Jobs"
     },
     "create": {
-      "employerPickerTitle": "Publica com a",
-      "noEmployers": "Encara no gestiones cap compte d’organització o de projecte. Crea’n un per publicar una feina.",
-      "published": "Feina publicada",
-      "savedDraft": "Esborrany desat",
-      "entitlementFailed": "Aquest compte no pot publicar una feina ara mateix",
-      "failed": "No s’ha pogut desar aquesta feina",
-      "title": "Crea una feina",
-      "employer": "Publica com a",
-      "selectEmployer": "Selecciona una organització o un projecte",
-      "jobTitle": "Títol de la feina",
-      "description": "Descripció",
-      "location": "Ubicació",
+      "employerPickerTitle": "Publish as",
+      "noEmployers": "You do not operate an organization or project account yet. Create one to publish a job.",
+      "published": "Job published",
+      "savedDraft": "Draft saved",
+      "entitlementFailed": "This account cannot publish a job right now",
+      "failed": "Could not save this job",
+      "title": "Create job",
+      "employer": "Publish as",
+      "selectEmployer": "Select an organization or project",
+      "jobTitle": "Job title",
+      "description": "Description",
+      "location": "Location",
       "locationNone": "Cap",
       "locationPlace": "Ciutat o regió",
       "locationCountry": "Només país",
@@ -4076,121 +3375,81 @@
       "selectCurrency": "Tria una moneda",
       "currencySearchLabel": "Cerca monedes",
       "noMatches": "No hi ha coincidències",
-      "workplaceType": "Tipus de lloc de treball",
-      "notSpecified": "No especificat",
-      "employmentType": "Tipus de contracte",
-      "salary": "Salari (opcional)",
-      "salaryMin": "Mín.",
-      "salaryMax": "Màx.",
-      "currency": "Moneda",
+      "workplaceType": "Workplace type",
+      "notSpecified": "Not specified",
+      "employmentType": "Employment type",
+      "salary": "Salary (optional)",
+      "salaryMin": "Min",
+      "salaryMax": "Max",
+      "currency": "Currency",
       "salaryInterval": "Per",
-      "skills": "Competències",
-      "addSkill": "Afegeix una competència",
-      "applicationMode": "Com s’hi presenta la gent?",
-      "applyViaMention": "A Mention",
-      "applyExternally": "Enllaç extern",
-      "externalApplyUrl": "URL de la candidatura",
-      "applyViaMentionHint": "Les persones candidates s’hi presenten a través de Mention i revisaràs les candidatures des del teu tauler.",
-      "saveDraft": "Desa l’esborrany",
-      "publish": "Publica"
+      "skills": "Skills",
+      "addSkill": "Add a skill",
+      "applicationMode": "How do people apply?",
+      "applyViaMention": "On Mention",
+      "applyExternally": "External link",
+      "externalApplyUrl": "Application URL",
+      "applyViaMentionHint": "Applicants apply through Mention, and you’ll review applications from your dashboard.",
+      "saveDraft": "Save draft",
+      "publish": "Publish"
     },
     "edit": {
-      "saved": "Feina actualitzada",
-      "failed": "No s’han pogut desar aquests canvis",
-      "title": "Edita la feina",
-      "loadFailed": "No s’ha pogut carregar aquesta feina",
-      "save": "Desa els canvis",
-      "metricsViews": "Visualitzacions",
-      "metricsApplyStarts": "Candidatures iniciades",
-      "metricsExternalClicks": "Clics externs",
-      "metricsCompleted": "Candidatures completades"
+      "saved": "Job updated",
+      "failed": "Could not save these changes",
+      "title": "Edit job",
+      "loadFailed": "Could not load this job",
+      "save": "Save changes",
+      "metricsViews": "Views",
+      "metricsApplyStarts": "Apply starts",
+      "metricsExternalClicks": "External clicks",
+      "metricsCompleted": "Completed applications"
     },
     "apply": {
-      "thisEmployer": "aquesta empresa",
-      "resumeAttached": "Currículum adjuntat",
-      "submitted": "Candidatura enviada",
-      "failed": "No s’ha pogut enviar la teva candidatura",
-      "title": "Sol·licita",
-      "unavailable": "No es pot sol·licitar aquesta feina a Mention",
-      "notAccepting": "Aquesta feina no accepta candidatures ara mateix",
-      "reviewTitle": "Revisa què comparteixes",
-      "reviewSubtitle": "Això és exactament el que veurà {{employer}}. No es comparteix res més del teu compte de Mention.",
-      "displayName": "Nom",
-      "notProvided": "No indicat",
-      "contactMethod": "Mètode de contacte (correu electrònic, etc.)",
-      "coverNote": "Carta de presentació (opcional)",
-      "portfolio": "Enllaços al portfoli (opcional)",
-      "resume": "Currículum",
-      "backToEdit": "Edita",
-      "submit": "Envia la candidatura",
-      "privacyNote": "Només es comparteixen amb l’empresa els camps que omplis aquí; mai les teves publicacions, seguiments, m’agrada ni missatges directes.",
-      "signInRequired": "Inicia la sessió per presentar-te",
-      "addLink": "Afegeix un enllaç",
-      "attachResume": "Adjunta un currículum",
-      "review": "Revisa i envia"
+      "thisEmployer": "this employer",
+      "resumeAttached": "Resume attached",
+      "submitted": "Application sent",
+      "failed": "Could not submit your application",
+      "title": "Apply",
+      "unavailable": "This job cannot be applied to on Mention",
+      "notAccepting": "This job is not currently accepting applications",
+      "reviewTitle": "Review what you are sharing",
+      "reviewSubtitle": "This is exactly what {{employer}} will see. Nothing else about your Mention account is shared.",
+      "displayName": "Name",
+      "notProvided": "Not provided",
+      "contactMethod": "Contact method (email, etc.)",
+      "coverNote": "Cover note (optional)",
+      "portfolio": "Portfolio links (optional)",
+      "resume": "Resume",
+      "backToEdit": "Edit",
+      "submit": "Submit application",
+      "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
+      "addLink": "Add a link",
+      "attachResume": "Attach a resume",
+      "review": "Review and submit"
     },
     "applications": {
-      "title": "Candidatures",
-      "all": "Totes",
-      "forbidden": "Només els gestors d’aquesta feina poden veure’n les candidatures",
-      "errorTitle": "No s’han pogut carregar les candidatures",
-      "emptyTitle": "Encara no hi ha candidatures",
-      "unnamed": "Persona candidata",
-      "viewDetails": "Mostra els detalls",
-      "statusUpdated": "Estat actualitzat",
-      "statusFailed": "No s’ha pogut actualitzar l’estat",
-      "noteFailed": "No s’ha pogut afegir aquesta nota",
-      "appliedAgo": "S’hi va presentar {{time}}",
-      "contact": "Contacte",
-      "coverNote": "Carta de presentació",
-      "portfolio": "Enllaços al portfoli",
-      "viewResume": "Mostra el currículum",
-      "changeStatus": "Canvia l’estat",
-      "internalNotes": "Notes internes (mai es mostren a la persona candidata)",
-      "noNotes": "Encara no hi ha notes",
-      "addNote": "Afegeix una nota"
+      "title": "Applications",
+      "all": "All",
+      "forbidden": "Only this job’s operators can view applications",
+      "errorTitle": "Could not load applications",
+      "emptyTitle": "No applications yet",
+      "unnamed": "Applicant",
+      "viewDetails": "View details",
+      "statusUpdated": "Status updated",
+      "statusFailed": "Could not update status",
+      "noteFailed": "Could not add this note",
+      "appliedAgo": "Applied {{time}}",
+      "contact": "Contact",
+      "coverNote": "Cover note",
+      "portfolio": "Portfolio links",
+      "viewResume": "View resume",
+      "changeStatus": "Change status",
+      "internalNotes": "Internal notes (never shown to the applicant)",
+      "noNotes": "No notes yet",
+      "addNote": "Add a note"
     },
     "signInRequired": "Inicia la sessió per publicar ofertes de feina",
-    "signInRequiredDesc": "Les ofertes de feina es publiquen des d'un compte d'organització o de projecte que gestiones.",
-    "workplace": {
-      "onsite": "Presencial",
-      "hybrid": "Híbrid",
-      "remote": "En remot"
-    },
-    "employment": {
-      "fullTime": "Jornada completa",
-      "partTime": "Mitja jornada",
-      "contract": "Contracte",
-      "temporary": "Temporal",
-      "internship": "Pràctiques",
-      "volunteer": "Voluntariat",
-      "perDiem": "Per dia",
-      "other": "Altres"
-    },
-    "interval": {
-      "hour": "Hora",
-      "day": "Dia",
-      "week": "Setmana",
-      "month": "Mes",
-      "year": "Any"
-    },
-    "salary": {
-      "upTo": "Fins a {{amount}}"
-    },
-    "reportReason": {
-      "scam": "Estafa o frau",
-      "discriminatory": "Discriminatori",
-      "alreadyFilled": "Lloc ja cobert",
-      "duplicate": "Oferta duplicada",
-      "misleading": "Informació enganyosa",
-      "other": "Altres"
-    },
-    "status": {
-      "paused": "En pausa",
-      "closed": "Tancada",
-      "expired": "Caducada",
-      "draft": "Esborrany"
-    }
+    "signInRequiredDesc": "Les ofertes de feina es publiquen des d'un compte d'organització o de projecte que gestiones."
   },
   "notFound": {
     "title": "Aquesta pàgina no existeix",
@@ -4218,38 +3477,38 @@
     "free": "Gratuït"
   },
   "events": {
-    "title": "Esdeveniment",
-    "loading": "Carregant l'esdeveniment…",
-    "unavailable": "Aquest esdeveniment no està disponible.",
-    "retry": "Torna-ho a provar",
-    "cancelled": "Aquest esdeveniment s'ha cancel·lat.",
-    "signIn": "Inicia sessió per inscriure't",
-    "privacy": "L'assistència és privada per defecte. Els organitzadors poden veure la llista completa d'assistents.",
-    "public": "Mostra'm públicament",
-    "visible": "La teva assistència és pública.",
-    "private": "La teva assistència és privada.",
-    "saveVisibility": "Desa la visibilitat",
-    "register": "Inscriu-me",
-    "withdraw": "Cancel·la la meva assistència",
-    "fullRoster": "Mostra tots els assistents (només organitzadors)",
-    "publicRoster": "Mostra els assistents públics",
-    "rosterFailed": "No s'han pogut carregar els assistents.",
-    "attendee": "Assistent",
-    "privateLabel": "Privat",
-    "more": "Carrega'n més",
-    "edit": "Edita l'esdeveniment",
-    "cancel": "Cancel·la l'esdeveniment",
-    "cancelWarning": "La cancel·lació és definitiva. S'avisarà els assistents.",
-    "confirmCancel": "Confirma la cancel·lació",
-    "keep": "Mantén l'esdeveniment",
-    "failed": "No s'ha pogut desar. L'esdeveniment pot estar ple, tancat o haver canviat. Actualitza i torna-ho a provar.",
-    "noticeUpdated": "ha actualitzat un esdeveniment al qual assisteixes",
-    "noticeCancelled": "ha cancel·lat un esdeveniment al qual assisteixes",
-    "capacity": "Aforament (deixa-ho buit si és il·limitat)",
-    "manage": "Gestiona els detalls i l'assistència de l'esdeveniment",
-    "attendance_one": "{{count}} assistent",
-    "attendance_other": "{{count}} assistents",
-    "attendance_many": "{{count}} assistents"
+    "title": "Event",
+    "loading": "Loading event…",
+    "unavailable": "This event is unavailable.",
+    "retry": "Try again",
+    "cancelled": "This event has been cancelled.",
+    "signIn": "Sign in to register",
+    "privacy": "Attendance is private by default. Organizers can see the complete attendee list.",
+    "public": "Show me publicly",
+    "visible": "Your attendance is public.",
+    "private": "Your attendance is private.",
+    "saveVisibility": "Save visibility choice",
+    "register": "Register",
+    "withdraw": "Cancel my attendance",
+    "fullRoster": "View all attendees (organizers only)",
+    "publicRoster": "View public attendees",
+    "rosterFailed": "Could not load attendees.",
+    "attendee": "Attendee",
+    "privateLabel": "Private",
+    "more": "Load more",
+    "edit": "Edit event",
+    "cancel": "Cancel event",
+    "cancelWarning": "Cancellation is permanent. Attendees will be notified.",
+    "confirmCancel": "Confirm cancellation",
+    "keep": "Keep event",
+    "failed": "Could not save. The event may be full, closed, or changed. Refresh and try again.",
+    "noticeUpdated": "updated an event you are attending",
+    "noticeCancelled": "cancelled an event you are attending",
+    "capacity": "Capacity (leave empty for unlimited)",
+    "manage": "Manage event details and attendance",
+    "attendance_one": "{{count}} attending",
+    "attendance_other": "{{count}} attending",
+    "attendance_many": "{{count}} attending"
   },
   "safety": {
     "contentUnavailable": "Aquest contingut no està disponible",
@@ -4309,12 +3568,7 @@
       "starterPacks": "Paquets d'inici"
     },
     "trending": {
-      "title": "Tendències ara",
-      "empty": "No hi ha temes en tendència disponibles",
-      "yesterday": "Ahir",
-      "dayTrends_one": "{{date}} · {{count}} tendència",
-      "dayTrends_many": "{{date}} · {{count}} de tendències",
-      "dayTrends_other": "{{date}} · {{count}} tendències"
+      "title": "Tendències ara"
     }
   },
   "discovery": {
@@ -4328,26 +3582,25 @@
     "placeholder": "Cerca a Mention"
   },
   "auth": {
-    "signup": {
-      "legalNotice": "En registrar-te, acceptes les {{terms}} i la {{privacy}} de Mention."
-    },
     "signIn": {
       "createAccount": "Crea un compte",
       "valueProp": "Segueix gent a Mention i a tot el fedivers amb un sol compte.",
       "subtitle": "Mira què està passant al món ara mateix.",
       "title": "Inicia la sessió a Mention",
-      "withOxy": "Inicia la sessió amb Oxy",
-      "commonsMissing": "No tens Commons? Aconsegueix l'app per iniciar sessió amb el teu Oxy ID.",
-      "failed": "No hem pogut iniciar la teva sessió. Torna-ho a provar.",
-      "signOutFailed": "No hem pogut tancar la teva sessió. Torna-ho a provar."
+      "withOxy": "Inicia la sessió amb Oxy"
     },
     "banner": {
-      "continueWithOxy": "Continua amb Oxy",
       "createAccount": "Crea un compte",
       "signIn": "Inicia la sessió",
       "title": "No et perdis el que està passant",
       "subtitle": "La gent de Mention és la primera a assabentar-se'n.",
-      "listEnd": "Inicia la sessió per veure’n més"
+      "continueWithOxy": "Continua amb Oxy"
+    },
+    "gate": {
+      "title": "Crea un compte gratuït per veure'n més"
+    },
+    "signup": {
+      "legalNotice": "En registrar-te, acceptes les {{terms}} i la {{privacy}} de Mention."
     }
   },
   "welcome": {
@@ -4358,51 +3611,26 @@
     "finish": "Fet",
     "interests": {
       "title": "Què t'interessa?",
-      "friends": "Amics i família",
-      "friendsHint": "A «Per a tu» veuràs més publicacions de la gent que segueixes.",
-      "description": "Tria un tema per descobrir altres temes i persones. Toca un nom per seguir aquella persona."
+      "description": "Tria uns quants temes. Donen forma al teu feed i t'acompanyen a totes les apps d'Oxy."
     },
     "people": {
       "title": "Troba gent a qui seguir",
-      "description": "Segueix un paquet d'inici amb un toc, o tria les persones una a una.",
-      "packsTitle": "Paquets d'inici",
+      "description": "Segueix un starter pack amb un toc, o tria les persones una a una.",
+      "packsTitle": "Starter packs",
       "suggestionsTitle": "Persones que et poden agradar",
       "packsDescription": "Segueix un grup sencer de cop.",
       "suggestionsDescription": "Comptes triats segons els teus interessos.",
       "loadError": "No s'han pogut carregar els packs d'inici.",
       "signInToFollow": "Inicia sessió per seguir un pack d'inici.",
       "followAll": "Segueix-los tots",
-      "followingAll": "Els segueixes tots",
-      "followNamed": "Segueix {{name}}",
-      "peopleError": "No s'han pogut carregar els suggeriments.",
-      "packMembers_one": "{{count}} compte",
-      "packMembers_other": "{{count}} comptes",
-      "selected_one": "{{count}} per seguir",
-      "selected_other": "{{count}} per seguir",
-      "packMembers_many": "{{count}} de comptes",
-      "selected_many": "{{count}} per seguir"
+      "followingAll": "Els segueixes tots"
     },
     "profile": {
       "title": "Fes-lo teu",
       "description": "Afegeix una foto i una bio perquè la gent sàpiga a qui segueix.",
       "heading": "El teu perfil",
       "body": "Una foto i una bio curta ajuden la gent a seguir-te de tornada. Les pots canviar quan vulguis a Configuració.",
-      "edit": "Edita el perfil",
-      "bioPlaceholder": "Aquí apareixerà la teva biografia.",
-      "photoSet": "Afegida"
-    },
-    "notNow": "Ara no",
-    "preview": "Previsualització",
-    "done": {
-      "title": "Tot a punt",
-      "body": "El teu feed ja està a punt. Pots canviar els teus interessos i qui segueixes quan vulguis.",
-      "cta": "Ves al meu feed",
-      "topics_one": "{{count}} tema",
-      "topics_other": "{{count}} temes",
-      "people_one": "{{count}} persona",
-      "people_other": "{{count}} persones",
-      "topics_many": "{{count}} de temes",
-      "people_many": "{{count}} de persones"
+      "edit": "Edita el perfil"
     }
   },
   "privateMentions": {
@@ -4426,466 +3654,7 @@
       "subtitle": "Aquí apareixeran les publicacions que només tu i les persones mencionades podeu veure. Comença'n una des de l'editor triant \"Menció privada\"."
     }
   },
-  "trust": {
-    "explainer": {
-      "title": "Insígnia de confiança",
-      "thisAccount": "Aquest compte ha guanyat un {{score}}% de confiança.",
-      "meaning": "La insígnia mostra l'Ethos d'Oxy que un compte s'ha guanyat: pel suport de persones de confiança, per ser una persona real verificada i per ajudar a moderar.",
-      "scale": "La insígnia mostra un percentatge d'1% a 100% guanyat amb l'Ethos d'Oxy. Com més alt, més blava és la insígnia.",
-      "notForSale": "Ningú pot comprar aquesta insígnia ni rebre-la com a regal. No està a la venda i el personal no la pot concedir. Només reflecteix l'Ethos guanyat.",
-      "noBadge": "Sense insígnia vol dir que encara no hi ha Ethos. No és senyal de mala reputació.",
-      "yourScore": "Per veure el teu percentatge, mira la insígnia al costat del teu nom al perfil o obre Confiança a Quant a. Puja a mesura que guanyes Ethos d'Oxy.",
-      "earnTitle": "Què dona Ethos",
-      "done": "Entesos"
-    }
-  },
-  "promotion": {
-    "title": "Boost",
-    "balance": "Boost, saldo {{balance}}",
-    "loadFailed": "No s’han pogut carregar els detalls del Boost.",
-    "boostedBy": "Boost de",
-    "noBoosters": "No hi ha cap impulsor per mostrar.",
-    "moreBoosters": "Mostra més impulsors",
-    "boostersLoadFailed": "No s’han pogut carregar més impulsors.",
-    "topUp": "Recarrega el saldo de Boost",
-    "amount": "Import ({{currency}})",
-    "minimum": "Mínim {{amount}}",
-    "declaration": "Aquesta publicació no és publicitat política ni d’una causa. La publicitat política i d’una causa no es pot impulsar amb Boost a Mention.",
-    "recipient": "La teva compra és a Oxy Platforms, Inc. Qui ha escrit la publicació no rep cap pagament.",
-    "continue": "Continua al pagament",
-    "checkoutFailed": "No s’ha pogut iniciar el pagament. Torna-ho a provar.",
-    "checkoutUnavailable": "Els pagaments de Boost no estan disponibles ara mateix.",
-    "paymentSubmitted": "Pagament enviat. El saldo s’actualitza quan Oxy el confirmi.",
-    "ineligible": {
-      "political": "El contingut polític no es pot impulsar amb Boost.",
-      "protected": "Només els comptes amb una edat adulta confirmada poden impulsar publicacions amb Boost.",
-      "original": "Només es poden impulsar amb Boost les publicacions originals.",
-      "public": "Només es poden impulsar amb Boost les publicacions públiques.",
-      "published": "Només es poden impulsar amb Boost les publicacions ja publicades.",
-      "audience": "Qui ha escrit la publicació limita qui pot veure-la.",
-      "restricted": "Les publicacions amb contingut restringit no es poden impulsar amb Boost.",
-      "category": "El contingut d’aquesta categoria no es pot impulsar amb Boost.",
-      "pending": "Aquesta publicació encara s’està revisant per veure si és apta.",
-      "reported": "Aquesta publicació s’ha denunciat i no es pot impulsar amb Boost.",
-      "unavailable": "Aquesta publicació no es pot impulsar amb Boost.",
-      "othersDisabled": "Qui ha escrit la publicació ha desactivat els Boost d’altres comptes."
-    },
-    "commercialNotice": "Si impulses aquesta publicació per promocionar un producte, un servei o un negoci, has d’indicar-ho tu mateix a la publicació. Mention no hi afegirà cap etiqueta publicitària.",
-    "immediateStart": "Accepto les {{terms}} i vull que l’impuls comenci ara; sé que, un cop aplicat, perdo el dret a desistir.",
-    "termsLink": "Condicions",
-    "remove": "Treu el Boost d’aquesta publicació",
-    "removeDescription": "La publicació deixarà de rebre pes addicional a les recomanacions. Els pagaments no es reemborsaran automàticament.",
-    "removed": "S’ha tret el Boost d’aquesta publicació.",
-    "removeFailed": "No s’ha pogut treure el Boost. Torna-ho a provar.",
-    "withdraw": "Desisteix del contracte aquí",
-    "confirmWithdrawal": "Confirma el desistiment",
-    "withdrawn": "Oxy ha rebut la teva sol·licitud de desistiment. Rebràs una confirmació per correu electrònic.",
-    "withdrawFailed": "No s’ha pogut enviar el teu desistiment. Torna-ho a provar.",
-    "withdrawUnavailable": "Els desistiments no estan disponibles ara mateix.",
-    "decisionReference": "Referència de la decisió {{reference}}",
-    "amountRange": "Mínim {{minimum}} · Màxim {{maximum}}",
-    "reviewChanged": "Les condicions del pagament han canviat. Revisa-les i confirma de nou l’inici immediat.",
-    "withdrawalsTitle": "Desistiments de Boost",
-    "withdrawalsLoadFailed": "No s’han pogut carregar més Boost que es puguin desistir.",
-    "moreWithdrawals": "Mostra més Boost",
-    "totalWithTax": "Total amb IVA i altres impostos aplicables · {{amount}}",
-    "postInfo": "Informació de la publicació",
-    "boosted": "Aquesta publicació té un Boost.",
-    "paidBy": "Boost pagat per {{payer}}",
-    "donation": "Qui ha escrit aquesta publicació no ha pagat aquest Boost.",
-    "whyRanking": "Un Boost són diners que es paguen per donar més pes a una publicació en les recomanacions ordenades de Per a tu; pot ser el motiu pel qual la veus. La publicació ja s’havia de poder recomanar, i el pes depèn dels diners que queden i del ritme de lliurament.",
-    "whyTargeting": "Boost no fa servir segmentació personalitzada ni dades sensibles. El seu pes extra només s’aplica a persones adultes amb l’edat confirmada.",
-    "whyOptOut": "Pots amagar les recomanacions amb Boost a la configuració de privadesa.",
-    "privacySettings": "Configuració de privadesa",
-    "transparency": "Registre de transparència de Boost"
-  },
-  "topicContext": {
-    "label": "Context de Mention",
-    "asOf": "A data de {{date}}",
-    "stat": {
-      "source": "Font",
-      "accounts": "Comptes oficials de les fonts",
-      "posts": "Publicacions dels comptes de la font",
-      "noPosts": "Encara no hi ha publicacions dels comptes de la font disponibles aquí.",
-      "reports": "Últims informes",
-      "reportsEmpty": "No hi ha informes per mostrar ara.",
-      "reportsError": "No s'han pogut carregar els informes ara.",
-      "unavailable": "Aquesta informació no està disponible."
-    }
-  },
-  "stories": {
-    "actionFailed": "No s'ha pogut fer. Torna-ho a provar.",
-    "close": "Tanca",
-    "create": {
-      "add": "Afegeix",
-      "badLink": "Això no sembla un enllaç",
-      "change": "Canvia",
-      "closeFriends": "Només millors amics",
-      "failed": "No s'ha pogut compartir la teva història. Torna-ho a provar.",
-      "gallery": "Galeria",
-      "link": "Afegeix un enllaç",
-      "linkField": "exemple.com",
-      "mention": "Esmenta algú",
-      "mentionSearch": "Cerca persones",
-      "preview": "La teva història",
-      "removeHint": "Toca una menció o un enllaç per treure'l",
-      "share": "Comparteix",
-      "shared": "La teva història s'ha publicat",
-      "sharing": "Compartint…",
-      "text": "Text",
-      "title": "Nova història",
-      "words": "Les teves paraules",
-      "wordsPlaceholder": "Comença a escriure…",
-      "cardHint": "Arrossega per moure, pessiga per canviar la mida",
-      "face": {
-        "modern": "Moderna",
-        "strong": "Forta",
-        "serif": "Serif",
-        "typewriter": "Màquina d'escriure",
-        "neon": "Neó",
-        "classic": "Clàssica"
-      },
-      "plateSolid": "Fons sòlid",
-      "plateTranslucent": "Fons translúcid",
-      "plateNone": "Sense fons",
-      "alignStart": "Alineat a l'inici",
-      "alignEnd": "Alineat al final",
-      "alignCenter": "Centrat",
-      "done": "Fet",
-      "textSize": "Mida",
-      "sticker": {
-        "location": "Ubicació",
-        "mention": "@menció",
-        "music": "Música",
-        "photo": "Foto",
-        "gif": "GIF",
-        "addYours": "Et toca",
-        "frames": "Marcs",
-        "reveal": "Revela",
-        "addYoursMusic": "Et toca amb música",
-        "questions": "Preguntes",
-        "avatar": "Avatar",
-        "addYoursTemplates": "Plantilles Et toca",
-        "emoji": "Reacció amb emoji",
-        "poll": "Enquesta",
-        "link": "Enllaç",
-        "slider": "Barra d'emoji",
-        "hashtag": "#etiqueta",
-        "countdown": "Compte enrere",
-        "sticker": "Adhesiu"
-      },
-      "oneOfEach": "Una història només admet un d'aquests",
-      "noAvatar": "Primer afegeix una foto de perfil",
-      "gifs": "GIF",
-      "stickers": "Adhesius",
-      "traySearch": "Cerca",
-      "pollOptions": "Dona a l'enquesta de dues a quatre opcions",
-      "countdownWhen": "Posa-hi nom i tria una hora futura",
-      "placeSearch": "Cerca llocs",
-      "noPlaces": "No s'ha trobat cap lloc",
-      "noPeople": "No s'ha trobat ningú",
-      "prompt": "Proposta",
-      "addYoursMusicPlaceholder": "Afegeix la teva cançó de l'estiu",
-      "songStart": "Comença a",
-      "otherSong": "Tria una altra cançó",
-      "songSearch": "Cerca música",
-      "noSongs": "No s'ha trobat cap cançó",
-      "stopSnippet": "Atura",
-      "playSnippet": "Reprodueix",
-      "pollQuestion": "Pregunta",
-      "pollQuestionPlaceholder": "Fes una pregunta…",
-      "pollOption": "Opció {n}",
-      "pollAdd": "Afegeix una opció",
-      "sliderQuestion": "Pregunta",
-      "sliderPlaceholder": "Fes una pregunta…",
-      "countdownName": "Nom del compte enrere",
-      "countdownPlaceholder": "Dia del llançament",
-      "countdownDay": "Dia",
-      "camera": "Càmera",
-      "frameCaption": "Peu de foto",
-      "frameCaptionPlaceholder": "Escriu un peu de foto",
-      "hashtagPlaceholder": "#etiqueta",
-      "questionPrompt": "Pregunta",
-      "questionPlaceholder": "Fes-me una pregunta",
-      "addYoursPlaceholder": "Mostra el que veus ara mateix",
-      "templatePlaceholder": "Fes-la teva",
-      "templateHint": "Qui s'hi sumi començarà amb el disseny d'aquesta història",
-      "revealPrompt": "Proposta",
-      "revealPlaceholder": "Endevina què és això 👀",
-      "revealHint": "La teva història es veurà borrosa fins que algú t'enviï un missatge",
-      "full": "Aquesta història no n'admet més",
-      "draftSaved": "Esborrany desat",
-      "discardTitle": "Vols descartar aquesta història?",
-      "discardMessage": "Desa-la com a esborrany per acabar-la més tard.",
-      "discard": "Descarta",
-      "keepEditing": "Continua editant",
-      "ground": "Canvia el color",
-      "removeMedia": "Treu la imatge",
-      "draw": "Dibuixa",
-      "saveDraft": "Desa l'esborrany",
-      "yourStory": "La teva història",
-      "draftRestored": "Ja tens l'esborrany",
-      "brush": {
-        "marker": "Retolador",
-        "highlighter": "Subratllador",
-        "neon": "Neó",
-        "eraser": "Goma",
-        "pen": "Bolígraf"
-      },
-      "drawSurface": "Dibuixa a la teva història",
-      "undo": "Desfés",
-      "brushWidth": "Mida del pinzell",
-      "allStickers": "Tots els adhesius",
-      "faces": "Tipus de lletra",
-      "colours": "Colors",
-      "shareTitle": "Comparteix a",
-      "yourStoryDetail": "Tothom qui veu les teves històries",
-      "closeFriendsDetail": "Només les persones de la teva llista d'amics íntims",
-      "save": "Desa",
-      "more": "Més",
-      "fewerTools": "Mostra menys eines",
-      "moreTools": "Mostra més eines",
-      "mentionShort": "Esmenta",
-      "closeFriendsShort": "Millors amics",
-      "dropOnlyMedia": "Deixa anar una foto o un vídeo",
-      "effects": "Efectes",
-      "saveToPhotos": "Desa",
-      "saveFailed": "No s'ha pogut desar la teva història",
-      "savedToPhotos": "Desada a les teves fotos",
-      "addCaption": "Afegeix un peu de foto…"
-    },
-    "delete": {
-      "message": "S'eliminarà per a tothom.",
-      "title": "Vols eliminar aquesta història?"
-    },
-    "highlight": {
-      "archiveEmpty": "Encara no hi ha històries",
-      "archiveEmptyDesc": "Les històries que comparteixes es queden aquí quan caduquen, a punt per guardar-les com a destacades.",
-      "cover": "Portada",
-      "coverUpload": "Tria una imatge",
-      "delete": "Elimina la destacada",
-      "deleteLastMessage": "És l'única història de la destacada, així que la destacada desapareix. La història es queda al teu arxiu.",
-      "deleteMessage": "Les seves històries es queden al teu arxiu.",
-      "deleteTitle": "Vols eliminar aquesta destacada?",
-      "edit": "Edita la destacada",
-      "newTitle": "Nova destacada",
-      "next": "Següent",
-      "remove": "Treu de la destacada",
-      "removeMessage": "Es queda al teu arxiu.",
-      "removeTitle": "Vols treure aquesta història de la destacada?",
-      "saveFailed": "No s'ha pogut desar la destacada. Torna-ho a provar.",
-      "selected": "{count} seleccionades",
-      "titleLabel": "Títol",
-      "addTitle": "Afegeix a destacades",
-      "added": "Afegida a {title}",
-      "alreadyIn": "Ja és a {title}"
-    },
-    "highlightLabel": "{title}, destacada",
-    "highlightNew": "Nova",
-    "highlightNewLabel": "Nova destacada",
-    "highlights": "Destacades",
-    "like": "M'agrada",
-    "liked": "T'agrada",
-    "live": "EN DIRECTE",
-    "loading": "S'estan carregant les històries",
-    "menu": {
-      "delete": "Elimina la història",
-      "mute": "Silencia les històries",
-      "addToHighlight": "Afegeix a destacades",
-      "report": "Denuncia la història"
-    },
-    "more": "Més",
-    "mute": "Treu el so",
-    "muted": "Ja no veuràs les seves històries a la safata",
-    "next": "Història següent",
-    "noViewers": "Encara ningú no ha vist aquesta història",
-    "now": "ara",
-    "pick": "Històries",
-    "position": "Història {index} de {count}",
-    "previous": "Història anterior",
-    "react": "Reacciona",
-    "reactionSent": "Reacció enviada",
-    "replySent": "Resposta enviada en privat",
-    "seenBy": "Vist per {count}",
-    "send": "Envia",
-    "sendMessage": "Envia un missatge",
-    "share": "Comparteix",
-    "story": "Història",
-    "tileLabel": "Història de {name}",
-    "tray": "Històries",
-    "unlike": "Treu el m'agrada",
-    "unmute": "Activa el so",
-    "unseenLabel": "Història de {name}, no vista",
-    "viewer": "Històries",
-    "yours": "La teva història",
-    "addToStory": "Afegeix a la teva història",
-    "watchFullClip": "Mira el clip sencer",
-    "viewPost": "Mostra la publicació",
-    "sharedUnavailable": "Aquest clip no està disponible",
-    "openShared": "Obre el clip",
-    "camera": {
-      "explainTitle": "Comparteix un moment a la teva història",
-      "explainMessage": "Mention fa servir la càmera per fer fotos per a la teva història. No es grava res fins que premis l'obturador.",
-      "allow": "Permet la càmera",
-      "gallery": "Tria de la galeria",
-      "blockedTitle": "L'accés a la càmera està desactivat",
-      "blockedMessage": "Permet que Mention faci servir la càmera a la configuració del telèfon, o tria una foto de la galeria.",
-      "openSettings": "Obre la configuració",
-      "signInTitle": "Inicia la sessió per compartir històries",
-      "signInMessage": "Les teves històries arriben a qui et segueix.",
-      "signIn": "Inicia la sessió",
-      "title": "Càmera d'històries",
-      "close": "Tanca la càmera",
-      "torch": "Llanterna",
-      "shutter": "Fes una foto",
-      "flip": "Canvia de càmera",
-      "flashOn": "Flaix activat",
-      "flashAuto": "Flaix automàtic",
-      "flashOff": "Flaix desactivat",
-      "settings": "Configuració de la càmera",
-      "create": "Crea",
-      "layout": "Disseny",
-      "handsFree": "Mans lliures",
-      "railLess": "Menys eines",
-      "railMore": "Més eines",
-      "layoutCount": "{count} fotos",
-      "modeClip": "CLIP",
-      "modeLive": "EN DIRECTE",
-      "modeStory": "HISTÒRIA",
-      "frontFirst": "Comença amb la càmera frontal",
-      "frontFirstDetail": "La càmera s'obre mirant cap a tu",
-      "recordSound": "Enregistra el so",
-      "recordSoundDetail": "Els vídeos que graves mantenint l'obturador conserven el so",
-      "haptics": "Vibració",
-      "hapticsDetail": "Un toc suau quan un adhesiu encaixa al seu lloc",
-      "backToCamera": "Càmera",
-      "addToStory": "Afegeix a la història",
-      "recents": "Recents",
-      "boomerang": "Bumerang",
-      "loopFailed": "No s'ha pogut crear el teu bumerang. Torna-ho a provar."
-    },
-    "sticker": {
-      "reveal": "Revela",
-      "frames": "Marcs",
-      "addYours": "Et toca",
-      "poll": "Enquesta",
-      "questions": "Preguntes",
-      "slider": "Barra d'emoji",
-      "countdown": "Compte enrere",
-      "askMe": "Fes-me una pregunta"
-    },
-    "attribution": "{sticker} de Mention",
-    "addYoursApp": "Suma-t'hi des de l'app de Mention",
-    "answer": {
-      "field": "La teva resposta",
-      "placeholder": "Escriu alguna cosa…",
-      "private": "Només aquesta persona veurà la teva resposta, tret que la comparteixi."
-    },
-    "responses": {
-      "title": "Respostes · {count}",
-      "share": "Comparteix",
-      "hide": "Amaga",
-      "none": "Encara no hi ha respostes"
-    },
-    "addYours": {
-      "count": "{count} persones s'hi han sumat · ho ha començat {name}",
-      "none": "Sigues el primer a sumar-t'hi"
-    },
-    "answerSent": "Resposta enviada",
-    "reminderSet": "T'avisarem quan acabi",
-    "liveSetup": {
-      "titleNeeded": "Afegeix un títol per fer un directe",
-      "everyone": "Tothom",
-      "followers": "Persones que segueixes",
-      "invited": "Convidats",
-      "addTitle": "Afegeix un títol…",
-      "whoSpeaks": "Qui pot parlar",
-      "goLive": "Fes un directe",
-      "audioRoom": "El teu directe és una sala d'àudio"
-    },
-    "closeFriends": {
-      "add": "Afegeix",
-      "addLabel": "Afegeix {name} a millors amics",
-      "removeLabel": "Treu {name} de millors amics",
-      "search": "Cerca persones per afegir",
-      "description": "Només les persones d'aquesta llista veuen les stories que comparteixes amb Millors amics. Ningú no rep cap avís quan afegeixes o treus algú.",
-      "listTitle": "La teva llista ({count})",
-      "empty": "Encara no tens millors amics",
-      "emptyDesc": "Cerca persones a dalt per afegir-les. Les teves stories per a Millors amics són només per a elles.",
-      "edit": "Edita millors amics"
-    },
-    "archive": "Arxiu",
-    "archiveSignIn": "Inicia la sessió per veure el teu arxiu de stories",
-    "room": {
-      "two": "{first} + {second}",
-      "more": "{first} +{count}",
-      "label_one": "{name}, en directe amb {count} persona",
-      "label_many": "{name}, en directe amb {count} persones",
-      "label_other": "{name}, en directe amb {count} persones"
-    },
-    "notFound": "No s'ha trobat la història",
-    "notFoundDetail": "Pot ser que hagi caducat o que no s'hagi compartit amb tu."
-  },
-  "videoUpload": {
-    "signIn": "Inicia la sessió per pujar vídeos",
-    "signInDesc": "Has d’iniciar la sessió per pujar i publicar un vídeo.",
-    "pickTitle": "Puja un vídeo",
-    "pickDescription": "Els vídeos verticals apareixen a Clips i els horitzontals a Mira vídeos. El teu vídeo és privat fins que el publiquis.",
-    "pickFailed": "No s’ha pogut obrir el selector de fitxers",
-    "notVideo": "Tria un fitxer de vídeo",
-    "preview": "El teu vídeo",
-    "preparing": "S’està preparant… {{percent}}",
-    "sending": "S’està pujant… {{percent}}",
-    "checking": "S’està comprovant la pujada…",
-    "done": "Pujada completada",
-    "progress": "Progrés de la pujada",
-    "cancel": "Cancel·la la pujada",
-    "retry": "Torna-ho a provar",
-    "failed": "La pujada s’ha aturat. Torna-ho a provar per reprendre-la.",
-    "quotaExceeded": "El teu emmagatzematge d’Oxy és ple. Allibera espai i torna-ho a provar.",
-    "tooLarge": "Aquest vídeo és massa gran per pujar-lo.",
-    "blocked": "Aquest vídeo no es pot pujar.",
-    "unreadable": "No es pot llegir aquest fitxer. Tria un altre vídeo.",
-    "titlePlaceholder": "Afegeix un títol que descrigui el teu vídeo",
-    "descriptionPlaceholder": "Explica als espectadors de què tracta el teu vídeo",
-    "chaptersHint": "Afegeix marques de temps en línies pròpies, començant per 0:00 («0:00 Intro»), per dividir el vídeo en capítols.",
-    "toClips": "Vídeo vertical: apareixerà a Clips.",
-    "toWatch": "Vídeo horitzontal: apareixerà a Mira vídeos.",
-    "visibility": "Qui el pot veure",
-    "followers": "Seguidors",
-    "onlyMe": "Només jo",
-    "thumbnail": "La miniatura és un fotograma que Oxy agafa del teu vídeo.",
-    "discardTitle": "Vols descartar aquest vídeo?",
-    "discardMessage": "La pujada s’atura i es perd el que has escrit.",
-    "keepEditing": "Continua editant",
-    "published": "Vídeo publicat. S’està processant i aviat es veurà amb la màxima qualitat.",
-    "processing": "S’està processant…",
-    "processingNotice": "S’està processant… De moment es reprodueix tal com s’ha pujat, i amb la màxima qualitat quan estigui a punt.",
-    "coverFailed": "No s'ha pogut posar la portada: el vídeo manté l'automàtica",
-    "cover": "Portada",
-    "coverFrame": "Fotograma de portada",
-    "coverAutomatic": "Automàtica fins que triïs un fotograma",
-    "coverChosen": "Aquest fotograma és la portada"
-  },
   "watch": {
-    "watchLater": "Mira-ho més tard",
-    "playlists": {
-      "public": "Pública",
-      "unlisted": "No llistada",
-      "private": "Privada",
-      "noVideos": "Cap vídeo",
-      "videoCount_one": "{{count}} vídeo",
-      "videoCount_many": "{{count}} vídeos",
-      "videoCount_other": "{{count}} vídeos"
-    },
-    "bell": {
-      "failed": "No s’han pogut canviar les notificacions. Torna-ho a provar.",
-      "on": "Rebràs avisos de les publicacions noves de {{name}}",
-      "off": "Les notificacions de {{name}} estan desactivades",
-      "turnOff": "Desactiva els avisos de publicacions noves",
-      "turnOn": "Rep avisos de publicacions noves"
-    },
-    "copyLinkAt": "Copia l’enllaç a {{time}}",
     "replies": {
       "pinnedBy": "Fixat per {{name}}",
       "heartedBy": "Amb el cor de {{name}}",
@@ -4896,99 +3665,35 @@
       "pinFailed": "No s’ha pogut fixar la resposta. Torna-ho a provar.",
       "heartFailed": "No s’ha pogut canviar el cor. Torna-ho a provar."
     },
-    "save": {
-      "title": "Desa el vídeo a…",
-      "added": "S’ha desat a {{name}}",
-      "removed": "S’ha tret de {{name}}",
-      "failed": "No s’ha pogut desar el vídeo. Torna-ho a provar.",
-      "loadFailed": "No s’han pogut carregar les teves llistes",
-      "newPlaylist": "Llista nova",
-      "create": "Crea",
-      "createFailed": "No s’ha pogut crear la llista. Torna-ho a provar."
+    "title": "Watch",
+    "tabs": {
+      "all": "Tot",
+      "films": "Pel·lícules",
+      "documentaries": "Documentals",
+      "series": "Sèries",
+      "videos": "Vídeos",
+      "clips": "Clips"
     },
-    "queue": {
-      "next": "Següent: {{title}}"
-    },
-    "playlist": {
-      "title": "Llista",
-      "playAll": "Reprodueix-ho tot",
-      "shuffle": "Aleatori",
-      "edit": "Edita la llista",
-      "delete": "Suprimeix la llista",
-      "deleteTitle": "Vols suprimir aquesta llista?",
-      "deleteMessage": "La llista se suprimeix per a tothom. Els vídeos es queden.",
-      "empty": "Encara no hi ha vídeos en aquesta llista",
-      "failed": "No s’ha pogut canviar aquesta llista. Torna-ho a provar.",
-      "moveUp": "Mou amunt",
-      "moveDown": "Mou avall",
-      "remove": "Treu de {{name}}",
-      "titleField": "Títol",
-      "visibility": "Visibilitat",
-      "unavailable": "Aquesta llista no està disponible",
-      "unavailableDetail": "Pot ser privada o s’ha suprimit."
+    "sections": {
+      "kids": "Infantil"
     },
     "home": {
       "continue": "Continua mirant",
       "forYou": "Per a tu"
     },
-    "player": {
-      "volume": "Volum",
-      "exitFullscreen": "Surt de la pantalla completa",
-      "pictureInPicture": "Imatge sobre imatge",
-      "exitPictureInPicture": "Surt d’imatge sobre imatge",
-      "playbackSpeed": "Velocitat de reproducció",
-      "settings": "Configuració",
-      "captions": "Subtítols",
-      "off": "Desactivat",
-      "chapters": "Capítols",
-      "autoplay": "Reproducció automàtica",
-      "upNext": "A continuació",
-      "replay": "Torna a veure",
-      "playNow": "Reprodueix ara",
-      "quality": "Qualitat",
-      "auto": "Automàtica",
-      "loop": "Repeteix",
-      "sleepTimer": "Temporitzador",
-      "endOfVideo": "Al final del vídeo",
-      "skipIntro": "Salta la intro",
-      "audio": "Àudio"
+    "seeAll": "Mostra-ho tot",
+    "empty": "Encara no hi ha res per veure aquí",
+    "intro": {
+      "all": "Mira gratis pel·lícules, documentals i sèries amb llicència per a Mention, i els vídeos i clips que publica la gent, tot des dels servidors de Mention.",
+      "films": "Pel·lícules gratis a Mention: llargmetratges i curts amb llicència per al catàleg, emesos des dels servidors de Mention.",
+      "documentaries": "Documentals gratis a Mention, amb llicència per al catàleg i emesos des dels servidors de Mention.",
+      "series": "Sèries a Mention, episodi a episodi, amb llicència per al catàleg i emeses des dels servidors de Mention.",
+      "videos": "Els últims vídeos que publica la gent a Mention: mira'ls, segueix els canals que t'agradin i uneix-te a la conversa.",
+      "clips": "Clips verticals curts publicats a Mention, un rere l'altre: llisca al següent."
     },
-    "transcript": {
-      "title": "Transcripció",
-      "language": "Idioma de la transcripció",
-      "failed": "No s’ha pogut carregar la transcripció",
-      "noMatches": "Cap línia coincideix amb la cerca",
-      "search": "Cerca a la transcripció",
-      "seek": "Reprodueix des de {{time}}"
-    },
-    "embed": {
-      "sensitive": "Aquest vídeo està marcat com a sensible.",
-      "unavailable": "Aquest vídeo no està disponible.",
-      "watchOnMention": "Mira-ho a Mention",
-      "openOnMention": "Obre a Mention"
-    },
-    "captions": {
-      "auto": "{{language}} (automàtics)"
-    },
-    "library": {
-      "failed": "No s’ha pogut canviar l’historial. Torna-ho a provar.",
-      "pausedNote": "L’historial està en pausa. Els vídeos que mires no s’hi afegeixen ni es reprenen on els vas deixar.",
-      "resume": "Activa l’historial",
-      "pause": "Posa en pausa l’historial",
-      "clearAll": "Esborra tot l’historial",
-      "historyEmptyTitle": "Encara no hi ha historial",
-      "historyEmpty": "Els vídeos que miris apareixeran aquí.",
-      "remove": "Treu de l’historial",
-      "history": "Historial",
-      "clearMessage": "S’eliminen tots els vídeos que has mirat i cap no es reprendrà on el vas deixar.",
-      "clear": "Esborra",
-      "clearTitle": "Vols esborrar tot l’historial?",
-      "pauseMessage": "Els vídeos que miris amb la pausa activada no s’afegeixen a l’historial ni es reprenen on els vas deixar.",
-      "pauseConfirm": "Posa en pausa",
-      "signedOut": "Segueix el que mires",
-      "pauseTitle": "Vols posar en pausa l’historial?"
-    },
+    "emptySeries": "Encara no hi ha sèries al catàleg",
     "films": {
+      "skipIntro": "Salta la intro",
       "graphicContent": "{{age}}+ · Contingut explícit",
       "title": "Pel·lícules",
       "movies": "Pel·lícules",
@@ -5028,268 +3733,63 @@
       "termWhole": "Es publica sencera i sense alterar.",
       "termShareAlike": "Una obra derivada s'ha de compartir amb la mateixa llicència."
     },
-    "title": "Watch",
-    "tabs": {
-      "all": "Tot",
-      "films": "Pel·lícules",
-      "documentaries": "Documentals",
-      "series": "Sèries",
-      "videos": "Vídeos",
-      "clips": "Clips"
+    "watchLater": "Mira-ho més tard",
+    "playlists": {
+      "public": "Pública",
+      "unlisted": "No llistada",
+      "private": "Privada",
+      "noVideos": "Cap vídeo",
+      "videoCount_one": "{{count}} vídeo",
+      "videoCount_many": "{{count}} vídeos",
+      "videoCount_other": "{{count}} vídeos"
     },
-    "sections": {
-      "kids": "Infantil"
+    "playlist": {
+      "title": "Llista",
+      "playAll": "Reprodueix-ho tot",
+      "shuffle": "Aleatori",
+      "empty": "Encara no hi ha vídeos en aquesta llista",
+      "unavailable": "Aquesta llista no està disponible",
+      "unavailableDetail": "Pot ser privada o s’ha suprimit."
     },
-    "seeAll": "Mostra-ho tot",
-    "empty": "Encara no hi ha res per veure aquí",
-    "share": {
-      "post": "Publica a Mention",
-      "image": "Imatge per compartir"
-    },
-    "intro": {
-      "all": "Mira gratis pel·lícules, documentals i sèries amb llicència per a Mention, i els vídeos i clips que publica la gent, tot des dels servidors de Mention.",
-      "films": "Pel·lícules gratis a Mention: llargmetratges i curts amb llicència per al catàleg, emesos des dels servidors de Mention.",
-      "documentaries": "Documentals gratis a Mention, amb llicència per al catàleg i emesos des dels servidors de Mention.",
-      "series": "Sèries a Mention, episodi a episodi, amb llicència per al catàleg i emeses des dels servidors de Mention.",
-      "videos": "Els últims vídeos que publica la gent a Mention: mira'ls, segueix els canals que t'agradin i uneix-te a la conversa.",
-      "clips": "Clips verticals curts publicats a Mention, un rere l'altre: llisca al següent."
-    },
-    "emptySeries": "Encara no hi ha sèries al catàleg"
+    "copyLinkAt": "Copia l’enllaç a {{time}}"
   },
-  "colorPreset": {
-    "teal": "Verd blavós",
-    "blue": "Blau",
-    "green": "Verd",
-    "yellow": "Groc",
-    "red": "Vermell",
-    "purple": "Morat",
-    "pink": "Rosa",
-    "sky": "Cel",
-    "orange": "Taronja",
-    "mint": "Menta",
-    "oxy": "Oxy",
-    "faircoin": "FairCoin",
-    "pumpkin": "Carabassa",
-    "gray": "Pissarra",
-    "brown": "Marró",
-    "peach": "Préssec",
-    "rose": "Rosa pàl·lid",
-    "mono": "Monocrom",
-    "grove": "Arbreda + Calèndula",
-    "ember": "Terracota + Safrà",
-    "merlot": "Sang de bou + Corall",
-    "cobalt": "Cobalt + Groc senyal",
-    "jade": "Jade + Mandarina",
-    "pine": "Pi + Rosa pàl·lid",
-    "olive": "Oliva + Lila",
-    "lagoon": "Verd blavós + Corall",
-    "navy": "Blau marí + Albercoc",
-    "azure": "Cel + Vermelló",
-    "violet": "Violeta + Llima",
-    "lavender": "Lavanda + Llautó",
-    "plum": "Pruna + Aiguamarina",
-    "cherry": "Cirera + Blau empolvat",
-    "chocolate": "Xocolata + Cian",
-    "graphite": "Grafit + Àcid",
-    "forest-fire": "Bosc + Carmesí + Calèndula",
-    "malachite-rush": "Malaquita + Coure + Cobalt",
-    "moss-voltage": "Molsa + Petroli + Morat elèctric",
-    "viridian-orbit": "Viridià + Morat + Taronja de seguretat",
-    "acid-canopy": "Dosser àcid + Cobalt + Magenta",
-    "pacific-flare": "Pacífic + Ocre + Blau violeta",
-    "reef-pulse": "Escull + Taronja torrat + Gerd",
-    "electric-tide": "Blau elèctric + Violeta + Llima àcida",
-    "arctic-signal": "Cian àrtic + Blau marí + Fúcsia",
-    "ultramarine-gold": "Ultramar + Rovell + Or",
-    "midnight-citrus": "Índigo mitjanit + Verd blavós + Cítric",
-    "persimmon-wave": "Caqui + Marí + Groc sol",
-    "solar-flux": "Taronja solar + Magenta + Cian profund",
-    "paprika-current": "Pebre vermell + Oliva + Turquesa",
-    "crimson-spark": "Carmesí + Verd blavós + Llima elèctrica",
-    "flamenco-sun": "Vermell flamenc + Maragda + Raig de sol",
-    "saffron-depth": "Safrà + Albergínia + Blau reial",
-    "clay-current": "Argila + Or + Fúcsia",
-    "bronze-neon": "Bronze + Maragda + Baia neó",
-    "copper-field": "Coure + Maragda + Blau reial",
-    "umber-signal": "Ombra + Cian oceà + Or senyal",
-    "amethyst-current": "Ametista + Ocre + Maragda",
-    "ruby-current": "Robí + Violeta + Turquesa",
-    "orchid-flare": "Orquídia + Taronja torrat + Cian",
-    "garnet-acid": "Granat + Índigo + Llima àcida",
-    "indigo-ember": "Índigo + Brasa + Turquesa",
-    "raspberry-gold": "Gerd + Or vell + Cobalt",
-    "ink-orange": "Tinta + Morat + Taronja de seguretat",
-    "charcoal-lime": "Carbó + Cobalt + Llima elèctrica",
-    "pewter-current": "Peltre + Morat + Turquesa",
-    "gemies": "Gemies"
-  },
-  "homeWidgets": {
-    "trendsList": {
-      "label": "Llista de tendències",
-      "description": "Els temes i hashtags que es mouen ara mateix a Mention, en ordre."
-    },
-    "trendsChips": {
-      "label": "Etiquetes en tendència",
-      "description": "Temes i hashtags en tendència com a etiquetes que pots tocar."
-    },
-    "trendsCard": {
-      "label": "Tendència principal",
-      "description": "El tema que més es mou a Mention, amb el seu volum recent."
-    },
-    "posts": {
-      "label": "Publicacions en tendència",
-      "description": "Una publicació en tendència cada vegada, del feed Explora de Mention.",
-      "eyebrow": "EN TENDÈNCIA",
-      "empty": "Encara no hi ha publicacions"
-    },
-    "following": {
-      "label": "Seguint",
-      "description": "Una publicació cada vegada dels comptes que segueixes. Cal que hagis iniciat la sessió.",
-      "eyebrow": "SEGUINT",
-      "empty": "Encara no hi ha res aquí"
-    },
-    "trends": {
-      "title": "Tendències",
-      "seeAll": "Mostra totes les tendències",
-      "eyebrow": "EN TENDÈNCIA",
-      "itemHashtag": "Tendència · {count} publicacions",
-      "itemTopic": "Tema en tendència",
-      "itemGeneric": "Tendència",
-      "empty": "Encara no hi ha tendències"
-    },
-    "feed": {
-      "signedOut": "Inicia la sessió per veure els comptes que segueixes",
-      "noText": "Una publicació sense text",
-      "cardDescription": "{text}. Publicat per {author}."
-    },
-    "openApp": "Obre Mention"
-  },
-  "shortcuts": {
-    "nextPost": "Publicació següent",
-    "previousPost": "Publicació anterior",
-    "goHome": "Vés a l’inici",
-    "goActivity": "Vés a Activitat",
-    "goExplore": "Vés a Explora",
-    "goSaved": "Vés a Desats",
-    "goProfile": "Vés al perfil",
-    "showHelp": "Mostra les dreceres de teclat",
-    "closeModal": "Tanca el diàleg",
-    "title": "Dreceres de teclat",
-    "label": "Dreceres de teclat"
-  },
-  "termsNotice": {
-    "message": "Estem actualitzant les nostres Condicions i la Política de privadesa. Els canvis entren en vigor el {{date}}.",
-    "terms": "Condicions",
-    "privacy": "Política de privadesa",
-    "dismiss": "Tanca"
-  },
-  "clips": {
-    "camera": {
-      "discardPartTitle": "Vols descartar l'últim clip?",
-      "discardPartMessage": "S'esborrarà l'última part que has gravat.",
-      "joinFailed": "No s'ha pogut crear el teu clip. Torna-ho a provar.",
-      "length": "Durada",
-      "speed": "Velocitat",
-      "timer": "Temporitzador",
-      "undo": "Descarta l'últim clip",
-      "next": "Següent",
-      "gallery": "Afegeix un vídeo de la galeria",
-      "audio": "Àudio"
-    },
-    "review": {
-      "part": "Clip",
-      "title": "Edita els clips",
-      "making": "S'està creant el teu clip…",
-      "start": "Comença a",
-      "end": "Acaba a",
-      "earlier": "Mou abans",
-      "later": "Mou després",
-      "delete": "Elimina"
+  "trust": {
+    "explainer": {
+      "title": "Insígnia de confiança",
+      "thisAccount": "Aquest compte ha guanyat un {{score}}% de confiança.",
+      "meaning": "La insígnia mostra l'Ethos d'Oxy que un compte s'ha guanyat: pel suport de persones de confiança, per ser una persona real verificada i per ajudar a moderar.",
+      "scale": "La insígnia mostra un percentatge d'1% a 100% guanyat amb l'Ethos d'Oxy. Com més alt, més blava és la insígnia.",
+      "notForSale": "Ningú pot comprar aquesta insígnia ni rebre-la com a regal. No està a la venda i el personal no la pot concedir. Només reflecteix l'Ethos guanyat.",
+      "noBadge": "Sense insígnia vol dir que encara no hi ha Ethos. No és senyal de mala reputació.",
+      "yourScore": "Per veure el teu percentatge, mira la insígnia al costat del teu nom al perfil o obre Confiança a Quant a. Puja a mesura que guanyes Ethos d'Oxy.",
+      "earnTitle": "Què dona Ethos",
+      "done": "Entesos"
     }
-  },
-  "chat": {
-    "title": "Xat",
-    "signIn": "Inicia la sessió per fer servir Xat",
-    "signInDesc": "Els teus xats amb gent de Mention i Allo, xifrats d'extrem a extrem."
-  },
-  "faircoin": {
-    "marketCap": "Capitalització {{amount}}",
-    "marketCapLabel": "Capitalització",
-    "supply": "Subministrament en circulació",
-    "liquidity": "Liquiditat",
-    "volume24h": "Volum 24 h",
-    "source": "Dades de l'explorador de FairCoin",
-    "getFair": "Aconsegueix FAIR",
-    "chartLabel": "Gràfic del preu de FairCoin",
-    "range": {
-      "day": "1D",
-      "week": "1S",
-      "month": "1M",
-      "year": "1A",
-      "all": "TOT"
-    }
-  },
-  "chartCards": {
-    "changePeriod": "Canvia el període"
-  },
-  "tv": {
-    "signIn": {
-      "title": "Inicia la sessió a Mention"
-    },
-    "signOut": {
-      "title": "Vols tancar la sessió de Mention en aquest televisor?"
-    },
-    "author": "Canal",
-    "channelLatest": "El més recent",
-    "channelPopular": "Populars",
-    "channelVideos": "Vídeos",
-    "feedEmpty": "Encara no hi ha res",
-    "following": "Seguint",
-    "saved": "Desat",
-    "fromFollowing": "De persones que segueixes",
-    "storyChannel": "Canal de {name}",
-    "folders": "Carpetes",
-    "private": "Privat",
-    "savedVideos": "Vídeos i clips",
-    "settings": {
-      "account": "Compte",
-      "playback": "Reproducció",
-      "signOutBody": "El teu compte continua igual; pots tornar a iniciar la sessió quan vulguis.",
-      "screensaver": "Estalvi de pantalla",
-      "screensaverBody": "Després d’uns minuts sense ningú al comandament, Mention mostra fotos de les persones que segueixes i de tot Mention."
-    },
-    "exploreMore": "Explora'n més",
-    "openChannel": "Obre el canal",
-    "share": {
-      "scan": "Escaneja amb el telèfon per obrir aquest vídeo"
-    },
-    "watchClips": "Mira clips",
-    "goToChannel": "Ves al canal",
-    "followers_one": "{{count}} seguidor",
-    "followers_many": "{{count}} de seguidors",
-    "followers_other": "{{count}} seguidors"
-  },
-  "tvKeyboard": {
-    "clear": "Esborra",
-    "letters": "Lletres",
-    "digits": "Números i símbols",
-    "accents": "Lletres amb accent",
-    "space": "Espai"
   },
   "getTheApp": {
     "scan": "Escaneja per obtenir l'app",
     "title": "Obtén l'app"
   },
-  "time": {
-    "ago": {
-      "now": "ara",
-      "seconds": "{{count}} s",
-      "minutes": "{{count}} min",
-      "hours": "{{count}} h",
-      "days": "{{count}} d",
-      "months_one": "{{count}} mes",
-      "months_many": "{{count}} mesos",
-      "months_other": "{{count}} mesos"
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "Ara no pots publicar",
+        "links": "Els enllaços estan bloquejats de moment",
+        "dmStrangers": "Les converses noves estan bloquejades de moment",
+        "createCommunity": "Crear comunitats està bloquejat de moment"
+      },
+      "reason": {
+        "posting": "El teu Ethos d'Oxy és per sota de zero, així que la publicació està tancada de moment.",
+        "links": "Afegir enllaços a una publicació requereix almenys {minimum} a Ethos d'Oxy, i la teva puntuació és inferior. Les publicacions sense enllaços continuen funcionant.",
+        "linksNoMinimum": "Afegir enllaços a una publicació requereix una puntuació mínima a Ethos d'Oxy, i la teva és inferior. Les publicacions sense enllaços continuen funcionant.",
+        "dmStrangers": "Iniciar una conversa amb algú que no coneixes requereix almenys {minimum} a Ethos d'Oxy, i la teva puntuació és inferior, així que no se l'ha avisat del teu missatge. Les persones que et segueixen, o que segueixes, no es veuen afectades.",
+        "dmStrangersNoMinimum": "Iniciar una conversa amb algú que no coneixes requereix una puntuació mínima a Ethos d'Oxy, i la teva és inferior, així que no se l'ha avisat del teu missatge. Les persones que et segueixen, o que segueixes, no es veuen afectades.",
+        "createCommunity": "Crear una comunitat requereix almenys {minimum} a Ethos d'Oxy, i la teva puntuació és inferior.",
+        "createCommunityNoMinimum": "Crear una comunitat requereix una puntuació mínima a Ethos d'Oxy, i la teva és inferior."
+      },
+      "pending": "El mínim pujarà a {minimum} el {date}.",
+      "appealHint": "Si creus que és un error, pots apel·lar.",
+      "appeal": "Apel·lar"
     }
   }
 }

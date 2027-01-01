@@ -1,7 +1,7 @@
 /**
  * The web Worker owns its name and its hostname.
  *
- * `deploy/web/wrangler.production.toml` is the Bloom web app on
+ * `deploy/web/wrangler.production.toml` is the Expo web app on
  * `mention.org` (`mention-web-production`, a zone route in front of the apex's DNS record,
  * deploy-web.yml). `wrangler deploy` replaces whatever Worker has the configured name and claims
  * whatever route or custom domain is configured, with no error from Cloudflare, so a config that named
@@ -32,6 +32,17 @@ const claimed = new Map();
 
 for (const { file, name, routes, hosts, zone } of EXPECTED) {
   const lines = significantLines(readFileSync(file, 'utf8'));
+  for (const setting of [
+    'main = "dist/worker.mjs"',
+    'preview_urls = false',
+    'binding = "ASSETS"',
+    'directory = "../../packages/frontend/dist"',
+    'run_worker_first = true',
+    'not_found_handling = "none"',
+    'BLOOM_EDGE_BOT_HEADER = "x-verified-bot"',
+  ]) {
+    if (!lines.includes(setting)) failures.push(`${file}: missing ${setting}`);
+  }
   const names = lines
     .map((line) => /^name\s*=\s*"([^"]*)"$/.exec(line)?.[1])
     .filter((value) => value !== undefined);

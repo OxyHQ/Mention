@@ -1,44 +1,10 @@
 {
-  "emptyStates": {
-    "tryAgain": "Check your connection and try again.",
-    "feedProfiles": {
-      "title": "No profiles in this feed",
-      "body": "Profiles will appear here when the feed’s creator adds them."
-    },
-    "feedTopics": {
-      "title": "No topics in this feed",
-      "body": "Any topics the feed’s creator adds will appear here."
-    },
-    "feedReviews": {
-      "title": "No reviews yet",
-      "body": "Tried this feed? Share what you found helpful.",
-      "failed": "Couldn’t load reviews",
-      "write": "Write a review"
-    },
-    "trending": {
-      "title": "No trending topics in this period",
-      "body": "Choose a different time range or check back later.",
-      "failed": "Couldn’t load trending topics"
-    },
-    "gifSearch": "Try a different word, reaction, or phrase.",
-    "podcastSearch": "Try the show name, host, or a shorter keyword.",
-    "notesToRate": "Check back when more notes are ready for community review.",
-    "notesRated": "Notes you rate will appear here.",
-    "notesWritten": "Notes you submit from a post will appear here.",
-    "accountsSearch": "Try a different name or the exact username.",
-    "noBlocked": "Accounts you block will appear here. You can unblock them from this list.",
-    "noMuted": "Accounts you mute will appear here. You can unmute them from this list.",
-    "shopSearch": "Try a shorter search or clear the filters to see everything in this shop.",
-    "shopProducts": "Products will appear here when the shop adds them.",
-    "shopCollections": "Collections will appear here when the shop publishes them.",
-    "shopShelf": "This collection will show products when the seller adds them.",
-    "noReports": "New content reports will appear here for review."
-  },
   "plus": {
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
       "payMerchant": "Pay {{merchant}}",
+      "dueToday": "Total due today",
       "quantity": "Qty {{count}}",
       "tax": "Tax",
       "included": "Included",
@@ -178,6 +144,7 @@
         "countryCA": "Canada",
         "countryES": "Spain",
         "generic": "Card",
+        "hint": "You'll enter your card on Peable's secure checkout page.",
         "open": "Continue to card payment"
       },
       "taxPending": "Calculated at checkout",
@@ -236,14 +203,33 @@
     },
     "payment": {
       "displayEstimate": "{{estimate}} · Charged in USD.",
+      "cadenceLabel": "Billing period",
+      "cadenceMonth": "Monthly",
+      "cadenceYear": "Annual · save 20%",
+      "title": "Pay with Peable",
       "description": "Subscribe to Mention Plus. Review the price before continuing to payment.",
+      "monthlyPrice": "{{price}} / month, tax included",
       "loading": "Loading subscription…",
+      "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
+      "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
+      "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
+      "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
+      "review": "This payment needs review. Do not start another payment. Check your account before trying again.",
       "blocked": "The payment window was blocked or closed. Continue again to reopen the same checkout.",
+      "signIn": "Sign in to continue",
+      "continue": "Continue to payment",
+      "checkStatus": "Check payment status",
+      "pricingUnavailable": "Pricing unavailable",
       "oneIncluded": "Mention Plus is also included with Oxy One.",
+      "included": "You already have Mention Plus.",
+      "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
+      "yearlyPrice": "{{price}} / year, tax included",
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
       },
+      "notReady": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "comingSoon": "Coming soon",
       "previewLabel": "UI preview · no real charges",
       "previewPay": "Simulate payment",
@@ -258,10 +244,17 @@
         "fulfilled": "Preview: payment complete. No charge or access change was made.",
         "failed": "Preview: payment failed. Try another preview state."
       },
+      "cadenceYearShort": "Annual",
+      "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Open checkout"
     },
+    "planFree": "Free",
+    "selectorLabel": "Choose a plan",
+    "freeSubtitle": "Everything you need to join the conversation.",
     "freeBenefitSocial": "Post, follow and talk across the fediverse",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
+    "exploreOxyOne": "Explore Oxy One",
+    "subscribe": "Subscribe",
     "merchantInstallments": {
       "open": "Merchant installment settings",
       "title": "Installment settings",
@@ -311,11 +304,8 @@
         "title": "Installment decision"
       }
     },
-    "viewPlan": "View Mention Plus",
-    "benefitSchedule": "Schedule posts",
-    "benefitEdit": "Edit posts for up to 24 hours",
-    "benefitVideo": "Upload videos up to 20 minutes and 1080p",
-    "benefitInsights": "Advanced post and audience insights"
+    "benefitMono": "Monochrome theme",
+    "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
   "compose": {
     "hashtagSuggestions": "Hashtag suggestions",
@@ -361,7 +351,6 @@
     "draftPreviewEdit": "Continue writing",
     "draftPreviewThread": "First post of {{count}} more in this thread",
     "schedule": {
-      "requiresPlus": "Scheduling posts requires Mention Plus.",
       "a11y": "Schedule this post",
       "now": "Now",
       "chipA11y": "Scheduled for {{time}}. Tap to change.",
@@ -403,19 +392,6 @@
       "a11y": "Clear all content"
     },
     "languages": {
-      "changeMain": "Change main language",
-      "addVersion": "Add a version",
-      "addVersionHint": "Write another version. The original stays in {{language}}.",
-      "editing": "Choose a version to edit",
-      "alternative": "Additional version",
-      "versionChip": "Version · {{language}}",
-      "manage": "Manage {{language}}",
-      "manageHint": "Change the language or remove this version.",
-      "keepText": "Keep the original text",
-      "swapTitle": "Make {{language}} the main language?",
-      "swapHint": "This version will become the original. Your work in {{language}} will be kept as a separate version.",
-      "removeTitle": "Remove the {{language}} version?",
-      "removeHint": "This deletes the text and attachments for this version only.",
       "add": "Add a language",
       "makeMain": "Make main language",
       "missingText": "Write the post in {{language}}, or remove that language.",
@@ -480,7 +456,6 @@
     "draftWithThread_other": "Thread ({{count}} posts)",
     "emptyDraft": "Empty draft",
     "replyPlaceholder": "Post your reply",
-    "replyTo": "Reply to @{{author}}",
     "commentPlaceholder": "Add a comment...",
     "podcast": {
       "title": "Add a podcast",
@@ -630,7 +605,6 @@
     },
     "edit": {
       "title": "Edit post",
-      "plusEditingNotice": "Editing post. Save your changes within 24 hours of creation.",
       "loading": "Loading post...",
       "loadFailed": "Failed to load post",
       "loadForEditFailed": "Failed to load post for editing",
@@ -648,8 +622,7 @@
       "addMoreOptions": "Add up to 2 more options",
       "create": "Create a poll",
       "minOptions": "Minimum 2 options required",
-      "question": "Poll question",
-      "option": "Option {{index}}"
+      "question": "Poll question"
     },
     "media": {
       "imageAttached": "Image attached",
@@ -676,10 +649,7 @@
       "nobody": "Nobody",
       "allowQuotes": "Allow quote posts",
       "anyoneCanInteract": "Anyone can interact",
-      "limited": "Interaction limited",
-      "followers": "Your followers",
-      "following": "People you follow",
-      "mentioned": "People you mention"
+      "limited": "Interaction limited"
     },
     "audience": {
       "title": "Who can see this post",
@@ -690,68 +660,12 @@
     "compactLimitHint": "Compact replies allow {{max}} characters. Expand to write more.",
     "characterCountLabel": "Characters",
     "characterCountValue": "{{count}} of {{max}} characters",
-    "expand": "Open full composer",
-    "mentionSuggestions": "People",
-    "room": {
-      "title": "Create Room",
-      "type": "Room Type",
-      "talk": "Talk",
-      "talkDesc": "Open conversation",
-      "stage": "Stage",
-      "stageDesc": "Panel discussion",
-      "broadcast": "Broadcast",
-      "broadcastDesc": "One-to-many stream",
-      "titleLabel": "Title *",
-      "titlePlaceholder": "What's your room about?",
-      "topic": "Topic",
-      "description": "Description",
-      "descriptionPlaceholder": "Tell people what to expect...",
-      "speakers": "Who can speak?",
-      "speakersEveryone": "Everyone",
-      "speakersFollowing": "People you follow",
-      "speakersInvited": "Only invited speakers",
-      "record": "Auto-record",
-      "recordHint": "Record audio when room goes live (max 1h, expires in 6 months)",
-      "create": "Create Room",
-      "creating": "Creating...",
-      "createFailed": "Couldn't create the room. Check your connection and that you're signed in, then try again."
-    },
-    "sent": "Your post was sent",
-    "replySent": "Your reply was sent",
-    "pending": {
-      "sending": "Posting…",
-      "failed": "Your post wasn't sent."
-    }
-  },
-  "ethos": {
-    "notice": {
-      "title": {
-        "posting": "You can't post right now",
-        "links": "Links are locked for now",
-        "dmStrangers": "New conversations are locked for now",
-        "createCommunity": "Creating communities is locked for now"
-      },
-      "reason": {
-        "posting": "Your Ethos by Oxy is below zero, so posting is closed for now.",
-        "links": "Adding links to a post needs at least {minimum} in Ethos by Oxy, and yours is lower. Posts without links still work.",
-        "linksNoMinimum": "Adding links to a post needs a minimum score in Ethos by Oxy, and yours is lower. Posts without links still work.",
-        "dmStrangers": "Starting a conversation with someone you don't know needs at least {minimum} in Ethos by Oxy, and yours is lower, so they weren't notified of your message. People who follow you, or whom you follow, aren't affected.",
-        "dmStrangersNoMinimum": "Starting a conversation with someone you don't know needs a minimum score in Ethos by Oxy, and yours is lower, so they weren't notified of your message. People who follow you, or whom you follow, aren't affected.",
-        "createCommunity": "Creating a community needs at least {minimum} in Ethos by Oxy, and yours is lower.",
-        "createCommunityNoMinimum": "Creating a community needs a minimum score in Ethos by Oxy, and yours is lower."
-      },
-      "pending": "The minimum goes up to {minimum} on {date}.",
-      "appealHint": "If you think this is a mistake, you can appeal.",
-      "appeal": "Appeal"
-    }
+    "expand": "Open full composer"
   },
   "post": {
-    "loadFailed": "Failed to load post",
-    "notFound": "Post not found",
     "restrictedNotice": "This post was restricted by moderation. Other people can’t see it.",
     "threadPosition": "Post {{index}} of {{total}} in thread",
     "viewConversation": "View conversation",
-    "showThisThread": "Show this thread",
     "threadContinuation": "Thread continuation ({{count}})",
     "repostOptions": "Repost options",
     "repost": "Repost",
@@ -799,14 +713,7 @@
       "loadError": "Couldn't load this list",
       "loadErrorMessage": "Check your connection and try again.",
       "noReposts": "No reposts yet",
-      "noLikes": "No likes yet",
-      "originPartial": "This network doesn't share the full list, so some people may be missing.",
-      "originUnavailable": "Couldn't load people from other networks.",
-      "originTruncated": "Only some of the people are shown.",
-      "originNotShared": "List not available",
-      "openFailed": "Couldn't open this profile",
-      "originNoneShown": "Nobody to show",
-      "originFiltered": "Some people aren't shown to you."
+      "noLikes": "No likes yet"
     },
     "pinned": "Pinned",
     "replyingTo": "Replying to",
@@ -845,28 +752,14 @@
     },
     "inCommunity": "in !{{handle}}",
     "sources": "Sources",
-    "imageWithoutAlt": "Image",
-    "openPost": "Open the post",
-    "poll": {
-      "ended": "Ended",
-      "active": "Active",
-      "votes_one": "{{count}} vote",
-      "votes_other": "{{count}} votes"
-    },
-    "share": {
-      "sharedPost": "{{who}} shared a post"
-    },
-    "showMoreReplies": "Show more replies"
+    "imageWithoutAlt": "Image"
   },
   "navigation": {
     "menu": "Navigation menu",
-    "close": "Close navigation",
     "profile": "Profile"
   },
   "error": {
     "boundary": {
-      "copyDetails": "Copy error details",
-      "exhausted": "This keeps failing. Close and reopen the app.",
       "title": "Oops! Something went wrong",
       "message": "We apologize for the inconvenience. Please try again.",
       "retry": "Retry"
@@ -888,15 +781,7 @@
       "post": "posted a new update",
       "poke": "poked you",
       "default": "interacted with your content",
-      "privateMention": "sent you a private mention",
-      "chatRequest": "sent you a message",
-      "storyLike": "liked your story",
-      "storyReaction": "reacted to your story",
-      "storyReply": "replied to your story",
-      "storyAnswer": "answered your story",
-      "storyMention": "mentioned you in their story",
-      "storyAddYours": "added to your Add Yours",
-      "storyCountdown": "has a countdown that just ended"
+      "privateMention": "sent you a private mention"
     },
     "forChannel": "For {{channel}}",
     "someone": "Someone",
@@ -910,7 +795,7 @@
     "mark_read": "Mark as read",
     "delete": "Delete notification",
     "empty": {
-      "title": "No notifications yet",
+      "title": "No activity yet",
       "subtitle": "When someone interacts with your posts, you'll see them here.",
       "follows": {
         "subtitle": "When someone follows you, it will appear here.",
@@ -934,8 +819,8 @@
       }
     },
     "error": {
-      "load": "Unable to load notifications",
-      "message": "Unable to fetch your notifications. Please try again."
+      "load": "Unable to load activity",
+      "message": "We couldn’t show your activity. Please try again."
     },
     "mark_all_read_success": "All notifications marked as read",
     "mark_all_read_error": "Failed to mark all notifications as read",
@@ -950,17 +835,8 @@
     "delete_error": "Failed to delete notification",
     "deleted": "Notification deleted",
     "settings": "Notification settings",
-    "signInRequired": "Sign in to see your notifications",
-    "signInRequiredDesc": "Mentions, follows, likes, and more will appear here once you sign in.",
-    "moderation": {
-      "decided_inconclusive": "Your appeal was decided with no clear result",
-      "decided_overturned": "Your appeal succeeded: the restriction on your content was overturned",
-      "decided_upheld": "Your appeal was decided: the restriction on your content stays",
-      "lifted": "The restriction on your content was lifted",
-      "restricted": "Your content was restricted",
-      "title": "Moderation",
-      "updated": "There is an update on a moderation decision about your content"
-    }
+    "signInRequired": "Sign in to see your activity",
+    "signInRequiredDesc": "Mentions, follows, likes, and more will appear here once you sign in."
   },
   "collab": {
     "inviteCollaborators": "Invite collaborators",
@@ -999,17 +875,14 @@
     "processing": "Processing..."
   },
   "profile": {
-    "ethosCheck": {
-      "plusLabel": "Verified by Ethos · Plus subscriber"
-    },
     "editProfile": "Edit Profile",
     "followsYou": "Follows you",
+    "movedTo": "This account has moved to @{{handle}}",
     "tabs": {
       "posts": "Posts",
       "replies": "Replies",
       "media": "Media",
-      "watch": "Watch",
-      "clips": "Clips",
+      "videos": "Videos",
       "likes": "Likes",
       "reposts": "Reposts",
       "mentions": "Mentions",
@@ -1019,6 +892,8 @@
       "starter_packs": "Starter Packs",
       "jobs": "Jobs",
       "experience": "Experience",
+      "watch": "Watch",
+      "clips": "Clips",
       "playlists": "Playlists"
     },
     "stats": {
@@ -1076,6 +951,9 @@
     "communityLabel": "Community",
     "memorial": "In memoriam",
     "locked": "Approves followers",
+    "fields": {
+      "verified": "Verified"
+    },
     "activity": "Activity",
     "followedBy": {
       "one": "Followed by {{name1}}",
@@ -1095,15 +973,10 @@
       "subscribe": "Notify me about new posts from @{{handle}}",
       "unsubscribe": "Stop notifying me about new posts from @{{handle}}",
       "messageInAllo": "Message @{{handle}} in Allo",
-      "openOnInstance": "View on {{domain}}",
-      "share": "Share…",
-      "copyLinkFailed": "Couldn't copy the link",
+      "openOnInstance": "Open @{{handle}} on their home instance",
+      "share": "Share @{{handle}}'s profile",
       "more": "More options for @{{handle}}",
-      "askAlia": "Ask Gemies about @{{handle}}",
-      "analytics": "Analytics",
-      "storyArchive": "Story archive",
-      "chat": "Chat with @{{handle}}",
-      "chatClosed": "@{{handle}} doesn't take chats from you"
+      "askAlia": "Ask Gemies about @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo is not installed. Get Allo to message @{{handle}}, or continue on the web."
@@ -1114,14 +987,7 @@
     },
     "videos": {
       "empty": {
-        "title": "No videos yet",
-        "subtitle": "Videos shared by this account will appear here."
-      }
-    },
-    "clips": {
-      "empty": {
-        "title": "No clips yet",
-        "subtitle": "Vertical videos shared by this account will appear here."
+        "title": "No videos yet"
       }
     },
     "bio": {
@@ -1133,13 +999,10 @@
     "blockUser": "Block @{{username}}",
     "blocked": "@{{username}} has been blocked",
     "feeds": {
-      "empty": "No feeds yet",
-      "emptyDescription": "Feeds published by this account will appear here.",
-      "untitled": "Untitled"
+      "empty": "No feeds yet"
     },
     "lists": {
-      "empty": "No lists yet",
-      "emptyDescription": "Public lists created by this account will appear here."
+      "empty": "No lists yet"
     },
     "moreOptions": "Options for @{{username}}",
     "muteFailed": "Failed to mute user",
@@ -1151,8 +1014,7 @@
     },
     "reportUser": "Report",
     "starterPacks": {
-      "empty": "No starter packs yet",
-      "emptyDescription": "Starter packs shared by this account will appear here."
+      "empty": "No starter packs yet"
     },
     "signInRequired": "Sign in to see your profile",
     "signInRequiredDesc": "Your posts, replies and saved items live here once you sign in.",
@@ -1162,11 +1024,9 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet",
-      "emptyDescription": "Open roles from this organization will appear here."
+      "empty": "No jobs yet"
     },
     "experience": {
-      "noOrganizations": "No matching organizations",
       "add": "Add experience",
       "edit": "Edit experience",
       "editRole": "Edit {{title}}",
@@ -1174,7 +1034,6 @@
       "emptyOwner": "Add your roles and share your professional journey.",
       "emptyVisitor": "This person hasn’t added any experience yet.",
       "loadError": "Experience could not be loaded. Please try again.",
-      "loadErrorTitle": "Experience unavailable",
       "saveError": "Your changes could not be saved. Please try again.",
       "deleteError": "This experience could not be deleted. Please try again.",
       "present": "Present",
@@ -1246,39 +1105,33 @@
       "details": "Account details",
       "connectedVia": "Connected via",
       "dateJoined": "Date joined",
+      "since": "Since {{date}}",
       "usernameChanges": "Username changes",
+      "verification": "Verification",
+      "verifiedAccount": "Verified account",
       "website": "Website",
       "trust": "Trust",
       "trustScore": "Trust score",
-      "trustScoreValue": "{{score}}%",
-      "pronoun": {
-        "he_him": "He/him",
-        "she_her": "She/her",
-        "they_them": "They/them",
-        "he_they": "He/they",
-        "she_they": "She/they",
-        "it_its": "It/its"
-      }
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Who May Know"
+    },
+    "ethosCheck": {
+      "plusLabel": "Verified by Ethos · Plus subscriber"
+    },
+    "clips": {
+      "empty": {
+        "title": "No clips yet",
+        "subtitle": "Vertical videos shared by this account will appear here."
+      }
     },
     "playlists": {
       "empty": {
         "title": "No playlists yet",
         "subtitle": "Public playlists made by this account will appear here."
       }
-    },
-    "videoSort": {
-      "label": "Sort videos",
-      "recent": "Latest",
-      "popular": "Popular",
-      "oldest": "Oldest"
-    },
-    "mutedBadge": "Muted",
-    "unmuteFailed": "Failed to unmute user",
-    "unmuteUser": "Unmute @{{username}}",
-    "unmuted": "@{{username}} has been unmuted"
+    }
   },
   "podcast": {
     "card": {
@@ -1292,6 +1145,7 @@
     "unavailable": "Podcast unavailable"
   },
   "allo": {
+    "open": "Open Allo",
     "getApp": "Get Allo",
     "openWeb": "Open Allo on the web"
   },
@@ -1300,12 +1154,12 @@
     "signOut": "Sign out",
     "signOutMessage": "Are you sure you want to sign out?",
     "aboutMention": {
-      "legal": "Legal",
       "version": "Version {{version}}",
       "build": "Build",
       "buildVersion": "Build info not available",
       "platform": "Platform",
       "oxySDK": "Oxy SDK",
+      "expoSDK": "Expo SDK",
       "apiUrl": "API URL",
       "systemInfo": "System information",
       "title": "About"
@@ -1330,9 +1184,6 @@
       "inviteTitle": "Join Mention"
     },
     "privacy": {
-      "hideBoostedPosts": "Hide boosted recommendations",
-      "hideBoostedPostsDesc": "Posts that have a Boost balance will not get extra weight in your For You, trends and search. You will still see Boost buttons and balances.",
-      "allowBoostsFromOthers": "Allow others to Boost my posts",
       "mutedAccounts": {
         "title": "Muted accounts",
         "entry": "People whose posts you have hidden",
@@ -1374,18 +1225,10 @@
       "content": "Content",
       "showSensitiveContent": "Show sensitive content",
       "showSensitiveContentDesc": "Sensitive and NSFW posts never appear in your feeds. They remain visible on the author's profile.",
-      "showFediverse": "Fediverse accounts in suggestions",
-      "showFediverseDesc": "Show accounts from Mastodon and other fediverse instances",
-      "showAgents": "AI agents in suggestions",
-      "showAgentsDesc": "Show AI-powered bot accounts",
-      "showAutomated": "Automated accounts in suggestions",
-      "showAutomatedDesc": "Show scheduled and feed-based accounts",
       "searchEngines": "Show in search engines",
       "searchEnginesDesc": "Let search engines like Google show your profile and posts in their results. When this is off, they stay public on Mention.",
       "showLikes": "Show my likes on my profile",
       "showLikesDesc": "Show the posts you have liked in a Likes tab on your profile. Your like still appears on each post you like.",
-      "showInTrends": "Appear in trends",
-      "showInTrendsDesc": "Let your account show up in the trends when many people are mentioning it. Private accounts and accounts under 18 never do.",
       "allowTags": "Allow tags",
       "allowTagsDesc": "Let others tag you in posts",
       "allowMentions": "Allow mentions",
@@ -1467,17 +1310,7 @@
       "tagsMentions": {
         "signInRequired": "Sign in to manage tags and mentions",
         "signInRequiredDesc": "Control who can tag or mention you in posts."
-      },
-      "analytics": {
-        "section": "Usage statistics",
-        "title": "Share anonymous usage statistics",
-        "description": "Count profile visits and link clicks anonymously from this device. Only daily totals are kept, never who you are. Off unless you turn it on."
-      },
-      "watchHistory": "Watch history",
-      "watchHistoryDesc": "See, pause or clear the videos you watched",
-      "closeFriendsDesc": "Choose who sees your Close friends stories",
-      "chat": "Chat",
-      "chatDesc": "Who can message you, and message requests"
+      }
     },
     "livePresence": {
       "title": "Live presence",
@@ -1504,10 +1337,6 @@
       "title": "Color mode"
     },
     "appearance": {
-      "goldEthosCheck": {
-        "title": "Gold Ethos check",
-        "description": "Show your Ethos check in gold while you have Mention Plus."
-      },
       "postTextLength": {
         "default": "Default",
         "more": "More",
@@ -1525,12 +1354,7 @@
         "openPost": "Open post",
         "title": "On \"Read more\" tap"
       },
-      "title": "Appearance",
-      "rail": {
-        "title": "Sidebar",
-        "faircoinPrice": "FairCoin price",
-        "faircoinPriceDescription": "Show FAIR's price beside the timeline on wide screens."
-      }
+      "title": "Appearance"
     },
     "account": {
       "exportData": "Export your data",
@@ -1580,8 +1404,6 @@
       "signInRequiredDesc": "Choose which third-party media players can load inline."
     },
     "feed": {
-      "customize": "Customize my feed",
-      "customizeDescription": "Choose topics and find people to follow.",
       "following": {
         "title": "Following",
         "order": "Order",
@@ -1619,11 +1441,7 @@
         "mostRecentDesc": "Prioritize newest posts",
         "mostEngagedDesc": "Show posts with highest engagement",
         "balancedDesc": "Balanced mix of recent and engaging content",
-        "diverseDesc": "Maximum diversity from different authors and topics",
-        "mostRecent": "Most Recent",
-        "mostEngaged": "Most Engaged",
-        "balanced": "Balanced",
-        "diverse": "Diverse"
+        "diverseDesc": "Maximum diversity from different authors and topics"
       },
       "resetToDefaults": "Reset to Defaults",
       "resetToDefaultsMessage": "Reset all feed settings to their default values?",
@@ -1642,15 +1460,7 @@
     "accessibility": {
       "interaction": "Interaction",
       "title": "Accessibility",
-      "media": "Media",
-      "haptics": "Haptic feedback",
-      "hapticsDescription": "Vibration feedback on interactions",
-      "hapticsUnavailable": "Available in the mobile app.",
-      "videoAutoplay": "Autoplay videos",
-      "videoAutoplayDescription": "Videos you start yourself always play.",
-      "autoplayAlways": "Always",
-      "autoplayWifi": "On Wi-Fi only",
-      "autoplayNever": "Never"
+      "media": "Media"
     },
     "debug": "Debug",
     "interests": {
@@ -1703,190 +1513,21 @@
     },
     "uploadHeader": "Upload header image",
     "uploadHeaderHint": "Recommended: 1500x500px",
-    "profileHeaderThemeHint": "Pick the header people see in light and in dark mode.",
-    "uploadHeaderDark": "Upload dark header image",
-    "uploadHeaderDarkHint": "Dark mode shows your light header until you add one.",
     "preferences": {
       "title": "Preferences"
     },
-    "saveFailed": "Could not save settings. Please try again.",
-    "uploadQuality": {
-      "title": "Upload quality",
-      "signInRequired": "Sign in to choose your upload quality",
-      "signInRequiredDesc": "Choose the quality of the photos and videos you share in posts."
-    },
-    "appProfile": {
-      "title": "On Mention",
-      "description": "Show something different here than on your Oxy account. Whatever you leave alone follows your Oxy account.",
-      "displayName": "Display name",
-      "photo": "Profile photo",
-      "bio": "Bio",
-      "links": "Links",
-      "fromOxy": "From your Oxy account",
-      "forMention": "Set for Mention",
-      "notSet": "Not set",
-      "useOxy": "Use your Oxy account's",
-      "useOxyPhoto": "Use your Oxy account's photo",
-      "useOxyShort": "Use Oxy's",
-      "displayNameHelp": "Shown on your Mention profile and next to your posts instead of your Oxy name. Leave it empty to use your Oxy account's.",
-      "bioHelp": "Shown on your Mention profile. Leave it empty to use your Oxy account's.",
-      "linksHelp": "One link per line, with a title after the address if you like. Leave it empty to use your Oxy account's.",
-      "conflict": "Your profile changed somewhere else. It was reloaded: check it and save again.",
-      "nameLocked": "Your name is verified, so it can only be changed from your Oxy account.",
-      "notAllowed": "Mention can't change that part of your profile.",
-      "notFound": "Mention couldn't find your profile. Try again in a moment.",
-      "invalid": "That doesn't look right. Check it and try again.",
-      "saveFailed": "Couldn't save your profile. Please try again.",
-      "linkInvalid": "Each link must start with https:// or http://.",
-      "tooManyLinks": "You can add up to {{count}} links."
-    }
+    "saveFailed": "Could not save settings. Please try again."
   },
   "liveRooms": {
-    "liveBadge": "LIVE",
-    "topics": {
-      "gaming": "Gaming",
-      "art": "Art",
-      "education": "Education",
-      "health": "Health",
-      "culture": "Culture",
-      "crypto": "Crypto",
-      "ai": "AI"
-    },
-    "create": {
-      "hostOnly": "Host only",
-      "noTopic": "No topic",
-      "scheduleMissing": "Enter a scheduled start time to schedule the room.",
-      "startFailed": "Room created but failed to start",
-      "schedule": "Schedule (Optional)",
-      "schedulePlaceholder": "e.g., 2024-03-20 14:00",
-      "startNow": "Start Now",
-      "scheduleRoom": "Schedule Room"
-    },
-    "insights": {
-      "current": "Current",
-      "peak": "Peak",
-      "totalJoined": "Total Joined",
-      "breakdown": "Breakdown",
-      "tags": "Tags",
-      "details": "Details",
-      "started": "Started"
-    },
-    "speakers": "Speakers",
-    "listeners": "Listeners",
-    "stream": {
-      "copy": "Copy {{label}}",
-      "copied": "{{label}} copied",
-      "started": "Stream started",
-      "startFailed": "Failed to start stream",
-      "keyFailed": "Failed to generate stream key",
-      "urlRequired": "Stream URL is required",
-      "infoUpdated": "Stream info updated",
-      "infoUpdateFailed": "Failed to update stream info",
-      "uploadFailed": "Failed to upload image",
-      "urlPlaceholder": "Stream URL (m3u8, Icecast, etc.)",
-      "rtmpUrl": "RTMP URL",
-      "keyLabel": "Stream Key",
-      "rtmpHint": "Use these in OBS or your streaming app. Audio will play in the room once you start streaming.",
-      "regenerate": "Regenerate key",
-      "generating": "Generating stream key...",
-      "infoSection": "Stream Info (optional)",
-      "cover": "Cover image",
-      "save": "Save Stream Info",
-      "start": "Start Stream",
-      "title": "Stream Setup",
-      "urlTab": "Stream URL",
-      "externalTab": "External App",
-      "stopped": "Stream stopped",
-      "stopFailed": "Failed to stop stream",
-      "queueFinished": "Podcast queue finished",
-      "skipped": "Skipped to the next episode",
-      "skipFailed": "Couldn't skip to the next episode",
-      "untitled": "Live Stream",
-      "skip": "Skip to next episode",
-      "stop": "Stop stream"
-    },
-    "startFailed": "Failed to start room",
-    "cannotStart": "Room cannot be started",
-    "settings": {
-      "recordingStarted": "Recording started",
-      "recordingSaved": "Recording saved",
-      "startRecordingFailed": "Failed to start recording",
-      "stopRecordingFailed": "Failed to stop recording",
-      "deleted": "Room deleted",
-      "deleteFailed": "Failed to delete room",
-      "title": "Room Settings",
-      "recording": "Recording",
-      "recordingNow": "Currently recording (max 1h)",
-      "recordingHint": "Record room audio for replay",
-      "stop": "Stop",
-      "start": "Start",
-      "delete": "Delete Room",
-      "deleteHint": "Permanently remove this room"
-    },
-    "host": "Host",
-    "speaker": "Speaker",
-    "stopFailed": "Failed to stop session",
-    "nowLive": "Room is now live!",
-    "collapse": "Collapse",
-    "scheduledBadge": "SCHEDULED",
-    "recBadge": "REC",
-    "endedBadge": "ENDED",
-    "end": "End",
-    "starting": "Starting...",
-    "goLive": "Go Live",
-    "micDenied": "Microphone access denied. Allow mic permission in your browser settings to speak.",
-    "listenersCount": "Listeners ({{count}})",
-    "participantsCount": "Participants ({{count}})",
-    "requests": "Requests to speak",
-    "approve": "Approve",
-    "deny": "Deny",
-    "controls": {
-      "mute": "Mute",
-      "unmute": "Unmute",
-      "request": "Request",
-      "stream": "Stream",
-      "leave": "Leave"
-    },
-    "joinLive": "Join Live",
-    "startRoom": "Start Room",
-    "notStarted": "Room not started yet",
-    "endRoom": "End Room",
-    "hasEnded": "This room has ended",
-    "endFailed": "Failed to end room",
-    "peakListeners": "Peak listeners",
-    "totalJoined": "Total joined",
-    "roomEnded": "Room ended",
-    "inRoom_one": "{{count}} in room",
-    "inRoom_other": "{{count}} in room",
-    "speakingCount_one": "{{count}} speaking",
-    "speakingCount_other": "{{count}} speaking",
-    "listeningCount_one": "{{count}} listening",
-    "listeningCount_other": "{{count}} listening",
-    "listeningWithHost_one": "{{count}} listening · {{host}}",
-    "listeningWithHost_other": "{{count}} listening · {{host}}",
-    "list": {
-      "hostTitle": "Start a conversation",
-      "hostHint": "Choose a format to go live now or schedule a room for later.",
-      "create": "Create",
-      "empty": "No rooms available",
-      "emptyDescription": "Create a room to start a live audio conversation or schedule one for later",
-      "liveSubtitle": "Join the conversation",
-      "scheduledSubtitle": "Scheduled rooms"
-    },
-    "scheduled": "Scheduled",
-    "ended": "Ended"
+    "liveBadge": "LIVE"
   },
   "common": {
-    "copied": "Copied",
-    "legal": {
-      "terms": "Terms of Service",
-      "privacy": "Privacy Policy",
-      "healthPrivacy": "Consumer Health Data Privacy",
-      "trademark": "Mention and Oxy are trademarks of Oxy Platforms, Inc."
-    },
+    "remove": "Remove",
     "tryAgain": "Try again",
     "loadMore": "Load more",
     "saving": "Saving...",
+    "cancel": "Cancel",
+    "save": "Save",
     "clear": "Clear",
     "reset": "Reset",
     "success": "Success",
@@ -1894,10 +1535,15 @@
     "options": "Options",
     "clearAll": "Clear all",
     "cleared": "Cleared",
+    "edit": "Edit",
+    "back": "Back",
+    "retry": "Try again",
+    "delete": "Delete",
     "sendFeedback": "Send",
     "goBack": "Go Back",
     "create": "Create",
     "discard": "Discard",
+    "done": "Done",
     "follow": "Follow",
     "following": "Following",
     "send": "Send",
@@ -1905,6 +1551,8 @@
     "unknown": "unknown",
     "someone": "Someone",
     "close": "Close",
+    "add": "Add",
+    "loading": "Loading…",
     "view": "View",
     "actions": "Actions",
     "manage": "Manage",
@@ -1913,16 +1561,12 @@
       "offline": "No connection. Check your network and try again."
     },
     "reply": "Reply",
+    "search": "Search",
     "showMore": "Show more",
-    "moveLeft": "Move left",
-    "moveRight": "Move right",
-    "searching": "Searching…",
-    "noResults": "No results",
-    "invalidDate": "Invalid Date",
-    "openOnWeb": "Open on mention.org",
-    "comingToApp": "This screen is coming to the app soon.",
-    "undo": "Undo",
-    "brandName": "Mention™"
+    "legal": {
+      "terms": "Terms of Service",
+      "privacy": "Privacy Policy"
+    }
   },
   "fediverse": {
     "sheet": {
@@ -2031,6 +1675,7 @@
     }
   },
   "sidebar": {
+    "chat": "Chat",
     "watch": "Watch",
     "home": "Home",
     "profile": "Profile",
@@ -2047,8 +1692,35 @@
       "plus": "Mention Plus"
     },
     "compose": "New Post",
-    "communities": "Communities",
-    "chat": "Chat"
+    "communities": "Communities"
+  },
+  "stories": {
+    "loading": "Loading stories",
+    "tray": "Stories",
+    "viewer": "Stories",
+    "viewPost": "View post",
+    "sharedUnavailable": "This clip isn't available",
+    "notFound": "Story not found",
+    "reveal": "Reveal",
+    "addToStory": "Add to your story",
+    "create": {
+      "title": "New story",
+      "wordsPlaceholder": "Start typing…",
+      "ground": "Change the colour",
+      "gallery": "Gallery",
+      "camera": "Camera",
+      "yourStory": "Your story",
+      "closeFriendsShort": "Close friends",
+      "closeFriendsDetail": "Only the people on your close friends list",
+      "yourStoryDetail": "Everyone who sees your stories",
+      "discardTitle": "Discard this story?",
+      "discard": "Discard",
+      "keepEditing": "Keep editing",
+      "failed": "Your story couldn't be shared. Try again.",
+      "shared": "Your story is up",
+      "sharing": "Sharing…",
+      "addCaption": "Add a caption…"
+    }
   },
   "header": {
     "askAlia": "Ask Gemies",
@@ -2058,12 +1730,11 @@
   },
   "rightBar": {
     "about": "About",
-    "oxyTerms": "Oxy Terms",
-    "cookies": "Cookies",
-    "madeWith": "Made with ❤️ in the 🌎 by Oxy™."
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "cookies": "Cookies"
   },
   "agora": {
-    "noParticipants": "No participants yet",
     "title": "Live Rooms",
     "createRoom": "Create Room",
     "signInRequired": "Sign in to join live rooms",
@@ -2083,9 +1754,7 @@
     "leftRoom": "You have left the room",
     "leaveRoomFailed": "Failed to leave room",
     "reportThankYou": "Thank you for helping keep our community safe.",
-    "reportFailed": "Failed to submit report.",
-    "seoDescription": "Join live audio conversations",
-    "roomSeoDescription": "Join this room"
+    "reportFailed": "Failed to submit report."
   },
   "screens": {
     "saved": {
@@ -2097,9 +1766,7 @@
   },
   "lists": {
     "detail": {
-      "title": "List",
-      "loadError": "Failed to load list",
-      "notFound": "List not found"
+      "title": "List"
     },
     "tabs": {
       "posts": "Posts",
@@ -2166,16 +1833,14 @@
       "followed": "Followed lists"
     },
     "signInRequired": "Sign in to use lists",
-    "signInRequiredDesc": "Lists group the accounts you want to read together. The ones you create or follow appear here.",
-    "untitled": "Untitled List",
-    "card": {
-      "by": "List by @{{user}}",
-      "moderationBy": "Moderation list by @{{user}}"
-    },
-    "byName": "List by {{name}}",
-    "shareTitle": "Check out this list"
+    "signInRequiredDesc": "Lists group the accounts you want to read together. The ones you create or follow appear here."
   },
   "feeds": {
+    "marketplace": {
+      "trending": "Trending",
+      "topRated": "Top Rated",
+      "newest": "Newest"
+    },
     "detail": {
       "tabs": {
         "recent": "Recent",
@@ -2183,22 +1848,7 @@
         "topics": "Topics",
         "reviews": "Reviews"
       },
-      "reviewPlaceholder": "Share what you think about this feed (optional)",
-      "starsOutOfFive": "{{rating}} of 5 stars",
-      "rating": "Rating",
-      "shareMessage": "Check out \"{{title}}\" on Mention!",
-      "reviewSubmitted": "Review submitted",
-      "reviewFailed": "Failed to submit review",
-      "openInfo": "Open feed info",
-      "pin": "Pin feed",
-      "unpin": "Unpin feed",
-      "loadMoreReviews": "Load more reviews",
-      "by": "By",
-      "reportPrompt": "Something wrong? Let us know.",
-      "report": "Report feed",
-      "reportSubmitted": "Report submitted",
-      "stars_one": "{{count}} star",
-      "stars_other": "{{count}} stars"
+      "reviewPlaceholder": "Share what you think about this feed (optional)"
     },
     "builder": {
       "notAllowed": "You can't edit this feed.",
@@ -2234,8 +1884,7 @@
       "saved": "Feed saved",
       "saveFailed": "Couldn't save the feed",
       "signInRequired": "Sign in to build a feed",
-      "signInRequiredDesc": "Custom feeds are saved to your account, so you can pin and share them.",
-      "removeAccount": "Remove {{user}}"
+      "signInRequiredDesc": "Custom feeds are saved to your account, so you can pin and share them."
     },
     "untitled": "Feed",
     "title": "Feeds",
@@ -2249,6 +1898,10 @@
         "subtitle": "This feed is personalized to your account."
       }
     },
+    "discoverNew": {
+      "title": "Discover New Feeds"
+    },
+    "searchPlaceholder": "Search feeds",
     "yourFeeds": {
       "title": "Your Feeds"
     },
@@ -2468,18 +2121,7 @@
       "subtitle": "A live conversation",
       "people_one": "{{count}} person posting",
       "people_other": "{{count}} people posting"
-    },
-    "card": {
-      "by": "Feed by @{{user}}",
-      "pinnedBy_one": "Pinned by {{count}} user",
-      "pinnedBy_other": "Pinned by {{count}} users"
-    },
-    "pinNamed": "Pin {{name}}",
-    "unpinNamed": "Unpin {{name}}",
-    "memberCount_one": "{{count}} member",
-    "memberCount_other": "{{count}} members",
-    "likeCount_one": "{{count}} like",
-    "likeCount_other": "{{count}} likes"
+    }
   },
   "starterPacks": {
     "title": "Starter Packs",
@@ -2500,187 +2142,13 @@
       "newPack": "New starter pack",
       "loadError": "Could not load your starter packs",
       "toggleFailed": "Something went wrong"
-    },
-    "form": {
-      "name": "Name",
-      "namePlaceholder": "e.g. Tech people to follow",
-      "addAccountsCount": "Add accounts ({{added}}/{{max}})"
-    },
-    "edit": {
-      "title": "Edit starter pack",
-      "loadError": "Could not load this starter pack",
-      "notOwner": "You can only edit your own starter packs",
-      "limit": "A starter pack can hold up to {{max}} accounts",
-      "updated": "Starter pack updated",
-      "updateFailed": "Failed to update starter pack",
-      "deleteTitle": "Delete starter pack?",
-      "deleteMessage": "This permanently removes the pack. This cannot be undone.",
-      "deleteFailed": "Failed to delete starter pack",
-      "added": "Added",
-      "memberAdded": "{{name}} added",
-      "addMember": "Add {{name}}",
-      "alreadyAdded": "{{name}} already added",
-      "removeMember": "Remove {{name}}",
-      "descriptionPlaceholder": "What is this starter pack about?",
-      "full": "This starter pack is full. Remove an account to add another.",
-      "membersCount": "Members ({{count}})",
-      "emptyMembers": "Search above to add people to this starter pack",
-      "delete": "Delete starter pack"
-    },
-    "detail": {
-      "title": "Starter Pack",
-      "accounts": "Accounts in this pack",
-      "loadError": "Failed to load starter pack",
-      "joined_one": "{{count}} joined",
-      "joined_other": "{{count}} joined"
-    },
-    "new": "New",
-    "emptyDescription": "Create a starter pack to help others discover great accounts",
-    "emptyExplore": "Be the first to create a starter pack and help others discover great accounts",
-    "card": {
-      "byYou": "Starter pack by you",
-      "by": "Starter pack by @{{user}}"
-    },
-    "accountCount_one": "{{count}} account",
-    "accountCount_other": "{{count}} accounts",
-    "usedBy_one": "Used by {{count}} person",
-    "usedBy_other": "Used by {{count}} people",
-    "spotsLeft_one": "{{count}} spot left",
-    "spotsLeft_other": "{{count}} spots left"
+    }
   },
   "moderation": {
     "show": "Show",
     "warn": "Warn",
     "blur": "Blur",
-    "hide": "Hide",
-    "appeal": {
-      "counter": {
-        "address": "Postal address",
-        "claim": "Claim {{reference}}",
-        "description": "What was removed",
-        "email": "Email",
-        "error": {
-          "description": "Describe it in at least 10 characters.",
-          "email": "Enter a valid email address.",
-          "explanation": "Explain in at least 20 characters.",
-          "generic": "Could not file your counter-notice. Try again.",
-          "invalid": "Some fields need another look.",
-          "phone": "Enter a phone number with digits, spaces and + ( ) . - only.",
-          "required": "Fill in this field.",
-          "statement": "Confirm this statement to continue."
-        },
-        "explanation": "Why do you believe it was a mistake?",
-        "intro": "This was removed after a copyright claim (17 U.S.C. § 512). If you believe it was removed by mistake or because it was misidentified, you can file a counter-notice.",
-        "location": "Where it appeared (a link, or where in the app)",
-        "name": "Your name",
-        "phone": "Phone",
-        "scheduled": "It is scheduled to return on {{date}}.",
-        "send": "File counter-notice",
-        "sent": "Counter-notice filed",
-        "signature": "Signature: your full legal name",
-        "state": {
-          "filed": "Your counter-notice was filed and sent to the person who made the claim.",
-          "reinstated": "The content has been reinstated.",
-          "suit": "The claimant filed a lawsuit, so the content stays removed."
-        },
-        "statusTitle": "Your counter-notice",
-        "timing": "The content is scheduled to return 10 to 14 business days after you file, unless the person who made the claim files a lawsuit.",
-        "title": "File a counter-notice"
-      },
-      "decision": {
-        "authority": "Ordered by a public authority",
-        "automated": "Decided automatically",
-        "jury": "Decided by a jury of community reviewers",
-        "staff": "Decided by a member of staff"
-      },
-      "decisionAutomated": "An automated system took this decision.",
-      "detectionAutomated": "An automated system found this content.",
-      "error": {
-        "closed": "The time to appeal this decision has passed.",
-        "exists": "You already appealed this decision.",
-        "generic": "Could not send your appeal. Try again.",
-        "notAppealable": "This decision cannot be appealed here.",
-        "unavailable": "The jury service could not be reached. Nothing was sent: try again in a moment."
-      },
-      "filedOn": "Filed on {{date}}",
-      "form": {
-        "deadline": "You can appeal until {{date}}.",
-        "intro": "A jury of community reviewers looks at your appeal. It does not go to Oxy staff.",
-        "more": "Tell the reviewers more (optional)",
-        "reason": "Why do you disagree?",
-        "send": "Send appeal",
-        "title": "Appeal this decision"
-      },
-      "ground": {
-        "illegal": "Illegal content",
-        "terms": "Breach of the terms"
-      },
-      "how": "How it was decided",
-      "loadFailed": "Could not load this decision",
-      "noEnd": "It has no end date.",
-      "notAppealable": "This decision cannot be appealed here",
-      "notFound": "Decision not found",
-      "notFoundDesc": "It may belong to another account. Sign in with the account it concerns.",
-      "openLink": "Open",
-      "otherWays": "Other ways to contest this",
-      "reason": {
-        "context_missing": "Context is missing",
-        "exception_applies": "An exception applies",
-        "finding_incorrect": "The finding is incorrect",
-        "not_responsible": "I am not responsible for this",
-        "policy_misapplied": "The rules were misapplied",
-        "procedural_error": "There was a procedural error"
-      },
-      "redressOnly": "It was ordered by {{authority}}. An order of a public authority is not reviewed by the community jury, so you cannot appeal it here.",
-      "redressOnlyState": "It was ordered by {{authority}} ({{state}}). An order of a public authority is not reviewed by the community jury, so you cannot appeal it here.",
-      "redressTitle": "Where to seek redress",
-      "redressWhere": "To contest it, seek redress before that authority or before a court. The options are listed below.",
-      "reference": "Reference {{reference}}",
-      "restriction": {
-        "account_limited": "Account limited",
-        "account_suspended": "Account suspended",
-        "account_terminated": "Account closed",
-        "content_demoted": "Content shown less often",
-        "content_disabled": "Content disabled",
-        "content_geo_restricted": "Content hidden in some countries",
-        "content_removed": "Content removed",
-        "other": "Restriction"
-      },
-      "scope": {
-        "countries": "In {{countries}}",
-        "worldwide": "Everywhere"
-      },
-      "scopeTitle": "Where and for how long",
-      "sent": "Appeal sent",
-      "signInRequired": "Sign in to see this decision",
-      "signInRequiredDesc": "A decision about your content is shown only to the person it concerns.",
-      "since": "Since {{date}}",
-      "status": {
-        "inconclusive": "Decided: no clear result",
-        "open": "Open: community reviewers are looking at it",
-        "overturned": "Decided: the restriction was overturned",
-        "upheld": "Decided: the restriction was upheld"
-      },
-      "statusTitle": "Your appeal",
-      "theAuthority": "the authority that issued it",
-      "timeline": {
-        "appealOpened": "Appeal filed",
-        "counterNoticeFiled": "Counter-notice filed",
-        "inconclusive": "Appeal decided: no clear result",
-        "lifted": "Restriction lifted",
-        "noticeReleased": "This notice was released to you",
-        "overturned": "Appeal decided: the restriction was overturned",
-        "reinstated": "Content reinstated",
-        "restricted": "Restricted",
-        "scheduled": "Scheduled to return on {{date}}",
-        "suitFiled": "The claimant filed a lawsuit: the content stays removed",
-        "upheld": "Appeal decided: the restriction was upheld"
-      },
-      "timelineTitle": "What happened",
-      "title": "Moderation decision",
-      "until": "Until {{date}}.",
-      "why": "Why"
-    }
+    "hide": "Hide"
   },
   "feed": {
     "caughtUp": "You're all caught up.",
@@ -2712,16 +2180,6 @@
       "thread": {
         "title": "No replies yet",
         "subtitle": "Be the first to reply!"
-      },
-      "origin": {
-        "importing": {
-          "title": "Loading replies from Bluesky",
-          "subtitle": "They’ll appear here in a moment."
-        },
-        "failed": {
-          "title": "Couldn’t load replies from Bluesky",
-          "subtitle": "Its replies are on Bluesky. Try again in a moment."
-        }
       },
       "likes": {
         "title": "No likes yet",
@@ -2758,11 +2216,6 @@
       "threshold": "Threshold",
       "signInRequired": "Sign in to tune your For You feed",
       "signInRequiredDesc": "Adjust which quality, engagement, and content filters shape your discovery feed.",
-      "lessLikeThis": {
-        "title": "Posts you asked to see less of",
-        "unavailable": "This post is no longer available",
-        "loadFailed": "Could not load them"
-      },
       "categories": {
         "quality": "Quality",
         "engagement": "Engagement",
@@ -2817,43 +2270,14 @@
       "trends": {
         "title": "Trending now"
       }
-    },
-    "rowError": {
-      "title": "This post could not be displayed.",
-      "retry": "Tap to retry"
     }
   },
   "report": {
     "contextPlaceholder": "Provide more context...",
     "failed": "Failed to submit report.",
-    "thankYou": "Thank you for helping keep our community safe.",
-    "chooseReason": "Select at least one reason for reporting:",
-    "details": "Additional details (optional)",
-    "submit": "Submit report",
-    "categories": {
-      "spam": "Spam",
-      "hate_speech": "Hate Speech",
-      "harassment": "Harassment or Bullying",
-      "misinformation": "Misinformation",
-      "explicit_content": "Explicit Content",
-      "child_safety": "Child Safety",
-      "other": "Other",
-      "copyright": "Copyright"
-    },
-    "title": {
-      "account": "Report account",
-      "topic": "Report topic",
-      "listing": "Report listing",
-      "story": "Report story"
-    },
-    "copyright": {
-      "explanation": "Copyright claims are not reviewed by the community. File a notice on Oxy's copyright form, which handles it under the law.",
-      "open": "Open the copyright form"
-    }
+    "thankYou": "Thank you for helping keep our community safe."
   },
   "widgets": {
-    "emptyTrends": "No trending topics right now",
-    "emptyRooms": "No live rooms right now",
     "notifications": "Notifications Widget",
     "savedPosts": "Saved Posts Widget",
     "profileStats": "Profile Stats Widget",
@@ -2866,9 +2290,6 @@
     "rateLimited": "Too many translation requests. Please wait."
   },
   "channels": {
-    "creating": "Creating…",
-    "handleInvalid": "3–30 characters: lowercase letters, numbers, _ or -",
-    "handlePlaceholder": "handle",
     "badge": {
       "a11yLabel": "This account is a channel"
     },
@@ -2877,10 +2298,10 @@
       "scheduledNoRepost": "Scheduled. Repost it to your own profile once it goes out."
     },
     "writers": {
-      "caption": "The people this publication has named on its posts.",
+      "caption": "The people this channel has named on its posts.",
       "lastWrote": "Last wrote {{time}}",
       "empty": "No writers yet",
-      "emptyDetail": "This publication names the person who wrote each post. None have been published yet."
+      "emptyDetail": "This channel names the person who wrote each post. None have been published yet."
     },
     "explainer": {
       "title": "About channels",
@@ -2923,6 +2344,14 @@
     "unsubscribe": "Unsubscribe",
     "unsubscribed": "Unsubscribed"
   },
+  "marketplace": {
+    "emptySearchSubtitle": "Try a different search term or category",
+    "emptySubtitle": "Be the first to create a feed in this category",
+    "emptyTitle": "No feeds found",
+    "searchPlaceholder": "Search feeds...",
+    "subscribeError": "Action failed",
+    "title": "Feed Marketplace"
+  },
   "notifications": {
     "tabs": {
       "pokes": "Pokes",
@@ -2963,7 +2392,6 @@
       "title": "Pokes"
     },
     "showLess": "Show less",
-    "signIn": "Sign in to see your pokes",
     "suggestedTitle": "Suggested",
     "title": "Pokes"
   },
@@ -2987,12 +2415,6 @@
     "deletePost": "Delete post",
     "deleteConfirmMessage": "Are you sure you want to delete this post? This action cannot be undone.",
     "cancel": "Cancel",
-    "lessLikeThis": "Show less like this",
-    "lessLikeThisDone": "Got it. Thanks for telling us.",
-    "lessLikeThisUndo": "Undo",
-    "lessLikeThisUndone": "Undone. The post returns when the feed refreshes.",
-    "lessLikeThisFailed": "Could not save that. Try again.",
-    "lessLikeThisUndoFailed": "Could not undo that. Try again.",
     "reportPost": "Report post",
     "copyLink": "Copy link",
     "muteUser": "Mute @{{username}}",
@@ -3014,9 +2436,6 @@
   "replyPreferences": {
     "linear": "Linear",
     "replySorting": "Reply sorting",
-    "sortTop": "Top replies first",
-    "sortOldest": "Oldest replies first",
-    "sortNewest": "Newest replies first",
     "showRepliesAs": "Show replies as",
     "threaded": "Threaded"
   },
@@ -3053,10 +2472,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: a social network connected to the Fediverse",
-    "defaultDescription": "Mention is a social network on the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
+    "defaultDescription": "Mention is a social network for iOS, Android and the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
     "home": {
       "title": "Mention: a social network connected to the Fediverse",
-      "description": "Mention is a social network on the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse."
+      "description": "Mention is a social network for iOS, Android and the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse."
     },
     "explore": {
       "title": "Explore - Mention",
@@ -3111,10 +2530,6 @@
     "trendGraph": {
       "title": "Trend relations - Mention",
       "description": "How the terms behind Mention's trends relate to each other."
-    },
-    "watch": {
-      "title": "Mention Watch: films, series, videos and clips",
-      "tab": "{{tab}} - Mention Watch"
     }
   },
   "communityNotes": {
@@ -3166,8 +2581,7 @@
       "helpful": "Helpful",
       "sourcesCount": "Sources ({{count}})",
       "source": "Source",
-      "about": "About this note",
-      "sources": "Sources"
+      "about": "About this note"
     },
     "write": {
       "title": "Write community note",
@@ -3264,7 +2678,10 @@
       "banConfirm": "Ban",
       "banned": "Banned from the community",
       "banFailed": "Could not ban them"
-    }
+    },
+    "handleInvalid": "3–30 characters: letters, numbers, _ or -",
+    "creating": "Creating…",
+    "handlePlaceholder": "handle"
   },
   "commerce": {
     "shop": "Shop",
@@ -3274,7 +2691,6 @@
     "collections": "Collections",
     "search": "Search Mercaria products",
     "empty": "No items found",
-    "profileEmptyDescription": "Products and collections added by this shop will appear here.",
     "more": "Load more",
     "visitStore": "Visit store on Mercaria",
     "shopUnavailable": "This shop is unavailable",
@@ -3305,7 +2721,6 @@
     "moreCollectionProducts": "Load more · {{title}}"
   },
   "memberships": {
-    "noReports": "No reports yet",
     "benefitRead": "Read member content",
     "benefitDiscuss": "Participate in discussions",
     "benefitVote": "Vote in polls",
@@ -3401,16 +2816,12 @@
     "addThought": "Add a thought…",
     "unavailable": "Video unavailable",
     "shared_a_post": "shared a post",
-    "download": "Download",
-    "downloadFailed": "Couldn’t download this video.",
     "link_copied": "Link copied",
     "sharing_not_available": "Sharing not available",
     "share_failed": "Failed to share post",
     "load_failed": "Couldn’t load videos",
     "load_failed_description": "Check your connection and try again.",
     "empty_description": "Videos will appear here when there is something to watch. Check back soon.",
-    "following_empty": "No videos from people you follow",
-    "following_empty_description": "When people you follow post videos, they’ll show up here.",
     "no_video_posts_yet": "No video posts yet",
     "on_mention": "on Mention",
     "play": "Play",
@@ -3422,8 +2833,6 @@
     "next": "Next video",
     "upload": "Upload video",
     "uploadTitle": "Video title",
-    "freeUploadLimits": "Upload videos up to 3 minutes and 720p.",
-    "plusUploadLimits": "Upload videos up to 20 minutes and 1080p.",
     "uploadDescription": "Description",
     "chooseFile": "Choose video file",
     "replaceFile": "Change video file",
@@ -3450,18 +2859,12 @@
     "unsave": "Remove from saved",
     "share": "Share",
     "sendInAllo": "Send in Allo",
-    "askAlia": "Ask Gemies about this video",
-    "askAliaPrompt": "Tell me about this video on Mention: “{{title}}” ({{link}})",
-    "fromAuthor": "From {{name}}",
-    "related": "Related",
-    "followerCount_one": "{{formattedCount}} follower",
-    "followerCount_other": "{{formattedCount}} followers",
-    "boostCount_one": "{{formattedCount}} boost",
-    "boostCount_other": "{{formattedCount}} boosts",
     "tabs": {
       "forYou": "For You",
       "following": "Following"
-    }
+    },
+    "askAlia": "Ask Gemies about this video",
+    "askAliaPrompt": "Tell me about this video on Mention: “{{title}}” ({{link}})"
   },
   "insights": {
     "activeDaysShort": "Active days",
@@ -3563,7 +2966,6 @@
     }
   },
   "search": {
-    "seeAll": "See all",
     "filters": {
       "label": "Filter posts",
       "media": "With media",
@@ -3603,8 +3005,7 @@
       "hashtags": "Hashtags",
       "lists": "Lists",
       "saved": "Saved",
-      "starterPacks": "Starter Packs",
-      "videos": "Videos"
+      "starterPacks": "Starter Packs"
     },
     "sections": {
       "posts": "Posts",
@@ -3613,12 +3014,12 @@
       "hashtags": "Hashtags",
       "lists": "Lists",
       "saved": "Saved",
-      "starterPacks": "Starter Packs",
-      "videos": "Videos"
+      "starterPacks": "Starter Packs"
     },
     "external": {
       "follow": "Follow",
       "following": "Following",
+      "requested": "Requested",
       "followFailed": "Could not follow this account"
     },
     "error": {
@@ -3630,33 +3031,6 @@
     "suggestions": {
       "goToProfile": "Go to @{{handle}}",
       "completeOperator": "Complete {{prefix}}:"
-    },
-    "videoFilters": {
-      "title": "Filters",
-      "active": "Filters in force",
-      "uploadDate": "Upload date",
-      "duration": "Duration",
-      "orientation": "Orientation",
-      "sortBy": "Sort by",
-      "anyTime": "Any time",
-      "anyDuration": "Any duration",
-      "anyOrientation": "Any orientation",
-      "short": "Under 4 minutes",
-      "medium": "4–20 minutes",
-      "long": "Over 20 minutes",
-      "hour": "Last hour",
-      "today": "Today",
-      "week": "This week",
-      "month": "This month",
-      "year": "This year",
-      "relevance": "Relevance",
-      "date": "Upload date",
-      "views": "View count",
-      "landscape": "Horizontal",
-      "vertical": "Vertical"
-    },
-    "videos": {
-      "placeholder": "Search videos"
     }
   },
   "connections": {
@@ -3683,8 +3057,7 @@
     "trendHidden": "Trend hidden",
     "roomHidden": "Room hidden",
     "linkCopied": "Link copied to clipboard",
-    "shareFailed": "Couldn't share. Please try again.",
-    "moreOptions": "More options"
+    "shareFailed": "Couldn't share. Please try again."
   },
   "user": {
     "unknown": "Unknown user"
@@ -3715,10 +3088,6 @@
       "daysAgo": "{{count}}d"
     },
     "peopleCount": "{{formatted}} people",
-    "person": {
-      "kind": "Person",
-      "mentionedBy": "Mentioned by {{formatted}} people"
-    },
     "postCount": "{{formatted}} posts",
     "category": {
       "news": "News",
@@ -3728,9 +3097,6 @@
       "video-games": "Video Games",
       "science": "Science",
       "other": ""
-    },
-    "cashtag": {
-      "change24h": "{{change}} 24h"
     }
   },
   "transparency": {
@@ -3864,56 +3230,6 @@
     "title": "Categories",
     "primary": "Primary"
   },
-  "accounts": {
-    "accountCategory": {
-      "news": "News",
-      "politics": "Politics & policy",
-      "business": "Business",
-      "startup": "Startups & entrepreneurship",
-      "finance": "Finance & investing",
-      "crypto": "Crypto & web3",
-      "marketplace": "Marketplace & classifieds",
-      "retail": "Retail & ecommerce",
-      "real_estate": "Real estate",
-      "agency": "Real estate agency",
-      "landlord": "Landlord & property management",
-      "cooperative": "Housing cooperative",
-      "architecture": "Architecture & construction",
-      "technology": "Technology",
-      "software": "Software & development",
-      "ai": "AI & machine learning",
-      "security": "Security & privacy",
-      "automation": "Automation & tools",
-      "science": "Science & research",
-      "education": "Education & training",
-      "books": "Books & writing",
-      "health": "Health & medicine",
-      "fitness": "Fitness & wellbeing",
-      "sports": "Sports",
-      "gaming": "Gaming & esports",
-      "music": "Music",
-      "film": "Film & TV",
-      "podcast": "Podcasts & audio",
-      "art": "Art & design",
-      "photography": "Photography",
-      "comedy": "Comedy",
-      "food": "Food & drink",
-      "travel": "Travel & places",
-      "fashion": "Fashion & beauty",
-      "home_garden": "Home & garden",
-      "diy": "DIY & making",
-      "automotive": "Cars & motoring",
-      "animals": "Animals & pets",
-      "family": "Family & parenting",
-      "nonprofit": "Non-profit & charity",
-      "government": "Government & public sector",
-      "community": "Local community",
-      "activism": "Activism & advocacy",
-      "environment": "Environment & sustainability",
-      "religion": "Religion & spirituality",
-      "other": "Other"
-    }
-  },
   "camera": {
     "permissionTitle": "Let Mention use the camera",
     "permissionBody": "Photos and videos you take here are only posted when you choose to.",
@@ -3940,9 +3256,7 @@
     "publishFailed": "Could not confirm publication. Check your posts before trying again. Your capture is still here.",
     "preparing": "Preparing…",
     "recordingFailed": "Recording failed. Please try again.",
-    "open": "Open camera",
-    "stopRecording": "Stop recording",
-    "shutterVideo": "Take photo, hold for video"
+    "open": "Open camera"
   },
   "jobs": {
     "detail": {
@@ -4079,7 +3393,6 @@
       "backToEdit": "Edit",
       "submit": "Submit application",
       "privacyNote": "Only the fields you fill in here are shared with the employer — never your posts, follows, likes or DMs.",
-      "signInRequired": "Sign in to apply",
       "addLink": "Add a link",
       "attachResume": "Attach a resume",
       "review": "Review and submit"
@@ -4106,46 +3419,7 @@
       "addNote": "Add a note"
     },
     "signInRequired": "Sign in to publish jobs",
-    "signInRequiredDesc": "Jobs are published by an organization or project account you operate.",
-    "workplace": {
-      "onsite": "On-site",
-      "hybrid": "Hybrid",
-      "remote": "Remote"
-    },
-    "employment": {
-      "fullTime": "Full-time",
-      "partTime": "Part-time",
-      "contract": "Contract",
-      "temporary": "Temporary",
-      "internship": "Internship",
-      "volunteer": "Volunteer",
-      "perDiem": "Per diem",
-      "other": "Other"
-    },
-    "interval": {
-      "hour": "Hour",
-      "day": "Day",
-      "week": "Week",
-      "month": "Month",
-      "year": "Year"
-    },
-    "salary": {
-      "upTo": "Up to {{amount}}"
-    },
-    "reportReason": {
-      "scam": "Scam or fraud",
-      "discriminatory": "Discriminatory",
-      "alreadyFilled": "Position already filled",
-      "duplicate": "Duplicate listing",
-      "misleading": "Misleading information",
-      "other": "Other"
-    },
-    "status": {
-      "paused": "Paused",
-      "closed": "Closed",
-      "expired": "Expired",
-      "draft": "Draft"
-    }
+    "signInRequiredDesc": "Jobs are published by an organization or project account you operate."
   },
   "notFound": {
     "title": "This page does not exist",
@@ -4263,11 +3537,7 @@
       "starterPacks": "Starter Packs"
     },
     "trending": {
-      "title": "Trending now",
-      "empty": "No trending topics available",
-      "yesterday": "Yesterday",
-      "dayTrends_one": "{{date}} · {{count}} trend",
-      "dayTrends_other": "{{date}} · {{count}} trends"
+      "title": "Trending now"
     }
   },
   "discovery": {
@@ -4281,26 +3551,25 @@
     "placeholder": "Search Mention"
   },
   "auth": {
-    "signup": {
-      "legalNotice": "By signing up, you agree to Mention’s {{terms}} and {{privacy}}."
-    },
     "signIn": {
       "createAccount": "Create account",
       "valueProp": "Follow people on Mention and across the fediverse, from one account.",
       "subtitle": "See what’s happening in the world right now.",
       "title": "Log into Mention",
-      "withOxy": "Sign In with Oxy",
-      "commonsMissing": "Don't have Commons? Get the app to sign in with your Oxy ID.",
-      "failed": "We couldn't sign you in. Try again.",
-      "signOutFailed": "We couldn't sign you out. Try again."
+      "withOxy": "Sign In with Oxy"
     },
     "banner": {
-      "continueWithOxy": "Continue with Oxy",
       "createAccount": "Create account",
       "signIn": "Sign in",
       "title": "Don’t miss what’s happening",
       "subtitle": "People on Mention are the first to know.",
-      "listEnd": "Sign in to see more"
+      "continueWithOxy": "Continue with Oxy"
+    },
+    "gate": {
+      "title": "Create a free account to see more"
+    },
+    "signup": {
+      "legalNotice": "By signing up, you agree to Mention’s {{terms}} and {{privacy}}."
     }
   },
   "welcome": {
@@ -4311,9 +3580,7 @@
     "finish": "Done",
     "interests": {
       "title": "What are you into?",
-      "friends": "Friends and family",
-      "friendsHint": "You’ll see more posts from people you follow in For You.",
-      "description": "Pick a topic to discover more topics and people. Tap a name to follow them."
+      "description": "Pick a few topics. They shape your feed and come with you to every Oxy app."
     },
     "people": {
       "title": "Find people to follow",
@@ -4325,33 +3592,14 @@
       "loadError": "Starter packs couldn't load.",
       "signInToFollow": "Sign in to follow a starter pack.",
       "followAll": "Follow all",
-      "followingAll": "Following all",
-      "followNamed": "Follow {{name}}",
-      "peopleError": "Suggestions couldn't load.",
-      "packMembers_one": "{{count}} account",
-      "packMembers_other": "{{count}} accounts",
-      "selected_one": "{{count}} to follow",
-      "selected_other": "{{count}} to follow"
+      "followingAll": "Following all"
     },
     "profile": {
       "title": "Make it yours",
       "description": "Add a photo and a bio so people know who they're following.",
       "heading": "Your profile",
       "body": "A photo and a short bio help people decide to follow you back. You can change them any time in Settings.",
-      "edit": "Edit profile",
-      "bioPlaceholder": "Your bio will show here.",
-      "photoSet": "Added"
-    },
-    "notNow": "Not now",
-    "preview": "Preview",
-    "done": {
-      "title": "You’re all set",
-      "body": "Your feed is ready. You can change your interests and who you follow any time.",
-      "cta": "Go to my feed",
-      "topics_one": "{{count}} topic",
-      "topics_other": "{{count}} topics",
-      "people_one": "{{count}} person",
-      "people_other": "{{count}} people"
+      "edit": "Edit profile"
     }
   },
   "privateMentions": {
@@ -4375,464 +3623,7 @@
       "subtitle": "Posts only you and the people mentioned can see will appear here. Start one from the composer by choosing \"Private mention\"."
     }
   },
-  "trust": {
-    "explainer": {
-      "title": "Trust badge",
-      "thisAccount": "This account’s trust score is {{score}}%.",
-      "meaning": "The badge shows how much Oxy Ethos an account has earned. You earn Ethos when trusted people endorse you, when you verify you’re a real person or when you help moderate.",
-      "scale": "Your trust score ranges from 1% to 100%. As you earn more Ethos, the percentage rises and the badge turns a deeper blue.",
-      "notForSale": "You can only earn this badge. You can’t buy it, and staff can’t award it.",
-      "noBadge": "An account without a badge hasn’t earned Ethos yet. It can still be in good standing.",
-      "yourScore": "These actions earn you Ethos. You can check your score on the badge beside your name or in the Trust section of About on your profile.",
-      "earnTitle": "What earns Ethos",
-      "done": "Got it"
-    }
-  },
-  "promotion": {
-    "title": "Boost",
-    "balance": "Boost, balance {{balance}}",
-    "loadFailed": "Could not load Boost details.",
-    "boostedBy": "Boosted by",
-    "noBoosters": "No boosters to show.",
-    "moreBoosters": "Show more boosters",
-    "boostersLoadFailed": "Could not load more boosters.",
-    "topUp": "Top up the boost balance",
-    "amount": "Amount ({{currency}})",
-    "minimum": "Minimum {{amount}}",
-    "declaration": "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
-    "recipient": "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.",
-    "continue": "Continue to payment",
-    "checkoutFailed": "Could not start payment. Try again.",
-    "checkoutUnavailable": "Boost payments are currently unavailable.",
-    "paymentSubmitted": "Payment submitted. The balance updates after Oxy confirms it.",
-    "ineligible": {
-      "political": "Political content cannot be boosted.",
-      "protected": "Only accounts with a confirmed adult age can boost posts.",
-      "original": "Only original posts can be boosted.",
-      "public": "Only public posts can be boosted.",
-      "published": "Only published posts can be boosted.",
-      "audience": "The author limits who can see their posts.",
-      "restricted": "Posts with restricted content cannot be boosted.",
-      "category": "Content in this category cannot be boosted.",
-      "pending": "This post is still being reviewed for eligibility.",
-      "reported": "This post has been reported and cannot be boosted.",
-      "unavailable": "This post cannot be boosted.",
-      "othersDisabled": "The author has turned off Boosts from other accounts."
-    },
-    "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
-    "immediateStart": "I accept the {{terms}} and want the boost to start now; I understand that, once it has been applied, I lose the right to withdraw.",
-    "termsLink": "Terms",
-    "remove": "Remove Boost from this post",
-    "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
-    "removed": "Boost removed from this post.",
-    "removeFailed": "Could not remove Boost. Try again.",
-    "withdraw": "Withdraw from contract here",
-    "confirmWithdrawal": "Confirm withdrawal",
-    "withdrawn": "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.",
-    "withdrawFailed": "Could not submit your withdrawal. Try again.",
-    "withdrawUnavailable": "Withdrawals are currently unavailable.",
-    "decisionReference": "Decision reference {{reference}}",
-    "amountRange": "Minimum {{minimum}} · Maximum {{maximum}}",
-    "reviewChanged": "The checkout terms changed. Review them and confirm the immediate start again.",
-    "withdrawalsTitle": "Boost withdrawals",
-    "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
-    "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
-    "postInfo": "Post info",
-    "boosted": "This post has a Boost.",
-    "paidBy": "Boost paid for by {{payer}}",
-    "donation": "The author of this post did not pay for this Boost.",
-    "whyRanking": "A Boost is money paid to give a post more weight in the ranked recommendations of For You, which may be why you see it. The post has to be eligible to be recommended already, and the weight depends on the money left and the pace of delivery.",
-    "whyTargeting": "Boost uses no personal targeting or sensitive data. Its extra weight only applies for confirmed adults.",
-    "whyOptOut": "You can hide boosted recommendations in your privacy settings.",
-    "privacySettings": "Privacy settings",
-    "transparency": "Boost transparency records"
-  },
-  "topicContext": {
-    "label": "Context from Mention",
-    "asOf": "As of {{date}}",
-    "stat": {
-      "source": "Source",
-      "accounts": "Official source accounts",
-      "posts": "Posts from the source accounts",
-      "noPosts": "No posts from the source accounts are available here yet.",
-      "reports": "Latest reports",
-      "reportsEmpty": "No reports to show right now.",
-      "reportsError": "Reports could not be loaded right now.",
-      "unavailable": "This information is not available."
-    }
-  },
-  "stories": {
-    "actionFailed": "That didn't go through. Try again.",
-    "close": "Close",
-    "create": {
-      "add": "Add",
-      "badLink": "That doesn't look like a link",
-      "change": "Change",
-      "closeFriends": "Close friends only",
-      "failed": "Your story couldn't be shared. Try again.",
-      "gallery": "Gallery",
-      "link": "Add a link",
-      "linkField": "example.com",
-      "mention": "Mention someone",
-      "mentionSearch": "Search people",
-      "preview": "Your story",
-      "removeHint": "Tap a mention or a link to remove it",
-      "share": "Share",
-      "shared": "Your story is up",
-      "sharing": "Sharing…",
-      "text": "Text",
-      "title": "New story",
-      "words": "Your words",
-      "wordsPlaceholder": "Start typing…",
-      "cardHint": "Drag to move, pinch to resize",
-      "face": {
-        "modern": "Modern",
-        "strong": "Strong",
-        "serif": "Serif",
-        "typewriter": "Typewriter",
-        "neon": "Neon",
-        "classic": "Classic"
-      },
-      "plateSolid": "Solid background",
-      "plateTranslucent": "See-through background",
-      "plateNone": "No background",
-      "alignStart": "Aligned to the start",
-      "alignEnd": "Aligned to the end",
-      "alignCenter": "Centred",
-      "done": "Done",
-      "textSize": "Size",
-      "sticker": {
-        "location": "Location",
-        "mention": "@mention",
-        "music": "Music",
-        "photo": "Photo",
-        "gif": "GIF",
-        "addYours": "Add yours",
-        "frames": "Frames",
-        "reveal": "Reveal",
-        "addYoursMusic": "Add yours music",
-        "questions": "Questions",
-        "avatar": "Avatar",
-        "addYoursTemplates": "Add yours templates",
-        "emoji": "Emoji reaction",
-        "poll": "Poll",
-        "link": "Link",
-        "slider": "Emoji slider",
-        "hashtag": "#hashtag",
-        "countdown": "Countdown",
-        "sticker": "Sticker"
-      },
-      "oneOfEach": "A story takes one of these",
-      "noAvatar": "Add a profile picture first",
-      "gifs": "GIFs",
-      "stickers": "Stickers",
-      "traySearch": "Search",
-      "pollOptions": "Give the poll two to four options",
-      "countdownWhen": "Name it and pick a time in the future",
-      "placeSearch": "Search places",
-      "noPlaces": "No places found",
-      "noPeople": "No one found",
-      "prompt": "Prompt",
-      "addYoursMusicPlaceholder": "Add your song of the summer",
-      "songStart": "Starts at",
-      "otherSong": "Choose another song",
-      "songSearch": "Search music",
-      "noSongs": "No songs found",
-      "stopSnippet": "Stop",
-      "playSnippet": "Play",
-      "pollQuestion": "Question",
-      "pollQuestionPlaceholder": "Ask a question…",
-      "pollOption": "Option {n}",
-      "pollAdd": "Add an option",
-      "sliderQuestion": "Question",
-      "sliderPlaceholder": "Ask a question…",
-      "countdownName": "Countdown name",
-      "countdownPlaceholder": "Launch day",
-      "countdownDay": "Day",
-      "camera": "Camera",
-      "frameCaption": "Caption",
-      "frameCaptionPlaceholder": "Write a caption",
-      "hashtagPlaceholder": "#hashtag",
-      "questionPrompt": "Question",
-      "questionPlaceholder": "Ask me a question",
-      "addYoursPlaceholder": "Show your view right now",
-      "templatePlaceholder": "Make it yours",
-      "templateHint": "People who add theirs start from this story's layout",
-      "revealPrompt": "Prompt",
-      "revealPlaceholder": "Guess what this is 👀",
-      "revealHint": "Your story stays blurred until someone sends you a message",
-      "full": "This story can't take more of these",
-      "draftSaved": "Draft saved",
-      "discardTitle": "Discard this story?",
-      "discardMessage": "Save it as a draft to finish it later.",
-      "discard": "Discard",
-      "keepEditing": "Keep editing",
-      "ground": "Change the colour",
-      "removeMedia": "Remove the picture",
-      "draw": "Draw",
-      "saveDraft": "Save draft",
-      "yourStory": "Your story",
-      "draftRestored": "Your draft is back",
-      "brush": {
-        "marker": "Marker",
-        "highlighter": "Highlighter",
-        "neon": "Neon",
-        "eraser": "Eraser",
-        "pen": "Pen"
-      },
-      "drawSurface": "Draw on your story",
-      "undo": "Undo",
-      "brushWidth": "Brush size",
-      "allStickers": "All stickers",
-      "faces": "Fonts",
-      "colours": "Colours",
-      "shareTitle": "Share to",
-      "yourStoryDetail": "Everyone who sees your stories",
-      "closeFriendsDetail": "Only the people on your close friends list",
-      "save": "Save",
-      "more": "More",
-      "fewerTools": "Show fewer tools",
-      "moreTools": "Show more tools",
-      "mentionShort": "Mention",
-      "closeFriendsShort": "Close friends",
-      "dropOnlyMedia": "Drop a photo or a video",
-      "effects": "Effects",
-      "saveToPhotos": "Save",
-      "saveFailed": "Your story couldn't be saved",
-      "savedToPhotos": "Saved to your photos",
-      "addCaption": "Add a caption…"
-    },
-    "delete": {
-      "message": "It will be removed for everyone.",
-      "title": "Delete this story?"
-    },
-    "highlight": {
-      "archiveEmpty": "No stories yet",
-      "archiveEmptyDesc": "The stories you share stay here after they come down, ready to keep as highlights.",
-      "cover": "Cover",
-      "coverUpload": "Choose an image",
-      "delete": "Delete highlight",
-      "deleteLastMessage": "It's the highlight's only story, so the highlight goes. The story stays in your archive.",
-      "deleteMessage": "Its stories stay in your archive.",
-      "deleteTitle": "Delete this highlight?",
-      "edit": "Edit highlight",
-      "newTitle": "New highlight",
-      "next": "Next",
-      "remove": "Remove from highlight",
-      "removeMessage": "It stays in your archive.",
-      "removeTitle": "Remove this story from the highlight?",
-      "saveFailed": "The highlight couldn't be saved. Try again.",
-      "selected": "{count} selected",
-      "titleLabel": "Title",
-      "addTitle": "Add to highlight",
-      "added": "Added to {title}",
-      "alreadyIn": "Already in {title}"
-    },
-    "highlightLabel": "{title}, highlight",
-    "highlightNew": "New",
-    "highlightNewLabel": "New highlight",
-    "highlights": "Highlights",
-    "like": "Like",
-    "liked": "Liked",
-    "live": "LIVE",
-    "loading": "Loading stories",
-    "menu": {
-      "delete": "Delete story",
-      "mute": "Mute stories",
-      "addToHighlight": "Add to highlight",
-      "report": "Report story"
-    },
-    "more": "More",
-    "mute": "Turn sound off",
-    "muted": "You won't see their stories in your tray",
-    "next": "Next story",
-    "noViewers": "No one has seen this story yet",
-    "now": "now",
-    "pick": "Stories",
-    "position": "Story {index} of {count}",
-    "previous": "Previous story",
-    "react": "React",
-    "reactionSent": "Reaction sent",
-    "replySent": "Reply sent privately",
-    "seenBy": "Seen by {count}",
-    "send": "Send",
-    "sendMessage": "Send message",
-    "share": "Share",
-    "story": "Story",
-    "tileLabel": "{name}'s story",
-    "tray": "Stories",
-    "unlike": "Unlike",
-    "unmute": "Turn sound on",
-    "unseenLabel": "{name}'s story, not seen",
-    "viewer": "Stories",
-    "yours": "Your story",
-    "addToStory": "Add to your story",
-    "watchFullClip": "Watch full clip",
-    "viewPost": "View post",
-    "sharedUnavailable": "This clip isn't available",
-    "openShared": "Open the clip",
-    "camera": {
-      "explainTitle": "Share a moment in your story",
-      "explainMessage": "Mention uses your camera to take photos for your story. Nothing is recorded until you press the shutter.",
-      "allow": "Allow camera",
-      "gallery": "Choose from gallery",
-      "blockedTitle": "Camera access is off",
-      "blockedMessage": "Allow Mention to use the camera in your phone's settings, or choose a photo from your gallery.",
-      "openSettings": "Open settings",
-      "signInTitle": "Sign in to share stories",
-      "signInMessage": "Your stories go to the people who follow you.",
-      "signIn": "Sign in",
-      "title": "Story camera",
-      "close": "Close camera",
-      "torch": "Torch",
-      "shutter": "Take photo",
-      "flip": "Switch camera",
-      "flashOn": "Flash on",
-      "flashAuto": "Flash auto",
-      "flashOff": "Flash off",
-      "settings": "Camera settings",
-      "create": "Create",
-      "layout": "Layout",
-      "handsFree": "Hands-free",
-      "railLess": "Fewer tools",
-      "railMore": "More tools",
-      "layoutCount": "{count} photos",
-      "modeClip": "CLIP",
-      "modeLive": "LIVE",
-      "modeStory": "STORY",
-      "frontFirst": "Start with the front camera",
-      "frontFirstDetail": "The camera opens facing you",
-      "recordSound": "Record sound",
-      "recordSoundDetail": "Videos you hold the shutter for keep their sound",
-      "haptics": "Vibration",
-      "hapticsDetail": "A light tap when a sticker snaps into place",
-      "backToCamera": "Camera",
-      "addToStory": "Add to story",
-      "recents": "Recents",
-      "boomerang": "Boomerang",
-      "loopFailed": "Your boomerang couldn't be made. Try again."
-    },
-    "sticker": {
-      "reveal": "Reveal",
-      "frames": "Frames",
-      "addYours": "Add yours",
-      "poll": "Poll",
-      "questions": "Questions",
-      "slider": "Emoji slider",
-      "countdown": "Countdown",
-      "askMe": "Ask me a question"
-    },
-    "attribution": "{sticker} by Mention",
-    "addYoursApp": "Add yours from the Mention app",
-    "answer": {
-      "field": "Your answer",
-      "placeholder": "Type something…",
-      "private": "Only they will see your answer, unless they share it."
-    },
-    "responses": {
-      "title": "Responses · {count}",
-      "share": "Share",
-      "hide": "Hide",
-      "none": "No responses yet"
-    },
-    "addYours": {
-      "count": "{count} people added theirs · started by {name}",
-      "none": "Be the first to add yours"
-    },
-    "answerSent": "Answer sent",
-    "reminderSet": "We'll remind you when it ends",
-    "liveSetup": {
-      "titleNeeded": "Add a title to go live",
-      "everyone": "Everyone",
-      "followers": "People you follow",
-      "invited": "Invited",
-      "addTitle": "Add a title…",
-      "whoSpeaks": "Who can speak",
-      "goLive": "Go live",
-      "audioRoom": "Your live is an audio room"
-    },
-    "closeFriends": {
-      "add": "Add",
-      "addLabel": "Add {name} to close friends",
-      "removeLabel": "Remove {name} from close friends",
-      "search": "Search people to add",
-      "description": "Only the people on this list see the stories you share to Close friends. No one is told when you add or remove them.",
-      "listTitle": "Your list ({count})",
-      "empty": "No close friends yet",
-      "emptyDesc": "Search for people above to add them. Your Close friends stories are only for them.",
-      "edit": "Edit close friends"
-    },
-    "archive": "Archive",
-    "archiveSignIn": "Sign in to see your story archive",
-    "room": {
-      "two": "{first} + {second}",
-      "more": "{first} +{count}",
-      "label_one": "{name}, live with {count} person",
-      "label_other": "{name}, live with {count} people"
-    },
-    "notFound": "Story not found",
-    "notFoundDetail": "It may have expired, or it isn't shared with you."
-  },
-  "videoUpload": {
-    "signIn": "Sign in to upload videos",
-    "signInDesc": "You need to be signed in to upload and publish a video.",
-    "pickTitle": "Upload a video",
-    "pickDescription": "Tall videos appear in Clips, wide ones in Watch. Your video stays private until you publish it.",
-    "pickFailed": "Couldn’t open the file picker",
-    "notVideo": "Choose a video file",
-    "preview": "Your video",
-    "preparing": "Preparing… {{percent}}",
-    "sending": "Uploading… {{percent}}",
-    "checking": "Checking the upload…",
-    "done": "Upload complete",
-    "progress": "Upload progress",
-    "cancel": "Cancel upload",
-    "retry": "Try again",
-    "failed": "The upload stopped. Try again to resume it.",
-    "quotaExceeded": "Your Oxy storage is full. Free some space and try again.",
-    "tooLarge": "This video is too large to upload.",
-    "blocked": "This video can’t be uploaded.",
-    "unreadable": "This file can’t be read. Choose another video.",
-    "titlePlaceholder": "Add a title that describes your video",
-    "descriptionPlaceholder": "Tell viewers about your video",
-    "chaptersHint": "Add timestamps on their own lines, starting at 0:00 (“0:00 Intro”), to split the video into chapters.",
-    "toClips": "Vertical video: it will appear in Clips.",
-    "toWatch": "Wide video: it will appear in Watch.",
-    "visibility": "Who can watch",
-    "followers": "Followers",
-    "onlyMe": "Only me",
-    "thumbnail": "The thumbnail is a frame Oxy takes from your video.",
-    "discardTitle": "Discard this video?",
-    "discardMessage": "The upload stops and what you wrote is lost.",
-    "keepEditing": "Keep editing",
-    "published": "Video published. It’s processing and will play in full quality shortly.",
-    "processing": "Processing…",
-    "processingNotice": "Processing… It plays as uploaded for now and in full quality once it’s ready.",
-    "coverFailed": "The cover couldn't be set: the video keeps its automatic one",
-    "cover": "Cover",
-    "coverFrame": "Cover frame",
-    "coverAutomatic": "Automatic until you choose a frame",
-    "coverChosen": "This frame is the cover"
-  },
   "watch": {
-    "watchLater": "Watch later",
-    "playlists": {
-      "public": "Public",
-      "unlisted": "Unlisted",
-      "private": "Private",
-      "noVideos": "No videos",
-      "videoCount_one": "{{count}} video",
-      "videoCount_other": "{{count}} videos"
-    },
-    "bell": {
-      "failed": "Couldn’t change notifications. Try again.",
-      "on": "You’ll be notified of new posts from {{name}}",
-      "off": "Notifications from {{name}} are off",
-      "turnOff": "Turn off notifications for new posts",
-      "turnOn": "Get notified of new posts"
-    },
-    "copyLinkAt": "Copy link at {{time}}",
     "replies": {
       "pinnedBy": "Pinned by {{name}}",
       "heartedBy": "Hearted by {{name}}",
@@ -4843,99 +3634,35 @@
       "pinFailed": "Couldn’t pin the reply. Try again.",
       "heartFailed": "Couldn’t change the heart. Try again."
     },
-    "save": {
-      "title": "Save video to…",
-      "added": "Saved to {{name}}",
-      "removed": "Removed from {{name}}",
-      "failed": "Couldn’t save the video. Try again.",
-      "loadFailed": "Couldn’t load your playlists",
-      "newPlaylist": "New playlist",
-      "create": "Create",
-      "createFailed": "Couldn’t create the playlist. Try again."
+    "title": "Watch",
+    "tabs": {
+      "all": "All",
+      "films": "Films",
+      "documentaries": "Documentaries",
+      "series": "Series",
+      "videos": "Videos",
+      "clips": "Clips"
     },
-    "queue": {
-      "next": "Next: {{title}}"
-    },
-    "playlist": {
-      "title": "Playlist",
-      "playAll": "Play all",
-      "shuffle": "Shuffle",
-      "edit": "Edit playlist",
-      "delete": "Delete playlist",
-      "deleteTitle": "Delete this playlist?",
-      "deleteMessage": "The playlist is deleted for everyone. The videos stay.",
-      "empty": "No videos in this playlist yet",
-      "failed": "Couldn’t change this playlist. Try again.",
-      "moveUp": "Move up",
-      "moveDown": "Move down",
-      "remove": "Remove from {{name}}",
-      "titleField": "Title",
-      "visibility": "Visibility",
-      "unavailable": "This playlist isn’t available",
-      "unavailableDetail": "It may be private, or it was deleted."
+    "sections": {
+      "kids": "Kids"
     },
     "home": {
       "continue": "Continue watching",
       "forYou": "For you"
     },
-    "player": {
-      "volume": "Volume",
-      "exitFullscreen": "Exit full screen",
-      "pictureInPicture": "Picture in picture",
-      "exitPictureInPicture": "Exit picture in picture",
-      "playbackSpeed": "Playback speed",
-      "settings": "Settings",
-      "captions": "Captions",
-      "off": "Off",
-      "chapters": "Chapters",
-      "autoplay": "Autoplay",
-      "upNext": "Up next",
-      "replay": "Replay",
-      "playNow": "Play now",
-      "quality": "Quality",
-      "auto": "Auto",
-      "loop": "Loop",
-      "sleepTimer": "Sleep timer",
-      "endOfVideo": "End of video",
-      "skipIntro": "Skip intro",
-      "audio": "Audio"
+    "seeAll": "See all",
+    "empty": "Nothing to watch here yet",
+    "intro": {
+      "all": "Watch free films, documentaries and series licensed for Mention, and the videos and clips people post, all streamed from Mention’s own servers.",
+      "films": "Free films to watch on Mention: features and shorts licensed for the catalog, streamed from Mention’s own servers.",
+      "documentaries": "Free documentaries to watch on Mention, licensed for the catalog and streamed from Mention’s own servers.",
+      "series": "Series to watch on Mention, episode by episode, licensed for the catalog and streamed from Mention’s own servers.",
+      "videos": "The latest videos people post on Mention: watch them, follow the channels you like and join the conversation.",
+      "clips": "Short vertical clips posted on Mention, one after another: swipe to the next."
     },
-    "transcript": {
-      "title": "Transcript",
-      "language": "Transcript language",
-      "failed": "Couldn’t load the transcript",
-      "noMatches": "No lines match your search",
-      "search": "Search transcript",
-      "seek": "Play from {{time}}"
-    },
-    "embed": {
-      "sensitive": "This video is marked sensitive.",
-      "unavailable": "This video is unavailable.",
-      "watchOnMention": "Watch on Mention",
-      "openOnMention": "Open on Mention"
-    },
-    "captions": {
-      "auto": "{{language}} (auto)"
-    },
-    "library": {
-      "failed": "Couldn’t change your history. Try again.",
-      "pausedNote": "Your watch history is paused. Videos you watch aren’t added and don’t pick up where you left off.",
-      "resume": "Turn on watch history",
-      "pause": "Pause watch history",
-      "clearAll": "Clear all watch history",
-      "historyEmptyTitle": "No watch history yet",
-      "historyEmpty": "Videos you watch will show up here.",
-      "remove": "Remove from watch history",
-      "history": "History",
-      "clearMessage": "Every video you watched is removed, and none picks up where you left off.",
-      "clear": "Clear",
-      "clearTitle": "Clear all watch history?",
-      "pauseMessage": "Videos you watch while it’s paused aren’t added to your history and don’t pick up where you left off.",
-      "pauseConfirm": "Pause",
-      "signedOut": "Keep track of what you watch",
-      "pauseTitle": "Pause watch history?"
-    },
+    "emptySeries": "No series in the catalog yet",
     "films": {
+      "skipIntro": "Skip intro",
       "graphicContent": "{{age}}+ · Graphic content",
       "title": "Films",
       "movies": "Films",
@@ -4975,266 +3702,62 @@
       "termWhole": "It is published whole and unaltered.",
       "termShareAlike": "A derivative must be shared under the same license."
     },
-    "title": "Watch",
-    "tabs": {
-      "all": "All",
-      "films": "Films",
-      "documentaries": "Documentaries",
-      "series": "Series",
-      "videos": "Videos",
-      "clips": "Clips"
+    "watchLater": "Watch later",
+    "playlists": {
+      "public": "Public",
+      "unlisted": "Unlisted",
+      "private": "Private",
+      "noVideos": "No videos",
+      "videoCount_one": "{{count}} video",
+      "videoCount_other": "{{count}} videos"
     },
-    "sections": {
-      "kids": "Kids"
+    "playlist": {
+      "title": "Playlist",
+      "playAll": "Play all",
+      "shuffle": "Shuffle",
+      "empty": "No videos in this playlist yet",
+      "unavailable": "This playlist isn’t available",
+      "unavailableDetail": "It may be private, or it was deleted."
     },
-    "seeAll": "See all",
-    "empty": "Nothing to watch here yet",
-    "share": {
-      "post": "Post to Mention",
-      "image": "Share image"
-    },
-    "intro": {
-      "all": "Watch free films, documentaries and series licensed for Mention, and the videos and clips people post, all streamed from Mention’s own servers.",
-      "films": "Free films to watch on Mention: features and shorts licensed for the catalog, streamed from Mention’s own servers.",
-      "documentaries": "Free documentaries to watch on Mention, licensed for the catalog and streamed from Mention’s own servers.",
-      "series": "Series to watch on Mention, episode by episode, licensed for the catalog and streamed from Mention’s own servers.",
-      "videos": "The latest videos people post on Mention: watch them, follow the channels you like and join the conversation.",
-      "clips": "Short vertical clips posted on Mention, one after another: swipe to the next."
-    },
-    "emptySeries": "No series in the catalog yet"
+    "copyLinkAt": "Copy link at {{time}}"
   },
-  "colorPreset": {
-    "teal": "Teal",
-    "blue": "Blue",
-    "green": "Green",
-    "yellow": "Yellow",
-    "red": "Red",
-    "purple": "Purple",
-    "pink": "Pink",
-    "sky": "Sky",
-    "orange": "Orange",
-    "mint": "Mint",
-    "oxy": "Oxy",
-    "faircoin": "FairCoin",
-    "pumpkin": "Pumpkin",
-    "gray": "Slate",
-    "brown": "Brown",
-    "peach": "Peach",
-    "rose": "Rose",
-    "mono": "Monochrome",
-    "grove": "Grove + Marigold",
-    "ember": "Terracotta + Saffron",
-    "merlot": "Oxblood + Coral",
-    "cobalt": "Cobalt + Signal Yellow",
-    "jade": "Jade + Tangerine",
-    "pine": "Pine + Rose",
-    "olive": "Olive + Lilac",
-    "lagoon": "Teal + Coral",
-    "navy": "Navy + Apricot",
-    "azure": "Sky + Vermilion",
-    "violet": "Violet + Lime",
-    "lavender": "Lavender + Brass",
-    "plum": "Plum + Aqua",
-    "cherry": "Cherry + Powder Blue",
-    "chocolate": "Chocolate + Cyan",
-    "graphite": "Graphite + Acid",
-    "forest-fire": "Forest + Crimson + Marigold",
-    "malachite-rush": "Malachite + Copper + Cobalt",
-    "moss-voltage": "Moss + Petrol + Electric Purple",
-    "viridian-orbit": "Viridian + Purple + Safety Orange",
-    "acid-canopy": "Acid Canopy + Cobalt + Magenta",
-    "pacific-flare": "Pacific + Ochre + Blue Violet",
-    "reef-pulse": "Reef + Burnt Orange + Raspberry",
-    "electric-tide": "Electric Blue + Violet + Acid Lime",
-    "arctic-signal": "Arctic Cyan + Navy + Fuchsia",
-    "ultramarine-gold": "Ultramarine + Rust + Gold",
-    "midnight-citrus": "Midnight Indigo + Teal + Citrus",
-    "persimmon-wave": "Persimmon + Marine + Sun Yellow",
-    "solar-flux": "Solar Orange + Magenta + Deep Cyan",
-    "paprika-current": "Paprika + Olive + Turquoise",
-    "crimson-spark": "Crimson + Teal + Electric Lime",
-    "flamenco-sun": "Flamenco Red + Emerald + Sunbeam",
-    "saffron-depth": "Saffron + Aubergine + Royal Blue",
-    "clay-current": "Clay + Gold + Fuchsia",
-    "bronze-neon": "Bronze + Emerald + Neon Berry",
-    "copper-field": "Copper + Emerald + Royal Blue",
-    "umber-signal": "Umber + Ocean Cyan + Signal Gold",
-    "amethyst-current": "Amethyst + Ochre + Emerald",
-    "ruby-current": "Ruby + Violet + Turquoise",
-    "orchid-flare": "Orchid + Burnt Orange + Cyan",
-    "garnet-acid": "Garnet + Indigo + Acid Lime",
-    "indigo-ember": "Indigo + Ember + Turquoise",
-    "raspberry-gold": "Raspberry + Antique Gold + Cobalt",
-    "ink-orange": "Ink + Purple + Safety Orange",
-    "charcoal-lime": "Charcoal + Cobalt + Electric Lime",
-    "pewter-current": "Pewter + Purple + Turquoise",
-    "gemies": "Gemies"
-  },
-  "homeWidgets": {
-    "trendsList": {
-      "label": "Trending list",
-      "description": "The topics and hashtags moving on Mention right now, ranked."
-    },
-    "trendsChips": {
-      "label": "Trending tags",
-      "description": "Trending topics and hashtags as tappable chips."
-    },
-    "trendsCard": {
-      "label": "Top trend",
-      "description": "The one topic moving hardest on Mention, with its recent volume."
-    },
-    "posts": {
-      "label": "Trending posts",
-      "description": "One trending post at a time, from Mention's Explore feed.",
-      "eyebrow": "TRENDING",
-      "empty": "No posts yet"
-    },
-    "following": {
-      "label": "Following",
-      "description": "One post at a time from the accounts you follow. Needs you to be signed in.",
-      "eyebrow": "FOLLOWING",
-      "empty": "Nothing here yet"
-    },
-    "trends": {
-      "title": "Trending",
-      "seeAll": "See all trends",
-      "eyebrow": "TRENDING",
-      "itemHashtag": "Trending · {count} posts",
-      "itemTopic": "Trending topic",
-      "itemGeneric": "Trending",
-      "empty": "No trends yet"
-    },
-    "feed": {
-      "signedOut": "Sign in to see the accounts you follow",
-      "noText": "A post with no text",
-      "cardDescription": "{text}. Posted by {author}."
-    },
-    "openApp": "Open Mention"
-  },
-  "clips": {
-    "camera": {
-      "discardPartTitle": "Discard the last clip?",
-      "discardPartMessage": "The last part you recorded is deleted.",
-      "joinFailed": "Your clip couldn't be made. Try again.",
-      "length": "Length",
-      "speed": "Speed",
-      "timer": "Timer",
-      "undo": "Discard the last clip",
-      "next": "Next",
-      "gallery": "Add a video from your gallery",
-      "audio": "Audio"
-    },
-    "review": {
-      "part": "Clip",
-      "title": "Edit clips",
-      "making": "Making your clip…",
-      "start": "Starts at",
-      "end": "Ends at",
-      "earlier": "Move earlier",
-      "later": "Move later",
-      "delete": "Delete"
+  "trust": {
+    "explainer": {
+      "title": "Trust badge",
+      "thisAccount": "This account’s trust score is {{score}}%.",
+      "meaning": "The badge shows how much Oxy Ethos an account has earned. You earn Ethos when trusted people endorse you, when you verify you’re a real person or when you help moderate.",
+      "scale": "Your trust score ranges from 1% to 100%. As you earn more Ethos, the percentage rises and the badge turns a deeper blue.",
+      "notForSale": "You can only earn this badge. You can’t buy it, and staff can’t award it.",
+      "noBadge": "An account without a badge hasn’t earned Ethos yet. It can still be in good standing.",
+      "yourScore": "These actions earn you Ethos. You can check your score on the badge beside your name or in the Trust section of About on your profile.",
+      "earnTitle": "What earns Ethos",
+      "done": "Got it"
     }
-  },
-  "shortcuts": {
-    "nextPost": "Next post",
-    "previousPost": "Previous post",
-    "goHome": "Go home",
-    "goActivity": "Go to Activity",
-    "goExplore": "Go to explore",
-    "goSaved": "Go to saved",
-    "goProfile": "Go to profile",
-    "showHelp": "Show keyboard shortcuts",
-    "closeModal": "Close modal",
-    "title": "Keyboard Shortcuts",
-    "label": "Keyboard shortcuts"
-  },
-  "termsNotice": {
-    "message": "We’re updating our Terms and Privacy Policy. Changes take effect on {{date}}.",
-    "terms": "Terms",
-    "privacy": "Privacy Policy",
-    "dismiss": "Dismiss"
-  },
-  "chat": {
-    "title": "Chat",
-    "signIn": "Sign in to use Chat",
-    "signInDesc": "Your chats with people on Mention and Allo, end-to-end encrypted."
-  },
-  "faircoin": {
-    "marketCap": "Market cap {{amount}}",
-    "marketCapLabel": "Market cap",
-    "supply": "Circulating supply",
-    "liquidity": "Liquidity",
-    "volume24h": "24h volume",
-    "source": "Data from the FairCoin Explorer",
-    "getFair": "Get FAIR",
-    "chartLabel": "FairCoin price chart",
-    "range": {
-      "day": "1D",
-      "week": "1W",
-      "month": "1M",
-      "year": "1Y",
-      "all": "ALL"
-    }
-  },
-  "chartCards": {
-    "changePeriod": "Change period"
-  },
-  "tv": {
-    "signIn": {
-      "title": "Sign in to Mention"
-    },
-    "signOut": {
-      "title": "Sign out of Mention on this TV?"
-    },
-    "author": "Channel",
-    "channelLatest": "Latest",
-    "channelPopular": "Popular",
-    "channelVideos": "Videos",
-    "feedEmpty": "Nothing here yet",
-    "following": "Following",
-    "saved": "Saved",
-    "fromFollowing": "From people you follow",
-    "storyChannel": "{name}'s channel",
-    "folders": "Folders",
-    "private": "Private",
-    "savedVideos": "Videos and clips",
-    "settings": {
-      "account": "Account",
-      "playback": "Playback",
-      "signOutBody": "Your account stays as it is; you can sign in again any time.",
-      "screensaver": "Screensaver",
-      "screensaverBody": "After a few minutes with nobody at the remote, Mention shows photos from the people you follow and from across Mention."
-    },
-    "exploreMore": "Explore more",
-    "openChannel": "Open channel",
-    "share": {
-      "scan": "Scan with your phone to open this video"
-    },
-    "watchClips": "Watch clips",
-    "goToChannel": "Go to channel",
-    "followers_one": "{{count}} follower",
-    "followers_other": "{{count}} followers"
-  },
-  "tvKeyboard": {
-    "clear": "Clear",
-    "letters": "Letters",
-    "digits": "Numbers and symbols",
-    "accents": "Accented letters",
-    "space": "Space"
   },
   "getTheApp": {
     "scan": "Scan to get the app",
     "title": "Get the app"
   },
-  "time": {
-    "ago": {
-      "now": "now",
-      "seconds": "{{count}}s",
-      "minutes": "{{count}}m",
-      "hours": "{{count}}h",
-      "days": "{{count}}d",
-      "months_one": "{{count}}mo",
-      "months_other": "{{count}}mo"
+  "ethos": {
+    "notice": {
+      "title": {
+        "posting": "You can't post right now",
+        "links": "Links are locked for now",
+        "dmStrangers": "New conversations are locked for now",
+        "createCommunity": "Creating communities is locked for now"
+      },
+      "reason": {
+        "posting": "Your Ethos by Oxy is below zero, so posting is closed for now.",
+        "links": "Adding links to a post needs at least {minimum} in Ethos by Oxy, and yours is lower. Posts without links still work.",
+        "linksNoMinimum": "Adding links to a post needs a minimum score in Ethos by Oxy, and yours is lower. Posts without links still work.",
+        "dmStrangers": "Starting a conversation with someone you don't know needs at least {minimum} in Ethos by Oxy, and yours is lower, so they weren't notified of your message. People who follow you, or whom you follow, aren't affected.",
+        "dmStrangersNoMinimum": "Starting a conversation with someone you don't know needs a minimum score in Ethos by Oxy, and yours is lower, so they weren't notified of your message. People who follow you, or whom you follow, aren't affected.",
+        "createCommunity": "Creating a community needs at least {minimum} in Ethos by Oxy, and yours is lower.",
+        "createCommunityNoMinimum": "Creating a community needs a minimum score in Ethos by Oxy, and yours is lower."
+      },
+      "pending": "The minimum goes up to {minimum} on {date}.",
+      "appealHint": "If you think this is a mistake, you can appeal.",
+      "appeal": "Appeal"
     }
   }
 }

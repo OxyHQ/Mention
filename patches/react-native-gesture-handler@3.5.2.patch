@@ -1,0 +1,58 @@
+diff --git a/lib/module/handlers/gestures/GestureDetector/refreshesAnimatableRef.js b/lib/module/handlers/gestures/GestureDetector/refreshesAnimatableRef.js
+index 3831445..0e9fabc 100644
+--- a/lib/module/handlers/gestures/GestureDetector/refreshesAnimatableRef.js
++++ b/lib/module/handlers/gestures/GestureDetector/refreshesAnimatableRef.js
+@@ -15,7 +15,7 @@ try {
+   // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+   const AnimatedComponent =
+   // eslint-disable-next-line @typescript-eslint/no-var-requires, @typescript-eslint/no-unsafe-member-access
+-  require('react-native-reanimated/src/createAnimatedComponent/AnimatedComponent').default;
++  require('react-native-reanimated/lib/module/createAnimatedComponent/AnimatedComponent').default;
+   refreshesAnimatableRef =
+   // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+   typeof AnimatedComponent?.prototype?._refreshComponentRef === 'function';
+diff --git a/lib/module/handlers/gestures/reanimatedWrapper.js b/lib/module/handlers/gestures/reanimatedWrapper.js
+index 96c5e37..f070723 100644
+--- a/lib/module/handlers/gestures/reanimatedWrapper.js
++++ b/lib/module/handlers/gestures/reanimatedWrapper.js
+@@ -1,8 +1,14 @@
+ "use strict";
+ 
+ import { tagMessage } from '../../utils';
++
+ import { installUIRuntimeBindings } from './installUIRuntimeBindings';
+-let Reanimated;
++// Mention patch: the Reanimated members Gesture Handler reads, imported by
++// name. The upstream `require('react-native-reanimated')` (Reanimated as an
++// optional peer) hands the bundler the whole module, so Metro's tree shaking
++// keeps every Reanimated export in the web startup chunk. Worklets keeps its
++// upstream optional require. See patches/README.md.
++import Animated, { isSharedValue, NativeEventsManager, setGestureState, useComposedEventHandler, useEvent, useHandler, useSharedValue } from 'react-native-reanimated';
+ let Worklets;
+ try {
+   // eslint-disable-next-line @typescript-eslint/no-var-requires
+@@ -11,14 +17,16 @@ try {
+   // When 'react-native-worklets' is not available we want to quietly continue
+   Worklets = undefined;
+ }
+-try {
+-  // eslint-disable-next-line @typescript-eslint/no-var-requires
+-  Reanimated = require('react-native-reanimated');
+-} catch (e) {
+-  // When 'react-native-reanimated' is not available we want to quietly continue
+-  // @ts-ignore TS demands the variable to be initialized
+-  Reanimated = undefined;
+-}
++const Reanimated = {
++  default: Animated,
++  isSharedValue,
++  NativeEventsManager,
++  setGestureState,
++  useComposedEventHandler,
++  useEvent,
++  useHandler,
++  useSharedValue
++};
+ if (Worklets !== undefined) {
+   installUIRuntimeBindings(Worklets.getUIRuntimeHolder);
+ }

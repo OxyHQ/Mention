@@ -1,7 +1,7 @@
 /**
  * What a post carries of a Mention job (`PostJobContent`, `PostJobInput`) and the vocabularies it names, apart from the job board's
- * own types (`job.ts`, which re-exports these). Generated into its own `.bloom` (`PostJob.bloom`), so a post's types never load the
- * job board's (its application forms, its country list) with every feed.
+ * own types (`job.ts`, which re-exports these). Feed consumers can load post metadata independently
+ * of the job board's forms and country list.
  */
 
 export const MENTION_JOB_WORKPLACE_TYPES = ['onsite', 'hybrid', 'remote'] as const;

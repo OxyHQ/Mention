@@ -1,0 +1,159 @@
+import type { ReactElement } from 'react';
+import { TouchableOpacity } from 'react-native';
+import TestRenderer, { act } from 'react-test-renderer';
+import VideosGrid from '../VideosGrid';
+import MediaGrid from '../MediaGrid';
+
+const mockPush = jest.fn();
+const mockFeed = jest.fn();
+const mockUser = { id: 'me' };
+const mockPlay = jest.fn();
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
+}));
+jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ user: mockUser }) }));
+jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
+jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: {} }) }));
+jest.mock('@/lib/navigation/router', () => ({
+  Link: 'Link',
+  useRouter: () => ({ push: mockPush }),
+}));
+jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
+jest.mock('@/components/common/VideoPosterCell', () => 'VideoPosterCell');
+jest.mock('../LiveVideoPosterCell', () => 'VideoPosterCell');
+jest.mock('@/components/loading/ContentSkeleton', () => ({ MediaGridSkeleton: 'Skeleton' }));
+jest.mock('@/components/videos/videoMetadata', () => ({
+  videoPublicationDate: () => ({ relative: 'now' }),
+  videoViewCount: () => '3 views',
+}));
+jest.mock('@/utils/mediaUrls', () => ({ videoPosterUrl: (id: string) => id }));
+jest.mock('@/hooks/useImageTransition', () => ({ useImageTransition: () => 0 }));
+jest.mock('@/stores/postsStore', () => ({ useViewCountSelector: () => undefined }));
+jest.mock('expo-image', () => ({ Image: 'Image' }));
+jest.mock('../useProfileMediaFeed', () => ({
+  useProfileMediaFeed: (params: object) => mockFeed(params),
+}));
+jest.mock('../ProfileGridList', () => ({
+  ProfileGridList: ({
+    data,
+    renderCell,
+    leadingComponent,
+    emptyComponent,
+  }: {
+    data: unknown[];
+    renderCell: (item: unknown, width: number) => ReactElement;
+    leadingComponent: ReactElement;
+    emptyComponent: ReactElement;
+  }) => {
+    const React = require('react');
+    return React.createElement(
+      'Grid',
+      {},
+      leadingComponent,
+      data.length
+        ? data.map((entry, index) =>
+            React.createElement(React.Fragment, { key: index }, renderCell(entry, 170)),
+          )
+        : emptyComponent,
+    );
+  },
+}));
+const wide = {
+  id: 'wide',
+  type: 'video',
+  width: 900,
+  height: 600,
+  posterUrl: 'wide.jpg',
+  durationSec: 60,
+};
+const tall = { ...wide, id: 'clip', height: 1500 };
+const image = { id: 'photo', type: 'image', url: 'cover.jpg' };
+const post = {
+  id: 'original',
+  metadata: { createdAt: '2026-02-20' },
+  engagement: { views: 3 },
+  content: {
+    media: [
+      image,
+      tall,
+      wide,
+      { ...wide, id: 'gif', gifLike: true },
+      { ...wide, id: 'square', height: 900 },
+    ],
+  },
+  viewerState: { resumeMediaIndex: 2, resumePosition: 4 },
+};
+let renderer: TestRenderer.ReactTestRenderer;
+const links = () =>
+  renderer.root.findAll(({ type }) => String(type) === 'Link').map(({ props }) => props.href);
+const buttons = () => renderer.root.findAll(({ type }) => String(type) === 'Button');
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockFeed.mockReturnValue({
+    items: [post],
+    primaryFeed: {},
+    restorationKey: 'author',
+    loadMore: mockPlay,
+  });
+});
+afterEach(() => {
+  act(() => renderer?.unmount());
+});
+
+it('splits video links without renumbering after the photo, clips or GIFs and keeps upload on the owner’s tab', () => {
+  act(() => {
+    renderer = TestRenderer.create(<VideosGrid tab="watch" userId="other" />);
+  });
+  expect(mockFeed).toHaveBeenCalledWith(
+    expect.objectContaining({ userId: 'other', filter: 'videos' }),
+  );
+  expect(links()).toEqual([
+    { pathname: '/watch/[id]/[mediaIndex]', params: { id: 'original', mediaIndex: '2' } },
+    { pathname: '/watch/[id]/[mediaIndex]', params: { id: 'original', mediaIndex: '4' } },
+  ]);
+  expect(buttons()).toHaveLength(0);
+  act(() => renderer.update(<VideosGrid tab="clips" userId="me" isOwnProfile />));
+  expect(links()).toEqual([
+    { pathname: '/clips', params: { postId: 'original', mediaIndex: '1' } },
+  ]);
+  expect(buttons()).toHaveLength(1);
+  act(() => buttons()[0].props.onPress());
+  expect(mockPush).toHaveBeenCalledWith('/video-upload');
+});
+
+it('uses the original post and its attachment index when tapping videos of a repost in Media', () => {
+  mockFeed.mockReturnValue({
+    items: [{ id: 'outer', quotedPost: post, content: {} }],
+    primaryFeed: {},
+    restorationKey: 'media',
+  });
+  act(() => {
+    renderer = TestRenderer.create(<MediaGrid userId="profile" />);
+  });
+  const cells = renderer.root.findAllByType(TouchableOpacity);
+  act(() => {
+    for (const cell of cells) cell.props.onPress();
+  });
+  expect(mockPush.mock.calls.map(([href]) => href)).toEqual([
+    '/p/outer',
+    { pathname: '/clips', params: { postId: 'original', mediaIndex: '1' } },
+    { pathname: '/watch/[id]/[mediaIndex]', params: { id: 'original', mediaIndex: '2' } },
+    '/p/outer',
+    { pathname: '/watch/[id]/[mediaIndex]', params: { id: 'original', mediaIndex: '4' } },
+  ]);
+});
+
+it('still offers the next page when every result in the current one was a clip', () => {
+  mockFeed.mockReturnValue({
+    items: [{ ...post, content: { media: [tall] } }],
+    primaryFeed: { hasMore: true, nextCursor: 'more' },
+    loadMore: mockPlay,
+  });
+  act(() => {
+    renderer = TestRenderer.create(<VideosGrid tab="watch" userId="other" />);
+  });
+  expect(links()).toHaveLength(0);
+  act(() => buttons()[0].props.onPress());
+  expect(mockPlay).toHaveBeenCalledTimes(1);
+});

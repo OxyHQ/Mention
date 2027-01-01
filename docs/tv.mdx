@@ -1,23 +1,15 @@
 ---
 title: Mention Watch for TV
-description: How Mention's Android TV app is built, and its checklist against Instagram for TV, the reference it must match.
+description: Historical Android TV interaction reference for future Expo TV work.
 order: 6
 ---
 
 # Mention Watch for TV
 
-Mention's Android TV app is the same Bloom app as the phone's, compiled with
-`bloom build android --tv`. A screen gets its TV layout from a `.tv.bloom`
-alternative beside it, and only the routes in `bloom.json` → `app.tv.routes`
-ship on TV. Everything a TV app does on its own belongs to Bloom, so every
-Bloom app gets it:
-
-- Bloom: the rail (`TVShell`), focus, the D-pad, overscan, the player's chrome,
-  the on-screen keyboard and the screensaver.
-- Mention: what's on the screen.
-
-Mention keeps its own words and look: the brand, **Replies** (never
-Comments), Bloom's tokens and one Surface, and no shadows.
+This is the interaction checklist for the previous TV client. The current Expo
+client builds for phone, tablet and web. The previous TV build and signing
+instructions belong to that release line. They do not publish from this workspace.
+Keep the deployed TV app in mind when changing links or the media contract.
 
 ## The reference: Instagram for TV
 
@@ -93,7 +85,7 @@ or ✗ gap. Update it in the same commit as the change.
 
 | Instagram for TV | Mention | Status |
 | --- | --- | --- |
-| Bar on top; a 7-column on-screen keyboard (Delete, Clear, 123?, Space, Search) | Bloom's `Search` field on top (the TV's own keyboard and voice type into it too); BloomUI's `TVKeyboard` under it: seven characters a row and an action column (delete, Clear, `123?`, `àé` for accented letters), then Space and Search (`components/Watch/TVSearch.tv.bloom`) | ✓ |
+| Bar on top; a 7-column on-screen keyboard (Delete, Clear, 123?, Space, Search) | Bloom's `Search` field on top (the TV's own keyboard and voice type into it too); BloomUI's `TVKeyboard` under it: seven characters a row and an action column (delete, Clear, `123?`, `àé` for accented letters), then Space and Search | ✓ |
 | Recent searches as chips beside it, live suggestions while typing | Pills at the keyboard's right: the recent searches (the phone's history) with nothing typed; typing, what is typed, a matching recent search and the accounts that match (picture and handle, opening `/@<handle>/watch`) | ✓ |
 | Down to a results grid; the bar stays, the keyboard scrolls away | `TVVideoGrid`'s six portrait tiles with their views, skeletons while read; the page scrolls as one (the bar scrolls away with it) | ½ |
 | Back: grid → first key → rail | — | ✗ |

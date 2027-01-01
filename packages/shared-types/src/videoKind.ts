@@ -6,8 +6,7 @@
  *
  * - **Where a tap opens it** ({@link isClipsVideo}): a tall video opens in Clips
  *   (`/clips/<id>`), anything else, square included, opens in Watch
- *   (`/watch/<id>`). The app's Bloom twin (`lib/Core/VideoKind.bloom`) reads the
- *   same {@link CLIPS_MIN_HEIGHT_TO_WIDTH}, generated into `MentionTypes`.
+ *   (`/watch/<id>`). Both the web and mobile clients use this classification.
  * - **Whether it is a real video or a GIF in a video's clothes**
  *   ({@link isGifLikeMedia}): a GIF-like video is never recommended (Videos feed,
  *   Clips, Watch's suggestions) and plays inline in a post like a GIF: muted,

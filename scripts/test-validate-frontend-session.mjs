@@ -1,174 +1,115 @@
 #!/usr/bin/env bun
-
-/**
- * Mutation-tests `validate-frontend-session.mjs`: each `offence` adds exactly one
- * violation to a clean scratch tree and requires the validator to fail naming
- * that rule; each `allowed` case adds the nearest legitimate look-alike and
- * requires it to stay quiet.
- */
-
+/** Exercise the same source scanner CI uses, without touching the checkout. */
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const validator = resolve(repositoryRoot, 'scripts/validate-frontend-session.mjs');
-const F = 'packages/frontend';
+const validator = fileURLToPath(new URL('./validate-frontend-session.mjs', import.meta.url));
+const root = await mkdtemp(join(tmpdir(), 'mention-session-'));
+const directory = join(root, 'packages/frontend');
 
-function cleanTree() {
-  const files = {};
-  for (let index = 0; index < 210; index += 1) {
-    files[`${F}/components/Filler/File${index}.bloom`] = `let value${index} = ${index}\n`;
-  }
-  for (let index = 0; index < 8; index += 1) {
-    files[`${F}/app/screen${index}.bloom`] =
-      'struct S: View {\n  var body: some View { SessionGate(title: "T", label: "L") { Text("x") } }\n}\n';
-  }
-  files[`${F}/components/Home/SessionGate.bloom`] =
-    'public struct SessionGate: View {\n  var body: some View { SignedOutPage(title: t) }\n}\n' +
-    'public struct SessionGateContent: View {\n  var body: some View { SignInEmptyState(label: l) }\n}\n';
-  files[`${F}/components/Home/SignedOutPage.bloom`] =
-    'public struct SignedOutPage: View {\n  var body: some View { SignInEmptyState(label: l) }\n}\n';
-  files[`${F}/state/Session/Session.bloom`] =
-    'let account = OxyAccount(clientId: id)\nvar x: Bool { account.isSignedIn || account.phase == OxyAccountPhase.resolving }\n' +
-    'func c() -> HTTPClient { account.client(mentionPublicClient(language: "")) }\n';
-  files[`${F}/lib/Core/MentionAPI.bloom`] =
-    'func mentionPublicClient(language: String) -> HTTPClient { HTTPClient(baseURL: URL.parse(mentionAPIBase) ?? fatal("x")) }\n';
-  files[`${F}/components/Profile/ProfileSource.bloom`] =
-    'let k = EnvironmentKey(default: mentionPublicClient(language: ""))\n';
-  return files;
+async function put(path, code) {
+  const file = join(directory, path);
+  await mkdir(dirname(file), { recursive: true });
+  await writeFile(file, code);
 }
 
-async function runAgainst(extra, remove = []) {
-  const root = await mkdtemp(join(tmpdir(), 'frontend-session-'));
-  try {
-    const files = { ...cleanTree(), ...extra };
-    for (const path of remove) delete files[path];
-    for (const [path, contents] of Object.entries(files)) {
-      const full = join(root, path);
-      await mkdir(dirname(full), { recursive: true });
-      await writeFile(full, contents);
-    }
-    const result = spawnSync(process.execPath, [validator], {
-      env: { ...process.env, FRONTEND_SESSION_ROOT: root },
-      encoding: 'utf8',
-    });
-    return { status: result.status, output: `${result.stdout}${result.stderr}` };
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
+function run() {
+  const result = spawnSync(process.execPath, [validator], {
+    env: { ...process.env, FRONTEND_SESSION_ROOT: root },
+    encoding: 'utf8',
+  });
+  if (result.error) throw result.error;
+  return result;
 }
 
-const offences = [
+const screen = `import { useAuth as session, OxyAuthPrompt as Login } from '@oxy.so/services/ui/client';
+function Screen(){
+  const {isPrivateApiPending: pending, canUsePrivateApi: ready} = session();
+  const empty = () => {
+    if (pending) return <Skeleton/>;
+    if (!ready) return <Login/>;
+    return <Empty/>;
+  };
+  return <List renderEmpty={empty}/>;
+}`;
+const caller = `import { SignInRequired } from '@/components/common/SignInRequired';
+export const Screen = () => <SignInRequired><Content/></SignInRequired>`;
+const service =
+  "import { OxyServices as Oxy } from '@oxy.so/core'; export const oxyServices = new Oxy({});";
+const provider =
+  "import { OxyProvider as Root } from '@oxy.so/services/ui/client'; const tree = <Root oxyServices={oxyServices}/>";
+const api =
+  "import {create as client} from 'axios'; const publicClient = client({}); const api = oxyServices.createLinkedClient({});";
+const invalid = [
+  ['second-account', service],
+  ['second-account', provider],
+  ['second-account', "import * as Core from '@oxy.so/core'; new Core.OxyServices()"],
+  ['raw-session-state', 'const user = account.getSession()'],
+  ['raw-session-state', 'const ok = sdk?.isAuthenticated()'],
+  ['anonymous-client', "import fetcher from 'axios'; fetcher.create({})"],
+  ['anonymous-client', "import { create as http } from 'axios'; http({})"],
+  ['anonymous-client', "fetch('https://api.mention.org/feed')"],
+  ['anonymous-client', `fetch(\`\${API_URL}/private\`)`],
+  ['prompt-outside-gate', screen.replace('if (pending)', 'if (false)')],
+  ['prompt-outside-gate', screen.replace('!ready', '!isAuthenticated')],
+  ['prompt-outside-gate', screen.replace('if (!ready)', '// if (!ready)\n')],
   [
     'prompt-outside-gate',
-    {
-      [`${F}/app/lists.bloom`]:
-        'struct Lists: View {\n  var body: some View { SignedOutPage(title: "Lists") }\n}\n',
-    },
+    screen.replace(
+      'if (pending) return <Skeleton/>;',
+      'const f = () => { if (pending) return <Skeleton/>; };',
+    ),
   ],
-  [
-    'prompt-outside-gate',
-    {
-      [`${F}/components/Home/ActivityScreen.bloom`]:
-        'var body: some View { SignInEmptyState(label: "x") }\n',
-    },
-  ],
-  ['second-account', { [`${F}/components/X/X.bloom`]: 'let other = OxyAccount(clientId: "y")\n' }],
-  [
-    'raw-session-state',
-    { [`${F}/components/X/X.bloom`]: 'if MentionSession.shared.account.phase == .resolving {}\n' },
-  ],
-  [
-    'raw-session-state',
-    { [`${F}/components/X/X.bloom`]: 'let s = MentionSession.shared.account.isSignedIn\n' },
-  ],
-  [
-    'anonymous-client',
-    {
-      [`${F}/components/Search/S.bloom`]:
-        'let c = mentionPublicClient(language: locale.identifier)\n',
-    },
-  ],
-  [
-    'anonymous-client',
-    { [`${F}/components/Shell/W.bloom`]: 'let c = oxyPublicClient(language: "")\n' },
-  ],
-  [
-    'anonymous-client',
-    { [`${F}/components/Live/L.bloom`]: 'let c = syraPublicClient(language: "")\n' },
-  ],
-  [
-    'anonymous-client',
-    {
-      [`${F}/components/X/X.bloom`]:
-        'let c = HTTPClient(baseURL: URL.parse(oxyAPIBase) ?? fatal("x"))\n',
-    },
-  ],
-  ['gate-unused', {}, Array.from({ length: 8 }, (_, index) => `${F}/app/screen${index}.bloom`)],
-  ['gate-unused', {}, [`${F}/components/Home/SessionGate.bloom`]],
-  [
-    'vacuity',
-    {},
-    Array.from({ length: 210 }, (_, index) => `${F}/components/Filler/File${index}.bloom`),
-  ],
+  ['prompt-outside-gate', screen.replace('@oxy.so/services/ui/client', './fake')],
 ];
 
-const allowed = [
-  [
-    'a comment naming the prompt',
-    { [`${F}/app/x.bloom`]: '// never draw SignedOutPage( here; use SessionGate\nlet a = 1\n' },
-  ],
-  [
-    'a URL in a string beside code',
-    { [`${F}/app/x.bloom`]: 'let u = "https://mention.org" // SignInEmptyState(\n' },
-  ],
-  [
-    'the session read',
-    {
-      [`${F}/app/x.bloom`]:
-        'if MentionSession.shared.signedIn && !MentionSession.shared.resolving {}\n',
-    },
-  ],
-  [
-    'a test with a public client',
-    { [`${F}/components/S/S.test.bloom`]: 'let c = mentionPublicClient(language: "")\n' },
-  ],
-  [
-    'a third-party client',
-    {
-      [`${F}/components/Post/P.bloom`]:
-        'let c = HTTPClient(baseURL: URL.parse(homiioAPI) ?? fatal("x"))\n',
-    },
-  ],
-];
+try {
+  await put('lib/oxyServices.ts', service);
+  await put('components/providers/AppProviders.tsx', provider);
+  await put('components/common/SignInRequired.tsx', screen);
+  await put('utils/api.ts', api);
+  await put(
+    'valid.ts',
+    `// account.getSession()
+    const s = 'new OxyServices()';
+    const draft = getSession => getSession();
+    fetch('https://api.mention.org.example.com/');`,
+  );
+  await put('__tests__/fake.tsx', service);
+  await put('__mocks__/fake.tsx', provider);
+  const small = run();
+  assert.equal(small.status, 1);
+  assert.match(small.stderr, /\[vacuity\]/);
+  assert.match(small.stderr, /\[gate-unused\]/);
 
-let failures = 0;
-const clean = await runAgainst({});
-if (clean.status !== 0) {
-  failures += 1;
-  console.error(`clean tree failed:\n${clean.output}`);
-}
-for (const [rule, extra, remove] of offences) {
-  const result = await runAgainst(extra, remove);
-  if (result.status === 0 || !result.output.includes(`[${rule}]`)) {
-    failures += 1;
-    console.error(`offence for [${rule}] not caught:\n${result.output}`);
+  await Promise.all(
+    Array.from({ length: 200 }, (_, i) => put(`screen-${i}.tsx`, i < 8 ? caller : 'export {};')),
+  );
+  const ok = run();
+  assert.equal(ok.status, 0, ok.stderr);
+
+  await Promise.all(invalid.map(([, code], i) => put(`error-${i}.tsx`, code)));
+  await put(
+    'components/providers/AppProviders.tsx',
+    provider.replace('={oxyServices}', '={other}'),
+  );
+  await put('components/common/SignInRequired.tsx', 'export const SignInRequired = () => null;');
+  await put('utils/api.ts', 'const api = {};');
+  const bad = run();
+  assert.equal(bad.status, 1, bad.stderr);
+  for (const [i, [rule]] of invalid.entries()) {
+    assert.ok(bad.stderr.includes(`[${rule}] error-${i}.tsx:`), bad.stderr);
   }
+  assert.match(bad.stderr, /second-account\] components\/providers\/AppProviders/);
+  assert.match(bad.stderr, /anonymous-client\] Mention API/);
+  assert.match(bad.stderr, /\[gate-unused\]/);
+  console.log(
+    `test-validate-frontend-session: ${invalid.length} invalid uses caught, owner checks and coverage floors passed`,
+  );
+} finally {
+  await rm(root, { recursive: true, force: true });
 }
-for (const [name, extra] of allowed) {
-  const result = await runAgainst(extra);
-  if (result.status !== 0) {
-    failures += 1;
-    console.error(`allowed case "${name}" flagged:\n${result.output}`);
-  }
-}
-if (failures > 0) {
-  console.error(`test-validate-frontend-session: ${failures} failure(s)`);
-  process.exit(1);
-}
-console.log(
-  `test-validate-frontend-session: ${offences.length} offences caught, ${allowed.length} look-alikes allowed`,
-);

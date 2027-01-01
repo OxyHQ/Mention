@@ -5,7 +5,7 @@
  * functions here: the text scanner stores the symbol's sign (`⊜FAIR`) as its cashtag, search opens
  * any alias as the cashtag's search and matches every alias in one query, and trending counts every
  * alias as the one term `$fair`. Nothing outside this file names a symbol; adding one is adding an
- * entry. The app's `Cashtags.bloom` reads the same entries, generated into `Sources/MentionTypes`.
+ * entry.
  */
 
 import {

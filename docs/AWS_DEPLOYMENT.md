@@ -42,12 +42,15 @@ CI's `merge_group` trigger is inert until the merge-queue ruleset is enabled on
 | `api.mention.org`, `api.mention.earth` (alias) | AWS ECS service `mention`, port `3000`     | `oxy/mention`     | `.github/workflows/deploy-aws.yml`     |
 | `mcp.mention.earth`                            | AWS ECS service `mention-mcp`, port `3100` | `oxy/mention-mcp` | `.github/workflows/deploy-mcp-aws.yml` |
 
-`mention.org` (the Bloom web app in production, Worker `mention-web-production`) is released by
-`.github/workflows/deploy-web.yml` on a change of Mention's own, and by
-`.github/workflows/deploy-web-dependencies.yml` when the locked compiler version or a pin of oxy, Gemies, Allo or Clarity
-(`packages/frontend/pins/<Repo>.pin`) moves (checked against the tag `deployed/web-deps`, which each release writes). Those
-repositories are built at their pinned commits, never at a branch head: a fix in one of them reaches mention.org when the pull
-request moving its pin merges, after Mention's CI passed on it. Both the web and Android install the exact published Bloom release from `packages/frontend/toolchain/bun.lock`.
+`mention.org` runs the `mention-web-production` Cloudflare Worker.
+[Deploy Web](../.github/workflows/deploy-web.yml) verifies the successful CI run for the
+exact main commit and checks main again before publishing. It exports Expo web and ships
+the Worker with those assets. The build keeps the previous version's immutable chunks for
+open tabs. To roll back, select the preceding Worker version. The workflow also accepts a
+manual dispatch with the expected main SHA and its successful push CI run ID.
+
+Both clients take Bloom and Oxy packages from the Bun workspace lockfile. Integrate their
+published versions through a normal dependency PR. Keep local checkout resolution off.
 
 `api.mention.org` is the primary API host: the web app and the native apps call it, and
 `api.mention.earth` is an alias of the same `mention` service until it is retired. mention.org is
@@ -56,67 +59,28 @@ roles only: Mention's ActivityPub identity until it moves to mention.org, and Bl
 (`<user>.mention.earth`), the one use it keeps for good. Every other request to it is a 301 to
 mention.org. The plan and its order are in [mention-org-vacate-earth](./mention-org-vacate-earth.md).
 
-The native apps ship outside AWS:
-
-| Surface                         | How it ships                                                                                                                                                                                                                | Workflow                                              |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play production track for every user at once, automatically at most once a day with everything merged since the last release, or at once by hand, with a computed version | `.github/workflows/android-release.yml` (calls oxy's) |
-
-Its version is `bloom.json`'s `app.version` and `app.build`.
-
 ### Android releases (runbook)
 
-- **A release** goes to Play's production track, every user at once, with no staged rollout (owner decision, 2026-12-13), at
-  the last `android-native-v*` tag's patch plus one (or `bloom.json`'s version when someone set it higher). The GitHub release
-  `android-native-v<version>` records it; a failed run opens or updates the issue "Android release is failing".
-- **At most once a day** (owner decision, 2026-12-14). A push to `main` that touches the Android app (its Bloom sources,
-  `bloom.json`, the `toolchain` manifest and lockfile, the wire types it reads, `google-services.json`) releases only when the last release went out
-  24 hours ago or more and something the app is built from changed since then (the app, including its compiler, or oxy, Allo, Gemies or Clarity
-  on the paths it reads). Everything merged in the meantime goes out together with the first such push after the 24 hours; a
-  daily cron is the backstop for a quiet day. A backend-only or web-only change (`.web.bloom`, `public/`, docs) starts nothing.
-  A run that does not release ends green and says why, and from when the next one can go out (the run's summary, step "Whether,
-  at which version, with which notes").
-- **An urgent release**: GitHub → Mention → Actions → Android release → Run workflow, branch `main`, leave `native-track` on
-  `production`, `halt` unchecked and `promote-version-code` empty, optionally write the "What's new" in `notes-en` and `notes-es`, then Run workflow. It
-  releases at once, whatever the time and even with nothing new, and starts the 24 hours again. If it shows as cancelled
-  (another run was queued after it while a release was building), run it again.
-- **An emergency**: Actions → Android release → Run workflow with `halt` checked. It builds nothing and halts the newest
-  production release: Play stops offering it to anyone who has not installed it; what is installed stays. If Play refuses the
-  halt, the run says so: halt it in Play Console (Release → Production → Halt rollout). The fix is a new version (merge it;
-  the next run releases it).
-- **A build already on Play** (a beta upload, such as 2.3.3, versionCode 2003003): Run workflow with `promote-version-code`
-  set to the phone's versionCode. It builds nothing and releases it on production for everyone, with its "What's new", and the
-  TV's (that code plus 1,000,000,000) while the TV releases.
-- **Build only**: Run workflow with `native-track` `none` builds and archives on seldon, with no upload. Nothing publishes to a
-  testing track (internal, closed or open testing), by hand or on its own.
-- **The TV bundle** follows each phone release on the production track's TV form factor (`tv:production`), every user at
-  once, while `ANDROID_TV_RELEASE` is `true`. If Play refuses it because the Android TV terms are not accepted, the TV job fails
-  and says so (Play Console → Setup → Advanced settings → Form factors → Android TV: accept the terms); the phone's release
-  still goes out, and nothing falls back to a testing track.
+The [Android release](../.github/workflows/android-release.yml) job runs only on a manual
+dispatch from main and delegates to the Oxy Expo release workflow. It can publish to Google
+Play. Verify the new runtime, account restore and App Links on a physical device and obtain
+release approval before dispatch. The preview client has a separate app ID. A push, a
+scheduled task and a web deployment cannot start this job.
 
 GitHub Actions assumes the OIDC role `oxy-github-deploy` to push images and
 deploy. Runtime secrets live only in SSM `/oxy/mention/*` and
 `/oxy/mention-mcp/*`; no workflow writes them (see [Runtime secrets](#runtime-secrets)).
 
-The backend serves API, ActivityPub, OG shells and the apex proxy. ActivityPub
-paths (`/.well-known/*`, `/ap/*`, nodeinfo and inboxes) are routed directly to
-the backend and must never be redirected. The remaining apex web plane is
-proxied to `shell.mention.earth`, a Cloudflare Worker.
+The public Worker keeps the production domain and edge identity. Its
+[configuration](../deploy/web/wrangler.production.toml) binds the Expo assets and runs
+the Worker before static fallbacks. The API serves federation, app association documents
+and device-aware download redirects. Preserve the edge's verified identity headers and
+never expose server secrets in Expo public variables.
 
-`/.well-known/*` never reaches that proxy: the shell's SPA fallback answers any
-path with `200 text/html`. The backend serves every well-known document itself,
-including the Android App Links statement list and the iOS
-`apple-app-site-association` (`packages/backend/src/routes/appAssociation.routes.ts`),
-and answers any other well-known path with a JSON 404.
-
-`/app` is the one "get the app" link, the QR the web shows a signed-out reader
-in the window's corner (BloomUI's `GetTheAppQR`, `components/Shell/GetTheApp.bloom`).
-The same router file answers it with a `302`: an Android phone to the Play listing
-of `org.mention.app`, anything else (an iPhone, a computer) to the web's home. The
-answer depends on the device, so it is `no-store` with `Vary: User-Agent`, and the
-edge Worker relays it as the origin's answer for the page. A phone that already has
-the app opens `/app` through its App Links, and the app's own `/app` route sends it
-home.
+`/app` is the single download link for Bloom's `GetTheAppQR`. The signed-out desktop
+shell reserves a corner for it when there is room. The API chooses the destination by
+user agent. Keep `Vary: User-Agent` and the no-store policy. Test the QR destination and
+a cold deep link after a rollout. See [app association routes](../packages/backend/src/routes/appAssociation.routes.ts).
 
 The AASA document needs the signing team's ten-character identifier from Apple
 Developer Membership, and the Android statement list the comma-separated,
@@ -129,23 +93,9 @@ Malformed values and the public React Native template debug certificate are
 rejected at startup. Both documents are cached for one hour. Configuring these
 values still requires verification on a signed device build.
 
-That origin is not public. It serves nothing without the `X-Mention-Shell-Key`
-header and answers 403 otherwise, so the only ways to the app's bytes are the
-apex proxy and the OG shell renderer — both of them this backend. It is a Worker
-rather than a Cloudflare Pages project for exactly that reason: a Pages project
-always serves `<project>.pages.dev` with no way to switch it off, and
-`mention-frontend.pages.dev` was a second, unauthenticated copy of the app that
-was in no CORS allowlist, so a browser that found it booted the shell and had
-every API call blocked. Pages serves assets and runs no code; a Worker can refuse.
-
-The key, `MENTION_SHELL_ACCESS_KEY`, has two copies that must hold the same
-value: SSM `/oxy/mention/MENTION_SHELL_ACCESS_KEY`, which the backend task reads,
-and the GitHub secret of that name, which `main:.github/workflows/deploy-frontends.yml` uploads to the
-Worker in the same operation as the code. Rotating it means writing both, then
-rolling the backend and running the frontend deploy (see
-[Runtime secrets](#runtime-secrets)). The backend refuses to boot without it in
-production rather than start into an apex that answers every page with the empty
-fallback shell.
+The retired shell proxy used a second access key. Keep existing backend settings intact
+while older deployments might still need them. The current web build uses the Worker's
+edge credentials, which remain on Cloudflare.
 
 ## Post pages on Cloudflare's edge
 

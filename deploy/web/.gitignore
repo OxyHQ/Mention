@@ -1,2 +1,3 @@
-# wrangler dev state
+# Local Wrangler state and secrets
 .wrangler/
+.dev.vars*

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 2,
+  "budgets": {
+    "totalBytes": 80740352,
+    "javascriptBytes": 75497472,
+    "initialJavascriptBytes": 7025459,
+    "initialJavascriptGzipBytes": 2044723,
+    "fontBytes": 4194304,
+    "largestFileBytes": 7864320
+  },
+  "targets": {
+    "initialJavascriptGzipBytes": 1677722
+  },
+  "deferredSources": {
+    "The experience history and editor load only when the profile Experience tab opens": "/packages/frontend/components/Profile/(ProfileExperience|ExperienceEditor)\\.tsx$",
+    "The composer loads when /compose or /write opens (LazyComposeScreen)": "/packages/frontend/components/Compose/ComposeScreen\\.tsx$",
+    "Event editing loads on first open": "/packages/frontend/components/Compose/EventEditor\\.tsx$",
+    "Store management loads on entering its settings": "/packages/frontend/components/Commerce/StorefrontSettings\\.tsx$",
+    "The interest picker loads on reaching that step": "/packages/frontend/components/interests/TopicPicker\\.tsx$",
+    "The report form loads when a report opens": "/packages/frontend/components/report/ReportModal\\.tsx$",
+    "The composer's post builders load with the composer: the native camera page that shares them is a module fork, off web": "/packages/frontend/utils/postBuilder\\.ts$",
+    "The feed builder loads only when creating or editing a feed": "/packages/frontend/components/feeds/FeedBuilder\\.tsx$",
+    "The profile media picker loads only when editing pinned media": "/packages/frontend/components/Profile/MediaPickerSheet\\.tsx$",
+    "The video replies panel loads when a video is open (LazyVideoReplies)": "/packages/frontend/components/videos/VideoReplies\\.tsx$",
+    "Account, weekly and post insights share an on-demand chunk": "/packages/frontend/components/(?:insights/(?:InsightsView|WeeklyRecapContent)|Post/PostInsightsSheet)\\.tsx$",
+    "Dashboard charts stay out of the initial page": "/node_modules/@oxy\\.so/bloom/lib/module/chart-cards/(?:RadarChartCard|ContributionsCard)\\.js$",
+    "Feed recommendation cards load on reaching a slot": "/packages/frontend/components/Feed/interstitials/FeedInterstitial\\.tsx$",
+    "The zoom viewer loads when an image is opened": "/node_modules/@oxy\\.so/bloom/lib/module/zoomable-media-gallery/ZoomableMediaGalleryBase\\.js$",
+    "The podcast card loads on first display": "/packages/frontend/components/Podcast/PodcastCard\\.tsx$",
+    "The profile hover chart loads only for profiles with activity": "/node_modules/@oxy\\.so/bloom/lib/module/activity-heatmap/ActivityHeatmap\\.js$",
+    "The story viewer loads on the first selected story": "/packages/frontend/components/Stories/(StoryMedia|StoryDialog)\\.tsx$",
+    "Profile grids load on their media or video tabs": "/packages/frontend/components/Profile/(?:MediaGrid|VideosGrid|ProfileGridContent)\\.tsx$",
+    "Profile tab logic loads on a profile route": "/packages/frontend/components/Profile/ProfileTabs\\.tsx$",
+    "Profile summary and tabs share one on-demand chunk": "/packages/frontend/components/Profile/ProfileContent\\.tsx$",
+    "List and starter pack sheets wait for an action": "/packages/frontend/components/(?:Lists/AddToListSheet|AddToStarterPackSheet)\\.tsx$",
+    "Watch surfaces load on navigation": "/packages/frontend/components/watch/(?:WatchCatalog|WatchFilm)\\.tsx$",
+    "Watch actions load with the detail route": "/packages/frontend/components/videos/WatchVideoDetails\\.tsx$",
+    "The Watch player loads alongside the video detail read": "/packages/frontend/components/videos/WatchPlaybackVideo\\.tsx$",
+    "Bloom video controls stay separate from the feed play button": "/node_modules/@oxy\\.so/bloom/lib/module/(?:video|media)-controls/VideoControls\\.js$",
+    "The shared Clips reel loads on navigation": "/packages/frontend/app/\\(app\\)/\\(tabs\\)/clips\\.tsx$",
+    "The settings dialog and its pages load on the first open request": "/packages/frontend/components/settings/(MentionSettingsModal|settingsPages)\\.tsx$",
+    "LiveKit and the Syra rooms engine load with the first live-room request (LiveFeatureProviders)": "/node_modules/(livekit-client/|@syra\\.fm/sdk/lib/module/live/)",
+    "Bloom's settings dialog loads with Mention's (screens outside it use settings-modal/rows)": "/node_modules/@oxy\\.so/bloom/lib/module/settings-modal/SettingsModalBase\\.js$",
+    "zod loads with the notification validators (lib/notificationValidation), its one way in; @syra.fm/sdk 0.18+ checks responses without it": "^/node_modules/zod/",
+    "The Gemies chat sheet loads on the first question": "/node_modules/@gemies/sdk/src/components/GemieChatSheet\\.tsx$",
+    "Screens two routes share load through one lazy boundary each (components/sharedRouteScreens), never with the page": "/packages/frontend/components/(AccountInfoScreen|WhoToFollowTab|Commerce/ProfileShop|Jobs/JobFormFields|Profile/ConnectionsScreen|OperatedAccounts/OperatedAccount(s|Settings)Screen)\\.tsx$"
+  }
+}

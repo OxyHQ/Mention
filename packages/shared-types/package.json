@@ -204,6 +204,11 @@
       "import": "./dist/watch.js",
       "require": "./dist/watch.js"
     },
+    "./videoKind": {
+      "types": "./dist/videoKind.d.ts",
+      "import": "./dist/videoKind.js",
+      "require": "./dist/videoKind.js"
+    },
     "./film": {
       "types": "./dist/film.d.ts",
       "import": "./dist/film.js",
@@ -214,11 +219,9 @@
     "build": "tsc",
     "dev": "tsc --watch",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters && node scripts/generateBloomTypes.mjs --check",
+    "lint": "tsc --noEmit --noUnusedLocals --noUnusedParameters",
     "generate:hashtag-ranges": "node scripts/generateHashtagRanges.mjs",
-    "test": "bun test",
-    "generate:bloom-types": "node scripts/generateBloomTypes.mjs",
-    "check:bloom-types": "node scripts/generateBloomTypes.mjs --check"
+    "test": "bun test"
   },
   "keywords": [
     "typescript",

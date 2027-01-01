@@ -76,7 +76,7 @@ Cloudflare's API and with `curl`.
   `WEB_BASE_URL` (`EXPO_PUBLIC_WEB_BASE_URL`). These links still work after Phase 2 because the
   301 sends them to mention.org. Phase 2 moves them to `WEB_BASE_URL`.
 - **The fediverse handle shown in settings** is `@user@${WEB_BASE_URL host}`
-  (`components/settings/pages/fediverse/index.bloom`). It must read the federation domain before
+  (`components/settings/pages/fediverse/index.tsx`). It must read the federation domain before
   `WEB_BASE_URL` changes, or people would be shown `@user@mention.org`, which WebFinger refused
   until Phase 1.
 - **Own-link recognition.** `main:packages/frontend/utils/ownProfileLinks.ts` (frontend) and `OWN_DOMAINS`

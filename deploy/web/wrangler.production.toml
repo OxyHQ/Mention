@@ -1,30 +1,20 @@
-# The Bloom web app on https://mention.org, released by `deploy-web.yml` from `main`: the Bloom Worker (Bloom ADR 0013)
-# `bloom build web` writes, with the build's static files. (The beta Worker `mention-web` on beta.mention.org was
-# retired once mention.org ran this app.)
-#
-# A zone route, not a custom domain: `mention.org` keeps its proxied DNS record (the CNAME to the edge), and this
-# route puts the Worker in front of it. Taking the route off (`wrangler delete` of this Worker, or deleting the route
-# in the dashboard) hands mention.org back to that record at once: the backend's `apexFrontendProxy` and the Expo
-# shell Worker `mention-frontend` stay deployed for exactly that rollback (the pull request that released this says
-# how). `www.mention.org` is not this Worker's: it keeps its redirect to the apex.
-#
-# `.github/scripts/check-web-worker-targets.mjs` fails CI if the name or the route changes.
+# Keep the production zone route, proxied DNS and edge identity across web
+# releases. A rollback selects the previous version of this same Worker.
 name = "mention-web-production"
-main = "../../packages/frontend/.bloom/dist/web-worker/index.js"
+main = "dist/worker.mjs"
 compatibility_date = "2026-09-09"
 
 workers_dev = false
 preview_urls = false
 
-# Who is asking (Bloom ADR 0013, "Edge identity"): the zone's verified-bot header, passed to the backend beside the
-# reader's address, both only with the secret `BLOOM_EDGE_KEY`, which `deploy-web.yml` puts on this Worker from SSM
-# `/oxy/mention/BLOOM_EDGE_KEY` (the backend's copy of the same value).
+# The existing Worker secret BLOOM_EDGE_KEY authenticates reader identity to
+# the API. It stays in Cloudflare and is never part of the Expo environment.
 [vars]
 BLOOM_EDGE_BOT_HEADER = "x-verified-bot"
 
 [assets]
 binding = "ASSETS"
-directory = "../../packages/frontend/.bloom/dist/web"
+directory = "../../packages/frontend/dist"
 run_worker_first = true
 not_found_handling = "none"
 

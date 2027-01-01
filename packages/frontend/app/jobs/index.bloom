@@ -1,6 +1,0 @@
-import Jobs
-
-/// Global job discovery (`app/(app)/jobs/index.tsx`), at `/jobs`: anyone may search it.
-struct Jobs: View {
-  var body: some View { JobDiscoveryScreen() }
-}

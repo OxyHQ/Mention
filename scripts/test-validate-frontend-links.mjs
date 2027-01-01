@@ -1,132 +1,139 @@
 #!/usr/bin/env bun
 
-/**
- * Mutation-tests `validate-frontend-links.mjs`: each `offence` adds one link to
- * an address no file route serves and requires the validator to fail naming it;
- * each `allowed` case adds the nearest legitimate look-alike.
- */
-
+/** Exercise the actual CLI against throwaway Expo apps. The profile route is
+ * deliberately present: an unknown top-level route must not pass as a person. */
+import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const validator = resolve(repositoryRoot, 'scripts/validate-frontend-links.mjs');
-const F = 'packages/frontend';
-const screen = 'struct S: View {\n  var body: some View { Text("") }\n}\n';
-
-function cleanTree() {
-  const files = {
-    [`${F}/app/_layout.web.bloom`]: screen,
-    [`${F}/app/index.bloom`]: screen,
-    [`${F}/app/lists/index.bloom`]: screen,
-    [`${F}/app/lists/[id].bloom`]: screen,
-    [`${F}/app/lists/[id]/edit.bloom`]: screen,
-    [`${F}/app/settings/[[page]].bloom`]: screen,
-    [`${F}/app/@[username]/(tabs)/_tabs.bloom`]: screen,
-    [`${F}/app/@[username]/(tabs)/index.bloom`]: screen,
-    [`${F}/app/@[username]/(connections)/followers.bloom`]: screen,
-  };
-  for (let index = 0; index < 40; index += 1) files[`${F}/app/place${index}.bloom`] = screen;
-  const links = [];
-  for (let index = 0; index < 30; index += 1)
-    links.push(`  Button("").onPress { push(href: "/place${index}") }`);
-  links.push('  Button("").onPress { push(href: "/lists/\\(percentEncoded(id))/edit") }');
-  links.push('  Button("").onPress { push(href: "/@\\(handle)/\\(page)") }');
-  links.push('  Button("").onPress { replace(href: "/settings") }');
-  links.push('  Button("").onPress { push(href: "/lists") }');
-  files[`${F}/components/Links/Links.bloom`] = `struct L: View {\n${links.join('\n')}\n}\n`;
-  return files;
-}
-
-async function runAgainst(extra, remove = []) {
-  const root = await mkdtemp(join(tmpdir(), 'frontend-links-'));
-  try {
-    const files = { ...cleanTree(), ...extra };
-    for (const path of remove) delete files[path];
-    for (const [path, contents] of Object.entries(files)) {
-      const full = join(root, path);
-      await mkdir(dirname(full), { recursive: true });
-      await writeFile(full, contents);
-    }
-    const result = spawnSync(process.execPath, [validator], {
-      env: { ...process.env, FRONTEND_LINKS_ROOT: root },
-      encoding: 'utf8',
-    });
-    return { status: result.status, output: `${result.stdout}${result.stderr}` };
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-}
-
+const validator = fileURLToPath(new URL('./validate-frontend-links.mjs', import.meta.url));
+const screen = 'export default function Page() { return null; }';
+const screens = [
+  '_layout.tsx',
+  '+not-found.tsx',
+  '(app)/index.tsx',
+  '(app)/(tabs)/activity.tsx',
+  '(app)/lists/index.tsx',
+  '(app)/lists/[id].tsx',
+  '(app)/lists/[id]/edit.tsx',
+  '(app)/settings/[[page]].tsx',
+  '(app)/[username]/index.tsx',
+  '(app)/[username]/(connections)/followers.tsx',
+  '(app)/clips/[...target].tsx',
+  '(app)/watch/[id]/[mediaIndex].tsx',
+  '(app)/watch/films.web.tsx',
+  '(app)/chat/ch/[handle].tsx',
+  '(app)/chat/index.tsx',
+  '(app)/mail/[id].native.tsx',
+  '(app)/ignored.spec.tsx',
+  '(app)/__tests__/fixture.tsx',
+  '(app)/stale.bloom',
+  ...Array.from({ length: 40 }, (_, i) => `(app)/place${i}.tsx`),
+];
+const links = Array.from({ length: 30 }, (_, i) => `router.push('/place${i}');`);
+const legitimate = [
+  "router.push('/lists?tab=mine#top');",
+  `router.navigate(\`/lists/\${encodeURIComponent(id)}/edit\`);`,
+  "const modal = () => requestSettings('/settings/privacy/blocked');",
+  "const Edit = () => requestSettings('/edit-profile');",
+  "router.replace('/settings');",
+  "router.push('/settings/notifications');",
+  "router.push('/(app)/(tabs)/activity');",
+  "router.push('/%40alice/followers');",
+  "router.push('/[username]/followers');",
+  "router.push('/clips/post/0?t=23');",
+  "router.push('/mail/id');",
+  `const about = <Link href={\`/@\${handle}/\${page}\`} />;`,
+  'const channel = <Redirect href={{ pathname: "/chat/ch/[handle]", params: { handle } }} />;',
+  "const item = { href: user ? '/chat' : '/watch/films' };",
+  "const url = '/lists/' + encodeURIComponent(id) + '/edit'; router.push(url);",
+  "const watch = () => ({pathname: '/watch/[id]/[mediaIndex]' as const});",
+  'const next = <Link href="https://example.test/news" />;',
+  'const asset = <a href="//cdn.example.test/icon.png" />;',
+  `const path = (id: string) => \`/posts/\${id}/event\`; client.get('/memberships');`,
+  "const data = { path: '/api/suggest' }; queue.push('/job');",
+  "title.replace('/missing', '/another');",
+  "// router.push('/memberships')",
+  '/* <Redirect href="/bad" /> */',
+  'const message = "router.push(\'/invalid\')";',
+];
 const offences = [
-  ['/memberships', { [`${F}/components/X/X.bloom`]: 'let a = { push(href: "/memberships") }\n' }],
-  [
-    '/lists/\\(id)/members',
-    { [`${F}/components/X/X.bloom`]: 'let a = { push(href: "/lists/\\(id)/members") }\n' },
-  ],
-  [
-    '/feeds/\\(id)',
-    {
-      [`${F}/components/X/X.bloom`]:
-        'func feedAddress(_ id: String) -> String {\n  return "/feeds/\\(id)"\n}\n',
-    },
-  ],
-  ['/corrections', { [`${F}/components/X/X.bloom`]: 'let a = { onPlace("/corrections") }\n' }],
-  ['/lists', {}, [`${F}/app/lists/index.bloom`]],
+  ['/memberships', "router.push('/memberships');"],
+  ['/lists/:dynamic/members', `router.replace(\`/lists/\${id}/members\`);`],
+  ['/feeds/:dynamic', `function feedAddress(id: string) { return \`/feeds/\${id}\`; }`],
+  ['/corrections', "onPlace('/corrections');"],
+  ['/bad-link', 'const link = <Link href="/bad-link" />;'],
+  ['/bad-redirect', 'const redir = <Redirect href={active ? "/lists" : "/bad-redirect"} />;'],
+  ['/lost/[id]', "const href = { pathname: '/lost/[id]' as const, params: { id } };"],
+  ['/lists/[slug]', "router.push({ pathname: '/lists/[slug]', params: { slug } });"],
+  ['/missing-var', "const address = '/missing-var' as const; router.push(address);"],
+  ['/alias', "const nav = useRouter(); nav.dismissTo('/alias');"],
+  ['/destructured', "const { push: go } = useRouter(); go('/destructured');"],
+  ['/missing-prop', "const row = { href: '/missing-prop' };"],
+  ['/settings/privacy/missing', "requestSettings('/settings/privacy/missing');"],
+  ['/settings/privacy/blocked', "router.push('/settings/privacy/blocked');"],
+  ['/wrong/:dynamic', "const make = (): Href => '/wrong/' + id;"],
+  ['/ignored', "router.navigate('/ignored');"],
+  ['/fixture', "router.prefetch('/fixture');"],
+  ['/stale', "router.push('/stale');"],
+  ['/(wrong)/activity', "router.push('/(wrong)/activity');"],
+  ['/_layout', "router.push('/_layout');"],
+  ['/+not-found', "router.push('/+not-found');"],
 ];
 
-const allowed = [
-  [
-    'an API request path',
-    {
-      [`${F}/components/X/X.bloom`]:
-        'let r = Request(method: .get, path: "/lists/resolve")\nlet q = client.get("/memberships")\n',
-    },
-  ],
-  [
-    'a comment',
-    { [`${F}/components/X/X.bloom`]: '// push(href: "/memberships") once it exists\nlet a = 1\n' },
-  ],
-  [
-    'a query string',
-    { [`${F}/components/X/X.bloom`]: 'let a = { push(href: "/lists?tab=mine") }\n' },
-  ],
-  [
-    'an optional segment left out',
-    { [`${F}/components/X/X.bloom`]: 'let a = { push(href: "/settings") }\n' },
-  ],
-];
+const root = await mkdtemp(join(tmpdir(), 'frontend-links-'));
+async function write(file, content) {
+  const target = join(root, 'packages/frontend', file);
+  await mkdir(dirname(target), { recursive: true });
+  await writeFile(target, content);
+}
+function run() {
+  const result = spawnSync(process.execPath, [validator], {
+    env: { ...process.env, FRONTEND_LINKS_ROOT: root },
+    encoding: 'utf8',
+  });
+  if (result.error) throw result.error;
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
 
-let failures = 0;
-const clean = await runAgainst({});
-if (clean.status !== 0) {
-  failures += 1;
-  console.error(`clean tree failed:\n${clean.output}`);
-}
-for (const [name, extra, remove] of offences) {
-  const result = await runAgainst(extra, remove);
-  if (
-    result.status === 0 ||
-    (!result.output.includes(`"${name}`) && !result.output.includes(name))
-  ) {
-    failures += 1;
-    console.error(`offence ${name} not caught:\n${result.output}`);
+try {
+  await Promise.all(screens.map((file) => write(`app/${file}`, screen)));
+  await write(
+    'components/settings/settingsRoutes.ts',
+    "export const SETTINGS_PAGE_IDS = ['account', 'edit-profile', 'privacy/blocked'] as const;",
+  );
+  await write('components/__tests__/bad.test.tsx', "router.push('/test-only');");
+  await write('components/Links.tsx', [...links, ...legitimate].join('\n'));
+  const clean = run();
+  assert.equal(clean.status, 0, clean.output);
+
+  await write('components/Broken.tsx', offences.map(([, source]) => source).join('\n'));
+  const broken = run();
+  assert.equal(broken.status, 1, broken.output);
+  for (const [index, [address]] of offences.entries()) {
+    assert.ok(
+      broken.output.includes(`components/Broken.tsx:${index + 1}: "${address}"`),
+      broken.output,
+    );
   }
+  await rm(join(root, 'packages/frontend/components/Broken.tsx'));
+  await rm(join(root, 'packages/frontend/app/(app)/lists/index.tsx'));
+  const missing = run();
+  assert.equal(missing.status, 1, missing.output);
+  assert.match(missing.output, /"\/lists\?tab=mine#top"/);
+
+  await rm(join(root, 'packages/frontend/app'), { recursive: true });
+  await write('components/Links.tsx', '// no navigation');
+  const empty = run();
+  assert.equal(empty.status, 1, empty.output);
+  assert.match(empty.output, /only 0 file routes/);
+  assert.match(empty.output, /only 0 links read/);
+  console.log(
+    `test-validate-frontend-links: ${offences.length} bad links and a deleted screen caught, ${legitimate.length} valid cases passed`,
+  );
+} finally {
+  await rm(root, { recursive: true, force: true });
 }
-for (const [name, extra] of allowed) {
-  const result = await runAgainst(extra);
-  if (result.status !== 0) {
-    failures += 1;
-    console.error(`allowed case "${name}" flagged:\n${result.output}`);
-  }
-}
-if (failures > 0) {
-  console.error(`test-validate-frontend-links: ${failures} failure(s)`);
-  process.exit(1);
-}
-console.log(
-  `test-validate-frontend-links: ${offences.length} offences caught, ${allowed.length} look-alikes allowed`,
-);

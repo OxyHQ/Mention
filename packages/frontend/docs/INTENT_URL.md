@@ -7,7 +7,7 @@ and Android.
 ## Canonical URL
 
 ```
-https://mention.org/compose?text=...&url=...&hashtags=foo,bar
+https://mention.earth/compose?text=...&url=...&hashtags=foo,bar
 ```
 
 ## "Share with Mention" button
@@ -16,7 +16,7 @@ Drop this anywhere on your site to give users a one-click composer link:
 
 ```html
 <a
-  href="https://mention.org/compose?text=Check%20this%20out&url=https%3A%2F%2Fexample.com&via=mention"
+  href="https://mention.earth/compose?text=Check%20this%20out&url=https%3A%2F%2Fexample.com&via=mention"
   target="_blank"
   rel="noopener noreferrer"
 >
@@ -28,30 +28,30 @@ Always URL-encode parameter values (`encodeURIComponent` in JS).
 
 ## OS share sheet
 
-The app is a share target (`bloom.json`'s `shareTarget`, Bloom's `App(shareTarget:)`), and every share lands on `/compose`:
-
-- **Android (native app)**: Mention appears in the system share sheet for text, links, images and videos. Text and its subject
-  arrive as `text` and `title`; shared files arrive as `files` (their `content:` addresses, one per line) with `fileTypes`. Up to
-  four images or videos are uploaded to the author's Oxy files and attached (a media-only share opens the composer with the
+- **Android / Chrome (PWA installed)**: Mention appears in the system share
+  sheet automatically via Web Share Target. Title, text, and URL forward to
+  the composer.
+- **iOS / Android (native app installed)**: Mention appears in the OS share
+  sheet through `expo-share-intent` (needs `expo prebuild` after install).
+  Entry point: `lib/shareIntent.native.ts` on native, `lib/shareIntent.ts`
+  on web. Shared text and URLs route to the same intent endpoint.
+- **Image / video share**: shared media files are uploaded and attached to the
+  composer automatically (a media-only share opens the composer with the
   attachment ready).
-- **Web (installed app)**: the web manifest's `share_target` forwards `title`, `text` and `url` to `/compose` (no files).
 
 ## Supported parameters
 
 All parameters are optional. Unknown keys are silently dropped (logged in dev
 builds). Invalid values are dropped without breaking the rest of the intent.
 
-Parsed by `components/Composer/ComposeIntent.bloom` (the route `app/compose/index.bloom` reads the query; the original was
-`main:packages/frontend/utils/composeIntent.ts`). `/write` reads none: every composer opened with an intent is `/compose`.
+Parsed by `packages/frontend/utils/composeIntent.ts`.
 
 | Param              | Type                   | Notes                                                                                                                      |
 | ------------------ | ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `text`             | string                 | Trimmed, HTML stripped, clamped to 500 chars after assembly.                                                               |
 | `url`              | string                 | http/https only. Appended to text with a leading space.                                                                    |
 | `mediaUrl`         | string                 | Single http/https image or video URL. Fetched server-side (SSRF-guarded), uploaded to your library, and attached as media. |
-| `thread[N].text`   | string                 | Not read by the Bloom app (a route reads its params by name). The original took follow-up posts here, `N` = 0–4.           |
-| `homiioCaseId`     | string                 | A Homiio case: its page's link is the `url`, which the composer turns into the case's card.                                |
-| `title`            | string                 | The share target's subject: the text when `text` is absent.                                                                |
+| `thread[N].text`   | string                 | Follow-up post text for a thread. `N` = 0–4. HTML stripped; empty entries dropped.                                         |
 | `hashtags`         | string                 | Comma-separated. Lowercased, deduped. Max 10.                                                                              |
 | `via`              | string                 | Handle to credit. Leading `@` stripped. Renders as ` via @handle`.                                                         |
 | `mentions`         | string                 | Comma-separated handles. Deduped. Max 10.                                                                                  |
@@ -81,7 +81,7 @@ Parsed by `components/Composer/ComposeIntent.bloom` (the route `app/compose/inde
 ### Tweet-style share
 
 ```
-https://mention.org/compose?text=Check%20out%20this%20podcast&url=https%3A%2F%2Fpodcast.example.com%2Fep42&hashtags=podcasts,tech&via=podcasts
+https://mention.earth/compose?text=Check%20out%20this%20podcast&url=https%3A%2F%2Fpodcast.example.com%2Fep42&hashtags=podcasts,tech&via=podcasts
 ```
 
 Composes:
@@ -93,7 +93,7 @@ Check out this podcast https://podcast.example.com/ep42 #podcasts #tech via @pod
 ### Pre-filled poll
 
 ```
-https://mention.org/compose?text=What%27s%20your%20favorite%20editor%3F&pollOptions=Vim%7CEmacs%7CVSCode%7CHelix&pollDurationDays=3
+https://mention.earth/compose?text=What%27s%20your%20favorite%20editor%3F&pollOptions=Vim%7CEmacs%7CVSCode%7CHelix&pollDurationDays=3
 ```
 
 Opens the poll creator with four options and a 3-day duration.
@@ -101,18 +101,18 @@ Opens the poll creator with four options and a 3-day duration.
 ### Quote prefill
 
 ```
-https://mention.org/compose?quotePostId=abc123&text=My%20take
+https://mention.earth/compose?quotePostId=abc123&text=My%20take
 ```
 
 Composer renders a quote card for `abc123` (or appends the share URL if the
-post is missing/private). Implementation: `main:packages/frontend/hooks/useQuoteManager.ts` +
-`components/Compose/QuoteCard.bloom`. Wire format is `quoted_post_id`,
+post is missing/private). Implementation: `hooks/useQuoteManager.ts` +
+`components/Compose/QuoteCard.tsx`. Wire format is `quoted_post_id`,
 top-level snake_case (not nested under `content`).
 
 ### Event prefill
 
 ```
-https://mention.org/compose?eventName=Meetup&eventDate=2026-06-15T18%3A00%3A00Z&eventLocation=Barcelona
+https://mention.earth/compose?eventName=Meetup&eventDate=2026-06-15T18%3A00%3A00Z&eventLocation=Barcelona
 ```
 
 ## Behavior notes
@@ -136,7 +136,7 @@ https://mention.org/compose?eventName=Meetup&eventDate=2026-06-15T18%3A00%3A00Z&
 ### Media share
 
 ```
-https://mention.org/compose?text=Look%20at%20this&mediaUrl=https%3A%2F%2Fcdn.example.com%2Fphoto.jpg
+https://mention.earth/compose?text=Look%20at%20this&mediaUrl=https%3A%2F%2Fcdn.example.com%2Fphoto.jpg
 ```
 
 Fetches the image server-side (SSRF-guarded, image/video only, size-capped),
@@ -145,12 +145,12 @@ uploads it to your library, and attaches it to the post.
 ### Thread prefill
 
 ```
-https://mention.org/compose?text=First%20post&thread[0].text=Second&thread[1].text=Third
+https://mention.earth/compose?text=First%20post&thread[0].text=Second&thread[1].text=Third
 ```
 
-Opened the original composer with the main post plus two queued follow-up posts. The Bloom app reads the main post only.
+Opens the composer with the main post plus two queued follow-up posts.
 
 ## Out of scope (future)
 
 - POST-based Web Share Target (multi-file uploads)
-- Server-side intent shortlinks (e.g. `mention.org/intent/{shortcode}`)
+- Server-side intent shortlinks (e.g. `mention.earth/intent/{shortcode}`)
