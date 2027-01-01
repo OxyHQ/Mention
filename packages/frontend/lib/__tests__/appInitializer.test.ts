@@ -11,8 +11,11 @@ const mockWarn = jest.fn();
 jest.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 jest.mock('expo-splash-screen', () => ({ hideAsync: () => mockHideSplash() }));
 const mockGetAllKeys = jest.fn();
+const mockGetItem = jest.fn();
 const mockMultiRemove = jest.fn();
+jest.mock('@oxy.so/bloom/theme', () => ({ webLocalStorage: undefined }));
 jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: (key: string) => mockGetItem(key),
   getAllKeys: () => mockGetAllKeys(),
   multiRemove: (keys: string[]) => mockMultiRemove(keys),
 }));
@@ -47,6 +50,7 @@ beforeEach(() => {
   mockSetChannel.mockResolvedValue(undefined);
   mockGetPermissions.mockResolvedValue({ status: 'granted' });
   mockLoadMutedState.mockResolvedValue(undefined);
+  mockGetItem.mockResolvedValue(null);
   mockHideSplash.mockResolvedValue(undefined);
 });
 
@@ -108,9 +112,24 @@ it.each(['channel', 'mute'] as const)(
   },
 );
 
-it('does not start native notification setup on web', async () => {
+it('restores the native Home strip in parallel with mute before releasing the first route', async () => {
+  const saved = deferred<string>();
+  mockGetItem.mockReturnValue(saved.promise);
+  const initialized = AppInitializer.initializeApp(true);
+  const ready = jest.fn();
+  void initialized.then(ready);
+  await nextTurn();
+  expect(mockLoadMutedState).toHaveBeenCalledTimes(1);
+  expect(mockGetItem).toHaveBeenCalledWith('bloom.kv:mention.shell:tabsHidden');
+  expect(ready).not.toHaveBeenCalled();
+  saved.resolve('true');
+  await expect(initialized).resolves.toEqual({ success: true });
+});
+
+it('does not start native notification setup or read the Home strip asynchronously on web', async () => {
   (Platform as { OS: string }).OS = 'web';
   await expect(AppInitializer.initializeApp(true)).resolves.toEqual({ success: true });
+  expect(mockGetItem).not.toHaveBeenCalled();
   expect(mockSetHandler).not.toHaveBeenCalled();
   expect(mockSetChannel).not.toHaveBeenCalled();
   expect(mockGetPermissions).not.toHaveBeenCalled();
