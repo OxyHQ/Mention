@@ -22,7 +22,7 @@
  */
 import { createCache } from '../../utils/cache';
 
-const PREFIX = 'oxy-author-public:v2:';
+const PREFIX = 'oxy-author-public:v3:';
 const PUBLIC_TTL_SECONDS = 60;
 const HIDDEN_TTL_SECONDS = 5 * 60;
 
@@ -33,6 +33,8 @@ export interface OxyAuthorAnswer {
   visible: boolean;
   /** That profile's name, bio, links or handle say it is adult. */
   adult: boolean;
+  /** That profile's handle is an internal test account's (`internalAccounts.ts`). */
+  internal: boolean;
 }
 
 /** The cached answer for `oxyUserId`, computed by `ask` on a miss. `ask`'s rejection is not cached. */

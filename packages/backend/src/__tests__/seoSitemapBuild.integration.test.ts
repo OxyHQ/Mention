@@ -25,7 +25,10 @@
  *  - hashtags count remote posts too, unless their origin or their author opted
  *    out, and are counted again once a day;
  *  - channels are listed with the profiles at `/@<handle>` (the `/c/` family is
- *    retired), hashtags once enough posts carry them.
+ *    retired), hashtags once five posts of the last 180 days from three accounts
+ *    carry them (the core topics always);
+ *  - the internal test accounts (`@test`, `@test123`) are in no sitemap and no IndexNow
+ *    submission, their posts and hashtag counts included.
  *
  * Redis is replaced by an in-memory store: `__tests__/setup.ts` mocks the real
  * client as never ready, which would make every read a miss.
@@ -155,6 +158,17 @@ const FEDERATED = scope.user('federated');
 const CHANNEL = scope.user('channel');
 const ADULT = scope.user('adult');
 const LOW_ETHOS = scope.user('low-ethos');
+const TEST_ACCOUNT = scope.user('internal-test');
+const TEST123_ACCOUNT = scope.user('internal-test123');
+const LOOKALIKE = scope.user('internal-lookalike');
+
+/** The handles of the internal test accounts, as Oxy spells them: one in mixed case. */
+const internalHandles = new Map([
+  [TEST_ACCOUNT, 'test'],
+  [TEST123_ACCOUNT, 'Test123'],
+  // Close, and not one of them.
+  [LOOKALIKE, 'test1234'],
+]);
 
 /** Scoring off, as in production: CrowdSource refuses every balance read. */
 function scoringOff() {
@@ -209,7 +223,7 @@ beforeEach(() => {
           id,
           // The sitemap is instance-wide: a handle derived from the whole id
           // cannot collide with another file's author.
-          username: id === AUTHOR ? 'sitemapauthor' : `u-${id}`,
+          username: internalHandles.get(id) ?? (id === AUTHOR ? 'sitemapauthor' : `u-${id}`),
           name: { displayName: 'A' },
           ...(id === CHANNEL ? { kind: 'channel' } : {}),
           // Adult by what its Oxy profile says alone.
@@ -478,6 +492,117 @@ describe('SEO sitemaps', () => {
     });
   });
 
+  describe('the internal test accounts @test and @test123', () => {
+    /** A post of `author` carrying `tag`, and the video sitemap's entry of it when `video`. */
+    const postOf = (author: string, extra: Parameters<typeof seedPost>[1] = {}) =>
+      seedPost(scope, {
+        oxyUserId: author,
+        authorship: [{ oxyUserId: author, role: 'owner', status: 'accepted' }],
+        ...extra,
+      });
+
+    async function seedAll() {
+      return {
+        fine: await postOf(AUTHOR),
+        test: await postOf(TEST_ACCOUNT),
+        test123: await postOf(TEST123_ACCOUNT),
+        lookalike: await postOf(LOOKALIKE),
+      };
+    }
+
+    async function shard(path: string) {
+      return (await request(makeApp()).get(path)).text;
+    }
+
+    it('are in no profile or post sitemap, and a look-alike handle is', async () => {
+      const posted = await seedAll();
+
+      await buildAllSitemaps();
+
+      const profiles = await shard('/sitemaps/profiles-00-0.xml');
+      expect(profiles).toContain('https://mention.earth/@sitemapauthor');
+      expect(profiles).toContain('https://mention.earth/@test1234');
+      expect(profiles).not.toContain('/@test<');
+      expect(profiles).not.toMatch(/\/@test123</i);
+      const postShard = await shard(POSTS_SHARD);
+      expect(postShard).toContain(`/p/${posted.fine.id}`);
+      expect(postShard).toContain(`/p/${posted.lookalike.id}`);
+      expect(postShard).not.toContain(posted.test.id);
+      expect(postShard).not.toContain(posted.test123.id);
+    });
+
+    it('have no video in the video sitemap', async () => {
+      const video = (id: string) => ({
+        content: {
+          variants: [{ source: 'author', text: SUBSTANTIAL_TEXT, tag: 'en' }],
+          media: [{ id, type: 'video' as const, width: 1920, height: 1080 }],
+        },
+      });
+      const fine = await postOf(AUTHOR, video('fine-video-file'));
+      const test = await postOf(TEST_ACCOUNT, video('test-video-file'));
+      const test123 = await postOf(TEST123_ACCOUNT, video('test123-video-file'));
+
+      await buildAllSitemaps();
+
+      const videos = await shard('/sitemaps/videos.xml');
+      expect(videos).toContain(`/watch/${fine.id}`);
+      expect(videos).not.toContain(test.id);
+      expect(videos).not.toContain(test123.id);
+    });
+
+    it('do not make a hashtag listed: their posts are not counted', async () => {
+      const tag = `${scope.name.replace(/[^a-z0-9]/g, '')}internal`;
+      // Five posts from three accounts, if the two internal ones counted.
+      await postOf(AUTHOR, { hashtags: [tag] });
+      await postOf(AUTHOR, { hashtags: [tag] });
+      await postOf(TEST_ACCOUNT, { hashtags: [tag] });
+      await postOf(TEST_ACCOUNT, { hashtags: [tag] });
+      await postOf(TEST123_ACCOUNT, { hashtags: [tag] });
+
+      await buildAllSitemaps();
+
+      expect(await shard('/sitemaps/hashtags-00-0.xml')).not.toContain(tag);
+    });
+
+    it('leave the hashtags others make listed alone', async () => {
+      const tag = `${scope.name.replace(/[^a-z0-9]/g, '')}shared`;
+      // Five posts from three ordinary accounts, and two of the internal ones beside them.
+      for (const author of [AUTHOR, AUTHOR, CHANNEL, CHANNEL, LOOKALIKE]) {
+        await postOf(author, { hashtags: [tag] });
+      }
+      await postOf(TEST_ACCOUNT, { hashtags: [tag] });
+      await postOf(TEST123_ACCOUNT, { hashtags: [tag] });
+
+      await buildAllSitemaps();
+
+      expect(await shard('/sitemaps/hashtags-00-0.xml')).toContain(`/hashtag/${tag}<`);
+    });
+
+    it('are not announced to IndexNow, their profiles or their posts', async () => {
+      const posted = await seedAll();
+
+      expect(await listedPostUrls(Object.values(posted).map((post) => post.id))).toEqual(
+        [posted.fine.id, posted.lookalike.id].map((id) => `https://mention.earth/p/${id}`),
+      );
+      expect(await listedProfileUrls([AUTHOR, TEST_ACCOUNT, TEST123_ACCOUNT, LOOKALIKE])).toEqual([
+        'https://mention.earth/@sitemapauthor',
+        'https://mention.earth/@test1234',
+      ]);
+    });
+
+    it('are left as they are: nothing is written about them', async () => {
+      // The verdict is the handle Oxy answers with; no row of theirs is marked or removed.
+      const posted = await seedAll();
+      const before = await getDb().select().from(posts).where(eq(posts.id, posted.test.id));
+
+      await buildAllSitemaps();
+
+      expect(await getDb().select().from(posts).where(eq(posts.id, posted.test.id))).toEqual(
+        before,
+      );
+    });
+  });
+
   it('leaves out a federated author whose origin opted out of indexing', async () => {
     const actorUri = `https://origin.example/users/${FEDERATED}`;
     await getDb()
@@ -583,10 +708,30 @@ describe('SEO sitemaps', () => {
       }
     }
 
+    /** Ordinary remote accounts `names`, each posting `tag` `count` times. */
+    async function seedTaggedBy(names: string[], tag: string, count: number) {
+      for (const name of names) {
+        await seedActor(name, {});
+        await seedTagged(name, tag, count);
+      }
+    }
+
+    /** A tag the listing's thresholds pass: six posts from three accounts. */
+    const seedListedTag = (prefix: string, tag: string) =>
+      seedTaggedBy([`${prefix}a`, `${prefix}b`, `${prefix}c`], tag, 2);
+
+    /**
+     * Four posts of `tag` from two ordinary accounts: one short of every threshold,
+     * so what a third account adds decides whether the tag is listed.
+     */
+    const seedPeers = (prefix: string, tag: string) =>
+      seedTaggedBy([`${prefix}a`, `${prefix}b`], tag, 2);
+
     it('lists no remote profile or post in the profile and post sitemaps, however indexable', async () => {
       await seedActor('listed', { summary: 'Writes about bicycles' });
       const post = await seedRemotePost('listed', { hashtags: [tagOf('bikes')] });
       await seedTagged('listed', tagOf('bikes'), 4);
+      await seedTaggedBy(['cyclist', 'commuter'], tagOf('bikes'), 1);
       const own = await seedPost(scope, {
         // January puts -01- in both the native shard's period and lastmod.
         createdAt: new Date('2026-01-15T12:00:00Z'),
@@ -990,8 +1135,9 @@ describe('SEO sitemaps', () => {
         { indexable: null, lastFetchedAt: new Date('2026-10-01T00:00:00.000Z') },
       ],
     ])('does not count the hashtags of an actor that %s', async (_label, values) => {
+      await seedPeers('outpeer', tagOf('out'));
       await seedActor('out', values);
-      await seedTagged('out', tagOf('out'));
+      await seedTagged('out', tagOf('out'), 3);
 
       await buildAllSitemaps();
 
@@ -999,8 +1145,7 @@ describe('SEO sitemaps', () => {
     });
 
     it('counts hashtags again only once a day, keeping them listed meanwhile', async () => {
-      await seedActor('daily', {});
-      await seedTagged('daily', tagOf('daily'));
+      await seedListedTag('daily', tagOf('daily'));
       const start = Date.now();
       expect((await buildAllSitemaps(start)).hashtags).toBeDefined();
 
@@ -1011,19 +1156,165 @@ describe('SEO sitemaps', () => {
       expect((await buildAllSitemaps(start + 25 * 60 * 60 * 1000)).hashtags).toBeDefined();
     });
 
-    it('lists a hashtag once five indexable posts carry it', async () => {
-      await seedActor('tagger', {});
-      const enough = tagOf('enough');
-      const short = tagOf('short');
-      for (let index = 0; index < 5; index += 1) {
-        await seedRemotePost('tagger', { hashtags: index < 4 ? [enough, short] : [enough] });
-      }
+    describe('which hashtags are listed', () => {
+      const day = 24 * 60 * 60 * 1000;
+      const daysAgo = (days: number) => new Date(Date.now() - days * day);
 
-      await buildAllSitemaps();
+      /** Every hashtag URL the build listed. */
+      const listed = async () =>
+        [...(await sitemapsOf('hashtags')).matchAll(/\/hashtag\/([^<]+)</g)].map(
+          (match) => match[1],
+        );
 
-      const hashtags = await sitemapsOf('hashtags');
-      expect(hashtags).toContain(`<loc>https://mention.earth/hashtag/${enough}</loc>`);
-      expect(hashtags).not.toContain(short);
+      it('lists a hashtag carried by five posts from three accounts', async () => {
+        const tag = tagOf('enough');
+        await seedTaggedBy(['enougha', 'enoughb'], tag, 2);
+        await seedTaggedBy(['enoughc'], tag, 1);
+
+        await buildAllSitemaps();
+
+        expect(await sitemapsOf('hashtags')).toContain(
+          `<loc>https://mention.earth/hashtag/${tag}</loc>`,
+        );
+      });
+
+      it('leaves out a hashtag of four posts, however many accounts wrote them', async () => {
+        await seedTaggedBy(['shorta', 'shortb', 'shortc'], tagOf('short'), 1);
+        await seedTaggedBy(['shortd'], tagOf('short'), 1);
+
+        await buildAllSitemaps();
+
+        expect(await listed()).not.toContain(tagOf('short'));
+      });
+
+      it('leaves out a hashtag of fifty posts from two accounts', async () => {
+        await seedTaggedBy(['flooda', 'floodb'], tagOf('flood'), 25);
+
+        await buildAllSitemaps();
+
+        expect(await listed()).not.toContain(tagOf('flood'));
+      });
+
+      it('counts an account once, whatever it posts', async () => {
+        const tag = tagOf('twice');
+        await seedTaggedBy(['twicea', 'twiceb'], tag, 6);
+
+        await buildAllSitemaps();
+
+        expect(await listed()).not.toContain(tag);
+      });
+
+      it('counts Mention’s own accounts beside remote ones', async () => {
+        const tag = tagOf('mixed');
+        await seedTaggedBy(['mixeda'], tag, 3);
+        for (const author of [AUTHOR, CHANNEL]) {
+          await seedPost(scope, {
+            oxyUserId: author,
+            authorship: [{ oxyUserId: author, role: 'owner', status: 'accepted' }],
+            hashtags: [tag],
+          });
+        }
+
+        await buildAllSitemaps();
+
+        expect(await listed()).toContain(tag);
+      });
+
+      it('counts only the posts of the last 180 days', async () => {
+        const recent = tagOf('recent');
+        const old = tagOf('old');
+        const fading = tagOf('fading');
+        const posted = (tag: string, author: string, createdAt: Date) =>
+          seedRemotePost(author, { hashtags: [tag], createdAt });
+        for (const author of ['windowa', 'windowb', 'windowc']) await seedActor(author, {});
+        // Six posts, three accounts, each 179 days old: in the window.
+        for (const author of ['windowa', 'windowb', 'windowc']) {
+          await posted(recent, author, daysAgo(179));
+          await posted(recent, author, daysAgo(179));
+        }
+        // The same six, 181 days old: out of it.
+        for (const author of ['windowa', 'windowb', 'windowc']) {
+          await posted(old, author, daysAgo(181));
+          await posted(old, author, daysAgo(181));
+        }
+        // Four in the window and a hundred beyond it: the window's four are short.
+        for (const author of ['windowa', 'windowb']) {
+          await posted(fading, author, daysAgo(10));
+          await posted(fading, author, daysAgo(10));
+        }
+        for (let index = 0; index < 20; index += 1) {
+          await posted(fading, 'windowc', daysAgo(200 + index));
+        }
+
+        await buildAllSitemaps();
+
+        const names = await listed();
+        expect(names).toContain(recent);
+        expect(names).not.toContain(old);
+        expect(names).not.toContain(fading);
+      });
+
+      it('counts the accounts of the window only', async () => {
+        const tag = tagOf('lapsed');
+        for (const author of ['lapseda', 'lapsedb', 'lapsedc']) await seedActor(author, {});
+        // Three accounts used it, but one of them 200 days ago: two accounts are the window's.
+        for (const author of ['lapseda', 'lapsedb']) {
+          await seedRemotePost(author, { hashtags: [tag], createdAt: daysAgo(3) });
+          await seedRemotePost(author, { hashtags: [tag], createdAt: daysAgo(4) });
+          await seedRemotePost(author, { hashtags: [tag], createdAt: daysAgo(5) });
+        }
+        await seedRemotePost('lapsedc', { hashtags: [tag], createdAt: daysAgo(200) });
+
+        await buildAllSitemaps();
+
+        expect(await listed()).not.toContain(tag);
+      });
+
+      it('keeps a core topic carried by one post, and only those tags', async () => {
+        await seedActor('coreposter', {});
+        await seedRemotePost('coreposter', { hashtags: ['fediverse'] });
+        await seedRemotePost('coreposter', { hashtags: ['bluesky', tagOf('notcore')] });
+
+        await buildAllSitemaps();
+
+        const names = await listed();
+        expect(names).toContain('fediverse');
+        expect(names).toContain('bluesky');
+        expect(names).not.toContain(tagOf('notcore'));
+      });
+
+      it('does not keep a core topic that only an adult account posts', async () => {
+        await seedActor('coreadult', { summary: 'My OnlyFans is open' });
+        await seedRemotePost('coreadult', { hashtags: ['activitypub'] });
+
+        await buildAllSitemaps();
+
+        // Its posts do not count, so no listable post carries the topic: its page is empty.
+        expect(await listed()).not.toContain('activitypub');
+      });
+
+      it('links from the homepage only hashtags it lists', async () => {
+        const tag = tagOf('linked');
+        await seedListedTag('linked', tag);
+        await seedTaggedBy(['linkedbot'], tagOf('botonly'), 40);
+
+        await buildAllSitemaps();
+
+        const catalog = store.get('seo:sitemap:v5:catalog') as { topHashtags: string[] };
+        const names = await listed();
+        expect(catalog.topHashtags).toContain(tag);
+        expect(catalog.topHashtags).not.toContain(tagOf('botonly'));
+        for (const linked of catalog.topHashtags) expect(names).toContain(linked);
+      });
+
+      it('reports how many hashtags it listed', async () => {
+        await seedListedTag('counted', tagOf('counted'));
+
+        const report = await buildAllSitemaps();
+
+        expect(report.hashtags?.listed).toBeGreaterThanOrEqual(1);
+        expect(report.hashtags?.listed).toBe((await listed()).length);
+      });
     });
 
     it('does not count what is adult by its account or its newest posts', async () => {
@@ -1031,6 +1322,11 @@ describe('SEO sitemaps', () => {
       await seedActor('mostly', { summary: 'Draws at night' });
       // Nothing but the handle says it.
       await seedActor('nsfwdrawings', { summary: 'Draws' });
+      // Ordinary accounts use each tag too, so the adult account's posts are the third account
+      // the listing would need: listed if they counted.
+      await seedPeers('promopeer', tagOf('promo'));
+      await seedPeers('handledpeer', tagOf('handled'));
+      await seedPeers('inheritedpeer', tagOf('inherited'));
       await seedTagged('promo', tagOf('promo'));
       await seedTagged('nsfwdrawings', tagOf('handled'));
       // Clean posts of an account that is mostly adult.
@@ -1269,6 +1565,36 @@ describe('SEO sitemaps', () => {
       expect((await buildAllSitemaps()).indexNowQueued).toBeGreaterThan(0);
       expect(pending()).toContain('https://mention.earth/explore');
       expect((await buildAllSitemaps()).indexNowQueued).toBe(0);
+    });
+
+    it('never submits an internal test account: profile, post or removal', async () => {
+      const fine = await seedPost(scope, { oxyUserId: AUTHOR });
+      const test = await seedPost(scope, { oxyUserId: TEST_ACCOUNT });
+      const test123 = await seedPost(scope, { oxyUserId: TEST123_ACCOUNT });
+      const removedTest = await seedPost(scope, { oxyUserId: TEST_ACCOUNT });
+      const removedFine = await seedPost(scope, { oxyUserId: AUTHOR });
+      for (const post of [fine, test, test123]) queuePostForIndexNow(post);
+      await queueIndexNow([`profile:${TEST_ACCOUNT}`, `profile:${TEST123_ACCOUNT}`]);
+      await queueIndexNow(await removedPostUrls([removedTest.id, removedFine.id]));
+
+      await flushIndexNow();
+
+      expect(submissions).toHaveLength(1);
+      expect([...submissions[0].urlList].sort()).toEqual(
+        [
+          `https://mention.earth/p/${fine.id}`,
+          `https://mention.earth/p/${removedFine.id}`,
+          'https://mention.earth/@sitemapauthor',
+        ].sort(),
+      );
+      expect(JSON.stringify(submissions)).not.toMatch(/@test|internal-test/i);
+    });
+
+    it('announces no removal when Oxy cannot say whose the posts were', async () => {
+      const removed = await seedPost(scope, { oxyUserId: AUTHOR });
+      serviceRequest.mockRejectedValue(new Error('Oxy is down'));
+
+      expect(await removedPostUrls([removed.id])).toEqual([]);
     });
 
     it('sends published and removed local pages, at most once per window', async () => {

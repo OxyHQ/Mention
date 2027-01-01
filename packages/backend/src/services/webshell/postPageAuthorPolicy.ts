@@ -19,6 +19,7 @@ import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { lookupOxyUsers } from '../../utils/oxyUserLookup';
 import { logger } from '../../utils/logger';
 import { isAdultAccount } from './indexability';
+import { isInternalTestHandle } from './internalAccounts';
 import { storedAccount } from './recentPostSample';
 import { mentionProfileSeoPolicy, type MentionProfileSeoPolicy } from './seoSitemap';
 
@@ -86,7 +87,11 @@ export function profileSaysAdult(profile: OxyProfileData): boolean {
 function oxyAuthor(oxyUserId: string): Promise<OxyAuthorAnswer> {
   return cachedOxyAuthorVisibility(oxyUserId, async () => {
     const profile = await askOxyForPublicAuthor(oxyUserId);
-    return { visible: Boolean(profile), adult: Boolean(profile && profileSaysAdult(profile)) };
+    return {
+      visible: Boolean(profile),
+      adult: Boolean(profile && profileSaysAdult(profile)),
+      internal: Boolean(profile && isInternalTestHandle(profile.username)),
+    };
   });
 }
 
@@ -126,7 +131,8 @@ export interface AuthorSeoPolicy extends MentionProfileSeoPolicy {
 /**
  * Whether a post's author may be shown to anyone — public on Mention AND on Oxy
  * — and whether search engines may index them: not one that opted out, and not
- * an adult one, nor one whose Ethos is below zero (`ethosStanding.ts`, in the Mention half).
+ * an adult one, nor one whose Ethos is below zero (`ethosStanding.ts`, in the Mention half), nor
+ * an internal test account (`internalAccounts.ts`, by the handle Oxy answers with).
  * The Mention half is read fresh; the Oxy half is
  * {@link oxyAuthor}'s short, invalidated cache. The reads are independent, so
  * they run together rather than one round-trip after the other.
@@ -135,7 +141,15 @@ export async function authorSeoPolicy(
   oxyUserId: string,
   options: { federated?: boolean } = {},
 ): Promise<AuthorSeoPolicy> {
-  if (!oxyUserId) return { visible: false, indexable: false, adult: false, ethosNegative: false };
+  if (!oxyUserId) {
+    return {
+      visible: false,
+      indexable: false,
+      adult: false,
+      ethosNegative: false,
+      internal: false,
+    };
+  }
   const [onMention, onOxy, stored] = await Promise.all([
     mentionProfileSeoPolicy(oxyUserId, options),
     oxyAuthor(oxyUserId),
@@ -144,8 +158,9 @@ export async function authorSeoPolicy(
   const adult = onOxy.adult || stored.adult;
   return {
     visible: onMention.visible && onOxy.visible,
-    indexable: onMention.indexable && onOxy.visible && !adult,
+    indexable: onMention.indexable && onOxy.visible && !adult && !onOxy.internal,
     adult,
     ethosNegative: onMention.ethosNegative,
+    internal: onOxy.internal,
   };
 }

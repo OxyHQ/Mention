@@ -30,7 +30,17 @@
  * index once listed. Hashtag pages are Mention's, and count every indexable post,
  * a remote one included. An account whose Ethos is below zero is not listed, nor
  * are its posts, videos or starter packs: they are listed through the profile
- * sitemap's author set (`ethosStanding.ts`).
+ * sitemap's author set (`ethosStanding.ts`). Nor is an internal test account
+ * (`internalAccounts.ts`): the same author set leaves it out of every sitemap, and
+ * IndexNow never hears of it.
+ *
+ * ## Which hashtags
+ *
+ * A hashtag is listed once {@link SITEMAP_HASHTAG_MIN_POSTS} eligible posts of the last
+ * {@link SITEMAP_HASHTAG_WINDOW_DAYS} days carry it, from at least
+ * {@link SITEMAP_HASHTAG_MIN_AUTHORS} different accounts, plus the
+ * {@link SITEMAP_CORE_HASHTAGS} whatever their count (`selectSitemapHashtags`); the tags the
+ * homepage links are ranked over those that qualify, so each one is listed. A page left out keeps being served, and keeps its robots.
  *
  * ## Two cadences
  *
@@ -116,6 +126,7 @@ import { loadOriginReplies, loadPostTexts } from './postSearchText';
 import { readRemoteSitemapSeeds, type RemoteSitemapSeeds } from './remoteSitemapSeeds';
 import { storedAccount } from './recentPostSample';
 import { hasNegativeEthos, negativeEthosAmong } from '../accounts/ethosStanding';
+import { isInternalTestHandle } from './internalAccounts';
 
 /** Safely below Google's 50,000-URL and 50 MB limits. */
 export const SITEMAP_URL_LIMIT = 40_000;
@@ -128,11 +139,27 @@ export const SITEMAP_URL_LIMIT = 40_000;
  * later page (the 2026-12-11 audit: 147 shards renumbered on every build).
  */
 export const NATIVE_SITEMAP_BUCKET = 0;
-/** A hashtag is listed once this many indexable posts carry it. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** A hashtag is listed once this many eligible posts of the window carry it... */
 export const SITEMAP_HASHTAG_MIN_POSTS = 5;
+/** ...from at least this many different accounts... */
+export const SITEMAP_HASHTAG_MIN_AUTHORS = 3;
+/** ...published within this many days. */
+export const SITEMAP_HASHTAG_WINDOW_DAYS = 180;
+const SITEMAP_HASHTAG_WINDOW_MS = SITEMAP_HASHTAG_WINDOW_DAYS * DAY_MS;
+/**
+ * The topics Mention is about, listed whatever the count while their page is
+ * indexable (`normalizeHashtag` spelling).
+ */
+export const SITEMAP_CORE_HASHTAGS: readonly string[] = [
+  'fediverse',
+  'activitypub',
+  'bluesky',
+  'mastodon',
+];
 /** The hashtags explore and the homepage link, and the window their authors are counted in. */
 const TOP_HASHTAG_COUNT = 20;
-const TOP_HASHTAG_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const TOP_HASHTAG_WINDOW_MS = 7 * DAY_MS;
 /** The pages listed whatever the database holds. */
 const STATIC_SITEMAP_PATH = '/sitemaps/static.xml';
 /** Mention's own videos, one child sitemap (Google reads 50,000 videos in one). */
@@ -163,7 +190,7 @@ const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
  * Bumped when what may be listed changes: a catalog built under another one is
  * due at once, hashtags included, while it keeps serving until then.
  */
-export const SITEMAP_POLICY = 15;
+export const SITEMAP_POLICY = 16;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the hashtags may get before every post is walked again. */
@@ -288,6 +315,12 @@ export interface MentionProfileSeoPolicy {
    * false while Ethos scoring is off, and for a federated account, which has none.
    */
   ethosNegative: boolean;
+  /**
+   * One of Mention's internal test accounts (`internalAccounts.ts`): `indexable` is false, its
+   * pages are served `noindex,follow` with an `X-Robots-Tag` header, and no sitemap or IndexNow
+   * submission lists it. Decided by the handle alone, so only where the caller names it.
+   */
+  internal: boolean;
 }
 
 /**
@@ -297,9 +330,17 @@ export interface MentionProfileSeoPolicy {
  */
 export async function mentionProfileSeoPolicy(
   oxyUserId: string | undefined,
-  options: { federated?: boolean } = {},
+  options: { federated?: boolean; handle?: string | null } = {},
 ): Promise<MentionProfileSeoPolicy> {
-  if (!oxyUserId) return { visible: true, indexable: !options.federated, ethosNegative: false };
+  const internal = isInternalTestHandle(options.handle);
+  if (!oxyUserId) {
+    return {
+      visible: true,
+      indexable: !options.federated && !internal,
+      ethosNegative: false,
+      internal,
+    };
+  }
   const [[settings], federated, ethosNegative] = await Promise.all([
     getDb()
       .select({
@@ -320,8 +361,10 @@ export async function mentionProfileSeoPolicy(
       visible &&
       (!settings || settings.searchEngineIndexing) &&
       originAllowsIndexing(Boolean(options.federated), federated) &&
-      !ethosNegative,
+      !ethosNegative &&
+      !internal,
     ethosNegative,
+    internal,
   };
 }
 
@@ -751,7 +794,8 @@ async function listedPostRows(
 
 /**
  * Of these accounts, those a profile sitemap lists, with their profile URL:
- * a listed post, local on Oxy's word too, not adult and not below zero in Ethos.
+ * a listed post, local on Oxy's word too, not adult, not below zero in Ethos
+ * and not an internal test account.
  */
 async function listedProfiles(oxyUserIds: readonly string[]): Promise<Map<string, string>> {
   const posted: string[] = [];
@@ -772,6 +816,7 @@ async function listedProfiles(oxyUserIds: readonly string[]): Promise<Map<string
       !user.username ||
       isFederatedProfile(user) ||
       negative.has(user.id) ||
+      isInternalTestHandle(user.username) ||
       (await isAdultSitemapAccount(user))
     ) {
       continue;
@@ -807,7 +852,33 @@ export async function removedPostUrls(
   executor: Executor = getDb(),
 ): Promise<string[]> {
   if (!isIndexNowEnabled()) return [];
-  return (await listedPostRows(ids, executor)).map((row) => indexNowPostUrl(row.id));
+  const rows = await listedPostRows(ids, executor);
+  // An internal account's page is in no submission, its removal included. Decided by the
+  // handle, which only Oxy knows: an author Oxy no longer returns (erased) is not one.
+  const internal = await internalAuthorsAmong(rows.flatMap((row) => row.oxyUserId ?? []));
+  return rows
+    .filter((row) => !row.oxyUserId || !internal.has(row.oxyUserId))
+    .map((row) => indexNowPostUrl(row.id));
+}
+
+/**
+ * Which of these accounts are internal test accounts (`internalAccounts.ts`). When Oxy cannot be
+ * asked, every one counts as internal: a removal notice IndexNow does not get is recrawled
+ * anyway, while an internal account's URL in a submission is the one thing this must not do.
+ */
+async function internalAuthorsAmong(oxyUserIds: readonly string[]): Promise<Set<string>> {
+  if (oxyUserIds.length === 0) return new Set();
+  try {
+    const users = await bulkUsers([...oxyUserIds]);
+    return new Set(
+      users.filter((user) => isInternalTestHandle(user.username)).map((user) => user.id),
+    );
+  } catch (error) {
+    logger.warn('[seoSitemap] could not tell internal accounts from the rest for IndexNow', {
+      reason: error instanceof Error ? error.message : 'unknown',
+    });
+    return new Set(oxyUserIds);
+  }
 }
 
 /**
@@ -1033,10 +1104,15 @@ async function buildProfileSitemaps(): Promise<{
   if (ids.length > 0 && users.length === 0) {
     throw new Error('Oxy returned no users for a non-empty author set');
   }
-  // Oxy's own word on where the account lives, beside the query's.
+  // Oxy's own word on where the account lives, beside the query's. An internal test account
+  // (`internalAccounts.ts`) is left out here, so it is in no author set below: no post, video,
+  // starter pack or hashtag count of it is listed either.
   const userById = new Map(
     users
-      .filter((user) => user.username && !isFederatedProfile(user))
+      .filter(
+        (user) =>
+          user.username && !isFederatedProfile(user) && !isInternalTestHandle(user.username),
+      )
       .map((user) => [user.id, user]),
   );
 
@@ -1843,9 +1919,16 @@ function adultIn(sample: RecentSample): number {
 }
 
 /** What the walk learns about one hashtag. */
-interface HashtagTally {
+export interface HashtagTally {
   /** The indexable posts carrying it. */
   posts: number;
+  /** Those published within {@link SITEMAP_HASHTAG_WINDOW_DAYS} days. */
+  windowPosts: number;
+  /**
+   * The accounts of those posts, at most {@link SITEMAP_HASHTAG_MIN_AUTHORS} of them: all the
+   * listing needs is whether there are enough, and every tag the walk meets holds one.
+   */
+  windowAuthors?: string[];
   lastModified: string;
   /** The accounts that used it lately: what ranks the homepage's list. */
   recentAuthors?: Set<string>;
@@ -1866,6 +1949,7 @@ interface WalkRow extends SearchPostRow {
 interface HeldTags {
   author: string;
   modified: number;
+  created: number;
   tags: readonly string[];
 }
 
@@ -1895,12 +1979,28 @@ async function walkHashtags(
     if (row.local) return listableLocal.has(row.oxyUserId);
     return remoteAuthors.get(row.oxyUserId)?.saysAdult === false;
   };
-  const countTags = (tags: readonly string[], author: string, modified: number): void => {
+  const countTags = (
+    tags: readonly string[],
+    author: string,
+    modified: number,
+    created: number,
+  ): void => {
     const lastModified = new Date(modified).toISOString();
+    const inWindow = now - created < SITEMAP_HASHTAG_WINDOW_MS;
     for (const tag of tags) {
       const tally = hashtags.get(tag);
       if (!tally) continue;
       tally.posts += 1;
+      if (inWindow) {
+        tally.windowPosts += 1;
+        tally.windowAuthors ??= [];
+        if (
+          tally.windowAuthors.length < SITEMAP_HASHTAG_MIN_AUTHORS &&
+          !tally.windowAuthors.includes(author)
+        ) {
+          tally.windowAuthors.push(author);
+        }
+      }
       if (lastModified > tally.lastModified) tally.lastModified = lastModified;
       if (now - modified < TOP_HASHTAG_WINDOW_MS) {
         tally.recentAuthors ??= new Set();
@@ -1959,12 +2059,15 @@ async function walkHashtags(
       const tags = [...new Set(row.hashtags ?? [])].filter((tag) => normalizeHashtag(tag) === tag);
       for (const tag of tags) {
         let tally = hashtags.get(tag);
-        if (!tally) hashtags.set(tag, (tally = { posts: 0, lastModified: '', recent: [] }));
+        if (!tally) {
+          tally = { posts: 0, windowPosts: 0, lastModified: '', recent: [] };
+          hashtags.set(tag, tally);
+        }
         addToSample(tally.recent, createdAt, adult);
       }
       if (!listable) continue;
       if (row.local) {
-        if (!adult) countTags(tags, row.oxyUserId as string, modified);
+        if (!adult) countTags(tags, row.oxyUserId as string, modified, createdAt);
         continue;
       }
       // The map's own string, so a million held posts share their authors'.
@@ -1972,7 +2075,7 @@ async function walkHashtags(
       let sample = authors.get(author);
       if (!sample) authors.set(author, (sample = []));
       addToSample(sample, createdAt, adult);
-      if (!adult && tags.length) held.push({ author, modified, tags });
+      if (!adult && tags.length) held.push({ author, modified, created: createdAt, tags });
     }
     if (page.length < POST_WALK_BATCH) break;
     afterId = page[page.length - 1].id;
@@ -1983,40 +2086,75 @@ async function walkHashtags(
       .map(([author]) => author),
   );
   for (const post of held) {
-    if (!adultAuthors.has(post.author)) countTags(post.tags, post.author, post.modified);
+    if (!adultAuthors.has(post.author)) {
+      countTags(post.tags, post.author, post.modified, post.created);
+    }
   }
   return hashtags;
 }
 
-/** The hashtag sitemap, and the tags the homepage links. */
-async function buildHashtagSitemaps(
-  hashtags: ReadonlyMap<string, HashtagTally>,
-): Promise<{ pages: SitemapCatalogShard[]; top: string[]; listed: number }> {
-  const eligible = [...hashtags]
-    .filter(
-      ([tag, tally]) =>
-        tally.posts >= SITEMAP_HASHTAG_MIN_POSTS &&
-        !isAdultHashtag(tag) &&
-        !isAdultHashtagShare(adultIn(tally.recent), tally.recent.length),
-    )
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const writer = sitemapWriter('hashtags', NATIVE_SITEMAP_BUCKET);
-  for (const [tag, tally] of eligible) {
-    await writer.add({
-      loc: `${config.web.origin}/hashtag/${encodeURIComponent(tag)}`,
-      lastModified: tally.lastModified,
-      dayPrecision: true,
-    });
-  }
+/**
+ * Whether a hashtag's eligible posts of the window are enough to list it: at least
+ * {@link SITEMAP_HASHTAG_MIN_POSTS} of them, from at least {@link SITEMAP_HASHTAG_MIN_AUTHORS}
+ * different accounts. A tag a single account (or two) keeps posting is not a topic.
+ */
+export function hashtagQualifiesForSitemap(
+  tally: Pick<HashtagTally, 'windowPosts' | 'windowAuthors'>,
+): boolean {
+  return (
+    tally.windowPosts >= SITEMAP_HASHTAG_MIN_POSTS &&
+    (tally.windowAuthors?.length ?? 0) >= SITEMAP_HASHTAG_MIN_AUTHORS
+  );
+}
+
+/**
+ * The hashtags the sitemap lists, in name order, and the ones the homepage and Explore link
+ * (most accounts first). A tag is listed when it {@link hashtagQualifiesForSitemap}, and the
+ * {@link SITEMAP_CORE_HASHTAGS} are kept whatever the count while their page is indexable (a
+ * listable post carries it, it is not adult). The linked tags are ranked over the listed ones
+ * that qualify, so a page a link leads to is always in the sitemap. A tag left out is still
+ * served, and keeps its robots: this decides the sitemap only.
+ */
+export function selectSitemapHashtags(hashtags: ReadonlyMap<string, HashtagTally>): {
+  listed: [string, HashtagTally][];
+  top: string[];
+} {
+  const indexable = [...hashtags].filter(
+    ([tag, tally]) =>
+      !isAdultHashtag(tag) && !isAdultHashtagShare(adultIn(tally.recent), tally.recent.length),
+  );
+  const qualifying = indexable.filter(([, tally]) => hashtagQualifiesForSitemap(tally));
   // By how many accounts, not how many posts: one prolific bot is one account.
-  const top = [...eligible]
+  const top = [...qualifying]
     .sort(
       ([, a], [, b]) =>
         (b.recentAuthors?.size ?? 0) - (a.recentAuthors?.size ?? 0) || b.posts - a.posts,
     )
     .slice(0, TOP_HASHTAG_COUNT)
     .map(([tag]) => tag);
-  return { pages: await writer.finish(), top, listed: eligible.length };
+  const core = new Set(SITEMAP_CORE_HASHTAGS);
+  const listed = indexable
+    .filter(
+      ([tag, tally]) => hashtagQualifiesForSitemap(tally) || (core.has(tag) && tally.posts > 0),
+    )
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return { listed, top };
+}
+
+/** The hashtag sitemap, and the tags the homepage links. */
+async function buildHashtagSitemaps(
+  hashtags: ReadonlyMap<string, HashtagTally>,
+): Promise<{ pages: SitemapCatalogShard[]; top: string[]; listed: number }> {
+  const { listed, top } = selectSitemapHashtags(hashtags);
+  const writer = sitemapWriter('hashtags', NATIVE_SITEMAP_BUCKET);
+  for (const [tag, tally] of listed) {
+    await writer.add({
+      loc: `${config.web.origin}/hashtag/${encodeURIComponent(tag)}`,
+      lastModified: tally.lastModified,
+      dayPrecision: true,
+    });
+  }
+  return { pages: await writer.finish(), top, listed: listed.length };
 }
 
 export interface SitemapBuildReport {

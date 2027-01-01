@@ -240,6 +240,7 @@ import {
   topSitemapHashtags,
   videoSitemap,
 } from '../services/webshell/seoSitemap';
+import { INTERNAL_ROBOTS_HEADER } from '../services/webshell/internalAccounts';
 import { INDEXNOW_KEY } from '../services/webshell/indexNow';
 import { LLMS_FULL_TXT, LLMS_TXT } from '../services/webshell/llmsTxt';
 
@@ -553,6 +554,14 @@ function requestAuthorPolicies(): AuthorPolicyReader {
  */
 function noindexForEthos(res: Response): void {
   res.setHeader('X-Robots-Tag', 'noindex');
+}
+
+/**
+ * The same for an internal test account (`internalAccounts.ts`): `noindex, follow` in the header beside
+ * the meta's, on a page that still answers `200`, so a search engine can read it.
+ */
+function noindexForInternal(res: Response): void {
+  res.setHeader('X-Robots-Tag', INTERNAL_ROBOTS_HEADER);
 }
 
 /**
@@ -1514,12 +1523,18 @@ router.get(
       return;
     }
 
-    let policy: MentionProfileSeoPolicy = { visible: true, indexable: true, ethosNegative: false };
+    let policy: MentionProfileSeoPolicy = {
+      visible: true,
+      indexable: true,
+      ethosNegative: false,
+      internal: false,
+    };
     let content = { adult: false, thin: false };
     try {
       if (profile) {
         policy = await mentionProfileSeoPolicy(profile.id, {
           federated: isFederatedProfile(profile),
+          handle: profile.username,
         });
         if (!policy.visible) profile = null;
         else content = await profileContent(profile);
@@ -1575,6 +1590,8 @@ router.get(
     // An account whose Ethos is below zero: its page's robots says `noindex` (`policy.indexable`),
     // and so does the header.
     if (policy.ethosNegative) noindexForEthos(res);
+    // An internal test account: `noindex,follow` in the header too, the page still public.
+    if (policy.internal) noindexForInternal(res);
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
     // round-trip later. Only reached for a profile Mention publishes.
@@ -1698,7 +1715,13 @@ function unavailablePostPage(path: string, description: string): OgData {
 
 /** Whether a public, published post's page may be shown, and indexed. */
 type PostPageVisibility =
-  | { visible: true; indexable: boolean; adultAuthor: boolean; ethosNegative: boolean }
+  | {
+      visible: true;
+      indexable: boolean;
+      adultAuthor: boolean;
+      ethosNegative: boolean;
+      internal: boolean;
+    }
   | { visible: false; description: string };
 
 /**
@@ -1720,6 +1743,7 @@ async function postPageVisibility(
       indexable: author.indexable,
       adultAuthor: author.adult,
       ethosNegative: author.ethosNegative,
+      internal: author.internal,
     };
   }
 
@@ -1735,6 +1759,7 @@ async function postPageVisibility(
     indexable: author.indexable && originalPolicy.indexable,
     adultAuthor: author.adult || originalPolicy.adult,
     ethosNegative: author.ethosNegative || originalPolicy.ethosNegative,
+    internal: author.internal || originalPolicy.internal,
   };
 }
 
@@ -2011,6 +2036,8 @@ router.get(
       // sitemaps list by. An author whose Ethos is below zero is kept out the same way,
       // and the header says so too.
       if (verdict.ethosNegative) noindexForEthos(res);
+      // An internal test account's post: `noindex,follow` in the header too.
+      if (verdict.internal) noindexForInternal(res);
       await serveShell(
         res,
         page,
@@ -2057,6 +2084,7 @@ type VideoResolution =
       facts: VideoFacts | null;
       indexed: boolean;
       ethosNegative: boolean;
+      internal: boolean;
       territorial: boolean;
     };
 
@@ -2115,6 +2143,7 @@ async function resolveVideoPost(id: string, req: Request): Promise<VideoResoluti
     facts,
     indexed,
     ethosNegative: verdict.ethosNegative,
+    internal: verdict.internal,
     territorial: geo.territorial,
   };
 }
@@ -2553,6 +2582,7 @@ for (const kind of ['watch', 'clips'] as const) {
         }
         const video = await resolveVideoPost(id, req);
         if (video.status === 'ok' && video.ethosNegative) noindexForEthos(res);
+        if (video.status === 'ok' && video.internal) noindexForInternal(res);
         const page =
           video.status === 'ok' && video.facts
             ? mapVideoPageOg(video.facts, kind, { indexed: video.indexed })
