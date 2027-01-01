@@ -327,12 +327,13 @@ describe('the credit and license of every Creative Commons film', () => {
         genres: item.genres,
         subtitles: [],
       });
+      // `&amp;` last: decoding it first would let `&amp;lt;` be decoded a second time, into `<`.
       const unescaped = html
-        .replace(/&amp;/g, '&')
         .replace(/&#39;|&#x27;/g, "'")
         .replace(/&quot;/g, '"')
         .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>');
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
       expect(unescaped, `${item.slug}: holder`).toContain(item.rights.licensor);
       expect(unescaped, `${item.slug}: credit`).toContain(item.attribution);
       expect(html, `${item.slug}: license link`).toContain(
