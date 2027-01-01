@@ -51,7 +51,7 @@ export function WatchControls({
   const { player, playing, muted, currentTime, duration, failed, onSeek: seek } = state;
   const { t } = useTranslation();
   const labels = useMemo(() => ({ seek: t('videos.playbackPosition') }), [t]);
-  const tracks = useWatchTracks(state);
+  const tracks = useWatchTracks(state, media?.filmAudio);
   const [rate, setRate] = useState(() => player.playbackRate || 1);
   const [volume, setVolume] = useState(() => player.volume ?? 1);
   const [loop, setLoop] = useState(() => player.loop);

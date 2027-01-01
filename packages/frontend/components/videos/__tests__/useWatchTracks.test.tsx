@@ -25,16 +25,17 @@ const spanish = track('spanish', 'es');
 const player = () => ({ availableAudioTracks: [english, spanish], audioTrack: english });
 let current!: ReturnType<typeof useWatchTracks>;
 let tree: ReactTestRenderer | undefined;
-function Player({ decoder }: { decoder: ReturnType<typeof player> }) {
-  const value = useWatchTracks({ player: decoder } as unknown as PlaybackControls);
+type AudioPreference = Parameters<typeof useWatchTracks>[1];
+function Player({ decoder, film }: { decoder: ReturnType<typeof player>; film?: AudioPreference }) {
+  const value = useWatchTracks({ player: decoder } as unknown as PlaybackControls, film);
   useEffect(() => {
     current = value;
   }, [value]);
   return null;
 }
-async function mount(decoder: ReturnType<typeof player>) {
+async function mount(decoder: ReturnType<typeof player>, film?: AudioPreference) {
   await act(async () => {
-    tree = create(<Player decoder={decoder} />);
+    tree = create(<Player decoder={decoder} film={film} />);
   });
 }
 beforeEach(() => {
@@ -120,4 +121,61 @@ it('does not apply a late storage response after the decoder has gone', async ()
   act(() => tree?.unmount());
   await act(async () => finish({ lang: 'es' }));
   expect(decoder.audioTrack).toEqual(english);
+});
+
+const film = {
+  languages: ['fr', 'es-ES'],
+  tracks: [
+    { label: 'English', language: 'en', kind: 'original' },
+    { label: 'Español', language: 'es-419', kind: 'dub' },
+    { label: 'Français AD', language: 'fr', kind: 'audio-description' },
+  ],
+} as const;
+
+it.each([null, { lang: 'de' }, { lang: 'fr' }])(
+  'tries a regional dub before the default when %p has no regular track',
+  async (saved) => {
+    mockRead.mockResolvedValue(saved);
+    const dub = track('Español', 'es-419');
+    const decoder = {
+      availableAudioTracks: [english, track('Français AD', 'fr'), dub],
+      audioTrack: english,
+    };
+    await mount(decoder, film);
+    expect(decoder.audioTrack).toEqual(dub);
+    expect(mockSave).not.toHaveBeenCalled();
+  },
+);
+
+it('keeps a prior explicit preference above the film language order', async () => {
+  mockRead.mockResolvedValue({ lang: 'en-US' });
+  const decoder = player();
+  await mount(decoder, film);
+  expect(decoder.audioTrack).toEqual(english);
+  expect(mockSave).not.toHaveBeenCalled();
+});
+
+it('never auto-selects an audio description with the same language as a dub', async () => {
+  const decoder = player();
+  decoder.availableAudioTracks.unshift(track('Español AD', 'es'));
+  await mount(decoder, {
+    languages: ['es'],
+    tracks: [
+      { label: 'English', language: 'en', kind: 'original' },
+      { label: 'spanish', language: 'es', kind: 'dub' },
+      { label: 'Español AD', language: 'es', kind: 'audio-description' },
+    ],
+  });
+  expect(decoder.audioTrack).toEqual(spanish);
+  expect(mockSave).not.toHaveBeenCalled();
+});
+
+it('does not start a description or change a single regular audio track', async () => {
+  const decoder = {
+    availableAudioTracks: [english, track('Français AD', 'fr')],
+    audioTrack: english,
+  };
+  await mount(decoder, film);
+  expect(decoder.audioTrack).toEqual(english);
+  expect(mockSave).not.toHaveBeenCalled();
 });

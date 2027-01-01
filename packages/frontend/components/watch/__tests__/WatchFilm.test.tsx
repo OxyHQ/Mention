@@ -24,6 +24,10 @@ jest.mock('react-i18next', () => ({
     i18n: { language: 'ca' },
   }),
 }));
+jest.mock('@/stores/trendsStore', () => ({
+  useTrendsStore: (select: (state: { readerLanguages: string[] }) => unknown) =>
+    select({ readerLanguages: ['fr', 'es-ES'] }),
+}));
 jest.mock('@tanstack/react-query', () => ({ useQuery: () => mockQuery() }));
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ isAuthResolved: true }) }));
 jest.mock('@oxy.so/bloom/hooks', () => ({
@@ -249,6 +253,19 @@ it('offers the film’s own subtitle tracks and intro range to the active decode
   expect(all('Player')[0].props.video.media).toMatchObject({
     captions: subtitles,
     skipRanges: [{ start: 15, end: 43, label: 'watch.films.skipIntro' }],
+  });
+});
+
+it('passes the reader language order and the film audio metadata to playback', () => {
+  const audioTracks = [
+    { label: 'English', language: 'en', kind: 'original' },
+    { label: 'Español', language: 'es-419', kind: 'dub' },
+  ];
+  mockQuery.mockReturnValue({ data: { kind: 'film', film: { ...film, audioTracks } } });
+  render(<WatchFilm id={film.id} supervised={false} details={false} />);
+  expect(all('Player')[0].props.video.media.filmAudio).toEqual({
+    languages: ['fr', 'es-ES'],
+    tracks: audioTracks,
   });
 });
 

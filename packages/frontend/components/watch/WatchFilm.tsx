@@ -12,6 +12,7 @@ import type { CatalogFilmDetail, FilmAudioTrack, FilmSubtitle } from '@mention/s
 import { SEO } from '@/components/SEO';
 import { WatchVideoSkeleton } from '@/components/loading/ContentSkeleton';
 import { WatchPlayerSurface } from '@/components/videos/WatchPlayerSurface';
+import { useTrendsStore } from '@/stores/trendsStore';
 import { filmMedia } from '@/components/videos/watchMedia';
 import { Redirect, useIsFocused, useRouter } from '@/lib/navigation/router';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -226,6 +227,7 @@ export default function WatchFilm({
   const router = useRouter();
   const focused = useIsFocused();
   const language = i18n.resolvedLanguage || i18n.language;
+  const languages = useTrendsStore((state) => state.readerLanguages);
   const [about, setAbout] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const query = useQuery({
@@ -257,13 +259,17 @@ export default function WatchFilm({
     () =>
       film
         ? {
-            ...filmMedia(film, t('watch.films.skipIntro')),
+            ...filmMedia(
+              film,
+              t('watch.films.skipIntro'),
+              languages.length ? languages : [language],
+            ),
             history: reader
               ? { postId: film.id, mediaIndex: 0, viewerId: reader, resume, duration }
               : undefined,
           }
         : undefined,
-    [film, t, reader, resume, duration],
+    [film, t, reader, resume, duration, languages, language],
   );
   const preview = details && startAt === undefined && !film?.sensitiveContent;
   const concealed = !!film?.sensitiveContent && !revealed;

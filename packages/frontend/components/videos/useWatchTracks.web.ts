@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import type { PlaybackControls } from '@/components/common/VideoPlayer';
 import { hlsForVideo } from '@/lib/hlsPlayback';
-import { qualityRows } from './watchMedia';
+import { qualityRows, type WatchMedia } from './watchMedia';
 import { useWatchAudio, type AudioTracks } from './useWatchAudio';
 import type { VideoControlsProps } from '@oxy.so/bloom/video-controls';
 
@@ -40,7 +40,10 @@ function browserAudio(list: BrowserTracks, update: () => void): AudioTracks {
   };
 }
 
-export function useWatchTracks({ player, getContainer }: PlaybackControls): WatchTracks {
+export function useWatchTracks(
+  { player, getContainer }: PlaybackControls,
+  film?: WatchMedia['filmAudio'],
+): WatchTracks {
   const [tracks, setTracks] = useState<WatchTracks>({});
   // The containing view publishes a fresh callback with every clock tick.
   // Resolve the element when binding a player, without rebinding on each tick.
@@ -117,6 +120,6 @@ export function useWatchTracks({ player, getContainer }: PlaybackControls): Watc
       for (const event of events) video.removeEventListener(event, update);
     };
   }, [player]);
-  const audio = useWatchAudio(player, tracks.audio);
+  const audio = useWatchAudio(player, tracks.audio, film);
   return useMemo(() => ({ ...tracks, audio }), [tracks, audio]);
 }

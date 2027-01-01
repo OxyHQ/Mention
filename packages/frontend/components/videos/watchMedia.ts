@@ -1,5 +1,5 @@
 import type { VideoChapter, VideoSkipRange } from '@oxy.so/bloom/video-controls';
-import type { CatalogFilmDetail } from '@mention/shared-types/film';
+import type { CatalogFilmDetail, FilmAudioTrack } from '@mention/shared-types/film';
 import type { VideoPreview } from './watchVideo';
 
 export interface WatchCaption {
@@ -8,6 +8,10 @@ export interface WatchCaption {
   url: string;
 }
 export interface WatchMedia {
+  filmAudio?: {
+    languages: readonly string[];
+    tracks: readonly Pick<FilmAudioTrack, 'language' | 'label' | 'kind'>[];
+  };
   clock?: WatchClock;
   queue?: { list: string; shuffle?: boolean };
   history?: {
@@ -71,8 +75,13 @@ export function postMedia(video: VideoPreview, queueKey?: string): WatchMedia {
     ),
   };
 }
-export function filmMedia(film: CatalogFilmDetail, label: string): WatchMedia {
+export function filmMedia(
+  film: CatalogFilmDetail,
+  label: string,
+  languages: readonly string[],
+): WatchMedia {
   return {
+    filmAudio: film.audioTracks?.length ? { languages, tracks: film.audioTracks } : undefined,
     captions: film.subtitles,
     skipRanges: film.intro
       ? [{ start: film.intro.startSec, end: film.intro.endSec, label }]

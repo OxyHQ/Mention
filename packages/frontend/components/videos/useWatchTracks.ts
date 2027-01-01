@@ -3,7 +3,7 @@ import { useEventListener } from 'expo';
 import type { VideoControlsProps, VideoTrackSelection } from '@oxy.so/bloom/video-controls';
 import type { PlaybackControls } from '@/components/common/VideoPlayer';
 import { setVideoPlayerSetting } from '@/lib/videoPlayerSettings';
-import { qualityRows } from './watchMedia';
+import { qualityRows, type WatchMedia } from './watchMedia';
 import { useWatchAudio } from './useWatchAudio';
 
 export type WatchTracks = Pick<
@@ -59,7 +59,10 @@ function readTracks(player: PlaybackControls['player']) {
   };
 }
 
-export function useWatchTracks({ player }: PlaybackControls): WatchTracks {
+export function useWatchTracks(
+  { player }: PlaybackControls,
+  film?: WatchMedia['filmAudio'],
+): WatchTracks {
   const [tracks, setTracks] = useState(() => readTracks(player));
   if (tracks.player !== player) setTracks(readTracks(player));
   const refresh = useCallback(() => setTracks(readTracks(player)), [player]);
@@ -71,7 +74,7 @@ export function useWatchTracks({ player }: PlaybackControls): WatchTracks {
   useEventListener(player, 'subtitleTrackChange', refresh);
 
   const { options, selected, variants, videoHeight, captions } = tracks;
-  const audio = useWatchAudio(player, tracks.audio);
+  const audio = useWatchAudio(player, tracks.audio, film);
   const quality = useMemo<VideoTrackSelection | undefined>(() => {
     if (options.length <= 1) return;
     return {

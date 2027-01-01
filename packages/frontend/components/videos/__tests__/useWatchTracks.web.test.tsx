@@ -116,6 +116,7 @@ function audioList(rows: AudioRow[]) {
 async function withTracks(
   list: ReturnType<typeof audioList>,
   run: (menu: () => ReturnType<typeof useWatchTracks>['audio'], video: HTMLVideoElement) => void,
+  film?: Parameters<typeof useWatchTracks>[1],
 ) {
   const container = document.createElement('div');
   const video = document.createElement('video');
@@ -124,7 +125,7 @@ async function withTracks(
   const control = controls(container);
   let current!: ReturnType<typeof useWatchTracks>;
   function Probe() {
-    current = useWatchTracks(control);
+    current = useWatchTracks(control, film);
     return null;
   }
   let tree!: ReactTestRenderer;
@@ -233,4 +234,29 @@ it.each(['html', 'hls'])('keeps described audio an explicit choice on %s', async
     act(() => audio()?.onChange('1'));
     expect(audio()?.selected).toBe('1');
   });
+});
+
+it('chooses the first matching regular dub in browser HLS without saving an implicit choice', async () => {
+  const tracks = audioList([
+    { label: 'English', language: 'en', enabled: true },
+    { label: 'Español', language: 'es-419', enabled: false },
+    { label: 'Català', language: 'ca', enabled: false },
+  ]);
+  mockRead.mockResolvedValue(null);
+  mockDecoder.mockReturnValue(undefined);
+  await withTracks(
+    tracks,
+    () => {
+      expect(tracks.map((track) => track.enabled)).toEqual([false, false, true]);
+      expect(mockSave).not.toHaveBeenCalled();
+    },
+    {
+      languages: ['ca-ES', 'es'],
+      tracks: [
+        { label: 'English', language: 'en', kind: 'original' },
+        { label: 'Español', language: 'es-419', kind: 'dub' },
+        { label: 'Català', language: 'ca', kind: 'dub' },
+      ],
+    },
+  );
 });
