@@ -158,18 +158,54 @@ function at(target: string, media = false) {
   return container.querySelector(`[data-testid="watch-player-${target}"]${media ? ' video' : ''}`);
 }
 
+function scrollPlayer(top: number, height: number, visible: number) {
+  report(
+    [
+      {
+        boundingClientRect: { top, bottom: top + height, height },
+        rootBounds: { top: 0 },
+        intersectionRatio: visible / height,
+      } as IntersectionObserverEntry,
+    ],
+    {} as IntersectionObserver,
+  );
+}
+
+it.each([480, 156, 112])(
+  'docks a %ipx player before it loses playback and restores it once visible',
+  (height) => {
+    render();
+    const player = at('inline', true);
+    const show = (fraction: number) =>
+      act(() => scrollPlayer((fraction - 1) * height, height, fraction * height));
+
+    // A short viewport can crop the lower edge on mount. Stay inline at the top.
+    act(() => scrollPlayer(8, height, height / 3));
+    expect(at('inline', true)).toBe(player);
+    show(0.75);
+    expect(at('inline', true)).toBe(player);
+    show(0.55);
+    expect(at('dock', true)).toBe(player);
+    show(0.15);
+    expect(at('dock', true)).toBe(player);
+    show(0.45);
+    expect(at('dock', true)).toBe(player);
+    show(0.7);
+    expect(at('inline', true)).toBe(player);
+    expect(globalThis.IntersectionObserver).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ threshold: 0.6 }),
+    );
+  },
+);
+
 it('moves the original playing surface into the matching rail and back as the page scrolls', () => {
   render();
   const inline = at('inline');
   const player = at('inline', true);
   expect(player).toBeInstanceOf(HTMLVideoElement);
   expect(observe).toHaveBeenCalledWith(inline);
-  const scroll = (bottom: number) =>
-    report(
-      [{ boundingClientRect: { bottom }, rootBounds: { top: 64 } } as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    );
-  act(() => scroll(40));
+  act(() => scrollPlayer(-260, 300, 40));
   expect(at('dock', true)).toBe(player);
   expect(at('inline', true)).toBeNull();
   const scrollBack = jest.fn();
@@ -179,7 +215,7 @@ it('moves the original playing surface into the matching rail and back as the pa
   expect(scrollBack).toHaveBeenCalledWith({ block: 'center', inline: 'nearest' });
   expect(mockPush).not.toHaveBeenCalled();
 
-  act(() => scroll(210));
+  act(() => scrollPlayer(-90, 300, 210));
   expect(at('inline', true)).toBe(player);
   expect(at('dock', true)).toBeNull();
   render('/');
@@ -400,7 +436,12 @@ describe('Watch fullscreen', () => {
     toggle();
     act(() => {
       pending(
-        [{ boundingClientRect: { bottom: -40 } } as IntersectionObserverEntry],
+        [
+          {
+            boundingClientRect: { top: -340, bottom: -40 },
+            intersectionRatio: 0,
+          } as IntersectionObserverEntry,
+        ],
         {} as IntersectionObserver,
       );
     });

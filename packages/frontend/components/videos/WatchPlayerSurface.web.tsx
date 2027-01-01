@@ -24,6 +24,16 @@ import type {
   WatchVideoRailFrameProps,
 } from './WatchPlayerSurface';
 
+// Leave room for the sticky header and move before Bloom's half-visible playback cutoff.
+const DOCK_THRESHOLD = 0.6;
+// The rail's screen viewport excludes its own bottom bar. Size the player against
+// the panel instead, so a short window cannot push the dock above the viewport.
+const panelHeight =
+  'calc(100dvh - var(--bloom-panel-inset-top, 0px) - var(--bloom-panel-inset-bottom, 0px))';
+const inlineSize = { minHeight: `min(156px, ${panelHeight})` };
+const dockGap = '0.75rem';
+const dockSize = { marginBottom: dockGap, maxHeight: `calc(${panelHeight} - ${dockGap})` };
+
 interface WatchSession extends WatchPlaybackSource {
   postId: string;
   mediaIndex: number;
@@ -125,7 +135,8 @@ export function WatchPlayerSurface({
       data-testid="watch-player-inline"
       // Screen already accounts for the shell gutters and any overlaid sign-in
       // banner. Keep the transport visible in short windows and landscape.
-      className="flex aspect-video w-full min-h-[156px] max-h-[var(--bloom-screen-viewport-height)] flex-col items-center justify-center overflow-hidden bg-black"
+      className="flex aspect-video w-full max-h-[var(--bloom-screen-viewport-height)] flex-col items-center justify-center overflow-hidden bg-black"
+      style={inlineSize}
     >
       {concealed ? (
         children
@@ -272,11 +283,6 @@ function WatchPlaybackMount({
     moveSurface(surface, node);
     if (!inline.dockable || !rail || typeof IntersectionObserver === 'undefined') return;
 
-    // The sticky header occludes the bottom of the picture before it leaves the viewport.
-    const header = node
-      .closest('[data-testid="watch-video-screen"]')
-      ?.querySelector('[data-testid="watch-video-screen-header"]');
-    const edge = Math.max(0, Math.ceil(header?.getBoundingClientRect().bottom ?? 0));
     let observing = true;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -284,12 +290,14 @@ function WatchPlaybackMount({
         if (!observing) return;
         const entry = entries.at(-1);
         if (!entry) return;
-        const passedHeader = entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? edge);
-        const target = passedHeader && rail.isConnected ? rail : node;
+        // A clipped bottom edge on initial layout does not mean the reader scrolled past it.
+        const pastTop = entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0);
+        const dock = pastTop && entry.intersectionRatio < DOCK_THRESHOLD;
+        const target = dock && rail.isConnected ? rail : node;
         // Move the stable portal container without unmounting its player or decoder.
         moveSurface(surface, target);
       },
-      { rootMargin: `-${edge}px 0px 0px 0px` },
+      { threshold: DOCK_THRESHOLD },
     );
     observer.observe(node);
     return () => {
@@ -413,7 +421,8 @@ function WatchDock({ postId }: { postId?: string }) {
     <div
       ref={setNode}
       data-testid={postId ? 'watch-player-dock' : 'watch-browse-player-dock'}
-      className="mx-4 mb-3 aspect-video overflow-hidden rounded-xl bg-black empty:hidden"
+      className="mx-4 aspect-video overflow-hidden rounded-xl bg-black empty:hidden"
+      style={dockSize}
     />
   );
 }
