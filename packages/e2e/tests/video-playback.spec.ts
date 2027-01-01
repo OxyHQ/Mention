@@ -51,6 +51,40 @@ test('Guest Watch keeps the transport reachable when the window gets shorter', a
   expect(candidate.scriptErrors).toEqual([]);
 });
 
+for (const width of [1440, 390]) {
+  test(`Watch caption and transcript share the active player at ${width}px`, async ({
+    page,
+    candidate,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await arrangeVideoPost(page, 'mp4', { captioned: true });
+    await page.goto(`/watch/${POST_ID}/0`);
+    const video = await observeFrames(page);
+    const player = page.getByTestId('watch-player-controls');
+    await player.focus();
+    await player.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect(video).toHaveJSProperty('paused', true);
+    const firstLine = player.getByText('Morning in the harbour', { exact: true });
+    if (width === 1440) await player.locator('[aria-keyshortcuts="C"]').click();
+    else await player.press('c');
+    await expect(firstLine).toBeVisible();
+    await player.press('c');
+    await expect(firstLine).toHaveCount(0);
+
+    await page.getByTestId('watch-transcript').click();
+    const search = page.getByLabel('Search transcript', { exact: true });
+    await expect(page.getByText('Morning in the harbour', { exact: true })).toBeVisible();
+    await search.fill('boats');
+    await expect(page.getByText('Morning in the harbour', { exact: true })).toHaveCount(0);
+    await page.getByText('The fishing boats return', { exact: true }).click();
+    await expect
+      .poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime))
+      .toBeCloseTo(9, 1);
+    await expect(video).toHaveJSProperty('paused', true);
+    expect(candidate.scriptErrors).toEqual([]);
+  });
+}
+
 test('Watch preserves play and pause across abrupt scroll jumps into the dock', async ({
   page,
   candidate,
