@@ -16,6 +16,7 @@ import {
   VideoSuggestions,
   usePublishVideoSuggestions,
 } from '../VideoSuggestions';
+import { WatchDownload } from '../WatchDownload';
 import { WatchVideoDetails } from '../WatchVideoDetails';
 import { concealVideo, revealVideo, videoConsentKey } from '../videoWarning';
 import { createWatchClock } from '../watchMedia';
@@ -53,7 +54,11 @@ jest.mock('@tanstack/react-query', () => ({
   },
 }));
 jest.mock('@oxy.so/services/ui/client', () => ({
-  useAuth: () => ({ user: mockUser, isAuthResolved: mockAuthResolved }),
+  useAuth: () => ({
+    user: mockUser,
+    isAuthResolved: mockAuthResolved,
+    canUsePrivateApi: mockAuthResolved && Boolean(mockUser),
+  }),
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({ useScreenInsets: () => null }));
 jest.mock('@oxy.so/bloom/video-controls', () => ({ VideoFullscreen: 'VideoFullscreen' }));
@@ -122,6 +127,7 @@ jest.mock('@/components/Post/PostActions', () => ({
 }));
 jest.mock('@/components/Post/CompactReplyComposer', () => ({ CompactReplyComposer: () => null }));
 jest.mock('@/components/videos/WatchPlaybackVideo', () => ({ WatchPlaybackVideo: () => null }));
+jest.mock('../WatchDownload', () => ({ WatchDownload: 'WatchDownload' }));
 jest.mock('../WatchTranscript', () => ({
   __esModule: true,
   default: (props: unknown) => {
@@ -532,4 +538,25 @@ it('routes landscape cards to Watch and clips to the feed while keeping titles a
   expect(root.findAllByType(Image)).toHaveLength(1);
   expect(output()).toContain('A short clip');
   expect(output()).toContain('videos.reel');
+});
+
+it('scopes the download check to a signed-in viewer and a revealed video', () => {
+  const clock = createWatchClock(3);
+  const video = post('upload');
+  const page = <WatchVideoDetails post={video} clock={clock} />;
+  const downloads = () => tree?.root.findAllByType(WatchDownload) ?? [];
+  render(page);
+  expect(downloads()).toHaveLength(0);
+  mockUser = { id: 'reader' };
+  mockAuthResolved = false;
+  render(<WatchVideoDetails post={video} clock={clock} />);
+  expect(downloads()).toHaveLength(0);
+  mockAuthResolved = true;
+  render(page);
+  expect(downloads()[0].props).toEqual({ viewerId: 'reader', postId: 'upload', mediaIndex: 3 });
+  const hidden = { ...video, metadata: { ...video.metadata, isSensitive: true } };
+  render(<WatchVideoDetails post={hidden} clock={clock} />);
+  expect(downloads()).toHaveLength(0);
+  render(<WatchVideoDetails post={video} clock={clock} actionsOnly />);
+  expect(downloads()).toHaveLength(0);
 });

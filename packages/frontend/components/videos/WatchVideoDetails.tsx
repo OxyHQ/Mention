@@ -37,6 +37,7 @@ import {
 } from './videoWarning';
 import { postAcceptsReplies } from '@/utils/postReplies';
 import { postPermalink } from '@/utils/postPermalink';
+import { WatchDownload } from './WatchDownload';
 import { WatchShareMenu } from './WatchShareMenu';
 import { postCaptions, type WatchClock } from './watchMedia';
 
@@ -53,7 +54,7 @@ export function WatchVideoDetails({
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
-  const { user } = useAuth();
+  const { user, canUsePrivateApi } = useAuth();
   const { ask } = useAskGemie();
   const canPost = useCanPost();
   const router = useRouter();
@@ -198,6 +199,14 @@ export function WatchVideoDetails({
             ) : undefined
           }
         />
+        {!actionsOnly && !concealed && clock && canUsePrivateApi && user?.id ? (
+          <WatchDownload
+            key={`${user.id}:${post.id}:${clock.mediaIndex}`}
+            viewerId={user.id}
+            postId={post.id}
+            mediaIndex={clock.mediaIndex}
+          />
+        ) : null}
         {clock && captions?.length ? (
           <Button
             testID="watch-transcript"
