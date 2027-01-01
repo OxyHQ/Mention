@@ -1,4 +1,5 @@
 import { webUrl } from '@/utils/webUrl';
+import { useBottomPromoFits } from '@oxy.so/bloom/bottom-promo';
 import { GetTheAppQR, useGetTheAppRoom } from '@oxy.so/bloom/get-the-app';
 import { PostReplyNavigationContext } from '@/components/Post/PostReplyNavigationContext';
 import { DeckHomeEntry } from '@/components/deck/DeckHomeEntry';
@@ -236,7 +237,8 @@ export default function AppLayout() {
   // (`MentionNavigation`); the anonymous invitation belongs to the main panel's
   // Bloom footer. Which of them shows follows the route and the session; Bloom hides
   // both under the keyboard.
-  const bottomContent = bottomBarContent({ pathname, isAuthenticated, isAuthResolved });
+  const promoFits = useBottomPromoFits();
+  const bottomContent = bottomBarContent({ pathname, isAuthenticated, isAuthResolved, promoFits });
   const appRoom = useGetTheAppRoom(true);
   const showDownload =
     appRoom > 0 && bottomContent === 'sign-in' && !wideWatch && !deckOpen && !onInsightsRoute;

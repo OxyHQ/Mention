@@ -34,10 +34,12 @@ export function bottomBarContent({
   pathname,
   isAuthenticated,
   isAuthResolved,
+  promoFits,
 }: {
   pathname: string | null | undefined;
   isAuthenticated: boolean;
   isAuthResolved: boolean;
+  promoFits: boolean;
 }): BottomBarContent {
   if (hidesBottomBar(pathname)) return null;
   // Public immersive video keeps navigation available instead of covering the reel
@@ -45,5 +47,8 @@ export function bottomBarContent({
   if (pathname === '/write' || pathname === '/clips' || pathname?.startsWith('/clips/'))
     return 'tabs';
   if (isAuthenticated) return 'tabs';
-  return isAuthResolved ? 'sign-in' : null;
+  if (!isAuthResolved) return null;
+  // The invitation and its legal links stay together. A short window keeps the
+  // same navigation as Clips so the promo cannot cover the video controls.
+  return promoFits ? 'sign-in' : 'tabs';
 }
