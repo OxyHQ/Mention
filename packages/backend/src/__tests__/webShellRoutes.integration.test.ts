@@ -3452,6 +3452,9 @@ describe('links back to the Mention homepage', () => {
   ] as const;
 
   const homeAnchor = (home: string) => `<a href="${home}">Mention</a>`;
+  /** The page's breadcrumb trail: the list inside its `mp-crumbs` navigation. */
+  const crumbsOf = (html: string) =>
+    /<nav class="mp-crumbs"[^>]*>(<ol>[\s\S]*?<\/ol>)<\/nav>/.exec(html)?.[1] ?? '';
   /** The page's footer, where its links back to the site are. */
   const footerOf = (html: string) =>
     /<footer class="mp-footer"[\s\S]*?<\/footer>/.exec(html)?.[0] ?? '';
@@ -3514,10 +3517,8 @@ describe('links back to the Mention homepage', () => {
       expect(footerOf(all.text)).toContain(homeAnchor(home));
       expect(footerOf(all.text)).toContain(`<a href="${explore}">`);
       // The front page of Watch: Mention, then the page itself.
-      expect(all.text).toMatch(
-        new RegExp(
-          `<nav class="mp-crumbs"[^>]*><ol><li>${homeAnchor(home).replace(/[?]/g, '\\?')}</li><li><span aria-current="page">Mention Watch</span></li></ol></nav>`,
-        ),
+      expect(crumbsOf(all.text)).toBe(
+        `<ol><li>${homeAnchor(home)}</li><li><span aria-current="page">Mention Watch</span></li></ol>`,
       );
 
       const tab = await request(makeApp()).get(`/watch/films${query}`).set('Host', apex);
@@ -3622,11 +3623,9 @@ describe('links back to the Mention homepage', () => {
         .get(`/p/${postId}${query}`)
         .set('User-Agent', 'facebookexternalhit/1.1');
       expect(res.status).toBe(200);
-      expect(res.text).toContain(homeAnchor(home));
-      expect(res.text).toMatch(
-        new RegExp(
-          `<nav class="mp-crumbs"[^>]*><ol><li>${homeAnchor(home).replace(/[?]/g, '\\?')}</li><li><a href="/@nate">Nate</a></li><li><span aria-current="page">${post}</span></li></ol></nav>`,
-        ),
+      expect(footerOf(res.text)).toContain(homeAnchor(home));
+      expect(crumbsOf(res.text)).toBe(
+        `<ol><li>${homeAnchor(home)}</li><li><a href="/@nate">Nate</a></li><li><span aria-current="page">${post}</span></li></ol>`,
       );
       // The post still links its author, as it did.
       expect(res.text).toContain('<h1 class="mp-name"><a href="/@nate">Nate</a></h1>');
