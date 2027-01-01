@@ -1099,7 +1099,7 @@
       "share": "共有…",
       "copyLinkFailed": "リンクをコピーできませんでした",
       "more": "@{{handle}}のその他の操作",
-      "askAlia": "@{{handle}} についてAliaに聞く",
+      "askAlia": "@{{handle}} についてGemiesに聞く",
       "analytics": "アナリティクス",
       "storyArchive": "ストーリーズのアーカイブ",
       "chat": "@{{handle}} さんとチャット",
@@ -2051,7 +2051,7 @@
     "chat": "チャット"
   },
   "header": {
-    "askAlia": "Aliaに聞く",
+    "askAlia": "Gemiesに聞く",
     "hideTabs": "タブを非表示",
     "showTabs": "タブを表示",
     "refresh": "更新"
@@ -3450,7 +3450,7 @@
     "unsave": "保存を解除",
     "share": "共有",
     "sendInAllo": "Allo で送信",
-    "askAlia": "この動画についてAliaに聞く",
+    "askAlia": "この動画についてGemiesに聞く",
     "askAliaPrompt": "Mentionのこの動画について教えて：「{{title}}」（{{link}}）",
     "fromAuthor": "{{name}} の動画",
     "related": "関連",

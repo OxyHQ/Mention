@@ -189,7 +189,7 @@ public struct WatchVideoDetails: View {
         ButtonGroup {
           Button(Icon(.sparkling))
           .iconOnly()
-          .label(String(localized: "videos.askAlia", defaultValue: "Ask Alia about this video"))
+          .label(String(localized: "videos.askAlia", defaultValue: "Ask Gemies about this video"))
           .onPress {
             AskAlia.shared.ask(
               prompt: String(

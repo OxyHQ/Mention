@@ -1099,7 +1099,7 @@
       "share": "Paylaş…",
       "copyLinkFailed": "Bağlantı kopyalanamadı",
       "more": "@{{handle}} için diğer seçenekler",
-      "askAlia": "Alia'ya @{{handle}} hakkında sor",
+      "askAlia": "Gemies'e @{{handle}} hakkında sor",
       "analytics": "Analizler",
       "storyArchive": "Hikaye arşivi",
       "chat": "@{{handle}} ile sohbet et",
@@ -2051,7 +2051,7 @@
     "chat": "Sohbet"
   },
   "header": {
-    "askAlia": "Alia’ya sor",
+    "askAlia": "Gemies’e sor",
     "hideTabs": "Sekmeleri gizle",
     "showTabs": "Sekmeleri göster",
     "refresh": "Yenile"
@@ -3450,7 +3450,7 @@
     "unsave": "Kaydedilenlerden çıkar",
     "share": "Paylaş",
     "sendInAllo": "Allo'da gönder",
-    "askAlia": "Alia'ya bu video hakkında sor",
+    "askAlia": "Gemies'e bu video hakkında sor",
     "askAliaPrompt": "Mention'daki bu videoyu bana anlat: “{{title}}” ({{link}})",
     "fromAuthor": "{{name}} tarafından",
     "related": "İlgili",

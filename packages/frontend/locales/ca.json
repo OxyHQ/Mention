@@ -1118,7 +1118,7 @@
       "share": "Comparteix…",
       "copyLinkFailed": "No s'ha pogut copiar l'enllaç",
       "more": "Més opcions per a @{{handle}}",
-      "askAlia": "Pregunta a l'Alia sobre @{{handle}}",
+      "askAlia": "Pregunta a Gemies sobre @{{handle}}",
       "analytics": "Analítiques",
       "storyArchive": "Arxiu de stories",
       "chat": "Xateja amb @{{handle}}",
@@ -2076,7 +2076,7 @@
     "chat": "Xat"
   },
   "header": {
-    "askAlia": "Pregunta a l’Alia",
+    "askAlia": "Pregunta a Gemies",
     "hideTabs": "Amaga les pestanyes",
     "showTabs": "Mostra les pestanyes",
     "refresh": "Actualitza"
@@ -3487,7 +3487,7 @@
     "unsave": "Treu dels desats",
     "share": "Comparteix",
     "sendInAllo": "Envia per Allo",
-    "askAlia": "Pregunta a l'Alia sobre aquest vídeo",
+    "askAlia": "Pregunta a Gemies sobre aquest vídeo",
     "askAliaPrompt": "Explica'm aquest vídeo de Mention: «{{title}}» ({{link}})",
     "fromAuthor": "De {{name}}",
     "related": "Relacionats",

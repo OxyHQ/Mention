@@ -1099,7 +1099,7 @@
       "share": "Bagikan…",
       "copyLinkFailed": "Tautan tidak dapat disalin",
       "more": "Opsi lain untuk @{{handle}}",
-      "askAlia": "Tanya Alia tentang @{{handle}}",
+      "askAlia": "Tanya Gemies tentang @{{handle}}",
       "analytics": "Analitik",
       "storyArchive": "Arsip cerita",
       "chat": "Ngobrol dengan @{{handle}}",
@@ -2051,7 +2051,7 @@
     "chat": "Obrolan"
   },
   "header": {
-    "askAlia": "Tanya Alia",
+    "askAlia": "Tanya Gemies",
     "hideTabs": "Sembunyikan tab",
     "showTabs": "Tampilkan tab",
     "refresh": "Muat ulang"
@@ -3450,7 +3450,7 @@
     "unsave": "Hapus dari tersimpan",
     "share": "Bagikan",
     "sendInAllo": "Kirim lewat Allo",
-    "askAlia": "Tanya Alia tentang video ini",
+    "askAlia": "Tanya Gemies tentang video ini",
     "askAliaPrompt": "Ceritakan tentang video ini di Mention: “{{title}}” ({{link}})",
     "fromAuthor": "Dari {{name}}",
     "related": "Terkait",

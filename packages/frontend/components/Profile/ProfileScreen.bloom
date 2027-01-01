@@ -983,7 +983,7 @@ public struct ProfileScreen: View {
                     label: String(
                       localized: "profile.actions.askAlia",
                       args: ["handle": account.username],
-                      defaultValue: "Ask Alia about @{handle}",
+                      defaultValue: "Ask Gemies about @{handle}",
                     ),
                     prompt: String(
                       localized: "profile.askAlia.prompt",

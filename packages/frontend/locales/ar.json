@@ -1175,7 +1175,7 @@
       "share": "مشاركة…",
       "copyLinkFailed": "تعذّر نسخ الرابط",
       "more": "خيارات أخرى لـ@{{handle}}",
-      "askAlia": "اسأل Alia عن @{{handle}}",
+      "askAlia": "اسأل Gemies عن @{{handle}}",
       "analytics": "التحليلات",
       "storyArchive": "أرشيف القصص",
       "chat": "الدردشة مع @{{handle}}",
@@ -2151,7 +2151,7 @@
     "chat": "الدردشة"
   },
   "header": {
-    "askAlia": "اسأل Alia",
+    "askAlia": "اسأل Gemies",
     "hideTabs": "إخفاء علامات التبويب",
     "showTabs": "إظهار علامات التبويب",
     "refresh": "تحديث"
@@ -3598,7 +3598,7 @@
     "unsave": "إزالة من المحفوظات",
     "share": "مشاركة",
     "sendInAllo": "إرسال عبر Allo",
-    "askAlia": "اسأل Alia عن هذا الفيديو",
+    "askAlia": "اسأل Gemies عن هذا الفيديو",
     "askAliaPrompt": "حدّثني عن هذا الفيديو على Mention: «{{title}}» ({{link}})",
     "fromAuthor": "من {{name}}",
     "related": "ذات صلة",

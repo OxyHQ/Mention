@@ -1099,7 +1099,7 @@
       "share": "Teilen…",
       "copyLinkFailed": "Link konnte nicht kopiert werden",
       "more": "Weitere Optionen für @{{handle}}",
-      "askAlia": "Alia zu @{{handle}} fragen",
+      "askAlia": "Gemies zu @{{handle}} fragen",
       "analytics": "Statistiken",
       "storyArchive": "Story-Archiv",
       "chat": "Mit @{{handle}} chatten",
@@ -2051,7 +2051,7 @@
     "chat": "Chat"
   },
   "header": {
-    "askAlia": "Alia fragen",
+    "askAlia": "Gemies fragen",
     "hideTabs": "Tabs ausblenden",
     "showTabs": "Tabs einblenden",
     "refresh": "Aktualisieren"
@@ -3450,7 +3450,7 @@
     "unsave": "Aus Gespeichertem entfernen",
     "share": "Teilen",
     "sendInAllo": "In Allo senden",
-    "askAlia": "Alia zu diesem Video fragen",
+    "askAlia": "Gemies zu diesem Video fragen",
     "askAliaPrompt": "Erzähl mir von diesem Video auf Mention: „{{title}}“ ({{link}})",
     "fromAuthor": "Von {{name}}",
     "related": "Verwandt",
