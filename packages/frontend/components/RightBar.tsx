@@ -41,7 +41,7 @@ function RightBarContent() {
 
   return (
     // No column `gap` — each child owns its own bottom margin, see `BaseWidget`.
-    <View className="flex-col px-[14px] pt-4">
+    <View className="flex-col px-[14px]">
       <SearchBar />
       <WidgetManager screenId="home" topicTerm={topicTerm} />
       {Platform.OS === 'web' && <RightBarFooter />}
