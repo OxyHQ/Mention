@@ -417,21 +417,31 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  // mention.org is the same web app on a second host: everything the apex gets,
-  // the alias gets, from the same CDN, and api.mention.org stays the API.
-  it('proxies the alias apex (`mention.org`) exactly like the apex, by X-Forwarded-Host or Host', async () => {
+  // mention.org is the same web app on a second host. It is an alias of the canonical
+  // web origin (`mention.earth` in this suite, as `config.web.origin` says), so a page the
+  // shell would answer there is sent to the canonical host in one hop instead.
+  it('sends the alias apex (`mention.org`) to the canonical origin instead of serving its shell', async () => {
     const fetchMock = stubCdn();
 
     for (const header of ['X-Forwarded-Host', 'Host']) {
       const res = await request(makeApp()).get('/explore?tab=latest').set(header, ALIAS_APEX);
-      expect(res.status).toBe(200);
-      expect(res.text).toContain('id="root"');
-      expect(res.body.who).toBeUndefined();
+      expect(res.status).toBe(301);
+      expect(res.headers.location).toBe('https://mention.earth/explore?tab=latest');
+      expect(res.headers.vary).toContain('Accept');
+      expect(res.text).not.toContain('id="root"');
     }
+    // The alias's shell is fetched only to learn it is a page; never relayed.
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    for (const call of fetchMock.mock.calls) {
-      expect(String(call[0])).toBe('https://shell.mention.earth/explore?tab=latest');
-    }
+  });
+
+  it('serves a file at an alias host from the CDN, never redirected', async () => {
+    const fetchMock = stubCdn({ contentType: 'image/png', body: 'png-bytes' });
+
+    const res = await request(makeApp()).get('/icons/icon-192.png').set('Host', ALIAS_APEX);
+
+    expect(res.status).toBe(200);
+    expect(res.headers.location).toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('does NOT proxy the alias API host — `api.mention.org` is the API', async () => {

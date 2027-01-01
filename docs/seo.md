@@ -340,7 +340,8 @@ the `@` into `%40` (starter pack pages did until 2026-12-13).
 Every other spelling of a page is answered by ONE permanent redirect to the
 canonical one (`canonicalRequestUrl`, before any page route; apex hosts, GET and
 HEAD, never an ActivityPub request, `/ap/`, `/.well-known/`, `/nodeinfo`, `/xrpc`
-or `/media`). It decodes `%40` to `@` (no other escape), drops a trailing slash
+or `/media`). It decodes `%40` to `@` (in a profile path only, and no other
+escape), drops a trailing slash
 (not the root's), lowercases the handle of a profile path, local or
 `user@domain` (every username is lowercase; what follows the handle is left as
 written), puts a hashtag in its `normalizeHashtag` form, and drops click-tracking
@@ -350,6 +351,34 @@ Canonicals, `og:url`, JSON-LD and sitemap entries are written lowercase. `/notif
 notifications are at `/activity`), and no rule sends it anywhere. All of them combine
 into a single hop, and the target is a fixed point, so there is no chain and no
 loop.
+
+## The old domain
+
+`mention.earth` is an alias of the web app, not a second copy of it
+(`config.web.hosts`: the canonical origin first, then each alias; a `www.` twin of
+any of them is an alias too). The Cloudflare redirect rule on that zone
+(`mention_earth_to_org`, a dashboard setting that is not in any repository) sends
+human page views to `mention.org` but exempts every request that asks for
+ActivityPub, so that a fediverse server reaches the actor. Such a request for a
+page with no ActivityPub form (the homepage, a remote profile such as
+`/@nymag.com@bsky.social`, `/hashtag/ccc`) negotiated down to `text/html` and was
+served the app from the old host, an indexable duplicate. The service therefore
+answers the rule itself (`packages/backend/src/services/webshell/aliasHostRedirect.ts`, ahead of every
+page route, and again in `packages/backend/src/middleware/apexFrontendProxy.ts` for any HTML the app shell would
+relay): a GET or HEAD for a page at an alias host is ONE `301` to
+`config.web.origin` at the canonical spelling of `canonicalRequestUrl` (`%40` in a
+profile path, the handle in lowercase, no trailing slash, the query kept, tracking
+parameters dropped), so the target is already where `mention.org` would have sent
+it. The response carries `Vary: Accept`, since another `Accept` at the same address
+is answered with ActivityPub.
+
+Left as they are: `/ap/*`, `/.well-known/*`, `/nodeinfo`, `/xrpc`, `/media`,
+`/assets`, `/_expo` and `/oembed` (`NOT_A_PAGE`); any path whose last segment has a
+file extension (`/robots.txt`, a sitemap, an image, `/trust.php`), except a profile
+path, whose handle ends in a domain; a non-GET; and an ActivityPub request for the
+two addresses that answer it, a local profile (`/@user`, a redirect to the actor) and
+a post (`/p/<id>`, a redirect to its object). Bluesky handles
+(`<label>.mention.earth`) and the API hosts are not web hosts and never reach it.
 
 ## Crawlable links
 
@@ -386,8 +415,9 @@ and that a profile renders one `<h1>` and anchors to its posts
 A public page of a remote account (the fediverse, Bluesky or a bridged
 network) is treated like a local one: `index,follow`, a self-canonical on the
 web origin (never the origin server's page). The server HTML links the original
-visibly. It is never listed in a sitemap, which holds Mention's own pages only
-([below](#discovery-and-operations)); its hashtags do count towards Mention's hashtag pages. It is
+visibly. The sitemaps list Mention's own pages and one bounded shard of the remote
+pages that carry the most search value ([below](#discovery-and-operations)); its
+hashtags do count towards Mention's hashtag pages. It is
 `noindex`, and counts towards nothing, only when:
 
 - the post is sensitive or adult ([below](#sensitive-and-adult-content)), is
@@ -592,17 +622,54 @@ names no file is a plain `404`.
 - `starter-packs-*`: Mention's own starter packs that name at least three
   accounts and whose owner is a listable local author (`starterPackPage.ts`);
 - `hashtags-*`: `/hashtag/<tag>` carried by at least five posts of listable
-  accounts that are not adult.
+  accounts that are not adult;
+- `remote-00-0.xml`: the bounded remote shard ([below](#the-remote-shard)).
 - `videos.xml`: Mention's own videos (the newest 40,000), by their watch pages,
   with Google's video extension (title, description, poster, file, player,
   duration, publication date); only when the build listed one.
 
-Only Mention's own pages are listed. A remote account is one with a
-`federated_actors` row, whatever its handle looks like: the sitemap queries
-exclude its posts (and a post with a federation origin) before Oxy is asked who
-the authors are. Its pages stay indexable and are reached by links. Until
-2026-12-13 the index also listed them (`profiles-01-*`, `posts-01-<day>-*`,
-millions of URLs); those names are `410 Gone`.
+Mention's own pages fill every child but one. A remote account is one with a
+`federated_actors` row, whatever its handle looks like: the profile and post
+queries exclude its posts (and a post with a federation origin) before Oxy is asked
+who the authors are. Its pages stay indexable and are reached by links. Until
+2026-12-13 the index listed them all (`profiles-01-*`, `posts-01-<day>-*`,
+millions of URLs); those names are `410 Gone`, and only the shard below lists any.
+
+### The remote shard
+
+`remote-00-0.xml` lists at most 6,000 URLs (`REMOTE_SITEMAP_URL_CAP`): up to 2,000
+remote profiles and their best posts, built offline with the other sitemaps
+(`buildRemoteSitemaps`, every six hours) and never by a request. It lists what
+carries the most search value and nothing else:
+
+- **Who.** The remote accounts with the most followers at their origin (the count
+  the origin reports), at least 25, that have at least three indexable posts here.
+  A profile brings its three most engaged posts (likes, boosts and replies, then
+  the newest), in the accounts' order, until the cap is reached.
+- **Every check a remote page's robots read.** The actor opt-outs
+  (`federatedSearchOptOutExists`: `indexable: false`, not `discoverable`, hidden
+  from signed-out readers, an actor not read since it records `indexable`),
+  suspended actors, a private profile or an opt-out from search engines in Mention's
+  settings, Oxy's public gate (an archived or restricted account is not returned),
+  adult accounts (what the account or its origin says, or what it posted lately),
+  thin profiles (no bio and fewer than three posts), an Ethos below zero (zero or
+  more is listed; read in one batch, and no verdict is "not negative"), and for a post:
+  public and published, not a boost, no content warning, not sensitive or adult, not
+  thin (`isThinRemotePost`, counting the replies its origin reported), and no
+  `geo_restrict` directive. A post is listed only with its author.
+- **URLs** are the canonical ones (`/@user@host` with a literal `@` and the handle
+  in lowercase, `/p/<id>`), each with the time its page last changed: a profile's is
+  its newest indexable post's, a post's its creation or last edit, never an
+  `updated_at` a like or a refresh moves.
+- **The offline seed list.** `bun packages/backend/dist/src/scripts/buildSitemaps.js
+  --remote-seed=<file>` takes one remote handle (`@user@host`), profile or post URL
+  (the URLs Search Console still lists from `mention.earth` will do, encoded or not)
+  or post id per line, remembers the list in the sitemap cache for every later build
+  (a new file replaces it) and builds at once. A seed only names a candidate and
+  takes a place before the ranked ones: it is put through every check above, and
+  the same cap, and a seed that fails one is left out. The follower and post floors
+  are the only thing a seed skips. A post named brings its author's profile with it.
+  No environment variable, secret or flag is involved.
 
 A page holds at most 40,000 URLs, below the protocol's 50,000, and one month's
 posts: a month's pages are numbered from 0, and change only when one of its own

@@ -42,6 +42,7 @@ import {
   shellInlineScriptHashes,
 } from '../services/webshell/webShellDocument';
 import { appRouteLabel, appRoutePolicy } from '../services/webshell/appRoutePolicy';
+import { aliasCanonicalUrl, redirectToCanonicalUrl } from '../services/webshell/aliasHostRedirect';
 import {
   buildDocumentHeadHtml,
   mapAppRouteOg,
@@ -319,6 +320,18 @@ async function proxyToFrontend(req: Request, res: Response): Promise<void> {
     if (hashedAsset) res.end();
     else res.type('text/plain').send('Not found');
     return;
+  }
+
+  // The app is the canonical host's page. An alias host (`mention.earth`) whose request
+  // falls through to the shell, whatever its `Accept`, is sent to that host instead of
+  // served a second copy of it: one permanent hop (`aliasHostRedirect.ts`).
+  if (isHtmlContentType(contentType)) {
+    const canonical = aliasCanonicalUrl(req);
+    if (canonical) {
+      upstream.resume();
+      redirectToCanonicalUrl(res, canonical);
+      return;
+    }
   }
 
   let status = upstream.statusCode ?? 502;

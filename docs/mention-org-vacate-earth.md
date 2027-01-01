@@ -60,7 +60,10 @@ records of what happened.
   relays every non-file request, ActivityPub and `/.well-known/*` included, to `api.mention.org`.
   Human page views on mention.earth and `www.mention.earth` get a 301 (`mention_earth_to_org`, a
   hand-set Cloudflare rule that exempts `/.well-known/*`, `/ap/*`, `/nodeinfo`, assets, non-GET and
-  ActivityPub `Accept`).
+  ActivityPub `Accept`). The rule is a dashboard setting, in no repository. Its ActivityPub exemption
+  used to let a page with no ActivityPub form (the homepage, a remote profile, a hashtag) through to
+  the service, which served it as HTML from mention.earth; the service now answers that one hop
+  itself, with a 301 to the canonical page ([seo](./seo.md#the-old-domain)).
 - **API.** `api.mention.org` is primary. `api.mention.earth` is the same service and is still the
   default of the MCP server (`packages/mcp/lib/config.ts`), of the publishing SDK's API client,
   of Oxy Move (`oxy-infra app-move.tf`) and of Oxy's account-events webhook.

@@ -17,8 +17,11 @@
  *    retired 64-bucket and numeric shard names;
  *  - a fresh catalog is not rebuilt by the job;
  *  - Mention's own posts are listed with their images and an honest lastmod;
- *  - no remote account's profile, post or video is listed, whatever its handle
- *    looks like, and the children an earlier build listed them in are gone;
+ *  - no remote account's video is listed, and a remote profile or post only in
+ *    the one bounded remote shard: the best-followed accounts with substantial
+ *    public posts, each passing every check a remote page's robots read, within
+ *    a cap, plus an offline seed list put through the same checks; the children
+ *    an earlier build listed remote accounts in are gone;
  *  - hashtags count remote posts too, unless their origin or their author opted
  *    out, and are counted again once a day;
  *  - channels are listed with the profiles at `/@<handle>` (the `/c/` family is
@@ -127,6 +130,7 @@ import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { federatedActors, posts, userSettings } from '../db/schema';
 import {
   buildAllSitemaps,
+  buildRemoteSitemaps,
   buildSitemapsIfDue,
   sitemapsAreDue,
   removedPostUrls,
@@ -140,6 +144,7 @@ import {
   queuePostForIndexNow,
 } from '../services/webshell/indexNow';
 import { flushIndexNow } from '../services/webshell/indexNowJob';
+import { saveRemoteSitemapSeeds } from '../services/webshell/remoteSitemapSeeds';
 import { SUBSTANTIAL_TEXT, clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
 const scope = postScope('seo-sitemap-build');
@@ -578,7 +583,7 @@ describe('SEO sitemaps', () => {
       }
     }
 
-    it('lists no remote profile or post, however indexable', async () => {
+    it('lists no remote profile or post in the profile and post sitemaps, however indexable', async () => {
       await seedActor('listed', { summary: 'Writes about bicycles' });
       const post = await seedRemotePost('listed', { hashtags: [tagOf('bikes')] });
       await seedTagged('listed', tagOf('bikes'), 4);
@@ -643,6 +648,337 @@ describe('SEO sitemaps', () => {
         expect(index.text).not.toContain(path);
         expect((await request(app).get(path)).status).toBe(410);
       }
+    });
+
+    describe('the bounded remote shard', () => {
+      /** More followers than any fixture another file seeds, so these rank first. */
+      const FOLLOWERS = 5_000_000;
+      const SHARD = '/sitemaps/remote-00-0.xml';
+      const handle = (local: string) => handleOf(local).toLowerCase();
+
+      /** Oxy's word on remote accounts: a federated profile with its handle and, if any, a bio. */
+      function oxyKnowsRemote(accounts: Record<string, { local: string; bio?: string }>) {
+        const fallback = serviceRequest.getMockImplementation() as (
+          method: string,
+          url: string,
+          body: { ids: string[] },
+        ) => Promise<unknown[]>;
+        serviceRequest.mockImplementation(
+          async (method: string, url: string, body: { ids: string[] }) => [
+            ...body.ids
+              .filter((id) => accounts[id])
+              .map((id) => ({
+                id,
+                username: handleOf(accounts[id].local),
+                type: 'federated',
+                isFederated: true,
+                name: { displayName: accounts[id].local },
+                ...(accounts[id].bio ? { bio: accounts[id].bio } : {}),
+              })),
+            ...(await fallback(method, url, { ids: body.ids.filter((id) => !accounts[id]) })),
+          ],
+        );
+      }
+
+      /** A remote account with a bio, followers and `count` posts, the first newest. */
+      async function seedRankable(
+        local: string,
+        options: {
+          followers?: number;
+          count?: number;
+          actor?: Partial<typeof federatedActors.$inferInsert>;
+        } = {},
+      ) {
+        await seedActor(local, {
+          summary: 'Writes about bicycles',
+          followersCount: options.followers ?? FOLLOWERS,
+          ...options.actor,
+        });
+        const ids: string[] = [];
+        for (let index = 0; index < (options.count ?? 4); index += 1) {
+          const post = await seedRemotePost(local, {
+            createdAt: new Date(Date.UTC(2026, 10, 20 - index, 12)),
+          });
+          ids.push(post.id);
+        }
+        return ids;
+      }
+
+      async function setLikes(id: string, likes: number) {
+        await getDb().update(posts).set({ statsLikesCount: likes }).where(eq(posts.id, id));
+      }
+
+      it('lists the best-followed profiles and their most engaged posts, in the index', async () => {
+        const ids = await seedRankable('star', { count: 5 });
+        await setLikes(ids[4], 40);
+        await setLikes(ids[3], 30);
+        await setLikes(ids[2], 20);
+        oxyKnowsRemote({ [scope.user('star')]: { local: 'star' } });
+
+        await buildAllSitemaps();
+
+        const app = makeApp();
+        const index = await request(app).get('/sitemap.xml');
+        expect(index.text).toContain(`${config.web.origin}${SHARD}`);
+        const shard = await request(app).get(SHARD);
+        expect(shard.status).toBe(200);
+        // A literal @ and the handle in lowercase; a real lastmod (its newest post's).
+        expect(shard.text).toContain(
+          `<url><loc>${config.web.origin}/@${handle('star')}</loc><lastmod>2026-11-20T12:00:00.000Z</lastmod></url>`,
+        );
+        expect(shard.text).not.toContain('%40');
+        // Its three most engaged posts, not the other two.
+        for (const id of [ids[4], ids[3], ids[2]]) {
+          expect(shard.text).toContain(`<loc>${config.web.origin}/p/${id}</loc>`);
+        }
+        for (const id of [ids[0], ids[1]]) expect(shard.text).not.toContain(id);
+        // Remote pages stay out of the local profile and post sitemaps.
+        expect(await sitemapsOf('profiles')).not.toContain(handle('star'));
+        expect(await sitemapsOf('posts')).not.toContain(ids[4]);
+      });
+
+      it('needs followers and several posts of its own from an account nobody named', async () => {
+        await seedRankable('few-followers', { followers: 5 });
+        await seedRankable('few-posts', { count: 2 });
+        await seedRankable('listed');
+        oxyKnowsRemote({
+          [scope.user('few-followers')]: { local: 'few-followers' },
+          [scope.user('few-posts')]: { local: 'few-posts' },
+          [scope.user('listed')]: { local: 'listed' },
+        });
+
+        await buildAllSitemaps();
+
+        const shard = (await request(makeApp()).get(SHARD)).text;
+        expect(shard).toContain(`/@${handle('listed')}<`);
+        expect(shard).not.toContain(handle('few-followers'));
+        expect(shard).not.toContain(handle('few-posts'));
+      });
+
+      it.each([
+        ['states indexable: false', { indexable: false }],
+        ['is not discoverable', { discoverable: false }],
+        ['hides from signed-out readers', { requiresSignIn: true }],
+        ['is suspended', { suspended: true }],
+        [
+          'was never read since `indexable` is recorded',
+          { indexable: null, lastFetchedAt: new Date('2026-10-01T00:00:00.000Z') },
+        ],
+      ])('leaves out an account whose actor %s', async (_label, actor) => {
+        await seedRankable('out', { actor });
+        oxyKnowsRemote({ [scope.user('out')]: { local: 'out' } });
+
+        await buildAllSitemaps();
+
+        expect((await request(makeApp()).get(SHARD)).text).not.toContain(handle('out'));
+      });
+
+      it('leaves out an account that hides its profile or opted out of search engines on Mention', async () => {
+        for (const [local, settings] of [
+          ['private', { privacyProfileVisibility: 'private' }],
+          ['opted', { privacySearchEngineIndexing: false }],
+        ] as const) {
+          await seedRankable(local);
+          await getDb()
+            .insert(userSettings)
+            .values({ oxyUserId: scope.user(local), ...settings });
+        }
+        oxyKnowsRemote({
+          [scope.user('private')]: { local: 'private' },
+          [scope.user('opted')]: { local: 'opted' },
+        });
+        try {
+          await buildAllSitemaps();
+
+          const shard = (await request(makeApp()).get(SHARD)).text;
+          expect(shard).not.toContain(handle('private'));
+          expect(shard).not.toContain(handle('opted'));
+        } finally {
+          await getDb()
+            .delete(userSettings)
+            .where(
+              sql`${userSettings.oxyUserId} in (${scope.user('private')}, ${scope.user('opted')})`,
+            );
+        }
+      });
+
+      it('leaves out an adult account and one that Oxy does not return', async () => {
+        await seedRankable('adult');
+        await seedRankable('hidden');
+        await seedRankable('fine');
+        oxyKnowsRemote({
+          [scope.user('adult')]: { local: 'adult', bio: 'porn' },
+          [scope.user('fine')]: { local: 'fine' },
+        });
+
+        await buildAllSitemaps();
+
+        const shard = (await request(makeApp()).get(SHARD)).text;
+        expect(shard).toContain(`/@${handle('fine')}<`);
+        expect(shard).not.toContain(handle('adult'));
+        expect(shard).not.toContain(handle('hidden'));
+      });
+
+      it('leaves out a remote account that hardly posts and has no bio, however it was named', async () => {
+        // No bio and one post: its page is `noindex` as thin.
+        await seedActor('thin', { followersCount: FOLLOWERS });
+        await seedRemotePost('thin');
+        oxyKnowsRemote({ [scope.user('thin')]: { local: 'thin' } });
+        await saveRemoteSitemapSeeds({ handles: [handle('thin')], postIds: [] });
+
+        await buildAllSitemaps();
+
+        expect((await request(makeApp()).get(SHARD)).text).not.toContain(handle('thin'));
+      });
+
+      describe('with Ethos scoring on', () => {
+        it('leaves out an account below zero and lists one at zero', async () => {
+          await seedRankable('negative');
+          await seedRankable('zero');
+          oxyKnowsRemote({
+            [scope.user('negative')]: { local: 'negative' },
+            [scope.user('zero')]: { local: 'zero' },
+          });
+          scoringOn({ [scope.user('negative')]: -1, [scope.user('zero')]: 0 });
+
+          await buildAllSitemaps();
+
+          const shard = (await request(makeApp()).get(SHARD)).text;
+          expect(shard).toContain(`/@${handle('zero')}<`);
+          expect(shard).not.toContain(handle('negative'));
+        });
+      });
+
+      it('leaves out a post that is sensitive, behind a warning, thin, a boost or not public', async () => {
+        const ids = await seedRankable('mixed', { count: 3 });
+        const variants = {
+          variants: [{ source: 'author' as const, text: SUBSTANTIAL_TEXT, tag: 'en' }],
+        };
+        const sensitive = await seedRemotePost('mixed', { metadata: { isSensitive: true } });
+        const warned = await seedRemotePost('mixed', {
+          federation: {
+            activityId: `${origin}/activities/warned`,
+            actorUri: `${origin}/users/mixed`,
+            spoilerText: 'cw',
+          },
+        });
+        const thin = await seedRemotePost('mixed', {
+          content: { variants: [{ source: 'author', text: 'hi there', tag: 'en' }] },
+        });
+        const followersOnly = await seedRemotePost('mixed', {
+          visibility: PostVisibility.FOLLOWERS_ONLY,
+          content: variants,
+        });
+        const boost = await seedRemotePost('mixed', {
+          type: PostType.REPOST,
+          boostOf: ids[0],
+          content: variants,
+        });
+        for (const post of [sensitive, warned, thin, followersOnly, boost]) {
+          await setLikes(post.id, 1_000);
+        }
+        oxyKnowsRemote({ [scope.user('mixed')]: { local: 'mixed' } });
+
+        await buildAllSitemaps();
+
+        const shard = (await request(makeApp()).get(SHARD)).text;
+        for (const [name, post] of Object.entries({
+          sensitive,
+          warned,
+          thin,
+          followersOnly,
+          boost,
+        })) {
+          expect(shard.includes(post.id), name).toBe(false);
+        }
+        for (const id of ids) expect(shard).toContain(`/p/${id}<`);
+      });
+
+      it('never lists more than its cap, the best-followed accounts first', async () => {
+        await seedRankable('first', { followers: FOLLOWERS + 3 });
+        await seedRankable('second', { followers: FOLLOWERS + 2 });
+        await seedRankable('third', { followers: FOLLOWERS + 1 });
+        await seedRankable('fourth', { followers: FOLLOWERS });
+        oxyKnowsRemote(
+          Object.fromEntries(
+            ['first', 'second', 'third', 'fourth'].map((local) => [scope.user(local), { local }]),
+          ),
+        );
+
+        // A first build puts the shard in the catalog; the small one replaces its page.
+        await buildAllSitemaps();
+        const built = await buildRemoteSitemaps(undefined, {
+          urlCap: 6,
+          maxProfiles: 3,
+          postsPerProfile: 2,
+        });
+
+        expect(built).toMatchObject({ profiles: 3, posts: 3 });
+        const shard = (await request(makeApp()).get(SHARD)).text;
+        expect(shard.match(/<loc>/g)?.length ?? 0).toBeLessThanOrEqual(6);
+        expect(shard).toContain(`/@${handle('first')}<`);
+        expect(shard).toContain(`/@${handle('third')}<`);
+        expect(shard).not.toContain(handle('fourth'));
+      });
+
+      describe('from an offline seed list', () => {
+        it('lists a named account below the floors and a named post, through the same checks', async () => {
+          // Below both floors: named by the seed list, it is looked at.
+          await seedActor('seeded', { summary: 'Writes about bicycles', followersCount: 2 });
+          const seededPost = await seedRemotePost('seeded');
+          // Named, but its post is thin and its actor opted out.
+          await seedActor('seeded-out', { summary: 'Bikes', indexable: false });
+          const outPost = await seedRemotePost('seeded-out');
+          await seedActor('other', { summary: 'Bikes', followersCount: 1 });
+          const thin = await seedRemotePost('other', {
+            content: { variants: [{ source: 'author', text: 'hi there', tag: 'en' }] },
+          });
+          const fine = await seedRemotePost('other');
+          oxyKnowsRemote({
+            [scope.user('seeded')]: { local: 'seeded' },
+            [scope.user('seeded-out')]: { local: 'seeded-out' },
+            [scope.user('other')]: { local: 'other' },
+          });
+          await saveRemoteSitemapSeeds({
+            handles: [handle('seeded'), handle('seeded-out')],
+            postIds: [thin.id, fine.id, outPost.id],
+          });
+
+          await buildAllSitemaps();
+
+          const shard = (await request(makeApp()).get(SHARD)).text;
+          expect(shard).toContain(`/@${handle('seeded')}<`);
+          expect(shard).toContain(`/p/${seededPost.id}<`);
+          // A named post brings its author's profile, and is judged alone.
+          expect(shard).toContain(`/@${handle('other')}<`);
+          expect(shard).toContain(`/p/${fine.id}<`);
+          expect(shard).not.toContain(thin.id);
+          // An opted-out actor is not listed because someone named it.
+          expect(shard).not.toContain(handle('seeded-out'));
+          expect(shard).not.toContain(outPost.id);
+        });
+
+        it('is remembered by the builds that follow', async () => {
+          await seedActor('kept', { summary: 'Writes about bicycles', followersCount: 3 });
+          await seedRemotePost('kept');
+          oxyKnowsRemote({ [scope.user('kept')]: { local: 'kept' } });
+          await saveRemoteSitemapSeeds({ handles: [handle('kept')], postIds: [] });
+
+          await buildAllSitemaps();
+          await buildAllSitemaps();
+
+          expect((await request(makeApp()).get(SHARD)).text).toContain(`/@${handle('kept')}<`);
+        });
+      });
+
+      it('answers 410 for a page of it the catalog does not list', async () => {
+        await seedRankable('listed');
+        oxyKnowsRemote({ [scope.user('listed')]: { local: 'listed' } });
+        await buildAllSitemaps();
+
+        expect((await request(makeApp()).get('/sitemaps/remote-00-1.xml')).status).toBe(410);
+        expect((await request(makeApp()).get('/sitemaps/remote-01-0.xml')).status).toBe(410);
+      });
     });
 
     it.each([

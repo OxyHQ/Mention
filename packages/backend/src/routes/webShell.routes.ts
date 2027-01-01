@@ -132,6 +132,12 @@ import { readerCountry } from '../utils/readerCountry';
 import { postGeoVerdict } from '../services/moderation/directives/postGeoRestrictions';
 import { requestLanguageCandidates } from '../utils/viewerLanguage';
 import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
+import {
+  LOCAL_PROFILE_RE,
+  POST_PAGE_RE,
+  redirectAliasPageToCanonical,
+  wantsActivityPub,
+} from '../services/webshell/aliasHostRedirect';
 import { loadOriginReplies } from '../services/webshell/postSearchText';
 import { loadJobPageOg } from '../services/webshell/jobPage';
 import { loadStarterPackPage, starterPackFrame } from '../services/webshell/starterPackPage';
@@ -258,8 +264,6 @@ const HEAD_HINTS =
   `<link rel="preconnect" href="${config.publicApiUrl}" crossorigin>` +
   `<link rel="preconnect" href="${OXY_MEDIA_CDN_ORIGIN}" crossorigin>`;
 
-/** A LOCAL profile path: a single `@handle` segment with no second `@` and no sub-tab. */
-const LOCAL_PROFILE_RE = /^\/@([^/@]+)$/;
 /** Any root profile URL, including federated handles containing a second `@`. */
 const PROFILE_ROOT_RE = /^\/@([^/]+)$/;
 
@@ -273,13 +277,6 @@ const FALLBACK_SHELL =
   '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Mention</title>' +
   '</head><body><div id="root"></div></body></html>';
-
-/** Whether the `Accept` header asks for ActivityPub JSON (Mastodon may send `ld+json`). */
-function wantsActivityPub(accept: string | undefined): boolean {
-  if (!accept) return false;
-  const value = accept.toLowerCase();
-  return value.includes('activity+json') || value.includes('ld+json');
-}
 
 /** The cached profile for a handle, SWR-backed. Null when unknown or unreachable. */
 async function cachedProfile(
@@ -1008,6 +1005,9 @@ function isVerifiedCrawler(req: Request): boolean {
 }
 
 const router = Router();
+
+// A page asked for at an alias host (mention.earth) is sent to the canonical origin first, in one hop.
+router.use(redirectAliasPageToCanonical);
 
 /**
  * A page request for any spelling but the canonical one is sent once,
@@ -1838,7 +1838,7 @@ async function servePostNotFound(
 }
 
 router.get(
-  namedRoutePattern(/^\/p\/([^/]+)\/?$/, '/p/:id'),
+  namedRoutePattern(POST_PAGE_RE, '/p/:id'),
   webShellRateLimiter,
   async (req: Request, res: Response) => {
     const id = req.params[0];

@@ -539,6 +539,7 @@ describe('webShell routes (integration)', () => {
 
   it('sends every other spelling of a page to its canonical URL in one hop', async () => {
     const hosts = [config.web.origin, ...config.web.aliasOrigins].map((o) => new URL(o).hostname);
+    const canonicalHost = hosts[0];
     for (const host of hosts) {
       const cases: Array<[string, string]> = [
         ['/@adamsteer%40mapstodon.space', '/@adamsteer@mapstodon.space'],
@@ -554,11 +555,16 @@ describe('webShell routes (integration)', () => {
       for (const [from, to] of cases) {
         const res = await request(makeApp()).get(from).set('Host', host);
         expect(res.status, `${host}${from}`).toBe(301);
-        expect(res.headers.location).toBe(to);
+        // An alias host sends the page to the canonical origin at once: one hop, not two.
+        expect(res.headers.location).toBe(
+          host === canonicalHost ? to : `${config.web.origin}${to}`,
+        );
       }
       const head = await request(makeApp()).head('/@a%40b.example').set('Host', host);
       expect(head.status).toBe(301);
-      expect(head.headers.location).toBe('/@a@b.example');
+      expect(head.headers.location).toBe(
+        host === canonicalHost ? '/@a@b.example' : `${config.web.origin}/@a@b.example`,
+      );
     }
   });
 
@@ -578,6 +584,28 @@ describe('webShell routes (integration)', () => {
 
     const post = await request(makeApp()).post('/explore/').set('Host', host);
     expect(post.status).not.toBe(301);
+  });
+
+  it('sends an alias host ActivityPub request for a page with no ActivityPub form to the canonical origin', async () => {
+    const [, alias] = [config.web.origin, ...config.web.aliasOrigins].map(
+      (origin) => new URL(origin).hostname,
+    );
+    for (const accept of [
+      'application/activity+json',
+      'application/ld+json; profile="https://www.w3.org/ns/activitystreams"',
+    ]) {
+      for (const [from, to] of [
+        ['/', '/'],
+        ['/@nymag.com@bsky.social', '/@nymag.com@bsky.social'],
+        ['/@NYMag.com%40Bsky.Social/', '/@nymag.com@bsky.social'],
+        ['/hashtag/ccc', '/hashtag/ccc'],
+      ]) {
+        const res = await request(makeApp()).get(from).set('Host', alias).set('Accept', accept);
+        expect(res.status, from).toBe(301);
+        expect(res.headers.location).toBe(`${config.web.origin}${to}`);
+        expect(res.headers.vary).toContain('Accept');
+      }
+    }
   });
 
   describe("a post's video pages", () => {
@@ -3091,7 +3119,7 @@ describe('webShell post ActivityPub negotiation', () => {
       },
       { 'User-Agent': 'Googlebot/2.1 (+http://www.google.com/bot.html)' },
     ]) {
-      const res = await fetchAs(postId, 'mention.org', headers);
+      const res = await fetchAs(postId, new URL(config.web.origin).hostname, headers);
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toContain('text/html');
       expect(res.headers.location).toBeUndefined();
