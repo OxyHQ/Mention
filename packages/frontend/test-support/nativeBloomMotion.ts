@@ -5,9 +5,14 @@ jest.mock('react-native-reanimated', () => {
   const { Animated, Easing } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
     __esModule: true,
+    ...jest.requireActual('react-native-reanimated/src/interpolation'),
+    ...jest.requireActual('react-native-reanimated/src/isSharedValue'),
     default: Animated,
     Easing,
     useSharedValue: (value: unknown) => ({ value }),
+    useDerivedValue: (read: () => unknown) => ({ value: read() }),
+    useAnimatedReaction: jest.fn(),
+    useAnimatedScrollHandler: jest.fn(),
     useAnimatedProps: (read: () => unknown) => read(),
     useAnimatedStyle: (read: () => unknown) => read(),
     useFrameCallback: () => ({ setActive: jest.fn() }),
