@@ -494,6 +494,14 @@ finer age than the band (under 13, teen, adult).
 
 An editing master (`download.master`) is read where it is and re-encoded whole for streaming.
 
+**Trimming a source's head.** A public-domain transfer may open with a modern distributor's logo or a
+reissue certificate that is not the film. `download.trimStartSec` cuts that many seconds off the start of
+the downloaded file: the seed (`streamingEncodeArgs`, `scripts/lib/filmEncoding.ts`) re-encodes the feature
+with the cut on the output, so it is frame-accurate and every stream loses the same head, and it never
+copies the picture when it cuts (a negative value, or one with `copyVideo`, stops the run). The frames of
+`backdrop`, `poster` and `trailer` (and `intro`) are read from the stored, trimmed file, so their `at` is
+against the feature as it is stored, not against the download. Not with `master`.
+
 **HDR sources.** A file that is HDR but does not say so (untagged PQ, as Netflix's Meridian MP4) names how it
 is coded in the definition's `hdr` (`transfer`, `primaries`, `matrix`, `tonemap`, and the `height` of the
 master). The seed (`hdrToSdrArgs`, `scripts/lib/filmEncoding.ts`) then states that colour (setparams), takes

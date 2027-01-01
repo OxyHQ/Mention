@@ -53,6 +53,12 @@ export interface StreamingEncode {
   copyVideo?: boolean;
   /** The feature's length: the muxed file never runs past it. */
   durationSec?: number;
+  /**
+   * Seconds cut from the start of the source (a distributor's logo a public-domain transfer opens
+   * with). The cut is the output's, so every stream (an own sound file, the extra tracks) loses the
+   * same head, and the picture is re-encoded: a frame-accurate cut, never with `copyVideo`.
+   */
+  trimStartSec?: number;
   /** The film's audio tracks (the definition's, its own sound first), and the file of each extra one, in order. */
   tracks?: { definitions: readonly FilmAudioTrackDefinition[]; extras: readonly ExtraAudioInput[] };
   /** Whether the feature's own sound is AAC already (it is then copied, never re-encoded). */
@@ -106,8 +112,15 @@ export function hdrToSdrArgs(hdr: FilmHdrSource): string[] {
 
 /** The ffmpeg arguments of the encode. */
 export function streamingEncodeArgs(encode: StreamingEncode): string[] {
-  const { video, out, size, audio, audioLayout, tracks, copyVideo, hdr } = encode;
+  const { video, out, size, audio, audioLayout, tracks, copyVideo, hdr, trimStartSec } = encode;
   if (hdr && copyVideo) throw new Error('an HDR picture is tone mapped, never copied');
+  if (trimStartSec !== undefined && (!Number.isFinite(trimStartSec) || trimStartSec < 0)) {
+    throw new Error('trimStartSec is a number of seconds, never negative');
+  }
+  if (trimStartSec && copyVideo) {
+    throw new Error('a trimmed start is cut on re-encoded frames, never with a copied picture');
+  }
+  const trim = trimStartSec ? ['-ss', String(trimStartSec)] : [];
   const base = ['-nostdin', '-loglevel', 'error', '-xerror', ...inputArgs(video)];
   const picture = copyVideo ? ['-c:v', 'copy'] : REENCODE_VIDEO;
   const scale = copyVideo
@@ -130,6 +143,7 @@ export function streamingEncodeArgs(encode: StreamingEncode): string[] {
       ...(audio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-c:a', 'copy']),
       '-map_chapters',
       '-1',
+      ...trim,
       '-movflags',
       '+faststart',
       '-y',
@@ -190,6 +204,7 @@ export function streamingEncodeArgs(encode: StreamingEncode): string[] {
     '-map_chapters',
     '-1',
     ...(encode.durationSec ? ['-t', String(encode.durationSec)] : []),
+    ...trim,
     '-movflags',
     '+faststart',
     '-y',

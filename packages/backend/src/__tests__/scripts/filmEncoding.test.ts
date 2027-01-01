@@ -161,6 +161,69 @@ describe('the streaming encode of a film with audio tracks', () => {
   });
 });
 
+describe('the start of a streaming encode cut by trimStartSec', () => {
+  const after = (args: string[], flag: string) =>
+    args.slice(args.indexOf(flag), args.indexOf(flag) + 2);
+
+  it('is the seed’s command with the output cut at the start, after the input and before the file it writes', () => {
+    const args = streamingEncodeArgs({ video: '/in.mp4', out: '/out.mp4', trimStartSec: 33 });
+    expect(after(args, '-ss')).toEqual(['-ss', '33']);
+    expect(args.indexOf('-ss')).toBeGreaterThan(args.indexOf('-i'));
+    expect(args.indexOf('-ss')).toBeLessThan(args.indexOf('/out.mp4'));
+    expect(args.filter((arg) => arg === '-ss')).toHaveLength(1);
+    expect(args).toContain('libx264');
+    expect(after(args, '-c:v')).toEqual(['-c:v', 'libx264']);
+  });
+
+  it('leaves the command as it was when there is nothing to cut', () => {
+    const plain = streamingEncodeArgs({ video: '/in.mp4', out: '/out.mp4' });
+    expect(streamingEncodeArgs({ video: '/in.mp4', out: '/out.mp4', trimStartSec: 0 })).toEqual(
+      plain,
+    );
+    expect(
+      streamingEncodeArgs({ video: '/in.mp4', out: '/out.mp4', trimStartSec: undefined }),
+    ).toEqual(plain);
+    expect(plain).not.toContain('-ss');
+  });
+
+  it('cuts every stream alike: a master’s own sound and the extra tracks are cut with the picture', () => {
+    const args = streamingEncodeArgs({
+      video: '/in.mp4',
+      out: '/out.mp4',
+      audio: '/master.wav',
+      trimStartSec: 12.5,
+      durationSec: 100,
+      tracks: {
+        definitions: tracks,
+        extras: [
+          { from: '/es.m4a', stream: 0, offsetSec: 0 },
+          { from: '/ad.mp4', stream: 1, offsetSec: -1.5 },
+        ],
+      },
+    });
+    // One cut on the output (each input's own `-ss` is the extra track's head, -1.5 s here).
+    expect(args.filter((arg, i) => arg === '-ss' && args[i + 1] === '12.5')).toHaveLength(1);
+    expect(args.indexOf('12.5')).toBeGreaterThan(args.lastIndexOf('-i') + 1);
+    expect(after(args, '-t')).toEqual(['-t', '100']);
+  });
+
+  it('refuses a negative cut and a cut of a copied picture', () => {
+    expect(() =>
+      streamingEncodeArgs({ video: '/in.mp4', out: '/out.mp4', trimStartSec: -1 }),
+    ).toThrow(/never negative/);
+    expect(() =>
+      streamingEncodeArgs({ video: '/in.mp4', out: '/out.mp4', trimStartSec: Number.NaN }),
+    ).toThrow(/never negative/);
+    expect(() =>
+      streamingEncodeArgs({ video: '/in.mp4', out: '/out.mp4', trimStartSec: 5, copyVideo: true }),
+    ).toThrow(/never with a copied picture/);
+    // Nothing to cut: a copied picture is fine.
+    expect(
+      streamingEncodeArgs({ video: '/in.mp4', out: '/out.mp4', trimStartSec: 0, copyVideo: true }),
+    ).toContain('copy');
+  });
+});
+
 describe('the audio of an encoded feature', () => {
   const stream = (over: Partial<ProbedAudio>, index: number): ProbedAudio => ({
     codec: 'aac',
