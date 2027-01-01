@@ -21,7 +21,11 @@ jest.mock('@oxy.so/bloom/screen', () => ({
     </div>
   ),
 }));
-jest.mock('@oxy.so/bloom/app-shell', () => ({ useAppShellPanel: () => ({ active: true }) }));
+let mockViewport: { current: HTMLElement } | null = null;
+jest.mock('@oxy.so/bloom/app-shell', () => ({
+  useAppShellPanel: () => ({ active: true }),
+  usePanelScrollContainer: () => mockViewport,
+}));
 const mockPush = jest.fn();
 let mockPanelRouter: object | null = null;
 jest.mock('@oxy.so/bloom/panel-routing', () => ({
@@ -79,10 +83,13 @@ const video = {
   source: '/one.mp4',
 } as VideoPreview;
 
-const originalObserver = globalThis.IntersectionObserver;
+const originalObserver = globalThis.ResizeObserver;
 const observe = jest.fn();
 const disconnect = jest.fn();
-let report: IntersectionObserverCallback;
+let resize: ResizeObserverCallback;
+let inlineHeight = 300;
+let elementTop = 0;
+let measure: jest.SpyInstance;
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
@@ -92,10 +99,21 @@ beforeEach(() => {
   mockPanelRouter = null;
   observe.mockClear();
   disconnect.mockClear();
-  globalThis.IntersectionObserver = jest.fn((callback: IntersectionObserverCallback) => {
-    report = callback;
-    return { observe, disconnect } as unknown as IntersectionObserver;
-  }) as unknown as typeof IntersectionObserver;
+  mockViewport = null;
+  inlineHeight = 300;
+  elementTop = 0;
+  jest.replaceProperty(window, 'scrollY', 0);
+  measure = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const panel = mockViewport?.current;
+    const top = this === panel ? elementTop : elementTop - (panel?.scrollTop ?? window.scrollY);
+    return { top, height: inlineHeight, bottom: top + inlineHeight } as DOMRect;
+  });
+  globalThis.ResizeObserver = jest.fn((callback: ResizeObserverCallback) => {
+    resize = callback;
+    return { observe, disconnect } as unknown as ResizeObserver;
+  }) as unknown as typeof ResizeObserver;
   container = document.createElement('div');
   document.body.appendChild(container);
   root = createRoot(container);
@@ -104,7 +122,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
-  globalThis.IntersectionObserver = originalObserver;
+  globalThis.ResizeObserver = originalObserver;
+  jest.restoreAllMocks();
 });
 
 it('preloads controls only on the detail route, before the post has resolved', () => {
@@ -158,46 +177,55 @@ function at(target: string, media = false) {
   return container.querySelector(`[data-testid="watch-player-${target}"]${media ? ' video' : ''}`);
 }
 
-function scrollPlayer(top: number, height: number, visible: number) {
-  report(
-    [
-      {
-        boundingClientRect: { top, bottom: top + height, height },
-        rootBounds: { top: 0 },
-        intersectionRatio: visible / height,
-      } as IntersectionObserverEntry,
-    ],
-    {} as IntersectionObserver,
-  );
+function scrollPlayer(offset: number) {
+  const panel = mockViewport?.current;
+  if (panel) panel.scrollTop = offset;
+  else Object.assign(window, { scrollY: offset });
+  (panel ?? window).dispatchEvent(new Event('scroll'));
 }
 
 it.each([480, 156, 112])(
   'docks a %ipx player before it loses playback and restores it once visible',
   (height) => {
+    inlineHeight = height;
     render();
     const player = at('inline', true);
-    const show = (fraction: number) =>
-      act(() => scrollPlayer((fraction - 1) * height, height, fraction * height));
+    const show = (fraction: number) => act(() => scrollPlayer((1 - fraction) * height));
 
-    // A short viewport can crop the lower edge on mount. Stay inline at the top.
-    act(() => scrollPlayer(8, height, height / 3));
-    expect(at('inline', true)).toBe(player);
-    show(0.75);
-    expect(at('inline', true)).toBe(player);
-    show(0.55);
-    expect(at('dock', true)).toBe(player);
-    show(0.15);
+    // Jump past both the dock and playback thresholds within one scroll event.
+    measure.mockClear();
+    show(0);
     expect(at('dock', true)).toBe(player);
     show(0.45);
     expect(at('dock', true)).toBe(player);
     show(0.7);
     expect(at('inline', true)).toBe(player);
-    expect(globalThis.IntersectionObserver).toHaveBeenCalledWith(
-      expect.any(Function),
-      expect.objectContaining({ threshold: 0.6 }),
-    );
+    show(0.55);
+    expect(at('dock', true)).toBe(player);
+    show(1);
+    expect(at('inline', true)).toBe(player);
+    expect(measure).not.toHaveBeenCalled();
   },
 );
+
+it('uses the restored panel position and remeasures after resizing, even while docked', () => {
+  const panel = document.createElement('div');
+  mockViewport = { current: panel };
+  elementTop = 64;
+  panel.scrollTop = 130;
+  render();
+  const player = at('dock', true);
+  expect(player).toBeInstanceOf(HTMLVideoElement);
+  expect(observe).toHaveBeenCalledWith(panel);
+
+  inlineHeight = 440;
+  act(() => resize([], {} as ResizeObserver));
+  expect(at('inline', true)).toBe(player);
+  act(() => scrollPlayer(320));
+  expect(at('dock', true)).toBe(player);
+  act(() => scrollPlayer(0));
+  expect(at('inline', true)).toBe(player);
+});
 
 it('moves the original playing surface into the matching rail and back as the page scrolls', () => {
   render();
@@ -205,7 +233,7 @@ it('moves the original playing surface into the matching rail and back as the pa
   const player = at('inline', true);
   expect(player).toBeInstanceOf(HTMLVideoElement);
   expect(observe).toHaveBeenCalledWith(inline);
-  act(() => scrollPlayer(-260, 300, 40));
+  act(() => scrollPlayer(260));
   expect(at('dock', true)).toBe(player);
   expect(at('inline', true)).toBeNull();
   const scrollBack = jest.fn();
@@ -215,7 +243,7 @@ it('moves the original playing surface into the matching rail and back as the pa
   expect(scrollBack).toHaveBeenCalledWith({ block: 'center', inline: 'nearest' });
   expect(mockPush).not.toHaveBeenCalled();
 
-  act(() => scrollPlayer(-90, 300, 210));
+  act(() => scrollPlayer(90));
   expect(at('inline', true)).toBe(player);
   expect(at('dock', true)).toBeNull();
   render('/');
@@ -432,18 +460,11 @@ describe('Watch fullscreen', () => {
   it('ignores a pending dock callback when the user has gone fullscreen', () => {
     render();
     const player = at('inline', true);
-    const pending = report;
+    const pending = resize;
     toggle();
     act(() => {
-      pending(
-        [
-          {
-            boundingClientRect: { top: -340, bottom: -40 },
-            intersectionRatio: 0,
-          } as IntersectionObserverEntry,
-        ],
-        {} as IntersectionObserver,
-      );
+      scrollPlayer(340);
+      pending([], {} as ResizeObserver);
     });
     expect(at('fullscreen', true)).toBe(player);
     expect(at('dock', true)).toBeNull();

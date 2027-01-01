@@ -15,6 +15,7 @@ export async function arrangeVideoPost(
     missingTarget?: boolean;
     thirdMedia?: boolean;
     replyCount?: number;
+    text?: string;
   } = {},
 ) {
   const requests: string[] = [];
@@ -85,7 +86,7 @@ export async function arrangeVideoPost(
       isSaved: false,
       isFollowingAuthor: false,
     },
-    content: { text: 'Video playback regression', media },
+    content: { text: options.text ?? 'Video playback regression', media },
     metadata: { visibility: 'public', status: 'published', createdAt: '2026-01-01T00:00:00Z' },
     engagement: { likes: 0, replies: 0, boosts: 0, views: 0 },
   };

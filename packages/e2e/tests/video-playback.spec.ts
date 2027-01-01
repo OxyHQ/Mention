@@ -51,6 +51,48 @@ test('Guest Watch keeps the transport reachable when the window gets shorter', a
   expect(candidate.scriptErrors).toEqual([]);
 });
 
+test('Watch preserves play and pause across abrupt scroll jumps into the dock', async ({
+  page,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await arrangeVideoPost(page, 'hls', {
+    text: `Watch playback\n${'A line in the video description.\n'.repeat(80)}`,
+  });
+  await page.goto(`/watch/${POST_ID}/0`);
+  const video = await observeFrames(page);
+  await page.getByTestId('watch-video-description').getByRole('button').click();
+  const time = () => video.evaluate((element: HTMLVideoElement) => element.currentTime);
+  await expect.poll(time).toBeGreaterThan(0.2);
+  await video.evaluate((element) => {
+    // Polling the playing state alone misses a one-frame pause and the audio dropout.
+    element.dataset.pauses = '0';
+    element.addEventListener('pause', () => {
+      element.dataset.pauses = String(Number(element.dataset.pauses) + 1);
+    });
+  });
+  const jump = async (dock: boolean) => {
+    await page.evaluate((down) => window.scrollTo(0, down ? window.innerHeight : 0), dock);
+    const slot = page.getByTestId(dock ? 'watch-player-dock' : 'watch-player-inline');
+    await expect(slot.locator('video[data-playback-subject]')).toBeVisible();
+  };
+  for (const dock of [true, false]) {
+    const before = await time();
+    await jump(dock);
+    await expect.poll(time).toBeGreaterThan(before + 0.2);
+  }
+  await expect(video).toHaveAttribute('data-pauses', '0');
+
+  await page.getByTestId('watch-player-controls').press('k');
+  await expect(video).toHaveAttribute('data-pauses', '1');
+  const pausedAt = await time();
+  await jump(true);
+  await jump(false);
+  await expect(video).toHaveJSProperty('paused', true);
+  expect(await time()).toBeCloseTo(pausedAt, 1);
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
 test('Watch keeps its decoder in the right column while browsing the app', async ({
   page,
   candidate,
