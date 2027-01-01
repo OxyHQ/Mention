@@ -6998,8 +6998,6 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'jeremy',
-    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
-    titleLogos: titleLogo('jeremy.png', 'Jérémy', 'Jeremy', 'adapted'),
     kind: 'short',
     title: 'Jeremy',
     synopsis: [
