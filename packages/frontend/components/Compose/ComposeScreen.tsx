@@ -43,6 +43,7 @@ import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
 import { useCanPost } from '@/hooks/useCanPost';
 import { PostingRestricted } from '@/components/Trust/PostingRestricted';
 import { useComposeExit, type ComposePresentation } from './useComposeExit';
+import { useComposeDraftExit } from './useComposeDraftExit';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
 import PostArticlePreview from '@/components/Post/PostArticlePreview';
 import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
@@ -212,7 +213,6 @@ import { MentionSearchContext, useCreateMentionSearchCache } from '@/context/Men
 
 // Keep this in sync with PostItem constants
 import { HPAD, BOTTOM_LEFT_PAD } from '@/components/Compose/composeLayout';
-import { discardDraftDialogActions } from '@/components/Compose/composeDialogActions';
 import { deriveComposeEligibility } from '@/components/Compose/composeEligibility';
 // Lazy load sheets - only loaded when user opens them
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
@@ -244,9 +244,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
   const router = useRouter();
   const theme = useTheme();
   const haptic = useHaptics();
-  const { dismiss, leaveAfterPublish } = useComposeExit(presentation);
   const { drafts, saveDraft, queueDeleteDraft, readDraft } = useDrafts();
-  const discardControl = useDialogControl();
   const clearAllControl = useDialogControl();
   const intentConflictControl = useDialogControl();
   const translateOverwriteControl = useDialogControl();
@@ -1278,6 +1276,18 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
       variants,
     ],
   );
+  const draftHasContent = useMemo(() => hasDraftContent(draftSnapshot), [draftSnapshot]);
+  const { dismiss, leaveAfterPublish, draftPrompt, wasDraftResolved } = useComposeDraftExit(
+    presentation,
+    draftHasContent && !isEditMode,
+    {
+      t,
+      saveDraft: () => saveDraftNow(draftSnapshot),
+      discardDraft,
+      reportError: (message, error) => logger.error(message, error),
+      notifyError: (message) => toast(message, { type: 'error' }),
+    },
+  );
   const latestDraftSnapshot = useRef(draftSnapshot);
   useLayoutEffect(() => {
     latestDraftSnapshot.current = draftSnapshot;
@@ -1301,8 +1311,8 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
     setPostContent(incoming.text);
     setMediaIds(incoming.mediaIds);
     setAttachmentOrder(order);
-    // The initial transfer is durable before its source is cleared. This write
-    // survives a committed system Back; no delayed autosave or gesture guard is involved.
+    // Make the initial transfer durable before clearing its source, independently
+    // of the debounce and the Back prompt.
     void saveDraftNow(snapshot)
       .then(() => {
         incoming.acknowledge({
@@ -1333,16 +1343,16 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
     const viewer = user.id;
     const epoch = oxyServices.http.getSessionEpoch();
     return () => {
+      if (wasDraftResolved()) return;
       if (currentAccountId() !== viewer || oxyServices.http.getSessionEpoch() !== epoch) return;
       const snapshot = latestDraftSnapshot.current;
       if (hasDraftContent(snapshot) || snapshot.currentDraftId) {
-        // A committed native/system Back may unmount before the debounce fires.
-        // Existing autosave refuses discarded/publishing sessions and serializes
-        // this final snapshot after any already-started initial transfer write.
+        // Unexpected teardown can precede the debounce. Serialize the last
+        // snapshot after the initial transfer without rewriting a resolved draft.
         void autoSaveDraft(snapshot);
       }
     };
-  }, [initialReplyDraftToken, user?.id, oxyServices, autoSaveDraft]);
+  }, [initialReplyDraftToken, user?.id, oxyServices, autoSaveDraft, wasDraftResolved]);
 
   const switchingDraftRef = useRef(false);
   const [switchingDraft, setSwitchingDraft] = useState(false);
@@ -1911,7 +1921,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
   // open); once a draft exists, emptying the composer is a change it saves too,
   // by deleting that draft.
   useEffect(() => {
-    if (!hasDraftContent(draftSnapshot) && !draftSnapshot.currentDraftId) return;
+    if (!draftHasContent && !draftSnapshot.currentDraftId) return;
 
     if (autoSaveTimeoutRef.current) {
       clearTimeout(autoSaveTimeoutRef.current);
@@ -1925,7 +1935,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
         clearTimeout(autoSaveTimeoutRef.current);
       }
     };
-  }, [draftSnapshot, autoSaveDraft, autoSaveTimeoutRef]);
+  }, [draftHasContent, draftSnapshot, autoSaveDraft, autoSaveTimeoutRef]);
 
   // back navigation
 
@@ -3097,13 +3107,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                   tone="neutral"
                   iconOnly
                   leadingIcon={OxyArrowLeft}
-                  onPress={() => {
-                    if (hasDraftContent(draftSnapshot) && !isEditMode) {
-                      discardControl.open();
-                    } else {
-                      dismiss();
-                    }
-                  }}
+                  onPress={dismiss}
                   style={styles.backBtn}
                   accessibilityLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
                 />
@@ -4423,20 +4427,12 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
 
         {/* Save draft / discard prompt */}
         <Dialog
-          control={discardControl}
+          {...draftPrompt}
           title={t('compose.saveDraftTitle', 'Save draft?')}
           description={t(
             'compose.saveDraftDescription',
             'Would you like to save this as a draft to edit later?',
           )}
-          actions={discardDraftDialogActions({
-            t,
-            saveDraft: () => saveDraftNow(draftSnapshot),
-            discardDraft,
-            dismiss,
-            reportError: (message, error) => logger.error(message, error),
-            notifyError: (message) => toast(message, { type: 'error' }),
-          })}
         />
 
         {/* Clear all confirmation prompt */}

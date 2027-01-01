@@ -98,8 +98,15 @@ describe('the save-draft prompt', () => {
   // The ORDER (store, then close; delete, then close) is pinned behaviourally in
   // composeDialogActions.test.ts; this pins that the screen feeds it the draft
   // manager, so both exits act on the draft this session has been keeping.
-  const at = screen.indexOf('discardDraftDialogActions({');
-  const wiring = screen.slice(at, screen.indexOf('})}', at));
+  const at = screen.indexOf('useComposeDraftExit(');
+  const wiring = screen.slice(at, screen.indexOf('const latestDraftSnapshot', at));
+
+  it('uses the same protection for the header and system Back on a non-edit draft', () => {
+    expect(wiring).toContain('draftHasContent && !isEditMode');
+    expect(screen).toContain('hasDraftContent(draftSnapshot)');
+    expect(screen).toContain('{...draftPrompt}');
+    expect(screen).toMatch(/leadingIcon=\{OxyArrowLeft\}\s+onPress=\{dismiss\}/);
+  });
 
   it('saves into the session draft', () => {
     expect(at).toBeGreaterThan(-1);
@@ -109,6 +116,17 @@ describe('the save-draft prompt', () => {
 
   it('deletes the session draft on Discard', () => {
     expect(wiring).toContain('discardDraft,');
+  });
+
+  it('keeps the expanded reply teardown save only for unresolved work by the same account', () => {
+    const start = screen.indexOf('if (!initialReplyDraftToken || !user?.id) return;');
+    const end = screen.indexOf('void autoSaveDraft(snapshot);', start);
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const cleanup = screen.slice(start, end);
+    expect(cleanup).toContain('if (wasDraftResolved()) return;');
+    expect(cleanup).toContain('currentAccountId() !== viewer');
+    expect(cleanup).toContain('oxyServices.http.getSessionEpoch() !== epoch');
   });
 });
 
