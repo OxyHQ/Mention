@@ -43,6 +43,13 @@ import { getNormalizedUserHandle } from '@oxy.so/core';
 import { canonicalFederationHost } from '@oxy.so/federation';
 import { config } from '../../config';
 import { resolveMediaRef } from '../../utils/mediaResolver';
+import {
+  langAttribute,
+  type PageLanguage,
+  pageLinkCopy,
+  renderCrumbs,
+  renderSiteFooter,
+} from './publicPageLinks';
 import { canonicalProfilePath, cutAtWord, escapeHtml } from './webShellRenderer';
 
 /** The element the app removes once its own route has committed. */
@@ -457,11 +464,17 @@ export function hashtagLinks(tags: readonly string[]): { href: string; label: st
  * `landing` is a page whose app screen draws no `<h1>` of its own (home, a
  * hashtag), so the app removes the layer as soon as its route has committed
  * instead of waiting for a heading (`frontend/lib/prerender.ts`).
+ *
+ * `language` names the page's own words when they are not English (Explore's, asked for with `?hl=`): the document's
+ * `lang` stays its content's.
  */
-export function renderPrerenderPage(content: string, options: { landing?: boolean } = {}): string {
+export function renderPrerenderPage(
+  content: string,
+  options: { landing?: boolean; language?: PageLanguage } = {},
+): string {
   return (
     `<div id="${PRERENDER_ELEMENT_ID}" data-mention-prerender${options.landing ? '="landing"' : ''}>` +
-    `<main class="mp-main mp-page">${content}</main></div>`
+    `<main class="mp-main mp-page"${langAttribute(options.language ?? 'en')}>${content}</main></div>`
   );
 }
 
@@ -503,6 +516,7 @@ export function renderPrerenderPost(
   page: PrerenderPost,
   postPath: string,
   replies: readonly PrerenderListPost[] = [],
+  language: PageLanguage = 'en',
 ): string {
   const { author } = page;
   const authorLink = (inner: string) =>
@@ -531,7 +545,13 @@ export function renderPrerenderPost(
   return (
     `<div id="${PRERENDER_ELEMENT_ID}" data-mention-prerender>` +
     `<header class="mp-bar"><a class="mp-back" href="/" aria-label="Mention">&#8592;</a><h2>Post</h2></header>` +
-    `<main class="mp-main"><article class="mp-post"${page.lang ? ` lang="${escapeHtml(page.lang)}"` : ''}>` +
+    `<main class="mp-main">${renderCrumbs(
+      [
+        { label: author.name, ...(author.profilePath ? { href: author.profilePath } : {}) },
+        { label: pageLinkCopy(language).post },
+      ],
+      language,
+    )}<article class="mp-post"${page.lang ? ` lang="${escapeHtml(page.lang)}"` : ''}>` +
     `<div class="mp-author">${authorLink(avatarHtml(author.avatar, 36))}<div class="mp-who">` +
     `<h1 class="mp-name">${authorLink(escapeHtml(author.name))}</h1>` +
     (author.handle ? `<div class="mp-handle">@${escapeHtml(author.handle)}</div>` : '') +
@@ -542,7 +562,7 @@ export function renderPrerenderPost(
     `<div class="mp-actions" aria-hidden="true"></div>` +
     `<p class="mp-meta"><a href="${escapeHtml(postPath)}">${time || 'Post'}</a>${originLink(page.originUrl)}</p>` +
     (counts ? `<p class="mp-counts">${counts}</p>` : '') +
-    `</article>${renderPostList(replies, 'Replies')}</main></div>`
+    `</article>${renderPostList(replies, 'Replies')}${renderSiteFooter(language)}</main></div>`
   );
 }
 
@@ -595,6 +615,10 @@ export function prerenderStyle(fontUrl?: string, extra = ''): string {
     `${L} .mp-meta,${L} .mp-counts{margin:0;padding:12px 0;border-top:1px solid var(--border,#ccc);color:var(--muted-foreground,#666);font-size:14px;line-height:16px}` +
     `${L} .mp-counts{display:flex;gap:16px;border-bottom:1px solid var(--border,#ccc)}` +
     `${L} .mp-counts b{color:var(--foreground,#111);font-weight:600}` +
+    `${L} .mp-crumbs{padding-top:12px;color:var(--muted-foreground,#666);font-size:14px;line-height:18px}` +
+    `${L} .mp-crumbs ol{display:flex;flex-wrap:wrap;gap:0 8px;margin:0;padding:0;list-style:none}` +
+    `${L} .mp-crumbs li+li::before{content:"\\203A";margin-right:8px}` +
+    `${L} .mp-crumbs a{color:var(--primary-text,#06c)}` +
     `${L} .mp-page{padding-top:16px}` +
     `${L} .mp-title{margin:0;font-size:24px;line-height:30px;font-weight:700}` +
     `${L} .mp-lead{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}` +

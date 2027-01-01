@@ -30,6 +30,7 @@
  */
 import { handleKey } from '@mention/shared-types/handle';
 import { homePageCopy, homePageVariant, isMentionOrigin } from '@mention/shared-types/seo';
+import { type PageLanguage, pageLanguageOf } from '../services/webshell/publicPageLinks';
 import { externalIdentityReferenceSchema } from '@oxy.so/contracts';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { PROFILE_SUBPATHS, isProfileSubpath } from '@mention/shared-types/profileUrls';
@@ -410,6 +411,7 @@ async function styledProfileFrame(
   profile: OxyProfileData,
   facts: ProfileSeoFacts,
   posts: readonly PrerenderListPost[],
+  language: PageLanguage,
 ): Promise<FirstFrame | null> {
   if (!profile.id || isFederatedProfile(profile)) return null;
   const [{ banner, bannerDark }, palettes, pinned] = await Promise.all([
@@ -448,7 +450,13 @@ async function styledProfileFrame(
   // them, for a reader without JavaScript and a crawler.
   const rows = timelineRows(all, PROFILE_TIMELINE_ROWS);
   return {
-    html: renderPrerenderProfile(page, canonicalProfilePath(profile), rows, all.slice(rows.length)),
+    html: renderPrerenderProfile(
+      page,
+      canonicalProfilePath(profile),
+      rows,
+      all.slice(rows.length),
+      language,
+    ),
     css: profileFrameCss(palette),
     imageFirst: Boolean(page.banner || page.bannerDark),
     lang: dominantLanguage(posts),
@@ -461,6 +469,7 @@ async function styledProfileFrame(
 function plainAccountFrame(
   profile: OxyProfileData,
   posts: readonly PrerenderListPost[],
+  language: PageLanguage,
 ): FirstFrame | null {
   if (!profile.username) return null;
   // A remote account's own page, linked visibly: its actor URL, which its
@@ -475,6 +484,7 @@ function plainAccountFrame(
         avatar: avatarUrl(profile.avatar, 'thumb'),
         ...(actorUri && /^https:\/\//i.test(actorUri) ? { originUrl: actorUri } : {}),
         posts,
+        language,
       }),
     ),
     lang: dominantLanguage(posts),
@@ -493,7 +503,7 @@ const PROFILE_TIMELINE_ROWS = 4;
 async function profileFrame(
   profile: OxyProfileData,
   facts: ProfileSeoFacts,
-  options: { indexable: boolean; verifiedCrawler: boolean },
+  options: { indexable: boolean; verifiedCrawler: boolean; language: PageLanguage },
 ): Promise<FirstFrame | null> {
   try {
     const posts = await accountPosts(profile.id, options.indexable, options.verifiedCrawler);
@@ -501,9 +511,12 @@ async function profileFrame(
     // frame (a person's page) does not reproduce: it gets the plain one, as the
     // channel page it replaces did.
     if (profilePageLayout(profile, facts) === 'publication') {
-      return plainAccountFrame(profile, posts);
+      return plainAccountFrame(profile, posts, options.language);
     }
-    return (await styledProfileFrame(profile, facts, posts)) ?? plainAccountFrame(profile, posts);
+    return (
+      (await styledProfileFrame(profile, facts, posts, options.language)) ??
+      plainAccountFrame(profile, posts, options.language)
+    );
   } catch (error) {
     logger.warn('[webShell] Profile first frame failed', describeShellFailure(error));
     return null;
@@ -1074,6 +1087,8 @@ async function homeFrame(og: OgData, req: Request): Promise<FirstFrame> {
     copy: variant ? homePageCopy(variant.lang) : undefined,
     // From the last sitemap build; none before one. Never a request-time read.
     hashtags: (await topSitemapHashtags()).slice(0, HOME_HASHTAG_COUNT),
+    // Mention's own account, linked from the footer (another deployment has no such page to point at).
+    ...(variant ? { mentionProfileUrl: `${config.web.origin}/@mention` } : {}),
   });
   return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
 }
@@ -1084,21 +1099,27 @@ async function exploreFrame(og: OgData, req: Request): Promise<FirstFrame> {
     explorePostList({ verifiedCrawler: isVerifiedCrawler(req) }),
     topSitemapHashtags(),
   ]);
+  const language = pageLanguageOf(requestedInterfaceLanguage(req.query.hl));
   const content = exploreContent({
-    title: `Explore ${config.deployment?.branding.name ?? 'Mention'}`,
+    title: og.title,
     description: og.description,
     posts: list.posts,
     hashtags,
+    language,
   });
   // Explore's landing is not the app's Explore (its tabs and trends): never shown over the app.
   return {
-    html: renderPrerenderPage(content, { landing: true }),
+    html: renderPrerenderPage(content, { landing: true, language }),
     noscript: content,
   };
 }
 
 serveStaticPage('/', (req) => mapHomepageOg(req.query.hl), homeFrame);
-serveStaticPage('/explore', mapExploreOg, exploreFrame);
+serveStaticPage(
+  '/explore',
+  (req) => mapExploreOg(requestedInterfaceLanguage(req.query.hl)),
+  exploreFrame,
+);
 
 for (const [path, text] of [
   ['/llms.txt', LLMS_TXT],
@@ -1567,6 +1588,7 @@ router.get(
         ? await profileFrame(profile, facts, {
             indexable: policy.indexable,
             verifiedCrawler: isVerifiedCrawler(req),
+            language: pageLanguageOf(interfaceLanguage),
           })
         : null,
     );
@@ -1618,7 +1640,12 @@ router.get(
         list?.posts.length
           ? {
               html: renderPrerenderPage(
-                hashtagContent({ tag, posts: list.posts, related: list.related }),
+                hashtagContent({
+                  tag,
+                  posts: list.posts,
+                  related: list.related,
+                  language: pageLanguageOf(requestedInterfaceLanguage(req.query.hl)),
+                }),
                 { landing: true },
               ),
               lang: dominantLanguage(list.posts),
@@ -1974,6 +2001,7 @@ router.get(
               page.prerender,
               postPath(String(post.id)),
               indexed ? replies.list : [],
+              pageLanguageOf(requestedInterfaceLanguage(req.query.hl)),
             ),
           }
         : null;
@@ -2144,8 +2172,8 @@ router.get(
  * a country list is the reader's own page (`private`), never kept by the edge for another country.
  */
 /** A film page's first frame (the landing, never drawn over the app) and its `<noscript>`. */
-function filmFrame(detail: Parameters<typeof filmContent>[0]): FirstFrame {
-  const content = filmContent(detail);
+function filmFrame(detail: Parameters<typeof filmContent>[0], language: PageLanguage): FirstFrame {
+  const content = filmContent({ ...detail, language });
   return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
 }
 
@@ -2199,7 +2227,12 @@ async function serveFilmPage(req: Request, res: Response, key: string): Promise<
       worldwide && !localized ? ENTITY_PREVIEW_CACHE : 'private, no-store',
       // Where it may be shown, its words for crawlers and readers without JavaScript: the credit line
       // its license asks for, its post's counts, and the rest in a collapsed "About" (`filmContent`).
-      allowed ? filmFrame({ ...detail, engagement }) : null,
+      allowed
+        ? filmFrame(
+            { ...detail, engagement },
+            pageLanguageOf(requestedInterfaceLanguage(req.query.hl)),
+          )
+        : null,
     );
     return true;
   } catch (error) {
@@ -2261,7 +2294,11 @@ async function serveWatchTab(req: Request, res: Response, tab: WatchTab): Promis
       return;
     }
     const entries = await watchTabEntries(tab);
-    const content = watchTabContent(tab, entries);
+    const content = watchTabContent(
+      tab,
+      entries,
+      pageLanguageOf(requestedInterfaceLanguage(req.query.hl)),
+    );
     // The share image's words are the reader's language's: the page revalidates every time
     // (`HOMEPAGE_CACHE`, never kept by the edge), so it may differ by `Accept-Language`.
     const language = watchPageLanguage(requestLanguageCandidates(req).accepted);
