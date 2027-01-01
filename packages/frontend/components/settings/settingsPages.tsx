@@ -38,6 +38,7 @@ import Page16 from './pages/privacy/hidden-words';
 import Page17 from './pages/privacy/hide-counts';
 import Page18 from './pages/privacy/muted-lanes';
 import MutedAccountsPage from './pages/privacy/muted-accounts';
+import WatchHistoryPage from './pages/privacy/watch-history';
 import Page19 from './pages/privacy/online-status';
 import Page20 from './pages/privacy/profile-visibility';
 import Page21 from './pages/privacy/restricted';
@@ -156,6 +157,10 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     'privacy/muted-lanes': {
       title: t('lanes.muted.title', { defaultValue: 'Muted lanes' }),
       content: <Page18 />,
+    },
+    'privacy/watch-history': {
+      title: t('settings.privacy.watchHistory'),
+      content: <WatchHistoryPage />,
     },
     'privacy/online-status': {
       title: t('settings.privacy.onlineStatus.title'),

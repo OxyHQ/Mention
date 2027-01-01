@@ -1228,6 +1228,8 @@
       "restrictedProfiles": "Profils restreints",
       "blockedProfiles": "Profils bloqués",
       "hiddenWords": "Mots masqués",
+      "watchHistory": "Historique des vidéos",
+      "watchHistoryDesc": "Consulte, mets en pause ou efface les vidéos regardées",
       "hideLikeShareCounts": "Masquer les compteurs d'interactions",
       "publicDescription": "Tout le monde peut voir tes posts et s'abonner à toi",
       "followersOnlyDescription": "Seuls tes abonnés peuvent voir tes posts",
@@ -3697,6 +3699,23 @@
       "noMatches": "Aucune ligne ne correspond à votre recherche",
       "search": "Rechercher dans la transcription",
       "seek": "Lire à partir de {{time}}"
+    },
+    "library": {
+      "failed": "Impossible de modifier votre historique. Réessayez.",
+      "pausedNote": "Votre historique est suspendu. Les vidéos regardées ne sont pas ajoutées et ne reprennent pas là où vous vous étiez arrêté.",
+      "resume": "Activer l’historique",
+      "pause": "Suspendre l’historique",
+      "clearAll": "Effacer tout l’historique",
+      "historyEmptyTitle": "Aucun historique pour l’instant",
+      "historyEmpty": "Les vidéos que vous regardez apparaîtront ici.",
+      "remove": "Retirer de l’historique",
+      "clearMessage": "Toutes les vidéos regardées sont retirées et aucune ne reprendra là où vous vous étiez arrêté.",
+      "clear": "Effacer",
+      "clearTitle": "Effacer tout l’historique ?",
+      "pauseMessage": "Les vidéos regardées pendant la pause ne sont pas ajoutées à l’historique et ne reprennent pas là où vous vous étiez arrêté.",
+      "pauseConfirm": "Suspendre",
+      "signedOut": "Retrouvez ce que vous regardez",
+      "pauseTitle": "Suspendre l’historique ?"
     },
     "replies": {
       "pinnedBy": "Épinglé par {{name}}",

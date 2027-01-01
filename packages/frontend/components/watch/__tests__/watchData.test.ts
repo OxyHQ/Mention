@@ -40,7 +40,7 @@ it('only registers routing hints for the active catalog, film and history reads'
     return Promise.all([
       readCatalog('ca', 'ca,en', undefined, signal),
       readFilm('fd1', 'ca', undefined, signal),
-      readHistory(signal),
+      readHistory(signal, 'en'),
     ]);
   };
   const ids = ['aa1', 'bb2', 'cc3', 'fd1', 'ee4'];
@@ -94,8 +94,13 @@ it('uses only the signed-in client for history and preserves the order returned 
     { postId: 'one', mediaIndex: 2 },
     { postId: 'film', film: { id: 'film' } },
   ];
-  mockPrivate.mockResolvedValueOnce({ data: { items } });
-  expect(await readHistory(signal)).toBe(items);
-  expect(mockPrivate).toHaveBeenCalledWith('/watch/history', { signal, retry: false });
+  const page = { items, hasMore: true, nextCursor: 'next' };
+  mockPrivate.mockResolvedValueOnce({ data: page });
+  expect(await readHistory(signal, 'es', 'first')).toBe(page);
+  expect(mockPrivate).toHaveBeenCalledWith('/watch/history', {
+    signal,
+    retry: false,
+    params: { lang: 'es', cursor: 'first' },
+  });
   expect(mockPublic).not.toHaveBeenCalled();
 });

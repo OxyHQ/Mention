@@ -1228,6 +1228,8 @@
       "restrictedProfiles": "Profili limitati",
       "blockedProfiles": "Profili bloccati",
       "hiddenWords": "Parole nascoste",
+      "watchHistory": "Cronologia visualizzazioni",
+      "watchHistoryDesc": "Vedi, metti in pausa o cancella i video che hai guardato",
       "hideLikeShareCounts": "Nascondi conteggi di coinvolgimento",
       "publicDescription": "Chiunque può vedere i tuoi post e seguirti",
       "followersOnlyDescription": "Solo i tuoi follower possono vedere i tuoi post",
@@ -3697,6 +3699,23 @@
       "noMatches": "Nessuna riga corrisponde alla ricerca",
       "search": "Cerca nella trascrizione",
       "seek": "Riproduci da {{time}}"
+    },
+    "library": {
+      "failed": "Impossibile modificare la cronologia. Riprova.",
+      "pausedNote": "La cronologia è in pausa. I video guardati non vengono aggiunti e non riprendono da dove li avevi lasciati.",
+      "resume": "Attiva cronologia",
+      "pause": "Sospendi cronologia",
+      "clearAll": "Cancella tutta la cronologia",
+      "historyEmptyTitle": "Ancora nessuna cronologia",
+      "historyEmpty": "I video che guardi appariranno qui.",
+      "remove": "Rimuovi dalla cronologia",
+      "clearMessage": "Tutti i video guardati vengono rimossi e nessuno riprenderà da dove l’avevi lasciato.",
+      "clear": "Cancella",
+      "clearTitle": "Cancellare tutta la cronologia?",
+      "pauseMessage": "I video guardati durante la pausa non vengono aggiunti alla cronologia e non riprendono da dove li avevi lasciati.",
+      "pauseConfirm": "Sospendi",
+      "signedOut": "Tieni traccia di ciò che guardi",
+      "pauseTitle": "Sospendere la cronologia?"
     },
     "replies": {
       "pinnedBy": "Fissato da {{name}}",

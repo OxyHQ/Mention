@@ -18,7 +18,7 @@ import { videoPublicationDate, videoViewCount } from '@/components/videos/videoM
 import { isVideoWarned, videoContentWarning } from '@/components/videos/videoWarning';
 import { watchTarget } from '@/components/watch/watchRoutes';
 import { clipTarget } from '@/lib/clipsDestination';
-import { ResumeBar } from '@/components/videos/ResumeBar';
+import { ViewerResumeBar } from '@/components/videos/ViewerResumeBar';
 import { useProfileMediaFeed } from './useProfileMediaFeed';
 import { ProfileGridList, type ProfileGridEntry } from './ProfileGridList';
 import type { ProfileGridLayout } from './ProfileGridList.types';
@@ -90,7 +90,12 @@ function ProfileVideoCard({ video, width }: { video: VideoGridEntry; width: numb
             placeholderColor={theme.colors.textSecondary}
             durationSec={video.durationSec}
           />
-          <ResumeBar position={video.resume} duration={video.durationSec} />
+          <ViewerResumeBar
+            postId={video.postId}
+            mediaIndex={video.mediaIndex}
+            position={video.resume}
+            duration={video.durationSec}
+          />
         </View>
         <View className="min-w-0 gap-1 px-1">
           <Text numberOfLines={2} className="text-sm font-semibold leading-5 text-foreground">

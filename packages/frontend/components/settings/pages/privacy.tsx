@@ -358,6 +358,22 @@ function PrivacySettingsScreen() {
             />
             <GroupedSectionItem
               wrapControl
+              title={t('settings.privacy.watchHistory')}
+              description={t('settings.privacy.watchHistoryDesc')}
+              rightElement={
+                <Button
+                  size="sm"
+                  appearance="subtle"
+                  tone="neutral"
+                  onPress={() => router.push('/settings/privacy/watch-history')}
+                  accessibilityLabel={t('settings.privacy.watchHistory')}
+                >
+                  {t('common.open', { defaultValue: 'Open' })}
+                </Button>
+              }
+            />
+            <GroupedSectionItem
+              wrapControl
               title={t('settings.privacy.hideLikeShareCounts')}
               description={t('settings.privacy.hideLikeShareCountsDesc', {
                 defaultValue: 'Hide engagement counts on posts',

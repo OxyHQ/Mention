@@ -1208,6 +1208,8 @@
       "restrictedProfiles": "Restricted profiles",
       "blockedProfiles": "Blocked profiles",
       "hiddenWords": "Hidden Words",
+      "watchHistory": "Watch history",
+      "watchHistoryDesc": "See, pause or clear the videos you watched",
       "hideLikeShareCounts": "Hide engagement counts",
       "publicDescription": "Anyone can see your posts and follow you",
       "followersOnlyDescription": "Only your followers can see your posts",
@@ -3665,6 +3667,23 @@
       "noMatches": "No lines match your search",
       "search": "Search transcript",
       "seek": "Play from {{time}}"
+    },
+    "library": {
+      "failed": "Couldn’t change your history. Try again.",
+      "pausedNote": "Your watch history is paused. Videos you watch aren’t added and don’t pick up where you left off.",
+      "resume": "Turn on watch history",
+      "pause": "Pause watch history",
+      "clearAll": "Clear all watch history",
+      "historyEmptyTitle": "No watch history yet",
+      "historyEmpty": "Videos you watch will show up here.",
+      "remove": "Remove from watch history",
+      "clearMessage": "Every video you watched is removed, and none picks up where you left off.",
+      "clear": "Clear",
+      "clearTitle": "Clear all watch history?",
+      "pauseMessage": "Videos you watch while it’s paused aren’t added to your history and don’t pick up where you left off.",
+      "pauseConfirm": "Pause",
+      "signedOut": "Keep track of what you watch",
+      "pauseTitle": "Pause watch history?"
     },
     "replies": {
       "pinnedBy": "Pinned by {{name}}",

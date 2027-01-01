@@ -1228,6 +1228,8 @@
       "restrictedProfiles": "Perfiles restringidos",
       "blockedProfiles": "Perfiles bloqueados",
       "hiddenWords": "Palabras ocultas",
+      "watchHistory": "Historial de reproducciones",
+      "watchHistoryDesc": "Ve, pausa o borra los vídeos que has visto",
       "hideLikeShareCounts": "Ocultar recuentos de interacción",
       "publicDescription": "Cualquiera puede ver tus publicaciones y seguirte",
       "followersOnlyDescription": "Solo tus seguidores pueden ver tus publicaciones",
@@ -3697,6 +3699,23 @@
       "noMatches": "Ninguna línea coincide con tu búsqueda",
       "search": "Buscar en la transcripción",
       "seek": "Reproducir desde {{time}}"
+    },
+    "library": {
+      "failed": "No se pudo cambiar tu historial. Inténtalo de nuevo.",
+      "pausedNote": "Tu historial está en pausa. Los vídeos que ves no se añaden ni se reanudan donde los dejaste.",
+      "resume": "Activar historial",
+      "pause": "Pausar historial",
+      "clearAll": "Borrar todo el historial",
+      "historyEmptyTitle": "Aún no hay historial",
+      "historyEmpty": "Los vídeos que veas aparecerán aquí.",
+      "remove": "Quitar del historial",
+      "clearMessage": "Se quitan todos los vídeos que viste y ninguno se reanudará donde lo dejaste.",
+      "clear": "Borrar",
+      "clearTitle": "¿Borrar todo el historial?",
+      "pauseMessage": "Los vídeos que veas mientras esté en pausa no se añaden al historial ni se reanudan donde los dejaste.",
+      "pauseConfirm": "Pausar",
+      "signedOut": "Sigue lo que ves",
+      "pauseTitle": "¿Pausar el historial?"
     },
     "replies": {
       "pinnedBy": "Fijado por {{name}}",

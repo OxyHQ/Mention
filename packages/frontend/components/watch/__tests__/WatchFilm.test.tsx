@@ -11,6 +11,7 @@ import WatchFilm from '../WatchFilm';
 
 const mockPush = jest.fn();
 const mockQuery = jest.fn();
+const mockCleared = jest.fn();
 const mockShare = jest.fn();
 let mockFocused = true;
 let mockReduced = false;
@@ -28,8 +29,13 @@ jest.mock('@/stores/trendsStore', () => ({
   useTrendsStore: (select: (state: { readerLanguages: string[] }) => unknown) =>
     select({ readerLanguages: ['fr', 'es-ES'] }),
 }));
-jest.mock('@tanstack/react-query', () => ({ useQuery: () => mockQuery() }));
-jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ isAuthResolved: true }) }));
+jest.mock('@tanstack/react-query', () => ({
+  useQuery: () => mockQuery(),
+  useQueryClient: () => ({ getQueryData: mockCleared }),
+}));
+jest.mock('@oxy.so/services/ui/client', () => ({
+  useAuth: () => ({ isAuthResolved: true, canUsePrivateApi: true, user: { id: 'reader' } }),
+}));
 jest.mock('@oxy.so/bloom/hooks', () => ({
   useContainerWidth: () => ({ width: mockPanelWidth, onLayout: jest.fn() }),
   useIsRtl: () => mockRtl,
@@ -95,6 +101,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   mockQuery.mockReturnValue({ data: { kind: 'film', film } });
+  mockCleared.mockReturnValue(undefined);
   mockFocused = true;
   mockReduced = false;
   mockRtl = false;
@@ -213,6 +220,24 @@ it('keeps one localized detail heading and preserves the actions across panel wi
   press('watch.films.play');
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/watch/[id]', params: { id: film.id } });
 });
+
+it.each([
+  ['from the post', undefined, false, 'resume'],
+  ['removed', null, false, 'play'],
+  ['cleared before opening the film', undefined, true, 'play'],
+  ['watched again', { position: 20, mediaIndex: 0 }, true, 'resume'],
+] as const)(
+  'labels a film %s without resurrecting a deleted position',
+  (_mode, spot, cleared, label) => {
+    mockCleared.mockReturnValue(cleared);
+    mockQuery
+      .mockReturnValueOnce({ data: { kind: 'film', film } })
+      .mockReturnValueOnce({ data: spot });
+    render(<WatchFilm id={film.id} supervised={false} details resumePosition={15} />);
+    press(`watch.films.${label}`);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/watch/[id]', params: { id: film.id } });
+  },
+);
 
 it('keeps dark logos off the shaded heading and protected images free of overlays', () => {
   const preview = () => <WatchFilm id={film.id} supervised={false} details />;

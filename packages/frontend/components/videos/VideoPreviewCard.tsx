@@ -11,7 +11,7 @@ import { formatDuration } from '@/utils/formatDuration';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
 import { isVideoWarned, videoContentWarning } from './videoWarning';
 import type { VideoPreview } from './watchVideo';
-import { ResumeBar } from './ResumeBar';
+import { ViewerResumeBar } from './ViewerResumeBar';
 import { watchTarget } from '@/components/watch/watchRoutes';
 import { clipTarget } from '@/lib/clipsDestination';
 
@@ -84,7 +84,14 @@ export function VideoPreviewCard({
               {formatDuration(duration)}
             </Text>
           )}
-          <ResumeBar position={position} duration={durationSeconds || duration} />
+          {(position !== undefined || destination !== undefined) && (
+            <ViewerResumeBar
+              postId={post.id}
+              mediaIndex={mediaIndex}
+              position={position}
+              duration={durationSeconds || duration}
+            />
+          )}
         </View>
         <View className="min-w-0 flex-row gap-2 px-0.5">
           {!clip && (

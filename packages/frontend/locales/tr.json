@@ -1208,6 +1208,8 @@
       "restrictedProfiles": "Kısıtlanan profiller",
       "blockedProfiles": "Engellenen profiller",
       "hiddenWords": "Gizlenen kelimeler",
+      "watchHistory": "İzleme geçmişi",
+      "watchHistoryDesc": "İzlediğin videoları gör, duraklat veya temizle",
       "hideLikeShareCounts": "Etkileşim sayılarını gizle",
       "publicDescription": "Herkes gönderilerini görebilir ve seni takip edebilir",
       "followersOnlyDescription": "Gönderilerini yalnızca takipçilerin görebilir",
@@ -3665,6 +3667,23 @@
       "noMatches": "Aramanızla eşleşen satır yok",
       "search": "Transkriptte ara",
       "seek": "{{time}} itibarıyla oynat"
+    },
+    "library": {
+      "failed": "Geçmişin değiştirilemedi. Tekrar dene.",
+      "pausedNote": "İzleme geçmişin duraklatıldı. İzlediğin videolar eklenmez ve kaldığın yerden devam etmez.",
+      "resume": "İzleme geçmişini aç",
+      "pause": "İzleme geçmişini duraklat",
+      "clearAll": "Tüm izleme geçmişini temizle",
+      "historyEmptyTitle": "Henüz izleme geçmişi yok",
+      "historyEmpty": "İzlediğin videolar burada görünür.",
+      "remove": "İzleme geçmişinden kaldır",
+      "clearMessage": "İzlediğin tüm videolar kaldırılır ve hiçbiri kaldığın yerden devam etmez.",
+      "clear": "Temizle",
+      "clearTitle": "Tüm izleme geçmişi temizlensin mi?",
+      "pauseMessage": "Duraklatılmışken izlediğin videolar geçmişe eklenmez ve kaldığın yerden devam etmez.",
+      "pauseConfirm": "Duraklat",
+      "signedOut": "İzlediklerini takip et",
+      "pauseTitle": "İzleme geçmişi duraklatılsın mı?"
     },
     "replies": {
       "pinnedBy": "{{name}} tarafından sabitlendi",

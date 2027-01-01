@@ -149,12 +149,18 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.watchCatalog(viewerId, language), 'films', readerLanguages] as const,
   watchFilm: (viewerId: ViewerId, id: string, language: string) =>
     [...viewerQueryKeys.watchVideo(viewerId, id, language), 'film'] as const,
+  watchHistories: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.all(viewerId), 'watch-history'] as const,
   watchHistory: (viewerId: ViewerId, language: string) =>
-    [...viewerQueryKeys.watchCatalog(viewerId, language), 'history'] as const,
+    [...viewerQueryKeys.watchHistories(viewerId), language] as const,
   watchHistorySettings: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'watch-history-settings'] as const,
+  watchHistoryCleared: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.all(viewerId), 'watch-history-cleared'] as const,
+  watchPositions: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.all(viewerId), 'watch-position'] as const,
   watchPosition: (viewerId: ViewerId, postId: string) =>
-    [...viewerQueryKeys.all(viewerId), 'watch-position', postId] as const,
+    [...viewerQueryKeys.watchPositions(viewerId), postId] as const,
   profilePlaylists: (viewerId: ViewerId, ownerId: string, own: boolean) =>
     [...viewerQueryKeys.all(viewerId), 'profile-playlists', ownerId, own] as const,
   playlistCovers: (viewerId: ViewerId, postIds: readonly string[]) =>

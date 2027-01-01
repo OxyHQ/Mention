@@ -14,6 +14,7 @@ import PrivacyScreen from '../privacy';
  */
 
 const mockApi = { get: jest.fn(), put: jest.fn() };
+const mockPush = jest.fn();
 
 jest.mock('@/utils/api', () => ({
   authenticatedClient: {
@@ -36,7 +37,7 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 jest.mock('@/context/MentionSettingsContext', () => ({
-  useSettingsRouter: () => ({ push: jest.fn() }),
+  useSettingsRouter: () => ({ push: mockPush }),
 }));
 jest.mock('@/components/SupervisedFeatureGate', () => ({
   SupervisedFeatureGate: ({ children }: { children: React.ReactNode }) => children,
@@ -48,7 +49,7 @@ jest.mock('@/lib/recommendationFilters', () => ({
   saveRecommendationFilters: jest.fn(async () => undefined),
 }));
 jest.mock('@/stores/safetyInvalidation', () => ({ invalidateSafetyFilters: jest.fn() }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
+jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
 jest.mock('@oxy.so/bloom/icons/RiEarthLine', () => ({ RiEarthLine: () => null }));
 jest.mock('@oxy.so/bloom/icons/RiRefreshLine', () => ({ RiRefreshLine: () => null }));
 jest.mock('@oxy.so/bloom/icons/RiSparklingLine', () => ({ RiSparklingLine: () => null }));
@@ -83,6 +84,29 @@ async function settle() {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
+
+it('opens Watch history from Privacy without changing profile settings', async () => {
+  mockApi.get.mockResolvedValue({ data: { privacy: {} } });
+  let renderer!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = TestRenderer.create(
+      <QueryClientProvider client={queryClient}>
+        <PrivacyScreen />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+  act(() =>
+    renderer.root
+      .findByProps({ accessibilityLabel: 'settings.privacy.watchHistory' })
+      .props.onPress(),
+  );
+  expect(mockPush).toHaveBeenCalledWith('/settings/privacy/watch-history');
+  expect(mockApi.put).not.toHaveBeenCalled();
+  act(() => renderer.unmount());
+  queryClient.clear();
+  mockApi.get.mockClear();
+});
 
 describe('Settings → Privacy → show my likes', () => {
   it('starts off and saves showLikes when turned on', async () => {

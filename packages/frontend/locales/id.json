@@ -1208,6 +1208,8 @@
       "restrictedProfiles": "Profil yang dibatasi",
       "blockedProfiles": "Profil yang diblokir",
       "hiddenWords": "Kata Tersembunyi",
+      "watchHistory": "Riwayat tontonan",
+      "watchHistoryDesc": "Lihat, jeda, atau hapus video yang kamu tonton",
       "hideLikeShareCounts": "Sembunyikan jumlah interaksi",
       "publicDescription": "Siapa pun bisa melihat postinganmu dan mengikutimu",
       "followersOnlyDescription": "Hanya pengikutmu yang bisa melihat postinganmu",
@@ -3665,6 +3667,23 @@
       "noMatches": "Tidak ada baris yang cocok dengan penelusuran Anda",
       "search": "Telusuri transkrip",
       "seek": "Putar dari {{time}}"
+    },
+    "library": {
+      "failed": "Tidak dapat mengubah histori. Coba lagi.",
+      "pausedNote": "Histori tontonan dijeda. Video yang ditonton tidak ditambahkan dan tidak dilanjutkan dari posisi terakhir.",
+      "resume": "Aktifkan histori tontonan",
+      "pause": "Jeda histori tontonan",
+      "clearAll": "Hapus semua histori tontonan",
+      "historyEmptyTitle": "Belum ada histori tontonan",
+      "historyEmpty": "Video yang kamu tonton akan muncul di sini.",
+      "remove": "Hapus dari histori tontonan",
+      "clearMessage": "Semua video yang kamu tonton dihapus, dan tidak ada yang dilanjutkan dari posisi terakhir.",
+      "clear": "Hapus",
+      "clearTitle": "Hapus semua histori tontonan?",
+      "pauseMessage": "Video yang ditonton saat dijeda tidak ditambahkan ke histori dan tidak dilanjutkan dari posisi terakhir.",
+      "pauseConfirm": "Jeda",
+      "signedOut": "Pantau apa yang kamu tonton",
+      "pauseTitle": "Jeda histori tontonan?"
     },
     "replies": {
       "pinnedBy": "Disematkan oleh {{name}}",

@@ -1208,6 +1208,8 @@
       "restrictedProfiles": "制限中のプロフィール",
       "blockedProfiles": "ブロック中のプロフィール",
       "hiddenWords": "非表示ワード",
+      "watchHistory": "再生履歴",
+      "watchHistoryDesc": "視聴した動画の確認、履歴の一時停止や削除",
       "hideLikeShareCounts": "反応の数を非表示にする",
       "publicDescription": "誰でもあなたの投稿を見たり、フォローしたりできます",
       "followersOnlyDescription": "フォロワーだけがあなたの投稿を見られます",
@@ -3665,6 +3667,23 @@
       "noMatches": "検索に一致する行はありません",
       "search": "文字起こしを検索",
       "seek": "{{time}} から再生"
+    },
+    "library": {
+      "failed": "履歴を変更できませんでした。もう一度お試しください。",
+      "pausedNote": "視聴履歴は一時停止中です。視聴した動画は追加されず、続きから再生されません。",
+      "resume": "視聴履歴をオンにする",
+      "pause": "視聴履歴を一時停止",
+      "clearAll": "すべての視聴履歴を削除",
+      "historyEmptyTitle": "視聴履歴はまだありません",
+      "historyEmpty": "視聴した動画がここに表示されます。",
+      "remove": "視聴履歴から削除",
+      "clearMessage": "視聴したすべての動画が削除され、続きから再生されなくなります。",
+      "clear": "削除",
+      "clearTitle": "すべての視聴履歴を削除しますか？",
+      "pauseMessage": "一時停止中に視聴した動画は履歴に追加されず、続きから再生されません。",
+      "pauseConfirm": "一時停止",
+      "signedOut": "視聴した動画をまとめて管理",
+      "pauseTitle": "視聴履歴を一時停止しますか？"
     },
     "replies": {
       "pinnedBy": "{{name}} が固定",

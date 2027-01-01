@@ -1228,6 +1228,8 @@
       "restrictedProfiles": "Perfils restringits",
       "blockedProfiles": "Perfils bloquejats",
       "hiddenWords": "Paraules amagades",
+      "watchHistory": "Historial de reproduccions",
+      "watchHistoryDesc": "Mira, posa en pausa o esborra els vídeos que has vist",
       "hideLikeShareCounts": "Amaga els recomptes d'interacció",
       "publicDescription": "Qualsevol pot veure les teves publicacions i seguir-te",
       "followersOnlyDescription": "Només els teus seguidors poden veure les teves publicacions",
@@ -3697,6 +3699,23 @@
       "noMatches": "Cap línia coincideix amb la cerca",
       "search": "Cerca a la transcripció",
       "seek": "Reprodueix des de {{time}}"
+    },
+    "library": {
+      "failed": "No s’ha pogut canviar l’historial. Torna-ho a provar.",
+      "pausedNote": "L’historial està en pausa. Els vídeos que mires no s’hi afegeixen ni es reprenen on els vas deixar.",
+      "resume": "Activa l’historial",
+      "pause": "Posa en pausa l’historial",
+      "clearAll": "Esborra tot l’historial",
+      "historyEmptyTitle": "Encara no hi ha historial",
+      "historyEmpty": "Els vídeos que miris apareixeran aquí.",
+      "remove": "Treu de l’historial",
+      "clearMessage": "S’eliminen tots els vídeos que has mirat i cap no es reprendrà on el vas deixar.",
+      "clear": "Esborra",
+      "clearTitle": "Vols esborrar tot l’historial?",
+      "pauseMessage": "Els vídeos que miris amb la pausa activada no s’afegeixen a l’historial ni es reprenen on els vas deixar.",
+      "pauseConfirm": "Posa en pausa",
+      "signedOut": "Segueix el que mires",
+      "pauseTitle": "Vols posar en pausa l’historial?"
     },
     "replies": {
       "pinnedBy": "Fixat per {{name}}",

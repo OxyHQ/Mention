@@ -1,17 +1,23 @@
 import type { ReactElement } from 'react';
 import { TouchableOpacity } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { ResumeBar } from '@/components/videos/ResumeBar';
 import VideosGrid from '../VideosGrid';
 import MediaGrid from '../MediaGrid';
 
 const mockPush = jest.fn();
 const mockFeed = jest.fn();
 const mockUser = { id: 'me' };
+let mockPrivate = false;
 const mockPlay = jest.fn();
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
-jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ user: mockUser }) }));
+jest.mock('@oxy.so/services/ui/client', () => ({
+  useAuth: () => ({ user: mockUser, canUsePrivateApi: mockPrivate }),
+}));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
 jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: {} }) }));
 jest.mock('@/lib/navigation/router', () => ({
@@ -98,7 +104,41 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  mockPrivate = false;
   act(() => renderer?.unmount());
+});
+
+it('updates the reader’s bar on a mounted profile without reloading or mixing the author’s history', async () => {
+  mockPrivate = true;
+  const client = new QueryClient();
+  const reader = viewerQueryKeys.watchPosition('me', post.id);
+  const author = viewerQueryKeys.watchPosition('other', post.id);
+  client.setQueryData(author, { mediaIndex: 4, position: 56 });
+  const positions = () => renderer.root.findAllByType(ResumeBar).map(({ props }) => props.position);
+  const view = () => (
+    <QueryClientProvider client={client}>
+      <VideosGrid tab="watch" userId="other" />
+    </QueryClientProvider>
+  );
+  act(() => {
+    renderer = TestRenderer.create(view());
+  });
+  expect(positions()).toEqual([4, undefined]);
+  const update = async (value: { mediaIndex: number; position: number } | null) => {
+    await act(async () => {
+      client.setQueryData(reader, value);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+  };
+  await update({ mediaIndex: 4, position: 24 });
+  expect(positions()).toEqual([undefined, 24]);
+  await update(null);
+  expect(positions()).toEqual([undefined, undefined]);
+  expect(client.getQueryData(author)).toEqual({ mediaIndex: 4, position: 56 });
+  mockPrivate = false;
+  act(() => renderer.update(view()));
+  expect(positions()).toEqual([]);
+  client.clear();
 });
 
 it('splits video links without renumbering after the photo, clips or GIFs and keeps upload on the owner’s tab', () => {
