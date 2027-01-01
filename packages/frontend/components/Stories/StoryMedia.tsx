@@ -1,5 +1,5 @@
-import { type ComponentRef, useEffect, useId, useRef, useState } from 'react';
-import { StyleSheet, View, Text } from 'react-native';
+import { type ComponentRef, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { Platform, StyleSheet, View, Text } from 'react-native';
 import {
   STORY_LAYER_MIN_SCALE,
   STORY_LAYER_MAX_SCALE,
@@ -13,6 +13,8 @@ import { useEventListener } from 'expo';
 import { useVideoPlayer } from 'expo-video';
 import { useTranslation } from 'react-i18next';
 import { setVideoPlayerSetting } from '@/lib/videoPlayerSettings';
+import { useStoryViewerInsets } from '@oxy.so/bloom/chat-people';
+import { useIsRtl } from '@oxy.so/bloom/hooks';
 import { useVideoPlayback, useVideoPlaybackControl } from '@oxy.so/bloom/video-playback';
 import { PlaybackVideoView } from '@/components/common/PlaybackVideoView';
 import { needsJsHlsDecoder } from '@/lib/hlsPlayback';
@@ -227,22 +229,33 @@ export function StoryLayers(props: StoryLayerProps) {
   );
 }
 
+const MAX_LAYER_WIDTH = STORY_CANVAS_WIDTH * 0.84;
+
 function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
   const { open, layers } = props;
   const controls = useStoryStickers(props);
-  const [width, setWidth] = useState(STORY_CANVAS_WIDTH);
+  const { top, bottom } = useStoryViewerInsets();
+  const rtl = useIsRtl();
+  const sign = rtl ? -1 : 1;
+  // RN Web resolves logical insets against the nearest View's dir.
+  const direction = Platform.OS === 'web' && rtl ? { dir: 'rtl' } : undefined;
+  const [frame, setFrame] = useState({ width: STORY_CANVAS_WIDTH, height: 0 });
+  const { width } = frame;
   const fit = width / STORY_CANVAS_WIDTH;
   // Keep a 32-point control at least 24 points tall in landscape when the
   // frame permits. The author's own scale still applies to the whole card.
   const interactiveFit = Math.max(fit, Math.min(24 / 32, width / STICKER_CARD_WIDTH));
+  const linkFrame = { ...frame, top, bottom, sign, fit: interactiveFit };
   const paused = !!(props.paused || props.disabled || controls.hold);
   return (
     <View
       pointerEvents="box-none"
       style={StyleSheet.absoluteFill}
       testID="story-layers"
+      {...direction}
       onLayout={({ nativeEvent }) => {
-        if (nativeEvent.layout.width > 0) setWidth(nativeEvent.layout.width);
+        const { width, height } = nativeEvent.layout;
+        if (width > 0) setFrame({ width, height });
       }}
     >
       {layers.map((layer) => {
@@ -256,13 +269,25 @@ function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
           'add_yours',
           'emoji',
         ].includes(layer.kind);
-        const link = !!open && ['link', 'hashtag', 'mention', 'location'].includes(layer.kind);
-        const catchesPress =
-          link || (controls.enabled && (interactive || layer.photo?.frame === 'polaroid'));
         const scale = Math.max(
           STORY_LAYER_MIN_SCALE,
           Math.min(STORY_LAYER_MAX_SCALE, layer.scale ?? 1),
         );
+        if (
+          (open || props.item) &&
+          ['link', 'hashtag', 'mention', 'location'].includes(layer.kind)
+        ) {
+          return (
+            <LinkLayer key={layer.id} layer={layer} frame={linkFrame} scale={scale}>
+              <StoryVisual layer={layer} open={open} interactive={!!open} paused={paused} />
+            </LinkLayer>
+          );
+        }
+        const catchesPress = controls.enabled && (interactive || layer.photo?.frame === 'polaroid');
+        // Align the same fractional point on the sticker and the canvas.
+        // Only interactive stickers reserve the space used by the viewer.
+        const inset = catchesPress ? (1 - layer.y) * top - layer.y * bottom : 0;
+        const projection = catchesPress && interactive ? interactiveFit : fit;
         return (
           <View
             key={layer.id}
@@ -270,13 +295,21 @@ function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
             style={[
               styles.layer,
               {
-                left: `${layer.x * 100}%`,
                 top: `${layer.y * 100}%`,
+                width: interactive && layer.kind !== 'emoji' ? STICKER_CARD_WIDTH : undefined,
+                maxWidth: MAX_LAYER_WIDTH,
+                transformOrigin: [
+                  `${(rtl ? 1 - layer.x : layer.x) * 100}%`,
+                  `${layer.y * 100}%`,
+                  0,
+                ],
                 transform: [
-                  { translateX: '-50%' },
-                  { translateY: '-50%' },
+                  { translateX: sign * layer.x * width },
+                  { translateX: `${-sign * layer.x * 100}%` },
+                  { translateY: inset },
+                  { translateY: `${-layer.y * 100}%` },
                   { rotate: `${layer.rotation}deg` },
-                  { scale: scale * (interactive && controls.enabled ? interactiveFit : fit) },
+                  { scale: scale * projection },
                 ],
               },
             ]}
@@ -300,6 +333,67 @@ function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
   );
 }
 
+/** Keep a destination clear of the header and reply bar, even when its
+ * label wraps or the author rotated it. Measure only the link, not the art. */
+function LinkLayer({
+  layer,
+  frame,
+  scale,
+  children,
+}: {
+  layer: StoryLayer;
+  frame: { width: number; height: number; top: number; bottom: number; sign: number; fit: number };
+  scale: number;
+  children: ReactNode;
+}) {
+  const { top, bottom, sign, fit } = frame;
+  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
+  const room = frame.height - top - bottom;
+  if (frame.height > 0 && room <= 0) return null;
+  const radians = (layer.rotation * Math.PI) / 180;
+  const sin = Math.abs(Math.sin(radians));
+  const cos = Math.abs(Math.cos(radians));
+  const rotatedWidth = width * cos + height * sin;
+  const rotatedHeight = width * sin + height * cos;
+  const factor = Math.min(
+    scale * fit,
+    frame.width / Math.max(1, rotatedWidth),
+    Math.max(0, room) / Math.max(1, rotatedHeight),
+  );
+  const boxWidth = rotatedWidth * factor;
+  const boxHeight = rotatedHeight * factor;
+  // Clamp the transformed box, then place the untransformed label at the
+  // same centre so that scaling and rotation keep it within those bounds.
+  const x = layer.x * (frame.width - boxWidth);
+  const y = Math.max(
+    top,
+    Math.min(layer.y * (frame.height - boxHeight), frame.height - bottom - boxHeight),
+  );
+  return (
+    <View
+      pointerEvents="box-none"
+      onLayout={({ nativeEvent }) => {
+        const { width, height } = nativeEvent.layout;
+        setSize({ width, height });
+      }}
+      style={[
+        styles.layer,
+        {
+          maxWidth: Math.min(MAX_LAYER_WIDTH, frame.width / fit),
+          transform: [
+            { translateX: sign * (x + (boxWidth - width) / 2) },
+            { translateY: y + (boxHeight - height) / 2 },
+            { rotate: `${layer.rotation}deg` },
+            { scale: factor },
+          ],
+        },
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   frame: { flex: 1, overflow: 'hidden' },
   postText: { fontSize: 16, textAlign: 'left' },
@@ -313,7 +407,7 @@ const styles = StyleSheet.create({
     textShadowColor: 'black',
     textShadowRadius: 4,
   },
-  layer: { position: 'absolute', width: STORY_CANVAS_WIDTH * 0.84, alignItems: 'center' },
+  layer: { position: 'absolute', insetInlineStart: 0, top: 0, alignItems: 'center' },
   footer: { position: 'absolute', bottom: 84, left: 16, right: 16, alignItems: 'center' },
   caption: {
     color: 'white',

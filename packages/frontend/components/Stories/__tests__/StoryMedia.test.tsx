@@ -556,10 +556,18 @@ it('preserves the authored text styles and frame-relative geometry after resizin
   const canvas = tree.root
     .findAllByType(View)
     .map((node) => StyleSheet.flatten(node.props.style))
-    .find((style) => style?.left === '70%');
+    .find((style) => style?.top === '30%');
   expect(canvas).toMatchObject({
     top: '30%',
-    transform: [{ translateX: '-50%' }, { translateY: '-50%' }, { rotate: '23deg' }, { scale: 1 }],
+    transformOrigin: ['70%', '30%', 0],
+    transform: [
+      { translateX: 168 },
+      { translateX: '-70%' },
+      { translateY: 0 },
+      { translateY: '-30%' },
+      { rotate: '23deg' },
+      { scale: 1 },
+    ],
   });
 });
 
@@ -720,7 +728,7 @@ it('keeps a usable voting target in a short viewport without overriding the auth
     const position = tree.root
       .findAllByType(View)
       .map((node) => StyleSheet.flatten(node.props.style))
-      .find((style) => style?.left === '50%');
+      .find((style) => style?.top === '50%');
     return position?.transform?.at(-1)?.scale;
   };
   expect(measuredScale(211)).toBe(0.75);
@@ -730,11 +738,85 @@ it('keeps a usable voting target in a short viewport without overriding the auth
   expect(measuredScale(211)).toBeCloseTo(0.9);
 });
 
-it('mounts interactive layers between Bloom navigation and its controls without advancing the story', async () => {
+function measureLink(
+  frame: { width: number; height: number },
+  label: { width: number; height: number },
+) {
+  const position = () =>
+    tree.root
+      .findByProps({ testID: 'story-layers' })
+      .find(
+        (node) =>
+          node.type === View &&
+          !!node.props.onLayout &&
+          !!StyleSheet.flatten(node.props.style)?.transform,
+      );
+  act(() => {
+    byId('story-layers').onLayout({ nativeEvent: { layout: frame } });
+    position().props.onLayout({ nativeEvent: { layout: label } });
+  });
+  const [x, y, angle, scale] = StyleSheet.flatten(position().props.style).transform;
+  return {
+    centerX:
+      x.translateX +
+      (byId('story-layers').dir === 'rtl' ? frame.width - label.width / 2 : label.width / 2),
+    centerY: y.translateY + label.height / 2,
+    rotation: angle.rotate,
+    scale: scale.scale,
+  };
+}
+
+it('fits an enlarged rotated link after resize and preserves the authored anchor when it fits', () => {
+  const link: StoryLayer = {
+    ...base,
+    kind: 'link',
+    url: 'https://example.test/',
+    y: 1,
+    scale: 5,
+    rotation: 90,
+  };
+  renderSticker(link);
+  const label = { width: 142, height: 38 };
+  const small = measureLink({ width: 180, height: 322 }, label);
+  expect(small.centerX).toBeCloseTo(90);
+  expect(small.centerY).toBeCloseTo(161);
+  expect(small.rotation).toBe('90deg');
+  expect(small.scale * label.width).toBeCloseTo(322);
+  act(() => tree.update(stickerTree({ ...link, rotation: 0, scale: 1, y: 0.8 })));
+  const portrait = measureLink({ width: 360, height: 640 }, { ...label, height: 60 });
+  expect(portrait).toEqual({
+    centerX: 180,
+    centerY: (640 - 60) * 0.8 + 30,
+    rotation: '0deg',
+    scale: 1,
+  });
+});
+
+it('aligns the trailing edge in an RTL web viewer without changing the destination', () => {
+  const platform = jest.replaceProperty(Platform, 'OS', 'web');
+  const rtl = jest.spyOn(jest.requireMock('@oxy.so/bloom/hooks'), 'useIsRtl').mockReturnValue(true);
+  try {
+    const url = 'https://example.test/';
+    renderSticker({ ...base, kind: 'link', url, x: 1 });
+    const label = { width: 140, height: 40 };
+    const position = measureLink({ width: 360, height: 640 }, label);
+    expect(byId('story-layers').dir).toBe('rtl');
+    expect(position.centerX).toBe(label.width / 2);
+    tree.root
+      .find((node) => node.props.accessibilityRole === 'link' && !!node.props.onPress)
+      .props.onPress();
+    expect(viewer.open).toHaveBeenCalledWith({ url });
+  } finally {
+    rtl.mockRestore();
+    platform.restore();
+  }
+});
+
+function renderViewer(layer: StoryLayer) {
   const onNext = jest.fn();
   const onPrevious = jest.fn();
   const onClose = jest.fn();
-  const item = { ...story, overlays: [poll] };
+  const item = { ...story, overlays: [layer] };
   act(() => {
     tree = create(
       <BloomThemeProvider fonts={false}>
@@ -760,6 +842,42 @@ it('mounts interactive layers between Bloom navigation and its controls without 
       </BloomThemeProvider>,
     );
   });
+  return { onNext, onPrevious, onClose };
+}
+
+it.each([0, 0.86])(
+  'keeps a link at y=%s clear of a changing Bloom header and reply composer',
+  (y) => {
+    renderViewer({ ...base, kind: 'link', url: 'https://example.test/', y, rotation: 23 });
+    const label = { width: 142, height: 38 };
+    const radians = (23 * Math.PI) / 180;
+    const height = label.width * Math.sin(radians) + label.height * Math.cos(radians);
+    const frame = { width: 181, height: 322 };
+    for (const [top, bottom] of [
+      [83, 58],
+      [100, 102],
+    ]) {
+      act(() => {
+        byId('fixture-free-area').onLayout({ nativeEvent: { layout: { y: top } } });
+        byId('fixture-composer-scroll').onLayout({ nativeEvent: { layout: { height: bottom } } });
+      });
+      const position = measureLink(frame, label);
+      const edge = (height * position.scale) / 2;
+      expect(y === 0 ? position.centerY - edge : position.centerY + edge).toBeCloseTo(
+        y === 0 ? top : frame.height - bottom,
+      );
+    }
+    act(() =>
+      byId('fixture-composer-scroll').onLayout({
+        nativeEvent: { layout: { height: frame.height } },
+      }),
+    );
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'example.test' })).toHaveLength(0);
+  },
+);
+
+it('mounts interactive layers between Bloom navigation and its controls without advancing the story', async () => {
+  const { onNext, onPrevious, onClose } = renderViewer(poll);
   const ordered = [
     ...new Set(tree.root.findAll((node) => !!node.props.testID).map((node) => node.props.testID)),
   ];
