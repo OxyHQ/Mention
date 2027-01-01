@@ -13,6 +13,8 @@ import { needsJsHlsDecoder } from '@/lib/hlsPlayback';
 import { videoSourceFor } from '@/utils/videoSource';
 import { storyContent, type StoryFrame } from './tray';
 import { storyLink } from './storyLink';
+import { useCanPost } from '@/hooks/useCanPost';
+import { StorySticker, useStoryStickers } from './StoryStickers';
 import { SharedBackdrop, StorySharedCard } from './StorySharedCard';
 import { useStoryAudience, type StoryAudienceProps } from './storyAudience';
 
@@ -197,16 +199,34 @@ export interface StoryLayerProps extends StoryAudienceProps {
 }
 
 export function StoryLayers(props: StoryLayerProps) {
-  const { layers } = props;
+  const canPost = useCanPost();
   const { reader, open } = useStoryAudience(props);
   if (props.viewer && !reader) return null;
   if (props.item) {
     const { kind } = storyContent(props.item);
     if (kind === 'hidden' || kind === 'unavailable') return null;
   }
+  if (!props.layers.length) return null;
+  return (
+    <LayerStack
+      key={`${reader}:${props.owner}:${props.item?.id}:${canPost}:${!!props.disabled}`}
+      {...props}
+      viewer={reader}
+      open={open}
+      canPost={canPost}
+    />
+  );
+}
+
+function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
+  const { open, layers } = props;
+  const controls = useStoryStickers(props);
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       {layers.map((layer) => {
+        const interactive = ['slider', 'poll', 'countdown', 'question', 'add_yours'].includes(
+          layer.kind,
+        );
         const target = open && storyLink(layer);
         const content = (
           <>
@@ -224,7 +244,7 @@ export function StoryLayers(props: StoryLayerProps) {
         return (
           <View
             key={layer.id}
-            pointerEvents={target ? 'box-none' : 'none'}
+            pointerEvents={target || (interactive && controls.enabled) ? 'box-none' : 'none'}
             style={[
               styles.layer,
               {
@@ -239,7 +259,9 @@ export function StoryLayers(props: StoryLayerProps) {
               },
             ]}
           >
-            {open && target ? (
+            {interactive ? (
+              <StorySticker layer={layer} controls={controls} />
+            ) : open && target ? (
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={layer.text || layer.url}
@@ -253,6 +275,7 @@ export function StoryLayers(props: StoryLayerProps) {
           </View>
         );
       })}
+      {controls.dialog}
     </View>
   );
 }

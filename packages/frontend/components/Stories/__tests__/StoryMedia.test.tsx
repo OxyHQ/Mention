@@ -1,3 +1,8 @@
+import 'react-native-gesture-handler/jestSetup';
+import { Button } from '@oxy.so/bloom/button';
+import { toast } from '@oxy.so/bloom/toast';
+import { authenticatedClient } from '@/utils/api';
+import { PostingAccessContext } from '@/hooks/useCanPost';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -7,6 +12,31 @@ import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { PlaybackVideoView } from '@/components/common/PlaybackVideoView';
 import { StoryLayers, StoryMedia } from '../StoryMedia';
 
+jest.mock('@oxy.so/bloom/dialog', () => ({ Dialog: 'Dialog' }));
+jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@/utils/api', () => ({
+  authenticatedClient: { get: jest.fn(), post: jest.fn(), put: jest.fn(), delete: jest.fn() },
+}));
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('react-native-reanimated', () => {
+  const { Animated, Easing } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    __esModule: true,
+    default: Animated,
+    Easing,
+    useSharedValue: (value: unknown) => ({ value }),
+    useAnimatedProps: (read: () => unknown) => read(),
+    useAnimatedStyle: (read: () => unknown) => read(),
+    useFrameCallback: () => ({ setActive: jest.fn() }),
+    useReducedMotion: () => true,
+    cancelAnimation: jest.fn(),
+    withTiming: (value: number) => value,
+    withRepeat: (value: number) => value,
+    withSpring: (value: number) => value,
+    ReduceMotion: { System: 'system' },
+  };
+});
+const api = jest.mocked(authenticatedClient);
 const mockAuth = { user: { id: 'reader' }, canUsePrivateApi: true };
 const mockPlayer = { duration: 8, muted: true };
 const mockEvents = new Map<string, (args: Record<string, unknown>) => void>();
@@ -213,4 +243,274 @@ it('lets only actionable layers intercept navigation and retains safe destinatio
   expect(links).toHaveLength(1);
   links[0].props.onPress();
   expect(props.open).toHaveBeenCalledWith({ url: 'https://example.test/' });
+});
+
+const base = { id: 'sticker', x: 0.5, y: 0.5, rotation: 0 };
+const poll: StoryLayer = {
+  ...base,
+  kind: 'poll',
+  text: 'Choose',
+  poll: { options: ['Day', 'Night'] },
+};
+const viewer = {
+  viewer: 'reader',
+  owner: 'author',
+  onHold: jest.fn(),
+  onStickerState: jest.fn(),
+  open: jest.fn(),
+};
+
+function stickerTree(
+  layer: StoryLayer,
+  options: Partial<React.ComponentProps<typeof StoryLayers>> = {},
+  canPost = true,
+) {
+  const item = { ...story, overlays: [layer] };
+  return (
+    <BloomThemeProvider fonts={false}>
+      <PostingAccessContext.Provider value={{ canPost, appealUrl: null }}>
+        <StoryLayers {...viewer} item={item} layers={item.overlays} {...options} />
+      </PostingAccessContext.Provider>
+    </BloomThemeProvider>
+  );
+}
+function renderSticker(...args: Parameters<typeof stickerTree>) {
+  act(() => {
+    tree = create(stickerTree(...args));
+  });
+}
+function button(id: string) {
+  const node = tree.root
+    .findAllByType(Button)
+    .find((entry) => entry.props.testID === id || entry.props.children === id);
+  if (!node) throw new Error(`Missing button ${id}`);
+  return node.props;
+}
+
+it('votes once with a real Bloom poll and shows only the confirmed results', async () => {
+  renderSticker(poll);
+  const vote = tree.root.findByProps({ testID: 'story-poll-option-1', role: 'radio' }).props
+    .onPress;
+  const state = { counts: [1, 3], voted: 1 };
+  api.post.mockResolvedValueOnce({ data: { state } } as never);
+  await act(async () => {
+    vote();
+    vote();
+  });
+  expect(api.post).toHaveBeenCalledTimes(1);
+  expect(viewer.onStickerState).toHaveBeenCalledWith('sticker', state);
+  expect(
+    tree.root.findByProps({ testID: 'story-poll-option-1', role: 'progressbar' }).props[
+      'aria-valuenow'
+    ],
+  ).toBe(75);
+});
+
+it('keeps votes private until the reader has voted and rolls back a rejected vote', async () => {
+  renderSticker({ ...poll, state: { counts: [19, 4] } });
+  const vote = tree.root.findByProps({ testID: 'story-poll-option-0', role: 'radio' }).props
+    .onPress;
+  expect(JSON.stringify(tree.toJSON())).not.toContain('23 votes');
+  api.post.mockRejectedValueOnce(new Error('disallowed'));
+  await act(async () => {
+    vote();
+  });
+  expect(toast).toHaveBeenCalledWith('stories.actionFailed', { type: 'error' });
+  expect(viewer.onStickerState).not.toHaveBeenCalled();
+  expect(
+    tree.root.findByProps({ testID: 'story-poll-option-0', role: 'radio' }).props.disabled,
+  ).toBe(false);
+});
+
+it.each([{ owner: 'reader' }, { disabled: true }, { viewer: undefined }, { canPost: false }])(
+  'does not offer voting in a read-only context %p',
+  ({ canPost, ...overrides }) => {
+    renderSticker(poll, overrides, canPost);
+    expect(tree.root.findAllByProps({ role: 'radio' })).toHaveLength(0);
+    expect(api.post).not.toHaveBeenCalled();
+  },
+);
+
+it('rejects stale stickers and media when private API access has been revoked', () => {
+  mockAuth.canUsePrivateApi = false;
+  renderSticker(poll);
+  expect(has('story-sticker-sticker')).toBe(false);
+  expect(api.post).not.toHaveBeenCalled();
+});
+
+it('does not show interactive layers over locked content', () => {
+  renderSticker(poll, { item: { ...story, revealed: false, overlays: [poll] } });
+  expect(has('story-sticker-sticker')).toBe(false);
+});
+
+it('cancels a pending vote on a change of account, without reporting the new state', async () => {
+  renderSticker(poll);
+  const vote = tree.root.findByProps({ testID: 'story-poll-option-0', role: 'radio' }).props
+    .onPress;
+  api.post.mockResolvedValueOnce({ data: { state: { voted: 0 } } } as never);
+  await act(async () => {
+    vote();
+    signInAs('other');
+    signInAs('reader');
+  });
+  expect(viewer.onStickerState).not.toHaveBeenCalled();
+  expect(toast).not.toHaveBeenCalled();
+});
+
+it('tracks an accessible slider gesture and submits a value only on confirmation', async () => {
+  renderSticker({ ...base, kind: 'slider', text: 'How much?', slider: { emoji: '🌊' } });
+  const slider = byId('story-slider');
+  act(() => slider.onValueChange(0));
+  expect(viewer.onHold).toHaveBeenLastCalledWith(true);
+  act(() => slider.onSlidingComplete(0));
+  expect(viewer.onHold).toHaveBeenLastCalledWith(false);
+  expect(api.post).not.toHaveBeenCalled();
+  api.post.mockResolvedValueOnce({ data: { state: { value: 0, average: 0.42 } } } as never);
+  await act(async () => {
+    await button('common.send').onPress();
+  });
+  expect(api.post).toHaveBeenCalledWith(
+    expect.stringMatching(/slide$/),
+    { value: 0 },
+    expect.anything(),
+  );
+  expect(byId('story-slider').disabled).toBe(true);
+});
+
+it('uses only confirmed reminder state', async () => {
+  renderSticker({ ...base, kind: 'countdown', countdown: { endsAt: '2099-01-09' } });
+  api.put.mockResolvedValueOnce({ data: { state: { reminded: true } } } as never);
+  api.delete.mockResolvedValueOnce({ data: { state: { reminded: false } } } as never);
+  await act(async () => {
+    await button('stories.sticker.remind').onPress();
+  });
+  await act(async () => {
+    await button('stories.sticker.unremind').onPress();
+  });
+  expect(api.delete).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a previously shared answer read-only', () => {
+  renderSticker({ ...base, kind: 'question', question: { answer: 'Already shared' } });
+  expect(JSON.stringify(tree.toJSON())).toContain('Already shared');
+  expect(has('story-question')).toBe(false);
+  expect(has('story-responses')).toBe(false);
+});
+
+const question: StoryLayer = { ...base, kind: 'question', text: 'Which one?' };
+const chain: StoryLayer = {
+  ...base,
+  kind: 'add_yours',
+  text: 'Your favourite place',
+  addYours: { variant: 'prompt' },
+};
+const response = { id: 'answer', text: 'Private words', user: post.user };
+
+async function press(id: string) {
+  await act(async () => {
+    await button(id).onPress();
+  });
+}
+
+it('pauses for a private answer and resumes once the server confirms it', async () => {
+  renderSticker(question);
+  await press('story-question');
+  expect(viewer.onHold).toHaveBeenLastCalledWith(true);
+  expect(button('story-sticker-send').disabled).toBe(true);
+  act(() => byId('story-sticker-answer').onValueChange(' Which?  '));
+  api.post.mockResolvedValueOnce({ data: { state: { answered: true } } } as never);
+  await press('story-sticker-send');
+  expect(api.post).toHaveBeenCalledWith(
+    expect.stringMatching(/answers$/),
+    { text: 'Which?' },
+    expect.anything(),
+  );
+  expect(has('story-sticker-dialog')).toBe(false);
+  expect(viewer.onHold).toHaveBeenLastCalledWith(false);
+});
+
+it('reads only on request and hides one answer after confirmation from the server', async () => {
+  renderSticker(question, { owner: 'reader' });
+  expect(api.get).not.toHaveBeenCalled();
+  api.get.mockResolvedValueOnce({ data: { responses: [response] } } as never);
+  await press('story-responses');
+  expect(JSON.stringify(tree.toJSON())).toContain('Private words');
+  expect(has('story-share-answer-answer')).toBe(false);
+  api.delete.mockResolvedValueOnce({ data: undefined } as never);
+  await press('story-hide-answer-answer');
+  expect(JSON.stringify(tree.toJSON())).not.toContain('Private words');
+  await press('common.close');
+  expect(viewer.onHold).toHaveBeenLastCalledWith(false);
+});
+
+it('keeps the same private request when a seen receipt updates the story', async () => {
+  renderSticker(question, { owner: 'reader' });
+  let complete!: () => void;
+  api.get.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        complete = () => resolve({ data: { responses: [response] } } as never);
+      }),
+  );
+  await press('story-responses');
+  act(() =>
+    tree.update(
+      stickerTree(question, {
+        owner: 'reader',
+        item: { ...story, seen: true, overlays: [question] },
+      }),
+    ),
+  );
+  expect(api.get).toHaveBeenCalledTimes(1);
+  expect(api.get.mock.calls[0]?.[1]?.signal?.aborted).toBe(false);
+  await act(async () => complete());
+  expect(JSON.stringify(tree.toJSON())).toContain('Private words');
+});
+
+it('lets the author retry a failed response list without reopening the story', async () => {
+  renderSticker(question, { owner: 'reader' });
+  api.get.mockRejectedValueOnce(new Error('Offline'));
+  await press('story-responses');
+  api.get.mockResolvedValueOnce({ data: { responses: [response] } } as never);
+  await press('common.retry');
+  expect(JSON.stringify(tree.toJSON())).toContain('Private words');
+});
+
+it('passes only the words of a question and answer to the composer', async () => {
+  const compose = jest.fn(async () => {});
+  renderSticker(question, { owner: 'reader', compose });
+  api.get.mockResolvedValueOnce({ data: { responses: [response] } } as never);
+  await press('story-responses');
+  await press('story-share-answer-answer');
+  expect(compose).toHaveBeenCalledWith({
+    kind: 'answer',
+    question: question.text,
+    answer: response.text,
+  });
+  expect(viewer.onHold).toHaveBeenLastCalledWith(false);
+});
+
+it('links only the returned stories from a matching Add yours prompt', async () => {
+  renderSticker(chain);
+  expect(has('story-add-yours')).toBe(false);
+  api.get.mockResolvedValueOnce({
+    data: {
+      prompt: { user: { id: 'author' }, storyId: 'original', overlayId: 'sticker' },
+      responses: [{ story: { ...story, id: 'another' }, user: post.user }],
+    },
+  } as never);
+  await press('story-responses');
+  byId('story-chain-another').onPress();
+  expect(viewer.open).toHaveBeenCalledWith({ href: '/stories/another' });
+});
+
+it('opens the native draft only when the caller supplies an editor', async () => {
+  const compose = jest.fn(async () => {});
+  renderSticker(chain, { compose });
+  await press('story-add-yours');
+  expect(compose).toHaveBeenCalledWith({
+    kind: 'add_yours',
+    overlayId: 'sticker',
+    prompt: chain.text,
+  });
 });
