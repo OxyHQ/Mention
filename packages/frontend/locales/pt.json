@@ -1775,6 +1775,47 @@
       "shared": "Seu story foi publicado",
       "sharing": "Compartilhando…",
       "addCaption": "Adicionar legenda…"
+    },
+    "liveRoomLabel_one": "{{name}}, em direto com {{count}} pessoa",
+    "liveRoomLabel_many": "{{name}}, em direto com {{count}} pessoas",
+    "liveRoomLabel_other": "{{name}}, em direto com {{count}} pessoas",
+    "delete": {
+      "message": "Ele será removido para todos.",
+      "title": "Excluir este story?"
+    },
+    "like": "Curtir",
+    "liked": "Curtido",
+    "menu": {
+      "delete": "Excluir story",
+      "mute": "Silenciar stories",
+      "report": "Denunciar story"
+    },
+    "muted": "Você não verá mais os stories dessa pessoa na sua bandeja",
+    "noViewers": "Ninguém viu este story ainda",
+    "reactionSent": "Reação enviada",
+    "replySent": "Resposta enviada em particular",
+    "seenBy": "Visto por {{count}}",
+    "unlike": "Descurtir",
+    "openProfile": "Ver stories de {{name}}",
+    "loadFailed": "Não foi possível carregar este story. Tente novamente.",
+    "notFoundDetail": "Ele pode ter expirado ou não estar compartilhado com você.",
+    "sticker": {
+      "poll": "Enquete",
+      "question": "Faça uma pergunta",
+      "answer": "Sua resposta",
+      "answerPrivate": "Só o autor pode ver quem respondeu. Ele pode compartilhar sua resposta sem seu nome.",
+      "answerSent": "Resposta enviada",
+      "slider": "Controle deslizante de emoji",
+      "average": "Média de {{value}}",
+      "countdown": "Contagem regressiva",
+      "ended": "Contagem regressiva encerrada",
+      "remind": "Lembrar-me",
+      "unremind": "Cancelar lembrete",
+      "addYours": "Sua vez",
+      "responses": "Respostas",
+      "empty": "Ainda não há respostas",
+      "hide": "Ocultar resposta",
+      "react": "Reagir com {{emoji}}"
     }
   },
   "header": {
@@ -2333,7 +2374,19 @@
   "report": {
     "contextPlaceholder": "Dá mais contexto...",
     "failed": "Falha ao enviar a denúncia.",
-    "thankYou": "Obrigado por ajudares a manter a nossa comunidade segura."
+    "thankYou": "Obrigado por ajudares a manter a nossa comunidade segura.",
+    "chooseReason": "Seleciona pelo menos um motivo para a denúncia:",
+    "details": "Detalhes adicionais (opcional)",
+    "submit": "Enviar denúncia",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Discurso de ódio",
+      "harassment": "Assédio ou bullying",
+      "misinformation": "Desinformação",
+      "explicit_content": "Conteúdo explícito",
+      "child_safety": "Segurança infantil",
+      "other": "Outro"
+    }
   },
   "widgets": {
     "notifications": "Widget de notificações",

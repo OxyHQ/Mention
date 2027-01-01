@@ -1754,7 +1754,47 @@
       "shared": "你的快拍已发布",
       "sharing": "正在分享…",
       "addCaption": "添加说明…"
-    }
+    },
+    "liveRoomLabel_other": "{{name}}，正在直播，{{count}} 人参与",
+    "delete": {
+      "message": "将对所有人删除。",
+      "title": "删除这条快拍？"
+    },
+    "like": "赞",
+    "liked": "已赞",
+    "menu": {
+      "delete": "删除快拍",
+      "mute": "隐藏快拍",
+      "report": "举报快拍"
+    },
+    "muted": "你将不会再在快拍栏中看到他们的快拍",
+    "noViewers": "还没有人看过这条快拍",
+    "reactionSent": "已发送回应",
+    "replySent": "已私下发送回复",
+    "seenBy": "{{count}} 人看过",
+    "unlike": "取消赞",
+    "openProfile": "查看 {{name}} 的快拍",
+    "loadFailed": "无法加载这条快拍，请重试。",
+    "notFoundDetail": "它可能已过期，或未与你分享。",
+    "sticker": {
+      "poll": "投票",
+      "question": "问我一个问题",
+      "answer": "你的回答",
+      "answerPrivate": "只有作者能看到谁回答了问题。作者可以匿名分享你的回答。",
+      "answerSent": "回答已发送",
+      "slider": "表情滑块",
+      "average": "平均值 {{value}}",
+      "countdown": "倒计时",
+      "ended": "倒计时已结束",
+      "remind": "提醒我",
+      "unremind": "取消提醒",
+      "addYours": "轮到你了",
+      "responses": "回复",
+      "empty": "暂无回复",
+      "hide": "隐藏回复",
+      "react": "用 {{emoji}} 回应"
+    },
+    "liveRoomLabel_one": "{{name}}，正在直播，{{count}} 人参与"
   },
   "header": {
     "askAlia": "问 Gemies",
@@ -2309,7 +2349,19 @@
   "report": {
     "contextPlaceholder": "补充更多说明…",
     "failed": "提交举报失败。",
-    "thankYou": "感谢你帮助维护社区安全。"
+    "thankYou": "感谢你帮助维护社区安全。",
+    "chooseReason": "请至少选择一个举报原因：",
+    "details": "补充说明（可选）",
+    "submit": "提交举报",
+    "categories": {
+      "spam": "垃圾内容",
+      "hate_speech": "仇恨言论",
+      "harassment": "骚扰或欺凌",
+      "misinformation": "虚假信息",
+      "explicit_content": "露骨内容",
+      "child_safety": "儿童安全",
+      "other": "其他"
+    }
   },
   "widgets": {
     "notifications": "通知小组件",

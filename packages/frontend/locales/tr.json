@@ -1754,6 +1754,46 @@
       "shared": "Hikayen yayında",
       "sharing": "Paylaşılıyor…",
       "addCaption": "Açıklama ekle…"
+    },
+    "liveRoomLabel_one": "{{name}}, {{count}} kişiyle canlı yayında",
+    "liveRoomLabel_other": "{{name}}, {{count}} kişiyle canlı yayında",
+    "delete": {
+      "message": "Herkes için kaldırılacak.",
+      "title": "Bu hikaye silinsin mi?"
+    },
+    "like": "Beğen",
+    "liked": "Beğenildi",
+    "menu": {
+      "delete": "Hikayeyi sil",
+      "mute": "Hikayeleri sessize al",
+      "report": "Hikayeyi şikayet et"
+    },
+    "muted": "Bu kişinin hikayelerini artık tepside görmeyeceksin",
+    "noViewers": "Bu hikayeyi henüz kimse görmedi",
+    "reactionSent": "Tepki gönderildi",
+    "replySent": "Yanıt özel olarak gönderildi",
+    "seenBy": "{{count}} kişi gördü",
+    "unlike": "Beğenmekten vazgeç",
+    "openProfile": "{{name}} adlı kişinin hikâyelerini görüntüle",
+    "loadFailed": "Hikâye yüklenemedi. Tekrar deneyin.",
+    "notFoundDetail": "Süresi dolmuş ya da seninle paylaşılmamış olabilir.",
+    "sticker": {
+      "poll": "Anket",
+      "question": "Bana bir soru sor",
+      "answer": "Yanıtın",
+      "answerPrivate": "Kimin yanıt verdiğini yalnızca hikâyenin sahibi görebilir. Yanıtını adın olmadan paylaşabilir.",
+      "answerSent": "Yanıt gönderildi",
+      "slider": "Emoji kaydırıcısı",
+      "average": "Ortalama {{value}}",
+      "countdown": "Geri sayım",
+      "ended": "Geri sayım bitti",
+      "remind": "Bana hatırlat",
+      "unremind": "Hatırlatıcıyı iptal et",
+      "addYours": "Sıra sende",
+      "responses": "Yanıtlar",
+      "empty": "Henüz yanıt yok",
+      "hide": "Yanıtı gizle",
+      "react": "{{emoji}} ile tepki ver"
     }
   },
   "header": {
@@ -2309,7 +2349,19 @@
   "report": {
     "contextPlaceholder": "Daha fazla ayrıntı ekle...",
     "failed": "Bildirim gönderilemedi.",
-    "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler."
+    "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler.",
+    "chooseReason": "Bildirmek için en az bir neden seç:",
+    "details": "Ek ayrıntılar (isteğe bağlı)",
+    "submit": "Bildirimi gönder",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Nefret söylemi",
+      "harassment": "Taciz veya zorbalık",
+      "misinformation": "Yanlış bilgi",
+      "explicit_content": "Müstehcen içerik",
+      "child_safety": "Çocuk güvenliği",
+      "other": "Diğer"
+    }
   },
   "widgets": {
     "notifications": "Bildirimler widget'ı",

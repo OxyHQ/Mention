@@ -1775,6 +1775,47 @@
       "shared": "Ta story est en ligne",
       "sharing": "Partage…",
       "addCaption": "Ajouter une légende…"
+    },
+    "liveRoomLabel_one": "{{name}}, en direct avec {{count}} personne",
+    "liveRoomLabel_many": "{{name}}, en direct avec {{count}} personnes",
+    "liveRoomLabel_other": "{{name}}, en direct avec {{count}} personnes",
+    "delete": {
+      "message": "Elle sera supprimée pour tout le monde.",
+      "title": "Supprimer cette story ?"
+    },
+    "like": "J'aime",
+    "liked": "Aimé",
+    "menu": {
+      "delete": "Supprimer la story",
+      "mute": "Masquer les stories",
+      "report": "Signaler la story"
+    },
+    "muted": "Tu ne verras plus ses stories dans ta barre",
+    "noViewers": "Personne n'a encore vu cette story",
+    "reactionSent": "Réaction envoyée",
+    "replySent": "Réponse envoyée en privé",
+    "seenBy": "Vu par {{count}}",
+    "unlike": "Je n'aime plus",
+    "openProfile": "Voir les stories de {{name}}",
+    "loadFailed": "Impossible de charger cette story. Réessayez.",
+    "notFoundDetail": "Elle a peut-être expiré ou n'est pas partagée avec vous.",
+    "sticker": {
+      "poll": "Sondage",
+      "question": "Posez-moi une question",
+      "answer": "Votre réponse",
+      "answerPrivate": "Seul l’auteur peut voir qui a répondu. Il peut partager votre réponse sans votre nom.",
+      "answerSent": "Réponse envoyée",
+      "slider": "Curseur emoji",
+      "average": "Moyenne de {{value}}",
+      "countdown": "Compte à rebours",
+      "ended": "Compte à rebours terminé",
+      "remind": "Me le rappeler",
+      "unremind": "Annuler le rappel",
+      "addYours": "À votre tour",
+      "responses": "Réponses",
+      "empty": "Aucune réponse pour le moment",
+      "hide": "Masquer la réponse",
+      "react": "Réagir avec {{emoji}}"
     }
   },
   "header": {
@@ -2333,7 +2374,19 @@
   "report": {
     "contextPlaceholder": "Donne plus de contexte…",
     "failed": "Impossible d'envoyer le signalement.",
-    "thankYou": "Merci de nous aider à garder la communauté sûre."
+    "thankYou": "Merci de nous aider à garder la communauté sûre.",
+    "chooseReason": "Sélectionne au moins un motif de signalement :",
+    "details": "Détails supplémentaires (facultatif)",
+    "submit": "Envoyer le signalement",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Discours haineux",
+      "harassment": "Harcèlement ou intimidation",
+      "misinformation": "Désinformation",
+      "explicit_content": "Contenu explicite",
+      "child_safety": "Protection de l’enfance",
+      "other": "Autre"
+    }
   },
   "widgets": {
     "notifications": "Widget Notifications",

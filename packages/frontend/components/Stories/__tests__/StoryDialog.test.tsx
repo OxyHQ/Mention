@@ -291,6 +291,23 @@ it('unlikes an already-liked story on the server and in the tray', async () => {
   expect(currentItem()?.liked).toBe(false);
 });
 
+it('pauses for reactions or overflow and preserves a manual pause after they close', () => {
+  mount(other);
+  act(() => viewer().onReactionPickerChange(true));
+  expect(viewer().reactionPickerOpen).toBe(true);
+  expect(viewer().paused).toBe(true);
+  act(() => viewer().onReactionPickerChange(false));
+  expect(viewer().paused).toBe(false);
+  act(() => viewer().onOverflowOpenChange(true));
+  expect(viewer().paused).toBe(true);
+  act(() => viewer().onOverflowOpenChange(false));
+  expect(viewer().paused).toBe(false);
+  act(() => viewer().onPauseChange(true));
+  act(() => viewer().onReactionPickerChange(true));
+  act(() => viewer().onReactionPickerChange(false));
+  expect(viewer().paused).toBe(true);
+});
+
 it('pauses for input, keeps the failed draft and retries only when asked', async () => {
   mount(other);
   act(() => viewer().onReplyFocusChange(true));

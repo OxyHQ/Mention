@@ -1754,6 +1754,46 @@
       "shared": "Your story is up",
       "sharing": "Sharing…",
       "addCaption": "Add a caption…"
+    },
+    "liveRoomLabel_one": "{{name}}, live with {{count}} person",
+    "liveRoomLabel_other": "{{name}}, live with {{count}} people",
+    "delete": {
+      "message": "It will be removed for everyone.",
+      "title": "Delete this story?"
+    },
+    "like": "Like",
+    "liked": "Liked",
+    "menu": {
+      "delete": "Delete story",
+      "mute": "Mute stories",
+      "report": "Report story"
+    },
+    "muted": "You won't see their stories in your tray",
+    "noViewers": "No one has seen this story yet",
+    "reactionSent": "Reaction sent",
+    "replySent": "Reply sent privately",
+    "seenBy": "Seen by {{count}}",
+    "unlike": "Unlike",
+    "openProfile": "View stories from {{name}}",
+    "loadFailed": "Couldn’t load this story. Try again.",
+    "notFoundDetail": "It may have expired, or it isn't shared with you.",
+    "sticker": {
+      "poll": "Poll",
+      "question": "Ask me a question",
+      "answer": "Your answer",
+      "answerPrivate": "Only the author can see who replied. They can share your answer without your name.",
+      "answerSent": "Answer sent",
+      "slider": "Emoji slider",
+      "average": "Average {{value}}",
+      "countdown": "Countdown",
+      "ended": "Countdown ended",
+      "remind": "Remind me",
+      "unremind": "Cancel reminder",
+      "addYours": "Add yours",
+      "responses": "Responses",
+      "empty": "No responses yet",
+      "hide": "Hide response",
+      "react": "React with {{emoji}}"
     }
   },
   "header": {
@@ -2309,7 +2349,19 @@
   "report": {
     "contextPlaceholder": "Provide more context...",
     "failed": "Failed to submit report.",
-    "thankYou": "Thank you for helping keep our community safe."
+    "thankYou": "Thank you for helping keep our community safe.",
+    "chooseReason": "Select at least one reason for reporting:",
+    "details": "Additional details (optional)",
+    "submit": "Submit report",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Hate Speech",
+      "harassment": "Harassment or Bullying",
+      "misinformation": "Misinformation",
+      "explicit_content": "Explicit Content",
+      "child_safety": "Child Safety",
+      "other": "Other"
+    }
   },
   "widgets": {
     "notifications": "Notifications Widget",

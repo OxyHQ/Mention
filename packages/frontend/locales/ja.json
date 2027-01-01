@@ -1754,7 +1754,47 @@
       "shared": "ストーリーを公開しました",
       "sharing": "シェア中…",
       "addCaption": "キャプションを追加…"
-    }
+    },
+    "liveRoomLabel_other": "{{name}}、ライブ配信中、参加者は{{count}}人",
+    "delete": {
+      "message": "すべての人から削除されます。",
+      "title": "このストーリーを削除しますか？"
+    },
+    "like": "いいね",
+    "liked": "いいね済み",
+    "menu": {
+      "delete": "ストーリーを削除",
+      "mute": "ストーリーをミュート",
+      "report": "ストーリーを報告"
+    },
+    "muted": "この人のストーリーはトレイに表示されなくなります",
+    "noViewers": "まだ誰もこのストーリーを見ていません",
+    "reactionSent": "リアクションを送信しました",
+    "replySent": "返信を非公開で送信しました",
+    "seenBy": "{{count}}人が閲覧",
+    "unlike": "いいねを取り消す",
+    "openProfile": "{{name}}のストーリーズを見る",
+    "loadFailed": "ストーリーを読み込めませんでした。もう一度お試しください。",
+    "notFoundDetail": "期限が切れたか、あなたと共有されていない可能性があります。",
+    "sticker": {
+      "poll": "アンケート",
+      "question": "質問してください",
+      "answer": "あなたの回答",
+      "answerPrivate": "誰が回答したかは投稿者にのみ表示されます。投稿者はあなたの名前を出さずに回答をシェアできます。",
+      "answerSent": "回答を送信しました",
+      "slider": "絵文字スライダー",
+      "average": "平均 {{value}}",
+      "countdown": "カウントダウン",
+      "ended": "カウントダウンが終了しました",
+      "remind": "リマインダーを設定",
+      "unremind": "リマインダーを解除",
+      "addYours": "お題に参加",
+      "responses": "回答",
+      "empty": "まだ回答がありません",
+      "hide": "回答を非表示にする",
+      "react": "{{emoji}} でリアクション"
+    },
+    "liveRoomLabel_one": "{{name}}、ライブ配信中、参加者は{{count}}人"
   },
   "header": {
     "askAlia": "Gemiesに聞く",
@@ -2309,7 +2349,19 @@
   "report": {
     "contextPlaceholder": "詳しい状況を入力してください...",
     "failed": "報告を送信できませんでした。",
-    "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。"
+    "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。",
+    "chooseReason": "報告する理由を1つ以上選択してください：",
+    "details": "詳細（任意）",
+    "submit": "報告を送信",
+    "categories": {
+      "spam": "スパム",
+      "hate_speech": "ヘイトスピーチ",
+      "harassment": "嫌がらせ・いじめ",
+      "misinformation": "誤情報",
+      "explicit_content": "露骨なコンテンツ",
+      "child_safety": "児童の安全",
+      "other": "その他"
+    }
   },
   "widgets": {
     "notifications": "通知ウィジェット",

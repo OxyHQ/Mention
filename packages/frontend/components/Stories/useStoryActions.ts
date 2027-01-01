@@ -52,6 +52,7 @@ export function useStoryActions({
   const { t } = useTranslation();
   const [draft, setDraft] = useState('');
   const [focused, setFocused] = useState(false);
+  const [reacting, setReacting] = useState(false);
   const [unsent, setUnsent] = useState(false);
   const [pending, setPending] = useState<Operation>();
   const [liked, setLiked] = useState<boolean>();
@@ -78,7 +79,7 @@ export function useStoryActions({
   const own = viewer === owner;
   // The reel drops expired entries. Check the deadline again at dispatch.
   const live = !highlight && !archive && Date.parse(item.expiresAt) > openedAt;
-  const reader = viewer && live && !own;
+  const reader = !!viewer && live && !own;
   const canReply = reader && canPost;
   const canSeeViewers = own && live && item.viewerCount !== undefined;
   const canManage = own && canPost && (archive || live || highlight?.isOwn);
@@ -184,7 +185,7 @@ export function useStoryActions({
     compose: viewer && canPost && live && storyCreation ? compose : undefined,
     pending: !!pending,
     menu: pending === 'menu' || pending === 'viewers',
-    paused: Boolean(focused || draft),
+    paused: Boolean(focused || draft || (canReply && reacting)),
     unsent,
     controls: {
       onMore: canManage || reader ? more : undefined,
@@ -196,10 +197,13 @@ export function useStoryActions({
       replyMaxLength: MAX_STORY_TEXT_LENGTH,
       replySending: sending,
       onReplyFocusChange: canReply ? setFocused : undefined,
+      reactionPickerOpen: canReply && reacting,
+      onReactionPickerChange: canReply ? setReacting : undefined,
       onReplyChange: canReply
         ? (text: string) => {
             if (!sending) {
               setUnsent(false);
+              if (text) setReacting(false);
               setDraft(text.slice(0, MAX_STORY_TEXT_LENGTH));
             }
           }

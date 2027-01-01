@@ -1754,6 +1754,46 @@
       "shared": "Deine Story ist online",
       "sharing": "Wird geteilt…",
       "addCaption": "Bildunterschrift hinzufügen…"
+    },
+    "liveRoomLabel_one": "{{name}}, live mit {{count}} Person",
+    "liveRoomLabel_other": "{{name}}, live mit {{count}} Personen",
+    "delete": {
+      "message": "Sie wird für alle entfernt.",
+      "title": "Diese Story löschen?"
+    },
+    "like": "Gefällt mir",
+    "liked": "Gefällt dir",
+    "menu": {
+      "delete": "Story löschen",
+      "mute": "Storys stummschalten",
+      "report": "Story melden"
+    },
+    "muted": "Du siehst ihre Storys nicht mehr in deiner Leiste",
+    "noViewers": "Noch niemand hat diese Story gesehen",
+    "reactionSent": "Reaktion gesendet",
+    "replySent": "Antwort privat gesendet",
+    "seenBy": "Gesehen von {{count}}",
+    "unlike": "Gefällt mir nicht mehr",
+    "openProfile": "Storys von {{name}} ansehen",
+    "loadFailed": "Die Story konnte nicht geladen werden. Versuche es erneut.",
+    "notFoundDetail": "Sie ist vielleicht abgelaufen oder nicht mit dir geteilt.",
+    "sticker": {
+      "poll": "Umfrage",
+      "question": "Stell mir eine Frage",
+      "answer": "Deine Antwort",
+      "answerPrivate": "Nur die Person, die die Frage gestellt hat, sieht, wer geantwortet hat. Sie kann deine Antwort ohne deinen Namen teilen.",
+      "answerSent": "Antwort gesendet",
+      "slider": "Emoji-Regler",
+      "average": "Durchschnitt {{value}}",
+      "countdown": "Countdown",
+      "ended": "Countdown beendet",
+      "remind": "Erinnere mich",
+      "unremind": "Erinnerung entfernen",
+      "addYours": "Du bist dran",
+      "responses": "Antworten",
+      "empty": "Noch keine Antworten",
+      "hide": "Antwort ausblenden",
+      "react": "Mit {{emoji}} reagieren"
     }
   },
   "header": {
@@ -2309,7 +2349,19 @@
   "report": {
     "contextPlaceholder": "Gib mehr Kontext an …",
     "failed": "Meldung konnte nicht gesendet werden.",
-    "thankYou": "Danke, dass du unsere Community sicher hältst."
+    "thankYou": "Danke, dass du unsere Community sicher hältst.",
+    "chooseReason": "Wähle mindestens einen Grund für die Meldung:",
+    "details": "Weitere Details (optional)",
+    "submit": "Meldung senden",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Hassrede",
+      "harassment": "Belästigung oder Mobbing",
+      "misinformation": "Falschinformationen",
+      "explicit_content": "Explizite Inhalte",
+      "child_safety": "Kinderschutz",
+      "other": "Sonstiges"
+    }
   },
   "widgets": {
     "notifications": "Benachrichtigungen-Widget",

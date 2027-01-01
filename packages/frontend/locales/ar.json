@@ -1838,6 +1838,50 @@
       "shared": "تم نشر قصتك",
       "sharing": "جارٍ المشاركة…",
       "addCaption": "أضف تعليقًا…"
+    },
+    "liveRoomLabel_zero": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "liveRoomLabel_one": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "liveRoomLabel_two": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "liveRoomLabel_few": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "liveRoomLabel_many": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "liveRoomLabel_other": "{{name}}، بث مباشر، عدد الحاضرين {{count}}",
+    "delete": {
+      "message": "ستتم إزالتها للجميع.",
+      "title": "هل تريد حذف هذه القصة؟"
+    },
+    "like": "إعجاب",
+    "liked": "أعجبك",
+    "menu": {
+      "delete": "حذف القصة",
+      "mute": "كتم القصص",
+      "report": "الإبلاغ عن القصة"
+    },
+    "muted": "لن ترى قصصهم في شريطك بعد الآن",
+    "noViewers": "لم يشاهد أحد هذه القصة بعد",
+    "reactionSent": "تم إرسال التفاعل",
+    "replySent": "تم إرسال الرد بشكل خاص",
+    "seenBy": "شاهدها {{count}}",
+    "unlike": "إلغاء الإعجاب",
+    "openProfile": "عرض قصص {{name}}",
+    "loadFailed": "تعذّر تحميل القصة. حاول مرة أخرى.",
+    "notFoundDetail": "ربما انتهت صلاحيتها أو أنها غير مشاركة معك.",
+    "sticker": {
+      "poll": "استطلاع رأي",
+      "question": "اطرح عليّ سؤالًا",
+      "answer": "إجابتك",
+      "answerPrivate": "وحده صاحب القصة يعرف من أجاب. ويمكنه مشاركة إجابتك من دون اسمك.",
+      "answerSent": "تم إرسال الإجابة",
+      "slider": "شريط تمرير الرموز التعبيرية",
+      "average": "المتوسط {{value}}",
+      "countdown": "العد التنازلي",
+      "ended": "انتهى العد التنازلي",
+      "remind": "ذكّرني",
+      "unremind": "إلغاء التذكير",
+      "addYours": "حان دورك",
+      "responses": "الردود",
+      "empty": "لا توجد ردود بعد",
+      "hide": "إخفاء الرد",
+      "react": "تفاعل باستخدام {{emoji}}"
     }
   },
   "header": {
@@ -2405,7 +2449,19 @@
   "report": {
     "contextPlaceholder": "أضف مزيدًا من التفاصيل...",
     "failed": "فشل إرسال البلاغ.",
-    "thankYou": "شكرًا لمساعدتك في الحفاظ على أمان مجتمعنا."
+    "thankYou": "شكرًا لمساعدتك في الحفاظ على أمان مجتمعنا.",
+    "chooseReason": "اختر سببًا واحدًا على الأقل للإبلاغ:",
+    "details": "تفاصيل إضافية (اختياري)",
+    "submit": "إرسال البلاغ",
+    "categories": {
+      "spam": "رسائل مزعجة",
+      "hate_speech": "خطاب الكراهية",
+      "harassment": "التحرش أو التنمّر",
+      "misinformation": "معلومات مضللة",
+      "explicit_content": "محتوى صريح",
+      "child_safety": "سلامة الأطفال",
+      "other": "أخرى"
+    }
   },
   "widgets": {
     "notifications": "أداة الإشعارات",

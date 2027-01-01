@@ -1754,7 +1754,47 @@
       "shared": "Story kamu sudah tayang",
       "sharing": "Membagikan…",
       "addCaption": "Tambahkan keterangan…"
-    }
+    },
+    "liveRoomLabel_other": "{{name}}, siaran langsung dengan {{count}} orang",
+    "delete": {
+      "message": "Story ini akan dihapus untuk semua orang.",
+      "title": "Hapus story ini?"
+    },
+    "like": "Suka",
+    "liked": "Disukai",
+    "menu": {
+      "delete": "Hapus story",
+      "mute": "Bisukan story",
+      "report": "Laporkan cerita"
+    },
+    "muted": "Kamu tidak akan melihat story mereka di baki",
+    "noViewers": "Belum ada yang melihat story ini",
+    "reactionSent": "Reaksi terkirim",
+    "replySent": "Balasan dikirim secara pribadi",
+    "seenBy": "Dilihat oleh {{count}}",
+    "unlike": "Batal suka",
+    "openProfile": "Lihat cerita {{name}}",
+    "loadFailed": "Cerita ini tidak dapat dimuat. Coba lagi.",
+    "notFoundDetail": "Cerita ini mungkin sudah kedaluwarsa atau tidak dibagikan kepada Anda.",
+    "sticker": {
+      "poll": "Jajak pendapat",
+      "question": "Ajukan pertanyaan kepada saya",
+      "answer": "Jawaban Anda",
+      "answerPrivate": "Hanya penulis yang dapat melihat siapa yang menjawab. Penulis dapat membagikan jawaban Anda tanpa nama Anda.",
+      "answerSent": "Jawaban terkirim",
+      "slider": "Penggeser emoji",
+      "average": "Rata-rata {{value}}",
+      "countdown": "Hitung mundur",
+      "ended": "Hitung mundur selesai",
+      "remind": "Ingatkan saya",
+      "unremind": "Batalkan pengingat",
+      "addYours": "Giliran Anda",
+      "responses": "Tanggapan",
+      "empty": "Belum ada tanggapan",
+      "hide": "Sembunyikan tanggapan",
+      "react": "Tanggapi dengan {{emoji}}"
+    },
+    "liveRoomLabel_one": "{{name}}, siaran langsung dengan {{count}} orang"
   },
   "header": {
     "askAlia": "Tanya Gemies",
@@ -2309,7 +2349,19 @@
   "report": {
     "contextPlaceholder": "Berikan konteks tambahan...",
     "failed": "Gagal mengirim laporan.",
-    "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman."
+    "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman.",
+    "chooseReason": "Pilih setidaknya satu alasan pelaporan:",
+    "details": "Detail tambahan (opsional)",
+    "submit": "Kirim laporan",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Ujaran kebencian",
+      "harassment": "Pelecehan atau perundungan",
+      "misinformation": "Misinformasi",
+      "explicit_content": "Konten eksplisit",
+      "child_safety": "Keselamatan anak",
+      "other": "Lainnya"
+    }
   },
   "widgets": {
     "notifications": "Widget Notifikasi",

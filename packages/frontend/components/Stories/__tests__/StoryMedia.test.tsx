@@ -1,4 +1,4 @@
-import 'react-native-gesture-handler/jestSetup';
+import '@/test-support/nativeBloomMotion';
 import { Button } from '@oxy.so/bloom/button';
 import { toast } from '@oxy.so/bloom/toast';
 import { authenticatedClient } from '@/utils/api';
@@ -25,25 +25,7 @@ jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
 jest.mock('@/utils/api', () => ({
   authenticatedClient: { get: jest.fn(), post: jest.fn(), put: jest.fn(), delete: jest.fn() },
 }));
-jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
-jest.mock('react-native-reanimated', () => {
-  const { Animated, Easing } = jest.requireActual<typeof import('react-native')>('react-native');
-  return {
-    __esModule: true,
-    default: Animated,
-    Easing,
-    useSharedValue: (value: unknown) => ({ value }),
-    useAnimatedProps: (read: () => unknown) => read(),
-    useAnimatedStyle: (read: () => unknown) => read(),
-    useFrameCallback: () => ({ setActive: jest.fn() }),
-    useReducedMotion: () => true,
-    cancelAnimation: jest.fn(),
-    withTiming: (value: number) => value,
-    withRepeat: (value: number) => value,
-    withSpring: (value: number) => value,
-    ReduceMotion: { System: 'system' },
-  };
-});
+
 const api = jest.mocked(authenticatedClient);
 const mockAuth = { user: { id: 'reader' }, canUsePrivateApi: true };
 const mockPlayer = { duration: 8, muted: true };

@@ -1775,6 +1775,47 @@
       "shared": "La tua storia è online",
       "sharing": "Condivisione…",
       "addCaption": "Aggiungi una didascalia…"
+    },
+    "liveRoomLabel_one": "{{name}}, in diretta con {{count}} persona",
+    "liveRoomLabel_many": "{{name}}, in diretta con {{count}} persone",
+    "liveRoomLabel_other": "{{name}}, in diretta con {{count}} persone",
+    "delete": {
+      "message": "Verrà rimossa per tutti.",
+      "title": "Eliminare questa storia?"
+    },
+    "like": "Mi piace",
+    "liked": "Ti piace",
+    "menu": {
+      "delete": "Elimina storia",
+      "mute": "Silenzia storie",
+      "report": "Segnala storia"
+    },
+    "muted": "Non vedrai più le sue storie nella barra",
+    "noViewers": "Nessuno ha ancora visto questa storia",
+    "reactionSent": "Reazione inviata",
+    "replySent": "Risposta inviata in privato",
+    "seenBy": "Vista da {{count}}",
+    "unlike": "Non mi piace più",
+    "openProfile": "Guarda le storie di {{name}}",
+    "loadFailed": "Impossibile caricare la storia. Riprova.",
+    "notFoundDetail": "Potrebbe essere scaduta o non essere condivisa con te.",
+    "sticker": {
+      "poll": "Sondaggio",
+      "question": "Fammi una domanda",
+      "answer": "La tua risposta",
+      "answerPrivate": "Solo l’autore può vedere chi ha risposto. Può condividere la tua risposta senza il tuo nome.",
+      "answerSent": "Risposta inviata",
+      "slider": "Cursore emoji",
+      "average": "Media del {{value}}",
+      "countdown": "Conto alla rovescia",
+      "ended": "Conto alla rovescia terminato",
+      "remind": "Ricordamelo",
+      "unremind": "Annulla promemoria",
+      "addYours": "Tocca a te",
+      "responses": "Risposte",
+      "empty": "Ancora nessuna risposta",
+      "hide": "Nascondi risposta",
+      "react": "Reagisci con {{emoji}}"
     }
   },
   "header": {
@@ -2333,7 +2374,19 @@
   "report": {
     "contextPlaceholder": "Fornisci più contesto...",
     "failed": "Impossibile inviare la segnalazione.",
-    "thankYou": "Grazie per aver contribuito a mantenere sicura la nostra comunità."
+    "thankYou": "Grazie per aver contribuito a mantenere sicura la nostra comunità.",
+    "chooseReason": "Seleziona almeno un motivo per la segnalazione:",
+    "details": "Dettagli aggiuntivi (facoltativo)",
+    "submit": "Invia segnalazione",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Incitamento all’odio",
+      "harassment": "Molestie o bullismo",
+      "misinformation": "Disinformazione",
+      "explicit_content": "Contenuti espliciti",
+      "child_safety": "Sicurezza dei minori",
+      "other": "Altro"
+    }
   },
   "widgets": {
     "notifications": "Widget notifiche",

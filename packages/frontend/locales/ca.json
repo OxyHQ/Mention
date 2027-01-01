@@ -1775,6 +1775,47 @@
       "shared": "La teva història s'ha publicat",
       "sharing": "Compartint…",
       "addCaption": "Afegeix un peu de foto…"
+    },
+    "liveRoomLabel_one": "{{name}}, en directe amb {{count}} persona",
+    "liveRoomLabel_many": "{{name}}, en directe amb {{count}} persones",
+    "liveRoomLabel_other": "{{name}}, en directe amb {{count}} persones",
+    "delete": {
+      "message": "S'eliminarà per a tothom.",
+      "title": "Vols eliminar aquesta història?"
+    },
+    "like": "M'agrada",
+    "liked": "T'agrada",
+    "menu": {
+      "delete": "Elimina la història",
+      "mute": "Silencia les històries",
+      "report": "Denuncia la història"
+    },
+    "muted": "Ja no veuràs les seves històries a la safata",
+    "noViewers": "Encara ningú no ha vist aquesta història",
+    "reactionSent": "Reacció enviada",
+    "replySent": "Resposta enviada en privat",
+    "seenBy": "Vist per {{count}}",
+    "unlike": "Treu el m'agrada",
+    "openProfile": "Mostra les històries de {{name}}",
+    "loadFailed": "No s’ha pogut carregar la història. Torna-ho a provar.",
+    "notFoundDetail": "Pot ser que hagi caducat o que no s'hagi compartit amb tu.",
+    "sticker": {
+      "poll": "Enquesta",
+      "question": "Fes-me una pregunta",
+      "answer": "La teva resposta",
+      "answerPrivate": "Només l’autor pot veure qui ha respost. Pot compartir la teva resposta sense el teu nom.",
+      "answerSent": "Resposta enviada",
+      "slider": "Control lliscant d’emoji",
+      "average": "Mitjana de {{value}}",
+      "countdown": "Compte enrere",
+      "ended": "El compte enrere ha acabat",
+      "remind": "Avisa’m",
+      "unremind": "Cancel·la el recordatori",
+      "addYours": "El teu torn",
+      "responses": "Respostes",
+      "empty": "Encara no hi ha respostes",
+      "hide": "Amaga la resposta",
+      "react": "Reacciona amb {{emoji}}"
     }
   },
   "header": {
@@ -2333,7 +2374,19 @@
   "report": {
     "contextPlaceholder": "Aporta més context...",
     "failed": "No s'ha pogut enviar la denúncia.",
-    "thankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura."
+    "thankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura.",
+    "chooseReason": "Selecciona com a mínim un motiu per a la denúncia:",
+    "details": "Detalls addicionals (opcional)",
+    "submit": "Envia la denúncia",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Discurs d’odi",
+      "harassment": "Assetjament o intimidació",
+      "misinformation": "Desinformació",
+      "explicit_content": "Contingut explícit",
+      "child_safety": "Seguretat infantil",
+      "other": "Altres"
+    }
   },
   "widgets": {
     "notifications": "Widget de notificacions",

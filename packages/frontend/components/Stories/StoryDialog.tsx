@@ -123,6 +123,7 @@ function StoryPage({
   const foreground = useAppForeground();
   const [paused, setPaused] = useState(false);
   const [stickerHold, setStickerHold] = useState(false);
+  const [overflowOpen, setOverflowOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState(false);
@@ -146,7 +147,7 @@ function StoryPage({
       router.push(href);
     },
   });
-  const blocked = pending || stickerHold || !foreground;
+  const blocked = pending || stickerHold || overflowOpen || !foreground;
   const stopped = paused || blocked || editing;
   const content = storyContent(item);
   const video = content.kind === 'video' && !failed;
@@ -174,7 +175,7 @@ function StoryPage({
       const target = event.target as Element | null;
       if (
         target?.closest?.(
-          'input, textarea, select, [contenteditable], [role="textbox"], [role="slider"]',
+          'input, textarea, select, [contenteditable], [role="textbox"], [role="slider"], [role="radio"], [role="checkbox"], [role="radiogroup"], [role="menu"], [role="listbox"], [role="tablist"]',
         )
       )
         return;
@@ -183,7 +184,7 @@ function StoryPage({
       else if (
         event.key === ' ' &&
         !event.repeat &&
-        !target?.closest?.('button, [role="button"], a')
+        !target?.closest?.('button, [role="button"], [role="link"], a')
       ) {
         setPaused((value) => !value);
       } else return;
@@ -236,6 +237,7 @@ function StoryPage({
         onClose={() => select(null)}
         paused={stopped || waiting}
         onPauseChange={setPaused}
+        onOverflowOpenChange={setOverflowOpen}
         progress={video ? progress : undefined}
         muted={muted}
         onMutedChange={video ? onMute : undefined}
