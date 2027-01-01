@@ -38,28 +38,32 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-async function expectPinnedPaint(control: Locator) {
-  await expect(control).toBeVisible();
-  const geometry = await control.evaluate((node) => {
-    let element: HTMLElement | null = node as HTMLElement;
-    let hasOpaqueBackground = false;
-    while (element) {
-      const style = getComputedStyle(element);
-      if (style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.backgroundColor !== 'transparent') {
-        hasOpaqueBackground = true;
-      }
-      if (style.position === 'sticky') {
-        const box = node.getBoundingClientRect();
-        return { hasOpaqueBackground, top: box.top, bottom: box.bottom };
-      }
-      element = element.parentElement;
-    }
-    return null;
-  });
-  expect(geometry).not.toBeNull();
-  expect(geometry?.top).toBeGreaterThanOrEqual(0);
-  expect(geometry?.bottom).toBeLessThan(220);
-  expect(geometry?.hasOpaqueBackground).toBe(true);
+// Screen pins the header in the document or outside a panel's own scrollport.
+// PageHeader paints a layer behind its rows, so checking only ancestors misses it.
+async function measureHeader(background: Locator, search: Locator, tabs: Locator) {
+  await expect(search).toBeVisible();
+  await expect(tabs).toBeVisible();
+  await expect(background).toHaveCSS('opacity', '1');
+  const color = await background.evaluate((node) => getComputedStyle(node).backgroundColor);
+  expect(color).not.toBe('transparent');
+  expect(color).not.toMatch(/^rgba\(.*?, (?:0|0\.\d+)\)$/);
+  const [bar, field, strip] = await Promise.all([
+    background.boundingBox(),
+    search.boundingBox(),
+    tabs.boundingBox(),
+  ]);
+  if (!bar || !field || !strip) throw new Error('Missing search header geometry');
+  expect(bar.y).toBeGreaterThanOrEqual(0);
+  expect(bar.y).toBeLessThan(100);
+  expect(field.y).toBeGreaterThanOrEqual(bar.y);
+  expect(field.y + field.height).toBeLessThanOrEqual(strip.y);
+  expect(strip.y + strip.height).toBeLessThanOrEqual(bar.y + bar.height + 1);
+  expect(strip.y + strip.height).toBeLessThan(220);
+  for (const row of [field, strip]) {
+    expect(row.x).toBeGreaterThanOrEqual(bar.x - 1);
+    expect(row.x + row.width).toBeLessThanOrEqual(bar.x + bar.width + 1);
+  }
+  return [bar.y, field.y, strip.y];
 }
 
 for (const width of [390, 1440]) {
@@ -81,14 +85,11 @@ for (const width of [390, 1440]) {
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollHeight))
         .toBeGreaterThan(1600);
+      const background = page.getByTestId('search-page-header-background');
+      const initial = await measureHeader(background, search, tabs);
       await page.evaluate(() => window.scrollTo(0, 700));
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
-      await expectPinnedPaint(search);
-      await expectPinnedPaint(tabs);
-      const title = page.getByTestId('search-page-header');
-      await expect(title).toBeVisible();
-      expect((await title.boundingBox())?.y).toBeGreaterThanOrEqual(0);
-      expect((await title.boundingBox())?.y).toBeLessThan(100);
+      expect(await measureHeader(background, search, tabs)).toEqual(initial);
       await tabs.getByRole('tab', { name: 'Users', exact: true }).click();
       await expect(tabs.getByRole('tab', { name: 'Users', exact: true })).toHaveAttribute(
         'aria-selected',
@@ -141,12 +142,13 @@ test('search header stays painted within the Deck column', async ({ page, candid
   await expect(column.getByRole('button', { name: /Search sticky person 0/ })).toBeVisible();
   const viewport = column.locator('[data-bloom-screen-viewport="element"]');
   await expect(viewport).toHaveCount(1);
+  const background = column.getByTestId('search-page-header-background');
+  const initial = await measureHeader(background, search, tabs);
   await viewport.evaluate((element) => {
     element.scrollTop = 700;
   });
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(500);
-  await expectPinnedPaint(search);
-  await expectPinnedPaint(tabs);
+  expect(await measureHeader(background, search, tabs)).toEqual(initial);
   await tabs.getByRole('tab', { name: 'Users', exact: true }).click();
   await expect(tabs.getByRole('tab', { name: 'Users', exact: true })).toHaveAttribute(
     'aria-selected',

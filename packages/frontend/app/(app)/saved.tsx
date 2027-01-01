@@ -317,6 +317,7 @@ const SavedPostsScreen: React.FC = () => {
           <PageHeader
             title={t('screens.saved.title')}
             presentation="bar"
+            border="none"
             accessory={
               <>
                 <View className="mb-2">

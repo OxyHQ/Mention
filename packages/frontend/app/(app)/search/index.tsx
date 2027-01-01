@@ -1479,6 +1479,7 @@ function SearchIndex() {
             backLabel={t('common.back', { defaultValue: 'Back' })}
             titleReveal="always"
             presentation="bar"
+            border="none"
             testID="search-page-header"
             accessory={
               <View testID="search-sticky-tabs">
