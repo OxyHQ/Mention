@@ -1,5 +1,5 @@
 import { useScrollOffset } from '@oxy.so/bloom/layout';
-import { memo, useCallback } from 'react';
+import { lazy, memo, Suspense, useCallback } from 'react';
 import { View } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import Animated, {
@@ -17,6 +17,8 @@ import { useLiveUser } from '@/stores/livePresenceStore';
 import { PresenceIndicator } from '@/components/PresenceIndicator';
 import { Button } from '@oxy.so/bloom/button';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
+import { useScreenVisible } from '@oxy.so/bloom/screen';
+import { useStoryAccess } from '@/components/Stories/useStoryAccess';
 
 import { RiLineChartLine } from '@oxy.so/bloom/icons/RiLineChartLine';
 import { RiSettings3Line } from '@oxy.so/bloom/icons/RiSettings3Line';
@@ -25,6 +27,8 @@ import { useFederatedFollowSync } from './hooks/useFederatedFollowSync';
 import { LAYOUT, PUBLICATION_AVATAR_RING, PUBLICATION_AVATAR_SIZE } from './types';
 import { PROFILE_AVATAR_RING } from './ProfilePageHeader';
 import type { ProfileHeaderProps } from './types';
+
+const ProfileStoryRing = lazy(() => import('@/components/Stories/ProfileStoryRing'));
 
 // Shrink the 90px header avatar toward these values as the profile scrolls. The
 // same constants drive both the ZoomableAvatar (non-live) collapse and the live
@@ -90,6 +94,8 @@ export const ProfileHeader = memo(function ProfileHeader({
   // preserved by wrapping it in an animated view that mirrors ZoomableAvatar's
   // transform, so live and non-live headers behave identically while scrolling.
   const { isLive: isProfileLive } = useLiveUser(profileId);
+  const { viewer, epoch } = useStoryAccess();
+  const visible = useScreenVisible();
   const liveAvatarCollapseStyle = useAnimatedStyle(() => ({
     transform: [
       {
@@ -111,6 +117,26 @@ export const ProfileHeader = memo(function ProfileHeader({
     ],
   }));
 
+  const frame = {
+    width: size,
+    height: size,
+    borderRadius: size / 2,
+    borderWidth: ring,
+    borderColor: surfaceFill,
+  };
+  const photo = (
+    <ZoomableAvatar
+      shareUrl={galleryShareUrl ?? null}
+      account={account}
+      source={avatarUri}
+      size={size - ring * 2}
+      className="bg-muted"
+      style={frame}
+      collapseProgress={publication ? undefined : avatarCollapseProgress}
+      collapseMinScale={PROFILE_AVATAR_COLLAPSE_MIN_SCALE}
+      collapseTranslateY={PROFILE_AVATAR_COLLAPSE_TRANSLATE_Y}
+    />
+  );
   return (
     <View
       testID={publication ? 'publication-header' : 'profile-header'}
@@ -136,24 +162,22 @@ export const ProfileHeader = memo(function ProfileHeader({
               variant={MEDIA_VARIANT_AVATAR_LG}
             />
           </Animated.View>
+        ) : visible && viewer && profileId && !isFederated ? (
+          <Suspense fallback={photo}>
+            <ProfileStoryRing
+              key={JSON.stringify([viewer, epoch, profileId])}
+              viewer={viewer}
+              author={profileId}
+              account={account}
+              avatarUri={avatarUri}
+              diameter={size - ring * 2}
+              frameStyle={publication ? frame : [frame, liveAvatarCollapseStyle]}
+            >
+              {photo}
+            </ProfileStoryRing>
+          </Suspense>
         ) : (
-          <ZoomableAvatar
-            shareUrl={galleryShareUrl ?? null}
-            account={account}
-            source={avatarUri}
-            size={size - ring * 2}
-            className="bg-muted"
-            style={{
-              width: size,
-              height: size,
-              borderRadius: size / 2,
-              borderWidth: ring,
-              borderColor: surfaceFill,
-            }}
-            collapseProgress={publication ? undefined : avatarCollapseProgress}
-            collapseMinScale={PROFILE_AVATAR_COLLAPSE_MIN_SCALE}
-            collapseTranslateY={PROFILE_AVATAR_COLLAPSE_TRANSLATE_Y}
-          />
+          photo
         )}
         {!publication && !isChannel && !isOwnProfile && profileId && (
           <PresenceIndicator

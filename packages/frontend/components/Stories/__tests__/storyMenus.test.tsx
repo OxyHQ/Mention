@@ -217,6 +217,8 @@ it('opens viewers only for the author and ignores links after the session ends',
 
 it('limits a successful like to existing matching reels for this author and reader', async () => {
   seed('author', [sibling, item]);
+  const rooms = [{ id: 'talk', people: ['host'], title: 'A live room', count: 1 }];
+  client.setQueryData(viewerQueryKeys.storyRooms(viewer), rooms);
   const protectedKeys = [
     viewerQueryKeys.storyLink(viewer, 'stranger'),
     viewerQueryKeys.storyLink('another', item.id),
@@ -234,6 +236,7 @@ it('limits a successful like to existing matching reels for this author and read
     ]);
   }
   for (const key of protectedKeys) expect(client.getQueryData(key)).toEqual([group('different')]);
+  expect(client.getQueryData(viewerQueryKeys.storyRooms(viewer))).toBe(rooms);
   expect(client.getQueryData(viewerQueryKeys.storyLink(viewer, 'never-opened'))).toBeUndefined();
 });
 

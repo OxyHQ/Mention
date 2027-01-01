@@ -31,16 +31,29 @@ function updateReels(
   update: (items: HydratedStory[]) => HydratedStory[],
 ) {
   if (currentAccountId() !== viewer) return;
-  for (const queryKey of [
-    viewerQueryKeys.storyTray(viewer),
-    viewerQueryKeys.profileStories(viewer, owner),
-    viewerQueryKeys.storyLink(viewer),
+  const tray = viewerQueryKeys.storyTray(viewer);
+  // Only the link key is a prefix here. A Home refresh intentionally uses the
+  // tray prefix to include Syra rooms, which are not story reels.
+  for (const filter of [
+    { queryKey: tray, exact: true },
+    { queryKey: viewerQueryKeys.profileStories(viewer, owner), exact: true },
+    { queryKey: viewerQueryKeys.storyLink(viewer) },
   ]) {
-    for (const [key, groups] of client.getQueriesData<StoryTrayUser[]>({ queryKey })) {
+    for (const [key, groups] of client.getQueriesData<StoryTrayUser[]>(filter)) {
       const reel = groups?.find(
         (group) => group.user.id === owner && group.isOwn === (viewer === owner),
       );
       if (!groups || !reel?.items.some((item) => item.id === id)) continue;
+      // setQueryData marks a query successful. A write from another screen
+      // cannot grant access to a denied reel or replace its permission check.
+      if (filter.queryKey !== tray) {
+        const state = client.getQueryState(key);
+        if (state?.status !== 'success') continue;
+        if (state.fetchStatus !== 'idle') {
+          void client.invalidateQueries({ queryKey: key, exact: true });
+          continue;
+        }
+      }
       // A refresh that started before this write must not resurrect a deleted
       // item or put back the old heart. Do not interrupt unrelated reels.
       void client.cancelQueries({ queryKey: key, exact: true });

@@ -15,6 +15,8 @@ export function storyReceipts(viewer: string, commit: (ids: ReadonlySet<string>)
   const pending = new Set<string>();
   const sent = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let closing = false;
+  let inFlight = 0;
   const stop = () => {
     clearTimeout(timer);
     controller.abort();
@@ -25,21 +27,34 @@ export function storyReceipts(viewer: string, commit: (ids: ReadonlySet<string>)
   });
   async function flush() {
     timer = undefined;
-    if (signal.aborted || currentAccountId() !== viewer) return;
+    if (signal.aborted || currentAccountId() !== viewer || !pending.size) return;
     const ids = Array.from(pending);
     pending.clear();
+    inFlight++;
     try {
       await authenticatedClient.post('/stories/seen', { ids }, { signal });
       if (!signal.aborted && currentAccountId() === viewer) commit(new Set(ids));
     } catch {
       // A later visit can retry. Never replay a viewer's action under another account.
       for (const id of ids) sent.delete(id);
+    } finally {
+      inFlight--;
+      if (closing && !inFlight) unsubscribe();
     }
   }
   return {
     stop,
+    // Closing a link navigates away. Keep account cancellation active through
+    // the last response, including a batch already dispatched by the timer.
+    finish() {
+      if (closing || signal.aborted) return;
+      closing = true;
+      clearTimeout(timer);
+      void flush();
+      if (!inFlight) unsubscribe();
+    },
     add(id: string) {
-      if (signal.aborted || sent.has(id) || currentAccountId() !== viewer) return;
+      if (closing || signal.aborted || sent.has(id) || currentAccountId() !== viewer) return;
       pending.add(id);
       sent.add(id);
       if (pending.size === MAX_STORY_SEEN_BATCH) {
