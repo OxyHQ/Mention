@@ -1,10 +1,44 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import type { PlaybackControls } from '@/components/common/VideoPlayer';
 import { hlsForVideo } from '@/lib/hlsPlayback';
 import { qualityRows } from './watchMedia';
+import { useWatchAudio, type AudioTracks } from './useWatchAudio';
 import type { VideoControlsProps } from '@oxy.so/bloom/video-controls';
 
-type WatchTracks = Pick<VideoControlsProps, 'quality' | 'audio' | 'captions' | 'videoHeight'>;
+type WatchTracks = Pick<VideoControlsProps, 'quality' | 'captions' | 'videoHeight'> & {
+  audio?: AudioTracks;
+};
+
+// Browsers that decode HLS themselves expose this optional HTMLMediaElement API.
+interface BrowserTrack {
+  enabled: boolean;
+  label?: string;
+  language?: string;
+  kind?: string;
+}
+type BrowserTracks = ArrayLike<BrowserTrack> & Partial<EventTarget>;
+type VideoWithTracks = HTMLVideoElement & { audioTracks?: BrowserTracks };
+
+function browserAudio(list: BrowserTracks, update: () => void): AudioTracks {
+  const tracks = Array.from(list);
+  const active = tracks.findIndex((track) => track.enabled);
+  return {
+    options: tracks.map((track, i) => ({
+      id: String(i),
+      label: track.label || track.language || String(i + 1),
+      language: track.language,
+      description: track.kind === 'descriptions' || track.kind === 'main-desc',
+    })),
+    selected: active < 0 ? null : String(active),
+    onChange(id) {
+      const selected = id === null ? undefined : tracks[Number(id)];
+      const current = Array.from(list);
+      if (!selected || !current.includes(selected)) return;
+      for (const track of current) track.enabled = track === selected;
+      update();
+    },
+  };
+}
 
 export function useWatchTracks({ player, getContainer }: PlaybackControls): WatchTracks {
   const [tracks, setTracks] = useState<WatchTracks>({});
@@ -14,8 +48,17 @@ export function useWatchTracks({ player, getContainer }: PlaybackControls): Watc
   useEffect(() => {
     const video = resolveVideo();
     if (!video) return;
+    let list: BrowserTracks | undefined;
+    const trackEvents = ['addtrack', 'removetrack', 'change'];
+    const bindList = (next?: BrowserTracks) => {
+      if (next === list) return;
+      for (const name of trackEvents) list?.removeEventListener?.(name, update);
+      list = next;
+      for (const name of trackEvents) list?.addEventListener?.(name, update);
+    };
     const update = () => {
       const hls = hlsForVideo(video);
+      bindList(hls ? undefined : (video as VideoWithTracks).audioTracks);
       const next: WatchTracks = {
         videoHeight: video.videoHeight || player.videoTrack?.size?.height,
       };
@@ -38,6 +81,8 @@ export function useWatchTracks({ player, getContainer }: PlaybackControls): Watc
             options: hls.audioTracks.map((t, i) => ({
               id: String(i),
               label: t.name || t.lang || String(i + 1),
+              language: t.lang,
+              description: t.characteristics?.includes('public.accessibility.describes-video'),
             })),
             selected: hls.audioTrack < 0 ? null : String(hls.audioTrack),
             onChange: (id) => {
@@ -59,6 +104,8 @@ export function useWatchTracks({ player, getContainer }: PlaybackControls): Watc
               update();
             },
           };
+      } else if (list && list.length > 1) {
+        next.audio = browserAudio(list, update);
       }
       setTracks(next);
     };
@@ -66,8 +113,10 @@ export function useWatchTracks({ player, getContainer }: PlaybackControls): Watc
     const events = ['loadedmetadata', 'resize', 'canplay', 'emptied'];
     for (const event of events) video.addEventListener(event, update);
     return () => {
+      bindList(undefined);
       for (const event of events) video.removeEventListener(event, update);
     };
   }, [player]);
-  return tracks;
+  const audio = useWatchAudio(player, tracks.audio);
+  return useMemo(() => ({ ...tracks, audio }), [tracks, audio]);
 }
