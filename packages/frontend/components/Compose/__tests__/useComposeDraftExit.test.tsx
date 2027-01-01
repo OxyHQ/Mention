@@ -1,6 +1,7 @@
 import 'expo-router/build/testing-library/mocks';
 import {
   ExpoRoot,
+  type Href,
   ExperimentalStack,
   Slot,
   router,
@@ -71,7 +72,7 @@ const ownsBack = () => navigationRef.current?.isNativeBackNavigationOwned();
 const input = () => tree.root.findByProps({ testID: 'draft' });
 const type = async (text: string) => act(async () => input().props.onChangeText(text));
 const back = async () => act(async () => router.back());
-async function start(source: string, target?: string) {
+async function start(source: string, target?: Href) {
   await act(async () => {
     tree = create(<ExpoRoot context={context} location={source} />);
   });
@@ -92,7 +93,7 @@ beforeEach(() => {
 });
 afterEach(() => act(() => tree?.unmount()));
 
-it.each([
+it.each<[string, Href]>([
   ['/', '/compose?replyToPostId=feed-id'],
   ['/watch', '/compose?quotePostId=watch-id'],
 ])(
