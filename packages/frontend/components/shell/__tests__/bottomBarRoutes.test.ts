@@ -112,7 +112,9 @@ it.each([true, false])(
 );
 
 it.each(['/write', '/clips/abc', '/clips/abc/0'])('lets the immersive pager own %s', (pathname) => {
-  expect(bottomBarContent({ pathname, isAuthenticated: false, isAuthResolved: true })).toBe('tabs');
+  expect(
+    bottomBarContent({ pathname, isAuthenticated: false, isAuthResolved: true, promoFits: true }),
+  ).toBe('tabs');
 });
 it('keeps the upload screen free of additional navigation and sign-in controls', () => {
   expect(hidesBottomBar('/video-upload')).toBe(true);

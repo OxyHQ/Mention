@@ -35,6 +35,14 @@ for (const width of [355, 1440]) {
     await mark.click();
     await expect(tabs).toBeHidden();
     await expect(fill).toHaveCSS('opacity', '0');
+
+    // Preferences must survive a fresh page, including the undocked toolbar.
+    await page.reload();
+    await expect(page.getByText('Feed geometry row 1').first()).toBeVisible();
+    await expect(mark).toBeVisible();
+    await expect(tabs).toBeHidden();
+    await expect(fill).toHaveCSS('opacity', '0');
+    await expect(fade).toHaveCSS('opacity', '0');
     await page.mouse.move(width / 2, 350);
     await page.mouse.wheel(0, 480);
     await expect(fade).toHaveCSS('opacity', '1');
