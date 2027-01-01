@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import {
   NEW_POSTS_JITTER_MS,
@@ -171,6 +172,42 @@ describe('useNewPosts', () => {
     render();
     await wait(NEW_POSTS_JITTER_MS);
     expect(mockGetMtnFeed).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips a scheduled read in the background and coalesces checks on foreground', async () => {
+    const listener = jest.mocked(AppState.addEventListener);
+    const initial = AppState.currentState;
+    try {
+      render();
+      const change = listener.mock.calls.find(([event]) => event === 'change')?.[1];
+      if (typeof change !== 'function') throw Error('Missing AppState listener');
+      change('inactive');
+      change('active');
+      publish();
+      AppState.currentState = 'background';
+      await wait();
+      expect(mockGetMtnFeed).not.toHaveBeenCalled();
+      AppState.currentState = 'active';
+      change('active');
+      change('active');
+      await wait();
+      expect(mockGetMtnFeed).toHaveBeenCalledTimes(1);
+      expect(result.count).toBe(2);
+      mockGetMtnFeed.mockResolvedValueOnce({});
+      change('active');
+      await wait();
+      expect(mockGetMtnFeed).toHaveBeenCalledTimes(2);
+      expect(result.count).toBe(0);
+    } finally {
+      AppState.currentState = initial;
+    }
+  });
+
+  it('ignores an undated row when comparing the head of the timeline', async () => {
+    render({ ...base, items: [{ id: 'no-date' }, ...loaded] });
+    publish();
+    await wait();
+    expect(result.count).toBe(2);
   });
 
   it('does nothing when disabled or before the feed has loaded', async () => {
