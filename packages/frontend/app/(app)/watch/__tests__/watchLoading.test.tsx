@@ -115,6 +115,7 @@ jest.mock('@/hooks/usePostReadAccess', () => ({
   usePostReadAccess: () => ({ allowed: !mockAccessFailed, failed: mockAccessFailed }),
 }));
 jest.mock('@/stores/postsStore', () => ({ usePostsStore: () => jest.fn() }));
+jest.mock('@oxy.so/bloom/video-controls', () => ({ VideoFullscreen: 'VideoFullscreen' }));
 jest.mock('@/components/videos/WatchPlaybackVideo', () => ({ WatchPlaybackVideo: () => null }));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 jest.mock('@/services/feedService', () => ({

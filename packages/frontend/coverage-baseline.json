@@ -2,10 +2,10 @@
   "$comment": "Machine-recorded by `bun run --cwd packages/frontend coverage:record`. Counts, never percentages: `total` and each pin are [covered, total] per metric, and `sizes` are every reported file's [statements, branches, functions, lines] totals, from which the check works out how much code was ADDED since. Added code may be uncovered at the recorded rate; nothing covered may become uncovered. Do not hand-edit: a looser number here is a looser gate, and the base-revision check refuses one that is not listed in allowedBaselineRelaxations.",
   "schemaVersion": 2,
   "total": {
-    "statements": [21204, 33824],
-    "branches": [16402, 27624],
-    "functions": [5151, 9041],
-    "lines": [19008, 29816]
+    "statements": [21314, 33920],
+    "branches": [16478, 27690],
+    "functions": [5184, 9066],
+    "lines": [19091, 29888]
   },
   "pins": {
     "components/Feed/PostInteractionsBinder.tsx": {
@@ -2747,7 +2747,7 @@
     "components/common/OwnedSurfaceContent.tsx": [8, 2, 4, 6],
     "components/common/PlaybackVideoView.tsx": [43, 24, 9, 39],
     "components/common/SignInRequired.tsx": [6, 6, 1, 6],
-    "components/common/VideoPlayer.tsx": [233, 229, 46, 211],
+    "components/common/VideoPlayer.tsx": [239, 231, 47, 216],
     "components/common/VideoPosterCell.tsx": [22, 23, 3, 21],
     "components/common/actionMenuGroups.ts": [9, 4, 5, 6],
     "components/common/videoElementSize.ts": [9, 10, 2, 7],
@@ -2896,14 +2896,15 @@
     "components/videos/WatchShareMenu.tsx": [18, 6, 7, 18],
     "components/videos/WatchVideoDetails.tsx": [44, 88, 15, 39],
     "components/videos/resumePoint.ts": [13, 19, 2, 9],
+    "components/videos/useWatchAudio.ts": [47, 32, 14, 35],
     "components/videos/useWatchProgress.ts": [75, 69, 13, 65],
-    "components/videos/useWatchTracks.ts": [44, 39, 17, 33],
-    "components/videos/useWatchTracks.web.ts": [39, 34, 11, 33],
+    "components/videos/useWatchTracks.ts": [45, 39, 17, 34],
+    "components/videos/useWatchTracks.web.ts": [66, 55, 17, 53],
     "components/videos/videoMetadata.ts": [25, 31, 5, 22],
     "components/videos/videoWarning.ts": [12, 4, 8, 10],
     "components/videos/watchMedia.ts": [39, 44, 11, 34],
     "components/videos/watchQueue.ts": [17, 10, 7, 13],
-    "components/videos/watchStage.tsx": [5, 2, 3, 5],
+    "components/videos/watchStage.tsx": [20, 13, 7, 16],
     "components/videos/watchStage.web.ts": [21, 12, 6, 19],
     "components/videos/watchVideo.ts": [18, 46, 4, 16],
     "components/videos/webVtt.ts": [32, 28, 4, 25],

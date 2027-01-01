@@ -54,6 +54,7 @@ jest.mock('@/utils/webUrl', () => ({ webUrl: (path: string) => `https://mention.
 jest.mock('@/utils/openExternalLink', () => ({ openExternalLink: jest.fn() }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({ WatchVideoSkeleton: 'Skeleton' }));
 jest.mock('@/components/SEO', () => ({ SEO: 'SEO' }));
+jest.mock('@oxy.so/bloom/video-controls', () => ({ VideoFullscreen: 'VideoFullscreen' }));
 jest.mock('@/components/videos/WatchPlaybackVideo', () => ({ WatchPlaybackVideo: 'Player' }));
 jest.mock('../FilmArt', () => ({ FilmArt: 'FilmArt', FilmCard: 'FilmCard', FilmLogo: 'FilmLogo' }));
 jest.mock('../watchData', () => ({ useWatchCatalog: () => ({}), readFilm: jest.fn() }));
