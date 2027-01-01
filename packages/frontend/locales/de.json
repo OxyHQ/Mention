@@ -987,6 +987,8 @@
       "gone": "Dieses Konto existiert nicht oder ist nicht mehr verfügbar."
     },
     "videos": {
+    "download": "Herunterladen",
+    "downloadFailed": "Dieses Video konnte nicht heruntergeladen werden.",
       "empty": {
         "title": "Noch keine Videos"
       }

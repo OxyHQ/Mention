@@ -1005,6 +1005,8 @@
       "gone": "Questo account non esiste o non è più disponibile."
     },
     "videos": {
+    "download": "Scarica",
+    "downloadFailed": "Impossibile scaricare questo video.",
       "empty": {
         "title": "Ancora nessun video"
       }

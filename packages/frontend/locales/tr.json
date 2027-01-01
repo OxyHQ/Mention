@@ -987,6 +987,8 @@
       "gone": "Bu hesap mevcut değil veya artık kullanılamıyor."
     },
     "videos": {
+    "download": "İndir",
+    "downloadFailed": "Bu video indirilemedi.",
       "empty": {
         "title": "Henüz video yok"
       }

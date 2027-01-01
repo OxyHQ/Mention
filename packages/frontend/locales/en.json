@@ -987,6 +987,8 @@
       "gone": "This account doesn't exist, or it's no longer available."
     },
     "videos": {
+    "download": "Download",
+    "downloadFailed": "Couldn’t download this video.",
       "empty": {
         "title": "No videos yet"
       }

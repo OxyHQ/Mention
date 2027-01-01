@@ -987,6 +987,8 @@
       "gone": "Akun ini tidak ada atau sudah tidak tersedia."
     },
     "videos": {
+    "download": "Unduh",
+    "downloadFailed": "Video ini tidak dapat diunduh.",
       "empty": {
         "title": "Belum ada video"
       }

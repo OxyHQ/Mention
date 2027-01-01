@@ -1005,6 +1005,8 @@
       "gone": "Aquest compte no existeix o ja no està disponible."
     },
     "videos": {
+    "download": "Descarrega",
+    "downloadFailed": "No s’ha pogut descarregar aquest vídeo.",
       "empty": {
         "title": "Encara no hi ha vídeos"
       }

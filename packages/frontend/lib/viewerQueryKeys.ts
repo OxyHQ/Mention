@@ -139,6 +139,8 @@ export const viewerQueryKeys = {
     ['mention', 'viewer', viewerCacheId(viewerId), 'minimal-profile', handle] as const,
   postAccess: (viewerId: ViewerId, postId: string) =>
     ['mention', 'viewer', viewerCacheId(viewerId), 'post-access', postId] as const,
+  watchDownload: (viewerId: string, postId: string, mediaIndex: number) =>
+    [...viewerQueryKeys.all(viewerId), 'watch-download', postId, mediaIndex] as const,
   watchVideo: (viewerId: ViewerId, postId: string, language?: string) =>
     [...viewerQueryKeys.all(viewerId), 'watch-video', postId, language ?? null] as const,
   watchCatalog: (viewerId: ViewerId, language: string) =>

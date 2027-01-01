@@ -1005,6 +1005,8 @@
       "gone": "Ce compte n'existe pas ou n'est plus disponible."
     },
     "videos": {
+    "download": "Télécharger",
+    "downloadFailed": "Impossible de télécharger cette vidéo.",
       "empty": {
         "title": "Aucune vidéo pour l'instant"
       }
