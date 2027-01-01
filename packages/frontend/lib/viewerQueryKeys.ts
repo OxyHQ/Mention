@@ -610,6 +610,8 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'appearance', 'user', userId] as const,
   muteWords: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'mute-words'] as const,
   storyTray: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'story-tray'] as const,
+  // A Home refresh reads both lists. Story writes and room signals target their exact keys.
+  storyRooms: (viewerId: ViewerId) => [...viewerQueryKeys.storyTray(viewerId), 'rooms'] as const,
   storyArchive: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'story-archive'] as const,
   storyCoverImages: (viewerId: ViewerId) =>

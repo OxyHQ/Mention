@@ -74,6 +74,7 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.appearanceForUser(viewerId, 'user-1'),
       viewerQueryKeys.muteWords(viewerId),
       viewerQueryKeys.storyTray(viewerId),
+      viewerQueryKeys.storyRooms(viewerId),
       viewerQueryKeys.storyArchive(viewerId),
       viewerQueryKeys.storyCoverImages(viewerId),
       viewerQueryKeys.storyHighlights(viewerId, 'author'),
