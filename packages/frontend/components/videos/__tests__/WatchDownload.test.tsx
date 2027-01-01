@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Linking, Platform } from 'react-native';
 import { Button } from '@oxy.so/bloom/button';
+import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { WatchDownload } from '../WatchDownload';
 
 const mockQuery = jest.fn();
@@ -36,6 +37,7 @@ function press() {
 }
 
 beforeEach(() => {
+  signInAs('viewer');
   jest.clearAllMocks();
   mockGet.mockReset();
   mockQuery.mockReturnValue({ isSuccess: true, data: true, refetch: mockRefetch });
@@ -44,6 +46,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => tree.unmount());
+  signOutForTests();
   Platform.OS = platform;
   if (oldWindow) Object.defineProperty(globalThis, 'window', oldWindow);
   else Reflect.deleteProperty(globalThis, 'window');
@@ -60,9 +63,23 @@ it('checks eligibility for the active viewer and original attachment but never p
   const signal = new AbortController().signal;
   mockGet.mockResolvedValueOnce({ data: { allowed: true } });
   await expect(queryFn({ signal })).resolves.toBe(true);
-  expect(mockGet).toHaveBeenCalledWith(`${path}/eligibility`, { signal, retry: false });
+  expect(mockGet).toHaveBeenCalledWith(`${path}/eligibility`, {
+    signal: expect.anything(),
+    retry: false,
+  });
   mockGet.mockResolvedValueOnce({ data: { allowed: 'true' } });
   await expect(queryFn({ signal })).resolves.toBe(false);
+});
+
+it('cancels eligibility when its query is cancelled, even if the transport resolves', async () => {
+  render();
+  const { queryFn } = mockQuery.mock.calls[0][0];
+  const query = new AbortController();
+  mockGet.mockResolvedValueOnce({ data: { allowed: true } });
+  const pending = queryFn({ signal: query.signal });
+  query.abort();
+  await expect(pending).resolves.toBe(false);
+  expect(mockGet.mock.calls[0][1].signal.aborted).toBe(true);
 });
 
 it('opens one fresh download, even on an immediate second press', async () => {
@@ -114,6 +131,42 @@ it('drops an in-flight link on an account switch even when the request still res
     await done;
   });
   expect(mockOpen).not.toHaveBeenCalled();
+  expect(mockToast).not.toHaveBeenCalled();
+});
+
+it.each(['android', 'web'] as const)(
+  'discards a ticket after a runtime account switch before React commits on %s',
+  async (platform) => {
+    Platform.OS = platform;
+    const assign = jest.fn();
+    Object.defineProperty(globalThis, 'window', {
+      value: { location: { assign } },
+      configurable: true,
+    });
+    mockGet.mockResolvedValue({ data: { url } });
+    render();
+    await act(async () => {
+      const done = press();
+      signInAs('other');
+      signInAs('viewer');
+      await done;
+    });
+    expect(mockGet.mock.calls[0][1].signal.aborted).toBe(true);
+    expect(mockOpen).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
+    expect(mockRefetch).not.toHaveBeenCalled();
+    expect(tree.root.findByType(Button).props.loading).toBe(false);
+  },
+);
+
+it('does not request a ticket or eligibility from a stale account action', async () => {
+  render();
+  signInAs('other');
+  await act(press);
+  const { queryFn } = mockQuery.mock.calls[0][0];
+  await expect(queryFn({ signal: new AbortController().signal })).resolves.toBe(false);
+  expect(mockGet).not.toHaveBeenCalled();
   expect(mockToast).not.toHaveBeenCalled();
 });
 

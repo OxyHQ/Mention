@@ -1,6 +1,8 @@
 import type { WatchHistoryPage, WatchHistorySettings } from '@mention/shared-types/watch';
 import { nextUnvisitedCursor } from '@oxy.so/utils/paging';
 import { type InfiniteData, type QueryClient, useInfiniteQuery } from '@tanstack/react-query';
+import { type FeedItem, withoutWatchPosition } from '@/db';
+import { forgetWatchPositions } from '@/stores/postsStore';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { authenticatedClient } from '@/utils/api';
 import { type WatchSpot, withWatchAccount } from '@/components/videos/watchHistory';
@@ -101,6 +103,21 @@ export function editWatchHistory(
       client.setQueriesData<WatchSpot>({ queryKey: positions }, null);
     } else {
       client.setQueryData<WatchSpot>(positions, null);
+    }
+    // The position marker expires. A revisit must not recover it from an
+    // older localized Watch detail or from a cold read of the post cache.
+    forgetWatchPositions(postId);
+    const videos = client.getQueriesData<FeedItem | null>({
+      queryKey: viewerQueryKeys.all(viewerId),
+      predicate: ({ queryKey }) => viewerQueryKeys.isFamily(queryKey, 'watch-video'),
+    });
+    for (const [key, post] of videos) {
+      if (!post?.viewerState) continue;
+      const next = withoutWatchPosition(post, postId);
+      if (next !== post)
+        client.setQueryData(key, next, {
+          updatedAt: client.getQueryState(key)?.dataUpdatedAt,
+        });
     }
     // Reads started after the optimistic update cannot put a removed item back.
     client.setQueriesData<Pages>(histories, (data) => data && withoutPost(data, postId));

@@ -35,6 +35,7 @@ import {
   upsertPost as dbUpsertPost,
   upsertPosts as dbUpsertPosts,
   getPostById as dbGetPostById,
+  forgetCachedWatchPositions,
   getPostsByIds as dbGetPostsByIds,
   getPostIdsReferencing as dbGetPostIdsReferencing,
   updatePost as dbUpdatePost,
@@ -469,6 +470,18 @@ const notifyPostChanges = (postIds: Iterable<string>) => {
 
 const notifyFeedChanges = (feedKeys: Iterable<string>) =>
   notifySnapshotKeys(feedSnapshotCache, feedSnapshotListeners, feedSnapshotRevisions, feedKeys);
+
+/** A warm feed snapshot can reseed the post cache. Drop both copies together. */
+export function forgetWatchPositions(postId?: string): void {
+  const changed = new Set(forgetCachedWatchPositions(postId));
+  if (!changed.size) return;
+  const feeds: string[] = [];
+  for (const [key, feed] of feedSnapshotCache) {
+    if (feed.items.some((post) => changed.has(post.id))) feeds.push(key);
+  }
+  notifyPostChanges(changed);
+  notifyFeedChanges(feeds);
+}
 
 /**
  * A page appended to a feed: the held snapshot is EXTENDED by the rows that

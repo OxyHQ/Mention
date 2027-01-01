@@ -8,6 +8,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { API_URL } from '@/config';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { authenticatedClient } from '@/utils/api';
+import { withWatchAccount } from './watchHistory';
 
 const fileRoot = `${API_URL.replace(/\/+$/, '')}/watch/downloads/file/`;
 
@@ -34,12 +35,22 @@ export function WatchDownload({ viewerId, postId, mediaIndex }: Props) {
   const [pending, setPending] = useState(false);
   const eligibility = useQuery({
     queryKey: viewerQueryKeys.watchDownload(viewerId, postId, mediaIndex),
-    queryFn: async ({ signal }) => {
-      const { data } = await authenticatedClient.get<{ allowed?: boolean }>(`${path}/eligibility`, {
-        signal,
-        retry: false,
-      });
-      return data.allowed === true;
+    queryFn: async ({ signal: lifetime }) => {
+      const allowed = await withWatchAccount(
+        viewerId,
+        async (signal) => {
+          const { data } = await authenticatedClient.get<{ allowed?: boolean }>(
+            `${path}/eligibility`,
+            {
+              signal,
+              retry: false,
+            },
+          );
+          return data.allowed === true;
+        },
+        lifetime,
+      );
+      return allowed ?? false;
     },
     gcTime: 0,
     staleTime: 0,
@@ -55,15 +66,21 @@ export function WatchDownload({ viewerId, postId, mediaIndex }: Props) {
     request.current = controller;
     setPending(true);
     try {
-      const { data } = await authenticatedClient.get<{ url?: string }>(path, {
-        signal: controller.signal,
-        retry: false,
-      });
-      if (controller.signal.aborted) return;
-      if (!isDownloadUrl(data.url)) throw new Error('Invalid download address');
-      // A new browser tab would lose its user gesture during the network round trip.
-      if (Platform.OS === 'web') window.location.assign(data.url);
-      else await Linking.openURL(data.url);
+      await withWatchAccount(
+        viewerId,
+        async (signal) => {
+          const { data } = await authenticatedClient.get<{ url?: string }>(path, {
+            signal,
+            retry: false,
+          });
+          if (signal.aborted) return;
+          if (!isDownloadUrl(data.url)) throw new Error('Invalid download address');
+          // A new browser tab would lose its user gesture during the network round trip.
+          if (Platform.OS === 'web') window.location.assign(data.url);
+          else await Linking.openURL(data.url);
+        },
+        controller.signal,
+      );
     } catch {
       if (!controller.signal.aborted) {
         toast(t('videos.downloadFailed'), { type: 'error' });

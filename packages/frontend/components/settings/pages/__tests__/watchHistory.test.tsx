@@ -1,5 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import TestRenderer, { act } from 'react-test-renderer';
+import { buildFeedKey, type FeedItem, setFeedItems } from '@/db';
+import { memClearAll, memUpsertPost } from '@/db/memoryStore';
+import { useFeedSelector, usePostSelector, usePostsStore } from '@/stores/postsStore';
 import { followSessionRuntime } from '@/lib/accountScope';
 import { viewerQueryKeys as keys } from '@/lib/viewerQueryKeys';
 import WatchHistorySettings from '../privacy/watch-history';
@@ -13,6 +16,7 @@ const mockConfirm = jest.fn();
 const mockPush = jest.fn();
 const mockToast = jest.fn();
 
+jest.mock('@/db/database', () => jest.requireActual('@/db/database.web'));
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({
     user: mockReader ? { id: mockReader } : undefined,
@@ -71,6 +75,12 @@ const post = {
     ],
   },
 };
+const cachedVideo = (id: string) =>
+  ({
+    ...post,
+    id,
+    viewerState: { isSaved: true, resumePosition: 63, resumeMediaIndex: 1 },
+  }) as FeedItem;
 const video = { post, postId: 'p1', position: 11, mediaIndex: 1, duration: 60 };
 const film = {
   postId: 'movie',
@@ -115,6 +125,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => renderer?.unmount());
   stop();
+  memClearAll();
   client.clear();
   jest.useRealTimers();
 });
@@ -317,6 +328,63 @@ it('removes a single video and then all history only for the active account in e
   expect(client.getQueryData(keys.watchHistoryCleared('other'))).toBeUndefined();
 });
 
+it('does not revive deleted progress from warm selectors, localized reads or a cold start', async () => {
+  const a = cachedVideo('p1');
+  const b = cachedVideo('movie');
+  setFeedItems(buildFeedKey('posts'), [a, b], { hasMore: false, totalCount: 2, lastUpdated: 1 });
+  for (const lang of ['en', 'es']) {
+    for (const item of [a, b])
+      client.setQueryData(keys.watchVideo('me', item.id, lang), item, { updatedAt: 123 });
+  }
+  const other = keys.watchVideo('other', a.id, 'en');
+  client.setQueryData(other, a);
+  const filmKey = keys.watchFilm('me', b.id, 'en');
+  client.setQueryData(filmKey, film);
+  const observed = jest.fn();
+  function Probe() {
+    observed(
+      usePostSelector(a.id)?.viewerState,
+      useFeedSelector('posts').items.map((item) => item.viewerState),
+    );
+    return null;
+  }
+  await mount();
+  let probe!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    probe = TestRenderer.create(<Probe />);
+  });
+  expect(observed).toHaveBeenLastCalledWith(a.viewerState, [a.viewerState, b.viewerState]);
+  const remove = 'watch.library.remove, A film';
+  mockDelete.mockRejectedValueOnce(Error('offline'));
+  await press(remove);
+  expect((await usePostsStore.getState().getPostById(a.id))?.viewerState).toEqual(a.viewerState);
+  await press(remove);
+  const clean = { isSaved: true };
+  expect(observed).toHaveBeenLastCalledWith(clean, [clean, b.viewerState]);
+  for (const lang of ['en', 'es']) {
+    const key = keys.watchVideo('me', a.id, lang);
+    expect(client.getQueryData(key)).toEqual({ ...a, viewerState: clean });
+    expect(client.getQueryState(key)?.dataUpdatedAt).toBe(123);
+    expect(client.getQueryData(keys.watchVideo('me', b.id, lang))).toEqual(b);
+  }
+  expect((await usePostsStore.getState().getPostById(a.id))?.viewerState).toEqual(clean);
+  await press('watch.library.clearAll');
+  expect(observed).toHaveBeenLastCalledWith(clean, [clean, clean]);
+  expect(client.getQueryData(keys.watchVideo('me', b.id, 'es'))).toEqual({
+    ...b,
+    viewerState: clean,
+  });
+  expect(client.getQueryData(other)).toEqual(a);
+  expect(client.getQueryData(filmKey)).toEqual(film);
+  expect(a.viewerState.resumePosition).toBe(63);
+  act(() => {
+    probe.unmount();
+    client.clear();
+  });
+  for (const item of [a, b])
+    expect((await usePostsStore.getState().getPostById(item.id))?.viewerState).toEqual(clean);
+});
+
 it('aborts an open confirmation on account change and does not send it even if the reader returns', async () => {
   await mount();
   mockConfirm.mockImplementationOnce(async ({ signal }: { signal: AbortSignal }) => {
@@ -339,10 +407,12 @@ it('does not write an old account’s response back after account reset', async 
     mockReader = 'other';
     notify();
     client.clear();
+    memUpsertPost(cachedVideo('p1'));
     return { data: undefined };
   });
   await press('watch.library.clearAll');
   expect(mockDelete.mock.calls[0][1].signal.aborted).toBe(true);
+  expect(await usePostsStore.getState().getPostById('p1')).toEqual(cachedVideo('p1'));
   expect(client.getQueryData(keys.watchHistoryCleared('me'))).toBeUndefined();
   expect(client.getQueryData(keys.watchHistoryCleared('other'))).toBeUndefined();
   expect(mockToast).not.toHaveBeenCalled();

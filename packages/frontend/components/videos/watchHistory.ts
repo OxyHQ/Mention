@@ -37,9 +37,12 @@ export function watchHistorySettings(viewerId: string | undefined) {
 export async function withWatchAccount<T>(
   viewerId: string,
   run: (signal: AbortSignal) => Promise<T>,
+  lifetime?: AbortSignal,
 ) {
-  if (currentAccountId() !== viewerId) return;
+  if (lifetime?.aborted || currentAccountId() !== viewerId) return;
   const controller = new AbortController();
+  const abort = () => controller.abort();
+  lifetime?.addEventListener('abort', abort);
   const stop = subscribeAccount(() => {
     if (currentAccountId() !== viewerId) controller.abort();
   });
@@ -49,6 +52,7 @@ export async function withWatchAccount<T>(
   } catch (error) {
     if (!controller.signal.aborted) throw error;
   } finally {
+    lifetime?.removeEventListener('abort', abort);
     stop();
   }
 }

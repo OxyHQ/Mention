@@ -6,12 +6,19 @@
  */
 
 import { getDb, isDbAvailable } from './database';
-import { type PostRow, type FeedItem, postToRow, rowToFeedItem } from './schema';
+import {
+  type PostRow,
+  type FeedItem,
+  postToRow,
+  rowToFeedItem,
+  scrubStoredWatchPosition,
+} from './schema';
 import { notifyPostsStored } from './postObservers';
 import {
   memUpsertPost,
   memUpsertPosts,
   memGetPostById,
+  memForgetWatchPositions,
   memGetPostsByIds,
   memGetPostIdsReferencing,
   memUpdatePost,
@@ -190,6 +197,53 @@ export function upsertPosts(posts: FeedItem[]): void {
     db.execSync('ROLLBACK');
     logger.error('Failed to batch upsert posts', error);
     throw error;
+  }
+}
+
+/** Clear only the resume fields, preserving feed membership and the original
+ * fetch time. Return the affected ids so mounted selectors can reread them. */
+export function forgetCachedWatchPositions(postId?: string): string[] {
+  if (!isDbAvailable()) return memForgetWatchPositions(postId);
+  const db = getDb();
+  if (!db) return [];
+  // A long history can contain thousands of large posts. Read only candidates
+  // in bounded pages. A quote inside a repost can also hold the serialized id.
+  const pageSize = 100;
+  const filter =
+    postId === undefined
+      ? ''
+      : 'AND (id = ? OR original_post_id IS NOT NULL OR quoted_post_id IS NOT NULL) AND instr(raw_json, ?) > 0';
+  const params = postId === undefined ? [] : [postId, JSON.stringify(postId)];
+  const changed: string[] = [];
+  let after = '';
+  let update: ReturnType<typeof db.prepareSync> | undefined;
+  db.execSync('BEGIN IMMEDIATE');
+  try {
+    for (;;) {
+      const rows = db.getAllSync<Pick<PostRow, 'id' | 'raw_json'>>(
+        `SELECT id, raw_json FROM posts WHERE id > ? ${filter}
+         AND instr(raw_json, '"resume') > 0 ORDER BY id LIMIT ?`,
+        after,
+        ...params,
+        pageSize,
+      );
+      for (const { id, raw_json } of rows) {
+        const cleaned = scrubStoredWatchPosition(raw_json, postId);
+        if (!cleaned) continue;
+        update ??= db.prepareSync('UPDATE posts SET raw_json = ?, boost_json = ? WHERE id = ?');
+        update.executeSync(cleaned.raw, cleaned.boost, id);
+        changed.push(id);
+      }
+      if (rows.length < pageSize) break;
+      after = rows[rows.length - 1].id;
+    }
+    db.execSync('COMMIT');
+    return changed;
+  } catch (error) {
+    db.execSync('ROLLBACK');
+    throw error;
+  } finally {
+    update?.finalizeSync();
   }
 }
 
