@@ -35,5 +35,9 @@ describe('WelcomeRedirectGate', () => {
   it('stays out of the way once the flow is done, and on /welcome itself', () => {
     expect(renderAt('/', false)).toEqual([]);
     expect(renderAt('/welcome', true)).toEqual([]);
+    expect(renderAt('/welcome/', true)).toEqual([]);
+    expect(renderAt('/welcome-back', true)).toEqual([
+      { pathname: '/welcome', params: { next: '/welcome-back' } },
+    ]);
   });
 });
