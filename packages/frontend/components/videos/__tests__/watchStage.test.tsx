@@ -58,16 +58,18 @@ it('shares presentation with the next focused player but keeps dimensions tied t
   const root = show('/watch/first');
   const first = session('first');
   act(() => session('next').change(true, controls));
-  expect(root.findAllByType(VideoFullscreen)).toHaveLength(0);
+  expect(root.findByType(VideoFullscreen).props.open).toBe(false);
   act(() => {
     first.onAspectRatio?.(16 / 9);
     first.change(true, controls);
   });
   const dialog = () => root.findByType(VideoFullscreen);
+  expect(dialog().props.open).toBe(true);
   expect(dialog().props.aspectRatio).toBe(16 / 9);
   expect(dialog().props.orientation).toBe(ScreenOrientation);
   show('/watch/next');
   expect(session('first').fullscreen).toBe(false);
+  expect(dialog().props.open).toBe(true);
   expect(dialog().props.aspectRatio).toBeUndefined();
   act(() => {
     session('next').onAspectRatio?.(9 / 16);
@@ -78,7 +80,7 @@ it('shares presentation with the next focused player but keeps dimensions tied t
   show('/watch/first');
   expect(dialog().props.aspectRatio).toBe(4 / 3);
   act(() => dialog().props.onClose());
-  expect(root.findAllByType(VideoFullscreen)).toHaveLength(0);
+  expect(root.findByType(VideoFullscreen).props.open).toBe(false);
   expect(session('first').fullscreen).toBe(false);
 });
 
@@ -90,5 +92,5 @@ it.each(['/watch', '/', '/watch/films'])('clears fullscreen on leaving a video f
   show(path);
   show('/watch/next');
   expect(session('next').fullscreen).toBe(false);
-  expect(root.findAllByType(VideoFullscreen)).toHaveLength(0);
+  expect(root.findByType(VideoFullscreen).props.open).toBe(false);
 });

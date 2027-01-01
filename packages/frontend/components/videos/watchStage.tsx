@@ -53,18 +53,17 @@ export function useWatchStage(focused = true): WatchStage {
       fullscreen,
       change,
       onAspectRatio: setRatio,
-      present: fullscreen
-        ? (surface) => (
-            <VideoFullscreen
-              testID="watch-player-fullscreen"
-              aspectRatio={ratio}
-              orientation={Platform.OS === 'android' ? ScreenOrientation : undefined}
-              onClose={() => change(false)}
-            >
-              {surface}
-            </VideoFullscreen>
-          )
-        : undefined,
+      present: (surface) => (
+        <VideoFullscreen
+          testID="watch-player-fullscreen"
+          open={fullscreen}
+          aspectRatio={ratio}
+          orientation={Platform.OS === 'android' ? ScreenOrientation : undefined}
+          onClose={() => change(false)}
+        >
+          {surface}
+        </VideoFullscreen>
+      ),
     };
   }, [session, focused, ratio]);
 }
