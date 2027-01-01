@@ -1,6 +1,8 @@
 import { Screen } from '@oxy.so/bloom/screen';
 import { useTranslation } from 'react-i18next';
-import { useRouter, Slot, usePathname, type Href } from '@/lib/navigation/router';
+import type { PropsWithChildren } from 'react';
+import { useRouter, type Href } from '@/lib/navigation/router';
+import { SectionSlot, useSectionPathname } from '@/lib/navigation/SectionSlot';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { Button } from '@oxy.so/bloom/button';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -12,7 +14,7 @@ import { SEO } from '@/components/SEO';
  * (deep-linkable, reload-safe, shareable). This layout owns the shared chrome —
  * the Explore title, the horizontal tab bar (real navigation, not local state),
  * the measured header insets, and the search action — and renders the
- * active child route via `<Slot/>`. The active tab is DERIVED from the current
+ * active child route. The active tab is derived from the section’s own
  * pathname, so a direct hit on `/explore/trending` lands with that tab selected.
  *
  * Not Bloom's `RouterTabs`: it prefetches every other tab's route on mount and
@@ -29,13 +31,17 @@ const TABS = [
 ] as const satisfies readonly { id: string; label: string; href: Href }[];
 
 export default function ExploreLayout() {
+  return <SectionSlot frame={ExploreFrame} />;
+}
+
+function ExploreFrame({ children }: PropsWithChildren) {
   const router = useRouter();
   const pushTab = (id: string) => {
     const tab = TABS.find((candidate) => candidate.id === id);
     if (tab) router.push(tab.href);
   };
   const { t } = useTranslation();
-  const pathname = usePathname();
+  const pathname = useSectionPathname();
   // A page under a tab (`/explore/who-to-follow/new`) keeps that tab selected.
   const activeTab =
     TABS.find((tab) => tab.href === pathname)?.id ??
@@ -81,7 +87,7 @@ export default function ExploreLayout() {
         description={t('seo.explore.description')}
         robots="index,follow"
       />
-      <Slot />
+      {children}
     </Screen>
   );
 }

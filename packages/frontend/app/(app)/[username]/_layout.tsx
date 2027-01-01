@@ -1,4 +1,5 @@
-import { useLocalSearchParams, Slot } from '@/lib/navigation/router';
+import { useLocalSearchParams } from '@/lib/navigation/router';
+import { SectionSlot } from '@/lib/navigation/SectionSlot';
 import NotFoundScreen from '@/components/NotFoundScreen';
 import ProfileChromeFrame from '@/components/Profile/ProfileChromeFrame';
 
@@ -6,7 +7,7 @@ import ProfileChromeFrame from '@/components/Profile/ProfileChromeFrame';
  * The `[username]` segment's navigator, and — on web — the profile chrome above
  * it.
  *
- * It renders `<Slot />` — a navigator — for every profile URL, and the screen
+ * It renders the same section navigator for every profile URL, and the screen
  * files in this directory render the surfaces themselves. That split is not
  * cosmetic. A layout that swaps its navigator for a plain screen leaves the
  * segment with no navigator in the navigation state, so a client-side push into
@@ -43,7 +44,7 @@ const UsernameLayout = () => {
 
   return (
     <ProfileChromeFrame>
-      <Slot />
+      <SectionSlot />
     </ProfileChromeFrame>
   );
 };

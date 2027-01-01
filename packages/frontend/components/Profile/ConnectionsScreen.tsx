@@ -14,7 +14,7 @@ import {
   ProfileCardSkeletonList,
   type ProfileCardData,
 } from '@/components/ProfileCard';
-import { usePathname } from '@/lib/navigation/router';
+import { useSectionPathname } from '@/lib/navigation/SectionSlot';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View, TouchableOpacity, Platform } from 'react-native';
@@ -193,7 +193,7 @@ function ConnectionsContent({
   refreshProfile,
 }: ConnectionsContentProps) {
   const textStyles = useTextStyles();
-  const pathname = usePathname();
+  const pathname = useSectionPathname();
   const { oxyServices, user } = useAuth();
   const { t } = useTranslation();
   const theme = useTheme();
