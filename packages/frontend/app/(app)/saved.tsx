@@ -7,7 +7,6 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { Button } from '@oxy.so/bloom/button';
 import { Dialog, useDialogControl, type DialogAction } from '@oxy.so/bloom/dialog';
 import { Item } from '@oxy.so/bloom/item';
-import { HeaderDockProvider, StickySection } from '@oxy.so/bloom/layout';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Search } from '@oxy.so/bloom/search';
 import { TextField, TextFieldInput } from '@oxy.so/bloom/text-field';
@@ -311,59 +310,61 @@ const SavedPostsScreen: React.FC = () => {
   return (
     <>
       <SEO title={t('seo.saved.title')} description={t('seo.saved.description')} />
-      <HeaderDockProvider>
-        <Screen
-          reselect={{ refresh: refetchSavedPosts }}
-          scroll="auto"
-          header={<PageHeader title={t('screens.saved.title')} presentation="floating" />}
-          // The page's own action; the shell's compose FAB steps aside for it.
-          primaryAction={
-            canUsePrivateApi ? (
-              <Fab
-                size="md"
-                onPress={newFolderControl.open}
-                icon={OxyAdd}
-                accessibilityLabel={t('saved.newFolder', 'New folder')}
-              />
-            ) : undefined
-          }
-        >
-          {/* Search and folder tabs dock under the header. Creating a folder
-                        is an action, not a section, so it lives in the FAB. */}
-          <StickySection>
-            <View className="mx-4 my-2">
-              <Search
-                label={t('saved.searchPlaceholder', 'Search saved posts')}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onClearText={() => setSearchQuery('')}
-              />
-            </View>
-            <Tabs
-              value={selectedFolder === null ? ALL_FOLDERS_TAB_ID : folderTabId(selectedFolder)}
-              onValueChange={handleFolderTabPress}
-              pressOpenTab="reselect"
-              variant="underline"
-            >
-              {folderTabs.map((tab) => (
-                <TabsTrigger key={tab.id} value={tab.id} label={tab.label} />
-              ))}
-            </Tabs>
-          </StickySection>
-
-          <SavedPostsList
-            restorationKey={JSON.stringify(
-              viewerQueryKeys.savedPosts(viewerId, debouncedSearch, selectedFolder),
-            )}
-            posts={posts}
-            empty={listEmpty}
-            footer={listFooter}
-            hasNextPage={Boolean(hasNextPage)}
-            onEndReached={handleEndReached}
-            onLongPress={handleLongPress}
+      <Screen
+        reselect={{ refresh: refetchSavedPosts }}
+        scroll="auto"
+        header={
+          <PageHeader
+            title={t('screens.saved.title')}
+            presentation="bar"
+            accessory={
+              <>
+                <View className="mb-2">
+                  <Search
+                    label={t('saved.searchPlaceholder', 'Search saved posts')}
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    onClearText={() => setSearchQuery('')}
+                  />
+                </View>
+                <Tabs
+                  value={selectedFolder === null ? ALL_FOLDERS_TAB_ID : folderTabId(selectedFolder)}
+                  onValueChange={handleFolderTabPress}
+                  pressOpenTab="reselect"
+                  variant="underline"
+                >
+                  {folderTabs.map((tab) => (
+                    <TabsTrigger key={tab.id} value={tab.id} label={tab.label} />
+                  ))}
+                </Tabs>
+              </>
+            }
           />
-        </Screen>
-      </HeaderDockProvider>
+        }
+        // The page's own action; the shell's compose FAB steps aside for it.
+        primaryAction={
+          canUsePrivateApi ? (
+            <Fab
+              size="md"
+              onPress={newFolderControl.open}
+              icon={OxyAdd}
+              accessibilityLabel={t('saved.newFolder', 'New folder')}
+            />
+          ) : undefined
+        }
+      >
+        <SavedPostsList
+          restorationKey={JSON.stringify(
+            viewerQueryKeys.savedPosts(viewerId, debouncedSearch, selectedFolder),
+          )}
+          posts={posts}
+          empty={listEmpty}
+          footer={listFooter}
+          hasNextPage={Boolean(hasNextPage)}
+          onEndReached={handleEndReached}
+          onLongPress={handleLongPress}
+        />
+      </Screen>
 
       <Dialog
         control={newFolderControl}
