@@ -66,6 +66,7 @@ for (const width of [355, 1440]) {
 test('keyboard visitors can open both sign-up policies without losing Home', async ({
   page,
   context,
+  candidate,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await context.route('https://oxy.so/transparency/legal/**', (route) =>
@@ -92,4 +93,5 @@ test('keyboard visitors can open both sign-up policies without losing Home', asy
     if (link === terms) await page.keyboard.press('Tab');
   }
   await expect(page.getByTestId('mention-home-header-bar')).toBeVisible();
+  expect(candidate.scriptErrors).toEqual([]);
 });
