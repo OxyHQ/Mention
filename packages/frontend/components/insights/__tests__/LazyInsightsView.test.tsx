@@ -12,6 +12,11 @@ const mockPost = jest.fn(() => null);
 const mockWeekly = jest.fn(() => null);
 
 jest.mock('@/components/loading/ContentSkeleton', () => ({ InsightsSkeleton: () => null }));
+// The chart renderers import native Worklets. This test only loads the screen module.
+jest.mock('@oxy.so/bloom/chart-cards', () => ({
+  LineChartCard: jest.fn(),
+  BarListCard: jest.fn(),
+}));
 jest.mock('../InsightsView', () => {
   mockLoaded();
   return { __esModule: true, default: mockDashboard };

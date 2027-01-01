@@ -1,18 +1,18 @@
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import { lazy, Suspense } from 'react';
+import { loadInsightsScreens } from './loadInsightsScreens';
 import type { InsightsViewProps } from './InsightsView';
 import type { WeeklyRecapContentProps } from './WeeklyRecapContent';
 
-const loadInsights = () => import('./insightsScreens');
 const InsightsView = lazy(() =>
-  loadInsights().then(({ InsightsView }) => ({ default: InsightsView })),
+  loadInsightsScreens().then(({ InsightsView }) => ({ default: InsightsView })),
 );
 const WeeklyRecapContent = lazy(() =>
-  loadInsights().then(({ WeeklyRecapContent }) => ({ default: WeeklyRecapContent })),
+  loadInsightsScreens().then(({ WeeklyRecapContent }) => ({ default: WeeklyRecapContent })),
 );
 // Both callers already supply the Suspense fallback for their sheet.
 export const LazyPostInsightsSheet = lazy(() =>
-  loadInsights().then(({ PostInsightsSheet }) => ({ default: PostInsightsSheet })),
+  loadInsightsScreens().then(({ PostInsightsSheet }) => ({ default: PostInsightsSheet })),
 );
 
 export function LazyWeeklyRecapContent(props: WeeklyRecapContentProps) {

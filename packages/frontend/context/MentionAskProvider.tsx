@@ -2,7 +2,8 @@ import type React from 'react';
 import { useCallback, useMemo, useRef } from 'react';
 import { usePathname } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
-import { GemieAskProvider, type GemieAsk } from '@gemies/sdk/ask';
+import { GemieAskProvider, type GemieAsk } from '@gemies/sdk/ask/lean';
+import { insightsChartCards } from '@/components/insights/insightsChartCards';
 
 /** Bridges Oxy's support action to the same Alia sheet used by the app. */
 export function useMentionAskBridge() {
@@ -12,14 +13,8 @@ export function useMentionAskBridge() {
 }
 
 /**
- * Alia's one sheet for the whole app (`@gemies/sdk/ask`). Anything below opens it with
- * `useAskGemie().ask(undefined, turn?)`; signed out, the SDK opens the Oxy sign-in instead. The
- * sheet loads with the first ask, so the chat stays out of the entry bundle (`bundle-budgets.json`
- * holds that). Alia is told which screen the person is on, as the route names it, and the
- * conversations the sheet starts are labelled Mention's (`app`), so its recents are Mention's.
- *
- * Must sit inside `OxyProvider` (auth), the portal provider and the router, beside the inert
- * boundary rather than in it: the sheet portals into the outlet.
+ * Keep one Ask Alia sheet under Oxy, the portal provider and the router.
+ * The lean SDK entry lets us share the same Bloom charts with Insights.
  */
 export const MentionAskProvider: React.FC<{
   children: React.ReactNode;
@@ -43,6 +38,7 @@ export const MentionAskProvider: React.FC<{
       app="mention"
       clientContext={`${t('alia.clientContext')} ${t('alia.onScreen', { path: pathname })}`}
       welcomeSuggestions={welcomeSuggestions}
+      chartCards={insightsChartCards}
     >
       {children}
     </GemieAskProvider>

@@ -69,7 +69,7 @@ jest.mock('@oxy.so/bloom/toast', () => ({
 jest.mock('@/utils/shareLink', () => ({
   shareLink: (options: unknown) => mockShareLink(options),
 }));
-jest.mock('@gemies/sdk/ask', () => ({ useAskGemie: () => ({ ask: mockAsk }) }));
+jest.mock('@gemies/sdk/ask/lean', () => ({ useAskGemie: () => ({ ask: mockAsk }) }));
 jest.mock('@gemies/sdk/avatar', () => ({ GemieAvatarIcon: () => null }));
 jest.mock('@oxy.so/bloom/engagement-bar', () => ({ EngagementAction: () => null }));
 jest.mock('@/utils/webUrl', () => ({ webUrl: (path: string) => `https://mention.org${path}` }));

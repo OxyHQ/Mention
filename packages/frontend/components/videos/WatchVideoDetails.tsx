@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { useAskGemie } from '@gemies/sdk/ask';
+import { useAskGemie } from '@gemies/sdk/ask/lean';
 import { GemieAvatarIcon } from '@gemies/sdk/avatar';
 import { EngagementAction } from '@oxy.so/bloom/engagement-bar';
 import { Avatar } from '@oxy.so/bloom/avatar';
