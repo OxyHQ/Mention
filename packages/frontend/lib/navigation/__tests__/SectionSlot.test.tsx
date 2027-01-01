@@ -13,6 +13,8 @@ import { getMockContext } from 'expo-router/build/testing-library/mock-config';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Text } from 'react-native';
 import { Tabs } from '@oxy.so/bloom/tabs';
+import LiveRoomsLayout from '@/app/(app)/live-rooms/_layout';
+import LiveRoomRedirect from '@/app/(app)/live-rooms/live/[id]';
 import ExploreLayout from '@/app/(app)/explore/_layout';
 import UsernameLayout from '@/app/(app)/[username]/_layout';
 import LaneLayout from '@/app/(app)/[username]/lane/_layout';
@@ -21,6 +23,11 @@ import { useSectionPathname } from '../SectionSlot';
 // Use Android's section in the iOS Jest preset. Keep Expo's actual matching,
 // action dispatch, stack, mounted scenes and native Back ownership registry.
 jest.mock('../SectionSlot', () => jest.requireActual('../SectionSlot.android'));
+const mockRequestRuntime = jest.fn();
+const mockJoinLiveRoom = jest.fn();
+jest.mock('@/context/LiveRoomContext', () => ({
+  useLiveRoom: () => ({ requestRuntime: mockRequestRuntime, joinLiveRoom: mockJoinLiveRoom }),
+}));
 jest.mock('@/components/NotFoundScreen', () => () => null);
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -49,6 +56,10 @@ const context = getMockContext({
   _layout: () => <Slot />,
   '(app)/_layout': () => <ExperimentalStack screenOptions={{ headerShown: false }} />,
   '(app)/index': () => null,
+  '(app)/live-rooms/_layout': LiveRoomsLayout,
+  '(app)/live-rooms/index': Page,
+  '(app)/live-rooms/[id]': Page,
+  '(app)/live-rooms/live/[id]': LiveRoomRedirect,
   '(app)/explore/_layout': ExploreLayout,
   '(app)/explore/index': Page,
   '(app)/explore/trending': Page,
@@ -101,6 +112,31 @@ it('keeps both Explore tabs mounted in the app stack for predictive Back', async
   expectScreen('/explore', 1);
   await act(async () => router.back());
   expectScreen('/', 0);
+});
+
+it('owns Back from scheduled rooms while keeping the live list mounted', async () => {
+  await start('/');
+  await act(async () => router.navigate('/live-rooms'));
+  expectScreen('/live-rooms', 1);
+  expect(mockRequestRuntime).toHaveBeenCalled();
+  await act(async () => router.push('/live-rooms/scheduled-one'));
+  expectScreen('/live-rooms/scheduled-one', 2);
+  expect(tree.root.findByProps({ testID: '/live-rooms' })).toBeDefined();
+  await act(async () => router.push('/live-rooms/scheduled-two'));
+  expectScreen('/live-rooms/scheduled-two', 3);
+  await act(async () => router.back());
+  expectScreen('/live-rooms/scheduled-one', 2);
+  await act(async () => router.back());
+  expectScreen('/live-rooms', 1);
+  expect(mockJoinLiveRoom).not.toHaveBeenCalled();
+});
+
+it('joins once from a live link and replaces the redirect with the list', async () => {
+  await start('/live-rooms/live/room-one');
+  expect(mockJoinLiveRoom).toHaveBeenCalledTimes(1);
+  expect(mockJoinLiveRoom).toHaveBeenCalledWith('room-one');
+  expectScreen('/live-rooms', 0);
+  expect(router.canGoBack()).toBe(false);
 });
 
 it('keeps each retained profile and connection list on its own URL', async () => {

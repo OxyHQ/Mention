@@ -1,7 +1,7 @@
-import { Slot } from '@/lib/navigation/router';
+import { SectionSlot } from '@/lib/navigation/SectionSlot';
 import { useRequestLiveFeatureRuntime } from '@/components/providers/LiveFeatureProviders';
 
 export default function LiveRoomsLayout() {
   useRequestLiveFeatureRuntime();
-  return <Slot />;
+  return <SectionSlot />;
 }
