@@ -37,6 +37,7 @@ import { expectedViewerHeaders } from '@mention/shared-types/common';
 import { oxyServices } from '@/lib/oxyServices';
 import { logger } from '@oxy.so/core/logger';
 import { normalizeApiError } from '@/utils/apiError';
+import type { PublicRequestConfig } from '@/utils/publicHttp';
 import { classifyFeedFailure, logFeedFailure, withFeedRetry } from '@/utils/feedRetry';
 import {
   buildBookmarkFolderMoveRequest,
@@ -181,17 +182,6 @@ export interface ExtendedFeedRequest extends Omit<FeedRequest, 'filters'> {
   filters?: FeedFilters;
 }
 
-interface PublicReadRequestConfig {
-  params?: Record<string, unknown>;
-  signal?: AbortSignal;
-  /**
-   * Transport-level retry (`@oxy.so/core`'s linked client). Feed reads pass
-   * `false` and keep one policy of their own — see {@link readFeedPage}. Inert
-   * on the anonymous axios path, which has no retry to turn off.
-   */
-  retry?: boolean;
-}
-
 interface FeedDataEnvelope {
   data: FeedServiceResponse;
 }
@@ -232,7 +222,7 @@ function hasFeedDataEnvelope(response: FeedDataResponse): response is FeedDataEn
 
 const makePublicRequest = async <T = unknown>(
   endpoint: string,
-  config?: PublicReadRequestConfig,
+  config?: PublicRequestConfig,
 ): Promise<T> => {
   try {
     const response = await publicClient.get<T>(endpoint, config);
@@ -246,7 +236,7 @@ const makePublicRequest = async <T = unknown>(
 
 const makeViewerAwarePublicRead = async <T = unknown>(
   endpoint: string,
-  config?: PublicReadRequestConfig,
+  config?: PublicRequestConfig,
 ): Promise<T> => {
   if (authDedupeMarker() === 'anon') {
     return await makePublicRequest<T>(endpoint, config);
@@ -283,7 +273,7 @@ const makeViewerAwarePublicRead = async <T = unknown>(
  */
 const readFeedPage = async <T = unknown>(
   endpoint: string,
-  config?: PublicReadRequestConfig,
+  config?: PublicRequestConfig,
 ): Promise<T> =>
   await withFeedRetry(
     () => makeViewerAwarePublicRead<T>(endpoint, { ...config, retry: false }),
@@ -296,7 +286,7 @@ const readFeedPage = async <T = unknown>(
  */
 const readAuthenticatedFeedPage = async <T = unknown>(
   endpoint: string,
-  config?: PublicReadRequestConfig,
+  config?: PublicRequestConfig,
 ): Promise<T> =>
   await withFeedRetry(
     async () => (await authenticatedClient.get<T>(endpoint, { ...config, retry: false })).data,

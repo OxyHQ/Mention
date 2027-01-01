@@ -1,5 +1,17 @@
-import { isAxiosError } from 'axios';
 import { isRecord } from '@/utils/isRecord';
+import { PublicHttpError } from '@/utils/publicHttp';
+
+interface HttpClientError {
+  code?: string;
+  message?: string;
+  response?: { status?: number; data?: unknown };
+}
+
+// SDKs may still return Axios errors. Keep their response body and status
+// without pulling an entire second HTTP stack into the application.
+function isClientError(value: unknown): value is HttpClientError {
+  return value instanceof PublicHttpError || (isRecord(value) && value.isAxiosError === true);
+}
 
 /**
  * Normalized, transport-agnostic view of a caught error.
@@ -63,7 +75,7 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
   for (const candidate of [error, cause]) {
     if (candidate === undefined) continue;
 
-    if (isAxiosError(candidate)) {
+    if (isClientError(candidate)) {
       const status = candidate.response?.status;
       const body = candidate.response?.data;
       const nestedError = isRecord(body) && isRecord(body.error) ? body.error : undefined;
@@ -96,7 +108,7 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
     }
   }
 
-  // Non-axios path: a service may have rethrown a plain Error and stamped a
+  // Other transports: a service may have rethrown a plain Error and stamped a
   // numeric `status`/string `code` onto it — and `@oxy.so/core` throws exactly
   // that shape (`handleHttpError` → `{ message, code, status }`, with status 0
   // for a failure that never reached the server).
@@ -105,7 +117,7 @@ export function normalizeApiError(error: unknown): NormalizedApiError {
   // `new Error(msg, { cause })` leaves the status on the CAUSE while the wrapper
   // carries only a message, so returning the first message-bearing candidate
   // reported a 500 as statusless — which a retry/offline classifier then reads
-  // as "the device has no connection". The axios branch above already lets the
+  // as "the device has no connection". The HTTP response branch above already lets the
   // cause win for the same reason.
   let statusless: NormalizedApiError | undefined;
   for (const candidate of [error, cause]) {
