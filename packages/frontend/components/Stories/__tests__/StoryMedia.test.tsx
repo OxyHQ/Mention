@@ -1,4 +1,6 @@
 import '@/test-support/nativeBloomMotion';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { StoryViewer } from '@oxy.so/bloom/chat-people';
 import { Button } from '@oxy.so/bloom/button';
 import { toast } from '@oxy.so/bloom/toast';
 import { authenticatedClient } from '@/utils/api';
@@ -12,6 +14,7 @@ import { Image } from 'expo-image';
 import type { HydratedStory, StoryLayer, StorySharedPost } from '@mention/shared-types/story';
 import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { PlaybackVideoView } from '@/components/common/PlaybackVideoView';
+import { StoryThumbnail } from '../ArchiveGrid';
 import { StoryLayers, StoryMedia } from '../StoryMedia';
 
 let mockReduced = false;
@@ -491,6 +494,10 @@ it('links only the returned stories from a matching Add yours prompt', async () 
     },
   } as never);
   await press('story-responses');
+  expect(tree.root.findByType(StoryThumbnail).props).toMatchObject({
+    item: { id: 'another' },
+    small: true,
+  });
   byId('story-chain-another').onPress();
   expect(viewer.open).toHaveBeenCalledWith({ href: '/stories/another' });
 });
@@ -721,4 +728,61 @@ it('keeps a usable voting target in a short viewport without overriding the auth
   expect(measuredScale(360)).toBe(1);
   act(() => tree.update(stickerTree({ ...poll, scale: 1.2 })));
   expect(measuredScale(211)).toBeCloseTo(0.9);
+});
+
+it('mounts interactive layers between Bloom navigation and its controls without advancing the story', async () => {
+  const onNext = jest.fn();
+  const onPrevious = jest.fn();
+  const onClose = jest.fn();
+  const item = { ...story, overlays: [poll] };
+  act(() => {
+    tree = create(
+      <BloomThemeProvider fonts={false}>
+        <SafeAreaInsetsContext.Provider value={{ top: 24, left: 0, right: 0, bottom: 16 }}>
+          <StoryViewer
+            testID="fixture"
+            name="Author"
+            time="2 h"
+            index={0}
+            stories={[{ id: item.id }]}
+            progress={0.3}
+            onPrevious={onPrevious}
+            onNext={onNext}
+            onClose={onClose}
+            overlay={
+              <>
+                <StoryMedia {...props} item={item} />
+                <StoryLayers {...viewer} item={item} layers={item.overlays} />
+              </>
+            }
+          />
+        </SafeAreaInsetsContext.Provider>
+      </BloomThemeProvider>,
+    );
+  });
+  const ordered = [
+    ...new Set(tree.root.findAll((node) => !!node.props.testID).map((node) => node.props.testID)),
+  ];
+  expect(ordered.indexOf('fixture-next')).toBeGreaterThanOrEqual(0);
+  expect(ordered.indexOf('story-shared-open')).toBeGreaterThan(ordered.indexOf('fixture-next'));
+  expect(ordered.indexOf('story-layers')).toBeGreaterThan(ordered.indexOf('story-shared-open'));
+  expect(ordered.indexOf('fixture-header')).toBeGreaterThan(ordered.indexOf('story-layers'));
+  expect(byId('fixture-overlay').pointerEvents).toBe('box-none');
+  expect(byId('story-layers').pointerEvents).toBe('box-none');
+  api.post.mockResolvedValueOnce({ data: { state: { voted: 0, counts: [1, 0] } } } as never);
+  await act(async () => {
+    tree.root.findByProps({ testID: 'story-poll-option-0', role: 'radio' }).props.onPress();
+  });
+  byId('story-shared-open').onPress();
+  expect(viewer.onStickerState).toHaveBeenCalledTimes(1);
+  expect(props.open).toHaveBeenCalledWith({ href: '/p/shared' });
+  expect(onNext).not.toHaveBeenCalled();
+  expect(onPrevious).not.toHaveBeenCalled();
+  expect(onClose).not.toHaveBeenCalled();
+  byId('fixture-next').onPress();
+  byId('fixture-previous').onPress();
+  await press('fixture-close');
+  expect(onNext).toHaveBeenCalledTimes(1);
+  expect(onPrevious).toHaveBeenCalledTimes(1);
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
