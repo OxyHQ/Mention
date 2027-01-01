@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import {
   NATIVE_SITEMAP_BUCKET,
+  REMOTE_SITEMAP_MAX_PROFILES,
+  REMOTE_SITEMAP_URL_CAP,
   SITEMAP_URL_LIMIT,
   renderSitemapIndex,
   renderUrlSet,
@@ -82,6 +84,26 @@ describe('SEO sitemap XML', () => {
     });
     expect(xml).toContain('https://mention.earth/sitemaps/posts-00-2026-12-0.xml');
     expect(xml).toContain('https://mention.earth/sitemaps/starter-packs-00-0.xml');
+  });
+
+  it('lists the bounded remote shard in the index, and bounds it to a few thousand URLs', () => {
+    expect(shardPath('remote', { bucket: NATIVE_SITEMAP_BUCKET, page: 0 })).toBe(
+      '/sitemaps/remote-00-0.xml',
+    );
+    const xml = renderSitemapIndex({
+      profiles: [],
+      posts: [],
+      remote: [{ bucket: 0, page: 0, lastmod: '2026-12-20T09:00:00.000Z' }],
+    });
+    expect(xml).toContain(
+      '<sitemap><loc>https://mention.earth/sitemaps/remote-00-0.xml</loc><lastmod>2026-12-20T09:00:00.000Z</lastmod></sitemap>',
+    );
+    // A catalog built before the shard existed lists none.
+    expect(renderSitemapIndex({ profiles: [], posts: [] })).not.toContain('remote');
+
+    expect(REMOTE_SITEMAP_URL_CAP).toBeGreaterThanOrEqual(5_000);
+    expect(REMOTE_SITEMAP_URL_CAP).toBeLessThanOrEqual(10_000);
+    expect(REMOTE_SITEMAP_MAX_PROFILES).toBeLessThan(REMOTE_SITEMAP_URL_CAP);
   });
 
   it('names a post by the UTC month it was published, and nothing without a date', () => {

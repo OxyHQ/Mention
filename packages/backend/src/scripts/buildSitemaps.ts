@@ -18,11 +18,28 @@
  *
  *   bun packages/backend/dist/src/scripts/buildSitemaps.js   (production image)
  *   bun run sitemaps:build                                  (packages/backend, local)
+ *
+ * `--remote-seed=<file>` hands the remote shard (`buildRemoteSitemaps`) a list of
+ * accounts and posts to consider first: a remote handle (`@user@host`), a profile
+ * or post URL (the ones Search Console still lists from the old domain, say) or a
+ * post id per line. The list is remembered for every later build, replaces any
+ * earlier one, and the sitemaps are built at once. It only names candidates: each
+ * still passes every check a remote page's robots read, and the same cap applies.
  */
 
 import { once } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { connectPostgres } from '../db/postgres';
-import { buildSitemapsIfDue, sitemapsAreDue } from '../services/webshell/seoSitemap';
+import {
+  parseRemoteSitemapSeeds,
+  saveRemoteSitemapSeeds,
+} from '../services/webshell/remoteSitemapSeeds';
+import {
+  buildAllSitemaps,
+  buildSitemapsIfDue,
+  sitemapsAreDue,
+  type SitemapBuildReport,
+} from '../services/webshell/seoSitemap';
 import { logger } from '../utils/logger';
 import { getRedisClient } from '../utils/redis';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
@@ -30,13 +47,31 @@ import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 const SCRIPT_NAME = 'buildSitemaps';
 const REDIS_READY_TIMEOUT_MS = 30_000;
 
+const SEED_FLAG = '--remote-seed=';
+
+/** Remember the seed list the command line names, and build now; otherwise build when due. */
+async function build(): Promise<SitemapBuildReport | null> {
+  const flag = process.argv.find((argument) => argument.startsWith(SEED_FLAG));
+  if (!flag) return buildSitemapsIfDue();
+  const seeds = parseRemoteSitemapSeeds(readFileSync(flag.slice(SEED_FLAG.length), 'utf8'));
+  if (seeds.handles.length + seeds.postIds.length === 0) {
+    throw new Error('the seed file names no remote handle and no post id');
+  }
+  await saveRemoteSitemapSeeds(seeds);
+  logger.info(`[${SCRIPT_NAME}] remembered the remote seed list`, {
+    handles: seeds.handles.length,
+    postIds: seeds.postIds.length,
+  });
+  return buildAllSitemaps();
+}
+
 async function main(): Promise<void> {
   await connectPostgres();
   const redis = getRedisClient();
   if (!redis.isReady) {
     await once(redis, 'ready', { signal: AbortSignal.timeout(REDIS_READY_TIMEOUT_MS) });
   }
-  const report = await buildSitemapsIfDue();
+  const report = await build();
   if (!report) {
     logger.info(`[${SCRIPT_NAME}] sitemaps are fresh; nothing to build`);
     return;

@@ -21,12 +21,16 @@
  *
  * ## Whose pages are listed
  *
- * Mention's own only: the profiles, posts, videos and starter packs of accounts
- * that live here. A remote account's pages stay indexable and are reached by
- * links, but are never listed. Hashtag pages are Mention's, and count every
- * indexable post, a remote one included. An account whose Ethos is below zero
- * is not listed, nor are its posts, videos or starter packs: they are listed
- * through the profile sitemap's author set (`ethosStanding.ts`).
+ * Mention's own: the profiles, posts, videos and starter packs of accounts that
+ * live here. A remote account's pages stay indexable and are reached by links;
+ * of them only a bounded few thousand are listed, in one child sitemap
+ * (`remote-00-0.xml`, {@link buildRemoteSitemaps}): the accounts with the most
+ * followers among those with public, substantial posts, and their best posts,
+ * through every check a remote page's own robots reads. Never the millions the
+ * index once listed. Hashtag pages are Mention's, and count every indexable post,
+ * a remote one included. An account whose Ethos is below zero is not listed, nor
+ * are its posts, videos or starter packs: they are listed through the profile
+ * sitemap's author set (`ethosStanding.ts`).
  *
  * ## Two cadences
  *
@@ -42,11 +46,14 @@
  */
 
 import {
+  type Column,
   type SQL,
   and,
   asc,
+  desc,
   eq,
   gt,
+  gte,
   inArray,
   isNotNull,
   isNull,
@@ -99,10 +106,14 @@ import {
   isAdultAccountShare,
   isAdultHashtagShare,
   isAdultPost,
+  isThinRemotePost,
+  isThinRemoteProfile,
+  replyCount,
   searchPostOfRow,
   type SearchPostRow,
 } from './indexability';
-import { loadPostTexts } from './postSearchText';
+import { loadOriginReplies, loadPostTexts } from './postSearchText';
+import { readRemoteSitemapSeeds, type RemoteSitemapSeeds } from './remoteSitemapSeeds';
 import { storedAccount } from './recentPostSample';
 import { hasNegativeEthos, negativeEthosAmong } from '../accounts/ethosStanding';
 
@@ -152,7 +163,7 @@ const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
  * Bumped when what may be listed changes: a catalog built under another one is
  * due at once, hashtags included, while it keeps serving until then.
  */
-export const SITEMAP_POLICY = 14;
+export const SITEMAP_POLICY = 15;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the hashtags may get before every post is walked again. */
@@ -208,6 +219,7 @@ export const SITEMAP_KINDS = [
   'posts',
   'hashtags',
   'starter-packs',
+  'remote',
 ] as const;
 export type SitemapKind = (typeof SITEMAP_KINDS)[number];
 
@@ -234,6 +246,8 @@ export interface SitemapCatalog {
   hashtags?: SitemapCatalogShard[];
   /** Mention's own starter packs (`starterPackPage.ts`); absent on an earlier release's catalog. */
   'starter-packs'?: SitemapCatalogShard[];
+  /** The bounded remote shard ({@link buildRemoteSitemaps}); absent on an earlier release's catalog. */
+  remote?: SitemapCatalogShard[];
   /** The video sitemap, when the build listed any video; absent on an earlier release's catalog. */
   videos?: { lastmod?: string };
   /** The hashtags the most accounts posted under lately, for the homepage. */
@@ -984,16 +998,19 @@ interface ProfileRow {
  * Oxy resolved as publicly listable and who are not adult accounts, which is
  * exactly the author set the local post sitemap may list.
  */
+/** What an account's Oxy profile says about itself. */
+function profileSaysAdult(user: User): boolean {
+  return isAdultAccount({
+    name: user.name?.displayName,
+    bio: user.bio || user.description,
+    links: user.links,
+    handles: [user.username],
+  });
+}
+
 /** The same verdict the account's pages give. */
 async function isAdultSitemapAccount(user: User): Promise<boolean> {
-  return (
-    isAdultAccount({
-      name: user.name?.displayName,
-      bio: user.bio || user.description,
-      links: user.links,
-      handles: [user.username],
-    }) || (await storedAccount(user.id)).adult
-  );
+  return profileSaysAdult(user) || (await storedAccount(user.id)).adult;
 }
 
 async function buildProfileSitemaps(): Promise<{
@@ -1354,6 +1371,25 @@ interface RemoteAuthorRow {
 }
 
 /**
+ * Whether an actor row belongs to an account whose pages may be indexed: linked to an
+ * Oxy account, not gone, no origin row opting out of search engines and no Mention
+ * setting hiding it. The rule a remote page's robots read
+ * ({@link originAllowsIndexing}'s SQL half), over an aliased `federated_actors`: the
+ * opt-out test is a subquery over that table, correlated on this row's account.
+ */
+function indexableRemoteActor(actor: { oxyUserId: Column; suspended: Column }): SQL | undefined {
+  return and(
+    isNotNull(actor.oxyUserId),
+    eq(actor.suspended, false),
+    not(federatedSearchOptOutExists(actor.oxyUserId)),
+    sql`not exists (select 1 from ${userSettings}
+      where ${userSettings.oxyUserId} = ${actor.oxyUserId}
+        and (${userSettings.privacyProfileVisibility} <> 'public'
+          or ${userSettings.privacySearchEngineIndexing} = false))`,
+  );
+}
+
+/**
  * One keyset page of the remote accounts whose pages may be indexed, after
  * `afterId` in id order. A row comes back for every actor in the page that is
  * linked to an Oxy account, not gone, and whose account no origin row opts out
@@ -1362,8 +1398,6 @@ interface RemoteAuthorRow {
  * pages' robots read.
  */
 async function readRemoteAuthorPage(afterId: string | null): Promise<RemoteAuthorRow[]> {
-  // Aliased: the opt-out test is a subquery over `federated_actors` itself,
-  // correlated on this row's account.
   const actor = alias(federatedActors, 'listed_actor');
   // `qualified()`: drizzle prints the columns of a single-table select's fields
   // WITHOUT their table, which in a correlated subquery binds them to the inner one.
@@ -1382,18 +1416,7 @@ async function readRemoteAuthorPage(afterId: string | null): Promise<RemoteAutho
       fields,
     })
     .from(actor)
-    .where(
-      and(
-        afterId === null ? undefined : gt(actor.id, afterId),
-        isNotNull(actor.oxyUserId),
-        eq(actor.suspended, false),
-        not(federatedSearchOptOutExists(actor.oxyUserId)),
-        sql`not exists (select 1 from ${userSettings}
-          where ${userSettings.oxyUserId} = ${actor.oxyUserId}
-            and (${userSettings.privacyProfileVisibility} <> 'public'
-              or ${userSettings.privacySearchEngineIndexing} = false))`,
-      ),
-    )
+    .where(and(afterId === null ? undefined : gt(actor.id, afterId), indexableRemoteActor(actor)))
     .orderBy(asc(actor.id))
     .limit(REMOTE_AUTHOR_PAGE_SIZE);
 }
@@ -1430,6 +1453,368 @@ async function readRemoteAuthors(): Promise<Map<string, RemoteAuthor>> {
     afterId = page[page.length - 1].id;
   }
   return authors;
+}
+
+// ---------------------------------------------------------------------------
+// The bounded remote shard
+// ---------------------------------------------------------------------------
+
+/**
+ * How many URLs the remote shard lists, at most, profiles and posts together. A few
+ * thousand: the accounts and posts that carry the most search value, never the
+ * millions of remote pages the index listed until 2026-12-13. The walk reads only what
+ * it lists, so the bound is also the build's cost.
+ */
+export const REMOTE_SITEMAP_URL_CAP = 6_000;
+/** Of those, at most this many are profiles; the rest are their posts. */
+export const REMOTE_SITEMAP_MAX_PROFILES = 2_000;
+/** A profile brings at most this many of its best posts. */
+export const REMOTE_SITEMAP_POSTS_PER_PROFILE = 3;
+/** A ranked account needs this many indexable posts of its own here: one post is not a body of work. */
+export const REMOTE_SITEMAP_MIN_POSTS = 3;
+/** A ranked account needs this many followers at its origin (the count its origin reports). */
+export const REMOTE_SITEMAP_MIN_FOLLOWERS = 25;
+/** How many of an account's best posts are read to find {@link REMOTE_SITEMAP_POSTS_PER_PROFILE} that pass. */
+const REMOTE_POST_POOL = 8;
+/** Accounts, and ids, per statement. */
+const REMOTE_ID_BATCH = 500;
+/** Authors whose posts are read before the words of those posts are. */
+const REMOTE_POST_AUTHOR_BATCH = 25;
+/** The accounts read for each profile slot: some fail a check. */
+const REMOTE_CANDIDATES_PER_PROFILE = 3;
+
+/** How much the remote shard lists; the caps above, a parameter only so a test can make them small. */
+export interface RemoteSitemapLimits {
+  urlCap: number;
+  maxProfiles: number;
+  postsPerProfile: number;
+}
+
+export const REMOTE_SITEMAP_LIMITS: RemoteSitemapLimits = {
+  urlCap: REMOTE_SITEMAP_URL_CAP,
+  maxProfiles: REMOTE_SITEMAP_MAX_PROFILES,
+  postsPerProfile: REMOTE_SITEMAP_POSTS_PER_PROFILE,
+};
+
+/** A remote account a listing may name, and why it is asked about. */
+interface RemoteCandidate {
+  oxyUserId: string;
+  /** Named by the seed list: asked about before any other, and exempt from the follower and post floors only. */
+  seeded: boolean;
+}
+
+/** `user@host` in SQL, the form Oxy's handle for a remote account takes. */
+const REMOTE_HANDLE_SQL = '^[^@[:space:]/]+@[^@[:space:]/]+$';
+
+function chunksOf<T>(items: readonly T[], size: number): T[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, index) =>
+    items.slice(index * size, (index + 1) * size),
+  );
+}
+
+/**
+ * The remote accounts with the most followers whose pages may be indexed
+ * ({@link indexableRemoteActor}), best first: one row per account, the higher of its
+ * actor rows' counts. Followers are the origin's own count, the only measure of an
+ * account's reach Mention holds that no one here can inflate.
+ */
+async function readRankedRemoteAccounts(limit: number): Promise<string[]> {
+  const actor = alias(federatedActors, 'listed_actor');
+  const rows = await getDb()
+    .select({
+      oxyUserId: sql<string>`${actor.oxyUserId}`,
+      followers: sql<number>`max(${actor.followersCount})`,
+    })
+    .from(actor)
+    .where(
+      and(
+        indexableRemoteActor(actor),
+        gte(actor.followersCount, REMOTE_SITEMAP_MIN_FOLLOWERS),
+        sql`${actor.networkAcct} ~ ${REMOTE_HANDLE_SQL}`,
+      ),
+    )
+    .groupBy(actor.oxyUserId)
+    .orderBy(desc(sql`max(${actor.followersCount})`), asc(actor.oxyUserId))
+    .limit(limit);
+  return rows.map((row) => row.oxyUserId);
+}
+
+/** The accounts whose pages may be indexed among those the seed list names, by handle or by post. */
+async function readSeededRemoteAccounts(seeds: RemoteSitemapSeeds): Promise<string[]> {
+  const actor = alias(federatedActors, 'listed_actor');
+  const found = new Set<string>();
+  const read = async (where: SQL): Promise<void> => {
+    const rows = await getDb()
+      .select({ oxyUserId: sql<string>`${actor.oxyUserId}` })
+      .from(actor)
+      .where(and(indexableRemoteActor(actor), where));
+    for (const row of rows) found.add(row.oxyUserId);
+  };
+  for (const handles of chunksOf(seeds.handles, REMOTE_ID_BATCH)) {
+    await read(inArray(sql<string>`lower(${actor.networkAcct})`, handles));
+  }
+  for (const ids of chunksOf(seeds.postIds, REMOTE_ID_BATCH)) {
+    const authors = await getDb()
+      .select({ oxyUserId: posts.oxyUserId })
+      .from(posts)
+      .where(and(inArray(posts.id, ids), isNotNull(posts.oxyUserId)));
+    const owners = [...new Set(authors.flatMap((row) => (row.oxyUserId ? [row.oxyUserId] : [])))];
+    if (owners.length > 0) await read(inArray(actor.oxyUserId, owners));
+  }
+  return [...found];
+}
+
+/** What an account's indexable posts say about it. */
+interface RemotePostStats {
+  count: number;
+  /** When its newest indexable post's page last changed. */
+  lastModified: string | null;
+}
+
+/** How many indexable posts each of these accounts has, and when the newest changed. */
+async function readRemotePostStats(ids: readonly string[]): Promise<Map<string, RemotePostStats>> {
+  const stats = new Map<string, RemotePostStats>();
+  for (const batch of chunksOf(ids, REMOTE_ID_BATCH)) {
+    const rows = await getDb()
+      .select({
+        oxyUserId: posts.oxyUserId,
+        count: sql<number>`count(*)::int`,
+        lastModified: sql<
+          string | null
+        >`max(case when ${posts.isEdited} then ${posts.updatedAt} else ${posts.createdAt} end)`,
+      })
+      .from(posts)
+      .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
+      .where(and(inArray(posts.oxyUserId, batch), indexablePost()))
+      .groupBy(posts.oxyUserId);
+    for (const row of rows) {
+      if (row.oxyUserId)
+        stats.set(row.oxyUserId, { count: row.count, lastModified: row.lastModified });
+    }
+  }
+  return stats;
+}
+
+/**
+ * Whether a remote account's page is one to list, by what the page's own robots
+ * read (`profileContent` in `routes/webShell.routes.ts`): not adult by what it or
+ * its origin says or what it posted lately, and not thin (a bio, or a few posts).
+ */
+async function remoteAccountIsWorthListing(user: User): Promise<boolean> {
+  if (profileSaysAdult(user)) return false;
+  const stored = await storedAccount(user.id);
+  return (
+    !stored.adult && !isThinRemoteProfile(user.bio || user.description || stored.bio, stored.posts)
+  );
+}
+
+/** A remote account that may be listed: its Oxy profile, and what its page is built from. */
+interface ListableRemoteAccount {
+  user: User;
+  seeded: boolean;
+  stats: RemotePostStats;
+}
+
+/**
+ * The accounts among `candidates`, in their order, that a listing may name, up to
+ * `limit`. Every one passes every check a remote page's robots read and the local
+ * sitemap applies: an actor row that lets search engines index it and no setting
+ * hides (already in the candidates), Oxy's public gate (an archived or restricted
+ * account is not returned), a remote profile (Oxy's word as well as the actor
+ * row's), not adult, not thin, and an Ethos of zero or more. An account that is
+ * not seeded also needs {@link REMOTE_SITEMAP_MIN_POSTS} indexable posts.
+ */
+async function listableRemoteAccounts(
+  candidates: readonly RemoteCandidate[],
+  limit: number,
+): Promise<ListableRemoteAccount[]> {
+  const ids = candidates.map((candidate) => candidate.oxyUserId);
+  const stats = await readRemotePostStats(ids);
+  const withPosts = candidates.filter(({ oxyUserId, seeded }) => {
+    const count = stats.get(oxyUserId)?.count ?? 0;
+    return seeded ? count > 0 : count >= REMOTE_SITEMAP_MIN_POSTS;
+  });
+  const users = await bulkUsers(withPosts.map((candidate) => candidate.oxyUserId));
+  if (withPosts.length > 0 && users.length === 0) {
+    throw new Error('Oxy returned no users for a non-empty remote author set');
+  }
+  const userById = new Map(users.map((user) => [user.id, user]));
+
+  const chosen: ListableRemoteAccount[] = [];
+  for (const { oxyUserId, seeded } of withPosts) {
+    if (chosen.length >= limit) break;
+    const user = userById.get(oxyUserId);
+    const accountStats = stats.get(oxyUserId);
+    if (!user?.username || !accountStats || !isFederatedProfile(user)) continue;
+    if (!(await remoteAccountIsWorthListing(user))) continue;
+    chosen.push({ user, seeded, stats: accountStats });
+  }
+  // One read for the whole set, off the request path: an account below zero in Ethos
+  // is not listed. Nobody is while scoring is off, and a federated account has none
+  // to read (`mentionProfileSeoPolicy`), so this is the guard, not the rule.
+  const negative = await negativeEthosAmong(chosen.map(({ user }) => user.id));
+  return chosen.filter(({ user }) => !negative.has(user.id));
+}
+
+/** A post the remote shard may list, beside the words and reply count its page judges thinness by. */
+interface RemotePostRow extends SearchPostRow {
+  id: string;
+  oxyUserId: string | null;
+  modifiedAt: string;
+  commentsCount: number;
+}
+
+/** The posts a page could list, best first, of one author: indexable ones, most engaged then newest. */
+async function readRemotePostsOf(oxyUserId: string, limit: number): Promise<RemotePostRow[]> {
+  return getDb()
+    .select({
+      id: posts.id,
+      oxyUserId: posts.oxyUserId,
+      modifiedAt: postModifiedAt(),
+      commentsCount: posts.statsCommentsCount,
+      hashtags: posts.hashtags,
+      classificationSensitive: posts.classificationSensitive,
+      metadataIsSensitive: posts.metadataIsSensitive,
+      federationSensitive: posts.federationSensitive,
+      federationSpoilerText: posts.federationSpoilerText,
+      contentTitle: posts.contentTitle,
+      contentArticleTitle: posts.contentArticleTitle,
+    })
+    .from(posts)
+    .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
+    .where(and(eq(posts.oxyUserId, oxyUserId), indexablePost()))
+    .orderBy(
+      desc(
+        sql`${posts.statsLikesCount} + ${posts.statsRepostsCount} + ${posts.statsCommentsCount}`,
+      ),
+      desc(posts.createdAt),
+      asc(posts.id),
+    )
+    .limit(limit);
+}
+
+/** The named posts that are indexable, with the same row shape. */
+async function readSeededRemotePosts(ids: readonly string[]): Promise<RemotePostRow[]> {
+  const rows: RemotePostRow[] = [];
+  for (const batch of chunksOf(ids, REMOTE_ID_BATCH)) {
+    rows.push(
+      ...(await getDb()
+        .select({
+          id: posts.id,
+          oxyUserId: posts.oxyUserId,
+          modifiedAt: postModifiedAt(),
+          commentsCount: posts.statsCommentsCount,
+          hashtags: posts.hashtags,
+          classificationSensitive: posts.classificationSensitive,
+          metadataIsSensitive: posts.metadataIsSensitive,
+          federationSensitive: posts.federationSensitive,
+          federationSpoilerText: posts.federationSpoilerText,
+          contentTitle: posts.contentTitle,
+          contentArticleTitle: posts.contentArticleTitle,
+        })
+        .from(posts)
+        .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
+        .where(and(inArray(posts.id, batch), indexablePost()))),
+    );
+  }
+  return rows;
+}
+
+/**
+ * The rows among these whose own page is worth listing by what it says: not adult
+ * or sensitive and not thin (no media, no replies, a few words), the verdicts the
+ * post page's robots give.
+ */
+async function worthListingPosts(rows: readonly RemotePostRow[]): Promise<RemotePostRow[]> {
+  const ids = rows.map((row) => row.id);
+  const [texts, originReplies] = await Promise.all([loadPostTexts(ids), loadOriginReplies(ids)]);
+  return rows.filter((row) => {
+    const post = searchPostOfRow(row, texts.get(row.id));
+    return (
+      !isAdultPost(post) &&
+      !isThinRemotePost(post, replyCount(row.commentsCount, originReplies.get(row.id)))
+    );
+  });
+}
+
+export interface RemoteSitemapBuild {
+  pages: SitemapCatalogShard[];
+  profiles: number;
+  posts: number;
+}
+
+/**
+ * The remote shard: a bounded list of the remote profiles and posts that carry the
+ * most search value, built offline with the rest of the sitemaps and never on a
+ * request.
+ *
+ * Who is considered: the accounts the seed list names (`remoteSitemapSeeds.ts`),
+ * then three times as many remote accounts as there are slots, those with the most
+ * followers at their origin. Which are listed: those that pass every check
+ * ({@link listableRemoteAccounts}), seeded or not, the first
+ * {@link REMOTE_SITEMAP_MAX_PROFILES} of them. Their posts follow: the seed list's
+ * own posts, then each listed account's {@link REMOTE_SITEMAP_POSTS_PER_PROFILE} most
+ * engaged (likes, boosts, replies) that are indexable and neither adult, sensitive
+ * nor thin, in the accounts' order, until {@link REMOTE_SITEMAP_URL_CAP} URLs
+ * are named. A post is listed only with a listed author, so no check is skipped by
+ * naming the post. URLs are canonical (`/@user@host`, `/p/<id>`), each with the
+ * time its page last changed, never Oxy's or the row's `updated_at`, which every
+ * like and every refresh moves.
+ */
+export async function buildRemoteSitemaps(
+  seeds: RemoteSitemapSeeds = { handles: [], postIds: [] },
+  limits: RemoteSitemapLimits = REMOTE_SITEMAP_LIMITS,
+): Promise<RemoteSitemapBuild> {
+  const seeded = await readSeededRemoteAccounts(seeds);
+  const seededSet = new Set(seeded);
+  const ranked = (
+    await readRankedRemoteAccounts(limits.maxProfiles * REMOTE_CANDIDATES_PER_PROFILE)
+  ).filter((id) => !seededSet.has(id));
+  const accounts = await listableRemoteAccounts(
+    [
+      ...seeded.map((oxyUserId) => ({ oxyUserId, seeded: true })),
+      ...ranked.map((oxyUserId) => ({ oxyUserId, seeded: false })),
+    ],
+    Math.min(limits.maxProfiles, limits.urlCap),
+  );
+
+  const writer = sitemapWriter('remote', NATIVE_SITEMAP_BUCKET);
+  const listedAuthors = new Set(accounts.map(({ user }) => user.id));
+  let listed = 0;
+  for (const { user, stats } of accounts) {
+    await writer.add({
+      loc: `${config.web.origin}${canonicalProfilePath(user)}`,
+      lastModified: stats.lastModified ?? undefined,
+    });
+    listed += 1;
+  }
+
+  const listedPosts = new Set<string>();
+  const addPost = async (row: RemotePostRow): Promise<void> => {
+    if (listed >= limits.urlCap || listedPosts.has(row.id)) return;
+    if (!row.oxyUserId || !listedAuthors.has(row.oxyUserId)) return;
+    listedPosts.add(row.id);
+    listed += 1;
+    await writer.add({ loc: postLoc(row.id), lastModified: row.modifiedAt });
+  };
+  // The seed list's own posts first: they were asked for by name.
+  for (const row of await worthListingPosts(await readSeededRemotePosts(seeds.postIds))) {
+    await addPost(row);
+  }
+  for (const authors of chunksOf(accounts, REMOTE_POST_AUTHOR_BATCH)) {
+    if (listed >= limits.urlCap) break;
+    const best: RemotePostRow[][] = [];
+    for (const { user } of authors) best.push(await readRemotePostsOf(user.id, REMOTE_POST_POOL));
+    const worthy = new Set((await worthListingPosts(best.flat())).map((row) => row.id));
+    for (const rows of best) {
+      for (const row of rows
+        .filter((candidate) => worthy.has(candidate.id))
+        .slice(0, limits.postsPerProfile)) {
+        await addPost(row);
+      }
+    }
+  }
+  return { pages: await writer.finish(), profiles: accounts.length, posts: listedPosts.size };
 }
 
 /**
@@ -1643,6 +2028,8 @@ export interface SitemapBuildReport {
   durationMs: number;
   /** Present when this build counted the hashtags too. */
   hashtags?: { pages: number; listed: number };
+  /** What the remote shard lists ({@link buildRemoteSitemaps}). */
+  remote: { profiles: number; posts: number };
   /** Static pages queued for IndexNow, where it is on (`indexNow.ts`). */
   indexNowQueued?: number;
 }
@@ -1676,6 +2063,8 @@ export async function buildAllSitemaps(now: number = Date.now()): Promise<Sitema
     posts: postSitemaps.pages,
     hashtags: published?.hashtags ?? [],
     'starter-packs': starterPackPages,
+    // The last build's remote shard serves until this one's is built, below.
+    remote: published?.remote ?? [],
     ...(postSitemaps.videos ? { videos: postSitemaps.videos } : {}),
     topHashtags: published?.topHashtags ?? [],
     builtAt: new Date(now).toISOString(),
@@ -1684,6 +2073,12 @@ export async function buildAllSitemaps(now: number = Date.now()): Promise<Sitema
   };
   await sitemapCache.set(CATALOG_KEY, catalog);
   const indexNowQueued = await queueChangedStaticPages();
+
+  // The remote shard is a few thousand URLs and its own write, so a failure of its
+  // reads never holds back Mention's own pages above.
+  const remote = await buildRemoteSitemaps(await readRemoteSitemapSeeds());
+  catalog = { ...catalog, remote: remote.pages };
+  await sitemapCache.set(CATALOG_KEY, catalog);
 
   let hashtags: SitemapBuildReport['hashtags'];
   if (isStale(hashtagsBuiltAt, HASHTAG_SITEMAP_REFRESH_MS, now)) {
@@ -1705,6 +2100,7 @@ export async function buildAllSitemaps(now: number = Date.now()): Promise<Sitema
     authors: profiles.authors,
     postRows: postSitemaps.rows,
     durationMs: Date.now() - startedAt,
+    remote: { profiles: remote.profiles, posts: remote.posts },
     ...(hashtags ? { hashtags } : {}),
     ...(indexNowQueued === undefined ? {} : { indexNowQueued }),
   };

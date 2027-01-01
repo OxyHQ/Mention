@@ -9,8 +9,9 @@
  * canonical spelling is therefore answered ONCE, with a permanent redirect to
  * the final URL, never a chain:
  *
- * - `%40` is `@` (`handlePathSegment` keeps the `@` literal everywhere this
- *   service and the app write a profile URL), and no other escape is touched;
+ * - `%40` is `@` in a profile path (`/@…`, or `/%40…`), where `handlePathSegment`
+ *   keeps the `@` literal everywhere this service and the app write a profile
+ *   URL; no other escape is touched, and no other path is;
  * - a trailing slash goes (`/explore/` is `/explore`), except the root's;
  * - a handle, local or `user@domain`, is lowercase, as every username is; only
  *   the handle segment changes, never what follows it. A hashtag is its
@@ -39,15 +40,18 @@ const TRACKING_PARAM =
   /^(?:utm_[a-z_]+|fbclid|gclid|gbraid|wbraid|dclid|msclkid|yclid|twclid|ttclid|igshid|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|ref_src|ref_url)$/i;
 
 /**
- * First path segments that are not pages: federation endpoints, media and the
- * app's own build output. Their paths are other software's to read as written.
+ * First path segments that are not pages: federation endpoints, media, oEmbed
+ * and the app's own build output. Their paths are other software's to read as
+ * written, and none of them is a document a search engine indexes.
  */
-const NOT_A_PAGE: ReadonlySet<string> = new Set([
+export const NOT_A_PAGE: ReadonlySet<string> = new Set([
   '.well-known',
   '_expo',
   'ap',
+  'assets',
   'media',
   'nodeinfo',
+  'oembed',
   'xrpc',
 ]);
 
@@ -76,14 +80,15 @@ function decoded(segment: string): string | null {
 
 /** The path's canonical spelling. */
 function canonicalPath(path: string): string {
-  let next = path.replace(/%40/gi, '@');
+  let next = path;
   if (next.length > 1) next = next.replace(/\/+$/, '') || '/';
 
   const segments = next.split('/');
   const first = segments[1];
-  if (first?.startsWith('@')) {
-    segments[1] = lowercaseOutsideEscapes(first);
-    next = segments.join('/');
+  if (first && /^(?:@|%40)/i.test(first)) {
+    // A profile path: its `%40` is the `@` the handle is written with.
+    segments[1] = lowercaseOutsideEscapes(segments[1].replace(/%40/gi, '@'));
+    next = segments.join('/').replace(/%40/gi, '@');
   } else if (first === 'hashtag' && segments.length === 3) {
     const tag = decoded(segments[2]);
     const normalized = tag === null ? '' : normalizeHashtag(tag);
