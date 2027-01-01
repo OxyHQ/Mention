@@ -1,6 +1,6 @@
 import { type ComponentRef, useEffect, useId, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, Text } from 'react-native';
-import type { StoryLayer } from '@mention/shared-types/story';
+import type { HydratedStory, StoryLayer, StoryLayerState } from '@mention/shared-types/story';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEventListener } from 'expo';
@@ -12,11 +12,13 @@ import { PlaybackVideoView } from '@/components/common/PlaybackVideoView';
 import { needsJsHlsDecoder } from '@/lib/hlsPlayback';
 import { videoSourceFor } from '@/utils/videoSource';
 import { storyContent, type StoryFrame } from './tray';
-import { storyLink, type StoryLink } from './storyLink';
+import { storyLink } from './storyLink';
+import { SharedBackdrop, StorySharedCard } from './StorySharedCard';
+import { useStoryAudience, type StoryAudienceProps } from './storyAudience';
 
-interface MediaProps {
+interface MediaProps extends StoryAudienceProps {
   separateLayers?: boolean;
-  item: StoryFrame;
+  item: StoryFrame & Pick<HydratedStory, 'card'>;
   paused: boolean;
   muted: boolean;
   failed: boolean;
@@ -70,7 +72,7 @@ function StoryMovie({
       <PlaybackVideoView
         player={player}
         source={url}
-        contentFit={item.fit}
+        contentFit={item.kind === 'post' ? 'contain' : item.fit}
         style={StyleSheet.absoluteFill}
         nativeControls={false}
         surfaceType="textureView"
@@ -81,7 +83,7 @@ function StoryMovie({
         <Image
           source={{ uri: poster }}
           cachePolicy="memory"
-          contentFit={item.fit}
+          contentFit={item.kind === 'post' ? 'contain' : item.fit}
           style={StyleSheet.absoluteFill}
         />
       )}
@@ -92,12 +94,14 @@ function StoryMovie({
 export function StoryMedia(props: MediaProps) {
   const { t } = useTranslation();
   const { item, onReady, onError, failed } = props;
+  const { reader, open } = useStoryAudience(props);
+  if (props.viewer && !reader) return null;
   const content = storyContent(item);
   const background = item.background ?? '#1a1a1a';
-  const caption = item.kind === 'post' ? item.sharedPost?.text : item.text;
+  const caption = item.text;
   if (failed || content.kind === 'unavailable' || content.kind === 'hidden') {
     return (
-      <View style={[styles.center, { backgroundColor: background }]}>
+      <View pointerEvents="none" style={[styles.center, { backgroundColor: background }]}>
         {content.kind === 'hidden' && item.blurUrl && (
           <Image
             source={{ uri: item.blurUrl }}
@@ -117,46 +121,89 @@ export function StoryMedia(props: MediaProps) {
       </View>
     );
   }
-  return (
-    <LinearGradient colors={[background, item.backgroundEnd ?? background]} style={styles.center}>
-      {content.kind === 'text' ? (
-        <Text adjustsFontSizeToFit style={styles.words}>
+  const post = item.kind === 'post' ? item.sharedPost : undefined;
+  const still =
+    content.kind === 'image'
+      ? content.url
+      : content.kind === 'video'
+        ? (content.poster ?? post?.media?.thumbUrl)
+        : undefined;
+  const picture =
+    content.kind === 'text' ? (
+      <View style={[styles.center, post && styles.postWords]}>
+        <Text
+          adjustsFontSizeToFit
+          numberOfLines={post ? 8 : undefined}
+          style={[styles.words, post && styles.postText]}
+        >
           {content.text}
         </Text>
-      ) : content.kind === 'image' ? (
-        <Image
-          source={{ uri: content.url }}
-          cachePolicy="memory"
-          contentFit={item.fit}
-          accessibilityLabel={content.alt}
+      </View>
+    ) : content.kind === 'image' ? (
+      <Image
+        source={{ uri: content.url }}
+        cachePolicy="memory"
+        contentFit={post ? 'contain' : item.fit}
+        accessibilityLabel={content.alt}
+        style={StyleSheet.absoluteFill}
+        onLoad={onReady}
+        onError={onError}
+      />
+    ) : (
+      <StoryMovie key={content.url} {...props} url={content.url} poster={still} />
+    );
+
+  return (
+    <View style={styles.frame} pointerEvents={post ? 'box-none' : 'auto'}>
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <LinearGradient
+          colors={[background, item.backgroundEnd ?? background]}
           style={StyleSheet.absoluteFill}
-          onLoad={onReady}
-          onError={onError}
         />
+        {post && !item.background && <SharedBackdrop uri={post.media?.thumbUrl ?? still} />}
+      </View>
+      {post ? (
+        <StorySharedCard post={post} card={item.card} open={open}>
+          {picture}
+        </StorySharedCard>
       ) : (
-        <StoryMovie key={content.url} {...props} url={content.url} poster={content.poster} />
+        picture
       )}
       {!props.separateLayers && <StoryLayers layers={item.overlays} />}
-      {content.kind !== 'text' && caption && (
+      {!post && content.kind !== 'text' && caption && (
         <View style={styles.footer}>
           <Text numberOfLines={4} style={styles.caption}>
             {caption}
           </Text>
         </View>
       )}
-    </LinearGradient>
+    </View>
   );
 }
 
 /** Bloom puts tap-to-advance zones above the media. Place actionable layers
  * over those zones, leaving the rest of the frame transparent to presses. */
-export function StoryLayers({
-  layers,
-  open,
-}: {
+export type StoryStickerDraft =
+  | { kind: 'add_yours'; overlayId: string; prompt: string }
+  | { kind: 'answer'; question: string; answer: string };
+
+export interface StoryLayerProps extends StoryAudienceProps {
   layers: StoryLayer[];
-  open?: (target: StoryLink) => void;
-}) {
+  item?: HydratedStory;
+  owner?: string;
+  onHold?: (held: boolean) => void;
+  onStickerState?: (overlayId: string, state: StoryLayerState) => void;
+  compose?: (draft: StoryStickerDraft) => Promise<void>;
+}
+
+export function StoryLayers(props: StoryLayerProps) {
+  const { layers } = props;
+  const { reader, open } = useStoryAudience(props);
+  if (props.viewer && !reader) return null;
+  if (props.item) {
+    const { kind } = storyContent(props.item);
+    if (kind === 'hidden' || kind === 'unavailable') return null;
+  }
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
       {layers.map((layer) => {
@@ -211,6 +258,9 @@ export function StoryLayers({
 }
 
 const styles = StyleSheet.create({
+  frame: { flex: 1, overflow: 'hidden' },
+  postText: { fontSize: 16, textAlign: 'left' },
+  postWords: { padding: 16, paddingTop: 44 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   words: {
     textAlign: 'center',
