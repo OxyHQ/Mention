@@ -9,7 +9,7 @@ const mockStorageSet = jest.fn();
 const mockStorageRemove = jest.fn();
 const mockRefreshObservedRooms = jest.fn();
 const mockState = {
-  feedUI: { for_you: { isLoading: false } },
+  feedUI: { for_you: { isLoading: false }, following: { isLoading: false } },
   addPostsToFeed: mockAddPosts,
   updatePostEverywhere: mockUpdatePost,
 };
@@ -128,6 +128,25 @@ describe('feed broadcasts carry invalidation, not content authority', () => {
     await Promise.resolve();
     expect(mockAddPosts).not.toHaveBeenCalled();
   });
+  it('lets the Following reader own its refresh even when a native feed is cached', async () => {
+    const listener = jest.fn();
+    const stop = socketService.subscribeToFeedUpdates('following', listener);
+    try {
+      signal({ type: 'following' });
+      await flush();
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(mockGetFeed).not.toHaveBeenCalled();
+      expect(mockAddPosts).not.toHaveBeenCalled();
+    } finally {
+      stop();
+    }
+    signal({ type: 'following' });
+    await flush();
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(mockGetFeed).not.toHaveBeenCalled();
+    expect(mockAddPosts).not.toHaveBeenCalled();
+  });
+
   it('does not fall back to broadcast content on access failure', async () => {
     mockGetFeed.mockRejectedValueOnce(new Error('Policy unavailable'));
     signal({ type: 'for_you', post: { id: 'unavailable' } });

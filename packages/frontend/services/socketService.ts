@@ -674,6 +674,10 @@ class SocketService {
     const type = data?.type;
     if (!type || !VALID_FEED_TYPES.includes(type)) return;
     for (const listener of this.feedListeners.get(type) ?? []) listener();
+    // Following is chronological. Its readers (the new-posts prompt and
+    // Deck) own the next read. Prepending here would move native rows before
+    // the reader accepts, and erase the difference the prompt is counting.
+    if (type === 'following') return;
     this.invalidatedFeeds.add(type as FeedType);
     if (this.feedInvalidationTimer) clearTimeout(this.feedInvalidationTimer);
     this.feedInvalidationTimer = setTimeout(() => {

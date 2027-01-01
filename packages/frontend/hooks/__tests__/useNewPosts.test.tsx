@@ -88,6 +88,55 @@ describe('useNewPosts', () => {
     expect(result.overflow).toBe(false);
   });
 
+  it('shows the first three distinct authors still missing, in timeline order', async () => {
+    const actor = (id: string, user: string) => ({
+      ...post(id, 4),
+      user: { id: user, name: { displayName: user }, avatar: `image-${user}` },
+    });
+    mockGetMtnFeed.mockResolvedValue({
+      items: [
+        actor('one', 'Sam'),
+        actor('two', 'Jo'),
+        actor('three', 'Sam'),
+        actor('three', 'Sam'),
+        actor('four', 'Val'),
+        actor('five', 'Kim'),
+      ],
+    });
+    render();
+    publish();
+    await wait();
+    expect(result.count).toBe(5);
+    expect(result.faces.map((a) => a.id)).toEqual(['Sam', 'Jo', 'Val']);
+    expect(result.faces[0]).toMatchObject({ uri: 'image-Sam', displayName: 'Sam' });
+    render({ ...base, items: [post('one', 4), post('three', 4), ...loaded] });
+    expect(result.count).toBe(3);
+    expect(result.faces.map((a) => a.id)).toEqual(['Jo', 'Val', 'Kim']);
+    render({ ...base, feedKey: 'other:following' });
+    expect(result.count).toBe(0);
+    expect(result.faces).toEqual([]);
+  });
+
+  it('never revives a previous reader’s faces when the request finishes after a switch', async () => {
+    let resolve!: (page: unknown) => void;
+    mockGetMtnFeed.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    render();
+    publish();
+    await wait();
+    render({ ...base, feedKey: 'other:following' });
+    expect(mockGetMtnFeed.mock.calls[0][1].signal.aborted).toBe(true);
+    await act(async () => {
+      resolve({ items: [{ ...post('private', 11), user: { id: 'previous' } }] });
+    });
+    expect(result.count).toBe(0);
+    expect(result.faces).toEqual([]);
+  });
+
   it('clears once the feed holds those posts, and on dismiss', async () => {
     render();
     publish();
@@ -105,6 +154,9 @@ describe('useNewPosts', () => {
     render();
     publish();
     await wait();
+    expect(result.overflow).toBe(true);
+    render({ ...base, items: [post('n0', 10), ...loaded] });
+    expect(result.count).toBe(NEW_POSTS_PROBE_LIMIT - 1);
     expect(result.overflow).toBe(true);
   });
 

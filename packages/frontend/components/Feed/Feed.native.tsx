@@ -75,9 +75,6 @@ const FEED_DRAW_DISTANCE = 1000;
  */
 const JS_SCROLL_REPORT_PX = 120;
 
-/** Air between the header and the "new posts" pill. */
-const NEW_POSTS_PILL_GAP = 8;
-
 /**
  * The list, as a reanimated component, so `onScroll` can be a worklet.
  *
@@ -691,17 +688,13 @@ const Feed = (props: FeedProps) => {
           />
         </VideoViewabilityProvider>
         {newPosts.count > 0 ? (
-          <View
-            pointerEvents="box-none"
-            className="absolute left-0 right-0"
-            style={{ top: screenScroll.contentInsets.top + NEW_POSTS_PILL_GAP }}
-          >
-            <NewPostsPill
-              count={newPosts.count}
-              overflow={newPosts.overflow}
-              onPress={showNewPosts}
-            />
-          </View>
+          <NewPostsPill
+            count={newPosts.count}
+            overflow={newPosts.overflow}
+            faces={newPosts.faces}
+            inset={screenScroll.contentInsets.top}
+            onPress={showNewPosts}
+          />
         ) : null}
       </View>
     </FeedErrorBoundary>

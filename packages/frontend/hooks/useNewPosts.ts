@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import type { HydratedPost } from '@mention/shared-types';
+import type { AccountAvatarGroupItem } from '@/components/ui/AccountAvatarGroup';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useScreenVisible } from '@oxy.so/bloom/screen';
 import { createLogger } from '@oxy.so/core/logger';
@@ -17,6 +19,42 @@ export const NEW_POSTS_JITTER_MS = 5_000;
 interface TimedItem {
   id?: string;
   metadata?: { createdAt?: string };
+}
+
+interface PendingPost {
+  id: string;
+  author?: AccountAvatarGroupItem;
+}
+
+const FACE_LIMIT = 3;
+const EMPTY = { count: 0, overflow: false, faces: [] as AccountAvatarGroupItem[] };
+
+function pendingPosts(head: readonly HydratedPost[], loaded: readonly TimedItem[]): PendingPost[] {
+  let newest = 0;
+  for (const item of loaded) newest = Math.max(newest, createdAtOf(item));
+  const seen = new Set<string>();
+  const posts: PendingPost[] = [];
+  for (const post of head) {
+    const { id, user } = post;
+    if (!id || seen.has(id) || createdAtOf(post) <= newest) continue;
+    seen.add(id);
+    // Keep only what the prompt can paint, never a second page of post data.
+    posts.push({
+      id,
+      author: user?.id
+        ? {
+            id: user.id,
+            uri: user.avatar,
+            displayName: user.name?.displayName,
+            username: user.username,
+            kind: user.kind,
+            character: user.character,
+            color: user.color,
+          }
+        : undefined,
+    });
+  }
+  return posts;
 }
 
 const createdAtOf = (item: TimedItem): number => Date.parse(item.metadata?.createdAt ?? '') || 0;
@@ -40,9 +78,9 @@ export function useNewPosts({
   /** Identity of the feed on screen; a different one starts from nothing. */
   feedKey: string;
   items: readonly TimedItem[];
-}): { count: number; overflow: boolean; dismiss: () => void } {
+}) {
   const visible = useScreenVisible();
-  const [found, setFound] = useState<{ feedKey: string; ids: readonly string[] } | null>(null);
+  const [found, setFound] = useState<{ feedKey: string; posts: PendingPost[] } | null>(null);
 
   // Read by the timer, which outlives the render that armed it.
   const itemsRef = useRef(items);
@@ -71,16 +109,14 @@ export function useNewPosts({
       const loaded = itemsRef.current;
       // Nothing on screen yet: the feed's own load answers.
       if (loaded.length === 0) return;
-      const newest = Math.max(...loaded.map(createdAtOf));
+
       const page = await feedService.getMtnFeed('following', {
         limit: NEW_POSTS_PROBE_LIMIT,
         signal: controller.signal,
       });
-      if (disposed) return;
-      const ids = (page.items ?? [])
-        .filter((item) => createdAtOf(item) > newest)
-        .map((item) => item.id);
-      setFound({ feedKey, ids });
+      if (disposed || itemsRef.current.length === 0) return;
+      const posts = pendingPosts(page.items ?? [], itemsRef.current);
+      setFound(posts.length ? { feedKey, posts } : null);
     };
 
     const schedule = () => {
@@ -102,24 +138,39 @@ export function useNewPosts({
     if (known && now - (lastReadRef.current?.at ?? now) >= NEW_POSTS_MIN_INTERVAL_MS) schedule();
 
     const unsubscribe = socketService.subscribeToFeedUpdates('following', schedule);
+    // A mounted screen can miss signals while the app is in the background.
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (
+        state === 'active' &&
+        Date.now() - (lastReadRef.current?.at ?? 0) >= NEW_POSTS_MIN_INTERVAL_MS
+      ) {
+        schedule();
+      }
+    });
     return () => {
       disposed = true;
       clearTimeout(timer);
       controller.abort();
+      foreground.remove();
       unsubscribe();
     };
   }, [active, feedKey]);
 
-  // Derived, so any other read that brings these posts in clears the count.
-  const count = useMemo(() => {
-    if (!enabled || found?.feedKey !== feedKey || found.ids.length === 0) return 0;
+  // Drop loaded posts and their authors together, including after a partial refresh.
+  const prompt = useMemo(() => {
+    if (!enabled || found?.feedKey !== feedKey) return EMPTY;
     const loadedIds = new Set(items.map((item) => item.id));
-    return found.ids.filter((id) => !loadedIds.has(id)).length;
+    const faces: AccountAvatarGroupItem[] = [];
+    let count = 0;
+    for (const { id, author } of found.posts) {
+      if (loadedIds.has(id)) continue;
+      count++;
+      if (author && faces.length < FACE_LIMIT && !faces.some((face) => face.id === author.id)) {
+        faces.push(author);
+      }
+    }
+    return { count, overflow: found.posts.length >= NEW_POSTS_PROBE_LIMIT, faces };
   }, [enabled, found, feedKey, items]);
-
-  return {
-    count,
-    overflow: count >= NEW_POSTS_PROBE_LIMIT,
-    dismiss: () => setFound(null),
-  };
+  const dismiss = useCallback(() => setFound(null), []);
+  return useMemo(() => ({ ...prompt, dismiss }), [prompt, dismiss]);
 }
