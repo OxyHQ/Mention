@@ -1,325 +1,185 @@
-import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
-import type React from 'react';
-import { useEffect, useMemo, useState, useCallback, memo } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Modal,
-  Platform,
-  Pressable,
-  type GestureResponderEvent,
-} from 'react-native';
-import { Backdrop } from '@oxy.so/bloom/overlay';
-import Animated from 'react-native-reanimated';
-import { ScaleAndFadeIn, ScaleAndFadeOut } from '@oxy.so/bloom/motion';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTranslation } from 'react-i18next';
 import { Button } from '@oxy.so/bloom/button';
+import { Dialog, useDialogContext } from '@oxy.so/bloom/dialog';
+import { useCssSafeAreaInsets, useWindowBreakpoint } from '@oxy.so/bloom/hooks';
 import { OxyClose } from '@oxy.so/bloom/icons/OxyClose';
-import { articleService } from '@/services/articleService';
-import { LinkifiedText } from '@/components/common/LinkifiedText';
-import { Portal } from '@oxy.so/bloom/portal';
+import { ScrollArea } from '@oxy.so/bloom/layout';
+import { PageHeader } from '@oxy.so/bloom/page-header';
 import { logger } from '@oxy.so/core/logger';
+import { memo, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinkifiedText } from '@/components/common/LinkifiedText';
+import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
+import { articleService } from '@/services/articleService';
 
-/*
- * A full-screen reader, which Bloom's `Dialog` has no placement for (its
- * centered card caps at 90% height and its bottom sheet hugs its content), so
- * the surface stays a Portal (web) / RN `Modal` (native: translucent status
- * bar, Android back → `onClose`). The enter/exit are Bloom's shared motion
- * presets rather than hand-timed shared values.
- */
-
-interface PostArticleModalProps {
-  visible: boolean;
-  articleId?: string;
+interface Article {
   title?: string;
   body?: string;
+}
+
+interface PostArticleModalProps extends Article {
+  visible: boolean;
+  articleId?: string;
   onClose: () => void;
 }
 
-const PostArticleModal: React.FC<PostArticleModalProps> = ({
-  visible,
-  articleId,
-  title,
-  body,
-  onClose,
-}) => {
+const READER_WIDTH = 760;
+
+function ArticleText({ title, body, failed }: Article & { failed?: boolean }) {
   const { t } = useTranslation();
-  const insets = useSafeAreaInsets();
+  const content = body?.trim();
+  return (
+    <View style={styles.article}>
+      <LinkifiedText
+        text={
+          title?.trim() || t('post.articleSheet.untitled', { defaultValue: 'Untitled article' })
+        }
+        style={styles.title}
+        className="text-foreground"
+      />
+      {content ? (
+        <LinkifiedText text={content} style={styles.body} className="text-muted-foreground" />
+      ) : failed ? (
+        <Text accessibilityRole="alert" style={styles.placeholder} className="text-destructive">
+          {t('post.articleSheet.loadError', { defaultValue: 'Failed to load article.' })}
+        </Text>
+      ) : (
+        <Text style={styles.placeholder} className="text-muted-foreground">
+          {t('post.articleSheet.emptyBody', { defaultValue: 'No content provided.' })}
+        </Text>
+      )}
+    </View>
+  );
+}
 
-  // Only use state for async-fetched article data; use props directly otherwise
-  const [fetchedTitle, setFetchedTitle] = useState<string | undefined>(undefined);
-  const [fetchedBody, setFetchedBody] = useState<string | undefined>(undefined);
-  const [isLoading, setIsLoading] = useState<boolean>(Boolean(articleId && !body));
-  const [loadError, setLoadError] = useState<string | null>(null);
+function FetchedArticle({ id, title }: { id: string; title?: string }) {
+  const [article, setArticle] = useState<Article | null>();
 
-  const needsFetch = Boolean(articleId && !body);
-
-  // Fetch article data when modal becomes visible and articleId is provided
   useEffect(() => {
-    if (!visible || !needsFetch || !articleId) return;
-
-    let isMounted = true;
-    setIsLoading(true);
-    setLoadError(null);
+    let active = true;
     articleService
-      .getArticle(articleId)
-      .then((article) => {
-        if (!isMounted) return;
-        setFetchedTitle(article.title || title);
-        setFetchedBody(article.body || body);
+      .getArticle(id)
+      .then((result) => {
+        if (active) setArticle(result);
       })
       .catch(() => {
+        if (!active) return;
         logger.error('Failed to load article content');
-        if (isMounted) {
-          setLoadError(
-            t('post.articleSheet.loadError', { defaultValue: 'Failed to load article.' }),
-          );
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        setArticle(null);
       });
 
     return () => {
-      isMounted = false;
+      active = false;
     };
-  }, [visible, articleId, needsFetch, body, title, t]);
+  }, [id]);
 
-  // Prefer props directly; fall back to fetched data
-  const articleTitle = needsFetch ? fetchedTitle : title;
-  const articleBody = needsFetch ? fetchedBody : body;
-
-  // Memoize trimmed values
-  const trimmedTitle = useMemo(() => articleTitle?.trim(), [articleTitle]);
-  const trimmedBody = useMemo(() => articleBody?.trim(), [articleBody]);
-
-  // Memoize translation strings
-  const titleText = useMemo(() => t('post.articleSheet.title', { defaultValue: 'Article' }), [t]);
-  const untitledText = useMemo(
-    () => t('post.articleSheet.untitled', { defaultValue: 'Untitled article' }),
-    [t],
-  );
-  const emptyBodyText = useMemo(
-    () => t('post.articleSheet.emptyBody', { defaultValue: 'No content provided.' }),
-    [t],
-  );
-
-  // Memoize handlers
-  const handleBackdropPress = useCallback(() => {
-    onClose();
-  }, [onClose]);
-
-  const handleContentPress = useCallback((e: GestureResponderEvent) => {
-    e.stopPropagation();
-  }, []);
-
-  // Memoize style objects to prevent recreation
-  const headerStyle = useMemo(() => styles.header, []);
-
-  const contentContainerStyle = useMemo(
-    () => [
-      styles.contentContainer,
-      {
-        paddingTop: insets.top,
-      },
-    ],
-    [insets.top],
-  );
-
-  // Memoize blur tint
-  // Text styles are now handled via className - only keep non-theme memoized styles
-  const headerTitleStyle = styles.headerTitle;
-  const articleTitleStyle = styles.articleTitle;
-  const articleBodyStyle = styles.articleBody;
-  const articleBodyPlaceholderStyle = styles.articleBodyPlaceholder;
-  const errorStyle = styles.articleBodyPlaceholder;
-
-  // Early return if not visible (prevents unnecessary rendering)
-  if (!visible) {
-    return null;
-  }
-
-  const modalContent = (
-    <GestureHandlerRootView
-      className="web:fixed web:inset-0 web:z-[10000]"
-      style={styles.modalContainer}
-    >
-      {/* Bloom's shared backdrop — one blur + dim for every surface. */}
-      <Backdrop onPress={handleBackdropPress} />
-
-      <Animated.View
-        entering={ScaleAndFadeIn}
-        exiting={ScaleAndFadeOut}
-        className="bg-background"
-        pointerEvents="box-none"
-        style={contentContainerStyle}
-      >
-        <Pressable onPress={handleContentPress} style={styles.pressableContent}>
-          <View style={headerStyle} className="border-b border-border">
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              leadingIcon={OxyClose}
-              accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
-              onPress={onClose}
-              style={styles.closeButton}
-            />
-            <Text style={[headerTitleStyle, { pointerEvents: 'none' }]} className="text-foreground">
-              {titleText}
-            </Text>
-            <View style={styles.headerRight} />
-          </View>
-
-          {isLoading ? (
-            <ScrollView style={styles.scrollView}>
-              <DetailSkeleton />
-            </ScrollView>
-          ) : (
-            <ScrollView
-              style={styles.scrollView}
-              contentContainerStyle={styles.content}
-              showsVerticalScrollIndicator={true}
-              bounces={true}
-            >
-              <View style={styles.articleWrapper}>
-                <LinkifiedText
-                  text={trimmedTitle || untitledText}
-                  style={articleTitleStyle}
-                  className="text-foreground"
-                />
-                {trimmedBody ? (
-                  <LinkifiedText
-                    text={trimmedBody}
-                    style={articleBodyStyle}
-                    className="text-muted-foreground"
-                  />
-                ) : loadError ? (
-                  <Text style={errorStyle} className="text-destructive">
-                    {loadError}
-                  </Text>
-                ) : (
-                  <Text style={articleBodyPlaceholderStyle} className="text-muted-foreground">
-                    {emptyBodyText}
-                  </Text>
-                )}
-              </View>
-            </ScrollView>
-          )}
-        </Pressable>
-      </Animated.View>
-    </GestureHandlerRootView>
-  );
-
-  // On web: Portal handles full-screen positioning via fixed positioning
-  if (Platform.OS === 'web') {
-    return <Portal>{modalContent}</Portal>;
-  }
-
-  // On native: Use Modal for system integration (status bar, back button, etc.)
-  // Portal ensures it renders at root level for proper z-index stacking
+  if (article === undefined) return <DetailSkeleton />;
   return (
-    <Portal>
-      <Modal
-        visible={visible}
-        transparent
-        animationType="none"
-        statusBarTranslucent={Platform.OS === 'android'}
-        onRequestClose={onClose}
-        hardwareAccelerated={Platform.OS === 'android'}
-      >
-        {modalContent}
-      </Modal>
-    </Portal>
+    <ArticleText title={article?.title || title} body={article?.body} failed={article === null} />
   );
-};
+}
 
-// Memoize component to prevent unnecessary re-renders
+function ArticleReader({
+  fullscreen,
+  label,
+  articleId,
+  title,
+  body,
+}: Pick<PostArticleModalProps, 'articleId' | 'title' | 'body'> & {
+  fullscreen: boolean;
+  label: string;
+}) {
+  const { t } = useTranslation();
+  const { close } = useDialogContext();
+  // Read the window insets inside the dialog. The feed panel can have consumed them already.
+  const insets = useCssSafeAreaInsets(useSafeAreaInsets());
+
+  return (
+    <View
+      style={[
+        styles.viewport,
+        fullscreen && {
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+          paddingBottom: insets.bottom,
+        },
+      ]}
+    >
+      <PageHeader
+        title={label}
+        titleAlign="center"
+        safeArea={fullscreen}
+        onBack={null}
+        actions={
+          <Button
+            appearance="subtle"
+            tone="neutral"
+            iconOnly
+            leadingIcon={OxyClose}
+            accessibilityLabel={t('common.close', { defaultValue: 'Close' })}
+            onPress={() => close()}
+          />
+        }
+      />
+      <ScrollArea key={articleId} style={styles.viewport}>
+        {articleId && !body ? (
+          <FetchedArticle id={articleId} title={title} />
+        ) : (
+          <ArticleText title={title} body={body} />
+        )}
+      </ScrollArea>
+    </View>
+  );
+}
+
+function PostArticleModal({ visible, articleId, title, body, onClose }: PostArticleModalProps) {
+  const { t } = useTranslation();
+  const breakpoint = useWindowBreakpoint();
+  if (!visible) return null;
+  const fullscreen = Platform.OS !== 'web' || breakpoint === 'base' || breakpoint === 'sm';
+  const label = t('post.articleSheet.title', { defaultValue: 'Article' });
+
+  // The post mounts the reader on demand. Let Bloom own Back, Escape, focus and the exit
+  // before onClose unmounts it, including when the viewport changes during a read.
+  return (
+    <Dialog
+      startOpen
+      onClose={onClose}
+      label={label}
+      material="flat"
+      presentation={fullscreen ? 'fullscreen' : 'default'}
+      placement="center"
+      maxWidth={READER_WIDTH}
+      style={fullscreen ? undefined : styles.card}
+      scrollable={false}
+      contentPadding={0}
+    >
+      <ArticleReader
+        fullscreen={fullscreen}
+        label={label}
+        articleId={articleId}
+        title={title}
+        body={body}
+      />
+    </Dialog>
+  );
+}
+
 export default memo(PostArticleModal);
 
 const styles = StyleSheet.create({
-  modalContainer: {
-    // WEB full-screen overlay positioning lives in NativeWind classes on the
-    // GestureHandlerRootView (`web:fixed web:inset-0 web:z-[10000]`). NATIVE: the
-    // Portal-mounted root fills via flex.
-    ...Platform.select({
-      web: {},
-      default: {
-        flex: 1,
-      },
-    }),
-  },
-  contentContainer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    top: 0,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    overflow: 'hidden',
-    boxShadow: '0px -2px 8px 0px rgba(0, 0, 0, 0.25)',
-    elevation: 10,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    minHeight: 48,
-  },
-  closeButton: {
-    marginRight: 6,
-    zIndex: 1,
-  },
-  headerTitle: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    textAlign: 'center',
-    fontSize: 18,
-    fontWeight: '700',
-    pointerEvents: 'none',
-  },
-  headerRight: {
-    width: 36,
-    height: 36,
-    marginLeft: 'auto',
-  },
-  content: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 40,
-  },
-  articleWrapper: {
-    maxWidth: 1100,
+  card: { height: '90%' },
+  viewport: { flex: 1, minHeight: 0 },
+  article: {
+    maxWidth: READER_WIDTH,
     width: '100%',
     alignSelf: 'center',
     gap: 16,
+    padding: 20,
+    paddingBottom: 40,
   },
-  articleTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    lineHeight: 30,
-  },
-  articleBody: {
-    fontSize: 15,
-    lineHeight: 22,
-  },
-  articleBodyPlaceholder: {
-    fontSize: 14,
-    fontStyle: 'italic',
-  },
-  pressableContent: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
+  title: { fontSize: 24, fontWeight: '700', lineHeight: 30 },
+  body: { fontSize: 15, lineHeight: 22 },
+  placeholder: { fontSize: 14, fontStyle: 'italic' },
 });
