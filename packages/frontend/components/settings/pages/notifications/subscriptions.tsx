@@ -18,6 +18,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { nextUnvisitedCursor } from '@oxy.so/utils/paging';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import {
   useInfiniteQuery,
@@ -217,6 +218,7 @@ export default function ActivitySubscriptionsScreen() {
     if (!canUsePrivateApi) {
       return (
         <OxyAuthPrompt
+          style={settingsStyles.authPrompt}
           label={t('subscription.list.signInRequired', {
             defaultValue: 'Sign in to manage activity notifications',
           })}

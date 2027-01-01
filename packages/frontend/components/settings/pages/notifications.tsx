@@ -9,6 +9,7 @@ import { Switch } from '@oxy.so/bloom/switch';
 import { toast } from '@oxy.so/bloom/toast';
 import { logger } from '@oxy.so/core/logger';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -79,6 +80,7 @@ export default function NotificationSettingsScreen() {
     return (
       <View className="gap-4">
         <OxyAuthPrompt
+          style={settingsStyles.authPrompt}
           label={t('settings.notifications.signInRequired', {
             defaultValue: 'Sign in to manage notifications',
           })}

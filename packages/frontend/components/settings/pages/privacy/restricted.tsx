@@ -20,6 +20,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import type { User } from '@oxy.so/core';
 import { createLogger } from '@oxy.so/core/logger';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -322,6 +323,7 @@ export default function RestrictedUsersScreen() {
     return (
       <View className="gap-4">
         <OxyAuthPrompt
+          style={settingsStyles.authPrompt}
           label={t('settings.privacy.restricted.signInRequired', {
             defaultValue: 'Sign in to manage restricted accounts',
           })}

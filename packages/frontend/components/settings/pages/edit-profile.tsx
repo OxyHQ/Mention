@@ -14,6 +14,7 @@ import { Button } from '@oxy.so/bloom/button';
 import { SettingsGeneralPage } from '@oxy.so/bloom/settings-modal';
 import { COLOR_PRESET_REGISTRY, type AppColorName } from '@oxy.so/bloom/theme';
 import { OxyAuthPrompt, useAccountColorSave, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -73,6 +74,7 @@ export default function EditProfileSettingsPage() {
   if (!canUsePrivateApi)
     return (
       <OxyAuthPrompt
+        style={settingsStyles.authPrompt}
         label={t('settings.editProfile.signInRequired')}
         description={t('settings.editProfile.signInRequiredDesc')}
       />

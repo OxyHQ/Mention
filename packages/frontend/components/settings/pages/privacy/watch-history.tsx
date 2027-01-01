@@ -10,6 +10,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -266,6 +267,7 @@ export default function WatchHistorySettings() {
   if (!user?.id || !canUsePrivateApi) {
     return (
       <OxyAuthPrompt
+        style={settingsStyles.authPrompt}
         label={t('settings.privacy.watchHistory')}
         description={t('watch.library.signedOut')}
       />

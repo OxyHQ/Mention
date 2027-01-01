@@ -11,6 +11,7 @@ import { Switch } from '@oxy.so/bloom/switch';
 import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 import { localFederatedHandle } from '@/utils/localFederatedHandle';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -172,6 +173,7 @@ export default function FediverseSettingsScreen() {
         <SettingsSkeleton />
       ) : !canUsePrivateApi ? (
         <OxyAuthPrompt
+          style={settingsStyles.authPrompt}
           label={t('fediverse.settings.signInRequired', {
             defaultValue: 'Sign in to manage fediverse sharing',
           })}

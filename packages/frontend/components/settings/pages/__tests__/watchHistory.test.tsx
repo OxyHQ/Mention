@@ -156,6 +156,7 @@ it.each([true, false])(
     if (!pending) mockReader = undefined;
     await mount();
     expect(find(pending ? 'Skeleton' : 'SignIn')).toHaveLength(1);
+    if (!pending) expect(find('SignIn')[0].props.style).toMatchObject({ paddingHorizontal: 0 });
     expect(mockGet).not.toHaveBeenCalled();
   },
 );

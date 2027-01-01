@@ -8,6 +8,7 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle, type User } from '@oxy.so/core';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -65,6 +66,7 @@ export default function MutedAccountsScreen() {
     return (
       <View className="gap-4">
         <OxyAuthPrompt
+          style={settingsStyles.authPrompt}
           label={t('settings.privacy.mutedAccounts.signInRequired')}
           description={t('settings.privacy.mutedAccounts.description')}
         />

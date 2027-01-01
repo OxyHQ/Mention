@@ -4,6 +4,7 @@ import { TopicPicker } from '@/components/interests/LazyTopicPicker';
 import { Search } from '@oxy.so/bloom/search';
 import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { settingsStyles } from '@/components/settings/settingsStyles';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -45,6 +46,7 @@ export default function InterestsSettingsScreen() {
     return (
       <View className="gap-4">
         <OxyAuthPrompt
+          style={settingsStyles.authPrompt}
           label={t('settings.interests.signInRequired', {
             defaultValue: 'Sign in to choose your interests',
           })}
