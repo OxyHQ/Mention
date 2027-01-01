@@ -4202,6 +4202,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'pasion-oriental',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo('pasion-oriental.png', 'Pasión Oriental', 'Pasión Oriental', 'adapted'),
     kind: 'short',
     title: 'Pasión Oriental',
     synopsis: [
@@ -4279,6 +4283,15 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'inundados',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'inundados.png',
+      'inundados: identidad que emerge con el agua',
+      'Inundados – Identidad que emerge con el agua',
+      'adapted',
+    ),
     kind: 'short',
     title: 'Inundados – Identidad que emerge con el agua',
     synopsis: [
@@ -4444,6 +4457,15 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'wayuu-sol-sal-sed',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'wayuu-sol-sal-sed.png',
+      'WAYUU SOL SAL SED',
+      'WAYUU – Sol Sal Sed',
+      'adapted',
+    ),
     kind: 'short',
     title: 'WAYUU – Sol Sal Sed',
     synopsis: [
@@ -5747,6 +5769,8 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'terrarium',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    titleLogos: titleLogo('terrarium.png', 'TERRARIUM', 'Terrarium', 'adapted'),
     kind: 'short',
     title: 'Terrarium',
     synopsis: [
@@ -5901,6 +5925,15 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'the-minos-paradox',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'the-minos-paradox.png',
+      'THE MINOS PARADOX',
+      'The Minos Paradox',
+      'adapted',
+    ),
     kind: 'short',
     title: 'The Minos Paradox',
     synopsis: [
@@ -6092,6 +6125,13 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'breakfast-at-the-bodega',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    titleLogos: titleLogo(
+      'breakfast-at-the-bodega.png',
+      'Breakfast at the bodega',
+      'Breakfast at the Bodega',
+      'adapted',
+    ),
     kind: 'short',
     title: 'Breakfast at the Bodega',
     synopsis: [
@@ -6478,6 +6518,15 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'the-gem-of-alukar',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'the-gem-of-alukar.png',
+      'The Gem of Alukar',
+      'The Gem of Alukar',
+      'adapted',
+    ),
     kind: 'short',
     title: 'The Gem of Alukar',
     synopsis: [
@@ -6629,6 +6678,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'requiem',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo('requiem.png', 'REQUIEM', 'Requiem', 'adapted'),
     kind: 'short',
     title: 'Requiem',
     synopsis: [
@@ -6705,6 +6758,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'loop',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo('loop.png', 'loop', 'Loop', 'adapted'),
     kind: 'short',
     title: 'Loop',
     synopsis: [
@@ -6781,6 +6838,13 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'luz-y-libertad',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    titleLogos: titleLogo(
+      'luz-y-libertad.png',
+      'LUZ Y LIBERTAD',
+      'Luz y Libertad (Light and Freedom)',
+      'adapted',
+    ),
     kind: 'short',
     title: 'Luz y Libertad (Light and Freedom)',
     synopsis: [
@@ -7092,6 +7156,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'little-hope',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo('little-hope.png', 'Malá naděje', 'Little Hope (Malá naděje)', 'adapted'),
     kind: 'short',
     title: 'Little Hope (Malá naděje)',
     synopsis: [
@@ -7169,6 +7237,15 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'game-day-super-volley-ultra',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'game-day-super-volley-ultra.png',
+      'GAME DAY',
+      'Game Day: SUPER VOLLEY ULTRA!',
+      'adapted',
+    ),
     kind: 'short',
     title: 'Game Day: SUPER VOLLEY ULTRA!',
     synopsis: [
@@ -7401,6 +7478,8 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'butterflies',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    titleLogos: titleLogo('butterflies.png', 'butterflies', 'Butterflies', 'adapted'),
     kind: 'short',
     title: 'Butterflies',
     synopsis: [
@@ -7631,6 +7710,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'my-moon',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo('my-moon.png', 'MY MOON', 'My Moon', 'adapted'),
     kind: 'short',
     title: 'My Moon',
     synopsis: [
@@ -7707,6 +7790,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'nani-ma',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo('nani-ma.png', 'nanima', 'Nani Ma', 'adapted'),
     kind: 'movie',
     title: 'Nani Ma',
     synopsis: [
@@ -7872,6 +7959,10 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'gyani-maiya',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo('gyani-maiya.png', 'Gyani Maiya', 'Gyani Maiya', 'adapted'),
     kind: 'movie',
     title: 'Gyani Maiya',
     synopsis: [
@@ -7947,6 +8038,15 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'raccoon-and-the-light',
+    // Its title logo: the film's own title graphic, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its title logo is a light ink (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'raccoon-and-the-light.png',
+      'RACCOON AND THE LIGHT',
+      'Raccoon and the Light',
+      'adapted',
+    ),
     kind: 'short',
     title: 'Raccoon and the Light',
     synopsis: [
