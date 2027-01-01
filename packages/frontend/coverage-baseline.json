@@ -2120,6 +2120,12 @@
       "functions": [1, 1],
       "lines": [3, 3]
     },
+    "utils/publicHttp.ts": {
+      "statements": [88, 94],
+      "branches": [51, 55],
+      "functions": [18, 18],
+      "lines": [76, 79]
+    },
     "utils/publicProfileHandle.ts": {
       "statements": [18, 18],
       "branches": [15, 15],
