@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Dimensions, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Button } from '@oxy.so/bloom/button';
@@ -27,9 +27,13 @@ export default function WatchCatalog({ tab }: { tab: BrowseTab }) {
   const router = useRouter();
   const focused = useIsFocused();
   const canPost = useCanPost();
-  const viewport = useWindowDimensions().width;
-  const [panelWidth, setPanelWidth] = useState(0);
-  const width = panelWidth || viewport;
+  const [width, setWidth] = useState(() => Dimensions.get('window').width);
+  const latestWidth = useRef(width);
+  // A player rotates the window above the catalog. Keep the existing cards
+  // while covered and publish only the latest panel size when coming back.
+  useLayoutEffect(() => {
+    if (focused) setWidth(latestWidth.current);
+  }, [focused]);
   const wide = width >= 620;
   const inset = wide ? 32 : 16;
   const titleColumns = wide ? watchVideoColumns(width) : width >= 390 ? 3 : 2;
@@ -72,7 +76,9 @@ export default function WatchCatalog({ tab }: { tab: BrowseTab }) {
         />
       }
       onLayout={({ nativeEvent: { layout } }) => {
-        if (layout.width > 0) setPanelWidth(layout.width);
+        if (layout.width <= 0) return;
+        latestWidth.current = layout.width;
+        if (focused) setWidth(layout.width);
       }}
     >
       <SEO
