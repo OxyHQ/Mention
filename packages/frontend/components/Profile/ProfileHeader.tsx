@@ -128,6 +128,7 @@ export const ProfileHeader = memo(function ProfileHeader({
             ]}
           >
             <LiveAvatar
+              t={t}
               account={account}
               userId={profileId}
               source={avatarUri ?? undefined}

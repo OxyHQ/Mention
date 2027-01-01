@@ -14,6 +14,7 @@ jest.mock('@oxy.so/bloom/agent-avatar', () => ({
   useAvatarRendererCapabilities: () => ({ sharedLiveRendering: true }),
 }));
 import type React from 'react';
+import { createInstance } from 'i18next';
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LiveAvatar } from '../LiveAvatar';
@@ -35,11 +36,18 @@ jest.mock('@/lib/syraApi', () => ({ getLiveUsers: () => mockGetLiveUsers() }));
 let mockUser: { id: string } | null = { id: 'viewer-a' };
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => ({ user: mockUser }) }));
 
-jest.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? key,
-  }),
-}));
+const mockUseTranslation = jest.fn(() => ({ t: () => 'LIVE' }));
+jest.mock('react-i18next', () => ({ useTranslation: () => mockUseTranslation() }));
+
+const translations = createInstance();
+void translations.init({
+  lng: 'en',
+  resources: {
+    en: { translation: { liveRooms: { liveBadge: 'LIVE' } } },
+    es: { translation: { liveRooms: { liveBadge: 'VIVO' } } },
+  },
+  initAsync: false,
+});
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
@@ -79,7 +87,7 @@ function tree(client: QueryClient, avatars: React.ReactNode) {
 
 function avatars(count: number) {
   return Array.from({ length: count }, (_, i) => (
-    <LiveAvatar key={i} userId={`u${i}`} testID={`u${i}`} />
+    <LiveAvatar key={i} userId={`u${i}`} testID={`u${i}`} t={translations.t} />
   ));
 }
 
@@ -105,6 +113,7 @@ let client: QueryClient;
 beforeEach(() => {
   mockUser = { id: 'viewer-a' };
   mockGetLiveUsers.mockReset();
+  mockUseTranslation.mockClear();
   mockPush.mockReset();
   mockAvatarRenders.clear();
   mockAvatarProps.clear();
@@ -138,6 +147,8 @@ describe('live presence: one poll, keyed reads', () => {
     expect(mockGetLiveUsers).toHaveBeenCalledTimes(1);
     expect(mockAvatarProps.get('u1')?.live).toBe(true);
     expect(mockAvatarProps.get('u2')?.live).toBe(false);
+    expect(mockAvatarProps.get('u2')?.liveLabel).toBeUndefined();
+    expect(mockUseTranslation).not.toHaveBeenCalled();
     // Recorded for the PR, not asserted: timing is machine-dependent.
     console.log(`[live-presence] 50 avatars: observers=${observers} mountMs=${mountMs.toFixed(1)}`);
   });
@@ -235,7 +246,10 @@ describe('LiveAvatar badge and join behaviour', () => {
     const onPress = jest.fn();
     act(() => {
       renderer = TestRenderer.create(
-        tree(client, <LiveAvatar userId="host" testID="host" onPress={onPress} />),
+        tree(
+          client,
+          <LiveAvatar userId="host" testID="host" onPress={onPress} t={translations.t} />,
+        ),
       );
     });
     await flush();
@@ -249,6 +263,27 @@ describe('LiveAvatar badge and join behaviour', () => {
       params: { id: 'room-1' },
     });
     expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('uses the header locale only for visible badges and follows a language change', () => {
+    const view = (language: string) => (
+      <>
+        <LiveAvatar testID="badge" live t={translations.getFixedT(language)} />
+        <LiveAvatar testID="hidden" live hideLiveBadge t={translations.getFixedT(language)} />
+        <LiveAvatar testID="custom" live liveLabel="AO VIVO" t={translations.getFixedT(language)} />
+        <LiveAvatar testID="standalone" live />
+      </>
+    );
+    act(() => {
+      renderer = TestRenderer.create(view('en'));
+    });
+    expect(mockAvatarProps.get('badge')?.liveLabel).toBe('LIVE');
+    act(() => renderer?.update(view('es')));
+    expect(mockAvatarProps.get('badge')?.liveLabel).toBe('VIVO');
+    expect(mockAvatarProps.get('custom')?.liveLabel).toBe('AO VIVO');
+    expect(mockAvatarProps.get('hidden')?.liveLabel).toBeUndefined();
+    expect(mockAvatarProps.get('standalone')?.liveLabel).toBeUndefined();
+    expect(mockUseTranslation).not.toHaveBeenCalled();
   });
 
   it('a non-live user forwards onPress, and is not pressable without one', async () => {

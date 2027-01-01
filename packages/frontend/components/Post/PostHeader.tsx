@@ -418,6 +418,7 @@ const PostHeader: React.FC<PostHeaderProps> = ({
   ) : (
     <ProfileHoverCard username={user.handle} disable={disableHoverCard}>
       <LiveAvatar
+        t={t}
         account={user ?? undefined}
         userId={authorUserId}
         source={avatarSource}

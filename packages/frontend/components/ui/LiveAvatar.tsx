@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import type { AvatarProps } from '@oxy.so/bloom/avatar';
 import { AccountAvatar } from './AccountAvatar';
 import { useLiveUser } from '@/stores/livePresenceStore';
@@ -13,6 +13,8 @@ export interface LiveAvatarProps extends AvatarProps {
    * user who is not live) and the avatar behaves exactly like Bloom's `Avatar`.
    */
   userId?: string;
+  /** Reuse the header's translator. Standalone avatars use Bloom's localized badge. */
+  t?: TFunction;
 }
 
 /**
@@ -24,9 +26,8 @@ export interface LiveAvatarProps extends AvatarProps {
  * `onPress` untouched so non-live avatars keep their default behavior. An
  * explicit `live` prop still wins over the derived state.
  */
-export function LiveAvatar({ userId, onPress, live, liveLabel, ...rest }: LiveAvatarProps) {
+export function LiveAvatar({ userId, onPress, live, liveLabel, t, ...rest }: LiveAvatarProps) {
   const router = useRouter();
-  const { t } = useTranslation();
   const { isLive, roomId } = useLiveUser(userId);
 
   const userIsLive = live ?? isLive;
@@ -48,7 +49,12 @@ export function LiveAvatar({ userId, onPress, live, liveLabel, ...rest }: LiveAv
     <AccountAvatar
       {...rest}
       live={userIsLive}
-      liveLabel={liveLabel ?? t('liveRooms.liveBadge', { defaultValue: 'LIVE' })}
+      liveLabel={
+        liveLabel ??
+        (userIsLive && !rest.hideLiveBadge
+          ? t?.('liveRooms.liveBadge', { defaultValue: 'LIVE' })
+          : undefined)
+      }
       onPress={pressable ? handlePress : undefined}
     />
   );
