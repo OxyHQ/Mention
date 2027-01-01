@@ -1118,7 +1118,7 @@
       "share": "Condividi…",
       "copyLinkFailed": "Impossibile copiare il link",
       "more": "Altre opzioni per @{{handle}}",
-      "askAlia": "Chiedi ad Alia di @{{handle}}",
+      "askAlia": "Chiedi a Gemies di @{{handle}}",
       "analytics": "Statistiche",
       "storyArchive": "Archivio delle storie",
       "chat": "Chatta con @{{handle}}",
@@ -2076,7 +2076,7 @@
     "chat": "Chat"
   },
   "header": {
-    "askAlia": "Chiedi ad Alia",
+    "askAlia": "Chiedi a Gemies",
     "hideTabs": "Nascondi schede",
     "showTabs": "Mostra schede",
     "refresh": "Aggiorna"
@@ -3487,7 +3487,7 @@
     "unsave": "Rimuovi dai salvati",
     "share": "Condividi",
     "sendInAllo": "Invia su Allo",
-    "askAlia": "Chiedi ad Alia di questo video",
+    "askAlia": "Chiedi a Gemies di questo video",
     "askAliaPrompt": "Parlami di questo video su Mention: «{{title}}» ({{link}})",
     "fromAuthor": "Di {{name}}",
     "related": "Correlati",

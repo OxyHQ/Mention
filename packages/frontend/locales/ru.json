@@ -1137,7 +1137,7 @@
       "share": "Поделиться…",
       "copyLinkFailed": "Не удалось скопировать ссылку",
       "more": "Другие действия для @{{handle}}",
-      "askAlia": "Спросить Алию о @{{handle}}",
+      "askAlia": "Спросить Gemies о @{{handle}}",
       "analytics": "Аналитика",
       "storyArchive": "Архив историй",
       "chat": "Чат с @{{handle}}",
@@ -2101,7 +2101,7 @@
     "chat": "Чат"
   },
   "header": {
-    "askAlia": "Спросить Alia",
+    "askAlia": "Спросить Gemies",
     "hideTabs": "Скрыть вкладки",
     "showTabs": "Показать вкладки",
     "refresh": "Обновить"
@@ -3524,7 +3524,7 @@
     "unsave": "Убрать из сохранённого",
     "share": "Поделиться",
     "sendInAllo": "Отправить в Allo",
-    "askAlia": "Спросить Алию об этом видео",
+    "askAlia": "Спросить Gemies об этом видео",
     "askAliaPrompt": "Расскажи об этом видео в Mention: «{{title}}» ({{link}})",
     "fromAuthor": "От {{name}}",
     "related": "Связанное",

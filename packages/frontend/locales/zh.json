@@ -1099,7 +1099,7 @@
       "share": "分享…",
       "copyLinkFailed": "无法复制链接",
       "more": "@{{handle}} 的更多选项",
-      "askAlia": "向 Alia 询问 @{{handle}}",
+      "askAlia": "向 Gemies 询问 @{{handle}}",
       "analytics": "数据分析",
       "storyArchive": "快拍归档",
       "chat": "与 @{{handle}} 聊天",
@@ -2051,7 +2051,7 @@
     "chat": "聊天"
   },
   "header": {
-    "askAlia": "问 Alia",
+    "askAlia": "问 Gemies",
     "hideTabs": "隐藏标签",
     "showTabs": "显示标签",
     "refresh": "刷新"
@@ -3450,7 +3450,7 @@
     "unsave": "取消收藏",
     "share": "分享",
     "sendInAllo": "通过 Allo 发送",
-    "askAlia": "向 Alia 询问这个视频",
+    "askAlia": "向 Gemies 询问这个视频",
     "askAliaPrompt": "跟我讲讲 Mention 上的这个视频：“{{title}}”（{{link}}）",
     "fromAuthor": "来自 {{name}}",
     "related": "相关",
