@@ -93,6 +93,8 @@ export interface UserAppearance {
   boostsCount?: number;
   repliesCount?: number;
   ethosTotal?: number;
+  highlightsCount?: number;
+  hasStories?: boolean;
   appearance: AppearanceSettings;
   profileHeaderImage?: string;
   /**
@@ -193,7 +195,7 @@ interface AppearanceStore {
    * (`useProfileData`) owns caching through React Query, which is the single
    * authority for foreign-profile design. Returns `null` on empty/failure.
    */
-  loadForUser: (userId: string) => Promise<UserAppearance | null>;
+  loadForUser: (userId: string, own?: boolean) => Promise<UserAppearance | null>;
   updateMySettings: (partial: UserAppearanceUpdate) => Promise<UserAppearance | null>;
   reset: () => void;
   resetViewerState: () => void;
@@ -237,11 +239,12 @@ export const useAppearanceStore = create<AppearanceStore>((set, get) => ({
     }
   },
 
-  async loadForUser(userId: string) {
+  async loadForUser(userId: string, own = false) {
     if (!userId) return null;
 
     try {
-      const res = await publicApi.get<UserAppearance>(`profile/design/${userId}`);
+      // Only the owner's authenticated design includes the private hasStories hint.
+      const res = await (own ? api : publicApi).get<UserAppearance>(`profile/design/${userId}`);
       return unwrapApiData<UserAppearance>(res.data) ?? null;
     } catch {
       return null;

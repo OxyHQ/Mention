@@ -24,6 +24,10 @@ import { RiMicOffLine } from '@oxy.so/bloom/icons/RiMicOffLine';
 import { RiRocket2Line } from '@oxy.so/bloom/icons/RiRocket2Line';
 import { RiSpamLine } from '@oxy.so/bloom/icons/RiSpamLine';
 import { RiHand } from '@oxy.so/bloom/icons/RiHand';
+import { RiArchiveLine } from '@oxy.so/bloom/icons/RiArchiveLine';
+import { useRouter } from '@/lib/navigation/router';
+import { currentAccountId } from '@/lib/accountScope';
+import { viewerOwnsProfile } from './profileViewer';
 import { usePoke } from './hooks/usePoke';
 import type { ProfileData } from '@/hooks/useProfileData';
 
@@ -56,8 +60,11 @@ export function ProfileMoreMenu({
   const theme = useTheme();
   const { t } = useTranslation();
   const { oxyServices, canUsePrivateApi, user } = useAuth();
+  const router = useRouter();
+  const own = viewerOwnsProfile(profileData, user?.id, !!profileData?.isFederated);
 
   const canPoke =
+    !own &&
     canUsePrivateApi &&
     !viewerOperatesAccount &&
     !profileData?.isFederated &&
@@ -178,58 +185,71 @@ export function ProfileMoreMenu({
         {children}
       </DropdownMenuTrigger>
       <DropdownMenuContent label={label}>
-        {canPoke && (
+        {own ? (
           <DropdownMenuItem
-            leading={<RiHand width={22} height={22} fill={theme.colors.text} />}
-            disabled={pokeLoading}
-            onPress={togglePoke}
+            leading={<RiArchiveLine width={22} height={22} fill={theme.colors.text} />}
+            onPress={() => {
+              if (currentAccountId() === profileData.id) router.push('/stories/archive');
+            }}
           >
-            {poked ? t('poke.undoAction') : t('poke.action')}
+            {t('profile.actions.storyArchive')}
           </DropdownMenuItem>
-        )}
-        <DropdownMenuItem
-          leading={<OxyListUnordered width={22} height={22} fill={theme.colors.text} />}
-          onPress={handleAddToList}
-        >
-          {t('lists.addTo.menuItem', { defaultValue: 'Add/remove from lists' })}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          leading={<RiRocket2Line width={22} height={22} fill={theme.colors.text} />}
-          onPress={handleAddToStarterPack}
-        >
-          {t('starterPacks.addTo.menuItem', {
-            defaultValue: 'Add/remove from starter packs',
-          })}
-        </DropdownMenuItem>
-        {viewerOperatesAccount ? null : (
+        ) : (
           <>
+            {canPoke && (
+              <DropdownMenuItem
+                leading={<RiHand width={22} height={22} fill={theme.colors.text} />}
+                disabled={pokeLoading}
+                onPress={togglePoke}
+              >
+                {poked ? t('poke.undoAction') : t('poke.action')}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
-              leading={<RiMicOffLine width={22} height={22} fill={theme.colors.text} />}
-              onPress={handleMute}
+              leading={<OxyListUnordered width={22} height={22} fill={theme.colors.text} />}
+              onPress={handleAddToList}
             >
-              {t('profile.muteUser', {
-                username: displayUsername,
-                defaultValue: 'Mute @{{username}}',
+              {t('lists.addTo.menuItem', { defaultValue: 'Add/remove from lists' })}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              leading={<RiRocket2Line width={22} height={22} fill={theme.colors.text} />}
+              onPress={handleAddToStarterPack}
+            >
+              {t('starterPacks.addTo.menuItem', {
+                defaultValue: 'Add/remove from starter packs',
               })}
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              leading={<OxyForbid width={22} height={22} fill={theme.colors.error} />}
-              onPress={handleBlock}
-            >
-              {t('profile.blockUser', {
-                username: displayUsername,
-                defaultValue: 'Block @{{username}}',
-              })}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              leading={<RiSpamLine width={22} height={22} fill={theme.colors.error} />}
-              onPress={handleReport}
-            >
-              {t('profile.reportUser', { defaultValue: 'Report' })}
-            </DropdownMenuItem>
+            {viewerOperatesAccount ? null : (
+              <>
+                <DropdownMenuItem
+                  leading={<RiMicOffLine width={22} height={22} fill={theme.colors.text} />}
+                  onPress={handleMute}
+                >
+                  {t('profile.muteUser', {
+                    username: displayUsername,
+                    defaultValue: 'Mute @{{username}}',
+                  })}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  leading={<OxyForbid width={22} height={22} fill={theme.colors.error} />}
+                  onPress={handleBlock}
+                >
+                  {t('profile.blockUser', {
+                    username: displayUsername,
+                    defaultValue: 'Block @{{username}}',
+                  })}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="destructive"
+                  leading={<RiSpamLine width={22} height={22} fill={theme.colors.error} />}
+                  onPress={handleReport}
+                >
+                  {t('profile.reportUser', { defaultValue: 'Report' })}
+                </DropdownMenuItem>
+              </>
+            )}
           </>
         )}
       </DropdownMenuContent>

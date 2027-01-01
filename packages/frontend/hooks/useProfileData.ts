@@ -63,6 +63,8 @@ export interface ProfileData {
   postsCount?: number;
   /** The public Ethos total from the profile design response. */
   ethosTotal?: number;
+  highlightsCount?: number;
+  hasStories?: boolean;
   boostsCount?: number;
   repliesCount?: number;
   followsYou?: boolean;
@@ -196,7 +198,7 @@ export function useProfileData(username?: string): {
   /** Refetches every remote payload that contributes to the profile chrome. */
   refresh: () => Promise<void>;
 } {
-  const { oxyServices, user } = useAuth();
+  const { oxyServices, user, canUsePrivateApi } = useAuth();
   const viewerId = user?.id ?? '';
   const supervision = useSupervisionState();
   const allowUnrated = supervision.ready && !supervision.supervised;
@@ -357,7 +359,8 @@ export function useProfileData(username?: string): {
   const loadForUser = useAppearanceStore((state) => state.loadForUser);
   const appearanceQuery = useQuery<UserAppearance | null>({
     queryKey: viewerQueryKeys.appearanceForUser(viewerId, userId),
-    queryFn: () => loadForUser(userId),
+    queryFn: () =>
+      canUsePrivateApi && viewerId === userId ? loadForUser(userId, true) : loadForUser(userId),
     enabled: readUnrated && userId.length > 0,
     staleTime: PROFILE_STALE_TIME,
     gcTime: PROFILE_GC_TIME,
@@ -461,6 +464,8 @@ export function useProfileData(username?: string): {
       boostsCount: appearance?.boostsCount,
       repliesCount: appearance?.repliesCount,
       ethosTotal: appearance?.ethosTotal,
+      highlightsCount: appearance?.highlightsCount,
+      hasStories: appearance?.hasStories,
       trustScore: isFederatedProfile ? undefined : trustScoreOf(profile),
       // "Follows you" now rides the Oxy profile fetch: `relationship` is populated
       // on authenticated single-profile fetches (absent for anon/self/bulk), so

@@ -17,6 +17,7 @@ import { StoryMedia } from '../StoryMedia';
 
 const mockUpload = jest.fn();
 const mockInvalidate = jest.fn();
+const mockSetQueryData = jest.fn();
 let mockEpoch = 1;
 let mockSignedIn = true;
 jest.mock('@oxy.so/services/ui/client', () => ({
@@ -28,7 +29,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
+  useQueryClient: () => ({ invalidateQueries: mockInvalidate, setQueryData: mockSetQueryData }),
 }));
 jest.mock('@oxy.so/bloom/hooks', () => ({ useAppForeground: () => true }));
 jest.mock('@oxy.so/bloom/theme', () => ({
@@ -150,6 +151,12 @@ it('previews words, locks both audiences on the first tap and invalidates just t
     queryKey: viewerQueryKeys.storyTray('me'),
     exact: true,
   });
+  expect(mockSetQueryData).toHaveBeenCalledTimes(1);
+  const [key, markAuthor] = mockSetQueryData.mock.calls[0];
+  expect(key).toEqual(viewerQueryKeys.appearanceForUser('me', 'me'));
+  expect(markAuthor({ highlightsCount: 0 })).toEqual({ highlightsCount: 0, hasStories: true });
+  expect(markAuthor(undefined)).toBeUndefined();
+  expect(markAuthor(null)).toBeUndefined();
   expect(close).toHaveBeenCalledTimes(1);
   expect(button('story-share').disabled).toBe(true);
 });
@@ -246,6 +253,7 @@ it.each(['switch', 're-auth', 'cancel'])(
     await press('story-share');
     expect(request).not.toHaveBeenCalled();
     expect(mockInvalidate).not.toHaveBeenCalled();
+    expect(mockSetQueryData).not.toHaveBeenCalled();
     expect(toast).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
   },

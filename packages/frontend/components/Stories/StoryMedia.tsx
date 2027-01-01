@@ -1,5 +1,6 @@
 import { type ComponentRef, useEffect, useId, useRef, useState } from 'react';
-import { StyleSheet, View, Text } from 'react-native';
+import { Pressable, StyleSheet, View, Text } from 'react-native';
+import type { StoryLayer } from '@mention/shared-types/story';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEventListener } from 'expo';
@@ -11,8 +12,10 @@ import { PlaybackVideoView } from '@/components/common/PlaybackVideoView';
 import { needsJsHlsDecoder } from '@/lib/hlsPlayback';
 import { videoSourceFor } from '@/utils/videoSource';
 import { storyContent, type StoryFrame } from './tray';
+import { storyLink, type StoryLink } from './storyLink';
 
 interface MediaProps {
+  separateLayers?: boolean;
   item: StoryFrame;
   paused: boolean;
   muted: boolean;
@@ -133,34 +136,7 @@ export function StoryMedia(props: MediaProps) {
       ) : (
         <StoryMovie key={content.url} {...props} url={content.url} poster={content.poster} />
       )}
-      {item.overlays.map((layer) => (
-        <View
-          key={layer.id}
-          style={[
-            styles.layer,
-            {
-              left: `${layer.x * 100}%`,
-              top: `${layer.y * 100}%`,
-              transform: [
-                { translateX: '-50%' },
-                { translateY: '-50%' },
-                { rotate: `${layer.rotation}deg` },
-                { scale: layer.scale ?? 1 },
-              ],
-            },
-          ]}
-        >
-          {layer.image && (
-            <Image
-              source={{ uri: layer.image }}
-              contentFit="contain"
-              style={styles.sticker}
-              cachePolicy="memory"
-            />
-          )}
-          {layer.text && <Text style={styles.caption}>{layer.text}</Text>}
-        </View>
-      ))}
+      {!props.separateLayers && <StoryLayers layers={item.overlays} />}
       {content.kind !== 'text' && caption && (
         <View style={styles.footer}>
           <Text numberOfLines={4} style={styles.caption}>
@@ -169,6 +145,68 @@ export function StoryMedia(props: MediaProps) {
         </View>
       )}
     </LinearGradient>
+  );
+}
+
+/** Bloom puts tap-to-advance zones above the media. Place actionable layers
+ * over those zones, leaving the rest of the frame transparent to presses. */
+export function StoryLayers({
+  layers,
+  open,
+}: {
+  layers: StoryLayer[];
+  open?: (target: StoryLink) => void;
+}) {
+  return (
+    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      {layers.map((layer) => {
+        const target = open && storyLink(layer);
+        const content = (
+          <>
+            {layer.image && (
+              <Image
+                source={{ uri: layer.image }}
+                contentFit="contain"
+                style={styles.sticker}
+                cachePolicy="memory"
+              />
+            )}
+            {layer.text && <Text style={styles.caption}>{layer.text}</Text>}
+          </>
+        );
+        return (
+          <View
+            key={layer.id}
+            pointerEvents={target ? 'box-none' : 'none'}
+            style={[
+              styles.layer,
+              {
+                left: `${layer.x * 100}%`,
+                top: `${layer.y * 100}%`,
+                transform: [
+                  { translateX: '-50%' },
+                  { translateY: '-50%' },
+                  { rotate: `${layer.rotation}deg` },
+                  { scale: layer.scale ?? 1 },
+                ],
+              },
+            ]}
+          >
+            {open && target ? (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={layer.text || layer.url}
+                onPress={() => open(target)}
+              >
+                {content}
+              </Pressable>
+            ) : (
+              content
+            )}
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
