@@ -1741,6 +1741,7 @@
       "removeTitle": "Rimuovere questa storia dalla raccolta?",
       "saveFailed": "Impossibile salvare la storia in evidenza. Riprova.",
       "selected": "{{count}} selezionate",
+      "selected_one": "{{count}} selezionata",
       "titleLabel": "Titolo",
       "addTitle": "Aggiungi in evidenza",
       "added": "Aggiunta a {{title}}",

@@ -1741,6 +1741,7 @@
       "removeTitle": "Vols treure aquesta història de la destacada?",
       "saveFailed": "No s'ha pogut desar la destacada. Torna-ho a provar.",
       "selected": "{{count}} seleccionades",
+      "selected_one": "{{count}} seleccionada",
       "titleLabel": "Títol",
       "addTitle": "Afegeix a destacades",
       "added": "Afegida a {{title}}",

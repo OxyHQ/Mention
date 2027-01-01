@@ -1741,6 +1741,7 @@
       "removeTitle": "Retirer cette story de la sélection ?",
       "saveFailed": "Impossible d'enregistrer la sélection. Réessayez.",
       "selected": "{{count}} sélectionnées",
+      "selected_one": "{{count}} sélectionnée",
       "titleLabel": "Titre",
       "addTitle": "Ajouter à la une",
       "added": "Ajoutée à {{title}}",

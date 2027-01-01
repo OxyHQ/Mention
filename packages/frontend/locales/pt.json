@@ -1741,6 +1741,7 @@
       "removeTitle": "Remover este story do destaque?",
       "saveFailed": "Não foi possível salvar o destaque. Tente novamente.",
       "selected": "{{count}} selecionados",
+      "selected_one": "{{count}} selecionado",
       "titleLabel": "Título",
       "addTitle": "Adicionar a um destaque",
       "added": "Adicionado a {{title}}",
