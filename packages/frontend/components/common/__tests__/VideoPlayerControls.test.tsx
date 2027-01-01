@@ -12,10 +12,11 @@ type Listener = (
     | { isPlaying: boolean }
     | { duration: number }
     | { status: string }
-    | { currentTime: number },
+    | { currentTime: number; bufferedPosition?: number },
 ) => void;
 const mockListeners = new Map<string, Set<Listener>>();
 const mockPlaybackReads = jest.fn();
+const mockReadBuffer = jest.fn(() => 99);
 const mockToggleMuted = jest.fn();
 const mockRelease = jest.fn();
 const mockClaim = jest.fn((_owner: object, _pause: () => void) => mockRelease);
@@ -31,6 +32,9 @@ const mockPlayer = {
   currentTime: 0,
   playbackRate: 1,
   maxResolution: null as null | { width: number; height: number },
+  get bufferedPosition() {
+    return mockReadBuffer();
+  },
   get availableVideoTracks() {
     return mockReadVariants();
   },
@@ -118,6 +122,12 @@ jest.mock('../PlaybackVideoView', () => ({ PlaybackVideoView: () => null }));
 jest.mock('@/lib/hlsPlayback', () => ({ needsJsHlsDecoder: () => false }));
 
 const SOURCE = 'https://media.example.test/video.mp4';
+const tick = (currentTime: number, bufferedPosition?: number) =>
+  act(() => {
+    for (const listener of mockListeners.get('timeUpdate') ?? []) {
+      listener({ currentTime, bufferedPosition });
+    }
+  });
 const emitPlaying = (isPlaying: boolean) => {
   mockPlayer.playing = isPlaying;
   act(() => {
@@ -135,6 +145,7 @@ beforeEach(() => {
   mockPlayer.loop = false;
   mockPlayer.volume = 1;
   mockReadVariants.mockClear();
+  mockReadBuffer.mockClear();
   mockClaim.mockClear();
   mockRelease.mockClear();
   mockPlayer.play.mockClear();
@@ -161,6 +172,8 @@ it.each(['preview', 'gif'] as const)(
       const baselineTimers = jest.getTimerCount();
       emitPlaying(true);
       const rendersAfterPlaying = mockPlaybackReads.mock.calls.length;
+      tick(1, 8);
+      tick(1, 10);
       expect(jest.getTimerCount()).toBe(baselineTimers);
       act(() => jest.advanceTimersByTime(3000));
       expect(mockPlaybackReads).toHaveBeenCalledTimes(rendersAfterPlaying);
@@ -353,13 +366,11 @@ it('updates the clock without re-reading native track arrays or rebuilding menu 
       { id: '1', label: '720p' },
       { id: '0', label: '360p' },
     ]);
-    for (let tick = 1; tick <= 40; tick++) {
-      act(() => {
-        for (const listener of mockListeners.get('timeUpdate') ?? [])
-          listener({ currentTime: tick / 4 });
-      });
-    }
+    expect(mockListeners.get('timeUpdate')?.size).toBe(1);
+    for (let n = 1; n <= 40; n++) tick(n / 4, 15 + n / 4);
+    expect(mockReadBuffer).not.toHaveBeenCalled();
     expect(controls().currentTime).toBe(10);
+    expect(controls().buffered).toBe(25);
     expect(mockReadVariants).toHaveBeenCalledTimes(reads);
     expect(controls().quality).toBe(previous.quality);
     expect(controls().onPlaybackRateChange).toBe(previous.onPlaybackRateChange);
@@ -377,6 +388,73 @@ it('updates the clock without re-reading native track arrays or rebuilding menu 
         listener({ duration: 120 });
     });
     expect(mockReadVariants).toHaveBeenCalledTimes(reads + 1);
+  } finally {
+    act(() => renderer.unmount());
+  }
+});
+
+it('keeps Watch buffering in sync with the stream and protects an optimistic seek', () => {
+  const stream = { source: 'https://media.example.test/stream.m3u8', fallbackSource: SOURCE };
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(<WatchPlaybackVideo video={stream} />);
+  });
+  const controls = () => renderer.root.findByType(VideoControls).props;
+  try {
+    expect(controls().buffered).toBeUndefined();
+    tick(8, 24);
+    expect(controls().buffered).toBe(24);
+    tick(8, 32);
+    act(() => renderer.update(<WatchPlaybackVideo video={{ ...stream }} />));
+    expect(controls().buffered).toBe(32);
+    act(() => {
+      for (const listener of mockListeners.get('sourceLoad') ?? []) listener({ duration: 120 });
+    });
+    act(() => controls().onSeek(15));
+    tick(8, 25);
+    expect(controls().currentTime).toBe(15);
+    expect(controls().buffered).toBe(32);
+    act(() => controls().onSeek(60));
+    tick(16, 40);
+    expect(controls().currentTime).toBe(60);
+    expect(controls().buffered).toBeUndefined();
+    act(() => jest.advanceTimersByTime(300));
+    tick(61, 74);
+    expect(controls().currentTime).toBe(61);
+    expect(controls().buffered).toBe(74);
+    tick(NaN, 0);
+    expect(controls().buffered).toBe(74);
+    act(() => {
+      for (const listener of mockListeners.get('statusChange') ?? []) listener({ status: 'error' });
+    });
+    expect(controls().buffered).toBeUndefined();
+    tick(61, 70);
+    expect(controls().buffered).toBe(70);
+    act(() => renderer.update(<WatchPlaybackVideo video={{ source: 'next.mp4' }} />));
+    expect(controls().currentTime).toBe(0);
+    expect(controls().buffered).toBeUndefined();
+    expect(mockReadBuffer).not.toHaveBeenCalled();
+  } finally {
+    act(() => renderer.unmount());
+  }
+});
+
+it('reports an empty buffer or no estimate without synchronous reads for missing stream data', () => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(<WatchPlaybackVideo video={{ source: SOURCE }} />);
+  });
+  const controls = () => renderer.root.findByType(VideoControls).props;
+  try {
+    tick(10, 0);
+    expect(controls().buffered).toBe(0);
+    for (const missing of [undefined, NaN, Infinity, -1]) {
+      tick(11, 45);
+      tick(12, missing);
+      expect(controls().buffered).toBeUndefined();
+      expect(controls().currentTime).toBe(12);
+    }
+    expect(mockReadBuffer).not.toHaveBeenCalled();
   } finally {
     act(() => renderer.unmount());
   }
@@ -464,10 +542,6 @@ function mountTimeline() {
 
 it('seeks by the released web click or native touch and ignores stale time updates during settling', () => {
   const timeline = mountTimeline();
-  const tick = (currentTime: number) =>
-    act(() => {
-      for (const listener of mockListeners.get('timeUpdate') ?? []) listener({ currentTime });
-    });
   try {
     timeline.load(120);
     timeline.press({ clientX: 160 }, { left: 60, width: 400 });

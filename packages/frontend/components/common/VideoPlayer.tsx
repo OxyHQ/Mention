@@ -37,6 +37,7 @@ export interface PlaybackControls {
   playing: boolean;
   muted: boolean;
   currentTime: number;
+  buffered?: number;
   duration: number;
   failed: boolean;
   onPlayingChange: (playing: boolean) => void;
@@ -158,6 +159,7 @@ function resolveDomElement(ref: ViewInstance | null): Element | null {
 
 const CONTROLS_HIDE_DELAY = 3000;
 const TIME_UPDATE_INTERVAL = 0.25;
+const START_POSITION: Pick<PlaybackControls, 'currentTime' | 'buffered'> = { currentTime: 0 };
 
 // RN sends a local touch coordinate. RN Web can send a mouse click instead,
 // with only viewport coordinates. Read both the event and its target now,
@@ -272,7 +274,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const mayPlay = shouldPlay && !concealed;
 
   const [showControls, setShowControls] = useState(true);
-  const [currentTime, setCurrentTime] = useState(0);
+  const [{ currentTime, buffered }, setPosition] = useState(START_POSITION);
   const [duration, setDuration] = useState(0);
   const [isSeeking, setIsSeeking] = useState(false);
   // First-frame latch: once the video has rendered a frame we drop the poster
@@ -303,7 +305,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setPosterFailed(false);
     setReportedRatio(null);
     setDuration(0);
-    setCurrentTime(0);
+    setPosition(START_POSITION);
   }
 
   const handlePosterError = useCallback(() => setPosterFailed(true), []);
@@ -398,19 +400,33 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   });
 
-  useEventListener(player, 'timeUpdate', ({ currentTime: time }) => {
-    if (tracksTime && !isSeeking && Number.isFinite(time)) {
-      setCurrentTime(Math.max(0, time));
-    }
+  // Expo supplies both values in the same sample. Reading the buffer from the
+  // player during render would synchronously wait for Android's main thread.
+  useEventListener(player, 'timeUpdate', ({ currentTime: time, bufferedPosition }) => {
+    if (!tracksTime || isSeeking || !Number.isFinite(time)) return;
+    const next = Math.max(0, time);
+    const end =
+      watch && Number.isFinite(bufferedPosition) && bufferedPosition >= 0
+        ? bufferedPosition
+        : undefined;
+    setPosition((previous) =>
+      previous.currentTime === next && previous.buffered === end
+        ? previous
+        : { currentTime: next, buffered: end },
+    );
   });
 
   const handleSourceError = useCallback(() => {
+    if (watch)
+      setPosition((previous) =>
+        previous.buffered === undefined ? previous : { currentTime: previous.currentTime },
+      );
     if (fallbackSrc && !usedFallback) setSrcState({ src, fallbackFor: src });
     else
       setSrcState((previous) =>
         previous.failedFor === src ? previous : { ...previous, failedFor: src },
       );
-  }, [fallbackSrc, usedFallback, src]);
+  }, [fallbackSrc, usedFallback, src, watch]);
 
   useEventListener(player, 'statusChange', ({ status }) => {
     if (status === 'error') {
@@ -424,7 +440,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       if (startAt && Number.isFinite(startAt) && startAt > 0 && srcState.startedAt !== startAt) {
         const target = Math.min(startAt, Math.max(0, length - 1));
         configurePlayer(player, { currentTime: target });
-        setCurrentTime(target);
+        setPosition({ currentTime: target });
         setSrcState((previous) => ({ ...previous, startedAt: startAt }));
       }
     }
@@ -535,7 +551,13 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       if (duration <= 0 || !Number.isFinite(time) || !Number.isFinite(seekTime)) return;
       configurePlayer(player, { currentTime: seekTime });
       setIsSeeking(true);
-      setCurrentTime(seekTime);
+      setPosition((previous) => ({
+        currentTime: seekTime,
+        buffered:
+          previous.buffered !== undefined && seekTime <= previous.buffered
+            ? previous.buffered
+            : undefined,
+      }));
 
       // Ignore the old stream position while the seek settles.
       if (seekSettleTimer.current) clearTimeout(seekSettleTimer.current);
@@ -556,7 +578,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     if (!Number.isFinite(duration) || duration <= 0 || !Number.isFinite(position + seconds)) return;
     const next = Math.max(0, Math.min(duration, position + seconds));
     configurePlayer(player, { currentTime: next });
-    setCurrentTime(next);
+    setPosition({ currentTime: next });
     scheduleHideControls();
   };
 
@@ -669,6 +691,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         playing: isPlaying,
         muted: isMuted,
         currentTime,
+        buffered,
         duration,
         failed: hasError,
         onPlayingChange: requestPlayback,

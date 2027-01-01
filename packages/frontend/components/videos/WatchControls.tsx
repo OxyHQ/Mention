@@ -162,7 +162,7 @@ export function WatchControls({
       muted={muted}
       currentTime={currentTime}
       duration={duration}
-      buffered={player.bufferedPosition}
+      buffered={state.buffered}
       waiting={waiting}
       ended={ended}
       failed={failed}
