@@ -45,16 +45,16 @@ const logger = createLogger('VideosScreen');
 // of the single-tap pause toggle.
 const DOUBLE_TAP_WINDOW_MS = 280;
 
-/** Scrubber cadence: smooth enough for a 2px bar, cheap enough to leave on. */
+/** Scrubber cadence for the surface being watched. */
 export const REEL_TIME_UPDATE_INTERVAL_S = 0.25;
 
 /**
- * Raises a player's `timeUpdate` cadence to the reel's. A function rather than
+ * Sets the player's `timeUpdate` cadence. A function rather than
  * an assignment in the hook: the player IS a mutable native object, and the
  * React Compiler treats a hook argument as immutable.
  */
-function ensureReelTimeUpdates(target: VideoPlayer): void {
-  Object.assign(target, { timeUpdateEventInterval: REEL_TIME_UPDATE_INTERVAL_S });
+function setReelTimeUpdates(target: VideoPlayer, watched: boolean): void {
+  Object.assign(target, { timeUpdateEventInterval: watched ? REEL_TIME_UPDATE_INTERVAL_S : 0 });
 }
 
 // Namespace for this screen's playback ids in the app-wide video authority. A
@@ -232,7 +232,7 @@ export function useReelChrome({
   // tap — always in Low Power Mode, and for any video with sound — and leaves
   // the element paused on its first frame. Without this the surface showed that
   // frame with nothing to say a tap would start it.
-  const [playing, setPlaying] = useState(player.playing);
+  const [playing, setPlaying] = useState(() => player.playing);
   const [prevPlayer, setPrevPlayer] = useState(player);
   if (prevPlayer !== player) {
     setPrevPlayer(player);
@@ -281,9 +281,8 @@ export function useReelChrome({
   useEventListener(player, 'statusChange', ({ status: next }) => {
     if (next === 'readyToPlay') {
       setIsBuffering(false);
-      if (player.duration > 0) {
-        setDuration(player.duration);
-      }
+      const total = player.duration;
+      if (total > 0 && Number.isFinite(total)) setDuration(total);
     } else if (next === 'loading') {
       // Only a re-buffer (small spinner) once the first frame has
       // rendered; the initial load is covered by the poster instead.
@@ -292,33 +291,6 @@ export function useReelChrome({
       handleSourceError();
     }
   });
-
-  // Track the playhead for the scrubber. Skipped while the viewer is dragging so
-  // the thumb follows the gesture, not the (lagging) player position.
-  useEventListener(player, 'timeUpdate', ({ currentTime: nextTime }) => {
-    const total = duration > 0 ? duration : player.duration;
-    if (!isScrubbing) {
-      progress.set(total > 0 ? Math.min(1, Math.max(0, nextTime / total)) : 0);
-    }
-    if (duration <= 0 && player.duration > 0) {
-      setDuration(player.duration);
-    }
-    // Reported from here rather than from a timer of its own: this already
-    // fires every `timeUpdateEventInterval`, and the number it carries is
-    // the playhead the buffer has to be measured against.
-    if (isActive && onBufferAhead) {
-      const ahead = player.bufferedPosition - nextTime;
-      if (Number.isFinite(ahead)) onBufferAhead(ahead);
-    }
-  });
-
-  // The scrubber and the buffer-ahead report both ride `timeUpdate`, so the
-  // player has to emit it. A slide's own player is built with this cadence; an
-  // ADOPTED one was configured by the feed row that built it, which leaves the
-  // event off (no feed row draws a progress bar).
-  useEffect(() => {
-    ensureReelTimeUpdates(player);
-  }, [player]);
 
   // Single place that syncs the live player's mute with the store.
   useEffect(() => {
@@ -369,6 +341,33 @@ export function useReelChrome({
   // second after it opened). The pager is not an authority on what the OS is
   // showing while the OS is the one showing it.
   const isWatched = ownsSession || (!sessionActive && isActive && screenFocused);
+
+  // Expo supplies both positions in one sample. Reading the native player here
+  // would block JS on Android and could pair the playhead with a later buffer.
+  useEventListener(player, 'timeUpdate', ({ currentTime: nextTime, bufferedPosition }) => {
+    if (!isWatched || !Number.isFinite(nextTime) || nextTime < 0) return;
+    const total = duration > 0 ? duration : player.duration;
+    if (!isScrubbing) {
+      progress.set(total > 0 ? Math.min(1, nextTime / total) : 0);
+    }
+    if (duration <= 0 && total > 0 && Number.isFinite(total)) setDuration(total);
+    // A PiP session can advance independently of the pager. Its buffer says
+    // nothing about the slide whose neighbours the pager would preload.
+    if (
+      !ownsSession &&
+      onBufferAhead &&
+      Number.isFinite(bufferedPosition) &&
+      bufferedPosition >= 0
+    ) {
+      onBufferAhead(Math.max(0, bufferedPosition - nextTime));
+    }
+  });
+
+  // Android keeps sending ticks even when paused. Stop only the clock of a
+  // slide's own idle player, leaving its buffer and any shared feed player alone.
+  useEffect(() => {
+    if (isWatched || restartOnActivate) setReelTimeUpdates(player, isWatched);
+  }, [player, isWatched, restartOnActivate]);
 
   // Android delivers `onPictureInPictureModeChanged` to the ACTIVITY, so
   // expo-video forwards `onPictureInPictureStart` to EVERY mounted `VideoView` —
@@ -544,8 +543,10 @@ export function useReelChrome({
     if (wasWatchedRef.current) {
       wasWatchedRef.current = false;
       player.currentTime = 0;
+      // With the clock stopped there is no tick to clear the old playhead.
+      progress.set(0);
     }
-  }, [player, restartOnActivate, isWatched]);
+  }, [player, progress, restartOnActivate, isWatched]);
 
   // ── Double-tap-to-like ──────────────────────────────────────────
   // A single tap toggles pause but is DEFERRED by DOUBLE_TAP_WINDOW_MS; a second

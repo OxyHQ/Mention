@@ -10,6 +10,8 @@ import TestRenderer, { act } from 'react-test-renderer';
 
 type Listener = (payload: Record<string, unknown>) => void;
 const mockListeners = new Map<string, Listener>();
+const mockRender = jest.fn();
+const mockWrite = jest.fn();
 
 jest.mock('react-native-reanimated', () => ({
   // One object per mount, like the real hook — a new one per render would
@@ -21,6 +23,7 @@ jest.mock('react-native-reanimated', () => ({
         value,
         get: () => created.value,
         set: (next: unknown) => {
+          mockWrite(next);
           created.value = next;
         },
       };
@@ -68,8 +71,13 @@ function fakePlayer(duration: number) {
     playing: false,
     status: 'readyToPlay' as const,
     timeUpdateEventInterval: 0,
-    duration,
-    bufferedPosition: 0,
+    get duration() {
+      return duration;
+    },
+    get bufferedPosition() {
+      // A synchronous native read could already describe a later position.
+      return 99;
+    },
     play: jest.fn(),
     pause: jest.fn(),
     seekBy: jest.fn(),
@@ -85,21 +93,32 @@ function Harness({
   player,
   onBufferAhead,
   initialDurationSec,
+  isActive = true,
+  screenFocused = true,
+  ownsSession = false,
+  sessionActive = false,
+  restartOnActivate = true,
 }: {
   player: object;
   onBufferAhead?: (seconds: number) => void;
   initialDurationSec?: number;
+  isActive?: boolean;
+  screenFocused?: boolean;
+  ownsSession?: boolean;
+  sessionActive?: boolean;
+  restartOnActivate?: boolean;
 }) {
+  mockRender();
   latest = useReelChrome({
     player,
-    restartOnActivate: true,
+    restartOnActivate,
     postId: 'post-1',
     videoUrl: 'https://example.test/clip.mp4',
     posterUrl: undefined,
     initialDurationSec,
-    isActive: true,
+    isActive,
     onBufferAhead,
-    screenFocused: true,
+    screenFocused,
     windowHeight: 800,
     muted: true,
     onMutedChange: () => {},
@@ -107,8 +126,8 @@ function Harness({
     t: ((key: string) => key) as never,
     isLiked: false,
     onLikePost: () => {},
-    ownsSession: false,
-    sessionActive: false,
+    ownsSession,
+    sessionActive,
     sessionSource: undefined,
     onSessionStart: () => {},
     onSessionEnd: () => {},
@@ -125,21 +144,23 @@ function mount(props: React.ComponentProps<typeof Harness>) {
   return renderer as unknown as TestRenderer.ReactTestRenderer;
 }
 
-function tick(currentTime: number) {
+function tick(currentTime: number, bufferedPosition?: number) {
   act(() => {
-    mockListeners.get('timeUpdate')?.({ currentTime });
+    mockListeners.get('timeUpdate')?.({ currentTime, bufferedPosition });
   });
 }
 
 beforeEach(() => {
   mockListeners.clear();
+  mockRender.mockClear();
+  mockWrite.mockClear();
   latest = null;
 });
 
 describe('the reel playhead', () => {
   it('raises an adopted player to the reel cadence, so the scrubber has events to follow', () => {
     const player = fakePlayer(20);
-    mount({ player });
+    mount({ player, restartOnActivate: false });
     expect(player.timeUpdateEventInterval).toBe(REEL_TIME_UPDATE_INTERVAL_S);
   });
 
@@ -166,12 +187,86 @@ describe('the reel playhead', () => {
     expect(latest?.progressStyle.width).toBe('0%');
   });
 
-  it('reports how much is buffered ahead of the playhead', () => {
+  it('uses the buffer and playhead of the same tick without native reads or renders', () => {
     const player = fakePlayer(30);
-    player.bufferedPosition = 12;
+    const readBuffer = jest.spyOn(player, 'bufferedPosition', 'get');
+    const readDuration = jest.spyOn(player, 'duration', 'get');
     const onBufferAhead = jest.fn();
-    mount({ player, onBufferAhead });
-    tick(4);
+    mount({ player, initialDurationSec: 30, onBufferAhead });
+    mockRender.mockClear();
+    // Ten seconds at the reel cadence.
+    for (let t = 0; t < 10; t += REEL_TIME_UPDATE_INTERVAL_S) tick(t, t + 8);
+    expect(readBuffer).not.toHaveBeenCalled();
+    expect(readDuration).not.toHaveBeenCalled();
+    expect(mockRender).not.toHaveBeenCalled();
+    expect(onBufferAhead).toHaveBeenCalledTimes(40);
+    expect(onBufferAhead).toHaveBeenLastCalledWith(8);
+  });
+
+  it('ignores unavailable buffer data and advances the playhead independently', () => {
+    const player = fakePlayer(20);
+    const onBufferAhead = jest.fn();
+    mount({ player, initialDurationSec: 20, onBufferAhead });
+    for (const value of [undefined, -1, Infinity, NaN]) tick(5, value);
+    tick(NaN, 15);
+    tick(-1, 15);
+    expect(onBufferAhead).not.toHaveBeenCalled();
+    expect(mockWrite).toHaveBeenLastCalledWith(0.25);
+    tick(6, 0);
+    expect(onBufferAhead).toHaveBeenCalledWith(0);
+  });
+
+  it('stops only the clock under another screen and ignores stale ticks until refocused', () => {
+    const player = fakePlayer(20);
+    const readDuration = jest.spyOn(player, 'duration', 'get');
+    const onBufferAhead = jest.fn();
+    const props = { player, onBufferAhead };
+    const renderer = mount({ ...props, screenFocused: false });
+    mockRender.mockClear();
+    for (let i = 0; i < 40; i++) tick(4, 12);
+    expect(readDuration).not.toHaveBeenCalled();
+    expect(onBufferAhead).not.toHaveBeenCalled();
+    expect(mockWrite).not.toHaveBeenCalled();
+    expect(mockRender).not.toHaveBeenCalled();
+    expect(player.timeUpdateEventInterval).toBe(0);
+    act(() => renderer.update(<Harness {...props} />));
+    expect(player.timeUpdateEventInterval).toBe(REEL_TIME_UPDATE_INTERVAL_S);
+    tick(4, 12);
     expect(onBufferAhead).toHaveBeenCalledWith(8);
+    expect(readDuration).toHaveBeenCalledTimes(1);
+    expect(mockWrite).toHaveBeenLastCalledWith(0.2);
+    act(() => renderer.update(<Harness {...props} isActive={false} />));
+    expect(player.timeUpdateEventInterval).toBe(0);
+    tick(6, 14);
+    expect(mockWrite).toHaveBeenLastCalledWith(0);
+    expect(onBufferAhead).toHaveBeenCalledTimes(1);
+    expect(player.replaceAsync).not.toHaveBeenCalled();
+  });
+
+  it('keeps the PiP owner ticking while the pager selects a neighbour, without arming that row', () => {
+    const player = fakePlayer(20);
+    const onBufferAhead = jest.fn();
+    const props = { player, onBufferAhead, sessionActive: true, initialDurationSec: 20 };
+    const renderer = mount({ ...props, screenFocused: false, isActive: false, ownsSession: true });
+    expect(player.timeUpdateEventInterval).toBe(REEL_TIME_UPDATE_INTERVAL_S);
+    tick(10, 18);
+    expect(mockWrite).toHaveBeenLastCalledWith(0.5);
+    act(() => renderer.update(<Harness {...props} />));
+    expect(player.timeUpdateEventInterval).toBe(0);
+    tick(4, 18);
+    expect(onBufferAhead).not.toHaveBeenCalled();
+  });
+
+  it('leaves the cadence and position of a shared feed player alone while covered', () => {
+    const player = fakePlayer(20);
+    player.currentTime = 6;
+    const props = { player, restartOnActivate: false, onBufferAhead: jest.fn() };
+    const renderer = mount(props);
+    act(() => renderer.update(<Harness {...props} screenFocused={false} />));
+    tick(6, 14);
+    expect(player.timeUpdateEventInterval).toBe(REEL_TIME_UPDATE_INTERVAL_S);
+    expect(player.currentTime).toBe(6);
+    expect(props.onBufferAhead).not.toHaveBeenCalled();
+    expect(mockWrite).not.toHaveBeenCalled();
   });
 });
