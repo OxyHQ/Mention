@@ -324,6 +324,7 @@ export default function AppLayout() {
           {...watchLayout}
           presentation="framed"
           drawer="reveal"
+          drawerPreload
           sidebar={wideWatch ? { ...sidebar, selected: 'watch' } : sidebar}
           corner={
             showDownload

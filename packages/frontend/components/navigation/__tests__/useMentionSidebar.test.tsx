@@ -5,6 +5,7 @@ import { ProfileButton } from '@oxy.so/services/ui/client';
 
 const mockSelectDestination = jest.fn();
 const mockCloseDrawer = jest.fn();
+const mockDrawer = { drawerAvailable: false, drawerOpen: false };
 const mockSignIn = jest.fn(() => Promise.resolve());
 const mockOpenAccountDialog = jest.fn();
 const mockAuth = {
@@ -30,7 +31,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 }));
 jest.mock('@/assets/logo', () => ({ LogoIcon: () => null }));
 jest.mock('@oxy.so/bloom/app-shell', () => ({
-  useAppShell: () => ({ closeDrawer: mockCloseDrawer }),
+  useAppShell: () => ({ closeDrawer: mockCloseDrawer, ...mockDrawer }),
 }));
 
 // The mocks above must be installed first.
@@ -45,6 +46,8 @@ function Probe() {
 beforeEach(() => {
   mockAuth.isAuthenticated = true;
   mockAuth.isAuthResolved = true;
+  mockDrawer.drawerAvailable = false;
+  mockDrawer.drawerOpen = false;
   mockCloseDrawer.mockClear();
   mockSignIn.mockClear();
   mockOpenAccountDialog.mockClear();
@@ -84,6 +87,20 @@ it('closes the drawer before the Oxy shared add-account flow', () => {
   act(() => profile.props.onNavigateProfile());
   expect(mockCloseDrawer).toHaveBeenCalledTimes(2);
   expect(mockSelectDestination).toHaveBeenCalledWith('you');
+});
+
+it('keeps the prepared account visible to the rail without registering a hidden menu', () => {
+  mockDrawer.drawerAvailable = true;
+  const prepared = renderFooter(false).root.findByType(ProfileButton).props;
+  expect(prepared.expanded).toBe(true);
+  expect(prepared.menuItems).toBeUndefined();
+  expect(prepared.onNavigateProfile).toBeUndefined();
+  expect(prepared.onBeforeAddAccount).toBeUndefined();
+  mockDrawer.drawerOpen = true;
+  const open = renderFooter(false).root.findByType(ProfileButton).props;
+  expect(open.menuItems.length).toBeGreaterThan(0);
+  expect(open.onNavigateProfile).toEqual(expect.any(Function));
+  expect(open.onBeforeAddAccount).toBe(mockCloseDrawer);
 });
 
 it('offers create account first and sign in second when signed out', () => {

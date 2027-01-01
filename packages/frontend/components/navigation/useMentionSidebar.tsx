@@ -97,8 +97,15 @@ function MentionSidebarFooter({ collapsed }: { collapsed: boolean }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { selectDestination } = useTabPager();
-  const { closeDrawer } = useAppShell();
+  const { closeDrawer, drawerAvailable, drawerOpen } = useAppShell();
   const { isAuthenticated, isAuthResolved } = useAuth();
+  // ProfileButton registers its menu globally. The rail can be ready to
+  // reveal without owning account actions until it actually has focus.
+  const active = !drawerAvailable || drawerOpen;
+  const onNavigateProfile = useCallback(() => {
+    closeDrawer();
+    selectDestination('you');
+  }, [closeDrawer, selectDestination]);
   const menuItems = useMemo<AccountDialogMenuItem[]>(
     () => [
       {
@@ -137,12 +144,9 @@ function MentionSidebarFooter({ collapsed }: { collapsed: boolean }) {
   return (
     <ProfileButton
       expanded={!collapsed}
-      menuItems={menuItems}
-      onNavigateProfile={() => {
-        closeDrawer();
-        selectDestination('you');
-      }}
-      onBeforeAddAccount={closeDrawer}
+      menuItems={active ? menuItems : undefined}
+      onNavigateProfile={active ? onNavigateProfile : undefined}
+      onBeforeAddAccount={active ? closeDrawer : undefined}
     />
   );
 }
