@@ -45,6 +45,7 @@ afterEach(async () => {
 async function mount(loading: boolean, fallback?: string, paused = true) {
   const element = document.createElement('video');
   element.play = jest.fn(() => Promise.resolve());
+  element.onerror = jest.fn();
   Object.defineProperty(element, 'paused', { value: paused });
   const player = {
     play: jest.fn(),
@@ -93,6 +94,7 @@ it.each([
     expect(mockWarn).toHaveBeenCalledWith('Failed to load the HLS decoder', { reason: message });
     expect(hlsForVideo(element)).toBeUndefined();
     expect(element.src).toBe(original);
+    expect(element.onerror).not.toHaveBeenCalled();
     expect(element.play).toHaveBeenCalledTimes(1);
   },
 );
@@ -123,6 +125,7 @@ it('shares an in-flight download but permits the next player to retry after reje
   await stale.unmount();
   await act(async () => reject(new Error('download interrupted')));
   expect(stale.element.getAttribute('src')).toBeNull();
+  expect(stale.element.onerror).not.toHaveBeenCalled();
   expect(active.element.src).toBe(original);
   expect(mockWarn).toHaveBeenCalledTimes(1);
   mockDecoderImport.mockRejectedValueOnce('still offline');
@@ -130,4 +133,17 @@ it('shares an in-flight download but permits the next player to retry after reje
   expect(mockDecoderImport).toHaveBeenCalledTimes(2);
   expect(missing.element.getAttribute('src')).toBeNull();
   expect(missing.element.play).not.toHaveBeenCalled();
+  expect(missing.element.onerror).toHaveBeenCalledTimes(1);
+});
+
+it('reports a missing HLS-only decoder once, when the viewer first requests playback', async () => {
+  mockDecoderImport.mockRejectedValueOnce('offline');
+  const probe = await mount(false);
+  expect(probe.element.onerror).not.toHaveBeenCalled();
+  await probe.update(true);
+  expect(probe.element.onerror).toHaveBeenCalledTimes(1);
+  await probe.update(false);
+  await probe.update(true);
+  expect(probe.element.onerror).toHaveBeenCalledTimes(1);
+  expect(probe.element.play).not.toHaveBeenCalled();
 });
