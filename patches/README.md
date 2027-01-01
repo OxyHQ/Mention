@@ -25,6 +25,13 @@ The leaf still receives every path parameter. Remove this hunk when
 `packages/frontend/lib/navigation/__tests__/routeParamScope.test.tsx` passes
 against upstream Expo Router on Android and web.
 
+Mount the Back subscription inside `InitialStateNavigationContainer` after
+Expo resolves its initial state. On a cold Android launch the outer Suspense
+fallback can commit while the container ref is still null. The previous effect
+kept a permanent JavaScript listener with no ownership or state subscription,
+so a swipe could only pop on release. Remove this hunk when Expo delays
+registration until the ref exists and tracks subsequent ownership changes.
+
 The same patch carries the predictive Back ownership backport, the seeded-params
 forwarding and navigator-state retention (`docs/audits/2026-10-31-predictive-back`).
 Forwarded from 58.0.24 to 58.0.30 unchanged except one merge: 58.0.30 wraps the

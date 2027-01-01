@@ -32,6 +32,28 @@ index 3bace45..98f8dbd 100644
      (0, _react().useEffect)(()=>{
          (0, _splash.maybeHideSplashScreen)();
      }, []);
+diff --git a/build/fork/NavigationContainer.js b/build/fork/NavigationContainer.js
+index ea81fb6..c6af977 100644
+--- a/build/fork/NavigationContainer.js
++++ b/build/fork/NavigationContainer.js
+@@ -59,7 +59,7 @@
+         (0, _validatePathConfig.validatePathConfig)(linking.config);
+     }
+     const refContainer = _react().default.useRef(null);
+-    (0, _useBackButton.useBackButton)(refContainer);
++    // The back subscription belongs to the mounted container, after the initial state resolves.
+     const { getInitialState } = (0, _useLinking.useLinking)(refContainer, {
+         prefixes: [],
+         ...linking
+@@ -104,7 +104,7 @@
+     }, [
+         openInitialExternalRedirect
+     ]);
+-    // Set here, not in the parent, so the ref is set once the container mounts after waiting.
++    (0, _useBackButton.useBackButton)(containerRef);
+     _react().default.useImperativeHandle(ref, ()=>containerRef.current);
+     // Add additional linking related info to the ref
+     // This will be used by the devtools
 diff --git a/build/fork/getStateFromPath-forks.js b/build/fork/getStateFromPath-forks.js
 index 241bf63..4b75f23 100644
 --- a/build/fork/getStateFromPath-forks.js
