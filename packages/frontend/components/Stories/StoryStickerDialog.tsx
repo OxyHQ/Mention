@@ -16,6 +16,7 @@ import {
 } from '@mention/shared-types/story';
 import { StoryThumbnail } from './ArchiveGrid';
 import type { StoryLayerProps, StoryStickerDraft } from './StoryMedia';
+import { storyLinkAction } from './storyAudience';
 import { storyProfile } from './StorySharedCard';
 import { acceptsStoryAnswer, type StickerSession } from './storyStickerService';
 
@@ -99,12 +100,14 @@ function Responses({ layer, mode, session, busy, open, hide, compose }: Props) {
       if (!id || id === '.' || id === '..') return null;
       return (
         <Pressable
-          accessibilityRole="link"
           accessibilityLabel={name}
           testID={`story-chain-${id}`}
-          onPress={() => {
-            if (session.active()) open?.({ href: `/stories/${encodeURIComponent(id)}` });
-          }}
+          {...storyLinkAction(
+            open &&
+              (() => {
+                if (session.active()) open({ href: `/stories/${encodeURIComponent(id)}` });
+              }),
+          )}
           className="flex-row items-center gap-3 py-2"
         >
           <View style={{ width: 42 }}>
@@ -126,12 +129,14 @@ function Responses({ layer, mode, session, busy, open, hide, compose }: Props) {
         <View className="flex-row items-center gap-2">
           <Pressable
             className="min-w-0 flex-1 flex-row items-center gap-2"
-            accessibilityRole={link ? 'link' : 'text'}
             accessibilityLabel={name}
-            disabled={!link || !open}
-            onPress={() => {
-              if (session.active() && link) open?.(link);
-            }}
+            {...storyLinkAction(
+              open && link
+                ? () => {
+                    if (session.active()) open(link);
+                  }
+                : undefined,
+            )}
           >
             <Avatar account={item.user} size="md" />
             <Text numberOfLines={1} variant="body-semibold">

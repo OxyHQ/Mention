@@ -23,6 +23,7 @@ import {
   type StickerSession,
 } from './storyStickerService';
 
+export const STICKER_CARD_WIDTH = 240;
 const StickerDialog = lazy(() => import('./StoryStickerDialog'));
 
 type Panel = { layer: StoryLayer; session: StickerSession; mode: 'answer' | 'responses' | 'chain' };
@@ -321,7 +322,7 @@ export function StorySticker({ layer, controls }: StickerProps) {
   return (
     <Card
       testID={`story-sticker-${layer.id}`}
-      style={{ padding: 12, gap: 8, width: 240, maxWidth: '100%' }}
+      style={{ padding: 12, gap: 8, width: STICKER_CARD_WIDTH, maxWidth: '100%' }}
     >
       {layer.kind === 'poll' && <Poll layer={layer} controls={controls} />}
       {layer.kind === 'slider' && <Slide layer={layer} controls={controls} />}

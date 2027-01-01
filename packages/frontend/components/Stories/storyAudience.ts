@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { type KeyDownEvent, Platform } from 'react-native';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import type { StoryLink } from './storyLink';
@@ -23,5 +24,22 @@ export function useStoryAudience({ viewer, disabled, open }: StoryAudienceProps)
             if (currentAccountId() === reader) open(target);
           }
         : undefined,
+  };
+}
+
+/** RN Web leaves Enter to the browser for a link. These links go through
+ * the current reader's open callback and have no native anchor to activate. */
+export function storyLinkAction(onPress?: () => void) {
+  if (!onPress) return { disabled: true, accessibilityRole: 'text' as const };
+  const action = { accessibilityRole: 'link' as const, onPress };
+  if (Platform.OS !== 'web') return action;
+  return {
+    ...action,
+    onKeyDown(event: KeyDownEvent) {
+      const { key, repeat, isComposing } = event.nativeEvent;
+      if (key !== 'Enter' || repeat || isComposing || event.defaultPrevented) return;
+      event.preventDefault();
+      onPress();
+    },
   };
 }

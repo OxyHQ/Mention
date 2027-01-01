@@ -4,7 +4,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { authenticatedClient } from '@/utils/api';
 import { PostingAccessContext } from '@/hooks/useCanPost';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { Path, G } from 'react-native-svg';
 import { OXY_CLOUD_URL } from '@oxy.so/core';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
@@ -698,4 +698,45 @@ it('keeps an emoji passive when posting is unavailable', () => {
   renderSticker({ ...base, kind: 'emoji', text: '🌻' }, { onReact }, false);
   expect(has('story-react')).toBe(false);
   expect(JSON.stringify(tree.toJSON())).toContain('🌻');
+});
+
+it('activates a guarded link exactly once on Enter and ignores it after switching accounts', () => {
+  const platform = jest.replaceProperty(Platform, 'OS', 'web');
+  try {
+    render(story);
+    const keyDown = byId('story-shared-open').onKeyDown;
+    const preventDefault = jest.fn();
+    for (const nativeEvent of [
+      { key: 'Tab' },
+      { key: 'Enter', repeat: true },
+      { key: 'Enter', isComposing: true },
+      { key: 'Enter' },
+    ]) {
+      keyDown({ nativeEvent, preventDefault });
+    }
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    expect(props.open).toHaveBeenCalledWith({ href: '/p/shared' });
+    act(() => signInAs('other'));
+    keyDown({ nativeEvent: { key: 'Enter' }, preventDefault });
+    expect(props.open).toHaveBeenCalledTimes(1);
+  } finally {
+    platform.restore();
+  }
+});
+
+it('keeps a usable voting target in a short viewport without overriding the authored size', () => {
+  renderSticker(poll);
+  const measuredScale = (width: number) => {
+    act(() => byId('story-layers').onLayout({ nativeEvent: { layout: { width } } }));
+    const position = tree.root
+      .findAllByType(View)
+      .map((node) => StyleSheet.flatten(node.props.style))
+      .find((style) => style?.left === '50%');
+    return position?.transform?.at(-1)?.scale;
+  };
+  expect(measuredScale(211)).toBe(0.75);
+  expect(measuredScale(120)).toBe(0.5);
+  expect(measuredScale(360)).toBe(1);
+  act(() => tree.update(stickerTree({ ...poll, scale: 1.2 })));
+  expect(measuredScale(211)).toBeCloseTo(0.9);
 });

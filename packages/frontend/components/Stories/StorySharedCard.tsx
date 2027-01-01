@@ -15,6 +15,7 @@ import {
 } from '@mention/shared-types/story';
 import { clipAddress } from '@/lib/clipsDestination';
 import { formatDuration } from '@/utils/formatDuration';
+import { storyLinkAction } from './storyAudience';
 import type { StoryLink } from './storyLink';
 
 const frameAspect = 9 / 16;
@@ -75,12 +76,11 @@ export function StorySharedCard({
         {canOpen ? (
           <Pressable
             testID="story-shared-open"
-            accessibilityRole="link"
             accessibilityLabel={video ? t('videos.openClips') : t('stories.viewPost')}
             style={StyleSheet.absoluteFill}
-            onPress={() =>
-              open({ href: video ? clipAddress(post.id) : `/p/${encodeURIComponent(post.id)}` })
-            }
+            {...storyLinkAction(() =>
+              open({ href: video ? clipAddress(post.id) : `/p/${encodeURIComponent(post.id)}` }),
+            )}
           />
         ) : null}
         <View pointerEvents="box-none" style={styles.head}>
@@ -92,10 +92,8 @@ export function StorySharedCard({
           {author && (
             <Pressable
               testID="story-shared-author"
-              disabled={!open || !authorLink}
-              accessibilityRole={open && authorLink ? 'link' : 'text'}
               accessibilityLabel={author.name}
-              onPress={open && authorLink ? () => open(authorLink) : undefined}
+              {...storyLinkAction(open && authorLink ? () => open(authorLink) : undefined)}
               style={styles.author}
             >
               <Avatar account={post.user} size={24} variant={MEDIA_VARIANT_AVATAR} />

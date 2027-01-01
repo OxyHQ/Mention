@@ -21,7 +21,7 @@ import { storyContent, type StoryFrame } from './tray';
 import { StoryVisual } from './StoryVisual';
 import { StoryDrawing, STORY_CANVAS_WIDTH } from './StoryDrawing';
 import { useCanPost } from '@/hooks/useCanPost';
-import { StorySticker, useStoryStickers } from './StoryStickers';
+import { STICKER_CARD_WIDTH, StorySticker, useStoryStickers } from './StoryStickers';
 import { SharedBackdrop, StorySharedCard } from './StorySharedCard';
 import { useStoryAudience, type StoryAudienceProps } from './storyAudience';
 
@@ -231,6 +231,10 @@ function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
   const { open, layers } = props;
   const controls = useStoryStickers(props);
   const [width, setWidth] = useState(STORY_CANVAS_WIDTH);
+  const fit = width / STORY_CANVAS_WIDTH;
+  // Keep a 32-point control at least 24 points tall in landscape when the
+  // frame permits. The author's own scale still applies to the whole card.
+  const interactiveFit = Math.max(fit, Math.min(24 / 32, width / STICKER_CARD_WIDTH));
   const paused = !!(props.paused || props.disabled || controls.hold);
   return (
     <View
@@ -272,7 +276,7 @@ function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
                   { translateX: '-50%' },
                   { translateY: '-50%' },
                   { rotate: `${layer.rotation}deg` },
-                  { scale: (scale * width) / STORY_CANVAS_WIDTH },
+                  { scale: scale * (interactive && controls.enabled ? interactiveFit : fit) },
                 ],
               },
             ]}

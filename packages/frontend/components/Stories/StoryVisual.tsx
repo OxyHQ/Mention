@@ -11,6 +11,7 @@ import { RiMapPinLine } from '@oxy.so/bloom/icons/RiMapPinLine';
 import { RiMusic2Line } from '@oxy.so/bloom/icons/RiMusic2Line';
 import { formatGregorian, useBloomLocale } from '@oxy.so/bloom/locale';
 import { Sticker } from '@oxy.so/bloom/sticker';
+import { storyLinkAction } from './storyAudience';
 import { storyLink, type StoryLink } from './storyLink';
 
 const VideoPlayer = lazy(() => import('@/components/common/VideoPlayer'));
@@ -80,6 +81,7 @@ function Print({
   return (
     <Pressable
       testID="story-print"
+      disabled={!develop}
       pointerEvents={develop ? 'auto' : 'none'}
       onPress={develop}
       onLongPress={develop}
@@ -154,7 +156,7 @@ function Destination({ layer, open }: Pick<VisualProps, 'layer' | 'open'>) {
   );
   if (!open || !target) return <View pointerEvents="none">{content}</View>;
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={name} onPress={() => open(target)}>
+    <Pressable accessibilityLabel={name} {...storyLinkAction(() => open(target))}>
       {content}
     </Pressable>
   );
