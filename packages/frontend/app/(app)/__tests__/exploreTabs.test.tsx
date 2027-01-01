@@ -60,7 +60,9 @@ function renderAt(pathname: string): TabsProps {
   // clearance of their own, so the strip belongs in the measured header.
   const header = renderer.root.findByType(PageHeader);
   expect(renderer.root.findAllByType(Tabs)).toHaveLength(1);
-  return header.findByType(Tabs).props;
+  expect(header.props.presentation).toBe('bar');
+  const { value, onValueChange, pressOpenTab } = header.findByType(Tabs).props;
+  return { value, onValueChange, pressOpenTab };
 }
 
 beforeEach(() => {

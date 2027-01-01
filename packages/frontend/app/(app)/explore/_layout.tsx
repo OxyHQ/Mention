@@ -48,7 +48,7 @@ export default function ExploreLayout() {
       header={
         <PageHeader
           title={t('explore.title')}
-          presentation="floating"
+          presentation="bar"
           accessory={
             <Tabs
               value={activeTab}
