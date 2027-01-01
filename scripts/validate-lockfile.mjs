@@ -12,8 +12,8 @@
  *      set, package name, version) matches the manifests on disk. `bun install`
  *      does NOT repair a stale recorded workspace version, so no install-and-diff
  *      check can see this one (Oxy build-and-runtime-traps, "layer 1").
- *   3. Dockerfile manifest coverage — every `bun install --frozen-lockfile` in
- *      an image build has a manifest for every workspace the lockfile records.
+ *   3. Dockerfile input coverage — every `bun install --frozen-lockfile` in
+ *      an image build sees all workspace manifests and client patches.
  *      Copying 4 of 5 workspace manifests fails with the same
  *      "lockfile had changes, but lockfile is frozen" as a genuinely stale
  *      lockfile, but for an unrelated reason, and only inside the image build —
@@ -419,7 +419,7 @@ for (const [path, recorded] of Object.entries(recordedWorkspaces)) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Every frozen install in an image build can see every workspace manifest.
+// 3. Every frozen install can see all workspace manifests and patch files.
 // ---------------------------------------------------------------------------
 
 /**
@@ -477,6 +477,47 @@ function workspacesCoveredByCopy(argumentText, candidates) {
   return covered;
 }
 
+// Bun reads patch files before applying workspace filters, even with --lockfile-only.
+const patchFiles = Object.values(rootManifest.patchedDependencies ?? {});
+for (const file of patchFiles) {
+  if (
+    typeof file !== 'string' ||
+    !/^patches\/[^/]+\.patch$/.test(file) ||
+    !existsSync(resolve(repositoryRoot, file))
+  ) {
+    failures.push(
+      `package.json patchedDependencies requires a file in the Docker patches mount: ${file}`,
+    );
+  }
+}
+
+/** Only leading RUN options count. A bind belongs to one RUN, never to the stage. */
+function mountsPatches(instruction) {
+  for (const flag of instruction.split(/\s+/).slice(1)) {
+    if (!flag.startsWith('--')) break;
+    if (!flag.startsWith('--mount=')) continue;
+    const options = new Map(
+      flag
+        .slice('--mount='.length)
+        .split(',')
+        .map((part) => part.split('=')),
+    );
+    const source = options.get('source') ?? options.get('src');
+    const target = options.get('target') ?? options.get('dst') ?? options.get('destination');
+    if (
+      (options.get('type') ?? 'bind') === 'bind' &&
+      !options.has('from') &&
+      source === 'patches' &&
+      target === '/app/patches' &&
+      !options.has('rw') &&
+      !options.has('readwrite') &&
+      (options.get('ro') ?? options.get('readonly')) !== 'false'
+    )
+      return true;
+  }
+  return false;
+}
+
 const dockerfileNames = (await readdir(packagesDirectory, { withFileTypes: true }))
   .filter((entry) => entry.isDirectory())
   .map((entry) => `packages/${entry.name}/Dockerfile`)
@@ -521,6 +562,12 @@ for (const dockerfileName of dockerfileNames) {
     }
 
     auditedInstalls += 1;
+    if (patchFiles.length > 0 && !mountsPatches(text)) {
+      failures.push(
+        `${dockerfileName}:${line}: frozen Bun install in stage "${stage.name}" needs the client patches. Add \`--mount=type=bind,source=patches,target=/app/patches\` to this RUN. Bun reads patches even with --filter or --lockfile-only.`,
+      );
+    }
+
     const missing = workspacePaths.filter((workspace) => !stage.covered.has(workspace));
     if (missing.length === 0) continue;
     failures.push(
@@ -627,7 +674,7 @@ if (failures.length > 0) {
 console.log(
   `Validated ${Object.keys(packages).length} workspace resolutions (registry-only, https, integrity-pinned, no aliases), ` +
     `${workspacePaths.length} workspace records against their manifests, ` +
-    `${auditedInstalls} frozen installs across ${dockerfileNames.length} Dockerfiles, and ` +
+    `${patchFiles.length} patches for ${auditedInstalls} frozen installs across ${dockerfileNames.length} Dockerfiles, and ` +
     `${auditedOverrideEdges} edges against the ${overriddenPackages.size} overridden packages ` +
     `(${firedViolations.size} accepted range violations); ${auditedOxyRuntimeSingletons} Oxy runtime singletons.`,
 );

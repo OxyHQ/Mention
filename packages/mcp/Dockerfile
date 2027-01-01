@@ -16,10 +16,14 @@ COPY packages/mcp/package.json packages/mcp/
 COPY packages/frontend/package.json packages/frontend/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/sdk/package.json packages/sdk/
-RUN bun install --frozen-lockfile --ignore-scripts --lockfile-only
+# Bun reads the client patches even for filtered and lockfile-only installs.
+# Mount them read-only for each install so they never enter an image layer.
+RUN --mount=type=bind,source=patches,target=/app/patches \
+  bun install --frozen-lockfile --ignore-scripts --lockfile-only
 
 FROM manifests AS builder
-RUN --mount=type=cache,target=/root/.bun/install/cache \
+RUN --mount=type=bind,source=patches,target=/app/patches \
+  --mount=type=cache,target=/root/.bun/install/cache \
   bun install --frozen-lockfile --ignore-scripts --omit=peer --omit=optional \
     --filter @mention/shared-types --filter @mention/mcp
 
@@ -42,7 +46,8 @@ COPY --from=manifests /app/packages/frontend/package.json packages/frontend/
 COPY --from=manifests /app/packages/contracts/package.json packages/contracts/
 COPY --from=manifests /app/packages/sdk/package.json packages/sdk/
 
-RUN --mount=type=cache,target=/root/.bun/install/cache \
+RUN --mount=type=bind,source=patches,target=/app/patches \
+  --mount=type=cache,target=/root/.bun/install/cache \
   bun install --frozen-lockfile --omit=dev --omit=peer --omit=optional --ignore-scripts \
     --filter @mention/shared-types --filter @mention/mcp
 RUN rm -rf packages/frontend packages/backend packages/contracts packages/sdk

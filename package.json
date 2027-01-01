@@ -57,7 +57,7 @@
     "test:mcp": "bun run --cwd packages/mcp test",
     "validate:worker-targets": "bun ./.github/scripts/check-web-worker-targets.mjs",
     "validate:workflows": "bun ./scripts/validate-workflows.mjs && bun ./scripts/test-validate-workflows.mjs",
-    "validate:lockfile": "bun ./scripts/validate-lockfile.mjs",
+    "validate:lockfile": "bun ./scripts/validate-lockfile.mjs && bun ./scripts/test-validate-lockfile.mjs",
     "validate:i18n": "bun ./scripts/validate-i18n.mjs && bun ./scripts/test-validate-i18n.mjs",
     "validate:id-shape": "bun ./scripts/validate-id-shape.mjs && bun ./scripts/test-validate-id-shape.mjs",
     "validate:architecture-boundaries": "bun ./scripts/validate-architecture-boundaries.mjs && bun ./scripts/test-validate-architecture-boundaries.mjs",
