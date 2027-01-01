@@ -17,6 +17,7 @@ import {
   usePublishVideoSuggestions,
 } from '../VideoSuggestions';
 import { WatchVideoDetails } from '../WatchVideoDetails';
+import { concealVideo, revealVideo, videoConsentKey } from '../videoWarning';
 import { createWatchClock } from '../watchMedia';
 import { watchVideo } from '../watchVideo';
 
@@ -33,6 +34,7 @@ const mockAsk = jest.fn();
 const mockRepostMenu = jest.fn();
 const mockWrite = jest.fn();
 const mockToast = jest.fn();
+const mockTranscript = jest.fn();
 const mockShareLink = jest.fn();
 const mockFeed = jest.fn();
 const mockRefetch = jest.fn();
@@ -120,6 +122,13 @@ jest.mock('@/components/Post/PostActions', () => ({
 }));
 jest.mock('@/components/Post/CompactReplyComposer', () => ({ CompactReplyComposer: () => null }));
 jest.mock('@/components/videos/WatchPlaybackVideo', () => ({ WatchPlaybackVideo: () => null }));
+jest.mock('../WatchTranscript', () => ({
+  __esModule: true,
+  default: (props: unknown) => {
+    mockTranscript(props);
+    return null;
+  },
+}));
 jest.mock('@/components/common/LinkifiedText', () => ({
   LinkifiedText: ({ text }: { text: string }) => text,
 }));
@@ -255,6 +264,41 @@ it('asks Gemies only on press, using the visible title and canonical post link',
   expect(output()).not.toContain('Ride with Alice');
   render(<WatchVideoDetails post={video} actionsOnly />);
   expect(root.findByType(PostActions).props.extraAction).toBeUndefined();
+});
+
+it('offers transcripts only for revealed video attachments and lazily closes on source change', async () => {
+  const track = { lang: 'ca', label: 'Català', url: '/captions/ca.vtt', auto: false };
+  const video = post('talk', {
+    content: { media: [horizontal, { ...horizontal, id: 'talk', captions: [track] }] },
+  });
+  const first = createWatchClock(0);
+  const second = createWatchClock(1);
+  const root = render(<WatchVideoDetails post={video} clock={first} />);
+  const triggers = () => root.findAllByProps({ testID: 'watch-transcript' });
+  expect(triggers()).toHaveLength(0);
+  render(<WatchVideoDetails post={video} clock={second} actionsOnly />);
+  expect(triggers()).toHaveLength(0);
+  const warned = { ...video, metadata: { ...video.metadata, spoilerText: 'Warning' } };
+  render(<WatchVideoDetails post={warned} clock={second} />);
+  expect(triggers()).toHaveLength(0);
+  const consent = videoConsentKey(video.id, undefined);
+  act(() => revealVideo(consent));
+  expect(triggers()).toHaveLength(1);
+  expect(mockTranscript).not.toHaveBeenCalled();
+  await act(async () => triggers()[0].props.onPress());
+  expect(mockTranscript).toHaveBeenCalledWith(
+    expect.objectContaining({
+      clock: second,
+      captions: [{ language: 'ca', label: 'Català', url: track.url }],
+    }),
+  );
+  act(() => mockTranscript.mock.calls[0][0].onClose());
+  expect(triggers()[0].props.pressed).toBe(false);
+  act(() => triggers()[0].props.onPress());
+  expect(triggers()[0].props.pressed).toBe(true);
+  render(<WatchVideoDetails post={video} clock={createWatchClock(1)} />);
+  expect(triggers()[0].props.pressed).toBe(false);
+  act(() => concealVideo(consent));
 });
 
 it('shares the chosen video and snapshots the visible timestamp when opening the menu', async () => {

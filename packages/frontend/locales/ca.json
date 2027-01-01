@@ -3690,6 +3690,14 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Transcripció",
+      "language": "Idioma de la transcripció",
+      "failed": "No s’ha pogut carregar la transcripció",
+      "noMatches": "Cap línia coincideix amb la cerca",
+      "search": "Cerca a la transcripció",
+      "seek": "Reprodueix des de {{time}}"
+    },
     "replies": {
       "pinnedBy": "Fixat per {{name}}",
       "heartedBy": "Amb el cor de {{name}}",

@@ -3690,6 +3690,14 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Trascrizione",
+      "language": "Lingua della trascrizione",
+      "failed": "Impossibile caricare la trascrizione",
+      "noMatches": "Nessuna riga corrisponde alla ricerca",
+      "search": "Cerca nella trascrizione",
+      "seek": "Riproduci da {{time}}"
+    },
     "replies": {
       "pinnedBy": "Fissato da {{name}}",
       "heartedBy": "Cuore da {{name}}",

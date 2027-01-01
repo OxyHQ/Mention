@@ -3658,6 +3658,14 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Transkript",
+      "language": "Sprache des Transkripts",
+      "failed": "Das Transkript konnte nicht geladen werden",
+      "noMatches": "Keine Zeile passt zu deiner Suche",
+      "search": "Transkript durchsuchen",
+      "seek": "Ab {{time}} abspielen"
+    },
     "replies": {
       "pinnedBy": "Angeheftet von {{name}}",
       "heartedBy": "Mit Herz von {{name}}",

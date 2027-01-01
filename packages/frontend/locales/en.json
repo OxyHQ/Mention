@@ -3658,6 +3658,14 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Transcript",
+      "language": "Transcript language",
+      "failed": "Couldn’t load the transcript",
+      "noMatches": "No lines match your search",
+      "search": "Search transcript",
+      "seek": "Play from {{time}}"
+    },
     "replies": {
       "pinnedBy": "Pinned by {{name}}",
       "heartedBy": "Hearted by {{name}}",

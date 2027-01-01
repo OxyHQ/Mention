@@ -95,6 +95,10 @@ export function WatchControls({
     },
     [duration, seek],
   );
+  useLayoutEffect(() => {
+    if (!clock || failed || !Number.isFinite(duration) || duration <= 0) return;
+    return clock.bindSeek(duration, changePosition);
+  }, [clock, changePosition, duration, failed]);
   const changeVolume = useCallback(
     (next: number) => {
       setVideoPlayerSetting(player, 'volume', next);

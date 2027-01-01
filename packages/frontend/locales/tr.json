@@ -3658,6 +3658,14 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Transkript",
+      "language": "Transkript dili",
+      "failed": "Transkript yüklenemedi",
+      "noMatches": "Aramanızla eşleşen satır yok",
+      "search": "Transkriptte ara",
+      "seek": "{{time}} itibarıyla oynat"
+    },
     "replies": {
       "pinnedBy": "{{name}} tarafından sabitlendi",
       "heartedBy": "{{name}} kalp verdi",

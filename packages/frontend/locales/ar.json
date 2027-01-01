@@ -3785,6 +3785,14 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "النص",
+      "language": "لغة النص",
+      "failed": "تعذّر تحميل النص",
+      "noMatches": "لا توجد أسطر تطابق بحثك",
+      "search": "البحث في النص",
+      "seek": "التشغيل من {{time}}"
+    },
     "replies": {
       "pinnedBy": "ثبّته {{name}}",
       "heartedBy": "أعجب {{name}} به",

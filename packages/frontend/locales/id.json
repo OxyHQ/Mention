@@ -3658,6 +3658,14 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "Transkrip",
+      "language": "Bahasa transkrip",
+      "failed": "Tidak dapat memuat transkrip",
+      "noMatches": "Tidak ada baris yang cocok dengan penelusuran Anda",
+      "search": "Telusuri transkrip",
+      "seek": "Putar dari {{time}}"
+    },
     "replies": {
       "pinnedBy": "Disematkan oleh {{name}}",
       "heartedBy": "Diberi hati oleh {{name}}",

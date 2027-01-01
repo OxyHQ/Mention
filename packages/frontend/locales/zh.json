@@ -3658,6 +3658,14 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "转写文稿",
+      "language": "转写文稿语言",
+      "failed": "无法加载转写文稿",
+      "noMatches": "没有与搜索匹配的内容",
+      "search": "搜索转写文稿",
+      "seek": "从 {{time}} 开始播放"
+    },
     "replies": {
       "pinnedBy": "由 {{name}} 置顶",
       "heartedBy": "{{name}} 点了爱心",

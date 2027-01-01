@@ -3658,6 +3658,14 @@
     }
   },
   "watch": {
+    "transcript": {
+      "title": "文字起こし",
+      "language": "文字起こしの言語",
+      "failed": "文字起こしを読み込めませんでした",
+      "noMatches": "検索に一致する行はありません",
+      "search": "文字起こしを検索",
+      "seek": "{{time}} から再生"
+    },
     "replies": {
       "pinnedBy": "{{name}} が固定",
       "heartedBy": "{{name}} がハートを付けました",
