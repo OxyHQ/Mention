@@ -124,6 +124,16 @@ const OXY_RUNTIME_SINGLETONS = [
  * too, so this cannot rot into a list of claims nothing tests.
  */
 const ACCEPTED_OVERRIDE_RANGE_VIOLATIONS = {
+  // Exercise these exact integration points in packages/frontend/scripts/test-markup-readers.mjs.
+  'react-native-svg -> css-select@^5.1.0':
+    'Use the selector with native domutils 4 support. Forcing domutils 4 under css-select 5 breaks the default adapter. Version 7 keeps the XML selector API used by SVG.',
+  '@oxy.so/app-preset -> parse5@8.1.0':
+    'Use the patched 8.1.1 parser with the existing parse and parseFragment APIs.',
+  'jsdom -> parse5@^7.1.1':
+    'Jest 29 uses the same HTML parser and serializer APIs on the supported Node version.',
+  'jsdom -> parse5@^7.2.1':
+    'Jest Expo uses the same HTML parser and serializer APIs on the supported Node version.',
+  '@types/jsdom -> parse5@^7.0.0': 'Keep the parser types aligned with both tested JSDOM hosts.',
   '@tailwindcss/node -> lightningcss@1.33.0':
     'lightningcss is pinned to 1.30.1: react-native-css 3.1.0-rc.1 still fails native bundling on 1.33.0 ("failed to deserialize ... Specifier"), and the pin keeps its linux-x64 gnu/musl native binaries on a single version through the image build.',
   'vite -> lightningcss@^1.33.0': 'Same single-copy native-binary pin as @tailwindcss/node.',
