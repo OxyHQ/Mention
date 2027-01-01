@@ -1069,7 +1069,15 @@ describe('the 1931 films of the US public domain', () => {
       expect(film.nonMonetizedLock, film.slug).toBe(true);
       expect(film.allowedCountries, film.slug).toEqual(['US']);
       expect(film.featuredRank, film.slug).toBeNull();
-      expect(film.titleLogos, film.slug).toBeUndefined();
+      // Legal cleared the title cards of City Lights and Monkey Business only (`adapted`, shown where the films are).
+      if (film.slug === 'city-lights-1931' || film.slug === 'monkey-business-1931') {
+        expect(
+          film.titleLogos?.map((logo) => logo.source),
+          film.slug,
+        ).toEqual(['adapted']);
+      } else {
+        expect(film.titleLogos, film.slug).toBeUndefined();
+      }
       expect(film.download.url, film.slug).toStartWith('https://archive.org/download/');
       expect(film.attribution, film.slug).toEndWith('Public domain in the United States.');
       expect(film.rights.licensor, film.slug).toBe('Public domain (United States)');
@@ -1134,7 +1142,8 @@ describe('La Educación Prohibida', () => {
     expect(film.attribution).toBe('La Educación Prohibida, German Doin, CC BY-NC-SA 3.0');
     expect(film.rights.sourceUrl).toBe('https://educacionprohibida.com/?p=legales');
     expect(film.allowedCountries).toBeNull();
-    expect(film.titleLogos).toBeUndefined();
+    // The producers' own logo as published, under the same credit line.
+    expect(film.titleLogos?.map((logo) => logo.source)).toEqual(['official']);
     expect(film.spokenAudioLanguages).toEqual(['es', 'pt']);
   });
 

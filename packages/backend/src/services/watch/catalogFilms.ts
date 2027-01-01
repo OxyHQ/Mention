@@ -8273,6 +8273,15 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'la-educacion-prohibida',
+    // Its title logo: the producers' own, a transparent PNG as they published it, unmodified. A white lettering with a dark
+    // shadow and hatching (under 3:1 on the light page): a dark ground there.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'la-educacion-prohibida.png',
+      'La Educación Prohibida',
+      'La Educación Prohibida',
+      'official',
+    ),
     kind: 'movie',
     title: 'La Educación Prohibida',
     synopsis: [
@@ -8333,7 +8342,7 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       sourceUrl: 'https://educacionprohibida.com/?p=legales',
       licensor: 'La Educación Prohibida',
       notes:
-        "CC BY-NC-SA 3.0 Unported: https://educacionprohibida.com/?p=legales states that the film, its versions and its promotional audiovisual pieces (trailers and others) are licensed so; the commercialization rights are reserved by the producers. Published by Oxy only as Legal approved it: no ads, no paywall, and excluded from Boost and from any campaign for the film (non_monetized_lock; a catalog post is never boostable). Credit as Legal asked: \"La Educación Prohibida, German Doin, CC BY-NC-SA 3.0\", linking the licence and the legal page. Credits: https://educacionprohibida.com/?p=creditos. Research and script German Doin and Verónica Guzzo, integral realization German Doin; production Asociación Civil Redes de Pares and Reevo; international co-production Maria Farinha Producciones; original music and sound design Juan Mac Lean and Javier Ruiz; the songs used are stated there to be published under Creative Commons licenses. Spoken in Spanish and Portuguese. File: 1920x1080 H.264 (29.97 fps) with its AAC stereo audio, 8718.6 s: the producers' own official upload of the full film on their YouTube channel, https://www.youtube.com/watch?v=-1Y9OqSJKCc (\"La Educación Prohibida - Película Completa HD Oficial\", channel La Educación Prohibida, UCUhfd3iG0x1Wy9-EoY6CSWQ; archive.org mirrors it as la-educacion-prohibida_202403). It replaces the official 480p MP4 (854x480, 8718.7 s, https://www.educacionprohibida.educatecnia.com/completa/la_educacion_prohibida-completa-480p.mp4), the mirror their download page names, because their 1080p downloads (educatecnia, iccbroadcast, reevo mirrors and the torrent) answered 404, 502, an expired certificate and a redirect loop on 2026-12-31; the legal page above licenses the film and its versions. Taken on 2026-12-31 with yt-dlp (YouTube formats 137 and 140; no cookies, no bot check bypassed), the picture copied as it is (no re-encode, no upscale, no filter) and muxed with the audio tracks below by ffmpeg with the seed's own arguments (streamingEncodeArgs); the result is stored in @mention's Oxy Files under the name the seed expects (stagedFeatureName) and published nowhere else. Its sound matches the 480p file's to 0.03 s through the film (cross-correlation at nine points from 120 s to 8650 s), so the 13 subtitle tracks, made for that version, need no retiming. Audio tracks: Spanish, the film's own sound, tagged spa (the YouTube file tags it und); and Portuguese (pt-BR), the producers' official Portuguese-audio version https://www.youtube.com/watch?v=OTerSwwxR9Y (\"A Educação Proibida - Filme completo em HD (áudio Português)\", same channel), only its AAC audio: a manual official dub (kind dub, official; not an automatic dub). That upload carries 19.52 s of extra material before the film, so its audio is trimmed by that much (offsetSec -19.52; cross-correlation against the Spanish sound gives 19.520 s at 900, 8400 and 8650 s, no drift) and ends with the picture; Mention changes nothing else in it. Subtitles: the 13 official SRT tracks of the full version from https://educacionprohibida.com/?p=descargas (es, en, pt-BR, ca, fr, it, de, hy, sr in Latin script, hu, ro, he, bg), es and pt-BR decoded from Windows-1252 and bg from Windows-1251, converted to WebVTT; no machine translation. Any dub or subtitle track Mention packages keeps this license. Oxy's ladder for it is 360p, 720p and 1080p. Artwork: frames of the film with no text (backdrop at 842 s, poster at 8042 s, preview from 830 s); no title logo (the film publishes none usable as is), no AI imagery.",
+        "CC BY-NC-SA 3.0 Unported: https://educacionprohibida.com/?p=legales states that the film, its versions and its promotional audiovisual pieces (trailers and others) are licensed so; the commercialization rights are reserved by the producers. Published by Oxy only as Legal approved it: no ads, no paywall, and excluded from Boost and from any campaign for the film (non_monetized_lock; a catalog post is never boostable). Credit as Legal asked: \"La Educación Prohibida, German Doin, CC BY-NC-SA 3.0\", linking the licence and the legal page. Credits: https://educacionprohibida.com/?p=creditos. Research and script German Doin and Verónica Guzzo, integral realization German Doin; production Asociación Civil Redes de Pares and Reevo; international co-production Maria Farinha Producciones; original music and sound design Juan Mac Lean and Javier Ruiz; the songs used are stated there to be published under Creative Commons licenses. Spoken in Spanish and Portuguese. File: 1920x1080 H.264 (29.97 fps) with its AAC stereo audio, 8718.6 s: the producers' own official upload of the full film on their YouTube channel, https://www.youtube.com/watch?v=-1Y9OqSJKCc (\"La Educación Prohibida - Película Completa HD Oficial\", channel La Educación Prohibida, UCUhfd3iG0x1Wy9-EoY6CSWQ; archive.org mirrors it as la-educacion-prohibida_202403). It replaces the official 480p MP4 (854x480, 8718.7 s, https://www.educacionprohibida.educatecnia.com/completa/la_educacion_prohibida-completa-480p.mp4), the mirror their download page names, because their 1080p downloads (educatecnia, iccbroadcast, reevo mirrors and the torrent) answered 404, 502, an expired certificate and a redirect loop on 2026-12-31; the legal page above licenses the film and its versions. Taken on 2026-12-31 with yt-dlp (YouTube formats 137 and 140; no cookies, no bot check bypassed), the picture copied as it is (no re-encode, no upscale, no filter) and muxed with the audio tracks below by ffmpeg with the seed's own arguments (streamingEncodeArgs); the result is stored in @mention's Oxy Files under the name the seed expects (stagedFeatureName) and published nowhere else. Its sound matches the 480p file's to 0.03 s through the film (cross-correlation at nine points from 120 s to 8650 s), so the 13 subtitle tracks, made for that version, need no retiming. Audio tracks: Spanish, the film's own sound, tagged spa (the YouTube file tags it und); and Portuguese (pt-BR), the producers' official Portuguese-audio version https://www.youtube.com/watch?v=OTerSwwxR9Y (\"A Educação Proibida - Filme completo em HD (áudio Português)\", same channel), only its AAC audio: a manual official dub (kind dub, official; not an automatic dub). That upload carries 19.52 s of extra material before the film, so its audio is trimmed by that much (offsetSec -19.52; cross-correlation against the Spanish sound gives 19.520 s at 900, 8400 and 8650 s, no drift) and ends with the picture; Mention changes nothing else in it. Subtitles: the 13 official SRT tracks of the full version from https://educacionprohibida.com/?p=descargas (es, en, pt-BR, ca, fr, it, de, hy, sr in Latin script, hu, ro, he, bg), es and pt-BR decoded from Windows-1252 and bg from Windows-1251, converted to WebVTT; no machine translation. Any dub or subtitle track Mention packages keeps this license. Oxy's ladder for it is 360p, 720p and 1080p. Artwork: frames of the film with no text (backdrop at 842 s, poster at 8042 s, preview from 830 s); title logo: the producers' own transparent logo (\"la educación PROHIBIDA\"), as they published it and unmodified, shown under the film's license (CC BY-NC-SA 3.0) and covered by the same credit line on its page; no AI imagery.",
     },
     allowedCountries: null,
     featuredRank: null,
@@ -8519,6 +8528,9 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'city-lights-1931',
+    // Its title logo: the film's own title card, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Shown only where the film is (US): its file is limited to the film's countries like every other file of it.
+    titleLogos: titleLogo('city-lights-1931.png', 'CITY LIGHTS', 'City Lights', 'adapted'),
     kind: 'movie',
     title: 'City Lights',
     synopsis: [
@@ -8672,6 +8684,16 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
   },
   {
     slug: 'monkey-business-1931',
+    // Its title logo: the film's own title card, cut out by Mention to a transparent PNG (background removed, lettering unchanged).
+    // Its ink is pale (under 3:1 on the light page): a dark ground there. Shown only where the film is (US): its file is limited
+    // to the film's countries like every other file of it.
+    logoInk: 'light',
+    titleLogos: titleLogo(
+      'monkey-business-1931.png',
+      'MONKEY BUSINESS',
+      'Monkey Business',
+      'adapted',
+    ),
     kind: 'movie',
     title: 'Monkey Business',
     synopsis: [
