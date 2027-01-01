@@ -49,6 +49,18 @@ export default function ExploreLayout() {
         <PageHeader
           title={t('explore.title')}
           presentation="floating"
+          accessory={
+            <Tabs
+              value={activeTab}
+              onValueChange={pushTab}
+              pressOpenTab="reselect"
+              variant="underline"
+            >
+              {TABS.map((tab) => (
+                <TabsTrigger key={tab.id} value={tab.id} label={t(tab.label)} />
+              ))}
+            </Tabs>
+          }
           actions={
             <Button
               appearance="subtle"
@@ -67,11 +79,6 @@ export default function ExploreLayout() {
         description={t('seo.explore.description')}
         robots="index,follow"
       />
-      <Tabs value={activeTab} onValueChange={pushTab} pressOpenTab="reselect" variant="underline">
-        {TABS.map((tab) => (
-          <TabsTrigger key={tab.id} value={tab.id} label={t(tab.label)} />
-        ))}
-      </Tabs>
       <Slot />
     </Screen>
   );
