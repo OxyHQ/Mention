@@ -67,6 +67,12 @@ export interface CatalogFilmDefinition {
     audioUrl?: string;
     audioLayout?: 'stereo';
     audioLanguage?: string;
+    /**
+     * Seconds cut from the start of the downloaded file before it is encoded (a modern distributor's
+     * logo a public-domain transfer opens with). The feature is re-encoded, and every time in
+     * `backdrop`, `poster`, `trailer` and `intro` is against the trimmed file as stored. Not with `master`.
+     */
+    trimStartSec?: number;
   };
   /**
    * Its file is HDR the file does not say so itself (untagged): how it is coded. The seed then makes
@@ -8259,5 +8265,386 @@ export const CATALOG_FILMS: readonly CatalogFilmDefinition[] = [
       'es:es_ES:windows-1252 en:en_EN pt-BR:pt_BR:windows-1252 ca:ca_CA fr:fr_FR it:it_IT de:de_DE hy:hy_HY sr-Latn:sr_SR hu:hu_HU ro:ro_RO he:he_HE bg:bg_BG:windows-1251',
     ),
     spokenAudioLanguages: ['es', 'pt'],
+  },
+  {
+    slug: 'dracula-1931',
+    kind: 'movie',
+    title: 'Dracula',
+    synopsis: [
+      en(
+        "Count Dracula, an ancient vampire, leaves Transylvania for London, where he sets out to prey on the city's young women and draws Mina, the daughter of Dr. Seward, under his spell. Only Professor Van Helsing, a Dutch scholar, recognizes the danger and leads the fight against him. Tod Browning's 1931 adaptation of Bram Stoker's novel is a landmark of early sound horror.",
+      ),
+      es(
+        'El conde Drácula, un vampiro milenario, deja Transilvania rumbo a Londres, donde empieza a acechar a las jóvenes de la ciudad y atrae a Mina, la hija del doctor Seward, bajo su influjo. Solo el profesor Van Helsing, un erudito holandés, reconoce el peligro y encabeza la lucha contra él. La adaptación de 1931 de la novela de Bram Stoker, dirigida por Tod Browning, es un hito del terror del cine sonoro temprano.',
+      ),
+      ar(
+        'يغادر الكونت دراكولا، مصاص الدماء العريق، ترانسيلفانيا متوجهًا إلى لندن، حيث يبدأ في اصطياد الشابات، ويوقع مينا، ابنة الدكتور سيوارد، تحت تأثيره. لا يدرك الخطر سوى البروفيسور فان هيلسينغ، العالِم الهولندي، فيتزعّم المواجهة ضده. اقتباس عام 1931 لرواية برام ستوكر من إخراج تود براوننغ، وهو علامة فارقة في أفلام الرعب في بدايات السينما الناطقة.',
+      ),
+      bn(
+        'প্রাচীন ভ্যাম্পায়ার কাউন্ট ড্রাকুলা ট্রান্সিলভানিয়া ছেড়ে লন্ডনে আসে এবং সেখানে শহরের তরুণীদের শিকার করতে শুরু করে; ডা. সিওয়ার্ডের মেয়ে মিনাকে সে নিজের মোহের জালে জড়িয়ে ফেলে। একমাত্র ডাচ পণ্ডিত প্রফেসর ভ্যান হেলসিং বিপদটি চিনতে পারেন এবং তার বিরুদ্ধে লড়াইয়ের নেতৃত্ব দেন। ব্রাম স্টোকারের উপন্যাসের ১৯৩১ সালের এই চলচ্চিত্র রূপ, পরিচালনা টড ব্রাউনিং, সবাক যুগের শুরুর ভৌতিক চলচ্চিত্রের এক মাইলফলক।',
+      ),
+      ca(
+        "El comte Dràcula, un vampir mil·lenari, deixa Transsilvània i viatja a Londres, on comença a assetjar les joves de la ciutat i atrau Mina, la filla del doctor Seward, sota la seva influència. Només el professor Van Helsing, un savi neerlandès, reconeix el perill i encapçala la lluita contra ell. L'adaptació de 1931 de la novel·la de Bram Stoker, dirigida per Tod Browning, és una fita del cinema de terror dels primers anys del sonor.",
+      ),
+      de(
+        'Graf Dracula, ein uralter Vampir, verlässt Transsilvanien und reist nach London, wo er den jungen Frauen der Stadt nachstellt und Mina, die Tochter von Dr. Seward, in seinen Bann zieht. Nur der niederländische Gelehrte Professor Van Helsing erkennt die Gefahr und führt den Kampf gegen ihn an. Tod Brownings Verfilmung von Bram Stokers Roman aus dem Jahr 1931 ist ein Meilenstein des frühen Horrorfilms der Tonfilmzeit.',
+      ),
+      fr(
+        "Le comte Dracula, un très ancien vampire, quitte la Transylvanie pour Londres, où il s'en prend aux jeunes femmes de la ville et place Mina, la fille du docteur Seward, sous son emprise. Seul le professeur Van Helsing, un savant néerlandais, reconnaît le danger et mène le combat contre lui. Cette adaptation de 1931 du roman de Bram Stoker, réalisée par Tod Browning, est un jalon du cinéma d'horreur des débuts du parlant.",
+      ),
+      hi(
+        'प्राचीन पिशाच काउंट ड्रैकुला ट्रांसिल्वेनिया छोड़कर लंदन पहुँचता है, जहाँ वह शहर की युवतियों को अपना शिकार बनाने लगता है और डॉ. सिवर्ड की बेटी मीना को अपने वश में कर लेता है। केवल डच विद्वान प्रोफ़ेसर वैन हेल्सिंग ख़तरे को पहचानते हैं और उसके ख़िलाफ़ लड़ाई की अगुवाई करते हैं। ब्रैम स्टोकर के उपन्यास पर टॉड ब्राउनिंग का 1931 का यह रूपांतरण सवाक सिनेमा के शुरुआती दौर की डरावनी फ़िल्मों का एक मील का पत्थर है।',
+      ),
+      id(
+        'Count Dracula, vampir purba, meninggalkan Transilvania menuju London, tempat ia mulai memangsa para perempuan muda kota itu dan menjerat Mina, putri Dr. Seward, dalam pengaruhnya. Hanya Profesor Van Helsing, seorang cendekiawan Belanda, yang menyadari bahayanya dan memimpin perlawanan terhadapnya. Adaptasi tahun 1931 dari novel Bram Stoker karya Tod Browning ini menjadi tonggak film horor pada masa awal film bersuara.',
+      ),
+      it(
+        "Il conte Dracula, un antichissimo vampiro, lascia la Transilvania per Londra, dove si accanisce sulle giovani donne della città e sottomette al proprio influsso Mina, la figlia del dottor Seward. Solo il professor Van Helsing, studioso olandese, riconosce il pericolo e guida la lotta contro di lui. L'adattamento del 1931 del romanzo di Bram Stoker, diretto da Tod Browning, è una pietra miliare dell'horror dei primi anni del sonoro.",
+      ),
+      ja(
+        '太古の吸血鬼ドラキュラ伯爵はトランシルヴァニアを離れてロンドンへ渡り、街の若い女性たちを獲物にし始め、セワード医師の娘ミナを魔力の虜にする。危険に気づいたのは、オランダの学者ヴァン・ヘルシング教授ただ一人。彼が伯爵との戦いの先頭に立つ。ブラム・ストーカーの小説をトッド・ブラウニングが映画化した1931年作で、トーキー初期のホラー映画の金字塔。',
+      ),
+      pt(
+        'O conde Drácula, um vampiro milenar, deixa a Transilvânia rumo a Londres, onde passa a perseguir as jovens da cidade e coloca Mina, filha do doutor Seward, sob o seu domínio. Só o professor Van Helsing, um estudioso holandês, reconhece o perigo e lidera a luta contra ele. A adaptação de 1931 do romance de Bram Stoker, dirigida por Tod Browning, é um marco do cinema de terror do início do sonoro.',
+      ),
+      ru(
+        'Граф Дракула, древний вампир, покидает Трансильванию и отправляется в Лондон, где начинает охотиться на молодых женщин города и подчиняет своей власти Мину, дочь доктора Сьюворда. Опасность распознаёт лишь профессор Ван Хельсинг, голландский учёный, и он возглавляет борьбу с графом. Экранизация романа Брэма Стокера, снятая Тодом Браунингом в 1931 году, — веха хоррора раннего звукового кино.',
+      ),
+      tr(
+        "Kadim bir vampir olan Kont Drakula, Transilvanya'dan Londra'ya gelir; şehrin genç kadınlarını avlamaya başlar ve Dr. Seward'ın kızı Mina'yı etkisi altına alır. Tehlikeyi yalnızca Hollandalı bilgin Profesör Van Helsing fark eder ve ona karşı mücadeleye öncülük eder. Tod Browning'in Bram Stoker'ın romanından uyarladığı 1931 yapımı film, sesli sinemanın ilk yıllarındaki korku filmlerinin dönüm noktalarından biridir.",
+      ),
+      zh(
+        '古老的吸血鬼德古拉伯爵离开特兰西瓦尼亚前往伦敦，开始猎捕城中的年轻女子，并将西沃德医生的女儿米娜置于自己的魔力之下。只有荷兰学者范·赫尔辛教授意识到危险，并带领众人与他对抗。这部1931年由托德·布朗宁改编自布拉姆·斯托克小说的影片，是有声电影早期恐怖片的里程碑。',
+      ),
+    ],
+    year: 1931,
+    runtimeMinutes: 74,
+    director: 'Tod Browning',
+    genres: ['horror', 'drama'],
+    licenseId: 'PDM',
+    nonMonetizedLock: true,
+    attribution: 'Dracula (1931), directed by Tod Browning. Public domain in the United States.',
+    rights: {
+      sourceUrl: 'https://archive.org/details/dra-cula.-eng.-mp-4.',
+      licensor: 'Public domain (United States)',
+      notes:
+        'US public domain as of 1 January 2027 (registered 2 Feb 1931, LP1947; renewed 30 Dec 1958, R227698; 95-year term expired 31 Dec 2026). Original 1931 English-language Lugosi cut with original 1931 soundtrack (no 1998 Philip Glass score, no Spanish version, no modern logos). US-only geoblock enforced.',
+    },
+    allowedCountries: ['US'],
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/dra-cula.-eng.-mp-4./DR%C3%81CULA.%20ENG.%20MP4..mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 560 },
+    poster: { at: 960 },
+    trailer: { at: 555, seconds: 10 },
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'frankenstein-1931',
+    kind: 'movie',
+    title: 'Frankenstein',
+    synopsis: [
+      en(
+        "Henry Frankenstein, a young scientist obsessed with the secret of life, assembles a creature from parts of the dead and brings it to life in a remote laboratory. The creature, frightened and unable to understand the world around it, escapes, and fear spreads through the countryside. James Whale's 1931 adaptation of Mary Shelley's novel is a landmark of early sound horror and science fiction.",
+      ),
+      es(
+        'Henry Frankenstein, un joven científico obsesionado con el secreto de la vida, ensambla una criatura con partes de cadáveres y le da vida en un laboratorio apartado. La criatura, asustada y sin poder comprender el mundo que la rodea, escapa, y el miedo se extiende por la comarca. La adaptación de 1931 de la novela de Mary Shelley, dirigida por James Whale, es un hito del terror y la ciencia ficción del cine sonoro temprano.',
+      ),
+      ar(
+        'يهوس هنري فرانكنشتاين، العالِم الشاب، بسرّ الحياة، فيجمع مخلوقًا من أعضاء الموتى ويبعث فيه الحياة في مختبر معزول. يفرّ المخلوق، الخائف والعاجز عن فهم العالم من حوله، ويسري الذعر في أرجاء الريف. اقتباس عام 1931 لرواية ماري شيلي من إخراج جيمس ويل، وهو علامة فارقة في أفلام الرعب والخيال العلمي في بدايات السينما الناطقة.',
+      ),
+      bn(
+        'জীবনের রহস্য নিয়ে আচ্ছন্ন তরুণ বিজ্ঞানী হেনরি ফ্র্যাঙ্কেনস্টাইন মৃতদেহের বিভিন্ন অংশ জুড়ে একটি প্রাণী তৈরি করেন এবং এক নির্জন গবেষণাগারে তাতে প্রাণ সঞ্চার করেন। ভীত ও চারপাশের জগৎ বুঝতে অক্ষম প্রাণীটি পালিয়ে যায়, আর গোটা অঞ্চলে আতঙ্ক ছড়িয়ে পড়ে। মেরি শেলির উপন্যাসের ১৯৩১ সালের এই চলচ্চিত্র রূপ, পরিচালনা জেমস হোয়েল, সবাক যুগের শুরুর ভৌতিক ও বিজ্ঞান কল্পকাহিনি চলচ্চিত্রের এক মাইলফলক।',
+      ),
+      ca(
+        "Henry Frankenstein, un jove científic obsessionat amb el secret de la vida, munta una criatura amb parts de cadàvers i li dona vida en un laboratori apartat. La criatura, espantada i incapaç d'entendre el món que l'envolta, s'escapa, i la por s'escampa pel país. L'adaptació de 1931 de la novel·la de Mary Shelley, dirigida per James Whale, és una fita del cinema de terror i de ciència-ficció dels primers anys del sonor.",
+      ),
+      de(
+        'Henry Frankenstein, ein junger Wissenschaftler, der vom Geheimnis des Lebens besessen ist, setzt aus Teilen von Toten ein Wesen zusammen und erweckt es in einem abgelegenen Labor zum Leben. Das verängstigte Wesen, das die Welt um sich herum nicht versteht, entkommt, und Furcht breitet sich auf dem Land aus. James Whales Verfilmung von Mary Shelleys Roman aus dem Jahr 1931 ist ein Meilenstein des frühen Horror- und Science-Fiction-Kinos der Tonfilmzeit.',
+      ),
+      fr(
+        "Henry Frankenstein, un jeune savant obsédé par le secret de la vie, assemble une créature à partir de morceaux de cadavres et lui donne vie dans un laboratoire isolé. La créature, effrayée et incapable de comprendre le monde qui l'entoure, s'échappe, et la peur gagne la campagne. Cette adaptation de 1931 du roman de Mary Shelley, réalisée par James Whale, est un jalon du cinéma d'horreur et de science-fiction des débuts du parlant.",
+      ),
+      hi(
+        'जीवन के रहस्य के जुनून में डूबा युवा वैज्ञानिक हेनरी फ्रैंकेंस्टीन मृत शरीरों के अंगों से एक प्राणी तैयार करता है और एक सुनसान प्रयोगशाला में उसमें जान फूँक देता है। डरा हुआ और अपने आसपास की दुनिया को न समझ पाने वाला वह प्राणी भाग निकलता है, और पूरे इलाक़े में दहशत फैल जाती है। मेरी शेली के उपन्यास पर जेम्स व्हेल का 1931 का यह रूपांतरण सवाक सिनेमा के शुरुआती दौर की डरावनी और विज्ञान-कथा फ़िल्मों का एक मील का पत्थर है।',
+      ),
+      id(
+        'Henry Frankenstein, ilmuwan muda yang terobsesi pada rahasia kehidupan, merakit makhluk dari bagian-bagian tubuh orang mati dan menghidupkannya di sebuah laboratorium terpencil. Makhluk yang ketakutan dan tak mampu memahami dunia di sekitarnya itu melarikan diri, dan ketakutan menyebar ke seluruh pedesaan. Adaptasi tahun 1931 dari novel Mary Shelley karya James Whale ini menjadi tonggak film horor dan fiksi ilmiah pada masa awal film bersuara.',
+      ),
+      it(
+        "Henry Frankenstein, un giovane scienziato ossessionato dal segreto della vita, assembla una creatura con parti di cadaveri e le dà vita in un laboratorio isolato. La creatura, spaventata e incapace di comprendere il mondo che la circonda, fugge, e la paura si diffonde per la campagna. L'adattamento del 1931 del romanzo di Mary Shelley, diretto da James Whale, è una pietra miliare dell'horror e della fantascienza dei primi anni del sonoro.",
+      ),
+      ja(
+        '生命の秘密に取りつかれた若き科学者ヘンリー・フランケンシュタインは、死体の一部をつなぎ合わせて一体の生き物を作り、人里離れた研究室で命を吹き込む。おびえ、周囲の世界を理解できないその生き物は逃げ出し、恐怖が村々に広がっていく。メアリー・シェリーの小説をジェームズ・ホエールが映画化した1931年作で、トーキー初期のホラー・SF映画の金字塔。',
+      ),
+      pt(
+        'Henry Frankenstein, um jovem cientista obcecado pelo segredo da vida, monta uma criatura com partes de mortos e a traz à vida num laboratório isolado. A criatura, assustada e incapaz de compreender o mundo à sua volta, foge, e o medo se espalha pelo campo. A adaptação de 1931 do romance de Mary Shelley, dirigida por James Whale, é um marco do cinema de terror e de ficção científica do início do sonoro.',
+      ),
+      ru(
+        'Генри Франкенштейн, молодой учёный, одержимый тайной жизни, собирает существо из частей мёртвых тел и оживляет его в уединённой лаборатории. Напуганное и не понимающее окружающего мира создание убегает, и страх охватывает округу. Экранизация романа Мэри Шелли, снятая Джеймсом Уэйлом в 1931 году, — веха хоррора и научной фантастики раннего звукового кино.',
+      ),
+      tr(
+        "Yaşamın sırrına takıntılı genç bilim insanı Henry Frankenstein, ölülerin parçalarından bir yaratık oluşturur ve onu ıssız bir laboratuvarda hayata döndürür. Korkmuş ve çevresindeki dünyayı anlayamayan yaratık kaçar; korku tüm çevreye yayılır. James Whale'in Mary Shelley'nin romanından uyarladığı 1931 yapımı film, sesli sinemanın ilk yıllarındaki korku ve bilim kurgu filmlerinin dönüm noktalarından biridir.",
+      ),
+      zh(
+        '年轻科学家亨利·弗兰肯斯坦痴迷于生命的奥秘，他用死者的躯体部分拼成一个生命体，并在偏僻的实验室里赋予它生命。受到惊吓又无法理解周围世界的它逃走了，恐惧蔓延到整个乡间。这部1931年由詹姆斯·惠尔改编自玛丽·雪莱小说的影片，是有声电影早期恐怖与科幻片的里程碑。',
+      ),
+    ],
+    year: 1931,
+    runtimeMinutes: 70,
+    director: 'James Whale',
+    genres: ['horror', 'science-fiction'],
+    licenseId: 'PDM',
+    nonMonetizedLock: true,
+    attribution:
+      'Frankenstein (1931), directed by James Whale. Public domain in the United States.',
+    rights: {
+      sourceUrl: 'https://archive.org/details/frankenstein-1931-english',
+      licensor: 'Public domain (United States)',
+      notes:
+        'US public domain as of 1 January 2027 (registered 16 Nov 1931, LP2631; renewed 12 Oct 1959, R243591; 95-year term expired 31 Dec 2026). Original 1931 cut and audio; no modern logos, no FRANKENSTEIN trademark graphic, no Karloff likeness in artwork or promotion. US-only geoblock enforced.',
+    },
+    allowedCountries: ['US'],
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/frankenstein-1931-english/Frankenstein%20%281931%29%20English.m4v',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 480 },
+    poster: { at: 1320 },
+    trailer: { at: 1315, seconds: 10 },
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'city-lights-1931',
+    kind: 'movie',
+    title: 'City Lights',
+    synopsis: [
+      en(
+        'A penniless Tramp falls for a blind flower girl who mistakes him for a wealthy man. When he saves an eccentric millionaire who is generous only while drunk, the Tramp sets out to raise the money for an operation that could restore her sight. Written and directed by Charlie Chaplin, it is a silent comedy with synchronized music and intertitles.',
+      ),
+      es(
+        'Un vagabundo sin un céntimo se enamora de una florista ciega que lo toma por un hombre rico. Tras salvar a un millonario excéntrico que solo es generoso cuando está borracho, el vagabundo se propone reunir el dinero para una operación que podría devolverle la vista a la joven. Escrita y dirigida por Charlie Chaplin, es una comedia muda con música sincronizada e intertítulos.',
+      ),
+      ar(
+        'يقع متشرد مفلس في حب بائعة زهور كفيفة تظنه رجلًا ثريًا. وبعد أن ينقذ مليونيرًا غريب الأطوار لا يكون كريمًا إلا حين يسكر، يسعى المتشرد إلى جمع المال لعملية قد تعيد إليها بصرها. فيلم كوميدي صامت بموسيقى متزامنة وعناوين مكتوبة، كتبه وأخرجه تشارلي تشابلن.',
+      ),
+      bn(
+        'কপর্দকহীন এক ভবঘুরে একটি অন্ধ ফুলওয়ালি মেয়ের প্রেমে পড়ে, যে তাকে ধনী মানুষ ভাবে। নেশাগ্রস্ত অবস্থায় কেবল দরাজ হাতে দান করা এক খামখেয়ালি কোটিপতিকে বাঁচানোর পর ভবঘুরেটি মেয়েটির দৃষ্টি ফিরিয়ে দিতে পারে এমন একটি অস্ত্রোপচারের টাকা জোগাড়ে নামে। চার্লি চ্যাপলিনের লেখা ও পরিচালনায় সমন্বিত সংগীত ও আন্তঃশিরোনামসহ একটি নির্বাক কমেডি।',
+      ),
+      ca(
+        "Un rodamón sense cèntims s'enamora d'una florista cega que el pren per un home ric. Després de salvar un milionari excèntric que només és generós quan va begut, el rodamón es proposa reunir els diners per a una operació que podria tornar la vista a la noia. Escrita i dirigida per Charlie Chaplin, és una comèdia muda amb música sincronitzada i intertítols.",
+      ),
+      de(
+        'Ein mittelloser Landstreicher verliebt sich in ein blindes Blumenmädchen, das ihn für einen reichen Mann hält. Nachdem er einen exzentrischen Millionär gerettet hat, der nur betrunken großzügig ist, will der Landstreicher das Geld für eine Operation auftreiben, die ihr das Augenlicht zurückgeben könnte. Geschrieben und inszeniert von Charlie Chaplin: eine Stummfilmkomödie mit synchronisierter Musik und Zwischentiteln.',
+      ),
+      fr(
+        "Un vagabond sans le sou tombe amoureux d'une jeune fleuriste aveugle qui le prend pour un homme riche. Après avoir sauvé un millionnaire excentrique qui n'est généreux que lorsqu'il est ivre, le vagabond cherche à réunir l'argent d'une opération qui pourrait rendre la vue à la jeune fille. Écrit et réalisé par Charlie Chaplin, c'est une comédie muette avec musique synchronisée et intertitres.",
+      ),
+      hi(
+        'एक फक्कड़ आवारा एक नेत्रहीन फूलवाली लड़की से प्रेम कर बैठता है, जो उसे कोई अमीर आदमी समझती है। नशे में ही दरियादिल होने वाले एक सनकी करोड़पति की जान बचाने के बाद वह आवारा उस लड़की की आँखों की रोशनी लौटा सकने वाले ऑपरेशन के लिए पैसे जुटाने निकल पड़ता है। चार्ली चैपलिन की लिखी और निर्देशित, समकालिक संगीत और संवाद-पट्टिकाओं (इंटरटाइटल) वाली एक मूक हास्य फ़िल्म।',
+      ),
+      id(
+        'Seorang gelandangan tanpa uang jatuh cinta pada gadis penjual bunga yang buta dan mengira ia orang kaya. Setelah menyelamatkan seorang jutawan eksentrik yang hanya murah hati saat mabuk, si gelandangan berusaha mengumpulkan uang untuk operasi yang mungkin mengembalikan penglihatan sang gadis. Ditulis dan disutradarai Charlie Chaplin, komedi bisu ini dilengkapi musik tersinkronisasi dan kartu teks.',
+      ),
+      it(
+        "Un vagabondo senza un soldo si innamora di una fioraia cieca che lo scambia per un uomo ricco. Dopo aver salvato un milionario eccentrico, generoso solo quando è ubriaco, il vagabondo si mette a raccogliere il denaro per un'operazione che potrebbe restituirle la vista. Scritta e diretta da Charlie Chaplin, è una commedia muta con musica sincronizzata e didascalie.",
+      ),
+      ja(
+        '一文なしの浮浪者が、彼を金持ちと思い込む盲目の花売り娘に恋をする。酔ったときだけ気前がよくなる風変わりな大富豪を救った浮浪者は、彼女の視力を取り戻せるかもしれない手術の費用を工面しようと奔走する。チャールズ・チャップリンが脚本・監督を務めた、同期した音楽と字幕を備えたサイレント喜劇。',
+      ),
+      pt(
+        'Um vagabundo sem um tostão se apaixona por uma florista cega que o toma por um homem rico. Depois de salvar um milionário excêntrico, generoso apenas quando está bêbado, o vagabundo se empenha em juntar o dinheiro para uma operação que poderia devolver a visão à moça. Escrita e dirigida por Charlie Chaplin, é uma comédia muda com música sincronizada e intertítulos.',
+      ),
+      ru(
+        'Нищий бродяга влюбляется в слепую цветочницу, которая принимает его за богача. Спасши чудаковатого миллионера, щедрого лишь в подпитии, бродяга берётся собрать деньги на операцию, которая может вернуть девушке зрение. Написанная и поставленная Чарли Чаплином немая комедия с синхронизированной музыкой и надписями-интертитрами.',
+      ),
+      tr(
+        "Beş parasız bir serseri, onu zengin bir adam sanan kör bir çiçekçi kıza âşık olur. Yalnızca sarhoşken cömert davranan eksantrik bir milyonerin hayatını kurtaran serseri, kızın görme yetisini geri getirebilecek bir ameliyat için para toplamaya girişir. Charlie Chaplin'in yazıp yönettiği film, senkronize müzikli ve ara yazılı bir sessiz komedidir.",
+      ),
+      zh(
+        '一个身无分文的流浪汉爱上了一位盲眼卖花女，而她误以为他是富人。他救下一位只有醉酒时才慷慨的古怪百万富翁后，便开始为一场或许能让姑娘重见光明的手术筹钱。查理·卓别林编剧并执导，这是一部配有同步音乐和字幕卡的无声喜剧。',
+      ),
+    ],
+    year: 1931,
+    runtimeMinutes: 83,
+    director: 'Charlie Chaplin',
+    genres: ['comedy', 'drama'],
+    licenseId: 'PDM',
+    nonMonetizedLock: true,
+    attribution:
+      'City Lights (1931), written and directed by Charlie Chaplin. Public domain in the United States.',
+    rights: {
+      sourceUrl: 'https://archive.org/details/charlie-chaplin-city-lights-1931',
+      licensor: 'Public domain (United States)',
+      notes:
+        'US public domain as of 1 January 2027 (registered 1 Feb 1931; 95-year term expired 31 Dec 2026). Original 1931 synchronized mono soundtrack and English intertitles (verified mono, not Carl Davis stereo re-recording; no MK2/Criterion/Roy Export logos or extras). US-only geoblock enforced.',
+    },
+    allowedCountries: ['US'],
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/charlie-chaplin-city-lights-1931/Charlie%20Chaplin-City%20Lights%20%281931%29.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 1800 },
+    poster: { at: 4850 },
+    trailer: { at: 1795, seconds: 10 },
+    spokenAudioLanguages: ['zxx'],
+  },
+  {
+    slug: 'the-public-enemy-1931',
+    kind: 'movie',
+    title: 'The Public Enemy',
+    synopsis: [
+      en(
+        "Tom Powers and his friend Matt Doyle grow up in a working-class Chicago neighborhood, moving from petty theft to bootlegging during Prohibition. As Tom's money and violence grow, so does the cost to his family, above all his older brother Mike, who came home from the war. William A. Wellman's 1931 gangster drama is a landmark of pre-Code Hollywood.",
+      ),
+      es(
+        'Tom Powers y su amigo Matt Doyle crecen en un barrio obrero de Chicago y pasan de los pequeños hurtos al contrabando de alcohol durante la Ley Seca. A medida que crecen el dinero y la violencia de Tom, también aumenta el precio que paga su familia, sobre todo su hermano mayor Mike, que volvió de la guerra. El drama de gánsteres de 1931 dirigido por William A. Wellman es un hito del Hollywood anterior al Código Hays.',
+      ),
+      ar(
+        'ينشأ توم باورز وصديقه مات دويل في حيّ عمالي في شيكاغو، وينتقلان من السرقات الصغيرة إلى تهريب الكحول في عهد الحظر. ومع تزايد مال توم وعنفه، يزداد الثمن الذي تدفعه عائلته، وأولهم أخوه الأكبر مايك العائد من الحرب. دراما عصابات أخرجها ويليام أ. ويلمان عام 1931، وهي علامة فارقة في هوليوود ما قبل قانون الإنتاج.',
+      ),
+      bn(
+        'টম পাওয়ার্স ও তার বন্ধু ম্যাট ডয়েল শিকাগোর এক শ্রমজীবী পাড়ায় বড় হয় এবং ছিঁচকে চুরি থেকে নিষেধাজ্ঞার যুগে মদ চোরাচালানে জড়িয়ে পড়ে। টমের টাকা ও সহিংসতা যত বাড়ে, তার পরিবারকে তত বেশি মূল্য দিতে হয়, বিশেষ করে যুদ্ধ থেকে ফেরা তার বড় ভাই মাইককে। উইলিয়াম এ. ওয়েলম্যানের পরিচালনায় ১৯৩১ সালের এই গ্যাংস্টার নাটক প্রি-কোড যুগের হলিউডের এক মাইলফলক।',
+      ),
+      ca(
+        "Tom Powers i el seu amic Matt Doyle creixen en un barri obrer de Chicago i passen dels petits robatoris al contraban d'alcohol durant la Llei Seca. A mesura que creixen els diners i la violència de Tom, també augmenta el preu que paga la seva família, sobretot el seu germà gran Mike, que ha tornat de la guerra. El drama de gàngsters de 1931 dirigit per William A. Wellman és una fita de l'Hollywood anterior al Codi Hays.",
+      ),
+      de(
+        'Tom Powers und sein Freund Matt Doyle wachsen in einem Arbeiterviertel von Chicago auf und steigen vom Kleindiebstahl zum Alkoholschmuggel der Prohibitionszeit auf. Mit Toms Geld und Gewalt wächst auch der Preis, den seine Familie zahlt, vor allem sein älterer Bruder Mike, der aus dem Krieg heimgekehrt ist. William A. Wellmans Gangsterdrama von 1931 ist ein Meilenstein des Hollywoods vor dem Hays Code.',
+      ),
+      fr(
+        "Tom Powers et son ami Matt Doyle grandissent dans un quartier ouvrier de Chicago et passent du petit vol à la contrebande d'alcool au temps de la Prohibition. À mesure que l'argent et la violence de Tom augmentent, le prix que paie sa famille s'alourdit, surtout pour son frère aîné Mike, revenu de la guerre. Ce drame de gangsters de 1931, réalisé par William A. Wellman, est un jalon du Hollywood d'avant le code Hays.",
+      ),
+      hi(
+        'टॉम पावर्स और उसका दोस्त मैट डॉयल शिकागो के एक मेहनतकश मोहल्ले में बड़े होते हैं और छोटी-मोटी चोरियों से शराबबंदी के दौर में शराब की तस्करी तक पहुँच जाते हैं। जैसे-जैसे टॉम का पैसा और उसकी हिंसा बढ़ती है, उसके परिवार को चुकाई जाने वाली क़ीमत भी बढ़ती है, ख़ासकर युद्ध से लौटे उसके बड़े भाई माइक को। विलियम ए. वेलमैन का 1931 का यह गैंगस्टर ड्रामा हेज़ कोड से पहले के हॉलीवुड का एक मील का पत्थर है।',
+      ),
+      id(
+        'Tom Powers dan sahabatnya, Matt Doyle, tumbuh di permukiman kelas pekerja di Chicago dan beralih dari pencurian kecil-kecilan ke penyelundupan minuman keras pada masa Larangan. Seiring bertambahnya uang dan kekerasan Tom, bertambah pula harga yang harus dibayar keluarganya, terutama kakak laki-lakinya, Mike, yang pulang dari perang. Drama gangster tahun 1931 karya William A. Wellman ini menjadi tonggak Hollywood sebelum Kode Hays.',
+      ),
+      it(
+        "Tom Powers e il suo amico Matt Doyle crescono in un quartiere operaio di Chicago e passano dai piccoli furti al contrabbando di alcol durante il Proibizionismo. Man mano che crescono il denaro e la violenza di Tom, cresce anche il prezzo che paga la sua famiglia, soprattutto il fratello maggiore Mike, tornato dalla guerra. Il dramma di gangster del 1931 diretto da William A. Wellman è una pietra miliare dell'Hollywood precedente al Codice Hays.",
+      ),
+      ja(
+        'トム・パワーズと友人のマット・ドイルは、シカゴの労働者街で育ち、こそ泥から禁酒法時代の密造酒の密売へと手を染めていく。トムの金と暴力が膨らむほど、家族が払う代償も大きくなり、とりわけ戦地から戻った兄マイクに重くのしかかる。ウィリアム・A・ウェルマン監督による1931年のギャング映画で、ヘイズ・コード以前のハリウッドを代表する一本。',
+      ),
+      pt(
+        'Tom Powers e seu amigo Matt Doyle crescem num bairro operário de Chicago e passam dos pequenos furtos ao contrabando de bebidas durante a Lei Seca. À medida que o dinheiro e a violência de Tom aumentam, cresce também o preço pago por sua família, sobretudo pelo irmão mais velho, Mike, que voltou da guerra. O drama de gângsteres de 1931 dirigido por William A. Wellman é um marco da Hollywood anterior ao Código Hays.',
+      ),
+      ru(
+        'Том Пауэрс и его друг Мэтт Дойл растут в рабочем квартале Чикаго и от мелких краж переходят к контрабанде спиртного времён «сухого закона». Чем больше становятся деньги и жестокость Тома, тем дороже платит его семья, прежде всего старший брат Майк, вернувшийся с войны. Гангстерская драма Уильяма А. Уэллмана 1931 года — веха голливудского кино до введения кодекса Хейса.',
+      ),
+      tr(
+        "Tom Powers ve arkadaşı Matt Doyle, Chicago'nun bir işçi mahallesinde büyür ve küçük hırsızlıklardan alkol yasağı döneminin kaçak içki işine geçer. Tom'un parası ve şiddeti arttıkça ailesinin ödediği bedel de artar; bu bedeli en çok savaştan dönen ağabeyi Mike öder. William A. Wellman'ın 1931 yapımı gangster draması, Hays Yasası öncesi Hollywood'un dönüm noktalarından biridir.",
+      ),
+      zh(
+        '汤姆·鲍尔斯和朋友马特·道尔在芝加哥的工人街区长大，从小偷小摸发展到禁酒令时期的私酒买卖。随着汤姆的金钱和暴力不断膨胀，他的家人付出的代价也越来越大，尤其是从战场归来的哥哥迈克。这部由威廉·A·韦尔曼执导的1931年黑帮剧情片，是海斯法典之前好莱坞的里程碑。',
+      ),
+    ],
+    year: 1931,
+    runtimeMinutes: 84,
+    director: 'William A. Wellman',
+    genres: ['drama'],
+    licenseId: 'PDM',
+    nonMonetizedLock: true,
+    attribution:
+      'The Public Enemy (1931), directed by William A. Wellman. Public domain in the United States.',
+    rights: {
+      sourceUrl:
+        'https://archive.org/details/the-public-enemy-1931-james-cagney-joan-blondell-jean-harlow-dir.-william-a.-wellman-720p',
+      licensor: 'Public domain (United States)',
+      notes:
+        'US public domain as of 1 January 2027 (registered 4 May 1931; 95-year term expired 31 Dec 2026). Original 1931 pre-Code cut and Vitaphone soundtrack; excludes the 1954 re-release prologue and modern logos. US-only geoblock enforced.',
+    },
+    allowedCountries: ['US'],
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/the-public-enemy-1931-james-cagney-joan-blondell-jean-harlow-dir.-william-a.-wellman-720p/The%20Public%20Enemy%20%281931%29%20%5BJames%20Cagney%2C%20Joan%20Blondell%2C%20Jean%20Harlow%3B%20Dir.%20William%20A.%20Wellman%3B%20720p%5D.mp4',
+      mime: 'video/mp4',
+    },
+    backdrop: { at: 1100 },
+    poster: { at: 3100 },
+    trailer: { at: 1095, seconds: 10 },
+    spokenAudioLanguages: ['en'],
+  },
+  {
+    slug: 'monkey-business-1931',
+    kind: 'movie',
+    title: 'Monkey Business',
+    synopsis: [
+      en(
+        "Four wisecracking stowaways sneak aboard an ocean liner bound for America, hiding in barrels of kippered herring. Chased from one end of the ship to the other, they dodge the crew, talk their way into the first-class lounge and get tangled up with two rival gangsters and their wives. Norman Z. McLeod's 1931 comedy is a showcase of fast, anarchic slapstick.",
+      ),
+      es(
+        'Cuatro polizones deslenguados se cuelan en un transatlántico rumbo a América escondidos en barriles de arenques. Perseguidos de un extremo a otro del barco, esquivan a la tripulación, se las ingenian para entrar en el salón de primera clase y acaban enredados con dos gánsteres rivales y sus esposas. La comedia de 1931 dirigida por Norman Z. McLeod es un festival de gags rápidos y anárquicos.',
+      ),
+      ar(
+        'يتسلل أربعة متسللين ساخرين إلى سفينة ركاب متجهة إلى أمريكا مختبئين في براميل من سمك الرنجة المدخّن. وبعد مطاردة من طرف السفينة إلى طرفها الآخر، يراوغون الطاقم ويتحايلون للوصول إلى صالون الدرجة الأولى ويتورطون مع زعيمَي عصابتين متنافستين وزوجتيهما. كوميديا عام 1931 من إخراج نورمان ز. ماكليود، عرضٌ للهزل السريع الفوضوي.',
+      ),
+      bn(
+        'চারজন ঠাট্টাবাজ লুকিয়ে যাত্রী আমেরিকাগামী এক সমুদ্রযানে চড়ে বসে, লুকিয়ে থাকে ধোঁয়া-দেওয়া হেরিং মাছের পিপের ভেতর। জাহাজের এ মাথা থেকে ও মাথা তাড়া খেয়ে তারা নাবিকদের ফাঁকি দেয়, কথার জোরে প্রথম শ্রেণির লাউঞ্জে ঢুকে পড়ে এবং দুই প্রতিদ্বন্দ্বী গ্যাংস্টার ও তাদের স্ত্রীদের সঙ্গে জড়িয়ে যায়। নরম্যান জেড. ম্যাকলিওডের ১৯৩১ সালের এই কমেডি দ্রুত, নৈরাজ্যিক হাস্যরসের এক প্রদর্শনী।',
+      ),
+      ca(
+        "Quatre polissons burlaners s'introdueixen d'amagat en un transatlàntic que va cap a Amèrica, amagats en barrils d'areng. Perseguits d'un extrem a l'altre del vaixell, esquiven la tripulació, aconsegueixen entrar al saló de primera classe i s'embolliquen amb dos gàngsters rivals i les seves dones. La comèdia de 1931 dirigida per Norman Z. McLeod és una mostra de gags ràpids i anàrquics.",
+      ),
+      de(
+        'Vier schlagfertige blinde Passagiere schleichen sich, versteckt in Fässern mit Räucherheringen, an Bord eines Ozeandampfers nach Amerika. Quer über das Schiff gejagt, entwischen sie der Besatzung, schwatzen sich in den Salon der ersten Klasse und verstricken sich mit zwei rivalisierenden Gangstern und deren Frauen. Norman Z. McLeods Komödie von 1931 ist ein Schaufenster für schnellen, anarchischen Klamauk.',
+      ),
+      fr(
+        "Quatre passagers clandestins à la langue bien pendue montent à bord d'un paquebot à destination de l'Amérique, cachés dans des tonneaux de harengs fumés. Pourchassés d'un bout à l'autre du navire, ils échappent à l'équipage, s'invitent dans le salon de première classe et se retrouvent mêlés à deux gangsters rivaux et à leurs épouses. Cette comédie de 1931, réalisée par Norman Z. McLeod, est une vitrine du burlesque rapide et anarchique.",
+      ),
+      hi(
+        'चार मसख़रे चोरी-छिपे सवार अमेरिका जा रहे एक समुद्री जहाज़ पर धुएँ में पकाई गई हेरिंग मछलियों के पीपों में छिपकर चढ़ जाते हैं। जहाज़ के एक सिरे से दूसरे सिरे तक खदेड़े जाने पर वे चालक दल को चकमा देते हैं, बातों के दम पर प्रथम श्रेणी के लाउंज में जा घुसते हैं और दो प्रतिद्वंद्वी गैंगस्टरों और उनकी पत्नियों के झमेले में फँस जाते हैं। नॉर्मन ज़ेड. मैकलियोड की 1931 की यह कॉमेडी तेज़, अराजक हँसी-मज़ाक का नमूना है।',
+      ),
+      id(
+        'Empat penumpang gelap yang pandai bercanda menyelinap ke kapal laut tujuan Amerika dengan bersembunyi di dalam tong ikan haring asap. Dikejar dari ujung ke ujung kapal, mereka mengelabui awak kapal, menyusup ke ruang santai kelas satu dengan akal bulus, dan terseret urusan dua gangster yang bersaing beserta istri mereka. Komedi tahun 1931 karya Norman Z. McLeod ini menampilkan lawakan slapstick yang cepat dan kacau.',
+      ),
+      it(
+        "Quattro clandestini dalla battuta pronta si imbarcano su un transatlantico diretto in America nascosti in barili di aringhe affumicate. Inseguiti da un capo all'altro della nave, sfuggono all'equipaggio, si intrufolano con la parlantina nel salone di prima classe e si ritrovano coinvolti con due gangster rivali e le loro mogli. La commedia del 1931 diretta da Norman Z. McLeod è una vetrina di slapstick veloce e anarchico.",
+      ),
+      ja(
+        '口の減らない四人の密航者が、燻製ニシンの樽に隠れてアメリカ行きの大型客船に忍び込む。船内を端から端まで追い回されながら、乗組員の目をかわし、口八丁で一等ラウンジに入り込み、対立する二人のギャングとその妻たちを巡る騒動に首を突っ込むことになる。ノーマン・Z・マクロード監督による1931年のコメディで、スピード感あふれるアナーキーなドタバタ劇が見どころ。',
+      ),
+      pt(
+        'Quatro clandestinos de língua afiada embarcam num transatlântico rumo à América escondidos em barris de arenque defumado. Perseguidos de uma ponta à outra do navio, escapam da tripulação, entram na sala de primeira classe na base da lábia e acabam envolvidos com dois gângsteres rivais e suas esposas. A comédia de 1931 dirigida por Norman Z. McLeod é uma vitrine de pastelão rápido e anárquico.',
+      ),
+      ru(
+        'Четверо языкастых безбилетников пробираются на океанский лайнер, идущий в Америку, спрятавшись в бочках с копчёной сельдью. Их гоняют из конца в конец корабля, но они ускользают от команды, красноречием пробираются в салон первого класса и ввязываются в историю с двумя враждующими гангстерами и их жёнами. Комедия Нормана З. Маклеода 1931 года — образец стремительного, анархичного фарса.',
+      ),
+      tr(
+        "Dilleri keskin dört kaçak yolcu, tütsülenmiş ringa balığı fıçılarına saklanarak Amerika'ya giden bir transatlantiğe gizlice biner. Geminin bir ucundan öbür ucuna kovalanırken mürettebattan kaçar, lafla birinci sınıf salona girer ve birbirine rakip iki gangster ile eşlerinin işine karışır. Norman Z. McLeod'un 1931 yapımı komedisi, hızlı ve başıboş bir slapstick gösterisidir.",
+      ),
+      zh(
+        '四名油嘴滑舌的偷渡客躲在熏鲱鱼桶里，混上一艘开往美国的远洋客轮。他们在船上被从一头追到另一头，躲过船员，靠一张嘴混进头等舱休息室，还卷入了两个敌对黑帮分子及其妻子之间的纠葛。诺曼·Z·麦克劳德执导的这部1931年喜剧，是快节奏、天马行空的闹剧大展示。',
+      ),
+    ],
+    year: 1931,
+    runtimeMinutes: 77,
+    director: 'Norman Z. McLeod',
+    genres: ['comedy'],
+    licenseId: 'PDM',
+    nonMonetizedLock: true,
+    attribution:
+      'Monkey Business (1931), directed by Norman Z. McLeod. Public domain in the United States.',
+    rights: {
+      sourceUrl: 'https://archive.org/details/monkey-business_202309',
+      licensor: 'Public domain (United States)',
+      notes:
+        'US public domain as of 1 January 2027 (registered 17 Sep 1931; 95-year term expired 31 Dec 2026). Original 1931 Marx Brothers film (not 1952) and soundtrack; trimStartSec=33 removes the modern Universal Studios globe logo (0-22s) and post-1934 PCA reissue certificate (24-32s), starting cleanly on the 1931 Paramount opening. No Marx Brothers likenesses in artwork. US-only geoblock enforced.',
+    },
+    allowedCountries: ['US'],
+    featuredRank: null,
+    download: {
+      url: 'https://archive.org/download/monkey-business_202309/Monkey%20Business.mp4',
+      mime: 'video/mp4',
+      trimStartSec: 33,
+    },
+    backdrop: { at: 92 },
+    poster: { at: 1167 },
+    trailer: { at: 90, seconds: 10 },
+    spokenAudioLanguages: ['en'],
   },
 ];
