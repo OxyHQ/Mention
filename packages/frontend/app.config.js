@@ -435,6 +435,8 @@ module.exports = (_config) => {
               color: '#ffffff',
             },
           ]);
+          // Keep the preview unobstructed. The shake menu and Metro shortcuts still work.
+          if (preview) base.push(['expo-dev-client', { toolsButton: false }]);
           // LiveKit WebRTC plugin for audio spaces
           base.push('@livekit/react-native-expo-plugin');
           // Native share extension — receives text/URL from OS share sheet
