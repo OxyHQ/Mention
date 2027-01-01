@@ -94,7 +94,8 @@ Search open, reloading the development client could leave all three fragments
 and their back records in the activity. Back then tried to recreate a screen
 in the removed container. On host drop, remove its own contiguous back
 records and its root in a single reordered batch. Keep the stack on ordinary
-window detach, including while another screen covers the host.
+window detach, including while another screen covers the host. A pending
+fragment commit must ignore its callback if Fabric already dropped the host.
 
 Run `packages/frontend/scripts/perf/android-stack-reload.sh` on a connected
 Android preview with Metro running and Search pushed from Explore. After it

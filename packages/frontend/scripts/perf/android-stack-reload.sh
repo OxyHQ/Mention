@@ -19,20 +19,24 @@ stack() {
 
 pid=$(preview_pid) || { echo 'Bring the debug preview to the foreground.' >&2; exit 1; }
 before=$(stack)
-if [[ -z "$pid" || "$before" != *$'\n'* ]]; then
-  echo 'Start on a pushed screen with a back stack.' >&2
+if [[ -z "$pid" || $(awk 'NF { n++ } END { print n+0 }' <<<"$before") != 3 ]]; then
+  echo 'Start on Search pushed from Explore with Home underneath.' >&2
   exit 1
 fi
 "${adb_cmd[@]}" shell am broadcast -p "$app" -a "$app.RELOAD_APP_ACTION" >/dev/null
+previous=""
 deadline=$((SECONDS + 45))
 while ((SECONDS < deadline)); do
   sleep 0.5
   [[ "$(preview_pid)" == "$pid" ]] || { echo 'Preview closed or restarted.' >&2; exit 1; }
   after=$(stack)
-  if [[ -n "$after" && "$after" != *$'\n'* ]] && ! grep -Fxq "$after" <<<"$before"; then
+  # The new stack can pass through one screen while it is still mounting.
+  if [[ -n "$after" && "$after" == "$previous" && "$after" != *$'\n'* ]] &&
+    ! grep -Fxq "$after" <<<"$before"; then
     echo 'Reload left one new root screen in the same process.'
     exit 0
   fi
+  previous="$after"
 done
 echo 'Reload failed to replace the previous Android stack.' >&2
 exit 1

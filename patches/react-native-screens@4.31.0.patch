@@ -57,12 +57,15 @@ index 929c41ed8b97b98c0bd95004b12572ed99f54bb4..809425cc5681c1e4e0323d1f5d9648ee
              commitTransaction(tx, op.allowStateLoss)
          }
 diff --git a/android/src/main/java/com/swmansion/rnscreens/gamma/stack/host/StackContainer.kt b/android/src/main/java/com/swmansion/rnscreens/gamma/stack/host/StackContainer.kt
-index 483ce36125459be81eaa536b153bd2a5803db5af..0ddba71c89d3e9ce1da00c8f0ffbde26411c44e1 100644
+index 483ce36125459be81eaa536b153bd2a5803db5af..8f45666135c8a42a6cbfe452cd384e348bb18d5b 100644
 --- a/android/src/main/java/com/swmansion/rnscreens/gamma/stack/host/StackContainer.kt
 +++ b/android/src/main/java/com/swmansion/rnscreens/gamma/stack/host/StackContainer.kt
-@@ -86,3 +86,27 @@ internal class StackContainer(
+@@ -86,3 +86,30 @@ internal class StackContainer(
++    private var dropped = false
++
 +    /** Release the stack on a Fabric drop, never on temporary window detach. */
 +    internal fun tearDown() {
++        dropped = true
 +        val root = stackModel.firstOrNull() ?: return
 +        // A reload can remove the view before dropping its host.
 +        val manager = fragmentManager ?: stackModel.last().takeIf { it.isAdded }?.parentFragmentManager ?: return
@@ -88,7 +91,7 @@ index 483ce36125459be81eaa536b153bd2a5803db5af..0ddba71c89d3e9ce1da00c8f0ffbde26
      internal fun setupFragmentManger() {
          fragmentManager =
              checkNotNull(FragmentManagerHelper.findFragmentManagerForView(this)) {
-@@ -152,15 +176,23 @@ internal class StackContainer(
+@@ -152,15 +179,23 @@ internal class StackContainer(
                      "[RNScreens] Unable to find a fragment to pop"
                  }
  
@@ -118,7 +121,7 @@ index 483ce36125459be81eaa536b153bd2a5803db5af..0ddba71c89d3e9ce1da00c8f0ffbde26
          }
  
          pendingPushOperations.forEach { operation ->
-@@ -171,6 +203,7 @@ internal class StackContainer(
+@@ -171,6 +206,7 @@ internal class StackContainer(
                      newFragment,
                      containerViewId = this.id,
                      addToBackStack = stackModel.isNotEmpty(),
@@ -126,7 +129,7 @@ index 483ce36125459be81eaa536b153bd2a5803db5af..0ddba71c89d3e9ce1da00c8f0ffbde26
                  ),
              )
              stackModel.add(newFragment)
-@@ -210,16 +243,16 @@ internal class StackContainer(
+@@ -210,16 +246,16 @@ internal class StackContainer(
          }
  
      private fun updateTopFragment() {
@@ -136,7 +139,7 @@ index 483ce36125459be81eaa536b153bd2a5803db5af..0ddba71c89d3e9ce1da00c8f0ffbde26
 -        check(fragments.isNotEmpty()) { "[RNScreens] Empty fragment manager while attempting to update top fragment" }
 -        fragments.forEach { it.onResignTopFragment() }
 -        fragments.last().onBecomeTopFragment()
-+        if (stackModel.isEmpty()) return // Dropped before the pending commit.
++        if (dropped) return // A pending commit can outlive its host.
 +        // Covered fragments are detached, so FragmentManager's added list holds only the top
 +        // fragment - the model is the only place all of them can be resigned from.
 +        check(stackModel.isNotEmpty()) { "[RNScreens] Empty stack model while attempting to update top fragment" }
