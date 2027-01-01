@@ -18,6 +18,13 @@ avoid mounting a hidden native header. Remove that hunk once upstream honors
 with its navigation core. The cold deep-link browser gate lives in
 `packages/e2e/tests/deep-link-boot.spec.ts`.
 
+On a cold link, `populateParams` copied every dynamic segment into every parent
+layout. The next sibling then inherited stale ids from the retained parent.
+Layouts now receive their own path parameters and those of their ancestors.
+The leaf still receives every path parameter. Remove this hunk when
+`packages/frontend/lib/navigation/__tests__/routeParamScope.test.tsx` passes
+against upstream Expo Router on Android and web.
+
 The same patch carries the predictive Back ownership backport, the seeded-params
 forwarding and navigator-state retention (`docs/audits/2026-10-31-predictive-back`).
 Forwarded from 58.0.24 to 58.0.30 unchanged except one merge: 58.0.30 wraps the
