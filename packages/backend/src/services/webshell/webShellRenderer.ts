@@ -25,12 +25,13 @@ import {
   schemaOrgProfileType,
   siteStructuredData,
   interfaceLanguageOf,
-  INTERFACE_LANGUAGES,
+  type INTERFACE_LANGUAGES,
 } from '@mention/shared-types/seo';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { isAbsoluteHttpUrl, resolveMediaRef } from '../../utils/mediaResolver';
 import { config } from '../../config';
 import type { PrerenderPost } from './prerender';
+import { exploreCopy, pageLanguageOf } from './publicPageLinks';
 
 /** Normalized OG payload injected into a shell for one profile / post URL. */
 export interface OgData {
@@ -187,22 +188,27 @@ export function mapAppRouteOg(path: string, label: string | undefined, noindex: 
   };
 }
 
-/** `/explore`: the English of the app's `seo.explore.*`, which replaces these once it loads. */
-export function mapExploreOg(): OgData {
+/**
+ * `/explore`, in the language `?hl=` asked for (`requestedInterfaceLanguage`: English, Spanish or Catalan words, English for any other), which
+ * the app's own `seo.explore.*` replaces once it loads. One canonical page, as every page `?hl=` localizes.
+ */
+export function mapExploreOg(language?: unknown): OgData {
   const name = config.deployment?.branding.name ?? 'Mention';
   const url = `${WEB_ORIGIN}/explore`;
+  const page = pageLanguageOf(language);
+  const copy = exploreCopy(page);
   return {
-    title: `Explore - ${name}`,
-    description: `Discover trending topics, popular posts, and interesting people on ${name}.`,
+    title: copy.title(name),
+    description: copy.description(name),
     url,
     type: 'website',
     robots: 'index,follow',
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
-      name: 'Explore',
+      name: copy.name,
       url,
-      breadcrumb: breadcrumbList([homeCrumb(), { name: 'Explore', url }]),
+      breadcrumb: breadcrumbList([homeCrumb(), { name: copy.name, url }]),
       isPartOf: { '@id': `${WEB_ORIGIN}/#website` },
     },
   };

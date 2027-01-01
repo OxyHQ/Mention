@@ -20,6 +20,7 @@
  * (20, 129), the name at 24 px bold at y 235, the handle, two rows of counts,
  * the link chips, the join date, the tab strip at y 436.
  */
+import { type PageLanguage, renderSiteFooter } from './publicPageLinks';
 import { escapeHtml } from './webShellRenderer';
 import {
   PRERENDER_ELEMENT_ID,
@@ -177,6 +178,7 @@ export function renderPrerenderProfile(
   profilePath: string,
   posts: readonly PrerenderListPost[] = [],
   more: readonly PrerenderListPost[] = [],
+  language: PageLanguage = 'en',
 ): string {
   // Both banners are in the page when there are two, and the CSS shows one (`profileFrameCss`). Lazy, so the
   // one the scheme hides is never fetched; the one it shows is the page's preloaded LCP image (`lcpPreloadHtml`).
@@ -221,6 +223,7 @@ export function renderPrerenderProfile(
     `<nav class="mp-tabs" aria-label="Profile">${TABS.map((tab, index) => `<span${index === 0 ? ' class="mp-tab-on"' : ''}>${tab}</span>`).join('')}</nav>` +
     `<section class="mp-timeline" aria-label="Posts">${renderTimelineRows(posts)}</section>` +
     renderPostList(more, 'More posts') +
+    renderSiteFooter(language) +
     `</main></div>`
   );
 }

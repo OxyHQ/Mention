@@ -49,12 +49,24 @@ carry theirs too, and a post page lists up to 20 replies under the post:
   GitHub, Oxy, Newsroom, Terms, Privacy, Consumer Health Data Privacy), in the address's language
   ([below](#the-homepage-in-each-language)); the shell's `<noscript>` says the
   same;
-- explore: `<h1>Explore Mention</h1>`, the newest 20 indexed posts (replies left
-  out) and 20 hashtags in use, in the shell's `<noscript>` too;
+- explore: a title and a short description of what Explore shows ("Explore
+  Fediverse and Bluesky conversations on Mention", in English, Spanish and
+  Catalan by `?hl=`, one canonical page), then its links grouped under
+  Hashtags (20 in use), People (the authors of the posts below, once each)
+  and Posts (the newest 20 indexed posts, replies left out), in the shell's
+  `<noscript>` too;
 - hashtag: the tag, the latest 20 indexable posts and the hashtags they share;
 - channel and profile: name, bio, avatar (`alt` = the name), the latest 20
   posts, and for a remote account the link to its page on its own server;
 - every listed post links `/p/<id>`.
+
+Every one of these pages, and a catalog film's, links back to the homepage
+from a footer (`publicPageLinks.ts`): `<a href="https://mention.org/">Mention</a>`,
+`…/?hl=es` or `…/?hl=ca` when the address asks for that language; a Watch page's
+footer adds Explore, with the same `?hl=`. A post, a Watch page and a film add a
+short breadcrumb: Mention, then the author (post) or Watch, then the page. The
+homepage's own footer links `@mention`. All of it sits in the frame that browsers
+that run scripts never paint.
 
 A list holds only posts whose own page is indexed (`indexablePost`), is cached
 like the card, and a cold one takes a token from the post pages' render budget;

@@ -15,6 +15,13 @@ import type { WatchTab } from '@mention/shared-types/film';
 import { WATCH_TAB_SLUGS } from '@mention/shared-types/film';
 import { config } from '../../config';
 import { renderLinkList } from './prerender';
+import {
+  type PageLanguage,
+  renderCrumbs,
+  renderSiteFooter,
+  watchStep,
+  pageLinkCopy,
+} from './publicPageLinks';
 import { breadcrumbList, escapeHtml, homeCrumb, type OgData } from './webShellRenderer';
 
 /** One title or video a Watch page lists. */
@@ -179,8 +186,15 @@ export function mapWatchTabOg(
   };
 }
 
-/** A Watch page's first frame and `<noscript>`: its title, its intro, the other tabs and what it lists. */
-export function watchTabContent(tab: WatchTab, entries: readonly WatchListEntry[]): string {
+/**
+ * A Watch page's first frame and `<noscript>`: its breadcrumb (Mention, Watch, the tab), its title, its intro, the
+ * other tabs and what it lists, and the links back to the homepage and Explore in `language`.
+ */
+export function watchTabContent(
+  tab: WatchTab,
+  entries: readonly WatchListEntry[],
+  language: PageLanguage = 'en',
+): string {
   const words = watchTabWords(tab);
   const tabs = (['all', 'films', 'documentaries', 'series', 'videos', 'clips'] as const)
     .filter((other) => other !== tab)
@@ -192,10 +206,16 @@ export function watchTabContent(tab: WatchTab, entries: readonly WatchListEntry[
     href: new URL(entry.url).pathname,
     label: entry.name,
   }));
+  const crumbs =
+    tab === 'all'
+      ? [{ label: watchStep().label }]
+      : [watchStep(), { label: pageLinkCopy(language).watchTabs[tab] }];
   return (
+    renderCrumbs(crumbs, language) +
     `<h1 class="mp-title">${escapeHtml(words.title)}</h1>` +
     `<p class="mp-lead">${escapeHtml(words.intro)}</p>` +
     renderLinkList(listed, words.name) +
-    renderLinkList(tabs, 'More to watch')
+    renderLinkList(tabs, 'More to watch') +
+    renderSiteFooter(language, { explore: true })
   );
 }

@@ -14,6 +14,13 @@ import {
   renderPostList,
   richText,
 } from './prerender';
+import {
+  exploreCopy,
+  type PageLanguage,
+  renderCrumbs,
+  renderSiteFooter,
+  watchStep,
+} from './publicPageLinks';
 import { escapeHtml } from './webShellRenderer';
 
 /**
@@ -26,6 +33,8 @@ export function homeContent(page: {
   description: string;
   hashtags: readonly string[];
   copy?: HomePageCopy;
+  /** Mention's own profile, which the footer links (`@mention`); none on another deployment. */
+  mentionProfileUrl?: string;
 }): string {
   const { copy } = page;
   const hashtags = renderLinkList(
@@ -36,7 +45,7 @@ export function homeContent(page: {
     `<h1 class="mp-title">${escapeHtml(page.heading)}</h1>` +
     `<p class="mp-lead">${escapeHtml(page.description)}</p>` +
     (copy
-      ? homeAbout(copy) + hashtags + homeFooter(copy)
+      ? homeAbout(copy) + hashtags + homeFooter(copy, page.mentionProfileUrl)
       : renderLinkList([{ href: '/explore', label: 'Explore posts and people' }], 'Start here') +
         hashtags)
   );
@@ -53,25 +62,47 @@ function homeAbout(copy: HomePageCopy): string {
   );
 }
 
-function homeFooter(copy: HomePageCopy): string {
-  const links = copy.footer
+function homeFooter(copy: HomePageCopy, mentionProfileUrl?: string): string {
+  const links = [
+    ...copy.footer,
+    ...(mentionProfileUrl ? [{ href: mentionProfileUrl, label: '@mention' }] : []),
+  ]
     .map((link) => `<li><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></li>`)
     .join('');
   return `<footer class="mp-footer"><nav aria-label="${escapeHtml(copy.footerLabel)}"><ul class="mp-links">${links}</ul></nav></footer>`;
 }
 
-/** Explore: the newest posts and the hashtags in use, as its frame and `<noscript>` say them. */
+/**
+ * Explore: what it shows, and its links grouped under headings — the hashtags in use, the people
+ * who wrote the newest posts, and the posts — as its frame and `<noscript>` say them, in `language`.
+ */
 export function exploreContent(page: {
   title: string;
   description: string;
   posts: readonly PrerenderListPost[];
   hashtags: readonly string[];
+  language?: PageLanguage;
 }): string {
+  const language = page.language ?? 'en';
+  const copy = exploreCopy(language);
+  const seen = new Set<string>();
+  const people = page.posts.flatMap(({ author }) => {
+    if (!author.profilePath || seen.has(author.profilePath)) return [];
+    seen.add(author.profilePath);
+    return [
+      {
+        href: author.profilePath,
+        label: author.handle ? `${author.name} @${author.handle}` : author.name,
+      },
+    ];
+  });
   return (
     `<h1 class="mp-title">${escapeHtml(page.title)}</h1>` +
     `<p class="mp-lead">${escapeHtml(page.description)}</p>` +
-    renderPostList(page.posts, 'Recent posts') +
-    renderLinkList(hashtagLinks(page.hashtags), 'Trending hashtags')
+    renderLinkList(hashtagLinks(page.hashtags), copy.hashtagsHeading) +
+    renderLinkList(people, copy.peopleHeading) +
+    renderPostList(page.posts, copy.postsHeading) +
+    renderSiteFooter(language)
   );
 }
 
@@ -79,11 +110,13 @@ export function hashtagContent(page: {
   tag: string;
   posts: readonly PrerenderListPost[];
   related: readonly string[];
+  language?: PageLanguage;
 }): string {
   return (
     `<h1 class="mp-title">#${escapeHtml(page.tag)}</h1>` +
     renderPostList(page.posts, 'Latest posts') +
-    renderLinkList(hashtagLinks(page.related), 'Related hashtags')
+    renderLinkList(hashtagLinks(page.related), 'Related hashtags') +
+    renderSiteFooter(page.language ?? 'en')
   );
 }
 
@@ -95,6 +128,7 @@ export function accountContent(page: {
   /** A remote account's page on its own server. */
   originUrl?: string;
   posts: readonly PrerenderListPost[];
+  language?: PageLanguage;
 }): string {
   const avatar = page.avatar
     ? `<img class="mp-avatar" src="${escapeHtml(page.avatar)}" width="82" height="82" alt="${escapeHtml(page.name)}">`
@@ -104,12 +138,14 @@ export function accountContent(page: {
     `<h1 class="mp-title">${escapeHtml(page.name)}</h1>` +
     `<div class="mp-handle">@${escapeHtml(page.handle)}${originLink(page.originUrl)}</div>` +
     (page.bio ? `<p class="mp-lead">${richText(page.bio)}</p>` : '') +
-    renderPostList(page.posts, 'Latest posts')
+    renderPostList(page.posts, 'Latest posts') +
+    renderSiteFooter(page.language ?? 'en')
   );
 }
 
 /**
- * A catalog film's page as its first frame and `<noscript>` say it, as the page draws it: its title,
+ * A catalog film's page as its first frame and `<noscript>` say it, as the page draws it: its breadcrumb (Mention, Watch, the film),
+ * its title,
  * the one credit line its license asks for (who holds its rights, and the license linked), its facts
  * (year, length and genres, its age rating), its synopsis and its director, its post's counts in the
  * post page's words (a count its owner hides, or one that could not be read, is left out); and the
@@ -132,7 +168,9 @@ export function filmContent(film: {
   /** Its audio tracks, when it has two or more. */
   audioTracks?: readonly { label: string; original: boolean; credit: string; creditUrl: string }[];
   engagement?: PostEngagementSummary;
+  language?: PageLanguage;
 }): string {
+  const language = film.language ?? 'en';
   const shown = (value: number | null | undefined) =>
     typeof value === 'number' && value >= 0 ? value : undefined;
   const counts = [
@@ -170,6 +208,7 @@ export function filmContent(film: {
         .join('')}</ul></dd>`
     : '';
   return (
+    renderCrumbs([watchStep(), { label: film.title }], language) +
     `<h1 class="mp-title">${escapeHtml(film.title)}</h1>` +
     `<p class="mp-lead">${escapeHtml(film.rightsHolder)} · ${link(film.license.url, film.license.name, 'license')}</p>` +
     `<p class="mp-meta">${escapeHtml(facts)}</p>` +
@@ -183,6 +222,7 @@ export function filmContent(film: {
     audio +
     subtitles +
     `<dt>Original file</dt><dd>${link(film.sourceUrl, film.sourceUrl)}</dd>` +
-    '</dl></details>'
+    '</dl></details>' +
+    renderSiteFooter(language, { explore: true })
   );
 }

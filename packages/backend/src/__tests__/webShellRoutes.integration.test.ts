@@ -323,7 +323,7 @@ describe('webShell routes (integration)', () => {
     expect(home.text.match(/<h1\b/g)).toHaveLength(1);
     // What Mention is, and the footer's links, the legal ones at their final address.
     expect(home.text).toContain('<h2 class="mp-heading">What is Mention?</h2>');
-    expect(home.text.match(/<footer[\s\S]*?<\/footer>/)?.[0].match(/<a href=/g)).toHaveLength(9);
+    expect(home.text.match(/<footer[\s\S]*?<\/footer>/)?.[0].match(/<a href=/g)).toHaveLength(10);
     expect(home.text).toContain('<a href="/explore">');
     expect(home.text).toContain('<a href="https://oxy.so/transparency/legal/terms/">Terms</a>');
     // A separate link beside Privacy, never merged into it.
@@ -359,7 +359,9 @@ describe('webShell routes (integration)', () => {
     const explore = await request(app).get('/explore').set('Host', host);
     expect(explore.text).toContain(`rel="canonical" href="${config.web.origin}/explore"`);
     expect(explore.text).toContain('content="index,follow"');
-    expect(explore.text).toContain('<h1 class="mp-title">Explore Mention</h1>');
+    expect(explore.text).toContain(
+      '<h1 class="mp-title">Explore Fediverse and Bluesky conversations on Mention</h1>',
+    );
     expect(explore.text.match(/<h1\b/g)).toHaveLength(1);
   });
 
@@ -3420,5 +3422,214 @@ describe('webShell document parts for the Bloom Worker', () => {
     expect(robots.status).toBe(200);
     expect(robots.headers['content-type']).toContain('text/plain');
     expect(robots.text).toContain('Sitemap:');
+  });
+});
+
+/**
+ * Every public page links back to the homepage in the language the address asks for, and Watch to Explore; a post and a Watch page carry
+ * a short breadcrumb. In the raw HTML a crawler reads, whichever way the document ships the first frame.
+ */
+describe('links back to the Mention homepage', () => {
+  const apex = new URL(config.web.origin).hostname;
+  const origin = config.web.origin;
+  /** English, Spanish and Catalan: the address, the homepage and Explore it names, and the words of the breadcrumbs. */
+  const LANGUAGES = [
+    { query: '', home: `${origin}/`, explore: '/explore', films: 'Films', post: 'Post' },
+    {
+      query: '?hl=es',
+      home: `${origin}/?hl=es`,
+      explore: '/explore?hl=es',
+      films: 'Películas',
+      post: 'Publicación',
+    },
+    {
+      query: '?hl=ca',
+      home: `${origin}/?hl=ca`,
+      explore: '/explore?hl=ca',
+      films: 'Pel·lícules',
+      post: 'Publicació',
+    },
+  ] as const;
+
+  const homeAnchor = (home: string) => `<a href="${home}">Mention</a>`;
+  /** The page's breadcrumb trail: the list inside its `mp-crumbs` navigation. */
+  const crumbsOf = (html: string) =>
+    /<nav class="mp-crumbs"[^>]*>(<ol>[\s\S]*?<\/ol>)<\/nav>/.exec(html)?.[1] ?? '';
+  /** The page's footer, where its links back to the site are. */
+  const footerOf = (html: string) =>
+    /<footer class="mp-footer"[\s\S]*?<\/footer>/.exec(html)?.[0] ?? '';
+
+  beforeEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it('keeps the homepage’s first frame hidden from browsers, and links @mention from it', async () => {
+    stubFetch({ ok: true });
+    const res = await request(makeApp()).get('/').set('Host', apex);
+    expect(res.text).toContain(
+      '<style id="seo-prerender-hide">#mention-prerender{display:none!important}</style>',
+    );
+    expect(res.text).toContain(`<a href="${origin}/@mention">@mention</a>`);
+    // The homepage is where the links lead: it has none back to itself.
+    expect(res.text).not.toContain(homeAnchor(`${origin}/`));
+  });
+
+  it('puts the localized title, description and grouped links on Explore', async () => {
+    stubFetch({ ok: true });
+    for (const [query, title, description] of [
+      [
+        '',
+        'Explore Fediverse and Bluesky conversations on Mention',
+        'Explore shows the newest public posts on Mention',
+      ],
+      [
+        '?hl=es',
+        'Explora conversaciones del Fediverso y Bluesky en Mention',
+        'Explorar muestra las publicaciones públicas más recientes de Mention',
+      ],
+      [
+        '?hl=ca',
+        'Explora converses del Fedivers i Bluesky a Mention',
+        'Explora mostra les publicacions públiques més recents de Mention',
+      ],
+    ]) {
+      const res = await request(makeApp()).get(`/explore${query}`).set('Host', apex);
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(`<title data-mention-seo="true">${title}</title>`);
+      expect(res.text).toContain(`<h1 class="mp-title">${title}</h1>`);
+      expect(res.text).toContain(`<p class="mp-lead">${description}`);
+      // Every language is the one canonical page, which `?hl=` only localizes.
+      expect(res.text).toContain(`rel="canonical" href="${origin}/explore"`);
+      expect(res.text).not.toContain('hreflang');
+    }
+    for (const { query, home } of LANGUAGES) {
+      const res = await request(makeApp()).get(`/explore${query}`).set('Host', apex);
+      expect(res.text).toContain(homeAnchor(home));
+    }
+  });
+
+  it('links a Watch page to the homepage and to Explore, under a breadcrumb', async () => {
+    stubFetch({ ok: true });
+    for (const { query, home, explore, films } of LANGUAGES) {
+      const all = await request(makeApp()).get(`/watch${query}`).set('Host', apex);
+      expect(all.status).toBe(200);
+      expect(footerOf(all.text)).toContain(homeAnchor(home));
+      expect(footerOf(all.text)).toContain(`<a href="${explore}">`);
+      // The front page of Watch: Mention, then the page itself.
+      expect(crumbsOf(all.text)).toBe(
+        `<ol><li>${homeAnchor(home)}</li><li><span aria-current="page">Mention Watch</span></li></ol>`,
+      );
+
+      const tab = await request(makeApp()).get(`/watch/films${query}`).set('Host', apex);
+      expect(tab.status).toBe(200);
+      expect(footerOf(tab.text)).toContain(homeAnchor(home));
+      expect(footerOf(tab.text)).toContain(`<a href="${explore}">`);
+      // A tab: Mention, Watch, the tab.
+      expect(tab.text).toContain(
+        `<li><a href="/watch">Mention Watch</a></li><li><span aria-current="page">${films}</span></li></ol>`,
+      );
+    }
+  });
+
+  it('links a hashtag page and a local profile to the homepage', async () => {
+    stubPublicAuthor();
+    const tag = `homelink${Date.now()}`;
+    const first = await seedOgPost({ hashtags: [tag] });
+    await seedOgPost({ hashtags: [tag] });
+    await seedOgPost({ hashtags: [tag] });
+    vi.mocked(postHydrationService.hydratePosts).mockImplementation(async (rows) =>
+      (rows as { id: string }[]).map(
+        (row) =>
+          ({
+            id: row.id,
+            user: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } },
+            content: { text: `words of ${row.id}` },
+          }) as unknown as HydratedPost,
+      ),
+    );
+    for (const { query, home } of LANGUAGES) {
+      const hashtag = await request(makeApp()).get(`/hashtag/${tag}${query}`).set('Host', apex);
+      expect(hashtag.text).toContain(`words of ${first}`);
+      expect(hashtag.text).toContain(homeAnchor(home));
+
+      // Styled frame (no colour), and the plain one (a colour seed the server cannot paint).
+      const styled = await request(makeApp()).get(`/@nate${query}`);
+      expect(styled.text).toContain('mp-pf-name');
+      expect(styled.text).toContain(homeAnchor(home));
+
+      stubFetch({
+        ok: true,
+        body: {
+          data: { id: AUTHOR, username: 'nate2', name: { displayName: 'Nate' }, color: '#ff0088' },
+        },
+      });
+      const plain = await request(makeApp()).get(`/@nate2${query}`);
+      expect(plain.text).not.toContain('mp-pf-name');
+      expect(plain.text).toContain(homeAnchor(home));
+      stubPublicAuthor();
+    }
+  });
+
+  it('links a remote profile to the homepage, beside its link to its own server', async () => {
+    const actorUri = `https://origin.example/users/${AUTHOR}`;
+    const handle = `${AUTHOR}@origin.example`;
+    await getDb().insert(federatedActors).values({
+      protocol: 'activitypub',
+      uri: actorUri,
+      username: AUTHOR,
+      domain: 'origin.example',
+      acct: handle,
+      networkAcct: handle,
+      type: 'Person',
+      oxyUserId: AUTHOR,
+      discoverable: true,
+      indexable: true,
+      lastFetchedAt: new Date(),
+    });
+    try {
+      stubFetch({
+        ok: true,
+        body: {
+          data: {
+            id: AUTHOR,
+            username: handle,
+            name: { displayName: 'Origin Person' },
+            type: 'federated',
+            isFederated: true,
+            federation: { actorUri, domain: 'origin.example' },
+          },
+        },
+      });
+      for (const { query, home } of LANGUAGES) {
+        const res = await request(makeApp()).get(`/@${handle}${query}`);
+        expect(res.status).toBe(200);
+        expect(res.text).toContain('View on origin.example');
+        expect(res.text).toContain(homeAnchor(home));
+      }
+    } finally {
+      await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
+    }
+  });
+
+  it('links a post to the homepage and breadcrumbs it under its author, keeping its links to them', async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId, {
+      content: { text: 'plain words for everyone' },
+    } as Partial<HydratedPost>);
+    for (const { query, home, post } of LANGUAGES) {
+      const res = await request(makeApp())
+        .get(`/p/${postId}${query}`)
+        .set('User-Agent', 'facebookexternalhit/1.1');
+      expect(res.status).toBe(200);
+      expect(footerOf(res.text)).toContain(homeAnchor(home));
+      expect(crumbsOf(res.text)).toBe(
+        `<ol><li>${homeAnchor(home)}</li><li><a href="/@nate">Nate</a></li><li><span aria-current="page">${post}</span></li></ol>`,
+      );
+      // The post still links its author, as it did.
+      expect(res.text).toContain('<h1 class="mp-name"><a href="/@nate">Nate</a></h1>');
+      expect(res.text).toContain(`<a href="/p/${postId}">`);
+    }
   });
 });
