@@ -44,8 +44,8 @@ carry theirs too, and a post page lists up to 20 replies under the post:
 
 - home: the `<h1>`, the description, the "What is Mention?" section, a list of
   facts, the 12
-  hashtags the most accounts used in the last week (from the last sitemap build,
-  never a request-time read) and a footer of links (Google Play, Explore, Watch,
+  hashtags the most accounts used in the last week, among those the hashtag sitemap
+  lists (from the last sitemap build, never a request-time read) and a footer of links (Google Play, Explore, Watch,
   GitHub, Oxy, Newsroom, Terms, Privacy, Consumer Health Data Privacy), in the address's language
   ([below](#the-homepage-in-each-language)); the shell's `<noscript>` says the
   same;
@@ -112,7 +112,7 @@ policy stays here, because it reads signals the public API never exposes.
 - A page the web shell renders (home, explore, a post, a profile, a hashtag, a
   channel, a video page, a job) answers its own status (200, 404, 503 with
   `Retry-After`…), its own `Cache-Control` and `X-Robots-Tag`, `Vary:
-  X-Bloom-Document`, and `application/vnd.bloom.document+json`:
+X-Bloom-Document`, and `application/vnd.bloom.document+json`:
   `{ "document": "page", "head", "body", "noscript"?, "lang"? }`. `head` is what
   the HTML document gets before `</head>` plus its `<title>`; the title and every
   tag marked `data-mention-seo` also carry `data-bloom-head="server"`, which
@@ -316,7 +316,9 @@ the "Mention" ones there belong to others.
 
 `/hashtag/<tag>` (apex only) is served with the tag normalized the way posts
 store it (`normalizeHashtag`), so every spelling has one canonical URL; it is
-indexed only while a listable post carries the tag.
+indexed only while a listable post carries the tag. Whether the hashtag sitemap lists it is
+a separate, narrower rule ([below](#discovery-and-operations)): a page the sitemap
+leaves out is still served and keeps its robots.
 
 ## Breadcrumbs and search
 
@@ -486,6 +488,18 @@ told apart here.
   either: the account stays indexable, and all reads pause for five minutes. Links
   in anyone's words and bio are already `rel="nofollow ugc noopener"` in the server
   HTML (`richText`, the profile's link chips), whatever the author's Ethos.
+- Mention's internal test accounts, `@test` and `@test123`, are kept out of search engines
+  too (`services/webshell/internalAccounts.ts`). Oxy has no attribute that marks an
+  account as internal, so the two confirmed handles are a constant in code, compared
+  case-insensitively against the handle Oxy answers with (a federated handle carries its
+  host, `test@example.social`, and never matches; `@test1234` is an ordinary account).
+  Their profile and post pages (and the watch and clips pages of their videos) answer
+  `200`, so a search engine can read the `noindex,follow` they carry in the meta robots
+  and in `X-Robots-Tag: noindex, follow`. The sitemaps list nothing of them (the profile
+  sitemap's author set also decides their posts, videos, starter packs and hashtag
+  counts) and IndexNow is never told of their profiles, their posts or a post's removal.
+  Nothing is written to the accounts or their rows: delete or rename one and the next
+  request reads the new handle. To add one, extend `INTERNAL_TEST_HANDLES`.
 - A federated account has no Mention settings; its choices at its origin feed
   the same policy (`mentionProfileSeoPolicy` and `originAllowsIndexing` for the
   page, `indexablePost` and `readRemoteAuthorPage` for the hashtag count), read from
@@ -633,8 +647,15 @@ names no file is a plain `404`.
   `postPeriod`);
 - `starter-packs-*`: Mention's own starter packs that name at least three
   accounts and whose owner is a listable local author (`starterPackPage.ts`);
-- `hashtags-*`: `/hashtag/<tag>` carried by at least five posts of listable
-  accounts that are not adult;
+- `hashtags-*`: `/hashtag/<tag>` carried by at least five eligible posts published in the
+  last 180 days from at least three different accounts (listable accounts, posts that are not
+  adult), and always the core topics `fediverse`, `activitypub`, `bluesky` and `mastodon`
+  (`SITEMAP_CORE_HASHTAGS`) while a listable post carries them and they are not adult. The
+  hashtags the homepage and Explore link are ranked over the listed ones, so every one is
+  in it. A hashtag the sitemap leaves out is still served, with the robots it had
+  (`index,follow` while a listable post carries it): this is a discovery rule, not an
+  indexing one, and remote profiles are not `noindex`. Its child sitemaps shrink, and a
+  page the catalog no longer lists answers `410 Gone`, as below.
 - `remote-00-0.xml`: the bounded remote shard ([below](#the-remote-shard)).
 - `videos.xml`: Mention's own videos (the newest 40,000), by their watch pages,
   with Google's video extension (title, description, poster, file, player,
@@ -674,7 +695,7 @@ carries the most search value and nothing else:
   its newest indexable post's, a post's its creation or last edit, never an
   `updated_at` a like or a refresh moves.
 - **The offline seed list.** `bun packages/backend/dist/src/scripts/buildSitemaps.js
-  --remote-seed=<file>` takes one remote handle (`@user@host`), profile or post URL
+--remote-seed=<file>` takes one remote handle (`@user@host`), profile or post URL
   (the URLs Search Console still lists from `mention.earth` will do, encoded or not)
   or post id per line, remembers the list in the sitemap cache for every later build
   (a new file replaces it) and builds at once. A seed only names a candidate and
@@ -692,7 +713,13 @@ of eligible local posts, then resolved in bounded batches through Oxy's public
 bulk-profile gate, which excludes archived and restricted accounts, so an account
 that has never posted publicly is not listed.
 
-Mention's own pages are rebuilt every six hours. The hashtags need a walk of
+An internal test account (`internalAccounts.ts`) is left out of every kind above, its
+posts and videos included, by leaving it out of the profile sitemap's author set.
+
+Mention's own pages are rebuilt every six hours. A change to what may be listed bumps
+`SITEMAP_POLICY` (`seoSitemap.ts`), which makes the next scheduled run rebuild every
+child sitemap, hashtags included, while the catalog built under the earlier policy keeps
+serving until then. The hashtags need a walk of
 every post (measured 2026-12-04: ~15M rows) and are counted once a day, in short
 keyset statements with no transaction held between them.
 
@@ -723,7 +750,8 @@ and the other IndexNow engines what changed among Mention's own pages, through
 
 - a local public post published or edited, and its author's profile;
 - the page of a deleted local post (including account and channel erasure),
-  and the profile page of an erased local account;
+  and the profile page of an erased local account (an internal test account's
+  removal is not sent either; when Oxy cannot say whose a removed post was, none is);
 - a local profile that Oxy's change events or Mention's profile settings name;
 - the static pages that are new or changed, from the sitemap build (bump
   `STATIC_PAGES_REVISION` in `seoSitemap.ts` when a static page's copy changes).
@@ -731,8 +759,8 @@ and the other IndexNow engines what changed among Mention's own pages, through
 The scheduler leader (`indexNowJob.ts`) sends the set at most once every five
 minutes, up to 10,000 URLs a POST. A `post:` or `profile:` entry becomes a URL
 only then, by the rules the sitemaps list by, so remote, private, opted-out and
-adult pages are never submitted. A network failure, 429 or 5xx puts the entries
-back for the next window; each submission logs the response status
+adult pages, and the internal test accounts' (`internalAccounts.ts`), are never
+submitted. A network failure, 429 or 5xx puts the entries back for the next window; each submission logs the response status
 (`[IndexNow] submitted`). Production only. The key is public by design: it is a
 constant in `indexNow.ts`, served at `https://mention.org/<key>.txt`.
 
