@@ -45,6 +45,9 @@ export async function installContractApi(context: BrowserContext): Promise<strin
         else if (pathname === '/recommendations')
           json = { recommendations: [], nextCursor: null, nextOffset: null, hasMore: false };
         else if (pathname === '/lanes') json = { data: [] };
+        // Profile chrome is opt-in. Creator fixtures can supply their own eligibility.
+        else if (method === 'GET' && /^\/tips\/creators\/[^/]+$/.test(pathname))
+          json = { tipsEnabled: false };
         // Searches are otherwise independent of whether an optional notice matches.
         // Detail and report reads still require explicit fixtures.
         else if (pathname === '/topic-context' && searchParams.get('surface') === 'search')
