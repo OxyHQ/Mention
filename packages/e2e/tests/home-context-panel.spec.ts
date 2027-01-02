@@ -105,6 +105,19 @@ test('Guest Home keeps search and the floating QR usable through the last contex
   await last.click({ trial: true });
   await checkPinned();
 
+  // Opening the larger code must not rebuild the column or lose its scroll position.
+  const beforeDialog = await bounds(last);
+  const dialog = page.getByTestId('get-the-app-dialog');
+  await qr.focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeVisible();
+  const action = page.getByTestId(/^get-the-app-action-(share|install)$/);
+  await expect(action).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect.poll(() => bounds(last)).toEqual(beforeDialog);
+  await checkPinned();
+
   await page.mouse.click(field.x + field.width / 2, field.y + 2);
   await expect(search).toBeFocused();
   expect(candidate.scriptErrors).toEqual([]);
@@ -123,4 +136,8 @@ test('Guest Home keeps search and the floating QR usable through the last contex
       return wide.y + wide.height - link.y - link.height;
     })
     .toBeLessThan(48);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(qr).toHaveCount(0);
+  await expect(candidate.scriptErrors).toEqual([]);
 });
