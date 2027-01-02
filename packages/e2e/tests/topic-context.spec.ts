@@ -1,4 +1,5 @@
 import { API_ORIGIN } from '../environment';
+import { scrollableFeedRows } from '../fixtures/scrollableFeed';
 import { expect, contractTest as test } from '../fixtures';
 
 const source = 'https://example.org/sample.pdf';
@@ -111,5 +112,85 @@ test('a visitor opens a search notice, its sources and the corresponding feed', 
     '/@sample@x.com',
   );
   await expect.poll(() => feeds).toContain(descriptor);
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+test('a statistic with archived sources only shows original coverage of that indicator', async ({
+  page,
+  candidate,
+}) => {
+  const author = {
+    id: '019e23ee-2d68-7000-8000-000000000371',
+    username: 'sourcefixture@x.com',
+    name: { displayName: 'Fixture source' },
+  };
+  const rows = scrollableFeedRows(author);
+  const included = 'Sample coverage of child deaths in Gaza';
+  const unrelated = 'Other topic in Gaza';
+  const foreign = 'Different author reporting on child deaths in Gaza';
+  const feeds: string[] = [];
+  const item = { id: 'children', label: 'Children', value: '—' };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(`${API_ORIGIN}/topic-context?**`, (route) =>
+    route.fulfill({
+      json: {
+        topics: [
+          {
+            id: 'palestine',
+            contentVersion: 'one',
+            title: 'Fixture',
+            body: 'Fixture notice',
+            stats: [item],
+            sources: [],
+            asOf: '2026-10-01',
+          },
+        ],
+      },
+    }),
+  );
+  await page.route(`${API_ORIGIN}/topic-context/palestine/stats/children?**`, (route) =>
+    route.fulfill({
+      json: {
+        ...item,
+        topicId: 'palestine',
+        headerText: 'Fixture attribution',
+        asOf: '2026-10-01',
+        sourceName: 'Fixture',
+        sourceUrl: source,
+        sourceAccounts: [{ platform: 'x', handle: author.username }],
+        hasReports: false,
+        feedDescriptor: null,
+      },
+    }),
+  );
+  await page.route(`${API_ORIGIN}/profile/by-handle?**`, (route) => {
+    const handle = new URL(route.request().url()).searchParams.get('handle');
+    return route.fulfill({ json: { profile: handle === author.username ? author : null } });
+  });
+  await page.route(`${API_ORIGIN}/feed/mtn?**`, (route) => {
+    const input = new URL(route.request().url()).searchParams.get('descriptor');
+    if (input) feeds.push(input);
+    return route.fulfill({
+      json: {
+        items: [
+          { ...rows[0], content: { text: unrelated } },
+          {
+            ...rows[1],
+            user: { ...author, id: '019e23ee-2d68-7000-8000-000000000372', username: 'elsewhere' },
+            content: { text: foreign },
+          },
+          { ...rows[2], content: { text: included } },
+        ],
+        hasMore: false,
+      },
+    });
+  });
+  await page.goto('/t/israel/stats/children');
+  await expect(page.getByTestId('topic-stat-header')).toBeVisible();
+  await expect(page.getByText(included)).toBeVisible();
+  await expect(page.getByText(unrelated)).toHaveCount(0);
+  await expect(page.getByText(foreign)).toHaveCount(0);
+  expect(feeds).toContain(`author|${author.id}|posts`);
+  expect(feeds.some((key) => key.startsWith('trend|'))).toBe(false);
   expect(candidate.scriptErrors).toEqual([]);
 });
