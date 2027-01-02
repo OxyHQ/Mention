@@ -107,37 +107,48 @@ requires `political: false`, `immediateStartAcknowledged: true`, the reviewed
 acknowledgement, terms version and checkout key before making provider calls.
 The embedded sheet reuses its request ID when retrying the same reviewed order.
 
-Boost is Oxy Platforms, Inc.'s own sale. Mention uses `peableForOxyService` with
-its registered workload acting for the payer. It creates an embedded, one-time
-payment session without a seller or connected account. Peable treats this as a
-platform charge without an application fee or transfer. Mention Plus subscriptions
-and grants are still managed by Oxy.
+Boost is Oxy Platforms, Inc.'s own sale, on the one Oxy merchant where every
+first-party product is sold. Mention works there inside its own app scope, which
+Oxy's first-party registry declares (`commerce: { merchant: 'oxy', app: 'mention' }`):
+it opens, reads and refunds only the orders of its own products
+([Peable ADR 0027](https://github.com/OxyHQ/Peable/blob/main/docs/adr/0027-peable-is-the-payments-platform-for-every-oxy-app.md)).
+Mention uses `peableForOxyService` with its registered workload acting for the payer.
+It creates an embedded, one-time payment session without a seller or connected
+account. Peable treats this as a platform charge without an application fee or
+transfer. Mention Plus subscriptions and grants are still managed by Oxy.
 [Peable ADR 0015](https://github.com/OxyHQ/Peable/blob/main/docs/adr/0015-orbit-funds-flow.md)
 
 ### Billing and tax setup
 
-The approved values are constants in `fixedEnvironment`
-(`packages/backend/src/config/index.ts`), absent until the merchant is approved.
+The values are constants in `fixedEnvironment` (`packages/backend/src/config/index.ts`).
 The webhook signing secret is the one backend variable: it comes from SSM, so its
-parameter is written first and then bound in both backend deploy workflows.
+parameter is written first and then bound in both backend deploy workflows. There is
+no switch: a deployment without the secret answers `503 payment_unavailable`.
 
-| Setting                       | Where    | Requirement                                                                                   |
-| ----------------------------- | -------- | --------------------------------------------------------------------------------------------- |
-| `BOOST_PEABLE_MERCHANT_ID`    | constant | Peable's Oxy first-party merchant ID bound to Mention's workload in the selected environment. |
-| `BOOST_PEABLE_WEBHOOK_SECRET` | secret   | Peable signing secret for `POST /webhooks/peable/boost`.                                      |
-| `BOOST_PEABLE_MODE`           | constant | `test` or `live`, matching the bound merchant, service workload and embedded session.         |
-| `BOOST_PEABLE_RETURN_URL`     | constant | Approved HTTPS Mention return URL.                                                            |
-| `BOOST_PEABLE_TAX_CODE`       | constant | Approved Peable tax code and active tax registration for tax-inclusive EUR Boost pricing.     |
-| `BOOST_TERMS_VERSION`         | constant | Version of the published Boost terms accepted by the payer.                                   |
+| Setting                       | Where    | Value                                                                                                                                       |
+| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BOOST_PEABLE_MERCHANT_ID`    | constant | The Oxy merchant. Every payment must name it.                                                                                               |
+| `BOOST_PEABLE_PRODUCT_ID`     | constant | The product "Mention Boost", in the `mention` app scope.                                                                                    |
+| `BOOST_PEABLE_WEBHOOK_SECRET` | secret   | Signing secret of the Oxy merchant's endpoint `https://api.mention.org/webhooks/peable/boost` (`/oxy/mention/BOOST_PEABLE_WEBHOOK_SECRET`). |
+| `BOOST_PEABLE_MODE`           | constant | `live`. The product and the session must match it, so another environment's workload cannot sell.                                           |
+| `BOOST_PEABLE_RETURN_URL`     | constant | `https://mention.org/`, for payment methods that leave the page.                                                                            |
+| `BOOST_PEABLE_TAX_CODE`       | constant | `txcd_10000000`, electronically supplied services. The product must carry it.                                                               |
+| `BOOST_TERMS_VERSION`         | constant | The date of the published Terms. Change it when their Boost section changes.                                                                |
 
-No merchant API key is configured in Mention. Oxy must declare Peable write authority
-for this workload, and Peable must bind the app and environment to the verified
-first-party merchant. Missing settings or binding return `503 payment_unavailable`.
-Validate creation, settlement, recovery, refunds and tax reporting in Peable test mode.
-Before taking the first payment, commit the settings, bind the webhook secret and
-verify the credit issuer and consumer withdrawal email acknowledgement. For FairCoin,
-Treasury also needs a verified repayment and tax-reversal procedure. FairCoin refunds
-remain in manual review.
+Oxy's registry also declares that Mention acts for a person on Peable (`write`).
+Without either declaration, or when the product is archived or has another tax code,
+checkout answers `503 payment_unavailable`.
+
+The endpoint subscribes to `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`,
+`checkout.session.expired`, `refund.created`, `refund.updated` and `refund.failed`. It
+belongs to the merchant, so other Oxy products' events reach it too; Mention answers
+them `204` and acts only on its own references.
+
+Peable computes the tax from the merchant's tax registrations, which finance owns.
+Boost needs no change when a registration is added, because its price includes tax.
+FairCoin refunds remain in manual review until Treasury has a repayment and
+tax-reversal procedure.
 
 ### Business credit and settlement
 
@@ -152,9 +163,9 @@ lost reply. The receipt binds the period, key, currency, consumption ID, credit 
 Peable-paid remainder. A currency mismatch stops checkout before payment. Only
 the remainder goes to Peable. A fully credit-funded Boost settles without a session.
 
-Mention persists the funding split and recovers Peable sessions by the checkout key.
-The provider's merchant, payer customer, post, payment and exact amount must match the
-saved order before funding. The embedded sheet shows Peable's tax-inclusive gross
+Mention persists the funding split and recovers a Peable session whose answer was
+lost by repeating the same create with the checkout key. The provider's merchant, post,
+payment and exact amount must match the saved order before funding. The embedded sheet shows Peable's tax-inclusive gross
 remainder and uses that amount for its expected-price check. It requires the shared
 Peable sheet release that uses confirmation responses and socket updates.
 Mention processes signed checkout completion, async success, async failure, and

@@ -21,11 +21,10 @@ export interface BoostCheckoutContext {
   billingPeriodId: string | null;
   merchantId: string;
   livemode: boolean;
-  taxCode: string;
+  productId: string;
   returnUrl: string;
   expiresAt: number;
   funding?: BoostFunding;
-  customerId?: string;
   sessionId?: string;
 }
 

@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { MENTION_SERVICE_APPLICATION_ID } from '@oxy.so/mention-contracts';
 import type { CheckoutSession, CreateCheckoutSessionParams } from '@peable.to/sdk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { advanceBoostCheckout, findBoostCheckout } from '../../db/promotions/potRepository';
@@ -18,12 +16,12 @@ vi.mock('../../db/promotions/potRepository', () => ({
 const payer = 'original-payer';
 const key = 'mention-operation';
 const postId = 'original-post';
-const customerId = 'cus_test';
 const sessionId = 'cs_test';
 const paymentId = 'pi_test';
 const now = new Date();
 const settings = {
   merchantId: 'merch_test',
+  productId: 'prod_boost',
   mode: 'test',
   returnUrl: 'https://mention.earth/',
   taxCode: 'txcd_test',
@@ -49,7 +47,6 @@ let receipt: Receipt;
 let session: CheckoutSession | undefined;
 const payment = {
   id: paymentId,
-  customer: customerId,
   merchant_id: settings.merchantId,
   livemode: false,
   connected_account: null,
@@ -62,22 +59,15 @@ const payment = {
   metadata: { mention_boost_key: key, mention_post_id: postId },
   status: 'succeeded',
 };
-const customers = {
-  search: vi.fn(async () => ({
-    data: [
-      {
-        id: customerId,
-        livemode: false,
-        metadata: { mention_boost_payer: createHash('sha256').update(payer).digest('hex') },
-      },
-    ],
-    has_more: false,
-  })),
-};
+/** The session as Peable answers it with its payment expanded. */
+function withPayment(
+  current: CheckoutSession,
+  change: Partial<typeof payment>,
+  status = current.status,
+) {
+  return { ...current, status, payment_intent: { ...payment, ...change } } as CheckoutSession;
+}
 const sessions = {
-  async *list() {
-    if (session) yield session;
-  },
   create: vi.fn(async (request: CreateCheckoutSessionParams) => {
     session = {
       id: sessionId,
@@ -87,7 +77,6 @@ const sessions = {
       payment_status: 'unpaid',
       livemode: false,
       expires_at: request.expires_at,
-      customer: customerId,
       connected_account: null,
       currency: 'EUR',
       amount_subtotal: String(receipt.checkoutAmountMinorUnits),
@@ -100,7 +89,7 @@ const sessions = {
     } as CheckoutSession;
     return session;
   }),
-  retrieve: vi.fn(async () => session),
+  retrieve: vi.fn(async (_id: string, _params: { expand: string[] }) => session),
 };
 const refunds = {
   create: vi.fn(async (request: { external_ref: string; amount: string }) => ({
@@ -113,16 +102,15 @@ const refunds = {
   })),
 };
 const provider = {
-  merchants: {
+  products: {
     retrieve: vi.fn(async () => ({
-      id: settings.merchantId,
-      oxy_app_id: MENTION_SERVICE_APPLICATION_ID,
+      id: settings.productId,
+      active: true,
       livemode: false,
+      tax_code: settings.taxCode,
     })),
   },
-  customers,
   checkout: { sessions },
-  paymentIntents: { retrieve: vi.fn(async () => payment) },
   refunds,
   dispose: vi.fn(),
 };
@@ -200,25 +188,35 @@ async function markPaid() {
     ...session,
     status: 'complete',
     payment_status: 'paid',
-    payment_intent: paymentId,
     automatic_tax: { enabled: true, status: 'complete' },
   };
+  session = withPayment(session, {});
   return started;
 }
 
 describe('direct Peable Boost gateway', () => {
-  it('fails closed without merchant configuration or a matching merchant', async () => {
+  it('fails closed without configuration or its own product', async () => {
     const unavailable = createPeableBoostGateway(credit, openProvider, () => ({}));
     await expect(unavailable.readReview(payer)).rejects.toMatchObject({ status: 503 });
     expect(openProvider).not.toHaveBeenCalled();
-    provider.merchants.retrieve.mockResolvedValueOnce({
-      id: 'merch_wrong',
-      oxy_app_id: MENTION_SERVICE_APPLICATION_ID,
+    provider.products.retrieve.mockResolvedValueOnce({
+      id: settings.productId,
+      active: true,
       livemode: false,
+      tax_code: 'txcd_other',
     });
     await expect(gateway.start(payer, checkout)).rejects.toMatchObject({ status: 503 });
     expect(credit.consumeCredit).not.toHaveBeenCalled();
     expect(sessions.create).not.toHaveBeenCalled();
+  });
+
+  it('recovers a session whose create answer was lost by repeating the same request', async () => {
+    sessions.retrieve.mockRejectedValueOnce(new Error('connection reset'));
+    await expect(gateway.start(payer, checkout)).rejects.toMatchObject({ status: 503 });
+    expect(order.checkoutContext?.sessionId).toBeUndefined();
+    await gateway.start(payer, checkout);
+    expect(sessions.create.mock.calls[0]).toEqual(sessions.create.mock.calls[1]);
+    expect(order.checkoutContext?.sessionId).toBe(sessionId);
   });
 
   it('freezes credit first, opens only the remainder and settles the hold after verified payment', async () => {
@@ -243,7 +241,15 @@ describe('direct Peable Boost gateway', () => {
       mode: 'payment',
       ui_mode: 'embedded',
       automatic_tax: { enabled: true },
-      line_items: [{ price_data: { unit_amount: '600', tax_behavior: 'inclusive' } }],
+      line_items: [
+        {
+          price_data: {
+            product: settings.productId,
+            unit_amount: '600',
+            tax_behavior: 'inclusive',
+          },
+        },
+      ],
     });
     expect(createPayload.metadata).toMatchObject({
       mention_post_id: postId,
@@ -257,6 +263,8 @@ describe('direct Peable Boost gateway', () => {
       oxy_offer_id: 'mention_boost',
     });
     expect(createPayload).not.toHaveProperty('connected_account');
+    expect(createPayload).not.toHaveProperty('customer');
+    expect(sessions.retrieve).toHaveBeenCalledWith(sessionId, { expand: ['payment_intent'] });
     expect(vi.mocked(credit.consumeCredit).mock.invocationCallOrder[0]).toBeLessThan(
       sessions.create.mock.invocationCallOrder[0],
     );
@@ -341,11 +349,10 @@ describe('direct Peable Boost gateway', () => {
   it('releases a held allocation only after a bound Peable session expires unpaid', async () => {
     await gateway.start(payer, checkout);
     if (!session) throw new Error('Expected Peable session');
-    session = { ...session, status: 'expired', payment_intent: paymentId };
-    provider.paymentIntents.retrieve.mockResolvedValueOnce({ ...payment, status: 'processing' });
+    session = withPayment(session, { status: 'processing' }, 'expired');
     expect((await gateway.read(payer, key)).state).toBe('pending');
     expect(credit.resolveCredit).not.toHaveBeenCalled();
-    provider.paymentIntents.retrieve.mockResolvedValueOnce({ ...payment, status: 'canceled' });
+    session = withPayment(session, { status: 'canceled' });
     expect((await gateway.read(payer, key)).state).toBe('closed');
     expect(credit.resolveCredit).toHaveBeenCalledWith(payer, {
       checkoutKey: key,
@@ -357,7 +364,8 @@ describe('direct Peable Boost gateway', () => {
 
   it('rejects mismatched settled payments before resolving credit', async () => {
     await markPaid();
-    provider.paymentIntents.retrieve.mockResolvedValueOnce({ ...payment, amount_received: '601' });
+    if (!session) throw new Error('Expected Peable session');
+    session = withPayment(session, { amount_received: '601' });
     await expect(gateway.read(payer, key)).rejects.toMatchObject({ status: 503 });
     expect(credit.resolveCredit).not.toHaveBeenCalled();
     await expect(gateway.read('someone-else', key)).rejects.toMatchObject({ status: 404 });

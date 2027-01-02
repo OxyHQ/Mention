@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { MENTION_SERVICE_APPLICATION_ID } from '@oxy.so/mention-contracts';
 import type { CheckoutSession, Peable } from '@peable.to/sdk';
 import type { findBoostCheckout } from '../../../db/promotions/potRepository';
 import {
@@ -9,10 +7,7 @@ import {
 } from './checkoutGateway';
 
 export type BoostCheckoutOrder = NonNullable<Awaited<ReturnType<typeof findBoostCheckout>>>;
-export type PeableBoostProvider = Pick<
-  Peable,
-  'merchants' | 'customers' | 'checkout' | 'paymentIntents' | 'refunds' | 'dispose'
->;
+export type PeableBoostProvider = Pick<Peable, 'products' | 'checkout' | 'refunds' | 'dispose'>;
 type Order = BoostCheckoutOrder;
 type Provider = PeableBoostProvider;
 
@@ -24,39 +19,28 @@ export function checkoutReference(order: Order) {
   return `mention-boost:${order.checkoutKey}`;
 }
 
-export async function assertMerchant(client: Provider, merchantId: string, livemode: boolean) {
-  const merchant = await client.merchants.retrieve();
+/**
+ * Mention sells on the Oxy merchant inside its own app scope (Peable ADR 0027
+ * D2), where another scope's product is an unknown one. Reading the Boost
+ * product therefore proves the scope, the environment and the tax code.
+ */
+export async function assertBoostProduct(
+  client: Provider,
+  expected: { productId: string; taxCode: string; livemode: boolean },
+) {
+  const product = await client.products.retrieve(expected.productId);
   if (
-    merchant.id !== merchantId ||
-    merchant.oxy_app_id !== MENTION_SERVICE_APPLICATION_ID ||
-    merchant.livemode !== livemode
+    product.id !== expected.productId ||
+    !product.active ||
+    product.livemode !== expected.livemode ||
+    product.tax_code !== expected.taxCode
   )
     throw new BoostCheckoutError();
 }
 
-export async function payerCustomer(client: Provider, payer: string, livemode: boolean) {
-  const payerId = createHash('sha256').update(payer).digest('hex');
-  const validate = (customer: {
-    id: string;
-    livemode: boolean;
-    metadata: Record<string, string>;
-  }) => {
-    if (customer.livemode !== livemode || customer.metadata.mention_boost_payer !== payerId)
-      throw new BoostCheckoutError();
-    return customer.id;
-  };
-  const existing = await client.customers.search({
-    query: `metadata['mention_boost_payer']:'${payerId}'`,
-    limit: 2,
-  });
-  if (existing.data.length > 1 || existing.has_more) throw new BoostCheckoutError();
-  if (existing.data[0]) return validate(existing.data[0]);
-  return validate(
-    await client.customers.create(
-      { metadata: { mention_boost_payer: payerId } },
-      { idempotencyKey: `mention-boost-customer:${payerId}` },
-    ),
-  );
+/** The session with its payment: an app scope reads a payment only through its session. */
+export function retrieveSession(client: Provider, id: string) {
+  return client.checkout.sessions.retrieve(id, { expand: ['payment_intent'] });
 }
 
 export function assertSession(
@@ -73,7 +57,6 @@ export function assertSession(
     session.mode !== 'payment' ||
     session.ui_mode !== 'embedded' ||
     session.livemode !== context.livemode ||
-    reference(session.customer) !== context.customerId ||
     session.connected_account !== null ||
     session.currency !== 'EUR' ||
     session.amount_subtotal !== amount ||
@@ -84,22 +67,19 @@ export function assertSession(
     throw new BoostCheckoutError();
 }
 
-export async function sessionPayment(
-  client: Provider,
+export function sessionPayment(
   order: Order,
   context: BoostCheckoutContext,
   session: CheckoutSession,
 ) {
-  const id = reference(session.payment_intent);
-  if (!id) return null;
-  const payment = await client.paymentIntents.retrieve(id);
+  const payment = session.payment_intent;
+  if (payment === null) return null;
   if (
-    payment.id !== id ||
+    typeof payment === 'string' ||
     payment.metadata.mention_boost_key !== order.checkoutKey ||
     payment.metadata.mention_post_id !== order.postId ||
     payment.merchant_id !== context.merchantId ||
     payment.livemode !== context.livemode ||
-    reference(payment.customer) !== context.customerId ||
     payment.connected_account !== null ||
     payment.on_behalf_of !== null ||
     payment.transfer_data !== null ||
@@ -112,7 +92,7 @@ export async function sessionPayment(
 export function assertPaid(
   context: BoostCheckoutContext,
   session: CheckoutSession,
-  payment: Awaited<ReturnType<typeof sessionPayment>>,
+  payment: ReturnType<typeof sessionPayment>,
 ) {
   if (
     session.status !== 'complete' ||
@@ -127,32 +107,15 @@ export function assertPaid(
   return payment;
 }
 
-/** Recover a create that succeeded before Mention could save its response. */
-export async function findPeableSession(
-  client: Provider,
-  order: Order,
-  context: BoostCheckoutContext,
-  customer: string,
-) {
-  if (context.sessionId) return client.checkout.sessions.retrieve(context.sessionId);
-  let session: CheckoutSession | undefined;
-  for await (const candidate of client.checkout.sessions.list({
-    customer,
-    created: { gte: Math.floor(order.createdAt.getTime() / 1000) - 60 },
-    limit: 100,
-  })) {
-    if (candidate.client_reference_id !== checkoutReference(order)) continue;
-    if (session) throw new BoostCheckoutError();
-    session = candidate;
-  }
-  return session;
-}
-
+/**
+ * Open the order's session. The context is frozen before the first call, so a
+ * create whose answer was lost is recovered by repeating it: Peable answers the
+ * same idempotency key with the same session.
+ */
 export function createPeableSession(
   client: Provider,
   order: Order,
   context: BoostCheckoutContext,
-  customer: string,
   funding: BoostFunding,
 ) {
   const checkoutKey = order.checkoutKey;
@@ -161,7 +124,6 @@ export function createPeableSession(
     {
       mode: 'payment',
       ui_mode: 'embedded',
-      customer,
       line_items: [
         {
           quantity: 1,
@@ -169,7 +131,7 @@ export function createPeableSession(
             currency: 'EUR',
             unit_amount: String(funding.checkoutAmountMinorUnits),
             tax_behavior: 'inclusive',
-            product_data: { name: 'Mention Boost', tax_code: context.taxCode },
+            product: context.productId,
           },
         },
       ],

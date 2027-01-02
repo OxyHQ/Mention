@@ -15,16 +15,15 @@ import {
 } from './checkoutGateway';
 
 import {
-  assertMerchant,
+  assertBoostProduct,
   assertPaid,
   assertSession,
   type BoostCheckoutOrder as Order,
   type PeableBoostProvider as Provider,
-  payerCustomer,
   reference,
   sessionPayment,
-  findPeableSession,
   createPeableSession,
+  retrieveSession,
 } from './peableBoostProvider';
 
 const configurationSchema = z.object({
@@ -34,6 +33,7 @@ const configurationSchema = z.object({
     const url = new URL(value);
     return !url.username && !url.password;
   }),
+  productId: z.string().regex(/^prod_[A-Za-z0-9_]+$/),
   taxCode: z.string().regex(/^txcd_[A-Za-z0-9_]+$/),
   termsVersion: boostTermsVersion,
 });
@@ -130,18 +130,26 @@ export function createPeableBoostGateway(
     return order;
   }
 
+  function assertSellable(payer: string, configuration: ProviderConfig) {
+    return withProvider(payer, (client) =>
+      assertBoostProduct(client, {
+        productId: configuration.productId,
+        taxCode: configuration.taxCode,
+        livemode: configuration.mode === 'live',
+      }),
+    );
+  }
+
   async function prepare(order: Order, configuration: ProviderConfig) {
     if (order.checkoutContext) return order;
-    // Verify the live merchant binding before making any change to the grant.
-    await withProvider(order.contributorOxyUserId, (client) =>
-      assertMerchant(client, configuration.merchantId, configuration.mode === 'live'),
-    );
+    // Verify that Mention can sell before making any change to the grant.
+    await assertSellable(order.contributorOxyUserId, configuration);
     const grant = await credit.readCredit(order.contributorOxyUserId);
     return save(order, {
       billingPeriodId: grant.billingPeriodId,
       merchantId: configuration.merchantId,
       livemode: configuration.mode === 'live',
-      taxCode: configuration.taxCode,
+      productId: configuration.productId,
       returnUrl: configuration.returnUrl,
       expiresAt: Math.floor(clock().getTime() / 1000) + sessionWindowSeconds,
     });
@@ -198,44 +206,28 @@ export function createPeableBoostGateway(
     const persistedContext = context;
     return withProvider(payer, async (client) => {
       let current = persistedContext;
-      await assertMerchant(client, current.merchantId, current.livemode);
       const canCreate =
         canOpenNewSession &&
         Math.floor(clock().getTime() / 1000) + minimumCreateWindowSeconds < current.expiresAt;
-      if (!current.customerId && canCreate) {
-        current = { ...current, customerId: await payerCustomer(client, payer, current.livemode) };
-        order = await save(order, current);
-      }
-      const customer = current.customerId;
-      if (!customer) return { ...binding(order, key), state: 'pending' as const };
-
       if (sessionHint && current.sessionId && current.sessionId !== sessionHint)
         throw new BoostCheckoutError();
-      let session = sessionHint
-        ? await client.checkout.sessions.retrieve(sessionHint)
-        : await findPeableSession(client, order, current, customer);
-      if (sessionHint && session?.id !== sessionHint) throw new BoostCheckoutError();
-      if (!current.sessionId) {
-        if (!session && canCreate) {
-          session = await createPeableSession(client, order, current, customer, funding);
-        }
-        if (session) {
-          assertSession(order, current, session);
-          current = { ...current, sessionId: session.id };
-          order = await save(order, current);
-          // List and idempotent create responses can omit the embedded secret
-          // or predate settlement.
-          session = await client.checkout.sessions.retrieve(session.id);
-        }
+      const knownId = sessionHint ?? current.sessionId;
+      let session = knownId ? await retrieveSession(client, knownId) : undefined;
+      if (!session && canCreate) {
+        // An idempotent create response can omit the embedded secret or predate
+        // settlement, so the session is always read back.
+        const opened = await createPeableSession(client, order, current, funding);
+        session = await retrieveSession(client, opened.id);
       }
       if (!session) return { ...binding(order, key), state: 'pending' as const };
+      if (knownId && session.id !== knownId) throw new BoostCheckoutError();
       assertSession(order, current, session);
+      if (!current.sessionId) {
+        current = { ...current, sessionId: session.id };
+        order = await save(order, current);
+      }
       if (session.status === 'complete' && session.payment_status === 'paid') {
-        const payment = assertPaid(
-          current,
-          session,
-          await sessionPayment(client, order, current, session),
-        );
+        const payment = assertPaid(current, session, sessionPayment(order, current, session));
         if (receipt.state === 'held') {
           const settled = await credit.resolveCredit(payer, { checkoutKey: key, outcome: 'paid' });
           assertFunding(order, current, settled);
@@ -243,7 +235,7 @@ export function createPeableBoostGateway(
         }
         return paid(order, key, payment.id, clock());
       }
-      const payment = await sessionPayment(client, order, current, session);
+      const payment = sessionPayment(order, current, session);
       const neverPaid =
         session.payment_status === 'unpaid' &&
         (((session.status === 'complete' || session.status === 'expired') &&
@@ -288,9 +280,7 @@ export function createPeableBoostGateway(
     async readReview(payer) {
       const current = configurationSchema.safeParse(settings());
       if (!current.success) throw new BoostCheckoutError();
-      await withProvider(payer, (client) =>
-        assertMerchant(client, current.data.merchantId, current.data.mode === 'live'),
-      );
+      await assertSellable(payer, current.data);
       return {
         termsVersion: current.data.termsVersion,
         currency: 'EUR',
@@ -343,14 +333,9 @@ export function createPeableBoostGateway(
       const sessionId = context.sessionId;
       if (!sessionId) throw new BoostCheckoutError();
       return withProvider(payer, async (client) => {
-        await assertMerchant(client, context.merchantId, context.livemode);
-        const session = await client.checkout.sessions.retrieve(sessionId);
+        const session = await retrieveSession(client, sessionId);
         assertSession(order, context, session);
-        const payment = assertPaid(
-          context,
-          session,
-          await sessionPayment(client, order, context, session),
-        );
+        const payment = assertPaid(context, session, sessionPayment(order, context, session));
         if (payment.id !== order.paymentRef) throw new BoostCheckoutError();
         if (payment.rail !== 'card') return { ...result, state: 'manual_review' as const };
         const key = `mention-boost-withdrawal:${input.withdrawalId}`;
