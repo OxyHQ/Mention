@@ -165,9 +165,10 @@ capability or MCP):
 
 Public: `GET /tips/creators/:accountId` → `{ tipsEnabled }` (a native account that
 takes tips and has a wallet). Posts carry the first half of that as `user.tipsEnabled`,
-stamped in `buildUserMap` with one indexed read per page of authors (who switched tips
-**off**) and a 30 second per-task memory (`services/tips/tipEligibility`), never inside
-the cached Oxy identity and never able to fail a feed. The wallet is **not** read for a
+stamped in `buildUserMap` from the `user_settings` read the hydration **already makes** for
+post authors' privacy (`loadGraphPrivacy` also selects `tips_accept`: no query of its own on the feed's hot
+path, pinned by the statement-budget test), never inside the cached Oxy identity and never able to fail a
+feed. Only post authors get the hint (a mention or a replier's menu is never opened). The wallet is **not** read for a
 feed: a post's menu asks once, when it opens, through the same public route
 (`useTipEligibility`, 60 seconds), and a profile asks once. No Peable call is ever made
 per post. It is a hint: `POST /tips` re-checks, refuses a tip to yourself, a creator

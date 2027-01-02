@@ -54,6 +54,21 @@ describe('buildUserMap and tips', () => {
     ]);
   });
 
+  it('stamps from the settings read the hydration already made, with NO query of its own', async () => {
+    const users = await buildUserMap(
+      [node('creator'), node('declined'), node('mentioned')],
+      undefined,
+      {
+        // `creator` and `declined` are post authors the privacy read covered; `mentioned` is not an author.
+        tipKnown: { known: new Set(['creator', 'declined']), declining: new Set(['declined']) },
+      },
+    );
+    expect(users.get('creator')?.tipsEnabled).toBe(true);
+    expect(users.get('declined')?.tipsEnabled).toBeUndefined();
+    expect(users.get('mentioned')?.tipsEnabled).toBeUndefined();
+    expect(mocks.findTipDecliningIds).not.toHaveBeenCalled();
+  });
+
   it('never stamps a federated author, which has no Oxy wallet', async () => {
     mocks.resolveUserSummaries.mockImplementation(
       async (ids: string[]) =>

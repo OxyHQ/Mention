@@ -70,7 +70,14 @@ export function collectDisclosedWriterIds(
 export async function buildUserMap(
   nodes: HydratedGraphNode[],
   extraLocalUserIds?: Set<string>,
-  { tipEligibility = true }: { tipEligibility?: boolean } = {},
+  {
+    tipEligibility = true,
+    tipKnown,
+  }: {
+    tipEligibility?: boolean;
+    /** Who switched tips off among the authors the hydration's own settings read answered for. */
+    tipKnown?: { known: ReadonlySet<string>; declining: ReadonlySet<string> };
+  } = {},
 ): Promise<Map<string, PostUser>> {
   const userIds = new Set<string>();
 
@@ -104,7 +111,7 @@ export async function buildUserMap(
 
   // Which of these authors receive tips: one indexed read for the page, none for authors seen in the last
   // few seconds, and never a failure (`services/tips/tipEligibility.ts`).
-  return tipEligibility ? stampTipEligibility(userMap) : userMap;
+  return tipEligibility ? stampTipEligibility(userMap, tipKnown) : userMap;
 }
 
 /**

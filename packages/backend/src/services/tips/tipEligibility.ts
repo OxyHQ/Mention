@@ -3,10 +3,11 @@
  *
  * Two facts, each cheap and neither a Peable call:
  *
- * - `tips_accept` (Settings → Tips), on for everyone until they switch it off, read on the feed's hot path (every
- *   hydrated author) as one indexed query per page of authors and nothing for authors answered in the last
- *   {@link TIP_ELIGIBILITY_TTL_MS}; a failed read answers "no Tip action" for that page and is not remembered,
- *   so the feed never waits on, or breaks for, this;
+ * - `tips_accept` (Settings → Tips), on for everyone until they switch it off. On the feed's hot path it rides the
+ *   `user_settings` read the hydration already makes for author privacy (`loadGraphPrivacy`), so it costs no query
+ *   of its own; any other caller asks one indexed query per page of authors, nothing for authors answered in the
+ *   last {@link TIP_ELIGIBILITY_TTL_MS}, and a failed read answers "no Tip action" for that page and is not
+ *   remembered, so no feed waits on, or breaks for, this;
  * - whether the account has a wallet (`tipWallet.ts`), read only where one account is asked about (a profile, or
  *   a post's menu when it opens), never per post.
  *
@@ -78,13 +79,22 @@ export async function showsTipAction(oxyUserId: string): Promise<boolean> {
  */
 export async function stampTipEligibility(
   users: Map<string, PostUser>,
+  /**
+   * What the hydration's own `user_settings` read already answered: who it covered and who among them switched tips
+   * off. With it, the hint costs NO query: the feed's hot path reads settings once, and a tip hint that asked again
+   * would be a second read of the same table per page. Accounts it did not cover (a mention, a replier) are not
+   * post authors, their menu is never opened, and they get no hint.
+   */
+  answered?: { known: ReadonlySet<string>; declining: ReadonlySet<string> },
 ): Promise<Map<string, PostUser>> {
   // An account Oxy could not resolve, or a remote one, has no Peable wallet here.
   const candidates = [...users.values()]
     .filter((user) => user.username && !user.isFederated)
     .map((user) => user.id);
   if (candidates.length === 0) return users;
-  const accepting = await tipAcceptingIds(candidates);
+  const accepting = answered
+    ? new Set(candidates.filter((id) => answered.known.has(id) && !answered.declining.has(id)))
+    : await tipAcceptingIds(candidates);
   if (accepting.size === 0) return users;
   const stamped = new Map(users);
   for (const [id, user] of users) {
