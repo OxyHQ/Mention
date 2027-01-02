@@ -93,10 +93,11 @@ it('loads a market only for a registered symbol and keeps its share link and act
   expect(mockLoadPrice).toHaveBeenCalledTimes(1);
   const menu = renderer.root.find((node) => String(node.type) === 'menu');
   expect(menu.props.label).toBe('$FAIR');
-  act(() => {
-    renderer.root.findByType(TouchableOpacity).props.onPress();
-    menu.props.onShare();
-  });
+  const primary = renderer.root.findByType(TouchableOpacity);
+  expect(primary.parent).toBe(menu.parent);
+  act(() => menu.props.onShare());
+  expect(mockPush).not.toHaveBeenCalled();
+  act(() => primary.props.onPress());
   expect(mockPush).toHaveBeenCalledWith('/search?q=%24FAIR');
   expect(mockShare).toHaveBeenCalledWith(
     expect.objectContaining({ title: '$FAIR', url: 'https://fixture.invalid/search?q=%24FAIR' }),

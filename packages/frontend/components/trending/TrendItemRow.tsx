@@ -1,6 +1,6 @@
 import { AccountAvatarGroup } from '@/components/ui/AccountAvatarGroup';
 import { lazy, memo, Suspense, useMemo } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { RiArrowDownLine } from '@oxy.so/bloom/icons/RiArrowDownLine';
 import { RiArrowUpLine } from '@oxy.so/bloom/icons/RiArrowUpLine';
 import { Sparkline } from '@oxy.so/bloom/chart-cards/sparkline';
@@ -17,7 +17,8 @@ import {
   cashtagTrendSymbol,
   type CashtagDefinition,
 } from '@/utils/cashtags';
-import { WidgetItemMenu, type WidgetItemMenuActions } from '@/components/widgets/WidgetItemMenu';
+import type { WidgetItemMenuActions } from '@/components/widgets/WidgetItemMenu';
+import { WidgetItemRow } from '@/components/widgets/WidgetItemRow';
 import type { Trend } from '@/interfaces/Trend';
 import type { BloomIcon } from '@/components/settings/RowIcon';
 import { getTrendBadge } from './trendBadge';
@@ -180,12 +181,12 @@ export const TrendItemRow = memo(function TrendItemRow({
   );
 
   return (
-    <TouchableOpacity
-      className={`web:cursor-pointer flex-row items-center justify-between ${isLarge ? 'py-3' : 'py-1.5'} ${showBorder ? 'border-border' : ''}`}
-      style={showBorder && styles.itemBorder}
+    <WidgetItemRow
       onPress={() => onPress(trend)}
-      accessibilityRole="button"
-      activeOpacity={0.7}
+      label={ticker ?? trend.text}
+      actions={getMenuActions?.(trend)}
+      large={isLarge}
+      showBorder={showBorder}
     >
       {/*
         Top-aligned, not centred: the title may now wrap to two lines, and a
@@ -293,10 +294,7 @@ export const TrendItemRow = memo(function TrendItemRow({
           </View>
         ) : null}
       </View>
-      {getMenuActions ? (
-        <WidgetItemMenu label={ticker ?? trend.text} {...getMenuActions(trend)} />
-      ) : null}
-    </TouchableOpacity>
+    </WidgetItemRow>
   );
 });
 
