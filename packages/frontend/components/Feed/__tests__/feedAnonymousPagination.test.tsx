@@ -22,10 +22,10 @@ import TestRenderer, { act } from 'react-test-renderer';
  * `signIn()` instead of the next page. With a 1000px draw distance the first
  * page's end is in range after one fling, so the SDK sign-in sheet opened by
  * itself over public browse (found measuring #1103 on a Pixel 8a). Web never
- * did this; the footer's tap is the only sign-in affordance on both.
+ * did this. The shell handles sign-in independently of the feed on both.
  */
 
-const mockList: { onEndReached?: () => void } = {};
+const mockList: { onEndReached?: () => void; footer?: React.ReactNode } = {};
 const mockLoadMore = jest.fn();
 const mockSignIn = jest.fn(() => Promise.resolve());
 const mockAuth = { authenticated: false };
@@ -73,10 +73,11 @@ jest.mock('@shopify/flash-list', () => {
   const { View: RNView } = require('react-native') as typeof import('react-native');
   const FlashList = React_.forwardRef<
     unknown,
-    { children?: React.ReactNode; onEndReached?: () => void }
+    { children?: React.ReactNode; ListFooterComponent?: React.ReactNode; onEndReached?: () => void }
   >((props, ref) => {
     React_.useImperativeHandle(ref, () => ({ scrollToOffset: () => undefined }));
     mockList.onEndReached = props.onEndReached;
+    mockList.footer = props.ListFooterComponent;
     return React_.createElement(RNView, null, props.children);
   });
   FlashList.displayName = 'MockFlashList';
@@ -181,6 +182,7 @@ describe('reaching the end of a page', () => {
     mockAuth.authenticated = false;
     mount();
     act(() => {
+      expect(mockList.footer).toBeNull();
       mockList.onEndReached?.();
     });
     expect(mockLoadMore).toHaveBeenCalledTimes(1);
