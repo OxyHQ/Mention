@@ -67,7 +67,7 @@ export function useOxyIdentityRows({ full = false }: { full?: boolean } = {}): S
     {
       key: 'location',
       label: t('settings.profile.location', { defaultValue: 'Location' }),
-      control: value(profile?.primaryLocation, 'locations'),
+      control: value(profile?.locationsLabel, 'locations'),
     },
     {
       key: 'links',

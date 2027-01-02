@@ -402,7 +402,10 @@ differs.
   depth-capped import a boost and a reply ancestor use. Mastodon ALSO renders
   such a post's body as `RE: <url>`; that is a rendering for clients that
   cannot show quotes, and it is never the source — a body carrying `RE: <url>`
-  with no quote field yields no quote, and a test pins it.
+  with no quote field yields no quote, and a test pins it. The one exception is
+  a link to a post of OURS, which needs no field to be trusted: it quotes that
+  post, as it does when one of our own users pastes it
+  ([post-lifecycle.md](post-lifecycle.md)).
 - **A bridge-flattened retweet** — mastox.eu publishes a plain Note, authored
   by the RETWEETER, opening `RT: @original` (the author sometimes tagged as a
   mention), and carrying nothing else: `inReplyTo` null, no quote field, no

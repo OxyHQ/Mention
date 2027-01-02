@@ -400,6 +400,14 @@ export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
       "candidate, so a foreign row entering the scan is linked to this file's fixture.",
   },
   {
+    path: 'src/__tests__/scripts/backfillLinkedPostQuotes.test.ts',
+    jobEntryPoint: 'backfillLinkedPostQuotes',
+    reason:
+      'Selects every post without a quote whose body or link card names one of our hosts and UPDATEs ' +
+      "`quote_of` on it, so a shared database would rewrite other suites' posts mid-assertion and " +
+      'count them here.',
+  },
+  {
     path: 'src/__tests__/scripts/stripRenderedQuoteMarkersRows.test.ts',
     jobEntryPoint: 'stripRenderedQuoteMarkers',
     reason:

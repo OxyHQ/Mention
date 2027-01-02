@@ -126,7 +126,7 @@ export const ProfileContent = memo(function ProfileContent({
 
       {/* Meta info (location, join date) */}
       <ProfileMeta
-        location={profileData.primaryLocation}
+        location={profileData.locationsLabel}
         createdAt={profileData.createdAt}
         aboutHref={aboutHref}
       />

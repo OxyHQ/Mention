@@ -31,6 +31,17 @@ post is classified and ranked once it exists.
   composer's edit sends no `hashtags`, so an edit keeps the stored tags it
   cannot see. `packages/backend/src/scripts/stripTrailingHashtagLines.ts`
   applied the rule to bodies stored before it.
+- **A link to one of our posts is a quote of it.** Every write (create, thread,
+  reply, edit, federated note) resolves the first `https://<us>/p/<id>` or
+  ActivityPub object link in the body or link card and stores it in `quote_of`,
+  like the Quote button (`services/posts/linkedPostQuote.ts`, hosts in
+  `utils/ownPostLinks.ts`). A post that is missing, not public or closed to
+  quotes stays a link, silently. A quote the author chose always wins, and an
+  edit moves or drops only a quote that came from a link. The body keeps the
+  link; hydration names it in `quotedPostUrls`, so clients draw no card for it
+  and hide it where it stands alone.
+  `packages/backend/src/scripts/backfillLinkedPostQuotes.ts` applied the rule to
+  posts stored before it.
 - **A cascade delete filter naming a field the schema lacks is a silent
   no-op that reports success.** `deletePost` passes the deleted post
   DOCUMENT to `cascadeDeletedPost` (`services/posts/PostDeletionCascade.ts`),

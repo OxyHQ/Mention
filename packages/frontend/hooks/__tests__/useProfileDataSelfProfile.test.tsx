@@ -205,21 +205,23 @@ describe('useProfileData — the viewer’s own profile', () => {
     act(() => renderer.unmount());
   });
 
-  it('shows the first of the account’s saved places as its location', async () => {
+  it('shows every saved place as its location', async () => {
     const places = jest.fn();
     function Place() {
-      places(useProfileData('fixture').data?.primaryLocation);
+      places(useProfileData('fixture').data?.locationsLabel);
       return null;
     }
     for (const [locations, expected] of [
       [
         [
           { id: 'a', name: ' Barcelona ' },
-          { id: 'b', name: 'Girona' },
+          { id: 'b', name: 'Madrid, Spain' },
+          { id: 'c', name: 'Barcelona' },
         ],
-        'Barcelona',
+        'Barcelona · Madrid, Spain',
       ],
       [[], undefined],
+      [[{ id: 'a' }, { id: 'b', name: 'Madrid' }], 'Madrid'],
       [[{ id: 'a' }], undefined],
     ]) {
       mockViewer.current = { ...user('owner', 'fixture', 'Fixture'), locations } as User;

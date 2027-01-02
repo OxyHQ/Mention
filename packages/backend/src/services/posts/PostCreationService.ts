@@ -62,6 +62,7 @@ import { invalidate as invalidatePostDetailCache } from './postDetailCache';
 import { enrichIngestedPosts } from './postEnrichment';
 import { queuePostForIndexNow } from '../webshell/indexNow';
 import { authorVariants, declaredBaseLanguages, toStoredContent } from './postVariants';
+import { resolveLinkedPostQuote } from './linkedPostQuote';
 import { recordRecentReplierForPost } from './PostRecentReplierService';
 import {
   findStrandedScheduledAnchor,
@@ -595,6 +596,14 @@ class PostCreationService {
       }
     }
 
+    // A link to one of our own posts is a quote of it (`./linkedPostQuote`). Not
+    // for a withheld import: it is waiting for the quote its note DECLARED.
+    const quoteOf =
+      params.quoteOf ??
+      (params.boostOf || params.status === 'incomplete'
+        ? null
+        : await resolveLinkedPostQuote(content));
+
     // Stage-A deterministic classification (native + single-federated paths).
     // Best-effort: keeps `status: 'pending'` so the AI batch still enriches it.
     // It runs BEFORE the content is built because the language it resolves is what
@@ -602,7 +611,7 @@ class PostCreationService {
     // resolution WINS over the caller's `params.language` — it has already
     // normalized the tag to ISO 639-1 — and falls back to the caller's when it
     // resolved nothing at all.
-    const baseline = await classifyPostBaseline(params, primaryText);
+    const baseline = await classifyPostBaseline({ ...params, quoteOf }, primaryText);
     const primaryLanguage = baseline.language ?? params.language;
 
     const storedContent = toStoredContent(content, primaryLanguage);
@@ -643,14 +652,14 @@ class PostCreationService {
       // byline. Set only when the author is somebody else, so an ordinary post
       // never duplicates its own author here.
       writtenByOxyUserId: publishedAsAccount ? params.oxyUserId : null,
-      type: derivePostType({ ...params, content }),
+      type: derivePostType({ ...params, quoteOf, content }),
       visibility: params.visibility ?? PostVisibility.PUBLIC,
       status: params.status ?? 'published',
       hashtags: params.hashtags ?? [],
       reviewReplies: params.reviewReplies ?? false,
       quotesDisabled: params.quotesDisabled ?? false,
       audienceLanguages: params.audienceLanguages ?? null,
-      quoteOf: params.quoteOf ?? null,
+      quoteOf,
       boostOf: params.boostOf ?? null,
       parentPostId: params.parentPostId ?? null,
       threadId: params.threadId ?? null,
