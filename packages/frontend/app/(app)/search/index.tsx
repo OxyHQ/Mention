@@ -53,6 +53,7 @@ import { NO_POST_SEARCH_FILTERS, type PostSearchFilters } from '@/utils/postSear
 import PostItem from '@/components/Feed/PostItem';
 import { Search } from '@oxy.so/bloom/search';
 import { toast } from '@oxy.so/bloom/toast';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 import { SEO } from '@/components/SEO';
 import { VirtualList } from '@oxy.so/bloom/list';
 import {
@@ -166,6 +167,7 @@ type SearchRow =
       title: string;
       action?: { label: string; onPress: () => void };
     }
+  | { kind: 'topicContext'; key: string; query: string }
   | { kind: 'recent'; key: string; term: string }
   | { kind: 'trend'; key: string; trend: Trend }
   | { kind: 'trendsLoading'; key: string }
@@ -1140,13 +1142,16 @@ function SearchIndex() {
     return null;
   }, [isIdle, loading, searchFailed, resultRows.length, isAllTab, refreshing]);
 
-  const rows = useMemo<SearchRow[]>(
-    () =>
-      statusRow
-        ? [...suggestionRows, ...resultRows, statusRow]
-        : [...suggestionRows, ...resultRows],
-    [suggestionRows, resultRows, statusRow],
-  );
+  const rows = useMemo<SearchRow[]>(() => {
+    const items: SearchRow[] = [];
+    // Only look up the settled search, and remove its notice as soon as the text changes.
+    if (trimmedDebounced && trimmedQuery === trimmedDebounced) {
+      items.push({ kind: 'topicContext', key: 'topic-context', query: trimmedDebounced });
+    }
+    items.push(...suggestionRows, ...resultRows);
+    if (statusRow) items.push(statusRow);
+    return items;
+  }, [trimmedQuery, trimmedDebounced, suggestionRows, resultRows, statusRow]);
 
   // Reaching the end of a results tab pulls its next page. The idle list and the
   // "all" overview report no next page, so this is a no-op there; the guard
@@ -1159,6 +1164,8 @@ function SearchIndex() {
   const renderRow = useCallback(
     ({ item }: { item: SearchRow }): React.ReactElement | null => {
       switch (item.kind) {
+        case 'topicContext':
+          return <TopicContextNotices surface="search" query={item.query} className="px-4" />;
         case 'sectionHeader':
           return (
             <View className="w-full flex-row items-center justify-between px-3 pt-4 pb-2">

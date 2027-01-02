@@ -50,6 +50,13 @@ export const publicQueryKeys = {
   profileLinkMentions: (urls: readonly string[]) =>
     [...PUBLIC_ROOT, 'profile-link-mentions', [...urls].sort().join('\n')] as const,
   marketplaceCategories: () => [...PUBLIC_ROOT, 'marketplace-categories'] as const,
+  // Public notices and attributions are localized. The report list is language-neutral.
+  topicContext: (surface: string, query: string, hashtag: string, locale: string) =>
+    [...PUBLIC_ROOT, 'topic-context', surface, query, hashtag, locale] as const,
+  topicContextStat: (topicId: string, statId: string, locale: string) =>
+    [...PUBLIC_ROOT, 'topic-context-stat', topicId, statId, locale] as const,
+  topicContextReports: (topicId: string, statId: string) =>
+    [...PUBLIC_ROOT, 'topic-context-reports', topicId, statId] as const,
   /**
    * One post's correction trail. Public because the endpoint is: a publication's
    * corrections are addressed to whoever read the post, so the answer does not

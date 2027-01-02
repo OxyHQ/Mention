@@ -167,9 +167,19 @@ jest.mock('@oxy.so/bloom/textarea', () => ({ Textarea: () => null }));
 jest.mock('@oxy.so/bloom/divider', () => ({ Divider: () => null }));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
 
+const mockNotice = jest.fn((_props: unknown) => null);
+jest.mock('@/components/TopicContext/TopicContextNotices', () => ({
+  TopicContextNotices: (props: unknown) => mockNotice(props),
+}));
+
 jest.mock('@/components/Feed/Feed', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { __esModule: true, default: () => <RNView testID="feed" /> };
+  return {
+    __esModule: true,
+    default: ({ listHeaderComponent }: { listHeaderComponent?: React.ReactNode }) => (
+      <RNView testID="feed">{listHeaderComponent}</RNView>
+    ),
+  };
 });
 
 jest.mock('@oxy.so/bloom/tabs', () => {
@@ -385,6 +395,22 @@ describe('custom feed detail — subscribe', () => {
     jest.clearAllMocks();
     mockGetReviews.mockResolvedValue({ reviews: [], total: 0, page: 1, totalPages: 1 });
   });
+
+  it.each([true, false])(
+    'only requests context for a public feed (isPublic=%s)',
+    async (isPublic) => {
+      mockGetFeed.mockResolvedValue(feedDetail({ isPublic }));
+      const renderer = await renderScreen();
+      if (isPublic) {
+        expect(mockNotice).toHaveBeenCalledWith(
+          expect.objectContaining({ surface: 'feed', query: 'Design daily' }),
+        );
+      } else {
+        expect(mockNotice).not.toHaveBeenCalled();
+      }
+      act(() => renderer.unmount());
+    },
+  );
 
   it('subscribes through the FeedLike path and never through entity-follows', async () => {
     mockGetFeed.mockResolvedValue(feedDetail({ isLiked: false, likeCount: 7 }));

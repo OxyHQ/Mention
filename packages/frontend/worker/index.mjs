@@ -1,3 +1,4 @@
+import { legacyFeedLocation } from '../lib/legacyFeedLocation.ts';
 import { documentFor, forward, unavailable } from './origin.mjs';
 
 // Keep installed PWAs and share links working across the switch of renderers.
@@ -126,6 +127,8 @@ export function createWorker({ shell, routes, assets, hashes }) {
     if (!['GET', 'HEAD'].includes(request.method)) return forward(request, env, url);
     const path = url.pathname;
     if (path === '/index.html') return moved(`/${url.search}`);
+    const feed = legacyFeedLocation(path);
+    if (feed) return moved(feed);
     const chat = /^\/messages(?:\/([^/]+))?\/?$/.exec(path);
     if (chat) return moved(`/chat${chat[1] ? `/${chat[1]}` : ''}${url.search}`);
 

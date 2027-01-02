@@ -179,6 +179,9 @@ jest.mock('@/components/search/PostSearchFilterChips', () => ({
   PostSearchFilterChips: () => null,
 }));
 jest.mock('@/components/Error', () => ({ Error: mockStub('error') }));
+jest.mock('@/components/TopicContext/TopicContextNotices', () => ({
+  TopicContextNotices: mockStub('topic-context'),
+}));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: mockStub('empty') }));
 jest.mock('@/components/trending/TrendItemRow', () => ({ TrendItemRow: mockStub('trend') }));
 jest.mock('@/components/search/ExternalActorFollowButton', () => ({
@@ -397,12 +400,14 @@ it.each(['onClearText', 'onChangeText'])(
   'clears the URL query when the input clears through %s',
   async (event) => {
     const { renderer, client } = await renderScreen();
+    expect(renderer.root.findAllByProps({ surface: 'search', query: 'rust' })).toHaveLength(1);
     const router = jest.requireMock('expo-router').router;
     router.setParams.mockClear();
     const input = renderer.root.findAll((node) => typeof node.props[event] === 'function')[0];
     if (!input) throw new Error('Search input missing');
     act(() => input.props[event](''));
     expect(router.setParams).toHaveBeenCalledWith({ q: '' });
+    expect(has(renderer, 'topic-context')).toBe(false);
     act(() => renderer.unmount());
     client.clear();
   },

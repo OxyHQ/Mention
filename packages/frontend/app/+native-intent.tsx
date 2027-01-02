@@ -1,3 +1,4 @@
+import { legacyFeedLocation } from '@/lib/legacyFeedLocation';
 import { requestSettings } from '@/components/settings/settingsRoutes';
 
 /**
@@ -32,6 +33,8 @@ export function redirectSystemPath({
     const target = linkPath(path);
     // The installation QR opens Home when the app already handles the link.
     if (/^\/app\/?(?:[?#].*)?$/.test(target)) return '/';
+    const feed = legacyFeedLocation(target);
+    if (feed) return feed;
     if (requestSettings(target)) return initial ? '/' : null;
     // The web Worker handles these same legacy links. Never pass arbitrary
     // incoming URL parameters to the external messaging app.

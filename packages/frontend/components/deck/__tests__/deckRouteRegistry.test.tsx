@@ -1,3 +1,4 @@
+import { matchPanelRoute } from '@oxy.so/bloom/panel-routing';
 import { Component, Suspense, type ComponentType, type ReactNode } from 'react';
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
@@ -67,6 +68,24 @@ test('does not import screens at startup; shares resolved routes across panels a
   expect(JSON.stringify(view.toJSON())).not.toContain('Loading skeleton');
   expect(modules).toHaveBeenCalledTimes(1);
   await act(async () => view.unmount());
+});
+
+test('restores legacy feed histories with the lazy Expo route and path descriptor', () => {
+  const modules = context(['./feeds/view.tsx', './feeds/[id].tsx'], async () => ({
+    default: Page,
+  }));
+  const { routes } = createDeckRouteRegistry(modules);
+  const current = matchPanelRoute(routes, '/feeds/view?descriptor=trending');
+  const descriptor = 'feedgen|at://did:plc:example/app.bsky.feed.generator/one';
+  const restored = matchPanelRoute(
+    routes,
+    `/feeds/view/${encodeURIComponent(descriptor)}?descriptor=following`,
+  );
+  expect(current?.params).toEqual({ descriptor: 'trending' });
+  expect(restored?.params).toEqual({ descriptor });
+  expect(restored?.route.component).toBe(current?.route.component);
+  expect(matchPanelRoute(routes, '/feeds/other')?.params).toEqual({ id: 'other' });
+  expect(modules).not.toHaveBeenCalled();
 });
 
 test('selects web screens, preserves nested layout identities, excludes Deck and special routes', async () => {
