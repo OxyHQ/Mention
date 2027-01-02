@@ -77,9 +77,15 @@ import {
   type BoostCheckoutGateway,
 } from '../../services/monetization/promotion/checkoutGateway';
 import { listTransparencyBoosts } from '../../services/monetization/promotion/transparency';
-import { discloseBoosts } from '../../services/monetization/promotion/disclosure';
+import {
+  type DisclosedPost,
+  discloseBoosts,
+} from '../../services/monetization/promotion/disclosure';
 import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
 import { postHydrationService } from '../../services/posts/PostHydrationService';
+import { createOptionalAuth } from '../../middleware/optionalAuth';
+import { createPayerAge } from '../../middleware/payerAge';
+import { oxyWithSession } from '../helpers/oxySession';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 import { classifyPostBaseline } from '../../services/posts/PostCreationService';
 import { loadPostRecord, storeMachineVariant } from '../../db/posts/postRepository';
@@ -146,7 +152,11 @@ function client(
     });
     next();
   });
-  app.use('/posts', createPostBoostRouter(payments));
+  // `req.user` above already carries the band; "the buyer's age, from Oxy" below loads it for real.
+  app.use(
+    '/posts',
+    createPostBoostRouter(payments, (_req, _res, next) => next()),
+  );
   app.use('/transparency', transparencyBoostRoutes);
   return request(app);
 }
@@ -241,6 +251,58 @@ describe('Paid Boost', () => {
     const unavailable = await client().post(purchase).send(checkout);
     expect(unavailable.status, JSON.stringify(unavailable.body)).toBe(503);
     expect(unavailable.body.code).toBe('payment_unavailable');
+  });
+
+  // The defect: every other fixture here puts the band on the request by hand, and the session
+  // check in front of these routes never did, so Boost refused every adult.
+  describe("the buyer's age, from Oxy", () => {
+    async function boostAs(age: Parameters<typeof oxyWithSession>[1]) {
+      const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
+      const session = await oxyWithSession(payer, age);
+      try {
+        const app = express();
+        app.use(express.json(), createOptionalAuth(session.oxy));
+        app.use('/posts', createPostBoostRouter(gateway, createPayerAge(session.oxy)));
+        const path = `/posts/${post.id}/boost`;
+        const as = { authorization: session.authorization };
+        return {
+          view: await request(app).get(path).set(as),
+          purchase: await request(app).post(`${path}/contributions`).set(as).send(checkout),
+          safetyActions: session.safetyActions,
+        };
+      } finally {
+        await session.close();
+      }
+    }
+
+    it('lets an adult reach the payment', async () => {
+      const { view, purchase, safetyActions } = await boostAs({ ageBand: 'adult' });
+      expect(view.body).toMatchObject({ eligible: true, ineligibleReasons: [] });
+      expect(purchase.status, JSON.stringify(purchase.body)).toBe(201);
+      expect(safetyActions).toEqual(['purchases', 'purchases']);
+    });
+
+    it.each([{ ageBand: 'teen' }, { ageBand: 'under13' }, {}] as const)(
+      'still refuses %o',
+      async (age) => {
+        const { view, purchase } = await boostAs(age);
+        expect(view.body).toMatchObject({
+          eligible: false,
+          ineligibleReasons: ['buyer-protected'],
+        });
+        expect(purchase.status).toBe(422);
+        expect(purchase.body.details.reasons).toEqual(['buyer-protected']);
+      },
+    );
+
+    it('still refuses a supervised account before its age is read', async () => {
+      const { view, purchase, safetyActions } = await boostAs({
+        ageBand: 'adult',
+        supervised: true,
+      });
+      expect([view.status, purchase.status]).toEqual([401, 401]);
+      expect(safetyActions).toEqual([]);
+    });
   });
 
   // The defect: every fixture here said `baseline`, and no writer ever did.
@@ -427,15 +489,19 @@ describe('Paid Boost', () => {
       impressionsByDay: { [now.toISOString().slice(0, 10)]: 1 },
     });
     const dto = { id: post.id } as HydratedPost;
-    // A reply cannot be boosted and still gets a balance: the sheet says why, the button stays.
+    // A reply cannot be boosted and still gets an amount: the sheet says why, the button stays.
     const reply = await seedPost(scope, { isReply: true });
     const replyDto = { id: reply.id } as HydratedPost;
-    await attachPromotionBalances([dto, replyDto]);
-    expect(dto.promotionBalance).toEqual({ currency: 'EUR', amount: 4.998 });
+    await discloseBoosts([dto, replyDto]);
+    attachPromotionBalances([dto, replyDto]);
+    // One impression is spent: what the post received does not fall, what is left does.
+    expect(dto.promotionBalance).toEqual({ currency: 'EUR', amount: 5 });
     expect(replyDto.promotionBalance).toEqual({ currency: 'EUR', amount: 0 });
-    expect(dto.paidPromotion).toBeUndefined();
+    expect(replyDto.paidPromotion).toBeUndefined();
     const options = await client().get(`/posts/${post.id}/boost?currency=EUR`);
     expect(options.status, JSON.stringify(options.body)).toBe(200);
+    expect(options.body.received).toEqual({ currency: 'EUR', amount: 5 });
+    expect(options.body.remaining).toEqual({ currency: 'EUR', amount: 4.998 });
     expect(options.body.boosters).toEqual([
       { oxyUserId: payer, handle: payer, displayName: payer, contributedAt: expect.any(String) },
     ]);
@@ -492,6 +558,13 @@ describe('Paid Boost', () => {
     expect(gateway.withdraw).toHaveBeenLastCalledWith(payer, request, 're_test');
     const [refunded] = await getDb().select().from(postBoostAds).where(eq(postBoostAds.id, id));
     expect(refunded.withdrawalState).toBe('refunded');
+    // The payer got the unspent part back, so the post received only what was spent.
+    const withdrawn: DisclosedPost = { id: post.id };
+    await discloseBoosts([withdrawn]);
+    expect(withdrawn).toEqual({
+      id: post.id,
+      promotionBalance: { currency: 'EUR', amount: 0.002 },
+    });
   });
 
   it('honors the viewer preference and requires a paid delivery receipt for impressions', async () => {
@@ -623,7 +696,11 @@ describe('Paid Boost', () => {
 
     await getDb().update(postBoostAds).set({ status: 'paused' }).where(eq(postBoostAds.id, adId));
     await discloseBoosts(kept);
-    expect(kept[0]).toEqual({ id: post.id });
+    // Nothing funds the post now, and it still received the money.
+    expect(kept[0]).toEqual({
+      id: post.id,
+      promotionBalance: { currency: 'EUR', amount: 5 },
+    });
   });
 
   it('blocks existing and new boosts after a report, political reclassification, or author opt-out', async () => {

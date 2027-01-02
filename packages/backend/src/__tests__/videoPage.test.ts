@@ -285,7 +285,7 @@ describe('the player page', () => {
     expect(renderEmbedPage(facts())).not.toContain('class="boost"');
     const html = renderEmbedPage(facts(), { currency: 'EUR', amount: 12.5 });
     expect(html).toContain(`<a class="boost" href="${ORIGIN}/p/p1"`);
-    expect(html).toContain('aria-label="Boost, balance €12.50"');
+    expect(html).toContain('aria-label="Boost, €12.50 received"');
     expect(html).toContain('</svg>€12.50</a>');
     // Money left below a cent is still money.
     expect(renderEmbedPage(facts(), { currency: 'EUR', amount: 0.002 })).toContain('€0.01</a>');

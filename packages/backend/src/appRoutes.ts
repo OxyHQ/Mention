@@ -68,7 +68,9 @@ import { membershipRoutes, publicMembershipRoutes } from './routes/memberships';
 import { requireCommunitiesPreview } from './services/communities/communityPreview';
 import reportsRoutes from './routes/reports.routes';
 import moderationStatementsRoutes from './routes/moderationStatements.routes';
-import postBoostRoutes, { transparencyBoostRoutes } from './routes/postBoost.routes';
+import { createPostBoostRouter, transparencyBoostRoutes } from './routes/postBoost.routes';
+import { peableBoostCheckoutGateway } from './services/monetization/promotion/peableBoostGateway';
+import { createPayerAge } from './middleware/payerAge';
 import communityNotesRoutes from './routes/communityNotes.routes';
 import { createCrowdSourceWebhookRoutes } from './routes/crowdSourceWebhook.routes';
 import { createPeableBoostWebhookRoutes } from './routes/peableBoostWebhook.routes';
@@ -211,7 +213,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // and the lanes that need identity report their own status.
   publicApi.use('/search', optionalAuth, searchOverviewRoutes);
   publicApi.use('/feed', optionalAuth, feedRoutes);
-  publicApi.use('/posts', postBoostRoutes);
+  publicApi.use('/posts', createPostBoostRouter(peableBoostCheckoutGateway, createPayerAge(oxy)));
   publicApi.use('/transparency', transparencyBoostRoutes);
   publicApi.use('/posts', optionalAuth, publicPostsRouter);
   // A story by its address read signed out (`/stories/<id>`), as a post's detail is; everything else under `/stories` is signed in.

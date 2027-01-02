@@ -88,44 +88,55 @@ export async function getPotBalances(postIds: readonly string[]): Promise<Map<st
 }
 
 /**
- * The posts a Boost can deliver right now, with the unspent money behind each and
- * the earliest funded top-up, which is the one delivery draws from first.
+ * What the Boosts of each post say in public, in one statement: a feed page asks for all its posts.
+ *
+ * `receivedMicros` is everything the post has received, ended Boosts included. Money a payer took
+ * back was not received: a withdrawal returns what was unspent when it was asked for. `funding` is
+ * the Boost delivery draws from first, the earliest funded one, while one can deliver right now.
  */
-export async function listFundedBoosts(postIds: readonly string[]) {
-  const funded = new Map<
+export async function readBoostDisclosures(postIds: readonly string[]) {
+  const disclosures = new Map<
     string,
-    { id: string; authorOxyUserId: string; payerOxyUserId: string; remainingMicros: number }
+    {
+      receivedMicros: number;
+      funding?: { id: string; authorOxyUserId: string; payerOxyUserId: string };
+    }
   >();
-  if (postIds.length === 0) return funded;
-  const remaining = sql`${postBoostAds.amountMinor}::bigint * 10000 - ${postBoostAds.impressions}::bigint * ${impressionPriceMicros}`;
+  if (postIds.length === 0) return disclosures;
   const rows = await getDb()
     .select({
       id: postBoostAds.id,
       postId: postBoostAds.postId,
       authorOxyUserId: sql<string>`${postBoostAds.authorOxyUserId}`,
       payerOxyUserId: sql<string>`${postBoostAds.payerOxyUserId}`,
-      remainingMicros: sql<string>`${remaining}`,
+      receivedMicros: sql<string>`${postBoostAds.amountMinor}::bigint * 10000
+        - coalesce(${postBoostAds.withdrawalAmountMicros}, 0)`,
+      fundedPostId: posts.id,
     })
     .from(postBoostAds)
-    .innerJoin(posts, eq(posts.id, postBoostAds.postId))
-    .where(
+    // The join holds only for a Boost that can deliver, so its post is null on every other one.
+    .leftJoin(
+      posts,
       and(
-        inArray(postBoostAds.postId, [...postIds]),
+        eq(posts.id, postBoostAds.postId),
         eq(postBoostAds.status, 'active'),
         sql`${postBoostAds.endsAt} > now()`,
         sql`${postBoostAds.payerOxyUserId} is not null and ${postBoostAds.authorOxyUserId} = ${posts.oxyUserId}`,
-        sql`${remaining} >= ${impressionPriceMicros}`,
+        sql`${postBoostAds.amountMinor}::bigint * 10000
+          - ${postBoostAds.impressions}::bigint * ${impressionPriceMicros} >= ${impressionPriceMicros}`,
         activePost,
         payerPermitted(sql`${postBoostAds.payerOxyUserId}`),
       ),
     )
+    .where(inArray(postBoostAds.postId, [...postIds]))
     .orderBy(postBoostAds.postId, postBoostAds.startsAt, postBoostAds.id);
-  for (const { postId, remainingMicros, ...ad } of rows) {
-    const boost = funded.get(postId);
-    if (boost) boost.remainingMicros += Number(remainingMicros);
-    else funded.set(postId, { ...ad, remainingMicros: Number(remainingMicros) });
+  for (const { postId, receivedMicros, fundedPostId, ...ad } of rows) {
+    const disclosure = disclosures.get(postId) ?? { receivedMicros: 0 };
+    disclosure.receivedMicros += Number(receivedMicros);
+    if (fundedPostId) disclosure.funding ??= ad;
+    disclosures.set(postId, disclosure);
   }
-  return funded;
+  return disclosures;
 }
 
 export async function createPendingContribution(input: {

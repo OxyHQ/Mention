@@ -696,7 +696,7 @@ it('shows a boosted video’s amount on the catalogue and suggestion cards, and 
   expect(amounts()).toEqual(['€1,234.50']);
   expect(root.findAllByProps({ accessibilityLabel: 'Train ride, Alice' })).not.toHaveLength(0);
   expect(
-    root.findAllByProps({ accessibilityLabel: 'Train ride, Alice, promotion.balance' }),
+    root.findAllByProps({ accessibilityLabel: 'Train ride, Alice, promotion.received' }),
   ).not.toHaveLength(0);
 
   mockQueryResult = { data: { items: [boosted] } };

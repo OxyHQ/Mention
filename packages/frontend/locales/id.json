@@ -4324,7 +4324,7 @@
   },
   "promotion": {
     "title": "Boost",
-    "balance": "Boost, saldo {{balance}}",
+    "received": "Boost, {{amount}} diterima",
     "loadFailed": "Detail Boost tidak dapat dimuat.",
     "boostedBy": "Di-Boost oleh",
     "noBoosters": "Tidak ada pengguna Boost untuk ditampilkan.",

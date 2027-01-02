@@ -4324,7 +4324,7 @@
   },
   "promotion": {
     "title": "Boost",
-    "balance": "Boost, bakiye {{balance}}",
+    "received": "Boost, {{amount}} alındı",
     "loadFailed": "Boost ayrıntıları yüklenemedi.",
     "boostedBy": "Boost verenler",
     "noBoosters": "Gösterilecek Boost veren yok.",

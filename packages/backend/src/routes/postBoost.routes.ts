@@ -22,7 +22,6 @@ import {
   type BoostCheckoutGateway,
   boostTermsVersion,
 } from '../services/monetization/promotion/checkoutGateway';
-import { peableBoostCheckoutGateway } from '../services/monetization/promotion/peableBoostGateway';
 import { listTransparencyBoosts } from '../services/monetization/promotion/transparency';
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
 import { billingPayer } from '../utils/billingPayer';
@@ -62,10 +61,11 @@ async function refused(res: Response, postId: string, payer: string, reasons: st
   });
 }
 
-export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
+/** `payerAge` is `createPayerAge`: every route that asks for an adult reads the band it loads. */
+export function createPostBoostRouter(gateway: BoostCheckoutGateway, payerAge: RequestHandler) {
   const router = Router();
 
-  router.get('/:postId/boost', privateAnswer, async (req: AuthRequest, res: Response) => {
+  router.get('/:postId/boost', privateAnswer, payerAge, async (req: AuthRequest, res: Response) => {
     const viewer = req.user?.id;
     if (!viewer) return res.sendStatus(401);
     const postId = String(req.params.postId);
@@ -102,6 +102,7 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
   router.post(
     '/:postId/boost/contributions',
     privateAnswer,
+    payerAge,
     async (req: AuthRequest, res: Response) => {
       const payer = billingPayer(req);
       if (!payer) return res.sendStatus(401);
@@ -195,19 +196,24 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
       : notFound(res);
   });
 
-  router.get('/:postId/promotion/why', privateAnswer, async (req: AuthRequest, res: Response) => {
-    const viewer = req.user?.id;
-    if (!viewer || !allowsPaidPromotion(ageBandOf(req.user))) return notFound(res);
-    const postId = String(req.params.postId);
-    if (!(await canRequestReadPost(req, postId))) return notFound(res);
-    const detail = await getWhyPromotion(postId, viewer);
-    return detail
-      ? res.json({
-          ...detail,
-          policyUrl: BOOST_TERMS_URL,
-        })
-      : notFound(res);
-  });
+  router.get(
+    '/:postId/promotion/why',
+    privateAnswer,
+    payerAge,
+    async (req: AuthRequest, res: Response) => {
+      const viewer = req.user?.id;
+      if (!viewer || !allowsPaidPromotion(ageBandOf(req.user))) return notFound(res);
+      const postId = String(req.params.postId);
+      if (!(await canRequestReadPost(req, postId))) return notFound(res);
+      const detail = await getWhyPromotion(postId, viewer);
+      return detail
+        ? res.json({
+            ...detail,
+            policyUrl: BOOST_TERMS_URL,
+          })
+        : notFound(res);
+    },
+  );
   return router;
 }
 
@@ -216,5 +222,3 @@ export const transparencyBoostRoutes = Router().get('/boosts', async (req, res) 
   if (!cursor.success) return res.sendStatus(400);
   return res.json(await listTransparencyBoosts(cursor.data));
 });
-
-export default createPostBoostRouter(peableBoostCheckoutGateway);

@@ -4324,7 +4324,7 @@
   },
   "promotion": {
     "title": "Boost",
-    "balance": "Boost，余额 {{balance}}",
+    "received": "Boost，已收到 {{amount}}",
     "loadFailed": "无法加载 Boost 详情。",
     "boostedBy": "Boost 提供者",
     "noBoosters": "没有可显示的 Boost 提供者。",

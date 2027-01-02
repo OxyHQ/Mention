@@ -4364,7 +4364,7 @@
   },
   "promotion": {
     "title": "Boost",
-    "balance": "Boost, saldo {{balance}}",
+    "received": "Boost, {{amount}} recibidos",
     "loadFailed": "No se pudieron cargar los detalles del impulso.",
     "boostedBy": "Quién ha hecho Boost",
     "noBoosters": "No hay cuentas que mostrar.",

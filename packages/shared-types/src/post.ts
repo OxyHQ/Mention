@@ -841,7 +841,7 @@ export interface PaidPromotionPayer {
   displayName?: string;
 }
 
-/** Present on a post a Boost is funding; `promotionBalance` is the money backing it. */
+/** Present on a post a Boost is funding right now. */
 export interface PaidPromotion {
   adId: string;
   /** Absent only when the account cannot be named right now. */
@@ -849,6 +849,10 @@ export interface PaidPromotion {
   isDonation: boolean;
 }
 
+/**
+ * What a post has received from Boosts, which its Boost button shows. It does not fall as the
+ * money is spent. `promotionBalance` is the name installed apps read it by.
+ */
 export interface PromotionBalance {
   currency: string;
   amount: number;

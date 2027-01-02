@@ -10,12 +10,12 @@ import { findPromotionReceipt, whyPromotion } from './impressions';
 import { listBoosters, resolvePayers } from './transparency';
 import { MtnConfig } from '@mention/shared-types';
 import { loadPostRecord } from '../../../db/posts/postRepository';
-import { logger } from '../../../utils/logger';
 import {
   getPotBalances,
   hasBoostBlockingReport,
   hasRemovableBoost,
   listWithdrawableContributions,
+  readBoostDisclosures,
 } from '../../../db/promotions/potRepository';
 import { loadUserSettings } from '../../../db/userProfile/userSettingsRepository';
 import { accountsWithClosedAudience } from '../../../db/userProfile/profileAudience';
@@ -54,7 +54,10 @@ export async function boostPotView(postId: string, buyer: string, buyerIsProtect
   const inspected = await inspectBoost(postId, buyer, buyerIsProtected);
   if (!inspected) return null;
   const { post, reasons } = inspected;
-  const balances = await getPotBalances([postId]);
+  const [balances, disclosures] = await Promise.all([
+    getPotBalances([postId]),
+    readBoostDisclosures([postId]),
+  ]);
   const remaining = euroBalance(balances.get(postId) ?? 0);
   return {
     // Installed app builds hide Boost unless this is true. The current client ignores it.
@@ -64,24 +67,19 @@ export async function boostPotView(postId: string, buyer: string, buyerIsProtect
     ineligibleReasons: reasons,
     minimum: MtnConfig.promotion.minimumContribution,
     remaining,
+    received: euroBalance(disclosures.get(postId)?.receivedMicros ?? 0),
     ...(remaining.amount > 0 ? { activeBoost: { remaining } } : {}),
   };
 }
 
 /**
- * The money behind every post of a signed-in page, zero included, in one lookup. It says
- * nothing about who may boost what: `inspectBoost` answers that when the sheet opens.
- * Installed app builds draw the Boost button only on a post that carries a balance.
+ * Zero on the posts of a signed-in page that have received nothing; hydration put the amount on
+ * the rest (`discloseBoosts`). It says nothing about who may boost what: `inspectBoost` answers
+ * that when the sheet opens. Installed app builds draw the Boost button only on a post that
+ * carries an amount.
  */
-export async function attachPromotionBalances(posts: HydratedPost[]): Promise<void> {
-  // A funded post already carries its amount from hydration (`discloseBoosts`).
-  const unfunded = posts.filter((post) => !post.paidPromotion);
-  try {
-    const balances = await getPotBalances(unfunded.map((post) => post.id));
-    for (const post of unfunded) post.promotionBalance = euroBalance(balances.get(post.id) ?? 0);
-  } catch (error) {
-    logger.warn('Failed to show post boost balances', { error });
-  }
+export function attachPromotionBalances(posts: HydratedPost[]): void {
+  for (const post of posts) post.promotionBalance ??= euroBalance(0);
 }
 
 export async function listPayerWithdrawals(

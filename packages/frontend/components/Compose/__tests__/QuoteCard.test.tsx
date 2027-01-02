@@ -40,7 +40,7 @@ it('shows the amount of a boosted post while it is being quoted, and nothing oth
     '€12.50',
   );
   expect(tree?.root.findByProps({ testID: 'boost-amount' }).props.accessibilityLabel).toBe(
-    'Boost, balance €12.50',
+    'Boost, €12.50 received',
   );
   act(() => tree?.unmount());
 });

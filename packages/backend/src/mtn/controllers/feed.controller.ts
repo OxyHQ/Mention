@@ -859,10 +859,8 @@ class MtnFeedController {
             ...response.slices.flatMap((slice) => slice.items.map(({ post }) => post)),
           ]),
         ];
-        await Promise.all([
-          attachPromotionBalances(posts),
-          context.allowsPaidPromotion ? sealPromotionDelivery(posts, currentUserId) : undefined,
-        ]);
+        attachPromotionBalances(posts);
+        if (context.allowsPaidPromotion) await sealPromotionDelivery(posts, currentUserId);
       }
 
       // A profile feed with nothing in it may be a federated author nobody has
