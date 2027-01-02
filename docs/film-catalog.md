@@ -77,7 +77,7 @@ cover. A title a reader may not be shown is absent everywhere for them: the rows
 search, their watch history and playlists, a post that quotes it, and the actions on its post.
 
 Oxy gives the band only on its safety session. The ordinary session check leaves it out, which looks
-the same as no date of birth, so every signed-in request can ask for it (`packages/backend/src/middleware/viewerAge.ts`) and
+the same as no date of birth, so every signed-in request can ask for it (`middleware/viewerAge.ts`) and
 the catalog asks when it reads a film (`knownCatalogReader`). When Oxy cannot answer, no film is
 shown (`503` on the catalog's own routes). An MCP connection, a capability ticket and a service
 acting for a person carry no session, so they are read as having no known age.
