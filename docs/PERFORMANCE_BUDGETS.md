@@ -235,10 +235,16 @@ initial ceilings did not move; the initial JavaScript fell.
 
 ### Tree shaking (2026-10-15)
 
-The web export is built with Expo's Metro tree shaking
-(`EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1`, set on the
-`build` and `build:analyze` scripts in `packages/frontend/package.json`, so CI's
-budget export and the deploy export are the same build). Without it Metro keeps
+Both `build` and `build:analyze` in `packages/frontend/package.json` run the
+same `export:web` and `prepare:web` steps. Analysis adds external source maps.
+The Expo CLI gets a 5.5 GiB old-space ceiling for the optimized module graph.
+The previous 4 GiB default was exhausted during a production export. Limiting
+Metro to two workers leaves room for transforms on the same runner. This
+setting applies only to web exports and leaves the download budgets unchanged.
+
+The shared export enables Expo's Metro tree shaking
+(`EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1`).
+Without it Metro keeps
 every export of every module it reaches, so a barrel import pulls in the whole
 barrel: `@oxy.so/core` and `@oxy.so/services` import `@oxy.so/contracts` from its
 root, which carried every contract into startup — Kaana's inference schemas
