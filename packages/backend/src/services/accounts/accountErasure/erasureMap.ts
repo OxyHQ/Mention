@@ -113,6 +113,27 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: 'Private entitlement evidence is erased with its payer; Peable owns fiscal retention.',
   },
   {
+    table: 'creator_tip_accounts',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "A creator's tip opt-in exists because of the account; it goes with it. Peable keeps the connected account and its payment records.",
+  },
+  {
+    table: 'tips',
+    column: 'tipperOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'A tip names the person who paid; it goes with the account. The creator already has the coins in their own wallet and Peable owns the payment record.',
+  },
+  {
+    table: 'tips',
+    column: 'creatorOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'A tip names the person who received it; it goes with the account. Peable owns the payment record.',
+  },
+  {
     table: 'post_promotions',
     column: 'authorOxyUserId',
     disposition: 'delete-row',

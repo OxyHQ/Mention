@@ -1,6 +1,7 @@
 import { atprotoAccounts } from '../../../db/schema/atproto';
 import { membershipReviewAudits } from '../../../db/schema/membershipModeration';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
+import { creatorTipAccounts, tips } from '../../../db/schema/tips';
 import {
   postBoostAds,
   postBoostContributions,
@@ -604,6 +605,14 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     membershipBillingReceipts.id,
     accountIs(membershipBillingReceipts.payerOxyUserId),
   ),
+  'creator_tip_accounts.oxyUserId': deleteRows(
+    'account',
+    creatorTipAccounts,
+    creatorTipAccounts.id,
+    accountIs(creatorTipAccounts.oxyUserId),
+  ),
+  'tips.tipperOxyUserId': deleteRows('account', tips, tips.id, accountIs(tips.tipperOxyUserId)),
+  'tips.creatorOxyUserId': deleteRows('account', tips, tips.id, accountIs(tips.creatorOxyUserId)),
   'post_promotions.authorOxyUserId': deleteRows(
     'account',
     postPromotions,
