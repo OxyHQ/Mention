@@ -1231,6 +1231,7 @@
       "private": "Privat",
       "followersOnly": "Només seguidors",
       "tagsAndMentions": "Etiquetes i mencions",
+      "closeFriendsDesc": "Tria qui pot veure les històries que comparteixes amb Millors amics.",
       "restrictedProfiles": "Perfils restringits",
       "blockedProfiles": "Perfils bloquejats",
       "hiddenWords": "Paraules amagades",
@@ -1589,7 +1590,7 @@
     "unknown": "desconegut",
     "someone": "Algú",
     "close": "Tanca",
-    "add": "Add",
+    "add": "Afegeix",
     "loading": "Loading…",
     "view": "View",
     "actions": "Accions",
@@ -1773,6 +1774,17 @@
     "notFound": "No s'ha trobat la història",
     "reveal": "Revela",
     "addToStory": "Afegeix a la teva història",
+    "closeFriends": {
+      "edit": "Edita la llista de millors amics",
+      "search": "Cerca persones per afegir-hi",
+      "description": "Només les persones d’aquesta llista poden veure les històries que comparteixes amb Millors amics.",
+      "addLabel": "Afegeix {{name}} a la llista de millors amics",
+      "removeLabel": "Treu {{name}} de la llista de millors amics",
+      "listTitle": "La teva llista ({{total}})",
+      "empty": "No hi ha ningú per mostrar",
+      "emptyDesc": "Actualitza la llista o cerca algú per afegir-hi.",
+      "full": "La llista de millors amics és plena. Treu-ne algú per poder afegir-hi una altra persona."
+    },
     "create": {
       "title": "Nova història",
       "wordsPlaceholder": "Comença a escriure…",
@@ -3137,6 +3149,23 @@
     "joined": "Comunitats a les quals pertanys",
     "open": "Obrir la comunitat",
     "empty": "Encara no hi ha comunitats."
+  },
+  "videoUpload": {
+    "fromOxy": "Tria un vídeo d’Oxy",
+    "visibility": "Qui pot veure el vídeo",
+    "onlyMe": "Només jo",
+    "watch": "Aquest vídeo s’obrirà a Watch.",
+    "clips": "Aquest vídeo s’obrirà a Clips.",
+    "discardTitle": "Vols descartar aquest vídeo?",
+    "discardMessage": "S’aturarà qualsevol pujada en curs i perdràs els canvis.",
+    "cancelled": "La pujada s’ha aturat. Pots reprendre-la o triar un altre vídeo.",
+    "reviewReplies": "Revisa les respostes abans de mostrar-les",
+    "coverFrame": "Fes servir el fotograma actual com a portada",
+    "coverChosen": "Portada a {{time}}",
+    "coverAutomatic": "Fes servir la portada automàtica",
+    "coverFailed": "El vídeo conservarà la portada automàtica.",
+    "scheduleRequiresPlus": "Cal tenir Mention+ per programar publicacions.",
+    "unconfirmed": "No hem pogut confirmar si s’ha publicat el vídeo. Revisa les teves publicacions abans de tornar-ho a provar."
   },
   "videos": {
     "download": "Descarrega",

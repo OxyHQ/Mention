@@ -1231,6 +1231,7 @@
       "private": "Privado",
       "followersOnly": "Solo seguidores",
       "tagsAndMentions": "Etiquetas y menciones",
+      "closeFriendsDesc": "Elige quién ve las historias que compartes con Mejores amigos.",
       "restrictedProfiles": "Perfiles restringidos",
       "blockedProfiles": "Perfiles bloqueados",
       "hiddenWords": "Palabras ocultas",
@@ -1589,7 +1590,7 @@
     "unknown": "desconocido",
     "someone": "Alguien",
     "close": "Cerrar",
-    "add": "Add",
+    "add": "Añadir",
     "loading": "Loading…",
     "view": "View",
     "actions": "Acciones",
@@ -1773,6 +1774,17 @@
     "notFound": "Historia no encontrada",
     "reveal": "Revelar",
     "addToStory": "Añadir a tu historia",
+    "closeFriends": {
+      "edit": "Editar la lista de mejores amigos",
+      "search": "Buscar personas para añadir",
+      "description": "Solo las personas de esta lista pueden ver las historias que compartes con Mejores amigos.",
+      "addLabel": "Añadir a {{name}} a la lista de mejores amigos",
+      "removeLabel": "Quitar a {{name}} de la lista de mejores amigos",
+      "listTitle": "Tu lista ({{total}})",
+      "empty": "No hay personas que mostrar",
+      "emptyDesc": "Actualiza la lista o busca personas para añadirlas.",
+      "full": "Tu lista de mejores amigos está llena. Quita a alguien para poder añadir a otra persona."
+    },
     "create": {
       "title": "Nueva historia",
       "wordsPlaceholder": "Empieza a escribir…",
@@ -3137,6 +3149,23 @@
     "joined": "Comunidades a las que perteneces",
     "open": "Abrir comunidad",
     "empty": "Aún no hay comunidades."
+  },
+  "videoUpload": {
+    "fromOxy": "Elegir desde Oxy",
+    "visibility": "Quién puede ver el vídeo",
+    "onlyMe": "Solo yo",
+    "watch": "Este vídeo se abrirá en Watch.",
+    "clips": "Este vídeo se abrirá en Clips.",
+    "discardTitle": "¿Descartar este vídeo?",
+    "discardMessage": "Perderás los cambios y se detendrá cualquier subida en curso.",
+    "cancelled": "La subida se ha detenido. Puedes reanudarla o elegir otro vídeo.",
+    "reviewReplies": "Revisar las respuestas antes de mostrarlas",
+    "coverFrame": "Usar el fotograma actual como portada",
+    "coverChosen": "Portada en {{time}}",
+    "coverAutomatic": "Usar portada automática",
+    "coverFailed": "El vídeo conservará la portada automática.",
+    "scheduleRequiresPlus": "Necesitas Mention+ para programar publicaciones.",
+    "unconfirmed": "No hemos podido confirmar si se ha publicado el vídeo. Revisa tus publicaciones antes de volver a intentarlo."
   },
   "videos": {
     "download": "Descargar",

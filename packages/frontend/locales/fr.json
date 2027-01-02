@@ -1231,6 +1231,7 @@
       "private": "Privé",
       "followersOnly": "Abonnés uniquement",
       "tagsAndMentions": "Tags et mentions",
+      "closeFriendsDesc": "Choisissez qui peut voir les stories que vous partagez avec vos amis proches.",
       "restrictedProfiles": "Profils restreints",
       "blockedProfiles": "Profils bloqués",
       "hiddenWords": "Mots masqués",
@@ -1589,7 +1590,7 @@
     "unknown": "inconnu",
     "someone": "Quelqu'un",
     "close": "Fermer",
-    "add": "Add",
+    "add": "Ajouter",
     "loading": "Loading…",
     "view": "View",
     "actions": "Actions",
@@ -1773,6 +1774,17 @@
     "notFound": "Story introuvable",
     "reveal": "Révéler",
     "addToStory": "Ajouter à ta story",
+    "closeFriends": {
+      "edit": "Modifier la liste d’amis proches",
+      "search": "Rechercher des personnes à ajouter",
+      "description": "Seules les personnes de cette liste peuvent voir les stories que vous partagez avec vos amis proches.",
+      "addLabel": "Ajouter {{name}} à la liste d’amis proches",
+      "removeLabel": "Retirer {{name}} de la liste d’amis proches",
+      "listTitle": "Votre liste ({{total}})",
+      "empty": "Aucune personne à afficher",
+      "emptyDesc": "Actualisez la liste ou recherchez une personne à ajouter.",
+      "full": "Votre liste d’amis proches est complète. Retirez une personne pour en ajouter une autre."
+    },
     "create": {
       "title": "Nouvelle story",
       "wordsPlaceholder": "Commence à écrire…",
@@ -3137,6 +3149,23 @@
     "joined": "Communautés rejointes",
     "open": "Ouvrir la communauté",
     "empty": "Aucune communauté pour le moment."
+  },
+  "videoUpload": {
+    "fromOxy": "Choisir une vidéo sur Oxy",
+    "visibility": "Qui peut voir la vidéo",
+    "onlyMe": "Moi uniquement",
+    "watch": "Cette vidéo s’ouvrira dans « À regarder ».",
+    "clips": "Cette vidéo s’ouvrira dans « Clips ».",
+    "discardTitle": "Abandonner cette vidéo ?",
+    "discardMessage": "Tout import en cours sera interrompu et vos modifications seront perdues.",
+    "cancelled": "L’import a été interrompu. Vous pouvez le reprendre ou choisir une autre vidéo.",
+    "reviewReplies": "Vérifier les réponses avant de les afficher",
+    "coverFrame": "Utiliser l’image actuelle comme couverture",
+    "coverChosen": "Image de couverture à {{time}}",
+    "coverAutomatic": "Utiliser la couverture automatique",
+    "coverFailed": "La vidéo conservera sa couverture automatique.",
+    "scheduleRequiresPlus": "Mention+ est nécessaire pour programmer des publications.",
+    "unconfirmed": "Nous n’avons pas pu confirmer la publication de la vidéo. Vérifiez vos publications avant de réessayer."
   },
   "videos": {
     "download": "Télécharger",

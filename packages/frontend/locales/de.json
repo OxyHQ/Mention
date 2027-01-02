@@ -1210,6 +1210,7 @@
       "private": "Privat",
       "followersOnly": "Nur Follower",
       "tagsAndMentions": "Markierungen und Erwähnungen",
+      "closeFriendsDesc": "Wähle, wer deine Storys für enge Freunde sehen kann.",
       "restrictedProfiles": "Eingeschränkte Profile",
       "blockedProfiles": "Blockierte Profile",
       "hiddenWords": "Verborgene Wörter",
@@ -1567,7 +1568,7 @@
     "unknown": "unbekannt",
     "someone": "Jemand",
     "close": "Schließen",
-    "add": "Add",
+    "add": "Hinzufügen",
     "loading": "Loading…",
     "view": "View",
     "actions": "Aktionen",
@@ -1750,6 +1751,17 @@
     "notFound": "Story nicht gefunden",
     "reveal": "Aufdecken",
     "addToStory": "Zu deiner Story hinzufügen",
+    "closeFriends": {
+      "edit": "Liste enger Freunde bearbeiten",
+      "search": "Personen zum Hinzufügen suchen",
+      "description": "Nur Personen auf dieser Liste können deine Storys für enge Freunde sehen.",
+      "addLabel": "{{name}} zur Liste enger Freunde hinzufügen",
+      "removeLabel": "{{name}} von der Liste enger Freunde entfernen",
+      "listTitle": "Deine Liste ({{total}})",
+      "empty": "Keine Personen zum Anzeigen",
+      "emptyDesc": "Aktualisiere die Liste oder suche nach jemandem, den du hinzufügen möchtest.",
+      "full": "Deine Liste enger Freunde ist voll. Entferne jemanden, um eine andere Person hinzuzufügen."
+    },
     "create": {
       "title": "Neue Story",
       "wordsPlaceholder": "Fang an zu schreiben…",
@@ -3110,6 +3122,23 @@
     "joined": "Communitys, denen du beigetreten bist",
     "open": "Community öffnen",
     "empty": "Noch keine Communitys."
+  },
+  "videoUpload": {
+    "fromOxy": "Video aus Oxy auswählen",
+    "visibility": "Wer das Video ansehen kann",
+    "onlyMe": "Nur ich",
+    "watch": "Dieses Video öffnet sich in „Watch“.",
+    "clips": "Dieses Video öffnet sich in „Clips“.",
+    "discardTitle": "Dieses Video verwerfen?",
+    "discardMessage": "Ein laufender Upload wird abgebrochen und deine Änderungen gehen verloren.",
+    "cancelled": "Der Upload wurde gestoppt. Du kannst ihn fortsetzen oder ein anderes Video auswählen.",
+    "reviewReplies": "Antworten vor der Anzeige prüfen",
+    "coverFrame": "Aktuelles Bild als Titelbild verwenden",
+    "coverChosen": "Titelbild bei {{time}}",
+    "coverAutomatic": "Automatisches Titelbild verwenden",
+    "coverFailed": "Das Video behält sein automatisches Titelbild.",
+    "scheduleRequiresPlus": "Zum Planen von Beiträgen brauchst du Mention+.",
+    "unconfirmed": "Wir konnten nicht bestätigen, ob das Video veröffentlicht wurde. Prüfe deine Beiträge, bevor du es erneut versuchst."
   },
   "videos": {
     "download": "Herunterladen",

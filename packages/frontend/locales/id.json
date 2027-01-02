@@ -1210,6 +1210,7 @@
       "private": "Privat",
       "followersOnly": "Hanya pengikut",
       "tagsAndMentions": "Tag dan sebutan",
+      "closeFriendsDesc": "Pilih siapa yang dapat melihat cerita yang Anda bagikan kepada teman dekat.",
       "restrictedProfiles": "Profil yang dibatasi",
       "blockedProfiles": "Profil yang diblokir",
       "hiddenWords": "Kata Tersembunyi",
@@ -1567,7 +1568,7 @@
     "unknown": "tidak diketahui",
     "someone": "Seseorang",
     "close": "Tutup",
-    "add": "Add",
+    "add": "Tambah",
     "loading": "Loading…",
     "view": "View",
     "actions": "Tindakan",
@@ -1750,6 +1751,17 @@
     "notFound": "Cerita tidak ditemukan",
     "reveal": "Ungkap",
     "addToStory": "Tambahkan ke story kamu",
+    "closeFriends": {
+      "edit": "Edit daftar teman dekat",
+      "search": "Cari orang untuk ditambahkan",
+      "description": "Hanya orang dalam daftar ini yang dapat melihat cerita yang Anda bagikan kepada teman dekat.",
+      "addLabel": "Tambahkan {{name}} ke daftar teman dekat",
+      "removeLabel": "Hapus {{name}} dari daftar teman dekat",
+      "listTitle": "Daftar Anda ({{total}})",
+      "empty": "Tidak ada orang untuk ditampilkan",
+      "emptyDesc": "Muat ulang daftar atau cari orang yang ingin ditambahkan.",
+      "full": "Daftar teman dekat Anda penuh. Hapus seseorang dari daftar untuk menambahkan orang lain."
+    },
     "create": {
       "title": "Story baru",
       "wordsPlaceholder": "Mulai mengetik…",
@@ -3110,6 +3122,23 @@
     "joined": "Komunitas yang diikuti",
     "open": "Buka komunitas",
     "empty": "Belum ada komunitas."
+  },
+  "videoUpload": {
+    "fromOxy": "Pilih video dari Oxy",
+    "visibility": "Siapa yang dapat menonton",
+    "onlyMe": "Hanya saya",
+    "watch": "Video ini akan dibuka di bagian Tonton.",
+    "clips": "Video ini akan dibuka di bagian Klip.",
+    "discardTitle": "Buang video ini?",
+    "discardMessage": "Unggahan yang sedang berlangsung akan berhenti dan perubahan Anda akan hilang.",
+    "cancelled": "Unggahan terhenti. Anda dapat melanjutkannya atau memilih video lain.",
+    "reviewReplies": "Tinjau balasan sebelum ditampilkan",
+    "coverFrame": "Gunakan gambar saat ini sebagai sampul",
+    "coverChosen": "Sampul pada {{time}}",
+    "coverAutomatic": "Gunakan sampul otomatis",
+    "coverFailed": "Video ini akan tetap menggunakan sampul otomatis.",
+    "scheduleRequiresPlus": "Anda memerlukan Mention+ untuk menjadwalkan postingan.",
+    "unconfirmed": "Kami belum dapat memastikan apakah video sudah dipublikasikan. Periksa postingan Anda sebelum mencoba lagi."
   },
   "videos": {
     "download": "Unduh",

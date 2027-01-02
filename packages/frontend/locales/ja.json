@@ -1210,6 +1210,7 @@
       "private": "非公開",
       "followersOnly": "フォロワーのみ",
       "tagsAndMentions": "タグとメンション",
+      "closeFriendsDesc": "親しい友達向けのストーリーを見られる人を選びます。",
       "restrictedProfiles": "制限中のプロフィール",
       "blockedProfiles": "ブロック中のプロフィール",
       "hiddenWords": "非表示ワード",
@@ -1567,7 +1568,7 @@
     "unknown": "不明",
     "someone": "誰か",
     "close": "閉じる",
-    "add": "Add",
+    "add": "追加",
     "loading": "Loading…",
     "view": "View",
     "actions": "操作",
@@ -1750,6 +1751,17 @@
     "notFound": "ストーリーが見つかりません",
     "reveal": "リビール",
     "addToStory": "ストーリーに追加",
+    "closeFriends": {
+      "edit": "親しい友達リストを編集",
+      "search": "追加する人を検索",
+      "description": "親しい友達向けにシェアしたストーリーは、このリストにいる人だけが見ることができます。",
+      "addLabel": "{{name}}さんを親しい友達リストに追加",
+      "removeLabel": "{{name}}さんを親しい友達リストから削除",
+      "listTitle": "親しい友達リスト（{{total}}）",
+      "empty": "表示できる人がいません",
+      "emptyDesc": "リストを更新するか、追加したい人を検索してください。",
+      "full": "親しい友達リストが上限に達しました。新たに追加するには、リストから誰かを削除してください。"
+    },
     "create": {
       "title": "新しいストーリー",
       "wordsPlaceholder": "入力を始めましょう…",
@@ -3110,6 +3122,23 @@
     "joined": "参加中のコミュニティ",
     "open": "コミュニティを開く",
     "empty": "まだコミュニティはありません。"
+  },
+  "videoUpload": {
+    "fromOxy": "Oxyから動画を選択",
+    "visibility": "動画を視聴できる人",
+    "onlyMe": "自分のみ",
+    "watch": "この動画は「Watch」で開きます。",
+    "clips": "この動画は「クリップ」で開きます。",
+    "discardTitle": "この動画を破棄しますか？",
+    "discardMessage": "進行中のアップロードは停止し、変更内容は失われます。",
+    "cancelled": "アップロードが停止しました。再開するか、別の動画を選択できます。",
+    "reviewReplies": "返信を表示する前に確認する",
+    "coverFrame": "現在のフレームをカバーにする",
+    "coverChosen": "カバーは{{time}}のフレームです",
+    "coverAutomatic": "自動選択のカバーを使う",
+    "coverFailed": "自動で選ばれたカバーがそのまま使われます。",
+    "scheduleRequiresPlus": "予約投稿にはMention+が必要です。",
+    "unconfirmed": "動画が公開されたか確認できませんでした。もう一度試す前に、ご自分の投稿を確認してください。"
   },
   "videos": {
     "download": "ダウンロード",

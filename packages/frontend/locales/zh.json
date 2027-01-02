@@ -1210,6 +1210,7 @@
       "private": "私密",
       "followersOnly": "仅粉丝可见",
       "tagsAndMentions": "标记与提及",
+      "closeFriendsDesc": "选择哪些人可以查看你分享给密友的快拍。",
       "restrictedProfiles": "受限用户",
       "blockedProfiles": "已屏蔽的用户",
       "hiddenWords": "屏蔽词",
@@ -1567,7 +1568,7 @@
     "unknown": "未知",
     "someone": "某人",
     "close": "关闭",
-    "add": "Add",
+    "add": "添加",
     "loading": "Loading…",
     "view": "View",
     "actions": "操作",
@@ -1750,6 +1751,17 @@
     "notFound": "找不到快拍",
     "reveal": "揭晓",
     "addToStory": "添加到你的快拍",
+    "closeFriends": {
+      "edit": "编辑密友名单",
+      "search": "搜索要添加的人",
+      "description": "只有名单中的人可以查看你分享给密友的快拍。",
+      "addLabel": "将{{name}}添加到密友名单",
+      "removeLabel": "将{{name}}移出密友名单",
+      "listTitle": "密友名单（{{total}}）",
+      "empty": "暂无可显示的用户",
+      "emptyDesc": "请刷新名单，或搜索要添加的人。",
+      "full": "密友名单已满。请先移除一人，再添加其他人。"
+    },
     "create": {
       "title": "新快拍",
       "wordsPlaceholder": "开始输入…",
@@ -3110,6 +3122,23 @@
     "joined": "已加入的社区",
     "open": "打开社区",
     "empty": "暂无社区。"
+  },
+  "videoUpload": {
+    "fromOxy": "从 Oxy 选择视频",
+    "visibility": "谁可以观看视频",
+    "onlyMe": "仅自己",
+    "watch": "此视频将在“观看”中打开。",
+    "clips": "此视频将在“短片”中打开。",
+    "discardTitle": "要放弃此视频吗？",
+    "discardMessage": "正在进行的上传将停止，你所做的更改也会丢失。",
+    "cancelled": "上传已停止。你可以继续上传，也可以选择其他视频。",
+    "reviewReplies": "回复显示前先审核",
+    "coverFrame": "将当前画面设为封面",
+    "coverChosen": "封面取自 {{time}} 处",
+    "coverAutomatic": "使用自动选择的封面",
+    "coverFailed": "视频将保留自动选择的封面。",
+    "scheduleRequiresPlus": "定时发布帖子需要 Mention+。",
+    "unconfirmed": "无法确认视频是否已发布。请先检查你的帖子，再决定是否重试。"
   },
   "videos": {
     "download": "下载",

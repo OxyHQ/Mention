@@ -1210,6 +1210,7 @@
       "private": "Gizli",
       "followersOnly": "Yalnızca takipçiler",
       "tagsAndMentions": "Etiketler ve bahsetmeler",
+      "closeFriendsDesc": "Yakın arkadaşlarınla paylaştığın hikâyeleri kimlerin görebileceğini seç.",
       "restrictedProfiles": "Kısıtlanan profiller",
       "blockedProfiles": "Engellenen profiller",
       "hiddenWords": "Gizlenen kelimeler",
@@ -1567,7 +1568,7 @@
     "unknown": "bilinmiyor",
     "someone": "Birisi",
     "close": "Kapat",
-    "add": "Add",
+    "add": "Ekle",
     "loading": "Loading…",
     "view": "View",
     "actions": "İşlemler",
@@ -1750,6 +1751,17 @@
     "notFound": "Hikaye bulunamadı",
     "reveal": "Göster",
     "addToStory": "Hikayene ekle",
+    "closeFriends": {
+      "edit": "Yakın arkadaş listesini düzenle",
+      "search": "Eklenecek kişileri ara",
+      "description": "Yakın arkadaşlarınla paylaştığın hikâyeleri yalnızca bu listedeki kişiler görebilir.",
+      "addLabel": "{{name}} adlı kişiyi yakın arkadaş listene ekle",
+      "removeLabel": "{{name}} adlı kişiyi yakın arkadaş listenden çıkar",
+      "listTitle": "Listen ({{total}})",
+      "empty": "Gösterilecek kimse yok",
+      "emptyDesc": "Listeyi yenile veya eklemek istediğin kişiyi ara.",
+      "full": "Yakın arkadaş listen dolu. Yeni birini eklemek için listeden birini çıkar."
+    },
     "create": {
       "title": "Yeni hikaye",
       "wordsPlaceholder": "Yazmaya başla…",
@@ -3110,6 +3122,23 @@
     "joined": "Katıldığın topluluklar",
     "open": "Topluluğu aç",
     "empty": "Henüz topluluk yok."
+  },
+  "videoUpload": {
+    "fromOxy": "Oxy’den video seç",
+    "visibility": "Videoyu kimler izleyebilir",
+    "onlyMe": "Yalnızca ben",
+    "watch": "Bu video İzle bölümünde açılacak.",
+    "clips": "Bu video Klipler bölümünde açılacak.",
+    "discardTitle": "Bu videodan vazgeçilsin mi?",
+    "discardMessage": "Devam eden yükleme duracak ve değişikliklerin kaybolacak.",
+    "cancelled": "Yükleme durdu. Yüklemeye devam edebilir veya başka bir video seçebilirsin.",
+    "reviewReplies": "Yanıtları gösterilmeden önce incele",
+    "coverFrame": "Geçerli kareyi kapak olarak kullan",
+    "coverChosen": "Kapak için seçilen kare ({{time}})",
+    "coverAutomatic": "Otomatik kapağı kullan",
+    "coverFailed": "Videonun otomatik olarak seçilen kapağı korunacak.",
+    "scheduleRequiresPlus": "Gönderileri zamanlamak için Mention+ gerekir.",
+    "unconfirmed": "Videonun yayımlandığını doğrulayamadık. Tekrar denemeden önce gönderilerini kontrol et."
   },
   "videos": {
     "download": "İndir",

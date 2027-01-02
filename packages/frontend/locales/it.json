@@ -1231,6 +1231,7 @@
       "private": "Privato",
       "followersOnly": "Solo follower",
       "tagsAndMentions": "Tag e menzioni",
+      "closeFriendsDesc": "Scegli chi può vedere le storie che condividi con gli amici più stretti.",
       "restrictedProfiles": "Profili limitati",
       "blockedProfiles": "Profili bloccati",
       "hiddenWords": "Parole nascoste",
@@ -1589,7 +1590,7 @@
     "unknown": "sconosciuto",
     "someone": "Qualcuno",
     "close": "Chiudi",
-    "add": "Add",
+    "add": "Aggiungi",
     "loading": "Loading…",
     "view": "View",
     "actions": "Azioni",
@@ -1773,6 +1774,17 @@
     "notFound": "Storia non trovata",
     "reveal": "Svela",
     "addToStory": "Aggiungi alla tua storia",
+    "closeFriends": {
+      "edit": "Modifica la lista degli amici più stretti",
+      "search": "Cerca persone da aggiungere",
+      "description": "Solo le persone in questa lista possono vedere le storie che condividi con gli amici più stretti.",
+      "addLabel": "Aggiungi {{name}} alla lista degli amici più stretti",
+      "removeLabel": "Rimuovi {{name}} dalla lista degli amici più stretti",
+      "listTitle": "La tua lista ({{total}})",
+      "empty": "Nessuna persona da mostrare",
+      "emptyDesc": "Aggiorna la lista o cerca qualcuno da aggiungere.",
+      "full": "La lista degli amici più stretti è piena. Rimuovi qualcuno per aggiungere un’altra persona."
+    },
     "create": {
       "title": "Nuova storia",
       "wordsPlaceholder": "Inizia a scrivere…",
@@ -3137,6 +3149,23 @@
     "joined": "Community a cui partecipi",
     "open": "Apri community",
     "empty": "Non ci sono ancora community."
+  },
+  "videoUpload": {
+    "fromOxy": "Scegli un video da Oxy",
+    "visibility": "Chi può vedere il video",
+    "onlyMe": "Solo io",
+    "watch": "Il video si aprirà nella sezione «Guarda».",
+    "clips": "Il video si aprirà nella sezione «Clip».",
+    "discardTitle": "Scartare questo video?",
+    "discardMessage": "Il caricamento in corso si interromperà e perderai le modifiche.",
+    "cancelled": "Caricamento interrotto. Puoi riprenderlo o scegliere un altro video.",
+    "reviewReplies": "Controlla le risposte prima di mostrarle",
+    "coverFrame": "Usa il fotogramma attuale come copertina",
+    "coverChosen": "Copertina a {{time}}",
+    "coverAutomatic": "Usa la copertina automatica",
+    "coverFailed": "Il video manterrà la copertina automatica.",
+    "scheduleRequiresPlus": "Per programmare i post serve Mention+.",
+    "unconfirmed": "Non abbiamo potuto confermare la pubblicazione del video. Controlla i tuoi post prima di riprovare."
   },
   "videos": {
     "download": "Scarica",

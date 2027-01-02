@@ -1231,6 +1231,7 @@
       "private": "Privado",
       "followersOnly": "Apenas seguidores",
       "tagsAndMentions": "Etiquetas e menções",
+      "closeFriendsDesc": "Escolha quem pode ver os stories que você compartilha com os Melhores amigos.",
       "restrictedProfiles": "Perfis restringidos",
       "blockedProfiles": "Perfis bloqueados",
       "hiddenWords": "Palavras ocultas",
@@ -1589,7 +1590,7 @@
     "unknown": "desconhecido",
     "someone": "Alguém",
     "close": "Fechar",
-    "add": "Add",
+    "add": "Adicionar",
     "loading": "Loading…",
     "view": "View",
     "actions": "Ações",
@@ -1773,6 +1774,17 @@
     "notFound": "Story não encontrado",
     "reveal": "Revelar",
     "addToStory": "Adicionar ao teu story",
+    "closeFriends": {
+      "edit": "Editar lista de melhores amigos",
+      "search": "Buscar pessoas para adicionar",
+      "description": "Só as pessoas desta lista podem ver os stories que você compartilha com os Melhores amigos.",
+      "addLabel": "Adicionar {{name}} à lista de melhores amigos",
+      "removeLabel": "Remover {{name}} da lista de melhores amigos",
+      "listTitle": "Sua lista ({{total}})",
+      "empty": "Ninguém para mostrar",
+      "emptyDesc": "Atualize a lista ou procure alguém para adicionar.",
+      "full": "Sua lista de melhores amigos está cheia. Remova alguém para adicionar outra pessoa."
+    },
     "create": {
       "title": "Novo story",
       "wordsPlaceholder": "Comece a digitar…",
@@ -3137,6 +3149,23 @@
     "joined": "Comunidades a que aderiste",
     "open": "Abrir comunidade",
     "empty": "Ainda não há comunidades."
+  },
+  "videoUpload": {
+    "fromOxy": "Escolher um vídeo do Oxy",
+    "visibility": "Quem pode assistir ao vídeo",
+    "onlyMe": "Só eu",
+    "watch": "Este vídeo será aberto em Watch.",
+    "clips": "Este vídeo será aberto em Clipes.",
+    "discardTitle": "Descartar este vídeo?",
+    "discardMessage": "Os envios em andamento serão interrompidos e você perderá as alterações.",
+    "cancelled": "O envio foi interrompido. Você pode retomá-lo ou escolher outro vídeo.",
+    "reviewReplies": "Revisar as respostas antes de exibi-las",
+    "coverFrame": "Usar o quadro atual como capa",
+    "coverChosen": "Capa em {{time}}",
+    "coverAutomatic": "Usar capa automática",
+    "coverFailed": "O vídeo manterá a capa automática.",
+    "scheduleRequiresPlus": "É preciso ter o Mention+ para agendar publicações.",
+    "unconfirmed": "Não foi possível confirmar a publicação do vídeo. Confira suas publicações antes de tentar de novo."
   },
   "videos": {
     "download": "Baixar",

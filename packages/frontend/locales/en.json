@@ -1210,6 +1210,7 @@
       "private": "Private",
       "followersOnly": "Followers only",
       "tagsAndMentions": "Tags and mentions",
+      "closeFriendsDesc": "Choose who sees your Close friends stories.",
       "restrictedProfiles": "Restricted profiles",
       "blockedProfiles": "Blocked profiles",
       "hiddenWords": "Hidden Words",
@@ -1750,6 +1751,17 @@
     "notFound": "Story not found",
     "reveal": "Reveal",
     "addToStory": "Add to your story",
+    "closeFriends": {
+      "edit": "Edit close friends",
+      "search": "Search people to add",
+      "description": "Only people on this list can see stories you share with Close friends.",
+      "addLabel": "Add {{name}} to close friends",
+      "removeLabel": "Remove {{name}} from close friends",
+      "listTitle": "Your list ({{total}})",
+      "empty": "No people to show",
+      "emptyDesc": "Refresh the list or search for someone to add.",
+      "full": "Your close friends list is full. Remove someone to add another person."
+    },
     "create": {
       "title": "New story",
       "wordsPlaceholder": "Start typing…",
@@ -3110,6 +3122,23 @@
     "joined": "Joined communities",
     "open": "Open community",
     "empty": "No communities yet."
+  },
+  "videoUpload": {
+    "fromOxy": "Choose from Oxy",
+    "visibility": "Who can watch",
+    "onlyMe": "Only me",
+    "watch": "This video will open in Watch.",
+    "clips": "This video will open in Clips.",
+    "discardTitle": "Discard this video?",
+    "discardMessage": "Any upload in progress will stop and your changes will be lost.",
+    "cancelled": "Upload stopped. You can resume it or choose another video.",
+    "reviewReplies": "Review replies before they appear",
+    "coverFrame": "Use current frame as cover",
+    "coverChosen": "Cover at {{time}}",
+    "coverAutomatic": "Use automatic cover",
+    "coverFailed": "The video will keep its automatic cover.",
+    "scheduleRequiresPlus": "Scheduling posts requires Mention+.",
+    "unconfirmed": "We couldn’t confirm publication. Check your posts before trying again."
   },
   "videos": {
     "download": "Download",
