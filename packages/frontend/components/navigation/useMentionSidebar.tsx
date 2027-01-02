@@ -164,7 +164,8 @@ export function useMentionSidebar(): SidebarProps {
   return {
     surface: 'plain',
     size: 'md',
-    contentAlignment: 'center',
+    // Keep Compose with the account actions, outside the scrollable destinations.
+    arrangement: { logo: 'group', primaryAction: 'bottom' },
     showSearch: false,
     showThemeToggle: false,
     logo: {

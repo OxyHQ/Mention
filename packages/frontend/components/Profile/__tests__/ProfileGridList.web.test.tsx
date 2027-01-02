@@ -6,10 +6,14 @@ const mockVirtualList = jest.fn();
 jest.mock('@oxy.so/bloom/list', () => ({
   VirtualList: <T,>(props: {
     data: T[];
+    keyExtractor: (item: T) => string;
     renderItem: (info: { item: T; index: number }) => React.ReactElement;
   }) => {
     mockVirtualList(props);
-    return <>{props.data.map((item, index) => props.renderItem({ item, index }))}</>;
+    const { Fragment } = jest.requireActual('react') as typeof React;
+    return props.data.map((item, index) => (
+      <Fragment key={props.keyExtractor(item)}>{props.renderItem({ item, index })}</Fragment>
+    ));
   },
 }));
 
