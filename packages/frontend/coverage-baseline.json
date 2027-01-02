@@ -2,10 +2,10 @@
   "$comment": "Machine-recorded by `bun run --cwd packages/frontend coverage:record`. Counts, never percentages: `total` and each pin are [covered, total] per metric, and `sizes` are every reported file's [statements, branches, functions, lines] totals, from which the check works out how much code was ADDED since. Added code may be uncovered at the recorded rate; nothing covered may become uncovered. Do not hand-edit: a looser number here is a looser gate, and the base-revision check refuses one that is not listed in allowedBaselineRelaxations.",
   "schemaVersion": 2,
   "total": {
-    "statements": [26253, 38695],
-    "branches": [21574, 32944],
-    "functions": [6388, 10222],
-    "lines": [23374, 33859]
+    "statements": [26303, 38739],
+    "branches": [21624, 32990],
+    "functions": [6398, 10230],
+    "lines": [23419, 33898]
   },
   "pins": {
     "components/Feed/PostInteractionsBinder.tsx": {
@@ -334,7 +334,7 @@
     },
     "hooks/useEthosCheck.ts": {
       "statements": [4, 4],
-      "branches": [0, 0],
+      "branches": [3, 3],
       "functions": [2, 2],
       "lines": [4, 4]
     },
@@ -549,10 +549,10 @@
       "lines": [24, 25]
     },
     "hooks/usePlusOffer.ts": {
-      "statements": [17, 18],
-      "branches": [36, 37],
-      "functions": [3, 3],
-      "lines": [16, 16]
+      "statements": [22, 22],
+      "branches": [35, 35],
+      "functions": [5, 5],
+      "lines": [20, 20]
     },
     "hooks/usePodcastManager.ts": {
       "statements": [0, 11],
@@ -1063,6 +1063,12 @@
       "branches": [0, 0],
       "functions": [1, 1],
       "lines": [0, 0]
+    },
+    "lib/mentionPlusAccess.ts": {
+      "statements": [5, 6],
+      "branches": [7, 8],
+      "functions": [1, 1],
+      "lines": [5, 5]
     },
     "lib/mentionSocketSession.ts": {
       "statements": [23, 25],
@@ -1623,10 +1629,10 @@
       "lines": [6, 21]
     },
     "stores/appearanceStore.ts": {
-      "statements": [70, 87],
-      "branches": [50, 69],
+      "statements": [80, 93],
+      "branches": [68, 84],
       "functions": [11, 12],
-      "lines": [62, 77]
+      "lines": [71, 82]
     },
     "stores/deviceFlag.ts": {
       "statements": [45, 45],
@@ -2647,7 +2653,7 @@
     "components/Feed/replyThread.ts": [9, 18, 1, 7],
     "components/Feed/showRepostMenu.tsx": [1, 4, 1, 1],
     "components/Feed/useFeedCore.tsx": [75, 80, 14, 74],
-    "components/FeedCard.tsx": [39, 69, 10, 34],
+    "components/FeedCard.tsx": [5, 1, 3, 4],
     "components/FeedSubscribeButton.tsx": [3, 0, 1, 3],
     "components/FollowButton.tsx": [23, 18, 7, 15],
     "components/HashtagPicker.tsx": [7, 4, 5, 6],
@@ -2834,7 +2840,7 @@
     "components/SEOHandoff.tsx": [14, 14, 4, 11],
     "components/SearchBar.tsx": [10, 2, 3, 10],
     "components/SignInBanner.tsx": [4, 0, 1, 4],
-    "components/StarterPackCard.tsx": [31, 61, 11, 30],
+    "components/StarterPackCard.tsx": [9, 15, 6, 8],
     "components/StarterPacksTab.tsx": [29, 14, 9, 29],
     "components/Stories/ArchiveGrid.tsx": [27, 46, 9, 23],
     "components/Stories/CloseFriends.tsx": [66, 69, 20, 56],
@@ -2946,6 +2952,9 @@
     "components/deck/useDeckAvailable.ts": [2, 2, 1, 2],
     "components/deck/useDeckHome.ts": [5, 6, 2, 5],
     "components/deck/useDeckSync.ts": [17, 11, 7, 14],
+    "components/discovery/FeedCardContent.tsx": [29, 61, 6, 28],
+    "components/discovery/StarterPackCardContent.tsx": [24, 40, 5, 24],
+    "components/discovery/cardLayout.ts": [3, 0, 1, 2],
     "components/explore/ExploreFeed.tsx": [4, 0, 2, 4],
     "components/explore/ExploreTabs.tsx": [15, 9, 6, 12],
     "components/feeds/FeedBuilder.tsx": [321, 226, 101, 279],
@@ -3023,7 +3032,7 @@
     "components/settings/pages/about.tsx": [27, 26, 10, 25],
     "components/settings/pages/accessibility.tsx": [4, 0, 1, 4],
     "components/settings/pages/account.tsx": [29, 15, 7, 27],
-    "components/settings/pages/appearance.tsx": [37, 28, 11, 35],
+    "components/settings/pages/appearance.tsx": [38, 30, 11, 36],
     "components/settings/pages/commerce.tsx": [2, 4, 1, 2],
     "components/settings/pages/connected-ai.tsx": [33, 27, 11, 31],
     "components/settings/pages/deck.tsx": [14, 10, 6, 9],
@@ -3055,6 +3064,7 @@
     "components/settings/settingsPages.tsx": [7, 4, 2, 7],
     "components/settings/settingsRoutes.ts": [30, 18, 5, 24],
     "components/settings/settingsStyles.ts": [1, 0, 0, 1],
+    "components/settings/useGoldEthosCheck.tsx": [24, 29, 4, 21],
     "components/settings/useOxyIdentityRows.tsx": [13, 16, 4, 12],
     "components/sharedRouteScreens.tsx": [37, 0, 27, 27],
     "components/shell/CompactTabsContext.ts": [1, 0, 0, 1],
@@ -3071,6 +3081,7 @@
     "components/ui/AccountAvatarGroup.tsx": [10, 6, 4, 9],
     "components/ui/LiveAvatar.tsx": [10, 17, 2, 10],
     "components/ui/MenuPressBoundary.tsx": [5, 2, 2, 4],
+    "components/ui/memberAvatarItems.ts": [5, 6, 3, 3],
     "components/ui/use-account-avatar-motion.ts": [11, 10, 3, 9],
     "components/videos/CardPreview.tsx": [10, 9, 5, 8],
     "components/videos/FollowingAvatars.tsx": [18, 19, 5, 15],
@@ -3143,7 +3154,7 @@
     "components/watch/watchScreens.ts": [0, 0, 0, 0],
     "components/welcome/WelcomeProfile.tsx": [22, 35, 6, 19],
     "components/welcome/WelcomeScreen.tsx": [96, 140, 15, 85],
-    "components/welcome/WelcomeStarterPacks.tsx": [34, 48, 16, 31],
+    "components/welcome/WelcomeStarterPacks.tsx": [32, 46, 14, 29],
     "components/welcome/WelcomeTopicProfiles.tsx": [47, 46, 9, 38],
     "components/welcome/useWelcomePeople.ts": [91, 60, 31, 67],
     "components/welcome/welcomePanels.tsx": [6, 6, 2, 5],
@@ -3199,7 +3210,7 @@
     "hooks/useDraftManager.ts": [230, 194, 46, 200],
     "hooks/useDrafts.ts": [169, 102, 31, 147],
     "hooks/useDraftsList.ts": [16, 7, 10, 16],
-    "hooks/useEthosCheck.ts": [4, 0, 2, 4],
+    "hooks/useEthosCheck.ts": [4, 3, 2, 4],
     "hooks/useEventManager.ts": [40, 20, 7, 40],
     "hooks/useExpandableText.ts": [20, 6, 8, 16],
     "hooks/useExternalActorResolve.ts": [17, 8, 7, 14],
@@ -3235,7 +3246,7 @@
     "hooks/usePendingNotificationOperations.ts": [12, 3, 6, 11],
     "hooks/usePipAspectRatio.ts": [15, 8, 7, 14],
     "hooks/usePipTransportActions.ts": [31, 10, 11, 25],
-    "hooks/usePlusOffer.ts": [18, 37, 3, 16],
+    "hooks/usePlusOffer.ts": [22, 35, 5, 20],
     "hooks/usePodcastManager.ts": [11, 0, 5, 11],
     "hooks/usePodcastSave.ts": [38, 21, 11, 33],
     "hooks/usePollManager.ts": [37, 6, 14, 32],
@@ -3323,6 +3334,7 @@
     "lib/logging/sanitize.ts": [115, 91, 15, 102],
     "lib/lottieWeb.ts": [0, 0, 1, 0],
     "lib/lottieWeb.web.ts": [6, 2, 1, 5],
+    "lib/mentionPlusAccess.ts": [6, 8, 1, 5],
     "lib/mentionSocketSession.ts": [25, 10, 7, 20],
     "lib/navigation/SectionSlot.android.tsx": [11, 10, 4, 10],
     "lib/navigation/SectionSlot.tsx": [2, 2, 1, 2],
@@ -3424,7 +3436,7 @@
     "services/topicService.ts": [15, 7, 4, 15],
     "services/topicSourceFeed.ts": [44, 43, 7, 33],
     "services/trendingService.ts": [21, 7, 5, 21],
-    "stores/appearanceStore.ts": [87, 69, 12, 77],
+    "stores/appearanceStore.ts": [93, 84, 12, 82],
     "stores/deviceFlag.ts": [45, 32, 12, 39],
     "stores/engagementInvalidation.ts": [20, 14, 5, 16],
     "stores/entityFollowStore.ts": [45, 16, 13, 31],
