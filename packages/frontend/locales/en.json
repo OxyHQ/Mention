@@ -2532,6 +2532,7 @@
     "newPostsOverflow": "{{count}}+ new posts",
     "empty": {
       "title": "Couldn't load posts",
+      "rateLimited": "Please wait a moment before refreshing your feed.",
       "message": "Something went wrong while loading your feed. Pull down to refresh or tap the button below to try again."
     },
     "loadingPosts": "Loading posts…",

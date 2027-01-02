@@ -2532,6 +2532,7 @@
     "newPostsOverflow": "{{count}}+ neue Beiträge",
     "empty": {
       "title": "Beiträge konnten nicht geladen werden",
+      "rateLimited": "Warte einen Moment, bevor du den Feed aktualisierst.",
       "message": "Beim Laden deines Feeds ist etwas schiefgelaufen. Zieh nach unten, um zu aktualisieren, oder tippe unten auf die Schaltfläche, um es erneut zu versuchen."
     },
     "loadingPosts": "Beiträge werden geladen …",

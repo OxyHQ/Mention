@@ -14,6 +14,14 @@ describe('the boot read of the home feed', () => {
     getFeed.mockReset().mockResolvedValue({ items: [], hasMore: false });
   });
 
+  it('keeps a rejected prefetch out of a different account', async () => {
+    getFeed.mockRejectedValueOnce({ status: 429 });
+    startBootFeedRead(null);
+    await Promise.resolve();
+    expect(takeBootFeedRead({ ...forYou, viewerId: 'viewer-b' }, undefined)).toBeNull();
+    expect(takeBootFeedRead(forYou, undefined)).toBeNull();
+  });
+
   it('is taken only by the viewer it was read as, and only once', async () => {
     startBootFeedRead('viewer-a');
     expect(getFeed).toHaveBeenCalledTimes(1);

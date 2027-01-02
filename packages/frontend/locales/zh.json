@@ -2532,6 +2532,7 @@
     "newPostsOverflow": "{{count}}+ 条新帖子",
     "empty": {
       "title": "无法加载帖子",
+      "rateLimited": "请稍候再刷新动态。",
       "message": "加载信息流时出了点问题。下拉刷新，或点按下方按钮重试。"
     },
     "loadingPosts": "正在加载帖子…",

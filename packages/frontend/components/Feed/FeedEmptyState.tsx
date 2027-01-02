@@ -13,11 +13,7 @@ interface FeedEmptyStateProps {
   onLoadMore?: () => void;
   isLoading: boolean;
   error: string | null;
-  /**
-   * What kind of failure `error` was. Only `offline` changes what the reader
-   * is told — retrying is futile until the connection is back, and they are
-   * the one who can fix it. Everything else reads as a passing hiccup.
-   */
+  /** Offline and rate-limited reads have different recovery advice. */
   errorKind?: FeedFailureKind | null;
   hasItems: boolean;
   type: FeedType;
@@ -64,15 +60,8 @@ export const FeedEmptyState = memo<FeedEmptyStateProps>(
     const hasError = !!error;
     const hasNoItems = !hasItems;
 
-    // A feed that failed with nothing to show. By the time this renders the
-    // read has already been retried and given up (`utils/feedRetry`), and
-    // `isLoading` covered every attempt above — so a transient backend blip
-    // never gets this far while a retry is still pending.
-    //
-    // Deliberately quiet: the title and the Try again button, with no
-    // alarm-red icon disc, because "the server had a moment" is not the
-    // reader's problem to solve. An OFFLINE device is the exception — that
-    // one they can act on, so it keeps the connection icon and says so.
+    // Automatic attempts have settled. Keep existing posts visible on a
+    // failed refresh and offer an explicit retry only when the feed is empty.
     if (hasError && hasNoItems && onRetry) {
       const isOffline = errorKind === 'offline';
       return (
@@ -83,7 +72,7 @@ export const FeedEmptyState = memo<FeedEmptyStateProps>(
               ? t('common.errors.offline', {
                   defaultValue: 'No connection. Check your network and try again.',
                 })
-              : t('feed.empty.message'),
+              : t(errorKind === 'rateLimited' ? 'feed.empty.rateLimited' : 'feed.empty.message'),
             onRetry,
           }}
           sticker={isOffline ? 'offline' : undefined}

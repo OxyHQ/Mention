@@ -1,6 +1,7 @@
 import { feedService, type ExtendedFeedRequest } from '@/services/feedService';
 import type { FeedPageParam } from '@/stores/feedQueryCache';
 import type { FeedReadIdentity } from '@/stores/feedStaleness';
+import { classifyFeedFailure } from '@/utils/feedRetry';
 
 export const FEED_PAGE_SIZE = 20;
 
@@ -37,7 +38,8 @@ export function requestFeedPage(
  * (`lib/bootFeedRead`), for the viewer the read was made as: `null` for an
  * anonymous read, else the account the bearer belonged to.
  */
-let bootRead: { viewerId: string | null; page: Promise<FeedPageResponse | null> } | null = null;
+type BootResult = { page: FeedPageResponse } | { error: unknown };
+let bootRead: { viewerId: string | null; result: Promise<BootResult> } | null = null;
 /** The home feed already asked for its first page: a boot read now would be a second one. */
 let bootWindowClosed = false;
 
@@ -47,9 +49,10 @@ export function startBootFeedRead(viewerId: string | null): void {
   if (bootRead || bootWindowClosed) return;
   bootRead = {
     viewerId,
-    // A failed boot read is simply absent: the feed reads for itself.
-    page: requestFeedPage({ ...BOOT_FEED, viewerId: viewerId ?? undefined }, undefined).catch(
-      () => null,
+    // Settle either way, even if navigation or an account switch discards this read.
+    result: requestFeedPage({ ...BOOT_FEED, viewerId: viewerId ?? undefined }, undefined).then(
+      (page) => ({ page }),
+      (error: unknown) => ({ error }),
     ),
   };
 }
@@ -69,7 +72,13 @@ export function takeBootFeedRead(
   if (feed.filters && Object.keys(feed.filters).length > 0) return null;
   bootWindowClosed = true;
   bootRead = null;
-  return read && read.viewerId === (feed.viewerId ?? null) ? read.page : null;
+  if (!read || read.viewerId !== (feed.viewerId ?? null)) return null;
+  return read.result.then((result) => {
+    if ('page' in result) return result.page;
+    // A second request on mount would immediately hit the same limit.
+    if (classifyFeedFailure(result.error).kind === 'rateLimited') throw result.error;
+    return null;
+  });
 }
 
 export const __feedPageReadForTests = {

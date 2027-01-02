@@ -2532,6 +2532,7 @@
     "newPostsOverflow": "{{count}}+ postingan baru",
     "empty": {
       "title": "Tidak bisa memuat postingan",
+      "rateLimited": "Tunggu sebentar sebelum memuat ulang beranda.",
       "message": "Terjadi kesalahan saat memuat feed-mu. Tarik ke bawah untuk menyegarkan atau ketuk tombol di bawah untuk mencoba lagi."
     },
     "loadingPosts": "Memuat postingan…",

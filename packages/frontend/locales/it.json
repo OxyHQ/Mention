@@ -2559,6 +2559,7 @@
     "newPostsOverflow": "{{count}}+ nuovi post",
     "empty": {
       "title": "Impossibile caricare i post",
+      "rateLimited": "Attendi un momento prima di aggiornare il feed.",
       "message": "Qualcosa è andato storto durante il caricamento del feed. Scorri verso il basso per aggiornare o tocca il pulsante qui sotto per riprovare."
     },
     "loadingPosts": "Caricamento dei post…",
