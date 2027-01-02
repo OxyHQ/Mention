@@ -16,7 +16,7 @@ jest.mock('../TipPaymentSheet', () => ({
 
 const active = {
   tipId: 'tip-1',
-  clientSecret: 'cs_1_secret_x',
+  source: { type: 'checkout_session' as const, id: 'cs_1', clientSecret: 'cs_1_secret_x' },
   amountFairBaseUnits: 100_000_000,
   viewerId: 'tipper-1',
 };

@@ -1,10 +1,11 @@
+import type { SheetCheckoutSource } from '@peable.to/sdk/checkout/ui';
 import { create } from 'zustand';
 
 /** A tip whose Peable checkout is open for the person who started it. */
 export interface ActiveTipCheckout {
   tipId: string;
-  /** The payer's capability over the checkout (`cs_…_secret_…`). Never logged, never persisted. */
-  clientSecret: string;
+  /** The payer's capability over the checkout (carries `cs_…_secret_…`). Never logged, never persisted. */
+  source: SheetCheckoutSource;
   amountFairBaseUnits: number;
   /** The signed-in account that started it: another account never sees this checkout. */
   viewerId: string;

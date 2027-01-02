@@ -30,11 +30,7 @@ jest.mock('expo-web-browser', () => ({
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ user: mockViewer ? { id: mockViewer } : null }),
 }));
-jest.mock('@peable.to/sdk/checkout/ui', () => ({
-  sessionSource: (secret: string) =>
-    secret.startsWith('cs_')
-      ? { type: 'checkout_session', id: secret.split('_secret_')[0], clientSecret: secret }
-      : null,
+jest.mock('@/components/payments/peableCheckoutUi', () => ({
   PeableSheetCheckout: (props: Record<string, unknown>) => {
     mockSheetProps = props;
     return null;
@@ -43,7 +39,7 @@ jest.mock('@peable.to/sdk/checkout/ui', () => ({
 
 const checkout: ActiveTipCheckout = {
   tipId: 'tip-1',
-  clientSecret: 'cs_test1_secret_abc',
+  source: { type: 'checkout_session', id: 'cs_test1', clientSecret: 'cs_test1_secret_abc' },
   amountFairBaseUnits: 500_000_000,
   viewerId: 'tipper-1',
 };
@@ -72,22 +68,14 @@ afterEach(() => {
 describe('TipPaymentSheet', () => {
   it('pays the tip’s checkout in FAIR, expecting exactly the amount the tipper reviewed', () => {
     render();
-    expect(mockSheetProps?.source).toEqual({
-      type: 'checkout_session',
-      id: 'cs_test1',
-      clientSecret: 'cs_test1_secret_abc',
-    });
+    expect(mockSheetProps?.source).toEqual(checkout.source);
     expect(mockSheetProps?.expected).toEqual({ amount: '500000000', currency: 'FAIR' });
     expect(mockSheetProps?.locale).toBe('de');
   });
 
-  it('renders nothing for a checkout that is another account’s, or that is not a session', () => {
+  it('renders nothing for a checkout that is another account’s', () => {
     mockViewer = 'someone-else';
     render();
-    expect(mockSheetProps).toBeNull();
-    act(() => renderer.unmount());
-    mockViewer = 'tipper-1';
-    render({ ...checkout, clientSecret: 'pi_nope' });
     expect(mockSheetProps).toBeNull();
   });
 

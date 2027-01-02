@@ -15,6 +15,14 @@ let mockUuid = 0;
 jest.mock('@/services/tipService', () => ({
   tipService: { start: (...args: unknown[]) => mockStart(...args) },
 }));
+const mockSource = jest.fn((secret: string) =>
+  secret.startsWith('cs_')
+    ? { type: 'checkout_session', id: secret.split('_secret_')[0], clientSecret: secret }
+    : null,
+);
+jest.mock('@/components/payments/peableCheckoutUi', () => ({
+  loadPeableCheckoutUi: async () => ({ sessionSource: (secret: string) => mockSource(secret) }),
+}));
 jest.mock('expo-crypto', () => ({ randomUUID: () => `key-${++mockUuid}` }));
 jest.mock('react-i18next', () => require('@/test-support/catalog').catalogTranslationMock());
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
@@ -106,7 +114,7 @@ describe('TipSheet', () => {
     });
     expect(useTipCheckoutStore.getState().active).toEqual({
       tipId: 'tip-1',
-      clientSecret: 'cs_1_secret_x',
+      source: { type: 'checkout_session', id: 'cs_1', clientSecret: 'cs_1_secret_x' },
       amountFairBaseUnits: 1_000_000_000,
       viewerId: 'tipper-1',
     });
@@ -174,6 +182,19 @@ describe('TipSheet', () => {
     render();
     await press('Tip 5 FAIR');
     expect(mockToast).toHaveBeenCalledWith(catalogText('tips.errors.notReceiving'), {
+      type: 'error',
+    });
+    expect(useTipCheckoutStore.getState().active).toBeNull();
+  });
+
+  it('opens no checkout when the secret is not a session’s', async () => {
+    mockStart.mockResolvedValue({
+      tip: { id: 'tip-5', status: 'pending' },
+      clientSecret: 'pi_nope',
+    });
+    render();
+    await press('Tip 5 FAIR');
+    expect(mockToast).toHaveBeenCalledWith(catalogText('tips.checkout.unavailable'), {
       type: 'error',
     });
     expect(useTipCheckoutStore.getState().active).toBeNull();

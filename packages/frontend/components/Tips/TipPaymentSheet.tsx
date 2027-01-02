@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import * as WebBrowser from 'expo-web-browser';
 import { toast } from '@oxy.so/bloom/toast';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { PeableSheetCheckout, sessionSource, type SheetOutcome } from '@peable.to/sdk/checkout/ui';
+import type { SheetOutcome } from '@peable.to/sdk/checkout/ui';
+import { PeableSheetCheckout } from '@/components/payments/peableCheckoutUi';
 import { createLogger } from '@oxy.so/core/logger';
 import { tipService } from '@/services/tipService';
 import type { ActiveTipCheckout } from '@/stores/tipCheckoutStore';
@@ -33,7 +34,6 @@ export function TipPaymentSheet({
   const [settled, setSettled] = useState(false);
   const [outcome, setOutcome] = useState<SheetOutcome>(null);
   const ownsBrowser = useRef(false);
-  const source = useMemo(() => sessionSource(checkout.clientSecret), [checkout.clientSecret]);
   const viewerId = user?.id;
 
   useEffect(
@@ -97,10 +97,10 @@ export function TipPaymentSheet({
     }
   }, []);
 
-  if (!source || checkout.viewerId !== viewerId) return null;
+  if (checkout.viewerId !== viewerId) return null;
   return (
     <PeableSheetCheckout
-      source={source}
+      source={checkout.source}
       locale={i18n.language}
       // What the tipper reviewed: this many FAIR, before anything else.
       expected={{ amount: String(checkout.amountFairBaseUnits), currency: 'FAIR' }}

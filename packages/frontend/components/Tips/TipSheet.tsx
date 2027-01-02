@@ -14,6 +14,7 @@ import {
   TIP_PRESET_FAIR_AMOUNTS,
 } from '@mention/shared-types/tips';
 import { createLogger } from '@oxy.so/core/logger';
+import { loadPeableCheckoutUi } from '@/components/payments/peableCheckoutUi';
 import { tipService } from '@/services/tipService';
 import { useTipCheckoutStore } from '@/stores/tipCheckoutStore';
 import { tipErrorKey } from './tipErrors';
@@ -90,9 +91,17 @@ export function TipSheet({ creatorId, creatorName, postId, onClose }: TipSheetPr
         onClose();
         return;
       }
+      // The checkout's one async entry, shared with Boost and Plus (Metro would otherwise promote the Peable
+      // sheet into the JavaScript every page downloads).
+      const source = (await loadPeableCheckoutUi()).sessionSource(clientSecret);
+      if (!source) {
+        toast(t('tips.checkout.unavailable'), { type: 'error' });
+        onClose();
+        return;
+      }
       useTipCheckoutStore.getState().open({
         tipId: tip.id,
-        clientSecret,
+        source,
         amountFairBaseUnits,
         viewerId: user.id,
       });
