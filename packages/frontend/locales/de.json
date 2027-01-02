@@ -1912,7 +1912,27 @@
     }
   },
   "header": {
-    "askAlia": "Gemies fragen",
+    "askAlia": "Alia fragen",
+    "alia": {
+      "answering": "Alia antwortet",
+      "you": "Du",
+      "restore": "Zurück zum Anruf",
+      "end": "Anruf beenden",
+      "live": "Mikrofon an",
+      "mute": "Mikrofon stummschalten",
+      "unmute": "Mikrofon einschalten",
+      "muted": "Mikrofon stummgeschaltet",
+      "suggestions": {
+        "idea": {
+          "draft": "Hilf mir, eine Idee zu durchdenken. Frag mich, was ich im Sinn habe.",
+          "text": "Hilf mir, eine Idee zu entwickeln."
+        },
+        "start": {
+          "draft": "Hilf mir, einen ersten Schritt zu wählen. Frag mich, was ich erreichen möchte.",
+          "text": "Wo fange ich an?"
+        }
+      }
+    },
     "hideTabs": "Tabs ausblenden",
     "showTabs": "Tabs einblenden",
     "refresh": "Aktualisieren"

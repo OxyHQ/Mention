@@ -1936,7 +1936,27 @@
     }
   },
   "header": {
-    "askAlia": "Pregunta a Gemies",
+    "askAlia": "Pregunta a Alia",
+    "alia": {
+      "answering": "Alia responde",
+      "you": "Tú",
+      "restore": "Volver a la llamada",
+      "end": "Colgar",
+      "live": "Micrófono activado",
+      "mute": "Silenciar el micrófono",
+      "unmute": "Activar el micrófono",
+      "muted": "Micrófono silenciado",
+      "suggestions": {
+        "idea": {
+          "draft": "Ayúdame a ordenar una idea. Pregúntame qué tengo en mente.",
+          "text": "Ayúdame a desarrollar una idea."
+        },
+        "start": {
+          "draft": "Ayúdame a elegir un primer paso. Pregúntame qué quiero conseguir.",
+          "text": "¿Por dónde puedo empezar?"
+        }
+      }
+    },
     "hideTabs": "Ocultar pestañas",
     "showTabs": "Mostrar pestañas",
     "refresh": "Actualizar"

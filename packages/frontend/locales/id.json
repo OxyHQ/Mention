@@ -1912,7 +1912,27 @@
     "liveRoomLabel_one": "{{name}}, siaran langsung dengan {{count}} orang"
   },
   "header": {
-    "askAlia": "Tanya Gemies",
+    "askAlia": "Tanya Alia",
+    "alia": {
+      "answering": "Alia sedang menjawab",
+      "you": "Anda",
+      "restore": "Kembali ke panggilan",
+      "end": "Akhiri panggilan",
+      "live": "Mikrofon aktif",
+      "mute": "Bisukan mikrofon",
+      "unmute": "Aktifkan mikrofon",
+      "muted": "Mikrofon dibisukan",
+      "suggestions": {
+        "idea": {
+          "draft": "Bantu aku memikirkan sebuah ide. Tanyakan apa yang ada di pikiranku.",
+          "text": "Bantu aku mengembangkan sebuah ide."
+        },
+        "start": {
+          "draft": "Bantu aku memilih langkah pertama. Tanyakan apa yang ingin kucapai.",
+          "text": "Harus mulai dari mana?"
+        }
+      }
+    },
     "hideTabs": "Sembunyikan tab",
     "showTabs": "Tampilkan tab",
     "refresh": "Muat ulang"

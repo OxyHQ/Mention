@@ -1912,7 +1912,27 @@
     }
   },
   "header": {
-    "askAlia": "Ask Gemies",
+    "askAlia": "Ask Alia",
+    "alia": {
+      "answering": "Alia is answering",
+      "you": "You",
+      "restore": "Return to call",
+      "end": "End call",
+      "live": "Microphone on",
+      "mute": "Mute microphone",
+      "unmute": "Unmute microphone",
+      "muted": "Microphone muted",
+      "suggestions": {
+        "idea": {
+          "draft": "Help me think through an idea. Ask me what I have in mind.",
+          "text": "Help me develop an idea."
+        },
+        "start": {
+          "draft": "Help me choose a first step. Ask me what I want to achieve.",
+          "text": "Where should I start?"
+        }
+      }
+    },
     "hideTabs": "Hide tabs",
     "showTabs": "Show tabs",
     "refresh": "Refresh"

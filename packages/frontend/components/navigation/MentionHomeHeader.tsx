@@ -2,9 +2,8 @@ import { useContext } from 'react';
 import { useRouter } from '@/lib/navigation/router';
 import { CompactTabsContext } from '@/components/shell/CompactTabsContext';
 import { useTranslation } from 'react-i18next';
-import { useAskGemie } from '@gemies/sdk/ask/lean';
-import { GemieAvatarIcon } from '@gemies/sdk/avatar';
-import { HeaderActions, PageHeader } from '@oxy.so/bloom/page-header';
+import { PageHeader } from '@oxy.so/bloom/page-header';
+import { MentionAssistant } from './MentionAssistant';
 import { useAppShell } from '@oxy.so/bloom/app-shell/hooks';
 import { Button } from '@oxy.so/bloom/button';
 import { OxyClose } from '@oxy.so/bloom/icons/OxyClose';
@@ -29,11 +28,7 @@ export function MentionHomeHeader({
   const router = useRouter();
   const shell = useAppShell();
   const { t } = useTranslation();
-  // A sheet, not a page. Signed out, the press opens the Oxy sign-in dialog
-  // (`MentionAskProvider`).
-  const { ask } = useAskGemie();
-  const askLabel = t('header.askAlia');
-  // Short guest windows also show tabs. Wide layouts never draw the compact bar.
+  // Compact tabs already offer Activity, including in short guest windows.
   const compactTabs = useContext(CompactTabsContext);
   const showActivity = !shell.drawerAvailable || !compactTabs;
   return (
@@ -79,20 +74,18 @@ export function MentionHomeHeader({
         </>
       }
       actions={
-        <HeaderActions
-          testID="mention-home"
-          accessibilityLabel={t('common.actions', { defaultValue: 'Page actions' })}
-          actions={[
-            { id: 'ask', icon: GemieAvatarIcon, label: askLabel, onPress: () => ask() },
-            {
-              id: 'activity',
-              visible: showActivity,
-              icon: OxyLike,
-              label: t('notifications.title'),
-              labelVisibility: 'hidden',
-              onPress: () => router.push('/activity'),
-            },
-          ]}
+        <MentionAssistant
+          activityAction={
+            showActivity
+              ? {
+                  id: 'activity',
+                  icon: OxyLike,
+                  label: t('notifications.title'),
+                  labelVisibility: 'hidden',
+                  onPress: () => router.push('/activity'),
+                }
+              : undefined
+          }
         />
       }
     />

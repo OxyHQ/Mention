@@ -1912,7 +1912,27 @@
     "liveRoomLabel_one": "{{name}}，正在直播，{{count}} 人参与"
   },
   "header": {
-    "askAlia": "问 Gemies",
+    "askAlia": "问 Alia",
+    "alia": {
+      "answering": "Alia 正在回答",
+      "you": "你",
+      "restore": "返回通话",
+      "end": "结束通话",
+      "live": "麦克风已开启",
+      "mute": "将麦克风静音",
+      "unmute": "取消麦克风静音",
+      "muted": "麦克风已静音",
+      "suggestions": {
+        "idea": {
+          "draft": "帮我理清一个想法。问问我心里是怎么想的。",
+          "text": "帮我把一个想法发展起来。"
+        },
+        "start": {
+          "draft": "帮我选好第一步。问问我想要达成什么。",
+          "text": "我该从哪里开始？"
+        }
+      }
+    },
     "hideTabs": "隐藏标签",
     "showTabs": "显示标签",
     "refresh": "刷新"

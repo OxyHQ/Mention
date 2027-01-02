@@ -1912,7 +1912,27 @@
     }
   },
   "header": {
-    "askAlia": "Gemies’e sor",
+    "askAlia": "Alia’ya sor",
+    "alia": {
+      "answering": "Alia yanıtlıyor",
+      "you": "Sen",
+      "restore": "Aramaya dön",
+      "end": "Aramayı sonlandır",
+      "live": "Mikrofon açık",
+      "mute": "Mikrofonu sessize al",
+      "unmute": "Mikrofonu aç",
+      "muted": "Mikrofon sessizde",
+      "suggestions": {
+        "idea": {
+          "draft": "Bir fikri düşünmeme yardım et. Aklımda ne olduğunu bana sor.",
+          "text": "Bir fikri geliştirmeme yardım et."
+        },
+        "start": {
+          "draft": "İlk adımı seçmeme yardım et. Neyi başarmak istediğimi bana sor.",
+          "text": "Nereden başlamalıyım?"
+        }
+      }
+    },
     "hideTabs": "Sekmeleri gizle",
     "showTabs": "Sekmeleri göster",
     "refresh": "Yenile"

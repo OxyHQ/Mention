@@ -1936,7 +1936,27 @@
     }
   },
   "header": {
-    "askAlia": "Demander à Gemies",
+    "askAlia": "Demander à Alia",
+    "alia": {
+      "answering": "Alia répond",
+      "you": "Vous",
+      "restore": "Revenir à l’appel",
+      "end": "Raccrocher",
+      "live": "Micro activé",
+      "mute": "Couper le micro",
+      "unmute": "Activer le micro",
+      "muted": "Micro coupé",
+      "suggestions": {
+        "idea": {
+          "draft": "Aide-moi à réfléchir à une idée. Demande-moi ce que j’ai en tête.",
+          "text": "Aide-moi à développer une idée."
+        },
+        "start": {
+          "draft": "Aide-moi à choisir une première étape. Demande-moi ce que je veux accomplir.",
+          "text": "Par où commencer ?"
+        }
+      }
+    },
     "hideTabs": "Masquer les onglets",
     "showTabs": "Afficher les onglets",
     "refresh": "Actualiser"

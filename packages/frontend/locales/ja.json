@@ -1912,7 +1912,27 @@
     "liveRoomLabel_one": "{{name}}、ライブ配信中、参加者は{{count}}人"
   },
   "header": {
-    "askAlia": "Gemiesに聞く",
+    "askAlia": "Aliaに聞く",
+    "alia": {
+      "answering": "Aliaが回答中",
+      "you": "あなた",
+      "restore": "通話に戻る",
+      "end": "通話を終了",
+      "live": "マイクがオンです",
+      "mute": "マイクをミュート",
+      "unmute": "マイクのミュートを解除",
+      "muted": "マイクはミュート中です",
+      "suggestions": {
+        "idea": {
+          "draft": "アイデアを整理するのを手伝って。何を考えているか聞いて。",
+          "text": "アイデアを形にするのを手伝って。"
+        },
+        "start": {
+          "draft": "最初の一歩を選ぶのを手伝って。何を達成したいか聞いて。",
+          "text": "どこから始めればいい？"
+        }
+      }
+    },
     "hideTabs": "タブを非表示",
     "showTabs": "タブを表示",
     "refresh": "更新"

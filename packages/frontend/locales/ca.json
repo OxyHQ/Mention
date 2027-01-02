@@ -1936,7 +1936,27 @@
     }
   },
   "header": {
-    "askAlia": "Pregunta a Gemies",
+    "askAlia": "Pregunta a l’Alia",
+    "alia": {
+      "answering": "L’Alia respon",
+      "you": "Tu",
+      "restore": "Torna a la trucada",
+      "end": "Penja",
+      "live": "Micròfon activat",
+      "mute": "Silencia el micròfon",
+      "unmute": "Activa el micròfon",
+      "muted": "Micròfon silenciat",
+      "suggestions": {
+        "idea": {
+          "draft": "Ajuda’m a ordenar una idea. Pregunta’m què tinc al cap.",
+          "text": "Ajuda’m a desenvolupar una idea."
+        },
+        "start": {
+          "draft": "Ajuda’m a triar un primer pas. Pregunta’m què vull aconseguir.",
+          "text": "Per on puc començar?"
+        }
+      }
+    },
     "hideTabs": "Amaga les pestanyes",
     "showTabs": "Mostra les pestanyes",
     "refresh": "Actualitza"
