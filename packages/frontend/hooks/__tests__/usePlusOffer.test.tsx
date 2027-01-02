@@ -1,5 +1,5 @@
 import TestRenderer, { act } from 'react-test-renderer';
-import { usePlusOffer } from '../usePlusOffer';
+import { usePlusOffer, useMentionPlusAccess } from '../usePlusOffer';
 
 const mockPlans = jest.fn();
 const mockAccess = jest.fn();
@@ -246,4 +246,51 @@ it('keeps checkout unavailable while the authoritative catalogue has not arrived
   expect(mockResult.loading).toBe(false);
   expect(mockResult.offer).toEqual(mockOffer);
   expect(mockResult.purchaseAvailable).toBe(true);
+});
+
+it('reads only the session-scoped entitlement for a settings control, never the offer catalogue', async () => {
+  mockPlans.mockClear();
+  mockAccess.mockClear();
+  mockHasAccess = true;
+  let result: ReturnType<typeof useMentionPlusAccess> | undefined;
+  function Access({ enabled }: { enabled: boolean }) {
+    result = useMentionPlusAccess(enabled);
+    return null;
+  }
+  act(() => {
+    renderer = TestRenderer.create(<Access enabled={false} />);
+  });
+  expect(mockQueryOptions).toHaveLength(1);
+  expect(mockQueryOptions[0].enabled).toBe(false);
+  expect(result?.hasAccess).toBe(false);
+  act(() => {
+    renderer.update(<Access enabled />);
+  });
+  expect(mockQueryOptions).toHaveLength(2);
+  const access = mockQueryOptions[1];
+  expect(access.enabled).toBe(true);
+  expect(access.queryKey).toEqual(
+    expect.arrayContaining(['account-a', 'session-a', 'product', 'plus']),
+  );
+  expect(await access.queryFn()).toBe(true);
+  expect(result?.hasAccess).toBe(true);
+  mockAccess.mockResolvedValueOnce({
+    subjectAccountId: 'account-a',
+    productId: 'product',
+    capabilities: [{ key: 'plus', grantIds: [] }],
+  });
+  expect(await access.queryFn()).toBe(false);
+  mockAccess.mockResolvedValueOnce({
+    subjectAccountId: 'account-a',
+    productId: 'other',
+    capabilities: [{ key: 'plus', grantIds: ['grant'] }],
+  });
+  await expect(access.queryFn()).rejects.toThrow('Account changed');
+  mockSession = '';
+  act(() => {
+    renderer.update(<Access enabled />);
+  });
+  expect(mockQueryOptions.at(-1)?.enabled).toBe(false);
+  expect(result?.hasAccess).toBe(false);
+  expect(mockPlans).not.toHaveBeenCalled();
 });

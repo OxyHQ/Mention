@@ -9,9 +9,8 @@ import {
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, useOxy } from '@oxy.so/services/ui/client';
-import { parseContract, subjectProductAccessQueryCheck } from '@oxy.so/contracts/client';
+import { mentionPlusAccessBinding, readMentionPlusAccess } from '@/lib/mentionPlusAccess';
 import {
-  includesPlus,
   plusOfferBinding,
   resolvePlusCadenceOffer,
   type PlusCadence,
@@ -32,14 +31,44 @@ export const mentionPlusBindings = {
     MENTION_PLUS_CAPABILITY_KEY,
   ),
 };
-const accessBinding =
-  MENTION_PLUS_PRODUCT_ID && MENTION_PLUS_CAPABILITY_KEY
-    ? { productId: MENTION_PLUS_PRODUCT_ID, capabilityKey: MENTION_PLUS_CAPABILITY_KEY }
-    : null;
+
+function useAccess(auth: ReturnType<typeof useAuth>, enabled: boolean) {
+  const { user, oxyServices, canUsePrivateApi } = auth;
+  const { activeSessionId } = useOxy();
+  const accessBinding = mentionPlusAccessBinding;
+  const accessEnabled =
+    enabled && !!accessBinding && canUsePrivateApi && !!user?.id && !!activeSessionId;
+  const access = useQuery({
+    queryKey: viewerQueryKeys.mentionPlusAccess(
+      user?.id,
+      activeSessionId,
+      accessBinding?.productId,
+      accessBinding?.capabilityKey,
+    ),
+    queryFn: async () => {
+      if (!accessEnabled || !user?.id) throw new Error('Sign in required');
+      return readMentionPlusAccess(oxyServices, user.id);
+    },
+    enabled: accessEnabled,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+  return {
+    hasAccess: accessEnabled && !access.isError && access.data === true,
+    checkingAccess: accessEnabled && access.isPending,
+    accessFailed: accessEnabled && access.isError,
+  };
+}
+
+/** Check the signed-in viewer's capability without loading plans or prices. */
+export function useMentionPlusAccess(enabled = true) {
+  return useAccess(useAuth(), enabled);
+}
+
 /** Public pricing is independent of sign-in; both individual and bundle access are authoritative. */
 export function usePlusOffer(cadence: PlusCadence = 'month') {
-  const { user, oxyServices, canUsePrivateApi } = useAuth();
-  const { activeSessionId } = useOxy();
+  const auth = useAuth();
   const binding = mentionPlusBindings[cadence];
   const query = useQuery({
     queryKey: viewerQueryKeys.mentionPlusOffer(
@@ -53,7 +82,7 @@ export function usePlusOffer(cadence: PlusCadence = 'month') {
     ),
     queryFn: async () => {
       if (!binding) return null;
-      const catalogue = await oxyServices.billing.productPlans(binding.productId);
+      const catalogue = await auth.oxyServices.billing.productPlans(binding.productId);
       const offer = resolvePlusCadenceOffer(catalogue, cadence, mentionPlusBindings);
       return { offer, purchaseAvailable: !!offer && catalogue.purchase === 'available' };
     },
@@ -62,41 +91,13 @@ export function usePlusOffer(cadence: PlusCadence = 'month') {
     gcTime: 0,
     retry: false,
   });
-  const accessEnabled = !!accessBinding && canUsePrivateApi && !!user?.id && !!activeSessionId;
-  const access = useQuery({
-    queryKey: viewerQueryKeys.mentionPlusAccess(
-      user?.id,
-      activeSessionId,
-      accessBinding?.productId,
-      accessBinding?.capabilityKey,
-    ),
-    queryFn: async () => {
-      if (!accessBinding || !user?.id) throw new Error('Sign in required');
-      return includesPlus(
-        await oxyServices.billing.productAccess(
-          parseContract(subjectProductAccessQueryCheck, {
-            schemaVersion: 1,
-            subjectAccountId: user.id,
-            productId: accessBinding.productId,
-          }),
-        ),
-        user.id,
-        accessBinding,
-      );
-    },
-    enabled: accessEnabled,
-    staleTime: 0,
-    gcTime: 0,
-    retry: false,
-  });
+  const access = useAccess(auth, true);
   return {
     binding,
     offer: binding && !query.isError ? (query.data?.offer ?? null) : null,
     purchaseAvailable: !!binding && !query.isError && query.data?.purchaseAvailable === true,
     loading: !!binding && query.isPending,
     failed: !!binding && query.isError,
-    hasAccess: accessEnabled && !access.isError && access.data === true,
-    checkingAccess: accessEnabled && access.isPending,
-    accessFailed: accessEnabled && access.isError,
+    ...access,
   };
 }
