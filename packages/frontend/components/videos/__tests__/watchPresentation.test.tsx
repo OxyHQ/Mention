@@ -1,5 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
+import { EngagementAction } from '@oxy.so/bloom/engagement-bar';
+import { PostQuickSend } from '@/components/Post/postQuickSend';
 import { Button } from '@oxy.so/bloom/button';
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from '@oxy.so/bloom/dropdown-menu';
 import { Image } from 'expo-image';
@@ -317,9 +319,24 @@ it('offers transcripts only for revealed video attachments and lazily closes on 
 
 it('shares the chosen video and snapshots the visible timestamp when opening the menu', async () => {
   const clock = createWatchClock(2);
-  const root = render(<WatchVideoDetails post={post()} clock={clock} />);
-  expect(root.findByType(DropdownMenuTrigger).props.label).toBe('videos.share');
-  expect(root.findByType(Button).props.accessibilityLabel).toBe('videos.share');
+  const options = { label: 'Send in Allo', suggestions: jest.fn() };
+  const targets = jest.fn(() => options);
+  const root = render(
+    <PostQuickSend.Provider value={targets}>
+      <WatchVideoDetails post={post()} clock={clock} />
+    </PostQuickSend.Provider>,
+  );
+  expect(root.findByType(DropdownMenuTrigger).props).toMatchObject({
+    label: 'videos.share',
+    asChild: true,
+  });
+  expect(root.findByType(EngagementAction).props.accessibilityLabel).toBe('videos.share');
+  expect(root.findByType(EngagementAction).props.quickSend).toBe(options);
+  expect(targets).toHaveBeenCalledWith('watch', 'videos.sendInAllo', {
+    surface: 'watch',
+    index: 2,
+  });
+  expect(options.suggestions).not.toHaveBeenCalled();
   expect(root.findAllByType(DropdownMenuItem)).toHaveLength(0);
   const toggle = (next: boolean) =>
     act(() => root.findByType(DropdownMenu).props.onOpenChange(next));

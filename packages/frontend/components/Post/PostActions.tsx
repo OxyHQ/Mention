@@ -109,7 +109,7 @@ const PostActions: React.FC<Props> = ({
   isTranslating,
 }) => {
   const sendLabel = t('videos.sendInAllo');
-  const quickSend = usePostQuickSend(onSendInAllo ? postId : undefined, sendLabel, clipIndex);
+  const quickSend = usePostQuickSend(postId, sendLabel, clipIndex);
   const likes = engagement?.likes ?? 0;
   const video = presentation === 'video';
   const watch = presentation === 'watch';
@@ -232,6 +232,7 @@ const PostActions: React.FC<Props> = ({
           <EngagementAction
             icon={ShareIcon}
             accessibilityLabel={t('videos.share')}
+            quickSend={quickSend}
             onPress={onShare}
           />
         ))}

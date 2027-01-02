@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@oxy.so/bloom/button';
+import { EngagementAction } from '@oxy.so/bloom/engagement-bar';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,6 +12,7 @@ import { RiLinkM } from '@oxy.so/bloom/icons/RiLinkM';
 import { OxyTime } from '@oxy.so/bloom/icons/OxyTime';
 import { ShareIcon } from '@oxy.so/bloom/icons/ShareIcon';
 import { toast } from '@oxy.so/bloom/toast';
+import { usePostQuickSend } from '@/components/Post/postQuickSend';
 import { watchAddress } from '@/components/watch/watchRoutes';
 import { formatDuration } from '@/utils/formatDuration';
 import { shareLink } from '@/utils/shareLink';
@@ -30,18 +31,11 @@ export function WatchShareMenu({ postId, title, clock }: WatchShareProps) {
   const { t } = useTranslation();
   const [at, setAt] = useState<number | null>(null);
   const label = t('videos.share');
+  const quickSend = usePostQuickSend(postId, t('videos.sendInAllo'), clock.mediaIndex, 'watch');
   return (
     <DropdownMenu open={at !== null} onOpenChange={(open) => setAt(open ? clock.read() : null)}>
       <DropdownMenuTrigger asChild label={label}>
-        <Button
-          iconOnly
-          appearance="plain"
-          tone="neutral"
-          size="md"
-          iconSize={20}
-          leadingIcon={ShareIcon}
-          accessibilityLabel={label}
-        />
+        <EngagementAction icon={ShareIcon} accessibilityLabel={label} quickSend={quickSend} />
       </DropdownMenuTrigger>
       {at !== null ? (
         <ShareContent at={at} title={title} url={webUrl(watchAddress(postId, clock.mediaIndex))} />

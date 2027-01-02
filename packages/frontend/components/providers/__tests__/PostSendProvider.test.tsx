@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type { QuickSendOptions } from '@oxy.so/bloom/engagement-bar';
+import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { PostSendProvider } from '../PostSendProvider';
 import { usePostQuickSend } from '@/components/Post/postQuickSend';
 
@@ -10,7 +11,11 @@ jest.mock('@oxy.so/core/logger', () => ({
 }));
 const mockOpen = jest.fn();
 const mockFollowing = jest.fn();
-const mockServices = { follows: { following: mockFollowing } };
+let mockEpoch = 0;
+const mockServices = {
+  follows: { following: mockFollowing },
+  http: { getSessionEpoch: () => mockEpoch },
+};
 let mockViewer: string | undefined;
 let mockSupervision = { ready: true, isError: false, supervised: false };
 jest.mock('@oxy.so/services/ui/client', () => ({
@@ -29,18 +34,18 @@ jest.mock('@/hooks/useOpenInAllo', () => ({ useOpenInAllo: () => mockOpen }));
 jest.mock('@/utils/webUrl', () => ({ webUrl: (path: string) => `https://mention.org${path}` }));
 
 let options: QuickSendOptions | undefined;
-function Post({ id, clip }: { id: string; clip?: number }) {
-  const entry = usePostQuickSend(id, 'Send in Allo', clip);
+function Post({ id, clip, watch }: { id: string; clip?: number; watch?: boolean }) {
+  const entry = usePostQuickSend(id, 'Send in Allo', clip, watch ? 'watch' : 'clips');
   useEffect(() => {
     options = entry;
   }, [entry]);
   return null;
 }
 let tree: ReactTestRenderer | undefined;
-function render(id = 'one', clip?: number) {
+function render(id = 'one', clip?: number, watch = false) {
   const app = (
     <PostSendProvider>
-      <Post id={id} clip={clip} />
+      <Post id={id} clip={clip} watch={watch} />
     </PostSendProvider>
   );
   act(() => {
@@ -67,6 +72,8 @@ function read(entry: QuickSendOptions, signal = new AbortController().signal) {
 
 beforeEach(() => {
   mockViewer = 'reader';
+  signInAs(mockViewer);
+  mockEpoch = 1;
   mockSupervision = { ready: true, isError: false, supervised: false };
   mockOpen.mockReset();
   mockWarn.mockReset();
@@ -74,6 +81,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   act(() => tree?.unmount());
+  signOutForTests();
   tree = undefined;
   options = undefined;
 });
@@ -128,6 +136,36 @@ it('changes gesture identity for a recycled row, including a clip at index zero'
   );
   expect(render('one', 1)?.contextKey).not.toBe(clip.contextKey);
   expect(render('two', 0)?.contextKey).not.toBe(clip.contextKey);
+});
+
+it('keeps a Watch destination distinct from the same clip and opens a draft after dismissal', async () => {
+  const clip = activePost('one', 0);
+  const watch = render('one', 0, true);
+  if (!watch) throw new Error('Missing watch target');
+  expect(watch.contextKey).not.toBe(clip.contextKey);
+  const hold = new AbortController();
+  const [person] = await read(watch, hold.signal);
+  hold.abort();
+  await person.onSend();
+  const url = encodeURIComponent('https://mention.org/watch/one/0');
+  expect(mockOpen).toHaveBeenCalledWith(
+    { app: `allo://c/friend?text=${url}`, web: `https://allo.you/c/friend?text=${url}` },
+    expect.any(String),
+  );
+});
+
+it('refuses pending and displayed suggestions when the runtime advances before React rerenders', async () => {
+  const entry = activePost();
+  const [person] = await read(entry);
+  const pending = read(entry);
+  mockEpoch++;
+  expect(await pending).toEqual([]);
+  await person.onSend();
+  const [next] = await read(entry);
+  signInAs('other');
+  await next.onSend();
+  expect(await read(entry)).toEqual([]);
+  expect(mockOpen).not.toHaveBeenCalled();
 });
 
 it('discards a dismissed request and invalidates the chooser even across a round-trip to another viewer', async () => {
