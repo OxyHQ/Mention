@@ -46,12 +46,12 @@ MCP client → mcp.mention.earth → api.mention.earth
                               ↑ account selection + consent on auth.oxy.so
 ```
 
-Configured Alia-to-Mention execution uses the shared internal MCP service with
+Configured Gemies-to-Mention execution uses the shared internal MCP service with
 a capability ticket and an exact registered catalog binding. It is separate
 from the external OAuth MCP connection:
 
 ```text
-Alia → Capability ticket → mcp.mention.earth/_oxy/mcp
+Gemies → Capability ticket → mcp.mention.earth/_oxy/mcp
                               → canonical tool handler → api.mention.earth
                               ↘ live reauthorization + audit ↗ api.oxy.so
 ```
@@ -89,7 +89,7 @@ rather than risking a second post, follow, moderation action, or notification
 change. Receipts expire after 30 days; reads never create them.
 
 Native effects use the same durable receipt invariant, keyed by effective
-account, Alia coordinator credential, real actor and idempotency key. The Oxy
+account, Gemies coordinator credential, real actor and idempotency key. The Oxy
 audit receives the raw key once and stores only its SHA-256 correlation digest.
 The four external connection-management tools (`whoami`, `list-accounts`,
 `link-account`, `switch-account`) remain MCP-only; a native agent never gains

@@ -130,7 +130,7 @@ const REGISTRATION_RETRY_MS = 30_000;
  * Oxy (`catalog-registration.ts`), never to a binding copied into config.
  *
  * Bound once and kept; `bound()` is called at startup so a failure is in the
- * log the moment the task starts, not when Alia first calls. Until it binds,
+ * log the moment the task starts, not when Gemies first calls. Until it binds,
  * `bound()` answers `undefined` (the route answers 503) and a later request
  * retries — an Oxy outage at boot must not leave the receiver dead for the
  * task's whole life, nor take down the external OAuth MCP on the same server.

@@ -1062,7 +1062,7 @@
       "openOnInstance": "فتح @{{handle}} على خادمه الأصلي",
       "share": "مشاركة الملف الشخصي لـ@{{handle}}",
       "more": "خيارات أخرى لـ@{{handle}}",
-      "askAlia": "اسأل Alia عن @{{handle}}"
+      "askGemies": "اسأل Gemies عن @{{handle}}"
     },
     "allo": {
       "notInstalled": "تطبيق Allo غير مثبّت. نزّل Allo لمراسلة @{{handle}}، أو تابع على الويب."
@@ -1105,7 +1105,7 @@
     "signInRequired": "سجّل الدخول لعرض ملفك الشخصي",
     "signInRequiredDesc": "ستظهر منشوراتك وردودك وعناصرك المحفوظة هنا بمجرد تسجيل الدخول.",
     "loadFailed": "تعذّر تحميل هذا الملف الشخصي. تحقّق من اتصالك وحاول مرة أخرى.",
-    "askAlia": {
+    "askGemies": {
       "prompt": "أخبرني عن @{{handle}} على Mention: من هو، وعمَّ ينشر، وبماذا يُعرف."
     },
     "jobs": {
@@ -2013,9 +2013,9 @@
     }
   },
   "header": {
-    "askAlia": "اسأل Alia",
-    "alia": {
-      "answering": "Alia تجيب",
+    "askGemies": "اسأل Gemies",
+    "gemies": {
+      "answering": "Gemies تجيب",
       "you": "أنت",
       "restore": "العودة إلى المكالمة",
       "end": "إنهاء المكالمة",
@@ -3153,11 +3153,11 @@
       "waitDescription": "يمكنك إعادة إرسال رسالتك بعد {{time}}. ما زالت في المربع.",
       "waitGeneric": "يمكنك إعادة إرسال رسالتك بعد قليل. ما زالت في المربع.",
       "waitTitle": "تمهّل قليلًا"
+    },
+    "mention": {
+      "clientContext": "يستخدم الشخص Mention، وهي شبكة اجتماعية للمنشورات والردود والقوائم والخلاصات، ويطلب مساعدتك.",
+      "onScreen": "هو الآن في الشاشة {{path}}."
     }
-  },
-  "alia": {
-    "clientContext": "يستخدم الشخص Mention، وهي شبكة اجتماعية للمنشورات والردود والقوائم والخلاصات، ويطلب مساعدتك.",
-    "onScreen": "هو الآن في الشاشة {{path}}."
   },
   "communities": {
     "title": "المجتمعات",
@@ -3409,8 +3409,8 @@
       "forYou": "لك",
       "following": "أتابعه"
     },
-    "askAlia": "اسأل Alia عن هذا الفيديو",
-    "askAliaPrompt": "حدّثني عن هذا الفيديو على Mention: «{{title}}» ({{link}})"
+    "askGemies": "اسأل Gemies عن هذا الفيديو",
+    "askGemiesPrompt": "حدّثني عن هذا الفيديو على Mention: «{{title}}» ({{link}})"
   },
   "insights": {
     "activeDaysShort": "الأيام النشطة",

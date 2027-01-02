@@ -3,18 +3,18 @@ import { useCallback, useMemo, useRef } from 'react';
 import { usePathname } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { GemieAskProvider, type GemieAsk } from '@gemies/sdk/ask/lean';
-import { useAliaProposals } from './aliaProposals';
+import { useGemieProposals } from './gemieProposals';
 import { insightsChartCards } from '@/components/insights/insightsChartCards';
 
-/** Bridges Oxy's support action to the same Alia sheet used by the app. */
+/** Bridges Oxy's support action to the same Gemies sheet used by the app. */
 export function useMentionAskBridge() {
   const askRef = useRef<GemieAsk>(null);
-  const openAlia = useCallback(() => askRef.current?.ask(), []);
-  return { askRef, openAlia };
+  const openGemies = useCallback(() => askRef.current?.ask(), []);
+  return { askRef, openGemies };
 }
 
 /**
- * Keep one Ask Alia sheet under Oxy, the portal provider and the router.
+ * Keep one Ask Gemies sheet under Oxy, the portal provider and the router.
  * The lean SDK entry lets us share the same Bloom charts with Insights.
  */
 export const MentionAskProvider: React.FC<{
@@ -24,10 +24,10 @@ export const MentionAskProvider: React.FC<{
   const { t, i18n } = useTranslation();
   const pathname = usePathname() || '/';
 
-  const { cards } = useAliaProposals(t);
+  const { cards } = useGemieProposals(t);
 
   // Let the lazy sheet resolve unhandled keys in its active language. Importing the SDK
-  // catalogue here would also load its model and dictionaries before anyone opens Alia.
+  // catalogue here would also load its model and dictionaries before anyone opens Gemies.
   const labels = useMemo(
     () => ({
       sendFailed: t('gemies.sendFailed'),
@@ -44,7 +44,7 @@ export const MentionAskProvider: React.FC<{
       ref={askRef}
       app="mention"
       preload={false}
-      clientContext={`${t('alia.clientContext')} ${t('alia.onScreen', { path: pathname })}`}
+      clientContext={`${t('gemies.mention.clientContext')} ${t('gemies.mention.onScreen', { path: pathname })}`}
       welcomeCards={cards}
       chartCards={insightsChartCards}
     >

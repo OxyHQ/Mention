@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useAskGemie } from '@gemies/sdk/ask/lean';
-import { AliaAvatarIcon } from '@/components/navigation/AliaAvatarIcon';
+import { LazyGemieAvatarIcon } from '@/components/navigation/LazyGemieAvatarIcon';
 import { EngagementAction } from '@oxy.so/bloom/engagement-bar';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
@@ -220,11 +220,11 @@ export function WatchVideoDetails({
             extraAction={
               !actionsOnly && !concealed ? (
                 <EngagementAction
-                  icon={AliaAvatarIcon}
-                  accessibilityLabel={t('videos.askAlia')}
+                  icon={LazyGemieAvatarIcon}
+                  accessibilityLabel={t('videos.askGemies')}
                   onPress={() =>
                     ask(undefined, {
-                      text: t('videos.askAliaPrompt', { title, link: postPermalink(post.id) }),
+                      text: t('videos.askGemiesPrompt', { title, link: postPermalink(post.id) }),
                     })
                   }
                 />

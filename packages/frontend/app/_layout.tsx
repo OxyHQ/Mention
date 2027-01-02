@@ -97,7 +97,7 @@ export default function RootLayout() {
 }
 
 function RootContent() {
-  const { askRef: aliaRef, openAlia } = useMentionAskBridge();
+  const { askRef: gemiesRef, openGemies } = useMentionAskBridge();
   // State
   const [appIsReady, setAppIsReady] = useState(false);
   // Every route screen's header offers Back: through the history, or Home when
@@ -199,7 +199,7 @@ function RootContent() {
           {/* The account surface and app screens share this portal. SurfaceHost is
               inside AppProviders, beside the router, and also needs the outlet. */}
           <PortalProvider>
-            <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAskAlia={openAlia}>
+            <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAsk={openGemies}>
               {appIsReady ? (
                 <>
                   {Platform.OS !== 'web' && (
@@ -221,10 +221,10 @@ function RootContent() {
                       and makes it inert on web. The surfaces render at the
                       outlet below, so wrapping the outlet would hide them
                       too (#1126). */}
-                    {/* Alia's one sheet for the whole app, loaded on first use. It
+                    {/* Gemies' one sheet for the whole app, loaded on first use. It
                       sits beside the inert boundary, not in it, and portals into
                       the outlet below. */}
-                    <MentionAskProvider askRef={aliaRef}>
+                    <MentionAskProvider askRef={gemiesRef}>
                       <OverlayInertBoundary>
                         <AuthRouter />
                       </OverlayInertBoundary>

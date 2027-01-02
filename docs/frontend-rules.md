@@ -28,7 +28,7 @@ means the Syra broadcast badge and delegates account appearance to Bloom.
 Bloom's representation without opening an unrelated photo. Its public `onImageError`
 notification disables photo zoom after a failed primary image; replacing the
 source resets that failure without letting a late old event poison the new photo.
-Alia SDK22.9 preserves an inherited/explicit runtime override inside chat icons
+Gemies SDK22.9 preserves an inherited/explicit runtime override inside chat icons
 and carries the matching smooth still image; consumer wrappers must not replace
 its provider to repair that contract.
 

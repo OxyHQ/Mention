@@ -1005,7 +1005,7 @@
       "openOnInstance": "Apri @{{handle}} sulla sua istanza di origine",
       "share": "Condividi il profilo di @{{handle}}",
       "more": "Altre opzioni per @{{handle}}",
-      "askAlia": "Chiedi ad Alia di @{{handle}}"
+      "askGemies": "Chiedi ad Gemies di @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo non è installata. Scarica Allo per scrivere a @{{handle}}, oppure continua sul web."
@@ -1048,7 +1048,7 @@
     "signInRequired": "Accedi per vedere il tuo profilo",
     "signInRequiredDesc": "I tuoi post, le risposte e gli elementi salvati compaiono qui una volta effettuato l'accesso.",
     "loadFailed": "Impossibile caricare questo profilo. Controlla la connessione e riprova.",
-    "askAlia": {
+    "askGemies": {
       "prompt": "Parlami di @{{handle}} su Mention: chi è, di cosa scrive e per cosa è conosciuto."
     },
     "jobs": {
@@ -1941,9 +1941,9 @@
     }
   },
   "header": {
-    "askAlia": "Chiedi ad Alia",
-    "alia": {
-      "answering": "Alia sta rispondendo",
+    "askGemies": "Chiedi ad Gemies",
+    "gemies": {
+      "answering": "Gemies sta rispondendo",
       "you": "Tu",
       "restore": "Torna alla chiamata",
       "end": "Termina chiamata",
@@ -3072,11 +3072,11 @@
       "waitDescription": "Potrai inviare di nuovo il messaggio tra {{time}}. È ancora nella casella.",
       "waitGeneric": "Potrai inviare di nuovo il messaggio tra un momento. È ancora nella casella.",
       "waitTitle": "Più piano"
+    },
+    "mention": {
+      "clientContext": "La persona sta usando Mention, un social network di post, risposte, liste e feed, e ti chiede aiuto.",
+      "onScreen": "Si trova nella schermata {{path}}."
     }
-  },
-  "alia": {
-    "clientContext": "La persona sta usando Mention, un social network di post, risposte, liste e feed, e ti chiede aiuto.",
-    "onScreen": "Si trova nella schermata {{path}}."
   },
   "communities": {
     "title": "Community",
@@ -3325,8 +3325,8 @@
       "forYou": "Per te",
       "following": "Seguito"
     },
-    "askAlia": "Chiedi a Alia di questo video",
-    "askAliaPrompt": "Parlami di questo video su Mention: «{{title}}» ({{link}})"
+    "askGemies": "Chiedi a Gemies di questo video",
+    "askGemiesPrompt": "Parlami di questo video su Mention: «{{title}}» ({{link}})"
   },
   "insights": {
     "activeDaysShort": "Giorni attivi",

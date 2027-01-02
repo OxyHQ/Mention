@@ -986,7 +986,7 @@
       "openOnInstance": "@{{handle}} auf der Heimatinstanz öffnen",
       "share": "Profil von @{{handle}} teilen",
       "more": "Weitere Optionen für @{{handle}}",
-      "askAlia": "Alia zu @{{handle}} fragen"
+      "askGemies": "Gemies zu @{{handle}} fragen"
     },
     "allo": {
       "notInstalled": "Allo ist nicht installiert. Hol dir Allo, um @{{handle}} zu schreiben, oder mach im Web weiter."
@@ -1029,7 +1029,7 @@
     "signInRequired": "Melde dich an, um dein Profil zu sehen",
     "signInRequiredDesc": "Deine Beiträge, Antworten und gespeicherten Elemente erscheinen hier, sobald du dich anmeldest.",
     "loadFailed": "Dieses Profil konnte nicht geladen werden. Prüfe deine Verbindung und versuch es noch einmal.",
-    "askAlia": {
+    "askGemies": {
       "prompt": "Erzähl mir von @{{handle}} auf Mention: wer das ist, worüber die Person postet und wofür sie bekannt ist."
     },
     "jobs": {
@@ -1917,9 +1917,9 @@
     }
   },
   "header": {
-    "askAlia": "Alia fragen",
-    "alia": {
-      "answering": "Alia antwortet",
+    "askGemies": "Gemies fragen",
+    "gemies": {
+      "answering": "Gemies antwortet",
       "you": "Du",
       "restore": "Zurück zum Anruf",
       "end": "Anruf beenden",
@@ -3045,11 +3045,11 @@
       "waitDescription": "Du kannst deine Nachricht in {{time}} erneut senden. Sie steht noch im Eingabefeld.",
       "waitGeneric": "Du kannst deine Nachricht gleich erneut senden. Sie steht noch im Eingabefeld.",
       "waitTitle": "Etwas langsamer"
+    },
+    "mention": {
+      "clientContext": "Die Person nutzt Mention, ein soziales Netzwerk mit Beiträgen, Antworten, Listen und Feeds, und bittet dich um Hilfe.",
+      "onScreen": "Sie befindet sich auf dem Bildschirm {{path}}."
     }
-  },
-  "alia": {
-    "clientContext": "Die Person nutzt Mention, ein soziales Netzwerk mit Beiträgen, Antworten, Listen und Feeds, und bittet dich um Hilfe.",
-    "onScreen": "Sie befindet sich auf dem Bildschirm {{path}}."
   },
   "communities": {
     "title": "Communities",
@@ -3297,8 +3297,8 @@
       "forYou": "Für dich",
       "following": "Folgt"
     },
-    "askAlia": "Alia zu diesem Video fragen",
-    "askAliaPrompt": "Erzähl mir von diesem Video auf Mention: „{{title}}“ ({{link}})"
+    "askGemies": "Gemies zu diesem Video fragen",
+    "askGemiesPrompt": "Erzähl mir von diesem Video auf Mention: „{{title}}“ ({{link}})"
   },
   "insights": {
     "activeDaysShort": "Aktive Tage",

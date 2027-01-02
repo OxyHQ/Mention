@@ -790,7 +790,7 @@ describe('createApp', () => {
     expect(config.federation.domain).toBe('mention.earth');
   });
 
-  it('allows the embedded Alia client to reach only its exact API origin', async () => {
+  it('allows the embedded Gemies client to reach only its exact API origin', async () => {
     const { createApp } = await import('../app');
     const deps = createDependencies();
     const publicApi = express.Router();
@@ -810,7 +810,7 @@ describe('createApp', () => {
       ?.split(/\s+/)
       .slice(1);
 
-    // Exact tokens, never substrings: everything the embedded Alia SDK declares
+    // Exact tokens, never substrings: everything the embedded Gemies SDK declares
     // (`@gemies/server/csp`) — its API, the voice call's socket, the avatar runtime.
     // The hosts are the SDK's own, never restated here.
     for (const source of GEMIES_SDK_CSP.connectSrc) expect(connectSources).toContain(source);
@@ -824,7 +824,7 @@ describe('createApp', () => {
       ?.split(/\s+/)
       .slice(1);
     expect(scriptSources).toContain("'wasm-unsafe-eval'");
-    // Ask Alia's avatar runtime and voice worklets are modules from this exact
+    // Ask Gemies' avatar runtime and voice worklets are modules from this exact
     // origin; never `blob:`, which would let any blob the page makes run as script.
     for (const source of GEMIES_SDK_CSP.scriptSrc) expect(scriptSources).toContain(source);
     expect(scriptSources).not.toContain('blob:');

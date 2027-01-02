@@ -79,7 +79,7 @@ export interface CreateAppDependencies {
  * Mention's additions to the Oxy CSP baseline (`@oxy.so/core/server`). Additive
  * only: the baseline already carries `'self'`, the Cloudflare Insights beacon
  * hosts, the Oxy API/CDN origins, inline styles and `data:` images/fonts, and
- * what the embedded Alia SDK loads (its API and voice socket, the avatar runtime,
+ * what the embedded Gemies SDK loads (its API and voice socket, the avatar runtime,
  * the voice worklets) is the SDK's own declaration (`withGemiesSdkCsp` below), so
  * nothing either provides is restated here — only what is specific to Mention.
  */

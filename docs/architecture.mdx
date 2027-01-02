@@ -69,8 +69,8 @@ central PostgreSQL pool; handlers do not open a connection per request.
 ### AI boundaries
 
 Mention has two different AI paths, and neither owns a provider adapter or
-provider key. Chat, memory, tools and agent behavior go to Alia, which invokes
-inference as `Mention -> Alia -> Kaana`. Bounded point features (translation,
+provider key. Chat, memory, tools and agent behavior go to Gemies, which invokes
+inference as `Mention -> Gemies -> Kaana`. Bounded point features (translation,
 summaries, topics, post classification and the Jev shadow lane) call
 `https://kaana.ai/v1` through `@kaana.ai/sdk` as `Mention -> Kaana`, with Oxy
 authorizing and settling each request behind Kaana (Kaana ADR 0002).
