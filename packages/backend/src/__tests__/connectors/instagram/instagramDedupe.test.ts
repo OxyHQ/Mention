@@ -125,7 +125,7 @@ import {
   findActorByUri,
 } from '../../../db/federation/actorRepository';
 import { claimSourceKey, findFilledSourceKeys } from '../../../db/posts/postSourceKeyRepository';
-import { deletePostRecord } from '../../../db/posts/postRepository';
+import { deletePostRecord, loadPostRecord } from '../../../db/posts/postRepository';
 import '../../../services/posts/PostCreationService';
 import { buildFederatedNoteProvenance } from '../../../connectors/activitypub/apPostContent';
 import { resolvePostIdFromObjectUri } from '../../../connectors/activitypub/helpers';
@@ -373,6 +373,12 @@ describe('kilogram first, then the Graph API', () => {
       .where(eq(postContentVariants.postId, bridged.id));
     expect(body?.body).toBe('caption 1');
     expect(await mediaOf(bridged.id)).toHaveLength(1);
+    // The merged body is judged like an ingested one, never left unclassified.
+    const merged = await loadPostRecord(bridged.id);
+    expect(merged?.postClassification).toMatchObject({
+      status: 'baseline',
+      version: expect.any(Number),
+    });
 
     // Merged once: the next sync re-hosts nothing for it.
     h.persist.mockClear();

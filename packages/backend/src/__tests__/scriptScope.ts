@@ -168,6 +168,12 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     reason:
       'Pages every post by primary key and copies the hashtags of each listed one into post_hashtags.',
   },
+  backfillBaselineStatus: {
+    scope: 'caller-scoped',
+    reason:
+      'The select that picks the mislabelled posts is bounded by `inArray(posts.id, postIds)`, ' +
+      'and its suite always passes the ids it seeded.',
+  },
   backfillBodyFacets: {
     scope: 'whole-table',
     reason:

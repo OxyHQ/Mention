@@ -102,13 +102,19 @@ export interface PostRecordFederation {
 export type PostClassificationStatus = 'pending' | 'baseline' | 'classified' | 'failed';
 
 /**
- * The status every ingest chokepoint stamps: Stage A ran, Stage B has not.
+ * The statuses of a post Stage B has not enriched: `pending` (no Stage-A signals
+ * either: the classifier threw at ingest, or the writer never runs it) and
+ * `baseline` (Stage A ran, which is what every ingest chokepoint stamps through
+ * `baselineClassificationRecord`).
  *
- * Named rather than inlined because the AI batch's "not yet enriched" queue
- * SELECTS on it — a writer and a reader spelling the same literal independently
- * is how a post silently stops being picked up for enrichment.
+ * Named rather than inlined because the AI batch's queue SELECTS on it — a writer
+ * and a reader spelling the literals independently is how a post silently stops
+ * being picked up for enrichment.
  */
-export const POST_CLASSIFICATION_PENDING: PostClassificationStatus = 'pending';
+export const AWAITING_ENRICHMENT_STATUSES = [
+  'pending',
+  'baseline',
+] as const satisfies readonly PostClassificationStatus[];
 
 /** One resolved entry of `postClassification.topicRefs`. */
 export interface PostRecordTopicRef {

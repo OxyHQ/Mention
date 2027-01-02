@@ -2419,7 +2419,10 @@ export async function storeMachineVariant(
     await tx
       .update(posts)
       .set({
-        classificationStatus: 'pending',
+        // The AI batch assesses the new rendition, so an enriched post goes back in
+        // its queue. What Stage A said stands (a translation is not the author's
+        // text), so a judged post never becomes `pending` again.
+        classificationStatus: sql`case when ${posts.classificationStatus} = 'pending' or ${posts.classificationVersion} is null then 'pending' else 'baseline' end`,
         classificationAttempts: 0,
         // The post now reads in this language too: the feed's language gate
         // admits it for that reader (`viewerLanguageSql`).

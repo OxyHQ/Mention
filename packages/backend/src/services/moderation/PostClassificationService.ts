@@ -5,7 +5,7 @@ import { createJevLane, JEV_SHADOW_DAILY_LIMIT } from './contentClassification/j
 import { withShadowReceiptDatabase } from '../../db/posts/shadowReceiptDatabase';
 import { clamp } from '@oxy.so/utils/text';
 import { z } from 'zod';
-import { and, asc, eq, exists, isNull, notExists, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNull, notExists, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import { postContentVariants } from '../../db/schema/postContent';
@@ -16,7 +16,7 @@ import {
   lockPostContent,
   updatePostRecord,
 } from '../../db/posts/postRepository';
-import type { PostRecord } from '../../db/posts/postRecord';
+import { AWAITING_ENRICHMENT_STATUSES, type PostRecord } from '../../db/posts/postRecord';
 import { PostVisibility, type PostClassificationScores } from '@mention/shared-types';
 import { inferenceJSON } from '../../utils/inference';
 import { logger } from '../../utils/logger';
@@ -62,8 +62,8 @@ type ShadowOutcome =
  *
  * Design contracts:
  * - Classification is asynchronous and NEVER blocks post creation. New posts are
- *   created with `classification_status = 'pending'` (the column default) and
- *   picked up here on the next cycle.
+ *   stored as `baseline` (Stage A ran at ingest) and picked up here on the next
+ *   cycle. Nothing may depend on this stage running: it is off in production.
  * - The AI provider/model is a Kaana infrastructure concern — it is NEVER
  *   written to the post document.
  * - Failures are isolated per batch: a parse/validation/network failure marks
@@ -170,16 +170,16 @@ type ClassificationResult = z.infer<typeof PostClassificationResultSchema>;
 type QueueDoc = PostRecord;
 
 /**
- * Posts that have not been successfully classified yet.
+ * Posts this stage has not enriched yet, whether or not Stage A ran.
  *
- * ONE arm: `classification_status` is `NOT NULL DEFAULT 'pending'`, so
- * "absent" is not a state a row can be in.
+ * `classification_status` is `NOT NULL DEFAULT 'pending'`, so "absent" is not a
+ * state a row can be in.
  *
  * No index serves it while the baseline worker is off in production; see the
  * note where `posts_classification_queue_idx` used to be declared in
  * `db/schema/posts.ts` before switching `POST_CLASSIFICATION_ENABLED` on.
  */
-const UNCLASSIFIED: SQL = eq(posts.classificationStatus, 'pending');
+const UNCLASSIFIED: SQL = inArray(posts.classificationStatus, [...AWAITING_ENRICHMENT_STATUSES]);
 
 /** Whether the post has a stored rendition — i.e. any body to classify at all. */
 function hasVariantSql(): SQL {
@@ -314,7 +314,7 @@ export class PostClassificationService {
   /**
    * Mark posts with no analyzable text as `classified` with neutral defaults so
    * they don't clog the queue forever (there is nothing to infer from media-only
-   * posts). Bounded to the pending set.
+   * posts). Bounded to the posts awaiting enrichment.
    */
   private async markEmptyPosts(): Promise<void> {
     const now = new Date();
@@ -732,8 +732,8 @@ export class PostClassificationService {
 
   /**
    * Build a single failure update: increment the attempt counter and flip to
-   * `failed` once the retry budget is exhausted, otherwise leave it `pending` so
-   * the next cycle retries it.
+   * `failed` once the retry budget is exhausted, otherwise leave its status as it
+   * is (`pending` or `baseline`) so the next cycle retries it.
    */
   private recordFailure(post: QueueDoc, now: Date): Promise<void> {
     const nextAttempts = this.attemptsOf(post) + 1;
@@ -741,8 +741,7 @@ export class PostClassificationService {
     return updatePostRecord(post.id, {
       postClassification: {
         attempts: nextAttempts,
-        status: exhausted ? 'failed' : 'pending',
-        ...(exhausted ? { classifiedAt: now } : {}),
+        ...(exhausted ? { status: 'failed', classifiedAt: now } : {}),
       },
     });
   }

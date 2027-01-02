@@ -15,10 +15,17 @@ import {
   upsertTransportCopies,
 } from '../../db/posts/postTransportCopyRepository';
 import type { TransportCopyFacts } from '../../db/schema/postContent';
+import { getDb } from '../../db/postgres';
+import { federatedActors } from '../../db/schema/federation';
 import { posts } from '../../db/schema/posts';
 import { eq } from 'drizzle-orm';
-import { POST_CLASSIFICATION_PENDING } from '../../db/posts/postRecord';
-import { authorVariants } from '../../services/posts/postVariants';
+import {
+  baselineClassificationRecord,
+  baselineContentClassifier,
+} from '../../services/moderation/BaselineContentClassifier';
+import { carriesOnlyText } from '../../services/moderation/contentClassification/linkOnly';
+import { authorVariants, declaredBaseLanguages } from '../../services/posts/postVariants';
+import { getRemoteHost } from './url';
 import { logger } from '../../utils/logger';
 import { purgePostPages } from '../../services/webshell/postPageEdgePurge';
 
@@ -219,6 +226,44 @@ function contentSignature(content: StoredPostContent): string {
 }
 
 /**
+ * Judge the merged body as ingest judged the one it replaces. Nothing else ever
+ * revisits a federated post, so a stale classification would stay for good.
+ * Best-effort, as at ingest: a failure leaves the post unclassified (`pending`)
+ * rather than described by what was said about another body.
+ */
+async function reclassifyMergedBody(
+  record: PostRecord,
+  content: StoredPostContent,
+  source: { actorUri: string; language?: string; sensitive: boolean; spoilerText?: string },
+): Promise<void> {
+  const renditions = authorVariants(content);
+  try {
+    const [actor] = await getDb()
+      .select({ type: federatedActors.type })
+      .from(federatedActors)
+      .where(eq(federatedActors.uri, source.actorUri));
+    const signals = await baselineContentClassifier.classify({
+      text: renditions[0]?.text ?? '',
+      hashtags: record.hashtags,
+      language: source.language,
+      languages: declaredBaseLanguages(content),
+      renditions,
+      sensitive: source.sensitive,
+      isFederated: true,
+      instanceDomain: getRemoteHost(source.actorUri),
+      actorType: actor?.type,
+      bodyOnly: !record.quoteOf && !source.spoilerText && carriesOnlyText(content),
+    });
+    await updatePostRecord(record.id, {
+      postClassification: { ...baselineClassificationRecord(signals), topicRefs: [] },
+    });
+  } catch (error) {
+    logger.warn('[Federation] merged post could not be re-classified', error);
+    await updatePostRecord(record.id, { postClassification: { status: 'pending', attempts: 0 } });
+  }
+}
+
+/**
  * Merge an arriving copy into the post that already holds its upstream key
  * (`postId`), by {@link mergeTransportCopies}. Records every copy, writes the
  * merged fields, and queues the arriving copy's re-hosted media for deletion
@@ -285,9 +330,12 @@ export async function absorbTransportCopy(
   if (contentChanged) {
     const mentions = merged.textFrom === incoming.objectUri ? incoming.mentions : record.mentions;
     await replacePostContent(postId, content, mentions);
-    // The body changed, so what the classifier said about it is stale.
-    await updatePostRecord(postId, {
-      postClassification: { status: POST_CLASSIFICATION_PENDING, attempts: 0 },
+    await reclassifyMergedBody(record, content, {
+      actorUri:
+        copies.find((copy) => copy.objectUri === merged.textFrom)?.actorUri ?? incoming.actorUri,
+      language: merged.language,
+      sensitive: merged.sensitive,
+      spoilerText: merged.spoilerText,
     });
   }
   await updateMergedProvenance(postId, patch);

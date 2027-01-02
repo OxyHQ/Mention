@@ -33,6 +33,7 @@ import { postImports } from '../schema/imports';
 import { userSettings } from '../schema/userProfile';
 import { lockProfileVisibility } from '../userProfile/userSettingsRepository';
 import { openAudienceAuthorSql } from '../userProfile/profileAudience';
+import { AWAITING_ENRICHMENT_STATUSES } from './postRecord';
 import { lockPostContent } from './postRepository';
 import { logger } from '../../utils/logger';
 import {
@@ -100,7 +101,7 @@ const spamPenalty = MtnConfig.ranking.aiQuality.safety.spamThreshold;
 const needsSpamReview = () =>
   and(
     eq(posts.classificationVersion, BASELINE_CLASSIFIER_VERSION),
-    eq(posts.classificationStatus, 'pending'),
+    inArray(posts.classificationStatus, [...AWAITING_ENRICHMENT_STATUSES]),
     gte(posts.classificationScoreSpam, 0.45),
     lt(posts.classificationScoreSpam, spamPenalty),
   );

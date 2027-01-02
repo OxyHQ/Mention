@@ -6,7 +6,8 @@ that checks the author, visibility and revision of the post. Historical rows
 are never replayed. The model's topic, repetition, language and feed value
 outputs remain observational.
 
-A pending current-version baseline spam score from 0.45 up to (excluding)
+A current-version baseline spam score, on a post the AI stage has not
+classified, from 0.45 up to (excluding)
 the ranking penalty threshold (0.70) qualifies. The candidate query, claim
 and final update all check this range. A validated spam result of at least
 0.95 raises that one score to the ranking penalty threshold, only while the

@@ -81,6 +81,8 @@ import { discloseBoosts } from '../../services/monetization/promotion/disclosure
 import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
 import { postHydrationService } from '../../services/posts/PostHydrationService';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
+import { classifyPostBaseline } from '../../services/posts/PostCreationService';
+import { loadPostRecord, storeMachineVariant } from '../../db/posts/postRepository';
 
 const scope = postScope('paid-boost');
 const author = scope.user('author');
@@ -239,6 +241,36 @@ describe('Paid Boost', () => {
     const unavailable = await client().post(purchase).send(checkout);
     expect(unavailable.status, JSON.stringify(unavailable.body)).toBe(503);
     expect(unavailable.body.code).toBe('payment_unavailable');
+  });
+
+  // The defect: every fixture here said `baseline`, and no writer ever did.
+  it('takes a post as the create path classifies it up to the payment, also after a translation, and still refuses politics', async () => {
+    const written = async (text: string) => {
+      const content = { variants: [{ source: 'author' as const, tag: 'en', text }] };
+      const baseline = await classifyPostBaseline({ oxyUserId: author, content }, text);
+      return seedPost(scope, { content, postClassification: baseline.postClassification });
+    };
+    const attempt = (id: string) =>
+      client().post(`/posts/${id}/boost/contributions`).send(checkout);
+
+    const post = await written('A quiet afternoon repairing the old bicycle in the garden.');
+    expect((await attempt(post.id)).body.code).toBe('payment_unavailable');
+
+    await storeMachineVariant(
+      post.id,
+      { source: 'machine', tag: 'es', text: 'Una tarde tranquila arreglando la bicicleta.' },
+      { force: false, sourceMatches: () => true },
+    );
+    expect((await loadPostRecord(post.id))?.postClassification.status).toBe('baseline');
+    expect((await attempt(post.id)).body.code).toBe('payment_unavailable');
+
+    const political = await written(
+      'Vote for our candidate in the presidential election. #politics',
+    );
+    expect((await attempt(political.id)).body.details.reasons).toContain('political-content');
+
+    const unjudged = await seedPost(scope);
+    expect((await attempt(unjudged.id)).body.details.reasons).toContain('not-classified');
   });
 
   it('never boosts a film whose license allows no promotion, whatever the client asks, and still takes one that does', async () => {

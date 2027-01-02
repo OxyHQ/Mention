@@ -130,7 +130,10 @@ pure/sync). Runs at all ingest chokepoints: `PostCreationService`,
 - Sensitive, spam, quality, toxicity scores
   (`services/moderation/contentClassification/spamQuality.ts`), normalized hashtags,
   rule-based topics via `TopicClassifier`.
-- Status: `'pending'` (waiting for Stage B).
+- Status: `'baseline'` (Stage A ran), written with the signals by
+  `baselineClassificationRecord`, the one place that builds them. `'pending'`
+  means no classification exists. Features that need a classified post (Boost)
+  accept `'baseline'`, because Stage B is off in production.
 - `BASELINE_CLASSIFIER_VERSION` — ranking only trusts scores stamped at or
   above this version. Bump it whenever a Stage-A signal changes meaning so
   older stamps stop being honored.
@@ -177,7 +180,8 @@ requires its own schema contract, confidence rule, tests, version bump, and
 backfill before a consumer may rely on it.
 
 **Stage B — async AI enrichment** (`PostClassificationService`, Kaana's
-`instant` power level through `@kaana.ai/sdk`). Mention never names a provider,
+`instant` power level through `@kaana.ai/sdk`; off unless
+`POST_CLASSIFICATION_ENABLED`). Its queue is every `'pending'` or `'baseline'` post. Mention never names a provider,
 deployment or routing profile; Kaana picks the model of the level and Oxy's
 grant applies Mention's policy.
 `updatePostRecord` takes a PARTIAL patch of only the AI-owned fields — the

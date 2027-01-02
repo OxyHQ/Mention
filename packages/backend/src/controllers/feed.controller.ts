@@ -27,7 +27,7 @@ import {
   insertPostRecord,
   loadPostRecord,
 } from '../db/posts/postRepository';
-import { POST_CLASSIFICATION_PENDING, type PostRecord } from '../db/posts/postRecord';
+import type { PostRecord } from '../db/posts/postRecord';
 import { isUniqueViolation } from '@oxy.so/db';
 import { getRuntimeOxyClient } from '../runtime/oxyClient';
 import {
@@ -83,7 +83,10 @@ import { queryString } from '../utils/queryParams';
 import { buildAuthorship } from '../utils/postAuthorship';
 import { validateShareTarget } from '../utils/postAccessControl';
 import { postIsAuthoredByChannel } from '../utils/channelReplyGate';
-import { baselineContentClassifier } from '../services/moderation/BaselineContentClassifier';
+import {
+  baselineClassificationRecord,
+  baselineContentClassifier,
+} from '../services/moderation/BaselineContentClassifier';
 import { carriesOnlyText } from '../services/moderation/contentClassification/linkOnly';
 import { toStoredContent } from '../services/posts/postVariants';
 import { createScopedOxyClient, callerOxyUser } from '../utils/oxyHelpers';
@@ -585,8 +588,8 @@ class FeedController {
 
       // Stage-A deterministic classification. This native reply path writes the
       // row directly (not via PostCreationService), so the baseline fields are
-      // computed here while `status` stays `pending` so the AI batch still
-      // enriches it. Best-effort: never block the reply on classification.
+      // computed here and the reply is stored as `baseline`. Best-effort: never
+      // block the reply on classification.
       let classification: PostRecord['postClassification'] | undefined;
       let primaryLanguage: string | undefined;
       try {
@@ -599,22 +602,7 @@ class FeedController {
         // the primary (`languages[0]`) is written to the top-level AP
         // `post.language`. `attempts` is internal bookkeeping and starts at the
         // column default.
-        classification = {
-          status: POST_CLASSIFICATION_PENDING,
-          attempts: 0,
-          topics: signals.topics,
-          languages: signals.languages,
-          region: signals.region,
-          hashtagsNorm: signals.hashtagsNorm,
-          trendTerms: signals.trendTerms,
-          sensitive: signals.sensitive,
-          scores: signals.scores,
-          version: signals.version,
-          sentiment: 'neutral',
-          intent: 'other',
-          confidence: 0,
-          classifiedAt: new Date(signals.classifiedAt),
-        };
+        classification = baselineClassificationRecord(signals);
         primaryLanguage = signals.languages[0];
       } catch (classifyError) {
         logger.warn(

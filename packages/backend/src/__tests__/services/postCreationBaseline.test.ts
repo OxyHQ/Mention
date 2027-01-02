@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
  *
  * Invariants checked:
  *  - native create populates the Stage-A baseline fields (topics, languages,
- *    hashtagsNorm, version, classifiedAt) AND keeps `status: 'pending'` so the
+ *    hashtagsNorm, version, classifiedAt) AND sets `status: 'baseline'`, which the
  *    async AI batch still enriches the post;
  *  - a federated note's AP-declared language reaches BOTH the top-level
  *    `post.language` (primary) and the Stage-A `postClassification.languages`;
@@ -129,8 +129,9 @@ describe('PostCreationService — native Stage-A baseline', () => {
     });
 
     const classification = post.postClassification;
-    // Status MUST remain pending so the async AI batch still enriches the post.
-    expect(classification.status).toBe('pending');
+    // Stage A ran, and the status says so: Boost accepts `baseline`, and the AI
+    // batch's queue takes it too.
+    expect(classification.status).toBe('baseline');
     expect(classification.attempts).toBe(0);
     // The subdoc carries ONLY the multi-language array; the primary lives on the
     // top-level `post.language`.
@@ -170,7 +171,7 @@ describe('PostCreationService — native Stage-A baseline', () => {
     expect(post.postClassification.languages).toEqual(['de']);
     // Region derived from the ccTLD federated instance.
     expect(post.postClassification.region).toBe('DE');
-    expect(post.postClassification.status).toBe('pending');
+    expect(post.postClassification.status).toBe('baseline');
     // The federation subdoc is what makes `federation == null` the "is this
     // ours?" test everywhere else, so it has to have survived the write.
     expect(post.federation?.activityId).toBe(`https://${scope.name}.test/statuses/1`);

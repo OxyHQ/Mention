@@ -25,8 +25,11 @@ import {
   updatePostAndContent,
   type PostRecordPatch,
 } from '../../db/posts/postRepository';
-import { POST_CLASSIFICATION_PENDING, type PostRecord } from '../../db/posts/postRecord';
-import { baselineContentClassifier } from '../../services/moderation/BaselineContentClassifier';
+import type { PostRecord } from '../../db/posts/postRecord';
+import {
+  baselineClassificationRecord,
+  baselineContentClassifier,
+} from '../../services/moderation/BaselineContentClassifier';
 import { carriesOnlyText } from '../../services/moderation/contentClassification/linkOnly';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import {
@@ -392,7 +395,7 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
       // classifier is pure/synchronous, so it refreshes the canonical
       // `postClassification.topics` slug list (plus languages/region/scores/
       // sensitive) inline; stale Stage-B `topicRefs` from the old text are
-      // cleared and `status` is reset to `pending` so the AI batch re-refines
+      // cleared and `status` goes back to `baseline`, so the AI batch re-refines
       // this post on its next cycle (a no-op when the AI batch is disabled —
       // the refreshed Stage-A slugs remain the canonical list).
       //
@@ -425,28 +428,15 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
             variants: [...(content.variants ?? []), ...declaredVariants],
           }),
       });
-      // A fresh Stage-A baseline with status reset to `pending`, and the Stage-B
+      // A fresh Stage-A baseline (status `baseline`), and the Stage-B
       // fields reset WITH it: `attempts` back to 0, the AI `scores`/`sentiment`/
       // `intent`/`confidence` replaced by the deterministic ones, `topicRefs`
       // cleared. Every reset field is named,
       // because `updatePostRecord` MERGES a partial and would otherwise leave the
       // previous body's AI topics attached to the new one.
       patch.postClassification = {
-        status: POST_CLASSIFICATION_PENDING,
-        attempts: 0,
-        topics: signals.topics,
+        ...baselineClassificationRecord(signals),
         topicRefs: [],
-        languages: signals.languages,
-        region: signals.region,
-        hashtagsNorm: signals.hashtagsNorm,
-        trendTerms: signals.trendTerms,
-        sensitive: signals.sensitive,
-        scores: signals.scores,
-        version: signals.version,
-        sentiment: 'neutral',
-        intent: 'other',
-        confidence: 0,
-        classifiedAt: new Date(signals.classifiedAt),
       };
       const primaryLanguage = signals.languages[0];
       if (primaryLanguage != null) {
