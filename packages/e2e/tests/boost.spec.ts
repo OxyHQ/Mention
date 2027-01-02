@@ -96,7 +96,9 @@ for (const width of [1440, 390]) {
           eligible: true,
           ineligibleReasons: [],
           minimum: { currency: 'EUR', amount: 1 },
-          remaining: { currency: 'EUR', amount: 12.34 },
+          // Most of it is spent, and the button keeps what the post received.
+          remaining: { currency: 'EUR', amount: 1.5 },
+          received: { currency: 'EUR', amount: 12.34 },
           boosters: [
             {
               oxyUserId: 'boost-payer',
@@ -157,6 +159,12 @@ for (const width of [1440, 390]) {
 
     const sheet = page.getByRole('dialog', { name: 'Boost' });
     await expect(sheet.getByText('Boost Payer', { exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByRole('button', { name: 'Boost, €12.34 received', includeHidden: true })
+        .first()
+        .getByText('€12.34', { exact: true }),
+    ).toBeVisible();
     const consents = sheet.getByRole('checkbox');
     await expect(consents).toHaveCount(2);
     for (const consent of await consents.all()) await expect(consent).not.toBeChecked();
@@ -192,6 +200,51 @@ for (const width of [1440, 390]) {
   });
 }
 
+for (const width of [1280, 360]) {
+  test(`Escape and the close button close the Boost refusal at ${width}px`, async ({
+    page,
+    context,
+    candidate,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await installDraftFixture(context, { seedDrafts: false });
+    await servePosts(page);
+    await page.route(`**/posts/${plainPost.id}/boost**`, (route) =>
+      route.fulfill({
+        headers,
+        json: {
+          eligible: false,
+          ineligibleReasons: ['buyer-protected'],
+          minimum: { currency: 'EUR', amount: 5 },
+          remaining: { currency: 'EUR', amount: 0 },
+          received: { currency: 'EUR', amount: 0 },
+          boosters: [],
+        },
+      }),
+    );
+    await page.goto('/');
+    const button = page.getByRole('button', { name: 'Boost, €0.00 received' }).first();
+    const sheet = page.getByRole('dialog', { name: 'Boost' });
+    const refusal = sheet.getByText('Only accounts with a confirmed adult age can boost posts.');
+    const close = [
+      () => page.keyboard.press('Escape'),
+      // Nothing in the dialog has the focus: a click on its text leaves it nowhere.
+      async () => {
+        await refusal.click();
+        await page.keyboard.press('Escape');
+      },
+      () => sheet.getByRole('button', { name: 'Close', exact: true }).click(),
+    ];
+    for (const closeIt of close) {
+      await button.click();
+      await expect(refusal).toBeVisible();
+      await closeIt();
+      await expect(sheet).toHaveCount(0);
+    }
+    expect(candidate.scriptErrors.filter((error) => error.startsWith('uncaught'))).toEqual([]);
+  });
+}
+
 for (const path of ['/', `/p/${boostedPost.id}`]) {
   test(`a signed-out reader sees who boosted a post at ${path}`, async ({ page, candidate }) => {
     await page.setViewportSize({ width: 390, height: 900 });
@@ -210,7 +263,10 @@ for (const path of ['/', `/p/${boostedPost.id}`]) {
   });
 }
 
-test('a signed-out reader is asked to sign in from a post nobody has boosted', async ({ page }) => {
+test('a signed-out reader is asked to sign in from a post nobody has boosted', async ({
+  page,
+  candidate,
+}) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const { promotionBalance: _, ...anonymousPost } = plainPost;
   await page.route('**/feed/mtn?**', (route) =>
@@ -219,6 +275,7 @@ test('a signed-out reader is asked to sign in from a post nobody has boosted', a
   await page.goto('/');
   await page.getByRole('button', { name: 'Boost, €0.00 received' }).first().click();
   await expect(page.getByRole('dialog', { name: 'AccountDialog' })).toBeVisible();
+  expect(candidate.scriptErrors.filter((error) => error.startsWith('uncaught'))).toEqual([]);
 });
 
 const poster = `data:image/svg+xml,${encodeURIComponent(
