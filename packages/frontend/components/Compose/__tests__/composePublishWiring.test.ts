@@ -105,7 +105,7 @@ describe('the save-draft prompt', () => {
     expect(wiring).toContain('draftHasContent && !isEditMode');
     expect(screen).toContain('hasDraftContent(draftSnapshot)');
     expect(screen).toContain('{...draftPrompt}');
-    expect(screen).toMatch(/leadingIcon=\{OxyArrowLeft\}\s+onPress=\{dismiss\}/);
+    expect(screen).toMatch(/<ComposeHeader\b[^>]*onDismiss=\{dismiss\}/);
   });
 
   it('saves into the session draft', () => {

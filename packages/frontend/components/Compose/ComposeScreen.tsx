@@ -42,6 +42,7 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
 import { useCanPost } from '@/hooks/useCanPost';
 import { PostingRestricted } from '@/components/Trust/PostingRestricted';
+import { ComposeHeader } from './ComposeHeader';
 import { useComposeExit, type ComposePresentation } from './useComposeExit';
 import { useComposeDraftExit } from './useComposeDraftExit';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
@@ -51,7 +52,6 @@ import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachmen
 import RoomCard from '@/components/RoomCard';
 import ComposeToolbar from '@/components/ComposeToolbar';
 import { formatScheduledShort } from '@/utils/dateUtils';
-import { OxyDraft } from '@oxy.so/bloom/icons/OxyDraft';
 import { OxyTimeFill } from '@oxy.so/bloom/icons/OxyTimeFill';
 import { OxyTime } from '@oxy.so/bloom/icons/OxyTime';
 import { useTranslation } from 'react-i18next';
@@ -82,13 +82,9 @@ import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { OxyAlertFill } from '@oxy.so/bloom/icons/OxyAlertFill';
 import { OxyAlert } from '@oxy.so/bloom/icons/OxyAlert';
 import { OxyArrowDownS } from '@oxy.so/bloom/icons/OxyArrowDownS';
-import { OxyArrowLeft } from '@oxy.so/bloom/icons/OxyArrowLeft';
-import { OxyClose } from '@oxy.so/bloom/icons/OxyClose';
-import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
 import { OxyEarth } from '@oxy.so/bloom/icons/OxyEarth';
 import { RiGlobalLine } from '@oxy.so/bloom/icons/RiGlobalLine';
 import { OxyGroup } from '@oxy.so/bloom/icons/OxyGroup';
-import { OxyDotsHorizontal } from '@oxy.so/bloom/icons/OxyDotsHorizontal';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import type { SurfaceRenderFn } from '@oxy.so/bloom/surfaces';
 import { presentSheet } from '@/utils/sheet';
@@ -3083,169 +3079,106 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
             view actually sits instead of a guessed header height. */}
         <KeyboardAvoidingView behavior="padding" automaticOffset style={styles.composeArea}>
           <View style={{ flex: 1 }}>
-            {/* Header */}
-            <View className="bg-card border-border" style={styles.header}>
-              <View style={styles.headerSide}>
-                {presentation === 'tab' ? (
-                  // The tab has nothing to pop to, so it CLOSES — back to Home, the
-                  // way "done" leaves every tabbed composer. Nothing is discarded:
-                  // the tab stays mounted and the draft autosaves, so swiping back
-                  // returns to the sentence. A back arrow would be a lie on a root
-                  // tab.
-                  <Button
-                    appearance="subtle"
-                    tone="neutral"
-                    iconOnly
-                    leadingIcon={OxyClose}
-                    onPress={dismiss}
-                    style={styles.backBtn}
-                    accessibilityLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
-                    testID="compose-close"
-                  />
-                ) : (
-                  <Button
-                    appearance="subtle"
-                    tone="neutral"
-                    iconOnly
-                    leadingIcon={OxyArrowLeft}
-                    onPress={dismiss}
-                    style={styles.backBtn}
-                    accessibilityLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
-                  />
-                )}
-              </View>
-              <Text className="text-foreground" numberOfLines={1} style={styles.headerTitle}>
-                {isEditMode
+            <ComposeHeader
+              presentation={presentation}
+              title={
+                isEditMode
                   ? t('compose.edit.title')
                   : replyToPostId
                     ? t('common.reply')
-                    : t('compose.newPost')}
-              </Text>
-              <View style={[styles.headerSide, styles.headerActions]}>
-                <Button
-                  appearance="subtle"
-                  tone="neutral"
-                  iconOnly
-                  leadingIcon={OxyDotsHorizontal}
-                  onPress={() => setShowModeToggle(!showModeToggle)}
-                  accessibilityLabel={
-                    showModeToggle
-                      ? t('compose.hideModeOptions.a11y', {
-                          defaultValue: 'Hide posting mode options',
-                        })
-                      : t('compose.showModeOptions.a11y', {
-                          defaultValue: 'Show posting mode options',
-                        })
-                  }
-                />
-                <Button
-                  appearance="subtle"
-                  tone="neutral"
-                  iconOnly
-                  icon={<OxyDraft width={20} height={20} fill={theme.colors.text} />}
-                  disabled={switchingDraft || isPosting}
-                  onPress={() => {
-                    let active = true;
-                    const renderUnpublished: SurfaceRenderFn = (surface) => (
-                      <Suspense fallback={null}>
-                        <UnpublishedSheet
-                          onClose={() => surface.dismiss()}
-                          onLoadDraft={async (draft: Draft) => {
-                            // A sheet opened before a publish began cannot
-                            // switch away from the draft being published.
-                            if (switchingDraftRef.current || isPublishing()) return;
-                            switchingDraftRef.current = true;
-                            setSwitchingDraft(true);
-                            let saved = false;
-                            try {
-                              const result = await prepareDraftSwitch(
-                                draft.id,
-                                () => latestDraftSnapshot.current,
-                                getDraftSession,
-                                async (snapshot) => {
-                                  await saveDraftNow(snapshot);
-                                  saved = true;
-                                },
-                                readDraft,
-                                () => active && composerMountedRef.current,
+                    : t('compose.newPost')
+              }
+              onDismiss={dismiss}
+              modeOptionsVisible={showModeToggle}
+              onToggleModeOptions={() => setShowModeToggle((visible) => !visible)}
+              draftsDisabled={switchingDraft || isPosting}
+              onClear={() => clearAllControl.open()}
+              onOpenDrafts={() => {
+                let active = true;
+                const renderUnpublished: SurfaceRenderFn = (surface) => (
+                  <Suspense fallback={null}>
+                    <UnpublishedSheet
+                      onClose={() => surface.dismiss()}
+                      onLoadDraft={async (draft: Draft) => {
+                        // A sheet opened before a publish began cannot
+                        // switch away from the draft being published.
+                        if (switchingDraftRef.current || isPublishing()) return;
+                        switchingDraftRef.current = true;
+                        setSwitchingDraft(true);
+                        let saved = false;
+                        try {
+                          const result = await prepareDraftSwitch(
+                            draft.id,
+                            () => latestDraftSnapshot.current,
+                            getDraftSession,
+                            async (snapshot) => {
+                              await saveDraftNow(snapshot);
+                              saved = true;
+                            },
+                            readDraft,
+                            () => active && composerMountedRef.current,
+                          );
+                          if (result.status === 'cancelled') return;
+                          if (result.status === 'changed') {
+                            surface.dismiss();
+                            toast(
+                              t('compose.draftChangedRetry', {
+                                defaultValue: 'Your draft changed while saving. Try again.',
+                              }),
+                              { type: 'error' },
+                            );
+                            return;
+                          }
+                          if (result.status === 'missing') {
+                            surface.dismiss();
+                            toast(
+                              t('compose.draftMissing', {
+                                defaultValue: 'This draft is no longer available.',
+                              }),
+                              { type: 'error' },
+                            );
+                            return;
+                          }
+                          surface.dismiss();
+                          if (result.status === 'ready') handleResumeDraft(result.draft);
+                        } catch (error) {
+                          logger.error('Failed to switch draft', error);
+                          if (active && composerMountedRef.current) {
+                            surface.dismiss();
+                            if (error instanceof DraftReadError || saved) {
+                              toast(
+                                t('compose.deviceDrafts.loadError', {
+                                  defaultValue: "We couldn't load the drafts saved on this device",
+                                }),
+                                { type: 'error' },
                               );
-                              if (result.status === 'cancelled') return;
-                              if (result.status === 'changed') {
-                                surface.dismiss();
-                                toast(
-                                  t('compose.draftChangedRetry', {
-                                    defaultValue: 'Your draft changed while saving. Try again.',
-                                  }),
-                                  { type: 'error' },
-                                );
-                                return;
-                              }
-                              if (result.status === 'missing') {
-                                surface.dismiss();
-                                toast(
-                                  t('compose.draftMissing', {
-                                    defaultValue: 'This draft is no longer available.',
-                                  }),
-                                  { type: 'error' },
-                                );
-                                return;
-                              }
-                              surface.dismiss();
-                              if (result.status === 'ready') handleResumeDraft(result.draft);
-                            } catch (error) {
-                              logger.error('Failed to switch draft', error);
-                              if (active && composerMountedRef.current) {
-                                surface.dismiss();
-                                if (error instanceof DraftReadError || saved) {
-                                  toast(
-                                    t('compose.deviceDrafts.loadError', {
-                                      defaultValue:
-                                        "We couldn't load the drafts saved on this device",
-                                    }),
-                                    { type: 'error' },
-                                  );
-                                }
-                              }
-                            } finally {
-                              switchingDraftRef.current = false;
-                              if (composerMountedRef.current) setSwitchingDraft(false);
                             }
-                          }}
-                          currentDraftId={currentDraftId}
-                        />
-                      </Suspense>
-                    );
-                    const title = t('compose.unpublished', { defaultValue: 'Unpublished' });
-                    const opened = presentSheet(renderUnpublished, {
-                      label: title,
-                      header: { title, largeTitle: false },
-                      scrollable: false,
-                    });
-                    void opened.then(
-                      () => {
-                        active = false;
-                      },
-                      () => {
-                        active = false;
-                      },
-                    );
-                  }}
-                  accessibilityLabel={t('compose.openDrafts.a11y', {
-                    defaultValue: 'Open drafts and scheduled posts',
-                  })}
-                />
-                <Button
-                  appearance="subtle"
-                  tone="neutral"
-                  iconOnly
-                  leadingIcon={RiDeleteBinLine}
-                  onPress={() => clearAllControl.open()}
-                  accessibilityLabel={t('compose.clearAll.a11y', {
-                    defaultValue: 'Clear all content',
-                  })}
-                />
-              </View>
-            </View>
+                          }
+                        } finally {
+                          switchingDraftRef.current = false;
+                          if (composerMountedRef.current) setSwitchingDraft(false);
+                        }
+                      }}
+                      currentDraftId={currentDraftId}
+                    />
+                  </Suspense>
+                );
+                const title = t('compose.unpublished', { defaultValue: 'Unpublished' });
+                const opened = presentSheet(renderUnpublished, {
+                  label: title,
+                  header: { title, largeTitle: false },
+                  scrollable: false,
+                });
+                void opened.then(
+                  () => {
+                    active = false;
+                  },
+                  () => {
+                    active = false;
+                  },
+                );
+              }}
+            />
 
             {/* Editing indicator */}
             {isEditMode && (

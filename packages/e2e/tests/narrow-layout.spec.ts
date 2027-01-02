@@ -22,7 +22,7 @@ async function expectToolbarInside(page: Page, width: number) {
   expect(right(await bounds(last))).toBeLessThanOrEqual(width);
 }
 
-for (const width of [360, 1280]) {
+for (const width of [320, 360, 390, 1280]) {
   test(`the composer's title and attachments fit at ${width}px`, async ({
     page,
     context,
@@ -31,10 +31,33 @@ for (const width of [360, 1280]) {
     await page.setViewportSize({ width, height: 740 });
     await installDraftFixture(context, { seedDrafts: false });
     await page.goto('/compose');
-    const title = page.getByText('New post', { exact: true }).filter({ visible: true }).first();
+    const header = page.getByTestId('compose-header');
+    const title = header.getByRole('heading', { name: 'New post', exact: true });
     const options = page.getByRole('button', { name: 'Show posting mode options', exact: true });
     await expect(title).toBeVisible();
-    expect(right(await bounds(title))).toBeLessThanOrEqual((await bounds(options)).x);
+    await options.click({ trial: true });
+    const titleBox = await bounds(title);
+    const headerBox = await bounds(header);
+    const close = header.getByRole('button', { name: 'Close composer', exact: true });
+    expect(right(await bounds(close))).toBeLessThanOrEqual(titleBox.x);
+    expect(right(titleBox)).toBeLessThanOrEqual((await bounds(options)).x);
+    expect(
+      Math.abs(titleBox.x + titleBox.width / 2 - headerBox.x - headerBox.width / 2),
+    ).toBeLessThan(1);
+    // Bloom may pack either command into More. Both must still be reachable.
+    for (const id of ['drafts', 'clear']) {
+      const direct = page.getByTestId(`compose-header-actions-${id}`);
+      if (await direct.isVisible()) {
+        await direct.click({ trial: true });
+      } else {
+        const overflow = page.getByTestId('compose-header-actions-overflow');
+        await overflow.click();
+        const command = page.getByTestId(`compose-header-actions-menu-${id}`);
+        await command.click({ trial: true });
+        await page.keyboard.press('Escape');
+        await expect(command).toBeHidden();
+      }
+    }
     await expectToolbarInside(page, width);
     const settings = page.getByRole('group', { name: 'Post settings', exact: true });
     const lastSetting = settings.getByRole('button').last();
