@@ -1,4 +1,3 @@
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Image } from 'react-native';
 import { readMentionPlusAccess } from '@/lib/mentionPlusAccess';
 import { oxyServices } from '@/lib/oxyServices';
@@ -69,6 +68,10 @@ export async function preparePhoto(capture: LocalCapture, viewer: string, curren
   )
     return;
 
+  // Use the same async entry as Oxy's avatar editor. Load it only for photos
+  // that actually need encoding.
+  const { ImageManipulator, SaveFormat } = await import('expo-image-manipulator');
+  if (!current()) return;
   // Expo applies the display orientation while downsampling. PNG keeps its alpha.
   const context = ImageManipulator.manipulate(uri, { maxWidth: side, maxHeight: side });
   try {
