@@ -603,8 +603,8 @@ post page. The video sitemap lists each video at its canonical page. A video beh
 nothing of it (`noindex,nofollow`, the brand card). Never `noindex` with a
 canonical elsewhere. Bare `/watch` is `noindex`.
 
-`/embed/<id>` is the player alone (the video, its poster, "Watch on Mention"),
-no script, `noindex`, and the one page anyone may frame: its CSP is its own,
+`/embed/<id>` is the player alone (the video, its poster, "Watch on Mention" and
+the amount of a Boost funding the post), no script, `noindex`, and the one page anyone may frame: its CSP is its own,
 with `frame-ancestors *`, and it drops `X-Frame-Options`. `GET
 /oembed?url=<watch, clips, embed or post URL>&format=json` (web and API hosts)
 answers a `video` oEmbed document whose `html` frames it, sized to
