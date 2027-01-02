@@ -1996,7 +1996,11 @@
     "radio": {
       "label": "{{station}} resmi yayını, kendi web sitesinden oynatılıyor",
       "officialSite": "Resmi site",
-      "licence": "Lisans: {{licence}}"
+      "licence": "Lisans: {{licence}}",
+      "live": "Canlı",
+      "play": "{{station}} çal",
+      "stop": "{{station}} durdur",
+      "playError": "Bu istasyon şu anda çalınamıyor. Resmi sitesini deneyin."
     }
   },
   "screens": {

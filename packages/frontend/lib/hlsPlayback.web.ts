@@ -53,7 +53,7 @@ export function hlsForVideo(element: HTMLVideoElement) {
  * player and starts as soon as the first one mounts.
  */
 let hlsModulePromise: Promise<typeof HlsJs> | null = null;
-function loadHls(): Promise<typeof HlsJs> {
+export function loadHls(): Promise<typeof HlsJs> {
   if (!hlsModulePromise) {
     hlsModulePromise = import('hls.js')
       .then((module) => module.default)

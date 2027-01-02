@@ -33,6 +33,10 @@ describe('radio and room-filter strings', () => {
     const { radio, category, language, filter } = agora(file);
     expect(radio?.label).toContain('{{station}}');
     expect(radio?.officialSite?.trim()).toBeTruthy();
+    for (const key of ['live', 'play', 'stop', 'playError'])
+      expect(radio?.[key]?.trim()).toBeTruthy();
+    expect(radio?.play).toContain('{{station}}');
+    expect(radio?.stop).toContain('{{station}}');
     // The licence line names the licence it links to.
     expect(radio?.licence).toContain('{{licence}}');
     for (const name of ['label', ...LIVE_ROOM_CATEGORIES]) {

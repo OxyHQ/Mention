@@ -34,6 +34,14 @@ export interface RoomRadio {
   id: string;
   stationName: string;
   officialSiteUrl: string;
+  /**
+   * How a listener hears it. `direct`: the app plays `streamUrl` (an https stream)
+   * straight from the station, signed in or not. Anything else (`ingress`, or a
+   * Syra that does not say): the station is in the room on LiveKit and a signed-in
+   * listener joins it.
+   */
+  playback?: 'direct' | 'ingress';
+  streamUrl?: string;
   /** The licence the station broadcasts under, for one that asks to be credited. */
   licence?: { name: string; url: string };
 }
@@ -105,10 +113,19 @@ function parseRadio(value: unknown): RoomRadio | null {
     return null;
   }
   const licence = asRecord(radio.licence);
+  // Only an https stream is ever played inline: a page over https refuses http audio.
+  const streamUrl =
+    radio.playback === 'direct' &&
+    typeof radio.streamUrl === 'string' &&
+    /^https:\/\//i.test(radio.streamUrl)
+      ? radio.streamUrl
+      : undefined;
   return {
     id: radio.id,
     stationName: radio.stationName,
     officialSiteUrl: radio.officialSiteUrl,
+    playback: streamUrl ? 'direct' : 'ingress',
+    ...(streamUrl ? { streamUrl } : {}),
     ...(typeof licence?.name === 'string' && typeof licence.url === 'string'
       ? { licence: { name: licence.name, url: licence.url } }
       : {}),

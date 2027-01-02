@@ -1996,7 +1996,11 @@
     "radio": {
       "label": "Official broadcast from {{station}}, played from its website",
       "officialSite": "Official site",
-      "licence": "Licence: {{licence}}"
+      "licence": "Licence: {{licence}}",
+      "live": "Live",
+      "play": "Play {{station}}",
+      "stop": "Stop {{station}}",
+      "playError": "Couldn't play this station right now. Try its official site."
     }
   },
   "screens": {

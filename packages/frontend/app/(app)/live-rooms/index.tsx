@@ -235,7 +235,17 @@ const LiveRoomsScreen = () => {
             subtitle="Join the conversation"
           />
           {liveRooms.map((room) => (
-            <RoomCard key={room._id} room={room} onPress={() => joinLiveRoom(room._id)} />
+            <RoomCard
+              key={room._id}
+              room={room}
+              // A station that plays straight from its own stream has its player on the
+              // room's screen; every other live room is joined on LiveKit.
+              onPress={() =>
+                room.radio?.playback === 'direct'
+                  ? router.push(`/live-rooms/${room._id}`)
+                  : joinLiveRoom(room._id)
+              }
+            />
           ))}
         </View>
       )}

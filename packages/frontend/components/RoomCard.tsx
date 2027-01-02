@@ -7,6 +7,7 @@ import { OxyBroadcast } from '@oxy.so/bloom/icons/OxyBroadcast';
 import { RiCalendarLine } from '@oxy.so/bloom/icons/RiCalendarLine';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
+import { openExternalLink } from '@/utils/openExternalLink';
 import { LIVE_INDICATOR_COLOR, LIVE_INDICATOR_FOREGROUND_COLOR } from '@/styles/colors';
 
 export interface RoomCardData {
@@ -18,7 +19,7 @@ export interface RoomCardData {
   host: string;
   category?: string | null;
   /** Set on an official radio room; the card then says whose broadcast it is. */
-  radio?: { stationName: string } | null;
+  radio?: { stationName: string; licence?: { name: string; url: string } } | null;
 }
 
 interface RoomCardProps {
@@ -79,6 +80,16 @@ const RoomCard = memo(function RoomCard({
           {room.radio ? (
             <Text className="mt-0.5 text-xs text-muted-foreground" numberOfLines={2}>
               {t('agora.radio.label', { station: room.radio.stationName })}
+            </Text>
+          ) : null}
+          {room.radio?.licence ? (
+            <Text
+              className="mt-0.5 text-xs text-primary"
+              numberOfLines={1}
+              accessibilityRole="link"
+              onPress={() => void openExternalLink(room.radio?.licence?.url ?? '')}
+            >
+              {t('agora.radio.licence', { licence: room.radio.licence.name })}
             </Text>
           ) : null}
         </View>
