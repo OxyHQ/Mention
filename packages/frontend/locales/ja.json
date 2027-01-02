@@ -759,11 +759,6 @@
     "profile": "プロフィール"
   },
   "error": {
-    "boundary": {
-      "title": "問題が発生しました",
-      "message": "ご不便をおかけして申し訳ありません。もう一度お試しください。",
-      "retry": "再試行"
-    },
     "fetch_trends": "トレンドの読み込み中にエラーが発生しました"
   },
   "notification": {

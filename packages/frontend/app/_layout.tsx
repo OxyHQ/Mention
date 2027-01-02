@@ -7,6 +7,7 @@ import { focusManager, onlineManager } from '@tanstack/react-query';
 import { preventNativeSplashAutoHide } from '@oxy.so/expo-splash';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
+import { AppRootErrorBoundary } from '@/components/AppRootErrorBoundary';
 import { BloomProvider } from '@oxy.so/bloom/provider';
 import { NativeThemeBridge } from '@/components/providers/NativeThemeBridge';
 import { expoRouterScrollAdapter } from '@oxy.so/bloom/scroll/expo-router';
@@ -88,6 +89,14 @@ function resolveImageSource(fileId: string, variant?: string): string | undefine
 }
 
 export default function RootLayout() {
+  return (
+    <AppRootErrorBoundary>
+      <RootContent />
+    </AppRootErrorBoundary>
+  );
+}
+
+function RootContent() {
   const { askRef: aliaRef, openAlia } = useMentionAskBridge();
   // State
   const [appIsReady, setAppIsReady] = useState(false);

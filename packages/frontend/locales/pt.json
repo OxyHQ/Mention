@@ -773,11 +773,6 @@
     "profile": "Perfil"
   },
   "error": {
-    "boundary": {
-      "title": "Ups! Algo correu mal",
-      "message": "Pedimos desculpa pelo incómodo. Tenta novamente.",
-      "retry": "Tentar novamente"
-    },
     "fetch_trends": "Erro ao carregar as tendências"
   },
   "notification": {

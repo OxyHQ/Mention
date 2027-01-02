@@ -16,7 +16,8 @@ import { GemieAvatarIcon } from '@gemies/sdk/avatar';
 import type { OxyServices } from '@oxy.so/core';
 import { createStickersClient } from '@oxy.so/stickers';
 import { StickersProvider } from '@oxy.so/stickers/react';
-import { AppRootErrorBoundary } from '@/components/AppRootErrorBoundary';
+import { PanelErrorBoundary } from '@oxy.so/bloom/error-boundary';
+import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import AppSplashScreen from '@/components/AppSplashScreen';
 import { BootMilestone } from '@/components/BootMilestone';
 import { AccountSwitchReset } from '@/components/providers/AccountSwitchReset';
@@ -163,7 +164,7 @@ export const AppProviders = memo(function AppProviders({
                       <PostInteractionsBinder />. */}
                     <PostInteractionsProvider>
                       <PostSendProvider>
-                        <AppRootErrorBoundary>
+                        <PanelErrorBoundary onError={reportBoundaryError}>
                           <LiveRoomControllerProvider>
                             {children}
                             {/*
@@ -194,7 +195,7 @@ export const AppProviders = memo(function AppProviders({
                              */}
                             <LivePresencePoller />
                           </LiveRoomControllerProvider>
-                        </AppRootErrorBoundary>
+                        </PanelErrorBoundary>
                       </PostSendProvider>
                     </PostInteractionsProvider>
                   </AppShellProviders>

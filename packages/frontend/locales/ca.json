@@ -773,11 +773,6 @@
     "profile": "Perfil"
   },
   "error": {
-    "boundary": {
-      "title": "Vaja! Alguna cosa ha anat malament",
-      "message": "Disculpa les molèsties. Torna-ho a provar.",
-      "retry": "Torna-ho a provar"
-    },
     "fetch_trends": "Error en carregar les tendències"
   },
   "notification": {

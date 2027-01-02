@@ -759,11 +759,6 @@
     "profile": "Profile"
   },
   "error": {
-    "boundary": {
-      "title": "Oops! Something went wrong",
-      "message": "We apologize for the inconvenience. Please try again.",
-      "retry": "Retry"
-    },
     "fetch_trends": "Error loading trends"
   },
   "notification": {

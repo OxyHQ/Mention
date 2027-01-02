@@ -773,11 +773,6 @@
     "profile": "Profilo"
   },
   "error": {
-    "boundary": {
-      "title": "Ops! Qualcosa è andato storto",
-      "message": "Ci scusiamo per l'inconveniente. Per favore riprova.",
-      "retry": "Riprova"
-    },
     "fetch_trends": "Errore durante il caricamento dei trend"
   },
   "notification": {

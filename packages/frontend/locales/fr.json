@@ -773,11 +773,6 @@
     "profile": "Profil"
   },
   "error": {
-    "boundary": {
-      "title": "Oups ! Une erreur est survenue",
-      "message": "Désolés pour la gêne occasionnée. Réessaie.",
-      "retry": "Réessayer"
-    },
     "fetch_trends": "Erreur au chargement des tendances"
   },
   "notification": {

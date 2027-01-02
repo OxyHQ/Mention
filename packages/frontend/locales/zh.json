@@ -759,11 +759,6 @@
     "profile": "个人资料"
   },
   "error": {
-    "boundary": {
-      "title": "糟糕！出了点问题",
-      "message": "给你带来不便，敬请谅解。请重试。",
-      "retry": "重试"
-    },
     "fetch_trends": "加载趋势时出错"
   },
   "notification": {

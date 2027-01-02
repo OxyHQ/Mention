@@ -759,11 +759,6 @@
     "profile": "Profil"
   },
   "error": {
-    "boundary": {
-      "title": "Ups! Terjadi kesalahan",
-      "message": "Maaf atas ketidaknyamanannya. Silakan coba lagi.",
-      "retry": "Coba lagi"
-    },
     "fetch_trends": "Gagal memuat tren"
   },
   "notification": {

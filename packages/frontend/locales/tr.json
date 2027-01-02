@@ -759,11 +759,6 @@
     "profile": "Profil"
   },
   "error": {
-    "boundary": {
-      "title": "Hay aksi! Bir şeyler ters gitti",
-      "message": "Yaşanan sorun için özür dileriz. Lütfen tekrar dene.",
-      "retry": "Tekrar dene"
-    },
     "fetch_trends": "Gündem yüklenirken hata oluştu"
   },
   "notification": {

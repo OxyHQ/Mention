@@ -759,11 +759,6 @@
     "profile": "Profil"
   },
   "error": {
-    "boundary": {
-      "title": "Ups! Da ist etwas schiefgelaufen",
-      "message": "Entschuldige die Unannehmlichkeiten. Bitte versuche es erneut.",
-      "retry": "Erneut versuchen"
-    },
     "fetch_trends": "Fehler beim Laden der Trends"
   },
   "notification": {
