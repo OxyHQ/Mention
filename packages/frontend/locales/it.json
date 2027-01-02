@@ -4207,7 +4207,8 @@
     "stat": {
       "source": "Fonte",
       "accounts": "Account ufficiali delle fonti",
-      "posts": "Post degli account della fonte",
+      "sources": "Fonti",
+      "relatedPosts": "Post correlati",
       "noPosts": "Non ci sono ancora post degli account della fonte disponibili qui.",
       "reports": "Ultimi rapporti",
       "reportsEmpty": "Nessun rapporto da mostrare al momento.",

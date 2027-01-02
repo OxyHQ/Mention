@@ -4167,7 +4167,8 @@
     "stat": {
       "source": "来源",
       "accounts": "来源的官方账号",
-      "posts": "来源账号的帖子",
+      "sources": "来源",
+      "relatedPosts": "相关帖子",
       "noPosts": "此处暂时无法显示来源账号的帖子。",
       "reports": "最新报告",
       "reportsEmpty": "目前没有可显示的报告。",

@@ -100,6 +100,8 @@ test('a visitor opens a search notice, its sources and the corresponding feed', 
   await figure.click();
   await expect(page).toHaveURL(new RegExp(`${detail}$`));
   await expect(page.getByTestId('topic-stat-header')).toContainText('Sample attribution');
+  await expect(page.getByTestId('topic-stat-accounts')).toHaveCount(0);
+  await page.getByTestId('topic-stat-sources').click();
   await expect(page.getByRole('link', { name: 'Sample report' })).toHaveAttribute(
     'href',
     'https://example.org/report',

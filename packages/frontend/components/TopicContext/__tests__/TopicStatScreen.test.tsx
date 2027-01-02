@@ -1,20 +1,22 @@
 import '@/test-support/nativeBloomMotion';
-import { Button } from '@oxy.so/bloom/button';
+import { EmptyState } from '@oxy.so/bloom/empty-state';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement, ReactNode } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { catalogText } from '@/test-support/catalog';
-import { exampleDetail } from '@/test-support/topicContext';
+import { exampleDetail, exampleNotice } from '@/test-support/topicContext';
 import { waitUntil } from '@/test-support/waitUntil';
 import { TopicStatScreen } from '../TopicStatScreen';
 
+const mockMatch = jest.fn();
 const mockStatDetail = jest.fn();
 const mockReports = jest.fn();
 const mockFeed = jest.fn();
 
 jest.mock('@/services/topicContextService', () => ({
   topicContextService: {
+    match: (...args: unknown[]) => mockMatch(...args),
     statDetail: (...args: unknown[]) => mockStatDetail(...args),
     reports: (...args: unknown[]) => mockReports(...args),
   },
@@ -39,10 +41,20 @@ jest.mock('@/components/ProfileHoverCard', () => ({
   ProfileHoverCard: ({ children }: { children: ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({
-  Screen: ({ children }: { children: ReactNode }) => children,
+  Screen: ({ children, header }: { children: ReactNode; header: ReactNode }) => (
+    <>
+      {header}
+      {children}
+    </>
+  ),
   ScreenScrollView: ({ children }: { children: ReactNode }) => children,
 }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  PageHeader: ({ actions }: { actions?: ReactNode }) => actions ?? null,
+}));
+jest.mock('@oxy.so/bloom/dialog', () => ({
+  Dialog: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
 
 let mounted: TestRenderer.ReactTestRenderer | undefined;
 
@@ -51,14 +63,18 @@ afterEach(() => {
   mounted = undefined;
 });
 
-async function render(topicId = 'example-topic', statId = 'example-stat') {
+async function render(topicId = 'example-topic', statId = 'example-stat', trend?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = TestRenderer.create(
       <QueryClientProvider client={client}>
         <BloomThemeProvider fonts={false}>
-          <TopicStatScreen topicId={topicId} statId={statId} />
+          {trend !== undefined ? (
+            <TopicStatScreen trend={trend} statId={statId} />
+          ) : (
+            <TopicStatScreen topicId={topicId} statId={statId} />
+          )}
         </BloomThemeProvider>
       </QueryClientProvider>,
     );
@@ -74,12 +90,55 @@ const texts = (renderer: TestRenderer.ReactTestRenderer) =>
     .filter((child): child is string => typeof child === 'string');
 
 beforeEach(() => {
+  mockMatch.mockReset();
   mockStatDetail.mockReset();
   mockReports.mockReset();
   mockFeed.mockReset();
 });
 
+async function openSources(renderer: TestRenderer.ReactTestRenderer) {
+  await shows(renderer, 'Example stat header line');
+  expect(mockReports).not.toHaveBeenCalled();
+  expect(texts(renderer)).not.toContain(catalogText('topicContext.stat.accounts'));
+  await act(async () => {
+    renderer.root.findByProps({ testID: 'topic-stat-sources' }).props.onPress();
+  });
+}
+
 describe('TopicStatScreen', () => {
+  it('resolves a trend alias on refresh and labels related posts when sources are unreadable', async () => {
+    mockMatch.mockResolvedValue([exampleNotice]);
+    mockStatDetail.mockResolvedValue(exampleDetail);
+    const renderer = await render(undefined, undefined, 'Example Trend');
+    await shows(renderer, catalogText('topicContext.stat.relatedPosts'));
+    expect(mockMatch.mock.calls[0]?.[0]).toMatchObject({
+      surface: 'trend',
+      query: 'example trend',
+    });
+    expect(mockStatDetail.mock.calls[0]?.slice(0, 2)).toEqual([exampleNotice.id, 'example-stat']);
+    expect(mockFeed).toHaveBeenCalledWith(expect.objectContaining({ type: 'trend|example trend' }));
+    expect(mockReports).not.toHaveBeenCalled();
+  });
+
+  it('prefers official posts on a trend and keeps the source drawer closed until requested', async () => {
+    const feedDescriptor = 'topicstat|example-topic|example-stat';
+    mockMatch.mockResolvedValue([exampleNotice]);
+    mockStatDetail.mockResolvedValue({ ...exampleDetail, hasReports: true, feedDescriptor });
+    const renderer = await render(undefined, undefined, 'example');
+    await shows(renderer, 'Example stat header line');
+    expect(texts(renderer)).not.toContain(catalogText('topicContext.stat.relatedPosts'));
+    expect(mockFeed).toHaveBeenCalledWith(expect.objectContaining({ type: feedDescriptor }));
+    expect(mockReports).not.toHaveBeenCalled();
+  });
+
+  it('does not guess between two matching contexts on a shared link', async () => {
+    mockMatch.mockResolvedValue([exampleNotice, { ...exampleNotice, id: 'another' }]);
+    const renderer = await render(undefined, undefined, 'example');
+    await shows(renderer, catalogText('topicContext.stat.unavailable'));
+    expect(mockStatDetail).not.toHaveBeenCalled();
+    expect(mockFeed).not.toHaveBeenCalled();
+  });
+
   it('shows the header, then the source accounts feed when an account can be read', async () => {
     mockStatDetail.mockResolvedValue({
       ...exampleDetail,
@@ -101,6 +160,7 @@ describe('TopicStatScreen', () => {
 
     await shows(renderer, catalogText('topicContext.stat.noPosts'));
     expect(mockFeed).not.toHaveBeenCalled();
+    await openSources(renderer);
     // The account's Mention profile: not an email address, not its page on x.com.
     const hrefs = renderer.root
       .findAll((node) => typeof node.props.href === 'string')
@@ -122,6 +182,7 @@ describe('TopicStatScreen', () => {
     ]);
     const renderer = await render();
 
+    await openSources(renderer);
     await shows(renderer, 'Example Reports · January 5, 2026');
     const link = renderer.root.findAllByProps({ href: 'https://example.org/report' })[0];
     expect(link?.props.target).toBe('_blank');
@@ -133,6 +194,7 @@ describe('TopicStatScreen', () => {
     mockReports.mockRejectedValue(new Error('down'));
     const renderer = await render();
 
+    await openSources(renderer);
     await shows(renderer, catalogText('topicContext.stat.reportsError'));
     expect(texts(renderer)).toContain('Example stat header line');
   });
@@ -148,6 +210,7 @@ describe('TopicStatScreen', () => {
     mockStatDetail.mockResolvedValue({ ...exampleDetail, hasReports: true });
     mockReports.mockResolvedValue([]);
     const renderer = await render();
+    await openSources(renderer);
     await shows(renderer, catalogText('topicContext.stat.reportsEmpty'));
     expect(texts(renderer)).toContain(catalogText('topicContext.stat.noPosts'));
   });
@@ -161,7 +224,7 @@ describe('TopicStatScreen', () => {
     const renderer = await render(topicId, statId);
     expect(texts(renderer)).toContain(catalogText('topicContext.stat.unavailable'));
     expect(mockStatDetail).not.toHaveBeenCalled();
-    expect(renderer.root.findAllByType(Button)).toHaveLength(0);
+    expect(renderer.root.findByType(EmptyState).props.action).toBeUndefined();
   });
   it('shows a pending state, rejects mismatched results and retries only on request', async () => {
     let complete!: (value: unknown) => void;
@@ -177,7 +240,7 @@ describe('TopicStatScreen', () => {
     await shows(renderer, catalogText('topicContext.stat.unavailable'));
     expect(mockStatDetail).toHaveBeenCalledTimes(1);
     mockStatDetail.mockResolvedValueOnce(exampleDetail);
-    await act(async () => renderer.root.findByType(Button).props.onPress());
+    await act(async () => renderer.root.findByType(EmptyState).props.action.onPress());
     await shows(renderer, 'Example stat header line');
     expect(mockStatDetail).toHaveBeenCalledTimes(2);
   });

@@ -4167,7 +4167,8 @@
     "stat": {
       "source": "Quelle",
       "accounts": "Offizielle Konten der Quellen",
-      "posts": "Beiträge der Quellenkonten",
+      "sources": "Quellen",
+      "relatedPosts": "Ähnliche Beiträge",
       "noPosts": "Von den Quellenkonten sind hier noch keine Beiträge verfügbar.",
       "reports": "Neueste Berichte",
       "reportsEmpty": "Derzeit keine Berichte anzuzeigen.",

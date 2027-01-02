@@ -4167,7 +4167,8 @@
     "stat": {
       "source": "Source",
       "accounts": "Official source accounts",
-      "posts": "Posts from the source accounts",
+      "sources": "Sources",
+      "relatedPosts": "Related posts",
       "noPosts": "No posts from the source accounts are available here yet.",
       "reports": "Latest reports",
       "reportsEmpty": "No reports to show right now.",

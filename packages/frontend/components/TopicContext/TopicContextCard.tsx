@@ -1,17 +1,20 @@
 import type { TopicContext } from '@mention/shared-types';
 import { Link } from '@/lib/navigation/router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { LinkSurface } from '@/components/common/LinkSurface';
+import { StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { TopicSourceLink } from './TopicSourceLink';
 import { formatStatValue } from './formatStatValue';
 import { formatTopicDate } from './formatTopicDate';
-import { topicStatHref } from './topicStatHref';
+import { topicForStat, topicStatHref } from './topicStatHref';
 
 /** How many stats fit the notice: the topic's first ones, in configured order. */
 const SHOWN_STATS = 3;
 
 interface TopicContextCardProps {
   topic: TopicContext;
+  trend?: string;
+  notices?: readonly TopicContext[];
   /** Spacing from the host, when it does not already inset the notice. */
   className?: string;
 }
@@ -24,7 +27,7 @@ interface TopicContextCardProps {
  * Everything in it is configuration, nothing is computed, and every link goes to
  * a page outside Mention (or to the screen behind a stat).
  */
-export function TopicContextCard({ topic, className }: TopicContextCardProps) {
+export function TopicContextCard({ topic, trend, notices, className }: TopicContextCardProps) {
   const { t, i18n } = useTranslation();
   const stats = topic.stats.slice(0, SHOWN_STATS);
 
@@ -40,11 +43,12 @@ export function TopicContextCard({ topic, className }: TopicContextCardProps) {
       {stats.length > 0 ? (
         <View className="max-w-full flex-row flex-wrap gap-x-5 gap-y-2">
           {stats.map((stat) => {
-            const href = topicStatHref(topic.id, stat.id);
+            const unambiguous = trend && notices && topicForStat(notices, stat.id)?.id === topic.id;
+            const href = topicStatHref(topic.id, stat.id, unambiguous ? trend : undefined);
             if (!href) return null;
             return (
               <Link key={stat.id} href={href} asChild>
-                <Pressable
+                <LinkSurface
                   accessibilityRole="link"
                   className="group min-w-0 max-w-full shrink items-start gap-0.5"
                 >
@@ -54,7 +58,7 @@ export function TopicContextCard({ topic, className }: TopicContextCardProps) {
                   <Text className="text-foreground group-hover:underline" style={styles.value}>
                     {formatStatValue(stat.value)}
                   </Text>
-                </Pressable>
+                </LinkSurface>
               </Link>
             );
           })}

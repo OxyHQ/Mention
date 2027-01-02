@@ -4167,7 +4167,8 @@
     "stat": {
       "source": "Sumber",
       "accounts": "Akun resmi sumber",
-      "posts": "Kiriman dari akun sumber",
+      "sources": "Sumber",
+      "relatedPosts": "Postingan terkait",
       "noPosts": "Kiriman dari akun sumber belum tersedia di sini.",
       "reports": "Laporan terbaru",
       "reportsEmpty": "Tidak ada laporan untuk ditampilkan saat ini.",

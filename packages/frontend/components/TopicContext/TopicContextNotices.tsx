@@ -1,5 +1,6 @@
 import type { TopicContextSurface } from '@mention/shared-types';
 import { useTopicContext } from '@/hooks/useTopicContext';
+import { statTrend } from './topicStatHref';
 import { TopicContextCard } from './TopicContextCard';
 
 interface TopicContextNoticesProps {
@@ -23,11 +24,18 @@ export function TopicContextNotices({
   hashtag,
   className,
 }: TopicContextNoticesProps) {
-  const topics = useTopicContext({ surface, query, hashtag });
+  const trend = surface === 'trend' ? statTrend(query) : undefined;
+  const topics = useTopicContext({ surface, query: trend ?? query, hashtag });
   return (
     <>
       {topics.map((topic) => (
-        <TopicContextCard key={topic.id} topic={topic} className={className} />
+        <TopicContextCard
+          key={topic.id}
+          topic={topic}
+          trend={trend}
+          notices={topics}
+          className={className}
+        />
       ))}
     </>
   );

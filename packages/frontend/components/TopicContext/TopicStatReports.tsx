@@ -39,7 +39,7 @@ export function TopicStatReports({ topicId, statId }: { topicId: string; statId:
 
   if (isPending) return null;
   return (
-    <View className="gap-1 px-4 pb-3" testID="topic-stat-reports">
+    <View className="gap-1 pb-3" testID="topic-stat-reports">
       <Text role="heading" aria-level={2} className="text-foreground text-base font-semibold">
         {t('topicContext.stat.reports')}
       </Text>

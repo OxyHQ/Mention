@@ -19,11 +19,17 @@ interface TopicContextTarget {
  * request shows nothing and never an error, and is not retried.
  */
 export function useTopicContext({ surface, query, hashtag }: TopicContextTarget): TopicContext[] {
+  const { data, isError } = useTopicContextQuery({ surface, query, hashtag });
+  return isError ? [] : (data ?? []);
+}
+
+/** Share the notice cache with detail pages, which also need loading and retry. */
+export function useTopicContextQuery({ surface, query, hashtag }: TopicContextTarget) {
   const { i18n } = useTranslation();
   const text = query?.trim() ?? '';
   const tag = hashtag?.trim() ?? '';
   const locale = i18n.language;
-  const { data, isError } = useQuery({
+  return useQuery({
     queryKey: publicQueryKeys.topicContext(surface, text, tag, locale),
     queryFn: ({ signal }) =>
       topicContextService.match(
@@ -41,5 +47,4 @@ export function useTopicContext({ surface, query, hashtag }: TopicContextTarget)
     staleTime: STALE_MS,
     retry: false,
   });
-  return isError ? [] : (data ?? []);
 }

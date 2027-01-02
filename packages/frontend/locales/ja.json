@@ -4167,7 +4167,8 @@
     "stat": {
       "source": "出典",
       "accounts": "情報源の公式アカウント",
-      "posts": "情報源アカウントの投稿",
+      "sources": "情報源",
+      "relatedPosts": "関連する投稿",
       "noPosts": "情報源アカウントの投稿はまだここでは利用できません。",
       "reports": "最新のレポート",
       "reportsEmpty": "現在表示できるレポートはありません。",

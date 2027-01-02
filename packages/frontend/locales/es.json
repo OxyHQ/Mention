@@ -4207,7 +4207,8 @@
     "stat": {
       "source": "Fuente",
       "accounts": "Cuentas oficiales de las fuentes",
-      "posts": "Publicaciones de las cuentas de la fuente",
+      "sources": "Fuentes",
+      "relatedPosts": "Publicaciones relacionadas",
       "noPosts": "Aún no hay publicaciones de las cuentas de la fuente disponibles aquí.",
       "reports": "Últimos informes",
       "reportsEmpty": "No hay informes que mostrar ahora.",

@@ -4207,7 +4207,8 @@
     "stat": {
       "source": "Font",
       "accounts": "Comptes oficials de les fonts",
-      "posts": "Publicacions dels comptes de la font",
+      "sources": "Fonts",
+      "relatedPosts": "Publicacions relacionades",
       "noPosts": "Encara no hi ha publicacions dels comptes de la font disponibles aquí.",
       "reports": "Últims informes",
       "reportsEmpty": "No hi ha informes per mostrar ara.",

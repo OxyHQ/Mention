@@ -28,6 +28,7 @@ const routes = routePatterns([
   '(app)/explore/index.tsx',
   '(app)/feeds/view.tsx',
   '(app)/topic-context/[topicId]/[statId].tsx',
+  '(app)/t/[name]/stats/[statId].tsx',
   '(app)/settings/index.tsx',
   '(app)/[username]/index.tsx',
   '(app)/[username]/about.tsx',
@@ -281,6 +282,7 @@ test('Expo app routes require a real screen, including @ profiles, tabs and web-
     '/watch/01a26ed0-7a94-7156-87de-bf5746534894/2?t=30',
     '/settings/',
     '/topic-context/example-topic/example-stat',
+    '/t/example-trend/stats/example-stat',
     '/feeds/view?descriptor=trending',
   ]) {
     assert.equal((await request(path)).status, 200, path);
@@ -289,6 +291,8 @@ test('Expo app routes require a real screen, including @ profiles, tabs and web-
     '/garbage',
     '/topic-context/example-topic',
     '/topic-context/example-topic/example-stat/extra',
+    '/t/example-trend/stats',
+    '/t/example-trend/stats/example-stat/extra',
     '/feeds/view/trend%7Cliteral/unencoded',
     '/feeds/view/trend%7C%ZZ',
     '/feeds/view/trend%7Cbad%0D%0Aheader',

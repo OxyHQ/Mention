@@ -4167,7 +4167,8 @@
     "stat": {
       "source": "Kaynak",
       "accounts": "Kaynakların resmî hesapları",
-      "posts": "Kaynak hesapların gönderileri",
+      "sources": "Kaynaklar",
+      "relatedPosts": "İlgili gönderiler",
       "noPosts": "Kaynak hesapların gönderileri henüz burada mevcut değil.",
       "reports": "Son raporlar",
       "reportsEmpty": "Şu anda gösterilecek rapor yok.",
