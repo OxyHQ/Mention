@@ -1,5 +1,5 @@
 import type { FeedItem } from '@/components/Feed/feedRows';
-import { coverageForStat } from '../statCoverage';
+import { coverageForStat } from '@/services/statCoverage';
 
 function matches(id: string, text: string, extra = {}) {
   return coverageForStat('palestine', id)?.postFilter({ content: { text }, ...extra } as FeedItem);
@@ -31,6 +31,8 @@ describe('coverage for a statistic', () => {
     'A reading list https://example.org/gaza/children/killed',
     '@gaza news about children killed elsewhere',
     'Gaza children and the film Kill Bill',
+    '#Gaza: Aid workers killed; child labour disrupts education.',
+    '#Gaza: children at school. #WestBank: adults killed.',
     'New school in Gaza. Two children killed in a collision in Madrid.',
     'Children killed in a collision.\n#Breaking #Gaza',
     '',

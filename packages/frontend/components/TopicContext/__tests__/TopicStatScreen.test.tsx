@@ -106,12 +106,21 @@ async function openSources(renderer: TestRenderer.ReactTestRenderer) {
 }
 
 describe('TopicStatScreen', () => {
-  it('scopes related coverage to the statistic, including when entered via a trend alias', async () => {
-    const detail = { ...exampleDetail, topicId: 'palestine', id: 'children' };
+  it('scopes archived source coverage to the statistic, including when entered via a trend alias', async () => {
+    const detail = {
+      ...exampleDetail,
+      topicId: 'palestine',
+      id: 'children',
+      sourceAccounts: [
+        { platform: 'x', handle: 'UNICEF@x.com' },
+        { platform: 'x', handle: 'ochaopt@x.com' },
+      ],
+    };
     mockMatch.mockResolvedValue([{ ...exampleNotice, id: detail.topicId, stats: [detail] }]);
     mockStatDetail.mockResolvedValue(detail);
     const renderer = await render(undefined, detail.id, 'Example Trend');
-    await shows(renderer, catalogText('topicContext.stat.relatedPosts'));
+    await shows(renderer, 'Example stat header line');
+    expect(texts(renderer)).not.toContain(catalogText('topicContext.stat.relatedPosts'));
     expect(mockMatch.mock.calls[0]?.[0]).toMatchObject({
       surface: 'trend',
       query: 'example trend',
@@ -119,12 +128,12 @@ describe('TopicStatScreen', () => {
     expect(mockStatDetail.mock.calls[0]?.slice(0, 2)).toEqual([detail.topicId, detail.id]);
     expect(mockFeed).toHaveBeenCalledWith(
       expect.objectContaining({
-        type: 'trend|gaza',
-        postFilter: expect.any(Function),
+        type: 'topicstat|palestine|children',
+        filters: { statSourceHandles: 'ochaopt@x.com,unicef@x.com' },
         emptyMessage: catalogText('topicContext.stat.noMatches'),
       }),
     );
-    expect(texts(renderer)).toContain('@example-source');
+    expect(texts(renderer)).toContain('@UNICEF');
     expect(mockReports).not.toHaveBeenCalled();
   });
 

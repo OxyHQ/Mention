@@ -1,15 +1,26 @@
-import type { FeedType } from '@mention/shared-types';
+import type { TopicContextSourceAccount } from '@mention/shared-types';
 import type { FeedItem } from '@/components/Feed/feedRows';
 
+export const X_HANDLE = /^[a-z0-9_]{1,15}@x\.com$/i;
+
+// X is not a live source of the topicstat engine. Some of these profiles
+// nevertheless have a public archive inside Mention. Use only the handles
+// declared for this stat and keep their identity in the viewer's feed key.
+export function archiveHandles(accounts: TopicContextSourceAccount[]): string {
+  const handles = accounts
+    .filter(({ platform, handle }) => platform === 'x' && X_HANDLE.test(handle))
+    .map(({ handle }) => handle.toLowerCase());
+  return [...new Set(handles)].sort().join(',');
+}
+
 interface StatCoverage {
-  type: FeedType;
   postFilter: (post: FeedItem) => boolean;
 }
 
-// A trend is a pool of candidates, never evidence of a match. Require the
+// An account covers more than one issue and often several countries. Require the
 // location and the metric in the author's own words. Don't join a headline to
 // somebody else's reply, a link preview, a quoted article or a list of tags.
-const gaza = /\bgaza\b|غزة|غزه|ガザ|加沙|גזה/u;
+const gaza = /\bgaza(?:strip)?\b|غزة|غزه|ガザ|加沙|גזה/u;
 const children =
   /\b(?:child(?:ren)?|kids?|minors?|bab(?:y|ies)|infants?|ninos?|ninas?|menores?|infantil(?:es)?|nens?|nenes?|nadons?|criancas?|enfants?|bebes?|bambin[ioe]|kinder)\b|اطفال|طفل|رضيع|قاصر|ילדים|儿童|子ども/u;
 const deaths =
@@ -25,7 +36,6 @@ const malnutrition =
 
 function gazaCoverage(metric: RegExp, population?: RegExp): StatCoverage {
   return {
-    type: 'trend|gaza' as FeedType,
     postFilter(post) {
       if (post.repost?.originalPost) return false;
       const content = post.content;
@@ -39,7 +49,7 @@ function gazaCoverage(metric: RegExp, population?: RegExp): StatCoverage {
         .toLowerCase();
       // One sentence must describe the metric in Gaza. For a breakdown by
       // age, the following sentence may give the breakdown of that same toll.
-      const sentences = text.split(/[.!?؟。\n]+/u).filter((line) => line.trim().length > 0);
+      const sentences = text.split(/[.!?؟。;؛\n]+/u).filter((line) => line.trim().length > 0);
       return sentences.some((line, index) => {
         if (!gaza.test(line) || !metric.test(line)) return false;
         if (!population || population.test(line)) return true;

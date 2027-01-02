@@ -15,7 +15,7 @@ import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
 import { useTopicContextQuery } from '@/hooks/useTopicContext';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { topicContextService } from '@/services/topicContextService';
-import { coverageForStat } from './statCoverage';
+import { archiveHandles, coverageForStat } from '@/services/statCoverage';
 import { TopicStatHeader } from './TopicStatHeader';
 import { isTopicId, statTrend, topicForStat } from './topicStatHref';
 import { TopicStatReports } from './TopicStatReports';
@@ -51,8 +51,9 @@ function StatBody({ detail }: { detail: TopicContextStatDetail }) {
   // Never forward an arbitrary descriptor or broaden a statistic to its parent trend.
   const official = `topicstat|${detail.topicId}|${detail.id}`;
   const coverage = coverageForStat(detail.topicId, detail.id);
-  const related = detail.feedDescriptor == null ? coverage : undefined;
-  const descriptor = detail.feedDescriptor === official ? official : related?.type;
+  const handles =
+    detail.feedDescriptor == null && coverage ? archiveHandles(detail.sourceAccounts) : '';
+  const descriptor = detail.feedDescriptor === official || handles ? official : undefined;
   const header = (
     <View>
       <TopicStatHeader detail={detail} />
@@ -61,15 +62,6 @@ function StatBody({ detail }: { detail: TopicContextStatDetail }) {
           <SourceAccountLinks detail={detail} compact />
         </View>
       ) : null}
-      {related ? (
-        <Text
-          role="heading"
-          aria-level={2}
-          className="text-foreground px-4 pb-1 text-base font-semibold"
-        >
-          {t('topicContext.stat.relatedPosts')}
-        </Text>
-      ) : null}
     </View>
   );
 
@@ -77,8 +69,9 @@ function StatBody({ detail }: { detail: TopicContextStatDetail }) {
     return (
       <Feed
         type={descriptor as FeedType}
-        postFilter={coverage?.postFilter}
-        emptyMessage={t(related ? 'topicContext.stat.noMatches' : 'topicContext.stat.noPosts')}
+        filters={handles ? { statSourceHandles: handles } : undefined}
+        postFilter={handles ? undefined : coverage?.postFilter}
+        emptyMessage={t(coverage ? 'topicContext.stat.noMatches' : 'topicContext.stat.noPosts')}
         hideHeader
         listHeaderComponent={header}
       />

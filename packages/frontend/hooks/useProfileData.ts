@@ -23,7 +23,7 @@ import { isNotFoundError } from '@/utils/apiError';
 import { isRecord } from '@/utils/isRecord';
 import { bootstrapProfileFor } from '@/lib/documentBootstrap';
 import { useSupervisionState } from './useSupervisionState';
-import { authenticatedClient } from '@/utils/api';
+import { fetchProfileByHandle } from '@/services/profileByHandle';
 
 /**
  * The place a profile shows: the first of the account's `locations`, as Oxy's own
@@ -164,22 +164,6 @@ function computeDesign(
     profileMedia: appearance?.profileMedia ?? undefined,
     profileLayout: appearance?.profileLayout ?? undefined,
   };
-}
-
-/**
- * A federated profile by handle, through Mention's backend
- * (`GET /profile/by-handle`): Mention asks Oxy server-to-server, under its own
- * instance policy and a shared cache, instead of the browser starting Oxy's
- * discovery (`api.oxy.so/profiles/resolve`) for every profile page. `null` is
- * every way of having nothing to show; an Oxy outage is a thrown 503, retryable.
- */
-async function fetchProfileByHandle(handle: string, fresh = false): Promise<User | null> {
-  // `fresh` only on the reader's explicit refresh: the backend then asks Oxy
-  // now instead of answering from its shared cache.
-  const response = await authenticatedClient.get<{ profile: User | null }>('/profile/by-handle', {
-    params: fresh ? { handle, fresh: '1' } : { handle },
-  });
-  return response.data?.profile ?? null;
 }
 
 /**
