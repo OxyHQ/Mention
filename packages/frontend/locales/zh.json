@@ -1315,7 +1315,10 @@
       "tagsMentions": {
         "signInRequired": "登录后即可管理标记与提及",
         "signInRequiredDesc": "控制谁能在帖子中标记或提及你。"
-      }
+      },
+      "hideBoostedPosts": "隐藏带 Boost 的推荐",
+      "hideBoostedPostsDesc": "带有 Boost 余额的帖子不会在你的“为你推荐”、趋势和搜索中获得额外权重。你仍会看到 Boost 按钮和余额。",
+      "allowBoostsFromOthers": "允许其他人为我的帖子 Boost"
     },
     "livePresence": {
       "title": "直播状态",
@@ -3836,5 +3839,65 @@
       "appealHint": "如果你认为这是误判，可以申诉。",
       "appeal": "申诉"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost，余额 {{balance}}",
+    "loadFailed": "无法加载 Boost 详情。",
+    "boostedBy": "Boost 提供者",
+    "noBoosters": "没有可显示的 Boost 提供者。",
+    "moreBoosters": "显示更多 Boost 提供者",
+    "boostersLoadFailed": "无法加载更多 Boost 提供者。",
+    "topUp": "为 Boost 余额充值",
+    "amount": "金额（{{currency}}）",
+    "minimum": "最低 {{amount}}",
+    "declaration": "此帖不是政治或议题类广告。Mention 上不能对政治和议题类广告使用 Boost。",
+    "recipient": "你的购买对象是 Oxy Platforms, Inc.。帖子作者不会获得任何款项。",
+    "continue": "继续付款",
+    "checkoutFailed": "无法开始付款。请重试。",
+    "checkoutUnavailable": "Boost 付款目前不可用。",
+    "paymentSubmitted": "付款已提交。Oxy 确认后，余额会更新。",
+    "ineligible": {
+      "political": "政治内容不能使用 Boost。",
+      "protected": "只有已确认成年的账户才能对帖子使用 Boost。",
+      "original": "只有原创帖子可以使用 Boost。",
+      "public": "只有公开帖子可以使用 Boost。",
+      "published": "只有已发布的帖子可以使用 Boost。",
+      "audience": "作者限制了谁可以看到其帖子。",
+      "restricted": "含受限内容的帖子不能使用 Boost。",
+      "category": "此类别的内容不能使用 Boost。",
+      "pending": "此帖仍在进行资格审核。",
+      "reported": "此帖已被举报，无法使用 Boost。",
+      "unavailable": "此帖无法使用 Boost。",
+      "othersDisabled": "作者已关闭其他账户的 Boost。"
+    },
+    "commercialNotice": "如果你使用 Boost 是为了推广产品、服务或业务，你必须自行在帖子中明确说明。Mention 不会为你添加广告标签。",
+    "immediateStart": "我接受{{terms}}，并希望推广立即开始；我知道，推广一旦生效，我将失去撤回的权利。",
+    "termsLink": "条款",
+    "remove": "移除此帖的 Boost",
+    "removeDescription": "此帖将不再获得额外的推荐权重。已支付的款项不会自动退还。",
+    "removed": "已移除此帖的 Boost。",
+    "removeFailed": "无法移除 Boost。请重试。",
+    "withdraw": "在此撤回合同",
+    "confirmWithdrawal": "确认撤回",
+    "withdrawn": "Oxy 已收到你的撤回请求。你将通过电子邮件收到确认。",
+    "withdrawFailed": "无法提交你的撤回请求。请重试。",
+    "withdrawUnavailable": "撤回目前不可用。",
+    "decisionReference": "决定编号 {{reference}}",
+    "amountRange": "最低 {{minimum}} · 最高 {{maximum}}",
+    "reviewChanged": "结账条款已变更。请查看后再次确认立即开始。",
+    "withdrawalsTitle": "Boost 撤回",
+    "withdrawalsLoadFailed": "无法加载更多可撤回的 Boost。",
+    "moreWithdrawals": "显示更多 Boost",
+    "totalWithTax": "含增值税及其他适用税费的总计 · {{amount}}",
+    "postInfo": "帖子信息",
+    "boosted": "本帖带有 Boost。",
+    "paidBy": "Boost 付费方：{{payer}}",
+    "donation": "本帖作者并未支付此 Boost。",
+    "whyRanking": "Boost 是为提高帖子在“为你推荐”排序中的权重而支付的费用，这可能是你看到它的原因。帖子本身必须已经可以被推荐，权重取决于剩余金额和投放节奏。",
+    "whyTargeting": "Boost 不使用个人定向或敏感数据。其额外权重仅适用于已确认年龄的成年人。",
+    "whyOptOut": "你可以在隐私设置中隐藏带 Boost 的推荐。",
+    "privacySettings": "隐私设置",
+    "transparency": "Boost 透明度记录"
   }
 }

@@ -281,6 +281,16 @@ describe('the player page', () => {
     expect(renderEmbedPage(facts({ canonicalKind: undefined }))).toContain(`href="${ORIGIN}/p/p1"`);
   });
 
+  it('shows the money behind a boosted post as a link to the post', () => {
+    expect(renderEmbedPage(facts())).not.toContain('class="boost"');
+    const html = renderEmbedPage(facts(), { currency: 'EUR', amount: 12.5 });
+    expect(html).toContain(`<a class="boost" href="${ORIGIN}/p/p1"`);
+    expect(html).toContain('aria-label="Boost, balance €12.50"');
+    expect(html).toContain('</svg>€12.50</a>');
+    // Money left below a cent is still money.
+    expect(renderEmbedPage(facts(), { currency: 'EUR', amount: 0.002 })).toContain('€0.01</a>');
+  });
+
   it('may be framed by anyone, and loads nothing but media and images', () => {
     expect(EMBED_CSP).toContain('frame-ancestors *');
     expect(EMBED_CSP).toContain("default-src 'none'");

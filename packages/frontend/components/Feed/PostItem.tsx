@@ -36,6 +36,7 @@ import ContentWarning from '../Post/ContentWarning';
 import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
 import PostCorrectionNotice from '../Post/PostCorrectionNotice';
 import PostActions from '../Post/PostActions';
+import { BoostAction } from '../Post/Boost/BoostAction';
 import PostDetailStats from '../Post/PostDetailStats';
 import PostLocation from '../Post/PostLocation';
 import PostAttachmentsRow from '../Post/PostAttachmentsRow';
@@ -759,6 +760,23 @@ const PostItemContent: React.FC<PostItemProps> = ({
     ],
   );
 
+  const promotionBalance = viewPost?.promotionBalance;
+  const paidPromotion = viewPost?.paidPromotion;
+  const boostAction = useMemo(
+    () =>
+      // Anyone may boost from the post's own row; a quote card only discloses.
+      viewPostId && promotionBalance && (!isNested || paidPromotion) ? (
+        <BoostAction
+          postId={viewPostId}
+          authorId={authorId}
+          balance={promotionBalance}
+          promotion={paidPromotion}
+          standalone={isNested}
+        />
+      ) : undefined,
+    [viewPostId, promotionBalance, paidPromotion, authorId, isNested],
+  );
+
   if (!viewPost || !author) {
     return null;
   }
@@ -776,7 +794,8 @@ const PostItemContent: React.FC<PostItemProps> = ({
   // between the identity row and inline body text. Subsequent external blocks
   // still use the normal section gap.
   const hasBelowHeaderBlocks = Boolean(
-    (hasValidLocation && location) ||
+    boostAction ||
+      (hasValidLocation && location) ||
       shouldRenderMediaBlock ||
       repostUnavailable ||
       quoteUnavailable ||
@@ -1311,6 +1330,12 @@ const PostItemContent: React.FC<PostItemProps> = ({
                 </View>
               )}
 
+              {/* A quote card has no action bar, but a boosted post shows its
+                  amount wherever it appears. */}
+              {isNested && boostAction ? (
+                <View style={{ paddingHorizontal: HPAD }}>{boostAction}</View>
+              ) : null}
+
               {!isNested && (
                 <View style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}>
                   <PostActions
@@ -1334,6 +1359,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
                     isTranslated={isTranslated}
                     isTranslating={isTranslating}
                     onInsightsPress={isOwner && isDetailMain ? handleInsightsPress : undefined}
+                    promotionAction={boostAction}
                   />
                 </View>
               )}
@@ -1477,6 +1503,8 @@ const MemoPostItem = React.memo(PostItemContent, (prevProps, nextProps) => {
     prev?.engagement?.likes === next?.engagement?.likes &&
     prev?.engagement?.reposts === next?.engagement?.reposts &&
     prev?.engagement?.replies === next?.engagement?.replies &&
+    prev?.promotionBalance === next?.promotionBalance &&
+    prev?.paidPromotion?.adId === next?.paidPromotion?.adId &&
     prev?.metadata?.updatedAt === next?.metadata?.updatedAt &&
     // A lane move is not an edit — the server writes no `updatedAt` for it,
     // deliberately (`PATCH /posts/:id/lane` sets no `isEdited` and carries no

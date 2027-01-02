@@ -1315,7 +1315,10 @@
       "tagsMentions": {
         "signInRequired": "Etiketleri ve bahsetmeleri yönetmek için giriş yap",
         "signInRequiredDesc": "Gönderilerde seni kimlerin etiketleyebileceğini veya senden bahsedebileceğini belirle."
-      }
+      },
+      "hideBoostedPosts": "Boost'lu önerileri gizle",
+      "hideBoostedPostsDesc": "Boost bakiyesi olan gönderiler Senin için, gündem ve aramada ek ağırlık kazanmaz. Boost düğmelerini ve bakiyeleri görmeye devam edersin.",
+      "allowBoostsFromOthers": "Başkalarının gönderilerime Boost vermesine izin ver"
     },
     "livePresence": {
       "title": "Canlı durumu",
@@ -3836,5 +3839,65 @@
       "appealHint": "Bunun bir hata olduğunu düşünüyorsan itiraz edebilirsin.",
       "appeal": "İtiraz et"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, bakiye {{balance}}",
+    "loadFailed": "Boost ayrıntıları yüklenemedi.",
+    "boostedBy": "Boost verenler",
+    "noBoosters": "Gösterilecek Boost veren yok.",
+    "moreBoosters": "Daha fazla Boost veren göster",
+    "boostersLoadFailed": "Daha fazla Boost veren yüklenemedi.",
+    "topUp": "Boost bakiyesini yükle",
+    "amount": "Tutar ({{currency}})",
+    "minimum": "En az {{amount}}",
+    "declaration": "Bu gönderi siyasi veya toplumsal konu reklamı değildir. Siyasi ve toplumsal konu reklamlarına Mention'da Boost verilemez.",
+    "recipient": "Satın alma işlemin Oxy Platforms, Inc. ile yapılır. Gönderinin yazarına herhangi bir ödeme yapılmaz.",
+    "continue": "Ödemeye devam et",
+    "checkoutFailed": "Ödeme başlatılamadı. Tekrar dene.",
+    "checkoutUnavailable": "Boost ödemeleri şu anda kullanılamıyor.",
+    "paymentSubmitted": "Ödeme gönderildi. Bakiye, Oxy onayladıktan sonra güncellenir.",
+    "ineligible": {
+      "political": "Siyasi içeriğe Boost verilemez.",
+      "protected": "Yalnızca yetişkin yaşı doğrulanmış hesaplar gönderilere Boost verebilir.",
+      "original": "Yalnızca orijinal gönderilere Boost verilebilir.",
+      "public": "Yalnızca herkese açık gönderilere Boost verilebilir.",
+      "published": "Yalnızca yayınlanmış gönderilere Boost verilebilir.",
+      "audience": "Yazar, gönderilerini kimlerin görebileceğini sınırlıyor.",
+      "restricted": "Kısıtlı içerik barındıran gönderilere Boost verilemez.",
+      "category": "Bu kategorideki içeriğe Boost verilemez.",
+      "pending": "Bu gönderi uygunluk açısından hâlâ inceleniyor.",
+      "reported": "Bu gönderi bildirildi ve Boost verilemez.",
+      "unavailable": "Bu gönderiye Boost verilemez.",
+      "othersDisabled": "Yazar, diğer hesaplardan gelen Boost'ları kapattı."
+    },
+    "commercialNotice": "Bu gönderiye bir ürünü, hizmeti veya işletmeyi tanıtmak için Boost veriyorsan, bunu gönderide kendin açıkça belirtmelisin. Mention senin yerine reklam etiketi eklemez.",
+    "immediateStart": "{{terms}} kabul ediyorum ve boost'un hemen başlamasını istiyorum; uygulandıktan sonra cayma hakkımı kaybettiğimi biliyorum.",
+    "termsLink": "Koşulları",
+    "remove": "Bu gönderideki Boost'u kaldır",
+    "removeDescription": "Gönderi artık ek öneri ağırlığı almaz. Ödemeler otomatik olarak iade edilmez.",
+    "removed": "Boost bu gönderiden kaldırıldı.",
+    "removeFailed": "Boost kaldırılamadı. Tekrar dene.",
+    "withdraw": "Sözleşmeden buradan cay",
+    "confirmWithdrawal": "Cayma işlemini onayla",
+    "withdrawn": "Oxy cayma talebini aldı. E-posta ile bir onay alacaksın.",
+    "withdrawFailed": "Cayma talebin gönderilemedi. Tekrar dene.",
+    "withdrawUnavailable": "Cayma işlemleri şu anda kullanılamıyor.",
+    "decisionReference": "Karar referansı {{reference}}",
+    "amountRange": "En az {{minimum}} · En çok {{maximum}}",
+    "reviewChanged": "Ödeme koşulları değişti. Koşulları incele ve hemen başlamayı yeniden onayla.",
+    "withdrawalsTitle": "Boost cayma işlemleri",
+    "withdrawalsLoadFailed": "Cayma hakkı olan diğer Boost'lar yüklenemedi.",
+    "moreWithdrawals": "Daha fazla Boost göster",
+    "totalWithTax": "KDV ve diğer geçerli vergiler dahil toplam · {{amount}}",
+    "postInfo": "Gönderi bilgisi",
+    "boosted": "Bu gönderide Boost var.",
+    "paidBy": "Boost ödemesini yapan: {{payer}}",
+    "donation": "Bu gönderinin yazarı bu Boost için ödeme yapmadı.",
+    "whyRanking": "Boost, bir gönderiye Sizin İçin sıralı önerilerinde daha fazla ağırlık vermek için ödenen paradır; onu görmenizin nedeni bu olabilir. Gönderinin zaten önerilebilir olması gerekiyordu; ağırlık kalan paraya ve dağıtım hızına bağlıdır.",
+    "whyTargeting": "Boost kişisel hedefleme veya hassas veri kullanmaz. Ek ağırlığı yalnızca yaşı doğrulanmış yetişkinler için geçerlidir.",
+    "whyOptOut": "Boost bulunan önerileri gizlilik ayarlarından gizleyebilirsiniz.",
+    "privacySettings": "Gizlilik ayarları",
+    "transparency": "Boost şeffaflık kayıtları"
   }
 }

@@ -1,6 +1,7 @@
 import { peableForOxyService } from '@peable.to/sdk';
 import { z } from 'zod';
-import { config, MtnConfig } from '../../../config';
+import { MtnConfig } from '@mention/shared-types';
+import { config } from '../../../config';
 import { advanceBoostCheckout, findBoostCheckout } from '../../../db/promotions/potRepository';
 import { getServiceOxyClient } from '../../../utils/oxyHelpers';
 import { type BoostCreditClient, oxyBoostCreditClient } from './boostCredit';

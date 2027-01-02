@@ -1,5 +1,4 @@
-import type { PaidPromotion } from '@mention/shared-types';
-import { MtnConfig } from '../../../../config';
+import { MtnConfig, type PaidPromotion } from '@mention/shared-types';
 import {
   type DeliverableBoost,
   listDeliverablePots,
@@ -35,7 +34,6 @@ export async function gatherPromotionWeights(
   const config = MtnConfig.promotion;
   const viewer = ctx.currentUserId;
   if (
-    !config.enabled ||
     !ctx.rendersBoostAmount ||
     !ctx.allowsPaidPromotion ||
     ctx.hideBoostedPosts !== false ||

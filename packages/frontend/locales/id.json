@@ -1315,7 +1315,10 @@
       "tagsMentions": {
         "signInRequired": "Masuk untuk mengelola tag dan sebutan",
         "signInRequiredDesc": "Atur siapa yang bisa menandai atau menyebutmu di postingan."
-      }
+      },
+      "hideBoostedPosts": "Sembunyikan rekomendasi yang di-Boost",
+      "hideBoostedPostsDesc": "Postingan yang memiliki saldo Boost tidak akan mendapat bobot tambahan di Untuk Kamu, tren, dan pencarianmu. Tombol dan saldo Boost tetap terlihat.",
+      "allowBoostsFromOthers": "Izinkan orang lain me-Boost postinganku"
     },
     "livePresence": {
       "title": "Kehadiran live",
@@ -3836,5 +3839,65 @@
       "appealHint": "Jika menurutmu ini keliru, kamu bisa mengajukan banding.",
       "appeal": "Ajukan banding"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, saldo {{balance}}",
+    "loadFailed": "Detail Boost tidak dapat dimuat.",
+    "boostedBy": "Di-Boost oleh",
+    "noBoosters": "Tidak ada pengguna Boost untuk ditampilkan.",
+    "moreBoosters": "Tampilkan lebih banyak pengguna Boost",
+    "boostersLoadFailed": "Pengguna Boost lainnya tidak dapat dimuat.",
+    "topUp": "Isi saldo Boost",
+    "amount": "Jumlah ({{currency}})",
+    "minimum": "Minimum {{amount}}",
+    "declaration": "Postingan ini bukan iklan politik atau iklan isu. Iklan politik dan iklan isu tidak dapat di-Boost di Mention.",
+    "recipient": "Pembelianmu dilakukan dari Oxy Platforms, Inc. Penulis postingan tidak menerima pembayaran.",
+    "continue": "Lanjutkan ke pembayaran",
+    "checkoutFailed": "Pembayaran tidak dapat dimulai. Coba lagi.",
+    "checkoutUnavailable": "Pembayaran Boost sedang tidak tersedia.",
+    "paymentSubmitted": "Pembayaran terkirim. Saldo diperbarui setelah Oxy mengonfirmasinya.",
+    "ineligible": {
+      "political": "Konten politik tidak dapat di-Boost.",
+      "protected": "Hanya akun dengan usia dewasa yang sudah dikonfirmasi yang dapat melakukan Boost.",
+      "original": "Hanya postingan asli yang dapat di-Boost.",
+      "public": "Hanya postingan publik yang dapat di-Boost.",
+      "published": "Hanya postingan yang sudah dipublikasikan yang dapat di-Boost.",
+      "audience": "Penulis membatasi siapa yang dapat melihat postingannya.",
+      "restricted": "Postingan dengan konten terbatas tidak dapat di-Boost.",
+      "category": "Konten dalam kategori ini tidak dapat di-Boost.",
+      "pending": "Postingan ini masih ditinjau kelayakannya.",
+      "reported": "Postingan ini telah dilaporkan dan tidak dapat di-Boost.",
+      "unavailable": "Postingan ini tidak dapat di-Boost.",
+      "othersDisabled": "Penulis telah menonaktifkan Boost dari akun lain."
+    },
+    "commercialNotice": "Jika kamu me-Boost postingan ini untuk mempromosikan produk, layanan, atau bisnis, kamu sendiri wajib menyatakannya dengan jelas pada postingan. Mention tidak akan menambahkan label iklan untukmu.",
+    "immediateStart": "Saya menerima {{terms}} dan ingin boost dimulai sekarang; saya memahami bahwa setelah diterapkan, saya kehilangan hak untuk menarik diri.",
+    "termsLink": "Ketentuan",
+    "remove": "Hapus Boost dari postingan ini",
+    "removeDescription": "Postingan tidak akan lagi mendapat bobot rekomendasi tambahan. Pembayaran tidak akan dikembalikan secara otomatis.",
+    "removed": "Boost dihapus dari postingan ini.",
+    "removeFailed": "Boost tidak dapat dihapus. Coba lagi.",
+    "withdraw": "Tarik diri dari kontrak di sini",
+    "confirmWithdrawal": "Konfirmasi penarikan",
+    "withdrawn": "Oxy telah menerima permintaan penarikanmu. Kamu akan menerima konfirmasi lewat email.",
+    "withdrawFailed": "Penarikanmu tidak dapat dikirim. Coba lagi.",
+    "withdrawUnavailable": "Penarikan sedang tidak tersedia.",
+    "decisionReference": "Referensi keputusan {{reference}}",
+    "amountRange": "Minimum {{minimum}} · Maksimum {{maximum}}",
+    "reviewChanged": "Ketentuan checkout berubah. Tinjau kembali dan konfirmasi lagi bahwa layanan dimulai segera.",
+    "withdrawalsTitle": "Penarikan Boost",
+    "withdrawalsLoadFailed": "Boost lainnya yang memenuhi syarat penarikan tidak dapat dimuat.",
+    "moreWithdrawals": "Tampilkan lebih banyak Boost",
+    "totalWithTax": "Total termasuk PPN dan pajak lain yang berlaku · {{amount}}",
+    "postInfo": "Info postingan",
+    "boosted": "Postingan ini memiliki Boost.",
+    "paidBy": "Boost dibayar oleh {{payer}}",
+    "donation": "Penulis postingan ini tidak membayar Boost ini.",
+    "whyRanking": "Boost adalah uang yang dibayarkan agar sebuah postingan diberi bobot lebih dalam rekomendasi berperingkat Untuk Anda; itu mungkin alasan Anda melihatnya. Postingan harus sudah layak direkomendasikan, dan bobotnya bergantung pada sisa uang serta laju penayangan.",
+    "whyTargeting": "Boost tidak memakai penargetan pribadi atau data sensitif. Bobot tambahannya hanya berlaku bagi orang dewasa dengan usia terkonfirmasi.",
+    "whyOptOut": "Anda dapat menyembunyikan rekomendasi dengan Boost di pengaturan privasi.",
+    "privacySettings": "Pengaturan privasi",
+    "transparency": "Catatan transparansi Boost"
   }
 }

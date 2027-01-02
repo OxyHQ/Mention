@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { MtnConfig } from '../../../config';
+import { MtnConfig } from '@mention/shared-types';
 import {
   applyPayment,
   createPendingContribution,

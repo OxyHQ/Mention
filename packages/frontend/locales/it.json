@@ -1336,7 +1336,10 @@
       "tagsMentions": {
         "signInRequired": "Accedi per gestire tag e menzioni",
         "signInRequiredDesc": "Controlla chi può taggarti o menzionarti nei post."
-      }
+      },
+      "hideBoostedPosts": "Nascondi i suggerimenti con Boost",
+      "hideBoostedPostsDesc": "I post con un saldo Boost non avranno peso aggiuntivo in Per te, nei trend e nella ricerca. Vedrai comunque i pulsanti Boost e i saldi.",
+      "allowBoostsFromOthers": "Consenti ad altri di dare un Boost ai miei post"
     },
     "livePresence": {
       "title": "Presenza live",
@@ -3871,5 +3874,65 @@
       "appealHint": "Se pensi sia un errore, puoi fare ricorso.",
       "appeal": "Fai ricorso"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, saldo {{balance}}",
+    "loadFailed": "Impossibile caricare i dettagli del Boost.",
+    "boostedBy": "Boostato da",
+    "noBoosters": "Nessun booster da mostrare.",
+    "moreBoosters": "Mostra altri booster",
+    "boostersLoadFailed": "Impossibile caricare altri booster.",
+    "topUp": "Ricarica il saldo Boost",
+    "amount": "Importo ({{currency}})",
+    "minimum": "Minimo {{amount}}",
+    "declaration": "Questo post non è pubblicità politica o su temi sociali. La pubblicità politica e su temi sociali non può ricevere un Boost su Mention.",
+    "recipient": "Il tuo acquisto è da Oxy Platforms, Inc. Chi ha scritto il post non riceve alcun pagamento.",
+    "continue": "Continua al pagamento",
+    "checkoutFailed": "Impossibile avviare il pagamento. Riprova.",
+    "checkoutUnavailable": "I pagamenti Boost non sono al momento disponibili.",
+    "paymentSubmitted": "Pagamento inviato. Il saldo si aggiorna dopo la conferma di Oxy.",
+    "ineligible": {
+      "political": "I contenuti politici non possono ricevere un Boost.",
+      "protected": "Solo gli account con un’età adulta confermata possono dare un Boost ai post.",
+      "original": "Solo i post originali possono ricevere un Boost.",
+      "public": "Solo i post pubblici possono ricevere un Boost.",
+      "published": "Solo i post pubblicati possono ricevere un Boost.",
+      "audience": "Chi ha scritto il post limita chi può vedere i propri post.",
+      "restricted": "I post con contenuti limitati non possono ricevere un Boost.",
+      "category": "I contenuti di questa categoria non possono ricevere un Boost.",
+      "pending": "L’idoneità di questo post è ancora in fase di verifica.",
+      "reported": "Questo post è stato segnalato e non può ricevere un Boost.",
+      "unavailable": "Questo post non può ricevere un Boost.",
+      "othersDisabled": "Chi ha scritto il post ha disattivato i Boost da parte di altri account."
+    },
+    "commercialNotice": "Se dai un Boost a questo post per promuovere un prodotto, un servizio o un’attività, devi indicarlo chiaramente nel post. Mention non aggiungerà per te alcuna etichetta pubblicitaria.",
+    "immediateStart": "Accetto i {{terms}} e voglio che il boost inizi subito; so che, una volta applicato, perdo il diritto di recesso.",
+    "termsLink": "Termini",
+    "remove": "Rimuovi il Boost da questo post",
+    "removeDescription": "Il post smetterà di ricevere peso aggiuntivo nei suggerimenti. I pagamenti non verranno rimborsati automaticamente.",
+    "removed": "Boost rimosso da questo post.",
+    "removeFailed": "Impossibile rimuovere il Boost. Riprova.",
+    "withdraw": "Recedi dal contratto qui",
+    "confirmWithdrawal": "Conferma il recesso",
+    "withdrawn": "Oxy ha ricevuto la tua richiesta di recesso. Riceverai una conferma di ricevimento via email.",
+    "withdrawFailed": "Impossibile inviare la richiesta di recesso. Riprova.",
+    "withdrawUnavailable": "Il recesso non è al momento disponibile.",
+    "decisionReference": "Riferimento della decisione {{reference}}",
+    "amountRange": "Minimo {{minimum}} · Massimo {{maximum}}",
+    "reviewChanged": "Le condizioni del pagamento sono cambiate. Controllale e conferma di nuovo l’avvio immediato.",
+    "withdrawalsTitle": "Recesso dai Boost",
+    "withdrawalsLoadFailed": "Impossibile caricare altri Boost per cui è possibile recedere.",
+    "moreWithdrawals": "Mostra altri Boost",
+    "totalWithTax": "Totale comprensivo di IVA e altre imposte applicabili · {{amount}}",
+    "postInfo": "Info sul post",
+    "boosted": "Questo post ha un Boost.",
+    "paidBy": "Boost pagato da {{payer}}",
+    "donation": "Chi ha scritto questo post non ha pagato questo Boost.",
+    "whyRanking": "Un Boost è denaro pagato per dare più peso a un post nei suggerimenti ordinati di Per te; potrebbe essere il motivo per cui lo vedi. Il post doveva già poter essere suggerito, e il peso dipende dal denaro rimasto e dal ritmo di distribuzione.",
+    "whyTargeting": "Boost non usa targeting personalizzato né dati sensibili. Il peso aggiuntivo vale solo per adulti con età confermata.",
+    "whyOptOut": "Puoi nascondere i suggerimenti con Boost nelle impostazioni sulla privacy.",
+    "privacySettings": "Impostazioni privacy",
+    "transparency": "Registro di trasparenza Boost"
   }
 }
