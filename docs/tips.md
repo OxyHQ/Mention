@@ -97,6 +97,9 @@ never inside the cached Oxy identity and never able to fail a feed. It is a hint
 receiving, a post that is not the creator's or not readable, and a block either
 way (`self-tip`, `creator-not-receiving`, `not-found`, `blocked`).
 
+`POST /tips`, `POST /tips/settings/link` and `POST /tips/settings/sync` each reach Peable, so they share a limit
+of 20 a minute per account (`tipRateLimiter`); reads are not limited.
+
 Errors answer `{ code }` with the closed codes in `@mention/shared-types/tips`;
 Peable's own messages never reach a client.
 
