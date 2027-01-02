@@ -148,6 +148,7 @@ export function WatchPlayerSurface({
           key={`${postId}:${mediaIndex}:${media?.history?.viewerId ?? ''}`}
           video={video}
           allowAdvance={focused}
+          allowPictureInPicture={focused && canContinue}
         />
       ) : null}
     </div>
@@ -387,6 +388,7 @@ function WatchPlaybackMount({
     <LazyWatchPlaybackVideo
       video={session}
       allowAdvance={Boolean(inline) && !browsing}
+      allowPictureInPicture={session.canContinue && (Boolean(inline) || browsing)}
       onPlaybackStart={
         session.canContinue
           ? () => {

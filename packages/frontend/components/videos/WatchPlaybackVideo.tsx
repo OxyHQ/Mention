@@ -47,12 +47,16 @@ export function WatchPlaybackVideo({
   video,
   onPlaybackStart,
   allowAdvance = true,
+  allowPictureInPicture = false,
 }: {
   video: WatchPlaybackSource;
   onPlaybackStart?: () => void;
   allowAdvance?: boolean;
+  /** Only the web surface opts in, under the same policy as its persistent dock. */
+  allowPictureInPicture?: boolean;
 }) {
   const [attempt, setAttempt] = useState(0);
+  const [outside, setOutside] = useState(false);
   const stage = useWatchStage(allowAdvance);
   const progress = useWatchProgress(video.media?.history);
   const router = useRouter();
@@ -63,6 +67,12 @@ export function WatchPlaybackVideo({
   const [captionLanguage, setCaptionLanguage] = usePreference<string | null>(CAPTIONS, null);
   const [owner] = useState(() => ({}));
   const lease = useRef<(() => void) | null>(null);
+  const claim = useCallback(
+    (pause: () => void) => {
+      lease.current = playbackSession.claim(owner, pause);
+    },
+    [owner],
+  );
   const release = useCallback(() => {
     lease.current?.();
     lease.current = null;
@@ -83,6 +93,9 @@ export function WatchPlaybackVideo({
       poster={video.poster}
       contentFit="contain"
       onPlaybackStart={onPlaybackStart}
+      pictureInPicture={
+        allowPictureInPicture ? { active: outside, onChange: setOutside } : undefined
+      }
       autoPlay={!occupied}
       present={stage.present}
       onAspectRatio={stage.onAspectRatio}
@@ -107,9 +120,7 @@ export function WatchPlaybackVideo({
           onAutoplayChange={setAutoplay}
           captionLanguage={captionLanguage}
           onCaptionLanguageChange={setCaptionLanguage}
-          claim={(pause) => {
-            lease.current = playbackSession.claim(owner, pause);
-          }}
+          claim={claim}
           release={release}
           retry={() => setAttempt((n) => n + 1)}
         />

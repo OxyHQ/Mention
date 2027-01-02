@@ -13,6 +13,7 @@ import type { WatchStage } from './watchStage';
 import type { WatchMedia } from './watchMedia';
 import { WatchCaptions } from './WatchCaptions';
 import { useWatchTracks } from './useWatchTracks';
+import { useWatchPictureInPicture } from './useWatchPictureInPicture';
 import type { WatchProgressCallback } from './useWatchProgress';
 
 interface Props {
@@ -69,6 +70,10 @@ export function WatchControls({
   useLayoutEffect(() => {
     current.current = state;
   }, [state]);
+  const changePictureInPicture = useWatchPictureInPicture(
+    current,
+    state.pictureInPicture?.onChange,
+  );
   const changeFullscreen = useCallback(
     (enabled: boolean) => stage.change(enabled, current.current),
     [stage],
@@ -121,7 +126,9 @@ export function WatchControls({
   useEventListener(player, 'statusChange', ({ status }) => setWaiting(status === 'loading'));
   useEffect(() => {
     if (!playing || muted || failed) release();
-  }, [playing, muted, failed, release]);
+    // Entering the system window and pressing Play in it bypass the in-page controls.
+    else if (state.pictureInPicture?.active) claim(() => current.current.onPlayingChange(false));
+  }, [playing, muted, failed, release, claim, state.pictureInPicture?.active]);
   const onPlayingChange = (next: boolean) => {
     if (next) {
       setEnded(false);
@@ -189,6 +196,8 @@ export function WatchControls({
       renderSurface={renderSurface}
       fullscreen={stage.fullscreen}
       onFullscreenChange={changeFullscreen}
+      pictureInPicture={state.pictureInPicture?.active}
+      onPictureInPictureChange={changePictureInPicture}
       autoplay={autoplay}
       onAutoplayChange={onSuggestionPress ? onAutoplayChange : undefined}
       suggestions={suggestions}

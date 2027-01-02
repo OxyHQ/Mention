@@ -40,6 +40,8 @@ export interface PlaybackControls {
   buffered?: number;
   duration: number;
   failed: boolean;
+  /** Ownership is confirmed by the browser, never inferred from a button press. */
+  pictureInPicture?: { active: boolean; onChange: (active: boolean) => void };
   onPlayingChange: (playing: boolean) => void;
   onMutedChange: (muted: boolean) => void;
   onSeek: (time: number) => void;
@@ -60,6 +62,7 @@ interface VideoPlayerProps {
   startAt?: number;
   /** Begins a persistent Watch session after the video actually plays. */
   onPlaybackStart?: () => void;
+  pictureInPicture?: PlaybackControls['pictureInPicture'];
   /**
    * Played once if `src` fails to load — the original upload behind an adaptive
    * stream, so a ladder that turns out to be broken degrades to the file
@@ -232,6 +235,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   present,
   startAt,
   onPlaybackStart,
+  pictureInPicture,
   fallbackSrc,
   concealed = false,
   style,
@@ -249,6 +253,15 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const imageFade = useImageTransition(150);
   const watch = !!renderControls;
   const isPreviewMode = onPress !== undefined && !gif;
+  const pip =
+    Platform.OS === 'web' &&
+    watch &&
+    !isPreviewMode &&
+    !gif &&
+    !concealed &&
+    flightHostId === undefined
+      ? pictureInPicture
+      : undefined;
   // Only the full controls overlay draws the playhead. A feed preview or a GIF
   // has no bar, and tracking time there re-rendered the whole player (flight
   // host included) four times a second for every video on screen.
@@ -270,6 +283,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     target: containerRef,
     viewabilityKey,
     silent: gif || concealed,
+    ownsSession: pip?.active,
   });
   const mayPlay = shouldPlay && !concealed;
 
@@ -630,7 +644,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
           contentFit={contentFit}
           nativeControls={false}
           fullscreenOptions={{ enable: !isPreviewMode && !gif }}
-          allowsPictureInPicture={false}
+          allowsPictureInPicture={!!pip && !hasError}
         />
       ) : (
         // The host registers itself as the flight's anchor, so it measures the
@@ -694,6 +708,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         buffered,
         duration,
         failed: hasError,
+        pictureInPicture: hasError ? undefined : pip,
         onPlayingChange: requestPlayback,
         onMutedChange: (next) => {
           if (isMuted !== next) handleMuteToggle();

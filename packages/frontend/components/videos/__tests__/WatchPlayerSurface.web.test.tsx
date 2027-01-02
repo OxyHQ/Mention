@@ -47,7 +47,13 @@ jest.mock('../WatchPlaybackBoundary.web', () => {
     jest.requireActual<typeof import('../watchStage.web')>('../watchStage.web');
   return {
     preloadWatchPlayback: () => mockPreload(),
-    LazyWatchPlaybackVideo: ({ onPlaybackStart }: { onPlaybackStart?: () => void }) => {
+    LazyWatchPlaybackVideo: ({
+      onPlaybackStart,
+      allowPictureInPicture,
+    }: {
+      onPlaybackStart?: () => void;
+      allowPictureInPicture?: boolean;
+    }) => {
       const stage = useWatchStage();
       return (
         <>
@@ -56,6 +62,7 @@ jest.mock('../WatchPlaybackBoundary.web', () => {
             tabIndex={0}
             onPlaying={onPlaybackStart}
             data-fullscreen={stage.fullscreen}
+            data-pip={allowPictureInPicture}
           >
             <track kind="captions" />
           </video>
@@ -285,6 +292,19 @@ it('keeps the same player across navigation and restores it to Watch', () => {
 
   render('/watch/another');
   expect(container.querySelector('video')).toBeNull();
+});
+
+it('restricts picture-in-picture to public, continuable videos and revokes it in place', () => {
+  render('/watch/one', false);
+  const element = at('inline', true);
+  expect(element?.getAttribute('data-pip')).toBe('false');
+  render();
+  expect(element?.getAttribute('data-pip')).toBe('true');
+  act(() => scrollPlayer(900));
+  expect(at('dock', true)).toBe(element);
+  expect(element?.getAttribute('data-pip')).toBe('true');
+  render('/watch/one', false);
+  expect(element?.getAttribute('data-pip')).toBe('false');
 });
 
 it('releases videos that never played or are restricted to Watch', () => {
