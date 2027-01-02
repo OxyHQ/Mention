@@ -2,11 +2,7 @@ import { contractTest as test, expect } from '../fixtures';
 import { serveScrollableFeed } from '../fixtures/scrollableFeed';
 
 test.beforeEach(async ({ page }) => {
-  await serveScrollableFeed(page, {
-    id: '019e23ee-2d68-7000-8001-000000000079',
-    username: 'home-author',
-    name: { displayName: 'Home author' },
-  });
+  await serveScrollableFeed(page);
 });
 
 for (const width of [355, 1440]) {

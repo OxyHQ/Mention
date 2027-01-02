@@ -38,7 +38,8 @@ jest.mock('@oxy.so/core/logger', () => ({
 
 // Jest must install the transport mocks before this singleton is loaded.
 import { feedService, setFeedViewerRequestScope } from '../feedService';
-import { FEED_MAX_ATTEMPTS } from '@/utils/feedRetry';
+import { classifyFeedFailure, FEED_MAX_ATTEMPTS, isFeedCursorExpired } from '@/utils/feedRetry';
+import { PublicHttpError } from '@/utils/publicHttp';
 
 /** The shape `@oxy.so/core`'s `handleHttpError` throws for a server failure. */
 function serverError(status: number): unknown {
@@ -102,8 +103,38 @@ describe('feed read retry budget', () => {
     expect(mockAuthenticatedGet).toHaveBeenCalledTimes(FEED_MAX_ATTEMPTS);
   });
 
+  it('preserves a signed-out rate limit and leaves the next read to the reader', async () => {
+    mockGetAccessToken.mockReturnValue(undefined);
+    const limited = new PublicHttpError('Too Many Requests', 'ERR_BAD_REQUEST', {
+      data: 'Too many requests, please try again later.',
+      status: 429,
+      statusText: 'Too Many Requests',
+      headers: { 'retry-after': '11' },
+    });
+    mockPublicGet.mockRejectedValue(limited);
+
+    const result = await feedService.getFeed({ type: 'for_you' }).catch((error: unknown) => error);
+    expect(classifyFeedFailure(result)).toMatchObject({ kind: 'rateLimited', status: 429 });
+    expect(mockPublicGet).toHaveBeenCalledTimes(1);
+    expect(mockAuthenticatedGet).not.toHaveBeenCalled();
+
+    mockPublicGet.mockResolvedValue({ data: { items: [], hasMore: false } });
+    await expect(feedService.getFeed({ type: 'for_you' })).resolves.toMatchObject({ items: [] });
+    expect(mockPublicGet).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the signed-out cursor error available for a fresh first page', async () => {
+    mockGetAccessToken.mockReturnValue(undefined);
+    mockPublicGet.mockRejectedValue({ status: 410, code: 'FEED_CURSOR_EXPIRED' });
+    const result = await feedService
+      .getFeed({ type: 'for_you', cursor: 'expired' })
+      .catch((error: unknown) => error);
+    expect(isFeedCursorExpired(result)).toBe(true);
+    expect(mockPublicGet).toHaveBeenCalledTimes(1);
+  });
+
   it('retries an anonymous read too, which the transport never would', async () => {
-    // A signed-out reader's feed goes out over plain axios, which has no retry
+    // A signed-out reader's feed goes out through publicClient, which has no retry
     // of its own — the reason the policy lives in front of the transport.
     mockGetAccessToken.mockReturnValue(undefined);
     mockPublicGet

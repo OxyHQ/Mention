@@ -42,7 +42,7 @@
       "\\.[jt]sx?$": "<rootDir>/test-support/expoTransform.js"
     },
     "transformIgnorePatterns": [
-      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@oxy\\.so/bloom|@mercaria\\.co/sdk|@noble))",
+      "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@oxy\\.so/bloom|@mercaria\\.co/sdk|@noble|@scure|@fairco\\.in))",
       "/node_modules/react-native-reanimated/plugin/",
       "/node_modules/@react-native/babel-preset/"
     ],
@@ -51,6 +51,7 @@
     ],
     "moduleNameMapper": {
       "^@/(.*)$": "<rootDir>/$1",
+      "^@fairco.in/core$": "<rootDir>/../../node_modules/@fairco.in/core/dist/index.js",
       "^@oxy.so/services/ui/client$": "<rootDir>/../../node_modules/@oxy.so/services/lib/commonjs/ui/client.js",
       "^@oxy.so/services/runtime$": "<rootDir>/../../node_modules/@oxy.so/services/lib/commonjs/runtime.js",
       "^@oxy.so/services/organization-draft$": "<rootDir>/../../node_modules/@oxy.so/services/lib/commonjs/ui/utils/organizationDraft.js",
@@ -117,6 +118,7 @@
     "@livekit/react-native": "^3.2.0",
     "@livekit/react-native-expo-plugin": "^1.2.0",
     "@livekit/react-native-webrtc": "^150.2.0",
+    "@fairco.in/core": "0.5.0",
     "@lottiefiles/dotlottie-react": "^0.22.6",
     "@lottiefiles/dotlottie-web": "0.86.0",
     "@mention/shared-types": "workspace:*",

@@ -66,7 +66,12 @@ export async function loadGraphPrivacy(
   posts: readonly object[],
   viewerId?: string,
   db?: DatabaseOrTransaction,
-): Promise<Pick<ExtendedViewerContext, 'privateProfileIds' | '_authorPrivacyCache'>> {
+): Promise<
+  Pick<
+    ExtendedViewerContext,
+    'privateProfileIds' | '_authorPrivacyCache' | '_tipDecliningAuthorIds' | '_tipKnownAuthorIds'
+  >
+> {
   // Collect unique author IDs for profile visibility check
   const authorIds = Array.from(
     new Set(
@@ -79,6 +84,10 @@ export async function loadGraphPrivacy(
 
   const privateProfileIds = new Set<string>();
   const authorPrivacy = new Map<string, typeof DEFAULT_PRIVACY>();
+  // Who switched tips off, read in THIS statement: the Tip action's hint rides the settings read the hydration
+  // already makes, so the feed's hot path gains no query of its own (docs/tips.md).
+  const tipDecliningAuthorIds = new Set<string>();
+  const tipKnownAuthorIds = new Set<string>();
   if (authorIds.length) {
     const [settings, optOuts] = await Promise.all([
       loadPrivacySettings(authorIds, db),
@@ -88,13 +97,20 @@ export async function loadGraphPrivacy(
       if (row.profileVisibility === 'private' || row.profileVisibility === 'followers_only')
         privateProfileIds.add(row.oxyUserId);
       authorPrivacy.set(row.oxyUserId, readEngagementCountPrivacy(row));
+      if (row.tipsAccept === false) tipDecliningAuthorIds.add(row.oxyUserId);
     }
+    for (const id of authorIds) tipKnownAuthorIds.add(id);
     for (const id of authorIds) {
       if (optOuts?.get(id)?.requiresSignIn) privateProfileIds.add(id);
       if (!authorPrivacy.has(id)) authorPrivacy.set(id, { ...DEFAULT_PRIVACY });
     }
   }
-  return { privateProfileIds, _authorPrivacyCache: authorPrivacy };
+  return {
+    privateProfileIds,
+    _authorPrivacyCache: authorPrivacy,
+    _tipDecliningAuthorIds: tipDecliningAuthorIds,
+    _tipKnownAuthorIds: tipKnownAuthorIds,
+  };
 }
 
 /** Viewer-only work can start before walking the post references. */
@@ -353,6 +369,7 @@ export async function loadPrivacySettings(
     hideShareCounts: boolean;
     hideReplyCounts: boolean;
     hideSaveCounts: boolean;
+    tipsAccept: boolean;
   }>
 > {
   if (oxyUserIds.length === 0) return [];
@@ -364,6 +381,7 @@ export async function loadPrivacySettings(
       hideShareCounts: userSettings.privacyHideShareCounts,
       hideReplyCounts: userSettings.privacyHideReplyCounts,
       hideSaveCounts: userSettings.privacyHideSaveCounts,
+      tipsAccept: userSettings.tipsAccept,
     })
     .from(userSettings)
     .where(inArray(userSettings.oxyUserId, oxyUserIds));

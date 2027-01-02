@@ -1992,6 +1992,7 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
     'Private membership or Peable evidence identity, never a public post or account; community/tier foreign keys cascade.',
   ],
   ['creator_tip_accounts.peableAccountId', "Peable's connected account for the creator"],
+  ['tips.peableAccountId', "Peable's connected account the tip's session names"],
   ['tips.peableSessionId', "Peable's Checkout Session for the tip"],
   ['tips.peablePaymentIntentId', "Peable's payment for the tip"],
   ['oxy_file_events.eventId', 'an Oxy file-event id'],

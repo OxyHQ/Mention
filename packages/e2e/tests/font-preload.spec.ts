@@ -13,12 +13,14 @@
  * exactly once, by the preload, and that Inter is what the page renders.
  */
 
-import { expect, test } from '../fixtures';
+import { expect, contractTest as test } from '../fixtures';
+import { serveScrollableFeed } from '../fixtures/scrollableFeed';
 
 test('cold boot fetches the first-paint font once, through its preload', async ({
   page,
   candidate,
 }) => {
+  await serveScrollableFeed(page);
   const fontRequests: string[] = [];
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.endsWith('.woff2')) fontRequests.push(request.url());

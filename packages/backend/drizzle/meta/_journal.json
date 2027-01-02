@@ -1727,8 +1727,29 @@
     {
       "idx": 246,
       "version": "7",
-      "when": 1798896943707,
-      "tag": "0246_previous_sage",
+      "when": 1798884076485,
+      "tag": "0246_user_settings_tips_accept",
+      "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1798884081975,
+      "tag": "0247_tips_peable_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1798884089473,
+      "tag": "0248_creator_tips_direct_recipient",
+      "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1798897376230,
+      "tag": "0249_conscious_supernaut",
       "breakpoints": true
     }
   ]

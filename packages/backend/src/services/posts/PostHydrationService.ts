@@ -440,6 +440,15 @@ export class PostHydrationService {
         }
         const uMap = await buildUserMap(postsForHydration, extraUserIds, {
           tipEligibility: options.tipEligibility !== false,
+          // The tips hint rides the settings read the hydration already made (`loadGraphPrivacy`).
+          ...(viewerContext._tipKnownAuthorIds && viewerContext._tipDecliningAuthorIds
+            ? {
+                tipKnown: {
+                  known: viewerContext._tipKnownAuthorIds,
+                  declining: viewerContext._tipDecliningAuthorIds,
+                },
+              }
+            : {}),
         });
         const rMap = buildReplierAvatarsFromUserMap(replierAggResult.perPostRepliers, uMap);
         return {

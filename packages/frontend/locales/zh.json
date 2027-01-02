@@ -2532,6 +2532,7 @@
     "newPostsOverflow": "{{count}}+ 条新帖子",
     "empty": {
       "title": "无法加载帖子",
+      "rateLimited": "请稍候再刷新动态。",
       "message": "加载信息流时出了点问题。下拉刷新，或点按下方按钮重试。"
     },
     "loadingPosts": "正在加载帖子…",
@@ -4418,33 +4419,26 @@
       "blocked": "你不能向该账号发送打赏。",
       "amountTooSmall": "金额太小，无法发送，请尝试更大的金额。",
       "invalidAmount": "该金额无效。",
-      "walletMissing": "请先创建你的 Peable 钱包，然后在此处关联。",
-      "alreadyLinked": "你的钱包已经关联。",
+      "walletMissing": "这位创作者尚未创建钱包，暂时无法接收打赏。",
       "generic": "出了点问题，请重试。",
       "signIn": "登录后即可发送或接收打赏。"
     },
     "settings": {
       "title": "打赏",
       "signInRequired": "登录后即可接收打赏",
-      "signInRequiredDesc": "关联你自己的 Peable 钱包，别人就可以向你发送 FAIR。",
-      "walletSection": "你的钱包",
+      "signInRequiredDesc": "任何人都可以用 FAIR 打赏你，直接进入你自己的钱包。",
+      "section": "打赏",
+      "accept": "接受打赏",
+      "acceptDescription": "在你的个人资料和帖子上显示打赏按钮。打赏将直接进入你自己的 Peable 钱包。",
       "walletTitle": "Peable FairCoin 钱包",
-      "walletDescription": {
-        "not_linked": "关联你自己的 Peable 钱包即可接收打赏。你需要以本人身份登录 Peable 进行确认，Mention 只会使用其公钥。",
-        "pending": "请在 Peable 完成关联，开始接收打赏。",
-        "active": "你的钱包已关联，打赏会直接支付到该钱包。"
+      "wallet": {
+        "ready": "已就绪。打赏会直接支付到你自己的钱包。",
+        "missing": "尚未设置。当你接受打赏时，Mention 会在此设备上设置；在准备好之前，没有人可以打赏你。",
+        "unknown": "暂时无法检查你的钱包。请稍后再试。",
+        "registered": "已就绪。打赏会直接进入一个密钥只存在于你设备上的钱包。",
+        "restore": "你的打赏钱包已在另一台设备上设置。请在此输入其恢复短语，以便在这台设备上恢复。"
       },
-      "link": "关联钱包",
-      "continueLinking": "前往 Peable 继续",
-      "statusTitle": "状态",
-      "status": {
-        "not_linked": "未关联",
-        "pending": "等待你在 Peable 确认",
-        "active": "已关联"
-      },
-      "refresh": "检查状态",
-      "receive": "接收打赏",
-      "receiveDescription": "在你的个人资料和帖子上显示打赏按钮。",
+      "refresh": "再次检查",
       "direct": "打赏会直接从发送者的钱包进入你自己的钱包。Mention 和 Oxy 从不保管，也不收取任何费用。",
       "risk": "FairCoin 转账在钱包之间直接进行，一旦发送就无法撤销。",
       "receivedSection": "已收到",
@@ -4452,7 +4446,22 @@
       "receivedCount": "打赏笔数：{{count}}",
       "receivedEmpty": "还没有收到打赏。",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "来自 {{name}} · {{date}}"
+      "receivedFrom": "来自 {{name}} · {{date}}",
+      "backup": {
+        "title": "备份你的钱包密钥",
+        "description": "恢复短语是取回打赏的唯一方法。要查看并发送它们，请打开 Peable 应用，进入“设置 → 打赏钱包”，并在那里输入。",
+        "show": "显示恢复短语",
+        "hide": "隐藏",
+        "warning": "这些词是取回你的打赏的唯一方法。任何拥有它们的人都可以取走你的打赏。请抄写下来并妥善保密：Mention、Oxy 和 Peable 永远看不到它们，也无法恢复它们。"
+      },
+      "restore": {
+        "title": "恢复你的钱包",
+        "placeholder": "恢复短语",
+        "action": "恢复",
+        "done": "钱包已在此设备上恢复。",
+        "mismatch": "该短语不是为你的账户注册的钱包。",
+        "invalid": "这不是有效的恢复短语。"
+      }
     }
   }
 }

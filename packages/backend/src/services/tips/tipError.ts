@@ -25,6 +25,13 @@ export function toTipError(error: unknown): TipError {
   if (error instanceof PeableError) {
     if (error.code === 'faircoin_wallet_missing') return new TipError(409, 'wallet-missing');
     if (error.code === 'faircoin_amount_too_small') return new TipError(422, 'amount-too-small');
+    if (error.code === 'receive_key_exists' || error.code === 'receive_key_in_use') {
+      return new TipError(409, 'wallet-exists');
+    }
+    if (error.code === 'identity_wallet_exists') return new TipError(409, 'wallet-identity');
+    if (error.code === 'receive_key_invalid' || error.code === 'receive_key_proof_invalid') {
+      return new TipError(422, 'wallet-invalid');
+    }
   }
   return tipsUnavailable();
 }

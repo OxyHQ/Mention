@@ -2559,6 +2559,7 @@
     "newPostsOverflow": "{{count}}+ novas publicações",
     "empty": {
       "title": "Não foi possível carregar as publicações",
+      "rateLimited": "Aguarde um momento antes de atualizar o feed.",
       "message": "Algo correu mal ao carregar o teu feed. Puxa para atualizar ou toca no botão abaixo para tentares novamente."
     },
     "loadingPosts": "A carregar publicações…",
@@ -4458,33 +4459,26 @@
       "blocked": "Você não pode enviar uma gorjeta para esta conta.",
       "amountTooSmall": "Esse valor é pequeno demais para ser enviado. Tente um maior.",
       "invalidAmount": "Esse valor não é válido.",
-      "walletMissing": "Crie primeiro a sua carteira Peable e depois vincule-a aqui.",
-      "alreadyLinked": "Sua carteira já está vinculada.",
+      "walletMissing": "Este criador ainda não pode receber gorjetas porque não criou a sua carteira.",
       "generic": "Algo deu errado. Tente novamente.",
       "signIn": "Entre para enviar ou receber gorjetas."
     },
     "settings": {
       "title": "Gorjetas",
       "signInRequired": "Entre para receber gorjetas",
-      "signInRequiredDesc": "Vincule a sua própria carteira Peable para que as pessoas possam enviar FAIR a você.",
-      "walletSection": "Sua carteira",
+      "signInRequiredDesc": "Qualquer pessoa pode lhe dar uma gorjeta em FAIR, direto na sua própria carteira.",
+      "section": "Gorjetas",
+      "accept": "Aceitar gorjetas",
+      "acceptDescription": "Mostra um botão de gorjeta no seu perfil e nas suas publicações. As gorjetas vão direto para a sua própria carteira Peable.",
       "walletTitle": "Carteira FairCoin da Peable",
-      "walletDescription": {
-        "not_linked": "Vincule a sua própria carteira Peable para receber gorjetas. Você confirma na Peable, conectado com a sua própria conta, e o Mention usa apenas a chave pública.",
-        "pending": "Conclua a vinculação na Peable para começar a receber gorjetas.",
-        "active": "Sua carteira está vinculada. As gorjetas são pagas diretamente nela."
+      "wallet": {
+        "ready": "Pronto. As gorjetas são pagas direto na sua própria carteira.",
+        "missing": "Ainda não configurada. O Mention a configura neste dispositivo quando você aceita gorjetas; ninguém pode lhe dar uma gorjeta até ficar pronta.",
+        "unknown": "Não foi possível verificar a sua carteira agora. Tente novamente em instantes.",
+        "registered": "Pronto. As gorjetas vão direto para uma carteira cuja chave vive só nos seus dispositivos.",
+        "restore": "A sua carteira de gorjetas foi configurada em outro dispositivo. Digite aqui a frase de recuperação dela para restaurá-la neste."
       },
-      "link": "Vincular carteira",
-      "continueLinking": "Continuar na Peable",
-      "statusTitle": "Status",
-      "status": {
-        "not_linked": "Não vinculada",
-        "pending": "Aguardando a sua confirmação na Peable",
-        "active": "Vinculada"
-      },
-      "refresh": "Verificar status",
-      "receive": "Receber gorjetas",
-      "receiveDescription": "Mostra um botão de gorjeta no seu perfil e nas suas publicações.",
+      "refresh": "Verificar novamente",
       "direct": "As gorjetas vão diretamente da carteira de quem as envia para a sua. O Mention e a Oxy nunca as guardam e não cobram taxa.",
       "risk": "As transferências de FairCoin vão de carteira para carteira e não podem ser desfeitas depois de enviadas.",
       "receivedSection": "Recebidas",
@@ -4492,7 +4486,22 @@
       "receivedCount": "Gorjetas: {{count}}",
       "receivedEmpty": "Ainda não há gorjetas.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "De {{name}} · {{date}}"
+      "receivedFrom": "De {{name}} · {{date}}",
+      "backup": {
+        "title": "Faça backup da chave da sua carteira",
+        "description": "A frase de recuperação é a única forma de reaver as suas gorjetas. Para vê-las e enviá-las, abra o app da Peable, vá em Ajustes → Carteira de gorjetas e digite-a lá.",
+        "show": "Mostrar frase de recuperação",
+        "hide": "Ocultar",
+        "warning": "Estas palavras são a única forma de recuperar as suas gorjetas. Quem as tiver pode levar as suas gorjetas. Anote-as e mantenha-as em privado: o Mention, a Oxy e a Peable nunca as veem e não podem recuperá-las."
+      },
+      "restore": {
+        "title": "Restaurar a sua carteira",
+        "placeholder": "Frase de recuperação",
+        "action": "Restaurar",
+        "done": "Carteira restaurada neste dispositivo.",
+        "mismatch": "Essa frase não é a da carteira registrada na sua conta.",
+        "invalid": "Essa não é uma frase de recuperação válida."
+      }
     }
   }
 }

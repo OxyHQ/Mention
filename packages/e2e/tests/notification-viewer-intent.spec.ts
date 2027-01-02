@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { APP_ORIGIN } from '../environment';
 import { expect, test } from '../fixtures';
-import { hoverSettled } from '../scrollSettled';
+import { hoverSettled, scrollSettled } from '../scrollSettled';
 import {
   fixtureViewerMatchesRequest,
   installNotificationFixture,
@@ -532,6 +532,7 @@ test('an ordinary notification preserves its accessible name and padding hit tar
   await page.goto('/activity');
   const preview = page.getByText(selectedText, { exact: true });
   await preview.scrollIntoViewIfNeeded();
+  await scrollSettled(page);
   const row = page.locator('.group').filter({ has: preview });
   await expect(row).toHaveCount(1);
   const action =
@@ -724,6 +725,7 @@ test('a focused ordinary row keeps focus when a realtime notification creates a 
   await page.goto('/activity');
   const preview = page.getByText(selectedText, { exact: true });
   await preview.scrollIntoViewIfNeeded();
+  await scrollSettled(page);
   const row = page.locator('.group').filter({ has: preview });
   const action =
     (await row.getAttribute('role')) === 'button'

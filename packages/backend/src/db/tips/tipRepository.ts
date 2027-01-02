@@ -1,107 +1,38 @@
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { isUniqueViolation } from '@oxy.so/db';
 import { getDb } from '../postgres';
-import {
-  creatorTipAccounts,
-  tips,
-  type TipAccountState,
-  type TipNetwork,
-  type TipStatus,
-} from '../schema/tips';
+import { tips, type TipNetwork, type TipStatus } from '../schema/tips';
+import { userSettings } from '../schema/userProfile';
 
-export type CreatorTipAccountRow = typeof creatorTipAccounts.$inferSelect;
 export type TipRow = typeof tips.$inferSelect;
 
-export async function findCreatorTipAccount(
-  oxyUserId: string,
-): Promise<CreatorTipAccountRow | undefined> {
-  const [row] = await getDb()
-    .select()
-    .from(creatorTipAccounts)
-    .where(eq(creatorTipAccounts.oxyUserId, oxyUserId))
-    .limit(1);
-  return row;
-}
-
-export async function findCreatorTipAccountByPeableId(
-  peableAccountId: string,
-): Promise<CreatorTipAccountRow | undefined> {
-  const [row] = await getDb()
-    .select()
-    .from(creatorTipAccounts)
-    .where(eq(creatorTipAccounts.peableAccountId, peableAccountId))
-    .limit(1);
-  return row;
-}
-
 /**
- * The creators among `oxyUserIds` whose profile and posts show the Tip action: wallet confirmed and tips
- * switched on. One indexed read; the hydration path calls it once per page of authors.
+ * The accounts among `oxyUserIds` that switched tips off. Everyone else accepts them: the default, for native
+ * accounts that never opened Settings → Tips included. One indexed read; the hydration path calls it once per
+ * page of authors.
  */
-export async function findReceivingCreatorIds(oxyUserIds: readonly string[]): Promise<string[]> {
+export async function findTipDecliningIds(oxyUserIds: readonly string[]): Promise<string[]> {
   if (oxyUserIds.length === 0) return [];
   const rows = await getDb()
-    .select({ oxyUserId: creatorTipAccounts.oxyUserId })
-    .from(creatorTipAccounts)
+    .select({ oxyUserId: userSettings.oxyUserId })
+    .from(userSettings)
     .where(
-      and(
-        inArray(creatorTipAccounts.oxyUserId, [...oxyUserIds]),
-        eq(creatorTipAccounts.state, 'active'),
-        eq(creatorTipAccounts.enabled, true),
-      ),
+      and(inArray(userSettings.oxyUserId, [...oxyUserIds]), eq(userSettings.tipsAccept, false)),
     );
   return rows.map((row) => row.oxyUserId);
 }
 
-/**
- * Opens the creator's row, or returns the one that is there: two concurrent first taps answer the same
- * account. The network and Peable account of an existing row are kept; only the first write decides them.
- */
-export async function insertCreatorTipAccount(input: {
-  oxyUserId: string;
-  peableAccountId: string;
-  network: TipNetwork;
-}): Promise<CreatorTipAccountRow> {
-  const [inserted] = await getDb()
-    .insert(creatorTipAccounts)
-    .values(input)
-    .onConflictDoNothing({ target: creatorTipAccounts.oxyUserId })
-    .returning();
-  if (inserted) return inserted;
-  const existing = await findCreatorTipAccount(input.oxyUserId);
-  if (!existing) throw new Error('creator tip account vanished after a conflicting insert');
-  return existing;
+/** Whether `oxyUserId` takes tips: on unless they switched them off. */
+export async function acceptsTips(oxyUserId: string): Promise<boolean> {
+  return (await findTipDecliningIds([oxyUserId])).length === 0;
 }
 
-/** Writes what Peable's own read of the account says. `confirmedAt` is kept once set. */
-export async function applyCreatorTipAccountState(
-  oxyUserId: string,
-  state: TipAccountState,
-  confirmedAt: Date | null,
-  syncedAt: Date,
-): Promise<CreatorTipAccountRow | undefined> {
-  const [row] = await getDb()
-    .update(creatorTipAccounts)
-    .set({
-      state,
-      confirmedAt: state === 'active' ? (confirmedAt ?? syncedAt) : null,
-      syncedAt,
-    })
-    .where(eq(creatorTipAccounts.oxyUserId, oxyUserId))
-    .returning();
-  return row;
-}
-
-export async function setCreatorTipsEnabled(
-  oxyUserId: string,
-  enabled: boolean,
-): Promise<CreatorTipAccountRow | undefined> {
-  const [row] = await getDb()
-    .update(creatorTipAccounts)
-    .set({ enabled })
-    .where(eq(creatorTipAccounts.oxyUserId, oxyUserId))
-    .returning();
-  return row;
+/** The creator's own switch. Creates the settings row when they never had one, with every other setting at its default. */
+export async function setAcceptsTips(oxyUserId: string, accept: boolean): Promise<void> {
+  await getDb()
+    .insert(userSettings)
+    .values({ oxyUserId, tipsAccept: accept })
+    .onConflictDoUpdate({ target: userSettings.oxyUserId, set: { tipsAccept: accept } });
 }
 
 export async function findTip(id: string): Promise<TipRow | undefined> {
@@ -148,6 +79,19 @@ export async function insertTip(input: {
     if (!existing) throw error;
     return { tip: existing, created: false };
   }
+}
+
+/** Remembers the Peable account the tip's session names. Only a tip with none yet takes one. */
+export async function attachTipAccount(
+  id: string,
+  peableAccountId: string,
+): Promise<TipRow | undefined> {
+  const [row] = await getDb()
+    .update(tips)
+    .set({ peableAccountId })
+    .where(and(eq(tips.id, id), sql`${tips.peableAccountId} is null`))
+    .returning();
+  return row;
 }
 
 /** Remembers the session the tip is paid in. Only a tip with no session yet takes one. */

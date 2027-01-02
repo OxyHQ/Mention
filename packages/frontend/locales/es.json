@@ -2559,6 +2559,7 @@
     "newPostsOverflow": "{{count}}+ posts nuevos",
     "empty": {
       "title": "No se pudieron cargar las publicaciones",
+      "rateLimited": "Espera un momento antes de volver a cargar las publicaciones.",
       "message": "Algo salió mal al cargar tu feed. Desliza hacia abajo para actualizar o toca el botón de abajo para intentar de nuevo."
     },
     "loadingPosts": "Cargando publicaciones…",
@@ -4458,33 +4459,26 @@
       "blocked": "No puedes enviar una propina a esta cuenta.",
       "amountTooSmall": "Esa cantidad es demasiado pequeña para enviarla. Prueba con una mayor.",
       "invalidAmount": "Esa cantidad no es válida.",
-      "walletMissing": "Primero crea tu monedero de Peable y luego vincúlalo aquí.",
-      "alreadyLinked": "Tu monedero ya está vinculado.",
+      "walletMissing": "Este creador aún no puede recibir propinas porque no ha creado su monedero.",
       "generic": "Algo ha salido mal. Inténtalo de nuevo.",
       "signIn": "Inicia sesión para enviar o recibir propinas."
     },
     "settings": {
       "title": "Propinas",
       "signInRequired": "Inicia sesión para recibir propinas",
-      "signInRequiredDesc": "Vincula tu propio monedero de Peable para que la gente pueda enviarte FAIR.",
-      "walletSection": "Tu monedero",
+      "signInRequiredDesc": "Cualquiera puede darte una propina en FAIR, directamente en tu propio monedero.",
+      "section": "Propinas",
+      "accept": "Aceptar propinas",
+      "acceptDescription": "Muestra un botón de propina en tu perfil y en tus publicaciones. Las propinas van directamente a tu propio monedero de Peable.",
       "walletTitle": "Monedero FairCoin de Peable",
-      "walletDescription": {
-        "not_linked": "Vincula tu propio monedero de Peable para recibir propinas. Lo confirmas en Peable, con tu propia sesión, y Mention solo usa su clave pública.",
-        "pending": "Termina de vincularlo en Peable para empezar a recibir propinas.",
-        "active": "Tu monedero está vinculado. Las propinas se pagan directamente en él."
+      "wallet": {
+        "ready": "Listo. Las propinas se pagan directamente en tu propio monedero.",
+        "missing": "Aún no está configurado. Mention lo configura en este dispositivo cuando aceptas propinas; nadie puede darte una propina hasta que esté listo.",
+        "unknown": "Ahora mismo no hemos podido comprobar tu monedero. Inténtalo de nuevo en un momento.",
+        "registered": "Listo. Las propinas van directamente a un monedero cuya clave vive solo en tus dispositivos.",
+        "restore": "Tu monedero de propinas se configuró en otro dispositivo. Introduce aquí su frase de recuperación para restaurarlo en este."
       },
-      "link": "Vincular monedero",
-      "continueLinking": "Continuar en Peable",
-      "statusTitle": "Estado",
-      "status": {
-        "not_linked": "Sin vincular",
-        "pending": "Esperando tu confirmación en Peable",
-        "active": "Vinculado"
-      },
-      "refresh": "Comprobar estado",
-      "receive": "Recibir propinas",
-      "receiveDescription": "Muestra un botón de propina en tu perfil y en tus publicaciones.",
+      "refresh": "Comprobar de nuevo",
       "direct": "Las propinas van directamente del monedero de quien las envía al tuyo. Mention y Oxy nunca las custodian y no cobran comisión.",
       "risk": "Las transferencias de FairCoin van de monedero a monedero y no se pueden deshacer una vez enviadas.",
       "receivedSection": "Recibidas",
@@ -4492,7 +4486,22 @@
       "receivedCount": "Propinas: {{count}}",
       "receivedEmpty": "Aún no hay propinas.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "De {{name}} · {{date}}"
+      "receivedFrom": "De {{name}} · {{date}}",
+      "backup": {
+        "title": "Haz una copia de seguridad de la clave de tu monedero",
+        "description": "La frase de recuperación es la única forma de recuperar tus propinas. Para verlas y enviarlas, abre la app de Peable, ve a Ajustes → Monedero de propinas e introdúcela allí.",
+        "show": "Mostrar frase de recuperación",
+        "hide": "Ocultar",
+        "warning": "Estas palabras son la única forma de recuperar tus propinas. Quien las tenga puede llevarse tus propinas. Anótalas y mantenlas en privado: Mention, Oxy y Peable nunca las ven y no pueden recuperarlas."
+      },
+      "restore": {
+        "title": "Restaura tu monedero",
+        "placeholder": "Frase de recuperación",
+        "action": "Restaurar",
+        "done": "Monedero restaurado en este dispositivo.",
+        "mismatch": "Esa frase no es la del monedero registrado en tu cuenta.",
+        "invalid": "Esa no es una frase de recuperación válida."
+      }
     }
   }
 }

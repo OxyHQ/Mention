@@ -1,5 +1,5 @@
 {
-  "id": "4a25f5f0-d7e6-4bd8-85dc-3789cc5d1277",
+  "id": "32a833ea-06d8-4ec7-b53b-88069aff42aa",
   "prevId": "93a45d07-3d61-4ad8-859e-aabbc08d2e9f",
   "version": "7",
   "dialect": "postgresql",
@@ -19300,43 +19300,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.syra_room_licenses": {
-      "name": "syra_room_licenses",
-      "schema": "",
-      "columns": {
-        "room_id": {
-          "name": "room_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "license_name": {
-          "name": "license_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "allows_promotion": {
-          "name": "allows_promotion",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.account_quality": {
       "name": "account_quality",
       "schema": "",
@@ -20973,6 +20936,13 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": false
+        },
+        "tips_accept": {
+          "name": "tips_accept",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
         },
         "notify_push_enabled": {
           "name": "notify_push_enabled",

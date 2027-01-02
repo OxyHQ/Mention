@@ -58,26 +58,25 @@ function app(viewer: string) {
 }
 
 describe('tip write rate limit', () => {
-  it.each([
-    ['POST', '/'],
-    ['POST', '/settings/link'],
-    ['POST', '/settings/sync'],
-  ] as const)('bounds %s %s per account and leaves other accounts alone', async (_method, path) => {
-    const busy = app(`busy-${(counter += 1)}`);
-    let last = 0;
-    for (let attempt = 0; attempt < LIMIT; attempt += 1) {
-      last = (await request(busy).post(path).send({})).status;
-      expect(last).not.toBe(429);
-    }
-    expect((await request(busy).post(path).send({})).status).toBe(429);
-    expect(
-      (
-        await request(app(`calm-${(counter += 1)}`))
-          .post(path)
-          .send({})
-      ).status,
-    ).not.toBe(429);
-  });
+  it.each([['POST', '/']] as const)(
+    'bounds %s %s per account and leaves other accounts alone',
+    async (_method, path) => {
+      const busy = app(`busy-${(counter += 1)}`);
+      let last = 0;
+      for (let attempt = 0; attempt < LIMIT; attempt += 1) {
+        last = (await request(busy).post(path).send({})).status;
+        expect(last).not.toBe(429);
+      }
+      expect((await request(busy).post(path).send({})).status).toBe(429);
+      expect(
+        (
+          await request(app(`calm-${(counter += 1)}`))
+            .post(path)
+            .send({})
+        ).status,
+      ).not.toBe(429);
+    },
+  );
 
   it('does not slow the reads', async () => {
     const reader = app(`reader-${(counter += 1)}`);

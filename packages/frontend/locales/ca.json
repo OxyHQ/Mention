@@ -2559,6 +2559,7 @@
     "newPostsOverflow": "{{count}}+ publicacions noves",
     "empty": {
       "title": "No s'han pogut carregar les publicacions",
+      "rateLimited": "Espera un moment abans de tornar a carregar les publicacions.",
       "message": "Hi ha hagut un problema en carregar el teu flux. Estira cap avall per actualitzar-lo o toca el botó de sota per tornar-ho a provar."
     },
     "loadingPosts": "S'estan carregant les publicacions…",
@@ -4458,33 +4459,26 @@
       "blocked": "No pots enviar una propina a aquest compte.",
       "amountTooSmall": "Aquesta quantitat és massa petita per enviar-la. Prova'n una de més gran.",
       "invalidAmount": "Aquesta quantitat no és vàlida.",
-      "walletMissing": "Primer crea el teu moneder de Peable i després vincula'l aquí.",
-      "alreadyLinked": "El teu moneder ja està vinculat.",
+      "walletMissing": "Aquest creador encara no pot rebre propines perquè no ha creat el seu moneder.",
       "generic": "Alguna cosa ha anat malament. Torna-ho a provar.",
       "signIn": "Inicia la sessió per enviar o rebre propines."
     },
     "settings": {
       "title": "Propines",
       "signInRequired": "Inicia la sessió per rebre propines",
-      "signInRequiredDesc": "Vincula el teu propi moneder de Peable perquè la gent et pugui enviar FAIR.",
-      "walletSection": "El teu moneder",
+      "signInRequiredDesc": "Qualsevol persona et pot fer una propina en FAIR, directament al teu propi moneder.",
+      "section": "Propines",
+      "accept": "Accepta propines",
+      "acceptDescription": "Mostra un botó de propina al teu perfil i a les teves publicacions. Les propines van directament al teu propi moneder de Peable.",
       "walletTitle": "Moneder FairCoin de Peable",
-      "walletDescription": {
-        "not_linked": "Vincula el teu propi moneder de Peable per rebre propines. El confirmes a Peable, amb la teva pròpia sessió, i Mention només en fa servir la clau pública.",
-        "pending": "Acaba de vincular-lo a Peable per començar a rebre propines.",
-        "active": "El teu moneder està vinculat. Les propines s'hi paguen directament."
+      "wallet": {
+        "ready": "Llest. Les propines es paguen directament al teu propi moneder.",
+        "missing": "Encara no està configurat. Mention el configura en aquest dispositiu quan acceptes propines; ningú et pot fer una propina fins que estigui llest.",
+        "unknown": "Ara mateix no hem pogut comprovar el teu moneder. Torna-ho a provar d'aquí a un moment.",
+        "registered": "Llest. Les propines van directament a un moneder la clau del qual viu només als teus dispositius.",
+        "restore": "El teu moneder de propines es va configurar en un altre dispositiu. Introdueix aquí la seva frase de recuperació per restaurar-lo en aquest."
       },
-      "link": "Vincula el moneder",
-      "continueLinking": "Continua a Peable",
-      "statusTitle": "Estat",
-      "status": {
-        "not_linked": "Sense vincular",
-        "pending": "Esperant la teva confirmació a Peable",
-        "active": "Vinculat"
-      },
-      "refresh": "Comprova l'estat",
-      "receive": "Rebre propines",
-      "receiveDescription": "Mostra un botó de propina al teu perfil i a les teves publicacions.",
+      "refresh": "Torna a comprovar",
       "direct": "Les propines van directament del moneder de qui les envia al teu. Mention i Oxy no les custodien mai i no cobren cap comissió.",
       "risk": "Les transferències de FairCoin van de moneder a moneder i no es poden desfer un cop enviades.",
       "receivedSection": "Rebudes",
@@ -4492,7 +4486,22 @@
       "receivedCount": "Propines: {{count}}",
       "receivedEmpty": "Encara no hi ha propines.",
       "receivedRow": "{{amount}} FAIR",
-      "receivedFrom": "De {{name}} · {{date}}"
+      "receivedFrom": "De {{name}} · {{date}}",
+      "backup": {
+        "title": "Fes una còpia de seguretat de la clau del teu moneder",
+        "description": "La frase de recuperació és l'única manera de recuperar les teves propines. Per veure-les i enviar-les, obre l'app de Peable, ves a Configuració → Moneder de propines i introdueix-la allà.",
+        "show": "Mostra la frase de recuperació",
+        "hide": "Amaga",
+        "warning": "Aquestes paraules són l'única manera de recuperar les teves propines. Qui les tingui se les pot endur. Anota-les i guarda-les en privat: Mention, Oxy i Peable mai no les veuen i no les poden recuperar."
+      },
+      "restore": {
+        "title": "Restaura el teu moneder",
+        "placeholder": "Frase de recuperació",
+        "action": "Restaura",
+        "done": "Moneder restaurat en aquest dispositiu.",
+        "mismatch": "Aquesta frase no és la del moneder registrat al teu compte.",
+        "invalid": "Aquesta no és una frase de recuperació vàlida."
+      }
     }
   }
 }

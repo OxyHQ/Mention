@@ -1,6 +1,7 @@
 /** Browser contract between the real backend renderer and the candidate Expo build. */
 import { test, expect, type BrowserContext } from '@playwright/test';
 import { closeContractPages, installContractApi } from '../contractApi';
+import { appRoutePolicy } from '../../backend/src/services/webshell/appRoutePolicy';
 import {
   mapHomepageOg,
   renderShellWithOg,
@@ -95,22 +96,29 @@ async function serveDocument(
       const headers = { ...response.headers() };
       for (const header of ['content-encoding', 'content-length', 'transfer-encoding'])
         delete headers[header];
-      const body =
-        route.request().isNavigationRequest() && url.pathname === path
-          ? injectPrerender(
-              renderShellWithOg(
-                layer
-                  ? (await response.text()).replace(
-                      '</head>',
-                      `${prerenderHideHtml()}${prerenderStyle()}</head>`,
-                    )
-                  : await response.text(),
-                og,
-              ),
-              layer,
-            )
-          : await response.body();
-      await route.fulfill({ status: response.status(), headers, body });
+      const isDocument = route.request().isNavigationRequest() && url.pathname === path;
+      let status = response.status();
+      // The edge serves the same shell for missing routes. The apex supplies its status.
+      if (isDocument && status === 200) {
+        const policy = appRoutePolicy(path);
+        status = policy.status;
+        if (policy.noindex) headers['x-robots-tag'] = 'noindex';
+      }
+      const body = isDocument
+        ? injectPrerender(
+            renderShellWithOg(
+              layer
+                ? (await response.text()).replace(
+                    '</head>',
+                    `${prerenderHideHtml()}${prerenderStyle()}</head>`,
+                  )
+                : await response.text(),
+              og,
+            ),
+            layer,
+          )
+        : await response.body();
+      await route.fulfill({ status, headers, body });
     },
   );
 }
@@ -414,7 +422,24 @@ test('a verified alias waits for readiness and adopts the primary canonical', as
   expect(errors).toEqual([]);
 });
 
-test('a channel local tab keeps the indexing policy of its unchanged URL', async ({
+test('a retired channel URL stays a non-indexable 404 without a redirect', async ({
+  context,
+  page,
+}) => {
+  const path = '/c/seochannel';
+  await serveDocument(context, path, null);
+  const response = await page.goto(`${APP_ORIGIN}${path}`);
+  expect(response?.status()).toBe(404);
+  expect(response?.headers()['x-robots-tag']).toBe('noindex');
+  await expect(page.getByText('This page does not exist', { exact: true })).toBeVisible();
+  await expect(page.locator('meta[name="robots"][data-rh="true"]')).toHaveAttribute(
+    'content',
+    'noindex,follow',
+  );
+  await expect(page).toHaveURL(`${APP_ORIGIN}${path}`);
+});
+
+test('a publication indexes its profile and keeps that canonical on its Media tab', async ({
   context,
   page,
 }) => {
@@ -424,7 +449,7 @@ test('a channel local tab keeps the indexing policy of its unchanged URL', async
     route.fulfill({ status: 404, json: { message: 'Writers not disclosed' } }),
   );
   const handle = 'seochannel';
-  const path = `/c/${handle}`;
+  const path = `/@${handle}`;
   await serveDocument(context, path, {
     ...profile,
     url: `${APP_ORIGIN}${path}`,
@@ -440,9 +465,6 @@ test('a channel local tab keeps the indexing policy of its unchanged URL', async
       },
     }),
   );
-  await page.route('**/profile/design/**', async (route) =>
-    route.fulfill({ json: { privacy: { profileVisibility: 'public' } } }),
-  );
   await page.goto(`${APP_ORIGIN}${path}`);
   await expect(page.locator('meta[name="robots"][data-rh="true"]')).toHaveAttribute(
     'content',
@@ -453,6 +475,13 @@ test('a channel local tab keeps the indexing policy of its unchanged URL', async
   await media.focus();
   await page.keyboard.press('Enter');
   await expect(media).toHaveAttribute('aria-selected', 'true');
+  await expect(page).toHaveURL(`${APP_ORIGIN}${path}/media`);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex,follow');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    `${APP_ORIGIN}${path}`,
+  );
+  await page.getByRole('tab', { name: 'Posts', exact: true }).click();
   await expect(page).toHaveURL(`${APP_ORIGIN}${path}`);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index,follow');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
@@ -505,11 +534,12 @@ test('homepage raw head advertises a real JPEG and transfers ownership on profil
   expect(html.slice(html.indexOf('<body'))).toBe(shell.slice(shell.indexOf('<body')));
   const head = html.split('</head>')[0];
   expect(head).toContain(`property="og:image" content="${APP_ORIGIN}/og-image.jpg"`);
-  expect(head).toContain('property="og:image:width" content="1280"');
-  expect(head).toContain('property="og:image:height" content="720"');
+  expect(head).toContain('property="og:image:width" content="1200"');
+  expect(head).toContain('property="og:image:height" content="630"');
   expect(head).toContain('property="og:image:type" content="image/jpeg"');
-  expect(head).toContain('property="og:image:alt" content="Illustration of friends and a dog');
-  expect(head).toContain('name="twitter:image:alt" content="Illustration of friends and a dog');
+  const alt = head.match(/property="og:image:alt" content="([^"]+)"/)?.[1] ?? '';
+  expect(alt).toContain('blue Mention mark');
+  expect(head).toContain(`name="twitter:image:alt" content="${alt}"`);
   expect(head).toContain('name="twitter:card" content="summary_large_image"');
   const image = await request.get(`${CANDIDATE_ORIGIN}/og-image.jpg`);
   expect(image.status()).toBe(200);
@@ -525,17 +555,43 @@ test('homepage raw head advertises a real JPEG and transfers ownership on profil
   );
   await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
-  await expect(page.locator('meta[property="og:image:alt"]')).toHaveCount(1);
-  await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveCount(1);
-  // The feed author uses a pressable, not an anchor; exercise its real router handler.
-  const author = page.locator('[data-post-uri]').first().getByText(/@/).first();
-  await expect(author).toBeVisible();
-  // The adjacent display name owns profile navigation; the handle itself opens the post.
-  await author.locator('xpath=preceding-sibling::*[1]').click();
-  await expect(page).toHaveURL(/\/@/);
+  const dimensions = await page.evaluate(async () => {
+    const image = new Image();
+    image.src = '/og-image.jpg';
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  });
+  expect(dimensions).toEqual([1200, 630]);
+  await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute(
+    'content',
+    String(dimensions[0]),
+  );
+  await expect(page.locator('meta[property="og:image:height"]')).toHaveAttribute(
+    'content',
+    String(dimensions[1]),
+  );
+  await expect(page.locator('meta[property="og:image:type"]')).toHaveAttribute(
+    'content',
+    'image/jpeg',
+  );
+  await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', alt);
+  await expect(page.locator('meta[name="twitter:image:alt"]')).toHaveAttribute('content', alt);
+  const author = page
+    .locator('[data-post-uri]')
+    .first()
+    .getByRole('link', {
+      name: `@${PROFILE_HANDLE}`,
+      exact: true,
+    });
+  await expect(author).toHaveAttribute('href', profilePath);
+  await author.click();
+  await expect(page).toHaveURL(`${APP_ORIGIN}${profilePath}`);
   await expect(page.getByRole('tab', { name: 'Posts', exact: true })).toBeVisible();
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/@/);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    `${APP_ORIGIN}${profilePath}`,
+  );
   await expect(page.locator('meta[property="og:url"]')).toHaveCount(1);
   await expect(page.locator('meta[property="og:image"]')).toHaveCount(1);
   const profileImage = await page.locator('meta[property="og:image"]').getAttribute('content');
@@ -546,7 +602,7 @@ test('homepage raw head advertises a real JPEG and transfers ownership on profil
   expect(errors).toEqual([]);
 });
 
-test('a post page shows its first frame before the app, then hands over to the same screen', async ({
+test('a JavaScript reader sees only the app while the static post waits for hydration', async ({
   context,
   page,
 }) => {
@@ -568,18 +624,20 @@ test('a post page shows its first frame before the app, then hands over to the s
     await gate;
     await route.fallback();
   });
-  await page.goto(`${APP_ORIGIN}${path}`, { waitUntil: 'commit' });
-  await expect.poll(() => blocked).toBe(true);
-  // Before any application code: the post's own words, author and link.
   const frame = page.locator('#mention-prerender');
-  await expect(frame).toBeVisible();
-  await expect(frame).toContainText('Public SEO navigation fixture');
-  await expect(frame.locator(`a[href="/@${PROFILE_HANDLE}"]`).first()).toBeVisible();
-  // The app's own root is never hidden.
-  await expect(page.locator('#root')).toHaveCSS('visibility', 'visible');
-  release();
-  // The route commits the same post, and the frame leaves.
+  try {
+    await page.goto(`${APP_ORIGIN}${path}`, { waitUntil: 'commit' });
+    await expect.poll(() => blocked).toBe(true);
+    // The static post stays crawlable but must never paint over the application.
+    await expect(frame).toContainText(seoPost.content.text);
+    await expect(frame.locator(`a[href="/@${PROFILE_HANDLE}"]`).first()).toBeAttached();
+    await expect(frame).toBeHidden();
+    await expect(page.locator('#root')).toHaveCSS('visibility', 'visible');
+  } finally {
+    release();
+  }
   await expect(page.locator('#root h1').first()).toBeVisible();
+  await expect(page.locator('#root')).toContainText(seoPost.content.text);
   await expect(frame).toHaveCount(0);
   await expect(page.locator('#mention-prerender-style')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -598,7 +656,9 @@ test('a signed-in reader never sees the first frame', async ({ context, page }) 
   });
   await page.route('**/_expo/static/js/**', (route) => route.abort());
   await page.goto(`${APP_ORIGIN}${path}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('#mention-prerender')).toBeHidden();
+  const frame = page.locator('#mention-prerender');
+  await expect(frame).toBeAttached();
+  await expect(frame).toBeHidden();
 });
 
 test('without JavaScript the first frame is the readable page', async ({ browser }) => {
@@ -612,8 +672,12 @@ test('without JavaScript the first frame is the readable page', async ({ browser
     await serveDocument(context, path, null, layer);
     const page = await context.newPage();
     await page.goto(`${APP_ORIGIN}${path}`);
-    await expect(page.locator('#mention-prerender h1')).toHaveText('Nate');
-    await expect(page.locator('#mention-prerender')).toContainText('Public SEO navigation fixture');
+    const frame = page.locator('#mention-prerender');
+    await expect(frame).toBeVisible();
+    await expect(frame.locator('h1')).toBeVisible();
+    await expect(frame.locator('h1')).toHaveText(seoAuthor.name.displayName);
+    await expect(frame.locator(`a[href="/@${PROFILE_HANDLE}"]`).first()).toBeVisible();
+    await expect(frame).toContainText(seoPost.content.text);
   } finally {
     await context.unrouteAll({ behavior: 'ignoreErrors' });
     await context.close();

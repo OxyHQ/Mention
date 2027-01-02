@@ -21,19 +21,17 @@
  * 2. **It covers the anonymous transport too.** A signed-out reader's feed goes
  *    out over `publicClient`, which has no retry of its own; a
  *    policy expressed as transport config would have left them with none.
- * 3. **It can retry what the transport won't.** The SDK never retries a 4xx, so
- *    a 429 — the status that started this — was the one failure it gave up on.
+ * 3. A rate limit ends this read. The next explicit refresh can try again.
+ *    Retry-After can exceed our entire backoff window and may be hidden by CORS.
  *
  * ## The budget
  *
- * {@link FEED_MAX_ATTEMPTS} requests per failed feed load, total: the first one
- * plus two retries, ~500ms then ~1s apart with jitter. Worst case a reader waits
- * about two seconds before the feed says it couldn't load, and a rate-limited
- * backend sees three requests where it used to see sixteen.
+ * Transient transport and server failures get up to {@link FEED_MAX_ATTEMPTS}
+ * requests, with jittered delays of around 500 ms and 1 s between attempts.
  */
 
 import { createLogger, type LogContext, type Logger } from '@oxy.so/core/logger';
-import { normalizeApiError } from './apiError';
+import { isRateLimitError, normalizeApiError } from './apiError';
 
 /** Requests per failed feed load, first attempt included. */
 export const FEED_MAX_ATTEMPTS = 3;
@@ -54,15 +52,15 @@ const logger = createLogger('feedRetry');
  * How a failed feed read should be treated.
  *
  * - `offline` — the request never reached a server. Retrying helps only if the
- *   connection comes back, and the reader is the one who can fix it, so this is
- *   the single case the UI names.
- * - `transient` — the server answered, but with "not now": a 5xx, a 429, a 408.
+ *   connection comes back.
+ * - `rateLimited` — the server has asked the reader to wait before refreshing.
+ * - `transient` — a 5xx or 408.
  *   Worth retrying, and not a defect in the client.
  * - `client` — the server answered that the request itself was wrong (any other
  *   4xx). Retrying it would only repeat the same rejection, and it is the one
  *   kind that points at a bug worth an error-level log.
  */
-export type FeedFailureKind = 'offline' | 'transient' | 'client';
+export type FeedFailureKind = 'offline' | 'rateLimited' | 'transient' | 'client';
 
 /** A caught feed failure, reduced to the few facts worth acting or logging on. */
 export interface FeedFailure {
@@ -84,7 +82,9 @@ export interface FeedFailure {
  * worth retrying.
  */
 export function classifyFeedFailure(error: unknown): FeedFailure {
-  const { status, code, message } = normalizeApiError(error);
+  const normalized = normalizeApiError(error);
+  if (isRateLimitError(normalized)) return { ...normalized, kind: 'rateLimited' };
+  const { status, code, message } = normalized;
 
   // No status means nothing answered. `@oxy.so/core` stamps `status: 0` on its
   // transport failures while the anonymous client leaves it undefined — both say the same
@@ -94,9 +94,8 @@ export function classifyFeedFailure(error: unknown): FeedFailure {
     return { kind: code === 'TIMEOUT' ? 'transient' : 'offline', status, code, message };
   }
 
-  // 5xx, plus the two 4xx that mean "ask again later" rather than "your
-  // request is wrong": 408 Request Timeout and 429 Too Many Requests.
-  if (status >= 500 || status === 408 || status === 429) {
+  // A server error or a request timeout can recover within the retry budget.
+  if (status >= 500 || status === 408) {
     return { kind: 'transient', status, code, message };
   }
 
@@ -109,7 +108,7 @@ export function isFeedCursorExpired(error: unknown): boolean {
   return status === 410 && code === 'FEED_CURSOR_EXPIRED';
 }
 
-/** `true` for a failure worth asking again about. */
+/** Whether to offer the reader another attempt, including after a rate limit. */
 export function isRetryableFeedFailure(failure: FeedFailure): boolean {
   return failure.kind !== 'client';
 }
@@ -181,7 +180,9 @@ export async function withFeedRetry<T>(read: () => Promise<T>, signal?: AbortSig
 
       const failure = classifyFeedFailure(error);
       const isLastAttempt = attempt >= FEED_MAX_ATTEMPTS - 1;
-      if (isLastAttempt || !isRetryableFeedFailure(failure)) throw error;
+      if (isLastAttempt || failure.kind === 'rateLimited' || !isRetryableFeedFailure(failure)) {
+        throw error;
+      }
 
       // Retrying a request the platform already knows cannot leave the
       // device only delays the offline state the reader needs to see.

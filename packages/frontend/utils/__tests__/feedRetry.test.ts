@@ -40,8 +40,9 @@ describe('classifyFeedFailure', () => {
     }
   });
 
-  it('treats the two "ask again later" 4xx as transient', () => {
-    expect(classifyFeedFailure(sdkError(429)).kind).toBe('transient');
+  it('separates an explicit rate limit from a timeout', () => {
+    expect(classifyFeedFailure(sdkError(429)).kind).toBe('rateLimited');
+    expect(classifyFeedFailure({ code: 'RATE_LIMITED' }).kind).toBe('rateLimited');
     expect(classifyFeedFailure(sdkError(408)).kind).toBe('transient');
   });
 
@@ -69,7 +70,7 @@ describe('classifyFeedFailure', () => {
     expect(classifyFeedFailure(sdkError(0, 'TIMEOUT')).kind).toBe('transient');
   });
 
-  it('retries everything but a client failure', () => {
+  it('offers manual retry for everything but a client failure', () => {
     expect(isRetryableFeedFailure(classifyFeedFailure(sdkError(503)))).toBe(true);
     expect(isRetryableFeedFailure(classifyFeedFailure(sdkError(429)))).toBe(true);
     expect(isRetryableFeedFailure(classifyFeedFailure(sdkError(0, 'NETWORK_ERROR')))).toBe(true);
@@ -97,10 +98,11 @@ describe('withFeedRetry', () => {
     expect(FEED_MAX_ATTEMPTS).toBeLessThanOrEqual(3);
   });
 
-  it('never retries a rate limit into the same limiter more than the budget', async () => {
-    const read = jest.fn().mockRejectedValue(sdkError(429, 'RATE_LIMITED'));
-    await expect(withFeedRetry(read)).rejects.toBeDefined();
-    expect(read).toHaveBeenCalledTimes(FEED_MAX_ATTEMPTS);
+  it('does not automatically retry a rate limit even when Retry-After is hidden', async () => {
+    const error = sdkError(429, 'RATE_LIMITED');
+    const read = jest.fn().mockRejectedValue(error);
+    await expect(withFeedRetry(read)).rejects.toBe(error);
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it('does not retry a client failure at all', async () => {

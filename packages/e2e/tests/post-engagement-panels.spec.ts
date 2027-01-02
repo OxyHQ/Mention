@@ -1012,6 +1012,12 @@ test('feed cards keep Insights in the permitted overflow menu without a direct a
   expect(candidate.scriptErrors).toEqual([]);
 });
 
+async function expectInitialSplit(lower: Locator) {
+  // A mounted row is visible while its panel is still only a few pixels high.
+  // Start measuring the exit from the settled split, not a reversed entry.
+  await expect.poll(async () => (await lower.boundingBox())?.height ?? 0).toBeCloseTo(438, 0);
+}
+
 test('navigation keeps outgoing panel content until its exit and releases it without carrying the old route scroll', async ({
   page,
   candidate,
@@ -1028,6 +1034,7 @@ test('navigation keeps outgoing panel content until its exit and releases it wit
   await screen.getByText('likes', { exact: true }).evaluate((node: HTMLElement) => node.click());
   const supporting = page.getByTestId('mention-shell-panels-main-engagement');
   await expect(supporting.getByText('Reader 0', { exact: true })).toBeVisible();
+  await expectInitialSplit(supporting);
   const recording = page.evaluate(
     () =>
       new Promise<Array<{ path: string; height: number; retainedContent: boolean }>>((resolve) => {
@@ -1068,6 +1075,7 @@ test('navigation keeps outgoing panel content until its exit and releases it wit
   await expect(supporting.getByRole('heading', { name: 'Likes', exact: true })).toHaveCount(0);
   await page.getByTestId('post-screen').getByText('likes', { exact: true }).click();
   await expect(supporting.getByText('Reader 0', { exact: true })).toBeVisible();
+  await expectInitialSplit(supporting);
   const departure = await samplePanelTransition(
     page.getByTestId('sidebar-scroll').getByTestId('sidebar-item-index'),
     'height',
@@ -1108,7 +1116,7 @@ for (const count of [1, 3, 40]) {
     const lower = page.getByTestId('mention-shell-panels-main-engagement');
     await main.getByText('likes', { exact: true }).click();
     await expect(lower.getByText('Reader 0', { exact: true })).toBeVisible();
-    await expect.poll(async () => (await lower.boundingBox())?.height ?? 0).toBeCloseTo(438, 0);
+    await expectInitialSplit(lower);
     const measuredContentHeight =
       count < 40
         ? await lower.evaluate((node, lastIndex) => {

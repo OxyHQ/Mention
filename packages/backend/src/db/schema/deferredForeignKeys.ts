@@ -336,6 +336,12 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
   },
   {
     table: tips,
+    column: tips.peableAccountId,
+    reason:
+      "Peable's connected account the tip's session names (the creator's, opened by the first tip); Peable owns it and it has no table here.",
+  },
+  {
+    table: tips,
     column: tips.peableSessionId,
     reason: "Peable's Checkout Session for the tip; Peable owns it and it has no table here.",
   },
