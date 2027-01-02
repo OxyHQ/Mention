@@ -2,6 +2,12 @@ import type { Page } from '@playwright/test';
 
 type FeedAuthor = { id: string; username: string; name: { displayName: string } };
 
+const homeAuthor = {
+  id: '019e23ee-2d68-7000-8001-000000000079',
+  username: 'home-author',
+  name: { displayName: 'Home author' },
+};
+
 /** Fixed rows so a test can scroll independently of ranking and live data. */
 export function scrollableFeedRows(author: FeedAuthor) {
   return Array.from({ length: 30 }, (_, index) => ({
@@ -22,7 +28,7 @@ export function scrollableFeedRows(author: FeedAuthor) {
   }));
 }
 
-export async function serveScrollableFeed(page: Page, author: FeedAuthor) {
+export async function serveScrollableFeed(page: Page, author: FeedAuthor = homeAuthor) {
   await page.route('**/feed/mtn?**', (route) =>
     route.fulfill({
       json: {

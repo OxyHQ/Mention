@@ -29,11 +29,7 @@ test('a limit on the first Home request waits for a manual refresh', async ({
   page,
   candidate,
 }) => {
-  await serveScrollableFeed(page, {
-    id: '019e23ee-2d68-7000-8001-000000000079',
-    username: 'home-author',
-    name: { displayName: 'Home author' },
-  });
+  await serveScrollableFeed(page);
   let reads = 0;
   let retry = false;
   await page.route(`${API_ORIGIN}/feed/mtn?**`, (route) => {

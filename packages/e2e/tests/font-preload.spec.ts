@@ -20,11 +20,7 @@ test('cold boot fetches the first-paint font once, through its preload', async (
   page,
   candidate,
 }) => {
-  await serveScrollableFeed(page, {
-    id: '019e23ee-2d68-7000-8001-000000000079',
-    username: 'home-author',
-    name: { displayName: 'Home author' },
-  });
+  await serveScrollableFeed(page);
   const fontRequests: string[] = [];
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.endsWith('.woff2')) fontRequests.push(request.url());
