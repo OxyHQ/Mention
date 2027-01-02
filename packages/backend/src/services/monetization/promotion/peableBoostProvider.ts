@@ -136,6 +136,7 @@ export function createPeableSession(
         },
       ],
       automatic_tax: { enabled: true },
+      billing_address_collection: 'required',
       client_reference_id: checkoutReference(order),
       metadata: {
         mention_post_id: order.postId,
