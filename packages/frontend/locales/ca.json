@@ -3927,7 +3927,8 @@
       "pending": "Aquesta publicació encara s’està revisant per veure si és apta.",
       "reported": "Aquesta publicació s’ha denunciat i no es pot impulsar amb Boost.",
       "unavailable": "Aquesta publicació no es pot impulsar amb Boost.",
-      "othersDisabled": "Qui ha escrit la publicació ha desactivat els Boost d’altres comptes."
+      "othersDisabled": "Qui ha escrit la publicació ha desactivat els Boost d’altres comptes.",
+      "filmLicense": "La llicència d’aquesta pel·lícula no permet la promoció de pagament."
     },
     "commercialNotice": "Si impulses aquesta publicació per promocionar un producte, un servei o un negoci, has d’indicar-ho tu mateix a la publicació. Mention no hi afegirà cap etiqueta publicitària.",
     "immediateStart": "Accepto les {{terms}} i vull que l’impuls comenci ara; sé que, un cop aplicat, perdo el dret a desistir.",

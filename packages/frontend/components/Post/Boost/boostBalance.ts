@@ -5,6 +5,9 @@ import type { PromotionAmount } from '@/types/boost';
 /** What a surface needs of a post to disclose its Boost. */
 export type BoostablePost = Pick<HydratedPostSummary, 'paidPromotion' | 'promotionBalance'>;
 
+/** What the Boost button counts on a post that arrived without a balance. */
+export const NO_BOOST_BALANCE: PromotionAmount = { currency: 'EUR', amount: 0 };
+
 /** The money behind a post as the reader's locale writes it. */
 export function formatBoostBalance({ amount, currency }: PromotionAmount, locale: string): string {
   return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(
@@ -15,7 +18,7 @@ export function formatBoostBalance({ amount, currency }: PromotionAmount, locale
 
 /**
  * The amount on a post a Boost is funding, and how it is read aloud. Undefined on
- * any other post: a balance alone can arrive on one that only offers the button.
+ * any other post: a balance alone also arrives on posts nobody has boosted.
  */
 export function boostDisclosure(
   post: BoostablePost | null | undefined,

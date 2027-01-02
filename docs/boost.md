@@ -1,8 +1,8 @@
 # Paid Boost
 
 Boost lets a person pay Oxy Platforms, Inc. to increase the recommendation weight of their
-own post or another author's eligible post. The post's Boost button shows its available
-balance. The sheet lists who has paid, with one entry per payer and no contribution amounts.
+own post or another author's eligible post. Every post has a Boost button, which shows its
+available balance. The sheet lists who has paid, with one entry per payer and no contribution amounts.
 Mention calls paid reach **promotion** internally. The legacy wire name `boost` still means
 a free repost in existing fields and URLs.
 
@@ -10,6 +10,11 @@ Boost has no switch: the API, balances, paid ranking and their disclosure always
 together. What checkout needs before it can charge is configuration, listed under
 [Billing and tax setup](#billing-and-tax-setup). Without it the sheet says payments are
 unavailable, and everything else works.
+
+The button is on every post in an action bar (feeds, profiles, post detail, Clips and
+Watch), for every reader, and never depends on what the API sent. Whether this post or this
+person may boost is answered with its reasons in the sheet, and enforced by the server. A
+signed-out reader who presses it is asked to sign in.
 
 The Boost terms are in Annex A, section A6 of the
 [Unified Oxy Terms](https://oxy.so/transparency/legal/terms/#section-24-heading-6).
@@ -55,8 +60,8 @@ of the widget's last refresh. They appear only while `paidPromotion` is present:
 - Paid weight applies only to a request that declares it draws this, with
   `boostAmount=1` on `GET /feed/mtn`. An older app build or open tab, and any other
   API client that does not declare it, receives the organic ranking.
-- The app shows the button with its amount to signed-out readers too. They cannot
-  pay; pressing it opens **Post info**.
+- The app shows the button with its amount to signed-out readers too. On a boosted post
+  pressing it opens **Post info**, which offers the sign-in.
 - A boosted post's three-dots menu has **Post info**: the post has a Boost, who paid,
   why it is shown and the main parameters, and links to privacy settings (signed in),
   `GET /transparency/boosts` and the Boost terms.

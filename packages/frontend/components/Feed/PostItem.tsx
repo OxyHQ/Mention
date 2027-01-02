@@ -764,8 +764,8 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const paidPromotion = viewPost?.paidPromotion;
   const boostAction = useMemo(
     () =>
-      // Anyone may boost from the post's own row; a quote card only discloses.
-      viewPostId && promotionBalance && (!isNested || paidPromotion) ? (
+      // Every post's own row offers Boost; a quote card only discloses one.
+      viewPostId && (!isNested || paidPromotion) ? (
         <BoostAction
           postId={viewPostId}
           authorId={authorId}

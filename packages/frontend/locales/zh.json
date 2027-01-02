@@ -3892,7 +3892,8 @@
       "pending": "此帖仍在进行资格审核。",
       "reported": "此帖已被举报，无法使用 Boost。",
       "unavailable": "此帖无法使用 Boost。",
-      "othersDisabled": "作者已关闭其他账户的 Boost。"
+      "othersDisabled": "作者已关闭其他账户的 Boost。",
+      "filmLicense": "此影片的许可不允许付费推广。"
     },
     "commercialNotice": "如果你使用 Boost 是为了推广产品、服务或业务，你必须自行在帖子中明确说明。Mention 不会为你添加广告标签。",
     "immediateStart": "我接受{{terms}}，并希望推广立即开始；我知道，推广一旦生效，我将失去撤回的权利。",

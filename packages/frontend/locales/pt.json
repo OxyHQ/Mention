@@ -3927,7 +3927,8 @@
       "pending": "Esta publicação ainda está sendo analisada quanto à elegibilidade.",
       "reported": "Esta publicação foi denunciada e não pode receber Boost.",
       "unavailable": "Esta publicação não pode receber Boost.",
-      "othersDisabled": "O autor desativou os Boosts de outras contas."
+      "othersDisabled": "O autor desativou os Boosts de outras contas.",
+      "filmLicense": "A licença deste filme não permite promoção paga."
     },
     "commercialNotice": "Se você está dando Boost nesta publicação para promover um produto, serviço ou negócio, você mesmo deve deixar isso claro na publicação. O Mention não adicionará um rótulo de publicidade por você.",
     "immediateStart": "Aceito os {{terms}} e quero que o boost comece agora; sei que, depois de aplicado, perco o direito de desistir.",

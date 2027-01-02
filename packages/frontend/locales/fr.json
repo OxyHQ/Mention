@@ -3927,7 +3927,8 @@
       "pending": "L’éligibilité de ce post est encore en cours d’examen.",
       "reported": "Ce post a été signalé et ne peut pas être boosté.",
       "unavailable": "Ce post ne peut pas être boosté.",
-      "othersDisabled": "L’auteur a désactivé les Boosts d’autres comptes."
+      "othersDisabled": "L’auteur a désactivé les Boosts d’autres comptes.",
+      "filmLicense": "La licence de ce film n’autorise pas la promotion payante."
     },
     "commercialNotice": "Si vous boostez ce post pour promouvoir un produit, un service ou une entreprise, vous devez l’indiquer clairement vous-même sur le post. Mention n’ajoutera pas d’étiquette publicitaire à votre place.",
     "immediateStart": "J’accepte les {{terms}} et je veux que le boost commence maintenant ; je comprends qu’une fois appliqué, je perds mon droit de rétractation.",
