@@ -3,7 +3,6 @@ import {
   withManagedDeploymentEnvironment,
   mcpDeploymentIdentity,
 } from '@mention/shared-types/deployment';
-import { MtnConfig as defaults } from '@mention/shared-types/mtn';
 import * as z from 'zod';
 import { MAX_POST_TEXT_LENGTH } from '@mention/shared-types/post';
 import { MENTION_SERVICE_APPLICATION_ID } from '@oxy.so/mention-contracts';
@@ -800,14 +799,6 @@ export function getPdsAdminPassword(source: EnvironmentSource = process.env): st
 export function getMediaHmacRoot(source: EnvironmentSource = process.env): string | undefined {
   return z.object({ MENTION_PRIVATE_KEY: optionalString() }).parse(source).MENTION_PRIVATE_KEY;
 }
-
-export const MtnConfig = {
-  ...defaults,
-  promotion: Object.freeze({
-    ...defaults.promotion,
-    enabled: true,
-  }),
-};
 
 export const config = {
   deployment: readManagedDeployment(process.env),

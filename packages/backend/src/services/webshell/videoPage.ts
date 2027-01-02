@@ -17,6 +17,7 @@ import {
   type HydratedPostSummary,
   isClipsVideo,
   type MediaItem,
+  type PromotionBalance,
 } from '@mention/shared-types';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { config } from '../../config';
@@ -347,6 +348,7 @@ const EMBED_STYLE =
   'video{display:block;width:100%;height:100%;object-fit:contain;background:#000}' +
   'a{position:absolute;right:10px;bottom:10px;padding:5px 10px;border-radius:999px;' +
   'background:rgba(0,0,0,.6);color:#fff;font:600 13px/1.2 system-ui,sans-serif;text-decoration:none}' +
+  '.boost{right:auto;bottom:auto;left:10px;top:10px;display:flex;align-items:center;gap:5px}' +
   'p{margin:0;height:100%;display:flex;align-items:center;justify-content:center;gap:8px;' +
   'flex-direction:column;color:#fff;font:15px/1.4 system-ui,sans-serif;text-align:center;padding:0 16px}' +
   'p a{position:static}';
@@ -361,18 +363,43 @@ function embedDocument(title: string, body: string): string {
   );
 }
 
+/** Remix Icon `rocket-2-line`, the app's Boost glyph (Bloom's `RiRocket2Line`). */
+const ROCKET_PATH =
+  'M15.5018 20.0048C14.8432 21.5841 13.5794 22.848 12 23.5066C10.4206 22.848 9.15679 21.5841 8.49816 20.0048H10.7575C11.0838 20.4934 11.5051 20.9171 12 21.248C12.4949 20.9171 12.9162 20.4934 13.2425 20.0048H15.5018ZM18 14.8095L20 17.0777V19.0048H4V17.0777L6 14.8095V9.00478C6 5.52153 8.50442 2.55822 12 1.45999C15.4956 2.55822 18 5.52153 18 9.00478V14.8095ZM17.2692 17.0048L16 15.5653V9.00478C16 6.68694 14.4292 4.57431 12 3.58384C9.57078 4.57431 8 6.68694 8 9.00478V15.5653L6.73076 17.0048H17.2692ZM12 11.0048C10.8954 11.0048 10 10.1093 10 9.00478C10 7.90021 10.8954 7.00478 12 7.00478C13.1046 7.00478 14 7.90021 14 9.00478C14 10.1093 13.1046 11.0048 12 11.0048Z';
+
+/**
+ * The money behind a boosted post, over its player: the app's Boost button as a
+ * link to the post, where its menu says who paid. Money below a cent still reads
+ * as money, as in the app (`BoostAction`).
+ */
+function boostAmountLink(postId: string, balance: PromotionBalance): string {
+  const amount = new Intl.NumberFormat('en', {
+    style: 'currency',
+    currency: balance.currency,
+  }).format(Math.max(balance.amount, 0.01));
+  const href = `${config.web.origin}/p/${encodeURIComponent(postId)}`;
+  return (
+    `<a class="boost" href="${escapeHtml(href)}" target="_blank" rel="noopener" ` +
+    `aria-label="Boost, balance ${escapeHtml(amount)}">` +
+    `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${ROCKET_PATH}"/></svg>` +
+    `${escapeHtml(amount)}</a>`
+  );
+}
+
 /**
  * The player page: the video with its still frame and a link to watch it on
- * Mention, and nothing of the app. No script runs in it.
+ * Mention, the amount of the Boost funding the post, and nothing of the app. No
+ * script runs in it.
  */
-export function renderEmbedPage(facts: VideoFacts): string {
+export function renderEmbedPage(facts: VideoFacts, boost?: PromotionBalance): string {
   const page = videoHomeUrl(facts);
   const label = facts.alt || facts.title;
   return embedDocument(
     `${facts.title} — ${facts.author} on ${brand()}`,
     `<video controls playsinline preload="metadata" poster="${escapeHtml(facts.poster)}" ` +
       `src="${escapeHtml(facts.url)}" aria-label="${escapeHtml(label)}"></video>` +
-      `<a href="${escapeHtml(page)}" target="_blank" rel="noopener">Watch on ${escapeHtml(brand())}</a>`,
+      `<a href="${escapeHtml(page)}" target="_blank" rel="noopener">Watch on ${escapeHtml(brand())}</a>` +
+      (boost ? boostAmountLink(facts.postId, boost) : ''),
   );
 }
 

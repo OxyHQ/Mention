@@ -1,7 +1,7 @@
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { Router, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
-import { MtnConfig } from '../config';
+import { MtnConfig } from '@mention/shared-types';
 import { allowsPaidPromotion } from '../services/monetization/promotion/eligibility';
 import {
   boostPotView,
@@ -49,8 +49,8 @@ function billingPayer(req: RequestSafetyContext): string | undefined {
   return accountId;
 }
 
-const requireBoost: RequestHandler = (_req, res, next) => {
-  if (!MtnConfig.promotion.enabled) return notFound(res);
+/** Every answer here depends on the viewer. */
+const privateAnswer: RequestHandler = (_req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
 };
@@ -76,7 +76,7 @@ async function refused(res: Response, postId: string, payer: string, reasons: st
 export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
   const router = Router();
 
-  router.get('/:postId/boost', requireBoost, async (req: AuthRequest, res: Response) => {
+  router.get('/:postId/boost', privateAnswer, async (req: AuthRequest, res: Response) => {
     const viewer = req.user?.id;
     if (!viewer) return res.sendStatus(401);
     const postId = String(req.params.postId);
@@ -98,7 +98,7 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
     return res.json({ ...status, ...boosters, ...withdrawals });
   });
 
-  router.get('/:postId/boost/checkout', requireBoost, async (req: AuthRequest, res: Response) => {
+  router.get('/:postId/boost/checkout', privateAnswer, async (req: AuthRequest, res: Response) => {
     const viewer = billingPayer(req);
     if (!viewer) return res.sendStatus(401);
     const postId = String(req.params.postId);
@@ -112,7 +112,7 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
 
   router.post(
     '/:postId/boost/contributions',
-    requireBoost,
+    privateAnswer,
     async (req: AuthRequest, res: Response) => {
       const payer = billingPayer(req);
       if (!payer) return res.sendStatus(401);
@@ -164,7 +164,7 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
 
   router.delete(
     '/boost/contributions/:id',
-    requireBoost,
+    privateAnswer,
     async (req: AuthRequest, res: Response) => {
       const payer = billingPayer(req);
       if (!payer) return res.sendStatus(401);
@@ -176,7 +176,7 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
 
   router.get(
     '/boost/contributions/withdrawable',
-    requireBoost,
+    privateAnswer,
     async (req: AuthRequest, res: Response) => {
       const payer = billingPayer(req);
       if (!payer) return res.sendStatus(401);
@@ -189,7 +189,7 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
 
   router.post(
     '/boost/contributions/:id/withdrawal',
-    requireBoost,
+    privateAnswer,
     async (req: AuthRequest, res: Response) => {
       const payer = billingPayer(req);
       if (!payer) return res.sendStatus(401);
@@ -198,7 +198,7 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
     },
   );
 
-  router.post('/:postId/boost/remove', requireBoost, async (req: AuthRequest, res: Response) => {
+  router.post('/:postId/boost/remove', privateAnswer, async (req: AuthRequest, res: Response) => {
     const author = req.user?.id;
     if (!author) return res.sendStatus(401);
     return (await removeBoostByAuthor(String(req.params.postId), author))
@@ -206,7 +206,7 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
       : notFound(res);
   });
 
-  router.get('/:postId/promotion/why', requireBoost, async (req: AuthRequest, res: Response) => {
+  router.get('/:postId/promotion/why', privateAnswer, async (req: AuthRequest, res: Response) => {
     const viewer = req.user?.id;
     if (!viewer || !allowsPaidPromotion(ageBandOf(req.user))) return notFound(res);
     const postId = String(req.params.postId);
@@ -223,7 +223,6 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
 }
 
 export const transparencyBoostRoutes = Router().get('/boosts', async (req, res) => {
-  if (!MtnConfig.promotion.enabled) return notFound(res);
   const cursor = z.string().max(100).optional().safeParse(req.query.cursor);
   if (!cursor.success) return res.sendStatus(400);
   return res.json(await listTransparencyBoosts(cursor.data));

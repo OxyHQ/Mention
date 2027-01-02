@@ -8,6 +8,7 @@ import PostItem from '../PostItem';
 import { ReplyThreadContext } from '../replyThread';
 import PostAttachmentsRow from '../../Post/PostAttachmentsRow';
 import PostContentText from '../../Post/PostContentText';
+import { BoostAction } from '../../Post/Boost/BoostAction';
 import * as urls from '@/utils/extractUrls';
 import { SubtleHover } from '@oxy.so/bloom/subtle-hover';
 import { enterThreadHover, leaveThreadHover, useThreadHoverStore } from '@/stores/threadHoverStore';
@@ -73,7 +74,11 @@ jest.mock('@oxy.so/bloom/icons', () => ({
 jest.mock('../../Post/PostContentText', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/PostLaneChip', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/ContentWarning', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../Post/PostActions', () => ({ __esModule: true, default: () => null }));
+jest.mock('../../Post/PostActions', () => ({
+  __esModule: true,
+  default: ({ promotionAction }: { promotionAction?: React.ReactNode }) => promotionAction ?? null,
+}));
+jest.mock('../../Post/Boost/BoostAction', () => ({ BoostAction: () => null }));
 jest.mock('../../Post/PostDetailStats', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/PostLocation', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/PostAttachmentsRow', () => ({ __esModule: true, default: () => null }));
@@ -212,6 +217,32 @@ describe('PostItem row element', () => {
     } finally {
       act(() => tree.unmount());
     }
+  });
+
+  it('shows the Boost amount on the post row and on a quote card, and follows its changes', () => {
+    const balance = { currency: 'EUR', amount: 12.5 };
+    const paidPromotion = { adId: 'ad-1', isDonation: false };
+    const shown = (tree: TestRenderer.ReactTestRenderer) =>
+      tree.root.findAllByType(BoostAction).map(({ props }) => props.balance);
+    let tree!: TestRenderer.ReactTestRenderer;
+    const draw = (item: HydratedPost, isNested?: boolean) =>
+      act(() => {
+        const element = <PostItem post={item} isNested={isNested} />;
+        if (tree) tree.update(element);
+        else tree = TestRenderer.create(element);
+      });
+
+    draw(post);
+    expect(shown(tree)).toEqual([]);
+    // Same id, same `updatedAt`: only the money moved.
+    draw({ ...post, promotionBalance: balance, paidPromotion });
+    expect(shown(tree)).toEqual([balance]);
+    draw({ ...post, promotionBalance: balance, paidPromotion }, true);
+    expect(shown(tree)).toEqual([balance]);
+    // A quote card is not where an unboosted post is offered a Boost.
+    draw({ ...post, promotionBalance: { currency: 'EUR', amount: 0 } }, true);
+    expect(shown(tree)).toEqual([]);
+    act(() => tree.unmount());
   });
 
   it('scans source links once and shares the result with the body and attachments', () => {

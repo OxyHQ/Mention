@@ -1,5 +1,5 @@
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
-import { MtnConfig } from '../../config';
+import { MtnConfig } from '@mention/shared-types';
 import { loadPostRecord } from '../posts/postRepository';
 import type { PostRecord } from '../posts/postRecord';
 import { getDb, type DatabaseOrTransaction } from '../postgres';

@@ -1,0 +1,212 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '../fixtures';
+import { APP_ORIGIN } from '../environment';
+import { installDraftFixture } from '../draftFixture';
+import { peableCheckoutSession } from '../fixtures/peableCheckoutSession';
+
+const SESSION_ID = 'cs_0123456789abcdef01234567';
+const headers = {
+  'access-control-allow-origin': APP_ORIGIN,
+  'access-control-allow-credentials': 'true',
+  'access-control-allow-headers': '*',
+  'access-control-allow-methods': 'GET,POST,OPTIONS',
+};
+
+const plainPost = {
+  id: '019e23ee-2d68-7000-8000-000000000021',
+  user: {
+    id: '019e23ee-2d68-7000-8000-000000000022',
+    username: 'boost-author',
+    name: { displayName: 'Boost author' },
+  },
+  authors: [],
+  content: { text: 'A post nobody has boosted.' },
+  attachments: {},
+  metadata: {
+    visibility: 'public',
+    status: 'published',
+    createdAt: '2026-10-01T12:00:00.000Z',
+    updatedAt: '2026-10-01T12:00:00.000Z',
+  },
+  engagement: { likes: 3, boosts: 1, replies: 0 },
+  viewerState: {
+    isOwner: false,
+    isCollaborator: false,
+    isLiked: false,
+    isBoosted: false,
+    isSaved: false,
+  },
+  permissions: { canReply: true, canDelete: false, canPin: false, canViewSources: false },
+  promotionBalance: { currency: 'EUR', amount: 0 },
+};
+const boostedPost = {
+  ...plainPost,
+  id: '019e23ee-2d68-7000-8000-000000000023',
+  content: { text: 'A post with money behind it.' },
+  promotionBalance: { currency: 'EUR', amount: 12.34 },
+  paidPromotion: {
+    adId: 'boost_fixture',
+    payer: { oxyUserId: 'boost-payer', handle: 'payer', displayName: 'Boost Payer' },
+    isDonation: true,
+  },
+};
+
+async function servePosts(page: Page) {
+  await page.route('**/feed/mtn?**', (route) =>
+    route.fulfill({ headers, json: { items: [boostedPost, plainPost], hasMore: false } }),
+  );
+  await page.route('**/feed/item/*', (route) =>
+    route.fulfill({
+      headers,
+      json: route.request().url().includes(plainPost.id) ? plainPost : boostedPost,
+    }),
+  );
+  await page.route('**/feed/thread-continuations/**', (route) =>
+    route.fulfill({ headers, json: { items: [] } }),
+  );
+  await page.route('**/feed/replies/**', (route) =>
+    route.fulfill({ headers, json: { items: [], hasMore: false } }),
+  );
+}
+
+/** The amount on the Boost button is the disclosure: no reader may miss it, and it is not an ad label. */
+async function expectDisclosure(page: Page) {
+  const amount = page.getByRole('button', { name: 'Boost, balance €12.34' }).first();
+  await expect(amount).toBeVisible();
+  await expect(amount.getByText('€12.34', { exact: true })).toBeVisible();
+  await expect(page.getByText('Promoted', { exact: true })).toHaveCount(0);
+  return amount;
+}
+
+for (const width of [1440, 390]) {
+  test(`a signed-in reader gets to Boost checkout without paying at ${width}px`, async ({
+    page,
+    context,
+    candidate,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await installDraftFixture(context, { seedDrafts: false });
+    await servePosts(page);
+    const orders: unknown[] = [];
+    let confirms = 0;
+    await page.route(`**/posts/${boostedPost.id}/boost**`, (route) =>
+      route.fulfill({
+        headers,
+        json: {
+          eligible: true,
+          ineligibleReasons: [],
+          minimum: { currency: 'EUR', amount: 1 },
+          remaining: { currency: 'EUR', amount: 12.34 },
+          boosters: [
+            {
+              oxyUserId: 'boost-payer',
+              handle: 'payer',
+              displayName: 'Boost Payer',
+              contributedAt: '2026-10-01T12:00:00.000Z',
+            },
+          ],
+        },
+      }),
+    );
+    await page.route(`**/posts/${boostedPost.id}/boost/checkout`, (route) =>
+      route.fulfill({
+        headers,
+        json: { termsVersion: 'fixture', minAmountMinorUnits: 100, maxAmountMinorUnits: 50000 },
+      }),
+    );
+    await page.route(`**/posts/${boostedPost.id}/boost/contributions`, (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      orders.push(route.request().postDataJSON());
+      return route.fulfill({
+        headers,
+        json: {
+          contribution: { id: 'contribution_fixture', status: 'pending_payment' },
+          checkout: {
+            clientSecret: `${SESSION_ID}_secret_0123456789abcdef`,
+            checkoutAmountMinorUnits: 500,
+            currency: 'EUR',
+            livemode: false,
+          },
+        },
+      });
+    });
+    await page.route('**/v1/checkout_sessions/**', (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (route.request().method() !== 'GET') {
+        confirms++;
+        return route.abort();
+      }
+      return route.fulfill({
+        headers,
+        json: peableCheckoutSession({
+          id: SESSION_ID,
+          mode: 'payment',
+          currency: 'EUR',
+          amount: '500',
+          merchant: 'Oxy Platforms, Inc.',
+          item: 'Boost',
+        }),
+      });
+    });
+
+    await page.goto('/');
+    const button = await expectDisclosure(page);
+    await expect(page.getByRole('button', { name: 'Boost, balance €0.00' }).first()).toBeVisible();
+    await page.screenshot({ path: `/tmp/mention-boost-feed-${width}.png` });
+    await button.click();
+
+    const sheet = page.getByRole('dialog', { name: 'Boost' });
+    await expect(sheet.getByText('Boost Payer', { exact: true })).toBeVisible();
+    const consents = sheet.getByRole('checkbox');
+    await expect(consents).toHaveCount(2);
+    for (const consent of await consents.all()) await expect(consent).not.toBeChecked();
+    await expect(sheet.getByRole('link', { name: 'Terms', exact: true })).toBeVisible();
+    const proceed = sheet.getByRole('button', { name: 'Continue to payment', exact: true });
+    await sheet.getByRole('textbox').fill('5');
+    await expect(proceed).toBeDisabled();
+    await page.screenshot({ path: `/tmp/mention-boost-sheet-${width}.png` });
+    await consents.nth(0).click();
+    await expect(proceed).toBeDisabled();
+    await consents.nth(1).click();
+    await expect(proceed).toBeEnabled();
+    expect(orders).toEqual([]);
+    await proceed.click();
+
+    // Peable's sheet is open on the unpaid order. The test stops here.
+    const payment = page.getByRole('dialog').last();
+    await expect(payment.getByText('Pay Oxy Platforms, Inc.', { exact: true })).toBeVisible();
+    await expect(payment.getByText('€5.00', { exact: true }).first()).toBeVisible();
+    await expect(payment.getByRole('button', { name: 'Continue', exact: true })).toBeVisible();
+    await page.screenshot({ path: `/tmp/mention-boost-checkout-${width}.png` });
+    expect(orders).toEqual([
+      expect.objectContaining({
+        amount: 5,
+        currency: 'EUR',
+        political: false,
+        immediateStartAcknowledged: true,
+        termsVersion: 'fixture',
+      }),
+    ]);
+    expect(confirms).toBe(0);
+    expect(candidate.scriptErrors.filter((error) => error.startsWith('uncaught'))).toEqual([]);
+  });
+}
+
+for (const path of ['/', `/p/${boostedPost.id}`]) {
+  test(`a signed-out reader sees who boosted a post at ${path}`, async ({ page, candidate }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await servePosts(page);
+    await page.goto(path);
+    const button = await expectDisclosure(page);
+    await expect(page.getByRole('button', { name: 'Boost, balance €0.00' })).toHaveCount(0);
+    await page.screenshot({
+      path: `/tmp/mention-boost-signed-out${path === '/' ? '-feed' : ''}.png`,
+    });
+    await button.click();
+    const info = page.getByRole('dialog', { name: 'Post info' });
+    await expect(info.getByText('Boost paid for by Boost Payer (@payer)')).toBeVisible();
+    await expect(info.getByRole('link', { name: 'Terms', exact: true })).toBeVisible();
+    await page.screenshot({ path: `/tmp/mention-boost-info${path === '/' ? '-feed' : ''}.png` });
+    expect(candidate.scriptErrors.filter((error) => error.startsWith('uncaught'))).toEqual([]);
+  });
+}

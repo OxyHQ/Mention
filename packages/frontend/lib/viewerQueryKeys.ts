@@ -133,6 +133,10 @@ export const viewerQueryKeys = {
     ] as const,
   commerceMetrics: (viewerId: ViewerId, kind: 'posts' | 'stores', id: string | null | undefined) =>
     [...viewerQueryKeys.all(viewerId), 'commerce-metrics', kind, id ?? null] as const,
+  boostCheckout: (viewerId: ViewerId, postId: string) =>
+    [...viewerQueryKeys.all(viewerId), 'boost-checkout', postId] as const,
+  boostWithdrawals: (viewerId: ViewerId, sessionId?: string | null) =>
+    [...viewerQueryKeys.all(viewerId), 'boost-withdrawals', sessionId] as const,
   gifSearch: (viewerId: ViewerId, privateReady: boolean, query: string) =>
     [...viewerQueryKeys.all(viewerId), 'gifs', privateReady, query] as const,
   minimalProfile: (viewerId: ViewerId, handle: string) =>

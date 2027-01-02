@@ -1336,7 +1336,10 @@
       "tagsMentions": {
         "signInRequired": "Inicia la sessió per gestionar les etiquetes i les mencions",
         "signInRequiredDesc": "Controla qui et pot etiquetar o mencionar a les publicacions."
-      }
+      },
+      "hideBoostedPosts": "Amaga les recomanacions amb Boost",
+      "hideBoostedPostsDesc": "Les publicacions amb saldo de Boost no tindran pes addicional a Per a tu, les tendències ni la cerca. Continuaràs veient els botons i els saldos de Boost.",
+      "allowBoostsFromOthers": "Permet que altres facin Boost de les meves publicacions"
     },
     "livePresence": {
       "title": "Presència en directe",
@@ -3871,5 +3874,65 @@
       "appealHint": "Si creus que és un error, pots apel·lar.",
       "appeal": "Apel·lar"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, saldo {{balance}}",
+    "loadFailed": "No s’han pogut carregar els detalls del Boost.",
+    "boostedBy": "Boost de",
+    "noBoosters": "No hi ha cap impulsor per mostrar.",
+    "moreBoosters": "Mostra més impulsors",
+    "boostersLoadFailed": "No s’han pogut carregar més impulsors.",
+    "topUp": "Recarrega el saldo de Boost",
+    "amount": "Import ({{currency}})",
+    "minimum": "Mínim {{amount}}",
+    "declaration": "Aquesta publicació no és publicitat política ni d’una causa. La publicitat política i d’una causa no es pot impulsar amb Boost a Mention.",
+    "recipient": "La teva compra és a Oxy Platforms, Inc. Qui ha escrit la publicació no rep cap pagament.",
+    "continue": "Continua al pagament",
+    "checkoutFailed": "No s’ha pogut iniciar el pagament. Torna-ho a provar.",
+    "checkoutUnavailable": "Els pagaments de Boost no estan disponibles ara mateix.",
+    "paymentSubmitted": "Pagament enviat. El saldo s’actualitza quan Oxy el confirmi.",
+    "ineligible": {
+      "political": "El contingut polític no es pot impulsar amb Boost.",
+      "protected": "Només els comptes amb una edat adulta confirmada poden impulsar publicacions amb Boost.",
+      "original": "Només es poden impulsar amb Boost les publicacions originals.",
+      "public": "Només es poden impulsar amb Boost les publicacions públiques.",
+      "published": "Només es poden impulsar amb Boost les publicacions ja publicades.",
+      "audience": "Qui ha escrit la publicació limita qui pot veure-la.",
+      "restricted": "Les publicacions amb contingut restringit no es poden impulsar amb Boost.",
+      "category": "El contingut d’aquesta categoria no es pot impulsar amb Boost.",
+      "pending": "Aquesta publicació encara s’està revisant per veure si és apta.",
+      "reported": "Aquesta publicació s’ha denunciat i no es pot impulsar amb Boost.",
+      "unavailable": "Aquesta publicació no es pot impulsar amb Boost.",
+      "othersDisabled": "Qui ha escrit la publicació ha desactivat els Boost d’altres comptes."
+    },
+    "commercialNotice": "Si impulses aquesta publicació per promocionar un producte, un servei o un negoci, has d’indicar-ho tu mateix a la publicació. Mention no hi afegirà cap etiqueta publicitària.",
+    "immediateStart": "Accepto les {{terms}} i vull que l’impuls comenci ara; sé que, un cop aplicat, perdo el dret a desistir.",
+    "termsLink": "Condicions",
+    "remove": "Treu el Boost d’aquesta publicació",
+    "removeDescription": "La publicació deixarà de rebre pes addicional a les recomanacions. Els pagaments no es reemborsaran automàticament.",
+    "removed": "S’ha tret el Boost d’aquesta publicació.",
+    "removeFailed": "No s’ha pogut treure el Boost. Torna-ho a provar.",
+    "withdraw": "Desisteix del contracte aquí",
+    "confirmWithdrawal": "Confirma el desistiment",
+    "withdrawn": "Oxy ha rebut la teva sol·licitud de desistiment. Rebràs una confirmació per correu electrònic.",
+    "withdrawFailed": "No s’ha pogut enviar el teu desistiment. Torna-ho a provar.",
+    "withdrawUnavailable": "Els desistiments no estan disponibles ara mateix.",
+    "decisionReference": "Referència de la decisió {{reference}}",
+    "amountRange": "Mínim {{minimum}} · Màxim {{maximum}}",
+    "reviewChanged": "Les condicions del pagament han canviat. Revisa-les i confirma de nou l’inici immediat.",
+    "withdrawalsTitle": "Desistiments de Boost",
+    "withdrawalsLoadFailed": "No s’han pogut carregar més Boost que es puguin desistir.",
+    "moreWithdrawals": "Mostra més Boost",
+    "totalWithTax": "Total amb IVA i altres impostos aplicables · {{amount}}",
+    "postInfo": "Informació de la publicació",
+    "boosted": "Aquesta publicació té un Boost.",
+    "paidBy": "Boost pagat per {{payer}}",
+    "donation": "Qui ha escrit aquesta publicació no ha pagat aquest Boost.",
+    "whyRanking": "Un Boost són diners que es paguen per donar més pes a una publicació en les recomanacions ordenades de Per a tu; pot ser el motiu pel qual la veus. La publicació ja s’havia de poder recomanar, i el pes depèn dels diners que queden i del ritme de lliurament.",
+    "whyTargeting": "Boost no fa servir segmentació personalitzada ni dades sensibles. El seu pes extra només s’aplica a persones adultes amb l’edat confirmada.",
+    "whyOptOut": "Pots amagar les recomanacions amb Boost a la configuració de privadesa.",
+    "privacySettings": "Configuració de privadesa",
+    "transparency": "Registre de transparència de Boost"
   }
 }

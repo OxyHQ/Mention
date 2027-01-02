@@ -81,6 +81,7 @@ import {
 } from '../services/webshell/webShellOgCache';
 import { rememberHandleOf } from '../services/accounts/profileByHandle';
 import { withAccountType } from '../services/webshell/profileAccountType';
+import { type DisclosedPost, discloseBoosts } from '../services/monetization/promotion/disclosure';
 import {
   EMBED_CSP,
   type VideoFacts,
@@ -2082,6 +2083,8 @@ type VideoResolution =
   | {
       status: 'ok';
       facts: VideoFacts | null;
+      /** The post whose video it is: the original of a boost, else the post. */
+      sourceId: string;
       indexed: boolean;
       ethosNegative: boolean;
       internal: boolean;
@@ -2141,6 +2144,7 @@ async function resolveVideoPost(id: string, req: Request): Promise<VideoResoluti
   return {
     status: 'ok',
     facts,
+    sourceId: originalId ?? String(post.id),
     indexed,
     ethosNegative: verdict.ethosNegative,
     internal: verdict.internal,
@@ -2661,11 +2665,14 @@ router.get(
     try {
       const video = await resolveVideoPost(id, req);
       if (video.status === 'ok' && video.facts) {
+        // Read per render, not with the cached facts: the amount is the paid disclosure.
+        const source: DisclosedPost = { id: video.sourceId };
+        await discloseBoosts([source]);
         res.setHeader(
           'Cache-Control',
           video.territorial ? TERRITORIAL_PAGE_CACHE : ENTITY_PREVIEW_CACHE,
         );
-        res.status(200).send(renderEmbedPage(video.facts));
+        res.status(200).send(renderEmbedPage(video.facts, source.promotionBalance));
         return;
       }
       res.setHeader('Cache-Control', 'no-store');

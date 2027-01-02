@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import type { HydratedPost } from '@mention/shared-types';
-import { MtnConfig } from '../../../config';
 import type { RankedPromotion } from '../../../mtn/feed/engine/sources/promotionSource';
 import { BOOST_PARAMETERS, recordBoostImpression } from '../../../db/promotions/potRepository';
 import { loadUserSettings } from '../../../db/userProfile/userSettingsRepository';
@@ -37,7 +36,6 @@ export function markRankedPromotions(
 
 /** Authorize impressions for the final posts that survived hydration and the viewer's tuners. */
 export async function sealPromotionDelivery(posts: HydratedPost[], viewer: string): Promise<void> {
-  if (!MtnConfig.promotion.enabled) return;
   const promoted = posts.flatMap((post) => {
     const ad = rankedDelivery.get(post);
     return ad ? [{ post, ad }] : [];
@@ -65,7 +63,7 @@ export async function findPromotionReceipt(viewer: string, postId: string) {
 }
 
 export async function recordPromotionImpressions(viewer: string, postIds: string[], now: Date) {
-  if (!MtnConfig.promotion.enabled || postIds.length === 0) return;
+  if (postIds.length === 0) return;
   try {
     const redis = getRedisClient();
     if (!redis.isReady) return;

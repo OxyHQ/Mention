@@ -1,4 +1,5 @@
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
+import { BoostWithdrawalSettings } from '@/components/settings/BoostWithdrawalSettings';
 import { DataExportButton } from '@/components/settings/DataExportButton';
 import { useOxyIdentityRows } from '@/components/settings/useOxyIdentityRows';
 import { useMentionSettings } from '@/context/MentionSettingsContext';
@@ -101,52 +102,55 @@ export default function AccountSettingsContent() {
       </View>
     );
   return (
-    <SettingsProfilePage
-      sections={[
-        {
-          key: 'identity',
-          rows: [...identityRows],
-        },
-        {
-          key: 'account',
-          rows: [
-            {
-              key: 'manage',
-              label: t('settings.account.manageAccount', {
-                defaultValue: 'Manage account',
-              }),
-              description: t('settings.account.oxyDescription', {
-                defaultValue: 'Manage your shared Oxy identity, profile and security.',
-              }),
-              control: (
-                <Button
-                  size="sm"
-                  appearance="subtle"
-                  tone="neutral"
-                  onPress={() => showBottomSheet?.('ManageAccount')}
-                >
-                  {t('common.manage', { defaultValue: 'Manage' })}
-                </Button>
-              ),
-            },
-            {
-              key: 'export',
-              label: t('settings.account.exportData'),
-              description: t('settings.account.exportDescription'),
-              control: <DataExportButton />,
-            },
-            {
-              key: 'signout',
-              label: t('settings.signOut'),
-              control: (
-                <Button size="sm" appearance="subtle" tone="danger" onPress={logout}>
-                  {t('settings.signOut')}
-                </Button>
-              ),
-            },
-          ],
-        },
-      ]}
-    />
+    <View className="gap-4">
+      <SettingsProfilePage
+        sections={[
+          {
+            key: 'identity',
+            rows: [...identityRows],
+          },
+          {
+            key: 'account',
+            rows: [
+              {
+                key: 'manage',
+                label: t('settings.account.manageAccount', {
+                  defaultValue: 'Manage account',
+                }),
+                description: t('settings.account.oxyDescription', {
+                  defaultValue: 'Manage your shared Oxy identity, profile and security.',
+                }),
+                control: (
+                  <Button
+                    size="sm"
+                    appearance="subtle"
+                    tone="neutral"
+                    onPress={() => showBottomSheet?.('ManageAccount')}
+                  >
+                    {t('common.manage', { defaultValue: 'Manage' })}
+                  </Button>
+                ),
+              },
+              {
+                key: 'export',
+                label: t('settings.account.exportData'),
+                description: t('settings.account.exportDescription'),
+                control: <DataExportButton />,
+              },
+              {
+                key: 'signout',
+                label: t('settings.signOut'),
+                control: (
+                  <Button size="sm" appearance="subtle" tone="danger" onPress={logout}>
+                    {t('settings.signOut')}
+                  </Button>
+                ),
+              },
+            ],
+          },
+        ]}
+      />
+      <BoostWithdrawalSettings />
+    </View>
   );
 }

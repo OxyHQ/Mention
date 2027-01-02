@@ -18,6 +18,7 @@ import { usePostInteractions } from '@/components/Feed/postInteractions';
 import { showRepostMenu } from '@/components/Feed/showRepostMenu';
 import { FollowButton } from '@/components/FollowButton';
 import PostActions from '@/components/Post/PostActions';
+import { BoostAction } from '@/components/Post/Boost/BoostAction';
 import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
@@ -197,6 +198,16 @@ export function WatchVideoDetails({
               )
             }
             postId={current.id}
+            promotionAction={
+              current.promotionBalance ? (
+                <BoostAction
+                  postId={current.id}
+                  authorId={current.user.id}
+                  balance={current.promotionBalance}
+                  promotion={current.paidPromotion}
+                />
+              ) : undefined
+            }
             onSendInAllo={() => interactions.sendInAllo(current)}
             extraAction={
               !actionsOnly && !concealed ? (

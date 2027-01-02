@@ -21,6 +21,10 @@ export interface PrivacySettings {
   showSensitiveContent?: boolean;
   /** Search engines may index the profile and posts. Default true. */
   searchEngineIndexing?: boolean;
+  /** Paid Boosts add no weight to this viewer's recommendations. Default false. */
+  hideBoostedPosts?: boolean;
+  /** Other people may pay to boost this account's posts. Default true. */
+  allowBoostsFromOthers?: boolean;
   hiddenWords?: string[];
   restrictedUsers?: string[];
 }

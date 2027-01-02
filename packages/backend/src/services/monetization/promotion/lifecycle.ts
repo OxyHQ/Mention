@@ -1,6 +1,5 @@
 /** Settles expired delivery and retries undelivered withdrawal commands. */
 
-import { MtnConfig } from '../../../config';
 import { expirePendingContributions, settleBoostAds } from '../../../db/promotions/potRepository';
 import { logger } from '../../../utils/logger';
 import { retryBoostWithdrawalRequests } from './boostPayments';
@@ -25,7 +24,7 @@ export async function settlePromotions(
   };
 }
 
-/** Runs {@link settlePromotions} on the elected leader only, and only while the feature is on. */
+/** Runs {@link settlePromotions} on the elected leader only. */
 export class PromotionLifecycleJob {
   private interval: ReturnType<typeof setInterval> | null = null;
   private running = false;
@@ -43,9 +42,9 @@ export class PromotionLifecycleJob {
     this.interval = null;
   }
 
-  /** One guarded pass: off, overlapping, or failing never throws into the timer. */
+  /** One guarded pass: overlapping or failing never throws into the timer. */
   async tick(now: Date = new Date()): Promise<{ expired: number } | null> {
-    if (!MtnConfig.promotion.enabled || this.running) return null;
+    if (this.running) return null;
     this.running = true;
     try {
       const result = await settlePromotions(now, this.gateway);

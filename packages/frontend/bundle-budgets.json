@@ -14,6 +14,7 @@
   "deferredSources": {
     "The experience history and editor load only when the profile Experience tab opens": "/packages/frontend/components/Profile/(ProfileExperience|ExperienceEditor)\\.tsx$",
     "The composer loads when /compose or /write opens (LazyComposeScreen)": "/packages/frontend/components/Compose/ComposeScreen\\.tsx$",
+    "The Boost payer sheet loads when its button is pressed": "/packages/frontend/components/Post/Boost/BoostSheet\\.tsx$",
     "Event editing loads on first open": "/packages/frontend/components/Compose/EventEditor\\.tsx$",
     "Store management loads on entering its settings": "/packages/frontend/components/Commerce/StorefrontSettings\\.tsx$",
     "The interest picker loads on reaching that step": "/packages/frontend/components/interests/TopicPicker\\.tsx$",

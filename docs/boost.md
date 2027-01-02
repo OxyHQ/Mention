@@ -6,43 +6,35 @@ balance. The sheet lists who has paid, with one entry per payer and no contribut
 Mention calls paid reach **promotion** internally. The legacy wire name `boost` still means
 a free repost in existing fields and URLs.
 
-## Production rollout
+Boost has no switch: the API, balances, paid ranking and their disclosure always run
+together. What checkout needs before it can charge is configuration, listed under
+[Billing and tax setup](#billing-and-tax-setup). Without it the sheet says payments are
+unavailable, and everything else works.
 
-One switch, `MtnConfig.promotion.enabled` in
-`packages/backend/src/config/index.ts`, turns on the Boost API, balances, paid ranking
-and their disclosure together. Delivery has no separate disclosure setting and cannot
-run without it. When the switch is off, nothing is served and every Boost and
-disclosure endpoint returns 404.
-
-Before deploying the enablement commit, verify the prior flags-off deployment
-is healthy, the frontend controls are deployed, and the Peable and Oxy credit
-integrations are ready. Verify the Boost terms in Annex A, section A6 are live.
+The Boost terms are in Annex A, section A6 of the
 [Unified Oxy Terms](https://oxy.so/transparency/legal/terms/#section-24-heading-6).
 
-Deploy the enablement commit through the normal backend release and wait for
-the ECS rollout to complete. For the no-payment smoke test:
+## Checking production without paying
 
-1. Verify liveness and readiness, then sign in with a known-adult account and
-   request `GET /posts/:id/boost?currency=EUR` for an eligible public post.
-   Expect HTTP 200 with `enabled: true`, the minimum amount and the balance.
+1. Sign in with a known-adult account and request `GET /posts/:id/boost?currency=EUR`
+   for an eligible public post. Expect HTTP 200 with the minimum amount and the balance.
 2. Confirm **Hide boosted recommendations** is present and defaults off on an
    account that has never changed it. Confirm the Boost button opens the payer
-   sheet. On a post that has a Boost, confirm the button shows its amount signed in
-   and signed out, and the three-dots menu offers **Post info**.
+   sheet with both consents unticked. On a post that has a Boost, confirm the button
+   shows its amount signed in and signed out, and the three-dots menu offers
+   **Post info**.
 3. Confirm `GET /transparency/boosts` returns HTTP 200. `GET /posts/:id/promotion/why`
    returns HTTP 401 signed out, and HTTP 404 for a viewer who was not served that post
    as paid. Leave the payment submission untested in production.
-
-To roll back, change `MtnConfig.promotion.enabled` to `false` in the same file
-and deploy the code through the normal backend release. Verify that the Boost
-and transparency endpoints return HTTP 404 and the feed skips paid weighting and
-impression accounting.
 
 ## Disclosure
 
 The disclosure on a boosted post is its **Boost button**, in the action bar beside
 the like button, showing the money behind the post as a like count is shown. There
-is no separate ad label or badge on the post.
+is no separate ad label or badge on the post. The amount appears wherever the post
+does: feeds, profiles, post detail, Clips and Watch, a quote of the post inside
+another post, and the embedded player (`/embed/:id`), which has no action bar and
+draws the same rocket and amount as a link to the post.
 
 - Hydration puts `promotionBalance` (the unspent money) and `paidPromotion` (ad ID,
   payer, and whether someone other than the author paid) on every post a Boost is
@@ -134,7 +126,7 @@ No merchant API key is configured in Mention. Oxy must declare Peable write auth
 for this workload, and Peable must bind the app and environment to the verified
 first-party merchant. Missing settings or binding return `503 payment_unavailable`.
 Validate creation, settlement, recovery, refunds and tax reporting in Peable test mode.
-Before a production enable, commit the settings, bind the webhook secret and
+Before taking the first payment, commit the settings, bind the webhook secret and
 verify the credit issuer and consumer withdrawal email acknowledgement. For FairCoin,
 Treasury also needs a verified repayment and tax-reversal procedure. FairCoin refunds
 remain in manual review.

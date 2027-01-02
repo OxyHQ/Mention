@@ -1,7 +1,7 @@
 import { WEBHOOK_SIGNATURE_HEADER, WebhooksResource } from '@peable.to/sdk';
 import { raw, Router } from 'express';
 import { z } from 'zod';
-import { config, MtnConfig } from '../config';
+import { config } from '../config';
 import {
   acceptBoostCheckoutEvent,
   acceptBoostRefundEvent,
@@ -28,7 +28,7 @@ const boostRefund = z.object({
 const verifier = new WebhooksResource();
 
 export function createPeableBoostWebhookRoutes({
-  secret = () => (MtnConfig.promotion.enabled ? config.boostPayments.webhookSecret : undefined),
+  secret = () => config.boostPayments.webhookSecret,
   checkout = (key: string, sessionId: string, expectTerminal: boolean) =>
     acceptBoostCheckoutEvent(peableBoostCheckoutGateway, key, sessionId, expectTerminal),
   refund = (withdrawalId: string, refundId: string) =>

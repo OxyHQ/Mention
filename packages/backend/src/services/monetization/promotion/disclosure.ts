@@ -1,5 +1,4 @@
 import type { HydratedPostSummary, PaidPromotion, PromotionBalance } from '@mention/shared-types';
-import { MtnConfig } from '../../../config';
 import { listFundedBoosts } from '../../../db/promotions/potRepository';
 import { logger } from '../../../utils/logger';
 import { resolvePayers } from './transparency';
@@ -28,7 +27,7 @@ export function toPaidPromotion(
   };
 }
 
-type DisclosedPost = Pick<HydratedPostSummary, 'id' | 'paidPromotion' | 'promotionBalance'>;
+export type DisclosedPost = Pick<HydratedPostSummary, 'id' | 'paidPromotion' | 'promotionBalance'>;
 
 /**
  * Put on every post a Boost is funding right now the money backing it and who
@@ -42,7 +41,7 @@ export async function discloseBoosts(posts: readonly DisclosedPost[]): Promise<v
     delete post.paidPromotion;
     delete post.promotionBalance;
   }
-  if (!MtnConfig.promotion.enabled || posts.length === 0) return;
+  if (posts.length === 0) return;
   const funded = await listFundedBoosts([...new Set(posts.map((post) => post.id))]);
   if (funded.size === 0) return;
   const payers = await resolvePayers(
