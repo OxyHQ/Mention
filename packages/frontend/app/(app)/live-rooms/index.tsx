@@ -1,9 +1,10 @@
 import type React from 'react';
 import { useEffect, useState, useCallback } from 'react';
-import { View, Text, RefreshControl } from 'react-native';
+import { View, Text, RefreshControl, ScrollView } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Button } from '@oxy.so/bloom/button';
+import { Chip } from '@oxy.so/bloom/chip';
 import { OxyAdd } from '@oxy.so/bloom/icons/OxyAdd';
 import { OxyBroadcast } from '@oxy.so/bloom/icons/OxyBroadcast';
 import { RiCalendarLine } from '@oxy.so/bloom/icons/RiCalendarLine';
@@ -19,7 +20,12 @@ import { SEO } from '@/components/SEO';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import { useRoomUsers } from '@/hooks/useRoomUsers';
 import { useLiveRoom } from '@/context/LiveRoomContext';
-import { roomsService, type Room } from '@/lib/syraApi';
+import { roomsService, type Room, type RoomCategory } from '@/lib/syraApi';
+import {
+  LIVE_ROOM_CATEGORIES,
+  LIVE_ROOM_LANGUAGES,
+  liveRoomListFilters,
+} from '@/utils/liveRoomFilters';
 import { logger } from '@oxy.so/core/logger';
 import { presentSheet } from '@/utils/sheet';
 import { useTranslation } from 'react-i18next';
@@ -52,12 +58,68 @@ const SectionHeader = ({
   );
 };
 
+/**
+ * One row of chips per filter. A chip is a toggle: picking the one already picked
+ * clears it, and nothing picked means every room. The filters run on Syra.
+ */
+function RoomFilters({
+  category,
+  language,
+  onCategory,
+  onLanguage,
+}: {
+  category: RoomCategory | null;
+  language: string | null;
+  onCategory: (value: RoomCategory | null) => void;
+  onLanguage: (value: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <View className="mt-3" testID="live-room-filters">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+        accessibilityLabel={t('agora.category.label')}
+      >
+        {LIVE_ROOM_CATEGORIES.map((value) => (
+          <Chip
+            key={value}
+            selected={category === value}
+            onPress={() => onCategory(category === value ? null : value)}
+          >
+            {t(`agora.category.${value}`)}
+          </Chip>
+        ))}
+      </ScrollView>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 8, marginTop: 8 }}
+        accessibilityLabel={t('agora.language.label')}
+      >
+        {LIVE_ROOM_LANGUAGES.map(({ code, name }) => (
+          <Chip
+            key={code}
+            selected={language === code}
+            onPress={() => onLanguage(language === code ? null : code)}
+          >
+            {name}
+          </Chip>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
 const LiveRoomsScreen = () => {
   const router = useRouter();
   const { canUsePrivateApi } = useAuth();
   const theme = useTheme();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { joinLiveRoom } = useLiveRoom();
+  const [category, setCategory] = useState<RoomCategory | null>(null);
+  const [language, setLanguage] = useState<string | null>(null);
   const [liveRooms, setLiveRooms] = useState<Room[]>([]);
   const [scheduledRooms, setScheduledRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(false);
@@ -70,9 +132,15 @@ const LiveRoomsScreen = () => {
     try {
       setLoading(true);
       setLoadFailed(false);
+      // Both lists honour the picked filters; the live one is also ranked with the
+      // viewer's language first (`preferLanguage`), the others stay in the list.
+      const filters = liveRoomListFilters({ category, language }, i18n.language);
       const [live, scheduled] = await Promise.all([
-        roomsService.getRooms('live'),
-        roomsService.getRooms('scheduled'),
+        roomsService.getRooms('live', filters),
+        roomsService.getRooms('scheduled', {
+          category: filters.category,
+          language: filters.language,
+        }),
       ]);
       setLiveRooms(live);
       setScheduledRooms(scheduled);
@@ -84,7 +152,7 @@ const LiveRoomsScreen = () => {
       setHasFetched(true);
       setRefreshing(false);
     }
-  }, [canUsePrivateApi]);
+  }, [canUsePrivateApi, category, language, i18n.language]);
 
   useEffect(() => {
     loadRooms();
@@ -109,6 +177,7 @@ const LiveRoomsScreen = () => {
   useRoomUsers(allHostIds);
 
   const hasRooms = liveRooms.length > 0 || scheduledRooms.length > 0;
+  const filtered = category !== null || language !== null;
   const showSkeleton = loading && !hasFetched;
   // A failed refresh keeps the rooms already on screen; the error state only
   // takes over when there is nothing left to show.
@@ -125,6 +194,20 @@ const LiveRoomsScreen = () => {
           defaultValue: 'Check your connection and try again.',
         }),
         onRetry: loadRooms,
+      }}
+      containerStyle={{ paddingVertical: 48, paddingHorizontal: 20 }}
+    />
+  ) : !hasRooms && filtered ? (
+    <EmptyState
+      title={t('agora.filter.noMatchTitle')}
+      subtitle={t('agora.filter.noMatchSubtitle')}
+      sticker="liveRooms"
+      action={{
+        label: t('agora.filter.clear'),
+        onPress: () => {
+          setCategory(null);
+          setLanguage(null);
+        },
       }}
       containerStyle={{ paddingVertical: 48, paddingHorizontal: 20 }}
     />
@@ -229,6 +312,12 @@ const LiveRoomsScreen = () => {
             contentView
             contentContainerStyle={{ paddingBottom: 24 }}
           >
+            <RoomFilters
+              category={category}
+              language={language}
+              onCategory={setCategory}
+              onLanguage={setLanguage}
+            />
             {body}
           </ScreenScrollView>
         </SignInRequired>

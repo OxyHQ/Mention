@@ -101,3 +101,59 @@ it('uses presence responses without adding requester headers or defaults over se
     liveVisibility: 'speaking',
   });
 });
+
+describe('category, language and radio', () => {
+  const radio = {
+    id: 'station-1',
+    stationName: 'Radio Ejemplo',
+    officialSiteUrl: 'https://r.example',
+  };
+
+  it('keeps a known category, a language and a complete radio, and nothing else', async () => {
+    mockGet.mockResolvedValue({
+      rooms: [
+        { ...room, _id: 'a', category: 'music', language: 'es', radio },
+        { ...room, _id: 'b', category: 'gossip', radio: { id: 'x', stationName: 'No site' } },
+        { ...room, _id: 'c', radio: { ...radio, streamUrl: 'https://never-sent' } },
+      ],
+    });
+    const [a, b, c] = await getLiveRooms();
+    expect(a).toMatchObject({ category: 'music', language: 'es', radio });
+    expect(b).not.toHaveProperty('category');
+    expect(b).not.toHaveProperty('radio');
+    // Only the three documented radio fields survive.
+    expect(c?.radio).toEqual(radio);
+  });
+
+  it('sends the filters and the ranking hint as query params', async () => {
+    mockGet.mockResolvedValue({ rooms: [] });
+    await getLiveRooms('live', {
+      category: 'news',
+      language: 'es',
+      preferLanguage: 'es',
+      sort: 'trending',
+    });
+    expect(mockGet).toHaveBeenCalledWith('/rooms', {
+      params: {
+        status: 'live',
+        category: 'news',
+        language: 'es',
+        preferLanguage: 'es',
+        sort: 'trending',
+      },
+    });
+  });
+
+  it('files a removal request with the trimmed reason, and says when it could not', async () => {
+    mockPost.mockResolvedValue({});
+    expect(await roomsService.requestRadioRemoval('station-1', '  not authorised  ')).toBe(true);
+    expect(mockPost).toHaveBeenCalledWith('/radio-stations/station-1/removal-requests', {
+      reason: 'not authorised',
+    });
+
+    mockPost.mockRejectedValue(new Error('429'));
+    expect(await roomsService.requestRadioRemoval('station-1', 'again')).toBe(false);
+    expect(await roomsService.requestRadioRemoval('station-1', '   ')).toBe(false);
+    expect(await roomsService.requestRadioRemoval('', 'x')).toBe(false);
+  });
+});

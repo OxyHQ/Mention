@@ -6,6 +6,7 @@ import { OxyArrowRightS } from '@oxy.so/bloom/icons/OxyArrowRightS';
 import { OxyBroadcast } from '@oxy.so/bloom/icons/OxyBroadcast';
 import { RiCalendarLine } from '@oxy.so/bloom/icons/RiCalendarLine';
 import { useTheme } from '@oxy.so/bloom/theme';
+import { useTranslation } from 'react-i18next';
 import { LIVE_INDICATOR_COLOR, LIVE_INDICATOR_FOREGROUND_COLOR } from '@/styles/colors';
 
 export interface RoomCardData {
@@ -15,6 +16,9 @@ export interface RoomCardData {
   topic?: string | null;
   participants?: string[];
   host: string;
+  category?: string | null;
+  /** Set on an official radio room; the card then says whose broadcast it is. */
+  radio?: { stationName: string } | null;
 }
 
 interface RoomCardProps {
@@ -35,6 +39,7 @@ const RoomCard = memo(function RoomCard({
   style,
 }: RoomCardProps) {
   const theme = useTheme();
+  const { t } = useTranslation();
   const live = room.status === 'live';
   const listeners = room.participants?.length ?? 0;
   const compact = variant === 'compact';
@@ -69,7 +74,13 @@ const RoomCard = memo(function RoomCard({
           <Text className="mt-0.5 text-xs text-muted-foreground" numberOfLines={1}>
             {live ? `${listeners} listening` : room.status}
             {room.topic ? ` · ${room.topic}` : ''}
+            {room.category ? ` · ${t(`agora.category.${room.category}`)}` : ''}
           </Text>
+          {room.radio ? (
+            <Text className="mt-0.5 text-xs text-muted-foreground" numberOfLines={2}>
+              {t('agora.radio.label', { station: room.radio.stationName })}
+            </Text>
+          ) : null}
         </View>
         {onPress ? (
           <OxyArrowRightS width={18} height={18} fill={theme.colors.textSecondary} />

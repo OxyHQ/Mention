@@ -1796,7 +1796,40 @@
     "leftRoom": "Kamu telah keluar dari ruang",
     "leaveRoomFailed": "Gagal keluar dari ruang",
     "reportThankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman.",
-    "reportFailed": "Gagal mengirim laporan."
+    "reportFailed": "Gagal mengirim laporan.",
+    "category": {
+      "label": "Kategori",
+      "news": "Berita",
+      "music": "Musik",
+      "talk": "Obrolan",
+      "sports": "Olahraga",
+      "culture": "Budaya",
+      "education": "Pendidikan",
+      "technology": "Teknologi",
+      "business": "Bisnis",
+      "entertainment": "Hiburan",
+      "lifestyle": "Gaya hidup",
+      "other": "Lainnya"
+    },
+    "language": {
+      "label": "Bahasa",
+      "hint": "Jika dikosongkan, bahasa dan kategori diambil dari profil Anda."
+    },
+    "filter": {
+      "noMatchTitle": "Tidak ada ruang yang cocok",
+      "noMatchSubtitle": "Coba kategori atau bahasa lain.",
+      "clear": "Hapus filter"
+    },
+    "radio": {
+      "label": "Siaran resmi dari {{station}}, diputar dari situs webnya",
+      "officialSite": "Situs resmi",
+      "requestRemoval": "Minta penghapusan",
+      "removalPrompt": "Mengapa ruang radio ini perlu dihapus?",
+      "removalSend": "Kirim",
+      "removalCancel": "Batal",
+      "removalSent": "Terima kasih. Kami akan meninjau permintaan Anda.",
+      "removalFailed": "Permintaan tidak dapat dikirim. Coba lagi."
+    }
   },
   "screens": {
     "saved": {

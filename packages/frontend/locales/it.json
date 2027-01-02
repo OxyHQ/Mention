@@ -1819,7 +1819,40 @@
     "leftRoom": "Hai lasciato la stanza",
     "leaveRoomFailed": "Impossibile uscire dalla stanza",
     "reportThankYou": "Grazie per aiutare a mantenere sicura la nostra comunità.",
-    "reportFailed": "Impossibile inviare la segnalazione."
+    "reportFailed": "Impossibile inviare la segnalazione.",
+    "category": {
+      "label": "Categoria",
+      "news": "Notizie",
+      "music": "Musica",
+      "talk": "Conversazione",
+      "sports": "Sport",
+      "culture": "Cultura",
+      "education": "Istruzione",
+      "technology": "Tecnologia",
+      "business": "Economia",
+      "entertainment": "Intrattenimento",
+      "lifestyle": "Stile di vita",
+      "other": "Altro"
+    },
+    "language": {
+      "label": "Lingua",
+      "hint": "Se lasci vuoto, lingua e categoria vengono dal tuo profilo."
+    },
+    "filter": {
+      "noMatchTitle": "Nessuna stanza corrisponde",
+      "noMatchSubtitle": "Prova un'altra categoria o lingua.",
+      "clear": "Cancella filtri"
+    },
+    "radio": {
+      "label": "Trasmissione ufficiale di {{station}}, riprodotta dal suo sito web",
+      "officialSite": "Sito ufficiale",
+      "requestRemoval": "Richiedi la rimozione",
+      "removalPrompt": "Perché questa stanza radio dovrebbe essere rimossa?",
+      "removalSend": "Invia",
+      "removalCancel": "Annulla",
+      "removalSent": "Grazie. Esamineremo la tua richiesta.",
+      "removalFailed": "Impossibile inviare la richiesta. Riprova."
+    }
   },
   "screens": {
     "saved": {

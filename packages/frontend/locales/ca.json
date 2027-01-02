@@ -1819,7 +1819,40 @@
     "leftRoom": "Has sortit de la sala",
     "leaveRoomFailed": "No s'ha pogut sortir de la sala",
     "reportThankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura.",
-    "reportFailed": "No s'ha pogut enviar la denúncia."
+    "reportFailed": "No s'ha pogut enviar la denúncia.",
+    "category": {
+      "label": "Categoria",
+      "news": "Notícies",
+      "music": "Música",
+      "talk": "Conversa",
+      "sports": "Esports",
+      "culture": "Cultura",
+      "education": "Educació",
+      "technology": "Tecnologia",
+      "business": "Negocis",
+      "entertainment": "Entreteniment",
+      "lifestyle": "Estil de vida",
+      "other": "Altres"
+    },
+    "language": {
+      "label": "Llengua",
+      "hint": "Si ho deixes buit, la llengua i la categoria es prenen del teu perfil."
+    },
+    "filter": {
+      "noMatchTitle": "Cap sala coincideix",
+      "noMatchSubtitle": "Prova una altra categoria o llengua.",
+      "clear": "Esborra els filtres"
+    },
+    "radio": {
+      "label": "Emissió oficial de {{station}}, reproduïda des del seu web",
+      "officialSite": "Lloc oficial",
+      "requestRemoval": "Sol·licita la retirada",
+      "removalPrompt": "Per què s'hauria de retirar aquesta sala de ràdio?",
+      "removalSend": "Envia",
+      "removalCancel": "Cancel·la",
+      "removalSent": "Gràcies. Revisarem la teva sol·licitud.",
+      "removalFailed": "No s'ha pogut enviar la sol·licitud. Torna-ho a provar."
+    }
   },
   "screens": {
     "saved": {

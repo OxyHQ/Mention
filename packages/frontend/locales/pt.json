@@ -1819,7 +1819,40 @@
     "leftRoom": "Saíste da sala",
     "leaveRoomFailed": "Falha ao sair da sala",
     "reportThankYou": "Obrigado por ajudares a manter a nossa comunidade segura.",
-    "reportFailed": "Falha ao enviar a denúncia."
+    "reportFailed": "Falha ao enviar a denúncia.",
+    "category": {
+      "label": "Categoria",
+      "news": "Notícias",
+      "music": "Música",
+      "talk": "Conversa",
+      "sports": "Esportes",
+      "culture": "Cultura",
+      "education": "Educação",
+      "technology": "Tecnologia",
+      "business": "Negócios",
+      "entertainment": "Entretenimento",
+      "lifestyle": "Estilo de vida",
+      "other": "Outros"
+    },
+    "language": {
+      "label": "Idioma",
+      "hint": "Se deixar vazio, o idioma e a categoria vêm do seu perfil."
+    },
+    "filter": {
+      "noMatchTitle": "Nenhuma sala encontrada",
+      "noMatchSubtitle": "Tente outra categoria ou outro idioma.",
+      "clear": "Limpar filtros"
+    },
+    "radio": {
+      "label": "Transmissão oficial de {{station}}, reproduzida a partir do seu site",
+      "officialSite": "Site oficial",
+      "requestRemoval": "Solicitar remoção",
+      "removalPrompt": "Por que esta sala de rádio deve ser removida?",
+      "removalSend": "Enviar",
+      "removalCancel": "Cancelar",
+      "removalSent": "Obrigado. Vamos analisar o seu pedido.",
+      "removalFailed": "Não foi possível enviar o seu pedido. Tente novamente."
+    }
   },
   "screens": {
     "saved": {
