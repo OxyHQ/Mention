@@ -3,6 +3,9 @@ import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { PostUser } from '@mention/shared-types';
 import EngagementList from '../EngagementList';
+import LikesPage from '@/app/(app)/p/[id]/likes';
+import RepostsPage from '@/app/(app)/p/[id]/reposts';
+import { signInAs, signOutForTests } from '@/test-support/accountScope';
 
 /**
  * Regression harness for the "likes/boosts list shows every engager as
@@ -59,7 +62,25 @@ jest.mock('@oxy.so/core', () => ({
 }));
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+let mockId: string | string[] = 'post-1';
+let mockEpoch = 1;
+let mockViewer: string | null;
+let mockPending = false;
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useLocalSearchParams: () => ({ id: mockId }),
+  Redirect: 'Redirect',
+}));
+jest.mock('@oxy.so/services/ui/client', () => ({
+  useAuth: () => ({
+    user: mockViewer ? { id: mockViewer } : undefined,
+    canUsePrivateApi: !!mockViewer,
+    isAuthResolved: true,
+    isPrivateApiPending: mockPending,
+    oxyServices: { http: { getSessionEpoch: () => mockEpoch } },
+  }),
+  OxyAuthPrompt: 'Prompt',
+}));
 
 const mockGetPostLikes = jest.fn();
 const mockGetPostReposts = jest.fn();
@@ -272,4 +293,84 @@ it('navigates through the originating panel after closing the supporting list', 
   expect(onNavigate).toHaveBeenCalledTimes(1);
   expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(onNavigate.mock.invocationCallOrder[0]);
   await act(async () => renderer?.unmount());
+});
+
+describe('direct engagement links', () => {
+  let tree: TestRenderer.ReactTestRenderer;
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockId = 'linked-post';
+    mockProfilePresses.length = 0;
+    mockViewer = 'first';
+    mockPending = false;
+    signInAs(mockViewer);
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    signOutForTests();
+  });
+
+  it.each([
+    { Page: LikesPage, read: mockGetPostLikes, kind: 'likes' },
+    { Page: RepostsPage, read: mockGetPostReposts, kind: 'reposts' },
+  ])(
+    'keeps $kind private until sign-in and pushes the selected profile',
+    async ({ Page, read }) => {
+      read.mockResolvedValue({ users: [localEngager], hasMore: false });
+      mockViewer = null;
+      signInAs(null);
+      await act(async () => {
+        tree = TestRenderer.create(<Page />);
+      });
+      expect(tree.root.findAll((node) => String(node.type) === 'Prompt')).toHaveLength(1);
+      mockViewer = 'second';
+      mockPending = true;
+      await act(async () => {
+        tree.update(<Page />);
+      });
+      mockPending = false;
+      await act(async () => {
+        tree.update(<Page />);
+      });
+      expect(mockGetPostLikes).not.toHaveBeenCalled();
+      expect(mockGetPostReposts).not.toHaveBeenCalled();
+      await act(async () => signInAs(mockViewer));
+      expect(read).toHaveBeenCalledWith('linked-post', undefined);
+      expect(renderedTexts(tree)).toContain('Oxy');
+      await act(async () => mockProfilePresses[0]?.());
+      expect(mockPush).toHaveBeenCalledWith('/@oxy');
+    },
+  );
+
+  it('drops the old list and any outstanding page on session replacement', async () => {
+    let finish!: (value: unknown) => void;
+    mockGetPostLikes
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      )
+      .mockResolvedValueOnce({ users: [federatedEngager], hasMore: false });
+    await act(async () => {
+      tree = TestRenderer.create(<LikesPage />);
+    });
+    await act(async () => {
+      signInAs('second');
+      mockEpoch++;
+      signInAs('first');
+    });
+    await act(async () => finish({ users: [localEngager], hasMore: false }));
+    expect(mockGetPostLikes).toHaveBeenCalledTimes(2);
+    expect(renderedTexts(tree)).toContain('@gargron@mastodon.social');
+    expect(renderedTexts(tree)).not.toContain('Oxy');
+  });
+
+  it('does not request an invalid ID or reinterpret a repost link as a composer', async () => {
+    mockId = ['one', 'two'];
+    await act(async () => {
+      tree = TestRenderer.create(<RepostsPage />);
+    });
+    expect(tree.root.find((node) => String(node.type) === 'Redirect').props.href).toBe('/');
+    expect(mockGetPostReposts).not.toHaveBeenCalled();
+  });
 });

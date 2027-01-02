@@ -1,5 +1,5 @@
-import RepostScreen from '@/components/RepostScreen';
+import EngagementScreen from '@/components/Post/EngagementScreen';
 
-export default function RepostPage() {
-  return <RepostScreen />;
+export default function RepostsPage() {
+  return <EngagementScreen type="reposts" />;
 }
