@@ -289,6 +289,7 @@ export function createApp(deps: CreateAppDependencies): express.Express {
    */
   app.use('/webhooks', routes.crowdSourceWebhook);
   app.use('/webhooks', routes.peableBoostWebhook);
+  app.use('/webhooks', routes.peableTipsWebhook);
   // Oxy's signed account-deletion events (OxyHQ/Mention#1169). Same position and
   // the same reasoning: the body is a signed token read raw, the token is the
   // authentication, and no session, admission or CSRF layer may stand in front.

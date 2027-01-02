@@ -795,7 +795,9 @@
       "post": "publicou uma novidade",
       "poke": "deu-te um toque",
       "default": "interagiu com o teu conteúdo",
-      "privateMention": "enviou-lhe uma menção privada"
+      "privateMention": "enviou-lhe uma menção privada",
+      "tip": "enviou uma gorjeta para você",
+      "tipAmount": "enviou {{amount}} FAIR para você"
     },
     "forChannel": "Para {{channel}}",
     "someone": "Alguém",
@@ -3934,5 +3936,76 @@
     "whyOptOut": "Você pode ocultar recomendações com Boost nas configurações de privacidade.",
     "privacySettings": "Configurações de privacidade",
     "transparency": "Registro de transparência do Boost"
+  },
+  "tips": {
+    "action": {
+      "tip": "Gorjeta",
+      "tipProfile": "Dar uma gorjeta a {{name}}"
+    },
+    "sheet": {
+      "title": "Dar uma gorjeta a {{name}}",
+      "subtitle": "Escolha quantos FAIR enviar.",
+      "presetAmount": "{{amount}} FAIR",
+      "customLabel": "Outro valor (FAIR)",
+      "customPlaceholder": "0,00",
+      "continue": "Continuar",
+      "continueWithAmount": "Enviar {{amount}} FAIR",
+      "risk": "As transferências de FairCoin vão de carteira para carteira e não podem ser desfeitas depois de enviadas. Envie apenas o que quiser dar.",
+      "direct": "Os FAIR vão diretamente da sua carteira para a carteira própria de {{name}}. O Mention e a Oxy nunca os guardam e não cobram taxa.",
+      "amountEmpty": "Digite um valor.",
+      "amountFormat": "Digite um número, como 2,5.",
+      "amountPrecision": "Use no máximo 8 casas decimais.",
+      "amountTooSmall": "A menor gorjeta é de 0,01 FAIR.",
+      "amountTooLarge": "A maior gorjeta é de 10000 FAIR."
+    },
+    "checkout": {
+      "sent": "Sua gorjeta foi enviada.",
+      "closed": "Esta gorjeta não pode mais ser paga. Comece uma nova.",
+      "failed": "Sua gorjeta não foi concluída.",
+      "unavailable": "Esta gorjeta não pode ser paga agora. Tente novamente em instantes."
+    },
+    "errors": {
+      "unavailable": "As gorjetas não estão disponíveis agora. Tente novamente mais tarde.",
+      "notReceiving": "Este criador não está recebendo gorjetas agora.",
+      "selfTip": "Você não pode dar uma gorjeta a si mesmo.",
+      "blocked": "Você não pode enviar uma gorjeta para esta conta.",
+      "amountTooSmall": "Esse valor é pequeno demais para ser enviado. Tente um maior.",
+      "invalidAmount": "Esse valor não é válido.",
+      "walletMissing": "Crie primeiro a sua carteira Peable e depois vincule-a aqui.",
+      "alreadyLinked": "Sua carteira já está vinculada.",
+      "generic": "Algo deu errado. Tente novamente.",
+      "signIn": "Entre para enviar ou receber gorjetas."
+    },
+    "settings": {
+      "title": "Gorjetas",
+      "signInRequired": "Entre para receber gorjetas",
+      "signInRequiredDesc": "Vincule a sua própria carteira Peable para que as pessoas possam enviar FAIR a você.",
+      "walletSection": "Sua carteira",
+      "walletTitle": "Carteira FairCoin da Peable",
+      "walletDescription": {
+        "not_linked": "Vincule a sua própria carteira Peable para receber gorjetas. Você confirma na Peable, conectado com a sua própria conta, e o Mention usa apenas a chave pública.",
+        "pending": "Conclua a vinculação na Peable para começar a receber gorjetas.",
+        "active": "Sua carteira está vinculada. As gorjetas são pagas diretamente nela."
+      },
+      "link": "Vincular carteira",
+      "continueLinking": "Continuar na Peable",
+      "statusTitle": "Status",
+      "status": {
+        "not_linked": "Não vinculada",
+        "pending": "Aguardando a sua confirmação na Peable",
+        "active": "Vinculada"
+      },
+      "refresh": "Verificar status",
+      "receive": "Receber gorjetas",
+      "receiveDescription": "Mostra um botão de gorjeta no seu perfil e nas suas publicações.",
+      "direct": "As gorjetas vão diretamente da carteira de quem as envia para a sua. O Mention e a Oxy nunca as guardam e não cobram taxa.",
+      "risk": "As transferências de FairCoin vão de carteira para carteira e não podem ser desfeitas depois de enviadas.",
+      "receivedSection": "Recebidas",
+      "receivedTotal": "{{amount}} FAIR recebidos",
+      "receivedCount": "Gorjetas: {{count}}",
+      "receivedEmpty": "Ainda não há gorjetas.",
+      "receivedRow": "{{amount}} FAIR",
+      "receivedFrom": "De {{name}} · {{date}}"
+    }
   }
 }

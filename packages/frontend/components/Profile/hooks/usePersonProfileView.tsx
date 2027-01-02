@@ -2,6 +2,7 @@ import { useCommerceStorefront } from '@/hooks/useCommerceStorefront';
 import { Button } from '@oxy.so/bloom/button';
 import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
 import { ProfileChatButton } from '../ProfileChatButton';
+import { ProfileTipButton } from '@/components/Tips/ProfileTipButton';
 import type React from 'react';
 import { lazy, Suspense, useCallback, useEffect, useMemo } from 'react';
 import { Text, View } from 'react-native';
@@ -509,6 +510,14 @@ export function usePersonProfileView({
                   />
                 )}
                 {!isFederated && <ProfileChatButton profile={profileData} handle={handle} />}
+                {!isFederated && (
+                  <ProfileTipButton
+                    accountId={profileData.id}
+                    handle={handle}
+                    displayName={profileData.name?.displayName}
+                    eligible={!profileData.isBlocked && !profileData.isBlockedBy}
+                  />
+                )}
               </>
             ) : undefined
           }

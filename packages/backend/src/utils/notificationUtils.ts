@@ -567,6 +567,24 @@ export async function createChatRequestNotification(
 }
 
 /**
+ * Tell a creator a FairCoin tip arrived (`tip`; the actor is the tipper, the entity is the tip). Written
+ * ONCE per tip: a tip seen settled again (a redelivered webhook, a second read) finds its row and does
+ * nothing, where {@link createNotification} would float the row back to the top of the inbox. Block and
+ * mute decisions apply as they do to every other notification. Throws when the row cannot be written, so
+ * the caller retries rather than losing the notice.
+ */
+export async function writeTipNotification(item: CreateNotificationData): Promise<void> {
+  const decisions = await notificationDecisions([item]);
+  if (decisions && !decisions.has(dedupKey(item))) return;
+  const rows = await getDb()
+    .insert(notifications)
+    .values(item)
+    .onConflictDoNothing({ target: NOTIFICATION_CONFLICT_TARGET })
+    .returning();
+  await deliverNotifications(decisions ? rows : [], true);
+}
+
+/**
  * Tell `recipientId` about a statement of reasons about their content (`moderation`): that it
  * was restricted, that an appeal was decided or that the restriction was lifted. The row is the
  * statement's one notice: its first write delivers it, and each later step renews it (unread, newest) so

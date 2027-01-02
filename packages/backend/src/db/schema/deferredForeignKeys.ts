@@ -1,4 +1,5 @@
 import { membershipBillingReceipts } from './membershipBilling';
+import { creatorTipAccounts, tips } from './tips';
 import {
   postBoostAds,
   postBoostContributions,
@@ -198,6 +199,9 @@ const OXY_ACCOUNT_COLUMN_NAMES: ReadonlySet<string> = new Set([
   'actor_oxy_user_id',
   // The account a story's mention overlay names (`story_overlays`).
   'mentioned_oxy_user_id',
+  // The two people of a tip (`tips`): who paid and whose own Peable wallet received.
+  'tipper_oxy_user_id',
+  'creator_oxy_user_id',
 ]);
 
 /**
@@ -324,6 +328,21 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
     reason:
       'Peable/Oxy catalogue evidence identity. Its authoritative record lives in the owning service, not a local Mention table.',
   })),
+  {
+    table: creatorTipAccounts,
+    column: creatorTipAccounts.peableAccountId,
+    reason: "Peable's connected account for the creator; Peable owns it and it has no table here.",
+  },
+  {
+    table: tips,
+    column: tips.peableSessionId,
+    reason: "Peable's Checkout Session for the tip; Peable owns it and it has no table here.",
+  },
+  {
+    table: tips,
+    column: tips.peablePaymentIntentId,
+    reason: "Peable's payment for the tip; Peable owns it and it has no table here.",
+  },
   {
     table: membershipMedia,
     column: membershipMedia.fileId,

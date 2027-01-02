@@ -28,6 +28,7 @@ export function viewerCacheId(viewerId: ViewerId): string {
 export const publicQueryKeys = {
   ethosRules: () => [...PUBLIC_ROOT, 'ethos-rules'] as const,
   ethosCheck: (accountId: string) => [...PUBLIC_ROOT, 'ethos-check', accountId] as const,
+  tipEligibility: (accountId: string) => [...PUBLIC_ROOT, 'tip-eligibility', accountId] as const,
   commerceProducts: (query: string) => [...PUBLIC_ROOT, 'commerce-products', query] as const,
   all: () => PUBLIC_ROOT,
   customFeedReviews: (feedId: string) => [...PUBLIC_ROOT, 'custom-feed-reviews', feedId] as const,
@@ -200,6 +201,7 @@ export const viewerQueryKeys = {
   all: (viewerId: ViewerId) => ['viewer', viewerCacheId(viewerId)] as const,
   ethosStanding: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'ethos-standing'] as const,
+  tipSettings: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'tip-settings'] as const,
   /**
    * The viewer's central Mention personalization permission (mono colour).
    * Keyed by session and private-API availability too, so an account or session

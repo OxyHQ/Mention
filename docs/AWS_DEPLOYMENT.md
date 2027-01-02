@@ -234,6 +234,10 @@ Paid Boost is enabled and its disclosure stays off, both constants
 `BOOST_PEABLE_WEBHOOK_SECRET` is the only Boost setting a task can carry; the
 rest of [Boost's Peable settings](./boost.md#billing-and-tax-setup) are constants.
 
+FairCoin creator tips carry one secret the same way, `TIPS_PEABLE_WEBHOOK_SECRET` (the signing secret of the
+Peable webhook endpoint for `/webhooks/peable/tips`); the rest is Peable's binding of Mention's merchant
+([Creator tips](./tips.md#production-configuration)).
+
 ## Runtime secrets
 
 SSM Parameter Store is the ONE source of every backend and MCP runtime secret:

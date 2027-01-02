@@ -67,6 +67,7 @@ function createTestApp() {
     media: passThrough,
     crowdSourceWebhook: passThrough,
     peableBoostWebhook: passThrough,
+    peableTipsWebhook: passThrough,
     oxyAccountEvents: passThrough,
     oxyFileEvents: passThrough,
     mcpOAuth: passThrough,

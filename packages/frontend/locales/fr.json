@@ -795,7 +795,9 @@
       "post": "a publié une nouveauté",
       "poke": "t'a fait un signe",
       "default": "a interagi avec ton contenu",
-      "privateMention": "vous a envoyé une mention privée"
+      "privateMention": "vous a envoyé une mention privée",
+      "tip": "vous a envoyé un pourboire",
+      "tipAmount": "vous a envoyé {{amount}} FAIR"
     },
     "forChannel": "Pour {{channel}}",
     "someone": "Quelqu'un",
@@ -3934,5 +3936,76 @@
     "whyOptOut": "Vous pouvez masquer les recommandations avec Boost dans les paramètres de confidentialité.",
     "privacySettings": "Paramètres de confidentialité",
     "transparency": "Registre de transparence Boost"
+  },
+  "tips": {
+    "action": {
+      "tip": "Pourboire",
+      "tipProfile": "Laisser un pourboire à {{name}}"
+    },
+    "sheet": {
+      "title": "Laisser un pourboire à {{name}}",
+      "subtitle": "Choisissez combien de FAIR envoyer.",
+      "presetAmount": "{{amount}} FAIR",
+      "customLabel": "Autre montant (FAIR)",
+      "customPlaceholder": "0,00",
+      "continue": "Continuer",
+      "continueWithAmount": "Envoyer {{amount}} FAIR",
+      "risk": "Les transferts de FairCoin vont d'un portefeuille à l'autre et ne peuvent pas être annulés une fois envoyés. N'envoyez que ce que vous voulez donner.",
+      "direct": "Les FAIR vont directement de votre portefeuille au portefeuille personnel de {{name}}. Mention et Oxy ne les détiennent jamais et ne prélèvent aucuns frais.",
+      "amountEmpty": "Saisissez un montant.",
+      "amountFormat": "Saisissez un nombre, par exemple 2,5.",
+      "amountPrecision": "Utilisez 8 décimales au maximum.",
+      "amountTooSmall": "Le pourboire minimum est de 0,01 FAIR.",
+      "amountTooLarge": "Le pourboire maximum est de 10000 FAIR."
+    },
+    "checkout": {
+      "sent": "Votre pourboire a été envoyé.",
+      "closed": "Ce pourboire ne peut plus être payé. Démarrez-en un nouveau.",
+      "failed": "Votre pourboire n'a pas abouti.",
+      "unavailable": "Ce pourboire ne peut pas être payé pour le moment. Réessayez dans un instant."
+    },
+    "errors": {
+      "unavailable": "Les pourboires ne sont pas disponibles pour le moment. Réessayez plus tard.",
+      "notReceiving": "Ce créateur ne reçoit pas de pourboires pour le moment.",
+      "selfTip": "Vous ne pouvez pas vous laisser un pourboire à vous-même.",
+      "blocked": "Vous ne pouvez pas envoyer de pourboire à ce compte.",
+      "amountTooSmall": "Ce montant est trop petit pour être envoyé. Essayez-en un plus élevé.",
+      "invalidAmount": "Ce montant n'est pas valide.",
+      "walletMissing": "Créez d'abord votre portefeuille Peable, puis associez-le ici.",
+      "alreadyLinked": "Votre portefeuille est déjà associé.",
+      "generic": "Une erreur s'est produite. Réessayez.",
+      "signIn": "Connectez-vous pour envoyer ou recevoir des pourboires."
+    },
+    "settings": {
+      "title": "Pourboires",
+      "signInRequired": "Connectez-vous pour recevoir des pourboires",
+      "signInRequiredDesc": "Associez votre propre portefeuille Peable pour que l'on puisse vous envoyer des FAIR.",
+      "walletSection": "Votre portefeuille",
+      "walletTitle": "Portefeuille FairCoin Peable",
+      "walletDescription": {
+        "not_linked": "Associez votre propre portefeuille Peable pour recevoir des pourboires. Vous le confirmez sur Peable, connecté avec votre propre compte, et Mention n'utilise que sa clé publique.",
+        "pending": "Terminez l'association sur Peable pour commencer à recevoir des pourboires.",
+        "active": "Votre portefeuille est associé. Les pourboires y sont versés directement."
+      },
+      "link": "Associer le portefeuille",
+      "continueLinking": "Continuer sur Peable",
+      "statusTitle": "État",
+      "status": {
+        "not_linked": "Non associé",
+        "pending": "En attente de votre confirmation sur Peable",
+        "active": "Associé"
+      },
+      "refresh": "Vérifier l'état",
+      "receive": "Recevoir des pourboires",
+      "receiveDescription": "Affiche un bouton Pourboire sur votre profil et vos publications.",
+      "direct": "Les pourboires vont directement du portefeuille de l'expéditeur au vôtre. Mention et Oxy ne les détiennent jamais et ne prélèvent aucuns frais.",
+      "risk": "Les transferts de FairCoin vont d'un portefeuille à l'autre et ne peuvent pas être annulés une fois envoyés.",
+      "receivedSection": "Reçus",
+      "receivedTotal": "{{amount}} FAIR reçus",
+      "receivedCount": "Pourboires : {{count}}",
+      "receivedEmpty": "Aucun pourboire pour le moment.",
+      "receivedRow": "{{amount}} FAIR",
+      "receivedFrom": "De {{name}} · {{date}}"
+    }
   }
 }

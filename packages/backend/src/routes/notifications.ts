@@ -50,6 +50,7 @@ import {
 } from '../services/moderation/safety/muteWordMatcher';
 import { loadFollowedAuthorIds } from '../services/feed/viewerFollowGraph';
 import { moderationNoticesFor } from '../services/moderation/legal/statementNotice';
+import { tipNoticesFor } from '../services/tips/tipNotices';
 
 export { toPopulatedActor };
 
@@ -433,6 +434,10 @@ const listNotificationsHandler = async (req: AuthRequest, res: Response) => {
     const profilesMap = await profilesRead;
     const blockedActorIds = await blockedActorsRead;
     // A `moderation` row names a statement of reasons; what it says is read from the statement.
+    // A `tip` row names the settled tip behind it; what it was for is read from the tip.
+    const tipNotices = await tipNoticesFor(
+      notificationsToReturn.filter((n) => n.entityType === 'tip'),
+    );
     const moderationNotices = await moderationNoticesFor(
       notificationsToReturn.filter((n) => n.entityType === 'statement').map((n) => n.entityId),
     );
@@ -461,6 +466,7 @@ const listNotificationsHandler = async (req: AuthRequest, res: Response) => {
           preview,
           post: embeddedPost,
           moderation: moderationNotices.get(n.entityId),
+          tip: tipNotices.get(n.entityId),
           actorId_populated: toPopulatedActor(actor, n.actorId),
           // Present ONLY when the row was addressed somewhere other than the
           // viewer — i.e. to a channel they operate. Its absence is what the

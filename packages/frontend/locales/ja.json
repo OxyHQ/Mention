@@ -781,7 +781,9 @@
       "post": "新しい投稿を公開しました",
       "poke": "あなたをつつきました",
       "default": "あなたのコンテンツに反応しました",
-      "privateMention": "あなたに非公開メンションを送りました"
+      "privateMention": "あなたに非公開メンションを送りました",
+      "tip": "あなたにチップを贈りました",
+      "tipAmount": "あなたに{{amount}} FAIRを贈りました"
     },
     "forChannel": "{{channel}}宛て",
     "someone": "誰か",
@@ -3899,5 +3901,76 @@
     "whyOptOut": "Boost のあるおすすめは、プライバシー設定で非表示にできます。",
     "privacySettings": "プライバシー設定",
     "transparency": "Boost の透明性記録"
+  },
+  "tips": {
+    "action": {
+      "tip": "チップ",
+      "tipProfile": "{{name}}さんにチップを贈る"
+    },
+    "sheet": {
+      "title": "{{name}}さんにチップを贈る",
+      "subtitle": "送るFAIRの額を選んでください。",
+      "presetAmount": "{{amount}} FAIR",
+      "customLabel": "その他の金額（FAIR）",
+      "customPlaceholder": "0.00",
+      "continue": "次へ",
+      "continueWithAmount": "{{amount}} FAIRを贈る",
+      "risk": "FairCoinの送金はウォレットからウォレットへ直接行われ、送信後に取り消すことはできません。贈ってもよい分だけ送ってください。",
+      "direct": "FAIRはあなたのウォレットから{{name}}さん自身のウォレットへ直接送られます。MentionとOxyがFAIRを預かることはなく、手数料も受け取りません。",
+      "amountEmpty": "金額を入力してください。",
+      "amountFormat": "2.5のように数値を入力してください。",
+      "amountPrecision": "小数点以下は8桁までです。",
+      "amountTooSmall": "最小のチップは0.01 FAIRです。",
+      "amountTooLarge": "最大のチップは10000 FAIRです。"
+    },
+    "checkout": {
+      "sent": "チップを送りました。",
+      "closed": "このチップはもう支払えません。新しく始めてください。",
+      "failed": "チップを送れませんでした。",
+      "unavailable": "現在このチップは支払えません。しばらくしてからもう一度お試しください。"
+    },
+    "errors": {
+      "unavailable": "現在チップはご利用いただけません。しばらくしてからもう一度お試しください。",
+      "notReceiving": "このクリエイターは現在チップを受け付けていません。",
+      "selfTip": "自分自身にチップを贈ることはできません。",
+      "blocked": "このアカウントにチップを送ることはできません。",
+      "amountTooSmall": "金額が小さすぎて送れません。もう少し大きい金額をお試しください。",
+      "invalidAmount": "この金額は無効です。",
+      "walletMissing": "まずPeableウォレットを作成してから、ここで連携してください。",
+      "alreadyLinked": "ウォレットはすでに連携されています。",
+      "generic": "問題が発生しました。もう一度お試しください。",
+      "signIn": "チップを送受信するにはログインしてください。"
+    },
+    "settings": {
+      "title": "チップ",
+      "signInRequired": "チップを受け取るにはログインしてください",
+      "signInRequiredDesc": "自分のPeableウォレットを連携すると、FAIRを送ってもらえます。",
+      "walletSection": "あなたのウォレット",
+      "walletTitle": "Peable FairCoinウォレット",
+      "walletDescription": {
+        "not_linked": "チップを受け取るには、自分のPeableウォレットを連携します。Peableで本人としてログインして確認し、Mentionが使うのは公開鍵だけです。",
+        "pending": "チップを受け取り始めるには、Peableで連携を完了してください。",
+        "active": "ウォレットが連携されました。チップはウォレットに直接支払われます。"
+      },
+      "link": "ウォレットを連携",
+      "continueLinking": "Peableで続ける",
+      "statusTitle": "状態",
+      "status": {
+        "not_linked": "未連携",
+        "pending": "Peableでの確認待ち",
+        "active": "連携済み"
+      },
+      "refresh": "状態を確認",
+      "receive": "チップを受け取る",
+      "receiveDescription": "プロフィールと投稿にチップボタンを表示します。",
+      "direct": "チップは送った人のウォレットからあなた自身のウォレットへ直接届きます。MentionとOxyが預かることはなく、手数料も受け取りません。",
+      "risk": "FairCoinの送金はウォレットからウォレットへ直接行われ、送信後に取り消すことはできません。",
+      "receivedSection": "受け取り済み",
+      "receivedTotal": "受け取り合計：{{amount}} FAIR",
+      "receivedCount": "チップの数：{{count}}",
+      "receivedEmpty": "まだチップはありません。",
+      "receivedRow": "{{amount}} FAIR",
+      "receivedFrom": "{{name}}さんから · {{date}}"
+    }
   }
 }

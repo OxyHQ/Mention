@@ -23,9 +23,9 @@ import {
   boostTermsVersion,
 } from '../services/monetization/promotion/checkoutGateway';
 import { peableBoostCheckoutGateway } from '../services/monetization/promotion/peableBoostGateway';
-import type { RequestSafetyContext } from '../utils/safetyRequester';
 import { listTransparencyBoosts } from '../services/monetization/promotion/transparency';
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
+import { billingPayer } from '../utils/billingPayer';
 import { ageBandOf } from '../utils/ageBand';
 import { decodeChronoCursor } from '../utils/chronoCursor';
 import { logger } from '../utils/logger';
@@ -36,17 +36,6 @@ function paymentError(res: Response, error: unknown) {
   const failure = error instanceof BoostCheckoutError ? error : new BoostCheckoutError();
   if (failure.status === 503) logger.warn('Oxy Boost payment unavailable', { code: failure.code });
   return res.status(failure.status).json({ code: failure.code });
-}
-
-function billingPayer(req: RequestSafetyContext): string | undefined {
-  const accountId = req.user?.id;
-  if (!accountId || !req.accessToken || req.serviceApp || req.capability || req.mcp)
-    return undefined;
-  const actor = req.oxyActor;
-  if (actor && (actor.actorAccountId !== accountId || actor.effectiveAccountId !== accountId)) {
-    return undefined;
-  }
-  return accountId;
 }
 
 /** Every answer here depends on the viewer. */

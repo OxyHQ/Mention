@@ -1702,6 +1702,27 @@
       "when": 1798711084665,
       "tag": "0242_film_license_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 243,
+      "version": "7",
+      "when": 1798869826102,
+      "tag": "0243_creator_tips",
+      "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "7",
+      "when": 1798869827102,
+      "tag": "0244_notifications_accept_tip",
+      "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1798869828102,
+      "tag": "0245_validate_tip_notification_checks",
+      "breakpoints": true
     }
   ]
 }

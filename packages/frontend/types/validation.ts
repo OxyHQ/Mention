@@ -156,6 +156,13 @@ export const ZRawNotification = z.looseObject({
    * the post itself.
    */
   recipientId_populated: ZActor.optional(),
+  /** On a `tip` notification: what the settled tip it names was, read from the tip when the inbox is read. */
+  tip: z
+    .object({
+      amountFairBaseUnits: z.number(),
+      postId: z.string().nullable(),
+    })
+    .optional(),
 });
 
 export type TEmbeddedPost = z.infer<typeof ZEmbeddedPost>;

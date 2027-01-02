@@ -2,6 +2,7 @@ import { atprotoAccounts } from '../../../db/schema/atproto';
 import { membershipReviewAudits } from '../../../db/schema/membershipModeration';
 import { accountStorefronts } from '../../../db/schema/commerce';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
+import { creatorTipAccounts, tips } from '../../../db/schema/tips';
 import {
   postBoostAds,
   postBoostContributions,
@@ -653,6 +654,21 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     phase: 'account',
     table: membershipBillingReceipts,
     where: accountEq(membershipBillingReceipts.payerOxyUserId),
+  },
+  'creator_tip_accounts.oxyUserId|channel-account': {
+    phase: 'account',
+    table: creatorTipAccounts,
+    where: accountEq(creatorTipAccounts.oxyUserId),
+  },
+  'tips.tipperOxyUserId|channel-account': {
+    phase: 'account',
+    table: tips,
+    where: accountEq(tips.tipperOxyUserId),
+  },
+  'tips.creatorOxyUserId|channel-account': {
+    phase: 'account',
+    table: tips,
+    where: accountEq(tips.creatorOxyUserId),
   },
   'post_promotions.authorOxyUserId|channel-account': {
     phase: 'account',

@@ -42,6 +42,7 @@ export const SETTINGS_PAGE_IDS = [
   'privacy/tags-mentions',
   'privacy',
   'thread-preferences',
+  'tips',
 ] as const;
 const pageIds: ReadonlySet<string> = new Set(SETTINGS_PAGE_IDS);
 export function isSettingsPage(page: string): boolean {

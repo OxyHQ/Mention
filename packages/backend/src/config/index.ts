@@ -305,6 +305,9 @@ const environmentSchema = z
 
     /** Peable's signing secret for `POST /webhooks/peable/boost` (docs/boost.md). */
     BOOST_PEABLE_WEBHOOK_SECRET: trimmedOptionalString,
+
+    /** Peable's signing secret for `POST /webhooks/peable/tips` (docs/tips.md). */
+    TIPS_PEABLE_WEBHOOK_SECRET: trimmedOptionalString,
   })
   .superRefine((environment, context) => {
     if (
@@ -811,6 +814,13 @@ export const config = {
     returnUrl: environment.BOOST_PEABLE_RETURN_URL,
     taxCode: environment.BOOST_PEABLE_TAX_CODE,
     termsVersion: environment.BOOST_TERMS_VERSION,
+  }),
+  /**
+   * FairCoin tips to creators (docs/tips.md). The one setting is the webhook's signing secret: the merchant
+   * is the one Peable binds to Mention's workload, and the network follows that merchant's mode.
+   */
+  tipPayments: Object.freeze({
+    webhookSecret: environment.TIPS_PEABLE_WEBHOOK_SECRET,
   }),
   insights: {
     plusRequired: true,

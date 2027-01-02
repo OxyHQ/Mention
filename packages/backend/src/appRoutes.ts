@@ -72,6 +72,8 @@ import postBoostRoutes, { transparencyBoostRoutes } from './routes/postBoost.rou
 import communityNotesRoutes from './routes/communityNotes.routes';
 import { createCrowdSourceWebhookRoutes } from './routes/crowdSourceWebhook.routes';
 import { createPeableBoostWebhookRoutes } from './routes/peableBoostWebhook.routes';
+import { createPeableTipsWebhookRoutes } from './routes/peableTipsWebhook.routes';
+import tipsRoutes, { createPublicTipsRouter } from './routes/tips.routes';
 import { createOxyAccountEventsRoutes } from './routes/oxyAccountEvents.routes';
 import { createOxyFileEventsRoutes } from './routes/oxyFileEvents.routes';
 import trendingRoutes from './routes/trending.routes';
@@ -142,6 +144,8 @@ export interface AppRoutes {
   crowdSourceWebhook: RequestHandler;
   /** Peable Boost events are authenticated over the raw request body. */
   peableBoostWebhook: RequestHandler;
+  /** Peable's signed tip events, authenticated the same way (`POST /webhooks/peable/tips`). */
+  peableTipsWebhook: RequestHandler;
   /**
    * `POST /webhooks/oxy/account-events`. Mounted beside the CrowdSource webhook,
    * ahead of the JSON parser and every auth layer: the signed token in the body
@@ -219,6 +223,8 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use('/profile/by-handle', optionalAuth, profileByHandleRoutes);
   publicApi.use('/profile/connections', profileConnectionsRoutes);
   publicApi.use('/commerce', commerceRoutes);
+  // Whether a creator's profile shows the Tip action; the rest of `/tips` is the signed-in person's own.
+  publicApi.use('/tips/creators', createPublicTipsRouter());
   // An article body is as readable as the post it belongs to, and the
   // controller asks the post ACL for that. Auth stays OPTIONAL so a public
   // article is still readable anonymously; it is what supplies the viewer the
@@ -308,6 +314,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // the principal. That is the whole reason this is not a public mount.
   authenticatedApi.use('/community-notes', communityNotesRoutes);
   authenticatedApi.use('/pokes', pokesRoutes);
+  authenticatedApi.use('/tips', tipsRoutes);
   // Allo's chats inside Mention: telling someone with no chat device yet that a message waits.
   authenticatedApi.use('/allo', alloChatRequestsRoutes);
   authenticatedApi.use('/ethos', ethosStandingRoutes);
@@ -335,6 +342,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
       .use(mediaRateLimiter, createOptionalMcpAuth(), optionalAuth, mediaRoutes),
     crowdSourceWebhook: createCrowdSourceWebhookRoutes(),
     peableBoostWebhook: createPeableBoostWebhookRoutes(),
+    peableTipsWebhook: createPeableTipsWebhookRoutes(),
     oxyAccountEvents: createOxyAccountEventsRoutes(),
     oxyFileEvents: createOxyFileEventsRoutes(),
     mcpOAuth: createMcpOAuthRoutes(),
