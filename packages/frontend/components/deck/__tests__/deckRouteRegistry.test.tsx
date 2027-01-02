@@ -182,3 +182,12 @@ test('a rejected chunk reaches the error boundary and explicit retry loads it ag
     errorLog.mockRestore();
   }
 });
+
+it('keeps a single account session for the window, even when opening chats from a column', () => {
+  const modules = context(
+    ['./chat/index.tsx', './chat/[id].tsx', './chat/ch/[handle].tsx', './saved.tsx'],
+    async () => ({ default: Page }),
+  );
+  expect(createDeckRouteRegistry(modules).routes.map((route) => route.path)).toEqual(['/saved']);
+  expect(modules).not.toHaveBeenCalled();
+});

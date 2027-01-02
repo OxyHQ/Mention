@@ -1,41 +1,10 @@
 #!/usr/bin/env node
 
 /**
- * Preloads the route LAYOUT chunks every page loads, from the export itself.
- *
- *   node scripts/web-layout-preload.mjs dist          # write the preloads into dist/index.html
- *   node scripts/web-layout-preload.mjs dist --check  # verify them, change nothing
- *
- * WHY: `asyncRoutes: { web: 'production' }` (app.config.js) splits every route
- * file into its own chunk, the `_layout` files included. The startup JavaScript
- * is the only thing that names those chunks, so without a hint the browser asks
- * for the layouts only once `__common` and `entry` have downloaded and run.
- * A `<link rel="preload">` per layout chunk lets the
- * preload scanner fetch them beside the scripts. Measured on a local production
- * export (4x CPU, 150 ms RTT, ~9 Mbit/s, median of 5-7 interleaved cold loads):
- * LCP -280 ms on `/`, -500 ms on a post, -250 ms on a profile.
- *
- * WHY ONLY THREE: a layout is requested only when the URL's route branch
- * contains it. Tests of the Expo client with the preloads stripped showed that
- * the root layout, `(app)/_layout` and `(app)/(tabs)/_layout` load on every
- * path (`/`, `/explore`, `/@user`, `/p/<id>`, `/login`, `/settings`, ...); the
- * other five (`(auth)`, `[username]`, `[username]/lane`, `explore`,
- * `live-rooms`) load only on their own branches. This static shell serves every
- * path, so preloading those five on `/` fetched chunks nothing used and Chrome
- * warned "preloaded but not used within a few seconds" for each (once per
- * resource, repeated across loads). Like page chunks, they are per-URL and left
- * alone.
- *
- * WHERE THE URLS COME FROM: the startup JavaScript's own route context, which
- * maps each route file (`./(app)/_layout.tsx`) to its chunk through the
- * module's dependency map, each one checked against the export, so a preload is
- * the byte-for-byte URL the loader requests and the browser reuses it. If a
- * Metro or expo-router change hides one of the three from this scan the build
- * fails instead of silently preloading part of the set.
- *
- * NO `crossorigin`: the loader injects a plain same-origin `<script src>`
- * (`expo/src/async-require/fetchThenEval.web.ts`), so the preload must be a
- * no-cors request too or the browser downloads the chunk twice.
+ * The web entry imports the three persistent layouts. Preload that single
+ * script in the head while CSS loads. Other screens and their shared chunks
+ * follow Expo's route graph. CI verifies the layout sources in the entry,
+ * and the browser test checks that navigation reuses this request.
  */
 
 import { access, readFile, writeFile } from 'node:fs/promises';
@@ -46,44 +15,7 @@ import { startupScripts } from './web-font-preload.mjs';
 /** Marker so a second run neither duplicates nor silently keeps a stale tag. */
 const MARKER = 'data-route-layout';
 
-/** Route files (as keyed in the route context) whose layout loads on every URL. */
-export const ALWAYS_LOADED_LAYOUTS = [
-  './_layout.tsx',
-  './(app)/_layout.tsx',
-  './(app)/(tabs)/_layout.tsx',
-];
-
-/** `{"0":749,...,"paths":{"749":"/_expo/static/js/web/_layout-<hash>.js",...}}` */
-const DEPENDENCY_MAP = /\{"0":\d+(?:,"\d+":\d+)*,"paths":\{[^}]*\}\}/;
-
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * The chunk URL of each always-loaded layout, found in the startup JavaScript's
- * route context. Returns `{ urls, missing }`: sorted distinct URLs and the route
- * files that could not be resolved.
- */
-export function layoutChunkUrls(sources) {
-  const urls = new Set();
-  const missing = [];
-  for (const file of ALWAYS_LOADED_LAYOUTS) {
-    const entry = new RegExp(`"${escapeRegExp(file)}":\\{[^}]*?\\(d\\[(\\d+)\\],d\\.paths\\)`);
-    let url;
-    for (const source of sources) {
-      const map = source.match(DEPENDENCY_MAP);
-      const match = source.match(entry);
-      if (!map || !match) continue;
-      const dependencies = JSON.parse(map[0]);
-      url = dependencies.paths[dependencies[match[1]]];
-      if (url) break;
-    }
-    if (url) urls.add(url);
-    else missing.push(file);
-  }
-  return { urls: [...urls].sort(), missing };
-}
+const ENTRY = /^\/_expo\/static\/js\/web\/entry-[0-9a-f]{32}\.js$/;
 
 export function preloadTag(href) {
   return `<link rel="preload" href="${href}" as="script" ${MARKER}>`;
@@ -128,19 +60,14 @@ export async function resolveLayoutHrefs(outputDirectory) {
   const indexPath = resolve(outputDirectory, 'index.html');
   if (!(await exists(indexPath))) return { hrefs: [], failures: ['index.html is missing'] };
   const scripts = startupScripts(await readFile(indexPath, 'utf8'));
-  if (scripts.length === 0) {
-    return { hrefs: [], failures: ['index.html loads no same-origin <script src>'] };
+  const hrefs = scripts.filter((href) => ENTRY.test(href));
+  if (hrefs.length !== 1) {
+    return { hrefs: [], failures: ['Expected exactly one same-origin Expo entry script'] };
   }
-  const sources = await Promise.all(
-    scripts.map((src) => readFile(resolve(outputDirectory, `.${decodeURI(src)}`), 'utf8')),
-  );
-  const { urls: hrefs, missing } = layoutChunkUrls(sources);
-  const failures = missing.map(
-    (file) => `the startup JavaScript's route context does not resolve ${file} to a chunk`,
-  );
+  const failures = [];
   for (const href of hrefs) {
     if (!(await exists(resolve(outputDirectory, `.${decodeURI(href)}`)))) {
-      failures.push(`${href} is named by the startup JavaScript but is not in the export`);
+      failures.push(`${href} is named by the HTML but is not in the export`);
     }
   }
   return { hrefs, failures };
@@ -151,13 +78,14 @@ export async function checkLayoutPreloads(outputDirectory) {
   const { hrefs, failures } = await resolveLayoutHrefs(outputDirectory);
   if (failures.length > 0) return failures;
   const present = preloadHrefs(await readFile(resolve(outputDirectory, 'index.html'), 'utf8'));
+  if (new Set(present).size !== present.length) failures.push('Duplicate startup preload');
   for (const href of hrefs.filter((href) => !present.includes(href))) {
     failures.push(
       `index.html does not preload ${href} (run scripts/web-layout-preload.mjs after expo export)`,
     );
   }
   for (const href of present.filter((href) => !hrefs.includes(href))) {
-    failures.push(`index.html preloads ${href}, which the startup JavaScript does not name`);
+    failures.push(`index.html preloads ${href}, which is not the Expo entry`);
   }
   return failures;
 }
@@ -175,7 +103,7 @@ async function main() {
       for (const failure of failures) console.error(`- ${failure}`);
       process.exit(1);
     }
-    console.log(`index.html preloads the layout chunks every route loads: ${outputDirectory}`);
+    console.log(`index.html preloads the shared Expo layout entry: ${outputDirectory}`);
     return;
   }
 

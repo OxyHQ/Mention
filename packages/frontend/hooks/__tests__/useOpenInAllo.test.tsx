@@ -4,11 +4,8 @@ import { Linking, Platform } from 'react-native';
 import type { ActionMenuAction } from '@/components/common/actionMenuGroups';
 import { useOpenInAllo } from '../useOpenInAllo';
 
-/**
- * Binds the Allo Expo link contract
- * to the platform: `Linking` for the app scheme, `openExternalLink` for the web
- * app, and the app's action menu for the "not installed" offer.
- */
+const mockRouter = { push: jest.fn(), replace: jest.fn() };
+jest.mock('@/lib/navigation/router', () => ({ useRootRouter: () => mockRouter }));
 
 const mockShowActionMenu = jest.fn();
 jest.mock('@/components/common/ActionMenu', () => ({
@@ -83,29 +80,19 @@ it('keeps unavailable destinations inert', () => {
   expect(mockShowActionMenu).not.toHaveBeenCalled();
 });
 
-it('opens the HTTPS destination directly on web', async () => {
+it('keeps direct chats inside Mention web', () => {
   setOS('web');
   renderHook()();
-  await flush();
-  expect(mockOpenExternalLink).toHaveBeenCalledWith(LINKS.web);
+  expect(mockRouter.push).toHaveBeenCalledWith('/chat/abc');
   expect(openURL).not.toHaveBeenCalled();
-  expect(mockShowActionMenu).not.toHaveBeenCalled();
+  expect(mockOpenExternalLink).not.toHaveBeenCalled();
 });
 
-it('replaces an incoming chat route without opening another tab', () => {
+it('replaces the current route for web links with replace intent', () => {
   setOS('web');
-  const original = Object.getOwnPropertyDescriptor(window, 'location');
-  const replace = jest.fn();
-  try {
-    Object.defineProperty(window, 'location', { value: { replace }, configurable: true });
-    renderHook()('replace');
-    expect(replace).toHaveBeenCalledWith(LINKS.web);
-    expect(mockOpenExternalLink).not.toHaveBeenCalled();
-    expect(openURL).not.toHaveBeenCalled();
-  } finally {
-    if (original) Object.defineProperty(window, 'location', original);
-    else Reflect.deleteProperty(window, 'location');
-  }
+  renderHook()('replace');
+  expect(mockRouter.replace).toHaveBeenCalledWith('/chat/abc');
+  expect(mockOpenExternalLink).not.toHaveBeenCalled();
 });
 
 it('falls back to the same web destination if no application or store listing is available', async () => {

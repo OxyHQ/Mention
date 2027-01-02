@@ -11,3 +11,6 @@ export {
   useIsFocused,
   useFocusEffect,
 } from 'expo-router';
+
+// Chat has one Oxy session and navigation stack across the whole window.
+export { useRouter as useRootRouter } from 'expo-router';

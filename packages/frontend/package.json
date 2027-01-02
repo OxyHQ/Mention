@@ -1,6 +1,6 @@
 {
   "name": "@mention/frontend",
-  "main": "expo-router/entry",
+  "main": "./entry.js",
   "version": "2.3.0",
   "description": "Expo / React Native / Expo Router universal app for Mention",
   "license": "UNLICENSED",
