@@ -199,6 +199,11 @@
       "import": "./dist/commerce.js",
       "require": "./dist/commerce.js"
     },
+    "./tips": {
+      "types": "./dist/tips.d.ts",
+      "import": "./dist/tips.js",
+      "require": "./dist/tips.js"
+    },
     "./membership": {
       "types": "./dist/membership.d.ts",
       "import": "./dist/membership.js",

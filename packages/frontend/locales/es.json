@@ -791,7 +791,9 @@
       "post": "publicó una nueva actualización",
       "poke": "te hizo un poke",
       "default": "interactuó con tu contenido",
-      "privateMention": "te envió una mención privada"
+      "privateMention": "te envió una mención privada",
+      "tip": "te ha enviado una propina",
+      "tipAmount": "te ha enviado {{amount}} FAIR"
     },
     "forChannel": "Para {{channel}}",
     "someone": "Alguien",
@@ -4366,5 +4368,76 @@
     "whyOptOut": "Puedes ocultar las recomendaciones con Boost en los ajustes de privacidad.",
     "privacySettings": "Ajustes de privacidad",
     "transparency": "Registro de transparencia de Boost"
+  },
+  "tips": {
+    "action": {
+      "tip": "Propina",
+      "tipProfile": "Dar propina a {{name}}"
+    },
+    "sheet": {
+      "title": "Dar propina a {{name}}",
+      "subtitle": "Elige cuántos FAIR enviar.",
+      "presetAmount": "{{amount}} FAIR",
+      "customLabel": "Otra cantidad (FAIR)",
+      "customPlaceholder": "0,00",
+      "continue": "Continuar",
+      "continueWithAmount": "Enviar {{amount}} FAIR",
+      "risk": "Las transferencias de FairCoin van de monedero a monedero y no se pueden deshacer una vez enviadas. Envía solo lo que quieras dar.",
+      "direct": "Los FAIR van directamente de tu monedero al monedero propio de {{name}}. Mention y Oxy nunca los custodian y no cobran comisión.",
+      "amountEmpty": "Introduce una cantidad.",
+      "amountFormat": "Introduce un número, como 2,5.",
+      "amountPrecision": "Usa como máximo 8 decimales.",
+      "amountTooSmall": "La propina mínima es de 0,01 FAIR.",
+      "amountTooLarge": "La propina máxima es de 10000 FAIR."
+    },
+    "checkout": {
+      "sent": "Tu propina se ha enviado.",
+      "closed": "Esta propina ya no se puede pagar. Empieza una nueva.",
+      "failed": "Tu propina no se ha completado.",
+      "unavailable": "Esta propina no se puede pagar ahora mismo. Inténtalo de nuevo en un momento."
+    },
+    "errors": {
+      "unavailable": "Las propinas no están disponibles ahora mismo. Inténtalo más tarde.",
+      "notReceiving": "Este creador no está recibiendo propinas ahora mismo.",
+      "selfTip": "No puedes darte una propina a ti mismo.",
+      "blocked": "No puedes enviar una propina a esta cuenta.",
+      "amountTooSmall": "Esa cantidad es demasiado pequeña para enviarla. Prueba con una mayor.",
+      "invalidAmount": "Esa cantidad no es válida.",
+      "walletMissing": "Primero crea tu monedero de Peable y luego vincúlalo aquí.",
+      "alreadyLinked": "Tu monedero ya está vinculado.",
+      "generic": "Algo ha salido mal. Inténtalo de nuevo.",
+      "signIn": "Inicia sesión para enviar o recibir propinas."
+    },
+    "settings": {
+      "title": "Propinas",
+      "signInRequired": "Inicia sesión para recibir propinas",
+      "signInRequiredDesc": "Vincula tu propio monedero de Peable para que la gente pueda enviarte FAIR.",
+      "walletSection": "Tu monedero",
+      "walletTitle": "Monedero FairCoin de Peable",
+      "walletDescription": {
+        "not_linked": "Vincula tu propio monedero de Peable para recibir propinas. Lo confirmas en Peable, con tu propia sesión, y Mention solo usa su clave pública.",
+        "pending": "Termina de vincularlo en Peable para empezar a recibir propinas.",
+        "active": "Tu monedero está vinculado. Las propinas se pagan directamente en él."
+      },
+      "link": "Vincular monedero",
+      "continueLinking": "Continuar en Peable",
+      "statusTitle": "Estado",
+      "status": {
+        "not_linked": "Sin vincular",
+        "pending": "Esperando tu confirmación en Peable",
+        "active": "Vinculado"
+      },
+      "refresh": "Comprobar estado",
+      "receive": "Recibir propinas",
+      "receiveDescription": "Muestra un botón de propina en tu perfil y en tus publicaciones.",
+      "direct": "Las propinas van directamente del monedero de quien las envía al tuyo. Mention y Oxy nunca las custodian y no cobran comisión.",
+      "risk": "Las transferencias de FairCoin van de monedero a monedero y no se pueden deshacer una vez enviadas.",
+      "receivedSection": "Recibidas",
+      "receivedTotal": "{{amount}} FAIR recibidos",
+      "receivedCount": "Propinas: {{count}}",
+      "receivedEmpty": "Aún no hay propinas.",
+      "receivedRow": "{{amount}} FAIR",
+      "receivedFrom": "De {{name}} · {{date}}"
+    }
   }
 }

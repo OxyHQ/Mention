@@ -777,7 +777,9 @@
       "post": "hat etwas Neues gepostet",
       "poke": "hat dich angestupst",
       "default": "hat mit deinen Inhalten interagiert",
-      "privateMention": "hat dir eine private Erwähnung geschickt"
+      "privateMention": "hat dir eine private Erwähnung geschickt",
+      "tip": "hat dir ein Trinkgeld gesendet",
+      "tipAmount": "hat dir {{amount}} FAIR gesendet"
     },
     "forChannel": "Für {{channel}}",
     "someone": "Jemand",
@@ -4326,5 +4328,76 @@
     "whyOptOut": "Du kannst Empfehlungen mit Boost in den Datenschutzeinstellungen ausblenden.",
     "privacySettings": "Datenschutzeinstellungen",
     "transparency": "Boost-Transparenzregister"
+  },
+  "tips": {
+    "action": {
+      "tip": "Trinkgeld",
+      "tipProfile": "{{name}} ein Trinkgeld geben"
+    },
+    "sheet": {
+      "title": "{{name}} ein Trinkgeld geben",
+      "subtitle": "Wähle, wie viele FAIR du senden möchtest.",
+      "presetAmount": "{{amount}} FAIR",
+      "customLabel": "Anderer Betrag (FAIR)",
+      "customPlaceholder": "0,00",
+      "continue": "Weiter",
+      "continueWithAmount": "{{amount}} FAIR senden",
+      "risk": "FairCoin-Überweisungen gehen von Wallet zu Wallet und lassen sich nach dem Senden nicht rückgängig machen. Sende nur, was du wirklich geben möchtest.",
+      "direct": "Die FAIR gehen direkt von deiner Wallet an die eigene Wallet von {{name}}. Mention und Oxy verwahren sie nie und erheben keine Gebühr.",
+      "amountEmpty": "Gib einen Betrag ein.",
+      "amountFormat": "Gib eine Zahl ein, zum Beispiel 2,5.",
+      "amountPrecision": "Verwende höchstens 8 Nachkommastellen.",
+      "amountTooSmall": "Das kleinste Trinkgeld beträgt 0,01 FAIR.",
+      "amountTooLarge": "Das größte Trinkgeld beträgt 10000 FAIR."
+    },
+    "checkout": {
+      "sent": "Dein Trinkgeld wurde gesendet.",
+      "closed": "Dieses Trinkgeld kann nicht mehr bezahlt werden. Starte ein neues.",
+      "failed": "Dein Trinkgeld ist nicht durchgegangen.",
+      "unavailable": "Dieses Trinkgeld kann gerade nicht bezahlt werden. Versuche es gleich noch einmal."
+    },
+    "errors": {
+      "unavailable": "Trinkgelder sind gerade nicht verfügbar. Versuche es später noch einmal.",
+      "notReceiving": "Dieser Creator nimmt gerade keine Trinkgelder an.",
+      "selfTip": "Du kannst dir nicht selbst ein Trinkgeld geben.",
+      "blocked": "Du kannst diesem Konto kein Trinkgeld senden.",
+      "amountTooSmall": "Dieser Betrag ist zu klein zum Senden. Versuche einen größeren.",
+      "invalidAmount": "Dieser Betrag ist ungültig.",
+      "walletMissing": "Erstelle zuerst deine Peable-Wallet und verknüpfe sie dann hier.",
+      "alreadyLinked": "Deine Wallet ist bereits verknüpft.",
+      "generic": "Etwas ist schiefgelaufen. Versuche es noch einmal.",
+      "signIn": "Melde dich an, um Trinkgelder zu senden oder zu erhalten."
+    },
+    "settings": {
+      "title": "Trinkgelder",
+      "signInRequired": "Melde dich an, um Trinkgelder zu erhalten",
+      "signInRequiredDesc": "Verknüpfe deine eigene Peable-Wallet, damit dir andere FAIR senden können.",
+      "walletSection": "Deine Wallet",
+      "walletTitle": "Peable-FairCoin-Wallet",
+      "walletDescription": {
+        "not_linked": "Verknüpfe deine eigene Peable-Wallet, um Trinkgelder zu erhalten. Du bestätigst das bei Peable, angemeldet als du selbst, und Mention verwendet nur den öffentlichen Schlüssel.",
+        "pending": "Schließe die Verknüpfung bei Peable ab, um Trinkgelder zu erhalten.",
+        "active": "Deine Wallet ist verknüpft. Trinkgelder werden direkt dorthin gezahlt."
+      },
+      "link": "Wallet verknüpfen",
+      "continueLinking": "Weiter bei Peable",
+      "statusTitle": "Status",
+      "status": {
+        "not_linked": "Nicht verknüpft",
+        "pending": "Wartet auf deine Bestätigung bei Peable",
+        "active": "Verknüpft"
+      },
+      "refresh": "Status prüfen",
+      "receive": "Trinkgelder erhalten",
+      "receiveDescription": "Zeigt eine Trinkgeld-Schaltfläche auf deinem Profil und bei deinen Beiträgen.",
+      "direct": "Trinkgelder gehen direkt von der Wallet des Absenders an deine eigene. Mention und Oxy verwahren sie nie und erheben keine Gebühr.",
+      "risk": "FairCoin-Überweisungen gehen von Wallet zu Wallet und lassen sich nach dem Senden nicht rückgängig machen.",
+      "receivedSection": "Erhalten",
+      "receivedTotal": "{{amount}} FAIR erhalten",
+      "receivedCount": "Trinkgelder: {{count}}",
+      "receivedEmpty": "Noch keine Trinkgelder.",
+      "receivedRow": "{{amount}} FAIR",
+      "receivedFrom": "Von {{name}} · {{date}}"
+    }
   }
 }

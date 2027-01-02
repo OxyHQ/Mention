@@ -157,7 +157,7 @@ type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
 /**
  * The Settings → Notifications toggle that governs each type's PUSH. A type
- * absent here (poke, post, welcome, collab_*, chat_request) has no toggle of its own and
+ * absent here (poke, post, welcome, collab_*, chat_request, tip) has no toggle of its own and
  * answers only to the master `notifyPushEnabled` switch.
  */
 const PUSH_PREFERENCE_COLUMN = {
@@ -308,6 +308,7 @@ export async function formatPushForNotification(n: PushNotificationSource, looku
     follow: { title: 'New follower', body: `${actorName} followed you` },
     poke: { title: 'Poke!', body: `${actorName} poked you` },
     chat_request: { title: 'New message', body: `${actorName} sent you a message` },
+    tip: { title: 'New tip', body: `${actorName} sent you a tip` },
     welcome: { title: 'Welcome to Mention', body: 'Thanks for joining!' },
     moderation: {
       title: 'A decision about your content',

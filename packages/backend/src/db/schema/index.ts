@@ -57,6 +57,7 @@ export * from './commerce';
 export * from './memberships';
 
 export * from './membershipBilling';
+export * from './tips';
 
 export * from './traffic';
 

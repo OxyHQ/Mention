@@ -154,6 +154,9 @@ export const NOTIFICATION_TYPES = [
   // restriction was lifted (`services/moderation/legal`). Its entity is the statement
   // (`'statement'`, Oxy's id, the appeal screen's deep link); its actor is `system`.
   'moderation',
+  // Someone tipped the recipient in FairCoin (`services/tips`). The actor is the tipper and the entity
+  // is the tip, which Peable has settled by the time this is written.
+  'tip',
   // `'channel_invite'` was here and is gone, and it needed no production
   // reading to remove — which is worth stating, because the sibling column
   // below DID.
@@ -193,6 +196,7 @@ export const NOTIFICATION_TYPES = [
  *
  * `'statement'` names an Oxy statement of reasons (`moderation_statements.oxy_statement_id`); like
  * every cross-service id it carries no foreign key.
+ * `'tip'` names a `tips.id` (a settled FairCoin tip); no foreign key, like the rest, since the row is polymorphic.
  * `'story'` names a `stories.id` (a like, a reaction or a mention on a story). No foreign key,
  * like the rest: the story is swept a week after it comes down and its notification may stay.
  */
@@ -202,6 +206,7 @@ export const NOTIFICATION_ENTITY_TYPES = [
   'profile',
   'story',
   'statement',
+  'tip',
 ] as const;
 
 /** The entity types whose `entity_id` is a `posts.id`. */

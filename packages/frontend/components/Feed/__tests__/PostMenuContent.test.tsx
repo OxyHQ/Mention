@@ -71,6 +71,10 @@ const mockNoteSheets = {
   openAbout: jest.fn(),
   openWriteFlow: jest.fn(),
 };
+const mockOpenTipSheet = jest.fn();
+jest.mock('@/components/Tips/openTipSheet', () => ({
+  openTipSheet: (...args: unknown[]) => mockOpenTipSheet(...args),
+}));
 jest.mock('@/components/CommunityNotes/useCommunityNoteSheets', () => ({
   createCommunityNoteSheets: () => mockNoteSheets,
 }));
@@ -231,5 +235,46 @@ describe('PostMenuContent', () => {
 
     mockPosts.set('own', post('own', { isOwner: true }));
     expect(labels(post('own'))).not.toContain('Add community note');
+  });
+
+  describe('Tip', () => {
+    const tippable = (id: string, viewerState: Partial<HydratedPost['viewerState']> = {}) => {
+      const item = post(id, viewerState);
+      return { ...item, user: { ...item.user, tipsEnabled: true } } as HydratedPost;
+    };
+
+    it('is offered on a post whose author receives tips, and opens the tip sheet for that author and post', () => {
+      const item = tippable('tip-1');
+      const tip = rows(item).find((row) => row.label === 'tips.action.tip');
+      expect(tip).toBeDefined();
+      tip?.onPress();
+      expect(mockOpenTipSheet).toHaveBeenCalledWith({
+        creatorId: 'author-tip-1',
+        creatorName: 'Author',
+        postId: 'tip-1',
+      });
+    });
+
+    it('is not offered when the author does not receive tips', () => {
+      expect(labels(post('tip-2'))).not.toContain('tips.action.tip');
+    });
+
+    it('is not offered on your own post, or to a post of your own account', () => {
+      mockPosts.set('tip-own', tippable('tip-own', { isOwner: true }));
+      expect(labels(tippable('tip-own'))).not.toContain('tips.action.tip');
+      const mine = tippable('tip-mine');
+      mine.user = { ...mine.user, id: 'viewer-1' };
+      expect(labels(mine)).not.toContain('tips.action.tip');
+    });
+
+    it('asks a signed-out reader to sign in instead of opening the sheet', () => {
+      const signIn = jest.fn().mockResolvedValue(undefined);
+      mockAuth = { user: null, canUsePrivateApi: false, signIn };
+      rows(tippable('tip-3'))
+        .find((row) => row.label === 'tips.action.tip')
+        ?.onPress();
+      expect(signIn).toHaveBeenCalledTimes(1);
+      expect(mockOpenTipSheet).not.toHaveBeenCalled();
+    });
   });
 });

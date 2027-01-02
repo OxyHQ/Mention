@@ -1,6 +1,8 @@
 import { useMentionSettings } from '@/context/MentionSettingsContext';
 import { useAuth } from '@oxy.so/services/ui/client';
 import CommerceSettingsPage from './pages/commerce';
+import TipsSettingsPage from './pages/tips';
+import { RiHandCoinLine } from '@oxy.so/bloom/icons/RiHandCoinLine';
 import { RiShoppingBag3Line } from '@oxy.so/bloom/icons/RiShoppingBag3Line';
 import DeckSettingsPage from './pages/deck';
 import { useTranslation } from 'react-i18next';
@@ -70,6 +72,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('commerce.shop', { defaultValue: 'Shop' }),
       content: <CommerceSettingsPage />,
     },
+    tips: { title: t('tips.settings.title'), content: <TipsSettingsPage /> },
     deck: { title: t('deck.workspace.title', 'Deck'), content: <DeckSettingsPage /> },
     account: {
       title: t('settings.account.manageAccount', { defaultValue: 'Account' }),
@@ -226,6 +229,12 @@ export function useMentionSettingsPages(): MentionSettingsPages {
           page: 'commerce',
           label: pages.commerce.title,
           icon: RiShoppingBag3Line,
+        },
+        {
+          key: 'tips',
+          page: 'tips',
+          label: pages.tips.title,
+          icon: RiHandCoinLine,
         },
         {
           key: 'privacy',

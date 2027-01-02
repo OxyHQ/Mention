@@ -1,4 +1,7 @@
 import type { Theme } from '@oxy.so/bloom/theme';
+import { formatFairBaseUnits } from '@mention/shared-types/tips';
+import type { TRawNotification } from '@/types/validation';
+import { isRecord } from '@/utils/isRecord';
 
 import type { BloomIconComponent } from '@oxy.so/bloom';
 import { RiAtLine } from '@oxy.so/bloom/icons/RiAtLine';
@@ -8,6 +11,7 @@ import { RiDoubleQuotesL } from '@oxy.so/bloom/icons/RiDoubleQuotesL';
 import { OxyEdit } from '@oxy.so/bloom/icons/OxyEdit';
 import { OxyGroupFill } from '@oxy.so/bloom/icons/OxyGroupFill';
 import { RiHand } from '@oxy.so/bloom/icons/RiHand';
+import { RiHandCoinLine } from '@oxy.so/bloom/icons/RiHandCoinLine';
 import { OxyHeart3Fill } from '@oxy.so/bloom/icons/OxyHeart3Fill';
 import { OxyLock } from '@oxy.so/bloom/icons/OxyLock';
 import { RiShieldCheckLine } from '@oxy.so/bloom/icons/RiShieldCheckLine';
@@ -44,7 +48,7 @@ export interface NotificationDescriptor {
    * (e.g. "liked your post", "started following you"). Shared by single and
    * grouped rows — the actor(s) are the bold name above it.
    */
-  actionPhrase: (t: TranslateFn, moderationEvent?: unknown) => string;
+  actionPhrase: (t: TranslateFn, notification?: TRawNotification) => string;
 }
 
 /**
@@ -144,6 +148,18 @@ const DESCRIPTORS: Record<string, NotificationDescriptor> = {
     hasPreview: false,
     actionPhrase: (t) => t('notification.action.poke', { defaultValue: 'poked you' }),
   },
+  // A settled FairCoin tip (`services/tips`); the amount is read from the tip when the inbox is read.
+  tip: {
+    icon: RiHandCoinLine,
+    colorToken: 'success',
+    hasPreview: false,
+    actionPhrase: (t, notification) =>
+      notification?.tip
+        ? t('notification.action.tipAmount', {
+            amount: formatFairBaseUnits(notification.tip.amountFairBaseUnits),
+          })
+        : t('notification.action.tip'),
+  },
   collab_invite: {
     icon: OxyGroupFill,
     colorToken: 'primary',
@@ -171,8 +187,9 @@ const DESCRIPTORS: Record<string, NotificationDescriptor> = {
     hasPreview: false,
     // New statements can arrive via the socket before the inbox supplies
     // an event. Never guess whether the restriction still holds.
-    actionPhrase: (t, event) => {
-      switch (event) {
+    actionPhrase: (t, notification) => {
+      const notice = notification?.moderation;
+      switch (isRecord(notice) ? notice.event : undefined) {
         case 'restricted':
           return t('notification.moderation.restricted');
         case 'decided_upheld':

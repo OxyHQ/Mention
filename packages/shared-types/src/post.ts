@@ -1255,6 +1255,12 @@ export interface PostUser {
   isFederated?: boolean;
   federation?: { domain?: string; actorUri?: string; actorId?: string };
   instance?: string;
+  /**
+   * The account receives FairCoin tips: it linked its own Peable wallet and has tips switched on
+   * (docs/tips.md). Mention's own fact, stamped when a post is hydrated (`services/tips`), never part of the
+   * cached Oxy identity. Absent means no Tip action.
+   */
+  tipsEnabled?: boolean;
 }
 
 /** Bounded public identity carried beside legacy URL-only member facepiles. */

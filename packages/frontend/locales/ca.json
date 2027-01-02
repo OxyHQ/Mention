@@ -791,7 +791,9 @@
       "post": "ha publicat una novetat",
       "poke": "t'ha donat un toc",
       "default": "ha interaccionat amb el teu contingut",
-      "privateMention": "t'ha enviat una menció privada"
+      "privateMention": "t'ha enviat una menció privada",
+      "tip": "t'ha enviat una propina",
+      "tipAmount": "t'ha enviat {{amount}} FAIR"
     },
     "forChannel": "Per a {{channel}}",
     "someone": "Algú",
@@ -4366,5 +4368,76 @@
     "whyOptOut": "Pots amagar les recomanacions amb Boost a la configuració de privadesa.",
     "privacySettings": "Configuració de privadesa",
     "transparency": "Registre de transparència de Boost"
+  },
+  "tips": {
+    "action": {
+      "tip": "Propina",
+      "tipProfile": "Dona una propina a {{name}}"
+    },
+    "sheet": {
+      "title": "Dona una propina a {{name}}",
+      "subtitle": "Tria quants FAIR vols enviar.",
+      "presetAmount": "{{amount}} FAIR",
+      "customLabel": "Una altra quantitat (FAIR)",
+      "customPlaceholder": "0,00",
+      "continue": "Continua",
+      "continueWithAmount": "Envia {{amount}} FAIR",
+      "risk": "Les transferències de FairCoin van de moneder a moneder i no es poden desfer un cop enviades. Envia només el que vulguis donar.",
+      "direct": "Els FAIR van directament del teu moneder al moneder propi de {{name}}. Mention i Oxy no els custodien mai i no cobren cap comissió.",
+      "amountEmpty": "Introdueix una quantitat.",
+      "amountFormat": "Introdueix un número, com ara 2,5.",
+      "amountPrecision": "Fes servir com a màxim 8 decimals.",
+      "amountTooSmall": "La propina mínima és de 0,01 FAIR.",
+      "amountTooLarge": "La propina màxima és de 10000 FAIR."
+    },
+    "checkout": {
+      "sent": "La teva propina s'ha enviat.",
+      "closed": "Aquesta propina ja no es pot pagar. Comença'n una de nova.",
+      "failed": "La teva propina no s'ha completat.",
+      "unavailable": "Aquesta propina no es pot pagar ara mateix. Torna-ho a provar d'aquí a un moment."
+    },
+    "errors": {
+      "unavailable": "Les propines no estan disponibles ara mateix. Torna-ho a provar més tard.",
+      "notReceiving": "Aquest creador no està rebent propines ara mateix.",
+      "selfTip": "No et pots fer una propina a tu mateix.",
+      "blocked": "No pots enviar una propina a aquest compte.",
+      "amountTooSmall": "Aquesta quantitat és massa petita per enviar-la. Prova'n una de més gran.",
+      "invalidAmount": "Aquesta quantitat no és vàlida.",
+      "walletMissing": "Primer crea el teu moneder de Peable i després vincula'l aquí.",
+      "alreadyLinked": "El teu moneder ja està vinculat.",
+      "generic": "Alguna cosa ha anat malament. Torna-ho a provar.",
+      "signIn": "Inicia la sessió per enviar o rebre propines."
+    },
+    "settings": {
+      "title": "Propines",
+      "signInRequired": "Inicia la sessió per rebre propines",
+      "signInRequiredDesc": "Vincula el teu propi moneder de Peable perquè la gent et pugui enviar FAIR.",
+      "walletSection": "El teu moneder",
+      "walletTitle": "Moneder FairCoin de Peable",
+      "walletDescription": {
+        "not_linked": "Vincula el teu propi moneder de Peable per rebre propines. El confirmes a Peable, amb la teva pròpia sessió, i Mention només en fa servir la clau pública.",
+        "pending": "Acaba de vincular-lo a Peable per començar a rebre propines.",
+        "active": "El teu moneder està vinculat. Les propines s'hi paguen directament."
+      },
+      "link": "Vincula el moneder",
+      "continueLinking": "Continua a Peable",
+      "statusTitle": "Estat",
+      "status": {
+        "not_linked": "Sense vincular",
+        "pending": "Esperant la teva confirmació a Peable",
+        "active": "Vinculat"
+      },
+      "refresh": "Comprova l'estat",
+      "receive": "Rebre propines",
+      "receiveDescription": "Mostra un botó de propina al teu perfil i a les teves publicacions.",
+      "direct": "Les propines van directament del moneder de qui les envia al teu. Mention i Oxy no les custodien mai i no cobren cap comissió.",
+      "risk": "Les transferències de FairCoin van de moneder a moneder i no es poden desfer un cop enviades.",
+      "receivedSection": "Rebudes",
+      "receivedTotal": "{{amount}} FAIR rebuts",
+      "receivedCount": "Propines: {{count}}",
+      "receivedEmpty": "Encara no hi ha propines.",
+      "receivedRow": "{{amount}} FAIR",
+      "receivedFrom": "De {{name}} · {{date}}"
+    }
   }
 }

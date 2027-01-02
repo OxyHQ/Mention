@@ -438,7 +438,9 @@ export class PostHydrationService {
         for (const { post } of postsForHydration) {
           if (post.communityOxyUserId) extraUserIds.add(post.communityOxyUserId);
         }
-        const uMap = await buildUserMap(postsForHydration, extraUserIds);
+        const uMap = await buildUserMap(postsForHydration, extraUserIds, {
+          tipEligibility: options.tipEligibility !== false,
+        });
         const rMap = buildReplierAvatarsFromUserMap(replierAggResult.perPostRepliers, uMap);
         return {
           userMap: uMap,

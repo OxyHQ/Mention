@@ -210,6 +210,11 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
   },
 
   // ── Caller-scoped, or read-only. Safe to share the run's database. ──────────
+  provisionTipsPeable: {
+    scope: 'caller-scoped',
+    reason:
+      'Touches no Mention table: it talks to Peable through a client the suite supplies (a fake), so it reads and writes no rows here.',
+  },
   importOxyCareersJobs: {
     scope: 'caller-scoped',
     reason:

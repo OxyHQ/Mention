@@ -20,6 +20,8 @@ export function notificationSubjectHref({
   entityId,
 }: NotificationSubject): Href | null {
   if (type === 'chat_request') return '/chat';
+  // A tip opens where the creator sees what they received.
+  if (type === 'tip') return '/settings/tips';
   if (!entityId) return null;
   if (type === 'moderation') {
     return entityType === 'statement' && validStatementId(entityId)

@@ -109,7 +109,10 @@ async function loadList(
   );
   if (!shown.length) return EMPTY;
   const unindexed = new Set(shown.filter(thin).map((record) => String(record.id)));
-  const hydrated = await postHydrationService.hydratePosts(shown, { maxDepth: 0 });
+  const hydrated = await postHydrationService.hydratePosts(shown, {
+    maxDepth: 0,
+    tipEligibility: false,
+  });
   const uses = new Map<string, number>();
   for (const record of shown) {
     for (const other of record.hashtags ?? []) {

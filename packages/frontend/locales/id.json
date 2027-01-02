@@ -777,7 +777,9 @@
       "post": "memposting pembaruan baru",
       "poke": "mencolekmu",
       "default": "berinteraksi dengan kontenmu",
-      "privateMention": "mengirimi Anda sebutan pribadi"
+      "privateMention": "mengirimi Anda sebutan pribadi",
+      "tip": "mengirimimu tip",
+      "tipAmount": "mengirimimu {{amount}} FAIR"
     },
     "forChannel": "Untuk {{channel}}",
     "someone": "Seseorang",
@@ -4326,5 +4328,76 @@
     "whyOptOut": "Anda dapat menyembunyikan rekomendasi dengan Boost di pengaturan privasi.",
     "privacySettings": "Pengaturan privasi",
     "transparency": "Catatan transparansi Boost"
+  },
+  "tips": {
+    "action": {
+      "tip": "Tip",
+      "tipProfile": "Beri tip ke {{name}}"
+    },
+    "sheet": {
+      "title": "Beri tip ke {{name}}",
+      "subtitle": "Pilih berapa FAIR yang ingin dikirim.",
+      "presetAmount": "{{amount}} FAIR",
+      "customLabel": "Jumlah lain (FAIR)",
+      "customPlaceholder": "0,00",
+      "continue": "Lanjutkan",
+      "continueWithAmount": "Kirim {{amount}} FAIR",
+      "risk": "Transfer FairCoin berpindah dari dompet ke dompet dan tidak bisa dibatalkan setelah dikirim. Kirim hanya yang ingin kamu berikan.",
+      "direct": "FAIR langsung dikirim dari dompetmu ke dompet milik {{name}}. Mention dan Oxy tidak pernah menyimpannya dan tidak memungut biaya.",
+      "amountEmpty": "Masukkan jumlah.",
+      "amountFormat": "Masukkan angka, misalnya 2,5.",
+      "amountPrecision": "Gunakan paling banyak 8 angka desimal.",
+      "amountTooSmall": "Tip terkecil adalah 0,01 FAIR.",
+      "amountTooLarge": "Tip terbesar adalah 10000 FAIR."
+    },
+    "checkout": {
+      "sent": "Tipmu sudah terkirim.",
+      "closed": "Tip ini tidak bisa dibayar lagi. Mulai yang baru.",
+      "failed": "Tipmu tidak berhasil.",
+      "unavailable": "Tip ini tidak bisa dibayar saat ini. Coba lagi sebentar lagi."
+    },
+    "errors": {
+      "unavailable": "Tip sedang tidak tersedia. Coba lagi nanti.",
+      "notReceiving": "Kreator ini sedang tidak menerima tip.",
+      "selfTip": "Kamu tidak bisa memberi tip ke dirimu sendiri.",
+      "blocked": "Kamu tidak bisa mengirim tip ke akun ini.",
+      "amountTooSmall": "Jumlah itu terlalu kecil untuk dikirim. Coba jumlah yang lebih besar.",
+      "invalidAmount": "Jumlah itu tidak valid.",
+      "walletMissing": "Buat dompet Peable-mu dulu, lalu tautkan di sini.",
+      "alreadyLinked": "Dompetmu sudah tertaut.",
+      "generic": "Terjadi kesalahan. Coba lagi.",
+      "signIn": "Masuk untuk mengirim atau menerima tip."
+    },
+    "settings": {
+      "title": "Tip",
+      "signInRequired": "Masuk untuk menerima tip",
+      "signInRequiredDesc": "Tautkan dompet Peable milikmu agar orang bisa mengirim FAIR kepadamu.",
+      "walletSection": "Dompetmu",
+      "walletTitle": "Dompet FairCoin Peable",
+      "walletDescription": {
+        "not_linked": "Tautkan dompet Peable milikmu untuk menerima tip. Kamu mengonfirmasinya di Peable, masuk sebagai dirimu sendiri, dan Mention hanya memakai kunci publiknya.",
+        "pending": "Selesaikan penautan di Peable untuk mulai menerima tip.",
+        "active": "Dompetmu sudah tertaut. Tip dibayarkan langsung ke dalamnya."
+      },
+      "link": "Tautkan dompet",
+      "continueLinking": "Lanjutkan di Peable",
+      "statusTitle": "Status",
+      "status": {
+        "not_linked": "Belum tertaut",
+        "pending": "Menunggu konfirmasimu di Peable",
+        "active": "Tertaut"
+      },
+      "refresh": "Periksa status",
+      "receive": "Terima tip",
+      "receiveDescription": "Tampilkan tombol Tip di profil dan postinganmu.",
+      "direct": "Tip langsung dikirim dari dompet pengirim ke dompetmu. Mention dan Oxy tidak pernah menyimpannya dan tidak memungut biaya.",
+      "risk": "Transfer FairCoin berpindah dari dompet ke dompet dan tidak bisa dibatalkan setelah dikirim.",
+      "receivedSection": "Diterima",
+      "receivedTotal": "{{amount}} FAIR diterima",
+      "receivedCount": "Tip: {{count}}",
+      "receivedEmpty": "Belum ada tip.",
+      "receivedRow": "{{amount}} FAIR",
+      "receivedFrom": "Dari {{name}} · {{date}}"
+    }
   }
 }

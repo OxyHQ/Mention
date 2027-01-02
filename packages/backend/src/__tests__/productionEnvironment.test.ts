@@ -49,6 +49,7 @@ describe('the environment the backend reads', () => {
         'OXY_FILES_WEBHOOK_SECRET_PREVIOUS',
         'QUEUE_REDIS_URL',
         'REDIS_URL',
+        'TIPS_PEABLE_WEBHOOK_SECRET',
         'WEB_SHELL_ORIGIN',
       ].sort(),
     );

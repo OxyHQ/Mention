@@ -777,7 +777,9 @@
       "post": "发布了新动态",
       "poke": "戳了你一下",
       "default": "与你的内容进行了互动",
-      "privateMention": "向你发送了私密提及"
+      "privateMention": "向你发送了私密提及",
+      "tip": "给你打赏了",
+      "tipAmount": "给你打赏了 {{amount}} FAIR"
     },
     "forChannel": "{{channel}} 的通知",
     "someone": "某人",
@@ -4326,5 +4328,76 @@
     "whyOptOut": "你可以在隐私设置中隐藏带 Boost 的推荐。",
     "privacySettings": "隐私设置",
     "transparency": "Boost 透明度记录"
+  },
+  "tips": {
+    "action": {
+      "tip": "打赏",
+      "tipProfile": "打赏 {{name}}"
+    },
+    "sheet": {
+      "title": "打赏 {{name}}",
+      "subtitle": "选择要发送多少 FAIR。",
+      "presetAmount": "{{amount}} FAIR",
+      "customLabel": "其他金额（FAIR）",
+      "customPlaceholder": "0.00",
+      "continue": "继续",
+      "continueWithAmount": "打赏 {{amount}} FAIR",
+      "risk": "FairCoin 转账在钱包之间直接进行，一旦发送就无法撤销。请只发送你愿意赠送的数额。",
+      "direct": "FAIR 会直接从你的钱包发送到 {{name}} 自己的钱包。Mention 和 Oxy 从不保管这些 FAIR，也不收取任何费用。",
+      "amountEmpty": "请输入金额。",
+      "amountFormat": "请输入数字，例如 2.5。",
+      "amountPrecision": "最多支持 8 位小数。",
+      "amountTooSmall": "最小打赏金额为 0.01 FAIR。",
+      "amountTooLarge": "最大打赏金额为 10000 FAIR。"
+    },
+    "checkout": {
+      "sent": "你的打赏已发送。",
+      "closed": "这笔打赏已无法支付，请重新发起一笔。",
+      "failed": "你的打赏未能完成。",
+      "unavailable": "这笔打赏暂时无法支付，请稍后再试。"
+    },
+    "errors": {
+      "unavailable": "打赏功能暂时不可用，请稍后再试。",
+      "notReceiving": "该创作者目前不接收打赏。",
+      "selfTip": "你不能给自己打赏。",
+      "blocked": "你不能向该账号发送打赏。",
+      "amountTooSmall": "金额太小，无法发送，请尝试更大的金额。",
+      "invalidAmount": "该金额无效。",
+      "walletMissing": "请先创建你的 Peable 钱包，然后在此处关联。",
+      "alreadyLinked": "你的钱包已经关联。",
+      "generic": "出了点问题，请重试。",
+      "signIn": "登录后即可发送或接收打赏。"
+    },
+    "settings": {
+      "title": "打赏",
+      "signInRequired": "登录后即可接收打赏",
+      "signInRequiredDesc": "关联你自己的 Peable 钱包，别人就可以向你发送 FAIR。",
+      "walletSection": "你的钱包",
+      "walletTitle": "Peable FairCoin 钱包",
+      "walletDescription": {
+        "not_linked": "关联你自己的 Peable 钱包即可接收打赏。你需要以本人身份登录 Peable 进行确认，Mention 只会使用其公钥。",
+        "pending": "请在 Peable 完成关联，开始接收打赏。",
+        "active": "你的钱包已关联，打赏会直接支付到该钱包。"
+      },
+      "link": "关联钱包",
+      "continueLinking": "前往 Peable 继续",
+      "statusTitle": "状态",
+      "status": {
+        "not_linked": "未关联",
+        "pending": "等待你在 Peable 确认",
+        "active": "已关联"
+      },
+      "refresh": "检查状态",
+      "receive": "接收打赏",
+      "receiveDescription": "在你的个人资料和帖子上显示打赏按钮。",
+      "direct": "打赏会直接从发送者的钱包进入你自己的钱包。Mention 和 Oxy 从不保管，也不收取任何费用。",
+      "risk": "FairCoin 转账在钱包之间直接进行，一旦发送就无法撤销。",
+      "receivedSection": "已收到",
+      "receivedTotal": "共收到 {{amount}} FAIR",
+      "receivedCount": "打赏笔数：{{count}}",
+      "receivedEmpty": "还没有收到打赏。",
+      "receivedRow": "{{amount}} FAIR",
+      "receivedFrom": "来自 {{name}} · {{date}}"
+    }
   }
 }

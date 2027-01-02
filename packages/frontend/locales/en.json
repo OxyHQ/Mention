@@ -777,7 +777,9 @@
       "post": "posted a new update",
       "poke": "poked you",
       "default": "interacted with your content",
-      "privateMention": "sent you a private mention"
+      "privateMention": "sent you a private mention",
+      "tip": "sent you a tip",
+      "tipAmount": "sent you {{amount}} FAIR"
     },
     "forChannel": "For {{channel}}",
     "someone": "Someone",
@@ -4326,5 +4328,76 @@
     "whyOptOut": "You can hide boosted recommendations in your privacy settings.",
     "privacySettings": "Privacy settings",
     "transparency": "Boost transparency records"
+  },
+  "tips": {
+    "action": {
+      "tip": "Tip",
+      "tipProfile": "Tip {{name}}"
+    },
+    "sheet": {
+      "title": "Tip {{name}}",
+      "subtitle": "Choose how much FAIR to send.",
+      "presetAmount": "{{amount}} FAIR",
+      "customLabel": "Other amount (FAIR)",
+      "customPlaceholder": "0.00",
+      "continue": "Continue",
+      "continueWithAmount": "Tip {{amount}} FAIR",
+      "risk": "FairCoin transfers go from wallet to wallet and can't be undone once they're sent. Send only what you mean to give.",
+      "direct": "The FAIR goes straight from your wallet to {{name}}'s own wallet. Mention and Oxy never hold it and take no fee.",
+      "amountEmpty": "Enter an amount.",
+      "amountFormat": "Enter a number, like 2.5.",
+      "amountPrecision": "Use at most 8 decimal places.",
+      "amountTooSmall": "The smallest tip is 0.01 FAIR.",
+      "amountTooLarge": "The largest tip is 10000 FAIR."
+    },
+    "checkout": {
+      "sent": "Your tip was sent.",
+      "closed": "This tip can't be paid anymore. Start a new one.",
+      "failed": "Your tip didn't go through.",
+      "unavailable": "This tip can't be paid right now. Try again in a moment."
+    },
+    "errors": {
+      "unavailable": "Tips aren't available right now. Try again later.",
+      "notReceiving": "This creator isn't receiving tips right now.",
+      "selfTip": "You can't tip yourself.",
+      "blocked": "You can't send a tip to this account.",
+      "amountTooSmall": "That amount is too small to send. Try a larger one.",
+      "invalidAmount": "That amount isn't valid.",
+      "walletMissing": "Create your Peable wallet first, then link it here.",
+      "alreadyLinked": "Your wallet is already linked.",
+      "generic": "Something went wrong. Try again.",
+      "signIn": "Sign in to send or receive tips."
+    },
+    "settings": {
+      "title": "Tips",
+      "signInRequired": "Sign in to receive tips",
+      "signInRequiredDesc": "Link your own Peable wallet so people can send you FAIR.",
+      "walletSection": "Your wallet",
+      "walletTitle": "Peable FairCoin wallet",
+      "walletDescription": {
+        "not_linked": "Link your own Peable wallet to receive tips. You confirm it on Peable, signed in as yourself, and Mention only uses its public key.",
+        "pending": "Finish linking on Peable to start receiving tips.",
+        "active": "Your wallet is linked. Tips are paid straight into it."
+      },
+      "link": "Link wallet",
+      "continueLinking": "Continue on Peable",
+      "statusTitle": "Status",
+      "status": {
+        "not_linked": "Not linked",
+        "pending": "Waiting for your confirmation on Peable",
+        "active": "Linked"
+      },
+      "refresh": "Check status",
+      "receive": "Receive tips",
+      "receiveDescription": "Show a Tip button on your profile and posts.",
+      "direct": "Tips go straight from the sender's wallet to your own. Mention and Oxy never hold them and take no fee.",
+      "risk": "FairCoin transfers go from wallet to wallet and can't be undone once they're sent.",
+      "receivedSection": "Received",
+      "receivedTotal": "{{amount}} FAIR received",
+      "receivedCount": "Tips: {{count}}",
+      "receivedEmpty": "No tips yet.",
+      "receivedRow": "{{amount}} FAIR",
+      "receivedFrom": "From {{name}} · {{date}}"
+    }
   }
 }

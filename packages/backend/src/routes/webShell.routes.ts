@@ -634,6 +634,7 @@ async function fetchPostOg(post: PostRecord, safety: PostOgSafety): Promise<OgDa
     const [hydrated] = await postHydrationService.hydratePosts([post], {
       maxDepth: 1,
       includeLinkMetadata: true,
+      tipEligibility: false,
     });
     if (!hydrated?.user) return null;
     // The route already confirmed this author is public under a username, so a
@@ -720,7 +721,10 @@ async function hydrateReplies(
   const { chosen, eligible, failure } = selection;
   if (!chosen.length) return { replies: [], eligible, incomplete: Boolean(failure) };
   try {
-    const hydrated = await postHydrationService.hydratePosts(chosen, { maxDepth: 0 });
+    const hydrated = await postHydrationService.hydratePosts(chosen, {
+      maxDepth: 0,
+      tipEligibility: false,
+    });
     // What the origin counted is read only for the replies that look thin without it.
     const thinLooking = chosen.filter((reply) => isThinRecord(reply));
     const originReplies = thinLooking.length
@@ -2130,7 +2134,10 @@ async function resolveVideoPost(id: string, req: Request): Promise<VideoResoluti
       if (!coldRender && !(await drawPostRender(Date.now(), { verifiedCrawler }))) {
         throw new PostRenderBudgetSpentError();
       }
-      const [hydrated] = await postHydrationService.hydratePosts([post], { maxDepth: 1 });
+      const [hydrated] = await postHydrationService.hydratePosts([post], {
+        maxDepth: 1,
+        tipEligibility: false,
+      });
       if (!hydrated?.user) return null;
       // The page confirmed the author is public: a nameless one is a failed lookup, not a card.
       if (!getNormalizedUserHandle(hydrated.user)) throw new Error('post author did not resolve');

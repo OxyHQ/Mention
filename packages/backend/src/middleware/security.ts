@@ -513,6 +513,15 @@ export const alloChatRequestRateLimiter = rateLimit({
 });
 
 /**
+ * `POST /tips`, `POST /tips/settings/link` and `/sync`: each opens or reads something at Peable, so one
+ * account's rate is bounded well under a person's real use (a tip or two a minute).
+ */
+export const tipRateLimiter = rateLimit({
+  store: new RedisStore({ prefix: 'rate-limit:tips:', windowMs: 60 * 1000 }),
+  ...complianceOptions(20, 'Too many tip requests. Please slow down.'),
+});
+
+/**
  * The tighter limits of an account whose Ethos is NEGATIVE (`middleware/ethosLimits.ts`
  * applies them to no one else, and to no one at all while Oxy's scoring is off).
  * Existing limits above are untouched for everyone at or above zero. Hourly windows,
