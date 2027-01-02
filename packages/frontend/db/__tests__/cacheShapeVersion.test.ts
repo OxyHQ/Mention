@@ -50,6 +50,7 @@ const PERSISTED_POST_KEYS = [
   'parentPostId',
   'permissions',
   'promotionBalance',
+  'promotionBarred',
   'quotedPost',
   'quotedPostUnavailable',
   'quotedPostUrls',
@@ -60,7 +61,7 @@ const PERSISTED_POST_KEYS = [
 ] as const;
 
 /** The version that must ship with the key set above. */
-const VERSION_FOR_THESE_KEYS = 19;
+const VERSION_FOR_THESE_KEYS = 20;
 
 function makeFullyPopulatedPost(): HydratedPost {
   return {

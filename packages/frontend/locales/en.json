@@ -4352,7 +4352,8 @@
       "reported": "This post has been reported and cannot be boosted.",
       "unavailable": "This post cannot be boosted.",
       "othersDisabled": "The author has turned off Boosts from other accounts.",
-      "filmLicense": "This film’s license does not allow paid promotion."
+      "filmLicense": "This film’s license does not allow paid promotion.",
+      "roomLicense": "This live room’s license does not allow paid promotion, or it could not be confirmed."
     },
     "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
     "immediateStart": "I accept the {{terms}} and want the boost to start now; I understand that, once it has been applied, I lose the right to withdraw.",

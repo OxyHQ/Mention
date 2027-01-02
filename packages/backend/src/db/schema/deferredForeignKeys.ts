@@ -5,6 +5,7 @@ import {
   postBoostContributions,
   postBoostDecisions,
   postBoostImpressions,
+  syraRoomLicenses,
 } from './promotions';
 /**
  * Id-Shaped Columns That Carry No Foreign Key
@@ -780,6 +781,12 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
       'A Syra live-room id. Syra owns rooms and Mention persists no Room ' +
       'document — the reason a live room has no CrowdSource subject provider ' +
       'either.',
+  },
+  {
+    table: syraRoomLicenses,
+    column: syraRoomLicenses.roomId,
+    reason:
+      'Same as `content_room_id`: a room Syra owns, and the key of what it says of its licence.',
   },
   {
     table: posts,

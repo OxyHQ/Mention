@@ -65,7 +65,9 @@ const logger = createLogger('Schema');
 // v18 ADDS `quotedPostUrls` (the links a quote embed already shows), for the same
 // `storePost ?? post` reason as v11: a cached row would keep drawing the card.
 // v19: refresh cached posts for the current heart, film, audience and promotion fields.
-export const SCHEMA_VERSION = 19;
+// v20 ADDS `promotionBarred` (a post that may never be boosted), for the same `storePost ?? post`
+// reason as v11: a cached row would keep its Boost button.
+export const SCHEMA_VERSION = 20;
 
 /**
  * Create the full schema from scratch. Idempotent (IF NOT EXISTS).

@@ -1,7 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import express from 'express';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HydratedPost } from '@mention/shared-types';
 
 vi.mock('../../services/posts/access/postReadAccess', () => ({
@@ -58,6 +58,7 @@ import {
   postBoostAds,
   postBoostContributions,
   postBoostDecisions,
+  syraRoomLicenses,
 } from '../../db/schema/promotions';
 import { reports } from '../../db/schema/moderation';
 import { posts } from '../../db/schema/posts';
@@ -364,6 +365,109 @@ describe('Paid Boost', () => {
     const allowed = await client().post(`/posts/${open.id}/boost/contributions`).send(checkout);
     expect(allowed.body.code).toBe('payment_unavailable');
     expect((await client().get(`/posts/${open.id}/boost`)).body).toMatchObject({ eligible: true });
+  });
+
+  describe('a post with a live room', () => {
+    const allowed = { name: 'CC BY-SA 4.0', url: 'https://station.example/licence' };
+    // What Radio Tirso Libertaria states: its link is its own page, so the name is what says NC.
+    const noncommercial = { name: 'CC BY-NC-SA 4.0', url: 'https://rtl.sovmadrid.org/' };
+    const syra = new Map<string, { licence?: typeof allowed } | null | 'down'>();
+    const asked: string[] = [];
+
+    beforeEach(() => {
+      asked.length = 0;
+      vi.stubGlobal('fetch', async (input: URL) => {
+        const id = input.pathname.replace('/api/rooms/', '');
+        asked.push(id);
+        const radio = syra.get(id);
+        if (radio === 'down' || radio === undefined) return new Response(null, { status: 503 });
+        return Response.json({ room: { id, title: 'A room', radio } });
+      });
+    });
+    afterEach(async () => {
+      vi.unstubAllGlobals();
+      await getDb()
+        .delete(syraRoomLicenses)
+        .where(inArray(syraRoomLicenses.roomId, [...syra.keys()]));
+      syra.clear();
+    });
+
+    async function postWithRoom(radio: { licence?: typeof allowed } | null | 'down') {
+      const roomId = `room-${syra.size}-${Date.now()}`;
+      syra.set(roomId, radio);
+      const post = await seedPost(scope, {
+        postClassification: { status: 'baseline' },
+        content: {
+          variants: [{ source: 'author', text: 'Listen with me', tag: 'en' }],
+          room: { roomId, title: 'A room' },
+        },
+      });
+      return { post, roomId };
+    }
+    const shown = async (postId: string, roomId: string) => {
+      const dto = { id: postId, attachments: { room: { roomId } } } as HydratedPost;
+      await discloseBoosts([dto]);
+      attachPromotionBalances([dto]);
+      return dto;
+    };
+
+    it('is never boosted when the licence is noncommercial or cannot be confirmed', async () => {
+      for (const radio of [{ licence: noncommercial }, 'down'] as const) {
+        const { post, roomId } = await postWithRoom(radio);
+        const refused = await client(payer, 'adult', gateway)
+          .post(`/posts/${post.id}/boost/contributions`)
+          .send(checkout);
+        expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+        expect(refused.body.code).toBe('room-license');
+        const status = await client().get(`/posts/${post.id}/boost`);
+        expect(status.body).toMatchObject({ eligible: false, ineligibleReasons: ['room-license'] });
+        // No button: the app reads the mark, and an installed one needs an amount to draw it.
+        const dto = await shown(post.id, roomId);
+        expect(dto.promotionBarred).toBe(true);
+        expect(dto.promotionBalance).toBeUndefined();
+      }
+    });
+
+    it('can be boosted for a room with no radio, or one whose licence allows it', async () => {
+      for (const radio of [null, {}, { licence: allowed }]) {
+        const { post, roomId } = await postWithRoom(radio);
+        expect((await client().get(`/posts/${post.id}/boost`)).body).toMatchObject({
+          eligible: true,
+        });
+        const dto = await shown(post.id, roomId);
+        expect(dto.promotionBarred).toBeUndefined();
+        expect(dto.promotionBalance).toEqual({ currency: 'EUR', amount: 0 });
+      }
+    });
+
+    it('stops a Boost already paid for once the station turns noncommercial', async () => {
+      const { post, roomId } = await postWithRoom({ licence: allowed });
+      const id = await startPaidContribution(post.id);
+      const record = await loadPostRecord(post.id);
+      if (!record) throw new Error('the post is gone');
+      const now = new Date();
+      expect(await listDeliverablePots([record], viewer, now)).toMatchObject([{ id }]);
+
+      syra.set(roomId, { licence: noncommercial });
+      // Anyone opening the sheet asks Syra again, and the answer is what delivery reads.
+      await client().get(`/posts/${post.id}/boost`);
+      expect(await listDeliverablePots([record], viewer, now)).toEqual([]);
+      expect(await recordBoostImpression({ adId: id, postId: post.id, viewer, now })).toBe(false);
+      expect((await getPotBalances([post.id])).size).toBe(0);
+      const dto = await shown(post.id, roomId);
+      expect(dto).toMatchObject({ promotionBarred: true });
+      expect(dto.paidPromotion).toBeUndefined();
+      expect(dto.promotionBalance).toBeUndefined();
+    });
+
+    it('has no button until Syra has answered, and asks once in the background', async () => {
+      const { post, roomId } = await postWithRoom(null);
+      expect((await shown(post.id, roomId)).promotionBarred).toBe(true);
+      await vi.waitFor(async () =>
+        expect((await shown(post.id, roomId)).promotionBarred).toBeUndefined(),
+      );
+      expect(asked).toEqual([roomId]);
+    });
   });
 
   it('returns the unified Boost terms and admits only the payer’s direct session to checkout', async () => {

@@ -46,6 +46,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   reported: 'promotion.ineligible.reported',
   'others-boost-disabled': 'promotion.ineligible.othersDisabled',
   'film-license': 'promotion.ineligible.filmLicense',
+  'room-license': 'promotion.ineligible.roomLicense',
 };
 
 interface Props {

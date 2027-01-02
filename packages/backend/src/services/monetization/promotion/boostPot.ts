@@ -19,6 +19,7 @@ import {
 } from '../../../db/promotions/potRepository';
 import { loadUserSettings } from '../../../db/userProfile/userSettingsRepository';
 import { accountsWithClosedAudience } from '../../../db/userProfile/profileAudience';
+import { roomMayBePromoted } from '../../rooms/roomLicense';
 import { filmPostBarredFrom } from '../../watch/filmPermissions';
 import { boostIneligibility } from './eligibility';
 
@@ -32,17 +33,21 @@ export {
 export async function inspectBoost(postId: string, buyer: string, buyerIsProtected: boolean) {
   const post = await loadPostRecord(postId);
   if (!post) return null;
-  const [closed, reported, authorSettings, filmBarred] = await Promise.all([
+  const roomId = post.content?.room?.roomId;
+  const [closed, reported, authorSettings, filmBarred, roomAllowed] = await Promise.all([
     accountsWithClosedAudience(post.oxyUserId ? [post.oxyUserId] : []),
     hasBoostBlockingReport(postId),
     post.oxyUserId && post.oxyUserId !== buyer ? loadUserSettings(post.oxyUserId) : undefined,
     filmPostBarredFrom('promotion', postId),
+    roomId === undefined || roomMayBePromoted(roomId),
   ]);
   const reasons = boostIneligibility(post, {
     buyerIsProtected,
     authorAudienceClosed: closed.has(post.oxyUserId ?? ''),
   });
-  // A film whose license allows no promotion says so first, whatever else is wrong with the post.
+  // A film or a live room whose license allows no promotion says so first, whatever else is wrong
+  // with the post.
+  if (!roomAllowed) reasons.unshift('room-license');
   if (filmBarred) reasons.unshift('film-license');
   if (reported) reasons.push('reported');
   if (authorSettings?.privacy.allowBoostsFromOthers === false)
@@ -76,10 +81,12 @@ export async function boostPotView(postId: string, buyer: string, buyerIsProtect
  * Zero on the posts of a signed-in page that have received nothing; hydration put the amount on
  * the rest (`discloseBoosts`). It says nothing about who may boost what: `inspectBoost` answers
  * that when the sheet opens. Installed app builds draw the Boost button only on a post that
- * carries an amount.
+ * carries an amount, so a post that may never be boosted carries none.
  */
 export function attachPromotionBalances(posts: HydratedPost[]): void {
-  for (const post of posts) post.promotionBalance ??= euroBalance(0);
+  for (const post of posts) {
+    if (!post.promotionBarred) post.promotionBalance ??= euroBalance(0);
+  }
 }
 
 export async function listPayerWithdrawals(

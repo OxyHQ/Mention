@@ -2183,6 +2183,7 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
     'the remote actor uri of a federated post; never set for a local channel',
   ],
   ['push_tokens.deviceId', 'a device identifier'],
+  ['syra_room_licenses.roomId', 'a Syra live-room id, owned by Syra'],
   ['reports.crowdSourceCaseId', 'a CrowdSource case id'],
   ['reports.crowdSourceReportId', 'a CrowdSource report id'],
   ['reports.decisionId', 'a CrowdSource decision id'],

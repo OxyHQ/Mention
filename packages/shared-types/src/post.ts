@@ -1761,6 +1761,11 @@ export interface HydratedPostFilm {
 export interface HydratedPostSummary {
   paidPromotion?: PaidPromotion;
   promotionBalance?: PromotionBalance;
+  /**
+   * Set on a post that may never be boosted, because of the licence of the live room it attaches.
+   * It has no Boost button and no amount.
+   */
+  promotionBarred?: true;
   id: string;
   /**
    * Set on a published catalog film's post: which film it is. The app opens it at the film's page,

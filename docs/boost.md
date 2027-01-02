@@ -75,6 +75,13 @@ of the widget's last refresh. They appear only while `paidPromotion` is present:
 - Eligible posts are original, published, public, safety-eligible and classified, with an
   author whose audience is public. Reposts, replies, quotes, posts under review and posts
   subject to content warnings are excluded.
+- A post with a live room is excluded when the room's radio station broadcasts under a licence
+  that does not allow commercial use (CC BY-NC-SA), or one Mention does not recognise. Syra
+  owns the licence. Every purchase and every opening of the sheet asks Syra, and no answer is
+  a refusal (`room-license`). The answer is kept in `syra_room_licenses`, which delivery, ranking and the
+  feed read, and is asked for again within the hour while the post is being shown. Such a post
+  carries `promotionBarred` and no amount, so it has no Boost button, in installed apps either.
+  A post that only links to a room is an ordinary post.
 - Every purchase requires an explicit `political: false`. Mention rejects the classifier's
   `politics` topic and multilingual political, gambling and animal-sale matches. An edit
   or reclassification can exclude an existing Boost. A report immediately stops paid
