@@ -40,6 +40,30 @@ describe('coverage for a statistic', () => {
     expect(matches('children', text)).toBe(false);
   });
 
+  it.each([
+    'How can children get nutrition services in #GazaStrip?\n\nFrom screening children for malnutrition to family care.',
+    'كيف تساعدون الأطفال في غزة على التغذية؟ من فحوصات سوء التغذية للأطفال إلى العلاج.',
+    '¿Cómo mejora la nutrición de los niños en Gaza? Mediante el diagnóstico de desnutrición infantil.',
+  ])('retains a direct answer about child nutrition in the same place: %s', (text) => {
+    expect(matches('child_malnutrition', text)).toBe(true);
+  });
+
+  it.each([
+    'How is nutrition for children in Gaza? From a report in Sudan on children with malnutrition.',
+    'How is nutrition for children in Gaza? From screening for malnutrition in adults.',
+    'How are schools for children in Gaza? From screening for malnutrition among children.',
+    'Gaza: nutrition for children. From a study on malnutrition in children.',
+    'How are children in Gaza getting nutrition? #Sudan children experience malnutrition.',
+  ])('does not join unrelated answers: %s', (text) => {
+    expect(matches('child_malnutrition', text)).toBe(false);
+  });
+
+  it('keeps a breakdown of the same toll without mixing locations', () => {
+    expect(matches('children', 'People killed in Gaza. Several children were killed.')).toBe(true);
+    expect(matches('children', 'People killed in Gaza. Children killed in Sudan.')).toBe(false);
+    expect(matches('children', 'Gaza death toll. #WestBank: several children died.')).toBe(false);
+  });
+
   it('never credits a quote, parent or repost to its wrapper', () => {
     const context = { content: { text: 'Children killed in Gaza' } };
     expect(matches('children', 'Unrelated', { quotedPost: context, originalPost: context })).toBe(

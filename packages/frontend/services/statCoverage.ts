@@ -34,27 +34,58 @@ const hunger =
 const malnutrition =
   /\b(?:malnutrition|malnourished|acute wasting|desnutri\w*|malnutri\w*|subnutri\w*|unterernahr\w*)\b|سوء التغذية|سوء تغذية|תת תזונה|营养不良/u;
 
+// Short Q&A posts often put the place in the question and the specific
+// measure in the answer. Keep both the subject and population as anchors.
+// A new location, hashtag or headline is not an answer to that question.
+const nutrition = /\b(?:nutrition|nutricion|nutricio|nutricao|nutrizione|ernahrung)\b|تغذية/u;
+const answer = /^(?:from|by|with|desde|mediante|a traves|con|amb|avec|grace a|em|com)\b|^من\s/u;
+const changeOfPlace =
+  /#(?!gaza(?:strip)?\b)|\b(?:in|across|throughout|en|au|dans|em|from)\s+(?!gaza\b|the gaza strip\b)[A-ZÀ-Þ]|(?:^|\s)في\s+(?!غزة|قطاع غزة)/u;
+
+function childNutritionAnswer(question: string, reply?: string) {
+  return (
+    !!reply &&
+    /[?؟]$/u.test(question) &&
+    nutrition.test(question) &&
+    children.test(question) &&
+    answer.test(reply.toLowerCase()) &&
+    !changeOfPlace.test(reply) &&
+    children.test(reply.toLowerCase()) &&
+    malnutrition.test(reply.toLowerCase())
+  );
+}
+
 function gazaCoverage(metric: RegExp, population?: RegExp): StatCoverage {
   return {
     postFilter(post) {
       if (post.repost?.originalPost) return false;
       const content = post.content;
-      const text = [content?.title, content?.plainText || content?.text]
+      // Split before matching to avoid combining an unrelated headline,
+      // list of tags, or a change of location with a second sentence.
+      const sentences = [content?.title, content?.plainText || content?.text]
         .filter(Boolean)
         .join('. ')
         .replace(/https?:\/\/\S+|@[\w.-]+/giu, ' ')
         .replace(/(?:^|\n)\s*(?:#[^#\s]+\s*)+$/gu, ' ')
         .normalize('NFD')
         .replace(/[\u0300-\u036f\u064b-\u065f]/gu, '')
-        .toLowerCase();
-      // One sentence must describe the metric in Gaza. For a breakdown by
-      // age, the following sentence may give the breakdown of that same toll.
-      const sentences = text.split(/[.!?؟。;؛\n]+/u).filter((line) => line.trim().length > 0);
-      return sentences.some((line, index) => {
-        if (!gaza.test(line) || !metric.test(line)) return false;
+        .replace(/[?؟]/gu, '$&\n')
+        .split(/[.!。;؛\n]+/u)
+        .map((sentence) => sentence.trim())
+        .filter(Boolean);
+
+      return sentences.some((sentence, index) => {
+        const line = sentence.toLowerCase();
+        if (!gaza.test(line)) return false;
+        const following = sentences[index + 1];
+        if (!metric.test(line)) {
+          return metric === malnutrition && childNutritionAnswer(line, following);
+        }
         if (!population || population.test(line)) return true;
-        const next = sentences[index + 1];
-        return !!next && population.test(next) && metric.test(next);
+        // Allow a follow-up breakdown of the same metric, never another place.
+        if (!following || changeOfPlace.test(following)) return false;
+        const next = following.toLowerCase();
+        return population.test(next) && metric.test(next);
       });
     },
   };
