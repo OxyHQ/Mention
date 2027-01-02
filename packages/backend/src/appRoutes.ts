@@ -71,6 +71,7 @@ import moderationStatementsRoutes from './routes/moderationStatements.routes';
 import { createPostBoostRouter, transparencyBoostRoutes } from './routes/postBoost.routes';
 import { peableBoostCheckoutGateway } from './services/monetization/promotion/peableBoostGateway';
 import { createPayerAge } from './middleware/payerAge';
+import { createViewerAge } from './middleware/viewerAge';
 import communityNotesRoutes from './routes/communityNotes.routes';
 import { createCrowdSourceWebhookRoutes } from './routes/crowdSourceWebhook.routes';
 import { createPeableBoostWebhookRoutes } from './routes/peableBoostWebhook.routes';
@@ -180,6 +181,10 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use(createOptionalMentionCapabilityAuth());
   publicApi.use(createOptionalMcpAuth());
   publicApi.use(optionalAuth);
+  // Here, once whoever signs the request in has run (the app-wide rate limiter, or the
+  // authentications above), and before every route: the authenticated API is reached through this
+  // router too, so nothing with an age limit is served without the reader's age at hand.
+  publicApi.use(createViewerAge(oxy));
   if (config.deployment) {
     publicApi.use(optionalAuth, createDeploymentAdmission(config.deployment, true));
   }

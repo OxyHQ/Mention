@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { accountActorChainFromSession, type AgeBand } from '@oxy.so/contracts';
 import { OxyServer } from '@oxy.so/core/server';
 import express from 'express';
+import { adultSafetyFixture } from './adultSafety';
 
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64url');
 const token = (claims: Record<string, unknown>) =>
@@ -47,6 +48,24 @@ export async function oxyWithSession(
     safetyActions.push(req.body.action);
     if (safetyDown) return res.status(503).json({ error: 'UNAVAILABLE' });
     res.json({ ...answer, user: { ...user, ...(ageBand ? { ageBand } : {}) } });
+  });
+  // Nobody is blocked, restricted, followed or following.
+  api.get(['/privacy/blocked', '/privacy/restricted', '/users/mutual-ids'], (_req, res) =>
+    res.json({ data: [] }),
+  );
+  api.get(['/users/:id/following', '/users/:id/followers'], (_req, res) =>
+    res.json({ data: [], pagination: { total: 0, limit: 100, offset: 0, hasMore: false } }),
+  );
+  // Everybody has a public profile, and every post the app itself allows is readable.
+  api.get('/users/:id', (req, res) =>
+    res.json({ data: { ...user, id: req.params.id, username: req.params.id } }),
+  );
+  api.post('/users/by-ids', (req, res) =>
+    res.json({ data: req.body.ids.map((id: string) => ({ ...user, id, username: id })) }),
+  );
+  const { contentAccessBatch } = adultSafetyFixture();
+  api.post('/safety/service/content-access-batch', async (req, res) => {
+    res.json(await contentAccessBatch(req.body.input));
   });
   const server = api.listen(0, '127.0.0.1');
   await new Promise<void>((resolve) => server.once('listening', resolve));
