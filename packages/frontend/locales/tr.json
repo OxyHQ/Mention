@@ -1822,13 +1822,7 @@
     },
     "radio": {
       "label": "{{station}} resmi yayını, kendi web sitesinden oynatılıyor",
-      "officialSite": "Resmi site",
-      "requestRemoval": "Kaldırma talep et",
-      "removalPrompt": "Bu radyo odası neden kaldırılmalı?",
-      "removalSend": "Gönder",
-      "removalCancel": "İptal",
-      "removalSent": "Teşekkürler. Talebinizi inceleyeceğiz.",
-      "removalFailed": "Talebiniz gönderilemedi. Tekrar deneyin."
+      "officialSite": "Resmi site"
     }
   },
   "screens": {

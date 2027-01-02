@@ -1822,13 +1822,7 @@
     },
     "radio": {
       "label": "{{station}}官方广播，播放自其官方网站",
-      "officialSite": "官方网站",
-      "requestRemoval": "申请撤下",
-      "removalPrompt": "为什么应撤下这个电台房间？",
-      "removalSend": "发送",
-      "removalCancel": "取消",
-      "removalSent": "谢谢，我们会审核你的请求。",
-      "removalFailed": "无法发送请求，请重试。"
+      "officialSite": "官方网站"
     }
   },
   "screens": {

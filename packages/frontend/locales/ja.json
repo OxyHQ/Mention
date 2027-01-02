@@ -1822,13 +1822,7 @@
     },
     "radio": {
       "label": "{{station}}の公式放送（公式サイトから再生）",
-      "officialSite": "公式サイト",
-      "requestRemoval": "削除を依頼",
-      "removalPrompt": "このラジオルームを削除すべき理由を教えてください",
-      "removalSend": "送信",
-      "removalCancel": "キャンセル",
-      "removalSent": "ありがとうございます。リクエストを確認します。",
-      "removalFailed": "リクエストを送信できませんでした。もう一度お試しください。"
+      "officialSite": "公式サイト"
     }
   },
   "screens": {

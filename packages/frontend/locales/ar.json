@@ -1914,13 +1914,7 @@
     },
     "radio": {
       "label": "بث رسمي من {{station}}، يُشغَّل من موقعه الإلكتروني",
-      "officialSite": "الموقع الرسمي",
-      "requestRemoval": "طلب الإزالة",
-      "removalPrompt": "لماذا يجب إزالة غرفة الراديو هذه؟",
-      "removalSend": "إرسال",
-      "removalCancel": "إلغاء",
-      "removalSent": "شكرًا. سنراجع طلبك.",
-      "removalFailed": "تعذّر إرسال طلبك. حاول مرة أخرى."
+      "officialSite": "الموقع الرسمي"
     }
   },
   "screens": {

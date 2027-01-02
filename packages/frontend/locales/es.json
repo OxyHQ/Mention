@@ -1845,13 +1845,7 @@
     },
     "radio": {
       "label": "Emisión oficial de {{station}}, reproducida desde su web",
-      "officialSite": "Sitio oficial",
-      "requestRemoval": "Retirar",
-      "removalPrompt": "¿Por qué debería retirarse esta sala de radio?",
-      "removalSend": "Enviar",
-      "removalCancel": "Cancelar",
-      "removalSent": "Gracias. Revisaremos tu solicitud.",
-      "removalFailed": "No se pudo enviar tu solicitud. Inténtalo de nuevo."
+      "officialSite": "Sitio oficial"
     }
   },
   "screens": {

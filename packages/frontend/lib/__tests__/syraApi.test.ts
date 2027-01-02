@@ -143,17 +143,4 @@ describe('category, language and radio', () => {
       },
     });
   });
-
-  it('files a removal request with the trimmed reason, and says when it could not', async () => {
-    mockPost.mockResolvedValue({});
-    expect(await roomsService.requestRadioRemoval('station-1', '  not authorised  ')).toBe(true);
-    expect(mockPost).toHaveBeenCalledWith('/radio-stations/station-1/removal-requests', {
-      reason: 'not authorised',
-    });
-
-    mockPost.mockRejectedValue(new Error('429'));
-    expect(await roomsService.requestRadioRemoval('station-1', 'again')).toBe(false);
-    expect(await roomsService.requestRadioRemoval('station-1', '   ')).toBe(false);
-    expect(await roomsService.requestRadioRemoval('', 'x')).toBe(false);
-  });
 });

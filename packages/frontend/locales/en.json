@@ -1822,13 +1822,7 @@
     },
     "radio": {
       "label": "Official broadcast from {{station}}, played from its website",
-      "officialSite": "Official site",
-      "requestRemoval": "Request removal",
-      "removalPrompt": "Why should this radio room be taken down?",
-      "removalSend": "Send",
-      "removalCancel": "Cancel",
-      "removalSent": "Thanks. We will review your request.",
-      "removalFailed": "Couldn't send your request. Try again."
+      "officialSite": "Official site"
     }
   },
   "screens": {

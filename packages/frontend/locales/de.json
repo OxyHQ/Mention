@@ -1822,13 +1822,7 @@
     },
     "radio": {
       "label": "Offizielle Übertragung von {{station}}, abgespielt von der Website des Senders",
-      "officialSite": "Offizielle Website",
-      "requestRemoval": "Entfernung beantragen",
-      "removalPrompt": "Warum sollte dieser Radioraum entfernt werden?",
-      "removalSend": "Senden",
-      "removalCancel": "Abbrechen",
-      "removalSent": "Danke. Wir prüfen deine Anfrage.",
-      "removalFailed": "Deine Anfrage konnte nicht gesendet werden. Versuche es erneut."
+      "officialSite": "Offizielle Website"
     }
   },
   "screens": {

@@ -184,28 +184,9 @@ async function runRoomCommand(id: string, command: 'start' | 'end' | 'leave'): P
   }
 }
 
-/**
- * "Retirar": ask Syra's admins to take an official radio room down. Anyone who
- * can see the room may; it only queues the request, it never removes the room.
- */
-async function requestRadioRemoval(radioId: string, reason: string): Promise<boolean> {
-  const trimmed = reason.trim();
-  if (!radioId || !trimmed) return false;
-  try {
-    await syraLinkedClient.post(`/radio-stations/${radioId}/removal-requests`, {
-      reason: trimmed,
-    });
-    return true;
-  } catch (error) {
-    logger.warn('Radio removal request failed', { error });
-    return false;
-  }
-}
-
 export const roomsService = {
   getRooms,
   getRoom,
-  requestRadioRemoval,
   startRoom: (id: string) => runRoomCommand(id, 'start'),
   endRoom: (id: string) => runRoomCommand(id, 'end'),
   leaveRoom: (id: string) => runRoomCommand(id, 'leave'),

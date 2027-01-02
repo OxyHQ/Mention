@@ -1845,13 +1845,7 @@
     },
     "radio": {
       "label": "Emissió oficial de {{station}}, reproduïda des del seu web",
-      "officialSite": "Lloc oficial",
-      "requestRemoval": "Sol·licita la retirada",
-      "removalPrompt": "Per què s'hauria de retirar aquesta sala de ràdio?",
-      "removalSend": "Envia",
-      "removalCancel": "Cancel·la",
-      "removalSent": "Gràcies. Revisarem la teva sol·licitud.",
-      "removalFailed": "No s'ha pogut enviar la sol·licitud. Torna-ho a provar."
+      "officialSite": "Lloc oficial"
     }
   },
   "screens": {

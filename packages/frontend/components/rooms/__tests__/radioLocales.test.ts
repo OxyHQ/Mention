@@ -32,17 +32,7 @@ describe('radio and room-filter strings', () => {
   it.each(files)('%s names the station in the label and has every string', (file) => {
     const { radio, category, language, filter } = agora(file);
     expect(radio?.label).toContain('{{station}}');
-    for (const key of [
-      'officialSite',
-      'requestRemoval',
-      'removalPrompt',
-      'removalSend',
-      'removalCancel',
-      'removalSent',
-      'removalFailed',
-    ]) {
-      expect(radio?.[key]?.trim()).toBeTruthy();
-    }
+    expect(radio?.officialSite?.trim()).toBeTruthy();
     for (const name of ['label', ...LIVE_ROOM_CATEGORIES]) {
       expect(category?.[name]?.trim()).toBeTruthy();
     }
@@ -57,7 +47,6 @@ describe('radio and room-filter strings', () => {
     expect(agora('es.json').radio?.label).toBe(
       'Emisión oficial de {{station}}, reproducida desde su web',
     );
-    expect(agora('es.json').radio?.requestRemoval).toBe('Retirar');
     expect(agora('en.json').radio?.label).toBe(
       'Official broadcast from {{station}}, played from its website',
     );

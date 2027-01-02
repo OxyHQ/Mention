@@ -1822,13 +1822,7 @@
     },
     "radio": {
       "label": "Siaran resmi dari {{station}}, diputar dari situs webnya",
-      "officialSite": "Situs resmi",
-      "requestRemoval": "Minta penghapusan",
-      "removalPrompt": "Mengapa ruang radio ini perlu dihapus?",
-      "removalSend": "Kirim",
-      "removalCancel": "Batal",
-      "removalSent": "Terima kasih. Kami akan meninjau permintaan Anda.",
-      "removalFailed": "Permintaan tidak dapat dikirim. Coba lagi."
+      "officialSite": "Situs resmi"
     }
   },
   "screens": {
