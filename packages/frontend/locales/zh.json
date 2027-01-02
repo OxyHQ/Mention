@@ -2669,6 +2669,27 @@
       "add": "添加社区笔记"
     }
   },
+  "gemies": {
+    "chat": {
+      "retry": "重试",
+      "turnFailed": "Gemies 暂时无法回答。",
+      "turnFailedRetryHint": "请重试。",
+      "turnInterrupted": "Gemies 在完成前被中断。"
+    },
+    "sendFailed": "消息发送失败",
+    "usageLimit": {
+      "addCredits": "充值额度",
+      "creditsDescription": "请充值额度或升级套餐以继续聊天。你的消息仍在输入框中，可以直接重新发送。",
+      "creditsTitle": "你的额度已用完",
+      "dismiss": "暂不",
+      "modelDescription": "请升级套餐以使用此模型，或换另一个模型重新发送消息。",
+      "modelTitle": "此模型不在你的套餐中",
+      "upgrade": "升级套餐",
+      "waitDescription": "你可以在 {{time}} 后重新发送消息。消息仍在输入框中。",
+      "waitGeneric": "稍后即可重新发送消息。消息仍在输入框中。",
+      "waitTitle": "请稍慢一点"
+    }
+  },
   "alia": {
     "clientContext": "这位用户正在使用 Mention（一个包含帖子、回复、列表和信息流的社交网络），并向你寻求帮助。",
     "onScreen": "他们当前所在的页面是 {{path}}。",
@@ -3871,7 +3892,8 @@
       "pending": "此帖仍在进行资格审核。",
       "reported": "此帖已被举报，无法使用 Boost。",
       "unavailable": "此帖无法使用 Boost。",
-      "othersDisabled": "作者已关闭其他账户的 Boost。"
+      "othersDisabled": "作者已关闭其他账户的 Boost。",
+      "filmLicense": "此影片的许可不允许付费推广。"
     },
     "commercialNotice": "如果你使用 Boost 是为了推广产品、服务或业务，你必须自行在帖子中明确说明。Mention 不会为你添加广告标签。",
     "immediateStart": "我接受{{terms}}，并希望推广立即开始；我知道，推广一旦生效，我将失去撤回的权利。",

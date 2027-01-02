@@ -31,7 +31,7 @@ export function createFakePeable(livemode = false): FakePeable {
       id: `ca_${creatorId.replace(/\W/g, '')}`,
       object: 'connected_account',
       livemode,
-      external_ref: `mention-tip-creator:${creatorId}`,
+      external_ref: `mention:tip-creator:${creatorId}`,
       rails: ['faircoin'],
       faircoin: { network, status: 'pending', oxy_user_id: creatorId, registered_at: null },
     }) as unknown as ConnectedAccount;

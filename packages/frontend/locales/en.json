@@ -2669,6 +2669,27 @@
       "add": "Add community note"
     }
   },
+  "gemies": {
+    "chat": {
+      "retry": "Retry",
+      "turnFailed": "Gemies couldn't answer right now.",
+      "turnFailedRetryHint": "Try again.",
+      "turnInterrupted": "Gemies was interrupted before finishing."
+    },
+    "sendFailed": "Your message couldn't be sent",
+    "usageLimit": {
+      "addCredits": "Add credits",
+      "creditsDescription": "Add credits or upgrade your plan to keep chatting. Your message is still in the box, ready to send again.",
+      "creditsTitle": "You've run out of credits",
+      "dismiss": "Not now",
+      "modelDescription": "Upgrade your plan to use this model, or send your message again with another one.",
+      "modelTitle": "This model is not in your plan",
+      "upgrade": "Upgrade plan",
+      "waitDescription": "You can send your message again in {{time}}. It is still in the box.",
+      "waitGeneric": "You can send your message again in a moment. It is still in the box.",
+      "waitTitle": "Slow down a little"
+    }
+  },
   "alia": {
     "clientContext": "The person is using Mention, a social network for posts, replies, lists and feeds, and is asking you for help.",
     "onScreen": "They are on the screen {{path}}.",
@@ -3871,7 +3892,8 @@
       "pending": "This post is still being reviewed for eligibility.",
       "reported": "This post has been reported and cannot be boosted.",
       "unavailable": "This post cannot be boosted.",
-      "othersDisabled": "The author has turned off Boosts from other accounts."
+      "othersDisabled": "The author has turned off Boosts from other accounts.",
+      "filmLicense": "This film’s license does not allow paid promotion."
     },
     "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
     "immediateStart": "I accept the {{terms}} and want the boost to start now; I understand that, once it has been applied, I lose the right to withdraw.",

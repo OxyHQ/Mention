@@ -1021,15 +1021,13 @@ const VideoItem = memo<VideoItemProps>(
               postId={item.id}
               clipIndex={item.mediaIndex}
               promotionAction={
-                item.promotionBalance ? (
-                  <BoostAction
-                    postId={item.id}
-                    authorId={item.user?.id}
-                    balance={item.promotionBalance}
-                    promotion={item.paidPromotion}
-                    video
-                  />
-                ) : undefined
+                <BoostAction
+                  postId={item.id}
+                  authorId={item.user?.id}
+                  balance={item.promotionBalance}
+                  promotion={item.paidPromotion}
+                  video
+                />
               }
               onPostInfo={
                 item.paidPromotion

@@ -2695,6 +2695,27 @@
       "add": "Aggiungi nota della community"
     }
   },
+  "gemies": {
+    "chat": {
+      "retry": "Riprova",
+      "turnFailed": "Gemies non è riuscito a rispondere in questo momento.",
+      "turnFailedRetryHint": "Riprova.",
+      "turnInterrupted": "Gemies è stato interrotto prima di finire."
+    },
+    "sendFailed": "Non è stato possibile inviare il messaggio",
+    "usageLimit": {
+      "addCredits": "Aggiungi crediti",
+      "creditsDescription": "Aggiungi crediti o passa a un piano superiore per continuare a chattare. Il messaggio è ancora nella casella, pronto per essere inviato di nuovo.",
+      "creditsTitle": "Hai esaurito i crediti",
+      "dismiss": "Non ora",
+      "modelDescription": "Passa a un piano superiore per usare questo modello, oppure invia di nuovo il messaggio con un altro.",
+      "modelTitle": "Questo modello non è nel tuo piano",
+      "upgrade": "Passa a un piano superiore",
+      "waitDescription": "Potrai inviare di nuovo il messaggio tra {{time}}. È ancora nella casella.",
+      "waitGeneric": "Potrai inviare di nuovo il messaggio tra un momento. È ancora nella casella.",
+      "waitTitle": "Più piano"
+    }
+  },
   "alia": {
     "clientContext": "La persona sta usando Mention, un social network di post, risposte, liste e feed, e ti chiede aiuto.",
     "onScreen": "Si trova nella schermata {{path}}.",
@@ -3906,7 +3927,8 @@
       "pending": "L’idoneità di questo post è ancora in fase di verifica.",
       "reported": "Questo post è stato segnalato e non può ricevere un Boost.",
       "unavailable": "Questo post non può ricevere un Boost.",
-      "othersDisabled": "Chi ha scritto il post ha disattivato i Boost da parte di altri account."
+      "othersDisabled": "Chi ha scritto il post ha disattivato i Boost da parte di altri account.",
+      "filmLicense": "La licenza di questo film non consente la promozione a pagamento."
     },
     "commercialNotice": "Se dai un Boost a questo post per promuovere un prodotto, un servizio o un’attività, devi indicarlo chiaramente nel post. Mention non aggiungerà per te alcuna etichetta pubblicitaria.",
     "immediateStart": "Accetto i {{terms}} e voglio che il boost inizi subito; so che, una volta applicato, perdo il diritto di recesso.",

@@ -1,16 +1,18 @@
 import { PeableError } from '@peable.to/sdk';
-import { MENTION_SERVICE_APPLICATION_ID } from '@oxy.so/mention-contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { createPeableTipGateway, type TipPeableClient } from '../../services/tips/peableTipGateway';
 import { TipError, toTipError } from '../../services/tips/tipError';
 
 function fakeClient(overrides: Record<string, unknown> = {}) {
   const client = {
-    merchants: {
-      retrieve: vi.fn(async () => ({
-        oxy_app_id: MENTION_SERVICE_APPLICATION_ID,
-        livemode: false,
-      })),
+    products: {
+      list: vi.fn(() =>
+        (async function* () {
+          yield { id: 'prod_boost', livemode: false, metadata: {} };
+          yield { id: 'prod_tip', livemode: false, metadata: { mention_product: 'mention_tip' } };
+        })(),
+      ),
+      create: vi.fn(async () => ({ id: 'prod_new', livemode: false, metadata: {} })),
     },
     connectedAccounts: {
       create: vi.fn(async () => ({ id: 'ca_1' })),
@@ -52,7 +54,7 @@ describe('the Peable tip gateway', () => {
     expect(opened).toEqual(['creator-1']);
     expect(client.connectedAccounts.create).toHaveBeenCalledWith(
       {
-        external_ref: 'mention-tip-creator:creator-1',
+        external_ref: 'mention:tip-creator:creator-1',
         faircoin: { network: 'testnet', oxy_user_id: 'creator-1' },
       },
       { idempotencyKey: 'mention-tip-account:creator-1:testnet' },
@@ -98,7 +100,7 @@ describe('the Peable tip gateway', () => {
           price_data: {
             currency: 'FAIR',
             unit_amount: '250000000',
-            product_data: { name: 'Mention tip' },
+            product: 'prod_tip',
           },
         },
       ],
@@ -122,24 +124,68 @@ describe('the Peable tip gateway', () => {
     }
   });
 
-  it('follows the bound merchant’s mode for the network, and refuses any other merchant', async () => {
+  it('follows its scope’s mode for the network, read from the tip product', async () => {
     const live = fakeClient({
-      merchants: {
-        retrieve: vi.fn(async () => ({
-          oxy_app_id: MENTION_SERVICE_APPLICATION_ID,
-          livemode: true,
-        })),
+      products: {
+        list: vi.fn(() =>
+          (async function* () {
+            yield {
+              id: 'prod_tip',
+              livemode: true,
+              metadata: { mention_product: 'mention_tip' },
+            };
+          })(),
+        ),
+        create: vi.fn(),
       },
     });
     expect(await gatewayOver(live).gateway.network('c')).toBe('mainnet');
     expect(await gatewayOver(fakeClient()).gateway.network('c')).toBe('testnet');
-    const foreign = fakeClient({
-      merchants: { retrieve: vi.fn(async () => ({ oxy_app_id: 'another-app', livemode: false })) },
+  });
+
+  it('makes the tip product once when the scope has none, and finds it after', async () => {
+    const none = fakeClient({
+      products: {
+        list: vi.fn(() => (async function* () {})()),
+        create: vi.fn(async () => ({ id: 'prod_made', livemode: false, metadata: {} })),
+      },
     });
-    await expect(gatewayOver(foreign).gateway.network('c')).rejects.toMatchObject({
-      status: 503,
-      code: 'tips-unavailable',
+    const { gateway } = gatewayOver(none);
+    await gateway.createSession({
+      tipId: 'tip-1',
+      tipperId: 't',
+      peableAccountId: 'ca_1',
+      amountFairBaseUnits: 100_000_000,
     });
+    await gateway.network('c');
+    expect(none.products.create).toHaveBeenCalledTimes(1);
+    expect(none.products.create).toHaveBeenCalledWith(
+      { name: 'Mention tip', metadata: { mention_product: 'mention_tip' } },
+      { idempotencyKey: 'mention-tip-product' },
+    );
+    const [params] = none.checkout.sessions.create.mock.calls[0] as unknown as [
+      { line_items: { price_data: { product: string } }[] },
+    ];
+    expect(params.line_items[0].price_data.product).toBe('prod_made');
+  });
+
+  it('does not remember a failed product lookup', async () => {
+    let fail = true;
+    const client = fakeClient({
+      products: {
+        list: vi.fn(() => {
+          if (fail) throw new PeableError('api_error', 'down', { statusCode: 503 });
+          return (async function* () {
+            yield { id: 'prod_tip', livemode: false, metadata: { mention_product: 'mention_tip' } };
+          })();
+        }),
+        create: vi.fn(),
+      },
+    });
+    const { gateway } = gatewayOver(client);
+    await expect(gateway.network('c')).rejects.toMatchObject({ code: 'tips-unavailable' });
+    fail = false;
+    expect(await gateway.network('c')).toBe('testnet');
   });
 
   it('releases its client when the call fails, and answers in the tips vocabulary', async () => {

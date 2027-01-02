@@ -2669,6 +2669,27 @@
       "add": "Topluluk notu ekle"
     }
   },
+  "gemies": {
+    "chat": {
+      "retry": "Tekrar dene",
+      "turnFailed": "Gemies şu anda yanıt veremedi.",
+      "turnFailedRetryHint": "Tekrar deneyin.",
+      "turnInterrupted": "Gemies bitirmeden kesintiye uğradı."
+    },
+    "sendFailed": "Mesajınız gönderilemedi",
+    "usageLimit": {
+      "addCredits": "Kredi ekle",
+      "creditsDescription": "Sohbete devam etmek için kredi ekleyin veya planınızı yükseltin. Mesajınız hâlâ kutuda, yeniden göndermeye hazır.",
+      "creditsTitle": "Krediniz bitti",
+      "dismiss": "Şimdi değil",
+      "modelDescription": "Bu modeli kullanmak için planınızı yükseltin veya mesajınızı başka bir modelle yeniden gönderin.",
+      "modelTitle": "Bu model planınızda yok",
+      "upgrade": "Planı yükselt",
+      "waitDescription": "Mesajınızı {{time}} sonra yeniden gönderebilirsiniz. Mesaj hâlâ kutuda.",
+      "waitGeneric": "Mesajınızı birazdan yeniden gönderebilirsiniz. Mesaj hâlâ kutuda.",
+      "waitTitle": "Biraz yavaşlayın"
+    }
+  },
   "alia": {
     "clientContext": "Kişi; gönderiler, yanıtlar, listeler ve akışlar sunan bir sosyal ağ olan Mention'ı kullanıyor ve senden yardım istiyor.",
     "onScreen": "Şu anda {{path}} ekranında.",
@@ -3871,7 +3892,8 @@
       "pending": "Bu gönderi uygunluk açısından hâlâ inceleniyor.",
       "reported": "Bu gönderi bildirildi ve Boost verilemez.",
       "unavailable": "Bu gönderiye Boost verilemez.",
-      "othersDisabled": "Yazar, diğer hesaplardan gelen Boost'ları kapattı."
+      "othersDisabled": "Yazar, diğer hesaplardan gelen Boost'ları kapattı.",
+      "filmLicense": "Bu filmin lisansı ücretli tanıtıma izin vermiyor."
     },
     "commercialNotice": "Bu gönderiye bir ürünü, hizmeti veya işletmeyi tanıtmak için Boost veriyorsan, bunu gönderide kendin açıkça belirtmelisin. Mention senin yerine reklam etiketi eklemez.",
     "immediateStart": "{{terms}} kabul ediyorum ve boost'un hemen başlamasını istiyorum; uygulandıktan sonra cayma hakkımı kaybettiğimi biliyorum.",

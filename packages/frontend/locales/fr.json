@@ -2695,6 +2695,27 @@
       "add": "Ajouter une note de la communauté"
     }
   },
+  "gemies": {
+    "chat": {
+      "retry": "Réessayer",
+      "turnFailed": "Gemies n'a pas pu répondre pour le moment.",
+      "turnFailedRetryHint": "Réessayez.",
+      "turnInterrupted": "Gemies a été interrompu avant d'avoir terminé."
+    },
+    "sendFailed": "Votre message n'a pas pu être envoyé",
+    "usageLimit": {
+      "addCredits": "Ajouter des crédits",
+      "creditsDescription": "Ajoutez des crédits ou passez à un forfait supérieur pour continuer. Votre message est toujours dans la zone de saisie, prêt à être renvoyé.",
+      "creditsTitle": "Vous n'avez plus de crédits",
+      "dismiss": "Plus tard",
+      "modelDescription": "Passez à un forfait supérieur pour utiliser ce modèle, ou renvoyez votre message avec un autre.",
+      "modelTitle": "Ce modèle n'est pas dans votre forfait",
+      "upgrade": "Changer de forfait",
+      "waitDescription": "Vous pourrez renvoyer votre message dans {{time}}. Il est toujours dans la zone de saisie.",
+      "waitGeneric": "Vous pourrez renvoyer votre message dans un instant. Il est toujours dans la zone de saisie.",
+      "waitTitle": "Doucement"
+    }
+  },
   "alia": {
     "clientContext": "La personne utilise Mention, un réseau social de publications, réponses, listes et fils, et te demande de l'aide.",
     "onScreen": "Elle est sur l'écran {{path}}.",
@@ -3906,7 +3927,8 @@
       "pending": "L’éligibilité de ce post est encore en cours d’examen.",
       "reported": "Ce post a été signalé et ne peut pas être boosté.",
       "unavailable": "Ce post ne peut pas être boosté.",
-      "othersDisabled": "L’auteur a désactivé les Boosts d’autres comptes."
+      "othersDisabled": "L’auteur a désactivé les Boosts d’autres comptes.",
+      "filmLicense": "La licence de ce film n’autorise pas la promotion payante."
     },
     "commercialNotice": "Si vous boostez ce post pour promouvoir un produit, un service ou une entreprise, vous devez l’indiquer clairement vous-même sur le post. Mention n’ajoutera pas d’étiquette publicitaire à votre place.",
     "immediateStart": "J’accepte les {{terms}} et je veux que le boost commence maintenant ; je comprends qu’une fois appliqué, je perds mon droit de rétractation.",

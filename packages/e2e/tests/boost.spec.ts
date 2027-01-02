@@ -198,7 +198,6 @@ for (const path of ['/', `/p/${boostedPost.id}`]) {
     await servePosts(page);
     await page.goto(path);
     const button = await expectDisclosure(page);
-    await expect(page.getByRole('button', { name: 'Boost, balance €0.00' })).toHaveCount(0);
     await page.screenshot({
       path: `/tmp/mention-boost-signed-out${path === '/' ? '-feed' : ''}.png`,
     });
@@ -210,6 +209,17 @@ for (const path of ['/', `/p/${boostedPost.id}`]) {
     expect(candidate.scriptErrors.filter((error) => error.startsWith('uncaught'))).toEqual([]);
   });
 }
+
+test('a signed-out reader is asked to sign in from a post nobody has boosted', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const { promotionBalance: _, ...anonymousPost } = plainPost;
+  await page.route('**/feed/mtn?**', (route) =>
+    route.fulfill({ headers, json: { items: [anonymousPost], hasMore: false } }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Boost, balance €0.00' }).first().click();
+  await expect(page.getByRole('dialog', { name: 'AccountDialog' })).toBeVisible();
+});
 
 const poster = `data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><rect width="1280" height="720" fill="#3b6ea5"/></svg>',

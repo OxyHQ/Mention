@@ -1,8 +1,8 @@
 # Paid Boost
 
 Boost lets a person pay Oxy Platforms, Inc. to increase the recommendation weight of their
-own post or another author's eligible post. The post's Boost button shows its available
-balance. The sheet lists who has paid, with one entry per payer and no contribution amounts.
+own post or another author's eligible post. Every post has a Boost button, which shows its
+available balance. The sheet lists who has paid, with one entry per payer and no contribution amounts.
 Mention calls paid reach **promotion** internally. The legacy wire name `boost` still means
 a free repost in existing fields and URLs.
 
@@ -10,6 +10,11 @@ Boost has no switch: the API, balances, paid ranking and their disclosure always
 together. What checkout needs before it can charge is configuration, listed under
 [Billing and tax setup](#billing-and-tax-setup). Without it the sheet says payments are
 unavailable, and everything else works.
+
+The button is on every post in an action bar (feeds, profiles, post detail, Clips and
+Watch), for every reader, and never depends on what the API sent. Whether this post or this
+person may boost is answered with its reasons in the sheet, and enforced by the server. A
+signed-out reader who presses it is asked to sign in.
 
 The Boost terms are in Annex A, section A6 of the
 [Unified Oxy Terms](https://oxy.so/transparency/legal/terms/#section-24-heading-6).
@@ -55,8 +60,8 @@ of the widget's last refresh. They appear only while `paidPromotion` is present:
 - Paid weight applies only to a request that declares it draws this, with
   `boostAmount=1` on `GET /feed/mtn`. An older app build or open tab, and any other
   API client that does not declare it, receives the organic ranking.
-- The app shows the button with its amount to signed-out readers too. They cannot
-  pay; pressing it opens **Post info**.
+- The app shows the button with its amount to signed-out readers too. On a boosted post
+  pressing it opens **Post info**, which offers the sign-in.
 - A boosted post's three-dots menu has **Post info**: the post has a Boost, who paid,
   why it is shown and the main parameters, and links to privacy settings (signed in),
   `GET /transparency/boosts` and the Boost terms.
@@ -145,8 +150,18 @@ The endpoint subscribes to `checkout.session.completed`,
 belongs to the merchant, so other Oxy products' events reach it too; Mention answers
 them `204` and acts only on its own references.
 
-Peable computes the tax from the merchant's tax registrations, which finance owns.
-Boost needs no change when a registration is added, because its price includes tax.
+Boost sends the same tax parameters as Mention Plus: `automatic_tax` and a required
+billing address. Peable keeps the address on the session. Neither product collects a
+business VAT ID.
+
+Peable asks Stripe Tax for a rate only where the Oxy merchant has an approved
+registration **in Peable**. A registration that exists only on the Stripe account has
+no effect: the sale is recorded as `not_registered` with no VAT. A person with
+`billing:manage` on the merchant adds and approves it in Orbit, under Tax > Collection;
+a service cannot. Approval links a matching Stripe registration that already exists.
+The same page holds the countries where an unregistered sale is refused before payment
+(`unregistered_consumer_sales.refuse_in`). Both settings apply to everything the Oxy
+merchant sells. Boost needs no change when they change, because its price includes tax.
 FairCoin refunds remain in manual review until Treasury has a repayment and
 tax-reversal procedure.
 

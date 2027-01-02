@@ -2695,6 +2695,27 @@
       "add": "Añadir community note"
     }
   },
+  "gemies": {
+    "chat": {
+      "retry": "Reintentar",
+      "turnFailed": "Gemies no ha podido responder ahora mismo.",
+      "turnFailedRetryHint": "Inténtalo de nuevo.",
+      "turnInterrupted": "Gemies se interrumpió antes de terminar."
+    },
+    "sendFailed": "No se ha podido enviar tu mensaje",
+    "usageLimit": {
+      "addCredits": "Añadir créditos",
+      "creditsDescription": "Añade créditos o mejora tu plan para seguir chateando. Tu mensaje sigue en el cuadro, listo para enviarse de nuevo.",
+      "creditsTitle": "Te has quedado sin créditos",
+      "dismiss": "Ahora no",
+      "modelDescription": "Mejora tu plan para usar este modelo, o vuelve a enviar tu mensaje con otro.",
+      "modelTitle": "Este modelo no está en tu plan",
+      "upgrade": "Mejorar plan",
+      "waitDescription": "Podrás volver a enviar tu mensaje en {{time}}. Sigue en el cuadro.",
+      "waitGeneric": "Podrás volver a enviar tu mensaje en un momento. Sigue en el cuadro.",
+      "waitTitle": "Vas demasiado rápido"
+    }
+  },
   "alia": {
     "clientContext": "La persona usa Mention, una red social de publicaciones, respuestas, listas y feeds, y te pide ayuda.",
     "onScreen": "Está en la pantalla {{path}}.",
@@ -3906,7 +3927,8 @@
       "pending": "Aún se está comprobando si se puede impulsar esta publicación.",
       "reported": "No se puede impulsar esta publicación porque se ha denunciado.",
       "unavailable": "No se puede impulsar esta publicación.",
-      "othersDisabled": "La persona autora ha desactivado los Boosts de otras cuentas."
+      "othersDisabled": "La persona autora ha desactivado los Boosts de otras cuentas.",
+      "filmLicense": "La licencia de esta película no permite la promoción de pago."
     },
     "commercialNotice": "Si impulsas esta publicación para promocionar un producto, un servicio o un negocio, debes dejarlo claro tú en la publicación. Mention no añadirá una etiqueta de publicidad por ti.",
     "immediateStart": "Acepto los {{terms}} y quiero que el impulso empiece ya; sé que, una vez aplicado, pierdo el derecho a desistir.",

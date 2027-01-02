@@ -2669,6 +2669,27 @@
       "add": "Tambahkan catatan komunitas"
     }
   },
+  "gemies": {
+    "chat": {
+      "retry": "Coba lagi",
+      "turnFailed": "Gemies tidak dapat menjawab saat ini.",
+      "turnFailedRetryHint": "Coba lagi.",
+      "turnInterrupted": "Gemies terhenti sebelum selesai."
+    },
+    "sendFailed": "Pesan Anda tidak dapat dikirim",
+    "usageLimit": {
+      "addCredits": "Tambah kredit",
+      "creditsDescription": "Tambahkan kredit atau tingkatkan paket Anda untuk terus mengobrol. Pesan Anda masih ada di kotak, siap dikirim lagi.",
+      "creditsTitle": "Kredit Anda habis",
+      "dismiss": "Nanti saja",
+      "modelDescription": "Tingkatkan paket Anda untuk memakai model ini, atau kirim ulang pesan dengan model lain.",
+      "modelTitle": "Model ini tidak ada di paket Anda",
+      "upgrade": "Tingkatkan paket",
+      "waitDescription": "Anda dapat mengirim ulang pesan dalam {{time}}. Pesan masih ada di kotak.",
+      "waitGeneric": "Anda dapat mengirim ulang pesan sebentar lagi. Pesan masih ada di kotak.",
+      "waitTitle": "Pelan-pelan"
+    }
+  },
   "alia": {
     "clientContext": "Orang ini memakai Mention, jejaring sosial untuk kiriman, balasan, daftar, dan feed, dan meminta bantuanmu.",
     "onScreen": "Dia sedang berada di layar {{path}}.",
@@ -3871,7 +3892,8 @@
       "pending": "Postingan ini masih ditinjau kelayakannya.",
       "reported": "Postingan ini telah dilaporkan dan tidak dapat di-Boost.",
       "unavailable": "Postingan ini tidak dapat di-Boost.",
-      "othersDisabled": "Penulis telah menonaktifkan Boost dari akun lain."
+      "othersDisabled": "Penulis telah menonaktifkan Boost dari akun lain.",
+      "filmLicense": "Lisensi film ini tidak mengizinkan promosi berbayar."
     },
     "commercialNotice": "Jika kamu me-Boost postingan ini untuk mempromosikan produk, layanan, atau bisnis, kamu sendiri wajib menyatakannya dengan jelas pada postingan. Mention tidak akan menambahkan label iklan untukmu.",
     "immediateStart": "Saya menerima {{terms}} dan ingin boost dimulai sekarang; saya memahami bahwa setelah diterapkan, saya kehilangan hak untuk menarik diri.",
