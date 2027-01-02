@@ -1,6 +1,10 @@
 /**
- * One-shot: give Mention what it needs at Peable to take creator FairCoin tips (docs/tips.md): its own merchant,
- * and the webhook endpoint `POST /webhooks/peable/tips` is signed for.
+ * One-shot: give Mention what it needs at Peable to hear about creator FairCoin tips (docs/tips.md): the webhook
+ * endpoint `POST /webhooks/peable/tips` is signed for.
+ *
+ * Mention has no merchant of its own: it sells in its app scope on the Oxy merchant (Peable ADR 0027), so there is
+ * none to register, and the endpoint it registers there is Mention's own (`webhook_endpoints.app`): it is sent only
+ * the events of the creators Mention opened, never the merchant's other events and never another app's.
  *
  * WHY A JOB. Peable mints a webhook's signing secret and shows it exactly once, and Mention's task role calls no
  * AWS API, so nothing running in a task may write it to SSM. A person at Orbit would have to copy it by hand. This
@@ -14,9 +18,8 @@
  * straight to SSM `/oxy/mention/TIPS_PEABLE_WEBHOOK_SECRET` (`aws ssm put-parameter --type SecureString`), never
  * to a terminal, a file in the repository or a chat.
  *
- * WHAT IT DOES, each step idempotent:
- *  1. Mention's merchant for this workload's environment: read; registered when Peable answers `merchant_missing`.
- *  2. The webhook endpoint for `<api origin>/webhooks/peable/tips`: created with `TIPS_WEBHOOK_EVENTS` (only when a
+ * WHAT IT DOES, idempotent:
+ *  The webhook endpoint for `<api origin>/webhooks/peable/tips`: created with `TIPS_WEBHOOK_EVENTS` (only when a
  *     `--recipient-key` is given, since a secret nobody can receive must not be minted); an existing one has any
  *     missing event added and keeps its secret. `--roll-secret` mints a new secret for an existing endpoint (Peable
  *     keeps the previous one valid for a short overlap) and seals it the same way, for a secret that was lost.
@@ -24,7 +27,7 @@
  * SAFETY:
  *  1. `--dry-run` defaults to `true`: it reads and reports, and changes nothing at Peable.
  *  2. `assertAdminMutationAllowed` refuses a mutating run until the operator names the script back.
- *  3. It refuses a merchant that is not Mention's own, and never prints, logs or returns a plaintext secret.
+ *  3. It only ever touches endpoints of Mention's own scope, and never prints, logs or returns a plaintext secret.
  *
  *   bun packages/backend/dist/src/scripts/provisionTipsPeable.js
  *   bun packages/backend/dist/src/scripts/provisionTipsPeable.js --dry-run=false \
@@ -32,8 +35,7 @@
  */
 
 import { constants, createPublicKey, publicEncrypt } from 'node:crypto';
-import { MENTION_SERVICE_APPLICATION_ID } from '@oxy.so/mention-contracts';
-import { PeableError, type Peable, peableForOxyService } from '@peable.to/sdk';
+import { type Peable, peableForOxyService } from '@peable.to/sdk';
 import { config } from '../config';
 import { TIPS_WEBHOOK_EVENTS, TIPS_WEBHOOK_PATH } from '../services/tips/tipWebhookEvents';
 import { logger } from '../utils/logger';
@@ -45,7 +47,7 @@ import { booleanArg, parseScriptArgs, scriptArg } from './lib/scriptArgs';
 export const SCRIPT_NAME = 'provisionTipsPeable';
 const ARGS = ['dry-run', 'recipient-key', 'roll-secret'] as const;
 
-export type ProvisioningClient = Pick<Peable, 'merchants' | 'webhookEndpoints'>;
+export type ProvisioningClient = Pick<Peable, 'webhookEndpoints'>;
 
 export interface ProvisionOptions {
   dryRun: boolean;
@@ -56,10 +58,9 @@ export interface ProvisionOptions {
 }
 
 export interface ProvisionReport {
-  merchant: { id: string | null; state: 'exists' | 'registered' | 'missing' };
   endpoint: {
     id: string | null;
-    state: 'exists' | 'created' | 'updated' | 'rolled' | 'would_create' | 'unavailable';
+    state: 'exists' | 'created' | 'updated' | 'rolled' | 'would_create';
     events: string[];
   };
   /** RSA-OAEP(SHA-256) of the signing secret, base64. Present only when a secret was minted this run. */
@@ -80,40 +81,10 @@ export function sealSecret(secret: string, recipientKey: string): string {
   ).toString('base64');
 }
 
-function isMerchantMissing(error: unknown): boolean {
-  return error instanceof PeableError && error.code === 'merchant_missing';
-}
-
 export async function provisionTipsPeable(
   client: ProvisioningClient,
   options: ProvisionOptions,
 ): Promise<ProvisionReport> {
-  let merchant: { id: string; oxy_app_id: string } | null = null;
-  try {
-    merchant = await client.merchants.retrieve();
-  } catch (error) {
-    if (!isMerchantMissing(error)) throw error;
-  }
-  let merchantState: ProvisionReport['merchant']['state'] = merchant ? 'exists' : 'missing';
-  if (!merchant && !options.dryRun) {
-    merchant = await client.merchants.register(
-      { display_name: 'Mention' },
-      { idempotencyKey: 'mention-merchant' },
-    );
-    merchantState = 'registered';
-  }
-  if (merchant && merchant.oxy_app_id !== MENTION_SERVICE_APPLICATION_ID) {
-    throw new Error(
-      'Peable answered a merchant that is not Mention’s own; refusing to provision it',
-    );
-  }
-  if (!merchant) {
-    return {
-      merchant: { id: null, state: 'missing' },
-      endpoint: { id: null, state: 'unavailable', events: [] },
-    };
-  }
-
   let existing: { id: string; enabled_events: readonly string[] } | undefined;
   for await (const endpoint of client.webhookEndpoints.list({ limit: 100 })) {
     if (endpoint.url === options.webhookUrl) existing = endpoint;
@@ -122,10 +93,7 @@ export async function provisionTipsPeable(
 
   if (!existing) {
     if (options.dryRun) {
-      return {
-        merchant: { id: merchant.id, state: merchantState },
-        endpoint: { id: null, state: 'would_create', events: [...wanted] },
-      };
+      return { endpoint: { id: null, state: 'would_create', events: [...wanted] } };
     }
     // A secret is shown once: never mint one that no one can receive.
     if (!options.recipientKey) {
@@ -143,7 +111,6 @@ export async function provisionTipsPeable(
       { idempotencyKey: `mention-tips-webhook:${options.webhookUrl}` },
     );
     return {
-      merchant: { id: merchant.id, state: merchantState },
       endpoint: { id: created.id, state: 'created', events: [...created.enabled_events] },
       sealedSecret: sealSecret(created.secret, options.recipientKey),
     };
@@ -167,7 +134,6 @@ export async function provisionTipsPeable(
     state = 'rolled';
   }
   return {
-    merchant: { id: merchant.id, state: merchantState },
     endpoint: { id: existing.id, state, events },
     ...(sealedSecret ? { sealedSecret } : {}),
   };
