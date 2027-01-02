@@ -4447,7 +4447,7 @@
       "receivedFrom": "From {{name}} · {{date}}",
       "backup": {
         "title": "Back up your wallet key",
-        "description": "The recovery phrase is the only way to get your tips back on a new device.",
+        "description": "The recovery phrase is the only way to get your tips back. To see and send them, open the Peable app, go to Settings → Tip wallet and enter it there.",
         "show": "Show recovery phrase",
         "hide": "Hide",
         "warning": "These words are the only way to recover your tips. Anyone who has them can take your tips. Write them down and keep them private: Mention, Oxy and Peable never see them and cannot recover them."

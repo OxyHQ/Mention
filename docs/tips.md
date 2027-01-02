@@ -69,9 +69,20 @@ creator's own device makes a dedicated wallet on its own**, with nothing to set 
 - **Until the wallet exists**, the Tip action is hidden for the creator (`GET /tips/creators/:accountId` says
   `{ tipsEnabled: false }`; `POST /tips` answers `wallet-missing` and opens nothing), and tips work as soon as it is
   registered: the wallet state is read again within 30 seconds, at once when the creator checks in Settings.
-- **Spending.** The funds are the creator's and recoverable from the phrase at any time, but Peable's own wallet app does
-  not yet have an "import this receive key" screen: until it does, spending them needs software that derives
-  `deriveSocialReceiveSpendingKey` from the phrase (documented above). This is the one known gap of this feature.
+- **Spending, in the Peable app.** Settings → Tip wallet in the Peable wallet (web and devices) opens the wallet from
+  its recovery phrase, entirely on the device: the phrase makes the receive key in memory, the account's addresses come
+  from Peable's watch set and are re-derived locally, the balance and what was received are shown, and a send is built and
+  signed on the device (each input with its own child key) and relayed as the signed transaction only. Nothing secret
+  reaches Mention, Oxy or Peable. Mention's Settings → Tips backup points the creator there. The derivation is pinned by
+  test vectors that both repos repeat (`03a11e45…8151` for the all-`abandon` phrase).
+- **Never deleted.** A registered wallet's phrase is never deleted by Mention: not on sign-out or an account switch (it is
+  scoped to its account on this device), and not when the account later gets an Oxy identity key, which becomes its wallet
+  for new tips while the old wallet stays backed up here and importable in the Peable app (Peable keeps the registered key
+  and the addresses handed out under it). Only a wallet this device generated and never registered, which holds nothing, is
+  dropped.
+- **No fallback for an account Oxy cannot answer for.** Peable uses the registered key only when Oxy answers that the
+  account has no identity key; a deleted account or an Oxy outage resolves nothing, so nothing is paid to a registered key
+  it should not be.
 
 `GET /tips/settings` says which case it is (`wallet: 'ready' | 'missing' | 'unknown'`, `walletSource`, and the
 registered **public** key so a device can tell whether it holds it). The wallet state always comes from **Peable**

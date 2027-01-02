@@ -4487,7 +4487,7 @@
       "receivedFrom": "De {{name}} · {{date}}",
       "backup": {
         "title": "Faça backup da chave da sua carteira",
-        "description": "A frase de recuperação é a única forma de reaver as suas gorjetas em um dispositivo novo.",
+        "description": "A frase de recuperação é a única forma de reaver as suas gorjetas. Para vê-las e enviá-las, abra o app da Peable, vá em Ajustes → Carteira de gorjetas e digite-a lá.",
         "show": "Mostrar frase de recuperação",
         "hide": "Ocultar",
         "warning": "Estas palavras são a única forma de recuperar as suas gorjetas. Quem as tiver pode levar as suas gorjetas. Anote-as e mantenha-as em privado: o Mention, a Oxy e a Peable nunca as veem e não podem recuperá-las."

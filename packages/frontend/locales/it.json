@@ -4487,7 +4487,7 @@
       "receivedFrom": "Da {{name}} · {{date}}",
       "backup": {
         "title": "Fai il backup della chiave del tuo portafoglio",
-        "description": "La frase di recupero è l'unico modo per riavere le tue mance su un nuovo dispositivo.",
+        "description": "La frase di recupero è l'unico modo per riavere le tue mance. Per vederle e inviarle, apri l'app Peable, vai in Impostazioni → Portafoglio mance e inseriscila lì.",
         "show": "Mostra la frase di recupero",
         "hide": "Nascondi",
         "warning": "Queste parole sono l'unico modo per recuperare le tue mance. Chi le ha può prendere le tue mance. Scrivile e tienile riservate: Mention, Oxy e Peable non le vedono mai e non possono recuperarle."

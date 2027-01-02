@@ -13,7 +13,12 @@ jest.mock('../tipWalletStorage', () => ({
   },
 }));
 
-import { readTipWalletHolding, restoreTipWallet } from '../restoreTipWallet';
+import {
+  holdsRegisteredTipWallet,
+  readTipWalletHolding,
+  restoreTipWallet,
+  revealRegisteredTipWalletPhrase,
+} from '../restoreTipWallet';
 import { parseTipWalletRecord } from '../tipWalletStorage.types';
 
 beforeEach(() => {
@@ -47,11 +52,28 @@ describe('restoring the tip wallet from its recovery phrase', () => {
   });
 });
 
+describe('a registered wallet stays reachable', () => {
+  it('is backed up and revealed from this device whatever the account’s wallet is now, and only when registered', async () => {
+    mockRecord = { status: 'registered', phrase: 'my phrase', publicKey: 'aa' };
+    expect(await holdsRegisteredTipWallet('u')).toBe(true);
+    expect(await revealRegisteredTipWalletPhrase('u')).toBe('my phrase');
+    mockRecord = { status: 'pending', phrase: 'never registered', publicKey: 'aa' };
+    expect(await holdsRegisteredTipWallet('u')).toBe(false);
+    expect(await revealRegisteredTipWalletPhrase('u')).toBeNull();
+    mockRecord = { status: 'identity' };
+    expect(await holdsRegisteredTipWallet('u')).toBe(false);
+  });
+});
+
 describe('the stored record', () => {
   it('reads back only what it wrote, and nothing from a damaged record', () => {
-    expect(parseTipWalletRecord(JSON.stringify({ status: 'identity' }))).toEqual({ status: 'identity' });
+    expect(parseTipWalletRecord(JSON.stringify({ status: 'identity' }))).toEqual({
+      status: 'identity',
+    });
     expect(
-      parseTipWalletRecord(JSON.stringify({ status: 'pending', phrase: 'a', publicKey: 'b', extra: 1 })),
+      parseTipWalletRecord(
+        JSON.stringify({ status: 'pending', phrase: 'a', publicKey: 'b', extra: 1 }),
+      ),
     ).toEqual({ status: 'pending', phrase: 'a', publicKey: 'b' });
     expect(parseTipWalletRecord('{')).toBeNull();
     expect(parseTipWalletRecord(JSON.stringify({ status: 'registered' }))).toBeNull();

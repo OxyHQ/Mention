@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
@@ -27,32 +27,33 @@ export function TipWalletPanel({ userId, settings }: Props) {
   const queryClient = useQueryClient();
   const [phrase, setPhrase] = useState<string | null>(null);
   const [restoreText, setRestoreText] = useState('');
+  // Whether THIS device holds a registered tip wallet, whatever the account's wallet is now: what it received stays
+  // backed up and restorable after the account later links an Oxy identity key.
   const [holds, setHolds] = useState<boolean | null>(null);
   const registeredKey = settings.registeredWalletKey;
 
-  // Whether THIS device holds the registered wallet, asked once the panel mounts (never reveals the phrase).
-  const [asked, setAsked] = useState(false);
-  if (!asked && registeredKey) {
-    setAsked(true);
+  useEffect(() => {
+    let live = true;
     void import('./wallet/restoreTipWallet')
-      .then(({ readTipWalletHolding }) => readTipWalletHolding(userId, registeredKey))
-      .then((result) => setHolds(result.holds))
-      .catch(() => setHolds(false));
-  }
-
-  if (settings.walletSource !== 'registered' || !registeredKey) return null;
+      .then(({ holdsRegisteredTipWallet }) => holdsRegisteredTipWallet(userId))
+      .then((result) => live && setHolds(result))
+      .catch(() => live && setHolds(false));
+    return () => {
+      live = false;
+    };
+  }, [userId]);
 
   const reveal = async () => {
     try {
-      const { readTipWalletHolding } = await import('./wallet/restoreTipWallet');
-      const result = await readTipWalletHolding(userId, registeredKey, { reveal: true });
-      setPhrase(result.phrase);
+      const { revealRegisteredTipWalletPhrase } = await import('./wallet/restoreTipWallet');
+      setPhrase(await revealRegisteredTipWalletPhrase(userId));
     } catch {
       setPhrase(null);
     }
   };
 
   const restore = async () => {
+    if (!registeredKey) return;
     try {
       const { restoreTipWallet } = await import('./wallet/restoreTipWallet');
       const outcome = await restoreTipWallet(userId, restoreText, registeredKey);
@@ -72,6 +73,8 @@ export function TipWalletPanel({ userId, settings }: Props) {
   if (holds === null) return null;
 
   if (!holds) {
+    // Restoring needs the registered public key to check the phrase against.
+    if (settings.walletSource !== 'registered' || !registeredKey) return null;
     return (
       <View className="gap-3">
         <Admonition type="info">{t('tips.settings.wallet.restore')}</Admonition>

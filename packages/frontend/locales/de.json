@@ -4447,7 +4447,7 @@
       "receivedFrom": "Von {{name}} · {{date}}",
       "backup": {
         "title": "Sichere den Schlüssel deiner Wallet",
-        "description": "Die Wiederherstellungsphrase ist der einzige Weg, deine Trinkgelder auf einem neuen Gerät zurückzubekommen.",
+        "description": "Die Wiederherstellungsphrase ist der einzige Weg, deine Trinkgelder zurückzubekommen. Um sie zu sehen und zu senden, öffne die Peable-App, gehe zu Einstellungen → Trinkgeld-Wallet und gib sie dort ein.",
         "show": "Wiederherstellungsphrase anzeigen",
         "hide": "Ausblenden",
         "warning": "Diese Wörter sind der einzige Weg, deine Trinkgelder wiederherzustellen. Wer sie hat, kann deine Trinkgelder nehmen. Schreibe sie auf und halte sie privat: Mention, Oxy und Peable sehen sie nie und können sie nicht wiederherstellen."

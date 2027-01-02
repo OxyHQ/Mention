@@ -36,6 +36,18 @@ export async function readTipWalletHolding(
 ): Promise<{ holds: boolean; phrase: string | null }> {
   const stored = await tipWalletStorage.read(userId);
   const held = stored !== null && stored.status !== 'identity' ? stored : null;
-  const holds = held !== null && registeredWalletKey !== null && held.publicKey === registeredWalletKey;
+  const holds =
+    held !== null && registeredWalletKey !== null && held.publicKey === registeredWalletKey;
   return { holds, phrase: holds && options.reveal && held ? held.phrase : null };
+}
+
+/** Whether this device holds a REGISTERED tip wallet for the account, whatever the account's wallet is now. */
+export async function holdsRegisteredTipWallet(userId: string): Promise<boolean> {
+  return (await tipWalletStorage.read(userId))?.status === 'registered';
+}
+
+/** The phrase of the registered wallet this device holds, read only when the person asks to back it up. */
+export async function revealRegisteredTipWalletPhrase(userId: string): Promise<string | null> {
+  const stored = await tipWalletStorage.read(userId);
+  return stored?.status === 'registered' ? stored.phrase : null;
 }

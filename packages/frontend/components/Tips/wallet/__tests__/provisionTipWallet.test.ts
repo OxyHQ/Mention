@@ -8,7 +8,8 @@ import {
 import type { TipWalletRecord, TipWalletStorage } from '../tipWalletStorage.types';
 
 const USER = 'user-1';
-const pub = (phrase: string) => `02${Buffer.from(phrase).toString('hex').padEnd(64, '0').slice(0, 64)}`;
+const pub = (phrase: string) =>
+  `02${Buffer.from(phrase).toString('hex').padEnd(64, '0').slice(0, 64)}`;
 
 function memoryStorage(initial: TipWalletRecord | null = null) {
   let record: TipWalletRecord | null = initial;
@@ -63,6 +64,27 @@ describe('provisionTipWallet', () => {
     expect(storage.record()).toEqual({ status: 'identity' });
   });
 
+  it('keeps a registered wallet, phrase and all, when the account later gets an Oxy identity key', async () => {
+    const mine = { status: 'registered', phrase: 'mine', publicKey: pub('mine') } as const;
+    const storage = memoryStorage(mine);
+    const d = deps(storage);
+    expect(
+      await provisionTipWallet(USER, settings({ wallet: 'ready', walletSource: 'identity' }), d),
+    ).toBe('identity');
+    // Never deleted, never overwritten: what it received stays backed up and restorable.
+    expect(storage.record()).toEqual(mine);
+    expect(storage.remove).not.toHaveBeenCalled();
+    expect(storage.write).not.toHaveBeenCalled();
+  });
+
+  it('never deletes a registered wallet when Peable answers identity_wallet_exists either', async () => {
+    const mine = { status: 'registered', phrase: 'mine', publicKey: pub('mine') } as const;
+    const storage = memoryStorage(mine);
+    const d = deps(storage, async () => ({ kind: 'identity' }));
+    await provisionTipWallet(USER, settings({ wallet: 'missing' }), d);
+    expect(storage.record()).toEqual(mine);
+  });
+
   it('makes a wallet on the device and persists it BEFORE registering, sending only the public key and a proof', async () => {
     const storage = memoryStorage();
     const order: string[] = [];
@@ -84,7 +106,9 @@ describe('provisionTipWallet', () => {
     expect(await provisionTipWallet(USER, settings(), d)).toBe('registered');
     expect(order).toEqual(['write:pending', 'register', 'write:registered']);
     // Exactly a public key and a proof go out: no phrase, no seed, no private key.
-    expect(d.sent).toEqual([{ publicKey: pub('phrase-1'), proof: `proof:${USER}:${pub('phrase-1').slice(0, 8)}` }]);
+    expect(d.sent).toEqual([
+      { publicKey: pub('phrase-1'), proof: `proof:${USER}:${pub('phrase-1').slice(0, 8)}` },
+    ]);
     expect(JSON.stringify(d.sent)).not.toContain('phrase-1');
   });
 
@@ -120,7 +144,9 @@ describe('provisionTipWallet', () => {
     expect(await provisionTipWallet(USER, settings(), d)).toBe('needs-restore');
     expect(storage.record()).toBeNull();
     // Later, Peable says a wallet is registered that this device never held.
-    const d2 = deps(memoryStorage({ status: 'pending', phrase: 'phrase-x', publicKey: pub('phrase-x') }));
+    const d2 = deps(
+      memoryStorage({ status: 'pending', phrase: 'phrase-x', publicKey: pub('phrase-x') }),
+    );
     expect(
       await provisionTipWallet(
         USER,
@@ -163,7 +189,7 @@ describe('provisionTipWallet', () => {
 
   it('drops a pending wallet when the account turns out to have an identity key, keeping its sign-in untouched', async () => {
     const storage = memoryStorage();
-    const d = deps(storage, async () => ({ kind: 'identity' } as RegisterOutcome));
+    const d = deps(storage, async () => ({ kind: 'identity' }) as RegisterOutcome);
     expect(await provisionTipWallet(USER, settings(), d)).toBe('identity');
     expect(storage.record()).toEqual({ status: 'identity' });
   });

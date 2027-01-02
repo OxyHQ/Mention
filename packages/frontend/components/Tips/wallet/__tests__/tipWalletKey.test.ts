@@ -31,12 +31,11 @@ describe('the tip wallet key, made on the device', () => {
     const key = tipWalletKeyFromPhrase(
       'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about',
     );
+    // The SAME vector Peable's wallet app pins (`receive-key-wallet.test.ts`): the key Mention registers is the key
+    // the Peable app spends from. If either changes, every registered wallet is stranded.
     expect(key?.publicKey).toBe(
-      tipWalletKeyFromPhrase(
-        'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about',
-      )?.publicKey,
+      '03a11e45a8f08087d3fce4fe01935447abcf8c8f7555765d9bd133f099a7cb8151',
     );
-    expect(key?.publicKey).toHaveLength(66);
   });
 
   it('proves possession in the form Peable verifies: sha256 of the proof message, compact, bound to the account', () => {

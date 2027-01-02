@@ -53,8 +53,7 @@ export async function provisionTipWallet(
 ): Promise<ProvisionOutcome> {
   const { storage } = deps;
   if (settings.walletSource === 'identity') {
-    await storage.write(userId, { status: 'identity' });
-    return 'identity';
+    return await settleOnIdentity(userId, storage);
   }
   if (settings.wallet === 'unknown') return 'skipped';
 
@@ -103,12 +102,26 @@ export async function provisionTipWallet(
       await storage.remove(userId);
       return 'needs-restore';
     case 'identity':
-      await storage.remove(userId);
-      await storage.write(userId, { status: 'identity' });
-      return 'identity';
+      return await settleOnIdentity(userId, storage);
     case 'failed':
       return 'retry';
   }
+}
+
+/**
+ * The account has an Oxy identity key, which is its wallet from now on. A REGISTERED wallet on this device is kept
+ * exactly as it is, with its phrase: what it received stays spendable and restorable, whatever the account links
+ * later. Only a wallet that was never registered (it holds nothing) is dropped.
+ */
+async function settleOnIdentity(
+  userId: string,
+  storage: TipWalletStorage,
+): Promise<ProvisionOutcome> {
+  const stored = await storage.read(userId);
+  if (stored?.status === 'registered') return 'identity';
+  if (stored?.status === 'pending') await storage.remove(userId);
+  await storage.write(userId, { status: 'identity' });
+  return 'identity';
 }
 
 /** The wallet this device holds, or a new one, persisted before anything is registered. */

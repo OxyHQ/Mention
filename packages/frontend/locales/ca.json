@@ -4487,7 +4487,7 @@
       "receivedFrom": "De {{name}} · {{date}}",
       "backup": {
         "title": "Fes una còpia de seguretat de la clau del teu moneder",
-        "description": "La frase de recuperació és l'única manera de recuperar les teves propines en un dispositiu nou.",
+        "description": "La frase de recuperació és l'única manera de recuperar les teves propines. Per veure-les i enviar-les, obre l'app de Peable, ves a Configuració → Moneder de propines i introdueix-la allà.",
         "show": "Mostra la frase de recuperació",
         "hide": "Amaga",
         "warning": "Aquestes paraules són l'única manera de recuperar les teves propines. Qui les tingui se les pot endur. Anota-les i guarda-les en privat: Mention, Oxy i Peable mai no les veuen i no les poden recuperar."

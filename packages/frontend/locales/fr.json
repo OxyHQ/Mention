@@ -4487,7 +4487,7 @@
       "receivedFrom": "De {{name}} · {{date}}",
       "backup": {
         "title": "Sauvegardez la clé de votre portefeuille",
-        "description": "La phrase de récupération est le seul moyen de retrouver vos pourboires sur un nouvel appareil.",
+        "description": "La phrase de récupération est le seul moyen de retrouver vos pourboires. Pour les voir et les envoyer, ouvrez l'app Peable, allez dans Réglages → Portefeuille de pourboires et saisissez-la là-bas.",
         "show": "Afficher la phrase de récupération",
         "hide": "Masquer",
         "warning": "Ces mots sont le seul moyen de récupérer vos pourboires. Quiconque les possède peut prendre vos pourboires. Notez-les et gardez-les privés : Mention, Oxy et Peable ne les voient jamais et ne peuvent pas les récupérer."

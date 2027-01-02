@@ -4447,7 +4447,7 @@
       "receivedFrom": "{{name}} · {{date}}",
       "backup": {
         "title": "Cüzdan anahtarını yedekle",
-        "description": "Kurtarma ifadesi, yeni bir cihazda bahşişlerini geri almanın tek yoludur.",
+        "description": "Kurtarma ifadesi, bahşişlerini geri almanın tek yoludur. Onları görmek ve göndermek için Peable uygulamasını aç, Ayarlar → Bahşiş cüzdanı bölümüne git ve ifadeyi orada gir.",
         "show": "Kurtarma ifadesini göster",
         "hide": "Gizle",
         "warning": "Bu kelimeler bahşişlerini kurtarmanın tek yoludur. Onlara sahip olan herkes bahşişlerini alabilir. Yaz ve gizli tut: Mention, Oxy ve Peable bunları asla görmez ve kurtaramaz."
