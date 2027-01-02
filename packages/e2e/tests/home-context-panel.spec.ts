@@ -110,7 +110,7 @@ test('Guest Home keeps search and the floating QR usable through the last contex
   expect(candidate.scriptErrors).toEqual([]);
 
   // A window with a margin beside the panel keeps the code in its corner.
-  await page.setViewportSize({ width: 1680, height: 900 });
+  await page.setViewportSize({ width: 1680, height: viewport.height });
   await expect(panel.getByTestId('get-the-app-qr')).toHaveCount(0);
   await expect(qr).toBeInViewport({ ratio: 1 });
   const wide = await bounds(panel);
