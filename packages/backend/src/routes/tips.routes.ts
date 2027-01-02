@@ -20,6 +20,7 @@ import { Router, type Response } from 'express';
 import { z } from 'zod';
 import { isTipAmount } from '@mention/shared-types/tips';
 import { apiRateLimiter } from '../middleware/rateLimiter';
+import { tipRateLimiter } from '../middleware/security';
 import { receivingCreatorIds } from '../services/tips/tipEligibility';
 import { TipError, toTipError } from '../services/tips/tipError';
 import { tipService, type TipService } from '../services/tips/tipService';
@@ -64,7 +65,7 @@ export function createTipsRouter(service: TipService = tipService) {
     }
   });
 
-  router.post('/settings/link', async (req: AuthRequest, res: Response) => {
+  router.post('/settings/link', tipRateLimiter, async (req: AuthRequest, res: Response) => {
     const viewer = billingPayer(req);
     if (!viewer) return res.sendStatus(401);
     try {
@@ -74,7 +75,7 @@ export function createTipsRouter(service: TipService = tipService) {
     }
   });
 
-  router.post('/settings/sync', async (req: AuthRequest, res: Response) => {
+  router.post('/settings/sync', tipRateLimiter, async (req: AuthRequest, res: Response) => {
     const viewer = billingPayer(req);
     if (!viewer) return res.sendStatus(401);
     try {
@@ -96,7 +97,7 @@ export function createTipsRouter(service: TipService = tipService) {
     }
   });
 
-  router.post('/', async (req: AuthRequest, res: Response) => {
+  router.post('/', tipRateLimiter, async (req: AuthRequest, res: Response) => {
     const tipper = billingPayer(req);
     if (!tipper) return res.sendStatus(401);
     const body = startTipSchema.safeParse(req.body);
