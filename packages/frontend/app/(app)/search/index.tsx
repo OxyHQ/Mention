@@ -16,7 +16,6 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import type { PostSearchVideoFilters } from '@mention/shared-types/search';
 import {
   View,
   Text,
@@ -60,6 +59,10 @@ import {
 } from '@/utils/searchSuggestions';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { PostSearchFilterChips } from '@/components/search/PostSearchFilterChips';
+import {
+  changedVideoFilters,
+  readVideoSearchFilters,
+} from '@/components/search/videoSearchOptions';
 import { NO_POST_SEARCH_FILTERS, type PostSearchOptions } from '@/utils/postSearchFilters';
 import PostItem from '@/components/Feed/PostItem';
 import { Search } from '@oxy.so/bloom/search';
@@ -471,6 +474,7 @@ function SearchIndex() {
   const params = useLocalSearchParams();
   const urlQuery = typeof params.q === 'string' ? params.q : '';
   const urlTab = typeof params.tab === 'string' && isSearchTab(params.tab) ? params.tab : 'all';
+  const urlVideoFilters = readVideoSearchFilters(params);
 
   // The auth-gated search sources (posts and saved) 401 until the PRIVATE
   // API is ready — which lags `isAuthenticated` by 5–25s during the SSO
@@ -492,7 +496,7 @@ function SearchIndex() {
   const [debouncedQuery, setDebouncedQuery] = useState(urlQuery);
   const [activeTab, setActiveTab] = useState<SearchTab>(urlTab);
   const [postFilters, setPostFilters] = useState(NO_POST_SEARCH_FILTERS);
-  const [videoFilters, setVideoFilters] = useState<PostSearchVideoFilters>({});
+  const [videoFilters, setVideoFilters] = useState(urlVideoFilters);
   const { width: wideResults, onLayout: measureResults } = useMeasuredSizeClass([520]);
   const narrowing = useMemo<PostSearchOptions | undefined>(
     () =>
@@ -521,6 +525,11 @@ function SearchIndex() {
   // search in lockstep with the URL without an extra render pass.
   const [syncedUrlQuery, setSyncedUrlQuery] = useState(urlQuery);
   const [syncedUrlTab, setSyncedUrlTab] = useState(urlTab);
+  const [syncedVideoFilters, setSyncedVideoFilters] = useState(urlVideoFilters);
+  if (changedVideoFilters(syncedVideoFilters, urlVideoFilters)) {
+    setSyncedVideoFilters(urlVideoFilters);
+    setVideoFilters(urlVideoFilters);
+  }
   if (urlTab !== syncedUrlTab) {
     setSyncedUrlTab(urlTab);
     setActiveTab(urlTab);
@@ -559,6 +568,14 @@ function SearchIndex() {
     (term: string) => {
       const trimmed = term.trim();
       if (!trimmed || !isCurrentSearchHistoryEpoch(viewerId, historyEpoch)) return;
+      // Watch and Clips can remount Search on Back. Only a confirmed video
+      // search belongs in the address, never text still being typed.
+      if (activeTab === 'videos') {
+        const changes = changedVideoFilters(syncedVideoFilters, videoFilters);
+        if (changes || urlTab !== activeTab || urlQuery !== trimmed) {
+          router.setParams({ q: trimmed, tab: activeTab, ...changes });
+        }
+      }
       const epoch = historyEpoch;
       searchService
         .addToSearchHistory(trimmed, viewerId)
@@ -573,12 +590,23 @@ function SearchIndex() {
           );
         });
     },
-    [setSearchHistory, viewerId, historyEpoch, t],
+    [
+      setSearchHistory,
+      viewerId,
+      historyEpoch,
+      activeTab,
+      urlTab,
+      urlQuery,
+      router,
+      t,
+      syncedVideoFilters,
+      videoFilters,
+    ],
   );
 
   const commitCurrentQuery = useCallback(() => {
-    commitToHistory(latestQuery());
-  }, [commitToHistory, latestQuery]);
+    commitToHistory(activeTab === 'videos' ? debouncedQuery : latestQuery());
+  }, [commitToHistory, latestQuery, activeTab, debouncedQuery]);
 
   // --- Trending (idle state) ---
   const trends = useTrendsStore((state) => state.trends);

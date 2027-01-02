@@ -1,13 +1,7 @@
 import { Fragment } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import {
-  POST_SEARCH_SORTS,
-  SEARCH_UPLOAD_DATES,
-  VIDEO_SEARCH_DURATIONS,
-  VIDEO_SEARCH_ORIENTATIONS,
-  type PostSearchVideoFilters,
-} from '@mention/shared-types/search';
+import type { PostSearchVideoFilters } from '@mention/shared-types/search';
 import { Button } from '@oxy.so/bloom/button';
 import { Chip, ChipRow } from '@oxy.so/bloom/chip';
 import {
@@ -21,18 +15,7 @@ import {
 } from '@oxy.so/bloom/dropdown-menu';
 import { RiFilter3Line } from '@oxy.so/bloom/icons/RiFilter3Line';
 import { OxyClose } from '@oxy.so/bloom/icons/OxyClose';
-
-const groups = [
-  { id: 'uploadDate', label: 'uploadDate', options: SEARCH_UPLOAD_DATES, any: 'anyTime' },
-  { id: 'duration', label: 'duration', options: VIDEO_SEARCH_DURATIONS, any: 'anyDuration' },
-  {
-    id: 'orientation',
-    label: 'orientation',
-    options: VIDEO_SEARCH_ORIENTATIONS,
-    any: 'anyOrientation',
-  },
-  { id: 'sort', label: 'sortBy', options: POST_SEARCH_SORTS, any: null },
-] as const;
+import { videoFilterGroups as groups } from './videoSearchOptions';
 
 /** Defaults are absent from the request and the query key, even after clearing a chip. */
 export default function VideoSearchFilters({

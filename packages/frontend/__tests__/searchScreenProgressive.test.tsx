@@ -351,7 +351,15 @@ describe('video search', () => {
   }
 
   it('keeps the requested tab when normalizing a path and ignores unknown tabs', async () => {
-    mockParams = { query: '  rust  ', tab: 'videos' };
+    mockParams = {
+      query: '  rust  ',
+      tab: 'videos',
+      duration: 'medium',
+      orientation: 'invalid',
+      uploadDate: ['week', 'month'],
+      sort: 'relevance',
+      cursor: 'untrusted',
+    };
     const router = jest.requireMock('expo-router').router;
     let redirect!: ReactTestRenderer;
     await act(async () => {
@@ -359,7 +367,7 @@ describe('video search', () => {
     });
     expect(router.replace).toHaveBeenCalledWith({
       pathname: '/search',
-      params: { q: 'rust', tab: 'videos' },
+      params: { q: 'rust', tab: 'videos', duration: 'medium' },
     });
     act(() => redirect.unmount());
     mockParams = { q: 'rust', tab: 'unknown' };
@@ -401,6 +409,78 @@ describe('video search', () => {
       client.clear();
       jest.useRealTimers();
     }
+  });
+
+  it('keeps the opened video search in the address without recording unfinished terms', async () => {
+    mockParams = { q: 'rust' };
+    const router = jest.requireMock('expo-router').router;
+    router.setParams.mockClear();
+    const remember = jest.spyOn(searchService, 'addToSearchHistory').mockResolvedValue(['rust']);
+    request.mockResolvedValueOnce({ data: { posts: [{ id: 'first' }] } });
+    const { renderer, client } = await renderScreen();
+    await act(async () => renderer.root.findByType(Tabs).props.onValueChange('videos'));
+    await settle();
+    const input = renderer.root.findAll((node) => typeof node.props.onChangeText === 'function')[0];
+    act(() => input.props.onChangeText('unfinished'));
+    expect(router.setParams).not.toHaveBeenCalled();
+    expect(remember).not.toHaveBeenCalled();
+    await act(async () => renderer.root.findByProps({ testID: 'video-first' }).props.onPress());
+    expect(remember).toHaveBeenCalledWith('rust', 'viewer-1');
+    expect(router.setParams).toHaveBeenCalledWith({ q: 'rust', tab: 'videos' });
+    act(() => renderer.unmount());
+    client.clear();
+  });
+
+  it('restores only valid filters, follows another link and removes cleared parameters', async () => {
+    const router = jest.requireMock('expo-router').router;
+    router.setParams.mockClear();
+    jest.spyOn(searchService, 'addToSearchHistory').mockResolvedValue(['rust']);
+    mockParams = {
+      q: 'rust',
+      tab: 'videos',
+      duration: 'medium',
+      sort: 'views',
+      orientation: 'vertical',
+      uploadDate: 'week',
+    };
+    const { renderer, client } = await renderScreen();
+    const base = { query: 'rust', type: 'posts', mediaType: 'video' };
+    expect(request.mock.calls[0][1].params).toEqual({
+      ...base,
+      duration: 'medium',
+      sort: 'views',
+      orientation: 'vertical',
+      uploadDate: 'week',
+    });
+    expect(renderer.root.findAllByType(Chip)).toHaveLength(4);
+    mockParams = {
+      q: 'rust',
+      tab: 'videos',
+      sort: 'relevance',
+      duration: 'invalid',
+      orientation: ['vertical', 'landscape'],
+      uploadDate: 'month',
+      cursor: 'untrusted',
+    };
+    await rerender(renderer, client);
+    expect(request.mock.calls[1][1].params).toEqual({ ...base, uploadDate: 'month' });
+    expect(renderer.root.findAllByType(Chip)).toHaveLength(1);
+    await act(async () => renderer.root.findByType(Chip).props.onPress());
+    await act(async () =>
+      renderer.root.findAllByType(DropdownMenuRadioGroup)[3].props.onValueChange('date'),
+    );
+    expect(router.setParams).not.toHaveBeenCalled();
+    await act(async () =>
+      renderer.root.findByProps({ testID: 'search-box' }).props.onSubmitEditing(),
+    );
+    expect(router.setParams.mock.calls[0][0]).toStrictEqual({
+      q: 'rust',
+      tab: 'videos',
+      uploadDate: undefined,
+      sort: 'date',
+    });
+    act(() => renderer.unmount());
+    client.clear();
   });
 
   it('waits for the private API, isolates the reader and cancels an abandoned search', async () => {
