@@ -224,3 +224,13 @@ describe('radio playback', () => {
     expect(noUrl).toMatchObject({ playback: 'ingress' });
   });
 });
+
+describe('the public list', () => {
+  it('asks for broadcasts only when the reader is signed out', async () => {
+    mockGet.mockResolvedValue({ rooms: [] });
+    await getLiveRooms('live', { type: 'broadcast', sort: 'trending' });
+    expect(mockGet).toHaveBeenCalledWith('/rooms', {
+      params: { status: 'live', sort: 'trending', type: 'broadcast' },
+    });
+  });
+});

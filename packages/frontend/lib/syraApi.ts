@@ -54,6 +54,8 @@ export interface RoomListFilters {
   /** Rank rooms in this language higher; never hides the others. */
   preferLanguage?: string;
   sort?: 'trending';
+  /** Only rooms of this type: a signed-out reader is shown the public broadcasts. */
+  type?: 'broadcast';
 }
 
 export interface Room {
@@ -176,6 +178,7 @@ async function getRooms(status?: string, filters: RoomListFilters = {}): Promise
   if (filters.language) params.language = filters.language;
   if (filters.preferLanguage) params.preferLanguage = filters.preferLanguage;
   if (filters.sort) params.sort = filters.sort;
+  if (filters.type) params.type = filters.type;
   try {
     const response = await syraLinkedClient.get<unknown>('/rooms', {
       params: Object.keys(params).length > 0 ? params : undefined,

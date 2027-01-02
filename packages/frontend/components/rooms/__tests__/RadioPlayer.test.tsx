@@ -42,6 +42,9 @@ jest.mock('@oxy.so/bloom/audio-player', () => {
     ),
   };
 });
+jest.mock('@oxy.so/bloom/theme', () => ({
+  useTheme: () => ({ colors: { primary: '#06f', textSecondary: '#666' } }),
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { station?: string }) =>
@@ -70,6 +73,9 @@ const show = (value = radio) => {
   });
 };
 const text = () => JSON.stringify(renderer.toJSON());
+const levelLabel = () =>
+  renderer.root.find((n) => n.props.testID === 'radio-level' && typeof n.type === 'string').props
+    .accessibilityLabel;
 
 beforeEach(() => {
   mockToggle.mockReset();
@@ -93,6 +99,17 @@ describe('RadioPlayer', () => {
     expect(renderer.root.findByProps({ testID: 'play' }).props.accessibilityLabel).toBe(
       'Stop WNYC FM',
     );
+  });
+
+  it('moves its level bars only while the station is actually playing', () => {
+    show();
+    expect(levelLabel()).toBe('No audio');
+    mockState = { isPlaying: false, isLoading: true, failed: false };
+    show();
+    expect(levelLabel()).toBe('No audio');
+    mockState = { isPlaying: true, isLoading: false, failed: false };
+    show();
+    expect(levelLabel()).toBe('Audio playing');
   });
 
   it('tells the listener when the station could not be played', () => {
