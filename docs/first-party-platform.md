@@ -36,7 +36,7 @@ a bot owner, service owner, arbitrary header or service JWT for it.
   Safety `{ accessToken }`). Files they upload or that Mention keeps for them go
   through `assets.actingFor({ accountId })` (with `requesterAccountId` when they
   operate an organization).
-- A Gemies/Alia capability ticket stays the tool transport into Mention. Its
+- A Gemies capability ticket stays the tool transport into Mention. Its
   downstream Files, privacy and Safety reads are Mention acting for the ticket's
   effective account (`oxy.actingFor`, `{ actingForAccountId }`); the ticket is
   never forwarded.
@@ -91,7 +91,7 @@ inside its own app scope on the Oxy merchant (`commerce` in Oxy's registry).
 | Mention backend → CrowdSource Ethos         | The person's identity binding through core 5.2; search visibility reads an account's total (`ethos.balanceOf`, the service identity, no purpose or consent); other Ethos reads stay on Oxy                                  | Ethos is off at CrowdSource (`503`): the visibility read gives no verdict and changes nothing; verify a recorded binding and a `200` balance read once it is enabled |
 | Mention backend → Kaana                     | Published SDK 3.3 own factory and immutable attribution                                                                                                                                                                     | Producer receiver live; verify one-dispatch ledger and app-paid accounting                                                                                           |
 | Mention frontend → Syra                     | Linked-session factory, lazy client-only entry                                                                                                                                                                              | Published SDK 0.23 pinned and artifact verified; account-switch runtime canary remains                                                                               |
-| Mention frontend → Alia                     | Existing product SDK client; no backend Alia proxy found                                                                                                                                                                    | Coordinate SDK update with Alia owner; do not infer adoption from the foundation version                                                                             |
+| Mention frontend → Gemies                   | Existing product SDK client; no backend Gemies proxy found                                                                                                                                                                  | Coordinate SDK update with Gemies owner; do not infer adoption from the foundation version                                                                           |
 
 No local allowlist, token decoding fallback or `internal`-tier promotion is added
 to Mention. Any temporary legacy workload bridge is centralized in Oxy and
@@ -206,10 +206,10 @@ starting this release; it must not use the public Mention receiver identity.
 This inventory is a dated configuration check, not evidence of this branch's
 runtime deployment or completion of the rollout canaries.
 
-## Alia client transport
+## Gemies client transport
 
 The frontend source uses the published `@gemies/sdk` (from OxyHQ/Gemies) with the existing
-Oxy Core / services stack. Alia owns conversation, history, streaming and audio
+Oxy Core / services stack. Gemies owns conversation, history, streaming and audio
 transport through the shared Oxy session; the app keeps its existing provider,
 agent selection and UI. No app-local bearer refresh or internal permission prompt
 is introduced. Package installation was checked against the published artifact;

@@ -1005,7 +1005,7 @@
       "openOnInstance": "Ouvrir @{{handle}} sur son instance d'origine",
       "share": "Partager le profil de @{{handle}}",
       "more": "Plus d'options pour @{{handle}}",
-      "askAlia": "Demander à Alia à propos de @{{handle}}"
+      "askGemies": "Demander à Gemies à propos de @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo n’est pas installé. Téléchargez Allo pour écrire à @{{handle}}, ou continuez sur le web."
@@ -1048,7 +1048,7 @@
     "signInRequired": "Connectez-vous pour voir votre profil",
     "signInRequiredDesc": "Vos publications, réponses et éléments enregistrés apparaissent ici une fois connecté.",
     "loadFailed": "Impossible de charger ce profil. Vérifie ta connexion et réessaie.",
-    "askAlia": {
+    "askGemies": {
       "prompt": "Parle-moi de @{{handle}} sur Mention : qui est cette personne, de quoi elle parle et pour quoi elle est connue."
     },
     "jobs": {
@@ -1941,9 +1941,9 @@
     }
   },
   "header": {
-    "askAlia": "Demander à Alia",
-    "alia": {
-      "answering": "Alia répond",
+    "askGemies": "Demander à Gemies",
+    "gemies": {
+      "answering": "Gemies répond",
       "you": "Vous",
       "restore": "Revenir à l’appel",
       "end": "Raccrocher",
@@ -3072,11 +3072,11 @@
       "waitDescription": "Vous pourrez renvoyer votre message dans {{time}}. Il est toujours dans la zone de saisie.",
       "waitGeneric": "Vous pourrez renvoyer votre message dans un instant. Il est toujours dans la zone de saisie.",
       "waitTitle": "Doucement"
+    },
+    "mention": {
+      "clientContext": "La personne utilise Mention, un réseau social de publications, réponses, listes et fils, et te demande de l'aide.",
+      "onScreen": "Elle est sur l'écran {{path}}."
     }
-  },
-  "alia": {
-    "clientContext": "La personne utilise Mention, un réseau social de publications, réponses, listes et fils, et te demande de l'aide.",
-    "onScreen": "Elle est sur l'écran {{path}}."
   },
   "communities": {
     "title": "Communautés",
@@ -3325,8 +3325,8 @@
       "forYou": "Pour toi",
       "following": "Abonnements"
     },
-    "askAlia": "Demander à Alia à propos de cette vidéo",
-    "askAliaPrompt": "Parle-moi de cette vidéo sur Mention : « {{title}} » ({{link}})"
+    "askGemies": "Demander à Gemies à propos de cette vidéo",
+    "askGemiesPrompt": "Parle-moi de cette vidéo sur Mention : « {{title}} » ({{link}})"
   },
   "insights": {
     "activeDaysShort": "Jours actifs",

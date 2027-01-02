@@ -986,7 +986,7 @@
       "openOnInstance": "@{{handle}}をホームインスタンスで開く",
       "share": "@{{handle}}のプロフィールを共有",
       "more": "@{{handle}}のその他の操作",
-      "askAlia": "@{{handle}} についてAliaに聞く"
+      "askGemies": "@{{handle}} についてGemiesに聞く"
     },
     "allo": {
       "notInstalled": "Allo がインストールされていません。@{{handle}} にメッセージを送るには Allo を入手するか、ウェブで続けてください。"
@@ -1029,7 +1029,7 @@
     "signInRequired": "サインインしてプロフィールを表示",
     "signInRequiredDesc": "サインインすると、投稿・返信・保存した項目がここに表示されます。",
     "loadFailed": "このプロフィールを読み込めませんでした。接続を確認してもう一度お試しください。",
-    "askAlia": {
+    "askGemies": {
       "prompt": "Mention の @{{handle}} について教えて。どんな人で、何を投稿していて、何で知られているか。"
     },
     "jobs": {
@@ -1917,9 +1917,9 @@
     "liveRoomLabel_one": "{{name}}、ライブ配信中、参加者は{{count}}人"
   },
   "header": {
-    "askAlia": "Aliaに聞く",
-    "alia": {
-      "answering": "Aliaが回答中",
+    "askGemies": "Gemiesに聞く",
+    "gemies": {
+      "answering": "Gemiesが回答中",
       "you": "あなた",
       "restore": "通話に戻る",
       "end": "通話を終了",
@@ -3045,11 +3045,11 @@
       "waitDescription": "{{time}}後にメッセージを再送信できます。メッセージは入力欄に残っています。",
       "waitGeneric": "まもなくメッセージを再送信できます。メッセージは入力欄に残っています。",
       "waitTitle": "少しゆっくりどうぞ"
+    },
+    "mention": {
+      "clientContext": "この人は、投稿・返信・リスト・フィードのあるソーシャルネットワーク Mention を使っていて、あなたに助けを求めています。",
+      "onScreen": "いま表示している画面は {{path}} です。"
     }
-  },
-  "alia": {
-    "clientContext": "この人は、投稿・返信・リスト・フィードのあるソーシャルネットワーク Mention を使っていて、あなたに助けを求めています。",
-    "onScreen": "いま表示している画面は {{path}} です。"
   },
   "communities": {
     "title": "コミュニティ",
@@ -3297,8 +3297,8 @@
       "forYou": "おすすめ",
       "following": "フォロー中"
     },
-    "askAlia": "この動画についてAliaに聞く",
-    "askAliaPrompt": "Mentionのこの動画について教えて：「{{title}}」（{{link}}）"
+    "askGemies": "この動画についてGemiesに聞く",
+    "askGemiesPrompt": "Mentionのこの動画について教えて：「{{title}}」（{{link}}）"
   },
   "insights": {
     "activeDaysShort": "アクティブな日数",

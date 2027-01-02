@@ -179,10 +179,10 @@ function mountAssistant() {
 
 it('opens the same access or conversation on the title and only asks the SDK for drafts on a suggestion', () => {
   const home = mountAssistant();
-  expect(home.props.label).toBe('header.askAlia');
+  expect(home.props.label).toBe('header.askGemies');
   expect(home.props.suggestions).toEqual([
-    'header.alia.suggestions.idea.text',
-    'header.alia.suggestions.start.text',
+    'header.gemies.suggestions.idea.text',
+    'header.gemies.suggestions.start.text',
   ]);
   expect(mockOpen).not.toHaveBeenCalled();
   const origin = home.props.ref;
@@ -195,8 +195,8 @@ it('opens the same access or conversation on the title and only asks the SDK for
   expect(mockCapture).toHaveBeenLastCalledWith(origin);
   expect(mockOpen.mock.calls).toEqual([
     [origin],
-    [pressed, 'header.alia.suggestions.idea.draft'],
-    [origin, 'header.alia.suggestions.start.draft'],
+    [pressed, 'header.gemies.suggestions.idea.draft'],
+    [origin, 'header.gemies.suggestions.start.draft'],
   ]);
   mockDraftAllowed = false;
   const busy = home.render();
@@ -220,8 +220,8 @@ it('resumes a minimised session, distinguishes speaker from transcript role, and
   expect(mockLauncher).toHaveBeenLastCalledWith({ visible: true });
   expect(home.props.activity).toEqual({
     speaker: 'assistant',
-    label: 'header.alia.restore',
-    text: 'header.alia.you · A private line',
+    label: 'header.gemies.restore',
+    text: 'header.gemies.you · A private line',
     microphone: 'pending',
     phraseId: 'u1',
   });
@@ -242,20 +242,20 @@ it('resumes a minimised session, distinguishes speaker from transcript role, and
       microphone: isMuted ? 'muted' : 'live',
       speaker: 'user',
       label: isMuted
-        ? 'header.alia.restore · header.alia.muted'
-        : 'header.alia.restore · header.alia.live',
+        ? 'header.gemies.restore · header.gemies.muted'
+        : 'header.gemies.restore · header.gemies.live',
     });
     const toggle = home
       .commands()
       .actions.find((action: { id: string }) => action.id === 'toggle-mic');
-    expect(toggle.label).toEqual(isMuted ? 'header.alia.unmute' : 'header.alia.mute');
+    expect(toggle.label).toEqual(isMuted ? 'header.gemies.unmute' : 'header.gemies.mute');
     toggle.onPress();
   }
   expect(mockMute).toHaveBeenCalledTimes(2);
   mockLauncher.mockReturnValue({ ...state, mode: 'reply', text: '' });
   expect(home.render().activity).toMatchObject({
-    label: 'header.alia.answering',
-    text: 'header.alia.answering',
+    label: 'header.gemies.answering',
+    text: 'header.gemies.answering',
     microphone: undefined,
   });
   expect(home.commands().actions[0].visible).toBe(false);
@@ -281,15 +281,18 @@ it('offers only a draft for the current profile and prioritises a minimised call
   };
   const first = render('sample');
   expect(first.compact).toBe(true);
-  expect(first.label).toBe('profile.actions.askAlia:sample');
+  expect(first.label).toBe('profile.actions.askGemies:sample');
   expect(first.suggestions).toBeUndefined();
   expect(first.trailing).toBeUndefined();
   expect(mockOpen).not.toHaveBeenCalled();
   first.onPress();
-  expect(mockOpen).toHaveBeenLastCalledWith(first.ref, 'profile.askAlia.prompt:sample');
+  expect(mockOpen).toHaveBeenLastCalledWith(first.ref, 'profile.askGemies.prompt:sample');
   const other = render('other@example.test');
   other.onPress();
-  expect(mockOpen).toHaveBeenLastCalledWith(other.ref, 'profile.askAlia.prompt:other@example.test');
+  expect(mockOpen).toHaveBeenLastCalledWith(
+    other.ref,
+    'profile.askGemies.prompt:other@example.test',
+  );
   mockDraftAllowed = false;
   render('blocked').onPress();
   expect(mockOpen).toHaveBeenLastCalledWith(other.ref);

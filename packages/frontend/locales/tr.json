@@ -986,7 +986,7 @@
       "openOnInstance": "@{{handle}} profilini kendi sunucusunda aç",
       "share": "@{{handle}} profilini paylaş",
       "more": "@{{handle}} için diğer seçenekler",
-      "askAlia": "Alia'ya @{{handle}} hakkında sor"
+      "askGemies": "Gemies'ya @{{handle}} hakkında sor"
     },
     "allo": {
       "notInstalled": "Allo yüklü değil. @{{handle}} kullanıcısına mesaj göndermek için Allo'yu edinin veya web'de devam edin."
@@ -1029,7 +1029,7 @@
     "signInRequired": "Profilini görmek için giriş yap",
     "signInRequiredDesc": "Giriş yaptığında gönderilerin, yanıtların ve kaydettiklerin burada görünür.",
     "loadFailed": "Bu profil yüklenemedi. Bağlantını kontrol edip tekrar dene.",
-    "askAlia": {
+    "askGemies": {
       "prompt": "Mention'da @{{handle}} hakkında bilgi ver: kim olduğunu, ne paylaştığını ve neyle tanındığını anlat."
     },
     "jobs": {
@@ -1917,9 +1917,9 @@
     }
   },
   "header": {
-    "askAlia": "Alia’ya sor",
-    "alia": {
-      "answering": "Alia yanıtlıyor",
+    "askGemies": "Gemies’ya sor",
+    "gemies": {
+      "answering": "Gemies yanıtlıyor",
       "you": "Sen",
       "restore": "Aramaya dön",
       "end": "Aramayı sonlandır",
@@ -3045,11 +3045,11 @@
       "waitDescription": "Mesajınızı {{time}} sonra yeniden gönderebilirsiniz. Mesaj hâlâ kutuda.",
       "waitGeneric": "Mesajınızı birazdan yeniden gönderebilirsiniz. Mesaj hâlâ kutuda.",
       "waitTitle": "Biraz yavaşlayın"
+    },
+    "mention": {
+      "clientContext": "Kişi; gönderiler, yanıtlar, listeler ve akışlar sunan bir sosyal ağ olan Mention'ı kullanıyor ve senden yardım istiyor.",
+      "onScreen": "Şu anda {{path}} ekranında."
     }
-  },
-  "alia": {
-    "clientContext": "Kişi; gönderiler, yanıtlar, listeler ve akışlar sunan bir sosyal ağ olan Mention'ı kullanıyor ve senden yardım istiyor.",
-    "onScreen": "Şu anda {{path}} ekranında."
   },
   "communities": {
     "title": "Topluluklar",
@@ -3297,8 +3297,8 @@
       "forYou": "Sana özel",
       "following": "Takip ediliyor"
     },
-    "askAlia": "Alia'ya bu video hakkında sor",
-    "askAliaPrompt": "Mention'daki bu videoyu bana anlat: “{{title}}” ({{link}})"
+    "askGemies": "Gemies'ya bu video hakkında sor",
+    "askGemiesPrompt": "Mention'daki bu videoyu bana anlat: “{{title}}” ({{link}})"
   },
   "insights": {
     "activeDaysShort": "Aktif günler",

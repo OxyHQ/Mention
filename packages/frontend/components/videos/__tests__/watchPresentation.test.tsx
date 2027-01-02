@@ -109,7 +109,7 @@ jest.mock('react-i18next', () => ({
         link?: string;
       },
     ) =>
-      key === 'videos.askAliaPrompt'
+      key === 'videos.askGemiesPrompt'
         ? `${options?.title} (${options?.link})`
         : (options?.time ??
           (options?.formattedCount
@@ -288,7 +288,7 @@ it('asks Gemies only on press, using the visible title and canonical post link',
   const video = post('train', { content: { title: 'Ride with [@Alice](alice@example.test)' } });
   const root = render(<WatchVideoDetails post={video} />);
   const action = root.findByType(PostActions).props.extraAction;
-  expect(action.props.accessibilityLabel).toBe('videos.askAlia');
+  expect(action.props.accessibilityLabel).toBe('videos.askGemies');
   expect(mockAsk).not.toHaveBeenCalled();
   act(() => action.props.onPress());
   expect(mockAsk).toHaveBeenCalledWith(undefined, {

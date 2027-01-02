@@ -129,16 +129,16 @@ describe('PostActions', () => {
       presentation: 'watch',
       onSave: save,
       extraAction: (
-        <EngagementAction icon={() => null} accessibilityLabel="Ask Alia" onPress={ask} />
+        <EngagementAction icon={() => null} accessibilityLabel="Ask Gemies" onPress={ask} />
       ),
     });
     const controls = renderer.root.findAll((node) => String(node.type) === 'EngagementAction');
     expect(controls.slice(-3).map(({ props }) => props.accessibilityLabel)).toEqual([
       'Share',
-      'Ask Alia',
+      'Ask Gemies',
       'Save',
     ]);
-    action(renderer, 'Ask Alia').onPress();
+    action(renderer, 'Ask Gemies').onPress();
     action(renderer, 'Save').onPress();
     expect(ask).toHaveBeenCalledTimes(1);
     expect(save).toHaveBeenCalledTimes(1);

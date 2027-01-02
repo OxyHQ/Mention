@@ -986,7 +986,7 @@
       "openOnInstance": "在 @{{handle}} 所属的实例上打开",
       "share": "分享 @{{handle}} 的主页",
       "more": "@{{handle}} 的更多选项",
-      "askAlia": "向 Alia 询问 @{{handle}}"
+      "askGemies": "向 Gemies 询问 @{{handle}}"
     },
     "allo": {
       "notInstalled": "未安装 Allo。获取 Allo 以给 @{{handle}} 发消息，或在网页上继续。"
@@ -1029,7 +1029,7 @@
     "signInRequired": "登录以查看你的个人资料",
     "signInRequiredDesc": "登录后，你的帖子、回复和收藏会显示在这里。",
     "loadFailed": "无法加载此个人资料。请检查网络连接后重试。",
-    "askAlia": {
+    "askGemies": {
       "prompt": "介绍一下 Mention 上的 @{{handle}}：他们是谁、发布什么内容、以什么闻名。"
     },
     "jobs": {
@@ -1917,9 +1917,9 @@
     "liveRoomLabel_one": "{{name}}，正在直播，{{count}} 人参与"
   },
   "header": {
-    "askAlia": "问 Alia",
-    "alia": {
-      "answering": "Alia 正在回答",
+    "askGemies": "问 Gemies",
+    "gemies": {
+      "answering": "Gemies 正在回答",
       "you": "你",
       "restore": "返回通话",
       "end": "结束通话",
@@ -3045,11 +3045,11 @@
       "waitDescription": "你可以在 {{time}} 后重新发送消息。消息仍在输入框中。",
       "waitGeneric": "稍后即可重新发送消息。消息仍在输入框中。",
       "waitTitle": "请稍慢一点"
+    },
+    "mention": {
+      "clientContext": "这位用户正在使用 Mention（一个包含帖子、回复、列表和信息流的社交网络），并向你寻求帮助。",
+      "onScreen": "他们当前所在的页面是 {{path}}。"
     }
-  },
-  "alia": {
-    "clientContext": "这位用户正在使用 Mention（一个包含帖子、回复、列表和信息流的社交网络），并向你寻求帮助。",
-    "onScreen": "他们当前所在的页面是 {{path}}。"
   },
   "communities": {
     "title": "社区",
@@ -3297,8 +3297,8 @@
       "forYou": "为你推荐",
       "following": "已关注"
     },
-    "askAlia": "向 Alia 询问这个视频",
-    "askAliaPrompt": "跟我讲讲 Mention 上的这个视频：“{{title}}”（{{link}}）"
+    "askGemies": "向 Gemies 询问这个视频",
+    "askGemiesPrompt": "跟我讲讲 Mention 上的这个视频：“{{title}}”（{{link}}）"
   },
   "insights": {
     "activeDaysShort": "活跃天数",

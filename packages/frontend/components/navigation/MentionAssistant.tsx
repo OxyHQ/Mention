@@ -13,7 +13,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { memo, useRef, type ComponentRef } from 'react';
 import type { View } from 'react-native';
 import { OxyMicFill } from '@oxy.so/bloom/icons/OxyMicFill';
-import { useAliaProposals } from '@/context/aliaProposals';
+import { useGemieProposals } from '@/context/gemieProposals';
 import { RiMicOffFill } from '@oxy.so/bloom/icons/RiMicOffFill';
 
 interface MentionAssistantProps {
@@ -25,7 +25,7 @@ interface MentionAssistantProps {
 // the session, sign-in and draft, and loads the conversation only on demand.
 export function MentionAssistant({ activityAction, profileHandle }: MentionAssistantProps) {
   const { t } = useTranslation();
-  const { cards, titles } = useAliaProposals(t);
+  const { cards, titles } = useGemieProposals(t);
   const visible = useScreenVisible();
   const launcher = useAskGemieLauncher({ visible });
   const { openLauncher, canSuggestDraft, toggleMute, endVoice } = useAskGemie();
@@ -34,16 +34,16 @@ export function MentionAssistant({ activityAction, profileHandle }: MentionAssis
   const profile = profileHandle !== undefined;
   const id = profile ? 'profile' : 'mention-home';
   const title = profile
-    ? t('profile.actions.askAlia', { handle: profileHandle })
-    : t('header.askAlia');
-  const answering = t('header.alia.answering');
-  const restore = t('header.alia.restore');
+    ? t('profile.actions.askGemies', { handle: profileHandle })
+    : t('header.askGemies');
+  const answering = t('header.gemies.answering');
+  const restore = t('header.gemies.restore');
   const muteLabel =
     launcher?.isMuted === undefined
       ? ''
       : launcher.isMuted
-        ? t('header.alia.muted')
-        : t('header.alia.live');
+        ? t('header.gemies.muted')
+        : t('header.gemies.live');
   const activity: AssistantButtonProps['activity'] = launcher
     ? {
         phraseId: launcher.phraseId,
@@ -58,7 +58,7 @@ export function MentionAssistant({ activityAction, profileHandle }: MentionAssis
           : undefined,
         text: launcher.text
           ? launcher.role === 'user'
-            ? `${t('header.alia.you')} · ${launcher.text}`
+            ? `${t('header.gemies.you')} · ${launcher.text}`
             : launcher.text
           : voice
             ? title
@@ -71,7 +71,7 @@ export function MentionAssistant({ activityAction, profileHandle }: MentionAssis
       testID={`${id}-ask`}
       compact={profile}
       label={title}
-      shortLabel="Alia"
+      shortLabel="Gemies"
       suggestions={profile ? undefined : titles}
       paused={!canSuggestDraft}
       activity={activity}
@@ -81,7 +81,7 @@ export function MentionAssistant({ activityAction, profileHandle }: MentionAssis
         if (!launcher && canSuggestDraft) {
           // A profile is context for a draft, never consent to send a turn.
           if (profileHandle)
-            return openLauncher(from, t('profile.askAlia.prompt', { handle: profileHandle }));
+            return openLauncher(from, t('profile.askGemies.prompt', { handle: profileHandle }));
           const card = index === undefined ? undefined : cards[index];
           if (card) return openLauncher(from, card.prompt);
         }
@@ -134,7 +134,7 @@ const AssistantActions = memo(function AssistantActions({
         {
           id: 'end-voice',
           icon: EndCallIcon,
-          label: t('header.alia.end'),
+          label: t('header.gemies.end'),
           visible: voice,
           labelVisibility: 'hidden',
           priority: 1,
@@ -145,7 +145,7 @@ const AssistantActions = memo(function AssistantActions({
               {
                 id: 'toggle-mic',
                 icon: muted ? OxyMicFill : RiMicOffFill,
-                label: muted ? t('header.alia.unmute') : t('header.alia.mute'),
+                label: muted ? t('header.gemies.unmute') : t('header.gemies.mute'),
                 onPress: toggleMute,
                 labelVisibility: 'hidden' as const,
               },

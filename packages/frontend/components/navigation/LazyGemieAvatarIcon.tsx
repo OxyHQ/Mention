@@ -8,7 +8,7 @@ const Avatar = lazy(() =>
   import('@gemies/sdk/avatar').then(({ GemieAvatarIcon }) => ({ default: GemieAvatarIcon })),
 );
 
-export const AliaAvatarIcon: typeof GemieAvatarIcon = (props) => {
+export const LazyGemieAvatarIcon: typeof GemieAvatarIcon = (props) => {
   const size = props.width ?? props.height ?? 20;
   return (
     <Suspense fallback={<View style={{ width: size, height: size }} />}>

@@ -26,7 +26,7 @@ describe('Oxy runtime compatibility unit', () => {
     expect(servicesTypes).toMatch(new RegExp(`export \\{ ${hook} \\}`));
   });
 
-  it('gives the embedded Alia sheet the same Bloom runtime as Mention', () => {
+  it('gives the embedded Gemies sheet the same Bloom runtime as Mention', () => {
     const gemiesRequire = createRequire(require.resolve('@gemies/sdk/package.json'));
     expect(gemiesRequire.resolve('@oxy.so/bloom/package.json')).toBe(
       require.resolve('@oxy.so/bloom/package.json'),

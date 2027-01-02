@@ -228,7 +228,7 @@ function renderApp(children: React.ReactNode): TestRenderer.ReactTestRenderer {
   let renderer: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     renderer = TestRenderer.create(
-      <AppProviders oxyServices={oxyServices} queryClient={new QueryClient()} onAskAlia={() => {}}>
+      <AppProviders oxyServices={oxyServices} queryClient={new QueryClient()} onAsk={() => {}}>
         {children}
       </AppProviders>,
     );

@@ -148,7 +148,7 @@ describe('PATCH /profile/app-profile', () => {
     );
   });
 
-  it("acts for a capability ticket's account, as Mention's other writes for Alia do", async () => {
+  it("acts for a capability ticket's account, as Mention's other writes for Gemies do", async () => {
     await request(
       app({
         user: { id: 'ticket-user' } as Request['user'],

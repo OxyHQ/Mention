@@ -986,7 +986,7 @@
       "openOnInstance": "Buka @{{handle}} di instans asalnya",
       "share": "Bagikan profil @{{handle}}",
       "more": "Opsi lain untuk @{{handle}}",
-      "askAlia": "Tanya Alia tentang @{{handle}}"
+      "askGemies": "Tanya Gemies tentang @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo belum terpasang. Dapatkan Allo untuk mengirim pesan ke @{{handle}}, atau lanjutkan di web."
@@ -1029,7 +1029,7 @@
     "signInRequired": "Masuk untuk melihat profilmu",
     "signInRequiredDesc": "Postingan, balasan, dan item tersimpanmu akan muncul di sini setelah kamu masuk.",
     "loadFailed": "Profil ini tidak dapat dimuat. Periksa koneksi Anda dan coba lagi.",
-    "askAlia": {
+    "askGemies": {
       "prompt": "Ceritakan tentang @{{handle}} di Mention: siapa mereka, apa yang mereka posting, dan dikenal karena apa."
     },
     "jobs": {
@@ -1917,9 +1917,9 @@
     "liveRoomLabel_one": "{{name}}, siaran langsung dengan {{count}} orang"
   },
   "header": {
-    "askAlia": "Tanya Alia",
-    "alia": {
-      "answering": "Alia sedang menjawab",
+    "askGemies": "Tanya Gemies",
+    "gemies": {
+      "answering": "Gemies sedang menjawab",
       "you": "Anda",
       "restore": "Kembali ke panggilan",
       "end": "Akhiri panggilan",
@@ -3045,11 +3045,11 @@
       "waitDescription": "Anda dapat mengirim ulang pesan dalam {{time}}. Pesan masih ada di kotak.",
       "waitGeneric": "Anda dapat mengirim ulang pesan sebentar lagi. Pesan masih ada di kotak.",
       "waitTitle": "Pelan-pelan"
+    },
+    "mention": {
+      "clientContext": "Orang ini memakai Mention, jejaring sosial untuk kiriman, balasan, daftar, dan feed, dan meminta bantuanmu.",
+      "onScreen": "Dia sedang berada di layar {{path}}."
     }
-  },
-  "alia": {
-    "clientContext": "Orang ini memakai Mention, jejaring sosial untuk kiriman, balasan, daftar, dan feed, dan meminta bantuanmu.",
-    "onScreen": "Dia sedang berada di layar {{path}}."
   },
   "communities": {
     "title": "Komunitas",
@@ -3297,8 +3297,8 @@
       "forYou": "Untuk Kamu",
       "following": "Mengikuti"
     },
-    "askAlia": "Tanya Alia tentang video ini",
-    "askAliaPrompt": "Ceritakan tentang video ini di Mention: “{{title}}” ({{link}})"
+    "askGemies": "Tanya Gemies tentang video ini",
+    "askGemiesPrompt": "Ceritakan tentang video ini di Mention: “{{title}}” ({{link}})"
   },
   "insights": {
     "activeDaysShort": "Hari aktif",

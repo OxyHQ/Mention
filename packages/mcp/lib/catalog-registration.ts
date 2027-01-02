@@ -7,7 +7,7 @@
  * digest are this catalogue's, and the registration id is the one Oxy holds for
  * exactly these bytes. Before, the binding was an environment variable copied
  * by hand into the task definition — absent in production, so `/_oxy/mcp`
- * answered 503 to every Alia call — and the catalogue was registered by a
+ * answered 503 to every Gemies call — and the catalogue was registered by a
  * separate post-deploy task, two sources that a new catalogue version would
  * have split again.
  */

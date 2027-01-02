@@ -1,7 +1,7 @@
 /**
  * `/_oxy/mcp` binds to the registration this process obtains from Oxy for the
  * catalogue it serves — never to a binding copied into config, whose absence
- * in production made every Alia call to Mention answer 503.
+ * in production made every Gemies call to Mention answer 503.
  */
 import { createHash } from 'node:crypto';
 import { describe, expect, mock, test } from 'bun:test';

@@ -295,7 +295,7 @@ export type MentionJobMetricEvent =
 /**
  * The publish gate for Phase D. Mention stores no payment/plan state itself —
  * this is a read-through projection of Oxy's own billing entitlement for the
- * employer account (same shape Alia consumes at `/billing/accounts/:id/entitlements`).
+ * employer account (same shape Gemies consumes at `/billing/accounts/:id/entitlements`).
  * `canPublish: true` by default in v1 (see issue #952 "Open decisions" — the
  * pricing model itself is explicitly unresolved), so this is the seam a real
  * paid tier plugs into later without moving the call site.

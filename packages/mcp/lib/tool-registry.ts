@@ -231,7 +231,7 @@ export class MentionToolRegistry implements MentionToolRegistrar {
       version: '1.4.0',
       audience: this.deployment.audience,
       internalBaseUrl: this.deployment.resource,
-      // Alia reaches Mention's internal tools over `/_oxy/mcp`, bound to this
+      // Gemies reaches Mention's internal tools over `/_oxy/mcp`, bound to this
       // catalogue's own registration (internal-capability-mcp.ts); the catalogue
       // is the one place that says so (Alia ADR 0020).
       internalTransport: 'mcp',

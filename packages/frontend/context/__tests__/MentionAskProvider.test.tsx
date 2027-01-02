@@ -34,14 +34,14 @@ jest.mock('react-i18next', () => {
 });
 
 describe('MentionAskProvider', () => {
-  it('mounts the SDK’s one sheet, telling Alia the app and the screen the person is on', async () => {
+  it('mounts the SDK’s one sheet, telling Gemies the app and the screen the person is on', async () => {
     await act(async () => {
       TestRenderer.create(<MentionAskProvider>{null}</MentionAskProvider>);
     });
     const props = mockProvider.mock.calls.at(-1)?.[0] as unknown as Record<string, unknown>;
     expect(props.app).toBe('mention');
     expect(props.preload).toBe(false);
-    expect(props.clientContext).toBe('alia.clientContext alia.onScreen /@ada');
+    expect(props.clientContext).toBe('gemies.mention.clientContext gemies.mention.onScreen /@ada');
     // The sheet draws its charts with the insights chunk's cards, so they load once.
     expect(props.chartCards).toBe(insightsChartCards);
     expect(props.welcomeSuggestions).toBeUndefined();
@@ -49,18 +49,18 @@ describe('MentionAskProvider', () => {
       {
         id: 'proposal-0',
         icon: '💡',
-        title: 'header.alia.suggestions.idea.text',
-        body: 'header.alia.suggestions.idea.draft',
-        actionLabel: 'header.alia.useSuggestion',
-        prompt: 'header.alia.suggestions.idea.draft',
+        title: 'header.gemies.suggestions.idea.text',
+        body: 'header.gemies.suggestions.idea.draft',
+        actionLabel: 'header.gemies.useSuggestion',
+        prompt: 'header.gemies.suggestions.idea.draft',
       },
       {
         id: 'proposal-1',
         icon: '🧭',
-        title: 'header.alia.suggestions.start.text',
-        body: 'header.alia.suggestions.start.draft',
-        actionLabel: 'header.alia.useSuggestion',
-        prompt: 'header.alia.suggestions.start.draft',
+        title: 'header.gemies.suggestions.start.text',
+        body: 'header.gemies.suggestions.start.draft',
+        actionLabel: 'header.gemies.useSuggestion',
+        prompt: 'header.gemies.suggestions.start.draft',
       },
     ]);
   });
@@ -81,7 +81,7 @@ describe('MentionAskProvider', () => {
   });
 });
 
-it('opens the app’s existing Alia sheet from support, safely before mount and after unmount', () => {
+it('opens the app’s existing Gemies sheet from support, safely before mount and after unmount', () => {
   let bridge!: ReturnType<typeof useMentionAskBridge>;
   function Harness({ ready }: { ready: boolean }) {
     bridge = useMentionAskBridge();
@@ -91,7 +91,7 @@ it('opens the app’s existing Alia sheet from support, safely before mount and 
   act(() => {
     renderer = TestRenderer.create(<Harness ready={false} />);
   });
-  const openSupport = bridge.openAlia;
+  const openSupport = bridge.openGemies;
   act(() => {
     openSupport();
   });
@@ -99,7 +99,7 @@ it('opens the app’s existing Alia sheet from support, safely before mount and 
   act(() => {
     renderer.update(<Harness ready />);
   });
-  expect(bridge.openAlia).toBe(openSupport);
+  expect(bridge.openGemies).toBe(openSupport);
   act(() => {
     openSupport();
   });

@@ -986,7 +986,7 @@
       "openOnInstance": "Open @{{handle}} on their home instance",
       "share": "Share @{{handle}}'s profile",
       "more": "More options for @{{handle}}",
-      "askAlia": "Ask Alia about @{{handle}}"
+      "askGemies": "Ask Gemies about @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo is not installed. Get Allo to message @{{handle}}, or continue on the web."
@@ -1029,7 +1029,7 @@
     "signInRequired": "Sign in to see your profile",
     "signInRequiredDesc": "Your posts, replies and saved items live here once you sign in.",
     "loadFailed": "This profile couldn't be loaded. Check your connection and try again.",
-    "askAlia": {
+    "askGemies": {
       "prompt": "Tell me about @{{handle}} on Mention: who they are, what they post about and what they are known for."
     },
     "jobs": {
@@ -1917,9 +1917,9 @@
     }
   },
   "header": {
-    "askAlia": "Ask Alia",
-    "alia": {
-      "answering": "Alia is answering",
+    "askGemies": "Ask Gemies",
+    "gemies": {
+      "answering": "Gemies is answering",
       "you": "You",
       "restore": "Return to call",
       "end": "End call",
@@ -3045,11 +3045,11 @@
       "waitDescription": "You can send your message again in {{time}}. It is still in the box.",
       "waitGeneric": "You can send your message again in a moment. It is still in the box.",
       "waitTitle": "Slow down a little"
+    },
+    "mention": {
+      "clientContext": "The person is using Mention, a social network for posts, replies, lists and feeds, and is asking you for help.",
+      "onScreen": "They are on the screen {{path}}."
     }
-  },
-  "alia": {
-    "clientContext": "The person is using Mention, a social network for posts, replies, lists and feeds, and is asking you for help.",
-    "onScreen": "They are on the screen {{path}}."
   },
   "communities": {
     "title": "Communities",
@@ -3297,8 +3297,8 @@
       "forYou": "For You",
       "following": "Following"
     },
-    "askAlia": "Ask Alia about this video",
-    "askAliaPrompt": "Tell me about this video on Mention: “{{title}}” ({{link}})"
+    "askGemies": "Ask Gemies about this video",
+    "askGemiesPrompt": "Tell me about this video on Mention: “{{title}}” ({{link}})"
   },
   "insights": {
     "activeDaysShort": "Active days",

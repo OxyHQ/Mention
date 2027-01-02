@@ -1005,7 +1005,7 @@
       "openOnInstance": "Obre @{{handle}} a la seva instància d'origen",
       "share": "Comparteix el perfil de @{{handle}}",
       "more": "Més opcions per a @{{handle}}",
-      "askAlia": "Pregunta a l'Alia sobre @{{handle}}"
+      "askGemies": "Pregunta a l'Gemies sobre @{{handle}}"
     },
     "allo": {
       "notInstalled": "Allo no està instal·lat. Obtén Allo per enviar un missatge a @{{handle}}, o continua al web."
@@ -1048,7 +1048,7 @@
     "signInRequired": "Inicia la sessió per veure el teu perfil",
     "signInRequiredDesc": "Les teves publicacions, respostes i elements desats apareixen aquí quan inicies la sessió.",
     "loadFailed": "No s'ha pogut carregar aquest perfil. Comprova la connexió i torna-ho a provar.",
-    "askAlia": {
+    "askGemies": {
       "prompt": "Explica'm qui és @{{handle}} a Mention: de què publica i per què és conegut."
     },
     "jobs": {
@@ -1941,9 +1941,9 @@
     }
   },
   "header": {
-    "askAlia": "Pregunta a l’Alia",
-    "alia": {
-      "answering": "L’Alia respon",
+    "askGemies": "Pregunta a l’Gemies",
+    "gemies": {
+      "answering": "L’Gemies respon",
       "you": "Tu",
       "restore": "Torna a la trucada",
       "end": "Penja",
@@ -3072,11 +3072,11 @@
       "waitDescription": "Podràs tornar a enviar el missatge d'aquí a {{time}}. Continua al quadre.",
       "waitGeneric": "Podràs tornar a enviar el missatge d'aquí a un moment. Continua al quadre.",
       "waitTitle": "Vas massa de pressa"
+    },
+    "mention": {
+      "clientContext": "La persona fa servir Mention, una xarxa social de publicacions, respostes, llistes i feeds, i et demana ajuda.",
+      "onScreen": "És a la pantalla {{path}}."
     }
-  },
-  "alia": {
-    "clientContext": "La persona fa servir Mention, una xarxa social de publicacions, respostes, llistes i feeds, i et demana ajuda.",
-    "onScreen": "És a la pantalla {{path}}."
   },
   "communities": {
     "title": "Comunitats",
@@ -3325,8 +3325,8 @@
       "forYou": "Per a tu",
       "following": "Seguint"
     },
-    "askAlia": "Pregunta a Alia sobre aquest vídeo",
-    "askAliaPrompt": "Explica'm aquest vídeo de Mention: «{{title}}» ({{link}})"
+    "askGemies": "Pregunta a Gemies sobre aquest vídeo",
+    "askGemiesPrompt": "Explica'm aquest vídeo de Mention: «{{title}}» ({{link}})"
   },
   "insights": {
     "activeDaysShort": "Dies actius",
