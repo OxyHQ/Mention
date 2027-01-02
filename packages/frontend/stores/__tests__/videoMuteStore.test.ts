@@ -12,12 +12,15 @@
 type Store = typeof import('../videoMuteStore');
 
 const mockStorage = new Map<string, unknown>();
+const mockStorageGet = jest.fn(async (key: string) =>
+  mockStorage.has(key) ? mockStorage.get(key) : null,
+);
 const mockPlatform = { OS: 'web' as 'web' | 'ios' };
 
 jest.mock('react-native', () => ({ Platform: mockPlatform }));
 jest.mock('../../utils/storage', () => ({
   Storage: {
-    get: async (key: string) => (mockStorage.has(key) ? mockStorage.get(key) : null),
+    get: mockStorageGet,
     set: async (key: string, value: unknown) => {
       mockStorage.set(key, value);
     },
@@ -167,9 +170,7 @@ describe('deliberate card previews', () => {
     async (press) => {
       setUserActivation(true);
       const { useVideoMuteStore: store, previewMuted } = loadStore();
-      jest
-        .spyOn(jest.requireMock('../../utils/storage').Storage, 'get')
-        .mockRejectedValueOnce(new Error('storage unavailable'));
+      mockStorageGet.mockRejectedValueOnce(new Error('storage unavailable'));
       const hydration = store.getState().loadMutedState();
       if (press) await store.getState().setMuted(true);
       await hydration;
