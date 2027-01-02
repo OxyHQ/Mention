@@ -12,6 +12,7 @@ import { OXY_CLOUD_URL } from '@oxy.so/core';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { Image } from 'expo-image';
 import type { HydratedStory, StoryLayer, StorySharedPost } from '@mention/shared-types/story';
+import { emitStorySticker } from '@/lib/storyStickerEvents';
 import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { PlaybackVideoView } from '@/components/common/PlaybackVideoView';
 import { StoryThumbnail } from '../ArchiveGrid';
@@ -225,10 +226,12 @@ it('lets only actionable layers intercept navigation and retains safe destinatio
   };
   act(() => {
     tree = create(
-      <StoryLayers
-        {...props}
-        layers={[layer, { ...layer, id: 'bad', url: 'javascript:void(0)' }]}
-      />,
+      <BloomThemeProvider fonts={false}>
+        <StoryLayers
+          {...props}
+          layers={[layer, { ...layer, id: 'bad', url: 'javascript:void(0)' }]}
+        />
+      </BloomThemeProvider>,
     );
   });
   const links = tree.root.findAll(
@@ -274,6 +277,7 @@ function renderSticker(...args: Parameters<typeof stickerTree>) {
   });
 }
 function button(id: string) {
+  if (id === 'story-question') return byId(id);
   const node = tree.root
     .findAllByType(Button)
     .find((entry) => entry.props.testID === id || entry.props.children === id);
@@ -423,15 +427,51 @@ it('pauses for a private answer and resumes once the server confirms it', async 
   expect(viewer.onHold).toHaveBeenLastCalledWith(false);
 });
 
+it('accepts a live answer count only on the author’s current story and session', () => {
+  renderSticker(question, { owner: 'reader' });
+  const event = { storyId: story.id, overlayId: question.id, state: { responders: 3 } };
+  act(() => {
+    emitStorySticker('author', event);
+    emitStorySticker('reader', { ...event, storyId: 'other' });
+    emitStorySticker('reader', { ...event, overlayId: 'other' });
+    emitStorySticker('reader', event);
+  });
+  expect(viewer.onStickerState).toHaveBeenCalledTimes(1);
+  expect(viewer.onStickerState).toHaveBeenCalledWith(question.id, { responders: 3 });
+  act(() => {
+    signInAs('other');
+    signInAs('reader');
+    emitStorySticker('reader', event);
+  });
+  expect(viewer.onStickerState).toHaveBeenCalledTimes(1);
+  expect(api.get).not.toHaveBeenCalled();
+});
+
+it('does not expose aggregate changes to a reader visiting another author', () => {
+  renderSticker(question);
+  act(() =>
+    emitStorySticker('reader', {
+      storyId: story.id,
+      overlayId: question.id,
+      state: { responders: 2 },
+    }),
+  );
+  expect(viewer.onStickerState).not.toHaveBeenCalled();
+});
+
 it('reads only on request and hides one answer after confirmation from the server', async () => {
   renderSticker(question, { owner: 'reader' });
   expect(api.get).not.toHaveBeenCalled();
-  api.get.mockResolvedValueOnce({ data: { responses: [response] } } as never);
+  api.get.mockResolvedValueOnce({ data: { responses: [response], total: 3 } } as never);
   await press('story-responses');
+  expect(byId('story-sticker-dialog').title).toBe('stories.sticker.responses · 3');
+  expect(byId('story-sticker-dialog').description).toBe(question.text);
   expect(JSON.stringify(tree.toJSON())).toContain('Private words');
   expect(has('story-share-answer-answer')).toBe(false);
   api.delete.mockResolvedValueOnce({ data: undefined } as never);
   await press('story-hide-answer-answer');
+  expect(byId('story-sticker-dialog').title).toBe('stories.sticker.responses · 2');
+  expect(viewer.onStickerState).toHaveBeenCalledWith(question.id, { responders: 2 });
   expect(JSON.stringify(tree.toJSON())).not.toContain('Private words');
   await press('common.close');
   expect(viewer.onHold).toHaveBeenLastCalledWith(false);
@@ -498,6 +538,8 @@ it('links only the returned stories from a matching Add yours prompt', async () 
     item: { id: 'another' },
     small: true,
   });
+  byId('story-chain-author-another').onPress();
+  expect(viewer.open).toHaveBeenCalledWith({ href: '/@creator' });
   byId('story-chain-another').onPress();
   expect(viewer.open).toHaveBeenCalledWith({ href: '/stories/another' });
 });
@@ -547,7 +589,7 @@ it('preserves the authored text styles and frame-relative geometry after resizin
   const words = tree.root.findByType(Text);
   expect(StyleSheet.flatten(words.props.style)).toMatchObject({
     backgroundColor: '#FEFEFE',
-    color: 'black',
+    color: '#111111',
     fontWeight: '800',
     textTransform: 'uppercase',
     textAlign: 'right',
@@ -903,4 +945,76 @@ it('mounts interactive layers between Bloom navigation and its controls without 
   expect(onNext).toHaveBeenCalledTimes(1);
   expect(onPrevious).toHaveBeenCalledTimes(1);
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  { kind: 'mention' as const, text: '@river', label: '@river', href: '/@river' },
+  {
+    kind: 'mention' as const,
+    text: 'name@remote.test',
+    label: '@name@remote.test',
+    href: '/@name@remote.test',
+  },
+  { kind: 'hashtag' as const, text: '#Blue', label: '#Blue', href: '/hashtag/Blue' },
+  { kind: 'hashtag' as const, text: '東京', label: '#東京', href: '/hashtag/%E6%9D%B1%E4%BA%AC' },
+])('opens $label once as a reader and ignores stale link events', ({ kind, text, label, href }) => {
+  renderSticker({ ...base, kind, text });
+  const link = tree.root.find(
+    (node) => node.props.accessibilityRole === 'link' && node.props.accessibilityLabel === label,
+  );
+  const press = link.props.onPress;
+  press();
+  expect(viewer.open).toHaveBeenCalledWith({ href });
+  act(() => signInAs('other'));
+  press();
+  expect(viewer.open).toHaveBeenCalledTimes(1);
+});
+
+it('keeps destinations passive in an editor or guest preview', () => {
+  renderSticker({ ...base, kind: 'mention', text: '@river' }, { viewer: undefined });
+  expect(JSON.stringify(tree.toJSON())).toContain('@river');
+  expect(
+    tree.root.findAll((node) => node.props.accessibilityRole === 'link' && !!node.props.onPress),
+  ).toHaveLength(0);
+});
+
+it('mounts only the reveal hint while locked and creates a fresh voting session after the server unlocks it', async () => {
+  const onReveal = jest.fn();
+  const prompt: StoryLayer = { ...base, id: 'hint', kind: 'reveal', text: 'Guess what?' };
+  const layers = [
+    prompt,
+    poll,
+    { ...base, id: 'sensitive', kind: 'mention' as const, text: '@secret' },
+  ];
+  renderSticker(prompt, {
+    layers,
+    onReveal,
+    item: { ...story, overlays: layers, revealed: false },
+  });
+  expect(JSON.stringify(tree.toJSON())).toContain('Guess what?');
+  expect(JSON.stringify(tree.toJSON())).not.toContain('@secret');
+  expect(has('story-poll')).toBe(false);
+  act(() => byId('story-reveal').onPress());
+  expect(onReveal).toHaveBeenCalledTimes(1);
+  expect(api.post).not.toHaveBeenCalled();
+  act(() =>
+    tree.update(
+      stickerTree(prompt, {
+        layers,
+        onReveal,
+        item: { ...story, overlays: layers, revealed: true },
+      }),
+    ),
+  );
+  expect(has('story-reveal')).toBe(false);
+  expect(JSON.stringify(tree.toJSON())).not.toContain('Guess what?');
+  api.post.mockResolvedValueOnce({ data: { state: { voted: 0, counts: [1, 0] } } } as never);
+  await act(async () =>
+    tree.root.findByProps({ testID: 'story-poll-option-0', role: 'radio' }).props.onPress(),
+  );
+  expect(api.post).toHaveBeenCalledWith(
+    expect.stringMatching(/vote$/),
+    { option: 0 },
+    expect.anything(),
+  );
 });

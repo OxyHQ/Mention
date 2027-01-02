@@ -12,6 +12,9 @@ jest.mock('react-native-reanimated', () => {
     useSharedValue: (value: unknown) => ({ value }),
     useDerivedValue: (read: () => unknown) => ({ value: read() }),
     useAnimatedReaction: jest.fn(),
+    // Gesture Handler composes the simultaneous pan, pinch and rotation
+    // listeners. There is no native event stream in this renderer.
+    useComposedEventHandler: jest.fn(),
     useAnimatedScrollHandler: jest.fn(),
     useAnimatedProps: (read: () => unknown) => read(),
     useAnimatedStyle: (read: () => unknown) => read(),

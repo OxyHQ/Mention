@@ -13,17 +13,16 @@ import { useEventListener } from 'expo';
 import { useVideoPlayer } from 'expo-video';
 import { useTranslation } from 'react-i18next';
 import { setVideoPlayerSetting } from '@/lib/videoPlayerSettings';
-import { useStoryViewerInsets } from '@oxy.so/bloom/chat-people';
+import { STORY_STICKER_WIDTH, useStoryViewerInsets } from '@oxy.so/bloom/chat-people';
 import { useIsRtl } from '@oxy.so/bloom/hooks';
 import { useVideoPlayback, useVideoPlaybackControl } from '@oxy.so/bloom/video-playback';
 import { PlaybackVideoView } from '@/components/common/PlaybackVideoView';
 import { needsJsHlsDecoder } from '@/lib/hlsPlayback';
 import { videoSourceFor } from '@/utils/videoSource';
 import { storyContent, type StoryFrame } from './tray';
-import { StoryVisual } from './StoryVisual';
 import { StoryDrawing, STORY_CANVAS_WIDTH } from './StoryDrawing';
 import { useCanPost } from '@/hooks/useCanPost';
-import { STICKER_CARD_WIDTH, StorySticker, useStoryStickers } from './StoryStickers';
+import { StorySticker, useStoryStickers } from './StoryStickers';
 import { SharedBackdrop, StorySharedCard } from './StorySharedCard';
 import { useStoryAudience, type StoryAudienceProps } from './storyAudience';
 
@@ -167,13 +166,19 @@ export function StoryMedia(props: MediaProps) {
             style={StyleSheet.absoluteFill}
           />
         )}
-        <Text style={styles.words}>
-          {content.kind === 'hidden'
-            ? t('stories.reveal')
-            : item.kind === 'post'
-              ? t('stories.sharedUnavailable')
-              : t('stories.notFound')}
-        </Text>
+        {!(
+          content.kind === 'hidden' &&
+          props.separateLayers &&
+          item.overlays.some((layer) => layer.kind === 'reveal')
+        ) && (
+          <Text style={styles.words}>
+            {content.kind === 'hidden'
+              ? t('stories.reveal')
+              : item.kind === 'post'
+                ? t('stories.sharedUnavailable')
+                : t('stories.notFound')}
+          </Text>
+        )}
       </View>
     );
   }
@@ -242,6 +247,7 @@ export interface StoryLayerProps extends StoryAudienceProps {
   paused?: boolean;
   onReact?: (emoji: string) => void | Promise<void>;
   onHold?: (held: boolean) => void;
+  onReveal?: () => void;
   onStickerState?: (overlayId: string, state: StoryLayerState) => void;
   compose?: (draft: StoryStickerDraft) => Promise<void>;
 }
@@ -250,15 +256,27 @@ export function StoryLayers(props: StoryLayerProps) {
   const canPost = useCanPost();
   const { reader, open } = useStoryAudience(props);
   if (props.viewer && !reader) return null;
+  let layers = props.layers;
   if (props.item) {
     const { kind } = storyContent(props.item);
-    if (kind === 'hidden' || kind === 'unavailable') return null;
+    if (kind === 'unavailable') return null;
+    if (kind === 'hidden') {
+      // Never pass the withheld story's other layers, even if an old snapshot
+      // still contains them. Only the server's own prompt may be drawn.
+      const prompt = props.item.overlays.find((layer) => layer.kind === 'reveal');
+      if (!prompt) return null;
+      const { id, text, x, y, rotation, scale } = prompt;
+      layers = [{ kind: 'reveal', id, text, x, y, rotation, scale }];
+    } else {
+      layers = layers.filter((layer) => layer.kind !== 'reveal');
+    }
   }
-  if (!props.layers.length) return null;
+  if (!layers.length) return null;
   return (
     <LayerStack
-      key={`${reader}:${props.owner}:${props.item?.id}:${canPost}:${!!props.disabled}`}
+      key={`${reader}:${props.owner}:${props.item?.id}:${canPost}:${!!props.disabled}:${props.item?.revealed === false}`}
       {...props}
+      layers={layers}
       viewer={reader}
       open={open}
       canPost={canPost}
@@ -281,7 +299,7 @@ function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
   const fit = width / STORY_CANVAS_WIDTH;
   // Keep a 32-point control at least 24 points tall in landscape when the
   // frame permits. The author's own scale still applies to the whole card.
-  const interactiveFit = Math.max(fit, Math.min(24 / 32, width / STICKER_CARD_WIDTH));
+  const interactiveFit = Math.max(fit, Math.min(24 / 32, width / STORY_STICKER_WIDTH));
   const linkFrame = { ...frame, top, bottom, sign, fit: interactiveFit };
   const paused = !!(props.paused || props.disabled || controls.hold);
   return (
@@ -305,6 +323,7 @@ function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
           'question',
           'add_yours',
           'emoji',
+          'reveal',
         ].includes(layer.kind);
         const scale = Math.max(
           STORY_LAYER_MIN_SCALE,
@@ -316,7 +335,7 @@ function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
         ) {
           return (
             <LinkLayer key={layer.id} layer={layer} frame={linkFrame} scale={scale}>
-              <StoryVisual layer={layer} open={open} interactive={!!open} paused={paused} />
+              <StorySticker layer={layer} open={open} paused={paused} />
             </LinkLayer>
           );
         }
@@ -333,7 +352,7 @@ function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
               styles.layer,
               {
                 top: `${layer.y * 100}%`,
-                width: interactive && layer.kind !== 'emoji' ? STICKER_CARD_WIDTH : undefined,
+                width: interactive && layer.kind !== 'emoji' ? STORY_STICKER_WIDTH : undefined,
                 maxWidth: MAX_LAYER_WIDTH,
                 transformOrigin: [
                   `${(rtl ? 1 - layer.x : layer.x) * 100}%`,
@@ -351,17 +370,13 @@ function LayerStack(props: StoryLayerProps & { canPost: boolean }) {
               },
             ]}
           >
-            {interactive ? (
-              <StorySticker layer={layer} controls={controls} />
-            ) : (
-              <StoryVisual
-                layer={layer}
-                open={open}
-                createdAt={props.item?.createdAt}
-                interactive={controls.enabled}
-                paused={paused}
-              />
-            )}
+            <StorySticker
+              layer={layer}
+              controls={controls}
+              createdAt={props.item?.createdAt}
+              paused={paused}
+              onReveal={controls.canRespond ? props.onReveal : undefined}
+            />
           </View>
         );
       })}

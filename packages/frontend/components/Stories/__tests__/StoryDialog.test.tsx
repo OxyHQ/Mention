@@ -1,5 +1,8 @@
+import '@/test-support/nativeBloomMotion';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Platform } from 'react-native';
+import { createAudioPlayer } from 'expo-audio';
+import { playbackSession } from '@/lib/playbackSession';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type {
   HydratedStory,
@@ -28,7 +31,12 @@ jest.mock('../storyCreation', () => ({
   },
 }));
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
-jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
+let mockFocused = true;
+jest.mock('@/lib/navigation/router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useIsFocused: () => mockFocused,
+}));
+jest.mock('expo-audio', () => ({ createAudioPlayer: jest.fn() }));
 jest.mock('@/utils/openExternalLink', () => ({ openExternalLink: jest.fn() }));
 jest.mock('../highlightActions', () => ({ ownStoryActions: jest.fn() }));
 jest.mock('../storyMenus', () => ({ showStoryMenu: jest.fn(), showStoryViewers: jest.fn() }));
@@ -83,13 +91,20 @@ function mount({
   highlight = false,
   archive = false,
   revealed = true,
+  prompt = false,
+  music = false,
+  movie = false,
   liked = false,
   expired = false,
   post = false,
 } = {}) {
   const item = {
     id: 'entry',
-    kind: post ? 'post' : 'text',
+    kind: post ? 'post' : movie ? 'video' : 'text',
+    url: movie ? 'https://media.example/movie.mp4' : undefined,
+    music: music
+      ? { title: 'Example', artist: 'Artist', previewUrl: 'https://sample.example/preview' }
+      : undefined,
     sharedPost: post ? { available: true, id: 'shared', text: 'Shared post' } : undefined,
     text: 'Story',
     createdAt: '2026-01-02',
@@ -101,6 +116,7 @@ function mount({
       { id: 'prompt', kind: 'add_yours', text: 'Favourite view' },
       { id: 'question', kind: 'question', text: 'Where?' },
       { id: 'emoji', kind: 'emoji', text: '😎' },
+      ...(prompt ? [{ id: 'prompt-only', kind: 'reveal', text: 'Guess!' }] : []),
     ],
     revealed,
   } as HydratedStory;
@@ -113,20 +129,22 @@ function mount({
   const detail = highlight
     ? ({ isOwn: own, user: { id: author }, items: [item] } as StoryHighlightResponse)
     : undefined;
+  const render = () => (
+    <QueryClientProvider client={client}>
+      <PostingAccessContext.Provider value={{ canPost, appealUrl: null }}>
+        <StoryDialog
+          position={{ group, index: 0, item, previous: null, next: null }}
+          select={select}
+          highlight={detail}
+          archive={archive}
+        />
+      </PostingAccessContext.Provider>
+    </QueryClientProvider>
+  );
   act(() => {
-    root = TestRenderer.create(
-      <QueryClientProvider client={client}>
-        <PostingAccessContext.Provider value={{ canPost, appealUrl: null }}>
-          <StoryDialog
-            position={{ group, index: 0, item, previous: null, next: null }}
-            select={select}
-            highlight={detail}
-            archive={archive}
-          />
-        </PostingAccessContext.Provider>
-      </QueryClientProvider>,
-    );
+    root = TestRenderer.create(render());
   });
+  return () => act(() => root.update(render()));
 }
 beforeEach(() => {
   jest.resetAllMocks();
@@ -134,6 +152,7 @@ beforeEach(() => {
   client = new QueryClient();
   mockAuth.canUsePrivateApi = true;
   mockNative = true;
+  mockFocused = true;
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -551,3 +570,121 @@ it.each(['web', 'restricted', 'guest', 'expired', 'archive', 'highlight'])(
     expect(root.root.findByType(StoryLayers).props.compose).toBeUndefined();
   },
 );
+
+it('focuses the private reply field from the reveal prompt without sending or unlocking', () => {
+  mount({ ...other, revealed: false, prompt: true });
+  const focus = jest.fn();
+  viewer().replyInputRef.current = { focus };
+  const reveal = root.root.findByType(StoryLayers).props.onReveal;
+  act(() => reveal());
+  expect(focus).toHaveBeenCalledTimes(1);
+  expect(api.post).not.toHaveBeenCalled();
+  expect(api.get).not.toHaveBeenCalled();
+  expect(currentItem()?.revealed).toBe(false);
+  act(() => signInAs('other-account'));
+  reveal();
+  expect(focus).toHaveBeenCalledTimes(1);
+});
+
+it('does not offer to reply to a locked story when posting is restricted', () => {
+  mount({ ...other, canPost: false, revealed: false, prompt: true });
+  expect(root.root.findByType(StoryLayers).props.onReveal).toBeUndefined();
+  expect(viewer().onReplySend).toBeUndefined();
+});
+
+function soundPlayer() {
+  const detach = jest.fn();
+  const player = {
+    play: jest.fn(),
+    pause: jest.fn(),
+    remove: jest.fn(),
+    loop: false,
+    addListener: jest.fn((_name: string, _update: (state: { error?: string }) => void) => ({
+      remove: detach,
+    })),
+  };
+  jest.mocked(createAudioPlayer).mockReturnValue(player as never);
+  return { ...player, raw: player, detach };
+}
+
+it('plays only the opted-in song, pauses on hold, and releases it on mute', () => {
+  const player = soundPlayer();
+  mount({ ...other, music: true });
+  expect(viewer().time).toContain('Artist · Example');
+  expect(createAudioPlayer).not.toHaveBeenCalled();
+  act(() => viewer().onMutedChange(false));
+  expect(createAudioPlayer).toHaveBeenCalledWith('https://sample.example/preview');
+  expect(player.raw.loop).toBe(true);
+  expect(player.play).toHaveBeenCalledTimes(1);
+  act(() => viewer().onPauseChange(true));
+  expect(player.pause).toHaveBeenCalledTimes(1);
+  expect(playbackSession.hasOther({})).toBe(false);
+  act(() => viewer().onPauseChange(false));
+  expect(player.play).toHaveBeenCalledTimes(2);
+  expect(createAudioPlayer).toHaveBeenCalledTimes(1);
+  act(() => viewer().onMutedChange(true));
+  expect(player.remove).toHaveBeenCalledTimes(1);
+  expect(player.detach).toHaveBeenCalledTimes(2);
+});
+
+it('waits for video readiness and keeps its original track silent when a music sticker supplies sound', () => {
+  const player = soundPlayer();
+  const refresh = mount({ ...other, music: true, movie: true });
+  act(() => viewer().onMutedChange(false));
+  expect(player.play).not.toHaveBeenCalled();
+  act(() => media().onReady());
+  expect(media().muted).toBe(true);
+  expect(viewer().muted).toBe(false);
+  expect(player.play).toHaveBeenCalledTimes(1);
+  mockFocused = false;
+  refresh();
+  expect(media().paused).toBe(true);
+  expect(media().muted).toBe(true);
+  expect(player.pause).toHaveBeenCalled();
+  expect(player.play).toHaveBeenCalledTimes(1);
+  expect(playbackSession.hasOther({})).toBe(false);
+  act(() => signOutForTests());
+  expect(player.remove).toHaveBeenCalledTimes(1);
+});
+
+it('does not offer a hidden song or its metadata to a locked reader', () => {
+  mount({ ...other, music: true, revealed: false });
+  expect(viewer().time).toBe('Yesterday');
+  expect(viewer().onMutedChange).toBeUndefined();
+  expect(createAudioPlayer).not.toHaveBeenCalled();
+});
+
+it('retires the lease on failed audio, including a failure after resuming', () => {
+  const player = soundPlayer();
+  mount({ ...other, music: true });
+  act(() => viewer().onMutedChange(false));
+  act(() => viewer().onPauseChange(true));
+  act(() => viewer().onPauseChange(false));
+  act(() => player.addListener.mock.calls[0][1]({ error: 'previous' }));
+  expect(viewer().muted).toBe(false);
+  act(() => player.addListener.mock.calls[1][1]({ error: 'current' }));
+  expect(viewer().muted).toBe(true);
+  expect(player.remove).toHaveBeenCalledTimes(1);
+  expect(playbackSession.hasOther({})).toBe(false);
+});
+
+it('permits an explicit handoff and never steals playback when another player starts', () => {
+  const old = jest.fn();
+  const release = playbackSession.claim({}, old);
+  const player = soundPlayer();
+  mount({ ...other, music: true });
+  expect(old).not.toHaveBeenCalled();
+  act(() => viewer().onMutedChange(false));
+  expect(old).toHaveBeenCalledTimes(1);
+  const competing = jest.fn();
+  let done!: () => void;
+  act(() => {
+    done = playbackSession.claim({}, competing);
+  });
+  expect(viewer().muted).toBe(true);
+  expect(player.pause).toHaveBeenCalled();
+  expect(player.remove).toHaveBeenCalledTimes(1);
+  release();
+  expect(playbackSession.hasOther({})).toBe(true);
+  done();
+});

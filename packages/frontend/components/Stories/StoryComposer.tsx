@@ -1,10 +1,14 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useQueryClient } from '@tanstack/react-query';
 import type { HydratedPost } from '@mention/shared-types/post';
-import { MAX_STORY_TEXT_LENGTH, type CreateStoryResponse } from '@mention/shared-types/story';
+import {
+  MAX_STORY_OVERLAYS,
+  MAX_STORY_TEXT_LENGTH,
+  type CreateStoryResponse,
+} from '@mention/shared-types/story';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Button } from '@oxy.so/bloom/button';
 import { useDialogHeader } from '@oxy.so/bloom/dialog';
@@ -12,6 +16,9 @@ import { useAppForeground } from '@oxy.so/bloom/hooks';
 import { OxyCamera } from '@oxy.so/bloom/icons/OxyCamera';
 import { OxyClose } from '@oxy.so/bloom/icons/OxyClose';
 import { OxyImage } from '@oxy.so/bloom/icons/OxyImage';
+import { OxyEmotionHappy } from '@oxy.so/bloom/icons/OxyEmotionHappy';
+import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
+import { Loading } from '@oxy.so/bloom/loading';
 import { RiPaletteLine } from '@oxy.so/bloom/icons/RiPaletteLine';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { BloomColorScope } from '@oxy.so/bloom/theme';
@@ -30,11 +37,17 @@ import { StoryMedia, type StoryStickerDraft } from './StoryMedia';
 import {
   backgrounds,
   galleryCapture,
+  seedLayers,
   storyPreview,
   storyRequest,
   type StoryCapture,
   validStorySticker,
 } from './storyDraft';
+import { StoryStickerCanvas } from './StoryStickerCanvas';
+import { stickerTitle, type StickerPage } from './storyStickerPages';
+import { addLayer, canAddLayer, isFileId, moveLayer, type NewLayer } from './storyLayerDraft';
+
+const StickerTray = lazy(() => import('./StoryStickerTray'));
 
 interface StoryComposerProps {
   viewer: string;
@@ -67,12 +80,18 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
   const foreground = useAppForeground();
   const { capture, isMounted } = usePublicationContinuation();
   const { upload, reset } = useCaptureUpload();
+  const { upload: uploadPhoto } = useCaptureUpload();
+  const [page, setPage] = useState<StickerPage>();
+  const [initialLayers] = useState(() => seedLayers(sticker));
+  const [layers, setLayers] = useState(initialLayers);
+  const [selected, setSelected] = useState<string>();
+  const photoUploads = useRef(new Map<string, string>());
   const [camera, setCamera] = useState(false);
   const [media, setMedia] = useState<StoryCapture>();
   const [words, setWords] = useState('');
   const [color, setColor] = useState(0);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState<'gallery' | 'everyone' | 'close_friends'>();
+  const [busy, setBusy] = useState<'gallery' | 'sticker' | 'everyone' | 'close_friends'>();
   // React state paints progress on the next render. Lock both publish buttons
   // immediately, including the private upload preceding POST /stories.
   const working = useRef(false);
@@ -103,14 +122,46 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
     }
   };
 
-  const draft = { words, post, media, sticker, colors: backgrounds[color] };
-  const sharingAnswer = sticker?.kind === 'answer';
+  const draft = { words, post, media, sticker, layers, colors: backgrounds[color] };
+  const preview = storyPreview(draft);
+  const sharingAnswer = layers.some((layer) => layer.question?.answer);
   const ready =
     !failed &&
+    preview.overlays.length <= MAX_STORY_OVERLAYS &&
     (!sticker || (!post && validStorySticker(sticker))) &&
     (post
       ? post.metadata?.visibility === 'public'
-      : Boolean(media || words.trim() || sharingAnswer));
+      : Boolean(media || words.trim() || layers.length));
+
+  const insert = (entry: NewLayer) => {
+    if (signal.aborted || !capture()) return;
+    if (!canAddLayer(preview.overlays, entry.kind)) {
+      toast(t('stories.create.full'), { type: 'info' });
+      return;
+    }
+    setLayers((previous) => addLayer(previous, entry));
+    setSelected(undefined);
+    setPage(undefined);
+  };
+
+  // Album, camera and catalogue selection can all resolve after a reader
+  // change. Only this sheet's current session can receive the chosen asset.
+  const choose = async (action: () => Promise<NewLayer | undefined>) => {
+    const current = capture();
+    if (!current || signal.aborted || working.current) return;
+    working.current = true;
+    setBusy('sticker');
+    try {
+      const entry = await action();
+      if (entry && current() && !signal.aborted) insert(entry);
+    } catch {
+      if (current() && !signal.aborted) toast(t('stories.actionFailed'), { type: 'error' });
+    } finally {
+      working.current = false;
+      if (isMounted()) setBusy(undefined);
+    }
+  };
+
   const publish = async (audience: 'everyone' | 'close_friends') => {
     const current = capture();
     if (!ready || !current || working.current || signal.aborted) return;
@@ -120,7 +171,22 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
     try {
       const uploaded = media && (await upload(media));
       if (!current() || signal.aborted) return;
-      const payload = storyRequest(draft, audience, uploaded?.media.id);
+      if (media && !uploaded) throw new Error('Story upload failed');
+      const uploads = new Map<string, string>();
+      for (const layer of layers) {
+        if (layer.kind !== 'photo' || !layer.capture) continue;
+        const uri = layer.capture.uri;
+        let id = photoUploads.current.get(uri);
+        if (!id) {
+          const result = await uploadPhoto(layer.capture);
+          if (!current() || signal.aborted) return;
+          if (!isFileId(result?.media.id)) throw new Error('Story photo upload failed');
+          id = result.media.id;
+          photoUploads.current.set(uri, id);
+        }
+        uploads.set(layer.id, id);
+      }
+      const payload = storyRequest(draft, audience, uploaded?.media.id, uploads);
       if (!payload) {
         toast(t('stories.create.failed'), { type: 'error' });
         return;
@@ -160,11 +226,15 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
 
   const leave = async () => {
     if (working.current || signal.aborted) return;
+    if (page) {
+      setPage(page === 'chips' ? undefined : 'chips');
+      return;
+    }
     if (camera) {
       setCamera(false);
       return;
     }
-    if (media || words.trim()) {
+    if (media || words.trim() || layers !== initialLayers) {
       const discard = await confirmDialog({
         title: t('stories.create.discardTitle'),
         okText: t('stories.create.discard'),
@@ -180,7 +250,7 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
   // The same control handles the visible arrow and system Back. While a
   // publication is in flight, neither can dismiss the sheet over an upload.
   useDialogHeader({
-    title: t(camera ? 'stories.create.camera' : 'stories.create.title'),
+    title: t(page ? stickerTitle(page) : camera ? 'stories.create.camera' : 'stories.create.title'),
     showClose: false,
     onBack: busy ? undefined : leave,
   });
@@ -201,9 +271,30 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
     );
   }
 
+  if (page) {
+    return (
+      <BloomColorScope mode="dark" asChild>
+        <View className="bg-background">
+          <Suspense fallback={<Loading accessibilityLabel={t('common.loading')} />}>
+            <StickerTray
+              page={page}
+              layers={preview.overlays}
+              signal={signal}
+              onPage={setPage}
+              onAdd={(entry) => {
+                if (!working.current) insert(entry);
+              }}
+              choose={choose}
+              busy={!!busy}
+            />
+          </Suspense>
+        </View>
+      </BloomColorScope>
+    );
+  }
+
   const placeholder =
     media || sharingAnswer ? t('stories.create.addCaption') : t('stories.create.wordsPlaceholder');
-  const preview = storyPreview(draft);
   const controlsHeight = post ? 258 : 384;
   const frameWidth = Math.min(
     Math.max(1, width - 48),
@@ -223,10 +314,11 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
       >
         <StoryMedia
           item={
-            preview.kind === 'text' && !preview.text && !sharingAnswer
+            preview.kind === 'text' && !preview.text && !preview.overlays.length
               ? { ...preview, text: placeholder }
               : preview
           }
+          separateLayers
           paused={!foreground || !!busy}
           muted
           failed={failed}
@@ -235,6 +327,27 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
           onProgress={noop}
           onEnd={noop}
         />
+        {!!preview.overlays.length && (
+          <StoryStickerCanvas
+            width={frameWidth}
+            layers={preview.overlays}
+            disabled={!!busy || !foreground}
+            onPlace={(id, placement) => {
+              if (working.current) return;
+              setLayers((old) => moveLayer(old, id, placement));
+              setSelected(undefined);
+            }}
+            onSelect={(layer) => {
+              if (working.current) return;
+              setSelected((id) => (id === layer.id ? undefined : layer.id));
+              setLayers((old) =>
+                old.at(-1)?.id === layer.id
+                  ? old
+                  : [...old.filter((item) => item.id !== layer.id), layer],
+              );
+            }}
+          />
+        )}
         {sticker?.kind === 'add_yours' && (
           <View
             pointerEvents="none"
@@ -251,7 +364,28 @@ function Editor({ viewer, post, sticker, signal, onClose }: StoryComposerProps) 
           </View>
         )}
       </View>
-      <View className="flex-row justify-center gap-2">
+      <View className="flex-row flex-wrap justify-center gap-2">
+        <Button
+          iconOnly
+          icon={OxyEmotionHappy}
+          testID="story-add-sticker"
+          accessibilityLabel={t('stories.create.stickers')}
+          disabled={!!busy}
+          onPress={() => setPage('chips')}
+        />
+        {selected && (
+          <Button
+            iconOnly
+            icon={RiDeleteBinLine}
+            testID="story-remove-sticker"
+            accessibilityLabel={t('common.remove')}
+            disabled={!!busy}
+            onPress={() => {
+              setLayers((old) => moveLayer(old, selected));
+              setSelected(undefined);
+            }}
+          />
+        )}
         {!post && (
           <>
             <Button

@@ -5,7 +5,7 @@ import {
 } from '@mention/shared-types/story';
 import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { authenticatedClient } from '@/utils/api';
-import { storyStickerSession, type StickerAction } from '../storyStickerService';
+import { authorUpdate, storyStickerSession, type StickerAction } from '../storyStickerService';
 
 jest.mock('@/utils/api', () => ({
   authenticatedClient: { get: jest.fn(), post: jest.fn(), put: jest.fn(), delete: jest.fn() },
@@ -30,6 +30,30 @@ const story: HydratedStory = {
     { ...base, id: 'a', kind: 'add_yours', addYours: { variant: 'prompt' } },
   ],
 };
+it('projects only author aggregates from matching sticker events', () => {
+  const read = (overlayId: string, state: unknown) =>
+    authorUpdate(story, { storyId: story.id, overlayId, state })?.state;
+  expect(read('p/0', { responders: 4, counts: [3, 1], voted: 0 })).toEqual({
+    responders: 4,
+    counts: [3, 1],
+  });
+  expect(read('q', { responders: 1, text: 'private' })).toEqual({ responders: 1 });
+  expect(read('s', { responders: 1, average: 0.25, value: 0.6 })).toEqual({
+    responders: 1,
+    average: 0.25,
+  });
+  expect(read('s', { responders: 0 })).toEqual({ responders: 0 });
+  expect(read('r', { responders: 3 })).toEqual({ responders: 3 });
+  expect(read('a', { responders: 2 })).toEqual({ responders: 2 });
+  expect(read('s', { responders: 1, average: NaN })).toBeUndefined();
+  expect(read('p/0', { responders: 3, counts: [1, 1, 1] })).toBeUndefined();
+  expect(read('p/0', { responders: 3, counts: [1, -2] })).toBeUndefined();
+  expect(read('p/0', { responders: 3, counts: [1, 1] })).toBeUndefined();
+  expect(read('q', { responders: -1 })).toBeUndefined();
+  expect(read('gone', { responders: 1 })).toBeUndefined();
+  expect(authorUpdate(story, null)).toBeUndefined();
+});
+
 function start({ item = story, owner = 'author', canPost = true } = {}) {
   const session = storyStickerSession('reader', owner, () => item, canPost);
   if (!session) throw new Error('Missing sticker session');

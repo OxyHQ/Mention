@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform, Text, type TextInput, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type {
   HydratedStory,
@@ -13,7 +13,7 @@ import { StoryPresentation, StoryViewer } from '@oxy.so/bloom/chat-people';
 import { useAppForeground } from '@oxy.so/bloom/hooks';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
-import { useRouter } from '@/lib/navigation/router';
+import { useIsFocused, useRouter } from '@/lib/navigation/router';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { useCanPost } from '@/hooks/useCanPost';
 import { updateStoryItem } from './storyActionService';
@@ -27,6 +27,7 @@ import {
 } from './tray';
 import { StoryLayers, StoryMedia, StoryStill } from './StoryMedia';
 import { useStoryActions } from './useStoryActions';
+import { storySong, useStorySound } from './useStorySound';
 
 interface StoryDialogProps {
   position: NonNullable<ReturnType<typeof storyPosition>>;
@@ -41,6 +42,8 @@ interface StoryDialogProps {
 export default function StoryDialog(props: StoryDialogProps) {
   const { t } = useTranslation();
   const [muted, setMuted] = useState(true);
+  const focused = useIsFocused();
+  const foreground = useAppForeground() && focused;
   const [reader] = useState(currentAccountId);
   const [retired, setRetired] = useState(false);
   const { user, canUsePrivateApi } = useAuth();
@@ -91,6 +94,7 @@ export default function StoryDialog(props: StoryDialogProps) {
           {...props}
           owner={owner}
           viewer={viewer}
+          foreground={foreground}
           canPost={canPost}
           muted={muted}
           onMute={setMuted}
@@ -109,6 +113,7 @@ export default function StoryDialog(props: StoryDialogProps) {
 
 function StoryPage({
   position: { group, index, item, previous, next },
+  foreground,
   select,
   move,
   transferring,
@@ -123,6 +128,7 @@ function StoryPage({
 }: StoryDialogProps & {
   move: StoryDialogProps['select'];
   transferring: boolean;
+  foreground: boolean;
   muted: boolean;
   onMute: (value: boolean) => void;
   owner: string;
@@ -133,7 +139,7 @@ function StoryPage({
   const locale = useBloomLocale();
   const router = useRouter();
   const client = useQueryClient();
-  const foreground = useAppForeground();
+  const replyInput = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [paused, setPaused] = useState(false);
   const [stickerHold, setStickerHold] = useState(false);
   const [overflowOpen, setOverflowOpen] = useState(false);
@@ -168,6 +174,17 @@ function StoryPage({
   const fail = useCallback(() => setFailed(true), []);
   const canShow = content.kind === 'text' || loaded;
   const waiting = !canShow && !failed && (content.kind === 'image' || video);
+  const song =
+    !failed && content.kind !== 'unavailable' && content.kind !== 'hidden'
+      ? storySong(item)
+      : undefined;
+  const sound = useStorySound({
+    song: song?.previewUrl,
+    video,
+    active: !stopped && !waiting,
+    muted,
+    onMute,
+  });
   useEffect(() => {
     if (viewer && foreground && canShow && !failed && !transferring) onSeen?.(item);
   }, [viewer, foreground, canShow, failed, item, onSeen, transferring]);
@@ -214,6 +231,7 @@ function StoryPage({
     if ('href' in target) router.push(target.href);
     else void openExternalLink(target.url);
   };
+  const time = formatRelativeTime(new Date(item.createdAt), locale, { style: 'short' });
   const media = (
     <StoryMedia
       item={item}
@@ -222,7 +240,7 @@ function StoryPage({
       viewer={viewer}
       disabled={blocked}
       paused={stopped}
-      muted={muted}
+      muted={sound.videoMuted}
       failed={failed}
       onReady={ready}
       onError={fail}
@@ -235,9 +253,10 @@ function StoryPage({
   return (
     <StoryViewer
       testID="story-viewer"
+      replyInputRef={replyInput}
       name={storyName(group)}
       avatar={group.user.avatar ?? undefined}
-      time={formatRelativeTime(new Date(item.createdAt), locale, { style: 'short' })}
+      time={song ? `${time} · ♫ ${song.artist} · ${song.title}` : time}
       stories={group.items.map((entry) => ({
         id: entry.id,
         duration: entry.duration ? entry.duration * 1000 : undefined,
@@ -252,7 +271,7 @@ function StoryPage({
       onOverflowOpenChange={setOverflowOpen}
       progress={video ? progress : undefined}
       muted={muted}
-      onMutedChange={video ? onMute : undefined}
+      onMutedChange={sound.toggle}
       {...controls}
       labels={{
         like: t('stories.like'),
@@ -280,29 +299,40 @@ function StoryPage({
       overlay={
         <>
           {item.kind === 'post' && media}
-          {canShow && !failed && content.kind !== 'hidden' && content.kind !== 'unavailable' && (
-            <StoryLayers
-              item={item}
-              layers={item.overlays}
-              owner={owner}
-              viewer={viewer}
-              open={open}
-              disabled={menu || !foreground}
-              onHold={setStickerHold}
-              compose={compose}
-              paused={stopped}
-              onReact={controls.onReact}
-              onStickerState={(id: string, state: StoryLayerState) => {
-                if (viewer)
-                  updateStoryItem(client, viewer, owner, item.id, (story) => ({
-                    ...story,
-                    overlays: story.overlays.map((layer) =>
-                      layer.id === id ? { ...layer, state } : layer,
-                    ),
-                  }));
-              }}
-            />
-          )}
+          {(canShow ||
+            (content.kind === 'hidden' &&
+              item.overlays.some((layer) => layer.kind === 'reveal'))) &&
+            !failed &&
+            content.kind !== 'unavailable' && (
+              <StoryLayers
+                item={item}
+                layers={item.overlays}
+                owner={owner}
+                viewer={viewer}
+                open={open}
+                disabled={menu || !foreground}
+                onHold={setStickerHold}
+                onReveal={
+                  content.kind === 'hidden' && controls.onReplyChange && !blocked
+                    ? () => {
+                        if (viewer && viewer === currentAccountId()) replyInput.current?.focus();
+                      }
+                    : undefined
+                }
+                compose={compose}
+                paused={stopped}
+                onReact={controls.onReact}
+                onStickerState={(id: string, state: StoryLayerState) => {
+                  if (viewer)
+                    updateStoryItem(client, viewer, owner, item.id, (story) => ({
+                      ...story,
+                      overlays: story.overlays.map((layer) =>
+                        layer.id === id ? { ...layer, state } : layer,
+                      ),
+                    }));
+                }}
+              />
+            )}
         </>
       }
     />

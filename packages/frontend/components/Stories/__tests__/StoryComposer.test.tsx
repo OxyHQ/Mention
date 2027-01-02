@@ -13,6 +13,8 @@ import { signInAs, signOutForTests } from '@/test-support/accountScope';
 import { authenticatedClient } from '@/utils/api';
 import { confirmDialog } from '@/utils/alerts';
 import StoryComposer from '../StoryComposer';
+import { StoryStickerCanvas } from '../StoryStickerCanvas';
+import StoryStickerTray from '../StoryStickerTray';
 import { StoryMedia, type StoryStickerDraft } from '../StoryMedia';
 
 const mockUpload = jest.fn();
@@ -53,6 +55,9 @@ jest.mock('@/components/Trust/PostingRestricted', () => ({ PostingRestricted: ()
 jest.mock('@/utils/api', () => ({ authenticatedClient: { post: jest.fn() } }));
 jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
 jest.mock('../StoryMedia', () => ({ StoryMedia: () => null }));
+jest.mock('../StoryStickerCanvas', () => ({ StoryStickerCanvas: () => null }));
+jest.mock('../StoryStickerTray', () => () => null);
+jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
 
 const request = authenticatedClient.post as jest.Mock;
 const picker = launchImageLibraryAsync as jest.Mock;
@@ -431,4 +436,112 @@ it('keeps invalid or empty answer content from creating a new question or starti
   await press('story-share');
   expect(mockUpload).not.toHaveBeenCalled();
   expect(request).not.toHaveBeenCalled();
+});
+
+const tray = () => tree.root.findByType(StoryStickerTray).props;
+const canvas = () => tree.root.findByType(StoryStickerCanvas).props;
+const tag = { kind: 'hashtag', text: 'daylight' } as const;
+
+it('opens a nested sticker form, handles Back at each level and discards no changes silently', async () => {
+  render();
+  await press('story-add-sticker');
+  act(() => tray().onPage('mention'));
+  expect(header()?.title).toBe('stories.create.sticker.mention');
+  await back();
+  expect(tray().page).toBe('chips');
+  await back();
+  expect(tree.root.findAllByType(StoryStickerTray)).toHaveLength(0);
+  expect(close).not.toHaveBeenCalled();
+  await press('story-add-sticker');
+  act(() => tray().onAdd(tag));
+  expect(button('story-share').disabled).toBe(false);
+  expect(tree.root.findByType(StoryMedia).props.item.text).toBe('');
+  jest.mocked(confirmDialog).mockResolvedValueOnce(false);
+  await back();
+  expect(confirmDialog).toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  act(() => canvas().onPlace('hashtag-0', { x: 0.2, y: 0.3, scale: 1.5, rotation: -15 }));
+  await press('story-close-friends');
+  expect(request.mock.calls[0][1]).toMatchObject({
+    kind: 'text',
+    audience: 'close_friends',
+    overlays: [{ ...tag, x: 0.2, y: 0.3, scale: 1.5, rotation: 345 }],
+  });
+  expect(request.mock.calls[0][1].text).toBeUndefined();
+});
+
+it('keeps a sticker on a shared public post and removes the selected layer only', async () => {
+  const post = { id: 'p', metadata: { visibility: 'public' }, content: {} } as HydratedPost;
+  render(post);
+  await press('story-add-sticker');
+  act(() => tray().onAdd(tag));
+  await press('story-add-sticker');
+  act(() => tray().onAdd({ kind: 'mention', mentionedUserId: 'author', text: '@author' }));
+  act(() => canvas().onSelect(canvas().layers[0]));
+  expect(canvas().layers.map((layer: { id: string }) => layer.id)).toEqual([
+    'mention-1',
+    'hashtag-0',
+  ]);
+  await press('story-remove-sticker');
+  await press('story-share');
+  expect(request.mock.calls[0][1]).toMatchObject({
+    kind: 'post',
+    sharedPostId: 'p',
+    overlays: [{ kind: 'mention', mentionedUserId: 'author', text: '@author' }],
+  });
+});
+
+const capture = { kind: 'image', mimeType: 'image/png', uri: 'file:///original.png' };
+const photo = {
+  kind: 'photo',
+  capture,
+  image: capture.uri,
+  photo: { frame: 'polaroid', caption: 'Sunrise' },
+};
+
+it('uploads each local photo privately only on publish and reuses a confirmed id on retry', async () => {
+  render();
+  await press('story-add-sticker');
+  await act(async () => tray().choose(async () => photo));
+  expect(mockUpload).not.toHaveBeenCalled();
+  expect(canvas().layers[0].image).toBe(capture.uri);
+  request.mockRejectedValueOnce(new Error('offline'));
+  await press('story-share');
+  await press('story-share');
+  expect(mockUpload).toHaveBeenCalledTimes(1);
+  expect(request.mock.calls[1][1].overlays).toEqual([
+    { kind: 'photo', mediaId: 'media-id', photo: photo.photo, scale: 0.8, x: 0.5, y: 0.5 },
+  ]);
+  expect(JSON.stringify(request.mock.calls)).not.toContain('original.png');
+});
+
+it('drops an album result and prevents a second selection if the sheet retires', async () => {
+  render();
+  await press('story-add-sticker');
+  const selection = jest.fn(async () => {
+    controller.abort();
+    return photo;
+  });
+  const choose = tray().choose;
+  await act(async () => Promise.all([choose(selection), choose(selection)]).then(() => {}));
+  expect(selection).toHaveBeenCalledTimes(1);
+  expect(tree.root.findAllByType(StoryStickerCanvas)).toHaveLength(0);
+  expect(mockUpload).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+});
+
+it('stops a set of sticker uploads at the first session change', async () => {
+  render();
+  for (const uri of ['file:///first', 'file:///second']) {
+    await press('story-add-sticker');
+    act(() => tray().onAdd({ ...photo, capture: { ...capture, uri } }));
+  }
+  mockUpload.mockImplementationOnce(async () => {
+    mockEpoch++;
+    return { media: { id: 'first' } };
+  });
+  await press('story-share');
+  expect(mockUpload).toHaveBeenCalledTimes(1);
+  expect(request).not.toHaveBeenCalled();
+  expect(toast).not.toHaveBeenCalled();
 });

@@ -38,7 +38,12 @@ jest.mock('@/utils/api', () => ({
   publicClient: { get: (...args: unknown[]) => mockPublic(...args) },
 }));
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
+jest.mock('@/lib/playbackSession', () => ({
+  playbackSession: { hasOther: () => false, claim: jest.fn() },
+}));
+jest.mock('expo-audio', () => ({ createAudioPlayer: jest.fn() }));
 jest.mock('@/lib/navigation/router', () => ({
+  useIsFocused: () => true,
   useLocalSearchParams: () => ({ id: mockId }),
   useRouter: () => mockRouter,
 }));

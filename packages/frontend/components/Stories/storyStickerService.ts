@@ -1,5 +1,6 @@
 import {
   MAX_STORY_ANSWER_LENGTH,
+  type StoryStickerEvent,
   type HydratedStory,
   type StoryAddYoursResponse,
   type StoryLayer,
@@ -35,6 +36,39 @@ export function canAnswerSticker(layer: StoryLayer, state: StoryLayerState | und
       return Date.parse(layer.countdown?.endsAt ?? '') > Date.now();
     default:
       return false;
+  }
+}
+
+/** Match only the server's aggregate fields. A response never contains private
+ * text or another viewer's vote, even when the author is a reader elsewhere. */
+export function authorUpdate(
+  item: HydratedStory | undefined,
+  event: unknown,
+): StoryStickerEvent | undefined {
+  if (!item || !event || typeof event !== 'object') return;
+  const { storyId, overlayId, state } = event as Partial<StoryStickerEvent>;
+  if (!overlayId || storyId !== item.id || !state || typeof state !== 'object') return;
+  const layer = item.overlays.find((entry) => entry.id === overlayId);
+  const { responders, counts, average } = state;
+  if (responders === undefined || !Number.isSafeInteger(responders) || responders < 0) return;
+  if (layer?.kind === 'poll' && layer.poll) {
+    if (
+      !Array.isArray(counts) ||
+      counts.length > layer.poll.options.length ||
+      !counts.every((n) => Number.isSafeInteger(n) && n >= 0) ||
+      counts.reduce((sum, n) => sum + n, 0) !== responders
+    )
+      return;
+    return { storyId, overlayId, state: { responders, counts } };
+  }
+  if (layer?.kind === 'slider') {
+    if (!responders) return { storyId, overlayId, state: { responders } };
+    if (typeof average !== 'number' || !Number.isFinite(average) || average < 0 || average > 1)
+      return;
+    return { storyId, overlayId, state: { responders, average } };
+  }
+  if (layer?.kind === 'question' || layer?.kind === 'countdown' || layer?.kind === 'add_yours') {
+    return { storyId, overlayId, state: { responders } };
   }
 }
 

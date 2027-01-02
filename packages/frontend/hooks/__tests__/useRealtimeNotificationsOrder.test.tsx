@@ -1,6 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications';
+import { subscribeToStoryStickers } from '@/lib/storyStickerEvents';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 
 type Handler = (...args: unknown[]) => void;
@@ -163,6 +164,10 @@ describe('useRealtimeNotifications', () => {
       );
     });
     const previous = mockSockets.at(-1)!;
+    const listener = jest.fn();
+    const stop = subscribeToStoryStickers(listener);
+    const previousSticker = previous.handlers.get('story:sticker');
+    if (!previousSticker) throw new Error('Missing story listener');
     previous.handlers.get('notification')!(notification('old-epoch'));
     act(() => {
       mockEpoch += 1;
@@ -170,6 +175,14 @@ describe('useRealtimeNotifications', () => {
     });
     const current = mockSockets.at(-1)!;
     expect(current).not.toBe(previous);
+    const event = { storyId: 'story', overlayId: 'question', state: { responders: 2 } };
+    previousSticker(event);
+    const currentSticker = current.handlers.get('story:sticker');
+    if (!currentSticker) throw new Error('Story listener did not reconnect');
+    currentSticker(event);
+    stop();
+    currentSticker(event);
+    expect(listener.mock.calls).toEqual([['viewer-1', event]]);
     expect(previous.disconnect).toHaveBeenCalledTimes(1);
     expect(previous.handlers.size).toBe(0);
     await act(async () => {
