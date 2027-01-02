@@ -140,7 +140,12 @@ function MoreLikeThis({ film }: { film: CatalogFilmDetail }) {
   const width = useWindowDimensions().width;
   const films = useMemo(() => relatedFilms(catalog.data, film), [catalog.data, film]);
   return (
-    <WatchShelf title={t('watch.films.moreLikeThis')} width={width >= 620 ? 300 : 156} inset={16}>
+    <WatchShelf
+      title={t('watch.films.moreLikeThis')}
+      width={width >= 620 ? 300 : 156}
+      mediaAspectRatio={width >= 620 ? 16 / 9 : 2 / 3}
+      inset={16}
+    >
       {films.map((item) => (
         <FilmCard film={item} key={item.id} portrait={width < 620} seed={user?.id} details />
       ))}

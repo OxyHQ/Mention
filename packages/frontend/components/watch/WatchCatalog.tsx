@@ -133,16 +133,9 @@ export default function WatchCatalog({ tab }: { tab: BrowseTab }) {
                     )}
                     width={wide ? 300 : 156}
                     inset={inset}
-                    action={
-                      category === 'kids' ? undefined : (
-                        <Button
-                          appearance="plain"
-                          size="sm"
-                          onPress={() => router.push(watchTabPath(category))}
-                        >
-                          {t('watch.seeAll')}
-                        </Button>
-                      )
+                    mediaAspectRatio={wide ? 16 / 9 : 2 / 3}
+                    onShowAll={
+                      category === 'kids' ? undefined : () => router.push(watchTabPath(category))
                     }
                   >
                     {shelfFilms(items, films.data?.featured?.id).map((film) => (
