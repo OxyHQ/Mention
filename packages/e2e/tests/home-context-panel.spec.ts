@@ -98,7 +98,9 @@ test('Guest Home keeps search and the floating QR usable through the last contex
       const footer = await bounds(last);
       return footer.y + footer.height;
     })
-    .toBeLessThanOrEqual(corner.y);
+    // Just the byline and its normal bottom padding follow the last link.
+    // Reserving the floating prompt's height would leave a blank scroll tail.
+    .toBeGreaterThan(rail.y + rail.height - 48);
   expect(await receivesPointer(last)).toBe(true);
   await last.click({ trial: true });
   await checkPinned();
@@ -113,4 +115,12 @@ test('Guest Home keeps search and the floating QR usable through the last contex
   await expect(qr).toBeInViewport({ ratio: 1 });
   const wide = await bounds(panel);
   await expect.poll(async () => (await bounds(qr)).x).toBeGreaterThanOrEqual(wide.x + wide.width);
+  await page.mouse.move(wide.x + 32, wide.y + 200);
+  await page.mouse.wheel(0, 2400);
+  await expect
+    .poll(async () => {
+      const link = await bounds(last);
+      return wide.y + wide.height - link.y - link.height;
+    })
+    .toBeLessThan(48);
 });

@@ -1,6 +1,5 @@
 import { MentionGetTheAppQR } from '@/components/MentionGetTheAppQR';
 import { useBottomPromoFits } from '@oxy.so/bloom/bottom-promo';
-import { useGetTheAppRoom } from '@oxy.so/bloom/get-the-app';
 import { PostReplyNavigationContext } from '@/components/Post/PostReplyNavigationContext';
 import { DeckHomeEntry } from '@/components/deck/DeckHomeEntry';
 import { useDeckSync } from '@/components/deck/useDeckSync';
@@ -234,9 +233,8 @@ export default function AppLayout() {
   // both under the keyboard.
   const promoFits = useBottomPromoFits();
   const bottomContent = bottomBarContent({ pathname, isAuthenticated, isAuthResolved, promoFits });
-  const appRoom = useGetTheAppRoom(true);
   const showDownload =
-    appRoom > 0 && bottomContent === 'sign-in' && !wideWatch && !deckOpen && !onInsightsRoute;
+    IS_WEB && bottomContent === 'sign-in' && !wideWatch && !deckOpen && !onInsightsRoute;
   const ownsMainReplyNavigation =
     isAuthenticated && canPost && !deckOpen && /^\/p\/[^/]+$/.test(pathname);
   const compactTabs = bottomContent === 'tabs' && !ownsMainReplyNavigation;
@@ -316,7 +314,7 @@ export default function AppLayout() {
           drawer="reveal"
           drawerPreload
           sidebar={wideWatch ? { ...sidebar, selected: 'watch' } : sidebar}
-          corner={showDownload ? { reserve: appRoom, content: <MentionGetTheAppQR /> } : undefined}
+          corner={showDownload ? { content: <MentionGetTheAppQR /> } : undefined}
           // The sidebar's compose row and the bar's FAB: the composer page.
           primaryAction={
             canPost
