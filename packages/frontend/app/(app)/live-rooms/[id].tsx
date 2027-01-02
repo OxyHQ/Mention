@@ -35,6 +35,7 @@ import { Text as BloomText } from '@oxy.so/bloom/typography';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SEO } from '@/components/SEO';
 import { RadioNotice } from '@/components/rooms/RadioNotice';
+import { RadioPlayer } from '@/components/rooms/RadioPlayer';
 
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import { useRoomUsers, getDisplayName, getAvatarUrl } from '@/hooks/useRoomUsers';
@@ -192,6 +193,8 @@ const RoomDetailScreen = () => {
   const isScheduled = room?.status === 'scheduled';
   const isEnded = room?.status === 'ended';
   const isHost = room?.host === user?.id;
+  // A direct radio room has nothing to join on LiveKit: its player is on this screen.
+  const playsDirect = room?.radio?.playback === 'direct';
 
   const handleShareRoom = useCallback(async () => {
     if (!room) return;
@@ -337,7 +340,7 @@ const RoomDetailScreen = () => {
           !loading && room ? (
             <PageFooter>
               <View className="flex-row gap-2">
-                {isLive && (
+                {isLive && !playsDirect && (
                   <Button
                     style={{ flex: 1 }}
                     leadingIcon={OxyBroadcast}
@@ -452,6 +455,8 @@ const RoomDetailScreen = () => {
                 )}
               </View>
 
+              {/* A station that plays straight from its own stream: the listener's app plays it, no sign-in. */}
+              {room.radio?.playback === 'direct' ? <RadioPlayer radio={room.radio} /> : null}
               {room.radio ? <RadioNotice radio={room.radio} /> : null}
 
               {/* Host */}

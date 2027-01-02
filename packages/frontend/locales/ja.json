@@ -1996,7 +1996,11 @@
     "radio": {
       "label": "{{station}}の公式放送（公式サイトから再生）",
       "officialSite": "公式サイト",
-      "licence": "ライセンス: {{licence}}"
+      "licence": "ライセンス: {{licence}}",
+      "live": "生放送",
+      "play": "{{station}}を再生",
+      "stop": "{{station}}を停止",
+      "playError": "現在この局を再生できません。公式サイトをお試しください。"
     }
   },
   "screens": {

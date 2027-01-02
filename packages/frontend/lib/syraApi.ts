@@ -34,6 +34,14 @@ export interface RoomRadio {
   id: string;
   stationName: string;
   officialSiteUrl: string;
+  /**
+   * How a listener hears it. `direct`: the app plays `streamUrl` (an https stream)
+   * straight from the station, signed in or not. Anything else (`ingress`, or a
+   * Syra that does not say): the station is in the room on LiveKit and a signed-in
+   * listener joins it.
+   */
+  playback?: 'direct' | 'ingress';
+  streamUrl?: string;
   /** The licence the station broadcasts under, for one that asks to be credited. */
   licence?: { name: string; url: string };
 }
@@ -46,6 +54,8 @@ export interface RoomListFilters {
   /** Rank rooms in this language higher; never hides the others. */
   preferLanguage?: string;
   sort?: 'trending';
+  /** Only rooms of this type: a signed-out reader is shown the public broadcasts. */
+  type?: 'broadcast';
 }
 
 export interface Room {
@@ -105,10 +115,19 @@ function parseRadio(value: unknown): RoomRadio | null {
     return null;
   }
   const licence = asRecord(radio.licence);
+  // Only an https stream is ever played inline: a page over https refuses http audio.
+  const streamUrl =
+    radio.playback === 'direct' &&
+    typeof radio.streamUrl === 'string' &&
+    /^https:\/\//i.test(radio.streamUrl)
+      ? radio.streamUrl
+      : undefined;
   return {
     id: radio.id,
     stationName: radio.stationName,
     officialSiteUrl: radio.officialSiteUrl,
+    playback: streamUrl ? 'direct' : 'ingress',
+    ...(streamUrl ? { streamUrl } : {}),
     ...(typeof licence?.name === 'string' && typeof licence.url === 'string'
       ? { licence: { name: licence.name, url: licence.url } }
       : {}),
@@ -159,6 +178,7 @@ async function getRooms(status?: string, filters: RoomListFilters = {}): Promise
   if (filters.language) params.language = filters.language;
   if (filters.preferLanguage) params.preferLanguage = filters.preferLanguage;
   if (filters.sort) params.sort = filters.sort;
+  if (filters.type) params.type = filters.type;
   try {
     const response = await syraLinkedClient.get<unknown>('/rooms', {
       params: Object.keys(params).length > 0 ? params : undefined,

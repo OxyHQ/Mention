@@ -172,10 +172,10 @@ describe('category, language and radio', () => {
     expect(b).not.toHaveProperty('category');
     expect(b).not.toHaveProperty('radio');
     // Only the three documented radio fields survive.
-    expect(c?.radio).toEqual(radio);
+    expect(c?.radio).toEqual({ ...radio, playback: 'ingress' });
     // A licence travels only whole.
     expect(d?.radio?.licence).toEqual({ name: 'CC BY-NC-SA 4.0', url: 'https://cc.example/' });
-    expect(e?.radio).toEqual(radio);
+    expect(e?.radio).toEqual({ ...radio, playback: 'ingress' });
   });
 
   it('sends the filters and the ranking hint as query params', async () => {
@@ -194,6 +194,43 @@ describe('category, language and radio', () => {
         preferLanguage: 'es',
         sort: 'trending',
       },
+    });
+  });
+});
+
+describe('radio playback', () => {
+  const radio = { id: 's', stationName: 'Radio Ejemplo', officialSiteUrl: 'https://r.example' };
+  const parsed = async (extra: Record<string, unknown>) => {
+    mockGet.mockResolvedValue({ rooms: [{ ...room, radio: { ...radio, ...extra } }] });
+    return (await getLiveRooms())[0]?.radio;
+  };
+
+  it('plays an https stream straight from the station', async () => {
+    expect(
+      await parsed({ playback: 'direct', streamUrl: 'https://s.example/live.mp3' }),
+    ).toMatchObject({
+      playback: 'direct',
+      streamUrl: 'https://s.example/live.mp3',
+    });
+  });
+
+  it('joins on LiveKit for every other case: ingress, no statement (an older Syra), or an http stream', async () => {
+    expect(await parsed({ playback: 'ingress' })).toMatchObject({ playback: 'ingress' });
+    expect(await parsed({})).toMatchObject({ playback: 'ingress' });
+    const http = await parsed({ playback: 'direct', streamUrl: 'http://s.example/live.mp3' });
+    expect(http).toMatchObject({ playback: 'ingress' });
+    expect(http).not.toHaveProperty('streamUrl');
+    const noUrl = await parsed({ playback: 'direct' });
+    expect(noUrl).toMatchObject({ playback: 'ingress' });
+  });
+});
+
+describe('the public list', () => {
+  it('asks for broadcasts only when the reader is signed out', async () => {
+    mockGet.mockResolvedValue({ rooms: [] });
+    await getLiveRooms('live', { type: 'broadcast', sort: 'trending' });
+    expect(mockGet).toHaveBeenCalledWith('/rooms', {
+      params: { status: 'live', sort: 'trending', type: 'broadcast' },
     });
   });
 });
