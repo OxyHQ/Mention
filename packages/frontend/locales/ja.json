@@ -1321,7 +1321,10 @@
       "tagsMentions": {
         "signInRequired": "タグとメンションを管理するにはログインしてください",
         "signInRequiredDesc": "投稿であなたをタグ付け・メンションできる人を管理します。"
-      }
+      },
+      "hideBoostedPosts": "Boost されたおすすめを非表示",
+      "hideBoostedPostsDesc": "Boost の残高がある投稿は、「おすすめ」、トレンド、検索で追加の比重を受けません。Boost ボタンと残高は引き続き表示されます。",
+      "allowBoostsFromOthers": "他の人が自分の投稿を Boost することを許可"
     },
     "livePresence": {
       "title": "ライブ表示",
@@ -4267,5 +4270,65 @@
       "year": "1年",
       "all": "すべて"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost、残高 {{balance}}",
+    "loadFailed": "Boost の詳細を読み込めませんでした。",
+    "boostedBy": "Boost した人",
+    "noBoosters": "表示できる Boost した人はいません。",
+    "moreBoosters": "Boost した人をさらに表示",
+    "boostersLoadFailed": "Boost した人をこれ以上読み込めませんでした。",
+    "topUp": "Boost の残高をチャージ",
+    "amount": "金額 ({{currency}})",
+    "minimum": "最低 {{amount}}",
+    "declaration": "この投稿は政治広告や社会問題に関する広告ではありません。政治広告や社会問題に関する広告は、Mention では Boost できません。",
+    "recipient": "お客様の購入先は Oxy Platforms, Inc. です。投稿の作成者に支払いは行われません。",
+    "continue": "お支払いに進む",
+    "checkoutFailed": "支払いを開始できませんでした。もう一度お試しください。",
+    "checkoutUnavailable": "現在、Boost の支払いを利用できません。",
+    "paymentSubmitted": "支払いを送信しました。Oxy が確認すると残高が更新されます。",
+    "ineligible": {
+      "political": "政治的なコンテンツは Boost できません。",
+      "protected": "年齢が確認された成人のアカウントだけが、投稿を Boost できます。",
+      "original": "元の投稿だけを Boost できます。",
+      "public": "公開の投稿だけを Boost できます。",
+      "published": "公開済みの投稿だけを Boost できます。",
+      "audience": "作成者が投稿を見られる人を制限しています。",
+      "restricted": "制限付きコンテンツを含む投稿は Boost できません。",
+      "category": "このカテゴリーのコンテンツは Boost できません。",
+      "pending": "この投稿は、対象かどうかを審査中です。",
+      "reported": "この投稿は報告されているため、Boost できません。",
+      "unavailable": "この投稿は Boost できません。",
+      "othersDisabled": "作成者が、他のアカウントからの Boost をオフにしています。"
+    },
+    "commercialNotice": "商品、サービス、事業を宣伝するためにこの投稿を Boost する場合は、投稿自体にそのことを明記する必要があります。Mention が広告ラベルを付けることはありません。",
+    "immediateStart": "{{terms}}に同意し、ブーストを今すぐ開始することを希望します。ブーストが適用された後は、撤回する権利を失うことを理解しています。",
+    "termsLink": "利用規約",
+    "remove": "この投稿の Boost を解除",
+    "removeDescription": "この投稿は、おすすめでの追加の比重を受けなくなります。支払い済みの金額は自動的には返金されません。",
+    "removed": "この投稿の Boost を解除しました。",
+    "removeFailed": "Boost を解除できませんでした。もう一度お試しください。",
+    "withdraw": "ここから契約を撤回する",
+    "confirmWithdrawal": "撤回を確定",
+    "withdrawn": "Oxy が撤回のリクエストを受け付けました。受領の確認がメールで届きます。",
+    "withdrawFailed": "撤回を送信できませんでした。もう一度お試しください。",
+    "withdrawUnavailable": "現在、撤回を利用できません。",
+    "decisionReference": "決定の参照番号 {{reference}}",
+    "amountRange": "最低 {{minimum}} · 最高 {{maximum}}",
+    "reviewChanged": "チェックアウトの条件が変更されました。内容を確認し、すぐに開始することをもう一度確定してください。",
+    "withdrawalsTitle": "Boost の撤回",
+    "withdrawalsLoadFailed": "撤回できる Boost をこれ以上読み込めませんでした。",
+    "moreWithdrawals": "Boost をさらに表示",
+    "totalWithTax": "VAT などの適用される税を含む合計 · {{amount}}",
+    "postInfo": "投稿の情報",
+    "boosted": "この投稿には Boost があります。",
+    "paidBy": "Boost の支払者: {{payer}}",
+    "donation": "この投稿の作成者は、この Boost の料金を支払っていません。",
+    "whyRanking": "Boost は、「おすすめ」の順位付けで投稿の比重を高めるために支払われるお金です。この投稿が表示されている理由かもしれません。もともとおすすめできる投稿であることが条件で、比重は残高と配信ペースによって決まります。",
+    "whyTargeting": "Boost は、個人に合わせたターゲティングや機微なデータを使用しません。追加の比重は、年齢が確認された成人にのみ適用されます。",
+    "whyOptOut": "Boost のあるおすすめは、プライバシー設定で非表示にできます。",
+    "privacySettings": "プライバシー設定",
+    "transparency": "Boost の透明性記録"
   }
 }

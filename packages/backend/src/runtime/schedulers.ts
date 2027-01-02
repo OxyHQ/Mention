@@ -1,4 +1,3 @@
-import { MtnConfig } from '../config';
 import { promotionLifecycleJob } from '../services/monetization/promotion/lifecycle';
 import { logger } from '../utils/logger';
 
@@ -97,7 +96,7 @@ export function startSchedulers(): void {
     logger.warn('Failed to start account activity rollup job', error);
   }
 
-  if (MtnConfig.promotion.enabled) promotionLifecycleJob.start();
+  promotionLifecycleJob.start();
 
   // Registers this deployment's local accounts with Oxy for NodeInfo's user total
   // (#1748). Bounded batches from a Redis cursor; see the job's header.

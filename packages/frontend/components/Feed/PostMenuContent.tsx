@@ -15,9 +15,11 @@ import {
 import { useRecommendationFeedback } from '@/hooks/useRecommendationFeedback';
 import { OxyEyeOff } from '@oxy.so/bloom/icons/OxyEyeOff';
 import { OxyGroup } from '@oxy.so/bloom/icons/OxyGroup';
+import { OxyInformation } from '@oxy.so/bloom/icons/OxyInformation';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { isMentionCommunity } from '@mention/shared-types/profileUrls';
 import type { HydratedPost } from '@mention/shared-types';
+import { openPostBoostInfo } from '@/components/Post/Boost/PostBoostInfo';
 import { createCommunityNoteSheets } from '@/components/CommunityNotes/useCommunityNoteSheets';
 import { useOperatesAccount } from '@/components/Profile/hooks/useOperatesAccount';
 import { useCommunityNoteHandlerContext } from '@/context/CommunityNoteHandlersContext';
@@ -133,7 +135,21 @@ export function PostMenuContent({
         },
       ]
     : [];
+
+  // First in the menu of a boosted post: who paid for it and why it is shown.
+  const { paidPromotion } = post;
+  const postInfoAction = paidPromotion
+    ? [
+        {
+          icon: <OxyInformation width={20} height={20} fill={theme.colors.textSecondary} />,
+          label: t('promotion.postInfo'),
+          onPress: () => openPostBoostInfo(paidPromotion),
+        },
+      ]
+    : [];
+
   const groups: PostMenuEntry[][] = [
+    postInfoAction,
     actions.insightsAction,
     replyHighlightActions({
       reply,

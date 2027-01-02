@@ -61,6 +61,10 @@ const mockUseOperatesAccount = jest.fn((_params: unknown) => mockOperates);
 jest.mock('@/components/Profile/hooks/useOperatesAccount', () => ({
   useOperatesAccount: (params: unknown) => mockUseOperatesAccount(params),
 }));
+const mockOpenBoostInfo = jest.fn();
+jest.mock('@/components/Post/Boost/PostBoostInfo', () => ({
+  openPostBoostInfo: (...args: unknown[]) => mockOpenBoostInfo(...args),
+}));
 const mockNoteSheets = {
   canWrite: false,
   canRate: false,
@@ -145,6 +149,20 @@ describe('PostMenuContent', () => {
       signOutForTests();
     }
   });
+
+  it.each([false, true])(
+    'offers Post info on a boosted post, signed in or not (signed in: %s)',
+    (signedIn) => {
+      if (!signedIn) mockAuth = { user: null, canUsePrivateApi: false };
+      expect(labels(post('plain'))).not.toContain('promotion.postInfo');
+      const paidPromotion = { adId: 'ad-1', isDonation: false };
+      const info = rows({ ...post('boosted'), paidPromotion }).find(
+        (row) => row.label === 'promotion.postInfo',
+      );
+      act(() => info?.onPress());
+      expect(mockOpenBoostInfo).toHaveBeenCalledWith(paidPromotion);
+    },
+  );
 
   it('offers highlights to the manager of the parent, independent of reply ownership', () => {
     signInAs('viewer-1');

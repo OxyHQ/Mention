@@ -512,3 +512,10 @@ it('isolates public checkout configuration by viewer, session and reviewed offer
     viewerQueryKeys.checkoutConfiguration('b', 'session-a', 'year'),
   );
 });
+
+it('scopes Boost withdrawals to the payer and session', () => {
+  const key = viewerQueryKeys.boostWithdrawals('viewer-a', 'session-a');
+  expect(key).toEqual(['viewer', 'viewer-a', 'boost-withdrawals', 'session-a']);
+  expect(key).not.toEqual(viewerQueryKeys.boostWithdrawals('viewer-b', 'session-a'));
+  expect(key).not.toEqual(viewerQueryKeys.boostWithdrawals('viewer-a', 'session-b'));
+});

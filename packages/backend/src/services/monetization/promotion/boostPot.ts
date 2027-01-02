@@ -8,7 +8,7 @@ import { getBlockedUserIds, type OxyClient } from '../../../utils/privacyHelpers
 import { euroBalance } from './disclosure';
 import { findPromotionReceipt, whyPromotion } from './impressions';
 import { listBoosters, resolvePayers } from './transparency';
-import { MtnConfig } from '../../../config';
+import { MtnConfig } from '@mention/shared-types';
 import { loadPostRecord, loadPostRecords } from '../../../db/posts/postRepository';
 import type { PostRecord } from '../../../db/posts/postRecord';
 import { logger } from '../../../utils/logger';
@@ -60,6 +60,7 @@ export async function boostPotView(postId: string, buyer: string, buyerIsProtect
   const balances = await getPotBalances([postId]);
   const remaining = euroBalance(balances.get(postId) ?? 0);
   return {
+    // Installed app builds hide Boost unless this is true. The current client ignores it.
     enabled: true,
     canRemove: post.oxyUserId === buyer && (await hasRemovableBoost(postId)),
     eligible: reasons.length === 0,
@@ -76,7 +77,7 @@ export async function attachPromotionBalances(
   viewer: string,
   records?: readonly PostRecord[],
 ): Promise<void> {
-  if (!MtnConfig.promotion.enabled || !posts.length) return;
+  if (!posts.length) return;
   try {
     const ids = posts.map((post) => post.id);
     const [current, allowed, withdrawableIds] = await Promise.all([

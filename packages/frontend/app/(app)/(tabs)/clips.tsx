@@ -55,6 +55,8 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { SEO } from '@/components/SEO';
 import { EmptyState } from '@/components/common/EmptyState';
 import PostActions from '@/components/Post/PostActions';
+import { BoostAction } from '@/components/Post/Boost/BoostAction';
+import { openPostBoostInfo } from '@/components/Post/Boost/PostBoostInfo';
 import { postAcceptsReplies } from '@/utils/postReplies';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
@@ -1025,6 +1027,22 @@ const VideoItem = memo<VideoItemProps>(
               onShowLess={onShowLess}
               postId={item.id}
               clipIndex={item.mediaIndex}
+              promotionAction={
+                item.promotionBalance ? (
+                  <BoostAction
+                    postId={item.id}
+                    authorId={item.user?.id}
+                    balance={item.promotionBalance}
+                    promotion={item.paidPromotion}
+                    video
+                  />
+                ) : undefined
+              }
+              onPostInfo={
+                item.paidPromotion
+                  ? () => item.paidPromotion && openPostBoostInfo(item.paidPromotion)
+                  : undefined
+              }
               onSendInAllo={() => onSendInAllo(item, item.mediaIndex)}
             />
           </View>

@@ -12,6 +12,7 @@ import {
 } from '@/lib/recommendationFilters';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useViewerSettingsSection } from '@/hooks/useViewerSettings';
+import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
 import { invalidateSafetyFilters } from '@/stores/safetyInvalidation';
 import { Button } from '@oxy.so/bloom/button';
 import { OxyEarth } from '@oxy.so/bloom/icons/OxyEarth';
@@ -95,7 +96,12 @@ function PrivacySettingsScreen() {
   };
 
   const updatePrivacyToggle = async (
-    field: 'showSensitiveContent' | 'searchEngineIndexing' | 'showLikes',
+    field:
+      | 'showSensitiveContent'
+      | 'searchEngineIndexing'
+      | 'showLikes'
+      | 'hideBoostedPosts'
+      | 'allowBoostsFromOthers',
     value: boolean,
   ) => {
     try {
@@ -105,6 +111,8 @@ function PrivacySettingsScreen() {
       // withholding) exactly what the viewer just decided about. One
       // authority tells both read caches: `stores/safetyInvalidation`.
       if (field === 'showSensitiveContent') invalidateSafetyFilters();
+      // Ranked on the server too: feeds read before the change still carry paid weight.
+      if (field === 'hideBoostedPosts') notifyFeedRankingChanged(viewerId);
     } catch (error) {
       logger.error('Error updating privacy setting', error, { field });
     }
@@ -433,6 +441,29 @@ function PrivacySettingsScreen() {
                     />
                   }
                 </>
+              }
+            />
+            <GroupedSectionItem
+              wrapControl
+              title={t('settings.privacy.hideBoostedPosts')}
+              description={t('settings.privacy.hideBoostedPostsDesc')}
+              rightElement={
+                <Switch
+                  checked={privacySettings.hideBoostedPosts ?? false}
+                  onCheckedChange={(value) => updatePrivacyToggle('hideBoostedPosts', value)}
+                  accessibilityLabel={t('settings.privacy.hideBoostedPosts')}
+                />
+              }
+            />
+            <GroupedSectionItem
+              wrapControl
+              title={t('settings.privacy.allowBoostsFromOthers')}
+              rightElement={
+                <Switch
+                  checked={privacySettings.allowBoostsFromOthers ?? true}
+                  onCheckedChange={(value) => updatePrivacyToggle('allowBoostsFromOthers', value)}
+                  accessibilityLabel={t('settings.privacy.allowBoostsFromOthers')}
+                />
               }
             />
           </GroupedSection>

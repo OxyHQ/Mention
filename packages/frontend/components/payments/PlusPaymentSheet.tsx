@@ -12,12 +12,8 @@ import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import * as WebBrowser from 'expo-web-browser';
-import {
-  PeableSheetCheckout,
-  SheetPreparationError,
-  sheetSourceFromUrl,
-  type SheetPreparedCheckout,
-} from '@peable.to/sdk/checkout/ui';
+import type { SheetPreparedCheckout } from '@peable.to/sdk/checkout/ui';
+import { loadPeableCheckoutUi, PeableSheetCheckout } from './peableCheckoutUi';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
 import { includesPlus } from '@/lib/mentionPlusAccess';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -111,6 +107,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
     const attemptScope = scope.current;
     const isCurrent = () =>
       attemptScope.active && scope.current === attemptScope && !signal?.aborted;
+    const { SheetPreparationError, sheetSourceFromUrl } = await loadPeableCheckoutUi();
     if (!offer?.price || !binding || !user?.id || !canUsePrivateApi || !isCurrent())
       throw new SheetPreparationError(t('plus.payment.signInRequired'), 'not_created');
     if (pending.current) throw new SheetPreparationError(t('plus.payment.pending'), 'unknown');
@@ -295,7 +292,10 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
         canContinue: canUsePrivateApi && (operation !== null || (purchaseAvailable && !hasAccess)),
         createSession: async (_details, { signal }) => {
           const result = await purchase(true, signal);
-          if (!result) throw new SheetPreparationError(t('plus.payment.pending'), 'unknown');
+          if (!result) {
+            const { SheetPreparationError } = await loadPeableCheckoutUi();
+            throw new SheetPreparationError(t('plus.payment.pending'), 'unknown');
+          }
           return result;
         },
       }}

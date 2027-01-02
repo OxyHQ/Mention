@@ -1630,10 +1630,8 @@ export const MtnConfig = {
     },
   },
 
-  /** Paid Boost defaults. Deployments opt in through backend configuration. */
+  /** Paid Boost: price, pace and delivery window. */
   promotion: Object.freeze({
-    /** Delivery and its disclosure together: one is never on without the other. */
-    enabled: false,
     minimumContribution: { currency: 'EUR', amount: 5 },
     /** €2 per 1,000 impressions, accounted in millionths of a euro. */
     impressionPriceMicros: 2_000,

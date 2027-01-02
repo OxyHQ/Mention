@@ -122,7 +122,13 @@ import * as postRenderBudget from '../services/webshell/postRenderBudget';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import type { HydratedPost } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
-import { federatedActors, postFilms, postOriginEngagement, userSettings } from '../db/schema';
+import {
+  federatedActors,
+  postBoostAds,
+  postFilms,
+  postOriginEngagement,
+  userSettings,
+} from '../db/schema';
 import { resolveBannerUrl } from '../utils/mediaResolver';
 import { eq } from 'drizzle-orm';
 import { PostVisibility } from '@mention/shared-types';
@@ -741,6 +747,40 @@ describe('webShell routes (integration)', () => {
 
       const watch = await request(makeApp()).get(`/watch/${postId}`).set('Host', host);
       expect(watch.headers['content-security-policy'] ?? '').not.toContain('frame-ancestors *');
+    });
+
+    it('shows the Boost funding the post on the player, until it ends', async () => {
+      const postId = await seedVideoPost([VIDEO], {
+        postClassification: { status: 'baseline' },
+      });
+      const embed = () => request(makeApp()).get(`/embed/${postId}`).set('Host', host);
+      await getDb()
+        .insert(postBoostAds)
+        .values({
+          id: `boost-${postId}`,
+          postId,
+          authorOxyUserId: AUTHOR,
+          payerOxyUserId: AUTHOR,
+          amountMinor: 500,
+          currency: 'EUR',
+          political: false,
+          parameters: 'test',
+          status: 'active',
+          startsAt: new Date(),
+          endsAt: new Date(Date.now() + 86_400_000),
+        });
+      try {
+        const res = await embed();
+        expect(res.text).toContain(`<a class="boost" href="https://mention.earth/p/${postId}"`);
+        expect(res.text).toContain('aria-label="Boost, balance €5.00"');
+        await getDb()
+          .update(postBoostAds)
+          .set({ status: 'completed' })
+          .where(eq(postBoostAds.postId, postId));
+        expect((await embed()).text).not.toContain('class="boost"');
+      } finally {
+        await getDb().delete(postBoostAds).where(eq(postBoostAds.postId, postId));
+      }
     });
 
     it('answers an oEmbed video document for a watch, clips or post URL', async () => {

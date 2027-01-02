@@ -10,6 +10,7 @@ import {
 } from '@oxy.so/bloom/dropdown-menu';
 import { OxyEyeOff } from '@oxy.so/bloom/icons/OxyEyeOff';
 import { OxyDotsHorizontal } from '@oxy.so/bloom/icons/OxyDotsHorizontal';
+import { OxyInformation } from '@oxy.so/bloom/icons/OxyInformation';
 import type { TFunction } from 'i18next';
 import type { AccessibilityActionEvent } from 'react-native';
 import { EngagementAction, EngagementBar } from '@oxy.so/bloom/engagement-bar';
@@ -86,6 +87,10 @@ interface Props {
   isTranslating?: boolean;
   postId?: string;
   clipIndex?: number;
+  /** The Boost button, beside Like: on a boosted post its amount is the paid disclosure. */
+  promotionAction?: React.ReactNode;
+  /** The video menu's "Post info" entry, offered for a boosted post. */
+  onPostInfo?: () => void;
 }
 
 const PostActions: React.FC<Props> = ({
@@ -105,6 +110,8 @@ const PostActions: React.FC<Props> = ({
   onSendInAllo,
   postId,
   clipIndex,
+  promotionAction,
+  onPostInfo,
   extraAction,
   onInsightsPress,
   onTranslate,
@@ -155,6 +162,11 @@ const PostActions: React.FC<Props> = ({
                 <DropdownMenuItem leading={<ShareIcon size="sm" />} onPress={onShare}>
                   {t('videos.share')}
                 </DropdownMenuItem>
+                {onPostInfo ? (
+                  <DropdownMenuItem leading={<OxyInformation size="sm" />} onPress={onPostInfo}>
+                    {t('promotion.postInfo')}
+                  </DropdownMenuItem>
+                ) : null}
                 {onShowLess ? (
                   <DropdownMenuItem
                     leading={<OxyEyeOff width={20} height={20} />}
@@ -216,6 +228,7 @@ const PostActions: React.FC<Props> = ({
         rollCount
         onPress={onLike}
       />
+      {promotionAction}
       {onReply ? (
         <EngagementAction
           icon={ReplyIcon}

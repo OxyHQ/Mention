@@ -3,6 +3,7 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
 
+import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
 import PrivacyScreen from '../privacy';
 
 /**
@@ -49,6 +50,7 @@ jest.mock('@/lib/recommendationFilters', () => ({
   saveRecommendationFilters: jest.fn(async () => undefined),
 }));
 jest.mock('@/stores/safetyInvalidation', () => ({ invalidateSafetyFilters: jest.fn() }));
+jest.mock('@/stores/feedRankingInvalidation', () => ({ notifyFeedRankingChanged: jest.fn() }));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
 jest.mock('@oxy.so/bloom/icons/RiEarthLine', () => ({ RiEarthLine: () => null }));
 jest.mock('@oxy.so/bloom/icons/RiRefreshLine', () => ({ RiRefreshLine: () => null }));
@@ -141,4 +143,46 @@ describe('Settings → Privacy → show my likes', () => {
     // The page read the shared settings document once and did not re-read it to save.
     expect(mockApi.get).toHaveBeenCalledTimes(1);
   });
+});
+
+it('hides boosted recommendations and opts out of Boosts by others, each on its own', async () => {
+  queryClient.clear();
+  mockApi.get.mockResolvedValue({ data: { privacy: { profileVisibility: 'public' } } });
+  mockApi.put.mockResolvedValue({ data: { privacy: { hideBoostedPosts: true } } });
+  let renderer!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = TestRenderer.create(
+      <QueryClientProvider client={queryClient}>
+        <PrivacyScreen />
+      </QueryClientProvider>,
+    );
+  });
+  await settle();
+  const toggle = (key: string) =>
+    renderer.root.findByProps({ accessibilityLabel: `settings.privacy.${key}` }).props;
+
+  expect(toggle('hideBoostedPosts').checked).toBe(false);
+  expect(toggle('allowBoostsFromOthers').checked).toBe(true);
+
+  await act(async () => toggle('hideBoostedPosts').onCheckedChange(true));
+  await settle();
+  expect(mockApi.put).toHaveBeenLastCalledWith('/profile/settings', {
+    privacy: { hideBoostedPosts: true },
+  });
+  expect(toggle('hideBoostedPosts').checked).toBe(true);
+  // Feeds already read still carry paid weight, so they reload.
+  expect(notifyFeedRankingChanged).toHaveBeenCalledTimes(1);
+  expect(notifyFeedRankingChanged).toHaveBeenCalledWith('viewer-1');
+
+  mockApi.put.mockResolvedValue({
+    data: { privacy: { hideBoostedPosts: true, allowBoostsFromOthers: false } },
+  });
+  await act(async () => toggle('allowBoostsFromOthers').onCheckedChange(false));
+  await settle();
+  expect(mockApi.put).toHaveBeenLastCalledWith('/profile/settings', {
+    privacy: { allowBoostsFromOthers: false },
+  });
+  expect(toggle('allowBoostsFromOthers').checked).toBe(false);
+  expect(notifyFeedRankingChanged).toHaveBeenCalledTimes(1);
+  await act(async () => renderer.unmount());
 });

@@ -19,9 +19,9 @@ import {
   BOOST_AMOUNT_PARAM,
   isAuthorVideoSort,
   isValidFeedDescriptor,
+  MtnConfig,
   parseFeedDescriptor,
 } from '@mention/shared-types';
-import { MtnConfig } from '../../config';
 import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
 import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
 import {
@@ -852,7 +852,7 @@ class MtnFeedController {
         syncFlattenedItemsWithSlices(response);
       }
 
-      if (MtnConfig.promotion.enabled && currentUserId && context.allowsPaidPromotion) {
+      if (currentUserId && context.allowsPaidPromotion) {
         const posts = [
           ...new Set([
             ...response.items,
@@ -1032,7 +1032,7 @@ class MtnFeedController {
         viewCounts[entry.postUri] = count;
       });
 
-      if (MtnConfig.promotion.enabled && allowsPaidPromotion(ageBandOf(req.user))) {
+      if (allowsPaidPromotion(ageBandOf(req.user))) {
         await recordPromotionImpressions(
           userId,
           parsed.interactions.flatMap((entry) =>

@@ -1,88 +1,17 @@
 import { test, expect } from '../fixtures';
 import { APP_ORIGIN } from '../environment';
 import { installDraftFixture, DRAFT_VIEWER_ID } from '../draftFixture';
+import { peableCheckoutSession } from '../fixtures/peableCheckoutSession';
+
 const SESSION_ID = 'cs_0123456789abcdef01234567';
-const session = {
+const session = peableCheckoutSession({
   id: SESSION_ID,
-  object: 'checkout_session',
-  livemode: false,
   mode: 'subscription',
-  status: 'open',
-  payment_status: 'unpaid',
-  ui_mode: 'embedded',
-  locale: null,
-  submit_type: 'auto',
   currency: 'USD',
-  rail: 'card',
-  network: null,
-  line_items: [
-    {
-      id: 'li_fixture',
-      object: 'item',
-      description: 'Mention Plus',
-      price: null,
-      product: null,
-      images: [],
-      quantity: 1,
-      adjustable_quantity: { enabled: false },
-      currency: 'USD',
-      unit_amount: '599',
-      amount_subtotal: '599',
-      amount_discount: '0',
-      amount_tax: '0',
-      amount_total: '599',
-    },
-  ],
-  amount_subtotal: '599',
-  amount_total: '599',
-  total_details: { amount_discount: '0', amount_tax: '0', amount_shipping: '0' },
-  discount: null,
-  allow_promotion_codes: false,
-  automatic_tax: { enabled: true, status: 'requires_location_inputs' },
-  customer_details: {
-    email: null,
-    name: null,
-    phone: null,
-    address: {
-      country: 'US',
-      state: null,
-      postal_code: '19802',
-      line1: null,
-      line2: null,
-      city: null,
-    },
-    tax_ids: [],
-  },
-  customer_email_locked: false,
-  contact_collection: 'merchant_account',
-  billing_address_collection: 'auto',
-  shipping_address_collection: null,
-  shipping_details: null,
-  phone_number_collection: { enabled: false },
-  tax_id_collection: { enabled: false },
-  custom_fields: [],
-  consent_collection: null,
-  consent: null,
-  terms_of_service_url: null,
-  payment_intent: null,
-  setup_intent: null,
-  success_url: null,
-  cancel_url: null,
-  confirmation_message: null,
-  merchant: { name: 'Mention', avatar_url: null, logo_url: null, description: null },
-  branding: {
-    icon_url: null,
-    logo_url: null,
-    primary_color: '#1f6feb',
-    accent_color: '#0b1f33',
-    font: 'system',
-    border_style: 'rounded',
-  },
-  publishable_key: 'pk_test_synthetic_not_a_real_key',
-  payment_method_types: ['card', 'faircoin'],
-  faircoin: { available: false, unavailable_reason: 'faircoin_wallet_missing' },
-  expires_at: 2000000000,
-};
+  amount: '599',
+  merchant: 'Mention',
+  item: 'Mention Plus',
+});
 
 for (const width of [1440, 390]) {
   test(`Plus opens canonical review and methods at ${width}px`, async ({

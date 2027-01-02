@@ -46,7 +46,7 @@ import {
   sealPromotionDelivery,
 } from '../../services/monetization/promotion/impressions';
 import { getRedisClient } from '../../utils/redis';
-import { MtnConfig } from '../../config';
+import { MtnConfig } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import {
   applyPayment,
@@ -204,12 +204,10 @@ afterAll(async () => {
   await closePostgres();
 });
 
-describe('Paid Boost enabled', () => {
-  it('enables paid Boost under one switch that also publishes its disclosure', async () => {
-    expect(MtnConfig.promotion.enabled).toBe(true);
-    expect(MtnConfig.promotion).not.toHaveProperty('labelEnabled');
+describe('Paid Boost', () => {
+  it('publishes the disclosure repository without a switch to turn Boost off', async () => {
+    expect(MtnConfig.promotion).not.toHaveProperty('enabled');
     expect((await client().get('/transparency/boosts')).status).toBe(200);
-    expect(Reflect.set(MtnConfig.promotion, 'enabled', false)).toBe(false);
   });
 
   it('requires explicit consent and rejects political content, minors, and unknown age', async () => {

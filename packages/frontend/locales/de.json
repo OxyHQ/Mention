@@ -1321,7 +1321,10 @@
       "tagsMentions": {
         "signInRequired": "Melde dich an, um Markierungen und Erwähnungen zu verwalten",
         "signInRequiredDesc": "Steuere, wer dich in Beiträgen markieren oder erwähnen darf."
-      }
+      },
+      "hideBoostedPosts": "Empfehlungen mit Boost ausblenden",
+      "hideBoostedPostsDesc": "Beiträge mit Boost-Guthaben erhalten in deinem „Für dich“-Feed, in Trends und in der Suche kein zusätzliches Gewicht. Boost-Buttons und Guthaben siehst du weiterhin.",
+      "allowBoostsFromOthers": "Anderen erlauben, meine Beiträge zu boosten"
     },
     "livePresence": {
       "title": "Live-Präsenz",
@@ -4267,5 +4270,65 @@
       "year": "1J",
       "all": "ALLE"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, Guthaben {{balance}}",
+    "loadFailed": "Boost-Details konnten nicht geladen werden.",
+    "boostedBy": "Geboostet von",
+    "noBoosters": "Keine Booster vorhanden.",
+    "moreBoosters": "Mehr Booster anzeigen",
+    "boostersLoadFailed": "Weitere Booster konnten nicht geladen werden.",
+    "topUp": "Boost-Guthaben aufladen",
+    "amount": "Betrag ({{currency}})",
+    "minimum": "Mindestens {{amount}}",
+    "declaration": "Dieser Beitrag ist keine politische oder themenbezogene Werbung. Politische und themenbezogene Werbung kann auf Mention nicht geboostet werden.",
+    "recipient": "Du kaufst bei Oxy Platforms, Inc. Die Person, die den Beitrag verfasst hat, erhält keine Auszahlung.",
+    "continue": "Weiter zur Zahlung",
+    "checkoutFailed": "Die Zahlung konnte nicht gestartet werden. Versuche es erneut.",
+    "checkoutUnavailable": "Boost-Zahlungen sind derzeit nicht verfügbar.",
+    "paymentSubmitted": "Zahlung übermittelt. Das Guthaben wird aktualisiert, sobald Oxy sie bestätigt hat.",
+    "ineligible": {
+      "political": "Politische Inhalte können nicht geboostet werden.",
+      "protected": "Nur Konten mit bestätigtem Erwachsenenalter können Beiträge boosten.",
+      "original": "Nur Originalbeiträge können geboostet werden.",
+      "public": "Nur öffentliche Beiträge können geboostet werden.",
+      "published": "Nur veröffentlichte Beiträge können geboostet werden.",
+      "audience": "Die Person schränkt ein, wer ihre Beiträge sehen kann.",
+      "restricted": "Beiträge mit eingeschränkten Inhalten können nicht geboostet werden.",
+      "category": "Inhalte in dieser Kategorie können nicht geboostet werden.",
+      "pending": "Dieser Beitrag wird noch auf seine Eignung geprüft.",
+      "reported": "Dieser Beitrag wurde gemeldet und kann nicht geboostet werden.",
+      "unavailable": "Dieser Beitrag kann nicht geboostet werden.",
+      "othersDisabled": "Die Person hat Boosts von anderen Konten deaktiviert."
+    },
+    "commercialNotice": "Wenn du diesen Beitrag boostest, um ein Produkt, eine Dienstleistung oder ein Unternehmen zu bewerben, musst du das im Beitrag selbst kenntlich machen. Mention fügt keine Werbekennzeichnung für dich hinzu.",
+    "immediateStart": "Ich akzeptiere die {{terms}} und möchte, dass der Boost sofort beginnt; mir ist bewusst, dass ich mein Widerrufsrecht verliere, sobald er angewendet wurde.",
+    "termsLink": "Bedingungen",
+    "remove": "Boost von diesem Beitrag entfernen",
+    "removeDescription": "Der Beitrag erhält kein zusätzliches Empfehlungsgewicht mehr. Zahlungen werden nicht automatisch erstattet.",
+    "removed": "Boost von diesem Beitrag entfernt.",
+    "removeFailed": "Der Boost konnte nicht entfernt werden. Versuche es erneut.",
+    "withdraw": "Vertrag hier widerrufen",
+    "confirmWithdrawal": "Widerruf bestätigen",
+    "withdrawn": "Oxy hat deinen Widerruf erhalten. Du bekommst eine Bestätigung per E-Mail.",
+    "withdrawFailed": "Dein Widerruf konnte nicht übermittelt werden. Versuche es erneut.",
+    "withdrawUnavailable": "Widerrufe sind derzeit nicht verfügbar.",
+    "decisionReference": "Entscheidungsreferenz {{reference}}",
+    "amountRange": "Mindestens {{minimum}} · Höchstens {{maximum}}",
+    "reviewChanged": "Die Bedingungen des Bezahlvorgangs haben sich geändert. Prüfe sie und bestätige den sofortigen Beginn erneut.",
+    "withdrawalsTitle": "Boost-Widerrufe",
+    "withdrawalsLoadFailed": "Weitere Boosts, die widerrufen werden können, konnten nicht geladen werden.",
+    "moreWithdrawals": "Mehr Boosts anzeigen",
+    "totalWithTax": "Gesamt inklusive MwSt. und anderer anfallender Steuern · {{amount}}",
+    "postInfo": "Beitragsinfo",
+    "boosted": "Dieser Beitrag hat einen Boost.",
+    "paidBy": "Boost bezahlt von {{payer}}",
+    "donation": "Die Person, die diesen Beitrag verfasst hat, hat diesen Boost nicht bezahlt.",
+    "whyRanking": "Ein Boost ist Geld, das bezahlt wird, um einem Beitrag in den sortierten Empfehlungen von „Für dich“ mehr Gewicht zu geben; vielleicht siehst du ihn deshalb. Der Beitrag musste bereits empfohlen werden dürfen, und das Gewicht hängt vom Restbetrag und vom Auslieferungstempo ab.",
+    "whyTargeting": "Boost verwendet keine personalisierte Ausrichtung und keine sensiblen Daten. Das zusätzliche Gewicht gilt nur für Erwachsene mit bestätigtem Alter.",
+    "whyOptOut": "Du kannst Empfehlungen mit Boost in den Datenschutzeinstellungen ausblenden.",
+    "privacySettings": "Datenschutzeinstellungen",
+    "transparency": "Boost-Transparenzregister"
   }
 }
