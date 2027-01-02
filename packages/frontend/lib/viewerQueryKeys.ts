@@ -1,5 +1,6 @@
 import type { MercariaProductListOptions } from '@mercaria.co/sdk';
 import type { FeedType } from '@mention/shared-types';
+import type { PostSearchOptions } from '@/utils/postSearchFilters';
 import { normalizeFeedFilters, type FeedFilters } from '@/utils/feedUtils';
 
 export type ViewerId = string | null | undefined;
@@ -366,8 +367,8 @@ export const viewerQueryKeys = {
     tab: string,
     query: string,
     canUsePrivateApi: boolean,
-    /** What narrows the answer (the Posts filters), so part of its identity. */
-    narrowing: Readonly<Record<string, boolean>> | null = null,
+    /** Each set of Posts or Videos filters owns its pages and cursor. */
+    narrowing: Readonly<PostSearchOptions> | null = null,
   ) =>
     [...viewerQueryKeys.all(viewerId), 'search', tab, query, canUsePrivateApi, narrowing] as const,
   /**

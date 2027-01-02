@@ -1,11 +1,22 @@
 import { trustScoreOf } from '@/utils/trustScore';
 import { handleKey } from '@mention/shared-types/handle';
-import { useDebouncedCallback } from '@oxy.so/bloom/hooks';
+import { useDebouncedCallback, useMeasuredSizeClass } from '@oxy.so/bloom/hooks';
+import { Button } from '@oxy.so/bloom/button';
 import { tokens } from '@oxy.so/bloom/styles';
 import { FeedSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import type { PostSearchVideoFilters } from '@mention/shared-types/search';
 import {
   View,
   Text,
@@ -49,7 +60,7 @@ import {
 } from '@/utils/searchSuggestions';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { PostSearchFilterChips } from '@/components/search/PostSearchFilterChips';
-import { NO_POST_SEARCH_FILTERS, type PostSearchFilters } from '@/utils/postSearchFilters';
+import { NO_POST_SEARCH_FILTERS, type PostSearchOptions } from '@/utils/postSearchFilters';
 import PostItem from '@/components/Feed/PostItem';
 import { Search } from '@oxy.so/bloom/search';
 import { toast } from '@oxy.so/bloom/toast';
@@ -85,7 +96,16 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useLatchedState } from '@/hooks/useLatchedState';
 import { useSearchAllSources } from '@/hooks/useSearchAllSources';
 
-type ResultTab = 'posts' | 'users' | 'feeds' | 'hashtags' | 'lists' | 'starterPacks' | 'saved';
+// Neither the overview nor typing a query needs video previews or their menu.
+const VideoSearchFilters = lazy(() => import('@/components/search/VideoSearchFilters'));
+const VideoSearchResult = lazy(() =>
+  import('@/components/watch/watchScreens').then(({ VideoSearchResult }) => ({
+    default: VideoSearchResult,
+  })),
+);
+
+type ResultTab =
+  'posts' | 'videos' | 'users' | 'feeds' | 'hashtags' | 'lists' | 'starterPacks' | 'saved';
 type SearchTab = 'all' | ResultTab;
 
 type LocalSearchResults = {
@@ -110,6 +130,7 @@ const EMPTY_RESULTS: LocalSearchResults = {
 
 const RESULT_TABS: ResultTab[] = [
   'posts',
+  'videos',
   'users',
   'feeds',
   'hashtags',
@@ -179,6 +200,7 @@ type SearchRow =
   | { kind: 'user'; key: string; profile: ProfileCardData }
   | { kind: 'externalUser'; key: string; profile: ProfileCardData; actor: ExternalActorResolution }
   | { kind: 'post'; key: string; post: SearchPostResult }
+  | { kind: 'video'; key: string; post: SearchPostResult }
   | { kind: 'feed'; key: string; feed: SearchFeedResult }
   | { kind: 'hashtag'; key: string; hashtag: SearchHashtagResult }
   | { kind: 'list'; key: string; list: SearchListResult }
@@ -205,23 +227,6 @@ interface SearchResultsPage {
 }
 
 /**
- * The tab a search query key belongs to, or `undefined` for any other key.
- *
- * Read positionally from `viewerQueryKeys.search`, which spells the tab
- * immediately after the `'search'` segment. Finding the segment rather than
- * indexing a fixed offset keeps this working if the viewer-scoped prefix ever
- * grows — and an unrecognised key returning `undefined` fails CLOSED, into a
- * skeleton, which is the safe direction.
- */
-function searchTabOfQueryKey(key: readonly unknown[] | undefined): string | undefined {
-  if (!key) return undefined;
-  const marker = key.indexOf('search');
-  if (marker === -1) return undefined;
-  const tab = key[marker + 1];
-  return typeof tab === 'string' ? tab : undefined;
-}
-
-/**
  * Fetch one page for a single-category tab — the `queryFn` behind the infinite
  * search query. The "All" tab is not here: it runs one query per source
  * (`useSearchAllSources`) so each section renders as it lands.
@@ -239,9 +244,10 @@ async function fetchSearchPage(
   pageParam: SearchPageParam,
   canUsePrivateApi: boolean,
   signal?: AbortSignal,
-  postFilters?: PostSearchFilters,
+  filters?: PostSearchOptions,
 ): Promise<SearchResultsPage> {
   switch (tab) {
+    case 'videos':
     case 'posts': {
       // Auth-gated: `/search` 401s until the private API is ready. Don't fire
       // early — the query is keyed on `canUsePrivateApi`, so it refetches (and
@@ -252,7 +258,7 @@ async function fetchSearchPage(
         query,
         cursor,
         signal,
-        postFilters,
+        filters,
       );
       return {
         results: { ...EMPTY_RESULTS, posts },
@@ -463,7 +469,8 @@ function SearchIndex() {
   useDismissKeyboardOnBlur();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams();
-  const urlQuery = (params.q as string) || '';
+  const urlQuery = typeof params.q === 'string' ? params.q : '';
+  const urlTab = typeof params.tab === 'string' && isSearchTab(params.tab) ? params.tab : 'all';
 
   // The auth-gated search sources (posts and saved) 401 until the PRIVATE
   // API is ready — which lags `isAuthenticated` by 5–25s during the SSO
@@ -483,8 +490,19 @@ function SearchIndex() {
   // (and the React Query key). A keystroke schedules the debounce below; an
   // explicit submit / tab press / recent tap commits it instantly.
   const [debouncedQuery, setDebouncedQuery] = useState(urlQuery);
-  const [activeTab, setActiveTab] = useState<SearchTab>('all');
+  const [activeTab, setActiveTab] = useState<SearchTab>(urlTab);
   const [postFilters, setPostFilters] = useState(NO_POST_SEARCH_FILTERS);
+  const [videoFilters, setVideoFilters] = useState<PostSearchVideoFilters>({});
+  const { width: wideResults, onLayout: measureResults } = useMeasuredSizeClass([520]);
+  const narrowing = useMemo<PostSearchOptions | undefined>(
+    () =>
+      activeTab === 'videos'
+        ? { mediaType: 'video', ...videoFilters }
+        : activeTab === 'posts'
+          ? postFilters
+          : undefined,
+    [activeTab, postFilters, videoFilters],
+  );
   // Caret offset, so an operator completion targets the token the viewer is
   // actually editing rather than always the last one. Every write below keeps it
   // at the end of the text it just set; `onSelectionChange` then reports the
@@ -492,18 +510,21 @@ function SearchIndex() {
   // it into the current query, which degrades to "the last token".
   const [caret, setCaret] = useState(urlQuery.length);
 
-  // A burst of keystrokes collapses to exactly one search; scheduled and
-  // cancelled inside event handlers, never an Effect.
-  const { run: scheduleQuery, cancel: clearDebounce } = useDebouncedCallback(
-    setDebouncedQuery,
-    SEARCH_DEBOUNCE_MS,
-  );
+  // A link opened while typing can replace the query before the timer fires.
+  const { run: scheduleQuery, cancel: clearDebounce } = useDebouncedCallback((term: string) => {
+    if (term === latestQuery().trim()) setDebouncedQuery(term);
+  }, SEARCH_DEBOUNCE_MS);
   const searchInputRef = useRef<TextInputInstance>(null);
 
   // A `/search?q=…` deep link can change while this screen stays mounted.
   // Adjusting state during render (instead of an Effect) keeps the input AND the
   // search in lockstep with the URL without an extra render pass.
   const [syncedUrlQuery, setSyncedUrlQuery] = useState(urlQuery);
+  const [syncedUrlTab, setSyncedUrlTab] = useState(urlTab);
+  if (urlTab !== syncedUrlTab) {
+    setSyncedUrlTab(urlTab);
+    setActiveTab(urlTab);
+  }
   if (urlQuery !== syncedUrlQuery) {
     setSyncedUrlQuery(urlQuery);
     setQuery(urlQuery);
@@ -608,23 +629,25 @@ function SearchIndex() {
   // loading / requestId / inFlight / stale-guard machine (and the bug where the
   // `finally` only cleared loading when NOT stale, so an interleave could pin it
   // true forever) is gone.
+  const searchKey = viewerQueryKeys.search(
+    viewerId,
+    activeTab,
+    trimmedDebounced,
+    canUsePrivateApi,
+    narrowing,
+  );
   const {
     data: searchData,
     isPending,
     isFetching,
     isFetchingNextPage,
+    isFetchNextPageError,
     hasNextPage,
     fetchNextPage,
     isError: tabSearchFailed,
     refetch: refetchSearch,
   } = useInfiniteQuery({
-    queryKey: viewerQueryKeys.search(
-      viewerId,
-      activeTab,
-      trimmedDebounced,
-      canUsePrivateApi,
-      activeTab === 'posts' ? { ...postFilters } : null,
-    ),
+    queryKey: searchKey,
     // `skipToken` on the "All" tab, whose sources are the hook's above.
     queryFn:
       activeTab !== 'all' && trimmedDebounced.length > 0
@@ -635,7 +658,7 @@ function SearchIndex() {
               pageParam,
               canUsePrivateApi,
               signal,
-              postFilters,
+              narrowing,
             )
         : skipToken,
     initialPageParam: null as SearchPageParam,
@@ -653,13 +676,12 @@ function SearchIndex() {
     // and rebuilt it — the single biggest reason search FELT slow even when the
     // response was quick.
     //
-    // Gated to the same TAB deliberately. Across tabs the previous payload is
-    // the wrong shape for the new layout: switching to Hashtags while holding
-    // the Posts page would render that tab's (empty) category and flash "no
-    // results" before the real answer lands, which reads as a wrong answer
-    // rather than a slow one. A tab switch keeps its skeleton.
+    // Keep rows only for a text refinement. In viewerQueryKeys.search the
+    // text precedes the API readiness flag and filters. In particular, never
+    // hand a new reader, tab or filter a previous reader's private results.
     placeholderData: (previous, previousQuery) =>
-      previous !== undefined && searchTabOfQueryKey(previousQuery?.queryKey) === activeTab
+      previousQuery?.queryKey.length === searchKey.length &&
+      previousQuery.queryKey.every((part, i) => i === searchKey.length - 3 || part === searchKey[i])
         ? previous
         : undefined,
   });
@@ -708,7 +730,7 @@ function SearchIndex() {
   const refreshing = isAllTab
     ? !loading && allSearch.fetching
     : !isPending && isFetching && !isFetchingNextPage;
-  const searchFailed = isAllTab ? allSearch.failed : tabSearchFailed;
+  const searchFailed = isAllTab ? allSearch.failed : tabSearchFailed && !isFetchNextPageError;
 
   // Commit a query to the search NOW: cancel any pending debounce and feed the
   // value straight into the query key. Used by submit / tab press / recent tap.
@@ -911,6 +933,7 @@ function SearchIndex() {
     () => [
       { id: 'all', label: t('search.tabs.all', 'All') },
       { id: 'posts', label: t('search.tabs.posts', 'Posts') },
+      { id: 'videos', label: t('search.tabs.videos') },
       { id: 'users', label: t('search.tabs.users', 'Users') },
       { id: 'feeds', label: t('search.tabs.feeds', 'Feeds') },
       { id: 'hashtags', label: t('search.tabs.hashtags', 'Hashtags') },
@@ -1044,6 +1067,9 @@ function SearchIndex() {
   // list's empty slot can own the spinner.
   const resultRows = useMemo<SearchRow[]>(() => {
     if (isIdle || loading || searchFailed) return [];
+    if (activeTab === 'videos') {
+      return results.posts.map((post) => ({ kind: 'video', key: `video-${post.id}`, post }));
+    }
     const rows: SearchRow[] = [];
     const isAll = activeTab === 'all';
 
@@ -1157,9 +1183,8 @@ function SearchIndex() {
   // "all" overview report no next page, so this is a no-op there; the guard
   // collapses overlapping end-reached events into one in-flight fetch.
   const handleEndReached = useCallback(() => {
-    if (isIdle) return;
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [isIdle, hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (!isIdle && hasNextPage && !isFetching && !isFetchNextPageError) void fetchNextPage();
+  }, [isIdle, hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
 
   const renderRow = useCallback(
     ({ item }: { item: SearchRow }): React.ReactElement | null => {
@@ -1386,6 +1411,17 @@ function SearchIndex() {
 
         case 'post':
           return <PostItem post={item.post} onOpen={commitCurrentQuery} />;
+        case 'video':
+          return (
+            <Suspense fallback={<ListSkeleton count={1} />}>
+              <VideoSearchResult
+                post={item.post}
+                filters={videoFilters}
+                horizontal={wideResults > 0}
+                onOpen={commitCurrentQuery}
+              />
+            </Suspense>
+          );
 
         case 'feed': {
           const feed = toFeedCardData(item.feed);
@@ -1455,6 +1491,8 @@ function SearchIndex() {
       handleOpenList,
       handleOpenStarterPack,
       commitCurrentQuery,
+      videoFilters,
+      wideResults,
     ],
   );
 
@@ -1509,6 +1547,10 @@ function SearchIndex() {
 
                 {activeTab === 'posts' ? (
                   <PostSearchFilterChips filters={postFilters} onChange={setPostFilters} />
+                ) : activeTab === 'videos' ? (
+                  <Suspense fallback={<View className="h-12" />}>
+                    <VideoSearchFilters filters={videoFilters} onChange={setVideoFilters} />
+                  </Suspense>
                 ) : null}
 
                 {/* Reserve progress space so refreshing never moves the first result. */}
@@ -1523,7 +1565,7 @@ function SearchIndex() {
         }
       >
         {/* Keep one list for suggestions and results so typing retains focus. */}
-        <View className="flex-1 min-h-0">
+        <View className="flex-1 min-h-0" onLayout={measureResults}>
           <VirtualList
             screen={{}}
             data={rows}
@@ -1541,6 +1583,10 @@ function SearchIndex() {
                 <View className="items-center justify-center py-4">
                   <ListSkeleton count={2} />
                 </View>
+              ) : isFetchNextPageError ? (
+                <Button appearance="plain" onPress={() => void fetchNextPage()}>
+                  {t('common.retry')}
+                </Button>
               ) : null
             }
           />

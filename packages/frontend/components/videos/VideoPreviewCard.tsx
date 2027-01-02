@@ -25,6 +25,8 @@ export function VideoPreviewCard({
   position,
   durationSeconds,
   destination,
+  horizontal = false,
+  onOpen,
   locale,
   t,
 }: {
@@ -33,6 +35,9 @@ export function VideoPreviewCard({
   position?: number;
   durationSeconds?: number | null;
   destination?: Href;
+  /** On a wide results row the poster shares the line with the metadata. */
+  horizontal?: boolean;
+  onOpen?: () => void;
   locale: string;
   t: TFunction;
 }) {
@@ -60,19 +65,27 @@ export function VideoPreviewCard({
     (clip
       ? clipTarget(post.id, mediaIndex)
       : watchTarget(post.id, position !== undefined || mediaIndex !== 0 ? mediaIndex : undefined));
-  const cardInset = clip ? 'px-[3px] py-1' : 'px-1 py-1';
-  const thumbnailSize = clip ? 'aspect-[9/16]' : 'aspect-video';
+  const cardInset = horizontal
+    ? 'flex-row items-start px-4 py-2'
+    : clip
+      ? 'px-[3px] py-1'
+      : 'px-1 py-1';
+  const thumbnailSize = horizontal
+    ? 'w-[240px] aspect-video'
+    : clip
+      ? 'w-full aspect-[9/16]'
+      : 'w-full aspect-video';
 
   return (
     <View {...triggerProps} className="w-full min-w-0">
-      <Link href={href} asChild>
+      <Link href={href} asChild onPress={onOpen}>
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={author && author !== title ? `${title}, ${author}` : title}
           className={`min-w-0 w-full gap-2.5 rounded-2xl hover:bg-muted focus-visible:bg-muted ${cardInset}`}
         >
           <View
-            className={`${thumbnailSize} w-full items-center justify-center overflow-hidden rounded-xl bg-muted`}
+            className={`${thumbnailSize} items-center justify-center overflow-hidden rounded-xl bg-muted`}
           >
             {previewing ? (
               <CardPreview
@@ -104,7 +117,7 @@ export function VideoPreviewCard({
               />
             )}
           </View>
-          <View className="min-w-0 flex-row gap-2 px-0.5">
+          <View className={`min-w-0 flex-row gap-2 px-0.5 ${horizontal ? 'flex-1' : ''}`}>
             {!clip && (
               <Avatar
                 source={post.user.avatar ?? undefined}
@@ -137,7 +150,7 @@ export function VideoPreviewCard({
           </View>
         </Pressable>
       </Link>
-      {previewing && <PreviewSoundButton />}
+      {previewing && <PreviewSoundButton atStart={horizontal} />}
     </View>
   );
 }

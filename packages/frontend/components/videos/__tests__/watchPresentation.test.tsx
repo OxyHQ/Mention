@@ -12,6 +12,8 @@ import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
 import { PostingAccessContext } from '@/hooks/useCanPost';
 import { FollowButton } from '@/components/FollowButton';
 import { Link } from '@/lib/navigation/router';
+import VideoSearchResult from '@/components/search/VideoSearchResult';
+import PostItem from '@/components/Feed/PostItem';
 import { VideoPreviewCard, VideoPreviewGrid, VideoPreviewSkeleton } from '../VideoPreviewCard';
 import {
   VideoRecommendations,
@@ -149,6 +151,7 @@ jest.mock('../WatchTranscript', () => ({
 jest.mock('@/components/common/LinkifiedText', () => ({
   LinkifiedText: ({ text }: { text: string }) => text,
 }));
+jest.mock('@/components/Feed/PostItem', () => ({ __esModule: true, default: 'PostItem' }));
 jest.mock('@/lib/navigation/router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
   useRouter: () => ({ push: mockPush }),
@@ -521,6 +524,79 @@ it('links a Continue watching card to its attachment without exposing the reader
     pathname: '/watch/[id]/[mediaIndex]',
     params: { id: 'watch', mediaIndex: '0' },
   });
+});
+
+it('opens the matching video from a mixed post and remembers the search only on activation', () => {
+  const onOpen = jest.fn();
+  const result = post('mixed', {
+    content: {
+      media: [
+        { ...horizontal, gifLike: true },
+        { ...horizontal, durationSec: 239 },
+        { ...horizontal, width: 720, height: 1280, durationSec: 240 },
+        { ...horizontal, orientation: 'landscape', durationSec: 1200 },
+      ],
+    },
+  });
+  const wide = render(
+    <VideoSearchResult
+      horizontal
+      post={result}
+      filters={{ orientation: 'landscape', duration: 'medium' }}
+      onOpen={onOpen}
+    />,
+  );
+  expect(wide.findByType(VideoPreviewCard).props.horizontal).toBe(true);
+  expect(wide.findByType(Link).props.href).toEqual({
+    pathname: '/watch/[id]/[mediaIndex]',
+    params: { id: 'mixed', mediaIndex: '3' },
+  });
+  expect(onOpen).not.toHaveBeenCalled();
+  wide.findByType(Link).props.onPress();
+  expect(onOpen).toHaveBeenCalledTimes(1);
+  const compact = render(
+    <VideoSearchResult
+      horizontal={false}
+      post={result}
+      filters={{ orientation: 'vertical', duration: 'medium' }}
+      onOpen={onOpen}
+    />,
+  );
+  expect(compact.findByType(VideoPreviewCard).props.horizontal).toBe(false);
+  expect(compact.findByType(Link).props.href).toEqual({
+    pathname: '/clips',
+    params: { postId: 'mixed', mediaIndex: '2' },
+  });
+});
+
+it('keeps warned artwork hidden and falls back to the post without a playable matching video', () => {
+  const result = post('sensitive', {
+    content: {},
+    attachments: { media: [{ ...horizontal, durationSec: 1201 }] },
+    metadata: { ...post().metadata, spoilerText: 'Warning' },
+  });
+  const onOpen = jest.fn();
+  const root = render(
+    <VideoSearchResult
+      horizontal={false}
+      post={result}
+      filters={{ duration: 'long' }}
+      onOpen={onOpen}
+    />,
+  );
+  expect(root.findAllByType(Image)).toHaveLength(0);
+  expect(output()).toContain('Warning');
+  const fallback = render(
+    <VideoSearchResult
+      horizontal={false}
+      post={result}
+      filters={{ duration: 'short' }}
+      onOpen={onOpen}
+    />,
+  );
+  expect(fallback.findByType(PostItem).props.post).toBe(result);
+  expect(fallback.findByType(PostItem).props.onOpen).toBe(onOpen);
+  expect(fallback.findAllByType(Link)).toHaveLength(0);
 });
 
 it('routes landscape cards to Watch and clips to the feed while keeping titles and artwork readable', () => {

@@ -41,12 +41,12 @@ export function CardPreview({
 }
 
 /** Keep the button beside the link so sound never opens the detail route. */
-export function PreviewSoundButton() {
+export function PreviewSoundButton({ atStart = false }: { atStart?: boolean }) {
   const { t } = useTranslation();
   const muted = useVideoMuteStore(previewMuted);
   const setMuted = useVideoMuteStore((state) => state.setMuted);
   return (
-    <View style={styles.sound}>
+    <View style={atStart ? styles.start : styles.end}>
       <Button
         testID="watch-preview-sound"
         icon={muted ? OxyVolumeMute : RiVolumeUpLine}
@@ -60,5 +60,6 @@ export function PreviewSoundButton() {
   );
 }
 const styles = StyleSheet.create({
-  sound: { position: 'absolute', insetInlineEnd: 10, top: 10 },
+  start: { position: 'absolute', insetInlineStart: 22, top: 14 },
+  end: { position: 'absolute', insetInlineEnd: 10, top: 10 },
 });
