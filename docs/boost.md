@@ -145,8 +145,18 @@ The endpoint subscribes to `checkout.session.completed`,
 belongs to the merchant, so other Oxy products' events reach it too; Mention answers
 them `204` and acts only on its own references.
 
-Peable computes the tax from the merchant's tax registrations, which finance owns.
-Boost needs no change when a registration is added, because its price includes tax.
+Boost sends the same tax parameters as Mention Plus: `automatic_tax` and a required
+billing address. Peable keeps the address on the session. Neither product collects a
+business VAT ID.
+
+Peable asks Stripe Tax for a rate only where the Oxy merchant has an approved
+registration **in Peable**. A registration that exists only on the Stripe account has
+no effect: the sale is recorded as `not_registered` with no VAT. A person with
+`billing:manage` on the merchant adds and approves it in Orbit, under Tax > Collection;
+a service cannot. Approval links a matching Stripe registration that already exists.
+The same page holds the countries where an unregistered sale is refused before payment
+(`unregistered_consumer_sales.refuse_in`). Both settings apply to everything the Oxy
+merchant sells. Boost needs no change when they change, because its price includes tax.
 FairCoin refunds remain in manual review until Treasury has a repayment and
 tax-reversal procedure.
 

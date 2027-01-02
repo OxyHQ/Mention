@@ -241,6 +241,7 @@ describe('direct Peable Boost gateway', () => {
       mode: 'payment',
       ui_mode: 'embedded',
       automatic_tax: { enabled: true },
+      billing_address_collection: 'required',
       line_items: [
         {
           price_data: {
