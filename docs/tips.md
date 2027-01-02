@@ -115,16 +115,31 @@ sent, and that the FAIR goes straight to the creator's own wallet with no fee.
 
 ## Production configuration
 
-Mention has no Peable key. `peableForOxyService` acts for the person a call is
-about (`actingFor`) as the workload Peable binds to Mention's merchant
-(docs/boost.md), and the network follows that merchant: `testnet` in test mode,
-`mainnet` in live mode. The one setting is the webhook's signing secret:
+Mention has no Peable key. `peableForOxyService` acts for the person a call is about (`actingFor`) as the
+workload Peable binds to Mention's own merchant (docs/boost.md; a first-party app scoped onto the Oxy merchant
+cannot use ad hoc `price_data`, so tips stay on Mention's merchant), and the network follows that merchant:
+`testnet` in test mode, `mainnet` in live mode. Enabling it needs, in this order:
 
-| Setting                      | Where  | Requirement                                                                                                                                                                                                                                                                                                                                                      |
-| ---------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TIPS_PEABLE_WEBHOOK_SECRET` | secret | The signing secret of a Peable webhook endpoint for `https://<api>/webhooks/peable/tips` with `connected_account.updated` and the four `checkout.session.*` events. Absent: the route answers 404 and tips still settle when the tipper's or creator's client reads them. SSM `/oxy/mention/TIPS_PEABLE_WEBHOOK_SECRET`, bound in both backend deploy workflows. |
+1. **Oxy's registry** declares `on: PEABLE_APPLICATION_ID, effect: 'write'` for Mention
+   (`seedOxyApplicationsSpecs.ts`; it was `read`, for membership receipts). Without it every Peable call made for a
+   person is refused. Merge and deploy oxy-api first (OxyHQ/oxy#2837).
+2. **Mention's Peable merchant** exists for the workload's environment: in Orbit, the application Mention's "set up
+   payments" step (`merchant_missing` until then). Peable opens FairCoin connected accounts for a first-party
+   merchant with no third-party live gate, and `mainnet` has been open since 2026-11-07.
+3. **The tips webhook endpoint** is registered in Orbit for that merchant: URL
+   `https://api.mention.org/webhooks/peable/tips`, events `connected_account.updated`,
+   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `checkout.session.expired`. Peable shows its signing secret once.
+4. **The secret** is written to SSM as a `SecureString` at `/oxy/mention/TIPS_PEABLE_WEBHOOK_SECRET`
+   (`aws ssm put-parameter`, never through a file, a log or a chat).
+5. **The task binding** (`TIPS_PEABLE_WEBHOOK_SECRET` in both backend deploy workflows) merges only after step 4:
+   a deploy that names a missing parameter cannot start its tasks.
+6. **Deploy Mention.** The migrations (0243–0245) run before the rollout.
 
-Peable must be able to open FairCoin connected accounts for Mention's merchant
-and must have opened FairCoin on `mainnet` (`faircoin_network_closed` otherwise,
-shown to the creator as "tips are unavailable"). Validate onboarding, a tip's
-payment, settlement and the creator's notice in test mode (testnet) first.
+| Setting | Where | Requirement |
+| --- | --- | --- |
+| `TIPS_PEABLE_WEBHOOK_SECRET` | secret | The signing secret above. Absent: the route answers 404 and tips still settle when the tipper's or creator's client reads them (`GET /tips/:id`, `POST /tips/settings/sync`). |
+
+There is no switch to turn: a creator appears as tippable only after confirming their own wallet on Peable.
+Validate a tip's whole path (link, confirm, tip, settle, notice) between two of your own accounts before
+announcing it; a tip is a real FAIR transfer once the merchant is live.
