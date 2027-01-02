@@ -103,6 +103,22 @@ describe('PostActions', () => {
     act(() => renderer.unmount());
   });
 
+  it.each(['post', 'watch', 'video'] as const)(
+    'puts the Boost button right after Repost in the %s bar',
+    (presentation) => {
+      const renderer = renderBar({
+        presentation,
+        onSendInAllo: noop,
+        promotionAction: <EngagementAction icon={() => null} accessibilityLabel="Boost" />,
+      });
+      const labels = renderer.root
+        .findAllByType(EngagementAction)
+        .map((node) => node.props.accessibilityLabel);
+      expect(labels.slice(0, 4)).toEqual(['Like', 'Reply', 'Repost options', 'Boost']);
+      act(() => renderer.unmount());
+    },
+  );
+
   afterEach(() => {});
 
   it('puts each count on its own action and passes a rejected like back to the bar', () => {

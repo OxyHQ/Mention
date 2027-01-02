@@ -1,6 +1,7 @@
 import type { MediaItem } from '@mention/shared-types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PostRecord } from '../../../db/posts/postRecord';
+import { OWN_POST_HOSTS } from '../../../utils/ownPostLinks';
 
 const stored = new Map<string, PostRecord>();
 vi.mock('../../../db/posts/postRepository', () => ({
@@ -206,6 +207,15 @@ describe('buildPostWrite', () => {
       (await buildPostWrite(USER, 'p1', 'token')) as { record: Record<string, unknown> }
     ).record;
     expect(record.reply).toEqual({ root: REF('root'), parent: REF('parent') });
+  });
+
+  it('still writes a quote made from a link when the quoted post has no record: the link says it', async () => {
+    const text = `look https://${OWN_POST_HOSTS[0]}/p/quoted`;
+    post({ quoteOf: 'quoted' }, text);
+    expect(await buildPostWrite(USER, 'p1', 'token')).toMatchObject({
+      kind: 'record',
+      record: { text },
+    });
   });
 
   it('writes a quote only when the quoted post has a record, beside its images', async () => {

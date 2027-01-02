@@ -34,8 +34,8 @@ The Boost terms are in Annex A, section A6 of the
 
 ## Disclosure
 
-The disclosure on a boosted post is its **Boost button**, in the action bar beside
-the like button, showing the money behind the post as a like count is shown. There
+The disclosure on a boosted post is its **Boost button**, in the action bar right
+after Repost, showing the money behind the post as a like count is shown. There
 is no separate ad label or badge on the post. The amount appears wherever the post
 does: feeds, profiles, post detail, Clips and Watch, a quote of the post inside
 another post, and the embedded player (`/embed/:id`), which has no action bar and

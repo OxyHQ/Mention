@@ -92,6 +92,7 @@ import { posts } from '../../../db/schema/posts';
 import { postContentVariants } from '../../../db/schema/postContent';
 import { clearFederationScope, federationScope, seedPost } from '../../helpers/federationFixtures';
 import { outboxSyncService } from '../../../connectors/activitypub/outbox.service';
+import { OWN_POST_HOSTS } from '../../../utils/ownPostLinks';
 
 const scope = federationScope('outbox-quote-linking');
 const ACTOR_URI = `${scope.origin}/users/alice`;
@@ -377,6 +378,19 @@ describe('outbox backfill — a quote is linked, not left as `RE: <url>`', () =>
       quoteOf: null,
       type: PostType.TEXT,
       status: 'published',
+    });
+  });
+
+  it('links a note that declares no quote but links to one of OUR posts', async () => {
+    const ours = await seedPost(scope, { oxyUserId: BOB_OXY_ID });
+    const url = `https://${OWN_POST_HOSTS[0]}/p/${ours.id}`;
+    stubRemote([createNote('links-to-us', { content: `<p>look <a href="${url}">${url}</a></p>` })]);
+
+    await runOutboxSync();
+
+    expect(await storedNote('links-to-us')).toMatchObject({
+      quoteOf: ours.id,
+      type: PostType.QUOTE,
     });
   });
 

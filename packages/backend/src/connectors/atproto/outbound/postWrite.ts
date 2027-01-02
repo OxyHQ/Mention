@@ -9,6 +9,7 @@ import { filterFederatablePosts } from '../../../services/federation/publication
 import { resolveVariant } from '../../../services/posts/postVariants';
 import { postPreviewableUrls, resolveClarityDocuments } from '../../../utils/clarityDocuments';
 import { normalizeMentionIds } from '../../../utils/textProcessing';
+import { linkedPostIds } from '../../../services/posts/linkedPostQuote';
 import { uploadImageUrl, uploadOxyImage } from './blobs';
 import { postPageUrl, type RecordFit, wantsLinkBack } from './linkBack';
 import { resolveMentionTargets } from './mentions';
@@ -107,14 +108,16 @@ export async function buildPostWrite(
   // The same publication filters as every public protocol surface.
   if ((await filterFederatablePosts([post])).length === 0) return { kind: 'remove' };
 
-  // A reply or a quote goes out only when what it points at has a record.
+  // A reply or a quote goes out only when what it points at has a record, except a
+  // quote made from a link: its body still says what it points at.
   let reply: Awaited<ReturnType<typeof resolveReplyRefs>> | undefined;
   if (post.isReply) {
     reply = post.parentPostId ? await resolveReplyRefs(post.parentPostId) : null;
     if (!reply) return { kind: 'skip', reason: 'parent-has-no-record' };
   }
   const quote = post.quoteOf ? (await resolvePostRefs(post.quoteOf))?.ref : undefined;
-  if (post.quoteOf && !quote) return { kind: 'skip', reason: 'quoted-post-has-no-record' };
+  if (post.quoteOf && !quote && !linkedPostIds(post.content).includes(post.quoteOf))
+    return { kind: 'skip', reason: 'quoted-post-has-no-record' };
 
   const primary = resolveVariant(post.content);
   const title = !post.isReply && post.content.title ? post.content.title.trim() : '';

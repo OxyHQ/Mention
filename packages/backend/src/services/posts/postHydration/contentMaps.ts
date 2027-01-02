@@ -334,7 +334,12 @@ export async function buildClarityDocumentMap(
     const urls = postPreviewableUrls(
       post.content,
       typeof text === 'string' ? text : undefined,
-      quotedPostUrlMatcher(quotedPostUrls(quotedId ? postsById.get(quotedId) : undefined)),
+      quotedPostUrlMatcher(
+        quotedPostUrls(
+          quotedId ? postsById.get(quotedId) : undefined,
+          `${post.content?.linkUrl ?? ''} ${typeof text === 'string' ? text : ''}`,
+        ),
+      ),
     );
     if (urls.length === 0) continue;
 

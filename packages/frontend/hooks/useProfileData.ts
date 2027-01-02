@@ -26,14 +26,19 @@ import { useSupervisionState } from './useSupervisionState';
 import { authenticatedClient } from '@/utils/api';
 
 /**
- * The place a profile shows: the first of the account's `locations`, as Oxy's own
- * profile screen picks it. The contract leaves the entries untyped, so each is
- * narrowed here.
+ * The places a profile shows: EVERY saved one, in the order the editor lists them.
+ * Oxy's editor ("Places you've been or live") keeps an ordered list and marks none
+ * as the main one, so showing only the first would hide what was just saved. A
+ * middle dot joins them because a place's own name has commas. The contract leaves
+ * the entries untyped, so each is narrowed here.
  */
-function primaryLocationOf(profile: User): string | undefined {
-  const [first]: unknown[] = Array.isArray(profile.locations) ? profile.locations : [];
-  const name = isRecord(first) ? first.name : undefined;
-  return typeof name === 'string' ? name.trim() : undefined;
+function locationsLabelOf(profile: User): string | undefined {
+  const entries: unknown[] = Array.isArray(profile.locations) ? profile.locations : [];
+  const names = entries.flatMap((entry) => {
+    const name = isRecord(entry) && typeof entry.name === 'string' ? entry.name.trim() : '';
+    return name ? [name] : [];
+  });
+  return [...new Set(names)].join(' · ') || undefined;
 }
 
 const PROFILE_STALE_TIME = 5 * 60 * 1000; // 5 minutes
@@ -88,8 +93,8 @@ export interface ProfileData {
   actorUri?: string;
   followersCount?: number;
   followingCount?: number;
-  /** Oxy's first saved place; an account may hold several (`User['locations']`). */
-  primaryLocation?: string;
+  /** Every saved place, as one line (`User['locations']`); the one text all profile surfaces show. */
+  locationsLabel?: string;
   usernameChangeCount?: number;
   connectedVia?: string;
   links?: User['links'];
@@ -468,7 +473,7 @@ export function useProfileData(username?: string): {
       kind: profile.kind,
       communities,
       username: profile.username || '',
-      primaryLocation: primaryLocationOf(profile),
+      locationsLabel: locationsLabelOf(profile),
       avatar: profile.avatar ?? undefined,
       color: profile.color ?? undefined,
       // A federated account's own total, when its origin reports one: Mention's

@@ -85,7 +85,7 @@ interface Props {
   isTranslating?: boolean;
   postId?: string;
   clipIndex?: number;
-  /** The Boost button, beside Like: on a boosted post its amount is the paid disclosure. */
+  /** The Boost button, right after Repost: on a boosted post its amount is the paid disclosure. */
   promotionAction?: React.ReactNode;
   /** The video menu's "Post info" entry, offered for a boosted post. */
   onPostInfo?: () => void;
@@ -217,7 +217,6 @@ const PostActions: React.FC<Props> = ({
         rollCount
         onPress={onLike}
       />
-      {promotionAction}
       {onReply ? (
         <EngagementAction
           icon={ReplyIcon}
@@ -234,6 +233,7 @@ const PostActions: React.FC<Props> = ({
         tone="success"
         onPress={onRepost}
       />
+      {promotionAction}
       {onSendInAllo ? (
         <EngagementAction
           icon={OxySendPlane}

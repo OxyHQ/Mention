@@ -49,6 +49,7 @@ import {
 import { identityDomainOfActor } from './identityDomain';
 import { isBridgeFlattenedRetweet } from './flattenedRetweet';
 import { transportHandoffRefusal } from './transportHandoff';
+import { resolveLinkedPostQuote } from '../../services/posts/linkedPostQuote';
 
 /**
  * AN ACTIVITYPUB NOTE → A POST, ONCE.
@@ -258,9 +259,10 @@ export async function buildPostFromNote(
   // `RE: <url>` fallback is then a duplicate of the card and is removed. Threads
   // carries its quote only in the body, which `extractDeclaredQuote` also reads.
   const declaredQuote = extractDeclaredQuote(note, author.uri);
+  // A note that declares none but links to one of our posts quotes it as well.
   const quoteOf = declaredQuote
     ? await resolveDeclaredQuoteTarget(declaredQuote, input.importQuoted)
-    : null;
+    : await resolveLinkedPostQuote({ variants: built.variants, linkUrl: built.linkUrl });
   const variants = await stripQuoteMarkerFromVariants(built.variants, quoteOf, declaredQuote?.uri);
 
   return {

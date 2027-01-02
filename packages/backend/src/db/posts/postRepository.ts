@@ -1912,6 +1912,9 @@ async function writePostRecord(input: PostRecordInput, db: DatabaseOrTransaction
 
 /** Fields a caller may change on an existing post's scalar row. */
 export interface PostRecordPatch {
+  type?: PostRecord['type'];
+  /** The post this one quotes; `null` ends the quote. */
+  quoteOf?: string | null;
   status?: PostRecord['status'];
   visibility?: PostRecord['visibility'];
   language?: string | null;
@@ -1949,6 +1952,8 @@ export async function updatePostRecord(
   const scores = classification?.scores;
 
   const values: Partial<PostInsert> = compact({
+    type: patch.type,
+    quoteOf: patch.quoteOf,
     status: patch.status,
     visibility: patch.visibility,
     audienceLanguages: patch.audienceLanguages,

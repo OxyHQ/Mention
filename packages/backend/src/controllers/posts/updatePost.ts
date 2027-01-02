@@ -49,6 +49,8 @@ import { postHydrationService } from '../../services/posts/PostHydrationService'
 import { hydrationOptionsFor } from '../../utils/hydrationOptions';
 import { mergeHashtags, reconcileMentionIdsForPost } from '../../utils/textProcessing';
 import { foldProfileLinkMentions } from '../../services/posts/profileLinkMentions';
+import { quoteAfterEdit } from '../../services/posts/linkedPostQuote';
+import { derivePostType } from '../../services/posts/PostCreationService';
 import { callerOxyUser, callerAccountAccess } from '../../utils/oxyHelpers';
 import { safetyRequesterFor } from '../../utils/safetyRequester';
 import {
@@ -629,6 +631,12 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
       foldedMentions.mentions,
     );
 
+    const nextQuoteOf = await quoteAfterEdit(post, content);
+    if (nextQuoteOf !== post.quoteOf) {
+      patch.quoteOf = nextQuoteOf;
+      patch.type = derivePostType({ boostOf: post.boostOf, quoteOf: nextQuoteOf, content });
+    }
+
     const collaboratorIds = await postCollaborationService.resolveCollaboratorRefs(
       userId,
       Array.isArray(req.body.collaboratorIds) ? req.body.collaboratorIds : undefined,
@@ -740,6 +748,8 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
       ...(patch.isEdited !== undefined ? { isEdited: patch.isEdited } : {}),
       ...(patch.editHistory !== undefined ? { editHistory: patch.editHistory } : {}),
       ...(patch.hashtags !== undefined ? { hashtags: patch.hashtags } : {}),
+      ...(patch.quoteOf !== undefined ? { quoteOf: patch.quoteOf } : {}),
+      ...(patch.type !== undefined ? { type: patch.type } : {}),
       ...(patch.language ? { language: patch.language } : {}),
       ...(patch.postClassification !== undefined
         ? { postClassification: { ...post.postClassification, ...patch.postClassification } }

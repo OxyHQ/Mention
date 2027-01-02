@@ -75,6 +75,7 @@ import { rankingWeight } from '../utils/rankingWeight';
 import { mergeHashtags, reconcileMentionIdsForPost } from '../utils/textProcessing';
 import { hashtagsSchema, parseFailureMessage } from './posts/composeInput';
 import { foldProfileLinkMentions } from '../services/posts/profileLinkMentions';
+import { resolveLinkedPostQuote } from '../services/posts/linkedPostQuote';
 import { assertPostMediaLimits } from '../services/posts/access/postMediaLimits';
 import { toFederationPostPayload } from '../services/serviceRegistry';
 import { normalizeMediaItems } from '../utils/mediaInput';
@@ -637,11 +638,15 @@ class FeedController {
         hasTitle: false,
       });
 
+      // A link to one of our posts quotes it here as it does on `POST /posts`.
+      const quoteOf = await resolveLinkedPostQuote(replyContent);
+
       const reply = await insertPostRecord({
         oxyUserId: currentUserId,
         communityOxyUserId,
         authorship: buildAuthorship(currentUserId, []),
-        type: PostType.TEXT,
+        type: quoteOf ? PostType.QUOTE : PostType.TEXT,
+        quoteOf,
         // The body's ONLY home is the primary rendition. This path used to write
         // `content.text` straight through; `posts` has no text column, so the conversion is what keeps the
         // reply from being stored blank.
