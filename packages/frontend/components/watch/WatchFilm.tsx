@@ -304,11 +304,32 @@ export default function WatchFilm({
     );
   }
   if (film.id !== id) return <Redirect href={filmTarget(film.id, startAt, preview)} />;
+  const controls = (
+    <View className="flex-row flex-wrap items-center gap-2">
+      {preview && (
+        <Button
+          leadingIcon={OxyPlayFill}
+          colors={playColors}
+          onPress={() => router.push(filmTarget(film.id))}
+        >
+          {t(resume ? 'watch.films.resume' : 'watch.films.play')}
+        </Button>
+      )}
+      {!preview && !concealed && <WatchCaptionsToggle captions={media?.captions} />}
+      <Button appearance="subtle" onPress={() => setAbout(true)}>
+        {t('watch.films.about')}
+      </Button>
+      <FilmShare film={film} />
+    </View>
+  );
   const information = (
     <>
       <Text className="text-sm font-medium text-muted-foreground">{filmDetailsLine(film, t)}</Text>
       <CreditLine text={film.rightsHolder} license={film.license} />
       <TitleLogoCredit film={film} />
+      {/* Under the player the controls come first: a phone's visitor met the
+          synopsis there, and Subtitles behind the sign-in invitation. */}
+      {!preview && controls}
       {!!film.synopsis && (
         <Text className="text-base text-foreground leading-6">{film.synopsis}</Text>
       )}
@@ -317,22 +338,7 @@ export default function WatchFilm({
           {t('watch.films.directedBy', { name: film.director })}
         </Text>
       )}
-      <View className="flex-row flex-wrap items-center gap-2">
-        {preview && (
-          <Button
-            leadingIcon={OxyPlayFill}
-            colors={playColors}
-            onPress={() => router.push(filmTarget(film.id))}
-          >
-            {t(resume ? 'watch.films.resume' : 'watch.films.play')}
-          </Button>
-        )}
-        {!preview && !concealed && <WatchCaptionsToggle captions={media?.captions} />}
-        <Button appearance="subtle" onPress={() => setAbout(true)}>
-          {t('watch.films.about')}
-        </Button>
-        <FilmShare film={film} />
-      </View>
+      {preview && controls}
     </>
   );
   return (

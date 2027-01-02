@@ -19,7 +19,11 @@ export function ReplySettingsMenu({ children, ...settings }: ReplySettingsMenuPr
   const { t } = useTranslation();
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild label={t('compose.replySettings.title')}>
+      <DropdownMenuTrigger
+        asChild
+        label={t('compose.replySettings.title')}
+        style={{ maxWidth: '100%' }}
+      >
         {children}
       </DropdownMenuTrigger>
       <DropdownMenuContent label={t('compose.replySettings.title')}>

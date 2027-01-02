@@ -30,7 +30,7 @@ export function AudienceMenu({ children, audience, onAudienceChange }: AudienceM
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild label={label}>
+      <DropdownMenuTrigger asChild label={label} style={{ maxWidth: '100%' }}>
         {children}
       </DropdownMenuTrigger>
       <DropdownMenuContent label={label}>

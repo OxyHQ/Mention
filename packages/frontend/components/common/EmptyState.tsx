@@ -1,10 +1,11 @@
-import { memo, useCallback, useState, type ReactNode } from 'react';
+import { memo, useCallback, useContext, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ViewStyle } from 'react-native';
 import { EmptyState as BloomEmptyState, type EmptyStateAction } from '@oxy.so/bloom/empty-state';
 import type { BloomIconComponent } from '@oxy.so/bloom';
 import { RiRefreshLine } from '@oxy.so/bloom/icons/RiRefreshLine';
 import type { EmptyStateStickerName } from '@/lib/stickers';
+import { EmptyStatePlacement } from '@/components/common/EmptyStatePlacement';
 import { EmptyStateSticker } from '@/components/common/EmptyStateSticker';
 
 export interface EmptyStateProps {
@@ -53,6 +54,7 @@ export const EmptyState = memo<EmptyStateProps>(function EmptyState({
   testID,
 }) {
   const { t } = useTranslation();
+  const variant = useContext(EmptyStatePlacement);
   const [isRetrying, setIsRetrying] = useState(false);
   const onRetry = error?.onRetry;
 
@@ -73,7 +75,10 @@ export const EmptyState = memo<EmptyStateProps>(function EmptyState({
     // still read as a calm retry.
     return (
       <BloomEmptyState
-        illustration={customIcon ?? <EmptyStateSticker name={sticker ?? 'loadError'} />}
+        variant={variant}
+        illustration={
+          customIcon ?? <EmptyStateSticker name={sticker ?? 'loadError'} variant={variant} />
+        }
         title={error.title}
         description={error.message}
         action={
@@ -95,10 +100,12 @@ export const EmptyState = memo<EmptyStateProps>(function EmptyState({
 
   if (!title && !subtitle && !customIcon && !icon && !sticker) return null;
 
-  const illustration = customIcon ?? (sticker ? <EmptyStateSticker name={sticker} /> : undefined);
+  const illustration =
+    customIcon ?? (sticker ? <EmptyStateSticker name={sticker} variant={variant} /> : undefined);
 
   return (
     <BloomEmptyState
+      variant={variant}
       icon={icon}
       illustration={illustration}
       footer={footer}

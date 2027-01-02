@@ -76,7 +76,7 @@ import { isPrivateMention } from '@/utils/postReplies';
 import { OxyLock } from '@oxy.so/bloom/icons/OxyLock';
 import { SEO } from '@/components/SEO';
 import { Button } from '@oxy.so/bloom/button';
-import { Chip, ChipRow } from '@oxy.so/bloom/chip';
+import { Chip } from '@oxy.so/bloom/chip';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { OxyAlertFill } from '@oxy.so/bloom/icons/OxyAlertFill';
 import { OxyAlert } from '@oxy.so/bloom/icons/OxyAlert';
@@ -4104,13 +4104,19 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                 behind the keyboard on Android and parked on top of the last pill
                 once the keyboard was gone (OxyHQ/Mention#1140).
 
-                The pills scroll (four of them, and "Anyone can interact" alone is
-                most of a phone); the button has its own slot beside them and
-                never overlaps one. */}
-            <View className="border-border" style={styles.bottomBar}>
-              <ChipRow
+                The pills wrap, so the writer sees every decision before posting: a
+                scroller cut "Anyone can interact" in half and hid the content
+                warning, on a desktop column too. The button ends the last line, or
+                takes one of its own, and never overlaps a pill. A phone's web page
+                scrolls as a whole, so there the footer holds to the bottom edge:
+                wrapped, it would put Post past the end of a short window. */}
+            <View
+              className="border-border bg-card web:max-md:sticky web:max-md:bottom-0"
+              style={styles.bottomBar}
+            >
+              <View
+                role="group"
                 style={styles.bottomBarChips}
-                contentInset={16}
                 accessibilityLabel={t('compose.batchSettings.a11y', {
                   defaultValue: 'Post settings',
                 })}
@@ -4124,6 +4130,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                     `RiCalendarEventLine`. */}
                 <Chip
                   size="xl"
+                  style={styles.bottomBarChip}
                   variant="subtle"
                   selected={Boolean(scheduledAt)}
                   disabled={isPosting}
@@ -4150,6 +4157,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                     additional author renditions. */}
                 <Chip
                   size="xl"
+                  style={styles.bottomBarChip}
                   variant="subtle"
                   disabled={isPosting}
                   onPress={openLanguageSheet}
@@ -4168,6 +4176,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                 {communityEligible && (
                   <Chip
                     size="xl"
+                    style={styles.bottomBarChip}
                     variant="subtle"
                     selected={Boolean(effectiveCommunity)}
                     disabled={isPosting}
@@ -4190,6 +4199,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                   <AudienceMenu audience={audience} onAudienceChange={changeAudience}>
                     <Chip
                       size="xl"
+                      style={styles.bottomBarChip}
                       variant="subtle"
                       selected={isDirect}
                       disabled={isPosting}
@@ -4205,6 +4215,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                 ) : isPrivateMention(replyToPost) ? (
                   <Chip
                     size="xl"
+                    style={styles.bottomBarChip}
                     variant="subtle"
                     selected
                     leadingIcon={OxyLock}
@@ -4228,6 +4239,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                       >
                         <Chip
                           size="xl"
+                          style={styles.bottomBarChip}
                           variant="subtle"
                           leadingIcon={InteractionIcon}
                           trailingIcon={OxyArrowDownS}
@@ -4238,6 +4250,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                     ) : null}
                     <Chip
                       size="xl"
+                      style={styles.bottomBarChip}
                       variant="subtle"
                       color={isSensitive ? 'error' : undefined}
                       selected={isSensitive}
@@ -4250,15 +4263,15 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                     </Chip>
                   </>
                 )}
-              </ChipRow>
+              </View>
 
               {isDirect && (directRecipientsError || mainRecipients.length === 0) ? (
                 <Text
                   accessibilityRole={directRecipientsError ? 'alert' : undefined}
                   className={
                     directRecipientsError
-                      ? 'text-destructive text-sm'
-                      : 'text-muted-foreground text-sm'
+                      ? 'w-full text-destructive text-sm'
+                      : 'w-full text-muted-foreground text-sm'
                   }
                   testID="compose-direct-recipients-hint"
                 >
@@ -4269,7 +4282,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                 </Text>
               ) : null}
               {hasOverlongText && (
-                <Text accessibilityRole="alert" className="text-destructive text-sm">
+                <Text accessibilityRole="alert" className="w-full text-destructive text-sm">
                   {t('compose.textTooLong', {
                     defaultValue: 'Each post must be {{limit}} characters or fewer.',
                     limit: MAX_POST_TEXT_LENGTH,
@@ -4277,7 +4290,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                 </Text>
               )}
               {invalidSources && (
-                <Text accessibilityRole="alert" className="text-destructive text-sm">
+                <Text accessibilityRole="alert" className="w-full text-destructive text-sm">
                   {t('compose.sources.linksInvalid', {
                     defaultValue: 'Please fix the highlighted links before posting.',
                   })}
