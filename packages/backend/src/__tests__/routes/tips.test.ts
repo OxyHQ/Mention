@@ -175,6 +175,7 @@ describe("a creator's setting", () => {
       wallet: 'ready',
       walletSource: 'identity',
       registeredWalletKey: null,
+      registeredWalletKeyKnown: true,
       received: { count: 0, fairBaseUnits: 0, recent: [] },
     });
     // Reading it opens no Peable account: that waits for the first tip.
@@ -296,6 +297,65 @@ describe('POST /wallet (a wallet the creator’s own device made)', () => {
       walletSource: 'registered',
       registeredWalletKey: KEY,
     });
+  });
+});
+
+describe('the registered wallet key in the creator’s settings', () => {
+  const KEY = `02${'ab'.repeat(32)}`;
+  const PROOF = 'ef'.repeat(64);
+
+  it('is still named after the account gains an Oxy identity key, so the device can recognise its wallet', async () => {
+    const creator = account('later-identity');
+    const app = makeApp(creator);
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+    mocks.wallet.mockResolvedValue({ state: 'ready', source: 'identity' });
+    const settings = await request(app).get('/settings').expect(200);
+    expect(settings.body).toMatchObject({
+      wallet: 'ready',
+      walletSource: 'identity',
+      registeredWalletKey: KEY,
+      registeredWalletKeyKnown: true,
+    });
+  });
+
+  it('says it could not read the key, rather than that there is none', async () => {
+    const creator = account('unreadable');
+    const app = makeApp(creator);
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+    mocks.wallet.mockResolvedValue({ state: 'ready', source: 'registered' });
+    vi.mocked(peable.gateway.registeredWalletKey).mockRejectedValueOnce(
+      new TipError(503, 'tips-unavailable'),
+    );
+    const settings = await request(app).get('/settings').expect(200);
+    expect(settings.body).toMatchObject({
+      wallet: 'ready',
+      registeredWalletKey: null,
+      registeredWalletKeyKnown: false,
+    });
+  });
+
+  it('names no key, but does not say a key is unknown, for an account with no wallet', async () => {
+    mocks.wallet.mockResolvedValue({ state: 'missing', source: null });
+    const settings = await request(makeApp(account('walletless')))
+      .get('/settings')
+      .expect(200);
+    expect(settings.body).toMatchObject({
+      registeredWalletKey: null,
+      registeredWalletKeyKnown: true,
+    });
+  });
+
+  it('answers wallet-exists with a null key when the registered key cannot be read, never a made-up one', async () => {
+    const creator = account('exists-unreadable');
+    const app = makeApp(creator);
+    await request(app).post('/wallet').send({ publicKey: KEY, proof: PROOF }).expect(200);
+    vi.mocked(peable.gateway.registeredWalletKey).mockRejectedValueOnce(
+      new TipError(503, 'tips-unavailable'),
+    );
+    await request(app)
+      .post('/wallet')
+      .send({ publicKey: `03${'cd'.repeat(32)}`, proof: PROOF })
+      .expect(409, { code: 'wallet-exists', registeredWalletKey: null });
   });
 });
 

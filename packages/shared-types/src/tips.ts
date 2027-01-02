@@ -97,6 +97,11 @@ export interface TipSettings {
   walletSource: TipWalletSource | null;
   /** The public key of the dedicated wallet registered for the viewer (never a secret), for a device to compare with its own. */
   registeredWalletKey: string | null;
+  /**
+   * Whether `registeredWalletKey` was READ. `false` means Peable could not be asked just now, so `null` says nothing:
+   * a device must never treat it as "no wallet is registered" and discard a wallet it made.
+   */
+  registeredWalletKeyKnown: boolean;
   received: {
     count: number;
     fairBaseUnits: number;

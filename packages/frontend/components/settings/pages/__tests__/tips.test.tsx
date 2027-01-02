@@ -54,6 +54,7 @@ const ready: TipSettings = {
   wallet: 'ready',
   walletSource: 'identity',
   registeredWalletKey: null,
+  registeredWalletKeyKnown: true,
   received: {
     count: 2,
     fairBaseUnits: 750_000_000,
@@ -80,6 +81,7 @@ const missing: TipSettings = {
   wallet: 'missing',
   walletSource: null,
   registeredWalletKey: null,
+  registeredWalletKeyKnown: true,
   received: { count: 0, fairBaseUnits: 0, recent: [] },
 };
 

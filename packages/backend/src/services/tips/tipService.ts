@@ -235,11 +235,18 @@ export function createTipService(deps: TipServiceDeps) {
       deps.wallet(creatorId, undefined, { fresh: true }),
       receivedTipsFor(creatorId, RECENT_TIPS_LIMIT),
     ]);
-    // Their own registered public key, so their devices can tell whether they hold it. Public half only.
-    const registered =
-      wallet.source === 'registered'
-        ? await gateway.registeredWalletKey(creatorId).catch(() => null)
-        : null;
+    // Their own registered public key, so their devices can tell whether they hold it. Public half only. Read
+    // whatever the wallet's source is now: an account that registered a wallet and later linked an identity key
+    // still has it, and its device must be able to recognise it. A failed read is `known: false`, never `null`.
+    let registered: string | null = null;
+    let registeredKnown = wallet.state !== 'unknown';
+    if (wallet.state === 'ready') {
+      try {
+        registered = await gateway.registeredWalletKey(creatorId);
+      } catch {
+        registeredKnown = false;
+      }
+    }
     const people = await deps.people([
       ...new Set(received.recent.map((tip) => tip.tipperOxyUserId)),
     ]);
@@ -261,6 +268,7 @@ export function createTipService(deps: TipServiceDeps) {
       wallet: wallet.state,
       walletSource: wallet.source,
       registeredWalletKey: registered,
+      registeredWalletKeyKnown: registeredKnown,
       received: { count: received.count, fairBaseUnits: received.fairBaseUnits, recent },
     };
   }

@@ -50,6 +50,7 @@ const settings = (over: Partial<TipSettings> = {}) => ({
   wallet: 'missing' as const,
   walletSource: null,
   registeredWalletKey: null,
+  registeredWalletKeyKnown: true,
   ...over,
 });
 
@@ -187,11 +188,127 @@ describe('provisionTipWallet', () => {
     expect(storage.record()).toMatchObject({ status: 'registered' });
   });
 
-  it('drops a pending wallet when the account turns out to have an identity key, keeping its sign-in untouched', async () => {
-    const storage = memoryStorage();
-    const d = deps(storage, async () => ({ kind: 'identity' }) as RegisterOutcome);
-    expect(await provisionTipWallet(USER, settings(), d)).toBe('identity');
-    expect(storage.record()).toEqual({ status: 'identity' });
+  describe('a pending wallet is deleted only when Peable positively names a DIFFERENT registered key', () => {
+    const pending = { status: 'pending', phrase: 'p', publicKey: pub('p') } as const;
+
+    it('marks it registered when the registration succeeded but its answer was lost, and the key cannot be read later', async () => {
+      // Registration reached Peable; the app closed before storage said so. Next visit Peable's key read fails.
+      const storage = memoryStorage(pending);
+      const d = deps(storage);
+      expect(
+        await provisionTipWallet(
+          USER,
+          settings({
+            wallet: 'ready',
+            walletSource: 'registered',
+            registeredWalletKey: null,
+            registeredWalletKeyKnown: false,
+          }),
+          d,
+        ),
+      ).toBe('retry');
+      expect(storage.record()).toEqual(pending);
+      expect(storage.remove).not.toHaveBeenCalled();
+      // And when the key is readable again, it is this device's: registered, kept.
+      expect(
+        await provisionTipWallet(
+          USER,
+          settings({ wallet: 'ready', walletSource: 'registered', registeredWalletKey: pub('p') }),
+          d,
+        ),
+      ).toBe('ready');
+      expect(storage.record()).toMatchObject({ status: 'registered', phrase: 'p' });
+    });
+
+    it('marks it registered, and keeps it, when the account now has an identity key and Peable names this key', async () => {
+      const storage = memoryStorage(pending);
+      const d = deps(storage);
+      expect(
+        await provisionTipWallet(
+          USER,
+          settings({ wallet: 'ready', walletSource: 'identity', registeredWalletKey: pub('p') }),
+          d,
+        ),
+      ).toBe('identity');
+      expect(storage.record()).toMatchObject({ status: 'registered', phrase: 'p' });
+      expect(storage.remove).not.toHaveBeenCalled();
+    });
+
+    it('keeps it when the account has an identity key and the registered key cannot be read', async () => {
+      const storage = memoryStorage(pending);
+      const d = deps(storage);
+      expect(
+        await provisionTipWallet(
+          USER,
+          settings({
+            wallet: 'ready',
+            walletSource: 'identity',
+            registeredWalletKeyKnown: false,
+          }),
+          d,
+        ),
+      ).toBe('retry');
+      expect(storage.record()).toEqual(pending);
+    });
+
+    it('keeps it when Peable says nothing is registered: an absence never deletes a wallet', async () => {
+      const storage = memoryStorage(pending);
+      const d = deps(storage);
+      expect(
+        await provisionTipWallet(USER, settings({ wallet: 'ready', walletSource: 'identity' }), d),
+      ).toBe('retry');
+      expect(storage.record()).toEqual(pending);
+      expect(storage.remove).not.toHaveBeenCalled();
+    });
+
+    it('drops it only when a DIFFERENT key is registered, and remembers the identity wallet', async () => {
+      const storage = memoryStorage(pending);
+      const d = deps(storage);
+      expect(
+        await provisionTipWallet(
+          USER,
+          settings({
+            wallet: 'ready',
+            walletSource: 'identity',
+            registeredWalletKey: pub('other'),
+          }),
+          d,
+        ),
+      ).toBe('identity');
+      expect(storage.remove).toHaveBeenCalledTimes(1);
+      expect(storage.record()).toEqual({ status: 'identity' });
+    });
+
+    it('keeps it when the answer to a registration says a wallet exists but names none', async () => {
+      const storage = memoryStorage();
+      const d = deps(storage, async () => ({ kind: 'exists', registeredWalletKey: null }));
+      expect(await provisionTipWallet(USER, settings(), d)).toBe('retry');
+      expect(storage.record()).toMatchObject({ status: 'pending', phrase: 'phrase-1' });
+      expect(storage.remove).not.toHaveBeenCalled();
+    });
+
+    it('keeps it when Peable refuses the registration because the account now has an identity key', async () => {
+      // Peable refuses BEFORE looking at whether this very key was registered earlier, so the refusal says
+      // nothing about our wallet.
+      const storage = memoryStorage(pending);
+      const d = deps(storage, async () => ({ kind: 'identity' }));
+      expect(await provisionTipWallet(USER, settings(), d)).toBe('retry');
+      expect(storage.record()).toEqual(pending);
+      expect(storage.remove).not.toHaveBeenCalled();
+    });
+
+    it('never touches a REGISTERED wallet, whatever Peable names or fails to', async () => {
+      const mine = { status: 'registered', phrase: 'mine', publicKey: pub('mine') } as const;
+      for (const over of [
+        { wallet: 'ready', walletSource: 'identity', registeredWalletKey: pub('other') },
+        { wallet: 'ready', walletSource: 'registered', registeredWalletKeyKnown: false },
+        { wallet: 'ready', walletSource: 'identity' },
+      ] as const) {
+        const storage = memoryStorage(mine);
+        await provisionTipWallet(USER, settings(over), deps(storage));
+        expect(storage.record()).toEqual(mine);
+      }
+    });
   });
 
   it('does not register a wallet it cannot read back from storage', async () => {

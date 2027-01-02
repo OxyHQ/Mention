@@ -74,7 +74,7 @@ export function TipWalletPanel({ userId, settings }: Props) {
 
   if (!holds) {
     // Restoring needs the registered public key to check the phrase against.
-    if (settings.walletSource !== 'registered' || !registeredKey) return null;
+    if (!registeredKey) return null;
     return (
       <View className="gap-3">
         <Admonition type="info">{t('tips.settings.wallet.restore')}</Admonition>

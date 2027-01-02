@@ -48,32 +48,19 @@ export type ProvisionOutcome =
 
 export async function provisionTipWallet(
   userId: string,
-  settings: Pick<TipSettings, 'acceptTips' | 'wallet' | 'walletSource' | 'registeredWalletKey'>,
+  settings: Pick<
+    TipSettings,
+    'acceptTips' | 'wallet' | 'walletSource' | 'registeredWalletKey' | 'registeredWalletKeyKnown'
+  >,
   deps: ProvisionDeps,
 ): Promise<ProvisionOutcome> {
   const { storage } = deps;
-  if (settings.walletSource === 'identity') {
-    return await settleOnIdentity(userId, storage);
-  }
   if (settings.wallet === 'unknown') return 'skipped';
 
   const stored = await storage.read(userId);
 
   if (settings.wallet === 'ready') {
-    // A dedicated wallet is registered (`registered`); this device either holds it or does not.
-    const registeredKey = settings.registeredWalletKey;
-    if (stored && stored.status !== 'identity' && stored.publicKey === registeredKey) {
-      if (stored.status === 'pending') {
-        await storage.write(userId, { ...stored, status: 'registered' });
-      }
-      return 'ready';
-    }
-    if (stored && stored.status === 'pending') {
-      // This device generated a wallet and lost the race: it never registered, so it holds no funds. The
-      // registered wallet is the wallet.
-      await storage.remove(userId);
-    }
-    return stored?.status === 'registered' ? 'ready' : 'needs-restore';
+    return await settleOnReady(userId, settings, stored, storage);
   }
 
   // No wallet yet: this device makes one, but only for a person who takes tips.
@@ -98,29 +85,74 @@ export async function provisionTipWallet(
         await storage.write(userId, { status: 'registered', ...wallet });
         return 'ready';
       }
-      // Another device registered first. Ours was never registered, so it can hold nothing: drop it.
-      await storage.remove(userId);
-      return 'needs-restore';
+      if (outcome.registeredWalletKey !== null) {
+        // Peable POSITIVELY named a different registered key: another device's wallet is the wallet, and ours was
+        // never registered, so it holds nothing.
+        await storage.remove(userId);
+        return 'needs-restore';
+      }
+      // Peable said a wallet exists but did not name it (the read failed). It may be ours, whose registration
+      // succeeded earlier and whose answer was lost: keep it, and settle on the next visit.
+      return 'retry';
     case 'identity':
-      return await settleOnIdentity(userId, storage);
+      // Peable refuses a new registration once the account has an identity key, and it refuses BEFORE looking at
+      // whether this very key was registered earlier. So this says nothing about our wallet: keep it, and the next
+      // visit reads the registered key and settles.
+      return 'retry';
     case 'failed':
       return 'retry';
   }
 }
 
 /**
- * The account has an Oxy identity key, which is its wallet from now on. A REGISTERED wallet on this device is kept
- * exactly as it is, with its phrase: what it received stays spendable and restorable, whatever the account links
- * later. Only a wallet that was never registered (it holds nothing) is dropped.
+ * Peable says the account has a wallet (its own identity key, or a registered one, or both: the account may have
+ * registered a wallet and linked an identity key since). What this device keeps is decided by the registered key
+ * Peable NAMES, never by its absence:
+ *
+ * - the key is this device's (pending or registered): it is registered; mark it so, whatever the account's wallet is now;
+ * - the key could not be read: nothing is decided, the local wallet is kept and asked about again;
+ * - Peable names a DIFFERENT key: a pending wallet here never registered and holds nothing, so it is dropped (a
+ *   registered one is kept whatever happens);
+ * - Peable says nothing is registered: a pending wallet is kept as it is (it is never deleted on an absence).
  */
-async function settleOnIdentity(
+async function settleOnReady(
+  userId: string,
+  settings: Pick<TipSettings, 'walletSource' | 'registeredWalletKey' | 'registeredWalletKeyKnown'>,
+  stored: Awaited<ReturnType<TipWalletStorage['read']>>,
+  storage: TipWalletStorage,
+): Promise<ProvisionOutcome> {
+  const onIdentity = settings.walletSource === 'identity';
+  const held = stored && stored.status !== 'identity' ? stored : null;
+
+  if (held && settings.registeredWalletKeyKnown !== true) return 'retry';
+
+  if (held) {
+    const registeredKey = settings.registeredWalletKey;
+    if (registeredKey === held.publicKey) {
+      if (held.status === 'pending') await storage.write(userId, { ...held, status: 'registered' });
+      return onIdentity ? 'identity' : 'ready';
+    }
+    if (registeredKey !== null && held.status === 'pending') {
+      // A different key was positively registered: ours never was.
+      await storage.remove(userId);
+      return onIdentity ? await rememberIdentity(userId, storage) : 'needs-restore';
+    }
+    if (held.status === 'pending') return 'retry';
+    // A registered wallet here is never touched.
+    return onIdentity ? 'identity' : 'ready';
+  }
+
+  if (onIdentity) return await rememberIdentity(userId, storage);
+  // A registered wallet exists that this device does not hold.
+  return 'needs-restore';
+}
+
+/** Remember, only where this device holds nothing, that the account's wallet is its identity key. */
+async function rememberIdentity(
   userId: string,
   storage: TipWalletStorage,
 ): Promise<ProvisionOutcome> {
-  const stored = await storage.read(userId);
-  if (stored?.status === 'registered') return 'identity';
-  if (stored?.status === 'pending') await storage.remove(userId);
-  await storage.write(userId, { status: 'identity' });
+  if ((await storage.read(userId)) === null) await storage.write(userId, { status: 'identity' });
   return 'identity';
 }
 
