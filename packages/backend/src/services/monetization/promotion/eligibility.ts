@@ -8,6 +8,7 @@ import { type ExcludedCategory, excludedCategory } from './contentExclusions';
 /** The reasons a post cannot be boosted. Stable strings: clients map them to copy. */
 export type BoostIneligibility =
   | 'film-license'
+  | 'room-license'
   | 'not-original'
   | 'not-public'
   | 'not-published'

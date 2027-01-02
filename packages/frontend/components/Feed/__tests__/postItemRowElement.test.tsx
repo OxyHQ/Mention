@@ -242,6 +242,11 @@ describe('PostItem row element', () => {
     // A quote card is not where an unboosted post is offered a Boost.
     draw({ ...post, promotionBalance: { currency: 'EUR', amount: 0 } }, true);
     expect(shown(tree)).toEqual([]);
+    // Nor is a post that may never be boosted: its live room has a noncommercial licence.
+    draw(post);
+    expect(shown(tree)).toEqual([undefined]);
+    draw({ ...post, promotionBarred: true });
+    expect(shown(tree)).toEqual([]);
     act(() => tree.unmount());
   });
 

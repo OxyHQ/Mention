@@ -287,3 +287,16 @@ export const postBoostDecisions = pgTable(
     index('post_boost_decisions_created_idx').on(t.createdAt),
   ],
 );
+
+/**
+ * Whether the licence of a Syra live room allows a post that attaches it to be promoted, as Syra
+ * last said (`services/rooms/roomLicense.ts`). A room with no row is not promoted.
+ */
+export const syraRoomLicenses = pgTable('syra_room_licenses', {
+  /** The room's id in Syra, which owns rooms: no foreign key. */
+  roomId: text().primaryKey(),
+  /** Null for a room that states no licence. */
+  licenseName: text(),
+  allowsPromotion: boolean().notNull(),
+  checkedAt: timestamptz().notNull(),
+});

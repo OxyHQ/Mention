@@ -41,12 +41,15 @@ const notAnAuthor = (viewer: string) => sql`${posts.oxyUserId} <> ${viewer}
     and a.oxy_user_id = ${viewer} and a.status = 'accepted')`;
 
 // A catalog film whose license does not allow promotion (`post_films.allows_promotion`: noncommercial,
-// locked, or no written permission naming it) is never bought, ranked, delivered or kept funded.
+// locked, or no written permission naming it) is never bought, ranked, delivered or kept funded. Nor is
+// a post with a live room whose licence does not allow it or is not confirmed (`syra_room_licenses`).
 const activePost = sql`${posts.visibility} = 'public'
   and ${posts.status} = 'published'
   and ${posts.classificationStatus} in ('baseline', 'classified')
   and not ('politics' = any(coalesce(${posts.classificationTopics}, '{}'::text[])))
   and not exists (select 1 from post_films pf where pf.post_id = ${posts.id} and not pf.allows_promotion)
+  and (${posts.contentRoomId} is null or exists (select 1 from syra_room_licenses rl
+    where rl.room_id = ${posts.contentRoomId} and rl.allows_promotion))
   and not exists (select 1 from user_settings us
     where us.oxy_user_id = ${posts.oxyUserId} and us.privacy_profile_visibility <> 'public')
   and ${unreported}`;

@@ -762,10 +762,11 @@ const PostItemContent: React.FC<PostItemProps> = ({
 
   const promotionBalance = viewPost?.promotionBalance;
   const paidPromotion = viewPost?.paidPromotion;
+  const promotionBarred = viewPost?.promotionBarred;
   const boostAction = useMemo(
     () =>
       // Every post's own row offers Boost; a quote card only discloses one.
-      viewPostId && (!isNested || paidPromotion) ? (
+      viewPostId && !promotionBarred && (!isNested || paidPromotion) ? (
         <BoostAction
           postId={viewPostId}
           authorId={authorId}
@@ -774,7 +775,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
           standalone={isNested}
         />
       ) : undefined,
-    [viewPostId, promotionBalance, paidPromotion, authorId, isNested],
+    [viewPostId, promotionBalance, paidPromotion, promotionBarred, authorId, isNested],
   );
 
   if (!viewPost || !author) {
@@ -1504,6 +1505,7 @@ const MemoPostItem = React.memo(PostItemContent, (prevProps, nextProps) => {
     prev?.engagement?.reposts === next?.engagement?.reposts &&
     prev?.engagement?.replies === next?.engagement?.replies &&
     prev?.promotionBalance === next?.promotionBalance &&
+    prev?.promotionBarred === next?.promotionBarred &&
     prev?.paidPromotion?.adId === next?.paidPromotion?.adId &&
     prev?.metadata?.updatedAt === next?.metadata?.updatedAt &&
     // A lane move is not an edit — the server writes no `updatedAt` for it,

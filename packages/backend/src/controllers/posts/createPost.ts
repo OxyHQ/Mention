@@ -73,6 +73,7 @@ import {
   sanitizeSources,
 } from './composeInput';
 import { resolvePostAudience } from '../../services/posts/postAudienceLanguages';
+import { roomMayBePromoted } from '../../services/rooms/roomLicense';
 
 // Create a new post
 export const createPost = async (req: AuthRequest, res: Response) => {
@@ -421,6 +422,8 @@ export const createPost = async (req: AuthRequest, res: Response) => {
     const sanitizedRoom = sanitizeRoomData(roomData);
     if (sanitizedRoom) {
       postContent.room = sanitizedRoom as import('@mention/shared-types').PostRoomContent;
+      // Stored for the feed, so the new post shows a Boost button only if it may be boosted.
+      await roomMayBePromoted(sanitizedRoom.roomId);
     }
 
     // Persist only a reference; provider availability never blocks publication.

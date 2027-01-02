@@ -1744,6 +1744,13 @@
       "when": 1798884089473,
       "tag": "0248_creator_tips_direct_recipient",
       "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1798897376230,
+      "tag": "0249_conscious_supernaut",
+      "breakpoints": true
     }
   ]
 }

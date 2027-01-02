@@ -31,7 +31,7 @@ export interface BoostActionProps {
 /**
  * The Boost button of the action bar, with the money the post has received counted as a
  * like is. Every post has it for every reader: whether this post or this person may
- * boost is answered in the sheet, never by leaving the button out. On a boosted post
+ * boost is answered in the sheet. Only a post marked `promotionBarred` has none. On a boosted post
  * the amount is the paid disclosure, so it is not a lazy chunk.
  */
 export function BoostAction({ balance = NO_BOOST_BALANCE, ...props }: BoostActionProps) {
