@@ -1,9 +1,15 @@
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import MentionPicker from '../MentionPicker';
+import { HashtagPicker } from '../HashtagPicker';
+import { OxyFaircoin } from '@oxy.so/bloom/icons/OxyFaircoin';
+import { CASHTAG_REGISTRY } from '@/utils/cashtags';
 import type { MentionUser } from '@/utils/mentionSearch';
 
 let mockListProps: Record<string, unknown> | null = null;
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+}));
 jest.mock('@oxy.so/bloom/chat-composer', () => ({
   SuggestionList: (props: Record<string, unknown>) => {
     mockListProps = props;
@@ -81,4 +87,39 @@ describe('MentionPicker', () => {
     expect(mockListProps?.loading).toBe(true);
     expect(mockListProps?.suggestions).toEqual([]);
   });
+});
+
+it('sends symbol names, icons and the typing anchor to the same accessible menu', () => {
+  const panel = {
+    anchor: { contextRef: { current: null }, getRect: () => null },
+    listboxId: 'composer',
+    onOpenChange: jest.fn(),
+  };
+  const onSelect = jest.fn();
+  act(() => {
+    TestRenderer.create(
+      <HashtagPicker
+        panel={panel}
+        hashtags={[]}
+        cashtags={CASHTAG_REGISTRY}
+        activeIndex={0}
+        onActiveIndexChange={jest.fn()}
+        onSelect={onSelect}
+      />,
+    );
+  });
+  expect(mockListProps).toMatchObject({
+    ...panel,
+    kind: 'command',
+    accessibilityLabel: 'compose.cashtagSuggestions',
+    suggestions: expect.arrayContaining([
+      { id: 'FAIR', label: '$FAIR', description: 'FairCoin', icon: OxyFaircoin },
+    ]),
+  });
+  const select = mockListProps?.onSelectSuggestion;
+  if (typeof select !== 'function') throw new Error('Symbol completion was not connected');
+  select({ id: 'FAIR' });
+  expect(onSelect).toHaveBeenCalledWith('FAIR');
+  render({ panel });
+  expect(mockListProps).toMatchObject({ ...panel, kind: 'mention' });
 });

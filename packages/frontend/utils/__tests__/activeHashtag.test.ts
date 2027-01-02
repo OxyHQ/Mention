@@ -1,4 +1,4 @@
-import { activeHashtag } from '../activeHashtag';
+import { activeCashtag, activeHashtag } from '../activeHashtag';
 
 function at(text: string) {
   const [before, after] = text.split('|');
@@ -25,4 +25,33 @@ it.each([
   '#tag done|',
 ])('offers nothing for %j', (text) => {
   expect(at(text)).toBeNull();
+});
+
+it.each(['$', '$f', '$Fa', '$fair', '⊜fa'])('completes %s from the local registry', (ticker) => {
+  const before = `📝 (${ticker}`;
+  const result = activeCashtag(`${before})`, before.length);
+  expect(result).toMatchObject({
+    start: '📝 ('.length,
+    sign: ticker[0],
+    symbols: [{ symbol: 'FAIR', name: 'FairCoin' }],
+  });
+});
+
+it.each([
+  'fair|',
+  '#fair|',
+  '$FAIR|',
+  '⊜FAIR|',
+  '$AX|',
+  'US$|',
+  '€$F|',
+  '$5|',
+  '$foo|',
+  '$F|air',
+  'é$Fa|',
+  'https://example.com/$FA|',
+  'https://example.com/?q=$F|',
+])('leaves the keyboard alone for %s', (text) => {
+  const [before, after] = text.split('|');
+  expect(activeCashtag(before + after, before.length)).toBeNull();
 });

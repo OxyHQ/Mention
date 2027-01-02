@@ -13,6 +13,18 @@ const entitiesIn = (text: string): string[] =>
     .map((entity) => entity.raw);
 
 describe('LinkifiedText scan — hashtags', () => {
+  it('obeys the shared ticker boundaries without linking plain words or URL fragments', () => {
+    expect(
+      entitiesIn('FAIR FairCoin fair $fair US$FAIR ⊜FAIRness https://example.com/#FairCoin'),
+    ).toEqual([]);
+    expect(entitiesIn('($FAIR), ⊜FAIR. #fair #FairCoin')).toEqual([
+      '$FAIR',
+      '⊜FAIR',
+      '#fair',
+      '#FairCoin',
+    ]);
+  });
+
   it('links #BundesländerTurnier WHOLE, not just #Bundesl', () => {
     // The reported bug, on https://mention.earth/p/6a6faff7a2a3bead331e02b5:
     // `#[A-Za-z][A-Za-z0-9_]*` ended the match at the `ä`.

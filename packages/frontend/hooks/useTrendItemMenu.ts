@@ -6,6 +6,7 @@ import { useTrendsStore } from '@/stores/trendsStore';
 import { buildTrendUrl } from '@/hooks/useTrendNavigation';
 import type { WidgetItemMenuActions } from '@/components/widgets/WidgetItemMenu';
 import { shareLink } from '@/utils/shareLink';
+import { cashtagTrendSymbol } from '@/utils/cashtags';
 
 /**
  * The ⋯ menu on a trend row — hide it, or share its link.
@@ -22,8 +23,10 @@ export function useTrendItemMenu(): (trend: Trend) => WidgetItemMenuActions {
 
   return useCallback(
     (trend: Trend) => {
-      const trendName =
-        trend.type === 'hashtag'
+      const symbol = trend.type === 'cashtag' && cashtagTrendSymbol(trend.text);
+      const trendName = symbol
+        ? `$${symbol.symbol}`
+        : trend.type === 'hashtag'
           ? `#${(trend.hashtag || trend.text).replace(/^#/, '')}`
           : trend.text;
 

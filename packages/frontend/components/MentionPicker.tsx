@@ -1,11 +1,16 @@
 import type React from 'react';
 import { useMemo } from 'react';
-import { SuggestionList, type ChatComposerSuggestion } from '@oxy.so/bloom/chat-composer';
+import {
+  SuggestionList,
+  type ChatComposerSuggestion,
+  type SuggestionListProps,
+} from '@oxy.so/bloom/chat-composer';
 import type { MentionUser } from '@/utils/mentionSearch';
 
 export type { MentionUser };
 
 interface MentionPickerProps {
+  panel?: Pick<SuggestionListProps, 'anchor' | 'listboxId' | 'onOpenChange'>;
   /** The accounts to offer, from `useMentionSearchResults`. */
   users: readonly MentionUser[];
   /** The search for the current query has not answered yet. */
@@ -24,6 +29,7 @@ interface MentionPickerProps {
  * suggestions.
  */
 const MentionPicker: React.FC<MentionPickerProps> = ({
+  panel,
   users,
   loading,
   activeIndex,
@@ -46,6 +52,7 @@ const MentionPicker: React.FC<MentionPickerProps> = ({
 
   return (
     <SuggestionList
+      {...panel}
       kind="mention"
       suggestions={suggestions}
       activeIndex={activeIndex}

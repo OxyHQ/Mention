@@ -10,6 +10,7 @@ import {
   trimUrlTrailingPunctuation,
 } from '@mention/shared-types/textEntities';
 import { scanLinkifyEntities } from '@/utils/linkifyPattern';
+import { cashtagForHashtag, cashtagMark, cashtagSearchPath, cashtagSymbol } from '@/utils/cashtags';
 import { openExternalLink } from '@/utils/openExternalLink';
 
 interface LinkifiedTextProps {
@@ -70,9 +71,15 @@ export const LinkifiedText: React.FC<LinkifiedTextProps> = ({
       label: React.ReactNode,
       linkKey?: string,
       unverified?: boolean,
+      accessibilityLabel?: string,
     ) => (
       <Link key={linkKey} href={href} push asChild onPress={stopAtLink}>
-        <Text className="text-primary" style={flatLinkStyle} {...(unverified ? NOFOLLOW : null)}>
+        <Text
+          className="text-primary"
+          style={flatLinkStyle}
+          accessibilityLabel={accessibilityLabel}
+          {...(unverified ? NOFOLLOW : null)}
+        >
           {label}
         </Text>
       </Link>
@@ -140,12 +147,22 @@ export const LinkifiedText: React.FC<LinkifiedTextProps> = ({
         // Punctuation that merely trailed the URL belongs to the sentence.
         pushText(trailing);
       } else if (entity.kind === 'hashtag') {
-        elements.push(
-          linkText(`/hashtag/${encodeURIComponent(entity.value)}`, entity.raw, `h-${key++}`),
-        );
+        const symbol = cashtagForHashtag(entity.value);
+        const href = symbol
+          ? cashtagSearchPath(symbol)
+          : (`/hashtag/${encodeURIComponent(entity.value)}` as const);
+        elements.push(linkText(href, entity.raw, `h-${key++}`));
       } else if (entity.kind === 'cashtag') {
+        const symbol = cashtagSymbol(entity.value);
+        const ticker = `$${entity.value}`;
         elements.push(
-          linkText(`/search/${encodeURIComponent(`$${entity.value}`)}`, entity.raw, `c-${key++}`),
+          linkText(
+            symbol ? cashtagSearchPath(symbol) : `/search/${encodeURIComponent(ticker)}`,
+            symbol ? cashtagMark(symbol) : entity.raw,
+            `c-${key++}`,
+            undefined,
+            symbol?.sign ? ticker : undefined,
+          ),
         );
       }
     }

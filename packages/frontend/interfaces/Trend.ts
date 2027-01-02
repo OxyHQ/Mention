@@ -2,7 +2,7 @@ import type { PostUser, TrendCategory, TrendStatus } from '@mention/shared-types
 
 export interface Trend {
   id: string;
-  type: 'hashtag' | 'topic' | 'entity';
+  type: 'hashtag' | 'topic' | 'entity' | 'cashtag';
   /**
    * The TERM — the retrieval key the trend's feed matches on. Not for display:
    * render {@link Trend.displayName}.
