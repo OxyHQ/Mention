@@ -7,7 +7,7 @@ import type { PaidPromotion } from '@mention/shared-types/post';
 import { requestSettings } from '@/components/settings/settingsRoutes';
 import { API_URL } from '@/config';
 import { OXY_BOOST_TERMS_URL } from '@/constants/legal';
-import { Link } from '@/lib/navigation/router';
+import { Link, type Href } from '@/lib/navigation/router';
 import i18n from '@/lib/i18n';
 import { presentSheet } from '@/utils/sheet';
 
@@ -63,7 +63,7 @@ export function PostBoostInfo({
       ].map((link) => (
         <Link
           key={link.href}
-          href={link.href}
+          href={link.href as Href}
           target="_blank"
           rel="noopener noreferrer"
           className="text-primary underline"
