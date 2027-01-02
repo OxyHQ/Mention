@@ -1,4 +1,14 @@
 import { createHash } from 'node:crypto';
+
+// expo-crypto's native digest does not exist in jest: the same sha256, from node.
+jest.mock('expo-crypto', () => ({
+  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+  digest: async (_algorithm: string, data: Uint8Array) => {
+    const out = require('node:crypto').createHash('sha256').update(data).digest();
+    return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+  },
+}));
+
 import { verify as verifyNoble } from '@noble/secp256k1';
 import { tipWalletProofMessage } from '@mention/shared-types/tips';
 import {
@@ -38,10 +48,10 @@ describe('the tip wallet key, made on the device', () => {
     );
   });
 
-  it('proves possession in the form Peable verifies: sha256 of the proof message, compact, bound to the account', () => {
+  it('proves possession in the form Peable verifies: sha256 of the proof message, compact, bound to the account', async () => {
     const key = tipWalletKeyFromPhrase(createTipWalletPhrase());
     if (!key) throw new Error('no key');
-    const proof = tipWalletProof(key, 'user-1');
+    const proof = await tipWalletProof(key, 'user-1');
     expect(proof).toMatch(/^[0-9a-f]{128}$/);
     const digest = createHash('sha256')
       .update(tipWalletProofMessage('user-1', key.publicKey), 'utf8')

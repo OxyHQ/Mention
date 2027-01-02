@@ -28,7 +28,7 @@ export interface ProvisionDeps {
   storage: TipWalletStorage;
   createPhrase: () => string;
   keyFromPhrase: (phrase: string) => TipWalletKey | null;
-  proof: (key: TipWalletKey, userId: string) => string;
+  proof: (key: TipWalletKey, userId: string) => string | Promise<string>;
   register: (request: RegisterTipWalletRequest) => Promise<RegisterOutcome>;
 }
 
@@ -72,7 +72,7 @@ export async function provisionTipWallet(
   if (!key || key.publicKey !== wallet.publicKey) return 'skipped';
   const outcome = await deps.register({
     publicKey: key.publicKey,
-    proof: deps.proof(key, userId),
+    proof: await deps.proof(key, userId),
   });
   key.privateKey.fill(0);
 

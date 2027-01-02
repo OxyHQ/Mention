@@ -24,13 +24,10 @@ export function TipWalletProvisioner() {
     // Idle: after the first screen has settled, never in its way.
     const timer = setTimeout(async () => {
       try {
-        const [{ tipWalletStorage }, { runTipWalletProvisioning }] = await Promise.all([
-          import('./wallet/tipWalletStorage'),
-          import('./wallet/runTipWalletProvisioning'),
-        ]);
-        const stored = await tipWalletStorage.read(userId);
+        // One lazy boundary for the whole wallet (`wallet/tipWalletRuntime`): none of it is in the first screen.
+        const runtime = await import('./wallet/tipWalletRuntime');
         // Settled on this device: an Oxy identity key is the wallet, or this device holds the registered one.
-        if (stored?.status === 'identity' || stored?.status === 'registered') return;
+        if (await runtime.tipWalletSettledOnDevice(userId)) return;
         const queryKey = viewerQueryKeys.tipSettings(userId);
         const settings = await queryClient.fetchQuery({
           queryKey,
@@ -38,7 +35,7 @@ export function TipWalletProvisioner() {
           staleTime: 0,
         });
         if (cancelled) return;
-        const outcome = await runTipWalletProvisioning(userId, settings);
+        const outcome = await runtime.runTipWalletProvisioning(userId, settings);
         if (outcome === 'registered' || outcome === 'ready') {
           await queryClient.invalidateQueries({ queryKey });
         }

@@ -35,7 +35,11 @@ function deps(
   return {
     storage,
     createPhrase: () => `phrase-${(counter += 1)}`,
-    keyFromPhrase: (phrase) => ({ publicKey: pub(phrase), privateKey: new Uint8Array(32).fill(7) }),
+    keyFromPhrase: (phrase) => ({
+      publicKey: pub(phrase),
+      privateKey: new Uint8Array(32).fill(7),
+      sign: () => new Uint8Array(64),
+    }),
     proof: (key, userId) => `proof:${userId}:${key.publicKey.slice(0, 8)}`,
     register: async (request) => {
       sent.push(request);

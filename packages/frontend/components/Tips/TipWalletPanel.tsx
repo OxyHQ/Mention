@@ -34,7 +34,7 @@ export function TipWalletPanel({ userId, settings }: Props) {
 
   useEffect(() => {
     let live = true;
-    void import('./wallet/restoreTipWallet')
+    void import('./wallet/tipWalletRuntime')
       .then(({ holdsRegisteredTipWallet }) => holdsRegisteredTipWallet(userId))
       .then((result) => live && setHolds(result))
       .catch(() => live && setHolds(false));
@@ -45,7 +45,7 @@ export function TipWalletPanel({ userId, settings }: Props) {
 
   const reveal = async () => {
     try {
-      const { revealRegisteredTipWalletPhrase } = await import('./wallet/restoreTipWallet');
+      const { revealRegisteredTipWalletPhrase } = await import('./wallet/tipWalletRuntime');
       setPhrase(await revealRegisteredTipWalletPhrase(userId));
     } catch {
       setPhrase(null);
@@ -55,7 +55,7 @@ export function TipWalletPanel({ userId, settings }: Props) {
   const restore = async () => {
     if (!registeredKey) return;
     try {
-      const { restoreTipWallet } = await import('./wallet/restoreTipWallet');
+      const { restoreTipWallet } = await import('./wallet/tipWalletRuntime');
       const outcome = await restoreTipWallet(userId, restoreText, registeredKey);
       if (outcome === 'restored') {
         setRestoreText('');

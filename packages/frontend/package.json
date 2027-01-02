@@ -123,7 +123,6 @@
     "@lottiefiles/dotlottie-web": "0.86.0",
     "@mention/shared-types": "workspace:*",
     "@mercaria.co/sdk": "0.8.0",
-    "@noble/curves": "2.5.0",
     "@oxy.so/allo-sdk": "catalog:",
     "@oxy.so/app-preset": "6.9.6",
     "@oxy.so/bloom": "catalog:",

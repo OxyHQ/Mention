@@ -12,14 +12,15 @@
  * signature (proof that this device holds the private key) ever leave the device.
  */
 import {
+  bytesToHex,
   deriveKeyFromSeed,
   generateMnemonic,
   getNetwork,
   mnemonicToSeed,
   validateMnemonic,
 } from '@fairco.in/core';
-import { secp256k1 } from '@noble/curves/secp256k1.js';
-import { bytesToHex } from '@noble/curves/utils.js';
+// Named imports: a namespace import keeps the whole module (its AES half included) in the first screen's JavaScript.
+import { CryptoDigestAlgorithm, digest } from 'expo-crypto';
 import { TIP_WALLET_DERIVATION_PATH, tipWalletProofMessage } from '@mention/shared-types/tips';
 
 export interface TipWalletKey {
@@ -27,6 +28,11 @@ export interface TipWalletKey {
   publicKey: string;
   /** Never leaves the device. Held only for as long as one signature takes. */
   privateKey: Uint8Array;
+  /**
+   * Compact ECDSA signature (r || s, low-S) of a 32-byte hash, by the library's own key node: the wallet code shares
+   * one secp256k1 implementation (the one inside `@fairco.in/core`), never a second copy in the first screen.
+   */
+  sign(hash: Uint8Array): Uint8Array;
 }
 
 /** A fresh phrase from the platform's secure random source. */
@@ -44,11 +50,12 @@ export function tipWalletKeyFromPhrase(phrase: string): TipWalletKey | null {
   const normalized = normalizePhrase(phrase);
   if (!validateMnemonic(normalized)) return null;
   const node = getDerivationNode(normalized);
-  const privateKey = node.privateKey;
-  if (!privateKey) return null;
+  const { privateKey, publicKey } = node;
+  if (!privateKey || !publicKey) return null;
   return {
     privateKey,
-    publicKey: bytesToHex(secp256k1.getPublicKey(privateKey, true)),
+    publicKey: bytesToHex(publicKey),
+    sign: (hash) => node.hdKey.sign(hash),
   };
 }
 
@@ -63,8 +70,9 @@ function getDerivationNode(phrase: string) {
  * Proof of possession for `userId`: a compact ECDSA signature by the key over sha256 of the proof message, which
  * binds the key to THIS account so a key someone merely copied cannot be registered for another.
  */
-export function tipWalletProof(key: TipWalletKey, userId: string): string {
+export async function tipWalletProof(key: TipWalletKey, userId: string): Promise<string> {
   const message = new TextEncoder().encode(tipWalletProofMessage(userId, key.publicKey));
-  // `prehash` (the default) signs sha256(message), which is what Peable verifies.
-  return bytesToHex(secp256k1.sign(message, key.privateKey));
+  // sha256 is what Peable verifies; expo-crypto is already part of the app, so this adds no code of its own.
+  const hash = new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, message));
+  return bytesToHex(key.sign(hash));
 }
