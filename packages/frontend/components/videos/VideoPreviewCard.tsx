@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
 import type { TFunction } from 'i18next';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { OxyVideo } from '@oxy.so/bloom/icons/OxyVideo';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { Link, type Href } from '@/lib/navigation/router';
+import { LinkSurface } from '@/components/common/LinkSurface';
 import { formatDuration } from '@/utils/formatDuration';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
 import { isVideoWarned, videoContentWarning } from './videoWarning';
@@ -79,7 +80,7 @@ export function VideoPreviewCard({
   return (
     <View {...triggerProps} className="w-full min-w-0">
       <Link href={href} asChild onPress={onOpen}>
-        <Pressable
+        <LinkSurface
           accessibilityRole="link"
           accessibilityLabel={author && author !== title ? `${title}, ${author}` : title}
           className={`min-w-0 w-full gap-2.5 rounded-2xl hover:bg-muted focus-visible:bg-muted ${cardInset}`}
@@ -148,7 +149,7 @@ export function VideoPreviewCard({
               ) : null}
             </View>
           </View>
-        </Pressable>
+        </LinkSurface>
       </Link>
       {previewing && <PreviewSoundButton atStart={horizontal} />}
     </View>

@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { EngagementAction } from '@oxy.so/bloom/engagement-bar';
 import { PostQuickSend } from '@/components/Post/postQuickSend';
@@ -12,6 +13,8 @@ import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
 import { PostingAccessContext } from '@/hooks/useCanPost';
 import { FollowButton } from '@/components/FollowButton';
 import { Link } from '@/lib/navigation/router';
+import { LinkSurface } from '@/components/common/LinkSurface';
+import { LinkSurface as WebLinkSurface } from '@/components/common/LinkSurface.web';
 import VideoSearchResult from '@/components/search/VideoSearchResult';
 import PostItem from '@/components/Feed/PostItem';
 import { VideoPreviewCard, VideoPreviewGrid, VideoPreviewSkeleton } from '../VideoPreviewCard';
@@ -524,6 +527,18 @@ it('links a Continue watching card to its attachment without exposing the reader
     pathname: '/watch/[id]/[mediaIndex]',
     params: { id: 'watch', mediaIndex: '0' },
   });
+});
+
+it('lets Expo own the web anchor click and forwards native activation to a pressable', () => {
+  const video = watchVideo(post(), null);
+  if (!video) throw new Error('No video');
+  const root = render(<VideoPreviewCard video={video} locale="en" t={t} />);
+  const child = root.findByType(Link).props.children;
+  expect(child.type).toBe(LinkSurface);
+  expect(child.props.accessibilityRole).toBe('link');
+  expect(child.props.onPress).toBeUndefined();
+  expect(LinkSurface).toBe(Pressable);
+  expect(WebLinkSurface).toBe(View);
 });
 
 it('opens the matching video from a mixed post and remembers the search only on activation', () => {
