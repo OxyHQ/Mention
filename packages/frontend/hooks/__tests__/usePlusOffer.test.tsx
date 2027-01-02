@@ -159,6 +159,8 @@ it('recognizes existing included access without a standalone offer being configu
   });
 });
 it('does not guess entitlement identity when product registration is missing', async () => {
+  mockPlans.mockClear();
+  mockAccess.mockClear();
   let read: (() => Promise<unknown>) | undefined;
   jest.isolateModules(() => {
     const config = jest.requireMock('@/config') as Record<string, string | undefined>;
@@ -182,6 +184,10 @@ it('does not guess entitlement identity when product registration is missing', a
     }
   });
   await expect(read?.()).rejects.toThrow('Sign in required');
+  // A manual refresh can call even a disabled query.
+  await expect(mockQueryOptions[0].queryFn()).resolves.toBeNull();
+  expect(mockPlans).not.toHaveBeenCalled();
+  expect(mockAccess).not.toHaveBeenCalled();
 });
 
 it('checks the exact annual binding against the approved monthly amount and keeps price query keys distinct', async () => {
@@ -255,7 +261,7 @@ it('reads only the session-scoped entitlement for a settings control, never the 
   function Granted() {
     return null;
   }
-  function Access({ enabled }: { enabled: boolean }) {
+  function Access({ enabled }: { enabled?: boolean }) {
     return useMentionPlusAccess(enabled).hasAccess ? <Granted /> : null;
   }
   const granted = () => renderer.root.findAllByType(Granted).length === 1;
@@ -266,7 +272,7 @@ it('reads only the session-scoped entitlement for a settings control, never the 
   expect(mockQueryOptions[0].enabled).toBe(false);
   expect(granted()).toBe(false);
   act(() => {
-    renderer.update(<Access enabled />);
+    renderer.update(<Access />);
   });
   expect(mockQueryOptions).toHaveLength(2);
   const access = mockQueryOptions[1];
