@@ -10,6 +10,8 @@ import { watchTarget } from '@/components/watch/watchRoutes';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiStackLine } from '@oxy.so/bloom/icons/RiStackLine';
+import { BoostAmount } from '@/components/Post/Boost/BoostAmount';
+import type { BoostablePost } from '@/components/Post/Boost/boostBalance';
 import { EmptyState } from '@/components/common/EmptyState';
 import type { FeedItem } from '@/db';
 import type { HydratedPostSummary, MediaItem } from '@mention/shared-types';
@@ -36,6 +38,11 @@ interface MediaGridEntry extends ProfileGridEntry {
   uri: string;
   isVideo: boolean;
   isCarousel: boolean;
+  /**
+   * The post whose Boost the cell discloses: the one on the profile when it is
+   * boosted, otherwise the original its media came from.
+   */
+  boosted: BoostablePost;
   /**
    * Play count of the post this cell's media came from — set on video entries
    * only, so the type says outright that image cells carry neither of these.
@@ -98,7 +105,9 @@ const MediaGrid: React.FC<MediaGridProps> = ({
   const mediaItems = useMemo<MediaGridEntry[]>(() => {
     const out: MediaGridEntry[] = [];
 
-    const pushUris = (post: HydratedPostSummary, targetId: string, sources: MediaItem[]) => {
+    const pushUris = (post: HydratedPostSummary, outer: FeedItem, sources: MediaItem[]) => {
+      const targetId = String(outer.id);
+      const boosted = outer.paidPromotion ? outer : post;
       const seen = new Set<string>();
 
       sources.forEach((ref, idx) => {
@@ -123,6 +132,7 @@ const MediaGrid: React.FC<MediaGridProps> = ({
             clip: isClipsVideo(ref),
             gifLike: ref.gifLike,
             isCarousel: sources.length > 1,
+            boosted,
             mediaIndex: idx,
             // `post`, not the outer feed item: for a boost/quote with no
             // media of its own the media belongs to the ORIGINAL, and the
@@ -142,22 +152,23 @@ const MediaGrid: React.FC<MediaGridProps> = ({
           uri,
           isVideo: false,
           isCarousel: sources.length > 1,
+          boosted,
           mediaIndex: idx,
         });
       });
     };
 
-    const extractFrom = (post: HydratedPostSummary, targetId: string) => {
+    const extractFrom = (post: HydratedPostSummary, outer: FeedItem) => {
       // The server-resolved `content.media` objects carry the final URLs
       // (url/thumbUrl/posterUrl) — the single source for grid thumbnails.
       const media = post.content?.media;
       if (!Array.isArray(media) || media.length === 0) return;
-      pushUris(post, targetId, media);
+      pushUris(post, outer, media);
     };
 
     for (const rawPost of items) {
       const p: FeedItem = rawPost;
-      extractFrom(p, String(p.id));
+      extractFrom(p, p);
 
       const ownMedia = p.content?.media;
       if (Array.isArray(ownMedia) && ownMedia.length > 0) continue;
@@ -166,7 +177,7 @@ const MediaGrid: React.FC<MediaGridProps> = ({
       // works identically on web and native without a second SQLite lookup.
       const embeddedOriginal = p.repost?.originalPost ?? p.quotedPost ?? p.originalPost ?? null;
       if (embeddedOriginal) {
-        extractFrom(embeddedOriginal, String(p.id));
+        extractFrom(embeddedOriginal, p);
       }
     }
 
@@ -210,6 +221,7 @@ const MediaGrid: React.FC<MediaGridProps> = ({
               cachePolicy="memory-disk"
             />
           )}
+          <BoostAmount post={item.boosted} onImage className="absolute left-1 top-1" />
           {item.isCarousel && (
             <View
               className="absolute top-1 right-1 rounded p-0.5"

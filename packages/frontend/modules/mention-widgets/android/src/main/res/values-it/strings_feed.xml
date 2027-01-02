@@ -4,5 +4,6 @@
 
   <string name="mention_feed_widget_card_description">%1$s. Pubblicato da %2$s.</string>
   <string name="mention_feed_widget_no_text">Un post senza testo</string>
+  <string name="mention_feed_widget_boost">Boost, saldo %1$s.</string>
 
 </resources>

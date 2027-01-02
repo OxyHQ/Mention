@@ -8,6 +8,7 @@ import type { PaidPromotion } from '@mention/shared-types/post';
 import { authenticatedClient, isNotFoundError } from '@/utils/api';
 import { presentCancelableSheet } from '@/utils/sheet';
 import type { BoostDetails, PromotionAmount } from '@/types/boost';
+import { formatBoostBalance } from './boostBalance';
 import { openPostBoostInfo } from './PostBoostInfo';
 
 /** Undoes the edge bleed a horizontal `EngagementBar` gives its first and last action. */
@@ -148,12 +149,7 @@ function BoostButton({
   onPress: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  // Money left below a cent must still read as money, not as zero.
-  const amount = balance.amount > 0 ? Math.max(balance.amount, 0.01) : 0;
-  const formatted = new Intl.NumberFormat(i18n.language, {
-    style: 'currency',
-    currency: balance.currency,
-  }).format(amount);
+  const formatted = formatBoostBalance(balance, i18n.language);
   // Give this action its own count format while retaining the shared action
   // styling, including the vertical on-image actions in the video player.
   return (
@@ -168,7 +164,7 @@ function BoostButton({
       <EngagementAction
         icon={RiRocket2Line}
         accessibilityLabel={t('promotion.balance', { balance: formatted })}
-        count={amount}
+        count={balance.amount}
         busy={busy}
         onPress={onPress}
       />

@@ -2,6 +2,7 @@ import { tokens } from '@oxy.so/bloom/styles';
 import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
 import React, { useMemo } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
+import { BoostAmount } from '@/components/Post/Boost/BoostAmount';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
 import { Card } from '@oxy.so/bloom/card';
 import { useTranslation } from 'react-i18next';
@@ -99,6 +100,7 @@ const QuoteCard: React.FC<QuoteCardProps> = ({ post, loading, onDismiss }) => {
               {previewText}
             </Text>
           ) : null}
+          <BoostAmount post={post} className="mt-1.5" />
         </View>
       </View>
       <TouchableOpacity
