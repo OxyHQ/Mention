@@ -10,7 +10,6 @@ import {
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { deletePostRecord, insertPostRecord } from '../../db/posts/postRepository';
 import { postFilms } from '../../db/schema/films';
-import { createRequireMcpOrOxyAuth } from '../../mcp/middleware/mcpAuth';
 import { createOptionalAuth } from '../../middleware/optionalAuth';
 import { clearWatchHistory, recordWatchPosition } from '../../services/watch/watchHistory';
 import { oxyWithSession } from '../helpers/oxySession';
@@ -107,13 +106,15 @@ afterAll(async () => {
   await closePostgres();
 });
 
-/** Watch's own routes behind the production session checks, for a reader Oxy answers for. */
+/** Watch's own routes behind the production session check, for a reader Oxy answers for. */
 async function watchAs(reader: Parameters<typeof oxyWithSession>[1] | 'signed-out') {
   const session = await oxyWithSession(READER, reader === 'signed-out' ? {} : reader);
   const app = express();
-  app.use('/watch/films', createOptionalAuth(session.oxy), filmCatalogRoutes);
-  app.use('/search/films', createOptionalAuth(session.oxy), filmSearchRoutes);
-  app.use('/watch', createRequireMcpOrOxyAuth(session.oxy), watchRoutes);
+  // As in production (`appRoutes.ts`): the session is checked once, ahead of every route.
+  app.use(createOptionalAuth(session.oxy));
+  app.use('/watch/films', filmCatalogRoutes);
+  app.use('/search/films', filmSearchRoutes);
+  app.use('/watch', watchRoutes);
   const get = (path: string) => {
     const call = request(app).get(path);
     return reader === 'signed-out' ? call : call.set('Authorization', session.authorization);
