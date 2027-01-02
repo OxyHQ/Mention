@@ -2,10 +2,10 @@
   "$comment": "Machine-recorded by `bun run --cwd packages/frontend coverage:record`. Counts, never percentages: `total` and each pin are [covered, total] per metric, and `sizes` are every reported file's [statements, branches, functions, lines] totals, from which the check works out how much code was ADDED since. Added code may be uncovered at the recorded rate; nothing covered may become uncovered. Do not hand-edit: a looser number here is a looser gate, and the base-revision check refuses one that is not listed in allowedBaselineRelaxations.",
   "schemaVersion": 2,
   "total": {
-    "statements": [27310, 39724],
-    "branches": [22557, 33964],
+    "statements": [27311, 39728],
+    "branches": [22559, 33968],
     "functions": [6633, 10477],
-    "lines": [24327, 34758]
+    "lines": [24327, 34761]
   },
   "pins": {
     "components/Feed/PostInteractionsBinder.tsx": {
@@ -1449,10 +1449,10 @@
       "lines": [0, 12]
     },
     "services/feedService.ts": {
-      "statements": [175, 290],
-      "branches": [155, 246],
-      "functions": [34, 61],
-      "lines": [159, 258]
+      "statements": [178, 293],
+      "branches": [159, 250],
+      "functions": [35, 61],
+      "lines": [161, 260]
     },
     "services/feedTuningService.ts": {
       "statements": [0, 12],
@@ -3461,6 +3461,8 @@
     "lib/webTelemetry.native.ts": [2, 0, 4, 1],
     "lib/webTelemetry.ts": [0, 0, 0, 0],
     "lib/webTelemetry.web.ts": [162, 102, 24, 130],
+    "modules/mention-widgets/feedWidget.android.ts": [0, 0, 0, 0],
+    "modules/mention-widgets/feedWidget.ts": [1, 0, 0, 1],
     "modules/mention-widgets/feedWidgetSync.ts": [43, 55, 8, 34],
     "modules/mention-widgets/index.ts": [7, 10, 5, 7],
     "modules/mention-widgets/trendsWidgetSync.ts": [16, 13, 3, 13],
@@ -3480,7 +3482,7 @@
     "services/experienceService.ts": [8, 3, 4, 8],
     "services/feedPageRead.ts": [25, 27, 6, 22],
     "services/feedPreferencesService.ts": [12, 6, 5, 12],
-    "services/feedService.ts": [290, 246, 61, 258],
+    "services/feedService.ts": [293, 250, 61, 260],
     "services/feedTuningService.ts": [12, 4, 5, 12],
     "services/followGraph.ts": [3, 0, 1, 3],
     "services/gifPicker.ts": [7, 8, 2, 6],
