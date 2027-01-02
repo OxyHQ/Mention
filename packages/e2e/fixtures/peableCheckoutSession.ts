@@ -1,0 +1,98 @@
+/** An open, unpaid Peable test session as the sheet reads it. Nothing here can charge. */
+export function peableCheckoutSession({
+  id,
+  mode,
+  currency,
+  amount,
+  merchant,
+  item,
+}: {
+  id: string;
+  mode: 'payment' | 'subscription';
+  currency: string;
+  amount: string;
+  merchant: string;
+  item: string;
+}) {
+  return {
+    id,
+    object: 'checkout_session',
+    livemode: false,
+    mode,
+    status: 'open',
+    payment_status: 'unpaid',
+    ui_mode: 'embedded',
+    locale: null,
+    submit_type: 'auto',
+    currency,
+    rail: 'card',
+    network: null,
+    line_items: [
+      {
+        id: 'li_fixture',
+        object: 'item',
+        description: item,
+        price: null,
+        product: null,
+        images: [],
+        quantity: 1,
+        adjustable_quantity: { enabled: false },
+        currency,
+        unit_amount: amount,
+        amount_subtotal: amount,
+        amount_discount: '0',
+        amount_tax: '0',
+        amount_total: amount,
+      },
+    ],
+    amount_subtotal: amount,
+    amount_total: amount,
+    total_details: { amount_discount: '0', amount_tax: '0', amount_shipping: '0' },
+    discount: null,
+    allow_promotion_codes: false,
+    automatic_tax: { enabled: true, status: 'requires_location_inputs' },
+    customer_details: {
+      email: null,
+      name: null,
+      phone: null,
+      address: {
+        country: 'US',
+        state: null,
+        postal_code: '19802',
+        line1: null,
+        line2: null,
+        city: null,
+      },
+      tax_ids: [],
+    },
+    customer_email_locked: false,
+    contact_collection: 'merchant_account',
+    billing_address_collection: 'auto',
+    shipping_address_collection: null,
+    shipping_details: null,
+    phone_number_collection: { enabled: false },
+    tax_id_collection: { enabled: false },
+    custom_fields: [],
+    consent_collection: null,
+    consent: null,
+    terms_of_service_url: null,
+    payment_intent: null,
+    setup_intent: null,
+    success_url: null,
+    cancel_url: null,
+    confirmation_message: null,
+    merchant: { name: merchant, avatar_url: null, logo_url: null, description: null },
+    branding: {
+      icon_url: null,
+      logo_url: null,
+      primary_color: '#1f6feb',
+      accent_color: '#0b1f33',
+      font: 'system',
+      border_style: 'rounded',
+    },
+    publishable_key: 'pk_test_synthetic_not_a_real_key',
+    payment_method_types: ['card', 'faircoin'],
+    faircoin: { available: false, unavailable_reason: 'faircoin_wallet_missing' },
+    expires_at: 2000000000,
+  };
+}
