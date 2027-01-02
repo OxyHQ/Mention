@@ -359,7 +359,7 @@ export default function BoostSheet({
   const withdrawalPagination = pagination?.list === 'withdrawals' ? pagination : undefined;
 
   return (
-    <View className="gap-5 pb-3">
+    <View className="gap-5 px-4 pb-6">
       <View className="gap-2">
         <Text accessibilityRole="header" className="font-semibold">
           {t('promotion.boostedBy')}
