@@ -92,6 +92,12 @@ export interface HydrationOptions {
   /** Only create/edit-source responses: nested references remain ordinary reads. */
   manageOwnPostIds?: readonly string[];
   viewerId?: string;
+  /**
+   * Whether authors carry `tipsEnabled` (one indexed read per page of authors, `services/tips`). Default on. The
+   * server-rendered web shell passes `false`: its HTML has no Tip action, and a crawler's cold page pays for
+   * every statement (`webShellPostPageStatements.integration.test.ts`).
+   */
+  tipEligibility?: boolean;
   oxyClient?: OxyClient; // Per-request OxyServices instance with user's auth token
   maxDepth?: number;
   /** 'feed' promotes missing cards for the rendered page, never the candidate pool. */

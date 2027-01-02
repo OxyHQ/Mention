@@ -68,6 +68,7 @@ function createTestApp(aliasDomains: readonly string[] = [ALIAS]) {
     media: passThrough,
     crowdSourceWebhook: passThrough,
     peableBoostWebhook: passThrough,
+    peableTipsWebhook: passThrough,
     oxyAccountEvents: passThrough,
     oxyFileEvents: passThrough,
     mcpOAuth: passThrough,

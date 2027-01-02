@@ -12,6 +12,7 @@ import { normalizeMentionIds } from '../../../utils/textProcessing';
 import type { ExtendedViewerContext, HydratedGraphNode, ViewerContext } from './types';
 import { resolveOrphanFederatedAuthors, resolveUserSummaries } from './userSummaries';
 import { resolveId } from './graph';
+import { stampTipEligibility } from '../../tips/tipEligibility';
 import { loadPrivacySettings } from './viewerContext';
 
 /**
@@ -69,6 +70,7 @@ export function collectDisclosedWriterIds(
 export async function buildUserMap(
   nodes: HydratedGraphNode[],
   extraLocalUserIds?: Set<string>,
+  { tipEligibility = true }: { tipEligibility?: boolean } = {},
 ): Promise<Map<string, PostUser>> {
   const userIds = new Set<string>();
 
@@ -100,7 +102,9 @@ export async function buildUserMap(
     userMap.set(userId, value.user);
   }
 
-  return userMap;
+  // Which of these authors receive tips: one indexed read for the page, none for authors seen in the last
+  // few seconds, and never a failure (`services/tips/tipEligibility.ts`).
+  return tipEligibility ? stampTipEligibility(userMap) : userMap;
 }
 
 /**
