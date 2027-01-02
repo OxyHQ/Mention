@@ -100,9 +100,10 @@ recipient picker and channel UI. Keep the provider above the child route slot.
 New host actions go through `useOpenInAllo` and the SDK link builders. Desktop
 panels use the window router for chat, keeping draft text out of Deck sync.
 
-1. Install from the monorepo root and start Metro normally. Startup copies the
-   SDK's verified `allo-engine.js` into the ignored web assets. An Android export
-   needs only the URL helpers and retains the app link and store fallback.
+1. Install from the monorepo root and start Metro normally. At startup,
+   `packages/frontend/metro.config.js` uses `@oxy.so/allo-sdk/copy-worker` to
+   verify the chat worker and copy it into the generated web assets. Android
+   uses only the URL helpers and retains the app link and store fallback.
 2. Open Home and a profile on a cold load. Neither should request the Allo
    workspace or start a chat device. Open `/chat` signed out, verify that the
    Allo invitation can return to Mention, then test a signed-out deep link.
