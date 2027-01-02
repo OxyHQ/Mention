@@ -2,10 +2,10 @@
   "$comment": "Machine-recorded by `bun run --cwd packages/frontend coverage:record`. Counts, never percentages: `total` and each pin are [covered, total] per metric, and `sizes` are every reported file's [statements, branches, functions, lines] totals, from which the check works out how much code was ADDED since. Added code may be uncovered at the recorded rate; nothing covered may become uncovered. Do not hand-edit: a looser number here is a looser gate, and the base-revision check refuses one that is not listed in allowedBaselineRelaxations.",
   "schemaVersion": 2,
   "total": {
-    "statements": [27277, 39678],
-    "branches": [22510, 33897],
-    "functions": [6625, 10463],
-    "lines": [24299, 34717]
+    "statements": [27310, 39724],
+    "branches": [22557, 33964],
+    "functions": [6633, 10477],
+    "lines": [24327, 34758]
   },
   "pins": {
     "components/Feed/PostInteractionsBinder.tsx": {
@@ -633,10 +633,10 @@
       "lines": [18, 18]
     },
     "hooks/useProfileData.ts": {
-      "statements": [85, 90],
-      "branches": [181, 202],
-      "functions": [13, 14],
-      "lines": [79, 83]
+      "statements": [87, 92],
+      "branches": [185, 206],
+      "functions": [14, 15],
+      "lines": [81, 85]
     },
     "hooks/useProfileLinkMentions.ts": {
       "statements": [21, 21],
@@ -1299,10 +1299,10 @@
       "lines": [5, 5]
     },
     "lib/syraApi.ts": {
-      "statements": [43, 43],
-      "branches": [40, 40],
-      "functions": [15, 15],
-      "lines": [41, 41]
+      "statements": [64, 64],
+      "branches": [69, 69],
+      "functions": [17, 17],
+      "lines": [57, 57]
     },
     "lib/syraPodcasts.ts": {
       "statements": [4, 4],
@@ -2078,6 +2078,12 @@
       "functions": [2, 2],
       "lines": [10, 10]
     },
+    "utils/liveRoomFilters.ts": {
+      "statements": [6, 6],
+      "branches": [11, 12],
+      "functions": [2, 2],
+      "lines": [6, 6]
+    },
     "utils/localFederatedHandle.ts": {
       "statements": [1, 1],
       "branches": [0, 0],
@@ -2459,10 +2465,10 @@
     "app/(app)/lists/[id].tsx": [87, 95, 23, 81],
     "app/(app)/lists/[id]/edit.tsx": [113, 44, 30, 99],
     "app/(app)/lists/create.tsx": [55, 24, 19, 46],
-    "app/(app)/live-rooms/[id].tsx": [110, 103, 22, 101],
+    "app/(app)/live-rooms/[id].tsx": [110, 107, 22, 101],
     "app/(app)/live-rooms/_layout.tsx": [2, 0, 1, 2],
     "app/(app)/live-rooms/create.tsx": [1, 0, 1, 1],
-    "app/(app)/live-rooms/index.tsx": [52, 20, 14, 48],
+    "app/(app)/live-rooms/index.tsx": [64, 30, 20, 60],
     "app/(app)/live-rooms/live/[id].tsx": [8, 2, 2, 8],
     "app/(app)/memberships/[id].tsx": [82, 138, 44, 80],
     "app/(app)/memberships/create.tsx": [26, 25, 11, 24],
@@ -2870,7 +2876,7 @@
     "components/RegisterPushToken.tsx": [32, 24, 4, 26],
     "components/ReplyPreferencesSheet.tsx": [8, 0, 5, 6],
     "components/RightBar.tsx": [17, 10, 9, 15],
-    "components/RoomCard.tsx": [7, 21, 1, 7],
+    "components/RoomCard.tsx": [8, 25, 1, 8],
     "components/SEO.tsx": [54, 60, 9, 48],
     "components/SEOHandoff.tsx": [14, 14, 4, 11],
     "components/SearchBar.tsx": [10, 2, 3, 10],
@@ -3074,6 +3080,7 @@
     "components/report/LazyReportModal.web.tsx": [6, 2, 3, 4],
     "components/report/ReportModal.tsx": [26, 18, 8, 24],
     "components/rooms/CreateRoomSheet.tsx": [1, 0, 0, 1],
+    "components/rooms/RadioNotice.tsx": [4, 4, 3, 4],
     "components/rooms/RoomsListSkeleton.tsx": [12, 2, 6, 12],
     "components/rooms/createRoomTypes.ts": [0, 0, 0, 0],
     "components/saved/SavedPostsList.native.tsx": [9, 0, 5, 6],
@@ -3327,7 +3334,7 @@
     "hooks/usePrivacyControls.ts": [26, 21, 9, 24],
     "hooks/usePrivateMediaUrls.ts": [16, 13, 7, 14],
     "hooks/usePrivateMentionConversations.ts": [22, 20, 10, 18],
-    "hooks/useProfileData.ts": [90, 202, 14, 83],
+    "hooks/useProfileData.ts": [92, 206, 15, 85],
     "hooks/useProfileLinkMentions.ts": [21, 8, 7, 17],
     "hooks/useProfileSEOPolicy.ts": [5, 8, 2, 5],
     "hooks/useProfileSongPreview.ts": [37, 22, 7, 36],
@@ -3444,7 +3451,7 @@
     "lib/socketBfcache.web.ts": [15, 4, 4, 13],
     "lib/stickers.ts": [16, 0, 0, 16],
     "lib/storyStickerEvents.ts": [6, 0, 3, 5],
-    "lib/syraApi.ts": [43, 40, 15, 41],
+    "lib/syraApi.ts": [64, 69, 17, 57],
     "lib/syraPodcasts.ts": [4, 0, 2, 4],
     "lib/themePersistence.ts": [2, 0, 0, 2],
     "lib/uploadQuality.ts": [8, 11, 3, 7],
@@ -3590,6 +3597,7 @@
     "utils/jobVocabulary.ts": [34, 24, 14, 31],
     "utils/linkPreviewImage.ts": [1, 2, 1, 1],
     "utils/linkifyPattern.ts": [14, 8, 2, 10],
+    "utils/liveRoomFilters.ts": [6, 12, 2, 6],
     "utils/localFederatedHandle.ts": [1, 0, 1, 1],
     "utils/mediaTypes.ts": [20, 31, 8, 17],
     "utils/mediaUrls.ts": [37, 24, 3, 34],
