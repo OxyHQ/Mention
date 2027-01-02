@@ -351,6 +351,11 @@ jobs:
           # /webhooks/peable/boost (docs/boost.md). Peable issues it once, with the
           # endpoint on the Oxy merchant. Without it Boost takes no payment. The
           # parameter was written before this line was.
+          #
+          # TIPS_PEABLE_WEBHOOK_SECRET: the signing secret of the Peable webhook endpoint for
+          # /webhooks/peable/tips (creator FairCoin tips, docs/tips.md). Peable issues it when the endpoint is
+          # registered; the parameter is written before this line was, as every new secret here is. Without it
+          # the route answers 404 and tips settle only when a tipper's or creator's client reads them.
           TASK_SECRET_OVERRIDES_JSON: >-
             {"MENTION_MCP_JWT_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/MENTION_MCP_JWT_SECRET",
              "DATABASE_URL":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/DATABASE_URL",
@@ -363,7 +368,8 @@ jobs:
              "BLOOM_EDGE_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BLOOM_EDGE_KEY",
              "ATPROTO_PDS_ADMIN_PASSWORD":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention-pds/PDS_ADMIN_PASSWORD",
              "BOOST_PEABLE_WEBHOOK_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BOOST_PEABLE_WEBHOOK_SECRET",
-             "FIREBASE_SERVICE_ACCOUNT_BASE64":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64"}
+             "FIREBASE_SERVICE_ACCOUNT_BASE64":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64",
+             "TIPS_PEABLE_WEBHOOK_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/TIPS_PEABLE_WEBHOOK_SECRET"}
           # Provider credentials never enter this task, and neither does a
           # routing input: Mention asks Kaana for the `instant` power level, a
           # code constant (utils/inference.ts), and Oxy's grant decides the rest.
