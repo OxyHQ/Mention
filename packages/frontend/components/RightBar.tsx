@@ -2,6 +2,7 @@ import React, { Activity, useMemo, type ReactNode } from 'react';
 import { useAppShellPanel } from '@oxy.so/bloom/app-shell';
 import { View, Platform, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { feedColumns } from './shell/feedColumns';
 import { SearchBar } from './SearchBar';
 import { WidgetManager } from './widgets/WidgetManager';
 import { MENTION_PRIVACY_URL, MENTION_TERMS_URL } from '@/constants/legal';
@@ -46,7 +47,7 @@ function RightBarContent({ footer }: RightBarProps) {
 
   return (
     // No column `gap` — each child owns its own bottom margin, see `BaseWidget`.
-    <View className="flex-col px-[14px]">
+    <View style={feedColumns.widgetInset}>
       <SearchBar />
       <WidgetManager screenId="home" topicTerm={topicTerm} />
       {Platform.OS === 'web' && <RightBarFooter />}

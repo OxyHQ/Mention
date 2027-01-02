@@ -8,6 +8,7 @@ import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 
 import { useHardwareBack } from '@oxy.so/bloom/overlay/back';
 import { signInAs, signOutForTests } from '@/test-support/accountScope';
+import { feedColumns } from '@/components/shell/feedColumns';
 import { WelcomeScreen } from '../WelcomeScreen';
 import { WELCOME_PANEL, welcomePanels } from '../welcomePanels';
 
@@ -306,7 +307,7 @@ it('does not complete or navigate a replacement account during an old submission
   expect(progress().current).toBe(0);
 });
 
-it('gives the route a full detail column without a post inspector or a second visibility breakpoint', () => {
+it('gives the route the widget column without a post inspector or a second visibility breakpoint', () => {
   const page: AppShellPanelDefinition = {
     id: 'main',
     role: 'main',
@@ -315,7 +316,7 @@ it('gives the route a full detail column without a post inspector or a second vi
   };
   const panels = welcomePanels(page, true, (entry) => entry);
   expect(panels.map(({ role }) => role)).toEqual(['main', 'detail']);
-  expect(panels[1]).toMatchObject({ id: WELCOME_PANEL, width: 480, minWidth: 320 });
+  expect(panels[1]).toMatchObject({ id: WELCOME_PANEL, width: feedColumns.width, minWidth: 240 });
   expect(panels[1]?.content).toBe(page.content);
   expect(panels[1]?.group).toBeUndefined();
   expect(panels[1]?.hideBelow).toBeUndefined();

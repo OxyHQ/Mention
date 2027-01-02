@@ -46,6 +46,7 @@ import { useMentionSidebar } from '@/components/navigation/useMentionSidebar';
 import { SignInBanner } from '@/components/SignInBanner';
 import { WelcomeRedirectGate } from '@/components/WelcomeRedirectGate';
 import { isWelcomePath } from '@/components/welcome/welcomeRoute';
+import { feedColumns, useContextColumnAvailable } from '@/components/shell/feedColumns';
 import { WELCOME_PANEL, welcomePanels } from '@/components/welcome/welcomePanels';
 import { BootMilestone } from '@/components/BootMilestone';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
@@ -83,7 +84,8 @@ export default function AppLayout() {
   const pathname = usePathname();
   const deckAvailable = useDeckAvailable();
   const webWelcome = IS_WEB && isWelcomePath(pathname);
-  const splitWelcome = webWelcome && deckAvailable;
+  const contextAvailable = useContextColumnAvailable();
+  const splitWelcome = webWelcome && contextAvailable;
   const engagementViewer = user?.id ? `user:${user.id}` : 'anonymous';
   const engagementState = usePostEngagementPanels();
   useLayoutEffect(() => {
@@ -280,6 +282,7 @@ export default function AppLayout() {
       </>
     ),
   };
+  const mediaRail = onWatchRoute || onVideosRoute;
   const rail: AppShellPanelDefinition = {
     id: 'context',
     role: 'context',
@@ -287,19 +290,18 @@ export default function AppLayout() {
     keepMounted: onVideosRoute,
     errorBoundary: { onError: reportBoundaryError },
     sticky: true,
-    width: 350,
+    width: mediaRail ? feedColumns.mediaWidth : feedColumns.width,
     hideBelow: WATCH_RAIL_FROM,
     appearance: 'plain',
     chrome: 'none',
     scroll: 'content',
-    content:
-      onWatchRoute || onVideosRoute ? (
-        <VideoSuggestions watch={onWatchRoute} />
-      ) : (
-        <WatchBrowseRail>
-          <RightBar footer={showDownload && !downloadFloats ? download : undefined} />
-        </WatchBrowseRail>
-      ),
+    content: mediaRail ? (
+      <VideoSuggestions watch={onWatchRoute} />
+    ) : (
+      <WatchBrowseRail>
+        <RightBar footer={showDownload && !downloadFloats ? download : undefined} />
+      </WatchBrowseRail>
+    ),
   };
 
   const pagePanels = webWelcome
@@ -344,7 +346,7 @@ export default function AppLayout() {
               : undefined
           }
           header={null}
-          gutter={8}
+          gutter={feedColumns.gutter}
           bottomBar={compactTabs ? undefined : null}
           bottomBarVisibility="compact"
           // Native content scrolls under the floating bar (Bloom's scrollers pad
@@ -370,8 +372,8 @@ export default function AppLayout() {
             widths: Object.fromEntries(
               Object.entries(deckPanels).map(([id, panel]) => [id, panel.width]),
             ),
-            // Only the unframed suggestions rail already insets its content.
-            gap: !deckOpen && !webWelcome ? 0 : undefined,
+            // The media suggestions use an edge-to-edge rail.
+            gap: !deckOpen && mediaRail ? 0 : undefined,
             activePanel: webWelcome
               ? WELCOME_PANEL
               : deckOpen &&

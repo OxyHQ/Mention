@@ -1,4 +1,5 @@
 import type { AppShellPanelDefinition } from '@oxy.so/bloom/app-shell';
+import { feedColumns } from '@/components/shell/feedColumns';
 import { DeckColumnContent } from '@/components/deck/DeckColumn';
 
 // Ephemeral. A saved column cannot use a colon in its id.
@@ -14,9 +15,8 @@ export function welcomePanels(
   const welcome: AppShellPanelDefinition = {
     id: WELCOME_PANEL,
     role: 'detail',
-    // A reading column beside Home, the regular page on compact windows.
-    width: wide ? 480 : page.width,
-    minWidth: wide ? 320 : page.minWidth,
+    width: wide ? feedColumns.width : page.width,
+    minWidth: wide ? 240 : page.minWidth,
     errorBoundary: page.errorBoundary,
     content: page.content,
   };
@@ -26,7 +26,7 @@ export function welcomePanels(
       id: page.id,
       role: 'main',
       width: page.width,
-      minWidth: 320,
+      minWidth: page.minWidth,
       errorBoundary: page.errorBoundary,
       navigation: {
         initialEntries: [{ key: 'home', name: '/' }],
