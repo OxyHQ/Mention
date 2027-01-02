@@ -12,6 +12,7 @@
     "initialJavascriptGzipBytes": 1677722
   },
   "deferredSources": {
+    "Android home screen widget handoff stays out of web": "/packages/frontend/modules/mention-widgets/feedWidgetSync\\.ts$",
     "The common video player loads only when a player is mounted": "/packages/frontend/components/common/VideoPlayer\\.tsx$",
     "The experience history and editor load only when the profile Experience tab opens": "/packages/frontend/components/Profile/(ProfileExperience|ExperienceEditor)\\.tsx$",
     "The composer loads when /compose or /write opens (LazyComposeScreen)": "/packages/frontend/components/Compose/ComposeScreen\\.tsx$",
