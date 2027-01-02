@@ -2,10 +2,10 @@
   "$comment": "Machine-recorded by `bun run --cwd packages/frontend coverage:record`. Counts, never percentages: `total` and each pin are [covered, total] per metric, and `sizes` are every reported file's [statements, branches, functions, lines] totals, from which the check works out how much code was ADDED since. Added code may be uncovered at the recorded rate; nothing covered may become uncovered. Do not hand-edit: a looser number here is a looser gate, and the base-revision check refuses one that is not listed in allowedBaselineRelaxations.",
   "schemaVersion": 2,
   "total": {
-    "statements": [27072, 39441],
-    "branches": [22377, 33738],
-    "functions": [6563, 10386],
-    "lines": [24112, 34504]
+    "statements": [27268, 39665],
+    "branches": [22513, 33900],
+    "functions": [6621, 10454],
+    "lines": [24291, 34706]
   },
   "pins": {
     "components/Feed/PostInteractionsBinder.tsx": {
@@ -15,10 +15,10 @@
       "lines": [33, 33]
     },
     "components/Feed/PostMenuContent.tsx": {
-      "statements": [29, 30],
-      "branches": [30, 33],
-      "functions": [6, 7],
-      "lines": [29, 30]
+      "statements": [35, 36],
+      "branches": [39, 43],
+      "functions": [8, 9],
+      "lines": [35, 36]
     },
     "components/Feed/postInteractions.tsx": {
       "statements": [45, 46],
@@ -812,9 +812,15 @@
       "functions": [9, 9],
       "lines": [28, 28]
     },
+    "hooks/useTipEligibility.ts": {
+      "statements": [0, 2],
+      "branches": [0, 5],
+      "functions": [0, 2],
+      "lines": [0, 2]
+    },
     "hooks/useTopicContext.ts": {
       "statements": [9, 9],
-      "branches": [15, 16],
+      "branches": [16, 16],
       "functions": [3, 3],
       "lines": [9, 9]
     },
@@ -1054,7 +1060,7 @@
     },
     "lib/logging/sanitize.ts": {
       "statements": [104, 115],
-      "branches": [65, 91],
+      "branches": [66, 91],
       "functions": [13, 15],
       "lines": [93, 102]
     },
@@ -1323,10 +1329,10 @@
       "lines": [1, 1]
     },
     "lib/viewerQueryKeys.ts": {
-      "statements": [209, 209],
+      "statements": [211, 211],
       "branches": [92, 92],
-      "functions": [199, 199],
-      "lines": [209, 209]
+      "functions": [201, 201],
+      "lines": [211, 211]
     },
     "lib/viewerSettings.ts": {
       "statements": [13, 14],
@@ -1610,6 +1616,12 @@
       "functions": [0, 4],
       "lines": [0, 12]
     },
+    "services/tipService.ts": {
+      "statements": [9, 9],
+      "branches": [0, 0],
+      "functions": [7, 7],
+      "lines": [9, 9]
+    },
     "services/topicContextService.ts": {
       "statements": [7, 7],
       "branches": [0, 0],
@@ -1777,6 +1789,12 @@
       "branches": [4, 4],
       "functions": [4, 4],
       "lines": [4, 4]
+    },
+    "stores/tipCheckoutStore.ts": {
+      "statements": [5, 5],
+      "branches": [4, 4],
+      "functions": [4, 4],
+      "lines": [3, 3]
     },
     "stores/topicRailStore.ts": {
       "statements": [3, 3],
@@ -2115,10 +2133,10 @@
       "lines": [41, 42]
     },
     "utils/notificationRoute.ts": {
-      "statements": [11, 11],
-      "branches": [18, 18],
+      "statements": [13, 13],
+      "branches": [20, 20],
       "functions": [1, 1],
-      "lines": [7, 7]
+      "lines": [8, 8]
     },
     "utils/notificationSurfaceOwner.ts": {
       "statements": [41, 41],
@@ -2494,6 +2512,7 @@
     "app/(app)/settings/privacy/tags-mentions.tsx": [0, 0, 0, 0],
     "app/(app)/settings/privacy/watch-history.tsx": [0, 0, 0, 0],
     "app/(app)/settings/thread-preferences.tsx": [0, 0, 0, 0],
+    "app/(app)/settings/tips.tsx": [0, 0, 0, 0],
     "app/(app)/settings/upload-quality.tsx": [0, 0, 0, 0],
     "app/(app)/signup.tsx": [16, 9, 2, 14],
     "app/(app)/starter-packs/[id].tsx": [46, 34, 13, 41],
@@ -2633,7 +2652,7 @@
     "components/Feed/PostErrorBoundary.tsx": [19, 13, 7, 18],
     "components/Feed/PostInteractionsBinder.tsx": [36, 21, 12, 33],
     "components/Feed/PostItem.tsx": [308, 550, 70, 264],
-    "components/Feed/PostMenuContent.tsx": [30, 33, 7, 30],
+    "components/Feed/PostMenuContent.tsx": [36, 43, 9, 36],
     "components/Feed/PostMenuSubmenus.tsx": [32, 16, 12, 29],
     "components/Feed/ThreadHoverOverlay.tsx": [6, 3, 4, 3],
     "components/Feed/feedPaging.ts": [7, 9, 4, 6],
@@ -2817,7 +2836,7 @@
     "components/Profile/hooks/useDeferredToggle.ts": [62, 27, 5, 57],
     "components/Profile/hooks/useJustFollowed.ts": [20, 12, 1, 19],
     "components/Profile/hooks/useOperatesAccount.ts": [5, 7, 2, 5],
-    "components/Profile/hooks/usePersonProfileView.tsx": [92, 169, 18, 80],
+    "components/Profile/hooks/usePersonProfileView.tsx": [92, 173, 18, 80],
     "components/Profile/hooks/usePoke.ts": [24, 11, 5, 21],
     "components/Profile/hooks/useProfileAccount.ts": [6, 4, 2, 6],
     "components/Profile/hooks/useProfileChrome.ts": [3, 0, 1, 3],
@@ -2917,6 +2936,12 @@
     "components/Stories/useStorySound.ts": [54, 44, 12, 47],
     "components/SuggestedProfileCard.tsx": [12, 10, 3, 11],
     "components/SupervisedFeatureGate.tsx": [10, 9, 2, 9],
+    "components/Tips/ProfileTipButton.tsx": [12, 14, 3, 11],
+    "components/Tips/TipCheckoutHost.tsx": [12, 4, 6, 8],
+    "components/Tips/TipPaymentSheet.tsx": [62, 30, 9, 55],
+    "components/Tips/TipSheet.tsx": [47, 40, 9, 45],
+    "components/Tips/openTipSheet.tsx": [5, 0, 4, 3],
+    "components/Tips/tipErrors.ts": [6, 6, 1, 5],
     "components/TopicContext/TopicContextCard.tsx": [11, 13, 3, 10],
     "components/TopicContext/TopicContextNotices.tsx": [4, 4, 2, 4],
     "components/TopicContext/TopicSourceLink.tsx": [9, 5, 2, 8],
@@ -2955,6 +2980,8 @@
     "components/common/PlaybackVideoView.tsx": [43, 24, 9, 39],
     "components/common/SignInRequired.tsx": [6, 6, 1, 6],
     "components/common/VideoPlayer.tsx": [250, 265, 50, 225],
+    "components/common/VideoPlayerSlot.tsx": [0, 0, 0, 0],
+    "components/common/VideoPlayerSlot.web.tsx": [4, 5, 2, 3],
     "components/common/VideoPosterCell.tsx": [22, 23, 3, 21],
     "components/common/actionMenuGroups.ts": [9, 4, 5, 6],
     "components/common/videoElementSize.ts": [9, 10, 2, 7],
@@ -3009,7 +3036,7 @@
     "components/navigation/useRouteThemeMode.ts": [14, 18, 2, 12],
     "components/notifications/NotificationItem.tsx": [257, 329, 47, 212],
     "components/notifications/NotificationSkeleton.tsx": [7, 1, 3, 7],
-    "components/notifications/notificationDescriptors.ts": [27, 8, 19, 27],
+    "components/notifications/notificationDescriptors.ts": [29, 12, 20, 29],
     "components/payments/CheckoutFixtureSheet.tsx": [5, 17, 1, 4],
     "components/payments/CheckoutPlaygroundScreen.tsx": [13, 4, 3, 12],
     "components/payments/CheckoutPreviewBadge.tsx": [3, 3, 1, 3],
@@ -3094,6 +3121,7 @@
     "components/settings/pages/privacy/tags-mentions.tsx": [17, 8, 5, 17],
     "components/settings/pages/privacy/watch-history.tsx": [66, 121, 18, 57],
     "components/settings/pages/thread-preferences.tsx": [3, 0, 1, 3],
+    "components/settings/pages/tips.tsx": [48, 34, 16, 47],
     "components/settings/pages/upload-quality.tsx": [54, 37, 6, 44],
     "components/settings/settingsModalChunk.ts": [4, 0, 3, 2],
     "components/settings/settingsPages.tsx": [7, 4, 2, 7],
@@ -3327,6 +3355,7 @@
     "hooks/useThreadManager.ts": [191, 113, 131, 162],
     "hooks/useThreadPreferences.ts": [19, 6, 8, 15],
     "hooks/useTimeAgo.ts": [32, 20, 9, 28],
+    "hooks/useTipEligibility.ts": [2, 5, 2, 2],
     "hooks/useTopicContext.ts": [9, 16, 3, 9],
     "hooks/useTopicFollows.ts": [120, 116, 19, 95],
     "hooks/useTrendItemMenu.ts": [10, 8, 5, 9],
@@ -3418,7 +3447,7 @@
     "lib/themePersistence.ts": [2, 0, 0, 2],
     "lib/uploadQuality.ts": [8, 11, 3, 7],
     "lib/videoPlayerSettings.ts": [1, 0, 1, 1],
-    "lib/viewerQueryKeys.ts": [209, 92, 199, 209],
+    "lib/viewerQueryKeys.ts": [211, 92, 201, 211],
     "lib/viewerSettings.ts": [14, 9, 6, 13],
     "lib/webTelemetry.native.ts": [2, 0, 4, 1],
     "lib/webTelemetry.ts": [0, 0, 0, 0],
@@ -3470,6 +3499,7 @@
     "services/starterPacksService.ts": [18, 0, 8, 18],
     "services/statCoverage.ts": [37, 32, 9, 33],
     "services/subscriptionService.ts": [14, 4, 4, 12],
+    "services/tipService.ts": [9, 0, 7, 9],
     "services/topicContextService.ts": [7, 0, 3, 7],
     "services/topicService.ts": [15, 7, 4, 15],
     "services/topicSourceFeed.ts": [44, 43, 7, 33],
@@ -3498,6 +3528,7 @@
     "stores/readerStateStore.ts": [77, 39, 31, 63],
     "stores/safetyInvalidation.ts": [7, 2, 5, 7],
     "stores/threadHoverStore.ts": [5, 4, 4, 4],
+    "stores/tipCheckoutStore.ts": [5, 4, 4, 3],
     "stores/topicRailStore.ts": [3, 0, 2, 2],
     "stores/trendsStore.ts": [120, 149, 19, 102],
     "stores/videoMuteStore.ts": [33, 24, 8, 29],
@@ -3566,7 +3597,7 @@
     "utils/notificationCache.ts": [48, 34, 21, 38],
     "utils/notificationOptimism.ts": [49, 45, 4, 38],
     "utils/notificationReconciliation.ts": [54, 47, 3, 42],
-    "utils/notificationRoute.ts": [11, 18, 1, 7],
+    "utils/notificationRoute.ts": [13, 20, 1, 8],
     "utils/notificationSurfaceOwner.ts": [41, 27, 9, 33],
     "utils/notifications.ts": [66, 46, 12, 55],
     "utils/openExternalLink.ts": [31, 13, 2, 31],

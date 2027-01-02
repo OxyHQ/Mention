@@ -223,6 +223,7 @@ describe('viewer-scoped private cache', () => {
       publicQueryKeys.all(),
       publicQueryKeys.commerceProducts('chair'),
       publicQueryKeys.ethosRules(),
+      publicQueryKeys.tipEligibility('creator'),
       publicQueryKeys.ethosCheck('author'),
       publicQueryKeys.customFeedReviews('feed-1'),
       publicQueryKeys.externalActorResolve('alice@example.com'),
@@ -241,6 +242,12 @@ describe('viewer-scoped private cache', () => {
       expect(key.slice(0, 2)).toEqual(['mention', 'public']);
       expect(key).not.toContain('viewer-a');
     });
+  });
+
+  it('checks each creator separately without storing the viewer in the key', () => {
+    expect(publicQueryKeys.tipEligibility('one')).not.toEqual(
+      publicQueryKeys.tipEligibility('two'),
+    );
   });
 
   it('keeps an author’s public Ethos checks separate from private standing and other authors', () => {

@@ -267,14 +267,20 @@ describe('PostMenuContent', () => {
       expect(labels(mine)).not.toContain('tips.action.tip');
     });
 
-    it('asks a signed-out reader to sign in instead of opening the sheet', () => {
-      const signIn = jest.fn().mockResolvedValue(undefined);
-      mockAuth = { user: null, canUsePrivateApi: false, signIn };
-      rows(tippable('tip-3'))
-        .find((row) => row.label === 'tips.action.tip')
-        ?.onPress();
-      expect(signIn).toHaveBeenCalledTimes(1);
-      expect(mockOpenTipSheet).not.toHaveBeenCalled();
-    });
+    it.each([false, true])(
+      'keeps the tip sheet closed while requesting sign-in (cancelled: %s)',
+      async (cancelled) => {
+        const signIn = jest.fn(async () => {
+          if (cancelled) throw new Error('Sign-in cancelled');
+        });
+        mockAuth = { user: null, canUsePrivateApi: false, signIn };
+        rows(tippable('tip-3'))
+          .find((row) => row.label === 'tips.action.tip')
+          ?.onPress();
+        await Promise.resolve();
+        expect(signIn).toHaveBeenCalledTimes(1);
+        expect(mockOpenTipSheet).not.toHaveBeenCalled();
+      },
+    );
   });
 });
