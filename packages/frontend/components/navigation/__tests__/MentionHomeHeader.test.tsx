@@ -16,6 +16,7 @@ import { MentionHomeHeader } from '../MentionHomeHeader';
 const mockDrawer = { drawerAvailable: true };
 const mockPush = jest.fn();
 const mockOpen = jest.fn();
+const mockCapture = jest.fn((ref: unknown) => ref);
 const mockMute = jest.fn();
 let mockRoom = 80;
 const mockHangUp = jest.fn();
@@ -41,6 +42,9 @@ jest.mock('@gemies/sdk/ask/lean', () => ({
     endVoice: mockHangUp,
   }),
   useAskGemieLauncher: (props: { visible: boolean }) => mockLauncher(props),
+}));
+jest.mock('@oxy.so/bloom/bottom-sheet', () => ({
+  captureSheetOrigin: (ref: unknown) => mockCapture(ref),
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({ useScreenVisible: () => mockVisible }));
 jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: {}, mode: 'light' }) }));
@@ -184,11 +188,14 @@ it('opens the same access or conversation on the title and only asks the SDK for
   const origin = home.props.ref;
   expect(origin).toEqual({ current: null });
   home.props.onPress();
+  const pressed = { current: null, width: 227 };
+  mockCapture.mockReturnValueOnce(pressed);
   home.props.onPress(0);
   home.props.onPress(1);
+  expect(mockCapture).toHaveBeenLastCalledWith(origin);
   expect(mockOpen.mock.calls).toEqual([
     [origin],
-    [origin, 'header.alia.suggestions.idea.draft'],
+    [pressed, 'header.alia.suggestions.idea.draft'],
     [origin, 'header.alia.suggestions.start.draft'],
   ]);
   mockDraftAllowed = false;

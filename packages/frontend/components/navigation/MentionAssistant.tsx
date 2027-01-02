@@ -1,4 +1,5 @@
 import { useAskGemie, useAskGemieLauncher } from '@gemies/sdk/ask/lean';
+import { captureSheetOrigin } from '@oxy.so/bloom/bottom-sheet';
 import { useScreenVisible } from '@oxy.so/bloom/screen';
 import { RiPhoneFill } from '@oxy.so/bloom/icons/RiPhoneFill';
 import {
@@ -78,14 +79,15 @@ export function MentionAssistant({ activityAction, profileHandle }: MentionAssis
       activity={activity}
       onPress={(index) => {
         if (!visible) return;
+        const from = captureSheetOrigin(origin);
         if (!launcher && canSuggestDraft) {
           // A profile is context for a draft, never consent to send a turn.
           if (profileHandle)
-            return openLauncher(origin, t('profile.askAlia.prompt', { handle: profileHandle }));
-          if (index === 0) return openLauncher(origin, t('header.alia.suggestions.idea.draft'));
-          if (index === 1) return openLauncher(origin, t('header.alia.suggestions.start.draft'));
+            return openLauncher(from, t('profile.askAlia.prompt', { handle: profileHandle }));
+          if (index === 0) return openLauncher(from, t('header.alia.suggestions.idea.draft'));
+          if (index === 1) return openLauncher(from, t('header.alia.suggestions.start.draft'));
         }
-        openLauncher(origin);
+        openLauncher(from);
       }}
       trailing={
         activityAction || voice
