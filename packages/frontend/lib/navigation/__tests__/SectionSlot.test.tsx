@@ -26,6 +26,10 @@ import { useSectionPathname } from '../SectionSlot';
 jest.mock('../SectionSlot', () => jest.requireActual('../SectionSlot.android'));
 const mockRequestRuntime = jest.fn();
 const mockJoinLiveRoom = jest.fn();
+const mockGetRoom = jest.fn();
+jest.mock('@/lib/syraApi', () => ({
+  roomsService: { getRoom: (id: string) => mockGetRoom(id) },
+}));
 jest.mock('@/context/LiveRoomContext', () => ({
   useLiveRoom: () => ({ requestRuntime: mockRequestRuntime, joinLiveRoom: mockJoinLiveRoom }),
 }));
@@ -143,8 +147,18 @@ it('owns Back from scheduled rooms while keeping the live list mounted', async (
   expect(mockJoinLiveRoom).not.toHaveBeenCalled();
 });
 
-it('joins once from a live link and replaces the redirect with the list', async () => {
+it('opens a direct radio room from a live link on its own screen, joining nothing', async () => {
+  mockGetRoom.mockResolvedValue({ _id: 'room-one', radio: { playback: 'direct' } });
   await start('/live-rooms/live/room-one');
+  await act(async () => {});
+  expect(mockJoinLiveRoom).not.toHaveBeenCalled();
+  expectScreen('/live-rooms/room-one', 0);
+});
+
+it('joins once from a live link and replaces the redirect with the list', async () => {
+  mockGetRoom.mockResolvedValue(null);
+  await start('/live-rooms/live/room-one');
+  await act(async () => {});
   expect(mockJoinLiveRoom).toHaveBeenCalledTimes(1);
   expect(mockJoinLiveRoom).toHaveBeenCalledWith('room-one');
   expectScreen('/live-rooms', 0);
