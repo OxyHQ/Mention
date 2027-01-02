@@ -442,8 +442,8 @@ it('updates the clock without re-reading native track arrays or rebuilding menu 
     const previous = controls();
     const reads = mockReadVariants.mock.calls.length;
     expect(previous.quality.options).toEqual([
-      { id: '1', label: '720p' },
-      { id: '0', label: '360p' },
+      { id: '1', height: 720, label: '720p' },
+      { id: '0', height: 360, label: '360p' },
     ]);
     expect(mockListeners.get('timeUpdate')?.size).toBe(1);
     for (let n = 1; n <= 40; n++) tick(n / 4, 15 + n / 4);

@@ -30,8 +30,8 @@ it('keeps the original decoder index of the best stream for each resolution', ()
       { height: 720, bitrate: 332 },
     ]),
   ).toEqual([
-    { id: '3', label: '1080p' },
-    { id: '4', label: '720p' },
+    { id: '3', height: 1080, label: '1080p' },
+    { id: '4', height: 720, label: '720p' },
   ]);
 });
 
