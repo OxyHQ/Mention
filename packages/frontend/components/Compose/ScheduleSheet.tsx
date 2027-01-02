@@ -242,11 +242,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   optionButton: {
-    width: '31%',
-    aspectRatio: 1.6,
-    padding: 10,
+    // Allow three columns when the sheet is wide enough. The title and
+    // localized date can both wrap, so let the tallest card size each row.
+    flexBasis: '30%',
+    flexGrow: 1,
+    minWidth: 120,
+    maxWidth: '100%',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
     justifyContent: 'center',
-    alignItems: 'flex-start',
   },
 });
 
