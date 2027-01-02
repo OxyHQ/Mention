@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { Button } from '@oxy.so/bloom/button';
+import { Screen } from '@oxy.so/bloom/screen';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { COUNTER_NOTICE_STATEMENTS, STATEMENT_LIMITS } from '@oxy.so/contracts/client';
@@ -134,6 +135,7 @@ it('lets the service offer an application appeal despite contest.appealable=fals
     '/moderation/statements/statement-1',
     expect.objectContaining({ signal: expect.anything() }),
   );
+  expect(tree.root.findByType(Screen).props.header.props.presentation).toBe('bar');
   expect(texts()).toContain('Private fixture');
   expect(button().disabled).toBe(true);
   expect(words().maxLength).toBe(STATEMENT_LIMITS.maxAppealStatement);

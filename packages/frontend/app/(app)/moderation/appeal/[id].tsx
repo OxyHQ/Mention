@@ -32,7 +32,7 @@ export default function AppealScreen() {
   return (
     <>
       <SEO title={title} robots="noindex,nofollow" />
-      <Screen header={<PageHeader title={title} backLabel={t('common.back')} />}>
+      <Screen header={<PageHeader presentation="bar" title={title} backLabel={t('common.back')} />}>
         {!isAuthResolved || isPrivateApiPending ? (
           loading
         ) : !canUsePrivateApi || !user?.id ? (

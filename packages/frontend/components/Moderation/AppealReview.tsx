@@ -70,7 +70,8 @@ function Summary({ page, date }: { page: Decision; date: (value: string) => stri
             : t('moderation.appeal.scope.worldwide')}
         </Text>
         <Text className="text-muted-foreground">
-          {t('moderation.appeal.since', { date: date(s.effectiveAt) })}{' '}
+          {t('moderation.appeal.since', { date: date(s.effectiveAt) })}
+          {'. '}
           {s.expiresAt
             ? t('moderation.appeal.until', { date: date(s.expiresAt) })
             : t('moderation.appeal.noEnd')}
