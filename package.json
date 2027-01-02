@@ -10,7 +10,8 @@
       "packages/*"
     ],
     "catalog": {
-      "@oxy.so/bloom": "24.11.0",
+      "@oxy.so/allo-sdk": "2.1.0",
+      "@oxy.so/bloom": "24.12.1",
       "@oxy.so/bloom-data": "0.6.1",
       "@oxy.so/contracts": "7.33.0",
       "@oxy.so/core": "7.97.0",
