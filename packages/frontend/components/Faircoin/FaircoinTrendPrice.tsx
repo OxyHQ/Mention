@@ -2,7 +2,7 @@ import { RollingText } from '@oxy.so/bloom/motion';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
@@ -29,8 +29,13 @@ export function useQuote(active = true) {
   return { query, unit, format, locale };
 }
 
-export function MarketName({ symbol }: { symbol: CashtagDefinition }) {
-  const Icon = cashtagIcon(symbol);
+export function MarketName({
+  symbol,
+  icon: Icon,
+}: {
+  symbol: CashtagDefinition;
+  icon: ReturnType<typeof cashtagIcon>;
+}) {
   const { colors } = useTheme();
   return (
     <View className="flex-row items-center gap-2">
@@ -57,11 +62,11 @@ type QuoteProps = {
 export function Quote({ value, change, format, size, scrubbing }: QuoteProps) {
   const { colors } = useTheme();
   const text = format.price(value);
-  const prior = useRef(value);
-  const down = value < prior.current;
-  useEffect(() => {
-    if (!scrubbing) prior.current = value;
-  }, [scrubbing, value]);
+  // Move only on a new live quote. Pointer movement must never animate digits.
+  const [live, setLive] = useState({ value, down: false });
+  if (!scrubbing && size !== 'ticker' && live.value !== value) {
+    setLive({ value, down: value < live.value });
+  }
   return (
     <View className="flex-row flex-wrap items-center gap-x-2">
       {scrubbing || size === 'ticker' ? (
@@ -71,7 +76,7 @@ export function Quote({ value, change, format, size, scrubbing }: QuoteProps) {
       ) : (
         <RollingText
           mode="digits"
-          direction={down ? 'down' : 'up'}
+          direction={live.down ? 'down' : 'up'}
           value={text}
           style={[styles[size], { color: colors.text }]}
           accessibilityLabel={text}
@@ -113,7 +118,7 @@ export function FaircoinPriceWidget() {
         onPress={() => router.push(cashtagSearchPath(symbol))}
         className="gap-2 py-1"
       >
-        <MarketName symbol={symbol} />
+        <MarketName symbol={symbol} icon={cashtagIcon(symbol)} />
         {unit && query.data ? (
           <View className="gap-1">
             <Quote size="widget" value={unit.value} format={format} change={query.data.change24h} />

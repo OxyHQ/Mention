@@ -5,7 +5,7 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { useIsFocused } from '@/lib/navigation/router';
-import type { CashtagDefinition } from '@/utils/cashtags';
+import { cashtagIcon, type CashtagDefinition } from '@/utils/cashtags';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { MarketName, Quote, useQuote } from './FaircoinTrendPrice';
 import { pricePoints, sinceStart, type formatters } from './formatMarket';
@@ -94,7 +94,7 @@ export default function FaircoinMarketHeader({ symbol }: { symbol: CashtagDefini
 
   return (
     <View className="px-4 py-4 gap-4 border-b border-border" testID="faircoin-market">
-      <MarketName symbol={symbol} />
+      <MarketName symbol={symbol} icon={cashtagIcon(symbol)} />
       {market && unit ? (
         <>
           <Quote

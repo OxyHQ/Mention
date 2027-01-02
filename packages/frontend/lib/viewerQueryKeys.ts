@@ -1,5 +1,5 @@
 import type { MercariaProductListOptions } from '@mercaria.co/sdk';
-import type { FeedType } from '@mention/shared-types';
+import type { FaircoinHistoryRange, FeedType } from '@mention/shared-types';
 import type { PostSearchOptions } from '@/utils/postSearchFilters';
 import { normalizeFeedFilters, type FeedFilters } from '@/utils/feedUtils';
 
@@ -81,6 +81,9 @@ export const publicQueryKeys = {
   relatedTopics: (locale?: string, seed?: string) =>
     [...publicQueryKeys.topicCatalogue(''), 'related', locale, seed] as const,
   faircoin: () => [...PUBLIC_ROOT, 'faircoin'] as const,
+  faircoinMarket: () => [...publicQueryKeys.faircoin(), 'market'] as const,
+  faircoinHistory: (range: FaircoinHistoryRange) =>
+    [...publicQueryKeys.faircoin(), 'history', range] as const,
   trendingHistory: () => [...PUBLIC_ROOT, 'trending-history'] as const,
   /**
    * The generated summary of one trend, keyed by its TERM (the stable identity)

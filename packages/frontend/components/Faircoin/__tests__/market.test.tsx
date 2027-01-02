@@ -89,7 +89,7 @@ function Chart({ range }: { range: '1d' | '1m' }) {
   usePriceHistory(range, true);
   return null;
 }
-const key = [...publicQueryKeys.faircoin(), 'market'];
+const key = publicQueryKeys.faircoinMarket();
 let renderer: TestRenderer.ReactTestRenderer | undefined;
 async function renderQuotes(focused: boolean, range?: '1d' | '1m') {
   const tree = (
@@ -125,10 +125,10 @@ it('shares the HTTP and socket read, keeps histories separate and releases on bl
   expect(queryClient.getQueryData(key)).toEqual(market);
   await renderQuotes(true, '1m');
   expect(mockRead).toHaveBeenCalledTimes(3);
-  for (const range of ['1d', '1m']) {
-    expect(
-      queryClient.getQueryData([...publicQueryKeys.faircoin(), 'history', range]),
-    ).toMatchObject({ range });
+  for (const range of ['1d', '1m'] as const) {
+    expect(queryClient.getQueryData(publicQueryKeys.faircoinHistory(range))).toMatchObject({
+      range,
+    });
   }
   await renderQuotes(false);
   expect(mockOff).toHaveBeenCalledTimes(1);

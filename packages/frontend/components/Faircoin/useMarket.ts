@@ -12,7 +12,7 @@ import { publicRealtimeService } from '@/services/publicRealtimeService';
 import { publicClient } from '@/utils/api';
 
 const prefix = publicQueryKeys.faircoin();
-const priceKey = [...prefix, 'market'] as const;
+const priceKey = publicQueryKeys.faircoinMarket();
 const staleTime = 60_000;
 let version: string | undefined;
 let readers = 0;
@@ -84,7 +84,7 @@ export function useMarket(active = true) {
 
 export function usePriceHistory(range: FaircoinHistoryRange, active: boolean) {
   return useQuery({
-    queryKey: [...prefix, 'history', range],
+    queryKey: publicQueryKeys.faircoinHistory(range),
     queryFn: async ({ signal }) => {
       const { data } = await publicClient.get<FaircoinHistoryResponse>('/faircoin/market/history', {
         signal,

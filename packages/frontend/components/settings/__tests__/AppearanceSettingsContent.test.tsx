@@ -3,6 +3,11 @@ import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import AppearanceSettingsContent from '../pages/appearance';
 
+const mockPrice = jest.fn();
+jest.mock('@/stores/railWidgets', () => ({
+  useFaircoinWidget: () => false,
+  setFaircoinWidget: (enabled: boolean) => mockPrice(enabled),
+}));
 const mockSave = jest.fn();
 const mockChangeMode = jest.fn();
 const mockToast = jest.fn();
@@ -47,7 +52,11 @@ afterEach(() => {
 function control(section: string, row: string) {
   return (
     mockSections.find((item) => item.key === section)!.rows.find((item) => item.key === row)!
-      .control as React.ReactElement<{ onChange: (value: string) => void }>
+      .control as React.ReactElement<{
+      onChange: (value: string) => void;
+      checked: boolean;
+      onCheckedChange: (value: boolean) => void;
+    }>
   ).props;
 }
 it.each([null, new Error('Save unavailable')])(
@@ -74,4 +83,16 @@ it('handles rejected theme persistence without an unhandled promise or permanent
   await act(async () => control('theme', 'mode').onChange('dark'));
   expect(mockToast).toHaveBeenCalledWith('Theme unavailable');
   expect(mockSections.find((item) => item.key === 'reading')!.action).toBeUndefined();
+});
+
+it('changes the device rail without updating account theme or settings', () => {
+  act(() => {
+    renderer = TestRenderer.create(<AppearanceSettingsContent />);
+  });
+  const price = control('rail', 'faircoinPrice');
+  expect(price.checked).toBe(false);
+  act(() => price.onCheckedChange(true));
+  expect(mockPrice).toHaveBeenCalledWith(true);
+  expect(mockSave).not.toHaveBeenCalled();
+  expect(mockChangeMode).not.toHaveBeenCalled();
 });
