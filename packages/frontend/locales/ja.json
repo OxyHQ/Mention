@@ -1364,7 +1364,12 @@
         "openPost": "投稿を開く",
         "title": "「続きを読む」をタップしたとき"
       },
-      "title": "外観"
+      "title": "外観",
+      "rail": {
+        "title": "サイドバー",
+        "faircoinPrice": "FairCoin の価格",
+        "faircoinPriceDescription": "広い画面ではタイムラインの横に FAIR の価格を表示します。"
+      }
     },
     "account": {
       "exportData": "データをエクスポート",
@@ -4171,6 +4176,23 @@
       "reportsEmpty": "現在表示できるレポートはありません。",
       "reportsError": "現在レポートを読み込めませんでした。",
       "unavailable": "この情報は利用できません。"
+    }
+  },
+  "faircoin": {
+    "marketCap": "時価総額 {{amount}}",
+    "marketCapLabel": "時価総額",
+    "supply": "流通供給量",
+    "liquidity": "流動性",
+    "volume24h": "24時間の取引量",
+    "source": "FairCoin エクスプローラーのデータ",
+    "getFair": "FAIRを入手",
+    "chartLabel": "FairCoinの価格チャート",
+    "range": {
+      "day": "1日",
+      "week": "1週",
+      "month": "1か月",
+      "year": "1年",
+      "all": "すべて"
     }
   }
 }

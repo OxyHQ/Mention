@@ -1406,7 +1406,12 @@
         "openPost": "Открыть пост",
         "title": "По нажатию «Читать далее»"
       },
-      "title": "Внешний вид"
+      "title": "Внешний вид",
+      "rail": {
+        "title": "Боковая панель",
+        "faircoinPrice": "Курс FairCoin",
+        "faircoinPriceDescription": "Показывать курс FAIR рядом с лентой на широких экранах."
+      }
     },
     "account": {
       "exportData": "Экспорт данных",
@@ -4251,6 +4256,23 @@
       "reportsEmpty": "Сейчас нет отчётов для показа.",
       "reportsError": "Не удалось загрузить отчёты.",
       "unavailable": "Эта информация недоступна."
+    }
+  },
+  "faircoin": {
+    "marketCap": "Капитализация {{amount}}",
+    "marketCapLabel": "Капитализация",
+    "supply": "В обращении",
+    "liquidity": "Ликвидность",
+    "volume24h": "Объём за 24 ч",
+    "source": "Данные из обозревателя FairCoin",
+    "getFair": "Получить FAIR",
+    "chartLabel": "График цены FairCoin",
+    "range": {
+      "day": "1Д",
+      "week": "1Н",
+      "month": "1М",
+      "year": "1Г",
+      "all": "ВСЁ"
     }
   }
 }

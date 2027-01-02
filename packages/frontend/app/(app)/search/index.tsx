@@ -1,3 +1,4 @@
+import { cashtagForAlias, cashtagForHashtag, cashtagSearchPath } from '@/utils/cashtags';
 import { trustScoreOf } from '@/utils/trustScore';
 import { handleKey } from '@mention/shared-types/handle';
 import { useDebouncedCallback, useMeasuredSizeClass } from '@oxy.so/bloom/hooks';
@@ -100,6 +101,11 @@ import { useLatchedState } from '@/hooks/useLatchedState';
 import { useSearchAllSources } from '@/hooks/useSearchAllSources';
 
 // Neither the overview nor typing a query needs video previews or their menu.
+const FaircoinMarketHeader = lazy(() =>
+  import('@/components/Faircoin/Market').then(({ FaircoinMarketHeader }) => ({
+    default: FaircoinMarketHeader,
+  })),
+);
 const VideoSearchFilters = lazy(() => import('@/components/search/VideoSearchFilters'));
 const VideoSearchResult = lazy(() =>
   import('@/components/watch/watchScreens').then(({ VideoSearchResult }) => ({
@@ -944,7 +950,8 @@ function SearchIndex() {
   const handleOpenHashtag = useCallback(
     (tag: string) => {
       commitCurrentQuery();
-      router.push(`/hashtag/${encodeURIComponent(tag)}`);
+      const symbol = cashtagForHashtag(tag);
+      router.push(symbol ? cashtagSearchPath(symbol) : `/hashtag/${encodeURIComponent(tag)}`);
     },
     [commitCurrentQuery, router],
   );
@@ -1532,8 +1539,15 @@ function SearchIndex() {
   const showIdleIntro =
     isIdle && searchHistory.length === 0 && visibleTrends.length === 0 && trendsFetched;
 
+  // Never show the previous symbol while a different search is being debounced.
+  const symbol =
+    isAllTab && trimmedQuery === trimmedDebounced ? cashtagForAlias(trimmedQuery) : undefined;
   const renderListHeader = () =>
-    showIdleIntro ? (
+    symbol?.market ? (
+      <Suspense fallback={null}>
+        <FaircoinMarketHeader symbol={symbol} />
+      </Suspense>
+    ) : showIdleIntro ? (
       <EmptyState
         title={t('search.startSearching', 'Search Mention')}
         subtitle={t('search.startDescription', 'Find people, posts, hashtags, and more')}

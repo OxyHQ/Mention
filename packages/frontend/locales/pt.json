@@ -1385,7 +1385,12 @@
         "openPost": "Abrir a publicação",
         "title": "Ao tocar em \"Ler mais\""
       },
-      "title": "Aspeto"
+      "title": "Aspeto",
+      "rail": {
+        "title": "Barra lateral",
+        "faircoinPrice": "Preço da FairCoin",
+        "faircoinPriceDescription": "Mostra o preço do FAIR ao lado da timeline em ecrãs largos."
+      }
     },
     "account": {
       "exportData": "Exportar seus dados",
@@ -4211,6 +4216,23 @@
       "reportsEmpty": "Não há relatórios para mostrar agora.",
       "reportsError": "Não foi possível carregar os relatórios agora.",
       "unavailable": "Esta informação não está disponível."
+    }
+  },
+  "faircoin": {
+    "marketCap": "Capitalização {{amount}}",
+    "marketCapLabel": "Capitalização de mercado",
+    "supply": "Oferta em circulação",
+    "liquidity": "Liquidez",
+    "volume24h": "Volume 24 h",
+    "source": "Dados do explorador da FairCoin",
+    "getFair": "Obter FAIR",
+    "chartLabel": "Gráfico do preço da FairCoin",
+    "range": {
+      "day": "1D",
+      "week": "1S",
+      "month": "1M",
+      "year": "1A",
+      "all": "TUDO"
     }
   }
 }

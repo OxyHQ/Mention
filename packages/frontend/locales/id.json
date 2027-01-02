@@ -1364,7 +1364,12 @@
         "openPost": "Buka postingan",
         "title": "Saat \"Baca selengkapnya\" diketuk"
       },
-      "title": "Tampilan"
+      "title": "Tampilan",
+      "rail": {
+        "title": "Bilah samping",
+        "faircoinPrice": "Harga FairCoin",
+        "faircoinPriceDescription": "Tampilkan harga FAIR di samping linimasa pada layar lebar."
+      }
     },
     "account": {
       "exportData": "Ekspor data Anda",
@@ -4171,6 +4176,23 @@
       "reportsEmpty": "Tidak ada laporan untuk ditampilkan saat ini.",
       "reportsError": "Laporan tidak dapat dimuat saat ini.",
       "unavailable": "Informasi ini tidak tersedia."
+    }
+  },
+  "faircoin": {
+    "marketCap": "Kapitalisasi pasar {{amount}}",
+    "marketCapLabel": "Kapitalisasi pasar",
+    "supply": "Pasokan beredar",
+    "liquidity": "Likuiditas",
+    "volume24h": "Volume 24 jam",
+    "source": "Data dari penjelajah FairCoin",
+    "getFair": "Dapatkan FAIR",
+    "chartLabel": "Grafik harga FairCoin",
+    "range": {
+      "day": "1H",
+      "week": "1M",
+      "month": "1B",
+      "year": "1T",
+      "all": "SEMUA"
     }
   }
 }

@@ -1385,7 +1385,12 @@
         "openPost": "Obre la publicació",
         "title": "En tocar «Llegeix-ne més»"
       },
-      "title": "Aparença"
+      "title": "Aparença",
+      "rail": {
+        "title": "Barra lateral",
+        "faircoinPrice": "Preu de FairCoin",
+        "faircoinPriceDescription": "Mostra el preu de FAIR al costat de la cronologia en pantalles amples."
+      }
     },
     "account": {
       "exportData": "Exporta les teves dades",
@@ -4211,6 +4216,23 @@
       "reportsEmpty": "No hi ha informes per mostrar ara.",
       "reportsError": "No s'han pogut carregar els informes ara.",
       "unavailable": "Aquesta informació no està disponible."
+    }
+  },
+  "faircoin": {
+    "marketCap": "Capitalització {{amount}}",
+    "marketCapLabel": "Capitalització",
+    "supply": "Subministrament en circulació",
+    "liquidity": "Liquiditat",
+    "volume24h": "Volum 24 h",
+    "source": "Dades de l'explorador de FairCoin",
+    "getFair": "Aconsegueix FAIR",
+    "chartLabel": "Gràfic del preu de FairCoin",
+    "range": {
+      "day": "1D",
+      "week": "1S",
+      "month": "1M",
+      "year": "1A",
+      "all": "TOT"
     }
   }
 }

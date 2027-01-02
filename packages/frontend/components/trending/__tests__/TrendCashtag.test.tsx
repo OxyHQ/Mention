@@ -31,7 +31,7 @@ jest.mock('@oxy.so/bloom/skeleton', () => ({ Text: 'skeleton' }));
 jest.mock('@oxy.so/bloom/chart-cards/sparkline', () => ({ Sparkline: 'chart' }));
 jest.mock('@/components/ui/AccountAvatarGroup', () => ({ AccountAvatarGroup: 'avatars' }));
 jest.mock('@/components/widgets/WidgetItemMenu', () => ({ WidgetItemMenu: 'menu' }));
-jest.mock('@/components/Faircoin/FaircoinTrendPrice', () => {
+jest.mock('@/components/Faircoin/Market', () => {
   mockLoadPrice();
   return { __esModule: true, default: mockPrice };
 });

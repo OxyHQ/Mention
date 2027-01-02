@@ -1,3 +1,4 @@
+import { setFaircoinWidget, useFaircoinWidget } from '@/stores/railWidgets';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
 import {
   useAppearanceStore,
@@ -16,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 type ThemeMode = 'system' | 'light' | 'dark';
 
 export default function AppearanceSettingsScreen() {
+  const showPrice = useFaircoinWidget();
   const mySettings = useAppearanceStore((state) => state.mySettings);
   const updateMySettings = useAppearanceStore((state) => state.updateMySettings);
   const { mode: bloomMode } = useBloomTheme();
@@ -154,6 +156,24 @@ export default function AppearanceSettingsScreen() {
                     },
                     { value: 'dark', label: t('settings.theme.dark', 'Dark') },
                   ]}
+                />
+              ),
+            },
+          ],
+        },
+        {
+          key: 'rail',
+          label: t('settings.appearance.rail.title'),
+          rows: [
+            {
+              key: 'faircoinPrice',
+              label: t('settings.appearance.rail.faircoinPrice'),
+              description: t('settings.appearance.rail.faircoinPriceDescription'),
+              control: (
+                <Switch
+                  checked={showPrice}
+                  onCheckedChange={setFaircoinWidget}
+                  accessibilityLabel={t('settings.appearance.rail.faircoinPrice')}
                 />
               ),
             },

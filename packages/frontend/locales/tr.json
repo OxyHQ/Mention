@@ -1364,7 +1364,12 @@
         "openPost": "Gönderiyi aç",
         "title": "\"Daha fazla oku\"ya dokununca"
       },
-      "title": "Görünüm"
+      "title": "Görünüm",
+      "rail": {
+        "title": "Kenar çubuğu",
+        "faircoinPrice": "FairCoin fiyatı",
+        "faircoinPriceDescription": "Geniş ekranlarda zaman akışının yanında FAIR fiyatını göster."
+      }
     },
     "account": {
       "exportData": "Verilerini dışa aktar",
@@ -4171,6 +4176,23 @@
       "reportsEmpty": "Şu anda gösterilecek rapor yok.",
       "reportsError": "Raporlar şu anda yüklenemedi.",
       "unavailable": "Bu bilgi mevcut değil."
+    }
+  },
+  "faircoin": {
+    "marketCap": "Piyasa değeri {{amount}}",
+    "marketCapLabel": "Piyasa değeri",
+    "supply": "Dolaşımdaki arz",
+    "liquidity": "Likidite",
+    "volume24h": "24 saatlik hacim",
+    "source": "Veriler FairCoin gezgininden",
+    "getFair": "FAIR al",
+    "chartLabel": "FairCoin fiyat grafiği",
+    "range": {
+      "day": "1G",
+      "week": "1H",
+      "month": "1A",
+      "year": "1Y",
+      "all": "TÜMÜ"
     }
   }
 }

@@ -80,6 +80,7 @@ export const publicQueryKeys = {
     [...publicQueryKeys.topicCatalogue(query), locale] as const,
   relatedTopics: (locale?: string, seed?: string) =>
     [...publicQueryKeys.topicCatalogue(''), 'related', locale, seed] as const,
+  faircoin: () => [...PUBLIC_ROOT, 'faircoin'] as const,
   trendingHistory: () => [...PUBLIC_ROOT, 'trending-history'] as const,
   /**
    * The generated summary of one trend, keyed by its TERM (the stable identity)

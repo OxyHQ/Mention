@@ -1364,7 +1364,12 @@
         "openPost": "Beitrag öffnen",
         "title": "Beim Tippen auf „Mehr lesen“"
       },
-      "title": "Darstellung"
+      "title": "Darstellung",
+      "rail": {
+        "title": "Seitenleiste",
+        "faircoinPrice": "FairCoin-Kurs",
+        "faircoinPriceDescription": "Zeigt den FAIR-Kurs neben der Timeline auf breiten Bildschirmen."
+      }
     },
     "account": {
       "exportData": "Daten exportieren",
@@ -4171,6 +4176,23 @@
       "reportsEmpty": "Derzeit keine Berichte anzuzeigen.",
       "reportsError": "Berichte konnten derzeit nicht geladen werden.",
       "unavailable": "Diese Informationen sind nicht verfügbar."
+    }
+  },
+  "faircoin": {
+    "marketCap": "Marktkapitalisierung {{amount}}",
+    "marketCapLabel": "Marktkapitalisierung",
+    "supply": "Umlaufmenge",
+    "liquidity": "Liquidität",
+    "volume24h": "24-h-Volumen",
+    "source": "Daten vom FairCoin-Explorer",
+    "getFair": "FAIR holen",
+    "chartLabel": "FairCoin-Kursdiagramm",
+    "range": {
+      "day": "1T",
+      "week": "1W",
+      "month": "1M",
+      "year": "1J",
+      "all": "ALLE"
     }
   }
 }

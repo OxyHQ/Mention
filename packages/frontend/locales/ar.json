@@ -1448,7 +1448,12 @@
         "openPost": "فتح المنشور",
         "title": "عند الضغط على «قراءة المزيد»"
       },
-      "title": "المظهر"
+      "title": "المظهر",
+      "rail": {
+        "title": "الشريط الجانبي",
+        "faircoinPrice": "سعر FairCoin",
+        "faircoinPriceDescription": "اعرض سعر FAIR بجانب الخط الزمني على الشاشات العريضة."
+      }
     },
     "account": {
       "exportData": "تصدير بياناتك",
@@ -4330,6 +4335,23 @@
       "reportsEmpty": "لا توجد تقارير لعرضها الآن.",
       "reportsError": "تعذّر تحميل التقارير الآن.",
       "unavailable": "هذه المعلومات غير متاحة."
+    }
+  },
+  "faircoin": {
+    "marketCap": "القيمة السوقية {{amount}}",
+    "marketCapLabel": "القيمة السوقية",
+    "supply": "المعروض المتداول",
+    "liquidity": "السيولة",
+    "volume24h": "حجم التداول خلال 24 ساعة",
+    "source": "بيانات من مستكشف FairCoin",
+    "getFair": "احصل على FAIR",
+    "chartLabel": "مخطط سعر FairCoin",
+    "range": {
+      "day": "1ي",
+      "week": "1أ",
+      "month": "1ش",
+      "year": "1س",
+      "all": "الكل"
     }
   }
 }

@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useVideoMuteStore } from '@/stores/videoMuteStore';
+import { restoreRailWidgets } from '@/stores/railWidgets';
 import { restoreHomeFeedTabs } from '@/stores/homeFeedTabs';
 import { setupNotifications } from '@/utils/notifications';
 import { logger } from '@oxy.so/core/logger';
@@ -106,6 +107,7 @@ export class AppInitializer {
         setupNotificationsIfNeeded().then(() => logger.debug('Notifications done')),
         loadVideoMuteState().then(() => logger.debug('VideoMute done')),
         restoreHomeFeedTabs(),
+        restoreRailWidgets(),
       ]);
 
       logger.debug('All tasks settled', { statuses: results.map((r) => r.status) });

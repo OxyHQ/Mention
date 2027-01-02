@@ -1,5 +1,9 @@
 import { API_URL_SOCKET } from '@/config';
-import { PUBLIC_REALTIME_EVENTS, PUBLIC_REALTIME_NAMESPACE } from '@mention/shared-types/realtime';
+import {
+  type FaircoinUpdatedPayload,
+  PUBLIC_REALTIME_EVENTS,
+  PUBLIC_REALTIME_NAMESPACE,
+} from '@mention/shared-types/realtime';
 import { io, type Socket } from 'socket.io-client';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { createLogger } from '@oxy.so/core/logger';
@@ -32,6 +36,20 @@ class PublicRealtimeService {
   // restored. See `lib/socketBfcache.web.ts`.
   private frozenForPageCache = false;
 
+  private readonly marketListeners = new Set<(version?: string) => void>();
+
+  /** The market shares the existing unauthenticated socket and its lifecycle. */
+  watchMarket(notify: (version?: string) => void) {
+    this.marketListeners.add(notify);
+    return () => {
+      this.marketListeners.delete(notify);
+    };
+  }
+
+  private readonly handleMarketUpdated = (notice?: FaircoinUpdatedPayload) => {
+    for (const notify of this.marketListeners) notify(notice?.updatedAt);
+  };
+
   private readonly handleTrendsUpdated = () => {
     // The payload is a notice; the data arrives through the one cached, filtered
     // `GET /trending`. Silent so a push never flashes the list back to a spinner.
@@ -49,6 +67,7 @@ class PublicRealtimeService {
    */
   private readonly handleReconnect = () => {
     useTrendsStore.getState().resyncAfterReconnect();
+    this.handleMarketUpdated();
   };
 
   /** Idempotent: a second call while the socket is live is a no-op. */
@@ -72,6 +91,7 @@ class PublicRealtimeService {
       logger.warn('Public socket connection failed', { error });
     });
     this.socket.on(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, this.handleTrendsUpdated);
+    this.socket.on(PUBLIC_REALTIME_EVENTS.FAIRCOIN_UPDATED, this.handleMarketUpdated);
     // Reconnection has exactly one owner: Socket.IO's Manager.
     this.socket.io.on('reconnect', this.handleReconnect);
   }
@@ -80,6 +100,7 @@ class PublicRealtimeService {
     this.frozenForPageCache = false;
     if (!this.socket) return;
     this.socket.off(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, this.handleTrendsUpdated);
+    this.socket.off(PUBLIC_REALTIME_EVENTS.FAIRCOIN_UPDATED, this.handleMarketUpdated);
     this.socket.off('connect_error');
     this.socket.io.off('reconnect', this.handleReconnect);
     this.socket.disconnect();

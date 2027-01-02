@@ -1364,7 +1364,12 @@
         "openPost": "Open post",
         "title": "On \"Read more\" tap"
       },
-      "title": "Appearance"
+      "title": "Appearance",
+      "rail": {
+        "title": "Sidebar",
+        "faircoinPrice": "FairCoin price",
+        "faircoinPriceDescription": "Show FAIR's price beside the timeline on wide screens."
+      }
     },
     "account": {
       "exportData": "Export your data",
@@ -4171,6 +4176,23 @@
       "reportsEmpty": "No reports to show right now.",
       "reportsError": "Reports could not be loaded right now.",
       "unavailable": "This information is not available."
+    }
+  },
+  "faircoin": {
+    "marketCap": "Market cap {{amount}}",
+    "marketCapLabel": "Market cap",
+    "supply": "Circulating supply",
+    "liquidity": "Liquidity",
+    "volume24h": "24h volume",
+    "source": "Data from the FairCoin Explorer",
+    "getFair": "Get FAIR",
+    "chartLabel": "FairCoin price chart",
+    "range": {
+      "day": "1D",
+      "week": "1W",
+      "month": "1M",
+      "year": "1Y",
+      "all": "ALL"
     }
   }
 }

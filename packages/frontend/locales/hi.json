@@ -1364,7 +1364,12 @@
         "openPost": "पोस्ट खोलें",
         "title": "\"और पढ़ें\" पर टैप करने पर"
       },
-      "title": "दिखावट"
+      "title": "दिखावट",
+      "rail": {
+        "title": "साइडबार",
+        "faircoinPrice": "FairCoin की कीमत",
+        "faircoinPriceDescription": "चौड़ी स्क्रीन पर टाइमलाइन के पास FAIR की कीमत दिखाएँ।"
+      }
     },
     "account": {
       "exportData": "अपना डेटा निर्यात करें",
@@ -4171,6 +4176,23 @@
       "reportsEmpty": "अभी दिखाने के लिए कोई रिपोर्ट नहीं है।",
       "reportsError": "अभी रिपोर्ट लोड नहीं हो सकीं।",
       "unavailable": "यह जानकारी उपलब्ध नहीं है।"
+    }
+  },
+  "faircoin": {
+    "marketCap": "मार्केट कैप {{amount}}",
+    "marketCapLabel": "मार्केट कैप",
+    "supply": "परिसंचारी आपूर्ति",
+    "liquidity": "तरलता",
+    "volume24h": "24 घंटे का वॉल्यूम",
+    "source": "FairCoin एक्सप्लोरर से डेटा",
+    "getFair": "FAIR पाएं",
+    "chartLabel": "FairCoin मूल्य चार्ट",
+    "range": {
+      "day": "1दि",
+      "week": "1स",
+      "month": "1म",
+      "year": "1व",
+      "all": "सभी"
     }
   }
 }

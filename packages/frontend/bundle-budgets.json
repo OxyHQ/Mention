@@ -48,6 +48,8 @@
     "Bloom's settings dialog loads with Mention's (screens outside it use settings-modal/rows)": "/node_modules/@oxy\\.so/bloom/lib/module/settings-modal/SettingsModalBase\\.js$",
     "zod loads with the notification validators (lib/notificationValidation), its one way in; @syra.fm/sdk 0.18+ checks responses without it": "^/node_modules/zod/",
     "The Gemies chat sheet loads on the first question": "/node_modules/@gemies/sdk/src/components/GemieChatSheet\\.tsx$",
-    "Screens two routes share load through one lazy boundary each (components/sharedRouteScreens), never with the page": "/packages/frontend/components/(AccountInfoScreen|TopicContext/TopicStatScreen|WhoToFollowTab|Commerce/ProfileShop|Jobs/JobFormFields|Profile/ConnectionsScreen|OperatedAccounts/OperatedAccount(s|Settings)Screen)\\.tsx$"
+    "Screens two routes share load through one lazy boundary each (components/sharedRouteScreens), never with the page": "/packages/frontend/components/(AccountInfoScreen|TopicContext/TopicStatScreen|WhoToFollowTab|Commerce/ProfileShop|Jobs/JobFormFields|Profile/ConnectionsScreen|OperatedAccounts/OperatedAccount(s|Settings)Screen)\\.tsx$",
+    "Market snapshots, quotes and plots load only on a market surface": "/packages/frontend/components/Faircoin/|/chart-cards/(PriceChart|PricePlot)\\.js$",
+    "Defer the federation tutorial and its illustrations until opened": "/packages/frontend/components/Fediverse/FediverseInfoDialogContent\\.tsx$"
   }
 }

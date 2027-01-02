@@ -22,7 +22,7 @@ import type { Trend } from '@/interfaces/Trend';
 import type { BloomIcon } from '@/components/settings/RowIcon';
 import { getTrendBadge } from './trendBadge';
 
-const FaircoinTrendPrice = lazy(() => import('@/components/Faircoin/FaircoinTrendPrice'));
+const FaircoinTrendPrice = lazy(() => import('@/components/Faircoin/Market'));
 
 /** Faces shown beside a trend. Matches what the server stores per trend. */
 const TREND_FACE_SIZE = 18;
