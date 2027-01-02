@@ -14,10 +14,12 @@ import {
 } from '@oxy.so/bloom/dropdown-menu';
 import { OxyGroup } from '@oxy.so/bloom/icons/OxyGroup';
 import { OxyInformation } from '@oxy.so/bloom/icons/OxyInformation';
+import { RiHandCoinLine } from '@oxy.so/bloom/icons/RiHandCoinLine';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { isMentionCommunity } from '@mention/shared-types/profileUrls';
 import type { HydratedPost } from '@mention/shared-types';
 import { openPostBoostInfo } from '@/components/Post/Boost/PostBoostInfo';
+import { openTipSheet } from '@/components/Tips/openTipSheet';
 import { createCommunityNoteSheets } from '@/components/CommunityNotes/useCommunityNoteSheets';
 import { useOperatesAccount } from '@/components/Profile/hooks/useOperatesAccount';
 import { useCommunityNoteHandlerContext } from '@/context/CommunityNoteHandlersContext';
@@ -58,7 +60,7 @@ export function PostMenuContent({
 }: PostMenuContentProps) {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { user, canUsePrivateApi } = useAuth();
+  const { user, canUsePrivateApi, signIn } = useAuth();
   const router = useRouter();
   const back = useScreenBack();
   const queryClient = useQueryClient();
@@ -131,6 +133,30 @@ export function PostMenuContent({
       ]
     : [];
 
+  // The author linked their own Peable wallet and has tips on (`user.tipsEnabled`, stamped at hydration, so no
+  // request per row). Never on your own post; the server checks again before anything is charged.
+  const author = post.user;
+  const tipAction =
+    author?.tipsEnabled && author.id && author.id !== user?.id && !isOwner
+      ? [
+          {
+            icon: <RiHandCoinLine width={20} height={20} fill={theme.colors.textSecondary} />,
+            label: t('tips.action.tip'),
+            onPress: () => {
+              if (!canUsePrivateApi) {
+                void signIn().catch(() => {});
+                return;
+              }
+              openTipSheet({
+                creatorId: author.id,
+                creatorName: author.name?.displayName || `@${author.username}`,
+                postId: post.id,
+              });
+            },
+          },
+        ]
+      : [];
+
   const groups: PostMenuEntry[][] = [
     postInfoAction,
     actions.insightsAction,
@@ -148,6 +174,7 @@ export function PostMenuContent({
     actions.articleAction,
     actions.sourcesAction,
     actions.addToListAction,
+    tipAction,
     communityNoteAction,
     actions.communityModerationAction,
     actions.muteReportAction,

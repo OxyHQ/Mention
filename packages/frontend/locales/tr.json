@@ -781,7 +781,9 @@
       "post": "yeni bir gönderi paylaştı",
       "poke": "seni dürttü",
       "default": "içeriğinle etkileşime geçti",
-      "privateMention": "sana özel bir bahsetme gönderdi"
+      "privateMention": "sana özel bir bahsetme gönderdi",
+      "tip": "sana bahşiş gönderdi",
+      "tipAmount": "sana {{amount}} FAIR gönderdi"
     },
     "forChannel": "{{channel}} için",
     "someone": "Birisi",
@@ -3899,5 +3901,76 @@
     "whyOptOut": "Boost bulunan önerileri gizlilik ayarlarından gizleyebilirsiniz.",
     "privacySettings": "Gizlilik ayarları",
     "transparency": "Boost şeffaflık kayıtları"
+  },
+  "tips": {
+    "action": {
+      "tip": "Bahşiş",
+      "tipProfile": "{{name}} kişisine bahşiş ver"
+    },
+    "sheet": {
+      "title": "{{name}} kişisine bahşiş ver",
+      "subtitle": "Kaç FAIR göndereceğini seç.",
+      "presetAmount": "{{amount}} FAIR",
+      "customLabel": "Başka bir tutar (FAIR)",
+      "customPlaceholder": "0,00",
+      "continue": "Devam",
+      "continueWithAmount": "{{amount}} FAIR gönder",
+      "risk": "FairCoin transferleri cüzdandan cüzdana gider ve gönderildikten sonra geri alınamaz. Yalnızca vermek istediğin kadarını gönder.",
+      "direct": "FAIR doğrudan senin cüzdanından {{name}} kişisinin kendi cüzdanına gider. Mention ve Oxy onu hiçbir zaman tutmaz ve ücret almaz.",
+      "amountEmpty": "Bir tutar gir.",
+      "amountFormat": "Bir sayı gir, örneğin 2,5.",
+      "amountPrecision": "En fazla 8 ondalık basamak kullan.",
+      "amountTooSmall": "En düşük bahşiş 0,01 FAIR.",
+      "amountTooLarge": "En yüksek bahşiş 10000 FAIR."
+    },
+    "checkout": {
+      "sent": "Bahşişin gönderildi.",
+      "closed": "Bu bahşiş artık ödenemiyor. Yeni bir tane başlat.",
+      "failed": "Bahşişin tamamlanamadı.",
+      "unavailable": "Bu bahşiş şu anda ödenemiyor. Birazdan tekrar dene."
+    },
+    "errors": {
+      "unavailable": "Bahşişler şu anda kullanılamıyor. Daha sonra tekrar dene.",
+      "notReceiving": "Bu içerik üreticisi şu anda bahşiş almıyor.",
+      "selfTip": "Kendine bahşiş veremezsin.",
+      "blocked": "Bu hesaba bahşiş gönderemezsin.",
+      "amountTooSmall": "Bu tutar göndermek için çok küçük. Daha büyük bir tutar dene.",
+      "invalidAmount": "Bu tutar geçerli değil.",
+      "walletMissing": "Önce Peable cüzdanını oluştur, sonra burada bağla.",
+      "alreadyLinked": "Cüzdanın zaten bağlı.",
+      "generic": "Bir şeyler ters gitti. Tekrar dene.",
+      "signIn": "Bahşiş göndermek veya almak için giriş yap."
+    },
+    "settings": {
+      "title": "Bahşişler",
+      "signInRequired": "Bahşiş almak için giriş yap",
+      "signInRequiredDesc": "İnsanların sana FAIR gönderebilmesi için kendi Peable cüzdanını bağla.",
+      "walletSection": "Cüzdanın",
+      "walletTitle": "Peable FairCoin cüzdanı",
+      "walletDescription": {
+        "not_linked": "Bahşiş almak için kendi Peable cüzdanını bağla. Bunu Peable üzerinde kendi hesabınla giriş yaparak onaylarsın ve Mention yalnızca genel anahtarını kullanır.",
+        "pending": "Bahşiş almaya başlamak için bağlama işlemini Peable'da tamamla.",
+        "active": "Cüzdanın bağlı. Bahşişler doğrudan ona ödenir."
+      },
+      "link": "Cüzdanı bağla",
+      "continueLinking": "Peable'da devam et",
+      "statusTitle": "Durum",
+      "status": {
+        "not_linked": "Bağlı değil",
+        "pending": "Peable'daki onayın bekleniyor",
+        "active": "Bağlı"
+      },
+      "refresh": "Durumu kontrol et",
+      "receive": "Bahşiş al",
+      "receiveDescription": "Profilinde ve gönderilerinde Bahşiş düğmesi gösterir.",
+      "direct": "Bahşişler doğrudan gönderenin cüzdanından kendi cüzdanına gider. Mention ve Oxy onları hiçbir zaman tutmaz ve ücret almaz.",
+      "risk": "FairCoin transferleri cüzdandan cüzdana gider ve gönderildikten sonra geri alınamaz.",
+      "receivedSection": "Alınan",
+      "receivedTotal": "{{amount}} FAIR alındı",
+      "receivedCount": "Bahşişler: {{count}}",
+      "receivedEmpty": "Henüz bahşiş yok.",
+      "receivedRow": "{{amount}} FAIR",
+      "receivedFrom": "{{name}} · {{date}}"
+    }
   }
 }

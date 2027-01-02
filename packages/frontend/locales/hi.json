@@ -781,7 +781,9 @@
       "post": "ने एक नई पोस्ट की",
       "poke": "ने आपको पोक किया",
       "default": "ने आपकी सामग्री से इंटरैक्ट किया",
-      "privateMention": "ने आपको एक निजी उल्लेख भेजा"
+      "privateMention": "ने आपको एक निजी उल्लेख भेजा",
+      "tip": "ने आपको टिप भेजी",
+      "tipAmount": "ने आपको {{amount}} FAIR भेजे"
     },
     "forChannel": "{{channel}} के लिए",
     "someone": "कोई",
@@ -3899,5 +3901,76 @@
     "whyOptOut": "आप निजता सेटिंग में Boost वाली सिफ़ारिशें छिपा सकते हैं।",
     "privacySettings": "निजता सेटिंग",
     "transparency": "Boost पारदर्शिता रिकॉर्ड"
+  },
+  "tips": {
+    "action": {
+      "tip": "टिप",
+      "tipProfile": "{{name}} को टिप दें"
+    },
+    "sheet": {
+      "title": "{{name}} को टिप दें",
+      "subtitle": "चुनें कि कितने FAIR भेजने हैं।",
+      "presetAmount": "{{amount}} FAIR",
+      "customLabel": "कोई और राशि (FAIR)",
+      "customPlaceholder": "0.00",
+      "continue": "आगे बढ़ें",
+      "continueWithAmount": "{{amount}} FAIR भेजें",
+      "risk": "FairCoin ट्रांसफ़र एक वॉलेट से दूसरे वॉलेट में जाते हैं और भेजे जाने के बाद वापस नहीं किए जा सकते। उतना ही भेजें जितना आप देना चाहते हैं।",
+      "direct": "FAIR सीधे आपके वॉलेट से {{name}} के अपने वॉलेट में जाता है। Mention और Oxy इसे कभी अपने पास नहीं रखते और कोई शुल्क नहीं लेते।",
+      "amountEmpty": "राशि दर्ज करें।",
+      "amountFormat": "कोई संख्या दर्ज करें, जैसे 2.5।",
+      "amountPrecision": "दशमलव के बाद अधिकतम 8 अंक रखें।",
+      "amountTooSmall": "सबसे छोटी टिप 0.01 FAIR है।",
+      "amountTooLarge": "सबसे बड़ी टिप 10000 FAIR है।"
+    },
+    "checkout": {
+      "sent": "आपकी टिप भेज दी गई।",
+      "closed": "यह टिप अब चुकाई नहीं जा सकती। नई टिप शुरू करें।",
+      "failed": "आपकी टिप पूरी नहीं हो सकी।",
+      "unavailable": "यह टिप अभी चुकाई नहीं जा सकती। थोड़ी देर में फिर कोशिश करें।"
+    },
+    "errors": {
+      "unavailable": "टिप अभी उपलब्ध नहीं है। बाद में फिर कोशिश करें।",
+      "notReceiving": "यह क्रिएटर अभी टिप स्वीकार नहीं कर रहा है।",
+      "selfTip": "आप खुद को टिप नहीं दे सकते।",
+      "blocked": "आप इस खाते को टिप नहीं भेज सकते।",
+      "amountTooSmall": "यह राशि भेजने के लिए बहुत कम है। कोई बड़ी राशि आज़माएँ।",
+      "invalidAmount": "यह राशि मान्य नहीं है।",
+      "walletMissing": "पहले अपना Peable वॉलेट बनाएँ, फिर उसे यहाँ लिंक करें।",
+      "alreadyLinked": "आपका वॉलेट पहले से लिंक है।",
+      "generic": "कुछ गड़बड़ हो गई। फिर कोशिश करें।",
+      "signIn": "टिप भेजने या पाने के लिए साइन इन करें।"
+    },
+    "settings": {
+      "title": "टिप",
+      "signInRequired": "टिप पाने के लिए साइन इन करें",
+      "signInRequiredDesc": "अपना Peable वॉलेट लिंक करें ताकि लोग आपको FAIR भेज सकें।",
+      "walletSection": "आपका वॉलेट",
+      "walletTitle": "Peable FairCoin वॉलेट",
+      "walletDescription": {
+        "not_linked": "टिप पाने के लिए अपना Peable वॉलेट लिंक करें। आप इसे Peable पर अपने खाते से साइन इन करके पुष्टि करते हैं, और Mention केवल इसकी सार्वजनिक कुंजी इस्तेमाल करता है।",
+        "pending": "टिप पाना शुरू करने के लिए Peable पर लिंक करना पूरा करें।",
+        "active": "आपका वॉलेट लिंक हो गया है। टिप सीधे उसी में आती है।"
+      },
+      "link": "वॉलेट लिंक करें",
+      "continueLinking": "Peable पर जारी रखें",
+      "statusTitle": "स्थिति",
+      "status": {
+        "not_linked": "लिंक नहीं है",
+        "pending": "Peable पर आपकी पुष्टि की प्रतीक्षा है",
+        "active": "लिंक है"
+      },
+      "refresh": "स्थिति जाँचें",
+      "receive": "टिप पाएँ",
+      "receiveDescription": "आपकी प्रोफ़ाइल और पोस्ट पर टिप बटन दिखाता है।",
+      "direct": "टिप सीधे भेजने वाले के वॉलेट से आपके अपने वॉलेट में आती है। Mention और Oxy इसे कभी अपने पास नहीं रखते और कोई शुल्क नहीं लेते।",
+      "risk": "FairCoin ट्रांसफ़र एक वॉलेट से दूसरे वॉलेट में जाते हैं और भेजे जाने के बाद वापस नहीं किए जा सकते।",
+      "receivedSection": "प्राप्त",
+      "receivedTotal": "कुल {{amount}} FAIR प्राप्त",
+      "receivedCount": "टिप की संख्या: {{count}}",
+      "receivedEmpty": "अभी कोई टिप नहीं है।",
+      "receivedRow": "{{amount}} FAIR",
+      "receivedFrom": "{{name}} की ओर से · {{date}}"
+    }
   }
 }

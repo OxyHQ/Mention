@@ -459,7 +459,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
 
   const badgeColor = theme.colors[descriptor.colorToken];
   const timeLabel = formatRelativeTime(new Date(item.createdAt), locale, { style: 'short' });
-  const actionText = descriptor.actionPhrase(t);
+  const actionText = descriptor.actionPhrase(t, item.leadNotification);
 
   // The CHANNEL whose inbox this arrived in, when it is not the viewer's own.
   // A channel has no session, so its operators read it through theirs — and the
