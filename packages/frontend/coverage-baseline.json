@@ -2,10 +2,10 @@
   "$comment": "Machine-recorded by `bun run --cwd packages/frontend coverage:record`. Counts, never percentages: `total` and each pin are [covered, total] per metric, and `sizes` are every reported file's [statements, branches, functions, lines] totals, from which the check works out how much code was ADDED since. Added code may be uncovered at the recorded rate; nothing covered may become uncovered. Do not hand-edit: a looser number here is a looser gate, and the base-revision check refuses one that is not listed in allowedBaselineRelaxations.",
   "schemaVersion": 2,
   "total": {
-    "statements": [27311, 39728],
-    "branches": [22559, 33968],
-    "functions": [6633, 10477],
-    "lines": [24327, 34761]
+    "statements": [27376, 39799],
+    "branches": [22635, 34064],
+    "functions": [6637, 10484],
+    "lines": [24383, 34821]
   },
   "pins": {
     "components/Feed/PostInteractionsBinder.tsx": {
@@ -519,10 +519,10 @@
       "lines": [7, 7]
     },
     "hooks/useOpenInAllo.tsx": {
-      "statements": [18, 19],
-      "branches": [8, 8],
+      "statements": [19, 20],
+      "branches": [10, 10],
       "functions": [5, 6],
-      "lines": [16, 17]
+      "lines": [17, 18]
     },
     "hooks/useOptimizedMediaQuery.ts": {
       "statements": [0, 2],
@@ -897,10 +897,10 @@
       "lines": [14, 14]
     },
     "lib/alloLinks.ts": {
-      "statements": [20, 20],
-      "branches": [20, 23],
-      "functions": [8, 8],
-      "lines": [17, 17]
+      "statements": [7, 7],
+      "branches": [13, 16],
+      "functions": [2, 2],
+      "lines": [7, 7]
     },
     "lib/appInitializer.ts": {
       "statements": [25, 30],
@@ -919,6 +919,12 @@
       "branches": [17, 18],
       "functions": [7, 9],
       "lines": [25, 27]
+    },
+    "lib/chatNavigation.ts": {
+      "statements": [37, 37],
+      "branches": [46, 48],
+      "functions": [2, 2],
+      "lines": [30, 30]
     },
     "lib/chunkReload.native.ts": {
       "statements": [0, 0],
@@ -1299,10 +1305,10 @@
       "lines": [5, 5]
     },
     "lib/syraApi.ts": {
-      "statements": [64, 64],
-      "branches": [69, 69],
+      "statements": [65, 65],
+      "branches": [74, 74],
       "functions": [17, 17],
-      "lines": [57, 57]
+      "lines": [58, 58]
     },
     "lib/syraPodcasts.ts": {
       "statements": [4, 4],
@@ -2418,12 +2424,13 @@
     "app/(app)/[username]/watch.tsx": [2, 0, 1, 2],
     "app/(app)/[username]/who-may-know.tsx": [0, 0, 0, 0],
     "app/(app)/[username]/writers.tsx": [2, 0, 1, 2],
-    "app/(app)/_layout.tsx": [92, 149, 29, 82],
+    "app/(app)/_layout.tsx": [93, 165, 29, 83],
     "app/(app)/activity/pokes.tsx": [73, 62, 25, 70],
     "app/(app)/activity/private-mentions.tsx": [20, 17, 6, 19],
     "app/(app)/chat/[id].tsx": [2, 0, 1, 2],
+    "app/(app)/chat/_layout.tsx": [1, 0, 1, 1],
     "app/(app)/chat/ch/[handle].tsx": [2, 0, 1, 2],
-    "app/(app)/chat/index.tsx": [1, 0, 1, 1],
+    "app/(app)/chat/index.tsx": [3, 4, 1, 3],
     "app/(app)/checkout-playground.tsx": [2, 4, 1, 2],
     "app/(app)/clips/[...target].tsx": [2, 0, 1, 2],
     "app/(app)/communities/[id]/bans.tsx": [20, 19, 8, 20],
@@ -2972,7 +2979,11 @@
     "components/ZoomableAvatar.tsx": [58, 74, 12, 47],
     "components/auth/SignupLegalNotice.tsx": [11, 10, 3, 10],
     "components/auth/useAccountEntry.ts": [7, 0, 4, 7],
-    "components/chat/ChatDestination.tsx": [17, 9, 4, 15],
+    "components/chat/AlloWorkspace.web.tsx": [23, 22, 6, 20],
+    "components/chat/ChatDestination.tsx": [18, 9, 4, 16],
+    "components/chat/ChatDestination.web.tsx": [6, 2, 1, 5],
+    "components/chat/ChatFrame.tsx": [0, 0, 0, 0],
+    "components/chat/ChatFrame.web.tsx": [3, 0, 2, 2],
     "components/common/ActionMenu.tsx": [29, 12, 11, 23],
     "components/common/EmptyState.tsx": [18, 23, 2, 16],
     "components/common/EmptyStatePlacement.ts": [1, 0, 0, 1],
@@ -2997,12 +3008,12 @@
     "components/deck/DeckHomeEntry.tsx": [6, 4, 2, 5],
     "components/deck/deckEntry.ts": [7, 21, 1, 6],
     "components/deck/deckPersistence.ts": [26, 32, 5, 19],
-    "components/deck/deckRouteRegistry.ts": [41, 21, 10, 35],
+    "components/deck/deckRouteRegistry.ts": [43, 23, 10, 36],
     "components/deck/deckRoutes.ts": [2, 0, 1, 2],
     "components/deck/deckRoutes.web.ts": [4, 0, 0, 4],
     "components/deck/deckSettings.ts": [89, 75, 44, 71],
     "components/deck/deckSync.ts": [79, 80, 11, 68],
-    "components/deck/deckValidation.ts": [83, 125, 19, 73],
+    "components/deck/deckValidation.ts": [89, 127, 20, 78],
     "components/deck/useDeckAvailable.ts": [2, 2, 1, 2],
     "components/deck/useDeckHome.ts": [5, 6, 2, 5],
     "components/deck/useDeckSync.ts": [17, 11, 7, 14],
@@ -3315,7 +3326,7 @@
     "hooks/useMutualFollowers.ts": [17, 13, 3, 16],
     "hooks/useNewPosts.ts": [89, 62, 16, 72],
     "hooks/useNotificationFilter.ts": [8, 12, 3, 7],
-    "hooks/useOpenInAllo.tsx": [19, 8, 6, 17],
+    "hooks/useOpenInAllo.tsx": [20, 10, 6, 18],
     "hooks/useOptimizedMediaQuery.ts": [2, 0, 2, 2],
     "hooks/useOwnedNotificationSurfaces.ts": [14, 4, 5, 10],
     "hooks/usePendingNotificationOperations.ts": [12, 3, 6, 11],
@@ -3379,10 +3390,11 @@
     "interfaces/Trend.ts": [0, 0, 0, 0],
     "lib/accountScope.ts": [24, 6, 6, 20],
     "lib/actorCache.ts": [19, 12, 7, 14],
-    "lib/alloLinks.ts": [20, 23, 8, 17],
+    "lib/alloLinks.ts": [7, 16, 2, 7],
     "lib/appInitializer.ts": [30, 6, 10, 28],
     "lib/bootFeedRead.ts": [0, 0, 1, 0],
     "lib/bootFeedRead.web.ts": [33, 18, 9, 27],
+    "lib/chatNavigation.ts": [37, 48, 2, 30],
     "lib/chunkReload.native.ts": [0, 0, 2, 0],
     "lib/chunkReload.ts": [0, 0, 0, 0],
     "lib/chunkReload.web.ts": [45, 35, 10, 42],
@@ -3451,7 +3463,7 @@
     "lib/socketBfcache.web.ts": [15, 4, 4, 13],
     "lib/stickers.ts": [16, 0, 0, 16],
     "lib/storyStickerEvents.ts": [6, 0, 3, 5],
-    "lib/syraApi.ts": [64, 69, 17, 57],
+    "lib/syraApi.ts": [65, 74, 17, 58],
     "lib/syraPodcasts.ts": [4, 0, 2, 4],
     "lib/themePersistence.ts": [2, 0, 0, 2],
     "lib/uploadQuality.ts": [8, 11, 3, 7],

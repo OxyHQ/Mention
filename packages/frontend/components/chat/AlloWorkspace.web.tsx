@@ -10,7 +10,7 @@ import {
   type AlloNavigate,
 } from '@oxy.so/allo-sdk/react';
 import { callLinks, channelHandle, validId } from '@oxy.so/allo-sdk/links';
-import { useRouter, Redirect, useIsFocused } from '@/lib/navigation/router';
+import { useRouter, Redirect } from '@/lib/navigation/router';
 import { SEO } from '@/components/SEO';
 import { openExternalLink } from '@/utils/openExternalLink';
 import type { ChatTarget } from '@/lib/alloLinks';
@@ -20,7 +20,7 @@ import { ChatScreens } from './ChatDestination.web';
 function clearDraft() {
   rootRouter.setParams({ text: undefined, to: undefined });
 }
-function screen(target: ChatTarget, focused: boolean) {
+function renderChat(target: ChatTarget, focused: boolean) {
   const onDraftAccepted = focused ? clearDraft : undefined;
   switch (target.screen) {
     case 'inbox':
@@ -60,10 +60,6 @@ function screen(target: ChatTarget, focused: boolean) {
   }
 }
 
-function ChatView(target: ChatTarget) {
-  return screen(target, useIsFocused());
-}
-
 function openCall(id: string, mode: 'voice' | 'video') {
   const links = callLinks(id, mode);
   if (links) void openExternalLink(links.web);
@@ -98,7 +94,7 @@ export default function AlloWorkspace({ children }: PropsWithChildren) {
       onCall={openCall}
     >
       <SEO title={t('sidebar.chat')} robots="noindex,nofollow" />
-      <ChatScreens.Provider value={ChatView}>{children}</ChatScreens.Provider>
+      <ChatScreens.Provider value={renderChat}>{children}</ChatScreens.Provider>
     </AlloChatProvider>
   );
 }

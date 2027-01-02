@@ -80,6 +80,15 @@ it('keeps unavailable destinations inert', () => {
   expect(mockShowActionMenu).not.toHaveBeenCalled();
 });
 
+it('leaves the current screen alone for an untrusted chat link on the web', () => {
+  setOS('web');
+  renderHook({ ...LINKS, web: 'https://example.org/c/abc' })();
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  expect(mockRouter.replace).not.toHaveBeenCalled();
+  expect(mockOpenExternalLink).not.toHaveBeenCalled();
+  expect(openURL).not.toHaveBeenCalled();
+});
+
 it('keeps direct chats inside Mention web', () => {
   setOS('web');
   renderHook()();
