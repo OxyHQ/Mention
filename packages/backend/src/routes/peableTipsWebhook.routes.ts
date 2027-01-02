@@ -3,6 +3,7 @@ import { raw, Router } from 'express';
 import { z } from 'zod';
 import { config } from '../config';
 import { tipService, type TipService } from '../services/tips/tipService';
+import { TIPS_WEBHOOK_EVENTS } from '../services/tips/tipWebhookEvents';
 import { logger } from '../utils/logger';
 
 /**
@@ -13,12 +14,9 @@ import { logger } from '../utils/logger';
  * that, never on the payload, so a replayed or late delivery cannot restore a state the account or the tip has
  * since left. A failure answers 503 and Peable redelivers; everything that is not ours answers 204.
  */
-const checkoutEvents = new Set([
-  'checkout.session.completed',
-  'checkout.session.async_payment_succeeded',
-  'checkout.session.async_payment_failed',
-  'checkout.session.expired',
-]);
+const checkoutEvents = new Set<string>(
+  TIPS_WEBHOOK_EVENTS.filter((event) => event !== 'connected_account.updated'),
+);
 const sessionObject = z.object({ id: z.string().regex(/^cs_[A-Za-z0-9_]+$/) });
 const accountObject = z.object({ id: z.string().regex(/^ca_[A-Za-z0-9_]+$/) });
 const verifier = new WebhooksResource();

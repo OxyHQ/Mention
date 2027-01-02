@@ -123,18 +123,21 @@ cannot use ad hoc `price_data`, so tips stay on Mention's merchant), and the net
 1. **Oxy's registry** declares `on: PEABLE_APPLICATION_ID, effect: 'write'` for Mention
    (`seedOxyApplicationsSpecs.ts`; it was `read`, for membership receipts). Without it every Peable call made for a
    person is refused. Merge and deploy oxy-api first (OxyHQ/oxy#2837).
-2. **Mention's Peable merchant** exists for the workload's environment: in Orbit, the application Mention's "set up
-   payments" step (`merchant_missing` until then). Peable opens FairCoin connected accounts for a first-party
-   merchant with no third-party live gate, and `mainnet` has been open since 2026-11-07.
-3. **The tips webhook endpoint** is registered in Orbit for that merchant: URL
-   `https://api.mention.org/webhooks/peable/tips`, events `connected_account.updated`,
-   `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
-   `checkout.session.async_payment_failed`, `checkout.session.expired`. Peable shows its signing secret once.
-4. **The secret** is written to SSM as a `SecureString` at `/oxy/mention/TIPS_PEABLE_WEBHOOK_SECRET`
-   (`aws ssm put-parameter`, never through a file, a log or a chat).
-5. **The task binding** (`TIPS_PEABLE_WEBHOOK_SECRET` in both backend deploy workflows) merges only after step 4:
+2. **Mention's Peable merchant and the tips webhook endpoint** are provisioned by one job of the release image,
+   `provisionTipsPeable` (`scripts/provisionTipsPeable.ts`), with Mention's own workload identity: no key and no person
+   at Orbit. It reads Mention's merchant (registering it when Peable answers `merchant_missing`), then creates the
+   endpoint `https://api.mention.org/webhooks/peable/tips` subscribed to `connected_account.updated` and the four
+   `checkout.session.*` events. Peable shows a signing secret once, so the job **seals it to a public key the
+   operator holds** and prints only the ciphertext (`SEALED_TIPS_WEBHOOK_SECRET=`). It is dry-run by default,
+   refuses to create an endpoint without `--recipient-key`, and is idempotent (`--roll-secret` re-mints a lost
+   secret). Peable opens FairCoin connected accounts for a first-party merchant with no third-party live gate, and
+   `mainnet` has been open since 2026-11-07.
+3. **The operator opens the ciphertext** with the private key and writes the result straight to SSM as a
+   `SecureString` at `/oxy/mention/TIPS_PEABLE_WEBHOOK_SECRET` (`aws ssm put-parameter`), never to a terminal, a
+   file or a chat.
+4. **The task binding** (`TIPS_PEABLE_WEBHOOK_SECRET` in both backend deploy workflows) merges only after step 3:
    a deploy that names a missing parameter cannot start its tasks.
-6. **Deploy Mention.** The migrations (0243–0245) run before the rollout.
+5. **Deploy Mention.** The migrations (0243–0245) run before the rollout.
 
 | Setting                      | Where  | Requirement                                                                                                                                                                   |
 | ---------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
