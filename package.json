@@ -16,7 +16,7 @@
       "@oxy.so/contracts": "7.34.0",
       "@oxy.so/core": "7.98.0",
       "@oxy.so/mcp": "1.5.1",
-      "@oxy.so/services": "18.1.4",
+      "@oxy.so/services": "18.1.5",
       "@oxy.so/utils": "^1.5.2",
       "@peable.to/sdk": "8.0.0",
       "@syra.fm/sdk": "0.28.0",
