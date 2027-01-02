@@ -193,12 +193,20 @@ function post(id = 'watch', overrides: Partial<HydratedPost> = {}) {
 
 let tree: ReactTestRenderer | undefined;
 
+function renderTree(element: ReactElement) {
+  if (tree) tree.update(element);
+  else tree = TestRenderer.create(element);
+}
+
 function render(element: ReactElement) {
-  act(() => {
-    if (tree) tree.update(element);
-    else tree = TestRenderer.create(element);
-  });
+  act(() => renderTree(element));
   if (!tree) throw new Error('Watch screen did not render');
+  return tree.root;
+}
+
+async function renderSuggestions(element: ReactElement) {
+  await act(async () => renderTree(element));
+  if (!tree) throw new Error('Watch suggestions did not render');
   return tree.root;
 }
 
@@ -255,17 +263,17 @@ function Rail({ current, watch = false }: { current?: HydratedPost; watch?: bool
   return <VideoSuggestions watch={watch} />;
 }
 
-it('shows suggestions without duplicating the author or replies in the wide Watch rail', () => {
+it('shows suggestions without duplicating the author or replies in the wide Watch rail', async () => {
   const video = post();
   mockQueryResult = { data: { items: [video, post('another')] } };
-  render(<Rail watch />);
+  await renderSuggestions(<Rail watch />);
   expect(tree?.toJSON()).toBeNull();
-  const root = render(<Rail watch current={video} />);
+  const root = await renderSuggestions(<Rail watch current={video} />);
   expect(output()).toContain('watch-video-rail');
   expect(root.findAllByType(Link).map((item) => item.props.href.params.id)).toEqual(['another']);
   expect(root.findAllByType(WatchVideoDetails)).toHaveLength(0);
   expect(root.findAllByType(PostActions)).toHaveLength(0);
-  render(<Rail watch />);
+  await renderSuggestions(<Rail watch />);
   expect(tree?.toJSON()).toBeNull();
 });
 
@@ -458,7 +466,7 @@ it('handles missing metadata and readers who can open existing replies but canno
   expect(closedRoot.findByType(PostActions).props.onReply).toBeUndefined();
 });
 
-it('requests horizontal recommendations for the current video and sorts related posts first', () => {
+it('requests horizontal recommendations for the current video and sorts related posts first', async () => {
   const current = post();
   mockUser = { id: 'reader' };
   const unrelated = post('unrelated', {
@@ -478,7 +486,7 @@ it('requests horizontal recommendations for the current video and sorts related 
     engagement: { ...current.engagement, views: null },
   });
   mockQueryResult = { data: { items: [current, unrelated, portrait, related, hidden] } };
-  const root = render(<VideoRecommendations current={current} columns={2} />);
+  const root = await renderSuggestions(<VideoRecommendations current={current} columns={2} />);
   expect(mockQueryOptions.enabled).toBe(true);
   const { signal } = new AbortController();
   mockQueryOptions.queryFn({ signal });
@@ -495,26 +503,26 @@ it('requests horizontal recommendations for the current video and sorts related 
   expect(root.findAllByType(Image)).toHaveLength(2);
   expect(output()).toContain('1:05');
 
-  render(<VideoRecommendations current={current} />);
+  await renderSuggestions(<VideoRecommendations current={current} />);
   expect(root.findAllByType(Link)).toHaveLength(3);
 });
 
-it('keeps the suggestions rail idle without an active post and supports empty, loading, and retry', () => {
+it('keeps the suggestions rail idle without an active post and supports empty, loading, and retry', async () => {
   const current = post();
   mockAuthResolved = false;
   mockQueryResult = { isPending: true };
-  const root = render(<Rail />);
+  const root = await renderSuggestions(<Rail />);
   expect(mockQueryOptions.enabled).toBe(false);
   expect(output()).not.toContain('No horizontal videos');
 
   mockAuthResolved = true;
   mockQueryResult = { data: { items: [] } };
-  render(<Rail current={current} />);
+  await renderSuggestions(<Rail current={current} />);
   expect(mockQueryOptions.enabled).toBe(true);
   expect(output()).toContain('No horizontal videos');
 
   mockQueryResult = { isError: true };
-  render(<Rail current={current} />);
+  await renderSuggestions(<Rail current={current} />);
   act(() => root.findByType(Button).props.onPress());
   expect(mockRefetch).toHaveBeenCalledTimes(1);
 });

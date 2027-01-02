@@ -27,7 +27,7 @@ import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { useDeckSettings } from '@/components/deck/deckSettings';
 import { useContextColumnAvailable } from '@/components/shell/feedColumns';
-import { TopicInlineWidgets } from '@/components/topic/TopicWidgets';
+import { TopicWidgets } from '@/components/topic/TopicWidgets';
 import { WEB_BASE_URL } from '@/config';
 import { useTrendItemMenu } from '@/hooks/useTrendItemMenu';
 import { ReportModal } from '@/components/report/LazyReportModal';
@@ -244,7 +244,7 @@ export default function TrendScreen() {
           {statsLabel ? <Text style={textStyles.stats}>{statsLabel}</Text> : null}
           {summary ? <Text style={textStyles.summary}>{summary}</Text> : null}
         </View>
-        {!hasRail && term ? <TopicInlineWidgets term={term} /> : null}
+        {!hasRail && term ? <TopicWidgets inline term={term} /> : null}
         <Tabs
           testID="topic-tabs"
           value={sort}

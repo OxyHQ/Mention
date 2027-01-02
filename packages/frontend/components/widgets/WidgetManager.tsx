@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { WhoToFollowWidget } from './WhoToFollowWidget';
 import { TrendsWidget } from './TrendsWidget';
 import { LiveRoomsWidget } from './LiveRoomsWidget';
-import { TopicRailWidgets } from '../topic/TopicWidgets';
+import { TopicWidgets } from '../topic/TopicWidgets';
 import { createLogger } from '@oxy.so/core/logger';
 
 const FaircoinPriceWidget = lazy(() =>
@@ -73,7 +73,7 @@ export function WidgetManager({ screenId, customWidgets = [], topicTerm }: Widge
                 </Suspense>,
               ]
             : []),
-          ...(topicTerm ? [<TopicRailWidgets key="topic" term={topicTerm} />] : []),
+          ...(topicTerm ? [<TopicWidgets key="topic" term={topicTerm} />] : []),
           <TrendsWidget key="trends" divider />,
           <WhoToFollowWidget key="who-to-follow" />,
         ];
