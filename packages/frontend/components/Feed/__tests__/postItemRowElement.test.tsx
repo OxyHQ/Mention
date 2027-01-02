@@ -219,7 +219,7 @@ describe('PostItem row element', () => {
     }
   });
 
-  it('shows the Boost amount on the post row and on a quote card, and follows its changes', () => {
+  it('offers Boost on every post row, shows its amount there and on a quote card, and follows its changes', () => {
     const balance = { currency: 'EUR', amount: 12.5 };
     const paidPromotion = { adId: 'ad-1', isDonation: false };
     const shown = (tree: TestRenderer.ReactTestRenderer) =>
@@ -233,7 +233,7 @@ describe('PostItem row element', () => {
       });
 
     draw(post);
-    expect(shown(tree)).toEqual([]);
+    expect(shown(tree)).toEqual([undefined]);
     // Same id, same `updatedAt`: only the money moved.
     draw({ ...post, promotionBalance: balance, paidPromotion });
     expect(shown(tree)).toEqual([balance]);

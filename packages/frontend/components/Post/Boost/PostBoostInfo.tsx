@@ -30,8 +30,7 @@ export function PostBoostInfo({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  // A signed-out reader has no privacy settings to change.
-  const { user } = useAuth();
+  const { user, signIn } = useAuth();
   const { payer } = promotion;
   const handle = payer ? `@${payer.handle.replace(/^@/, '')}` : '';
   const name = payer?.displayName ? `${payer.displayName} (${handle})` : handle;
@@ -56,7 +55,16 @@ export function PostBoostInfo({
             {t('promotion.privacySettings')}
           </Button>
         </>
-      ) : null}
+      ) : (
+        <Button
+          onPress={() => {
+            onClose();
+            void signIn().catch(() => {});
+          }}
+        >
+          {t('auth.banner.signIn')}
+        </Button>
+      )}
       {[
         { href: BOOST_TRANSPARENCY_URL, label: 'promotion.transparency' },
         { href: OXY_BOOST_TERMS_URL, label: 'promotion.termsLink' },

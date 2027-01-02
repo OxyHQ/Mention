@@ -3871,7 +3871,8 @@
       "pending": "Bu gönderi uygunluk açısından hâlâ inceleniyor.",
       "reported": "Bu gönderi bildirildi ve Boost verilemez.",
       "unavailable": "Bu gönderiye Boost verilemez.",
-      "othersDisabled": "Yazar, diğer hesaplardan gelen Boost'ları kapattı."
+      "othersDisabled": "Yazar, diğer hesaplardan gelen Boost'ları kapattı.",
+      "filmLicense": "Bu filmin lisansı ücretli tanıtıma izin vermiyor."
     },
     "commercialNotice": "Bu gönderiye bir ürünü, hizmeti veya işletmeyi tanıtmak için Boost veriyorsan, bunu gönderide kendin açıkça belirtmelisin. Mention senin yerine reklam etiketi eklemez.",
     "immediateStart": "{{terms}} kabul ediyorum ve boost'un hemen başlamasını istiyorum; uygulandıktan sonra cayma hakkımı kaybettiğimi biliyorum.",

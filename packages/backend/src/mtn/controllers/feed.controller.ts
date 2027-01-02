@@ -852,7 +852,7 @@ class MtnFeedController {
         syncFlattenedItemsWithSlices(response);
       }
 
-      if (currentUserId && context.allowsPaidPromotion) {
+      if (currentUserId) {
         const posts = [
           ...new Set([
             ...response.items,
@@ -860,8 +860,8 @@ class MtnFeedController {
           ]),
         ];
         await Promise.all([
-          attachPromotionBalances(posts, currentUserId),
-          sealPromotionDelivery(posts, currentUserId),
+          attachPromotionBalances(posts),
+          context.allowsPaidPromotion ? sealPromotionDelivery(posts, currentUserId) : undefined,
         ]);
       }
 

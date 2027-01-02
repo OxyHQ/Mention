@@ -2,7 +2,7 @@ import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { MtnConfig } from '@mention/shared-types';
 import { loadPostRecord } from '../posts/postRepository';
 import type { PostRecord } from '../posts/postRecord';
-import { getDb, type DatabaseOrTransaction } from '../postgres';
+import { getDb } from '../postgres';
 import { postBoostAds, postBoostContributions, postBoostDecisions } from '../schema/promotions';
 import { posts } from '../schema/posts';
 import { postRestrictions } from '../../services/monetization/promotion/eligibility';
@@ -56,18 +56,6 @@ const payerPermitted = (payer: ReturnType<typeof sql>) => sql`(
   ${payer} = ${posts.oxyUserId} or not exists (select 1 from user_settings us
     where us.oxy_user_id = ${posts.oxyUserId} and not us.privacy_allow_boosts_from_others)
 )`;
-
-export async function listPromotableRecords(
-  ids: readonly string[],
-  db: DatabaseOrTransaction = getDb(),
-): Promise<Set<string>> {
-  if (ids.length === 0) return new Set();
-  const rows = await db
-    .select({ id: posts.id })
-    .from(posts)
-    .where(and(inArray(posts.id, [...ids]), activePost));
-  return new Set(rows.map(({ id }) => id));
-}
 
 export async function hasBoostBlockingReport(postId: string): Promise<boolean> {
   const [row] = await getDb()
@@ -538,15 +526,6 @@ function withdrawableFor(payer: string) {
     sql`${postBoostAds.withdrawalDeadline} > now() and ${postBoostAds.withdrawalId} is null`,
     sql`${postBoostAds.amountMinor} * 10000 - ${postBoostAds.impressions} * ${impressionPriceMicros} >= ${impressionPriceMicros}`,
   );
-}
-
-export async function listWithdrawablePostIds(postIds: string[], payer: string) {
-  if (!postIds.length) return [];
-  const rows = await getDb()
-    .selectDistinct({ postId: postBoostAds.postId })
-    .from(postBoostAds)
-    .where(and(inArray(postBoostAds.postId, postIds), withdrawableFor(payer)));
-  return rows.map(({ postId }) => postId);
 }
 
 export async function listWithdrawableContributions(

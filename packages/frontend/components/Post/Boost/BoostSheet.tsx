@@ -45,6 +45,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
   'not-classified': 'promotion.ineligible.pending',
   reported: 'promotion.ineligible.reported',
   'others-boost-disabled': 'promotion.ineligible.othersDisabled',
+  'film-license': 'promotion.ineligible.filmLicense',
 };
 
 interface Props {

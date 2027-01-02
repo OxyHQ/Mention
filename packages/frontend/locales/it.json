@@ -3906,7 +3906,8 @@
       "pending": "L’idoneità di questo post è ancora in fase di verifica.",
       "reported": "Questo post è stato segnalato e non può ricevere un Boost.",
       "unavailable": "Questo post non può ricevere un Boost.",
-      "othersDisabled": "Chi ha scritto il post ha disattivato i Boost da parte di altri account."
+      "othersDisabled": "Chi ha scritto il post ha disattivato i Boost da parte di altri account.",
+      "filmLicense": "La licenza di questo film non consente la promozione a pagamento."
     },
     "commercialNotice": "Se dai un Boost a questo post per promuovere un prodotto, un servizio o un’attività, devi indicarlo chiaramente nel post. Mention non aggiungerà per te alcuna etichetta pubblicitaria.",
     "immediateStart": "Accetto i {{terms}} e voglio che il boost inizi subito; so che, una volta applicato, perdo il diritto di recesso.",

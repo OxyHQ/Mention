@@ -10,6 +10,7 @@ import { BoostWithdrawalSettings } from '@/components/settings/BoostWithdrawalSe
 import { authenticatedClient } from '@/utils/api';
 import { presentCancelableSheet, presentSheet } from '@/utils/sheet';
 import { confirmDialog } from '@/utils/alerts';
+import { toast } from '@oxy.so/bloom/toast';
 import { catalogText, catalogTranslationMock } from '@/test-support/catalog';
 import { Link } from '@/lib/navigation/router';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -47,11 +48,13 @@ jest.mock('@/utils/api', () => ({
 jest.mock('@/utils/sheet', () => ({ presentCancelableSheet: jest.fn(), presentSheet: jest.fn() }));
 jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: { error: jest.fn() } }));
+const mockSignIn = jest.fn(async () => undefined);
 let mockSignedIn = true;
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({
     user: mockSignedIn ? { id: 'viewer' } : null,
     canUsePrivateApi: mockSignedIn,
+    signIn: mockSignIn,
   }),
   useOxy: () => ({ activeSessionId: 'session' }),
 }));
@@ -85,9 +88,7 @@ function Actions({ balance }: { balance?: PromotionAmount }) {
     <BloomThemeProvider fonts={false}>
       <PostActions
         t={catalogTranslationMock().useTranslation().t as never}
-        promotionAction={
-          balance ? <BoostAction postId="post-1" authorId="author" balance={balance} /> : undefined
-        }
+        promotionAction={<BoostAction postId="post-1" authorId="author" balance={balance} />}
         engagement={{ likes: 0, replies: 0 }}
         onLike={() => true}
         onRepost={() => {}}
@@ -111,6 +112,8 @@ beforeEach(() => {
   mockLanguage = 'en';
   mockSignedIn = true;
   jest.mocked(presentSheet).mockReset();
+  jest.mocked(toast.error).mockClear();
+  mockSignIn.mockClear();
   boostQueryClient = new QueryClient();
   get.mockReset().mockImplementation(async (url) => {
     if (url === `${endpoint}/checkout`) return { data: review };
@@ -126,24 +129,27 @@ afterEach(async () => {
   if (renderer) await act(async () => renderer.unmount());
 });
 
-it('omits the paid action on posts without a balance and makes no lookup', async () => {
-  await act(async () => {
-    renderer = create(<Actions />);
-  });
-  expect(actions()).toHaveLength(0);
-  expect(get).not.toHaveBeenCalled();
-});
-
-it('shows an icon at zero and removes the action when the post is gone', async () => {
+it('offers Boost on a post that arrives without a balance, and says so when it cannot be boosted', async () => {
   get.mockRejectedValueOnce({ status: 404 });
   await act(async () => {
-    renderer = create(<Actions balance={{ currency: 'EUR', amount: 0 }} />);
+    renderer = create(<Actions />);
   });
   expect(actions()[0].props.count).toBe(0);
   expect(get).not.toHaveBeenCalled();
   await act(async () => actions()[0].props.onPress());
-  expect(actions()).toHaveLength(0);
+  expect(toast.error).toHaveBeenCalledWith(catalogText('promotion.ineligible.unavailable'));
+  expect(actions()[0].props.count).toBe(0);
   expect(present).not.toHaveBeenCalled();
+});
+
+it('shows a signed-out reader the button and asks them to sign in', async () => {
+  mockSignedIn = false;
+  await act(async () => {
+    renderer = create(<Actions />);
+  });
+  await act(async () => actions()[0].props.onPress());
+  expect(mockSignIn).toHaveBeenCalledTimes(1);
+  expect(get).not.toHaveBeenCalled();
 });
 
 it('opens one sheet using a fresh read and shows the latest localized balance', async () => {
@@ -598,17 +604,15 @@ const boosted = () => (
 it('shows a signed-out reader the money behind a boosted post, and its info', async () => {
   mockSignedIn = false;
   await act(async () => {
-    renderer = create(<Actions balance={{ currency: 'EUR', amount: 12.5 }} />);
+    renderer = create(boosted());
   });
-  expect(actions()).toHaveLength(0);
-
-  await act(async () => renderer.update(boosted()));
   expect(actions()[0].props.count).toBe(12.5);
   expect(actions()[0].props.accessibilityLabel).toBe(
     catalogText('promotion.balance', { balance: '€12.50' }),
   );
   await act(async () => actions()[0].props.onPress());
   expect(presentSheet).toHaveBeenCalledTimes(1);
+  expect(mockSignIn).not.toHaveBeenCalled();
   expect(get).not.toHaveBeenCalled();
 });
 
@@ -620,6 +624,21 @@ it('keeps the amount on a boosted post that takes no further top-ups', async () 
   await act(async () => actions()[0].props.onPress());
   expect(actions()[0].props.count).toBe(12.5);
   expect(presentSheet).toHaveBeenCalledTimes(1);
+});
+
+it('offers a signed-out reader the sign-in from Post info', async () => {
+  mockSignedIn = false;
+  const onClose = jest.fn();
+  await act(async () => {
+    renderer = create(
+      <BloomThemeProvider fonts={false}>
+        <PostBoostInfo promotion={promotion} onClose={onClose} />
+      </BloomThemeProvider>,
+    );
+  });
+  await act(async () => button('auth.banner.signIn')?.props.onPress());
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(mockSignIn).toHaveBeenCalledTimes(1);
 });
 
 it('says in Post info that the post has a Boost, who paid and why it is shown', async () => {

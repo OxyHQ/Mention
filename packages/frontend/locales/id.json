@@ -3871,7 +3871,8 @@
       "pending": "Postingan ini masih ditinjau kelayakannya.",
       "reported": "Postingan ini telah dilaporkan dan tidak dapat di-Boost.",
       "unavailable": "Postingan ini tidak dapat di-Boost.",
-      "othersDisabled": "Penulis telah menonaktifkan Boost dari akun lain."
+      "othersDisabled": "Penulis telah menonaktifkan Boost dari akun lain.",
+      "filmLicense": "Lisensi film ini tidak mengizinkan promosi berbayar."
     },
     "commercialNotice": "Jika kamu me-Boost postingan ini untuk mempromosikan produk, layanan, atau bisnis, kamu sendiri wajib menyatakannya dengan jelas pada postingan. Mention tidak akan menambahkan label iklan untukmu.",
     "immediateStart": "Saya menerima {{terms}} dan ingin boost dimulai sekarang; saya memahami bahwa setelah diterapkan, saya kehilangan hak untuk menarik diri.",

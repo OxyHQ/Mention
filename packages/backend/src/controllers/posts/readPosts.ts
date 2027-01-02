@@ -32,8 +32,6 @@ import { POST_PAGE_LIMIT } from './postPageBounds';
 import { resolveViewerPrivacyAndGraph } from '../../utils/privacyHelpers';
 import { getOrLoadPostRecord } from '../../services/posts/postDetailCache';
 import { profileViewerOf } from '../../connectors/profileViewAdmission';
-import { ageBandOf } from '../../utils/ageBand';
-import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
 import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
 import { importRemoteEngagementOnView } from '../../connectors/remoteEngagementImport';
 import { atprotoConnector } from '../../connectors/atproto/AtprotoConnector';
@@ -129,9 +127,7 @@ export const getPostById = async (req: AuthRequest, res: Response) => {
       atprotoConnector.repairVideoOnView(post);
     }
 
-    if (currentUserId && allowsPaidPromotion(ageBandOf(req.user))) {
-      await attachPromotionBalances([hydratedPost], currentUserId, [post]);
-    }
+    if (currentUserId) await attachPromotionBalances([hydratedPost]);
     res.json(hydratedPost);
   } catch (error) {
     logger.error('Error fetching post', error);
