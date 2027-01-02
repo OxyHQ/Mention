@@ -4121,7 +4121,15 @@
       "unavailable": "Aquesta llista no està disponible",
       "unavailableDetail": "Pot ser privada o s’ha suprimit.",
       "titleField": "Títol",
-      "visibility": "Visibilitat"
+      "visibility": "Visibilitat",
+      "edit": "Edita la llista",
+      "delete": "Suprimeix la llista",
+      "deleteTitle": "Vols suprimir aquesta llista?",
+      "deleteMessage": "La llista se suprimeix per a tothom. Els vídeos es queden.",
+      "failed": "No s’ha pogut canviar aquesta llista. Torna-ho a provar.",
+      "moveUp": "Mou amunt",
+      "moveDown": "Mou avall",
+      "remove": "Treu de {{name}}"
     },
     "copyLinkAt": "Copia l’enllaç a {{time}}"
   },

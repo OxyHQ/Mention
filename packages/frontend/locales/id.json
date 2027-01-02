@@ -4081,7 +4081,15 @@
       "unavailable": "Playlist ini tidak tersedia",
       "unavailableDetail": "Mungkin bersifat pribadi, atau sudah dihapus.",
       "titleField": "Judul",
-      "visibility": "Visibilitas"
+      "visibility": "Visibilitas",
+      "edit": "Edit playlist",
+      "delete": "Hapus playlist",
+      "deleteTitle": "Hapus playlist ini?",
+      "deleteMessage": "Playlist dihapus untuk semua orang. Videonya tetap ada.",
+      "failed": "Tidak dapat mengubah playlist ini. Coba lagi.",
+      "moveUp": "Pindahkan ke atas",
+      "moveDown": "Pindahkan ke bawah",
+      "remove": "Hapus dari {{name}}"
     },
     "copyLinkAt": "Salin tautan di {{time}}"
   },

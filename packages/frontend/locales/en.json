@@ -4081,7 +4081,15 @@
       "unavailable": "This playlist isn’t available",
       "unavailableDetail": "It may be private, or it was deleted.",
       "titleField": "Title",
-      "visibility": "Visibility"
+      "visibility": "Visibility",
+      "edit": "Edit playlist",
+      "delete": "Delete playlist",
+      "deleteTitle": "Delete this playlist?",
+      "deleteMessage": "The playlist is deleted for everyone. The videos stay.",
+      "failed": "Couldn’t change this playlist. Try again.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove from {{name}}"
     },
     "copyLinkAt": "Copy link at {{time}}"
   },

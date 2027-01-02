@@ -4081,7 +4081,15 @@
       "unavailable": "この再生リストは利用できません",
       "unavailableDetail": "非公開か、削除された可能性があります。",
       "titleField": "タイトル",
-      "visibility": "公開設定"
+      "visibility": "公開設定",
+      "edit": "再生リストを編集",
+      "delete": "再生リストを削除",
+      "deleteTitle": "この再生リストを削除しますか？",
+      "deleteMessage": "再生リストは全員に対して削除されます。動画は残ります。",
+      "failed": "この再生リストを変更できませんでした。もう一度お試しください。",
+      "moveUp": "上へ移動",
+      "moveDown": "下へ移動",
+      "remove": "{{name}} から削除"
     },
     "copyLinkAt": "{{time}} からのリンクをコピー"
   },

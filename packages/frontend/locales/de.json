@@ -4081,7 +4081,15 @@
       "unavailable": "Diese Playlist ist nicht verfügbar",
       "unavailableDetail": "Sie ist vielleicht privat oder wurde gelöscht.",
       "titleField": "Titel",
-      "visibility": "Sichtbarkeit"
+      "visibility": "Sichtbarkeit",
+      "edit": "Playlist bearbeiten",
+      "delete": "Playlist löschen",
+      "deleteTitle": "Diese Playlist löschen?",
+      "deleteMessage": "Die Playlist wird für alle gelöscht. Die Videos bleiben.",
+      "failed": "Diese Playlist konnte nicht geändert werden. Versuche es erneut.",
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
+      "remove": "Aus {{name}} entfernen"
     },
     "copyLinkAt": "Link bei {{time}} kopieren"
   },

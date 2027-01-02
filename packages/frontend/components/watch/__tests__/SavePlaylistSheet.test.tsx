@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { HydratedPost } from '@mention/shared-types';
 import { MAX_PLAYLIST_TITLE_LENGTH, type Playlist } from '@mention/shared-types/watch';
 import { Button } from '@oxy.so/bloom/button';
-import { Chip } from '@oxy.so/bloom/chip';
+import { RadioGroup } from '@oxy.so/bloom/radio';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { toast } from '@oxy.so/bloom/toast';
 import { signInAs, signOutForTests } from '@/test-support/accountScope';
@@ -39,7 +39,7 @@ jest.mock('@oxy.so/bloom/toast', () => ({
 jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
 jest.mock('@oxy.so/bloom/checkbox', () => ({ Checkbox: 'Checkbox' }));
-jest.mock('@oxy.so/bloom/chip', () => ({ Chip: 'Chip', ChipRow: 'ChipRow' }));
+jest.mock('@oxy.so/bloom/radio', () => ({ RadioGroup: 'RadioGroup' }));
 jest.mock('@oxy.so/bloom/text-field', () => ({ TextField: 'TextField', TextFieldInput: 'Input' }));
 jest.mock('@oxy.so/bloom/dialog', () => ({ useDialogHeader: jest.fn() }));
 jest.mock('@oxy.so/bloom/icons/OxyAdd', () => ({ OxyAdd: () => null }));
@@ -75,9 +75,7 @@ function root() {
 const checkbox = (label: string) => root().findByProps({ label }).props;
 const button = (label: string) =>
   root().find(({ type, props }) => type === Button && props.children === label).props;
-const chip = (value: string) =>
-  root().find(({ type, props }) => type === Chip && props.children === `watch.playlists.${value}`)
-    .props;
+const visibility = () => root().findByType(RadioGroup).props;
 function Watch({ children }: { children?: ReactNode }) {
   const save = useWatchSave(post, commands);
   return (
@@ -220,18 +218,18 @@ it('keeps a rejected create editable and saves the trimmed title and chosen visi
   await settle(() => button('watch.save.newPlaylist').onPress());
   const field = () => root().findByType(TextFieldInput).props;
   expect(field().maxLength).toBe(MAX_PLAYLIST_TITLE_LENGTH);
-  expect(chip('private').selected).toBe(true);
+  expect(visibility().value).toBe('private');
   await settle(() => field().onChangeText('   '));
   expect(button('watch.save.create').disabled).toBe(true);
   api.post.mockRejectedValueOnce(new Error('failed'));
   await settle(() => field().onChangeText(' Films '));
-  await settle(() => chip('unlisted').onPress());
+  await settle(() => visibility().onValueChange('unlisted'));
   await settle(() => field().onSubmitEditing());
   expect(toast).toHaveBeenCalledWith(
     'watch.save.createFailed',
     expect.objectContaining({ type: 'error' }),
   );
-  expect(chip('unlisted').selected).toBe(true);
+  expect(visibility().value).toBe('unlisted');
   expect(field().value).toBe(' Films ');
   const created = { ...mix, id: 'film', title: 'Films', visibility: 'unlisted' };
   api.post

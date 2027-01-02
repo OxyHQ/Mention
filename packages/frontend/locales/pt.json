@@ -4121,7 +4121,15 @@
       "unavailable": "Esta playlist não está disponível",
       "unavailableDetail": "Ela pode ser privada ou foi excluída.",
       "titleField": "Título",
-      "visibility": "Visibilidade"
+      "visibility": "Visibilidade",
+      "edit": "Editar playlist",
+      "delete": "Excluir playlist",
+      "deleteTitle": "Excluir esta playlist?",
+      "deleteMessage": "A playlist é excluída para todos. Os vídeos continuam.",
+      "failed": "Não foi possível alterar esta playlist. Tente de novo.",
+      "moveUp": "Mover para cima",
+      "moveDown": "Mover para baixo",
+      "remove": "Remover de {{name}}"
     },
     "copyLinkAt": "Copiar link em {{time}}"
   },

@@ -4081,7 +4081,15 @@
       "unavailable": "Bu oynatma listesi kullanılamıyor",
       "unavailableDetail": "Gizli olabilir ya da silinmiş.",
       "titleField": "Başlık",
-      "visibility": "Görünürlük"
+      "visibility": "Görünürlük",
+      "edit": "Oynatma listesini düzenle",
+      "delete": "Oynatma listesini sil",
+      "deleteTitle": "Bu oynatma listesi silinsin mi?",
+      "deleteMessage": "Oynatma listesi herkes için silinir. Videolar kalır.",
+      "failed": "Bu oynatma listesi değiştirilemedi. Tekrar dene.",
+      "moveUp": "Yukarı taşı",
+      "moveDown": "Aşağı taşı",
+      "remove": "{{name}} listesinden kaldır"
     },
     "copyLinkAt": "{{time}} anındaki bağlantıyı kopyala"
   },
