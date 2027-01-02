@@ -4133,7 +4133,11 @@
   },
   "getTheApp": {
     "scan": "扫码获取应用",
-    "title": "获取应用"
+    "title": "获取应用",
+    "googlePlay": "从 Google Play 下载",
+    "install": "安装网页应用",
+    "installFailed": "无法打开安装提示。",
+    "shareFailed": "无法分享链接。"
   },
   "ethos": {
     "notice": {

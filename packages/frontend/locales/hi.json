@@ -4133,7 +4133,11 @@
   },
   "getTheApp": {
     "scan": "ऐप पाने के लिए स्कैन करें",
-    "title": "ऐप पाएं"
+    "title": "ऐप पाएं",
+    "googlePlay": "Google Play से डाउनलोड करें",
+    "install": "वेब ऐप इंस्टॉल करें",
+    "installFailed": "इंस्टॉल करने की विंडो नहीं खुल सकी।",
+    "shareFailed": "लिंक शेयर नहीं किया जा सका।"
   },
   "ethos": {
     "notice": {

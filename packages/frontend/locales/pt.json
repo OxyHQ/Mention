@@ -4173,7 +4173,11 @@
   },
   "getTheApp": {
     "scan": "Escaneie para baixar o app",
-    "title": "Baixe o app"
+    "title": "Baixe o app",
+    "googlePlay": "Transferir no Google Play",
+    "install": "Instalar a aplicação web",
+    "installFailed": "Não foi possível abrir a janela de instalação.",
+    "shareFailed": "Não foi possível partilhar a ligação."
   },
   "ethos": {
     "notice": {

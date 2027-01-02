@@ -4133,7 +4133,11 @@
   },
   "getTheApp": {
     "scan": "Scan to get the app",
-    "title": "Get the app"
+    "title": "Get the app",
+    "googlePlay": "Get it on Google Play",
+    "install": "Install web app",
+    "installFailed": "Couldn’t open the installation prompt.",
+    "shareFailed": "Couldn’t share the link."
   },
   "ethos": {
     "notice": {

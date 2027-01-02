@@ -4133,7 +4133,11 @@
   },
   "getTheApp": {
     "scan": "スキャンしてアプリを入手",
-    "title": "アプリを入手"
+    "title": "アプリを入手",
+    "googlePlay": "Google Play で入手",
+    "install": "ウェブアプリをインストール",
+    "installFailed": "インストール画面を開けませんでした。",
+    "shareFailed": "リンクを共有できませんでした。"
   },
   "ethos": {
     "notice": {

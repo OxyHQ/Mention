@@ -4133,7 +4133,11 @@
   },
   "getTheApp": {
     "scan": "Scannen, um die App zu holen",
-    "title": "Hol dir die App"
+    "title": "Hol dir die App",
+    "googlePlay": "Bei Google Play herunterladen",
+    "install": "Web-App installieren",
+    "installFailed": "Das Installationsfenster konnte nicht geöffnet werden.",
+    "shareFailed": "Der Link konnte nicht geteilt werden."
   },
   "ethos": {
     "notice": {

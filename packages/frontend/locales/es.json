@@ -4173,7 +4173,11 @@
   },
   "getTheApp": {
     "scan": "Escanea para obtener la app",
-    "title": "Obtén la app"
+    "title": "Obtén la app",
+    "googlePlay": "Descargar en Google Play",
+    "install": "Instalar la app web",
+    "installFailed": "No se pudo abrir el diálogo de instalación.",
+    "shareFailed": "No se pudo compartir el enlace."
   },
   "ethos": {
     "notice": {

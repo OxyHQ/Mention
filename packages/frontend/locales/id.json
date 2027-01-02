@@ -4133,7 +4133,11 @@
   },
   "getTheApp": {
     "scan": "Pindai dan unduh aplikasi",
-    "title": "Dapatkan aplikasinya"
+    "title": "Dapatkan aplikasinya",
+    "googlePlay": "Unduh di Google Play",
+    "install": "Instal aplikasi web",
+    "installFailed": "Jendela penginstalan tidak dapat dibuka.",
+    "shareFailed": "Tautan tidak dapat dibagikan."
   },
   "ethos": {
     "notice": {
