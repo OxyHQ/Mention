@@ -47,6 +47,8 @@ jest.mock('expo-router', () => ({
 
 jest.mock('@/lib/oxyServices', () => ({
   oxyServices: {
+    http: { getSessionEpoch: () => mockSessionEpoch },
+    appData: { get: jest.fn().mockResolvedValue(null) },
     assets: {
       upload: jest.fn(
         () =>
@@ -149,6 +151,8 @@ function mountWithCapture() {
 }
 
 const settleUpload = async () => {
+  // Photo preparation reads the viewer's quality preference before starting the transfer.
+  await flushMicrotasks();
   await act(async () => {
     mockResolveUpload?.({ file: { id: 'file_1', contentType: 'image/jpeg' } });
     await Promise.resolve();
@@ -244,6 +248,8 @@ describe('posting a capture', () => {
     const { oxyServices } = jest.requireMock('@/lib/oxyServices') as {
       oxyServices: { assets: { upload: jest.Mock } };
     };
+    await flushMicrotasks();
+    expect(mockResolveUpload).toBeDefined();
     const signal = oxyServices.assets.upload.mock.calls.at(-1)?.[1].signal;
     expect(signal.aborted).toBe(false);
     mockPrivatePending = true;
@@ -285,6 +291,8 @@ describe('posting a capture', () => {
     act(() => {
       void (capturedProps.onAddText as () => Promise<void>)();
     });
+    await flushMicrotasks();
+    expect(mockResolveUpload).toBeDefined();
     mockSessionEpoch += 1;
     await settleUpload();
     expect(mockSetPendingShareMedia).not.toHaveBeenCalled();
