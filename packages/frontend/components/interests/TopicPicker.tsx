@@ -42,7 +42,7 @@ function Grid({ query, choices, profiles }: PickerProps & { choices: TopicChoice
   const locale = i18n.resolvedLanguage;
   const search = query.trim();
   const catalogue = useQuery({
-    queryKey: [...publicQueryKeys.topicCatalogue(search), locale],
+    queryKey: publicQueryKeys.localizedTopicCatalogue(search, locale),
     queryFn: () => (search ? topicService.search(search, 40) : topicService.getCategories(locale)),
     staleTime: 5 * 60_000,
     retry: false,
@@ -56,7 +56,7 @@ function Grid({ query, choices, profiles }: PickerProps & { choices: TopicChoice
   const seed =
     !search && last === debounced && last && choices.selected.has(last) ? last : undefined;
   const related = useQuery({
-    queryKey: [...publicQueryKeys.topicCatalogue(''), 'related', locale, seed],
+    queryKey: publicQueryKeys.relatedTopics(locale, seed),
     enabled: !!seed,
     queryFn: async ({ signal }) => {
       if (!seed) return [];

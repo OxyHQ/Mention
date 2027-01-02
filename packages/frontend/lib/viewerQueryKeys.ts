@@ -75,6 +75,10 @@ export const publicQueryKeys = {
    * of it is a separate, viewer-scoped key.
    */
   topicCatalogue: (query: string) => [...PUBLIC_ROOT, 'topic-catalogue', query] as const,
+  localizedTopicCatalogue: (query: string, locale?: string) =>
+    [...publicQueryKeys.topicCatalogue(query), locale] as const,
+  relatedTopics: (locale?: string, seed?: string) =>
+    [...publicQueryKeys.topicCatalogue(''), 'related', locale, seed] as const,
   trendingHistory: () => [...PUBLIC_ROOT, 'trending-history'] as const,
   /**
    * The generated summary of one trend, keyed by its TERM (the stable identity)
@@ -676,6 +680,12 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'recommendation-filters'] as const,
   recommendations: (viewerId: ViewerId, excludeTypesCsv: string) =>
     [...viewerQueryKeys.all(viewerId), 'recommendations', excludeTypesCsv] as const,
+  topicRecommendations: (viewerId: ViewerId, excludeTypesCsv: string, topic?: string) =>
+    [...viewerQueryKeys.recommendations(viewerId, excludeTypesCsv), 'topic', topic] as const,
+  welcomeProfileFollow: (viewerId: ViewerId, id?: string) =>
+    [...viewerQueryKeys.all(viewerId), 'welcome-profile', ...(id ? [id] : [])] as const,
+  toggleTopic: (viewerId: ViewerId) =>
+    [...viewerQueryKeys.followedTopics(viewerId), 'toggle'] as const,
   infiniteRecommendations: (viewerId: ViewerId, excludeTypesCsv: string) =>
     [...viewerQueryKeys.all(viewerId), 'recommendations', 'infinite', excludeTypesCsv] as const,
   newestUsers: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'newest-users'] as const,

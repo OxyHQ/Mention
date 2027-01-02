@@ -108,7 +108,7 @@ export function useTopicFollows(preview = false) {
     },
   });
 
-  const mutationKey = [...key, 'toggle'];
+  const mutationKey = viewerQueryKeys.toggleTopic(viewer);
   const pending = useMutationState<Change>({
     filters: { mutationKey, status: 'pending' },
     select: (m) => m.state.variables as Change,

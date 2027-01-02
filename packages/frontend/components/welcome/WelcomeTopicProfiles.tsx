@@ -31,7 +31,7 @@ function ProfileChip({ profile, people, preview }: Props & { profile: ProfileDat
   const chosen = people.chosen.includes(id);
   const { followData, followAllUsers, unfollowAllUsers } = useFollow([id]);
   const change = useMutation({
-    mutationKey: [...viewerQueryKeys.all(user?.id), 'welcome-profile', id],
+    mutationKey: viewerQueryKeys.welcomeProfileFollow(user?.id, id),
     networkMode: 'always',
     retry: false,
     mutationFn: async () => {
@@ -84,7 +84,7 @@ export function WelcomeTopicProfiles({ topic, people, preview }: Props & { topic
   });
   const excludeTypes = filters.data && deriveExcludeTypes(filters.data).join(',');
   const suggestions = useQuery({
-    queryKey: [...viewerQueryKeys.recommendations(viewer, excludeTypes ?? ''), 'topic', topic],
+    queryKey: viewerQueryKeys.topicRecommendations(viewer, excludeTypes ?? '', topic),
     enabled: enabled && filters.isSuccess,
     queryFn: async ({ signal }) => {
       const response = await authenticatedClient.get<{ recommendations?: ProfileData[] }>(

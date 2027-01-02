@@ -186,7 +186,7 @@ function Journey({
   const topics = useTopicFollows(preview);
   const people = useWelcomePeople(step === 'people', preview);
   const choosingProfile =
-    useIsMutating({ mutationKey: [...viewerQueryKeys.all(user?.id), 'welcome-profile'] }) > 0;
+    useIsMutating({ mutationKey: viewerQueryKeys.welcomeProfileFollow(user?.id) }) > 0;
   const lock = useRef(false);
   const [saving, setSaving] = useState(false);
   const busy = saving || complete.isPending || choosingProfile || topics.saving;
