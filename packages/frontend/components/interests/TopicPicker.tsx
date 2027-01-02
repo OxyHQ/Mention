@@ -1,16 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import {
-  useFollowedTopics,
-  useTopicFollowTarget,
-  type FollowedTopic,
-} from '@/hooks/useTopicFollows';
+import { useFollowedTopics, useFollowTopic, type FollowedTopic } from '@/hooks/useTopicFollows';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { topicFollowUri } from '@/services/followGraph';
 import { topicService } from '@/services/topicService';
+import { normalizeApiError } from '@/utils/apiError';
 import { Button } from '@oxy.so/bloom/button';
+import { toast } from '@oxy.so/bloom/toast';
 import { Muted } from '@oxy.so/bloom/typography';
 import type { TopicData } from '@oxy.so/core';
 import { resolveFollowPrimaryAction, useAuth, useFollowTarget } from '@oxy.so/services/ui/client';
@@ -35,12 +33,10 @@ export function TopicPicker({ query }: { query: string }) {
   const { canUsePrivateApi } = useAuth();
   const trimmedQuery = query.trim();
 
-  // Topics whose follow target the server refused. Reported by the chips, so the
-  // grid can say why they are inert instead of leaving them silently disabled.
-  const [unavailable, setUnavailable] = useState<ReadonlySet<string>>(() => new Set());
-  const markUnavailable = useCallback((slug: string) => {
-    setUnavailable((previous) => (previous.has(slug) ? previous : new Set(previous).add(slug)));
-  }, []);
+  // Set when the server refuses a follow, so the grid can say why the press did
+  // nothing instead of leaving the chip to fall back in silence.
+  const [refused, setRefused] = useState(false);
+  const markRefused = useCallback(() => setRefused(true), []);
 
   const catalogue = useQuery({
     queryKey: publicQueryKeys.topicCatalogue(trimmedQuery),
@@ -98,7 +94,7 @@ export function TopicPicker({ query }: { query: string }) {
           <Muted>{t('settings.interests.signInRequiredDesc')}</Muted>
         </View>
       )}
-      {unavailable.size > 0 ? (
+      {refused || followed.isError ? (
         <View className="px-4 pt-4">
           <Muted>{t('settings.interests.followUnavailable')}</Muted>
         </View>
@@ -113,7 +109,7 @@ export function TopicPicker({ query }: { query: string }) {
             // asked yet", and offering to follow something already followed is
             // the one mistake this grid must not make.
             followsReady={followed.isReady}
-            onUnavailable={markUnavailable}
+            onRefused={markRefused}
           />
         ))}
       </View>
@@ -125,26 +121,21 @@ interface TopicChipProps {
   topic: TopicData;
   seeded: FollowedTopic | undefined;
   followsReady: boolean;
-  onUnavailable: (slug: string) => void;
+  onRefused: () => void;
 }
 
 /** Binds the shared follow state machine to a Bloom selection control. */
-function TopicChip({ topic, seeded, followsReady, onUnavailable }: TopicChipProps) {
+function TopicChip({ topic, seeded, followsReady, onRefused }: TopicChipProps) {
   const { t } = useTranslation();
 
-  const { targetId, error } = useTopicFollowTarget({
-    slug: topic.slug,
-    displayName: topic.displayName,
-    ...(topic.icon ? { icon: topic.icon } : {}),
-    ...(seeded ? { seededTargetId: seeded.targetId } : {}),
-  });
+  const followTopic = useFollowTopic(topic.slug);
+  const follow = useFollowTarget(
+    seeded?.targetId,
+    seeded ? { initialStatus: seeded.status } : undefined,
+  );
 
-  useEffect(() => {
-    if (error) onUnavailable(topic.slug);
-  }, [error, onUnavailable, topic.slug]);
-
-  const follow = useFollowTarget(targetId, seeded ? { initialStatus: seeded.status } : undefined);
-
+  // A first follow shows as soon as it is pressed and falls back if refused.
+  const isFollowing = follow.isFollowing || followTopic.isPending;
   const isOffHere = follow.isFollowing && follow.status.applicationMode === 'disabled';
 
   /*
@@ -158,7 +149,17 @@ function TopicChip({ topic, seeded, followsReady, onUnavailable }: TopicChipProp
    * upstream becomes a type error here instead of a press that silently does
    * nothing.
    */
-  const onPress = useCallback(() => {
+  const onPress = () => {
+    if (!seeded) {
+      followTopic.mutate(undefined, {
+        onError: (error) => {
+          const { status = 0 } = normalizeApiError(error);
+          if (status >= 400 && status < 500 && status !== 429) onRefused();
+          else toast(t('common.error'), { type: 'error' });
+        },
+      });
+      return;
+    }
     const action = resolveFollowPrimaryAction({
       isFollowing: follow.isFollowing,
       applicationMode: follow.status.applicationMode,
@@ -178,21 +179,18 @@ function TopicChip({ topic, seeded, followsReady, onUnavailable }: TopicChipProp
         throw new Error(`Unhandled follow action: ${String(unhandled)}`);
       }
     }
-  }, [follow]);
+  };
 
-  /*
-   * Inert until BOTH the sweep has settled and a target exists. Pressing
-   * earlier would either act on a relationship whose state is not yet known or
-   * address a row that does not exist yet.
-   */
-  const disabled = !followsReady || !targetId || follow.isPending;
+  // Inert until the sweep has settled: pressing earlier would act on a
+  // relationship whose state is not yet known.
+  const disabled = !followsReady || follow.isPending || followTopic.isPending;
 
   const label = topic.displayName || topic.slug;
 
   return (
     <Button
       size="sm"
-      appearance={follow.isFollowing && !isOffHere ? 'solid' : 'subtle'}
+      appearance={isFollowing && !isOffHere ? 'solid' : 'subtle'}
       tone="neutral"
       onPress={onPress}
       disabled={disabled}
@@ -202,7 +200,7 @@ function TopicChip({ topic, seeded, followsReady, onUnavailable }: TopicChipProp
               topic: label,
               defaultValue: 'Show {{topic}} in Mention again',
             })
-          : follow.isFollowing
+          : isFollowing
             ? t('settings.interests.chipUnfollow', {
                 topic: label,
                 defaultValue: 'Unfollow {{topic}}',
@@ -212,7 +210,7 @@ function TopicChip({ topic, seeded, followsReady, onUnavailable }: TopicChipProp
                 defaultValue: 'Follow {{topic}}',
               })
       }
-      aria-pressed={follow.isFollowing && !isOffHere}
+      aria-pressed={isFollowing && !isOffHere}
     >
       {label}
     </Button>

@@ -11,6 +11,7 @@ import {
   useState,
   type PropsWithChildren,
 } from 'react';
+import { loadSettingsModal } from './settingsModalChunk';
 import {
   isSettingsPage,
   onSettingsRequest,
@@ -21,7 +22,7 @@ import {
 // The dialog and its pages load on the first open request, not at startup:
 // this provider wraps the whole app, and the dialog is never visible before
 // someone asks for it.
-const MentionSettingsModal = lazy(() => import('./MentionSettingsModal'));
+const MentionSettingsModal = lazy(loadSettingsModal);
 
 export { SETTINGS_PAGE_IDS, settingsPageFromRoute };
 

@@ -504,10 +504,12 @@ const PostAttachmentImage: React.FC<{
   const imageContent = (
     <View className={onPress ? undefined : boxClass} style={onPress ? styles.fullSize : boxStyle}>
       {lazyImage}
+      {/* In the end corner: a caption or credit inside a picture starts at the
+          other one, and the badge sat on its first words. */}
       {hasAlt && !covered && (
         <View
           pointerEvents="none"
-          className="absolute bottom-1 left-1 bg-black/60 rounded px-1 py-0.5"
+          className="absolute right-1.5 bottom-1.5 rounded bg-black/60 px-1 py-px"
         >
           <Text className="text-white text-[10px] font-bold">ALT</Text>
         </View>

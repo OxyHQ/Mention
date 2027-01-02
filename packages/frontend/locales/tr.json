@@ -908,7 +908,9 @@
     "joined": "Katılma tarihi",
     "links": {
       "title": "Bağlantılar",
-      "supportOn": "{{provider}} üzerinden destekle"
+      "supportOn": "{{provider}} üzerinden destekle",
+      "showMore_one": "{{count}} bağlantı daha göster",
+      "showMore_other": "{{count}} bağlantı daha göster"
     },
     "media": {
       "title": "Profil medyası",
@@ -1376,7 +1378,8 @@
       "look": "Görünüm",
       "oxyAccount": "Oxy hesabı",
       "notSet": "Ayarlanmadı",
-      "linksCount": "{{count}} bağlantı",
+      "linksCount_one": "{{count}} bağlantı",
+      "linksCount_other": "{{count}} bağlantı",
       "signInRequired": "Profilini özelleştirmek için giriş yap",
       "signInRequiredDesc": "Profil düzenini ve vurgu rengini seç.",
       "layout": "Profil düzeni",

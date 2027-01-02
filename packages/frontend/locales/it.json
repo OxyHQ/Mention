@@ -925,7 +925,10 @@
     "joined": "Iscritto",
     "links": {
       "title": "Link",
-      "supportOn": "Supporta su {{provider}}"
+      "supportOn": "Supporta su {{provider}}",
+      "showMore_one": "Mostra un altro link",
+      "showMore_many": "Mostra altri {{count}} di link",
+      "showMore_other": "Mostra altri {{count}} link"
     },
     "media": {
       "title": "Contenuto del profilo",
@@ -1396,7 +1399,9 @@
       "look": "Aspetto",
       "oxyAccount": "Account Oxy",
       "notSet": "Non impostato",
-      "linksCount": "{{count}} link",
+      "linksCount_one": "{{count}} link",
+      "linksCount_many": "{{count}} di link",
+      "linksCount_other": "{{count}} link",
       "signInRequired": "Accedi per personalizzare il tuo profilo",
       "signInRequiredDesc": "Scegli il layout del tuo profilo e il colore d'accento.",
       "layout": "Layout del profilo",

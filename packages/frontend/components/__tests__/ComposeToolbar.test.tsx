@@ -1,5 +1,5 @@
 import type React from 'react';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import ComposeToolbar from '@/components/ComposeToolbar';
 import { OxyTimeFill } from '@oxy.so/bloom/icons/OxyTimeFill';
@@ -364,30 +364,16 @@ describe('ComposeToolbar — the lane control', () => {
 });
 
 describe('ComposeToolbar — fitting the screen', () => {
-  // Every caller puts the row in a `flexDirection: 'row'` wrapper. A horizontal
-  // ScrollView there is as wide as its CONTENT unless it may shrink, so with a
-  // full row of icons the scroller outgrew the screen: nothing to scroll, and
-  // the last icon clipped at the right edge (OxyHQ/Mention#1140).
-  it('shrinks to the row it sits in, so the icons scroll instead of overflowing', () => {
-    const tree = render(EVERY_HANDLER);
-    const scroller = tree.root.findByType(ScrollView);
-    const style = StyleSheet.flatten(scroller.props.style);
-
-    expect(scroller.props.horizontal).toBe(true);
-    expect(style.flexShrink).toBe(1);
-    expect(style.minWidth).toBe(0);
-
-    act(() => tree.unmount());
-  });
-
-  it('keeps the last icon off the screen edge', () => {
+  // Every caller puts the row in a `flexDirection: 'row'` wrapper. Unless it may
+  // shrink there it is as wide as its icons on one line, and the last ones are
+  // clipped at the edge instead of wrapping (OxyHQ/Mention#1140).
+  it('wraps inside the row it sits in, clear of both edges', () => {
     const tree = render({ ...EVERY_HANDLER, contentPaddingLeft: 68 });
-    const content = StyleSheet.flatten(
-      tree.root.findByType(ScrollView).props.contentContainerStyle,
-    );
+    expect(tree.root.findAllByType(ScrollView)).toHaveLength(0);
+    const row = StyleSheet.flatten(tree.root.findAllByType(View)[0].props.style);
 
-    expect(content.paddingLeft).toBe(68);
-    expect(content.paddingRight).toBeGreaterThan(0);
+    expect(row).toMatchObject({ flexWrap: 'wrap', flexShrink: 1, minWidth: 0, paddingLeft: 68 });
+    expect(row.paddingRight).toBeGreaterThan(0);
 
     act(() => tree.unmount());
   });

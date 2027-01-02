@@ -205,6 +205,39 @@ describe('useProfileData — the viewer’s own profile', () => {
     act(() => renderer.unmount());
   });
 
+  it('shows the first of the account’s saved places as its location', async () => {
+    const places = jest.fn();
+    function Place() {
+      places(useProfileData('fixture').data?.primaryLocation);
+      return null;
+    }
+    for (const [locations, expected] of [
+      [
+        [
+          { id: 'a', name: ' Barcelona ' },
+          { id: 'b', name: 'Girona' },
+        ],
+        'Barcelona',
+      ],
+      [[], undefined],
+      [[{ id: 'a' }], undefined],
+    ]) {
+      mockViewer.current = { ...user('owner', 'fixture', 'Fixture'), locations } as User;
+      mockFetchProfile.mockResolvedValue(mockViewer.current);
+      let renderer!: TestRenderer.ReactTestRenderer;
+      act(() => {
+        renderer = TestRenderer.create(
+          <QueryClientProvider client={new QueryClient()}>
+            <Place />
+          </QueryClientProvider>,
+        );
+      });
+      await settle();
+      expect(places).toHaveBeenLastCalledWith(expected);
+      act(() => renderer.unmount());
+    }
+  });
+
   it('reads the private hasStories hint only in the owner’s design request', async () => {
     mockViewer.current = user('owner', 'fixture', 'Fixture');
     mockFetchProfile.mockResolvedValue(mockViewer.current);

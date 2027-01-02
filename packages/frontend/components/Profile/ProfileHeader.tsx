@@ -1,5 +1,5 @@
 import { useScrollOffset } from '@oxy.so/bloom/layout';
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useEffect } from 'react';
 import { View } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import Animated, {
@@ -20,6 +20,7 @@ import { useSurfaceFill } from '@oxy.so/bloom/styles';
 
 import { RiLineChartLine } from '@oxy.so/bloom/icons/RiLineChartLine';
 import { RiSettings3Line } from '@oxy.so/bloom/icons/RiSettings3Line';
+import { preloadSettingsModal } from '@/components/settings/settingsModalChunk';
 import { requestSettings } from '@/components/settings/settingsRoutes';
 import { useFederatedFollowSync } from './hooks/useFederatedFollowSync';
 import { LAYOUT, PUBLICATION_AVATAR_RING, PUBLICATION_AVATAR_SIZE } from './types';
@@ -68,6 +69,12 @@ export const ProfileHeader = memo(function ProfileHeader({
     ? 'flex-row flex-wrap justify-center items-center gap-2'
     : 'flex-row flex-wrap justify-end items-center gap-2';
   useFederatedFollowSync(profileId, isFederated, actorUri);
+
+  // Edit profile and Settings are the owner's two main actions here.
+  const ownsProfile = Boolean(isOwnProfile && currentUsername === username);
+  useEffect(() => {
+    if (ownsProfile) preloadSettingsModal();
+  }, [ownsProfile]);
 
   // Normalized 0 → 1 collapse driver for the avatar shrink, derived on the UI
   // thread from this profile's own Screen offset, so a previous route cannot
@@ -165,7 +172,7 @@ export const ProfileHeader = memo(function ProfileHeader({
       </View>
       {publicationIdentity}
       <View className={publication ? 'w-full mt-3' : 'flex-1 min-w-0 ml-3'}>
-        {isOwnProfile && currentUsername === username ? (
+        {ownsProfile ? (
           <View className={controls}>
             <Button appearance="subtle" tone="neutral" onPress={openEditProfile}>
               {t('profile.editProfile')}

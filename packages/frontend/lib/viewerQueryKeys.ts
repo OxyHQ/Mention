@@ -591,16 +591,6 @@ export const viewerQueryKeys = {
   followedTopics: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'follow-graph', 'topics'] as const,
   /**
-   * The registered target id for ONE canonical URI.
-   *
-   * Keyed on the URI rather than on the slug or account id it was built from:
-   * the URI is the identity the graph resolves, so two callers that build the
-   * same one share a cache entry and two that build different ones cannot
-   * silently collide.
-   */
-  followGraphTarget: (viewerId: ViewerId, uri: string) =>
-    [...viewerQueryKeys.all(viewerId), 'follow-graph', 'target', uri] as const,
-  /**
    * The viewer's own settings document (`GET /profile/settings/me`): appearance,
    * privacy, feed ranking, notification and embed preferences. ONE cached copy
    * every settings consumer reads (`lib/viewerSettings`).

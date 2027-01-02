@@ -908,7 +908,9 @@
     "joined": "Dabei seit",
     "links": {
       "title": "Links",
-      "supportOn": "Unterstützen auf {{provider}}"
+      "supportOn": "Unterstützen auf {{provider}}",
+      "showMore_one": "{{count}} weiteren Link anzeigen",
+      "showMore_other": "{{count}} weitere Links anzeigen"
     },
     "media": {
       "title": "Profilmedien",
@@ -1376,7 +1378,8 @@
       "look": "Aussehen",
       "oxyAccount": "Oxy-Konto",
       "notSet": "Nicht festgelegt",
-      "linksCount": "{{count}} Links",
+      "linksCount_one": "{{count}} Link",
+      "linksCount_other": "{{count}} Links",
       "signInRequired": "Melde dich an, um dein Profil anzupassen",
       "signInRequiredDesc": "Wähle dein Profillayout und deine Akzentfarbe.",
       "layout": "Profillayout",

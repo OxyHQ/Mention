@@ -33,7 +33,7 @@ jest.mock('@oxy.so/bloom/chip', () => {
   };
 });
 // The mocked Chip, as the rendered tree names it.
-import { Chip as MockChip } from '@oxy.so/bloom/chip';
+import { CappedChipRow as MockRow, Chip as MockChip } from '@oxy.so/bloom/chip';
 jest.mock('@oxy.so/bloom/item', () => ({ Item: () => null }));
 jest.mock('@oxy.so/bloom/icons/RiExternalLinkLine', () => ({ RiExternalLinkLine: () => null }));
 jest.mock('@oxy.so/bloom/icons/RiLink', () => ({ RiLink: () => null }));
@@ -85,6 +85,22 @@ describe('ProfileLinkChips', () => {
     });
     const labels = pillLabels(tree);
     expect(labels).toEqual(['My site', 'github.com/nate']);
+  });
+
+  // Bloom keeps the fold pill mounted to measure it, so its text is read with
+  // nothing folded too: that is where "+0" came from.
+  it('never says "+0": one link has no fold, and an unused fold has no number', () => {
+    const link = (id: string) => ({ id, url: `https://example.com/${id}` });
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(<ProfileLinkChips links={[link('a')]} />);
+    });
+    expect(tree.root.findAllByType(MockRow)).toHaveLength(0);
+    expect(pillLabels(tree)).toEqual(['example.com/a']);
+
+    act(() => tree.update(<ProfileLinkChips links={[link('a'), link('b')]} />));
+    const { moreLabel } = tree.root.findByType(MockRow).props;
+    expect([0, 3].map((hidden) => moreLabel?.(hidden))).toEqual(['', '+3']);
   });
 
   it('opens the link when its pill is pressed', async () => {

@@ -9,7 +9,7 @@
  * ## Why there is no namespace claim and no kind registration here
  *
  * `docs/FOLLOWS.md` opens with three onboarding calls — claim a namespace,
- * register your kinds, resolve a target — and Mention makes exactly ONE of them.
+ * register your kinds, resolve a target — and Mention makes none of them.
  * The only thing it lets a person follow through this graph is a TOPIC, and a
  * topic is Oxy's: migration `0016_follow_graph.sql` seeds `oxy.topic` as a
  * PLATFORM kind with a NULL `application_id`, already declaring

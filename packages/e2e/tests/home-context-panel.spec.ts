@@ -17,7 +17,7 @@ const receivesPointer = (target: Locator, top = false) =>
     return node.contains(document.elementFromPoint(x + width / 2, y + (checkTop ? 2 : height / 2)));
   }, top);
 
-test('Guest Home keeps search and the floating QR usable through the last context link', async ({
+test('Guest Home keeps search pinned and ends its panel with the app QR, clear of every name', async ({
   page,
   candidate,
 }) => {
@@ -49,7 +49,9 @@ test('Guest Home keeps search and the floating QR usable through the last contex
   const search = panel.getByPlaceholder('Search Mention', { exact: true });
   const qr = page.getByTestId('get-the-app-qr');
   const last = panel.getByText('CrowdSource', { exact: true });
-  await expect(qr).toBeInViewport({ ratio: 1 });
+  await expect(qr).toBeVisible();
+  // One code, in the panel's own flow: floating, it covered the accounts' names.
+  await expect(panel.getByTestId('get-the-app-qr')).toHaveCount(1);
   await expect(last).toBeVisible();
   await expect(panel.getByText('Panel topic 5', { exact: true })).toBeVisible();
   await expect(panel.getByText('Panel reader 5', { exact: true })).toBeVisible();
@@ -62,15 +64,15 @@ test('Guest Home keeps search and the floating QR usable through the last contex
     .toBeGreaterThan(viewport.height * 2);
 
   const rail = await bounds(panel);
-  const corner = await bounds(qr);
+  const code = await bounds(qr);
   const field = await bounds(search);
   const end = await bounds(last);
   expect(rail.y).toBeGreaterThanOrEqual(0);
   expect(rail.y).toBeLessThan(16);
   expect
-    .soft(rail.height, 'The QR should float over a full-height panel')
+    .soft(rail.height, 'The panel should use the full height')
     .toBeCloseTo(viewport.height - 2 * rail.y, 0);
-  expect(corner.x).toBeLessThan(rail.x + rail.width);
+  expect(code.y).toBeGreaterThanOrEqual(end.y + end.height);
   expect(field.y).toBeGreaterThanOrEqual(rail.y);
 
   const checkPinned = async () => {
@@ -79,8 +81,6 @@ test('Guest Home keeps search and the floating QR usable through the last contex
       .soft(await bounds(search), 'Search must stay pinned for the whole scroll')
       .toEqual(field);
     expect(await receivesPointer(search, true)).toBe(true);
-    expect(await bounds(qr)).toEqual(corner);
-    expect(await receivesPointer(qr)).toBe(true);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   };
 
@@ -90,19 +90,22 @@ test('Guest Home keeps search and the floating QR usable through the last contex
   await expect.poll(async () => (await bounds(last)).y).toBeLessThan(end.y - 100);
   await checkPinned();
 
-  await page.mouse.wheel(0, end.y);
-  await expect(last).toBeInViewport({ ratio: 1 });
-  await expect
-    .poll(async () => {
-      const footer = await bounds(last);
-      return footer.y + footer.height;
-    })
-    .toBeLessThanOrEqual(corner.y);
-  expect(await receivesPointer(last)).toBe(true);
+  await page.mouse.wheel(0, code.y + code.height);
+  for (const target of [last, qr]) {
+    await expect(target).toBeInViewport({ ratio: 1 });
+    expect(await receivesPointer(target)).toBe(true);
+  }
   await last.click({ trial: true });
   await checkPinned();
 
   await page.mouse.click(field.x + field.width / 2, field.y + 2);
   await expect(search).toBeFocused();
   expect(candidate.scriptErrors).toEqual([]);
+
+  // A window with a margin beside the panel keeps the code in its corner.
+  await page.setViewportSize({ width: 1680, height: 900 });
+  await expect(panel.getByTestId('get-the-app-qr')).toHaveCount(0);
+  await expect(qr).toBeInViewport({ ratio: 1 });
+  const wide = await bounds(panel);
+  await expect.poll(async () => (await bounds(qr)).x).toBeGreaterThanOrEqual(wide.x + wide.width);
 });

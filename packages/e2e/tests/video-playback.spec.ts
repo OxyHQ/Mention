@@ -51,6 +51,40 @@ test('Guest Watch keeps the transport reachable when the window gets shorter', a
   expect(candidate.scriptErrors).toEqual([]);
 });
 
+test('Watch at 1920x1080 keeps the title and description above the fold', async ({
+  page,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await arrangeVideoPost(page, 'mp4', { captioned: true, text: 'A film title\nWhat it is about' });
+  await page.goto(`/watch/${POST_ID}/0`);
+  const invitation = page.getByTestId('sign-in-banner');
+  await expect(invitation).toBeVisible();
+  const description = page.getByTestId('watch-video-description');
+  await expect(description).toBeInViewport({ ratio: 1 });
+  const text = await description.boundingBox();
+  const cover = await invitation.boundingBox();
+  if (!text || !cover) throw new Error('Missing Watch geometry');
+  expect(text.y + text.height).toBeLessThanOrEqual(cover.y);
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+test('Watch at 360px turns subtitles on from under the player', async ({ page, candidate }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await arrangeVideoPost(page, 'mp4', { captioned: true });
+  await page.goto(`/watch/${POST_ID}/0`);
+  const video = await observeFrames(page);
+  const toggle = page.getByTestId('watch-captions');
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('watch-transcript')).toBeInViewport({ ratio: 1 });
+  await video.evaluate((element: HTMLVideoElement) => element.pause());
+  await toggle.click();
+  await expect(
+    page.getByTestId('watch-player-controls').getByText('Morning in the harbour', { exact: true }),
+  ).toBeVisible();
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
 for (const width of [1440, 390]) {
   test(`Watch caption and transcript share the active player at ${width}px`, async ({
     page,

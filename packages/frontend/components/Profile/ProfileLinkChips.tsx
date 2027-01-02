@@ -143,37 +143,63 @@ export const ProfileLinkChips = memo(function ProfileLinkChips({
     return null;
   }
 
+  const title = t('profile.links.title', 'Links');
+  const chips = links.map((link) => {
+    const support = supportProviderOf(link.url);
+    const label = support
+      ? t('profile.links.supportOn', {
+          provider: support.name,
+          defaultValue: 'Support on {{provider}}',
+        })
+      : chipLabel(link);
+    return (
+      <Chip
+        key={link.id}
+        size="md"
+        variant={support ? 'solid' : 'subtle'}
+        color={support ? 'success' : undefined}
+        leading={<LinkIcon link={link} />}
+        endIcon={<OutboundArrow support={support !== null} />}
+        accessibilityLabel={label}
+        onPress={() => open(link.url)}
+        onLongPress={() =>
+          void presentSheet((surface) => (
+            <LinkActionsSheet link={link} onOpen={open} onClose={() => surface.dismiss()} />
+          ))
+        }
+      >
+        {label}
+      </Chip>
+    );
+  });
+
+  // `CappedChipRow` keeps its "+N" pill mounted to measure it, folded or not. One
+  // link can never fold, so it takes a plain row instead of a hidden "+0".
+  if (chips.length === 1) {
+    return (
+      <View className="mb-3 flex-row" role="group" accessibilityLabel={title}>
+        <View className="max-w-full">{chips}</View>
+      </View>
+    );
+  }
+
   return (
     <View className="mb-3">
-      <CappedChipRow maxLines={MAX_LINES} accessibilityLabel={t('profile.links.title', 'Links')}>
-        {links.map((link) => {
-          const support = supportProviderOf(link.url);
-          const label = support
-            ? t('profile.links.supportOn', {
-                provider: support.name,
-                defaultValue: 'Support on {{provider}}',
+      <CappedChipRow
+        maxLines={MAX_LINES}
+        accessibilityLabel={title}
+        moreLabel={(hidden) => (hidden > 0 ? `+${hidden}` : '')}
+        moreAccessibilityLabel={(hidden) =>
+          hidden > 0
+            ? t('profile.links.showMore', {
+                count: hidden,
+                defaultValue_one: 'Show {{count}} more link',
+                defaultValue_other: 'Show {{count}} more links',
               })
-            : chipLabel(link);
-          return (
-            <Chip
-              key={link.id}
-              size="md"
-              variant={support ? 'solid' : 'subtle'}
-              color={support ? 'success' : undefined}
-              leading={<LinkIcon link={link} />}
-              endIcon={<OutboundArrow support={support !== null} />}
-              accessibilityLabel={label}
-              onPress={() => open(link.url)}
-              onLongPress={() =>
-                void presentSheet((surface) => (
-                  <LinkActionsSheet link={link} onOpen={open} onClose={() => surface.dismiss()} />
-                ))
-              }
-            >
-              {label}
-            </Chip>
-          );
-        })}
+            : t('common.showMore', { defaultValue: 'Show more' })
+        }
+      >
+        {chips}
       </CappedChipRow>
     </View>
   );

@@ -908,7 +908,9 @@
     "joined": "Bergabung",
     "links": {
       "title": "Tautan",
-      "supportOn": "Dukung di {{provider}}"
+      "supportOn": "Dukung di {{provider}}",
+      "showMore_one": "Tampilkan {{count}} tautan lagi",
+      "showMore_other": "Tampilkan {{count}} tautan lagi"
     },
     "media": {
       "title": "Media profil",
@@ -1376,7 +1378,8 @@
       "look": "Tampilan",
       "oxyAccount": "Akun Oxy",
       "notSet": "Belum diatur",
-      "linksCount": "{{count}} tautan",
+      "linksCount_one": "{{count}} tautan",
+      "linksCount_other": "{{count}} tautan",
       "signInRequired": "Masuk untuk menyesuaikan profilmu",
       "signInRequiredDesc": "Pilih tata letak profil dan warna aksenmu.",
       "layout": "Tata letak profil",

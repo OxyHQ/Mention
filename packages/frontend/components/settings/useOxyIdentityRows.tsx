@@ -6,12 +6,12 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
 import { Pressable } from 'react-native';
 
-type OxyProfileField = 'displayName' | 'username' | 'bio' | 'location' | 'links';
+type OxyProfileField = 'displayName' | 'username' | 'bio' | 'locations' | 'links';
 
 /**
  * The identity rows (photo, name, username and, with `full`, bio, location and
- * links). Those fields belong to the shared Oxy account, so every row closes
- * Settings and opens the matching Oxy screen rather than editing a copy here.
+ * links). Those fields belong to the shared Oxy account, so every row opens the
+ * matching Oxy screen over Settings rather than editing a copy here.
  */
 export function useOxyIdentityRows({ full = false }: { full?: boolean } = {}): SettingsRowData[] {
   const { t } = useTranslation();
@@ -67,7 +67,7 @@ export function useOxyIdentityRows({ full = false }: { full?: boolean } = {}): S
     {
       key: 'location',
       label: t('settings.profile.location', { defaultValue: 'Location' }),
-      control: value(profile?.primaryLocation, 'location'),
+      control: value(profile?.primaryLocation, 'locations'),
     },
     {
       key: 'links',
@@ -76,7 +76,8 @@ export function useOxyIdentityRows({ full = false }: { full?: boolean } = {}): S
         linkCount
           ? t('settings.editProfile.linksCount', {
               count: linkCount,
-              defaultValue: '{{count}} links',
+              defaultValue_one: '{{count}} link',
+              defaultValue_other: '{{count}} links',
             })
           : undefined,
         'links',
