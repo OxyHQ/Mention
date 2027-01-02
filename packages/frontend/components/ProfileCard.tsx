@@ -207,11 +207,12 @@ export function ProfileCard({
           </View>
         }
         content={
-          <View pointerEvents="none" className="flex-1 gap-0.5">
+          <View pointerEvents="box-none" className="flex-1 gap-0.5">
             {/* Identity line via the shared UserName: the name + trust /
               federated / agent / automated markers and the muted @handle line,
               consistent with every other user surface. */}
             <UserName
+              passThroughText
               name={nameLabel}
               handle={handle || undefined}
               trustScore={resolved.trustScore}
@@ -223,12 +224,12 @@ export function ProfileCard({
               style={IDENTITY_STYLE}
             />
             {meta ? (
-              <Text style={textStyles.handle} numberOfLines={1}>
+              <Text pointerEvents="none" style={textStyles.handle} numberOfLines={1}>
                 {meta}
               </Text>
             ) : null}
             {resolved.description ? (
-              <Text style={textStyles.bio} numberOfLines={2}>
+              <Text pointerEvents="none" style={textStyles.bio} numberOfLines={2}>
                 {resolved.description}
               </Text>
             ) : null}
