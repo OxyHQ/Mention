@@ -92,6 +92,33 @@ Test the sidebar expanded, collapsed and at the automatic breakpoint. Open Watch
   [stories](../packages/e2e/tests/story-playback.spec.ts), check interruption,
   back and reduced motion. Use local fixtures for uploads.
 
+### Verify Allo on the web
+
+Mention's `/chat` layout mounts one `AlloChatProvider` from `@oxy.so/allo-sdk/react`
+inside the existing Oxy session. Allo owns the inbox, conversation, contact panel,
+recipient picker and channel UI. Keep the provider above the child route slot.
+New host actions go through `useOpenInAllo` and the SDK link builders. Desktop
+panels use the window router for chat, keeping draft text out of Deck sync.
+
+1. Install from the monorepo root and start Metro normally. Startup copies the
+   SDK's verified `allo-engine.js` into the ignored web assets. An Android export
+   needs only the URL helpers and retains the app link and store fallback.
+2. Open Home and a profile on a cold load. Neither should request the Allo
+   workspace or start a chat device. Open `/chat` signed out, verify that the
+   Allo invitation can return to Mention, then test a signed-out deep link.
+3. Use an approved first-party origin and test account for authenticated checks.
+   Localhost cannot register an Allo device against production. Never forward
+   credentials through the URL. Confirm that a draft with `%26` and `+` survives
+   the handoff exactly once and that a second account receives a blank draft.
+4. Run `node --test scripts/shell-worker.test.mjs` at the repo root. A missing
+   engine must return 404. A present engine is a same-origin JavaScript response
+   with `no-store`. The chat tests also cover anchors, external targets and Deck.
+
+Metro's granular web split keeps the engine and screens out of the initial
+entry. The entry loads Expo Router before the three shared layouts so that
+NativeWind has a complete text input during a cold start. Test both
+`layout-preload.spec.ts` and `deferred-chunks.spec.ts` when changing startup.
+
 ## Bumping an Oxy SDK package (`bun add` reports success and changes nothing)
 
 - **Shared versions live ONLY in `workspaces.catalog` in the root `package.json`.** A bump is one catalog edit plus `bun install`. Manifests and the root `overrides` name the package as `"catalog:"`.
