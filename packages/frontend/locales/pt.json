@@ -1434,6 +1434,15 @@
       "username": "Nome de usuário"
     },
     "accentColor": "Cor de realce",
+    "uploadQuality": {
+      "title": "Qualidade das fotos enviadas",
+      "description": "O lado maior fica limitado a 1280 px na qualidade padrão e a 2560 px em HD. Aplica-se a fotos JPEG e PNG compatíveis da câmera, dos stories e do menu Compartilhar. Os vídeos e os arquivos escolhidos no Oxy permanecem inalterados.",
+      "signInRequired": "Entre para escolher a qualidade das fotos enviadas",
+      "choose": "Escolher",
+      "standard": "Padrão",
+      "original": "Original",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "Preferências de multimédia externa",
       "banner": "A multimédia externa pode permitir que os sites recolham informação sobre ti e sobre o teu dispositivo. Não é enviada nem pedida qualquer informação até premires o botão \"reproduzir\".",

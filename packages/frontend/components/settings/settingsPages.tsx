@@ -17,6 +17,7 @@ import { OxyInformation } from '@oxy.so/bloom/icons/OxyInformation';
 import { OxyListUnordered } from '@oxy.so/bloom/icons/OxyListUnordered';
 import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
 import { RiPaletteLine } from '@oxy.so/bloom/icons/RiPaletteLine';
+import { OxyImage } from '@oxy.so/bloom/icons/OxyImage';
 import { OxyPlay } from '@oxy.so/bloom/icons/OxyPlay';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
 import { RiUserLine } from '@oxy.so/bloom/icons/RiUserLine';
@@ -26,6 +27,7 @@ import Page2 from './pages/accessibility';
 import Page3 from './pages/appearance';
 import Page4 from './pages/connected-ai';
 import Page5 from './pages/external-media';
+import UploadQualityPage from './pages/upload-quality';
 import Page6 from './pages/fediverse/index';
 import TransparencySettingsPage from './pages/fediverse/transparency';
 import Page8 from './pages/feed';
@@ -100,6 +102,10 @@ export function useMentionSettingsPages(): MentionSettingsPages {
         defaultValue: 'External media',
       }),
       content: <Page5 />,
+    },
+    'upload-quality': {
+      title: t('settings.uploadQuality.title'),
+      content: <UploadQualityPage />,
     },
     fediverse: {
       title: t('fediverse.settings.title'),
@@ -298,6 +304,12 @@ export function useMentionSettingsPages(): MentionSettingsPages {
           page: 'external-media',
           label: pages['external-media'].title,
           icon: OxyPlay,
+        },
+        {
+          key: 'upload-quality',
+          page: 'upload-quality',
+          label: pages['upload-quality'].title,
+          icon: OxyImage,
         },
         {
           key: 'thread-preferences',

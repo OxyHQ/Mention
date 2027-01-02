@@ -1412,6 +1412,15 @@
       "username": "Kullanıcı adı"
     },
     "accentColor": "Vurgu rengi",
+    "uploadQuality": {
+      "title": "Fotoğraf yükleme kalitesi",
+      "description": "Uzun kenar Standart kalitede 1280 px, HD kalitede 2560 px ile sınırlıdır. Kamera, hikâyeler ve Paylaş menüsündeki desteklenen JPEG ve PNG fotoğraflar için geçerlidir. Videolar ve Oxy üzerinden seçilen dosyalar değişmez.",
+      "signInRequired": "Fotoğraf yükleme kalitesini seçmek için giriş yap",
+      "choose": "Seç",
+      "standard": "Standart",
+      "original": "Orijinal",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "Dış medya tercihleri",
       "banner": "Dış medya, web sitelerinin senin ve cihazın hakkında bilgi toplamasına olanak tanıyabilir. \"Oynat\" düğmesine basmadan hiçbir bilgi gönderilmez veya istenmez.",

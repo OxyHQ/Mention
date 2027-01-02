@@ -1412,6 +1412,15 @@
       "username": "Username"
     },
     "accentColor": "Accent color",
+    "uploadQuality": {
+      "title": "Photo upload quality",
+      "description": "Standard limits the long edge to 1280 px, HD to 2560 px. Applies to supported JPEG and PNG photos from the camera, stories and the Share menu. Videos and files chosen in Oxy stay unchanged.",
+      "signInRequired": "Sign in to choose photo upload quality",
+      "choose": "Choose",
+      "standard": "Standard",
+      "original": "Original",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "External Media Preferences",
       "banner": "External media may allow websites to collect information about you and your device. No information is sent or requested until you press the \"play\" button.",

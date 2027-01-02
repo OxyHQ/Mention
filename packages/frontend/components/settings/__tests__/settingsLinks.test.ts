@@ -27,6 +27,19 @@ describe('settings links never enter the native stack', () => {
     expect(opened).toEqual(['appearance', undefined]);
   });
 
+  it('opens photo upload quality from web, warm and cold app links', () => {
+    const pages: (string | undefined)[] = [];
+    unsubscribe = onSettingsRequest((page) => pages.push(page));
+    expect(requestSettings('/settings/upload-quality')).toBe(true);
+    expect(
+      redirectSystemPath({ path: 'mention://settings/upload-quality', initial: false }),
+    ).toBeNull();
+    expect(redirectSystemPath({ path: 'mention://settings/upload-quality', initial: true })).toBe(
+      '/',
+    );
+    expect(pages).toEqual(['upload-quality', 'upload-quality', 'upload-quality']);
+  });
+
   it.each(['watch-history', 'close-friends'])(
     'opens %s inside Privacy for direct and native links',
     (page) => {

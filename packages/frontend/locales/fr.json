@@ -1434,6 +1434,15 @@
       "username": "Nom d’utilisateur"
     },
     "accentColor": "Couleur d'accent",
+    "uploadQuality": {
+      "title": "Qualité des photos envoyées",
+      "description": "Le côté le plus long est limité à 1 280 px en qualité standard et à 2 560 px en HD. Ce réglage concerne les photos JPEG et PNG compatibles de l’appareil photo, des stories et du menu Partager. Les vidéos et les fichiers choisis dans Oxy restent inchangés.",
+      "signInRequired": "Connectez-vous pour choisir la qualité des photos envoyées",
+      "choose": "Choisir",
+      "standard": "Standard",
+      "original": "Originale",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "Préférences de médias externes",
       "banner": "Les médias externes peuvent permettre à des sites de collecter des informations sur toi et ton appareil. Aucune information n'est envoyée ni demandée avant que tu appuies sur « lecture ».",

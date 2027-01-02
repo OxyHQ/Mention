@@ -115,3 +115,13 @@ it('cannot attach either sticker context to a shared post', () => {
   const sticker = { kind: 'answer', question: 'Where?', answer: 'Here' } as const;
   expect(storyRequest({ ...empty, post, sticker }, 'everyone')).toBeUndefined();
 });
+
+test('retains a browser photo for bounded type checks without changing the video handoff', () => {
+  const file = { name: 'photo.png' } as File;
+  expect(gallery({ type: 'image', mimeType: 'image/png', uri: 'blob:photo', file })?.file).toBe(
+    file,
+  );
+  expect(
+    gallery({ type: 'video', mimeType: 'video/mp4', uri: 'blob:movie', file })?.file,
+  ).toBeUndefined();
+});

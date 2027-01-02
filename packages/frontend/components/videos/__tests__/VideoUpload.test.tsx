@@ -41,7 +41,10 @@ jest.mock('@/lib/accountScope', () => ({
   subscribeAccount: () => () => {},
 }));
 jest.mock('@/lib/oxyServices', () => ({
-  oxyServices: { assets: { upload: (...args: unknown[]) => mockUpload(...args) } },
+  oxyServices: {
+    http: { getSessionEpoch: () => mockEpoch },
+    assets: { upload: (...args: unknown[]) => mockUpload(...args) },
+  },
 }));
 jest.mock('@oxy.so/core/logger', () => ({ logger: { warn: jest.fn() } }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => mockRouter }));

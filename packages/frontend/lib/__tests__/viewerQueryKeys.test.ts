@@ -30,6 +30,7 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.feed(viewerId, 'custom', undefined, { customFeedId: 'feed-1' }),
       viewerQueryKeys.search(viewerId, 'posts', 'query', true),
       viewerQueryKeys.searchHistory(viewerId),
+      viewerQueryKeys.uploadQuality(viewerId, 'session-a'),
       viewerQueryKeys.livePresence(viewerId),
       viewerQueryKeys.savedPostsRoot(viewerId),
       viewerQueryKeys.savedPosts(viewerId, 'query', 'work'),
@@ -138,6 +139,9 @@ describe('viewer-scoped private cache', () => {
   it('keeps A and B on distinct query and storage keys', () => {
     expect(viewerQueryKeys.search('viewer-a', 'saved', 'oxy', true)).not.toEqual(
       viewerQueryKeys.search('viewer-b', 'saved', 'oxy', true),
+    );
+    expect(viewerQueryKeys.uploadQuality('viewer-a', 'session-a')).not.toEqual(
+      viewerQueryKeys.uploadQuality('viewer-a', 'session-b'),
     );
     expect(viewerQueryKeys.livePresence('viewer-a')).not.toEqual(
       viewerQueryKeys.livePresence('viewer-b'),

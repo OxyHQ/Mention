@@ -1,10 +1,17 @@
+import { useLayoutEffect } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type { AssetUploadOptions } from '@oxy.so/core';
 import { useCaptureUpload } from '../useCaptureUpload';
 
+let mockEpoch = 1;
+let mockAccount: string | null = 'viewer';
+jest.mock('@/lib/accountScope', () => ({ currentAccountId: () => mockAccount }));
 const mockUpload = jest.fn();
 jest.mock('@/lib/oxyServices', () => ({
-  oxyServices: { assets: { upload: (...args: unknown[]) => mockUpload(...args) } },
+  oxyServices: {
+    http: { getSessionEpoch: () => mockEpoch },
+    assets: { upload: (...args: unknown[]) => mockUpload(...args) },
+  },
 }));
 jest.mock('@oxy.so/core/logger', () => ({ logger: { warn: jest.fn() } }));
 
@@ -14,10 +21,15 @@ let renderer: ReactTestRenderer;
 let options: AssetUploadOptions;
 let finish: (value: unknown) => void;
 function Harness({ active = true }: { active?: boolean }) {
-  current = useCaptureUpload(active);
+  const state = useCaptureUpload(active);
+  useLayoutEffect(() => {
+    current = state;
+  }, [state]);
   return null;
 }
 beforeEach(() => {
+  mockAccount = 'viewer';
+  mockEpoch = 1;
   mockUpload.mockImplementation((_capture, nextOptions) => {
     options = nextOptions;
     return new Promise((resolve) => {
@@ -103,3 +115,18 @@ test.each(['blur', 'reset', 'unmount'])(
     });
   },
 );
+
+test('never returns a cached id or a late upload across account or session changes', async () => {
+  mockUpload.mockResolvedValueOnce({ file: { id: 'first', mime: 'video/mp4' } });
+  await act(async () => {
+    expect((await current.upload(capture))?.media.id).toBe('first');
+    expect((await current.upload(capture))?.media.id).toBe('first');
+    mockEpoch++;
+    const pending = current.upload(capture);
+    mockAccount = 'second';
+    finish({ file: { id: 'stale', mime: 'video/mp4' } });
+    expect(await pending).toBeNull();
+    mockAccount = null;
+    expect(await current.upload(capture)).toBeNull();
+  });
+});

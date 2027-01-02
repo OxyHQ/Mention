@@ -1412,6 +1412,15 @@
       "username": "用户名"
     },
     "accentColor": "强调色",
+    "uploadQuality": {
+      "title": "照片上传画质",
+      "description": "标准画质的长边上限为 1280 像素，高清画质为 2560 像素。适用于从相机、快拍和分享菜单添加的受支持的 JPEG 和 PNG 照片。视频和在 Oxy 中选择的文件保持不变。",
+      "signInRequired": "登录以选择照片上传画质",
+      "choose": "选择",
+      "standard": "标准",
+      "original": "原图",
+      "hd": "高清"
+    },
     "externalMedia": {
       "title": "外部媒体偏好",
       "banner": "外部媒体可能允许网站收集有关你和你设备的信息。在你按下“播放”按钮之前，不会发送或请求任何信息。",

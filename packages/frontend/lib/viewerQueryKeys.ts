@@ -386,6 +386,8 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'search', 'all', query, source] as const,
   searchHistory: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'search-history'] as const,
+  uploadQuality: (viewerId: ViewerId, sessionId: string) =>
+    [...viewerQueryKeys.all(viewerId), 'upload-quality', sessionId] as const,
   livePresence: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'live-presence'] as const,
   savedPostsRoot: (viewerId: ViewerId) =>

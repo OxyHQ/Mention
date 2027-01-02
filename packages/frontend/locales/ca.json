@@ -1434,6 +1434,15 @@
       "username": "Nom d’usuari"
     },
     "accentColor": "Color d'accent",
+    "uploadQuality": {
+      "title": "Qualitat de pujada de fotos",
+      "description": "Estàndard limita el costat més llarg a 1280 px i HD a 2560 px. S’aplica a les fotos JPEG i PNG compatibles de la càmera, les històries i el menú Comparteix. Els vídeos i els fitxers triats a Oxy es mantenen intactes.",
+      "signInRequired": "Inicia la sessió per triar la qualitat de pujada de fotos",
+      "choose": "Tria",
+      "standard": "Estàndard",
+      "original": "Original",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "Preferències de multimèdia externa",
       "banner": "La multimèdia externa pot permetre que altres llocs web recullin informació sobre tu i el teu dispositiu. No s'envia ni es demana cap informació fins que prems el botó de reproducció.",

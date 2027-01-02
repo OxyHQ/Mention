@@ -1434,6 +1434,15 @@
       "username": "Nombre de usuario"
     },
     "accentColor": "Color de acento",
+    "uploadQuality": {
+      "title": "Calidad de subida de fotos",
+      "description": "Estándar limita el lado más largo a 1280 px y HD a 2560 px. Se aplica a fotos JPEG y PNG compatibles de la cámara, las historias y el menú Compartir. Los vídeos y los archivos elegidos en Oxy se mantienen intactos.",
+      "signInRequired": "Inicia sesión para elegir la calidad de subida de fotos",
+      "choose": "Elegir",
+      "standard": "Estándar",
+      "original": "Original",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "Preferencias de contenido externo",
       "banner": "El contenido externo puede permitir que los sitios web recopilen información sobre ti y tu dispositivo. No se envía ni solicita información hasta que pulses el botón de \"reproducir\".",

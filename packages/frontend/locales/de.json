@@ -1412,6 +1412,15 @@
       "username": "Benutzername"
     },
     "accentColor": "Akzentfarbe",
+    "uploadQuality": {
+      "title": "Fotoqualität beim Hochladen",
+      "description": "Die längere Seite ist bei Standard auf 1280 px begrenzt, bei HD auf 2560 px. Das gilt für unterstützte JPEG- und PNG-Fotos aus Kamera, Storys und dem Teilen-Menü. Videos und in Oxy ausgewählte Dateien bleiben unverändert.",
+      "signInRequired": "Melde dich an, um die Fotoqualität beim Hochladen zu wählen",
+      "choose": "Auswählen",
+      "standard": "Standard",
+      "original": "Original",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "Einstellungen für externe Medien",
       "banner": "Externe Medien können es Websites ermöglichen, Informationen über dich und dein Gerät zu sammeln. Es werden keine Informationen gesendet oder angefragt, bis du auf „Abspielen“ tippst.",

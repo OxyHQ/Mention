@@ -84,6 +84,7 @@ export function galleryCapture(asset: ImagePickerAsset): StoryCapture | undefine
   return {
     kind,
     uri: asset.uri,
+    ...(kind === 'image' && asset.file ? { file: asset.file } : {}),
     mimeType: asset.mimeType || (kind === 'video' ? 'video/mp4' : 'image/jpeg'),
     fit: 'contain',
     width: Number.isInteger(asset.width) && asset.width > 0 ? asset.width : undefined,

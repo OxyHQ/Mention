@@ -20,6 +20,7 @@ export const SETTINGS_PAGE_IDS = [
   'connected-ai',
   'edit-profile',
   'external-media',
+  'upload-quality',
   'fediverse',
   'fediverse/transparency',
   'feed',

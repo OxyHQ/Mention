@@ -1434,6 +1434,15 @@
       "username": "Nome utente"
     },
     "accentColor": "Colore d'accento",
+    "uploadQuality": {
+      "title": "Qualità delle foto caricate",
+      "description": "Il lato lungo è limitato a 1280 px in qualità standard e a 2560 px in HD. Si applica alle foto JPEG e PNG compatibili della fotocamera, delle storie e del menu Condividi. I video e i file scelti in Oxy restano invariati.",
+      "signInRequired": "Accedi per scegliere la qualità delle foto caricate",
+      "choose": "Scegli",
+      "standard": "Standard",
+      "original": "Originale",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "Preferenze contenuti esterni",
       "banner": "I contenuti esterni possono consentire ai siti web di raccogliere informazioni su di te e sul tuo dispositivo. Nessuna informazione viene inviata o richiesta finché non premi il pulsante \"play\".",

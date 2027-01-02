@@ -1412,6 +1412,15 @@
       "username": "Nama pengguna"
     },
     "accentColor": "Warna aksen",
+    "uploadQuality": {
+      "title": "Kualitas unggahan foto",
+      "description": "Sisi terpanjang dibatasi hingga 1280 px untuk Standar dan 2560 px untuk HD. Berlaku untuk foto JPEG dan PNG yang didukung dari kamera, cerita, dan menu Bagikan. Video dan file yang dipilih di Oxy tidak berubah.",
+      "signInRequired": "Masuk untuk memilih kualitas unggahan foto",
+      "choose": "Pilih",
+      "standard": "Standar",
+      "original": "Asli",
+      "hd": "HD"
+    },
     "externalMedia": {
       "title": "Preferensi Media Eksternal",
       "banner": "Media eksternal bisa membuat situs web mengumpulkan informasi tentangmu dan perangkatmu. Tidak ada informasi yang dikirim atau diminta sampai kamu menekan tombol \"putar\".",

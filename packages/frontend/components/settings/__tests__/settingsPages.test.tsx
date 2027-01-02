@@ -63,3 +63,15 @@ it.each([
     expect(groups.some((group) => group.items.some((item) => item.key === 'plus'))).toBe(false);
   },
 );
+
+it('keeps photo upload quality beside media preferences without requiring a subscription', () => {
+  const { groups } = settings(false);
+  const pages =
+    groups.find((group) => group.key === 'preferences')?.items.map((row) => row.page) ?? [];
+  const start = pages.indexOf('external-media');
+  expect(pages.slice(start, start + 3)).toEqual([
+    'external-media',
+    'upload-quality',
+    'thread-preferences',
+  ]);
+});
