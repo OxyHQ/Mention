@@ -19,7 +19,7 @@
       "@oxy.so/services": "18.1.4",
       "@oxy.so/utils": "^1.5.2",
       "@peable.to/sdk": "8.0.0",
-      "@syra.fm/sdk": "0.28.0",
+      "@syra.fm/sdk": "0.29.0",
       "@types/bun": "1.4.4",
       "@vibbr.co/sdk": "0.1.2",
       "@types/jsonwebtoken": "^9.0.10",
