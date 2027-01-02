@@ -64,6 +64,34 @@ Test the sidebar expanded, collapsed and at the automatic breakpoint. Open Watch
   preview, follow [the native stack regression test](../patches/README.md#react-native-screens-4310).
   The debug launcher is available from the device shake menu.
 
+### Verify panels, source feeds and market details
+
+- The guest download prompt is a viewport control in `AppShell.corner`. Bloom
+  sizes it. Pass only `content`, with no reserved height. Keep the QR out of
+  `RightBar` and its scroll content. [The corner test](../packages/e2e/tests/home-context-panel.spec.ts)
+  checks the final link, pinned search field and prompt with the right rail
+  overlapped and with enough margin to clear it.
+- [Welcome](../packages/e2e/tests/welcome-panels.spec.ts) takes the widget slot in
+  a wide window. Collapse to one panel and restore the width without losing
+  the step. In Deck, keep the navigation and scroll state of each panel separate.
+- Use the current [topic link builder](../packages/frontend/components/TopicContext/topicStatHref.ts)
+  for `/t/:name/stats/:statId`. The URL keeps the selected topic name. The API
+  topic identifier can differ. Prefer the statistic's own feed descriptor. If
+  absent, [source timelines](../packages/frontend/services/topicSourceFeed.ts)
+  may supply authored posts from the listed accounts when a
+  [metric rule](../packages/frontend/services/statCoverage.ts) exists.
+  Qualify the place and metric before rendering. A broad trend is never a
+  substitute. Test a wrong author, the right author discussing another indicator,
+  no matching post, failed load and [navigation back](../packages/e2e/tests/topic-context.spec.ts).
+- [FairCoin](../packages/e2e/tests/faircoin.spec.ts) uses the shared cashtag
+  parser and Bloom's `PriceChart`. Test `/search?q=%24FAIR`, each time range,
+  keyboard and touch inspection, a single data point and the unavailable state.
+  History is independent of the quote. Never invent points for missing data.
+- On a signed-in test fixture, [hold Send](../packages/e2e/tests/quick-send.spec.ts)
+  to choose a recipient. The handoff creates a draft for review. With
+  [stories](../packages/e2e/tests/story-playback.spec.ts), check interruption,
+  back and reduced motion. Use local fixtures for uploads.
+
 ## Bumping an Oxy SDK package (`bun add` reports success and changes nothing)
 
 - **Shared versions live ONLY in `workspaces.catalog` in the root `package.json`.** A bump is one catalog edit plus `bun install`. Manifests and the root `overrides` name the package as `"catalog:"`.
