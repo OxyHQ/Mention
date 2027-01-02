@@ -159,7 +159,7 @@ capability or MCP):
 | ------ | ---------------- | --------------------------------------------------------------------------------------- |
 | GET    | `/tips/settings` | The viewer's Accept tips switch, their wallet's state and received tips                 |
 | PATCH  | `/tips/settings` | `{ acceptTips }`                                                                        |
-| POST   | `/tips/wallet`   | `{ publicKey, proof }`: register the public key of a wallet the viewer's device made  |
+| POST   | `/tips/wallet`   | `{ publicKey, proof }`: register the public key of a wallet the viewer's device made    |
 | POST   | `/tips`          | `{ creatorId, amountFairBaseUnits, postId?, idempotencyKey }` → `{ tip, clientSecret }` |
 | GET    | `/tips/:id`      | A tip, as its tipper or creator                                                         |
 
@@ -226,8 +226,8 @@ Enabling it needed, in this order (all done; kept here for a rebuild):
 5. **The task binding** (`TIPS_PEABLE_WEBHOOK_SECRET` in both backend deploy workflows).
 6. **Deploy Mention.** The migrations (0246–0248) run before the rollout.
 
-| Setting                      | Where  | Requirement                                                                                                                                                                   |
-| ---------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Setting                      | Where  | Requirement                                                                                                                                                             |
+| ---------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TIPS_PEABLE_WEBHOOK_SECRET` | secret | The signing secret above. Absent: the route answers 404 and tips still settle when the tipper's or creator's client reads them (`GET /tips/:id`, `GET /tips/settings`). |
 
 There is no switch to turn. Validate a tip's whole path (tip, settle, notice) between two of your own accounts
