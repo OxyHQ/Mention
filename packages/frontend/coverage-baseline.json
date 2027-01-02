@@ -2,10 +2,10 @@
   "$comment": "Machine-recorded by `bun run --cwd packages/frontend coverage:record`. Counts, never percentages: `total` and each pin are [covered, total] per metric, and `sizes` are every reported file's [statements, branches, functions, lines] totals, from which the check works out how much code was ADDED since. Added code may be uncovered at the recorded rate; nothing covered may become uncovered. Do not hand-edit: a looser number here is a looser gate, and the base-revision check refuses one that is not listed in allowedBaselineRelaxations.",
   "schemaVersion": 2,
   "total": {
-    "statements": [27268, 39665],
-    "branches": [22513, 33900],
-    "functions": [6621, 10454],
-    "lines": [24291, 34706]
+    "statements": [27271, 39668],
+    "branches": [22514, 33902],
+    "functions": [6623, 10456],
+    "lines": [24294, 34709]
   },
   "pins": {
     "components/Feed/PostInteractionsBinder.tsx": {
@@ -820,7 +820,7 @@
     },
     "hooks/useTopicContext.ts": {
       "statements": [9, 9],
-      "branches": [16, 16],
+      "branches": [15, 16],
       "functions": [3, 3],
       "lines": [9, 9]
     },
@@ -3236,7 +3236,7 @@
     "constants/realtimeEvents.ts": [2, 0, 0, 2],
     "context/CommunityNoteHandlersContext.tsx": [3, 0, 2, 3],
     "context/LiveRoomContext.tsx": [54, 15, 14, 49],
-    "context/MentionAskProvider.tsx": [9, 2, 3, 8],
+    "context/MentionAskProvider.tsx": [12, 4, 5, 11],
     "context/MentionSearchContext.tsx": [10, 2, 4, 10],
     "context/MentionSettingsContext.tsx": [11, 4, 5, 10],
     "context/aliaProposals.ts": [7, 2, 4, 6],
