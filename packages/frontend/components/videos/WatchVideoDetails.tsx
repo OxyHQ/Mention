@@ -1,3 +1,4 @@
+import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { lazy, Suspense, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -97,15 +98,21 @@ export function WatchVideoDetails({
     .join(' · ');
   const byline = (
     <>
-      <Avatar source={post.user.avatar ?? undefined} size={36} variant={MEDIA_VARIANT_AVATAR} />
+      <ProfileHoverCard username={handle ?? undefined} style={{ alignSelf: 'center' }}>
+        <Avatar source={post.user.avatar ?? undefined} size={36} variant={MEDIA_VARIANT_AVATAR} />
+      </ProfileHoverCard>
       <View className="min-w-0 flex-1">
-        <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
-          {author}
-        </Text>
-        {handle && author !== `@${handle}` ? (
-          <Text numberOfLines={1} className="text-xs text-muted-foreground">
-            @{handle}
+        <ProfileHoverCard username={handle ?? undefined} style={{ maxWidth: '100%' }}>
+          <Text numberOfLines={1} className="text-sm font-semibold text-foreground">
+            {author}
           </Text>
+        </ProfileHoverCard>
+        {handle && author !== `@${handle}` ? (
+          <ProfileHoverCard username={handle} style={{ maxWidth: '100%' }}>
+            <Text numberOfLines={1} className="text-xs text-muted-foreground">
+              @{handle}
+            </Text>
+          </ProfileHoverCard>
         ) : null}
       </View>
     </>

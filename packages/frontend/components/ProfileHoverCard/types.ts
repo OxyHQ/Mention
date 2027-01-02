@@ -14,5 +14,7 @@ export interface ProfileHoverCardProps {
    */
   username?: string;
   disable?: boolean;
+  /** Forward pointer clicks intercepted by a web anchor above a ListItem trigger. */
+  onPress?: () => void;
   style?: ViewStyle;
 }

@@ -14,6 +14,7 @@ import { PostingAccessContext } from '@/hooks/useCanPost';
 import { FollowButton } from '@/components/FollowButton';
 import { Link } from '@/lib/navigation/router';
 import { LinkSurface } from '@/components/common/LinkSurface';
+import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { LinkSurface as WebLinkSurface } from '@/components/common/LinkSurface.web';
 import VideoSearchResult from '@/components/search/VideoSearchResult';
 import PostItem from '@/components/Feed/PostItem';
@@ -243,6 +244,11 @@ it('shows readable titles, live counts and expanded descriptions under the playe
   expect(output()).toContain('Ride with Alice');
   expect(output()).toContain('89 views · 3 days ago');
   expect(root.findByType(Link).props.href).toBe('/@alice/watch');
+  expect(root.findAllByType(ProfileHoverCard).map((anchor) => anchor.props.username)).toEqual([
+    'alice',
+    'alice',
+    'alice',
+  ]);
   expect(root.findByType(FollowButton).props.userId).toBe('author');
   expect(output()).toContain('Show more');
   const descriptionToggle = () =>

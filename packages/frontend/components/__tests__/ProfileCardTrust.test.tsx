@@ -1,10 +1,14 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
+import { PressableScale } from '@oxy.so/bloom/pressable-scale';
 import { ProfileCard } from '../ProfileCard';
+import { ProfileHoverCard } from '../ProfileHoverCard';
+import { SuggestedProfileCard } from '../SuggestedProfileCard';
 import { AccountTrustBadge } from '../Trust/AccountTrustBadge';
 import { showTrustInfo } from '../Trust/TrustInfoDialog';
 
 jest.mock('@oxy.so/bloom/list', () => require('@/test-support/bloomPersonList'));
+jest.mock('@oxy.so/bloom/pressable-scale', () => ({ PressableScale: 'Tile' }));
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/components/Trust/TrustInfoDialog', () => ({ showTrustInfo: jest.fn() }));
 jest.mock('@/hooks/useEthosCheck', () => ({
@@ -70,6 +74,32 @@ it('keeps one accessible row action and lets the trust badge take its own press'
   expect(row.findAllByType(AccountTrustBadge)).toHaveLength(0);
   act(() => row.props.onPress({}));
   expect(openProfile).toHaveBeenCalledTimes(1);
+  const anchors = tree.root.findAllByType(ProfileHoverCard);
+  expect(anchors.map((node) => node.props.username)).toEqual(['olivia', 'olivia']);
+  for (const anchor of anchors) act(() => anchor.props.onPress());
+  expect(openProfile).toHaveBeenCalledTimes(3);
+  act(() => tree.unmount());
+});
+
+it('anchors the suggested avatar and name inside the same clickable tile', () => {
+  const onPress = jest.fn();
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = create(
+      <BloomThemeProvider fonts={false}>
+        <SuggestedProfileCard
+          profile={{ id: 'reader', username: 'river', name: { displayName: 'River' } }}
+          onPress={onPress}
+        />
+      </BloomThemeProvider>,
+    );
+  });
+  const tile = tree.root.findByType(PressableScale);
+  const anchors = tile.findAllByType(ProfileHoverCard);
+  expect(anchors.map((anchor) => anchor.props.username)).toEqual(['river', 'river']);
+  expect(anchors.every((anchor) => !anchor.props.onPress)).toBe(true);
+  act(() => tile.props.onPress());
+  expect(onPress).toHaveBeenCalledTimes(1);
   act(() => tree.unmount());
 });
 

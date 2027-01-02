@@ -30,7 +30,7 @@
     "Feed recommendation cards load on reaching a slot": "/packages/frontend/components/Feed/interstitials/FeedInterstitial\\.tsx$",
     "The zoom viewer loads when an image is opened": "/node_modules/@oxy\\.so/bloom/lib/module/zoomable-media-gallery/ZoomableMediaGalleryBase\\.js$",
     "The podcast card loads on first display": "/packages/frontend/components/Podcast/PodcastCard\\.tsx$",
-    "The profile hover chart loads only for profiles with activity": "/node_modules/@oxy\\.so/bloom/lib/module/activity-heatmap/ActivityHeatmap\\.js$",
+    "Profile previews load only when a reader hovers or focuses an identity": "/packages/frontend/components/ProfileHoverCard/ProfilePreview\\.tsx$",
     "The story viewer loads on the first selected story": "/packages/frontend/components/Stories/(StoryMedia|StoryDialog)\\.tsx$",
     "The story archive and picker load only on opening the archive or editor": "/packages/frontend/components/Stories/(StoryArchive|ArchiveGrid)\\.tsx$",
     "Profile story highlights load with the signed-in profile": "/packages/frontend/components/Stories/ProfileHighlights\\.tsx$",

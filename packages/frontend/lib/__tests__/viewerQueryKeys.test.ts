@@ -124,7 +124,7 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.infiniteRecommendations(viewerId, 'agent'),
       viewerQueryKeys.newestUsers(viewerId),
       viewerQueryKeys.viewerFollowing(viewerId),
-      viewerQueryKeys.postActivity(viewerId, 'profile-1'),
+      viewerQueryKeys.mutedAccount(viewerId, 'profile-1'),
       viewerQueryKeys.federatedProfile(viewerId, 'alice@example.com'),
       viewerQueryKeys.liveUsers(viewerId),
       viewerQueryKeys.profileMediaSearch(viewerId, 'song', 'query'),
@@ -208,7 +208,10 @@ describe('viewer-scoped private cache', () => {
     expect(viewerQueryKeys.profileFeeds('viewer-a', undefined, true)).toContain('');
     expect(viewerQueryKeys.profileStarterPacks('viewer-a', undefined, true)).toContain('');
     expect(viewerQueryKeys.profileLists('viewer-a', undefined, true)).toContain('');
-    expect(viewerQueryKeys.postActivity('viewer-a', undefined)).toContain('');
+    expect(viewerQueryKeys.mutedAccount('viewer-a', 'profile-1')).toEqual([
+      ...viewerQueryKeys.mutedAccounts('viewer-a'),
+      'profile-1',
+    ]);
     expect(viewerQueryKeys.lanesForOwner('viewer-a', undefined)).toContain('');
     expect(
       viewerQueryKeys.feedInterstitial('viewer-a', 'suggested-starter-packs', 'subject-1'),

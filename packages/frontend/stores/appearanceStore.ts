@@ -99,6 +99,7 @@ export interface UserAppearance {
   hasStories?: boolean;
   appearance: AppearanceSettings;
   profileHeaderImage?: string;
+  profileHeaderImageDark?: string;
   /**
    * Pinned profile media (song XOR podcast). The public profile-design DTO
    * exposes it as a top-level field (denormalized server-side); `null`/absent

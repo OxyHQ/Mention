@@ -29,14 +29,18 @@ interface LinkifiedTextProps {
    * opens the complete source URL instead of the visibly cut prefix.
    */
   linkTargetText?: string;
+  /** A profile preview links to other people without opening nested previews. */
+  disableHoverCard?: boolean;
+  onOpenLink?: () => void;
 }
 
 /**
  * A click on an in-app link stops at the link: this text usually sits inside a
  * pressable post row, which would otherwise open the post as well.
  */
-function stopAtLink(event: { stopPropagation(): void }): void {
+function stopAtLink(event: { stopPropagation(): void }, onOpenLink?: () => void): void {
   event.stopPropagation();
+  onOpenLink?.();
 }
 
 /**
@@ -59,6 +63,8 @@ export const LinkifiedText: React.FC<LinkifiedTextProps> = ({
   suffix,
   numberOfLines,
   linkTargetText,
+  disableHoverCard,
+  onOpenLink,
 }) => {
   const nodes = useMemo(() => {
     if (!text) return null;
@@ -73,7 +79,13 @@ export const LinkifiedText: React.FC<LinkifiedTextProps> = ({
       unverified?: boolean,
       accessibilityLabel?: string,
     ) => (
-      <Link key={linkKey} href={href} push asChild onPress={stopAtLink}>
+      <Link
+        key={linkKey}
+        href={href}
+        push
+        asChild
+        onPress={onOpenLink ? (event) => stopAtLink(event, onOpenLink) : stopAtLink}
+      >
         <Text
           className="text-primary"
           style={flatLinkStyle}
@@ -117,6 +129,8 @@ export const LinkifiedText: React.FC<LinkifiedTextProps> = ({
         elements.push(
           <MentionTextLink
             key={`m-${key++}`}
+            disableHoverCard={disableHoverCard}
+            onOpenLink={onOpenLink}
             destination={entity.value}
             label={entity.label}
             unverified={entity.unverified}
@@ -126,10 +140,16 @@ export const LinkifiedText: React.FC<LinkifiedTextProps> = ({
       } else if (entity.kind === 'federatedHandle') {
         // The handle already names its host, so it routes verbatim — no
         // normalization, and nothing inferred about which instance it is on.
+        const linkKey = `f-${key++}`;
+        const content = linkText(`/@${entity.value}`, entity.raw, linkKey, entity.unverified);
         elements.push(
-          <ProfileHoverCard key={`f-${key++}`} username={entity.value}>
-            {linkText(`/@${entity.value}`, entity.raw, undefined, entity.unverified)}
-          </ProfileHoverCard>,
+          disableHoverCard ? (
+            content
+          ) : (
+            <ProfileHoverCard key={linkKey} username={entity.value}>
+              {content}
+            </ProfileHoverCard>
+          ),
         );
       } else if (entity.kind === 'url') {
         const { url, trailing } = trimUrlTrailingPunctuation(entity.value);
@@ -139,7 +159,10 @@ export const LinkifiedText: React.FC<LinkifiedTextProps> = ({
             key={`u-${key++}`}
             className="text-primary"
             style={linkStyle}
-            onPress={() => openExternalLink(href)}
+            onPress={() => {
+              onOpenLink?.();
+              openExternalLink(href);
+            }}
           >
             {url}
           </Text>,
@@ -169,7 +192,7 @@ export const LinkifiedText: React.FC<LinkifiedTextProps> = ({
 
     pushText(text.slice(lastIndex));
     return elements;
-  }, [text, linkStyle, linkTargetText]);
+  }, [text, linkStyle, linkTargetText, disableHoverCard, onOpenLink]);
 
   if (!text) return null;
   if (inline)
@@ -195,8 +218,12 @@ export function MentionTextLink({
   label,
   unverified,
   linkStyle,
+  disableHoverCard,
+  onOpenLink,
 }: {
   destination: string;
+  disableHoverCard?: boolean;
+  onOpenLink?: () => void;
   label: React.ReactNode;
   unverified?: boolean;
   linkStyle?: StyleProp<TextStyle>;
@@ -211,7 +238,12 @@ export function MentionTextLink({
       ? `/@${handle}`
       : undefined;
   const content = href ? (
-    <Link href={href as Href} push asChild onPress={stopAtLink}>
+    <Link
+      href={href as Href}
+      push
+      asChild
+      onPress={onOpenLink ? (event) => stopAtLink(event, onOpenLink) : stopAtLink}
+    >
       <Text
         className="text-primary"
         style={StyleSheet.flatten(linkStyle)}
@@ -225,5 +257,9 @@ export function MentionTextLink({
       {label}
     </Text>
   );
-  return sourceUrl ? content : <ProfileHoverCard username={handle}>{content}</ProfileHoverCard>;
+  return sourceUrl || disableHoverCard ? (
+    content
+  ) : (
+    <ProfileHoverCard username={handle}>{content}</ProfileHoverCard>
+  );
 }

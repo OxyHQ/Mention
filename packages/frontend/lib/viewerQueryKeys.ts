@@ -410,6 +410,8 @@ export const viewerQueryKeys = {
   /** The lanes this reader has silenced, grouped by publisher. */
   mutedAccounts: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'muted-accounts'] as const,
+  mutedAccount: (viewerId: ViewerId, profileId: string) =>
+    [...viewerQueryKeys.mutedAccounts(viewerId), profileId] as const,
   mutedLanes: (viewerId: ViewerId) => [...viewerQueryKeys.lanesRoot(viewerId), 'muted'] as const,
   /**
    * A publisher's lanes that HAVE a tab. Reader-agnostic on the server, but
@@ -694,8 +696,6 @@ export const viewerQueryKeys = {
   /** The profiles of a few of the accounts the viewer follows (the video tab's faces). */
   followingProfiles: (viewerId: ViewerId, ids: readonly string[]) =>
     [...viewerQueryKeys.viewerFollowing(viewerId), 'profiles', ids.join(',')] as const,
-  postActivity: (viewerId: ViewerId, userId: string | null | undefined) =>
-    [...viewerQueryKeys.all(viewerId), 'post-activity', userId ?? ''] as const,
   /** Syra podcast shows the viewer is subscribed to (the podcast card's save button). */
   syraPodcastSubscriptions: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'syra-podcast-subscriptions'] as const,

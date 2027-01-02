@@ -448,17 +448,23 @@ const PostHeader: React.FC<PostHeaderProps> = ({
   ) : null;
 
   const identityName = (
-    <UserName
-      name={hasDisplayName ? user.displayName : user.handle ? `@${user.handle}` : undefined}
-      trustScore={user.isFederated ? undefined : user.trustScore}
-      accountId={authorUserId}
-      href={userHref}
-      onPress={onPressName}
-      asHeading={nameAsHeading}
-      style={{ container: { flexShrink: 1, minWidth: 0 } }}
-    />
+    <ProfileHoverCard
+      username={user.handle}
+      disable={disableHoverCard}
+      style={{ flexShrink: 1, minWidth: 0 }}
+    >
+      <UserName
+        name={hasDisplayName ? user.displayName : user.handle ? `@${user.handle}` : undefined}
+        trustScore={user.isFederated ? undefined : user.trustScore}
+        accountId={authorUserId}
+        href={userHref}
+        onPress={onPressName}
+        asHeading={nameAsHeading}
+        style={{ container: { flexShrink: 1, minWidth: 0 } }}
+      />
+    </ProfileHoverCard>
   );
-  const identityHandle =
+  const handleLabel =
     hasDisplayName && user.handle ? (
       <Text
         className="text-muted-foreground text-[15px] leading-tight"
@@ -469,6 +475,29 @@ const PostHeader: React.FC<PostHeaderProps> = ({
         {`${detail ? '' : '\u00A0'}@${user.handle}`}
       </Text>
     ) : null;
+  const identityHandle = handleLabel ? (
+    <ProfileHoverCard
+      username={user.handle}
+      disable={disableHoverCard}
+      style={{ minWidth: 0, flexShrink: 10, alignSelf: detail ? 'flex-start' : 'flex-end' }}
+    >
+      {userHref ? (
+        <Link
+          href={userHref}
+          push
+          asChild
+          onPress={(event) => {
+            stopAtLink(event);
+            onPressName?.();
+          }}
+        >
+          {handleLabel}
+        </Link>
+      ) : (
+        handleLabel
+      )}
+    </ProfileHoverCard>
+  ) : null;
   const identityBadge = (
     <AccountBadge
       isFederated={user.isFederated}
@@ -537,35 +566,26 @@ const PostHeader: React.FC<PostHeaderProps> = ({
               </Text>
             </View>
           ) : (
-            // The whole identity line \u2014 name, `@handle` and the federated badge
-            // \u2014 is one hover target, so pointing at ANY part of it previews the
-            // author (the avatar is its own target above).
-            <ProfileHoverCard
-              username={user.handle}
-              disable={disableHoverCard}
+            <View
+              className={detail ? 'items-start' : 'flex-row items-end flex-shrink'}
               style={{ minWidth: 0, flexShrink: 1 }}
             >
-              <View
-                className={detail ? 'items-start' : 'flex-row items-end flex-shrink'}
-                style={{ minWidth: 0 }}
-              >
-                {detail ? (
-                  <>
-                    <View className="flex-row items-center">
-                      {identityName}
-                      {identityBadge}
-                    </View>
-                    {identityHandle}
-                  </>
-                ) : (
-                  <>
+              {detail ? (
+                <>
+                  <View className="flex-row items-center">
                     {identityName}
-                    {identityHandle}
                     {identityBadge}
-                  </>
-                )}
-              </View>
-            </ProfileHoverCard>
+                  </View>
+                  {identityHandle}
+                </>
+              ) : (
+                <>
+                  {identityName}
+                  {identityHandle}
+                  {identityBadge}
+                </>
+              )}
+            </View>
           )}
           {timeSlot ??
             (!detail &&

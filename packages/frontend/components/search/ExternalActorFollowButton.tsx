@@ -27,7 +27,7 @@ interface ExternalActorFollowButtonProps {
  *    other surface (an account followed elsewhere already reads "Following") and
  *    writes the Oxy graph edge the feeds are built on. The external network is
  *    bridged from the event handler — `POST /federation/follow` / `/unfollow`,
- *    the same bridge `useFederatedFollowSync` performs on the profile screen.
+ *    the same bridge as the profile's explicit follow callback.
  *  - **Not an Oxy user yet** — a handle nobody here has ever resolved has no Oxy
  *    id to follow, so the follow goes straight to `POST /federation/follow`,
  *    keyed on the actor's canonical protocol id (an ActivityPub actor URI or an

@@ -14,6 +14,7 @@ jest.mock('@oxy.so/bloom/agent-avatar', () => ({
   useAvatarRendererCapabilities: () => ({ sharedLiveRendering: true }),
 }));
 import TestRenderer, { act } from 'react-test-renderer';
+import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 
 import PostHeader from '../PostHeader';
 
@@ -76,8 +77,28 @@ it('renders one root node carrying both the padding and the row layout', () => {
     typeof c === 'string' ? 'text' : (c as { type: string }).type,
   );
   expect(childTypes).toContain('LiveAvatar');
+  const [avatar, name, handle] = renderer.root.findAllByType(ProfileHoverCard);
+  expect([avatar, name, handle].map((anchor) => anchor.props.username)).toEqual([
+    'nate',
+    'nate',
+    'nate',
+  ]);
+  expect(name.props.style).toMatchObject({ flexShrink: 1, minWidth: 0 });
+  expect(handle.props.style).toMatchObject({ flexShrink: 10, minWidth: 0 });
+  expect(handle.findByProps({ numberOfLines: 1 }).props.children).toBe('\u00a0@nate');
 
   act(() => renderer?.unmount());
+});
+
+it('does not duplicate a handle-only byline or re-enable disabled previews', () => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(<PostHeader disableHoverCard user={{ handle: 'river' }} />);
+  });
+  const anchors = renderer.root.findAllByType(ProfileHoverCard);
+  expect(anchors.map((anchor) => anchor.props.username)).toEqual(['river', 'river']);
+  expect(anchors.every((anchor) => anchor.props.disable)).toBe(true);
+  act(() => renderer.unmount());
 });
 
 it('stacks the focused handle below the name and omits the relative timestamp', () => {

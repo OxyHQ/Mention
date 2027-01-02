@@ -15,6 +15,8 @@ import StoryLinkScreen from '@/app/(app)/stories/[id]';
 import { updateStoryItem } from '../storyActionService';
 
 const mockGet = jest.fn();
+const mockFollow = jest.fn();
+const mockUnfollow = jest.fn();
 const mockPublic = jest.fn();
 const mockPost = jest.fn();
 const mockRouter = { replace: jest.fn(), push: jest.fn(), canGoBack: jest.fn(), back: jest.fn() };
@@ -103,8 +105,11 @@ jest.mock('@/components/ZoomableAvatar', () => ({ ZoomableAvatar: () => null }))
 jest.mock('@/components/ui/AccountAvatar', () => ({ AccountAvatar: () => null }));
 jest.mock('@/components/ui/LiveAvatar', () => ({ LiveAvatar: () => null }));
 jest.mock('@/components/Profile/ProfilePageHeader', () => ({ PROFILE_AVATAR_RING: 4 }));
-jest.mock('@/components/Profile/hooks/useFederatedFollowSync', () => ({
-  useFederatedFollowSync: jest.fn(),
+jest.mock('@/services/feedService', () => ({
+  feedService: {
+    followFederatedActor: (actor: string) => mockFollow(actor),
+    unfollowFederatedActor: (actor: string) => mockUnfollow(actor),
+  },
 }));
 jest.mock('@/components/PresenceIndicator', () => ({ PresenceIndicator: () => null }));
 jest.mock('@/components/settings/settingsRoutes', () => ({ requestSettings: jest.fn() }));
@@ -471,6 +476,33 @@ it('offers the owner a viewer count and no seen writes', async () => {
     await jest.advanceTimersByTimeAsync(2000);
   });
   expect(mockPost).not.toHaveBeenCalled();
+});
+
+it('never acts on a remote author during profile hydration and bridges each accepted change once', async () => {
+  const actor = 'https://remote.test/author';
+  const Follow = () => null;
+  const header = (following: boolean) => (
+    <ProfileHeader
+      profileId="author"
+      isFederated
+      actorUri={actor}
+      isFollowing={following}
+      isOwnProfile={false}
+      FollowButtonComponent={Follow}
+    />
+  );
+  mockFollow.mockResolvedValue({});
+  mockUnfollow.mockResolvedValue({});
+  await mount(header(false));
+  act(() => root.update(tree(header(true))));
+  expect(mockFollow).not.toHaveBeenCalled();
+  expect(mockUnfollow).not.toHaveBeenCalled();
+  root.root.findByType(Follow).props.onFollowChange(false);
+  act(() => root.update(tree(header(false))));
+  root.root.findByType(Follow).props.onFollowChange(true);
+  expect(mockFollow.mock.calls).toEqual([[actor]]);
+  expect(mockUnfollow.mock.calls).toEqual([[actor]]);
+  expect(mockGet).not.toHaveBeenCalled();
 });
 
 it.each(['guest', 'live', 'pending', 'federated', 'hidden'])(

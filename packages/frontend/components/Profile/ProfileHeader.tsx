@@ -24,7 +24,7 @@ import { RiLineChartLine } from '@oxy.so/bloom/icons/RiLineChartLine';
 import { RiSettings3Line } from '@oxy.so/bloom/icons/RiSettings3Line';
 import { preloadSettingsModal } from '@/components/settings/settingsModalChunk';
 import { requestSettings } from '@/components/settings/settingsRoutes';
-import { useFederatedFollowSync } from './hooks/useFederatedFollowSync';
+import { federatedFollowBridge } from './federatedFollow';
 import { LAYOUT, PUBLICATION_AVATAR_RING, PUBLICATION_AVATAR_SIZE } from './types';
 import { PROFILE_AVATAR_RING } from './ProfilePageHeader';
 import type { ProfileHeaderProps } from './types';
@@ -72,7 +72,6 @@ export const ProfileHeader = memo(function ProfileHeader({
   const controls = publication
     ? 'flex-row flex-wrap justify-center items-center gap-2'
     : 'flex-row flex-wrap justify-end items-center gap-2';
-  useFederatedFollowSync(profileId, isFederated, actorUri);
 
   // Edit profile and Settings are the owner's two main actions here.
   const ownsProfile = Boolean(isOwnProfile && currentUsername === username);
@@ -227,6 +226,7 @@ export const ProfileHeader = memo(function ProfileHeader({
             <FollowButtonComponent
               userId={profileId}
               initiallyFollowing={initialIsFollowing}
+              onFollowChange={federatedFollowBridge(isFederated, actorUri)}
               username={username}
               verb={followVerb}
             />
