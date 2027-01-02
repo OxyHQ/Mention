@@ -89,14 +89,20 @@ function post(id: string, viewerState: Partial<HydratedPost['viewerState']> = {}
   } as HydratedPost;
 }
 
-function rows(viewPost: HydratedPost, reply?: ReplyHighlight) {
+function rows(
+  viewPost: HydratedPost,
+  reply?: ReplyHighlight,
+  source?: string,
+  isPostDetail = false,
+) {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(
       <PostMenuContent
         post={viewPost}
         reply={reply}
-        isPostDetail={false}
+        source={source}
+        isPostDetail={isPostDetail}
         onOpenArticle={jest.fn()}
         onInsights={jest.fn()}
       />,
@@ -122,6 +128,24 @@ beforeEach(() => {
 });
 
 describe('PostMenuContent', () => {
+  it('offers feedback only on recommended posts of other people and never on the post detail', () => {
+    signInAs('viewer-1');
+    try {
+      function offered(source: string, own = false, detail = false) {
+        const item = post('recommended', { isOwner: own });
+        return rows(item, undefined, source, detail).some(
+          (row) => row.label === 'postActions.lessLikeThis',
+        );
+      }
+      expect(offered('for_you')).toBe(true);
+      expect(offered('following')).toBe(false);
+      expect(offered('for_you', true)).toBe(false);
+      expect(offered('explore', false, true)).toBe(false);
+    } finally {
+      signOutForTests();
+    }
+  });
+
   it('offers highlights to the manager of the parent, independent of reply ownership', () => {
     signInAs('viewer-1');
     try {
