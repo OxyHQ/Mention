@@ -12,7 +12,7 @@ import { isClipsVideo, videoHeightToWidth } from '@mention/shared-types/videoKin
 import type { LocalCapture } from '@/components/Camera/useCaptureUpload';
 import { watchTarget } from '@/components/watch/watchRoutes';
 import { clipTarget } from '@/lib/clipsDestination';
-import { buildCapturePost } from '@/utils/postBuilder';
+import { buildCapturePost } from '@/utils/buildCapturePost';
 
 export type VideoAudience =
   PostVisibility.PUBLIC | PostVisibility.FOLLOWERS_ONLY | PostVisibility.PRIVATE;

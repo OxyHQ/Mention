@@ -19,7 +19,7 @@ import { COMMUNITY_POST_TITLE_MAX_LENGTH } from '@mention/shared-types/community
 import { ReplySettingsMenu } from '@/components/Compose/ReplySettingsMenu';
 import { PostingRestricted } from '@/components/Trust/PostingRestricted';
 import { useVideoPublication } from '@/components/videos/useVideoPublication';
-import type { VideoAudience } from '@/components/videos/videoUploadDraft';
+import { opensInClips, type VideoAudience } from '@/components/videos/videoUploadDraft';
 import { useCanPost } from '@/hooks/useCanPost';
 import { subscribeAccount } from '@/lib/accountScope';
 import { useRouter } from '@/lib/navigation/router';
@@ -115,7 +115,12 @@ function VideoFile({ attachment, disabled }: Pick<Editor, 'attachment' | 'disabl
       {video && (
         <>
           <Suspense fallback={<Loading accessibilityLabel={t('common.loading')} />}>
-            <VideoPreview video={video} disabled={disabled} updateFrame={attachment.updateFrame} />
+            <VideoPreview
+              video={video}
+              destination={opensInClips(video.aspectRatio) ? 'clips' : 'watch'}
+              disabled={disabled}
+              updateFrame={attachment.updateFrame}
+            />
           </Suspense>
           {video.local?.name && (
             <Text numberOfLines={2}>

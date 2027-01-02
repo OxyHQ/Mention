@@ -7,7 +7,6 @@ import { Button } from '@oxy.so/bloom/button';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { Loading } from '@oxy.so/bloom/loading';
 import { Search } from '@oxy.so/bloom/search';
-import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { Text } from '@oxy.so/bloom/typography';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -169,29 +168,27 @@ function List({ owner: viewer, epoch, signal, onSaving }: EditorProps & { epoch:
         ) : (
           <Text>{t('settings.privacy.noUsersFound')}</Text>
         ))}
-      <SettingsSection label={t('stories.closeFriends.listTitle', { total: members.length })}>
-        {members.length ? (
-          <GroupedSection>
-            {members.slice(0, limit).map((person) => row(person, false))}
-          </GroupedSection>
-        ) : (
-          <EmptyState
-            title={t('stories.closeFriends.empty')}
-            subtitle={t('stories.closeFriends.emptyDesc')}
-            action={{
-              label: t('header.refresh'),
-              onPress: () => void list.refetch(),
-              loading: list.isRefetching,
-              disabled: !!change,
-            }}
-          />
-        )}
-        {members.length > limit && (
-          <Button appearance="plain" onPress={() => setLimit((value) => value + PAGE)}>
-            {t('common.loadMore')}
-          </Button>
-        )}
-      </SettingsSection>
+      {members.length ? (
+        <GroupedSection title={t('stories.closeFriends.listTitle', { total: members.length })}>
+          {members.slice(0, limit).map((person) => row(person, false))}
+        </GroupedSection>
+      ) : (
+        <EmptyState
+          title={t('stories.closeFriends.empty')}
+          subtitle={t('stories.closeFriends.emptyDesc')}
+          action={{
+            label: t('header.refresh'),
+            onPress: () => void list.refetch(),
+            loading: list.isRefetching,
+            disabled: !!change,
+          }}
+        />
+      )}
+      {members.length > limit && (
+        <Button appearance="plain" onPress={() => setLimit((value) => value + PAGE)}>
+          {t('common.loadMore')}
+        </Button>
+      )}
     </View>
   );
 }

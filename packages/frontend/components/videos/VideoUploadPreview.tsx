@@ -9,17 +9,23 @@ import VideoPlayer from '@/components/common/VideoPlayer';
 import { formatDuration } from '@/utils/formatDuration';
 import { videoSourceFor } from '@/utils/videoSource';
 import type { VideoAttachment } from './useVideoAttachment';
-import { opensInClips } from './videoUploadDraft';
 
 interface PreviewProps {
   video: VideoAttachment;
+  destination: 'clips' | 'watch';
   disabled: boolean;
   updateFrame: (details: Pick<VideoAttachment, 'aspectRatio' | 'coverTime'>) => void;
 }
 
 /** Scrub the ordinary preview player to the frame to use. No second decoder,
  * frame extraction or alternate public URL for this unpublished file. */
-function PreviewPlayer({ src, video, disabled, updateFrame }: PreviewProps & { src: string }) {
+function PreviewPlayer({
+  src,
+  video,
+  disabled,
+  updateFrame,
+  destination,
+}: PreviewProps & { src: string }) {
   const { t } = useTranslation();
   const player = useVideoPlayer(videoSourceFor(src));
 
@@ -44,9 +50,7 @@ function PreviewPlayer({ src, video, disabled, updateFrame }: PreviewProps & { s
         />
       </View>
       {video.aspectRatio ? (
-        <Text testID="video-upload-shelf">
-          {opensInClips(video.aspectRatio) ? t('videoUpload.clips') : t('videoUpload.watch')}
-        </Text>
+        <Text testID="video-upload-shelf">{t(`videoUpload.${destination}`)}</Text>
       ) : null}
       {video.unlinked && video.aspectRatio ? (
         <View className="gap-2">

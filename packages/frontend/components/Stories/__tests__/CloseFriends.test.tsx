@@ -51,9 +51,6 @@ jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text' }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
 jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
 jest.mock('@oxy.so/bloom/grouped-section', () => require('@/test-support/bloomGroupedSection'));
-jest.mock('@oxy.so/bloom/settings-modal', () => ({
-  SettingsSection: require('react-native').View,
-}));
 jest.mock('@/components/ui/AccountAvatar', () => ({ AccountAvatar: () => null }));
 jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({ SettingsSkeleton: () => null }));
