@@ -161,7 +161,8 @@ jobs:
              "BLOOM_EDGE_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BLOOM_EDGE_KEY",
              "ATPROTO_PDS_ADMIN_PASSWORD":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention-pds/PDS_ADMIN_PASSWORD",
              "BOOST_PEABLE_WEBHOOK_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BOOST_PEABLE_WEBHOOK_SECRET",
-             "FIREBASE_SERVICE_ACCOUNT_BASE64":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64"}
+             "FIREBASE_SERVICE_ACCOUNT_BASE64":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64",
+             "TIPS_PEABLE_WEBHOOK_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/TIPS_PEABLE_WEBHOOK_SECRET"}
           # Same as deploy-aws.yml: the environment is NODE_ENV and the secrets above;
           # the removals carry every name that left.
           ORIGIN_COUNTRY_KEY_BOUND: ${{ steps.origin_country.outputs.bound }}

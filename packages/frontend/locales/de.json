@@ -4319,7 +4319,8 @@
       "pending": "Dieser Beitrag wird noch auf seine Eignung geprüft.",
       "reported": "Dieser Beitrag wurde gemeldet und kann nicht geboostet werden.",
       "unavailable": "Dieser Beitrag kann nicht geboostet werden.",
-      "othersDisabled": "Die Person hat Boosts von anderen Konten deaktiviert."
+      "othersDisabled": "Die Person hat Boosts von anderen Konten deaktiviert.",
+      "filmLicense": "Die Lizenz dieses Films erlaubt keine bezahlte Werbung."
     },
     "commercialNotice": "Wenn du diesen Beitrag boostest, um ein Produkt, eine Dienstleistung oder ein Unternehmen zu bewerben, musst du das im Beitrag selbst kenntlich machen. Mention fügt keine Werbekennzeichnung für dich hinzu.",
     "immediateStart": "Ich akzeptiere die {{terms}} und möchte, dass der Boost sofort beginnt; mir ist bewusst, dass ich mein Widerrufsrecht verliere, sobald er angewendet wurde.",

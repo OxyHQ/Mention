@@ -9,21 +9,18 @@ import { euroBalance } from './disclosure';
 import { findPromotionReceipt, whyPromotion } from './impressions';
 import { listBoosters, resolvePayers } from './transparency';
 import { MtnConfig } from '@mention/shared-types';
-import { loadPostRecord, loadPostRecords } from '../../../db/posts/postRepository';
-import type { PostRecord } from '../../../db/posts/postRecord';
+import { loadPostRecord } from '../../../db/posts/postRepository';
 import { logger } from '../../../utils/logger';
 import {
   getPotBalances,
   hasBoostBlockingReport,
   hasRemovableBoost,
   listWithdrawableContributions,
-  listPromotableRecords,
-  listWithdrawablePostIds,
 } from '../../../db/promotions/potRepository';
 import { loadUserSettings } from '../../../db/userProfile/userSettingsRepository';
 import { accountsWithClosedAudience } from '../../../db/userProfile/profileAudience';
 import { filmPostBarredFrom } from '../../watch/filmPermissions';
-import { boostIneligibility, postRestrictions } from './eligibility';
+import { boostIneligibility } from './eligibility';
 
 export {
   cancelPendingContribution as cancelContribution,
@@ -71,32 +68,17 @@ export async function boostPotView(postId: string, buyer: string, buyerIsProtect
   };
 }
 
-/** One balance lookup per hydrated page, after ordinary post access has been checked. */
-export async function attachPromotionBalances(
-  posts: HydratedPost[],
-  viewer: string,
-  records?: readonly PostRecord[],
-): Promise<void> {
-  if (!posts.length) return;
+/**
+ * The money behind every post of a signed-in page, zero included, in one lookup. It says
+ * nothing about who may boost what: `inspectBoost` answers that when the sheet opens.
+ * Installed app builds draw the Boost button only on a post that carries a balance.
+ */
+export async function attachPromotionBalances(posts: HydratedPost[]): Promise<void> {
+  // A funded post already carries its amount from hydration (`discloseBoosts`).
+  const unfunded = posts.filter((post) => !post.paidPromotion);
   try {
-    const ids = posts.map((post) => post.id);
-    const [current, allowed, withdrawableIds] = await Promise.all([
-      records ?? loadPostRecords(ids),
-      listPromotableRecords(ids),
-      listWithdrawablePostIds(ids, viewer),
-    ]);
-    const eligible = new Set(
-      current
-        .filter((post) => allowed.has(post.id) && postRestrictions(post).length === 0)
-        .map((post) => post.id),
-    );
-    const balances = await getPotBalances([...eligible]);
-    for (const id of withdrawableIds) eligible.add(id);
-    for (const post of posts) {
-      // A funded post already carries its amount from hydration (`discloseBoosts`).
-      if (!post.paidPromotion && eligible.has(post.id))
-        post.promotionBalance = euroBalance(balances.get(post.id) ?? 0);
-    }
+    const balances = await getPotBalances(unfunded.map((post) => post.id));
+    for (const post of unfunded) post.promotionBalance = euroBalance(balances.get(post.id) ?? 0);
   } catch (error) {
     logger.warn('Failed to show post boost balances', { error });
   }

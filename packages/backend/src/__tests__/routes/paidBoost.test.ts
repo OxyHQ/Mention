@@ -50,6 +50,7 @@ import { MtnConfig } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import {
   applyPayment,
+  getPotBalances,
   listDeliverablePots,
   recordBoostImpression,
 } from '../../db/promotions/potRepository';
@@ -61,7 +62,6 @@ import {
 import { reports } from '../../db/schema/moderation';
 import { posts } from '../../db/schema/posts';
 import { postFilms } from '../../db/schema/films';
-import { listPromotableRecords } from '../../db/promotions/potRepository';
 import { filmBlock } from '../helpers/filmFixtures';
 import { userSettings } from '../../db/schema/userProfile';
 import { createPostBoostRouter, transparencyBoostRoutes } from '../../routes/postBoost.routes';
@@ -247,6 +247,7 @@ describe('Paid Boost', () => {
         seedPost(scope, { postClassification: { status: 'baseline' } }),
       ),
     );
+    for (const film of [nc, ncLocked, open]) await startPaidContribution(film.id);
     await getDb()
       .insert(postFilms)
       .values([
@@ -264,7 +265,7 @@ describe('Paid Boost', () => {
       expect(status.body.ineligibleReasons[0]).toBe('film-license');
     }
     // The rule is in the SQL every ranking, delivery and sweep reads, not only in the purchase route.
-    expect([...(await listPromotableRecords([nc.id, ncLocked.id, open.id]))]).toEqual([open.id]);
+    expect([...(await getPotBalances([nc.id, ncLocked.id, open.id])).keys()]).toEqual([open.id]);
     // A film that allows it passes the eligibility rules and reaches the payment gateway (unavailable here).
     const allowed = await client().post(`/posts/${open.id}/boost/contributions`).send(checkout);
     expect(allowed.body.code).toBe('payment_unavailable');
@@ -394,8 +395,12 @@ describe('Paid Boost', () => {
       impressionsByDay: { [now.toISOString().slice(0, 10)]: 1 },
     });
     const dto = { id: post.id } as HydratedPost;
-    await attachPromotionBalances([dto], viewer, [post]);
+    // A reply cannot be boosted and still gets a balance: the sheet says why, the button stays.
+    const reply = await seedPost(scope, { isReply: true });
+    const replyDto = { id: reply.id } as HydratedPost;
+    await attachPromotionBalances([dto, replyDto]);
     expect(dto.promotionBalance).toEqual({ currency: 'EUR', amount: 4.998 });
+    expect(replyDto.promotionBalance).toEqual({ currency: 'EUR', amount: 0 });
     expect(dto.paidPromotion).toBeUndefined();
     const options = await client().get(`/posts/${post.id}/boost?currency=EUR`);
     expect(options.status, JSON.stringify(options.body)).toBe(200);

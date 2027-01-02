@@ -96,7 +96,12 @@ jest.mock('@oxy.so/bloom/subtle-hover', () => ({ SubtleHover: () => null }));
 jest.mock('../../Post/PostContentText', () => ({ __esModule: true, default: 'PostContentText' }));
 jest.mock('../../Post/PostLaneChip', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/ContentWarning', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../Post/PostActions', () => ({ __esModule: true, default: 'PostActions' }));
+// The Boost element is a fiber-owning prop, which `JSON.stringify(toJSON())` cannot walk.
+jest.mock('../../Post/PostActions', () => ({
+  __esModule: true,
+  default: ({ promotionAction: _, ...props }: { promotionAction?: React.ReactNode }) =>
+    jest.requireActual<typeof import('react')>('react').createElement('PostActions', props),
+}));
 jest.mock('../../Post/Boost/BoostAction', () => ({ BoostAction: () => null }));
 jest.mock('../../Post/PostDetailStats', () => ({ __esModule: true, default: 'PostDetailStats' }));
 jest.mock('../../Post/PostLocation', () => ({ __esModule: true, default: () => null }));
@@ -381,9 +386,9 @@ it('aligns focused actions with the full-width text and keeps them before metada
     tree.root.findAll((node) => typeof node.type === 'string' && node.type === name)[0];
   const feedActions = host(feed, 'PostActions');
   const detailActions = host(detail, 'PostActions');
-  expect(feedActions.parent?.props.style).toEqual({ paddingLeft: 64, paddingRight: 12 });
+  expect(feedActions.parent?.parent?.props.style).toEqual({ paddingLeft: 64, paddingRight: 12 });
   const bodyInset = host(detail, 'PostContentText').parent?.props.style.paddingHorizontal;
-  expect(detailActions.parent?.props.style).toEqual({
+  expect(detailActions.parent?.parent?.props.style).toEqual({
     paddingLeft: bodyInset,
     paddingRight: bodyInset,
   });

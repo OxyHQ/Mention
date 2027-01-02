@@ -8,7 +8,7 @@ import type { PaidPromotion } from '@mention/shared-types/post';
 import { authenticatedClient, isNotFoundError } from '@/utils/api';
 import { presentCancelableSheet } from '@/utils/sheet';
 import type { BoostDetails, PromotionAmount } from '@/types/boost';
-import { formatBoostBalance } from './boostBalance';
+import { formatBoostBalance, NO_BOOST_BALANCE } from './boostBalance';
 import { openPostBoostInfo } from './PostBoostInfo';
 
 /** Undoes the edge bleed a horizontal `EngagementBar` gives its first and last action. */
@@ -19,7 +19,8 @@ const BoostSheet = lazy(() => import('./BoostSheet'));
 export interface BoostActionProps {
   postId: string;
   authorId?: string;
-  balance: PromotionAmount;
+  /** Absent on a post with no money behind it, which offers the button all the same. */
+  balance?: PromotionAmount;
   video?: boolean;
   /** Drawn outside an action bar (a quote card), so it bleeds to the text column itself. */
   standalone?: boolean;
@@ -29,28 +30,33 @@ export interface BoostActionProps {
 
 /**
  * The Boost button of the action bar, with the money behind the post counted as a
- * like is. On a boosted post that amount is the paid disclosure, so it is drawn
- * for every reader and is not a lazy chunk.
+ * like is. Every post has it for every reader: whether this post or this person may
+ * boost is answered in the sheet, never by leaving the button out. On a boosted post
+ * the amount is the paid disclosure, so it is not a lazy chunk.
  */
-export function BoostAction(props: BoostActionProps) {
-  const { user, canUsePrivateApi } = useAuth();
+export function BoostAction({ balance = NO_BOOST_BALANCE, ...props }: BoostActionProps) {
+  const { user, canUsePrivateApi, signIn } = useAuth();
   const { activeSessionId } = useOxy();
   if (!canUsePrivateApi || !user?.id) {
     const { promotion } = props;
-    // A signed-out reader cannot pay: the button says who did and why it is shown.
-    return promotion ? (
+    return (
       <BoostButton
-        balance={props.balance}
+        balance={balance}
         video={props.video}
         standalone={props.standalone}
-        onPress={() => openPostBoostInfo(promotion)}
+        onPress={() => {
+          // Who paid is owed to a signed-out reader too; that sheet offers the sign-in.
+          if (promotion) openPostBoostInfo(promotion);
+          else void signIn().catch(() => {});
+        }}
       />
-    ) : null;
+    );
   }
   return (
     <BoostActionForViewer
-      key={JSON.stringify([user.id, activeSessionId, props.postId, props.balance.currency])}
+      key={JSON.stringify([user.id, activeSessionId, props.postId, balance.currency])}
       {...props}
+      balance={balance}
       ownPost={props.authorId === user.id}
     />
   );
@@ -63,9 +69,8 @@ function BoostActionForViewer({
   standalone,
   ownPost,
   promotion,
-}: BoostActionProps & { ownPost: boolean }) {
+}: BoostActionProps & { balance: PromotionAmount; ownPost: boolean }) {
   const { t } = useTranslation();
-  const [unavailableBalance, setUnavailableBalance] = useState<PromotionAmount>();
   const [loading, setLoading] = useState(false);
   const [latest, setLatest] = useState<{ initial: PromotionAmount; current: PromotionAmount }>();
   const request = useRef<AbortController | null>(null);
@@ -79,7 +84,7 @@ function BoostActionForViewer({
     request.current = controller;
     const { signal } = controller;
     const endpoint = `/posts/${encodeURIComponent(postId)}/boost`;
-    const hide = () => setUnavailableBalance(balance);
+    const explainUnavailable = () => toast.error(t('promotion.ineligible.unavailable'));
     setLoading(true);
     try {
       const { data } = await authenticatedClient.get<BoostDetails>(endpoint, {
@@ -101,7 +106,7 @@ function BoostActionForViewer({
               ownPost={ownPost}
               signal={signal}
               onBalance={updateBalance}
-              onUnavailable={hide}
+              onUnavailable={explainUnavailable}
               onClose={() => surface.dismiss()}
             />
           </Suspense>
@@ -110,10 +115,9 @@ function BoostActionForViewer({
       );
     } catch (error) {
       if (signal.aborted) return;
-      // A boosted post keeps its amount even once it is no longer readable here.
       if (!isNotFoundError(error)) toast.error(t('promotion.loadFailed'));
       else if (promotion) openPostBoostInfo(promotion);
-      else hide();
+      else explainUnavailable();
     } finally {
       if (!signal.aborted) {
         setLoading(false);
@@ -123,7 +127,6 @@ function BoostActionForViewer({
     }
   }
 
-  if (!promotion && unavailableBalance === balance) return null;
   return (
     <BoostButton
       balance={current}
