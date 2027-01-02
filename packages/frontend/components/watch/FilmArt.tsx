@@ -1,6 +1,6 @@
 import { ResumeBar } from '@/components/videos/ResumeBar';
 import { memo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { ImageLoadEventData } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { useIsRtl } from '@oxy.so/bloom/hooks';
 import { OxyVideo } from '@oxy.so/bloom/icons/OxyVideo';
 import type { CatalogFilm } from '@mention/shared-types/film';
 import { Link } from '@/lib/navigation/router';
+import { LinkSurface } from '@/components/common/LinkSurface';
 import { useVideoPreview } from '@oxy.so/bloom/video-playback';
 import { CardPreview, PreviewSoundButton } from '@/components/videos/CardPreview';
 import { CatalogImage } from './CatalogImage';
@@ -191,7 +192,7 @@ export const FilmCard = memo(function FilmCard({
   return (
     <View {...triggerProps} className="w-full min-w-0">
       <Link asChild href={filmTarget(film.id, undefined, details)}>
-        <Pressable
+        <LinkSurface
           accessibilityRole="link"
           accessibilityLabel={`${title}, ${facts}`}
           className="w-full gap-2 rounded-xl focus-visible:bg-muted hover:bg-muted"
@@ -227,7 +228,7 @@ export const FilmCard = memo(function FilmCard({
               </Text>
             </View>
           )}
-        </Pressable>
+        </LinkSurface>
       </Link>
       {previewing && <PreviewSoundButton />}
     </View>

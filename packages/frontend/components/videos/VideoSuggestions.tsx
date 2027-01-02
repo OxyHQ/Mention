@@ -1,7 +1,7 @@
 import { VideoPreviewGrid } from './VideoPreviewGrid';
 import { useEffect, useMemo } from 'react';
 import { Image } from 'expo-image';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -11,6 +11,7 @@ import { OxyVideo } from '@oxy.so/bloom/icons/OxyVideo';
 import { Button } from '@oxy.so/bloom/button';
 import { formatDuration } from '@/utils/formatDuration';
 import { Link } from '@/lib/navigation/router';
+import { LinkSurface } from '@/components/common/LinkSurface';
 import { watchTarget } from '@/components/watch/watchRoutes';
 import { feedService } from '@/services/feedService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -112,7 +113,7 @@ export function VideoRecommendations({
       : '';
     return (
       <Link key={post.id} href={watchTarget(post.id, mediaIndex)} asChild>
-        <Pressable
+        <LinkSurface
           accessibilityRole="link"
           accessibilityLabel={author && author !== title ? `${title}, ${author}` : title}
           className={
@@ -155,7 +156,7 @@ export function VideoRecommendations({
               </Text>
             ) : null}
           </View>
-        </Pressable>
+        </LinkSurface>
       </Link>
     );
   });

@@ -22,6 +22,7 @@ import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { Link, useRouter } from '@/lib/navigation/router';
+import { LinkSurface } from '@/components/common/LinkSurface';
 import { usePostSelector } from '@/stores/postsStore';
 import { useWatchSave } from '@/components/watch/useWatchSave';
 import {
@@ -125,12 +126,12 @@ export function WatchVideoDetails({
             <View className="flex-row items-center gap-2">
               {profile ? (
                 <Link href={profile} asChild>
-                  <Pressable
+                  <LinkSurface
                     accessibilityRole="link"
                     className="min-w-0 flex-1 flex-row items-center gap-2.5 py-1"
                   >
                     {byline}
-                  </Pressable>
+                  </LinkSurface>
                 </Link>
               ) : (
                 <View className="min-w-0 flex-1 flex-row items-center gap-2.5 py-1">{byline}</View>

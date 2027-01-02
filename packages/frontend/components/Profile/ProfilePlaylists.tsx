@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { Button } from '@oxy.so/bloom/button';
 import { RiPlayListLine } from '@oxy.so/bloom/icons/RiPlayListLine';
 import { Link } from '@/lib/navigation/router';
+import { LinkSurface } from '@/components/common/LinkSurface';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { feedService } from '@/services/feedService';
 import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
@@ -53,7 +54,7 @@ function PlaylistPage({ playlists, owned }: { playlists: Playlist[]; owned: bool
         asChild
         href={{ pathname: '/playlist/[id]', params: { id: playlistPath(playlist) } }}
       >
-        <Pressable
+        <LinkSurface
           accessibilityRole="link"
           accessibilityLabel={`${title}, ${note}`}
           className="min-w-0 gap-1 rounded-xl p-1 hover:bg-muted"
@@ -73,7 +74,7 @@ function PlaylistPage({ playlists, owned }: { playlists: Playlist[]; owned: bool
             {title}
           </Text>
           <Text className="text-xs text-muted-foreground">{note}</Text>
-        </Pressable>
+        </LinkSurface>
       </Link>
     );
   });
