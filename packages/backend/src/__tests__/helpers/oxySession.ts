@@ -16,7 +16,11 @@ const token = (claims: Record<string, unknown>) =>
  */
 export async function oxyWithSession(
   accountId: string,
-  { ageBand, supervised = false }: { ageBand?: AgeBand; supervised?: boolean },
+  {
+    ageBand,
+    supervised = false,
+    safetyDown = false,
+  }: { ageBand?: AgeBand; supervised?: boolean; safetyDown?: boolean },
 ) {
   const sessionId = `session-${accountId}`;
   const user = { id: accountId, username: 'reader', name: { displayName: 'Reader' } };
@@ -41,6 +45,7 @@ export async function oxyWithSession(
   );
   api.post('/safety/service/session', (req, res) => {
     safetyActions.push(req.body.action);
+    if (safetyDown) return res.status(503).json({ error: 'UNAVAILABLE' });
     res.json({ ...answer, user: { ...user, ...(ageBand ? { ageBand } : {}) } });
   });
   const server = api.listen(0, '127.0.0.1');

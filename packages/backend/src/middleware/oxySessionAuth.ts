@@ -1,7 +1,8 @@
 import type { SupervisedAction } from '@oxy.so/contracts';
-import type { OxyServer } from '@oxy.so/core/server';
+import type { OxyAuthRequest, OxyServer } from '@oxy.so/core/server';
 import type { RequestHandler } from 'express';
 import { supervisedActionForRequest } from './supervisedAction';
+import { attachViewerAge } from './viewerAge';
 
 /**
  * The `oxy.middleware.auth()` mounts every Oxy-session route goes through, built
@@ -10,6 +11,9 @@ import { supervisedActionForRequest } from './supervisedAction';
  * (`supervisedActionForRequest`, a closed set), so it selects a mount rather
  * than building one per request. The accepted service-token audience is the
  * server's own `expectedAudience` (`runtime/oxyClient`).
+ *
+ * A supervised endpoint's user already carries the age band; on every other route the request can
+ * ask for it (`viewerAge.ts`), so no route decides by itself whether its reader has an age.
  */
 export function createOxySessionAuth(oxy: OxyServer): RequestHandler {
   const mounts = new Map<SupervisedAction | undefined, RequestHandler>();
@@ -24,5 +28,12 @@ export function createOxySessionAuth(oxy: OxyServer): RequestHandler {
     }
     return mount;
   };
-  return (req, res, next) => mountFor(supervisedActionForRequest(req))(req, res, next);
+  return (req, res, next) => {
+    const supervisedAction = supervisedActionForRequest(req);
+    return mountFor(supervisedAction)(req, res, (error?: unknown) => {
+      if (error) return next(error);
+      if (!supervisedAction) attachViewerAge(req as OxyAuthRequest, oxy);
+      next();
+    });
+  };
 }

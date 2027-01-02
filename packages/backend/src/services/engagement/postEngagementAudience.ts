@@ -4,6 +4,7 @@ import { UserPrivacyManager } from '../../mtn/UserPrivacyManager';
 import { postHydrationService, type HydrationOptions } from '../posts/PostHydrationService';
 
 type EngagementRequester = Pick<HydrationOptions, 'viewerId' | 'oxyClient'> &
+  Required<Pick<HydrationOptions, 'catalogReader'>> &
   Required<Pick<HydrationOptions, 'safetyRequester'>>;
 
 export interface PostEngagementAudience {

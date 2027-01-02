@@ -1,12 +1,15 @@
 import type { AccountActorChain, SafetyRequester } from '@oxy.so/contracts';
 import type { ActingFor } from '@oxy.so/core/server';
 import { extractBearerToken } from '@oxy.so/mcp';
+import type { ViewerAge } from '../middleware/viewerAge';
 import { ApiError } from './error';
 /** The verified request context shared by HTTP and socket entry points. */
 export interface RequestSafetyContext {
   user?: { id: string } | null;
   accessToken?: string;
   oxyActor?: AccountActorChain | null;
+  /** Asks Oxy for the reader's age band (`middleware/viewerAge.ts`). */
+  viewerAge?: ViewerAge;
   serviceApp?: { authority?: 'first_party' | 'external' };
   serviceActingAs?: {
     authority?: 'first_party' | 'external';
