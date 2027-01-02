@@ -162,6 +162,23 @@ describe('deliberate card previews', () => {
     expect(previewMuted(next.getState())).toBe(false);
   });
 
+  it.each([false, true])(
+    'ends a failed read without losing a newer mute choice (%s)',
+    async (press) => {
+      setUserActivation(true);
+      const { useVideoMuteStore: store, previewMuted } = loadStore();
+      jest
+        .spyOn(jest.requireMock('../../utils/storage').Storage, 'get')
+        .mockRejectedValueOnce(new Error('storage unavailable'));
+      const hydration = store.getState().loadMutedState();
+      if (press) await store.getState().setMuted(true);
+      await hydration;
+      expect(store.getState().isLoading).toBe(false);
+      expect(previewMuted(store.getState())).toBe(press);
+      expect(store.getState().preferredMuted).toBe(press ? true : null);
+    },
+  );
+
   it('does not overwrite a press that beats storage hydration', async () => {
     mockStorage.set(KEY, true);
     setUserActivation(true);
