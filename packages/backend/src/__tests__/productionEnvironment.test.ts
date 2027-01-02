@@ -102,17 +102,21 @@ describe('the environment the backend reads', () => {
     expect(parseRuntimeEnvironment({ [name]: 'true' })).not.toHaveProperty(name);
   });
 
-  it('leaves paid Boost’s checkout unconfigured, whatever a task names', () => {
-    const parsed = parseRuntimeEnvironment({
-      NODE_ENV: 'production',
-      BOOST_PEABLE_MERCHANT_ID: 'merch_from_a_task',
+  it('sells paid Boost on the Oxy merchant, whatever a task names', () => {
+    expect(
+      parseRuntimeEnvironment({
+        NODE_ENV: 'production',
+        BOOST_PEABLE_MERCHANT_ID: 'merch_from_a_task',
+        BOOST_PEABLE_MODE: 'test',
+      }),
+    ).toMatchObject({
+      BOOST_PEABLE_MERCHANT_ID: 'merch_e78538355d2d3c5be4da912a',
+      BOOST_PEABLE_PRODUCT_ID: 'prod_05c6f7dabe677bc9833e5b88',
       BOOST_PEABLE_MODE: 'live',
+      BOOST_PEABLE_RETURN_URL: 'https://mention.org/',
+      BOOST_PEABLE_TAX_CODE: 'txcd_10000000',
+      BOOST_TERMS_VERSION: '2026-12-31',
     });
-    expect(parsed.BOOST_PEABLE_MERCHANT_ID).toBeUndefined();
-    expect(parsed.BOOST_PEABLE_MODE).toBeUndefined();
-    expect(parsed.BOOST_PEABLE_RETURN_URL).toBeUndefined();
-    expect(parsed.BOOST_PEABLE_TAX_CODE).toBeUndefined();
-    expect(parsed.BOOST_TERMS_VERSION).toBeUndefined();
   });
 
   it('gives no movedTo to the main service', () => {

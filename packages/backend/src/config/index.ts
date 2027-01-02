@@ -524,15 +524,18 @@ function fixedEnvironment(nodeEnv: 'development' | 'test' | 'production') {
     MOVE_APPLICATION_ID: '4bac8f1baed68fd02d65d592' as string | undefined,
 
     /**
-     * Paid Boost's Peable checkout (docs/boost.md). All absent until the merchant
-     * is approved, so checkout answers `payment_unavailable`; the approved values
-     * are committed here, together with the webhook secret's SSM binding.
+     * Paid Boost's Peable checkout (docs/boost.md): the Oxy merchant, on which
+     * Mention sells its own product in its own app scope. A deployment without the
+     * webhook secret answers `payment_unavailable`.
      */
-    BOOST_PEABLE_MERCHANT_ID: undefined as string | undefined,
-    BOOST_PEABLE_MODE: undefined as 'test' | 'live' | undefined,
-    BOOST_PEABLE_RETURN_URL: undefined as string | undefined,
-    BOOST_PEABLE_TAX_CODE: undefined as string | undefined,
-    BOOST_TERMS_VERSION: undefined as string | undefined,
+    BOOST_PEABLE_MERCHANT_ID: 'merch_e78538355d2d3c5be4da912a',
+    BOOST_PEABLE_PRODUCT_ID: 'prod_05c6f7dabe677bc9833e5b88',
+    BOOST_PEABLE_MODE: 'live' as 'test' | 'live',
+    BOOST_PEABLE_RETURN_URL: 'https://mention.org/',
+    /** Peable's "General - Electronically Supplied Services", the merchant's default. */
+    BOOST_PEABLE_TAX_CODE: 'txcd_10000000',
+    /** The date of the published Terms (`BOOST_TERMS_URL`); change it when their Boost section changes. */
+    BOOST_TERMS_VERSION: '2026-12-31',
 
     CROWDSOURCE_BASE_URL: undefined as string | undefined,
     CROWDSOURCE_OUTBOX_BATCH_SIZE: 50,
@@ -809,6 +812,7 @@ export const config = {
   goldEthosCheckEnabled: environment.MENTION_GOLD_ETHOS_CHECK_ENABLED,
   boostPayments: Object.freeze({
     merchantId: environment.BOOST_PEABLE_MERCHANT_ID,
+    productId: environment.BOOST_PEABLE_PRODUCT_ID,
     webhookSecret: environment.BOOST_PEABLE_WEBHOOK_SECRET,
     mode: environment.BOOST_PEABLE_MODE,
     returnUrl: environment.BOOST_PEABLE_RETURN_URL,

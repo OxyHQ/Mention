@@ -346,6 +346,11 @@ jobs:
           # project (`getFirebaseConfig`). Allo's deploy seeds it once from its repo secret (never
           # overwriting); SSM is the source of truth and Mention's workflows write nothing. Without it no
           # push reaches any phone and production logs "PUSH IS OFF IN PRODUCTION" at boot (#2930).
+          #
+          # BOOST_PEABLE_WEBHOOK_SECRET: signs Peable's events for paid Boost, POST
+          # /webhooks/peable/boost (docs/boost.md). Peable issues it once, with the
+          # endpoint on the Oxy merchant. Without it Boost takes no payment. The
+          # parameter was written before this line was.
           TASK_SECRET_OVERRIDES_JSON: >-
             {"MENTION_MCP_JWT_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/MENTION_MCP_JWT_SECRET",
              "DATABASE_URL":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/DATABASE_URL",
@@ -357,6 +362,7 @@ jobs:
              "INDEXNOW_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/INDEXNOW_KEY",
              "BLOOM_EDGE_KEY":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BLOOM_EDGE_KEY",
              "ATPROTO_PDS_ADMIN_PASSWORD":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention-pds/PDS_ADMIN_PASSWORD",
+             "BOOST_PEABLE_WEBHOOK_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention/BOOST_PEABLE_WEBHOOK_SECRET",
              "FIREBASE_SERVICE_ACCOUNT_BASE64":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/_shared/FIREBASE_SERVICE_ACCOUNT_BASE64"}
           # Provider credentials never enter this task, and neither does a
           # routing input: Mention asks Kaana for the `instant` power level, a

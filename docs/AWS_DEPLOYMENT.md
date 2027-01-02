@@ -229,8 +229,7 @@ official accounts exempt from the scheduling requirement are
 `MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS`, exact Oxy account IDs, in the same
 constants.
 
-Paid Boost is enabled and its disclosure stays off, both constants
-([Boost production rollout](./boost.md#production-rollout)).
+Paid Boost has no switch ([Boost production rollout](./boost.md#production-rollout)).
 `BOOST_PEABLE_WEBHOOK_SECRET` is the only Boost setting a task can carry; the
 rest of [Boost's Peable settings](./boost.md#billing-and-tax-setup) are constants.
 
