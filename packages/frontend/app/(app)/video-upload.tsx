@@ -1,3 +1,4 @@
+import { withCalendar } from '@/components/forms/formChunks';
 import { lazy, Suspense, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +25,7 @@ import { useCanPost } from '@/hooks/useCanPost';
 import { subscribeAccount } from '@/lib/accountScope';
 import { useRouter } from '@/lib/navigation/router';
 
-const ScheduleSheet = lazy(() => import('@/components/Compose/ScheduleSheet'));
+const ScheduleSheet = lazy(() => withCalendar(import('@/components/Compose/ScheduleSheet')));
 const VideoPreview = lazy(() =>
   import('@/components/videos/VideoUploadPreview').then((module) => ({
     default: module.VideoUploadPreview,

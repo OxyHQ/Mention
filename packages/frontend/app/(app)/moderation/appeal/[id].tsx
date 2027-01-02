@@ -1,3 +1,4 @@
+import { withChoices } from '@/components/forms/formChunks';
 import { lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loading } from '@oxy.so/bloom/loading';
@@ -8,7 +9,7 @@ import { SEO } from '@/components/SEO';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 
-const AppealReview = lazy(() => import('@/components/Moderation/AppealReview'));
+const AppealReview = lazy(() => withChoices(import('@/components/Moderation/AppealReview')));
 
 export default function AppealScreen() {
   const { t } = useTranslation();

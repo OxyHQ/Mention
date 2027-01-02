@@ -1,3 +1,4 @@
+import { withCalendar } from '@/components/forms/formChunks';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '@oxy.so/bloom/dialog';
@@ -5,7 +6,7 @@ import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import type { EventEditorProps } from './EventEditor';
 
 const Event = lazy(() =>
-  import('./EventEditor').then(({ EventEditor }) => ({ default: EventEditor })),
+  withCalendar(import('./EventEditor')).then(({ EventEditor }) => ({ default: EventEditor })),
 );
 
 function LoadingEvent({ onClose }: { onClose: () => void }) {

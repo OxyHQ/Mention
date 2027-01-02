@@ -1,15 +1,18 @@
 import type React from 'react';
+import { lazy } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { View } from 'react-native';
 import type { TFunction } from 'i18next';
 
 import type { SurfaceRenderFn } from '@oxy.so/bloom/surfaces';
+import { Loading } from '@oxy.so/bloom/loading';
 
 import { useScheduleManager } from '../useScheduleManager';
 import type { ScheduleOption, ScheduleSheetProps } from '@/components/Compose/ScheduleSheet';
 import { presentSheet } from '@/utils/sheet';
 
 jest.mock('@/utils/sheet', () => ({ presentSheet: jest.fn(() => Promise.resolve()) }));
+jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
 const presentSheetMock = jest.mocked(presentSheet);
 
 /**
@@ -83,6 +86,32 @@ beforeAll(() => {
 });
 
 describe('useScheduleManager', () => {
+  it('announces a pending sheet until the complete schedule controls are available', async () => {
+    const harness = setup();
+    let resolve!: (chunk: { default: React.ComponentType<ScheduleSheetProps> }) => void;
+    const chunk = new Promise<{ default: React.ComponentType<ScheduleSheetProps> }>((ready) => {
+      resolve = ready;
+    });
+    const Deferred = lazy(() => chunk);
+    act(() => harness.api.openScheduleSheet(Deferred));
+    const render = presentSheetMock.mock.calls.at(-1)?.[0] as SurfaceRenderFn;
+    const surface = { dismiss: jest.fn(), present: jest.fn() };
+    let tree!: TestRenderer.ReactTestRenderer;
+    await act(async () => {
+      tree = TestRenderer.create(render(surface) as React.ReactElement);
+    });
+    expect(tree.root.findByType(Loading).props.accessibilityLabel).toEqual('common.loading');
+    expect(tree.root.findAllByType(ScheduleSheetStub)).toHaveLength(0);
+    await act(async () => resolve({ default: ScheduleSheetStub }));
+    expect(tree.root.findAllByType(Loading)).toHaveLength(0);
+    act(() => tree.root.findByType(ScheduleSheetStub).props.onClose());
+    expect(surface.dismiss).toHaveBeenCalledTimes(1);
+    act(() => {
+      tree.unmount();
+      harness.tree.unmount();
+    });
+  });
+
   it('opens the schedule sheet on request', () => {
     const harness = setup();
 

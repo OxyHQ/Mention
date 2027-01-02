@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
-import { DatePicker, TimeField } from '@oxy.so/bloom/date-picker';
+import { DatePicker, TimeField } from '@/components/forms/CalendarFields';
 import { Button } from '@oxy.so/bloom/button';
 import { Card } from '@oxy.so/bloom/card';
 import { Field } from '@oxy.so/bloom/field';

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '@oxy.so/bloom/button';
 import { Checkbox } from '@oxy.so/bloom/checkbox';
 import { Field } from '@oxy.so/bloom/field';
-import { RadioGroup } from '@oxy.so/bloom/radio';
+import { RadioGroup } from '@/components/forms/RadioGroup';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import type { ContentClaimCounterNotice } from '@oxy.so/contracts';

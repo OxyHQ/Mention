@@ -1,3 +1,4 @@
+import { withChoices } from '@/components/forms/formChunks';
 import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -39,7 +40,9 @@ import { usePlaylistActions } from './playlistActions';
 
 // Keep the form on the same async edge as Save. The playlist itself is part of Watch browse.
 const PlaylistFields = lazy(() =>
-  import('./SavePlaylistSheet').then(({ PlaylistFields }) => ({ default: PlaylistFields })),
+  withChoices(import('./SavePlaylistSheet')).then(({ PlaylistFields }) => ({
+    default: PlaylistFields,
+  })),
 );
 
 function Playlist({ id, viewer }: { id: string; viewer?: string }) {

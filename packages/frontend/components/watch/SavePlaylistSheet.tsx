@@ -12,7 +12,7 @@ import type { HydratedPost } from '@mention/shared-types';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Button } from '@oxy.so/bloom/button';
 import { Checkbox } from '@oxy.so/bloom/checkbox';
-import { RadioGroup } from '@oxy.so/bloom/radio';
+import { RadioGroup } from '@/components/forms/RadioGroup';
 import { useDialogHeader } from '@oxy.so/bloom/dialog';
 import { OxyAdd } from '@oxy.so/bloom/icons/OxyAdd';
 import { Loading } from '@oxy.so/bloom/loading';

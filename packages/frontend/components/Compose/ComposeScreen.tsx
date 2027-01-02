@@ -1,3 +1,4 @@
+import { withCalendar } from '@/components/forms/formChunks';
 import { ComposeCharacterCount } from './ComposeCharacterCount';
 import { createMediaAttachmentKey } from '@/utils/composeUtils';
 import { consumeReplyComposerHandoff } from '@/utils/replyComposerHandoff';
@@ -220,7 +221,7 @@ const LanePickerSheet = lazy(() => import('@/components/Compose/LanePickerSheet'
 const CommunityPickerSheet = lazy(() => import('@/components/Compose/CommunityPickerSheet'));
 const EmojiPickerSheet = lazy(() => import('@/components/Compose/EmojiPickerSheet'));
 const SourcesSheet = lazy(() => import('@/components/Compose/SourcesSheet'));
-const ScheduleSheet = lazy(() => import('@/components/Compose/ScheduleSheet'));
+const ScheduleSheet = lazy(() => withCalendar(import('@/components/Compose/ScheduleSheet')));
 const PodcastPickerSheet = lazy(() => import('@/components/Compose/PodcastPickerSheet'));
 const CommercePickerSheet = lazy(() => import('@/components/Compose/CommercePickerSheet'));
 const JobPickerSheet = lazy(() => import('@/components/Compose/JobPickerSheet'));
