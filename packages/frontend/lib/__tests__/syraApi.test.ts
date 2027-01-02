@@ -101,3 +101,55 @@ it('uses presence responses without adding requester headers or defaults over se
     liveVisibility: 'speaking',
   });
 });
+
+describe('category, language and radio', () => {
+  const radio = {
+    id: 'station-1',
+    stationName: 'Radio Ejemplo',
+    officialSiteUrl: 'https://r.example',
+  };
+
+  it('keeps a known category, a language and a complete radio, and nothing else', async () => {
+    mockGet.mockResolvedValue({
+      rooms: [
+        { ...room, _id: 'a', category: 'music', language: 'es', radio },
+        { ...room, _id: 'b', category: 'gossip', radio: { id: 'x', stationName: 'No site' } },
+        { ...room, _id: 'c', radio: { ...radio, streamUrl: 'https://never-sent' } },
+        {
+          ...room,
+          _id: 'd',
+          radio: { ...radio, licence: { name: 'CC BY-NC-SA 4.0', url: 'https://cc.example/' } },
+        },
+        { ...room, _id: 'e', radio: { ...radio, licence: { name: 'no url' } } },
+      ],
+    });
+    const [a, b, c, d, e] = await getLiveRooms();
+    expect(a).toMatchObject({ category: 'music', language: 'es', radio });
+    expect(b).not.toHaveProperty('category');
+    expect(b).not.toHaveProperty('radio');
+    // Only the three documented radio fields survive.
+    expect(c?.radio).toEqual(radio);
+    // A licence travels only whole.
+    expect(d?.radio?.licence).toEqual({ name: 'CC BY-NC-SA 4.0', url: 'https://cc.example/' });
+    expect(e?.radio).toEqual(radio);
+  });
+
+  it('sends the filters and the ranking hint as query params', async () => {
+    mockGet.mockResolvedValue({ rooms: [] });
+    await getLiveRooms('live', {
+      category: 'news',
+      language: 'es',
+      preferLanguage: 'es',
+      sort: 'trending',
+    });
+    expect(mockGet).toHaveBeenCalledWith('/rooms', {
+      params: {
+        status: 'live',
+        category: 'news',
+        language: 'es',
+        preferLanguage: 'es',
+        sort: 'trending',
+      },
+    });
+  });
+});

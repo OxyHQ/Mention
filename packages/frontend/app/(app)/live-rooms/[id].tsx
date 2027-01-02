@@ -34,6 +34,7 @@ import { Screen, ScreenScrollView, useScreenBack } from '@oxy.so/bloom/screen';
 import { Text as BloomText } from '@oxy.so/bloom/typography';
 import { EmptyState } from '@/components/common/EmptyState';
 import { SEO } from '@/components/SEO';
+import { RadioNotice } from '@/components/rooms/RadioNotice';
 
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
 import { useRoomUsers, getDisplayName, getAvatarUrl } from '@/hooks/useRoomUsers';
@@ -439,12 +440,19 @@ const RoomDetailScreen = () => {
                 {room.topic && (
                   <Text className="text-base mb-2 text-muted-foreground">{room.topic}</Text>
                 )}
+                {room.category && (
+                  <Text className="text-sm mb-2 text-muted-foreground">
+                    {t(`agora.category.${room.category}`)}
+                  </Text>
+                )}
                 {room.description && (
                   <Text className="text-[15px] leading-[22px] mt-2 text-foreground">
                     {room.description}
                   </Text>
                 )}
               </View>
+
+              {room.radio ? <RadioNotice radio={room.radio} /> : null}
 
               {/* Host */}
               <View className="px-4 mt-6">

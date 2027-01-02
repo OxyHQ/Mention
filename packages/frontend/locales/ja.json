@@ -1796,7 +1796,35 @@
     "leftRoom": "ルームを退出しました",
     "leaveRoomFailed": "ルームを退出できませんでした",
     "reportThankYou": "コミュニティの安全を守るためのご協力ありがとうございます。",
-    "reportFailed": "報告を送信できませんでした。"
+    "reportFailed": "報告を送信できませんでした。",
+    "category": {
+      "label": "カテゴリ",
+      "news": "ニュース",
+      "music": "音楽",
+      "talk": "トーク",
+      "sports": "スポーツ",
+      "culture": "カルチャー",
+      "education": "教育",
+      "technology": "テクノロジー",
+      "business": "ビジネス",
+      "entertainment": "エンタメ",
+      "lifestyle": "ライフスタイル",
+      "other": "その他"
+    },
+    "language": {
+      "label": "言語",
+      "hint": "空欄の場合、言語とカテゴリはプロフィールから設定されます。"
+    },
+    "filter": {
+      "noMatchTitle": "一致するルームがありません",
+      "noMatchSubtitle": "別のカテゴリまたは言語をお試しください。",
+      "clear": "フィルターをクリア"
+    },
+    "radio": {
+      "label": "{{station}}の公式放送（公式サイトから再生）",
+      "officialSite": "公式サイト",
+      "licence": "ライセンス: {{licence}}"
+    }
   },
   "screens": {
     "saved": {

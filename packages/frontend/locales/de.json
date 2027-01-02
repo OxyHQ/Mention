@@ -1796,7 +1796,35 @@
     "leftRoom": "Du hast den Raum verlassen",
     "leaveRoomFailed": "Der Raum konnte nicht verlassen werden",
     "reportThankYou": "Danke, dass du unsere Community sicher hältst.",
-    "reportFailed": "Meldung konnte nicht gesendet werden."
+    "reportFailed": "Meldung konnte nicht gesendet werden.",
+    "category": {
+      "label": "Kategorie",
+      "news": "Nachrichten",
+      "music": "Musik",
+      "talk": "Gespräch",
+      "sports": "Sport",
+      "culture": "Kultur",
+      "education": "Bildung",
+      "technology": "Technologie",
+      "business": "Wirtschaft",
+      "entertainment": "Unterhaltung",
+      "lifestyle": "Lifestyle",
+      "other": "Sonstiges"
+    },
+    "language": {
+      "label": "Sprache",
+      "hint": "Bleiben Sprache und Kategorie leer, stammen sie aus deinem Profil."
+    },
+    "filter": {
+      "noMatchTitle": "Keine passenden Räume",
+      "noMatchSubtitle": "Probiere eine andere Kategorie oder Sprache.",
+      "clear": "Filter zurücksetzen"
+    },
+    "radio": {
+      "label": "Offizielle Übertragung von {{station}}, abgespielt von der Website des Senders",
+      "officialSite": "Offizielle Website",
+      "licence": "Lizenz: {{licence}}"
+    }
   },
   "screens": {
     "saved": {

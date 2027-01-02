@@ -1796,7 +1796,35 @@
     "leftRoom": "Odadan ayrıldın",
     "leaveRoomFailed": "Odadan ayrılınamadı",
     "reportThankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler.",
-    "reportFailed": "Bildirim gönderilemedi."
+    "reportFailed": "Bildirim gönderilemedi.",
+    "category": {
+      "label": "Kategori",
+      "news": "Haberler",
+      "music": "Müzik",
+      "talk": "Sohbet",
+      "sports": "Spor",
+      "culture": "Kültür",
+      "education": "Eğitim",
+      "technology": "Teknoloji",
+      "business": "İş dünyası",
+      "entertainment": "Eğlence",
+      "lifestyle": "Yaşam tarzı",
+      "other": "Diğer"
+    },
+    "language": {
+      "label": "Dil",
+      "hint": "Boş bırakırsanız dil ve kategori profilinizden alınır."
+    },
+    "filter": {
+      "noMatchTitle": "Eşleşen oda yok",
+      "noMatchSubtitle": "Başka bir kategori veya dil deneyin.",
+      "clear": "Filtreleri temizle"
+    },
+    "radio": {
+      "label": "{{station}} resmi yayını, kendi web sitesinden oynatılıyor",
+      "officialSite": "Resmi site",
+      "licence": "Lisans: {{licence}}"
+    }
   },
   "screens": {
     "saved": {
