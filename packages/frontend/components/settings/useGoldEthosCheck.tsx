@@ -4,7 +4,7 @@ import { Switch } from '@oxy.so/bloom/switch';
 import { toast } from '@oxy.so/bloom/toast';
 import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { useEthosCheck } from '@/hooks/useEthosCheck';
-import { useMentionPlusAccess } from '@/hooks/usePlusOffer';
+import { useMentionPlusAccess } from '@/hooks/useMentionPlusAccess';
 import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
 import { useAppearanceStore, type UserAppearance } from '@/stores/appearanceStore';
 import { trustScoreOf } from '@/utils/trustScore';
@@ -13,7 +13,8 @@ import { trustScoreOf } from '@/utils/trustScore';
  * flag must not gate the switch or an opted-out owner could never opt in. */
 export function useGoldEthosCheck(settings: UserAppearance | null): SettingsPageSection | null {
   const { t } = useTranslation();
-  const { user, canUsePrivateApi } = useAuth();
+  const auth = useAuth();
+  const { user, canUsePrivateApi } = auth;
   const { activeSessionId } = useOxy();
   const viewer = user?.id;
   const candidate =
@@ -24,7 +25,7 @@ export function useGoldEthosCheck(settings: UserAppearance | null): SettingsPage
     trustScoreOf(user) === 100;
   const badge = useEthosCheck(viewer ?? '', candidate);
   const enabled = candidate && !badge.isError && badge.data?.enabled === true;
-  const { hasAccess } = useMentionPlusAccess(enabled);
+  const { hasAccess } = useMentionPlusAccess(auth, enabled);
   if (!viewer || !enabled || !hasAccess) return null;
 
   const label = t('settings.appearance.goldEthosCheck.title');

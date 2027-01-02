@@ -99,15 +99,3 @@ export function checkoutUrl(value: string): string {
     throw new Error('Invalid checkout URL');
   return url.toString();
 }
-
-export function includesPlus(
-  access: import('@oxy.so/contracts').SubjectProductAccess,
-  accountId: string,
-  binding: Pick<PlusOfferBinding, 'productId' | 'capabilityKey'>,
-): boolean {
-  if (access.subjectAccountId !== accountId || access.productId !== binding.productId)
-    throw new Error('Account changed');
-  return access.capabilities.some(
-    (capability) => capability.key === binding.capabilityKey && capability.grantIds.length > 0,
-  );
-}

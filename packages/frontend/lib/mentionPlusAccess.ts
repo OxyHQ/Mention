@@ -1,7 +1,19 @@
 import { parseContract, subjectProductAccessQueryCheck } from '@oxy.so/contracts/client';
 import type { OxyServices } from '@oxy.so/core';
 import { MENTION_PLUS_PRODUCT_ID, MENTION_PLUS_CAPABILITY_KEY } from '@/config';
-import { includesPlus } from '@/lib/payments/plusCheckout';
+import type { PlusOfferBinding } from '@/lib/payments/plusCheckout';
+
+export function includesPlus(
+  access: import('@oxy.so/contracts').SubjectProductAccess,
+  accountId: string,
+  binding: Pick<PlusOfferBinding, 'productId' | 'capabilityKey'>,
+): boolean {
+  if (access.subjectAccountId !== accountId || access.productId !== binding.productId)
+    throw new Error('Account changed');
+  return access.capabilities.some(
+    (capability) => capability.key === binding.capabilityKey && capability.grantIds.length > 0,
+  );
+}
 
 export const mentionPlusAccessBinding =
   MENTION_PLUS_PRODUCT_ID && MENTION_PLUS_CAPABILITY_KEY

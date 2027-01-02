@@ -8,8 +8,8 @@ import {
 } from '@/config';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useQuery } from '@tanstack/react-query';
-import { useAuth, useOxy } from '@oxy.so/services/ui/client';
-import { mentionPlusAccessBinding, readMentionPlusAccess } from '@/lib/mentionPlusAccess';
+import { useAuth } from '@oxy.so/services/ui/client';
+import { useMentionPlusAccess } from './useMentionPlusAccess';
 import {
   plusOfferBinding,
   resolvePlusCadenceOffer,
@@ -31,40 +31,6 @@ export const mentionPlusBindings = {
     MENTION_PLUS_CAPABILITY_KEY,
   ),
 };
-
-function useAccess(auth: ReturnType<typeof useAuth>, enabled: boolean) {
-  const { user, oxyServices, canUsePrivateApi } = auth;
-  const { activeSessionId } = useOxy();
-  const accessBinding = mentionPlusAccessBinding;
-  const accessEnabled =
-    enabled && !!accessBinding && canUsePrivateApi && !!user?.id && !!activeSessionId;
-  const access = useQuery({
-    queryKey: viewerQueryKeys.mentionPlusAccess(
-      user?.id,
-      activeSessionId,
-      accessBinding?.productId,
-      accessBinding?.capabilityKey,
-    ),
-    queryFn: async () => {
-      if (!accessEnabled || !user?.id) throw new Error('Sign in required');
-      return readMentionPlusAccess(oxyServices, user.id);
-    },
-    enabled: accessEnabled,
-    staleTime: 0,
-    gcTime: 0,
-    retry: false,
-  });
-  return {
-    hasAccess: accessEnabled && !access.isError && access.data === true,
-    checkingAccess: accessEnabled && access.isPending,
-    accessFailed: accessEnabled && access.isError,
-  };
-}
-
-/** Check the signed-in viewer's capability without loading plans or prices. */
-export function useMentionPlusAccess(enabled = true) {
-  return useAccess(useAuth(), enabled);
-}
 
 /** Public pricing is independent of sign-in; both individual and bundle access are authoritative. */
 export function usePlusOffer(cadence: PlusCadence = 'month') {
@@ -91,7 +57,7 @@ export function usePlusOffer(cadence: PlusCadence = 'month') {
     gcTime: 0,
     retry: false,
   });
-  const access = useAccess(auth, true);
+  const access = useMentionPlusAccess(auth);
   return {
     binding,
     offer: binding && !query.isError ? (query.data?.offer ?? null) : null,

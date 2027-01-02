@@ -1,5 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
-import { usePlusOffer, useMentionPlusAccess } from '../usePlusOffer';
+import { useAuth } from '@oxy.so/services/ui/client';
+import { usePlusOffer } from '../usePlusOffer';
+import { useMentionPlusAccess } from '../useMentionPlusAccess';
 
 const mockPlans = jest.fn();
 const mockAccess = jest.fn();
@@ -262,7 +264,7 @@ it('reads only the session-scoped entitlement for a settings control, never the 
     return null;
   }
   function Access({ enabled }: { enabled?: boolean }) {
-    return useMentionPlusAccess(enabled).hasAccess ? <Granted /> : null;
+    return useMentionPlusAccess(useAuth(), enabled).hasAccess ? <Granted /> : null;
   }
   const granted = () => renderer.root.findAllByType(Granted).length === 1;
   act(() => {

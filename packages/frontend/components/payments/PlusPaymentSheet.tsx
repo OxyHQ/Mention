@@ -19,10 +19,10 @@ import {
   type SheetPreparedCheckout,
 } from '@peable.to/sdk/checkout/ui';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
+import { includesPlus } from '@/lib/mentionPlusAccess';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import {
   checkoutUrl,
-  includesPlus,
   type PlusCadence,
   type PlusOffer,
   type PlusOfferBinding,
