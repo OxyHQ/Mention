@@ -6,29 +6,21 @@ import { catalogText } from '@/test-support/catalog';
 import TipsSettingsPage from '../tips';
 
 /**
- * Settings → Tips: link your own Peable wallet, switch tips on or off, and see what you received.
+ * Settings → Tips: one switch (on by default), the wallet's state, and what you received. Nothing to link.
  */
 
 const mockService = {
   settings: jest.fn(),
-  link: jest.fn(),
-  sync: jest.fn(),
-  setEnabled: jest.fn(),
+  setAcceptTips: jest.fn(),
 };
-const mockOpenBrowser = jest.fn(async () => undefined);
+const mockShowBottomSheet = jest.fn();
 const mockToast = jest.fn();
 let mockCanUsePrivateApi = true;
 jest.mock('@/services/tipService', () => ({
   tipService: {
     settings: (...args: unknown[]) => mockService.settings(...args),
-    link: (...args: unknown[]) => mockService.link(...args),
-    sync: (...args: unknown[]) => mockService.sync(...args),
-    setEnabled: (...args: unknown[]) => mockService.setEnabled(...args),
+    setAcceptTips: (...args: unknown[]) => mockService.setAcceptTips(...args),
   },
-}));
-jest.mock('expo-web-browser', () => ({
-  openBrowserAsync: (...args: unknown[]) =>
-    (mockOpenBrowser as (...a: unknown[]) => unknown)(...args),
 }));
 jest.mock('react-i18next', () => require('@/test-support/catalog').catalogTranslationMock());
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
@@ -40,6 +32,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
     user: { id: 'viewer-1' },
     canUsePrivateApi: mockCanUsePrivateApi,
     isPrivateApiPending: false,
+    showBottomSheet: (...args: unknown[]) => mockShowBottomSheet(...args),
   }),
   OxyAuthPrompt: 'OxyAuthPrompt',
 }));
@@ -57,21 +50,9 @@ jest.mock('@oxy.so/bloom/settings-modal', () => ({
 jest.mock('@oxy.so/bloom/grouped-section', () => require('@/test-support/bloomGroupedSection'));
 jest.mock('@oxy.so/bloom/switch', () => ({ Switch: 'Switch' }));
 
-const base: TipSettings = {
-  status: 'not_linked',
-  enabled: false,
-  receiving: false,
-  network: null,
-  confirmedAt: null,
-  received: { count: 0, fairBaseUnits: 0, recent: [] },
-};
-const active: TipSettings = {
-  ...base,
-  status: 'active',
-  enabled: true,
-  receiving: true,
-  network: 'testnet',
-  confirmedAt: '2027-01-02T00:00:00.000Z',
+const ready: TipSettings = {
+  acceptTips: true,
+  wallet: 'ready',
   received: {
     count: 2,
     fairBaseUnits: 750_000_000,
@@ -92,6 +73,11 @@ const active: TipSettings = {
       },
     ],
   },
+};
+const missing: TipSettings = {
+  acceptTips: true,
+  wallet: 'missing',
+  received: { count: 0, fairBaseUnits: 0, recent: [] },
 };
 
 let renderer: TestRenderer.ReactTestRenderer;
@@ -135,61 +121,32 @@ describe('Settings → Tips', () => {
     expect(mockService.settings).not.toHaveBeenCalled();
   });
 
-  it('starts with a link action, the non-custodial explanation and the plain risk note', async () => {
-    mockService.settings.mockResolvedValue(base);
+  it('is one switch, on by default, with the wallet ready and nothing to link', async () => {
+    mockService.settings.mockResolvedValue(ready);
     await render();
-    expect(hasButton(catalogText('tips.settings.link'))).toBe(true);
+    const toggle = renderer.root.findByType('Switch' as never);
+    expect(toggle.props.checked).toBe(true);
     expect(texts()).toEqual(
       expect.arrayContaining([
+        catalogText('tips.settings.accept'),
+        catalogText('tips.settings.wallet.ready'),
         catalogText('tips.settings.direct'),
         catalogText('tips.settings.risk'),
-        catalogText('tips.settings.status.not_linked'),
       ]),
     );
-    // Nothing to switch or list until the wallet is confirmed.
-    expect(renderer.root.findAll((n) => (n.type as unknown) === 'Switch')).toHaveLength(0);
-    expect(texts()).not.toContain(catalogText('tips.settings.receivedSection'));
-    expect(mockService.sync).not.toHaveBeenCalled();
+    // No linking, confirming, or wallet prompt for a creator who already has a wallet.
+    expect(buttons()).toHaveLength(0);
+    expect(mockShowBottomSheet).not.toHaveBeenCalled();
   });
 
-  it('opens Peable’s page to link, then reads what the creator confirmed', async () => {
-    mockService.settings.mockResolvedValue(base);
-    mockService.link.mockResolvedValue({
-      url: 'https://checkout.peable.test/connect/abc',
-      expiresAt: '2027-01-02T01:00:00.000Z',
-    });
-    mockService.sync.mockResolvedValue(active);
-    await render();
-    await act(async () => {
-      button(catalogText('tips.settings.link')).props.onPress();
-    });
-    await settle();
-    expect(mockService.link).toHaveBeenCalledTimes(1);
-    expect(mockOpenBrowser).toHaveBeenCalledWith('https://checkout.peable.test/connect/abc');
-    expect(mockService.sync).toHaveBeenCalledTimes(1);
-    expect(texts()).toContain(catalogText('tips.settings.status.active'));
-    expect(hasButton(catalogText('tips.settings.link'))).toBe(false);
-  });
-
-  it('reads Peable once when a creator comes back still pending, and offers to continue', async () => {
-    mockService.settings.mockResolvedValue({ ...base, status: 'pending', enabled: true });
-    mockService.sync.mockResolvedValue({ ...base, status: 'pending', enabled: true });
-    await render();
-    await settle();
-    expect(mockService.sync).toHaveBeenCalledTimes(1);
-    expect(hasButton(catalogText('tips.settings.continueLinking'))).toBe(true);
-    expect(texts()).toContain(catalogText('tips.settings.status.pending'));
-  });
-
-  it('lets an active creator switch tips off and on, and shows what they received', async () => {
-    mockService.settings.mockResolvedValue(active);
-    mockService.setEnabled.mockResolvedValue({ ...active, enabled: false, receiving: false });
+  it('lets a creator switch tips off and on, and shows what they received', async () => {
+    mockService.settings.mockResolvedValue(ready);
+    mockService.setAcceptTips.mockResolvedValue({ ...ready, acceptTips: false });
     await render();
     const toggle = () => renderer.root.findByType('Switch' as never);
-    expect(toggle().props.checked).toBe(true);
     await act(async () => toggle().props.onCheckedChange(false));
     await settle();
-    expect(mockService.setEnabled).toHaveBeenCalledWith(false);
+    expect(mockService.setAcceptTips).toHaveBeenCalledWith(false);
     expect(toggle().props.checked).toBe(false);
 
     expect(texts()).toEqual(
@@ -204,20 +161,50 @@ describe('Settings → Tips', () => {
     expect(texts().some((t) => t.startsWith('From Someone'))).toBe(true);
   });
 
-  it('checks the status on demand', async () => {
-    mockService.settings.mockResolvedValue(active);
-    mockService.sync.mockResolvedValue(active);
+  it('a creator with no wallet yet is told what creating one does, and can switch tips off all the same', async () => {
+    mockService.settings.mockResolvedValue(missing);
+    mockService.setAcceptTips.mockResolvedValue({ ...missing, acceptTips: false });
     await render();
+    expect(texts()).toEqual(
+      expect.arrayContaining([
+        catalogText('tips.settings.wallet.missing'),
+        catalogText('tips.settings.createWalletWhat'),
+      ]),
+    );
+    // Nothing to list until there is a wallet.
+    expect(texts()).not.toContain(catalogText('tips.settings.receivedSection'));
+    await act(async () => renderer.root.findByType('Switch' as never).props.onCheckedChange(false));
+    await settle();
+    expect(mockService.setAcceptTips).toHaveBeenCalledWith(false);
+  });
+
+  it('opens Oxy’s own Commons link sheet from the creator’s one tap, and checks again on demand', async () => {
+    mockService.settings.mockResolvedValue(missing);
+    await render();
+    await act(async () => {
+      button(catalogText('tips.settings.createWallet')).props.onPress();
+    });
+    expect(mockShowBottomSheet).toHaveBeenCalledWith({ screen: 'LinkCommons' });
+
+    mockService.settings.mockResolvedValue(ready);
     await act(async () => {
       button(catalogText('tips.settings.refresh')).props.onPress();
     });
     await settle();
-    expect(mockService.sync).toHaveBeenCalledTimes(1);
+    expect(hasButton(catalogText('tips.settings.createWallet'))).toBe(false);
+    expect(texts()).toContain(catalogText('tips.settings.wallet.ready'));
+  });
+
+  it('does not ask for a wallet when Oxy could not be asked about it', async () => {
+    mockService.settings.mockResolvedValue({ ...ready, wallet: 'unknown' });
+    await render();
+    expect(texts()).toContain(catalogText('tips.settings.wallet.unknown'));
+    expect(hasButton(catalogText('tips.settings.createWallet'))).toBe(false);
   });
 
   it('says so when a setting could not be saved', async () => {
-    mockService.settings.mockResolvedValue(active);
-    mockService.setEnabled.mockRejectedValue({
+    mockService.settings.mockResolvedValue(ready);
+    mockService.setAcceptTips.mockRejectedValue({
       isAxiosError: true,
       response: { status: 503, data: { code: 'tips-unavailable' } },
     });
@@ -230,13 +217,13 @@ describe('Settings → Tips', () => {
   });
 
   it('offers a retry when the settings cannot be read', async () => {
-    mockService.settings.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(base);
+    mockService.settings.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(ready);
     await render();
     expect(texts()).toContain(catalogText('tips.errors.generic'));
     await act(async () => {
       button(catalogText('common.retry')).props.onPress();
     });
     await settle();
-    expect(hasButton(catalogText('tips.settings.link'))).toBe(true);
+    expect(renderer.root.findAllByType('Switch' as never)).toHaveLength(1);
   });
 });

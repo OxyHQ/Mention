@@ -3,7 +3,7 @@ import { resetTipEligibility } from '../../services/tips/tipEligibility';
 
 const mocks = vi.hoisted(() => ({
   resolveUserSummaries: vi.fn(),
-  findReceivingCreatorIds: vi.fn(),
+  findTipDecliningIds: vi.fn(),
 }));
 
 vi.mock('../../services/posts/postHydration/userSummaries', () => ({
@@ -11,7 +11,7 @@ vi.mock('../../services/posts/postHydration/userSummaries', () => ({
   resolveOrphanFederatedAuthors: vi.fn(async () => new Map()),
 }));
 vi.mock('../../db/tips/tipRepository', () => ({
-  findReceivingCreatorIds: mocks.findReceivingCreatorIds,
+  findTipDecliningIds: mocks.findTipDecliningIds,
 }));
 
 import { buildUserMap } from '../../services/posts/postHydration/authorMaps';
@@ -34,28 +34,50 @@ beforeEach(() => {
       new Map(ids.map((id) => [id, { user: { id, username: `u-${id}`, name: {} } }])),
   );
   resetTipEligibility();
-  mocks.findReceivingCreatorIds.mockImplementation(async (ids: string[]) =>
-    ids.filter((id) => id === 'creator'),
+  // `declined` switched tips off in Settings; everyone else takes them, and nobody linked or opted in anything.
+  mocks.findTipDecliningIds.mockImplementation(async (ids: string[]) =>
+    ids.filter((id) => id === 'declined'),
   );
 });
 
 describe('buildUserMap and tips', () => {
-  it('stamps tipsEnabled on the authors who receive tips, in one read for the page', async () => {
-    const users = await buildUserMap([node('creator'), node('plain')]);
+  it('stamps tipsEnabled on every native author who has not switched tips off, in one read for the page', async () => {
+    const users = await buildUserMap([node('creator'), node('declined'), node('plain')]);
     expect(users.get('creator')?.tipsEnabled).toBe(true);
-    expect(users.get('plain')?.tipsEnabled).toBeUndefined();
-    expect(mocks.findReceivingCreatorIds).toHaveBeenCalledTimes(1);
-    expect(mocks.findReceivingCreatorIds.mock.calls[0][0].sort()).toEqual(['creator', 'plain']);
+    expect(users.get('plain')?.tipsEnabled).toBe(true);
+    expect(users.get('declined')?.tipsEnabled).toBeUndefined();
+    expect(mocks.findTipDecliningIds).toHaveBeenCalledTimes(1);
+    expect(mocks.findTipDecliningIds.mock.calls[0][0].sort()).toEqual([
+      'creator',
+      'declined',
+      'plain',
+    ]);
+  });
+
+  it('never stamps a federated author, which has no Oxy wallet', async () => {
+    mocks.resolveUserSummaries.mockImplementation(
+      async (ids: string[]) =>
+        new Map(
+          ids.map((id) => [
+            id,
+            { user: { id, username: `u-${id}`, name: {}, isFederated: id === 'remote' } },
+          ]),
+        ),
+    );
+    const users = await buildUserMap([node('creator'), node('remote')]);
+    expect(users.get('creator')?.tipsEnabled).toBe(true);
+    expect(users.get('remote')?.tipsEnabled).toBeUndefined();
+    expect(mocks.findTipDecliningIds.mock.calls[0][0]).toEqual(['creator']);
   });
 
   it('reads no tip eligibility at all when the caller has no Tip action to draw', async () => {
     const users = await buildUserMap([node('creator')], undefined, { tipEligibility: false });
     expect(users.get('creator')?.tipsEnabled).toBeUndefined();
-    expect(mocks.findReceivingCreatorIds).not.toHaveBeenCalled();
+    expect(mocks.findTipDecliningIds).not.toHaveBeenCalled();
   });
 
   it('never fails a page because eligibility could not be read', async () => {
-    mocks.findReceivingCreatorIds.mockRejectedValue(new Error('pool exhausted'));
+    mocks.findTipDecliningIds.mockRejectedValue(new Error('pool exhausted'));
     const users = await buildUserMap([node('creator')]);
     expect(users.get('creator')).toMatchObject({ id: 'creator' });
     expect(users.get('creator')?.tipsEnabled).toBeUndefined();

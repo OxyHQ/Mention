@@ -37,7 +37,8 @@ export type OxyUserReadSource =
   | 'federation.gone_actor_purge'
   | 'federation.origin_engagement'
   | 'federation.handle_announcement'
-  | 'mcp.bundle_accounts';
+  | 'mcp.bundle_accounts'
+  | 'tips.recipient';
 
 export type OxyUserLookup = Awaited<
   ReturnType<ReturnType<typeof getServiceOxyClient>['users']['lookupMany']>

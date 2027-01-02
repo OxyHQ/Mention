@@ -72,6 +72,14 @@ const mockNoteSheets = {
   openWriteFlow: jest.fn(),
 };
 const mockOpenTipSheet = jest.fn();
+let mockAuthorHasWallet: boolean | undefined = true;
+const mockUseTipEligibility = jest.fn((_id: string | undefined, _enabled?: boolean) => ({
+  data: mockAuthorHasWallet,
+}));
+jest.mock('@/hooks/useTipEligibility', () => ({
+  useTipEligibility: (id: string | undefined, enabled?: boolean) =>
+    mockUseTipEligibility(id, enabled),
+}));
 jest.mock('@/components/Tips/openTipSheet', () => ({
   openTipSheet: (...args: unknown[]) => mockOpenTipSheet(...args),
 }));
@@ -243,7 +251,12 @@ describe('PostMenuContent', () => {
       return { ...item, user: { ...item.user, tipsEnabled: true } } as HydratedPost;
     };
 
-    it('is offered on a post whose author receives tips, and opens the tip sheet for that author and post', () => {
+    beforeEach(() => {
+      mockAuthorHasWallet = true;
+      mockUseTipEligibility.mockClear();
+    });
+
+    it('is offered on a post whose author takes tips and has a wallet, and opens the tip sheet for that author and post', () => {
       const item = tippable('tip-1');
       const tip = rows(item).find((row) => row.label === 'tips.action.tip');
       expect(tip).toBeDefined();
@@ -255,8 +268,17 @@ describe('PostMenuContent', () => {
       });
     });
 
-    it('is not offered when the author does not receive tips', () => {
+    it('is not offered when the author does not take tips, and their wallet is not even asked about', () => {
       expect(labels(post('tip-2'))).not.toContain('tips.action.tip');
+      expect(mockUseTipEligibility).toHaveBeenCalledWith('author-tip-2', false);
+    });
+
+    it('waits for the author to have a wallet: hidden while it is missing or not known yet', () => {
+      mockAuthorHasWallet = false;
+      expect(labels(tippable('tip-walletless'))).not.toContain('tips.action.tip');
+      mockAuthorHasWallet = undefined;
+      expect(labels(tippable('tip-loading'))).not.toContain('tips.action.tip');
+      expect(mockUseTipEligibility).toHaveBeenCalledWith('author-tip-loading', true);
     });
 
     it('is not offered on your own post, or to a post of your own account', () => {

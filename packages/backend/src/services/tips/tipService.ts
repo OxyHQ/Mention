@@ -1,57 +1,54 @@
 /**
- * Creator tips in FairCoin (docs/tips.md): a creator's opt-in, and a tip from one person to another.
+ * Creator tips in FairCoin (docs/tips.md): a tip from one person to another.
  *
  * ## Non-custodial
  *
  * The tipper's wallet pays the Peable wallet of the creator's own Oxy account, in one transaction. Mention
- * records the tip so both people see it settled; it holds no balance, converts nothing and takes no fee.
+ * records the tip so both people see it settled; it holds no balance, converts nothing, takes no fee and
+ * creates no wallet: the creator's wallet is their own Oxy identity key, and Peable resolves it from their Oxy
+ * user id (docs/tips.md). A creator links nothing.
  *
  * ## Peable decides, and is always re-read
  *
- * A creator becomes eligible only when Peable's own read of their connected account says the FairCoin half is
- * `active`, and a tip is settled only when Peable's own read of its Checkout Session and payment say it was
- * paid. A webhook body, a return URL or a client's word decides nothing: each of them only says WHEN to read
- * Peable again. That is what makes a replayed, forged-late or out-of-order delivery harmless, and it is why
- * the same {@link TipService.reconcileTip} serves the webhook, the tipper's status read and the creator's
- * refresh.
+ * A tip is settled only when Peable's own read of its Checkout Session and payment say it was paid. A webhook
+ * body, a return URL or a client's word decides nothing: each of them only says WHEN to read Peable again. That
+ * is what makes a replayed, forged-late or out-of-order delivery harmless, and it is why the same
+ * {@link TipService.reconcileTip} serves the webhook, the tipper's status read and the creator's settings.
  */
 import { eq } from 'drizzle-orm';
 import {
   isTipAmount,
   type ReceivedTip,
   type StartTipRequest,
-  type TipAccountLink,
   type TipCheckout,
   type TipPerson,
   type TipSettings,
   type TipSummary,
 } from '@mention/shared-types/tips';
 import type { CheckoutSession, ConnectedAccount } from '@peable.to/sdk';
-import { config } from '../../config';
 import {
-  applyCreatorTipAccountState,
+  acceptsTips,
+  attachTipAccount,
   attachTipSession,
   closeTip,
-  findCreatorTipAccount,
-  findCreatorTipAccountByPeableId,
   findTip,
   findTipByPeableSession,
-  insertCreatorTipAccount,
   insertTip,
   pendingTipsFor,
   receivedTipsFor,
-  setCreatorTipsEnabled,
-  type CreatorTipAccountRow,
+  setAcceptsTips,
   type TipRow,
 } from '../../db/tips/tipRepository';
 import { getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
+import { createRemoteAccountClassifier } from '../federation/remoteAccountClassifier';
 import { writeTipNotification } from '../../utils/notificationUtils';
 import { resolveKnownUsers } from '../../utils/knownUsers';
 import { logger } from '../../utils/logger';
 import { invalidateTipEligibility } from './tipEligibility';
 import { peableTipGateway, type TipGateway } from './peableTipGateway';
 import { TipError, tipsUnavailable } from './tipError';
+import { forgetTipWallet, walletStateOf } from './tipWallet';
 
 /** How many received tips the creator's settings list. */
 export const RECENT_TIPS_LIMIT = 20;
@@ -60,8 +57,10 @@ const REFRESH_PENDING_LIMIT = 20;
 
 export interface TipServiceDeps {
   gateway: TipGateway;
-  /** Where Peable sends the creator back to. */
-  settingsUrl: () => string;
+  /** Whether an account is a native one: a federated account has no Oxy wallet to tip. */
+  isRemote: (oxyUserId: string) => Promise<boolean>;
+  /** What the hint that decides who is shown the Tip action says about an account's wallet. */
+  wallet: typeof walletStateOf;
   /** Tells the creator a tip arrived. Must be idempotent per tip and throw when it could not persist. */
   notifyCreator: (tip: TipRow) => Promise<void>;
   /** The author of a post, for a tip sent from it. */
@@ -96,54 +95,33 @@ type Outcome =
 export function createTipService(deps: TipServiceDeps) {
   const { gateway } = deps;
 
-  /** Peable's read of the connected account, applied. The account must be this creator's own, on this network. */
-  async function applyAccount(
-    row: CreatorTipAccountRow,
-    account: ConnectedAccount,
-  ): Promise<CreatorTipAccountRow> {
-    const faircoin = account.faircoin;
+  /**
+   * The creator's Peable account, opened by the first tip and the same one after. Peable's own answer must be this
+   * creator's, on this network, and ready: a first-party app's people need no confirmation, so anything else is
+   * not the account this tip may name.
+   */
+  async function ensureAccount(
+    tipperId: string,
+    creatorId: string,
+    network: TipRow['network'],
+  ): Promise<ConnectedAccount> {
+    const account = await gateway.openAccount(tipperId, creatorId, network);
     if (
-      account.id !== row.peableAccountId ||
-      !faircoin ||
-      faircoin.oxy_user_id !== row.oxyUserId ||
-      faircoin.network !== row.network
+      account.faircoin?.oxy_user_id !== creatorId ||
+      account.faircoin.network !== network ||
+      account.faircoin.status !== 'active'
     ) {
-      logger.warn('[Tips] Peable answered an account that is not this creator’s');
+      logger.warn('[Tips] Peable opened an account that is not this creator’s');
       throw tipsUnavailable();
     }
-    const state = faircoin.status === 'active' ? 'active' : 'pending';
-    const updated = await applyCreatorTipAccountState(
-      row.oxyUserId,
-      state,
-      faircoin.registered_at ? new Date(faircoin.registered_at * 1_000) : null,
-      deps.now(),
-    );
-    invalidateTipEligibility(row.oxyUserId);
-    return updated ?? row;
-  }
-
-  async function ensureAccount(creatorId: string): Promise<CreatorTipAccountRow> {
-    const existing = await findCreatorTipAccount(creatorId);
-    if (existing) return existing;
-    const network = await gateway.network(creatorId);
-    const account = await gateway.openAccount(creatorId, network);
-    if (account.faircoin?.oxy_user_id !== creatorId || account.faircoin.network !== network) {
-      logger.warn('[Tips] Peable opened an account that is not this creator’');
-      throw tipsUnavailable();
-    }
-    const row = await insertCreatorTipAccount({
-      oxyUserId: creatorId,
-      peableAccountId: account.id,
-      network,
-    });
-    return applyAccount(row, account);
+    return account;
   }
 
   /**
    * Checks a session is exactly the order this tip opened: the creator's account, in FAIR, for the amount,
    * FairCoin only, on the network the tip was made for. Anything else is refused, never settled.
    */
-  function assertSession(tip: TipRow, account: CreatorTipAccountRow, session: CheckoutSession) {
+  function assertSession(tip: TipRow, accountId: string, session: CheckoutSession) {
     const sessionAmount = String(tip.amountFairBaseUnits);
     if (
       session.id !== tip.peableSessionId ||
@@ -151,7 +129,7 @@ export function createTipService(deps: TipServiceDeps) {
       session.mode !== 'payment' ||
       session.currency !== 'FAIR' ||
       session.amount_total !== sessionAmount ||
-      referenceOf(session.connected_account) !== account.peableAccountId ||
+      referenceOf(session.connected_account) !== accountId ||
       session.livemode !== (tip.network === 'mainnet') ||
       session.payment_method_types.length !== 1 ||
       session.payment_method_types[0] !== 'faircoin'
@@ -161,11 +139,7 @@ export function createTipService(deps: TipServiceDeps) {
     }
   }
 
-  function outcomeOf(
-    tip: TipRow,
-    account: CreatorTipAccountRow,
-    session: CheckoutSession,
-  ): Outcome {
+  function outcomeOf(tip: TipRow, accountId: string, session: CheckoutSession): Outcome {
     const payment =
       session.payment_intent && typeof session.payment_intent === 'object'
         ? session.payment_intent
@@ -177,7 +151,7 @@ export function createTipService(deps: TipServiceDeps) {
         payment.status !== 'succeeded' ||
         payment.rail !== 'faircoin' ||
         payment.amount !== String(tip.amountFairBaseUnits) ||
-        referenceOf(payment.connected_account) !== account.peableAccountId ||
+        referenceOf(payment.connected_account) !== accountId ||
         payment.application_fee_amount != null
       ) {
         // Paid by the session's word but not by the payment's: leave it for the next read, never settle on it.
@@ -206,11 +180,13 @@ export function createTipService(deps: TipServiceDeps) {
       return { tip, session: null };
     }
     if (tip.status !== 'pending' || !tip.peableSessionId) return { tip, session: null };
-    const account = await findCreatorTipAccount(tip.creatorOxyUserId);
-    if (!account) return { tip, session: null };
+    // A tip opened before the account was kept on it names it by the creator: the same idempotent account.
+    const accountId =
+      tip.peableAccountId ??
+      (await gateway.openAccount(tip.tipperOxyUserId, tip.creatorOxyUserId, tip.network)).id;
     const session = await gateway.retrieveSession(tip.tipperOxyUserId, tip.peableSessionId);
-    assertSession(tip, account, session);
-    const outcome = outcomeOf(tip, account, session);
+    assertSession(tip, accountId, session);
+    const outcome = outcomeOf(tip, accountId, session);
     if (outcome.kind === 'pending') return { tip, session };
     const closed = await closeTip(
       tip.id,
@@ -240,10 +216,18 @@ export function createTipService(deps: TipServiceDeps) {
     }
   }
 
-  /** The viewer's own opt-in and what they have received. */
+  /**
+   * The viewer's own tip setting, whether their wallet exists yet, and what they have received. Tips still waiting
+   * on Peable are read first, so a creator who opens this sees what arrived even when a delivery was late.
+   */
   async function readSettings(creatorId: string): Promise<TipSettings> {
-    const [row, received] = await Promise.all([
-      findCreatorTipAccount(creatorId),
+    for (const tip of await pendingTipsFor(creatorId, REFRESH_PENDING_LIMIT)) {
+      await reconcileQuietly(tip);
+    }
+    const [accept, wallet, received] = await Promise.all([
+      acceptsTips(creatorId),
+      // Fresh: the creator is usually back from creating their wallet, and waiting to see it.
+      deps.wallet(creatorId, undefined, { fresh: true }),
       receivedTipsFor(creatorId, RECENT_TIPS_LIMIT),
     ]);
     const people = await deps.people([
@@ -262,13 +246,9 @@ export function createTipService(deps: TipServiceDeps) {
           ]
         : [],
     );
-    const status = !row ? 'not_linked' : row.state;
     return {
-      status,
-      enabled: row?.enabled ?? false,
-      receiving: status === 'active' && row?.enabled === true,
-      network: row?.network ?? null,
-      confirmedAt: toIso(row?.confirmedAt),
+      acceptTips: accept,
+      wallet,
       received: { count: received.count, fairBaseUnits: received.fairBaseUnits, recent },
     };
   }
@@ -277,39 +257,9 @@ export function createTipService(deps: TipServiceDeps) {
     reconcileTip,
     readSettings,
 
-    /**
-     * Peable's own page, where the creator confirms that tips paid to them reach their own Peable wallet.
-     * Opens the connected account first when this is the first time. A creator who is already confirmed has
-     * nothing to confirm.
-     */
-    async startLinking(creatorId: string): Promise<TipAccountLink> {
-      const row = await ensureAccount(creatorId);
-      if (row.state === 'active') throw new TipError(409, 'already-linked');
-      const settingsUrl = deps.settingsUrl();
-      const link = await gateway.accountLink(creatorId, row.peableAccountId, {
-        returnUrl: `${settingsUrl}?peable=return`,
-        refreshUrl: `${settingsUrl}?peable=refresh`,
-      });
-      return { url: link.url, expiresAt: link.expiresAt.toISOString() };
-    },
-
-    /** Reads the creator's account from Peable now, and settles the tips still waiting on it. */
-    async refreshCreator(creatorId: string): Promise<TipSettings> {
-      const row = await findCreatorTipAccount(creatorId);
-      if (row) {
-        await applyAccount(row, await gateway.retrieveAccount(creatorId, row.peableAccountId));
-        for (const tip of await pendingTipsFor(creatorId, REFRESH_PENDING_LIMIT)) {
-          await reconcileQuietly(tip);
-        }
-      }
-      return readSettings(creatorId);
-    },
-
-    /** The creator's own switch. Turning tips on needs a confirmed wallet; turning them off never does. */
-    async setEnabled(creatorId: string, enabled: boolean): Promise<TipSettings> {
-      const row = await findCreatorTipAccount(creatorId);
-      if (!row) throw new TipError(409, 'creator-not-receiving');
-      await setCreatorTipsEnabled(creatorId, enabled);
+    /** The creator's own switch, on until they turn it off. It never needs a wallet. */
+    async setAcceptTips(creatorId: string, accept: boolean): Promise<TipSettings> {
+      await setAcceptsTips(creatorId, accept);
       invalidateTipEligibility(creatorId);
       return readSettings(creatorId);
     },
@@ -321,8 +271,8 @@ export function createTipService(deps: TipServiceDeps) {
     async startTip(tipperId: string, request: StartTipRequest): Promise<TipCheckout> {
       if (tipperId === request.creatorId) throw new TipError(403, 'self-tip');
       if (!isTipAmount(request.amountFairBaseUnits)) throw new TipError(422, 'invalid-amount');
-      const account = await findCreatorTipAccount(request.creatorId);
-      if (!account || account.state !== 'active' || !account.enabled) {
+      // A federated account has no Oxy account to hold a wallet, and a creator who switched tips off takes none.
+      if ((await deps.isRemote(request.creatorId)) || !(await acceptsTips(request.creatorId))) {
         throw new TipError(409, 'creator-not-receiving');
       }
       if (request.postId) {
@@ -331,13 +281,18 @@ export function createTipService(deps: TipServiceDeps) {
           throw new TipError(404, 'not-found');
         }
       }
+      // A creator with no Peable wallet yet cannot be paid, and nothing is opened for them: Mention and Oxy never
+      // create a wallet. Only a wallet Oxy says does not exist is refused here; Peable decides again below.
+      if ((await deps.wallet(request.creatorId)) === 'missing')
+        throw new TipError(409, 'wallet-missing');
 
+      const network = await gateway.network(tipperId);
       const { tip: opened } = await insertTip({
         tipperOxyUserId: tipperId,
         creatorOxyUserId: request.creatorId,
         postId: request.postId ?? null,
         amountFairBaseUnits: request.amountFairBaseUnits,
-        network: account.network,
+        network,
         idempotencyKey: request.idempotencyKey,
       });
       if (
@@ -350,14 +305,29 @@ export function createTipService(deps: TipServiceDeps) {
 
       let tip = opened;
       if (!tip.peableSessionId) {
-        const created = await gateway.createSession({
-          tipId: tip.id,
-          tipperId,
-          peableAccountId: account.peableAccountId,
-          amountFairBaseUnits: tip.amountFairBaseUnits,
-        });
-        const attached = await attachTipSession(tip.id, created.id);
-        tip = attached ?? (await findTip(tip.id)) ?? tip;
+        try {
+          const account = await ensureAccount(tipperId, request.creatorId, tip.network);
+          tip = (await attachTipAccount(tip.id, account.id)) ?? (await findTip(tip.id)) ?? tip;
+          const created = await gateway.createSession({
+            tipId: tip.id,
+            tipperId,
+            peableAccountId: account.id,
+            amountFairBaseUnits: tip.amountFairBaseUnits,
+          });
+          const attached = await attachTipSession(tip.id, created.id);
+          tip = attached ?? (await findTip(tip.id)) ?? tip;
+        } catch (error) {
+          // Peable said this tip can never be paid (no wallet, an amount below what the network relays): close it,
+          // so the tipper's next attempt is a new one and nothing waits on it. Anything else may succeed on a retry.
+          if (
+            error instanceof TipError &&
+            (error.code === 'wallet-missing' || error.code === 'amount-too-small')
+          ) {
+            forgetTipWallet(request.creatorId);
+            await closeTip(tip.id, 'failed', deps.now(), null);
+          }
+          throw error;
+        }
       }
       // Peable's own read decides what the payer is shown: a replayed create can predate the session's latest
       // state, and a resumed tip may have been paid or expired since.
@@ -387,13 +357,6 @@ export function createTipService(deps: TipServiceDeps) {
     async handleSessionEvent(sessionId: string): Promise<void> {
       const tip = await findTipByPeableSession(sessionId);
       if (tip) await reconcileTip(tip);
-    },
-
-    /** Peable said a connected account changed: read it. */
-    async handleAccountEvent(peableAccountId: string): Promise<void> {
-      const row = await findCreatorTipAccountByPeableId(peableAccountId);
-      if (!row) return;
-      await applyAccount(row, await gateway.retrieveAccount(row.oxyUserId, row.peableAccountId));
     },
   };
 }
@@ -434,9 +397,17 @@ export async function notifyTipCreator(tip: TipRow): Promise<void> {
   });
 }
 
+const remoteAccounts = createRemoteAccountClassifier(undefined, 'tips.recipient');
+
+/** Whether `oxyUserId` is provably a federated account, which has no Oxy wallet to tip. */
+export async function isRemoteAccount(oxyUserId: string): Promise<boolean> {
+  return (await remoteAccounts([oxyUserId])).has(oxyUserId);
+}
+
 export const tipService = createTipService({
   gateway: peableTipGateway,
-  settingsUrl: () => `${config.frontendUrl}/settings/tips`,
+  isRemote: isRemoteAccount,
+  wallet: walletStateOf,
   notifyCreator: notifyTipCreator,
   postAuthorOf,
   people: tipPeople,

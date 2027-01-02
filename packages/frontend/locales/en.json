@@ -4417,33 +4417,26 @@
       "blocked": "You can't send a tip to this account.",
       "amountTooSmall": "That amount is too small to send. Try a larger one.",
       "invalidAmount": "That amount isn't valid.",
-      "walletMissing": "Create your Peable wallet first, then link it here.",
-      "alreadyLinked": "Your wallet is already linked.",
+      "walletMissing": "This creator can't receive tips yet because they haven't created their wallet.",
       "generic": "Something went wrong. Try again.",
       "signIn": "Sign in to send or receive tips."
     },
     "settings": {
       "title": "Tips",
       "signInRequired": "Sign in to receive tips",
-      "signInRequiredDesc": "Link your own Peable wallet so people can send you FAIR.",
-      "walletSection": "Your wallet",
+      "signInRequiredDesc": "Anyone can tip you in FAIR, straight into your own wallet.",
+      "section": "Tips",
+      "accept": "Accept tips",
+      "acceptDescription": "Show a Tip button on your profile and posts. Tips go straight into your own Peable wallet.",
       "walletTitle": "Peable FairCoin wallet",
-      "walletDescription": {
-        "not_linked": "Link your own Peable wallet to receive tips. You confirm it on Peable, signed in as yourself, and Mention only uses its public key.",
-        "pending": "Finish linking on Peable to start receiving tips.",
-        "active": "Your wallet is linked. Tips are paid straight into it."
+      "wallet": {
+        "ready": "Ready. Tips are paid straight into your own wallet.",
+        "missing": "Not created yet. Nobody can tip you until you create it.",
+        "unknown": "We couldn't check your wallet right now. Try again in a moment."
       },
-      "link": "Link wallet",
-      "continueLinking": "Continue on Peable",
-      "statusTitle": "Status",
-      "status": {
-        "not_linked": "Not linked",
-        "pending": "Waiting for your confirmation on Peable",
-        "active": "Linked"
-      },
-      "refresh": "Check status",
-      "receive": "Receive tips",
-      "receiveDescription": "Show a Tip button on your profile and posts.",
+      "createWallet": "Create wallet",
+      "createWalletWhat": "Your wallet is your Oxy ID, and only you hold it: Mention and Oxy never create or hold a wallet for you. You create it in Commons by linking it to this account. Linking is permanent and replaces email sign-in: your email, password and authenticator are removed, and you sign in with Commons and your recovery phrase, which only you have.",
+      "refresh": "Check again",
       "direct": "Tips go straight from the sender's wallet to your own. Mention and Oxy never hold them and take no fee.",
       "risk": "FairCoin transfers go from wallet to wallet and can't be undone once they're sent.",
       "receivedSection": "Received",

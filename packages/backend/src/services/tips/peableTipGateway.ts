@@ -2,15 +2,16 @@
  * Mention's one way to reach Peable for tips.
  *
  * Mention sells inside its own app scope on the one Oxy merchant (Peable ADR 0027, docs/boost.md): it has no
- * merchant of its own, and a scope sees only what it opened. A creator is a connected account Mention opened,
- * named `mention:…` (`tipCreatorReference`) and naming their OWN Oxy account, whose Peable wallet receives, and a
- * tip is a `FAIR` Checkout Session on behalf of that account (`connected_account`) for Mention's own "Mention
- * tip" product. The coins go from the tipper's wallet to the creator's in one transaction; Mention, Oxy and
- * Peable never hold or convert them and take no fee, so no `application_fee_amount` and no transfer appear
- * anywhere here.
+ * merchant of its own, and a scope sees only what it opened. A creator is a connected account Mention opens the
+ * first time someone tips them, named `mention:…` (`tipCreatorReference`) and naming their OWN Oxy account,
+ * whose Peable wallet receives; a first-party app's own people need no confirmation (Peable ADR 0027 D2a), so
+ * the creator links nothing. A tip is a `FAIR` Checkout Session on behalf of that account (`connected_account`)
+ * for Mention's own "Mention tip" product. The coins go from the tipper's wallet to the creator's in one
+ * transaction; Mention, Oxy and Peable never hold or convert them and take no fee, so no
+ * `application_fee_amount` and no transfer appear anywhere here.
  *
- * Each call acts for the person it is about (`actingFor`, oxy ADR 0066): the creator for their own account,
- * the tipper for their own checkout. No permission is asked of anyone.
+ * Every call acts for the person in the request, the tipper (`actingFor`, oxy ADR 0066). No permission is asked
+ * of anyone.
  */
 import {
   type CheckoutSession,
@@ -40,15 +41,12 @@ export const tipSessionReference = (tipId: string) => `mention-tip:${tipId}`;
 export interface TipGateway {
   /** The FairCoin network of Mention's scope: `testnet` in test mode, `mainnet` in live mode. */
   network(actingFor: string): Promise<TipNetwork>;
-  /** The creator's connected account, opened on the first call and the same one after. */
-  openAccount(creatorId: string, network: TipNetwork): Promise<ConnectedAccount>;
-  /** Peable's own onboarding page, where the creator confirms their wallet. Minted per request, never stored. */
-  accountLink(
-    creatorId: string,
-    accountId: string,
-    urls: { returnUrl: string; refreshUrl: string },
-  ): Promise<{ url: string; expiresAt: Date }>;
-  retrieveAccount(creatorId: string, accountId: string): Promise<ConnectedAccount>;
+  /**
+   * The creator's connected account, opened on the first tip and the same one after. Naming the creator's Oxy
+   * account is all it takes: it is active at once, and Peable refuses the checkout that follows
+   * (`faircoin_wallet_missing`) while that account has no Peable wallet.
+   */
+  openAccount(tipperId: string, creatorId: string, network: TipNetwork): Promise<ConnectedAccount>;
   createSession(input: {
     tipId: string;
     tipperId: string;
@@ -111,32 +109,17 @@ export function createPeableTipGateway(
         (await tipProduct(client)).livemode ? 'mainnet' : 'testnet',
       ),
 
-    openAccount: (creatorId, network) =>
-      withClient(creatorId, (client) =>
+    openAccount: (tipperId, creatorId, network) =>
+      withClient(tipperId, (client) =>
         client.connectedAccounts.create(
           {
             external_ref: tipCreatorReference(creatorId),
-            // Nothing sent here decides where the money goes: the creator's own account receives, and only the
-            // creator, signed in on Peable's page, can turn it on.
+            // Nothing sent here decides where the money goes: the creator's own Oxy account receives.
             faircoin: { network, oxy_user_id: creatorId },
           },
           { idempotencyKey: `mention-tip-account:${creatorId}:${network}` },
         ),
       ),
-
-    accountLink: (creatorId, accountId, urls) =>
-      withClient(creatorId, async (client) => {
-        // Deliberately no idempotency key: a link works once, so a retry mints a new one.
-        const link = await client.connectedAccounts.createAccountLink(accountId, {
-          rail: 'faircoin',
-          return_url: urls.returnUrl,
-          refresh_url: urls.refreshUrl,
-        });
-        return { url: link.url, expiresAt: new Date(link.expires_at * 1_000) };
-      }),
-
-    retrieveAccount: (creatorId, accountId) =>
-      withClient(creatorId, (client) => client.connectedAccounts.retrieve(accountId)),
 
     createSession: (input) =>
       withClient(input.tipperId, async (client) => {

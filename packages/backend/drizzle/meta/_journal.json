@@ -1723,6 +1723,27 @@
       "when": 1798869828102,
       "tag": "0245_validate_tip_notification_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1798884076485,
+      "tag": "0246_user_settings_tips_accept",
+      "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1798884081975,
+      "tag": "0247_tips_peable_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1798884089473,
+      "tag": "0248_creator_tips_direct_recipient",
+      "breakpoints": true
     }
   ]
 }

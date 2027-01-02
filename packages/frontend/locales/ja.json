@@ -4417,33 +4417,26 @@
       "blocked": "このアカウントにチップを送ることはできません。",
       "amountTooSmall": "金額が小さすぎて送れません。もう少し大きい金額をお試しください。",
       "invalidAmount": "この金額は無効です。",
-      "walletMissing": "まずPeableウォレットを作成してから、ここで連携してください。",
-      "alreadyLinked": "ウォレットはすでに連携されています。",
+      "walletMissing": "このクリエイターはまだウォレットを作成していないため、チップを受け取れません。",
       "generic": "問題が発生しました。もう一度お試しください。",
       "signIn": "チップを送受信するにはログインしてください。"
     },
     "settings": {
       "title": "チップ",
       "signInRequired": "チップを受け取るにはログインしてください",
-      "signInRequiredDesc": "自分のPeableウォレットを連携すると、FAIRを送ってもらえます。",
-      "walletSection": "あなたのウォレット",
+      "signInRequiredDesc": "誰でもFAIRでチップを贈れます。チップはあなた自身のウォレットに直接届きます。",
+      "section": "チップ",
+      "accept": "チップを受け付ける",
+      "acceptDescription": "プロフィールと投稿にチップボタンを表示します。チップはあなた自身のPeableウォレットに直接届きます。",
       "walletTitle": "Peable FairCoinウォレット",
-      "walletDescription": {
-        "not_linked": "チップを受け取るには、自分のPeableウォレットを連携します。Peableで本人としてログインして確認し、Mentionが使うのは公開鍵だけです。",
-        "pending": "チップを受け取り始めるには、Peableで連携を完了してください。",
-        "active": "ウォレットが連携されました。チップはウォレットに直接支払われます。"
+      "wallet": {
+        "ready": "準備完了。チップはあなた自身のウォレットに直接支払われます。",
+        "missing": "まだ作成されていません。作成するまで、誰もあなたにチップを贈れません。",
+        "unknown": "現在、ウォレットを確認できませんでした。しばらくしてからもう一度お試しください。"
       },
-      "link": "ウォレットを連携",
-      "continueLinking": "Peableで続ける",
-      "statusTitle": "状態",
-      "status": {
-        "not_linked": "未連携",
-        "pending": "Peableでの確認待ち",
-        "active": "連携済み"
-      },
-      "refresh": "状態を確認",
-      "receive": "チップを受け取る",
-      "receiveDescription": "プロフィールと投稿にチップボタンを表示します。",
+      "createWallet": "ウォレットを作成",
+      "createWalletWhat": "ウォレットはあなたのOxy IDであり、保有するのはあなただけです。MentionとOxyがあなたの代わりにウォレットを作成・保管することは一切ありません。Commonsでこのアカウントに連携して作成します。連携は元に戻せず、メールでのサインインに代わります。メールアドレス、パスワード、認証アプリは削除され、以後はCommonsと、あなただけが持つ復旧フレーズでサインインします。",
+      "refresh": "もう一度確認",
       "direct": "チップは送った人のウォレットからあなた自身のウォレットへ直接届きます。MentionとOxyが預かることはなく、手数料も受け取りません。",
       "risk": "FairCoinの送金はウォレットからウォレットへ直接行われ、送信後に取り消すことはできません。",
       "receivedSection": "受け取り済み",

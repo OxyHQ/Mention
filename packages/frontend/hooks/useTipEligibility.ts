@@ -3,8 +3,9 @@ import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { tipService } from '@/services/tipService';
 
 /**
- * Whether a profile shows the Tip action: the creator linked their own Peable wallet and has tips on. Posts
- * carry the same fact as `user.tipsEnabled`; a profile has no post to carry it, so it asks once.
+ * Whether a profile or a post's menu shows the Tip action: a native account that takes tips (the default) and
+ * has a Peable wallet. A post's author carries the first half as `user.tipsEnabled`, stamped at hydration with no
+ * request per row; the wallet is asked once, when a menu or a profile opens, and never per post.
  */
 export function useTipEligibility(accountId: string | undefined, enabled = true) {
   return useQuery({

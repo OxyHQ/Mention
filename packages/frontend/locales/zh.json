@@ -4417,33 +4417,26 @@
       "blocked": "你不能向该账号发送打赏。",
       "amountTooSmall": "金额太小，无法发送，请尝试更大的金额。",
       "invalidAmount": "该金额无效。",
-      "walletMissing": "请先创建你的 Peable 钱包，然后在此处关联。",
-      "alreadyLinked": "你的钱包已经关联。",
+      "walletMissing": "这位创作者尚未创建钱包，暂时无法接收打赏。",
       "generic": "出了点问题，请重试。",
       "signIn": "登录后即可发送或接收打赏。"
     },
     "settings": {
       "title": "打赏",
       "signInRequired": "登录后即可接收打赏",
-      "signInRequiredDesc": "关联你自己的 Peable 钱包，别人就可以向你发送 FAIR。",
-      "walletSection": "你的钱包",
+      "signInRequiredDesc": "任何人都可以用 FAIR 打赏你，直接进入你自己的钱包。",
+      "section": "打赏",
+      "accept": "接受打赏",
+      "acceptDescription": "在你的个人资料和帖子上显示打赏按钮。打赏将直接进入你自己的 Peable 钱包。",
       "walletTitle": "Peable FairCoin 钱包",
-      "walletDescription": {
-        "not_linked": "关联你自己的 Peable 钱包即可接收打赏。你需要以本人身份登录 Peable 进行确认，Mention 只会使用其公钥。",
-        "pending": "请在 Peable 完成关联，开始接收打赏。",
-        "active": "你的钱包已关联，打赏会直接支付到该钱包。"
+      "wallet": {
+        "ready": "已就绪。打赏会直接支付到你自己的钱包。",
+        "missing": "尚未创建。在你创建之前，没有人可以打赏你。",
+        "unknown": "暂时无法检查你的钱包。请稍后再试。"
       },
-      "link": "关联钱包",
-      "continueLinking": "前往 Peable 继续",
-      "statusTitle": "状态",
-      "status": {
-        "not_linked": "未关联",
-        "pending": "等待你在 Peable 确认",
-        "active": "已关联"
-      },
-      "refresh": "检查状态",
-      "receive": "接收打赏",
-      "receiveDescription": "在你的个人资料和帖子上显示打赏按钮。",
+      "createWallet": "创建钱包",
+      "createWalletWhat": "你的钱包就是你的 Oxy ID，只有你自己持有：Mention 和 Oxy 绝不会替你创建或保管钱包。你在 Commons 中将其关联到此账户来创建。关联是永久的，并会取代邮箱登录：你的邮箱、密码和验证器会被移除，此后你使用 Commons 和只有你持有的恢复短语登录。",
+      "refresh": "再次检查",
       "direct": "打赏会直接从发送者的钱包进入你自己的钱包。Mention 和 Oxy 从不保管，也不收取任何费用。",
       "risk": "FairCoin 转账在钱包之间直接进行，一旦发送就无法撤销。",
       "receivedSection": "已收到",

@@ -4457,33 +4457,26 @@
       "blocked": "No pots enviar una propina a aquest compte.",
       "amountTooSmall": "Aquesta quantitat és massa petita per enviar-la. Prova'n una de més gran.",
       "invalidAmount": "Aquesta quantitat no és vàlida.",
-      "walletMissing": "Primer crea el teu moneder de Peable i després vincula'l aquí.",
-      "alreadyLinked": "El teu moneder ja està vinculat.",
+      "walletMissing": "Aquest creador encara no pot rebre propines perquè no ha creat el seu moneder.",
       "generic": "Alguna cosa ha anat malament. Torna-ho a provar.",
       "signIn": "Inicia la sessió per enviar o rebre propines."
     },
     "settings": {
       "title": "Propines",
       "signInRequired": "Inicia la sessió per rebre propines",
-      "signInRequiredDesc": "Vincula el teu propi moneder de Peable perquè la gent et pugui enviar FAIR.",
-      "walletSection": "El teu moneder",
+      "signInRequiredDesc": "Qualsevol persona et pot fer una propina en FAIR, directament al teu propi moneder.",
+      "section": "Propines",
+      "accept": "Accepta propines",
+      "acceptDescription": "Mostra un botó de propina al teu perfil i a les teves publicacions. Les propines van directament al teu propi moneder de Peable.",
       "walletTitle": "Moneder FairCoin de Peable",
-      "walletDescription": {
-        "not_linked": "Vincula el teu propi moneder de Peable per rebre propines. El confirmes a Peable, amb la teva pròpia sessió, i Mention només en fa servir la clau pública.",
-        "pending": "Acaba de vincular-lo a Peable per començar a rebre propines.",
-        "active": "El teu moneder està vinculat. Les propines s'hi paguen directament."
+      "wallet": {
+        "ready": "Llest. Les propines es paguen directament al teu propi moneder.",
+        "missing": "Encara no l'has creat. Ningú no et pot fer una propina fins que el creïs.",
+        "unknown": "Ara mateix no hem pogut comprovar el teu moneder. Torna-ho a provar d'aquí a un moment."
       },
-      "link": "Vincula el moneder",
-      "continueLinking": "Continua a Peable",
-      "statusTitle": "Estat",
-      "status": {
-        "not_linked": "Sense vincular",
-        "pending": "Esperant la teva confirmació a Peable",
-        "active": "Vinculat"
-      },
-      "refresh": "Comprova l'estat",
-      "receive": "Rebre propines",
-      "receiveDescription": "Mostra un botó de propina al teu perfil i a les teves publicacions.",
+      "createWallet": "Crea el moneder",
+      "createWalletWhat": "El teu moneder és el teu Oxy ID i només tu el custodies: Mention i Oxy mai no creen ni custodien un moneder per tu. El crees a Commons vinculant-lo a aquest compte. Vincular-lo és permanent i substitueix l'inici de sessió per correu: s'eliminen el teu correu, la contrasenya i l'autenticador, i passes a iniciar sessió amb Commons i la teva frase de recuperació, que només tens tu.",
+      "refresh": "Torna a comprovar",
       "direct": "Les propines van directament del moneder de qui les envia al teu. Mention i Oxy no les custodien mai i no cobren cap comissió.",
       "risk": "Les transferències de FairCoin van de moneder a moneder i no es poden desfer un cop enviades.",
       "receivedSection": "Rebudes",

@@ -4457,33 +4457,26 @@
       "blocked": "No puedes enviar una propina a esta cuenta.",
       "amountTooSmall": "Esa cantidad es demasiado pequeña para enviarla. Prueba con una mayor.",
       "invalidAmount": "Esa cantidad no es válida.",
-      "walletMissing": "Primero crea tu monedero de Peable y luego vincúlalo aquí.",
-      "alreadyLinked": "Tu monedero ya está vinculado.",
+      "walletMissing": "Este creador aún no puede recibir propinas porque no ha creado su monedero.",
       "generic": "Algo ha salido mal. Inténtalo de nuevo.",
       "signIn": "Inicia sesión para enviar o recibir propinas."
     },
     "settings": {
       "title": "Propinas",
       "signInRequired": "Inicia sesión para recibir propinas",
-      "signInRequiredDesc": "Vincula tu propio monedero de Peable para que la gente pueda enviarte FAIR.",
-      "walletSection": "Tu monedero",
+      "signInRequiredDesc": "Cualquiera puede darte una propina en FAIR, directamente en tu propio monedero.",
+      "section": "Propinas",
+      "accept": "Aceptar propinas",
+      "acceptDescription": "Muestra un botón de propina en tu perfil y en tus publicaciones. Las propinas van directamente a tu propio monedero de Peable.",
       "walletTitle": "Monedero FairCoin de Peable",
-      "walletDescription": {
-        "not_linked": "Vincula tu propio monedero de Peable para recibir propinas. Lo confirmas en Peable, con tu propia sesión, y Mention solo usa su clave pública.",
-        "pending": "Termina de vincularlo en Peable para empezar a recibir propinas.",
-        "active": "Tu monedero está vinculado. Las propinas se pagan directamente en él."
+      "wallet": {
+        "ready": "Listo. Las propinas se pagan directamente en tu propio monedero.",
+        "missing": "Aún no lo has creado. Nadie puede darte una propina hasta que lo crees.",
+        "unknown": "Ahora mismo no hemos podido comprobar tu monedero. Inténtalo de nuevo en un momento."
       },
-      "link": "Vincular monedero",
-      "continueLinking": "Continuar en Peable",
-      "statusTitle": "Estado",
-      "status": {
-        "not_linked": "Sin vincular",
-        "pending": "Esperando tu confirmación en Peable",
-        "active": "Vinculado"
-      },
-      "refresh": "Comprobar estado",
-      "receive": "Recibir propinas",
-      "receiveDescription": "Muestra un botón de propina en tu perfil y en tus publicaciones.",
+      "createWallet": "Crear monedero",
+      "createWalletWhat": "Tu monedero es tu Oxy ID y solo tú lo custodias: Mention y Oxy nunca crean ni custodian un monedero por ti. Lo creas en Commons vinculándolo a esta cuenta. Vincularlo es permanente y sustituye el inicio de sesión por correo: se eliminan tu correo, tu contraseña y tu autenticador, y pasas a iniciar sesión con Commons y tu frase de recuperación, que solo tú tienes.",
+      "refresh": "Comprobar de nuevo",
       "direct": "Las propinas van directamente del monedero de quien las envía al tuyo. Mention y Oxy nunca las custodian y no cobran comisión.",
       "risk": "Las transferencias de FairCoin van de monedero a monedero y no se pueden deshacer una vez enviadas.",
       "receivedSection": "Recibidas",

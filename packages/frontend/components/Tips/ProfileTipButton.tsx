@@ -14,7 +14,7 @@ interface Props {
   eligible?: boolean;
 }
 
-/** The profile's Tip action: present only when the creator linked their own wallet and has tips on. */
+/** The profile's Tip action: present only for a native account that takes tips and has a wallet. */
 export function ProfileTipButton({ accountId, handle, displayName, eligible = true }: Props) {
   const { t } = useTranslation();
   const { user, canUsePrivateApi, signIn } = useAuth();

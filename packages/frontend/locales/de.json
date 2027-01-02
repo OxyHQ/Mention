@@ -4417,33 +4417,26 @@
       "blocked": "Du kannst diesem Konto kein Trinkgeld senden.",
       "amountTooSmall": "Dieser Betrag ist zu klein zum Senden. Versuche einen größeren.",
       "invalidAmount": "Dieser Betrag ist ungültig.",
-      "walletMissing": "Erstelle zuerst deine Peable-Wallet und verknüpfe sie dann hier.",
-      "alreadyLinked": "Deine Wallet ist bereits verknüpft.",
+      "walletMissing": "Diese Person kann noch kein Trinkgeld erhalten, weil sie ihre Wallet noch nicht erstellt hat.",
       "generic": "Etwas ist schiefgelaufen. Versuche es noch einmal.",
       "signIn": "Melde dich an, um Trinkgelder zu senden oder zu erhalten."
     },
     "settings": {
       "title": "Trinkgelder",
       "signInRequired": "Melde dich an, um Trinkgelder zu erhalten",
-      "signInRequiredDesc": "Verknüpfe deine eigene Peable-Wallet, damit dir andere FAIR senden können.",
-      "walletSection": "Deine Wallet",
+      "signInRequiredDesc": "Jeder kann dir FAIR als Trinkgeld schicken, direkt in deine eigene Wallet.",
+      "section": "Trinkgelder",
+      "accept": "Trinkgelder annehmen",
+      "acceptDescription": "Zeigt eine Trinkgeld-Schaltfläche auf deinem Profil und bei deinen Beiträgen. Trinkgelder gehen direkt in deine eigene Peable-Wallet.",
       "walletTitle": "Peable-FairCoin-Wallet",
-      "walletDescription": {
-        "not_linked": "Verknüpfe deine eigene Peable-Wallet, um Trinkgelder zu erhalten. Du bestätigst das bei Peable, angemeldet als du selbst, und Mention verwendet nur den öffentlichen Schlüssel.",
-        "pending": "Schließe die Verknüpfung bei Peable ab, um Trinkgelder zu erhalten.",
-        "active": "Deine Wallet ist verknüpft. Trinkgelder werden direkt dorthin gezahlt."
+      "wallet": {
+        "ready": "Bereit. Trinkgelder werden direkt in deine eigene Wallet gezahlt.",
+        "missing": "Noch nicht erstellt. Niemand kann dir Trinkgeld geben, bis du sie erstellst.",
+        "unknown": "Wir konnten deine Wallet gerade nicht prüfen. Versuche es gleich noch einmal."
       },
-      "link": "Wallet verknüpfen",
-      "continueLinking": "Weiter bei Peable",
-      "statusTitle": "Status",
-      "status": {
-        "not_linked": "Nicht verknüpft",
-        "pending": "Wartet auf deine Bestätigung bei Peable",
-        "active": "Verknüpft"
-      },
-      "refresh": "Status prüfen",
-      "receive": "Trinkgelder erhalten",
-      "receiveDescription": "Zeigt eine Trinkgeld-Schaltfläche auf deinem Profil und bei deinen Beiträgen.",
+      "createWallet": "Wallet erstellen",
+      "createWalletWhat": "Deine Wallet ist deine Oxy ID, und nur du hältst sie: Mention und Oxy erstellen oder verwahren nie eine Wallet für dich. Du erstellst sie in Commons, indem du sie mit diesem Konto verknüpfst. Die Verknüpfung ist dauerhaft und ersetzt die Anmeldung per E-Mail: Deine E-Mail-Adresse, dein Passwort und dein Authenticator werden entfernt, und du meldest dich künftig mit Commons und deiner Wiederherstellungsphrase an, die nur du hast.",
+      "refresh": "Erneut prüfen",
       "direct": "Trinkgelder gehen direkt von der Wallet des Absenders an deine eigene. Mention und Oxy verwahren sie nie und erheben keine Gebühr.",
       "risk": "FairCoin-Überweisungen gehen von Wallet zu Wallet und lassen sich nach dem Senden nicht rückgängig machen.",
       "receivedSection": "Erhalten",

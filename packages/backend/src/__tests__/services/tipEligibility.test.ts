@@ -1,37 +1,36 @@
 import { randomUUID } from 'node:crypto';
 import type { PostUser } from '@mention/shared-types';
-import { eq, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const oxy = vi.hoisted(() => ({ resolveDid: vi.fn() }));
+vi.mock('../../utils/oxyHelpers', () => ({
+  getServiceOxyClient: () => ({ identity: { resolveDid: oxy.resolveDid } }),
+}));
 vi.mock('../../db/tips/tipRepository', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../db/tips/tipRepository')>();
-  return { ...real, findReceivingCreatorIds: vi.fn(real.findReceivingCreatorIds) };
+  return { ...real, findTipDecliningIds: vi.fn(real.findTipDecliningIds) };
 });
 
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
-import { findReceivingCreatorIds } from '../../db/tips/tipRepository';
-import { creatorTipAccounts } from '../../db/schema/tips';
+import { findTipDecliningIds, setAcceptsTips } from '../../db/tips/tipRepository';
+import { userSettings } from '../../db/schema/userProfile';
 import {
   invalidateTipEligibility,
-  receivingCreatorIds,
   resetTipEligibility,
+  showsTipAction,
   stampTipEligibility,
+  tipAcceptingIds,
 } from '../../services/tips/tipEligibility';
+import { resetTipWalletCache, walletStateOf, type DidReader } from '../../services/tips/tipWallet';
 
 let db: Database;
 const created: string[] = [];
 
-async function creator(state: 'pending' | 'active', enabled = true) {
+async function native(accepting = true) {
   const id = `oxy-eligible-${randomUUID()}`;
   created.push(id);
-  await db.insert(creatorTipAccounts).values({
-    oxyUserId: id,
-    peableAccountId: `ca_${randomUUID().replace(/-/g, '')}`,
-    network: 'testnet',
-    state,
-    enabled,
-    confirmedAt: state === 'active' ? new Date() : null,
-  });
+  if (!accepting) await setAcceptsTips(id, false);
   return id;
 }
 
@@ -43,80 +42,120 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   resetTipEligibility();
-  vi.mocked(findReceivingCreatorIds).mockClear();
+  resetTipWalletCache();
+  vi.mocked(findTipDecliningIds).mockClear();
 });
 afterEach(async () => {
-  if (created.length)
-    await db.delete(creatorTipAccounts).where(inArray(creatorTipAccounts.oxyUserId, created));
+  if (created.length) await db.delete(userSettings).where(inArray(userSettings.oxyUserId, created));
   created.length = 0;
 });
 afterAll(async () => {
   await closePostgres();
 });
 
-describe('who receives tips', () => {
-  it('is a creator with a confirmed wallet and tips switched on, and nobody else', async () => {
-    const active = await creator('active');
-    const pending = await creator('pending');
-    const off = await creator('active', false);
-    const receiving = await receivingCreatorIds([active, pending, off, 'oxy-never-opted-in']);
-    expect([...receiving]).toEqual([active]);
+describe('who takes tips', () => {
+  it('is everyone who has not switched them off, with nothing linked or opted in', async () => {
+    const on = await native();
+    const off = await native(false);
+    const taking = await tipAcceptingIds([on, off, 'oxy-never-opened-settings']);
+    expect([...taking].sort()).toEqual([on, 'oxy-never-opened-settings'].sort());
   });
 
-  it('stamps tipsEnabled on receiving authors only, without touching the shared summaries', async () => {
-    const active = await creator('active');
-    const plain = `oxy-plain-${randomUUID()}`;
+  it('stamps tipsEnabled on accepting authors only, without touching the shared summaries', async () => {
+    const on = await native();
+    const off = await native(false);
     const users = new Map([
-      [active, author(active)],
-      [plain, author(plain)],
+      [on, author(on)],
+      [off, author(off)],
     ]);
     const stamped = await stampTipEligibility(users);
-    expect(stamped.get(active)?.tipsEnabled).toBe(true);
-    expect(stamped.get(plain)?.tipsEnabled).toBeUndefined();
-    expect(users.get(active)?.tipsEnabled).toBeUndefined();
+    expect(stamped.get(on)?.tipsEnabled).toBe(true);
+    expect(stamped.get(off)?.tipsEnabled).toBeUndefined();
+    expect(users.get(on)?.tipsEnabled).toBeUndefined();
   });
 
-  it('skips accounts that cannot have a link here: unresolved and remote authors', async () => {
+  it('skips accounts that cannot have a wallet here: unresolved and remote authors', async () => {
     const remote = author('remote-1', { isFederated: true });
     const unresolved = author('ghost-1', { username: '' });
-    expect(
-      await stampTipEligibility(
-        new Map([
-          ['a', remote],
-          ['b', unresolved],
-        ]),
-      ),
-    ).toBeTruthy();
-    expect(findReceivingCreatorIds).not.toHaveBeenCalled();
+    const users = new Map([
+      ['a', remote],
+      ['b', unresolved],
+    ]);
+    expect(await stampTipEligibility(users)).toBe(users);
+    expect(findTipDecliningIds).not.toHaveBeenCalled();
   });
 
   it('asks the database once per page and remembers the answer for a moment', async () => {
-    const active = await creator('active');
-    const ids = [active, `oxy-x-${randomUUID()}`];
-    await receivingCreatorIds(ids);
-    await receivingCreatorIds(ids);
-    expect(findReceivingCreatorIds).toHaveBeenCalledTimes(1);
-    expect(findReceivingCreatorIds).toHaveBeenCalledWith(ids);
+    const ids = [await native(), `oxy-x-${randomUUID()}`];
+    await tipAcceptingIds(ids);
+    await tipAcceptingIds(ids);
+    expect(findTipDecliningIds).toHaveBeenCalledTimes(1);
+    expect(findTipDecliningIds).toHaveBeenCalledWith(ids);
   });
 
   it('shows a creator’s own switch at once on this task', async () => {
-    const active = await creator('active');
-    expect((await receivingCreatorIds([active])).has(active)).toBe(true);
-    await db
-      .update(creatorTipAccounts)
-      .set({ enabled: false })
-      .where(eq(creatorTipAccounts.oxyUserId, active));
-    expect((await receivingCreatorIds([active])).has(active)).toBe(true);
-    invalidateTipEligibility(active);
-    expect((await receivingCreatorIds([active])).has(active)).toBe(false);
+    const id = await native();
+    expect((await tipAcceptingIds([id])).has(id)).toBe(true);
+    await setAcceptsTips(id, false);
+    expect((await tipAcceptingIds([id])).has(id)).toBe(true);
+    invalidateTipEligibility(id);
+    expect((await tipAcceptingIds([id])).has(id)).toBe(false);
   });
 
   it('never fails or stalls a page when the read fails, and does not remember the failure', async () => {
-    const active = await creator('active');
-    vi.mocked(findReceivingCreatorIds).mockRejectedValueOnce(new Error('pool exhausted'));
-    const users = new Map([[active, author(active)]]);
-    const unchanged = await stampTipEligibility(users);
-    expect(unchanged).toBe(users);
-    expect((await receivingCreatorIds([active])).has(active)).toBe(true);
+    const id = await native();
+    vi.mocked(findTipDecliningIds).mockRejectedValueOnce(new Error('pool exhausted'));
+    const users = new Map([[id, author(id)]]);
+    expect(await stampTipEligibility(users)).toBe(users);
+    expect((await tipAcceptingIds([id])).has(id)).toBe(true);
+  });
+});
+
+describe('who has a wallet', () => {
+  const didWith =
+    (methods: Array<{ id: string; type: string; publicKeyHex?: string }>): DidReader =>
+    async () => ({ verificationMethod: methods });
+  const key = {
+    id: 'did:oxy:u#key-1',
+    type: 'EcdsaSecp256k1VerificationKey2019',
+    publicKeyHex: '02ab',
+  };
+
+  it('is an account whose DID publishes its own identity key as #key-1, the rule Peable pays by', async () => {
+    expect(await walletStateOf('a', didWith([key]))).toBe('ready');
+    expect(await walletStateOf('b', didWith([]))).toBe('missing');
+    // A linked device's key is not the account's own, and a key of another type is no wallet.
+    expect(await walletStateOf('c', didWith([{ ...key, id: 'did:oxy:u#key-2' }]))).toBe('missing');
+    expect(
+      await walletStateOf('d', didWith([{ ...key, type: 'Ed25519VerificationKey2020' }])),
+    ).toBe('missing');
+  });
+
+  it('is unknown, never a guess, when Oxy cannot be asked, and is asked again at once', async () => {
+    const down: DidReader = async () => {
+      throw new Error('oxy down');
+    };
+    expect(await walletStateOf('a', down)).toBe('unknown');
+    expect(await walletStateOf('a', didWith([key]))).toBe('ready');
+  });
+
+  it('shows a wallet the moment its owner creates it when asked fresh', async () => {
+    let published = false;
+    const read: DidReader = async () => ({ verificationMethod: published ? [key] : [] });
+    expect(await walletStateOf('a', read)).toBe('missing');
+    published = true;
+    expect(await walletStateOf('a', read, { fresh: true })).toBe('ready');
+  });
+
+  it('shows the Tip action only for an account that takes tips AND has a wallet', async () => {
+    const on = await native();
+    const off = await native(false);
+    const walletless = await native();
+    oxy.resolveDid.mockImplementation(async (id: string) => ({
+      verificationMethod: id === walletless ? [] : [key],
+    }));
+    expect(await showsTipAction(on)).toBe(true);
+    expect(await showsTipAction(off)).toBe(false);
+    expect(await showsTipAction(walletless)).toBe(false);
   });
 });

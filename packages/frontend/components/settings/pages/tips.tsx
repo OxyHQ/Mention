@@ -1,7 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import * as WebBrowser from 'expo-web-browser';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Admonition } from '@oxy.so/bloom/admonition';
 import { Button } from '@oxy.so/bloom/button';
@@ -20,24 +18,16 @@ import { tipService } from '@/services/tipService';
 
 const logger = createLogger('TipSettings');
 
-/** Peable's own page: the same tab on the web (it returns here), an in-app browser on a phone. */
-async function openPeablePage(url: string): Promise<void> {
-  if (Platform.OS === 'web') {
-    window.location.assign(url);
-    return;
-  }
-  await WebBrowser.openBrowserAsync(url);
-}
-
 /**
- * Settings → Tips: link your own Peable wallet to receive FairCoin tips, switch them on or off, and see what
- * you received. The link is Peable's page, where you confirm signed in as yourself; Mention holds no key and
- * no balance, and a tip goes straight from the sender's wallet to yours.
+ * Settings → Tips: one switch, on for everyone until they turn it off, and what you received. There is nothing to
+ * link: a tip goes straight from the sender's wallet to your own Peable wallet, which is your Oxy ID, found from
+ * your Oxy account. Only an account that signs in by email has no wallet yet; only its owner can create one, so
+ * only its owner is asked to, here.
  */
 export default function TipSettingsPage() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { user, canUsePrivateApi, isPrivateApiPending } = useAuth();
+  const { user, canUsePrivateApi, isPrivateApiPending, showBottomSheet } = useAuth();
   const viewerId = user?.id;
   const queryKey = viewerQueryKeys.tipSettings(viewerId);
 
@@ -52,37 +42,11 @@ export default function TipSettingsPage() {
     toast(t(tipErrorKey(error)), { type: 'error' });
   };
 
-  const sync = useMutation({
-    mutationFn: () => tipService.sync(),
-    onSuccess: remember,
-    onError: fail,
-  });
   const toggle = useMutation({
-    mutationFn: (enabled: boolean) => tipService.setEnabled(enabled),
+    mutationFn: (accept: boolean) => tipService.setAcceptTips(accept),
     onSuccess: remember,
     onError: fail,
   });
-  const link = useMutation({
-    mutationFn: async () => {
-      const { url } = await tipService.link();
-      await openPeablePage(url);
-    },
-    // Back from Peable (a phone's in-app browser resolves when it closes): read what the creator confirmed.
-    onSuccess: () => sync.mutate(),
-    onError: fail,
-  });
-
-  // A creator coming back from Peable's page lands here still pending: read Peable once, rather than make them ask.
-  const syncedOnEntry = useRef(false);
-  const status = settings.data?.status;
-  useEffect(() => {
-    if (status === 'pending' && !syncedOnEntry.current) {
-      syncedOnEntry.current = true;
-      sync.mutate();
-    }
-  }, [status, sync]);
-
-  const working = link.isPending || sync.isPending || toggle.isPending;
 
   if (isPrivateApiPending || (canUsePrivateApi && settings.isLoading)) {
     return (
@@ -116,73 +80,61 @@ export default function TipSettingsPage() {
     );
   }
 
-  const statusLabel = t(`tips.settings.status.${data.status}`);
   const person = (tip: TipSettings['received']['recent'][number]) =>
     tip.tipper?.displayName ||
     (tip.tipper?.username ? `@${tip.tipper.username}` : t('notification.someone'));
+  const walletMissing = data.wallet === 'missing';
 
   return (
     <View className="gap-4">
-      <SettingsSection label={t('tips.settings.walletSection')}>
+      <SettingsSection label={t('tips.settings.section')}>
         <GroupedSection>
           <GroupedSectionItem
             wrapControl
-            title={t('tips.settings.walletTitle')}
-            description={t(`tips.settings.walletDescription.${data.status}`)}
+            title={t('tips.settings.accept')}
+            description={t('tips.settings.acceptDescription')}
             rightElement={
-              data.status === 'active' ? null : (
-                <Button
-                  size="sm"
-                  disabled={working}
-                  loading={link.isPending}
-                  onPress={() => link.mutate()}
-                >
-                  {data.status === 'pending'
-                    ? t('tips.settings.continueLinking')
-                    : t('tips.settings.link')}
-                </Button>
-              )
+              <Switch
+                checked={data.acceptTips}
+                disabled={toggle.isPending}
+                onCheckedChange={(accept) => toggle.mutate(accept)}
+                accessibilityLabel={t('tips.settings.accept')}
+              />
             }
           />
           <GroupedSectionItem
             wrapControl
-            title={t('tips.settings.statusTitle')}
-            description={statusLabel}
+            title={t('tips.settings.walletTitle')}
+            description={t(`tips.settings.wallet.${data.wallet}`)}
             rightElement={
-              <Button
-                size="sm"
-                appearance="subtle"
-                tone="neutral"
-                disabled={working}
-                loading={sync.isPending}
-                onPress={() => sync.mutate()}
-              >
-                {t('tips.settings.refresh')}
-              </Button>
+              walletMissing ? (
+                <Button size="sm" onPress={() => showBottomSheet?.({ screen: 'LinkCommons' })}>
+                  {t('tips.settings.createWallet')}
+                </Button>
+              ) : null
             }
           />
-          {data.status === 'active' ? (
-            <GroupedSectionItem
-              wrapControl
-              title={t('tips.settings.receive')}
-              description={t('tips.settings.receiveDescription')}
-              rightElement={
-                <Switch
-                  checked={data.enabled}
-                  disabled={working}
-                  onCheckedChange={(enabled) => toggle.mutate(enabled)}
-                  accessibilityLabel={t('tips.settings.receive')}
-                />
-              }
-            />
-          ) : null}
         </GroupedSection>
       </SettingsSection>
+
+      {walletMissing ? (
+        <>
+          <Admonition type="warning">{t('tips.settings.createWalletWhat')}</Admonition>
+          <Button
+            appearance="outline"
+            tone="neutral"
+            loading={settings.isFetching}
+            onPress={() => void settings.refetch()}
+          >
+            {t('tips.settings.refresh')}
+          </Button>
+        </>
+      ) : null}
 
       <Admonition type="info">{t('tips.settings.direct')}</Admonition>
       <Admonition type="warning">{t('tips.settings.risk')}</Admonition>
 
-      {data.status === 'active' ? (
+      {data.wallet === 'ready' ? (
         <SettingsSection label={t('tips.settings.receivedSection')}>
           <GroupedSection>
             <GroupedSectionItem

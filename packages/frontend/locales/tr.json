@@ -4417,33 +4417,26 @@
       "blocked": "Bu hesaba bahşiş gönderemezsin.",
       "amountTooSmall": "Bu tutar göndermek için çok küçük. Daha büyük bir tutar dene.",
       "invalidAmount": "Bu tutar geçerli değil.",
-      "walletMissing": "Önce Peable cüzdanını oluştur, sonra burada bağla.",
-      "alreadyLinked": "Cüzdanın zaten bağlı.",
+      "walletMissing": "Bu içerik üreticisi cüzdanını oluşturmadığı için henüz bahşiş alamıyor.",
       "generic": "Bir şeyler ters gitti. Tekrar dene.",
       "signIn": "Bahşiş göndermek veya almak için giriş yap."
     },
     "settings": {
       "title": "Bahşişler",
       "signInRequired": "Bahşiş almak için giriş yap",
-      "signInRequiredDesc": "İnsanların sana FAIR gönderebilmesi için kendi Peable cüzdanını bağla.",
-      "walletSection": "Cüzdanın",
+      "signInRequiredDesc": "Herkes sana FAIR ile bahşiş verebilir; doğrudan kendi cüzdanına gider.",
+      "section": "Bahşişler",
+      "accept": "Bahşişleri kabul et",
+      "acceptDescription": "Profilinde ve gönderilerinde Bahşiş düğmesi gösterir. Bahşişler doğrudan kendi Peable cüzdanına gider.",
       "walletTitle": "Peable FairCoin cüzdanı",
-      "walletDescription": {
-        "not_linked": "Bahşiş almak için kendi Peable cüzdanını bağla. Bunu Peable üzerinde kendi hesabınla giriş yaparak onaylarsın ve Mention yalnızca genel anahtarını kullanır.",
-        "pending": "Bahşiş almaya başlamak için bağlama işlemini Peable'da tamamla.",
-        "active": "Cüzdanın bağlı. Bahşişler doğrudan ona ödenir."
+      "wallet": {
+        "ready": "Hazır. Bahşişler doğrudan kendi cüzdanına ödenir.",
+        "missing": "Henüz oluşturulmadı. Sen oluşturana kadar kimse sana bahşiş veremez.",
+        "unknown": "Cüzdanını şu anda kontrol edemedik. Birazdan tekrar dene."
       },
-      "link": "Cüzdanı bağla",
-      "continueLinking": "Peable'da devam et",
-      "statusTitle": "Durum",
-      "status": {
-        "not_linked": "Bağlı değil",
-        "pending": "Peable'daki onayın bekleniyor",
-        "active": "Bağlı"
-      },
-      "refresh": "Durumu kontrol et",
-      "receive": "Bahşiş al",
-      "receiveDescription": "Profilinde ve gönderilerinde Bahşiş düğmesi gösterir.",
+      "createWallet": "Cüzdan oluştur",
+      "createWalletWhat": "Cüzdanın senin Oxy ID'dir ve onu yalnızca sen tutarsın: Mention ve Oxy senin için asla cüzdan oluşturmaz ya da saklamaz. Onu Commons'ta bu hesaba bağlayarak oluşturursun. Bağlama kalıcıdır ve e-postayla girişin yerini alır: e-postan, parolan ve kimlik doğrulayıcın kaldırılır; bundan sonra Commons ve yalnızca sende olan kurtarma ifadenle giriş yaparsın.",
+      "refresh": "Tekrar kontrol et",
       "direct": "Bahşişler doğrudan gönderenin cüzdanından kendi cüzdanına gider. Mention ve Oxy onları hiçbir zaman tutmaz ve ücret almaz.",
       "risk": "FairCoin transferleri cüzdandan cüzdana gider ve gönderildikten sonra geri alınamaz.",
       "receivedSection": "Alınan",

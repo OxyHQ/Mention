@@ -26,6 +26,7 @@ import { createCommunityNoteSheets } from '@/components/CommunityNotes/useCommun
 import { useOperatesAccount } from '@/components/Profile/hooks/useOperatesAccount';
 import { useCommunityNoteHandlerContext } from '@/context/CommunityNoteHandlersContext';
 import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
+import { useTipEligibility } from '@/hooks/useTipEligibility';
 import { useRouter } from '@/lib/navigation/router';
 import { buildPostMenuActions, type PostMenuEntry } from './postMenuActions';
 import { currentPost, usePostInteractions } from './postInteractions';
@@ -150,11 +151,16 @@ export function PostMenuContent({
       ]
     : [];
 
-  // The author linked their own Peable wallet and has tips on (`user.tipsEnabled`, stamped at hydration, so no
-  // request per row). Never on your own post; the server checks again before anything is charged.
+  // The author is a native account that takes tips (`user.tipsEnabled`, stamped at hydration, so no request per
+  // row) and, once this menu is open, has a Peable wallet: asked here, once, never for every post of a feed. Never
+  // on your own post; the server checks again before anything is charged.
   const author = post.user;
+  const tipCandidate = Boolean(
+    author?.tipsEnabled && author.id && author.id !== user?.id && !isOwner,
+  );
+  const { data: authorHasWallet } = useTipEligibility(author?.id, tipCandidate);
   const tipAction =
-    author?.tipsEnabled && author.id && author.id !== user?.id && !isOwner
+    tipCandidate && authorHasWallet && author
       ? [
           {
             icon: <RiHandCoinLine width={20} height={20} fill={theme.colors.textSecondary} />,

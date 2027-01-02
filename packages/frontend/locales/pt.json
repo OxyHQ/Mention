@@ -4457,33 +4457,26 @@
       "blocked": "Você não pode enviar uma gorjeta para esta conta.",
       "amountTooSmall": "Esse valor é pequeno demais para ser enviado. Tente um maior.",
       "invalidAmount": "Esse valor não é válido.",
-      "walletMissing": "Crie primeiro a sua carteira Peable e depois vincule-a aqui.",
-      "alreadyLinked": "Sua carteira já está vinculada.",
+      "walletMissing": "Este criador ainda não pode receber gorjetas porque não criou a sua carteira.",
       "generic": "Algo deu errado. Tente novamente.",
       "signIn": "Entre para enviar ou receber gorjetas."
     },
     "settings": {
       "title": "Gorjetas",
       "signInRequired": "Entre para receber gorjetas",
-      "signInRequiredDesc": "Vincule a sua própria carteira Peable para que as pessoas possam enviar FAIR a você.",
-      "walletSection": "Sua carteira",
+      "signInRequiredDesc": "Qualquer pessoa pode lhe dar uma gorjeta em FAIR, direto na sua própria carteira.",
+      "section": "Gorjetas",
+      "accept": "Aceitar gorjetas",
+      "acceptDescription": "Mostra um botão de gorjeta no seu perfil e nas suas publicações. As gorjetas vão direto para a sua própria carteira Peable.",
       "walletTitle": "Carteira FairCoin da Peable",
-      "walletDescription": {
-        "not_linked": "Vincule a sua própria carteira Peable para receber gorjetas. Você confirma na Peable, conectado com a sua própria conta, e o Mention usa apenas a chave pública.",
-        "pending": "Conclua a vinculação na Peable para começar a receber gorjetas.",
-        "active": "Sua carteira está vinculada. As gorjetas são pagas diretamente nela."
+      "wallet": {
+        "ready": "Pronto. As gorjetas são pagas direto na sua própria carteira.",
+        "missing": "Ainda não foi criada. Ninguém pode lhe dar uma gorjeta até você criá-la.",
+        "unknown": "Não foi possível verificar a sua carteira agora. Tente novamente em instantes."
       },
-      "link": "Vincular carteira",
-      "continueLinking": "Continuar na Peable",
-      "statusTitle": "Status",
-      "status": {
-        "not_linked": "Não vinculada",
-        "pending": "Aguardando a sua confirmação na Peable",
-        "active": "Vinculada"
-      },
-      "refresh": "Verificar status",
-      "receive": "Receber gorjetas",
-      "receiveDescription": "Mostra um botão de gorjeta no seu perfil e nas suas publicações.",
+      "createWallet": "Criar carteira",
+      "createWalletWhat": "A sua carteira é o seu Oxy ID e só você a detém: o Mention e a Oxy nunca criam nem guardam uma carteira por você. Você a cria no Commons, vinculando-a a esta conta. A vinculação é permanente e substitui o login por e-mail: seu e-mail, sua senha e seu autenticador são removidos, e você passa a entrar com o Commons e a sua frase de recuperação, que só você tem.",
+      "refresh": "Verificar novamente",
       "direct": "As gorjetas vão diretamente da carteira de quem as envia para a sua. O Mention e a Oxy nunca as guardam e não cobram taxa.",
       "risk": "As transferências de FairCoin vão de carteira para carteira e não podem ser desfeitas depois de enviadas.",
       "receivedSection": "Recebidas",

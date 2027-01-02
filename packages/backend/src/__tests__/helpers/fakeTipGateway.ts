@@ -10,8 +10,6 @@ export interface FakePeable {
   sessions: Map<string, CheckoutSession>;
   /** Every `createSession` input, in order. */
   created: Array<Parameters<TipGateway['createSession']>[0]>;
-  /** The creator confirms their wallet on Peable's page. */
-  confirm(accountId: string): void;
   /** The tipper's wallet paid and the payment confirmed. */
   pay(sessionId: string): void;
   /** The session ran out unpaid. */
@@ -33,7 +31,8 @@ export function createFakePeable(livemode = false): FakePeable {
       livemode,
       external_ref: `mention:tip-creator:${creatorId}`,
       rails: ['faircoin'],
-      faircoin: { network, status: 'pending', oxy_user_id: creatorId, registered_at: null },
+      // A first-party app's people need no confirmation: active at once, never registered.
+      faircoin: { network, status: 'active', oxy_user_id: creatorId, registered_at: null },
     }) as unknown as ConnectedAccount;
 
   const session = (input: Parameters<TipGateway['createSession']>[0]): CheckoutSession => {
@@ -75,21 +74,12 @@ export function createFakePeable(livemode = false): FakePeable {
 
   const gateway: TipGateway = {
     network: vi.fn(async () => (livemode ? ('mainnet' as const) : ('testnet' as const))),
-    openAccount: vi.fn(async (creatorId, network) => {
+    openAccount: vi.fn(async (_tipperId, creatorId, network) => {
       const existing = [...accounts.values()].find((a) => a.faircoin?.oxy_user_id === creatorId);
       if (existing) return existing;
       const opened = account(creatorId, network);
       accounts.set(opened.id, opened);
       return opened;
-    }),
-    accountLink: vi.fn(async (_creatorId, accountId) => ({
-      url: `https://peable.test/connect/${accountId}`,
-      expiresAt: new Date(Date.now() + 3_600_000),
-    })),
-    retrieveAccount: vi.fn(async (_creatorId, accountId) => {
-      const found = accounts.get(accountId);
-      if (!found) throw new TipError(503, 'tips-unavailable');
-      return found;
     }),
     createSession: vi.fn(async (input) => {
       created.push(input);
@@ -109,11 +99,6 @@ export function createFakePeable(livemode = false): FakePeable {
     accounts,
     sessions,
     created,
-    confirm(accountId) {
-      const found = accounts.get(accountId);
-      if (!found?.faircoin) throw new Error(`no fake account ${accountId}`);
-      found.faircoin = { ...found.faircoin, status: 'active', registered_at: 1_798_000_000 };
-    },
     pay(sessionId) {
       const found = sessionOf(sessionId);
       found.status = 'complete';

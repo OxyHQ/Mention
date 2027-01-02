@@ -4457,33 +4457,26 @@
       "blocked": "Vous ne pouvez pas envoyer de pourboire à ce compte.",
       "amountTooSmall": "Ce montant est trop petit pour être envoyé. Essayez-en un plus élevé.",
       "invalidAmount": "Ce montant n'est pas valide.",
-      "walletMissing": "Créez d'abord votre portefeuille Peable, puis associez-le ici.",
-      "alreadyLinked": "Votre portefeuille est déjà associé.",
+      "walletMissing": "Ce créateur ne peut pas encore recevoir de pourboires, car il n'a pas créé son portefeuille.",
       "generic": "Une erreur s'est produite. Réessayez.",
       "signIn": "Connectez-vous pour envoyer ou recevoir des pourboires."
     },
     "settings": {
       "title": "Pourboires",
       "signInRequired": "Connectez-vous pour recevoir des pourboires",
-      "signInRequiredDesc": "Associez votre propre portefeuille Peable pour que l'on puisse vous envoyer des FAIR.",
-      "walletSection": "Votre portefeuille",
+      "signInRequiredDesc": "Tout le monde peut vous envoyer un pourboire en FAIR, directement dans votre propre portefeuille.",
+      "section": "Pourboires",
+      "accept": "Accepter les pourboires",
+      "acceptDescription": "Affiche un bouton Pourboire sur votre profil et vos publications. Les pourboires vont directement dans votre propre portefeuille Peable.",
       "walletTitle": "Portefeuille FairCoin Peable",
-      "walletDescription": {
-        "not_linked": "Associez votre propre portefeuille Peable pour recevoir des pourboires. Vous le confirmez sur Peable, connecté avec votre propre compte, et Mention n'utilise que sa clé publique.",
-        "pending": "Terminez l'association sur Peable pour commencer à recevoir des pourboires.",
-        "active": "Votre portefeuille est associé. Les pourboires y sont versés directement."
+      "wallet": {
+        "ready": "Prêt. Les pourboires sont versés directement dans votre propre portefeuille.",
+        "missing": "Pas encore créé. Personne ne peut vous envoyer de pourboire tant que vous ne l'avez pas créé.",
+        "unknown": "Nous n'avons pas pu vérifier votre portefeuille pour l'instant. Réessayez dans un instant."
       },
-      "link": "Associer le portefeuille",
-      "continueLinking": "Continuer sur Peable",
-      "statusTitle": "État",
-      "status": {
-        "not_linked": "Non associé",
-        "pending": "En attente de votre confirmation sur Peable",
-        "active": "Associé"
-      },
-      "refresh": "Vérifier l'état",
-      "receive": "Recevoir des pourboires",
-      "receiveDescription": "Affiche un bouton Pourboire sur votre profil et vos publications.",
+      "createWallet": "Créer le portefeuille",
+      "createWalletWhat": "Votre portefeuille est votre Oxy ID, et vous seul le détenez : Mention et Oxy ne créent ni ne détiennent jamais de portefeuille pour vous. Vous le créez dans Commons en l'associant à ce compte. L'association est définitive et remplace la connexion par e-mail : votre e-mail, votre mot de passe et votre authentificateur sont supprimés, et vous vous connectez avec Commons et votre phrase de récupération, que vous seul possédez.",
+      "refresh": "Vérifier à nouveau",
       "direct": "Les pourboires vont directement du portefeuille de l'expéditeur au vôtre. Mention et Oxy ne les détiennent jamais et ne prélèvent aucuns frais.",
       "risk": "Les transferts de FairCoin vont d'un portefeuille à l'autre et ne peuvent pas être annulés une fois envoyés.",
       "receivedSection": "Reçus",
