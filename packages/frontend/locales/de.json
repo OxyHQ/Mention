@@ -1934,7 +1934,8 @@
           "draft": "Hilf mir, einen ersten Schritt zu wählen. Frag mich, was ich erreichen möchte.",
           "text": "Wo fange ich an?"
         }
-      }
+      },
+      "useSuggestion": "Vorschlag verwenden"
     },
     "hideTabs": "Tabs ausblenden",
     "showTabs": "Tabs einblenden",
@@ -2992,12 +2993,7 @@
   },
   "alia": {
     "clientContext": "Die Person nutzt Mention, ein soziales Netzwerk mit Beiträgen, Antworten, Listen und Feeds, und bittet dich um Hilfe.",
-    "onScreen": "Sie befindet sich auf dem Bildschirm {{path}}.",
-    "suggestion": {
-      "news": "Worüber spricht heute alle Welt?",
-      "write": "Hilf mir, einen Beitrag zu schreiben",
-      "discover": "Schlage mir Konten und Themen zum Folgen vor"
-    }
+    "onScreen": "Sie befindet sich auf dem Bildschirm {{path}}."
   },
   "communities": {
     "title": "Communities",
@@ -3245,7 +3241,7 @@
       "forYou": "Für dich",
       "following": "Folgt"
     },
-    "askAlia": "Gemies zu diesem Video fragen",
+    "askAlia": "Alia zu diesem Video fragen",
     "askAliaPrompt": "Erzähl mir von diesem Video auf Mention: „{{title}}“ ({{link}})"
   },
   "insights": {

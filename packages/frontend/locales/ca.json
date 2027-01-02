@@ -1958,7 +1958,8 @@
           "draft": "Ajuda’m a triar un primer pas. Pregunta’m què vull aconseguir.",
           "text": "Per on puc començar?"
         }
-      }
+      },
+      "useSuggestion": "Fes servir el suggeriment"
     },
     "hideTabs": "Amaga les pestanyes",
     "showTabs": "Mostra les pestanyes",
@@ -3019,12 +3020,7 @@
   },
   "alia": {
     "clientContext": "La persona fa servir Mention, una xarxa social de publicacions, respostes, llistes i feeds, i et demana ajuda.",
-    "onScreen": "És a la pantalla {{path}}.",
-    "suggestion": {
-      "news": "De què parla tothom avui?",
-      "write": "Ajuda'm a escriure una publicació",
-      "discover": "Suggereix-me comptes i temes per seguir"
-    }
+    "onScreen": "És a la pantalla {{path}}."
   },
   "communities": {
     "title": "Comunitats",
@@ -3273,7 +3269,7 @@
       "forYou": "Per a tu",
       "following": "Seguint"
     },
-    "askAlia": "Pregunta a Gemies sobre aquest vídeo",
+    "askAlia": "Pregunta a Alia sobre aquest vídeo",
     "askAliaPrompt": "Explica'm aquest vídeo de Mention: «{{title}}» ({{link}})"
   },
   "insights": {

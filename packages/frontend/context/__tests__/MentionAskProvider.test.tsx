@@ -37,10 +37,24 @@ describe('MentionAskProvider', () => {
     expect(props.clientContext).toBe('alia.clientContext alia.onScreen /@ada');
     // The sheet draws its charts with the insights chunk's cards, so they load once.
     expect(props.chartCards).toBe(insightsChartCards);
-    expect(props.welcomeSuggestions).toEqual([
-      { id: 'news', text: 'alia.suggestion.news' },
-      { id: 'write', text: 'alia.suggestion.write' },
-      { id: 'discover', text: 'alia.suggestion.discover' },
+    expect(props.welcomeSuggestions).toBeUndefined();
+    expect(props.welcomeCards).toEqual([
+      {
+        id: 'proposal-0',
+        icon: '💡',
+        title: 'header.alia.suggestions.idea.text',
+        body: 'header.alia.suggestions.idea.draft',
+        actionLabel: 'header.alia.useSuggestion',
+        prompt: 'header.alia.suggestions.idea.draft',
+      },
+      {
+        id: 'proposal-1',
+        icon: '🧭',
+        title: 'header.alia.suggestions.start.text',
+        body: 'header.alia.suggestions.start.draft',
+        actionLabel: 'header.alia.useSuggestion',
+        prompt: 'header.alia.suggestions.start.draft',
+      },
     ]);
   });
 });

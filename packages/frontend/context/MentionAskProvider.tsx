@@ -1,8 +1,9 @@
 import type React from 'react';
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { usePathname } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { GemieAskProvider, type GemieAsk } from '@gemies/sdk/ask/lean';
+import { useAliaProposals } from './aliaProposals';
 import { insightsChartCards } from '@/components/insights/insightsChartCards';
 
 /** Bridges Oxy's support action to the same Alia sheet used by the app. */
@@ -23,14 +24,7 @@ export const MentionAskProvider: React.FC<{
   const { t } = useTranslation();
   const pathname = usePathname() || '/';
 
-  const welcomeSuggestions = useMemo(
-    () => [
-      { id: 'news', text: t('alia.suggestion.news') },
-      { id: 'write', text: t('alia.suggestion.write') },
-      { id: 'discover', text: t('alia.suggestion.discover') },
-    ],
-    [t],
-  );
+  const { cards } = useAliaProposals(t);
 
   return (
     <GemieAskProvider
@@ -38,7 +32,7 @@ export const MentionAskProvider: React.FC<{
       app="mention"
       preload={false}
       clientContext={`${t('alia.clientContext')} ${t('alia.onScreen', { path: pathname })}`}
-      welcomeSuggestions={welcomeSuggestions}
+      welcomeCards={cards}
       chartCards={insightsChartCards}
     >
       {children}

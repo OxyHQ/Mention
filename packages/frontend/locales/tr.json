@@ -1934,7 +1934,8 @@
           "draft": "İlk adımı seçmeme yardım et. Neyi başarmak istediğimi bana sor.",
           "text": "Nereden başlamalıyım?"
         }
-      }
+      },
+      "useSuggestion": "Öneriyi kullan"
     },
     "hideTabs": "Sekmeleri gizle",
     "showTabs": "Sekmeleri göster",
@@ -2992,12 +2993,7 @@
   },
   "alia": {
     "clientContext": "Kişi; gönderiler, yanıtlar, listeler ve akışlar sunan bir sosyal ağ olan Mention'ı kullanıyor ve senden yardım istiyor.",
-    "onScreen": "Şu anda {{path}} ekranında.",
-    "suggestion": {
-      "news": "Bugün herkes ne konuşuyor?",
-      "write": "Bir gönderi yazmama yardım et",
-      "discover": "Takip edilecek hesaplar ve konular öner"
-    }
+    "onScreen": "Şu anda {{path}} ekranında."
   },
   "communities": {
     "title": "Topluluklar",
@@ -3245,7 +3241,7 @@
       "forYou": "Sana özel",
       "following": "Takip ediliyor"
     },
-    "askAlia": "Gemies'e bu video hakkında sor",
+    "askAlia": "Alia'ya bu video hakkında sor",
     "askAliaPrompt": "Mention'daki bu videoyu bana anlat: “{{title}}” ({{link}})"
   },
   "insights": {

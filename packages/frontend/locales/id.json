@@ -1934,7 +1934,8 @@
           "draft": "Bantu aku memilih langkah pertama. Tanyakan apa yang ingin kucapai.",
           "text": "Harus mulai dari mana?"
         }
-      }
+      },
+      "useSuggestion": "Gunakan saran"
     },
     "hideTabs": "Sembunyikan tab",
     "showTabs": "Tampilkan tab",
@@ -2992,12 +2993,7 @@
   },
   "alia": {
     "clientContext": "Orang ini memakai Mention, jejaring sosial untuk kiriman, balasan, daftar, dan feed, dan meminta bantuanmu.",
-    "onScreen": "Dia sedang berada di layar {{path}}.",
-    "suggestion": {
-      "news": "Apa yang sedang dibicarakan semua orang hari ini?",
-      "write": "Bantu aku menulis sebuah kiriman",
-      "discover": "Sarankan akun dan topik untuk diikuti"
-    }
+    "onScreen": "Dia sedang berada di layar {{path}}."
   },
   "communities": {
     "title": "Komunitas",
@@ -3245,7 +3241,7 @@
       "forYou": "Untuk Kamu",
       "following": "Mengikuti"
     },
-    "askAlia": "Tanya Gemies tentang video ini",
+    "askAlia": "Tanya Alia tentang video ini",
     "askAliaPrompt": "Ceritakan tentang video ini di Mention: “{{title}}” ({{link}})"
   },
   "insights": {

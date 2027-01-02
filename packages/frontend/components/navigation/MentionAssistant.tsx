@@ -13,6 +13,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { memo, useRef, type ComponentRef } from 'react';
 import type { View } from 'react-native';
 import { OxyMicFill } from '@oxy.so/bloom/icons/OxyMicFill';
+import { useAliaProposals } from '@/context/aliaProposals';
 import { RiMicOffFill } from '@oxy.so/bloom/icons/RiMicOffFill';
 
 interface MentionAssistantProps {
@@ -24,6 +25,7 @@ interface MentionAssistantProps {
 // the session, sign-in and draft, and loads the conversation only on demand.
 export function MentionAssistant({ activityAction, profileHandle }: MentionAssistantProps) {
   const { t } = useTranslation();
+  const { cards, titles } = useAliaProposals(t);
   const visible = useScreenVisible();
   const launcher = useAskGemieLauncher({ visible });
   const { openLauncher, canSuggestDraft, toggleMute, endVoice } = useAskGemie();
@@ -70,11 +72,7 @@ export function MentionAssistant({ activityAction, profileHandle }: MentionAssis
       compact={profile}
       label={title}
       shortLabel="Alia"
-      suggestions={
-        profile
-          ? undefined
-          : [t('header.alia.suggestions.idea.text'), t('header.alia.suggestions.start.text')]
-      }
+      suggestions={profile ? undefined : titles}
       paused={!canSuggestDraft}
       activity={activity}
       onPress={(index) => {
@@ -84,8 +82,8 @@ export function MentionAssistant({ activityAction, profileHandle }: MentionAssis
           // A profile is context for a draft, never consent to send a turn.
           if (profileHandle)
             return openLauncher(from, t('profile.askAlia.prompt', { handle: profileHandle }));
-          if (index === 0) return openLauncher(from, t('header.alia.suggestions.idea.draft'));
-          if (index === 1) return openLauncher(from, t('header.alia.suggestions.start.draft'));
+          const card = index === undefined ? undefined : cards[index];
+          if (card) return openLauncher(from, card.prompt);
         }
         openLauncher(from);
       }}

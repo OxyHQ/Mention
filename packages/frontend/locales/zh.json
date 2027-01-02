@@ -1934,7 +1934,8 @@
           "draft": "帮我选好第一步。问问我想要达成什么。",
           "text": "我该从哪里开始？"
         }
-      }
+      },
+      "useSuggestion": "使用此建议"
     },
     "hideTabs": "隐藏标签",
     "showTabs": "显示标签",
@@ -2992,12 +2993,7 @@
   },
   "alia": {
     "clientContext": "这位用户正在使用 Mention（一个包含帖子、回复、列表和信息流的社交网络），并向你寻求帮助。",
-    "onScreen": "他们当前所在的页面是 {{path}}。",
-    "suggestion": {
-      "news": "今天大家都在聊什么？",
-      "write": "帮我写一条帖子",
-      "discover": "推荐一些值得关注的账号和话题"
-    }
+    "onScreen": "他们当前所在的页面是 {{path}}。"
   },
   "communities": {
     "title": "社区",
@@ -3245,7 +3241,7 @@
       "forYou": "为你推荐",
       "following": "已关注"
     },
-    "askAlia": "向 Gemies 询问这个视频",
+    "askAlia": "向 Alia 询问这个视频",
     "askAliaPrompt": "跟我讲讲 Mention 上的这个视频：“{{title}}”（{{link}}）"
   },
   "insights": {

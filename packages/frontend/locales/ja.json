@@ -1934,7 +1934,8 @@
           "draft": "最初の一歩を選ぶのを手伝って。何を達成したいか聞いて。",
           "text": "どこから始めればいい？"
         }
-      }
+      },
+      "useSuggestion": "この提案を使う"
     },
     "hideTabs": "タブを非表示",
     "showTabs": "タブを表示",
@@ -2992,12 +2993,7 @@
   },
   "alia": {
     "clientContext": "この人は、投稿・返信・リスト・フィードのあるソーシャルネットワーク Mention を使っていて、あなたに助けを求めています。",
-    "onScreen": "いま表示している画面は {{path}} です。",
-    "suggestion": {
-      "news": "今日はみんな何について話している？",
-      "write": "投稿を書くのを手伝って",
-      "discover": "フォローするアカウントやトピックを提案して"
-    }
+    "onScreen": "いま表示している画面は {{path}} です。"
   },
   "communities": {
     "title": "コミュニティ",
@@ -3245,7 +3241,7 @@
       "forYou": "おすすめ",
       "following": "フォロー中"
     },
-    "askAlia": "この動画についてGemiesに聞く",
+    "askAlia": "この動画についてAliaに聞く",
     "askAliaPrompt": "Mentionのこの動画について教えて：「{{title}}」（{{link}}）"
   },
   "insights": {

@@ -1958,7 +1958,8 @@
           "draft": "Aide-moi à choisir une première étape. Demande-moi ce que je veux accomplir.",
           "text": "Par où commencer ?"
         }
-      }
+      },
+      "useSuggestion": "Utiliser la suggestion"
     },
     "hideTabs": "Masquer les onglets",
     "showTabs": "Afficher les onglets",
@@ -3019,12 +3020,7 @@
   },
   "alia": {
     "clientContext": "La personne utilise Mention, un réseau social de publications, réponses, listes et fils, et te demande de l'aide.",
-    "onScreen": "Elle est sur l'écran {{path}}.",
-    "suggestion": {
-      "news": "De quoi parle tout le monde aujourd'hui ?",
-      "write": "Aide-moi à écrire une publication",
-      "discover": "Suggère-moi des comptes et des sujets à suivre"
-    }
+    "onScreen": "Elle est sur l'écran {{path}}."
   },
   "communities": {
     "title": "Communautés",
@@ -3273,7 +3269,7 @@
       "forYou": "Pour toi",
       "following": "Abonnements"
     },
-    "askAlia": "Demander à Gemies à propos de cette vidéo",
+    "askAlia": "Demander à Alia à propos de cette vidéo",
     "askAliaPrompt": "Parle-moi de cette vidéo sur Mention : « {{title}} » ({{link}})"
   },
   "insights": {
