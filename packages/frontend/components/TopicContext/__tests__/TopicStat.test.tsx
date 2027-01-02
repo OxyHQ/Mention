@@ -46,6 +46,31 @@ describe('TopicStatHeader', () => {
     expect(texts(renderer)).toContain('1,2 M Example stat');
   });
 
+  it.each(['breakdown as of Jan 1, 2026', 'projected through 2027, published 1 Jan 2026'])(
+    'keeps the source and date once, including the qualifier %s',
+    (period) => {
+      const headerText = `12 examples · Example Org · ${period}`;
+      const renderer = render(<TopicStatHeader detail={{ ...exampleDetail, headerText }} />);
+      expect(texts(renderer)).toContain('12 examples');
+      expect(texts(renderer)).toContain(period);
+      expect(texts(renderer).join(' ')).not.toContain('January 1, 2026');
+      expect(renderer.root.findAllByProps({ accessibilityLabel: headerText })).not.toHaveLength(0);
+      expect(renderer.root.findAllByProps({ href: exampleDetail.sourceUrl })).not.toHaveLength(0);
+    },
+  );
+
+  it.each(['Other source · 1 Jan 2026', 'Example Org · 11 Jan 2026', 'Example Org · preliminary'])(
+    'preserves independent attribution when the metadata differs: %s',
+    (suffix) => {
+      const headerText = `A separate note · ${suffix}`;
+      const renderer = render(<TopicStatHeader detail={{ ...exampleDetail, headerText }} />);
+      expect(texts(renderer)).toContain(headerText);
+      expect(texts(renderer)).toContain(
+        catalogText('topicContext.asOf', { date: 'January 1, 2026' }),
+      );
+    },
+  );
+
   it('links to the source and states the as-of date', () => {
     const renderer = render(<TopicStatHeader detail={exampleDetail} />);
     const link = renderer.root.findAllByProps({ href: 'https://example.org/stat' })[0];
