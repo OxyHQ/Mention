@@ -1,14 +1,15 @@
 import { ResumeBar } from '@/components/videos/ResumeBar';
-import { memo, useEffect, useState } from 'react';
+import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ImageLoadEventData } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTranslation } from 'react-i18next';
-import { useIsRtl, usePrefersReducedMotion } from '@oxy.so/bloom/hooks';
+import { useIsRtl } from '@oxy.so/bloom/hooks';
 import { OxyVideo } from '@oxy.so/bloom/icons/OxyVideo';
 import type { CatalogFilm } from '@mention/shared-types/film';
 import { Link } from '@/lib/navigation/router';
-import VideoPlayer from '@/components/common/VideoPlayer';
+import { useVideoPreview } from '@oxy.so/bloom/video-playback';
+import { CardPreview, PreviewSoundButton } from '@/components/videos/CardPreview';
 import { CatalogImage } from './CatalogImage';
 import { filmArtwork, filmDetailsLine } from './catalog';
 import {
@@ -172,21 +173,8 @@ export const FilmCard = memo(function FilmCard({
 }) {
   const { t, i18n } = useTranslation();
   const logo = filmLogo(film, i18n.resolvedLanguage || i18n.language);
-  const [hovered, setHovered] = useState(false);
-  const [previewing, setPreviewing] = useState(false);
-  const reducedMotion = usePrefersReducedMotion();
-  const trailer =
-    !film.sensitiveContent && !keepOriginal(film) && !reducedMotion && film.trailer?.hlsUrl;
-  useEffect(() => {
-    if (!hovered || !trailer) return;
-    const timeout = setTimeout(() => setPreviewing(true), 350);
-    return () => clearTimeout(timeout);
-  }, [hovered, trailer]);
-  const stopPreview = () => {
-    setHovered(false);
-    setPreviewing(false);
-  };
-  const startPreview = trailer ? () => setHovered(true) : undefined;
+  const trailer = !film.sensitiveContent && !keepOriginal(film) ? film.trailer?.hlsUrl : undefined;
+  const { previewing, triggerProps } = useVideoPreview(trailer);
   const episode = [
     film.series?.season && `S${film.series.season}`,
     film.series?.episode && `E${film.series.episode}`,
@@ -198,50 +186,47 @@ export const FilmCard = memo(function FilmCard({
     .join(' · ');
   const facts = filmDetailsLine(film, t);
   return (
-    <Link asChild href={filmTarget(film.id, undefined, details)}>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={`${title}, ${facts}`}
-        className="w-full gap-2 rounded-xl focus-visible:bg-muted hover:bg-muted"
-        onHoverIn={startPreview}
-        onHoverOut={stopPreview}
-        onFocus={startPreview}
-        onBlur={stopPreview}
-      >
-        <View
-          className="w-full overflow-hidden rounded-xl bg-muted"
-          style={{ aspectRatio: portrait ? 2 / 3 : 16 / 9 }}
+    <View {...triggerProps} className="w-full min-w-0">
+      <Link asChild href={filmTarget(film.id, undefined, details)}>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`${title}, ${facts}`}
+          className="w-full gap-2 rounded-xl focus-visible:bg-muted hover:bg-muted"
         >
-          {film.sensitiveContent ? (
-            <View className="flex-1 items-center justify-center gap-2 bg-black px-3">
-              <OxyVideo size="lg" fill="white" />
-              <Text className="text-center text-sm font-semibold text-white">
-                {t('watch.films.graphicContent', { age: film.ageRating || '18' })}
+          <View
+            className="w-full overflow-hidden rounded-xl bg-muted"
+            style={{ aspectRatio: portrait ? 2 / 3 : 16 / 9 }}
+          >
+            {film.sensitiveContent ? (
+              <View className="flex-1 items-center justify-center gap-2 bg-black px-3">
+                <OxyVideo size="lg" fill="white" />
+                <Text className="text-center text-sm font-semibold text-white">
+                  {t('watch.films.graphicContent', { age: film.ageRating || '18' })}
+                </Text>
+              </View>
+            ) : previewing && trailer ? (
+              <CardPreview
+                source={trailer}
+                poster={film.backdrop?.thumbUrl || film.backdrop?.url}
+              />
+            ) : (
+              <FilmArt film={film} portrait={portrait} seed={seed} logo={logo} />
+            )}
+            <ResumeBar position={position} duration={duration || film.runtimeMinutes * 60} />
+          </View>
+          {(!logo || film.series || position !== undefined) && (
+            <View className="gap-0.5 px-1">
+              <Text className="font-semibold text-sm text-foreground" numberOfLines={1}>
+                {title}
+              </Text>
+              <Text className="text-xs text-muted-foreground" numberOfLines={1}>
+                {facts}
               </Text>
             </View>
-          ) : previewing && trailer ? (
-            <VideoPlayer
-              gif
-              src={trailer}
-              poster={film.backdrop?.thumbUrl || film.backdrop?.url}
-              style={StyleSheet.absoluteFill}
-            />
-          ) : (
-            <FilmArt film={film} portrait={portrait} seed={seed} logo={logo} />
           )}
-          <ResumeBar position={position} duration={duration || film.runtimeMinutes * 60} />
-        </View>
-        {(!logo || film.series || position !== undefined) && (
-          <View className="gap-0.5 px-1">
-            <Text className="font-semibold text-sm text-foreground" numberOfLines={1}>
-              {title}
-            </Text>
-            <Text className="text-xs text-muted-foreground" numberOfLines={1}>
-              {facts}
-            </Text>
-          </View>
-        )}
-      </Pressable>
-    </Link>
+        </Pressable>
+      </Link>
+      {previewing && <PreviewSoundButton />}
+    </View>
   );
 });

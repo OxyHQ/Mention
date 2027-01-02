@@ -11,6 +11,8 @@ import { formatDuration } from '@/utils/formatDuration';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
 import { isVideoWarned, videoContentWarning } from './videoWarning';
 import type { VideoPreview } from './watchVideo';
+import { useVideoPreview } from '@oxy.so/bloom/video-playback';
+import { CardPreview, PreviewSoundButton } from './CardPreview';
 import { ViewerResumeBar } from './ViewerResumeBar';
 import { watchTarget } from '@/components/watch/watchRoutes';
 import { clipTarget } from '@/lib/clipsDestination';
@@ -35,6 +37,8 @@ export function VideoPreviewCard({
   t: TFunction;
 }) {
   const { post, mediaIndex, poster, duration } = video;
+  const warned = isVideoWarned(post);
+  const { previewing, triggerProps } = useVideoPreview(warned ? undefined : video.source);
   const handle = getNormalizedUserHandle(post.user);
   const author = post.user.name?.displayName || (handle ? `@${handle}` : '');
   const title =
@@ -60,72 +64,81 @@ export function VideoPreviewCard({
   const thumbnailSize = clip ? 'aspect-[9/16]' : 'aspect-video';
 
   return (
-    <Link href={href} asChild>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={author && author !== title ? `${title}, ${author}` : title}
-        className={`min-w-0 w-full gap-2.5 rounded-2xl hover:bg-muted focus-visible:bg-muted ${cardInset}`}
-      >
-        <View
-          className={`${thumbnailSize} w-full items-center justify-center overflow-hidden rounded-xl bg-muted`}
+    <View {...triggerProps} className="w-full min-w-0">
+      <Link href={href} asChild>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={author && author !== title ? `${title}, ${author}` : title}
+          className={`min-w-0 w-full gap-2.5 rounded-2xl hover:bg-muted focus-visible:bg-muted ${cardInset}`}
         >
-          {poster && !isVideoWarned(post) ? (
-            <Image
-              source={poster}
-              loading="lazy"
-              contentFit="cover"
-              style={{ width: '100%', height: '100%' }}
-            />
-          ) : (
-            <OxyVideo size="md" color="currentColor" />
-          )}
-          {duration !== undefined && !clip && (
-            <Text className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-xs font-semibold text-white">
-              {formatDuration(duration)}
-            </Text>
-          )}
-          {(position !== undefined || destination !== undefined) && (
-            <ViewerResumeBar
-              postId={post.id}
-              mediaIndex={mediaIndex}
-              position={position}
-              duration={durationSeconds || duration}
-            />
-          )}
-        </View>
-        <View className="min-w-0 flex-row gap-2 px-0.5">
-          {!clip && (
-            <Avatar
-              source={post.user.avatar ?? undefined}
-              size={32}
-              variant={MEDIA_VARIANT_AVATAR}
-            />
-          )}
-          <View className="min-w-0 flex-1 gap-1">
-            <Text
-              numberOfLines={2}
-              className={
-                !clip
-                  ? 'text-base font-semibold text-foreground'
-                  : 'text-sm font-semibold text-foreground'
-              }
-            >
-              {title}
-            </Text>
-            {author && author !== title && !clip ? (
-              <Text numberOfLines={1} className="text-sm text-muted-foreground">
-                {author}
+          <View
+            className={`${thumbnailSize} w-full items-center justify-center overflow-hidden rounded-xl bg-muted`}
+          >
+            {previewing ? (
+              <CardPreview
+                source={video.source}
+                poster={poster}
+                fallbackSource={video.fallbackSource}
+              />
+            ) : poster && !warned ? (
+              <Image
+                source={poster}
+                loading="lazy"
+                contentFit="cover"
+                style={{ width: '100%', height: '100%' }}
+              />
+            ) : (
+              <OxyVideo size="md" color="currentColor" />
+            )}
+            {duration !== undefined && !clip && (
+              <Text className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-xs font-semibold text-white">
+                {formatDuration(duration)}
               </Text>
-            ) : null}
-            {metadata ? (
-              <Text numberOfLines={1} className="text-xs text-muted-foreground">
-                {metadata}
-              </Text>
-            ) : null}
+            )}
+            {(position !== undefined || destination !== undefined) && (
+              <ViewerResumeBar
+                postId={post.id}
+                mediaIndex={mediaIndex}
+                position={position}
+                duration={durationSeconds || duration}
+              />
+            )}
           </View>
-        </View>
-      </Pressable>
-    </Link>
+          <View className="min-w-0 flex-row gap-2 px-0.5">
+            {!clip && (
+              <Avatar
+                source={post.user.avatar ?? undefined}
+                size={32}
+                variant={MEDIA_VARIANT_AVATAR}
+              />
+            )}
+            <View className="min-w-0 flex-1 gap-1">
+              <Text
+                numberOfLines={2}
+                className={
+                  !clip
+                    ? 'text-base font-semibold text-foreground'
+                    : 'text-sm font-semibold text-foreground'
+                }
+              >
+                {title}
+              </Text>
+              {author && author !== title && !clip ? (
+                <Text numberOfLines={1} className="text-sm text-muted-foreground">
+                  {author}
+                </Text>
+              ) : null}
+              {metadata ? (
+                <Text numberOfLines={1} className="text-xs text-muted-foreground">
+                  {metadata}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+        </Pressable>
+      </Link>
+      {previewing && <PreviewSoundButton />}
+    </View>
   );
 }
 

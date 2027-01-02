@@ -24,7 +24,7 @@ import { useEvent, useEventListener } from 'expo';
 import { RiExpandDiagonalSLine } from '@oxy.so/bloom/icons/RiExpandDiagonalSLine';
 import { OxyVolumeMute } from '@oxy.so/bloom/icons/OxyVolumeMute';
 import { RiVolumeUpLine } from '@oxy.so/bloom/icons/RiVolumeUpLine';
-import { useVideoMuteStore } from '@/stores/videoMuteStore';
+import { useVideoMuteStore, previewMuted } from '@/stores/videoMuteStore';
 import { useVideoPlayback, useVideoPlaybackControl } from '@oxy.so/bloom/video-playback';
 import { needsJsHlsDecoder } from '@/lib/hlsPlayback';
 import { formatDuration } from '@/utils/formatDuration';
@@ -99,6 +99,8 @@ interface VideoPlayerProps {
    * GIFs stored as mp4. Leaves all other behavior untouched when unset.
    */
   gif?: boolean;
+  /** A Bloom card preview has its own sound control alongside the card link. */
+  hoverPreview?: boolean;
   /**
    * Key the nearest viewability source knows this player's row by — on native
    * feeds, the post key the list publishes from `onViewableItemsChanged`. Without
@@ -245,6 +247,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   poster,
   onPress,
   gif = false,
+  hoverPreview = false,
   viewabilityKey,
   onAspectRatio,
   player: externalPlayer,
@@ -252,12 +255,13 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 }) => {
   const imageFade = useImageTransition(150);
   const watch = !!renderControls;
-  const isPreviewMode = onPress !== undefined && !gif;
+  const passive = gif || hoverPreview;
+  const isPreviewMode = onPress !== undefined && !passive;
   const pip =
     Platform.OS === 'web' &&
     watch &&
     !isPreviewMode &&
-    !gif &&
+    !passive &&
     !concealed &&
     flightHostId === undefined
       ? pictureInPicture
@@ -265,8 +269,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   // Only the full controls overlay draws the playhead. A feed preview or a GIF
   // has no bar, and tracking time there re-rendered the whole player (flight
   // host included) four times a second for every video on screen.
-  const tracksTime = !isPreviewMode && !gif;
-  const isMuted = useVideoMuteStore((s) => s.isMuted);
+  const tracksTime = !isPreviewMode && !passive;
+  const isMuted = useVideoMuteStore(hoverPreview ? previewMuted : (s) => s.isMuted);
   const toggleMuted = useVideoMuteStore((s) => s.toggleMuted);
 
   // The app-wide playback authority decides whether this player may play at all
@@ -622,11 +626,11 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         style={slotStyle}
         contentFit={slotFit}
         nativeControls={false}
-        fullscreenOptions={{ enable: !isPreviewMode && !gif }}
+        fullscreenOptions={{ enable: !isPreviewMode && !passive }}
         allowsPictureInPicture={false}
       />
     ),
-    [player, flightHostId, isPreviewMode, gif, desiredSource, fallbackSrc, handleSourceError],
+    [player, flightHostId, isPreviewMode, passive, desiredSource, fallbackSrc, handleSourceError],
   );
 
   const MuteIcon = isMuted ? OxyVolumeMute : RiVolumeUpLine;
@@ -643,7 +647,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
           style={styles.video}
           contentFit={contentFit}
           nativeControls={false}
-          fullscreenOptions={{ enable: !isPreviewMode && !gif }}
+          fullscreenOptions={{ enable: !isPreviewMode && !passive }}
           allowsPictureInPicture={!!pip && !hasError}
         />
       ) : (
@@ -687,7 +691,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       <View
         ref={containerRef}
         style={[styles.container, style]}
-        {...(Platform.OS === 'web' && (gif || isPreviewMode)
+        {...(Platform.OS === 'web' && (passive || isPreviewMode)
           ? { dataSet: { videoPreview: 'true' } }
           : undefined)}
       >
@@ -697,7 +701,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     );
     return present ? present(surface) : surface;
   }
-  if (gif) return renderSurface(null);
+  if (passive) return renderSurface(null);
   if (renderControls && !isPreviewMode) {
     return renderControls(
       {
