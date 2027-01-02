@@ -934,7 +934,10 @@
     "joined": "Se unió",
     "links": {
       "title": "Enlaces",
-      "supportOn": "Apoya en {{provider}}"
+      "supportOn": "Apoya en {{provider}}",
+      "showMore_one": "Mostrar {{count}} enlace más",
+      "showMore_many": "Mostrar {{count}} de enlaces más",
+      "showMore_other": "Mostrar {{count}} enlaces más"
     },
     "media": {
       "title": "Contenido del perfil",
@@ -1405,7 +1408,9 @@
       "look": "Aspecto",
       "oxyAccount": "Cuenta de Oxy",
       "notSet": "Sin definir",
-      "linksCount": "{{count}} enlaces",
+      "linksCount_one": "{{count}} enlace",
+      "linksCount_many": "{{count}} de enlaces",
+      "linksCount_other": "{{count}} enlaces",
       "signInRequired": "Inicia sesión para personalizar tu perfil",
       "signInRequiredDesc": "Elige el diseño de tu perfil y el color de acento.",
       "layout": "Diseño del perfil",

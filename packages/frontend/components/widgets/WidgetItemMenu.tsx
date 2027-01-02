@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
 import { OxyDotsHorizontal } from '@oxy.so/bloom/icons/OxyDotsHorizontal';
+import { MenuPressBoundary } from '@/components/ui/MenuPressBoundary';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { OxyEyeOff } from '@oxy.so/bloom/icons/OxyEyeOff';
 import { RiUpload2Line } from '@oxy.so/bloom/icons/RiUpload2Line';
@@ -47,24 +48,30 @@ export function WidgetItemMenu({ label, onNotInterested, onShare }: WidgetItemMe
           <OxyDotsHorizontal size="sm" fill={theme.colors.textSecondary} />
         </TouchableOpacity>
       </DropdownMenuTrigger>
-      <DropdownMenuContent label={label}>
-        <DropdownMenuItem
-          leading={
-            <OxyEyeOff width={ICON_SIZE} height={ICON_SIZE} fill={theme.colors.textSecondary} />
-          }
-          onPress={onNotInterested}
-        >
-          {t('widgetMenu.notInterested')}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          leading={
-            <RiUpload2Line width={ICON_SIZE} height={ICON_SIZE} fill={theme.colors.textSecondary} />
-          }
-          onPress={onShare}
-        >
-          {t('widgetMenu.share')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
+      <MenuPressBoundary>
+        <DropdownMenuContent label={label}>
+          <DropdownMenuItem
+            leading={
+              <OxyEyeOff width={ICON_SIZE} height={ICON_SIZE} fill={theme.colors.textSecondary} />
+            }
+            onPress={onNotInterested}
+          >
+            {t('widgetMenu.notInterested')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            leading={
+              <RiUpload2Line
+                width={ICON_SIZE}
+                height={ICON_SIZE}
+                fill={theme.colors.textSecondary}
+              />
+            }
+            onPress={onShare}
+          >
+            {t('widgetMenu.share')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </MenuPressBoundary>
     </DropdownMenu>
   );
 }

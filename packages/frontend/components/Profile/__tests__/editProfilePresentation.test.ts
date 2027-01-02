@@ -9,6 +9,8 @@ describe('Edit Profile presentation', () => {
     const header = read('components/Profile/ProfileHeader.tsx');
     const route = read('app/(app)/edit-profile.tsx');
     expect(header).toMatch(/requestSettings\('\/settings\/edit-profile'\)/);
+    // Its chunk is on its way before the press: loading it then looked like a dead button.
+    expect(header).toMatch(/if \(ownsProfile\) preloadSettingsModal\(\)/);
     expect(route).toMatch(/createSettingsRoute\('edit-profile'\)/);
     expect(read('components/settings/settingsRoutes.ts')).toMatch(/'edit-profile'/);
   });

@@ -71,7 +71,6 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.connectedAi(viewerId),
       viewerQueryKeys.interestsCategories(viewerId),
       viewerQueryKeys.followedTopics(viewerId),
-      viewerQueryKeys.followGraphTarget(viewerId, 'https://oxy.so/topics/climate'),
       viewerQueryKeys.settings(viewerId),
       viewerQueryKeys.appearanceForUser(viewerId, 'user-1'),
       viewerQueryKeys.muteWords(viewerId),

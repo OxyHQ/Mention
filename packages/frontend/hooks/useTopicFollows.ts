@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { toast } from '@oxy.so/bloom/toast';
+import { normalizeApiError } from '@/utils/apiError';
 import {
   onlineManager,
   useMutation,
@@ -21,6 +24,11 @@ import { authenticatedClient } from '@/utils/api';
 
 /** This choice describes the viewer's graph. It has no public Oxy target. */
 export const FRIENDS_AND_FAMILY = 'friends-and-family';
+
+function isTopicRefusal(error: unknown) {
+  const { status = 0 } = normalizeApiError(error);
+  return status >= 400 && status < 500 && status !== 429 && status !== 408;
+}
 
 interface FollowedTopic {
   targetId: string;
@@ -51,6 +59,7 @@ function topicSlug(uri: string) {
  */
 export function useTopicFollows(preview = false) {
   const { user, oxyServices, canUsePrivateApi } = useAuth();
+  const { t } = useTranslation();
   const viewer = user?.id;
   const connected = Boolean(viewer && canUsePrivateApi && !preview);
   const [local, setLocal] = useState<string[]>([]);
@@ -117,6 +126,10 @@ export function useTopicFollows(preview = false) {
     mutationKey,
     networkMode: 'always',
     retry: false,
+    onError: (error, { epoch }) => {
+      if (currentAccountId() !== viewer || oxyServices.http.getSessionEpoch() !== epoch) return;
+      if (!isTopicRefusal(error)) toast(t('common.error'), { type: 'error' });
+    },
     mutationFn: async ({ slug, enabled, epoch }: Change) => {
       const current = () =>
         connected && currentAccountId() === viewer && oxyServices.http.getSessionEpoch() === epoch;
@@ -224,7 +237,11 @@ export function useTopicFollows(preview = false) {
       if (connected && follows.isError) void follows.refetch();
       if (connected && settings.isError) void settings.refetch();
     },
-    saveError: connected && change.isError,
+    saveError:
+      connected &&
+      change.isError &&
+      change.variables.epoch === oxyServices.http.getSessionEpoch() &&
+      isTopicRefusal(change.error),
   };
 }
 

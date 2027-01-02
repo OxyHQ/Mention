@@ -934,7 +934,10 @@
     "joined": "S'hi va unir el",
     "links": {
       "title": "Enllaços",
-      "supportOn": "Dona suport a {{provider}}"
+      "supportOn": "Dona suport a {{provider}}",
+      "showMore_one": "Mostra {{count}} enllaç més",
+      "showMore_many": "Mostra {{count}} d'enllaços més",
+      "showMore_other": "Mostra {{count}} enllaços més"
     },
     "media": {
       "title": "Multimèdia del perfil",
@@ -1405,7 +1408,9 @@
       "look": "Aspecte",
       "oxyAccount": "Compte d'Oxy",
       "notSet": "Sense definir",
-      "linksCount": "{{count}} enllaços",
+      "linksCount_one": "{{count}} enllaç",
+      "linksCount_many": "{{count}} d'enllaços",
+      "linksCount_other": "{{count}} enllaços",
       "signInRequired": "Inicia la sessió per personalitzar el teu perfil",
       "signInRequiredDesc": "Tria la disposició del perfil i el color d'accent.",
       "layout": "Disseny del perfil",

@@ -88,8 +88,16 @@ export function watchChapters(text?: string, duration?: number): VideoChapter[] 
   return chapters;
 }
 
+function postItem(post: VideoPreview['post'], mediaIndex: number) {
+  return (post.content.media ?? post.attachments.media)?.[mediaIndex];
+}
+
+export function postDuration(post: VideoPreview['post'], mediaIndex: number) {
+  return postItem(post, mediaIndex)?.durationSec;
+}
+
 export function postCaptions(post: VideoPreview['post'], mediaIndex: number) {
-  const item = (post.content.media ?? post.attachments.media)?.[mediaIndex];
+  const item = postItem(post, mediaIndex);
   return item?.captions?.flatMap((track) =>
     track.url ? [{ url: track.url, language: track.lang, label: track.label }] : [],
   );

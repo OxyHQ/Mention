@@ -934,7 +934,10 @@
     "joined": "Inscrit en",
     "links": {
       "title": "Liens",
-      "supportOn": "Soutenir sur {{provider}}"
+      "supportOn": "Soutenir sur {{provider}}",
+      "showMore_one": "Afficher {{count}} lien de plus",
+      "showMore_many": "Afficher {{count}} de liens de plus",
+      "showMore_other": "Afficher {{count}} liens de plus"
     },
     "media": {
       "title": "Média du profil",
@@ -1405,7 +1408,9 @@
       "look": "Apparence",
       "oxyAccount": "Compte Oxy",
       "notSet": "Non défini",
-      "linksCount": "{{count}} liens",
+      "linksCount_one": "{{count}} lien",
+      "linksCount_many": "{{count}} de liens",
+      "linksCount_other": "{{count}} liens",
       "signInRequired": "Connecte-toi pour personnaliser ton profil",
       "signInRequiredDesc": "Choisis la mise en page de ton profil et ta couleur d'accent.",
       "layout": "Mise en page du profil",

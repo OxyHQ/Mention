@@ -66,6 +66,7 @@ jest.mock('@/components/loading/ContentSkeleton', () => ({ WatchVideoSkeleton: '
 jest.mock('@/components/SEO', () => ({ SEO: 'SEO' }));
 jest.mock('@oxy.so/bloom/video-controls', () => ({ VideoFullscreen: 'VideoFullscreen' }));
 jest.mock('@/components/videos/WatchPlaybackVideo', () => ({ WatchPlaybackVideo: 'Player' }));
+jest.mock('@/components/videos/WatchCaptionsToggle', () => ({ WatchCaptionsToggle: 'Captions' }));
 jest.mock('../FilmArt', () => ({ FilmArt: 'FilmArt', FilmCard: 'FilmCard', FilmLogo: 'FilmLogo' }));
 jest.mock('../watchData', () => ({ useWatchCatalog: () => ({}), readFilm: jest.fn() }));
 jest.mock('../WatchShelf', () => ({ WatchShelf: 'Shelf' }));

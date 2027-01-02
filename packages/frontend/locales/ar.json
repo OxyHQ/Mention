@@ -985,7 +985,13 @@
     "joined": "انضم في",
     "links": {
       "title": "الروابط",
-      "supportOn": "ادعم على {{provider}}"
+      "supportOn": "ادعم على {{provider}}",
+      "showMore_zero": "عرض المزيد من الروابط",
+      "showMore_one": "عرض رابط آخر",
+      "showMore_two": "عرض رابطين آخرين",
+      "showMore_few": "عرض {{count}} روابط أخرى",
+      "showMore_many": "عرض {{count}} رابطًا آخر",
+      "showMore_other": "عرض {{count}} رابط آخر"
     },
     "media": {
       "title": "وسائط الملف الشخصي",
@@ -1465,7 +1471,12 @@
       "look": "المظهر",
       "oxyAccount": "حساب Oxy",
       "notSet": "غير محدد",
-      "linksCount": "{{count}} روابط",
+      "linksCount_zero": "لا روابط",
+      "linksCount_one": "رابط واحد",
+      "linksCount_two": "رابطان",
+      "linksCount_few": "{{count}} روابط",
+      "linksCount_many": "{{count}} رابطًا",
+      "linksCount_other": "{{count}} رابط",
       "signInRequired": "سجّل الدخول لتخصيص ملفك الشخصي",
       "signInRequiredDesc": "اختر تخطيط ملفك الشخصي ولون التمييز.",
       "layout": "تخطيط الملف الشخصي",

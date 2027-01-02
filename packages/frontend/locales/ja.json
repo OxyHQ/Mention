@@ -917,7 +917,9 @@
     "joined": "登録日",
     "links": {
       "title": "リンク",
-      "supportOn": "{{provider}}で支援"
+      "supportOn": "{{provider}}で支援",
+      "showMore_one": "さらに{{count}}件のリンクを表示",
+      "showMore_other": "さらに{{count}}件のリンクを表示"
     },
     "media": {
       "title": "プロフィールメディア",
@@ -1385,7 +1387,8 @@
       "look": "外観",
       "oxyAccount": "Oxyアカウント",
       "notSet": "未設定",
-      "linksCount": "{{count}}件のリンク",
+      "linksCount_one": "{{count}}件のリンク",
+      "linksCount_other": "{{count}}件のリンク",
       "signInRequired": "プロフィールをカスタマイズするにはログインしてください",
       "signInRequiredDesc": "プロフィールのレイアウトとアクセントカラーを選べます。",
       "layout": "プロフィールのレイアウト",

@@ -5,6 +5,8 @@ import { useTopicFollows } from '@/hooks/useTopicFollows';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { TopicPicker } from '../TopicPicker';
 
+const mockToast = jest.fn();
+jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
 const mockList = jest.fn();
 const mockTarget = jest.fn();
 const mockRegister = jest.fn();
@@ -220,7 +222,7 @@ it('drops a lookup that completes after an account switch or sign-out and back',
 });
 
 it('rolls back a rejected target and allows a deliberate retry without retrying other chips', async () => {
-  mockTarget.mockRejectedValueOnce(new Error('unavailable'));
+  mockTarget.mockRejectedValueOnce(Object.assign(new Error('Forbidden'), { status: 403 }));
   await render();
   await press('Topic 1');
   expect(mockTarget).toHaveBeenCalledTimes(1);
@@ -230,4 +232,15 @@ it('rolls back a rejected target and allows a deliberate retry without retrying 
   await press('Topic 1');
   expect(chip('Topic 1').props.checked).toBe(true);
   expect(JSON.stringify(tree.toJSON())).not.toContain('settings.interests.followUnavailable');
+});
+
+it('reports a transient network error without marking a topic unavailable', async () => {
+  mockTarget.mockRejectedValueOnce(new Error('Network request failed'));
+  await render();
+  await press('Topic 1');
+  expect(mockToast).toHaveBeenCalledWith('common.error', { type: 'error' });
+  expect(JSON.stringify(tree.toJSON())).not.toContain('settings.interests.followUnavailable');
+  expect(mockTarget).toHaveBeenCalledTimes(1);
+  expect(mockFollow).not.toHaveBeenCalled();
+  expect(chip('Topic 1').props.checked).toBe(false);
 });

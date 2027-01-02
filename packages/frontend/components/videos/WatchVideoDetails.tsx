@@ -37,10 +37,12 @@ import {
   videoContentWarning,
 } from './videoWarning';
 import { postAcceptsReplies } from '@/utils/postReplies';
+import { formatDuration } from '@/utils/formatDuration';
 import { postPermalink } from '@/utils/postPermalink';
 import { WatchDownload } from './WatchDownload';
 import { WatchShareMenu } from './WatchShareMenu';
-import { postCaptions, type WatchClock } from './watchMedia';
+import { WatchCaptionsToggle } from './WatchCaptionsToggle';
+import { postCaptions, postDuration, type WatchClock } from './watchMedia';
 
 const WatchTranscript = lazy(() => import('./WatchTranscript'));
 
@@ -87,7 +89,11 @@ export function WatchVideoDetails({
 
   const { relative, absolute } = videoPublicationDate(post.metadata.createdAt, locale);
   const views = videoViewCount(t, locale, engagement.views);
-  const metadata = [views, relative].filter(Boolean).join(' · ');
+  // The player's clock drops the total length when it is narrow, so it is said here.
+  const duration = clock && postDuration(post, clock.mediaIndex);
+  const metadata = [views, relative, duration && formatDuration(duration)]
+    .filter(Boolean)
+    .join(' · ');
   const byline = (
     <>
       <Avatar source={post.user.avatar ?? undefined} size={36} variant={MEDIA_VARIANT_AVATAR} />
@@ -136,70 +142,77 @@ export function WatchVideoDetails({
           ) : null}
         </>
       )}
-      {/* Large counters and translated labels may exceed a phone's width.
+      <View className="flex-row flex-wrap items-center gap-2">
+        {/* Large counters and translated labels may exceed a phone's width.
           Let the row scroll rather than squeezing Save over the prior action. */}
-      <ScrollView
-        horizontal
-        testID="watch-video-actions"
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -8, flexGrow: 0 }}
-        contentContainerStyle={{ paddingHorizontal: 8, alignItems: 'center' }}
-      >
-        <PostActions
-          presentation="watch"
-          t={t}
-          engagement={{
-            likes: engagement.likes,
-            replies: engagement.replies,
-            boosts: engagement.reposts,
-          }}
-          isLiked={viewerState.isLiked}
-          isBoosted={viewerState.isReposted}
-          isSaved={save.saved}
-          onLike={() => {
-            if (!interactions.requireSession()) return false;
-            void interactions.toggleLike(current, 'videos');
-            return true;
-          }}
-          onReply={
-            (canPost && postAcceptsReplies(current)) || (engagement.replies ?? 0) > 0
-              ? () => setShowReplies((open) => !open)
-              : undefined
-          }
-          onRepost={() => {
-            if (!interactions.requireSession()) return;
-            showRepostMenu({
-              isBoosted: Boolean(viewerState.isReposted),
-              quotesDisabled: !canPost || Boolean(current.metadata.quotesDisabled),
-              t,
-              onRepost: () => void interactions.toggleRepost(current, 'videos'),
-              onQuote: () =>
-                router.push({ pathname: '/compose', params: { quotePostId: post.id } }),
-            });
-          }}
-          onSave={save.open}
-          onShare={() => interactions.share(current)}
-          shareAction={
-            clock && (
-              <WatchShareMenu key={clock.mediaIndex} postId={post.id} title={title} clock={clock} />
-            )
-          }
-          postId={current.id}
-          onSendInAllo={() => interactions.sendInAllo(current)}
-          extraAction={
-            !actionsOnly && !concealed ? (
-              <EngagementAction
-                icon={GemieAvatarIcon}
-                accessibilityLabel={t('videos.askAlia')}
-                onPress={() =>
-                  ask(undefined, {
-                    text: t('videos.askAliaPrompt', { title, link: postPermalink(post.id) }),
-                  })
-                }
-              />
-            ) : undefined
-          }
-        />
+        <ScrollView
+          horizontal
+          testID="watch-video-actions"
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -8, flexGrow: 0, flexShrink: 1 }}
+          contentContainerStyle={{ paddingHorizontal: 8, alignItems: 'center' }}
+        >
+          <PostActions
+            presentation="watch"
+            t={t}
+            engagement={{
+              likes: engagement.likes,
+              replies: engagement.replies,
+              boosts: engagement.reposts,
+            }}
+            isLiked={viewerState.isLiked}
+            isBoosted={viewerState.isReposted}
+            isSaved={save.saved}
+            onLike={() => {
+              if (!interactions.requireSession()) return false;
+              void interactions.toggleLike(current, 'videos');
+              return true;
+            }}
+            onReply={
+              (canPost && postAcceptsReplies(current)) || (engagement.replies ?? 0) > 0
+                ? () => setShowReplies((open) => !open)
+                : undefined
+            }
+            onRepost={() => {
+              if (!interactions.requireSession()) return;
+              showRepostMenu({
+                isBoosted: Boolean(viewerState.isReposted),
+                quotesDisabled: !canPost || Boolean(current.metadata.quotesDisabled),
+                t,
+                onRepost: () => void interactions.toggleRepost(current, 'videos'),
+                onQuote: () =>
+                  router.push({ pathname: '/compose', params: { quotePostId: post.id } }),
+              });
+            }}
+            onSave={save.open}
+            onShare={() => interactions.share(current)}
+            shareAction={
+              clock && (
+                <WatchShareMenu
+                  key={clock.mediaIndex}
+                  postId={post.id}
+                  title={title}
+                  clock={clock}
+                />
+              )
+            }
+            postId={current.id}
+            onSendInAllo={() => interactions.sendInAllo(current)}
+            extraAction={
+              !actionsOnly && !concealed ? (
+                <EngagementAction
+                  icon={GemieAvatarIcon}
+                  accessibilityLabel={t('videos.askAlia')}
+                  onPress={() =>
+                    ask(undefined, {
+                      text: t('videos.askAliaPrompt', { title, link: postPermalink(post.id) }),
+                    })
+                  }
+                />
+              ) : undefined
+            }
+          />
+        </ScrollView>
         {!actionsOnly && !concealed && clock && canUsePrivateApi && user?.id ? (
           <WatchDownload
             key={`${user.id}:${post.id}:${clock.mediaIndex}`}
@@ -208,6 +221,7 @@ export function WatchVideoDetails({
             mediaIndex={clock.mediaIndex}
           />
         ) : null}
+        <WatchCaptionsToggle captions={captions} />
         {clock && captions?.length ? (
           <Button
             testID="watch-transcript"
@@ -221,7 +235,7 @@ export function WatchVideoDetails({
             {t('watch.transcript.title')}
           </Button>
         ) : null}
-      </ScrollView>
+      </View>
       {!actionsOnly && (metadata || description) ? (
         <View className="gap-2 rounded-xl bg-muted p-3">
           {metadata ? (

@@ -29,6 +29,11 @@ import { MEDIA_CARD_HEIGHT, MEDIA_CARD_WIDTH } from '@/utils/composeUtils';
 // imports it from the same module.
 import { TIMELINE_LINE_OFFSET } from './composeLayout';
 
+/** Options, drafts and clear: three `md` icon buttons (`tokens.controlSize`). */
+const HEADER_ACTIONS = 3;
+const HEADER_ACTION_SIZE = 36;
+const HEADER_ACTION_GAP = 8;
+
 export const composeStyles = StyleSheet.create({
   header: {
     flexDirection: 'row',
@@ -101,29 +106,29 @@ export const composeStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   /* header and icon tweaks */
+  // Two sides that share the free width equally keep the title centred on the
+  // header. When they cannot, the title gives way instead of running under the
+  // buttons, which is what an absolutely centred one did on a 360px phone.
+  headerSide: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexGrow: 1,
+    flexBasis: 0,
+    minWidth: HEADER_ACTION_SIZE,
+  },
   headerTitle: {
-    position: 'absolute',
-    // Centre against the header itself, never against whatever uneven number of
-    // actions happens to be visible on either side.
-    left: 0,
-    right: 0,
+    flexShrink: 1,
     textAlign: 'center',
     fontSize: 18,
     fontWeight: '700',
-    pointerEvents: 'none', // Don't block touches on buttons
   },
-  headerIcons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginLeft: 'auto',
-    zIndex: 1,
-  },
-  iconBtn: {
-    marginLeft: 8,
+  headerActions: {
+    justifyContent: 'flex-end',
+    gap: HEADER_ACTION_GAP,
+    minWidth: HEADER_ACTIONS * (HEADER_ACTION_SIZE + HEADER_ACTION_GAP),
   },
   backBtn: {
     marginRight: 6,
-    zIndex: 1,
   },
 
   /* the footer: the batch's pills, then the submit slot */

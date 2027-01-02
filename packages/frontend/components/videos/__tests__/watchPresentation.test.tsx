@@ -54,6 +54,7 @@ let mockLanguage: string | undefined;
 let mockQueryOptions: { enabled: boolean; queryFn: (context: { signal: AbortSignal }) => unknown };
 let mockQueryResult: { data?: { items: HydratedPost[] }; isPending?: boolean; isError?: boolean };
 
+jest.mock('../WatchCaptionsToggle', () => ({ WatchCaptionsToggle: 'Captions' }));
 jest.mock('@tanstack/react-query', () => ({
   useQuery: (options: typeof mockQueryOptions) => {
     mockQueryOptions = options;
