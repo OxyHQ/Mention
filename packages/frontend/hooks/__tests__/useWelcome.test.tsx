@@ -106,6 +106,45 @@ describe('useWelcome', () => {
     expect(result.current?.status.needsWelcome).toBe(false);
   });
 
+  it('ignores a stale completion after the active account changes', async () => {
+    (authenticatedClient.get as jest.Mock).mockResolvedValue({
+      data: { welcomeCompletedAt: null },
+    });
+    await render();
+    const complete = result.current?.complete.mutateAsync;
+    if (!complete) throw new Error('Expected Welcome to be mounted');
+    signInAs('viewer-b');
+    await act(async () => {
+      await complete();
+    });
+    await settle();
+    expect(authenticatedClient.post).not.toHaveBeenCalled();
+    expect(result.current?.status.needsWelcome).toBe(true);
+  });
+
+  it('keeps a new session untouched if the old session finishes in flight', async () => {
+    let epoch = 1;
+    (useAuth as jest.Mock).mockReturnValue({
+      canUsePrivateApi: true,
+      user: { id: 'viewer-a' },
+      oxyServices: { http: { getSessionEpoch: () => epoch } },
+    });
+    (authenticatedClient.get as jest.Mock).mockResolvedValue({
+      data: { welcomeCompletedAt: null },
+    });
+    (authenticatedClient.post as jest.Mock).mockImplementationOnce(async () => {
+      epoch++;
+      return { data: { welcomeCompletedAt: '2026-11-04T00:00:00.000Z' } };
+    });
+    await render();
+    await act(async () => {
+      await result.current?.complete.mutateAsync();
+    });
+    await settle();
+    expect(authenticatedClient.post).toHaveBeenCalledTimes(1);
+    expect(result.current?.status.needsWelcome).toBe(true);
+  });
+
   it('finishes offline without queuing a completion for a later account', async () => {
     (authenticatedClient.get as jest.Mock).mockResolvedValue({
       data: { welcomeCompletedAt: null },
