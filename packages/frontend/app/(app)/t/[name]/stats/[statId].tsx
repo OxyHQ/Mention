@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from '@/lib/navigation/router';
-import { TopicStatScreen } from '@/components/TopicContext/TopicStatScreen';
+import { LazyTopicStatScreen } from '@/components/sharedRouteScreens';
 
 export default function TrendStatRoute() {
   const { name, statId } = useLocalSearchParams<{ name: string; statId: string }>();
-  return <TopicStatScreen trend={name} statId={statId} />;
+  return <LazyTopicStatScreen trend={name} statId={statId} />;
 }
