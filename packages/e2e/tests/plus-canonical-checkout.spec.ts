@@ -155,6 +155,12 @@ for (const width of [1440, 390]) {
     await expect(region).toBeVisible();
     const billingContinue = sheet.getByRole('button', { name: 'Continue', exact: true });
     await expect(billingContinue).toBeDisabled();
+    // Automatic tax requires the complete address. Isolate the region check
+    // by filling the other required fields first.
+    await sheet.getByRole('textbox', { name: 'Name', exact: true }).fill('Sam Example');
+    await sheet.getByRole('textbox', { name: 'Street address', exact: true }).fill('1 Example St');
+    await sheet.getByRole('textbox', { name: 'City', exact: true }).fill('Wilmington');
+    await expect(billingContinue).toBeDisabled();
     await region.fill('ZZ');
     await expect(billingContinue).toBeDisabled();
     await region.fill('de');

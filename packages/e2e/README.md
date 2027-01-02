@@ -141,7 +141,11 @@ MENTION_E2E_CANDIDATE_ORIGIN=https://<deployment>.mention-frontend.pages.dev \
 NODE_ENV=production EXPO_PUBLIC_ENV=production \
   EXPO_PUBLIC_API_URL=https://api.mention.org \
   EXPO_PUBLIC_WEB_BASE_URL=https://mention.org \
-  EXPO_PUBLIC_FEDERATION_DOMAIN=mention.earth bun run build:frontend
+  EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID=mention \
+  EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY=plus \
+  EXPO_PUBLIC_MENTION_PLUS_OFFER_ID=mention_plus_monthly \
+  EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION=1 \
+  EXPO_PUBLIC_FEDERATION_DOMAIN=mention.org bun run build:frontend
 bunx serve packages/frontend/dist
 MENTION_E2E_CANDIDATE_ORIGIN=http://127.0.0.1:3000 bun run test:e2e
 ```
@@ -155,6 +159,11 @@ First run needs the browser: `bun run install:e2e`.
 | `MENTION_E2E_API_ORIGIN`       | `https://api.mention.org` | The build's `EXPO_PUBLIC_API_URL`                                  |
 | `MENTION_E2E_ACTOR_ORIGIN`     | `MENTION_E2E_APP_ORIGIN`  | Expected ActivityPub profile redirect origin                       |
 | `MENTION_E2E_PROFILE_HANDLE`   | `nate`                    | A local handle that exists in production                           |
+
+The four Plus values above match the synthetic catalogue in
+`plus-canonical-checkout.spec.ts`. Use them in the local test export only.
+The test intercepts the offer, access and checkout requests. It checks the
+address form with automatic tax enabled and stops before payment confirmation.
 
 There is no default for the candidate origin, and it may not equal the app
 origin. Both rules exist so the suite cannot silently degrade into a test of
