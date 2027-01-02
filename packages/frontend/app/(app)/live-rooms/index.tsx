@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useState, useCallback } from 'react';
-import { View, Text, RefreshControl, ScrollView } from 'react-native';
+import { View, Text, RefreshControl } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Button } from '@oxy.so/bloom/button';
@@ -76,10 +76,8 @@ function RoomFilters({
   const { t } = useTranslation();
   return (
     <View className="mt-3" testID="live-room-filters">
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 16, gap: 8 }}
+      <View
+        className="flex-row flex-wrap gap-2 px-4"
         accessibilityLabel={t('agora.category.label')}
       >
         {LIVE_ROOM_CATEGORIES.map((value) => (
@@ -91,11 +89,9 @@ function RoomFilters({
             {t(`agora.category.${value}`)}
           </Chip>
         ))}
-      </ScrollView>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 16, gap: 8, marginTop: 8 }}
+      </View>
+      <View
+        className="mt-2 flex-row flex-wrap gap-2 px-4"
         accessibilityLabel={t('agora.language.label')}
       >
         {LIVE_ROOM_LANGUAGES.map(({ code, name }) => (
@@ -107,7 +103,7 @@ function RoomFilters({
             {name}
           </Chip>
         ))}
-      </ScrollView>
+      </View>
     </View>
   );
 }

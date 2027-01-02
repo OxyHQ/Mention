@@ -49,8 +49,9 @@ export interface RoomListFilters {
 }
 
 export interface Room {
+  /** The room's identifier. Syra sends it as `id`; older payloads sent `_id`. Both are filled in. */
   _id: string;
-  id?: string;
+  id: string;
   title: string;
   description?: string | null;
   ownerType?: 'profile' | 'house' | 'agora';
@@ -116,9 +117,13 @@ function parseRadio(value: unknown): RoomRadio | null {
 
 function parseRoom(value: unknown): Room | null {
   const room = asRecord(value);
+  // Syra identifies a room by `id` (a UUID); `_id` is the older spelling. Accept either and
+  // expose both, so a payload with only one of them is never dropped as malformed.
+  const roomId = typeof room?.id === 'string' && room.id ? room.id : room?._id;
   if (
     !room ||
-    typeof room._id !== 'string' ||
+    typeof roomId !== 'string' ||
+    !roomId ||
     typeof room.title !== 'string' ||
     typeof room.host !== 'string' ||
     (room.status !== 'scheduled' && room.status !== 'live' && room.status !== 'ended')
@@ -133,6 +138,8 @@ function parseRoom(value: unknown): Room | null {
   const radio = parseRadio(rawRadio);
   return {
     ...(rest as unknown as Room),
+    _id: roomId,
+    id: roomId,
     ...(category ? { category } : {}),
     ...(radio ? { radio } : {}),
     type: room.type === 'stage' || room.type === 'broadcast' ? room.type : 'talk',

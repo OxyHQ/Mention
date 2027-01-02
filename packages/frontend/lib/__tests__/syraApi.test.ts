@@ -18,7 +18,7 @@ const {
   updateLivePresencePreference,
 }: typeof import('../syraApi') = require('../syraApi');
 
-const room = { _id: 'room', title: 'Discussion', host: 'host', status: 'live' };
+const room = { _id: 'room', id: 'room', title: 'Discussion', host: 'host', status: 'live' };
 beforeEach(() => {
   mockGet.mockReset();
   mockPost.mockReset();
@@ -26,6 +26,50 @@ beforeEach(() => {
 });
 it('constructs the shared client at the Syra API boundary', () => {
   expect(mockLinked).toHaveBeenCalledWith({ baseURL: 'https://api.syra.fm/api' });
+});
+// The real payload Syra returns for an official radio room: identified by `id` only (no `_id`).
+const wnycRoom = {
+  id: '01a2d5ec-5a7c-77d9-abb5-a42665128988',
+  title: 'WNYC FM',
+  description: null,
+  ownerType: 'profile',
+  host: '6a58f614272930c46a7e3617',
+  houseId: null,
+  type: 'broadcast',
+  broadcastKind: 'user',
+  status: 'live',
+  scheduledStart: null,
+  startedAt: null,
+  speakerPermission: 'invited',
+  participants: [],
+  speakers: ['6a58f614272930c46a7e3617'],
+  maxParticipants: 500,
+  category: 'news',
+  language: 'en',
+  tags: [],
+  streamTitle: 'WNYC FM',
+  streamStartedAt: '2027-01-02T10:30:48.515Z',
+  stats: { peakListeners: 0, totalJoined: 0 },
+  radio: {
+    id: '01a2d5ec-599a-7b61-aa4b-313e73e1d3a0',
+    stationName: 'WNYC FM',
+    officialSiteUrl: 'https://www.wnyc.org/',
+  },
+};
+it('keeps a radio room that Syra identifies by `id` only', async () => {
+  mockGet.mockResolvedValue({ rooms: [wnycRoom] });
+  const [parsed] = await getLiveRooms();
+  expect(parsed).toMatchObject({
+    _id: wnycRoom.id,
+    id: wnycRoom.id,
+    type: 'broadcast',
+    category: 'news',
+    radio: wnycRoom.radio,
+  });
+  mockGet.mockResolvedValue(wnycRoom);
+  expect(await roomsService.getRoom(wnycRoom.id)).toMatchObject({ _id: wnycRoom.id });
+  mockGet.mockResolvedValue({ room: { ...wnycRoom, id: undefined, _id: 'legacy' } });
+  expect(await roomsService.getRoom('legacy')).toMatchObject({ _id: 'legacy', id: 'legacy' });
 });
 it.each(['rooms', 'data', 'direct'])(
   'reads the %s envelope and rejects malformed rooms',
