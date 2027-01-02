@@ -4353,7 +4353,8 @@
       "reported": "Dieser Beitrag wurde gemeldet und kann nicht geboostet werden.",
       "unavailable": "Dieser Beitrag kann nicht geboostet werden.",
       "othersDisabled": "Die Person hat Boosts von anderen Konten deaktiviert.",
-      "filmLicense": "Die Lizenz dieses Films erlaubt keine bezahlte Werbung."
+      "filmLicense": "Die Lizenz dieses Films erlaubt keine bezahlte Werbung.",
+      "roomLicense": "Die Lizenz dieses Live-Raums erlaubt keine bezahlte Werbung oder konnte nicht bestätigt werden."
     },
     "commercialNotice": "Wenn du diesen Beitrag boostest, um ein Produkt, eine Dienstleistung oder ein Unternehmen zu bewerben, musst du das im Beitrag selbst kenntlich machen. Mention fügt keine Werbekennzeichnung für dich hinzu.",
     "immediateStart": "Ich akzeptiere die {{terms}} und möchte, dass der Boost sofort beginnt; mir ist bewusst, dass ich mein Widerrufsrecht verliere, sobald er angewendet wurde.",

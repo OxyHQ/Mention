@@ -4393,7 +4393,8 @@
       "reported": "No se puede impulsar esta publicación porque se ha denunciado.",
       "unavailable": "No se puede impulsar esta publicación.",
       "othersDisabled": "La persona autora ha desactivado los Boosts de otras cuentas.",
-      "filmLicense": "La licencia de esta película no permite la promoción de pago."
+      "filmLicense": "La licencia de esta película no permite la promoción de pago.",
+      "roomLicense": "La licencia de esta sala en directo no permite la promoción de pago, o no se ha podido confirmar."
     },
     "commercialNotice": "Si impulsas esta publicación para promocionar un producto, un servicio o un negocio, debes dejarlo claro tú en la publicación. Mention no añadirá una etiqueta de publicidad por ti.",
     "immediateStart": "Acepto los {{terms}} y quiero que el impulso empiece ya; sé que, una vez aplicado, pierdo el derecho a desistir.",

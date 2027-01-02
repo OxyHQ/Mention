@@ -207,12 +207,14 @@ export function WatchVideoDetails({
             }
             postId={current.id}
             promotionAction={
-              <BoostAction
-                postId={current.id}
-                authorId={current.user.id}
-                balance={current.promotionBalance}
-                promotion={current.paidPromotion}
-              />
+              current.promotionBarred ? undefined : (
+                <BoostAction
+                  postId={current.id}
+                  authorId={current.user.id}
+                  balance={current.promotionBalance}
+                  promotion={current.paidPromotion}
+                />
+              )
             }
             onSendInAllo={() => interactions.sendInAllo(current)}
             extraAction={

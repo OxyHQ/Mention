@@ -1,6 +1,7 @@
 import type { HydratedPostSummary, PaidPromotion, PromotionBalance } from '@mention/shared-types';
 import { readBoostDisclosures } from '../../../db/promotions/potRepository';
 import { logger } from '../../../utils/logger';
+import { roomsBarredFromPromotion } from '../../rooms/roomLicense';
 import { resolvePayers } from './transparency';
 
 export const euroBalance = (micros: number): PromotionBalance => ({
@@ -27,23 +28,37 @@ export function toPaidPromotion(
   };
 }
 
-export type DisclosedPost = Pick<HydratedPostSummary, 'id' | 'paidPromotion' | 'promotionBalance'>;
+export type DisclosedPost = Pick<
+  HydratedPostSummary,
+  'id' | 'paidPromotion' | 'promotionBalance' | 'promotionBarred'
+> & { attachments?: Pick<HydratedPostSummary['attachments'], 'room'> };
 
 /**
  * Put on every post the money its Boosts have brought it, and on one a Boost is
  * funding right now who paid, whoever is reading: signed in or not, ranked or
  * opened by link. The amount is what the Boost button shows, which is the paid
  * disclosure, so a failed read rejects rather than let the post out without it.
- * An unnamed payer leaves the amount in place.
+ * An unnamed payer leaves the amount in place. A post with a live room that may
+ * not be promoted says so instead, and shows no amount.
  */
 export async function discloseBoosts(posts: readonly DisclosedPost[]): Promise<void> {
   for (const post of posts) {
     delete post.paidPromotion;
     delete post.promotionBalance;
+    delete post.promotionBarred;
   }
   if (posts.length === 0) return;
-  const disclosures = await readBoostDisclosures([...new Set(posts.map((post) => post.id))]);
+  const roomIds = new Set(posts.flatMap((post) => post.attachments?.room?.roomId ?? []));
+  const [disclosures, barredRooms] = await Promise.all([
+    readBoostDisclosures([...new Set(posts.map((post) => post.id))]),
+    roomsBarredFromPromotion([...roomIds]),
+  ]);
   for (const post of posts) {
+    const roomId = post.attachments?.room?.roomId;
+    if (roomId !== undefined && barredRooms.has(roomId)) {
+      post.promotionBarred = true;
+      continue;
+    }
     const received = disclosures.get(post.id)?.receivedMicros;
     if (received) post.promotionBalance = euroBalance(received);
   }
@@ -57,7 +72,7 @@ export async function discloseBoosts(posts: readonly DisclosedPost[]): Promise<v
   );
   for (const post of posts) {
     const boost = disclosures.get(post.id)?.funding;
-    if (!boost) continue;
+    if (!boost || post.promotionBarred) continue;
     post.paidPromotion = toPaidPromotion(boost, payers?.get(boost.payerOxyUserId));
   }
 }

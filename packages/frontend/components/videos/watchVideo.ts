@@ -14,6 +14,7 @@ export type WatchPost = Pick<
   | 'engagement'
   | 'paidPromotion'
   | 'promotionBalance'
+  | 'promotionBarred'
 >;
 
 export function watchVideo(

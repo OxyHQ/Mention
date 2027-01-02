@@ -71,6 +71,7 @@ import {
   sanitizeSources,
 } from './composeInput';
 import { resolvePostAudience } from '../../services/posts/postAudienceLanguages';
+import { roomMayBePromoted } from '../../services/rooms/roomLicense';
 
 // Create a thread of posts
 export const createThread = async (req: AuthRequest, res: Response) => {
@@ -552,6 +553,7 @@ export const createThread = async (req: AuthRequest, res: Response) => {
       const threadSanitizedRoom = sanitizeRoomData(content?.room);
       if (threadSanitizedRoom) {
         postContent.room = threadSanitizedRoom as import('@mention/shared-types').PostRoomContent;
+        await roomMayBePromoted(threadSanitizedRoom.roomId);
       }
 
       postContent.homiioCase = sanitizeHomiioCase(content?.homiioCase);

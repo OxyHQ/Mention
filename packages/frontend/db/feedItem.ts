@@ -43,6 +43,7 @@ type HandledPostKey =
   | 'film'
   | 'paidPromotion'
   | 'promotionBalance'
+  | 'promotionBarred'
   | 'audienceLanguages'
   | 'content'
   | 'attachments'
@@ -110,6 +111,7 @@ export function toFeedItem(
     film: post.film,
     paidPromotion: post.paidPromotion,
     promotionBalance: post.promotionBalance,
+    promotionBarred: post.promotionBarred,
     audienceLanguages: post.audienceLanguages,
     content: post.content,
     attachments: post.attachments,
