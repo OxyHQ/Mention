@@ -210,3 +210,15 @@ it('allows independent retries and omits empty packs', async () => {
   press('common.retry');
   expect(mockRetry).toHaveBeenCalledTimes(1);
 });
+
+it('never offers a bulk follow for stale suggestions hidden behind an error', async () => {
+  mockList.mockResolvedValueOnce({ items: [] });
+  mockError = true;
+  await render();
+  expect(contents()).toContain('welcome.people.peopleError');
+  expect(contents()).not.toContain('welcome.people.followAll');
+  mockError = false;
+  act(() => tree.update(view()));
+  press('welcome.people.suggestionsTitle');
+  expect(selection().draft).toEqual(['first', 'second', 'third']);
+});

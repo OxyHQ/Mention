@@ -134,10 +134,13 @@ export function WelcomePeople({ people, disabled }: Props) {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { recommendations, isLoading, isError, refetch } = useRecommendations();
-  const { followData } = useFollow(recommendations.map((profile) => profile.id));
+  // A failed refetch may retain the previous page. Only visible choices
+  // belong in the section's Follow all action.
+  const visible = isLoading || isError ? [] : recommendations;
+  const { followData } = useFollow(visible.map((profile) => profile.id));
   const suggestions = Array.from(
     new Map(
-      recommendations
+      visible
         .filter(
           (p) =>
             p.id &&
