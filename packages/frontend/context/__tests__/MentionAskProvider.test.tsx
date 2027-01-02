@@ -19,12 +19,20 @@ jest.mock('@gemies/sdk/ask/lean', () => {
   };
 });
 jest.mock('expo-router', () => ({ usePathname: () => '/@ada' }));
-jest.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, options?: { path?: string }) =>
-      options?.path ? `${key} ${options.path}` : key,
-  }),
-}));
+jest.mock('@gemies/sdk/model', () => ({ englishCopy: (key: string) => `sdk-english:${key}` }));
+jest.mock('react-i18next', () => {
+  const i18n = {
+    exists: (key: string) => key === 'gemies.usageLimit.creditsTitle',
+    t: (key: string, params?: { time?: string }) => `mention:${key}:${params?.time ?? ''}`,
+  };
+  return {
+    useTranslation: () => ({
+      t: (key: string, options?: { path?: string }) =>
+        options?.path ? `${key} ${options.path}` : key,
+      i18n,
+    }),
+  };
+});
 
 describe('MentionAskProvider', () => {
   it('mounts the SDK’s one sheet, telling Alia the app and the screen the person is on', async () => {
@@ -41,6 +49,24 @@ describe('MentionAskProvider', () => {
       { id: 'write', text: 'alia.suggestion.write' },
       { id: 'discover', text: 'alia.suggestion.discover' },
     ]);
+  });
+
+  it('gives the sheet its words in the person’s language, and the SDK’s English for the rest', async () => {
+    await act(async () => {
+      TestRenderer.create(<MentionAskProvider>{null}</MentionAskProvider>);
+    });
+    const props = mockProvider.mock.calls.at(-1)?.[0] as unknown as {
+      labels: { sendFailed: string; t: (key: string, params?: Record<string, unknown>) => string };
+    };
+    // A refused send and the usage limit are Mention's catalogue's, in every locale it ships.
+    expect(props.labels.sendFailed).toBe('gemies.sendFailed');
+    expect(props.labels.t('usageLimit.creditsTitle')).toBe(
+      'mention:gemies.usageLimit.creditsTitle:',
+    );
+    // A key Mention does not translate keeps the SDK's own English rather than showing its name.
+    expect(props.labels.t('chat.bloom.scrollToLatest')).toBe(
+      'sdk-english:chat.bloom.scrollToLatest',
+    );
   });
 });
 
