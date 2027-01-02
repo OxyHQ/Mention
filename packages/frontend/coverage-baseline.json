@@ -3,8 +3,8 @@
   "schemaVersion": 2,
   "total": {
     "statements": [26303, 38739],
-    "branches": [21624, 32990],
-    "functions": [6398, 10230],
+    "branches": [21627, 32990],
+    "functions": [6397, 10229],
     "lines": [23419, 33898]
   },
   "pins": {
@@ -488,6 +488,12 @@
       "functions": [7, 7],
       "lines": [22, 23]
     },
+    "hooks/useMentionPlusAccess.ts": {
+      "statements": [9, 9],
+      "branches": [17, 17],
+      "functions": [2, 2],
+      "lines": [8, 8]
+    },
     "hooks/useMentionSearchResults.ts": {
       "statements": [24, 24],
       "branches": [13, 14],
@@ -549,10 +555,10 @@
       "lines": [24, 25]
     },
     "hooks/usePlusOffer.ts": {
-      "statements": [22, 22],
-      "branches": [35, 35],
-      "functions": [5, 5],
-      "lines": [20, 20]
+      "statements": [12, 12],
+      "branches": [18, 18],
+      "functions": [2, 2],
+      "lines": [11, 11]
     },
     "hooks/usePodcastManager.ts": {
       "statements": [0, 11],
@@ -1065,10 +1071,10 @@
       "lines": [0, 0]
     },
     "lib/mentionPlusAccess.ts": {
-      "statements": [5, 6],
-      "branches": [7, 8],
-      "functions": [1, 1],
-      "lines": [5, 5]
+      "statements": [9, 10],
+      "branches": [13, 14],
+      "functions": [3, 3],
+      "lines": [9, 9]
     },
     "lib/mentionSocketSession.ts": {
       "statements": [23, 25],
@@ -1155,10 +1161,10 @@
       "lines": [12, 12]
     },
     "lib/payments/plusCheckout.ts": {
-      "statements": [36, 36],
-      "branches": [58, 59],
-      "functions": [10, 10],
-      "lines": [32, 32]
+      "statements": [32, 32],
+      "branches": [52, 53],
+      "functions": [8, 8],
+      "lines": [28, 28]
     },
     "lib/payments/plusCheckoutStorage.ts": {
       "statements": [23, 25],
@@ -3064,7 +3070,7 @@
     "components/settings/settingsPages.tsx": [7, 4, 2, 7],
     "components/settings/settingsRoutes.ts": [30, 18, 5, 24],
     "components/settings/settingsStyles.ts": [1, 0, 0, 1],
-    "components/settings/useGoldEthosCheck.tsx": [24, 29, 4, 21],
+    "components/settings/useGoldEthosCheck.tsx": [25, 29, 4, 22],
     "components/settings/useOxyIdentityRows.tsx": [13, 16, 4, 12],
     "components/sharedRouteScreens.tsx": [37, 0, 27, 27],
     "components/shell/CompactTabsContext.ts": [1, 0, 0, 1],
@@ -3236,6 +3242,7 @@
     "hooks/useMediaPicker.ts": [21, 29, 6, 21],
     "hooks/useMediaSessionTransport.ts": [29, 16, 9, 26],
     "hooks/useMentionColorViewer.ts": [28, 25, 7, 23],
+    "hooks/useMentionPlusAccess.ts": [9, 17, 2, 8],
     "hooks/useMentionSearchResults.ts": [24, 14, 4, 19],
     "hooks/useMutualFollowers.ts": [17, 13, 3, 16],
     "hooks/useNewPosts.ts": [89, 62, 16, 72],
@@ -3246,7 +3253,7 @@
     "hooks/usePendingNotificationOperations.ts": [12, 3, 6, 11],
     "hooks/usePipAspectRatio.ts": [15, 8, 7, 14],
     "hooks/usePipTransportActions.ts": [31, 10, 11, 25],
-    "hooks/usePlusOffer.ts": [22, 35, 5, 20],
+    "hooks/usePlusOffer.ts": [12, 18, 2, 11],
     "hooks/usePodcastManager.ts": [11, 0, 5, 11],
     "hooks/usePodcastSave.ts": [38, 21, 11, 33],
     "hooks/usePollManager.ts": [37, 6, 14, 32],
@@ -3334,7 +3341,7 @@
     "lib/logging/sanitize.ts": [115, 91, 15, 102],
     "lib/lottieWeb.ts": [0, 0, 1, 0],
     "lib/lottieWeb.web.ts": [6, 2, 1, 5],
-    "lib/mentionPlusAccess.ts": [6, 8, 1, 5],
+    "lib/mentionPlusAccess.ts": [10, 14, 3, 9],
     "lib/mentionSocketSession.ts": [25, 10, 7, 20],
     "lib/navigation/SectionSlot.android.tsx": [11, 10, 4, 10],
     "lib/navigation/SectionSlot.tsx": [2, 2, 1, 2],
@@ -3352,7 +3359,7 @@
     "lib/payments/localProviderTest.ts": [39, 71, 4, 34],
     "lib/payments/merchantInstallmentPreview.ts": [17, 35, 7, 16],
     "lib/payments/peableWire.ts": [13, 26, 3, 12],
-    "lib/payments/plusCheckout.ts": [36, 59, 10, 32],
+    "lib/payments/plusCheckout.ts": [32, 53, 8, 28],
     "lib/payments/plusCheckoutStorage.ts": [25, 10, 7, 19],
     "lib/playbackSession.ts": [1, 0, 0, 1],
     "lib/precacheActorsFromPosts.ts": [15, 18, 1, 10],
