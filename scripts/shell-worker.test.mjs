@@ -618,7 +618,11 @@ test('the previous artifact can add hashed assets only and cannot overwrite this
     writeFileSync(join(dir, 'index.html'), dir);
   }
   writeFileSync(previous + font, 'font');
-  assert.equal(carryAssets(previous, current), 1);
+  // The sounds a dependency's UI brings: refused, they fail the release after.
+  const sounds = ['m4a', 'ogg'].map((type) => `/assets/paid.${'b'.repeat(32)}.${type}`);
+  for (const sound of sounds) writeFileSync(previous + sound, 'sound');
+  assert.equal(carryAssets(previous, current), 3);
+  for (const sound of sounds) assert.equal(readFileSync(current + sound, 'utf8'), 'sound');
   assert.equal(readFileSync(current + chunk, 'utf8'), current);
   assert.equal(readFileSync(current + font, 'utf8'), 'font');
   assert.equal(readFileSync(join(current, 'index.html'), 'utf8'), current);
