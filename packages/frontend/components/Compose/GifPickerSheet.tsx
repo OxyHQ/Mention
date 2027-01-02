@@ -12,7 +12,7 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Search } from '@oxy.so/bloom/search';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@oxy.so/bloom/toast';
-import VideoPlayer from '@/components/common/VideoPlayer';
+import VideoPlayer from '@/components/common/VideoPlayerSlot';
 import { searchGifs, selectGif, type GifItem } from '@/services/gifPicker';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';

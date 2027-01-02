@@ -49,7 +49,7 @@ export interface PlaybackControls {
   onSystemFullscreen: () => void;
 }
 
-interface VideoPlayerProps {
+export interface VideoPlayerProps {
   src: string;
   /** The Watch screen supplies its controls. Previews never mount that tree. */
   renderControls?: (

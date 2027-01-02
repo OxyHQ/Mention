@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import VideoPlayer from '@/components/common/VideoPlayer';
+import VideoPlayer from '@/components/common/VideoPlayerSlot';
 import { playbackSession } from '@/lib/playbackSession';
 import { Storage } from '@/utils/storage';
 import { useCaptionLanguage } from './captionPreference';

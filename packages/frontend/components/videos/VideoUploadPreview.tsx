@@ -5,7 +5,7 @@ import { useAuth, useFileDownloadUrl } from '@oxy.so/services/ui/client';
 import { Button } from '@oxy.so/bloom/button';
 import { Loading } from '@oxy.so/bloom/loading';
 import { Text } from '@oxy.so/bloom/typography';
-import VideoPlayer from '@/components/common/VideoPlayer';
+import VideoPlayer from '@/components/common/VideoPlayerSlot';
 import { formatDuration } from '@/utils/formatDuration';
 import { videoSourceFor } from '@/utils/videoSource';
 import type { VideoAttachment } from './useVideoAttachment';

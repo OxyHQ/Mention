@@ -15,7 +15,7 @@ import { OxyImage } from '@oxy.so/bloom/icons/OxyImage';
 import { Sticker } from '@oxy.so/bloom/sticker';
 import { Text } from '@oxy.so/bloom/typography';
 import { toast } from '@oxy.so/bloom/toast';
-import VideoPlayer from '@/components/common/VideoPlayer';
+import VideoPlayer from '@/components/common/VideoPlayerSlot';
 import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
 import { searchGifs, selectGif, type GifItem } from '@/services/gifPicker';
 import { canAddLayer, type DraftLayer, type NewLayer } from './storyLayerDraft';

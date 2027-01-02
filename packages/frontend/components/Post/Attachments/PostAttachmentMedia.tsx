@@ -17,7 +17,7 @@ import { isPreloadedLcpImage } from '@/lib/lcpImage';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { OxyEyeOff } from '@oxy.so/bloom/icons/OxyEyeOff';
 import { MediaInsetBorder } from '@oxy.so/bloom/media-inset-border';
-import VideoPlayer from '@/components/common/VideoPlayer';
+import VideoPlayer from '@/components/common/VideoPlayerSlot';
 import {
   MEDIA_CARD_WIDTH,
   MEDIA_CARD_HEIGHT,
