@@ -8,7 +8,7 @@ export type BoostablePost = Pick<HydratedPostSummary, 'paidPromotion' | 'promoti
 /** What the Boost button counts on a post that arrived without a balance. */
 export const NO_BOOST_BALANCE: PromotionAmount = { currency: 'EUR', amount: 0 };
 
-/** The money behind a post as the reader's locale writes it. */
+/** What a post has received from Boosts, as the reader's locale writes it. */
 export function formatBoostBalance({ amount, currency }: PromotionAmount, locale: string): string {
   return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(
     // Money left below a cent must still read as money, not as zero.
@@ -18,7 +18,7 @@ export function formatBoostBalance({ amount, currency }: PromotionAmount, locale
 
 /**
  * The amount on a post a Boost is funding, and how it is read aloud. Undefined on
- * any other post: a balance alone also arrives on posts nobody has boosted.
+ * any other post: an amount alone also arrives on posts no Boost is funding now.
  */
 export function boostDisclosure(
   post: BoostablePost | null | undefined,
@@ -27,5 +27,5 @@ export function boostDisclosure(
 ): { amount: string; label: string } | undefined {
   if (!post?.paidPromotion || !post.promotionBalance) return undefined;
   const amount = formatBoostBalance(post.promotionBalance, locale);
-  return { amount, label: t('promotion.balance', { balance: amount }) };
+  return { amount, label: t('promotion.received', { amount }) };
 }

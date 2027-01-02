@@ -242,6 +242,6 @@ describe('the amount of a boosted post', () => {
     expect(amounts()).toEqual(['€0.01']);
     expect(
       renderer.root.findByProps({ testID: 'profile-video-card' }).props.accessibilityLabel,
-    ).toBe('Film, promotion.balance');
+    ).toBe('Film, promotion.received');
   });
 });

@@ -4479,7 +4479,7 @@
   },
   "promotion": {
     "title": "Boost",
-    "balance": "Boost، الرصيد {{balance}}",
+    "received": "Boost، تم استلام {{amount}}",
     "loadFailed": "تعذّر تحميل تفاصيل Boost.",
     "boostedBy": "Boost من",
     "noBoosters": "لا يوجد من منحوا Boost لعرضهم.",

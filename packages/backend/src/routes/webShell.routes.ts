@@ -2679,7 +2679,9 @@ router.get(
           'Cache-Control',
           video.territorial ? TERRITORIAL_PAGE_CACHE : ENTITY_PREVIEW_CACHE,
         );
-        res.status(200).send(renderEmbedPage(video.facts, source.promotionBalance));
+        res
+          .status(200)
+          .send(renderEmbedPage(video.facts, source.paidPromotion && source.promotionBalance));
         return;
       }
       res.setHeader('Cache-Control', 'no-store');

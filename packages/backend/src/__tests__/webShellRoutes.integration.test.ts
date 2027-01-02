@@ -772,7 +772,7 @@ describe('webShell routes (integration)', () => {
       try {
         const res = await embed();
         expect(res.text).toContain(`<a class="boost" href="https://mention.earth/p/${postId}"`);
-        expect(res.text).toContain('aria-label="Boost, balance €5.00"');
+        expect(res.text).toContain('aria-label="Boost, €5.00 received"');
         await getDb()
           .update(postBoostAds)
           .set({ status: 'completed' })

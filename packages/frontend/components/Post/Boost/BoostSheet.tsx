@@ -193,7 +193,7 @@ export default function BoostSheet({
           ? current.withdrawalsNextCursor
           : data.withdrawalsNextCursor,
       }));
-      onBalance(data.remaining);
+      if (data.received) onBalance(data.received);
     } catch (error) {
       if (signal.aborted || version !== readVersion.current) return;
       if (isNotFoundError(error)) hide();
@@ -212,7 +212,7 @@ export default function BoostSheet({
     });
     if (signal.aborted || version !== readVersion.current) return;
     setDetails(data);
-    onBalance(data.remaining);
+    if (data.received) onBalance(data.received);
   }
 
   function finishCheckout() {
@@ -402,7 +402,6 @@ export default function BoostSheet({
                   readVersion.current++;
                   const remaining = { ...details.remaining, amount: 0 };
                   setDetails((current) => ({ ...current, canRemove: false, remaining }));
-                  onBalance(remaining);
                 },
               }
             : undefined

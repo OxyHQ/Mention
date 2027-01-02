@@ -22,7 +22,7 @@
   <string name="mention_feed_widget_card_description">%1$s. Posted by %2$s.</string>
   <!-- Stands in for the text of a post that has none — a bare link with a picture. -->
   <string name="mention_feed_widget_no_text">A post with no text</string>
-  <!-- Follows the description above when a Boost funds the post. `%1$s` is the money left. -->
-  <string name="mention_feed_widget_boost">Boost, balance %1$s.</string>
+  <!-- Follows the description above when a Boost funds the post. `%1$s` is the money the post has received. -->
+  <string name="mention_feed_widget_boost">Boost, %1$s received.</string>
 
 </resources>

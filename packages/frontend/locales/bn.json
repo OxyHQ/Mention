@@ -4320,7 +4320,7 @@
   },
   "promotion": {
     "title": "Boost",
-    "balance": "Boost, ব্যালান্স {{balance}}",
+    "received": "Boost, {{amount}} পাওয়া গেছে",
     "loadFailed": "Boost-এর বিবরণ লোড করা যায়নি।",
     "boostedBy": "যাঁরা Boost করেছেন",
     "noBoosters": "দেখানোর মতো কোনো Boost-দাতা নেই।",

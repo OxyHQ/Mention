@@ -29,7 +29,7 @@ export interface BoostActionProps {
 }
 
 /**
- * The Boost button of the action bar, with the money behind the post counted as a
+ * The Boost button of the action bar, with the money the post has received counted as a
  * like is. Every post has it for every reader: whether this post or this person may
  * boost is answered in the sheet, never by leaving the button out. On a boosted post
  * the amount is the paid disclosure, so it is not a lazy chunk.
@@ -94,7 +94,7 @@ function BoostActionForViewer({
       if (signal.aborted) return;
       const updateBalance = (next: PromotionAmount) =>
         setLatest({ initial: balance, current: next });
-      updateBalance(data.remaining);
+      if (data.received) updateBalance(data.received);
       setLoading(false);
       await presentCancelableSheet(
         (surface) => (
@@ -172,7 +172,7 @@ function BoostButton({
     >
       <EngagementAction
         icon={RiRocket2Line}
-        accessibilityLabel={t('promotion.balance', { balance: formatted })}
+        accessibilityLabel={t('promotion.received', { amount: formatted })}
         count={balance.amount}
         busy={busy}
         onPress={onPress}

@@ -88,6 +88,24 @@ export async function getPotBalances(postIds: readonly string[]): Promise<Map<st
 }
 
 /**
+ * Everything each post has received from Boosts, ended ones included, in micros. Money a payer
+ * took back was not received: a withdrawal returns what was unspent when it was asked for.
+ */
+export async function getReceivedTotals(postIds: readonly string[]): Promise<Map<string, number>> {
+  if (postIds.length === 0) return new Map();
+  const rows = await getDb()
+    .select({
+      postId: postBoostAds.postId,
+      received: sql<string>`sum(${postBoostAds.amountMinor}::bigint * 10000
+        - coalesce(${postBoostAds.withdrawalAmountMicros}, 0))`,
+    })
+    .from(postBoostAds)
+    .where(inArray(postBoostAds.postId, [...postIds]))
+    .groupBy(postBoostAds.postId);
+  return new Map(rows.map(({ postId, received }) => [postId, Number(received)]));
+}
+
+/**
  * The posts a Boost can deliver right now, with the unspent money behind each and
  * the earliest funded top-up, which is the one delivery draws from first.
  */

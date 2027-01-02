@@ -127,7 +127,7 @@ export const getPostById = async (req: AuthRequest, res: Response) => {
       atprotoConnector.repairVideoOnView(post);
     }
 
-    if (currentUserId) await attachPromotionBalances([hydratedPost]);
+    if (currentUserId) attachPromotionBalances([hydratedPost]);
     res.json(hydratedPost);
   } catch (error) {
     logger.error('Error fetching post', error);

@@ -1,8 +1,8 @@
 # Paid Boost
 
 Boost lets a person pay Oxy Platforms, Inc. to increase the recommendation weight of their
-own post or another author's eligible post. Every post has a Boost button, which shows its
-available balance. The sheet lists who has paid, with one entry per payer and no contribution amounts.
+own post or another author's eligible post. Every post has a Boost button, which shows
+what the post has received from Boosts. The sheet lists who has paid, with one entry per payer and no contribution amounts.
 Mention calls paid reach **promotion** internally. The legacy wire name `boost` still means
 a free repost in existing fields and URLs.
 
@@ -22,7 +22,7 @@ The Boost terms are in Annex A, section A6 of the
 ## Checking production without paying
 
 1. Sign in with a known-adult account and request `GET /posts/:id/boost?currency=EUR`
-   for an eligible public post. Expect HTTP 200 with the minimum amount and the balance.
+   for an eligible public post. Expect HTTP 200 with the minimum amount and what it has received.
 2. Confirm **Hide boosted recommendations** is present and defaults off on an
    account that has never changed it. Confirm the Boost button opens the payer
    sheet with both consents unticked. On a post that has a Boost, confirm the button
@@ -35,7 +35,9 @@ The Boost terms are in Annex A, section A6 of the
 ## Disclosure
 
 The disclosure on a boosted post is its **Boost button**, in the action bar right
-after Repost, showing the money behind the post as a like count is shown. There
+after Repost, showing the money the post has received as a like count is shown: everything
+paid, minus what a payer withdrew. It does not fall as the money is spent, and it stays when
+the Boost ends. There
 is no separate ad label or badge on the post. The amount appears wherever the post
 does: feeds, profiles, post detail, Clips and Watch, a quote of the post inside
 another post, and the embedded player (`/embed/:id`), which has no action bar and
@@ -47,11 +49,11 @@ aloud. These are the media and video grids of a profile, the cards of the Watch
 catalogue, its shelves, playlists, suggestions and history, and the quoted post in the
 composer. The Android home-screen feed widgets draw them beside the author's name, as
 of the widget's last refresh. They appear only while `paidPromotion` is present:
-`promotionBalance` alone also arrives on posts nobody has boosted.
+`promotionBalance` alone also arrives on posts no Boost is funding now.
 
-- Hydration puts `promotionBalance` (the unspent money) and `paidPromotion` (ad ID,
-  payer, and whether someone other than the author paid) on every post a Boost is
-  funding, for every reader: feeds, post detail and permalinks, nested posts, and
+- Hydration puts `promotionBalance` (the money received) on every post that has any, and
+  `paidPromotion` (ad ID, payer, and whether someone other than the author paid) on every
+  post a Boost is funding, for every reader: feeds, post detail and permalinks, nested posts, and
   signed-out requests, including pages served from the anonymous feed cache. A
   failed read of the Boost rows fails the request. If Oxy cannot name the payer, the
   amount stays and `payer` is absent.

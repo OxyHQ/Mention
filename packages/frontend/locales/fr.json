@@ -4360,7 +4360,7 @@
   },
   "promotion": {
     "title": "Boost",
-    "balance": "Boost, solde {{balance}}",
+    "received": "Boost, {{amount}} reçus",
     "loadFailed": "Impossible de charger les détails du Boost.",
     "boostedBy": "Boosté par",
     "noBoosters": "Aucun booster à afficher.",

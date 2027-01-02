@@ -4360,7 +4360,7 @@
   },
   "promotion": {
     "title": "Boost",
-    "balance": "Boost, saldo {{balance}}",
+    "received": "Boost, {{amount}} rebuts",
     "loadFailed": "No s’han pogut carregar els detalls del Boost.",
     "boostedBy": "Boost de",
     "noBoosters": "No hi ha cap impulsor per mostrar.",

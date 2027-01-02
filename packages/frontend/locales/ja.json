@@ -4320,7 +4320,7 @@
   },
   "promotion": {
     "title": "Boost",
-    "balance": "Boost、残高 {{balance}}",
+    "received": "Boost、受け取った金額 {{amount}}",
     "loadFailed": "Boost の詳細を読み込めませんでした。",
     "boostedBy": "Boost した人",
     "noBoosters": "表示できる Boost した人はいません。",

@@ -77,7 +77,10 @@ import {
   type BoostCheckoutGateway,
 } from '../../services/monetization/promotion/checkoutGateway';
 import { listTransparencyBoosts } from '../../services/monetization/promotion/transparency';
-import { discloseBoosts } from '../../services/monetization/promotion/disclosure';
+import {
+  type DisclosedPost,
+  discloseBoosts,
+} from '../../services/monetization/promotion/disclosure';
 import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
 import { postHydrationService } from '../../services/posts/PostHydrationService';
 import { createOptionalAuth } from '../../middleware/optionalAuth';
@@ -486,15 +489,19 @@ describe('Paid Boost', () => {
       impressionsByDay: { [now.toISOString().slice(0, 10)]: 1 },
     });
     const dto = { id: post.id } as HydratedPost;
-    // A reply cannot be boosted and still gets a balance: the sheet says why, the button stays.
+    // A reply cannot be boosted and still gets an amount: the sheet says why, the button stays.
     const reply = await seedPost(scope, { isReply: true });
     const replyDto = { id: reply.id } as HydratedPost;
-    await attachPromotionBalances([dto, replyDto]);
-    expect(dto.promotionBalance).toEqual({ currency: 'EUR', amount: 4.998 });
+    await discloseBoosts([dto, replyDto]);
+    attachPromotionBalances([dto, replyDto]);
+    // One impression is spent: what the post received does not fall, what is left does.
+    expect(dto.promotionBalance).toEqual({ currency: 'EUR', amount: 5 });
     expect(replyDto.promotionBalance).toEqual({ currency: 'EUR', amount: 0 });
-    expect(dto.paidPromotion).toBeUndefined();
+    expect(replyDto.paidPromotion).toBeUndefined();
     const options = await client().get(`/posts/${post.id}/boost?currency=EUR`);
     expect(options.status, JSON.stringify(options.body)).toBe(200);
+    expect(options.body.received).toEqual({ currency: 'EUR', amount: 5 });
+    expect(options.body.remaining).toEqual({ currency: 'EUR', amount: 4.998 });
     expect(options.body.boosters).toEqual([
       { oxyUserId: payer, handle: payer, displayName: payer, contributedAt: expect.any(String) },
     ]);
@@ -551,6 +558,13 @@ describe('Paid Boost', () => {
     expect(gateway.withdraw).toHaveBeenLastCalledWith(payer, request, 're_test');
     const [refunded] = await getDb().select().from(postBoostAds).where(eq(postBoostAds.id, id));
     expect(refunded.withdrawalState).toBe('refunded');
+    // The payer got the unspent part back, so the post received only what was spent.
+    const withdrawn: DisclosedPost = { id: post.id };
+    await discloseBoosts([withdrawn]);
+    expect(withdrawn).toEqual({
+      id: post.id,
+      promotionBalance: { currency: 'EUR', amount: 0.002 },
+    });
   });
 
   it('honors the viewer preference and requires a paid delivery receipt for impressions', async () => {
@@ -682,7 +696,11 @@ describe('Paid Boost', () => {
 
     await getDb().update(postBoostAds).set({ status: 'paused' }).where(eq(postBoostAds.id, adId));
     await discloseBoosts(kept);
-    expect(kept[0]).toEqual({ id: post.id });
+    // Nothing funds the post now, and it still received the money.
+    expect(kept[0]).toEqual({
+      id: post.id,
+      promotionBalance: { currency: 'EUR', amount: 5 },
+    });
   });
 
   it('blocks existing and new boosts after a report, political reclassification, or author opt-out', async () => {

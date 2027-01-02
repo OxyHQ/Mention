@@ -4320,7 +4320,7 @@
   },
   "promotion": {
     "title": "Boost",
-    "balance": "Boost, Guthaben {{balance}}",
+    "received": "Boost, {{amount}} erhalten",
     "loadFailed": "Boost-Details konnten nicht geladen werden.",
     "boostedBy": "Geboostet von",
     "noBoosters": "Keine Booster vorhanden.",

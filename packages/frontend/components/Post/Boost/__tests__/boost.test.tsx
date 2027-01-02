@@ -76,7 +76,9 @@ const initial: BoostDetails = {
   eligible: true,
   ineligibleReasons: [],
   minimum: { currency: 'EUR', amount: 5 },
-  remaining: { currency: 'EUR', amount: 12.5 },
+  // Part of it is spent: the button shows what the post received.
+  remaining: { currency: 'EUR', amount: 7.25 },
+  received: { currency: 'EUR', amount: 12.5 },
   boosters: [
     { oxyUserId: 'payer-1', handle: 'ana', displayName: 'Ana', contributedAt: '2026-12-02' },
   ],
@@ -105,7 +107,7 @@ const actions = () =>
   renderer.root.findAll(
     (action) =>
       typeof action.props.count === 'number' &&
-      action.props.accessibilityLabel?.startsWith('Boost, balance '),
+      action.props.accessibilityLabel?.startsWith('Boost, €'),
   );
 
 beforeEach(() => {
@@ -169,7 +171,7 @@ it('opens one sheet using a fresh read and shows the latest localized balance', 
   expect(options.dismissOnBackdrop).toBeUndefined();
   expect(options.dismissOnBack).toBeUndefined();
   expect(actions()[0].props.accessibilityLabel).toBe(
-    catalogText('promotion.balance', { balance: '€12.50' }),
+    catalogText('promotion.received', { amount: '€12.50' }),
   );
 });
 
@@ -628,7 +630,7 @@ it('shows a signed-out reader the money behind a boosted post, and its info', as
   });
   expect(actions()[0].props.count).toBe(12.5);
   expect(actions()[0].props.accessibilityLabel).toBe(
-    catalogText('promotion.balance', { balance: '€12.50' }),
+    catalogText('promotion.received', { amount: '€12.50' }),
   );
   await act(async () => actions()[0].props.onPress());
   expect(presentSheet).toHaveBeenCalledTimes(1);

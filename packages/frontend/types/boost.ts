@@ -16,6 +16,8 @@ export interface BoostDetails {
   ineligibleReasons: string[];
   minimum: PromotionAmount;
   remaining: PromotionAmount;
+  /** What the button shows. Absent from a server older than this app. */
+  received?: PromotionAmount;
   boosters: Booster[];
   boostersNextCursor?: string;
   canRemove?: boolean;

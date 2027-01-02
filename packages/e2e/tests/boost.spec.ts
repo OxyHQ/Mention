@@ -71,7 +71,7 @@ async function servePosts(page: Page) {
 
 /** The amount on the Boost button is the disclosure: no reader may miss it, and it is not an ad label. */
 async function expectDisclosure(page: Page) {
-  const amount = page.getByRole('button', { name: 'Boost, balance €12.34' }).first();
+  const amount = page.getByRole('button', { name: 'Boost, €12.34 received' }).first();
   await expect(amount).toBeVisible();
   await expect(amount.getByText('€12.34', { exact: true })).toBeVisible();
   await expect(page.getByText('Promoted', { exact: true })).toHaveCount(0);
@@ -151,7 +151,7 @@ for (const width of [1440, 390]) {
 
     await page.goto('/');
     const button = await expectDisclosure(page);
-    await expect(page.getByRole('button', { name: 'Boost, balance €0.00' }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Boost, €0.00 received' }).first()).toBeVisible();
     await page.screenshot({ path: `/tmp/mention-boost-feed-${width}.png` });
     await button.click();
 
@@ -217,7 +217,7 @@ test('a signed-out reader is asked to sign in from a post nobody has boosted', a
     route.fulfill({ headers, json: { items: [anonymousPost], hasMore: false } }),
   );
   await page.goto('/');
-  await page.getByRole('button', { name: 'Boost, balance €0.00' }).first().click();
+  await page.getByRole('button', { name: 'Boost, €0.00 received' }).first().click();
   await expect(page.getByRole('dialog', { name: 'AccountDialog' })).toBeVisible();
 });
 

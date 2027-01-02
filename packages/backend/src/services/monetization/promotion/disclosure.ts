@@ -1,5 +1,5 @@
 import type { HydratedPostSummary, PaidPromotion, PromotionBalance } from '@mention/shared-types';
-import { listFundedBoosts } from '../../../db/promotions/potRepository';
+import { getReceivedTotals, listFundedBoosts } from '../../../db/promotions/potRepository';
 import { logger } from '../../../utils/logger';
 import { resolvePayers } from './transparency';
 
@@ -30,11 +30,11 @@ export function toPaidPromotion(
 export type DisclosedPost = Pick<HydratedPostSummary, 'id' | 'paidPromotion' | 'promotionBalance'>;
 
 /**
- * Put on every post a Boost is funding right now the money backing it and who
- * paid, whoever is reading: signed in or not, ranked or opened by link. The
- * amount is what the Boost button shows, which is the paid disclosure, so a
- * failed read rejects rather than let the post out without it. An unnamed payer
- * leaves the amount in place.
+ * Put on every post the money its Boosts have brought it, and on one a Boost is
+ * funding right now who paid, whoever is reading: signed in or not, ranked or
+ * opened by link. The amount is what the Boost button shows, which is the paid
+ * disclosure, so a failed read rejects rather than let the post out without it.
+ * An unnamed payer leaves the amount in place.
  */
 export async function discloseBoosts(posts: readonly DisclosedPost[]): Promise<void> {
   for (const post of posts) {
@@ -42,7 +42,12 @@ export async function discloseBoosts(posts: readonly DisclosedPost[]): Promise<v
     delete post.promotionBalance;
   }
   if (posts.length === 0) return;
-  const funded = await listFundedBoosts([...new Set(posts.map((post) => post.id))]);
+  const ids = [...new Set(posts.map((post) => post.id))];
+  const [received, funded] = await Promise.all([getReceivedTotals(ids), listFundedBoosts(ids)]);
+  for (const post of posts) {
+    const micros = received.get(post.id);
+    if (micros) post.promotionBalance = euroBalance(micros);
+  }
   if (funded.size === 0) return;
   const payers = await resolvePayers(
     [...funded.values()].map(({ payerOxyUserId }) => payerOxyUserId),
@@ -54,6 +59,5 @@ export async function discloseBoosts(posts: readonly DisclosedPost[]): Promise<v
     const boost = funded.get(post.id);
     if (!boost) continue;
     post.paidPromotion = toPaidPromotion(boost, payers?.get(boost.payerOxyUserId));
-    post.promotionBalance = euroBalance(boost.remainingMicros);
   }
 }
