@@ -113,9 +113,9 @@ function BoostActionForViewer({
         ),
         {
           label: t('promotion.title'),
-          // The dialog's own bar, which carries the close button.
+          // The dialog's own bar, which carries the close button. Under a bar the content
+          // sets its own side insets: Bloom leaves `contentPadding` out of them.
           header: { title: t('promotion.title'), largeTitle: false },
-          contentPadding: 16,
           signal,
         },
       );

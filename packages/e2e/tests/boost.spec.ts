@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '../fixtures';
 import { APP_ORIGIN, PROFILE_HANDLE } from '../environment';
 import { installDraftFixture } from '../draftFixture';
@@ -76,6 +76,17 @@ async function expectDisclosure(page: Page) {
   await expect(amount.getByText('€12.34', { exact: true })).toBeVisible();
   await expect(page.getByText('Promoted', { exact: true })).toHaveCount(0);
   return amount;
+}
+
+/** The content of a Boost dialog stands clear of both sides, which its title bar leaves to it. */
+async function expectSideInsets(dialog: Locator, content: Locator) {
+  await expect
+    .poll(async () => {
+      const [outer, inner] = [await dialog.boundingBox(), await content.boundingBox()];
+      if (!outer || !inner) return 0;
+      return Math.min(inner.x - outer.x, outer.x + outer.width - inner.x - inner.width);
+    })
+    .toBeGreaterThanOrEqual(16);
 }
 
 for (const width of [1440, 390]) {
@@ -170,6 +181,7 @@ for (const width of [1440, 390]) {
     for (const consent of await consents.all()) await expect(consent).not.toBeChecked();
     await expect(sheet.getByRole('link', { name: 'Terms', exact: true })).toBeVisible();
     const proceed = sheet.getByRole('button', { name: 'Continue to payment', exact: true });
+    await expectSideInsets(sheet, proceed);
     await sheet.getByRole('textbox').fill('5');
     await expect(proceed).toBeDisabled();
     await page.screenshot({ path: `/tmp/mention-boost-sheet-${width}.png` });
@@ -238,6 +250,7 @@ for (const width of [1280, 360]) {
     for (const closeIt of close) {
       await button.click();
       await expect(refusal).toBeVisible();
+      await expectSideInsets(sheet, refusal);
       await closeIt();
       await expect(sheet).toHaveCount(0);
     }
@@ -258,6 +271,7 @@ for (const path of ['/', `/p/${boostedPost.id}`]) {
     const info = page.getByRole('dialog', { name: 'Post info' });
     await expect(info.getByText('Boost paid for by Boost Payer (@payer)')).toBeVisible();
     await expect(info.getByRole('link', { name: 'Terms', exact: true })).toBeVisible();
+    await expectSideInsets(info, info.getByText('Boost paid for by Boost Payer (@payer)'));
     await page.screenshot({ path: `/tmp/mention-boost-info${path === '/' ? '-feed' : ''}.png` });
     expect(candidate.scriptErrors.filter((error) => error.startsWith('uncaught'))).toEqual([]);
   });
