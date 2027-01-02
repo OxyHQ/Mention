@@ -1,12 +1,13 @@
 import { memo } from 'react';
 import { View } from 'react-native';
+import type { EmptyStateVariant } from '@oxy.so/bloom/empty-state';
 import { Sticker } from '@oxy.so/bloom/sticker';
 import { useSticker } from '@oxy.so/stickers/react';
 
 import { EMPTY_STATE_STICKERS, type EmptyStateStickerName } from '@/lib/stickers';
 
-/** The sticker's square edge above an empty state. */
-const SIZE = 120;
+/** The sticker's square edge above an empty state, in each of Bloom's two sizes. */
+const SIZE: Record<EmptyStateVariant, number> = { comfortable: 120, compact: 72 };
 
 /**
  * The picture above an empty state: a sticker from Oxy's catalogue, animated
@@ -20,16 +21,19 @@ const SIZE = 120;
  */
 export const EmptyStateSticker = memo(function EmptyStateSticker({
   name,
+  variant = 'comfortable',
 }: {
   name: EmptyStateStickerName;
+  variant?: EmptyStateVariant;
 }) {
+  const size = SIZE[variant];
   const { data: sticker } = useSticker(EMPTY_STATE_STICKERS[name]);
-  if (!sticker) return <View style={{ width: SIZE, height: SIZE }} />;
+  if (!sticker) return <View style={{ width: size, height: size }} />;
   return (
     <Sticker
       animation={sticker.animation.url}
       fallback={sticker.fallback.url}
-      size={SIZE}
+      size={size}
       decorative
     />
   );

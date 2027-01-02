@@ -134,18 +134,24 @@ export const composeStyles = StyleSheet.create({
   /* the footer: the batch's pills, then the submit slot */
   bottomBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingVertical: 8,
-    paddingRight: 16,
+    paddingHorizontal: 16,
     gap: 8,
   },
-  // Takes the width the button leaves and never more, so the pills scroll under
-  // their own edge instead of running beneath the button.
+  // Names the group and draws no box, so the pills and the button wrap as one
+  // row: with a box of its own the group kept the button off its last line.
   bottomBarChips: {
-    flex: 1,
+    display: 'contents',
+  },
+  // A label longer than the whole row ellipsises inside its pill.
+  bottomBarChip: {
+    maxWidth: '100%',
   },
   bottomBarSubmit: {
+    marginStart: 'auto',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

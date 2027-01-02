@@ -34,6 +34,8 @@ it('offers reveal as the only action before exposing a sensitive photo and its d
   });
   const photo = tree.root.findByProps({ accessible: false, focusable: false }).props;
   const reveal = tree.root.findByProps({ accessibilityLabel: 'post.sensitiveContentTap' }).props;
+  const altLabel = () => tree.root.findAllByProps({ children: 'ALT' });
+  expect(altLabel()).toHaveLength(0);
   expect(photo).toMatchObject({ accessible: false, focusable: false });
   expect(photo.accessibilityLabel).toBeUndefined();
   expect(photo.onPress).toBeUndefined();
@@ -51,6 +53,11 @@ it('offers reveal as the only action before exposing a sensitive photo and its d
     accessibilityLabel: 'Photo description',
   });
   expect(visible.onPress).toEqual(expect.any(Function));
+  // The label says a description exists; it lies outside the picture it is about.
+  expect(altLabel().length).toBeGreaterThan(0);
+  expect(
+    tree.root.findByProps({ accessibilityRole: 'imagebutton' }).findAllByProps({ children: 'ALT' }),
+  ).toHaveLength(0);
   act(() => tree.unmount());
   resetReaderState();
 });

@@ -85,6 +85,46 @@ test('Watch at 360px turns subtitles on from under the player', async ({ page, c
   expect(candidate.scriptErrors).toEqual([]);
 });
 
+test('a film with a long synopsis keeps its controls above a guest’s invitation at 360px', async ({
+  page,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await arrangeVideoPost(page, 'hls', { captioned: true });
+  const film = {
+    id: POST_ID,
+    slug: 'harbour',
+    kind: 'film',
+    title: 'Harbour',
+    synopsis: 'Three generations of one family keep the last wooden boat afloat. '.repeat(8),
+    year: 2014,
+    runtimeMinutes: 95,
+    genres: [],
+    spokenAudioLanguages: ['en'],
+    url: `https://mention.org/watch/${POST_ID}`,
+    permissions: {},
+    video: { hlsUrl: `${MEDIA_ORIGIN}/clip.m3u8`, posterUrl: POSTER, durationSec: 5700 },
+    synopses: [],
+    license: { name: 'CC BY', url: 'https://example.org' },
+    attribution: 'Harbour Pictures',
+    sourceUrl: 'https://example.org',
+    rightsHolder: 'Harbour Pictures',
+    subtitles: [{ language: 'en', label: 'English', url: `${MEDIA_ORIGIN}/captions.vtt` }],
+  };
+  await page.route(/\/watch\/films\/(harbour|019e23ee)/, (route) => route.fulfill({ json: film }));
+  await page.goto('/watch/harbour');
+  const invitation = page.getByTestId('sign-in-banner');
+  const toggle = page.getByTestId('watch-captions');
+  await expect(invitation).toBeVisible();
+  await expect(toggle).toBeVisible();
+  const control = await toggle.boundingBox();
+  const cover = await invitation.boundingBox();
+  if (!control || !cover) throw new Error('Missing Watch geometry');
+  expect(control.y + control.height).toBeLessThanOrEqual(cover.y);
+  await toggle.click({ trial: true });
+  expect(candidate.scriptErrors.filter((error) => error.startsWith('uncaught '))).toEqual([]);
+});
+
 for (const width of [1440, 390]) {
   test(`Watch caption and transcript share the active player at ${width}px`, async ({
     page,

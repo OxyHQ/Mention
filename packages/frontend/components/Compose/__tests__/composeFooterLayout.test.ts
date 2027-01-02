@@ -49,15 +49,22 @@ describe('the composer footer', () => {
     // and over the last pill once the keyboard was down.
     const body = keyboardAvoidingBody();
     expect(body).toContain('testID="compose-submit"');
-    expect(body).toContain('<ChipRow');
-    expect(body.indexOf('<ChipRow')).toBeLessThan(body.indexOf('testID="compose-submit"'));
+    expect(body).toContain('styles.bottomBarChips');
+    expect(body.indexOf('styles.bottomBarChips')).toBeLessThan(
+      body.indexOf('testID="compose-submit"'),
+    );
     expect(screen).not.toContain('floatingPostButton');
   });
 
-  it('gives the pills the width the button leaves, and never overlaps them', () => {
+  it('wraps the pills and the button as one row, so none is scrolled out of sight', () => {
+    const footer = keyboardAvoidingBody().slice(
+      keyboardAvoidingBody().indexOf('style={styles.bottomBar}'),
+    );
+    expect(footer).not.toMatch(/<(ChipRow|ScrollView)/);
     expect(styleBody('bottomBar')).toMatch(/flexDirection: 'row'/);
     expect(styleBody('bottomBar')).not.toMatch(/position: 'absolute'/);
-    expect(styleBody('bottomBarChips')).toMatch(/flex: 1/);
+    expect(styleBody('bottomBar')).toMatch(/flexWrap: 'wrap'/);
+    expect(styleBody('bottomBarChips')).toMatch(/display: 'contents'/);
     expect(styleBody('bottomBarSubmit')).toMatch(/flexShrink: 0/);
   });
 
