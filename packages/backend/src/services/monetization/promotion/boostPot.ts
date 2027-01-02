@@ -12,10 +12,10 @@ import { MtnConfig } from '@mention/shared-types';
 import { loadPostRecord } from '../../../db/posts/postRepository';
 import {
   getPotBalances,
-  getReceivedTotals,
   hasBoostBlockingReport,
   hasRemovableBoost,
   listWithdrawableContributions,
+  readBoostDisclosures,
 } from '../../../db/promotions/potRepository';
 import { loadUserSettings } from '../../../db/userProfile/userSettingsRepository';
 import { accountsWithClosedAudience } from '../../../db/userProfile/profileAudience';
@@ -54,9 +54,9 @@ export async function boostPotView(postId: string, buyer: string, buyerIsProtect
   const inspected = await inspectBoost(postId, buyer, buyerIsProtected);
   if (!inspected) return null;
   const { post, reasons } = inspected;
-  const [balances, totals] = await Promise.all([
+  const [balances, disclosures] = await Promise.all([
     getPotBalances([postId]),
-    getReceivedTotals([postId]),
+    readBoostDisclosures([postId]),
   ]);
   const remaining = euroBalance(balances.get(postId) ?? 0);
   return {
@@ -67,7 +67,7 @@ export async function boostPotView(postId: string, buyer: string, buyerIsProtect
     ineligibleReasons: reasons,
     minimum: MtnConfig.promotion.minimumContribution,
     remaining,
-    received: euroBalance(totals.get(postId) ?? 0),
+    received: euroBalance(disclosures.get(postId)?.receivedMicros ?? 0),
     ...(remaining.amount > 0 ? { activeBoost: { remaining } } : {}),
   };
 }

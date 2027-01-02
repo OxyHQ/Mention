@@ -1,5 +1,5 @@
 import type { HydratedPostSummary, PaidPromotion, PromotionBalance } from '@mention/shared-types';
-import { getReceivedTotals, listFundedBoosts } from '../../../db/promotions/potRepository';
+import { readBoostDisclosures } from '../../../db/promotions/potRepository';
 import { logger } from '../../../utils/logger';
 import { resolvePayers } from './transparency';
 
@@ -42,21 +42,21 @@ export async function discloseBoosts(posts: readonly DisclosedPost[]): Promise<v
     delete post.promotionBalance;
   }
   if (posts.length === 0) return;
-  const ids = [...new Set(posts.map((post) => post.id))];
-  const [received, funded] = await Promise.all([getReceivedTotals(ids), listFundedBoosts(ids)]);
+  const disclosures = await readBoostDisclosures([...new Set(posts.map((post) => post.id))]);
   for (const post of posts) {
-    const micros = received.get(post.id);
-    if (micros) post.promotionBalance = euroBalance(micros);
+    const received = disclosures.get(post.id)?.receivedMicros;
+    if (received) post.promotionBalance = euroBalance(received);
   }
-  if (funded.size === 0) return;
-  const payers = await resolvePayers(
-    [...funded.values()].map(({ payerOxyUserId }) => payerOxyUserId),
-  ).catch((error) => {
-    logger.warn('Failed to name Boost payers', { error });
-    return undefined;
-  });
+  const funding = [...disclosures.values()].flatMap((disclosure) => disclosure.funding ?? []);
+  if (funding.length === 0) return;
+  const payers = await resolvePayers(funding.map(({ payerOxyUserId }) => payerOxyUserId)).catch(
+    (error) => {
+      logger.warn('Failed to name Boost payers', { error });
+      return undefined;
+    },
+  );
   for (const post of posts) {
-    const boost = funded.get(post.id);
+    const boost = disclosures.get(post.id)?.funding;
     if (!boost) continue;
     post.paidPromotion = toPaidPromotion(boost, payers?.get(boost.payerOxyUserId));
   }
