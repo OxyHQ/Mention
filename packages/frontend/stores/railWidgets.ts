@@ -1,4 +1,4 @@
-import { deviceFlag } from './deviceFlag';
+import { deviceFlag, useDeviceFlag } from './deviceFlag';
 
 // Preserve the previous Mention record, including devices opted out by default.
 const quote = deviceFlag(
@@ -11,6 +11,8 @@ const quote = deviceFlag(
   (faircoinPrice) => ({ faircoinPrice }),
 );
 
-export const useFaircoinWidget = quote.useValue;
+export function useFaircoinWidget() {
+  return useDeviceFlag(quote);
+}
 export const setFaircoinWidget = quote.set;
 export const restoreRailWidgets = quote.restore;

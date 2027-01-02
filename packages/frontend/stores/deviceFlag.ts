@@ -81,9 +81,9 @@ export function deviceFlag(
     publish(next);
   }
 
-  function useValue() {
-    return useSyncExternalStore(subscribe, current, current);
-  }
+  return { subscribe, set, current, restore };
+}
 
-  return { useValue, set, current, restore };
+export function useDeviceFlag(flag: ReturnType<typeof deviceFlag>) {
+  return useSyncExternalStore(flag.subscribe, flag.current, flag.current);
 }
