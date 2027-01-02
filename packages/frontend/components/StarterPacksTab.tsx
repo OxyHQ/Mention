@@ -118,6 +118,13 @@ const styles = StyleSheet.create({
   skeleton: { paddingTop: 8 },
   cardWrapper: { marginHorizontal: 16, marginBottom: 8 },
   emptyState: { paddingVertical: 36, paddingHorizontal: 20 },
-  createButton: { marginTop: 8, marginHorizontal: 16, paddingVertical: 12, borderRadius: 20, alignItems: 'center', marginBottom: 16 },
+  createButton: {
+    marginTop: 8,
+    marginHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 20,
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   createButtonText: { fontWeight: '700', fontSize: 15 },
 });

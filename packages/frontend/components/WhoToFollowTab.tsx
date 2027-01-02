@@ -69,7 +69,9 @@ export function WhoToFollowTab({
 }
 
 /** Explore › Who to follow › New: the newest people, in sign-up order. */
-export function NewUsersTab({ listHeaderComponent }: Pick<WhoToFollowTabProps, 'listHeaderComponent'> = {}) {
+export function NewUsersTab({
+  listHeaderComponent,
+}: Pick<WhoToFollowTabProps, 'listHeaderComponent'> = {}) {
   const { t } = useTranslation();
   const query = useInfiniteNewestUsers();
   return (

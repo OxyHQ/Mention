@@ -121,7 +121,8 @@ export default function TrendScreen() {
   const contextAvailable = useContextColumnAvailable();
   const deckAvailable = useDeckAvailable();
   const deckEnabled = useDeckSettings((state) => state.deckEnabled);
-  const hasRail = Platform.OS === 'web' && contextAvailable && !panel && !(deckAvailable && deckEnabled);
+  const hasRail =
+    Platform.OS === 'web' && contextAvailable && !panel && !(deckAvailable && deckEnabled);
   const setTopicRailTerm = useTopicRailStore((state) => state.setTerm);
   useEffect(() => {
     if (!hasRail) return;
