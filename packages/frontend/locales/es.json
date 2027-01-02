@@ -4124,5 +4124,19 @@
       "appealHint": "Si crees que es un error, puedes apelar.",
       "appeal": "Apelar"
     }
+  },
+  "topicContext": {
+    "label": "Contexto de Mention",
+    "asOf": "A fecha de {{date}}",
+    "stat": {
+      "source": "Fuente",
+      "accounts": "Cuentas oficiales de las fuentes",
+      "posts": "Publicaciones de las cuentas de la fuente",
+      "noPosts": "Aún no hay publicaciones de las cuentas de la fuente disponibles aquí.",
+      "reports": "Últimos informes",
+      "reportsEmpty": "No hay informes que mostrar ahora.",
+      "reportsError": "No se pudieron cargar los informes ahora.",
+      "unavailable": "Esta información no está disponible."
+    }
   }
 }

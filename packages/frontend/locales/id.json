@@ -4090,5 +4090,19 @@
       "appealHint": "Jika menurutmu ini keliru, kamu bisa mengajukan banding.",
       "appeal": "Ajukan banding"
     }
+  },
+  "topicContext": {
+    "label": "Konteks dari Mention",
+    "asOf": "Per {{date}}",
+    "stat": {
+      "source": "Sumber",
+      "accounts": "Akun resmi sumber",
+      "posts": "Kiriman dari akun sumber",
+      "noPosts": "Kiriman dari akun sumber belum tersedia di sini.",
+      "reports": "Laporan terbaru",
+      "reportsEmpty": "Tidak ada laporan untuk ditampilkan saat ini.",
+      "reportsError": "Laporan tidak dapat dimuat saat ini.",
+      "unavailable": "Informasi ini tidak tersedia."
+    }
   }
 }

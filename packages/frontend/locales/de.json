@@ -4090,5 +4090,19 @@
       "appealHint": "Wenn du glaubst, dass das ein Fehler ist, kannst du Einspruch einlegen.",
       "appeal": "Einspruch einlegen"
     }
+  },
+  "topicContext": {
+    "label": "Kontext von Mention",
+    "asOf": "Stand: {{date}}",
+    "stat": {
+      "source": "Quelle",
+      "accounts": "Offizielle Konten der Quellen",
+      "posts": "Beiträge der Quellenkonten",
+      "noPosts": "Von den Quellenkonten sind hier noch keine Beiträge verfügbar.",
+      "reports": "Neueste Berichte",
+      "reportsEmpty": "Derzeit keine Berichte anzuzeigen.",
+      "reportsError": "Berichte konnten derzeit nicht geladen werden.",
+      "unavailable": "Diese Informationen sind nicht verfügbar."
+    }
   }
 }

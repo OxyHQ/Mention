@@ -4124,5 +4124,19 @@
       "appealHint": "Si tu penses que c'est une erreur, tu peux faire appel.",
       "appeal": "Faire appel"
     }
+  },
+  "topicContext": {
+    "label": "Contexte de Mention",
+    "asOf": "Au {{date}}",
+    "stat": {
+      "source": "Source",
+      "accounts": "Comptes officiels des sources",
+      "posts": "Publications des comptes sources",
+      "noPosts": "Aucune publication des comptes sources n'est encore disponible ici.",
+      "reports": "Derniers rapports",
+      "reportsEmpty": "Aucun rapport à afficher pour le moment.",
+      "reportsError": "Les rapports n'ont pas pu être chargés pour le moment.",
+      "unavailable": "Cette information n'est pas disponible."
+    }
   }
 }

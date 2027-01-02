@@ -4090,5 +4090,19 @@
       "appealHint": "If you think this is a mistake, you can appeal.",
       "appeal": "Appeal"
     }
+  },
+  "topicContext": {
+    "label": "Context from Mention",
+    "asOf": "As of {{date}}",
+    "stat": {
+      "source": "Source",
+      "accounts": "Official source accounts",
+      "posts": "Posts from the source accounts",
+      "noPosts": "No posts from the source accounts are available here yet.",
+      "reports": "Latest reports",
+      "reportsEmpty": "No reports to show right now.",
+      "reportsError": "Reports could not be loaded right now.",
+      "unavailable": "This information is not available."
+    }
   }
 }

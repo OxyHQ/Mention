@@ -4124,5 +4124,19 @@
       "appealHint": "Si creus que és un error, pots apel·lar.",
       "appeal": "Apel·lar"
     }
+  },
+  "topicContext": {
+    "label": "Context de Mention",
+    "asOf": "A data de {{date}}",
+    "stat": {
+      "source": "Font",
+      "accounts": "Comptes oficials de les fonts",
+      "posts": "Publicacions dels comptes de la font",
+      "noPosts": "Encara no hi ha publicacions dels comptes de la font disponibles aquí.",
+      "reports": "Últims informes",
+      "reportsEmpty": "No hi ha informes per mostrar ara.",
+      "reportsError": "No s'han pogut carregar els informes ara.",
+      "unavailable": "Aquesta informació no està disponible."
+    }
   }
 }

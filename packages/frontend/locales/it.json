@@ -4124,5 +4124,19 @@
       "appealHint": "Se pensi sia un errore, puoi fare ricorso.",
       "appeal": "Fai ricorso"
     }
+  },
+  "topicContext": {
+    "label": "Contesto da Mention",
+    "asOf": "Aggiornato al {{date}}",
+    "stat": {
+      "source": "Fonte",
+      "accounts": "Account ufficiali delle fonti",
+      "posts": "Post degli account della fonte",
+      "noPosts": "Non ci sono ancora post degli account della fonte disponibili qui.",
+      "reports": "Ultimi rapporti",
+      "reportsEmpty": "Nessun rapporto da mostrare al momento.",
+      "reportsError": "Impossibile caricare i rapporti al momento.",
+      "unavailable": "Queste informazioni non sono disponibili."
+    }
   }
 }

@@ -4090,5 +4090,19 @@
       "appealHint": "誤りだと思う場合は異議を申し立てられます。",
       "appeal": "異議を申し立てる"
     }
+  },
+  "topicContext": {
+    "label": "Mentionからの背景情報",
+    "asOf": "{{date}}時点",
+    "stat": {
+      "source": "出典",
+      "accounts": "情報源の公式アカウント",
+      "posts": "情報源アカウントの投稿",
+      "noPosts": "情報源アカウントの投稿はまだここでは利用できません。",
+      "reports": "最新のレポート",
+      "reportsEmpty": "現在表示できるレポートはありません。",
+      "reportsError": "現在レポートを読み込めませんでした。",
+      "unavailable": "この情報は利用できません。"
+    }
   }
 }

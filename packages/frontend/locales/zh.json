@@ -4090,5 +4090,19 @@
       "appealHint": "如果你认为这是误判，可以申诉。",
       "appeal": "申诉"
     }
+  },
+  "topicContext": {
+    "label": "Mention 背景说明",
+    "asOf": "截至 {{date}}",
+    "stat": {
+      "source": "来源",
+      "accounts": "来源的官方账号",
+      "posts": "来源账号的帖子",
+      "noPosts": "此处暂时无法显示来源账号的帖子。",
+      "reports": "最新报告",
+      "reportsEmpty": "目前没有可显示的报告。",
+      "reportsError": "目前无法加载报告。",
+      "unavailable": "此信息不可用。"
+    }
   }
 }
