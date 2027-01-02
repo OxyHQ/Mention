@@ -52,6 +52,11 @@ test('dragging post images scrolls the row without opening the viewer; clicking 
   await expect
     .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0))
     .toBe(true);
+  // The ALT label marks a described image without covering any of it.
+  const picture = await image.boundingBox();
+  const label = await page.getByText('ALT', { exact: true }).first().boundingBox();
+  if (!picture || !label) throw new Error('Missing described image geometry');
+  expect(label.y).toBeGreaterThanOrEqual(picture.y + picture.height);
   // Locate the actual RN Web scrolling host, not its inner content container.
   const scrollOffset = () =>
     image.evaluate((node) => {

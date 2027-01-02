@@ -270,6 +270,17 @@ it('respects the screen footer when rotating, keeping the same inline player', (
   expect(all('Player')[0]).toBe(player);
 });
 
+it('puts the controls under the player before the synopsis, however long that is', () => {
+  const synopsis = 'A long synopsis';
+  mockQuery.mockReturnValue({ data: { kind: 'film', film: { ...film, synopsis } } });
+  render(<WatchFilm id={film.id} supervised={false} details={false} />);
+  const order = renderer.root
+    .findAll(({ type, props }) => String(type) === 'Captions' || props.children === synopsis)
+    .map(({ type }) => String(type) === 'Captions');
+  expect(order.indexOf(true)).toBe(0);
+  expect(order).toContain(false);
+});
+
 it('offers the film’s own subtitle tracks and intro range to the active decoder', () => {
   const subtitles = [{ language: 'es', label: 'Español', url: '/watch/123/subtitles/es.vtt' }];
   mockQuery.mockReturnValue({
