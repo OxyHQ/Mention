@@ -117,6 +117,10 @@ for (const path of ['/', '/@geometry-fixture']) {
     });
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/p\/[^/]+$/);
+    // The URL can update before the detail owns the panel. Going back that
+    // early can reuse the outgoing panel's live measurements and hide a
+    // broken restore from history.
+    await expect(page.getByTestId('post-screen')).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(path);
     await expectContiguousRows(main);
@@ -130,10 +134,13 @@ for (const path of ['/', '/@geometry-fixture']) {
             before,
             after: { top: box?.top, scroll: scrollY },
             visible: Boolean(box && box.bottom > 0 && box.top < innerHeight),
+            samePosition: Boolean(
+              box && Math.abs(box.top - before.top) <= 1 && Math.abs(scrollY - before.scroll) <= 1,
+            ),
           };
         }, selected),
       )
-      .toEqual(expect.objectContaining({ visible: true }));
+      .toEqual(expect.objectContaining({ visible: true, samePosition: true }));
     expect(candidate.scriptErrors).toEqual([]);
   });
 }
