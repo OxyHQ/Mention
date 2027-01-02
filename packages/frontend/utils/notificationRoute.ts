@@ -1,4 +1,5 @@
 import type { Href } from '@/lib/navigation/router';
+import { validStatementId } from '@/utils/statementId';
 
 interface NotificationSubject {
   type?: string;
@@ -7,9 +8,8 @@ interface NotificationSubject {
 }
 
 /**
- * The screen a notification opens when it names its subject by id: an event
- * or a post. `null` for anything else — a profile notification is reached by
- * its actor's handle, which only the caller that resolved the actor knows.
+ * The screen a notification opens for an event, post or private statement.
+ * A profile needs the actor's handle, known only to the calling row.
  *
  * One mapping for the in-app row and the push tap, so the two never disagree
  * about where the same notification leads.
@@ -21,6 +21,11 @@ export function notificationSubjectHref({
 }: NotificationSubject): Href | null {
   if (type === 'chat_request') return '/chat';
   if (!entityId) return null;
+  if (type === 'moderation') {
+    return entityType === 'statement' && validStatementId(entityId)
+      ? `/moderation/appeal/${encodeURIComponent(entityId)}`
+      : null;
+  }
   if (type === 'event_updated' || type === 'event_cancelled') return `/events/${entityId}`;
   if (entityType === 'post' || entityType === 'reply') return `/p/${entityId}`;
   return null;

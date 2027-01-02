@@ -17,6 +17,7 @@ import { type Store, useStore, withStore } from '@oxy.so/bloom-data';
 import { User as UserRecord, type UserRecord as HeldUser } from '@oxy.so/services/ui/client';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
+import { isRecord } from '@/utils/isRecord';
 import { notificationSubjectHref } from '@/utils/notificationRoute';
 import type { User } from '@oxy.so/core';
 import type { PostUser } from '@mention/shared-types';
@@ -377,6 +378,13 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   const hasUnread = item.hasUnread;
   const isGroup = item.isGroup;
   const isWelcome = item.type === 'welcome';
+  const isModeration = item.type === 'moderation';
+  const notice =
+    isModeration && isRecord(item.leadNotification.moderation)
+      ? item.leadNotification.moderation
+      : undefined;
+  const summary =
+    typeof notice?.contentSummary === 'string' ? notice.contentSummary.trim() : undefined;
   const isCollabInvite = item.type === 'collab_invite';
   const postId = String(item.leadNotification.entityId ?? '');
   const someone = t('notification.someone', { defaultValue: 'Someone' });
@@ -459,7 +467,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
 
   const badgeColor = theme.colors[descriptor.colorToken];
   const timeLabel = formatRelativeTime(new Date(item.createdAt), locale, { style: 'short' });
-  const actionText = descriptor.actionPhrase(t);
+  const actionText = descriptor.actionPhrase(t, notice?.event);
 
   // The CHANNEL whose inbox this arrived in, when it is not the viewer's own.
   // A channel has no session, so its operators read it through theirs — and the
@@ -486,23 +494,33 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
     ? t('notification.forChannel', { defaultValue: 'For {{channel}}', channel: channelLabel })
     : undefined;
 
-  // The bold byline name: grouped -> "María and 3 others"; welcome -> the welcome
-  // title; single -> the resolved display name (or @handle floor).
+  // System messages name their service, never a synthetic sender.
   const bylineName = useMemo(() => {
     if (isWelcome) return t('notification.welcome.title');
+    if (isModeration) return t('notification.moderation.title');
     if (isGroup) return buildActorString(resolvedActors, item.totalActors, t);
     return actorLabel(resolvedPrimary, someone);
-  }, [isWelcome, isGroup, resolvedActors, item.totalActors, resolvedPrimary, someone, t]);
+  }, [
+    isWelcome,
+    isModeration,
+    isGroup,
+    resolvedActors,
+    item.totalActors,
+    resolvedPrimary,
+    someone,
+    t,
+  ]);
 
-  // Only a single, non-welcome actor with a real display name gets the muted
+  // Only a single person with a real display name gets the muted
   // trailing "@handle" + verified/federated affixes (post-byline treatment).
-  const isSingleActor = !isGroup && !isWelcome;
+  const isSingleActor = !isGroup && !isWelcome && !isModeration;
   const hasDisplayName = isSingleActor && !!resolvedPrimary.displayName;
   const showHandleLine = hasDisplayName && !!resolvedPrimary.handle;
 
   const accessibilityLabel = [
-    isWelcome ? `${bylineName}. ${actionText}` : `${bylineName} ${actionText}`,
+    isWelcome || isModeration ? `${bylineName}. ${actionText}` : `${bylineName} ${actionText}`,
     channelText,
+    summary,
   ]
     .filter(Boolean)
     .join('. ');
@@ -748,7 +766,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
             <UserName
               name={bylineName}
               trustScore={isSingleActor ? resolvedPrimary.trustScore : undefined}
-              accountId={resolvedPrimary.id}
+              accountId={isModeration ? undefined : resolvedPrimary.id}
               style={{ container: { flexShrink: 0 } }}
             />
             {showHandleLine ? (
@@ -790,11 +808,23 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
         </Text>
       ) : null}
 
+      {summary ? (
+        <Text className="text-foreground text-[15px] leading-5" numberOfLines={2}>
+          {summary}
+        </Text>
+      ) : null}
       {previewText ? <NotificationPreview text={previewText} /> : null}
     </>
   );
 
-  const avatarContent = (
+  const avatarContent = isModeration ? (
+    <View
+      className="rounded-full bg-primary/10 items-center justify-center"
+      style={{ width: AVATAR_SIZE, height: AVATAR_SIZE }}
+    >
+      <descriptor.icon width={22} height={22} fill={badgeColor} />
+    </View>
+  ) : (
     <>
       <ProfileHoverCard username={resolvedPrimary.handle}>
         <AccountAvatar

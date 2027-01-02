@@ -14,6 +14,7 @@ jest.mock('@oxy.so/bloom/agent-avatar', () => ({
   useAvatarRendererCapabilities: () => ({ sharedLiveRendering: true }),
 }));
 import type React from 'react';
+import { RiShieldCheckLine } from '@oxy.so/bloom/icons/RiShieldCheckLine';
 import { Text, TouchableOpacity } from 'react-native';
 import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider, notifyManager } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ import {
   type HydratedPost,
   type PostViewerState,
 } from '@mention/shared-types/post';
-import type { GroupedNotification } from '@/utils/groupNotifications';
+import { groupNotifications, type GroupedNotification } from '@/utils/groupNotifications';
 import type { TRawNotification } from '@/types/validation';
 import type { OwnNotificationSurface } from '@/hooks/useOwnedNotificationSurfaces';
 import { NotificationItem } from '../NotificationItem';
@@ -139,10 +140,6 @@ jest.mock('@oxy.so/bloom/button', () => {
   };
 });
 
-jest.mock('@oxy.so/bloom/icons', () => ({
-  OxyCheckboxCircleFill: () => null,
-  RiCloseCircleLine: () => null,
-}));
 jest.mock('@oxy.so/bloom/subtle-hover', () => ({ SubtleHover: () => null }));
 // The row paints the surface it landed on. Bloom's `styles` subpath ships
 // untranspiled ESM, so it is stubbed here like every other Bloom subpath in
@@ -192,15 +189,6 @@ jest.mock('@/components/AccountBadge', () => ({ AccountBadge: () => null }));
 jest.mock('@/components/Compose/CollabAcceptSheet', () => ({
   __esModule: true,
   default: () => null,
-}));
-
-jest.mock('../notificationDescriptors', () => ({
-  getDescriptor: () => ({
-    icon: () => null,
-    colorToken: 'primary',
-    hasPreview: true,
-    actionPhrase: () => 'invited you to collaborate on a post',
-  }),
 }));
 
 jest.mock('@/hooks/useCachedUser', () => ({ useUserById: () => undefined }));
@@ -375,6 +363,46 @@ function buttonByLabel(root: ReactTestInstance, label: string): ReactTestInstanc
 }
 
 // ── Tests ───────────────────────────────────────────────────────────────────
+
+describe('NotificationItem — private statement', () => {
+  beforeEach(() => jest.clearAllMocks());
+  it.each([
+    'restricted',
+    'decided_upheld',
+    'decided_overturned',
+    'decided_inconclusive',
+    'lifted',
+    'future',
+    undefined,
+  ])('shows the system byline for %s and opens only the subject id', async (event) => {
+    const [item] = groupNotifications([
+      {
+        _id: NOTIF_ID,
+        recipientId: VIEWER_ID,
+        actorId: 'system',
+        type: 'moderation',
+        entityId: 'example-statement',
+        entityType: 'statement',
+        read: false,
+        createdAt: '2026-07-16T00:00:00.000Z',
+        moderation: event ? { event, contentSummary: 'Affected sample' } : undefined,
+      },
+    ]);
+    const onMarkAsRead = jest.fn();
+    const { renderer } = await renderRow(PENDING, { item, onMarkAsRead });
+    const text = texts(renderer.root);
+    const expected = event && event !== 'future' ? event : 'updated';
+    expect(renderer.root.findAllByType(RiShieldCheckLine)).toHaveLength(1);
+    expect(text).toContain('notification.moderation.title');
+    expect(text).toContain(`notification.moderation.${expected}`);
+    expect(text).not.toContain('Someone');
+    if (event) expect(text).toContain('Affected sample');
+    const target = renderer.root.findAll((node) => typeof node.props.onLongPress === 'function')[0];
+    act(() => target.props.onPress());
+    expect(onMarkAsRead).toHaveBeenCalledWith([NOTIF_ID], { viewerId: VIEWER_ID, epoch: 1 });
+    expect(mockPush).toHaveBeenCalledWith('/moderation/appeal/example-statement');
+  });
+});
 
 describe('NotificationItem — collaboration invite', () => {
   beforeEach(() => {
