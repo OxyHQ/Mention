@@ -5,6 +5,7 @@ import {
   useId,
   useCallback,
   useImperativeHandle,
+  useLayoutEffect,
   forwardRef,
   useEffect,
   useMemo,
@@ -60,6 +61,16 @@ interface MentionTextInputProps
   maxLength?: number;
   multiline?: boolean;
   style?: StyleProp<TextStyle>;
+}
+
+/** React Native Web exposes the editing element directly or via its host ref. */
+function webField(input: TextInputInstance | null) {
+  if (Platform.OS !== 'web' || !input) return null;
+  const host = input as unknown as { _node?: unknown };
+  const node = host instanceof HTMLElement ? host : host._node;
+  return node instanceof HTMLElement && 'setSelectionRange' in node
+    ? (node as HTMLTextAreaElement | HTMLInputElement)
+    : null;
 }
 
 const MentionTextInput = memo(
@@ -178,17 +189,9 @@ const MentionTextInput = memo(
       // Web: auto-grow textarea using scrollHeight technique
       // (CSS Tricks: set height to auto, then to scrollHeight)
       const autoGrowWeb = useCallback(() => {
-        if (Platform.OS !== 'web' || !multiline || !textInputRef.current) return;
-        // RNW TextInput exposes the DOM node directly or via _node
-        const rnwRef = textInputRef.current as unknown as Record<string, unknown>;
-        let node: HTMLElement | null = null;
-        if (rnwRef instanceof HTMLElement) {
-          node = rnwRef;
-        } else if (typeof rnwRef._node === 'object' && rnwRef._node instanceof HTMLElement) {
-          node = rnwRef._node;
-        }
-        if (!node || !('style' in node)) return;
-        const el = node as HTMLTextAreaElement;
+        if (!multiline) return;
+        const el = webField(textInputRef.current);
+        if (!el) return;
         el.style.height = 'auto';
         el.style.height = `${el.scrollHeight}px`;
       }, [multiline]);
@@ -239,6 +242,30 @@ const MentionTextInput = memo(
         setCursorPosition(event.nativeEvent.selection.start);
       }, []);
 
+      // Replacing a controlled textarea's value puts its caret at the very end.
+      // Restore the insertion point once React commits this edit, before paint.
+      const pendingCaret = useRef<{ text: string; at: number } | null>(null);
+      const placeCaret = useCallback((text: string, at: number) => {
+        if (Platform.OS === 'web') {
+          pendingCaret.current = { text, at };
+        } else {
+          setTimeout(() => {
+            textInputRef.current?.setNativeProps?.({ selection: { start: at, end: at } });
+          }, 10);
+        }
+        setCursorPosition(at);
+      }, []);
+      useLayoutEffect(() => {
+        const pending = pendingCaret.current;
+        if (!pending) return;
+        pendingCaret.current = null;
+        if (pending.text !== displayValue || pending.at !== cursorPosition) return;
+        const el = webField(textInputRef.current);
+        if (el && el.ownerDocument.activeElement === el) {
+          el.setSelectionRange(pending.at, pending.at);
+        }
+      }, [displayValue, cursorPosition]);
+
       // Handle user selection from mention picker
       const handleMentionSelect = useCallback(
         (user: MentionUser) => {
@@ -277,21 +304,13 @@ const MentionTextInput = memo(
             onValueChange({ text: storageText, mentions: updatedMentions });
 
             // Move cursor after mention in display text
-            const newCursorPos = lastAtSymbol + displayMentionText.length + 1;
-            setCursorPosition(newCursorPos);
-
-            // Set selection after a short delay
-            setTimeout(() => {
-              textInputRef.current?.setNativeProps?.({
-                selection: { start: newCursorPos, end: newCursorPos },
-              });
-            }, 10);
+            placeCaret(newDisplayText, lastAtSymbol + displayMentionText.length + 1);
           }
 
           setShowMentionPicker(false);
           setMentionQuery('');
         },
-        [value, cursorPosition, mentions, onValueChange],
+        [value, cursorPosition, mentions, onValueChange, placeCaret],
       );
 
       const handleTagSelect = (tag: string) => {
@@ -304,13 +323,7 @@ const MentionTextInput = memo(
           text: displayTextToStorageText(next, mentions),
           mentions: [...mentions],
         });
-        const nextCursor = active.start + completed.length;
-        setCursorPosition(nextCursor);
-        setTimeout(() => {
-          textInputRef.current?.setNativeProps?.({
-            selection: { start: nextCursor, end: nextCursor },
-          });
-        }, 10);
+        placeCaret(next, active.start + completed.length);
         setTagOpen(false);
       };
 
@@ -396,22 +409,13 @@ const MentionTextInput = memo(
             const storageText = displayTextToStorageText(newDisplayText, mentions);
             onValueChange({ text: storageText, mentions: [...mentions] });
 
-            // Update cursor position to after inserted text
-            const newCursorPos = pos + text.length;
-            setCursorPosition(newCursorPos);
-
-            // Set selection on the native input
-            setTimeout(() => {
-              textInputRef.current?.setNativeProps?.({
-                selection: { start: newCursorPos, end: newCursorPos },
-              });
-            }, 10);
+            placeCaret(newDisplayText, pos + text.length);
           },
           focus: () => {
             textInputRef.current?.focus();
           },
         }),
-        [value, cursorPosition, mentions, onValueChange],
+        [value, cursorPosition, mentions, onValueChange, placeCaret],
       );
 
       const inputStyle = useMemo(

@@ -280,10 +280,12 @@ describe('MentionTextInput typed handles', () => {
 
     it('moves the highlight with the arrows, wrapping, and Enter takes it', async () => {
       const renderer = await openPicker();
-      const setNativeProps = jest.spyOn(
-        renderer.root.findByType(TextInput).instance,
-        'setNativeProps',
-      );
+      const setSelectionRange = jest.fn();
+      const node = Object.assign(new HTMLElement(), { style: {}, setSelectionRange });
+      Object.defineProperty(node, 'ownerDocument', { value: { activeElement: node } });
+      const input = renderer.root.findByType(TextInput).instance;
+      input._node = node;
+      const setNativeProps = jest.spyOn(input, 'setNativeProps');
 
       expect(press(renderer, 'ArrowDown')).toHaveBeenCalled();
       expect(mockPickerProps?.activeIndex).toBe(1);
@@ -297,11 +299,10 @@ describe('MentionTextInput typed handles', () => {
         text: 'Hi [mention:alicia-id] ',
         mentions: [{ userId: 'alicia-id', username: 'alicia', displayName: 'alicia' }],
       });
-      // The caret lands after the mention and its space, once the field holds the new text.
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      });
-      expect(setNativeProps).toHaveBeenLastCalledWith({ selection: { start: 11, end: 11 } });
+      // The browser's textarea receives the display offset, not the stored mention's length.
+      expect(setSelectionRange).toHaveBeenCalledWith(11, 11);
+      expect(setNativeProps).not.toHaveBeenCalled();
+      act(() => renderer.unmount());
     });
 
     it('closes the list on Escape and leaves every key to the field when no list is open', async () => {
@@ -424,7 +425,7 @@ describe('MentionTextInput hashtags', () => {
 
   it.each(['$', '⊜'])(
     'completes a %s symbol locally, preserving mentions and the suffix',
-    (sign) => {
+    async (sign) => {
       const renderer = renderInSession(
         createMentionSearchCache(async () => []),
         {
@@ -435,6 +436,10 @@ describe('MentionTextInput hashtags', () => {
       const before = `Hello @alice ${sign}fa`;
       type(renderer, `${before} again`);
       select(renderer, before.length);
+      const setNativeProps = jest.spyOn(
+        renderer.root.findByType(TextInput).instance,
+        'setNativeProps',
+      );
       expect(mockHashtags.query).toBeNull();
       expect(mockHashtagPick).not.toBeNull();
       act(() => mockHashtagPick?.('FAIR'));
@@ -443,6 +448,11 @@ describe('MentionTextInput hashtags', () => {
         mentions: [alice],
       });
       expect(mockOxySearch).not.toHaveBeenCalled();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+      const at = `Hello @alice ${sign}FAIR `.length;
+      expect(setNativeProps).toHaveBeenCalledWith({ selection: { start: at, end: at } });
       act(() => renderer.unmount());
     },
   );

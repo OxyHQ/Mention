@@ -67,6 +67,34 @@ for (const width of [320, 360, 390, 1280]) {
   });
 }
 
+test('the composer keeps the caret after a cashtag inserted before existing text', async ({
+  page,
+  context,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await installDraftFixture(context, { seedDrafts: false });
+  await page.goto('/compose');
+  const editor = page.getByPlaceholder("What's new?");
+  const ticker = page.getByRole('listbox').getByText('$FAIR', { exact: true });
+  for (const method of ['pointer', 'keyboard']) {
+    await editor.fill('Checking  later');
+    await editor.evaluate((node: HTMLTextAreaElement) => {
+      const start = 'Checking '.length;
+      node.setSelectionRange(start, start);
+    });
+    await editor.pressSequentially('$fa');
+    await expect(ticker).toBeVisible();
+    if (method === 'pointer') await ticker.click();
+    else await editor.press('Tab');
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveValue('Checking $FAIR later');
+    await editor.pressSequentially('again ');
+    await expect(editor).toHaveValue('Checking $FAIR again later');
+  }
+  expect(candidate.scriptErrors.filter((error) => error.startsWith('uncaught '))).toEqual([]);
+});
+
 contractTest(
   'an empty profile tab ends above the floating bar at 360px',
   async ({ page, candidate }) => {
